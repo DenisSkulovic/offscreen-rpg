@@ -5,7 +5,7 @@
 | Change | Source outcome / write lane | Dispatch prerequisites (plus readiness, commission, drift check) |
 | --- | --- | --- |
 | [WR-E1-01](../../archive/2026-11/worker-runtime/2026-11-29--wr-e1-01-host-observation/CHANGE.md) (DONE source gate, implementation `3f6f2f4a0`; native proof → 06) | Add narrow host generation observation, existing package only | Accepted DE integration synchronized into target; host postcondition verified |
-| [WR-E1-02](2026-11-29--wr-e1-02-workload-bundle/CHANGE.md) | App workspace, synthetic model, fixed Workflow, bundle | Current Agent Core baseline reconciled; may parallel 01 if separate worktrees, no shared generated output |
+| [WR-E1-02](../../archive/2026-11/worker-runtime/2026-11-29--wr-e1-02-workload-bundle/CHANGE.md) (DONE source gate, implementation `f43fd1ae3`; native proof → 06) | App workspace, synthetic model, fixed Workflow, bundle | Current Agent Core baseline reconciled; may parallel 01 if separate worktrees, no shared generated output |
 | [WR-E1-03](2026-11-29--wr-e1-03-process-client/CHANGE.md) | Daemon lifecycle, health, exact-Run client | 01/02 joined; DE integrated; lockfile joins serialized after 02 |
 | [WR-E1-04](2026-11-29--wr-e1-04-artifact-render/CHANGE.md) | Dormant opt-in graph/render and distinct role artifact | 02 joined; parallel 03 (no shared writes; 04 no build of incomplete app) |
 | [WR-E1-05](2026-11-29--wr-e1-05-owned-activation/CHANGE.md) | Atomic activation, UID retention, status/rollback/park and CLI custody | 03/04 joined; recheck any dev platform source changes; no live activation |
