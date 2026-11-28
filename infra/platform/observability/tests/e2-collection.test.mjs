@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -573,8 +573,8 @@ function validateNativeCoverage(c) {
   return p;
 }
 
-const CANDIDATE = join(root, '../../../work/changes/open/observability-infrastructure-visibility/NATIVE-SERVICE-CANDIDATE.json');
-const candidate = existsSync(CANDIDATE) ? JSON.parse(readFileSync(CANDIDATE, 'utf8')) : null;
+const CANDIDATE = join(root, 'tests/fixtures/e2/native-service-candidate.json');
+const candidate = JSON.parse(readFileSync(CANDIDATE, 'utf8'));
 
 const mutate = (fn) => { const c = load(); const x = clone(c); fn(x); return x; };
 const base = load();
@@ -1185,7 +1185,7 @@ test('native coverage: exact rows, explicit inventory-only/not-applicable dispos
   assert.deepEqual(validateRedisCoverage(base.redisCoverage, base), []);
 });
 
-test('native coverage: arrays equal the planner-frozen candidate when it is present', { skip: candidate ? false : 'NATIVE-SERVICE-CANDIDATE.json is retired with the Design; the coverage files are then the sole owner' }, () => {
+test('native coverage: arrays equal the frozen qualification fixture', () => {
   assert.deepEqual(base.nativeCoverage, candidate.nativeServices);
   assert.deepEqual(base.seaweedfsCoverage, candidate.seaweedfs);
   assert.deepEqual(NATIVE_POLICY, Object.fromEntries(Object.entries(candidate.newScrapePolicies).map(([k, v]) => [k, { families: v.families, retainedLabels: v.retainedLabels, valueFilters: v.valueFilters, target: v.target }])));

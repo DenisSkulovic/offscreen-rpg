@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -11,7 +11,6 @@ import { parse as parseYaml } from 'yaml';
 // and native Grafana rendering belong to OBS-E2-08 (render/promtool) and OBS-E2-13 (live operator proof).
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const repoRoot = join(root, '..', '..', '..');
 const read = (p) => readFileSync(join(root, p), 'utf8');
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
@@ -63,19 +62,9 @@ const strings = (v, out = []) => {
 };
 const varRefs = (s) => [...s.matchAll(/\${([A-Za-z_]\w*)(?::[^}]*)?}|\$([A-Za-z_]\w*)|\[\[([A-Za-z_]\w*)\]\]/g)].map((m) => m[1] ?? m[2] ?? m[3]);
 
-// Optional exact cross-check against the planner contract while the packet is still on disk (open or archived).
+// Mandatory comparison against the durable frozen qualification fixture.
 function findContract() {
-  const base = join(repoRoot, 'work', 'changes');
-  const found = [];
-  const walk = (dir, depth) => {
-    if (depth > 6 || !existsSync(dir)) return;
-    for (const e of readdirSync(dir, { withFileTypes: true })) {
-      if (e.isDirectory()) walk(join(dir, e.name), depth + 1);
-      else if (e.name === 'OVERVIEW-CONTRACT.json') found.push(join(dir, e.name));
-    }
-  };
-  walk(base, 0);
-  return found[0] ? JSON.parse(readFileSync(found[0], 'utf8')) : null;
+  return JSON.parse(read('tests/fixtures/e2/overview-contract.json'));
 }
 
 function problems(ctx) {
@@ -254,9 +243,8 @@ test('all eight dashboards, 139 declared metric panels and the one fixed table a
   assert.equal(c.dashboards.overview.panels.filter((x) => x.id === OVERVIEW_TABLE_ID).length, 1);
 });
 
-test('panel 108 equals the planner overview contract exactly while that packet exists', (t) => {
+test('panel 108 equals the frozen overview contract exactly', () => {
   const contract = findContract();
-  if (!contract) { t.diagnostic('OVERVIEW-CONTRACT.json no longer on disk; the pinned SHA-256 remains the exact proof'); return; }
   const c = load();
   const ov = c.dashboards.overview.panels.find((x) => x.id === OVERVIEW_TABLE_ID);
   assert.equal(contract.dashboardUid, c.dashboards.overview.uid);

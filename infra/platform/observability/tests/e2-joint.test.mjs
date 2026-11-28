@@ -66,7 +66,6 @@ acquireSourceTreeLock();
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
-const repo = join(root, '..', '..', '..');
 const work = mkdtempSync(join(tmpdir(), 'e2-joint-'));
 test.after(() => rmSync(work, { recursive: true, force: true }));
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -294,7 +293,7 @@ gated('promtool check config rejects a corrupted E2 config (negative control)', 
 // ------------------------------------------------------ A2 H03 fixtures
 const CONTRACT = JSON.parse(
   readFileSync(
-    join(repo, 'work/changes/open/observability-infrastructure-visibility/OVERVIEW-CONTRACT.json'),
+    join(here, 'fixtures/e2/overview-contract.json'),
     'utf8',
   ),
 );
