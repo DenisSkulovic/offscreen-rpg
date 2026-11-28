@@ -19,6 +19,7 @@ import {
   MIN_HOST_MEMORY_MIB,
   parseMeminfoMiB,
 } from '../../clusters/kind/manager/host-probe.mjs';
+import { checkE2Capacity } from './e2-capacity.mjs';
 import { captureIdentity, recheckIdentity } from './identity.mjs';
 import { collectInventory } from './inventory.mjs';
 import { readDevKubeletTrust } from './kubelet-trust.mjs';
@@ -264,10 +265,26 @@ export async function runE2Upgrade(deps = {}) {
     }
     const before = projectE2Preservation(first);
     if (before == null) return receipt('not-ready', { state: 'not-ready' });
-    const headroom = deps.checkHeadroom
-      ? await deps.checkHeadroom(identity, first)
-      : true;
-    if (headroom !== true) return receipt('insufficient-headroom');
+    // Capacity admission (never passes without evidence). `deps.checkHeadroom`
+    // is a fixture seam that replaces only the node/host evidence reads.
+    const admitCapacity = async () => {
+      if (deps.checkHeadroom) {
+        const seam = await deps.checkHeadroom(identity, first);
+        return seam === true ? { ok: true } : { ok: false, detail: 'headroom-seam-refused' };
+      }
+      return checkE2Capacity(identity, desired, {
+        run: deps.run,
+        observeRun: deps.observeRun,
+        now: deps.now,
+        namespace: profile.namespaces.observability,
+        expectedContextName: profile.contextName,
+        verifyIdentity: guard,
+      });
+    };
+    const headroom = await admitCapacity();
+    if (headroom?.ok !== true) {
+      return receipt('insufficient-headroom', { detail: headroom?.detail ?? 'capacity-unreadable' });
+    }
 
     const markerDeps = {
       verifyIdentity: () => {
@@ -320,7 +337,13 @@ export async function runE2Upgrade(deps = {}) {
       return receipt('marker-failed');
     }
     const identityBytes = marker.receipt.markerIds;
+    // Last gate before the first pending write: identity, trust binding
+    // (guard) and capacity are all rechecked; failure leaves zero pending/Helm.
     guard();
+    const recheck = await admitCapacity();
+    if (recheck?.ok !== true) {
+      return receipt('insufficient-headroom', { detail: recheck?.detail ?? 'capacity-unreadable' });
+    }
     began = true;
     custody.begin({
       operation: 'upgrade-e2',

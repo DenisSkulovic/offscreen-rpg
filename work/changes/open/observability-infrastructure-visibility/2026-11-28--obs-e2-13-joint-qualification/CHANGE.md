@@ -8,7 +8,7 @@ Concentrated G5: prove exact source candidate, occupied preservation and real Gr
 
 **Requires:** 01–12 and PG01 integrated (or explicitly owner-ratified exclusions and amended selected artifact); gates G1–G4 closed for selected scope; exact clean Design branch SHA; owner approves bounded native operations and safe capacity.
 
-**Exclusive write owners:** Final verification fixtures and docs only: `infra/platform/observability/tests/e2-joint.test.mjs` (new), `docs/technical/platform/observability-native-infrastructure.md`, `docs/runbooks/kubernetes-observability.md`, object-storage technical owner for G4, `STATUS.md`, Design receipt/catalog/ledger via coordinator. No unrelated code rewrites.
+**Exclusive write owners:** Final verification fixtures and docs only: `infra/platform/observability/tests/e2-joint.test.mjs` (new); plus, by the 2026-11-28 owner headroom commission in T01, the `upgrade-e2.mjs` capacity admission correction (`e2-capacity.mjs`, `tests/e2-capacity.test.mjs`, `tests/e2-upgrade.test.mjs`); `docs/technical/platform/observability-native-infrastructure.md`, `docs/runbooks/kubernetes-observability.md`, object-storage technical owner for G4, `STATUS.md`, Design receipt/catalog/ledger via coordinator. No unrelated code rewrites.
 
 **Collisions:** All source joined; exclusive lifecycle custody and object owner quiescence; no concurrent live mutation or unrelated doc edits. Final coordinator only owns shared catalog and retirement.
 
