@@ -1,6 +1,6 @@
 # Worker Runtime E1 | application execution composition
 
-**Standing:** PROPOSED / investigating. **Owner:** repository owner; designer/planner: ChatGPT. **Posture:** clean-slate application Worker architecture; evolutionary composition of accepted lower-level foundations. **Investigation baseline:** main `507ec96ea461c06617a55d9d98da738161a709ff`, 2026-11-28; Durable Execution branch `27766b0f6a210aa65b52f2cb5fc7ed8498f0d02b`; Observability E2 branch `8a0ae4c9eaf972a74f2a6d08fcc60c36a9c79f35`. **Composition investigation:** main `45defa792c7accb1fba323e1aba914585e5ff8ec`; same Durable Execution branch revision. **Deployment investigation:** main `e45e5d27a9a7485acc42e659df1fe88d5c562c48`, Durable Execution `c991cc74a7805f9ada418cdef1bb2da586ef0be7`. **Memory and integration investigation:** main `bd5f119bc97e341ca10c851e52da173f6bdd8993`, 2026-11-28. **Final design investigation:** main `3007917370da6080960cd77476a1e4d4ec6b017f`, DE `c991cc74a7805f9ada418cdef1bb2da586ef0be7`, E2 `8a0ae4c9eaf972a74f2a6d08fcc60c36a9c79f35`. **Next gate:** run the [offline installed-pin specimen](#remaining-evidence), record result, complete self-defense and independent review. Native app qualification remains a construction acceptance gate. No ratification, construction commission, live mutation or provider spend.
+**Standing:** PROPOSED / self-defense complete; independent review pending. **Owner:** repository owner; designer/planner: ChatGPT. **Posture:** clean-slate application Worker architecture; evolutionary composition of accepted lower-level foundations. **Investigation baseline:** main `507ec96ea461c06617a55d9d98da738161a709ff`, 2026-11-28; Durable Execution branch `27766b0f6a210aa65b52f2cb5fc7ed8498f0d02b`; Observability E2 branch `8a0ae4c9eaf972a74f2a6d08fcc60c36a9c79f35`. **Composition investigation:** main `45defa792c7accb1fba323e1aba914585e5ff8ec`; same Durable Execution branch revision. **Deployment investigation:** main `e45e5d27a9a7485acc42e659df1fe88d5c562c48`, Durable Execution `c991cc74a7805f9ada418cdef1bb2da586ef0be7`. **Memory and integration investigation:** main `bd5f119bc97e341ca10c851e52da173f6bdd8993`, 2026-11-28. **Final design investigation:** main `3007917370da6080960cd77476a1e4d4ec6b017f`, DE `c991cc74a7805f9ada418cdef1bb2da586ef0be7`, E2 `8a0ae4c9eaf972a74f2a6d08fcc60c36a9c79f35`. **Evidence and defense baseline:** main `3848026d28fdb20482922999c6d0d4e47f717795`, 2026-11-28. **Next gate:** independent architecture review of the committed dossier, including [designer self-defense](DEFENSE.md) and [offline installed-pin evidence](#remaining-evidence), then separate owner ratification. Native app qualification remains a construction acceptance gate. No ratification, construction commission, live mutation or provider spend.
 
 ## Intent and clean-slate boundary
 
@@ -58,7 +58,27 @@ cd packages/ai/agent-core
 node --input-type=module < ../../../work/designs/open/worker-runtime/probe-prebuilt-bundle.mjs
 ```
 
-This is disposable design research using the existing Agent Core qualification Workflow and synthetic provider, not application source. It uses no server, credentials, paid calls or cluster mutations; it does not install dependencies or modify the repository. It checks installed versions, plugin bundler invocation, prebuilt Worker/replay option compatibility and model Activity registration, and emits a bounded receipt. If compiled Core artifacts are missing, build through the existing workspace command separately; do not silently install or upgrade dependencies. Return the receipt or exact failure to the designer. Syntax validation is not execution evidence. The exact installed Vercel package was inaccessible remotely (public source and package registry retrieval did not establish version 2.0.0). No claim of a successful offline or native run yet.
+This is disposable design research using the existing Agent Core qualification Workflow and synthetic provider, not application source. It uses no server, credentials, paid calls or cluster mutations; it does not install dependencies or modify the repository. It checks installed versions, plugin bundler invocation, prebuilt Worker/replay option compatibility and model Activity registration, and emits a bounded receipt. If compiled Core artifacts are missing, build through the existing workspace command separately; do not silently install or upgrade dependencies. The exact installed Vercel package was inaccessible remotely; the owner ran this specimen locally after building Agent Core. The first attempt stopped at the missing Core build guard. The subsequent two runs passed (2026-11-28, 21:45:01Z and 21:45:07Z), with identical receipt values below. The owner reported a pnpm workspace reinstall from the existing lockfile (923 packages, 0 downloaded) during the build command, followed by successful `tsc`; the probe itself did not install dependencies. The receipt is operator-supplied evidence, not an independently executed remote experiment; the clean local prompt was on main, but the terminal output does not include an exact HEAD. The inspected committed probe at the defense baseline has blob `5273164a9818b5ccbf2be30c5ccb1ec8d160cfaa`.
+
+```json
+{
+  "status": "pass",
+  "stage": "offline-only",
+  "versions": {
+    "@temporalio/worker": "1.24.0",
+    "@temporalio/vercel-ai-sdk": "2.0.0",
+    "@temporalio/workflow": "1.24.0",
+    "@ai-sdk/provider": "4.0.39",
+    "ai": "7.0.183"
+  },
+  "bundleBytes": 8500160,
+  "bundleSha256": "f8d1bf6e1429c041e49295d9b4becc90963a777089ae85f2774afb96fa02912c",
+  "hookInvocations": 1,
+  "activities": ["invokeEmbeddingModel", "invokeModel", "invokeModelStreaming"]
+}
+```
+
+Webpack 5.111.0 reported 1076ms and 991ms compilation respectively. This supports the selected plugin-aware prebuilt path: the installed hook ran, generated bytes were identical in these two runs, and Worker/replay configuration retained `codePath` without `workflowsPath`. It does not construct or run a native Worker, exercise the registered Activities, prove replay, establish reproducibility across machines, or measure RAM. The bundle includes qualification fixtures and is not a deployable app artifact. The exact application bundle, provider refusals, native execution/replay and RAM proof remain construction acceptance obligations. No live permission is implied. See [designer self-defense](DEFENSE.md).
 
 ## Upstream orientation (not pinned proof)
 
