@@ -43,7 +43,7 @@ Stop states are distinct: completed valid candidate, no further evidence needed,
 
 ## What the prompt must not grant
 
-The model may decide emphasis, wording, silence, admissible grounded opportunities, and descriptive text inside the captured canon-invention policy. It may propose finite plans, effects, transfers, obligations and time. Code must admit those against actor, rules, source and permission. Those admissions stay inside [What it must not do](../../product/storyteller/behavior-and-quality.md#what-it-must-not-do) and [Canon invention policy](../../product/storyteller/profiles-and-settings.md#canon-invention-policy).
+The model may decide emphasis, wording, silence, admissible grounded opportunities, and descriptive text inside the captured canon-invention policy. It may propose finite plans, effects, transfers, obligations and time. Code must admit those against actor, rules, source and permission. Those admissions stay inside [What it must not do](../../product/storyteller/behavior-and-quality.md#authority-limits) and [Canon invention policy](../../product/storyteller/profiles-and-settings.md#canon-invention-policy).
 
 The model must not decide dice, a forced player response, the scheduler, the provider key, the payer, retry eligibility, an unknown factual outcome, secret future state as public fact, permission escalation, SQL mutation, or destruction of canon.
 
@@ -53,7 +53,7 @@ The model must not decide dice, a forced player response, the scheduler, the pro
 
 | This claim | Relation | Governing claim | Why a change triggers review |
 | --- | --- | --- | --- |
-| What the prompt must not grant | constrained-by | [What it must not do](../../product/storyteller/behavior-and-quality.md#what-it-must-not-do) | If the product allows invented success, a reroll, an unearned reward, a private plan as fact, or an action for the player, this prompt would grant a decision code must currently reject |
+| What the prompt must not grant | constrained-by | [What it must not do](../../product/storyteller/behavior-and-quality.md#authority-limits) | If the product allows invented success, a reroll, an unearned reward, a private plan as fact, or an action for the player, this prompt would grant a decision code must currently reject |
 | What the prompt must not grant | constrained-by | [Canon invention policy](../../product/storyteller/profiles-and-settings.md#canon-invention-policy) | Descriptive text is allowed only inside the captured domain ceiling; if a domain permission starts allowing executable mechanics, a fabricated citation, or a player choice, admission would accept prose that policy forbids |
 
 ## Selected compilation and tool contract
@@ -143,4 +143,4 @@ Model text is data. It cannot raise round, read, money or latency allowance, pub
 
 | This claim | Relation | Governing claim | Why a change triggers review |
 | --- | --- | --- | --- |
-| Selected compilation and tool contract | constrained-by | [What it must not do](../../product/storyteller/behavior-and-quality.md#what-it-must-not-do) | If the product allows the model to roll, transfer items, or mint tools, the approved read vocabulary and the ban on model text changing dice, clock, or item outcome would admit a tool this section forbids |
+| Selected compilation and tool contract | constrained-by | [What it must not do](../../product/storyteller/behavior-and-quality.md#authority-limits) | If the product allows the model to roll, transfer items, or mint tools, the approved read vocabulary and the ban on model text changing dice, clock, or item outcome would admit a tool this section forbids |

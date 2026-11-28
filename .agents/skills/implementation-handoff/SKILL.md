@@ -7,7 +7,7 @@ description: Format one approved Change into a bounded implementation launch wit
 
 **Use:** format the launch for one source-grounded, reviewed Change. Do not implement it and do not commission it. Follow the [submission standard](../../references/planning-artifact-quality.md), [packet readiness](../../references/packet-readiness-review.md) and [implementation coordination](../../references/bounded-parent-orchestration.md). Missing decisions return to the planner or the contract owner. Verify the exact target, prerequisites, readiness and owner commission before recommending dispatch.
 
-The canonical task card is client-neutral. The coordinator applies the selected client's model policy when it dispatches. Cursor: [.cursor/MODEL-POLICY.md](../../../.cursor/MODEL-POLICY.md). Claude Code: [.claude/MODEL-POLICY.md](../../../.claude/MODEL-POLICY.md).
+The canonical task card and launch are client-neutral. The owner selects the implementation client for the commissioned Change or batch; a commission in that client is sufficient. If no client has been selected, deliver a portable launch without naming a default model or vendor. The coordinator applies only the selected client's model policy when it dispatches. Cursor: [.cursor/MODEL-POLICY.md](../../../.cursor/MODEL-POLICY.md). Claude Code: [.claude/MODEL-POLICY.md](../../../.claude/MODEL-POLICY.md).
 
 ## Source of truth
 

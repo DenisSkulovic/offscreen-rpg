@@ -1,6 +1,6 @@
 # Developer environments | three coding agents, one workstation
 
-**Question:** How can several Cursor agents work on Offscreen RPG without overwriting each other's code, game data, running services or ports?
+**Question:** How can several coding agents work on Offscreen RPG without overwriting each other's code, game data, running services or ports?
 
 **Audience:** humans first. This page explains the selected model and separates three things: the **current source** (commands and declarations that exist), a **dated runtime observation** (what one run saw) and the **selected target** (not yet commands).
 
@@ -24,15 +24,15 @@ flowchart LR
 
 ## The idea in one minute
 
-A Cursor is a programmer working on a particular piece of the game. A **worktree** gives it separate source files. An **environment** gives it a separate address and, when needed, a place to run the game. A **tenant** gives it separate saved data. All environments share the same underlying workstation and some database/object/workflow servers.
+An implementation agent works on a particular piece of the game. A **worktree** gives it separate source files. An **environment** gives it a separate address and, when needed, a place to run the game. A **tenant** gives it separate saved data. All environments share the same underlying workstation and some database/object/workflow servers.
 
 Three programmers need not run three complete copies of everything. One may edit source and run unit tests without a game server. Another may need a browser. A third may need the full application. Each should consume only the resources its task actually needs.
 
 ```mermaid
 flowchart TB
-    H["One developer workstation"] --> A["Cursor A · separate code"]
-    H --> B["Cursor B · separate code"]
-    H --> C["Cursor C · separate code"]
+    H["One developer workstation"] --> A["Agent A · separate code"]
+    H --> B["Agent B · separate code"]
+    H --> C["Agent C · separate code"]
     A -.->|"when needed"| E1["Environment A"]
     B -.->|"when needed"| E2["Environment B"]
     C -.->|"when needed"| E3["Environment C"]
@@ -56,7 +56,7 @@ flowchart TB
     L["Release acceptance cluster · kind-offscreen-release"] -.- H
 ```
 
-**Important distinction:** the small environment boxes are **not** separate Kubernetes clusters. The release lab is a different cluster with a different purpose; it must not be repurposed as an extra Cursor stack.
+**Important distinction:** the small environment boxes are **not** separate Kubernetes clusters. The release lab is a different cluster with a different purpose; it must not be repurposed as an extra development stack.
 
 ## What is running, and when?
 
@@ -88,7 +88,7 @@ These six roles are application processes, **not** six separate full copies of P
 
 ## The two most important safety rules
 
-**Your environment is yours.** A Cursor may modify or park its own workloads, but it must not kill another Cursor's processes, adopt its ports, use its database identity, or reset shared infrastructure to fix its own test. When a slot stops, its saved data and tenant secrets remain.
+**Your environment is yours.** An authorized agent may modify or park its own workloads, but it must not kill another agent's processes, adopt its ports, use its database identity, or reset shared infrastructure to fix its own test. When a slot stops, its saved data and tenant secrets remain.
 
 **A failed startup does not get to occupy half a stack.** If an agent requests a complete stack and readiness fails, the intended behavior is to park **all its attempted application roles**, verify cleanup, and report whether the cause was capacity or a software defect. If cleanup fails, report `rollback-incomplete`; do not claim the slot is parked. This has focused test evidence in the DXK09 receipts, but is not an accepted unattended workflow.
 
@@ -125,7 +125,7 @@ The selected correction is simple to state: **image preparation returns one veri
 | Automatic partial-start rollback | Local Cursor tests reported; integrated acceptance pending |
 | Reserve and attach without launching pods | Source-tested CLI. No live cluster observation in this Change |
 | Activate Web-only/API/full profiles | **Selected target, not implemented** (DXK10 cancelled) |
-| Three simultaneously productive Cursor agents | End-user goal; not yet demonstrated |
+| Three simultaneously productive implementation agents | End-user goal; not yet demonstrated |
 | Four healthy full application stacks | Separate capacity target; unproven on this machine |
 | Real browser OAuth and complete game/release acceptance | Separate outstanding proofs |
 

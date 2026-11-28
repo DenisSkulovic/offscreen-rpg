@@ -27,7 +27,7 @@ Choose the existing owner using the permanent, temporary and evidence tables bel
 | Location | Expected to contain | Should not contain | Staleness review |
 | --- | --- | --- | --- |
 | [`README.md`](README.md) | Human introduction and route to major subsystems | Execution diary or a full competing handbook | Product description/links after material changes |
-| [`WORKFLOW.md`](WORKFLOW.md) | **How we work:** Undertaking → Design → ratified docs → Changes → cheap Cursor implementation → proof/retirement | Detailed project-specific packet contents | When actual workflow rules change |
+| [`WORKFLOW.md`](WORKFLOW.md) | **How we work:** Undertaking → Design → ratified docs → Changes → bounded implementation by the selected client → proof/retirement | Detailed project-specific packet contents | When actual workflow rules change |
 | **`REPOSITORY-STRUCTURE.md` (this page)** | **Where things live**, their permanence, classification and cleanup rules | Every individual folder's ever-changing status | When directory ownership, retention or controls change |
 | `AGENTS.md`, `CHATGPT.md`, `CLAUDE.md` | Compact agent/client bootstrap and planner-specific rules | Copies of product law and dated Change handoffs | Verify all point at current canonical process |
 | [`.agents/`](.agents/README.md) | Maintained coding-agent harness, roles, rules, skills, references, curated knowledge | Runtime Storyteller prompts or product commitments | After harness/model policy changes; avoid competing client rules |
@@ -164,7 +164,7 @@ The [21 November structural audit](https://github.com/DenisSkulovic/offscreen-rp
 
 | Need | Detailed owner |
 | --- | --- |
-| Development lifecycle and branch choreography | [WORKFLOW.md](WORKFLOW.md) · [Cursor parent orchestration](.agents/references/bounded-parent-orchestration.md) |
+| Development lifecycle and branch choreography | [WORKFLOW.md](WORKFLOW.md) · [Implementation coordination](.agents/references/bounded-parent-orchestration.md) |
 | Work-unit classification and Current work | [taxonomy](work/WORK-TAXONOMY.md) · [QUEUE](work/QUEUE.md) |
 | Design acceptance and retirement | [Designs](work/designs/README.md) · [design ledger](work/designs/ledger/2026-11.md) |
 | Change planning, closure and retirement | [Change standard](.agents/references/change-work-unit-standard.md) · [archive](work/changes/archive/README.md) |
