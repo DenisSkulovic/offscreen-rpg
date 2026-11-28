@@ -82,7 +82,7 @@ export function createDatabase(
     ): Promise<T> {
       return executeManagedTransaction(
         {
-          withClient,
+          withTransactionClient: runtime.withTransactionClient,
           onBackgroundError,
           telemetry,
         },

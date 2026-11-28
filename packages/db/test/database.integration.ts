@@ -13,12 +13,13 @@ import {
 import { tmpdir } from 'node:os';
 import { AppliedMigrationPrefixError } from '../src/migrations/journal';
 import { sql } from 'drizzle-orm';
-import { Client, type PoolClient, type QueryResult } from 'pg';
+import { Client, Pool, type PoolClient, type QueryResult } from 'pg';
 import { createDatabase, readDatabaseConfig, DatabaseTransactionError } from '../src';
 import { applyMigrations } from '../src/migrate';
 import { createManagedClientRuntime } from '../src/connection/managed-client';
 import { executeManagedTransaction } from '../src/transaction/execute';
 import type { TransactionPolicy } from '../src/transaction/policy';
+import type { AdmissionClock } from '../src/connection/admission';
 
 const url = process.env['DATABASE_TEST_URL'];
 if (!url) {
@@ -71,6 +72,117 @@ function findSqlStateCode(error: unknown, code: string): boolean {
     current = current.cause;
   }
   return false;
+}
+
+class SettlementClock implements AdmissionClock {
+  nowValue = 0;
+  timers: Array<{ at: number; fn: () => void; handle: symbol }> = [];
+
+  now = () => this.nowValue;
+
+  setTimeout = (fn: () => void, delayMs: number) => {
+    const handle = Symbol('timer');
+    this.timers.push({ at: this.nowValue + delayMs, fn, handle });
+    return handle;
+  };
+
+  clearTimeout = (handle: unknown) => {
+    this.timers = this.timers.filter((timer) => timer.handle !== handle);
+  };
+
+  tick(ms: number) {
+    this.nowValue += ms;
+    const due = this.timers
+      .filter((timer) => timer.at <= this.nowValue)
+      .sort((a, b) => a.at - b.at);
+    this.timers = this.timers.filter((timer) => timer.at > this.nowValue);
+    for (const timer of due) {
+      timer.fn();
+    }
+  }
+}
+
+interface SettlementObservations {
+  commits: number;
+  connects: number;
+  releaseArgs: unknown[];
+}
+
+/**
+ * Test-local harness: a real max:1 pg.Pool whose checked-out PoolClient is
+ * wrapped by a Proxy. Only the sole string COMMIT query and release are
+ * intercepted; every other member is the real client's own, bound to it.
+ */
+function createSettlementRuntime(
+  pool: Pool,
+  clock: SettlementClock,
+  afterCommit?: () => void | Promise<void>,
+) {
+  const observed: SettlementObservations = {
+    commits: 0,
+    connects: 0,
+    releaseArgs: [],
+  };
+  const runtime = createManagedClientRuntime<PoolClient>({
+    maxActive: 1,
+    maxQueued: 0,
+    acquireTimeoutMs: 5_000,
+    clock,
+    connect: async () => {
+      const target = await pool.connect();
+      observed.connects += 1;
+      return new Proxy(target, {
+        get(_target, prop) {
+          const value: unknown = Reflect.get(target, prop, target);
+          if (prop === 'query') {
+            return (...args: unknown[]) => {
+              const query = target.query as unknown as (
+                ...queryArgs: unknown[]
+              ) => unknown;
+              if (args.length === 1 && args[0] === 'COMMIT') {
+                observed.commits += 1;
+                return (async () => {
+                  const result = await Reflect.apply(query, target, args);
+                  await afterCommit?.();
+                  return result;
+                })();
+              }
+              return Reflect.apply(query, target, args);
+            };
+          }
+          if (prop === 'release') {
+            return (...args: unknown[]) => {
+              observed.releaseArgs.push(args[0]);
+              return Reflect.apply(
+                target.release as unknown as (...a: unknown[]) => unknown,
+                target,
+                args,
+              );
+            };
+          }
+          return typeof value === 'function'
+            ? (value as (...a: unknown[]) => unknown).bind(target)
+            : value;
+        },
+      }) as PoolClient;
+    },
+    end: async () => {
+      await pool.end();
+    },
+  });
+  const execute = <T>(
+    policy: TransactionPolicy,
+    run: Parameters<typeof executeManagedTransaction<T>>[2],
+  ) =>
+    executeManagedTransaction(
+      {
+        withTransactionClient: runtime.withTransactionClient.bind(runtime),
+        onBackgroundError: () => {},
+      },
+      policy,
+      run,
+    );
+  return { runtime, observed, execute };
 }
 
 test('PostgreSQL persistence component', async (t) => {
@@ -540,7 +652,7 @@ test('PostgreSQL persistence component', async (t) => {
         await assert.rejects(
           executeManagedTransaction(
             {
-              withClient: runtime.withClient.bind(runtime),
+              withTransactionClient: runtime.withTransactionClient.bind(runtime),
               onBackgroundError: () => {},
             },
             componentPolicy(),
@@ -557,6 +669,129 @@ test('PostgreSQL persistence component', async (t) => {
           recordingClient.queries.filter((text) => text === 'ROLLBACK').length,
           0,
         );
+      },
+    );
+
+    await t.test(
+      'native settlement specimens: late ack, lost ack and pre-COMMIT timeout',
+      async () => {
+        await admin.query('DROP TABLE IF EXISTS dbf_e1_settlement_fixture');
+        await admin.query(
+          'CREATE TABLE dbf_e1_settlement_fixture (id text primary key, value integer not null)',
+        );
+        const markerRows = async (id: string) =>
+          (
+            await admin.query(
+              'SELECT id, value FROM dbf_e1_settlement_fixture WHERE id = $1',
+              [id],
+            )
+          ).rows;
+        const insertMarker = (id: string) =>
+          sql`INSERT INTO dbf_e1_settlement_fixture VALUES (${id}, 1)`;
+        const pools: Pool[] = [];
+        const newPool = () => {
+          const pool = new Pool({ ...config, max: 1 });
+          pools.push(pool);
+          return pool;
+        };
+        try {
+          // Late acknowledgement: real COMMIT succeeds, then the deadline passes.
+          const lateClock = new SettlementClock();
+          const late = createSettlementRuntime(newPool(), lateClock, () =>
+            lateClock.tick(600_000),
+          );
+          let lateCallbacks = 0;
+          try {
+            const value = await late.execute(componentPolicy(), async (tx) => {
+              lateCallbacks += 1;
+              await tx.execute(insertMarker('late-ack'));
+              return 'late-ack-done';
+            });
+            assert.equal(value, 'late-ack-done');
+            assert.equal(lateCallbacks, 1);
+            assert.equal(late.observed.commits, 1);
+            assert.deepEqual(await markerRows('late-ack'), [
+              { id: 'late-ack', value: 1 },
+            ]);
+          } finally {
+            await late.runtime.close();
+          }
+
+          // Lost acknowledgement: real COMMIT succeeds, synthetic error models ack loss.
+          const lostError = new Error('synthetic lost commit acknowledgement');
+          let lostFired = false;
+          const lost = createSettlementRuntime(
+            newPool(),
+            new SettlementClock(),
+            () => {
+              if (!lostFired) {
+                lostFired = true;
+                throw lostError;
+              }
+            },
+          );
+          let lostCallbacks = 0;
+          try {
+            await assert.rejects(
+              lost.execute(componentPolicy({ retry: 'none' }), async (tx) => {
+                lostCallbacks += 1;
+                await tx.execute(insertMarker('lost-ack'));
+              }),
+              (error: unknown) => {
+                assert.ok(error instanceof DatabaseTransactionError);
+                assert.equal(error.category, 'commit-unknown');
+                return true;
+              },
+            );
+            assert.equal(lostCallbacks, 1);
+            assert.equal(lost.observed.commits, 1);
+            assert.deepEqual(await markerRows('lost-ack'), [
+              { id: 'lost-ack', value: 1 },
+            ]);
+            assert.ok(
+              lost.observed.releaseArgs.some((arg) => arg === true),
+              'discard must be requested on release',
+            );
+            // The synthetic loss is one-shot; the next borrow is a fresh healthy client.
+            assert.equal(
+              await lost.execute(
+                componentPolicy({ readOnly: true }),
+                async () => 'next-lease',
+              ),
+              'next-lease',
+            );
+          } finally {
+            await lost.runtime.close();
+          }
+
+          // Pre-COMMIT timeout: deadline passes inside the callback after INSERT.
+          const earlyClock = new SettlementClock();
+          const early = createSettlementRuntime(newPool(), earlyClock);
+          try {
+            await assert.rejects(
+              early.execute(componentPolicy(), async (tx) => {
+                await tx.execute(insertMarker('pre-commit-timeout'));
+                earlyClock.tick(600_000);
+              }),
+              (error: unknown) => {
+                assert.ok(error instanceof DatabaseTransactionError);
+                return true;
+              },
+            );
+            assert.equal(early.observed.commits, 0);
+            assert.deepEqual(await markerRows('pre-commit-timeout'), []);
+            const next = await early.execute(
+              componentPolicy(),
+              async () => 'next-lease',
+            );
+            assert.equal(next, 'next-lease');
+          } finally {
+            await early.runtime.close();
+          }
+        } finally {
+          await Promise.allSettled(pools.map((pool) => pool.end()));
+          await admin.query('DROP TABLE IF EXISTS dbf_e1_settlement_fixture');
+        }
       },
     );
 
