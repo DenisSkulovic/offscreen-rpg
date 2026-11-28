@@ -28,6 +28,18 @@
 {{- if not $b.dbSecret -}}{{- fail "missing bindings.dbSecret" -}}{{- end -}}
 {{- if not $b.appSecret -}}{{- fail "missing bindings.appSecret" -}}{{- end -}}
 {{- if not $b.objectStorage -}}{{- fail "missing bindings.objectStorage" -}}{{- end -}}
+{{- if hasKey $b "agentWorker" -}}
+{{- $a := $b.agentWorker -}}
+{{- if not (kindIs "map" $a) -}}{{- fail "bindings.agentWorker must be an object" -}}{{- end -}}
+{{- range $k, $_ := $a -}}
+{{- if not (has $k (list "ref" "bundleSha256" "namespaceId" "replicas" "memoryProfile")) -}}{{- fail (printf "bindings.agentWorker unknown field %s" $k) -}}{{- end -}}
+{{- end -}}
+{{- if not (regexMatch "^offscreen-dev-workspace:agent-[0-9a-f]{64}$" (toString $a.ref)) -}}{{- fail "bindings.agentWorker.ref must be an exact agent artifact ref" -}}{{- end -}}
+{{- if not (regexMatch "^[0-9a-f]{64}$" (toString $a.bundleSha256)) -}}{{- fail "bindings.agentWorker.bundleSha256 invalid" -}}{{- end -}}
+{{- if not (regexMatch "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" (toString $a.namespaceId)) -}}{{- fail "bindings.agentWorker.namespaceId invalid" -}}{{- end -}}
+{{- if not (and (not (kindIs "string" $a.replicas)) (has (toString $a.replicas) (list "0" "1" "2"))) -}}{{- fail "bindings.agentWorker.replicas must be 0, 1 or 2" -}}{{- end -}}
+{{- if not (has (toString $a.memoryProfile) (list "lean" "fallback")) -}}{{- fail "bindings.agentWorker.memoryProfile invalid" -}}{{- end -}}
+{{- end -}}
 {{- if ne (int .Values.replicas) 1 -}}{{- fail "development requires replicas=1" -}}{{- end -}}
 {{- if .Values.replicasByRole -}}
 {{- range $role, $count := .Values.replicasByRole -}}
@@ -1257,4 +1269,103 @@ spec:
           requests:
             cpu: {{ .Values.resources.requests.cpu | quote }}
             memory: {{ .Values.resources.requests.relay.memory | quote }}
+{{- end -}}
+
+
+{{- define "offscreen-app.dev.env.agent-worker" -}}
+- name: OFFSCREEN_AGENT_PROFILE
+  value: "synthetic-e1"
+- name: OFFSCREEN_AGENT_NAMESPACE
+  value: {{ .Values.bindings.namespace | quote }}
+- name: OFFSCREEN_AGENT_NAMESPACE_ID
+  value: {{ .Values.bindings.agentWorker.namespaceId | quote }}
+- name: OFFSCREEN_AGENT_ADDRESS
+  value: {{ .Values.bindings.temporalAddress | quote }}
+- name: OFFSCREEN_AGENT_QUEUE
+  value: "agent-worker-e1-v1"
+- name: OFFSCREEN_AGENT_POD_UID
+  valueFrom:
+    fieldRef:
+      fieldPath: metadata.uid
+- name: OFFSCREEN_AGENT_POD_NAME
+  valueFrom:
+    fieldRef:
+      fieldPath: metadata.name
+- name: OFFSCREEN_AGENT_BUNDLE_SHA256
+  value: {{ .Values.bindings.agentWorker.bundleSha256 | quote }}
+{{- end -}}
+
+{{- define "offscreen-app.doc.deployment.agent-worker.dev" -}}
+{{- $a := .Values.bindings.agentWorker -}}
+{{- $fallback := eq (toString $a.memoryProfile) "fallback" -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-worker
+  namespace: {{ .Values.bindings.namespace }}
+  labels:
+    app: agent-worker
+    offscreen.dev/slot: {{ .Values.bindings.slotId | quote }}
+    offscreen.dev/owner: offscreen-dev
+    offscreen.rpg/profile: dev-slot
+spec:
+  replicas: {{ int $a.replicas }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: agent-worker
+      offscreen.dev/slot: {{ .Values.bindings.slotId | quote }}
+  template:
+    metadata:
+      labels:
+        app: agent-worker
+        offscreen.dev/slot: {{ .Values.bindings.slotId | quote }}
+        offscreen.dev/owner: offscreen-dev
+        offscreen.rpg/profile: dev-slot
+    spec:
+      {{- include "offscreen-app.podSpecFlags" . | nindent 6 }}
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        {{- include "offscreen-app.dev.security.pod" . | nindent 8 }}
+      containers:
+      - name: agent-worker
+        image: {{ $a.ref | quote }}
+        imagePullPolicy: Never
+        workingDir: "/app/apps/agent-worker"
+        command:
+        - node
+        - /app/apps/agent-worker/dist/main.js
+        env:
+          {{- include "offscreen-app.dev.env.agent-worker" . | nindent 10 }}
+        securityContext:
+          {{- include "offscreen-app.dev.security.container" . | nindent 10 }}
+        startupProbe:
+          httpGet:
+            path: /startup
+            port: 3003
+          periodSeconds: 2
+          timeoutSeconds: 1
+          failureThreshold: 50
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 3003
+          periodSeconds: 2
+          timeoutSeconds: 1
+          failureThreshold: 1
+        livenessProbe:
+          httpGet:
+            path: /live
+            port: 3003
+          periodSeconds: 10
+          timeoutSeconds: 1
+          failureThreshold: 3
+        resources:
+          requests:
+            cpu: "100m"
+            memory: {{ ternary "384Mi" "256Mi" $fallback | quote }}
+          limits:
+            cpu: "500m"
+            memory: {{ ternary "768Mi" "512Mi" $fallback | quote }}
 {{- end -}}

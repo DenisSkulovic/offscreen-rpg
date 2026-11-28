@@ -13,7 +13,7 @@ ENV PATH="$PNPM_HOME:$PATH"
 RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate \
     && chmod -R a+rX "$COREPACK_HOME"
 
-FROM base AS deps
+FROM base AS installed
 WORKDIR /app
 COPY infra/images/common/docker.npmrc .npmrc
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json ./
@@ -24,6 +24,8 @@ RUN --mount=type=cache,id=offscreen-pnpm-store,target=/pnpm/store \
     pnpm fetch --frozen-lockfile
 RUN --mount=type=cache,id=offscreen-pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --offline
+
+FROM installed AS deps
 # Workspace packages export types from dist/. Watch mode cannot resolve them until this build.
 # The app itself is compiled by its watcher. ^... builds dependencies only, so web does not next-build.
 # One immutable image for every dev role. Containers still start their own command.
@@ -33,6 +35,19 @@ RUN pnpm exec turbo run build \
   --filter=@offscreen/api^... \
   --filter=@offscreen/game-authority^... \
   --filter=@offscreen/worker^...
+
+# Optional agent artifact (explicit target only; never built by the default target).
+# AGENT_ROLE_FILTER is part of the artifact fingerprint (image-plan.mjs AGENT_ROLE_FILTER).
+FROM installed AS agent-build
+ARG AGENT_ROLE_FILTER="@offscreen/agent-worker..."
+RUN pnpm exec turbo run build --filter="${AGENT_ROLE_FILTER}"
+
+FROM base AS agent-runtime
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=agent-build --chown=node:node /app/ ./
+USER node
+CMD ["node", "/app/apps/agent-worker/dist/main.js"]
 
 FROM base AS runner
 WORKDIR /app
