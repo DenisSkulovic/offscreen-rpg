@@ -1,6 +1,9 @@
 import { Client, Connection } from '@temporalio/client';
 import { NativeConnection, Worker } from '@temporalio/worker';
-import type { WorkerOptions } from '@temporalio/worker';
+import type { WorkerOptions, WorkerStatus } from '@temporalio/worker';
+
+/** Detached copy of the three observable Worker status fields. */
+export type WorkerStatusSnapshot = Readonly<Pick<WorkerStatus, 'runState' | 'workflowPollerState' | 'activityPollerState'>>;
 
 /**
  * Native Temporal host custody: one native connection, one client connection,
@@ -14,6 +17,11 @@ export interface TemporalHost {
   ): Promise<{ readonly termination: Promise<void> }>;
   stopWorker(): Promise<void>;
   close(): Promise<void>;
+  /**
+   * Synchronous point-in-time Worker status copy while the host is running;
+   * null when no running generation exists or the native read throws.
+   */
+  getWorkerStatus(): WorkerStatusSnapshot | null;
 }
 
 type HostState = 'idle' | 'starting' | 'running' | 'stopping' | 'closing' | 'closed' | 'failed';
@@ -23,7 +31,7 @@ export interface HostDependencies {
   connectNative(address: string): Promise<NativeConnection>;
   connectClient(address: string): Promise<Connection>;
   createClient(connection: Connection, namespace: string): Client;
-  createWorker(options: WorkerOptions): Promise<Pick<Worker, 'run' | 'shutdown'>>;
+  createWorker(options: WorkerOptions): Promise<Pick<Worker, 'run' | 'shutdown' | 'getStatus'>>;
 }
 
 const nativeDependencies: HostDependencies = {
@@ -36,7 +44,7 @@ const nativeDependencies: HostDependencies = {
 type RunOutcome = { readonly ok: true } | { readonly ok: false; readonly err: unknown };
 
 interface Generation {
-  readonly worker: Pick<Worker, 'run' | 'shutdown'>;
+  readonly worker: Pick<Worker, 'run' | 'shutdown' | 'getStatus'>;
   outcome: Promise<RunOutcome>;
   stopping: boolean;
 }
@@ -151,7 +159,7 @@ class Host implements TemporalHost {
   }
 
   private async start(workerOptions: WorkerOptions): Promise<{ readonly termination: Promise<void> }> {
-    let worker: Pick<Worker, 'run' | 'shutdown'>;
+    let worker: Pick<Worker, 'run' | 'shutdown' | 'getStatus'>;
     try {
       worker = await this.deps.createWorker(workerOptions);
     } catch (err) {
@@ -195,6 +203,20 @@ class Host implements TemporalHost {
     // the consumer still receives the original rejecting promise.
     termination.catch(noop);
     return { termination };
+  }
+
+  getWorkerStatus(): WorkerStatusSnapshot | null {
+    if (this.state !== 'running' || !this.generation) return null;
+    try {
+      const status = this.generation.worker.getStatus();
+      return {
+        runState: status.runState,
+        workflowPollerState: status.workflowPollerState,
+        activityPollerState: status.activityPollerState,
+      };
+    } catch {
+      return null;
+    }
   }
 
   stopWorker(): Promise<void> {
