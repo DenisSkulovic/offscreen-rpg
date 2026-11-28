@@ -10,6 +10,14 @@ Game Authority admits state transitions, enforces time and permissions, honors v
 
 Applicability is authoritative and **fail-closed**. If a capability, ability, rule, or adapter is not supported for the current form and situation, the product refuses or narrows rather than improvising a substitute. The selected product direction treats that refusal as normal operation, not as a temporary gap to paper over with model judgment.
 
+## Campaign configuration
+
+The selected product target offers curated compatible configurations. Enabled rule families and their capability scope, participation in precise executable time, and pace within clock-enabled play are independent dimensions, not an unrestricted compatibility promise. Narrative-only play with or without a precise clock is a legitimate target. Partial mechanics without a precise clock are a future composition only for rules that do not require that clock; a missing required timing contract must cause refusal, not silent removal of the rule. Partial clock-enabled mechanics are a legitimate target and the existing bounded rehearsal is one particular realization. Full D&D remains an optional authored experience aspiration; exact edition, presets, compatibility and coverage beyond the existing subset are not selected here.
+
+Immediate, accelerated and real-time pace are product directions where precise time participates; hybrid is a future configuration mixing pacing/interaction only where an admitted policy supports it, not arbitrary suspension of rules. Instant settlement is not clockless: declared durations, costs, checks and ordered consequences remain exact. No new clockless or hybrid API is selected. The first solo milestone and existing admitted configurations remain unchanged.
+
+At creation, capture the effective admitted configuration. Initially pin enabled mechanical packages and precise-clock participation for that campaign. Ordinary settings saves cannot change those authorities. Allowed creative changes govern future uncommitted work; authorized pace changes use the existing explicit reschedule and captured-revision contract. Locked campaign restrictions remain. Ordinary admitted changes of form or capability within the existing package remain gameplay, not configuration migration. A historical fork retains the source scene's pins, independent state and fresh external authorization; it cannot bypass this boundary. Changing packages or clock participation requires a separately selected migration contract preserving applicable possessions, conditions, pending commitments, obligations, historical pins and incompatibility/refusal. No migration API or implementation is selected.
+
 ## Authority split
 
 | Actor | May | Must not |

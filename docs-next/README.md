@@ -1,0 +1,5 @@
+# E2 staging custody | not canonical
+
+This temporary tree belongs only to the authorized implementation/gameplay-knowledge-refoundation integration custodian. Its source planning reference is main b594e5f9028f94f40783b1957b0a982eb388de68; the actual preparation SHA and promoted blob identities are recorded in the group receipt. The eleven files under product/gameplay mirror their final canonical paths under docs/product/gameplay. Relative links are written in final canonical coordinates, not draft coordinates. No normal navigation or authority from this tree.
+
+The group register owns the exact eleven-file inventory and independent authoring lanes. Authors may create only their assigned paths and may not edit or remove this README. PWR-E2-05 alone verifies populated-tree discovery isolation, all exact draft/custody identities and physical entries, publishes the eleven canonical articles together, removes precisely the twelve authorized files and empty directories, and proves absence. Refuse foreign or ignored entries and symlinks; never delete recursively. Do not commit this tree to main.
