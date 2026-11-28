@@ -57,7 +57,7 @@ Ordered classification precedence remains: (1) Current target down; (2) Current 
 | Confident unequal sets | Mismatch |
 | Fresh failed scrape with unavailable ownership confidence | Current target down |
 
-Obligations preserved in [NATIVE-INPUTS](NATIVE-INPUTS.md#h03-correction--exact-overview-identity-and-status-contract), [07 T03](2026-11-28--obs-e2-07-grafana-dashboards/TASKS.md) and [13 T01](2026-11-28--obs-e2-13-joint-qualification/TASKS.md) (pinned `promtool test rules`). Assigned regression proof PASS for readiness; actual execution NOT RUN.
+Obligations preserved in [NATIVE-INPUTS](NATIVE-INPUTS.md#h03-correction--exact-overview-identity-and-status-contract), [07 T03](2026-11-28--obs-e2-07-grafana-dashboards/TASKS.md) and [13 T01](../../../../changes/archive/2026-11/observability/2026-11-28--obs-e2-13-joint-qualification/TASKS.md) (pinned `promtool test rules`). Assigned regression proof PASS for readiness; actual execution NOT RUN.
 
 ## 5. Final readiness gates
 

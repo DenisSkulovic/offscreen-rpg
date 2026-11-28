@@ -536,9 +536,6 @@ export const FORWARD_ALLOWLIST = {
   },
 };
 
-/** Internal E2 upgrade marker authorizations; only the adapter below adds entries. */
-const E2_MARKER_HELD = new WeakSet();
-
 const FORWARD_LINE = /^Forwarding from 127\.0\.0\.1:(\d+) -> (\d+)$/;
 const HANDLING_LINE = /^Handling connection for (\d+)$/;
 
@@ -595,7 +592,7 @@ export async function openForwards(identity, held, options) {
       refuse('refused: forward binding is not allowed');
     }
     seen.add(binding.key);
-    if (spec.diagnostic && held.mode !== 'proof' && !E2_MARKER_HELD.has(held)) {
+    if (spec.diagnostic && held.mode !== 'proof') {
       refuse('refused: diagnostic forward requires a proof lock');
     }
     if (!spec.diagnostic && held.mode === 'shared' && held.pending === true) {
@@ -824,7 +821,7 @@ export async function openForwards(identity, held, options) {
   }
 }
 
-const E2_MARKER_PRE_INTENT_KEYS = ['diagnosticHttp', 'prometheus', 'loki', 'tempo'];
+const E2_MARKER_PRE_INTENT_KEYS = ['prometheus', 'loki', 'tempo'];
 const E2_MARKER_REPLAY_KEYS = ['prometheus', 'loki', 'tempo'];
 const E2_PHASES = ['prometheus-intent', 'grafana-intent', 'final-verification'];
 
@@ -833,8 +830,8 @@ const E2_PHASES = ['prometheus-intent', 'grafana-intent', 'final-verification'];
  * not proof mode and not a public diagnostic permission: it needs the actual
  * live exclusive custody handle and an exact E1 developer predecessor.
  *
- * stage 'pre-intent': no pending record may exist (and none is owned); the one
- *   ephemeral loopback 4318 diagnosticHttp binding plus query bindings.
+ * stage 'pre-intent': no pending record may exist (and none is owned); query
+ *   bindings only. Synthetic submissions use the identity-bound API proxy.
  * stage 'replay': the handle must own an upgrade-e2 record; only fixed query
  *   bindings (prometheus/loki/tempo), never a collector/diagnostic forward.
  *
@@ -911,12 +908,8 @@ export async function openE2UpgradeMarkerForwards(identity, custody, options) {
     refuse('refused: e2 marker forward stage is invalid');
   }
   const held = { fd: custody.fd, mode: 'exclusive', pending: false };
-  E2_MARKER_HELD.add(held);
   return openForwards(identity, held, {
-    bindings: keys.map((key) => ({
-      key,
-      localPort: key === 'diagnosticHttp' ? 0 : FORWARD_ALLOWLIST[key].local,
-    })),
+    bindings: keys.map((key) => ({ key, localPort: FORWARD_ALLOWLIST[key].local })),
     deadline: options.deadline,
     now: options.now,
     signal: options.signal,

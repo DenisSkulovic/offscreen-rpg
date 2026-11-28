@@ -199,16 +199,16 @@ test('preservation allows P/G roll and new objects but refuses identity loss', (
   assert.equal(projectE2Preservation({ namespace: { uid: 'u' }, objects: {} }), null);
 });
 
-test('marker adapter: pre-intent opens loopback diagnostic plus query forwards only', async () => {
+test('marker adapter: pre-intent opens loopback query forwards only', async () => {
   const f = await fixture();
   const calls = [];
   const forwards = await openE2UpgradeMarkerForwards(identity, f.custody, {
     ...adapterOptions(calls),
     stateRoot: f.stateRoot,
   });
-  assert.deepEqual(Object.keys(forwards.ports).sort(), ['diagnosticHttp', 'loki', 'prometheus', 'tempo']);
+  assert.deepEqual(Object.keys(forwards.ports).sort(), ['loki', 'prometheus', 'tempo']);
   assert.ok(calls.every((call) => call.args.includes('127.0.0.1')));
-  assert.ok(calls.some((call) => call.args.at(-1) === ':4318'));
+  assert.ok(calls.every((call) => !call.args.at(-1).endsWith(':4318')));
   assert.ok(calls.every((call) => call.options.fds[0] === f.custody.fd));
   await forwards.close();
   f.done();
@@ -232,6 +232,16 @@ test('marker adapter refuses unauthorized, nonexclusive, wrong predecessor and c
   }
   assert.equal(calls.length, 0);
   f.done();
+});
+
+test('pre-intent custody is live, context-bound and clear', async () => {
+  const f = await fixture();
+  assert.equal(f.custody.assertPreIntentClear(devKind.contextName), true);
+  assert.throws(() => f.custody.assertPreIntentClear('kind-offscreen-release'), /not clear/);
+  f.custody.begin(e2Begin({ run: 'r' }));
+  assert.throws(() => f.custody.assertPreIntentClear(devKind.contextName), /not clear/);
+  f.done();
+  assert.throws(() => f.custody.assertPreIntentClear(devKind.contextName), /closed/);
 });
 
 test('public openForwards still refuses diagnostic for exclusive mode and recursion is refused', async () => {
@@ -312,14 +322,16 @@ test('marker probe runs under the inherited lock fd and keeps only sanitized evi
   const result = await runMarkerProbe({
     custody: f.custody,
     stage: 'pre-intent',
-    ports: { diagnosticHttp: 4000, prometheus: 19090, loki: 13100, tempo: 13200 },
-    startChild: probeChild(seen, 'OTLP accepted traces\nPASS trace\nPASS log\nPASS metric\nSIGNAL PASS\n'),
+    ports: { prometheus: 19090, loki: 13100, tempo: 13200 },
+    submitMarker: async () => ({ ok: true, markerIds: parseIdentityBytes(IDENTITY_TEXT) }),
+    startChild: probeChild(seen, 'PASS trace\nPASS log\nPASS metric\nQUERY PASS\n'),
   });
   assert.equal(result.ok, true);
+  assert.equal(result.receipt.stage, 'pre-intent');
   assert.deepEqual(seen.options.fds, [f.custody.fd]);
-  assert.equal(seen.args.length, 6);
+  assert.equal(seen.args.length, 7);
   assert.equal(seen.args[0], SIGNAL_PROBE_PATH);
-  assert.equal(seen.args[2], 'http://127.0.0.1:4000');
+  assert.equal(seen.args[2], 'http://127.0.0.1:1');
   assert.equal(result.receipt.markerIds.now, NOW);
   assert.deepEqual(Object.keys(result.receipt).sort(), ['markerIds', 'positives', 'stage']);
   assert.ok(!JSON.stringify(result).includes('payload-body'));
@@ -332,7 +344,8 @@ test('marker probe: missing positive after POST fences; replay is query-only', a
   const pre = await runMarkerProbe({
     custody: f.custody,
     stage: 'pre-intent',
-    ports: { diagnosticHttp: 4000, prometheus: 1, loki: 2, tempo: 3 },
+    ports: { prometheus: 1, loki: 2, tempo: 3 },
+    submitMarker: async () => ({ ok: true, markerIds: parseIdentityBytes(IDENTITY_TEXT) }),
     startChild: probeChild({}, 'PASS trace\nPASS log\n', false),
   });
   assert.equal(pre.ok, false);
@@ -423,6 +436,26 @@ const BINDING = 'dd'.repeat(32);
 const profile = readPlatformProfile('dev');
 const memoryOk = { ok: true, stdout: 'MemAvailable: 8388608 kB\n' };
 
+const deployment = (name, container, cpu, memory) => ({
+  kind: 'Deployment',
+  metadata: { name },
+  spec: {
+    replicas: 1,
+    template: {
+      spec: { containers: [{ name: container, resources: { requests: { cpu, memory } } }] },
+    },
+  },
+});
+// Rendered E2 requests: P2 100m/256Mi, G2 50m/512Mi, KSM 50m/64Mi, redis 50m/64Mi.
+const WORKLOADS = {
+  prometheus: [
+    deployment('obs-prometheus', 'prometheus-server', '100m', '256Mi'),
+    deployment('obs-kube-state-metrics', 'kube-state-metrics', '50m', '64Mi'),
+    deployment('obs-redis-exporter', 'redis-exporter', '50m', '64Mi'),
+  ],
+  grafana: [deployment('obs-grafana', 'grafana', '50m', '512Mi')],
+};
+
 function releaseOf(role) {
   return {
     role,
@@ -430,7 +463,10 @@ function releaseOf(role) {
     chartPath: `/charts/${role}`,
     valuesPaths: [`/values/${role}.yaml`],
     helmValueArgs: ['--set', `${role}=1`],
-    documents: [{ kind: 'ConfigMap', metadata: { name: role } }],
+    documents: [
+      { kind: 'ConfigMap', metadata: { name: role } },
+      ...(WORKLOADS[role] ?? []),
+    ],
   };
 }
 const predecessorBundle = {
@@ -496,7 +532,7 @@ async function e2Harness(opt = {}) {
       trace.push(`forwards:${o.stage}`);
       assert.equal(custody.mode, 'exclusive');
       assert.equal(o.authorized, true);
-      return { ports: { prometheus: 1, loki: 2, tempo: 3, diagnosticHttp: 4 }, close: async () => ({ ok: opt.closeOk?.(o.stage) ?? true }) };
+      return { ports: { prometheus: 1, loki: 2, tempo: 3 }, close: async () => ({ ok: opt.closeOk?.(o.stage) ?? true }) };
     },
     runMarkerProbe: async (input) => {
       trace.push(`marker:${input.stage}`);
@@ -511,6 +547,7 @@ async function e2Harness(opt = {}) {
       opt.afterHelm?.(args[1], { pendingFile });
       return opt.helmFail?.(args[1]) ? { ok: false } : { ok: true };
     },
+    checkHeadroom: async () => true,
     verifyOwnedHistoryShape: (snapshotArg, set, params) => {
       assert.equal(set, artifactSet);
       const record = params.custody.assertOwnPending();
@@ -782,5 +819,125 @@ test('historical no-arg upgrade refuses an E2-shaped observation before any writ
   assert.equal(receipt.ok, false);
   assert.deepEqual(mutations, []);
   assert.deepEqual(HELM_ORDER(h.trace), []);
+  h.cleanup();
+});
+
+
+// ---- capacity admission through the real flow (production default, no seam)
+const NODE_NAME = 'offscreen-dev-worker';
+const okNode = (over = {}) => ({
+  metadata: { name: NODE_NAME, labels: {} },
+  spec: {},
+  status: {
+    allocatable: { cpu: '2', memory: '8Gi', pods: '110' },
+    conditions: [
+      { type: 'Ready', status: 'True' },
+      { type: 'MemoryPressure', status: 'False' },
+      { type: 'DiskPressure', status: 'False' },
+      { type: 'PIDPressure', status: 'False' },
+    ],
+  },
+  ...over,
+});
+const promPod = () => ({
+  metadata: { name: 'obs-prometheus-5d9f7c6b8-abcde', namespace: profile.namespaces.observability },
+  spec: { nodeName: NODE_NAME, containers: [{ name: 'prometheus-server', resources: { requests: { cpu: '100m', memory: '256Mi' } } }] },
+  status: { phase: 'Running' },
+});
+function kubectlRun(nodes, pods, counter) {
+  return (command, args) => {
+    counter.kubectl = (counter.kubectl ?? 0) + 1;
+    assert.equal(command, 'kubectl');
+    assert.ok(args.includes('--kubeconfig') && args.includes('/tmp/kubeconfig'));
+    assert.ok(args.includes('--context') && args.includes(profile.contextName));
+    const body = args.includes('nodes') ? nodes : pods;
+    return { ok: true, stdout: JSON.stringify({ kind: 'List', items: body }), stderr: '', timedOut: false, missing: false };
+  };
+}
+const noEffects = (h) => {
+  assert.deepEqual(h.trace.filter((t) => /^(helm|marker|forwards)/.test(t)), []);
+  assert.equal(existsSync(h.pendingFile), false);
+};
+
+test('production default (no seam, fake run returns nothing) refuses with zero effects', async () => {
+  const h = await e2Harness({ deps: { checkHeadroom: undefined, observeRun: () => ({}) } });
+  const receipt = await h.run();
+  assert.equal(receipt.ok, false);
+  assert.equal(receipt.reasonCode, 'insufficient-headroom');
+  assert.equal(receipt.mutation, 'none');
+  noEffects(h);
+  h.cleanup();
+});
+
+test('real admission passes with evidence and runs the whole flow; refusals have zero effects', async () => {
+  const counter = {};
+  const h = await e2Harness({
+    deps: { checkHeadroom: undefined, observeRun: kubectlRun([okNode()], [promPod()], counter) },
+  });
+  const receipt = await h.run();
+  assert.equal(receipt.ok, true, JSON.stringify(receipt));
+  assert.equal(counter.kubectl, 4); // nodes + pods, admission and recheck
+  h.cleanup();
+
+  const cases = {
+    'insufficient-cpu': [okNode({ status: { ...okNode().status, allocatable: { cpu: '349m', memory: '8Gi', pods: '110' } } })],
+    'node-unready': [okNode({ status: { ...okNode().status, conditions: [{ type: 'Ready', status: 'False' }] } })],
+  };
+  for (const [detail, nodes] of Object.entries(cases)) {
+    const c = {};
+    const x = await e2Harness({ deps: { checkHeadroom: undefined, observeRun: kubectlRun(nodes, [promPod()], c) } });
+    const r = await x.run();
+    assert.equal(r.reasonCode, 'insufficient-headroom');
+    assert.equal(r.detail, detail);
+    assert.equal(r.mutation, 'none');
+    assert.equal(r.pending, false);
+    noEffects(x);
+    x.cleanup();
+  }
+  // host memory below 4096 + 896
+  const low = await e2Harness({
+    deps: { checkHeadroom: undefined, run: async () => ({ ok: true, stdout: 'MemAvailable: 4980736 kB\n' }), observeRun: kubectlRun([okNode()], [promPod()], {}) },
+  });
+  const lowReceipt = await low.run();
+  assert.equal(lowReceipt.detail, 'insufficient-host-memory');
+  noEffects(low);
+  low.cleanup();
+});
+
+test('capacity recheck failure before the first pending write leaves zero pending and Helm effects', async () => {
+  let reads = 0;
+  const good = kubectlRun([okNode()], [promPod()], {});
+  const bad = kubectlRun([okNode({ spec: { unschedulable: true } })], [promPod()], {});
+  const h = await e2Harness({
+    deps: {
+      checkHeadroom: undefined,
+      observeRun: (c, a, o) => (reads++ < 2 ? good(c, a, o) : bad(c, a, o)),
+    },
+  });
+  const receipt = await h.run();
+  assert.equal(receipt.reasonCode, 'insufficient-headroom');
+  assert.equal(receipt.detail, 'node-unschedulable');
+  assert.equal(receipt.mutation, 'none');
+  assert.equal(receipt.pending, false);
+  assert.deepEqual(HELM_ORDER(h.trace), []);
+  assert.equal(existsSync(h.pendingFile), false);
+  h.cleanup();
+});
+
+test('trust drift after the pre-intent marker refuses at the recheck before pending and Helm', async () => {
+  const h = await e2Harness();
+  const probe = h.deps.runMarkerProbe;
+  h.deps.runMarkerProbe = async (input) => {
+    const result = await probe(input);
+    h.setBinding('ee'.repeat(32));
+    return result;
+  };
+  const receipt = await h.run();
+  assert.equal(receipt.ok, false);
+  assert.equal(receipt.reasonCode, 'kubelet-trust-changed');
+  assert.equal(receipt.mutation, 'none');
+  assert.equal(receipt.pending, false);
+  assert.deepEqual(HELM_ORDER(h.trace), []);
+  assert.equal(existsSync(h.pendingFile), false);
   h.cleanup();
 });

@@ -6,6 +6,7 @@ import { performance } from 'node:perf_hooks';
 import { SIGNAL_PROBE_PATH } from '../../verification/smoke/observability/signals.mjs';
 import { startOwnedChild } from './forward.mjs';
 import { GRAFANA_ADMIN_SECRET } from './inventory.mjs';
+import { submitE2Marker } from './e2-marker-transport.mjs';
 
 /**
  * E2 occupied-upgrade preservation and marker primitives (OBS-E2-11 T02).
@@ -210,17 +211,18 @@ const CLEANUP_BUDGET_MS = 30_000;
 const POSITIVES = ['trace', 'log', 'metric'];
 
 /**
- * Run the existing signal probe under the inherited exclusive lock fd.
- * pre-intent: normal mode (POSTs once), replay: existing replay mode (never
- * POSTs; the collector argument is an unused unroutable placeholder).
- * Keeps only identifiers and positive booleans; the private 0700 directory is
- * removed before returning.
+ * Pre-intent submits a fresh synthetic specimen through the exact API proxy,
+ * then uses the existing query-only oracle under the inherited exclusive fd.
+ * Replay never POSTs; the collector argument is an unroutable placeholder.
+ * Keep only identifiers and positive booleans; remove private query evidence.
  *
  * @param {{
  *   custody: { fd: number, mode: string },
  *   stage: 'pre-intent' | 'replay',
  *   ports: { prometheus: number, loki: number, tempo: number, diagnosticHttp?: number },
  *   identity?: Record<string,string>,
+ *   clusterIdentity?: object, verifyIdentity?: () => boolean,
+ *   submitMarker?: typeof submitE2Marker,
  *   startChild?: typeof startOwnedChild,
  *   now?: () => number,
  *   signal?: AbortSignal,
@@ -233,22 +235,25 @@ export async function runMarkerProbe(input) {
   if (custody?.mode !== 'exclusive' || !Number.isInteger(custody.fd)) {
     throw new Error('refused: marker probe requires exclusive custody');
   }
-  let collector = 'http://127.0.0.1:1';
-  /** @type {string[]} */
-  let replay = [];
   if (stage === 'pre-intent') {
-    if (!Number.isInteger(ports.diagnosticHttp)) {
-      throw new Error('refused: marker probe requires the diagnostic forward');
+    if (ports.diagnosticHttp !== undefined) throw new Error('refused: marker forwards are query-only');
+    const submitted = await (input.submitMarker ?? submitE2Marker)({
+      ...input, startChild: input.startChild ?? startOwnedChild, probePath: SIGNAL_PROBE_PATH,
+    });
+    if (!submitted.ok) {
+      return { ok: false, reasonCode: submitted.reasonCode, fence: true,
+        receipt: submitted.markerIds ? buildMarkerReceipt(stage, submitted.markerIds, {}) : null };
     }
-    collector = `http://127.0.0.1:${ports.diagnosticHttp}`;
-  } else if (stage === 'replay') {
-    if (ports.diagnosticHttp !== undefined || input.identity == null) {
-      throw new Error('refused: marker replay is query-only');
-    }
-    replay = [replayArgument(input.identity)];
-  } else {
-    throw new Error('refused: marker probe stage is invalid');
+    const observed = await runMarkerProbe({ ...input, stage: 'replay', identity: submitted.markerIds });
+    return { ...observed, fence: !observed.ok,
+      receipt: buildMarkerReceipt(stage, submitted.markerIds, observed.receipt?.positives ?? {}) };
   }
+  if (stage !== 'replay') throw new Error('refused: marker probe stage is invalid');
+  if (ports.diagnosticHttp !== undefined || input.identity == null) {
+    throw new Error('refused: marker replay is query-only');
+  }
+  const collector = 'http://127.0.0.1:1';
+  const replay = [replayArgument(input.identity)];
   const dir = mkdtempSync(join(input.tmpRoot ?? tmpdir(), 'obs-e2-marker-'));
   try {
     const out = join(dir, 'out');
