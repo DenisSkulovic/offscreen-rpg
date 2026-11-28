@@ -1,6 +1,6 @@
 # PWR-E1-04 | joint semantic and navigation proof
 
-**Owner:** integration custodian executes cheap checks; acceptance lead and owner own independent semantic/editorial acceptance. Cheap checks below were run by the custodian. Independent reader acceptance is NOT RUN and is not passed.
+**Owner:** integration custodian executes cheap checks; acceptance lead and owner own semantic/editorial acceptance. Cheap checks below were run by the custodian. [Reader and semantic acceptance](../../../../open/product-and-wiki-refoundation/2026-11-28--pwr-e1-04-canonical-cutover/EDITORIAL-ACCEPTANCE.md) records PASS for source-level reader specimens at `94a267c74b6f6ce7c276d7c1f2420eaeca7b112a` and owner approval of the editorial foundation. The earlier NOT RUN statements below describe the custodian checkpoint; full joint integration closure still requires the exact local ledger and close guard.
 
 ## Execution record (custodian, 2026-11-28)
 
@@ -14,7 +14,7 @@ Canonical product drift versus main is the already joined promotion `15b5bab50` 
 
 Post-cutover, before this record's commit, issue identities matched the populated-tree baseline when compared as code, path, target and message, ignoring line number: wiki 69, Python 115, content-health 20, with no added or removed identity. `git diff --check` against the pre-cutover SHA passed after two markdown hard breaks in `time-and-autonomy.md` were turned into separate paragraphs. `pnpm wiki:change-guard --mode plan` exit 0. `pnpm wiki:content-health --changed 7c742615dc0bd2aaa3c4ba6dc90958377afcfe6f` exit 0. Close mode is not run until the reconciliation required for archive exists. Human reading of the front door and vision, and the eleven specimen answers, are NOT RUN.
 
-The packet stays open. This record does not accept the slice and does not authorize a main merge. Input: 01/02/03 archive receipts on `implementation/product-and-wiki-refoundation`, actual latest main, pre-promotion reference `ea1df9bac04bb3aa6b874ef3727e7478c753ccd2`, promotion SHA, full-checkout graph baseline. No runtime/provider/cluster qualification. Do not assume earlier architecture review is execution proof.
+Five draft blobs are unchanged at the canonical path. Product README and time-and-autonomy differ for the M01 sentence and the paragraph breaks. Editorial specimens are PASS in EDITORIAL-ACCEPTANCE.md. This record does not authorize a main merge. Input: 01/02/03 archive receipts on `implementation/product-and-wiki-refoundation`, actual latest main, pre-promotion reference `ea1df9bac04bb3aa6b874ef3727e7478c753ccd2`, promotion SHA, full-checkout graph baseline. No runtime/provider/cluster qualification. Do not assume earlier architecture review is execution proof.
 
 ## Canonical source and migration
 
@@ -27,7 +27,7 @@ On the clean pre-cutover commit containing all three joined draft sets and the c
 
 ## Reader and negative matrix
 
-Use all eleven [discriminating specimens](../../../../designs/open/product-and-wiki-refoundation/E1-RECONSTRUCTION.md#discriminating-acceptance-specimens), with answers and exact final canonical anchors. In particular: narrative-only no body/clock; D&D instant vs 1:1 two-day journey; clock-enabled typed offer still declares exact timing; no duplicate SQL/document writer; no implied standing life; atomic and idempotent trade; nonmetric/multiera vs exact independent historical fork; rumor/private possibility not fact; freeform entry without compulsory wizard; quiet interval/failed generation no fabricated work or charge; full D&D/standing autonomy not claimed delivered. Compare each against the reference dispositions. A single material false inference is a failure. Independent reader reads front door and vision continuously, evaluates coherence/original composition and navigates five fixed questions (intent, authority, history, pace, implemented evidence) from root; record actual path/heading, detours and failures against baseline where available. No artificial score or word quota.
+Use all eleven [discriminating specimens](../../../../../designs/open/product-and-wiki-refoundation/E1-RECONSTRUCTION.md#discriminating-acceptance-specimens), with answers and exact final canonical anchors. In particular: narrative-only no body/clock; D&D instant vs 1:1 two-day journey; clock-enabled typed offer still declares exact timing; no duplicate SQL/document writer; no implied standing life; atomic and idempotent trade; nonmetric/multiera vs exact independent historical fork; rumor/private possibility not fact; freeform entry without compulsory wizard; quiet interval/failed generation no fabricated work or charge; full D&D/standing autonomy not claimed delivered. Compare each against the reference dispositions. A single material false inference is a failure. Independent reader reads front door and vision continuously, evaluates coherence/original composition and navigates five fixed questions (intent, authority, history, pace, implemented evidence) from root; record actual path/heading, detours and failures against baseline where available. No artificial score or word quota.
 
 ## Executable documentation checks (repo root, full checkout)
 
