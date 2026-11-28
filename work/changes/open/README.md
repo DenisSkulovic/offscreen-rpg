@@ -6,7 +6,7 @@
 
 **Database Foundation E1:** [DBF-E1-01–04 runtime/lifecycle batch](database-foundation/README.md); proposed for focused readiness, no commission. Migration recovery and release authority/capacity remain separately evidence-gated. No live authorization or queue change.
 
-**Product and Wiki Refoundation E1** is archived: [dossier](../../designs/archive/product-and-wiki-refoundation/README.md) and [retired register](../../designs/archive/product-and-wiki-refoundation/implementation-record/README.md). Editorial and scoped navigation acceptance PASS (documentation only). Existing [Durable Execution](durable-execution/README.md) and [Observability](observability-infrastructure-visibility/README.md) groups retain their actual registers. Native platform foundation Changes remain archived; residual qualification and cutover gates stay with permanent owners. No queue change or new commission.
+**Product and Wiki Refoundation E1** is archived: [dossier](../../designs/archive/product-and-wiki-refoundation/README.md) and [retired register](../../designs/archive/product-and-wiki-refoundation/implementation-record/README.md). Editorial and scoped navigation acceptance PASS (documentation only). The [Durable Execution](durable-execution/README.md) group retains its active register; [Observability E2](../../designs/archive/observability-infrastructure-visibility/implementation-record/README.md) is closed. Native platform foundation Changes remain archived; residual qualification and cutover gates stay with permanent owners. No queue change or new commission.
 
 **Documentation renewal E1:** [product](../../designs/archive/product-documentation-renewal/README.md) and [technical](../../designs/archive/technical-documentation-renewal/implementation-record/README.md) — both owner-accepted. Technical: TD01–TD08 and TD10 archived, technical joint semantic acceptance PASS (see the retired group's [implementation record](../../designs/archive/technical-documentation-renewal/implementation-record/README.md)); TD09 protected no-op. Product: PD01–PD07 archived and product joint semantic acceptance PASS (see the retired group's [implementation record](../../designs/archive/product-documentation-renewal/implementation-record/README.md)). Runtime, native and live qualification NOT RUN; no queue change.
 
@@ -40,7 +40,7 @@
 
 ## Current / immediate work
 
-- [Observability E2 / OBS-E2-01–13 and PG01](observability-infrastructure-visibility/README.md): current-sprint batch; 01/02/05 Ready (dependency order), PG01 independently Ready (review 02), 03/06 independently Ready (review 03); remaining native evidence and readiness gates retained; commission and join receipts belong to the active Design branch. No global queue change.
+- Observability E2: closed at bounded owner-accepted scope; [qualification](../../designs/archive/observability-infrastructure-visibility/INTEGRATION.md#obs-e2-13--joint-qualification-and-owner-acceptance-2026-11-29). No new commission.
 
 **2026-11-23 source-only commissions:** [TURN03-R2C scripted player-smoke composition](../archive/2026-11/storyteller/2026-11-23--turn03-r2c-scripted-smoke-composition/CHANGE.md) is archived Done at injected-trace tier, 9/9. [TURN03-R2D](../archive/2026-11/storyteller/2026-11-23--turn03-r2d-causal-sql-observer/CHANGE.md) is archived Done at injected-query tier, 6/6. Neither produces cross-Pod PASS. R2A and R2B remain archived Done at source-only tier. Parent TURN03 cancelled; legacy operator not commissioned.
 
