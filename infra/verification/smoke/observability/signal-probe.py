@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import copy
+from decimal import Decimal, InvalidOperation
 import json
 import pathlib
 import secrets
@@ -206,13 +207,18 @@ def metrics_check(payload: dict, run: str, now: int) -> bool:
     data = payload.get("data", {})
     if data.get("resultType") != "matrix":
         return False
-    expected = now / 1e9
+    # Prometheus stores milliseconds. Compare exact decimal milliseconds,
+    # never epoch nanoseconds rounded through a binary floating-point division.
+    expected_ms = now // 1_000_000
     for entry in data.get("result", []):
         if entry.get("metric", {}).get("probe_run") != run:
             continue
         for sample in entry.get("values", []):
-            if float(sample[0]) == expected and float(sample[1]) == 7:
-                return True
+            try:
+                if Decimal(str(sample[0])) * 1000 == expected_ms and Decimal(str(sample[1])) == 7:
+                    return True
+            except (InvalidOperation, ValueError, TypeError, IndexError):
+                continue
     return False
 
 
