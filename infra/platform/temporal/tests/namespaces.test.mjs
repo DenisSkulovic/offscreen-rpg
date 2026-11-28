@@ -190,6 +190,33 @@ test('strict create: only exact name-specific absence is accepted', () => {
   }
 });
 
+test('strict create: exact native CLI wrapped absence, both names and transport must match', () => {
+  // Observed on dev in DE-E1-03 at 880e9086; substitute the fixture's reserved name only.
+  const line = `Error: unable to describe namespace ${QNAME}: Namespace ${QNAME} is not found.`;
+  const trailer = 'command terminated with exit code 1';
+  const observed = absent(`${line}\n${trailer}\n`);
+  const { run, calls } = fakeCluster({ describes: [observed, okRes(readyBody())] });
+  createQualificationNamespace('dev', QNAME, opts(run));
+  assert.deepEqual(calls.order.filter((o) => o !== 'target'), ['describe', 'create', 'describe']);
+  assert.equal(calls.create, 1);
+  const other = 'offscreen-agent-poc-ffffffffffff';
+  for (const bad of [
+    absent(`Error: unable to describe namespace ${other}: Namespace ${QNAME} is not found.\n${trailer}\n`),
+    absent(`Error: unable to describe namespace ${QNAME}: Namespace ${other} is not found.\n${trailer}\n`),
+    absent(`${line}\nunexpected transport error\n${trailer}\n`),
+    absent(`${line}\ncommand terminated with exit code 2\n`),
+    absent(`${line}\ncommand terminated with exit code 2\n`, 2),
+    absent(`${line}\n${line}\n${trailer}\n`),
+    absent(`prefix ${line}\n${trailer}\n`),
+    { ...observed, timedOut: true }, { ...observed, missing: true },
+    { ...observed, stdout: '{}' },
+  ]) {
+    const refused = fakeCluster({ describes: [bad] });
+    refuse(() => createQualificationNamespace('dev', QNAME, opts(refused.run)), 'absence-ambiguous');
+    assert.equal(refused.calls.create, 0, JSON.stringify(bad));
+  }
+});
+
 test('strict create: describe transport throw before create refuses without create', () => {
   const { run, calls } = fakeCluster();
   const throwing = (c, a) => { if (a.includes('describe')) throw new Error('boom secret'); return run(c, a); };
