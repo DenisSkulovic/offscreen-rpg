@@ -1,6 +1,6 @@
 # PWR-E1-03 | Fresh Storyteller foundations
 
-**State:** Proposed (independent readiness and local preflight pending). **Kind:** documentation. **Baseline:** `ea1df9bac04bb3aa6b874ef3727e7478c753ccd2`. **Authority:** [ratified E1](../../../../designs/open/product-and-wiki-refoundation/README.md) and [group register](../README.md). Integration target `implementation/product-and-wiki-refoundation`; never main. Not commissioned.
+**State:** READY (dependency-gated; review 01; refreshed preflight, branch promotion, custody README and commission required). **Kind:** documentation. **Baseline:** `ea1df9bac04bb3aa6b874ef3727e7478c753ccd2`. **Authority:** [ratified E1](../../../../designs/open/product-and-wiki-refoundation/README.md) and [group register](../README.md). Integration target `implementation/product-and-wiki-refoundation`; never main. Not commissioned.
 
 ## Outcome and boundary
 
