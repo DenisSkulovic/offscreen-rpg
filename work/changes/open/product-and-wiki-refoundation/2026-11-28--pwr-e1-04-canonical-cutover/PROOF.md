@@ -1,6 +1,20 @@
 # PWR-E1-04 | joint semantic and navigation proof
 
-**Owner:** integration custodian executes cheap checks; acceptance lead and owner own independent semantic/editorial acceptance. All checks pending. Input: 01/02/03 archive receipts on `implementation/product-and-wiki-refoundation`, actual latest main, pre-promotion reference `ea1df9bac04bb3aa6b874ef3727e7478c753ccd2`, promotion SHA, full-checkout graph baseline. No runtime/provider/cluster qualification. Do not assume earlier architecture review is execution proof.
+**Owner:** integration custodian executes cheap checks; acceptance lead and owner own independent semantic/editorial acceptance. Cheap checks below were run by the custodian. Independent reader acceptance is NOT RUN and is not passed.
+
+## Execution record (custodian, 2026-11-28)
+
+Pre-cutover SHA `7c742615dc0bd2aaa3c4ba6dc90958377afcfe6f` on `change/pwr-e1-04-canonical-cutover`, parent of the cutover commit. Design tip before the change branch was that same SHA. Remote `implementation/product-and-wiki-refoundation` `92ade38d5fe395a6cecbe98d8b18340e8e1fcd57` is an ancestor. Main `b48af7e64ed8d9c818386db034c4b6cafabd244e` contributed only readiness review 02, copied here as blob `87c07730de98ccb950ea49c741b7ed93d3ae0e93`. Archived construction packets for 01, 02 and 03 stayed archived.
+
+Custody README blob `5ac4599bc2e71b6c8c95e65b008be77b14f5e6a5`. Joined draft blobs matched that SHA: product README `79f18365c5ce2912cb6d30acc8fec53be6c62b1c`, vision `64a6c41425583adb5fdf69915d65f362d0baa6ac`, concepts `b5a8e509d28582c62bc9d3dd3816be9fdaa2ba0e`, rules `bd8b634c9021f2748e6487a2d462faecf341f036`, continuity `ac99dcf8c81a64c6ba2c9e08e490052d0da64827`, time `95e59528b564591c0e31dd80d1ed1f27dab9f5d8`, behavior `31fbf1fc25e6862a73a2ff70c60c461e849b691e`. Physical inventory was those eight ordinary files and their ancestor directories. No symlink, hidden, ignored or foreign entry.
+
+Populated-tree isolation at that clean SHA, before deletion: `pnpm wiki:health --json` exit 1, `repoSha` equal to HEAD, `dirty` false, zero `docs-next/` node ids or edge endpoints. `pnpm wiki:content-health --json` exit 0 and `python3 scripts/check_docs.py` exit 1 contained no `docs-next` finding. Inherited nonzero wiki and Python exits are the baseline debt.
+
+Canonical product drift versus main is the already joined promotion `15b5bab50` only. No later unique claim appeared on the seven owners. Database Foundation commits `bdf8b34f1`, `a5b1ccabb`, `72ee8c153`, `6a24754af` and `92ade38d5` remain on the design branch under `work/designs/open/database-foundation/`. They are not this cutover. No separate database implementation branch exists.
+
+Post-cutover, before this record's commit, issue identities matched the populated-tree baseline when compared as code, path, target and message, ignoring line number: wiki 69, Python 115, content-health 20, with no added or removed identity. `git diff --check` against the pre-cutover SHA passed after two markdown hard breaks in `time-and-autonomy.md` were turned into separate paragraphs. `pnpm wiki:change-guard --mode plan` exit 0. `pnpm wiki:content-health --changed 7c742615dc0bd2aaa3c4ba6dc90958377afcfe6f` exit 0. Close mode is not run until the reconciliation required for archive exists. Human reading of the front door and vision, and the eleven specimen answers, are NOT RUN.
+
+The packet stays open. This record does not accept the slice and does not authorize a main merge. Input: 01/02/03 archive receipts on `implementation/product-and-wiki-refoundation`, actual latest main, pre-promotion reference `ea1df9bac04bb3aa6b874ef3727e7478c753ccd2`, promotion SHA, full-checkout graph baseline. No runtime/provider/cluster qualification. Do not assume earlier architecture review is execution proof.
 
 ## Canonical source and migration
 

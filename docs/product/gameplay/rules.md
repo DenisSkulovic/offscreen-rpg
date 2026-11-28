@@ -1,81 +1,93 @@
-# Gameplay rules | world-neutral authority and optional mechanical packages
+# Gameplay rules
 
-**Owns:** player-facing mechanical promises.  
-**Does not own:** Storyteller creative taste ([behavior](../storyteller/behavior-and-quality.md)), UI choice chrome ([experience](../experience/play-and-decisions.md)), or staff investigation.  
-**Companions:** [rules and activities](../../technical/engine/mechanics-and-capabilities.md).
+Player-facing mechanical promises live here. Storyteller taste, on-screen choice chrome, and staff investigation belong elsewhere; see [Storyteller behavior and quality](../storyteller/behavior-and-quality.md), [play and decisions](../experience/play-and-decisions.md), and the technical companion [mechanics and capabilities](../../technical/engine/mechanics-and-capabilities.md).
 
 ## Foundation
 
-Offscreen RPG has a universal **authority model**, not a universal D&D character model. Game Authority validates admitted state transitions, time, permissions, version fences and supported mechanics. A Storyteller may invent and describe fiction inside the world's creative policy, but prose alone cannot grant resources, settle dice, advance protected clocks or manufacture external effects.
+Offscreen RPG rests on a universal **authority model**, not on a universal Dungeons & Dragons character sheet. A prepared experience may target **full**, **partial**, or **narrative-only** mechanical participation. Narrative play does not silently require ability scores, hit points, inventory columns, or combat procedures. The engine must not install a humanoid sheet merely to make a narrative world fit an old schema, and disabling optional mechanics never waives consent, publication, historical recovery, visibility, or authoritative settlement of protected state.
 
-D&D is a suggested optional family; full coverage is an aspiration, and actual supported compatible combinations and reconfiguration remain a later decision. Narrative-only play need not use a character sheet, D&D checks, combat or precise clock. Disabling optional mechanics never waives consent, publication, historical recovery, visibility or authoritative settlement of any protected state. Rule families are **optional executable packages**: a prepared experience may opt into typed mechanics, and the engine commits their dice and effects, and model prose cannot settle either (see the Negative below). The repository currently includes a small D&D-style subset based on SRD 5.2.1 (see [First rules subset](#first-rules-subset-poc)); it is a supported package and useful proof target, not a requirement imposed on every story. A microbe, galactic observer or abstract consciousness may have no STR/DEX/HP/inventory at all unless its authored world deliberately introduces analogous mechanics.
+Game Authority admits state transitions, enforces time and permissions, honors version fences, and executes only supported mechanics. The Storyteller may interpret situation, propose challenges, narrate outcomes, and author the menu of intentions within creative policy, but **prose alone cannot** choose die faces, grant resources, advance protected clocks, or manufacture external effects. Rule families are **optional executable packages**: when a world enables typed mechanics, the engine commits their dice and effects; when it does not, interaction may remain narratively governed without pretending every creative beat is a typed command.
 
-**Negative:** a model cannot choose a die face, reroll a failure, award an unsupported resource, or narrate away a committed result. Equally, the engine must not invent a humanoid sheet merely to make a narrative-only world fit an old schema.
+Applicability is authoritative and **fail-closed**. If a capability, ability, rule, or adapter is not supported for the current form and situation, the product refuses or narrows rather than improvising a substitute. The selected product direction treats that refusal as normal operation, not as a temporary gap to paper over with model judgment.
 
 ## Authority split
 
 | Actor | May | Must not |
 | --- | --- | --- |
-| Player | Select among authored intentions; configure creative settings | Directly write world outcomes or force rerolls |
-| Storyteller / DM | Interpret intent, propose challenges, narrate outcomes, author available choices | Override dice, invent unsupported effects, seize player decisions |
-| Application / engine | Validate plans, roll, commit effects, enforce time and permissions | Smuggle a preferred dramatic genre into universal rules |
+| Player | Choose among authored intentions; configure creative settings | Directly write world outcomes or demand rerolls |
+| Storyteller | Interpret intent, propose checks and consequences, narrate, shape available choices | Override committed dice, invent unsupported effects, seize player decisions |
+| Application / engine | Validate plans, roll once where required, commit ordered effects, enforce time and permissions | Smuggle a preferred dramatic genre into universal rules or narrate away committed results |
 
-**Product rights.** Only committed, application-validated effects create or transfer possessions or change facts; effects of one passage commit atomically with it. **Prose and descriptive canonical-document changes alone never create or transfer possessions**, and a narrative statement never transfers ownership.
+**Product rights.** Only committed, application-validated effects create or transfer possessions or change authoritative facts. Those effects publish **atomically** with the passage that admits them, together with applicable mechanical results and the player's selection. **Descriptive writes—including canonical-document edits that merely describe fiction—never transfer property or settle dice.** A narrative sentence that says an item changed hands does not move inventory.
 
-**Current realization.** The authoritative story-item vocabulary (`item.create.v1`, `item.transfer.v1`, with ordered effects committing atomically with the passage) is recorded in [mechanics and capabilities](../../technical/engine/mechanics-and-capabilities.md#supported-mechanisms-and-the-future-kernel). The product rights above do not depend on that realization.
+The Storyteller proposes; the game validates and executes what the pinned package supports. Creative detail in prose does not oblige the engine to mint a parallel typed command for every beat. Neutral game authority remains the settlement layer regardless of how richly the model describes the scene.
+
+**Current realization.** The live slice records item creation and transfer (`item.create.v1`, `item.transfer.v1`) and ordered effects committing with the passage in [mechanics and capabilities](../../technical/engine/mechanics-and-capabilities.md#supported-mechanisms-and-the-future-kernel). Those implementation facts illustrate the product rights above; they do not redefine them.
 
 ## Rule libraries and adapters
 
-Rules are a reusable, immutable canonical library pinned by exact root and revision when a campaign starts. Campaign-local rulings live in versioned overlays. Markdown does not execute mechanics: every rule package declares an exact engine adapter identity and version. If a required rule or adapter is unavailable, the task holds or narrows—**it does not invent mechanics**.
+Rules form a reusable **canonical library**, immutable at the root and pinned by exact revision when a campaign starts. Campaign-local rulings live in **versioned overlays** atop that pin, not as silent edits to shared source material.
+
+**Markdown does not execute mechanics.** Every enabled rule package declares an exact engine **adapter identity and version**. Changing a formula, supported effect, or admitted state transition requires a supported adapter or schema change—not a wording tweak in prose. If a required rule or adapter is unavailable, the task **holds or narrows**; it does not invent mechanics.
+
+Imported rule material must be licensed for product use or privately supplied by an authorized user, with **source and license provenance** retained. Edition expansion and new adapter design are out of scope for this refoundation pass; the product promise here is precise pinning and honest refusal, not growing the rules catalog.
 
 ## World-independent foundation
 
-World independence means the engine can host typed mechanics **or** narrative-only interaction without silently converting every fiction into fantasy adventuring. Work, wages, fishing, inventory and combat are content capabilities, not universal systems.
+World independence means the same engine can host typed mechanical packages **or** narrative-only interaction without converting every fiction into fantasy adventuring by default. Work, wages, fishing, inventory, and combat are **content capabilities** that a world may adopt; they are not universal systems every story must carry.
 
-Where a D&D-style package is selected, its ability scores and checks behave according to that pinned package. Applicability belongs to the current form and situation: an unavailable ability is not a score of zero and cannot be invoked by a generated plan. Other packages may define entirely different capabilities.
+Where a D&D-style package is selected, ability scores and checks behave according to that pinned package. **Applicability belongs to the current form and situation:** an unavailable ability is not treated as a score of zero and cannot be invoked by a generated plan. Other packages may define entirely different capability vocabularies. The shared contract across packages is authority: mechanics are explicit, versioned, and executable when enabled; descriptive prose never substitutes for them.
 
-The common contract is authority: mechanics are explicit, versioned and executable when enabled; descriptive prose never substitutes for them.
+## Selected D&D subset
 
-## First rules subset (POC)
+The repository's **selected current subset** is a small D&D-style package grounded in SRD 5.2.1 semantics. It is a supported proof target and optional family member—not full Dungeons & Dragons, not a license to invent ad hoc mechanics at runtime, and not a requirement on every story. A microbe, distant observer, or abstract consciousness may omit STR, DEX, HP, and inventory entirely unless authored content deliberately introduces analogous typed capabilities.
 
-This subsection is scoped D&D content for the first proof target, not a global rule: another package may define entirely different capabilities. Six abilities (STR/DEX/CON/INT/WIS/CHA), modifiers `floor((score - 10) / 2)`, named skill proficiencies, proficiency bonus, hit points. Ability checks: d20 + ability modifier + proficiency when applicable + supported situational modifiers vs DC. Advantage/disadvantage as standard; natural 1/20 do **not** auto fail/succeed on these ability checks. No mandatory currency, wage or profession.
+Within this subset: six abilities (STR, DEX, CON, INT, WIS, CHA); modifiers `floor((score - 10) / 2)`; named skill proficiencies; proficiency bonus; hit points. An ability check is d20 plus ability modifier, plus proficiency when applicable, plus **supported situational modifiers**, against a DC. **Natural 1 and natural 20 do not automatically fail or succeed** on these ability checks. **Advantage and disadvantage** each draw two d20s and take the higher or lower; opposing sources **cancel**, and repeated sources of the same kind **do not stack**. There is no mandatory currency, wage, or profession system in the selected subset.
 
-Long-running work contributes rule-defined progress at meaningful tick boundaries via a captured contribution contract (target, cadence, ability check). Failed or check-only boundaries can consume fictional time without contributing. A literal wait and travel are different process meanings. Encounter occurrence and action success remain **distinct** checks.
+Long-running work earns **rule-defined progress** at meaningful tick boundaries through a captured contribution contract (target, cadence, linked ability check). A boundary that fails a check or records check-only activity may consume fictional time **without** contributing progress. **Contribution**, **check**, and **cadence** remain distinct ideas: encounter occurrence and action success are separate checks; a quiet **wait** and **travel** are different process meanings in the admitted vocabulary.
 
-Advantage and disadvantage roll two d20s and select the higher or lower. Opposing sources cancel. Repeated sources do not stack.
+Unfinished commitments are durable life, not disposable timer slots. Starting different work should suspend conflicting activity rather than erase earned progress. **Interruption** may block further ticks while retaining what was already committed. Abandonment and lost progress require explicit player intent or process/world rules the package actually supports—never generic lifecycle invention.
 
-Unfinished commitments are durable life, not disposable timer slots. Starting different work should suspend conflicting activity rather than erase it. Abandonment and lost progress require explicit player intent or process/world rules.
+Aspiration toward broader D&D coverage stays distinct from what the subset guarantees today. Executable detail, fixture boundaries, and known exclusions are recorded in [mechanics and capabilities](../../technical/engine/mechanics-and-capabilities.md#supported-mechanisms-and-the-future-kernel) and [persistence and known limits](../../technical/engine/mechanics-and-capabilities.md#persistence-and-known-limits); treat those sections as the technical owner for implementation claims, not this page.
 
 ## Visible rolls and activity history
 
-Show an expandable roll record with purpose, dice, modifiers, DC when knowable, result and applied effect. Animation illustrates an already saved roll—reload/retry/pace change cannot roll again. Hidden encounters must not leak future threats through the public roll log.
+Players see an expandable **roll record** for completed checks the product permits to surface: purpose, dice shown, modifiers the player may know, DC when knowable, result, and applied effect. Animation illustrates an **already saved** roll—reload, narration retry, or pace change **must not roll again**. Hidden encounters must not leak future threats through the public roll log. Where a DC or modifier would disclose unknown facts, the public view **redacts** it; the **full private record** remains intact.
 
-Activity history is durable game history: start, pause, switch, resume, block, interrupt, complete, abandon and rule-defined failure each record ordered typed events. Duplicate commands must not duplicate events.
+Repeated quiet checks may **group for display** without losing individual stored records. **Activity history** is durable game history: start, pause, switch, resume, block, interrupt, complete, abandon, and rule-defined failure each append **typed, ordered events** with **idempotent** command handling—duplicate submissions must not duplicate effects or events. Players can **inspect completion** and prior phases after work leaves the active view; the record remains legible rather than collapsing into a single summary line.
 
-## Choice breadth (mechanical)
+## Choice breadth
 
-Choice breadth follows actual opportunity (time, proximity, mobility, equipment, knowledge, commitments, threats)—not a fixed option count. Danger often narrows possibilities but does not prove only one button exists. Options disclose apparent commitments, approximate duration and known risks without leaking hidden facts. No free-text action box is required for broad agency; player-written preferences belong in Storyteller settings, not as an immediate action channel.
+Mechanical choice breadth follows **actual opportunity**—time, proximity, mobility, equipment, knowledge, commitments, threats—not a fixed option count. Danger often narrows what is sensible without proving that only one button exists. Options should disclose **apparent commitments**, approximate duration, and **known risks** without leaking hidden facts.
 
-Certain ordinary actions can succeed without a check. Impossible actions cannot become possible through a lucky roll. Uncertainty with consequences warrants a check. An uneventful road is not evidence that the character failed to travel.
+Certain ordinary actions may succeed **without** a check. **Impossible** actions cannot become possible through a lucky roll. Uncertainty with consequences warrants a check. An uneventful road is not evidence that travel failed. Broad agency does **not** require an immediate free-text action channel; player-written preferences belong in Storyteller settings, not as ad hoc action admission.
 
-## Implemented entry and honest limits
+The menu must reflect real opportunity and commitment, not inflate a fake count of equivalent paths. Unsupported proof-of-concept shortcuts must not be promoted here as standing product mechanics.
 
-**Dated realization (experimental; not a product promise).** The implemented slice is bounded to deterministic fixtures. Opening mechanical rehearsal runs on the pineapple, microbe and beacon fixtures; it proves that boundary only, not general model quality or that arbitrary worlds are enjoyable. Explicit abandonment, full combat, study and level progression and live-model evaluation are outside it, and existing narrative stories are not silently assigned character sheets. The exact vocabulary, receipt path, `clock-wait.v1` wait process and exclusions are recorded in [mechanics and capabilities](../../technical/engine/mechanics-and-capabilities.md#supported-mechanisms-and-the-future-kernel) and [persistence and known limits](../../technical/engine/mechanics-and-capabilities.md#persistence-and-known-limits).
+## Current support and limits
 
-See also: [actions and commitments](actions-and-commitments.md), [time and autonomy](time-and-autonomy.md), [continuity](continuity.md).
+**Selected target** remains world-neutral authority with optional packages as described above. **Observed implementation** today is a bounded, largely deterministic rehearsal slice—not a promise that arbitrary worlds, live model quality, or full subset coverage already work in production.
+
+Opening mechanical rehearsal on named fixtures (pineapple, microbe, beacon) exercises the typed boundary only. Existing narrative stories are not silently assigned character sheets. Explicit abandonment, full combat, study, level progression, live-model evaluation, and several lifecycle enforcements described as product direction are **outside** the current slice or only partially realized. The exact effect vocabulary, receipt path, `clock-wait.v1` wait process, resumption gaps, and exclusions are enumerated in [mechanics and capabilities](../../technical/engine/mechanics-and-capabilities.md); this page states intent, not runtime certification.
+
+Related gameplay context: [actions and commitments](actions-and-commitments.md), [time and autonomy](time-and-autonomy.md), [continuity](continuity.md).
+
+**Deferred (M02).** Future compatibility matrices and runtime reconfiguration of which optional packages a running story may adopt stay a later product decision; this document does not define a universal settings schema for that work.
 
 ## Executable library shape
 
-**Requirement.** The Storyteller receives only the bounded rules relevant to the current operation; the whole rulebook is never injected merely because it exists. A required rule or adapter that is unavailable holds or narrows the task (see [Rule libraries and adapters](#rule-libraries-and-adapters)). Editing prose can change interpretation, examples and campaign rulings, but changing a formula, supported effect or state transition requires a supported adapter or schema change. Storage stays complete across quality tiers; only the bounded working set changes. Imported rule material must be licensed for the product or privately supplied by an authorized user, with source and license provenance retained.
+The Storyteller receives only the **bounded rules** relevant to the current operation. The whole rulebook is never injected merely because it exists in storage. **Bounded retrieval** keeps working context small; **complete storage** across quality tiers preserves the full library for authoring, audit, and later admission.
 
-**Current realization.** Orientation, deterministic topic metadata, task recipes, bounded section reads and cost tiers are recorded in [prompts and tools](../../technical/storyteller/prompts-and-tools.md#selected-compilation-and-tool-contract). The requirement above does not depend on that realization.
+Editing prose may change interpretation, examples, and campaign rulings within an overlay. Changing executable behavior requires the declared adapter path (see [Rule libraries and adapters](#rule-libraries-and-adapters)). Private or premium rule material follows the same provenance rules as shared library content.
+
+**Current realization** of compilation, topic metadata, task recipes, section reads, and cost tiers lives in [prompts and tools](../../technical/storyteller/prompts-and-tools.md#selected-compilation-and-tool-contract). The requirement above does not depend on that realization.
 
 ## Resumption, hidden rolls and private fact transitions
 
-Later resumption of unfinished work must reference the same commitment, preserve earned progress, recheck current prerequisites and reacquire its named capacity. The generic lifecycle must not invent abandonment, decay or lost progress. The current runtime retains work; it does not yet enforce capacity or the complete activity lifecycle.
+Later resumption of unfinished work must reference the **same commitment**, preserve **earned progress**, recheck **current prerequisites**, and reacquire **named capacity** where the rules require it. The generic lifecycle must not invent abandonment, decay, or lost progress. The current runtime retains work across interruptions but does not yet enforce every capacity and lifecycle rule named here; [mechanics and capabilities](../../technical/engine/mechanics-and-capabilities.md#persistence-and-known-limits) records those gaps as observed limits, not as waived product requirements.
 
-The public roll log shows permitted completed checks and redacts secret DCs or modifiers where they would disclose unknown facts. The full record stays private. Repeated quiet checks may be grouped for presentation while their individual records remain. Completed activities stay inspectable after they leave the active commitments view.
+**Preview compatibility** is supported where an opening review exists, but **no rule here makes preview mandatory**. Where review is offered, it exposes **public labels** only. Private intentions, prerequisites, checks, DCs, process rules, and outcome branches stay private. **Start** copies the exact reviewed plans into the story; the browser later submits only the offer identity and selected path—not replacement mechanics.
 
-No rule here makes an opening preview mandatory. Where one exists, review exposes public labels only; private intentions, prerequisites, checks, DCs, process rules and outcome branches stay private, Start copies the exact reviewed plans, and the browser submits only the offer identity and selected path. Declared writes to existing typed character facts must agree with the `fact.set.v1` effect, and that metadata is mechanical coherence, not a parser that derives rules from prose. Details: [mechanics and capabilities](../../technical/engine/mechanics-and-capabilities.md#persistence-and-known-limits).
+Newly generated finite plans that write existing typed character facts must declare those writes by outcome branch; admission requires agreement with `fact.set.v1` in both directions. That metadata enforces mechanical coherence; it is not a parser that derives rules from narrative prose.
 
-**Negative:** prose that says an item changed hands does not create or transfer it. A reload, a narration retry or a pace change does not roll again. An approaching interruption may offer resumption of the same saved repair; it must not restart that repair at zero progress.
+**Negatives.** Prose that says an item changed hands does not create or transfer it. Reload, narration retry, or pace change does not roll again. An approaching interruption may offer resumption of the same saved repair; it must not restart that repair at zero progress.
