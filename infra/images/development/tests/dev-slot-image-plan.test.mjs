@@ -4,6 +4,10 @@ import { join } from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  AGENT_BUILD_TARGET,
+  AGENT_ROLE_FILTER,
+  agentArtifactRef,
+  parseAgentArtifactRef,
   aliasNodeIdentityMatchesCanonical,
   confirmLoadedAliasIdentity,
   contentDerivedImageRef,
@@ -582,4 +586,48 @@ test('real Docker ignore policy excludes host developer CLI and tests but retain
   mkdirSync(join(runtime, '..'), { recursive: true });
   writeFileSync(runtime, 'pod runtime change');
   assert.notEqual(fingerprint(root).fingerprint, initial);
+});
+
+test('agent artifact identity is distinct, full-length and role/recipe/source sensitive', () => {
+  const root = checkout('ctx-agent-');
+  const agent = (r) =>
+    fingerprintDevImageContext(r, {
+      roleFilter: AGENT_ROLE_FILTER,
+      target: AGENT_BUILD_TARGET,
+    });
+  const base = agent(root);
+  assert.equal(base.ok, true);
+  assert.notEqual(base.fingerprint, fingerprint(root, UNION_ROLE_FILTER).fingerprint);
+  const noTarget = fingerprintDevImageContext(root, { roleFilter: AGENT_ROLE_FILTER });
+  assert.notEqual(noTarget.fingerprint, base.fingerprint);
+  // source change
+  writeFileSync(join(root, 'packages/db/index.ts'), 'export const value = 3;\n');
+  assert.notEqual(agent(root).fingerprint, base.fingerprint);
+  // recipe change
+  const other = checkout('ctx-agent-r-');
+  writeFileSync(join(other, 'infra/images/development/Dockerfile'), RECIPE + '# x\n');
+  assert.notEqual(agent(other).fingerprint, agent(checkout('ctx-agent-s-')).fingerprint);
+  // default union fingerprint input is unchanged by the optional target field
+  assert.equal(
+    fingerprintDevImageContext(root, { roleFilter: UNION_ROLE_FILTER }).fingerprint,
+    fingerprintDevImageContext(root, { roleFilter: UNION_ROLE_FILTER, target: undefined }).fingerprint,
+  );
+});
+
+test('agentArtifactRef is the exact full-hash ref and rejects anything else', () => {
+  const full = 'a'.repeat(64);
+  assert.equal(agentArtifactRef(full), `offscreen-dev-workspace:agent-${full}`);
+  assert.equal(parseAgentArtifactRef(agentArtifactRef(full)), full);
+  for (const bad of ['', 'a'.repeat(16), 'A'.repeat(64), 'a'.repeat(65), null, undefined, 7]) {
+    assert.throws(() => agentArtifactRef(bad), /invalid-agent-fingerprint/);
+  }
+  for (const bad of [
+    `offscreen-dev-workspace:agent-${'a'.repeat(16)}`,
+    `offscreen-dev-workspace:union-${full}`,
+    `other:agent-${full}`,
+    `offscreen-dev-workspace:agent-${full}x`,
+  ]) {
+    assert.equal(parseAgentArtifactRef(bad), null);
+  }
+  assert.equal(contentDerivedImageRef(full), `offscreen-dev-workspace:union-${'a'.repeat(16)}`);
 });

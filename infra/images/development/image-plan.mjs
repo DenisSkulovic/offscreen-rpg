@@ -11,6 +11,31 @@ import { join, relative, posix } from 'node:path';
 
 export const UNION_ROLE_FILTER =
   '@offscreen/web^... @offscreen/api^... @offscreen/game-authority^... @offscreen/worker^...';
+/** Distinct optional agent artifact (dev only). Not a slot alias role. */
+export const AGENT_ROLE_FILTER = '@offscreen/agent-worker...';
+export const AGENT_BUILD_TARGET = 'agent-runtime';
+const AGENT_ARTIFACT_REF = /^offscreen-dev-workspace:agent-([a-f0-9]{64})$/;
+const FULL_FINGERPRINT = /^[a-f0-9]{64}$/;
+
+/**
+ * Exact immutable agent artifact ref. Full 64-hex fingerprint, no short alias.
+ * @param {string} fingerprint
+ * @returns {string}
+ */
+export function agentArtifactRef(fingerprint) {
+  if (typeof fingerprint !== 'string' || !FULL_FINGERPRINT.test(fingerprint)) {
+    throw new Error('invalid-agent-fingerprint');
+  }
+  return `offscreen-dev-workspace:agent-${fingerprint}`;
+}
+
+/** @param {unknown} ref @returns {string | null} the full fingerprint or null */
+export function parseAgentArtifactRef(ref) {
+  if (typeof ref !== 'string') return null;
+  const match = AGENT_ARTIFACT_REF.exec(ref);
+  return match ? match[1] : null;
+}
+
 export const SLOT_ALIAS_ROLES = Object.freeze([
   'web',
   'api',
@@ -114,7 +139,7 @@ export function parseToolchainPin(text) {
 
 /**
  * @param {string} root
- * @param {{ roleFilter: string, readText?: (path: string) => string, listFiles?: (root: string, rules: string[]) => { path: string, bytes: Buffer }[] }} input
+ * @param {{ roleFilter: string, target?: string, readText?: (path: string) => string, listFiles?: (root: string, rules: string[]) => { path: string, bytes: Buffer }[] }} input
  * @returns {{ ok: true, fingerprint: string, roleFilter: string, baseImage: string, fileCount: number } | { ok: false, reason: string }}
  */
 export function fingerprintDevImageContext(root, input) {
@@ -148,6 +173,9 @@ export function fingerprintDevImageContext(root, input) {
   hash.update(`toolchain ${sha256(toolchain.pinBytes)}\n`);
   hash.update(`base ${baseImage}\n`);
   hash.update(`turbo-filter ${input.roleFilter}\n`);
+  // Only the optional agent artifact names a build target; the default union
+  // fingerprint input sequence stays unchanged by this line.
+  if (input.target) hash.update(`target ${input.target}\n`);
   const ordered = [...files].sort((left, right) =>
     left.path.localeCompare(right.path),
   );

@@ -498,6 +498,49 @@ function invokeHelmTemplate(
   return parseWorkloadDocuments(output);
 }
 
+const AGENT_WORKER_KEYS = [
+  'bundleSha256',
+  'memoryProfile',
+  'namespaceId',
+  'ref',
+  'replicas',
+];
+const AGENT_REF = /^offscreen-dev-workspace:agent-[0-9a-f]{64}$/;
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+const UUID_LOWER =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * Internal optional dev-only agent Deployment binding. Exact object; the
+ * binding alone never authorizes activation (replicas 0 is the cold shape).
+ * @param {unknown} value
+ */
+export function validateAgentWorkerBinding(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('bindings.agentWorker must be an object');
+  }
+  const keys = Object.keys(value).sort();
+  if (!isDeepStrictEqual(keys, AGENT_WORKER_KEYS)) {
+    throw new Error('bindings.agentWorker must contain exactly its five fields');
+  }
+  const a = /** @type {Record<string, unknown>} */ (value);
+  if (typeof a.ref !== 'string' || !AGENT_REF.test(a.ref)) {
+    throw new Error('bindings.agentWorker.ref must be an exact agent artifact ref');
+  }
+  if (typeof a.bundleSha256 !== 'string' || !SHA256_HEX.test(a.bundleSha256)) {
+    throw new Error('bindings.agentWorker.bundleSha256 invalid');
+  }
+  if (typeof a.namespaceId !== 'string' || !UUID_LOWER.test(a.namespaceId)) {
+    throw new Error('bindings.agentWorker.namespaceId invalid');
+  }
+  if (!Number.isInteger(a.replicas) || a.replicas < 0 || a.replicas > 2) {
+    throw new Error('bindings.agentWorker.replicas must be 0, 1 or 2');
+  }
+  if (a.memoryProfile !== 'lean' && a.memoryProfile !== 'fallback') {
+    throw new Error('bindings.agentWorker.memoryProfile invalid');
+  }
+}
+
 /**
  * @param {{ profile: string, section?: string, bindings?: object, valuesPath?: string }} input
  * @param {{ run?: typeof spawnSync }} [options]
@@ -514,6 +557,9 @@ export function renderWorkloadDocuments(
   }
   if (profile === 'development') {
     assertBindingsOverlayPermitted(bindings);
+    if (Object.hasOwn(bindings, 'agentWorker')) {
+      validateAgentWorkerBinding(bindings.agentWorker);
+    }
   } else if (bindings != null && Object.keys(bindings).length > 0) {
     throw new Error('release profile does not accept bindings');
   }

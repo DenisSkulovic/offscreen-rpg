@@ -87,6 +87,18 @@
             "worker": { "type": "string" }
           }
         },
+        "agentWorker": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["ref", "bundleSha256", "namespaceId", "replicas", "memoryProfile"],
+          "properties": {
+            "ref": { "type": "string", "pattern": "^offscreen-dev-workspace:agent-[0-9a-f]{64}$" },
+            "bundleSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+            "namespaceId": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+            "replicas": { "type": "integer", "enum": [0, 1, 2] },
+            "memoryProfile": { "type": "string", "enum": ["lean", "fallback"] }
+          }
+        },
         "schemaReady": { "type": "boolean" },
         "authorityOrigin": { "type": "string" },
         "apiOrigin": { "type": "string" }

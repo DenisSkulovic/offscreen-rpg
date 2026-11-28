@@ -18,6 +18,11 @@
 {{- include "offscreen-app.jsonFrom" (dict "name" "offscreen-app.doc.deployment.game-control.dev" "ctx" $ctx) -}}
 {{- include "offscreen-app.jsonFrom" (dict "name" "offscreen-app.doc.deployment.game-executor.dev" "ctx" $ctx) -}}
 {{- include "offscreen-app.jsonFrom" (dict "name" "offscreen-app.doc.deployment.game-relay.dev" "ctx" $ctx) -}}
+{{- if hasKey .Values.bindings "agentWorker" -}}
+{{- if or (eq $section "all") (eq $section "deployments") -}}
+{{- include "offscreen-app.jsonFrom" (dict "name" "offscreen-app.doc.deployment.agent-worker.dev" "ctx" $ctx) -}}
+{{- end -}}
+{{- end -}}
 {{- else -}}
 {{- include "offscreen-app.jsonFrom" (dict "name" "offscreen-app.doc.deployment.game-control.release" "ctx" $ctx) -}}
 {{- include "offscreen-app.jsonFrom" (dict "name" "offscreen-app.doc.deployment.game-executor.release" "ctx" $ctx) -}}
