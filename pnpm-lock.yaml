@@ -68,7 +68,16 @@ importers:
       '@offscreen/agent-core':
         specifier: workspace:*
         version: link:../../packages/ai/agent-core
+      '@offscreen/temporal-runtime':
+        specifier: workspace:*
+        version: link:../../packages/platform/temporal-runtime
       '@temporalio/activity':
+        specifier: 1.24.0
+        version: 1.24.0
+      '@temporalio/client':
+        specifier: 1.24.0
+        version: 1.24.0
+      '@temporalio/common':
         specifier: 1.24.0
         version: 1.24.0
       '@temporalio/vercel-ai-sdk':
