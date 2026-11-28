@@ -1,0 +1,11 @@
+# WR-E1-01 | Native host observation
+
+**Standing:** PROPOSED for independent readiness; not commissioned. **Base:** main `38b4a2da9d0a47f8569a687c596c25f5e05bb1d1`; target `implementation/worker-runtime`. [Group](../README.md), [source map](../SOURCE-MAP.md#01-host-observation), [canonical application contract](../../../../../docs/technical/platform/agent-worker.md).
+
+**Outcome:** Expose only read-only status of the active native generation; preserve all host custody, failure and release behavior.
+
+**Dispatch requires:** Accepted DE main integration synchronized and actual host matches c991cc74a postcondition and independent READY verdict, owner commission, branch guard, exact affected source drift reconciliation. No live authority implied.
+
+**Scope:** Only `packages/platform/temporal-runtime/src/{host,index}.ts` and its host test. No manifest/lockfile, DE redesign, app source or new native experiment.
+
+Read [tasks](TASKS.md) and [proof](PROOF.md). Tasks serial unless explicitly stated. Parent owns focused source checks, receipt, archive and serialized join to Design target only; see group. No shared main merge, default coding agent, broad research or unassigned suites. Source-only gate, all native obligations transfer to WR-E1-06.
