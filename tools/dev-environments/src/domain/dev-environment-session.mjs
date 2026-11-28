@@ -9,6 +9,11 @@ import {
   withSlotOperationLock,
 } from './dev-worktree-registry.mjs';
 import {
+  isCanonicalUuid,
+  validateAgentWorkerReceiptBinding,
+  validateAgentWorkerRecord,
+} from './dev-agent-worker.mjs';
+import {
   allocateIndependentEnvironment,
   getDefaultEnvironment,
   getEnvironment,
@@ -33,19 +38,105 @@ export function environmentSessionPath(sessionRoot, slotId) {
   return join(sessionRoot, `${slotId}.json`);
 }
 
+export const AGENT_COMMANDS = Object.freeze([
+  'agent-submit',
+  'agent-reconcile',
+  'agent-get',
+]);
+
+/**
+ * Parse the optional agent-worker selection flags into the inert selection
+ * value T03-T06 consume:
+ * `{ enabled: true, replicas: 1 | 2, memoryProfile: 'lean' | 'fallback',
+ *    replicasExplicit: boolean, memoryExplicit: boolean }`.
+ * Absent opt-in yields no selection; no elevated default exists.
+ *
+ * @param {{ optIn: boolean, replicas: string | null, memory: string | null }} flags
+ * @param {string} command
+ */
+function buildAgentWorkerSelection(flags, command) {
+  const { optIn, replicas, memory } = flags;
+  if (!optIn) {
+    if (replicas !== null || memory !== null) {
+      throw refusal(
+        'invalid-arguments',
+        '--agent-worker-replicas and --agent-worker-memory require --agent-worker.',
+      );
+    }
+    return null;
+  }
+  if (command !== 'up' && command !== 'new') {
+    throw refusal(
+      'invalid-arguments',
+      `--agent-worker options are accepted only for up or new, not ${command}.`,
+    );
+  }
+  if (replicas !== null && replicas !== '2') {
+    throw refusal(
+      'invalid-arguments',
+      '--agent-worker-replicas accepts only 2.',
+    );
+  }
+  if (memory !== null && memory !== 'fallback') {
+    throw refusal(
+      'invalid-arguments',
+      '--agent-worker-memory accepts only fallback.',
+    );
+  }
+  return Object.freeze({
+    enabled: true,
+    replicas: replicas === null ? 1 : 2,
+    memoryProfile: memory === null ? 'lean' : 'fallback',
+    replicasExplicit: replicas !== null,
+    memoryExplicit: memory !== null,
+  });
+}
+
 /**
  * @param {string[]} argv
  */
 export function parseDevCliArgs(argv) {
   const args = argv.slice(2);
-  /** @type {'up' | 'status' | 'stop' | 'new' | 'reserve' | 'attach'} */
+  /** @type {string} */
   let command = 'up';
   /** @type {string | null} */
   let instance = null;
   let sawCommand = false;
+  let optIn = false;
+  /** @type {string | null} */
+  let replicas = null;
+  /** @type {string | null} */
+  let memory = null;
+  /** @type {string[]} */
+  const positionals = [];
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];
     if (arg === '--') continue;
+    if (arg === '--agent-worker') {
+      if (optIn)
+        throw refusal(
+          'conflicting-arguments',
+          '--agent-worker was provided more than once.',
+        );
+      optIn = true;
+      continue;
+    }
+    if (arg === '--agent-worker-replicas' || arg === '--agent-worker-memory') {
+      const value = args[index + 1];
+      if (!value || value.startsWith('-')) {
+        throw refusal('invalid-arguments', `${arg} requires a value.`);
+      }
+      const isReplicas = arg === '--agent-worker-replicas';
+      if ((isReplicas ? replicas : memory) !== null)
+        throw refusal(
+          'conflicting-arguments',
+          `${arg} was provided more than once.`,
+        );
+      if (isReplicas) replicas = value;
+      else memory = value;
+      index += 1;
+      continue;
+    }
     if (arg === '--instance') {
       const value = args[index + 1];
       if (!value || value.startsWith('-')) {
@@ -71,8 +162,13 @@ export function parseDevCliArgs(argv) {
       arg !== 'stop' &&
       arg !== 'new' &&
       arg !== 'reserve' &&
-      arg !== 'attach'
+      arg !== 'attach' &&
+      !AGENT_COMMANDS.includes(arg)
     ) {
+      if (sawCommand && AGENT_COMMANDS.includes(command)) {
+        positionals.push(arg);
+        continue;
+      }
       throw refusal('invalid-arguments', `Unknown command: ${arg}`);
     }
     if (sawCommand)
@@ -98,7 +194,38 @@ export function parseDevCliArgs(argv) {
   if (command === 'attach' && !instance) {
     throw refusal('invalid-arguments', 'dev:attach requires --instance.');
   }
-  return { command, instance };
+  const agentWorker = buildAgentWorkerSelection(
+    { optIn, replicas, memory },
+    command,
+  );
+  const parsed = /** @type {Record<string, unknown>} */ ({ command, instance });
+  if (agentWorker) parsed.agentWorker = agentWorker;
+  if (AGENT_COMMANDS.includes(command)) {
+    if (!instance) {
+      throw refusal('invalid-arguments', `${command} requires --instance.`);
+    }
+    if (positionals.length < 1 || positionals.length > 2) {
+      throw refusal(
+        'invalid-arguments',
+        `${command} requires UUID and an optional RUN_UUID.`,
+      );
+    }
+    for (const value of positionals) {
+      if (!isCanonicalUuid(value)) {
+        throw refusal(
+          'invalid-arguments',
+          `${command} arguments must be canonical UUIDs.`,
+        );
+      }
+    }
+    parsed.agentArgs = Object.freeze({
+      uuid: positionals[0],
+      runUuid: positionals[1] ?? null,
+    });
+  }
+  return /** @type {{ command: string, instance: string | null, agentWorker?: ReturnType<typeof buildAgentWorkerSelection>, agentArgs?: { uuid: string, runUuid: string | null } }} */ (
+    parsed
+  );
 }
 
 /**
@@ -138,6 +265,7 @@ function defaultFromEitherRegistry(registryRoot, checkout) {
  * @param {{
  *   command: 'up' | 'status' | 'stop' | 'new',
  *   instance: string | null,
+ *   agentWorker?: { enabled: true, replicas: 1 | 2, memoryProfile: 'lean' | 'fallback' } | null,
  *   worktree: string,
  *   registryRoot: string,
  *   allocate?: typeof allocateIndependentEnvironment,
@@ -145,8 +273,35 @@ function defaultFromEitherRegistry(registryRoot, checkout) {
  * }} input
  */
 export function resolveDevEnvironmentSelection(input) {
+  const selected = resolveBaseSelection(input);
+  const agentWorker = input.agentWorker ?? null;
+  if (!agentWorker) return selected;
+  const raw = readRegistryJson(input.registryRoot);
+  if (raw?.version !== 2) {
+    throw refusal(
+      'agent-worker-registry-version',
+      '--agent-worker requires registry v2; v1 slots are not migrated.',
+    );
+  }
+  if (selected.action !== 'up' || !selected.record) {
+    throw refusal(
+      'agent-worker-command',
+      '--agent-worker is accepted only for up or new.',
+    );
+  }
+  return { ...selected, agentWorker };
+}
+
+/** @param {Parameters<typeof resolveDevEnvironmentSelection>[0]} input */
+function resolveBaseSelection(input) {
   const checkout = resolve(input.worktree);
   const raw = readRegistryJson(input.registryRoot);
+  if (input.agentWorker && raw?.version !== 2) {
+    throw refusal(
+      'agent-worker-registry-version',
+      '--agent-worker requires registry v2; v1 slots are not migrated.',
+    );
+  }
   if (input.command === 'new') {
     if (!raw || raw.version !== 2) {
       throw refusal(
@@ -215,6 +370,104 @@ export function ownedEnvironmentSessionPid(registryRoot, owner, processDeps) {
   return ownership.owned ? Number(session.pid) : null;
 }
 
+const SESSION_AGENT_KEYS = [
+  'binding',
+  'deploymentUid',
+  'desiredReplicas',
+  'generation',
+  'memoryProfile',
+];
+
+/**
+ * Strict shape of an optional session-selected optional-worker binding.
+ * Absent (undefined) is valid and means no optional selection.
+ *
+ * @param {unknown} value
+ * @param {string} slotId
+ */
+export function validateSessionAgentWorker(value, slotId) {
+  if (value === undefined) return null;
+  const bad = (/** @type {string} */ why) =>
+    refusal('corrupt-session', `Session for ${slotId} agentWorker ${why}.`);
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    throw bad('must be an object');
+  const v = /** @type {Record<string, any>} */ (value);
+  const keys = Object.keys(v).sort();
+  if (
+    keys.length !== SESSION_AGENT_KEYS.length ||
+    keys.some((k, i) => k !== SESSION_AGENT_KEYS[i])
+  )
+    throw bad(`must contain exactly ${SESSION_AGENT_KEYS.join(', ')}`);
+  if (!isCanonicalUuid(v.deploymentUid)) throw bad('deploymentUid is invalid');
+  if (!Number.isInteger(v.generation) || v.generation < 1)
+    throw bad('generation is invalid');
+  if (v.desiredReplicas !== 1 && v.desiredReplicas !== 2)
+    throw bad('desiredReplicas is invalid');
+  if (v.memoryProfile !== 'lean' && v.memoryProfile !== 'fallback')
+    throw bad('memoryProfile is invalid');
+  try {
+    validateAgentWorkerReceiptBinding(v.binding);
+  } catch {
+    throw bad('binding is invalid');
+  }
+  return v;
+}
+
+/**
+ * Optional session-selected binding must match the durable record exactly.
+ * Never inferred from env; a session selection without a matching record is
+ * a refusal, and no session selection is valid for any record.
+ *
+ * @param {{ slotId?: unknown, agentWorker?: unknown } | null} session
+ * @param {{ slotId: string, agentWorker?: unknown } | null} owner
+ */
+export function assertSessionAgentWorkerMatchesRecord(session, owner) {
+  if (!session || session.agentWorker === undefined) return null;
+  if (!owner || session.slotId !== owner.slotId) {
+    throw refusal(
+      'agent-worker-session-slot',
+      'Session agent-worker selection belongs to another slot.',
+    );
+  }
+  const selected = validateSessionAgentWorker(
+    session.agentWorker,
+    owner.slotId,
+  );
+  let record;
+  try {
+    record = validateAgentWorkerRecord(owner.agentWorker ?? null);
+  } catch {
+    throw refusal(
+      'agent-worker-session-mismatch',
+      'Session agent-worker selection has no valid durable record.',
+    );
+  }
+  if (
+    !selected ||
+    (record.phase !== 'activation-pending' && record.phase !== 'active') ||
+    record.deploymentUid !== selected.deploymentUid ||
+    record.desiredReplicas !== selected.desiredReplicas ||
+    record.memoryProfile !== selected.memoryProfile ||
+    JSON.stringify(record.binding) !== JSON.stringify(selected.binding)
+  ) {
+    throw refusal(
+      'agent-worker-session-mismatch',
+      'Session agent-worker selection does not match the durable record.',
+    );
+  }
+  return selected;
+}
+
+/**
+ * Status/stop consume the retained durable record, never CLI flags.
+ *
+ * @param {{ agentWorker?: unknown } | null} owner
+ */
+export function retainedAgentWorkerSelection(owner) {
+  if (!owner || owner.agentWorker === undefined) return null;
+  return validateAgentWorkerRecord(owner.agentWorker);
+}
+
 /**
  * @param {string} sessionRoot
  * @param {string} slotId
@@ -227,6 +480,7 @@ export function readEnvironmentSession(sessionRoot, slotId) {
     if (!data || data.slotId !== slotId) {
       throw refusal('corrupt-session', `Session for ${slotId} is corrupt.`);
     }
+    validateSessionAgentWorker(data.agentWorker, slotId);
     return data;
   } catch (error) {
     if (isAllocatorRefusal(error)) throw error;
@@ -240,6 +494,7 @@ export function readEnvironmentSession(sessionRoot, slotId) {
  */
 export function writeEnvironmentSession(sessionRoot, session) {
   const slotId = String(session.slotId);
+  validateSessionAgentWorker(session.agentWorker, slotId);
   const file = environmentSessionPath(sessionRoot, slotId);
   writeDevSessionJsonAtomically(file, session);
 }

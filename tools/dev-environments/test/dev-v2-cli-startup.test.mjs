@@ -5,13 +5,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import {
+  assertSessionAgentWorkerMatchesRecord,
   environmentSessionRoot,
   ownedEnvironmentSessionPid,
+  parseDevCliArgs,
+  readEnvironmentSession,
   resolveDevEnvironmentSelection,
   writeEnvironmentSession,
 } from '../src/domain/dev-environment-session.mjs';
 import {
+  buildTiltLaunchInput,
   formatAttachedEnvironmentLine,
+  runDevAgentCommandCli,
   runDevAttachCli,
   runDevReserveCli,
 } from '../src/cli/dev-tilt.mjs';
@@ -447,4 +452,206 @@ test('bare status never reserves or attaches', () => {
   assert.equal(readFileSync(join(root, 'owners.json'), 'utf8'), before);
   rmSync(root, { recursive: true, force: true });
   rmSync(checkout, { recursive: true, force: true });
+});
+
+const A = ['node', 'dev-tilt.mjs'];
+const U1 = '11111111-1111-4111-8111-111111111111';
+const U2 = '22222222-2222-4222-8222-222222222222';
+const FPR = 'a'.repeat(64);
+const DG = `sha256:${'b'.repeat(64)}`;
+const CFG = `sha256:${'c'.repeat(64)}`;
+const nodeIds = { configId: CFG, manifestDigest: `sha256:${'d'.repeat(64)}`, targetDigest: DG };
+function agentBinding() {
+  return {
+    ref: `offscreen-dev-workspace:agent-${FPR}`,
+    fingerprint: FPR,
+    digest: DG,
+    bundleSha256: 'e'.repeat(64),
+    nodes: { 'offscreen-dev-control-plane': nodeIds, 'offscreen-dev-worker': nodeIds },
+  };
+}
+function agentRecord(phase = 'active', overrides = {}) {
+  return {
+    version: 1,
+    namespaceUid: U1,
+    temporalNamespaceId: U2,
+    deploymentUid: '33333333-3333-4333-8333-333333333333',
+    createAttemptId: '44444444-4444-4444-8444-444444444444',
+    phase,
+    binding: agentBinding(),
+    desiredReplicas: 1,
+    memoryProfile: 'lean',
+    manifestSha256: 'f'.repeat(64),
+    ...overrides,
+  };
+}
+function refusalId(id) {
+  return (error) => error.id === id;
+}
+
+test('agent-worker opt-in parses only for up/new with exact values', () => {
+  assert.deepEqual(parseDevCliArgs([...A]), { command: 'up', instance: null });
+  const lean = parseDevCliArgs([...A, '--agent-worker']);
+  assert.deepEqual(lean.agentWorker, {
+    enabled: true,
+    replicas: 1,
+    memoryProfile: 'lean',
+    replicasExplicit: false,
+    memoryExplicit: false,
+  });
+  const full = parseDevCliArgs([
+    ...A, 'new', '--agent-worker', '--agent-worker-replicas', '2', '--agent-worker-memory', 'fallback',
+  ]);
+  assert.equal(full.command, 'new');
+  assert.equal(full.agentWorker.replicas, 2);
+  assert.equal(full.agentWorker.memoryProfile, 'fallback');
+  assert.equal(
+    parseDevCliArgs([...A, '--instance', 'dev-1', '--agent-worker']).instance,
+    'dev-1',
+  );
+});
+
+test('agent-worker parser refuses wrong commands, options, duplicates', () => {
+  const bad = (argv, id = 'invalid-arguments') =>
+    assert.throws(() => parseDevCliArgs([...A, ...argv]), refusalId(id), argv.join(' '));
+  for (const command of ['status', 'stop', 'attach', 'reserve']) {
+    const extra = command === 'attach' ? ['--instance', 'dev-1'] : [];
+    bad([command, ...extra, '--agent-worker']);
+    bad([command, ...extra, '--agent-worker-replicas', '2']);
+    bad([command, ...extra, '--agent-worker-memory', 'fallback']);
+  }
+  bad(['--agent-worker-replicas', '2']);
+  bad(['--agent-worker-memory', 'fallback']);
+  bad(['--agent-worker', '--agent-worker-replicas', '3']);
+  bad(['--agent-worker', '--agent-worker-replicas', '1']);
+  bad(['--agent-worker', '--agent-worker-replicas']);
+  bad(['--agent-worker', '--agent-worker-memory', 'lean']);
+  bad(['--agent-worker', '--agent-worker-memory', 'huge']);
+  bad(['--agent-worker', '--agent-worker=1']);
+  bad(['--agent-worker', '--agent-worker'], 'conflicting-arguments');
+  bad(['--agent-worker', '--agent-worker-replicas', '2', '--agent-worker-replicas', '2'], 'conflicting-arguments');
+  bad(['--agent-worker', '--agent-worker-memory', 'fallback', '--agent-worker-memory', 'fallback'], 'conflicting-arguments');
+  bad(['new', '--instance', 'dev-1', '--agent-worker'], 'conflicting-arguments');
+});
+
+test('agent subcommands parse exact UUID args and require --instance', () => {
+  const ok = parseDevCliArgs([...A, 'agent-submit', '--instance', 'dev-1', U1, U2]);
+  assert.deepEqual(ok, {
+    command: 'agent-submit',
+    instance: 'dev-1',
+    agentArgs: { uuid: U1, runUuid: U2 },
+  });
+  assert.deepEqual(
+    parseDevCliArgs([...A, 'agent-get', U1, '--instance', 'dev-1']).agentArgs,
+    { uuid: U1, runUuid: null },
+  );
+  const bad = (argv) =>
+    assert.throws(() => parseDevCliArgs([...A, ...argv]), refusalId('invalid-arguments'), argv.join(' '));
+  bad(['agent-submit', U1]);
+  bad(['agent-reconcile', '--instance', 'dev-1']);
+  bad(['agent-get', '--instance', 'dev-1', 'not-a-uuid']);
+  bad(['agent-get', '--instance', 'dev-1', U1, 'free text']);
+  bad(['agent-get', '--instance', 'dev-1', U1, U2, U1]);
+  bad(['agent-get', '--instance', 'dev-1', U1, '--agent-worker']);
+  bad(['status', U1]);
+  assert.throws(
+    () => runDevAgentCommandCli(ok),
+    (error) => error.id === 'agent-command-not-implemented' && /T06/.test(error.message),
+  );
+});
+
+test('selection refuses opt-in on v1, non-up commands and forwards inert value', () => {
+  const { root, registryRoot } = isolatedRegistryRoot('offscreen-agent-sel-');
+  const checkout = join(root, 'checkout');
+  mkdirSync(checkout);
+  const agentWorker = parseDevCliArgs([...A, '--agent-worker']).agentWorker;
+  writeRegistry(registryRoot, {
+    version: 1,
+    ownersByWorktree: {},
+  });
+  assert.throws(
+    () =>
+      resolveDevEnvironmentSelection({
+        command: 'up', instance: null, agentWorker, worktree: checkout, registryRoot,
+      }),
+    refusalId('agent-worker-registry-version'),
+  );
+  emptyV2(registryRoot);
+  for (const command of ['status', 'stop']) {
+    assert.throws(
+      () =>
+        resolveDevEnvironmentSelection({
+          command, instance: null, agentWorker, worktree: checkout, registryRoot,
+        }),
+      (e) => ['agent-worker-command', 'missing-default'].includes(e.id),
+    );
+  }
+  const record = owner('dev-1', checkout);
+  const allocate = () => {
+    const snapshot = readRegistryJson(registryRoot);
+    snapshot.environmentsById['dev-1'] = record;
+    snapshot.defaultEnvironmentByCheckout[checkout] = 'dev-1';
+    snapshot.nextSequence = 2;
+    writeRegistry(registryRoot, snapshot);
+    return record;
+  };
+  const selection = resolveDevEnvironmentSelection({
+    command: 'up', instance: null, agentWorker, worktree: checkout, registryRoot, allocate,
+  });
+  assert.equal(selection.agentWorker, agentWorker);
+  const input = buildTiltLaunchInput(selection, { worktree: checkout, registryRoot });
+  assert.equal(input.agentWorkerSelection, agentWorker);
+  assert.equal(input.owner.slotId, 'dev-1');
+  const plain = resolveDevEnvironmentSelection({
+    command: 'up', instance: null, worktree: checkout, registryRoot, allocate,
+  });
+  assert.equal('agentWorker' in plain, false);
+  assert.deepEqual(
+    Object.keys(buildTiltLaunchInput(plain, { worktree: checkout, registryRoot })).sort(),
+    ['owner', 'registryRoot', 'worktree'],
+  );
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('session-selected binding must match the durable record', () => {
+  const { root, registryRoot } = isolatedRegistryRoot('offscreen-agent-sess-');
+  const sessionRoot = environmentSessionRoot(registryRoot);
+  mkdirSync(sessionRoot, { recursive: true });
+  const record = agentRecord();
+  const o = { ...owner('dev-1', '/x'), agentWorker: record };
+  const selected = {
+    deploymentUid: record.deploymentUid,
+    generation: 3,
+    desiredReplicas: 1,
+    memoryProfile: 'lean',
+    binding: agentBinding(),
+  };
+  const session = { slotId: 'dev-1', pid: 1, agentWorker: selected };
+  writeEnvironmentSession(sessionRoot, session);
+  assert.deepEqual(readEnvironmentSession(sessionRoot, 'dev-1').agentWorker, selected);
+  assert.deepEqual(assertSessionAgentWorkerMatchesRecord(session, o), selected);
+  assert.equal(assertSessionAgentWorkerMatchesRecord({ slotId: 'dev-1' }, o), null);
+  const mismatch = (s, rec, id = 'agent-worker-session-mismatch') =>
+    assert.throws(() => assertSessionAgentWorkerMatchesRecord(s, rec), refusalId(id));
+  mismatch(session, { ...o, agentWorker: undefined });
+  mismatch(session, { ...o, agentWorker: agentRecord('parked', { desiredReplicas: 0 }) });
+  mismatch(session, { ...o, agentWorker: agentRecord('active', { desiredReplicas: 2 }) });
+  mismatch(session, { ...o, agentWorker: agentRecord('active', { memoryProfile: 'fallback' }) });
+  mismatch(
+    session,
+    { ...o, agentWorker: agentRecord('active', { deploymentUid: '55555555-5555-4555-8555-555555555555' }) },
+  );
+  mismatch({ ...session, slotId: 'dev-2' }, o, 'agent-worker-session-slot');
+  for (const broken of [
+    { ...selected, extra: 1 },
+    { ...selected, generation: 0 },
+    { ...selected, deploymentUid: 'nope' },
+    { ...selected, binding: { ...agentBinding(), digest: 'x' } },
+  ]) {
+    assert.throws(
+      () => writeEnvironmentSession(sessionRoot, { slotId: 'dev-1', agentWorker: broken }),
+      refusalId('corrupt-session'),
+    );
+  }
+  rmSync(root, { recursive: true, force: true });
 });

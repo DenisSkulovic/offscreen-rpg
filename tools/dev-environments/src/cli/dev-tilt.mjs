@@ -9,10 +9,11 @@ import {
   probeLoopbackPortBindableSync,
   reserveUnattachedEnvironment,
 } from '../domain/dev-worktree-allocator.mjs';
-import { readRegistryJson } from '../domain/dev-worktree-registry.mjs';
+import { readRegistryJson, refusal } from '../domain/dev-worktree-registry.mjs';
 import { printDevStatus } from '../application/dev-status.mjs';
 import { readProcessStartTicks } from '../domain/dev-process-identity.mjs';
 import {
+  AGENT_COMMANDS,
   environmentSessionRoot,
   isAllocatorRefusal as isSelectionRefusal,
   parseDevCliArgs,
@@ -143,6 +144,36 @@ export function runDevAttachCli(instance, deps = {}) {
   }
 }
 
+/**
+ * Inert launch input: the validated optional selection rides to
+ * runDevTiltLaunch, which ignores it until T03/T04 wire the receiving side.
+ *
+ * @param {{ record: unknown, agentWorker?: unknown }} selection
+ * @param {{ worktree: string, registryRoot: string }} base
+ */
+export function buildTiltLaunchInput(selection, base) {
+  const input = {
+    owner: selection.record,
+    worktree: base.worktree,
+    registryRoot: base.registryRoot,
+  };
+  return selection.agentWorker
+    ? { ...input, agentWorkerSelection: selection.agentWorker }
+    : input;
+}
+
+/**
+ * Execution of agent-submit/-reconcile/-get lands with T06.
+ *
+ * @param {{ command: string }} parsed
+ */
+export function runDevAgentCommandCli(parsed) {
+  throw refusal(
+    'agent-command-not-implemented',
+    `${parsed.command} is not implemented until T06.`,
+  );
+}
+
 async function runDevStopCli(selection) {
   await runDevEnvironmentStop(selection, { worktree: REPO_ROOT });
 }
@@ -161,7 +192,23 @@ if (invokedAsScript) {
     }
     throw error;
   }
-  if (parsed.command === 'reserve') {
+  if (AGENT_COMMANDS.includes(parsed.command)) {
+    try {
+      if (readRegistryJson(devWorktreeRegistryRoot())?.version !== 2) {
+        throw refusal(
+          'agent-worker-registry-version',
+          `${parsed.command} requires registry v2.`,
+        );
+      }
+      runDevAgentCommandCli(parsed);
+    } catch (error) {
+      if (isSelectionRefusal(error)) {
+        console.error(`${error.id}: ${error.message}`);
+        process.exit(1);
+      }
+      throw error;
+    }
+  } else if (parsed.command === 'reserve') {
     runDevReserveCli();
   } else if (parsed.command === 'attach') {
     runDevAttachCli(parsed.instance);
@@ -169,6 +216,12 @@ if (invokedAsScript) {
     const registryRoot = devWorktreeRegistryRoot();
     const registry = readRegistryJson(registryRoot);
     const registryV2 = registry?.version === 2;
+    if (parsed.agentWorker && !registryV2) {
+      console.error(
+        'agent-worker-registry-version: --agent-worker requires registry v2; v1 slots are not migrated.',
+      );
+      process.exit(1);
+    }
     if (!registryV2 && parsed.command === 'up' && !parsed.instance) {
       await runDevTiltCli();
     } else if (!registryV2 && parsed.command === 'status' && !parsed.instance) {
@@ -181,6 +234,7 @@ if (invokedAsScript) {
         selection = resolveDevEnvironmentSelection({
           command: parsed.command,
           instance: parsed.instance,
+          agentWorker: parsed.agentWorker ?? null,
           worktree: REPO_ROOT,
           registryRoot,
           processDeps: {
@@ -196,11 +250,12 @@ if (invokedAsScript) {
         throw error;
       }
       if (selection.action === 'up') {
-        await runDevTiltLaunch({
-          owner: selection.record,
-          worktree: REPO_ROOT,
-          registryRoot,
-        });
+        await runDevTiltLaunch(
+          buildTiltLaunchInput(selection, {
+            worktree: REPO_ROOT,
+            registryRoot,
+          }),
+        );
       } else if (selection.action === 'status') {
         const session = readEnvironmentSession(
           environmentSessionRoot(devWorktreeRegistryRoot()),
