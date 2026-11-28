@@ -10,7 +10,11 @@ Acceptance-lead assessment of `dd5f0d1dd80cc4484e9c2f95f32e7bcd5b4eee66`: no mat
 - `docs/product/gameplay/knowledge-and-perspective.md` routes the remote-cutaway limit to `space-and-movement.md#places-scenes-and-cinematic-presentation`.
 - Context and cost labels the modest memory demonstration as a proof target, not observed capability. STATUS remains the evidence record. Limitations on whole-history injection, first-playable scope, and unproven restart behavior stay.
 
-Scoped checks after those edits, compared with pre-cutover `4119d85fc9f646f719801ab9b85c3d6867aac7ee` (70 issue identities): wiki-health exit 1, content-health exit 0, `check_docs.py` exit 1, plan guard exit 0, `git diff --check` exit 0. Issue identity multiset unchanged: nothing added, nothing removed. The tree was dirty during that capture; the proof commit does not change article links further.
+The first scoped comparison below was captured on a dirty tree while the three editorial edits were uncommitted. It is history, not the acceptance evidence.
+
+Clean verification at accepted SHA `a6514c71a10b8521ab3db4f42eb3f8e7d8d56360`, dirty false, compared with pre-cutover `4119d85fc9f646f719801ab9b85c3d6867aac7ee`: wiki-health exit 1, content-health exit 0, `check_docs.py` exit 1, plan guard exit 0, `git diff --check` exit 0. Issue identities 70 before and 70 after. The added set and the removed set are both empty. That clean comparison is the acceptance evidence.
+
+Dirty-tree capture, retained as history: the same exits and the same empty added and removed sets, while `docs/product/README.md`, `knowledge-and-perspective.md`, and the group register were still uncommitted.
 
 ### Semantic specimens
 
