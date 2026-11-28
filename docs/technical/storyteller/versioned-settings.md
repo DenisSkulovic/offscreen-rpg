@@ -50,8 +50,6 @@ This structure cannot prove by string inspection that narration contains no unsu
 
 ## Clock and speed
 
-This is the existing clock-enabled contract. Instant is a pace within that contract, not the absence of a precise clock. Future optional clock participation or hybrid policy is not an admitted settings value or a change to defaults, captured revisions or explicit rescheduling.
-
 One scheduler step is fixed at one real second and speed selects fictional seconds per eligible real second. The [fictional-time contract](../engine/ticks-and-tags.md#fixed-real-second-scheduling-and-fictional-time) owns conversion and rescheduling.
 
 Represent pace as `{kind: rate, fictionalSeconds, realSeconds}` or explicit `instant`. Canonical action durations, cadence, horizons and world obligations use fictional seconds. Current UI choices map those fictional seconds onto fixed real-second scheduling; optional calendars remain content projections. The [chronology contract](../engine/chronology-and-activities.md) gives in-world actions explicit durations and gates advancement on accepted execution. Menu navigation, reading and excess model latency consume no fiction. Event density and response deadlines are separate policies.
