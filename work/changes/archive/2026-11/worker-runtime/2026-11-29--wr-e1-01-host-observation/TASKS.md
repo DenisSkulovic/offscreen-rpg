@@ -1,6 +1,6 @@
 # WR-E1-01 | task queue
 
-Base SHA: `38b4a2da9d0a47f8569a687c596c25f5e05bb1d1`; recheck target before dispatch. Change state: READY (dependency-gated), not commissioned; selected task: none. Contract: [application](../../../../../docs/technical/platform/agent-worker.md), [group](../README.md). Shared path lock: parent; serial T01–T02; separate worktrees for parallel Changes.
+Base SHA: `38b4a2da9d0a47f8569a687c596c25f5e05bb1d1`; recheck target before dispatch. Change state: READY (dependency-gated), not commissioned; selected task: none. Contract: [application](../../../../../../docs/technical/platform/agent-worker.md), [group](../../../../open/worker-runtime/README.md). Shared path lock: parent; serial T01–T02; separate worktrees for parallel Changes.
 
 ## T01 | Add one status projection | PLANNER-READY (subject to Change readiness)
 
@@ -12,7 +12,7 @@ May write: `packages/platform/temporal-runtime/src/host.ts`, `src/index.ts`
 
 Must not write: existing native acquire/stop/close algorithm, manifest
 
-Read: `src/host.ts::TemporalHost/HostDependencies/Generation/Host`; SDK WorkerStatus fields per [source map](../SOURCE-MAP.md#01-host-observation)
+Read: `src/host.ts::TemporalHost/HostDependencies/Generation/Host`; SDK WorkerStatus fields per [source map](../../../../open/worker-runtime/SOURCE-MAP.md#01-host-observation)
 
 Algorithm: Export `WorkerStatusSnapshot = Readonly<Pick<WorkerStatus,"runState"|"workflowPollerState"|"activityPollerState">>` type and `getWorkerStatus(): WorkerStatusSnapshot|null` on TemporalHost. Extend private worker pick to include getStatus. If host state !== running or no generation, null; otherwise read once, construct new three-field copy; thrown read returns null. No cache, await, signals, lifecycle transition or raw handle. Type export via index. Existing state is authoritative; do not change termination outcome.
 
