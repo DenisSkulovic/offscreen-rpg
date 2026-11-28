@@ -1,6 +1,6 @@
 # Observability E2 | Infrastructure visibility
 
-**Standing:** Owner-accepted bounded operational E2 (2026-11-29), exact qualification source `9526c86bdc9df044f5e2c0ce29da0b66dfd50aee`. Architecture DEFENDED at `0e731739c8a97e6e83896612acec40f89a26516f`; [pass 02](committee/pass-02.md). [Joint qualification and explicit residual scope acceptance](INTEGRATION.md#obs-e2-13--joint-qualification-and-owner-acceptance-2026-11-29). All predecessor Changes archived/joined; OBS-E2-13 closure and final Design integration follow. No new live permission.
+**Standing:** Owner-accepted bounded operational E2 (2026-11-29), exact qualification source `9526c86bdc9df044f5e2c0ce29da0b66dfd50aee`. Architecture DEFENDED at `0e731739c8a97e6e83896612acec40f89a26516f`; [pass 02](committee/pass-02.md). [Joint qualification and explicit residual scope acceptance](INTEGRATION.md#obs-e2-13--joint-qualification-and-owner-acceptance-2026-11-29). All constituent Changes archived and joined; bounded Design accepted for main integration. No new live permission.
 
 ## Outcome
 
@@ -39,7 +39,7 @@ Every workload should be visible in inventory; not every container has a meaning
 - [Independent committee pass 01](committee/pass-01.md): historical verdict, bound to its own candidate.
 - [Independent committee pass 02](committee/pass-02.md): DEFENDED; H01 independently closed on the corrected candidate.
 - Existing canonical owners: [native infrastructure](../../../../docs/technical/platform/observability-native-infrastructure.md), [telemetry and diagnostics](../../../../docs/technical/observability/telemetry-and-diagnostics.md), [operator experience](../../../../docs/technical/platform/infrastructure-operator-experience.md), [observability runbook](../../../../docs/runbooks/kubernetes-observability.md).
-- Predecessor: [E1 owner acceptance](../../archive/observability-developer/OWNER-ACCEPTANCE.md) and [A/V matrix](../../archive/observability-developer/ACCEPTANCE.md). Preserve historical findings and NOT RUN evidence. E2 does not retroactively certify E1.
+- Predecessor: [E1 owner acceptance](../observability-developer/OWNER-ACCEPTANCE.md) and [A/V matrix](../observability-developer/ACCEPTANCE.md). Preserve historical findings and NOT RUN evidence. E2 does not retroactively certify E1.
 
 ## Delivery
 

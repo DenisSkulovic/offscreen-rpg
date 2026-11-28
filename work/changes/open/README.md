@@ -34,7 +34,7 @@
 
 ## Current / immediate work
 
-- Observability E2: closed at bounded owner-accepted scope; [qualification](../../designs/open/observability-infrastructure-visibility/INTEGRATION.md#obs-e2-13--joint-qualification-and-owner-acceptance-2026-11-29). No new commission.
+- Observability E2: closed at bounded owner-accepted scope; [qualification](../../designs/archive/observability-infrastructure-visibility/INTEGRATION.md#obs-e2-13--joint-qualification-and-owner-acceptance-2026-11-29). No new commission.
 
 **2026-11-23 source-only commissions:** [TURN03-R2C scripted player-smoke composition](../archive/2026-11/storyteller/2026-11-23--turn03-r2c-scripted-smoke-composition/CHANGE.md) is archived Done at injected-trace tier, 9/9. [TURN03-R2D](../archive/2026-11/storyteller/2026-11-23--turn03-r2d-causal-sql-observer/CHANGE.md) is archived Done at injected-query tier, 6/6. Neither produces cross-Pod PASS. R2A and R2B remain archived Done at source-only tier. Parent TURN03 cancelled; legacy operator not commissioned.
 

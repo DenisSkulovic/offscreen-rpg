@@ -1,6 +1,6 @@
 # Changes | active catalog
 
-**Observability E2:** OBS-E2-01–13 and PG01 archived at bounded owner-accepted scope. [Final qualification](../designs/open/observability-infrastructure-visibility/INTEGRATION.md#obs-e2-13--joint-qualification-and-owner-acceptance-2026-11-29); residual assurance in [technical owner](../../docs/technical/platform/observability-native-infrastructure.md). No open batch or new commission.
+**Observability E2:** OBS-E2-01–13 and PG01 archived at bounded owner-accepted scope. [Final qualification](../designs/archive/observability-infrastructure-visibility/INTEGRATION.md#obs-e2-13--joint-qualification-and-owner-acceptance-2026-11-29); residual assurance in [technical owner](../../docs/technical/platform/observability-native-infrastructure.md). No open batch or new commission.
 
 **Native platform foundations (2026-11-28):** [PostgreSQL](archive/2026-11/platform-operations/2026-11-26--postgres-native-baseline/CHANGE.md) · [Gateway](archive/2026-11/platform-operations/2026-11-26--gateway-native-baseline/CHANGE.md) · [Redis](archive/2026-11/platform-operations/2026-11-26--redis-native-baseline/CHANGE.md) · [RabbitMQ](archive/2026-11/platform-operations/2026-11-26--rabbitmq-native/CHANGE.md) · [Object storage](archive/2026-11/platform-operations/2026-11-26--object-storage-native/CHANGE.md). Done at bounded foundation scope; RabbitMQ/object storage source-only. Residual qualification and cutover gates retained in technical owners. No open Changes in those native foundation batches or new commission.
 
