@@ -55,6 +55,13 @@ function setup(over = {}) {
           return w.runD.promise;
         },
         runD: run,
+        status: { runState: 'RUNNING', workflowPollerState: 'POLLING', activityPollerState: 'POLLING' },
+        statusReads: 0,
+        getStatus: () => {
+          w.statusReads++;
+          if (over.statusThrow) throw over.statusThrow;
+          return w.status;
+        },
         shutdown: () => {
           w.shutdowns++;
           log.push('shutdown');
@@ -348,4 +355,107 @@ test('a single cleanup failure is thrown unwrapped and never retried', async () 
   await assert.rejects(p, (e) => e === c1);
   await assert.rejects(host.close(), (e) => e === c1);
   assert.equal(s.log.filter((l) => l === 'close:native').length, 1);
+});
+
+test('getWorkerStatus is null while idle and while start is pending', async () => {
+  const createGate = deferred();
+  const s = setup({ createGate });
+  const host = await open(s);
+  assert.equal(host.getWorkerStatus(), null);
+  const starting = host.startWorker(START);
+  await tick();
+  assert.equal(host.getWorkerStatus(), null);
+  createGate.resolve();
+  const { termination } = await starting;
+  assert.notEqual(host.getWorkerStatus(), null);
+  await host.stopWorker();
+  await termination;
+  await host.close();
+});
+
+test('getWorkerStatus returns a copy of the three fields and reflects current values', async () => {
+  const s = setup();
+  const host = await open(s);
+  await host.startWorker(START);
+  const w = s.workers[0];
+  w.status = { runState: 'RUNNING', workflowPollerState: 'POLLING', activityPollerState: 'POLLING', extra: 'hidden' };
+  const first = host.getWorkerStatus();
+  assert.deepEqual(first, { runState: 'RUNNING', workflowPollerState: 'POLLING', activityPollerState: 'POLLING' });
+  assert.notEqual(first, w.status);
+  assert.equal(w.statusReads, 1);
+  w.status = { runState: 'DRAINING', workflowPollerState: 'SHUTDOWN', activityPollerState: 'NOT_POLLING' };
+  const second = host.getWorkerStatus();
+  assert.deepEqual(second, { runState: 'DRAINING', workflowPollerState: 'SHUTDOWN', activityPollerState: 'NOT_POLLING' });
+  assert.deepEqual(first, { runState: 'RUNNING', workflowPollerState: 'POLLING', activityPollerState: 'POLLING' });
+  assert.equal(w.statusReads, 2);
+  await host.stopWorker();
+  await host.close();
+});
+
+test('mutating a returned status copy cannot mutate the worker status', async () => {
+  const s = setup();
+  const host = await open(s);
+  await host.startWorker(START);
+  const w = s.workers[0];
+  const snap = host.getWorkerStatus();
+  snap.runState = 'STOPPED';
+  snap.workflowPollerState = 'SHUTDOWN';
+  assert.deepEqual(w.status, { runState: 'RUNNING', workflowPollerState: 'POLLING', activityPollerState: 'POLLING' });
+  assert.deepEqual(host.getWorkerStatus(), { runState: 'RUNNING', workflowPollerState: 'POLLING', activityPollerState: 'POLLING' });
+  await host.stopWorker();
+  await host.close();
+});
+
+test('a prior generation is never observed after stop or in a second generation', async () => {
+  const s = setup();
+  const host = await open(s);
+  await host.startWorker(START);
+  s.workers[0].status = { runState: 'RUNNING', workflowPollerState: 'POLLING', activityPollerState: 'POLLING' };
+  await host.stopWorker();
+  const reads = s.workers[0].statusReads;
+  assert.equal(host.getWorkerStatus(), null);
+  await host.startWorker(START);
+  s.workers[0].status = { runState: 'STOPPED', workflowPollerState: 'SHUTDOWN', activityPollerState: 'SHUTDOWN' };
+  s.workers[1].status = { runState: 'INITIALIZED', workflowPollerState: 'NOT_POLLING', activityPollerState: 'NOT_POLLING' };
+  assert.deepEqual(host.getWorkerStatus(), { runState: 'INITIALIZED', workflowPollerState: 'NOT_POLLING', activityPollerState: 'NOT_POLLING' });
+  assert.equal(s.workers[0].statusReads, reads);
+  await host.stopWorker();
+  assert.equal(host.getWorkerStatus(), null);
+  await host.close();
+});
+
+test('getWorkerStatus is null while stopping, closed and failed, without reading the worker', async () => {
+  const s = setup({ holdShutdown: true });
+  const host = await open(s);
+  const { termination } = await host.startWorker(START);
+  const stop = host.stopWorker();
+  assert.equal(host.getWorkerStatus(), null);
+  s.workers[0].runD.resolve();
+  await stop;
+  await termination;
+  await host.close();
+  assert.equal(host.getWorkerStatus(), null);
+  assert.equal(s.workers[0].statusReads, 0);
+
+  const f = setup();
+  const failing = await open(f);
+  const t = (await failing.startWorker(START)).termination;
+  f.workers[0].runD.resolve();
+  await assert.rejects(t);
+  assert.equal(failing.getWorkerStatus(), null);
+  assert.equal(f.workers[0].statusReads, 0);
+  await assert.rejects(failing.close());
+  assert.equal(failing.getWorkerStatus(), null);
+});
+
+test('a throwing native status read returns null without changing host state', async () => {
+  const s = setup({ statusThrow: new Error('status boom') });
+  const host = await open(s);
+  const { termination } = await host.startWorker(START);
+  assert.equal(host.getWorkerStatus(), null);
+  assert.equal(s.workers[0].statusReads, 1);
+  await assert.rejects(host.startWorker(START), /while running/);
+  await host.stopWorker();
+  await termination;
+  await host.close();
 });
