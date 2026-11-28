@@ -12,13 +12,13 @@ This is the **one active selection pointer** for independently tracked work. The
 
 Use exactly one `Current work:` line near the top. Valid values are `none`, a Markdown link to `changes/open/<leaf>/CHANGE.md`, or a Markdown link to `tasks/open/<leaf>/TASK.md`. Examples (illustrative, **not selected**): a Markdown link to an existing open `changes/open/<leaf>/CHANGE.md` or `tasks/open/<leaf>/TASK.md`. Do not copy placeholder paths into the selector. No `TASKS.md#Txx` or open design is a top-level selection.
 
-**Selection is not execution permission.** The selected item must still be Ready for its particular authorized scope and meet environment, cost, destructive-op, data privacy, actor and dependency constraints. One selected Change may have a bounded Composer T-ID, but that T-ID remains inside the Change. One selected standalone Task has one exact operator action/receipt. Explicit approved batch handoffs may coordinate disjoint work without introducing another global selector. `none` is valid, including during planning-only audits.
+**Selection is not execution permission.** The selected item must still be Ready for its particular authorized scope and meet environment, cost, destructive-op, data privacy, actor and dependency constraints. One selected Change may have a bounded implementation T-ID, but that T-ID remains inside the Change. One selected standalone Task has one exact operator action/receipt. Explicit approved batch handoffs may coordinate disjoint work without introducing another global selector. `none` is valid, including during planning-only audits.
 
 ## Where to look
 
 | Intention | Index | Authority |
 | --- | --- | --- |
-| Modify implementation or ratified documents | [Changes](changes/README.md) | Each `CHANGE.md`, with optional Composer `TASKS.md` |
+| Modify implementation or ratified documents | [Changes](changes/README.md) | Each `CHANGE.md`, with optional subordinate `TASKS.md` |
 | Execute independently tracked verification, migration or maintenance | [Tasks](tasks/README.md) | Each `TASK.md` with prerequisites, scope, stops and evidence |
 | Resolve an unknown or design choice | [Designs](designs/README.md) | Open study; not automatically executable |
 | Understand the current themed integration push | [Undertakings](undertakings/README.md) | Coordination envelope only; never a work selector |
@@ -30,7 +30,7 @@ Use exactly one `Current work:` line near the top. Valid values are `none`, a Ma
 
 **Finite parent control:** a named user-authorized batch is a temporary schedule, not another selector or permission to drain every Ready Change. Checkpoint after 2–5 T-IDs, then continue. A full dedicated Change commission continues within the same Change. A batch commission stops at its agreed boundary. A routine checkpoint does not require another owner confirmation of an already commissioned task. Follow [parent policy](../.agents/references/bounded-parent-orchestration.md). A Done T-ID leaves its parent Change open until the Change's actual acceptance is proved; completed Changes should be archived in the same batch window, not forgotten.
 
-Start with this pointer, then the selected packet, then **one** T-ID when the selection is a Change. Model choice belongs to the selected client's execution policy. An unresolved technical decision goes back to the planner for source-backed investigation. Do not turn it into a paid investigation by default. [Task execution standard](../.agents/references/task-execution-standard.md) · [current backlog handoff](changes/CURSOR-OPEN-BACKLOG-HANDOFF-2026-11-20.md).
+Start with this pointer, then the selected packet, then **one** T-ID when the selection is a Change. The owner selects the execution client per commission; the queue selects work, not a client or model. Model choice belongs to the selected client's execution policy. An unresolved technical decision goes back to the planner for source-backed investigation. Do not turn it into a paid investigation by default. [Task execution standard](../.agents/references/task-execution-standard.md).
 
 ## Transition
 

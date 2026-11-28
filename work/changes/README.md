@@ -1,5 +1,15 @@
 # Changes | active catalog
 
+**Worker Runtime E1:** [WR-E1-01–06 current batch](open/worker-runtime/README.md); owner-ratified defended architecture, READY (dependency-gated), review 02; H01–H04 closed. No commission, native proof or queue change.
+
+**Gameplay Knowledge Refoundation E2:** [PWR-E2-01–05](open/gameplay-knowledge-refoundation/README.md); owner-ratified G1–G4, all five READY (dependency-gated), H01 CLOSED per review 02 linked in the group register. Planning preflight captured; refreshed source, preparation and commission pending. No queue change or live authorization.
+
+**Database Foundation E1:** [DBF-E1-01–04 runtime/lifecycle batch](open/database-foundation/README.md); proposed for focused readiness, no commission. Migration recovery and release authority/capacity remain separately evidence-gated. No live authorization or queue change.
+
+**Product and Wiki Refoundation E1:** [archived dossier](../designs/archive/product-and-wiki-refoundation/README.md). PWR-E1-01–04 archived and joined. Owner accepted the editorial foundation. Editorial and scoped navigation acceptance PASS (documentation only); see the retired group's [implementation record](../designs/archive/product-and-wiki-refoundation/implementation-record/README.md). Runtime and provider qualification NOT RUN. No queue change.
+
+**Durable Execution E1:** [DE-E1-01–03 current batch](open/durable-execution/README.md); owner-ratified defended architecture, all three Changes READY (dependency-gated) per [readiness review 02](open/durable-execution/READINESS-REVIEW-02.md) at `94da6ab0e187d8a4decd6f03f659940dbfc1b8f5`; both implementation-readiness High findings closed. 01/02 source construction may dispatch before E2 integration after current-source reconciliation, predecessor joins as applicable and commission; 03 requires accepted E2 main integration, synchronization and targeted reconciliation. Joint native qualification separately authorized; no queue change.
+
 **Observability E2:** OBS-E2-01–13 and PG01 archived at bounded owner-accepted scope. [Final qualification](../designs/archive/observability-infrastructure-visibility/INTEGRATION.md#obs-e2-13--joint-qualification-and-owner-acceptance-2026-11-29); residual assurance in [technical owner](../../docs/technical/platform/observability-native-infrastructure.md). No open batch or new commission.
 
 **Native platform foundations (2026-11-28):** [PostgreSQL](archive/2026-11/platform-operations/2026-11-26--postgres-native-baseline/CHANGE.md) · [Gateway](archive/2026-11/platform-operations/2026-11-26--gateway-native-baseline/CHANGE.md) · [Redis](archive/2026-11/platform-operations/2026-11-26--redis-native-baseline/CHANGE.md) · [RabbitMQ](archive/2026-11/platform-operations/2026-11-26--rabbitmq-native/CHANGE.md) · [Object storage](archive/2026-11/platform-operations/2026-11-26--object-storage-native/CHANGE.md). Done at bounded foundation scope; RabbitMQ/object storage source-only. Residual qualification and cutover gates retained in technical owners. No open Changes in those native foundation batches or new commission.
@@ -8,7 +18,7 @@
 
 [Agent Core E1](../designs/archive/agent-core-monorepo-map/README.md) — owner-accepted initial foundation; AC01–AC08 and AC08R archived; full native qualification remains unestablished.
 
-**Change scale:** one preferred measurable outcome, normally 1–5 tasks and 5–10 minutes of active Cursor work. Seven actual tasks, including nested subcards, is a strong default, not an automatic rejection. Document and byte counts are signals. [Planning artifact quality](../../.agents/references/planning-artifact-quality.md) and [finding severity](../../AGENTS.md#finding-severity-and-blocking) govern admission and review. No amendment diaries, contradictory current contracts or unbounded Cursor preload.
+**Change scale:** one preferred measurable outcome, normally 1–5 tasks and 5–10 minutes of active implementation work. Seven actual tasks, including nested subcards, is a strong default, not an automatic rejection. Document and byte counts are signals. [Planning artifact quality](../../.agents/references/planning-artifact-quality.md) and [finding severity](../../AGENTS.md#finding-severity-and-blocking) govern admission and review. No amendment diaries, contradictory current contracts or unbounded implementation-agent preload.
 
 [Developer observability](../designs/archive/observability-developer/README.md) — owner-accepted local foundation, OBS-D01–D11 source archived; original native/developer packets superseded, full A/V certification remains unestablished.
 

@@ -100,7 +100,7 @@ Analysis findings are structured diagnostics with severity, stable rule ID, affe
 
 ## Prompt responsibility
 
-The engine, not the model, owns legal game transitions: checks and modifiers, clocks, activity progress, possessions, capabilities, requirements, effects, deadlines and durable facts. A prompt supplies only the subset of those typed contracts and resolved facts needed for the current task. The Storyteller may narrate committed outcomes and propose intentions inside that contract; it does not roll, execute, or invent a parallel rules system. That limit is [What it must not do](../../product/storyteller/behavior-and-quality.md#what-it-must-not-do).
+The engine, not the model, owns legal game transitions: checks and modifiers, clocks, activity progress, possessions, capabilities, requirements, effects, deadlines and durable facts. A prompt supplies only the subset of those typed contracts and resolved facts needed for the current task. The Storyteller may narrate committed outcomes and propose intentions inside that contract; it does not roll, execute, or invent a parallel rules system. That limit is [What it must not do](../../product/storyteller/behavior-and-quality.md#authority-limits).
 
 Do not paste a general tabletop rulebook into every request or tell the model merely to “use D&D edition X.” The former wastes context and creates competing authority; the latter is ambiguous, model-dependent and cannot be validated. D&D-inspired mechanics are application contracts. A task should name the relevant check/action vocabulary and admissible values when that task can propose them, while omitting mechanics irrelevant to the turn.
 
@@ -110,7 +110,7 @@ Likewise, do not explain the entire product on every turn. The stable system mes
 
 | This claim | Relation | Governing claim | Why a change triggers review |
 | --- | --- | --- | --- |
-| Prompt responsibility | constrained-by | [What it must not do](../../product/storyteller/behavior-and-quality.md#what-it-must-not-do) | If the product lets the model decide dice, uncommitted effects, or a second rules system, this prompt would carry authority the engine currently keeps |
+| Prompt responsibility | constrained-by | [What it must not do](../../product/storyteller/behavior-and-quality.md#authority-limits) | If the product lets the model decide dice, uncommitted effects, or a second rules system, this prompt would carry authority the engine currently keeps |
 
 ## Evidence retained after a real run
 

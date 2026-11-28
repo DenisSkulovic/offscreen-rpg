@@ -10,7 +10,7 @@ Accepted fictional commitments belong to story state, not to a particular worker
 
 ## Stable meanings
 
-An **offer** is permission to choose. It is not accepted work. A **player decision** selects one authored intention. It does not write the outcome. **Admission** is the application's acceptance of a valid intention into work. Narration does not admit an effect. **Work time** is the fictional duration of admitted work. The clock advances only for that admitted work, as [Pace](time-and-autonomy.md#pace) requires. A **committed effect** is a result the application has recorded. A later sentence cannot grant it again or take it back. A **retry** repeats a player choice only when the previous attempt did not commit. A reload is not a retry.
+An **offer** is permission to choose. It is not accepted work. A **player decision** selects one authored intention. It does not write the outcome. **Admission** is the application's acceptance of a valid intention into work. Narration does not admit an effect. For clock-enabled play, **work time** is the fictional duration of admitted work. The clock advances only for that admitted work, as [Pace](time-and-autonomy.md#pace) requires. A **committed effect** is a result the application has recorded. A later sentence cannot grant it again or take it back. A **retry** repeats a player choice only when the previous attempt did not commit. A reload is not a retry.
 
 **Opportunity versus permission.** An offer, a reusable activity menu or a prepared opportunity is an *opportunity*: it names what the player may choose. Permission to advance time or change the world exists only for an admitted choice, one admitted interval at a time. Having been offered an action once never authorizes the same or a later action, and no work runs without an admitted interval. A **committed outcome** is distinct from a **report** of it: the commit is the recorded result; narration, a summary or a notification only reports what was committed, and a late or missing report does not change the result.
 
@@ -20,11 +20,11 @@ Normal: the player accepts a walk, leaves, and the walk finishes at its admitted
 
 Walking, noticing a tower, making an agreement, spending an afternoon and meeting a stranger can all become moments in the same chronology. The product does not require a dedicated software system for each verb. No chapters, literary boundaries or fixed turn durations are implied.
 
-The Storyteller prepares a **turn**; the player receives narration and, when interaction is needed, a **decision point**. Multiple turns can share a scene. Selected actions consume declared fictional time; reading and model processing do not.
+The Storyteller prepares a **turn**; the player receives narration and, when interaction is needed, a **decision point**. Multiple turns can share a scene. In clock-enabled play, selected actions consume declared fictional time; reading and model processing do not. The future narrative-only clockless target does not alter existing mechanical admission.
 
 ## From intention to continuation
 
-The sequence is offered intention, admission, committed outcome, narration. The Storyteller receives the current situation, relevant memories, character capabilities, campaign settings and a bounded selection of canonical material—not an entire setting dump. It offers contextual intentions and can prepare reusable local activities. An offer, including a reusable activity menu, is permission to choose. It does not advance fictional time. Time moves when the player accepts an action, an activity, or an eligible entry in an accepted plan, as [Pace](time-and-autonomy.md#pace) requires. Supported rules adjudicate a selected attempt and commit checks and effects; narration follows only when accepted policy calls for it. Timed activities resolve at meaningful game-time boundaries, not through one unconstrained prose prediction.
+The sequence is offered intention, admission, committed outcome, narration. The Storyteller receives the current situation, relevant memories, character capabilities, campaign settings and a bounded selection of canonical material—not an entire setting dump. It offers contextual intentions and can prepare reusable local activities. An offer, including a reusable activity menu, is permission to choose. It does not advance fictional time. For clock-enabled play, time moves when the player accepts an action, an activity, or an eligible entry in an accepted plan, as [Pace](time-and-autonomy.md#pace) requires. Supported rules adjudicate a selected attempt and commit checks and effects; narration follows only when accepted policy calls for it. Timed activities resolve at meaningful game-time boundaries, not through one unconstrained prose prediction.
 
 Player input expresses an **intention**; it does not directly supply resulting world changes. Neither repeated clicks nor reloading may produce free rerolls, duplicate actions or endless regeneration of suggestions.
 
@@ -42,7 +42,7 @@ Selected product behavior for quiet situations, not delivery: [Prepared local op
 
 ## Storyteller-directed pace
 
-The game must support both rapid narration→choice sequences and hours-long accepted activities while the player is elsewhere. An activity that was only offered does not continue in the player's absence. They are not a compulsory alternating cycle. Scene resolution does not automatically return to activities; activity completion does not automatically request a scene. Brief dialogue, observation and combat actions still have explicit time costs; menu navigation consumes no fictional time.
+The game must support both rapid narration→choice sequences and hours-long accepted activities while the player is elsewhere. An activity that was only offered does not continue in the player's absence. They are not a compulsory alternating cycle. Scene resolution does not automatically return to activities; activity completion does not automatically request a scene. Clock-enabled brief dialogue, observation and combat actions still have explicit time costs; menu navigation consumes no fictional time.
 
 ## What the game remembers (commitment view)
 

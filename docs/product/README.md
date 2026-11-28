@@ -1,54 +1,43 @@
 # Product
 
-What players and staff must be able to rely on. Technical guarantees are [technical](../technical/README.md). What is built is [STATUS](../../STATUS.md). Unaccepted drafts are [work/designs](../../work/designs/README.md).
+Offscreen RPG is a place to inhabit a continuing fictional life. You begin with a prepared experience or a freeform story prompt, read a committed scene, choose among the decisions that scene actually offers, and return to the continuation the game has admitted. A published scene stays available as history. From a committed scene you may later open an independent fork. That fork is a selected future of the product, not a claim that forking already plays.
 
-A selected experience target is a product preference, not a demonstration that the experience is playable, coherent, or affordable. [STATUS](../../STATUS.md) records what has been shown. The dated historical [product-reality claim register](../../research/product-reality/CLAIM-REGISTER-2026-11-18.md) records which ambitions lacked that evidence at the November 18 baseline; recheck current STATUS and owners. It adds no rule. Shared play named on a selected page is not delivered and not implemented. Consent, authoritative dice, and no duplicate effects stay binding.
+Prepared **Play** starts an authored experience. Optional customization changes only the dimensions that experience exposes. A **Story Prompt** is recorded as your intent. It does not become canon by being typed. Game Authority admits one coherent opening, and later play continues from committed scenes rather than from an unreviewed chat. Nothing on this page requires a wizard, a class, a character sheet, or a shared table.
 
-**Current maturity:** this is intended product behavior, not a catalogue of delivered features. Legacy gameplay, Storyteller and player/staff interfaces are exploratory POCs unless the exact capability has affirmative evidence in the [maturity baseline](../../STATUS.md#2026-11-27--capability-maturity-baseline). Selected player rights, authority, consent and safety constraints remain binding even for a POC.
+What you can rely on, what the product is aiming at, and what has been shown are three different statements. The pages linked from here state selected product meaning. [STATUS](../../STATUS.md) records demonstrated capability. A preference on a product page does not prove that the experience is already playable, coherent, or affordable. Exploratory proof-of-concept behavior stays exploratory until STATUS names affirmative evidence for that exact capability. Consent, authoritative dice where mechanics are enabled, and refusal of duplicate effects stay binding even while a surface is still a proof of concept. Shared play and arbitrary premises are not delivered. The dated [product-reality claim register](../../research/product-reality/CLAIM-REGISTER-2026-11-18.md) is historical evidence of ambitions that lacked proof at that baseline. It adds no rule. Recheck STATUS and the current owners.
+
+Technical guarantees live in the [technical documentation](../technical/README.md). Unaccepted drafts live under [work/designs](../../work/designs/README.md).
 
 ## The player loop, before the infrastructure
 
-```mermaid
-flowchart LR
-    Enter[Prepared Play or Story Prompt] --> See[Read a committed scene]
-    See --> Choose[Make a supported decision]
-    Choose --> Wait[Consequences are admitted and settled]
-    Wait --> Return[Return to the next committed scene]
-    Return --> See
-    See --> Branch[Optional historical scene fork]
-    Branch --> See
-```
+The intended loop is short. Enter through prepared Play or a Story Prompt. Read a committed scene. Make a supported decision. Wait while that decision is admitted and its consequences settle. Return to the next committed scene. From history, optionally fork a committed scene into its own continuation. Reading, menus, and model latency are not themselves turns of the fictional world.
 
-This describes product intent. It does **not** assert that every loop, arbitrary premise, long-life scene or fork can already be played. Read [Living Book target](experience/living-book-poc.md), [rules](gameplay/rules.md), [STATUS](../../STATUS.md), and the [visual architecture atlas](../architecture/README.md) for current-versus-target system details.
+That sequence is product intent. It does not assert that every premise, every long life, or every fork can already be played. Current-versus-target system shape is in the [visual architecture atlas](../architecture/README.md). Feasibility of a selected target is [STATUS](../../STATUS.md).
 
-| Question | Owner |
+The rest of the product is organized so each question has one home. A later reader-driven partition of these pages (M01) is an editorial follow-up. It does not move the owners below.
+
+| Question | Where it is answered |
 | --- | --- |
-| Is a selected target already feasible? | [STATUS](../../STATUS.md) · [product-reality claims](../../research/product-reality/CLAIM-REGISTER-2026-11-18.md). Selection is not proof |
-| What persistent life are we building? | [Vision](foundations/vision.md) |
-| How does creation work now? | [Prepared Play / Story Prompt](experience/entry-and-onboarding.md#creation-information-architecture) |
-| What is the Storyteller as a writer? | [Investigative writing, revision and delegation](storyteller/behavior-and-quality.md#investigative-writing-revision-and-delegation) |
-| What does historical forkability promise? | [Scene history and alternate continuities](foundations/vision.md#scene-history-and-alternate-continuities) · [acceptance narratives](gameplay/acceptance-scenarios.md#storyteller-refoundation-acceptance-narratives) |
-| What do the nouns mean? | [Concepts](foundations/concepts.md) |
-| What do dice, items and forms promise? | [Rules](gameplay/rules.md) |
-| How does an intention become committed work? | [Actions and commitments](gameplay/actions-and-commitments.md) |
-| When does time move if nobody accepts an action? | [Pace](gameplay/time-and-autonomy.md#pace) |
-| What is remembered, and what is only prose? | [Continuity](gameplay/continuity.md) |
-| Which bodies and worlds must work? | [Flexible settings and protagonists](gameplay/worlds-and-characters.md#flexible-settings-and-protagonists). Ability applicability stays on that heading. Sparse identity and pinned starts follow on the same page |
-| Which stories define acceptance texture? | [Harbor and return](gameplay/acceptance-scenarios.md#first-solo-acceptance-walkthrough--harbor-and-return) is the first solo acceptance oracle. It is an authored target, not a logged run. [Acceptance scenarios](gameplay/acceptance-scenarios.md) keeps the later wizard and goblin stress vignette. [Long-life benchmark playthroughs](gameplay/long-life-benchmark-playthroughs.md) covers accumulated time. The selected first milestone is solo; see STATUS for what has actually been tested. The small-party ambition is a distant later aspiration, not that milestone. Each decision point names its governing heading |
-| What reusable visual language and Storyteller expression may the player experience? | [Design system and expressive worlds](experience/design-system-and-expression.md) |
-| What must the screen never fake? | [Principles](experience/principles.md) |
-| How does someone arrive and create a life? | [Entry](experience/entry-and-onboarding.md#current-poc-honesty). Prepared starts and Create your own story are both present. The freeform route is not a promise that any premise plays |
-| What has been accepted for the first Living Book POC, without approving final art direction? | [Living Book POC](experience/living-book-poc.md) |
+| What persistent life is selected? | [Vision](foundations/vision.md) |
+| What do the words mean? | [Concepts](foundations/concepts.md) |
+| How does someone arrive and create a life? | [Entry and onboarding](experience/entry-and-onboarding.md) |
+| What must the screen never fake? | [Experience principles](experience/principles.md) |
 | How do choice and waiting feel? | [Play and decisions](experience/play-and-decisions.md) |
-| How does return and a long journal work? | [Return and journal](experience/return-and-journal.md) |
-| How are the spaces arranged? | [Navigation](experience/navigation-and-stories.md) |
+| How do return and a long journal work? | [Return and journal](experience/return-and-journal.md) |
+| How are stories and spaces arranged? | [Navigation](experience/navigation-and-stories.md) |
 | What controls and accessibility are owed? | [Settings and accessibility](experience/settings-and-accessibility.md) |
 | What may presentation claim? | [Presentation](experience/presentation.md) |
-| What may the Storyteller do and refuse? | [Behavior](storyteller/behavior-and-quality.md) |
+| What visual and expressive language is available? | [Design system and expressive worlds](experience/design-system-and-expression.md) |
+| What has been accepted for the first Living Book surface? | [Living Book](experience/living-book-poc.md) |
+| What do dice, items, and forms promise? | [Rules](gameplay/rules.md) |
+| How does an intention become committed work? | [Actions and commitments](gameplay/actions-and-commitments.md) |
+| When does time move? | [Time and autonomy](gameplay/time-and-autonomy.md) |
+| What is remembered, and what is only prose? | [Continuity](gameplay/continuity.md) |
+| Which bodies and worlds must work? | [Worlds and characters](gameplay/worlds-and-characters.md) |
+| Which stories define acceptance texture? | [Acceptance scenarios](gameplay/acceptance-scenarios.md) |
+| What may the Storyteller do and refuse? | [Behavior and quality](storyteller/behavior-and-quality.md) |
 | What creative controls exist? | [Profiles and settings](storyteller/profiles-and-settings.md) |
-| How should memory behave? | [Memory](storyteller/memory-and-continuity.md) |
-| What may staff do, and what is still only proposed? | [Admin](admin/README.md) |
+| How should memory behave? | [Memory and continuity](storyteller/memory-and-continuity.md) |
+| What may staff do, and what trust boundaries remain? | [Admin and trust](admin/README.md) |
 
-Shared play and player-facing replay are proposed, not norms: [shared play](../../work/designs/backlog/shared-play/README.md), [player replay](../../work/designs/backlog/player-replay/README.md).
-
-Economy, progression, space, relationships, collaboration, and content policy that are not already selected stay Proposed in the [gameplay domain coverage catalogue](../../work/designs/archive/gameplay-domain-coverage/README.md). That catalogue adds no rule.
+The first solo acceptance walkthrough is [Harbor and return](gameplay/acceptance-scenarios.md#first-solo-acceptance-walkthrough--harbor-and-return). It is an authored oracle, not a logged run. Later vignettes and [long-life benchmark playthroughs](gameplay/long-life-benchmark-playthroughs.md) stay on those pages. A small shared party is a later aspiration, recorded as [proposed shared play](../../work/designs/backlog/shared-play/README.md), not as this loop. Player-facing replay remains [proposed](../../work/designs/backlog/player-replay/README.md). Economy, progression, space, relationships, collaboration, and content policy that are not already selected stay in the [gameplay domain coverage catalogue](../../work/designs/archive/gameplay-domain-coverage/README.md). That catalogue adds no rule.
