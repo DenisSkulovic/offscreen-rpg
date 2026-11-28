@@ -1,6 +1,6 @@
 # DBF-E1-02 | API resource custody
 
-**Standing:** PLANNER-BLOCKED by [review 01](../READINESS-REVIEW-01.md) DBF-E1-IR-H01; author correction prepared for targeted re-review. No commission. **Base:** main `b48af7e64ed8d9c818386db034c4b6cafabd244e`; target `implementation/database-foundation`. [Group](../README.md), [source map](../SOURCE-MAP.md#02-api).
+**Standing:** READY per [review 02](../READINESS-REVIEW-02.md) at `a81a3ea9a72ea0bfdf72030ec2c51ccae6c46153`; DBF-E1-IR-H01 CLOSED. No commission. **Base:** main `b48af7e64ed8d9c818386db034c4b6cafabd244e`; target `implementation/database-foundation`. [Group](../README.md), [source map](../SOURCE-MAP.md#02-api).
 
 **Outcome:** close DB on every failed startup after allocation; close returned cache/app and any partially acquired story LISTEN hub without replacing the original failure. Hub close stops reconnects/SSE, waits for its in-flight acquisition and rejects on any unresolved owned disposal failure, including failure while the published client reference is null. Preserve existing normal Nest shutdown and API auth, cache, story, HTTP and document behavior. No new generic lifecycle framework, public API, credential or provider changes. Own only named API files. Hub connection is additional to pool; capacity decision remains G2.
 
