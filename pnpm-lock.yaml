@@ -462,6 +462,9 @@ importers:
       '@offscreen/config':
         specifier: workspace:*
         version: link:../../config
+      '@offscreen/temporal-runtime':
+        specifier: workspace:*
+        version: link:../../platform/temporal-runtime
       '@temporalio/activity':
         specifier: 1.24.0
         version: 1.24.0

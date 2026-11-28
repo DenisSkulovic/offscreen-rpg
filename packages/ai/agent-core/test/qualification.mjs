@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Context } from '@temporalio/activity';
-import { Connection, Client, WorkflowIdConflictPolicy, WorkflowIdReusePolicy } from '@temporalio/client';
-import { NativeConnection, Worker } from '@temporalio/worker';
+import { WorkflowIdConflictPolicy, WorkflowIdReusePolicy } from '@temporalio/client';
+import { openTemporalHost } from '@offscreen/temporal-runtime';
 import { AiSdkPlugin } from '@temporalio/vercel-ai-sdk';
+import { assertQualificationNamespaceAdmission } from '../../../../infra/platform/temporal/namespaces.mjs';
+import { verifyEndpointNamespace } from '../../../platform/temporal-runtime/test/qualification.mjs';
 import { missionWorkflowId } from '../dist/index.js';
 import { createFixtureActivities } from './fixtures/tools.mjs';
 import { createFixturePlugin } from './fixtures/model.mjs';
@@ -127,19 +129,75 @@ export function publicFailure(error) {
   return message.slice(0, 300);
 }
 
-export async function createHarness(checked) {
-  if (!checked?.ok) throw new Error('qualification-env-refused');
-  const native = await NativeConnection.connect({ address: checked.address });
-  const connection = await Connection.connect({ address: checked.address });
-  const client = new Client({ connection, namespace: checked.namespace });
+export const LIMITS = Object.freeze({
+  suiteMs: 180_000,
+  workflowExecutionTimeoutMs: 30_000,
+  checkpointMs: 20_000,
+  resultMs: 35_000,
+  cleanupMs: 5_000,
+});
+
+const ADMISSION_REFUSED = 'admission-refused';
+const noop = () => undefined;
+const harnessFailures = new WeakSet();
+
+function harnessFailure(message, cause) {
+  const error = new Error(message, cause === undefined ? undefined : { cause });
+  harnessFailures.add(error);
+  return error;
+}
+
+/** True for host termination or bounded-wait failures raised by the harness, never an ordinary Workflow outcome. */
+export function isHarnessFailure(error) {
+  return harnessFailures.has(error);
+}
+
+function bounded(promise, ms, message) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Guarded consumer harness. Requires an in-process admission object (rechecked here), the address and the runner's
+ * custody callback and attempt identity (journal wiring: DE-E1-02 T03). Nothing is opened before these checks.
+ * `deps` is a test seam for fakes only; it carries no alternate authority or credential path.
+ */
+export async function createHarness(admission, options = {}, deps = {}) {
+  const { address, recordCustody, attemptId } = options ?? {};
+  const assertAdmission = deps.assertAdmission ?? assertQualificationNamespaceAdmission;
+  const openHost = deps.openHost ?? openTemporalHost;
+  const verifyNamespace = deps.verifyNamespace ?? verifyEndpointNamespace;
+  const limits = { ...LIMITS, ...(deps.limits ?? {}) };
+  if (typeof recordCustody !== 'function' || typeof attemptId !== 'string' || attemptId === '') {
+    throw new Error(ADMISSION_REFUSED);
+  }
+  if (typeof address !== 'string' || address === '') throw new Error(ADMISSION_REFUSED);
+  if (assertAdmission(admission) !== admission) throw new Error(ADMISSION_REFUSED);
+
+  const host = await openHost({ address, namespace: admission.name });
+  try {
+    await verifyNamespace(host.client, admission);
+  } catch (error) {
+    try {
+      await host.close();
+    } catch {
+      // the endpoint mismatch is the primary failure
+    }
+    throw error;
+  }
   const taskQueue = `agent-core-e1-${randomUUID()}`;
-  const workflowsPath = fileURLToPath(new URL('./mission.workflow.ts', import.meta.url));
+  const workflowsPath = deps.workflowsPath ?? fileURLToPath(new URL('./mission.workflow.ts', import.meta.url));
+  const suiteDeadline = Date.now() + limits.suiteMs;
   const state = {
     generations: [],
     observations: [],
-    worker: null,
-    runPromise: null,
-    runError: null,
+    termination: null,
+    failure: null,
+    owned: new Map(),
+    ambiguous: [],
     last: null,
   };
 
@@ -153,18 +211,50 @@ export async function createHarness(checked) {
     return bucket;
   }
 
+  /**
+   * Race an ongoing client await against unexpected termination of the current Worker generation and a deadline.
+   * Intentional stop resolves the termination and never fails a wait; replacement binds the new generation.
+   */
+  async function awaitActive(operation, ms = limits.checkpointMs, label = 'await') {
+    if (state.failure) throw state.failure;
+    const remaining = suiteDeadline - Date.now();
+    if (remaining <= 0) throw harnessFailure('suite-deadline');
+    const promise = Promise.resolve(typeof operation === 'function' ? operation() : operation);
+    promise.catch(noop);
+    let timer;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(harnessFailure(`${label}-deadline`)), Math.min(ms, remaining));
+    });
+    const termination = state.termination;
+    const failure = termination
+      ? termination.then(
+          () => new Promise(() => undefined),
+          (cause) => {
+            throw state.failure ?? harnessFailure('worker-terminated', cause);
+          },
+        )
+      : new Promise(() => undefined);
+    try {
+      return await Promise.race([promise, timeout, failure]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   const harness = {
-    namespace: checked.namespace,
+    namespace: admission.name,
     taskQueue,
     workflowsPath,
+    awaitActive,
+    isHarnessFailure,
+    hostFailure: () => state.failure,
     observations: () => state.observations,
     generations: () => state.generations,
+    ambiguousStarts: () => [...state.ambiguous],
     async startWorker() {
       const bucket = trackGeneration();
       const fixture = createFixturePlugin(bucket, activityContext);
-      state.worker = await Worker.create({
-        connection: native,
-        namespace: checked.namespace,
+      const running = await host.startWorker({
         taskQueue,
         workflowsPath,
         activities: createFixtureActivities(bucket, activityContext),
@@ -175,16 +265,13 @@ export async function createHarness(checked) {
           }),
         ],
       });
-      state.runPromise = state.worker.run();
-      state.runPromise.catch((error) => {
-        state.runError = error;
+      state.termination = running.termination;
+      running.termination.catch((cause) => {
+        state.failure ??= harnessFailure('worker-terminated', cause);
       });
     },
     async stopWorker() {
-      if (!state.worker) return;
-      state.worker.shutdown();
-      await state.runPromise;
-      state.worker = null;
+      await host.stopWorker();
     },
     async startMission(definitionId, input, requestedTools, maxSteps = 3, testControl, missionId = randomUUID()) {
       const raw = {
@@ -200,21 +287,39 @@ export async function createHarness(checked) {
     },
     async startRaw(raw, workflowId, testControl) {
       const args = testControl === undefined ? [raw] : [raw, testControl];
-      const handle = await client.workflow.start('mission', {
-        taskQueue,
-        workflowId,
-        args,
-        workflowIdReusePolicy: WorkflowIdReusePolicy.REJECT_DUPLICATE,
-        workflowIdConflictPolicy: WorkflowIdConflictPolicy.FAIL,
-        workflowExecutionTimeout: '30s',
-      });
+      let started;
+      try {
+        started = await awaitActive(
+          host.client.workflow.start('mission', {
+            taskQueue,
+            workflowId,
+            args,
+            workflowIdReusePolicy: WorkflowIdReusePolicy.REJECT_DUPLICATE,
+            workflowIdConflictPolicy: WorkflowIdConflictPolicy.FAIL,
+            workflowExecutionTimeout: limits.workflowExecutionTimeoutMs,
+          }),
+          limits.checkpointMs,
+          'start',
+        );
+      } catch (error) {
+        // A deadline or host failure leaves the start unacknowledged; never resend, report as a potential residual.
+        if (isHarnessFailure(error)) state.ambiguous.push(workflowId);
+        throw error;
+      }
+      const runId = started.firstExecutionRunId;
+      if (typeof runId !== 'string' || runId === '') throw new Error('missing first execution run id');
+      const handle = host.client.workflow.getHandle(workflowId, runId, { followRuns: false });
+      const run = { workflowId, runId, handle };
+      state.owned.set(workflowId, run);
+      state.last = run;
+      const described = await awaitActive(handle.describe(), limits.checkpointMs, 'describe');
+      if (described.workflowId !== workflowId || described.runId !== runId) throw new Error('described identity');
       const missionId = raw && typeof raw === 'object' ? raw.missionId : null;
-      state.last = { handle, workflowId };
-      return { handle, missionId, workflowId };
+      return { handle, missionId, workflowId, runId };
     },
     async history(handle) {
-      const described = await handle.describe();
-      const events = await handle.fetchHistory();
+      const described = await awaitActive(handle.describe(), limits.checkpointMs, 'describe');
+      const events = await awaitActive(handle.fetchHistory(), limits.checkpointMs, 'history');
       const execution = { workflowId: described.workflowId, runId: described.runId };
       return summarizeHistory(events, state.generations.flat(), execution);
     },
@@ -223,6 +328,7 @@ export async function createHarness(checked) {
         message: publicFailure(error),
         errorName: error?.name ?? 'Error',
       };
+      if (isHarnessFailure(error)) evidence.hostFailure = true;
       if (!state.last?.handle) return evidence;
       try {
         const summary = await harness.history(state.last.handle);
@@ -238,35 +344,46 @@ export async function createHarness(checked) {
         return { ...evidence, workflowId: state.last.workflowId };
       }
     },
+    /** Known owned exact-run handle only; never a foreign lookup. */
     handle(workflowId) {
-      return client.workflow.getHandle(workflowId);
+      const run = state.owned.get(workflowId);
+      if (!run) throw new Error('workflow-not-owned');
+      return run.handle;
     },
     async waitFor(predicate, timeoutMs) {
       const deadline = Date.now() + timeoutMs;
       while (Date.now() < deadline) {
-        if (await predicate()) return;
-        await new Promise((resolve) => setTimeout(resolve, 100));
+        if (await awaitActive(Promise.resolve().then(predicate), timeoutMs, 'wait')) return;
+        await awaitActive(new Promise((resolve) => setTimeout(resolve, 100)), timeoutMs, 'wait');
       }
-      throw new Error('wait-deadline');
+      throw harnessFailure('wait-deadline');
     },
+    /** Cancel only still-running owned runs (bounded), then close the host; cleanup failure is returned as a throw. */
     async close() {
-      await harness.stopWorker();
-      await connection.close();
-      await native.close();
+      const residuals = [];
+      for (const run of state.owned.values()) {
+        try {
+          const described = await bounded(run.handle.describe(), limits.cleanupMs, 'cleanup-deadline');
+          if (described.status?.name === 'RUNNING') {
+            await bounded(run.handle.cancel(), limits.cleanupMs, 'cleanup-deadline');
+          }
+        } catch {
+          residuals.push({ workflowId: run.workflowId, runId: run.runId });
+        }
+      }
+      state.residuals = residuals;
+      await host.close();
     },
+    residuals: () => [...(state.residuals ?? [])],
   };
   return harness;
 }
 
-export async function main(env = process.env) {
-  const checked = validateQualificationEnv(env);
-  if (!checked.ok) {
-    console.log(JSON.stringify({ status: 'refused', reason: checked.reason }));
-    return 1;
-  }
-  const harness = await createHarness(checked);
+/** Guarded consumer entry: runs every scenario and recovery through the host. Raw env alone never reaches it. */
+export async function runAgentQualification(admission, options = {}, deps = {}) {
+  const harness = await createHarness(admission, options, deps);
   const receipt = {
-    sourceSha: env.E1_SOURCE_SHA ?? null,
+    sourceSha: options.sourceSha ?? null,
     namespace: harness.namespace,
     queue: harness.taskQueue,
     cases: [],
@@ -284,21 +401,61 @@ export async function main(env = process.env) {
   } catch (error) {
     receipt.status = 'failed';
     receipt.failure = publicFailure(error);
-    if (harness.failureEvidence) {
-      receipt.evidence = await harness.failureEvidence(error);
-    }
+    receipt.evidence = await harness.failureEvidence(error);
   } finally {
-    await harness.close();
+    try {
+      await harness.close();
+    } catch (error) {
+      receipt.status = 'failed';
+      receipt.cleanupFailure = publicFailure(error);
+    }
   }
+  const hostFailure = harness.hostFailure();
+  if (hostFailure) {
+    receipt.status = 'failed';
+    receipt.hostFailure = publicFailure(hostFailure);
+  }
+  const residuals = harness.residuals();
+  if (residuals.length > 0) receipt.residuals = residuals;
+  const ambiguous = harness.ambiguousStarts();
+  if (ambiguous.length > 0) receipt.ambiguousStarts = ambiguous;
   receipt.historyEventCount = receipt.cases.reduce(
     (total, item) => total + (item.historyEventCount ?? 0),
     0,
   );
+  return receipt;
+}
+
+/**
+ * Entry for the joint runner (T03). Without an in-process admission and custody callback it refuses before any
+ * host or command; a raw CLI invocation therefore always refuses.
+ */
+export async function main(env = process.env, deps = {}) {
+  const checked = validateQualificationEnv(env);
+  if (!checked.ok) {
+    console.log(JSON.stringify({ status: 'refused', reason: checked.reason }));
+    return 1;
+  }
+  const { admission, recordCustody, attemptId, ...seams } = deps ?? {};
+  if (!admission || admission.name !== checked.namespace) {
+    console.log(JSON.stringify({ status: 'refused', reason: 'joint-runner-required' }));
+    return 1;
+  }
+  let receipt;
+  try {
+    receipt = await runAgentQualification(
+      admission,
+      { address: checked.address, recordCustody, attemptId, sourceSha: env.E1_SOURCE_SHA },
+      seams,
+    );
+  } catch {
+    console.log(JSON.stringify({ status: 'refused', reason: ADMISSION_REFUSED }));
+    return 1;
+  }
   console.log(JSON.stringify(receipt));
   return receipt.status === 'pass' ? 0 : 1;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const code = await main();
-  process.exit(code);
+  process.exit(await main());
 }

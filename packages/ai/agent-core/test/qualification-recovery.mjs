@@ -26,7 +26,29 @@ function missionScoped(list, workflowId, runId) {
   return (list ?? []).filter((item) => item.workflowId === workflowId && (!runId || item.runId === runId));
 }
 
+/**
+ * M01 exact proof: the final run is the initial run, and across both generations that run has exactly two model starts
+ * and one completed tool; all schedules and completions seen before the restart survive and generation 2 ran no tool.
+ */
+export function assertRestartProof({ initialRunId, before, final, first, second }) {
+  assert(typeof initialRunId === 'string' && initialRunId !== '', 'initial run id');
+  assert(before.runId === initialRunId && final.runId === initialRunId, 'restart run id changed');
+  const all = [...first, ...second].filter((item) => item.workflowId === final.workflowId && item.runId === initialRunId);
+  assert(all.length === first.length + second.length, 'restart observation run scope');
+  const modelStarts = all.filter((item) => item.kind === 'model' && item.phase === 'started').length;
+  const toolCompleted = all.filter((item) => item.kind === 'tool' && item.phase === 'completed').length;
+  assert(modelStarts === 2, `restart model starts ${modelStarts}`);
+  assert(toolCompleted === 1, `restart tool completions ${toolCompleted}`);
+  assert(second.every((item) => item.kind !== 'tool'), 'worker2 tool');
+  assert(first.some((item) => item.kind === 'tool'), 'worker1 effects');
+  const finalSchedules = new Set(final.scheduled.map((item) => String(item.eventId)));
+  const finalCompletions = new Set(final.completions.map((item) => String(item.eventId)));
+  assert(before.scheduled.every((item) => finalSchedules.has(String(item.eventId))), 'restart schedules lost');
+  assert(before.completions.every((item) => finalCompletions.has(String(item.eventId))), 'restart completions lost');
+}
+
 export async function runRecovery(harness, completedP1) {
+  const active = (operation, ms, label) => harness.awaitActive(operation, ms, label);
   const cases = [];
   try {
     assert(completedP1?.workflowId, 'completed P1 is required');
@@ -43,7 +65,7 @@ export async function runRecovery(harness, completedP1) {
           }),
         ],
       },
-      await prior.fetchHistory(),
+      await active(prior.fetchHistory(), 20000, 'history'),
     );
     assert(replayObservations.length === 0, 'replay dispatched work');
     cases.push({ name: 'replay', status: 'pass', observations: replayObservations.length, workflowId: completedP1.workflowId });
@@ -62,13 +84,14 @@ export async function runRecovery(harness, completedP1) {
       3,
       'hold-after-tool',
     );
-    const described = await started.handle.describe();
+    const described = await active(started.handle.describe(), 20000, 'describe');
     await harness.waitFor(async () => toolCompletionSettled(await harness.history(started.handle)), 20000);
+    const before = await harness.history(started.handle);
     const firstObservations = missionScoped(harness.generations()[generationBefore - 1], described.workflowId, described.runId);
     await harness.stopWorker();
     await harness.startWorker();
-    await started.handle.signal('e1-release');
-    const outcome = await started.handle.result();
+    await active(started.handle.signal('e1-release'), 20000, 'signal');
+    const outcome = await active(started.handle.result(), 35000, 'result');
     const summary = await harness.history(started.handle);
     const secondObservations = missionScoped(harness.generations().at(-1), described.workflowId, described.runId);
     assert(outcome.status === 'completed' && outcome.text === FIXTURE.researcherAnswer, 'restart answer');
@@ -77,16 +100,13 @@ export async function runRecovery(harness, completedP1) {
       named(summary, 'runSyntheticTool').some((scheduled) => String(scheduled.eventId) === String(item.scheduledEventId)),
     );
     assert(completedTools.length === 1, 'tool completed once');
-    assert(
-      firstObservations.some((item) => item.kind === 'model') &&
-        firstObservations.some((item) => item.kind === 'tool'),
-      'worker1 effects',
-    );
-    assert(
-      secondObservations.some((item) => item.kind === 'model') &&
-        secondObservations.every((item) => item.kind !== 'tool'),
-      'worker2 model only',
-    );
+    assertRestartProof({
+      initialRunId: described.runId,
+      before,
+      final: summary,
+      first: firstObservations,
+      second: secondObservations,
+    });
     cases.push({
       name: 'fresh-worker',
       status: 'pass',
