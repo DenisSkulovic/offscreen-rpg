@@ -26,6 +26,20 @@ Each row needs actual current canonical heading(s), source SHA/evidence tier, po
 
 Capture clean candidate SHA after commit, same default commands as populated baseline. `pnpm wiki:change-guard --mode plan --change work/changes/open/storyteller-and-player-experience-refoundation/pwr-e3-05-canonical-cutover` and `pnpm wiki:change-guard --mode close --change work/changes/open/storyteller-and-player-experience-refoundation/pwr-e3-05-canonical-cutover --base <actual pre-cutover SHA>` (substitute recorded full SHA, run close after actual ledger/shape receipt exist). Raw exits and findings saved; review warnings proportionately, no masking. Compare `issues.json` and content-health/Python diagnostics as normalized identities and occurrence multisets (ignore volatile line position, preserve path/code/severity/target/message and multiplicity; normalize only actual mapped path/heading and line drift with documented disposition). Require no new scoped/unexplained issue and no missing binding occurrence, not aggregate count equality. Exact mapped expected changes/authorized resolutions only. `graph.json` must be clean current SHA; zero docs-next; 13 final pages reachable; old canonical paths absent, no active dangling references. Use actual graph typed rows including from/fromAnchor/to/toAnchor/relation/rationale multiplicity. Preserve exact unaffected bindings. Verify `git diff --check`, exact diff paths and no runtime/config/schema/tool modifications. Do not assert full-checkout PASS if raw checker nonzero. Use current close guard per archived/active procedure and report actual result.
 
+## External route and historical provenance proof
+
+Verify every path in the shared source map's exact external
+inventory. Check the four agent-guidance files for both
+Markdown links and literal retired authority paths.
+Require route-only changes in those four files.
+Verify that technical POC links remain valid, STATUS and
+root discovery label historical evidence accurately, and the
+technical safe cascade preserves platform safety and the
+existing typed dependency. Preserve historical receipts
+without treating dated source references as active routes.
+Any newly discovered active dependent outside the inventory
+requires planner reconciliation before mutation.
+
 ## Reader journeys
 
 Run existing `pnpm wiki:find` for six fixed questions on reference and clean candidate; use `pnpm wiki:read path#heading` and human navigation from Product/Storyteller/Experience hub to correct actual headings: BAH lost acknowledgement; old promise and branch evidence; profile change during travel and interruption; historical scene fork; ship/microbe/no-art expression; current implementation and tool/spend authority. Record actual first hits, correct governing heading, substantive answer and detours. Correct human route is required; E2's three known weak rankings stay nonblocking, search engine unchanged. No token-saving or human UX claims.

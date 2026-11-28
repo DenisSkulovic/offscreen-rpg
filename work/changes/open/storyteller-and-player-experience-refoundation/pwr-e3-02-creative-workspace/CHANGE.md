@@ -8,7 +8,7 @@ One coherent outcome: 2 complete freshly composed, noncanonical articles in excl
 
 | Plane | Selected authority and exact change/no-op | Related documents/maps to inspect | Evidence/decision |
 | --- | --- | --- | --- |
-| Product | unchanged because canonical product authority remains in existing owners until 05; source-grounded drafts only | `work/changes/open/storyteller-and-player-experience-refoundation/SOURCE-MAP.md` | X1–X3 ratified; branch-only promotion handled by custodian |
+| Product | unchanged because canonical product authority remains in `docs/product/storyteller/profiles-and-settings.md` until 05; source-grounded drafts only | `work/changes/open/storyteller-and-player-experience-refoundation/SOURCE-MAP.md` | X1–X3 ratified; branch-only promotion handled by custodian |
 | Technical | unchanged because no guarantee or technical mechanism changed by authoring | Shared source map and exact technical routes named there | 05 owns bounded dependent reconciliation |
 | Code | unchanged because documentation only; negative: draft prose must not add executable rules or claims of new runtime support | No source, schema, tests, config, lockfiles, deployment or tools changed | Scoped diff |
 | Related | changed: CREATE `docs-next/product/storyteller/library-and-workbench.md`; CREATE `docs-next/product/storyteller/profiles-and-settings.md` | Frozen claim/heading map | Construction source gate |

@@ -283,6 +283,131 @@ Keep provider-boundary line 34 spending edge, publication lines 105–106 workfl
 - `research/player-experience/README.md`: replace old product POC authority route with immutable original at https://github.com/DenisSkulovic/offscreen-rpg/blob/e4779d03fe11042a586f978c02cd20cb714897dd/docs/product/experience/living-book-poc.md and current product Play/Journal/Presentation/visual roles. Add section **Living Book POC record** and subsections **POC promise**, **Composition without premature pagination**, **Deferred, deliberately not authorized by POC acceptance**, **Human POC acceptance walkthrough**. Each gives bounded historical scope, corresponding immutable original heading link, technical POC route, and evidence tier. Explicitly preserve human walkthrough NOT RUN, all historical geometry, selection and deferred items as historical, not waived or newly ratified. Keep research specimens and deferred engineering reactivation intact. No new evidence claim. Journal's historical modest constraints live in return article and link this record. Do not copy old product page wholesale or leave a second normative owner.
 - Other active inbound paths: only actual frozen/current preflight manifest rows. Mechanical relative link repair with correct heading and label/context; links to evidence stay evidence. Refuse a new semantic delta not covered above; planner resolves before affected task. No old links remaining in maintained graph, no unrelated corrections. For historical links outside maintained roots preserve original Git SHA/path, do not rewrite historical receipts. Inspect active research/backlog links outside graph with targeted `git grep` and distinguish current routes from historical provenance.
 
+
+## Verified incoming-route inventory | 05 only
+
+Preflight at `54f1c6594dd93aeb2b77a7f76395c91f42e56d3c`:
+12 source owners, 79 headings, 125 incoming rows, 138 incoming
+occurrences, 20 moved rows and five unchanged typed rows.
+No owner drift, unmapped heading or unresolved destination.
+The four missing-owner guard errors are corrected in the
+authoring packets; refreshed clean preflight remains required.
+
+Beyond the thirteen authored articles and two authorized
+retirements, 05 owns these exact external paths:
+
+- `apps/web/README.md`
+- `docs/README.md`
+- `docs/product/README.md`
+- `docs/product/foundations/vision.md`
+- `docs/technical/client/architecture.md`
+- `docs/technical/client/living-book-poc.md`
+- `docs/technical/client/presentation-runtime.md`
+- `docs/technical/client/semantic-design-foundation.md`
+- `STATUS.md`
+- `research/player-experience/README.md`
+- `.agents/knowledge/frontend-state-and-async.md`
+- `.agents/knowledge/interface-design-craft.md`
+- `.agents/roles/playbooks/ui-feature.md`
+- `.agents/skills/player-experience-design/SKILL.md`
+
+The four agent-guidance files receive only replacement of
+the retired principles.md authority path with the Experience
+README.md route, preserving relative link syntax, literal
+authority references, all instructions and examples.
+No agent workflow or policy change.
+
+Root docs and STATUS must label the first Living Book
+selection as historical bounded POC evidence, not current
+universal product architecture. Client architecture and
+web source-map routes point to the current Experience hub.
+
+In semantic-design-foundation.md, qualify the selected
+technical role table's Reader/book label and the Safe cascade
+phrase consistent Book role as reader roles, with Book as
+the first POC realization. Preserve actual token names,
+source-observed CSS behavior, implementation history,
+component contracts and the exact typed dependency row.
+
+Historical work sessions, archived receipts and the dated
+product-reality claim register remain historical provenance,
+not active product authority. Do not rewrite their claims.
+Preserve their original source identities through Git history.
+Technical living-book-poc.md references remain valid and
+must not be mechanically replaced with research links.
+
+For incoming references originating inside the reconstructed
+articles, the assigned author uses the mapped successor.
+References originating inside retiring articles are conserved
+as claims or historical provenance, not recreated mechanically.
+All other moved occurrences require a precise reconciliation
+receipt preserving source purpose and destination.
+
+### Observed moved occurrences
+
+```text
+apps/web/README.md:3 [1 occurrence(s)]
+  docs/product/experience/principles.md
+  -> docs/product/experience/README.md
+docs/product/experience/design-system-and-expression.md:3 [1 occurrence(s)]
+  docs/product/experience/living-book-poc.md
+  -> research/player-experience/README.md#living-book-poc-record
+docs/product/experience/living-book-poc.md:3 [1 occurrence(s)]
+  docs/product/experience/living-book-poc.md#deferred-deliberately-not-authorized-by-poc-acceptance
+  -> research/player-experience/README.md#deferred-deliberately-not-authorized-by-poc-acceptance
+docs/product/experience/navigation-and-stories.md:5 [1 occurrence(s)]
+  docs/product/experience/living-book-poc.md
+  -> research/player-experience/README.md#living-book-poc-record
+docs/product/experience/navigation-and-stories.md:9 [1 occurrence(s)]
+  docs/product/experience/living-book-poc.md#reader-jobs-and-non-negotiable-outcomes
+  -> docs/product/experience/play-and-decisions.md#reader-jobs-and-non-negotiable-outcomes
+docs/product/experience/navigation-and-stories.md:32 [1 occurrence(s)]
+  docs/product/experience/principles.md
+  -> docs/product/experience/README.md
+docs/product/experience/play-and-decisions.md:47 [1 occurrence(s)]
+  docs/product/experience/living-book-poc.md#reader-jobs-and-non-negotiable-outcomes
+  -> docs/product/experience/play-and-decisions.md#reader-jobs-and-non-negotiable-outcomes
+docs/product/experience/presentation.md:14 [1 occurrence(s)]
+  docs/product/experience/living-book-poc.md#reader-jobs-and-non-negotiable-outcomes
+  -> docs/product/experience/play-and-decisions.md#reader-jobs-and-non-negotiable-outcomes
+docs/product/experience/principles.md:17 [1 occurrence(s)]
+  docs/product/experience/living-book-poc.md#poc-journal-intentionally-modest
+  -> docs/product/experience/return-and-journal.md#poc-journal-intentionally-modest
+docs/product/experience/principles.md:16 [1 occurrence(s)]
+  docs/product/experience/living-book-poc.md#reader-jobs-and-non-negotiable-outcomes
+  -> docs/product/experience/play-and-decisions.md#reader-jobs-and-non-negotiable-outcomes
+docs/product/experience/return-and-journal.md:5 [2 occurrence(s)]
+  docs/product/experience/living-book-poc.md#poc-journal-intentionally-modest
+  -> docs/product/experience/return-and-journal.md#poc-journal-intentionally-modest
+docs/product/experience/settings-and-accessibility.md:15 [1 occurrence(s)]
+  docs/product/experience/living-book-poc.md#reader-jobs-and-non-negotiable-outcomes
+  -> docs/product/experience/play-and-decisions.md#reader-jobs-and-non-negotiable-outcomes
+docs/product/foundations/vision.md:55 [1 occurrence(s)]
+  docs/product/experience/principles.md
+  -> docs/product/experience/README.md
+docs/product/README.md:31 [1 occurrence(s)]
+  docs/product/experience/living-book-poc.md
+  -> research/player-experience/README.md#living-book-poc-record
+docs/product/README.md:24 [1 occurrence(s)]
+  docs/product/experience/principles.md
+  -> docs/product/experience/README.md
+docs/README.md:61 [1 occurrence(s)]
+  docs/product/experience/living-book-poc.md
+  -> research/player-experience/README.md#living-book-poc-record
+docs/technical/client/architecture.md:24 [1 occurrence(s)]
+  docs/product/experience/principles.md
+  -> docs/product/experience/README.md
+docs/technical/client/living-book-poc.md:3 [1 occurrence(s)]
+  docs/product/experience/living-book-poc.md
+  -> research/player-experience/README.md#living-book-poc-record
+docs/technical/client/presentation-runtime.md:165 [1 occurrence(s)]
+  docs/product/experience/principles.md#demo-vs-live
+  -> docs/product/experience/play-and-decisions.md#demo-vs-live
+STATUS.md:126 [1 occurrence(s)]
+  docs/product/experience/living-book-poc.md
+  -> research/player-experience/README.md#living-book-poc-record
+```
+
 ## Branch-only semantic promotion | custodian, before authoring
 
 After independent readiness and commission create the isolated Design branch from current verified main containing packets. On that branch only, narrow X1 in existing `docs/product/experience/design-system-and-expression.md`: replace permanent stable-book mandate with stable interaction/source/status/reading/accessibility semantics and adaptable bounded fictional expression; replace book-specific permanent component/fixture requirements with semantic reader surface and same-content cross-world semantics while retaining book-specific first POC requirements via old POC article and technical route. Do not alter CSS or select art. Qualify `experience/navigation-and-stories.md` selected POC line as first POC only, and `experience/return-and-journal.md` phrase “The Living Book must allow” to “The player experience must allow” preserving all checkpoint predicates. Narrow `storyteller/behavior-and-quality.md` Role's “one character” to “an admitted perspective” consistent with E1. X2 remaining qualities are additive synthesis of existing selected meaning and belong to new composition; X3 is editorial structure, not pre-cutover deletion. Do not change any other canonical claim. Verify the scope and source hash of this branch-only preparation with planner before authoring, record exact diff and promoted blob identities; authors read original frozen blobs plus X1/X2 target, not a newly invented architecture. Staging README custody belongs to 05. No canonical page deletion/addition at preparation. No changes on main before joint cutover.

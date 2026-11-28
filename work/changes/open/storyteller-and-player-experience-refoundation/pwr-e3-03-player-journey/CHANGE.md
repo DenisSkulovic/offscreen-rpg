@@ -8,7 +8,7 @@ One coherent outcome: 4 complete freshly composed, noncanonical articles in excl
 
 | Plane | Selected authority and exact change/no-op | Related documents/maps to inspect | Evidence/decision |
 | --- | --- | --- | --- |
-| Product | unchanged because canonical product authority remains in existing owners until 05; source-grounded drafts only | `work/changes/open/storyteller-and-player-experience-refoundation/SOURCE-MAP.md` | X1–X3 ratified; branch-only promotion handled by custodian |
+| Product | unchanged because canonical product authority remains in `docs/product/experience/entry-and-onboarding.md`; `docs/product/experience/navigation-and-stories.md`; `docs/product/experience/play-and-decisions.md`; `docs/product/experience/return-and-journal.md` until 05; source-grounded drafts only | `work/changes/open/storyteller-and-player-experience-refoundation/SOURCE-MAP.md` | X1–X3 ratified; branch-only promotion handled by custodian |
 | Technical | unchanged because no guarantee or technical mechanism changed by authoring | Shared source map and exact technical routes named there | 05 owns bounded dependent reconciliation |
 | Code | unchanged because documentation only; negative: draft prose must not add executable rules or claims of new runtime support | No source, schema, tests, config, lockfiles, deployment or tools changed | Scoped diff |
 | Related | changed: CREATE `docs-next/product/experience/entry-and-onboarding.md`; CREATE `docs-next/product/experience/navigation-and-stories.md`; CREATE `docs-next/product/experience/play-and-decisions.md`; CREATE `docs-next/product/experience/return-and-journal.md` | Frozen claim/heading map | Construction source gate |

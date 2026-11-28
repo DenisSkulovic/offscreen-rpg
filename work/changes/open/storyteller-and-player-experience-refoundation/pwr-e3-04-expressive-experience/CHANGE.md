@@ -8,7 +8,7 @@ One coherent outcome: 4 complete freshly composed, noncanonical articles in excl
 
 | Plane | Selected authority and exact change/no-op | Related documents/maps to inspect | Evidence/decision |
 | --- | --- | --- | --- |
-| Product | unchanged because canonical product authority remains in existing owners until 05; source-grounded drafts only | `work/changes/open/storyteller-and-player-experience-refoundation/SOURCE-MAP.md` | X1–X3 ratified; branch-only promotion handled by custodian |
+| Product | unchanged because canonical product authority remains in `docs/product/experience/principles.md`; `docs/product/experience/design-system-and-expression.md`; `docs/product/experience/presentation.md`; `docs/product/experience/settings-and-accessibility.md`; `docs/product/experience/living-book-poc.md` until 05; source-grounded drafts only | `work/changes/open/storyteller-and-player-experience-refoundation/SOURCE-MAP.md` | X1–X3 ratified; branch-only promotion handled by custodian |
 | Technical | unchanged because no guarantee or technical mechanism changed by authoring | Shared source map and exact technical routes named there | 05 owns bounded dependent reconciliation |
 | Code | unchanged because documentation only; negative: draft prose must not add executable rules or claims of new runtime support | No source, schema, tests, config, lockfiles, deployment or tools changed | Scoped diff |
 | Related | changed: CREATE `docs-next/product/experience/README.md`; CREATE `docs-next/product/experience/design-system-and-expression.md`; CREATE `docs-next/product/experience/presentation.md`; CREATE `docs-next/product/experience/settings-and-accessibility.md` | Frozen claim/heading map | Construction source gate |
