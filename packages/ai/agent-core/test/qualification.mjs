@@ -10,7 +10,7 @@ import { openTemporalHost } from '@offscreen/temporal-runtime';
 import { AiSdkPlugin } from '@temporalio/vercel-ai-sdk';
 import { assertQualificationNamespaceAdmission } from '../../../../infra/platform/temporal/namespaces.mjs';
 import { createCustody, verifyEndpointNamespace } from '../../../platform/temporal-runtime/test/qualification.mjs';
-import { createTraceSession, exportCase, REQUIRED_CASES } from '../../../platform/temporal-runtime/test/traces.mjs';
+import { createTraceSession, exportCase, REQUIRED_CASES, summarizeTraceReceipt } from '../../../platform/temporal-runtime/test/traces.mjs';
 import { missionWorkflowId } from '../dist/index.js';
 import { createFixtureActivities } from './fixtures/tools.mjs';
 import { createFixturePlugin } from './fixtures/model.mjs';
@@ -201,7 +201,7 @@ export async function createHarness(admission, options = {}, deps = {}) {
   const trace = options?.trace === true
     ? createTraceSession({ cases: REQUIRED_CASES.filter((item) => item.suite === 'agent'), clock: deps.clock })
     : null;
-  const traceState = { used: new Set(), current: null, waited: false };
+  const traceState = { used: new Set(), pending: null, current: null, waited: false };
   const state = {
     generations: [],
     observations: [],
@@ -316,6 +316,12 @@ export async function createHarness(admission, options = {}, deps = {}) {
       }
       custody.result('cleanup-result', op, { target: 'worker', queue: taskQueue, generation, outcome: 'settled' });
     },
+    /** Bind the next startMission to one required trace case; unknown names and reuse are refused. */
+    bindTraceCase(name) {
+      if (!trace) return;
+      if (!['researcher-tool', 'fresh-worker'].includes(name) || traceState.used.has(name) || traceState.pending) throw new Error('trace-case-binding');
+      traceState.pending = name;
+    },
     async startMission(definitionId, input, requestedTools, maxSteps = 3, testControl, missionId = randomUUID()) {
       const raw = {
         version: 1,
@@ -326,13 +332,9 @@ export async function createHarness(admission, options = {}, deps = {}) {
         requestedTools,
         maxSteps,
       };
-      const name = !trace || definitionId !== 'researcher'
-        ? null
-        : input === 'E1_TOOL' && requestedTools?.length === 1 && requestedTools[0] === 'readDocument' && !traceState.used.has('researcher-tool')
-          ? 'researcher-tool'
-          : input === 'E1_RESTART' && !traceState.used.has('fresh-worker')
-            ? 'fresh-worker'
-            : null;
+      // Explicit binding made at the maintained scenario entrypoint; never inferred from the start arguments.
+      const name = trace ? traceState.pending : null;
+      traceState.pending = null;
       if (!name) return harness.startRaw(raw, missionWorkflowId(missionId), testControl);
       traceState.used.add(name);
       const started = await trace.timed(name, 'start', 'execution.agent.start', () =>
@@ -550,13 +552,7 @@ export async function runAgentQualification(admission, options = {}, deps = {}) 
       const sealed = trace.finalize({ quiescent: receipt.status === 'pass', buckets: harness.traceBuckets() });
       const exports = [];
       for (const item of sealed.cases) exports.push(await exportCase(deps?.fetch ?? globalThis.fetch, item));
-      receipt.trace = {
-        status: sealed.status === 'valid' && trace.status() === 'valid' ? 'local-valid' : 'local-invalid',
-        queried: false,
-        lateAfterSeal: trace.lateAfterSeal(),
-        cases: sealed.cases.map((item) => ({ name: item.name, status: item.status, traceId: item.traceId, run: item.run, expected: item.expected, spanIds: item.spans.map((entry) => entry.span.spanId), failures: item.failures, incomplete: item.incomplete })),
-        exports,
-      };
+      receipt.trace = { ...summarizeTraceReceipt(sealed, trace), exports };
     } catch (error) {
       receipt.trace = { status: 'adapter-fault', queried: false, reason: String(error?.message ?? 'fault').slice(0, 120) };
     }

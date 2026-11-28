@@ -13,6 +13,7 @@ import {
   openCustodyJournal,
   validateCustodyPath,
 } from './qualify.mjs';
+import { REQUIRED_CASES, RESOURCE, SCOPE_NAME, buildSpan, hex } from '../../../../packages/platform/temporal-runtime/test/traces.mjs';
 import { runProbeQualification } from '../../../../packages/platform/temporal-runtime/test/qualification.mjs';
 import { createHarness, validateQualificationEnv } from '../../../../packages/ai/agent-core/test/qualification.mjs';
 
@@ -235,9 +236,16 @@ test('an unknown owner exception is treated as a potential residual; target fail
 test('successful route shares the SAME admitted object, creates once, rechecks around each consumer', async () => {
   const dir = privateDir();
   const env = { ...baseEnv(dir), E1_TRACE: '1' };
-  const { lib, calls } = makeLib();
-  const { code, summary } = await run(env, lib);
+  const fixture = traceFixture();
+  const { lib, calls } = makeLib(fixture.libOver({
+    runProbe: async (admission) => { calls0.probe.push(admission); calls0.order.push('probe'); return (await fixture.libOver().runProbe()); },
+    runAgent: async (admission) => { calls0.agent.push(admission); calls0.order.push('agent'); return (await fixture.libOver().runAgent()); },
+    runProbeExporterNegative: async (admission, options, deps) => { calls0.negative.push({ admission, deps }); calls0.order.push('negative'); return { status: 'passed', trace: { status: 'export-failed', queried: false } }; },
+  }));
+  const calls0 = calls;
+  const { code, summary } = await run(env, lib, { queryFetch: fixture.fetch() });
   assert.equal(code, 0);
+  assert.equal(summary.telemetryStatus, 'backend-verified');
   assert.equal(summary.status, 'passed');
   assert.equal(calls.create.length, 1);
   assert.deepEqual(calls.create[0].options, { authorized: true, retentionDays: 1, expectedTarget: TARGET });
@@ -255,7 +263,9 @@ test('successful route shares the SAME admitted object, creates once, rechecks a
   assert.equal(written[1].targetUnchanged, true);
   assert.equal(written[2].nativeStatus, 'passed');
   assert.equal(custodyVerdict(inspectCustodyJournal(env.E1_CUSTODY_PATH)), true);
-  assert.equal(summary.trace, 'exporter-negative-only');
+  assert.equal(summary.trace, 'enabled');
+  assert.equal(summary.backend.calls, 5);
+  assert.equal(summary.suites.probe.trace.cases[0].spans, undefined);
 });
 
 test('trace disabled omits the exporter-negative case; a consumer failure stops later suites', async () => {
@@ -612,42 +622,138 @@ test('truncated final line, sequence gap and mixed identity are incomplete, neve
   assert.equal(inspectCustodyJournal(join(dir, 'absent.jsonl')).status, 'incomplete');
 });
 
-// ---- DE-E1-02 T05: runner telemetryStatus values (local receipt only; never backend-verified) ----
-function traceReceipt(count, exportStatus = 'exported') {
-  const cases = Array.from({ length: count }, (_, index) => ({ name: `case-${index}`, status: 'valid' }));
-  return { status: 'local-valid', queried: false, cases, exports: cases.map(() => ({ status: exportStatus })) };
-}
-
-async function telemetryOf(env, { exportStatus = 'exported', negative = { status: 'export-failed', queried: false }, probeStatus = 'passed' } = {}) {
-  const { lib } = makeLib({
-    runProbe: async () => ({ status: probeStatus, trace: traceReceipt(3, exportStatus) }),
-    runAgent: async () => ({ status: 'pass', trace: traceReceipt(2, exportStatus) }),
-    runProbeExporterNegative: async () => ({ status: 'passed', trace: negative }),
+// ---- DE-E1-02R T01: runner backend query over the five positive receipts (fake fetch only) ----
+function traceFixture() {
+  const receipts = REQUIRED_CASES.map((spec) => {
+    const traceId = hex(16);
+    const run = hex(8);
+    const spans = Array.from({ length: spec.count }, (_, index) => ({
+      key: `k${index}`,
+      span: buildSpan({ traceId, spanId: `${String(index + 1).padStart(2, '0')}${hex(7)}`, name: 'execution.probe.start', run, startNs: '1', endNs: '2', outcome: 'ok', ...(spec.candidate ? { candidate: spec.candidate } : {}) }),
+    }));
+    return {
+      name: spec.name, suite: spec.suite, status: 'valid', traceId, run, expected: spec.count,
+      execution: { workflowId: `wf-${spec.name}`, runId: `run-${spec.name}` },
+      observationKeys: [], spans, spanIds: spans.map((item) => item.span.spanId), failures: [], incomplete: [],
+    };
   });
-  const { code } = await run(env, lib);
-  const written = rows(env.E1_CUSTODY_PATH);
-  return { code, final: written.at(-1) };
+  const bodyFor = (receipt, mutate) => {
+    const spans = receipt.spans.map((item) => structuredClone(item.span));
+    mutate?.(spans);
+    return {
+      batches: [{
+        resource: { attributes: Object.entries(RESOURCE).map(([key, value]) => ({ key, value: { stringValue: value } })) },
+        scopeSpans: [{ scope: { name: SCOPE_NAME }, spans }],
+      }],
+    };
+  };
+  const exportsOf = (list) => list.map((item) => ({ name: item.name, status: 'exported' }));
+  const probeCases = receipts.filter((item) => item.suite === 'probe');
+  const agentCases = receipts.filter((item) => item.suite === 'agent');
+  return {
+    receipts,
+    libOver: (over = {}) => ({
+      runProbe: async () => ({ status: 'passed', trace: { status: 'local-valid', queried: false, cases: probeCases, exports: exportsOf(probeCases) } }),
+      runAgent: async () => ({ status: 'pass', trace: { status: 'local-valid', queried: false, cases: agentCases, exports: exportsOf(agentCases) } }),
+      runProbeExporterNegative: async () => ({ status: 'passed', trace: { status: 'export-failed', queried: false } }),
+      ...over,
+    }),
+    fetch: (mutate = {}, log = []) => async (url, init) => {
+      log.push({ url, method: init?.method });
+      const receipt = receipts.find((item) => url.endsWith(item.traceId));
+      if (!receipt) return { ok: false, status: 404, text: async () => '' };
+      return { ok: true, status: 200, text: async () => JSON.stringify(bodyFor(receipt, mutate[receipt.name])) };
+    },
+  };
 }
 
-test('runner telemetryStatus: disabled, export-failed, exported-query-pending, failed; never backend-verified', async () => {
-  const disabled = await telemetryOf(baseEnv(privateDir()));
-  assert.equal(disabled.final.telemetryStatus, 'disabled');
+async function backendRun(mutate, over) {
+  const fixture = traceFixture();
+  const log = [];
+  const env = { ...baseEnv(privateDir()), E1_TRACE: '1' };
+  const { lib } = makeLib(fixture.libOver(over));
+  const result = await run(env, lib, { queryFetch: fixture.fetch(mutate, log), queryDeadlineMs: 1500, queryDeps: { pollMs: 5, requestMs: 200 } });
+  return { ...result, log, fixture, final: rows(env.E1_CUSTODY_PATH).at(-1) };
+}
 
-  const pending = await telemetryOf({ ...baseEnv(privateDir()), E1_TRACE: '1' });
-  assert.equal(pending.code, 0);
-  assert.equal(pending.final.telemetryStatus, 'exported-query-pending');
-  assert.equal(pending.final.nativeStatus, 'passed');
+test('runner queries exactly the five positive traces by GET and verifies 28 spans; never the negative case', async () => {
+  const result = await backendRun();
+  assert.equal(result.code, 0);
+  assert.equal(result.summary.telemetryStatus, 'backend-verified');
+  assert.equal(result.final.telemetryStatus, 'backend-verified');
+  assert.equal(result.log.length, 5);
+  assert.ok(result.log.every((item) => item.method === 'GET'));
+  assert.deepEqual(result.log.map((item) => item.url.split('/').at(-1)).sort(), result.fixture.receipts.map((item) => item.traceId).sort());
+  assert.equal(result.summary.suites['exporter-negative'].trace.queried, false);
+  assert.equal(result.fixture.receipts.reduce((sum, item) => sum + item.spans.length, 0), 28);
+});
 
-  const exportFailed = await telemetryOf({ ...baseEnv(privateDir()), E1_TRACE: '1' }, { exportStatus: 'failed' });
-  assert.equal(exportFailed.final.telemetryStatus, 'export-failed');
-
-  // exporter-negative not observed (it exported), so the telemetry is failed, never a pass
-  const negativeBad = await telemetryOf({ ...baseEnv(privateDir()), E1_TRACE: '1' }, { negative: { status: 'local-valid', queried: false } });
-  assert.equal(negativeBad.final.telemetryStatus, 'failed');
-  const queried = await telemetryOf({ ...baseEnv(privateDir()), E1_TRACE: '1' }, { negative: { status: 'export-failed', queried: true } });
-  assert.equal(queried.final.telemetryStatus, 'failed');
-
-  for (const item of [disabled, pending, exportFailed, negativeBad, queried]) {
-    assert.ok(!/verified/.test(item.final.telemetryStatus), item.final.telemetryStatus);
+test('missing, wrong or duplicate backend evidence fails the joint result while native stays passed', async () => {
+  const cases = {
+    missing: { 'plain-normal': (spans) => spans.pop() },
+    wrongName: { 'plain-retry': (spans) => { spans[0].name = 'execution.probe.result'; } },
+    wrongAttribute: { 'fresh-worker': (spans) => { spans[1].attributes[1].value.stringValue = 'error'; } },
+    duplicateKey: { 'plain-replacement': (spans) => { spans[0].attributes.push({ ...spans[0].attributes[0] }); } },
+    duplicateSpan: { 'researcher-tool': (spans) => { spans[1] = structuredClone(spans[0]); } },
+  };
+  for (const [label, mutate] of Object.entries(cases)) {
+    const result = await backendRun(mutate);
+    assert.equal(result.code, 1, label);
+    assert.equal(result.final.nativeStatus, 'passed', label);
+    assert.equal(result.final.telemetryStatus, 'backend-failed', label);
+    assert.equal(result.summary.status, 'failed', label);
+    assert.ok(result.summary.backend.reasons.length > 0 && result.summary.backend.reasons.every((r) => r.length <= 90), label);
   }
+});
+
+test('absent backend (404) shares one deadline and never extends it per case', async () => {
+  const fixture = traceFixture();
+  const env = { ...baseEnv(privateDir()), E1_TRACE: '1' };
+  const { lib } = makeLib(fixture.libOver());
+  let calls = 0;
+  const started = Date.now();
+  const { code, summary } = await run(env, lib, {
+    queryFetch: async () => { calls += 1; return { ok: false, status: 404, text: async () => '' }; },
+    queryDeadlineMs: 300,
+    queryDeps: { pollMs: 20, requestMs: 100 },
+  });
+  assert.equal(code, 1);
+  assert.ok(Date.now() - started < 3000);
+  assert.equal(summary.telemetryStatus, 'backend-failed');
+  assert.ok(calls >= 5);
+  assert.ok(summary.backend.reasons.some((r) => /not-found|deadline/.test(r)));
+});
+
+test('invalid receipts or failed exports are not queried; malformed receipt mapping fails closed', async () => {
+  const exportFailed = traceFixture();
+  const env1 = { ...baseEnv(privateDir()), E1_TRACE: '1' };
+  const log = [];
+  const over = exportFailed.libOver({
+    runAgent: async () => ({ status: 'pass', trace: { status: 'local-valid', queried: false, cases: exportFailed.receipts.filter((r) => r.suite === 'agent'), exports: [{ status: 'failed' }, { status: 'exported' }] } }),
+  });
+  const first = await run(env1, makeLib(over).lib, { queryFetch: exportFailed.fetch({}, log) });
+  assert.equal(first.code, 1);
+  assert.equal(log.length, 0);
+  assert.equal(first.summary.backend.status, 'not-queried');
+
+  const broken = traceFixture();
+  broken.receipts[3].execution = undefined;
+  const env2 = { ...baseEnv(privateDir()), E1_TRACE: '1' };
+  const second = await run(env2, makeLib(broken.libOver()).lib, { queryFetch: broken.fetch({}, log) });
+  assert.equal(second.code, 1);
+  assert.equal(log.length, 0);
+  assert.ok(second.summary.backend.reasons.includes('case-execution:researcher-tool'));
+});
+
+test('runner telemetryStatus: disabled, export-failed, failed; query-not-run never reported verified without backend proof', async () => {
+  const disabled = await run(baseEnv(privateDir()), makeLib().lib);
+  assert.equal(disabled.code, 0);
+  assert.equal(disabled.summary.telemetryStatus, 'disabled');
+
+  const negativeBad = await backendRun(undefined, { runProbeExporterNegative: async () => ({ status: 'passed', trace: { status: 'local-valid', queried: false } }) });
+  assert.equal(negativeBad.final.telemetryStatus, 'failed');
+  assert.equal(negativeBad.code, 1);
+  const queried = await backendRun(undefined, { runProbeExporterNegative: async () => ({ status: 'passed', trace: { status: 'export-failed', queried: true } }) });
+  assert.equal(queried.final.telemetryStatus, 'failed');
+  assert.equal(queried.code, 1);
 });

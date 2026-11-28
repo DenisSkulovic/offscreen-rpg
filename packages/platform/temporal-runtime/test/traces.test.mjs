@@ -279,3 +279,37 @@ test('required query: exactly five locally valid cases (28 spans); missing or in
   }
   assert.equal(gets, 0);
 });
+
+test('finalized receipts retain execution identity, observation keys and sanitized spans; duplicates and identity reuse refused', async () => {
+  const session = sessionFor(REQUIRED_CASES.map((item) => item.name));
+  const raw = REQUIRED_CASES.flatMap((item) => populate(session, item.name, `run-${item.name}`));
+  const receipt = finalize(session, raw);
+  assert.equal(receipt.nonselectedObservations, 0);
+  for (const item of receipt.cases) {
+    assert.deepEqual(item.execution, { workflowId: WF, runId: `run-${item.name}` });
+    assert.equal(item.observationKeys.length, SPEC[item.name].entries.filter((e) => e.source === 'physical').length);
+    assert.equal(item.spans.length, item.expected);
+  }
+  const byTrace = new Map(receipt.cases.map((item) => [item.traceId, item]));
+  const get = (mutate) => async (url) => {
+    const found = byTrace.get(url.split('/').pop());
+    return fakeResponse(200, backendFor(found, mutate));
+  };
+  // duplicate attribute key in a backend span is refused
+  const dupBody = backendFor(receipt.cases[0]);
+  const span = (dupBody.batches ?? dupBody.resourceSpans)[0].scopeSpans[0].spans[0];
+  span.attributes.push({ ...span.attributes[0] });
+  assert.ok(verifyBackendTrace(dupBody, receipt.cases[0]).includes('duplicate-attribute-key'));
+  // empty backend body refused
+  assert.deepEqual(verifyBackendTrace({ batches: [] }, receipt.cases[0]), ['empty-backend']);
+  // identity reuse and missing execution refused before any GET
+  let gets = 0;
+  const counting = async (url) => { gets += 1; return get()(url); };
+  const reused = receipt.cases.map((item, index) => (index === 1 ? { ...item, run: receipt.cases[0].run } : item));
+  assert.ok((await queryRequiredTraces(counting, reused)).failures.includes('identity-not-distinct'));
+  const noExec = receipt.cases.map((item, index) => (index === 2 ? { ...item, execution: undefined } : item));
+  assert.ok((await queryRequiredTraces(counting, noExec)).failures.includes('case-execution:plain-replacement'));
+  const short = receipt.cases.map((item, index) => (index === 0 ? { ...item, spans: item.spans.slice(1) } : item));
+  assert.ok((await queryRequiredTraces(counting, short)).failures.includes('case-cardinality:plain-normal'));
+  assert.equal(gets, 0);
+});

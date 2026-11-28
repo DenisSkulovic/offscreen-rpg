@@ -8,7 +8,7 @@ import {
 import { assertQualificationNamespaceAdmission } from '../../../../infra/platform/temporal/namespaces.mjs';
 import { openTemporalHost } from '../dist/index.js';
 import { createProbeActivities, PROBE_MODES, PROBE_RESULT } from './probe-activity.mjs';
-import { createTraceSession, EXPORTER_NEGATIVE_CASE, exportCase, REQUIRED_CASES } from './traces.mjs';
+import { createTraceSession, EXPORTER_NEGATIVE_CASE, exportCase, REQUIRED_CASES, summarizeTraceReceipt } from './traces.mjs';
 
 export const WORKFLOW_TYPE = 'executionProbeV1';
 export const RELEASE_SIGNAL = 'execution-probe-release';
@@ -543,13 +543,7 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
         // At most one bounded request per valid required trace; the exporter negative is never queried.
         exports.push(await exportCase(deps.fetch ?? (options?.trace === true ? globalThis.fetch : undefined), item));
       }
-      receipt.trace = {
-        status: sealed.status === 'valid' && trace.status() === 'valid' ? 'local-valid' : 'local-invalid',
-        queried: false,
-        lateAfterSeal: trace.lateAfterSeal(),
-        cases: sealed.cases.map((item) => ({ name: item.name, status: item.status, traceId: item.traceId, run: item.run, expected: item.expected, spanIds: item.spans.map((entry) => entry.span.spanId), failures: item.failures, incomplete: item.incomplete })),
-        exports,
-      };
+      receipt.trace = { ...summarizeTraceReceipt(sealed, trace), exports };
       if (onlyNormal) {
         const first = exports[0];
         receipt.trace.status = receipt.trace.status === 'local-valid' && first?.status !== 'exported' ? 'export-failed' : receipt.trace.status;

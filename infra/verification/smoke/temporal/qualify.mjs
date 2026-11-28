@@ -20,6 +20,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const REQUIRED_ADDRESS = '127.0.0.1:7233';
 export const SUITE_CEILING_MS = 190_000;
+/** One shared backend retrieval deadline (queryRequiredTraces) plus a hard process-level ceiling above it. */
+export const QUERY_DEADLINE_MS = 30_000;
+export const QUERY_CEILING_MS = 35_000;
 export const MAX_RECORDS = 4096;
 export const MAX_LINE_BYTES = 4096;
 const FINAL_EVENT = 'final';
@@ -344,13 +347,13 @@ export async function main(env = process.env, deps = {}) {
     attempt: attemptId,
     namespace,
     sourceSha,
-    trace: traceEnabled ? 'exporter-negative-only' : 'disabled',
+    trace: traceEnabled ? 'enabled' : 'disabled',
     suites: {},
     journal: { status: 'open' },
   };
-  const state = { native: 'failed', residual: null };
+  const state = { native: 'failed', residual: null, backend: null };
 
-  // Local telemetry receipt only: backend retrieval/query of the five positive traces is owned by DE-E1-03.
+  // Telemetry: local receipts, exports, then one backend retrieval of the five positive traces (never the negative).
   const telemetryStatus = () => {
     if (!traceEnabled) return 'disabled';
     const probe = summary.suites.probe?.trace;
@@ -358,10 +361,13 @@ export async function main(env = process.env, deps = {}) {
     const negative = summary.suites['exporter-negative']?.trace;
     const required = [...(probe?.cases ?? []), ...(agent?.cases ?? [])];
     const local = probe?.status === 'local-valid' && agent?.status === 'local-valid' && required.length === 5 && required.every((c) => c.status === 'valid');
-    const exported = [...(probe?.exports ?? []), ...(agent?.exports ?? [])].every((e) => e.status === 'exported');
+    const exports = [...(probe?.exports ?? []), ...(agent?.exports ?? [])];
+    const exported = exports.length === 5 && exports.every((e) => e.status === 'exported');
     const negativeOk = negative?.status === 'export-failed' && negative.queried === false;
     if (!local || !negativeOk) return 'failed';
-    return exported ? 'exported-query-pending' : 'export-failed';
+    if (!exported) return 'export-failed';
+    if (!state.backend) return 'query-not-run';
+    return state.backend.status === 'verified' ? 'backend-verified' : 'backend-failed';
   };
   const finish = (code) => {
     let journalStatus = journal.failed() ? 'failed' : 'complete';
@@ -382,7 +388,19 @@ export async function main(env = process.env, deps = {}) {
     }
     journal.close();
     summary.journal = { status: journalStatus, records: journal.sequence(), unresolved: unresolved.slice(0, 64) };
-    summary.status = nativeStatus === 'passed' && journalStatus === 'complete' ? 'passed' : 'failed';
+    summary.nativeStatus = nativeStatus;
+    summary.telemetryStatus = telemetryStatus();
+    if (state.backend) summary.backend = state.backend;
+    // Native status stays independent; a requested joint trace qualification also needs the backend proof.
+    const jointTrace = !traceEnabled || summary.telemetryStatus === 'backend-verified';
+    summary.status = nativeStatus === 'passed' && journalStatus === 'complete' && jointTrace ? 'passed' : 'failed';
+    if (traceEnabled && !jointTrace && nativeStatus === 'passed') summary.reason ??= 'telemetry-backend-proof-missing';
+    for (const suiteReceipt of Object.values(summary.suites)) {
+      // Full expected span records stay in memory for the query; the printed summary keeps only bounded identities.
+      if (Array.isArray(suiteReceipt?.trace?.cases)) {
+        suiteReceipt.trace = { ...suiteReceipt.trace, cases: suiteReceipt.trace.cases.map(({ spans: _spans, ...rest }) => rest) };
+      }
+    }
     out(JSON.stringify(summary));
     return summary.status === 'passed' ? 0 : code || 1;
   };
@@ -473,8 +491,38 @@ export async function main(env = process.env, deps = {}) {
     }
   }
 
+  // Exactly the five positive receipts, one shared deadline, GET only; never the exporter-negative case.
+  async function backendQuery() {
+    const receipts = [...(summary.suites.probe?.trace?.cases ?? []), ...(summary.suites.agent?.trace?.cases ?? [])];
+    const exports = [...(summary.suites.probe?.trace?.exports ?? []), ...(summary.suites.agent?.trace?.exports ?? [])];
+    if (summary.suites.probe?.trace?.status !== 'local-valid' || summary.suites.agent?.trace?.status !== 'local-valid'
+      || exports.length !== 5 || !exports.every((e) => e.status === 'exported')) {
+      state.backend = { status: 'not-queried', reasons: ['export-prerequisite'] };
+      return;
+    }
+    try {
+      const traces = deps.traces ?? (await import('../../../../packages/platform/temporal-runtime/test/traces.mjs'));
+      const fetchImpl = deps.queryFetch ?? globalThis.fetch;
+      const result = await ceiling(
+        traces.queryRequiredTraces(fetchImpl, receipts, { ...(deps.queryDeps ?? {}), totalMs: deps.queryDeadlineMs ?? QUERY_DEADLINE_MS }),
+        deps.queryCeilingMs ?? QUERY_CEILING_MS,
+        'query-ceiling',
+      );
+      const reasons = [...result.failures, ...result.results.filter((item) => item.status !== 'verified').map((item) => `${String(item.name).slice(0, 40)}:${String(item.reason).slice(0, 40)}`)].slice(0, 16);
+      state.backend = {
+        status: result.status === 'verified' ? 'verified' : 'failed',
+        reasons,
+        calls: result.results.reduce((sum, item) => sum + item.calls, 0),
+        cases: result.results.map((item) => ({ name: item.name, status: item.status, calls: item.calls })),
+      };
+    } catch (error) {
+      state.backend = { status: 'failed', reasons: [String(error?.message ?? 'query-error').slice(0, 60)] };
+    }
+  }
+
   let ok = await suite('probe', () => lib.runProbe(admission, options, consumerDeps.probe ?? {}));
   if (ok) ok = await suite('agent', () => lib.runAgent(admission, { ...options, sourceSha }, consumerDeps.agent ?? {}));
+  if (ok && traceEnabled) await backendQuery();
   if (ok && traceEnabled) {
     ok = await suite('exporter-negative', () =>
       lib.runProbeExporterNegative(admission, options, { ...(consumerDeps.probe ?? {}), fetch: rejectingFetch }),
