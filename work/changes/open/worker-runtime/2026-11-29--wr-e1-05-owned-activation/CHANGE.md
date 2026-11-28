@@ -1,6 +1,6 @@
 # WR-E1-05 | Owned activation, status and parking
 
-**Standing:** PLANNER-BLOCKED H03/H04 per [review 01](../READINESS-REVIEW-01.md); coordinated packet correction delivered for targeted re-review, not independently cleared; not commissioned. **Base:** main `38b4a2da9d0a47f8569a687c596c25f5e05bb1d1`; target `implementation/worker-runtime`. [Group](../README.md), [source map](../SOURCE-MAP.md#05-owned-activation), [canonical application contract](../../../../../docs/technical/platform/agent-worker.md).
+**Standing:** READY (dependency-gated) per [review 02](../READINESS-REVIEW-02.md) at `98f3c841388e7211df179980d1b7fb16a10147c7`; WR-E1-IR-H03/H04 CLOSED; not commissioned. **Base:** main `38b4a2da9d0a47f8569a687c596c25f5e05bb1d1`; target `implementation/worker-runtime`. [Group](../README.md), [source map](../SOURCE-MAP.md#05-owned-activation), [canonical application contract](../../../../../docs/technical/platform/agent-worker.md).
 
 **Outcome:** Add explicit agent-worker option to existing v2 slot lifecycle, retaining UID and immutable generation through park, recovery and default reactivation. All active inventory/rollback/readiness callers migrated together.
 
