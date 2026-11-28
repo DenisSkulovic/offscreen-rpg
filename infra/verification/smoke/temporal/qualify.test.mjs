@@ -345,7 +345,7 @@ test('journal write failure before creation performs no create; failure after ke
 const admission = Object.freeze({ name: NAMESPACE, id: 'ns-id' });
 const options = (rec) => ({ address: '127.0.0.1:7233', recordCustody: rec, attemptId: ATTEMPT });
 
-function fakeHost(log, { ns = { namespaceInfo: { name: NAMESPACE, id: 'ns-id' }, config: { workflowExecutionRetentionTtl: { seconds: 86400 } } }, startDelay, neverSettle = false } = {}) {
+function fakeHost(log, { ns = { namespaceInfo: { name: NAMESPACE, id: 'ns-id' }, config: { workflowExecutionRetentionTtl: { seconds: 86400 } } }, startDelay, neverSettle = false, unknownStatus = null } = {}) {
   const cancelledRuns = new Set();
   return {
     client: {
@@ -357,7 +357,7 @@ function fakeHost(log, { ns = { namespaceInfo: { name: NAMESPACE, id: 'ns-id' },
           return { firstExecutionRunId: 'run-1' };
         },
         getHandle: (workflowId, runId) => ({
-          describe: async () => ({ workflowId, runId, status: { name: cancelledRuns.has(runId) && !neverSettle ? 'CANCELLED' : 'RUNNING' } }),
+          describe: async () => ({ workflowId, runId, status: { name: unknownStatus ?? (cancelledRuns.has(runId) && !neverSettle ? 'CANCELLED' : 'RUNNING') } }),
           result: async () => {
             throw new Error('stop here');
           },
@@ -888,4 +888,31 @@ test('Agent consumer: a passing scenario status cannot survive a residual or an 
   assert.equal(settledStatus('pass', [{ workflowId: 'w', runId: 'r', error: 'cleanup-deadline' }], []), 'failed');
   assert.equal(settledStatus('pass', [], ['wf-b']), 'failed');
   assert.equal(settledStatus('failed', [], []), 'failed');
+});
+
+test('Agent consumer: an unknown or unspecified status never certifies settlement', async () => {
+  const { isTerminalStatus } = await import('../../../../packages/ai/agent-core/test/qualification.mjs');
+  for (const status of ['COMPLETED', 'FAILED', 'CANCELLED', 'TERMINATED', 'TIMED_OUT', 'CONTINUED_AS_NEW']) {
+    assert.equal(isTerminalStatus(status), true, status);
+  }
+  for (const status of ['', undefined, null, 'RUNNING', 'UNSPECIFIED', 'PAUSED', 'completed', 'WORKFLOW_EXECUTION_STATUS_COMPLETED']) {
+    assert.equal(isTerminalStatus(status), false, String(status));
+  }
+  for (const unknownStatus of ['UNSPECIFIED', '']) {
+    const log = [];
+    const { rec, captured } = recorder(log);
+    const harness = await createHarness(admission, options(rec), {
+      assertAdmission: (a) => a,
+      openHost: async () => fakeHost(log, { unknownStatus }),
+      verifyNamespace: async () => undefined,
+      limits: { cleanupMs: 150 },
+    });
+    await harness.startWorker();
+    await harness.startRaw({ missionId: 'm' }, 'wf-u');
+    await harness.close();
+    const [residual] = harness.residuals();
+    assert.equal(residual.workflowId, 'wf-u', `status ${JSON.stringify(unknownStatus)} must stay a residual`);
+    assert.match(residual.error, /cleanup-deadline/);
+    assert.ok(captured.some((row) => row.event === 'cleanup-result' && row.target === 'run' && row.outcome === 'uncertain'));
+  }
 });
