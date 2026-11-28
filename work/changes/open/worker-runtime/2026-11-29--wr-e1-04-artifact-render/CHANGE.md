@@ -1,6 +1,6 @@
 # WR-E1-04 | Dormant immutable artifact and workload rendering
 
-**Standing:** PROPOSED for independent readiness; not commissioned. **Base:** main `38b4a2da9d0a47f8569a687c596c25f5e05bb1d1`; target `implementation/worker-runtime`. [Group](../README.md), [source map](../SOURCE-MAP.md#04-artifact-and-render), [canonical application contract](../../../../../docs/technical/platform/agent-worker.md).
+**Standing:** PLANNER-BLOCKED H02 per [review 01](../READINESS-REVIEW-01.md); coordinated packet correction delivered for targeted re-review, not independently cleared; not commissioned. **Base:** main `38b4a2da9d0a47f8569a687c596c25f5e05bb1d1`; target `implementation/worker-runtime`. [Group](../README.md), [source map](../SOURCE-MAP.md#04-artifact-and-render), [canonical application contract](../../../../../docs/technical/platform/agent-worker.md).
 
 **Outcome:** Provide the existing dev image authority with a distinct frozen agent artifact, and a dev-only optional Helm deployment. No public activation or live mutation.
 

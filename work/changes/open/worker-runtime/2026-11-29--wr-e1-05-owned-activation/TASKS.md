@@ -18,7 +18,7 @@ Algorithm: Implement strict optional record and frozen binding per §1, absent a
 
 Test: focused registry/optional test
 
-Negative: v1 opt-in, unattached, stale UID/attempt, pending ambiguity, cross-slot update preservation
+Negative: v1 opt-in, unattached, stale UID/attempt, pending ambiguity, equal configId but differing targetDigest in bound receipt, cross-slot update preservation
 
 Stop: owner registry source changes semantics
 
@@ -52,17 +52,17 @@ DEPTH=PATCH
 
 Requires: T01/T02
 
-May write: `tools/dev-environments/src/application/dev-slot-startup.mjs`, `src/rendering/dev-slot-project.mjs`, `src/rendering/dev-slot-app-graph.mjs` inventory validation/ownership, `test/{dev-slot-startup,dev-slot-project,dev-slot-app-graph}.test.mjs`
+May write: `tools/dev-environments/src/application/dev-slot-startup.mjs`, `src/rendering/dev-slot-project.mjs`, `src/rendering/dev-slot-app-graph.mjs` inventory validation/ownership, `test/{dev-slot-startup,dev-slot-project,dev-slot-app-graph}.test.mjs`; `infra/platform/temporal/namespaces.mjs` (additive read-only strict observer only), `infra/platform/temporal/tests/namespaces.test.mjs`
 
 Must not write: generic tenant provisioning or chart/agent artifact source; no foreign adoption
 
-Read: reconcileDevSlot temporal/project/images/apply order; projectDevSlot, applyOwnedSlotWorkloads; [EXECUTION §2–3](EXECUTION.md#2-selection-and-capacity)
+Read: reconcileDevSlot temporal/project/images/apply order; projectDevSlot, applyOwnedSlotWorkloads; `infra/platform/temporal/namespaces.mjs::namespaceCommand/parseTemporalDescribe`; [EXECUTION §2–3](EXECUTION.md#2-selection-and-capacity)
 
-Algorithm: Propagate actual ensureDevTemporalTenant.id through projection; require verified namespace UID and registered native ID binding. Existing graph projection initially original six, optional only after image receipt and exact intent. Capacity preflight before build/activation. Persist prepare-pending reservation before image build and create-pending before create, per §1–3; create optional zero separately with kubectl create -o json, validate returned UID, reread exact same UID then persist ack before handing active binding to Tilt. Verify exact prior retained UID/identity and zero before reuse, no adoption/retry on ambiguous create; preserve known legacy behavior and classify optional separately. Apply legacy docs as before; never include optional in bulk create or mutate active Pod template. Default after retained optional validates zero/UID, does not apply it.
+Algorithm: Implement additive `observeRegisteredDevNamespace` in the existing platform namespace owner exactly per EXECUTION §3. Propagate actual ensureDevTemporalTenant namespace/id; invoke strict observer on optional path after ordinary ensure and refresh before optional create and active Tilt handoff. Require verified namespace UID and exact registered name/ID/retention; refuse before optional mutations/handoff on missing or nonregistered state. No changes to ordinary ensure/parse semantics or DE strict qualification creation. Existing graph projection initially original six, optional only after image receipt and exact intent. Capacity preflight before build/activation. Persist prepare-pending reservation before image build and create-pending before create, per §1–3; create optional zero separately with kubectl create -o json, validate returned UID, reread exact same UID then persist ack before handing active binding to Tilt. Verify exact prior retained UID/identity and zero before reuse, no adoption/retry on ambiguous create; preserve known legacy behavior and classify optional separately. Apply legacy docs as before; never include optional in bulk create or mutate active Pod template. Default after retained optional validates zero/UID, does not apply it.
 
 Test: focused graph/startup/project tests
 
-Negative: foreign same-name, missing/replaced UID, create timeout/malformed result, namespace ID drift, pending journal on failure; no later activation
+Negative: foreign same-name, missing/replaced UID, create timeout/malformed result, namespace ID drift, matching ID/name/retention with missing/nonregistered state, refreshed admission failure, pending journal on failure; no optional create or later activation after failed strict observation
 
 Stop: unverified namespace or pending result, source contradiction
 
@@ -80,11 +80,11 @@ Must not write: park/rollback until T05; default/release live update
 
 Read: runDevTiltLaunch slot lock, fingerprint/tiltEnv/sessionRecord; collectSelectedSlotReadiness/collectOwnedWorkloadReadiness; Tiltfile rendered path; [EXECUTION §4](EXECUTION.md#4-tilt-and-observation)
 
-Algorithm: Re-read under slot lock and validate active/pending custody; freeze optional ref/hash/identity in persisted activation record before spawn, then session PID/start-ticks. Pass internal exact optional binding and frozen owner-private manifest path+SHA only from owner; verify bytes on every render, renderer refuses malformed/foreign or mismatched slot, include only selected active agent; no custom_build/live_update/automatic ref change or ambient opt-in. Tilt k8s_resource for agent only selected, direct immutable ref (already loaded), no extra port-forward. Source/image drift marks stale, do not roll; changed artifact re-admission refuses per §5. Add separate observation for exact expected Deployment UID/generation, ReplicaSet ownership/Pod UIDs, desired/ready count, pod template/actual env+digest verified with existing loader identity resolver; both required replicas current, Ready and matching artifact; retired/parked at zero explicitly classified, not part of active readiness. Existing six compile/web checks unchanged.
+Algorithm: Re-read under slot lock and validate active/pending custody; immediately before activation handoff call T03 `observeRegisteredDevNamespace` with the persisted exact name/ID and refuse on failure (no Tilt spawn, known/pending rollback retained); freeze optional ref/hash/identity in persisted activation record before spawn, then session PID/start-ticks. Pass internal exact optional binding and frozen owner-private manifest path+SHA only from owner; verify bytes on every render, renderer refuses malformed/foreign or mismatched slot, include only selected active agent; no custom_build/live_update/automatic ref change or ambient opt-in. Tilt k8s_resource for agent only selected, direct immutable ref (already loaded), no extra port-forward. Source/image drift marks stale, do not roll; changed artifact re-admission refuses per §5. Add separate observation for exact expected Deployment UID/generation, ReplicaSet ownership/Pod UIDs, desired/ready count, pod template/actual env+digest verified with existing loader identity resolver; both required replicas current, Ready and matching artifact; retired/parked at zero explicitly classified, not part of active readiness. Existing six compile/web checks unchanged.
 
 Test: fake Tilt config/status/readiness tests
 
-Negative: stale hash/wrong image/uid/generation, extra replica, missing/foreign pods, parked resource never required ready; source edit not update agent
+Negative: strict namespace refresh failure prevents Tilt spawn; stale hash/wrong image/uid/generation, extra replica, missing/foreign pods, parked resource never required ready; source edit not update agent
 
 Stop: no verified digest mapping or unowned deployment
 
@@ -124,11 +124,11 @@ Must not write: provider/production route, new service, raw transcript, other pa
 
 Read: 03 CLI, 05 registry/session/observation, [EXECUTION §5–6](EXECUTION.md#5-park-replacement-and-recovery)
 
-Algorithm: Wire existing CLI subcommands to owned slot operation lock and active verified session/Deployment UID/pod current image+Ready selection. `pnpm dev:...` not new scripts: `node tools/dev-environments/src/cli/dev-tilt.mjs agent-submit|agent-reconcile|agent-get --instance dev-N UUID [RUN_UUID]`. Explicit args parse, stdin bounded; under lock read exact owner, refuse pending/unready or incompatible generation, select lexicographically first verified current pod, exec explicit context/ns/pod/container, verify UID before exec and after result; lost pod/exec is uncertainty. Operator maintains private bounded UUID/payload receipts; submit identity recorded before exec, no raw payload log. Exec timeout 50s, no new UUID, no retry/cancel. Get/reconcile same scope. Document owner-operated commands and zero replica/reconfigure/fallback, no actual live availability claim until 06. Run focused offline suite once.
+Algorithm: Wire existing CLI subcommands through `withOwnedAgentExec` in `dev-agent-client.mjs`: acquire explicit `acquireSlotOperationLock` handle (not synchronous wrapper), verify owned active session/Deployment/pod, await bounded invocation/child close and final identity check, release once in finally per EXECUTION §7. Expose fixed proof-only asynchronous invocation seam for 06; no public proof command or framing implementation in 05. `pnpm dev:...` not new scripts: `node tools/dev-environments/src/cli/dev-tilt.mjs agent-submit|agent-reconcile|agent-get --instance dev-N UUID [RUN_UUID]`. Explicit args parse, stdin bounded; under lock read exact owner, refuse pending/unready or incompatible generation, select lexicographically first verified current pod, exec explicit context/ns/pod/container, verify UID before exec and after result; lost pod/exec is uncertainty. Operator maintains private bounded UUID/payload receipts; submit identity recorded before exec, no raw payload log. Exec timeout 50s, no new UUID, no retry/cancel. Get/reconcile same scope. Document owner-operated commands and zero replica/reconfigure/fallback, no actual live availability claim until 06. Run focused offline suite once.
 
 Test: PROOF suite
 
-Negative: wrong pod/UID/lease, unknown output, busy operation lock, source stale/incompatible, hidden credential; no exec foreign
+Negative: wrong pod/UID/lease, unknown output, busy operation lock, source stale/incompatible, hidden credential; no exec foreign. Deferred fake child remains pending across await: attempted park/reconfiguration refuses, including on transport/persistence callback failure until child settled and final identity check; release once after settlement, not at Promise return.
 
 Stop: cannot prove exact process/namespace identity
 

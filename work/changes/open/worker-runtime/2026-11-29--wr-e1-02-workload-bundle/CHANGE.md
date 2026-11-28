@@ -1,6 +1,6 @@
 # WR-E1-02 | Synthetic workload and immutable bundle
 
-**Standing:** PROPOSED for independent readiness; not commissioned. **Base:** main `38b4a2da9d0a47f8569a687c596c25f5e05bb1d1`; target `implementation/worker-runtime`. [Group](../README.md), [source map](../SOURCE-MAP.md#02-application-workload), [canonical application contract](../../../../../docs/technical/platform/agent-worker.md).
+**Standing:** PLANNER-BLOCKED H01 per [review 01](../READINESS-REVIEW-01.md); coordinated packet correction delivered for targeted re-review, not independently cleared; not commissioned. **Base:** main `38b4a2da9d0a47f8569a687c596c25f5e05bb1d1`; target `implementation/worker-runtime`. [Group](../README.md), [source map](../SOURCE-MAP.md#02-application-workload), [canonical application contract](../../../../../docs/technical/platform/agent-worker.md).
 
 **Outcome:** Create pure versioned app workload, strict synthetic provider/plugin and build-time bundle with exact pins; no process startup or deployment.
 
