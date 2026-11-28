@@ -1,5 +1,7 @@
 # Changes | active catalog
 
+**Storyteller and Player Experience Refoundation E3:** [PWR-E3-01–05 batch](open/storyteller-and-player-experience-refoundation/README.md); X1–X3 owner-ratified, five proposed candidates, preflight and independent readiness pending. No commission or queue change.
+
 **Worker Runtime E1:** [WR-E1-01–06 current batch](open/worker-runtime/README.md); owner-ratified defended architecture, READY (dependency-gated), review 02; H01–H04 closed. No commission, native proof or queue change.
 
 **Gameplay Knowledge Refoundation E2:** accepted and archived at `a6514c71a10b8521ab3db4f42eb3f8e7d8d56360`. [Group](archive/2026-11/other/gameplay-knowledge-refoundation/README.md) · [PWR-E2-05](archive/2026-11/other/2026-11-28--pwr-e2-05-canonical-cutover/CHANGE.md) · [Design](../designs/archive/gameplay-knowledge-refoundation/README.md).

@@ -1,6 +1,6 @@
 # E3 | Source landscape and preservation boundary
 
-**Inspected main:** `e4779d03fe11042a586f978c02cd20cb714897dd`. The recursive GitHub tree was complete (not truncated); `docs-next/` is absent. Open Designs are database-foundation, durable-execution, repository-agent-workbench and worker-runtime. The global queue is none. This is a remote committed snapshot, not a view of local branches/worktrees or dirty edits. No runtime tests ran. The exact source/heading/claim ledger and full-checkout graph capture are the next planning assignment, not delegated discovery. This landscape records source facts needed for the target, not an exhaustive incoming-edge inventory.
+**Inspected main:** `e4779d03fe11042a586f978c02cd20cb714897dd`. The recursive GitHub tree was complete (not truncated); `docs-next/` is absent. Open Designs are database-foundation, durable-execution, repository-agent-workbench and worker-runtime. The global queue is none. This is a remote committed snapshot, not a view of local branches/worktrees or dirty edits. No runtime tests ran. The [shared Change source map](../../../changes/open/storyteller-and-player-experience-refoundation/SOURCE-MAP.md) now records the exact source/heading/claim ledger and known binding edges; actual full-checkout graph capture remains pending. This landscape records source facts needed for the target, not an exhaustive incoming-edge inventory.
 
 ## Product sources and disposition
 

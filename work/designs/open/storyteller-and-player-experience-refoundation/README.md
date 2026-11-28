@@ -1,6 +1,6 @@
 # Storyteller and player experience refoundation | E3
 
-**State:** PROPOSED; owner ratification pending. **Baseline:** main `e4779d03fe11042a586f978c02cd20cb714897dd`, verified through GitHub branch and tree reads on 2026-11-29 (Europe/Vilnius). **Owner:** product owner; designer/planner and acceptance lead: ChatGPT. **Next review:** owner decision on X1–X3 at the current design checkpoint, before semantic promotion or Change preparation. No authoring, runtime, deployment or provider commission.
+**State:** X1–X3 owner-ratified 2026-11-29; five Change candidates prepared, full-checkout preflight and independent readiness pending. **Baseline:** main `e4779d03fe11042a586f978c02cd20cb714897dd`, verified through GitHub branch and tree reads on 2026-11-29 (Europe/Vilnius). **Owner:** product owner; designer/planner and acceptance lead: ChatGPT. **Next review:** SHA-bound preflight and independent packet readiness review. [Current Change group](../../../changes/open/storyteller-and-player-experience-refoundation/README.md). No authoring, runtime, deployment or provider commission.
 
 ## Outcome
 
@@ -16,9 +16,9 @@ This is an evolutionary documentation Design with a clean-slate editorial postur
 
 ## Decision boundary
 
-X1 explicitly supersedes the selected permanent literal-book constraint for the future product while preserving the bounded POC record and platform-owned interaction semantics. X2 selects a creative and experience quality bar without broadening operational capabilities. X3 selects the canonical concept partition and bounded documentation evolution. All three are proposals until explicitly ratified; no permanent owner has been edited.
+X1 explicitly supersedes the selected permanent literal-book constraint for the future product while preserving the bounded POC record and platform-owned interaction semantics. X2 selects a creative and experience quality bar without broadening operational capabilities. X3 selects the canonical concept partition and bounded documentation evolution. All three were explicitly ratified by the owner against the persisted TARGET blob `d1a374cdf60474a942eb474faf9f8baaf0181567` at main `e312d64f2e1cd7d1ebdb8986296e7cd8d406c959`. No permanent owner has been edited.
 
-After ratification, verify latest main and affected-file drift, finish the exact source/claim/heading and typed-dependency reconciliation, settle destinations, prepare the complete bounded Change group and run independent implementation-readiness review. Follow the established isolated implementation branch, independent staging lanes and serialized joins. Joint acceptance precedes archive and main integration. No additional material architecture committee for unchanged wiki machinery; assess any new material architectural choice under AGENTS.md before promoting it.
+The [shared source map](../../../changes/open/storyteller-and-player-experience-refoundation/SOURCE-MAP.md) freezes article identities, claim dispositions and heading destinations. The five Change candidates are prepared; actual full-checkout graph capture and independent readiness remain pending. Verify latest main and affected-file drift before dispatch. Follow the established isolated implementation branch, independent staging lanes and serialized joins. Joint acceptance precedes archive and main integration. No additional material architecture committee for unchanged wiki machinery; assess any new material architectural choice under AGENTS.md before promoting it.
 
 E4 technical reconstruction and E5 whole-wiki integration remain later candidates. Final visual direction, layout and component architecture, provider-authored presentation, richer authoring tools, free-intent gameplay, shared play and replay are not selected for delivery here. Do not retire the deferred player-experience engineering design merely because this documentation wave completes.
 
