@@ -6,7 +6,7 @@ import {
   isAllocatorRefusal,
   readRegistryJson,
   refusal,
-  withSlotOperationLock,
+  acquireSlotOperationLock,
 } from './dev-worktree-registry.mjs';
 import {
   isCanonicalUuid,
@@ -717,8 +717,39 @@ function reservationMatchesSession(owner, session) {
   );
 }
 
-function desiredAreZero(desired) {
-  return PARKED_APPLICATION_ROLES.every((role) => desired?.[role] === 0);
+/** The one optional Deployment (WR-E1-05); never a member of the fixed six. */
+export const OPTIONAL_AGENT_ROLE = 'agent-worker';
+
+/**
+ * Roles whose desired replicas are not the expected zero. The expected set is
+ * the original six plus the optional role exactly when the selected current
+ * durable record knows its Deployment UID. An optional resource that is
+ * present without a known record is unexpected, and a known one that is
+ * missing is lost; both are reported so no caller can release.
+ *
+ * @param {Record<string, number> | null | undefined} desired
+ * @param {{ deploymentUid?: string | null } | null | undefined} agentRecord
+ * @returns {string[]}
+ */
+export function desiredLeftoverRoles(desired, agentRecord = null) {
+  const leftover = PARKED_APPLICATION_ROLES.filter(
+    (role) => desired?.[role] !== 0,
+  );
+  const present = Object.hasOwn(desired ?? {}, OPTIONAL_AGENT_ROLE);
+  if (!agentRecord) {
+    if (present) leftover.push(OPTIONAL_AGENT_ROLE);
+  } else if (
+    agentRecord.deploymentUid === null ||
+    !present ||
+    desired[OPTIONAL_AGENT_ROLE] !== 0
+  ) {
+    leftover.push(OPTIONAL_AGENT_ROLE);
+  }
+  return leftover;
+}
+
+function desiredAreZero(desired, agentRecord = null) {
+  return desiredLeftoverRoles(desired, agentRecord).length === 0;
 }
 
 /**
@@ -735,6 +766,9 @@ function desiredAreZero(desired) {
  *   scaleRole?: (namespace: string, role: string) => void,
  *   readDesiredReplicas?: (namespace: string) => Record<string, number>,
  *   clearReservation?: (owner: object) => void,
+ *   agentWorkerRecord?: object | null,
+ *   agentWorkerReadError?: string | null,
+ *   parkAgentWorker?: (record: object) => { ok: boolean, reason?: string },
  *   activeConsumer?: string | null,
  *   processDeps: { pidAlive: (pid: number) => boolean, readStartTicks: (pid: number) => string | null },
  * }} input
@@ -751,6 +785,41 @@ export function parkSelectedEnvironment(input) {
     namespace: input.owner.namespace,
     resourceUids: input.owner.resourceUids ?? null,
     ports: input.owner.ports,
+  };
+  // The selected current durable record (read by the caller under the slot
+  // lock) is the only source of optional-role expectations; never the session
+  // or an ambient flag. undefined/null means no optional role is known.
+  const agentRecord = input.agentWorkerRecord ?? null;
+  const agentGate = (reason) => ({
+    ok: false,
+    released: false,
+    signalled: false,
+    scaled: false,
+    reason,
+    tenantIdentity,
+  });
+  if (input.agentWorkerReadError) {
+    return agentGate('agent_worker_record_unreadable');
+  }
+  if (agentRecord) {
+    try {
+      validateAgentWorkerRecord(agentRecord);
+    } catch {
+      return agentGate('agent_worker_record_invalid');
+    }
+  }
+  const runAgentPark = () => {
+    if (typeof input.parkAgentWorker !== 'function') {
+      return { ok: false, reason: 'agent_worker_park_unavailable' };
+    }
+    try {
+      const outcome = input.parkAgentWorker(agentRecord);
+      return outcome?.ok === true
+        ? { ok: true }
+        : { ok: false, reason: outcome?.reason ?? 'agent_worker_park_failed' };
+    } catch {
+      return { ok: false, reason: 'agent_worker_park_failed' };
+    }
   };
   if (!session) {
     return {
@@ -841,8 +910,13 @@ export function parkSelectedEnvironment(input) {
     session?.parked === true &&
     !assess.owned &&
     !input.owner.lease &&
-    desiredAreZero(readDesired(input.owner.namespace))
+    desiredAreZero(readDesired(input.owner.namespace), agentRecord)
   ) {
+    if (agentRecord) {
+      // Same evidence again: a known retained role must still verify.
+      const verified = runAgentPark();
+      if (!verified.ok) return agentGate(verified.reason);
+    }
     return {
       ok: true,
       idempotent: true,
@@ -1045,6 +1119,22 @@ export function parkSelectedEnvironment(input) {
       tenantIdentity,
     };
   }
+  // A session selection that does not match the selected record is stale; the
+  // writers are stopped, but nothing is mutated and nothing is released.
+  const sessionAgent = session.agentWorker;
+  if (
+    sessionAgent !== undefined &&
+    (!agentRecord || agentRecord.deploymentUid !== sessionAgent?.deploymentUid)
+  ) {
+    writeEnvironmentSession(input.sessionRoot, {
+      ...session,
+      processesStopped: signalled || session.processesStopped === true,
+      parkIncomplete: true,
+      released: false,
+      parked: false,
+    });
+    return { ...agentGate('agent_worker_session_mismatch'), signalled };
+  }
   const scaleRole = input.scaleRole ?? (() => {});
   const scaled = [];
   try {
@@ -1071,13 +1161,25 @@ export function parkSelectedEnvironment(input) {
       scaledRoles: scaled,
     };
   }
+  // The optional role is parked only here: Tilt and the forwarder are gone,
+  // the six roles are scaled, and only a known exact UID is ever mutated.
+  let agentFailure = null;
+  if (agentRecord) {
+    agentFailure =
+      agentRecord.deploymentUid === null
+        ? { ok: false, reason: 'agent_worker_unconfirmed' }
+        : runAgentPark();
+    if (agentFailure.ok) agentFailure = null;
+  }
   const desired = readDesired(input.owner.namespace);
-  if (!desiredAreZero(desired)) {
+  const leftover = desiredLeftoverRoles(desired, agentRecord);
+  if (agentFailure || leftover.length > 0) {
     writeEnvironmentSession(input.sessionRoot, {
       ...session,
       processesStopped: signalled || session.processesStopped === true,
       parkIncomplete: true,
       released: false,
+      parked: false,
       scaledRoles: scaled,
     });
     return {
@@ -1085,13 +1187,21 @@ export function parkSelectedEnvironment(input) {
       released: false,
       signalled,
       scaled: true,
-      reason: 'replicas_not_zero',
+      reason:
+        agentFailure?.reason ??
+        (!agentRecord && leftover.includes(OPTIONAL_AGENT_ROLE)
+          ? 'unexpected_optional_resource'
+          : 'replicas_not_zero'),
       tenantIdentity,
+      ...(leftover.length > 0 ? { leftoverRoles: leftover } : {}),
     };
   }
   if (input.clearReservation) input.clearReservation(input.owner);
+  // The retained optional record stays in the registry; the session selection
+  // belongs only to an active launch and is dropped on a verified park.
+  const { agentWorker: _released, ...releasedSession } = session;
   writeEnvironmentSession(input.sessionRoot, {
-    ...session,
+    ...releasedSession,
     stopped: true,
     parked: true,
     released: true,
@@ -1114,7 +1224,7 @@ export function parkSelectedEnvironment(input) {
  *
  * @param {string} registryRoot
  * @param {string} slotId
- * @param {() => T} fn
+ * @param {(handle: { slotId: string, registryRoot: string, isHeld: () => boolean, release: () => void }) => T} fn
  * @param {{ tryOnly?: boolean, lockTimeoutMs?: number }} [options]
  * @returns {T}
  * @template T
@@ -1125,13 +1235,17 @@ export function withSlotEnvironmentOperationLock(
   fn,
   options = {},
 ) {
-  return withSlotOperationLock(
-    {
-      registryRoot,
-      slotId,
-      tryOnly: options.tryOnly ?? true,
-      lockTimeoutMs: options.lockTimeoutMs ?? 0,
-    },
-    fn,
-  );
+  // The held handle is passed to fn so a durable-record update can prove it
+  // runs under this exact slot lock (never a Promise: release is synchronous).
+  const handle = acquireSlotOperationLock({
+    registryRoot,
+    slotId,
+    tryOnly: options.tryOnly ?? true,
+    lockTimeoutMs: options.lockTimeoutMs ?? 0,
+  });
+  try {
+    return fn(handle);
+  } finally {
+    handle.release();
+  }
 }

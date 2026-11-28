@@ -490,3 +490,305 @@ test('T04 handoff refusals: strict refresh failure, drifted record, capacity, wr
   assert.equal(wrong.id, 'agent-worker-retained');
   assert.equal((await handoffFixture({ lockHeld: () => false }).run()).id, 'agent-worker-lock');
 });
+
+// ---- T05: rollback, stop and durable park -----------------------------------
+import {
+  desiredLeftoverRoles,
+  environmentSessionRoot,
+  parkSelectedEnvironment,
+  readEnvironmentSession,
+  writeEnvironmentSession,
+} from '../src/domain/dev-environment-session.mjs';
+import { buildAgentParkInputs } from '../src/application/dev-agent-park.mjs';
+import { planAgentPath } from '../src/application/dev-agent-startup.mjs';
+import {
+  rollbackFailedOwnedStartup,
+  runDevEnvironmentStop,
+  scaleDevSlotWorkloads,
+} from '../src/application/dev-lifecycle.mjs';
+
+const SIX = ['game-web', 'game-api', 'game-authority', 'game-control', 'game-executor', 'game-relay'];
+
+function parkFixture({ phase = 'active', record, session = true, sessionExtra = {}, kube = {}, drainAfter = 2, patchStatus = 0, patchApplies = true } = {}) {
+  const base = mkdtempSync(join(tmpdir(), 'offscreen-park-t05-'));
+  const root = join(base, 'registry');
+  mkdirSync(root);
+  const snapshot = {
+    version: 2, nextSequence: 4,
+    environmentsById: { 'dev-1': ownerRecord(1) },
+    defaultEnvironmentByCheckout: { '/canonical/checkout-1': 'dev-1' },
+  };
+  writeRegistry(root, snapshot);
+  const lock = acquireSlotOperationLock({ registryRoot: root, slotId: 'dev-1', tryOnly: true });
+  const initial = record === undefined ? rec(phase) : record;
+  if (initial) compareAndWriteAgentWorker({ registryRoot: root, slotId: 'dev-1', slotLock: lock, expected: null, next: initial.phase === 'prepare-pending' || initial.deploymentUid === null && initial.phase === 'create-pending' ? rec('prepare-pending') : rec('prepare-pending') });
+  // Drive the record to the requested initial state through legal steps.
+  if (initial) {
+    const path = { 'prepare-pending': [], 'create-pending': ['create-pending'], 'activation-pending': ['create-pending', 'activation-pending'], active: ['create-pending', 'activation-pending', 'active'], parked: ['create-pending', 'activation-pending', 'park-incomplete', 'parked'], 'park-incomplete': ['create-pending', 'activation-pending', 'park-incomplete'] }[initial.phase];
+    let cur = rec('prepare-pending');
+    for (const p of path) {
+      const next = rec(p);
+      compareAndWriteAgentWorker({ registryRoot: root, slotId: 'dev-1', slotLock: lock, expected: cur, next });
+      cur = next;
+    }
+  }
+  const owner = readExistingRegistryV2(root).environmentsById['dev-1'];
+  const sessions = environmentSessionRoot(root);
+  if (session) {
+    writeEnvironmentSession(sessions, {
+      slotId: 'dev-1', namespace: owner.namespace, checkoutPath: owner.worktreePath, gamePort: owner.ports.game, tiltPort: owner.ports.tilt,
+      pid: 40, processStartTicks: '100', forwardPid: 41, forwardStartTicks: '100', consumerId: 'c',
+      ...(initial && ['active', 'activation-pending'].includes(initial.phase) ? { agentWorker: { binding: binding(), deploymentUid: DEP_UID, desiredReplicas: 1, generation: 1, memoryProfile: 'lean' } } : {}),
+      ...sessionExtra,
+    });
+  }
+  const log = [];
+  const k = { uid: DEP_UID, rv: '77', replicas: initial?.phase === 'parked' ? 0 : 1, pods: initial?.phase === 'parked' ? 0 : 1, observes: 0, exists: true, nsUid: NS_UID, ...kube };
+  let clock = 0;
+  const running = new Set([40, 41]);
+  const readRec = () => readAgentWorkerRecord(root, 'dev-1');
+  const agentPark = {
+    readNamespaceUid: () => k.nsUid,
+    observe: () => {
+      k.observes += 1;
+      if (k.replicas === 0 && k.pods > 0 && k.observes > drainAfter + (k.patchedAt ?? 0)) k.pods = drainAfter < 0 ? k.pods : 0;
+      return {
+        ok: true,
+        deployment: k.exists ? { metadata: { name: 'agent-worker', uid: k.uid, namespace: owner.namespace, resourceVersion: k.rv, labels: { 'offscreen.dev/slot': 'dev-1' } }, spec: { replicas: k.replicas } } : null,
+        pods: Array.from({ length: k.pods }, (_, i) => ({ metadata: { uid: `p${i}` } })),
+      };
+    },
+    patchReplicasZero: (_ns, ops) => {
+      log.push({ patch: ops, phaseAtPatch: readRec()?.phase, signalsBefore: log.filter((e) => e.signal).length });
+      if (patchApplies) { k.replicas = 0; k.patchedAt = k.observes; }
+      return { status: patchStatus };
+    },
+    sleep: (ms) => { clock += ms; log.push('sleep'); },
+    now: () => clock,
+  };
+  const park = (extra = {}) => parkSelectedEnvironment({
+    owner,
+    sessionRoot: sessions,
+    processDeps: { pidAlive: (pid) => running.has(pid), readStartTicks: () => '100' },
+    signal: (pid) => { log.push({ signal: pid }); running.delete(pid); },
+    scaleRole: (_ns, role) => log.push({ scale: role }),
+    readDesiredReplicas: () => ({ ...Object.fromEntries(SIX.map((r) => [r, 0])), ...(k.exists ? { 'agent-worker': k.replicas } : {}) }),
+    ...buildAgentParkInputs({ registryRoot: root, owner, slotLock: lock, deps: { agentPark } }),
+    ...extra,
+  });
+  return {
+    root, lock, owner, sessions, log, k, park, running, agentPark, readRec,
+    session: () => readEnvironmentSession(sessions, 'dev-1'),
+    cleanup: () => { lock.release(); rmSync(base, { recursive: true, force: true }); },
+  };
+}
+const patches = (f) => f.log.filter((e) => e.patch);
+
+test('T05 normal park: writers first, guarded UID/resourceVersion zero, quiescence, then parked with record retained', () => {
+  const f = parkFixture();
+  try {
+    const r = f.park();
+    assert.equal(r.released, true);
+    assert.equal(r.reason, 'parked');
+    const [p] = patches(f);
+    assert.deepEqual(p.patch, [
+      { op: 'test', path: '/metadata/uid', value: DEP_UID },
+      { op: 'test', path: '/metadata/resourceVersion', value: '77' },
+      { op: 'replace', path: '/spec/replicas', value: 0 },
+    ]);
+    assert.equal(p.signalsBefore, 2); // Tilt and forwarder stopped before any mutation
+    assert.equal(p.phaseAtPatch, 'park-incomplete'); // journaled before the patch
+    assert.ok(f.log.includes('sleep')); // old Pod was terminating: quiescence waited
+    const after = f.readRec();
+    assert.equal(after.phase, 'parked');
+    assert.equal(after.desiredReplicas, 0);
+    assert.equal(after.deploymentUid, DEP_UID);
+    assert.deepEqual(after.binding, binding());
+    assert.equal(after.manifestSha256, 'f'.repeat(64));
+    assert.equal(Object.hasOwn(f.session(), 'agentWorker'), false);
+    // Repeated park: idempotent, no signal, no patch, record bytes unchanged.
+    const before = readFileSync(registryFilePath(f.root), 'utf8');
+    const n = f.log.length;
+    const again = f.park();
+    assert.equal(again.reason, 'already_parked');
+    assert.equal(f.log.slice(n).filter((e) => e.patch || e.signal || e.scale).length, 0);
+    assert.equal(readFileSync(registryFilePath(f.root), 'utf8'), before);
+    // Default after park never activates: retained, zero, no manual scale route.
+    const planned = planAgentPath(null, { agentWorker: f.readRec() });
+    assert.equal(planned.mode, 'default-retained');
+    assert.deepEqual(desiredLeftoverRoles({ ...Object.fromEntries(SIX.map((x) => [x, 0])), 'agent-worker': 0 }, f.readRec()), []);
+    assert.throws(() => scaleDevSlotWorkloads('offscreen-dev-1', () => ({ status: 0 }), ['agent-worker']), /unknown workloads/);
+  } finally { f.cleanup(); }
+});
+
+test('T05 foreign UID replacement: no patch, record kept, never released', () => {
+  const f = parkFixture({ kube: { uid: '99999999-9999-4999-8999-999999999999' } });
+  try {
+    const r = f.park();
+    assert.equal(r.released, false);
+    assert.equal(r.reason, 'agent_worker_uid_mismatch');
+    assert.equal(patches(f).length, 0);
+    assert.equal(f.readRec().phase, 'active');
+    assert.equal(f.session().parkIncomplete, true);
+    const wrongNs = parkFixture({ kube: { nsUid: '99999999-9999-4999-8999-999999999999' } });
+    try { assert.equal(wrongNs.park().reason, 'agent_worker_namespace_mismatch'); assert.equal(patches(wrongNs).length, 0); } finally { wrongNs.cleanup(); }
+    const lost = parkFixture({ kube: { exists: false } });
+    try { const x = lost.park(); assert.equal(x.released, false); assert.equal(patches(lost).length, 0); } finally { lost.cleanup(); }
+  } finally { f.cleanup(); }
+});
+
+test('T05 scale failure: one attempt, incomplete fence retained, no release; zero readback after uncertain patch proceeds', () => {
+  const f = parkFixture({ patchStatus: 1, patchApplies: false });
+  try {
+    const r = f.park();
+    assert.equal(r.released, false);
+    assert.equal(r.reason, 'agent_worker_scale_failed');
+    assert.equal(patches(f).length, 1);
+    assert.equal(f.readRec().phase, 'park-incomplete');
+    assert.equal(f.session().parkIncomplete, true);
+  } finally { f.cleanup(); }
+  const g = parkFixture({ patchStatus: 1, patchApplies: true });
+  try {
+    const r = g.park();
+    assert.equal(patches(g).length, 1);
+    assert.equal(r.released, true); // readback proved the exact UID at zero and quiescent
+    assert.equal(g.readRec().phase, 'parked');
+  } finally { g.cleanup(); }
+});
+
+test('T05 stale process, missing session and stale session selection mutate nothing', () => {
+  const f = parkFixture();
+  try {
+    const r = f.park({ processDeps: { pidAlive: () => true, readStartTicks: () => '999' } });
+    assert.equal(r.released, false);
+    assert.equal(patches(f).length, 0);
+    assert.equal(f.log.filter((e) => e.scale).length, 0);
+  } finally { f.cleanup(); }
+  const m = parkFixture({ session: false });
+  try {
+    const r = m.park();
+    assert.equal(r.reason, 'missing_session');
+    assert.equal(r.released, false);
+    assert.equal(patches(m).length, 0);
+    assert.equal(m.readRec().phase, 'active');
+  } finally { m.cleanup(); }
+  const s = parkFixture({ sessionExtra: { agentWorker: { binding: binding(), deploymentUid: ATTEMPT, desiredReplicas: 1, generation: 1, memoryProfile: 'lean' } } });
+  try {
+    const r = s.park();
+    assert.equal(r.reason, 'agent_worker_session_mismatch');
+    assert.equal(patches(s).length, 0);
+    assert.equal(s.log.filter((e) => e.scale).length, 0);
+    assert.equal(s.readRec().phase, 'active');
+  } finally { s.cleanup(); }
+});
+
+test('T05 unknown create keeps the fence: no optional mutation, no release, record unchanged', () => {
+  for (const phase of ['create-pending', 'prepare-pending']) {
+    const f = parkFixture({ record: rec(phase), kube: { replicas: 0, pods: 0 } });
+    try {
+      const before = JSON.stringify(f.readRec());
+      const r = f.park();
+      assert.equal(r.released, false);
+      assert.equal(r.reason, 'agent_worker_unconfirmed');
+      assert.equal(patches(f).length, 0);
+      assert.equal(JSON.stringify(f.readRec()), before);
+      assert.equal(f.log.filter((e) => e.scale).length, 6); // known legacy cleanup only
+    } finally { f.cleanup(); }
+  }
+});
+
+test('T05 nonzero or live pod: bounded quiescence refuses, parked drift never rewritten', () => {
+  const f = parkFixture({ drainAfter: -1 });
+  try {
+    const r = f.park();
+    assert.equal(r.released, false);
+    assert.equal(r.reason, 'agent_worker_not_quiescent');
+    assert.ok(f.log.filter((e) => e === 'sleep').length >= 59);
+    assert.equal(f.readRec().phase, 'park-incomplete');
+  } finally { f.cleanup(); }
+  const live = parkFixture({ phase: 'parked', kube: { replicas: 0, pods: 1 }, drainAfter: -1, sessionExtra: { parked: true } });
+  try {
+    const r = live.park();
+    assert.equal(r.released, false);
+    assert.equal(live.readRec().phase, 'parked');
+  } finally { live.cleanup(); }
+  const nonzero = parkFixture({ phase: 'parked', kube: { replicas: 1, pods: 1 }, sessionExtra: { parked: true } });
+  try {
+    const r = nonzero.park();
+    assert.equal(r.released, false);
+    assert.equal(patches(nonzero).length, 0);
+    assert.equal(nonzero.readRec().phase, 'parked');
+  } finally { nonzero.cleanup(); }
+});
+
+test('T05 legacy path refuses an unexpected optional resource and unreadable records', () => {
+  const f = parkFixture({ record: null });
+  try {
+    const r = f.park({ readDesiredReplicas: () => ({ ...Object.fromEntries(SIX.map((x) => [x, 0])), 'agent-worker': 0 }) });
+    assert.equal(r.released, false);
+    assert.equal(r.reason, 'unexpected_optional_resource');
+    assert.equal(patches(f).length, 0);
+    assert.deepEqual(desiredLeftoverRoles(Object.fromEntries(SIX.map((x) => [x, 0])), rec('parked')), ['agent-worker']);
+    const bad = f.park({ agentWorkerReadError: 'agent_worker_record_unreadable' });
+    assert.equal(bad.reason, 'agent_worker_record_unreadable');
+  } finally { f.cleanup(); }
+});
+
+test('T05 rollback uses the selected current record: missing session, parked retained, active parks', () => {
+  const logs = [];
+  const base = (f, extra = {}) => ({
+    worktree: mkdtempSync(join(tmpdir(), 'offscreen-wt-')), owner: f.owner, registryRoot: f.root, reason: 'test',
+    signal: () => {}, pidAlive: () => false, readStartTicks: () => '100', scaleRole: () => {}, ownedProcessPoll: () => {},
+    readDesiredReplicas: () => ({ ...Object.fromEntries(SIX.map((x) => [x, 0])), 'agent-worker': f.k.replicas }),
+    log: (l) => logs.push(l), slotLock: f.lock, agentPark: f.agentPark, ...extra,
+  });
+  const noSession = parkFixture({ session: false });
+  try {
+    const r = rollbackFailedOwnedStartup(base(noSession));
+    assert.equal(r.ok, false);
+    assert.equal(r.id, 'rollback-incomplete');
+    assert.equal(patches(noSession).length, 0);
+    assert.equal(noSession.readRec().phase, 'active');
+  } finally { noSession.cleanup(); }
+  const parked = parkFixture({ phase: 'parked', session: false, kube: { replicas: 0, pods: 0 } });
+  try {
+    const r = rollbackFailedOwnedStartup(base(parked));
+    assert.equal(r.ok, true);
+    assert.equal(patches(parked).length, 0);
+    assert.equal(parked.readRec().phase, 'parked');
+  } finally { parked.cleanup(); }
+  const act = parkFixture({ phase: 'activation-pending' });
+  try {
+    const r = rollbackFailedOwnedStartup(base(act));
+    assert.equal(r.ok, true);
+    assert.equal(act.readRec().phase, 'parked');
+    assert.equal(patches(act).length, 1);
+  } finally { act.cleanup(); }
+  const unknown = parkFixture({ record: rec('create-pending') });
+  try {
+    const r = rollbackFailedOwnedStartup(base(unknown));
+    assert.equal(r.ok, false);
+    assert.equal(patches(unknown).length, 0);
+    assert.equal(unknown.readRec().phase, 'create-pending');
+  } finally { unknown.cleanup(); }
+});
+
+test('T05 stop path parks under the slot lock handle and refuses unconfirmed custody', async () => {
+  for (const [phase, code] of [['active', 0], ['create-pending', 1]]) {
+    const f = parkFixture({ phase });
+    f.lock.release();
+    const errors = [];
+    let exitCode = null;
+    const base = join(f.root, '..');
+    try {
+      await runDevEnvironmentStop({ record: f.owner }, {
+        registryRoot: f.root, signal: (pid) => { f.running.delete(pid); }, pidAlive: (pid) => f.running.has(pid), readStartTicks: () => '100',
+        scaleRole: () => {}, ownedProcessPoll: () => {}, portOccupied: () => false,
+        readDesiredReplicas: () => ({ ...Object.fromEntries(SIX.map((x) => [x, 0])), 'agent-worker': f.k.replicas }),
+        agentPark: f.agentPark, logError: (m) => errors.push(m), exit: (c) => { exitCode ??= c; },
+      });
+      assert.equal(exitCode, code, errors.join('|'));
+      assert.equal(f.readRec().phase, code === 0 ? 'parked' : 'create-pending');
+    } finally { rmSync(base, { recursive: true, force: true }); }
+  }
+});
