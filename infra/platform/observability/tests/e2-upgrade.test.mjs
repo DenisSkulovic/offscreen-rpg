@@ -199,16 +199,16 @@ test('preservation allows P/G roll and new objects but refuses identity loss', (
   assert.equal(projectE2Preservation({ namespace: { uid: 'u' }, objects: {} }), null);
 });
 
-test('marker adapter: pre-intent opens loopback diagnostic plus query forwards only', async () => {
+test('marker adapter: pre-intent opens loopback query forwards only', async () => {
   const f = await fixture();
   const calls = [];
   const forwards = await openE2UpgradeMarkerForwards(identity, f.custody, {
     ...adapterOptions(calls),
     stateRoot: f.stateRoot,
   });
-  assert.deepEqual(Object.keys(forwards.ports).sort(), ['diagnosticHttp', 'loki', 'prometheus', 'tempo']);
+  assert.deepEqual(Object.keys(forwards.ports).sort(), ['loki', 'prometheus', 'tempo']);
   assert.ok(calls.every((call) => call.args.includes('127.0.0.1')));
-  assert.ok(calls.some((call) => call.args.at(-1) === ':4318'));
+  assert.ok(calls.every((call) => !call.args.at(-1).endsWith(':4318')));
   assert.ok(calls.every((call) => call.options.fds[0] === f.custody.fd));
   await forwards.close();
   f.done();
@@ -232,6 +232,16 @@ test('marker adapter refuses unauthorized, nonexclusive, wrong predecessor and c
   }
   assert.equal(calls.length, 0);
   f.done();
+});
+
+test('pre-intent custody is live, context-bound and clear', async () => {
+  const f = await fixture();
+  assert.equal(f.custody.assertPreIntentClear(devKind.contextName), true);
+  assert.throws(() => f.custody.assertPreIntentClear('kind-offscreen-release'), /not clear/);
+  f.custody.begin(e2Begin({ run: 'r' }));
+  assert.throws(() => f.custody.assertPreIntentClear(devKind.contextName), /not clear/);
+  f.done();
+  assert.throws(() => f.custody.assertPreIntentClear(devKind.contextName), /closed/);
 });
 
 test('public openForwards still refuses diagnostic for exclusive mode and recursion is refused', async () => {
@@ -312,14 +322,16 @@ test('marker probe runs under the inherited lock fd and keeps only sanitized evi
   const result = await runMarkerProbe({
     custody: f.custody,
     stage: 'pre-intent',
-    ports: { diagnosticHttp: 4000, prometheus: 19090, loki: 13100, tempo: 13200 },
-    startChild: probeChild(seen, 'OTLP accepted traces\nPASS trace\nPASS log\nPASS metric\nSIGNAL PASS\n'),
+    ports: { prometheus: 19090, loki: 13100, tempo: 13200 },
+    submitMarker: async () => ({ ok: true, markerIds: parseIdentityBytes(IDENTITY_TEXT) }),
+    startChild: probeChild(seen, 'PASS trace\nPASS log\nPASS metric\nQUERY PASS\n'),
   });
   assert.equal(result.ok, true);
+  assert.equal(result.receipt.stage, 'pre-intent');
   assert.deepEqual(seen.options.fds, [f.custody.fd]);
-  assert.equal(seen.args.length, 6);
+  assert.equal(seen.args.length, 7);
   assert.equal(seen.args[0], SIGNAL_PROBE_PATH);
-  assert.equal(seen.args[2], 'http://127.0.0.1:4000');
+  assert.equal(seen.args[2], 'http://127.0.0.1:1');
   assert.equal(result.receipt.markerIds.now, NOW);
   assert.deepEqual(Object.keys(result.receipt).sort(), ['markerIds', 'positives', 'stage']);
   assert.ok(!JSON.stringify(result).includes('payload-body'));
@@ -332,7 +344,8 @@ test('marker probe: missing positive after POST fences; replay is query-only', a
   const pre = await runMarkerProbe({
     custody: f.custody,
     stage: 'pre-intent',
-    ports: { diagnosticHttp: 4000, prometheus: 1, loki: 2, tempo: 3 },
+    ports: { prometheus: 1, loki: 2, tempo: 3 },
+    submitMarker: async () => ({ ok: true, markerIds: parseIdentityBytes(IDENTITY_TEXT) }),
     startChild: probeChild({}, 'PASS trace\nPASS log\n', false),
   });
   assert.equal(pre.ok, false);
@@ -519,7 +532,7 @@ async function e2Harness(opt = {}) {
       trace.push(`forwards:${o.stage}`);
       assert.equal(custody.mode, 'exclusive');
       assert.equal(o.authorized, true);
-      return { ports: { prometheus: 1, loki: 2, tempo: 3, diagnosticHttp: 4 }, close: async () => ({ ok: opt.closeOk?.(o.stage) ?? true }) };
+      return { ports: { prometheus: 1, loki: 2, tempo: 3 }, close: async () => ({ ok: opt.closeOk?.(o.stage) ?? true }) };
     },
     runMarkerProbe: async (input) => {
       trace.push(`marker:${input.stage}`);

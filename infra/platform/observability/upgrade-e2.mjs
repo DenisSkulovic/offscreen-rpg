@@ -328,13 +328,19 @@ export async function runE2Upgrade(deps = {}) {
         custody,
         stage: 'pre-intent',
         ports,
+        clusterIdentity: identity,
+        verifyIdentity: markerDeps.verifyIdentity,
         startChild: deps.startChild,
         now: deps.now,
         signal: deps.signal,
       }),
     ).catch(() => null);
     if (!marker?.ok || marker.receipt == null) {
-      return receipt('marker-failed');
+      return receipt('marker-failed', {
+        detail: typeof marker?.reasonCode === 'string' && /^[a-z0-9-]{1,80}$/.test(marker.reasonCode)
+          ? marker.reasonCode : 'marker-forward-or-probe-failed',
+        ...(marker?.receipt ? { markerReceipt: marker.receipt } : {}),
+      });
     }
     const identityBytes = marker.receipt.markerIds;
     // Last gate before the first pending write: identity, trust binding
@@ -512,6 +518,7 @@ export async function runE2Upgrade(deps = {}) {
       mutation: 'confirmed',
       phase: 'final-verification',
       lastProven: 'cleared',
+      markerReceipt: marker.receipt,
     });
   } catch (error) {
     const reasonCode =

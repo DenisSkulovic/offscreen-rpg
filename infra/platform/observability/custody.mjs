@@ -1885,6 +1885,16 @@ function createHandle(input) {
   }
 
   Object.assign(handle, {
+    // A pre-intent marker is a bounded synthetic write, not permission to
+    // establish or replace a pending record. Bind it to this live handle.
+    assertPreIntentClear(contextName) {
+      requireMutable();
+      if (contextName !== input.contextName || ownedRecord != null ||
+          (activeChild && !activeSettled) || inspectPending(input.pendingPath, input.contextName).pending) {
+        throw new Error('refused: pre-intent custody is not clear');
+      }
+      return true;
+    },
     assertOwnPending() {
       requireMutable();
       if (

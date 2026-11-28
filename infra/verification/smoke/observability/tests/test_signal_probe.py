@@ -79,6 +79,22 @@ class SignalProbeNegativeTests(unittest.TestCase):
         self.assertTrue(trace)
 
 
+class SignalProbeExactMetricTest(unittest.TestCase):
+    def test_native_epoch_millisecond_and_discriminating_negatives(self):
+        run = "afc973303f69a693"
+        now = 1795902751877000000
+        def payload(timestamp, value="7", identity=run):
+            return {"data": {"resultType": "matrix", "result": [
+                {"metric": {"probe_run": identity}, "values": [[timestamp, value]]}
+            ]}}
+        self.assertTrue(probe.metrics_check(payload(1795902751.877), run, now))
+        self.assertTrue(probe.metrics_check(payload(1795902751.877), run, now + 999999))
+        self.assertFalse(probe.metrics_check(payload(1795902751.876), run, now))
+        self.assertFalse(probe.metrics_check(payload(1795902751.878), run, now))
+        self.assertFalse(probe.metrics_check(payload(1795902751.877, "8"), run, now))
+        self.assertFalse(probe.metrics_check(payload(1795902751.877, identity="other"), run, now))
+
+
 class SignalProbeQueryErrorTest(unittest.TestCase):
     def test_positive_query_records_error_without_pass(self) -> None:
         clock = FakeClock()
