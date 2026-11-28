@@ -1,6 +1,6 @@
 # Open Changes | current sprint / execution horizon
 
-**Database Foundation E1:** [DBF-E1-01–04 runtime/lifecycle batch](database-foundation/README.md); all four constructed and archived on `implementation/database-foundation`; joint source rebuild passed; main integration and native/joint acceptance pending. Migration recovery and release authority/capacity remain separately evidence-gated. No live authorization or queue change.
+**Database Foundation E1:** [DBF-E1-01–04 runtime/lifecycle batch](database-foundation/README.md); all four constructed and archived on `implementation/database-foundation`; joint source rebuild and bounded native PostgreSQL component proof passed at `746115b614e017df76490c5bfe47fbf5a4c0e118`; main integration and wider joint acceptance pending. Migration recovery and release authority/capacity remain separately evidence-gated. No live authorization or queue change.
 
 **Product and Wiki Refoundation E1** is archived: [dossier](../../designs/archive/product-and-wiki-refoundation/README.md) and [retired register](../../designs/archive/product-and-wiki-refoundation/implementation-record/README.md). Editorial and scoped navigation acceptance PASS (documentation only). Existing [Durable Execution](durable-execution/README.md) and [Observability](observability-infrastructure-visibility/README.md) groups retain their actual registers. Native platform foundation Changes remain archived; residual qualification and cutover gates stay with permanent owners. No queue change or new commission.
 
