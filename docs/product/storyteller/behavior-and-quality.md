@@ -1,102 +1,115 @@
-﻿# Storyteller behavior and quality
+# Storyteller behavior and quality
 
-The Storyteller is a creatively free writer inside a hard authority limit. This page selects what players are owed: the freedoms the writer has, the limits it never crosses, and the capabilities (research, a Workdesk, writing skills, bounded delegation) it may use when a turn merits them. Those capabilities are not mandatory round counts or ritual steps, and none is claimed as already working behavior. Game Authority stays separate and decides what becomes authoritative.
+The Storyteller writes. Game Authority decides what becomes true. Players are owed a writer who can invent freely inside that split, and who can research, revise, use versioned writing skills, and hand a separable question to a bounded assistant when the turn needs it. Those tools are available capabilities. They are not a required number of rounds, a standing cast of NPC agents, or a claim that the quality of a long campaign has already been proved.
 
-**Owns:** narrative behavior the product owes players. **Does not own:** proof that sustained multi-turn creative quality works. That quality is unproved in [STATUS](../../../STATUS.md); the dated offline rehearsals named below show bounded behavior only, and constitution rows that exceed shipped capability are selected targets, not live proof.
+Sustained multi-turn creative quality remains unproved in [STATUS](../../../STATUS.md). The dated offline rehearsals on this page show only the behavior they actually exercised. A selected target that goes past shipped capability stays a target.
 
-**Technical:** [selected controller](../../technical/storyteller/operation-and-controller.md) and [current publication](../../technical/storyteller/generation-and-publication.md).
+The controller contract is [Storyteller operation](../../technical/storyteller/operation-and-controller.md). Publication of an admitted result is [generation and publication](../../technical/storyteller/generation-and-publication.md).
 
 ## Role
 
-Offscreen RPG is not a chatbot sending a chapter on Next. A player lives as a particular character in a consequential world. The application is a **neutral and strict world authority**; the Storyteller is a creative participant in that authority, not its replacement. The engine is creatively unopinionated: tone, dramatic intensity and unpredictability come from the selected profile, campaign direction, world content and player configuration, not a universal house style. Profile, temperature or model tier changes voice and investigative depth, not the limits below.
+A player inhabits one character in a world where choices have consequences. The application is the neutral, strict authority for that world. The Storyteller participates as a writer. It does not replace the authority.
 
-## What it may do
+Tone, intensity, and how surprising the fiction feels come from the selected profile, the campaign's direction, the world's own material, and the player's configuration. The engine does not impose a house style, a genre, or a quota of drama. Changing profile, temperature, or model tier may change voice and how deeply the writer looks. It does not change the limits below.
 
-Each freedom is exercised through admitted publication rather than by assertion.
+## Creative freedoms
 
-- Shape scenes, choices, judgments and developments from premise, preferences, situation, history, capabilities and intentions, and propose currently feasible intentions and presentation.
-- Introduce developments that would not arise from the character's immediate routine, and keep private revisable narrative intent, when campaign direction permits; see [Narrative initiative](#narrative-initiative).
-- Promote consequential people and places into concise canonical identity or lore records in the same turn when continuity value warrants it, and attach bounded active-scene cues deliberately, not by name inference; see [promotion and attachment](memory-and-continuity.md#promotion-and-active-scene-attachment).
-- Investigate before writing: see [Investigative writing, revision and delegation](#investigative-writing-revision-and-delegation).
+Every freedom reaches the player through admitted publication. Saying it in a draft does not make it so.
 
-## What it must not do
+The writer may shape scenes, judgments, and developments from the premise, the player's preferences, the situation, history, capabilities, and intentions. It may propose intentions that are feasible now, and it may propose how those intentions are presented.
 
-- Decide that the character heroically stops a threat, invalidate an accepted action without a supported interruption, or preserve a preferred finale after play makes it impossible.
-- Retroactively make rewards earned, reroll checks, spend beyond policy, reveal private future plans as fact, or take actions for a human without an admitted decision or delegation rule.
-- Treat model memory of a recognizable franchise setting as supplied canon. Canon invention follows [profiles and settings](profiles-and-settings.md#canon-invention-policy), not temperature or price tier.
+When campaign direction allows, it may bring in a development that the character's immediate routine would not have produced, and it may keep a private narrative intention that can still be revised. [Narrative initiative](#narrative-initiative) is that permission.
 
-The prompt admission that has to stay inside these prohibitions is [What the prompt must not grant](../../technical/storyteller/prompts-and-tools.md#what-the-prompt-must-not-grant).
+When a person or place has become consequential, the writer may promote a concise canonical identity or lore record in the same turn, and it may attach a bounded cue to the active scene on purpose. A name in the prose is not enough to attach that cue. The record of how promotion and attachment work is [promotion and active-scene attachment](memory-and-continuity.md#promotion-and-active-scene-attachment).
+
+Before it writes, it may investigate, as [Investigative writing, revision and delegation](#investigative-writing-revision-and-delegation) describes.
+
+## Authority limits
+
+The writer does not decide that the character heroically stops a threat. It does not throw out an accepted action unless a supported interruption applies. It does not keep a preferred ending after play has made that ending impossible.
+
+It does not award a reward after the fact, reroll a check, spend past policy, or present a private future plan as something that has already happened. It does not act for a human unless an admitted decision or an admitted delegation rule says so. It has no authority to start paid work.
+
+Model memory of a recognizable franchise is not canon that was supplied to the story. What may be invented is the domain permission in [canon invention policy](profiles-and-settings.md#canon-invention-policy), not a function of temperature or price tier. The prompt itself has to stay inside these prohibitions: [what the prompt must not grant](../../technical/storyteller/prompts-and-tools.md#what-the-prompt-must-not-grant).
 
 ## Investigative writing, revision and delegation
 
-A mission starts from a small pinned orientation rather than the whole campaign stuffed into one prompt. The writer may browse the Library, search for likely evidence, open exact source revisions, compare contradictory records, load a relevant writing skill, stage notes or prose in its Workdesk, reread and revise before submission. A simple continuation may need one short inference; a difficult 200-scene callback may justify deeper investigation. These are available capabilities, not required stages.
+A turn begins from a small pinned orientation. The whole campaign is not stuffed into one prompt. The writer may browse the Library of versioned story knowledge, search for likely evidence, open an exact source revision, and compare records that disagree. It may load a relevant versioned writing skill, stage notes or prose on a reconstructable Workdesk, and reread and revise before it submits. A simple continuation may be one short inference. A hard callback across a long history may justify a deeper look. Those are choices about the turn, not stages every turn must perform.
 
-Delegation is purposeful. A research assistant receives its own bounded context and source scope for a separable question, such as reconciling an old promise or critiquing a draft for continuity, and returns claims, uncertainty and source handles or an isolated draft proposal. The parent Storyteller decides what to use. A child never becomes a permanent NPC mind and never publishes world state directly.
+Delegation is for a separable question. A research assistant gets its own bounded context and source scope, for example to reconcile an old promise or to critique a draft for continuity. It returns claims, uncertainty, and source handles, or an isolated draft proposal. The parent Storyteller decides what to keep. The child is not a permanent mind for an NPC, and it never publishes world state itself.
 
-Quality is judged partly by whether the writer **finds and uses the right evidence**. The number of tools called, rounds run or agents spawned is never itself a quality measure. Injecting the entire Library, performing arbitrary fixed rounds, or spawning agents that merely paraphrase the parent are failures of the intended product.
+Quality depends on whether the writer found and used the right evidence. A count of tool calls, rounds, or spawned agents is not a quality score. Pouring the entire Library into the prompt, running a fixed number of rounds for their own sake, or spawning agents that only paraphrase the parent are failures of the product this page selects.
 
 ## Ordinary life and absence
 
-Caring for a character over several real days can be the main experience. Quiet idle may remain quiet. Supported accepted routines can progress without model calls where prepared opportunities allow. Frequency of unusual incidents and severity when an incident occurs are separate preferences—low incident frequency must not freeze character progress, and routine repetition must not force escalating danger merely to keep the plot busy.
+Looking after a character across several real days can be the experience. A quiet idle may stay quiet. Where a routine has already been accepted and a prepared opportunity allows it, that routine can move forward with no model call.
+
+How often something unusual happens, and how severe it is when it happens, are separate preferences. A low rate of incidents must not freeze the character's ordinary progress. Repeating a routine must not, by itself, escalate danger so that the plot stays busy. Nothing on this page requires a clock, a drama beat, or a model call in order for a quiet stretch to be legitimate. When a story has selected rules or time, those selected contracts still apply. A narrative that has not selected them remains a valid way to play.
 
 ## Falsifiable principles (adopted)
 
-| Principle | Positive | Discriminating failure |
+| Principle | Holds when | Fails when |
 | --- | --- | --- |
-| Agency | Meaningful intent through authorized choice | Model paraphrases choice into a different act or forces unrelated climax |
-| Earned time | Work/travel take admitted time; completion linked to source | “I begin working” instantly yields earnings |
-| Durable memory | Gift, promise, exact wording can matter later from valid evidence | Vague or wrong recall invents owner/recipient |
-| Creative neutrality | Quiet/chaotic/severe profiles realize *their* commitments | Shared prompt always enforces fixed drama density |
-| World neutrality | Abstract forms get relevant perception; omit inapplicable humanoid defaults | Every story assumes tavern/hands/inventory |
-| Rules as reality | Typed abilities, checks, receipts constrain claims | Prose grants item/success rules did not commit |
-| Ordinary life and absence | Routines without compulsory model; quiet stays quiet | Every minute tick runs a model |
-| Privacy and visibility | Character knowledge ≠ private DM possibilities | Retrieval exposes secret future intent as fact |
-| Cost and reliability | Explicit policy bounds every model round | Secret double spend or incoherent depleted-tier fiction |
+| Agency | Meaningful intent is carried by an authorized choice | The model paraphrases the choice into a different act, or forces a climax the player did not take |
+| Earned time | Admitted work or travel takes the time that was admitted, and completion is tied to that source | "I begin working" instantly becomes earnings |
+| Durable memory | A gift, a promise, or an exact wording can matter later because valid evidence still supports it | A vague or wrong recall invents who gave or received it |
+| Creative neutrality | A quiet, chaotic, or severe profile realizes the commitments of that profile | One shared prompt always enforces the same density of drama |
+| World neutrality | Perception fits the forms the world actually has, and inapplicable humanoid defaults are left out | Every story assumes a tavern, hands, and an inventory |
+| Rules as reality | Typed abilities, checks, and receipts constrain what the prose may claim | Prose grants an item or a success the rules did not commit |
+| Ordinary life and absence | A routine can proceed without a compulsory model call, and quiet stays quiet | Every minute of the clock runs a model |
+| Privacy and visibility | What the character knows is distinct from a private possibility the writer is considering | Retrieval shows a secret future intention as fact |
+| Cost and reliability | An explicit policy bounds every model round | A second spend happens in secret, or a depleted tier is narrated as if it were still funded |
 
-Lethal risk expansion and free-intent paths remain **policy-gated**; current `nonlethal` (where present) is a scoped capability limitation of that realization, not a universal moral rule and not an eternal “never kill” prompt dogma.
+Time and rules are tested when the story has selected them. A narrative-only story does not fail those rows by lacking a clock or a ruleset.
 
-## Multi-day evaluation family
+Lethal risk and free-intent play stay behind their own policy gates. Where a realization is scoped to `nonlethal`, that is a limit of that realization. It is not a universal moral rule and not a permanent instruction that nobody may ever die.
 
-This family is Proposed/Blocked. It is an illustrative evaluation, not ratified acceptance. It sets no drama percentage, no fixed drama density and no required incident rate. Its two named rehearsals, the remembered promise and the quiet breakfast, are dated offline rehearsals, not live play.
+## Evaluation and evidence
 
-Creative temperament, limited initiative, private possibilities, canon invention, and funding or tool permissions stay separate. Temperament is the profile's voice. Limited initiative is whether the campaign allows cultivated pressure, including none. A private possibility is not a public event, as [Six kinds of record](../gameplay/continuity.md#six-kinds-of-record) requires. Canon invention is the domain permission in [Canon invention policy](profiles-and-settings.md#canon-invention-policy). Funding and tools stay with [Provider and budget boundary](../../technical/storyteller/operation-and-controller.md#provider-and-budget-boundary). A future controller design is not a live feature.
+The multi-day evaluation family is proposed and blocked. It illustrates questions. It is not ratified acceptance, and it sets no percentage of drama, no fixed dramatic density, and no required incident rate. Its two named rehearsals, the remembered promise and the quiet breakfast, are dated offline rehearsals. They are not live play, and they do not certify live narrative quality. The evidence limit is [supported behavior and evidence limits](../../technical/storyteller/operation-and-controller.md#supported-behavior-and-evidence-limits).
 
-The family has three readings, each bounded by source that already exists:
+Creative temperament, limited initiative, private possibilities, canon invention, and funding or tool permission stay separate. Temperament is the profile's voice. Limited initiative is whether this campaign allows cultivated pressure, including the choice to allow none. A private possibility is not a public event; [six kinds of record](../gameplay/continuity.md#six-kinds-of-record) keeps that distinction. Canon invention is the domain permission in [canon invention policy](profiles-and-settings.md#canon-invention-policy). Funding and tools stay with the [provider and budget boundary](../../technical/storyteller/operation-and-controller.md#provider-and-budget-boundary). A later controller design is not a live feature.
 
-1. **Continuity.** A gift or promise that was admitted can matter in a later scene. The offline rehearsal includes a remembered promise. That fixture does not prove sustained multi-day play.
-2. **Quiet work.** An accepted prepared interval may finish once, and inactivity admits no new generation. The same rehearsal includes a quiet breakfast. A quiet day does not require a dramatic incident.
-3. **Player redirection.** A conditional encounter planned along a path the player abandons is reconsidered, not played as if nothing changed; the exact negative is under [Selected solo proof boundary](#selected-solo-proof-boundary).
+Read the family in three bounded ways, each against source that already exists:
 
-Negative: an agent must not force a dramatic incident every quiet day, treat a discarded narrative plan as committed truth, or charge a provider for every idle minute. [Supported behavior and evidence limits](../../technical/storyteller/operation-and-controller.md#supported-behavior-and-evidence-limits) records that these rehearsals do not certify live narrative quality.
+1. **Continuity.** A gift or promise that was admitted can matter in a later scene. The remembered-promise rehearsal shows that shape. It does not prove sustained multi-day play.
+2. **Quiet work.** An accepted prepared interval may finish once. Inactivity admits no new generation. The quiet-breakfast rehearsal shows that shape. A quiet day does not require a dramatic incident.
+3. **Player redirection.** A conditional encounter planned along a path the player then abandons is reconsidered. It is not played as though the path were still being taken. The exact negative sits under [Selected solo proof boundary](#selected-solo-proof-boundary).
+
+An evaluation must not force a dramatic incident on every quiet day, treat a discarded narrative plan as committed truth, or charge a provider for every idle minute.
 
 ## Narrative initiative
 
-Stored passages and a private narrative intent do not prove that a long life stays coherent or enjoyable. This heading selects permission to author developments inside admitted world changes. It does not make multi-step memory exploration the live default, and it does not claim the sustained creative proof [STATUS](../../../STATUS.md) still lists as unproved. A turn that treats a discarded plan as truth, or cannot be reviewed against the declared profile, is a quality failure. Cost and the unratified experiment notes stay in [product-reality economics](../../../research/product-reality/ECONOMICS-2026-11-18.md). That page authorizes no spend.
+Stored passages and a private narrative intention do not prove that a long life stays coherent or enjoyable. This section selects permission to author developments inside world changes that have been admitted. It does not make multi-step memory exploration the live default, and it does not claim the sustained creative proof that [STATUS](../../../STATUS.md) still lists as unproved. Treating a discarded plan as truth, or producing a turn that cannot be reviewed against the declared profile, is a quality failure. Cost notes and unratified experiment notes stay in [product-reality economics](../../../research/product-reality/ECONOMICS-2026-11-18.md). That page authorizes no spend.
 
-The Storyteller is not limited to extrapolating the last player action. When the campaign's selected direction permits proactive authorship, it may maintain a private, revisable narrative intent and introduce developments that would not arise from the character's immediate routine. A player may spend the day fishing while a war begins or a meteor approaches. The Storyteller may make that pressure real through admitted world changes. The limits in [What it must not do](#what-it-must-not-do) apply unchanged, including that it cannot decide the character heroically stops the threat.
+The writer is not limited to extrapolating the last player action. When the campaign's selected direction permits proactive authorship, the writer may keep a private, revisable narrative intention and introduce a development the character's immediate routine would not have produced. A player may spend the day fishing while a war begins or a meteor approaches. The writer may make that pressure real through an admitted world change. [Authority limits](#authority-limits) still apply, including the prohibition on deciding that the character heroically stops the threat.
 
-A grand narrative is optional. A campaign may explicitly prefer observation, ordinary life or a farming rhythm with no cultivated arc. In that case the Storyteller must not invent a looming destiny merely to create momentum.
+A grand arc is optional. A campaign may prefer observation, ordinary life, or a farming rhythm with nothing cultivated toward a climax. In that case the writer must not invent a looming destiny to manufacture momentum.
 
-Narrative direction is distinct from a Storyteller profile. The profile supplies voice, taste, rhythm and initiative defaults. The campaign owns any current direction, open threads and scheduled developments. Changing profile mid-story does not erase established threats or turn possibilities into facts.
+Direction and profile are different. The profile supplies voice, taste, rhythm, and the default for initiative. The campaign owns the current direction, open threads, and developments that have been scheduled. Changing profile in the middle of a story does not erase a threat that was already established, and it does not turn a possibility into a fact.
 
-Private narrative intent is not executable future state. A possible invasion remains noncanonical guidance until introduced. A development that must become due at a supported time uses an admitted world obligation. Evocative planning prose cannot schedule itself.
+A private narrative intention is not executable future state. A possible invasion stays noncanonical guidance until it is introduced. A development that must come due at a supported time uses an admitted world obligation. Planning prose, including a Markdown plan, does not schedule itself.
 
-Player availability, notifications and spending limits are operational constraints, not measures of how much misfortune a character deserves.
+Player availability, notifications, and spending limits constrain operations. They are not a measure of how much misfortune the character deserves.
 
 ## Developments, choices and endings
 
-The Storyteller can compress an uneventful afternoon or stay close to a conversation that needs immediate responses. Choices express different intentions, not different wording for a predetermined outcome. An inactive response such as waiting is still a meaningful choice. It does not require a special waiting subsystem.
+The writer may compress an uneventful afternoon, or stay close to a conversation that needs an answer now. A choice is a different intention, not different wording for an outcome that was already fixed. Waiting is a meaningful choice. It does not need a special waiting subsystem.
 
-A choice may privately identify a few exact sources the next turn will need. Those hints are invisible, bounded, and used only when that choice is selected. They are not a reason to invent a calendar or dramatic machinery for a world that has none.
+A choice may privately name a few exact sources the next turn will need. Those hints stay invisible, stay bounded, and are used only if that choice is the one selected. They are not a reason to invent a calendar, or dramatic machinery, for a world that has neither.
 
-Invention authority is captured by domain. Permission to invent descriptive lore never grants permission to invent executable rules or bypass state admission. In shared play, do not let the fastest player dictate every other character's behavior. The method of collecting conflicting intentions is **not accepted** until an owner chooses it; see open designs rather than this page.
+Invention is captured by domain. Permission to invent descriptive lore is not permission to invent executable rules or to skip state admission. The existing clock, where a story has admitted one, stays the clock contract in [versioned settings](../../technical/storyteller/versioned-settings.md#clock-and-speed). This page does not turn instant pace into clockless play, and it does not require a clock of a story that has not admitted one.
 
-Continuing life is a target experience: a character can remain in the same world for real months, with minimal dramatic intervention and no compulsory ending. Individual adventures can resolve without ending the playable life. A deliberately finished story remains readable and does not keep scheduling new developments. The creation controls that choose finite adventures versus continuing life are still to be designed.
+In shared play, the fastest player does not dictate every other character's behavior. How conflicting intentions are collected is not accepted until an owner chooses a method. This page does not choose it.
+
+Continuing life is a target: a character can remain in the same world for real months, with little dramatic intervention and no compulsory ending. One adventure can resolve without ending the playable life. A story that has been deliberately finished stays readable and does not keep scheduling new developments. The controls that would choose a finite adventure rather than a continuing life are still to be designed. An ended story is not a schedule.
 
 ## Selected solo proof boundary
 
-This rehearsal boundary is the selected Storyteller proof for one profiled story. It does not ratify the small-group live acceptance, which stays Proposed/Blocked in [First playable target](../foundations/vision.md#first-playable-target). The approved solo proof selects a versioned profile before opening generation. Opening and continuation are separate bounded tasks. The narrative rehearsal uses 2–5 distinct offered intentions. Mechanical openings and consequences use zero to four admitted plans: zero is a visible held state, one is valid when the situation is genuinely constrained, and larger sets must differ in intended approach rather than wording. Public plans communicate the attempted commitment and apparent risk without revealing DCs or unused outcomes. There are no free-text gameplay actions and no automatic life endings. Inactivity admits no new generation. An accepted prepared interval may finish once.
+This boundary is the selected Storyteller proof for one profiled story. It does not ratify small-group live acceptance. That acceptance stays proposed and blocked in [First playable target](../foundations/vision.md#first-playable-target).
 
-Multiple autonomous agents are a possible implementation technique, not a product requirement and not a reason to add extra model calls.
+The approved solo proof selects a versioned profile before opening generation. Opening and continuation are separate bounded tasks. The narrative rehearsal offers 2–5 distinct intentions. Mechanical openings and consequences use zero to four admitted plans. Zero plans is a visible held state. One plan is legitimate when the situation is genuinely constrained. A larger set must differ in the approach the character intends, not only in wording. A public plan says what commitment is being attempted and what risk is apparent. It does not reveal difficulty classes or outcomes that were not used. There is no free-text gameplay action and no automatic ending of the life. Inactivity admits no new generation. An accepted prepared interval may finish once. These counts belong to this proof. They are not universal counts for the interface.
 
-**Negative:** a conditional encounter planned further along an abandoned path must be reconsidered if that route is abandoned. It is not presented as if nothing changed. Model prose cannot spend the same coins twice or apply an already resolved action again.
+Several autonomous agents may be an implementation technique. They are not a product requirement, and they are not a reason to add model calls.
+
+A conditional encounter planned further along a path must be reconsidered if that path is abandoned. It is not presented as if the path were unchanged. Model prose cannot spend the same coins twice, or apply an action that has already been resolved.

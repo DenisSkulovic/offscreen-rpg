@@ -1,8 +1,8 @@
 # Offscreen RPG
 
-**A persistent, AI-assisted storytelling RPG and a repository-native engineering system for developing complex software with AI agents.** Both are first-class parts of this project.
+**A configurable persistent storytelling RPG, with optional mechanics and precise time, and a repository-native engineering system for developing complex software with AI agents.** Both are first-class parts of this project.
 
-The **game** explores what happens when a fictional world keeps coherent state, consequences, time and history beyond a single conversation. The **engineering system** explores how humans, ChatGPT, Cursor and other coding agents can design, implement, test and maintain that world without losing decisions, handing off unresolved architecture or mistaking generated text for working software.
+The **game** explores what happens when a fictional world keeps coherent state and history beyond a single conversation. Mechanics and a precise clock are optional. When a story enables them, consequences, durations and history stay exact. The **engineering system** explores how humans, ChatGPT, Cursor and other coding agents can design, implement, test and maintain that world without losing decisions, handing off unresolved architecture or mistaking generated text for working software.
 
 > **Project status:** An evolving local engineering portfolio and experimental game platform, **not a publicly hosted or production-ready RPG**. Read maturity on three separate axes: what is *selected* (product and technical documentation), what *exists* (an engineering foundation, an exploratory proof-of-concept, or nothing) and what has been *proved* (source inspected, focused test, integrated or live). [STATUS.md](STATUS.md) records the current maturity baseline and the dated evidence behind it. Selection never implies existence, and existence never implies proof.
 
@@ -15,7 +15,7 @@ Start with the [fresh-clone bootstrap runbook](docs/runbooks/fresh-clone-bootstr
 | The storytelling platform | The engineering ecosystem |
 | --- | --- |
 | Persistent stories, characters and worlds | Product and technical documentation as explicit design authority |
-| Deterministic rules, state, time and outcomes | Undertaking → Design → Change → small implementation tasks → proof |
+| Optional deterministic rules, state and time when a story enables them | Undertaking → Design → Change → small implementation tasks → proof |
 | AI Storyteller proposing narrative continuations | A planner prepares source-grounded work; an implementation agent executes bounded tasks. ChatGPT, Claude Code and Cursor are clients, not roles |
 | Durable Library, branch/fork and source identity | A navigable wiki with retrieval, link/claim-health checks and lifecycle rules |
 | Controlled publication, retries and provider costs | Reproducible evidence, negative tests, cost-aware agent orchestration |
@@ -75,7 +75,7 @@ These are **discovery and integrity tools**, not proof that the game is producti
 
 ## The game: a life that continues while you're away
 
-The long-term ambition is a story-driven RPG where you choose a world, create a character, act within its rules and return to a life with history. Time, travel, work, relationships, opportunities and consequences should persist rather than being reinvented whenever an LLM produces a new paragraph.
+The long-term ambition is a configurable story-driven RPG where you choose a world, begin from a prepared experience or a freeform prompt, and return to a life with history. A body, a character sheet and a precise clock are not required. When the story enables mechanics or timing, travel, work and consequences persist as admitted facts rather than being reinvented whenever an LLM produces a new paragraph.
 
 The distinction is **Storyteller versus authority**. The model can propose narration, explore context and suggest choices, but application rules and persistent state determine what is valid, what has happened, what can be published and what may be spent.
 

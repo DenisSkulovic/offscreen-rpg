@@ -38,7 +38,7 @@ Pace data is `{kind: 'rate', fictionalSeconds, realSeconds}` or `{kind: 'instant
 
 ### Existing narrative rehearsal adapter (legacy narrative-only path)
 
-Transferred from the product page [Time and autonomy — Existing narrative rehearsal adapter](../../product/gameplay/time-and-autonomy.md#existing-narrative-rehearsal-adapter) (PD02 frozen transfer; the product statement stays in place until the product integration verifies this successor).
+Transferred from the former product adapter section (PD02 frozen transfer); current product scope is [First playable scope](../../product/gameplay/time-and-autonomy.md#first-playable-scope). The technical owner retains the dated adapter evidence.
 
 - The legacy narrative-only rehearsal maps a proposed interval to **twenty real seconds** and leaves immediate conversation at **zero** duration.
 - Source: `packages/story-engine/src/storyteller/runtime.ts` (`options.realDurationMs ?? (() => 20000)`) and `packages/story-engine/src/storyteller/saved-generation-publish.ts` (`options.realDurationMs ?? (() => 20_000)`). Both default the injected `realDurationMs` callback to 20,000 ms. A composition can inject a shorter wait (tests do). The callback establishes only that the adapter and its injection point exist; it is not evidence that the default is applied for every runtime path.
