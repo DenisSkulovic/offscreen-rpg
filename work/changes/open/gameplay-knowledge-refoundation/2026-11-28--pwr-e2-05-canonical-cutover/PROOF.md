@@ -1,6 +1,6 @@
 # PWR-E2-05 | joint wiki proof
 
-**Status:** NOT RUN. Custodian owns cheap checks and actual inventories; independent acceptance lead and owner own semantic/editorial acceptance. Source-level documentation acceptance, no runtime, cluster or provider proof.
+**Status:** T01–T03 executed on `implementation/gameplay-knowledge-refoundation`. Editorial acceptance NOT RUN. T04 NOT RUN. Pre-cutover clean SHA `4119d85fc9f646f719801ab9b85c3d6867aac7ee` includes main `b10003dc1bb6b93a3ffdfbe696d0e0a8d2b68833`. Stage discovery before deletion: zero `docs-next` nodes and edges. Twelve files retired; `docs-next` absent. H01 provenance span replaced in `docs/technical/storyteller/context-selection-and-recall.md`; spending owner unchanged. Plan guard exit 0. Human semantic acceptance remains with the acceptance lead and owner. Source-level documentation acceptance, no runtime, cluster or provider proof.
 
 ## Populated stage and retirement
 

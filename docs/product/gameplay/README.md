@@ -2,7 +2,7 @@
 
 The gameplay articles partition **selected product meaning** for what a life in the fiction may promise: who and what persist, where someone can be, what they may hold, which mechanics apply, how intentions become committed work, when time advances, what history forks, and what a character can know. Each linked page owns its rules and negatives. **This file is a map, not a second contract.** If a detail would change play admission, settlement, clocks, or evidence claims, read the owner article—not a summary here.
 
-**Selected** statements are ratified product targets on the linked pages. **Illustrative** examples (harbor ticks, five coins, benchmark wages) show texture without universalizing. **Deferred** capabilities stay in named backlog or vision follow-ups until an owner selects them. **Observed** capability is what [STATUS](../../STATUS.md) and the technical routes below actually demonstrate—which may lag selected meaning.
+**Selected** statements are ratified product targets on the linked pages. **Illustrative** examples (harbor ticks, five coins, benchmark wages) show texture without universalizing. **Deferred** capabilities stay in named backlog or vision follow-ups until an owner selects them. **Observed** capability is what [STATUS](../../../STATUS.md) and the technical routes below actually demonstrate—which may lag selected meaning.
 
 ## Explore by question
 
@@ -21,7 +21,7 @@ Use the row that matches the question; open the linked article for the authorita
 | Which authored oracles define near-term acceptance texture? | [Acceptance scenarios](acceptance-scenarios.md) |
 | Which long-life examples stress ordinary days, travel, and risk? | [Long-life benchmark playthroughs](long-life-benchmark-playthroughs.md) |
 
-Demonstrated capability for a claim may differ from selected intent. Cross-check [STATUS](../../STATUS.md) before treating a vignette or benchmark as proof the runtime already behaves that way.
+Demonstrated capability for a claim may differ from selected intent. Cross-check [STATUS](../../../STATUS.md) before treating a vignette or benchmark as proof the runtime already behaves that way.
 
 Governing implementation detail for recall and cost lives outside product gameplay:
 
@@ -85,7 +85,7 @@ Again, the index routes; it does not define movement formulas, map schemas, or f
 
 ### Using this index well and poorly
 
-**Sound use.** An implementer asks whether a paused repair may resume after a Storyteller-directed interruption. They open [Actions and commitments](actions-and-commitments.md) and [Time and autonomy](time-and-autonomy.md), then check [Acceptance scenarios](acceptance-scenarios.md#first-solo-acceptance-walkthrough--harbor-and-return) only as an authored oracle—not as runtime proof—and [STATUS](../../STATUS.md) for what has actually been shown.
+**Sound use.** An implementer asks whether a paused repair may resume after a Storyteller-directed interruption. They open [Actions and commitments](actions-and-commitments.md) and [Time and autonomy](time-and-autonomy.md), then check [Acceptance scenarios](acceptance-scenarios.md#first-solo-acceptance-walkthrough--harbor-and-return) only as an authored oracle—not as runtime proof—and [STATUS](../../../STATUS.md) for what has actually been shown.
 
 **Poor use (treat as failure mode).** A reader copies a harbor timing table from [Acceptance scenarios](acceptance-scenarios.md) into a design doc as a universal tick rule, never opening [Time and autonomy](time-and-autonomy.md)—that turns an illustrative fixture into phantom policy. Equally poor: citing this README’s one-line summaries in a contract review as if they overrode [Rules](rules.md) or [Possessions and exchanges](possessions-and-exchanges.md). The index must not become independent authority, and no gameplay question should be answered without visiting its owner article among the ten links above.
 
@@ -95,7 +95,7 @@ Near-term **selected** acceptance texture is authored, not logged. [Acceptance s
 
 | Kind | Where | How to read it |
 | --- | --- | --- |
-| Solo acceptance oracle | [Harbor and return](acceptance-scenarios.md#first-solo-acceptance-walkthrough--harbor-and-return) | Selected target; confirm runs in [STATUS](../../STATUS.md) |
+| Solo acceptance oracle | [Harbor and return](acceptance-scenarios.md#first-solo-acceptance-walkthrough--harbor-and-return) | Selected target; confirm runs in [STATUS](../../../STATUS.md) |
 | Refoundation narratives | [Storyteller refoundation acceptance narratives](acceptance-scenarios.md#storyteller-refoundation-acceptance-narratives) | Product intent; not passed tests |
 | Unfinished-journey fork | [Fork during an unfinished journey](acceptance-scenarios.md#fork-during-an-unfinished-journey) | Inherits admitted facts at the fork point; links [Continuity](continuity.md) |
 | Accumulated life | [Long-life benchmark playthroughs](long-life-benchmark-playthroughs.md) | Fictional cadence and conditional risk; not runtime certification |

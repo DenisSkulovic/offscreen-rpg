@@ -53,7 +53,7 @@ sequenceDiagram
 
 The **selected** target emphasizes **meaningful possession continuity**, not equipment slots, carry-weight arithmetic, or merchant stock simulation. Exact extents of counted resources remain to be chosen; worlds without money or wage labor stay valid. Do not treat this article as selecting currency, capacity, or profession systems.
 
-**Cinematic presentation** and scene staging may mention wealth or gear; they **cannot** move possessions or change holders by portrayal alone—that boundary is shared with [Space and movement](space-and-movement.md) and [Places, scenes and cinematic presentation](continuity.md#places-scenes-and-cinematic-presentation).
+**Cinematic presentation** and scene staging may mention wealth or gear; they **cannot** move possessions or change holders by portrayal alone—that boundary is shared with [Space and movement](space-and-movement.md) and [Places, scenes and cinematic presentation](space-and-movement.md#places-scenes-and-cinematic-presentation).
 
 A **recorded object** in [Continuity](continuity.md#six-kinds-of-record) keeps identity through trade and movement. A **derived summary** aids retrieval; it does not transfer goods or mint actors. Recap and reload must not silently undo a committed gift, purchase, or spend—coins spent stay spent unless an admitted fork or correction path explicitly allows otherwise under the same authority rules as the original commit.
 

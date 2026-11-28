@@ -34,6 +34,10 @@ The rest of the product is organized so each question has one home. A later read
 | When does time move? | [Time and autonomy](gameplay/time-and-autonomy.md) |
 | What is remembered, and what is only prose? | [Continuity](gameplay/continuity.md) |
 | Which bodies and worlds must work? | [Worlds and characters](gameplay/worlds-and-characters.md) |
+| Where do gameplay concepts start? | [Gameplay knowledge](gameplay/README.md) |
+| Who holds a thing, and how does an exchange settle? | [Possessions and exchanges](gameplay/possessions-and-exchanges.md) |
+| Where is a character, and what can presentation move? | [Space and movement](gameplay/space-and-movement.md) |
+| What does someone know, and what does recall cost? | [Knowledge and perspective](gameplay/knowledge-and-perspective.md) |
 | Which stories define acceptance texture? | [Acceptance scenarios](gameplay/acceptance-scenarios.md) |
 | What may the Storyteller do and refuse? | [Behavior and quality](storyteller/behavior-and-quality.md) |
 | What creative controls exist? | [Profiles and settings](storyteller/profiles-and-settings.md) |
