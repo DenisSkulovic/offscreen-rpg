@@ -1,5 +1,9 @@
 import { Inject, Injectable, Optional, type Provider } from '@nestjs/common';
 import type { Database } from '@offscreen/db';
+import {
+  classifyRuntimeError,
+  writeRuntimeLog,
+} from '@offscreen/runtime-logging';
 import type { Auth } from '../modules/auth/auth.js';
 import {
   AUTH,
@@ -94,8 +98,29 @@ export class StoryUpdateHubLifecycle {
     @Inject(STORY_UPDATE_HUB)
     private readonly hub: StoryUpdateHub | null,
   ) {}
-  onApplicationShutdown() {
-    return this.hub?.close();
+  /** Before HTTP disposal so SSE subscriptions end first. */
+  async beforeApplicationShutdown() {
+    if (!this.hub) {
+      return;
+    }
+    try {
+      await this.hub.close();
+    } catch (error) {
+      try {
+        writeRuntimeLog({
+          level: 'error',
+          event: 'api.database.listener_cleanup_failed',
+          message: 'Story update LISTEN cleanup failed during shutdown.',
+          service: 'api',
+          errorKind: classifyRuntimeError(error),
+        });
+      } catch {
+        /* diagnostics must not block remaining shutdown hooks */
+      }
+      if (!process.exitCode) {
+        process.exitCode = 1;
+      }
+    }
   }
 }
 

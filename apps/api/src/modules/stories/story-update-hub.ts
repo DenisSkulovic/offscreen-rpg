@@ -8,6 +8,10 @@ import type { DatabaseConfig } from '@offscreen/db';
 import type { MessageEvent } from '@nestjs/common';
 import { EMPTY, Observable, Subject, from, interval, merge, of } from 'rxjs';
 import { switchMap, takeUntil } from 'rxjs/operators';
+import {
+  classifyRuntimeError,
+  writeRuntimeLog,
+} from '@offscreen/runtime-logging';
 
 const HEARTBEAT_MS = 15_000;
 const MAX_STREAMS_PER_STORY = 8;
@@ -113,6 +117,14 @@ export function createStoryUpdateHub(
   let connecting: Promise<void> | null = null;
   let client: StoryUpdateListenClient | null = null;
   let generation = 0;
+  let closePromise: Promise<void> | null = null;
+  /** First failed physical disposal; never cleared, never retried. */
+  let disposalFailure: {
+    client: StoryUpdateListenClient;
+    error: unknown;
+  } | null = null;
+  const hubShutdown = new Subject<void>();
+  const pendingAuthorizations = new Set<Promise<void>>();
 
   function streamKey(ownerId: string, storyId: string): StreamKey {
     return `${ownerId}:${storyId}`;
@@ -156,8 +168,52 @@ export function createStoryUpdateHub(
     }
   }
 
-  function markUnhealthy(fromGeneration: number) {
-    if (closed || fromGeneration !== generation) {
+  function reportDisposalFailure(error: unknown) {
+    try {
+      writeRuntimeLog({
+        level: 'error',
+        event: 'api.database.listener_cleanup_failed',
+        message:
+          'Story update LISTEN client disposal failed; session custody is uncertain.',
+        service: 'api',
+        errorKind: classifyRuntimeError(error),
+      });
+    } catch {
+      /* diagnostics must not escape */
+    }
+  }
+
+  /**
+   * Sole disposal owner: awaits end() once per owned client and records the
+   * first failure. A rejection never implies physical absence and is never
+   * retried; it terminally disables LISTEN acquisition for this hub.
+   */
+  async function endOwnedClient(owned: StoryUpdateListenClient) {
+    try {
+      await owned.end();
+    } catch (error) {
+      if (!disposalFailure) {
+        disposalFailure = { client: owned, error };
+      }
+      listenerHealthy = false;
+      reconnectHandle?.cancel();
+      reconnectHandle = null;
+      reportDisposalFailure(error);
+      throw error;
+    }
+  }
+
+  /** Only a current published listener may mark unhealthy or schedule. */
+  function markUnhealthy(
+    fromGeneration: number,
+    expected?: StoryUpdateListenClient,
+  ) {
+    if (
+      closed ||
+      disposalFailure ||
+      fromGeneration !== generation ||
+      (expected !== undefined && client !== expected)
+    ) {
       return;
     }
     listenerHealthy = false;
@@ -165,7 +221,7 @@ export function createStoryUpdateHub(
   }
 
   function queueReconnect() {
-    if (closed || reconnectHandle || connecting) {
+    if (closed || disposalFailure || reconnectHandle || connecting) {
       return;
     }
     const delay = Math.min(
@@ -175,15 +231,114 @@ export function createStoryUpdateHub(
     reconnectAttempt += 1;
     reconnectHandle = scheduleReconnect(() => {
       reconnectHandle = null;
+      if (closed || disposalFailure) {
+        return;
+      }
       void ensureListening().catch(() => {
-        queueReconnect();
+        try {
+          queueReconnect();
+        } catch {
+          /* scheduler failure must not escape */
+        }
       });
     }, delay);
+  }
+
+  async function acquire(isRecovery: boolean): Promise<void> {
+    if (closed) {
+      return;
+    }
+    if (disposalFailure) {
+      throw disposalFailure.error;
+    }
+    const prior = client;
+    client = null;
+    listenerHealthy = false;
+    if (prior) {
+      await endOwnedClient(prior);
+      if (closed) {
+        return;
+      }
+    }
+    const nextGeneration = generation + 1;
+    generation = nextGeneration;
+    const next = createClient(config);
+    try {
+      const guarded = (action: () => void) => () => {
+        try {
+          action();
+        } catch {
+          /* event handlers must never throw */
+        }
+      };
+      // Error protection precedes connect and stays attached through disposal.
+      next.on(
+        'error',
+        guarded(() => markUnhealthy(nextGeneration, next)),
+      );
+      next.on(
+        'end',
+        guarded(() => markUnhealthy(nextGeneration, next)),
+      );
+      await next.connect();
+      if (!closed) {
+        await next.query(`LISTEN ${STORY_VIEW_NOTIFY_CHANNEL}`);
+      }
+    } catch (error) {
+      try {
+        await endOwnedClient(next);
+      } catch {
+        /* recorded as sticky disposal failure */
+      }
+      listenerHealthy = false;
+      throw error;
+    }
+    if (closed) {
+      await endOwnedClient(next);
+      return;
+    }
+    next.on('notification', (message: ListenNotification) => {
+      try {
+        if (
+          closed ||
+          disposalFailure ||
+          client !== next ||
+          generation !== nextGeneration
+        ) {
+          return;
+        }
+        if (message.channel !== STORY_VIEW_NOTIFY_CHANNEL || !message.payload) {
+          return;
+        }
+        let raw: unknown;
+        try {
+          raw = JSON.parse(message.payload);
+        } catch {
+          return;
+        }
+        const parsed = storyUpdateHintSchema.safeParse(raw);
+        if (!parsed.success) {
+          return;
+        }
+        publish(parsed.data);
+      } catch {
+        /* event handlers must never throw */
+      }
+    });
+    client = next;
+    listenerHealthy = true;
+    reconnectAttempt = 0;
+    if (isRecovery || started) {
+      signalListenerRecovered();
+    }
   }
 
   async function ensureListening(isRecovery = false): Promise<void> {
     if (closed) {
       return;
+    }
+    if (disposalFailure) {
+      throw disposalFailure.error;
     }
     if (connecting) {
       await connecting;
@@ -192,70 +347,15 @@ export function createStoryUpdateHub(
     if (listenerHealthy && client) {
       return;
     }
-    connecting = (async () => {
-      const prior = client;
-      client = null;
-      if (prior) {
-        try {
-          prior.removeAllListeners?.();
-          await prior.end();
-        } catch {
-          /* replacing dead client */
+    const attempt: Promise<void> = Promise.resolve()
+      .then(() => acquire(isRecovery))
+      .finally(() => {
+        if (connecting === attempt) {
+          connecting = null;
         }
-      }
-      const nextGeneration = generation + 1;
-      generation = nextGeneration;
-      const next = createClient(config);
-      try {
-        await next.connect();
-        await next.query(`LISTEN ${STORY_VIEW_NOTIFY_CHANNEL}`);
-        next.on('notification', (message: ListenNotification) => {
-          if (
-            message.channel !== STORY_VIEW_NOTIFY_CHANNEL ||
-            !message.payload
-          ) {
-            return;
-          }
-          let raw: unknown;
-          try {
-            raw = JSON.parse(message.payload);
-          } catch {
-            return;
-          }
-          const parsed = storyUpdateHintSchema.safeParse(raw);
-          if (!parsed.success) {
-            return;
-          }
-          publish(parsed.data);
-        });
-        next.on('error', () => {
-          markUnhealthy(nextGeneration);
-        });
-        next.on('end', () => {
-          markUnhealthy(nextGeneration);
-        });
-        client = next;
-        listenerHealthy = true;
-        reconnectAttempt = 0;
-        if (isRecovery || started) {
-          signalListenerRecovered();
-        }
-      } catch (error) {
-        try {
-          next.removeAllListeners?.();
-          await next.end();
-        } catch {
-          /* connect failed */
-        }
-        listenerHealthy = false;
-        throw error;
-      }
-    })();
-    try {
-      await connecting;
-    } finally {
-      connecting = null;
-    }
+      });
+    connecting = attempt;
+    await attempt;
   }
 
   async function start() {
@@ -297,9 +397,33 @@ export function createStoryUpdateHub(
       switchMap(() =>
         from(
           (async (): Promise<MessageEvent | null> => {
-            if (args.stillAuthorized && !(await args.stillAuthorized())) {
-              subject.complete();
+            if (closed) {
               return null;
+            }
+            if (args.stillAuthorized) {
+              let check: Promise<boolean>;
+              try {
+                check = Promise.resolve(args.stillAuthorized());
+              } catch (error) {
+                check = Promise.reject(error);
+              }
+              const tracked: Promise<void> = check.then(
+                () => {
+                  pendingAuthorizations.delete(tracked);
+                },
+                () => {
+                  pendingAuthorizations.delete(tracked);
+                },
+              );
+              pendingAuthorizations.add(tracked);
+              const authorized = await check;
+              if (closed) {
+                return null;
+              }
+              if (!authorized) {
+                subject.complete();
+                return null;
+              }
             }
             return {
               type: 'heartbeat',
@@ -312,9 +436,12 @@ export function createStoryUpdateHub(
     );
 
     return new Observable<MessageEvent>((subscriber) => {
-      const subscription = merge(subject.asObservable(), heartbeats).subscribe(
-        subscriber,
-      );
+      if (closed) {
+        subscriber.complete();
+      }
+      const subscription = merge(subject.asObservable(), heartbeats)
+        .pipe(takeUntil(hubShutdown))
+        .subscribe(subscriber);
       return () => {
         stop.next();
         stop.complete();
@@ -328,33 +455,53 @@ export function createStoryUpdateHub(
     });
   }
 
-  async function close() {
-    closed = true;
+  async function settleClose(): Promise<void> {
     reconnectHandle?.cancel();
     reconnectHandle = null;
+    listenerHealthy = false;
+    hubShutdown.next();
+    hubShutdown.complete();
     for (const group of streams.values()) {
       for (const stream of group) {
         stream.subject.complete();
       }
     }
     streams.clear();
-    listenerHealthy = false;
-    if (!client) {
-      return;
+    const pending = connecting;
+    if (pending) {
+      try {
+        await pending;
+      } catch {
+        /* acquisition error belongs to the starter; disposal is sticky */
+      }
     }
-    const closing = client;
+    const published = client;
     client = null;
-    try {
-      await closing.query(`UNLISTEN ${STORY_VIEW_NOTIFY_CHANNEL}`);
-    } catch {
-      /* closing */
+    if (published) {
+      try {
+        await published.query(`UNLISTEN ${STORY_VIEW_NOTIFY_CHANNEL}`);
+      } catch {
+        /* closing */
+      }
+      try {
+        await endOwnedClient(published);
+      } catch {
+        /* recorded as sticky disposal failure */
+      }
     }
-    try {
-      closing.removeAllListeners?.();
-      await closing.end();
-    } catch {
-      /* closing */
+    await Promise.allSettled([...pendingAuthorizations]);
+    if (disposalFailure) {
+      throw (disposalFailure as { error: unknown }).error;
     }
+  }
+
+  function close(): Promise<void> {
+    if (closePromise) {
+      return closePromise;
+    }
+    closed = true;
+    closePromise = Promise.resolve().then(settleClose);
+    return closePromise;
   }
 
   /** Test/diagnostics only: active authorized stream count. */
@@ -372,10 +519,6 @@ export function createStoryUpdateHub(
 
   /** Test seam: force the current LISTEN client into the unhealthy path. */
   function simulateListenFailureForTests() {
-    if (!client) {
-      markUnhealthy(generation);
-      return;
-    }
     markUnhealthy(generation);
   }
 
