@@ -428,3 +428,45 @@ test('release CLI accepts --values path', () => {
     values.cleanup();
   }
 });
+
+const AGENT_BINDING = {
+  ref: `offscreen-dev-workspace:agent-${'a'.repeat(64)}`,
+  bundleSha256: 'b'.repeat(64),
+  namespaceId: '11111111-2222-4333-8444-555555555555',
+  replicas: 0,
+  memoryProfile: 'lean',
+};
+
+test('renderWorkloadDocuments: default dev render is unchanged and the optional binding adds one Deployment', () => {
+  const { bindings } = deriveDevWorkloadBindings('dev-1', 3100);
+  const plain = renderWorkloadDocuments({ profile: 'development', section: 'all', bindings });
+  const withAgent = renderWorkloadDocuments({ profile: 'development', section: 'all', bindings: { ...bindings, agentWorker: AGENT_BINDING } });
+  assert.equal(plain.length, 10);
+  assert.deepEqual(withAgent.slice(0, 10), plain);
+  assert.equal(withAgent.length, 11);
+  assert.equal(withAgent[10].metadata.name, 'agent-worker');
+  assert.equal(withAgent[10].spec.replicas, 0);
+});
+
+test('renderWorkloadDocuments: malformed agent binding, release injection and public values injection refuse', () => {
+  const { bindings } = deriveDevWorkloadBindings('dev-1', 3100);
+  for (const agentWorker of [
+    { ...AGENT_BINDING, ref: 'offscreen-dev-workspace:union-0123456789abcdef' },
+    { ...AGENT_BINDING, namespaceId: 'x' },
+    { ...AGENT_BINDING, bundleSha256: 'z'.repeat(64) },
+    { ...AGENT_BINDING, replicas: 3 },
+    { ...AGENT_BINDING, replicas: 0.5 },
+    { ...AGENT_BINDING, memoryProfile: 'x' },
+    { ...AGENT_BINDING, extra: 1 },
+    { ref: AGENT_BINDING.ref },
+    null,
+    [],
+  ]) {
+    assert.throws(() => renderWorkloadDocuments({ profile: 'development', section: 'all', bindings: { ...bindings, agentWorker } }), /agentWorker/);
+  }
+  assert.throws(() => renderWorkloadDocuments({ profile: 'release', section: 'all', bindings: { agentWorker: AGENT_BINDING } }), /release profile does not accept bindings/);
+  const values = writeValuesFile(`bindings:\n  agentWorker:\n    ref: ${AGENT_BINDING.ref}\n`);
+  try {
+    assert.throws(() => renderWorkloadDocuments({ profile: 'development', section: 'all', bindings, valuesPath: values.file }));
+  } finally { values.cleanup(); }
+});

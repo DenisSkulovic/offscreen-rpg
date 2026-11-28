@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { assertSlotOwnership, deriveSlotCookiePrefix, DEV_POD_RUNTIME_RECEIPT_DIR, renderDevSlotAppGraph, renderTiltDeploymentDocuments, renderTiltDeploymentYaml, selectColdStartDocuments } from '../src/rendering/dev-slot-app-graph.mjs';
+import { assertRenderedGraph, assertSlotOwnership, deriveSlotCookiePrefix, DEV_POD_RUNTIME_RECEIPT_DIR, renderDevSlotAppGraph, renderTiltDeploymentDocuments, renderTiltDeploymentYaml, selectColdStartDocuments } from '../src/rendering/dev-slot-app-graph.mjs';
 
 const ports = { game: 3100 };
 
@@ -173,4 +173,57 @@ test('every workload writes receipts under the pod tmp root', () => {
     const selected = item.spec.template.spec.containers[0].env.find((entry) => entry.name === 'OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR');
     assert.equal(selected.value, DEV_POD_RUNTIME_RECEIPT_DIR);
   }
+});
+
+const AGENT_WORKER = {
+  ref: `offscreen-dev-workspace:agent-${'a'.repeat(64)}`,
+  bundleSha256: 'b'.repeat(64),
+  namespaceId: '11111111-2222-4333-8444-555555555555',
+  replicas: 0,
+  memoryProfile: 'lean',
+};
+
+test('optional agentWorker adds exactly one Deployment and leaves the default graph unchanged', () => {
+  const plain = graph('dev-1');
+  const withAgent = graph('dev-1', {}, undefined);
+  assert.deepEqual(withAgent.documents, plain.documents);
+  const opted = renderDevSlotAppGraph('dev-1', { schemaReady: true, ports }, { agentWorker: AGENT_WORKER });
+  assert.deepEqual(opted.documents.slice(0, plain.documents.length), plain.documents);
+  assert.equal(opted.documents.length, plain.documents.length + 1);
+  const names = opted.documents.filter((d) => d.kind === 'Deployment').map((d) => d.metadata.name);
+  assert.deepEqual(names, ['game-web', 'game-api', 'game-authority', 'game-control', 'game-executor', 'game-relay', 'agent-worker']);
+  assert.equal(opted.documents.filter((d) => d.kind === 'Service').length, 3);
+  assert.deepEqual(opted.images, plain.images);
+  const agent = opted.documents.at(-1);
+  assert.equal(agent.metadata.namespace, 'offscreen-dev-1');
+  assert.equal(agent.spec.replicas, 0);
+  assert.equal(JSON.stringify(agent).includes('secretKeyRef'), false);
+  const text = JSON.stringify(opted.documents);
+  assert.equal(text.includes('offscreen-dev-2'), false);
+  assert.equal(text.includes('lab-edge'), false);
+  for (const replicas of [1, 2]) {
+    const warm = renderDevSlotAppGraph('dev-1', { schemaReady: true, ports }, { agentWorker: { ...AGENT_WORKER, replicas } });
+    assert.equal(warm.documents.at(-1).spec.replicas, replicas);
+  }
+});
+
+test('optional agentWorker: malformed binding refuses and assertion refuses unselected or tampered agent Deployment', () => {
+  assert.throws(() => renderDevSlotAppGraph('dev-1', { schemaReady: true, ports }, { agentWorker: { ...AGENT_WORKER, replicas: 3 } }), /agentWorker/);
+  assert.throws(() => renderDevSlotAppGraph('dev-1', { schemaReady: true, ports }, { agentWorker: { ...AGENT_WORKER, ref: 'offscreen-dev-workspace:union-0123456789abcdef' } }), /agentWorker/);
+  const opted = renderDevSlotAppGraph('dev-1', { schemaReady: true, ports }, { agentWorker: AGENT_WORKER });
+  // an agent Deployment is refused when it was not selected
+  assert.throws(() => assertRenderedGraph(opted.documents, 'dev-1'), { code: 'workloads' });
+  // selected but the image differs from the admitted ref
+  const tampered = structuredClone(opted.documents);
+  tampered.at(-1).spec.template.spec.containers[0].image = `offscreen-dev-workspace:agent-${'c'.repeat(64)}`;
+  assert.throws(() => assertRenderedGraph(tampered, 'dev-1', { agentWorker: AGENT_WORKER }), { code: 'image' });
+  // foreign namespace
+  const foreign = structuredClone(opted.documents);
+  foreign.at(-1).metadata.namespace = 'offscreen-dev-2';
+  assert.throws(() => assertRenderedGraph(foreign, 'dev-1', { agentWorker: AGENT_WORKER }), { code: 'foreign-namespace' });
+  // secret reference
+  const secret = structuredClone(opted.documents);
+  secret.at(-1).spec.template.spec.containers[0].env.push({ name: 'X', valueFrom: { secretKeyRef: { name: 's', key: 'k' } } });
+  assert.throws(() => assertRenderedGraph(secret, 'dev-1', { agentWorker: AGENT_WORKER }), { code: 'image' });
+  assert.equal(assertRenderedGraph(opted.documents, 'dev-1', { agentWorker: AGENT_WORKER }), true);
 });

@@ -6,6 +6,7 @@ repo="$(cd "$(dirname "$0")/../../.." && pwd)"
 test -f "$repo/package.json"
 
 tilt_ref_mode=false
+agent_mode=false
 slot=""
 role=""
 cluster="offscreen-dev"
@@ -47,6 +48,17 @@ if [[ "${1:-}" == --tilt-ref ]]; then
   unset OFFSCREEN_IMAGE_FINGERPRINT
   slot="$ref_slot"
   role="$ref_role"
+  cluster="offscreen-dev"
+elif [[ "${1:-}" == --agent-artifact ]]; then
+  # Explicit internal dev-only mode for the optional agent artifact. No other
+  # flag, ref or cluster is accepted; the ref is derived from the fingerprint.
+  agent_mode=true
+  slot="${2:?slot with --agent-artifact}"
+  if [[ $# -ne 2 || ! "$slot" =~ ^dev-[1-9][0-9]*$ ]]; then
+    echo "refusing agent artifact request ${*}" >&2
+    exit 1
+  fi
+  role="agent"
   cluster="offscreen-dev"
 else
   slot="${1:?slot}"
@@ -93,6 +105,29 @@ image_progress() {
 }
 if [[ "$tilt_ref_mode" != true && "${OFFSCREEN_DEV_PROGRESS:-}" != quiet ]]; then
   { exec 3>/dev/tty; } 2>/dev/null || true
+fi
+if [[ "$agent_mode" == true ]]; then
+  # Same fingerprint flock discipline as the union artifact: held through build,
+  # label check, publish and Kind distribution. No alias, no overwrite.
+  unset OFFSCREEN_IMAGE_FINGERPRINT OFFSCREEN_IMAGE_REF_FILE
+  mkdir -p "${TMPDIR:-/tmp}/offscreen-dev-image-locks"
+  exec 8>"${TMPDIR:-/tmp}/offscreen-dev-image-locks/.recompute.lock"
+  flock 8
+  agent_fingerprint="$(computeAgentImageFingerprint)"
+  flock -u 8
+  if [[ ! "$agent_fingerprint" =~ ^[a-f0-9]{64}$ ]]; then
+    echo "refusing agent artifact: unproven fingerprint" >&2
+    exit 1
+  fi
+  exec 9>"${TMPDIR:-/tmp}/offscreen-dev-image-locks/${agent_fingerprint}.lock"
+  flock 9
+  if [[ "$(computeAgentImageFingerprint)" != "$agent_fingerprint" ]]; then
+    echo "refusing agent artifact: recomputed context differs (retry)" >&2
+    exit 1
+  fi
+  ensureAgentArtifact "$agent_fingerprint"
+  node "$repo/infra/images/distribution/kind-image-loader.mjs" agent-artifact "$DEV_AGENT_REF" "$agent_fingerprint" "$DEV_AGENT_DIGEST"
+  exit 0
 fi
 image_progress "checking fingerprint and waiting for image lock"
 mkdir -p "${TMPDIR:-/tmp}/offscreen-dev-image-locks"

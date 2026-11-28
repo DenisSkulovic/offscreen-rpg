@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  ensureAgentArtifact,
+  readAgentBundleEvidence,
   ensureKindImage,
   manifestConfigDigestFromObject,
   normalizeNodeArchitecture,
@@ -706,4 +708,182 @@ test('two missing dev nodes share one export and import sequentially with exact 
   assert.equal(imports.length,2);
   assert.equal(imports[0][3],imports[1][3]);
   assert.deepEqual(imports.map(c=>c.at(-1)),nodes);
+});
+
+// ---- optional agent artifact (strict all-node gate) ----
+const AGENT_FP = 'a1'.repeat(32);
+const AGENT_REF = `offscreen-dev-workspace:agent-${AGENT_FP}`;
+const AGENT_CTR = `docker.io/library/${AGENT_REF}`;
+const DEV_CP = 'offscreen-dev-control-plane';
+const DEV_WORKER = 'offscreen-dev-worker';
+const BUNDLE_SHA = '9'.repeat(64);
+
+/**
+ * Stateful fake. mapping values: null (absent), a digest, 'unreadable',
+ * 'duplicate', 'malformed'. Tracks every mutating command.
+ */
+function agentRunner(initial, hooks = {}) {
+  const mapping = { [DEV_CP]: initial.cp ?? null, [DEV_WORKER]: initial.worker ?? null };
+  const configs = { [TARGET_T]: CONFIG_A, [TARGET_U]: CONFIG_A }; // same config, different target
+  const calls = [];
+  const bundle = initial.bundle ?? {
+    sha: BUNDLE_SHA,
+    receipt: JSON.stringify({ format: 1, bundleSha256: BUNDLE_SHA, pins: { ai: '7.0.183', zod: '4.6.7' } }),
+    pkg: JSON.stringify({ dependencies: { ai: '7.0.183', zod: '4.6.7', '@offscreen/agent-core': 'workspace:*' } }),
+  };
+  const host = initial.host ?? TARGET_T;
+  const label = initial.label ?? AGENT_FP;
+  const ok = (stdout = '') => ({ status: 0, stdout, stderr: '', signal: null });
+  const fail = () => ({ status: 1, stdout: '', stderr: 'x', signal: null });
+  const run = (command, args) => {
+    calls.push({ command, args: [...args] });
+    if (hooks.before) hooks.before(command, args, mapping);
+    const joined = args.join('\0');
+    if (command === 'kind' && args[0] === 'get') return ok(`${DEV_CP}\n${DEV_WORKER}\n`);
+    if (command === 'kind' && args[0] === 'load') {
+      const node = args[args.indexOf('--nodes') + 1];
+      mapping[node] = host;
+      return ok();
+    }
+    if (command !== 'docker') return fail();
+    if (args[0] === 'inspect' && args[2]?.includes('io.x-k8s.kind.cluster')) return ok('offscreen-dev\n');
+    if (args[0] === 'image' && args[1] === 'inspect' && args[3]?.includes('offscreen.fingerprint')) return ok(`${label}\n`);
+    if (args[0] === 'image' && args[1] === 'inspect') return ok(`${host}\n`);
+    if (args[0] === 'image' && args[1] === 'save') return ok();
+    if (args[0] === 'run') return bundle === 'fail' ? fail() : ok(JSON.stringify(bundle));
+    if (args[0] === 'exec' && joined.endsWith('images\0ls')) {
+      const value = mapping[args[1]];
+      if (value === 'unreadable') return fail();
+      if (value === null) return ok('');
+      if (value === 'duplicate') return ok(`${AGENT_CTR} x ${TARGET_T} \n${AGENT_CTR} x ${TARGET_T} \n`);
+      if (value === 'malformed') return ok(`${AGENT_CTR} x not-a-digest \n`);
+      return ok(`${AGENT_CTR} ${AGENT_CTR} ${value} \n`);
+    }
+    if (args[0] === 'exec' && joined.includes('content\0get')) {
+      return ok(ociManifestJson(configs[args[args.length - 1]] ?? CONFIG_A));
+    }
+    return fail();
+  };
+  return { run, calls, mapping };
+}
+const mutating = (calls) =>
+  calls.filter(
+    (c) =>
+      (c.command === 'kind' && c.args[0] === 'load') ||
+      (c.command === 'docker' && (c.args[0] === 'image' && (c.args[1] === 'save' || c.args[1] === 'tag'))),
+  );
+const agentArgs = (run, extra = {}) => ({ ref: AGENT_REF, fingerprint: AGENT_FP, expectedDigest: TARGET_T, run, ...extra });
+
+test('agent ref is dev-only, exact and never a release or short ref', () => {
+  assert.equal(validateRefForProfile('dev', AGENT_REF), AGENT_REF);
+  assert.throws(() => validateRefForProfile('release', AGENT_REF), /cross-profile/);
+  for (const bad of [
+    'offscreen-dev-workspace:agent-' + 'a'.repeat(16),
+    'offscreen-dev-workspace:agent-' + 'A'.repeat(64),
+    'offscreen-dev-workspace:agent-' + AGENT_FP + '0',
+    'offscreen-dev-workspace:agent-dev-1',
+    'evil/offscreen-dev-workspace:agent-' + AGENT_FP,
+  ]) {
+    assert.throws(() => validateRefForProfile('dev', bad), /refusing ref/);
+  }
+});
+
+test('agent artifact: absent on both nodes imports, verifies, and returns one receipt', () => {
+  const { run, calls, mapping } = agentRunner({});
+  const result = ensureAgentArtifact(agentArgs(run));
+  assert.deepEqual(Object.keys(result).sort(), ['bundleSha256', 'digest', 'fingerprint', 'nodes', 'ref']);
+  assert.equal(result.digest, TARGET_T);
+  assert.equal(result.bundleSha256, BUNDLE_SHA);
+  assert.equal(result.nodes[DEV_WORKER].targetDigest, TARGET_T);
+  assert.equal(result.nodes[DEV_WORKER].configId, CONFIG_A);
+  assert.notEqual(result.nodes[DEV_WORKER].configId, result.digest);
+  assert.equal(mapping[DEV_CP], TARGET_T);
+  assert.equal(mutating(calls).filter((c) => c.args[0] === 'load').length, 2);
+  const runCall = calls.find((c) => c.args[0] === 'run');
+  assert.deepEqual(runCall.args.slice(0, 7), ['run', '--rm', '--network', 'none', '--read-only', '--entrypoint', 'node']);
+});
+
+test('agent artifact: exact reuse on both nodes loads nothing', () => {
+  const { run, calls } = agentRunner({ cp: TARGET_T, worker: TARGET_T });
+  const result = ensureAgentArtifact(agentArgs(run));
+  assert.equal(mutating(calls).length, 0);
+  assert.equal(result.digest, TARGET_T);
+});
+
+test('agent artifact: second node same configId but different targetDigest refuses before any export/import', () => {
+  // first node truly absent, second conflicting
+  const { run, calls, mapping } = agentRunner({ cp: null, worker: TARGET_U });
+  assert.throws(() => ensureAgentArtifact(agentArgs(run)), /agent-node-target-conflict node=offscreen-dev-worker/);
+  assert.equal(mutating(calls).length, 0);
+  assert.equal(mapping[DEV_CP], null);
+});
+
+test('agent artifact: first node conflict also refuses before any mutation', () => {
+  const { run, calls } = agentRunner({ cp: TARGET_U, worker: TARGET_T });
+  assert.throws(() => ensureAgentArtifact(agentArgs(run)), /agent-node-target-conflict/);
+  assert.equal(mutating(calls).length, 0);
+});
+
+for (const bad of ['unreadable', 'duplicate', 'malformed']) {
+  test(`agent artifact: ${bad} node inventory refuses before any mutation`, () => {
+    const { run, calls } = agentRunner({ cp: null, worker: bad });
+    assert.throws(() => ensureAgentArtifact(agentArgs(run)));
+    assert.equal(mutating(calls).length, 0);
+  });
+}
+
+test('agent artifact: missing node in the kind inventory refuses before any mutation', () => {
+  const { run, calls } = agentRunner({});
+  const partial = (command, args) =>
+    command === 'kind' && args[0] === 'get' ? { status: 0, stdout: `${DEV_CP}\n`, stderr: '' } : run(command, args);
+  assert.throws(() => ensureAgentArtifact(agentArgs(partial)), /kind node count/);
+  assert.equal(mutating(calls).length, 0);
+});
+
+test('agent artifact: mapping that changes before an import is never overwritten', () => {
+  let swapped = false;
+  const { run, calls, mapping } = agentRunner({}, {
+    before(command, args, map) {
+      // once the first import completed, a foreign target appears on the second node
+      if (!swapped && command === 'kind' && args[0] === 'load') return;
+      if (!swapped && map[DEV_CP] === TARGET_T && command === 'docker' && args[0] === 'image' && args[1] === 'inspect' && !args[3]?.includes('offscreen')) {
+        swapped = true;
+        map[DEV_WORKER] = TARGET_U;
+      }
+    },
+  });
+  assert.throws(() => ensureAgentArtifact(agentArgs(run)), /agent-node-target-conflict node=offscreen-dev-worker/);
+  assert.equal(mapping[DEV_WORKER], TARGET_U);
+  assert.equal(mutating(calls).filter((c) => c.args[0] === 'load').length, 1);
+});
+
+test('agent artifact: label, digest, bundle and receipt mismatches refuse before distribution', () => {
+  const cases = [
+    [{ label: 'b'.repeat(64) }, /label mismatch/],
+    [{ host: TARGET_U }, /expected digest does not match/],
+    [{ bundle: 'fail' }, /unreadable from image/],
+    [{ bundle: { sha: BUNDLE_SHA, receipt: JSON.stringify({ format: 1, bundleSha256: '8'.repeat(64), pins: { ai: '7.0.183' } }), pkg: JSON.stringify({ dependencies: { ai: '7.0.183' } }) } }, /hash mismatch/],
+    [{ bundle: { sha: BUNDLE_SHA, receipt: JSON.stringify({ format: 1, bundleSha256: BUNDLE_SHA, pins: { ai: '7.0.1' } }), pkg: JSON.stringify({ dependencies: { ai: '7.0.183' } }) } }, /pin mismatch ai/],
+    [{ bundle: { sha: BUNDLE_SHA, receipt: 'not json', pkg: '{}' } }, /malformed/],
+  ];
+  for (const [initial, pattern] of cases) {
+    const { run, calls } = agentRunner(initial);
+    assert.throws(() => ensureAgentArtifact(agentArgs(run)), pattern);
+    assert.equal(mutating(calls).length, 0);
+  }
+});
+
+test('agent artifact: foreign, release or fingerprint-mismatched refs refuse with no command', () => {
+  for (const ref of [RELEASE_REF, 'offscreen-dev-workspace:union-0123456789abcdef', `offscreen-dev-workspace:agent-${'b'.repeat(64)}`]) {
+    const { run, calls } = agentRunner({});
+    assert.throws(() => ensureAgentArtifact(agentArgs(run, { ref })));
+    assert.equal(calls.length, 0);
+  }
+  assert.throws(() => readAgentBundleEvidence({ ref: 'offscreen-dev-workspace:union-0123456789abcdef', run: () => ({ status: 0, stdout: '' }) }), /not an exact agent ref/);
+});
+
+test('default dev union ref semantics are unchanged by the agent gate', () => {
+  // A union ref with a conflicting node target keeps the existing reload behavior.
+  assert.equal(validateRefForProfile('dev', 'offscreen-dev-workspace:union-0123456789abcdef'), 'offscreen-dev-workspace:union-0123456789abcdef');
+  assert.equal(validateRefForProfile('dev', 'offscreen-dev-workspace:dev-2-web'), 'offscreen-dev-workspace:dev-2-web');
 });

@@ -10,6 +10,7 @@ import {
 import { localObjectStorageBinding } from '../../../../infra/platform/object-storage/binding.mjs';
 import {
   renderWorkloadDocuments,
+  validateAgentWorkerBinding,
   renderWorkloadYaml,
 } from '../../../../infra/workloads/render.mjs';
 
@@ -96,13 +97,20 @@ export function renderDevSlotAppGraph(slotId, input, options = {}) {
     authorityOrigin: authority,
     apiOrigin: api,
   };
+  // Dormant optional agent Deployment: only an explicit validated option adds
+  // it; no current caller supplies it and no default is implied.
+  const agentWorker = options.agentWorker;
+  if (agentWorker !== undefined) {
+    validateAgentWorkerBinding(agentWorker);
+    bindings.agentWorker = agentWorker;
+  }
 
   const documents = renderWorkloadDocuments({
     profile: 'development',
     section: 'all',
     bindings,
   });
-  assertRenderedGraph(documents, sql.slotId);
+  assertRenderedGraph(documents, sql.slotId, { agentWorker });
   return {
     slotId: sql.slotId,
     namespace,
@@ -117,7 +125,8 @@ export function renderDevSlotAppGraph(slotId, input, options = {}) {
   };
 }
 
-export function assertRenderedGraph(documents, slotId) {
+export function assertRenderedGraph(documents, slotId, options = {}) {
+  const agentWorker = options.agentWorker;
   const namespace = deriveDevNamespace(slotId);
   const text = JSON.stringify(documents);
   for (const legacy of LEGACY_NAMESPACES) {
@@ -140,7 +149,10 @@ export function assertRenderedGraph(documents, slotId) {
   const names = documents
     .filter((item) => item.kind === 'Deployment')
     .map((item) => item.metadata.name);
-  if (names.join() !== WORKLOADS.join())
+  const expectedWorkloads = agentWorker
+    ? [...WORKLOADS, 'agent-worker']
+    : WORKLOADS;
+  if (names.join() !== expectedWorkloads.join())
     throw refusal('workloads', names.join());
   const services = documents
     .filter((item) => item.kind === 'Service')
@@ -150,6 +162,18 @@ export function assertRenderedGraph(documents, slotId) {
   for (const item of documents) {
     if (item.metadata.namespace && item.metadata.namespace !== namespace)
       throw refusal('foreign-namespace', item.metadata.name);
+    if (item.kind === 'Deployment' && item.metadata.name === 'agent-worker') {
+      const pod = item.spec.template.spec;
+      if (
+        !agentWorker ||
+        pod.containers.length !== 1 ||
+        pod.containers[0].image !== agentWorker.ref ||
+        JSON.stringify(pod).includes('secretKeyRef')
+      ) {
+        throw refusal('image', item.metadata.name);
+      }
+      continue;
+    }
     if (
       item.kind === 'Deployment' &&
       !String(item.spec.template.spec.containers[0].image).startsWith(
