@@ -1,6 +1,6 @@
 # PWR-E2-05 | task queue
 
-Base `b594e5f9028f94f40783b1957b0a982eb388de68`; verify actual target/predecessor joins/current main. PLANNER-BLOCKED pending H01 targeted re-review; unaffected cards retain their reviewed disposition. Shared lock: one cutover custodian, no other canonical writer. Tasks T01 → T02 → T03 → T04; selected task none. One coordinator runs the assigned cheap checks; independent acceptance lead/owner reads and accepts. No live proof.
+Base `b594e5f9028f94f40783b1957b0a982eb388de68`; verify actual target/predecessor joins/current main. READY (dependency-gated) per [review 02](../READINESS-REVIEW-02.md); H01 CLOSED. All cards retain their execution prerequisites. Shared lock: one cutover custodian, no other canonical writer. Tasks T01 → T02 → T03 → T04; selected task none. One coordinator runs the assigned cheap checks; independent acceptance lead/owner reads and accepts. No live proof.
 
 ## T01 | Verify admitted inputs and cut over eleven pages | PLANNER-READY
 
@@ -16,7 +16,7 @@ Test: assigned PROOF pre-mutation isolation and post-copy hash/path/diff invento
 
 Receipt: actual pre-cutover SHA, draft and canonical hashes, physical/tracked inventory, raw check outputs and staging isolation, retirement/absence.
 
-## T02 | Apply bounded adjacent scope and route reconciliation | PLANNER-BLOCKED (H01 correction awaiting re-review)
+## T02 | Apply bounded adjacent scope and route reconciliation | PLANNER-READY
 
 DEPTH=PATCH · DOCUMENT
 
@@ -28,7 +28,7 @@ Algorithm: ensure preparation G1/G2 qualifiers survive; product README adds ques
 
 Test: inspect each affected row/heading and actual graph; negative: binding edge points to summary, old anchor unresolved, obsolete PD02 temporary-duplication statement survives a repaired link, or newer authority lost. Stop on ambiguity, new unrelated semantic edit or drift. Receipt: actual edge inventory and old→new paths, reasoned no-ops, H01 old/new span and preserved surrounding limits, source diff.
 
-## T03 | Prove the canonical candidate and transfer human review | PLANNER-BLOCKED (H01 correction awaiting re-review)
+## T03 | Prove the canonical candidate and transfer human review | PLANNER-READY
 
 DEPTH=VERIFY · DOCUMENT
 
