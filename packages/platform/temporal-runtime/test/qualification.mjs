@@ -8,6 +8,7 @@ import {
 import { assertQualificationNamespaceAdmission } from '../../../../infra/platform/temporal/namespaces.mjs';
 import { openTemporalHost } from '../dist/index.js';
 import { createProbeActivities, PROBE_MODES, PROBE_RESULT } from './probe-activity.mjs';
+import { createTraceSession, EXPORTER_NEGATIVE_CASE, exportCase, REQUIRED_CASES } from './traces.mjs';
 
 export const WORKFLOW_TYPE = 'executionProbeV1';
 export const RELEASE_SIGNAL = 'execution-probe-release';
@@ -197,6 +198,16 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
   const limits = { ...LIMITS, ...(deps.limits ?? {}) };
   const verifyNamespace = deps.verifyNamespace ?? verifyEndpointNamespace;
   const onlyNormal = deps.only === 'normal';
+  // Telemetry is local-only and never changes native behavior: stamping, boundary timing and finalization.
+  const traceOn = options?.trace === true || onlyNormal;
+  const trace = traceOn
+    ? createTraceSession({
+        cases: onlyNormal ? [EXPORTER_NEGATIVE_CASE] : REQUIRED_CASES.filter((item) => item.suite === 'probe'),
+        clock: deps.clock,
+      })
+    : null;
+  const normalTrace = onlyNormal ? 'exporter-negative' : 'plain-normal';
+  const timed = (name, key, spanName, operation) => (trace ? trace.timed(name, key, spanName, operation) : operation());
 
   if (typeof recordCustody !== 'function' || typeof attemptId !== 'string' || attemptId === '') {
     throw new Error(NAMESPACE_ADMISSION_REFUSED);
@@ -245,7 +256,7 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
       running = await host.startWorker({
         taskQueue: queue,
         workflowsPath,
-        activities: createActivities((item) => bucket.push({ ...item, workerGeneration: generation })),
+        activities: createActivities((item) => bucket.push(trace ? trace.stamp({ ...item, workerGeneration: generation }) : { ...item, workerGeneration: generation })),
       });
     } catch (error) {
       custody.best('worker-start-result', op, { queue, generation, outcome: 'failed' });
@@ -274,7 +285,7 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
     return run;
   }
 
-  async function startRun(mode) {
+  async function startRun(mode, traceName) {
     assertProbeMode(mode);
     const workflowId = `${prefix}-${state.owned.length + 1}`;
     const base = { queue, workflowId };
@@ -307,7 +318,10 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
       },
     );
     pending.catch(() => undefined);
-    const run = await guard(pending, limits.checkpointMs, 'start');
+    const run = await (traceName
+      ? timed(traceName, 'start', 'execution.probe.start', () => guard(pending, limits.checkpointMs, 'start'))
+      : guard(pending, limits.checkpointMs, 'start'));
+    if (trace && traceName) trace.bindCase(traceName, { workflowId: run.workflowId, runId: run.runId });
     const described = await guard(run.handle.describe(), limits.checkpointMs, 'describe');
     assert(described.workflowId === workflowId && described.runId === run.runId, 'described identity');
     return run;
@@ -320,8 +334,9 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
     return summarizeProbeHistory(events, observations(), { workflowId: run.workflowId, runId: run.runId });
   }
 
-  async function result(run) {
-    const outcome = await guard(run.handle.result(), limits.resultMs, 'result');
+  async function result(run, traceName) {
+    const call = () => guard(run.handle.result(), limits.resultMs, 'result');
+    const outcome = await (traceName ? timed(traceName, 'result', 'execution.probe.result', call) : call());
     run.settled = true;
     return outcome;
   }
@@ -335,7 +350,17 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
     throw new Error(`${label}-deadline`);
   }
 
-  async function duplicate(run, mode) {
+  async function duplicate(run, mode, traceName, key) {
+    const call = () => duplicateNative(run, mode);
+    if (!trace || !traceName) return call();
+    const startNs = String(BigInt(Date.now()) * 1_000_000n);
+    const error = await call();
+    // Actual client result mapping: a native refusal is an error outcome; an unexpected acknowledgment is not.
+    trace.mark(traceName, key, 'execution.probe.duplicate', startNs, String(BigInt(Date.now()) * 1_000_000n), error ? 'error' : 'ok');
+    return error;
+  }
+
+  async function duplicateNative(run, mode) {
     const base = { queue, workflowId: run.workflowId };
     const op = custody.intent('workflow-start-intent', { ...base, kind: 'duplicate', originalRunId: run.runId });
     const pending = host.client.workflow.start(WORKFLOW_TYPE, {
@@ -403,8 +428,8 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
 
     let normalRun;
     await check('normal', async () => {
-      normalRun = await startRun('normal');
-      assert((await result(normalRun)) === PROBE_RESULT, 'normal result');
+      normalRun = await startRun('normal', normalTrace);
+      assert((await result(normalRun, normalTrace)) === PROBE_RESULT, 'normal result');
       const summary = await history(normalRun);
       assertPhysicalAttempts(summary, [1]);
       assert(physical(summary, 'completed').length === 1, 'normal terminal');
@@ -412,25 +437,10 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
       return { workflowId: normalRun.workflowId, runId: normalRun.runId };
     });
 
-    if (onlyNormal) {
-      // Same admitted namespace, fresh queue and IDs: an injected rejecting exporter must not change the native result.
-      await check('exporter-negative', async () => {
-        const submit = deps.fetch;
-        assert(typeof submit === 'function', 'injected fetch required');
-        let exportFailed = false;
-        try {
-          await submit('http://127.0.0.1:14318/v1/traces', { method: 'POST', redirect: 'error', body: '{}' });
-        } catch {
-          exportFailed = true;
-        }
-        assert(exportFailed, 'exporter negative must fail submission');
-        receipt.trace = { status: 'export-failed', queried: false };
-        return { workflowId: normalRun.workflowId, runId: normalRun.runId };
-      });
-    } else {
+    if (!onlyNormal) {
     await check('retry-once', async () => {
-      const run = await startRun('retry-once');
-      assert((await result(run)) === PROBE_RESULT, 'retry result');
+      const run = await startRun('retry-once', 'plain-retry');
+      assert((await result(run, 'plain-retry')) === PROBE_RESULT, 'retry result');
       const summary = await history(run);
       assertPhysicalAttempts(summary, [1, 2]);
       assert(physical(summary, 'failed').length === 1 && physical(summary, 'completed').length === 1, 'retry observations');
@@ -440,27 +450,30 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
       return { workflowId: run.workflowId, runId: run.runId };
     });
 
+    let replacementRun;
     await check('duplicate-active', async () => {
-      const run = await startRun('hold-after-activity');
-      await waitFor(async () => probeSettled(await history(run)), limits.checkpointMs, 'checkpoint');
+      const run = await startRun('hold-after-activity', 'plain-replacement');
+      replacementRun = run;
+      await timed('plain-replacement', 'wait', 'execution.probe.wait', () =>
+        waitFor(async () => probeSettled(await history(run)), limits.checkpointMs, 'checkpoint'),
+      );
       const before = await history(run);
-      const error = await duplicate(run, 'hold-after-activity');
+      const error = await duplicate(run, 'hold-after-activity', 'plain-replacement', 'duplicate.active');
       const after = await history(run);
       assertDuplicateRefusal(error, run, before, after);
       assert(nativeName(await guard(run.handle.describe(), limits.checkpointMs, 'describe')) === 'RUNNING', 'original running');
-      await releaseAndSettle(run);
       return { workflowId: run.workflowId, runId: run.runId, historyEventCount: after.eventCount };
     });
 
     await check('settled-restart', async () => {
-      const run = await startRun('hold-after-activity');
-      await waitFor(async () => probeSettled(await history(run)), limits.checkpointMs, 'checkpoint');
+      const run = replacementRun;
+      assert(run, 'active duplicate run required');
       const settled = await history(run);
       assertPhysicalAttempts(settled, [1]);
-      await stopWorker();
-      await startWorker();
+      await timed('plain-replacement', 'worker.stop', 'execution.worker.stop', () => stopWorker());
+      await timed('plain-replacement', 'worker.start', 'execution.worker.start', () => startWorker());
       await guard(run.handle.signal(RELEASE_SIGNAL), limits.checkpointMs, 'signal');
-      assert((await result(run)) === PROBE_RESULT, 'restart result');
+      assert((await result(run, 'plain-replacement')) === PROBE_RESULT, 'restart result');
       const summary = await history(run);
       const described = await guard(run.handle.describe(), limits.checkpointMs, 'describe');
       assert(described.runId === run.runId, 'restart same run');
@@ -475,13 +488,14 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
     });
 
     await check('duplicate-closed', async () => {
-      assert(normalRun, 'completed run required');
-      const before = await history(normalRun);
-      const error = await duplicate(normalRun, 'normal');
-      const after = await history(normalRun);
-      assertDuplicateRefusal(error, normalRun, before, after);
-      assert(nativeName(await guard(normalRun.handle.describe(), limits.checkpointMs, 'describe')) === 'COMPLETED', 'original completed');
-      return { workflowId: normalRun.workflowId, runId: normalRun.runId, historyEventCount: after.eventCount };
+      const run = replacementRun;
+      assert(run, 'completed replacement run required');
+      const before = await history(run);
+      const error = await duplicate(run, 'normal', 'plain-replacement', 'duplicate.closed');
+      const after = await history(run);
+      assertDuplicateRefusal(error, run, before, after);
+      assert(nativeName(await guard(run.handle.describe(), limits.checkpointMs, 'describe')) === 'COMPLETED', 'original completed');
+      return { workflowId: run.workflowId, runId: run.runId, historyEventCount: after.eventCount };
     });
     }
     receipt.status = 'passed';
@@ -517,6 +531,36 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
   if (custody.failed()) {
     primary ??= custody.failed();
     receipt.status = 'failed';
+  }
+  if (trace) {
+    // Quiescence: every case assertion done, final Worker stopped, runs settled, host closed (finally above).
+    const quiescent = receipt.status === 'passed' && state.owned.every((run) => run.settled);
+    let sealed;
+    try {
+      sealed = trace.finalize({ quiescent, buckets: state.generations });
+      const exports = [];
+      for (const item of sealed.cases) {
+        // At most one bounded request per valid required trace; the exporter negative is never queried.
+        exports.push(await exportCase(deps.fetch ?? (options?.trace === true ? globalThis.fetch : undefined), item));
+      }
+      receipt.trace = {
+        status: sealed.status === 'valid' && trace.status() === 'valid' ? 'local-valid' : 'local-invalid',
+        queried: false,
+        lateAfterSeal: trace.lateAfterSeal(),
+        cases: sealed.cases.map((item) => ({ name: item.name, status: item.status, traceId: item.traceId, run: item.run, expected: item.expected, spanIds: item.spans.map((entry) => entry.span.spanId), failures: item.failures, incomplete: item.incomplete })),
+        exports,
+      };
+      if (onlyNormal) {
+        const first = exports[0];
+        receipt.trace.status = receipt.trace.status === 'local-valid' && first?.status !== 'exported' ? 'export-failed' : receipt.trace.status;
+        if (receipt.status === 'passed' && receipt.trace.status !== 'export-failed') {
+          primary ??= new Error('exporter-negative-not-observed');
+          receipt.status = 'failed';
+        }
+      }
+    } catch (error) {
+      receipt.trace = { status: 'adapter-fault', queried: false, reason: String(error?.message ?? 'fault').slice(0, 120) };
+    }
   }
   receipt.cases = cases;
   receipt.residuals = state.owned.filter((run) => !run.settled).map((run) => ({ workflowId: run.workflowId, runId: run.runId }));

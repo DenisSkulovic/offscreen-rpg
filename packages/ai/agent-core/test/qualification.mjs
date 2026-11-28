@@ -10,6 +10,7 @@ import { openTemporalHost } from '@offscreen/temporal-runtime';
 import { AiSdkPlugin } from '@temporalio/vercel-ai-sdk';
 import { assertQualificationNamespaceAdmission } from '../../../../infra/platform/temporal/namespaces.mjs';
 import { createCustody, verifyEndpointNamespace } from '../../../platform/temporal-runtime/test/qualification.mjs';
+import { createTraceSession, exportCase, REQUIRED_CASES } from '../../../platform/temporal-runtime/test/traces.mjs';
 import { missionWorkflowId } from '../dist/index.js';
 import { createFixtureActivities } from './fixtures/tools.mjs';
 import { createFixturePlugin } from './fixtures/model.mjs';
@@ -196,6 +197,11 @@ export async function createHarness(admission, options = {}, deps = {}) {
   const taskQueue = `agent-core-e1-${randomUUID()}`;
   const workflowsPath = deps.workflowsPath ?? fileURLToPath(new URL('./mission.workflow.ts', import.meta.url));
   const suiteDeadline = Date.now() + limits.suiteMs;
+  // Telemetry is local and never changes native behavior; only when the runner enabled E1_TRACE.
+  const trace = options?.trace === true
+    ? createTraceSession({ cases: REQUIRED_CASES.filter((item) => item.suite === 'agent'), clock: deps.clock })
+    : null;
+  const traceState = { used: new Set(), current: null, waited: false };
   const state = {
     generations: [],
     observations: [],
@@ -212,7 +218,7 @@ export async function createHarness(admission, options = {}, deps = {}) {
     const generation = state.generations.length + 1;
     const bucket = [];
     const push = bucket.push.bind(bucket);
-    bucket.push = (item) => push({ ...item, workerGeneration: generation });
+    bucket.push = (item) => push(trace ? trace.stamp({ ...item, workerGeneration: generation }) : { ...item, workerGeneration: generation });
     state.generations.push(bucket);
     state.observations = bucket;
     return bucket;
@@ -259,6 +265,12 @@ export async function createHarness(admission, options = {}, deps = {}) {
     generations: () => state.generations,
     ambiguousStarts: () => [...state.ambiguous],
     async startWorker() {
+      if (trace && traceState.current && state.generations.length > 0) {
+        return trace.timed(traceState.current, 'worker.start', 'execution.worker.start', () => harness.startWorkerRaw());
+      }
+      return harness.startWorkerRaw();
+    },
+    async startWorkerRaw() {
       const generation = state.generations.length + 1;
       if (generation > 1 && assertAdmission(admission) !== admission) throw new Error(ADMISSION_REFUSED);
       const op = custody.intent('worker-start-intent', { queue: taskQueue, generation });
@@ -288,6 +300,12 @@ export async function createHarness(admission, options = {}, deps = {}) {
       custody.result('worker-start-result', op, { queue: taskQueue, generation, outcome: 'started' });
     },
     async stopWorker() {
+      if (trace && traceState.current) {
+        return trace.timed(traceState.current, 'worker.stop', 'execution.worker.stop', () => harness.stopWorkerRaw());
+      }
+      return harness.stopWorkerRaw();
+    },
+    async stopWorkerRaw() {
       const generation = state.generations.length;
       const op = custody.intent('cleanup-intent', { target: 'worker', queue: taskQueue, generation }, true);
       try {
@@ -308,7 +326,28 @@ export async function createHarness(admission, options = {}, deps = {}) {
         requestedTools,
         maxSteps,
       };
-      return harness.startRaw(raw, missionWorkflowId(missionId), testControl);
+      const name = !trace || definitionId !== 'researcher'
+        ? null
+        : input === 'E1_TOOL' && requestedTools?.length === 1 && requestedTools[0] === 'readDocument' && !traceState.used.has('researcher-tool')
+          ? 'researcher-tool'
+          : input === 'E1_RESTART' && !traceState.used.has('fresh-worker')
+            ? 'fresh-worker'
+            : null;
+      if (!name) return harness.startRaw(raw, missionWorkflowId(missionId), testControl);
+      traceState.used.add(name);
+      const started = await trace.timed(name, 'start', 'execution.agent.start', () =>
+        harness.startRaw(raw, missionWorkflowId(missionId), testControl),
+      );
+      trace.bindCase(name, { workflowId: started.workflowId, runId: started.runId });
+      if (name === 'fresh-worker') traceState.current = name;
+      const handle = new Proxy(started.handle, {
+        get(target, key) {
+          const value = Reflect.get(target, key, target);
+          if (key !== 'result' || typeof value !== 'function') return typeof value === 'function' ? value.bind(target) : value;
+          return (...rest) => trace.timed(name, 'result', 'execution.agent.result', () => value.apply(target, rest));
+        },
+      });
+      return { ...started, handle };
     },
     async startRaw(raw, workflowId, testControl) {
       const args = testControl === undefined ? [raw] : [raw, testControl];
@@ -413,6 +452,13 @@ export async function createHarness(admission, options = {}, deps = {}) {
       return run.handle;
     },
     async waitFor(predicate, timeoutMs) {
+      if (trace && traceState.current && !traceState.waited) {
+        traceState.waited = true;
+        return trace.timed(traceState.current, 'wait', 'execution.agent.wait', () => harness.waitForRaw(predicate, timeoutMs));
+      }
+      return harness.waitForRaw(predicate, timeoutMs);
+    },
+    async waitForRaw(predicate, timeoutMs) {
       const deadline = Date.now() + timeoutMs;
       while (Date.now() < deadline) {
         if (await awaitActive(Promise.resolve().then(predicate), timeoutMs, 'wait')) return;
@@ -450,6 +496,8 @@ export async function createHarness(admission, options = {}, deps = {}) {
       custody.best('cleanup-result', hostOp, { target: 'host', queue: taskQueue, outcome: 'settled' });
     },
     residuals: () => [...(state.residuals ?? [])],
+    trace: () => trace,
+    traceBuckets: () => state.generations,
     custodyFailure: () => custody.failed(),
   };
   return harness;
@@ -495,6 +543,24 @@ export async function runAgentQualification(admission, options = {}, deps = {}) 
     receipt.status = 'failed';
     receipt.hostFailure = publicFailure(hostFailure);
   }
+  const trace = harness.trace();
+  if (trace) {
+    try {
+      // Quiescence: all scenarios and recovery done, final Worker stopped and host closed (above).
+      const sealed = trace.finalize({ quiescent: receipt.status === 'pass', buckets: harness.traceBuckets() });
+      const exports = [];
+      for (const item of sealed.cases) exports.push(await exportCase(deps?.fetch ?? globalThis.fetch, item));
+      receipt.trace = {
+        status: sealed.status === 'valid' && trace.status() === 'valid' ? 'local-valid' : 'local-invalid',
+        queried: false,
+        lateAfterSeal: trace.lateAfterSeal(),
+        cases: sealed.cases.map((item) => ({ name: item.name, status: item.status, traceId: item.traceId, run: item.run, expected: item.expected, spanIds: item.spans.map((entry) => entry.span.spanId), failures: item.failures, incomplete: item.incomplete })),
+        exports,
+      };
+    } catch (error) {
+      receipt.trace = { status: 'adapter-fault', queried: false, reason: String(error?.message ?? 'fault').slice(0, 120) };
+    }
+  }
   const residuals = harness.residuals();
   if (residuals.length > 0) receipt.residuals = residuals;
   const ambiguous = harness.ambiguousStarts();
@@ -525,7 +591,7 @@ export async function main(env = process.env, deps = {}) {
   try {
     receipt = await runAgentQualification(
       admission,
-      { address: checked.address, recordCustody, attemptId, sourceSha: env.E1_SOURCE_SHA },
+      { address: checked.address, recordCustody, attemptId, sourceSha: env.E1_SOURCE_SHA, trace: env.E1_TRACE === '1' },
       seams,
     );
   } catch {

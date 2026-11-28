@@ -350,6 +350,19 @@ export async function main(env = process.env, deps = {}) {
   };
   const state = { native: 'failed', residual: null };
 
+  // Local telemetry receipt only: backend retrieval/query of the five positive traces is owned by DE-E1-03.
+  const telemetryStatus = () => {
+    if (!traceEnabled) return 'disabled';
+    const probe = summary.suites.probe?.trace;
+    const agent = summary.suites.agent?.trace;
+    const negative = summary.suites['exporter-negative']?.trace;
+    const required = [...(probe?.cases ?? []), ...(agent?.cases ?? [])];
+    const local = probe?.status === 'local-valid' && agent?.status === 'local-valid' && required.length === 5 && required.every((c) => c.status === 'valid');
+    const exported = [...(probe?.exports ?? []), ...(agent?.exports ?? [])].every((e) => e.status === 'exported');
+    const negativeOk = negative?.status === 'export-failed' && negative.queried === false;
+    if (!local || !negativeOk) return 'failed';
+    return exported ? 'exported-query-pending' : 'export-failed';
+  };
   const finish = (code) => {
     let journalStatus = journal.failed() ? 'failed' : 'complete';
     const unresolved = journal.unresolved();
@@ -359,7 +372,7 @@ export async function main(env = process.env, deps = {}) {
         journal.append({
           event: FINAL_EVENT,
           nativeStatus,
-          telemetryStatus: traceEnabled ? 'not-qualified' : 'disabled',
+          telemetryStatus: telemetryStatus(),
           journalStatus,
           unresolved: unresolved.slice(0, 64),
         });
@@ -434,7 +447,7 @@ export async function main(env = process.env, deps = {}) {
   }
 
   const recordCustody = (row) => journal.append(row);
-  const options = { address: checked.address, recordCustody, attemptId };
+  const options = { address: checked.address, recordCustody, attemptId, trace: traceEnabled };
   const consumerDeps = deps.consumerDeps ?? {};
   const ceilingMs = deps.suiteCeilingMs ?? SUITE_CEILING_MS;
 
