@@ -1,0 +1,5 @@
+# PWR-E1-04 | source map
+
+Reviewed reference `ea1df9bac04bb3aa6b874ef3727e7478c753ccd2`; [frozen source and heading map](../SOURCE-MAP.md) owns actual inspected blobs, final routes, known incoming edges and dependent edits. Current branch source after promotion + three construction joins is required, not the historical reference. Preserve newer active engineering edits; exact scope check against actual main and each joined draft receipt. No new executable contracts. The old-reference and promoted baseline are distinct; record both. Only seven canonical primary files replaced; only seven owned stage files retired; no recursive deletion. Shared graph, catalog and branch joins under one integration custodian.
+
+Local graph/parser access was NOT RUN in supplied lean snapshot: missing dependencies. Before commission actual full-checkout graph, baseline issues, complete typed and ordinary incoming-edge list and current collision scan must be recorded; unrecognized semantic route is planner-owned. At cutover repeat current-source checks, not blind copying an old snapshot.

@@ -1,6 +1,6 @@
 # A living story with a life of its own
 
-Offscreen RPG is the experience of living inside a story that unfolds over time. You would enter through a prepared experience or a freeform **Story Prompt**, then inhabit a perspective whose world can keep accumulating history between visits. That perspective may be a person, creature, community, organism, place, system, observer, distributed consciousness or something stranger. Ordinary life and dramatic events both matter. The story can be quiet, funny, strange, dangerous or tragic.
+Offscreen RPG is a persistent, configurable storytelling RPG: the player inhabits a continuing fictional life, with optional executable mechanics and optional real-time-dependent progression. You would enter through a prepared experience or a freeform **Story Prompt**, then inhabit a perspective whose world can keep accumulating history between visits. That perspective may be a person, creature, community, organism, place, system, observer, distributed consciousness or something stranger. Ordinary life and dramatic events both matter. The story can be quiet, funny, strange, dangerous or tragic.
 
 The defining promise is not “AI chat with a character sheet.” It is a **living, persistent, historically exact story**: the Storyteller would investigate and write from durable sources, the game would admit consequences under explicit authority, and each published scene would become a faithful historical point that can later be reviewed or forked. The experience centers on a character with a life. [Progress](../../../STATUS.md) records what has been demonstrated.
 
@@ -8,7 +8,7 @@ The defining promise is not “AI chat with a character sheet.” It is a **livi
 
 The sections below select these commitments, each detailed where it appears:
 
-- **Earned time and consequence:** effort takes real time and risk can destroy accumulated progress where the campaign permits ([Earned life](#earned-life)).
+- **Earned time and consequence:** accepted effort has its admitted consequences; where real-time-dependent play is selected, effort takes real time and risk can destroy accumulated progress where the campaign permits ([Earned life](#earned-life)).
 - **Player consent:** leaving the page does not authorize a new player decision. Accepted unattended work progresses only under the campaign's explicit time/autonomy rules, and a personality acting overnight without that consent remains outside the selected player-agency contract.
 - **A genuine investigative Storyteller** and **persistent rooted knowledge** ([The storyteller](#the-storyteller)).
 - **Exact scene history and forks** as a future experience ([Scene history and alternate continuities](#scene-history-and-alternate-continuities)).
@@ -21,7 +21,7 @@ The sponsored allowance in [Why build it](#why-build-it) is illustrative and is 
 
 ### The D&D foundation
 
-D&D-style mechanics are one supported authored rules family, not the product's universal ontology. Authored rules families are optional: a prepared experience may opt into ability scores, checks, dice, hit points, inventory, professions or other typed mechanics, and when it enables them they are mechanically authoritative. Another experience may use different mechanics or remain largely narrative.
+D&D-style mechanics are a suggested, optional authored rules family, not the product's universal ontology. Full D&D is an experience aspiration, not a claim of implemented coverage. Players may choose supported partial mechanics or narrative-only play. Precise clock participation and real-time pace are separate choices: immediate, hybrid and 1:1 parallel-life experiences are intended configurations. A story without an executable clock need not have one merely to narrate events; existing clock-enabled execution retains its admitted durations, permissions and exact settlement. Supported combinations, defaults and reconfiguration remain to be selected. No current API or implementation support is asserted by this target. Authored rules families are optional: a prepared experience may opt into ability scores, checks, dice, hit points, inventory, professions or other typed mechanics, and when it enables them they are mechanically authoritative. Another experience may use different mechanics or remain largely narrative.
 
 The engine stays world-neutral: it supplies authority, persistence, time, capabilities, evidence and versioned rules without assuming a humanoid body or fantasy-adventurer schema. When a world enables typed rules, those rules are real and authoritative; prose cannot override them. When a world does not enable them, the Storyteller must not quietly manufacture a D&D sheet as hidden scaffolding. See [gameplay rules](../gameplay/rules.md).
 
