@@ -12,7 +12,8 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "qualify": "node ../../../infra/verification/smoke/temporal/qualify.mjs"
   },
   "dependencies": {
     "@temporalio/client": "1.24.0",
@@ -20,6 +21,8 @@
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",
+    "@temporalio/activity": "1.24.0",
+    "@temporalio/workflow": "1.24.0",
     "@types/node": "22.20.3",
     "typescript": "5.9.3"
   }

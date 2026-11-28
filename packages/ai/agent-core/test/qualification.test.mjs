@@ -94,3 +94,270 @@ test('qualification env refuses missing opt-in, unsafe endpoint, namespace, and 
   assert.equal(validateQualificationEnv({ ...base, OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector' }).reason, 'credential-refused');
   assert.equal(validateQualificationEnv(base).ok, true);
 });
+
+// --- DE-E1-02 T02: host-routed harness, active await guard, exact M01 proof ---
+import { WorkflowExecutionAlreadyStartedError } from '@temporalio/client';
+import { createHarness, isHarnessFailure, main, runAgentQualification } from './qualification.mjs';
+import { assertRestartProof } from './qualification-recovery.mjs';
+
+const admission = { name: base.POC_NAMESPACE, id: 'ns-id' };
+const options = { address: '127.0.0.1:7233', recordCustody: () => undefined, attemptId: 'a'.repeat(32) };
+
+function fakeHost({ onStart } = {}) {
+  const calls = { opened: 0, closed: 0, started: [], stopped: 0, workflowStarts: [] };
+  let terminate;
+  let failTermination;
+  const host = {
+    client: {
+      workflowService: {},
+      workflow: {
+        start: async (type, opts) => {
+          calls.workflowStarts.push(opts.workflowId);
+          if (onStart) return onStart(opts);
+          return { firstExecutionRunId: 'run-1' };
+        },
+        getHandle: (workflowId, runId, opts) => ({
+          workflowId,
+          runId,
+          opts,
+          describe: async () => ({ workflowId, runId, status: { name: 'RUNNING' } }),
+          cancel: async () => undefined,
+        }),
+      },
+    },
+    startWorker: async (opts) => {
+      calls.started.push(opts);
+      const termination = new Promise((resolve, reject) => {
+        terminate = resolve;
+        failTermination = reject;
+      });
+      termination.catch(() => undefined);
+      return { termination };
+    },
+    stopWorker: async () => {
+      calls.stopped += 1;
+      terminate();
+    },
+    close: async () => {
+      calls.closed += 1;
+    },
+  };
+  return { host, calls, fail: (error) => failTermination(error) };
+}
+
+const seams = (fake, extra = {}) => ({
+  assertAdmission: (value) => value,
+  openHost: async () => {
+    fake.calls.opened += 1;
+    return fake.host;
+  },
+  verifyNamespace: async () => undefined,
+  ...extra,
+});
+
+test('forged env or admission never reaches the host or credential path', async () => {
+  const fake = fakeHost();
+  // legacy fake checked env is not an admission
+  await assert.rejects(createHarness({ ok: true, address: '127.0.0.1:7233', namespace: base.POC_NAMESPACE }, options), /./);
+  // real admission recheck refuses an object the owner did not create
+  await assert.rejects(createHarness(admission, options, { openHost: seams(fake).openHost }), /admission-unrecognized/);
+  // missing custody callback or attempt identity
+  await assert.rejects(createHarness(admission, { address: options.address }, seams(fake)), /admission-refused/);
+  // a substituted admission result is refused
+  await assert.rejects(createHarness(admission, options, seams(fake, { assertAdmission: () => ({}) })), /admission-refused/);
+  assert.equal(fake.calls.opened, 0);
+  const lines = [];
+  const log = console.log;
+  console.log = (line) => lines.push(line);
+  try {
+    assert.equal(await main(base), 1);
+    assert.equal(await main(base, { admission: { name: 'offscreen-agent-poc-other-00000000' } }), 1);
+  } finally {
+    console.log = log;
+  }
+  assert.ok(lines.every((line) => JSON.parse(line).status === 'refused'));
+  assert.equal(JSON.parse(lines[0]).reason, 'joint-runner-required');
+});
+
+test('endpoint namespace mismatch closes the host before any Worker', async () => {
+  const fake = fakeHost();
+  await assert.rejects(
+    createHarness(admission, options, seams(fake, { verifyNamespace: async () => { throw new Error('endpoint-namespace-id-mismatch'); } })),
+    /endpoint-namespace-id-mismatch/,
+  );
+  assert.equal(fake.calls.closed, 1);
+  assert.equal(fake.calls.started.length, 0);
+});
+
+test('worker failure interrupts a pending wait; intentional stop does not', async () => {
+  const fake = fakeHost();
+  const harness = await createHarness(admission, options, seams(fake));
+  await harness.startWorker();
+  assert.equal(fake.calls.started[0].taskQueue, harness.taskQueue);
+  assert.equal('connection' in fake.calls.started[0], false);
+  const never = new Promise(() => undefined);
+  const pending = harness.awaitActive(never, 5000, 'result');
+  fake.fail(new Error('native worker died'));
+  await assert.rejects(pending, (error) => isHarnessFailure(error) && /worker-terminated/.test(error.message));
+  // latched: later waits refuse immediately and are classified as harness failures
+  await assert.rejects(harness.awaitActive(Promise.resolve(1)), (error) => isHarnessFailure(error));
+  const evidence = await harness.failureEvidence(harness.hostFailure());
+  assert.equal(evidence.hostFailure, true);
+  await harness.close();
+  assert.equal(fake.calls.closed, 1);
+
+  const second = fakeHost();
+  const h2 = await createHarness(admission, options, seams(second, { limits: { checkpointMs: 40 } }));
+  await h2.startWorker();
+  const waiting = h2.awaitActive(new Promise((resolve) => setTimeout(() => resolve('done'), 30)), 1000, 'result');
+  await h2.stopWorker();
+  assert.equal(await waiting, 'done');
+  await h2.startWorker();
+  await assert.rejects(h2.awaitActive(new Promise(() => undefined), 20, 'result'), (error) => isHarnessFailure(error) && /result-deadline/.test(error.message));
+  await h2.close();
+});
+
+test('startRaw pins the exact run, keeps owned handles and refuses foreign lookup', async () => {
+  const fake = fakeHost();
+  const harness = await createHarness(admission, options, seams(fake));
+  await harness.startWorker();
+  const started = await harness.startRaw({ missionId: 'm-1' }, 'wf-1');
+  assert.equal(started.runId, 'run-1');
+  assert.deepEqual(started.handle.opts, { followRuns: false });
+  assert.equal(harness.handle('wf-1'), started.handle);
+  assert.throws(() => harness.handle('wf-foreign'), /workflow-not-owned/);
+  await harness.close();
+});
+
+test('duplicate start refusal keeps the original owned handle; ambiguous start is recorded, never resent', async () => {
+  let mode = 'ok';
+  const fake = fakeHost({
+    onStart: (opts) => {
+      if (mode === 'dup') throw new WorkflowExecutionAlreadyStartedError('exists', opts.workflowId, 'mission');
+      if (mode === 'hang') return new Promise(() => undefined);
+      return { firstExecutionRunId: 'run-original' };
+    },
+  });
+  const harness = await createHarness(admission, options, seams(fake, { limits: { checkpointMs: 30 } }));
+  await harness.startWorker();
+  const original = await harness.startRaw({ missionId: 'm' }, 'wf');
+  mode = 'dup';
+  await assert.rejects(harness.startRaw({ missionId: 'm' }, 'wf'), WorkflowExecutionAlreadyStartedError);
+  assert.equal(harness.handle('wf'), original.handle);
+  mode = 'hang';
+  await assert.rejects(harness.startRaw({ missionId: 'x' }, 'wf-hang'), (error) => isHarnessFailure(error));
+  assert.deepEqual(harness.ambiguousStarts(), ['wf-hang']);
+  assert.equal(fake.calls.workflowStarts.filter((id) => id === 'wf-hang').length, 1);
+  await harness.close();
+});
+
+test('M01 exact proof: same run, two model starts, one completed tool, history retained', () => {
+  const run = { workflowId: 'w', runId: 'r' };
+  const ob = (kind, phase) => ({ ...run, kind, phase });
+  const hist = (...ids) => ({
+    ...run,
+    scheduled: ids.map((eventId) => ({ eventId })),
+    completions: [{ eventId: '9' }],
+  });
+  const good = {
+    initialRunId: 'r',
+    before: hist('5', '8'),
+    final: hist('5', '8', '12'),
+    first: [ob('model', 'started'), ob('model', 'completed'), ob('tool', 'completed')],
+    second: [ob('model', 'started')],
+  };
+  assert.doesNotThrow(() => assertRestartProof(good));
+  assert.throws(() => assertRestartProof({ ...good, initialRunId: 'other' }), /run id changed/);
+  assert.throws(() => assertRestartProof({ ...good, final: { ...good.final, runId: 'r2' } }), /run id changed/);
+  assert.throws(() => assertRestartProof({ ...good, second: [] }), /model starts 1/);
+  assert.throws(() => assertRestartProof({ ...good, second: [ob('model', 'started'), ob('model', 'started')] }), /model starts 3/);
+  assert.throws(() => assertRestartProof({ ...good, second: [ob('model', 'started'), ob('tool', 'completed')] }), /worker2 tool|tool completions 2/);
+  assert.throws(() => assertRestartProof({ ...good, first: [ob('model', 'started'), ob('tool', 'started')] }), /tool completions 0/);
+  assert.throws(() => assertRestartProof({ ...good, final: { ...good.final, scheduled: [{ eventId: '5' }] } }), /schedules lost/);
+  assert.throws(() => assertRestartProof({ ...good, final: { ...good.final, completions: [] } }), /completions lost/);
+});
+
+test('suite receipt fails on host failure and on cleanup failure', async () => {
+  const fake = fakeHost();
+  fake.host.close = async () => {
+    throw new Error('close failed');
+  };
+  fake.host.startWorker = async () => {
+    throw new Error('worker acquisition failed');
+  };
+  const receipt = await runAgentQualification(admission, options, seams(fake));
+  assert.equal(receipt.status, 'failed');
+  assert.match(receipt.failure, /worker acquisition failed/);
+  assert.match(receipt.cleanupFailure, /close failed/);
+});
+
+// ---- DE-E1-02 T03: custody journal wiring at start/duplicate/ambiguous boundaries ----
+import { WorkflowExecutionAlreadyStartedError as AlreadyStarted } from '@temporalio/client';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+function journalFixture(onStart) {
+  const fake = fakeHost({ onStart });
+  const rows = [];
+  const rec = (row) => {
+    rows.push(row);
+    return rows.length;
+  };
+  return { fake, rows, rec };
+}
+
+test('custody: duplicate refusal journals existing owned run and keeps the original handle', async () => {
+  let mode = 'ok';
+  const { fake, rows, rec } = journalFixture((opts) => {
+    if (mode === 'dup') throw new AlreadyStarted('exists', opts.workflowId, 'mission');
+    return { firstExecutionRunId: 'run-original' };
+  });
+  const harness = await createHarness(admission, { ...options, recordCustody: rec }, seams(fake));
+  const original = await harness.startRaw({ missionId: 'm' }, 'wf');
+  mode = 'dup';
+  await assert.rejects(harness.startRaw({ missionId: 'm' }, 'wf'), AlreadyStarted);
+  const intent = rows.filter((r) => r.event === 'workflow-start-intent');
+  assert.deepEqual(intent.map((r) => r.kind), ['fresh', 'duplicate']);
+  assert.equal(intent[1].originalRunId, 'run-original');
+  const refused = rows.find((r) => r.event === 'workflow-start-result' && r.outcome === 'refused');
+  assert.equal(refused.existingRunId, 'run-original');
+  assert.equal(harness.handle('wf'), original.handle);
+  await harness.close();
+});
+
+test('custody: unexpected acknowledged duplicate is journaled, never replaces the original, blocks further starts', async () => {
+  let n = 0;
+  const { fake, rows, rec } = journalFixture(() => ({ firstExecutionRunId: n++ === 0 ? 'run-1' : 'run-2' }));
+  const harness = await createHarness(admission, { ...options, recordCustody: rec }, seams(fake));
+  const original = await harness.startRaw({}, 'wf');
+  await assert.rejects(harness.startRaw({}, 'wf'), /unexpected-acknowledged-run/);
+  assert.equal(harness.handle('wf'), original.handle);
+  assert.ok(rows.some((r) => r.outcome === 'unexpected-acknowledged' && r.runId === 'run-2' && r.originalRunId === 'run-1'));
+  await assert.rejects(harness.startRaw({}, 'other'), /unexpected-acknowledged-run/);
+  assert.equal(fake.calls.workflowStarts.length, 2);
+  await harness.close();
+});
+
+test('custody: ambiguous start stays an unpaired intent; a late acknowledgment is recorded, never resent', async () => {
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const { fake, rows, rec } = journalFixture(() => gate.then(() => ({ firstExecutionRunId: 'run-late' })));
+  const harness = await createHarness(admission, { ...options, recordCustody: rec }, seams(fake, { limits: { checkpointMs: 20 } }));
+  await assert.rejects(harness.startRaw({}, 'wf-hang'), (e) => isHarnessFailure(e));
+  assert.equal(rows.filter((r) => r.event === 'workflow-start-result').length, 0);
+  release();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const late = rows.find((r) => r.event === 'workflow-start-result');
+  assert.equal(late.runId, 'run-late');
+  assert.equal(fake.calls.workflowStarts.length, 1);
+  await harness.close();
+});
+
+test('direct CLI with a valid env but no in-process admission refuses before any host', () => {
+  const file = fileURLToPath(new URL('./qualification.mjs', import.meta.url));
+  const child = spawnSync(process.execPath, [file], { encoding: 'utf8', timeout: 10_000, env: { PATH: process.env.PATH, E1_QUALIFY: '1', POC_TEMPORAL_ADDRESS: '127.0.0.1:7233', POC_NAMESPACE: base.POC_NAMESPACE } });
+  assert.equal(child.status, 1);
+  assert.equal(JSON.parse(child.stdout).reason, 'joint-runner-required');
+});

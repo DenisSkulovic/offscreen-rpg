@@ -6,15 +6,6 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-async function outcomeOf(handle) {
-  return handle.result();
-}
-
-async function nativeName(handle) {
-  const described = await handle.describe();
-  return described.status.name ?? String(described.status);
-}
-
 function scheduledCount(summary, name) {
   return summary.counts[name] ?? summary.scheduled.filter((item) => item.name === name).length;
 }
@@ -28,7 +19,20 @@ function assertOnce(summary, kind, scheduledName, phase) {
   assert(summary.observations.filter((item) => item.kind === kind).every((item) => item.attempt === 1), `${kind} retried`);
 }
 
+const RESULT_MS = 35_000;
+const CHECKPOINT_MS = 20_000;
+
 export async function runScenarios(harness) {
+  const active = (operation, ms = CHECKPOINT_MS, label = 'await') => harness.awaitActive(operation, ms, label);
+  const outcomeOf = (handle) => active(handle.result(), RESULT_MS, 'result');
+  const nativeName = async (handle) => {
+    const described = await active(handle.describe(), CHECKPOINT_MS, 'describe');
+    return described.status.name ?? String(described.status);
+  };
+  /** Host or bounded-wait failures are never an expected Workflow outcome. */
+  const rethrowHarness = (error) => {
+    if (harness.isHarnessFailure?.(error)) throw error;
+  };
   const cases = [];
   let completedP1 = null;
   let researcherSingle = null;
@@ -240,7 +244,7 @@ export async function runScenarios(harness) {
     assert(after.eventCount === before.eventCount, 'duplicate history changed');
     assert(scheduledCount(after, 'invokeModel') === 0 && scheduledCount(after, 'runSyntheticTool') === 0, 'duplicate effects');
     assert(after.observations.length === before.observations.length, 'duplicate observations');
-    await started.handle.cancel();
+    await active(started.handle.cancel(), CHECKPOINT_MS, 'cancel');
     await harness.waitFor(async () => (await nativeName(started.handle)) === 'CANCELLED', 20000);
     return { workflowId: started.workflowId, runId: after.runId, historyEventCount: after.eventCount };
   });
@@ -272,7 +276,7 @@ export async function runScenarios(harness) {
       const summary = await harness.history(started.handle);
       return summary.observations.some((item) => item.kind === 'model' && item.phase === 'started');
     }, 15000);
-    await started.handle.cancel();
+    await active(started.handle.cancel(), CHECKPOINT_MS, 'cancel');
     await harness.waitFor(async () => {
       const status = await nativeName(started.handle);
       return status === 'CANCELLED' || status === 'FAILED' || status === 'COMPLETED' || status === 'TIMED_OUT';
@@ -280,8 +284,9 @@ export async function runScenarios(harness) {
     const native = await nativeName(started.handle);
     let resultError = null;
     try {
-      await started.handle.result();
+      await outcomeOf(started.handle);
     } catch (error) {
+      rethrowHarness(error);
       resultError = error;
     }
     const summary = await harness.history(started.handle);
@@ -309,7 +314,8 @@ export async function runScenarios(harness) {
     let native = '';
     try {
       await outcomeOf(started.handle);
-    } catch {
+    } catch (error) {
+      rethrowHarness(error);
       native = await nativeName(started.handle);
     }
     const summary = await harness.history(started.handle);

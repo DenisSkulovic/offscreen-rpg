@@ -5,7 +5,7 @@
 | Change | Outcome | Standing | Dispatch prerequisite |
 | --- | --- | --- | --- |
 | [DE-E1-01](../../archive/2026-11/durable-execution/2026-11-28--de-e1-01-temporal-runtime/CHANGE.md) | Thin Node host and strict Temporal-owner namespace admission | Source `fc73f0f11cb3b52d865c71bd114c1c6f7d0d1a39`; packet archived. Joint native proof pending in 03 | Current-main affected drift checked, commission; no E2 merge prerequisite |
-| [DE-E1-02](2026-11-28--de-e1-02-qualification-consumers/CHANGE.md) | Maintained plain and Agent Core native qualification consumers, trace evidence | READY (dependency-gated), review 02 | 01 archived/joined and exact postconditions, commission |
+| [DE-E1-02](../../archive/2026-11/durable-execution/2026-11-28--de-e1-02-qualification-consumers/CHANGE.md) | Maintained plain and Agent Core native qualification consumers, trace evidence | Source `a18281fa719236a221ceda8b1ab31bc59514eb25`; packet archived. Joint native proof pending in 03 | Done |
 | [DE-E1-03](2026-11-28--de-e1-03-joint-qualification/CHANGE.md) | Joined source and authorized native joint qualification, durable evidence and closure | READY (dependency-gated), review 02 | 01/02 archived/joined; accepted E2 on main synchronized into Design branch, affected drift checked; exact clean candidate, commission; operator authorization and capacity for live proof |
 
 ## Branch and proof ownership
