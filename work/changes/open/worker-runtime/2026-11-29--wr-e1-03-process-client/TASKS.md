@@ -1,6 +1,6 @@
 # WR-E1-03 | task queue
 
-Base SHA: `38b4a2da9d0a47f8569a687c596c25f5e05bb1d1`; recheck target before dispatch. Change state: Proposed, selected task: none. Contract: [application](../../../../../docs/technical/platform/agent-worker.md), [group](../README.md). Shared path lock: parent; serial T01–T04; separate worktrees for parallel Changes.
+Base SHA: `38b4a2da9d0a47f8569a687c596c25f5e05bb1d1`; recheck target before dispatch. Change state: READY (dependency-gated), not commissioned; selected task: none. Contract: [application](../../../../../docs/technical/platform/agent-worker.md), [group](../README.md). Shared path lock: parent; serial T01–T04; separate worktrees for parallel Changes.
 
 ## T01 | Config and admission | PLANNER-READY (subject to Change readiness)
 

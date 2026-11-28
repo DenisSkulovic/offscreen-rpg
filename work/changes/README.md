@@ -1,6 +1,6 @@
 # Changes | active catalog
 
-**Worker Runtime E1:** [WR-E1-01–06 current batch](open/worker-runtime/README.md); owner-ratified defended architecture, proposed for independent readiness. No commission, native proof or queue change.
+**Worker Runtime E1:** [WR-E1-01–06 current batch](open/worker-runtime/README.md); owner-ratified defended architecture, READY (dependency-gated), review 02; H01–H04 closed. No commission, native proof or queue change.
 
 **Gameplay Knowledge Refoundation E2:** [PWR-E2-01–05](open/gameplay-knowledge-refoundation/README.md); owner-ratified G1–G4, all five READY (dependency-gated), H01 CLOSED per review 02 linked in the group register. Planning preflight captured; refreshed source, preparation and commission pending. No queue change or live authorization.
 
