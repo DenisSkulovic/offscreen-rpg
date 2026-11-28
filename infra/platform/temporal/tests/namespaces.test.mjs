@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { describeTemporalNamespace, createTemporalNamespace, parseTemporalDescribe } from '../namespaces.mjs';
+import { describeTemporalNamespace, createTemporalNamespace, parseTemporalDescribe, observeRegisteredDevNamespace } from '../namespaces.mjs';
 import {
   createQualificationNamespace,
   assertQualificationNamespaceAdmission,
@@ -278,4 +278,64 @@ test('ordinary describe/create behavior is unchanged by the strict route', () =>
   assert.doesNotThrow(() => createTemporalNamespace('dev', 'offscreen-dev-1', 2, {
     run: (c, args) => { assert.ok(args.includes('2d')); return { ok: true, status: 0 }; },
   }));
+});
+
+// ---- strict registered-namespace observer (WR-E1-05 T03 / H03) ----
+const OBS_NAME = 'offscreen-dev-1';
+const OBS_ID = '3f1c2a4e-5b6d-4e7f-8a9b-0c1d2e3f4a5b';
+const obsBody = (info = {}, ttl = '86400s', cfg = 'config') => JSON.stringify({
+  namespaceInfo: { id: OBS_ID, name: OBS_NAME, state: 'NAMESPACE_STATE_REGISTERED', ...info },
+  [cfg]: { workflowExecutionRetentionTtl: ttl },
+});
+const obsRun = (result, calls = []) => (command, args, options) => { calls.push({ command, args, options }); return result; };
+const ok = (stdout) => ({ ok: true, status: 0, stdout, stderr: '' });
+
+test('strict observer accepts only exact registered name/id/retention via the bounded read-only admin describe', () => {
+  const calls = [];
+  const good = observeRegisteredDevNamespace(OBS_NAME, OBS_ID, { run: obsRun(ok(obsBody()), calls) });
+  assert.deepEqual(good, { ok: true, namespace: OBS_NAME, id: OBS_ID, retentionSeconds: 86400 });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].command, 'kubectl');
+  assert.deepEqual(calls[0].args, ['--context', 'kind-offscreen-dev', '-n', 'offscreen-dev-temporal',
+    'exec', 'deploy/temporal-admintools', '--', 'temporal', 'operator', 'namespace',
+    'describe', '--namespace', OBS_NAME, '--output', 'json', '--address', 'temporal-frontend:7233']);
+  assert.equal(calls[0].options.timeoutMs, 30_000);
+  for (const state of [1, 'Registered', 'NAMESPACE_STATE_REGISTERED']) {
+    assert.equal(observeRegisteredDevNamespace(OBS_NAME, OBS_ID, { run: obsRun(ok(obsBody({ state }))) }).ok, true);
+  }
+  const pascal = JSON.stringify({ NamespaceInfo: { Id: OBS_ID, Name: OBS_NAME, State: 'Registered' },
+    Config: { WorkflowExecutionRetentionTtl: '86400s' } });
+  assert.equal(observeRegisteredDevNamespace(OBS_NAME, OBS_ID, { run: obsRun(ok(pascal)) }).ok, true);
+});
+
+test('strict observer refuses missing/nonregistered state even with matching tuple, and every drift', () => {
+  const noState = JSON.parse(obsBody());
+  delete noState.namespaceInfo.state;
+  const reason = (stdout, name = OBS_NAME, id = OBS_ID) => observeRegisteredDevNamespace(name, id, { run: obsRun(stdout) }).reason;
+  assert.equal(reason(ok(JSON.stringify(noState))), 'not-registered');
+  for (const state of [0, 2, 3, 4, 'NAMESPACE_STATE_UNSPECIFIED', 'NAMESPACE_STATE_DEPRECATED', 'Deleted', 'registered', null, '', 'Registered '])
+    assert.equal(reason(ok(obsBody({ state }))), 'not-registered', String(state));
+  assert.equal(reason(ok(obsBody({ id: '11111111-2222-4333-8444-555555555555' }))), 'identity-mismatch');
+  assert.equal(reason(ok(obsBody({ name: 'offscreen-dev-2' }))), 'observation-failed');
+  assert.equal(reason(ok(obsBody({}, '259200s'))), 'identity-mismatch');
+  assert.equal(reason(ok(obsBody({ State: 'Deleted' }))), 'observation-failed');
+  assert.equal(reason(ok(obsBody({ Id: '11111111-2222-4333-8444-555555555555' }))), 'observation-failed');
+  assert.equal(reason(ok('not json')), 'observation-failed');
+  assert.equal(reason({ ok: false, status: 1, stdout: '', stderr: 'NamespaceNotFound' }), 'observation-failed');
+  assert.equal(reason({ ok: false, status: null, timedOut: true, stdout: '' }), 'observation-failed');
+  assert.equal(reason({ ok: true, status: 0, missing: true, stdout: obsBody() }), 'observation-failed');
+  assert.equal(observeRegisteredDevNamespace(OBS_NAME, OBS_ID, { run() { throw new Error('boom'); } }).reason, 'observation-failed');
+  const raw = observeRegisteredDevNamespace(OBS_NAME, OBS_ID, { run: obsRun({ ok: false, status: 1, stderr: 'SECRET-DIAG' }) });
+  assert.deepEqual(raw, { ok: false, reason: 'observation-failed' });
+});
+
+test('strict observer refuses invalid bindings before any command and never writes', () => {
+  const run = () => assert.fail('invalid binding must not run commands');
+  for (const [name, id] of [['default', OBS_ID], ['offscreen-agent-poc-aaaaaaaa', OBS_ID], ['--namespace', OBS_ID],
+    [OBS_NAME, ''], [OBS_NAME, 'namespace-id'], [OBS_NAME, OBS_ID.toUpperCase()], [OBS_NAME, undefined], [undefined, OBS_ID]]) {
+    assert.deepEqual(observeRegisteredDevNamespace(name, id, { run }), { ok: false, reason: 'invalid-binding' });
+  }
+  const verbs = [];
+  observeRegisteredDevNamespace(OBS_NAME, OBS_ID, { run: (c, args) => { verbs.push(args[args.indexOf('namespace') + 1]); return ok(obsBody()); } });
+  assert.deepEqual(verbs, ['describe']);
 });

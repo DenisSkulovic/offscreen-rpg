@@ -253,7 +253,9 @@ export function selectColdStartDocuments(
  * @param {{ items?: Array<{ kind?: string, metadata?: { name?: string, labels?: Record<string, string> } }> }} inventory
  * @param {string} slotId
  */
-export function validateOwnedSlotInventory(inventory, slotId) {
+export function validateOwnedSlotInventory(inventory, slotId, options = {}) {
+  const optional = options.agentWorker ?? null;
+  let optionalSeen = false;
   const items = inventory?.items;
   if (!Array.isArray(items)) {
     return {
@@ -266,6 +268,39 @@ export function validateOwnedSlotInventory(inventory, slotId) {
     const name = item.metadata?.name ?? '';
     const kind = item.kind ?? '';
     const labels = item.metadata?.labels ?? {};
+    if (kind === 'Deployment' && optional && name === 'agent-worker') {
+      // Retained optional role: exact recorded UID, ownership labels and zero
+      // replicas. Never adopted by name or label alone.
+      if (
+        labels['offscreen.dev/slot'] !== slotId ||
+        labels['offscreen.dev/owner'] !== 'offscreen-dev'
+      ) {
+        return {
+          ok: false,
+          id: 'workload-inventory',
+          detail: `managed-name collision ${name}`,
+        };
+      }
+      if (
+        typeof optional.deploymentUid !== 'string' ||
+        item.metadata?.uid !== optional.deploymentUid
+      ) {
+        return {
+          ok: false,
+          id: 'agent-worker-uid',
+          detail: 'agent-worker Deployment UID does not match the retained record',
+        };
+      }
+      if (optional.requireZero !== false && item.spec?.replicas !== 0) {
+        return {
+          ok: false,
+          id: 'agent-worker-replicas',
+          detail: 'retained agent-worker Deployment is not at zero replicas',
+        };
+      }
+      optionalSeen = true;
+      continue;
+    }
     if (kind === 'Deployment') {
       if (!WORKLOADS.includes(name)) {
         return {
@@ -305,6 +340,13 @@ export function validateOwnedSlotInventory(inventory, slotId) {
         };
       }
     }
+  }
+  if (optional && !optionalSeen) {
+    return {
+      ok: false,
+      id: 'agent-worker-missing',
+      detail: 'retained agent-worker Deployment is missing or was replaced',
+    };
   }
   return { ok: true };
 }
@@ -348,8 +390,21 @@ export function assertSlotOwnership(record, observed) {
       'foreign-namespace',
       `foreign-namespace ${observed?.namespace ?? 'missing'}`,
     );
+  const retainedUid = record.agentWorker?.deploymentUid ?? null;
   for (const name of observed.workloads ?? []) {
+    if (name === 'agent-worker' && record.agentWorker) {
+      if (retainedUid === null || observed.agentWorkerUid !== retainedUid)
+        throw refusal('agent-worker-uid', 'agent-worker UID mismatch');
+      continue;
+    }
     if (!WORKLOADS.includes(name)) throw refusal('unexpected-workload', name);
+  }
+  if (
+    retainedUid !== null &&
+    observed.workloads &&
+    !observed.workloads.includes('agent-worker')
+  ) {
+    throw refusal('agent-worker-missing', 'retained agent-worker is missing');
   }
   for (const [name, uid] of Object.entries(record.resourceUids ?? {})) {
     if (observed.secretUids?.[name] && observed.secretUids[name] !== uid)

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { assertRenderedGraph, assertSlotOwnership, deriveSlotCookiePrefix, DEV_POD_RUNTIME_RECEIPT_DIR, renderDevSlotAppGraph, renderTiltDeploymentDocuments, renderTiltDeploymentYaml, selectColdStartDocuments } from '../src/rendering/dev-slot-app-graph.mjs';
+import { assertRenderedGraph, assertSlotOwnership, deriveSlotCookiePrefix, DEV_POD_RUNTIME_RECEIPT_DIR, renderDevSlotAppGraph, renderTiltDeploymentDocuments, renderTiltDeploymentYaml, selectColdStartDocuments, validateOwnedSlotInventory } from '../src/rendering/dev-slot-app-graph.mjs';
 
 const ports = { game: 3100 };
 
@@ -226,4 +226,37 @@ test('optional agentWorker: malformed binding refuses and assertion refuses unse
   secret.at(-1).spec.template.spec.containers[0].env.push({ name: 'X', valueFrom: { secretKeyRef: { name: 's', key: 'k' } } });
   assert.throws(() => assertRenderedGraph(secret, 'dev-1', { agentWorker: AGENT_WORKER }), { code: 'image' });
   assert.equal(assertRenderedGraph(opted.documents, 'dev-1', { agentWorker: AGENT_WORKER }), true);
+});
+
+const AGENT_UID = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
+const owned = { 'offscreen.dev/slot': 'dev-1', 'offscreen.dev/owner': 'offscreen-dev' };
+const dep = (name, extra = {}) => ({ kind: 'Deployment', metadata: { name, labels: owned, ...extra.metadata }, spec: { replicas: 0, ...extra.spec } });
+const inv = (...items) => ({ items: [dep('game-web'), ...items] });
+const exp = { agentWorker: { deploymentUid: AGENT_UID, requireZero: true } };
+
+test('legacy inventory validation still refuses a named optional Deployment', () => {
+  const r = validateOwnedSlotInventory(inv(dep('agent-worker', { metadata: { uid: AGENT_UID } })), 'dev-1');
+  assert.equal(r.ok, false);
+  assert.match(r.detail, /unexpected workload agent-worker/);
+  assert.deepEqual(validateOwnedSlotInventory(inv(), 'dev-1'), { ok: true });
+});
+
+test('retained optional inventory requires exact UID, ownership labels and zero replicas', () => {
+  assert.deepEqual(validateOwnedSlotInventory(inv(dep('agent-worker', { metadata: { uid: AGENT_UID } })), 'dev-1', exp), { ok: true });
+  const id = (r) => r.id;
+  assert.equal(id(validateOwnedSlotInventory(inv(), 'dev-1', exp)), 'agent-worker-missing');
+  assert.equal(id(validateOwnedSlotInventory(inv(dep('agent-worker', { metadata: { uid: '11111111-2222-4333-8444-555555555555' } })), 'dev-1', exp)), 'agent-worker-uid');
+  assert.equal(id(validateOwnedSlotInventory(inv(dep('agent-worker', { metadata: { uid: AGENT_UID, labels: {} } })), 'dev-1', exp)), 'workload-inventory');
+  assert.equal(id(validateOwnedSlotInventory(inv(dep('agent-worker', { metadata: { uid: AGENT_UID }, spec: { replicas: 1 } })), 'dev-1', exp)), 'agent-worker-replicas');
+  assert.equal(id(validateOwnedSlotInventory(inv(dep('agent-worker', { metadata: { uid: AGENT_UID } })), 'dev-1', { agentWorker: { deploymentUid: null } })), 'agent-worker-uid');
+});
+
+test('slot ownership compares the explicit optional UID only when the record retains one', () => {
+  const rec = { slotId: 'dev-1', namespace: 'offscreen-dev-1', cluster: 'kind-offscreen-dev' };
+  const seen = { context: 'kind-offscreen-dev', namespace: 'offscreen-dev-1', schemaReady: true, cookiePrefix: 'dev-1' };
+  assert.throws(() => assertSlotOwnership(rec, { ...seen, workloads: ['agent-worker'] }), /agent-worker/);
+  const withAgent = { ...rec, agentWorker: { deploymentUid: AGENT_UID } };
+  assert.ok(assertSlotOwnership(withAgent, { ...seen, workloads: ['game-web', 'agent-worker'], agentWorkerUid: AGENT_UID }));
+  assert.throws(() => assertSlotOwnership(withAgent, { ...seen, workloads: ['agent-worker'], agentWorkerUid: 'x' }), /UID mismatch/);
+  assert.throws(() => assertSlotOwnership(withAgent, { ...seen, workloads: ['game-web'] }), /missing/);
 });

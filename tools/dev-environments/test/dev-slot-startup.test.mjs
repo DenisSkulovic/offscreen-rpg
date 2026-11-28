@@ -1117,3 +1117,411 @@ test('helm failure refuses before workload apply', async () => {
   assert.equal(result.ok, false);
   assert.equal(result.refusals[0].id, 'helm');
 });
+
+// ---- WR-E1-05 T03: optional agent-worker admission, create and custody ----
+
+const NS_UID = '0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8';
+const TEMPORAL_ID = '3f1c2a4e-5b6d-4e7f-8a9b-0c1d2e3f4a5b';
+const CREATED_UID = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
+const ATTEMPT_ID = '5d3f7c2e-1a4b-4c6d-9e8f-0a1b2c3d4e5f';
+const FP = 'a'.repeat(64);
+const DIGEST = `sha256:${'c'.repeat(64)}`;
+const sha = (ch) => `sha256:${ch.repeat(64)}`;
+const RECEIPT = {
+  ref: `offscreen-dev-workspace:agent-${FP}`,
+  fingerprint: FP,
+  digest: DIGEST,
+  bundleSha256: 'b'.repeat(64),
+  nodes: Object.fromEntries(
+    ['n1', 'n2'].map((n) => [
+      n,
+      { configId: sha('d'), manifestDigest: sha('e'), targetDigest: DIGEST },
+    ]),
+  ),
+};
+const OWNED_LABELS = {
+  'offscreen.dev/slot': 'dev-3',
+  'offscreen.dev/owner': 'offscreen-dev',
+};
+const nodeItem = (name) => ({
+  metadata: { name },
+  spec: {},
+  status: {
+    conditions: [{ type: 'Ready', status: 'True' }],
+    allocatable: { cpu: '4', memory: '8Gi', pods: '110' },
+  },
+});
+const agentDeployment = (uid = CREATED_UID, replicas = 0) => ({
+  kind: 'Deployment',
+  apiVersion: 'apps/v1',
+  metadata: {
+    name: 'agent-worker',
+    namespace: 'offscreen-dev-3',
+    uid,
+    labels: OWNED_LABELS,
+  },
+  spec: { replicas },
+});
+const parkedRecord = () => ({
+  version: 1,
+  namespaceUid: NS_UID,
+  temporalNamespaceId: TEMPORAL_ID,
+  deploymentUid: CREATED_UID,
+  createAttemptId: ATTEMPT_ID,
+  phase: 'parked',
+  binding: RECEIPT,
+  desiredReplicas: 0,
+  memoryProfile: 'lean',
+  manifestSha256: 'f'.repeat(64),
+});
+const SELECTION = Object.freeze({ enabled: true, replicas: 1, memoryProfile: 'lean' });
+
+function agentFake(opts = {}) {
+  const log = [];
+  const store = { record: opts.retained ?? null };
+  let observedNs = 0;
+  let optional = opts.optional ?? { deployment: null, pods: [] };
+  const agent = {
+    lockHeld: () => opts.lockHeld ?? true,
+    newId: () => ATTEMPT_ID,
+    observeNamespace: (name, id) => {
+      observedNs += 1;
+      log.push('observe-ns');
+      return (
+        opts.observe?.(observedNs) ?? {
+          ok: true,
+          namespace: name,
+          id,
+          retentionSeconds: 86400,
+        }
+      );
+    },
+    cas: ({ expected, next, noUnknownMutation }) => {
+      assert.deepEqual(expected, store.record);
+      if (opts.casFail?.(next)) throw Object.assign(new Error('x'), { id: 'agent-worker-stale' });
+      log.push(`journal:${next?.phase ?? 'absent'}${noUnknownMutation ? ':rollback' : ''}`);
+      store.record = next;
+    },
+    readMemAvailableKib: () => {
+      log.push('capacity');
+      return opts.mem?.(log.filter((l) => l === 'capacity').length) ?? 16 * 1024 * 1024;
+    },
+    readOtherReservedMiB: () => 0,
+    observeCluster: () => ({ ok: true, nodes: [nodeItem('n1'), nodeItem('n2')], pods: [] }),
+    observeOptional: () => {
+      log.push('observe-optional');
+      return opts.observeOptional?.(log, optional) ?? { ok: true, ...optional };
+    },
+    buildArtifact: () => {
+      log.push('build');
+      return opts.receipt ?? RECEIPT;
+    },
+    renderAgentDocument: ({ replicas }) => agentDeployment('00000000-0000-4000-8000-000000000000', replicas),
+    createDeployment: () => {
+      log.push('create');
+      if (opts.create) return opts.create();
+      optional = { deployment: agentDeployment(), pods: [] };
+      return { status: 0, stdout: JSON.stringify(agentDeployment()) };
+    },
+  };
+  return { agent, log, store };
+}
+
+function agentDeps(fake, extra = {}) {
+  return deps({
+    agentStartup: fake.agent,
+    ensureTemporal: async () => ({ ok: true, namespace: 'offscreen-dev-3', id: TEMPORAL_ID }),
+    project: async () => ({ ok: true, dbUid: 'db', s3Uid: 's3', appUid: 'app', namespaceUid: NS_UID, images: {} }),
+    ...extra,
+  });
+}
+
+const run = (used, extra = {}) =>
+  reconcileDevSlot(
+    { worktree: '/tmp/new', registryRoot: '/tmp/reg', owner: extra.owner ?? { ...record }, agentWorkerSelection: extra.selection === undefined ? SELECTION : extra.selection },
+    used,
+  );
+
+test('default start without selection or record never touches the optional path', async () => {
+  const fake = agentFake();
+  const used = deps({ agentStartup: fake.agent });
+  const result = await reconcileDevSlot({ worktree: '/tmp/new', registryRoot: '/tmp/reg' }, used);
+  assert.equal(result.ok, true);
+  assert.equal('agentWorker' in result, false);
+  assert.deepEqual(fake.log, []);
+});
+
+test('first opt-in: ordered mutation log, one create at zero, acknowledgment before handoff', async () => {
+  const fake = agentFake();
+  const used = agentDeps(fake);
+  const result = await run(used);
+  assert.equal(result.ok, true, result.detail);
+  assert.deepEqual(fake.log, [
+    'observe-ns', // strict observation after ordinary ensure
+    'observe-optional', // exact absence
+    'capacity', // preflight before any journal/build
+    'journal:prepare-pending',
+    'capacity', // reservation recheck
+    'build',
+    'observe-ns', // refresh after image work, before create
+    'journal:create-pending',
+    'create',
+    'observe-optional', // same-UID zero readback
+    'journal:activation-pending', // acknowledgment before Tilt handoff
+  ]);
+  assert.deepEqual(used.calls, ['artifact', 'sql', 'migration', 's3', 'images']);
+  const agent = result.agentWorker;
+  assert.equal(agent.deploymentUid, CREATED_UID);
+  assert.equal(agent.record.phase, 'activation-pending');
+  assert.equal(agent.record.desiredReplicas, 1);
+  assert.equal(agent.record.createAttemptId, ATTEMPT_ID);
+  assert.deepEqual(agent.record.binding, RECEIPT);
+  assert.match(agent.manifest.sha256, /^[0-9a-f]{64}$/);
+  assert.equal(agent.record.manifestSha256, agent.manifest.sha256);
+  assert.equal(fake.store.record, agent.record);
+  assert.equal(fake.log.filter((l) => l === 'create').length, 1);
+});
+
+test('initial strict observation failure stops before project, image, journal, build and create', async () => {
+  for (const reason of ['not-registered', 'identity-mismatch', 'observation-failed']) {
+    const fake = agentFake({ observe: () => ({ ok: false, reason }) });
+    const used = agentDeps(fake);
+    const result = await run(used);
+    assert.equal(result.ok, false);
+    assert.equal(result.phase, 'agent-worker');
+    assert.match(result.detail, new RegExp(reason));
+    assert.deepEqual(fake.log, ['observe-ns']);
+    assert.equal(used.calls.includes('project'), false);
+    assert.equal(used.calls.includes('images'), false);
+  }
+});
+
+test('observer reporting a different tuple than requested is refused', async () => {
+  const fake = agentFake({ observe: () => ({ ok: true, namespace: 'offscreen-dev-3', id: '11111111-2222-4333-8444-555555555555' }) });
+  const result = await run(agentDeps(fake));
+  assert.equal(result.ok, false);
+  assert.deepEqual(fake.log, ['observe-ns']);
+});
+
+test('refreshed admission failure after build retains prepare-pending and never creates', async () => {
+  const fake = agentFake({ observe: (n) => (n === 1 ? { ok: true, namespace: 'offscreen-dev-3', id: TEMPORAL_ID } : { ok: false, reason: 'not-registered' }) });
+  const result = await run(agentDeps(fake));
+  assert.equal(result.ok, false);
+  assert.match(result.detail, /refreshed namespace observation failed: not-registered/);
+  assert.equal(fake.log.includes('build'), true);
+  assert.equal(fake.log.includes('create'), false);
+  assert.equal(fake.store.record.phase, 'prepare-pending');
+  assert.equal(fake.store.record.deploymentUid, null);
+  assert.equal(fake.log.some((l) => l === 'journal:create-pending'), false);
+});
+
+test('foreign same-name resource and unreadable inventory cause zero optional writes', async () => {
+  for (const optionalState of [
+    { deployment: agentDeployment('11111111-2222-4333-8444-555555555555'), pods: [] },
+    { deployment: null, pods: [{ metadata: { name: 'agent-worker-x' } }] },
+  ]) {
+    const fake = agentFake({ optional: optionalState });
+    const result = await run(agentDeps(fake));
+    assert.equal(result.ok, false);
+    assert.match(result.detail, /agent-worker-foreign/);
+    assert.deepEqual(fake.log, ['observe-ns', 'observe-optional']);
+    assert.equal(fake.store.record, null);
+  }
+  const unreadable = agentFake({ observeOptional: () => ({ ok: false }) });
+  assert.equal((await run(agentDeps(unreadable))).ok, false);
+  assert.equal(unreadable.log.includes('journal:prepare-pending'), false);
+});
+
+test('capacity refusal precedes journal and build; a post-journal race rolls back provably', async () => {
+  const low = agentFake({ mem: () => 1024 * 1024 });
+  const lowResult = await run(agentDeps(low));
+  assert.equal(lowResult.ok, false);
+  assert.match(lowResult.detail, /capacity-host/);
+  assert.deepEqual(low.log, ['observe-ns', 'observe-optional', 'capacity']);
+
+  const unknown = agentFake({ mem: () => 0 });
+  assert.match((await run(agentDeps(unknown))).detail, /capacity-unknown/);
+
+  const race = agentFake({ mem: (n) => (n === 1 ? 16 * 1024 * 1024 : 1024 * 1024) });
+  const raced = await run(agentDeps(race));
+  assert.equal(raced.ok, false);
+  assert.deepEqual(race.log.filter((l) => l.startsWith('journal')), ['journal:prepare-pending', 'journal:absent:rollback']);
+  assert.equal(race.store.record, null);
+  assert.equal(race.log.includes('build'), false);
+});
+
+test('create timeout, failure and malformed results retain create-pending without retry or ack', async () => {
+  const cases = {
+    timeout: () => ({ status: null, error: new Error('ETIMEDOUT'), signal: 'SIGTERM', stdout: '' }),
+    failed: () => ({ status: 1, stdout: '' }),
+    malformed: () => ({ status: 0, stdout: 'not json' }),
+    noUid: () => ({ status: 0, stdout: JSON.stringify({ ...agentDeployment(), metadata: { ...agentDeployment().metadata, uid: 'abc' } }) }),
+    nonzero: () => ({ status: 0, stdout: JSON.stringify(agentDeployment(CREATED_UID, 1)) }),
+    foreignLabels: () => ({ status: 0, stdout: JSON.stringify({ ...agentDeployment(), metadata: { ...agentDeployment().metadata, labels: {} } }) }),
+  };
+  for (const [label, create] of Object.entries(cases)) {
+    const fake = agentFake({ create });
+    const result = await run(agentDeps(fake));
+    assert.equal(result.ok, false, label);
+    assert.match(result.detail, /agent-create-ambiguous/, label);
+    assert.equal(fake.log.filter((l) => l === 'create').length, 1, label);
+    assert.equal(fake.store.record.phase, 'create-pending', label);
+    assert.equal(fake.store.record.deploymentUid, null, label);
+    assert.equal(fake.log.includes('journal:activation-pending'), false, label);
+  }
+});
+
+test('missing or replaced UID on readback after create retains pending', async () => {
+  for (const readback of [
+    { ok: true, deployment: null, pods: [] },
+    { ok: true, deployment: agentDeployment('11111111-2222-4333-8444-555555555555'), pods: [] },
+    { ok: true, deployment: agentDeployment(CREATED_UID, 1), pods: [] },
+  ]) {
+    let created = false;
+    const fake = agentFake({
+      create: () => ((created = true), { status: 0, stdout: JSON.stringify(agentDeployment()) }),
+      observeOptional: (_log, optional) => (created ? readback : { ok: true, ...optional }),
+    });
+    const result = await run(agentDeps(fake));
+    assert.equal(result.ok, false);
+    assert.equal(fake.store.record.phase, 'create-pending');
+  }
+});
+
+test('failed acknowledgment persistence stops with create-pending retained and no activation', async () => {
+  const fake = agentFake({ casFail: (next) => next.phase === 'activation-pending' });
+  const result = await run(agentDeps(fake));
+  assert.equal(result.ok, false);
+  assert.match(result.detail, /agent-journal/);
+  assert.equal(result.agentWorker, undefined);
+  assert.equal(fake.store.record.phase, 'create-pending');
+  const noCreatePending = agentFake({ casFail: (next) => next.phase === 'create-pending' });
+  assert.equal((await run(agentDeps(noCreatePending))).ok, false);
+  assert.equal(noCreatePending.log.includes('create'), false);
+  assert.equal((await run(agentDeps(agentFake({ lockHeld: false })))).ok, false);
+});
+
+test('Temporal namespace ID drift and namespace UID drift refuse retained custody', async () => {
+  const drift = agentFake({ retained: { ...parkedRecord(), temporalNamespaceId: '11111111-2222-4333-8444-555555555555' } });
+  const driftResult = await run(agentDeps(drift), { owner: { ...record, agentWorker: drift.store.record } });
+  assert.match(driftResult.detail, /agent-namespace-drift/);
+  assert.deepEqual(drift.log, []);
+  const uid = agentFake({ retained: { ...parkedRecord(), namespaceUid: '11111111-2222-4333-8444-555555555555' }, optional: { deployment: agentDeployment(), pods: [] } });
+  const uidResult = await run(agentDeps(uid, { ensureTemporal: async () => ({ ok: true, namespace: 'offscreen-dev-3', id: TEMPORAL_ID }) }), { owner: { ...record, agentWorker: uid.store.record } });
+  assert.match(uidResult.detail, /agent-namespace-uid/);
+  assert.equal(uid.log.some((l) => l.startsWith('journal') || l === 'build' || l === 'create'), false);
+});
+
+test('parked reactivation reuses the exact UID and frozen binding with no create', async () => {
+  const fake = agentFake({ retained: parkedRecord(), optional: { deployment: agentDeployment(), pods: [] } });
+  const result = await run(agentDeps(fake), { owner: { ...record, agentWorker: parkedRecord() }, selection: { enabled: true, replicas: 2, memoryProfile: 'lean' } });
+  assert.equal(result.ok, true, result.detail);
+  assert.equal(fake.log.includes('create'), false);
+  assert.deepEqual(fake.log.filter((l) => l.startsWith('journal')), ['journal:prepare-pending', 'journal:activation-pending']);
+  assert.equal(result.agentWorker.deploymentUid, CREATED_UID);
+  assert.equal(result.agentWorker.record.desiredReplicas, 2);
+  assert.equal(result.agentWorker.record.createAttemptId, ATTEMPT_ID);
+});
+
+test('parked reactivation refuses missing, replaced, scaled, podded and changed-artifact state', async () => {
+  const owner = { ...record, agentWorker: parkedRecord() };
+  const states = {
+    missing: { deployment: null, pods: [] },
+    replaced: { deployment: agentDeployment('11111111-2222-4333-8444-555555555555'), pods: [] },
+    scaled: { deployment: agentDeployment(CREATED_UID, 1), pods: [] },
+    pods: { deployment: agentDeployment(), pods: [{}] },
+  };
+  for (const [label, optional] of Object.entries(states)) {
+    const fake = agentFake({ retained: parkedRecord(), optional });
+    const result = await run(agentDeps(fake), { owner });
+    assert.equal(result.ok, false, label);
+    assert.equal(fake.log.some((l) => l.startsWith('journal') || l === 'build' || l === 'create'), false, label);
+  }
+  const changed = agentFake({ retained: parkedRecord(), optional: { deployment: agentDeployment(), pods: [] }, receipt: { ...RECEIPT, fingerprint: undefined } });
+  assert.equal((await run(agentDeps(changed), { owner })).ok, false);
+  const other = { ...RECEIPT, fingerprint: 'e'.repeat(64), ref: `offscreen-dev-workspace:agent-${'e'.repeat(64)}` };
+  const swapped = agentFake({ retained: parkedRecord(), optional: { deployment: agentDeployment(), pods: [] }, receipt: other });
+  const swappedResult = await run(agentDeps(swapped), { owner });
+  assert.match(swappedResult.detail, /agent-artifact-changed/);
+  assert.equal(swapped.log.includes('create'), false);
+  assert.equal(swapped.store.record.phase, 'prepare-pending');
+  const profile = agentFake({ retained: parkedRecord() });
+  assert.match((await run(agentDeps(profile), { owner, selection: { enabled: true, replicas: 1, memoryProfile: 'fallback' } })).detail, /agent-worker-profile/);
+});
+
+test('retained non-parked custody refuses every start before mutation', async () => {
+  for (const phase of ['prepare-pending', 'create-pending', 'activation-pending', 'active', 'park-incomplete']) {
+    const retained = { ...parkedRecord(), phase, desiredReplicas: 1, deploymentUid: phase === 'create-pending' ? null : CREATED_UID, manifestSha256: phase === 'activation-pending' || phase === 'active' ? 'f'.repeat(64) : null, binding: RECEIPT };
+    for (const selection of [SELECTION, null]) {
+      const fake = agentFake({ retained });
+      const used = agentDeps(fake);
+      const result = await run(used, { owner: { ...record, agentWorker: retained }, selection });
+      assert.equal(result.ok, false, `${phase}/${selection}`);
+      assert.equal(result.phase, 'agent-worker');
+      assert.deepEqual(used.calls, []);
+      assert.deepEqual(fake.log, []);
+    }
+  }
+});
+
+test('default start after retained parked verifies zero/UID and applies nothing optional', async () => {
+  const owner = { ...record, agentWorker: parkedRecord() };
+  const good = agentFake({ retained: parkedRecord(), optional: { deployment: agentDeployment(), pods: [] } });
+  const result = await run(agentDeps(good), { owner, selection: null });
+  assert.equal(result.ok, true, result.detail);
+  assert.deepEqual(good.log, ['observe-optional']);
+  assert.equal('agentWorker' in result, false);
+  for (const optional of [{ deployment: null, pods: [] }, { deployment: agentDeployment('11111111-2222-4333-8444-555555555555'), pods: [] }, { deployment: agentDeployment(CREATED_UID, 1), pods: [] }]) {
+    const bad = agentFake({ retained: parkedRecord(), optional });
+    assert.equal((await run(agentDeps(bad), { owner, selection: null })).ok, false);
+  }
+  const drift = agentFake({ retained: parkedRecord() });
+  const driftResult = await run(agentDeps(drift, { ensureTemporal: async () => ({ ok: true, namespace: 'offscreen-dev-3', id: '11111111-2222-4333-8444-555555555555' }) }), { owner, selection: null });
+  assert.match(driftResult.detail, /agent-namespace-drift/);
+});
+
+test('invalid selection or missing dependencies fail closed', async () => {
+  const bad = await run(agentDeps(agentFake()), { selection: { enabled: true, replicas: 3, memoryProfile: 'lean' } });
+  assert.equal(bad.ok, false);
+  const used = deps();
+  const none = await run(used);
+  assert.equal(none.ok, false);
+  assert.deepEqual(used.calls, []);
+});
+
+test('workload apply validates the retained optional and never bulk-creates it', async () => {
+  const projected = workloadProjected('dev-4');
+  projected.record = { ...projected.record, agentWorker: { ...parkedRecord(), deploymentUid: CREATED_UID } };
+  const agentItem = (uid, replicas = 0) => ({
+    kind: 'Deployment',
+    metadata: { name: 'agent-worker', uid, labels: { 'offscreen.dev/owner': 'offscreen-dev', 'offscreen.dev/slot': 'dev-4' } },
+    spec: { replicas },
+  });
+  const attempt = async (items) => {
+    const calls = [];
+    const runner = mockWorkloadKubectl(projected, calls, {
+      inventory: () => ({ status: 0, stdout: JSON.stringify({ items }), stderr: '', error: undefined, signal: null }),
+    });
+    const result = await applyOwnedSlotWorkloads(projected, { run: runner, helmRun: runner });
+    return { result, calls };
+  };
+  const ok = await attempt([agentItem(CREATED_UID)]);
+  assert.equal(ok.result.ok, true);
+  const created = ok.calls.filter((line) => line.includes(' create '));
+  assert.equal(created.length, 1);
+  assert.equal(ok.calls.some((line) => /agent-worker.*(apply|delete|scale|patch)/.test(line)), false);
+  for (const items of [[], [agentItem('11111111-2222-4333-8444-555555555555')], [agentItem(CREATED_UID, 1)]]) {
+    const bad = await attempt(items);
+    assert.equal(bad.result.ok, false);
+    assert.equal(bad.result.workloadsTouched, false);
+    assert.equal(bad.calls.some((line) => line.includes(' create ') || line.includes(' apply ')), false);
+  }
+  const plain = workloadProjected('dev-4');
+  const calls = [];
+  const runner = mockWorkloadKubectl(plain, calls, {
+    inventory: () => ({ status: 0, stdout: JSON.stringify({ items: [agentItem(CREATED_UID)] }), stderr: '', error: undefined, signal: null }),
+  });
+  const foreign = await applyOwnedSlotWorkloads(plain, { run: runner, helmRun: runner });
+  assert.equal(foreign.ok, false);
+  assert.match(foreign.refusals[0].detail, /unexpected workload agent-worker/);
+});
