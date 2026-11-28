@@ -1,6 +1,53 @@
 # PWR-E2-05 | joint wiki proof
 
-**Status:** NOT RUN. Custodian owns cheap checks and actual inventories; independent acceptance lead and owner own semantic/editorial acceptance. Source-level documentation acceptance, no runtime, cluster or provider proof.
+**Status:** T01–T03 executed, then a bounded editorial reconciliation. Owner acceptance of the corrected candidate NOT RUN. T04 NOT RUN.
+
+## Editorial reconciliation receipt
+
+Acceptance-lead assessment of `dd5f0d1dd80cc4484e9c2f95f32e7bcd5b4eee66`: no material architectural or semantic blocker. Corrections under T03:
+
+- `docs/product/README.md` replaces the future M01 partition sentence with the delivered E2 gameplay partition and links [Gameplay knowledge](../../../../../docs/product/gameplay/README.md).
+- `docs/product/gameplay/knowledge-and-perspective.md` routes the remote-cutaway limit to `space-and-movement.md#places-scenes-and-cinematic-presentation`.
+- Context and cost labels the modest memory demonstration as a proof target, not observed capability. STATUS remains the evidence record. Limitations on whole-history injection, first-playable scope, and unproven restart behavior stay.
+
+The first scoped comparison below was captured on a dirty tree while the three editorial edits were uncommitted. It is history, not the acceptance evidence.
+
+Clean verification at accepted SHA `a6514c71a10b8521ab3db4f42eb3f8e7d8d56360`, dirty false, compared with pre-cutover `4119d85fc9f646f719801ab9b85c3d6867aac7ee`: wiki-health exit 1, content-health exit 0, `check_docs.py` exit 1, plan guard exit 0, `git diff --check` exit 0. Issue identities 70 before and 70 after. The added set and the removed set are both empty. That clean comparison is the acceptance evidence.
+
+Dirty-tree capture, retained as history: the same exits and the same empty added and removed sets, while `docs/product/README.md`, `knowledge-and-perspective.md`, and the group register were still uncommitted.
+
+### Semantic specimens
+
+Source-inspected on the corrected articles. Not an owner acceptance and not a runtime result.
+
+| Specimen | Result | Anchor |
+| --- | --- | --- |
+| Bodyless / clockless | PASS | `rules.md#campaign-configuration`; `worlds-and-characters.md#flexible-settings-and-protagonists` |
+| Partial package with timed prerequisite | PASS | `rules.md#campaign-configuration` refuses a missing timing contract |
+| Instant versus two-day journey | PASS | `time-and-autonomy.md#pace`; instant is not clockless |
+| Mid-story change | PASS | campaign pins survive ordinary settings; migration is separate |
+| Five coins | PASS | `possessions-and-exchanges.md#a-worked-exchange` |
+| Prepared opportunity and absence | PASS | `actions-and-commitments.md#activity-history-and-resumption`; `time-and-autonomy.md#bounded-plans-for-absence` |
+| Paused travel | PASS | `space-and-movement.md#space-movement-and-maps`; `time-and-autonomy.md#pause-and-resume` |
+| Saved roll and same commitment | PASS | `rules.md#visible-rolls-and-activity-history`; `actions-and-commitments.md#activity-history-and-resumption` |
+| Rumor and absent retrieval | PASS | `knowledge-and-perspective.md#knowledge-and-perspective`; `#context-and-cost` |
+| H01 recall transfer | PASS | provenance span in `context-selection-and-recall.md#storyteller-facing-memory-tools`; spending file unchanged; product page links both technical owners and does not copy the implementation contract |
+| Historical fork | PASS | `continuity.md#committed-history-and-independent-forks` |
+| Solo and benchmarks | PASS | Harbor headings retained; benchmark page does not claim a passed run |
+
+### Reader journeys
+
+`wiki:find` at the prior candidate, rechecked in kind after these edits. Weak first hits are retrieval-quality limitations. The search engine was not changed.
+
+| Question | Correct owner | Automated first hit | Navigation |
+| --- | --- | --- | --- |
+| Who owns an item | `possessions-and-exchanges.md#ownership-and-quantity` | Experience principles, “who owns each reader promise” | Detour: the word “owns” matches a reader-promise table. Product README question row and the gameplay hub link the possession article. Nonblocking. |
+| What an actor knows | `knowledge-and-perspective.md#knowledge-and-perspective` | That heading | Direct. |
+| Where an interrupted journey stands | `space-and-movement.md#space-movement-and-maps` and `time-and-autonomy.md#pause-and-resume` | Gameplay hub, “Reader path, interrupted journey” | Hub is the correct entrance and points at space and time. Nonblocking that the spatial heading is not rank 1. |
+| Who admits a consequence | `rules.md#authority-split` and `actions-and-commitments.md#from-intention-to-continuation` | `time-and-autonomy.md#clock-consequences-and-narration` | Detour: “consequence” matches the clock section, which correctly separates narration from admission. Follow Rules and Actions from the hub. Nonblocking. |
+| What is actually implemented | `STATUS.md` | Living Book POC, then vision first-playable target; STATUS is the status companion | Product README states STATUS holds demonstrated capability. Nonblocking that the normative rank is a historical POC page. |
+
+**Status:** T01–T03 executed on `implementation/gameplay-knowledge-refoundation`. Editorial acceptance of this corrected candidate NOT RUN. T04 NOT RUN. Pre-cutover clean SHA `4119d85fc9f646f719801ab9b85c3d6867aac7ee` includes main `b10003dc1bb6b93a3ffdfbe696d0e0a8d2b68833`. Stage discovery before deletion: zero `docs-next` nodes and edges. Twelve files retired; `docs-next` absent. H01 provenance span replaced in `docs/technical/storyteller/context-selection-and-recall.md`; spending owner unchanged. Plan guard exit 0. Human semantic acceptance remains with the acceptance lead and owner. Source-level documentation acceptance, no runtime, cluster or provider proof.
 
 ## Populated stage and retirement
 

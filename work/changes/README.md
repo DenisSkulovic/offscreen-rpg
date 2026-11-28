@@ -2,7 +2,7 @@
 
 **Worker Runtime E1:** [WR-E1-01–06 current batch](open/worker-runtime/README.md); owner-ratified defended architecture, READY (dependency-gated), review 02; H01–H04 closed. No commission, native proof or queue change.
 
-**Gameplay Knowledge Refoundation E2:** [PWR-E2-01–05](open/gameplay-knowledge-refoundation/README.md); owner-ratified G1–G4, all five READY (dependency-gated), H01 CLOSED per review 02 linked in the group register. Planning preflight captured; refreshed source, preparation and commission pending. No queue change or live authorization.
+**Gameplay Knowledge Refoundation E2:** accepted and archived at `a6514c71a10b8521ab3db4f42eb3f8e7d8d56360`. [Group](archive/2026-11/other/gameplay-knowledge-refoundation/README.md) · [PWR-E2-05](archive/2026-11/other/2026-11-28--pwr-e2-05-canonical-cutover/CHANGE.md) · [Design](../designs/archive/gameplay-knowledge-refoundation/README.md).
 
 **Database Foundation E1:** [DBF-E1-01–04 runtime/lifecycle batch](open/database-foundation/README.md); proposed for focused readiness, no commission. Migration recovery and release authority/capacity remain separately evidence-gated. No live authorization or queue change.
 

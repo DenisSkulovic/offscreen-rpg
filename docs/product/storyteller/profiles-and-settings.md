@@ -83,6 +83,8 @@ A settings save creates a new immutable revision with an understandable effectiv
 
 At creation, distinguish editable play from a campaign whose declared settings are locked. The lock records exactly which fields are fixed: rule version, risk, storyteller customization and allowed speed controls. Accessibility, sound and private notification preferences remain personal. A future fork into an editable campaign must be visibly a new continuation, not a rewritten locked record.
 
+The initial [campaign configuration](../gameplay/rules.md#campaign-configuration) pins enabled mechanical packages and precise-clock participation even for editable play. A separately selected migration, not an ordinary settings save or fork, is required to change that boundary. Allowed creative and explicit pace changes retain their existing captured policy.
+
 A settings lock is only that. It is not anti-cheat and not permadeath, and Ironman may eventually bundle permadeath and other commitments without a lock being equated to the whole mode. In the recorded POC realization the lock is enforced server-side and cannot be silently disabled; that is a narrow realization claim, not anti-cheat certification or an implemented permadeath system. For the initial feature, label it **Locked settings**, with a visible summary before Start.
 
 See [game rules](../gameplay/rules.md) and [settings execution](../../technical/storyteller/versioned-settings.md).
