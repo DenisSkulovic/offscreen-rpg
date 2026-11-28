@@ -18,6 +18,7 @@ Existing classifications below are historical starting points, not fresh disposi
 
 | Item | Status |
 | --- | --- |
+| [Worker Runtime](open/worker-runtime/README.md) | E1 PROPOSED / investigating. Clean-slate application Worker composition; one synthetic Storyteller mission consumer, no provider spend. Next: settle pinned plugin, composition and lifecycle proof (2026-11-29 target). No implementation or live commission. |
 | [Database foundation](open/database-foundation/README.md) | E1 PROPOSED / investigating. Evolutionary PostgreSQL runtime, schema evolution, permission/capacity boundary and native qualification. Next: settle transaction outcomes, metadata recovery and release role transition (next design session; 2026-11-29 target). No implementation or live commission. |
 | [Product and wiki refoundation](open/product-and-wiki-refoundation/README.md) | E1 DEFENDED at `ea1df9bac04bb3aa6b874ef3727e7478c753ccd2`, owner-ratified 2026-11-28. [PWR-E1-01–04](../changes/open/product-and-wiki-refoundation/README.md) all four READY (dependency-gated); H01 CLOSED per readiness review 02; verify refreshed preflight, isolated promotion/custody and explicit commission before authoring. |
 | [Product documentation renewal](archive/product-documentation-renewal/README.md) | E1 DEFENDED at `c7058958ec3f43fd37ec680d05757561d628926b`; PD01–PD07 archived, product joint semantic acceptance PASS (documentation only); retired group register in [implementation record](archive/product-documentation-renewal/implementation-record/README.md). |
