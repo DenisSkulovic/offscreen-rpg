@@ -2,7 +2,7 @@
 
 **Database Foundation E1:** [DBF-E1-01–04 runtime/lifecycle batch](open/database-foundation/README.md); proposed for focused readiness, no commission. Migration recovery and release authority/capacity remain separately evidence-gated. No live authorization or queue change.
 
-**Product and Wiki Refoundation E1:** [PWR-E1-01–04](open/product-and-wiki-refoundation/README.md); defended at `ea1df9bac04bb3aa6b874ef3727e7478c753ccd2` and owner-ratified. All four Changes are archived and joined. Source editorial acceptance passed. Design main integration remains pending. No queue change.
+**Product and Wiki Refoundation E1:** [archived dossier](../designs/archive/product-and-wiki-refoundation/README.md). PWR-E1-01–04 archived and joined. Owner accepted the editorial foundation. Editorial and scoped navigation acceptance PASS (documentation only); see the retired group's [implementation record](../designs/archive/product-and-wiki-refoundation/implementation-record/README.md). Runtime and provider qualification NOT RUN. No queue change.
 
 **Durable Execution E1:** [DE-E1-01–03 current batch](open/durable-execution/README.md); owner-ratified defended architecture, all three Changes READY (dependency-gated) per [readiness review 02](open/durable-execution/READINESS-REVIEW-02.md) at `94da6ab0e187d8a4decd6f03f659940dbfc1b8f5`; both implementation-readiness High findings closed. 01/02 source construction may dispatch before E2 integration after current-source reconciliation, predecessor joins as applicable and commission; 03 requires accepted E2 main integration, synchronization and targeted reconciliation. Joint native qualification separately authorized; no queue change.
 
