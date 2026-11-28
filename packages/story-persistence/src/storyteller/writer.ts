@@ -62,7 +62,7 @@ export const storytellerWriterMission = pgTable(
       .defaultNow(),
   },
   (t) => [
-    unique('storyteller_writer_mission_generation').on(t.generationId),
+    uniqueIndex('storyteller_writer_mission_generation').on(t.generationId),
     index('storyteller_writer_mission_story').on(t.storyId),
     check(
       'storyteller_writer_mission_state',
@@ -126,7 +126,6 @@ export const storytellerWriterStep = pgTable(
     toolCallId: text('tool_call_id'),
     requestCasHash: text('request_cas_hash').notNull(),
     resultCasHash: text('result_cas_hash'),
-    responseObjectHash: text('response_object_hash'),
     revision: integer('revision').notNull(),
     state: text('state')
       .notNull()
@@ -148,9 +147,10 @@ export const storytellerWriterStep = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true, precision: 3 })
       .notNull()
       .defaultNow(),
+    responseObjectHash: text('response_object_hash'),
   },
   (t) => [
-    primaryKey({ columns: [t.missionId, t.contextId, t.ordinal] }),
+    primaryKey({ name: 'storyteller_writer_step_mission_context_ordinal', columns: [t.missionId, t.contextId, t.ordinal] }),
     uniqueIndex('storyteller_writer_step_attempt')
       .on(t.attemptId)
       .where(sql`${t.attemptId} IS NOT NULL`),

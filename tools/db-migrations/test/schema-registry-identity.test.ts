@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { is, Relations } from 'drizzle-orm';
-import { getTableConfig, PgTable } from 'drizzle-orm/pg-core';
+import { getTableConfig, PgTable, pgTable, integer } from 'drizzle-orm/pg-core';
 import {
   accountRelations as registryAccountRelations,
   sessionRelations as registrySessionRelations,
@@ -14,6 +14,7 @@ import * as auth from '../src/registry/auth.js';
 import * as outbox from '../src/registry/outbox.js';
 import * as qa from '../src/registry/qa.js';
 import * as story from '../src/registry/story.js';
+import * as registry from '../src/registry/index.js';
 import {
   accountRelations as sourceAccountRelations,
   sessionRelations as sourceSessionRelations,
@@ -26,171 +27,76 @@ const ORIGIN_SHA = '7033f654091a4fc66c7de6b0dce37e2b8fb504c1';
 const BASELINE_DIGEST =
   '1958c5f5dd8d31ff703fe3a8cce383e829900f9abc4a60d5c8d29eed0de34bad';
 
-const IDENTITY_EXPORTS = [
-  'user',
-  'session',
-  'account',
-  'verification',
-  'rateLimit',
-  'terminalDevicePairing',
-  'terminalAccessToken',
-] as const;
-
 const AUTH_RELATION_EXPORTS = [
   'userRelations',
   'sessionRelations',
   'accountRelations',
 ] as const;
 
-const STORY_EXPORTS = [
-  'storyDraft',
-  'generation',
-  'draftOpening',
-  'story',
-  'storyDocumentCommit',
-  'storyPassage',
-  'storySceneCheckpoint',
-  'storyControl',
-  'storyResolution',
-  'storyItem',
-  'storyViewerVisit',
-  'storyViewerVisitOpen',
-  'storyViewerVisitAck',
-  'storyPublicInspectTarget',
-  'customIntentCandidate',
-  'storyLaunch',
-  'campaign',
-  'worldObligation',
-  'worldObligationEvent',
-  'campaignSettings',
-  'campaignCommand',
-  'storyDelegationPolicy',
-  'storyDelegationPolicyCommand',
-  'gameOffer',
-  'campaignDelegatedOffer',
-  'gameActivity',
-  'gameActivityEvent',
-  'campaignReport',
-  'gameRoll',
-  'campaignConsequence',
-  'gameActionReceipt',
-  'gameActionExecution',
-  'gameActionExecutionEvent',
-  'storyPublicEvent',
-  'storytellerPreset',
-  'storytellerPublication',
-  'storytellerContextCapture',
-  'storytellerContextCaptureRearm',
-  'storytellerMemoryExploration',
-  'storytellerDispatchReview',
-  'storytellerDispatchReviewDecision',
-  'storytellerFunding',
-  'storytellerRun',
-  'storytellerOperation',
-  'storytellerAttempt',
-  'storytellerUsageAllocation',
-  'storytellerRetry',
-  'storytellerPromptProvenance',
-  'storytellerExecutionStage',
-  'storytellerSavedRepairAudit',
-  'storytellerCurrentPlatformPolicy',
-  'storytellerCurrentOwnerGrant',
-  'storytellerWriterMission',
-  'storytellerWriterStep',
-  'storytellerWriterChild',
-] as const;
-
-const ADMIN_EXPORTS = [
-  'adminStaffPrincipal',
-  'adminStaffSession',
-  'adminCapabilityAssignment',
-  'adminAuditEvent',
-  'adminCase',
-  'adminCaseLink',
-] as const;
-
-const QA_EXPORTS = ['qaRun', 'qaRunStage'] as const;
-
-const OUTBOX_EXPORTS = ['outbox'] as const;
-
-const ALL_TABLE_EXPORTS = [
-  ...IDENTITY_EXPORTS,
-  ...STORY_EXPORTS,
-  ...ADMIN_EXPORTS,
-  ...QA_EXPORTS,
-  ...OUTBOX_EXPORTS,
-] as const;
-
-function qualifiedName(table: PgTable): string {
-  const cfg = getTableConfig(table);
-  const schema = cfg.schema ?? 'public';
-  return `${schema}.${cfg.name}`;
-}
-
-function collectTableExports(
-  moduleNs: Record<string, unknown>,
-  expected: readonly string[],
-): string[] {
-  const found: string[] = [];
-  for (const name of expected) {
-    const value = moduleNs[name];
-    assert.ok(value !== undefined, `missing export ${name}`);
-    assert.ok(is(value, PgTable), `${name} is not a PgTable`);
-    found.push(name);
-  }
-  return found;
-}
-
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
-
 function loadBaseline(): Record<string, unknown> {
-  return JSON.parse(readFileSync(fixturePath, 'utf8')) as Record<
-    string,
-    unknown
-  >;
+  return JSON.parse(readFileSync(fixturePath, 'utf8')) as Record<string, unknown>;
 }
 
-test('registry exports match expected partition counts', () => {
-  assert.equal(IDENTITY_EXPORTS.length, 7);
-  assert.equal(STORY_EXPORTS.length, 55);
-  assert.equal(ADMIN_EXPORTS.length, 6);
-  assert.equal(QA_EXPORTS.length, 2);
-  assert.equal(OUTBOX_EXPORTS.length, 1);
-  assert.equal(ALL_TABLE_EXPORTS.length, 71);
-  assert.equal(AUTH_RELATION_EXPORTS.length, 3);
+function terminalNames(): string[] {
+  const meta = path.resolve('../../packages/db/migrations/meta');
+  const journal = JSON.parse(readFileSync(path.join(meta, '_journal.json'), 'utf8'));
+  const idx = journal.entries.at(-1).idx;
+  const terminal = JSON.parse(readFileSync(path.join(meta, `${String(idx).padStart(4, '0')}_snapshot.json`), 'utf8'));
+  return Object.keys(terminal.tables).sort();
+}
 
-  collectTableExports(auth, IDENTITY_EXPORTS);
-  collectTableExports(story, STORY_EXPORTS);
-  collectTableExports(admin, ADMIN_EXPORTS);
-  collectTableExports(qa, QA_EXPORTS);
-  collectTableExports(outbox, OUTBOX_EXPORTS);
-});
+function collectTables(moduleNs: Record<string, unknown>): Map<string, PgTable> {
+  const tables = new Map<string, PgTable>();
+  for (const [name, value] of Object.entries(moduleNs)) {
+    if (is(value, PgTable)) tables.set(name, value);
+  }
+  return tables;
+}
 
-test('registry exposes 71 unique qualified SQL table names', () => {
+function assertRegistry(
+  partitions: readonly Record<string, unknown>[],
+  root: Record<string, unknown>,
+  expectedNames: readonly string[],
+): void {
+  const exports = new Map<string, PgTable>();
   const names = new Set<string>();
-  const modules: Array<[Record<string, unknown>, readonly string[]]> = [
-    [auth, IDENTITY_EXPORTS],
-    [story, STORY_EXPORTS],
-    [admin, ADMIN_EXPORTS],
-    [qa, QA_EXPORTS],
-    [outbox, OUTBOX_EXPORTS],
-  ];
-  for (const [mod, expected] of modules) {
-    for (const exportName of expected) {
-      const table = mod[exportName];
-      assert.ok(is(table, PgTable));
-      const q = qualifiedName(table);
-      assert.ok(!names.has(q), `duplicate qualified name ${q}`);
-      names.add(q);
+  for (const partition of partitions) {
+    for (const [name, table] of collectTables(partition)) {
+      const cfg = getTableConfig(table);
+      const qualified = `${cfg.schema ?? 'public'}.${cfg.name}`;
+      assert.ok(!exports.has(name), `duplicate registry export ${name}`);
+      assert.ok(!names.has(qualified), `duplicate qualified name ${qualified}`);
+      exports.set(name, table);
+      names.add(qualified);
     }
   }
-  assert.equal(names.size, 71);
+  const rootTables = collectTables(root);
+  assert.deepEqual([...rootTables.keys()].sort(), [...exports.keys()].sort(), 'root/partition export inventory mismatch');
+  for (const [name, table] of exports) {
+    assert.equal(rootTables.get(name), table, `root export object identity mismatch: ${name}`);
+  }
+  assert.deepEqual([...names].sort(), [...expectedNames].sort(), 'terminal/registry table inventory mismatch');
+}
 
-  const baseline = loadBaseline();
-  const tables = baseline.tables as Record<string, unknown>;
-  const snapshotNames = Object.keys(tables).sort();
-  const registryNames = [...names].sort();
-  assert.deepEqual(registryNames, snapshotNames);
+const partitions = [auth, story, admin, qa, outbox];
+
+test('actual explicit registry and root exports match rolling terminal identity', () => {
+  assertRegistry(partitions, registry, terminalNames());
+});
+
+test('duplicate, omitted, unexpected and shadowed table exports are refused', () => {
+  const expected = terminalNames();
+  assert.throws(() => assertRegistry([...partitions, { duplicateUser: auth.user }], registry, expected), /duplicate qualified name/);
+  const { user: omitted, ...withoutUser } = auth;
+  assert.equal(omitted, auth.user);
+  const { user: omittedRoot, ...withoutRootUser } = registry;
+  assert.equal(omittedRoot, auth.user);
+  assert.throws(() => assertRegistry([withoutUser, story, admin, qa, outbox], registry, expected), /root\/partition/);
+  assert.throws(() => assertRegistry([withoutUser, story, admin, qa, outbox], withoutRootUser, expected), /terminal\/registry/);
+  const extra = pgTable('dbf_guard_unexpected', { id: integer('id').primaryKey() });
+  assert.throws(() => assertRegistry([...partitions, { extra }], { ...registry, extra }, expected), /terminal\/registry/);
+  assert.throws(() => assertRegistry(partitions, { ...registry, user: extra }, expected), /root export object identity/);
 });
 
 test('frozen synthetic baseline digest matches origin capture', () => {
@@ -207,6 +113,9 @@ test('auth relation exports are identical to @offscreen/identity-persistence/aut
   assert.equal(registryUserRelations, sourceUserRelations);
   assert.equal(registrySessionRelations, sourceSessionRelations);
   assert.equal(registryAccountRelations, sourceAccountRelations);
+  assert.equal(registry.userRelations, sourceUserRelations);
+  assert.equal(registry.sessionRelations, sourceSessionRelations);
+  assert.equal(registry.accountRelations, sourceAccountRelations);
 });
 
 test('mutating a copied snapshot table name breaks the baseline digest', () => {

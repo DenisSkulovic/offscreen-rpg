@@ -9,6 +9,8 @@ import {
   check,
   index,
   unique,
+  uniqueIndex,
+  foreignKey,
 } from 'drizzle-orm/pg-core';
 import { generation } from '../generations';
 
@@ -59,7 +61,6 @@ export const storytellerContextCapture = pgTable(
     materializationAttempts: integer('materialization_attempts')
       .notNull()
       .default(0),
-    rearmEpoch: integer('rearm_epoch').notNull().default(0),
     leaseId: uuid('lease_id'),
     leaseExpiresAt: timestamp('lease_expires_at', {
       withTimezone: true,
@@ -79,6 +80,7 @@ export const storytellerContextCapture = pgTable(
     })
       .notNull()
       .defaultNow(),
+    rearmEpoch: integer('rearm_epoch').notNull().default(0),
   },
   (t) => [
     unique('storyteller_context_capture_operation').on(t.operationId),
@@ -119,10 +121,7 @@ export const storytellerContextCaptureRearm = pgTable(
   {
     rearmId: uuid('rearm_id').primaryKey(),
     captureId: uuid('capture_id')
-      .notNull()
-      .references(() => storytellerContextCapture.captureId, {
-        onDelete: 'restrict',
-      }),
+      .notNull(),
     storyId: uuid('story_id').notNull(),
     operatorId: text('operator_id').notNull(),
     reasonCode: text('reason_code')
@@ -141,7 +140,12 @@ export const storytellerContextCaptureRearm = pgTable(
       .defaultNow(),
   },
   (t) => [
-    unique('storyteller_context_capture_rearm_one_epoch').on(t.captureId),
+    foreignKey({
+      name: 'storyteller_context_capture_rearm_capture_id_fk',
+      columns: [t.captureId],
+      foreignColumns: [storytellerContextCapture.captureId],
+    }).onDelete('restrict'),
+    uniqueIndex('storyteller_context_capture_rearm_one_epoch').on(t.captureId),
     index('storyteller_context_capture_rearm_story').on(t.storyId),
     check(
       'storyteller_context_capture_rearm_reason',

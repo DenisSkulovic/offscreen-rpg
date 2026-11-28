@@ -9,6 +9,7 @@ import {
   jsonb,
   timestamp,
   unique,
+  uniqueIndex,
   check,
   foreignKey,
   index,
@@ -116,8 +117,6 @@ export const storyPassage = pgTable(
     content: jsonb('content').$type<unknown>(),
     contentDocumentHash: text('content_document_hash'),
     interaction: jsonb('interaction').$type<unknown>(),
-    /** Optional published presentation envelope; never game authority. */
-    appearance: jsonb('appearance').$type<unknown>(),
     sourceGenerationId: uuid('source_generation_id').references(
       () => generation.id,
       { onDelete: 'restrict' },
@@ -126,6 +125,8 @@ export const storyPassage = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true, precision: 3 })
       .notNull()
       .defaultNow(),
+    /** Optional published presentation envelope; never game authority. */
+    appearance: jsonb('appearance').$type<unknown>(),
   },
   (t) => [
     unique('story_passage_sequence').on(t.storyId, t.sequence),
@@ -292,7 +293,7 @@ export const storyViewerVisit = pgTable(
     }).notNull(),
   },
   (t) => [
-    primaryKey({ columns: [t.storyId, t.viewerId] }),
+    primaryKey({ name: 'story_viewer_visit_pkey', columns: [t.storyId, t.viewerId] }),
     check(
       'story_viewer_visit_sequence',
       sql`${t.acknowledgedEventSequence} >= 0`,
@@ -305,11 +306,9 @@ export const storyViewerVisitOpen = pgTable(
   {
     visitToken: uuid('visit_token').primaryKey(),
     storyId: uuid('story_id')
-      .notNull()
-      .references(() => story.id, { onDelete: 'cascade' }),
+      .notNull(),
     viewerId: text('viewer_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'cascade' }),
+      .notNull(),
     previousSequence: bigint('previous_sequence', { mode: 'number' }),
     frontier: bigint('frontier', { mode: 'number' }).notNull(),
     expiresAt: timestamp('expires_at', {
@@ -324,6 +323,16 @@ export const storyViewerVisitOpen = pgTable(
       .defaultNow(),
   },
   (t) => [
+    foreignKey({
+      name: 'story_viewer_visit_open_viewer_id_fk',
+      columns: [t.viewerId],
+      foreignColumns: [user.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'story_viewer_visit_open_story_id_fk',
+      columns: [t.storyId],
+      foreignColumns: [story.id],
+    }).onDelete('cascade'),
     index('story_viewer_visit_open_story_viewer').on(t.storyId, t.viewerId),
     check('story_viewer_visit_open_frontier', sql`${t.frontier} >= 0`),
     check(
@@ -338,11 +347,9 @@ export const storyViewerVisitAck = pgTable(
   {
     ackId: uuid('ack_id').primaryKey(),
     storyId: uuid('story_id')
-      .notNull()
-      .references(() => story.id, { onDelete: 'cascade' }),
+      .notNull(),
     viewerId: text('viewer_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'cascade' }),
+      .notNull(),
     visitToken: uuid('visit_token').notNull(),
     frontier: bigint('frontier', { mode: 'number' }).notNull(),
     createdAt: timestamp('created_at', {
@@ -353,7 +360,17 @@ export const storyViewerVisitAck = pgTable(
       .defaultNow(),
   },
   (t) => [
-    unique('story_viewer_visit_ack_token').on(t.visitToken),
+    foreignKey({
+      name: 'story_viewer_visit_ack_viewer_id_fk',
+      columns: [t.viewerId],
+      foreignColumns: [user.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'story_viewer_visit_ack_story_id_fk',
+      columns: [t.storyId],
+      foreignColumns: [story.id],
+    }).onDelete('cascade'),
+    uniqueIndex('story_viewer_visit_ack_token').on(t.visitToken),
     check('story_viewer_visit_ack_frontier', sql`${t.frontier} >= 0`),
   ],
 );
@@ -363,13 +380,17 @@ export const storyPublicInspectTarget = pgTable(
   'story_public_inspect_target',
   {
     storyId: uuid('story_id')
-      .notNull()
-      .references(() => story.id, { onDelete: 'cascade' }),
+      .notNull(),
     handle: text('handle').notNull(),
     label: text('label').notNull(),
   },
   (t) => [
-    primaryKey({ columns: [t.storyId, t.handle] }),
+    foreignKey({
+      name: 'story_public_inspect_target_story_id_fk',
+      columns: [t.storyId],
+      foreignColumns: [story.id],
+    }).onDelete('cascade'),
+    primaryKey({ name: 'story_public_inspect_target_pkey', columns: [t.storyId, t.handle] }),
     check(
       'story_public_inspect_target_handle',
       sql`char_length(${t.handle}) BETWEEN 1 AND 80`,
@@ -388,14 +409,11 @@ export const customIntentCandidate = pgTable(
     candidateId: uuid('candidate_id').primaryKey(),
     interpretOperationId: uuid('interpret_operation_id').notNull(),
     storyId: uuid('story_id')
-      .notNull()
-      .references(() => story.id, { onDelete: 'cascade' }),
+      .notNull(),
     ownerId: text('owner_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'cascade' }),
+      .notNull(),
     viewerId: text('viewer_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'cascade' }),
+      .notNull(),
     requestDigest: text('request_digest').notNull(),
     status: text('status').notNull(),
     inputText: text('input_text').notNull(),
@@ -404,7 +422,6 @@ export const customIntentCandidate = pgTable(
     narrativeRevision: integer('narrative_revision').notNull(),
     settingsRevision: integer('settings_revision').notNull(),
     clarificationUsed: boolean('clarification_used').notNull().default(false),
-    acceptedOperationId: uuid('accepted_operation_id'),
     expiresAt: timestamp('expires_at', {
       withTimezone: true,
       precision: 3,
@@ -415,13 +432,31 @@ export const customIntentCandidate = pgTable(
     })
       .notNull()
       .defaultNow(),
+    acceptedOperationId: uuid('accepted_operation_id'),
   },
   (t) => [
-    unique('custom_intent_candidate_operation').on(
+    foreignKey({
+      name: 'custom_intent_candidate_owner_id_fk',
+      columns: [t.ownerId],
+      foreignColumns: [user.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'custom_intent_candidate_viewer_id_fk',
+      columns: [t.viewerId],
+      foreignColumns: [user.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'custom_intent_candidate_story_id_fk',
+      columns: [t.storyId],
+      foreignColumns: [story.id],
+    }).onDelete('cascade'),
+    uniqueIndex('custom_intent_candidate_operation').on(
       t.storyId,
       t.interpretOperationId,
     ),
-    unique('custom_intent_candidate_accepted_op').on(t.acceptedOperationId),
+    uniqueIndex('custom_intent_candidate_accepted_op')
+      .on(t.acceptedOperationId)
+      .where(sql`${t.acceptedOperationId} IS NOT NULL`),
     index('custom_intent_candidate_rate').on(
       t.viewerId,
       t.storyId,

@@ -46,7 +46,10 @@ export const storytellerCurrentPlatformPolicy = pgTable(
         AND ${t.profile} ? 'schemaVersion'
         AND ${t.profile}->>'schemaVersion' = '1'
         AND ${t.profile} ? 'revision'
-        AND (${t.profile}->>'revision')::integer = ${t.revision}`,
+        AND (${t.profile}->>'revision')::integer = ${t.revision}
+        AND ${t.profile} ? 'id'
+        AND ${t.profile} ? 'allowedRoutes'
+        AND jsonb_typeof(${t.profile}->'allowedRoutes') = 'array'`,
     ),
     check(
       'storyteller_current_platform_policy_route_map_schema',
