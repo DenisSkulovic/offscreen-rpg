@@ -611,3 +611,43 @@ test('truncated final line, sequence gap and mixed identity are incomplete, neve
   assert.equal(custodyVerdict(inspectCustodyJournal(failedFinal)), false);
   assert.equal(inspectCustodyJournal(join(dir, 'absent.jsonl')).status, 'incomplete');
 });
+
+// ---- DE-E1-02 T05: runner telemetryStatus values (local receipt only; never backend-verified) ----
+function traceReceipt(count, exportStatus = 'exported') {
+  const cases = Array.from({ length: count }, (_, index) => ({ name: `case-${index}`, status: 'valid' }));
+  return { status: 'local-valid', queried: false, cases, exports: cases.map(() => ({ status: exportStatus })) };
+}
+
+async function telemetryOf(env, { exportStatus = 'exported', negative = { status: 'export-failed', queried: false }, probeStatus = 'passed' } = {}) {
+  const { lib } = makeLib({
+    runProbe: async () => ({ status: probeStatus, trace: traceReceipt(3, exportStatus) }),
+    runAgent: async () => ({ status: 'pass', trace: traceReceipt(2, exportStatus) }),
+    runProbeExporterNegative: async () => ({ status: 'passed', trace: negative }),
+  });
+  const { code } = await run(env, lib);
+  const written = rows(env.E1_CUSTODY_PATH);
+  return { code, final: written.at(-1) };
+}
+
+test('runner telemetryStatus: disabled, export-failed, exported-query-pending, failed; never backend-verified', async () => {
+  const disabled = await telemetryOf(baseEnv(privateDir()));
+  assert.equal(disabled.final.telemetryStatus, 'disabled');
+
+  const pending = await telemetryOf({ ...baseEnv(privateDir()), E1_TRACE: '1' });
+  assert.equal(pending.code, 0);
+  assert.equal(pending.final.telemetryStatus, 'exported-query-pending');
+  assert.equal(pending.final.nativeStatus, 'passed');
+
+  const exportFailed = await telemetryOf({ ...baseEnv(privateDir()), E1_TRACE: '1' }, { exportStatus: 'failed' });
+  assert.equal(exportFailed.final.telemetryStatus, 'export-failed');
+
+  // exporter-negative not observed (it exported), so the telemetry is failed, never a pass
+  const negativeBad = await telemetryOf({ ...baseEnv(privateDir()), E1_TRACE: '1' }, { negative: { status: 'local-valid', queried: false } });
+  assert.equal(negativeBad.final.telemetryStatus, 'failed');
+  const queried = await telemetryOf({ ...baseEnv(privateDir()), E1_TRACE: '1' }, { negative: { status: 'export-failed', queried: true } });
+  assert.equal(queried.final.telemetryStatus, 'failed');
+
+  for (const item of [disabled, pending, exportFailed, negativeBad, queried]) {
+    assert.ok(!/verified/.test(item.final.telemetryStatus), item.final.telemetryStatus);
+  }
+});

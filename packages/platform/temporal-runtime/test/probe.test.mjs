@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { WorkflowExecutionAlreadyStartedError } from '@temporalio/client';
 import { createProbeActivities, PROBE_RESULT } from './probe-activity.mjs';
+import { EXPORTER_NEGATIVE_CASE } from './traces.mjs';
 import {
   assertDuplicateRefusal,
   assertPhysicalAttempts,
@@ -231,4 +232,110 @@ test('custody helper: failed append blocks new intents but not cleanup results; 
   assert.equal(custody.intent('cleanup-intent', { target: 'run' }, true), undefined);
   assert.equal(rows.length, 1);
   assert.deepEqual(rows[0], { event: 'workflow-start-intent', consumer: 'probe', namespaceId: 'id', workflowId: 'w' });
+});
+
+// ---- DE-E1-02 T05: plain consumer trace wiring on a fake host ----
+function simulatedHost({ record }) {
+  const runs = new Map();
+  let counter = 0;
+  const released = new Set();
+  const history = () => ({ events: [sched(5), done(8, 5), wft(9)] });
+  const base = fakeHost([]);
+  const handleFor = (run) => ({
+    describe: async () => ({ workflowId: run.workflowId, runId: run.runId, status: { name: run.closed ? 'COMPLETED' : 'RUNNING' } }),
+    fetchHistory: async () => history(),
+    signal: async () => {
+      released.add(run.runId);
+    },
+    result: async () => {
+      if (run.mode === 'hold-after-activity' && !released.has(run.runId)) await new Promise(() => undefined);
+      run.closed = true;
+      return PROBE_RESULT;
+    },
+    cancel: async () => undefined,
+  });
+  const client = {
+    workflowService: base.client.workflowService,
+    workflow: {
+      start: async (_type, options) => {
+        if ([...runs.values()].some((run) => run.workflowId === options.workflowId)) {
+          throw new WorkflowExecutionAlreadyStartedError('already started', options.workflowId, 'executionProbeV1');
+        }
+        counter += 1;
+        const run = { workflowId: options.workflowId, runId: `run-${counter}`, mode: options.args[0], closed: false };
+        runs.set(run.runId, run);
+        const identity = { kind: 'probe', workflowId: run.workflowId, runId: run.runId, activityId: String(counter), mode: run.mode };
+        record({ ...identity, attempt: 1, phase: 'start' });
+        if (run.mode === 'retry-once') {
+          record({ ...identity, attempt: 1, phase: 'failed' });
+          record({ ...identity, attempt: 2, phase: 'start' });
+          record({ ...identity, attempt: 2, phase: 'completed' });
+        } else record({ ...identity, attempt: 1, phase: 'completed' });
+        return { firstExecutionRunId: run.runId };
+      },
+      getHandle: (workflowId, runId, opts) => {
+        assert.deepEqual(opts, { followRuns: false });
+        return handleFor(runs.get(runId));
+      },
+    },
+  };
+  return { ...base, client };
+}
+
+async function tracedRun(fetchImpl, extra = {}) {
+  let record;
+  const rows = [];
+  let tick = 1_700_000_000_000;
+  const receipt = await runProbeQualification(
+    admission,
+    { ...goodOptions, trace: true, recordCustody: (row) => rows.push(row) },
+    {
+      assertAdmission: (value) => value,
+      createActivities: (callback) => {
+        record = callback;
+        return {};
+      },
+      openHost: async () => simulatedHost({ record: (item) => record(item) }),
+      clock: () => (tick += 1),
+      fetch: fetchImpl,
+      ...extra,
+    },
+  );
+  return receipt;
+}
+
+test('trace option: stamping, finalize and export produce the five-case matrix; exporter failure leaves native result intact', async () => {
+  const calls = [];
+  const ok = await tracedRun(async (url, init) => {
+    calls.push(JSON.parse(init.body));
+    return { ok: true, status: 200, json: async () => ({}), text: async () => '{}' };
+  });
+  assert.equal(ok.status, 'passed', JSON.stringify(ok));
+  assert.deepEqual(ok.cases.map((item) => item.name), ['normal', 'retry-once', 'duplicate-active', 'settled-restart', 'duplicate-closed']);
+  assert.ok(ok.cases.every((item) => item.status === 'pass'));
+  assert.deepEqual(ok.trace.cases.map((item) => `${item.name}:${item.status}:${item.expected}`), [
+    'plain-normal:valid:3',
+    'plain-retry:valid:4',
+    'plain-replacement:valid:8',
+  ]);
+  assert.equal(ok.trace.queried, false);
+  assert.equal(ok.trace.lateAfterSeal, 0);
+
+  const failed = await tracedRun(async () => {
+    throw new Error('exporter-unavailable');
+  });
+  assert.equal(failed.status, 'passed', JSON.stringify(failed));
+  assert.equal(failed.failure, undefined);
+  assert.ok(failed.cases.every((item) => item.status === 'pass'));
+  assert.equal(failed.trace.status, 'local-valid');
+  assert.ok(failed.trace.exports.every((item) => item.status !== 'exported'));
+  assert.ok(calls.length <= 3);
+
+  // exporter-negative variant: only the one normal case is traced and an exported span is a failure
+  const negative = await tracedRun(async () => {
+    throw new Error('exporter-unavailable');
+  }, { only: 'normal' });
+  assert.equal(negative.trace.status, 'export-failed');
+  assert.equal(negative.status, 'passed');
+  assert.equal(EXPORTER_NEGATIVE_CASE.name, 'exporter-negative');
 });
