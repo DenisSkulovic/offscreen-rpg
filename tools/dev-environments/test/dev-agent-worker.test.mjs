@@ -284,3 +284,209 @@ test('cross-slot update preservation: a sibling write between lock and update is
     assert.deepEqual(snap.defaultEnvironmentByCheckout, { '/canonical/checkout-1': 'dev-1', '/canonical/checkout-2': 'dev-2' });
   });
 });
+
+// ---- T04: frozen handoff, renderer verification, observation ---------------
+import { createHash } from 'node:crypto';
+import { mkdirSync, statSync } from 'node:fs';
+import {
+  AGENT_TILT_ENV,
+  renderTiltDeploymentDocuments,
+} from '../src/rendering/dev-slot-app-graph.mjs';
+import {
+  buildAgentTiltEnv,
+  classifyAgentWorker,
+  prepareAgentHandoff,
+} from '../src/application/dev-agent-observation.mjs';
+import { freezeAgentManifest } from '../src/application/dev-agent-startup.mjs';
+import { createRequire } from 'node:module';
+import { renderDevSlotAppGraph } from '../src/rendering/dev-slot-app-graph.mjs';
+
+const SLOT = 'dev-1';
+const NS = 'offscreen-dev-1';
+const RS_UID = '55555555-5555-4555-8555-555555555555';
+const POD_UIDS = ['66666666-6666-4666-8666-666666666661', '66666666-6666-4666-8666-666666666662'];
+const sha = (t) => createHash('sha256').update(t).digest('hex');
+const REF = binding().ref;
+const IMAGE_ID = `sha256:${'c'.repeat(64)}`;
+const ownerRef = (kind, uid) => [{ kind, uid, controller: true }];
+
+function frozen(replicas = 1) {
+  const b = binding({ bundleSha256: 'e'.repeat(64) });
+  const doc = renderDevSlotAppGraph(SLOT, { schemaReady: true, ports: { game: 3100 } }, {
+    agentWorker: { ref: b.ref, bundleSha256: b.bundleSha256, namespaceId: TEMPORAL_ID, replicas, memoryProfile: 'lean' },
+  }).documents.find((d) => d.kind === 'Deployment' && d.metadata.name === 'agent-worker');
+  const json = JSON.stringify(doc);
+  return { json, sha256: sha(json), binding: b };
+}
+function tmpRoot() {
+  return mkdtempSync(join(tmpdir(), 't04-'));
+}
+function tiltBinding(b, replicas = 1) {
+  return { bundleSha256: b.bundleSha256, deploymentUid: DEP_UID, memoryProfile: 'lean', namespace: NS, namespaceId: TEMPORAL_ID, namespaceUid: NS_UID, ref: b.ref, replicas, slotId: SLOT };
+}
+function tiltEnvFor(root, m, replicas = 1) {
+  const dir = join(root, 'agent-worker');
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, `${SLOT}.json`);
+  writeFileSync(path, m.json, { mode: 0o600 });
+  return {
+    OFFSCREEN_DEV_SLOT: SLOT, OFFSCREEN_DEV_NAMESPACE: NS, OFFSCREEN_DEV_GAME_PORT: '3100',
+    [AGENT_TILT_ENV.binding]: JSON.stringify(tiltBinding(m.binding, replicas)),
+    [AGENT_TILT_ENV.manifest]: path,
+    [AGENT_TILT_ENV.manifestSha256]: m.sha256,
+  };
+}
+const names = (docs) => docs.map((d) => d.metadata.name).join();
+
+test('T04 renderer: default six; verified frozen manifest adds only the agent', () => {
+  const root = tmpRoot();
+  const base = { OFFSCREEN_DEV_SLOT: SLOT, OFFSCREEN_DEV_NAMESPACE: NS, OFFSCREEN_DEV_GAME_PORT: '3100' };
+  assert.equal(renderTiltDeploymentDocuments(base).length, 6);
+  const env = tiltEnvFor(root, frozen());
+  const docs = renderTiltDeploymentDocuments(env);
+  assert.equal(names(docs), 'game-web,game-api,game-authority,game-control,game-executor,game-relay,agent-worker');
+  assert.equal(docs[6].spec.template.spec.containers[0].image, REF);
+  assert.equal(statSync(env[AGENT_TILT_ENV.manifest]).mode & 0o777, 0o600);
+});
+
+test('T04 renderer refuses stale hash, edited bytes, foreign slot, partial env and bad binding', () => {
+  const root = tmpRoot();
+  const m = frozen();
+  const env = tiltEnvFor(root, m);
+  const refuses = (e) => assert.throws(() => renderTiltDeploymentDocuments(e), /agent-worker|agent-binding|manifest|binding/i);
+  refuses({ ...env, [AGENT_TILT_ENV.manifestSha256]: 'a'.repeat(64) });
+  refuses({ ...env, [AGENT_TILT_ENV.manifest]: undefined });
+  refuses({ ...env, [AGENT_TILT_ENV.binding]: JSON.stringify({ ...tiltBinding(m.binding), slotId: 'dev-2' }) });
+  refuses({ ...env, [AGENT_TILT_ENV.binding]: JSON.stringify({ ...tiltBinding(m.binding), replicas: 0 }) });
+  refuses({ ...env, [AGENT_TILT_ENV.binding]: JSON.stringify({ ...tiltBinding(m.binding), ref: `offscreen-dev-workspace:agent-${'1'.repeat(64)}` }) });
+  refuses({ ...env, [AGENT_TILT_ENV.binding]: '{' });
+  writeFileSync(env[AGENT_TILT_ENV.manifest], m.json.replace('"replicas":1', '"replicas":2'), { mode: 0o600 });
+  refuses(env);
+});
+
+test('T04 buildAgentTiltEnv scrubs ambient optional fields and sets exact owner values', () => {
+  const ambient = { [AGENT_TILT_ENV.binding]: 'x', [AGENT_TILT_ENV.manifest]: 'y', [AGENT_TILT_ENV.manifestSha256]: 'z', KEEP: '1' };
+  assert.deepEqual(buildAgentTiltEnv(ambient, null), { KEEP: '1' });
+  const out = buildAgentTiltEnv(ambient, { tiltBinding: { a: 1 }, manifestPath: '/p', manifestSha256: 'h' });
+  assert.equal(out[AGENT_TILT_ENV.binding], '{"a":1}');
+  assert.equal(out.KEEP, '1');
+});
+
+// observation fixture
+function world(over = (o) => o) {
+  const r = rec('active', { binding: binding(), deploymentUid: DEP_UID, desiredReplicas: 2 });
+  const container = (extra = {}) => ({
+    name: 'agent-worker', image: REF,
+    env: [
+      { name: 'OFFSCREEN_AGENT_NAMESPACE', value: NS },
+      { name: 'OFFSCREEN_AGENT_NAMESPACE_ID', value: TEMPORAL_ID },
+      { name: 'OFFSCREEN_AGENT_BUNDLE_SHA256', value: binding().bundleSha256 },
+    ], ...extra,
+  });
+  const pod = (i) => ({
+    metadata: { uid: POD_UIDS[i], ownerReferences: ownerRef('ReplicaSet', RS_UID) },
+    spec: { nodeName: NODES[0], containers: [container()] },
+    status: { phase: 'Running', conditions: [{ type: 'Ready', status: 'True' }], containerStatuses: [{ ready: true, image: `docker.io/library/${REF}`, imageID: `docker.io/library/x@${IMAGE_ID}` }] },
+  });
+  const observation = {
+    ok: true,
+    deployment: {
+      metadata: { uid: DEP_UID, namespace: NS, generation: 2, annotations: { 'deployment.kubernetes.io/revision': '1' } },
+      spec: { replicas: 2, template: { spec: { containers: [container()] } } },
+      status: { observedGeneration: 2, replicas: 2, updatedReplicas: 2, readyReplicas: 2, availableReplicas: 2 },
+    },
+    replicaSets: [{ metadata: { uid: RS_UID, ownerReferences: ownerRef('Deployment', DEP_UID), annotations: { 'deployment.kubernetes.io/revision': '1' } } }],
+    pods: [pod(0), pod(1)],
+  };
+  return { record: r, observation: over(observation) ?? observation, pod };
+}
+const classify = (over = (o) => o, record) => {
+  const w = world(over);
+  return classifyAgentWorker({ record: record ?? w.record, observation: w.observation, namespace: NS, session: { generation: 1 }, resolveImageIds: () => [IMAGE_ID] });
+};
+
+test('T04 observation: exact two-replica ready, then each negative classification', () => {
+  assert.deepEqual(classify().state, 'ready');
+  assert.equal(classify().ok, true);
+  assert.deepEqual(classify().podUids, POD_UIDS);
+  assert.match(classify((o) => { o.deployment.metadata.uid = DEP_UID.replace('3', '9'); }).reasons.join(), /uid-mismatch/);
+  assert.match(classify((o) => { o.deployment.status.observedGeneration = 1; }).reasons.join(), /generation-pending/);
+  const gen = classifyAgentWorker({ ...world(), record: world().record, observation: world().observation, namespace: NS, session: { generation: 5 }, resolveImageIds: () => [IMAGE_ID] });
+  assert.match(gen.reasons.join(), /generation-mismatch/);
+  assert.equal(classify((o) => { o.deployment.spec.template.spec.containers[0].image = 'offscreen-dev-workspace:agent-' + '1'.repeat(64); }).state, 'stale');
+  assert.equal(classify((o) => { o.pods[0].status.containerStatuses[0].imageID = `x@sha256:${'9'.repeat(64)}`; }).state, 'stale');
+  assert.match(classify((o) => { o.deployment.status.replicas = 3; }).reasons.join(), /extra-replica/);
+  assert.match(classify((o) => { o.pods.push({ ...o.pods[0], metadata: { ...o.pods[0].metadata, uid: '77777777-7777-4777-8777-777777777777' } }); }).reasons.join(), /extra-pods/);
+  assert.match(classify((o) => { o.pods.pop(); }).reasons.join(), /pods-missing/);
+  assert.match(classify((o) => { o.pods[1].metadata.ownerReferences = ownerRef('ReplicaSet', '88888888-8888-4888-8888-888888888888'); }).reasons.join(), /foreign-pods/);
+  assert.equal(classify((o) => { o.pods[1].status.conditions = [{ type: 'Ready', status: 'False' }]; }).state, 'pending');
+  assert.equal(classify((o) => { o.replicaSets = []; }).state, 'mismatch');
+  assert.equal(classify((o) => { o.ok = false; }).state, 'unknown');
+  assert.equal(classify((o) => { o.pods[0].spec.nodeName = 'foreign-node'; }).state, 'mismatch');
+});
+
+test('T04 observation: parked at zero is classified, not required, never Ready-gated', () => {
+  const parked = rec('parked');
+  const zero = { ok: true, deployment: { metadata: { uid: DEP_UID }, spec: { replicas: 0 }, status: {} }, replicaSets: [], pods: [] };
+  const c = classifyAgentWorker({ record: parked, observation: zero, namespace: NS });
+  assert.deepEqual([c.state, c.required, c.ok], ['parked', false, true]);
+  const up = classifyAgentWorker({ record: parked, observation: { ...zero, deployment: { ...zero.deployment, spec: { replicas: 1 } } }, namespace: NS });
+  assert.equal(up.state, 'parked-violation');
+  assert.equal(classifyAgentWorker({ record: undefined, observation: null, namespace: NS }).state, 'not-selected');
+  assert.equal(classifyAgentWorker({ record: rec('park-incomplete'), observation: zero, namespace: NS }).state, 'custody-pending');
+});
+
+// handoff
+function handoffFixture(over = {}) {
+  const m = frozen();
+  const record = rec('activation-pending', { binding: m.binding, manifestSha256: m.sha256, desiredReplicas: 1 });
+  const log = [];
+  const agent = {
+    lockHeld: () => true,
+    readMemAvailableKib: async () => 16_000_000,
+    readOtherReservedMiB: async () => 0,
+    observeCluster: async () => ({ ok: true, nodes: [{ metadata: { name: NODES[0] }, status: { conditions: [{ type: 'Ready', status: 'True' }], allocatable: { cpu: '4', memory: '8Gi', pods: '100' } } }], pods: [] }),
+    observeOptional: async () => ({ ok: true, deployment: { metadata: { name: 'agent-worker', uid: DEP_UID, namespace: NS, generation: 1, labels: { 'offscreen.dev/slot': SLOT } }, spec: { replicas: 0 } }, pods: [] }),
+    observeNamespace: async (n, id) => { log.push('strict'); return { ok: true, namespace: n, id }; },
+    ...over,
+  };
+  const root = tmpRoot();
+  return {
+    log, root, record, m,
+    run: () => prepareAgentHandoff({
+      agent, slotId: SLOT, namespace: NS, registryRoot: root, sessionRoot: root,
+      result: { record, deploymentUid: DEP_UID, manifest: { json: m.json, sha256: m.sha256 } },
+      readRecord: () => record,
+    }),
+  };
+}
+
+test('T04 handoff: exact custody, frozen private manifest, strict refresh last', async () => {
+  const f = handoffFixture();
+  const h = await f.run();
+  assert.equal(h.ok, true);
+  assert.equal(h.generation, 1);
+  assert.equal(h.session.deploymentUid, DEP_UID);
+  assert.equal(statSync(h.manifestPath).mode & 0o777, 0o600);
+  assert.equal(sha(readFileSync(h.manifestPath, 'utf8')), record_sha(h));
+  assert.deepEqual(f.log, ['strict']);
+});
+const record_sha = (h) => h.manifestSha256;
+
+test('T04 handoff refusals: strict refresh failure, drifted record, capacity, wrong UID, lost lock', async () => {
+  const failing = handoffFixture({ observeNamespace: async () => ({ ok: false, reason: 'not-registered' }) });
+  const r = await failing.run();
+  assert.equal(r.ok, false);
+  assert.equal(r.id, 'agent-namespace');
+  const f = handoffFixture();
+  const stale = await prepareAgentHandoff({
+    agent: { lockHeld: () => true }, slotId: SLOT, namespace: NS, registryRoot: f.root, sessionRoot: f.root,
+    result: { record: f.record, deploymentUid: DEP_UID, manifest: { json: f.m.json, sha256: f.m.sha256 } },
+    readRecord: () => ({ ...f.record, manifestSha256: 'a'.repeat(64) }),
+  });
+  assert.equal(stale.id, 'agent-worker-custody');
+  assert.equal((await handoffFixture({ readMemAvailableKib: async () => 1000 }).run()).id, 'capacity-host');
+  const wrong = await handoffFixture({ observeOptional: async () => ({ ok: true, deployment: { metadata: { name: 'agent-worker', uid: ATTEMPT, generation: 1, labels: { 'offscreen.dev/slot': SLOT } }, spec: { replicas: 0 } }, pods: [] }) }).run();
+  assert.equal(wrong.id, 'agent-worker-retained');
+  assert.equal((await handoffFixture({ lockHeld: () => false }).run()).id, 'agent-worker-lock');
+});

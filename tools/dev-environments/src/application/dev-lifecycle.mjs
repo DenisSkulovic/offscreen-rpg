@@ -37,6 +37,13 @@ import {
 } from '../domain/dev-environment-session.mjs';
 import { writeDevSessionJsonAtomically } from '../domain/dev-session-json.mjs';
 import { reconcileOwnedDevSlot } from '../application/dev-slot-startup.mjs';
+import { createLiveAgentDeps } from '../application/dev-agent-startup.mjs';
+import {
+  activateAgentRecord,
+  buildAgentTiltEnv,
+  evaluateAgentReadiness,
+  prepareAgentHandoff,
+} from '../application/dev-agent-observation.mjs';
 import {
   fingerprintDevImageContext,
   UNION_ROLE_FILTER,
@@ -1295,6 +1302,15 @@ async function runScopedDevTiltLaunch(deps) {
         registryRoot,
         owner: ownerRecord,
         launchAdmissionProved: true,
+        ...(deps.agentWorkerSelection !== undefined ||
+        ownerRecord.agentWorker !== undefined
+          ? {
+              slotLock: slotOperationLock,
+              ...(deps.agentWorkerSelection !== undefined
+                ? { agentWorkerSelection: deps.agentWorkerSelection }
+                : {}),
+            }
+          : {}),
       }),
     );
     workloadsTouched = Boolean(slot?.workloadsTouched);
@@ -1372,7 +1388,7 @@ async function runScopedDevTiltLaunch(deps) {
       );
       return;
     }
-    const tiltEnv = {
+    const baseTiltEnv = {
       ...process.env,
       ...startupTimingChildEnv(),
       OFFSCREEN_DEV_SLOT: ownerRecord.slotId,
@@ -1388,6 +1404,42 @@ async function runScopedDevTiltLaunch(deps) {
       await settleLaunchCleanup(cancelReason ?? 'cancelled', 130);
       return;
     }
+    // Optional agent-worker: custody re-read, capacity and strict namespace
+    // refresh run last, immediately before Tilt. Failure never spawns Tilt and
+    // leaves the activation-pending record for the park/recovery path.
+    let agentHandoff = null;
+    if (slot.agentWorker) {
+      const agentDeps =
+        deps.agentStartup ??
+        (await createLiveAgentDeps({
+          owner: ownerRecord,
+          registryRoot,
+          slotLock: slotOperationLock,
+          worktree,
+        }));
+      const prepared = deps.owner
+        ? await prepareAgentHandoff({
+            agent: agentDeps,
+            result: slot.agentWorker,
+            slotId: ownerRecord.slotId,
+            namespace: ownerRecord.namespace,
+            registryRoot,
+            sessionRoot: environmentSessionRoot(registryRoot),
+            readRecord: deps.readAgentWorkerRecord,
+          })
+        : { ok: false, id: 'agent-worker-v1', detail: 'agent-worker needs an attached v2 slot' };
+      if (!prepared.ok) {
+        console.error(`agent-worker handoff refused: ${prepared.id}: ${prepared.detail}`);
+        await settleLaunchCleanup(`agent-worker handoff refused: ${prepared.id}`, 1);
+        return;
+      }
+      agentHandoff = { ...prepared, agent: agentDeps };
+      if (launchCancelled) {
+        await settleLaunchCleanup(cancelReason ?? 'cancelled', 130);
+        return;
+      }
+    }
+    const tiltEnv = buildAgentTiltEnv(baseTiltEnv, agentHandoff);
     announceDevStartup('▶ ' + ownerRecord.slotId + ' / starting Tilt');
     const child = spawnFn(
       'tilt',
@@ -1426,6 +1478,7 @@ async function runScopedDevTiltLaunch(deps) {
       gamePort,
       tiltPort,
       startedAt: new Date().toISOString(),
+      ...(agentHandoff ? { agentWorker: agentHandoff.session } : {}),
     };
     if (deps.owner) {
       activeSessionRecord = {
@@ -1467,6 +1520,19 @@ async function runScopedDevTiltLaunch(deps) {
               deps.resolveDevImageConfigIds ?? resolveDevImageConfigIds,
           }).readiness,
         ));
+    let agentRecord = agentHandoff?.record ?? null;
+    const readAgent = agentHandoff
+      ? (deps.collectAgentReadiness ??
+        (() =>
+          evaluateAgentReadiness({
+            record: agentRecord,
+            namespace: ownerRecord.namespace,
+            run: runKubectl,
+            session: agentHandoff.session,
+            resolveImageIds:
+              deps.resolveDevImageConfigIds ?? resolveDevImageConfigIds,
+          })))
+      : null;
     announceDevStartup('▶ ' + ownerRecord.slotId + ' / waiting for six workloads');
     const readinessStarted = performance.now();
     /** @type {string | null} */
@@ -1507,17 +1573,28 @@ async function runScopedDevTiltLaunch(deps) {
         gamePort,
         tiltPort,
       });
-      if (assessment.ok) {
+      const agentStatus = readAgent ? await readAgent() : null;
+      if (assessment.ok && (!agentStatus || agentStatus.ok)) {
+        if (agentStatus) {
+          const activated = activateAgentRecord(agentHandoff.agent, agentRecord);
+          if (!activated.ok) {
+            startupFailure = activated.detail;
+            break;
+          }
+          agentRecord = activated.record;
+        }
         startupFailure = null;
         recordPhase('readiness', null, performance.now() - readinessStarted);
         finishStartupTiming('six-roles-ready');
         break;
       }
-      announceDevStartup('… ' + ownerRecord.slotId + ' / waiting: ' + assessment.refusals.map(refusal => refusal.id).join(', '));
+      const waiting = [
+        ...assessment.refusals.map((refusal) => refusal.id),
+        ...(agentStatus && !agentStatus.ok ? [`agent-worker:${agentStatus.state}`] : []),
+      ];
+      announceDevStartup('… ' + ownerRecord.slotId + ' / waiting: ' + waiting.join(', '));
       if (elapsed === startupWindowMs) {
-        const missing = assessment.refusals
-          .map((refusal) => refusal.id)
-          .join(',');
+        const missing = waiting.join(',');
         startupFailure = `startup window elapsed before six workloads were ready (${missing})`;
         break;
       }

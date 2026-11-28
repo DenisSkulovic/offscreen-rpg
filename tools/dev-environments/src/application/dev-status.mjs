@@ -12,6 +12,10 @@ import {
   devRuntimeReceiptRoot,
   evaluateDevLoadedRuntimeReadiness,
 } from '../../runtime/generation.mjs';
+import {
+  classifyAgentWorker,
+  formatAgentWorkerStatusLine,
+} from './dev-agent-observation.mjs';
 import { DEV_POD_RUNTIME_RECEIPT_DIR } from '../rendering/dev-slot-app-graph.mjs';
 
 /** @typedef {{
@@ -706,6 +710,14 @@ export function collectSelectedSlotReadiness(input) {
   readiness['game-web'] =
     deploymentReadiness['game-web'] === true && webStatus.ready === true;
 
+  // Optional role: classified separately; absent input leaves the snapshot as before.
+  const agentWorker = input.agentWorker
+    ? classifyAgentWorker({
+        ...input.agentWorker,
+        namespace: input.namespace,
+        resolveImageIds: input.agentWorker.resolveImageIds ?? resolveImageIds,
+      })
+    : null;
   return {
     deploymentReadiness,
     roleObservations,
@@ -714,7 +726,10 @@ export function collectSelectedSlotReadiness(input) {
     webStatus,
     readiness,
     hostHttpStatus: input.hostHttpStatus ?? null,
-    runtimeReady: LAB_RESOURCES.every((name) => readiness[name] === true),
+    ...(agentWorker ? { agentWorker } : {}),
+    runtimeReady:
+      LAB_RESOURCES.every((name) => readiness[name] === true) &&
+      (agentWorker ? agentWorker.ok : true),
   };
 }
 
@@ -745,7 +760,9 @@ export async function applySelectedSlotHostReadiness(snapshot, input) {
     ...snapshot,
     readiness,
     hostHttpStatus,
-    runtimeReady: LAB_RESOURCES.every((name) => readiness[name] === true),
+    runtimeReady:
+      LAB_RESOURCES.every((name) => readiness[name] === true) &&
+      (snapshot.agentWorker ? snapshot.agentWorker.ok : true),
   };
 }
 
@@ -849,6 +866,7 @@ export function printDevStatus(worktree, deps = {}) {
         evaluateDevLoadedRuntimeReadiness: evaluate,
         assessWebDevServerReadiness: deps.assessWebDevServerReadiness,
         readinessFromRemoteObservation: deps.readinessFromRemoteObservation,
+        agentWorker: deps.agentWorker,
       });
     log(formatDevFreshnessStatusLine('web', snapshot.webStatus));
     if (!snapshot.webStatus.ready) everyRoleReady = false;
@@ -856,6 +874,10 @@ export function printDevStatus(worktree, deps = {}) {
       const status = snapshot.roleStatuses[roleSpec.role];
       log(formatDevFreshnessStatusLine(roleSpec.role, status));
       if (!status.ready) everyRoleReady = false;
+    }
+    if (snapshot.agentWorker) {
+      log(formatAgentWorkerStatusLine(snapshot.agentWorker));
+      if (!snapshot.agentWorker.ok) everyRoleReady = false;
     }
   }
 

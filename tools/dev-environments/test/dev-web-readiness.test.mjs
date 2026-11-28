@@ -282,3 +282,27 @@ test('stopping during startup cancels retries without spawning a forwarder', asy
   assert.equal(result.reason, 'cancelled');
   assert.equal(spawned, 0);
 });
+
+import { collectSelectedSlotReadiness, LAB_RESOURCES } from '../src/application/dev-status.mjs';
+
+test('optional agent-worker status: absent input leaves snapshot keys; parked zero never gates readiness', () => {
+  const base = {
+    namespace: 'offscreen-dev-1', deploymentReadiness: Object.fromEntries(LAB_RESOURCES.map((n) => [n, true])),
+    useRemoteObservations: false, observeDeployments: false,
+    evaluateDevLoadedRuntimeReadiness: () => ({ ready: true, reason: 'ok', currentGeneration: 'g' }),
+    assessWebDevServerReadiness: () => ({ ready: true, reason: 'ok', currentGeneration: 'g' }),
+  };
+  const plain = collectSelectedSlotReadiness(base);
+  assert.equal('agentWorker' in plain, false);
+  assert.equal(plain.runtimeReady, true);
+  const uid = '33333333-3333-4333-8333-333333333333';
+  const b = { ref: `offscreen-dev-workspace:agent-${'a'.repeat(64)}`, fingerprint: 'a'.repeat(64), digest: `sha256:${'b'.repeat(64)}`, bundleSha256: 'e'.repeat(64), nodes: { n1: { configId: `sha256:${'c'.repeat(64)}`, manifestDigest: `sha256:${'d'.repeat(64)}`, targetDigest: `sha256:${'b'.repeat(64)}` } } };
+  const record = { version: 1, namespaceUid: '11111111-1111-4111-8111-111111111111', temporalNamespaceId: '22222222-2222-4222-8222-222222222222', deploymentUid: uid, createAttemptId: '44444444-4444-4444-8444-444444444444', phase: 'parked', binding: b, desiredReplicas: 0, memoryProfile: 'lean', manifestSha256: 'f'.repeat(64) };
+  const zero = { ok: true, deployment: { metadata: { uid }, spec: { replicas: 0 }, status: {} }, replicaSets: [], pods: [] };
+  const parked = collectSelectedSlotReadiness({ ...base, agentWorker: { record, observation: zero } });
+  assert.equal(parked.agentWorker.state, 'parked');
+  assert.equal(parked.runtimeReady, true);
+  const drift = collectSelectedSlotReadiness({ ...base, agentWorker: { record, observation: { ...zero, pods: [{}] } } });
+  assert.equal(drift.agentWorker.state, 'parked-violation');
+  assert.equal(drift.runtimeReady, false);
+});

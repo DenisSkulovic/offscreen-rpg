@@ -136,3 +136,9 @@ rendered = local(
 k8s_yaml(rendered)
 for name in ['game-web', 'game-api', 'game-authority', 'game-control', 'game-executor', 'game-relay']:
     k8s_resource(name)
+
+# Optional agent-worker: only the owner-verified frozen manifest (rendered above
+# with its binding) is selected. Direct immutable ref: no build, live update or
+# port-forward; absent binding leaves the original six resources untouched.
+if os.getenv('OFFSCREEN_DEV_AGENT_BINDING', '') != '':
+    k8s_resource('agent-worker')
