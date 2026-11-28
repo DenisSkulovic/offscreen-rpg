@@ -12,7 +12,7 @@ Human explanation: [Developer environments, illustrated](../../architecture/10-d
 
 - One physical workstation can host two **different purposes**: `kind-offscreen-dev` for disposable developer application runtimes with durable tenant state, and `kind-offscreen-release` for cold/release/fault acceptance. They are not interchangeable; starting dev never silently mutates the release lab.
 - Within the dev cluster, each `dev-N` identity has one Kubernetes application namespace, dynamic local port bundle, own process/session fences, distinct SQL database/login, scoped S3 identity/bucket, Temporal namespace/queues and auth secrets.
-- The shared SQL/S3/Temporal **servers** are not duplicated for every Cursor. A tenant is durable, but application Pods need not remain running.
+- The shared SQL/S3/Temporal **servers** are not duplicated for every implementation worktree. A tenant is durable, but application Pods need not remain running.
 - A Git worktree owns **source files**, not the durable identity of the environment. Explicit source attachment, reservation and active process lease are separate concepts. Current v2 implementation/acceptance details must be read from DXK09's active receipts; the fully decoupled commands remain selected DXK10 behavior.
 - Four simultaneously healthy *full* stacks are a separate resource-capacity experiment, **not** a prerequisite for one or three Changes to perform source-only work.
 
@@ -84,7 +84,7 @@ Projected slot Secrets are create-only. Reads distinguish present, absent, and u
 
 SQL provisioning writes only the selected slot. Registered peer slot ids are a catalog allowlist: existing peer databases are proved and left untouched, and an unknown database refuses the write. Schema projection accepts only the in-process migration proof (slot and applied count matching the verified journal). The runtime role keeps SELECT on the dev schema-gate table and loses INSERT, UPDATE, and DELETE on that table after the migration role records the count.
 
-Reservation, attachment, provisioning and activation are **independent facts**, not one exclusive state enum. Status must reflect all separately and must never mutate anything. Preserve PID + Linux process start ticks, Kubernetes UIDs, canonical checkout path and assigned ports. Do not infer a lease is dead solely from a Cursor chat ending. Retained tenant IDs must remain fenced against reassignment after release.
+Reservation, attachment, provisioning and activation are **independent facts**, not one exclusive state enum. Status must reflect all separately and must never mutate anything. Preserve PID + Linux process start ticks, Kubernetes UIDs, canonical checkout path and assigned ports. Do not infer a lease is dead solely from an agent session ending. Retained tenant IDs must remain fenced against reassignment after release.
 
 ## Capacity admission and failed-start rollback
 

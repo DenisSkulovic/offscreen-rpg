@@ -57,7 +57,7 @@ Each client keeps its own native roster and model policy. Cursor's roster and al
 4. **Implementation:** The implementation agent gets an approved, bounded handoff: goal, exact product/technical headings, 2–5 source starting points, invariant, excluded work, cheap verification and factual receipt. It may choose local implementation details, never redefine the product.
 5. **Review/convergence:** formal design defense and an independent review for material new architecture and substantial redesign; proportionate review for evolutionary work; independent packet readiness before delegation; focused diff review and assigned acceptance after implementation. Correct the owning document if the spec changed, update the short active PLAN checkpoint, and retire stale dossiers. Only Critical and High findings block the affected scope.
 
-**These are optional roles, not mandatory tollgates.** A trivial edit needs no multi-tool ceremony. A complex concurrency change might deserve an independent critic. Do not pay for Claude to read information already established by the present tool or transcript.
+**These are optional roles, not mandatory tollgates.** A trivial edit needs no multi-tool ceremony. A complex concurrency change might deserve an independent critic. Do not pay any implementation client to repeat investigation already established in the source-grounded packet or a verified receipt.
 
 ## Revision and evidence receipts for substantial work
 

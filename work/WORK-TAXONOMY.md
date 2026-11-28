@@ -2,7 +2,7 @@
 
 **Placement/permanence:** [Repository structure](../REPOSITORY-STRUCTURE.md) distinguishes living authority, durable history, temporary workspaces and generated/source-owned output. This taxonomy remains the precise work-type classifier.
 
-**Lifecycle walkthrough:** [How we work](../WORKFLOW.md) connects these types to the practical docs-first / ChatGPT-plans / Cursor-implements / verification and branch workflow. This file remains the precise classification reference.
+**Lifecycle walkthrough:** [How we work](../WORKFLOW.md) connects these types to the practical docs-first / planner prepares / selected implementation agent executes / verification and branch workflow. This file remains the precise classification reference.
 
 **Status:** selected repository operating convention, 2026-11-20. **Owner:** engineering work management, not game product behavior. [One selection queue](QUEUE.md) · [Change standard](../.agents/references/change-work-unit-standard.md) · [Task execution standard](../.agents/references/task-execution-standard.md) · [Tasks](tasks/README.md).
 
@@ -18,7 +18,7 @@
 | **Task** | Which bounded **action** should be executed, with no standalone product/code diff as the objective? | [work/tasks/open/<leaf>/TASK.md](tasks/README.md) **only if independent tracking is useful** | Actual run receipt in evidence, then Task archived |
 | **Experiment** | Which hypothesis and failure condition should we test? | Protocol/scenario under existing Chamber/lab/technical owners; a standalone Task can schedule one run | Observation, negative result and reproducible recipe under evidence/research |
 | **Evidence** | What actually happened, under which source SHA and conditions? | [evidence/](../evidence/README.md), not work ticket prose | Immutable dated result; may support a Change or Task closure |
-| **Composer microtask** | Which tiny edit/test step belongs **inside one Change**? | That Change's `TASKS.md#Txx` | Receipt and reconciliation back to parent Change, **not** a standalone Task |
+| **Embedded implementation task (T-ID)** | Which tiny edit/test step belongs **inside one Change**? | That Change's `TASKS.md#Txx` | Receipt and reconciliation back to parent Change, **not** a standalone Task |
 
 **The classifier is the desired outcome, not the verb.** A test-run command under a code Change is usually an embedded microtask. A separately scheduled repeatable verification run with its own authorization and evidence is a standalone Task. Writing a new migration is a Change; applying an existing migration to a specified approved database is a Task. Creating a chaos runner is a Change; executing one bounded chaos scenario is a Task/Experiment. An audit may be an Investigation and eventually produce Evidence, a Design, or a Change. The categories can relate without being identical.
 
@@ -28,7 +28,7 @@ An **Undertaking** is a temporary integration envelope for a coherent, memorable
 
 An Undertaking **does not create another truth or execution authority**. It cannot mark a child Change Done, select work instead of [QUEUE](QUEUE.md), ratify a Design, or turn a proposal into shipped capability. Child artifacts retain their own lifecycle and evidence requirements. The undertaking dossier owns only scope, integration intent, constituent map, entry/exit conditions and branch identity.
 
-Repository branch hygiene defaults to **two long-lived visible branches during an Undertaking**: `main` and one `undertaking/<slug>` branch. A **dedicated short-lived branch is mandatory for each commissioned implementation Change**, created from that Change's actual integration branch and squash-joined back at acceptance; temporary branches are removed after reconciliation. Do not create branches for every Design, Composer T-ID or standalone Task by habit. Worktrees are separate only when concurrent checkouts require isolation. An undertaking branch should be named for the actual transformation, not a generic sequence such as `evolution-2` or `consolidated`.
+Repository branch hygiene defaults to **two long-lived visible branches during an Undertaking**: `main` and one `undertaking/<slug>` branch. A **dedicated short-lived branch is mandatory for each commissioned implementation Change**, created from that Change's actual integration branch and squash-joined back at acceptance; temporary branches are removed after reconciliation. Do not create branches for every Design, embedded T-ID or standalone Task by habit. Worktrees are separate only when concurrent checkouts require isolation. An undertaking branch should be named for the actual transformation, not a generic sequence such as `evolution-2` or `consolidated`.
 
 Lifecycle: **Active → Landing → Closed**. Active means the themed scope is still being shaped or implemented. Landing means constituent work has been reconciled and the branch is being validated as one coherent candidate for `main`. Closed means it has landed or been explicitly abandoned; the active dossier and branch should then disappear from HEAD after a compact disposition is retained. See [Undertakings](undertakings/README.md).
 
@@ -54,7 +54,7 @@ flowchart TD
   Investigate --> Finding["Research / evidence"]
   Finding -->|"Requires decision"| Design
   Design -->|"Ratified diff required"| Change
-  Change --> Micro["Composer Txx implementation steps"]
+  Change --> Micro["Bounded Txx implementation steps"]
   Task --> Run["Authorized command / experiment"]
   Micro --> Proof["Tests and acceptance evidence"]
   Run --> Proof
@@ -67,15 +67,15 @@ flowchart TD
 
 The execution needs **its own selection, schedule, environment/resource permission, recurring identity, coordination, independent result, or durable receipt**. It should be possible to close the Task with **zero intended code or normative-document changes**. A run can expose a bug and produce a new Change, but must not silently mutate into that Change. Conversely, implementing the runner, a new database table, test files, production config or a major documentation contract is always a Change, even when the work is described as a “task” conversationally.
 
-Do **not** create a folder for an everyday command within a Change, a trivial correction, every individual test, or each Composer child assignment. One selected Change can own many `Txx` steps. Avoid duplicating one operation in two open queues.
+Do **not** create a folder for an everyday command within a Change, a trivial correction, every individual test, or each bounded worker assignment. One selected Change can own many `Txx` steps. Avoid duplicating one operation in two open queues.
 
 ## One selection authority, multiple catalogs
 
-**Integration batch is a scheduling envelope, not a new work kind.** It groups an already authorized finite selection of Change-owned T-IDs (or one operational Task) under one Cursor coordinator. The [bounded parent contract](../.agents/references/bounded-parent-orchestration.md) owns its explicit stop, acceptance, coherent commit and archive checkpoint. No per-T-ID ticket, no new batch queue, no assumption that T-ID completion proves parent Goal.
+**Integration batch is a scheduling envelope, not a new work kind.** It groups an already authorized finite selection of Change-owned T-IDs (or one operational Task) under accountable implementation coordination. The [bounded parent contract](../.agents/references/bounded-parent-orchestration.md) owns its explicit stop, acceptance, coherent commit and archive checkpoint. No per-T-ID ticket, no new batch queue, no assumption that T-ID completion proves parent Goal.
 
 [**work/QUEUE.md**](QUEUE.md) is the single source for the selected work item (`Current work:`), whether Change or Task. Exactly one primary selected item, or `none`, is valid. Concurrent explicitly approved batches use their own scoped handoff but cannot create another global selector. The [Changes index](changes/README.md) and [Tasks index](tasks/README.md) are catalogs, **not competing Current selectors**. Existing 2026-11 Changes, historical evidence, links and `TASKS.md` stay in place; no automatic mass migration or renaming.
 
-Selection does **not** override permissions: a selected Task to apply a migration or kill a Pod still requires explicit environment, destructive-operation and ownership approval. `Ready` means prepared, not authorized. The Cursor coordinator normally uses Composer Standard and delegates a single bounded execution step, whether from a Change's `TASKS.md` or standalone `TASK.md`.
+Selection does **not** override permissions: a selected Task to apply a migration or kill a Pod still requires explicit environment, destructive-operation and ownership approval. `Ready` means prepared, not authorized. The owner selects the execution client; the coordinator follows that client's applicable model policy and dispatches one bounded execution step at a time per worker, whether from a Change's `TASKS.md` or standalone `TASK.md`.
 
 ## Two examples that should not be confused
 

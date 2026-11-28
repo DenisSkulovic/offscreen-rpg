@@ -57,7 +57,7 @@ The current method emphasizes:
 | [Agent entrypoint](AGENTS.md) · [ChatGPT](CHATGPT.md) · [Claude Code](CLAUDE.md) | How a coding agent loads shared rules. Client adapters do not own the roles |
 | [Work selection](work/QUEUE.md) · [Change catalog](work/changes/README.md) | Current default assignment, proposed work and execution receipts |
 | [Evidence](evidence/README.md) · [realization status](STATUS.md) | What actually ran, what exists and what remains unproven |
-| [Developer environments, illustrated](docs/architecture/10-developer-environments.md) | How several Cursor agents share one workstation without sharing code, tenants or active processes; current vs planned capabilities |
+| [Developer environments, illustrated](docs/architecture/10-developer-environments.md) | How several coding agents share one workstation without sharing code, tenants or active processes; current vs planned capabilities |
 
 ### Try the repository navigation
 
@@ -106,7 +106,7 @@ The [architecture atlas](docs/architecture/README.md) distinguishes **current so
 | **Exploring the game design** | [Product wiki](docs/product/README.md) and [architecture atlas](docs/architecture/README.md) |
 | **A planner on any capable client** | [AGENTS.md](AGENTS.md) → the client adapter ([CHATGPT.md](CHATGPT.md), [CLAUDE.md](CLAUDE.md), or Cursor rules) → the relevant planning standard |
 | **An implementation agent** | [AGENTS.md](AGENTS.md) → commissioned Change → bounded task and worktree instructions |
-| **Running locally or checking proofs** | [Choose a local test tier](docs/runbooks/local-development.md); for a Cursor worktree, [owned dev-stack runbook](docs/runbooks/dev-worktree-stacks.md) → focused tests/evidence |
+| **Running locally or checking proofs** | [Choose a local test tier](docs/runbooks/local-development.md); for a Change worktree, [owned dev-stack runbook](docs/runbooks/dev-worktree-stacks.md) → focused tests/evidence |
 
 This project deliberately exposes its assumptions, gaps, unsuccessful experiments and development process. Its goal is not to appear finished, but to make both **the software and the way it gets built** understandable and testable.
 

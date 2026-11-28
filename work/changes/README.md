@@ -14,7 +14,7 @@
 
 [Agent Core E1](../designs/archive/agent-core-monorepo-map/README.md) — owner-accepted initial foundation; AC01–AC08 and AC08R archived; full native qualification remains unestablished.
 
-**Change scale:** one preferred measurable outcome, normally 1–5 tasks and 5–10 minutes of active Cursor work. Seven actual tasks, including nested subcards, is a strong default, not an automatic rejection. Document and byte counts are signals. [Planning artifact quality](../../.agents/references/planning-artifact-quality.md) and [finding severity](../../AGENTS.md#finding-severity-and-blocking) govern admission and review. No amendment diaries, contradictory current contracts or unbounded Cursor preload.
+**Change scale:** one preferred measurable outcome, normally 1–5 tasks and 5–10 minutes of active implementation work. Seven actual tasks, including nested subcards, is a strong default, not an automatic rejection. Document and byte counts are signals. [Planning artifact quality](../../.agents/references/planning-artifact-quality.md) and [finding severity](../../AGENTS.md#finding-severity-and-blocking) govern admission and review. No amendment diaries, contradictory current contracts or unbounded implementation-agent preload.
 
 [Developer observability](../designs/archive/observability-developer/README.md) — owner-accepted local foundation, OBS-D01–D11 source archived; original native/developer packets superseded, full A/V certification remains unestablished.
 
