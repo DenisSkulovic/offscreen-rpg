@@ -1,5 +1,6 @@
 import { readPlatformProfile } from '../common/profile.mjs';
-import { runPlatformCommand } from '../common/commands.mjs';
+import { assertPlatformTarget, runPlatformCommand } from '../common/commands.mjs';
+import { randomUUID } from 'node:crypto';
 
 const NAME = /^[a-z][a-z0-9-]{0,62}$/;
 
@@ -82,4 +83,139 @@ export function createTemporalNamespace(profileId, name, retentionDays, { run = 
       throw new Error('Temporal namespace create failed');
     }
   }
+}
+
+const QUALIFICATION_NAME = /^offscreen-agent-poc-[a-z0-9-]{8,35}$/;
+const TARGET_FIELDS = Object.freeze(['ok', 'profileId', 'clusterName', 'contextName', 'port', 'baselineUid']);
+const admissions = new WeakSet();
+
+/** Bounded refusal: only a reason code and, if creation is uncertain, the residual name. */
+export class QualificationNamespaceError extends Error {
+  constructor(code, residualName) {
+    super(`Temporal qualification namespace refused: ${code}` +
+      (residualName ? ` (potential residual namespace ${residualName})` : ''));
+    this.name = 'QualificationNamespaceError';
+    this.code = code;
+    this.residualName = residualName ?? null;
+  }
+}
+
+function targetTuple(value) {
+  if (value === null || typeof value !== 'object') return null;
+  const tuple = {};
+  for (const field of TARGET_FIELDS) tuple[field] = value[field];
+  return tuple;
+}
+
+function sameTarget(a, b) {
+  return TARGET_FIELDS.every((field) => Object.is(a[field], b[field]));
+}
+
+function checkTarget(expected, run, residualName) {
+  let live;
+  try {
+    live = targetTuple(assertPlatformTarget('dev', { run }));
+  } catch {
+    throw new QualificationNamespaceError('target-unverified', residualName);
+  }
+  if (live.ok !== true || !sameTarget(expected, live)) {
+    throw new QualificationNamespaceError('target-drift', residualName);
+  }
+}
+
+function guardedNamespaceCommand(args, run, code, residualName) {
+  try {
+    return namespaceCommand('dev', args, run);
+  } catch {
+    throw new QualificationNamespaceError(code, residualName);
+  }
+}
+
+function isCleanSuccess(result) {
+  return result?.ok === true && result.status === 0 && !result.timedOut && !result.missing;
+}
+
+/** Exact name-specific absence evidence; every other shape is ambiguous. */
+function isExactAbsence(result, name) {
+  if (result?.ok !== false || !Number.isInteger(result.status) || result.status === 0 ||
+      result.timedOut || result.missing || (result.stdout ?? '') !== '' ||
+      typeof result.stderr !== 'string') {
+    return false;
+  }
+  const absence = new RegExp(
+    `^(?:Error:\\s*)?Namespace (["']?)${name}\\1 (?:is not found|not found|does not exist)\\.?$`, 'i');
+  const trailer = `command terminated with exit code ${result.status}`;
+  let absent = 0;
+  let trailers = 0;
+  for (const line of result.stderr.split('\n').map((l) => l.trim()).filter(Boolean)) {
+    if (absence.test(line)) absent += 1;
+    else if (line === trailer) trailers += 1;
+    else return false;
+  }
+  return absent === 1 && trailers <= 1;
+}
+
+function describeRaw(name, run, code, residualName) {
+  return guardedNamespaceCommand(['describe', '--namespace', name, '--output', 'json'], run, code, residualName);
+}
+
+/**
+ * Strict single-owner creation of a fresh qualification namespace. Never retries,
+ * deletes, repairs or adopts; the caller owns name reservation and exclusion.
+ */
+export function createQualificationNamespace(profileId, name, options = {}) {
+  const { authorized, retentionDays, expectedTarget, run = runPlatformCommand } = options ?? {};
+  if (authorized !== true) throw new QualificationNamespaceError('not-authorized');
+  if (profileId !== 'dev') throw new QualificationNamespaceError('invalid-profile');
+  if (typeof name !== 'string' || !QUALIFICATION_NAME.test(name)) {
+    throw new QualificationNamespaceError('invalid-name');
+  }
+  if (retentionDays !== 1) throw new QualificationNamespaceError('invalid-retention');
+  const target = targetTuple(expectedTarget);
+  if (!target || target.ok !== true || target.profileId !== 'dev') {
+    throw new QualificationNamespaceError('invalid-target');
+  }
+
+  checkTarget(target, run);
+  const before = describeRaw(name, run, 'absence-unverified');
+  if (isCleanSuccess(before)) throw new QualificationNamespaceError('namespace-exists');
+  if (!isExactAbsence(before, name)) throw new QualificationNamespaceError('absence-ambiguous');
+  checkTarget(target, run);
+
+  const created = guardedNamespaceCommand(
+    ['create', '--namespace', name, '--retention', '1d'], run, 'create-uncertain', name);
+  if (!isCleanSuccess(created)) throw new QualificationNamespaceError('create-uncertain', name);
+
+  checkTarget(target, run, name);
+  const after = describeRaw(name, run, 'verify-failed', name);
+  const parsed = isCleanSuccess(after) ? parseTemporalDescribe(after.stdout, 0, name) : null;
+  if (parsed?.status !== 'ready' || !parsed.id || parsed.retentionSeconds !== 86400) {
+    throw new QualificationNamespaceError('verify-failed', name);
+  }
+  checkTarget(target, run, name);
+
+  const admission = Object.freeze({
+    profileId: 'dev',
+    name,
+    id: parsed.id,
+    retentionSeconds: 86400,
+    target: Object.freeze({ ...target }),
+    attemptId: randomUUID(),
+  });
+  admissions.add(admission);
+  return admission;
+}
+
+/** Recheck a process-local admission; returns the identical object or refuses. */
+export function assertQualificationNamespaceAdmission(admission, { run = runPlatformCommand } = {}) {
+  if (admission === null || typeof admission !== 'object' || !admissions.has(admission)) {
+    throw new QualificationNamespaceError('admission-unrecognized');
+  }
+  checkTarget(admission.target, run);
+  const result = describeRaw(admission.name, run, 'verify-failed');
+  const parsed = isCleanSuccess(result) ? parseTemporalDescribe(result.stdout, 0, admission.name) : null;
+  if (parsed?.status !== 'ready' || parsed.id !== admission.id || parsed.retentionSeconds !== 86400) {
+    throw new QualificationNamespaceError('verify-failed');
+  }
+  return admission;
 }

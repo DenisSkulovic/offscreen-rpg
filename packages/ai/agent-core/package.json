@@ -17,7 +17,7 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.mjs",
-    "qualify": "node test/qualification.mjs"
+    "qualify": "node ../../../infra/verification/smoke/temporal/qualify.mjs"
   },
   "dependencies": {
     "@ai-sdk/mcp": "2.0.66",
@@ -31,6 +31,7 @@
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",
+    "@offscreen/temporal-runtime": "workspace:*",
     "@temporalio/activity": "1.24.0",
     "@temporalio/client": "1.24.0",
     "@temporalio/worker": "1.24.0",

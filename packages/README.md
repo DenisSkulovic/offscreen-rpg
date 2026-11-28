@@ -1,6 +1,6 @@
 # Monorepo package organization
 
-**Standing:** Owner-accepted E1 engineering foundation, source `15869a5c2456469ec3b53168d62ab041e0d4afe0`. [Agent Core technical contract](../docs/technical/platform/agent-core.md) and [bounded acceptance](../work/designs/archive/agent-core-monorepo-map/OWNER-ACCEPTANCE.md). Existing flat identities and app closures preserved. No production consumer, relocation, additional workspace activation or comprehensive native qualification implied by that acceptance. Durable Execution E1 separately selects a new technical workspace, not yet activated (below).
+**Standing:** Owner-accepted E1 engineering foundation, source `15869a5c2456469ec3b53168d62ab041e0d4afe0`. [Agent Core technical contract](../docs/technical/platform/agent-core.md) and [bounded acceptance](../work/designs/archive/agent-core-monorepo-map/OWNER-ACCEPTANCE.md). Existing flat identities and app closures preserved. No production consumer, relocation, additional workspace activation or comprehensive native qualification implied by that acceptance. Durable Execution E1 separately selects a new technical workspace; its source exists on `implementation/durable-execution`, not main (below).
 
 ## Organization and E1 migration boundary
 
@@ -10,7 +10,7 @@ Retain `packages/*` and add the five explicit `packages/<family>/*` workspace gl
 
 ## Selected next workspace: Temporal Runtime
 
-Durable Execution E1 was owner-ratified 2026-11-28, architecture defended at `a2e5eea430df62bc9527c85978f8b93f5e9fc154`. Select exactly one additional grouped workspace, `packages/platform/temporal-runtime` (`@offscreen/temporal-runtime`), under the existing `platform/*` glob. It is not yet implemented or activated. Native SDK host custody only, Node root, no Workflow-sandbox entrypoint; Agent Core consumes it as a test-only dev dependency. The two maintained native qualification consumers are not two Workflow types. Legacy `packages/workflows`, app closures and identities stay unchanged. See [execution contract](../docs/technical/platform/execution-and-delivery.md#native-temporal-host-foundation-durable-execution-e1). Require actual workspace/build/runtime closure checks and joint acceptance before claiming realization; no new production consumer.
+Durable Execution E1 was owner-ratified 2026-11-28, architecture defended at `a2e5eea430df62bc9527c85978f8b93f5e9fc154`. Select exactly one additional grouped workspace, `packages/platform/temporal-runtime` (`@offscreen/temporal-runtime`), under the existing `platform/*` glob. Source constructed by DE-E1-01 (host custody and offline tests only; native proof NOT RUN, no production consumer). Native SDK host custody only, Node root, no Workflow-sandbox entrypoint; Agent Core consumes it as a test-only dev dependency. The two maintained native qualification consumers are not two Workflow types. Legacy `packages/workflows`, app closures and identities stay unchanged. See [execution contract](../docs/technical/platform/execution-and-delivery.md#native-temporal-host-foundation-durable-execution-e1). Require actual workspace/build/runtime closure checks and joint acceptance before claiming realization; no new production consumer.
 
 ## Existing flat packages and possible placement
 
