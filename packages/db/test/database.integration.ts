@@ -572,36 +572,55 @@ test('PostgreSQL persistence component', async (t) => {
             await holdActive;
           },
         );
-        await activeReady;
+        // Observe rejections immediately; finally always releases the held lease.
+        void activeTx.catch(() => {});
+        let queuedTx: Promise<void> | undefined;
+        let queuedCallbacks = 0;
+        try {
+          await Promise.race([
+            activeReady,
+            activeTx.then(() => {
+              throw new Error('Active transaction settled before entering');
+            }),
+          ]);
+          queuedTx = limited.transaction(
+            componentPolicy({ timeoutMs: 60_000 }),
+            async (tx) => {
+              queuedCallbacks += 1;
+              await tx.execute(sql`SELECT 1`);
+            },
+          );
+          void queuedTx.catch(() => {});
+          // Admission enqueues synchronously; the callback cannot enter yet.
+          const { admissionActive, admissionQueued } =
+            limited.telemetrySnapshot().gauges;
+          assert.equal(admissionActive, 1);
+          assert.equal(admissionQueued, 1);
+          assert.equal(queuedCallbacks, 0);
 
-        let queuedEntered!: () => void;
-        const queuedReady = new Promise<void>((resolve) => {
-          queuedEntered = resolve;
-        });
-        const queuedTx = limited.transaction(
-          componentPolicy({ timeoutMs: 60_000 }),
-          async (tx) => {
-            queuedEntered();
-            await tx.execute(sql`SELECT 1`);
-          },
-        );
-        await queuedReady;
+          await assert.rejects(
+            limited.transaction(componentPolicy(), async () => {
+              assert.fail('Saturated transaction entered its callback');
+            }),
+            (error: unknown) => {
+              assert.ok(error instanceof DatabaseTransactionError);
+              assert.equal(error.category, 'saturated');
+              return true;
+            },
+          );
 
-        await assert.rejects(
-          limited.transaction(componentPolicy(), async (tx) => {
-            await tx.execute(sql`SELECT 1`);
-          }),
-          (error: unknown) => {
-            assert.ok(error instanceof DatabaseTransactionError);
-            assert.equal(error.category, 'saturated');
-            return true;
-          },
-        );
-
-        releaseActive();
-        await Promise.all([activeTx, queuedTx]);
-        await limited.checkConnection();
-        await limited.close();
+          releaseActive();
+          await Promise.all([activeTx, queuedTx]);
+          assert.equal(queuedCallbacks, 1);
+          const drained = limited.telemetrySnapshot().gauges;
+          assert.equal(drained.admissionActive, 0);
+          assert.equal(drained.admissionQueued, 0);
+          await limited.checkConnection();
+        } finally {
+          releaseActive();
+          await Promise.allSettled([activeTx, ...(queuedTx ? [queuedTx] : [])]);
+          await limited.close();
+        }
       },
     );
 
@@ -798,6 +817,10 @@ test('PostgreSQL persistence component', async (t) => {
     await t.test(
       'transaction constraint failure rolls back all preceding writes',
       async () => {
+        // Establish this specimen's own initial state, independent of prior tests.
+        await admin.query(
+          'UPDATE db_component_fixture SET amount = 10 WHERE id = 1',
+        );
         await assert.rejects(
           database.db.transaction(async (tx) => {
             await tx.execute(
@@ -807,6 +830,7 @@ test('PostgreSQL persistence component', async (t) => {
               sql`INSERT INTO db_component_fixture VALUES (2, -1)`,
             );
           }),
+          (error: unknown) => findSqlStateCode(error, '23514'),
         );
         const result = await admin.query(
           'SELECT * FROM db_component_fixture ORDER BY id',
