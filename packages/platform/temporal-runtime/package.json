@@ -12,7 +12,8 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "qualify": "node ../../../infra/verification/smoke/temporal/qualify.mjs"
   },
   "dependencies": {
     "@temporalio/client": "1.24.0",

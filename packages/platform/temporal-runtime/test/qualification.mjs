@@ -138,6 +138,50 @@ export async function verifyEndpointNamespace(client, admission) {
 }
 
 const NAMESPACE_ADMISSION_REFUSED = 'admission-refused';
+export const CUSTODY_FAILED = 'custody-journal-failed';
+
+/**
+ * Consumer side of the runner's incremental custody journal (IR-H01). `intent` runs before a mutation and throws when
+ * the append fails (the operation is then not performed). `result` runs after one and fails the qualification.
+ * `best` is for cleanup of already acknowledged owned resources: it never blocks the cleanup and never adopts.
+ * Once any append fails, no new intent is accepted.
+ */
+export function createCustody(recordCustody, consumer, base = {}) {
+  let failure = null;
+  const append = (event, fields) => {
+    const row = { event, consumer, ...base };
+    for (const [key, value] of Object.entries(fields ?? {})) if (value !== undefined) row[key] = value;
+    try {
+      return recordCustody(row);
+    } catch {
+      failure ??= new Error(CUSTODY_FAILED);
+      throw failure;
+    }
+  };
+  return {
+    failed: () => failure,
+    /** `cleanup` intents for acknowledged owned handles proceed even after a journal failure (never new work). */
+    intent(event, fields, cleanup = false) {
+      if (failure && !cleanup) throw failure;
+      if (!cleanup) return append(event, fields);
+      try {
+        return append(event, fields);
+      } catch {
+        return undefined;
+      }
+    },
+    result(event, operationId, fields) {
+      return append(event, { ...fields, operationId: Number.isInteger(operationId) ? operationId : undefined });
+    },
+    best(event, operationId, fields) {
+      try {
+        append(event, { ...fields, operationId: Number.isInteger(operationId) ? operationId : undefined });
+      } catch {
+        // recorded as the custody failure; cleanup continues for acknowledged owned handles only
+      }
+    },
+  };
+}
 
 /**
  * Guarded consumer entry. Requires an in-process admission object (rechecked here) and the runner's
@@ -152,6 +196,7 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
   const createActivities = deps.createActivities ?? createProbeActivities;
   const limits = { ...LIMITS, ...(deps.limits ?? {}) };
   const verifyNamespace = deps.verifyNamespace ?? verifyEndpointNamespace;
+  const onlyNormal = deps.only === 'normal';
 
   if (typeof recordCustody !== 'function' || typeof attemptId !== 'string' || attemptId === '') {
     throw new Error(NAMESPACE_ADMISSION_REFUSED);
@@ -160,6 +205,7 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
   const checked = assertAdmission(admission);
   if (checked !== admission) throw new Error(NAMESPACE_ADMISSION_REFUSED);
 
+  const custody = createCustody(recordCustody, 'probe', { namespaceId: admission.id });
   const host = await openHost({ address, namespace: admission.name });
   const queue = `execution-probe-e1-${randomUUID()}`;
   const prefix = `execution-probe-e1-${randomUUID()}`;
@@ -186,42 +232,84 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
   }
 
   async function startWorker() {
+    if (state.generations.length > 0) {
+      // replacement: recheck the strict admission (target and namespace) before another Worker
+      if (assertAdmission(admission) !== admission) throw new Error(NAMESPACE_ADMISSION_REFUSED);
+    }
+    const generation = state.generations.length + 1;
+    const op = custody.intent('worker-start-intent', { queue, generation });
     const bucket = [];
     state.generations.push(bucket);
-    const running = await host.startWorker({
-      taskQueue: queue,
-      workflowsPath,
-      activities: createActivities((item) => bucket.push({ ...item, workerGeneration: state.generations.length })),
-    });
+    let running;
+    try {
+      running = await host.startWorker({
+        taskQueue: queue,
+        workflowsPath,
+        activities: createActivities((item) => bucket.push({ ...item, workerGeneration: generation })),
+      });
+    } catch (error) {
+      custody.best('worker-start-result', op, { queue, generation, outcome: 'failed' });
+      throw error;
+    }
     state.termination = running.termination;
+    custody.result('worker-start-result', op, { queue, generation, outcome: 'started' });
   }
 
   async function stopWorker() {
-    await host.stopWorker();
+    const generation = state.generations.length;
+    const op = custody.intent('cleanup-intent', { target: 'worker', queue, generation }, true);
+    try {
+      await host.stopWorker();
+    } catch (error) {
+      custody.best('cleanup-result', op, { target: 'worker', queue, generation, outcome: 'failed' });
+      throw error;
+    }
+    custody.result('cleanup-result', op, { target: 'worker', queue, generation, outcome: 'settled' });
+  }
+
+  function adoptRun(workflowId, runId) {
+    const exact = host.client.workflow.getHandle(workflowId, runId, { followRuns: false });
+    const run = { workflowId, runId, mode: undefined, handle: exact, settled: false };
+    state.owned.push(run);
+    return run;
   }
 
   async function startRun(mode) {
     assertProbeMode(mode);
     const workflowId = `${prefix}-${state.owned.length + 1}`;
-    const handle = await guard(
-      host.client.workflow.start(WORKFLOW_TYPE, {
-        taskQueue: queue,
-        workflowId,
-        args: [mode],
-        workflowIdReusePolicy: WorkflowIdReusePolicy.REJECT_DUPLICATE,
-        workflowIdConflictPolicy: WorkflowIdConflictPolicy.FAIL,
-        workflowExecutionTimeout: limits.workflowExecutionTimeoutMs,
-      }),
-      limits.checkpointMs,
-      'start',
+    const base = { queue, workflowId };
+    if (state.unexpectedRun) throw new Error('unexpected-acknowledged-run');
+    const op = custody.intent('workflow-start-intent', { ...base, kind: 'fresh' });
+    // The acknowledgment is journaled inside the native promise continuation, before scenario code sees the handle.
+    const pending = host.client.workflow.start(WORKFLOW_TYPE, {
+      taskQueue: queue,
+      workflowId,
+      args: [mode],
+      workflowIdReusePolicy: WorkflowIdReusePolicy.REJECT_DUPLICATE,
+      workflowIdConflictPolicy: WorkflowIdConflictPolicy.FAIL,
+      workflowExecutionTimeout: limits.workflowExecutionTimeoutMs,
+    }).then(
+      (started) => {
+        const runId = started.firstExecutionRunId;
+        if (typeof runId !== 'string' || runId === '') {
+          custody.best('workflow-start-result', op, { ...base, outcome: 'uncertain', reason: 'missing-run-id' });
+          throw new Error('missing first execution run id');
+        }
+        const run = adoptRun(workflowId, runId);
+        run.mode = mode;
+        custody.result('workflow-start-result', op, { ...base, runId, outcome: 'acknowledged' });
+        return run;
+      },
+      (error) => {
+        const refused = error instanceof WorkflowExecutionAlreadyStartedError;
+        custody.best('workflow-start-result', op, { ...base, outcome: refused ? 'refused' : 'uncertain' });
+        throw error;
+      },
     );
-    const runId = handle.firstExecutionRunId;
-    assert(typeof runId === 'string' && runId !== '', 'missing first execution run id');
-    const exact = host.client.workflow.getHandle(workflowId, runId, { followRuns: false });
-    const run = { workflowId, runId, mode, handle: exact, settled: false };
-    state.owned.push(run);
-    const described = await guard(exact.describe(), limits.checkpointMs, 'describe');
-    assert(described.workflowId === workflowId && described.runId === runId, 'described identity');
+    pending.catch(() => undefined);
+    const run = await guard(pending, limits.checkpointMs, 'start');
+    const described = await guard(run.handle.describe(), limits.checkpointMs, 'describe');
+    assert(described.workflowId === workflowId && described.runId === run.runId, 'described identity');
     return run;
   }
 
@@ -248,19 +336,45 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
   }
 
   async function duplicate(run, mode) {
+    const base = { queue, workflowId: run.workflowId };
+    const op = custody.intent('workflow-start-intent', { ...base, kind: 'duplicate', originalRunId: run.runId });
+    const pending = host.client.workflow.start(WORKFLOW_TYPE, {
+      taskQueue: queue,
+      workflowId: run.workflowId,
+      args: [mode],
+      workflowIdReusePolicy: WorkflowIdReusePolicy.REJECT_DUPLICATE,
+      workflowIdConflictPolicy: WorkflowIdConflictPolicy.FAIL,
+      workflowExecutionTimeout: limits.workflowExecutionTimeoutMs,
+    }).then(
+      (started) => {
+        // Unexpected acknowledged new run: owned exact run, never a replacement of the original handle.
+        const newRunId = started.firstExecutionRunId;
+        state.unexpectedRun = true;
+        if (typeof newRunId === 'string' && newRunId !== '') {
+          adoptRun(run.workflowId, newRunId);
+          custody.result('workflow-start-result', op, {
+            ...base, kind: 'duplicate', runId: newRunId, originalRunId: run.runId, outcome: 'unexpected-acknowledged',
+          });
+        } else {
+          custody.best('workflow-start-result', op, { ...base, kind: 'duplicate', originalRunId: run.runId, outcome: 'uncertain' });
+        }
+        return started;
+      },
+      (error) => {
+        const refused = error instanceof WorkflowExecutionAlreadyStartedError;
+        custody.best('workflow-start-result', op, {
+          ...base,
+          kind: 'duplicate',
+          originalRunId: run.runId,
+          existingRunId: refused ? run.runId : undefined,
+          outcome: refused ? 'refused' : 'uncertain',
+        });
+        throw error;
+      },
+    );
+    pending.catch(() => undefined);
     try {
-      await guard(
-        host.client.workflow.start(WORKFLOW_TYPE, {
-          taskQueue: queue,
-          workflowId: run.workflowId,
-          args: [mode],
-          workflowIdReusePolicy: WorkflowIdReusePolicy.REJECT_DUPLICATE,
-          workflowIdConflictPolicy: WorkflowIdConflictPolicy.FAIL,
-          workflowExecutionTimeout: limits.workflowExecutionTimeoutMs,
-        }),
-        limits.checkpointMs,
-        'duplicate',
-      );
+      await guard(pending, limits.checkpointMs, 'duplicate');
       return null;
     } catch (error) {
       return error;
@@ -298,6 +412,22 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
       return { workflowId: normalRun.workflowId, runId: normalRun.runId };
     });
 
+    if (onlyNormal) {
+      // Same admitted namespace, fresh queue and IDs: an injected rejecting exporter must not change the native result.
+      await check('exporter-negative', async () => {
+        const submit = deps.fetch;
+        assert(typeof submit === 'function', 'injected fetch required');
+        let exportFailed = false;
+        try {
+          await submit('http://127.0.0.1:14318/v1/traces', { method: 'POST', redirect: 'error', body: '{}' });
+        } catch {
+          exportFailed = true;
+        }
+        assert(exportFailed, 'exporter negative must fail submission');
+        receipt.trace = { status: 'export-failed', queried: false };
+        return { workflowId: normalRun.workflowId, runId: normalRun.runId };
+      });
+    } else {
     await check('retry-once', async () => {
       const run = await startRun('retry-once');
       assert((await result(run)) === PROBE_RESULT, 'retry result');
@@ -353,6 +483,7 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
       assert(nativeName(await guard(normalRun.handle.describe(), limits.checkpointMs, 'describe')) === 'COMPLETED', 'original completed');
       return { workflowId: normalRun.workflowId, runId: normalRun.runId, historyEventCount: after.eventCount };
     });
+    }
     receipt.status = 'passed';
   } catch (error) {
     primary = error;
@@ -361,23 +492,44 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
     // Cancel only still-open owned handles, bounded; never touch foreign runs.
     for (const run of state.owned) {
       if (run.settled) continue;
+      const op = custody.intent('cleanup-intent', { target: 'run', queue, workflowId: run.workflowId, runId: run.runId }, true);
+      let outcome = 'cancelled';
+      const bound = deferred(limits.checkpointMs, 'cancel-deadline');
       try {
-        await Promise.race([run.handle.cancel(), deferred(limits.checkpointMs, 'cancel-deadline').promise]);
+        await Promise.race([run.handle.cancel(), bound.promise]);
       } catch {
-        // residual reported below
+        outcome = 'failed';
+      } finally {
+        bound.clear();
       }
+      custody.best('cleanup-result', op, { target: 'run', queue, workflowId: run.workflowId, runId: run.runId, outcome });
     }
+    const hostOp = custody.intent('cleanup-intent', { target: 'host', queue }, true);
     try {
       await host.close();
+      custody.best('cleanup-result', hostOp, { target: 'host', queue, outcome: 'settled' });
     } catch (error) {
+      custody.best('cleanup-result', hostOp, { target: 'host', queue, outcome: 'failed' });
       primary ??= error;
       receipt.status = 'failed';
     }
+  }
+  if (custody.failed()) {
+    primary ??= custody.failed();
+    receipt.status = 'failed';
   }
   receipt.cases = cases;
   receipt.residuals = state.owned.filter((run) => !run.settled).map((run) => ({ workflowId: run.workflowId, runId: run.runId }));
   if (primary) receipt.failure = String(primary?.message ?? 'failed').slice(0, 300);
   return receipt;
+}
+
+/**
+ * One plain normal case in the same admitted namespace (fresh queue and IDs) with an injected rejecting exporter.
+ * `deps.fetch` is a test-only constructor dependency; there is no alternative endpoint. The trace is not queried.
+ */
+export function runProbeExporterNegative(admission, options = {}, deps = {}) {
+  return runProbeQualification(admission, options, { ...deps, only: 'normal' });
 }
 
 /** Raw direct execution never reaches a host: the joint runner is the only authorized entry. */

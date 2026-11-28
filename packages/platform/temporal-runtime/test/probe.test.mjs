@@ -211,3 +211,24 @@ test('direct CLI execution refuses before any host or command', () => {
   assert.equal(child.status, 1);
   assert.deepEqual(JSON.parse(child.stdout), { status: 'refused', reason: 'joint-runner-required' });
 });
+
+// ---- DE-E1-02 T03: consumer custody helper ----
+import { createCustody, CUSTODY_FAILED } from './qualification.mjs';
+
+test('custody helper: failed append blocks new intents but not cleanup results; fields carry no raw error', () => {
+  const rows = [];
+  let fail = false;
+  const custody = createCustody((row) => {
+    if (fail) throw new Error('disk /secret');
+    rows.push(row);
+    return rows.length;
+  }, 'probe', { namespaceId: 'id' });
+  const op = custody.intent('workflow-start-intent', { workflowId: 'w' });
+  assert.equal(op, 1);
+  fail = true;
+  assert.throws(() => custody.result('workflow-start-result', op, { outcome: 'acknowledged' }), new RegExp(CUSTODY_FAILED));
+  assert.throws(() => custody.intent('workflow-start-intent', {}), new RegExp(CUSTODY_FAILED));
+  assert.equal(custody.intent('cleanup-intent', { target: 'run' }, true), undefined);
+  assert.equal(rows.length, 1);
+  assert.deepEqual(rows[0], { event: 'workflow-start-intent', consumer: 'probe', namespaceId: 'id', workflowId: 'w' });
+});

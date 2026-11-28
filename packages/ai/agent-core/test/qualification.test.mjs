@@ -290,3 +290,74 @@ test('suite receipt fails on host failure and on cleanup failure', async () => {
   assert.match(receipt.failure, /worker acquisition failed/);
   assert.match(receipt.cleanupFailure, /close failed/);
 });
+
+// ---- DE-E1-02 T03: custody journal wiring at start/duplicate/ambiguous boundaries ----
+import { WorkflowExecutionAlreadyStartedError as AlreadyStarted } from '@temporalio/client';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+function journalFixture(onStart) {
+  const fake = fakeHost({ onStart });
+  const rows = [];
+  const rec = (row) => {
+    rows.push(row);
+    return rows.length;
+  };
+  return { fake, rows, rec };
+}
+
+test('custody: duplicate refusal journals existing owned run and keeps the original handle', async () => {
+  let mode = 'ok';
+  const { fake, rows, rec } = journalFixture((opts) => {
+    if (mode === 'dup') throw new AlreadyStarted('exists', opts.workflowId, 'mission');
+    return { firstExecutionRunId: 'run-original' };
+  });
+  const harness = await createHarness(admission, { ...options, recordCustody: rec }, seams(fake));
+  const original = await harness.startRaw({ missionId: 'm' }, 'wf');
+  mode = 'dup';
+  await assert.rejects(harness.startRaw({ missionId: 'm' }, 'wf'), AlreadyStarted);
+  const intent = rows.filter((r) => r.event === 'workflow-start-intent');
+  assert.deepEqual(intent.map((r) => r.kind), ['fresh', 'duplicate']);
+  assert.equal(intent[1].originalRunId, 'run-original');
+  const refused = rows.find((r) => r.event === 'workflow-start-result' && r.outcome === 'refused');
+  assert.equal(refused.existingRunId, 'run-original');
+  assert.equal(harness.handle('wf'), original.handle);
+  await harness.close();
+});
+
+test('custody: unexpected acknowledged duplicate is journaled, never replaces the original, blocks further starts', async () => {
+  let n = 0;
+  const { fake, rows, rec } = journalFixture(() => ({ firstExecutionRunId: n++ === 0 ? 'run-1' : 'run-2' }));
+  const harness = await createHarness(admission, { ...options, recordCustody: rec }, seams(fake));
+  const original = await harness.startRaw({}, 'wf');
+  await assert.rejects(harness.startRaw({}, 'wf'), /unexpected-acknowledged-run/);
+  assert.equal(harness.handle('wf'), original.handle);
+  assert.ok(rows.some((r) => r.outcome === 'unexpected-acknowledged' && r.runId === 'run-2' && r.originalRunId === 'run-1'));
+  await assert.rejects(harness.startRaw({}, 'other'), /unexpected-acknowledged-run/);
+  assert.equal(fake.calls.workflowStarts.length, 2);
+  await harness.close();
+});
+
+test('custody: ambiguous start stays an unpaired intent; a late acknowledgment is recorded, never resent', async () => {
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const { fake, rows, rec } = journalFixture(() => gate.then(() => ({ firstExecutionRunId: 'run-late' })));
+  const harness = await createHarness(admission, { ...options, recordCustody: rec }, seams(fake, { limits: { checkpointMs: 20 } }));
+  await assert.rejects(harness.startRaw({}, 'wf-hang'), (e) => isHarnessFailure(e));
+  assert.equal(rows.filter((r) => r.event === 'workflow-start-result').length, 0);
+  release();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const late = rows.find((r) => r.event === 'workflow-start-result');
+  assert.equal(late.runId, 'run-late');
+  assert.equal(fake.calls.workflowStarts.length, 1);
+  await harness.close();
+});
+
+test('direct CLI with a valid env but no in-process admission refuses before any host', () => {
+  const file = fileURLToPath(new URL('./qualification.mjs', import.meta.url));
+  const child = spawnSync(process.execPath, [file], { encoding: 'utf8', timeout: 10_000, env: { PATH: process.env.PATH, E1_QUALIFY: '1', POC_TEMPORAL_ADDRESS: '127.0.0.1:7233', POC_NAMESPACE: base.POC_NAMESPACE } });
+  assert.equal(child.status, 1);
+  assert.equal(JSON.parse(child.stdout).reason, 'joint-runner-required');
+});

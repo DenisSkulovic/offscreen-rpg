@@ -1,11 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Context } from '@temporalio/activity';
-import { WorkflowIdConflictPolicy, WorkflowIdReusePolicy } from '@temporalio/client';
+import {
+  WorkflowExecutionAlreadyStartedError,
+  WorkflowIdConflictPolicy,
+  WorkflowIdReusePolicy,
+} from '@temporalio/client';
 import { openTemporalHost } from '@offscreen/temporal-runtime';
 import { AiSdkPlugin } from '@temporalio/vercel-ai-sdk';
 import { assertQualificationNamespaceAdmission } from '../../../../infra/platform/temporal/namespaces.mjs';
-import { verifyEndpointNamespace } from '../../../platform/temporal-runtime/test/qualification.mjs';
+import { createCustody, verifyEndpointNamespace } from '../../../platform/temporal-runtime/test/qualification.mjs';
 import { missionWorkflowId } from '../dist/index.js';
 import { createFixtureActivities } from './fixtures/tools.mjs';
 import { createFixturePlugin } from './fixtures/model.mjs';
@@ -177,6 +181,7 @@ export async function createHarness(admission, options = {}, deps = {}) {
   if (typeof address !== 'string' || address === '') throw new Error(ADMISSION_REFUSED);
   if (assertAdmission(admission) !== admission) throw new Error(ADMISSION_REFUSED);
 
+  const custody = createCustody(recordCustody, 'agent', { namespaceId: admission.id });
   const host = await openHost({ address, namespace: admission.name });
   try {
     await verifyNamespace(host.client, admission);
@@ -198,6 +203,8 @@ export async function createHarness(admission, options = {}, deps = {}) {
     failure: null,
     owned: new Map(),
     ambiguous: [],
+    extra: [],
+    unexpectedRun: false,
     last: null,
   };
 
@@ -252,26 +259,44 @@ export async function createHarness(admission, options = {}, deps = {}) {
     generations: () => state.generations,
     ambiguousStarts: () => [...state.ambiguous],
     async startWorker() {
+      const generation = state.generations.length + 1;
+      if (generation > 1 && assertAdmission(admission) !== admission) throw new Error(ADMISSION_REFUSED);
+      const op = custody.intent('worker-start-intent', { queue: taskQueue, generation });
       const bucket = trackGeneration();
       const fixture = createFixturePlugin(bucket, activityContext);
-      const running = await host.startWorker({
-        taskQueue,
-        workflowsPath,
-        activities: createFixtureActivities(bucket, activityContext),
-        plugins: [
-          new AiSdkPlugin({
-            modelProvider: fixture.modelProvider,
-            download: fixture.download,
-          }),
-        ],
-      });
+      let running;
+      try {
+        running = await host.startWorker({
+          taskQueue,
+          workflowsPath,
+          activities: createFixtureActivities(bucket, activityContext),
+          plugins: [
+            new AiSdkPlugin({
+              modelProvider: fixture.modelProvider,
+              download: fixture.download,
+            }),
+          ],
+        });
+      } catch (error) {
+        custody.best('worker-start-result', op, { queue: taskQueue, generation, outcome: 'failed' });
+        throw error;
+      }
       state.termination = running.termination;
       running.termination.catch((cause) => {
         state.failure ??= harnessFailure('worker-terminated', cause);
       });
+      custody.result('worker-start-result', op, { queue: taskQueue, generation, outcome: 'started' });
     },
     async stopWorker() {
-      await host.stopWorker();
+      const generation = state.generations.length;
+      const op = custody.intent('cleanup-intent', { target: 'worker', queue: taskQueue, generation }, true);
+      try {
+        await host.stopWorker();
+      } catch (error) {
+        custody.best('cleanup-result', op, { target: 'worker', queue: taskQueue, generation, outcome: 'failed' });
+        throw error;
+      }
+      custody.result('cleanup-result', op, { target: 'worker', queue: taskQueue, generation, outcome: 'settled' });
     },
     async startMission(definitionId, input, requestedTools, maxSteps = 3, testControl, missionId = randomUUID()) {
       const raw = {
@@ -287,31 +312,68 @@ export async function createHarness(admission, options = {}, deps = {}) {
     },
     async startRaw(raw, workflowId, testControl) {
       const args = testControl === undefined ? [raw] : [raw, testControl];
+      if (state.unexpectedRun) throw new Error('unexpected-acknowledged-run');
+      const original = state.owned.get(workflowId);
+      const base = { queue: taskQueue, workflowId };
+      const op = custody.intent(
+        'workflow-start-intent',
+        original ? { ...base, kind: 'duplicate', originalRunId: original.runId } : { ...base, kind: 'fresh' },
+      );
+      // The acknowledgment is journaled inside the native promise continuation, before scenario code sees the handle.
+      const pending = host.client.workflow
+        .start('mission', {
+          taskQueue,
+          workflowId,
+          args,
+          workflowIdReusePolicy: WorkflowIdReusePolicy.REJECT_DUPLICATE,
+          workflowIdConflictPolicy: WorkflowIdConflictPolicy.FAIL,
+          workflowExecutionTimeout: limits.workflowExecutionTimeoutMs,
+        })
+        .then(
+          (acknowledged) => {
+            const ackRunId = acknowledged.firstExecutionRunId;
+            if (typeof ackRunId !== 'string' || ackRunId === '') {
+              custody.best('workflow-start-result', op, { ...base, outcome: 'uncertain', reason: 'missing-run-id' });
+              throw new Error('missing first execution run id');
+            }
+            const exact = host.client.workflow.getHandle(workflowId, ackRunId, { followRuns: false });
+            const owned = { workflowId, runId: ackRunId, handle: exact };
+            if (original) {
+              // Unexpected acknowledged new run: owned, journaled, never replaces the original handle; no further starts.
+              state.extra.push(owned);
+              state.unexpectedRun = true;
+              custody.result('workflow-start-result', op, {
+                ...base, kind: 'duplicate', runId: ackRunId, originalRunId: original.runId, outcome: 'unexpected-acknowledged',
+              });
+              throw new Error('unexpected-acknowledged-run');
+            }
+            state.owned.set(workflowId, owned);
+            state.last = owned;
+            custody.result('workflow-start-result', op, { ...base, runId: ackRunId, outcome: 'acknowledged' });
+            return owned;
+          },
+          (error) => {
+            const refused = error instanceof WorkflowExecutionAlreadyStartedError;
+            custody.best('workflow-start-result', op, {
+              ...base,
+              ...(original ? { kind: 'duplicate', originalRunId: original.runId } : {}),
+              existingRunId: refused && original ? original.runId : undefined,
+              outcome: refused ? 'refused' : 'uncertain',
+            });
+            throw error;
+          },
+        );
+      pending.catch(noop);
       let started;
       try {
-        started = await awaitActive(
-          host.client.workflow.start('mission', {
-            taskQueue,
-            workflowId,
-            args,
-            workflowIdReusePolicy: WorkflowIdReusePolicy.REJECT_DUPLICATE,
-            workflowIdConflictPolicy: WorkflowIdConflictPolicy.FAIL,
-            workflowExecutionTimeout: limits.workflowExecutionTimeoutMs,
-          }),
-          limits.checkpointMs,
-          'start',
-        );
+        started = await awaitActive(pending, limits.checkpointMs, 'start');
       } catch (error) {
         // A deadline or host failure leaves the start unacknowledged; never resend, report as a potential residual.
         if (isHarnessFailure(error)) state.ambiguous.push(workflowId);
         throw error;
       }
-      const runId = started.firstExecutionRunId;
-      if (typeof runId !== 'string' || runId === '') throw new Error('missing first execution run id');
-      const handle = host.client.workflow.getHandle(workflowId, runId, { followRuns: false });
-      const run = { workflowId, runId, handle };
-      state.owned.set(workflowId, run);
-      state.last = run;
+      const runId = started.runId;
+      const handle = started.handle;
       const described = await awaitActive(handle.describe(), limits.checkpointMs, 'describe');
       if (described.workflowId !== workflowId || described.runId !== runId) throw new Error('described identity');
       const missionId = raw && typeof raw === 'object' ? raw.missionId : null;
@@ -361,20 +423,34 @@ export async function createHarness(admission, options = {}, deps = {}) {
     /** Cancel only still-running owned runs (bounded), then close the host; cleanup failure is returned as a throw. */
     async close() {
       const residuals = [];
-      for (const run of state.owned.values()) {
+      for (const run of [...state.owned.values(), ...state.extra]) {
+        const cleanup = { target: 'run', queue: taskQueue, workflowId: run.workflowId, runId: run.runId };
+        const op = custody.intent('cleanup-intent', cleanup, true);
         try {
           const described = await bounded(run.handle.describe(), limits.cleanupMs, 'cleanup-deadline');
           if (described.status?.name === 'RUNNING') {
             await bounded(run.handle.cancel(), limits.cleanupMs, 'cleanup-deadline');
+            custody.best('cleanup-result', op, { ...cleanup, outcome: 'cancelled' });
+          } else {
+            custody.best('cleanup-result', op, { ...cleanup, outcome: 'settled' });
           }
         } catch {
           residuals.push({ workflowId: run.workflowId, runId: run.runId });
+          custody.best('cleanup-result', op, { ...cleanup, outcome: 'uncertain' });
         }
       }
       state.residuals = residuals;
-      await host.close();
+      const hostOp = custody.intent('cleanup-intent', { target: 'host', queue: taskQueue }, true);
+      try {
+        await host.close();
+      } catch (error) {
+        custody.best('cleanup-result', hostOp, { target: 'host', queue: taskQueue, outcome: 'failed' });
+        throw error;
+      }
+      custody.best('cleanup-result', hostOp, { target: 'host', queue: taskQueue, outcome: 'settled' });
     },
     residuals: () => [...(state.residuals ?? [])],
+    custodyFailure: () => custody.failed(),
   };
   return harness;
 }
@@ -409,6 +485,10 @@ export async function runAgentQualification(admission, options = {}, deps = {}) 
       receipt.status = 'failed';
       receipt.cleanupFailure = publicFailure(error);
     }
+  }
+  if (harness.custodyFailure()) {
+    receipt.status = 'failed';
+    receipt.custodyFailure = 'custody-journal-failed';
   }
   const hostFailure = harness.hostFailure();
   if (hostFailure) {

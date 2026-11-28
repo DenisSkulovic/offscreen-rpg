@@ -17,7 +17,7 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.mjs",
-    "qualify": "node test/qualification.mjs"
+    "qualify": "node ../../../infra/verification/smoke/temporal/qualify.mjs"
   },
   "dependencies": {
     "@ai-sdk/mcp": "2.0.66",
