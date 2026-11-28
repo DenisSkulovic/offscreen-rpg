@@ -482,7 +482,7 @@ export async function createHarness(admission, options = {}, deps = {}) {
             const remaining = Math.max(1, deadline - Date.now());
             const described = await bounded(run.handle.describe(), remaining, 'cleanup-deadline');
             const name = String(described.status?.name ?? '');
-            if (name !== '' && name !== 'RUNNING') break;
+            if (isTerminalStatus(name)) break;
             if (Date.now() >= deadline) throw new Error('cleanup-deadline');
             if (!cancelled) {
               await bounded(run.handle.cancel(), Math.max(1, deadline - Date.now()), 'cleanup-deadline');
@@ -513,6 +513,12 @@ export async function createHarness(admission, options = {}, deps = {}) {
     custodyFailure: () => custody.failed(),
   };
   return harness;
+}
+
+/** Explicit terminal allowlist (same set as the plain consumer). An unknown or unspecified status is never settlement. */
+const TERMINAL_STATUSES = new Set(['COMPLETED', 'FAILED', 'CANCELLED', 'TERMINATED', 'TIMED_OUT', 'CONTINUED_AS_NEW']);
+export function isTerminalStatus(name) {
+  return TERMINAL_STATUSES.has(String(name ?? ''));
 }
 
 /** Native status after cleanup: unsettled acknowledged executions or uncertain starts can never pass. */
