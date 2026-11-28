@@ -23,7 +23,7 @@ function sleepMs(ms: number): Promise<void> {
 }
 
 export interface ExecuteManagedTransactionOptions {
-  withClient: ManagedClientRuntime<PoolClient>['withClient'];
+  withTransactionClient: ManagedClientRuntime<PoolClient>['withTransactionClient'];
   onBackgroundError: (error: Error) => void;
   telemetry?: DatabaseTelemetryHandle;
 }
@@ -59,7 +59,7 @@ export async function executeManagedTransaction<T>(
     const attemptState: AttemptState = { confirmedRollback: false };
 
     try {
-      const result = await options.withClient(
+      const result = await options.withTransactionClient(
         {
           timeoutMs: remainingForAcquire,
           workload: policy.workload,
