@@ -13,6 +13,12 @@ import {
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import {
+  AgentWorkerError,
+  assertAgentWorkerTransition,
+  validateAgentWorkerRecord,
+} from './dev-agent-worker.mjs';
 
 export const REGISTRY_VERSION = 1;
 export const REGISTRY_VERSION_V2 = 2;
@@ -190,7 +196,7 @@ function withExclusiveFlockLockFile(lockPath, waitSeconds, fn) {
  *   lockTimeoutMs?: number,
  *   tryOnly?: boolean,
  * }} options
- * @returns {{ release: () => void }}
+ * @returns {{ slotId: string, registryRoot: string, isHeld: () => boolean, release: () => void }}
  */
 export function acquireSlotOperationLock(options) {
   assertKernelFlockReady();
@@ -221,6 +227,11 @@ export function acquireSlotOperationLock(options) {
   }
   let released = false;
   return {
+    slotId: options.slotId,
+    registryRoot: resolve(options.registryRoot),
+    isHeld() {
+      return !released;
+    },
     release() {
       if (!released) {
         released = true;
@@ -597,6 +608,12 @@ export function validateRegistryV1(raw) {
       );
     }
     assertOwnerIdentity(record);
+    if (Object.hasOwn(record, 'agentWorker')) {
+      throw refusal(
+        'agent-worker-v1',
+        `Registry v1 record ${record.slotId} cannot opt into the agent worker.`,
+      );
+    }
     if (ids.has(record.slotId)) {
       throw refusal(
         'duplicate-environment',
@@ -623,6 +640,52 @@ export function validateRegistryV1(raw) {
     }
   }
   return snapshot;
+}
+
+/**
+ * Strict optional agentWorker field on an attached v2 environment. The
+ * Deployment UID never lives in resourceUids.
+ *
+ * @param {DevWorktreeOwnerRecord & { agentWorker?: unknown }} record
+ */
+function assertAgentWorkerField(record) {
+  if (record.worktreePath === null) {
+    throw refusal(
+      'agent-worker-unattached',
+      `Unattached reservation ${record.slotId} cannot carry an agentWorker record.`,
+    );
+  }
+  try {
+    validateAgentWorkerRecord(record.agentWorker);
+  } catch (error) {
+    throw toRegistryRefusal(error);
+  }
+  const worker = /** @type {{ deploymentUid: string | null }} */ (
+    record.agentWorker
+  );
+  const uids = record.resourceUids ?? {};
+  for (const [key, value] of Object.entries(uids)) {
+    if (
+      /agent/i.test(key) ||
+      (worker.deploymentUid !== null && value === worker.deploymentUid)
+    ) {
+      throw refusal(
+        'agent-worker-invalid',
+        `resourceUids of ${record.slotId} must not carry the agent Deployment UID.`,
+      );
+    }
+  }
+}
+
+/**
+ * @param {unknown} error
+ * @returns {unknown}
+ */
+function toRegistryRefusal(error) {
+  if (error instanceof AgentWorkerError) {
+    return refusal(error.id, error.message);
+  }
+  return error;
 }
 
 /**
@@ -676,6 +739,9 @@ export function validateRegistryV2(raw) {
       assertUnattachedReservation(record);
     } else {
       assertOwnerIdentity(record);
+    }
+    if (Object.hasOwn(record, 'agentWorker')) {
+      assertAgentWorkerField(record);
     }
     const sequence = Number(record.slotId.slice(4));
     if (
@@ -1036,4 +1102,101 @@ export function collectReservedPortsV2(snapshot) {
     for (const value of Object.values(record.ports)) ports.add(value);
   }
   return ports;
+}
+
+/**
+ * Read the validated optional agentWorker record of one attached v2 slot.
+ * Absent returns null. Read-only; no lock.
+ *
+ * @param {string} registryRoot
+ * @param {string} slotId
+ * @returns {object | null}
+ */
+export function readAgentWorkerRecord(registryRoot, slotId) {
+  const snapshot = readExistingRegistryV2(registryRoot);
+  const record = lookupEnvironment(snapshot, slotId);
+  if (record.worktreePath === null) {
+    throw refusal(
+      'agent-worker-unattached',
+      `Environment ${slotId} is an unattached reservation.`,
+    );
+  }
+  return /** @type {any} */ (record).agentWorker ?? null;
+}
+
+/**
+ * Compare-and-write of exactly one slot's agentWorker record. The caller must
+ * hold the slot operation lock handle for that slot; the registry lock is taken
+ * only for the brief reread/compare/write (slot lock first, never nested the
+ * other way). The write re-reads the current snapshot inside the lock and
+ * changes only the selected slot's agentWorker field, so sibling slot updates
+ * are preserved and no stale full snapshot is ever written.
+ *
+ * `expected` is the complete current record (null = absent). A mismatch, any
+ * disallowed transition, an unresolved pending custody being cleared, a v1 or
+ * unattached target, or a released/foreign slot lock refuses with the old
+ * durable record intact.
+ *
+ * @param {{
+ *   registryRoot: string,
+ *   slotId: string,
+ *   slotLock: { slotId: string, registryRoot: string, isHeld: () => boolean },
+ *   expected: object | null,
+ *   next: object | null,
+ *   noUnknownMutation?: boolean,
+ *   lockTimeoutMs?: number,
+ * }} options
+ * @returns {{ agentWorker: object | null }}
+ */
+export function compareAndWriteAgentWorker(options) {
+  const { registryRoot, slotId, slotLock } = options;
+  if (
+    !slotLock ||
+    typeof slotLock.isHeld !== 'function' ||
+    slotLock.slotId !== slotId ||
+    slotLock.registryRoot !== resolve(registryRoot) ||
+    !slotLock.isHeld()
+  ) {
+    throw refusal(
+      'agent-worker-slot-lock',
+      `The held slot operation lock for ${slotId} is required.`,
+    );
+  }
+  try {
+    if (options.expected !== null) validateAgentWorkerRecord(options.expected);
+    if (options.next !== null) validateAgentWorkerRecord(options.next);
+    assertAgentWorkerTransition(options.expected, options.next, {
+      noUnknownMutation: options.noUnknownMutation === true,
+    });
+  } catch (error) {
+    throw toRegistryRefusal(error);
+  }
+  return withRegistryLock(
+    { registryRoot, lockTimeoutMs: options.lockTimeoutMs },
+    () => {
+      const snapshot = readExistingRegistryV2(registryRoot);
+      const record = /** @type {any} */ (lookupEnvironment(snapshot, slotId));
+      if (record.worktreePath === null) {
+        throw refusal(
+          'agent-worker-unattached',
+          `Environment ${slotId} is an unattached reservation.`,
+        );
+      }
+      const current = record.agentWorker ?? null;
+      if (!isDeepStrictEqual(current, options.expected)) {
+        throw refusal(
+          'agent-worker-stale',
+          `agentWorker record of ${slotId} no longer matches the expected predecessor.`,
+        );
+      }
+      if (options.next === null) {
+        delete record.agentWorker;
+      } else {
+        record.agentWorker = structuredClone(options.next);
+      }
+      validateRegistryV2(snapshot);
+      writeRegistry(registryRoot, snapshot);
+      return { agentWorker: record.agentWorker ?? null };
+    },
+  );
 }
