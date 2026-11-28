@@ -1,6 +1,6 @@
 # PWR-E2-02 | Rules, actions and time
 
-**State:** Ready (dependency-gated), owner-ratified target; [independent review 01](../READINESS-REVIEW-01.md) at `03958283db33081f87e396913a24501b2ca5b12d`; preparation, refreshed source verification and commission pending. **Kind:** documentation. **Baseline:** `b594e5f9028f94f40783b1957b0a982eb388de68`. **Authority:** [target](../../../../designs/open/gameplay-knowledge-refoundation/TARGET.md) · [group register](../README.md). Target `implementation/gameplay-knowledge-refoundation` only. Not commissioned.
+**State:** Done. Source drafts committed on this Change. Joint semantic, editorial, and graph proof is transferred to PWR-E2-05 and is not passed.
 
 One coherent outcome: 3 complete concept-led noncanonical articles, written in the exclusive staging paths below. No canonical edits, sibling draft writes, custody README changes, source behavior, new runtime, provider or live operations. Use the frozen pre-promotion source plus verified promotion where relevant. All 3 tasks are independent within this lane; parent coordinates bounded workers and checks merged local draft output. [Tasks](TASKS.md) · [source map](SOURCE-MAP.md) · [proof](PROOF.md).
 
