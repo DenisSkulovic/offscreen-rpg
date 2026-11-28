@@ -1,0 +1,20 @@
+# DE-E1-02 | Maintained native qualification consumers
+
+**State: Done (offline source construction; joint native qualification NOT RUN, transferred to the Design).** Source SHA `a18281fa719236a221ceda8b1ab31bc59514eb25` on `change/de-e1-02-qualification-consumers`. Offline gate: runtime build/typecheck/test-tsconfig PASS, runtime tests 43/43; Agent Core build/typecheck/test-tsconfig PASS, tests 33/33; runner `qualify.test.mjs` 22/22 with namespaces 15/15 (37 combined); `pnpm install --frozen-lockfile` PASS; `git diff --check` clean. Agent Core `src` and `mission.workflow.ts` diff empty. No native, live, network or provider call; no E2 file touched.
+
+**Prior state:**
+**Kind:** implementation (source construction). **Standing:** READY (dependency-gated); [review 02](../../../../open/durable-execution/READINESS-REVIEW-02.md) at `94da6ab0e187d8a4decd6f03f659940dbfc1b8f5` closes IR-H01/H02; no commission. **Base:** `826adbc548b8acff9e49767389848c857432b497`; target `implementation/durable-execution`. Requires DE-E1-01 archived/joined with exact host and strict admission APIs. [Group](../../../../open/durable-execution/README.md), [source map](../../../../open/durable-execution/SOURCE-MAP.md), [Design](../../../../../designs/open/durable-execution/README.md).
+
+**Outcome:** both maintained integration suites use one reusable host and one strict qualification namespace per joint run; real native behavior checked later by 03. No new production workflow or agent implementation. Only test tooling, Agent Core dev dependency and lockfile, related READMEs and runbook route. Do not change Agent Core `src`, mission.workflow.ts, legacy app/workflow definitions, Vercel plugin, fixture semantics, existing limits/retries or any product/domain authority. No provider/network calls in offline tests. No E2 source edits.
+
+[Tasks](TASKS.md) T01 → T02 → T03 → T04 → T05 (serial; shared harness/telemetry wiring). [Execution](EXECUTION.md), [Proof](PROOF.md). 03 owns joint proof; source gate compile, focused suites and refusal/trace fixtures. Archive after passing own gate; transfer every native and broader integration obligation. No main merge or live operations.
+
+## Reconciliation ledger
+
+| Affected selected claim/heading | Authority | Target delta | Source delta & inspected SHA | Status/evidence tier | Negative proof | Map/link update |
+| --- | --- | --- | --- | --- | --- | --- |
+| Plain native probe suite and guarded consumer entry | docs/technical/platform/execution-and-delivery.md#native-temporal-host-foundation-durable-execution-e1 | unchanged contract; realized offline | `packages/platform/temporal-runtime/test/*`; SHA `a18281fa719236a221ceda8b1ab31bc59514eb25` | source-tested with fake host; native NOT RUN | mode, duplicate identity, physical count, forged admission, namespace mismatch | runtime README |
+| Agent Core rehosting, await guard, exact M01 proof | same | unchanged; realized offline | `packages/ai/agent-core/test/qualification*.mjs`; src untouched | source-tested with fakes; native NOT RUN | forged/missing admission, worker termination interrupts waits, run ID/count refusals | Agent Core README |
+| Strict runner and incremental custody journal (IR-H01) | same | unchanged; realized offline | `infra/verification/smoke/temporal/qualify.mjs` | source-tested 22/22 incl. SIGKILL child journal fixture; live NOT RUN | pre-create refusals, truncated or missing-final journal, strict refusal runs no consumer | runbook, both README |
+| Physical trace evidence and independent oracle (IR-H02, M02) | same; docs/technical/observability/telemetry-and-diagnostics.md | unchanged; realized offline | `packages/platform/temporal-runtime/test/traces.mjs` | source-tested with fake fetch; backend query NOT RUN | missing-kind, empty set, late terminal, duplicate span, exporter failure leaves result intact | runtime README |
+| Joint native proof | work/designs/open/durable-execution/README.md | transferred, not marked passed | none | evidence-gated; owned by DE-E1-03 | live gates NOT RUN | Design README receipts table |
