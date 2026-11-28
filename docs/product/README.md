@@ -14,7 +14,7 @@ The intended loop is short. Enter through prepared Play or a Story Prompt. Read 
 
 That sequence is product intent. It does not assert that every premise, every long life, or every fork can already be played. Current-versus-target system shape is in the [visual architecture atlas](../architecture/README.md). Feasibility of a selected target is [STATUS](../../STATUS.md).
 
-The rest of the product is organized so each question has one home. A later reader-driven partition of these pages (M01) is an editorial follow-up. It does not move the owners below.
+The rest of the product is organized so each question has one home. The gameplay partition delivered by E2 is the concept set under [Gameplay knowledge](gameplay/README.md). That hub routes to the owning articles. It does not move the owners below.
 
 | Question | Where it is answered |
 | --- | --- |
