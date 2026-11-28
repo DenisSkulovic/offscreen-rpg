@@ -1,6 +1,6 @@
 # WR-E1-02 | task queue
 
-Base SHA: `38b4a2da9d0a47f8569a687c596c25f5e05bb1d1`; recheck target before dispatch. Change state: READY (dependency-gated), not commissioned; selected task: none. Contract: [application](../../../../../docs/technical/platform/agent-worker.md), [group](../README.md). Shared path lock: parent; serial T01–T03; separate worktrees for parallel Changes.
+Base SHA: `38b4a2da9d0a47f8569a687c596c25f5e05bb1d1`; recheck target before dispatch. Change state: READY (dependency-gated), not commissioned; selected task: none. Contract: [application](../../../../../../docs/technical/platform/agent-worker.md), [group](../../../../open/worker-runtime/README.md). Shared path lock: parent; serial T01–T03; separate worktrees for parallel Changes.
 
 ## T01 | Workspace and pure profile | PLANNER-READY (subject to Change readiness)
 
@@ -12,7 +12,7 @@ May write: `apps/agent-worker/{package.json,tsconfig.json,src/workloads/storytel
 
 Must not write: legacy app, Agent Core, host package, root scripts/workspace overrides
 
-Read: Core `src/index.ts`, `src/missions/{contracts,validate}.ts`, `src/runtime/execute.ts`; [canonical workload](../../../../../docs/technical/platform/agent-worker.md#fixed-synthetic-workload-and-build)
+Read: Core `src/index.ts`, `src/missions/{contracts,validate}.ts`, `src/runtime/execute.ts`; [canonical workload](../../../../../../docs/technical/platform/agent-worker.md#fixed-synthetic-workload-and-build)
 
 Algorithm: Private ESM workspace, extends existing Core TS convention rootDir src/dist; dependencies @offscreen/agent-core workspace:*, @temporalio/workflow/worker/activity 1.24.0, @temporalio/vercel-ai-sdk 2.0.0, @ai-sdk/provider 4.0.39, ai 7.0.183, @ai-sdk/mcp 2.0.66, long 5.3.2, protobufjs 8.7.1, zod 4.6.7; dev @offscreen/config, typescript 5.9.3/@types/node 22.20.3. Use exact seven-key plain-object profile check, typed denied invalid-mission, canonical mission ID helper, actual workflowInfo identity; static definition/empty capabilities/always-refuse dispatcher, then executeMission. No second loop. Profile module exports fixed names, `parseMission(raw): MissionV1|null`, `createMission(uuid,input)`, pure result validation. Build scripts `build: tsc && node dist/build-bundle.js`, `typecheck: tsc --noEmit`, `test: node --test test/*.test.mjs`; build script only complete T03. One importer update under parent, no global upgrades. Require the full `@temporalio/vercel-ai-sdk` resolved snapshot key of the app importer to equal Agent Core’s importer, including all peer suffixes (see SOURCE-MAP §02); same exact ai/MCP/provider/long/protobufjs/zod and Temporal dependency resolution. These dependencies satisfy the installed peer environment only, not new capabilities. Stop on any unexplained existing importer/snapshot change; do not force overrides or upgrade to make it fit.
 
