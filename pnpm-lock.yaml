@@ -765,6 +765,12 @@ importers:
       '@offscreen/config':
         specifier: workspace:*
         version: link:../../config
+      '@temporalio/activity':
+        specifier: 1.24.0
+        version: 1.24.0
+      '@temporalio/workflow':
+        specifier: 1.24.0
+        version: 1.24.0
       '@types/node':
         specifier: 22.20.3
         version: 22.20.3
