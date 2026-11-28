@@ -15,7 +15,7 @@ import {
 } from './qualify.mjs';
 import { REQUIRED_CASES, RESOURCE, SCOPE_NAME, buildSpan, hex } from '../../../../packages/platform/temporal-runtime/test/traces.mjs';
 import { runProbeQualification } from '../../../../packages/platform/temporal-runtime/test/qualification.mjs';
-import { createHarness, validateQualificationEnv } from '../../../../packages/ai/agent-core/test/qualification.mjs';
+import { createHarness, settledStatus, validateQualificationEnv } from '../../../../packages/ai/agent-core/test/qualification.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const runnerPath = join(here, 'qualify.mjs');
@@ -309,7 +309,7 @@ test('a failed recheck, a substituted recheck result, and a suite ceiling never 
   }
   const hang = makeLib();
   hang.lib.runProbe = () => new Promise(() => undefined);
-  const { code, summary } = await run(baseEnv(privateDir()), hang.lib, { suiteCeilingMs: 20 });
+  const { code, summary } = await run(baseEnv(privateDir()), hang.lib, { suiteCeilingMs: 20, ceilingCleanupMs: 20 });
   assert.equal(code, 1);
   assert.equal(summary.suites.probe.reason, 'suite-ceiling');
 });
@@ -345,7 +345,8 @@ test('journal write failure before creation performs no create; failure after ke
 const admission = Object.freeze({ name: NAMESPACE, id: 'ns-id' });
 const options = (rec) => ({ address: '127.0.0.1:7233', recordCustody: rec, attemptId: ATTEMPT });
 
-function fakeHost(log, { ns = { namespaceInfo: { name: NAMESPACE, id: 'ns-id' }, config: { workflowExecutionRetentionTtl: { seconds: 86400 } } }, startDelay } = {}) {
+function fakeHost(log, { ns = { namespaceInfo: { name: NAMESPACE, id: 'ns-id' }, config: { workflowExecutionRetentionTtl: { seconds: 86400 } } }, startDelay, neverSettle = false } = {}) {
+  const cancelledRuns = new Set();
   return {
     client: {
       workflowService: { describeNamespace: async () => ns },
@@ -356,13 +357,14 @@ function fakeHost(log, { ns = { namespaceInfo: { name: NAMESPACE, id: 'ns-id' },
           return { firstExecutionRunId: 'run-1' };
         },
         getHandle: (workflowId, runId) => ({
-          describe: async () => ({ workflowId, runId, status: { name: 'RUNNING' } }),
+          describe: async () => ({ workflowId, runId, status: { name: cancelledRuns.has(runId) && !neverSettle ? 'CANCELLED' : 'RUNNING' } }),
           result: async () => {
             throw new Error('stop here');
           },
           fetchHistory: async () => ({ events: [] }),
           cancel: async () => {
             log.push(`native-cancel:${runId}`);
+            cancelledRuns.add(runId);
           },
           signal: async () => undefined,
         }),
@@ -756,4 +758,134 @@ test('runner telemetryStatus: disabled, export-failed, failed; query-not-run nev
   const queried = await backendRun(undefined, { runProbeExporterNegative: async () => ({ status: 'passed', trace: { status: 'export-failed', queried: true } }) });
   assert.equal(queried.final.telemetryStatus, 'failed');
   assert.equal(queried.code, 1);
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// DE-E1-02R T02: terminal settlement, unresolved custody never passes, suite ceiling stops mutations
+// ---------------------------------------------------------------------------------------------------------------
+
+test('plain consumer: an acknowledged cancel that never reaches a terminal status is a residual and fails', async () => {
+  const log = [];
+  const { rec, captured } = recorder(log);
+  const receipt = await runProbeQualification(admission, options(rec), {
+    assertAdmission: (a) => a,
+    openHost: async () => fakeHost(log, { neverSettle: true }),
+    limits: { checkpointMs: 150 },
+  });
+  assert.equal(receipt.status, 'failed');
+  assert.deepEqual(receipt.residuals, [{ workflowId: receipt.residuals[0].workflowId, runId: 'run-1' }]);
+  assert.ok(log.includes('native-cancel:run-1'), 'cancel was acknowledged');
+  assert.ok(captured.some((row) => row.event === 'cleanup-result' && row.target === 'run' && row.outcome === 'uncertain'));
+  assert.ok(receipt.failure.length > 0);
+});
+
+test('plain consumer: an ambiguous start is reported, never resent, and fails', async () => {
+  const log = [];
+  const { rec } = recorder(log);
+  const host = fakeHost(log);
+  host.client.workflow.start = async (type, opts) => {
+    log.push(`native-start:${opts.workflowId}`);
+    throw new Error('network');
+  };
+  const receipt = await runProbeQualification(admission, options(rec), { assertAdmission: (a) => a, openHost: async () => host });
+  assert.equal(receipt.status, 'failed');
+  assert.equal(receipt.ambiguousStarts.length, 1);
+  assert.equal(log.filter((entry) => entry.startsWith('native-start:')).length, 1);
+});
+
+test('Agent consumer: unsettled-after-cancel is a residual with exact identity and error', async () => {
+  const log = [];
+  const { rec, captured } = recorder(log);
+  const harness = await createHarness(admission, options(rec), {
+    assertAdmission: (a) => a,
+    openHost: async () => fakeHost(log, { neverSettle: true }),
+    verifyNamespace: async () => undefined,
+    limits: { cleanupMs: 150 },
+  });
+  await harness.startWorker();
+  await harness.startRaw({ missionId: 'm' }, 'wf-1');
+  await harness.close();
+  const [residual] = harness.residuals();
+  assert.equal(residual.workflowId, 'wf-1');
+  assert.equal(residual.runId, 'run-1');
+  assert.match(residual.error, /cleanup-deadline/);
+  assert.ok(log.includes('native-cancel:run-1'));
+  assert.ok(captured.some((row) => row.event === 'cleanup-result' && row.target === 'run' && row.outcome === 'uncertain'));
+});
+
+test('a complete journal with unresolved custody cannot certify success', () => {
+  const finalRow = (unresolved) => ({ event: 'final', nativeStatus: 'passed', telemetryStatus: 'disabled', journalStatus: 'complete', unresolved });
+  const build = (mutate) => {
+    const dir = privateDir();
+    const journal = newJournal(dir, { sync: () => undefined });
+    mutate(journal);
+    journal.close();
+    return inspectCustodyJournal(join(dir, 'custody.jsonl'));
+  };
+  const clean = build((j) => {
+    const op = j.append({ event: 'workflow-start-intent', consumer: 'probe', kind: 'fresh' });
+    j.append({ event: 'workflow-start-result', operationId: op, outcome: 'acknowledged' });
+    const cleanup = j.append({ event: 'cleanup-intent', consumer: 'probe', target: 'run' });
+    j.append({ event: 'cleanup-result', operationId: cleanup, outcome: 'cancelled' });
+    j.append(finalRow([]));
+  });
+  assert.equal(custodyVerdict(clean), true);
+  const unpaired = build((j) => {
+    j.append({ event: 'workflow-start-intent', consumer: 'probe', kind: 'fresh' });
+    j.append(finalRow([]));
+  });
+  const failedCleanup = build((j) => {
+    const cleanup = j.append({ event: 'cleanup-intent', consumer: 'probe', target: 'run' });
+    j.append({ event: 'cleanup-result', operationId: cleanup, outcome: 'uncertain' });
+    j.append(finalRow([]));
+  });
+  const claimedUnresolved = build((j) => j.append(finalRow([1])));
+  for (const inspection of [unpaired, failedCleanup, claimedUnresolved]) {
+    assert.equal(inspection.status === 'complete' || inspection.status === 'incomplete', true);
+    assert.equal(custodyVerdict(inspection), false);
+  }
+  assert.equal(failedCleanup.status, 'complete');
+  assert.deepEqual(failedCleanup.unresolved, [2]);
+});
+
+test('suite ceiling: no new mutation, late ack retained, acknowledged cleanup only, ambiguous never resent', async () => {
+  const dir = privateDir();
+  const env = baseEnv(dir);
+  const { lib } = makeLib();
+  const attempted = [];
+  lib.runProbe = async (_admission, opts) => {
+    const start = opts.recordCustody({ event: 'workflow-start-intent', consumer: 'probe', kind: 'fresh', workflowId: 'wf-a' });
+    const ambiguous = opts.recordCustody({ event: 'workflow-start-intent', consumer: 'probe', kind: 'fresh', workflowId: 'wf-b' });
+    await new Promise((resolve) => setTimeout(resolve, 60)); // past the 20ms ceiling
+    opts.recordCustody({ event: 'workflow-start-result', consumer: 'probe', operationId: start, workflowId: 'wf-a', runId: 'run-a', outcome: 'acknowledged' });
+    try {
+      opts.recordCustody({ event: 'workflow-start-intent', consumer: 'probe', kind: 'fresh', workflowId: 'wf-c' });
+      attempted.push('wf-c');
+    } catch {
+      // refused: the consumer would not perform the start
+    }
+    const cleanup = opts.recordCustody({ event: 'cleanup-intent', consumer: 'probe', target: 'run', workflowId: 'wf-a', runId: 'run-a' });
+    opts.recordCustody({ event: 'cleanup-result', consumer: 'probe', operationId: cleanup, target: 'run', workflowId: 'wf-a', runId: 'run-a', outcome: 'cancelled' });
+    void ambiguous; // never resolved: the ambiguous start stays unpaired
+    return { status: 'passed' };
+  };
+  const { code, summary } = await run(env, lib, { suiteCeilingMs: 20, ceilingCleanupMs: 500 });
+  assert.equal(code, 1);
+  assert.equal(summary.suites.probe.reason, 'suite-ceiling');
+  assert.equal(summary.nativeStatus, 'failed');
+  assert.deepEqual(attempted, []);
+  const written = rows(env.E1_CUSTODY_PATH);
+  assert.ok(written.some((row) => row.event === 'workflow-start-result' && row.runId === 'run-a'), 'late ack retained');
+  assert.ok(written.some((row) => row.event === 'cleanup-result' && row.runId === 'run-a'), 'acknowledged resource cleaned');
+  assert.ok(!written.some((row) => row.workflowId === 'wf-c'), 'no new mutation after ceiling');
+  assert.ok(!written.some((row) => row.workflowId === 'wf-b' && row.event === 'workflow-start-result'), 'ambiguous never adopted');
+  assert.equal(custodyVerdict(inspectCustodyJournal(env.E1_CUSTODY_PATH)), false);
+  assert.ok(summary.journal.unresolved.length > 0);
+});
+
+test('Agent consumer: a passing scenario status cannot survive a residual or an ambiguous start', () => {
+  assert.equal(settledStatus('pass', [], []), 'pass');
+  assert.equal(settledStatus('pass', [{ workflowId: 'w', runId: 'r', error: 'cleanup-deadline' }], []), 'failed');
+  assert.equal(settledStatus('pass', [], ['wf-b']), 'failed');
+  assert.equal(settledStatus('failed', [], []), 'failed');
 });

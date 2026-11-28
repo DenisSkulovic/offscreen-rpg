@@ -124,6 +124,35 @@ function deferred(ms, message) {
   return { promise, clear: () => clearTimeout(timer) };
 }
 
+const TERMINAL_STATUSES = new Set(['COMPLETED', 'FAILED', 'CANCELLED', 'TERMINATED', 'TIMED_OUT', 'CONTINUED_AS_NEW']);
+
+/** Cleanup settlement: an acknowledged cancel RPC is not settlement; only a described terminal status is. */
+async function settleOwned(handle, ms) {
+  const bound = deferred(ms, 'cleanup-deadline');
+  let over = false;
+  try {
+    const poll = (async () => {
+      let cancelled = false;
+      while (!over) {
+        const status = String((await handle.describe())?.status?.name ?? '');
+        if (TERMINAL_STATUSES.has(status)) return cancelled ? 'cancelled' : 'settled';
+        if (!cancelled) {
+          await handle.cancel();
+          cancelled = true;
+        } else {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+      }
+      throw new Error('cleanup-deadline');
+    })();
+    poll.catch(() => undefined);
+    return await Promise.race([poll, bound.promise]);
+  } finally {
+    over = true;
+    bound.clear();
+  }
+}
+
 function nativeName(description) {
   return String(description?.status?.name ?? '');
 }
@@ -220,7 +249,7 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
   const host = await openHost({ address, namespace: admission.name });
   const queue = `execution-probe-e1-${randomUUID()}`;
   const prefix = `execution-probe-e1-${randomUUID()}`;
-  const state = { generations: [], termination: undefined, owned: [], current: null };
+  const state = { generations: [], termination: undefined, owned: [], current: null, ambiguous: [] };
   const receipt = { namespace: admission.name, namespaceId: admission.id, queue, cases: [], status: 'failed' };
   const suiteDeadline = Date.now() + limits.suiteMs;
 
@@ -304,6 +333,7 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
         const runId = started.firstExecutionRunId;
         if (typeof runId !== 'string' || runId === '') {
           custody.best('workflow-start-result', op, { ...base, outcome: 'uncertain', reason: 'missing-run-id' });
+          state.ambiguous.push(workflowId);
           throw new Error('missing first execution run id');
         }
         const run = adoptRun(workflowId, runId);
@@ -314,13 +344,21 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
       (error) => {
         const refused = error instanceof WorkflowExecutionAlreadyStartedError;
         custody.best('workflow-start-result', op, { ...base, outcome: refused ? 'refused' : 'uncertain' });
+        if (!refused) state.ambiguous.push(workflowId);
         throw error;
       },
     );
     pending.catch(() => undefined);
-    const run = await (traceName
-      ? timed(traceName, 'start', 'execution.probe.start', () => guard(pending, limits.checkpointMs, 'start'))
-      : guard(pending, limits.checkpointMs, 'start'));
+    let run;
+    try {
+      run = await (traceName
+        ? timed(traceName, 'start', 'execution.probe.start', () => guard(pending, limits.checkpointMs, 'start'))
+        : guard(pending, limits.checkpointMs, 'start'));
+    } catch (error) {
+      // Deadline or host failure before acknowledgment: never resend, report as a potential residual.
+      if (!state.ambiguous.includes(workflowId) && !(error instanceof WorkflowExecutionAlreadyStartedError)) state.ambiguous.push(workflowId);
+      throw error;
+    }
     if (trace && traceName) trace.bindCase(traceName, { workflowId: run.workflowId, runId: run.runId });
     const described = await guard(run.handle.describe(), limits.checkpointMs, 'describe');
     assert(described.workflowId === workflowId && described.runId === run.runId, 'described identity');
@@ -422,6 +460,7 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
   }
 
   let primary;
+  const cleanupErrors = [];
   try {
     await verifyNamespace(host.client, admission);
     await startWorker();
@@ -503,18 +542,17 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
     primary = error;
     receipt.status = 'failed';
   } finally {
-    // Cancel only still-open owned handles, bounded; never touch foreign runs.
+    // Settle only still-open owned handles, bounded; never touch foreign runs. A cancel RPC alone is not settlement.
     for (const run of state.owned) {
       if (run.settled) continue;
       const op = custody.intent('cleanup-intent', { target: 'run', queue, workflowId: run.workflowId, runId: run.runId }, true);
-      let outcome = 'cancelled';
-      const bound = deferred(limits.checkpointMs, 'cancel-deadline');
+      let outcome;
       try {
-        await Promise.race([run.handle.cancel(), bound.promise]);
-      } catch {
-        outcome = 'failed';
-      } finally {
-        bound.clear();
+        outcome = await settleOwned(run.handle, limits.checkpointMs);
+        run.cleaned = true;
+      } catch (error) {
+        outcome = 'uncertain';
+        cleanupErrors.push(String(error?.message ?? 'cleanup-failed').slice(0, 120));
       }
       custody.best('cleanup-result', op, { target: 'run', queue, workflowId: run.workflowId, runId: run.runId, outcome });
     }
@@ -524,10 +562,19 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
       custody.best('cleanup-result', hostOp, { target: 'host', queue, outcome: 'settled' });
     } catch (error) {
       custody.best('cleanup-result', hostOp, { target: 'host', queue, outcome: 'failed' });
+      cleanupErrors.push(String(error?.message ?? 'host-close-failed').slice(0, 120));
       primary ??= error;
       receipt.status = 'failed';
     }
   }
+  const unsettled = state.owned.filter((run) => !run.settled && !run.cleaned);
+  if (unsettled.length > 0 || state.ambiguous.length > 0 || cleanupErrors.length > 0) {
+    // Native status cannot pass with an unresolved acknowledged execution, failed cleanup or uncertain start.
+    receipt.status = 'failed';
+    primary ??= new Error(state.ambiguous.length > 0 ? 'ambiguous-start' : 'cleanup-unsettled');
+  }
+  if (cleanupErrors.length > 0) receipt.cleanupFailures = cleanupErrors.slice(0, 8);
+  if (state.ambiguous.length > 0) receipt.ambiguousStarts = [...state.ambiguous];
   if (custody.failed()) {
     primary ??= custody.failed();
     receipt.status = 'failed';
@@ -557,7 +604,7 @@ export async function runProbeQualification(admission, options = {}, deps = {}) 
     }
   }
   receipt.cases = cases;
-  receipt.residuals = state.owned.filter((run) => !run.settled).map((run) => ({ workflowId: run.workflowId, runId: run.runId }));
+  receipt.residuals = state.owned.filter((run) => !run.settled && !run.cleaned).map((run) => ({ workflowId: run.workflowId, runId: run.runId }));
   if (primary) receipt.failure = String(primary?.message ?? 'failed').slice(0, 300);
   return receipt;
 }

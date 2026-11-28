@@ -475,15 +475,25 @@ export async function createHarness(admission, options = {}, deps = {}) {
         const cleanup = { target: 'run', queue: taskQueue, workflowId: run.workflowId, runId: run.runId };
         const op = custody.intent('cleanup-intent', cleanup, true);
         try {
-          const described = await bounded(run.handle.describe(), limits.cleanupMs, 'cleanup-deadline');
-          if (described.status?.name === 'RUNNING') {
-            await bounded(run.handle.cancel(), limits.cleanupMs, 'cleanup-deadline');
-            custody.best('cleanup-result', op, { ...cleanup, outcome: 'cancelled' });
-          } else {
-            custody.best('cleanup-result', op, { ...cleanup, outcome: 'settled' });
+          // An acknowledged cancel RPC is not settlement: only a described terminal status within the deadline is.
+          const deadline = Date.now() + limits.cleanupMs;
+          let cancelled = false;
+          for (;;) {
+            const remaining = Math.max(1, deadline - Date.now());
+            const described = await bounded(run.handle.describe(), remaining, 'cleanup-deadline');
+            const name = String(described.status?.name ?? '');
+            if (name !== '' && name !== 'RUNNING') break;
+            if (Date.now() >= deadline) throw new Error('cleanup-deadline');
+            if (!cancelled) {
+              await bounded(run.handle.cancel(), Math.max(1, deadline - Date.now()), 'cleanup-deadline');
+              cancelled = true;
+            } else {
+              await new Promise((resolve) => setTimeout(resolve, 50));
+            }
           }
-        } catch {
-          residuals.push({ workflowId: run.workflowId, runId: run.runId });
+          custody.best('cleanup-result', op, { ...cleanup, outcome: cancelled ? 'cancelled' : 'settled' });
+        } catch (error) {
+          residuals.push({ workflowId: run.workflowId, runId: run.runId, error: String(error?.message ?? 'cleanup-failed').slice(0, 120) });
           custody.best('cleanup-result', op, { ...cleanup, outcome: 'uncertain' });
         }
       }
@@ -503,6 +513,11 @@ export async function createHarness(admission, options = {}, deps = {}) {
     custodyFailure: () => custody.failed(),
   };
   return harness;
+}
+
+/** Native status after cleanup: unsettled acknowledged executions or uncertain starts can never pass. */
+export function settledStatus(status, residuals, ambiguous) {
+  return residuals.length > 0 || ambiguous.length > 0 ? 'failed' : status;
 }
 
 /** Guarded consumer entry: runs every scenario and recovery through the host. Raw env alone never reaches it. */
@@ -545,6 +560,12 @@ export async function runAgentQualification(admission, options = {}, deps = {}) 
     receipt.status = 'failed';
     receipt.hostFailure = publicFailure(hostFailure);
   }
+  const residuals = harness.residuals();
+  if (residuals.length > 0) receipt.residuals = residuals;
+  const ambiguous = harness.ambiguousStarts();
+  if (ambiguous.length > 0) receipt.ambiguousStarts = ambiguous;
+  // Unsettled acknowledged executions and uncertain starts can never pass natively.
+  receipt.status = settledStatus(receipt.status, residuals, ambiguous);
   const trace = harness.trace();
   if (trace) {
     try {
@@ -557,10 +578,6 @@ export async function runAgentQualification(admission, options = {}, deps = {}) 
       receipt.trace = { status: 'adapter-fault', queried: false, reason: String(error?.message ?? 'fault').slice(0, 120) };
     }
   }
-  const residuals = harness.residuals();
-  if (residuals.length > 0) receipt.residuals = residuals;
-  const ambiguous = harness.ambiguousStarts();
-  if (ambiguous.length > 0) receipt.ambiguousStarts = ambiguous;
   receipt.historyEventCount = receipt.cases.reduce(
     (total, item) => total + (item.historyEventCount ?? 0),
     0,

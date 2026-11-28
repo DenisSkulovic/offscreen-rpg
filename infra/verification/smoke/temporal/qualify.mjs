@@ -23,6 +23,7 @@ export const SUITE_CEILING_MS = 190_000;
 /** One shared backend retrieval deadline (queryRequiredTraces) plus a hard process-level ceiling above it. */
 export const QUERY_DEADLINE_MS = 30_000;
 export const QUERY_CEILING_MS = 35_000;
+export const CEILING_CLEANUP_MS = 30_000;
 export const MAX_RECORDS = 4096;
 export const MAX_LINE_BYTES = 4096;
 const FINAL_EVENT = 'final';
@@ -52,6 +53,10 @@ const INTENT_OF = Object.freeze({
   'cleanup-result': 'cleanup-intent',
 });
 const INTENTS = new Set(Object.values(INTENT_OF));
+/** Result outcomes that leave custody unresolved: failed/uncertain cleanup or start, unexpected acknowledged runs. */
+const ADVERSE_OUTCOMES = new Set(['failed', 'uncertain', 'unexpected-acknowledged']);
+const MUTATION_INTENTS = new Set(['worker-start-intent', 'workflow-start-intent']);
+const isAdverse = (row) => INTENT_OF[row.event] && row.event !== 'namespace-admitted' && ADVERSE_OUTCOMES.has(row.outcome);
 
 function journalError(code) {
   return new Error(`custody-journal: ${code}`);
@@ -122,6 +127,7 @@ export function openCustodyJournal({ path, sourceSha, attemptId, now = () => new
   let sequence = 0;
   let failed = false;
   const open_ = new Map();
+  const adverse_ = [];
 
   function append(row) {
     if (failed) throw journalError('append-after-failure');
@@ -151,6 +157,7 @@ export function openCustodyJournal({ path, sourceSha, attemptId, now = () => new
       sequence = next;
       if (INTENTS.has(row.event)) open_.set(next, row.event);
       if (intentName) open_.delete(operation);
+      if (isAdverse(record)) adverse_.push(next);
       return next;
     } catch (error) {
       failed = true;
@@ -162,7 +169,7 @@ export function openCustodyJournal({ path, sourceSha, attemptId, now = () => new
     append,
     sequence: () => sequence,
     failed: () => failed,
-    unresolved: () => [...open_.keys()].sort((a, b) => a - b),
+    unresolved: () => [...open_.keys(), ...adverse_].sort((a, b) => a - b),
     close() {
       failed = true;
       try {
@@ -190,6 +197,7 @@ export function inspectCustodyJournal(path, { read = readFileSync } = {}) {
   const terminated = text.endsWith('\n');
   if (terminated) lines.pop();
   const open = new Map();
+  const adverseRows = [];
   let identity = null;
   for (let index = 0; index < lines.length; index += 1) {
     let row;
@@ -213,9 +221,10 @@ export function inspectCustodyJournal(path, { read = readFileSync } = {}) {
     if (INTENTS.has(row.event)) open.set(row.sequence, row.event);
     const bound = INTENT_OF[row.event];
     if (bound && open.get(row.operationId) === bound) open.delete(row.operationId);
+    if (isAdverse(row)) adverseRows.push(row.sequence);
     if (row.event === FINAL_EVENT) result.final = row;
   }
-  result.unresolved = [...open.keys()];
+  result.unresolved = [...open.keys(), ...adverseRows].sort((a, b) => a - b);
   if (!result.reason) {
     if (!terminated && lines.length > 0) result.reason = 'truncated-tail';
     else if (result.records === 0) result.reason = 'empty';
@@ -232,6 +241,7 @@ export function custodyVerdict(inspection) {
   return (
     inspection.status === 'complete' &&
     inspection.unresolved.length === 0 &&
+    (inspection.final?.unresolved ?? []).length === 0 &&
     inspection.final?.nativeStatus === 'passed' &&
     inspection.final?.journalStatus === 'complete'
   );
@@ -464,7 +474,13 @@ export async function main(env = process.env, deps = {}) {
     return finish(1);
   }
 
-  const recordCustody = (row) => journal.append(row);
+  // After the suite ceiling no new mutation is journaled (so none is performed); late acknowledgments and cleanup
+  // of already acknowledged owned resources still are.
+  const stop = { mutations: false };
+  const recordCustody = (row) => {
+    if (stop.mutations && MUTATION_INTENTS.has(row.event)) throw journalError('mutations-stopped');
+    return journal.append(row);
+  };
   const options = { address: checked.address, recordCustody, attemptId, trace: traceEnabled };
   const consumerDeps = deps.consumerDeps ?? {};
   const ceilingMs = deps.suiteCeilingMs ?? SUITE_CEILING_MS;
@@ -482,7 +498,18 @@ export async function main(env = process.env, deps = {}) {
       return false;
     }
     try {
-      const receipt = await ceiling(run(), ceilingMs, 'suite-ceiling');
+      const running = run();
+      running.catch(() => undefined);
+      let receipt;
+      try {
+        receipt = await ceiling(running, ceilingMs, 'suite-ceiling');
+      } catch (error) {
+        if (error?.message !== 'suite-ceiling') throw error;
+        stop.mutations = true;
+        // Bounded grace for the consumer's own cleanup of acknowledged owned resources; its late receipt never passes.
+        await ceiling(running, deps.ceilingCleanupMs ?? CEILING_CLEANUP_MS, 'ceiling-cleanup').catch(() => undefined);
+        throw error;
+      }
       summary.suites[name] = receipt;
       return receipt?.status === 'passed' || receipt?.status === 'pass';
     } catch (error) {

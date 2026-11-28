@@ -339,3 +339,32 @@ test('trace option: stamping, finalize and export produce the five-case matrix; 
   assert.equal(negative.status, 'passed');
   assert.equal(EXPORTER_NEGATIVE_CASE.name, 'exporter-negative');
 });
+
+test('all five cases pass, then host close fails: native status is failed with primary and cleanup errors preserved', async () => {
+  const rows = [];
+  let record;
+  const receipt = await runProbeQualification(
+    admission,
+    { ...goodOptions, recordCustody: (row) => rows.push(row) },
+    {
+      assertAdmission: (value) => value,
+      createActivities: (callback) => {
+        record = callback;
+        return {};
+      },
+      openHost: async () => {
+        const host = simulatedHost({ record: (item) => record(item) });
+        host.close = async () => {
+          throw new Error('close-refused');
+        };
+        return host;
+      },
+    },
+  );
+  assert.equal(receipt.cases.length, 5);
+  assert.ok(receipt.cases.every((item) => item.status === 'pass'));
+  assert.equal(receipt.status, 'failed');
+  assert.match(receipt.failure, /close-refused/);
+  assert.deepEqual(receipt.cleanupFailures, ['close-refused']);
+  assert.ok(rows.some((row) => row.event === 'cleanup-result' && row.target === 'host' && row.outcome === 'failed'));
+});
