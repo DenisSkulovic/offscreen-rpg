@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { StoryError } from '@offscreen/story-engine/stories';
 import {
@@ -440,4 +442,156 @@ test('a slow admission becomes unavailable and does not invent a receipt', async
     release();
     await server.close();
   }
+});
+
+function deferredReadSeam() {
+  let entered: () => void = () => {};
+  const enteredPromise = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  let resolveWork: (value: unknown) => void = () => {};
+  let rejectWork: (error: unknown) => void = () => {};
+  let calls = 0;
+  const seam = {
+    ...receiptSeam(),
+    read() {
+      calls += 1;
+      entered();
+      return new Promise((resolve, reject) => {
+        resolveWork = resolve;
+        rejectWork = reject;
+      });
+    },
+  };
+  return {
+    seam,
+    entered: enteredPromise,
+    calls: () => calls,
+    resolve: () => resolveWork({ storyId, view: 'late' }),
+    reject: () => rejectWork(new Error('late failure')),
+  };
+}
+
+const turn = () => new Promise<void>((resolve) => setTimeout(resolve, 20));
+
+async function pending(promise: Promise<unknown>) {
+  const marker = Symbol('pending');
+  return (await Promise.race([promise, turn().then(() => marker)])) === marker;
+}
+
+for (const outcome of ['resolve', 'reject'] as const) {
+  test(
+    `close waits for work still running after a response timeout (${outcome})`,
+    { timeout: 5000 },
+    async () => {
+      const gate = deferredReadSeam();
+      const unhandled: unknown[] = [];
+      const onUnhandled = (error: unknown) => unhandled.push(error);
+      process.on('unhandledRejection', onUnhandled);
+      const server = await startGameAuthorityServer({
+        token,
+        timeoutMs: 25,
+        seam: gate.seam,
+      });
+      let released = false;
+      const release = () => {
+        if (released) return;
+        released = true;
+        gate[outcome]();
+      };
+      try {
+        const response = await call(server.origin, `/internal/v1/stories/${storyId}`, {
+          token,
+          actor: ownerId,
+        });
+        await gate.entered;
+        assert.equal(response.status, 503);
+        const first = server.close();
+        const second = server.close();
+        assert.equal(first, second);
+        assert.equal(await pending(first), true);
+        assert.equal(gate.calls(), 1);
+        release();
+        await Promise.all([first, second]);
+        await turn();
+        assert.equal(gate.calls(), 1);
+        assert.deepEqual(unhandled, []);
+      } finally {
+        release();
+        await server.close();
+        process.off('unhandledRejection', onUnhandled);
+      }
+    },
+  );
+}
+
+test('close during an in-progress handler waits for the underlying seam', { timeout: 5000 }, async () => {
+  const gate = deferredReadSeam();
+  const server = await startGameAuthorityServer({
+    token,
+    timeoutMs: 2000,
+    seam: gate.seam,
+  });
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    gate.resolve();
+  };
+  try {
+    const request = call(server.origin, `/internal/v1/stories/${storyId}`, {
+      token,
+      actor: ownerId,
+    }).catch(() => undefined);
+    await gate.entered;
+    const closed = server.close();
+    assert.equal(await pending(closed), true);
+    release();
+    await closed;
+    await request;
+    assert.equal(gate.calls(), 1);
+  } finally {
+    release();
+    await server.close();
+  }
+});
+
+test('a normal authorized response still succeeds and close settles', async () => {
+  const server = await startGameAuthorityServer({
+    token,
+    timeoutMs: 1000,
+    seam: receiptSeam(),
+  });
+  try {
+    const response = await call(server.origin, `/internal/v1/stories/${storyId}`, {
+      token,
+      actor: ownerId,
+    });
+    assert.equal(response.status, 200);
+  } finally {
+    await server.close();
+  }
+});
+
+test('every private timeout consumer receives the per-server tracking wrapper', () => {
+  const source = readFileSync(join(__dirname, '../../src/server.ts'), 'utf8');
+  const bodyOf = (name: string) => {
+    const start = source.indexOf(`async function ${name}(`);
+    assert.ok(start >= 0, name);
+    const next = source.indexOf('\nasync function ', start + 1);
+    return source.slice(start, next < 0 ? undefined : next);
+  };
+  for (const name of [
+    'handlePublish',
+    'handleWriterSceneRoundControl',
+    'handleWriterRoundPrivate',
+    'handleCustody',
+    'handle',
+  ]) {
+    assert.match(bodyOf(name), /\n {2}withTimeout: WithTimeout,\n\) \{/, name);
+  }
+  const handle = bodyOf('handle');
+  assert.equal((handle.match(/\n {6}withTimeout,\n {4}\);/g) ?? []).length >= 3, true);
+  assert.match(handle, /handleBranchEvidence\([\s\S]*?withTimeout,\s*readRawBody/);
+  assert.match(source, /handle\(\s*request,\s*response,\s*options,\s*trackedTimeout,?\s*\)/);
 });

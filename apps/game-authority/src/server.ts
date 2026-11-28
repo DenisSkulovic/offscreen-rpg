@@ -317,6 +317,8 @@ export function routeFor(method: string, pathname: string): Route {
   return { kind: 'absent' };
 }
 
+type WithTimeout = typeof withTimeout;
+
 async function withTimeout<T>(work: Promise<T>, timeoutMs: number) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const settled = work.then(
@@ -341,14 +343,53 @@ export function startGameAuthorityServer(
 ): Promise<GameAuthorityServer> {
   const host = options.host ?? '127.0.0.1';
   const port = options.port ?? 0;
+  let closing = false;
+  let closePromise: Promise<void> | undefined;
+  const handlers = new Set<Promise<void>>();
+  const work = new Set<Promise<unknown>>();
+  const trackedTimeout: WithTimeout = (promise, timeoutMs) => {
+    work.add(promise);
+    const remove = () => {
+      work.delete(promise);
+    };
+    promise.then(remove, remove);
+    return withTimeout(promise, timeoutMs);
+  };
   const server = createServer((request, response) => {
-    void handle(request, response, options).catch(() => {
-      if (!response.headersSent) {
+    if (closing) {
+      try {
         sendError(response, 503, 'unavailable');
+      } catch {
+        // socket may already be closed
       }
-    });
+      return;
+    }
+    const running: Promise<void> = handle(
+      request,
+      response,
+      options,
+      trackedTimeout,
+    )
+      .catch(() => {
+        if (!response.headersSent) {
+          sendError(response, 503, 'unavailable');
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        handlers.delete(running);
+      });
+    handlers.add(running);
   });
   server.requestTimeout = options.timeoutMs + 1000;
+  const drain = async () => {
+    while (handlers.size > 0) {
+      await Promise.allSettled([...handlers]);
+    }
+    while (work.size > 0) {
+      await Promise.allSettled([...work]);
+    }
+  };
   return new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(port, host, () => {
@@ -357,13 +398,39 @@ export function startGameAuthorityServer(
         address && typeof address === 'object' ? address.port : port;
       resolve({
         origin: `http://${host}:${bound}`,
-        async close() {
-          if (typeof server.closeAllConnections === 'function') {
-            server.closeAllConnections();
-          }
-          await new Promise<void>((done, fail) => {
-            server.close((error) => (error ? fail(error) : done()));
-          });
+        close() {
+          if (closePromise) return closePromise;
+          closing = true;
+          closePromise = (async () => {
+            let failed = false;
+            let firstError: unknown;
+            const listenerClosed = new Promise<void>((done, fail) => {
+              try {
+                server.close((error) => (error ? fail(error) : done()));
+              } catch (error) {
+                fail(error);
+              }
+            });
+            try {
+              if (typeof server.closeAllConnections === 'function') {
+                server.closeAllConnections();
+              }
+            } catch (error) {
+              failed = true;
+              firstError = error;
+            }
+            try {
+              await listenerClosed;
+            } catch (error) {
+              if (!failed) {
+                failed = true;
+                firstError = error;
+              }
+            }
+            await drain();
+            if (failed) throw firstError;
+          })();
+          return closePromise;
         },
       });
     });
@@ -375,6 +442,7 @@ async function handlePublish(
   response: ServerResponse,
   route: { generationId: string },
   options: GameAuthorityServerOptions,
+  withTimeout: WithTimeout,
 ) {
   const publication = options.publication;
   if (!publication) {
@@ -439,6 +507,7 @@ async function handleWriterSceneRoundControl(
     { kind: 'absent' | 'invalid' }
   >,
   options: GameAuthorityServerOptions,
+  withTimeout: WithTimeout,
 ) {
   const writerRounds = options.writerRounds;
   if (!writerRounds) {
@@ -492,6 +561,7 @@ async function handleWriterRoundPrivate(
     { kind: 'absent' | 'invalid' }
   >,
   options: GameAuthorityServerOptions,
+  withTimeout: WithTimeout,
 ) {
   const writerRounds = options.writerRounds;
   if (!writerRounds) {
@@ -589,6 +659,7 @@ async function handleCustody(
     { kind: 'absent' | 'invalid' | 'publish' | 'evidence' }
   >,
   options: GameAuthorityServerOptions,
+  withTimeout: WithTimeout,
 ) {
   const custody = options.custody;
   if (!custody) {
@@ -680,6 +751,7 @@ async function handle(
   request: IncomingMessage,
   response: ServerResponse,
   options: GameAuthorityServerOptions,
+  withTimeout: WithTimeout,
 ) {
   const url = new URL(request.url ?? '/', 'http://127.0.0.1');
   const method = request.method ?? 'GET';
@@ -717,6 +789,7 @@ async function handle(
       response,
       writerSceneRoundRoute,
       options,
+      withTimeout,
     );
     return;
   }
@@ -732,7 +805,13 @@ async function handle(
       sendWriterRoundPrivateHttpError(response, 400, 'invalid');
       return;
     }
-    await handleWriterRoundPrivate(request, response, writerRoundRoute, options);
+    await handleWriterRoundPrivate(
+      request,
+      response,
+      writerRoundRoute,
+      options,
+      withTimeout,
+    );
     return;
   }
 
@@ -743,7 +822,13 @@ async function handle(
       sendCustodyHttpError(response, 401, 'unauthorized');
       return;
     }
-    await handlePublish(request, response, custodyRoute, options);
+    await handlePublish(
+      request,
+      response,
+      custodyRoute,
+      options,
+      withTimeout,
+    );
     return;
   }
   if (custodyRoute.kind !== 'absent') {
@@ -771,7 +856,13 @@ async function handle(
       );
       return;
     }
-    await handleCustody(request, response, custodyRoute, options);
+    await handleCustody(
+      request,
+      response,
+      custodyRoute,
+      options,
+      withTimeout,
+    );
     return;
   }
 
