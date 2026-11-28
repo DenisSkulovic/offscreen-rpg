@@ -1,0 +1,12 @@
+# DBF-E1-01 | tasks
+
+Serial T01 → T02 → T03. Base and branch in CHANGE. No live calls. Parent owns final focused build and receipt.
+
+## T01 | Wire private settlement lease
+DEPTH=PATCH. Requires source preflight. May write `packages/db/src/connection/{admission,managed-client}.ts`, `packages/db/src/database.ts`, `packages/db/src/transaction/execute.ts`, and mechanical internal caller updates in `packages/db/test/{managed-transaction.test,database-telemetry.test,database.integration}.ts`. Read [Admission and executor contract](EXECUTION.md#admission-and-executor-contract), exact symbols in [source map 01](../SOURCE-MAP.md#01-db-transaction-outcome). Implement the complete immediate/queued forwarding and fixed-mode wrappers, private receiver rename and exact call mapping. No public escape hatch. No executable intermediate check assigned; T03 owns combined gate. Stop on new production caller or changed public surface. Receipt exact edited call sites and unchanged raw/probe route.
+
+## T02 | Correct phase ownership and offline regression cases
+DEPTH=PATCH. Requires T01. May write `packages/db/src/transaction/attempt.ts`, `packages/db/test/{managed-transaction.test,managed-pool.test,admission.test,database-telemetry.test}.ts`. Read runOneAttempt/commitClient, existing fake query client/FakeClock/directRuntime, managed pool close/lease tests and [Phase-owned rollback](EXECUTION.md#phase-owned-rollback). Implement phase flag and exact proof cases in PROOF Offline matrix. Keep existing tests, deterministic clocks and deferred gates, no timing sleeps. No intermediate build; T03 gate. Stop on classification/rollback conflict with existing policy. Receipt test names and exact pre/post-COMMIT state assertions.
+
+## T03 | Native specimen source and focused offline gate
+DEPTH=PATCH. Requires T02. May write `packages/db/test/database.integration.ts` only for new native subtests and test-local helper. Read existing integration guard, componentPolicy, component fixture and deterministic commit-unknown fixture, [native specimen](PROOF.md#native-specimen-source). Add exact real SQL/independent oracle cases using isolated marker keys; do not run integration test. Run [offline gate](PROOF.md#offline-gate) once for whole Change, fix local bounded failures. Stop if fixture identity/custody cannot be established or driver path differs materially. Receipt build/tests, source assertions, native NOT RUN and cleanup ownership.
