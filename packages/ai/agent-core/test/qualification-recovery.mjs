@@ -77,6 +77,7 @@ export async function runRecovery(harness, completedP1) {
 
   try {
     const generationBefore = harness.generations().length;
+    harness.bindTraceCase?.('fresh-worker');
     const started = await harness.startMission(
       'researcher',
       'E1_RESTART',

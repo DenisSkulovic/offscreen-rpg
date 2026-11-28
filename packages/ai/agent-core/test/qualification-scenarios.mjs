@@ -83,6 +83,7 @@ export async function runScenarios(harness) {
   });
 
   await check('researcher-tool', async () => {
+    harness.bindTraceCase?.('researcher-tool');
     const row = await run('researcher', 'E1_TOOL', ['readDocument'], 3);
     assert(row.outcome.status === 'completed' && row.outcome.text === FIXTURE.researcherAnswer, 'researcher tool');
     assert(scheduledCount(row.summary, 'invokeModel') === 2 && scheduledCount(row.summary, 'runSyntheticTool') === 1, 'researcher tool counts');

@@ -335,19 +335,24 @@ export function createTraceSession(options = {}) {
         let incomplete = [];
         let traceId;
         let run;
+        let execution;
+        let observationKeys = [];
+        let selectedObservations = 0;
         if (!record || record.workflowId === undefined || record.runId === undefined) {
           failures.push('case-missing');
         } else {
           traceId = record.traceId;
           run = record.run;
           if (record.conflict) failures.push('run-identity-conflict');
-          const execution = { workflowId: record.workflowId, runId: record.runId };
+          execution = { workflowId: record.workflowId, runId: record.runId };
           const mine = (item) => item.workflowId === execution.workflowId && item.runId === execution.runId;
           const independent = state.raw.filter(mine);
           const owned = consumerRaw.filter(mine);
           if (independent.length !== owned.length) failures.push('raw-count-mismatch');
           const paired = pairPhysical(owned, execution);
           incomplete = paired.incomplete;
+          selectedObservations = owned.length;
+          observationKeys = paired.pairs.map((pair) => pair.key);
           if (incomplete.length > 0) failures.push('incomplete-observations');
           failures.push(...compareToTable(spec, paired.pairs, record.boundaries));
           const items = [
@@ -375,12 +380,15 @@ export function createTraceSession(options = {}) {
           }
           if (spans.length !== spec.count) failures.push('span-count');
         }
-        cases.push({ name: spec.name, suite: spec.suite, traceId, run, expected: spec.count, spans, incomplete, failures: [...new Set(failures)], status: failures.length === 0 ? 'valid' : 'invalid' });
+        cases.push({ name: spec.name, suite: spec.suite, traceId, run, execution, observationKeys, selectedObservations, expected: spec.count, spans, incomplete, failures: [...new Set(failures)], status: failures.length === 0 ? 'valid' : 'invalid' });
       }
+      const selected = [...state.cases.values()].filter((item) => item.workflowId !== undefined);
+      const nonselected = consumerRaw.filter((item) => !selected.some((c) => c.workflowId === item.workflowId && c.runId === item.runId));
       const extra = [...state.cases.keys()].filter((name) => !required.some((spec) => spec.name === name));
       state.receipt = {
         cases,
         lateAfterSeal: state.lateAfterSeal,
+        nonselectedObservations: nonselected.length,
         unrecognizedCases: extra,
         diagnostics: diagnostics.map((item) => ({ ...item })),
         status: cases.every((item) => item.status === 'valid') && state.lateAfterSeal === 0 && extra.length === 0 ? 'valid' : 'invalid',
@@ -394,6 +402,33 @@ export function createTraceSession(options = {}) {
     },
   };
   return session;
+}
+
+/**
+ * Consumer-facing local receipt. Retains the complete sanitized expected span records, physical observation keys, the
+ * exact execution identity and the nonselected diagnostic counts needed for a later backend query. Never raw payloads.
+ */
+export function summarizeTraceReceipt(sealed, trace) {
+  return {
+    status: sealed.status === 'valid' && trace.status() === 'valid' ? 'local-valid' : 'local-invalid',
+    queried: false,
+    lateAfterSeal: trace.lateAfterSeal(),
+    nonselectedObservations: sealed.nonselectedObservations ?? 0,
+    cases: sealed.cases.map((item) => ({
+      name: item.name,
+      status: item.status,
+      traceId: item.traceId,
+      run: item.run,
+      execution: item.execution ? { ...item.execution } : undefined,
+      expected: item.expected,
+      selectedObservations: item.selectedObservations,
+      observationKeys: [...item.observationKeys],
+      spanIds: item.spans.map((entry) => entry.span.spanId),
+      spans: item.spans.map((entry) => ({ key: entry.key, span: entry.span })),
+      failures: item.failures,
+      incomplete: item.incomplete,
+    })),
+  };
 }
 
 /** Flush one required trace in a single bounded request; never retries, never throws. */
@@ -481,6 +516,7 @@ function attributeMap(attributes) {
   const map = new Map();
   for (const item of attributes ?? []) {
     const value = item?.value ?? {};
+    if (map.has(item?.key)) map.duplicate = true;
     map.set(item?.key, value.stringValue ?? (value.intValue !== undefined ? String(value.intValue) : undefined));
   }
   return map;
@@ -492,9 +528,12 @@ export function verifyBackendTrace(body, expected) {
   const wanted = new Map(expected.spans.map((item) => [item.span.spanId, item.span]));
   if (wanted.size === 0 || wanted.size !== expected.spans.length) return ['empty-or-duplicate-expected'];
   const groups = body?.batches ?? body?.resourceSpans ?? [];
+  if (!Array.isArray(groups) || groups.length === 0) return ['empty-backend'];
   const returned = [];
   for (const group of groups) {
     const resource = attributeMap(group?.resource?.attributes);
+    if (resource.duplicate) failures.push('duplicate-resource-attribute');
+    if (resource.size !== Object.keys(RESOURCE).length) failures.push('resource-mismatch');
     for (const [key, value] of Object.entries(RESOURCE)) if (resource.get(key) !== value) failures.push('resource-mismatch');
     for (const scope of group?.scopeSpans ?? []) {
       if (scope?.scope?.name !== SCOPE_NAME) failures.push('scope-mismatch');
@@ -517,10 +556,11 @@ export function verifyBackendTrace(body, expected) {
     }
     if (span.name !== want.name) failures.push('name-mismatch');
     const got = attributeMap(span.attributes);
+    if (got.duplicate) failures.push('duplicate-attribute-key');
     const exp = attributeMap(want.attributes);
     for (const key of got.keys()) if (!ATTRIBUTE_KEYS.includes(key)) failures.push('forbidden-attribute');
     for (const key of ATTRIBUTE_KEYS) if (got.get(key) !== exp.get(key)) failures.push(`attribute-mismatch:${key}`);
-    if (got.size !== exp.size) failures.push('attribute-count');
+    if (got.size !== exp.size || (span.attributes ?? []).length !== (want.attributes ?? []).length) failures.push('attribute-count');
   }
   if (new Set(ids).size !== ids.length) failures.push('duplicate-returned-span');
   if (returned.length !== wanted.size) failures.push('span-count-mismatch');
@@ -590,6 +630,16 @@ export async function queryRequiredTraces(fetchImpl, receipts, deps = {}) {
   const total = receipts.reduce((sum, item) => sum + (item?.spans?.length ?? 0), 0);
   if (total !== REQUIRED_SPAN_TOTAL) failures.push('required-span-total');
   if (receipts.some((item) => item?.status !== 'valid')) failures.push('local-invalid');
+  for (const spec of REQUIRED_CASES) {
+    const item = receipts.find((r) => r?.name === spec.name);
+    if (!item) continue;
+    if (!Array.isArray(item.spans) || item.spans.length === 0 || item.spans.length !== spec.count) failures.push(`case-cardinality:${spec.name}`);
+    else if (new Set(item.spans.map((entry) => entry?.span?.spanId)).size !== item.spans.length || item.spans.some((entry) => entry?.span?.traceId !== item.traceId)) failures.push(`case-mapping:${spec.name}`);
+    if (!HEX32.test(item.traceId ?? '') || !HEX16.test(item.run ?? '')) failures.push(`case-identity:${spec.name}`);
+    if (typeof item.execution?.workflowId !== 'string' || item.execution.workflowId === '' || typeof item.execution?.runId !== 'string' || item.execution.runId === '') failures.push(`case-execution:${spec.name}`);
+  }
+  const distinct = (pick) => new Set(receipts.map(pick)).size !== receipts.length;
+  if (distinct((item) => item?.traceId) || distinct((item) => item?.run) || distinct((item) => `${item?.execution?.workflowId}|${item?.execution?.runId}`)) failures.push('identity-not-distinct');
   if (failures.length > 0) return { status: 'failed', failures, results: [] };
   const deadline = (deps.clock ?? Date.now)() + (deps.totalMs ?? LIMITS.queryTotalMs);
   const results = await Promise.all(receipts.map((item) => queryTrace(fetchImpl, item, { ...deps, deadline })));
