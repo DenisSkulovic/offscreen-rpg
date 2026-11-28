@@ -1,6 +1,6 @@
 # Database foundation E1 | usable and trustworthy PostgreSQL
 
-**Standing:** PROPOSED / investigating. **Owner:** repository owner; designer/planner: ChatGPT. **Posture:** evolutionary development of the existing application database foundation; preserve data and accepted invariants. **Source investigation:** main `8e5164833e424d46e4f856695a99ad57838faef3`, 2026-11-28. **Dossier handoff base:** main `337c13af3c19b5e093fc484980a47bb5553412c1`; compare shows intervening product/wiki documentation and Change preparation, no changes to inspected database source or platform database contract. **Next decision/review:** settle the transaction completion contract, metadata recovery specimen and release role transition in the next design session (2026-11-29 target). No ratification, implementation commission, live mutation or paid calls.
+**Standing:** PROPOSED / investigating. **Owner:** repository owner; designer/planner: ChatGPT. **Posture:** evolutionary development of the existing application database foundation; preserve data and accepted invariants. **Source investigation:** main `8e5164833e424d46e4f856695a99ad57838faef3`, 2026-11-28. **Dossier handoff base:** main `337c13af3c19b5e093fc484980a47bb5553412c1`; compare shows intervening product/wiki documentation and Change preparation, no changes to inspected database source or platform database contract. **Runtime design baseline:** main `bdf8b34f1fc62e15bf6cff8370628d35a445bf6e`; database source unchanged since initial investigation. Runtime candidate selected for continued design, not ratified. **Next decision/review:** settle the metadata recovery specimen and release role transition (2026-11-29 target). No ratification, implementation commission, live mutation or paid calls.
 
 ## Purpose
 
@@ -25,6 +25,7 @@ Runtime, schema evolution and permissions construction can advance independently
 
 - [Source landscape and findings](SOURCE-LANDSCAPE.md): inspected facts, exact anchors, preserved owners, gaps and evidence limits.
 - [Candidate design and next investigation](TARGET.md): provisional ownership, behavior, alternatives, decisions, proof boundary and continuation route.
+- [Runtime contract](RUNTIME.md): selected candidate for outcome arbitration, phase-aware rollback, managed consumer seam and discriminating proof.
 - Existing normative owners: [database infrastructure](../../../../docs/technical/platform/database-infrastructure.md), [data authority](../../../../docs/technical/platform/data-and-persistence.md), [controlled database operations](../../../../docs/technical/platform/database-operations.md), [verification programmes](../../../../docs/technical/platform/verification-programmes.md), [deployment compatibility](../../../../docs/technical/platform/deployment-and-compatibility.md).
 
 ## Freeze and continuation

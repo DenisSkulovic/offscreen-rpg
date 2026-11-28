@@ -1,6 +1,6 @@
 # Source landscape | initial investigation, 2026-11-28
 
-Evidence baseline: `8e5164833e424d46e4f856695a99ad57838faef3` main. Paths below are repository-relative, symbols identify inspected source unless labeled as a navigation anchor. This is a scoped source investigation, not a full dependency audit or live result. The handoff comparison to `337c13af3c19b5e093fc484980a47bb5553412c1` shows no affected database source change. Recheck on continuation.
+Evidence baseline: `8e5164833e424d46e4f856695a99ad57838faef3` main. Paths below are repository-relative, symbols identify inspected source unless labeled as a navigation anchor. This is a scoped source investigation, not a full dependency audit or live result. The handoff comparison to `337c13af3c19b5e093fc484980a47bb5553412c1` shows no affected database source change. Continuation at main `bdf8b34f1fc62e15bf6cff8370628d35a445bf6e` verified unchanged database source via compare; re-read runtime, policy, telemetry and relevant test anchors.
 
 ## Ownership and consumers
 
@@ -40,7 +40,7 @@ Evidence baseline: `8e5164833e424d46e4f856695a99ad57838faef3` main. Paths below 
 
 | ID / severity | Source evidence and consequence | Proposed disposition / proof |
 | --- | --- | --- |
-| DBF-H01 High | `transaction/attempt.ts:runOneAttempt` checks deadline before COMMIT, returns acknowledged success; `connection/admission.ts` post-callback deadline branch (~393–451) converts late callback success to timeout. A committed write can be reported as failure. | Preserve confirmed COMMIT and explicit unknown outcome independent of elapsed time; retain pre-COMMIT rollback. Discriminating fake-clock and native durable-state proof; inspect raw managed callback semantics separately. Blocks managed foundation qualification until resolved. |
+| DBF-H01 High | `transaction/attempt.ts:runOneAttempt` checks deadline before COMMIT, returns acknowledged success; `connection/admission.ts` post-callback deadline branch (~393–451) converts late callback success to timeout. A committed write can be reported as failure. Also `runOneAttempt` suppresses rollback for any classified commit-unknown error, even before its own COMMIT, leaving an open transaction eligible for normal release. | [Runtime candidate](RUNTIME.md) selects internal transaction settlement mode and phase-aware rollback. Preserve raw callback behavior, confirmed COMMIT and unknown outcome; require discriminating fake-clock and native durable-state proof. Design resolution proposed; implementation and qualification remain open. |
 | DBF-H02 High | Journal idx 24 vs snapshot idx 4; `check-history.mjs` deliberately refuses generation. | Restore usable generator path via audited replay/catalog/declaration equality, preserve historical bytes. Blocks schema-evolution qualification, not unrelated runtime work. |
 | DBF-H03 High | Release migration and runtime share owner credential at source. | Safe role separation/occupied transition; no silent adoption, destructive reset or credential widening. Blocks release permission qualification, not independent source construction. |
 | DBF-M01 Medium | Inspected legacy consumers use direct Drizzle, bypassing managed queue/policy. | Explicit compatibility seam; new consumers prefer managed execution, no false universal guarantee. Reassess migration by domain. |
