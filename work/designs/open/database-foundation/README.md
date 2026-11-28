@@ -1,0 +1,32 @@
+# Database foundation E1 | usable and trustworthy PostgreSQL
+
+**Standing:** PROPOSED / investigating. **Owner:** repository owner; designer/planner: ChatGPT. **Posture:** evolutionary development of the existing application database foundation; preserve data and accepted invariants. **Source investigation:** main `8e5164833e424d46e4f856695a99ad57838faef3`, 2026-11-28. **Dossier handoff base:** main `337c13af3c19b5e093fc484980a47bb5553412c1`; compare shows intervening product/wiki documentation and Change preparation, no changes to inspected database source or platform database contract. **Next decision/review:** settle the transaction completion contract, metadata recovery specimen and release role transition in the next design session (2026-11-29 target). No ratification, implementation commission, live mutation or paid calls.
+
+## Purpose
+
+Make the existing PostgreSQL foundation dependable and usable for new domain development, before substantial RPG product flows. The repository already has domain-owned declarations, typed SQL, a managed connection/transaction runtime, migration integrity checks and developer tenant infrastructure. Refine and qualify those mechanisms; do not create a competing persistence architecture.
+
+The broader direction is one application relational consistency boundary, domain-owned tables/queries and explicit transaction composition; infrastructure owns connections and execution mechanics, domain commands own business correctness. Application SQL remains independent of Agent Core and Temporal runtimes. Temporal persistence is independently owned. Domain packages need not imply physical schemas, separate databases or a generic repository framework.
+
+## Proposed E1 boundary
+
+| Workstream | Target criterion / material gap | Bounded outcome |
+| --- | --- | --- |
+| Runtime correctness | A caller observes the actual settled transaction outcome; late acknowledged COMMIT can currently be downgraded to timeout (DBF-H01). | Correct outcome/deadline arbitration; retain bounded admission and cleanup. Define a preferred managed seam for new consumers without a mass legacy migration. |
+| Schema evolution | Normal tracked Drizzle generation refuses because terminal generator metadata is missing (DBF-H02). | Reconcile metadata against reconstructed physical schema and current declarations; preserve immutable SQL/journal history; demonstrate safe next additive migration in a specimen. |
+| Permissions and capacity | Release migration and runtime workloads share a credential (DBF-H03); aggregate pool budget not established. | Separate runtime and migration authority, preserve dev isolation and Temporal stores, design safe occupied release transition and bound connection demand. |
+| Native qualification | Existing source/fixture suites and native harnesses do not establish all selected guarantees. | Reuse and complete relevant DB10/VER04 proof through owned disposable PostgreSQL; qualify role/capacity boundary separately at its actual platform boundary. |
+
+Runtime, schema evolution and permissions construction can advance independently once their own contracts are settled; serialize only overlapping files or actual dependencies. Native qualification follows relevant source prerequisites. If occupied release transition proves materially larger than this evolution, select a separately gated permission evolution explicitly; do not silently waive it or certify a shared-credential release. No waiting for unrelated engineering streams.
+
+**Exclusions:** replacement ORM/driver; generic repositories, ambient transaction context or workflow engine; mass legacy caller/schema migration; product tables beyond disposable specimens; new outbox/inbox or distributed transaction design; RLS framework; physical database per domain; PgBouncer, replicas/read routing, backups/restore; general nontransactional DDL, arbitrary backfills or zero-downtime destructive upgrades. Preserve standing safety obligations and separately owned qualification gaps; exclusions are not permissions to weaken existing guarantees.
+
+## Current navigation
+
+- [Source landscape and findings](SOURCE-LANDSCAPE.md): inspected facts, exact anchors, preserved owners, gaps and evidence limits.
+- [Candidate design and next investigation](TARGET.md): provisional ownership, behavior, alternatives, decisions, proof boundary and continuation route.
+- Existing normative owners: [database infrastructure](../../../../docs/technical/platform/database-infrastructure.md), [data authority](../../../../docs/technical/platform/data-and-persistence.md), [controlled database operations](../../../../docs/technical/platform/database-operations.md), [verification programmes](../../../../docs/technical/platform/verification-programmes.md), [deployment compatibility](../../../../docs/technical/platform/deployment-and-compatibility.md).
+
+## Freeze and continuation
+
+This is an initial working dossier, not a defended submission. Owner has authorized recording and continuing design, not ratified the candidate. Resolve the three High findings within selected scope or explicitly isolate affected scope; settle interfaces and safe transition; define feasible falsifiable qualification and owner/permissions. Review at the evolutionary depth in AGENTS.md; a material new authority or redesign, if selected, takes the material-design route. Obtain owner acceptance, promote only accepted meaning into the relevant technical owners (coordinate with wiki refoundation), then prepare the complete bounded Change batch. Keep existing DBOPS01/VER04 responsibilities reconciled, not duplicated. Record remaining proof honestly and preserve unaffected work. No Change packets yet.
