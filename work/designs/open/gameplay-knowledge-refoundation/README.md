@@ -1,6 +1,6 @@
 # Gameplay knowledge refoundation | E2
 
-**State:** Proposed, scoped investigation started 2026-11-28. Designer/planner: ChatGPT; product decision owner: repository owner. Next review: 2026-11-29 (settle configuration/knowledge ownership, then freeze the bounded authoring wave). Main planning reference `bd5f119bc97e341ca10c851e52da173f6bdd8993`; predecessor E1 cutover candidate `94a267c74b6f6ce7c276d7c1f2420eaeca7b112a` reviewed at source level. E1 editorial foundation is accepted and archived at [product and wiki refoundation](../../archive/product-and-wiki-refoundation/README.md). Overlapping canonical authoring uses that accepted baseline. Use the accepted E1 architecture defended at `ea1df9bac04bb3aa6b874ef3727e7478c753ccd2`. This is not a ratified E2 target, Change batch or implementation commission. No queue selection or live/provider permission.
+**State:** E2 G1–G4 owner-ratified 2026-11-28; [target](TARGET.md) records the exact approved candidate and policy. Five documentation Changes prepared, Proposed pending full-checkout preflight and focused independent readiness. Main source `b594e5f9028f94f40783b1957b0a982eb388de68`; seven gameplay blobs match accepted E1 `94a267c74b6f6ce7c276d7c1f2420eaeca7b112a`. [E1 archived dossier](../../archive/product-and-wiki-refoundation/README.md). Designer/planner: ChatGPT; owner: repository owner. Next: verify current graph and review packets; no authoring commission or queue change.
 
 ## Outcome and scope
 
@@ -8,7 +8,7 @@ Make the gameplay knowledge usable as a concept-driven wiki, not merely longer M
 
 The present material gap is concrete: seven existing gameplay files cover many concepts of very different revision cadence. Continuity combines spatial truth, identity, possessions, perspective and recall; time combines consent, calendars, pacing, absence, notifications and historical fixture limits; the scenario owners are lengthy benchmarks, not concept indexes. The new product entrance makes these discoverable but still points to large mixed-purpose pages. First investigate whether natural topic boundaries improve the reader's route without splitting one authoritative contract or losing a dependent edge. Do not rewrite the accepted vision simply to make E2 look larger.
 
-## Candidate article architecture (not final write sets)
+## Selected article architecture (write sets in Change group)
 
 | Concept / reader question | Candidate owner / scope | Existing source to conserve |
 | --- | --- | --- |
@@ -18,19 +18,19 @@ The present material gap is concrete: seven existing gameplay files cover many c
 | Actions and commitments: how does intent become work? | Existing `actions-and-commitments.md`; one authoritative lifecycle, ordinary local life, accepted offers | Actions; rules resumption; time's permission and admitted plan link |
 | Time and autonomy: when does life move? | Existing `time-and-autonomy.md`; keep exact clock/pace/hold authority together until a justified split | Time, calendars, due conditions, pause, narrow fallback/repeat evidence |
 | Continuity: what persists and branches? | Existing `continuity.md`; record kinds, publication history and identity conservation | Continuity, vision's historical scene/fork promise; no duplicate technical contract |
-| Possessions and exchanges: who owns what? | Candidate `possessions-and-exchanges.md`, extract owning section rather than copy it | Continuity possessions, rules authority, actions judgment/chance/possessions |
-| Space and movement: where are things? | Candidate `space-and-movement.md`, extract geographic and situated-present meaning; no new geometry choice | Continuity places/scenes and spatial movement, time travel, worlds/characters |
-| Knowledge and perspective: who knows what? | Candidate `knowledge-and-perspective.md`, source-limited world truth/actor knowledge/recall; Storyteller memory owner stays distinct | Continuity knowledge/context/cost, Storyteller memory |
+| Possessions and exchanges: who owns what? | Selected `possessions-and-exchanges.md`, extract owning section rather than copy it | Continuity possessions, rules authority, actions judgment/chance/possessions |
+| Space and movement: where are things? | Selected `space-and-movement.md`, extract geographic and situated-present meaning; no new geometry choice | Continuity places/scenes and spatial movement, time travel, worlds/characters |
+| Knowledge and perspective: who knows what? | Selected `knowledge-and-perspective.md`, source-limited world truth/actor knowledge/recall; Storyteller memory owner stays distinct | Continuity knowledge/context/cost, Storyteller memory |
 | Scenarios: how do the concepts behave together? | Existing acceptance and long-life benchmark pages, preserve exact oracle and dated evidence; smaller worked examples in actual concept owners | Harbor and return, prepared/freeform, callback/fork, Vvardenfell, space, abstract and routine benchmarks |
 
-Before freeze, choose each new path only if a distinct owner and navigation advantage can be demonstrated. Preserve old incoming heading semantics through exact mapping, not blind duplicate redirects. Keep case examples near the controlling concept, with cross-links to reusable rules and technical owners. Maintain one binding home per claim; separate ordinary related links from typed review dependencies. Article size is a signal, not a quota.
+The eleven paths are selected in TARGET and the exact lane/heading map in the Change group. Preserve old incoming heading semantics through exact mapping, not blind duplicate redirects. Keep case examples near the controlling concept, with cross-links to reusable rules and technical owners. Maintain one binding home per claim; separate ordinary related links from typed review dependencies. Article size is a signal, not a quota.
 
-## Material decisions to resolve before packets
+## Resolved decisions and preserved limits
 
-1. Configuration compatibility and prerequisites: E1 accepts independent mechanics/precise-clock/pace dimensions, but not every combination as implemented. Establish the next product-level supported/target/deferred matrix, not a schema or runtime migration. Decide whether narrative-only clockless, partial mechanics with or without precise time, and paced clock-enabled play are selected for the next product milestone; identify impossible or unselected combinations explicitly. Preserve current exact admission. D&D remains optional/suggested; exact edition, defaults and coverage require owner decision only if in selected E2 scope. No expansion of executable adapters by prose.
-2. Reconfiguration: decide product policy for choosing a mode before creation versus changing settings in a running story. Safe initial candidate: lock mechanics and clock participation to the captured campaign until separately designed migration; ordinary allowed pace/profile changes retain their existing captured-revision and reschedule contracts. This is a proposal, not accepted policy. Do not silently erase history or reinterpret active commitments.
-3. Concept partitions: decide after source/route inspection which candidate articles warrant distinct ownership. Keep material contract groups together. Do not open general economy, combat, spatial schema, shared play, lifecourse, background autonomy or full D&D design merely to add a wiki article. Present exact existing selected promises and explicitly deferred policies.
-4. Evidence and reader craft: distinguish intended promise, selected technical guarantee and demonstrated coverage; use actual STATUS and technical owner links. Retain exact legacy evidence and negative cases without spreading fixture names, proof caveats and finding IDs throughout explanatory prose. Illustrative examples do not become executable contracts.
+1. G1: compatible configurations, independent rule/clock/pace dimensions; narrative-only legitimate, untimed partial rules conditional, full D&D aspirational. Current admission unchanged.
+2. G2: initially pin packages and precise-clock participation; explicit future migration, not ordinary settings save or fork conversion. Authorized creative/pace changes and admitted form changes retain existing rules.
+3. G3: eleven articles, distinct owners and exact heading migration. Existing E1 product foundations receive bounded related edits only.
+4. G4: reader-led craft, concrete examples, selective diagrams, exact evidence links and typed dependency conservation. No new wiki service or runtime.
 
 ## Freeze and proof
 
@@ -42,4 +42,4 @@ Before freeze, choose each new path only if a distinct owner and navigation adva
 
 ## Next action
 
-[Target candidate](TARGET.md) proposes G1 configuration compatibility, G2 pinned campaign configuration with separately designed migration, G3 eleven-article ownership and G4 reader craft. Submit these choices to the owner as one decision, then reconcile actual integrated E1 main, freeze the exact claim/heading and dependency map and prepare the bounded authoring/cutover batch. [Source landscape](SOURCE-LANDSCAPE.md) remains inspected reference inventory, not the final graph. Four candidate disjoint authoring lanes plus one cutover are not yet commissions. Preserve E1 M01 (reader-driven partition), M02 (compatibility/reconfiguration) and IR baseline/reconciled proof obligations. E2 is the next evolution, not a second knowledge base. No authoring dispatch until accepted scope, packet readiness and E1 integration prerequisites hold.
+[Five-Change batch](../../../changes/open/gameplay-knowledge-refoundation/README.md) prepared against `b594e5f9028f94f40783b1957b0a982eb388de68`. [Source landscape](SOURCE-LANDSCAPE.md) records actual E1 source; group SOURCE-MAP owns frozen destinations and predispatch capture. Apply the narrow canonical policy promotion and create custody README only on the authorized implementation branch after readiness/commission; four lanes stage eleven articles, then 05 cuts over. Full graph and raw checks are not yet run here. No implementation dispatch until prerequisites and independent readiness clear. Preserve M01/M02 and the E1 baseline/reconciled proof obligations. E2 is not a second knowledge base.

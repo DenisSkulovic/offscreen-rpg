@@ -1,5 +1,7 @@
 # Changes | active catalog
 
+**Gameplay Knowledge Refoundation E2:** [PWR-E2-01–05](open/gameplay-knowledge-refoundation/README.md); owner-ratified G1–G4, five documentation packets Proposed for focused readiness. Four independent authoring lanes and one controlled cutover; preflight and commission pending. No queue change or live authorization.
+
 **Database Foundation E1:** [DBF-E1-01–04 runtime/lifecycle batch](open/database-foundation/README.md); proposed for focused readiness, no commission. Migration recovery and release authority/capacity remain separately evidence-gated. No live authorization or queue change.
 
 **Product and Wiki Refoundation E1:** [archived dossier](../designs/archive/product-and-wiki-refoundation/README.md). PWR-E1-01–04 archived and joined. Owner accepted the editorial foundation. Editorial and scoped navigation acceptance PASS (documentation only); see the retired group's [implementation record](../designs/archive/product-and-wiki-refoundation/implementation-record/README.md). Runtime and provider qualification NOT RUN. No queue change.

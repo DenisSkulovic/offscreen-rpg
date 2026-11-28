@@ -1,6 +1,6 @@
 # E2 | Initial source landscape
 
-**Source observation, not a frozen migration map.** Inspected product owners at E1 candidate `94a267c74b6f6ce7c276d7c1f2420eaeca7b112a`. Current main `bd5f119bc97e341ca10c851e52da173f6bdd8993` does not yet contain this cutover. Reverify on actual integrated main before packet preparation. Paths and headings are exact source locators; candidate owners in README are proposals. Do not use this as authority over canon or as a full graph census.
+**Reconciled source observation.** All seven listed gameplay blobs verified at main `b594e5f9028f94f40783b1957b0a982eb388de68` and E1 `94a267c74b6f6ce7c276d7c1f2420eaeca7b112a`. The [batch source map](../../../changes/open/gameplay-knowledge-refoundation/SOURCE-MAP.md) owns selected destinations. Full local graph and current dirty state are not available in this read-only session; capture before dispatch. No source behavior or runtime claim changes.
 
 | Current product owner | Candidate blob / length in characters | Actual knowledge boundary and investigation |
 | --- | --- | --- |
