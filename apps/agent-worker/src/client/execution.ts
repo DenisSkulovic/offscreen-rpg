@@ -5,24 +5,29 @@
  * chain; every result is bound to an explicit Run ID.
  */
 import { missionWorkflowId, type MissionV1 } from '@offscreen/agent-core';
-import { defaultPayloadConverter } from '@temporalio/common';
+import {
+  acknowledgedRunId,
+  assertExactDescription,
+  decodeExactStart,
+  isDuplicate,
+  isNotFound,
+  isRunId,
+  startOptions,
+  WORKFLOW_EXECUTION_TIMEOUT,
+  WORKFLOW_TYPE,
+} from '@offscreen/storyteller-developer/client';
 import { Refusal } from '../diagnostics.js';
 import {
   createMission,
-  DEFINITION_ID,
-  parseMission,
   parseResult,
   type StorytellerResultV1,
 } from '../workloads/storyteller/profile.js';
 
-export const WORKFLOW_TYPE = 'storytellerDeveloperMissionV1';
+export { WORKFLOW_EXECUTION_TIMEOUT, WORKFLOW_TYPE, isRunId };
 export const RPC_DEADLINE_MS = 5000;
 export const WINDOW_MS = 30_000;
 export const GRACE_MS = 1000;
-export const WORKFLOW_EXECUTION_TIMEOUT = '120s';
 export const MAX_STDIN_BYTES = 16 * 1024;
-const STARTED_EVENT = 1;
-const STARTED_EVENT_NAME = 'EVENT_TYPE_WORKFLOW_EXECUTION_STARTED';
 
 export type Classification =
   | 'completed'
@@ -80,16 +85,9 @@ function rec(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null;
 }
 
-const RUN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-export const isRunId = (value: string): boolean => RUN_ID.test(value);
-
 function errorName(error: unknown): string {
   const name = rec(error)?.name;
   return typeof name === 'string' ? name : '';
-}
-
-function isNotFound(error: unknown): boolean {
-  return errorName(error) === 'WorkflowNotFoundError' || rec(error)?.code === 5;
 }
 
 /** Scoped call: connection deadline + abort signal, abort on timeout, observe the rejection. */
@@ -178,18 +176,6 @@ function result(classification: Classification, code: string | undefined, workfl
   };
 }
 
-function sameMission(a: MissionV1, b: MissionV1): boolean {
-  return (
-    a.version === b.version &&
-    a.missionId === b.missionId &&
-    a.definitionId === b.definitionId &&
-    a.definitionVersion === b.definitionVersion &&
-    a.input === b.input &&
-    a.requestedTools.length === b.requestedTools.length &&
-    a.maxSteps === b.maxSteps
-  );
-}
-
 /**
  * Uniform exact-Run verification (also queue). Throws Refusal('mismatch-*' |
  * 'history-malformed' | 'unknown-run') or lets transport errors through.
@@ -200,40 +186,11 @@ async function verifyExact(
   identity: { readonly queue: string; readonly workflowId: string; readonly runId: string },
   expected: MissionV1 | null,
 ): Promise<MissionV1> {
-  const description = rec(await win.rpc(() => handle.describe()));
-  if (
-    description === null ||
-    description.workflowId !== identity.workflowId ||
-    description.runId !== identity.runId ||
-    description.type !== WORKFLOW_TYPE ||
-    description.taskQueue !== identity.queue
-  ) {
-    throw new Refusal('mismatch-describe');
-  }
+  assertExactDescription(await win.rpc(() => handle.describe()), identity);
   const history = rec(await win.rpc(() => handle.fetchHistory()));
   const events = history?.events;
   if (!Array.isArray(events) || events.length === 0) throw new Refusal('history-malformed');
-  const first = rec(events[0]);
-  if (first === null || (first.eventType !== STARTED_EVENT && first.eventType !== STARTED_EVENT_NAME)) {
-    throw new Refusal('history-malformed');
-  }
-  const attributes = rec(first.workflowExecutionStartedEventAttributes);
-  if (attributes === null) throw new Refusal('history-malformed');
-  if (rec(attributes.workflowType)?.name !== WORKFLOW_TYPE) throw new Refusal('mismatch-type');
-  if (rec(attributes.taskQueue)?.name !== identity.queue) throw new Refusal('mismatch-queue');
-  const payloads = rec(attributes.input)?.payloads;
-  if (!Array.isArray(payloads) || payloads.length !== 1) throw new Refusal('mismatch-payload');
-  let decoded: unknown;
-  try {
-    decoded = defaultPayloadConverter.fromPayload(payloads[0] as never);
-  } catch {
-    throw new Refusal('mismatch-payload');
-  }
-  const mission = parseMission(decoded);
-  if (mission === null || mission.definitionId !== DEFINITION_ID) throw new Refusal('mismatch-profile');
-  if (missionWorkflowId(mission.missionId) !== identity.workflowId) throw new Refusal('mismatch-identity');
-  if (expected !== null && !sameMission(mission, expected)) throw new Refusal('mismatch-request');
-  return mission;
+  return decodeExactStart(events[0], identity, expected);
 }
 
 function failureClass(error: unknown): { classification: Classification; code: string } | null {
@@ -303,19 +260,10 @@ export async function startRaw(
   let started: ExecHandle & { readonly firstExecutionRunId: string };
   try {
     started = await scoped(client, resolved.rpcMs, resolved.graceMs, 'start-deadline', () =>
-      client.workflow.start(WORKFLOW_TYPE, {
-        workflowId,
-        taskQueue: options.queue,
-        args: [arg],
-        workflowIdReusePolicy: 'REJECT_DUPLICATE',
-        workflowIdConflictPolicy: 'FAIL',
-        followRuns: false,
-        workflowExecutionTimeout: WORKFLOW_EXECUTION_TIMEOUT,
-        retry: { maximumAttempts: 1 },
-      }),
+      client.workflow.start(WORKFLOW_TYPE, startOptions(workflowId, options.queue, arg)),
     );
   } catch (error) {
-    if (errorName(error) === 'WorkflowExecutionAlreadyStartedError') {
+    if (isDuplicate(error)) {
       return { ok: false, result: result('duplicate', 'already-started', workflowId) };
     }
     return {
@@ -323,8 +271,8 @@ export async function startRaw(
       result: result('ambiguous-start', error instanceof Refusal ? error.code : 'start-failed', workflowId),
     };
   }
-  const runId = started.firstExecutionRunId;
-  if (typeof runId !== 'string' || !isRunId(runId)) {
+  const runId = acknowledgedRunId(started);
+  if (runId === null) {
     return { ok: false, result: result('ambiguous-start', 'run-id-missing', workflowId) };
   }
   return { ok: true, workflowId, runId };
