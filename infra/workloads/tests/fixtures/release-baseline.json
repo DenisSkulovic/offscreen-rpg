@@ -88,16 +88,17 @@
                   "value": "0.0.0.0"
                 },
                 {
-                  "name": "API_PROXY_ORIGIN",
-                  "value": "http://game-api.lab-edge.svc.cluster.local:3001"
+                  "name": "OFFSCREEN_WEB_PROFILE",
+                  "value": "release-edge"
                 },
                 {
-                  "name": "API_INTERNAL_ORIGIN",
-                  "value": "http://game-api.lab-edge.svc.cluster.local:3001"
+                  "name": "OFFSCREEN_WEB_API_NAMESPACE",
+                  "value": "lab-edge"
                 }
               ],
               "readinessProbe": {
-                "tcpSocket": {
+                "httpGet": {
+                  "path": "/healthz/ready",
                   "port": "http"
                 },
                 "periodSeconds": 5,

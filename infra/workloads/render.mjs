@@ -498,6 +498,34 @@ function invokeHelmTemplate(
   return parseWorkloadDocuments(output);
 }
 
+const DEV_SLOT_ID = /^dev-([1-9][0-9]*)$/;
+const WEB_DNS_LABEL = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/;
+
+/**
+ * Web API namespace binding: dev-slot namespace is derived from the slot id and
+ * must match; release namespace is one non-dev DNS label. No origin override.
+ * @param {{ slotId?: unknown, namespace?: unknown }} bindings
+ */
+export function validateWebDevBinding(bindings) {
+  const match = DEV_SLOT_ID.exec(String(bindings?.slotId ?? ''));
+  if (!match) throw new Error('bindings.slotId must be dev-N');
+  const derived = `offscreen-dev-${match[1]}`;
+  if (bindings.namespace !== derived) {
+    throw new Error(`bindings.namespace must be ${derived} for slot ${bindings.slotId}`);
+  }
+}
+
+/** @param {unknown} namespace */
+export function validateWebReleaseNamespace(namespace) {
+  if (
+    typeof namespace !== 'string' ||
+    !WEB_DNS_LABEL.test(namespace) ||
+    namespace.startsWith('offscreen-dev-')
+  ) {
+    throw new Error('release.webApiNamespace must be one non-dev DNS label');
+  }
+}
+
 const AGENT_WORKER_KEYS = [
   'bundleSha256',
   'memoryProfile',
@@ -560,6 +588,7 @@ export function renderWorkloadDocuments(
     if (Object.hasOwn(bindings, 'agentWorker')) {
       validateAgentWorkerBinding(bindings.agentWorker);
     }
+    validateWebDevBinding(bindings);
   } else if (bindings != null && Object.keys(bindings).length > 0) {
     throw new Error('release profile does not accept bindings');
   }
@@ -568,6 +597,7 @@ export function renderWorkloadDocuments(
   if (profile === 'release') {
     const document = parse(readFileSync(profilePath, 'utf8'));
     validateObjectStorageBinding(document?.release?.objectStorage);
+    validateWebReleaseNamespace(document?.release?.webApiNamespace);
   }
   /** @type {Record<string, unknown>} */
   const overlay = { section };

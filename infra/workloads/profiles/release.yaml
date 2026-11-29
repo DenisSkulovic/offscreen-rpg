@@ -83,6 +83,7 @@ release:
   temporalNamespace: default
   authorityOrigin: http://game-authority.lab-authority.svc.cluster.local:3002
   apiProxyOrigin: http://game-api.lab-edge.svc.cluster.local:3001
+  webApiNamespace: lab-edge
   appOrigin: http://127.0.0.1:3000
   writerExecutionMode: scripted-offline-lab
   relayDistributed: "true"

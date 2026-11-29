@@ -424,13 +424,14 @@ spec:
               name: "HOSTNAME"
               value: "0.0.0.0"
             -
-              name: "API_PROXY_ORIGIN"
-              value: {{ .Values.release.apiProxyOrigin | quote }}
+              name: "OFFSCREEN_WEB_PROFILE"
+              value: "release-edge"
             -
-              name: "API_INTERNAL_ORIGIN"
-              value: {{ .Values.release.apiProxyOrigin | quote }}
+              name: "OFFSCREEN_WEB_API_NAMESPACE"
+              value: {{ include "offscreen-app.web.release.apiNamespace" . | quote }}
           readinessProbe:
-            tcpSocket:
+            httpGet:
+              path: "/healthz/ready"
               port: "http"
             periodSeconds: {{ .Values.readiness.periodSeconds }}
             timeoutSeconds: {{ .Values.readiness.timeoutSeconds }}
@@ -812,15 +813,38 @@ spec:
               memory: {{ .Values.resources.limits.relay.memory | quote }}
 {{- end -}}
 
+{{/* Web API namespace binding (explicit key; no origin string reaches the web container). */}}
+{{- define "offscreen-app.web.release.apiNamespace" -}}
+{{- $ns := .Values.release.webApiNamespace | default "" -}}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" $ns) -}}
+{{- fail "release.webApiNamespace must be one DNS label" -}}
+{{- end -}}
+{{- if hasPrefix "offscreen-dev-" $ns -}}
+{{- fail "release.webApiNamespace must not be a dev slot namespace" -}}
+{{- end -}}
+{{- $ns -}}
+{{- end -}}
+
+{{- define "offscreen-app.web.dev.apiNamespace" -}}
+{{- if not (regexMatch "^dev-[1-9][0-9]*$" (.Values.bindings.slotId | default "")) -}}
+{{- fail "bindings.slotId must be dev-N" -}}
+{{- end -}}
+{{- $derived := printf "offscreen-dev-%s" (trimPrefix "dev-" .Values.bindings.slotId) -}}
+{{- if ne (.Values.bindings.namespace | default "") $derived -}}
+{{- fail (printf "bindings.namespace must be %s for slot %s" $derived .Values.bindings.slotId) -}}
+{{- end -}}
+{{- $derived -}}
+{{- end -}}
+
 {{- define "offscreen-app.dev.env.web" -}}
 - name: OFFSCREEN_DEV_SLOT
   value: {{ .Values.bindings.slotId | quote }}
 - name: OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR
   value: {{ .Values.bindings.receiptDir | quote }}
-- name: API_PROXY_ORIGIN
-  value: {{ .Values.bindings.apiOrigin | quote }}
-- name: API_INTERNAL_ORIGIN
-  value: {{ .Values.bindings.apiOrigin | quote }}
+- name: OFFSCREEN_WEB_PROFILE
+  value: "dev-slot"
+- name: OFFSCREEN_WEB_API_NAMESPACE
+  value: {{ include "offscreen-app.web.dev.apiNamespace" . | quote }}
 {{- end -}}
 
 {{- define "offscreen-app.doc.deployment.game-web.dev" -}}
@@ -865,7 +889,8 @@ spec:
         env:
           {{- include "offscreen-app.dev.env.web" . | nindent 10 }}
         readinessProbe:
-          tcpSocket:
+          httpGet:
+            path: /healthz/ready
             port: http
           periodSeconds: {{ .Values.readiness.periodSeconds }}
           timeoutSeconds: {{ .Values.readiness.timeoutSeconds }}

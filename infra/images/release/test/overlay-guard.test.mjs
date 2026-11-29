@@ -386,3 +386,14 @@ test('release render CLI output is parseable for install groups', () => {
     assert.ok(parseWorkloadDocuments(result.stdout).length > 0);
   }
 });
+test('release web binds only profile and namespace keys with an HTTP ready probe', () => {
+  const web = edgeDocs.find((doc) => doc.kind === 'Deployment' && doc.metadata.name === 'game-web');
+  assert.ok(web);
+  const container = web.spec.template.spec.containers[0];
+  assert.equal(envBlock(containerEnv(web), 'OFFSCREEN_WEB_PROFILE')?.value, 'release-edge');
+  assert.equal(envBlock(containerEnv(web), 'OFFSCREEN_WEB_API_NAMESPACE')?.value, 'lab-edge');
+  assert.equal(envBlock(containerEnv(web), 'API_PROXY_ORIGIN'), undefined);
+  assert.equal(envBlock(containerEnv(web), 'API_INTERNAL_ORIGIN'), undefined);
+  assert.deepEqual(container.readinessProbe.httpGet, { path: '/healthz/ready', port: 'http' });
+  assert.equal(container.readinessProbe.tcpSocket, undefined);
+});
