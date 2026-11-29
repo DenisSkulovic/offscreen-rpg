@@ -18,6 +18,10 @@ Before joint cutover, reconcile actual current main versus frozen source and dra
 
 PWR-E4-04 source construction (five staged storyteller drafts, exact heading sequences) is a Change-level source gate. Joint semantic, graph and reader-journey acceptance for those articles stays with PWR-E4-11 and is not passed.
 
+PWR-E4-05 source construction (architecture, interaction contracts, and state-and-server-boundary drafts, exact heading sequences, approved Next.js E1 leads retained with their not-implemented and qualification limits) is a Change-level source gate. Joint semantic, graph and reader-journey acceptance for those articles stays with PWR-E4-11 and is not passed.
+
+PWR-E4-06 source construction (accessibility, Living Book POC, presentation runtime, scene-direction production, and semantic design foundation drafts, exact heading sequences, X1 silhouette scope with original POC and accessibility obligations retained) is a Change-level source gate. Joint semantic, graph and reader-journey acceptance for those articles stays with PWR-E4-11 and is not passed.
+
 PWR-E4-08 source construction (five staged observability drafts, exact heading sequences) is a Change-level source gate. Joint semantic, graph and reader-journey acceptance for those articles stays with PWR-E4-11 and is not passed.
 
 ## Joint semantic acceptance

@@ -12,8 +12,8 @@
 | [PWR-E4-02 Mechanics, chronology and simulation](../../archive/2026-11/other/2026-11-29--pwr-e4-02-mechanics-and-chronology/CHANGE.md) | 4 | Done source; joint semantic acceptance not passed, held by 11 |
 | [PWR-E4-03 Storyteller execution and publication](../../archive/2026-11/other/2026-11-29--pwr-e4-03-storyteller-execution/CHANGE.md) | 4 | Done source construction; joint semantic acceptance transferred to 11, not passed |
 | [PWR-E4-04 Library, recall, settings and cost](../../archive/2026-11/other/2026-11-29--pwr-e4-04-library-recall-and-cost/CHANGE.md) | 5 | Source-joined; joint semantic proof remains with PWR-E4-11 and is not passed |
-| [PWR-E4-05 Frontend architecture and interaction](2026-11-29--pwr-e4-05-client-architecture/CHANGE.md) | 3 | READY; shared branch preparation and plan guard |
-| [PWR-E4-06 Presentation, accessibility and POC](2026-11-29--pwr-e4-06-presentation-and-accessibility/CHANGE.md) | 5 | READY; shared branch preparation and plan guard |
+| [PWR-E4-05 Frontend architecture and interaction](../../archive/2026-11/other/2026-11-29--pwr-e4-05-client-architecture/CHANGE.md) | 3 | Source-joined; joint semantic proof remains with PWR-E4-11 and is not passed |
+| [PWR-E4-06 Presentation, accessibility and POC](../../archive/2026-11/other/2026-11-29--pwr-e4-06-presentation-and-accessibility/CHANGE.md) | 5 | Source-joined; joint semantic proof remains with PWR-E4-11 and is not passed |
 | [PWR-E4-07 Administration, trust and spending](2026-11-29--pwr-e4-07-staff-and-trust/CHANGE.md) | 5 | READY; shared branch preparation and plan guard |
 | [PWR-E4-08 Application observability and evidence](2026-11-29--pwr-e4-08-application-observability/CHANGE.md) | 5 | READY; shared branch preparation and plan guard |
 | [PWR-E4-09 Chamber and experiment semantics](2026-11-29--pwr-e4-09-chamber-and-experiments/CHANGE.md) | 2 | READY; shared branch preparation and plan guard |
