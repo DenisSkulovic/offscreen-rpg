@@ -54,3 +54,5 @@ All 16 Atlas Markdown files were located; chapter openings and section structure
 | `infra/README.md`, `infra/verification/CAPABILITIES.md`, dev CLI and runbooks, current STATUS | Established local infra with component-specific qualification; database G2 and maintenance, DER/Worker remaining native proof and observability gaps remain as recorded. |
 
 Source files in this table were located in the complete tree; README/technical owner/STATUS claims inspected, but every listed implementation symbol/flag was not traced in this Design checkpoint. Exact current-source verification is required for every new or modified explanatory claim. Unobserved worktree changes and fresh diagnostics remain explicit limits. Use current instructions, not old E4 execution ceremony, when producing the exact scoped realization artifacts.
+
+**Subsequent observation:** [Diagnostic baseline and realization decisions](BASELINE.md) records the owner-run clean-revision capture, exact E2 receipt and measured residual limitations. The investigation above remains dated to its original revision.
