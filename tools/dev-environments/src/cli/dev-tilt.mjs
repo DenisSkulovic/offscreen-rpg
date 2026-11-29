@@ -10,6 +10,10 @@ import {
   reserveUnattachedEnvironment,
 } from '../domain/dev-worktree-allocator.mjs';
 import { readRegistryJson, refusal } from '../domain/dev-worktree-registry.mjs';
+import {
+  readBoundedStdin,
+  runAgentCommand,
+} from '../application/dev-agent-client.mjs';
 import { printDevStatus } from '../application/dev-status.mjs';
 import { readProcessStartTicks } from '../domain/dev-process-identity.mjs';
 import {
@@ -163,15 +167,36 @@ export function buildTiltLaunchInput(selection, base) {
 }
 
 /**
- * Execution of agent-submit/-reconcile/-get lands with T06.
+ * agent-submit | agent-reconcile | agent-get through the owned exec route.
+ * stdin (submit/reconcile only) is read bounded before any lock is taken.
+ * Prints exactly one JSON classification line; never the payload. Returns the
+ * process exit code (0 only for a verified completed/denied result).
  *
- * @param {{ command: string }} parsed
+ * @param {{ command: string, instance: string, agentArgs: { uuid: string, runUuid: string | null } }} parsed
+ * @param {{
+ *   registryRoot?: string,
+ *   checkout?: string,
+ *   stdin?: AsyncIterable<Uint8Array | string>,
+ *   log?: (line: string) => void,
+ *   deps?: object,
+ * }} [options]
  */
-export function runDevAgentCommandCli(parsed) {
-  throw refusal(
-    'agent-command-not-implemented',
-    `${parsed.command} is not implemented until T06.`,
-  );
+export async function runDevAgentCommandCli(parsed, options = {}) {
+  if (!parsed.instance || !parsed.agentArgs) {
+    throw refusal('invalid-arguments', `${parsed.command} requires --instance and UUID arguments.`);
+  }
+  const needsPayload = parsed.command !== 'agent-get';
+  const payload = needsPayload
+    ? await readBoundedStdin(options.stdin ?? process.stdin)
+    : '';
+  const outcome = await runAgentCommand(parsed, {
+    registryRoot: options.registryRoot ?? devWorktreeRegistryRoot(),
+    checkout: options.checkout ?? REPO_ROOT,
+    payload,
+    deps: options.deps,
+  });
+  (options.log ?? ((line) => console.log(line)))(outcome.line);
+  return outcome.exitCode;
 }
 
 async function runDevStopCli(selection) {
@@ -200,7 +225,7 @@ if (invokedAsScript) {
           `${parsed.command} requires registry v2.`,
         );
       }
-      runDevAgentCommandCli(parsed);
+      process.exitCode = await runDevAgentCommandCli(parsed);
     } catch (error) {
       if (isSelectionRefusal(error)) {
         console.error(`${error.id}: ${error.message}`);

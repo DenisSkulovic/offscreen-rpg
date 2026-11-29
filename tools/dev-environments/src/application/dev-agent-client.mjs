@@ -1,0 +1,443 @@
+/**
+ * Operator exec route for the optional agent-worker (WR-E1-05 T06).
+ *
+ * `withOwnedAgentExec` is the one asynchronous custody helper. It acquires an
+ * explicit slot-operation lock HANDLE (never the synchronous wrappers, which
+ * release on callback return) and releases it exactly once in `finally`,
+ * only after beforeSpawn, the bounded child close (stdio settled), the final
+ * identity observation and the finalize callback have all settled.
+ * Cooperative slot custody, not a remote atomic Pod-UID fence.
+ * Contract: EXECUTION sections 5 and 7. This module has no proof command or
+ * framing; the proof mode is an internal invocation seam only.
+ */
+
+import { createHash } from 'node:crypto';
+import { spawn as nodeSpawn, spawnSync } from 'node:child_process';
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import {
+  isCanonicalUuid,
+  validateAgentWorkerRecord,
+} from '../domain/dev-agent-worker.mjs';
+import {
+  assertSessionAgentWorkerMatchesRecord,
+  environmentSessionRoot,
+  readEnvironmentSession,
+} from '../domain/dev-environment-session.mjs';
+import { readProcessStartTicks } from '../domain/dev-process-identity.mjs';
+import {
+  acquireSlotOperationLock,
+  readExistingRegistryV2,
+  refusal,
+} from '../domain/dev-worktree-registry.mjs';
+import { resolveDevImageConfigIds } from './dev-status.mjs';
+import {
+  classifyAgentWorker,
+  collectAgentWorkerObservation,
+} from './dev-agent-observation.mjs';
+
+export const AGENT_EXEC_CONTEXT = 'kind-offscreen-dev';
+export const AGENT_EXEC_CONTAINER = 'agent-worker';
+export const NORMAL_CLIENT_PATH = '/app/apps/agent-worker/dist/client/main.js';
+export const PROOF_CLIENT_PATH = '/app/apps/agent-worker/dist/client/proof.js';
+export const NORMAL_TIMEOUT_MS = 50_000;
+export const PROOF_TIMEOUT_MS = 90_000;
+export const SETTLE_MS = 10_000;
+export const KILL_GRACE_MS = 2_000;
+export const MAX_STDIN_BYTES = 16 * 1024;
+export const MAX_STDIN_CODE_UNITS = 4096;
+export const MAX_OUTPUT_BYTES = 64 * 1024;
+export const MAX_RECEIPTS = 1000;
+
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const POD_NAME = /^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?$/;
+const CLASSIFICATIONS = new Set([
+  'completed', 'denied', 'workflow-failed', 'cancelled', 'terminated', 'timed-out',
+  'duplicate', 'ambiguous-start', 'unknown', 'mismatch', 'refused',
+  'observation-timeout', 'transport-uncertain', 'usage',
+]);
+const sha256 = (text) => createHash('sha256').update(text).digest('hex');
+
+/** Validate the 03 client argv. Only submit|reconcile UUID or get UUID RUN. */
+export function validateClientArgs(args) {
+  if (!Array.isArray(args) || args.some((a) => typeof a !== 'string')) {
+    throw refusal('agent-exec-args', 'Client arguments are invalid.');
+  }
+  const [command, uuid, run, ...rest] = args;
+  const ok =
+    typeof uuid === 'string' &&
+    UUID_V4.test(uuid) &&
+    rest.length === 0 &&
+    (((command === 'submit' || command === 'reconcile') && run === undefined) ||
+      (command === 'get' && typeof run === 'string' && isCanonicalUuid(run)));
+  if (!ok) throw refusal('agent-exec-args', 'Client arguments are invalid.');
+  return Object.freeze([...args]);
+}
+
+/** Read stdin bounded (16 KiB, 4096 code units, strict UTF-8, never trimmed). */
+export async function readBoundedStdin(source) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of source) {
+    const buffer = typeof chunk === 'string' ? Buffer.from(chunk, 'utf8') : Buffer.from(chunk);
+    size += buffer.length;
+    if (size > MAX_STDIN_BYTES) throw refusal('agent-stdin-too-large', 'stdin exceeds 16 KiB.');
+    chunks.push(buffer);
+  }
+  let text;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(Buffer.concat(chunks));
+  } catch {
+    throw refusal('agent-stdin-invalid', 'stdin is not valid UTF-8.');
+  }
+  if (text.length > MAX_STDIN_CODE_UNITS) throw refusal('agent-stdin-too-large', 'stdin exceeds 4096 code units.');
+  return text;
+}
+
+function defaultProcessDeps() {
+  return {
+    pidAlive: (pid) => {
+      if (!Number.isInteger(pid) || pid <= 0) return false;
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    readStartTicks: (pid) => readProcessStartTicks(pid),
+  };
+}
+
+/**
+ * Verify the exact current owned identity. Pure reads; caller holds the lock.
+ * Returns the identity or throws a refusal naming the first failed gate.
+ */
+function verifyIdentity(input, deps) {
+  const { registryRoot, slotId } = input;
+  let owner;
+  try {
+    owner = readExistingRegistryV2(registryRoot).environmentsById?.[slotId];
+  } catch {
+    throw refusal('agent-exec-registry', 'Registry is unreadable.');
+  }
+  if (!owner || owner.worktreePath === null) throw refusal('agent-exec-slot', `${slotId} is not an attached owned slot.`);
+  if (deps.checkout && resolve(String(owner.worktreePath)) !== resolve(deps.checkout)) {
+    throw refusal('foreign-checkout', `${slotId} belongs to another checkout.`);
+  }
+  let record;
+  try {
+    record = validateAgentWorkerRecord(owner.agentWorker ?? null);
+  } catch {
+    throw refusal('agent-exec-record', 'Durable agent-worker record is absent or invalid.');
+  }
+  if (!record || record.phase !== 'active') throw refusal('agent-exec-record', 'Agent-worker is not active.');
+  const sessionRoot = environmentSessionRoot(registryRoot);
+  let session;
+  try {
+    session = deps.readSession ? deps.readSession(sessionRoot, slotId) : readEnvironmentSession(sessionRoot, slotId);
+    if (!session || assertSessionAgentWorkerMatchesRecord(session, owner) === null) {
+      throw refusal('agent-exec-session', 'No matching active session.');
+    }
+  } catch {
+    throw refusal('agent-exec-session', 'Active session is missing or does not match the durable record.');
+  }
+  const procs = deps.processDeps ?? defaultProcessDeps();
+  const lease = owner.lease;
+  if (
+    !lease ||
+    lease.pid !== Number(session.pid) ||
+    String(lease.startTimeJiffies) !== String(session.processStartTicks) ||
+    session.namespace !== owner.namespace ||
+    !procs.pidAlive(lease.pid) ||
+    String(procs.readStartTicks(lease.pid)) !== String(lease.startTimeJiffies)
+  ) {
+    throw refusal('agent-exec-lease', 'Slot lease or process identity does not match the active session.');
+  }
+  const observation = deps.observe({ namespace: owner.namespace });
+  const resolveImageIds = deps.resolveImageIds ?? ((image) => resolveDevImageConfigIds(image, spawnSync));
+  const verdict = classifyAgentWorker({
+    record, observation, namespace: owner.namespace, session: session.agentWorker, resolveImageIds,
+  });
+  if (verdict.state !== 'ready' || verdict.ok !== true) {
+    throw refusal('agent-exec-not-ready', `agent-worker is ${verdict.state}: ${verdict.reasons.join(',')}`);
+  }
+  const live = (observation.pods ?? []).filter(
+    (p) => !p.metadata?.deletionTimestamp && POD_NAME.test(String(p.metadata?.name ?? '')) && verdict.podUids.includes(p.metadata?.uid),
+  );
+  if (live.length !== verdict.podUids.length || live.length < 1) throw refusal('agent-exec-pod', 'Verified pod set is incomplete.');
+  const pod = [...live].sort((a, b) => (a.metadata.name < b.metadata.name ? -1 : a.metadata.name > b.metadata.name ? 1 : 0))[0];
+  return Object.freeze({
+    slotId,
+    namespace: owner.namespace,
+    podName: pod.metadata.name,
+    podUid: pod.metadata.uid,
+    deploymentUid: record.deploymentUid,
+    desiredReplicas: record.desiredReplicas,
+    sessionGeneration: session.agentWorker.generation,
+    leasePid: lease.pid,
+  });
+}
+
+const sameIdentity = (a, b) =>
+  a.slotId === b.slotId && a.namespace === b.namespace && a.podName === b.podName && a.podUid === b.podUid &&
+  a.deploymentUid === b.deploymentUid && a.sessionGeneration === b.sessionGeneration && a.leasePid === b.leasePid;
+
+/** Fixed argv for kubectl. No TTY, no shell. */
+export function buildAgentExecArgs(identity, mode, clientArgs) {
+  const command =
+    mode === 'proof' ? ['node', PROOF_CLIENT_PATH] : ['node', NORMAL_CLIENT_PATH, ...clientArgs];
+  return [
+    '--context', AGENT_EXEC_CONTEXT, '-n', identity.namespace,
+    'exec', '-i', identity.podName, '-c', AGENT_EXEC_CONTAINER, '--', ...command,
+  ];
+}
+
+function parseClassification(stdout, exit) {
+  const text = String(stdout ?? '').trim();
+  if (text.length === 0 || text.includes('\n')) return { classification: 'unknown', code: 'agent-exec-unknown-output', line: null };
+  let value;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return { classification: 'unknown', code: 'agent-exec-unknown-output', line: null };
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value) || !CLASSIFICATIONS.has(value.classification)) {
+    return { classification: 'unknown', code: 'agent-exec-unknown-output', line: null };
+  }
+  const clean = value.classification === 'completed' || value.classification === 'denied';
+  if ((exit === 0) !== clean) return { classification: 'unknown', code: 'agent-exec-exit-mismatch', line: null };
+  return { classification: value.classification, code: value.code, line: text };
+}
+
+/**
+ * @param {{ registryRoot: string, slotId: string, mode: 'normal' | 'proof', clientArgs?: readonly string[] }} input
+ * @param {{
+ *   beforeSpawn?: (identity: object) => unknown,
+ *   exchange?: (child: object, identity: object, io: { stdoutText: () => string }) => unknown,
+ *   finalize?: (info: { identity: object, classification: object, exit: object, finalIdentity: object | null }) => unknown,
+ * }} hooks
+ * @param {object} [deps] injection for offline tests only
+ */
+export async function withOwnedAgentExec(input, hooks = {}, deps = {}) {
+  const { registryRoot, slotId, mode } = input;
+  if (mode !== 'normal' && mode !== 'proof') throw refusal('agent-exec-mode', 'Unknown exec mode.');
+  let clientArgs = [];
+  if (mode === 'normal') clientArgs = validateClientArgs(input.clientArgs);
+  else if (input.clientArgs !== undefined && input.clientArgs.length !== 0) {
+    throw refusal('agent-exec-args', 'Proof mode accepts no arbitrary arguments.');
+  }
+  const timeouts = {
+    normalMs: NORMAL_TIMEOUT_MS, proofMs: PROOF_TIMEOUT_MS, settleMs: SETTLE_MS, killGraceMs: KILL_GRACE_MS,
+    ...(deps.timeouts ?? {}),
+  };
+  const attemptMs = mode === 'proof' ? timeouts.proofMs : timeouts.normalMs;
+  const full = {
+    ...deps,
+    observe: deps.observe ?? (({ namespace }) =>
+      collectAgentWorkerObservation({
+        namespace,
+        run: (args) => spawnSync('kubectl', args, { encoding: 'utf8', timeout: 20_000 }),
+      })),
+  };
+
+  // Explicit async lock handle, acquired before any read.
+  const handle = (deps.acquireLock ?? acquireSlotOperationLock)({ registryRoot, slotId, tryOnly: true });
+  let releaseAllowed = true;
+  try {
+    const identity = verifyIdentity(input, full);
+    if (hooks.beforeSpawn) await hooks.beforeSpawn(identity);
+    const again = verifyIdentity(input, full);
+    if (!sameIdentity(identity, again)) throw refusal('agent-exec-pod', 'Pod identity changed before exec; no exec performed.');
+
+    // ---- one started attempt from here ----
+    const args = buildAgentExecArgs(identity, mode, clientArgs);
+    const reasons = [];
+    let child;
+    let spawnFailed = false;
+    try {
+      child = (deps.spawn ?? nodeSpawn)('kubectl', args, {
+        stdio: ['pipe', 'pipe', 'pipe'],
+        shell: false,
+        env: { PATH: process.env.PATH, HOME: process.env.HOME, KUBECONFIG: process.env.KUBECONFIG },
+      });
+    } catch {
+      spawnFailed = true;
+      reasons.push('spawn-failed');
+    }
+    let exit = { code: null, signal: null };
+    let io = { stdoutText: () => '' };
+    let exchangeError = null;
+    let timedOut = false;
+    if (!spawnFailed) {
+      let out = Buffer.alloc(0);
+      let overflow = false;
+      let closed = false;
+      let closeResolve;
+      const closedPromise = new Promise((r) => { closeResolve = r; });
+      const settle = (code, signal) => {
+        if (closed) return;
+        closed = true;
+        exit = { code, signal };
+        closeResolve();
+      };
+      child.on?.('error', (e) => {
+        reasons.push('child-error');
+        void e;
+        // An error event alone is not close; only a failed spawn (no pid) settles.
+        if (child.pid === undefined) { spawnFailed = true; settle(null, null); }
+      });
+      child.on?.('close', (code, signal) => settle(code, signal));
+      child.stdout?.on?.('data', (d) => {
+        if (out.length + d.length > MAX_OUTPUT_BYTES) { overflow = true; return; }
+        out = Buffer.concat([out, Buffer.from(d)]);
+      });
+      child.stderr?.on?.('data', () => {});
+      child.stdin?.on?.('error', () => reasons.push('stdin-error'));
+      io = { stdoutText: () => (overflow ? '' : out.toString('utf8')) };
+
+      let terminating = null;
+      const terminate = () => { terminating ??= terminateOnce(); return terminating; };
+      const terminateOnce = async () => {
+        try { child.stdin?.end?.(); } catch { /* closed */ }
+        try { child.kill?.('SIGTERM'); } catch { /* gone */ }
+        const grace = await boundedWait(closedPromise, timeouts.killGraceMs);
+        if (!grace) {
+          try { child.kill?.('SIGKILL'); } catch { /* gone */ }
+          await boundedWait(closedPromise, timeouts.settleMs);
+        }
+      };
+
+      let exchangeDone;
+      const exchangePromise = (async () => {
+        try {
+          if (hooks.exchange) await hooks.exchange(child, identity, io);
+        } catch {
+          exchangeError = true;
+          reasons.push('exchange-failed');
+        }
+      })();
+      exchangeDone = exchangePromise.then(async () => { if (exchangeError) await terminate(); });
+      const timer = deps.setTimer ?? setTimeout;
+      const clear = deps.clearTimer ?? clearTimeout;
+      let handleT;
+      const timeoutPromise = new Promise((r) => { handleT = timer(() => r('timeout'), attemptMs); });
+      const first = await Promise.race([closedPromise.then(() => 'closed'), timeoutPromise]);
+      clear(handleT);
+      if (first === 'timeout') {
+        timedOut = true;
+        reasons.push('timeout');
+        await terminate();
+      }
+      await exchangeDone;
+      if (!closed) await terminate();
+      if (!closed) {
+        // Local child cannot settle: do not release, do not claim clean return.
+        releaseAllowed = false;
+        throw refusal('agent-exec-unsettled', 'The local exec child did not settle; slot lock retained until process exit.');
+      }
+    }
+
+    // ---- final identity observation, then classification, then finalize ----
+    let finalIdentity = null;
+    try {
+      finalIdentity = verifyIdentity(input, full);
+    } catch {
+      reasons.push('final-identity-unverified');
+    }
+    if (finalIdentity && !sameIdentity(identity, finalIdentity)) {
+      reasons.push('final-identity-changed');
+      finalIdentity = null;
+    }
+    let classification = parseClassification(io.stdoutText(), exit.code);
+    if (spawnFailed || timedOut || exchangeError || reasons.includes('child-error')) {
+      classification = { classification: 'transport-uncertain', code: spawnFailed ? 'agent-exec-spawn-failed' : 'agent-exec-transport', line: null };
+    } else if (!finalIdentity) {
+      classification = { classification: 'transport-uncertain', code: 'agent-exec-identity-lost', line: null };
+    }
+    let finalizeFailed = false;
+    try {
+      if (hooks.finalize) await hooks.finalize({ identity, classification, exit, finalIdentity });
+    } catch {
+      finalizeFailed = true;
+      reasons.push('finalize-failed');
+      classification = { classification: 'transport-uncertain', code: 'agent-exec-finalize-failed', line: null };
+    }
+    const uncertain = finalizeFailed || !finalIdentity || reasons.length > 0 || classification.line === null;
+    return { started: true, identity, finalIdentity, exit, classification, reasons, uncertain };
+  } finally {
+    if (releaseAllowed) handle.release();
+  }
+}
+
+async function boundedWait(promise, ms) {
+  let t;
+  const timeout = new Promise((r) => { t = setTimeout(() => r(false), ms); });
+  const result = await Promise.race([promise.then(() => true), timeout]);
+  clearTimeout(t);
+  return result;
+}
+
+// ---- operator command ------------------------------------------------------
+
+const COMMAND_OF = Object.freeze({ 'agent-submit': 'submit', 'agent-reconcile': 'reconcile', 'agent-get': 'get' });
+
+function receiptPath(registryRoot, slotId) {
+  return join(environmentSessionRoot(registryRoot), 'agent-worker-receipts', `${slotId}.jsonl`);
+}
+
+function appendReceipt(registryRoot, slotId, entry) {
+  const dir = join(environmentSessionRoot(registryRoot), 'agent-worker-receipts');
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const file = receiptPath(registryRoot, slotId);
+  const count = existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).length : 0;
+  if (count >= MAX_RECEIPTS) throw refusal('agent-receipts-full', 'Private receipt file is full; archive it before further exec.');
+  appendFileSync(file, `${JSON.stringify(entry)}\n`, { mode: 0o600 });
+  chmodSync(file, 0o600);
+}
+
+/**
+ * Execute one operator command through the owned exec route. Returns
+ * `{ exitCode, line }`; `line` is the one JSON classification (no payload).
+ *
+ * @param {{ command: string, instance: string, agentArgs: { uuid: string, runUuid: string | null } }} parsed
+ * @param {{ registryRoot: string, payload?: string, checkout?: string, now?: () => string } & Record<string, unknown>} options
+ */
+export async function runAgentCommand(parsed, options) {
+  const verb = COMMAND_OF[parsed.command];
+  if (!verb) throw refusal('invalid-arguments', `Unknown agent command: ${parsed.command}`);
+  const clientArgs = [verb, parsed.agentArgs.uuid, ...(parsed.agentArgs.runUuid ? [parsed.agentArgs.runUuid] : [])];
+  const needsPayload = verb !== 'get';
+  const payload = options.payload ?? '';
+  if (needsPayload && payload.length === 0) throw refusal('agent-stdin-invalid', `${verb} requires stdin text.`);
+  if (!needsPayload && payload.length !== 0) throw refusal('agent-stdin-invalid', 'get takes no stdin.');
+  const { registryRoot } = options;
+  const slotId = parsed.instance;
+  const now = options.now ?? (() => new Date().toISOString());
+  const base = {
+    command: verb, uuid: parsed.agentArgs.uuid, runUuid: parsed.agentArgs.runUuid,
+    payloadSha256: needsPayload ? sha256(payload) : null, payloadBytes: Buffer.byteLength(payload, 'utf8'),
+  };
+  const result = await withOwnedAgentExec(
+    { registryRoot, slotId, mode: 'normal', clientArgs },
+    {
+      beforeSpawn: (identity) => appendReceipt(registryRoot, slotId, {
+        at: now(), phase: 'intent', ...base, podName: identity.podName, podUid: identity.podUid, deploymentUid: identity.deploymentUid,
+      }),
+      exchange: (child) => new Promise((resolveIo, rejectIo) => {
+        if (!needsPayload) { child.stdin?.end?.(); resolveIo(); return; }
+        child.stdin.end(payload, (error) => (error ? rejectIo(error) : resolveIo()));
+      }),
+      finalize: ({ classification, exit, finalIdentity }) => appendReceipt(registryRoot, slotId, {
+        at: now(), phase: 'result', ...base, classification: classification.classification, code: classification.code ?? null,
+        exit: exit.code, finalIdentityVerified: Boolean(finalIdentity),
+      }),
+    },
+    { checkout: options.checkout, ...(options.deps ?? {}) },
+  );
+  const line = result.classification.line ?? JSON.stringify({
+    classification: result.classification.classification, code: result.classification.code,
+  });
+  const clean = result.classification.line !== null && !result.uncertain;
+  return { exitCode: clean && (result.classification.classification === 'completed' || result.classification.classification === 'denied') ? 0 : 1, line, result };
+}

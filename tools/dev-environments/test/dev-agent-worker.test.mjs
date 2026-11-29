@@ -792,3 +792,382 @@ test('T05 stop path parks under the slot lock handle and refuses unconfirmed cus
     } finally { rmSync(base, { recursive: true, force: true }); }
   }
 });
+
+// ---- T06: operator exec route, explicit lock handle custody -------------------
+import { EventEmitter } from 'node:events';
+import * as fsx from 'node:fs';
+import {
+  buildAgentExecArgs,
+  readBoundedStdin,
+  runAgentCommand,
+  validateClientArgs,
+  withOwnedAgentExec,
+} from '../src/application/dev-agent-client.mjs';
+import { runDevAgentCommandCli } from '../src/cli/dev-tilt.mjs';
+
+const U4 = '99999999-9999-4999-8999-999999999999';
+const RUN = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const T6_CHECKOUT = '/canonical/checkout-1';
+
+function fakeChild({ closeOnKill = true } = {}) {
+  const c = new EventEmitter();
+  c.pid = 900;
+  c.killed = [];
+  c.stdin = { chunks: [], ended: false, end(d, cb) { if (d !== undefined) this.chunks.push(String(d)); this.ended = true; if (cb) cb(); }, on() {} };
+  c.stdout = new EventEmitter();
+  c.stderr = new EventEmitter();
+  c.kill = (sig) => { c.killed.push(sig); if (closeOnKill) c.emit('close', null, sig); return true; };
+  c.finish = (stdout, code = 0) => { if (stdout) c.stdout.emit('data', Buffer.from(stdout)); c.emit('close', code, null); };
+  return c;
+}
+const tick = (ms = 5) => new Promise((r) => setTimeout(r, ms));
+
+function execFixture({ spawnImpl, observe, lease = true, session = true, timeouts } = {}) {
+  const base = mkdtempSync(join(tmpdir(), 'offscreen-exec-t06-'));
+  const root = join(base, 'registry');
+  mkdirSync(root);
+  const owner1 = ownerRecord(1, lease ? { lease: { pid: 40, startTimeJiffies: 100, acquiredAt: '2026-11-29T00:00:00.000Z' } } : {});
+  writeRegistry(root, {
+    version: 2, nextSequence: 4,
+    environmentsById: { 'dev-1': owner1, 'dev-2': ownerRecord(2) },
+    defaultEnvironmentByCheckout: { '/canonical/checkout-1': 'dev-1', '/canonical/checkout-2': 'dev-2' },
+  });
+  const wl = acquireSlotOperationLock({ registryRoot: root, slotId: 'dev-1', tryOnly: true });
+  let cur = null;
+  for (const p of ['prepare-pending', 'create-pending', 'activation-pending', 'active']) {
+    const next = rec(p, { desiredReplicas: 2 });
+    compareAndWriteAgentWorker({ registryRoot: root, slotId: 'dev-1', slotLock: wl, expected: cur, next });
+    cur = next;
+  }
+  wl.release();
+  if (session) {
+    writeEnvironmentSession(environmentSessionRoot(root), {
+      slotId: 'dev-1', namespace: NS, checkoutPath: T6_CHECKOUT, gamePort: 13104, tiltPort: 13106,
+      pid: 40, processStartTicks: '100', forwardPid: 41, forwardStartTicks: '100', consumerId: 'c',
+      agentWorker: { binding: binding(), deploymentUid: DEP_UID, desiredReplicas: 2, generation: 1, memoryProfile: 'lean' },
+    });
+  }
+  const w = world();
+  w.observation.pods[0].metadata.name = 'agent-worker-x-b';
+  w.observation.pods[1].metadata.name = 'agent-worker-x-a';
+  const f = { root, base, obs: w.observation, spawns: [], children: [], releases: 0, real: null, events: [], w };
+  f.deps = {
+    checkout: T6_CHECKOUT,
+    observe: observe ?? (() => structuredClone(f.obs)),
+    resolveImageIds: () => [IMAGE_ID],
+    processDeps: { pidAlive: () => true, readStartTicks: () => '100' },
+    timeouts: { normalMs: 2000, proofMs: 2000, settleMs: 30, killGraceMs: 30, ...(timeouts ?? {}) },
+    acquireLock: (o) => {
+      const h = acquireSlotOperationLock(o);
+      f.real = h;
+      return { isHeld: () => h.isHeld(), release() { f.releases += 1; h.release(); } };
+    },
+    spawn: spawnImpl ?? ((cmd, args, opts) => {
+      const c = fakeChild();
+      f.spawns.push({ cmd, args, opts });
+      f.children.push(c);
+      f.events.push('spawn');
+      return c;
+    }),
+  };
+  f.cleanup = () => { f.real?.release(); rmSync(base, { recursive: true, force: true }); };
+  return f;
+}
+const run = (f, hooks = {}, input = {}) => withOwnedAgentExec({ registryRoot: f.root, slotId: 'dev-1', mode: 'normal', clientArgs: ['submit', U4], ...input }, hooks, f.deps);
+const OK_LINE = JSON.stringify({ classification: 'completed', workflowId: 'w' });
+const refusalId = (id) => (e) => e.id === id;
+
+test('T06 lock handle is held across the deferred child, close, final observation and finalize; released once after', async () => {
+  const f = execFixture();
+  try {
+    let finalizeSeen;
+    const pending = run(f, {
+      beforeSpawn: () => { f.events.push('before'); },
+      exchange: (child) => { f.events.push('exchange'); child.stdin.end('secret payload'); },
+      finalize: async (info) => { f.events.push('finalize'); finalizeSeen = info; await tick(20); f.events.push('finalized'); },
+    });
+    let settled = false;
+    pending.then(() => { settled = true; }, () => { settled = true; });
+    await tick(20);
+    assert.equal(f.spawns.length, 1);
+    assert.equal(settled, false);
+    assert.equal(f.real.isHeld(), true);
+    // attempted same-slot park/reconfiguration while pending refuses; sibling unaffected
+    assert.throws(() => acquireSlotOperationLock({ registryRoot: f.root, slotId: 'dev-1', tryOnly: true }), refusalId('slot-operation-busy'));
+    const sib = acquireSlotOperationLock({ registryRoot: f.root, slotId: 'dev-2', tryOnly: true });
+    sib.release();
+    assert.equal(f.releases, 0);
+    // child error event alone is not close
+    f.children[0].emit('error', new Error('boom'));
+    await tick(20);
+    assert.equal(f.real.isHeld(), true);
+    assert.equal(f.releases, 0);
+    f.children[0].finish(OK_LINE, 0);
+    await tick(10);
+    assert.equal(f.real.isHeld(), true, 'held while finalize is still pending');
+    const result = await pending;
+    assert.equal(f.releases, 1);
+    assert.equal(f.real.isHeld(), false);
+    assert.deepEqual(f.events, ['before', 'spawn', 'exchange', 'finalize', 'finalized']);
+    assert.equal(finalizeSeen.identity.podName, 'agent-worker-x-a');
+    assert.equal(finalizeSeen.finalIdentity.podUid, POD_UIDS[1]);
+    assert.equal(result.uncertain, true, 'child error event keeps the result uncertain');
+    // lock is acquirable again only after settlement
+    acquireSlotOperationLock({ registryRoot: f.root, slotId: 'dev-1', tryOnly: true }).release();
+  } finally { f.cleanup(); }
+});
+
+test('T06 success: fixed kubectl argv, scrubbed env, lexicographically first verified pod, no payload on argv', async () => {
+  const f = execFixture();
+  const saved = process.env.SECRET_TOKEN;
+  process.env.SECRET_TOKEN = 'hidden-credential';
+  try {
+    const p = run(f, { exchange: (c) => c.stdin.end('PAYLOAD-TEXT') });
+    await tick(20);
+    f.children[0].finish(OK_LINE, 0);
+    const r = await p;
+    assert.equal(r.uncertain, false);
+    assert.equal(r.classification.classification, 'completed');
+    const s = f.spawns[0];
+    assert.equal(s.cmd, 'kubectl');
+    assert.deepEqual(s.args, ['--context', 'kind-offscreen-dev', '-n', NS, 'exec', '-i', 'agent-worker-x-a', '-c', 'agent-worker', '--', 'node', '/app/apps/agent-worker/dist/client/main.js', 'submit', U4]);
+    assert.equal(s.opts.shell, false);
+    assert.equal(JSON.stringify(s.args).includes('PAYLOAD'), false);
+    assert.equal(Object.keys(s.opts.env).every((k) => ['PATH', 'HOME', 'KUBECONFIG'].includes(k)), true);
+    assert.equal(JSON.stringify(s.opts).includes('hidden-credential'), false);
+    assert.equal(s.args.includes('-t') || s.args.includes('-it') || s.args.includes('--tty'), false);
+    assert.equal(f.children[0].stdin.chunks.join(''), 'PAYLOAD-TEXT');
+    assert.equal(f.releases, 1);
+  } finally {
+    if (saved === undefined) delete process.env.SECRET_TOKEN; else process.env.SECRET_TOKEN = saved;
+    f.cleanup();
+  }
+});
+
+test('T06 failed exchange: terminates, awaits close, final observation and finalize run, released once', async () => {
+  const f = execFixture();
+  try {
+    let fin;
+    const p = run(f, { exchange: () => { throw new Error('transport callback failure'); }, finalize: (i) => { fin = i; } });
+    const r = await p;
+    assert.deepEqual(f.children[0].killed, ['SIGTERM']);
+    assert.ok(fin, 'finalize ran for the started attempt');
+    assert.equal(r.uncertain, true);
+    assert.equal(r.classification.classification, 'transport-uncertain');
+    assert.equal(f.releases, 1);
+  } finally { f.cleanup(); }
+});
+
+test('T06 failed spawn and beforeSpawn failure: failed spawn finalized; beforeSpawn failure means zero execs', async () => {
+  const f = execFixture({ spawnImpl: () => { throw new Error('ENOENT'); } });
+  try {
+    let fin = 0;
+    const r = await run(f, { finalize: () => { fin += 1; } });
+    assert.equal(r.uncertain, true);
+    assert.equal(r.classification.code, 'agent-exec-spawn-failed');
+    assert.equal(fin, 1);
+    assert.equal(f.releases, 1);
+  } finally { f.cleanup(); }
+  const g = execFixture();
+  try {
+    let fin = 0;
+    await assert.rejects(run(g, { beforeSpawn: () => { throw new Error('journal'); }, finalize: () => { fin += 1; } }), /journal/);
+    assert.equal(g.spawns.length, 0);
+    assert.equal(fin, 0);
+    assert.equal(g.releases, 1);
+    // a pod replaced while beforeSpawn ran also means zero execs
+    const h = execFixture();
+    try {
+      await assert.rejects(run(h, { beforeSpawn: () => { h.obs.pods[1].metadata.uid = '77777777-7777-4777-8777-777777777771'; } }));
+      assert.equal(h.spawns.length, 0);
+      assert.equal(h.releases, 1);
+    } finally { h.cleanup(); }
+  } finally { g.cleanup(); }
+});
+
+test('T06 timeout terminates and awaits close; an unsettled child never releases the lock', async () => {
+  const f = execFixture({ timeouts: { normalMs: 25 } });
+  try {
+    const p = run(f, {});
+    const r = await p;
+    assert.deepEqual(f.children[0].killed, ['SIGTERM']);
+    assert.equal(r.reasons.includes('timeout'), true);
+    assert.equal(r.uncertain, true);
+    assert.equal(f.releases, 1);
+  } finally { f.cleanup(); }
+  const stuck = execFixture({
+    timeouts: { normalMs: 15 },
+    spawnImpl: (cmd, args, opts) => { const c = fakeChild({ closeOnKill: false }); stuck.spawns.push({ cmd, args, opts }); stuck.children.push(c); return c; },
+  });
+  try {
+    await assert.rejects(run(stuck, {}), refusalId('agent-exec-unsettled'));
+    assert.deepEqual(stuck.children[0].killed, ['SIGTERM', 'SIGKILL']);
+    assert.equal(stuck.releases, 0);
+    assert.equal(stuck.real.isHeld(), true);
+  } finally { stuck.cleanup(); }
+});
+
+test('T06 identity lost or replaced after exec, unknown output, finalize failure are uncertainty, never success', async () => {
+  const replaced = execFixture();
+  try {
+    const p = run(replaced, {});
+    await tick(15);
+    replaced.obs.pods[1].metadata.uid = '77777777-7777-4777-8777-777777777772';
+    replaced.children[0].finish(OK_LINE, 0);
+    const r = await p;
+    assert.equal(r.finalIdentity, null);
+    assert.equal(r.uncertain, true);
+    assert.equal(r.classification.code, 'agent-exec-identity-lost');
+  } finally { replaced.cleanup(); }
+  for (const [out, code] of [['not json', 0], ['', 0], [OK_LINE, 1], [JSON.stringify({ classification: 'invented' }), 0], [`${OK_LINE}\n${OK_LINE}`, 0]]) {
+    const f = execFixture();
+    try {
+      const p = run(f, {});
+      await tick(15);
+      f.children[0].finish(out, code);
+      const r = await p;
+      assert.equal(r.classification.classification, 'unknown', out);
+      assert.equal(r.uncertain, true);
+    } finally { f.cleanup(); }
+  }
+  const g = execFixture();
+  try {
+    const p = run(g, { finalize: () => { throw new Error('journal write'); } });
+    await tick(15);
+    g.children[0].finish(OK_LINE, 0);
+    const r = await p;
+    assert.equal(r.uncertain, true);
+    assert.equal(r.classification.code, 'agent-exec-finalize-failed');
+    assert.equal(g.releases, 1);
+  } finally { g.cleanup(); }
+});
+
+test('T06 refusals before any exec: wrong lease, missing session, unready, stale, foreign pod, foreign checkout, busy lock', async () => {
+  const cases = {
+    'agent-exec-lease': (f) => { f.deps.processDeps = { pidAlive: () => true, readStartTicks: () => '999' }; },
+    'agent-exec-not-ready': (f) => { f.obs.pods[0].status.conditions = [{ type: 'Ready', status: 'False' }]; },
+    'agent-exec-not-ready#stale': (f) => { f.obs.deployment.spec.template.spec.containers[0].image = `offscreen-dev-workspace:agent-${'1'.repeat(64)}`; },
+    'agent-exec-not-ready#foreign': (f) => { f.obs.pods[1].metadata.ownerReferences = ownerRef('ReplicaSet', '88888888-8888-4888-8888-888888888888'); },
+    'agent-exec-not-ready#incompatible-generation': (f) => { f.deps.readSession = (root, slot) => ({ ...readEnvironmentSession(root, slot), agentWorker: { ...readEnvironmentSession(root, slot).agentWorker, generation: 9 } }); },
+    'foreign-checkout': (f) => { f.deps.checkout = '/canonical/checkout-2'; },
+  };
+  for (const [key, mutate] of Object.entries(cases)) {
+    const id = key.split('#')[0];
+    const f = execFixture();
+    try {
+      mutate(f);
+      await assert.rejects(run(f, { beforeSpawn: () => assert.fail('journal must not run') }), (e) => e.id === id || /session/.test(e.id), key);
+      assert.equal(f.spawns.length, 0, key);
+      assert.equal(f.releases, 1, key);
+    } finally { f.cleanup(); }
+  }
+  const noSession = execFixture({ session: false });
+  try {
+    await assert.rejects(run(noSession), refusalId('agent-exec-session'));
+    assert.equal(noSession.spawns.length, 0);
+  } finally { noSession.cleanup(); }
+  const noLease = execFixture({ lease: false });
+  try {
+    await assert.rejects(run(noLease), refusalId('agent-exec-lease'));
+    assert.equal(noLease.spawns.length, 0);
+  } finally { noLease.cleanup(); }
+  const busy = execFixture();
+  try {
+    const held = acquireSlotOperationLock({ registryRoot: busy.root, slotId: 'dev-1', tryOnly: true });
+    try {
+      await assert.rejects(run(busy), refusalId('slot-operation-busy'));
+      assert.equal(busy.spawns.length, 0);
+    } finally { held.release(); }
+  } finally { busy.cleanup(); }
+});
+
+test('T06 modes: normal accepts only validated 03 argv; proof accepts no argv and uses the fixed proof executable', async () => {
+  for (const bad of [undefined, [], ['submit'], ['submit', 'not-a-uuid'], ['submit', U4, 'extra'], ['get', U4], ['get', U4, 'free text'], ['sh', '-c', 'x'], ['submit', RUN.replace('4aaa', '1aaa')]]) {
+    assert.throws(() => validateClientArgs(bad), refusalId('agent-exec-args'), JSON.stringify(bad));
+  }
+  assert.deepEqual(validateClientArgs(['get', U4, RUN]), ['get', U4, RUN]);
+  const f = execFixture();
+  try {
+    await assert.rejects(run(f, {}, { mode: 'proof', clientArgs: ['submit', U4] }), refusalId('agent-exec-args'));
+    await assert.rejects(run(f, {}, { mode: 'shell' }), refusalId('agent-exec-mode'));
+    await assert.rejects(run(f, {}, { clientArgs: ['rm', '-rf'] }), refusalId('agent-exec-args'));
+    assert.equal(f.spawns.length, 0);
+    const p = run(f, { exchange: (c) => c.stdin.end() }, { mode: 'proof', clientArgs: undefined });
+    await tick(20);
+    f.children[0].finish(OK_LINE, 0);
+    await p;
+    assert.deepEqual(f.spawns[0].args.slice(-3), ['--', 'node', '/app/apps/agent-worker/dist/client/proof.js']);
+    assert.equal(f.spawns[0].args.includes('-t'), false);
+  } finally { f.cleanup(); }
+  assert.equal(buildAgentExecArgs({ namespace: NS, podName: 'p' }, 'proof', []).join(' '), `--context kind-offscreen-dev -n ${NS} exec -i p -c agent-worker -- node /app/apps/agent-worker/dist/client/proof.js`);
+});
+
+test('T06 proof mode timeout is 90s plus bounded settlement by default', async () => {
+  const mod = await import('../src/application/dev-agent-client.mjs');
+  assert.equal(mod.NORMAL_TIMEOUT_MS, 50_000);
+  assert.equal(mod.PROOF_TIMEOUT_MS, 90_000);
+  assert.ok(mod.SETTLE_MS > 0 && mod.SETTLE_MS <= 30_000);
+});
+
+test('T06 operator command: bounded stdin, identity receipt before exec, no raw payload retained, one JSON line', async () => {
+  const f = execFixture();
+  try {
+    const receipt = join(environmentSessionRoot(f.root), 'agent-worker-receipts', 'dev-1.jsonl');
+    let receiptBeforeSpawn = null;
+    f.deps.spawn = (cmd, args, opts) => {
+      receiptBeforeSpawn = fsx.existsSync(receipt) ? fsx.readFileSync(receipt, 'utf8') : null;
+      const c = fakeChild();
+      f.spawns.push({ cmd, args, opts });
+      f.children.push(c);
+      return c;
+    };
+    const lines = [];
+    async function* stdin() { yield Buffer.from('the private mission text'); }
+    const pending = runDevAgentCommandCli(
+      { command: 'agent-submit', instance: 'dev-1', agentArgs: { uuid: U4, runUuid: null } },
+      { registryRoot: f.root, checkout: T6_CHECKOUT, stdin: stdin(), log: (l) => lines.push(l), deps: f.deps },
+    );
+    await tick(40);
+    assert.match(receiptBeforeSpawn ?? '', /"phase":"intent"/);
+    assert.equal(f.children[0].stdin.chunks.join(''), 'the private mission text');
+    f.children[0].finish(OK_LINE, 0);
+    assert.equal(await pending, 0);
+    assert.deepEqual(lines, [OK_LINE]);
+    const text = fsx.readFileSync(receipt, 'utf8');
+    assert.equal(text.includes('private mission text'), false);
+    assert.equal(text.includes(U4), true);
+    assert.equal(text.split('\n').filter(Boolean).length, 2);
+    assert.equal(fsx.statSync(receipt).mode & 0o777, 0o600);
+    assert.equal(f.releases, 1);
+    // get: no stdin, run uuid forwarded, nonzero for an unknown classification
+    const g = [];
+    const p2 = runDevAgentCommandCli(
+      { command: 'agent-get', instance: 'dev-1', agentArgs: { uuid: U4, runUuid: RUN } },
+      { registryRoot: f.root, checkout: T6_CHECKOUT, log: (l) => g.push(l), deps: f.deps },
+    );
+    await tick(40);
+    assert.deepEqual(f.spawns[1].args.slice(-3), ['get', U4, RUN]);
+    f.children[1].finish('garbage', 0);
+    assert.equal(await p2, 1);
+    assert.match(g[0], /"classification":"unknown"/);
+  } finally { f.cleanup(); }
+});
+
+test('T06 oversized or invalid stdin refuses before any lock or exec; empty submit refused', async () => {
+  async function* big() { yield Buffer.alloc(16 * 1024 + 1, 97); }
+  await assert.rejects(readBoundedStdin(big()), refusalId('agent-stdin-too-large'));
+  async function* units() { yield 'x'.repeat(4097); }
+  await assert.rejects(readBoundedStdin(units()), refusalId('agent-stdin-too-large'));
+  async function* bad() { yield Buffer.from([0xff, 0xfe]); }
+  await assert.rejects(readBoundedStdin(bad()), refusalId('agent-stdin-invalid'));
+  async function* none() { }
+  const f = execFixture();
+  try {
+    await assert.rejects(
+      runDevAgentCommandCli({ command: 'agent-submit', instance: 'dev-1', agentArgs: { uuid: U4, runUuid: null } }, { registryRoot: f.root, checkout: T6_CHECKOUT, stdin: none(), deps: f.deps }),
+      refusalId('agent-stdin-invalid'),
+    );
+    assert.equal(f.spawns.length, 0);
+    assert.equal(f.releases, 0, 'no lock was ever taken');
+  } finally { f.cleanup(); }
+});

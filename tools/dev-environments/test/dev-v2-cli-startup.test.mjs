@@ -554,10 +554,7 @@ test('agent subcommands parse exact UUID args and require --instance', () => {
   bad(['agent-get', '--instance', 'dev-1', U1, U2, U1]);
   bad(['agent-get', '--instance', 'dev-1', U1, '--agent-worker']);
   bad(['status', U1]);
-  assert.throws(
-    () => runDevAgentCommandCli(ok),
-    (error) => error.id === 'agent-command-not-implemented' && /T06/.test(error.message),
-  );
+  assert.equal(typeof runDevAgentCommandCli, 'function');
 });
 
 test('selection refuses opt-in on v1, non-up commands and forwards inert value', () => {
