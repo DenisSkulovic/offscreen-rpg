@@ -26,6 +26,8 @@ PWR-E4-07 source construction (five staged staff, privacy and trust drafts, exac
 
 PWR-E4-08 source construction (five staged observability drafts, exact heading sequences) is a Change-level source gate. Joint semantic, graph and reader-journey acceptance for those articles stays with PWR-E4-11 and is not passed.
 
+PWR-E4-09 source construction (chamber-and-fixtures and experiment-protocol drafts, exact heading sequences, C01–C16 selected acceptance kept distinct from observed CH source and from scripted, connected and paid-provider evidence) is a Change-level source gate. Joint semantic, graph and reader-journey acceptance for those articles stays with PWR-E4-11 and is not passed.
+
 ## Joint semantic acceptance
 
 For each case record actual owner/heading, substantive answer, exact source/evidence scope, disposition and the wrong answer that must be rejected. A correct link to the wrong authority is a failure. Require both authoring source postconditions and joint acceptance of the exact integrated revision.
