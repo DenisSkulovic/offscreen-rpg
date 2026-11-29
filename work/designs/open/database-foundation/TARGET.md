@@ -23,7 +23,7 @@ Retain PostgreSQL, node-postgres and Drizzle and the existing domain-neutral DB 
 
 ## Permissions, capacity and process lifecycle (selected candidate, evidence-gated)
 
-[Platform boundary](PLATFORM.md) owns the candidate. Retain database/owner `lab` as migration authority and add distinct CNPG-managed `lab_runtime` login, separate migration/runtime projections, effective DML-only ACL verification and no Temporal access. Ordinary separated install refuses legacy/unknown identity. Occupied conversion is a separately authorized maintenance cutover with quiescence, exact custody, old credential invalidation and preserved data; never automatic. Select initial application pool envelope 6 (three SQL processes x2) with single replica and no SQL rollout overlap. Require finite full server/Temporal/auxiliary capacity accounting before admission; no unapproved server or Temporal change. Targeted API/Authority/relay cleanup repairs preserve the existing runtime seams. DBF-H03 remains evidence-gated; verify pinned CNPG credential rotation and actual release capacity before platform readiness, independently of unrelated source construction.
+[Platform boundary](PLATFORM.md) owns the remaining credential candidate: separate migration and runtime authority, effective ACL isolation, exact custody and safe occupied conversion. This remains evidence-gated and requires independent review. The owner selected 100 PostgreSQL connections in both environments, unchanged workload pools and post-integration performance tuning. Runtime lifecycle repairs are already implemented; no credential transition is claimed or authorized by staged integration.
 
 ## Qualification and acceptance
 

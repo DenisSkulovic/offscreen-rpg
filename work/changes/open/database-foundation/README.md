@@ -28,6 +28,19 @@ Source joined at `ca70eeb6fc3062efbea6f7a55b84cb26ed020d94`; eight declaration c
 
 **Subsequent gates, not part of the original runtime commission:** G1 technical PASS is recorded in the [migration recovery receipt](../../../designs/open/database-foundation/MIGRATIONS.md#g1-qualification-receipt-2026-11-29); G2 native release-role/capacity facts and independently reviewed occupied transition; VER04/DB10 actual SQL transaction, migration, telemetry and recovery evidence. Preserve all outstanding scenario IDs and real wire-level DB-R04; synthetic acknowledgement loss is not wire-level proof. The component integration test additions in 01 passed the separately authorized disposable SQL proof below. Wider catalogue obligations remain with VER04; do not infer a catalogue scenario PASS from this component result. No live test authorization implied by planning. Existing release continues under current authority; no new credential or pool cap applied.
 
-**Capacity correction for G2:** `apps/api/src/modules/stories/story-update-hub.ts` creates a dedicated `pg.Client` outside the pool. Proposed 3 x 2 pool max is six, plus at least one LISTEN session = seven before Temporal, monitoring, migration, operators, reserved slots and headroom. Existing proposed runtime role cap 6 in PLATFORM.md is therefore not admissible as written. G2 must also account for reconnect overlap/failed-close uncertainty and dev slot ceilings; resolve the exact cap from pinned facts, not guess. No platform changes in 01–04. The affected PLATFORM.md candidate now records this correction; G2 must resolve the cap before promotion.
+**Capacity baseline:** both dev and release select 100 connections. Application and Temporal pool settings remain unchanged. Dedicated API LISTEN sessions and reconnect/rollout overlap remain inputs to future credential admission and performance measurement. No runtime role cap has been selected.
 
 **Permanent documentation (historical planning delta):** this planning patch clarifies the existing canonical runtime contract: acknowledged COMMIT settlement wins a late deadline, pre-COMMIT errors always clean up their own active transaction, composition roots own acquired resource cleanup, and API LISTEN is outside pool totals. These are selected target guarantees, not realization claims; review before commission. The bounded realization update is recorded in the canonical database owner; broader joint proof remains outstanding. Preserve E2 edits and all other canonical sections; no broad wiki rewrite. Record source versus native status honestly. All four Changes use the existing normative guarantees, not a new platform policy. Coordinate this small documentation delta with the concurrent E2/wikirefoundation custodian rather than copying the dossier or blocking independent code planning. The new clean-slate Worker Runtime design is independent of 04, which only fixes the existing legacy relay; reconcile the actual owner if that legacy process is replaced before dispatch. Remaining general raw-client request drainage, OS termination, real network faults, and capacity/permissions remain bounded limitations, not claimed here.
+
+## Staged integration qualification (2026-11-29)
+
+- Reconciled source: `71e1b0226362bf38f8c0cfd62a33725ee5c2ffa6`.
+- Incoming main: `812fa7304f4dc752efd3d7234a69787f89164a6e`.
+- PostgreSQL platform: 135/135 PASS.
+- Dev SQL tenant executor: 70/70 PASS.
+- Rolling schema guard: PASS; 18/18 cached dependency builds.
+- Five documentation conflicts reconciled; no source conflicts.
+- Scope: DBF-E1-01–04, G1 recovery and the 100-connection baseline.
+- Remaining: G2 credential authority, occupied maintenance,
+  VER04 residual correctness proofs and performance qualification.
+- No live infrastructure mutation or full E1 acceptance.
