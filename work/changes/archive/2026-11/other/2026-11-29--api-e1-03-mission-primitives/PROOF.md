@@ -1,6 +1,6 @@
 # API-E1-03 | assigned proof boundary
 
-**Standing:** NOT RUN; no implementation or live commission.
+**Standing:** Source gate PASS. Shared tests 9/9 and Worker client.test.mjs 16/16 offline; tsc clean for both packages. Consolidated build/bundle/behavior proof owned by 08/17/18.
 
 Source gate: removed duplicate semantic implementation; old public/internal imports preserved. 08 proves existing CLI/profile/proof/bundle tests and new primitive cases; 18 native replay on changed bundle.
 
