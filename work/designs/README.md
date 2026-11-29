@@ -14,7 +14,7 @@ Active investigations belong in `open/`; deferred worthwhile investigations belo
 
 ## Wiki refoundation checkpoint
 
-E1, E2 and E3 are accepted and integrated. [E4 Technical knowledge](open/technical-knowledge-refoundation/README.md) is open by owner selection, with a candidate editorial design awaiting independent review and ratification. [E5 Whole-wiki integration](backlog/whole-wiki-integration/README.md) remains deferred until E4 acceptance and owner selection. No implementation commission.
+E1, E2 and E3 are accepted and integrated. [E4 Technical knowledge](open/technical-knowledge-refoundation/README.md) is open by owner selection, with an independently defended editorial design awaiting owner ratification. [E5 Whole-wiki integration](backlog/whole-wiki-integration/README.md) remains deferred until E4 acceptance and owner selection. No implementation commission.
 
 ## Open dossier inventory (pre-triage)
 
@@ -23,7 +23,7 @@ Existing classifications below are historical starting points, not fresh disposi
 | Item | Status |
 | --- | --- |
 | [Next.js Foundation](open/nextjs-foundation/README.md) | OPEN, E1 exploration initiated 2026-11-29; owner + designer. Baseline `908d10d03255673bcbbf6dae6f868db8db060f10`. Next decision: host and ingress/runtime binding after source closure and installed-pin probe; review 2026-11-29. No promotion or implementation commission. |
-| [Technical knowledge refoundation E4](open/technical-knowledge-refoundation/README.md) | OPEN, owner-selected 2026-11-29; candidate editorial design at baseline `191028caebb021807ebcbdc05e802df94fcc2070`. Next: independent review and owner ratification; no promotion or implementation commission. |
+| [Technical knowledge refoundation E4](open/technical-knowledge-refoundation/README.md) | OPEN, owner-selected 2026-11-29; [DEFENDED, review 01](open/technical-knowledge-refoundation/committee/pass-01.md) at `7bd3326f862c211745a5853efc1ff7bd1ae1ad96`; zero blocking findings. Next: owner ratification and source-grounded Change planning; no promotion or implementation commission. |
 | [Agent engineering harness](open/agent-engineering-harness/README.md) | OPEN, E1 exploration initiated 2026-11-29. Owner + designer; inventory baseline `de6417da7a035f06bd18c9da35e368b1e84567a1`. Next decision: select operating architecture and ownership boundaries after semantic and loading-route audit; review 2026-11-29. No promotion or implementation commission. |
 | [API Foundation](open/api-foundation/README.md) | E1 open investigation; [architecture candidate](open/api-foundation/ARCHITECTURE.md) proposes isolated operator-only Nest composition and exact HTTP/Temporal contract. Next review 2026-11-29: installed-pin evidence and joined Worker/deployment custody map before defense. No architecture acceptance, implementation or live commission. |
 | [Worker Runtime](open/worker-runtime/README.md) | E1 DEFENDED at `b594e5f9028f94f40783b1957b0a982eb388de68`; owner-ratified 2026-11-29, [selected contract](../../docs/technical/platform/agent-worker.md), [WR-E1-01–06](../changes/open/worker-runtime/README.md) READY (dependency-gated), review 02; H01–H04 closed. Native qualification NOT RUN; no implementation or live commission. |
