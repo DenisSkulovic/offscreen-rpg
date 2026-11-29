@@ -111,6 +111,7 @@ if [[ "$agent_mode" == true ]]; then
   # label check, publish and Kind distribution. No alias, no overwrite.
   unset OFFSCREEN_IMAGE_FINGERPRINT OFFSCREEN_IMAGE_REF_FILE
   mkdir -p "${TMPDIR:-/tmp}/offscreen-dev-image-locks"
+  agent_fp_started="$(startup_timing_begin)"
   exec 8>"${TMPDIR:-/tmp}/offscreen-dev-image-locks/.recompute.lock"
   flock 8
   agent_fingerprint="$(computeAgentImageFingerprint)"
@@ -119,24 +120,52 @@ if [[ "$agent_mode" == true ]]; then
     echo "refusing agent artifact: unproven fingerprint" >&2
     exit 1
   fi
+  startup_timing_end agent-fingerprint images "" "$agent_fp_started"
   exec 9>"${TMPDIR:-/tmp}/offscreen-dev-image-locks/${agent_fingerprint}.lock"
+  agent_lock_started="$(startup_timing_begin)"
   flock 9
+  startup_timing_end agent-image-lock-wait images "" "$agent_lock_started"
   if [[ "$(computeAgentImageFingerprint)" != "$agent_fingerprint" ]]; then
     echo "refusing agent artifact: recomputed context differs (retry)" >&2
     exit 1
   fi
   ensureAgentArtifact "$agent_fingerprint"
-  node "$repo/infra/images/distribution/kind-image-loader.mjs" agent-artifact "$DEV_AGENT_REF" "$agent_fingerprint" "$DEV_AGENT_DIGEST"
+  # Distribution output is held until the source is proven unchanged.
+  agent_status=0
+  agent_dist_started="$(startup_timing_begin)"
+  agent_output="$(node "$repo/infra/images/distribution/kind-image-loader.mjs" agent-artifact "$DEV_AGENT_REF" "$agent_fingerprint" "$DEV_AGENT_DIGEST")" || agent_status=$?
+  if [[ "$agent_status" != 0 ]]; then
+    if [[ -n "$agent_output" ]]; then printf '%s\n' "$agent_output"; fi
+    exit "$agent_status"
+  fi
+  # Elapsed covers the whole loader call, including its receipt verification.
+  startup_timing_end agent-artifact-distribution images "" "$agent_dist_started"
+  if [[ "$(computeAgentImageFingerprint)" != "$agent_fingerprint" ]]; then
+    echo "refusing agent artifact: source changed during distribution (retry)" >&2
+    exit 1
+  fi
+  if [[ -n "$agent_output" ]]; then printf '%s\n' "$agent_output"; fi
   exit 0
 fi
 image_progress "checking fingerprint and waiting for image lock"
-mkdir -p "${TMPDIR:-/tmp}/offscreen-dev-image-locks"
 fingerprint_hint="${OFFSCREEN_IMAGE_FINGERPRINT:-}"
+# A malformed hint must be refused before any lock path is derived or opened.
+if [[ -n "$fingerprint_hint" && ! "$fingerprint_hint" =~ ^[a-f0-9]{64}$ ]]; then
+  echo "refusing malformed fingerprint hint" >&2
+  exit 1
+fi
+mkdir -p "${TMPDIR:-/tmp}/offscreen-dev-image-locks"
 fingerprint_started="$(startup_timing_begin)"
+# Factory lock identity is the canonical union tag suffix (16 hex), so every
+# invocation that could publish one tag serializes; the full label still
+# decides hit or refusal. Held through publication, distribution and receipts.
 if [[ -n "$fingerprint_hint" ]]; then
-  lock="${TMPDIR:-/tmp}/offscreen-dev-image-locks/${fingerprint_hint}.lock"
+  lock="${TMPDIR:-/tmp}/offscreen-dev-image-locks/union-${fingerprint_hint:0:16}.lock"
   exec 9>"$lock"
+  lock_wait_started="$(startup_timing_begin)"
   flock 9
+  startup_timing_end image-lock-wait images "" "$lock_wait_started"
+  fingerprint_started="$(startup_timing_begin)"
   fingerprint="$(computeDevImageFingerprint)"
   if [[ "$fingerprint" != "$fingerprint_hint" ]]; then
     echo "refusing stale fingerprint hint: recomputed context differs (retry)" >&2
@@ -149,12 +178,26 @@ else
   flock 8
   fingerprint="$(computeDevImageFingerprint)"
   flock -u 8
+  if [[ ! "$fingerprint" =~ ^[a-f0-9]{64}$ ]]; then
+    echo "refusing dev image: unproven fingerprint" >&2
+    exit 1
+  fi
   fingerprint_cache="miss"
-  lock="${TMPDIR:-/tmp}/offscreen-dev-image-locks/${fingerprint}.lock"
+  lock="${TMPDIR:-/tmp}/offscreen-dev-image-locks/union-${fingerprint:0:16}.lock"
   exec 9>"$lock"
+  startup_timing_end fingerprint images "$fingerprint_cache" "$fingerprint_started"
+  lock_wait_started="$(startup_timing_begin)"
   flock 9
+  startup_timing_end image-lock-wait images "" "$lock_wait_started"
+  # The source may have changed while waiting for the lock.
+  if [[ "$(computeDevImageFingerprint)" != "$fingerprint" ]]; then
+    echo "refusing dev image: recomputed context differs (retry)" >&2
+    exit 1
+  fi
 fi
-startup_timing_end fingerprint images "$fingerprint_cache" "$fingerprint_started"
+if [[ -n "$fingerprint_hint" ]]; then
+  startup_timing_end fingerprint images "$fingerprint_cache" "$fingerprint_started"
+fi
 image_progress "fingerprint verified; checking Docker artifact"
 ensureDevArtifact "$fingerprint"
 canonical="$DEV_CANONICAL_REF"
@@ -163,7 +206,18 @@ builds="$DEV_ARTIFACT_BUILDS"
 image_progress "artifact ready; builds=$builds; checking node images and aliases"
 # Exact immutable target equality proves every alias in one inventory per node.
 # Any missing/stale/unreadable identity uses the existing full reconciliation.
-if [[ "$builds" == 0 ]] && node "$repo/infra/images/development/verify-warm-aliases.mjs" "$slot" "$role" "$canonical" "$digest"; then
+warm_hit=false
+if [[ "$builds" == 0 ]]; then
+  warm_started="$(startup_timing_begin)"
+  if node "$repo/infra/images/development/verify-warm-aliases.mjs" "$slot" "$role" "$canonical" "$digest"; then
+    warm_hit=true
+  else
+    startup_timing_end warm-alias-verification images miss "$warm_started"
+  fi
+fi
+if [[ "$warm_hit" == true ]]; then
+  assertUnionSourceFresh "$fingerprint"
+  startup_timing_end warm-alias-verification images hit "$warm_started"
   if [[ -n "${OFFSCREEN_IMAGE_REF_FILE:-}" ]]; then
     write_image_ref_receipt "$OFFSCREEN_IMAGE_REF_FILE" "$canonical"
   fi
@@ -184,6 +238,7 @@ alias_started="$(startup_timing_begin)"
 node "$repo/infra/images/development/verify-warm-aliases.mjs" --reconcile "$slot" "$role" "$canonical" "$digest"
 startup_timing_end alias-reconciliation images "" "$alias_started"
 image_progress "all requested aliases verified"
+assertUnionSourceFresh "$fingerprint"
 if [[ -n "${OFFSCREEN_IMAGE_REF_FILE:-}" ]]; then
   write_image_ref_receipt "$OFFSCREEN_IMAGE_REF_FILE" "$canonical"
 fi
