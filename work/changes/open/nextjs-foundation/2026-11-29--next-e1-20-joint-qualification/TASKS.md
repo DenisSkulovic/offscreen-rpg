@@ -1,0 +1,57 @@
+# NEXT-E1-20 | task queue
+
+Base `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; check actual Change branch and predecessor receipts at dispatch. Proposed; selected task none. PLANNER-BLOCKED until P1/P2 exact fixture and native proof command reconciliation; acceptance dependency-gated. Shared path custody: acceptance lead/owner; no live task dispatched without explicit permission. Dispatch serial T01 → T02 → T03. No concurrent child builds or tests in one checkout.
+
+## T01 | Native guarded API/browser fixture | PLANNER-BLOCKED
+
+DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, 01–19 joined; P1/P2 closed; explicit owner live/disposable permission only for named gate.
+
+May write: tools/api-integration/test/web-e1-qualification.integration.ts; scripts/repo-tools/focused-integration.mjs. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
+
+Read: existing app-integration.ts; private-route-evidence.integration.ts; admin-control-ssr.integration.ts; ../JOINT-PROOF.md API/browser gates.
+
+Algorithm: Add named web-e1 provider-free suite using existing disposable fixture and explicit synthetic two-player, same-user relogin, staff reentry/epoch and old/new browser owners. Deterministic held request/digest/effect counter and actual marker/cookie tests. Add exact focus route; keep reset guard, no execution in construction.
+
+Test: Compile fixture only: pnpm --filter @offscreen/api-integration build (no fixture invocation)
+
+Negative: Missing DB permission or wrong database path refuses; stale owner zero effects; old API no downgrade
+
+Stop: Unexpected contract or unlisted affected caller; preserve baseline and return exact evidence to planner
+
+Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
+
+## T02 | Artifact and owned edge proof fixture | PLANNER-BLOCKED
+
+DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, T01 source postcondition.
+
+May write: infra/environments/release/web-e1-qualification.mjs; infra/environments/release/web-e1-qualification.test.mjs. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
+
+Read: 18/19 observation/transition contracts; ../JOINT-PROOF.md artifact/edge gates; existing native probe evidence.
+
+Algorithm: Construct explicit operator invocation, inject read-only probes and planned selected warm/cold transition with exact ownership, native direct-vs-edge marker and adversarial fallback controls; bind artifact full digest/config/runtime, record clean rollback/refusal. Require explicit context and permission, no arbitrary target or automatic activation. P2 and owner environment settle exact invocation before readiness.
+
+Test: node --test infra/environments/release/web-e1-qualification.test.mjs (pure injected fixtures only)
+
+Negative: Wrong context, missing explicit authorization, unavailable restore or marker cannot switch web
+
+Stop: Unexpected contract or unlisted affected caller; preserve baseline and return exact evidence to planner
+
+Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
+
+## T03 | Verify joined source proof routes | PLANNER-BLOCKED
+
+DEPTH=PATCH · TEST. Requires: accepted packet, actual commission, T02 source postcondition.
+
+May write: work/changes/open/nextjs-foundation/2026-11-29--next-e1-20-joint-qualification/PROOF.md. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
+
+Read: 01–19 actual receipts; ../JOINT-PROOF.md; actual fixture files.
+
+Algorithm: Record exact joined SHA, tests executed and NOT RUN boundaries, check no unguarded direct private browser path and no missing task receipt. Do not execute heavy proof; owner ChatGPT acceptance later.
+
+Test: git diff --check and exact assigned pure tests already in prior receipts
+
+Negative: Any missing safety fixture or compile failure blocks affected acceptance
+
+Stop: Unexpected contract or unlisted affected caller; preserve baseline and return exact evidence to planner
+
+Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.

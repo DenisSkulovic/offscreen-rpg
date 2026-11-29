@@ -1,5 +1,7 @@
 # Server-only Nest readers | source map
 
+**E1 selected target, not current implementation:** [client architecture](../../../../docs/technical/client/architecture.md) and [identity](../../../../docs/technical/platform/identities-and-access.md). Use explicit runtime binding, guarded v1 bootstrap/read, request-scoped owner and 5s composed deadline; existing map below describes legacy source until realized. Sign-in currently catches broadly around Next redirect; keep control-flow exceptions outside catch and preserve safe-entry/terminal return allowlists when touched. Do not extend allowed destinations. The synthetic native specimen is narrow; actual browser/RSC, API and complete artifact canary proof remains NOT RUN.
+
 **First look:** Private SSR talks to Nest through this folder only. Browser helpers stay in [`../lib/`](../lib/README.md). Importing these modules into a Client Component must fail (`server-only`).
 **Start:** [`viewer.ts`](viewer.ts) → [`nest-reader.ts`](nest-reader.ts) → one authenticated page under [`../../app/(authenticated)/`](../../app/(authenticated)/).
 **Source basis:** W02, 2026-11-12.
