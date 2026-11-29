@@ -291,7 +291,7 @@ Preflight at `54f1c6594dd93aeb2b77a7f76395c91f42e56d3c`:
 occurrences, 20 moved rows and five unchanged typed rows.
 No owner drift, unmapped heading or unresolved destination.
 The four missing-owner guard errors are corrected in the
-authoring packets; refreshed clean preflight remains required.
+authoring packets; refreshed clean preflight passed at `27e6a4cb2531b1725dd6e54039c2c8f5699fbdf8`.
 
 Beyond the thirteen authored articles and two authorized
 retirements, 05 owns these exact external paths:

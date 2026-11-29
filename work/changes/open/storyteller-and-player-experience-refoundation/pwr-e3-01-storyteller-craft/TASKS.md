@@ -1,6 +1,6 @@
 # PWR-E3-01 | task queue
 
-Proposed cards, no selected task. Base `e312d64f2e1cd7d1ebdb8986296e7cd8d406c959`; actual target verified before execution. All 3 cards independent; shared lock for coordinator join/catalog only. Read frozen sources at base and approved branch-only promotion where relevant.
+READY (dependency-gated); no selected task. Base `e312d64f2e1cd7d1ebdb8986296e7cd8d406c959`; actual target verified before execution. All 3 cards independent; shared lock for coordinator join/catalog only. Read frozen sources at base and approved branch-only promotion where relevant.
 
 ## T01 | README
 

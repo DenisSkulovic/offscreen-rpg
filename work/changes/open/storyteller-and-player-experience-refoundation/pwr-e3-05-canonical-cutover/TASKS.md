@@ -1,6 +1,6 @@
 # PWR-E3-05 | task queue
 
-Proposed, selected task none. Base `e312d64f2e1cd7d1ebdb8986296e7cd8d406c959`; verify actual Design tip and latest main. One exclusive custodian. T01 → T02 → T03 → T04. No live/provider operations.
+READY (dependency-gated); no selected task. Base `e312d64f2e1cd7d1ebdb8986296e7cd8d406c959`; verify actual Design tip and latest main. One exclusive custodian. T01 → T02 → T03 → T04. No live/provider operations.
 
 ## T01 | Verify populated stage and compose canonical slice
 

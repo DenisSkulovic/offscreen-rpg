@@ -1,6 +1,6 @@
 # PWR-E3-01 | Storyteller Craft
 
-**State:** Proposed; X1–X3 ratified, preflight and independent readiness pending. **Kind:** documentation. **Source baseline:** `e312d64f2e1cd7d1ebdb8986296e7cd8d406c959`. **Target:** `implementation/storyteller-and-player-experience-refoundation` only. No commission. [Group](../README.md) · [tasks](TASKS.md) · [source map](SOURCE-MAP.md) · [proof](PROOF.md).
+**State:** READY (dependency-gated); [independent verdict 01](../READINESS-REVIEW-01.md); no commission. **Kind:** documentation. **Source baseline:** `e312d64f2e1cd7d1ebdb8986296e7cd8d406c959`. **Target:** `implementation/storyteller-and-player-experience-refoundation` only. No commission. [Group](../README.md) · [tasks](TASKS.md) · [source map](SOURCE-MAP.md) · [proof](PROOF.md).
 
 One coherent outcome: 3 complete freshly composed, noncanonical articles in exclusive paths below. No copyedit pass, no canonical or sibling draft changes, no custody README edits, no source/config/test/schema changes or paid/live operations. Retain exact source claims and frozen heading IDs, selected vs illustrative vs demonstrated distinctions. Construction proof assigned here, joint proof transferred to 05. No independent product decisions.
 

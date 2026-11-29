@@ -1,6 +1,6 @@
 # PWR-E3-05 | Canonical cutover and joint acceptance
 
-**State:** Proposed; preflight and independent readiness pending; no commission. **Kind:** documentation. **Baseline:** `e312d64f2e1cd7d1ebdb8986296e7cd8d406c959`. **Target:** `implementation/storyteller-and-player-experience-refoundation`. [Group](../README.md) · [tasks](TASKS.md) · [source map](SOURCE-MAP.md) · [proof](PROOF.md).
+**State:** READY (dependency-gated); [independent verdict 01](../READINESS-REVIEW-01.md); no commission. **Kind:** documentation. **Baseline:** `e312d64f2e1cd7d1ebdb8986296e7cd8d406c959`. **Target:** `implementation/storyteller-and-player-experience-refoundation`. [Group](../README.md) · [tasks](TASKS.md) · [source map](SOURCE-MAP.md) · [proof](PROOF.md).
 
 One coherent outcome: ten replacements, three additions, two exact superseded product retirements; reconcile actual active routes and history/evidence; retire exactly fourteen temporary files after populated isolation. No executable change, other wiki debt repair, provider, cluster or live operation. 05 exclusive cutover and custody owner. Negative: loss of a unique reader right, POC promoted to universal architecture or foreign stage content removed.
 
@@ -20,8 +20,8 @@ One coherent outcome: ten replacements, three additions, two exact superseded pr
 | CREATE | `docs/product/storyteller/README.md` | New article | Distinct creative owner or reader route; no competing contract. |
 | CREATE | `docs/product/storyteller/library-and-workbench.md` | New article | Distinct creative owner or reader route; no competing contract. |
 | CREATE | `docs/product/experience/README.md` | New article | Distinct creative owner or reader route; no competing contract. |
-| RETIRE | `docs/product/experience/principles.md` | `docs/product/experience/principles.md#experience-principles--player-facing-non-negotiables` -> retired | Retirement does not ratify historical content. Preserve all actual rights at successors and exact historical provenance per shared map; X1 supersedes only permanent book requirement. |
-| RETIRE | `docs/product/experience/living-book-poc.md` | `docs/product/experience/living-book-poc.md#living-book--selected-player-experience-for-the-first-poc` -> retired | Retirement does not ratify historical content. Preserve all actual rights at successors and exact historical provenance per shared map; X1 supersedes only permanent book requirement. |
+| RETIRE | `docs/product/experience/principles.md` | `docs/product/experience/principles.md#experience-principles--player-facing-non-negotiables` -> retired | Historical content is not ratified by retirement. Preserve all actual rights at successors and exact historical provenance per shared map; X1 supersedes only permanent book requirement. |
+| RETIRE | `docs/product/experience/living-book-poc.md` | `docs/product/experience/living-book-poc.md#living-book--selected-player-experience-for-the-first-poc` -> retired | Historical content is not ratified by retirement. Preserve all actual rights at successors and exact historical provenance per shared map; X1 supersedes only permanent book requirement. |
 
 ## Acceptance and closure
 
