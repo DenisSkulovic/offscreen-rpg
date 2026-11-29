@@ -2,8 +2,8 @@ import {
   resolutionOperationReceiptSchema,
   type ResolutionOperationReceipt,
 } from '@offscreen/story-interface/stories';
-
-const requestTimeoutMs = 10000;
+import { webFetch } from './web-transport';
+import { assertCurrentOwner, type OwnerCapture } from './web-owner';
 
 export type ResolutionReceiptRead =
   | { kind: 'ok'; receipt: ResolutionOperationReceipt }
@@ -12,19 +12,15 @@ export type ResolutionReceiptRead =
   | { kind: 'transient'; status: number };
 
 export async function readResolutionReceipt(
+  capture: OwnerCapture,
   storyId: string,
   operationId: string,
   signal?: AbortSignal,
 ): Promise<ResolutionReceiptRead> {
-  const response = await fetch(
-    `/api/stories/${storyId}/resolutions/${operationId}/receipt`,
-    {
-      cache: 'no-store',
-      signal:
-        signal === undefined
-          ? AbortSignal.timeout(requestTimeoutMs)
-          : AbortSignal.any([signal, AbortSignal.timeout(requestTimeoutMs)]),
-    },
+  const response = await webFetch(
+    capture,
+    `/stories/${storyId}/resolutions/${operationId}/receipt`,
+    signal === undefined ? {} : { signal },
   );
   if (response.status === 404) {
     return { kind: 'not_found' };
@@ -35,8 +31,7 @@ export async function readResolutionReceipt(
   if (!response.ok) {
     return { kind: 'transient', status: response.status };
   }
-  return {
-    kind: 'ok',
-    receipt: resolutionOperationReceiptSchema.parse(await response.json()),
-  };
+  const receipt = resolutionOperationReceiptSchema.parse(await response.json());
+  assertCurrentOwner(capture);
+  return { kind: 'ok', receipt };
 }

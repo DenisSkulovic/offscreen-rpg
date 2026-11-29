@@ -1,8 +1,10 @@
 'use client';
 
+import { useMemo } from 'react';
 import Link from 'next/link';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { flattenUniqueById } from '@/src/shared/api/list-page';
+import { useWebOwner } from '@/src/shared/api/web-owner';
 import { storiesListInfiniteOptions } from '@/src/shared/api/stories-list-query';
 import { Action } from '@/src/shared/ui/action';
 import { SystemNotice } from '@/src/shared/ui/system-notice';
@@ -15,6 +17,11 @@ function featuredKicker(total: number): string {
 }
 
 export function LiveStoryList({ viewerId }: { viewerId: string }) {
+  const owner = useWebOwner();
+  const capture = useMemo(
+    () => owner.fence.capture(),
+    [owner.fence, owner.activation],
+  );
   const {
     data,
     error,
@@ -22,7 +29,7 @@ export function LiveStoryList({ viewerId }: { viewerId: string }) {
     hasNextPage,
     isFetchingNextPage,
     isPending,
-  } = useInfiniteQuery(storiesListInfiniteOptions(viewerId));
+  } = useInfiniteQuery(storiesListInfiniteOptions(capture, viewerId));
   const items = flattenUniqueById(data?.pages);
   const pending = isPending || isFetchingNextPage;
   const verifiedEmpty = !isPending && !error && items.length === 0;

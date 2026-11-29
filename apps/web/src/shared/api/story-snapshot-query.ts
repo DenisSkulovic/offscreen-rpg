@@ -7,6 +7,7 @@ import {
   pendingStoryRefetchMs,
   storyNeedsPendingRefresh,
 } from './story-pending-refresh';
+import type { OwnerCapture } from './web-owner';
 import {
   allocateStorySnapshotEpoch,
   writeStorySnapshot,
@@ -20,10 +21,14 @@ export type PlayStorySnapshotQueryOptionsArgs = {
 };
 
 /** Shared story snapshot options: same key/schema for SSR hydrate and browser useQuery. */
-export function storySnapshotQueryOptions(viewerId: string, storyId: string) {
+export function storySnapshotQueryOptions(
+  capture: OwnerCapture,
+  viewerId: string,
+  storyId: string,
+) {
   return queryOptions({
     queryKey: queryKeys.storySnapshot(viewerId, storyId),
-    queryFn: ({ signal }) => readStorySnapshot(storyId, signal),
+    queryFn: ({ signal }) => readStorySnapshot(capture, storyId, signal),
     staleTime: STALE.storySnapshotMs,
   });
 }
@@ -33,6 +38,7 @@ export function storySnapshotQueryOptions(viewerId: string, storyId: string) {
  * and every GET merge through the W03 write gate (never raw setQueryData).
  */
 export function playStorySnapshotQueryOptions(
+  capture: OwnerCapture,
   viewerId: string,
   storyId: string,
   options: PlayStorySnapshotQueryOptionsArgs = {},
@@ -49,11 +55,11 @@ export function playStorySnapshotQueryOptions(
         ? pendingStoryRefetchMs(liveStreamHealthy)
         : false,
     queryFn: async ({ client, queryKey, signal }) => {
-      const epoch = allocateStorySnapshotEpoch();
-      const latest = await readStorySnapshot(storyId, signal);
+      const epoch = allocateStorySnapshotEpoch(client, capture);
+      const latest = await readStorySnapshot(capture, storyId, signal);
       writeStorySnapshot(
         client,
-        { viewerId, storyId, requestEpoch: epoch },
+        { viewerId, storyId, capture, requestEpoch: epoch },
         latest,
       );
       return client.getQueryData<StorySnapshot>(queryKey) ?? latest;

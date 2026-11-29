@@ -5,6 +5,7 @@
  */
 import type { StorySnapshot } from '@offscreen/story-interface/stories';
 import type { CampaignView } from '@offscreen/story-interface/campaign';
+import type { SnapshotCompletion } from '@/src/shared/api/story-snapshot-write';
 import { useCampaignCommand } from '../api/use-campaign-command';
 import { CampaignActivityPanel } from './campaign-activity';
 import { CampaignHistory } from './campaign-history';
@@ -21,7 +22,7 @@ export function CampaignPlay({
 }: {
   story: StorySnapshot;
   campaign: CampaignView;
-  onSnapshot: (story: StorySnapshot) => void;
+  onSnapshot: (completion: SnapshotCompletion) => void;
   presentation?: ResolvedPresentation | null;
 }) {
   const command = useCampaignCommand(story.id, onSnapshot);

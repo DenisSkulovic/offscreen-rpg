@@ -5,6 +5,8 @@ import {
   type StorytellerReference,
   type StorytellerSummary,
 } from '@offscreen/story-interface/storytellers';
+import { assertCurrentOwner, useWebOwner } from '@/src/shared/api/web-owner';
+import { webFetch } from '@/src/shared/api/web-transport';
 
 export function StorytellerSelect({
   value,
@@ -13,20 +15,22 @@ export function StorytellerSelect({
   value: StorytellerReference | null;
   onChange: (reference: StorytellerReference | null) => void;
 }) {
+  const owner = useWebOwner();
   const [catalogue, setCatalogue] = useState<StorytellerSummary[]>([]);
   const [error, setError] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
       try {
-        const response = await fetch('/api/storytellers', {
+        const capture = owner.fence.capture();
+        const response = await webFetch(capture, '/storytellers', {
           signal: controller.signal,
-          cache: 'no-store',
         });
         if (!response.ok) {
           throw new Error('Unavailable');
         }
         const result = storytellerCatalogueSchema.parse(await response.json());
+        assertCurrentOwner(capture);
         if (!controller.signal.aborted) {
           setCatalogue(result.items);
         }
@@ -38,7 +42,7 @@ export function StorytellerSelect({
     }
     void load();
     return () => controller.abort();
-  }, []);
+  }, [owner.fence, owner.activation]);
   const selected = catalogue.find(
     (item) => item.id === value?.id && item.revision === value?.revision,
   );
