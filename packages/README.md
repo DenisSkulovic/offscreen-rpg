@@ -1,6 +1,6 @@
 # Monorepo package organization
 
-**Standing:** Owner-accepted E1 engineering foundation, source `15869a5c2456469ec3b53168d62ab041e0d4afe0`. [Agent Core technical contract](../docs/technical/platform/agent-core.md) and [bounded acceptance](../work/designs/archive/agent-core-monorepo-map/OWNER-ACCEPTANCE.md). Existing flat identities and app closures preserved. No production consumer, relocation, additional workspace activation or comprehensive native qualification implied by that acceptance. Durable Execution E1 separately selects a new technical workspace, not yet activated (below).
+**Standing:** Owner-accepted E1 engineering foundation, source `15869a5c2456469ec3b53168d62ab041e0d4afe0`. [Agent Core technical contract](../docs/technical/platform/agent-core.md) and [bounded acceptance](../work/designs/archive/agent-core-monorepo-map/OWNER-ACCEPTANCE.md). Existing flat identities and app closures preserved. No production consumer, relocation, additional workspace activation or comprehensive native qualification implied by that acceptance. Durable Execution E1 separately selects a new technical workspace; its source exists on `implementation/durable-execution`, not main (below).
 
 ## Organization and E1 migration boundary
 
@@ -10,7 +10,7 @@ Retain `packages/*` and add the five explicit `packages/<family>/*` workspace gl
 
 ## Selected next workspace: Temporal Runtime
 
-Durable Execution E1 was owner-ratified 2026-11-28, architecture defended at `a2e5eea430df62bc9527c85978f8b93f5e9fc154`. Select exactly one additional grouped workspace, `packages/platform/temporal-runtime` (`@offscreen/temporal-runtime`), under the existing `platform/*` glob. It is not yet implemented or activated. Native SDK host custody only, Node root, no Workflow-sandbox entrypoint; Agent Core consumes it as a test-only dev dependency. The two maintained native qualification consumers are not two Workflow types. Legacy `packages/workflows`, app closures and identities stay unchanged. See [execution contract](../docs/technical/platform/execution-and-delivery.md#native-temporal-host-foundation-durable-execution-e1). Require actual workspace/build/runtime closure checks and joint acceptance before claiming realization; no new production consumer.
+Durable Execution E1 was owner-ratified 2026-11-28, architecture defended at `a2e5eea430df62bc9527c85978f8b93f5e9fc154`. Select exactly one additional grouped workspace, `packages/platform/temporal-runtime` (`@offscreen/temporal-runtime`), under the existing `platform/*` glob. Source constructed by DE-E1-01 and natively qualified at the bounded E1 scope (PASS at `7da9ad3de205122207d997f3954433717cbd89d6`, [evidence](../evidence/runs/2026-11-29-durable-execution-e1.md); no production consumer). Native SDK host custody only, Node root, no Workflow-sandbox entrypoint; Agent Core consumes it as a test-only dev dependency. The two maintained native qualification consumers are not two Workflow types. Legacy `packages/workflows`, app closures and identities stay unchanged. See [execution contract](../docs/technical/platform/execution-and-delivery.md#native-temporal-host-foundation-durable-execution-e1). The T01 offline receipt shows identical four-app runtime and build closures against the accepted post-E2 baseline (retained, not rerun at the final candidate); no new production consumer.
 
 ## Existing flat packages and possible placement
 
@@ -50,7 +50,7 @@ Only the Agent Core E1 activation and the separate Durable Execution E1 target a
 | platform | notifications | Discovery candidate | User-facing event delivery and preferences | Agent authority |
 | platform | observability | Candidate | Shared tracing/metrics/log conventions, correlation and redaction | Authoritative execution or financial ledger |
 | platform | search/retrieval | Discovery candidate | Generic indexing, query and ranking mechanisms if warranted | Library visibility policy, canonical facts |
-| platform | temporal-runtime | Selected by Durable Execution E1; not implemented | Native Temporal Client/Worker custody and lifecycle | Domain Workflow semantics, duplicate business execution truth, legacy migration |
+| platform | temporal-runtime | Implemented and natively qualified at bounded E1 scope (2026-11-29) | Native Temporal Client/Worker custody and lifecycle | Domain Workflow semantics, duplicate business execution truth, legacy migration |
 | foundation | cache | Outside core | Reusable cache infrastructure | Authoritative agent state or policy |
 | foundation | document-versioning | Direction | Structured JSON content, revision identities, reconstruction, change operations, Markdown serialization/rendering | Library membership, campaign history, authorization, storage selection |
 | foundation | object-storage | Candidate | Storage adapter and integrity/error contract | Library semantics |

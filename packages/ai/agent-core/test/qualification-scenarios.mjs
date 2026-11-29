@@ -6,15 +6,6 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-async function outcomeOf(handle) {
-  return handle.result();
-}
-
-async function nativeName(handle) {
-  const described = await handle.describe();
-  return described.status.name ?? String(described.status);
-}
-
 function scheduledCount(summary, name) {
   return summary.counts[name] ?? summary.scheduled.filter((item) => item.name === name).length;
 }
@@ -28,7 +19,36 @@ function assertOnce(summary, kind, scheduledName, phase) {
   assert(summary.observations.filter((item) => item.kind === kind).every((item) => item.attempt === 1), `${kind} retried`);
 }
 
+const RESULT_MS = 35_000;
+const CHECKPOINT_MS = 20_000;
+
+/** Wait for the initial Workflow task to commit the hold-before-loop condition.
+ * Start acknowledgment alone does not mean the original execution is quiescent.
+ */
+export async function waitForHeldDuplicateBaseline(harness, started) {
+  let baseline;
+  await harness.waitFor(async () => {
+    const summary = await harness.history(started.handle);
+    assert(summary.workflowId === started.workflowId && summary.runId === started.runId, 'duplicate baseline identity');
+    assert(summary.scheduled.length === 0 && summary.completions.length === 0 && summary.observations.length === 0, 'duplicate baseline effects');
+    if (summary.workflowTaskCompleted.length === 0) return false;
+    baseline = summary;
+    return true;
+  }, CHECKPOINT_MS);
+  return baseline;
+}
+
 export async function runScenarios(harness) {
+  const active = (operation, ms = CHECKPOINT_MS, label = 'await') => harness.awaitActive(operation, ms, label);
+  const outcomeOf = (handle) => active(handle.result(), RESULT_MS, 'result');
+  const nativeName = async (handle) => {
+    const described = await active(handle.describe(), CHECKPOINT_MS, 'describe');
+    return described.status.name ?? String(described.status);
+  };
+  /** Host or bounded-wait failures are never an expected Workflow outcome. */
+  const rethrowHarness = (error) => {
+    if (harness.isHarnessFailure?.(error)) throw error;
+  };
   const cases = [];
   let completedP1 = null;
   let researcherSingle = null;
@@ -79,12 +99,13 @@ export async function runScenarios(harness) {
   });
 
   await check('researcher-tool', async () => {
+    harness.bindTraceCase?.('researcher-tool');
     const row = await run('researcher', 'E1_TOOL', ['readDocument'], 3);
     assert(row.outcome.status === 'completed' && row.outcome.text === FIXTURE.researcherAnswer, 'researcher tool');
     assert(scheduledCount(row.summary, 'invokeModel') === 2 && scheduledCount(row.summary, 'runSyntheticTool') === 1, 'researcher tool counts');
     assertOnce(row.summary, 'model', 'invokeModel', 'started');
     assert(physical(row.summary, 'tool', 'completed').length === 1, 'researcher tool physical');
-    completedP1 = { workflowId: row.workflowId, definitionId: 'researcher' };
+    completedP1 = { workflowId: row.workflowId, runId: row.summary.runId, definitionId: 'researcher' };
     return { workflowId: row.workflowId, runId: row.summary.runId, counts: row.summary.counts, historyEventCount: row.summary.eventCount };
   });
 
@@ -224,7 +245,8 @@ export async function runScenarios(harness) {
 
   await check('duplicate-active', async () => {
     const started = await harness.startMission('researcher', 'E1_SINGLE', [], 3, 'hold-before-loop');
-    const before = await harness.history(started.handle);
+    const before = await waitForHeldDuplicateBaseline(harness, started);
+    assert(await nativeName(started.handle) === 'RUNNING', 'duplicate baseline not running');
     const error = await expectDuplicate(started.workflowId, {
       version: 1,
       missionId: started.missionId,
@@ -237,10 +259,12 @@ export async function runScenarios(harness) {
     const after = await harness.history(started.handle);
     assert(error instanceof WorkflowExecutionAlreadyStartedError, 'duplicate sdk error');
     assert(error.workflowId === started.workflowId, 'duplicate workflow id');
+    assert(after.workflowId === started.workflowId && after.runId === started.runId, 'duplicate original execution changed');
+    assert(await nativeName(started.handle) === 'RUNNING', 'duplicate original not running');
     assert(after.eventCount === before.eventCount, 'duplicate history changed');
     assert(scheduledCount(after, 'invokeModel') === 0 && scheduledCount(after, 'runSyntheticTool') === 0, 'duplicate effects');
     assert(after.observations.length === before.observations.length, 'duplicate observations');
-    await started.handle.cancel();
+    await active(started.handle.cancel(), CHECKPOINT_MS, 'cancel');
     await harness.waitFor(async () => (await nativeName(started.handle)) === 'CANCELLED', 20000);
     return { workflowId: started.workflowId, runId: after.runId, historyEventCount: after.eventCount };
   });
@@ -260,6 +284,8 @@ export async function runScenarios(harness) {
     const after = await harness.history(researcherSingle.handle);
     assert(error instanceof WorkflowExecutionAlreadyStartedError, 'completed duplicate sdk error');
     assert(error.workflowId === researcherSingle.workflowId, 'completed duplicate id');
+    assert(before.workflowId === researcherSingle.workflowId && after.workflowId === researcherSingle.workflowId &&
+      before.runId === researcherSingle.runId && after.runId === researcherSingle.runId, 'completed original execution changed');
     assert(after.eventCount === before.eventCount, 'completed history changed');
     assert(after.scheduled.length === before.scheduled.length, 'completed effects');
     assert(after.observations.length === before.observations.length, 'completed observations');
@@ -272,7 +298,7 @@ export async function runScenarios(harness) {
       const summary = await harness.history(started.handle);
       return summary.observations.some((item) => item.kind === 'model' && item.phase === 'started');
     }, 15000);
-    await started.handle.cancel();
+    await active(started.handle.cancel(), CHECKPOINT_MS, 'cancel');
     await harness.waitFor(async () => {
       const status = await nativeName(started.handle);
       return status === 'CANCELLED' || status === 'FAILED' || status === 'COMPLETED' || status === 'TIMED_OUT';
@@ -280,8 +306,9 @@ export async function runScenarios(harness) {
     const native = await nativeName(started.handle);
     let resultError = null;
     try {
-      await started.handle.result();
+      await outcomeOf(started.handle);
     } catch (error) {
+      rethrowHarness(error);
       resultError = error;
     }
     const summary = await harness.history(started.handle);
@@ -309,7 +336,8 @@ export async function runScenarios(harness) {
     let native = '';
     try {
       await outcomeOf(started.handle);
-    } catch {
+    } catch (error) {
+      rethrowHarness(error);
       native = await nativeName(started.handle);
     }
     const summary = await harness.history(started.handle);
