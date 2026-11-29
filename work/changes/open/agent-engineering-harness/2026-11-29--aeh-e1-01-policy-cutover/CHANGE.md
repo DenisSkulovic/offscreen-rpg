@@ -38,3 +38,67 @@ After separate READY and commission: create/record implementation target from ve
 ## Acceptance and closure
 
 [Proof](PROOF.md) owns exact positive and negative checks; final semantic, route and cutover acceptance belongs to owner and acceptance lead. Before archive, fill actual reconciliation ledger for all four planes and affected route/owner groups, with source revision and evidence; record heading migration receipt and run close guard from exact pre-application base. Use existing lifecycle to archive on Change branch, join recorded implementation target, verify archive-present/open-absent, retire only clean integrated worktree. Final Design closure requires P1–P6 and separate owner acceptance before main join. Persist deferred M01–M05 and L01 destinations, reconcile catalog links and ledger at closure. No claim of source integration or behavioral proof before actual evidence.
+
+
+## Qualification receipt
+
+Owner commissioned direct local custodian execution on 2026-11-29.
+Base: `206ca2686812ac2194677aaeab964e01318412b7`.
+Clean constructed candidate: `372cd58051bf79879a823f071f9b85170a6bf319`.
+
+- Exact migration: 60/60 committed postimages match.
+- Installed branch and plan guards passed.
+- Guard fixtures: 23/23 passed.
+- Markdown diagnostics: 81 to 80; zero introduced identities.
+- Wiki diagnostics: 71 to 71; zero introduced identities.
+- Content review candidates: 20 to 20; zero introduced identities.
+- Clean wiki and routing reports identify the exact candidate with dirty=false.
+- Independent READY verdict remains applicable to the unchanged payload.
+- Native client experiments and empirical cost claims excluded.
+- No paid agents or live infrastructure operations performed.
+
+Evidence retained by the local custodian:
+
+- Dirty qualification bundle aeh-final-proof-r2u4s7k2:
+  SHA-256 `35f1fd2171d5f2a3c200322a4ecf57fc9ea023f7c3e5bdf7dfa1dc5a100e40f0`.
+- Clean qualification bundle aeh-committed-proof-uy7qtwl4:
+  SHA-256 `ca8d63ce9f5d884529eada2bbf4a2df875720e57ca0e6cdd87367a92e996b69c`.
+
+### Semantic and route qualification
+
+P1: Exact reviewed payload conserved; source-range conservation map and independent readiness receipt retained. Removing readiness/commission separation, resource custody or independent review would violate the receiving policies.
+
+P2: Static lifecycle counterexamples plus passing executable guard fixtures. Ready alone does not commission; failed own proof prevents joining; incomplete joint acceptance prevents main publication. Old compatible commissions retain their frozen contracts, while reassignment reloads one governing revision. No actual old-worktree mutation.
+
+P3: Authored focused, coordinator, worker, reviewer and qualification routes inspected. Task, undertaking and bootstrap entrypoints remain available. Missing or ambiguous native discovery uses explicit canonical routes.
+
+P4: Manual walkthrough. A scheduled document update must check authoritative root identity, concurrent writes and ambiguous external completion. Reconnecting streams must address authorization, resume semantics and ordering. A settled CSS edit does not require distributed-state manuals. These are source/tabletop results, not observed model behavior.
+
+P5: Static wrapper and model-policy reconciliation, exact unchanged executable safeguards and installed guard fixtures. Inherit remains prohibited. Native model discovery and billing behavior are not certified.
+
+P6: Isolated candidate diagnostics introduce no defects. Role-orchestration search returns canonical navigation, not historical vendor advice as policy. Retrieval experiments remain historic. Concurrent-main consumers and final publication qualification remain pending.
+
+## Reconciliation ledger
+
+| Affected claim | Authority | Target delta | Source delta | Status / evidence tier | Negative proof | Map |
+| --- | --- | --- | --- | --- | --- | --- |
+| `docs/product/README.md` | Product authority | Unchanged: engineering harness does not alter player promises or mechanics | No source behavior changed; exact payload `372cd58051bf79879a823f071f9b85170a6bf319` | Source-observed | Narration cannot bypass mechanical admission | Product map retained |
+| `docs/technical/platform/database-infrastructure.md#schema-composition-and-evolution` | Technical authority | Unchanged: ordered migration history and runtime contracts remain | No source behavior changed; exact payload `372cd58051bf79879a823f071f9b85170a6bf319` | Source-observed | Historical disposable migration wording grants no reset authority | Technical map retained |
+| Executable implementation and guards | Code authority | Unchanged: no executable source or dependency changes | `scripts/repo-tools/change-lifecycle.mjs`; exact payload `372cd58051bf79879a823f071f9b85170a6bf319` | Fixture-tested 23/23 | Failed own-gate and premature main join refused | No runtime map change |
+| Shared engineering authority | Accepted E1 harness architecture | Changed: exact reviewed concern-owned migration; preserve operating obligations | `.agents/rules/code-quality.md`; `.agents/rules/documentation.md`; `.agents/rules/domain-design.md`; `.agents/rules/git-lifecycle.md`; `.agents/rules/review-policy.md`; `.agents/rules/storyteller.md`; `.agents/rules/target-driven-renewal.md`; `.agents/rules/verification.md`; `.agents/rules/work-authority.md`; `.agents/rules/working-agreement.md` | Source-observed at `372cd58051bf79879a823f071f9b85170a6bf319` | Reject altered payload, lost authority or new broken route | Conservation and consumer maps retained |
+| Role and knowledge routes | Accepted E1 harness architecture | Changed: exact reviewed concern-owned migration; preserve operating obligations | `.agents/knowledge/README.md`; `.agents/knowledge/pack-standard.md`; `.agents/roles/README.md`; `.agents/roles/assignments.md` | Source-observed at `372cd58051bf79879a823f071f9b85170a6bf319` | Reject altered payload, lost authority or new broken route | Conservation and consumer maps retained |
+| Procedures and packet contracts | Accepted E1 harness architecture | Changed: exact reviewed concern-owned migration; preserve operating obligations | `.agents/references/bounded-parent-orchestration.md`; `.agents/references/change-work-unit-standard.md`; `.agents/references/context-economics.md`; `.agents/references/documentation-navigation-standard.md`; `.agents/references/packet-design-manual.md`; `.agents/references/packet-readiness-review.md`; `.agents/references/packet-review-checklist.md`; `.agents/references/planner-investigation-standard.md`; `.agents/references/planning-artifact-quality.md`; `.agents/references/role-orchestration.md`; `.agents/skills/change-workflow/assets/CHANGE.md`; `.agents/skills/implementation-slice/SKILL.md` | Source-observed at `372cd58051bf79879a823f071f9b85170a6bf319` | Reject altered payload, lost authority or new broken route | Conservation and consumer maps retained |
+| Native client adapters | Accepted E1 harness architecture | Changed: exact reviewed concern-owned migration; preserve operating obligations | `.claude/MODEL-POLICY.md`; `.claude/skills/api-contract-design/SKILL.md`; `.claude/skills/architecture-boundary-review/SKILL.md`; `.claude/skills/cache-performance-review/SKILL.md`; `.claude/skills/change-workflow/SKILL.md`; `.claude/skills/codebase-investigation/SKILL.md`; `.claude/skills/context-economics/SKILL.md`; `.claude/skills/data-model-review/SKILL.md`; `.claude/skills/diff-review/SKILL.md`; `.claude/skills/documentation-reconciliation/SKILL.md`; `.claude/skills/frontend-engineering/SKILL.md`; `.claude/skills/harness-audit/SKILL.md`; `.claude/skills/implementation-slice/SKILL.md`; `.claude/skills/independent-design-review/SKILL.md`; `.claude/skills/observability-design-review/SKILL.md`; `.claude/skills/player-experience-design/SKILL.md`; `.claude/skills/release-readiness-review/SKILL.md`; `.claude/skills/role-orchestration/SKILL.md`; `.claude/skills/security-architecture-review/SKILL.md`; `.claude/skills/task-workflow/SKILL.md`; `.claude/skills/test-strategy/SKILL.md`; `.claude/skills/transactional-correctness-review/SKILL.md`; `.claude/skills/ui-art-direction/SKILL.md`; `.cursor/MODEL-POLICY.md`; `.cursor/rules/execution-depth.mdc`; `.cursor/rules/frontend-implementation.mdc`; `.cursor/rules/local-infra-unblock.mdc` | Source-observed at `372cd58051bf79879a823f071f9b85170a6bf319` | Reject altered payload, lost authority or new broken route | Conservation and consumer maps retained |
+| Universal entrypoints and repository navigation | Accepted E1 harness architecture | Changed: exact reviewed concern-owned migration; preserve operating obligations | `.agents/HARNESS.md`; `.agents/README.md`; `AGENTS.md`; `CHATGPT.md`; `CLAUDE.md`; `REPOSITORY-STRUCTURE.md`; `WORKFLOW.md` | Source-observed at `372cd58051bf79879a823f071f9b85170a6bf319` | Reject altered payload, lost authority or new broken route | Conservation and consumer maps retained |
+
+## Migration receipt | shape-receipt.v1
+
+| Old owner | Successor | Unique claim |
+| --- | --- | --- |
+| AGENTS.md#engineering-roles | .agents/rules/work-authority.md#engineering-roles | There is no repository-wide default coding agent. |
+| AGENTS.md#finding-severity-and-blocking | .agents/rules/review-policy.md#finding-severity-and-blocking | Only Critical and High findings require correction before the affected scope proceeds. |
+| AGENTS.md#mandatory-implementation-boundary | .agents/rules/git-lifecycle.md#mandatory-change-branch-policy | One branch per Change, not per task. |
+| AGENTS.md#dependency-readiness-is-not-a-planner-blocker | .agents/rules/work-authority.md#dependency-readiness-is-not-a-planner-blocker | A Ready Change is not commissioned. |
+
+Main publication remains prohibited until concurrent consumer
+reconciliation, joint acceptance and the separate owner decision.
