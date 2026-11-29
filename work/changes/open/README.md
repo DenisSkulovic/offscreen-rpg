@@ -6,7 +6,7 @@
 
 **Storyteller and Player Experience Refoundation E3:** archived. [Group](../archive/2026-11/other/storyteller-and-player-experience-refoundation/README.md). The open group is retired.
 
-**Worker Runtime E1:** [WR-E1-01–06 current batch](worker-runtime/README.md); owner-ratified defended architecture, READY (dependency-gated), review 02; H01–H04 closed. No commission, native proof or queue change.
+**Worker Runtime E1:** archived. [Implementation record](../../designs/archive/worker-runtime/implementation-record/README.md). The open group is retired; native qualification is the deferred [TASK-WR-NATIVE](../../tasks/open/2026-11-29--wr-e1-native-qualification-matrix/TASK.md).
 
 **Gameplay Knowledge Refoundation E2:** archived. [Group](../archive/2026-11/other/gameplay-knowledge-refoundation/README.md). The open group is retired.
 

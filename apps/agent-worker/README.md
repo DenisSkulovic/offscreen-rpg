@@ -2,7 +2,14 @@
 
 Private synthetic Storyteller Worker (E1). Contract owner: [agent-worker.md](../../docs/technical/platform/agent-worker.md). This README describes the source as built; it is **not** evidence of a ready deployment.
 
-**Status:** construction-only. Offline fakes prove config, admission, lifecycle and client logic. Native Worker dispatch, replay, resource, shutdown and two-replica proof are NOT RUN and belong to WR-E1-06. No real data, provider call or spend is involved: the model is the static synthetic one.
+**Status:** source foundation accepted by the owner at `f81341694dc7412d42facf3df28073eb7bb3eafc` (2026-11-29); **native qualification NOT established.** Offline fakes prove config, admission, lifecycle, client and qualification-driver logic. Live so far: ordinary dev-2 provisioning, Agent Worker activation and a campaign that passed admission and lean-cold-1, then failed `normal` on `agent-exec-lease` (remaining cases NOT RUN). No real data, provider call or spend: the model is the static synthetic one.
+
+**Known limitations (code-adjacent; owner: [agent-worker.md](../../docs/technical/platform/agent-worker.md#known-limitations-at-source-acceptance-not-waived)).**
+- The v2 launcher leaves the legacy registry lease null; `test/qualification*.mjs` and agent execution still require it, and process observation infers "stopped" from its absence.
+- `test/qualification.mjs` requires host-built bundle bytes to equal container-built bytes. Compare dependency pins and the plugin snapshot and record the container hash instead (successor correction).
+- Repeated image builds are expensive; the fingerprint/cache question is open.
+- The shutdown `draining` event is an application-observed boundary, not an independent SIGTERM measurement.
+- The full 17-case native matrix is the deferred [TASK-WR-NATIVE](../../work/tasks/open/2026-11-29--wr-e1-native-qualification-matrix/TASK.md); every original proof criterion stays required.
 
 ## Commands
 
@@ -42,4 +49,4 @@ stdout: one JSON object `{classification, code?, workflowId?, runId?, outcome?}`
 - Diagnostics are static allowlisted JSON lines on stderr with a per-process generation UUID and monotonic nanosecond timestamps. No application telemetry enrollment.
 - The bundle is verified by hash and then read by the SDK from `codePath`; the image is immutable, so a swap between check and read is out of scope here.
 - Status `POLLING` begins optimistically; remote health is not asserted.
-- Everything native (dispatch, replay, memory, shutdown under load, second replica) remains for WR-E1-06.
+- Everything native beyond admission and one cold start (dispatch, replay, memory, shutdown under load, second replica) is deferred to TASK-WR-NATIVE.

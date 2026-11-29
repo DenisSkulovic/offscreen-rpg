@@ -6,7 +6,7 @@
 
 **Storyteller and Player Experience Refoundation E3:** accepted at `855de40a183e22610b622577a8483a253be17283`. [Group](archive/2026-11/other/storyteller-and-player-experience-refoundation/README.md) · [PWR-E3-05](archive/2026-11/other/2026-11-29--pwr-e3-05-canonical-cutover/CHANGE.md) · [Design](../designs/archive/storyteller-and-player-experience-refoundation/README.md).
 
-**Worker Runtime E1:** [WR-E1-01–06 current batch; 01 archived DONE on implementation/worker-runtime](open/worker-runtime/README.md); owner-ratified defended architecture, READY (dependency-gated), review 02; H01–H04 closed. No commission, native proof or queue change.
+**Worker Runtime E1:** archived. [Implementation record](../designs/archive/worker-runtime/implementation-record/README.md) · [WR-E1-01–06](archive/2026-11/worker-runtime/). Owner accepted the initial source foundation at `f81341694dc7412d42facf3df28073eb7bb3eafc` on 2026-11-29; native qualification is deferred, not passed ([receipt](../designs/archive/worker-runtime/implementation-record/ACCEPTANCE-RECEIPT.md), [Task](../tasks/open/2026-11-29--wr-e1-native-qualification-matrix/TASK.md)). The open group is retired.
 
 **Gameplay Knowledge Refoundation E2:** accepted and archived at `a6514c71a10b8521ab3db4f42eb3f8e7d8d56360`. [Group](archive/2026-11/other/gameplay-knowledge-refoundation/README.md) · [PWR-E2-05](archive/2026-11/other/2026-11-28--pwr-e2-05-canonical-cutover/CHANGE.md) · [Design](https://github.com/DenisSkulovic/offscreen-rpg/blob/8b764f08bff772619d95fdb42bd14f96b3e13b36/work/designs/archive/gameplay-knowledge-refoundation/README.md).
 

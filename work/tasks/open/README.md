@@ -4,6 +4,12 @@ DXK-FINAL cancelled and archived 2026-11-27; legacy gameplay proof retired.
 
 **No standalone Tasks selected.** [Selection](../../QUEUE.md) · [Task standard](../README.md) · [template](../TEMPLATE.md).
 
+## Worker Runtime E1 native qualification (2026-11-29)
+
+| Task | Outcome | State |
+| --- | --- | --- |
+| [TASK-WR-NATIVE](2026-11-29--wr-e1-native-qualification-matrix/TASK.md) | Full original WR-E1-06 native matrix on one owned `dev-N` slot | Proposed / unselected; blocked on successor source corrections |
+
 ## Local resource efficiency and observability (2026-11-29)
 
 Owner requests durable capture for later work, not immediate execution. Proposed Tasks remain unselected; select and freeze exact run inputs, evidence and authority before dispatch. No new Design needed for measurement or settled configuration/presentation improvements. A lasting tuning or dashboard edit is a separate Change; repeat comparable measurement after it. The 20 GiB WSL allocation is shared across both Kind profiles and host overhead.
