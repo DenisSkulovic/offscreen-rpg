@@ -79,6 +79,7 @@ def main():
     if template.count('/*__DATA__*/') != 1 or template.count('/*__UI__*/') != 1:
         raise ValueError('invalid dashboard data marker')
     ui = Path(__file__).with_name('ui.js').read_text(encoding='utf-8')
+    ui += '\n' + Path(__file__).with_name('intelligence.js').read_text(encoding='utf-8')
     if '</script' in ui.lower():
         raise ValueError('UI contains an unsafe inline script terminator')
     report = template.replace('/*__UI__*/', ui).replace('/*__DATA__*/', payload)
