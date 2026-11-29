@@ -313,6 +313,8 @@ The **unresolved architectural questions** live in the [Code Architecture Design
 
 ## Open packets
 
+**Document Versioning Foundation E1:** [DV-E1 batch](open/document-versioning-foundation/README.md), ratified target, proposed construction and fixture planning. Independent readiness and explicit commission pending; native proof separately held.
+
 ### Distributed gameplay, Kubernetes and developer experience
 
 | Change | Current work item |

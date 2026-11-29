@@ -15,6 +15,15 @@ The remaining stubs are the flexible horizon in the [active Undertaking](../../u
 | [FPC-D08 Authenticated API and Web Integration](authenticated-api-web-integration/README.md) | API E2 candidate; owner selects from ratified E1 hosts; integration proof waits for applicable host gates |
 | [FPC-D09 API Operation Admission and Delivery](api-operation-admission-delivery/README.md) | API E3 candidate; owner selects as D08 and D04/D06 contracts emerge; D03 for funded path |
 
+## Document storage successor evolutions
+
+| Dossier | Reactivation trigger |
+| --- | --- |
+| [FPC-D01 E2 Physical Storage Lifecycle](document-storage-lifecycle/README.md) | Real retained-user data / erasure policy or expected loose-object pressure; before external production scale; coordinate D02 and player data lifecycle. |
+| [FPC-D01 E3 Storage at Scale](document-storage-scale/README.md) | Representative workload, cost or capacity evidence; before large external scale. Co-design with E2 when its physical layout matters. |
+
+Neither is necessary for offline first-playable E1 construction. Neither is selected or commissioned; their current horizons are not capacity certifications.
+
 ## Other deferred investigations
 
 - [Player experience renewal](player-experience-renewal/README.md): deferred creative design; reactivate at suitable game/Storyteller/publication contract milestone or explicit independent visual study.
