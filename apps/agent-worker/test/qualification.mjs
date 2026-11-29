@@ -498,6 +498,44 @@ function appendRecords(path, fsx, records) {
   const handle = openRunJournal({ path, fs: fsx });
   try { for (const r of records) appendJournal(handle, r); } finally { closeRunJournal(handle); }
 }
+const TUPLE_KEYS = Object.freeze(['uid', 'name', 'node', 'containerId', 'restartCount', 'generation']);
+const nonEmptyStr = (v) => typeof v === 'string' && v.length > 0;
+/** Exact six-field serving identity of a fence Pod row, or null when any field is missing or malformed. */
+export function podTuple(p) {
+  if (!isRec(p) || !isCanonicalUuid(p.uid) || !nonEmptyStr(p.name) || !nonEmptyStr(p.node) || !nonEmptyStr(p.containerId) ||
+    !Number.isSafeInteger(p.restartCount) || p.restartCount < 0 || !nonEmptyStr(p.generation)) return null;
+  return Object.fromEntries(TUPLE_KEYS.map((k) => [k, p[k]]));
+}
+/** Ready (serving) Pod rows of a fence as uid -> exact tuple, or { error }. */
+function servingTuples(fence) {
+  const pods = fence?.pods;
+  if (!Array.isArray(pods)) return { error: 'pods-unobserved' };
+  if (new Set(pods.map((p) => p?.uid)).size !== pods.length) return { error: 'pod-uid-duplicate' };
+  const tuples = new Map();
+  for (const p of pods) {
+    if (p?.ready !== true) continue;
+    const t = podTuple(p);
+    if (t === null) return { error: 'pod-tuple-incomplete' };
+    tuples.set(t.uid, t);
+  }
+  return { tuples };
+}
+/** Every journaled fence's serving tuples; a UID with two identities is drift. Unobserved fences carry no identity. */
+function journaledTuples(records) {
+  const all = new Map();
+  for (const r of records) {
+    if ((r.type !== 'stage-begin' && r.type !== 'stage-end') || !Array.isArray(r.fence?.pods)) continue;
+    const s = servingTuples(r.fence);
+    if (s.error) return { error: s.error };
+    for (const [uid, t] of s.tuples) {
+      if (all.has(uid) && !isDeepStrictEqual(all.get(uid), t)) return { error: 'pod-identity-drift' };
+      all.set(uid, t);
+    }
+  }
+  return { tuples: all };
+}
+const sameServing = (x, y) => x.size === y.size && [...x].every(([uid, t]) => isDeepStrictEqual(y.get(uid), t));
+
 function readRecords(path, fsx) {
   const r = readRunJournal(path, fsx);
   if (!r.ok) throw refuse(r.reason, 'Run journal is uncertain; stop.');
@@ -690,6 +728,16 @@ export async function runStage({ args, adapters: a }) {
     if (bad.length > 0) throw refuse(bad[0], `Initial slot refused: ${bad.join(',')}`);
     initial = { ...initial, inventory: before.inventory ?? initial.inventory };
   }
+  // Serving identity fence: complete exact tuples, no duplicate UID, never a changed identity for a journaled UID.
+  let beginServing = new Map();
+  if (idx > 0) {
+    const prior = journaledTuples(records0);
+    if (prior.error) throw refuse(prior.error, 'Prior journal fences carry an inconsistent Pod identity.');
+    const now = servingTuples(before);
+    if (now.error) throw refuse(now.error, 'Observed Pods lack an exact complete identity.');
+    for (const [uid, t] of now.tuples) if (prior.tuples.has(uid) && !isDeepStrictEqual(prior.tuples.get(uid), t)) throw refuse('pod-identity-drift', 'A journaled Pod UID changed identity.');
+    beginServing = now.tuples;
+  }
   const at = () => a.clock.nowIso();
   const beginAt = at();
   appendRecords(path, fsx, [{
@@ -749,6 +797,11 @@ export async function runStage({ args, adapters: a }) {
   try { after = await ctx.timed(30_000, (ms) => a.observe({ phase: 'after', stage, budgetMs: ms })); } catch (e) {
     after = { unobserved: true, reason: e?.code ?? 'error' };
     evidence = { ok: false, reasons: [...evidence.reasons, `final-observation-unavailable:${e?.code ?? 'error'}`] };
+  }
+  if (idx > 0 && stage !== 'finalize' && after.unobserved !== true) {
+    // The begin fence's serving set and tuples must be exactly the end fence's; a change is never success.
+    const end = servingTuples(after);
+    if (end.error || !sameServing(beginServing, end.tuples)) evidence = { ok: false, reasons: [...evidence.reasons, `serving-set-changed${end.error ? `:${end.error}` : ''}`] };
   }
   if (ctx.exhausted || evidence.reasons.some((r) => r.includes('window-exhausted'))) {
     appendRecords(path, fsx, [{ type: 'window-exhausted', stage, attempt, at: at() }]);

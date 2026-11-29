@@ -86,7 +86,7 @@ function makeWorld(overrides = {}) {
     context: Q.AGENT_CONTEXT, namespace: 'offscreen-dev-1', namespaceUid: w.fenceNsUid?.(stage) ?? exp.namespaceUid, temporal: { id: exp.temporalId, registered: true, retentionSeconds: 86400 },
     queue: exp.queue, image: { ref: w.imageAt?.(stage) ?? exp.imageRef, fingerprint: exp.imageFingerprint, loaderDigest: exp.loaderDigest, imageId: exp.imageId, nodes: exp.nodes, kindTargetEqual: true },
     bundleSha256: w.bundleAt?.(stage) ?? exp.bundleSha256, replicas: w.pods(stage).length,
-    pods: w.pods(stage).map((k) => ({ uid: podUid(k), ready: true, owner: exp.owner, generation: `gen-${podUid(k)}` })),
+    pods: w.pods(stage).map((k) => ({ uid: podUid(k), name: `agent-worker-${k}`, node: 'n1', containerId: `cid-${k}`, restartCount: 0, ready: true, owner: exp.owner, generation: `gen-${podUid(k)}` })),
     resources: { requestBytes: 384 * MIB, limitBytes: (w.limitBytes ?? 512) * MIB }, legacy: w.legacyAt?.(stage) ?? { six: true, three: true },
     extras: { secrets: 0, services: 0, ingress: 0, providerEnv: false, appOtlp: false }, capacity: { twoReplicas: w.capacity },
     optionalRecord: { uidRetained: true }, inventory: { six: [], three: [] },
@@ -579,7 +579,7 @@ test('capacity not admitted records NOT RUN for two replicas and keeps overall n
   w = makeWorld();
   await campaign(w, 'lean');
   const orig = w.adapters.observe;
-  w.adapters.observe = async (x) => (x.stage === 'replay' ? { ...(await orig(x)), replicas: 1, pods: [{ uid: podUid('A'), ready: true, owner: 'dev-1', generation: 'g' }] } : orig(x));
+  w.adapters.observe = async (x) => (x.stage === 'replay' ? { ...(await orig(x)), replicas: 1, pods: [{ uid: podUid('A'), name: 'agent-worker-A', node: 'n1', containerId: 'cid-A', restartCount: 0, ready: true, owner: 'dev-1', generation: `gen-${podUid('A')}` }] } : orig(x));
   const [res] = [await Q.runStage({ args: argsFor('replay'), adapters: w.adapters })];
   assert.equal(res.cases[0].outcome, 'FAIL');
   assert.deepEqual(w.replayCalls, [], 'no replay command executed against a serving slot');
@@ -958,4 +958,48 @@ test('journaled artifact identity includes nodes and pluginSnapshot: fallback re
   assert.ok(reasonsFor({ ...obs.image, nodes: { n1: { ...exp.nodes.n1, configId: 'sha256:' + '5'.repeat(64) } } }).includes('image-identity'));
   assert.ok(reasonsFor({ ...obs.image, imageId: 'sha256:' + '4'.repeat(64) }).includes('image-identity'));
   assert.ok(reasonsFor({ ...obs.image, nodes: null }).includes('image-identity'));
+});
+
+// ------------------------------------------------ T02 serving identity fences
+
+test('T02 begin refuses an incomplete tuple or a journaled UID with a changed identity before any case runs', async () => {
+  const w = makeWorld();
+  await campaign(w, 'initial');
+  const orig = w.adapters.observe;
+  w.adapters.observe = async (x) => { const f = await orig(x); return { ...f, pods: f.pods.map(({ containerId, ...rest }) => rest) }; };
+  await assert.rejects(Q.runStage({ args: argsFor('lean'), adapters: w.adapters }), (e) => e.code === 'pod-tuple-incomplete');
+  assert.ok(!records(w).some((r) => r.type === 'stage-begin' && r.stage === 'lean'), 'no begin fence, no case ran');
+  w.adapters.observe = async (x) => { const f = await orig(x); return { ...f, pods: [...f.pods, f.pods[0]] }; };
+  await assert.rejects(Q.runStage({ args: argsFor('lean'), adapters: w.adapters }), (e) => e.code === 'pod-uid-duplicate');
+  w.adapters.observe = orig;
+  await Q.runStage({ args: argsFor('lean'), adapters: w.adapters });
+  // the journaled lean Pod returns with a new container: refused before the next stage begins
+  w.adapters.observe = async (x) => { const f = await orig(x); return x.stage === 'replay' ? { ...f, replicas: 1, pods: [{ ...f.pods[0], uid: podUid('A'), name: 'agent-worker-A', node: 'n1', containerId: 'cid-C2', restartCount: 0, ready: true, owner: 'dev-1', generation: `gen-${podUid('A')}` }] } : f; };
+  await assert.rejects(Q.runStage({ args: argsFor('replay'), adapters: w.adapters }), (e) => e.code === 'pod-identity-drift');
+  assert.ok(!records(w).some((r) => r.type === 'stage-begin' && r.stage === 'replay'));
+});
+
+test('T02 stage-end drift or an unobserved serving set is a stage evidence failure, never success', async () => {
+  for (const mutate of [
+    (p) => ({ ...p, containerId: 'cid-changed' }), (p) => ({ ...p, restartCount: 1 }), (p) => ({ ...p, generation: 'gen-x' }), (p) => ({ ...p, node: 'n2' }),
+  ]) {
+    const w = makeWorld();
+    await campaign(w, 'initial');
+    const orig = w.adapters.observe;
+    w.adapters.observe = async (x) => { const f = await orig(x); return x.phase === 'after' && x.stage === 'lean' ? { ...f, pods: f.pods.map(mutate) } : f; };
+    const r = await Q.runStage({ args: argsFor('lean'), adapters: w.adapters });
+    assert.equal(r.stageEnd.evidence.ok, false);
+    assert.ok(r.stageEnd.evidence.reasons.some((x) => x.startsWith('serving-set-changed')));
+    assert.equal(r.stageEnd.halt, true);
+  }
+  const w = makeWorld();
+  await campaign(w, 'initial');
+  const orig = w.adapters.observe;
+  w.adapters.observe = async (x) => { const f = await orig(x); return x.phase === 'after' && x.stage === 'lean' ? { ...f, pods: [] } : f; };
+  assert.equal((await Q.runStage({ args: argsFor('lean'), adapters: w.adapters })).stageEnd.evidence.ok, false);
+  // control: the unchanged serving set passes the fence
+  const c = makeWorld();
+  const out = await campaign(c, 'lean');
+  assert.equal(out.at(-1).stageEnd.evidence.ok, true);
+  assert.ok(records(c).find((r) => r.type === 'stage-begin' && r.stage === 'lean').fence.pods.every((p) => Q.podTuple(p) !== null));
 });
