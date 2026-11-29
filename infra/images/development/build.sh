@@ -24,25 +24,76 @@ process.stdout.write(result.fingerprint);
 "
 }
 
+# Read the exact full fingerprint label and the Docker image Id of one ref.
+# Sets IMAGE_LABEL and IMAGE_ID. Returns 1 when unreadable, 2 for a malformed Id.
+readImageLabelAndId() {
+  local ref="$1"
+  IMAGE_LABEL=""
+  IMAGE_ID=""
+  IMAGE_LABEL="$(docker image inspect "$ref" --format '{{index .Config.Labels "offscreen.fingerprint"}}' 2>/dev/null)" || return 1
+  IMAGE_ID="$(docker image inspect "$ref" --format '{{.Id}}' 2>/dev/null)" || return 1
+  [[ "$IMAGE_ID" =~ ^sha256:[a-f0-9]{64}$ ]] || return 2
+}
+
+# Refuse unless the working tree still hashes to the verified union fingerprint.
+# Caller holds the factory lock; there is no relabel and no automatic retry.
+assertUnionSourceFresh() {
+  local fingerprint="$1" fresh
+  fresh="$(computeDevImageFingerprint)" || return 1
+  if [[ "$fresh" != "$fingerprint" ]]; then
+    echo "refusing dev image: source fingerprint changed (retry)" >&2
+    return 1
+  fi
+}
+
 # Build or reuse the canonical union dev image for one verified fingerprint.
+# The canonical tag carries only 16 hex of the fingerprint, so an existing tag
+# is reused only when its full label matches; it is never overwritten.
 # Sets DEV_CANONICAL_REF, DEV_ARTIFACT_DIGEST, DEV_ARTIFACT_BUILDS.
 # Prints "ref digest" on stdout for machine consumers.
 ensureDevArtifact() {
   local fingerprint="$1"
-  if [[ -z "$fingerprint" ]]; then
-    echo "refusing build: empty fingerprint" >&2
+  if [[ ! "$fingerprint" =~ ^[a-f0-9]{64}$ ]]; then
+    echo "refusing build: invalid fingerprint" >&2
     return 1
   fi
   DEV_CANONICAL_REF="offscreen-dev-workspace:union-${fingerprint:0:16}"
-  local recorded temp_tag post_build
-  recorded="$(docker image inspect "$DEV_CANONICAL_REF" --format '{{index .Config.Labels "offscreen.fingerprint"}}' 2>/dev/null || true)"
   DEV_ARTIFACT_BUILDS=0
+  local listed temp_tag post_build temp_id status
+
+  # 1. Strict inventory: empty is a miss, only the exact ref is a hit candidate.
+  listed="$(docker image ls --filter "reference=${DEV_CANONICAL_REF}" --format '{{.Repository}}:{{.Tag}}')" || {
+    echo "refusing build: host image inventory unreadable" >&2
+    return 1
+  }
   local docker_started
   docker_started="$(startup_timing_begin)"
-  if [[ "$recorded" == "$fingerprint" ]]; then
+  if [[ -n "$listed" ]]; then
+    if [[ "$listed" != "$DEV_CANONICAL_REF" ]]; then
+      echo "refusing dev image: ambiguous host inventory for ${DEV_CANONICAL_REF}" >&2
+      return 1
+    fi
+    # 2. Hit: exact full label and valid Id, else refuse without build/tag/delete.
+    status=0
+    readImageLabelAndId "$DEV_CANONICAL_REF" || status=$?
+    if [[ "$status" == 1 ]]; then
+      echo "refusing dev image: label unreadable for ${DEV_CANONICAL_REF}" >&2
+      return 1
+    elif [[ "$status" != 0 ]]; then
+      echo "refusing build: invalid host digest for ${DEV_CANONICAL_REF}" >&2
+      return 1
+    fi
+    if [[ "$IMAGE_LABEL" != "$fingerprint" ]]; then
+      echo "refusing dev image: existing ${DEV_CANONICAL_REF} has a different fingerprint label (never overwritten)" >&2
+      return 1
+    fi
+    # 3. A hit must still describe the current source before any publication.
+    assertUnionSourceFresh "$fingerprint" || return 1
+    DEV_ARTIFACT_DIGEST="$IMAGE_ID"
     if declare -F image_progress >/dev/null; then image_progress "Docker cache hit"; fi
     startup_timing_end docker-build images hit "$docker_started"
   else
+    # 2. Miss: build into a unique temp tag, never into the canonical tag.
     if declare -F image_progress >/dev/null; then image_progress "building new Docker generation"; fi
     echo "phase=docker-build role=union" >&2
     temp_tag="offscreen-dev-workspace:union-build-$$-${RANDOM}"
@@ -53,21 +104,44 @@ ensureDevArtifact() {
       --label "offscreen.fingerprint=${fingerprint}" \
       -t "$temp_tag" \
       .
-    post_build="$(computeDevImageFingerprint)"
+    # 3. Source must be unchanged and the temp image must carry our label.
+    post_build="$(computeDevImageFingerprint)" || post_build=""
     if [[ "$post_build" != "$fingerprint" ]]; then
-      docker rmi "$temp_tag" 2>/dev/null || true
+      docker rmi "$temp_tag" >/dev/null 2>&1 || true
       echo "refusing build: fingerprint changed during docker build (retry)" >&2
       return 1
     fi
-    docker tag "$temp_tag" "$DEV_CANONICAL_REF"
-    docker rmi "$temp_tag" 2>/dev/null || true
+    status=0
+    readImageLabelAndId "$temp_tag" || status=$?
+    if [[ "$status" != 0 || "$IMAGE_LABEL" != "$fingerprint" ]]; then
+      docker rmi "$temp_tag" >/dev/null 2>&1 || true
+      echo "refusing build: built image label or digest invalid" >&2
+      return 1
+    fi
+    temp_id="$IMAGE_ID"
+    # 4. Another writer may have published the canonical tag during the build.
+    listed="$(docker image ls --filter "reference=${DEV_CANONICAL_REF}" --format '{{.Repository}}:{{.Tag}}')" || listed="unreadable"
+    if [[ -n "$listed" ]]; then
+      docker rmi "$temp_tag" >/dev/null 2>&1 || true
+      echo "refusing build: ${DEV_CANONICAL_REF} appeared or became unreadable during build (never overwritten)" >&2
+      return 1
+    fi
+    # 5. Publish once and prove the canonical tag is exactly our image.
+    if ! docker tag "$temp_tag" "$DEV_CANONICAL_REF"; then
+      docker rmi "$temp_tag" >/dev/null 2>&1 || true
+      echo "refusing build: could not publish ${DEV_CANONICAL_REF}" >&2
+      return 1
+    fi
+    status=0
+    readImageLabelAndId "$DEV_CANONICAL_REF" || status=$?
+    docker rmi "$temp_tag" >/dev/null 2>&1 || true
+    if [[ "$status" != 0 || "$IMAGE_LABEL" != "$fingerprint" || "$IMAGE_ID" != "$temp_id" ]]; then
+      echo "refusing build: published ${DEV_CANONICAL_REF} does not match the built image" >&2
+      return 1
+    fi
+    DEV_ARTIFACT_DIGEST="$IMAGE_ID"
     DEV_ARTIFACT_BUILDS=1
     startup_timing_end docker-build images miss "$docker_started"
-  fi
-  DEV_ARTIFACT_DIGEST="$(docker image inspect "$DEV_CANONICAL_REF" --format '{{.Id}}')"
-  if [[ ! "$DEV_ARTIFACT_DIGEST" =~ ^sha256: ]]; then
-    echo "refusing build: invalid host digest for ${DEV_CANONICAL_REF}" >&2
-    return 1
   fi
   printf '%s %s\n' "$DEV_CANONICAL_REF" "$DEV_ARTIFACT_DIGEST"
 }
@@ -113,6 +187,12 @@ ensureAgentArtifact() {
       echo "refusing agent artifact: existing ${DEV_AGENT_REF} has a different fingerprint label (never overwritten)" >&2
       return 1
     fi
+    # A hit must still describe the current source before distribution.
+    post_build="$(computeAgentImageFingerprint)" || post_build=""
+    if [[ "$post_build" != "$fingerprint" ]]; then
+      echo "refusing agent artifact: source fingerprint changed (retry)" >&2
+      return 1
+    fi
     if declare -F image_progress >/dev/null; then image_progress "agent artifact cache hit"; fi
   else
     if declare -F image_progress >/dev/null; then image_progress "building agent artifact"; fi
@@ -139,8 +219,16 @@ ensureAgentArtifact() {
       echo "refusing agent build: ${DEV_AGENT_REF} appeared during build (never overwritten)" >&2
       return 1
     fi
+    local temp_id
+    temp_id="$(docker image inspect "$temp_tag" --format '{{.Id}}')" || temp_id=""
     docker tag "$temp_tag" "$DEV_AGENT_REF"
+    recorded="$(docker image inspect "$DEV_AGENT_REF" --format '{{index .Config.Labels "offscreen.fingerprint"}}')" || recorded=""
+    DEV_AGENT_DIGEST="$(docker image inspect "$DEV_AGENT_REF" --format '{{.Id}}')" || DEV_AGENT_DIGEST=""
     docker rmi "$temp_tag" >/dev/null 2>&1 || true
+    if [[ "$recorded" != "$fingerprint" || -z "$temp_id" || "$DEV_AGENT_DIGEST" != "$temp_id" ]]; then
+      echo "refusing agent build: published ${DEV_AGENT_REF} does not match the built image" >&2
+      return 1
+    fi
     DEV_AGENT_BUILDS=1
   fi
   DEV_AGENT_DIGEST="$(docker image inspect "$DEV_AGENT_REF" --format '{{.Id}}')"
