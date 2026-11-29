@@ -1,0 +1,914 @@
+scope_hint	consumer_path	baseline_line	reference_form	affected_target	fragment	path_anchor_disposition
+active-checker	.agents/HARNESS.md	3	markdown-link	WORKFLOW.md		retained path/anchor
+active-checker	.agents/HARNESS.md	5	literal-path	AGENTS.md		retained path/anchor
+active-checker	.agents/HARNESS.md	5	literal-path	CLAUDE.md		retained path/anchor
+active-checker	.agents/HARNESS.md	7	markdown-link	.agents/references/context-economics.md		retained path/anchor
+active-checker	.agents/HARNESS.md	9	markdown-link	.agents/references/planner-investigation-standard.md		retained path/anchor
+active-checker	.agents/HARNESS.md	9	markdown-link	.cursor/MODEL-POLICY.md		retained path/anchor
+active-checker	.agents/HARNESS.md	9	markdown-link	CHATGPT.md		retained path/anchor
+active-checker	.agents/HARNESS.md	9	markdown-link	CLAUDE.md		retained path/anchor
+active-checker	.agents/HARNESS.md	23	literal-path	AGENTS.md		retained path/anchor
+active-checker	.agents/HARNESS.md	24	literal-path	AGENTS.md		retained path/anchor
+active-checker	.agents/HARNESS.md	24	literal-path	CLAUDE.md		retained path/anchor
+active-checker	.agents/HARNESS.md	25	literal-path	AGENTS.md		retained path/anchor
+active-checker	.agents/HARNESS.md	32	markdown-link	.agents/references/documentation-navigation-standard.md		retained path/anchor
+active-checker	.agents/HARNESS.md	42	markdown-link	.agents/roles/README.md		retained path/anchor
+active-checker	.agents/HARNESS.md	42	markdown-link	.agents/roles/assignments.md		retained path/anchor
+active-checker	.agents/HARNESS.md	48	markdown-link	.agents/knowledge/README.md		retained path/anchor
+active-checker	.agents/HARNESS.md	50	markdown-link	.agents/knowledge/README.md		retained path/anchor
+active-checker	.agents/HARNESS.md	54	markdown-link	.claude/MODEL-POLICY.md		retained path/anchor
+active-checker	.agents/HARNESS.md	54	markdown-link	.cursor/MODEL-POLICY.md		retained path/anchor
+active-checker	.agents/HARNESS.md	56	markdown-link	.agents/references/change-work-unit-standard.md		retained path/anchor
+active-checker	.agents/HARNESS.md	60	literal-path	AGENTS.md		retained path/anchor
+active-checker	.agents/HARNESS.md	85	markdown-link	.agents/rules/target-driven-renewal.md		retained path/anchor
+active-checker	.agents/HARNESS.md	97	markdown-link	.cursor/rules/frontend-implementation.mdc		retained path/anchor
+active-checker	.agents/HARNESS.md	101	literal-path	AGENTS.md		retained path/anchor
+active-checker	.agents/HARNESS.md	103	markdown-link	.agents/references/context-economics.md		retained path/anchor
+active-checker	.agents/README.md	3	markdown-link	REPOSITORY-STRUCTURE.md		retained path/anchor
+active-checker	.agents/README.md	5	markdown-link	WORKFLOW.md		retained path/anchor
+active-checker	.agents/README.md	7	markdown-link	.agents/HARNESS.md		retained path/anchor
+active-checker	.agents/README.md	9	markdown-link	.agents/HARNESS.md		retained path/anchor
+active-checker	.agents/README.md	9	markdown-link	.agents/references/context-economics.md		retained path/anchor
+active-checker	.agents/README.md	9	markdown-link	AGENTS.md		retained path/anchor
+active-checker	.agents/README.md	15	markdown-link	.agents/references/planning-artifact-quality.md		retained path/anchor
+active-checker	.agents/README.md	19	literal-path	AGENTS.md		retained path/anchor
+active-checker	.agents/README.md	23	markdown-link	.agents/knowledge/README.md		retained path/anchor
+active-checker	.agents/README.md	34	markdown-link	.agents/roles/README.md		retained path/anchor
+active-checker	.agents/README.md	34	markdown-link	.agents/roles/assignments.md		retained path/anchor
+active-checker	.agents/README.md	40	markdown-link	.agents/rules/documentation.md		retained path/anchor
+active-checker	.agents/README.md	40	markdown-link	.agents/rules/domain-design.md		retained path/anchor
+active-checker	.agents/README.md	40	markdown-link	.agents/rules/storyteller.md		retained path/anchor
+active-checker	.agents/README.md	40	markdown-link	.agents/rules/verification.md		retained path/anchor
+active-checker	.agents/README.md	40	markdown-link	.agents/rules/working-agreement.md		retained path/anchor
+active-checker	.agents/knowledge/README.md	22	markdown-link	.agents/knowledge/pack-standard.md		retained path/anchor
+active-checker	.agents/knowledge/README.md	43	literal-path	AGENTS.md		retained path/anchor
+active-checker	.agents/knowledge/README.md	50	markdown-link	.agents/knowledge/pack-standard.md		retained path/anchor
+active-checker	.agents/knowledge/README.md	64	markdown-link	.agents/references/context-economics.md		retained path/anchor
+active-checker	.agents/knowledge/scenario-lab.md	57	markdown-link	.agents/knowledge/pack-standard.md		retained path/anchor
+active-checker	.agents/knowledge/scenario-lab.md	129	markdown-link	.agents/references/context-economics.md		retained path/anchor
+active-checker	.agents/knowledge/testing-and-quality-evidence.md	187	markdown-link	.agents/rules/verification.md		retained path/anchor
+active-checker	.agents/references/bounded-parent-orchestration.md	3	markdown-link	.agents/references/planning-artifact-quality.md		retained path/anchor
+active-checker	.agents/references/bounded-parent-orchestration.md	3	markdown-link	AGENTS.md		retained path/anchor
+active-checker	.agents/references/bounded-parent-orchestration.md	29	markdown-link	.agents/references/planning-artifact-quality.md	4-submission-scale-and-measurement	retained path/anchor
+active-checker	.agents/references/bounded-parent-orchestration.md	31	markdown-link	.claude/MODEL-POLICY.md		retained path/anchor
+active-checker	.agents/references/bounded-parent-orchestration.md	31	markdown-link	.cursor/MODEL-POLICY.md		retained path/anchor
+active-checker	.agents/references/bounded-parent-orchestration.md	83	markdown-link	.agents/rules/code-quality.md		retained path/anchor
+active-checker	.agents/references/change-packet-profiles.md	3	markdown-link	.agents/references/planning-artifact-quality.md		retained path/anchor
+active-checker	.agents/references/change-packet-profiles.md	11	markdown-link	.agents/references/change-work-unit-standard.md		retained path/anchor
+active-checker	.agents/references/change-packet-profiles.md	30	markdown-link	.agents/references/planning-artifact-quality.md	3-execution-packet-shape	retained path/anchor
+active-checker	.agents/references/change-packet-profiles.md	30	markdown-link	.agents/references/planning-artifact-quality.md	4-submission-scale-and-measurement	retained path/anchor
+active-checker	.agents/references/change-packet-profiles.md	36	markdown-link	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+active-checker	.agents/references/change-packet-profiles.md	36	markdown-link	.agents/references/packet-design-manual.md		retained path/anchor
+active-checker	.agents/references/change-packet-profiles.md	36	markdown-link	.agents/references/packet-readiness-review.md		retained path/anchor
+active-checker	.agents/references/change-packet-profiles.md	36	markdown-link	.agents/references/planner-investigation-standard.md		retained path/anchor
+active-checker	.agents/references/change-packet-profiles.md	44	markdown-link	.agents/references/planning-artifact-quality.md	4-submission-scale-and-measurement	retained path/anchor
+active-checker	.agents/references/change-work-unit-standard.md	3	markdown-link	.agents/references/planning-artifact-quality.md		retained path/anchor
+active-checker	.agents/references/change-work-unit-standard.md	3	markdown-link	AGENTS.md		retained path/anchor
+active-checker	.agents/references/change-work-unit-standard.md	22	markdown-link	.agents/references/planning-artifact-quality.md	3-execution-packet-shape	retained path/anchor
+active-checker	.agents/references/change-work-unit-standard.md	26	markdown-link	.agents/rules/target-driven-renewal.md	design-verification-with-the-system	retained path/anchor
+active-checker	.agents/references/change-work-unit-standard.md	26	markdown-link	.agents/rules/verification.md		retained path/anchor
+active-checker	.agents/references/change-work-unit-standard.md	26	markdown-link	WORKFLOW.md	9-verification-review-and-the-next-loop	retained path/anchor
+active-checker	.agents/references/change-work-unit-standard.md	28	markdown-link	.agents/references/planning-artifact-quality.md	4-submission-scale-and-measurement	retained path/anchor
+active-checker	.agents/references/change-work-unit-standard.md	32	markdown-link	.agents/references/packet-design-manual.md		retained path/anchor
+active-checker	.agents/references/change-work-unit-standard.md	32	markdown-link	.agents/references/packet-readiness-review.md		retained path/anchor
+active-checker	.agents/references/change-work-unit-standard.md	32	markdown-link	.agents/rules/code-quality.md		retained path/anchor
+active-checker	.agents/references/change-work-unit-standard.md	34	markdown-link	REPOSITORY-STRUCTURE.md		retained path/anchor
+active-checker	.agents/references/change-work-unit-standard.md	51	markdown-link	.agents/references/bounded-parent-orchestration.md	mandatory-change-branch-policy	retained path/anchor
+active-checker	.agents/references/change-work-unit-standard.md	69	markdown-link	.agents/skills/change-workflow/assets/CHANGE.md	document-shape	retained path/anchor
+active-checker	.agents/references/change-work-unit-standard.md	73	markdown-link	.agents/skills/change-workflow/assets/CHANGE.md	document-shape	retained path/anchor
+active-checker	.agents/references/change-work-unit-standard.md	91	markdown-link	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+active-checker	.agents/references/change-work-unit-standard.md	97	markdown-link	REPOSITORY-STRUCTURE.md		retained path/anchor
+active-checker	.agents/references/context-economics.md	9	literal-path	AGENTS.md		retained path/anchor
+active-checker	.agents/references/context-economics.md	9	literal-path	CLAUDE.md		retained path/anchor
+active-checker	.agents/references/context-economics.md	41	markdown-link	.claude/MODEL-POLICY.md		retained path/anchor
+active-checker	.agents/references/context-economics.md	41	markdown-link	.cursor/MODEL-POLICY.md		retained path/anchor
+active-checker	.agents/references/context-economics.md	45	markdown-link	.agents/references/context-economics.md		retained path/anchor
+active-checker	.agents/references/cursor-usage-evaluation.md	3	markdown-link	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+active-checker	.agents/references/cursor-usage-evaluation.md	3	markdown-link	.cursor/MODEL-POLICY.md		retained path/anchor
+active-checker	.agents/references/documentation-navigation-standard.md	3	markdown-link	.agents/references/planning-artifact-quality.md		retained path/anchor
+active-checker	.agents/references/documentation-navigation-standard.md	3	markdown-link	.agents/rules/documentation.md		retained path/anchor
+active-checker	.agents/references/documentation-navigation-standard.md	3	markdown-link	REPOSITORY-STRUCTURE.md		retained path/anchor
+active-checker	.agents/references/documentation-navigation-standard.md	11	markdown-link	REPOSITORY-STRUCTURE.md	3-root-and-permanent-document-zones	retained path/anchor
+active-checker	.agents/references/documentation-navigation-standard.md	32	markdown-link	.agents/rules/documentation.md		retained path/anchor
+active-checker	.agents/references/documentation-navigation-standard.md	70	markdown-link	.agents/rules/documentation.md	source-adjacent-retrieval-maps-required-when-ownership-is-complex	retained path/anchor
+active-checker	.agents/references/industry-practices.md	7	literal-path	AGENTS.md		retained path/anchor
+active-checker	.agents/references/industry-practices.md	9	literal-path	AGENTS.md		retained path/anchor
+active-checker	.agents/references/industry-practices.md	9	literal-path	AGENTS.md		retained path/anchor
+active-checker	.agents/references/industry-practices.md	12	literal-path	AGENTS.md		retained path/anchor
+active-checker	.agents/references/packet-design-manual.md	3	markdown-link	.agents/references/packet-readiness-review.md		retained path/anchor
+active-checker	.agents/references/packet-design-manual.md	3	markdown-link	.agents/references/planner-investigation-standard.md		retained path/anchor
+active-checker	.agents/references/packet-design-manual.md	3	markdown-link	.agents/references/planning-artifact-quality.md		retained path/anchor
+active-checker	.agents/references/packet-design-manual.md	7	markdown-link	AGENTS.md	dependency-readiness-is-not-a-planner-blocker	retained path/anchor
+active-checker	.agents/references/packet-design-manual.md	15	markdown-link	.agents/references/planner-investigation-standard.md	before-authoring-settle-design-then-map-the-current-repo	retained path/anchor
+active-checker	.agents/references/packet-design-manual.md	15	markdown-link	.agents/rules/target-driven-renewal.md		retained path/anchor
+active-checker	.agents/references/packet-design-manual.md	15	markdown-link	AGENTS.md	investigation-depth	retained path/anchor
+active-checker	.agents/references/packet-design-manual.md	19	markdown-link	.agents/references/change-work-unit-standard.md	batch-execution-and-parallel-change-orchestration-2026-11-19	retained path/anchor
+active-checker	.agents/references/packet-design-manual.md	21	markdown-link	.agents/references/planning-artifact-quality.md	4-submission-scale-and-measurement	retained path/anchor
+active-checker	.agents/references/packet-design-manual.md	38	markdown-link	.agents/references/planning-artifact-quality.md	3-execution-packet-shape	retained path/anchor
+active-checker	.agents/references/packet-design-manual.md	59	markdown-link	.agents/references/packet-readiness-review.md		retained path/anchor
+active-checker	.agents/references/packet-readiness-review.md	5	markdown-link	AGENTS.md	dependency-readiness-is-not-a-planner-blocker	retained path/anchor
+active-checker	.agents/references/packet-readiness-review.md	5	markdown-link	AGENTS.md	finding-severity-and-blocking	retained path/anchor
+active-checker	.agents/references/packet-readiness-review.md	7	markdown-link	.agents/references/packet-design-manual.md		retained path/anchor
+active-checker	.agents/references/packet-readiness-review.md	7	markdown-link	.agents/references/planner-investigation-standard.md		retained path/anchor
+active-checker	.agents/references/packet-readiness-review.md	27	markdown-link	.agents/references/planning-artifact-quality.md	6-independent-review-submission-quality	retained path/anchor
+active-checker	.agents/references/packet-readiness-review.md	29	markdown-link	.agents/rules/target-driven-renewal.md	review-the-selected-evolution	retained path/anchor
+active-checker	.agents/references/packet-readiness-review.md	41	markdown-link	.agents/rules/verification.md		retained path/anchor
+active-checker	.agents/references/packet-readiness-review.md	49	markdown-link	REPOSITORY-STRUCTURE.md	durable-engineering-knowledge	retained path/anchor
+active-checker	.agents/references/packet-readiness-review.md	53	markdown-link	.agents/references/packet-review-checklist.md		retained path/anchor
+active-checker	.agents/references/packet-review-checklist.md	3	markdown-link	.agents/references/packet-readiness-review.md		retained path/anchor
+active-checker	.agents/references/packet-review-checklist.md	3	markdown-link	AGENTS.md	finding-severity-and-blocking	retained path/anchor
+active-checker	.agents/references/planner-investigation-standard.md	3	markdown-link	.agents/references/packet-design-manual.md		retained path/anchor
+active-checker	.agents/references/planner-investigation-standard.md	3	markdown-link	.agents/references/packet-readiness-review.md		retained path/anchor
+active-checker	.agents/references/planner-investigation-standard.md	3	markdown-link	.agents/rules/target-driven-renewal.md		retained path/anchor
+active-checker	.agents/references/planner-investigation-standard.md	3	markdown-link	AGENTS.md		retained path/anchor
+active-checker	.agents/references/planner-investigation-standard.md	3	markdown-link	CHATGPT.md		retained path/anchor
+active-checker	.agents/references/planner-investigation-standard.md	15	markdown-link	.agents/rules/verification.md		retained path/anchor
+active-checker	.agents/references/planner-investigation-standard.md	17	markdown-link	AGENTS.md	dependency-readiness-is-not-a-planner-blocker	retained path/anchor
+active-checker	.agents/references/planner-investigation-standard.md	19	markdown-link	.agents/rules/target-driven-renewal.md		retained path/anchor
+active-checker	.agents/references/planner-investigation-standard.md	19	markdown-link	.agents/rules/target-driven-renewal.md	select-the-evolution-and-freeze-it-early	retained path/anchor
+active-checker	.agents/references/planner-investigation-standard.md	19	markdown-link	.agents/rules/target-driven-renewal.md	stop-when-the-evolution-is-sufficient	retained path/anchor
+active-checker	.agents/references/planner-investigation-standard.md	19	markdown-link	AGENTS.md	investigation-depth	retained path/anchor
+active-checker	.agents/references/planner-investigation-standard.md	21	markdown-link	.agents/rules/target-driven-renewal.md	mandatory-independent-design-committee	retained path/anchor
+active-checker	.agents/references/planner-investigation-standard.md	27	literal-path	AGENTS.md		retained path/anchor
+active-checker	.agents/references/planner-investigation-standard.md	28	markdown-link	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+active-checker	.agents/references/planner-investigation-standard.md	28	markdown-link	.agents/references/change-work-unit-standard.md		retained path/anchor
+active-checker	.agents/references/planner-investigation-standard.md	28	markdown-link	.agents/references/packet-design-manual.md		retained path/anchor
+active-checker	.agents/references/planner-investigation-standard.md	28	markdown-link	.agents/references/packet-readiness-review.md		retained path/anchor
+active-checker	.agents/references/planner-investigation-standard.md	28	markdown-link	.agents/references/planning-artifact-quality.md		retained path/anchor
+active-checker	.agents/references/planner-investigation-standard.md	63	markdown-link	.agents/references/planning-artifact-quality.md	4-submission-scale-and-measurement	retained path/anchor
+active-checker	.agents/references/planner-investigation-standard.md	80	markdown-link	.agents/references/planning-artifact-quality.md	3-execution-packet-shape	retained path/anchor
+active-checker	.agents/references/planner-investigation-standard.md	86	markdown-link	.agents/references/packet-readiness-review.md		retained path/anchor
+active-checker	.agents/references/planning-artifact-quality.md	3	markdown-link	AGENTS.md	finding-severity-and-blocking	retained path/anchor
+active-checker	.agents/references/planning-artifact-quality.md	15	markdown-link	.agents/rules/target-driven-renewal.md	progressive-resolution-owner-decision-2026-11-27	retained path/anchor
+active-checker	.agents/references/planning-artifact-quality.md	91	markdown-link	.agents/rules/verification.md		retained path/anchor
+active-checker	.agents/references/planning-artifact-quality.md	121	markdown-link	AGENTS.md	finding-severity-and-blocking	retained path/anchor
+active-checker	.agents/references/repository-maintenance.md	29	markdown-link	REPOSITORY-STRUCTURE.md		retained path/anchor
+active-checker	.agents/references/task-execution-standard.md	3	markdown-link	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+active-checker	.agents/references/task-execution-standard.md	3	markdown-link	.agents/references/planning-artifact-quality.md		retained path/anchor
+active-checker	.agents/references/task-execution-standard.md	11	markdown-link	.agents/references/packet-design-manual.md		retained path/anchor
+active-checker	.agents/references/task-execution-standard.md	11	markdown-link	.agents/references/planner-investigation-standard.md		retained path/anchor
+active-checker	.agents/references/task-execution-standard.md	11	markdown-link	.agents/rules/code-quality.md		retained path/anchor
+active-checker	.agents/references/task-execution-standard.md	23	markdown-link	.agents/rules/verification.md		retained path/anchor
+active-checker	.agents/references/task-execution-standard.md	32	markdown-link	.agents/references/packet-readiness-review.md	audit-sequence	retained path/anchor
+active-checker	.agents/references/task-execution-standard.md	71	markdown-link	.agents/references/bounded-parent-orchestration.md	0a-budget-first-implementation-dispatcher-contract-2026-11-21	retained path/anchor
+active-checker	.agents/references/task-execution-standard.md	77	markdown-link	.agents/references/planning-artifact-quality.md	4-submission-scale-and-measurement	retained path/anchor
+active-checker	.agents/roles/README.md	5	markdown-link	.agents/references/role-orchestration.md		retained path/anchor
+active-checker	.agents/roles/README.md	5	markdown-link	.agents/roles/assignments.md		retained path/anchor
+active-checker	.agents/roles/README.md	32	markdown-link	.agents/references/change-work-unit-standard.md	batch-execution-and-parallel-change-orchestration-2026-11-19	retained path/anchor
+active-checker	.agents/roles/README.md	36	markdown-link	.claude/MODEL-POLICY.md		retained path/anchor
+active-checker	.agents/roles/README.md	36	markdown-link	.cursor/MODEL-POLICY.md		retained path/anchor
+active-checker	.agents/roles/README.md	59	markdown-link	.agents/roles/assignments.md		retained path/anchor
+active-checker	.agents/roles/catalog.md	3	markdown-link	.agents/roles/README.md		retained path/anchor
+active-checker	.agents/roles/catalog.md	3	markdown-link	.agents/roles/assignments.md		retained path/anchor
+active-checker	.agents/roles/playbooks/ui-feature.md	3	markdown-link	.agents/roles/README.md		retained path/anchor
+active-checker	.agents/roles/playbooks/ui-feature.md	3	markdown-link	.agents/roles/assignments.md		retained path/anchor
+active-checker	.agents/rules/code-quality.md	3	markdown-link	.agents/rules/verification.md		retained path/anchor
+active-checker	.agents/rules/code-quality.md	3	markdown-link	.agents/rules/working-agreement.md		retained path/anchor
+active-checker	.agents/rules/code-quality.md	3	markdown-link	AGENTS.md		retained path/anchor
+active-checker	.agents/rules/code-quality.md	90	markdown-link	.agents/rules/verification.md		retained path/anchor
+active-checker	.agents/rules/code-quality.md	107	markdown-link	REPOSITORY-STRUCTURE.md		retained path/anchor
+active-checker	.agents/rules/documentation.md	3	markdown-link	.agents/references/documentation-navigation-standard.md		retained path/anchor
+active-checker	.agents/rules/documentation.md	3	markdown-link	.agents/references/planning-artifact-quality.md		retained path/anchor
+active-checker	.agents/rules/documentation.md	3	markdown-link	REPOSITORY-STRUCTURE.md		retained path/anchor
+active-checker	.agents/rules/documentation.md	15	markdown-link	WORKFLOW.md	9-verification-review-and-the-next-loop	retained path/anchor
+active-checker	.agents/rules/documentation.md	19	markdown-link	.agents/references/change-work-unit-standard.md	documentation-only-change-admission-and-proof	retained path/anchor
+active-checker	.agents/rules/documentation.md	23	markdown-link	.agents/references/documentation-navigation-standard.md	2026-11-12-explicit-layered-retrieval-contract-for-cheap-coding-agents	retained path/anchor
+active-checker	.agents/rules/documentation.md	27	markdown-link	.agents/references/documentation-navigation-standard.md	maintenance-without-documentation-theater	retained path/anchor
+active-checker	.agents/rules/documentation.md	48	markdown-link	REPOSITORY-STRUCTURE.md	promotion-and-deletion-gate	retained path/anchor
+active-checker	.agents/rules/documentation.md	50	markdown-link	WORKFLOW.md	3-undertaking-group-a-real-transformation	retained path/anchor
+active-checker	.agents/rules/documentation.md	56	markdown-link	.agents/references/planning-artifact-quality.md	4-submission-scale-and-measurement	retained path/anchor
+active-checker	.agents/rules/documentation.md	64	markdown-link	.agents/references/documentation-navigation-standard.md	mechanical-retrieval-protocol-including-windows	retained path/anchor
+active-checker	.agents/rules/domain-design.md	3	markdown-link	.agents/rules/working-agreement.md		retained path/anchor
+active-checker	.agents/rules/session-minutes.md	38	literal-path	AGENTS.md		retained path/anchor
+active-checker	.agents/rules/target-driven-renewal.md	3	markdown-link	.agents/references/planning-artifact-quality.md		retained path/anchor
+active-checker	.agents/rules/target-driven-renewal.md	3	markdown-link	AGENTS.md		retained path/anchor
+active-checker	.agents/rules/target-driven-renewal.md	3	markdown-link	AGENTS.md	investigation-depth	retained path/anchor
+active-checker	.agents/rules/target-driven-renewal.md	7	markdown-link	.agents/rules/verification.md		retained path/anchor
+active-checker	.agents/rules/target-driven-renewal.md	18	markdown-link	AGENTS.md	investigation-depth	retained path/anchor
+active-checker	.agents/rules/target-driven-renewal.md	45	markdown-link	.agents/references/planner-investigation-standard.md	continuous-development-flow	retained path/anchor
+active-checker	.agents/rules/target-driven-renewal.md	59	markdown-link	AGENTS.md	finding-severity-and-blocking	retained path/anchor
+active-checker	.agents/rules/target-driven-renewal.md	65	markdown-link	REPOSITORY-STRUCTURE.md	durable-engineering-knowledge	retained path/anchor
+active-checker	.agents/rules/target-driven-renewal.md	75	markdown-link	.agents/rules/verification.md		retained path/anchor
+active-checker	.agents/rules/target-driven-renewal.md	115	markdown-link	.agents/references/planning-artifact-quality.md	4-submission-scale-and-measurement	retained path/anchor
+active-checker	.agents/rules/target-driven-renewal.md	139	markdown-link	.agents/rules/verification.md		retained path/anchor
+active-checker	.agents/rules/target-driven-renewal.md	178	markdown-link	WORKFLOW.md	9-verification-review-and-the-next-loop	retained path/anchor
+active-checker	.agents/rules/target-driven-renewal.md	186	markdown-link	AGENTS.md	finding-severity-and-blocking	retained path/anchor
+active-checker	.agents/rules/target-driven-renewal.md	194	markdown-link	.agents/references/planning-artifact-quality.md	6-independent-review-submission-quality	retained path/anchor
+active-checker	.agents/rules/target-driven-renewal.md	196	markdown-link	AGENTS.md	finding-severity-and-blocking	retained path/anchor
+active-checker	.agents/rules/target-driven-renewal.md	215	markdown-link	.agents/references/planning-artifact-quality.md	4-submission-scale-and-measurement	retained path/anchor
+active-checker	.agents/rules/target-driven-renewal.md	240	markdown-link	.agents/references/packet-readiness-review.md		retained path/anchor
+active-checker	.agents/rules/target-driven-renewal.md	244	markdown-link	.agents/knowledge/README.md		retained path/anchor
+active-checker	.agents/rules/verification.md	5	markdown-link	.agents/rules/target-driven-renewal.md		retained path/anchor
+active-checker	.agents/rules/verification.md	5	markdown-link	AGENTS.md		retained path/anchor
+active-checker	.agents/rules/verification.md	55	markdown-link	.agents/references/packet-readiness-review.md		retained path/anchor
+active-checker	.agents/rules/verification.md	93	markdown-link	REPOSITORY-STRUCTURE.md	durable-engineering-knowledge	retained path/anchor
+active-checker	.agents/rules/working-agreement.md	3	literal-path	AGENTS.md		retained path/anchor
+active-checker	.agents/rules/working-agreement.md	17	markdown-link	.agents/rules/target-driven-renewal.md		retained path/anchor
+active-checker	.agents/rules/working-agreement.md	17	markdown-link	.agents/rules/target-driven-renewal.md	progressive-resolution-owner-decision-2026-11-27	retained path/anchor
+active-checker	.agents/rules/working-agreement.md	17	markdown-link	AGENTS.md	investigation-depth	retained path/anchor
+active-checker	.agents/rules/working-agreement.md	19	markdown-link	.agents/rules/code-quality.md		retained path/anchor
+active-checker	.agents/rules/working-agreement.md	49	markdown-link	.agents/references/change-work-unit-standard.md		retained path/anchor
+active-checker	.agents/rules/working-agreement.md	55	markdown-link	.agents/rules/verification.md		retained path/anchor
+active-checker	.agents/skills/change-workflow/SKILL.md	8	markdown-link	.agents/references/change-work-unit-standard.md		retained path/anchor
+active-checker	.agents/skills/change-workflow/SKILL.md	8	markdown-link	WORKFLOW.md		retained path/anchor
+active-checker	.agents/skills/change-workflow/SKILL.md	12	markdown-link	.agents/references/bounded-parent-orchestration.md	0-dedicated-change-commission-owner-shorthand	retained path/anchor
+active-checker	.agents/skills/change-workflow/SKILL.md	16	markdown-link	.agents/references/planning-artifact-quality.md		retained path/anchor
+active-checker	.agents/skills/change-workflow/SKILL.md	20	markdown-link	.agents/references/planner-investigation-standard.md		retained path/anchor
+active-checker	.agents/skills/change-workflow/SKILL.md	20	markdown-link	.agents/rules/target-driven-renewal.md		retained path/anchor
+active-checker	.agents/skills/change-workflow/SKILL.md	22	markdown-link	.agents/references/change-work-unit-standard.md	documentation-only-change-admission-and-proof	retained path/anchor
+active-checker	.agents/skills/change-workflow/SKILL.md	26	markdown-link	.agents/references/packet-design-manual.md		retained path/anchor
+active-checker	.agents/skills/change-workflow/SKILL.md	26	markdown-link	.agents/references/packet-readiness-review.md		retained path/anchor
+active-checker	.agents/skills/change-workflow/SKILL.md	26	markdown-link	.agents/references/planning-artifact-quality.md	3-execution-packet-shape	retained path/anchor
+active-checker	.agents/skills/change-workflow/SKILL.md	26	markdown-link	.agents/skills/change-workflow/assets/CHANGE.md		retained path/anchor
+active-checker	.agents/skills/change-workflow/SKILL.md	30	markdown-link	.agents/references/change-work-unit-standard.md	batch-execution-and-parallel-change-orchestration-2026-11-19	retained path/anchor
+active-checker	.agents/skills/change-workflow/SKILL.md	34	markdown-link	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+active-checker	.agents/skills/change-workflow/SKILL.md	34	markdown-link	.agents/rules/verification.md		retained path/anchor
+active-checker	.agents/skills/change-workflow/SKILL.md	34	markdown-link	.agents/skills/implementation-slice/SKILL.md		retained path/anchor
+active-checker	.agents/skills/change-workflow/SKILL.md	38	markdown-link	REPOSITORY-STRUCTURE.md	durable-engineering-knowledge	retained path/anchor
+active-checker	.agents/skills/change-workflow/SKILL.md	42	markdown-link	REPOSITORY-STRUCTURE.md	promotion-and-deletion-gate	retained path/anchor
+active-checker	.agents/skills/change-workflow/assets/CHANGE.md	3	literal-path	AGENTS.md		retained path/anchor
+active-checker	.agents/skills/change-workflow/assets/CHANGE.md	12	literal-path	.agents/references/planning-artifact-quality.md		retained path/anchor
+active-checker	.agents/skills/context-economics/SKILL.md	8	markdown-link	.agents/references/context-economics.md		retained path/anchor
+active-checker	.agents/skills/diff-review/SKILL.md	10	markdown-link	.agents/knowledge/README.md		retained path/anchor
+active-checker	.agents/skills/documentation-reconciliation/SKILL.md	8	literal-path	.agents/rules/documentation.md		retained path/anchor
+active-checker	.agents/skills/documentation-reconciliation/SKILL.md	8	markdown-link	.agents/references/documentation-navigation-standard.md		retained path/anchor
+active-checker	.agents/skills/documentation-reconciliation/SKILL.md	22	markdown-link	REPOSITORY-STRUCTURE.md	durable-engineering-knowledge	retained path/anchor
+active-checker	.agents/skills/documentation-reconciliation/SKILL.md	26	markdown-link	.agents/references/planning-artifact-quality.md		retained path/anchor
+active-checker	.agents/skills/frontend-engineering/SKILL.md	10	markdown-link	.agents/rules/target-driven-renewal.md		retained path/anchor
+active-checker	.agents/skills/frontend-engineering/SKILL.md	16	literal-path	.agents/README.md		retained path/anchor
+active-checker	.agents/skills/harness-audit/SKILL.md	3	literal-path	AGENTS.md		retained path/anchor
+active-checker	.agents/skills/harness-audit/SKILL.md	10	markdown-link	.agents/HARNESS.md		retained path/anchor
+active-checker	.agents/skills/harness-audit/SKILL.md	10	markdown-link	.agents/HARNESS.md		retained path/anchor
+active-checker	.agents/skills/harness-audit/SKILL.md	11	literal-path	AGENTS.md		retained path/anchor
+active-checker	.agents/skills/harness-audit/SKILL.md	11	literal-path	AGENTS.md		retained path/anchor
+active-checker	.agents/skills/harness-audit/SKILL.md	11	literal-path	CLAUDE.md		retained path/anchor
+active-checker	.agents/skills/implementation-handoff/SKILL.md	8	markdown-link	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+active-checker	.agents/skills/implementation-handoff/SKILL.md	8	markdown-link	.agents/references/packet-readiness-review.md		retained path/anchor
+active-checker	.agents/skills/implementation-handoff/SKILL.md	8	markdown-link	.agents/references/planning-artifact-quality.md		retained path/anchor
+active-checker	.agents/skills/implementation-handoff/SKILL.md	10	markdown-link	.claude/MODEL-POLICY.md		retained path/anchor
+active-checker	.agents/skills/implementation-handoff/SKILL.md	10	markdown-link	.cursor/MODEL-POLICY.md		retained path/anchor
+active-checker	.agents/skills/implementation-handoff/SKILL.md	14	markdown-link	.agents/references/bounded-parent-orchestration.md	named-multi-change-dispatch	retained path/anchor
+active-checker	.agents/skills/implementation-handoff/SKILL.md	31	markdown-link	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+active-checker	.agents/skills/implementation-slice/SKILL.md	8	markdown-link	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+active-checker	.agents/skills/implementation-slice/SKILL.md	17	markdown-link	.agents/rules/code-quality.md		retained path/anchor
+active-checker	.agents/skills/implementation-slice/SKILL.md	18	markdown-link	.agents/rules/verification.md		retained path/anchor
+active-checker	.agents/skills/independent-design-review/SKILL.md	8	markdown-link	.agents/rules/target-driven-renewal.md	mandatory-independent-design-committee	retained path/anchor
+active-checker	.agents/skills/independent-design-review/SKILL.md	10	markdown-link	.agents/rules/target-driven-renewal.md	progressive-resolution-owner-decision-2026-11-27	retained path/anchor
+active-checker	.agents/skills/independent-design-review/SKILL.md	11	markdown-link	.agents/knowledge/README.md		retained path/anchor
+active-checker	.agents/skills/role-orchestration/SKILL.md	10	markdown-link	.agents/roles/README.md		retained path/anchor
+active-checker	.agents/skills/role-orchestration/SKILL.md	12	markdown-link	.agents/knowledge/README.md		retained path/anchor
+active-checker	.agents/skills/role-orchestration/SKILL.md	14	markdown-link	.claude/MODEL-POLICY.md		retained path/anchor
+active-checker	.agents/skills/role-orchestration/SKILL.md	14	markdown-link	.cursor/MODEL-POLICY.md		retained path/anchor
+active-checker	.agents/skills/test-strategy/SKILL.md	10	markdown-link	.agents/roles/README.md		retained path/anchor
+active-checker	.agents/skills/test-strategy/SKILL.md	11	markdown-link	.agents/knowledge/README.md		retained path/anchor
+active-checker	.claude/MODEL-POLICY.md	3	markdown-link	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+active-checker	.claude/MODEL-POLICY.md	3	markdown-link	AGENTS.md		retained path/anchor
+active-checker	.claude/MODEL-POLICY.md	23	markdown-link	.agents/references/bounded-parent-orchestration.md	named-multi-change-dispatch	retained path/anchor
+active-checker	.claude/agents/design-challenger.md	14	literal-path	AGENTS.md		retained path/anchor
+active-checker	.claude/agents/design-challenger.md	14	markdown-link	.claude/MODEL-POLICY.md		retained path/anchor
+active-checker	.claude/agents/evidence-runner.md	11	markdown-link	.claude/MODEL-POLICY.md		retained path/anchor
+active-checker	.claude/agents/evidence-runner.md	11	markdown-link	AGENTS.md		retained path/anchor
+active-checker	.claude/agents/failure-localizer.md	11	markdown-link	.claude/MODEL-POLICY.md		retained path/anchor
+active-checker	.claude/agents/failure-localizer.md	11	markdown-link	AGENTS.md		retained path/anchor
+active-checker	.claude/agents/implementer.md	11	markdown-link	.claude/MODEL-POLICY.md		retained path/anchor
+active-checker	.claude/agents/implementer.md	11	markdown-link	AGENTS.md		retained path/anchor
+active-checker	.claude/agents/test-strategist.md	14	literal-path	AGENTS.md		retained path/anchor
+active-checker	.claude/agents/test-strategist.md	14	markdown-link	.claude/MODEL-POLICY.md		retained path/anchor
+active-checker	.claude/agents/utility-worker.md	11	markdown-link	.claude/MODEL-POLICY.md		retained path/anchor
+active-checker	.claude/agents/utility-worker.md	11	markdown-link	AGENTS.md		retained path/anchor
+active-checker	.claude/skills/implementation-handoff/SKILL.md	6	markdown-link	.claude/MODEL-POLICY.md		retained path/anchor
+active-checker	.claude/skills/implementation-slice/SKILL.md	6	markdown-link	.agents/skills/implementation-slice/SKILL.md		retained path/anchor
+active-checker	.cursor/MODEL-POLICY.md	3	markdown-link	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+active-checker	.cursor/MODEL-POLICY.md	3	markdown-link	AGENTS.md		retained path/anchor
+active-checker	.cursor/MODEL-POLICY.md	30	markdown-link	.agents/references/bounded-parent-orchestration.md	0a-budget-first-composer-dispatcher-contract-2026-11-21	preexisting missing anchor
+active-checker	.cursor/agents/boundary-reviewer.md	8	markdown-link	.cursor/MODEL-POLICY.md		retained path/anchor
+active-checker	.cursor/agents/boundary-reviewer.md	8	markdown-link	.cursor/rules/execution-depth.mdc		retained path/anchor
+active-checker	.cursor/agents/design-challenger.md	12	literal-path	AGENTS.md		retained path/anchor
+active-checker	.cursor/agents/documentation-integrator.md	8	markdown-link	.cursor/MODEL-POLICY.md		retained path/anchor
+active-checker	.cursor/agents/documentation-integrator.md	8	markdown-link	.cursor/rules/execution-depth.mdc		retained path/anchor
+active-checker	.cursor/agents/evidence-runner.md	8	markdown-link	.cursor/MODEL-POLICY.md		retained path/anchor
+active-checker	.cursor/agents/evidence-runner.md	8	markdown-link	.cursor/rules/execution-depth.mdc		retained path/anchor
+active-checker	.cursor/agents/implementer.md	8	markdown-link	.cursor/MODEL-POLICY.md		retained path/anchor
+active-checker	.cursor/agents/implementer.md	8	markdown-link	.cursor/rules/execution-depth.mdc		retained path/anchor
+active-checker	.cursor/agents/researcher.md	8	markdown-link	.cursor/MODEL-POLICY.md		retained path/anchor
+active-checker	.cursor/agents/researcher.md	10	markdown-link	.cursor/rules/execution-depth.mdc		retained path/anchor
+active-checker	.cursor/agents/reviewer.md	8	markdown-link	.cursor/MODEL-POLICY.md		retained path/anchor
+active-checker	.cursor/agents/reviewer.md	10	markdown-link	.cursor/rules/execution-depth.mdc		retained path/anchor
+active-checker	.cursor/agents/test-strategist.md	12	literal-path	AGENTS.md		retained path/anchor
+active-checker	.cursor/agents/utility-worker.md	8	markdown-link	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+active-checker	.cursor/agents/utility-worker.md	8	markdown-link	.cursor/MODEL-POLICY.md		retained path/anchor
+active-checker	.cursor/rules/execution-depth.mdc	8	markdown-link	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+active-checker	.cursor/rules/execution-depth.mdc	8	markdown-link	AGENTS.md		retained path/anchor
+active-checker	.cursor/rules/execution-depth.mdc	10	markdown-link	.agents/references/planning-artifact-quality.md		retained path/anchor
+active-checker	.cursor/rules/execution-depth.mdc	10	markdown-link	AGENTS.md	finding-severity-and-blocking	retained path/anchor
+active-checker	.cursor/rules/execution-depth.mdc	14	markdown-link	.agents/references/bounded-parent-orchestration.md	0a-budget-first-composer-dispatcher-contract-2026-11-21	preexisting missing anchor
+active-checker	.cursor/rules/execution-depth.mdc	14	markdown-link	.cursor/MODEL-POLICY.md		retained path/anchor
+active-checker	.cursor/rules/execution-depth.mdc	20	markdown-link	.agents/rules/code-quality.md		retained path/anchor
+active-checker	.cursor/rules/frontend-implementation.mdc	9	markdown-link	.cursor/MODEL-POLICY.md		retained path/anchor
+active-checker	.cursor/rules/local-infra-unblock.mdc	8	literal-path	AGENTS.md		retained path/anchor
+active-checker	.cursor/rules/project.mdc	5	literal-path	.agents/HARNESS.md		retained path/anchor
+active-checker	.cursor/rules/project.mdc	5	literal-path	AGENTS.md		retained path/anchor
+active-checker	.cursor/rules/project.mdc	5	markdown-link	WORKFLOW.md		retained path/anchor
+active-checker	.github/copilot-instructions.md	3	literal-path	.agents/rules/code-quality.md		retained path/anchor
+active-checker	.github/copilot-instructions.md	3	literal-path	.agents/rules/verification.md		retained path/anchor
+active-checker	.github/copilot-instructions.md	3	literal-path	AGENTS.md		retained path/anchor
+active-checker	AGENTS.md	13	markdown-link	.agents/references/planner-investigation-standard.md	continuous-development-flow	retained path/anchor
+active-checker	AGENTS.md	29	markdown-link	.agents/references/planner-investigation-standard.md	artifact-handoff	retained path/anchor
+active-checker	AGENTS.md	42	markdown-link	REPOSITORY-STRUCTURE.md	durable-engineering-knowledge	retained path/anchor
+active-checker	AGENTS.md	44	markdown-link	.agents/rules/target-driven-renewal.md	review-the-selected-evolution	retained path/anchor
+active-checker	AGENTS.md	50	markdown-link	.agents/rules/target-driven-renewal.md		retained path/anchor
+active-checker	AGENTS.md	50	markdown-link	.agents/rules/target-driven-renewal.md	progressive-resolution-owner-decision-2026-11-27	retained path/anchor
+active-checker	AGENTS.md	60	markdown-link	.agents/references/planning-artifact-quality.md		retained path/anchor
+active-checker	AGENTS.md	64	markdown-link	.agents/rules/target-driven-renewal.md		retained path/anchor
+active-checker	AGENTS.md	64	markdown-link	.agents/rules/target-driven-renewal.md	progressive-resolution-owner-decision-2026-11-27	retained path/anchor
+active-checker	AGENTS.md	66	markdown-link	.agents/rules/target-driven-renewal.md	mandatory-independent-design-committee	retained path/anchor
+active-checker	AGENTS.md	82	markdown-link	REPOSITORY-STRUCTURE.md		retained path/anchor
+active-checker	AGENTS.md	82	markdown-link	WORKFLOW.md		retained path/anchor
+active-checker	AGENTS.md	83	markdown-link	.agents/references/planner-investigation-standard.md		retained path/anchor
+active-checker	AGENTS.md	83	markdown-link	CHATGPT.md		retained path/anchor
+active-checker	AGENTS.md	85	markdown-link	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+active-checker	AGENTS.md	88	markdown-link	.agents/HARNESS.md		retained path/anchor
+active-checker	AGENTS.md	88	markdown-link	.agents/README.md		retained path/anchor
+active-checker	AGENTS.md	88	markdown-link	.cursor/rules/execution-depth.mdc		retained path/anchor
+active-checker	AGENTS.md	88	markdown-link	CLAUDE.md		retained path/anchor
+active-checker	AGENTS.md	98	markdown-link	.agents/references/bounded-parent-orchestration.md	mandatory-change-branch-policy	retained path/anchor
+active-checker	AGENTS.md	100	markdown-link	.agents/references/change-work-unit-standard.md		retained path/anchor
+active-checker	AGENTS.md	100	markdown-link	.agents/references/packet-design-manual.md		retained path/anchor
+active-checker	AGENTS.md	100	markdown-link	.agents/references/packet-readiness-review.md		retained path/anchor
+active-checker	AGENTS.md	100	markdown-link	.agents/references/planning-artifact-quality.md		retained path/anchor
+active-checker	AGENTS.md	102	markdown-link	.agents/rules/verification.md		retained path/anchor
+active-checker	AGENTS.md	106	markdown-link	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+active-checker	AGENTS.md	106	markdown-link	WORKFLOW.md	9-verification-review-and-the-next-loop	retained path/anchor
+active-checker	AGENTS.md	108	markdown-link	.agents/rules/code-quality.md		retained path/anchor
+active-checker	AGENTS.md	108	markdown-link	.agents/rules/documentation.md		retained path/anchor
+active-checker	AGENTS.md	108	markdown-link	.agents/rules/verification.md		retained path/anchor
+active-checker	AGENTS.md	108	markdown-link	.claude/MODEL-POLICY.md		retained path/anchor
+active-checker	AGENTS.md	108	markdown-link	.cursor/MODEL-POLICY.md		retained path/anchor
+active-checker	AGENTS.md	112	markdown-link	.agents/references/change-work-unit-standard.md	batch-execution-and-parallel-change-orchestration-2026-11-19	retained path/anchor
+active-checker	AGENTS.md	114	markdown-link	REPOSITORY-STRUCTURE.md		retained path/anchor
+active-checker	CHATGPT.md	3	markdown-link	.agents/references/planner-investigation-standard.md		retained path/anchor
+active-checker	CHATGPT.md	3	markdown-link	.agents/references/planner-investigation-standard.md	artifact-handoff	retained path/anchor
+active-checker	CHATGPT.md	3	markdown-link	.agents/references/planner-investigation-standard.md	continuous-development-flow	retained path/anchor
+active-checker	CHATGPT.md	3	markdown-link	AGENTS.md		retained path/anchor
+active-checker	CHATGPT.md	7	markdown-link	.agents/references/planner-investigation-standard.md	continuous-development-flow	retained path/anchor
+active-checker	CHATGPT.md	15	markdown-link	.agents/references/planner-investigation-standard.md	artifact-handoff	retained path/anchor
+active-checker	CHATGPT.md	17	markdown-link	.agents/references/planner-investigation-standard.md	artifact-handoff	retained path/anchor
+active-checker	CHATGPT.md	23	literal-path	AGENTS.md		retained path/anchor
+active-checker	CHATGPT.md	25	literal-path	AGENTS.md		retained path/anchor
+active-checker	CHATGPT.md	25	literal-path	CHATGPT.md		retained path/anchor
+active-checker	CLAUDE.md	1	literal-path	AGENTS.md		retained path/anchor
+active-checker	CLAUDE.md	5	literal-path	.agents/HARNESS.md		retained path/anchor
+active-checker	CLAUDE.md	7	literal-path	AGENTS.md		retained path/anchor
+active-checker	CLAUDE.md	7	markdown-link	.claude/MODEL-POLICY.md		retained path/anchor
+active-checker	ENGINEERING.md	5	markdown-link	WORKFLOW.md		retained path/anchor
+active-checker	ENGINEERING.md	11	markdown-link	.agents/HARNESS.md		retained path/anchor
+active-checker	ENGINEERING.md	11	markdown-link	AGENTS.md		retained path/anchor
+active-checker	ENGINEERING.md	17	literal-path	.agents/HARNESS.md		retained path/anchor
+active-checker	ENGINEERING.md	17	literal-path	AGENTS.md		retained path/anchor
+active-checker	ENGINEERING.md	36	markdown-link	.agents/rules/target-driven-renewal.md		retained path/anchor
+active-checker	ENGINEERING.md	44	markdown-link	.agents/references/change-work-unit-standard.md		retained path/anchor
+active-checker	ENGINEERING.md	44	markdown-link	.agents/rules/documentation.md		retained path/anchor
+active-checker	ENGINEERING.md	66	markdown-link	.agents/references/documentation-navigation-standard.md		retained path/anchor
+active-checker	ENGINEERING.md	70	markdown-link	.agents/roles/README.md		retained path/anchor
+active-checker	ENGINEERING.md	72	markdown-link	.cursor/MODEL-POLICY.md		retained path/anchor
+active-checker	ENGINEERING.md	72	markdown-link	CHATGPT.md		retained path/anchor
+active-checker	ENGINEERING.md	72	markdown-link	CLAUDE.md		retained path/anchor
+active-checker	ENGINEERING.md	74	markdown-link	.agents/HARNESS.md		retained path/anchor
+active-checker	ENGINEERING.md	74	markdown-link	.agents/references/context-economics.md		retained path/anchor
+active-checker	ENGINEERING.md	112	markdown-link	.agents/README.md		retained path/anchor
+active-checker	README.md	54	markdown-link	WORKFLOW.md		retained path/anchor
+active-checker	README.md	55	markdown-link	REPOSITORY-STRUCTURE.md		retained path/anchor
+active-checker	README.md	57	markdown-link	AGENTS.md		retained path/anchor
+active-checker	README.md	57	markdown-link	CHATGPT.md		retained path/anchor
+active-checker	README.md	57	markdown-link	CLAUDE.md		retained path/anchor
+active-checker	README.md	107	markdown-link	AGENTS.md		retained path/anchor
+active-checker	README.md	107	markdown-link	CHATGPT.md		retained path/anchor
+active-checker	README.md	107	markdown-link	CLAUDE.md		retained path/anchor
+active-checker	README.md	108	markdown-link	AGENTS.md		retained path/anchor
+active-checker	REPOSITORY-STRUCTURE.md	3	markdown-link	WORKFLOW.md		retained path/anchor
+active-checker	REPOSITORY-STRUCTURE.md	30	markdown-link	WORKFLOW.md		retained path/anchor
+active-checker	REPOSITORY-STRUCTURE.md	31	literal-path	REPOSITORY-STRUCTURE.md		retained path/anchor
+active-checker	REPOSITORY-STRUCTURE.md	32	literal-path	AGENTS.md		retained path/anchor
+active-checker	REPOSITORY-STRUCTURE.md	32	literal-path	CHATGPT.md		retained path/anchor
+active-checker	REPOSITORY-STRUCTURE.md	32	literal-path	CLAUDE.md		retained path/anchor
+active-checker	REPOSITORY-STRUCTURE.md	33	markdown-link	.agents/README.md		retained path/anchor
+active-checker	REPOSITORY-STRUCTURE.md	48	markdown-link	.agents/HARNESS.md		retained path/anchor
+active-checker	REPOSITORY-STRUCTURE.md	74	markdown-link	WORKFLOW.md	3-undertaking-group-a-real-transformation	retained path/anchor
+active-checker	REPOSITORY-STRUCTURE.md	76	markdown-link	.agents/references/planning-artifact-quality.md		retained path/anchor
+active-checker	REPOSITORY-STRUCTURE.md	76	markdown-link	AGENTS.md	finding-severity-and-blocking	retained path/anchor
+active-checker	REPOSITORY-STRUCTURE.md	80	markdown-link	.agents/references/bounded-parent-orchestration.md	mandatory-change-branch-policy	retained path/anchor
+active-checker	REPOSITORY-STRUCTURE.md	151	literal-path	AGENTS.md		retained path/anchor
+active-checker	REPOSITORY-STRUCTURE.md	151	markdown-link	WORKFLOW.md		retained path/anchor
+active-checker	REPOSITORY-STRUCTURE.md	167	markdown-link	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+active-checker	REPOSITORY-STRUCTURE.md	167	markdown-link	WORKFLOW.md		retained path/anchor
+active-checker	REPOSITORY-STRUCTURE.md	170	markdown-link	.agents/references/change-work-unit-standard.md		retained path/anchor
+active-checker	REPOSITORY-STRUCTURE.md	172	markdown-link	.agents/references/documentation-navigation-standard.md		retained path/anchor
+active-checker	REPOSITORY-STRUCTURE.md	172	markdown-link	.agents/rules/documentation.md		retained path/anchor
+active-checker	WORKFLOW.md	3	markdown-link	AGENTS.md		retained path/anchor
+active-checker	WORKFLOW.md	3	markdown-link	REPOSITORY-STRUCTURE.md		retained path/anchor
+active-checker	WORKFLOW.md	5	markdown-link	.agents/rules/target-driven-renewal.md	progressive-resolution-owner-decision-2026-11-27	retained path/anchor
+active-checker	WORKFLOW.md	5	markdown-link	AGENTS.md	delivery-over-procedure-owner-decision-2026-11-27	retained path/anchor
+active-checker	WORKFLOW.md	9	markdown-link	AGENTS.md	dependency-readiness-is-not-a-planner-blocker	retained path/anchor
+active-checker	WORKFLOW.md	49	markdown-link	AGENTS.md		retained path/anchor
+active-checker	WORKFLOW.md	50	markdown-link	.agents/references/planner-investigation-standard.md		retained path/anchor
+active-checker	WORKFLOW.md	50	markdown-link	.agents/rules/target-driven-renewal.md		retained path/anchor
+active-checker	WORKFLOW.md	51	markdown-link	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+active-checker	WORKFLOW.md	53	markdown-link	.agents/references/packet-readiness-review.md		retained path/anchor
+active-checker	WORKFLOW.md	53	markdown-link	.agents/rules/target-driven-renewal.md	mandatory-independent-design-committee	retained path/anchor
+active-checker	WORKFLOW.md	53	markdown-link	AGENTS.md	finding-severity-and-blocking	retained path/anchor
+active-checker	WORKFLOW.md	67	markdown-link	REPOSITORY-STRUCTURE.md		retained path/anchor
+active-checker	WORKFLOW.md	81	markdown-link	.agents/rules/target-driven-renewal.md		retained path/anchor
+active-checker	WORKFLOW.md	81	markdown-link	AGENTS.md	investigation-depth	retained path/anchor
+active-checker	WORKFLOW.md	83	markdown-link	.agents/references/planning-artifact-quality.md		retained path/anchor
+active-checker	WORKFLOW.md	102	markdown-link	.agents/references/bounded-parent-orchestration.md	mandatory-change-branch-policy	retained path/anchor
+active-checker	WORKFLOW.md	102	markdown-link	.agents/references/change-work-unit-standard.md	batch-execution-and-parallel-change-orchestration-2026-11-19	retained path/anchor
+active-checker	WORKFLOW.md	108	markdown-link	.agents/references/packet-design-manual.md		retained path/anchor
+active-checker	WORKFLOW.md	108	markdown-link	.agents/references/packet-readiness-review.md		retained path/anchor
+active-checker	WORKFLOW.md	108	markdown-link	.agents/references/planner-investigation-standard.md		retained path/anchor
+active-checker	WORKFLOW.md	108	markdown-link	.agents/references/planning-artifact-quality.md		retained path/anchor
+active-checker	WORKFLOW.md	108	markdown-link	AGENTS.md	submission-shape	retained path/anchor
+active-checker	WORKFLOW.md	122	markdown-link	.agents/references/bounded-parent-orchestration.md	mandatory-change-branch-policy	retained path/anchor
+active-checker	WORKFLOW.md	128	markdown-link	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+active-checker	WORKFLOW.md	132	markdown-link	.agents/rules/target-driven-renewal.md	design-verification-with-the-system	retained path/anchor
+active-checker	WORKFLOW.md	132	markdown-link	.agents/rules/verification.md		retained path/anchor
+active-checker	WORKFLOW.md	146	markdown-link	REPOSITORY-STRUCTURE.md	6-housekeeping-procedure-by-zone	retained path/anchor
+active-checker	WORKFLOW.md	148	markdown-link	.agents/references/documentation-navigation-standard.md		retained path/anchor
+active-checker	WORKFLOW.md	148	markdown-link	.agents/rules/code-quality.md		retained path/anchor
+active-checker	WORKFLOW.md	158	markdown-link	.agents/references/planner-investigation-standard.md		retained path/anchor
+active-checker	WORKFLOW.md	159	markdown-link	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+active-checker	docs/README.md	3	markdown-link	REPOSITORY-STRUCTURE.md		retained path/anchor
+active-checker	docs/README.md	5	markdown-link	WORKFLOW.md		retained path/anchor
+active-checker	docs/README.md	57	markdown-link	.agents/HARNESS.md		retained path/anchor
+active-checker	docs/README.md	57	markdown-link	.agents/references/change-work-unit-standard.md		retained path/anchor
+active-checker	docs/runbooks/chatgpt-design-snapshot.md	63	markdown-link	CHATGPT.md		retained path/anchor
+active-checker	docs/runbooks/chatgpt-design-snapshot.md	77	markdown-link	.agents/HARNESS.md		retained path/anchor
+active-checker	docs/runbooks/dev-worktree-stacks.md	37	markdown-link	AGENTS.md		retained path/anchor
+active-checker	docs/runbooks/local-development.md	112	markdown-link	.agents/rules/verification.md		retained path/anchor
+active-checker	docs/technical/client/architecture.md	287	markdown-link	.agents/rules/target-driven-renewal.md		retained path/anchor
+active-checker	docs/technical/platform/developer-environments.md	134	markdown-link	.agents/rules/documentation.md	documentation-is-the-product-bible--non-negotiable	retained path/anchor
+active-checker	docs/technical/storyteller/request-context-and-cost.md	7	markdown-link	.agents/references/context-economics.md		retained path/anchor
+active-checker	packages/config/README.md	9	markdown-link	.agents/HARNESS.md		retained path/anchor
+active-checker	packages/config/README.md	9	markdown-link	.agents/rules/verification.md		retained path/anchor
+active-checker	packages/db/README.md	55	markdown-link	.agents/rules/verification.md		retained path/anchor
+active-checker	packages/storyteller/README.md	56	markdown-link	.agents/rules/storyteller.md		retained path/anchor
+active-checker	packages/storyteller/README.md	64	markdown-link	.agents/rules/verification.md		retained path/anchor
+active-checker	tools/api-integration/README.md	26	markdown-link	.agents/rules/verification.md		retained path/anchor
+active-checker	work/changes/README.md	23	markdown-link	.agents/references/planning-artifact-quality.md		retained path/anchor
+active-checker	work/changes/README.md	23	markdown-link	AGENTS.md	finding-severity-and-blocking	retained path/anchor
+active-checker	work/changes/README.md	188	markdown-link	.agents/rules/code-quality.md	human-ownership-refactors-controlled-mechanical-freedom	retained path/anchor
+active-checker	work/changes/open/database-foundation/READINESS-REVIEW-01.md	66	literal-path	AGENTS.md		retained path/anchor
+active-checker	work/changes/open/database-foundation/READINESS-REVIEW-01.md	66	literal-path	CHATGPT.md		retained path/anchor
+active-checker	work/changes/open/database-foundation/READINESS-REVIEW-01.md	313	literal-path	.agents/references/packet-readiness-review.md		retained path/anchor
+active-checker	work/changes/open/database-foundation/READINESS-REVIEW-02.md	43	literal-path	AGENTS.md		retained path/anchor
+active-checker	work/changes/open/database-foundation/READINESS-REVIEW-02.md	43	literal-path	CHATGPT.md		retained path/anchor
+active-checker	work/changes/open/worker-runtime/READINESS-REVIEW-02.md	42	literal-path	AGENTS.md		retained path/anchor
+active-checker	work/changes/open/worker-runtime/READINESS-REVIEW-02.md	42	literal-path	CHATGPT.md		retained path/anchor
+active-checker	work/designs/README.md	3	markdown-link	REPOSITORY-STRUCTURE.md	4-work-is-temporary-coordination-not-product-truth	retained path/anchor
+active-checker	work/designs/README.md	11	markdown-link	.agents/rules/target-driven-renewal.md		retained path/anchor
+active-checker	work/designs/README.md	11	markdown-link	.agents/rules/target-driven-renewal.md	mandatory-formal-architecture-defense-and-convergence	retained path/anchor
+active-checker	work/designs/README.md	11	markdown-link	.agents/rules/target-driven-renewal.md	mandatory-independent-design-committee	retained path/anchor
+active-checker	work/designs/README.md	11	markdown-link	.agents/rules/target-driven-renewal.md	progressive-resolution-owner-decision-2026-11-27	retained path/anchor
+active-checker	work/designs/README.md	11	markdown-link	AGENTS.md	investigation-depth	retained path/anchor
+active-checker	work/designs/README.md	13	markdown-link	.agents/references/planning-artifact-quality.md		retained path/anchor
+active-checker	work/designs/open/repository-agent-workbench/AGENT-NATIVE-EVALUATION.md	53	markdown-link	.agents/references/context-economics.md		retained path/anchor
+active-checker	work/designs/open/repository-agent-workbench/AGENT-NATIVE-EVALUATION.md	53	markdown-link	.agents/references/documentation-navigation-standard.md		retained path/anchor
+active-checker	work/designs/open/repository-agent-workbench/AGENT-NATIVE-EVALUATION.md	53	markdown-link	AGENTS.md		retained path/anchor
+active-checker	work/designs/open/repository-agent-workbench/README.md	8	literal-path	AGENTS.md		retained path/anchor
+active-checker	work/designs/open/repository-agent-workbench/README.md	34	markdown-link	.agents/HARNESS.md		retained path/anchor
+active-checker	work/designs/open/repository-agent-workbench/README.md	34	markdown-link	.agents/references/context-economics.md		retained path/anchor
+active-checker	work/designs/open/repository-agent-workbench/README.md	34	markdown-link	.agents/references/documentation-navigation-standard.md		retained path/anchor
+active-checker	work/designs/open/repository-agent-workbench/TARGET.md	3	markdown-link	.agents/HARNESS.md		retained path/anchor
+active-checker	work/designs/open/repository-agent-workbench/TARGET.md	3	markdown-link	AGENTS.md		retained path/anchor
+active-checker	work/designs/open/repository-agent-workbench/TARGET.md	7	literal-path	AGENTS.md		retained path/anchor
+active-checker	work/designs/open/technical-knowledge-refoundation/README.md	26	markdown-link	.agents/rules/documentation.md		retained path/anchor
+active-checker	work/designs/open/technical-knowledge-refoundation/README.md	26	markdown-link	.agents/rules/target-driven-renewal.md		retained path/anchor
+active-checker	work/designs/open/technical-knowledge-refoundation/SOURCE-LANDSCAPE.md	3	literal-path	AGENTS.md		retained path/anchor
+active-checker	work/designs/open/technical-knowledge-refoundation/committee/pass-01.md	19	literal-path	AGENTS.md		retained path/anchor
+active-checker	work/designs/open/technical-knowledge-refoundation/committee/pass-01.md	19	literal-path	CHATGPT.md		retained path/anchor
+active-checker	work/designs/open/technical-knowledge-refoundation/committee/pass-01.md	37	literal-path	AGENTS.md		retained path/anchor
+active-checker	work/designs/open/worker-runtime/committee/pass-01.md	51	literal-path	AGENTS.md		retained path/anchor
+active-checker	work/designs/open/worker-runtime/committee/pass-01.md	51	literal-path	CHATGPT.md		retained path/anchor
+historical	evidence/README.md	3	markdown-link	REPOSITORY-STRUCTURE.md	5-durable-history-evidence-and-concluded-research	retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/engineering/README.md	9	markdown-link	.agents/HARNESS.md		retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/engineering/README.md	9	markdown-link	.agents/README.md		retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/engineering/ai-development-system.md	5	literal-path	AGENTS.md		retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/engineering/ai-development-system.md	20	markdown-link	.agents/rules/target-driven-renewal.md		retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/engineering/ai-development-system.md	32	markdown-link	.agents/roles/README.md		retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/engineering/ai-development-system.md	32	markdown-link	.agents/roles/assignments.md		retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/engineering/ai-development-system.md	63	markdown-link	.agents/references/documentation-navigation-standard.md	2026-11-12-explicit-layered-retrieval-contract-for-cheap-coding-agents	retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/engineering/audits/react-next-gap-2026-11-11.md	9	markdown-link	.agents/rules/target-driven-renewal.md		retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/engineering/audits/react-next-gap-2026-11-12.md	11	markdown-link	.agents/references/change-work-unit-standard.md		retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/engineering/audits/react-next-gap-2026-11-12.md	11	markdown-link	.agents/rules/target-driven-renewal.md		retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/engineering/audits/react-next-gap-2026-11-12.md	11	markdown-link	AGENTS.md		retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/engineering/audits/react-next-gap-2026-11-12.md	163	literal-path	.agents/rules/verification.md		retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/engineering/code-navigation.md	56	markdown-link	.agents/rules/documentation.md		retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/engineering/code-quality.md	121	markdown-link	.agents/rules/verification.md		retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/engineering/coding-agent-evaluation.md	31	literal-path	AGENTS.md		retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/engineering/coding-agent-evaluation.md	36	markdown-link	.agents/HARNESS.md		retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/engineering/coding-agent-evaluation.md	36	markdown-link	.agents/references/context-economics.md		retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/engineering/coding-agent-evaluation.md	120	markdown-link	.agents/references/documentation-navigation-standard.md	2026-11-12-explicit-layered-retrieval-contract-for-cheap-coding-agents	retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/engineering/engine-model.md	96	markdown-link	.agents/rules/documentation.md		retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/engineering/frontend-execution-playbook.md	31	literal-path	AGENTS.md		retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/engineering/frontend-execution-playbook.md	58	markdown-link	.agents/rules/verification.md		retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/engineering/storyteller-tuning.md	3	markdown-link	.agents/rules/storyteller.md		retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/engineering/storyteller-tuning.md	3	markdown-link	.agents/rules/storyteller.md		retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/engineering/targets/README.md	3	markdown-link	.agents/rules/target-driven-renewal.md		retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/engineering/targets/react-next.md	259	markdown-link	.agents/rules/target-driven-renewal.md		retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/operations/development.md	99	markdown-link	.agents/rules/verification.md		retained path/anchor
+historical	evidence/inspections/doc01-retained-observations/programs/engine/evidence/final-readiness-review.md	56	literal-path	.agents/references/change-work-unit-standard.md		retained path/anchor
+historical	evidence/runs/2026-11-26-temporal-platform.md	96	markdown-link	.agents/rules/target-driven-renewal.md		retained path/anchor
+historical	research/README.md	3	markdown-link	REPOSITORY-STRUCTURE.md	5-durable-history-evidence-and-concluded-research	retained path/anchor
+historical	research/agent-practice/BACKLOG-CONVERGENCE-2026-11-18.md	14	markdown-link	WORKFLOW.md		retained path/anchor
+historical	research/agent-practice/CODE-ARCHITECTURE-HEALTH-2026-11.md	3	markdown-link	.agents/rules/code-quality.md		retained path/anchor
+historical	research/agent-practice/DOCUMENTATION-EDITORIAL-AUDIT-2026-11-18.md	3	markdown-link	.agents/references/documentation-navigation-standard.md		retained path/anchor
+historical	research/agent-practice/DOCUMENTATION-EDITORIAL-AUDIT-2026-11-18.md	3	markdown-link	.agents/rules/documentation.md		retained path/anchor
+historical	research/agent-practice/DOCUMENTATION-EDITORIAL-AUDIT-2026-11-18.md	3	markdown-link	WORKFLOW.md		retained path/anchor
+historical	research/agent-practice/README.md	3	markdown-link	.agents/README.md		retained path/anchor
+historical	research/agent-practice/REPOSITORY-HOUSEKEEPING-2026-11-17.md	3	markdown-link	.agents/rules/documentation.md		retained path/anchor
+historical	research/agent-practice/REPOSITORY-HOUSEKEEPING-2026-11-17.md	3	markdown-link	REPOSITORY-STRUCTURE.md		retained path/anchor
+historical	research/agent-practice/RETRIEVAL-EXPERIMENTS-2026-11-17.md	5	markdown-link	.agents/HARNESS.md		retained path/anchor
+historical	research/agent-practice/RETRIEVAL-EXPERIMENTS-2026-11-17.md	5	markdown-link	AGENTS.md		retained path/anchor
+historical	research/agent-practice/coding-agent-knowledge.md	7	markdown-link	.agents/knowledge/README.md		retained path/anchor
+historical	research/agent-practice/coding-agent-target-standard.md	47	literal-path	AGENTS.md		retained path/anchor
+historical	research/agent-practice/coding-agent-target-standard.md	72	literal-path	CLAUDE.md		retained path/anchor
+historical	research/engineering-manuals.md	13	markdown-link	.agents/HARNESS.md		retained path/anchor
+historical	research/legacy-audits/react-next-gap-2026-11-12.md	11	markdown-link	.agents/references/change-work-unit-standard.md		retained path/anchor
+historical	research/legacy-audits/react-next-gap-2026-11-12.md	11	markdown-link	.agents/rules/target-driven-renewal.md		retained path/anchor
+historical	research/legacy-audits/react-next-gap-2026-11-12.md	11	markdown-link	AGENTS.md		retained path/anchor
+historical	research/legacy-audits/react-next-gap-2026-11-12.md	163	literal-path	.agents/rules/verification.md		retained path/anchor
+historical	research/legacy-engineering/frontend-execution-playbook.md	31	literal-path	AGENTS.md		retained path/anchor
+historical	research/legacy-engineering/frontend-execution-playbook.md	58	markdown-link	.agents/rules/verification.md		retained path/anchor
+historical	work/changes/archive/2026-11/data/2026-11-22--fork02-v2-checkpoint-roundtrip-fidelity/TASKS.md	3	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/data/2026-11-22--fork02-v2-checkpoint-roundtrip-fidelity/TASKS.md	3	literal-path	CHATGPT.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/AUDIT-BASELINE.md	47	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/AUDIT-BASELINE.md	75	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/CONFLICT-LEDGER.md	11	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/MIGRATION.md	8	literal-path	.agents/references/documentation-navigation-standard.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/MIGRATION.md	8	literal-path	.agents/rules/documentation.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/MIGRATION.md	8	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/MIGRATION.md	37	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/MIGRATION.md	37	literal-path	CLAUDE.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/MIGRATION.md	101	literal-path	.agents/HARNESS.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/MIGRATION.md	101	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/MIGRATION.md	101	literal-path	CLAUDE.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/P1-INVENTORY.md	38	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/SUBJECT-OWNERSHIP.md	19	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/SUBJECT-OWNERSHIP.md	41	literal-path	.agents/references/documentation-navigation-standard.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/SUBJECT-OWNERSHIP.md	41	literal-path	.agents/rules/documentation.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/SUBJECT-OWNERSHIP.md	41	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/TARGET-ARCHITECTURE.md	3	literal-path	.agents/references/documentation-navigation-standard.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/TARGET-ARCHITECTURE.md	38	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/TARGET-ARCHITECTURE.md	235	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/non-docs-consumers.json	5	literal-path	.agents/references/documentation-navigation-standard.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/non-docs-consumers.json	13	literal-path	.agents/rules/documentation.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/non-docs-consumers.json	29	literal-path	.agents/HARNESS.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/non-docs-consumers.json	33	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/non-docs-consumers.json	41	literal-path	.agents/README.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/non-docs-consumers.json	45	literal-path	.agents/references/change-work-unit-standard.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/non-docs-consumers.json	53	literal-path	.agents/rules/working-agreement.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/non-docs-consumers.json	61	literal-path	.agents/knowledge/README.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/non-docs-consumers.json	93	literal-path	.agents/references/context-economics.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/non-docs-consumers.json	169	literal-path	.agents/rules/domain-design.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/non-docs-consumers.json	173	literal-path	.agents/rules/storyteller.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/non-docs-consumers.json	177	literal-path	.agents/rules/target-driven-renewal.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/non-docs-consumers.json	181	literal-path	.agents/rules/verification.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/non-docs-consumers.json	197	literal-path	.agents/skills/change-workflow/assets/CHANGE.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/non-docs-consumers.json	225	literal-path	.agents/skills/implementation-slice/SKILL.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc01-documentation-architecture/non-docs-consumers.json	241	literal-path	.cursor/rules/frontend-implementation.mdc		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--doc04-shadow-knowledge-retirement/AUDIT.md	87	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--wiki08-content-quality-gates/CHANGE.md	64	literal-path	.agents/references/documentation-navigation-standard.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--wiki08-content-quality-gates/CHANGE.md	64	literal-path	.agents/rules/documentation.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--wiki08-content-quality-gates/CLAIMS.md	11	literal-path	AGENTS.md	boundaries	preexisting missing anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--wiki08-content-quality-gates/CLAIMS.md	29	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-16--wiki08-content-quality-gates/CLAIMS.md	31	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-19--wiki18-agent-execution-context-budget-and-navigation/CHANGE.md	6	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-19--wiki18-agent-execution-context-budget-and-navigation/CHANGE.md	9	markdown-link	.cursor/MODEL-POLICY.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-19--wiki18-agent-execution-context-budget-and-navigation/CHANGE.md	11	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-19--wiki18-agent-execution-context-budget-and-navigation/CHANGE.md	11	markdown-link	.cursor/MODEL-POLICY.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-19--wiki18-agent-execution-context-budget-and-navigation/CHANGE.md	11	markdown-link	.cursor/rules/execution-depth.mdc		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-19--wiki18-agent-execution-context-budget-and-navigation/CHANGE.md	13	markdown-link	.cursor/MODEL-POLICY.md	subagent-roster-pin-actual-file-metadata	retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-19--wiki18-agent-execution-context-budget-and-navigation/CHANGE.md	15	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-19--wiki18-agent-execution-context-budget-and-navigation/CHANGE.md	15	markdown-link	.agents/references/planner-investigation-standard.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-19--wiki18-agent-execution-context-budget-and-navigation/CHANGE.md	15	markdown-link	CHATGPT.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-19--wiki18-agent-execution-context-budget-and-navigation/CHANGE.md	25	markdown-link	.agents/references/planner-investigation-standard.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-19--wiki18-agent-execution-context-budget-and-navigation/CHANGE.md	25	markdown-link	.cursor/MODEL-POLICY.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-19--wiki18-agent-execution-context-budget-and-navigation/CHANGE.md	31	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-19--wiki18-agent-execution-context-budget-and-navigation/CHANGE.md	38	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-19--wiki18-agent-execution-context-budget-and-navigation/CHANGE.md	42	literal-path	.agents/skills/implementation-slice/SKILL.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-19--wiki18-agent-execution-context-budget-and-navigation/CHANGE.md	42	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-19--wiki18-agent-execution-context-budget-and-navigation/CHANGE.md	54	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-19--wiki18-agent-execution-context-budget-and-navigation/CHANGE.md	62	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-19--wiki18-agent-execution-context-budget-and-navigation/CHANGE.md	63	literal-path	.agents/skills/implementation-slice/SKILL.md		retained path/anchor
+historical	work/changes/archive/2026-11/documentation/2026-11-23--doc-dev01-parallel-dev-documentation/CHANGE.md	15	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/infrastructure/2026-11-23--dxk10a-reserve-attach-foundation/CHANGE.md	44	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/infrastructure/2026-11-23--dxk10a-reserve-attach-foundation/CHANGE.md	44	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/maintenance/2026-11-17--hk06-maintenance-inventory-and-lifecycle/CHANGE.md	3	markdown-link	.agents/references/change-work-unit-standard.md		retained path/anchor
+historical	work/changes/archive/2026-11/maintenance/2026-11-17--hk06-maintenance-inventory-and-lifecycle/CHANGE.md	19	literal-path	.agents/README.md		retained path/anchor
+historical	work/changes/archive/2026-11/maintenance/2026-11-17--hk07-dependency-aware-freshness/CHANGE.md	33	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/maintenance/2026-11-17--hk08-maintenance-feedback-and-status-convergence/CHANGE.md	3	markdown-link	.agents/references/change-work-unit-standard.md		retained path/anchor
+historical	work/changes/archive/2026-11/maintenance/2026-11-17--hk08-maintenance-feedback-and-status-convergence/CHANGE.md	36	literal-path	.agents/README.md		retained path/anchor
+historical	work/changes/archive/2026-11/other/2026-11-21--cq05-recurring-source-health/CHANGE.md	24	literal-path	.agents/rules/code-quality.md		retained path/anchor
+historical	work/changes/archive/2026-11/other/2026-11-21--cq05-recurring-source-health/CHANGE.md	24	literal-path	.agents/rules/code-quality.md		retained path/anchor
+historical	work/changes/archive/2026-11/other/2026-11-21--cq05-recurring-source-health/CHANGE.md	25	literal-path	WORKFLOW.md		retained path/anchor
+historical	work/changes/archive/2026-11/other/2026-11-21--cq05-recurring-source-health/CHANGE.md	25	literal-path	WORKFLOW.md		retained path/anchor
+historical	work/changes/archive/2026-11/other/2026-11-21--cq05-recurring-source-health/CHANGE.md	26	literal-path	REPOSITORY-STRUCTURE.md		retained path/anchor
+historical	work/changes/archive/2026-11/other/2026-11-21--cq05-recurring-source-health/CHANGE.md	26	literal-path	REPOSITORY-STRUCTURE.md		retained path/anchor
+historical	work/changes/archive/2026-11/other/2026-11-21--cq05-recurring-source-health/CHANGE.md	34	literal-path	.agents/rules/code-quality.md		retained path/anchor
+historical	work/changes/archive/2026-11/other/2026-11-21--cq05-recurring-source-health/CHANGE.md	34	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/other/2026-11-21--cq05-recurring-source-health/CHANGE.md	34	literal-path	REPOSITORY-STRUCTURE.md		retained path/anchor
+historical	work/changes/archive/2026-11/other/2026-11-21--cq05-recurring-source-health/CHANGE.md	34	literal-path	WORKFLOW.md		retained path/anchor
+historical	work/changes/archive/2026-11/other/2026-11-21--cq05-recurring-source-health/SOURCE-MAP.md	10	literal-path	.agents/rules/code-quality.md		retained path/anchor
+historical	work/changes/archive/2026-11/other/2026-11-21--cq05-recurring-source-health/SOURCE-MAP.md	11	literal-path	REPOSITORY-STRUCTURE.md		retained path/anchor
+historical	work/changes/archive/2026-11/other/2026-11-21--cq05-recurring-source-health/SOURCE-MAP.md	11	literal-path	WORKFLOW.md		retained path/anchor
+historical	work/changes/archive/2026-11/other/2026-11-21--cq05-recurring-source-health/TASKS.md	15	literal-path	.agents/rules/code-quality.md		retained path/anchor
+historical	work/changes/archive/2026-11/other/2026-11-21--cq05-recurring-source-health/TASKS.md	15	literal-path	WORKFLOW.md		retained path/anchor
+historical	work/changes/archive/2026-11/other/2026-11-21--ma01-workspace-import-graph/CHANGE.md	20	literal-path	REPOSITORY-STRUCTURE.md		retained path/anchor
+historical	work/changes/archive/2026-11/other/2026-11-21--ma01-workspace-import-graph/CHANGE.md	20	literal-path	REPOSITORY-STRUCTURE.md		retained path/anchor
+historical	work/changes/archive/2026-11/other/2026-11-21--ma01-workspace-import-graph/CHANGE.md	30	literal-path	REPOSITORY-STRUCTURE.md		retained path/anchor
+historical	work/changes/archive/2026-11/other/2026-11-21--ma10-module-boundary-enforcement/TASKS.md	3	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/other/2026-11-21--wr01-accept-storyteller-and-fork-contract/CHANGE.md	15	markdown-link	.agents/references/documentation-navigation-standard.md		retained path/anchor
+historical	work/changes/archive/2026-11/other/2026-11-25--cq06-code-craft-diagnostics/CHANGE.md	26	literal-path	.agents/rules/code-quality.md		retained path/anchor
+historical	work/changes/archive/2026-11/other/2026-11-25--cq06-code-craft-diagnostics/CHANGE.md	27	literal-path	.agents/rules/code-quality.md		retained path/anchor
+historical	work/changes/archive/2026-11/other/2026-11-25--cq06-code-craft-diagnostics/CHANGE.md	27	literal-path	.agents/rules/code-quality.md		retained path/anchor
+historical	work/changes/archive/2026-11/other/2026-11-25--cq06-code-craft-diagnostics/CHANGE.md	41	literal-path	.agents/rules/code-quality.md		retained path/anchor
+historical	work/changes/archive/2026-11/other/2026-11-25--cq06-code-craft-diagnostics/TASKS.md	11	literal-path	.agents/rules/code-quality.md		retained path/anchor
+historical	work/changes/archive/2026-11/product-validation/2026-11-18--pval06-product-claim-regression-guard/CHANGE.md	50	literal-path	.agents/references/documentation-navigation-standard.md		retained path/anchor
+historical	work/changes/archive/2026-11/product-validation/2026-11-18--pval06-product-claim-regression-guard/CHANGE.md	64	literal-path	.agents/references/documentation-navigation-standard.md		retained path/anchor
+historical	work/changes/archive/2026-11/retrieval/2026-11-17--har03-semantic-retrieval-pilot/CHANGE.md	55	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/retrieval/2026-11-17--har03-semantic-retrieval-pilot/CHANGE.md	59	literal-path	.agents/README.md		retained path/anchor
+historical	work/changes/archive/2026-11/retrieval/2026-11-17--har03-semantic-retrieval-pilot/CHANGE.md	66	literal-path	.agents/README.md		retained path/anchor
+historical	work/changes/archive/2026-11/retrieval/2026-11-17--har03-semantic-retrieval-pilot/CHANGE.md	66	literal-path	.agents/README.md		retained path/anchor
+historical	work/changes/archive/2026-11/retrieval/2026-11-17--har04-chatgpt-design-snapshot/CHANGE.md	9	literal-path	.agents/HARNESS.md		retained path/anchor
+historical	work/changes/archive/2026-11/retrieval/2026-11-17--har04-chatgpt-design-snapshot/CHANGE.md	9	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/retrieval/2026-11-17--har04-chatgpt-design-snapshot/CHANGE.md	23	literal-path	.agents/HARNESS.md		retained path/anchor
+historical	work/changes/archive/2026-11/retrieval/2026-11-17--har09-architectural-memory-pilot/CHANGE.md	13	literal-path	.agents/HARNESS.md		retained path/anchor
+historical	work/changes/archive/2026-11/retrieval/2026-11-17--har09-architectural-memory-pilot/CHANGE.md	81	literal-path	.agents/README.md		retained path/anchor
+historical	work/changes/archive/2026-11/retrieval/2026-11-17--har10-retire-retrieval-experiments/CHANGE.md	7	literal-path	.agents/README.md		retained path/anchor
+historical	work/changes/archive/2026-11/retrieval/2026-11-17--har10-retire-retrieval-experiments/CHANGE.md	34	literal-path	.agents/README.md		retained path/anchor
+historical	work/changes/archive/2026-11/retrieval/2026-11-17--har10-retire-retrieval-experiments/CHANGE.md	71	literal-path	.agents/README.md		retained path/anchor
+historical	work/changes/archive/2026-11/retrieval/2026-11-17--har10-retire-retrieval-experiments/CHANGE.md	76	literal-path	.agents/README.md		retained path/anchor
+historical	work/changes/archive/2026-11/retrieval/2026-11-17--har10-retire-retrieval-experiments/CHANGE.md	76	literal-path	.agents/README.md		retained path/anchor
+historical	work/changes/archive/2026-11/retrieval/2026-11-17--har10-retire-retrieval-experiments/CHANGE.md	76	literal-path	.agents/README.md		retained path/anchor
+historical	work/changes/archive/2026-11/storyteller/2026-11-23--turn03-r2c-scripted-smoke-composition/TASKS.md	3	literal-path	AGENTS.md		retained path/anchor
+historical	work/changes/archive/2026-11/storyteller/2026-11-23--turn03-r2c-scripted-smoke-composition/TASKS.md	5	literal-path	.agents/rules/code-quality.md		retained path/anchor
+historical	work/changes/archive/2026-11/web/2026-11-12--web-ci-budget/CHANGE.md	8	markdown-link	.agents/rules/verification.md		retained path/anchor
+historical	work/changes/archive/2026-11/web/2026-11-12--web-ci-budget/CHANGE.md	32	markdown-link	.agents/rules/verification.md		retained path/anchor
+historical	work/designs/archive/README.md	23	markdown-link	.agents/rules/code-quality.md		retained path/anchor
+historical	work/designs/archive/README.md	31	markdown-link	.agents/rules/documentation.md		retained path/anchor
+historical	work/designs/archive/durable-execution/committee/pass-01.md	55	literal-path	AGENTS.md		retained path/anchor
+historical	work/designs/archive/durable-execution/committee/pass-02.md	61	literal-path	AGENTS.md		retained path/anchor
+historical	work/designs/archive/durable-execution/committee/pass-02.md	61	literal-path	CHATGPT.md		retained path/anchor
+historical	work/designs/archive/durable-execution/implementation-record/READINESS-REVIEW-01.md	22	literal-path	AGENTS.md		retained path/anchor
+historical	work/designs/archive/durable-execution/implementation-record/READINESS-REVIEW-02.md	60	literal-path	AGENTS.md		retained path/anchor
+historical	work/designs/archive/durable-execution/implementation-record/READINESS-REVIEW-02.md	60	literal-path	CHATGPT.md		retained path/anchor
+historical	work/designs/archive/storyteller-and-player-experience-refoundation/README.md	25	markdown-link	.agents/rules/documentation.md		retained path/anchor
+historical	work/sessions/2026-11-22.md	37	markdown-link	.agents/rules/code-quality.md	human-ownership-refactors-controlled-mechanical-freedom	retained path/anchor
+other	.github/workflows/docs.yml	9	literal-path	AGENTS.md		retained path/anchor
+other	.github/workflows/docs.yml	10	literal-path	CLAUDE.md		retained path/anchor
+other	.github/workflows/docs.yml	26	literal-path	AGENTS.md		retained path/anchor
+other	.github/workflows/docs.yml	27	literal-path	CLAUDE.md		retained path/anchor
+other	.github/workflows/maintenance.yml	16	literal-path	AGENTS.md		retained path/anchor
+other	.github/workflows/maintenance.yml	33	literal-path	AGENTS.md		retained path/anchor
+other	.prettierignore	8	literal-path	AGENTS.md		retained path/anchor
+other	scripts/repo-tools/affected-check.test.mjs	45	literal-path	AGENTS.md		retained path/anchor
+other	scripts/repo-tools/archive-changes.mjs	333	literal-path	AGENTS.md		retained path/anchor
+other	scripts/repo-tools/brief.mjs	183	literal-path	AGENTS.md		retained path/anchor
+other	scripts/repo-tools/chatgpt-snapshot.mjs	168	literal-path	AGENTS.md		retained path/anchor
+other	scripts/repo-tools/chatgpt-snapshot.test.mjs	61	literal-path	AGENTS.md		retained path/anchor
+other	scripts/repo-tools/chatgpt-snapshot.test.mjs	90	literal-path	AGENTS.md		retained path/anchor
+other	scripts/repo-tools/check-commit-message.test.mjs	16	literal-path	AGENTS.md		retained path/anchor
+other	scripts/repo-tools/check-dxk06-compose-remnants.mjs	221	literal-path	AGENTS.md		retained path/anchor
+other	scripts/repo-tools/ci-change-scope.mjs	19	literal-path	AGENTS.md		retained path/anchor
+other	scripts/repo-tools/ci-change-scope.mjs	20	literal-path	CLAUDE.md		retained path/anchor
+other	scripts/repo-tools/ci-change-scope.test.mjs	14	literal-path	AGENTS.md		retained path/anchor
+other	scripts/repo-tools/ci-change-scope.test.mjs	16	literal-path	.agents/rules/verification.md		retained path/anchor
+other	scripts/repo-tools/knowledge-health.mjs	20	literal-path	AGENTS.md		retained path/anchor
+other	scripts/repo-tools/knowledge-health.mjs	38	literal-path	AGENTS.md		retained path/anchor
+other	scripts/repo-tools/knowledge-health.mjs	40	literal-path	.agents/README.md		retained path/anchor
+other	scripts/repo-tools/knowledge-health.mjs	41	literal-path	.agents/HARNESS.md		retained path/anchor
+other	scripts/repo-tools/knowledge-health.mjs	42	literal-path	.agents/rules/documentation.md		retained path/anchor
+other	scripts/repo-tools/knowledge-health.mjs	43	literal-path	.agents/references/documentation-navigation-standard.md		retained path/anchor
+other	scripts/repo-tools/maintenance-core.mjs	21	literal-path	AGENTS.md		retained path/anchor
+other	scripts/repo-tools/maintenance-core.mjs	24	literal-path	CLAUDE.md		retained path/anchor
+other	scripts/repo-tools/maintenance-core.mjs	25	literal-path	CHATGPT.md		retained path/anchor
+other	scripts/repo-tools/maintenance-core.mjs	531	literal-path	.agents/README.md		retained path/anchor
+other	scripts/repo-tools/maintenance-core.mjs	598	literal-path	.agents/README.md		retained path/anchor
+other	scripts/repo-tools/maintenance.test.mjs	36	literal-path	.agents/README.md		retained path/anchor
+other	scripts/repo-tools/maintenance.test.mjs	293	literal-path	CHATGPT.md		retained path/anchor
+other	scripts/repo-tools/wiki-benchmarks/static-v1.mjs	326	literal-path	AGENTS.md		retained path/anchor
+other	scripts/repo-tools/wiki-content-health.mjs	49	literal-path	AGENTS.md		retained path/anchor
+other	scripts/repo-tools/wiki-core/bench.mjs	179	literal-path	AGENTS.md		retained path/anchor
+other	scripts/repo-tools/wiki-core/bench.mjs	410	literal-path	AGENTS.md		retained path/anchor
+other	scripts/repo-tools/wiki-core/bench.mjs	457	literal-path	AGENTS.md		retained path/anchor
+other	scripts/repo-tools/wiki-core/bench.mjs	460	literal-path	AGENTS.md		retained path/anchor
+other	scripts/repo-tools/wiki-core/model.mjs	21	literal-path	AGENTS.md		retained path/anchor
+other	scripts/repo-tools/wiki-core/model.mjs	21	literal-path	CLAUDE.md		retained path/anchor
+other	scripts/repo-tools/wiki-core/model.mjs	696	literal-path	AGENTS.md		retained path/anchor
+other	scripts/repo-tools/wiki-core/paths.mjs	7	literal-path	AGENTS.md		retained path/anchor
+other	scripts/repo-tools/wiki-core/paths.mjs	8	literal-path	CHATGPT.md		retained path/anchor
+other	scripts/repo-tools/wiki-core/paths.mjs	11	literal-path	CLAUDE.md		retained path/anchor
+other	scripts/repo-tools/wiki-core/paths.mjs	39	literal-path	AGENTS.md		retained path/anchor
+other	scripts/repo-tools/wiki-core/route-self-test.mjs	166	literal-path	.agents/rules/documentation.md		retained path/anchor
+other	scripts/repo-tools/wiki-core/route-self-test.mjs	381	literal-path	.agents/rules/documentation.md	admission-ratified-target-versus-realization	retained path/anchor
+other	scripts/repo-tools/wiki-core/self-test.mjs	243	literal-path	AGENTS.md		retained path/anchor
+other	scripts/repo-tools/wiki-core/self-test.mjs	248	literal-path	AGENTS.md		retained path/anchor
+other	work/QUEUE.md	31	markdown-link	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+other	work/README.md	5	markdown-link	REPOSITORY-STRUCTURE.md	4-work-is-temporary-coordination-not-product-truth	retained path/anchor
+other	work/README.md	7	markdown-link	WORKFLOW.md		retained path/anchor
+other	work/WORK-TAXONOMY.md	3	markdown-link	REPOSITORY-STRUCTURE.md		retained path/anchor
+other	work/WORK-TAXONOMY.md	5	markdown-link	WORKFLOW.md		retained path/anchor
+other	work/WORK-TAXONOMY.md	7	markdown-link	.agents/references/change-work-unit-standard.md		retained path/anchor
+other	work/WORK-TAXONOMY.md	39	markdown-link	.agents/rules/target-driven-renewal.md	close-an-evolution-and-carry-what-was-learned	retained path/anchor
+other	work/WORK-TAXONOMY.md	74	markdown-link	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+other	work/designs/ledger/2026-11.md	19	literal-path	.agents/references/documentation-navigation-standard.md		retained path/anchor
+other	work/designs/ledger/2026-11.md	60	markdown-link	.agents/rules/code-quality.md		retained path/anchor
+other	work/designs/ledger/2026-11.md	68	markdown-link	.agents/rules/documentation.md		retained path/anchor
+other	work/tasks/README.md	3	markdown-link	REPOSITORY-STRUCTURE.md	4-work-is-temporary-coordination-not-product-truth	retained path/anchor
+other	work/undertakings/README.md	5	markdown-link	REPOSITORY-STRUCTURE.md	4-work-is-temporary-coordination-not-product-truth	retained path/anchor
+other	work/undertakings/README.md	5	markdown-link	WORKFLOW.md		retained path/anchor
+other	work/undertakings/README.md	7	markdown-link	WORKFLOW.md		retained path/anchor
+other	work/undertakings/storyteller-workshop/NEXT-WAVE.md	39	markdown-link	AGENTS.md		retained path/anchor
+other	work/undertakings/storyteller-workshop/NEXT-WAVE.md	46	literal-path	AGENTS.md		retained path/anchor
+other	work/undertakings/storyteller-workshop/NEXT-WAVE.md	46	literal-path	CHATGPT.md		retained path/anchor
+other	work/undertakings/storyteller-workshop/NEXT-WAVE.md	46	literal-path	WORKFLOW.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ARCHITECTURE.md	25	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ARCHITECTURE.md	25	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ARCHITECTURE.md	26	literal-path	.agents/rules/work-authority.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ARCHITECTURE.md	27	literal-path	.agents/rules/review-policy.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ARCHITECTURE.md	28	literal-path	.agents/rules/git-lifecycle.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ARCHITECTURE.md	29	literal-path	.agents/README.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ARCHITECTURE.md	29	literal-path	.agents/README.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ARCHITECTURE.md	29	literal-path	WORKFLOW.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ARCHITECTURE.md	30	literal-path	.agents/rules/target-driven-renewal.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ARCHITECTURE.md	31	literal-path	.agents/references/planner-investigation-standard.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ARCHITECTURE.md	31	literal-path	CHATGPT.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ARCHITECTURE.md	33	literal-path	.agents/references/planning-artifact-quality.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ARCHITECTURE.md	34	literal-path	.agents/references/packet-readiness-review.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ARCHITECTURE.md	35	literal-path	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ARCHITECTURE.md	36	literal-path	.agents/rules/verification.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ARCHITECTURE.md	38	literal-path	REPOSITORY-STRUCTURE.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ARCHITECTURE.md	44	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ATLAS.md	7	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ATLAS.md	7	literal-path	CHATGPT.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ATLAS.md	7	literal-path	CLAUDE.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ATLAS.md	7	literal-path	REPOSITORY-STRUCTURE.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ATLAS.md	7	literal-path	WORKFLOW.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ATLAS.md	58	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ATLAS.md	59	literal-path	.agents/references/planning-artifact-quality.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ATLAS.md	60	literal-path	REPOSITORY-STRUCTURE.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ATLAS.md	61	literal-path	.cursor/MODEL-POLICY.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ATLAS.md	63	literal-path	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ATLAS.md	64	literal-path	.agents/rules/target-driven-renewal.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ATLAS.md	65	literal-path	.claude/MODEL-POLICY.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ATLAS.md	68	literal-path	WORKFLOW.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ATLAS.md	69	literal-path	.agents/rules/verification.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ATLAS.md	70	literal-path	.agents/references/change-work-unit-standard.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ATLAS.md	71	literal-path	.agents/references/packet-readiness-review.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ATLAS.md	80	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ATLAS.md	81	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ATLAS.md	81	literal-path	CHATGPT.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ATLAS.md	82	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ATLAS.md	82	literal-path	CLAUDE.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ATLAS.md	115	literal-path	.agents/README.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/CLIENTS.md	27	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/CLIENTS.md	30	markdown-link	CHATGPT.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/CLIENTS.md	40	markdown-link	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/CONVERGENCE.md	17	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/CONVERGENCE.md	18	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/CONVERGENCE.md	19	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/CONVERGENCE.md	20	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/CONVERGENCE.md	21	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/CONVERGENCE.md	22	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/CONVERGENCE.md	23	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/CONVERGENCE.md	24	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/CONVERGENCE.md	25	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/CONVERGENCE.md	26	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/CONVERGENCE.md	27	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/CONVERGENCE.md	28	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/CONVERGENCE.md	29	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/CONVERGENCE.md	30	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/CONVERGENCE.md	31	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/CONVERGENCE.md	32	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/CONVERGENCE.md	33	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/INVENTORY.md	218	markdown-link	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/INVENTORY.md	218	markdown-link	CHATGPT.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/INVENTORY.md	218	markdown-link	CLAUDE.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/INVENTORY.md	219	markdown-link	REPOSITORY-STRUCTURE.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/INVENTORY.md	219	markdown-link	WORKFLOW.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/INVENTORY.md	229	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/INVENTORY.md	230	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/INVENTORY.md	230	literal-path	CLAUDE.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/KNOWLEDGE.md	3	markdown-link	.agents/knowledge/README.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/KNOWLEDGE.md	3	markdown-link	.agents/knowledge/pack-standard.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/KNOWLEDGE.md	22	literal-path	.agents/knowledge/README.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/KNOWLEDGE.md	74	markdown-link	.agents/knowledge/pack-standard.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/KNOWLEDGE.md	89	markdown-link	.agents/references/context-economics.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	3	markdown-link	.agents/HARNESS.md	selected-e1-evolution-2026-11-29--not-yet-active	retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	15	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	16	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	17	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	18	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	19	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	20	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	21	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	22	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	23	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	32	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	36	literal-path	AGENTS.md	delivery-over-procedure-owner-decision-2026-11-27	retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	36	literal-path	AGENTS.md	delivery-over-procedure-owner-decision-2026-11-27	retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	36	literal-path	WORKFLOW.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	37	literal-path	.agents/references/packet-design-manual.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	37	literal-path	.agents/references/packet-readiness-review.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	37	literal-path	.agents/references/planner-investigation-standard.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	37	literal-path	.agents/rules/work-authority.md	dependency-readiness-is-not-a-planner-blocker	retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	37	literal-path	AGENTS.md	dependency-readiness-is-not-a-planner-blocker	retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	37	literal-path	WORKFLOW.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	38	literal-path	.agents/references/packet-readiness-review.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	38	literal-path	.agents/references/packet-review-checklist.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	38	literal-path	.agents/references/planning-artifact-quality.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	38	literal-path	.agents/references/planning-artifact-quality.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	38	literal-path	.agents/rules/review-policy.md	finding-severity-and-blocking	retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	38	literal-path	.agents/rules/target-driven-renewal.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	38	literal-path	.agents/rules/target-driven-renewal.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	38	literal-path	.agents/rules/target-driven-renewal.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	38	literal-path	.cursor/rules/execution-depth.mdc		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	38	literal-path	AGENTS.md	finding-severity-and-blocking	retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	38	literal-path	REPOSITORY-STRUCTURE.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	38	literal-path	WORKFLOW.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	39	literal-path	.agents/references/packet-design-manual.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	39	literal-path	.agents/references/planner-investigation-standard.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	39	literal-path	.agents/rules/review-policy.md	investigation-depth	retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	39	literal-path	.agents/rules/target-driven-renewal.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	39	literal-path	.agents/rules/target-driven-renewal.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	39	literal-path	.agents/rules/working-agreement.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	39	literal-path	AGENTS.md	investigation-depth	retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	39	literal-path	WORKFLOW.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	40	literal-path	.agents/references/planning-artifact-quality.md	4-submission-scale-and-measurement	retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	40	literal-path	AGENTS.md	submission-shape	retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	40	literal-path	WORKFLOW.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	41	literal-path	.agents/README.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	41	literal-path	.agents/rules/code-quality.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	41	literal-path	.agents/rules/domain-design.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	43	literal-path	.agents/README.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	43	literal-path	.agents/rules/code-quality.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/MIGRATION.md	43	literal-path	.agents/rules/domain-design.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/OWNERSHIP-AUDIT.md	7	markdown-link	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/OWNERSHIP-AUDIT.md	7	markdown-link	.agents/references/planner-investigation-standard.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/OWNERSHIP-AUDIT.md	7	markdown-link	.agents/rules/target-driven-renewal.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/OWNERSHIP-AUDIT.md	7	markdown-link	.agents/rules/verification.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/OWNERSHIP-AUDIT.md	7	markdown-link	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/OWNERSHIP-AUDIT.md	32	literal-path	.agents/README.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/OWNERSHIP-AUDIT.md	32	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/OWNERSHIP-AUDIT.md	35	literal-path	.agents/rules/working-agreement.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/OWNERSHIP-AUDIT.md	37	literal-path	.claude/skills/change-workflow/SKILL.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/OWNERSHIP-AUDIT.md	38	literal-path	.agents/roles/assignments.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/OWNERSHIP-AUDIT.md	38	literal-path	.agents/skills/implementation-slice/SKILL.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/OWNERSHIP-AUDIT.md	39	literal-path	.cursor/rules/frontend-implementation.mdc		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/OWNERSHIP-AUDIT.md	40	literal-path	.agents/references/role-orchestration.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/OWNERSHIP-AUDIT.md	40	literal-path	.agents/roles/README.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/OWNERSHIP-AUDIT.md	41	literal-path	CHATGPT.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/OWNERSHIP-AUDIT.md	42	literal-path	.agents/HARNESS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/OWNERSHIP-AUDIT.md	42	literal-path	.agents/knowledge/README.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/OWNERSHIP-AUDIT.md	44	literal-path	.cursor/rules/execution-depth.mdc		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/OWNERSHIP-AUDIT.md	45	literal-path	.agents/README.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/README.md	29	markdown-link	.agents/HARNESS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/README.md	29	markdown-link	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/README.md	29	markdown-link	WORKFLOW.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ROUTE-SPECIMENS.md	40	literal-path	.agents/rules/work-authority.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ROUTE-SPECIMENS.md	42	literal-path	.agents/rules/target-driven-renewal.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ROUTE-SPECIMENS.md	43	literal-path	.agents/knowledge/README.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ROUTE-SPECIMENS.md	43	literal-path	.agents/rules/review-policy.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ROUTE-SPECIMENS.md	45	literal-path	.agents/references/planner-investigation-standard.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ROUTE-SPECIMENS.md	47	literal-path	.agents/rules/review-policy.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ROUTE-SPECIMENS.md	48	literal-path	.agents/rules/target-driven-renewal.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ROUTE-SPECIMENS.md	49	literal-path	.agents/references/packet-readiness-review.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ROUTE-SPECIMENS.md	51	literal-path	.agents/references/bounded-parent-orchestration.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ROUTE-SPECIMENS.md	52	literal-path	.agents/rules/git-lifecycle.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ROUTE-SPECIMENS.md	54	literal-path	.agents/rules/verification.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ROUTE-SPECIMENS.md	64	literal-path	.claude/MODEL-POLICY.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ROUTE-SPECIMENS.md	64	literal-path	CHATGPT.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ROUTE-SPECIMENS.md	64	literal-path	CLAUDE.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/ROUTE-SPECIMENS.md	65	literal-path	.cursor/MODEL-POLICY.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/TARGET.md	7	markdown-link	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/TARGET.md	7	markdown-link	WORKFLOW.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/TARGET.md	54	markdown-link	.agents/knowledge/README.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/committee/pass-01.md	23	literal-path	.agents/references/planner-investigation-standard.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/committee/pass-01.md	23	literal-path	.agents/references/planning-artifact-quality.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/committee/pass-01.md	23	literal-path	.agents/rules/target-driven-renewal.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/committee/pass-01.md	23	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/committee/pass-01.md	23	literal-path	CHATGPT.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/committee/pass-01.md	23	literal-path	REPOSITORY-STRUCTURE.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/committee/pass-01.md	23	literal-path	WORKFLOW.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/committee/pass-01.md	43	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/committee/pass-01.md	63	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/committee/pass-01.md	63	literal-path	CLAUDE.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/committee/pass-01.md	88	literal-path	AGENTS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/committee/pass-01.md	90	literal-path	.agents/HARNESS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/committee/pass-01.md	90	literal-path	.agents/references/context-economics.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/committee/pass-01.md	96	literal-path	.claude/MODEL-POLICY.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/committee/pass-01.md	96	literal-path	.cursor/MODEL-POLICY.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/committee/pass-01.md	102	literal-path	.agents/HARNESS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/committee/pass-01.md	108	literal-path	.agents/knowledge/README.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/committee/pass-01.md	108	literal-path	.agents/knowledge/pack-standard.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/committee/pass-01.md	114	literal-path	.agents/HARNESS.md		retained path/anchor
+review-dossier	work/designs/open/agent-engineering-harness/committee/pass-01.md	114	literal-path	.agents/references/documentation-navigation-standard.md		retained path/anchor

@@ -1,5 +1,9 @@
 # Changes | active catalog
 
+**Agent Engineering Harness E1:** [AEH-E1-01](open/agent-engineering-harness/README.md); owner-ratified architecture, exact dormant delta prepared; Proposed, pending independent readiness. No commission, activation or queue change.
+
+**Technical Knowledge Refoundation E4:** [PWR-E4-01–11 proposed planning batch](open/technical-knowledge-refoundation/README.md); independently DEFENDED design, explicit owner ratification and packet readiness pending; no commission or queue change.
+
 **Storyteller and Player Experience Refoundation E3:** accepted at `855de40a183e22610b622577a8483a253be17283`. [Group](archive/2026-11/other/storyteller-and-player-experience-refoundation/README.md) · [PWR-E3-05](archive/2026-11/other/2026-11-29--pwr-e3-05-canonical-cutover/CHANGE.md) · [Design](../designs/archive/storyteller-and-player-experience-refoundation/README.md).
 
 **Worker Runtime E1:** [WR-E1-01–06 current batch; 01 archived DONE on implementation/worker-runtime](open/worker-runtime/README.md); owner-ratified defended architecture, READY (dependency-gated), review 02; H01–H04 closed. No commission, native proof or queue change.
