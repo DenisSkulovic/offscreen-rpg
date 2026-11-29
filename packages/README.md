@@ -1,6 +1,6 @@
 # Monorepo package organization
 
-**Standing:** Owner-accepted E1 engineering foundation, source `15869a5c2456469ec3b53168d62ab041e0d4afe0`. [Agent Core technical contract](../docs/technical/platform/agent-core.md) and [bounded acceptance](../work/designs/archive/agent-core-monorepo-map/OWNER-ACCEPTANCE.md). Existing flat identities and app closures preserved. No production consumer, relocation, additional workspace activation or comprehensive native qualification implied by that acceptance. Durable Execution E1 separately selects a new technical workspace; its source exists on `implementation/durable-execution`, not main (below).
+**Standing:** Owner-accepted E1 engineering foundation, source `15869a5c2456469ec3b53168d62ab041e0d4afe0`. [Agent Core technical contract](../docs/technical/platform/agent-core.md) and [bounded acceptance](https://github.com/DenisSkulovic/offscreen-rpg/blob/5b8cb88596efae72c43ced9e51a59b76f2d08214/work/designs/archive/agent-core-monorepo-map/OWNER-ACCEPTANCE.md). Existing flat identities and app closures preserved. No production consumer, relocation, additional workspace activation or comprehensive native qualification implied by that acceptance. Durable Execution E1 separately selects the maintained `packages/platform/temporal-runtime` workspace, integrated into main and qualified only at the bounded native dev E1 scope described below; no production consumer or legacy Workflow migration.
 
 ## Organization and E1 migration boundary
 

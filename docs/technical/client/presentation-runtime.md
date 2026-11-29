@@ -1,10 +1,16 @@
 # Presentation runtime | a living, declarative visual environment
 
-**Authority:** selected frontend design target (2026-11-13). The normative contract is the [selected V1 language](#selected-presentation-language-v1) (vocabulary, media budgets, resolution order) together with the boundaries under [Principles](#principles-and-non-negotiable-boundaries). It adds no authority over `StorySnapshot`, Nest or any model schema.
+**Authority:** **SELECTED** frontend design target (2026-11-13). The normative contract is the [selected V1 language](#selected-presentation-language-v1) (vocabulary, media budgets, resolution order) together with the boundaries under [Principles](#principles-and-non-negotiable-boundaries). It adds no authority over `StorySnapshot`, Nest or any model schema.
 
-**Dated realization, not authority:** PX portfolio seams landed but are not visually or behaviorally accepted for engine integration. The last section, [Source-grounded baseline](#source-grounded-baseline-inspection-2026-11-13-revalidate-before-px01), holds the dated inspection facts. The absence of a "no implementation authorized" banner is not an implementation claim.
+**X1 (E3) and composition:** Ratified **X1** supersedes only the **permanent product silhouette**—future worlds may use reader layouts other than a literal book or legacy feed chrome, while **stable interaction, source identity, reading semantics and accessibility** remain binding. Bounded book geometry, Now/Journal navigation, data/command invariants and POC human gates stay in [Living Book POC](living-book-poc.md); that POC is a **historical, scoped** composition experiment, **not** a universal renderer requirement for all play surfaces. This page owns **V1 appearance vocabulary, deterministic resolution and safety** for whatever composition ships.
 
-**Product presentation promises:** [product experience presentation](../../product/experience/presentation.md). **Later selected POC shell:** [Living Book client target](living-book-poc.md) keeps the book recognizable and directs V1 appearance primarily to the *surrounding stage/lighting*. This is a composition priority, not a new appearance schema or a claim that live Storyteller direction is implemented.
+**Dated realization, not authority:** PX portfolio seams and fixture-fed resolver tests have landed in source, but are **not** visually or behaviorally accepted for engine integration and are **not** human design acceptance. The last section, [Source-grounded baseline](#source-grounded-baseline-inspection-2026-11-13-revalidate-before-px01), holds **dated inspection facts** (2026-11-13). Re-verify before PX work. The absence of a "no implementation authorized" banner is not an implementation claim.
+
+**Product presentation promises:** [product experience presentation](../../product/experience/presentation.md). V1 appearance applies to palette, lighting, texture, imagery accents and choice treatments around the readable stage; a bounded book shell is one **composition priority** documented in [Living Book POC](living-book-poc.md), not a new appearance schema and not proof that live Storyteller direction is implemented.
+
+**Immutable original (full recipe):** [docs/technical/client/presentation-runtime.md](https://github.com/DenisSkulovic/offscreen-rpg/blob/c7854dda213f5fd65fe2feb0378cabaa6a4e4a90/docs/technical/client/presentation-runtime.md) at snapshot `c7854dda213f5fd65fe2feb0378cabaa6a4e4a90` (frozen blob `45d012e4249d21ecdc0db54bd6f4809e1a1d241b`).
+
+**Observed resolver anchors (re-verify HEAD):** `apps/web/src/features/play/presentation/parse.ts` (bounded V1 parse, diagnostics), `apps/web/src/features/play/presentation/resolve.ts` (pure deterministic layer stack), `apps/web/src/features/play/ui/scene-media.tsx` (identity-bound media, graceful drop on error/stale identity), `apps/web/src/features/play/model/live-presentation.ts` (scope from validated snapshot only; stale/mismatch → readable fallback, never style from prose).
 
 ## Product promise
 
@@ -16,19 +22,19 @@ Offscreen RPG is a world-neutral, scene-first, text-led game. A quiet apartment,
 
 ## Principles and non-negotiable boundaries
 
-1. **Meaning is stable; expression can vary.** Published passage, eligible offers, statuses, actions, focus order and recovery remain the same with every presentation. Decoration may not create authority, imply a guaranteed outcome or rewrite prose.
+1. **Meaning is stable; expression can vary.** Published passage, eligible offers, statuses, actions, focus order and recovery remain the same with every presentation. Decoration may not create authority, imply a guaranteed outcome or rewrite prose. An arbitrary image, style, stale passage or untrusted source **must not** change command eligibility.
 2. **Fictional atmosphere is not system status.** Red on a threatening intention is expressive, not the error state; hover, focus, disabled, blocked, pending and receipt semantics remain independently legible. Never make color the only carrier of meaning. The token split is [Tokens](semantic-design-foundation.md#tokens-primitive-scales-and-semantic-roles-not-a-hardcoded-genre-palette). Saved V1 appearance is [the language below](#selected-presentation-language-v1). Model-authored direction stays conditional in [Three links](scene-direction-production.md#three-independently-verifiable-links).
 3. **Presentation is a projection, never state truth.** Nest and validated read models own fiction/action authority. TanStack Query owns browser remote data. This feature adds no second server-state cache, clocks, operation controller or provider calls.
-4. **World-neutral by construction.** No mandatory inventory, face, map, human geography, fixed art genre, pictures, animation, music, or always-on HUD. Silence and blank space are valid compositions.
+4. **World-neutral by construction.** No mandatory inventory, face, map, human geography, fixed art genre, pictures, animation, music, or always-on HUD. Silence and blank space are valid compositions. **No-art** and unknown media must not break readable play.
 5. **Reading is sacred.** Narrative stage remains a safe reading surface even over a bright, dark, complex or missing background. Text DOM, contrast, sensible measure, zoom and screen-reader semantics are not configurable by fiction.
 6. **Extensibility through registries and bounded values.** New visual treatments are frontend capabilities with tests. Data selects capabilities and supplies normalized values, never CSS selectors, arbitrary properties, raw URL expressions or executable markup.
 7. **No speculative component cemetery.** Build only semantic elements needed by actual consumers; reuse behavioral primitives, not indiscriminate card abstractions.
 
-Exploration comps for stage, tokens, motion and accessibility are parked studies, not a second contract. The React/Next target is [topology](../platform/topology.md).
+Exploration comps for stage, tokens, motion and accessibility are parked studies, not a second contract. The React/Next target is [topology](../platform/topology.md). Operable task acceptance independent of surface is [accessibility and performance](accessibility-and-performance.md).
 
 ## Stable architecture and dynamic planes
 
-The reading shell (originally the Living Situation Stage, now replaceable by the selected [Living Book POC](living-book-poc.md) without changing V1's validated appearance language or game authority) is the **composition authority**. Presentation modifies that shell's bounded appearance; it does not decide new page navigation, reorder verified passage content, invent offers, move settings into the fiction or turn a scene into chat bubbles.
+The **player reading shell** on a given shipped surface is the **composition authority** for layout and chrome. Ratified X1 permits shells beyond the legacy StoryFrame feed and beyond the bounded [Living Book POC](living-book-poc.md); book-specific physical geometry and navigation guarantees live only in that POC owner, not here. Presentation modifies the active shell's bounded appearance; it does not decide new page navigation, reorder verified passage content, invent offers, move settings into the fiction or turn a scene into chat bubbles.
 
 Five conceptual layers, each with a distinct owner:
 
@@ -76,12 +82,12 @@ Authorized StorySnapshot / PlayScene (unchanged truth owner)
 
 | Component responsibility | Target role | Ownership guard |
 | --- | --- | --- |
-| `StoryFrame` | Compose story chrome, situation, narrative, current action area and secondary affordances | Not the presentation parser; not the command controller |
+| `StoryFrame` / book shell consumer | Compose story chrome, situation, narrative, current action area and secondary affordances | Not the presentation parser; not the command controller |
 | `SceneAtmosphere` | Backdrop/lighting plane spanning an intentional story viewport, independent of the narrow prose measure | Never intercept pointer events or cover dialogs/focus |
 | `NarrativePassage` | Immutable published headings/paragraphs plus optional anchored art slots | Cannot regenerate, change order or silently hide prose |
 | `IntentionChoice` | Accessible button/description/eligibility/visual treatment for a verified option | Cannot infer offers or synthesize command payloads |
-| `SceneMedia` | Trusted optional asset rendition, crop/focal point, fallback and loading behavior | Never be the sole source of a clue |
-| `PresentationResolver` | Parse, normalize, layer, compute safe colors and select registry effects | No React/DOM, I/O or per-render randomness |
+| `SceneMedia` | Trusted optional asset rendition, crop/focal point, fallback and loading behavior; drops on load error or stale `storyId:passageId` identity | Never be the sole source of a clue |
+| `PresentationResolver` (`parse` + `resolve`) | Parse, normalize, layer, compute safe colors and select registry effects | No React/DOM, I/O or per-render randomness |
 | Other feature-owned UI | Campaign activity, history, settings, recovery, created stories and developer tools | Keep feature semantics; consume shared tokens only where justified |
 
 The current source contains two *real* option renderers: legacy `StoryFrame` intentions and nested campaign options in `ui/campaign-offer.tsx`. An expressive-options implementation must cover both, but **must not** unify incompatible command controllers or assume `node.id` is unique outside its offer/path. Shared view components may receive adapted option read models and callbacks; the command creation and freeze remain in their existing owners.
@@ -123,7 +129,7 @@ Every renderer works from safe defaults. The input cannot set focus or disabled 
 
 Color input is opaque `#RRGGBB` only. No alpha, CSS functional strings, named colors, variables or shorthand. A gradient is a structured object with 2–4 increasing stops, not a CSS string. Do not interpolate an unparsed value into CSS. Do not turn the envelope into one giant JSX prop.
 
-Authoritative scope comes from the verified fixture or from `StorySnapshot` / campaign read models. It is never inferred from presentation JSON. Scope carries story id, verified passage id, and the valid legacy option ids or campaign paths. Choice matching is exact on kind plus interaction or offer identity plus the full path. It is not a label, position, partial path, single `node.id` or array index. Duplicate treatments for one target are invalid for that target. A treatment for an old, hidden, ineligible or absent option is ignored. A presentational target cannot add an option.
+Authoritative scope comes from the verified fixture or from `StorySnapshot` / campaign read models via `presentationScopeForStory`—never inferred from presentation JSON alone. Scope carries story id, verified passage id, and the valid legacy option ids or campaign paths. Choice matching is exact on kind plus interaction or offer identity plus the full path. It is not a label, position, partial path, single `node.id` or array index. Duplicate treatments for one target are invalid for that target. A treatment for an old, hidden, ineligible or absent option is ignored. A presentational target cannot add an option.
 
 Media uses an opaque `assetRef`, never a direct HTTP(S) URL from input. The pure resolver does not embed a map of cave, harbor or castle assets. An unknown, stale or unauthorized reference drops that placement only. Alt text comes from approved asset metadata or public narration, not from art-direction prose. Decorative media is aria-hidden. V1 budgets: at most one backdrop and two inline illustrations; at most one illustration per anchor. Extra media is ignored. Expanding the budget is a measured change.
 
@@ -147,11 +153,11 @@ Invalid vignette, one choice target, one media asset or one gradient falls back 
 - **Later product evaluation:** support additional authored composition templates only when actual gameplay needs them. Preserve the meaning of navigation and choices even in cinematic modes.
 - **Human acceptance:** visually distinct worlds are necessary but not sufficient. Judge readability, intentional composition, scene/action hierarchy, player comprehension and return-to-story continuity in rendered screenshots/keyboard use, not in Markdown alone.
 
-**Proof of the architectural destination:** three clearly different environment fixtures and distinct legitimate options should be renderable by *the same component implementations* with *different validated input documents*, plus a zero-presentation fallback. No CSS/TSX edits to switch between those fixtures.
+**Proof of the architectural destination:** three clearly different environment fixtures and distinct legitimate options should be renderable by *the same component implementations* with *different validated input documents*, plus a zero-presentation fallback. No CSS/TSX edits to switch between those fixtures. Passing fixture/unit tests is source-present evidence only; it is not the human acceptance bar above.
 
 ## Source-grounded baseline (inspection 2026-11-13; revalidate before PX01)
 
-**Dated realization, not a contract.** The demonstrated tier for this language is [capability coverage](../../../STATUS.md#capability-coverage). The file list below is the 2026-11-13 inspection, kept so a later reader can see which starting facts the V1 language was selected against. Re-verify it before any PX work. It is not a second contract.
+**Dated realization, not a contract.** The demonstrated tier for this language is [capability coverage](../../../STATUS.md#capability-coverage). The file list below is the **2026-11-13 inspection**, kept so a later reader can see which starting facts the V1 language was selected against. Re-verify it before any PX work. It is not a second contract and is **not upgraded** to current proof by later resolver landings.
 
 - `apps/web/src/features/play/ui/story-frame.tsx`: stage, prose, legacy intentions, additional stage content; passage entrance keyed to title.
 - `apps/web/src/features/play/ui/story-frame.css`: partial `--sf-*` vars alongside literal backgrounds, borders and control colors; mixes composition, typography, action and motion.
@@ -164,6 +170,6 @@ Invalid vignette, one choice target, one media asset or one gradient falls back 
 
 - **Public `/demo` (source-grounded mirror of [Play and decisions, Demo vs live](../../product/experience/play-and-decisions.md#demo-vs-live)):** `apps/web/app/demo` (`demo-state.ts`, `story-demo.tsx`, `script.ts`) is an authored, scripted browser prototype. Demonstration time advances only through manual controls such as a waiting-advance choice. State lives in the browser and refreshing resets it. It needs no sign-in and makes no provider or model call (the page states "Scripted preview · simulated time · resets when refreshed. No AI"). It does not use the authenticated Query provider. It is not production time or absence behavior and is not evidence for live Storyteller direction or for the V1 resolver. Demo behavior on this page is the technical record of that scripted prototype.
 
-- **Appearance read bridge (dated realization, 2026-11-17 correction):** the optional **public appearance read bridge exists**. `packages/story-interface/src/stories.ts` carries `current.appearance`; `packages/story-engine/src/stories/reads.ts` validates source identity on the saved public projection; `apps/web/src/features/play/model/live-presentation.ts` resolves a matching document and `PlayScene` passes it into `StoryFrame`. Missing, stale or corrupt appearance falls back to the normal readable book. **A complete Storyteller-authored art-direction producer, guaranteed historical appearance retention and rich-text score are NOT established by the bridge.** Earlier PX work had only fixture-based tests; that historical baseline must not be confused with current source. The producer side is [scene direction](scene-direction-production.md).
+- **Appearance read bridge (dated realization, 2026-11-17 correction):** the optional **public appearance read bridge exists**. `packages/story-interface/src/stories.ts` carries `current.appearance`; `packages/story-engine/src/stories/reads.ts` validates source identity on the saved public projection; `apps/web/src/features/play/model/live-presentation.ts` resolves a matching document and `PlayScene` passes it into the story frame consumer. Missing, stale or corrupt appearance falls back to the normal readable shell. **A complete Storyteller-authored art-direction producer, guaranteed historical appearance retention and rich-text score are NOT established by the bridge.** Earlier PX work had only fixture-based tests; that historical baseline must not be confused with current source or with human visual acceptance. The producer side is [scene direction](scene-direction-production.md).
 
-This source is *evidence of current implementation*, not visual-design authority. Reinspect when an implementer starts; do not assume a historical commit is still HEAD.
+This source is *evidence of implementation at inspection time*, not visual-design authority. Reinspect when an implementer starts; do not assume a historical commit is still HEAD.

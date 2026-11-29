@@ -1,3 +1,0 @@
-# PWR-E4-11 | joint proof route
-
-The sole heavy proof contract is [JOINT-PROOF.md](../JOINT-PROOF.md); do not duplicate it or launch independent proof per article. T02 checks populated staging isolation and actual reconciled current-main source; T03 performs isolated exact canonical cutover; T04 checks exact clean candidate, graph/issue identities, protected content and semantic reader journeys. No new runtime, provider, browser or infrastructure proof authorized. Planning checks and final acceptance NOT RUN. Owner and acceptance lead own exact revision acceptance, not the implementation parent alone.

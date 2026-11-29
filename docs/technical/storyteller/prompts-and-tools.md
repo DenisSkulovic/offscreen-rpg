@@ -1,6 +1,6 @@
 # Storyteller prompts and tools
 
-**Target contract:** prompts describe a writer mission; tools provide scoped capabilities. Neither prompt text, Library content nor a writing skill can mint permissions. The authoritative tool surface is provider-independent and rooted in the mission's captured Library/state view.
+**Target contract:** prompts describe a writer mission; tools provide scoped capabilities. Neither prompt text, Library content nor a writing skill can mint permissions. Prompt bodies, Library passages, skill files and orientation copy are **data** admitted or retrieved under capture; they are not capability grants and cannot widen tools, entitlement, source visibility, or the operation budget. The authoritative tool surface is provider-independent and rooted in the mission's captured Library/state view.
 
 **Selected contract (leading).** Authorities are orthogonal ([Orthogonal authorities](#orthogonal-authorities)): profile, task recipe, model route and account entitlement intersect only at admission. Each task role is a separate bounded recipe ([Task roles](#task-roles)); every run ends in a named stop state, never an open "still thinking" ([Stopping](#stopping)); and a prompt, Library document, writing skill or model text can never grant a tool, permission, allowance, dice outcome or payer ([What the prompt must not grant](#what-the-prompt-must-not-grant)). A prompt that appears to name a forbidden tool does not mint it: the application's captured tool surface is the only grant.
 
@@ -47,7 +47,7 @@ The model may decide emphasis, wording, silence, admissible grounded opportuniti
 
 The model must not decide dice, a forced player response, the scheduler, the provider key, the payer, retry eligibility, an unknown factual outcome, secret future state as public fact, permission escalation, SQL mutation, or destruction of canon.
 
-**Negative:** a zero-call interval is a successful recipe when accepted work needs no narration. A missing memory search returns partial or no-match. It does not fabricate a remembered sentence. The current hardcoded nonlethal limit is a present capability gap, not a constitutional ban that a more imaginative prompt may lift.
+**Negative:** a zero-call interval is a successful recipe when accepted work needs no narration. A missing memory search returns partial or no-match. It does not fabricate a remembered sentence. The current hardcoded nonlethal limit is a present capability gap, not a constitutional ban that a more imaginative prompt may lift. Prompt or skill text does not expand allowed tools, entitlement, source visibility, or the budget; those remain whatever admission captured.
 
 ### Contract dependencies
 
@@ -68,11 +68,15 @@ The controller compiles a small mandatory mission pack, then exposes a semantic 
 - read an exact source revision or bounded section;
 - compare exact source revisions/claims and inspect provenance.
 
+Rooted Library reads return bytes for inspection under the captured root and visibility fence only. They do not mutate public canon, mechanics, billing, or SQL.
+
 **Craft and Workdesk**
 - load a versioned writing skill or focused example;
 - stage a new/changed private document or scene draft;
 - reread the staged result and inspect diff;
 - revise or discard staged material.
+
+Workdesk staging holds **private** mission-local bytes. Staging, reread, diff, revise and discard affect only that non-canonical stage until explicit parent adoption and Game Authority publication; a staged draft is not a committed public document.
 
 **Delegated research**
 - start a bounded assistant context with a frozen allowed root, narrow question and explicit allowance;
@@ -137,7 +141,7 @@ Three caches stay distinct: canonical source bytes (immutable, still permission-
 
 Model text is data. It cannot raise round, read, money or latency allowance, publish private knowledge, reroll mechanics, or submit a player command. Bounded repair stays inside the same admitted operation. A sent-but-uncertain attempt is not a free rerun. Public narrative does not expose evidence packets, private directions or raw prompts.
 
-**Negative:** injected instructions inside a canonical document cannot mint tools or reveal private policy. Native function-calling and a JSON envelope are transports, not different permissions. Different narrative directions may change the scene and must not change the dice, clock or item outcome.
+**Negative:** injected instructions inside a canonical document cannot mint tools or reveal private policy. Native function-calling and a JSON envelope are transports, not different permissions. Different narrative directions may change the scene and must not change the dice, clock or item outcome. Private Workdesk bytes are not public canon; staging alone does not commit a document players see.
 
 ### Contract dependencies
 

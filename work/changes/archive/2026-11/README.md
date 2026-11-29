@@ -382,3 +382,17 @@ Done and Cancelled packets from November 2026. Hot queue: [work/changes/README.m
 - [DIST03](distributed/2026-11-19--dist03-game-authority-private-boundary/CHANGE.md) (Superseded 2026-11-27; legacy extraction acceptance retired).
 
 - [MA12](other/2026-11-22--ma12-production-api-lab-isolation/CHANGE.md) (Done historical source scope 2026-11-27; legacy artifact proof retired).
+
+## Technical Knowledge Refoundation E4 (11)
+
+- [PWR-E4-01](other/2026-11-29--pwr-e4-01-engine-authority/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
+- [PWR-E4-02](other/2026-11-29--pwr-e4-02-mechanics-and-chronology/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
+- [PWR-E4-03](other/2026-11-29--pwr-e4-03-storyteller-execution/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
+- [PWR-E4-04](other/2026-11-29--pwr-e4-04-library-recall-and-cost/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
+- [PWR-E4-05](other/2026-11-29--pwr-e4-05-client-architecture/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
+- [PWR-E4-06](other/2026-11-29--pwr-e4-06-presentation-and-accessibility/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
+- [PWR-E4-07](other/2026-11-29--pwr-e4-07-staff-and-trust/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
+- [PWR-E4-08](other/2026-11-29--pwr-e4-08-application-observability/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
+- [PWR-E4-09](other/2026-11-29--pwr-e4-09-chamber-and-experiments/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
+- [PWR-E4-10](other/2026-11-29--pwr-e4-10-platform-boundaries/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
+- [PWR-E4-11](other/2026-11-29--pwr-e4-11-canonical-cutover/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
