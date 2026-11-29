@@ -48,7 +48,7 @@ flowchart LR
     Scene --> UI[Browser GET renders committed truth]
 ```
 
-**This diagram explains the selected full-turn target, not demonstrated Kubernetes behavior.** Use [STATUS](../STATUS.md) and the governing technical contracts for current coverage. The [19 November distributed-turn audit](../work/designs/archive/distributed-turn-poc/POC-READINESS-AUDIT-2026-11-19.md) is superseded historical evidence, not the current implementation plan.
+**This diagram explains the selected full-turn target, not demonstrated Kubernetes behavior.** Use [STATUS](../STATUS.md) and the governing technical contracts for current coverage. The [19 November distributed-turn audit](https://github.com/DenisSkulovic/offscreen-rpg/blob/76e28a45dbddbbc551c7a3efb35691e7ba23c379/work/designs/archive/distributed-turn-poc/POC-READINESS-AUDIT-2026-11-19.md) is superseded historical evidence, not the current implementation plan.
 
 Start here, then open the owner. Two steps should be enough for a scoped question.
 
@@ -58,7 +58,7 @@ Start here, then open the owner. Two steps should be enough for a scoped questio
 | What is the game, in one place? | [Vision](product/foundations/vision.md) |
 | What exists today, and how mature is each area? | [STATUS maturity baseline](../STATUS.md#2026-11-27--capability-maturity-baseline). Maturity and proof are separate from selection |
 | What is the Agent Core foundation, and what is still unqualified? | [Agent Core](technical/platform/agent-core.md). Selected E1 contract and limitations, not a consumer or an activation |
-| What is selected for the first Living Book POC, and what is not yet built? | [POC product behavior](product/experience/living-book-poc.md) · [POC client boundary](technical/client/living-book-poc.md) · [status](../STATUS.md). No POC code is implied by these specs |
+| What is selected for the first Living Book POC, and what is not yet built? | [Historical POC record](../research/player-experience/README.md#living-book-poc-record) · [POC client boundary](technical/client/living-book-poc.md) · [status](../STATUS.md). Historical evidence, not current universal product architecture. No POC code is implied by these specs |
 | What is the selected visual-system architecture and queued UI/DIR work? | [Product requirements](product/experience/design-system-and-expression.md) · [Semantic design system](technical/client/semantic-design-foundation.md) · [Conditional scene production](technical/client/scene-direction-production.md) · [Phase 3 queue](../work/designs/open/player-experience-refoundation/phase-3/README.md) |
 | Where is the broader proposed player-experience redesign, design research and visual-system work? | [Experience refoundation design program](../work/designs/open/player-experience-refoundation/README.md) · [process and gates](../work/designs/open/player-experience-refoundation/DESIGN-PROCESS.md). Not ratified; no implementation authorization |
 | Which developer-agent search and knowledge-graph tools were tried and declined? | [Retrieval experiments and decisions](../research/agent-practice/RETRIEVAL-EXPERIMENTS-2026-11-17.md) · [Cognee findings](../research/agent-practice/COGNEE-EVALUATION-2026-11-17.md). **Historical research, not product authority**; use `wiki:find --include-historic` for detailed searching |

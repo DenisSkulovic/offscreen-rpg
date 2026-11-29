@@ -203,11 +203,13 @@ function isExactAbsence(result, name) {
   }
   const absence = new RegExp(
     `^(?:Error:\\s*)?Namespace (["']?)${name}\\1 (?:is not found|not found|does not exist)\\.?$`, 'i');
+  // Pinned native CLI wraps the name-specific absence; both names must match exactly.
+  const wrappedAbsence = `Error: unable to describe namespace ${name}: Namespace ${name} is not found.`;
   const trailer = `command terminated with exit code ${result.status}`;
   let absent = 0;
   let trailers = 0;
   for (const line of result.stderr.split('\n').map((l) => l.trim()).filter(Boolean)) {
-    if (absence.test(line)) absent += 1;
+    if (absence.test(line) || (result.status === 1 && line === wrappedAbsence)) absent += 1;
     else if (line === trailer) trailers += 1;
     else return false;
   }

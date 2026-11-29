@@ -22,6 +22,22 @@ function assertOnce(summary, kind, scheduledName, phase) {
 const RESULT_MS = 35_000;
 const CHECKPOINT_MS = 20_000;
 
+/** Wait for the initial Workflow task to commit the hold-before-loop condition.
+ * Start acknowledgment alone does not mean the original execution is quiescent.
+ */
+export async function waitForHeldDuplicateBaseline(harness, started) {
+  let baseline;
+  await harness.waitFor(async () => {
+    const summary = await harness.history(started.handle);
+    assert(summary.workflowId === started.workflowId && summary.runId === started.runId, 'duplicate baseline identity');
+    assert(summary.scheduled.length === 0 && summary.completions.length === 0 && summary.observations.length === 0, 'duplicate baseline effects');
+    if (summary.workflowTaskCompleted.length === 0) return false;
+    baseline = summary;
+    return true;
+  }, CHECKPOINT_MS);
+  return baseline;
+}
+
 export async function runScenarios(harness) {
   const active = (operation, ms = CHECKPOINT_MS, label = 'await') => harness.awaitActive(operation, ms, label);
   const outcomeOf = (handle) => active(handle.result(), RESULT_MS, 'result');
@@ -89,7 +105,7 @@ export async function runScenarios(harness) {
     assert(scheduledCount(row.summary, 'invokeModel') === 2 && scheduledCount(row.summary, 'runSyntheticTool') === 1, 'researcher tool counts');
     assertOnce(row.summary, 'model', 'invokeModel', 'started');
     assert(physical(row.summary, 'tool', 'completed').length === 1, 'researcher tool physical');
-    completedP1 = { workflowId: row.workflowId, definitionId: 'researcher' };
+    completedP1 = { workflowId: row.workflowId, runId: row.summary.runId, definitionId: 'researcher' };
     return { workflowId: row.workflowId, runId: row.summary.runId, counts: row.summary.counts, historyEventCount: row.summary.eventCount };
   });
 
@@ -229,7 +245,8 @@ export async function runScenarios(harness) {
 
   await check('duplicate-active', async () => {
     const started = await harness.startMission('researcher', 'E1_SINGLE', [], 3, 'hold-before-loop');
-    const before = await harness.history(started.handle);
+    const before = await waitForHeldDuplicateBaseline(harness, started);
+    assert(await nativeName(started.handle) === 'RUNNING', 'duplicate baseline not running');
     const error = await expectDuplicate(started.workflowId, {
       version: 1,
       missionId: started.missionId,
@@ -242,6 +259,8 @@ export async function runScenarios(harness) {
     const after = await harness.history(started.handle);
     assert(error instanceof WorkflowExecutionAlreadyStartedError, 'duplicate sdk error');
     assert(error.workflowId === started.workflowId, 'duplicate workflow id');
+    assert(after.workflowId === started.workflowId && after.runId === started.runId, 'duplicate original execution changed');
+    assert(await nativeName(started.handle) === 'RUNNING', 'duplicate original not running');
     assert(after.eventCount === before.eventCount, 'duplicate history changed');
     assert(scheduledCount(after, 'invokeModel') === 0 && scheduledCount(after, 'runSyntheticTool') === 0, 'duplicate effects');
     assert(after.observations.length === before.observations.length, 'duplicate observations');
@@ -265,6 +284,8 @@ export async function runScenarios(harness) {
     const after = await harness.history(researcherSingle.handle);
     assert(error instanceof WorkflowExecutionAlreadyStartedError, 'completed duplicate sdk error');
     assert(error.workflowId === researcherSingle.workflowId, 'completed duplicate id');
+    assert(before.workflowId === researcherSingle.workflowId && after.workflowId === researcherSingle.workflowId &&
+      before.runId === researcherSingle.runId && after.runId === researcherSingle.runId, 'completed original execution changed');
     assert(after.eventCount === before.eventCount, 'completed history changed');
     assert(after.scheduled.length === before.scheduled.length, 'completed effects');
     assert(after.observations.length === before.observations.length, 'completed observations');

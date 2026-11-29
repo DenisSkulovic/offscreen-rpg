@@ -1,6 +1,6 @@
 # Web: Next.js player interface
 
-`@offscreen/web` is the player interface of the legacy exploratory application. It owns presentation, forms and interaction with **published server projections**. It is not a second gameplay engine, clock, dice roller or provider-billing authority. Before changing the player experience, read [product UI intent](../../docs/product/experience/principles.md); [client and identity](../../docs/technical/platform/identities-and-access.md) owns intended browser/session boundaries.
+`@offscreen/web` is the player interface of the legacy exploratory application. It owns presentation, forms and interaction with **published server projections**. It is not a second gameplay engine, clock, dice roller or provider-billing authority. Before changing the player experience, read [product UI intent](../../docs/product/experience/README.md); [client and identity](../../docs/technical/platform/identities-and-access.md) owns intended browser/session boundaries.
 
 ## Find the owning surface in one hop
 

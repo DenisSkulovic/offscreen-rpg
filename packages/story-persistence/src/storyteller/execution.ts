@@ -9,6 +9,8 @@ import {
   check,
   index,
   unique,
+  uniqueIndex,
+  foreignKey,
 } from 'drizzle-orm/pg-core';
 import { generation } from '../generations';
 import { storytellerAttempt } from './funding';
@@ -33,8 +35,7 @@ export const storytellerPromptProvenance = pgTable(
   'storyteller_prompt_provenance',
   {
     generationId: uuid('generation_id')
-      .primaryKey()
-      .references(() => generation.id, { onDelete: 'restrict' }),
+      .primaryKey(),
     taskInputSha256: text('task_input_sha256').notNull(),
     compiledRequestSha256: text('compiled_request_sha256').notNull(),
     manifest: jsonb('manifest').notNull().$type<unknown>(),
@@ -46,6 +47,11 @@ export const storytellerPromptProvenance = pgTable(
       .defaultNow(),
   },
   (t) => [
+    foreignKey({
+      name: 'storyteller_prompt_provenance_generation_id_fk',
+      columns: [t.generationId],
+      foreignColumns: [generation.id],
+    }).onDelete('restrict'),
     check(
       'storyteller_prompt_provenance_task_sha',
       sql`${t.taskInputSha256} ~ '^[0-9a-f]{64}$'`,
@@ -66,8 +72,7 @@ export const storytellerExecutionStage = pgTable(
   {
     id: uuid('id').primaryKey(),
     generationId: uuid('generation_id')
-      .notNull()
-      .references(() => generation.id, { onDelete: 'restrict' }),
+      .notNull(),
     operationId: uuid('operation_id'),
     attemptId: uuid('attempt_id'),
     stage: text('stage')
@@ -114,7 +119,12 @@ export const storytellerExecutionStage = pgTable(
     producerBuildId: text('producer_build_id').notNull(),
   },
   (t) => [
-    unique('storyteller_execution_stage_identity').on(
+    foreignKey({
+      name: 'storyteller_execution_stage_generation_id_fk',
+      columns: [t.generationId],
+      foreignColumns: [generation.id],
+    }).onDelete('restrict'),
+    uniqueIndex('storyteller_execution_stage_identity').on(
       t.generationId,
       t.stage,
       t.idempotencyKey,

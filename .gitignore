@@ -36,6 +36,8 @@ work/*
 !work/undertakings/**
 !work/designs/
 !work/designs/**
+!work/tasks/
+!work/tasks/**
 !work/sessions/
 !work/sessions/README.md
 work/sessions/*
@@ -56,3 +58,6 @@ saves/
 
 # Private autonomous infrastructure verification receipts
 .offscreen/verification/
+
+# Observability E2 coverage declarations are source, not test coverage output.
+!infra/platform/observability/coverage/

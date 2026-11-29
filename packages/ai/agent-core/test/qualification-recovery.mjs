@@ -47,31 +47,43 @@ export function assertRestartProof({ initialRunId, before, final, first, second 
   assert(before.completions.every((item) => finalCompletions.has(String(item.eventId))), 'restart completions lost');
 }
 
+/** Replay the exact completed owned execution, preserving identity-dependent admission. */
+export async function replayCompletedMission(harness, completedP1, replayHistory = (...args) => Worker.runReplayHistory(...args)) {
+  const active = (operation, ms, label) => harness.awaitActive(operation, ms, label);
+  assert(typeof completedP1?.workflowId === 'string' && completedP1.workflowId !== '' &&
+    typeof completedP1?.runId === 'string' && completedP1.runId !== '', 'completed P1 identity is required');
+  const { workflowId, runId } = completedP1;
+  const prior = harness.handle(workflowId);
+  const described = await active(prior.describe(), 20000, 'describe');
+  assert(described.workflowId === workflowId && described.runId === runId &&
+    described.status?.name === 'COMPLETED', 'replay completed identity');
+  const history = await active(prior.fetchHistory(), 20000, 'history');
+  const replayObservations = [];
+  const replayFixture = createFixturePlugin(replayObservations, () => null);
+  await replayHistory({
+    workflowsPath: harness.workflowsPath,
+    plugins: [
+      new AiSdkPlugin({
+        modelProvider: replayFixture.modelProvider,
+        download: replayFixture.download,
+      }),
+    ],
+  }, history, workflowId);
+  assert(replayObservations.length === 0, 'replay dispatched work');
+  return { workflowId, runId, historyEventCount: history.events.length, observations: replayObservations.length };
+}
+
 export async function runRecovery(harness, completedP1) {
   const active = (operation, ms, label) => harness.awaitActive(operation, ms, label);
   const cases = [];
   try {
-    assert(completedP1?.workflowId, 'completed P1 is required');
-    const replayObservations = [];
-    const prior = harness.handle(completedP1.workflowId);
-    const replayFixture = createFixturePlugin(replayObservations, () => null);
-    await Worker.runReplayHistory(
-      {
-        workflowsPath: harness.workflowsPath,
-        plugins: [
-          new AiSdkPlugin({
-            modelProvider: replayFixture.modelProvider,
-            download: replayFixture.download,
-          }),
-        ],
-      },
-      await active(prior.fetchHistory(), 20000, 'history'),
-    );
-    assert(replayObservations.length === 0, 'replay dispatched work');
-    cases.push({ name: 'replay', status: 'pass', observations: replayObservations.length, workflowId: completedP1.workflowId });
+    cases.push({ name: 'replay', status: 'pass', ...await replayCompletedMission(harness, completedP1) });
   } catch (error) {
     const evidence = harness.failureEvidence ? await harness.failureEvidence(error) : { message: String(error?.message ?? 'failed') };
-    cases.push({ name: 'replay', status: 'fail', ...evidence });
+    // Generic failureEvidence may describe the last scenario, not the replay target.
+    cases.push({ name: 'replay', status: 'fail', message: evidence.message,
+      errorName: evidence.errorName, hostFailure: evidence.hostFailure,
+      workflowId: completedP1?.workflowId, runId: completedP1?.runId });
     return { cases };
   }
 

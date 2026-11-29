@@ -45,7 +45,7 @@
       "log_truncate_on_rotation": "false",
       "logging_collector": "on",
       "maintenance_work_mem": "32MB",
-      "max_connections": "20",
+      "max_connections": "100",
       "max_parallel_workers": "32",
       "max_replication_slots": "32",
       "max_worker_processes": "32",

@@ -48,13 +48,18 @@ function activityContext() {
   return { info: current.info, cancellationSignal: current.cancellationSignal };
 }
 
-function eventName(event) {
-  return String(event.eventType ?? '');
-}
+// SDK 1.24 fetchHistory() returns numeric protobuf EventType values.
+// The three history predicates also accept exact symbolic fixture names.
+const HISTORY_EVENT_TYPES = Object.freeze({
+  WORKFLOW_TASK_COMPLETED: 7,
+  ACTIVITY_TASK_SCHEDULED: 10,
+  ACTIVITY_TASK_COMPLETED: 12,
+});
 
 function matches(event, suffix) {
-  const name = eventName(event);
-  return name === suffix || name.endsWith(`_${suffix}`) || name.endsWith(suffix);
+  const type = event?.eventType;
+  return (typeof type === 'number' && type === HISTORY_EVENT_TYPES[suffix]) ||
+    type === suffix || type === `EVENT_TYPE_${suffix}`;
 }
 
 function publicObservation(item) {
@@ -482,7 +487,7 @@ export async function createHarness(admission, options = {}, deps = {}) {
             const remaining = Math.max(1, deadline - Date.now());
             const described = await bounded(run.handle.describe(), remaining, 'cleanup-deadline');
             const name = String(described.status?.name ?? '');
-            if (name !== '' && name !== 'RUNNING') break;
+            if (isTerminalStatus(name)) break;
             if (Date.now() >= deadline) throw new Error('cleanup-deadline');
             if (!cancelled) {
               await bounded(run.handle.cancel(), Math.max(1, deadline - Date.now()), 'cleanup-deadline');
@@ -513,6 +518,12 @@ export async function createHarness(admission, options = {}, deps = {}) {
     custodyFailure: () => custody.failed(),
   };
   return harness;
+}
+
+/** Explicit terminal allowlist (same set as the plain consumer). An unknown or unspecified status is never settlement. */
+const TERMINAL_STATUSES = new Set(['COMPLETED', 'FAILED', 'CANCELLED', 'TERMINATED', 'TIMED_OUT', 'CONTINUED_AS_NEW']);
+export function isTerminalStatus(name) {
+  return TERMINAL_STATUSES.has(String(name ?? ''));
 }
 
 /** Native status after cleanup: unsettled acknowledged executions or uncertain starts can never pass. */

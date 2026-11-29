@@ -6,7 +6,7 @@
 
 Five native Helm releases use maintained values/, locks/ and root expected-inventory.json; render and install share ordered values argv. Both profiles render exactly the same parsed documents, inventory and image pins as before. No old runtime path or descriptor alias remains.
 
-Authority: [accepted artifact ownership](../../../../../../docs/technical/platform/observability-native-infrastructure.md#artifact-ownership), [design](../../../../../designs/archive/observability-developer/README.md). Extracts T01 from [archived OBSERVABILITY-DEVELOPER](../2026-11-27--observability-developer/CHANGE.md). D04 later owns overlay/predecessor variants. No new values, chart/image updates, network pulls, cluster reads/writes, application instrumentation or unrelated refactor. Preserve original checks, chart order, storage arguments and install-only semantics.
+Authority: [accepted artifact ownership](../../../../../../docs/technical/platform/observability-native-infrastructure.md#artifact-ownership), [design](https://github.com/DenisSkulovic/offscreen-rpg/blob/5b8cb88596efae72c43ced9e51a59b76f2d08214/work/designs/archive/observability-developer/README.md). Extracts T01 from [archived OBSERVABILITY-DEVELOPER](../2026-11-27--observability-developer/CHANGE.md). D04 later owns overlay/predecessor variants. No new values, chart/image updates, network pulls, cluster reads/writes, application instrumentation or unrelated refactor. Preserve original checks, chart order, storage arguments and install-only semantics.
 
 ## Execution and proof
 
@@ -26,7 +26,7 @@ Retain all offline parity and regression predicates in PROOF, including exact fu
 
 ## First dispatch — owner-released
 
-Batch index: [observability group](../../../../../designs/archive/observability-developer/implementation-record/README.md). Prerequisite: none. OBS-D01 is already merged into `implementation/observability-developer`. Do not start it again from the retired integration ref. Design-level A1–A12/V01–V12 acceptance remains pending. Do not join main. Do not start another Change.
+Batch index: [observability group](https://github.com/DenisSkulovic/offscreen-rpg/blob/5b8cb88596efae72c43ced9e51a59b76f2d08214/work/designs/archive/observability-developer/implementation-record/README.md). Prerequisite: none. OBS-D01 is already merged into `implementation/observability-developer`. Do not start it again from the retired integration ref. Design-level A1–A12/V01–V12 acceptance remains pending. Do not join main. Do not start another Change.
 
 ## Reconciliation ledger
 

@@ -14,30 +14,36 @@ The intended loop is short. Enter through prepared Play or a Story Prompt. Read 
 
 That sequence is product intent. It does not assert that every premise, every long life, or every fork can already be played. Current-versus-target system shape is in the [visual architecture atlas](../architecture/README.md). Feasibility of a selected target is [STATUS](../../STATUS.md).
 
-The rest of the product is organized so each question has one home. A later reader-driven partition of these pages (M01) is an editorial follow-up. It does not move the owners below.
+The rest of the product is organized so each question has one home. The gameplay partition delivered by E2 is the concept set under [Gameplay knowledge](gameplay/README.md). That hub routes to the owning articles. It does not move the owners below.
 
 | Question | Where it is answered |
 | --- | --- |
 | What persistent life is selected? | [Vision](foundations/vision.md) |
 | What do the words mean? | [Concepts](foundations/concepts.md) |
 | How does someone arrive and create a life? | [Entry and onboarding](experience/entry-and-onboarding.md) |
-| What must the screen never fake? | [Experience principles](experience/principles.md) |
+| What must the screen never fake? | [Player experience](experience/README.md) |
 | How do choice and waiting feel? | [Play and decisions](experience/play-and-decisions.md) |
 | How do return and a long journal work? | [Return and journal](experience/return-and-journal.md) |
 | How are stories and spaces arranged? | [Navigation](experience/navigation-and-stories.md) |
 | What controls and accessibility are owed? | [Settings and accessibility](experience/settings-and-accessibility.md) |
 | What may presentation claim? | [Presentation](experience/presentation.md) |
 | What visual and expressive language is available? | [Design system and expressive worlds](experience/design-system-and-expression.md) |
-| What has been accepted for the first Living Book surface? | [Living Book](experience/living-book-poc.md) |
+| What has been accepted for the first Living Book surface? | [Living Book POC record](../../research/player-experience/README.md#living-book-poc-record) (historical evidence, not current product law) |
 | What do dice, items, and forms promise? | [Rules](gameplay/rules.md) |
 | How does an intention become committed work? | [Actions and commitments](gameplay/actions-and-commitments.md) |
 | When does time move? | [Time and autonomy](gameplay/time-and-autonomy.md) |
 | What is remembered, and what is only prose? | [Continuity](gameplay/continuity.md) |
 | Which bodies and worlds must work? | [Worlds and characters](gameplay/worlds-and-characters.md) |
+| Where do gameplay concepts start? | [Gameplay knowledge](gameplay/README.md) |
+| Who holds a thing, and how does an exchange settle? | [Possessions and exchanges](gameplay/possessions-and-exchanges.md) |
+| Where is a character, and what can presentation move? | [Space and movement](gameplay/space-and-movement.md) |
+| What does someone know, and what does recall cost? | [Knowledge and perspective](gameplay/knowledge-and-perspective.md) |
 | Which stories define acceptance texture? | [Acceptance scenarios](gameplay/acceptance-scenarios.md) |
+| Where does Storyteller craft start? | [Storyteller](storyteller/README.md) |
+| Where do authored sources and private preparation live? | [Library and workbench](storyteller/library-and-workbench.md) |
 | What may the Storyteller do and refuse? | [Behavior and quality](storyteller/behavior-and-quality.md) |
 | What creative controls exist? | [Profiles and settings](storyteller/profiles-and-settings.md) |
 | How should memory behave? | [Memory and continuity](storyteller/memory-and-continuity.md) |
 | What may staff do, and what trust boundaries remain? | [Admin and trust](admin/README.md) |
 
-The first solo acceptance walkthrough is [Harbor and return](gameplay/acceptance-scenarios.md#first-solo-acceptance-walkthrough--harbor-and-return). It is an authored oracle, not a logged run. Later vignettes and [long-life benchmark playthroughs](gameplay/long-life-benchmark-playthroughs.md) stay on those pages. A small shared party is a later aspiration, recorded as [proposed shared play](../../work/designs/backlog/shared-play/README.md), not as this loop. Player-facing replay remains [proposed](../../work/designs/backlog/player-replay/README.md). Economy, progression, space, relationships, collaboration, and content policy that are not already selected stay in the [gameplay domain coverage catalogue](../../work/designs/archive/gameplay-domain-coverage/README.md). That catalogue adds no rule.
+The first solo acceptance walkthrough is [Harbor and return](gameplay/acceptance-scenarios.md#first-solo-acceptance-walkthrough--harbor-and-return). It is an authored oracle, not a logged run. Later vignettes and [long-life benchmark playthroughs](gameplay/long-life-benchmark-playthroughs.md) stay on those pages. A small shared party is a later aspiration, recorded as [proposed shared play](../../work/designs/backlog/shared-play/README.md), not as this loop. Player-facing replay remains [proposed](../../work/designs/backlog/player-replay/README.md). Economy, progression, space, relationships, collaboration, and content policy that are not already selected stay in the [gameplay domain coverage catalogue](https://github.com/DenisSkulovic/offscreen-rpg/blob/708a7b48f85250f0e368affe6031a3b7e0009e71/work/designs/archive/gameplay-domain-coverage/README.md). That catalogue adds no rule.

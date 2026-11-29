@@ -1,7 +1,78 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { publicFailure, scopeObservations, summarizeHistory, validateQualificationEnv } from './qualification.mjs';
-import { toolCompletionSettled } from './qualification-recovery.mjs';
+import { replayCompletedMission, toolCompletionSettled } from './qualification-recovery.mjs';
+
+import { waitForHeldDuplicateBaseline } from './qualification-scenarios.mjs';
+
+test('replay passes original Workflow identity and refuses a foreign or noncompleted run', async () => {
+  const identity = { workflowId: 'original-workflow', runId: 'original-run' };
+  const described = { ...identity, status: { name: 'COMPLETED' } };
+  const history = { events: [{ eventId: 1 }] };
+  let reads = 0;
+  let replays = 0;
+  const harness = (description) => ({
+    workflowsPath: '/fixture/mission.workflow.ts',
+    awaitActive: (operation) => operation,
+    handle: (workflowId) => {
+      assert.equal(workflowId, identity.workflowId);
+      return {
+        describe: async () => description,
+        fetchHistory: async () => { reads += 1; return history; },
+      };
+    },
+  });
+  const replay = async (...args) => {
+    replays += 1;
+    assert.equal(args.length, 3);
+    assert.equal(args[0].workflowsPath, '/fixture/mission.workflow.ts');
+    assert.equal(args[0].plugins.length, 1);
+    assert.equal(args[1], history);
+    assert.equal(args[2], identity.workflowId);
+  };
+  assert.deepEqual(await replayCompletedMission(harness(described), identity, replay), {
+    ...identity, historyEventCount: 1, observations: 0,
+  });
+  for (const changed of [
+    { ...described, workflowId: 'foreign' },
+    { ...described, runId: 'foreign' },
+    { ...described, status: { name: 'RUNNING' } },
+  ]) {
+    await assert.rejects(replayCompletedMission(harness(changed), identity, replay), /replay completed identity/);
+  }
+  await assert.rejects(replayCompletedMission(harness(described), { workflowId: identity.workflowId }, replay), /completed P1 identity/);
+  assert.equal(reads, 1);
+  assert.equal(replays, 1);
+  await assert.rejects(replayCompletedMission(harness(described), identity, async () => { throw new Error('replay-failed'); }), /replay-failed/);
+});
+
+test('active duplicate baseline waits for the held Workflow task and refuses effects or wrong execution', async () => {
+  const started = { workflowId: 'w', runId: 'r', handle: {} };
+  const early = { workflowId: 'w', runId: 'r', eventCount: 2, scheduled: [], completions: [], observations: [], workflowTaskCompleted: [] };
+  const settled = { ...early, eventCount: 4, workflowTaskCompleted: ['4'] };
+  let reads = 0;
+  const fixture = (samples) => ({
+    history: async (handle) => {
+      assert.equal(handle, started.handle);
+      reads += 1;
+      return samples.shift();
+    },
+    waitFor: async (predicate, ms) => {
+      assert.equal(ms, 20_000);
+      while (samples.length) if (await predicate()) return;
+      throw new Error('wait-deadline');
+    },
+  });
+  assert.equal(await waitForHeldDuplicateBaseline(fixture([early, settled]), started), settled);
+  assert.equal(reads, 2);
+  await assert.rejects(waitForHeldDuplicateBaseline(fixture([early]), started), /wait-deadline/);
+  for (const changed of [{ ...settled, runId: 'other' }, { ...settled, workflowId: 'other' }]) {
+    await assert.rejects(waitForHeldDuplicateBaseline(fixture([changed]), started), /duplicate baseline identity/);
+  }
+  for (const field of ['scheduled', 'completions', 'observations']) {
+    await assert.rejects(waitForHeldDuplicateBaseline(fixture([{ ...settled, [field]: [{}] }]), started), /duplicate baseline effects/);
+  }
+});
 
 const base = {
   E1_QUALIFY: '1',
@@ -24,6 +95,40 @@ function scheduled(eventId, name, activityId) {
     activityTaskScheduledEventAttributes: { activityType: { name }, activityId },
   };
 }
+
+test('native numeric history preserves Agent counts, exact observations and restart boundary', () => {
+  const execution = { workflowId: 'mission-a', runId: 'run-a' };
+  const events = [
+    { ...scheduled('5', 'invokeModel', 'm'), eventType: 10 },
+    { eventId: '7', eventType: 12, activityTaskCompletedEventAttributes: { scheduledEventId: '5' } },
+    { ...scheduled('8', 'runSyntheticTool', 't'), eventType: 10 },
+    { eventId: '9', eventType: 7 },
+    { eventId: '11', eventType: 12, activityTaskCompletedEventAttributes: { scheduledEventId: '8' } },
+  ];
+  const observations = [
+    { ...execution, activityId: 'm', kind: 'model', phase: 'completed' },
+    { ...execution, activityId: 't', kind: 'tool', phase: 'completed' },
+    { ...execution, activityId: 'foreign', kind: 'tool', phase: 'completed' },
+    { ...execution, runId: 'run-b', activityId: 't', kind: 'tool', phase: 'completed' },
+  ];
+  const early = summarizeHistory({ events }, observations, execution);
+  assert.deepEqual(early.counts, { invokeModel: 1, runSyntheticTool: 1 });
+  assert.deepEqual(early.completedIds, ['5', '8']);
+  assert.deepEqual(early.observations.map(o => o.activityId), ['m', 't']);
+  assert.equal(toolCompletionSettled(early), false);
+  const boundary = [...events, { eventId: '12', eventType: 7 }];
+  assert.equal(toolCompletionSettled(summarizeHistory({ events: boundary }, observations, execution)), true);
+  const later = [...boundary, { ...scheduled('13', 'invokeModel', 'm2'), eventType: 10 }];
+  assert.equal(toolCompletionSettled(summarizeHistory({ events: later }, observations, execution)), false);
+  const wrong = summarizeHistory({ events: [
+    { ...events[0], eventType: 11 },
+    { ...events[1], eventType: 'NOT_ACTIVITY_TASK_COMPLETED' },
+    { eventId: '12', eventType: '7' },
+  ] }, [], execution);
+  assert.deepEqual(wrong.counts, { invokeModel: 0, runSyntheticTool: 0 });
+  assert.deepEqual(wrong.completions, []);
+  assert.deepEqual(wrong.workflowTaskCompleted, []);
+});
 
 test('history observations stay inside one workflow run and activity', () => {
   const observations = [

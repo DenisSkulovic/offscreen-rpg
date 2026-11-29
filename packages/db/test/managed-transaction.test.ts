@@ -5,6 +5,7 @@ import { NodePgTransaction, NodePgSession } from 'drizzle-orm/node-postgres';
 import { PgDialect } from 'drizzle-orm/pg-core/dialect';
 import type { ExtractTablesWithRelations } from 'drizzle-orm';
 import {
+  DatabaseAdmissionError,
   type AdmissionClock,
   type ReleasableClient,
 } from '../src/connection/admission';
@@ -185,7 +186,10 @@ test('BEGIN failure surfaces without rollback', async () => {
 
   await assert.rejects(
     executeManagedTransaction(
-      { withClient: runtime.withClient, onBackgroundError: () => {} },
+      {
+        withTransactionClient: runtime.withTransactionClient,
+        onBackgroundError: () => {},
+      },
       basePolicy(),
       async () => 'never',
     ),
@@ -208,7 +212,10 @@ test('unexpected BEGIN command tag discards without rollback or callback', async
 
   await assert.rejects(
     executeManagedTransaction(
-      { withClient: runtime.withClient, onBackgroundError: () => {} },
+      {
+        withTransactionClient: runtime.withTransactionClient,
+        onBackgroundError: () => {},
+      },
       basePolicy(),
       async () => {
         callbackRan = true;
@@ -240,7 +247,10 @@ test('setup failure rolls back once without callback and normal release', async 
 
   await assert.rejects(
     executeManagedTransaction(
-      { withClient: runtime.withClient, onBackgroundError: () => {} },
+      {
+        withTransactionClient: runtime.withTransactionClient,
+        onBackgroundError: () => {},
+      },
       basePolicy(),
       async () => {
         callbackRan = true;
@@ -276,7 +286,10 @@ test('setup rollback failure discards and preserves setup error', async () => {
 
   await assert.rejects(
     executeManagedTransaction(
-      { withClient: runtime.withClient, onBackgroundError: () => {} },
+      {
+        withTransactionClient: runtime.withTransactionClient,
+        onBackgroundError: () => {},
+      },
       basePolicy(),
       async () => 'never',
     ),
@@ -304,7 +317,10 @@ test('setup rollback wrong tag discards and preserves setup error', async () => 
 
   await assert.rejects(
     executeManagedTransaction(
-      { withClient: runtime.withClient, onBackgroundError: () => {} },
+      {
+        withTransactionClient: runtime.withTransactionClient,
+        onBackgroundError: () => {},
+      },
       basePolicy(),
       async () => 'never',
     ),
@@ -325,7 +341,10 @@ test('BEGIN uses read-only isolation and set_config uses local timeouts', async 
   const policy = basePolicy({ readOnly: true, isolation: 'serializable' });
 
   await executeManagedTransaction(
-    { withClient: runtime.withClient, onBackgroundError: () => {} },
+    {
+      withTransactionClient: runtime.withTransactionClient,
+      onBackgroundError: () => {},
+    },
     policy,
     async () => 'ok',
   );
@@ -358,7 +377,10 @@ test('callback rejection rolls back before surfacing error', async () => {
 
   await assert.rejects(
     executeManagedTransaction(
-      { withClient: runtime.withClient, onBackgroundError: () => {} },
+      {
+        withTransactionClient: runtime.withTransactionClient,
+        onBackgroundError: () => {},
+      },
       basePolicy(),
       async () => {
         throw boom;
@@ -390,7 +412,10 @@ test('COMMIT constraint refusal rolls back once and does not retry', async () =>
 
   await assert.rejects(
     executeManagedTransaction(
-      { withClient: runtime.withClient, onBackgroundError: () => {} },
+      {
+        withTransactionClient: runtime.withTransactionClient,
+        onBackgroundError: () => {},
+      },
       basePolicy({ retry: 'sql-only-conflicts' }),
       async () => {
         attempts += 1;
@@ -431,7 +456,7 @@ test('COMMIT serialization refusal retries after confirmed rollback', async () =
 
   const result = await executeManagedTransaction(
     {
-      withClient: runtime.withClient,
+      withTransactionClient: runtime.withTransactionClient,
       onBackgroundError: () => {},
     },
     basePolicy({ retry: 'sql-only-conflicts' }),
@@ -468,7 +493,7 @@ test('COMMIT deadlock refusal retries after confirmed rollback', async () => {
 
   const result = await executeManagedTransaction(
     {
-      withClient: runtime.withClient,
+      withTransactionClient: runtime.withTransactionClient,
       onBackgroundError: () => {},
     },
     basePolicy({ retry: 'sql-only-conflicts' }),
@@ -503,7 +528,10 @@ test('COMMIT serialization refusal does not retry without rollback confirmation'
 
   await assert.rejects(
     executeManagedTransaction(
-      { withClient: runtime.withClient, onBackgroundError: () => {} },
+      {
+        withTransactionClient: runtime.withTransactionClient,
+        onBackgroundError: () => {},
+      },
       basePolicy({ retry: 'sql-only-conflicts' }),
       async () => {
         attempts += 1;
@@ -538,7 +566,10 @@ test('COMMIT serialization refusal does not retry when retry policy is none', as
 
   await assert.rejects(
     executeManagedTransaction(
-      { withClient: runtime.withClient, onBackgroundError: () => {} },
+      {
+        withTransactionClient: runtime.withTransactionClient,
+        onBackgroundError: () => {},
+      },
       basePolicy({ retry: 'none' }),
       async () => {
         attempts += 1;
@@ -578,7 +609,10 @@ test('COMMIT rejections without pg DatabaseError are commit-unknown', async () =
 
     await assert.rejects(
       executeManagedTransaction(
-        { withClient: runtime.withClient, onBackgroundError: () => {} },
+        {
+          withTransactionClient: runtime.withTransactionClient,
+          onBackgroundError: () => {},
+        },
         basePolicy({ retry: 'sql-only-conflicts' }),
         async () => {
           attempts += 1;
@@ -610,7 +644,10 @@ test('unexpected COMMIT command tag is commit-unknown and discards', async () =>
 
   await assert.rejects(
     executeManagedTransaction(
-      { withClient: runtime.withClient, onBackgroundError: () => {} },
+      {
+        withTransactionClient: runtime.withTransactionClient,
+        onBackgroundError: () => {},
+      },
       basePolicy(),
       async () => 'done',
     ),
@@ -640,7 +677,10 @@ test('COMMIT transport loss is commit-unknown and discards client', async () => 
 
   await assert.rejects(
     executeManagedTransaction(
-      { withClient: runtime.withClient, onBackgroundError: () => {} },
+      {
+        withTransactionClient: runtime.withTransactionClient,
+        onBackgroundError: () => {},
+      },
       basePolicy(),
       async () => 'done',
     ),
@@ -666,7 +706,10 @@ test('COMMIT ROLLBACK tag is not success', async () => {
 
   await assert.rejects(
     executeManagedTransaction(
-      { withClient: runtime.withClient, onBackgroundError: () => {} },
+      {
+        withTransactionClient: runtime.withTransactionClient,
+        onBackgroundError: () => {},
+      },
       basePolicy(),
       async () => 'done',
     ),
@@ -688,7 +731,10 @@ test('timeout before COMMIT rolls back', async () => {
   });
 
   const runPromise = executeManagedTransaction(
-    { withClient: runtime.withClient, onBackgroundError: () => {} },
+    {
+      withTransactionClient: runtime.withTransactionClient,
+      onBackgroundError: () => {},
+    },
     policy,
     async () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
@@ -721,7 +767,10 @@ test('rollback failure discards client and preserves callback cause', async () =
 
   await assert.rejects(
     executeManagedTransaction(
-      { withClient: runtime.withClient, onBackgroundError: () => {} },
+      {
+        withTransactionClient: runtime.withTransactionClient,
+        onBackgroundError: () => {},
+      },
       basePolicy(),
       async () => {
         throw callbackError;
@@ -748,7 +797,7 @@ test('serialization conflict retries with confirmed rollback and jitter', async 
 
   const result = await executeManagedTransaction(
     {
-      withClient: runtime.withClient,
+      withTransactionClient: runtime.withTransactionClient,
       onBackgroundError: () => {},
     },
     basePolicy({ retry: 'sql-only-conflicts' }),
@@ -777,7 +826,10 @@ test('retry limit stops after max attempts', async () => {
 
   await assert.rejects(
     executeManagedTransaction(
-      { withClient: runtime.withClient, onBackgroundError: () => {} },
+      {
+        withTransactionClient: runtime.withTransactionClient,
+        onBackgroundError: () => {},
+      },
       basePolicy({ retry: 'sql-only-conflicts', timeoutMs: 60_000 }),
       async () => {
         attempts += 1;
@@ -816,7 +868,10 @@ test('constraint errors do not retry', async () => {
 
   await assert.rejects(
     executeManagedTransaction(
-      { withClient: runtime.withClient, onBackgroundError: () => {} },
+      {
+        withTransactionClient: runtime.withTransactionClient,
+        onBackgroundError: () => {},
+      },
       basePolicy({ retry: 'sql-only-conflicts' }),
       async () => {
         attempts += 1;
@@ -833,3 +888,400 @@ test('constraint errors do not retry', async () => {
 
   assert.equal(attempts, 1);
 });
+
+// ---- DBF-E1-01 settlement matrix (offline) ----
+
+type Gate<T = void> = {
+  promise: Promise<T>;
+  resolve: (value: T) => void;
+};
+
+function createGate<T = void>(): Gate<T> {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
+
+const SETTLE_POLICY_MS = 5_000;
+const lateCommitHandlerIndex = 2;
+
+function countText(client: FakeQueryClient, text: string): number {
+  return client.queries.filter((q) => q.text === text).length;
+}
+
+function txOptions(runtime: ReturnType<typeof directRuntime>) {
+  return {
+    withTransactionClient: runtime.withTransactionClient,
+    onBackgroundError: () => {},
+  };
+}
+
+for (const [label, value] of [
+  ['sentinel', { sentinel: true }],
+  ['undefined', undefined],
+] as const) {
+  test(`own COMMIT acknowledged after admission deadline returns ${label} once without rollback or retry`, async () => {
+    const clock = new FakeClock();
+    const client = createFakeQueryClient();
+    client.handlers[lateCommitHandlerIndex] = async () => {
+      clock.tick(SETTLE_POLICY_MS + 1);
+      return okResult('COMMIT');
+    };
+    const runtime = directRuntime(client, clock);
+    let callbacks = 0;
+
+    const result = await executeManagedTransaction(
+      txOptions(runtime),
+      basePolicy({ retry: 'sql-only-conflicts' }),
+      async () => {
+        callbacks += 1;
+        return value;
+      },
+    );
+
+    assert.equal(result, value);
+    assert.equal(callbacks, 1);
+    assert.equal(countText(client, 'COMMIT'), 1);
+    assert.equal(countText(client, 'ROLLBACK'), 0);
+    assert.equal(client.releases, 1);
+    assert.equal(client.discardCalls, 0);
+    assert.ok(clock.nowValue > SETTLE_POLICY_MS);
+  });
+}
+
+test('queued transaction keeps original deadline and still returns acknowledged late COMMIT', async () => {
+  const clock = new FakeClock();
+  const hold = createGate();
+  const commitReached = createGate();
+  const clients = [createFakeQueryClient(), createFakeQueryClient()];
+  clients[1]!.handlers[lateCommitHandlerIndex] = async () => {
+    commitReached.resolve();
+    clock.tick(SETTLE_POLICY_MS + 1);
+    return okResult('COMMIT');
+  };
+  let connects = 0;
+  const runtime = createManagedClientRuntime<FakeQueryClient & PoolClient>({
+    maxActive: 1,
+    maxQueued: 1,
+    acquireTimeoutMs: SETTLE_POLICY_MS,
+    clock,
+    connect: async () => clients[connects++] as FakeQueryClient & PoolClient,
+    end: async () => {},
+  });
+
+  const holding = runtime.withClient(
+    { timeoutMs: SETTLE_POLICY_MS },
+    () => hold.promise,
+  );
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(connects, 1);
+
+  let callbacks = 0;
+  const queued = executeManagedTransaction(
+    txOptions(runtime as never),
+    basePolicy(),
+    async () => {
+      callbacks += 1;
+      return 'queued-value';
+    },
+  );
+  await Promise.resolve();
+  assert.equal(connects, 1);
+  assert.ok(clock.nowValue < SETTLE_POLICY_MS);
+
+  hold.resolve();
+  await holding;
+  await commitReached.promise;
+  assert.equal(await queued, 'queued-value');
+
+  assert.equal(connects, 2);
+  assert.equal(callbacks, 1);
+  assert.equal(countText(clients[1]!, 'COMMIT'), 1);
+  assert.equal(countText(clients[1]!, 'ROLLBACK'), 0);
+  assert.equal(clients[1]!.releases, 1);
+  assert.equal(clients[1]!.discardCalls, 0);
+  assert.equal(clients[0]!.releases, 1);
+});
+
+test('raw immediate lease still times out when callback finishes after the deadline', async () => {
+  const clock = new FakeClock();
+  const client = createFakeQueryClient();
+  const runtime = directRuntime(client, clock);
+
+  await assert.rejects(
+    runtime.withClient({ timeoutMs: SETTLE_POLICY_MS }, async () => {
+      clock.tick(SETTLE_POLICY_MS + 1);
+      return 'late';
+    }),
+    (error: unknown) => {
+      assert.ok(error instanceof DatabaseAdmissionError);
+      assert.equal(error.category, 'timeout');
+      return true;
+    },
+  );
+  assert.equal(client.releases, 1);
+});
+
+test('raw queued lease still times out when callback finishes after the original deadline', async () => {
+  const clock = new FakeClock();
+  const hold = createGate();
+  const clients = [createFakeQueryClient(), createFakeQueryClient()];
+  let connects = 0;
+  const runtime = createManagedClientRuntime<FakeQueryClient & PoolClient>({
+    maxActive: 1,
+    maxQueued: 1,
+    acquireTimeoutMs: SETTLE_POLICY_MS,
+    clock,
+    connect: async () => clients[connects++] as FakeQueryClient & PoolClient,
+    end: async () => {},
+  });
+
+  const holding = runtime.withClient(
+    { timeoutMs: SETTLE_POLICY_MS },
+    () => hold.promise,
+  );
+  await Promise.resolve();
+  await Promise.resolve();
+  const queued = runtime.withClient(
+    { timeoutMs: SETTLE_POLICY_MS },
+    async () => {
+      clock.tick(SETTLE_POLICY_MS + 1);
+      return 'late';
+    },
+  );
+  const outcome = assert.rejects(queued, (error: unknown) => {
+    assert.ok(error instanceof DatabaseAdmissionError);
+    assert.equal(error.category, 'timeout');
+    return true;
+  });
+  await Promise.resolve();
+  hold.resolve();
+  await holding;
+  await outcome;
+  assert.equal(clients[1]!.releases, 1);
+});
+
+test('budget expiry inside callback prevents COMMIT, rolls back once and reports timeout', async () => {
+  const clock = new FakeClock();
+  const client = createFakeQueryClient();
+  const runtime = directRuntime(client, clock);
+
+  await assert.rejects(
+    executeManagedTransaction(
+      txOptions(runtime),
+      basePolicy({ retry: 'sql-only-conflicts' }),
+      async () => {
+        clock.tick(SETTLE_POLICY_MS + 1);
+        return 'late';
+      },
+    ),
+    (error: unknown) => {
+      assert.ok(error instanceof DatabaseTransactionError);
+      assert.equal(error.category, 'timeout');
+      return true;
+    },
+  );
+
+  assert.equal(countText(client, 'COMMIT'), 0);
+  assert.equal(countText(client, 'ROLLBACK'), 1);
+  assert.equal(client.queries.at(-1)?.text, 'ROLLBACK');
+  assert.equal(client.releases, 1);
+  assert.equal(client.discardCalls, 0);
+});
+
+test('close while own COMMIT is unresolved waits, refuses new work, then returns value and releases once', async () => {
+  const clock = new FakeClock();
+  const commitReached = createGate();
+  const commitGate = createGate<QueryResult>();
+  const client = createFakeQueryClient();
+  client.handlers[lateCommitHandlerIndex] = async () => {
+    commitReached.resolve();
+    return commitGate.promise;
+  };
+  let endCalls = 0;
+  const runtime = createManagedClientRuntime<FakeQueryClient & PoolClient>({
+    maxActive: 1,
+    maxQueued: 0,
+    acquireTimeoutMs: SETTLE_POLICY_MS,
+    clock,
+    connect: async () => client as FakeQueryClient & PoolClient,
+    end: async () => {
+      endCalls += 1;
+    },
+  });
+
+  const work = executeManagedTransaction(
+    txOptions(runtime as never),
+    basePolicy(),
+    async () => 'committed',
+  );
+  await commitReached.promise;
+
+  let closed = false;
+  const closing = runtime.close().then(() => {
+    closed = true;
+  });
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(closed, false);
+  assert.equal(endCalls, 0);
+  assert.equal(client.releases, 0);
+
+  await assert.rejects(
+    runtime.withTransactionClient({ timeoutMs: 100 }, async () => 'no'),
+    (error: unknown) => {
+      assert.ok(error instanceof DatabaseAdmissionError);
+      assert.equal(error.category, 'closed');
+      return true;
+    },
+  );
+  assert.equal(client.releases, 0);
+
+  clock.tick(SETTLE_POLICY_MS + 1);
+  commitGate.resolve(okResult('COMMIT'));
+  assert.equal(await work, 'committed');
+  await closing;
+
+  assert.equal(client.releases, 1);
+  assert.equal(client.discardCalls, 0);
+  assert.equal(endCalls, 1);
+  assert.equal(countText(client, 'ROLLBACK'), 0);
+});
+
+test('late unknown COMMIT is commit-unknown, single attempt, no rollback, discarded', async () => {
+  const clock = new FakeClock();
+  const transportError = new Error('connection dropped');
+  const client = createFakeQueryClient();
+  client.handlers[lateCommitHandlerIndex] = async () => {
+    clock.tick(SETTLE_POLICY_MS + 1);
+    throw transportError;
+  };
+  const runtime = directRuntime(client, clock);
+  let attempts = 0;
+
+  await assert.rejects(
+    executeManagedTransaction(
+      txOptions(runtime),
+      basePolicy({ retry: 'sql-only-conflicts' }),
+      async () => {
+        attempts += 1;
+        return 'x';
+      },
+    ),
+    (error: unknown) => {
+      assert.ok(error instanceof DatabaseTransactionError);
+      assert.equal(error.category, 'commit-unknown');
+      return true;
+    },
+  );
+
+  assert.equal(attempts, 1);
+  assert.equal(countText(client, 'COMMIT'), 1);
+  assert.equal(countText(client, 'ROLLBACK'), 0);
+  assert.equal(client.releases, 1);
+  assert.equal(client.discardCalls, 1);
+});
+
+const unknownBeforeCommit = new DatabaseTransactionError(
+  'commit-unknown',
+  'fixture',
+);
+const wrappedUnknown = new Error('wrapper', { cause: unknownBeforeCommit });
+
+for (const [phase, makeError] of [
+  ['callback direct', () => unknownBeforeCommit],
+  ['callback cause-wrapped', () => wrappedUnknown],
+  ['setup direct', () => unknownBeforeCommit],
+  ['setup cause-wrapped', () => wrappedUnknown],
+] as const) {
+  const inSetup = phase.startsWith('setup');
+
+  test(`${phase} commit-unknown before own COMMIT rolls back once, no COMMIT, no retry`, async () => {
+    const thrown = makeError();
+    const client = createFakeQueryClient();
+    if (inSetup) {
+      client.handlers[1] = async () => {
+        throw thrown;
+      };
+    }
+    const runtime = directRuntime(client);
+    let attempts = 0;
+
+    await assert.rejects(
+      executeManagedTransaction(
+        txOptions(runtime),
+        basePolicy({ retry: 'sql-only-conflicts' }),
+        async () => {
+          attempts += 1;
+          if (!inSetup) {
+            throw thrown;
+          }
+          return 'never';
+        },
+      ),
+      (error: unknown) => {
+        assert.ok(error instanceof DatabaseTransactionError);
+        assert.equal(error.category, 'commit-unknown');
+        return true;
+      },
+    );
+
+    assert.equal(attempts, inSetup ? 0 : 1);
+    assert.equal(countText(client, 'COMMIT'), 0);
+    assert.equal(countText(client, 'ROLLBACK'), 1);
+    assert.equal(client.discardCalls, 0);
+    assert.equal(client.releases, 1);
+  });
+
+  for (const [badLabel, badRollback] of [
+    ['wrong tag', async () => okResult('COMMIT')],
+    [
+      'rejection',
+      async () => {
+        throw new Error('rollback transport loss');
+      },
+    ],
+  ] as const) {
+    test(`${phase} commit-unknown with ${badLabel} rollback discards once and preserves original`, async () => {
+      const thrown = makeError();
+      const client = createFakeQueryClient();
+      if (inSetup) {
+        client.handlers[1] = async () => {
+          throw thrown;
+        };
+      }
+      // Query 2 is the ROLLBACK in both phases (callback issues no queries).
+      client.handlers[2] = badRollback;
+      const runtime = directRuntime(client);
+
+      await assert.rejects(
+        executeManagedTransaction(
+          txOptions(runtime),
+          basePolicy({ retry: 'sql-only-conflicts' }),
+          async () => {
+            if (!inSetup) {
+              throw thrown;
+            }
+            return 'never';
+          },
+        ),
+        (error: unknown) => {
+          assert.ok(error instanceof DatabaseTransactionError);
+          assert.equal(error.category, 'commit-unknown');
+          if (thrown === wrappedUnknown) {
+            assert.equal(error.cause, wrappedUnknown);
+          }
+          return true;
+        },
+      );
+
+      assert.equal(countText(client, 'COMMIT'), 0);
+      assert.equal(countText(client, 'ROLLBACK'), 1);
+      assert.equal(client.discardCalls, 1);
+      assert.equal(client.releases, 1);
+    });
+  }
+}

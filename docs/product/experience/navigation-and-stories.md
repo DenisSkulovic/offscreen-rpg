@@ -1,32 +1,57 @@
 # Navigation and stories
 
-**Owns:** the player’s mental map of spaces, organized by what the reader is trying to do. **Does not own:** a flows, patterns, or spaces taxonomy.
+**Owns:** the player’s mental map of spaces, organized by what the reader is trying to do. **Does not own:** a flows, patterns, or spaces taxonomy; route wiring; or a mandatory literal book as the permanent product shape.
 
-**Selected POC composition:** [Living Book](living-book-poc.md) presents these existing spaces within a low-chrome book; it does not change the three navigation contexts or require permanent six-tab navigation. Final visual details remain open.
+**Selected first POC composition only:** the [Living Book POC record](../../../research/player-experience/README.md#living-book-poc-record) presented these spaces inside a low-chrome book for the **first POC only**. That historical composition does not change the three navigation contexts below, does not require permanent six-tab navigation, and does not make a book silhouette permanent law. Final visual details remain open in [Player visual system and expressive worlds](design-system-and-expression.md#player-visual-system-and-expressive-worlds).
+
+Navigation must stay **accessible and discoverable**: explicit return to **Now**, and preservation of a **source-based reading position** when practical—not identity anchored to a renderer **physical page number**. No permanent six peer tabs, no administrator workspace surfaced as player furniture, no design-lab chrome, and no mandatory book metaphor for every story.
 
 ## Three navigation contexts
 
-Each context answers a reader job; none is a description of current route wiring. Now reads the current passage in [Reader jobs](living-book-poc.md#reader-jobs-and-non-negotiable-outcomes). Journal reads saved history in [Reading a long life](return-and-journal.md#reading-a-long-life). Commands stay in [Choice honesty](play-and-decisions.md#choice-honesty). This page owns the map of spaces.
+Each context answers a reader job; none is a description of current route wiring. **Now** reads the current passage under [Reader jobs and non-negotiable outcomes](play-and-decisions.md#reader-jobs-and-non-negotiable-outcomes). **Journal** reads saved history in [Reading a long life](return-and-journal.md#reading-a-long-life). Commands and choice honesty stay in [Choice honesty](play-and-decisions.md#choice-honesty). This page owns the map of spaces.
 
 1. **Choosing a life (outside a story):** Welcome / Try demo / Your stories / Create story / Account.
-2. **Living a life (inside a story):** **Now** and **Journal** are the primary labelled navigation. **World** and **You** are contextual detail destinations when meaningful content exists; **Story settings** live in an out-of-fiction menu. These are spaces, not six permanent peer tabs.
-3. **Finishing one short task:** one focused layer for selecting intent, inspecting a result, changing course or completing creation. Return to the previous situation without losing the current scene.
+2. **Living a life (inside a story):** **Now** and **Journal** are the primary labelled navigation. **World** and **You** are contextual detail destinations when meaningful content exists; **Story settings** live in an out-of-fiction menu aligned with [Player settings](settings-and-accessibility.md#player-settings-product). These are spaces, not six permanent peer tabs.
+3. **Finishing one short task:** one focused layer for selecting intent, inspecting a result, changing course or completing creation. Return to the previous situation **without losing the current scene**.
 
 A story is never an administrator workspace with peer tabs for Campaign, Activities, Reports, Openings, Presets and Storyteller tasks. Those concepts may exist internally without appearing in player space.
+
+The **legacy staged creator** (foundation, role, direction, review, Start) remains **only for saved drafts**. **Public demo** content is **authored**, not improvised as live play.
 
 ## Surfaces and primary jobs
 
 | Surface | Why someone opens it | Primary behavior | Not |
 | --- | --- | --- | --- |
 | Welcome | Understand the promise | Try a moment, or continue to stories | Marketing feature grid |
-| Stories | Choose which life to return to | Featured story with current state; drafts separated | Table of status codes |
-| Create | Decide who/where/what | Play a prepared experience, or write one Story Prompt; Customize optional ([paths](entry-and-onboarding.md#creation-information-architecture)). The legacy staged creator (foundation, role, direction, review, Start) remains only for saved drafts | Gigantic configuration form; mandatory preview |
+| Stories | Choose which life to return to | Featured story with **current state**; **drafts** kept **distinct**; **empty** libraries led toward creation | Table of status codes |
+| Create | Decide who/where/what | Play a prepared experience, or write one Story Prompt; Customize optional ([creation paths](entry-and-onboarding.md#creation-information-architecture)). The legacy staged creator remains only for saved drafts | Gigantic configuration form; mandatory preview |
 | Now: scene | Perceive and decide | Read passage; choose intention | Chat log / command console |
-| Now: ongoing | Understand earned action | Progress, safe controls, expectation | Tick dashboard |
-| Now: return | Catch up | Compact digest; continue at present | Infinite activity ledger |
+| Now: ongoing | Understand earned action | Accepted ongoing progress, safe controls, quiet expectation | Tick dashboard |
+| Now: return | Catch up after absence | Compact digest or recap; continue at present | Infinite activity ledger |
 | Journal | Revisit continuity | Overview → passages with source links | “Chapters” |
 | World | Explore *known* places/people/threads | Inspect without omniscience or fictional time cost | Mandatory map / global DB |
-| You | Inspect relevant self | Actionable status and records | Mandatory humanoid sheet |
+| You | Inspect relevant self | Actionable status and records when applicable | Mandatory humanoid body sheet |
 | Settings | Change supported preferences | Inspect impact and confirm | Modify past facts / secretly spend |
 
-See [principles](principles.md), [entry](entry-and-onboarding.md), [play](play-and-decisions.md), [return](return-and-journal.md).
+See [Entry and onboarding](entry-and-onboarding.md), [Play and decisions](play-and-decisions.md), [Return and journal](return-and-journal.md), [Settings and accessibility](settings-and-accessibility.md), and [appearance / expressive worlds](design-system-and-expression.md#player-visual-system-and-expressive-worlds).
+
+## What the player does *not* see
+
+Player space is not a design laboratory. These operational surfaces must **not** become primary story furniture:
+
+- No always-visible design-lab settings bar, **permanent navigation sidebar**, permanent developer inspector, or raw revision / usage / status-code panel presented as the main reading chrome.
+- No fabricated model status, progress, fictional time, reward, or autonomous NPC choice presented as if it were published fiction.
+
+Legitimate **system control**, **usage**, and **settings** remain **accessible** through quiet but legible disclosure—they are not deleted, only kept out of the fictional frame.
+
+A new current passage may receive restrained arrival treatment **only when truly published**. Moving among Now, Journal, contextual World or You, opening settings, scrolling, or returning to the current situation must **not** consume in-game time, initiate generation, submit an action, or create new choices. Navigation is not action and navigation does not spend fictional time.
+
+### Illustrative positive (not demonstrated)
+
+*Illustrative specimen only—not live acceptance or a guaranteed code path.*
+
+A microbe player opens **World** or **You**, sees only **known** details relevant to their perspective, then uses an explicit return to resume the **current situation** without the map pretending to be globally omniscient.
+
+### Negative
+
+**Do not** expose a global omniscient map, admin entities as peer tabs, or any navigation pattern that **spends fictional time** or substitutes inspection for a committed choice.

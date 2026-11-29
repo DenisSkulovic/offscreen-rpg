@@ -205,13 +205,13 @@ export const storytellerAttempt = pgTable(
       withTimezone: true,
       precision: 3,
     }),
-    dispatchAuthorityGrantId: uuid('dispatch_authority_grant_id'),
-    dispatchPlatformRevision: integer('dispatch_platform_revision'),
-    dispatchGrantRevision: integer('dispatch_grant_revision'),
     settledAt: timestamp('settled_at', { withTimezone: true, precision: 3 }),
     createdAt: timestamp('created_at', { withTimezone: true, precision: 3 })
       .notNull()
       .defaultNow(),
+    dispatchAuthorityGrantId: uuid('dispatch_authority_grant_id'),
+    dispatchPlatformRevision: integer('dispatch_platform_revision'),
+    dispatchGrantRevision: integer('dispatch_grant_revision'),
   },
   (t) => [
     index('storyteller_attempt_account_created').on(t.accountId, t.createdAt),
