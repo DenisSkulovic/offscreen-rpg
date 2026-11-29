@@ -1,6 +1,6 @@
 # PWR-E3-05 | Canonical cutover and joint acceptance
 
-**State:** READY (dependency-gated); [independent verdict 01](../READINESS-REVIEW-01.md); no commission. **Kind:** documentation. **Baseline:** `e312d64f2e1cd7d1ebdb8986296e7cd8d406c959`. **Target:** `implementation/storyteller-and-player-experience-refoundation`. [Group](../README.md) · [tasks](TASKS.md) · [source map](SOURCE-MAP.md) · [proof](PROOF.md).
+**State:** IMPLEMENTED — ACCEPTANCE PENDING. Candidate `8ac51e29ea9f995be77d1769b800cedb74de40dd` plus this ledger commit. Joint acceptance is not passed. [independent verdict 01](../READINESS-REVIEW-01.md). Commissioned through T03 only. **Kind:** documentation. **Baseline:** `e312d64f2e1cd7d1ebdb8986296e7cd8d406c959`. **Target:** `implementation/storyteller-and-player-experience-refoundation`. [Group](../README.md) · [tasks](TASKS.md) · [source map](SOURCE-MAP.md) · [proof](PROOF.md).
 
 One coherent outcome: ten replacements, three additions, two exact superseded product retirements; reconcile actual active routes and history/evidence; retire exactly fourteen temporary files after populated isolation. No executable change, other wiki debt repair, provider, cluster or live operation. 05 exclusive cutover and custody owner. Negative: loss of a unique reader right, POC promoted to universal architecture or foreign stage content removed.
 
@@ -26,3 +26,16 @@ One coherent outcome: ten replacements, three additions, two exact superseded pr
 ## Acceptance and closure
 
 Joint proof remains NOT RUN. Complete actual reconciled ledger, exact migration receipt, independent acceptance lead verdict and owner acceptance of clean candidate SHA. No archive/join while indispensable joint proof pending. Follow group closure and preserve unrelated main work.
+
+## Reconciliation ledger
+
+| Affected claim | Authority | Target delta | Source delta | Evidence tier | Negative proof | Map update |
+| --- | --- | --- | --- | --- | --- | --- |
+| Thirteen canonical articles published from corrected drafts | Product experience and storyteller owners | changed because staged bytes became the canonical pages | no source behavior changed; candidate before ledger 8ac51e29ea9f995be77d1769b800cedb74de40dd | source-inspected | No new runtime, search tool, or product policy | docs/product/storyteller and docs/product/experience |
+| docs/product/experience/principles.md and docs/product/experience/living-book-poc.md | Historical product pages | changed because both files are retired and not ratified as current law | frozen blobs 70c748bc5db6768cf5c59034d4a8fbb3b09ae058 and c382b01ed48ab9847ede00cace6db22a906653d3 | source-inspected | Human walkthrough remains NOT RUN; book geometry stays historical | research/player-experience/README.md#living-book-poc-record |
+| docs/technical/storyteller/prompts-and-tools.md constrained-by docs/product/storyteller/behavior-and-quality.md#authority-limits and docs/product/storyteller/profiles-and-settings.md#canon-invention-policy | Technical prompt contract | unchanged because both constrained-by rows still target those headings | no source behavior changed | source-inspected | Prompt text still cannot grant authority or invention | unchanged binding rows |
+| docs/technical/storyteller/provider-boundary.md constrained-by docs/product/storyteller/behavior-and-quality.md#authority-limits | Provider boundary | unchanged because the authority-limits row and the spending edge remain | no source behavior changed | source-inspected | Spend still cannot be purchased as different truth | unchanged |
+| docs/technical/client/semantic-design-foundation.md constrained-by docs/product/experience/design-system-and-expression.md#visual-hierarchy-and-ownership | Visual hierarchy | changed only to name Book as the first POC realization; tokens unchanged | no source behavior changed | source-inspected | Scene styling still cannot recolor danger, focus, or commands | same constrained-by row |
+| Fourteen external route files, including apps/web/README.md, docs/README.md, STATUS.md, and the four agent-guidance files | Route-only dependents | changed because retired product paths now point at successor headings | no source behavior changed | source-inspected | No agent workflow or policy change | successor headings in the source map |
+
+Named diff paths: .agents/knowledge/frontend-state-and-async.md, .agents/knowledge/interface-design-craft.md, .agents/roles/playbooks/ui-feature.md, .agents/skills/player-experience-design/SKILL.md, STATUS.md, apps/web/README.md, docs/README.md, docs/product/README.md, docs/product/foundations/vision.md, docs/technical/client/architecture.md, docs/technical/client/living-book-poc.md, docs/technical/client/presentation-runtime.md, docs/technical/client/semantic-design-foundation.md, research/player-experience/README.md, docs-next/README.md.
