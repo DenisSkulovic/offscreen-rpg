@@ -1,3 +1,5 @@
+> **RETIRED HISTORICAL RECORD — 2026-11-29.** Superseded coordination, not current dispatch, authority, proof or branch instructions. See [disposition](RETIREMENT.md) and [current Undertaking](../first-playable-campaign/OVERVIEW.md). Original content and exact historical standing are preserved below.
+
 # Environment and development normalization | INF16–INF19
 
 Owner commissioned 2026-11-24. Integration undertaking/storyteller-workshop, inspected c417147bcdc31462f46f1a29aaabfb7c9e1519c9. Human owner integration custodian. Overall ~40%, architecture ~70%, Storyteller ~40%, distributed ~25% (±20 pp) unchanged. INF15 owner reports launched; no live acceptance credit.

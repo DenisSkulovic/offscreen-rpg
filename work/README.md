@@ -10,8 +10,8 @@
 
 | Path | Question |
 | --- | --- |
-| [undertakings/](undertakings/README.md) | Which named transformation owns the integration branch and final landing? |
-| [IMPLEMENTATION-ROADMAP.md](IMPLEMENTATION-ROADMAP.md) | **Current priority order and release gates**, not a second selected work pointer. |
+| [undertakings/](undertakings/README.md) | Which finite outcome programme coordinates the Design cycles, constituent roadmap and final acceptance? |
+| [IMPLEMENTATION-ROADMAP.md](IMPLEMENTATION-ROADMAP.md) | **Current short-term priorities and programme route**, not a second selected work pointer. |
 | [QUEUE.md](QUEUE.md) | **Only selected work item** (Change, standalone Task or none); no duplicate selectors. |
 | [WORK-TAXONOMY.md](WORK-TAXONOMY.md) | Definitions and routing for Initiative, Design, Investigation, Change, Task, Experiment and Evidence. |
 | [changes/](changes/README.md) | Which lasting implementation/documentation Change packets are open or archived? Change-local T-IDs remain subordinate. |

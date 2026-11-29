@@ -1,3 +1,5 @@
+> **RETIRED HISTORICAL RECORD — 2026-11-29.** Superseded coordination, not current dispatch, authority, proof or branch instructions. See [disposition](RETIREMENT.md) and [current Undertaking](../first-playable-campaign/OVERVIEW.md). Original content and exact historical standing are preserved below.
+
 # Local developer platform | composition implementation
 
 **Current checkpoint:** [consolidation](CONSOLIDATION.md) supersedes older dispatch summaries; INF29 evidence only, INF50 residual regressions source Done, INF49 composition source Done, INF47 historical CLI source Done, INF38 deferred; no current commission., INF48 Proposed, INF51 archived, INF52 lifecycle programmes source Done (live NOT-RUN). Main target.

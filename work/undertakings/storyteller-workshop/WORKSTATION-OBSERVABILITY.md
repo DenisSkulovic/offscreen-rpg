@@ -1,3 +1,5 @@
+> **RETIRED HISTORICAL RECORD — 2026-11-29.** Superseded coordination, not current dispatch, authority, proof or branch instructions. See [disposition](RETIREMENT.md) and [current Undertaking](../first-playable-campaign/OVERVIEW.md). Original content and exact historical standing are preserved below.
+
 # Workstation observability implementation wave
 
 **Current checkpoint:** INF44–46 archived source-only; [INF49](../../changes/archive/2026-11/platform-operations/2026-11-24--inf49-monitor-composition/CHANGE.md) composition source Done (staged install+entrypoint). [INF47](../../changes/archive/2026-11/platform-operations/2026-11-24--inf47-historical-observability-queries/CHANGE.md) historical CLI source Done (live query NOT-RUN). Actual host activation separately authorized. Main target; historical wave table not current dispatch status.

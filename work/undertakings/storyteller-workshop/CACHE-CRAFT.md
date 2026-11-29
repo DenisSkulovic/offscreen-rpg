@@ -1,3 +1,5 @@
+> **RETIRED HISTORICAL RECORD — 2026-11-29.** Superseded coordination, not current dispatch, authority, proof or branch instructions. See [disposition](RETIREMENT.md) and [current Undertaking](../first-playable-campaign/OVERVIEW.md). Original content and exact historical standing are preserved below.
+
 # Cache craftsmanship wave | 2026-11-25
 
 Baseline 9c2c29513a94e1ff6d1ad6a24f9baf939cfc33a6, main. Source-only owner commission. Keep typed byte store, versioned identity, origin bulkhead, local single-flight, Redis deadline/actual-settlement distinction, optional cache semantics. No wire format changes, no distributed locks, no changes to SQL authority or verification workloads.

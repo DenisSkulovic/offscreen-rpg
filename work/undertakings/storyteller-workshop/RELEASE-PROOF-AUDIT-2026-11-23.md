@@ -1,3 +1,5 @@
+> **RETIRED HISTORICAL RECORD — 2026-11-29.** Superseded coordination, not current dispatch, authority, proof or branch instructions. See [disposition](RETIREMENT.md) and [current Undertaking](../first-playable-campaign/OVERVIEW.md). Original content and exact historical standing are preserved below.
+
 # Release-proof backlog audit | FORK02 · CL01 · TURN03 · K8S10
 
 **2026-11-23 · inspected `undertaking/storyteller-workshop@ade6cfbf` via GitHub.** This is a source/document evidence audit, **not a local test or cluster run**. Local worktree dirtiness, leases, cluster state and credential readiness were not inspected. HR03 and DXK10-A are separately executing on disjoint paths.

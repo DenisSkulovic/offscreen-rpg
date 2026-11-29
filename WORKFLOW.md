@@ -70,11 +70,11 @@ Classify by result, not verbs. "Test the Storyteller" may mean add a maintained 
 
 ## 3. Undertaking: group a real transformation
 
-Use only for genuinely related work with shared outcome. Create technical UNDERTAKING.md and required human-first OVERVIEW.md from [template](work/undertakings/OVERVIEW-TEMPLATE.md), link both and catalog. Record included/excluded work, dependencies, acceptance, actual target and base SHA. Main is current trunk; a separate integration branch requires explicit authorization.
+Use for a finite observable outcome spanning several Design–implementation cycles or related focused work. Create technical UNDERTAKING.md and required human-first OVERVIEW.md from [template](work/undertakings/OVERVIEW-TEMPLATE.md), link both and catalog. Record included/excluded work, entry baseline, dependencies, acceptance, actual target and flexible constituent Design map. Candidate investigations can be kept as selectable backlog stubs; owner selection and fresh investigation precede open Design work. Adapt the roadmap as evidence emerges without adding approvals or reviving obsolete work. Main is the outcome target by default; use the normal [Design/Change Git lifecycle](.agents/rules/git-lifecycle.md), not an implicit Undertaking branch.
 
 Read both at planner cold start. At kickoff, meaningful joins, changes to scope/risk or next wave, and before closure, reconcile overview against actual receipts, STATUS and technical ledger. Maintain 5%-rounded overall and major-track completion/remaining estimates, uncertainty, reasons and visual human-readable summary. These estimate effort/risk, not packet count. The custodian serializes edits; the planner shares progress and the link at meaningful milestones.
 
-When selected integrated outcome passes, provide final before/after overview, reconcile and retire dossier. Merge/retire a separate authorized integration branch only if it exists. No extra program merge for work already joined main. [Undertaking lifecycle](work/undertakings/README.md).
+When the selected integrated outcome passes, provide final before/after overview, reconcile and retire the dossier. A superseded or abandoned programme closes with an honest disposition, immutable provenance and residual owners, not a PASS. Merge/retire a separate authorized integration branch only if it exists and is safely reconciled. No extra program merge for work already joined main. [Undertaking lifecycle](work/undertakings/README.md).
 
 ## 4. Design first; documentation before implementation
 
