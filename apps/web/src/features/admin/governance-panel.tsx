@@ -1,15 +1,23 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AdminSelfV1 } from '@offscreen/admin-interface/admin';
 import {
   listAdminAuditEvents,
   readAdminStaffAccess,
 } from '@/src/lib/admin-transport';
+import { assertClientCapture, useWebOwner } from '@/src/shared/api/web-owner';
 import { adminQueryKeys } from './admin-query-keys';
 
 export function AdminGovernancePanel({ self }: { self: AdminSelfV1 }) {
   const canAudit = self.workspaceFamilies.includes('audit');
+  const queryClient = useQueryClient();
+  const owner = useWebOwner();
+  const capture = useMemo(
+    () => owner.fence.capture(),
+    [owner.fence, owner.activation],
+  );
 
   const access = useQuery({
     queryKey: adminQueryKeys.staffAccess(
@@ -17,13 +25,22 @@ export function AdminGovernancePanel({ self }: { self: AdminSelfV1 }) {
       self.accessEpoch,
       self.staffPrincipalId,
     ),
-    queryFn: ({ signal }) =>
-      readAdminStaffAccess(self.staffPrincipalId, signal),
+    queryFn: async ({ signal }) => {
+      assertClientCapture(queryClient, capture);
+      const result = await readAdminStaffAccess(capture, self.staffPrincipalId, signal);
+      assertClientCapture(queryClient, capture);
+      return result;
+    },
   });
 
   const audit = useQuery({
     queryKey: adminQueryKeys.audit(self.staffPrincipalId, self.accessEpoch),
-    queryFn: ({ signal }) => listAdminAuditEvents(signal),
+    queryFn: async ({ signal }) => {
+      assertClientCapture(queryClient, capture);
+      const result = await listAdminAuditEvents(capture, signal);
+      assertClientCapture(queryClient, capture);
+      return result;
+    },
     enabled: canAudit,
   });
 

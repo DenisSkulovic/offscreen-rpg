@@ -10,7 +10,9 @@ import type {
   CaseSummaryV1,
   SupportSituationV1,
 } from '@offscreen/admin-interface/admin';
-import { createBrowserQueryClient } from '@/src/shared/api/query-client';
+import { OwnerFenceContext } from '@/src/shared/api/web-owner';
+import { makeBoundOwner, staffRef, staffTag } from '@/src/test/web-owner-fixture';
+import { WEB_V1_OWNER_HEADER, WEB_V1_PROTOCOL_HEADER } from '@/src/shared/api/web-transport';
 import { AdminCaseQueue, investigableCampaignId } from './case-queue';
 import { adminQueryKeys } from './admin-query-keys';
 import { buildSafeReferral, WHY_TEMPLATES } from './support-situation-copy';
@@ -29,7 +31,7 @@ const PASSAGE_ID = 'f0000000-0000-4000-8000-000000000001';
 const SENTINEL = 'SENTINEL-PRIVATE-PROMPT-BODY-8f3a';
 const CASE_TITLE = 'Player says game froze after item action';
 
-const SITUATION_URL = `/api/admin/cases/${CASE_ID}/campaigns/${CAMPAIGN_ID}/situation`;
+const SITUATION_URL = `/api/web/v1/admin/cases/${CASE_ID}/campaigns/${CAMPAIGN_ID}/situation`;
 
 function selfFor(epoch = 1): AdminSelfV1 {
   return {
@@ -152,6 +154,15 @@ function situation(
   };
 }
 
+const markedHeaders = {
+  [WEB_V1_PROTOCOL_HEADER]: '1',
+  [WEB_V1_OWNER_HEADER]: staffTag(),
+};
+/** Marked staff-owner JSON response (guarded transport admission). */
+function mj(body: unknown, init: { status?: number } = {}) {
+  return HttpResponse.json(body as never, { ...init, headers: markedHeaders });
+}
+
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => server.resetHandlers());
@@ -165,8 +176,8 @@ function useHandlers(opts: {
 }): Seen[] {
   const seen: Seen[] = [];
   server.use(
-    http.get('/api/admin/cases', () =>
-      HttpResponse.json({
+    http.get('/api/web/v1/admin/cases', () =>
+      mj({
         version: 1,
         items: opts.cases ?? [caseItem()],
         nextCursor: null,
@@ -179,7 +190,7 @@ function useHandlers(opts: {
         headers: JSON.stringify([...request.headers.entries()]),
       });
       return (
-        opts.situation?.() ?? HttpResponse.json(situation())
+        opts.situation?.() ?? mj(situation())
       );
     }),
   );
@@ -187,11 +198,13 @@ function useHandlers(opts: {
 }
 
 function renderQueue(self: AdminSelfV1 = selfFor()) {
-  const queryClient = createBrowserQueryClient();
+  const { fence, queryClient } = makeBoundOwner(staffRef());
   const ui = (s: AdminSelfV1) => (
-    <QueryClientProvider client={queryClient} key={`${s.staffPrincipalId}:${s.accessEpoch}`}>
-      <AdminCaseQueue self={s} />
-    </QueryClientProvider>
+    <OwnerFenceContext.Provider value={fence}>
+      <QueryClientProvider client={queryClient} key={`${s.staffPrincipalId}:${s.accessEpoch}`}>
+        <AdminCaseQueue self={s} />
+      </QueryClientProvider>
+    </OwnerFenceContext.Provider>
   );
   const view = render(ui(self));
   return {
@@ -316,7 +329,7 @@ describe('Support Situation UI (not eligible / denied)', () => {
 
   it('shows a safe denied state without investigator grant (server 404), no data', async () => {
     const seen = useHandlers({
-      situation: () => HttpResponse.json({ version: 1, code: 'not_found', requestId: 'r' }, { status: 404 }),
+      situation: () => mj({ version: 1, code: 'not_found', requestId: 'r' }, { status: 404 }),
     });
     renderQueue();
     await openSituation();
@@ -339,7 +352,7 @@ describe('Support Situation UI (unknown, held, stale)', () => {
   it('held before G exists: narration intent pending, no fabricated generation', async () => {
     useHandlers({
       situation: () =>
-        HttpResponse.json(
+        mj(
           situation({
             now: {
               kind: 'narration-intent',
@@ -368,7 +381,7 @@ describe('Support Situation UI (unknown, held, stale)', () => {
   it('validated output with stale publication shows both facts, not “delivered”', async () => {
     useHandlers({
       situation: () =>
-        HttpResponse.json(
+        mj(
           situation({
             activeGeneration: {
               generationId: GEN_ID,
@@ -399,7 +412,7 @@ describe('Support Situation UI (unknown, held, stale)', () => {
   it('legacy story shows not-instrumented coverage and unknown, not empty success', async () => {
     useHandlers({
       situation: () =>
-        HttpResponse.json(
+        mj(
           situation({
             now: { kind: 'unknown', controllingRef: null, gameSecond: null, held: null, sourceConfidence: 'unknown', activeCommitment: null },
             activeGeneration: {
@@ -425,7 +438,7 @@ describe('Support Situation UI (unknown, held, stale)', () => {
   it('interrupted action shows the source event and no success claim', async () => {
     useHandlers({
       situation: () =>
-        HttpResponse.json(
+        mj(
           situation({
             why: [{ statementCode: 'action_interrupted', class: 'recorded', sourceRefs: [{ kind: 'action-execution-event', id: EVENT_ID }], missing: [] }],
           }),
@@ -449,8 +462,8 @@ describe('Support Situation UI (unknown, held, stale)', () => {
     useHandlers({
       situation: () =>
         ++calls === 1
-          ? HttpResponse.json(situation())
-          : new HttpResponse(null, { status: 500 }),
+          ? mj(situation())
+          : mj({}, { status: 500 }),
     });
     renderQueue();
     const user = await openSituation();
@@ -464,7 +477,7 @@ describe('Support Situation UI (unknown, held, stale)', () => {
     let calls = 0;
     const seen = useHandlers({
       situation: () =>
-        HttpResponse.json(
+        mj(
           situation({ observedAt: ++calls === 1 ? '2026-11-15T12:00:00.000Z' : '2026-11-15T12:05:00.000Z' }),
         ),
     });
@@ -486,8 +499,8 @@ describe('Support Situation UI (revoke, epoch, abort)', () => {
     useHandlers({
       situation: () =>
         ++calls === 1
-          ? HttpResponse.json(situation())
-          : HttpResponse.json({ version: 1, code: 'not_found', requestId: 'r' }, { status: 404 }),
+          ? mj(situation())
+          : mj({ version: 1, code: 'not_found', requestId: 'r' }, { status: 404 }),
     });
     const { queryClient } = renderQueue();
     const user = await openSituation();
@@ -527,14 +540,14 @@ describe('Support Situation UI (revoke, epoch, abort)', () => {
   it('closed or reassigned case after open removes the panel', async () => {
     let assigned = true;
     server.use(
-      http.get('/api/admin/cases', () =>
-        HttpResponse.json({
+      http.get('/api/web/v1/admin/cases', () =>
+        mj({
           version: 1,
           items: [caseItem(assigned ? {} : { status: 'closed' })],
           nextCursor: null,
         }),
       ),
-      http.get(SITUATION_URL, () => HttpResponse.json(situation())),
+      http.get(SITUATION_URL, () => mj(situation())),
     );
     const { queryClient } = renderQueue();
     await openSituation();
@@ -553,7 +566,7 @@ describe('Support Situation UI (revoke, epoch, abort)', () => {
     const seen = useHandlers({
       situation: async () => {
         await gate;
-        return HttpResponse.json(situation());
+        return mj(situation());
       },
     });
     const { view } = renderQueue();
@@ -569,7 +582,7 @@ describe('Support Situation UI (sentinel, strict parse, safe copy)', () => {
   it('rejects a response carrying an unknown private field; sentinel never reaches DOM or cache', async () => {
     useHandlers({
       situation: () =>
-        HttpResponse.json({ ...situation(), generationInput: SENTINEL }),
+        mj({ ...situation(), generationInput: SENTINEL }),
     });
     const { queryClient } = renderQueue();
     await openSituation();
@@ -583,7 +596,7 @@ describe('Support Situation UI (sentinel, strict parse, safe copy)', () => {
   it('rejects a mismatched case/campaign pair instead of showing it', async () => {
     useHandlers({
       situation: () =>
-        HttpResponse.json(situation({ campaignId: 'a0000000-0000-4000-8000-0000000000ff' })),
+        mj(situation({ campaignId: 'a0000000-0000-4000-8000-0000000000ff' })),
     });
     renderQueue();
     await openSituation();
