@@ -1,6 +1,6 @@
 # NEXT-E1-12 | Draft, opening and story launch fencing
 
-**State:** Proposed; independent readiness pending. **Base:** `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; accepted architecture `20e2d731ad6f34e885cb6983af3d047a672db576`, owner ratification 2026-11-29. Target `implementation/nextjs-foundation` after commission; separate `change/next-e1-12-story-creation` worktree. [Group dependency/custody](../README.md). Requires: 08/10. No task selected or commissioned. One parent, serial T-IDs; no paid calls, install, protected data writes, live Kubernetes/Docker or disposable DB reset without separate owner permission. Preserve unrelated work; stop on actual material contract drift. No new product decisions.
+**State:** READY per [readiness-02](../committee/readiness-02.md); commissioned 2026-11-29 (owner batch NEXT-E1-01..20). **Base:** `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; accepted architecture `20e2d731ad6f34e885cb6983af3d047a672db576`, owner ratification 2026-11-29. Target `implementation/nextjs-foundation` (created from main `59c1e2cb8`); separate `change/next-e1-12-story-creation` worktree. [Group dependency/custody](../README.md). Requires: 08/10. No task selected or commissioned. One parent, serial T-IDs; no paid calls, install, protected data writes, live Kubernetes/Docker or disposable DB reset without separate owner permission. Preserve unrelated work; stop on actual material contract drift. No new product decisions.
 
 ## Outcome and scope
 
