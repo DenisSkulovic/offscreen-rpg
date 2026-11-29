@@ -1,6 +1,6 @@
 # API-E1-18 | Maintained joint API qualification and owner-operated acceptance
 
-**Status:** Proposed; planner-prepared, independent readiness pending. **Baseline:** `579aa750333be3df2b7ca23b5c1328962d74a27a` (`main`). **Authority:** owner ratification `52fafa61558bc6b85077da0c174498f07ce59ace`, [DEFENDED pass 02](../../../../designs/open/api-foundation/committee/pass-02.md). **Target:** `implementation/api-foundation`, only create on explicit commission; own `change/api-e1-18-native-qualification` linked worktree. [Group register](../README.md).
+**Status:** Proposed; independent [pass 02](../committee/readiness-02.md) PLANNER-BLOCKED on residual H05-R01 only; planner correction in PROOF §5/T02/T03 and source map, targeted confirmation pending. **Baseline:** `579aa750333be3df2b7ca23b5c1328962d74a27a` (`main`). **Authority:** owner ratification `52fafa61558bc6b85077da0c174498f07ce59ace`, [DEFENDED pass 02](../../../../designs/open/api-foundation/committee/pass-02.md). **Target:** `implementation/api-foundation`, only create on explicit commission; own `change/api-e1-18-native-qualification` linked worktree. [Group register](../README.md).
 
 **Outcome:** Maintained finite driver plus exact-artifact evidence of native HTTP mission, recovery, replicas and bounded resources; no native claim until executed.
 
