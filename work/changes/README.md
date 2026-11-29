@@ -2,7 +2,7 @@
 
 **Next.js Foundation E1:** [NEXT-E1 construction and qualification batch](open/nextjs-foundation/README.md); owner-ratified, independently DEFENDED at `20e2d731ad6f34e885cb6983af3d047a672db576`; Proposed, independent readiness pending; see named planner gates. No commission, live mutation or queue change.
 
-**Agent Engineering Harness E1:** [AEH-E1-01](open/agent-engineering-harness/README.md); owner-ratified architecture, exact dormant delta prepared; Proposed, pending independent readiness. No commission, activation or queue change.
+**Agent Engineering Harness E1:** [AEH-E1-01](open/agent-engineering-harness/README.md); owner-ratified architecture, frozen delta independently READY at `3c991f342f0fd1720b64602349f53593a5ad5750`; zero blocking findings. Next: explicit commission and isolated qualification. No activation or queue change.
 
 **Technical Knowledge Refoundation E4:** [PWR-E4-01–11 partially READY batch](open/technical-knowledge-refoundation/README.md); independently DEFENDED design, explicit owner ratification and 01–09 READY, 10 focused H01 re-review pending, 11 dependency-gated; no commission or queue change.
 

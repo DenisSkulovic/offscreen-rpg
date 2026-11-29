@@ -1,6 +1,6 @@
 # AEH-E1-01 | coherent engineering policy cutover
 
-**State:** Proposed (independent readiness review pending; not commissioned).
+**State:** READY ([independent review 01](../READINESS-REVIEW-01.md) at `3c991f342f0fd1720b64602349f53593a5ad5750`; zero Critical/High findings); not commissioned. Installed-checkout plan guard and P1–P6 proof remain assigned.
 **Kind:** documentation.
 **Approval and owner:** owner ratified E1; owner/local custodian is the exclusive eventual writer; ChatGPT planner and acceptance lead. No paid worker dispatch. [Group register](../README.md). Source baseline `2566bfcd4910adb6250fb757a8364c1c12355e35`; planning comparison `72e138e5b29de468ec1158ebea873ca465720342`. Target `implementation/agent-engineering-harness`. Candidate payload SHA-256 `226d085d80f2ea7272124fb4ffa9541f15bb62dd26770431754671eae8b4803d`.
 
