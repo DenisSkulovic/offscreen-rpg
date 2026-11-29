@@ -1,58 +1,52 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
-import { QueryClientProvider } from '@tanstack/react-query';
-import { createBrowserQueryClient } from '@/src/shared/api/query-client';
+import type { ReactNode } from 'react';
+import type { QueryClient } from '@tanstack/react-query';
 import { clearStorySnapshotEpochs } from '@/src/shared/api/story-snapshot-write';
+import { OwnerShell, type OwnerShellLogout } from './owner-page-boundary';
 
 const LOGOUT_CHANNEL = 'offscreen-auth';
 
-export function flushAuthenticatedQueryCachesLocally(queryClient: {
-  clear: () => void;
-}) {
+export function flushAuthenticatedQueryCachesLocally(queryClient: QueryClient) {
   queryClient.clear();
-  clearStorySnapshotEpochs();
+  clearStorySnapshotEpochs(queryClient);
 }
 
-export function clearAuthenticatedQueryCaches(queryClient: {
-  clear: () => void;
-}) {
+export function clearAuthenticatedQueryCaches(queryClient: QueryClient) {
   flushAuthenticatedQueryCachesLocally(queryClient);
   if (typeof BroadcastChannel !== 'undefined') {
     new BroadcastChannel(LOGOUT_CHANNEL).postMessage({ type: 'logout' });
   }
 }
 
+const LOGOUT: OwnerShellLogout = {
+  channel: LOGOUT_CHANNEL,
+  type: 'logout',
+  flush: flushAuthenticatedQueryCachesLocally,
+};
+
+/**
+ * Player owner provider. The keyed child constructs the fence, QueryClient and
+ * coordinator, so a different owner tag or viewer is a different fence/cache.
+ */
 export function AuthenticatedQueryProvider({
   viewerId,
+  ownerTag,
   children,
 }: {
   viewerId: string;
+  ownerTag: string;
   children: ReactNode;
 }) {
-  const [queryClient] = useState(() => createBrowserQueryClient());
-
-  useEffect(() => {
-    if (typeof BroadcastChannel === 'undefined') {
-      return;
-    }
-    const channel = new BroadcastChannel(LOGOUT_CHANNEL);
-    channel.onmessage = (event: MessageEvent<{ type?: string }>) => {
-      if (event.data?.type !== 'logout') {
-        return;
-      }
-      // Sibling tab: clear locally without re-broadcasting.
-      flushAuthenticatedQueryCachesLocally(queryClient);
-    };
-    return () => {
-      channel.close();
-    };
-  }, [queryClient]);
-
   return (
-    <QueryClientProvider client={queryClient} key={viewerId}>
+    <OwnerShell
+      key={`player:${ownerTag}:${viewerId}`}
+      purpose="player"
+      tag={ownerTag}
+      logout={LOGOUT}
+    >
       {children}
-    </QueryClientProvider>
+    </OwnerShell>
   );
 }
 
