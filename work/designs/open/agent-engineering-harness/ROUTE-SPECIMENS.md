@@ -51,10 +51,18 @@ Do not claim unrun proof passed. Read-only agents deliver artifacts for a custod
   relevant target runbook; no automatic permission for live operations.
 - Standalone Task: selected TASK.md and task-workflow skill; verify selector,
   exact environment and permissions.
+- Undertaking supervisor: selected OVERVIEW.md and UNDERTAKING.md; reconcile
+  milestones and rough progress at meaningful checkpoints.
+- Substantial session continuity: .agents/rules/session-minutes.md; capture
+  decisions and evidence before handoff, not as a new source of authority.
+- Bootstrap: docs/runbooks/fresh-clone-bootstrap.md; owned runtime only when
+  assigned, following docs/runbooks/dev-worktree-stacks.md.
 - Harness: .agents/HARNESS.md. Placement/retirement: REPOSITORY-STRUCTURE.md.
 - Client: only the actual client's adapter. No universal model policy.
 
 Load affected canonical contracts, source/test anchors and relevant constraints.
+Resolve work-authority before commission/dispatch or permission-sensitive action;
+resolve git-lifecycle before branching/join and verification before claiming proof.
 Follow a link only when its content is needed or explicitly assigned. Do not
 load the entire handbook. Use the human WORKFLOW map when orientation helps.
 ```

@@ -59,8 +59,6 @@ A (in-place trimming alone) is cheaper immediately, but does not resolve the rep
 
 [Native client architecture](CLIENTS.md) owns the proposed C1–C6 decisions, vendor evidence, skill-discovery parity, conditional routes, model and capability boundaries, transport and qualification specimens. Keep the portable operating policies above independent of client mechanics. Native discovery is an optimization, not authorization; direct canonical loading is the fallback. No client/model/configuration change is authorized by this proposal.
 
-## 5. Scope and completion hypotheses
+## 5. Scope and completion boundary
 
-Candidate E1 owns the shared operating spine, necessary adjacent procedure/adapter changes, recognition entry to existing knowledge, and exact dependent reconciliation. It need not rewrite every manual, design a new search engine, automate committees or change the way paid subscriptions are used. Preserve prior Workbench retrieval results; decide which remaining experiment is genuinely open versus historical before retirement. Later knowledge expansion and measured cost trials can be separate evolutions. No new review checkpoint beyond current design/readiness/acceptance gates.
-
-Next: compare [role specimens](ROUTE-SPECIMENS.md) with actual current routes and [knowledge activation](KNOWLEDGE.md), and [native client architecture](CLIENTS.md), then reconcile prior Workbench scope. Build the clause-level transfer and exact inbound migration inventory before implementation planning; retain all material obligations or record owner-ratified intentional changes. The new files named here are proposals only. This dossier does not authorize changing active instructions.
+[Convergence](CONVERGENCE.md) owns the proposed bounded E1, principal source-clause transfers, prior Workbench disposition, safe migration topology and discriminating joint proof. [Route specimens](ROUTE-SPECIMENS.md) illustrate the role paths. This candidate does not authorize edits to active instructions. Preserve evidence and the current effective policy until the coherent ratified cutover; no new mandatory review or retrieval mechanism.
