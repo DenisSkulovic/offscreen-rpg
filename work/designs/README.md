@@ -26,6 +26,7 @@ Existing classifications below are historical starting points, not fresh disposi
 
 | Item | Status |
 | --- | --- |
+| [FPC-D04 Campaign and Scene Authority](open/campaign-scene-authority/README.md) | OPEN, owner-selected E1; proposed target, EVIDENCE-GATED on D02/D05 interfaces and integration mapping. No ratification, implementation or live operations. |
 | [Inference Foundation](open/inference-foundation/README.md) | OPEN, FPC-D03 E1 owner-selected 2026-11-29; evolutionary investigation, next SDK/financial/route evidence closure and self-defense. Not ratified, no implementation or live permission. |
 | [Document Versioning Foundation FPC-D01](open/document-versioning-foundation/README.md) | OPEN, E1 selected 2026-11-29; proposed architecture and designer self-defense, independent committee next after persistence, owner ratification pending. No implementation or live permission. |
 | [Next.js Foundation](open/nextjs-foundation/README.md) | OPEN, E1 owner-ratified 2026-11-29; [DEFENDED pass 02](open/nextjs-foundation/committee/pass-02.md) at `20e2d731ad6f34e885cb6983af3d047a672db576`; [proposed Change batch](../changes/open/nextjs-foundation/README.md), next independent readiness after named planner gates. No commission or live operations. |
