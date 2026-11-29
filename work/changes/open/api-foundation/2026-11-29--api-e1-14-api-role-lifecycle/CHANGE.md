@@ -1,6 +1,6 @@
 # API-E1-14 | Frozen handoff, activation observation and owned park
 
-**Status:** Proposed; planner-prepared, independent readiness pending. **Baseline:** `579aa750333be3df2b7ca23b5c1328962d74a27a` (`main`). **Authority:** owner ratification `52fafa61558bc6b85077da0c174498f07ce59ace`, [DEFENDED pass 02](../../../../designs/open/api-foundation/committee/pass-02.md). **Target:** `implementation/api-foundation`, only create on explicit commission; own `change/api-e1-14-api-role-lifecycle` linked worktree. [Group register](../README.md).
+**Status:** READY (dependency-gated); [independent pass 03](../committee/readiness-03.md) at `91c269948179acb7f0932783bd9ca1c4741ff10b`. Not commissioned. **Baseline:** `579aa750333be3df2b7ca23b5c1328962d74a27a` (`main`). **Authority:** owner ratification `52fafa61558bc6b85077da0c174498f07ce59ace`, [DEFENDED pass 02](../../../../designs/open/api-foundation/committee/pass-02.md). **Target:** `implementation/api-foundation`, only create on explicit commission; own `change/api-e1-14-api-role-lifecycle` linked worktree. [Group register](../README.md).
 
 **Outcome:** API selected readiness and park under corrected process custody, retained exclusive role even at zero.
 

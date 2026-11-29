@@ -1,6 +1,6 @@
 # API-E1-08 | Joined HTTP/client and compatibility source qualification
 
-**Status:** Proposed; planner-prepared, independent readiness pending. **Baseline:** `579aa750333be3df2b7ca23b5c1328962d74a27a` (`main`). **Authority:** owner ratification `52fafa61558bc6b85077da0c174498f07ce59ace`, [DEFENDED pass 02](../../../../designs/open/api-foundation/committee/pass-02.md). **Target:** `implementation/api-foundation`, only create on explicit commission; own `change/api-e1-08-offline-http-proof` linked worktree. [Group register](../README.md).
+**Status:** READY (dependency-gated); [independent pass 03](../committee/readiness-03.md) at `91c269948179acb7f0932783bd9ca1c4741ff10b`. Not commissioned. **Baseline:** `579aa750333be3df2b7ca23b5c1328962d74a27a` (`main`). **Authority:** owner ratification `52fafa61558bc6b85077da0c174498f07ce59ace`, [DEFENDED pass 02](../../../../designs/open/api-foundation/committee/pass-02.md). **Target:** `implementation/api-foundation`, only create on explicit commission; own `change/api-e1-08-offline-http-proof` linked worktree. [Group register](../README.md).
 
 **Outcome:** Actual installed-pin behavior, real loopback transport, and legacy/Worker closure regression evidence before any deployment.
 

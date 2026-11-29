@@ -1,6 +1,6 @@
 # API-E1-18 | assigned proof boundary
 
-**Standing:** NOT RUN; no implementation or live commission. Independent [readiness pass 02](../committee/readiness-02.md) at `a9949bbeba63ecea487695fdaa9cb7632697081c` accepted the stage, artifact and replay corrections; residual H05-R01 privacy/private-exposure predicates below are planner-corrected, targeted re-review pending.
+**Standing:** READY (dependency-gated) per [independent readiness pass 03](../committee/readiness-03.md) at `91c269948179acb7f0932783bd9ca1c4741ff10b`; H05-R01 CLOSED. Construction and native evidence NOT RUN; no implementation or live commission.
 
 **Construction gate:** T03 offline oracle/adapter fixtures. Actual native gate is acceptance lead/owner only, separately commissioned. No implementation agent runs the following live commands. Original Worker source acceptance is not operational acceptance.
 

@@ -1,6 +1,6 @@
 # API-E1-13 | Combined optional capacity and exact zero-create admission
 
-**Status:** Proposed; planner-prepared, independent readiness pending. **Baseline:** `579aa750333be3df2b7ca23b5c1328962d74a27a` (`main`). **Authority:** owner ratification `52fafa61558bc6b85077da0c174498f07ce59ace`, [DEFENDED pass 02](../../../../designs/open/api-foundation/committee/pass-02.md). **Target:** `implementation/api-foundation`, only create on explicit commission; own `change/api-e1-13-combined-admission` linked worktree. [Group register](../README.md).
+**Status:** READY (dependency-gated); [independent pass 03](../committee/readiness-03.md) at `91c269948179acb7f0932783bd9ca1c4741ff10b`. Not commissioned. **Baseline:** `579aa750333be3df2b7ca23b5c1328962d74a27a` (`main`). **Authority:** owner ratification `52fafa61558bc6b85077da0c174498f07ce59ace`, [DEFENDED pass 02](../../../../designs/open/api-foundation/committee/pass-02.md). **Target:** `implementation/api-foundation`, only create on explicit commission; own `change/api-e1-13-combined-admission` linked worktree. [Group register](../README.md).
 
 **Outcome:** One slot-locked reservation and ordered Worker/API admission, no ambiguous adoption or duplicate resource creation.
 
