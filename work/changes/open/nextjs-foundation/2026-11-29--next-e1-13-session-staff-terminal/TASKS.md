@@ -1,10 +1,10 @@
 # NEXT-E1-13 | task queue
 
-Base `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; check actual Change branch and predecessor receipts at dispatch. Proposed; selected task none. PLANNER-BLOCKED pending P1 native pin and P2 composition census. Shared path custody: web/API/infra as named. Dispatch serial T01 → T02 → T03 → T04. No concurrent child builds or tests in one checkout.
+Base `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; check actual Change branch and predecessor receipts at dispatch. Proposed; selected task none. Planner-authored; independent readiness pending. Shared path custody: web/API/infra as named. Dispatch serial T01 → T02 → T03 → T04. No concurrent child builds or tests in one checkout.
 
-## T01 | Player lifecycle UI | PLANNER-BLOCKED
+## T01 | Player lifecycle UI | Proposed task
 
-DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, 04/05/08/09; P1/P2 closed.
+DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, 04/05/08/09.
 
 May write: apps/web/src/features/session/session-refresh.tsx; apps/web/src/features/session/sign-out-button.tsx. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
 
@@ -20,7 +20,7 @@ Stop: Unexpected contract or unlisted affected caller; preserve baseline and ret
 
 Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
 
-## T02 | Staff transport and transition | PLANNER-BLOCKED
+## T02 | Staff transport and transition | Proposed task
 
 DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, T01 source postcondition.
 
@@ -38,7 +38,7 @@ Stop: Unexpected contract or unlisted affected caller; preserve baseline and ret
 
 Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
 
-## T03 | Staff panels and terminal approval | PLANNER-BLOCKED
+## T03 | Staff panels and terminal approval | Proposed task
 
 DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, T02 source postcondition.
 
@@ -56,17 +56,17 @@ Stop: Unexpected contract or unlisted affected caller; preserve baseline and ret
 
 Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
 
-## T04 | Test guarded transitions and staff/terminal fixtures | PLANNER-BLOCKED
+## T04 | Test guarded transitions and staff/terminal fixtures | Proposed task
 
 DEPTH=PATCH · TEST. Requires: accepted packet, actual commission, T03 source postcondition.
 
-May write: apps/web/src/features/session/web-session-lifecycle.test.tsx; apps/web/src/features/admin/web-staff-admission.test.tsx; apps/web/src/features/terminal/terminal-connect-form.test.tsx. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
+May write: apps/web/src/features/session/web-session-lifecycle.test.tsx; apps/web/src/features/admin/web-staff-admission.test.tsx; apps/web/src/features/terminal/terminal-connect-form.test.tsx; apps/web/src/features/admin/governance-panel.test.tsx; apps/web/src/features/admin/player-lookup.test.tsx; apps/web/src/features/admin/support-situation-panel.test.tsx; apps/web/src/features/admin/usage-lookup.test.tsx. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
 
 Read: T01–T03; ../INTERFACES.md E/F.
 
-Algorithm: Fake marker/tag responses and deferred effect, player→staff no adoption, uncertain logout unavailable, stale terminal approval, staff-only exit and cross-tab base retirement. No native/provider call.
+Algorithm: Fake marker/tag responses and deferred effect, player→staff no adoption, uncertain logout unavailable, stale terminal approval, staff-only exit and cross-tab base retirement. No native/provider call. For these named existing suites, adapt explicit owner input or mount owner fixture from 08 T04, use v1 request assertions/marked responses, preserve all original business/negative assertions and canonical frozen endpoint strings. Check actual outgoing expected tag before matching response; never blanket-wrap fetch to manufacture successful markers. Source-only command-intent tests keep canonical endpoint identity and are edited only if types require it.
 
-Test: pnpm --filter @offscreen/web exec vitest run src/features/session/web-session-lifecycle.test.tsx src/features/admin/web-staff-admission.test.tsx src/features/terminal/terminal-connect-form.test.tsx after join
+Test: pnpm --filter @offscreen/web exec vitest run src/features/session/web-session-lifecycle.test.tsx src/features/admin/web-staff-admission.test.tsx src/features/terminal/terminal-connect-form.test.tsx (focused when all imported predecessors landed; otherwise 15 joined proof)
 
 Negative: No unversioned fallback or false success from native cookie-changing uncertainty
 

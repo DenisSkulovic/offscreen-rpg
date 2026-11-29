@@ -1,10 +1,10 @@
 # NEXT-E1-10 | task queue
 
-Base `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; check actual Change branch and predecessor receipts at dispatch. Proposed; selected task none. PLANNER-BLOCKED pending P2 exact test/caller census. Shared path custody: web/API/infra as named. Dispatch serial T01 → T02 → T03 → T04. No concurrent child builds or tests in one checkout.
+Base `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; check actual Change branch and predecessor receipts at dispatch. Proposed; selected task none. Planner-authored; independent readiness pending. Shared path custody: web/API/infra as named. Dispatch serial T01 → T02 → T03 → T04. No concurrent child builds or tests in one checkout.
 
-## T01 | Guard shared read leaves | PLANNER-BLOCKED
+## T01 | Guard shared read leaves | Proposed task
 
-DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, 08/09; P2 census closed.
+DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, 08/09.
 
 May write: apps/web/src/shared/api/draft-query.ts; apps/web/src/shared/api/drafts-list-query.ts; apps/web/src/shared/api/opening-query.ts; apps/web/src/shared/api/resolution-receipt-client.ts; apps/web/src/shared/api/settings-query.ts; apps/web/src/shared/api/stories-list-query.ts; apps/web/src/shared/api/story-historical-query.ts; apps/web/src/shared/api/story-history-query.ts. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
 
@@ -20,7 +20,7 @@ Stop: Unexpected contract or unlisted affected caller; preserve baseline and ret
 
 Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
 
-## T02 | Story transport and leaf consumers | PLANNER-BLOCKED
+## T02 | Story transport and leaf consumers | Proposed task
 
 DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, T01 source postcondition.
 
@@ -38,7 +38,7 @@ Stop: Unexpected contract or unlisted affected caller; preserve baseline and ret
 
 Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
 
-## T03 | Native stream binding | PLANNER-BLOCKED
+## T03 | Native stream binding | Proposed task
 
 DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, T02 source postcondition.
 
@@ -56,17 +56,17 @@ Stop: Unexpected contract or unlisted affected caller; preserve baseline and ret
 
 Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
 
-## T04 | Test guarded read and stream | PLANNER-BLOCKED
+## T04 | Test guarded read and stream | Proposed task
 
 DEPTH=PATCH · TEST. Requires: accepted packet, actual commission, T03 source postcondition.
 
-May write: apps/web/src/lib/story-transport.test.ts; apps/web/src/shared/api/story-snapshot-query.test.ts; apps/web/src/shared/api/story-update-stream.test.ts; apps/web/src/features/play/use-story-live-updates.test.tsx. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
+May write: apps/web/src/lib/story-transport.test.ts; apps/web/src/shared/api/story-snapshot-query.test.ts; apps/web/src/shared/api/story-update-stream.test.ts; apps/web/src/features/play/use-story-live-updates.test.tsx; apps/web/src/features/play/history.test.tsx; apps/web/src/features/stories/library/draft-list.test.tsx; apps/web/src/features/stories/library/live-story-list.test.tsx. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
 
 Read: T01–T03; ../INTERFACES.md F.
 
-Algorithm: Explicit synthetic captures, mock marker/tag, body/status semantics and exact encoded query. Test late completion and stream closure/revalidation; preserve existing query keys and hint dedup.
+Algorithm: Explicit synthetic captures, mock marker/tag, body/status semantics and exact encoded query. Test late completion and stream closure/revalidation; preserve existing query keys and hint dedup. For these named existing suites, adapt explicit owner input or mount owner fixture from 08 T04, use v1 request assertions/marked responses, preserve all original business/negative assertions and canonical frozen endpoint strings. Check actual outgoing expected tag before matching response; never blanket-wrap fetch to manufacture successful markers. Source-only command-intent tests keep canonical endpoint identity and are edited only if types require it.
 
-Test: pnpm --filter @offscreen/web exec vitest run src/lib/story-transport.test.ts src/shared/api/story-snapshot-query.test.ts src/shared/api/story-update-stream.test.ts src/features/play/use-story-live-updates.test.tsx after joined consumer migration
+Test: pnpm --filter @offscreen/web exec vitest run src/lib/story-transport.test.ts src/shared/api/story-snapshot-query.test.ts src/shared/api/story-update-stream.test.ts src/features/play/use-story-live-updates.test.tsx (focused when all imported predecessors landed; otherwise 15 joined proof)
 
 Negative: No unversioned requests or cross-owner invalidation
 

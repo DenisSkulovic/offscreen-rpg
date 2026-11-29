@@ -1,10 +1,10 @@
 # NEXT-E1-01 | task queue
 
-Base `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; check actual Change branch and predecessor receipts at dispatch. Proposed; selected task none. PLANNER-BLOCKED pending P2 exact census reconciliation. Shared path custody: web/API/infra as named. Dispatch serial T01 → T02 → T03. No concurrent child builds or tests in one checkout.
+Base `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; check actual Change branch and predecessor receipts at dispatch. Proposed; selected task none. Planner-authored; independent readiness pending. Shared path custody: web/API/infra as named. Dispatch serial T01 → T02 → T03. No concurrent child builds or tests in one checkout.
 
-## T01 | Exact route matcher | PLANNER-BLOCKED
+## T01 | Exact route matcher | Proposed task
 
-DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, Ratified contract; P2 closed.
+DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, Ratified contract.
 
 May write: apps/api/src/modules/auth/web-v1-protocol.ts. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
 
@@ -20,7 +20,7 @@ Stop: Unexpected contract or unlisted affected caller; preserve baseline and ret
 
 Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
 
-## T02 | Opaque incarnation and context | PLANNER-BLOCKED
+## T02 | Opaque incarnation and context | Proposed task
 
 DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, T01 source postcondition.
 
@@ -38,7 +38,7 @@ Stop: Unexpected contract or unlisted affected caller; preserve baseline and ret
 
 Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
 
-## T03 | Test protocol and tag primitives | PLANNER-BLOCKED
+## T03 | Test protocol and tag primitives | Proposed task
 
 DEPTH=PATCH · TEST. Requires: accepted packet, actual commission, T02 source postcondition.
 

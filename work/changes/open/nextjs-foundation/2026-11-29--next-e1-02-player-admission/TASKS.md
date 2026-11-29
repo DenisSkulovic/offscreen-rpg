@@ -10,7 +10,7 @@ May write: apps/api/src/modules/auth/identity.ts; apps/api/src/modules/stories/s
 
 Read: ../INTERFACES.md A player paragraph; identity.ts requireUser; story-player-identity.ts requireStoryPlayer; 01 outputs.
 
-Algorithm: Resolve native getSession disableRefresh once per guarded ordinary request, compare tag using actual returned session/user before returning safe DTO. Expose API-internal proof for lifecycle; no raw session response. Retain unversioned resolver and bearer paths; v1 bearer denied before effect.
+Algorithm: Resolve native getSession disableRefresh once per guarded ordinary request, compare tag using actual returned session/user before returning safe DTO. Expose API-internal proof for lifecycle; no raw session response. Retain unversioned resolver and bearer paths; v1 bearer denied before effect. Define/export LEGACY_IDENTITY symbol and optional constructor resolver; delegate legacy requireUser exactly, native proof independent. When context explicitly admits local fixed identity, resolve native user/session and compare actual user ID to fixed resolver ID before admitOwner; missing/mismatch refuses, never use fixed DTO as proof. Native observational getSession disables refresh and cookie cache.
 
 Test: Source gate then T03
 
@@ -46,7 +46,7 @@ May write: apps/api/test/web-v1-player-admission.test.mjs. Must not write: other
 
 Read: T01/T02 files; ../INTERFACES.md A; existing apps/api/test/story-update-hub.test.mjs.
 
-Algorithm: Inject native session result and context; assert ordinary one resolution, fresh periodic resolution, no domain callback/touch for wrong tag; safe DTO and legacy compatibility.
+Algorithm: Inject native session result and context; assert ordinary one resolution, fresh periodic resolution, no domain callback/touch for wrong tag; safe DTO and legacy compatibility. Test optional legacy resolver still returns existing fixed DTO on unversioned calls; guarded real-cookie proof for local fixed identity requires matching user and distinct real session; no cookie, wrong native user, custom identity without explicit local mode all refuse.
 
 Test: pnpm --filter @offscreen/api build && node --test apps/api/test/web-v1-player-admission.test.mjs apps/api/test/story-update-hub.test.mjs
 

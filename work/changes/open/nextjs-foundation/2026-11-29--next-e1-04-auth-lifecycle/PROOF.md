@@ -2,6 +2,6 @@
 
 **Standing: NOT RUN.** Construction receipt and proof boundary; no source integration to main from isolated incomplete batch.
 
-Pure native stub tests after P1 reconciled; native installed response and cookie handling exercised only in 20.
+Pure native stub tests using pinned B recipe; native installed response and cookie handling exercised only in 20.
 
 Joint acceptance owner: [NEXT-E1-20](../2026-11-29--next-e1-20-joint-qualification/CHANGE.md), ChatGPT/owner. No live resource permission from this packet. Preserve actual output and limitations; stop if assigned check cannot discriminate.

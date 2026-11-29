@@ -1,6 +1,6 @@
 # NEXT-E1-11 | Play mutation, recovery and completion fencing
 
-**State:** Proposed; independent readiness pending. PLANNER-BLOCKED pending P2 exact test/caller census. **Base:** `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; accepted architecture `20e2d731ad6f34e885cb6983af3d047a672db576`, owner ratification 2026-11-29. Target `implementation/nextjs-foundation` after commission; separate `change/next-e1-11-play-commands` worktree. [Group dependency/custody](../README.md). Requires: 08/10; P2 census closed. No task selected or commissioned. One parent, serial T-IDs; no paid calls, install, protected data writes, live Kubernetes/Docker or disposable DB reset without separate owner permission. Preserve unrelated work; stop on actual material contract drift. No new product decisions.
+**State:** Proposed; independent readiness pending. **Base:** `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; accepted architecture `20e2d731ad6f34e885cb6983af3d047a672db576`, owner ratification 2026-11-29. Target `implementation/nextjs-foundation` after commission; separate `change/next-e1-11-play-commands` worktree. [Group dependency/custody](../README.md). Requires: 08/10. No task selected or commissioned. One parent, serial T-IDs; no paid calls, install, protected data writes, live Kubernetes/Docker or disposable DB reset without separate owner permission. Preserve unrelated work; stop on actual material contract drift. No new product decisions.
 
 ## Outcome and scope
 

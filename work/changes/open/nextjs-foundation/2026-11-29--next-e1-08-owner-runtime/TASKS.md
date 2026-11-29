@@ -60,11 +60,11 @@ Receipt: exact changed paths and source postcondition, actual assigned command/r
 
 DEPTH=PATCH · TEST. Requires: accepted packet, actual commission, T03 source postcondition.
 
-May write: apps/web/src/shared/api/web-owner.test.ts; apps/web/src/shared/api/web-transport.test.ts; apps/web/src/features/session/authenticated-query-provider.test.tsx; apps/web/src/shared/api/story-snapshot-write.test.ts. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
+May write: apps/web/src/shared/api/web-owner.test.ts; apps/web/src/shared/api/web-transport.test.ts; apps/web/src/features/session/authenticated-query-provider.test.tsx; apps/web/src/shared/api/story-snapshot-write.test.ts; apps/web/src/test/web-owner-fixture.tsx. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
 
 Read: T01–T03 APIs; ../INTERFACES.md E.
 
-Algorithm: Synthetic explicit test owners and mock fetch; test capture before transition, late completion, key change, activation/suspension, StrictMode, independent player/staff cache, owner response mismatch/old API, exact transition permit and per-client epoch.
+Algorithm: Synthetic explicit test owners and mock fetch; test capture before transition, late completion, key change, activation/suspension, StrictMode, independent player/staff cache, owner response mismatch/old API, exact transition permit and per-client epoch. Create test-only exported fixture factory first: deterministic explicit v1.player./v1.staff. 64-hex tags from fixture inputs (different incarnation gets distinct tag); fresh OwnerRef and QueryClient with actual context binding; helper to construct protocol/owner marked synthetic Responses and fixture fetch checks. Export for 09–15. No production fallback or global fetch rewrite. Use provider/owner types produced in T01–03. All downstream tests must pass explicit matching owner and verify outgoing header.
 
 Test: pnpm --filter @offscreen/web exec vitest run src/shared/api/web-owner.test.ts src/shared/api/web-transport.test.ts src/features/session/authenticated-query-provider.test.tsx src/shared/api/story-snapshot-write.test.ts
 
