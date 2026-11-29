@@ -1,9 +1,50 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { publicFailure, scopeObservations, summarizeHistory, validateQualificationEnv } from './qualification.mjs';
-import { toolCompletionSettled } from './qualification-recovery.mjs';
+import { replayCompletedMission, toolCompletionSettled } from './qualification-recovery.mjs';
 
 import { waitForHeldDuplicateBaseline } from './qualification-scenarios.mjs';
+
+test('replay passes original Workflow identity and refuses a foreign or noncompleted run', async () => {
+  const identity = { workflowId: 'original-workflow', runId: 'original-run' };
+  const described = { ...identity, status: { name: 'COMPLETED' } };
+  const history = { events: [{ eventId: 1 }] };
+  let reads = 0;
+  let replays = 0;
+  const harness = (description) => ({
+    workflowsPath: '/fixture/mission.workflow.ts',
+    awaitActive: (operation) => operation,
+    handle: (workflowId) => {
+      assert.equal(workflowId, identity.workflowId);
+      return {
+        describe: async () => description,
+        fetchHistory: async () => { reads += 1; return history; },
+      };
+    },
+  });
+  const replay = async (...args) => {
+    replays += 1;
+    assert.equal(args.length, 3);
+    assert.equal(args[0].workflowsPath, '/fixture/mission.workflow.ts');
+    assert.equal(args[0].plugins.length, 1);
+    assert.equal(args[1], history);
+    assert.equal(args[2], identity.workflowId);
+  };
+  assert.deepEqual(await replayCompletedMission(harness(described), identity, replay), {
+    ...identity, historyEventCount: 1, observations: 0,
+  });
+  for (const changed of [
+    { ...described, workflowId: 'foreign' },
+    { ...described, runId: 'foreign' },
+    { ...described, status: { name: 'RUNNING' } },
+  ]) {
+    await assert.rejects(replayCompletedMission(harness(changed), identity, replay), /replay completed identity/);
+  }
+  await assert.rejects(replayCompletedMission(harness(described), { workflowId: identity.workflowId }, replay), /completed P1 identity/);
+  assert.equal(reads, 1);
+  assert.equal(replays, 1);
+  await assert.rejects(replayCompletedMission(harness(described), identity, async () => { throw new Error('replay-failed'); }), /replay-failed/);
+});
 
 test('active duplicate baseline waits for the held Workflow task and refuses effects or wrong execution', async () => {
   const started = { workflowId: 'w', runId: 'r', handle: {} };

@@ -105,7 +105,7 @@ export async function runScenarios(harness) {
     assert(scheduledCount(row.summary, 'invokeModel') === 2 && scheduledCount(row.summary, 'runSyntheticTool') === 1, 'researcher tool counts');
     assertOnce(row.summary, 'model', 'invokeModel', 'started');
     assert(physical(row.summary, 'tool', 'completed').length === 1, 'researcher tool physical');
-    completedP1 = { workflowId: row.workflowId, definitionId: 'researcher' };
+    completedP1 = { workflowId: row.workflowId, runId: row.summary.runId, definitionId: 'researcher' };
     return { workflowId: row.workflowId, runId: row.summary.runId, counts: row.summary.counts, historyEventCount: row.summary.eventCount };
   });
 
