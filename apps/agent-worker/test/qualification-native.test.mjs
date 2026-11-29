@@ -9,6 +9,7 @@ import test from 'node:test';
 import * as Q from './qualification.mjs';
 import * as N from './qualification-native.mjs';
 import * as W from './qualification-watch.mjs';
+import { observeV2SessionOwnership } from '../../../tools/dev-environments/src/domain/dev-environment-session.mjs';
 
 const MIB = 1048576;
 const RUN = '11111111-1111-4111-8111-111111111111';
@@ -50,10 +51,24 @@ function recorder(handler) {
 }
 const verbOf = (argv) => argv.find((a, i) => i > 1 && !a.startsWith('-') && !['kind-offscreen-dev', 'offscreen-dev-1'].includes(a) && argv[i - 1] !== '-n' && argv[i - 1] !== '--context');
 
+const GAME_PORT = 3101;
+const TILT_PORT = 10351;
+/** A settled parked v2 session: both original processes recorded (pid + start ticks), flags consistent. */
+const parkedSession = (root, over = {}) => ({
+  slotId: 'dev-1', namespace: 'offscreen-dev-1', checkoutPath: root, gamePort: GAME_PORT, tiltPort: TILT_PORT, cluster: N.CONTEXT,
+  pid: 111, processStartTicks: '1000', forwardPid: 222, forwardStartTicks: '2000', startedAt: '2026-01-01T00:00:00.000Z',
+  parked: true, released: true, stopped: true, ...over,
+});
+/** Injected process table: pid -> start ticks (absent pid is gone). Never signals. */
+const procDeps = (table = {}) => ({ pidAlive: (pid) => pid in table, readStartTicks: (pid) => table[pid] ?? null });
+
 function baseOwners(over = {}) {
   return {
-    readRegistry: () => ({ environmentsById: { 'dev-1': { slotId: 'dev-1', worktreePath: over.root, namespace: 'offscreen-dev-1', cluster: N.CONTEXT, lease: null } } }),
-    readRecord: () => ('record' in over ? over.record : record()), sessionRoot: () => '/s', readSession: () => ({}), assertSession: () => ({ generation: 2 }),
+    readRegistry: () => ({ environmentsById: { 'dev-1': { slotId: 'dev-1', worktreePath: over.root, namespace: 'offscreen-dev-1', cluster: N.CONTEXT, ports: { game: GAME_PORT, tilt: TILT_PORT }, lease: null, ...(over.ownerExtra ?? {}) } } }),
+    readSession: () => { if (over.sessionThrows) throw new Error('corrupt-session'); return 'session' in over ? over.session : parkedSession(over.root); },
+    observeOwnership: observeV2SessionOwnership, processDeps: over.processDeps ?? procDeps(over.procs ?? {}),
+    probePort: over.probePort ?? (async (host, port) => (over.occupied ?? []).includes(port)),
+    readRecord: () => ('record' in over ? over.record : record()), sessionRoot: () => '/s', assertSession: () => ({ generation: 2 }),
     collectObservation: () => ({ ok: true, deployment: over.deployment ?? deploymentJson(), replicaSets: [], pods: over.pods ?? [podJson()] }),
     loadManifest: () => ({}), classify: () => over.verdict ?? { state: 'ready', required: true, ok: true, reasons: [], podUids: [POD] },
     verifyImage: over.verifyImage ?? ((b) => ({ ref: b.ref, fingerprint: b.fingerprint, digest: b.digest, nodes: structuredClone(b.nodes) })),
@@ -74,7 +89,7 @@ function deploymentJson(over = {}) {
 }
 const CANON6 = ['game-api', 'game-authority', 'game-control', 'game-executor', 'game-relay', 'game-web'];
 const CANON3 = ['game-api', 'game-authority', 'game-web'];
-const items = (names) => ({ items: names.map((n) => ({ metadata: { name: n, uid: `uid-${n}` } })) });
+const items = (names, spec = {}) => ({ items: names.map((n) => ({ metadata: { name: n, uid: `uid-${n}` }, spec: { replicas: 0, ...spec } })) });
 
 function kubeWorld(w = {}) {
   return recorder((command, argv) => {
@@ -84,7 +99,7 @@ function kubeWorld(w = {}) {
     if (rest[0] === 'get' && rest[1] === 'namespace') return j({ metadata: { uid: w.nsUid ?? NS_UID } });
     const nsArgs = rest[0] === '-n' ? rest.slice(2) : rest;
     if (nsArgs[0] === 'get') {
-      if (nsArgs[1] === 'deployments') return j(items(w.deployments ?? [...CANON6, 'agent-worker']));
+      if (nsArgs[1] === 'deployments') return j(w.deploymentItems ?? items(w.deployments ?? [...CANON6, 'agent-worker']));
       if (nsArgs[1] === 'statefulsets') return j(items(w.statefulsets ?? ['pg']));
       if (nsArgs[1] === 'secrets') return j(items(w.secrets ?? ['s1']));
       if (nsArgs[1] === 'services') return j(items(w.services ?? CANON3));
@@ -222,7 +237,8 @@ test('observation fence reuses owner classification and cluster reads; the admis
   assert.deepEqual(f.resources, { requestBytes: 384 * MIB, limitBytes: 512 * MIB });
   assert.deepEqual(Q.evaluateAdmission(f, exp, 'dev-1'), { ok: true, reasons: [] });
   assert.equal(f.capacity.twoReplicas, 'admitted');
-  assert.deepEqual([f.custody, f.owned, f.optionalRecord.uidRetained, f.tenantsRetained], [{ pending: false, lockHeld: false }, { processesStopped: true }, true, true]);
+  // An active stage with a live optional Pod is not a parked slot: processes are not asserted stopped.
+  assert.deepEqual([f.custody, f.owned, f.optionalRecord.uidRetained, f.tenantsRetained], [{ pending: false, lockHeld: false }, { processesStopped: false }, true, true]);
 });
 
 test('observation refuses what the owners refuse: foreign checkout, wrong identity, drift, extras, provider env, foreign namespace UID', async () => {
@@ -590,4 +606,101 @@ test('watcher: read-only pod watch, one log follower per Running pod UID, privat
 test('the driver builds native adapters only through the factory and refuses on construction failure', async () => {
   const r = await Q.main(['--instance', 'dev-1', '--run-id', RUN, '--stage', 'initial', '--authorize-live', 'worker-runtime-e1'], async () => { throw new N.NativeAdapterError('foreign-checkout'); });
   assert.deepEqual([r.exitCode, JSON.parse(r.line)], [1, { refused: 'foreign-checkout' }]);
+});
+
+// ------------------------------------------------------- T01 process custody
+
+const parkedOver = (root, extra = {}) => ({ root, record: record({ phase: 'parked' }), pods: [], verdict: { state: 'parked', required: true, ok: true, reasons: [], podUids: [] }, deployment: { ...deploymentJson(), spec: { ...deploymentJson().spec, replicas: 0 } }, ...extra });
+const stoppedOf = async (root, { ownerOver = {}, world = {} } = {}) => {
+  const killed = [];
+  const orig = process.kill;
+  process.kill = (...a) => { killed.push(a); throw new Error('signal attempted'); };
+  try {
+    const { a } = await adapters(root, { ownerOver: parkedOver(root, ownerOver), world: { pods: [], ...world } });
+    const f = await a.observe({});
+    assert.deepEqual(killed, [], 'observation never signals');
+    return f;
+  } finally { process.kill = orig; }
+};
+
+test('T01 parked with both original processes gone, zero replicas and free ports is the only processesStopped true', async () => {
+  const f = await stoppedOf(tmp());
+  assert.deepEqual([f.owned.processesStopped, f.custody], [true, { pending: false, lockHeld: false }]);
+  const cases = [Q.parkCustodyReasons(f)];
+  assert.deepEqual(cases, [[]]);
+});
+
+test('T01 a v2 active session with a null lease never yields processesStopped, even with both pids gone', async () => {
+  const root = tmp();
+  const active = parkedSession(root, { parked: undefined, released: undefined, stopped: undefined });
+  const gone = await stoppedOf(root, { ownerOver: { session: active, procs: {} } });
+  assert.equal(gone.owned.processesStopped, false);
+  const live = await stoppedOf(root, { ownerOver: { session: active, procs: { 111: '1000' } } });
+  assert.equal(live.owned.processesStopped, false);
+});
+
+test('T01 missing, corrupt or unreadable session, or a parked session whose process is live, is never stopped', async () => {
+  const root = tmp();
+  assert.equal((await stoppedOf(root, { ownerOver: { session: null } })).owned.processesStopped, false, 'missing session is not promoted to parked');
+  assert.equal((await stoppedOf(root, { ownerOver: { sessionThrows: true } })).owned.processesStopped, false, 'corrupt/unreadable session');
+  assert.equal((await stoppedOf(root, { ownerOver: { procs: { 111: '1000' } } })).owned.processesStopped, false, 'live original tilt');
+  assert.equal((await stoppedOf(root, { ownerOver: { procs: { 222: '2000' } } })).owned.processesStopped, false, 'live original forward');
+  assert.equal((await stoppedOf(root, { ownerOver: { session: parkedSession(root, { parkIncomplete: true }) } })).owned.processesStopped, false, 'incomplete park');
+  assert.equal((await stoppedOf(root, { ownerOver: { session: parkedSession(root, { pid: 'x' }) } })).owned.processesStopped, false, 'malformed process identity');
+  const unknown = await stoppedOf(root, { ownerOver: { procs: {} } });
+  assert.equal(unknown.owned.processesStopped, true, 'control: same fixture with both gone is stopped');
+  assert.equal((await stoppedOf(root, { ownerOver: { processDeps: { pidAlive: () => null, readStartTicks: () => null } } })).owned.processesStopped, false, 'unknown process probe');
+});
+
+test('T01 stale nonparked PIDs, foreign owner or namespace and pending spawn refuse', async () => {
+  const root = tmp();
+  const stale = parkedSession(root, { parked: false, released: false, stopped: false });
+  assert.equal((await stoppedOf(root, { ownerOver: { session: stale, procs: {} } })).owned.processesStopped, false, 'stale nonparked');
+  assert.equal((await stoppedOf(root, { ownerOver: { session: parkedSession(root, { namespace: 'offscreen-dev-9' }) } })).owned.processesStopped, false, 'foreign namespace session');
+  assert.equal((await stoppedOf(root, { ownerOver: { session: parkedSession(root, { checkoutPath: '/elsewhere' }) } })).owned.processesStopped, false, 'foreign checkout session');
+  await assert.rejects(stoppedOf(root, { ownerOver: { ownerExtra: { namespace: 'offscreen-dev-9' } } }), (e) => e.code === 'slot-identity', 'foreign owner namespace is refused outright');
+  assert.equal((await stoppedOf(root, { ownerOver: { session: parkedSession(root, { gamePort: 4000 }) } })).owned.processesStopped, false, 'port scope mismatch');
+  assert.equal((await stoppedOf(root, { ownerOver: { record: record({ phase: 'spawning' }) } })).owned.processesStopped, false, 'pending optional record');
+});
+
+test('T01 a reused historical parked PID is not a live owned process, is never signalled and still counts as stopped', async () => {
+  const root = tmp();
+  const f = await stoppedOf(root, { ownerOver: { procs: { 111: '9999', 222: '8888' } } });
+  assert.equal(f.owned.processesStopped, true);
+  const nonparked = parkedSession(root, { parked: false, released: false, stopped: false });
+  assert.equal((await stoppedOf(root, { ownerOver: { session: nonparked, procs: { 111: '9999' } } })).owned.processesStopped, false, 'reused nonparked never passes');
+});
+
+test('T01 occupied or unknown loopback port, nonzero or unobserved legacy replicas and live optional UID refuse', async () => {
+  const root = tmp();
+  assert.equal((await stoppedOf(root, { ownerOver: { occupied: [GAME_PORT] } })).owned.processesStopped, false, 'game port occupied');
+  assert.equal((await stoppedOf(root, { ownerOver: { occupied: [TILT_PORT] } })).owned.processesStopped, false, 'tilt port occupied');
+  assert.equal((await stoppedOf(root, { ownerOver: { probePort: async () => { throw new Error('probe'); } } })).owned.processesStopped, false, 'probe throws');
+  assert.equal((await stoppedOf(root, { ownerOver: { probePort: async () => undefined } })).owned.processesStopped, false, 'probe unknown');
+  const six = (spec) => ({ items: [...CANON6, 'agent-worker'].map((n) => ({ metadata: { name: n, uid: `uid-${n}` }, spec })) });
+  assert.equal((await stoppedOf(root, { world: { deploymentItems: six({ replicas: 1 }) } })).owned.processesStopped, false, 'a legacy replica running');
+  assert.equal((await stoppedOf(root, { world: { deploymentItems: six({}) } })).owned.processesStopped, false, 'legacy replicas unobserved');
+  assert.equal((await stoppedOf(root, { ownerOver: { pods: [podJson(POD)] }, world: { pods: [podJson(POD)] } })).owned.processesStopped, false, 'optional Pod present');
+  assert.equal((await stoppedOf(root, { ownerOver: { deployment: deploymentJson() } })).owned.processesStopped, false, 'selected optional UID not at zero');
+  assert.equal((await stoppedOf(root, { ownerOver: { deployment: { ...deploymentJson(), metadata: { uid: 'other', name: 'agent-worker' }, spec: { ...deploymentJson().spec, replicas: 0 } } } })).owned.processesStopped, false, 'different optional UID');
+  const never = await stoppedOf(root, { ownerOver: { record: null, deployment: null } });
+  assert.equal(never.owned.processesStopped, true, 'never-selected optional role with an ordinarily parked owner is valid');
+});
+
+test('T01 lock probe: only a successful acquire and release is free; throwing release or malformed lock is held', async () => {
+  const root = tmp();
+  assert.equal((await stoppedOf(root)).custody.lockHeld, false);
+  const release = async (acquireLock) => (await (await adapters(root, { ownerOver: parkedOver(root) })).a.observe({}), (await N.createNativeAdapters({ instance: 'dev-1', runId: RUN, stage: 'lean' }, { repoRoot: root, run: kubeWorld({ pods: [] }).run, runSync: () => ({ status: 0, stdout: '' }), owners: { ...baseOwners(parkedOver(root)), acquireLock }, app })).observe({}));
+  assert.equal((await release(() => ({ release() { throw new Error('x'); } }))).custody.lockHeld, true);
+  assert.equal((await release(() => ({}))).custody.lockHeld, true);
+  assert.equal((await release(() => undefined)).custody.lockHeld, true);
+});
+
+test('T01 observation does not mutate the registry or the session', async () => {
+  const root = tmp();
+  const owners = baseOwners(parkedOver(root));
+  const before = JSON.stringify([owners.readRegistry(), owners.readSession()]);
+  const a = await N.createNativeAdapters({ instance: 'dev-1', runId: RUN, stage: 'lean' }, { repoRoot: root, run: kubeWorld({ pods: [] }).run, runSync: () => ({ status: 0, stdout: '' }), owners, app });
+  await a.observe({});
+  assert.equal(JSON.stringify([owners.readRegistry(), owners.readSession()]), before);
 });

@@ -91,7 +91,7 @@ function makeWorld(overrides = {}) {
     extras: { secrets: 0, services: 0, ingress: 0, providerEnv: false, appOtlp: false }, capacity: { twoReplicas: w.capacity },
     optionalRecord: { uidRetained: true }, inventory: { six: [], three: [] },
     parked: w.parked?.(stage) ?? { verdict: stage === 'initial' ? 'not-selected' : 'parked', deploymentUidMatches: stage !== 'initial', recordPhase: stage === 'initial' ? null : 'parked' },
-    tenantsRetained: true, custody: w.custody, owned: { processesStopped: true },
+    tenantsRetained: true, custody: w.custody, owned: w.ownedAt?.(stage) ?? { processesStopped: true },
   });
   const hist = (rec) => ({
     workflowId: exp.workflowId(rec.mission.missionId), runId: rec.runId, taskQueue: w.queueOverride ?? exp.queue, startType: exp.workflowType,
@@ -785,6 +785,30 @@ test('replay requires actual owner park custody: retained matching Deployment UI
     assert.equal(w.replayCalls.length, 0, `${name}: Docker replay never ran`);
   }
   assert.ok(Q.parkCustodyReasons({ pods: [{}], replicas: 1 }).includes('slot-not-parked'));
+});
+
+test('T01 initial and park gates need an explicit boolean processesStopped:true, never inferred from absence', async () => {
+  // Nothing but a literal true passes: undefined, null, missing owned, strings and truthy objects are all refused.
+  for (const [name, owned] of [['undefined', {}], ['missing', undefined], ['string', { processesStopped: 'true' }], ['null', { processesStopped: null }], ['false', { processesStopped: false }], ['truthy lease-free record', { processesStopped: {}, lease: null }]]) {
+    if (owned !== undefined) {
+      const w = makeWorld(); w.ownedAt = () => owned;
+      await assert.rejects(Q.runStage({ args: argsFor('initial'), adapters: w.adapters }), { code: 'custody-uncertain' }, `initial ${name}`);
+    }
+    assert.ok(Q.parkCustodyReasons({ pods: [], replicas: 0, parked: { verdict: 'parked', deploymentUidMatches: true }, optionalRecord: { uidRetained: true }, custody: { pending: false, lockHeld: false }, owned }).includes('owned-processes-running'), `park ${name}`);
+  }
+  assert.deepEqual(Q.parkCustodyReasons({ pods: [], replicas: 0, parked: { verdict: 'parked', deploymentUidMatches: true }, optionalRecord: { uidRetained: true }, custody: { pending: false, lockHeld: false }, owned: { processesStopped: true } }), []);
+  // lockHeld unknown (not literally false) is refusal too.
+  assert.ok(Q.parkCustodyReasons({ pods: [], replicas: 0, parked: { verdict: 'parked', deploymentUidMatches: true }, optionalRecord: { uidRetained: true }, custody: { pending: false }, owned: { processesStopped: true } }).includes('custody-uncertain'));
+});
+
+test('T01 a later park stage with running processes cannot replay', async () => {
+  const w = makeWorld();
+  await runStages(w, ['initial', 'lean']);
+  w.ownedAt = (stage) => (stage === 'replay' ? { processesStopped: false } : undefined);
+  const r = await Q.runStage({ args: argsFor('replay'), adapters: w.adapters });
+  assert.equal(r.cases[0].outcome, 'FAIL');
+  assert.ok(r.cases[0].reasons.includes('owned-processes-running'));
+  assert.equal(w.replayCalls.length, 0);
 });
 
 // ------------------------------------------ fallback and uncertainty (H04)

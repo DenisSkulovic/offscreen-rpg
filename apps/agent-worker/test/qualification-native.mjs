@@ -196,6 +196,8 @@ async function loadOwners() {
   return {
     readRegistry: registry.readExistingRegistryV2, acquireLock: registry.acquireSlotOperationLock,
     sessionRoot: session.environmentSessionRoot, readSession: session.readEnvironmentSession,
+    // Shared read-only v2 ownership authority (never signals) and the lifecycle's read-only loopback port probe.
+    observeOwnership: session.observeV2SessionOwnership, probePort: lifecycle.probeLoopbackPortOccupied,
     assertSession: session.assertSessionAgentWorkerMatchesRecord,
     classify: observation.classifyAgentWorker, collectObservation: observation.collectAgentWorkerObservation,
     loadManifest: observation.loadFrozenAgentManifest, readRecord: park.readSelectedAgentRecord,
@@ -362,12 +364,18 @@ export async function createNativeAdapters(args, deps = {}) {
 
   // ---- observation fence ---------------------------------------------------
   let baseline = null;
-  const inventory = async () => {
+  /** Inventory plus whether exactly the six legacy Deployments are each OBSERVED at zero desired and zero actual replicas. */
+  const readInventory = async () => {
     const get = async (kind) => (await kubeJson(['-n', namespace, 'get', kind, '-o', 'json'])).items ?? [];
     const [deployments, statefulsets, secrets, services, ingresses] = await Promise.all([get('deployments'), get('statefulsets'), get('secrets'), get('services'), get('ingresses')]);
     const names = (items, skipAgent = false) => items.filter((i) => !(skipAgent && i.metadata?.name === DEPLOYMENT)).map((i) => `${i.metadata.name}@${i.metadata.uid}`).sort();
-    return { six: names(deployments, true), three: names(statefulsets), secrets: names(secrets), services: names(services), ingresses: names(ingresses) };
+    const six = deployments.filter((d) => d.metadata?.name !== DEPLOYMENT);
+    const zero = (v) => v === undefined || v === 0;
+    const legacySixZero = six.length === WORKLOADS.length && sameSet(six.map((d) => d.metadata?.name), WORKLOADS) &&
+      six.every((d) => d.spec?.replicas === 0 && zero(d.status?.replicas) && zero(d.status?.readyReplicas) && zero(d.status?.availableReplicas));
+    return { inventory: { six: names(deployments, true), three: names(statefulsets), secrets: names(secrets), services: names(services), ingresses: names(ingresses) }, legacySixZero };
   };
+  const inventory = async () => (await readInventory()).inventory;
   const readBaseline = () => {
     if (baseline) return baseline;
     if (!fsx.existsSync(journalFile)) return null;
@@ -390,6 +398,27 @@ export async function createNativeAdapters(args, deps = {}) {
   const SERVICES = ['game-api', 'game-authority', 'game-web'];
   const bare = (list) => list.map((x) => x.split('@')[0]);
   const sameSet = (list, expected) => list.length === expected.length && [...list].sort().every((n, i) => n === expected[i]);
+  /**
+   * True only on the shared verified parked result with both original processes observed stopped, settled session,
+   * exact owner, both loopback ports unoccupied, six legacy replicas observed zero and a known optional UID
+   * zero/podless. Missing/corrupt/unreadable session or any unknown probe is false. Never signals, never mutates.
+   */
+  const ownedProcessesStopped = async ({ owner, rawSession, sessionKnown, sessionMatchesRecord, record, deployment, observation, legacySixZero }) => {
+    if (!sessionKnown || rawSession === null || !sessionMatchesRecord || legacySixZero !== true) return false;
+    if (record !== null && !['active', 'parked'].includes(record.phase)) return false;
+    let ownership;
+    try { ownership = owners.observeOwnership({ owner, session: rawSession, processDeps: owners.processDeps }); } catch { return false; }
+    const stopped = (o) => ['absent', 'gone', 'reused'].includes(o?.state);
+    if (ownership?.state !== 'parked' || ownership.processesStopped !== true || !stopped(ownership.tilt) || !stopped(ownership.forward)) return false;
+    // The never-selected optional role has no record; any optional Pod still disqualifies. A selected role must be the exact known UID at zero.
+    if ((observation?.pods ?? []).length !== 0) return false;
+    if (typeof record?.deploymentUid === 'string' && (deployment === null || deployment?.metadata?.uid !== record.deploymentUid || deployment.spec?.replicas !== 0)) return false;
+    for (const port of [owner.ports?.game, owner.ports?.tilt]) {
+      if (!Number.isInteger(port)) return false;
+      try { if ((await owners.probePort('127.0.0.1', port)) !== false) return false; } catch { return false; }
+    }
+    return true;
+  };
   const observe = async ({ budgetMs } = {}) => {
     const owner = readOwner();
     const record = readRecord();
@@ -397,8 +426,13 @@ export async function createNativeAdapters(args, deps = {}) {
     const temporal = await temporalIdentity();
     const observation = owners.collectObservation({ namespace, run: (argv) => runSync('kubectl', argv) });
     const sessionRoot = owners.sessionRoot(registryRoot);
+    // The raw session read keeps missing distinct from unreadable/corrupt (the shared read throws on the latter).
+    let rawSession = null;
+    let sessionKnown = false;
+    try { rawSession = owners.readSession(sessionRoot, instance) ?? null; sessionKnown = true; } catch { sessionKnown = false; }
     let session = null;
-    try { session = owners.assertSession(owners.readSession(sessionRoot, instance), { slotId: instance, agentWorker: record }) ?? null; } catch { session = null; }
+    let sessionMatchesRecord = false;
+    try { session = owners.assertSession(rawSession, { slotId: instance, agentWorker: record }) ?? null; sessionMatchesRecord = true; } catch { session = null; }
     let manifest = null;
     try { manifest = record ? owners.loadManifest({ sessionRoot, slotId: instance, record }) : null; } catch { manifest = null; }
     // Fresh identity proof only at this boundary and only for an active record; a parked stage needs none.
@@ -424,20 +458,19 @@ export async function createNativeAdapters(args, deps = {}) {
         generation: ready ? await generationOf(p.metadata.name) : null,
       });
     }
-    const inv = await inventory();
+    const { inventory: inv, legacySixZero } = await readInventory();
     const base = readBaseline() ?? inv;
     const diff = (a2, b2) => a2.filter((x) => !b2.includes(x)).length;
     const unchanged = (x, y) => diff(x, y) === 0 && diff(y, x) === 0;
     const binding = record?.binding ?? null;
     const imageRef = container?.image ?? binding?.ref ?? null;
-    let lockHeld = false;
-    try { owners.acquireLock({ registryRoot, slotId: instance, tryOnly: true }).release(); } catch { lockHeld = true; }
-    const lease = owner.lease;
-    let leaseAlive = false;
-    if (lease && Number.isInteger(lease.pid)) {
-      try { process.kill(lease.pid, 0); leaseAlive = String(owners.startTicks(lease.pid)) === String(lease.startTimeJiffies); } catch { leaseAlive = false; }
-    }
+    // Unknown is held: only a successful non-blocking acquire AND release proves the slot lock free.
+    let lockHeld = true;
+    try { const lock = owners.acquireLock({ registryRoot, slotId: instance, tryOnly: true }); lock.release(); lockHeld = false; } catch { lockHeld = true; }
     const uidRetained = record !== null && typeof record.deploymentUid === 'string' && deployment !== null && deployment.metadata?.uid === record.deploymentUid;
+    const processesStopped = await ownedProcessesStopped({
+      owner, rawSession, sessionKnown, sessionMatchesRecord, record, deployment, observation, legacySixZero,
+    });
     return {
       context: CONTEXT, namespace, namespaceUid: ns.metadata?.uid ?? null,
       // Strict WR-E1-05 observation of the actual registered Temporal namespace (identity, state and retention).
@@ -470,7 +503,7 @@ export async function createNativeAdapters(args, deps = {}) {
       parked: { verdict: verdict.state, deploymentUidMatches: uidRetained, recordPhase: record?.phase ?? null },
       tenantsRetained: record === null ? ns.metadata?.uid !== undefined : ns.metadata?.uid === record.namespaceUid && temporal.id === record.temporalNamespaceId,
       custody: { pending: record !== null && !['active', 'parked'].includes(record.phase), lockHeld },
-      owned: { processesStopped: !leaseAlive },
+      owned: { processesStopped },
     };
   };
 
