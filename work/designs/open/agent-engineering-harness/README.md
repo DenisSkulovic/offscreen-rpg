@@ -22,6 +22,8 @@ E1 investigates the whole harness but proposes a bounded first evolution: one co
 | How do the current documents link, load and interact with tooling? | [Structural atlas](ATLAS.md) |
 | Which operating policies overlap, and what needs to survive? | [Semantic ownership audit](OWNERSHIP-AUDIT.md) |
 | What should the next architecture accomplish? What are its alternatives and proof candidates? | [Target hypotheses](TARGET.md) |
+| Who owns each operating concern in the candidate? | [Candidate architecture](ARCHITECTURE.md) |
+| How would a fresh role actually navigate and act? | [Route specimens](ROUTE-SPECIMENS.md) |
 | What is the current governing workflow? | [Workflow](../../../../WORKFLOW.md), [AGENTS](../../../../AGENTS.md), [harness](../../../../.agents/HARNESS.md) |
 | What prior retrieval experiments must we preserve or reconcile? | [Repository agent workbench](../repository-agent-workbench/README.md) |
 
@@ -35,6 +37,6 @@ E1 investigates the whole harness but proposes a bounded first evolution: one co
 
 These are investigation stages, not extra approval gates, mandatory files or Changes. See the [design-led standard](../../../../.agents/rules/target-driven-renewal.md) for the actual process.
 
-**Next decision / review:** 2026-11-29, structural atlas and first operating-spine audit are available; complete the concern-level ownership map and representative role/knowledge specimens, then agree which concerns need canonical policy, which belong in procedures or knowledge, and whether E1 should replace or incrementally normalize the present layout. Continue authorized investigation without requiring approval of routine checkpoints. Do not treat this foundation as a settled target.
+**Next decision / review:** 2026-11-29, the structural atlas, initial semantic audit, candidate canonical ownership map and role-route specimens are available. Evaluate the proposed conservative normalization against exact clause ownership and actual knowledge coverage; inspect native discovery where consequential, reconcile the prior Workbench Design and settle the next sufficient E1 scope before defense. The candidate is not selected or promoted. Continue authorized investigation without repeated checkpoint approval.
 
 **Later candidates:** broader engineering knowledge coverage, more precise activation from task signals, client-specific quality/cost trials, and selective improvements to existing tools only where evidence warrants them. No new work queue or mandatory governance mechanism.
