@@ -1,10 +1,10 @@
 # NEXT-E1-11 | task queue
 
-Base `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; check actual Change branch and predecessor receipts at dispatch. Proposed; selected task none. PLANNER-BLOCKED pending P2 exact test/caller census. Shared path custody: web/API/infra as named. Dispatch serial T01 → T02 → T03 → T04. No concurrent child builds or tests in one checkout.
+Base `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; check actual Change branch and predecessor receipts at dispatch. Proposed; selected task none. Planner-authored; independent readiness pending. Shared path custody: web/API/infra as named. Dispatch serial T01 → T02 → T03 → T04. No concurrent child builds or tests in one checkout.
 
-## T01 | Resolution and recovery identity | PLANNER-BLOCKED
+## T01 | Resolution and recovery identity | Proposed task
 
-DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, 08/10; P2 census closed.
+DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, 08/10.
 
 May write: apps/web/src/features/play/use-resolution-command.ts; apps/web/src/features/play/resolution-recovery.tsx; apps/web/src/shared/api/resolution-intent-store.ts. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
 
@@ -20,7 +20,7 @@ Stop: Unexpected contract or unlisted affected caller; preserve baseline and ret
 
 Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
 
-## T02 | Control and historical fork | PLANNER-BLOCKED
+## T02 | Control and historical fork | Proposed task
 
 DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, T01 source postcondition.
 
@@ -38,7 +38,7 @@ Stop: Unexpected contract or unlisted affected caller; preserve baseline and ret
 
 Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
 
-## T03 | Preset and campaign command | PLANNER-BLOCKED
+## T03 | Preset and campaign command | Proposed task
 
 DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, T02 source postcondition.
 
@@ -56,17 +56,17 @@ Stop: Unexpected contract or unlisted affected caller; preserve baseline and ret
 
 Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
 
-## T04 | Test Play asynchronous races | PLANNER-BLOCKED
+## T04 | Test Play asynchronous races | Proposed task
 
 DEPTH=PATCH · TEST. Requires: accepted packet, actual commission, T03 source postcondition.
 
-May write: apps/web/src/features/play/resolution-double-submit.test.tsx; apps/web/src/features/play/resolution-recovery.test.tsx; apps/web/src/features/play/fork-historical-scene.test.tsx; apps/web/src/features/play/campaign-settings.test.tsx; apps/web/src/shared/api/resolution-intent-store.test.ts. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
+May write: apps/web/src/features/play/resolution-double-submit.test.tsx; apps/web/src/features/play/resolution-recovery.test.tsx; apps/web/src/features/play/fork-historical-scene.test.tsx; apps/web/src/features/play/campaign-settings.test.tsx; apps/web/src/shared/api/resolution-intent-store.test.ts; apps/web/src/features/play/play-command-intent.test.ts; apps/web/src/features/play/play-initial-recovery.test.tsx; apps/web/src/features/play/ui/campaign-play.test.tsx; apps/web/src/features/play/view.test.tsx. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
 
 Read: T01–T03; ../INTERFACES.md F.
 
-Algorithm: Use explicit fake owner/guarded mocked API, delayed digest/read/response and same-viewer new incarnation, assert frozen operation unchanged, stale callbacks no effects, compare-remove and ordinary domain conflict recovery preserved.
+Algorithm: Use explicit fake owner/guarded mocked API, delayed digest/read/response and same-viewer new incarnation, assert frozen operation unchanged, stale callbacks no effects, compare-remove and ordinary domain conflict recovery preserved. For these named existing suites, adapt explicit owner input or mount owner fixture from 08 T04, use v1 request assertions/marked responses, preserve all original business/negative assertions and canonical frozen endpoint strings. Check actual outgoing expected tag before matching response; never blanket-wrap fetch to manufacture successful markers. Source-only command-intent tests keep canonical endpoint identity and are edited only if types require it.
 
-Test: pnpm --filter @offscreen/web exec vitest run src/features/play/resolution-double-submit.test.tsx src/features/play/resolution-recovery.test.tsx src/features/play/fork-historical-scene.test.tsx src/features/play/campaign-settings.test.tsx src/shared/api/resolution-intent-store.test.ts after join
+Test: pnpm --filter @offscreen/web exec vitest run src/features/play/resolution-double-submit.test.tsx src/features/play/resolution-recovery.test.tsx src/features/play/fork-historical-scene.test.tsx src/features/play/campaign-settings.test.tsx src/shared/api/resolution-intent-store.test.ts (focused when all imported predecessors landed; otherwise 15 joined proof)
 
 Negative: One operation only; stale hash/receipt cannot cross owner
 

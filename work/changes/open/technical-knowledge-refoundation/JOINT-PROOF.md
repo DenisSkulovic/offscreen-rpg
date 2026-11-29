@@ -1,6 +1,6 @@
 # E4 | joint cutover and proof contract
 
-Source baseline `c7854dda213f5fd65fe2feb0378cabaa6a4e4a90`; comparison to remote `0c137ec46dfe78dc64d80292c542db8c4bd8687a` showed only concurrent Design changes. This candidate is not a runtime or final semantic PASS. Owner-operated preflight evidence already captured; rerun only on changed integration baseline or actual candidate. [Evidence](PREFLIGHT-EVIDENCE.json) records exact baseline identities. [Design acceptance](../../../designs/open/technical-knowledge-refoundation/ACCEPTANCE.md) owns the seven reader journeys and semantic negatives. No new guard or retrieval engine.
+Source baseline `c7854dda213f5fd65fe2feb0378cabaa6a4e4a90`; comparison to remote `0c137ec46dfe78dc64d80292c542db8c4bd8687a` showed only concurrent Design changes. Release reconciliation at `7d29259beaa96fa1f927a1c012cfc0a912412eab` preserves the exact four approved Next E1 article leads and newer protected/no-op owners; see SOURCE-MAP. This candidate is not a runtime or final semantic PASS. Owner-operated preflight evidence already captured; rerun only on changed integration baseline or actual candidate. [Evidence](PREFLIGHT-EVIDENCE.json) records exact baseline identities. [Design acceptance](../../../designs/open/technical-knowledge-refoundation/ACCEPTANCE.md) owns the seven reader journeys and semantic negatives. No new guard or retrieval engine.
 
 ## Exact custody
 
@@ -91,6 +91,21 @@ for(const p of ev.canonicalReplacementPaths) {
  assert.deepEqual(original.map(h=>h.id),ids,p+' frozen identity');
  assert.deepEqual(tuples(parseMarkdownDocument(fs.readFileSync('docs-next/'+p.slice(5),'utf8')).headings),tuples(original),p+' heading identity, text and depth');
 }
+const approvedNextE1 = {"docs/technical/client/architecture.md": 3, "docs/technical/client/state-and-server-boundary.md": 2, "docs/technical/admin/console-and-read-models.md": 1, "docs/technical/platform/http-api-and-client-contracts.md": 2};
+for (const [p,n] of Object.entries(approvedNextE1)) {
+ const readGit=(ref)=>execFileSync('git',['show',ref+':'+p],{encoding:'utf8',maxBuffer:16*1024*1024});
+ const original=readGit('c7854dda213f5fd65fe2feb0378cabaa6a4e4a90');
+ const approved=readGit('7d29259beaa96fa1f927a1c012cfc0a912412eab');
+ const a=original.split('\n'), b=approved.split('\n');
+ const k=b.length-a.length;
+ assert.ok(k>0,p+' approved addition');
+ assert.deepEqual(b.slice(0,2),a.slice(0,2),p+' approved title');
+ assert.deepEqual(b.slice(2+k),a.slice(2),p+' additive approved source');
+ const lead=b.slice(2,2+k).join('\n')+'\n';
+ assert.equal(lead.trim().split('\n\n').length,n,p+' approved paragraphs');
+ const draft=fs.readFileSync('docs-next/'+p.slice(5),'utf8');
+ assert.ok(draft.startsWith(b.slice(0,2).join('\n')+'\n'+lead),p+' exact selected E1 lead');
+}
 const forbidden=p=>typeof p==='string'&&(p==='docs-next'||p.startsWith('docs-next/'));
 assert.ok(!collectMaintainedPages('.').some(forbidden));
 for(const includeHistoric of [false,true]) {
@@ -127,7 +142,7 @@ All are exact mechanical substitutions in [11 source map](2026-11-29--pwr-e4-11-
 
 ## Post-cutover proof
 
-On the clean candidate capture raw command output/exit and graph/issues JSON for the exact SHA, same as owner preflight. Set `reconciled_main` to the full current-main SHA recorded and reconciled in T02; use that exact ancestor for committed-range whitespace validation. Joint semantic acceptance explicitly inspects persistence `#story-snapshot-and-chronology`, `#scene-checkpoint-v2-storage` and `#mutable-field-inventory`: no blanket current v2 refusal in any; guarded reconstruction, actual refusal conditions, selected completeness, v1 history, storage limits and publication fence conserved; no native/release/arbitrary active-work proof upgrade. Before 11 archive, compare authorized changed-content path set to the reconciled latest main (not old baseline); exclude only explicit lifecycle changes recorded by custodian, never source or product files. Use `git diff --name-status <current-main-sha> HEAD` and `git ls-tree -r HEAD docs/technical`; compare exact expected 61 identities and byte equality for 17 P + 3 no-op against current main. Record all 41 final blobs and exact 798 heading IDs; no dropped or added canonical paths. Confirm `test ! -e docs-next`, and no graph node/edge or canonical reference to it. Preserve every binding row including multiplicity and rationale (ignore line shift only), check exact endpoints and source labels. Existing four broken-path errors in candidate articles must resolve; source-map broken links corrected by exact replacements. Baseline unrelated errors/known warnings need not disappear; new or changed issue identity is not a PASS. Compare normalized `(severity, code, path, target, message)` multiset (ignore line shifts only); content health compares `(severity,code,path,quote,message)` with explicit resolution or planner justification for changed quote. Strict checker compare `(path, diagnostic text)` ignoring line position, not aggregate counts. Clean baseline actual current main must be captured before final acceptance if it moved, with unrelated concurrent new issue tracked separately, not attributed to E4. No missing parser (exit 3) or missing graph counted as success.
+On the clean candidate capture raw command output/exit and graph/issues JSON for the exact SHA, same as owner preflight. Set `reconciled_main` to the full current-main SHA recorded and reconciled in T02; use that exact ancestor for committed-range whitespace validation. Joint semantic acceptance explicitly inspects persistence `#story-snapshot-and-chronology`, `#scene-checkpoint-v2-storage` and `#mutable-field-inventory`: no blanket current v2 refusal in any; guarded reconstruction, actual refusal conditions, selected completeness, v1 history, storage limits and publication fence conserved; no native/release/arbitrary active-work proof upgrade. Before 11 archive, compare authorized changed-content path set to the reconciled latest main (not old baseline); exclude only explicit lifecycle changes recorded by custodian, never source or product files. Use `git diff --name-status <current-main-sha> HEAD` and `git ls-tree -r HEAD docs/technical`; compare exact expected 61 identities and byte equality for 17 P + 3 no-op against current main. Record all 41 final blobs and exact frozen replacement heading tuples plus reconciled current-main protected/no-op heading tuples (798 frozen total, one additional protected Worker limitations heading observed at release; never require a stale aggregate); no dropped or added canonical paths. Confirm `test ! -e docs-next`, and no graph node/edge or canonical reference to it. Preserve every binding row in reconciled current main including multiplicity and rationale (ignore line shift only), verifying frozen affected-row conservation and separately authorized protected-owner evolution, check exact endpoints and source labels. Existing four broken-path errors in candidate articles must resolve; source-map broken links corrected by exact replacements. Baseline unrelated errors/known warnings need not disappear; new or changed issue identity is not a PASS. Compare normalized `(severity, code, path, target, message)` multiset (ignore line shifts only); content health compares `(severity,code,path,quote,message)` with explicit resolution or planner justification for changed quote. Strict checker compare `(path, diagnostic text)` ignoring line position, not aggregate counts. Clean baseline actual current main must be captured before final acceptance if it moved, with unrelated concurrent new issue tracked separately, not attributed to E4. No missing parser (exit 3) or missing graph counted as success.
 
 ```bash
 sha=$(git rev-parse HEAD)

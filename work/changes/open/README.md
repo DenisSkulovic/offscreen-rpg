@@ -1,10 +1,12 @@
 # Open Changes | current sprint / execution horizon
 
+**Developer Environment Reliability E1:** [DER-E1-01–04](developer-environment-reliability/README.md); source correction and image factory batch Proposed, independent readiness pending. Worker native qualification remains deferred; physical context isolation planner-held. No commission, live mutation or queue change.
+
 **Next.js Foundation E1:** [NEXT-E1 construction and qualification batch](nextjs-foundation/README.md); owner-ratified, independently DEFENDED at `20e2d731ad6f34e885cb6983af3d047a672db576`; Proposed, independent readiness pending; see named planner gates. No commission, live mutation or queue change.
 
-**Agent Engineering Harness E1:** [AEH-E1-01](agent-engineering-harness/README.md); owner-ratified architecture, frozen delta independently READY at `3c991f342f0fd1720b64602349f53593a5ad5750`; zero blocking findings. Next: explicit commission and isolated qualification. No activation or queue change.
+**Agent Engineering Harness E1:** [AEH-E1-01](../archive/2026-11/agent-engineering-harness/2026-11-29--aeh-e1-01-policy-cutover/CHANGE.md) archived on the implementation target. No remaining open Change.
 
-**Technical Knowledge Refoundation E4:** [PWR-E4-01–11 partially READY batch](technical-knowledge-refoundation/README.md); independently DEFENDED design, explicit owner ratification and 01–09 READY, 10 focused H01 re-review pending, 11 dependency-gated; no commission or queue change.
+**Technical Knowledge Refoundation E4:** [PWR-E4-01–11 READY batch](technical-knowledge-refoundation/README.md); owner-ratified D1–D4, 01–10 READY, 11 READY dependency-gated; Cursor batch commissioned, plan guards and shared preparation pending; no queue change.
 
 **Storyteller and Player Experience Refoundation E3:** archived. [Group](../archive/2026-11/other/storyteller-and-player-experience-refoundation/README.md). The open group is retired.
 

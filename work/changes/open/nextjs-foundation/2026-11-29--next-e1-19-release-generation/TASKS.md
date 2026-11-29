@@ -1,10 +1,10 @@
 # NEXT-E1-19 | task queue
 
-Base `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; check actual Change branch and predecessor receipts at dispatch. Proposed; selected task none. PLANNER-BLOCKED pending P2 exact census reconciliation. Shared path custody: web/API/infra as named. Dispatch serial T01 → T02 → T03. No concurrent child builds or tests in one checkout.
+Base `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; check actual Change branch and predecessor receipts at dispatch. Proposed; selected task none. Planner-authored; independent readiness pending. Shared path custody: web/API/infra as named. Dispatch serial T01 → T02 → T03. No concurrent child builds or tests in one checkout.
 
-## T01 | Capture and compare complete generation | PLANNER-BLOCKED
+## T01 | Capture and compare complete generation | Proposed task
 
-DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, 05/16/17/18; P2 route/build custody closed.
+DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, 05/16/17/18.
 
 May write: infra/environments/release/rollout.mjs; infra/environments/release/edge-transition.mjs. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
 
@@ -20,7 +20,7 @@ Stop: Unexpected contract or unlisted affected caller; preserve baseline and ret
 
 Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
 
-## T02 | Wire ordered transition and restore | PLANNER-BLOCKED
+## T02 | Wire ordered transition and restore | Proposed task
 
 DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, T01 source postcondition.
 
@@ -38,17 +38,17 @@ Stop: Unexpected contract or unlisted affected caller; preserve baseline and ret
 
 Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
 
-## T03 | Test transition ordering and recovery | PLANNER-BLOCKED
+## T03 | Test transition ordering and recovery | Proposed task
 
 DEPTH=PATCH · TEST. Requires: accepted packet, actual commission, T02 source postcondition.
 
-May write: infra/environments/release/edge-transition.test.mjs; infra/environments/release/rollout.test.mjs; infra/images/release/test/overlay-guard.test.mjs. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
+May write: infra/environments/release/edge-transition.test.mjs; infra/environments/release/test/rollout.test.mjs; infra/images/release/test/overlay-guard.test.mjs; infra/environments/release/test/install-operation.test.mjs. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
 
 Read: T01/T02; ../INTERFACES.md G.
 
-Algorithm: Injected call trace warm/cold, web-only/API incompatibility, stale route, failure at apply/rollout/restore, exact prior spec and Service restoration, preserve selected families and digest receipt checks. No live mutation.
+Algorithm: Injected call trace warm/cold, web-only/API incompatibility, stale route, failure at apply/rollout/restore, exact prior spec and Service restoration, preserve selected families and digest receipt checks. No live mutation. Adapt install-operation fake command order/receipt to separate API/route/web apply and retain old template on route refusal; all fake kube/Docker commands only.
 
-Test: node --test infra/environments/release/edge-transition.test.mjs infra/environments/release/rollout.test.mjs infra/images/release/test/overlay-guard.test.mjs
+Test: node --test infra/environments/release/edge-transition.test.mjs infra/environments/release/test/rollout.test.mjs infra/environments/release/test/install-operation.test.mjs infra/images/release/test/overlay-guard.test.mjs
 
 Negative: No web mutation before barrier; incomplete restoration cannot report success
 

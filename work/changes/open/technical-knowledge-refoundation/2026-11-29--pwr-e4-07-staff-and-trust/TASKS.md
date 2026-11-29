@@ -1,6 +1,6 @@
 # PWR-E4-07 | task queue
 
-Base `c7854dda213f5fd65fe2feb0378cabaa6a4e4a90`; recheck integration source before dispatch. Change independently READY; selected task none, commission pending. One task at a time. Parent owns path lock and proof; each task may write its single draft only. [Group](../README.md) and [proof](PROOF.md).
+Base `c7854dda213f5fd65fe2feb0378cabaa6a4e4a90`; recheck integration source before dispatch. Change independently READY; Cursor-commissioned; first eligible T01 after guard/shared preparation. One task at a time. Parent owns path lock and proof; each task may write its single draft only. [Group](../README.md) and [proof](PROOF.md).
 
 ## T01 | commands-and-audit | proposed task
 
@@ -18,13 +18,13 @@ Receipt: exact changed path, original blob, all retained heading IDs, named corr
 
 ## T02 | console-and-read-models | proposed task
 
-DEPTH=PATCH · DOCUMENT. Requires: actual commission, accepted packet, exact original blob and branch preparation. No sibling task dependency.
+DEPTH=PATCH · DOCUMENT. Requires: actual commission, accepted packet, exact frozen original and approved-current blobs and branch preparation. No sibling task dependency.
 
 May write: `docs-next/technical/admin/console-and-read-models.md` only. Must not write: canonical docs, other drafts, shared staging README, source/runtime/tests/config.
 
 Read: [`docs/technical/admin/console-and-read-models.md` (frozen source)](../../../../../docs/technical/admin/console-and-read-models.md); [article-specific mapping and instructions](SOURCE-MAP.md#console-and-read-models); `apps/web/src/features/admin/admin-query-provider.tsx`, `apps/web/src/features/admin/admin-query-keys.ts`, `apps/api/src/modules/admin/controllers/registry.ts` (only named scope).
 
-Algorithm: Focused lead distinguishing current narrow shell from target navigation and future shared components. Keep existing role/session/cache isolation and read-only screen state requirements, exact first-slice source evidence and negative fixtures. Do not adopt concurrent Next.js design or infer production staff rights. Use exact source headings from the article map. Compose the final staged article with paths intended for canonical placement; preserve every original direct section's substantive semantics and exact heading identity. Keep original selected/proposed/observed/proof distinctions. No unbounded research or new authority decision. For an older realization claim not explicitly refreshed, keep its original date/revision/scope as a historical observation, not a current assertion. Stop on an actual material contradiction not decided in the mapping.
+Algorithm: Focused lead distinguishing current narrow shell from target navigation and future shared components. Keep existing role/session/cache isolation and read-only screen state requirements, exact first-slice source evidence and negative fixtures. Preserve the separately ratified Next E1 staff refinement; no implementation or inferred production staff rights. Use exact source headings from the article map. Compose the final staged article with paths intended for canonical placement; preserve every original direct section's substantive semantics and exact heading identity. Keep original selected/proposed/observed/proof distinctions. No unbounded research or new authority decision. For an older realization claim not explicitly refreshed, keep its original date/revision/scope as a historical observation, not a current assertion. Stop on an actual material contradiction not decided in the mapping. Accepted-current input at `7d29259beaa96fa1f927a1c012cfc0a912412eab`: `docs/technical/admin/console-and-read-models.md` blob `a2a06fef3367f2006b84f52a168edddfc9a2df9c`. Verify the frozen original blob at `c7854dda213f5fd65fe2feb0378cabaa6a4e4a90` and this exact current input blob; the approved current article adds 1 paragraph(s) immediately after its H1 and blank line. Retain that entire added lead verbatim at that position in the staged article, including its links, selected/not-implemented proof status and more-specific precedence over older wording. All frozen section spans below/above refer only to the frozen original; preserve its remaining material guarantees. Do not implement Next E1, invent additional scope, or claim application/native/public qualification. Negative: missing or altered selected lead, stale incarnation admission, or false implementation claim.
 
 Test: source-only gate; parent runs the assigned heading/ownership check in PROOF, joint semantic acceptance belongs to 11. Negative: Player and staff caches share private data; future Storybook states or a navigation entry imply an authorized staff endpoint.
 
