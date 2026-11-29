@@ -4,6 +4,8 @@ Main `579aa750333be3df2b7ca23b5c1328962d74a27a`. Current accepted candidate `52f
 
 tools/dev-environments/src/domain/dev-agent-worker.mjs::validateAgentWorkerReceiptBinding,validateAgentWorkerRecord,assertAgentWorkerTransition,agentWorkerHoldsUnresolvedCustody; dev-worktree-registry.mjs::validateRegistryV1,validateRegistryV2,assertUnattachedReservation,assertAgentWorkerField,compareAndWriteAgentWorker,readAgentWorkerRecord,acquireSlotOperationLock,withRegistryLock; dev-environment-session.mjs::parseDevCliArgs,buildAgentWorkerSelection,resolveDevEnvironmentSelection,readEnvironmentSession,writeEnvironmentSession,assertSessionAgentWorkerMatchesRecord. DER01 supplies corrected v2 session process authority; do not recreate it.
 
+H01: registry `writeRegistry` (329–337), `mutateRegistry` and `compareAndWriteAgentWorker` share publication; current writeFileSync/rename lacks fsync. 10 owns v2 durable publication and required journal checkpoint, including transition predicates. [Shared exact contract](../JOURNAL-CUSTODY.md). 15 owns file format/append and 13 paired initialization; 16 threads returned record.
+
 **Write collision:** DER01–03 session/registry/exec; 13–14 same owners sequential; no other registry rewrite.
 
 **Preservation:** existing legacy API/Next routes, Worker-only profile and default/release graphs, no real provider/game effects. No broad search or redesign delegated; confirm named anchors and predecessor signatures only. Material discrepancy stops affected task.

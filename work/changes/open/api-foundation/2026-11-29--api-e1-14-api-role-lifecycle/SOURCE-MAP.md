@@ -4,6 +4,8 @@ Main `579aa750333be3df2b7ca23b5c1328962d74a27a`. Current accepted candidate `52f
 
 tools/dev-environments/src/application/dev-agent-observation.mjs::prepareAgentHandoff,completeAgentActivation,activateAgentRecord,classifyAgentWorker; dev-agent-park.mjs::parkOptionalAgentWorker,buildAgentParkInputs; dev-agent-status.mjs::collectAgentWorkerStatusInput; dev-lifecycle.mjs::rollbackFailedOwnedStartup,readDevSlotDesiredReplicas,runOwnedEnvironmentParkOperation,runScopedDevTiltLaunch,persistAgentSession,runDevEnvironmentStop; domain/dev-environment-session.mjs::parkSelectedEnvironment,desiredLeftoverRoles; dev-status.mjs::collectSelectedSlotReadiness,applySelectedSlotHostReadiness,printDevStatus; cli/dev-tilt.mjs::buildTiltLaunchInput,runDevSelectedStatusCli. DER01 fixes process authority and serialized publication. Reuse DER02 fresh image identity/DER03 actual observation, no fabricated stopped.
 
+H01 consumer only: 15 `verifyApiJournal` checks exact registry-bound prefix; 13 shared capacity and 10 checkpoint CAS. Handoff/ready refuses invalid continuity; owned park does not treat journal integrity as process ownership. See [JOURNAL-CUSTODY §3](../JOURNAL-CUSTODY.md).
+
 **Write collision:** DER01–03 corrected lifecycle/status; NEXT-E1-17 status/CLI reconciliation; 13 and 16 shared owners sequential.
 
 **Preservation:** existing legacy API/Next routes, Worker-only profile and default/release graphs, no real provider/game effects. No broad search or redesign delegated; confirm named anchors and predecessor signatures only. Material discrepancy stops affected task.

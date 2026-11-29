@@ -4,6 +4,8 @@ Main `579aa750333be3df2b7ca23b5c1328962d74a27a`. Current accepted candidate `52f
 
 01–16 source receipts; current governing DER tests, Next legacy branch if joined; existing `pnpm repo:module-graph`, apps/api tests, Worker tests, Temporal runtime tests, `infra/images/development/tests`, workload chart tests, `tools/dev-environments/test` fixtures. Actual no cluster in this tier. Owner acceptance lead compares exact SHA and baseline failures.
 
+Consumer gate only: [JOURNAL-CUSTODY](../JOURNAL-CUSTODY.md) exact checkpoint, [CAPACITY](../CAPACITY.md) both reservation entry paths; 16 proof-only mismatch. 17 joins already-owned fixtures, no new architecture or live gate.
+
 **Write collision:** None beyond normal shared Git/catalog join.
 
 **Preservation:** existing legacy API/Next routes, Worker-only profile and default/release graphs, no real provider/game effects. No broad search or redesign delegated; confirm named anchors and predecessor signatures only. Material discrepancy stops affected task.
