@@ -625,6 +625,24 @@ export function collectWebDevServerReadiness(input) {
  *   fetch?: typeof fetch,
  * }} input
  */
+function classifyOptionalAgentWorker(agentWorker, namespace, resolveImageIds) {
+  if (!agentWorker) return null;
+  if (agentWorker.unowned === true) {
+    // Deployment present without a durable record: never healthy.
+    return {
+      state: 'unowned',
+      required: false,
+      ok: false,
+      reasons: ['deployment-without-record'],
+    };
+  }
+  return classifyAgentWorker({
+    ...agentWorker,
+    namespace,
+    resolveImageIds: agentWorker.resolveImageIds ?? resolveImageIds,
+  });
+}
+
 export function collectSelectedSlotReadiness(input) {
   const roles = input.roles ?? DEV_RUNTIME_FRESHNESS_ROLES;
   const evaluate =
@@ -711,13 +729,11 @@ export function collectSelectedSlotReadiness(input) {
     deploymentReadiness['game-web'] === true && webStatus.ready === true;
 
   // Optional role: classified separately; absent input leaves the snapshot as before.
-  const agentWorker = input.agentWorker
-    ? classifyAgentWorker({
-        ...input.agentWorker,
-        namespace: input.namespace,
-        resolveImageIds: input.agentWorker.resolveImageIds ?? resolveImageIds,
-      })
-    : null;
+  const agentWorker = classifyOptionalAgentWorker(
+    input.agentWorker,
+    input.namespace,
+    resolveImageIds,
+  );
   return {
     deploymentReadiness,
     roleObservations,
@@ -784,7 +800,19 @@ export function printDevStatus(worktree, deps = {}) {
   const evaluate =
     deps.evaluateDevLoadedRuntimeReadiness ?? evaluateDevLoadedRuntimeReadiness;
   const session = deps.session ?? readDevSession(worktree);
+  // Retained optional-worker custody stays visible on every early exit.
+  const logAgentOnly = () => {
+    const namespace = deps.namespace ?? session?.namespace;
+    if (!deps.agentWorker || !namespace) return;
+    const c = classifyOptionalAgentWorker(
+      deps.agentWorker,
+      namespace,
+      deps.resolveImageIds ?? resolveDevImageConfigIds,
+    );
+    if (c) log(formatAgentWorkerStatusLine(c));
+  };
   if (!session) {
+    logAgentOnly();
     return 2;
   }
   if (session.parked === true) {
@@ -795,6 +823,7 @@ export function printDevStatus(worktree, deps = {}) {
         nextAction: null,
       }),
     );
+    logAgentOnly();
     return 2;
   }
   if (
@@ -808,6 +837,7 @@ export function printDevStatus(worktree, deps = {}) {
         nextAction: 'stop',
       }),
     );
+    logAgentOnly();
     return 2;
   }
   log(

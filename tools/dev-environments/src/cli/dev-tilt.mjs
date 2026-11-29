@@ -15,6 +15,7 @@ import {
   runAgentCommand,
 } from '../application/dev-agent-client.mjs';
 import { printDevStatus } from '../application/dev-status.mjs';
+import { collectAgentWorkerStatusInput } from '../application/dev-agent-status.mjs';
 import { readProcessStartTicks } from '../domain/dev-process-identity.mjs';
 import {
   AGENT_COMMANDS,
@@ -199,6 +200,57 @@ export async function runDevAgentCommandCli(parsed, options = {}) {
   return outcome.exitCode;
 }
 
+/**
+ * Selected v2 status: read-only. Supplies the real optional-worker input
+ * (durable record, current session, frozen manifest, live observation) to
+ * printDevStatus; classification stays in classifyAgentWorker.
+ *
+ * @param {{ record: { slotId: string, namespace: string, worktreePath: string } }} selection
+ * @param {{
+ *   registryRoot?: string,
+ *   readSession?: typeof readEnvironmentSession,
+ *   run?: (args: string[]) => any,
+ *   print?: typeof printDevStatus,
+ *   log?: (line: string) => void,
+ *   resolveImageIds?: (image: string) => string[],
+ *   statusDeps?: object,
+ * }} [options]
+ * @returns {number}
+ */
+export function runDevSelectedStatusCli(selection, options = {}) {
+  const registryRoot = options.registryRoot ?? devWorktreeRegistryRoot();
+  const sessionRoot = environmentSessionRoot(registryRoot);
+  const owner = selection.record;
+  const run =
+    options.run ?? ((args) => spawnSync('kubectl', args, { encoding: 'utf8' }));
+  let session = null;
+  try {
+    session = (options.readSession ?? readEnvironmentSession)(
+      sessionRoot,
+      owner.slotId,
+    );
+  } catch {
+    session = null;
+  }
+  const agentWorker = collectAgentWorkerStatusInput({
+    owner,
+    registryRoot,
+    sessionRoot,
+    session,
+    run,
+  });
+  return (options.print ?? printDevStatus)(owner.worktreePath, {
+    session,
+    pullSlotReceipts: true,
+    execKubectl: run,
+    namespace: owner.namespace,
+    ...(options.resolveImageIds ? { resolveImageIds: options.resolveImageIds } : {}),
+    ...(options.log ? { log: options.log } : {}),
+    ...(agentWorker ? { agentWorker } : {}),
+    ...options.statusDeps,
+  });
+}
+
 async function runDevStopCli(selection) {
   await runDevEnvironmentStop(selection, { worktree: REPO_ROOT });
 }
@@ -282,14 +334,7 @@ if (invokedAsScript) {
           }),
         );
       } else if (selection.action === 'status') {
-        const session = readEnvironmentSession(
-          environmentSessionRoot(devWorktreeRegistryRoot()),
-          selection.record.slotId,
-        );
-        const code = printDevStatus(selection.record.worktreePath, {
-          session,
-          pullSlotReceipts: true,
-        });
+        const code = runDevSelectedStatusCli(selection);
         process.exit(code);
       } else if (selection.action === 'stop') {
         await runDevStopCli(selection);
