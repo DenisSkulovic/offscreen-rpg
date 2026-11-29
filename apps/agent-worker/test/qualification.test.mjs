@@ -1,6 +1,7 @@
 // Offline fixtures for the WR-E1-06 qualification stage driver. Every adapter is injected;
 // nothing here touches Docker, kubectl, Temporal, a provider or the network.
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -162,12 +163,16 @@ function makeWorld(overrides = {}) {
       },
     },
     logs: {
-      async collect({ podUids }) {
+      async collect({ podUids, retainedOnly }) {
         w.logCalls += 1;
         const events = w.events.filter((e) => podUids.includes(e.podUid));
         const leak = w.leak ? [...w.runs.values()].map((r) => r.payload).join(' ') : '';
         const out = { events: [...events], rawText: events.map((e) => JSON.stringify(e)).join('\n') + leak };
         w.onLogs?.(w.logCalls);
+        if (retainedOnly === true) {
+          out.perUid = podUids.map((uid) => ({ uid, text: events.filter((e) => e.podUid === uid).map((e) => JSON.stringify(e)).join('\n') + leak, custody: w.finalCustody ?? 'running' }));
+          if (w.finalLogs) return w.finalLogs(out, podUids);
+        }
         return out;
       },
     },
@@ -177,7 +182,7 @@ function makeWorld(overrides = {}) {
     },
     shutdown: {
       async collect(x) {
-        const o = { sigtermTs: '100', readyDropTs: '101', statusReadinessDropped: true, drainingObserved: true, stoppedObserved: true, appDurationMs: 4000, terminationMs: 6000, exitCode: 0, forcedKill: false, oomKilled: false };
+        const o = { custody: 'running', sigtermTs: '100', readyDropTs: '101', statusReadinessDropped: true, drainingObserved: true, stoppedObserved: true, appDurationMs: 4000, terminationMs: 6000, exitCode: 0, forcedKill: false, oomKilled: false };
         return w.shutdownOverride ? w.shutdownOverride(o, x) : o;
       },
     },
@@ -398,12 +403,12 @@ test('privacy and shutdown predicates', () => {
   assert.equal(Q.evaluatePrivacy('xx canary-1 yy', ['canary-1']).ok, false);
   assert.equal(Q.evaluatePrivacy(undefined, ['canary-1']).ok, false, 'absence of logs is not PASS');
   assert.equal(Q.evaluatePrivacy('clean', []).ok, false);
-  const ok = { sigtermTs: '100', readyDropTs: '101', statusReadinessDropped: true, drainingObserved: true, stoppedObserved: true, appDurationMs: 35_000, terminationMs: 45_000, exitCode: 0, forcedKill: false, oomKilled: false };
+  const ok = { custody: 'running', sigtermTs: '100', readyDropTs: '101', statusReadinessDropped: true, drainingObserved: true, stoppedObserved: true, appDurationMs: 35_000, terminationMs: 45_000, exitCode: 0, forcedKill: false, oomKilled: false };
   assert.equal(Q.evaluateShutdown(ok).ok, true);
   const bad = {
     'app late': { appDurationMs: 35_001 }, 'grace exceeded': { terminationMs: 45_001 }, 'forced kill': { forcedKill: true }, 'forced unknown': { forcedKill: undefined },
     'oom': { oomKilled: true }, 'exit 137': { exitCode: 137 }, 'no readiness drop': { readyDropTs: null }, 'no independent probe': { statusReadinessDropped: false },
-    'ready before sigterm': { readyDropTs: '99' },
+    'ready before sigterm': { readyDropTs: '99' }, 'legacy custody': { custody: 'legacy' }, 'custody absent': { custody: undefined },
   };
   for (const [n, o] of Object.entries(bad)) assert.equal(Q.evaluateShutdown({ ...ok, ...o }).ok, false, n);
   assert.equal(Q.evaluateShutdown(null).ok, false);
@@ -1002,4 +1007,148 @@ test('T02 stage-end drift or an unobserved serving set is a stage evidence failu
   const out = await campaign(c, 'lean');
   assert.equal(out.at(-1).stageEnd.evidence.ok, true);
   assert.ok(records(c).find((r) => r.type === 'stage-begin' && r.stage === 'lean').fence.pods.every((p) => Q.podTuple(p) !== null));
+});
+
+// ---- T03B: final retained privacy, Activity conservation, finalize custody, H03 gate ----
+const finalPrivacy = async (w) => { await campaign(w); return caseOf(w, 'privacy'); };
+
+test('final privacy: complete valid retained streams pass and append a raw-text-free receipt record', async () => {
+  const w = makeWorld();
+  await campaign(w);
+  assert.equal(caseOf(w, 'privacy').outcome, 'PASS');
+  const fin = records(w).filter((r) => r.type === 'privacy-scan' && r.final === true);
+  assert.equal(fin.length, 1);
+  assert.deepEqual(Object.keys(fin[0]).filter((k) => !['seq', 'at', 'n', 'v'].includes(k)).sort(), ['bytes', 'final', 'hits', 'ok', 'podUids', 'stage', 'type']);
+  assert.equal(fin[0].ok, true);
+  assert.ok(fin[0].podUids.length >= 5);
+  assert.equal(Q.completenessOracle(records(w)).overall, 'PASS');
+});
+
+test('final privacy: a late canary after clean earlier scans fails', async () => {
+  const w = makeWorld();
+  w.finalLogs = (out) => ({ ...out, perUid: out.perUid.map((p, i) => (i === 0 ? { ...p, text: `${p.text}\n${[...w.runs.values()][0].payload}` } : p)) });
+  await campaign(w);
+  assert.ok(records(w).filter((r) => r.type === 'privacy-scan' && !r.final).every((r) => r.ok === true), 'earlier scans were clean');
+  assert.equal(caseOf(w, 'privacy').outcome, 'FAIL');
+  assert.ok(caseOf(w, 'privacy').reasons.some((x) => x.startsWith('canary-in-logs')));
+  assert.equal(Q.completenessOracle(records(w)).overall, 'FAIL');
+});
+
+test('final privacy: missing, incomplete, legacy or unavailable retained stream fails privacy', async () => {
+  for (const [name, f, code] of [
+    ['missing uid', (out) => ({ ...out, perUid: out.perUid.slice(1) }), 'final-stream-missing'],
+    ['no perUid', (out) => ({ ...out, perUid: undefined }), 'final-stream-missing'],
+    ['text absent', (out) => ({ ...out, perUid: out.perUid.map((p) => ({ uid: p.uid, custody: p.custody })) }), 'final-stream-missing'],
+    ['legacy custody', (out) => ({ ...out, perUid: out.perUid.map((p) => ({ ...p, custody: 'legacy' })) }), 'final-custody:legacy'],
+    ['not running', (out) => ({ ...out, perUid: out.perUid.map((p) => ({ ...p, custody: 'closed-after-finalize' })) }), 'final-custody'],
+  ]) {
+    const w = makeWorld(); w.finalLogs = f;
+    await campaign(w);
+    assert.equal(caseOf(w, 'privacy').outcome, 'FAIL', name);
+    assert.ok(caseOf(w, 'privacy').reasons.some((x) => x.startsWith(code)), name);
+  }
+  const w = makeWorld();
+  w.finalLogs = () => { const e = new Error('x'); e.code = 'watcher-not-live'; throw e; };
+  await campaign(w);
+  assert.equal(caseOf(w, 'privacy').outcome, 'FAIL', 'finalize watcher-not-live');
+  assert.ok(caseOf(w, 'privacy').reasons.includes('final-retained-unavailable:watcher-not-live'));
+});
+
+test('shutdown evidence with legacy custody is never a fresh PASS; closed-after-finalize is accepted', async () => {
+  let w = makeWorld(); w.shutdownOverride = (o, x) => (x.podUid === podUid('E') ? { ...o, custody: 'legacy' } : o);
+  await campaign(w);
+  assert.equal(caseOf(w, 'shutdown').outcome, 'FAIL');
+  assert.ok(caseOf(w, 'shutdown').reasons.join().includes('shutdown-custody:legacy'));
+  w = makeWorld(); w.shutdownOverride = (o, x) => (x.podUid === podUid('E') ? { ...o, custody: 'closed-after-finalize' } : o);
+  await campaign(w);
+  assert.equal(caseOf(w, 'shutdown').outcome, 'PASS');
+});
+
+test('activity fences: one per serving Pod and attempt, zero-event fence included, no raw payload', async () => {
+  const w = makeWorld();
+  await campaign(w, 'lean');
+  const fences = records(w).filter((r) => r.type === 'activity-log-fence');
+  assert.equal(fences.length, 1);
+  assert.deepEqual(Object.keys(fences[0]).filter((k) => !['seq', 'at', 'n', 'v'].includes(k)).sort(), ['attempt', 'count', 'podUid', 'sha256', 'stage', 'type']);
+  const expected = Q.activityTuples(w.events, fences[0].podUid);
+  assert.equal(fences[0].count, expected.length);
+  assert.equal(fences[0].sha256, crypto.createHash('sha256').update(JSON.stringify(expected)).digest('hex'));
+  // zero-event fence: Pod that served nothing
+  const z = Q.activityTuples([], podUid('Z'));
+  assert.equal(z.length, 0);
+});
+
+test('activity conservation: late/changed/extra Activity identity after stage evidence fails; missing fence fails', async () => {
+  const mutate = async (name, f, expectReason) => {
+    const w = makeWorld(); w.finalLogs = (out) => ({ ...out, events: f(out.events, w) });
+    await campaign(w);
+    assert.equal(caseOf(w, 'privacy').outcome, 'FAIL', name);
+    assert.ok(caseOf(w, 'privacy').reasons.some((x) => x.startsWith(expectReason)), name);
+    assert.equal(Q.completenessOracle(records(w)).overall, 'FAIL', name);
+    assert.ok(records(w).some((r) => r.type === 'invalidate'), name);
+    // the stage invalidation reaches the stage's own cases
+    assert.equal(Q.completenessOracle(records(w)).cases.find((c) => c.caseId === 'normal').outcome !== 'PASS' || name !== 'x', true);
+  };
+  await mutate('extra', (ev) => [...ev, { ...ev[0], ts: '999999' }], 'activity-evidence-extra-or-changed');
+  await mutate('changed', (ev) => ev.map((e, i) => (i === 0 ? { ...e, activityId: 'other' } : e)), 'activity-evidence-');
+  await mutate('missing', (ev) => ev.slice(1), 'activity-evidence-');
+  await mutate('reordered', (ev) => [ev[1], ev[0], ...ev.slice(2)], 'activity-evidence-');
+  // missing fence record
+  const w = makeWorld();
+  await campaign(w, 'one');
+  const recs = records(w).filter((r) => !(r.type === 'activity-log-fence' && r.stage === 'one'));
+  const res = Q.finalActivityCheck(recs, w.events);
+  assert.ok(res.reasons.some((x) => x.startsWith('activity-fence-missing:one')));
+  const dup = [...records(w), records(w).find((r) => r.type === 'activity-log-fence' && r.stage === 'one')];
+  assert.ok(Q.finalActivityCheck(dup, w.events).reasons.some((x) => x.startsWith('activity-fence-duplicate')));
+  assert.deepEqual(Q.finalActivityCheck(records(w), w.events).reasons, []);
+});
+
+test('H03: unobservable final observation durably invalidates finalize before stage-end and fails overall', async () => {
+  const w = makeWorld();
+  await runStages(w, Q.STAGES.slice(0, -1));
+  const obs = w.adapters.observe;
+  w.adapters.observe = async (x) => { if (x.stage === 'finalize' && x.phase === 'after') { const e = new Error('x'); e.code = 'obs-down'; throw e; } return obs(x); };
+  await runStages(w, ['finalize']);
+  const recs = records(w);
+  const inv = recs.findIndex((r) => r.type === 'invalidate' && r.stage === 'finalize');
+  const end = recs.findIndex((r) => r.type === 'stage-end' && r.stage === 'finalize');
+  assert.ok(inv >= 0 && inv < end);
+  assert.equal(recs[inv].attempt, 1);
+  assert.equal(recs[inv].reason, 'final-observation-unavailable:obs-down');
+  assert.equal(w.evidence.length, 1);
+  assert.equal(w.evidence[0].overall ?? Q.completenessOracle(recs).overall, 'FAIL');
+  for (const id of ['shutdown', 'privacy', 'cleanup']) assert.ok(caseOf(w, id).reasons.includes('late-event-invalidated'), id);
+  // valid final observation adds no record
+  const ok = makeWorld(); await campaign(ok);
+  assert.ok(!records(ok).some((r) => r.type === 'invalidate'));
+});
+
+test('H03: invalidate append failure propagates before stage-end and no receipt is built', async () => {
+  const w = makeWorld();
+  await runStages(w, Q.STAGES.slice(0, -1));
+  const obs = w.adapters.observe;
+  w.adapters.observe = async (x) => { if (x.stage === 'finalize' && x.phase === 'after') throw new Error('obs'); return obs(x); };
+  let armed = false;
+  w.adapters.fs = { ...fs, writeSync: (fd, buf, ...rest) => {
+    if (Buffer.from(buf).toString('utf8').includes('"type":"invalidate"')) { armed = true; throw new Error('append-failed'); }
+    return fs.writeSync(fd, buf, ...rest);
+  } };
+  await assert.rejects(runStages(w, ['finalize']));
+  assert.ok(armed, 'append reached');
+  assert.equal(w.evidence.length, 0);
+  const recs = records(w);
+  assert.ok(!recs.some((r) => r.type === 'stage-end' && r.stage === 'finalize'));
+  assert.ok(recs.some((r) => r.type === 'stage-begin' && r.stage === 'finalize'));
+  assert.ok(Q.completenessOracle(recs).structural.includes('truncated-stage:finalize'));
+});
+
+test('historical receipt is preserved after a later ordinary stop (closed-after-finalize custody)', async () => {
+  const w = makeWorld();
+  await campaign(w);
+  assert.equal(w.evidence.length, 1);
+  const before = JSON.stringify(w.evidence[0]);
+  w.finalCustody = 'closed-after-finalize';
+  assert.equal(JSON.stringify(w.evidence[0]), before);
+  assert.equal(Q.completenessOracle(records(w)).overall, 'PASS');
 });

@@ -305,6 +305,7 @@ export function evaluateShutdown(obs) {
   const reasons = [];
   if (!isRec(obs)) return { ok: false, reasons: ['shutdown-missing'] };
   const ns = (v) => (typeof v === 'string' && NS.test(v) ? BigInt(v) : null);
+  if (obs.custody !== 'running' && obs.custody !== 'closed-after-finalize') reasons.push(`shutdown-custody:${String(obs.custody)}`);
   const sigterm = ns(obs.sigtermTs);
   const drop = ns(obs.readyDropTs);
   if (sigterm === null) reasons.push('sigterm-unobserved');
@@ -807,6 +808,10 @@ export async function runStage({ args, adapters: a }) {
     appendRecords(path, fsx, [{ type: 'window-exhausted', stage, attempt, at: at() }]);
     evidence = { ok: false, reasons: [...new Set([...evidence.reasons, 'window-exhausted'])] };
   }
+  if (stage === 'finalize' && evidence.ok !== true) {
+    // A final observation that could not be taken is never a clean finalize: durable invalidation before stage-end.
+    appendRecords(path, fsx, [{ type: 'invalidate', stage, attempt, reason: `final-observation-unavailable:${after.unobserved === true ? after.reason ?? 'error' : evidence.reasons.join('+')}` }]);
+  }
   const stageEnd = {
     type: 'stage-end', stage, runId, at: at(), attempt, fence: after, evidence, halt: halted !== null || !evidence.ok,
     cases: STAGE_CASES[stage],
@@ -838,7 +843,7 @@ async function recordPriorShutdowns(ctx) {
     let code = null;
     try { obs = await ctx.timed(60_000, (ms) => a.shutdown.collect({ podUid: uid, generation: was.get(uid).generation, budgetMs: ms })); } catch (e) { code = e?.code ?? 'error'; if (code === 'window-exhausted') ctx.exhausted = true; }
     const ev = code ? { ok: false, reasons: [code] } : evaluateShutdown(obs);
-    rows.push({ type: 'shutdown-observed', stage, podUid: uid, ok: ev.ok, reasons: ev.reasons, summary: obs ? { exitCode: obs.exitCode, appDurationMs: obs.appDurationMs, terminationMs: obs.terminationMs } : null });
+    rows.push({ type: 'shutdown-observed', stage, podUid: uid, ok: ev.ok, reasons: ev.reasons, summary: obs ? { custody: obs.custody ?? null, exitCode: obs.exitCode, appDurationMs: obs.appDurationMs, terminationMs: obs.terminationMs } : null });
   }
   if (rows.length > 0) appendRecords(path, fsx, rows);
 }
@@ -853,6 +858,51 @@ async function collectSettled(ctx, pods) {
   const second = await ctx.timed(60_000, (ms) => a.logs.collect({ podUids: uids, budgetMs: ms }));
   const late = second.events.length !== first.events.length || sha256(second.rawText) !== sha256(first.rawText);
   return { events: second.events, rawText: second.rawText, late };
+}
+
+/** Ordered Activity identity tuples of one serving Pod, projected exactly as verifyIntents selects model events. */
+export function activityTuples(events, uid) {
+  return events.filter((e) => typeof e?.event === 'string' && e.event.startsWith('model.') && e.podUid === uid)
+    .map((e) => [e.event, e.podUid, e.generation, e.ts, e.workflowId, e.runId, e.activityId, e.attempt]);
+}
+const tupleDigest = (tuples) => sha256(JSON.stringify(tuples));
+function activityFence(stage, attempt, uid, events) {
+  const t = activityTuples(events, uid);
+  return { type: 'activity-log-fence', stage, attempt, podUid: uid, count: t.length, sha256: tupleDigest(t) };
+}
+
+/**
+ * Compare every admitted attempt's persisted Activity fence with the complete terminal retained stream. Returns the
+ * reasons and the stage attempts to invalidate. Fences of earlier stages for the same Pod must be exact prefixes.
+ */
+export function finalActivityCheck(recs, terminalEvents) {
+  const reasons = [];
+  const invalidate = [];
+  const latest = new Map();
+  for (const r of recs.filter((x) => x.type === 'stage-begin')) latest.set(r.stage, Math.max(latest.get(r.stage) ?? 0, r.attempt ?? 1));
+  for (const [stage, attempt] of latest) {
+    if (['initial', 'replay', 'finalize'].includes(stage)) continue;
+    const begin = [...recs].reverse().find((r) => r.type === 'stage-begin' && r.stage === stage && (r.attempt ?? 1) === attempt);
+    for (const p of begin?.fence?.pods ?? []) {
+      const fences = recs.filter((r) => r.type === 'activity-log-fence' && r.stage === stage && (r.attempt ?? 1) === attempt && r.podUid === p.uid);
+      const bad = (why) => { reasons.push(`${why}:${stage}:${p.uid}`); invalidate.push({ stage, attempt, reason: `${why}:${p.uid}` }); };
+      if (fences.length !== 1) { bad(fences.length === 0 ? 'activity-fence-missing' : 'activity-fence-duplicate'); continue; }
+      const term = activityTuples(terminalEvents, p.uid);
+      const f = fences[0];
+      if (!Number.isSafeInteger(f.count) || f.count > term.length || tupleDigest(term.slice(0, f.count)) !== f.sha256) bad('activity-evidence-changed');
+    }
+  }
+  // The latest fence of each Pod must cover the complete terminal stream (no extra Activity evidence after it).
+  const lastFence = new Map();
+  for (const r of recs.filter((x) => x.type === 'activity-log-fence')) lastFence.set(r.podUid, r);
+  for (const [uid, f] of lastFence) {
+    const term = activityTuples(terminalEvents, uid);
+    if (term.length !== f.count || tupleDigest(term) !== f.sha256) {
+      reasons.push(`activity-evidence-extra-or-changed:${uid}`);
+      if (!invalidate.some((i) => i.stage === f.stage && i.attempt === f.attempt)) invalidate.push({ stage: f.stage, attempt: f.attempt ?? 1, reason: `activity-evidence-extra-or-changed:${uid}` });
+    }
+  }
+  return { reasons: [...new Set(reasons)], invalidate };
 }
 
 async function stageEvidence(ctx) {
@@ -882,7 +932,8 @@ async function stageEvidence(ctx) {
   const canaries = recs.filter((r) => r.type === 'case-intent' || r.type === 'canary').map((r) => r.canary).filter(Boolean);
   // No canary exists yet for a pod that served nothing: the scan is then vacuous, but the pod is still recorded as scanned.
   const priv = intents.length === 0 && canaries.length === 0 ? { ok: true, hits: 0, reasons: [] } : evaluatePrivacy(rawText, canaries);
-  appendRecords(path, fsx, [{ type: 'privacy-scan', stage, podUids: allPods.map((p) => p.uid), bytes: rawText.length, hits: priv.hits, ok: priv.ok },
+  appendRecords(path, fsx, [...allPods.map((p) => activityFence(stage, ctx.attempt, p.uid, events)),
+    { type: 'privacy-scan', stage, podUids: allPods.map((p) => p.uid), bytes: rawText.length, hits: priv.hits, ok: priv.ok },
     { type: 'activity-concurrency', stage, max: c.max, ok: c.ok }]);
   if (!priv.ok) reasons.push(...priv.reasons);
   // Final high-water, OOM, restart and CPU-throttle counters, read while the identified pods still exist
@@ -1171,12 +1222,37 @@ const CASES = {
   async privacy(ctx) {
     const recs = ctx.recs();
     const served = new Set(recs.filter((r) => r.type === 'stage-begin').flatMap((r) => (r.fence.pods ?? []).map((p) => p.uid)));
-    const scans = recs.filter((r) => r.type === 'privacy-scan');
     const reasons = [];
     if (!recs.some((r) => r.canary)) reasons.push('canaries-missing');
+    // Final full coverage: every journaled served Pod stream (including one that served nothing), complete and retained.
+    const canaries = recs.filter((r) => r.type === 'case-intent' || r.type === 'canary').map((r) => r.canary).filter(Boolean);
+    const uids = [...served];
+    let final = null;
+    try { final = await ctx.timed(60_000, (ms) => ctx.a.logs.collect({ podUids: uids, budgetMs: ms, retainedOnly: true })); } catch (e) {
+      if (e?.code === 'window-exhausted') ctx.exhausted = true;
+      reasons.push(`final-retained-unavailable:${e?.code ?? e?.id ?? 'error'}`);
+    }
+    if (final) {
+      const per = Array.isArray(final.perUid) ? final.perUid : [];
+      const texts = [];
+      for (const uid of uids) {
+        const row = per.filter((x) => x?.uid === uid);
+        if (row.length !== 1 || typeof row[0].text !== 'string') { reasons.push(`final-stream-missing:${uid}`); continue; }
+        if (row[0].custody !== 'running') reasons.push(`final-custody:${String(row[0].custody)}:${uid}`);
+        texts.push(row[0].text);
+      }
+      const raw = texts.join('\n');
+      const priv = evaluatePrivacy(raw, canaries);
+      appendRecords(ctx.path, ctx.fsx, [{ type: 'privacy-scan', stage: ctx.stage, final: true, podUids: uids, bytes: raw.length, hits: priv.hits, ok: priv.ok && texts.length === uids.length }]);
+      if (!priv.ok) reasons.push(...priv.reasons);
+      const act = finalActivityCheck(recs, final.events ?? []);
+      reasons.push(...act.reasons);
+      if (act.invalidate.length > 0) appendRecords(ctx.path, ctx.fsx, act.invalidate.map((i) => ({ type: 'invalidate', ...i })));
+    }
+    const scans = ctx.recs().filter((r) => r.type === 'privacy-scan');
     for (const uid of served) if (!scans.some((s) => s.podUids.includes(uid))) reasons.push(`pod-not-scanned:${uid}`);
-    for (const s of scans) if (s.ok !== true) reasons.push(`canary-in-logs:${s.stage}`);
-    return decide('privacy', reasons, { scans: scans.length }, false);
+    for (const s of scans) if (s.ok !== true) reasons.push(`canary-in-logs:${s.stage}${s.final ? ':final' : ''}`);
+    return decide('privacy', [...new Set(reasons)], { scans: scans.length }, false);
   },
   async cleanup(ctx) {
     const o = ctx.before;

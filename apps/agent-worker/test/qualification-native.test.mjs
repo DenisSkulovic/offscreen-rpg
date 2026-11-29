@@ -522,7 +522,8 @@ test('shutdown evidence comes from the retained watcher and exact process genera
   logs();
   const obs = await a.shutdown.collect({ podUid: POD, generation: GEN });
   assert.deepEqual(obs, { custody: 'legacy', sigtermBasis: 'application-draining-event', sigtermTs: '3000000000', readyDropTs: '3000000000', statusReadinessDropped: true, drainingObserved: true, stoppedObserved: true, appDurationMs: 4000, terminationMs: 5000, exitCode: 0, forcedKill: false, oomKilled: false });
-  assert.deepEqual(Q.evaluateShutdown(obs), { ok: true, reasons: [] });
+  assert.deepEqual(Q.evaluateShutdown(obs), { ok: false, reasons: ['shutdown-custody:legacy'] }, 'legacy custody is never a fresh candidate PASS');
+  assert.deepEqual(Q.evaluateShutdown({ ...obs, custody: 'running' }), { ok: true, reasons: [] });
   // wrong process generation: events are not attributed
   logs('other-gen');
   const wrong = await a.shutdown.collect({ podUid: POD, generation: GEN });
