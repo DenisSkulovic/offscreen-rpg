@@ -22,6 +22,7 @@ Existing classifications below are historical starting points, not fresh disposi
 
 | Item | Status |
 | --- | --- |
+| [Next.js Foundation](open/nextjs-foundation/README.md) | OPEN, E1 exploration initiated 2026-11-29; owner + designer. Baseline `908d10d03255673bcbbf6dae6f868db8db060f10`. Next decision: host and ingress/runtime binding after source closure and installed-pin probe; review 2026-11-29. No promotion or implementation commission. |
 | [Technical knowledge refoundation E4](open/technical-knowledge-refoundation/README.md) | OPEN, owner-selected 2026-11-29; candidate editorial design at baseline `191028caebb021807ebcbdc05e802df94fcc2070`. Next: independent review and owner ratification; no promotion or implementation commission. |
 | [Agent engineering harness](open/agent-engineering-harness/README.md) | OPEN, E1 exploration initiated 2026-11-29. Owner + designer; inventory baseline `de6417da7a035f06bd18c9da35e368b1e84567a1`. Next decision: select operating architecture and ownership boundaries after semantic and loading-route audit; review 2026-11-29. No promotion or implementation commission. |
 | [API Foundation](open/api-foundation/README.md) | E1 open investigation; [architecture candidate](open/api-foundation/ARCHITECTURE.md) proposes isolated operator-only Nest composition and exact HTTP/Temporal contract. Next review 2026-11-29: installed-pin evidence and joined Worker/deployment custody map before defense. No architecture acceptance, implementation or live commission. |
