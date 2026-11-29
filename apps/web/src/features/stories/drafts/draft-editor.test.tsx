@@ -1,3 +1,4 @@
+import { Component, type ReactNode } from 'react';
 import { http, HttpResponse, delay } from 'msw';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -6,6 +7,7 @@ import {
   afterAll,
   afterEach,
   beforeAll,
+  beforeEach,
   describe,
   expect,
   it,
@@ -14,7 +16,12 @@ import {
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { createBrowserQueryClient } from '@/src/shared/api/query-client';
+import { OwnerFenceContext } from '@/src/shared/api/web-owner';
+import {
+  WEB_V1_OWNER_HEADER,
+  WEB_V1_PROTOCOL_HEADER,
+} from '@/src/shared/api/web-transport';
+import { deferred, makeBoundOwner } from '@/src/test/web-owner-fixture';
 import { queryKeys } from '@/src/shared/api/query-keys';
 import { fixtureDraftId, makeDraft } from '@/src/test/draft-fixtures';
 import { DraftEditor } from './draft-editor';
@@ -42,8 +49,26 @@ vi.mock('./storyteller-select', () => ({
 
 const server = setupServer();
 
+// Explicit owner per test (capture-first); QueryClient is fence-associated.
+let owner = makeBoundOwner();
+
+/** Marked, owner-tagged guarded response (never a blanket fetch wrapper). */
+function marked(body: unknown, init: { status?: number } = {}) {
+  return HttpResponse.json(body, {
+    ...init,
+    headers: {
+      [WEB_V1_PROTOCOL_HEADER]: '1',
+      [WEB_V1_OWNER_HEADER]: owner.capture.ref.tag,
+    },
+  });
+}
+
 beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' });
+});
+
+beforeEach(() => {
+  owner = makeBoundOwner();
 });
 
 afterEach(() => {
@@ -54,12 +79,25 @@ afterAll(() => {
   server.close();
 });
 
+/** The keyed provider remounts on owner end in production; here contain the render throw. */
+class OwnerEndBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
 function renderEditor(draft = makeDraft(), viewerId = 'viewer-draft') {
-  const queryClient = createBrowserQueryClient();
+  const { queryClient } = owner;
   queryClient.setQueryData(queryKeys.draft(viewerId, draft.id), draft);
   return {
     queryClient,
     ...render(
+      <OwnerFenceContext.Provider value={owner.fence}>
+      <OwnerEndBoundary>
       <QueryClientProvider client={queryClient}>
         <DraftEditor
           viewerId={viewerId}
@@ -67,7 +105,9 @@ function renderEditor(draft = makeDraft(), viewerId = 'viewer-draft') {
           initial={draft}
           preparedStarts={[]}
         />
-      </QueryClientProvider>,
+      </QueryClientProvider>
+      </OwnerEndBoundary>
+      </OwnerFenceContext.Provider>,
     ),
   };
 }
@@ -82,10 +122,10 @@ describe('DraftEditor RHF lifecycle', () => {
     });
     let putBody: unknown;
     server.use(
-      http.put(`/api/drafts/${fixtureDraftId}`, async ({ request }) => {
+      http.put(`/api/web/v1/drafts/${fixtureDraftId}`, async ({ request }) => {
         putBody = await request.json();
         await delay(20);
-        return HttpResponse.json(saved);
+        return marked(saved);
       }),
     );
 
@@ -128,11 +168,11 @@ describe('DraftEditor RHF lifecycle', () => {
       title: 'Server title',
     });
     server.use(
-      http.put(`/api/drafts/${fixtureDraftId}`, () =>
-        HttpResponse.json({ error: 'conflict' }, { status: 409 }),
+      http.put(`/api/web/v1/drafts/${fixtureDraftId}`, () =>
+        marked({ error: 'conflict' }, { status: 409 }),
       ),
-      http.get(`/api/drafts/${fixtureDraftId}`, () =>
-        HttpResponse.json(serverDraft),
+      http.get(`/api/web/v1/drafts/${fixtureDraftId}`, () =>
+        marked(serverDraft),
       ),
     );
 
@@ -175,9 +215,9 @@ describe('DraftEditor RHF lifecycle', () => {
       release = resolve;
     });
     server.use(
-      http.put(`/api/drafts/${fixtureDraftId}`, async () => {
+      http.put(`/api/web/v1/drafts/${fixtureDraftId}`, async () => {
         await gate;
-        return HttpResponse.json(
+        return marked(
           makeDraft({ revision: 2, premise: 'Frozen save premise.' }),
         );
       }),
@@ -229,7 +269,9 @@ describe('DraftEditor RHF lifecycle', () => {
       title: 'Local title',
     });
     server.use(
-      http.put(`/api/drafts/${fixtureDraftId}`, () => HttpResponse.error()),
+      http.put(`/api/web/v1/drafts/${fixtureDraftId}`, () =>
+        marked({ error: 'unknown' }, { status: 500 }),
+      ),
     );
 
     renderEditor(initial);
@@ -294,11 +336,11 @@ describe('DraftEditor RHF lifecycle', () => {
     const user = userEvent.setup();
     let writes = 0;
     server.use(
-      http.post(/.*/, () => {
+      http.post(/\/api\/web\/v1\/.*/, () => {
         writes += 1;
         return new HttpResponse(null, { status: 500 });
       }),
-      http.put(/.*/, () => {
+      http.put(/\/api\/web\/v1\/.*/, () => {
         writes += 1;
         return new HttpResponse(null, { status: 500 });
       }),
@@ -333,5 +375,45 @@ describe('DraftEditor RHF lifecycle', () => {
     expect(css).toMatch(/\.creation-actions\s*\{[^}]*flex-wrap:\s*wrap/s);
     expect(css).not.toMatch(/^button\s*,/m);
     expect(css).not.toMatch(/\.chamber\b/);
+  });
+
+  it('stale draft-save success after owner end is not accepted into the cache (negative)', async () => {
+    const user = userEvent.setup();
+    const initial = makeDraft({ revision: 1, premise: 'Original premise.' });
+    const saved = makeDraft({ revision: 2, premise: 'Edited under old owner.' });
+    const gate = deferred<void>();
+    let puts = 0;
+    server.use(
+      http.put(`/api/web/v1/drafts/${fixtureDraftId}`, async () => {
+        puts += 1;
+        await gate.promise;
+        return marked(saved);
+      }),
+    );
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const { queryClient } = renderEditor(initial);
+    await user.click(screen.getByRole('button', { name: 'Edit setup' }));
+    await user.click(screen.getByRole('button', { name: /Back/i }));
+    const premise = screen.getByLabelText(
+      /World, character and starting circumstances|Your prisoner/i,
+    );
+    await user.clear(premise);
+    await user.type(premise, 'Edited under old owner.');
+    await user.click(
+      screen.getByRole('button', { name: 'Continue to Storyteller' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Review setup' }));
+    await user.click(screen.getByRole('button', { name: 'Save setup' }));
+    await waitFor(() => expect(puts).toBe(1));
+
+    act(() => owner.fence.retire());
+    gate.resolve();
+    await new Promise((r) => setTimeout(r, 50));
+
+    expect(queryClient.getQueryData(queryKeys.draft('viewer-draft', fixtureDraftId))).toEqual(
+      initial,
+    );
+    expect(puts).toBe(1);
   });
 });

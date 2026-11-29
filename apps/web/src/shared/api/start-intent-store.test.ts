@@ -6,6 +6,7 @@ import {
   saveStartEnvelope,
   type FrozenStartEnvelope,
 } from './start-intent-store';
+import { makeBoundOwner } from '@/src/test/web-owner-fixture';
 import { fixtureDraftId } from '@/src/test/draft-fixtures';
 import {
   fixtureCandidateId,
@@ -35,25 +36,28 @@ function envelope(
   };
 }
 
+const { capture, fence } = makeBoundOwner();
+
 afterEach(() => {
-  clearStartEnvelope(viewerId, fixtureStartStoryId);
+  sessionStorage.clear();
 });
 
 describe('start intent session store', () => {
   it('round-trips a frozen Start envelope for the same viewer/story', () => {
     const saved = envelope();
-    saveStartEnvelope(saved);
-    expect(loadStartEnvelope(viewerId, fixtureStartStoryId)).toEqual(saved);
+    saveStartEnvelope(capture, saved);
+    expect(loadStartEnvelope(capture, viewerId, fixtureStartStoryId)).toEqual(saved);
   });
 
   it('rejects expired, cross-viewer and corrupt captures (negative)', () => {
     saveStartEnvelope(
+      capture,
       envelope({ createdAt: Date.now() - 25 * 60 * 60 * 1000 }),
     );
-    expect(loadStartEnvelope(viewerId, fixtureStartStoryId)).toBeNull();
+    expect(loadStartEnvelope(capture, viewerId, fixtureStartStoryId)).toBeNull();
 
-    saveStartEnvelope(envelope({ viewerId: 'other-viewer' }));
-    expect(loadStartEnvelope(viewerId, fixtureStartStoryId)).toBeNull();
+    saveStartEnvelope(capture, envelope({ viewerId: 'other-viewer' }));
+    expect(loadStartEnvelope(capture, viewerId, fixtureStartStoryId)).toBeNull();
 
     expect(
       parseStartEnvelope({
@@ -63,5 +67,31 @@ describe('start intent session store', () => {
         // missing required fields
       }),
     ).toBeNull();
+  });
+
+  it('exact compare-remove leaves a mismatched entry and removes an identical one', () => {
+    const stored = envelope({ expectedDraftRevision: 2 });
+    saveStartEnvelope(capture, stored);
+    const stale = envelope({ expectedDraftRevision: 1, createdAt: stored.createdAt });
+    expect(clearStartEnvelope(capture, stale)).toBe(false);
+    expect(loadStartEnvelope(capture, viewerId, fixtureStartStoryId)).toEqual(stored);
+    expect(clearStartEnvelope(capture, { ...stored })).toBe(true);
+    expect(loadStartEnvelope(capture, viewerId, fixtureStartStoryId)).toBeNull();
+  });
+
+  it('stored envelope carries no owner tag and a stale capture cannot touch storage (negative)', () => {
+    saveStartEnvelope(capture, envelope());
+    const raw = JSON.stringify(Object.entries(sessionStorage));
+    expect(raw).not.toMatch(/v1\.player|v1\.staff/);
+    const second = makeBoundOwner();
+    second.fence.retire();
+    const ended = second.capture;
+    expect(() => saveStartEnvelope(ended, envelope({ expectedDraftRevision: 9 }))).toThrow();
+    expect(() => loadStartEnvelope(ended, viewerId, fixtureStartStoryId)).toThrow();
+    expect(() => clearStartEnvelope(ended, envelope())).toThrow();
+    expect(loadStartEnvelope(capture, viewerId, fixtureStartStoryId)).toEqual(
+      expect.objectContaining({ expectedDraftRevision: 1 }),
+    );
+    void fence;
   });
 });
