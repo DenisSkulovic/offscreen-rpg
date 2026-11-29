@@ -1,6 +1,6 @@
 # Changes | active catalog
 
-**Developer Environment Reliability E1:** [DER-E1-01–04](open/developer-environment-reliability/README.md); 01 session custody, 02 artifact identity and 04 image factory Done at source scope (archived, joined to the implementation branch); 03 per group register. Worker native qualification remains deferred; physical context isolation planner-held. No commission, live mutation or queue change.
+**Developer Environment Reliability E1:** [DER-E1-01–04](open/developer-environment-reliability/README.md); 01 session custody, 02 artifact identity, 03 native evidence and 04 image factory Done at source scope (archived, joined to the implementation branch); joint native acceptance pending owner authorization. Worker native qualification remains deferred; physical context isolation planner-held. No commission, live mutation or queue change.
 
 **Next.js Foundation E1:** [NEXT-E1 construction and qualification batch](open/nextjs-foundation/README.md); owner-ratified, independently DEFENDED at `20e2d731ad6f34e885cb6983af3d047a672db576`; Proposed, independent readiness pending; see named planner gates. No commission, live mutation or queue change.
 
