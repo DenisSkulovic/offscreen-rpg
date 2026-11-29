@@ -1,6 +1,6 @@
 # API-E1-05 | Finite RPC permits, deadlines and readiness state
 
-**Status:** READY; [independent pass 03](../committee/readiness-03.md) at `91c269948179acb7f0932783bd9ca1c4741ff10b`. Not commissioned. **Baseline:** `579aa750333be3df2b7ca23b5c1328962d74a27a` (`main`). **Authority:** owner ratification `52fafa61558bc6b85077da0c174498f07ce59ace`, [DEFENDED pass 02](../../../../designs/open/api-foundation/committee/pass-02.md). **Target:** `implementation/api-foundation`, only create on explicit commission; own `change/api-e1-05-operation-custody` linked worktree. [Group register](../README.md).
+**Status:** IMPLEMENTED; source gate passed on implementation/api-foundation. Consolidated proof owned by API-E1-08. **Baseline:** `579aa750333be3df2b7ca23b5c1328962d74a27a` (`main`). **Authority:** owner ratification `52fafa61558bc6b85077da0c174498f07ce59ace`, [DEFENDED pass 02](../../../../open/api-foundation/../../../designs/open/api-foundation/committee/pass-02.md). **Target:** `implementation/api-foundation`, only create on explicit commission; own `change/api-e1-05-operation-custody` linked worktree. [Group register](../../../../open/api-foundation/README.md).
 
 **Outcome:** Process-scoped actual-promise tracking and bounded admission independent of Nest and native service.
 

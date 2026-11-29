@@ -1,6 +1,6 @@
 # API-E1-05 | assigned proof boundary
 
-**Standing:** NOT RUN; no implementation or live commission.
+**Standing:** Source gate PASS; 20 offline fixtures passed against a scratch tsc transpile of the three foundation files only. Real apps/api build + committed test execution NOT RUN (owned by 08).
 
 Source gate; 08 runs actual fixture and installed local gRPC cancellation/receive/attempt tests. 07 owns lifecycle integration, 18 live resource proof.
 
