@@ -20,6 +20,7 @@ import {
   openRunJournal,
   readRunJournal,
   runBurstSession,
+  runHistorySession,
   runMalformedSession,
 } from '../src/application/dev-agent-proof-session.mjs';
 
@@ -594,4 +595,43 @@ test('malformed session: intent first, ack durable before confirm, typed denied 
     assert.equal(r.unknown[0].durableAck, false);
   } finally { fail.cleanup(); }
   assert.throws(() => runMalformedSession({ journal: {}, runId: MAL_RUN, caseId: 'rm-rf', missionId: MAL_ID, slot: {} }), (e) => e.id === 'malformed-case-refused');
+});
+
+// ---- exact-run history retrieval seam (read-only, no ack/confirm) ------------
+
+const HIST = JSON.stringify({ events: [{ eventId: '1', eventType: 'EVENT_TYPE_WORKFLOW_EXECUTION_STARTED' }, { eventId: '2', eventType: 'EVENT_TYPE_WORKFLOW_EXECUTION_COMPLETED' }] });
+const historyRun = (f, extra = {}) => runHistorySession({
+  journal: f.journal, runId: MAL_RUN, missionId: MAL_ID, temporalRunId: MAL_RUN, slot: { registryRoot: f.root, slotId: 'dev-1', image: IMAGE_ID }, deps: f.deps, ...extra,
+});
+const histScript = (result = {}) => (ctx, frame) => {
+  if (frame.kind === 'history-begin') {
+    ctx.emit(`${JSON.stringify({ v: 1, runId: MAL_RUN, kind: 'history-result', missionId: MAL_ID, temporalRunId: MAL_RUN, historyEvents: 2, historyJson: HIST, ...result })}\n${JSON.stringify({ v: 1, runId: MAL_RUN, kind: 'end' })}\n`);
+    setTimeout(() => ctx.close(0), 20);
+  }
+};
+
+test('history session: one history-begin, no confirm, body returned, only the hash is journaled', async () => {
+  const f = fixture({ script: histScript() });
+  try {
+    const r = await historyRun(f);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(r.result.historyJson, HIST);
+    assert.deepEqual(f.sent.map((x) => x.kind), ['history-begin']);
+    assert.ok(idx(f.events, 'fsync:intent') < idx(f.events, 'spawn'));
+    const recs = journalRecords(f);
+    assert.deepEqual(recs.map((x) => x.type), ['intent', 'history-result', 'final']);
+    assert.equal(JSON.stringify(recs).includes('EVENT_TYPE_WORKFLOW_EXECUTION_STARTED'), false);
+    assert.equal(f.releases, 1);
+  } finally { f.cleanup(); }
+  const cases = [
+    { name: 'foreign run', result: { temporalRunId: TEMPORAL[0] } },
+    { name: 'event count mismatch', result: { historyEvents: 3 } },
+    { name: 'not json', result: { historyJson: 'not json' } },
+    { name: 'no events', result: { historyJson: '{"events":[]}', historyEvents: 1 } },
+  ];
+  for (const c of cases) {
+    const g = fixture({ script: histScript(c.result) });
+    try { assert.equal((await historyRun(g)).ok, false, c.name); } finally { g.cleanup(); }
+  }
+  assert.throws(() => runHistorySession({ journal: {}, runId: MAL_RUN, missionId: 'x', temporalRunId: MAL_RUN, slot: {} }), (e) => e.id === 'history-ids-invalid');
 });

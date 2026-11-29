@@ -54,6 +54,8 @@ export const MAX_CONCURRENT_ACTIVITIES = 2;
 export const SHUTDOWN_APP_MS = 35_000;
 export const SHUTDOWN_GRACE_MS = 45_000;
 export const REPLAY_BOUND_MS = 60_000;
+export const WINDOW_MS = 20 * 60_000;
+export const MAX_WINDOW_EXTENSION_MINUTES = 20;
 export const SEQUENTIAL_COUNT = 30;
 export const BURST_COUNT = 5;
 export const AGENT_CONTEXT = 'kind-offscreen-dev';
@@ -74,7 +76,7 @@ const isRec = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 // ------------------------------------------------------------------ arguments
 
 const ARG_FLAGS = ['instance', 'run-id', 'stage', 'authorize-live'];
-const OPTIONAL_FLAGS = ['owner-permits-fallback'];
+const OPTIONAL_FLAGS = ['owner-permits-fallback', 'owner-extends-window-minutes', 'capacity-two-replicas'];
 
 /** Strict `--flag value` parser. Unknown, duplicate, missing, malformed args refuse. */
 export function parseArgs(argv) {
@@ -97,9 +99,20 @@ export function parseArgs(argv) {
   if (!isCanonicalUuid(got['run-id'])) throw refuse('args-invalid', 'run-id must be a canonical UUID.');
   if (!STAGES.includes(got.stage)) throw refuse('args-invalid', 'stage is not one of the fixed stages.');
   if (Object.hasOwn(got, 'owner-permits-fallback') && got['owner-permits-fallback'] !== 'true') throw refuse('args-invalid');
+  if (Object.hasOwn(got, 'capacity-two-replicas') && (got['capacity-two-replicas'] !== 'not-admitted' || got.stage !== 'two')) {
+    throw refuse('args-invalid', 'capacity-two-replicas accepts only not-admitted and only at stage two.');
+  }
+  let windowExtensionMs = 0;
+  if (Object.hasOwn(got, 'owner-extends-window-minutes')) {
+    const m = got['owner-extends-window-minutes'];
+    if (!/^[1-9][0-9]?$/.test(m) || Number(m) > MAX_WINDOW_EXTENSION_MINUTES) throw refuse('args-invalid', 'Window extension is 1-20 whole minutes.');
+    windowExtensionMs = Number(m) * 60_000;
+  }
   return Object.freeze({
     instance: got.instance, runId: got['run-id'], stage: got.stage,
     ownerPermitsFallback: got['owner-permits-fallback'] === 'true',
+    twoReplicasNotAdmitted: got['capacity-two-replicas'] === 'not-admitted',
+    windowExtensionMs,
   });
 }
 
@@ -122,7 +135,8 @@ function median(values) {
 
 /**
  * Four contiguous 15 s bin medians of working set. Fails when strictly increasing in
- * all four or when final - first >= 16 MiB (bounded diagnostic, not leak freedom).
+ * all four or when the final median exceeds the first by MORE than 16 MiB; equality
+ * alone passes (bounded diagnostic, not leak freedom).
  * Samples: [{ tMs, workingSet }] with tMs relative to the window start.
  */
 export function evaluateTrend(samples) {
@@ -135,14 +149,17 @@ export function evaluateTrend(samples) {
   const medians = bins.map(median);
   const increasing = medians[0] < medians[1] && medians[1] < medians[2] && medians[2] < medians[3];
   if (increasing) return { ok: false, reason: 'trend-strictly-increasing', medians };
-  if (medians[3] - medians[0] >= TREND_DELTA_BYTES) return { ok: false, reason: 'trend-growth-16mib', medians };
+  if (medians[3] - medians[0] > TREND_DELTA_BYTES) return { ok: false, reason: 'trend-growth-16mib', medians };
   return { ok: true, reason: null, medians };
 }
 
 /**
  * Memory predicates for one pod and one phase.
  * capture: { podUid, phase, samples:[{tMs,current,inactiveFile}], peak, memoryMax,
- *   events:{oom,oom_kill}, restartCount, cpu:{nr_throttled}, cgroup:{verified,path} }
+ *   events:{oom,oom_kill}, restartCount, cpu:{nr_throttled,throttled_usec?}, cgroup:{verified,path} }
+ * CPU throttling counters must be captured and are reported in `detail.cpu`; nonzero
+ * throttling alone is not a failure (the accepted PROOF has no CPU predicate), but a
+ * missing counter is.
  * config: { limitBytes, requestBytes, ownerPermitsFallback, sampled, trend }
  */
 export function evaluateMemory(capture, config) {
@@ -166,7 +183,7 @@ export function evaluateMemory(capture, config) {
   if (!Number.isSafeInteger(capture.restartCount)) reasons.push('restart-count-unknown');
   else if (capture.restartCount !== 0) reasons.push('restarts-observed');
   if (!Number.isSafeInteger(capture.cpu?.nr_throttled)) reasons.push('throttle-unknown');
-  else if (capture.cpu.nr_throttled !== 0) reasons.push('cpu-throttled');
+  else detail.cpu = { nr_throttled: capture.cpu.nr_throttled, throttled_usec: Number.isSafeInteger(capture.cpu.throttled_usec) ? capture.cpu.throttled_usec : null };
   if (config.sampled) {
     const samples = Array.isArray(capture.samples) ? capture.samples : [];
     if (samples.length < MIN_IDLE_SAMPLES) reasons.push('samples-insufficient');
@@ -336,12 +353,14 @@ export function evaluateRunResult(result, uuid, payload, exp) {
 }
 
 /** Replay command as an argv ARRAY (never a shell string). Build only; an adapter executes it. */
-export function buildReplayCommand({ imageRef, imageId, memoryBound }) {
+export function buildReplayCommand({ imageRef, imageId, memoryBound, expectBundleSha256 }) {
   if (typeof imageRef !== 'string' || !/^[^\s'"`$;&|<>]+$/.test(imageRef)) throw refuse('replay-image-ref');
   if (!IMAGE_ID.test(String(imageId))) throw refuse('replay-image-id');
   if (typeof memoryBound !== 'string' || !/^[1-9][0-9]*[mg]$/.test(memoryBound)) throw refuse('replay-memory-bound');
+  if (expectBundleSha256 !== undefined && !SHA256.test(String(expectBundleSha256))) throw refuse('replay-bundle-sha');
   return Object.freeze({
-    argv: Object.freeze(['docker', 'run', '--rm', '--network', 'none', '--memory', memoryBound, '--entrypoint', 'node', imageRef, REPLAY_ENTRY]),
+    argv: Object.freeze(['docker', 'run', '--rm', '--network', 'none', '--memory', memoryBound, '--entrypoint', 'node', imageRef, REPLAY_ENTRY,
+      ...(expectBundleSha256 === undefined ? [] : ['--expect-bundle-sha256', expectBundleSha256])]),
     expectImageId: imageId,
     timeoutMs: REPLAY_BOUND_MS,
   });
@@ -370,28 +389,51 @@ export function evaluateReplay(run, history, exp) {
 export const journalDir = (repoRoot, runId) => join(repoRoot, '.offscreen', 'qualification', runId);
 export const journalPath = (repoRoot, runId) => join(journalDir(repoRoot, runId), 'journal.jsonl');
 
-/** Verify the control prefix (stage-begin/stage-end pairs) before accepting `stage`. */
-export function verifyPrefix(records, stage, runId) {
+/**
+ * Verify the control prefix (stage-begin/stage-end pairs) before accepting `stage`.
+ * Returns `{ attempt, repeat }`. Exactly one owner-authorized targeted fallback repeat of
+ * the `lean` stage is allowed, and only after a halted first attempt; it requires
+ * `ownerPermitsFallback` and is journaled as attempt 2. Nothing else repeats or resumes.
+ */
+export function verifyPrefix(records, stage, runId, opts = {}) {
   const idx = STAGES.indexOf(stage);
   const ctl = records.filter((r) => r.type === 'stage-begin' || r.type === 'stage-end');
   if (ctl.some((r) => r.runId !== undefined && r.runId !== runId)) throw refuse('journal-run-mismatch');
   if (idx === 0) {
     if (records.length !== 0) throw refuse('stage-already-recorded', 'initial requires a new journal.');
-    return;
+    return { attempt: 1, repeat: false };
   }
   if (records.length === 0) throw refuse('stage-prefix-missing', 'No verified prior prefix.');
+  const leanBegins = ctl.filter((r) => r.type === 'stage-begin' && r.stage === 'lean');
+  if (stage === 'lean' && leanBegins.length > 0) {
+    // Targeted fallback repeat: only after exactly [initial, lean(halted)], once, with explicit owner permission.
+    const shape = ctl.length === 4 && ctl[0].stage === 'initial' && ctl[1].stage === 'initial' && ctl[2].type === 'stage-begin' &&
+      ctl[2].stage === 'lean' && ctl[3].type === 'stage-end' && ctl[3].stage === 'lean';
+    if (!shape || ctl[3].halt !== true) throw refuse('stage-already-recorded', 'Stage lean is already recorded and is not a halted first attempt.');
+    if (opts.ownerPermitsFallback !== true) throw refuse('fallback-repeat-unauthorized', 'A lean repeat needs explicit owner fallback permission.');
+    return { attempt: 2, repeat: true };
+  }
   if (ctl.some((r) => r.stage === stage)) throw refuse('stage-already-recorded', `Stage ${stage} is already recorded.`);
+  // A halted first lean attempt followed by its single authorized repeat collapses to one lean pair.
+  let eff = ctl;
+  if (leanBegins.length === 2) {
+    const first = ctl.findIndex((r) => r.type === 'stage-begin' && r.stage === 'lean');
+    const pair = ctl.slice(first, first + 2);
+    if (ctl[first + 2]?.repeat !== true || pair[1]?.type !== 'stage-end' || pair[1].halt !== true) throw refuse('stage-out-of-order');
+    eff = [...ctl.slice(0, first), ...ctl.slice(first + 2)];
+  } else if (leanBegins.length > 2) throw refuse('stage-out-of-order', 'At most one fallback repeat.');
   const expected = STAGES.slice(0, idx).flatMap((s) => [['stage-begin', s], ['stage-end', s]]);
-  if (ctl.length < expected.length) {
-    const last = ctl[ctl.length - 1];
+  if (eff.length < expected.length) {
+    const last = eff[eff.length - 1];
     throw refuse(last?.type === 'stage-begin' ? 'stage-uncertain-start' : 'stage-prefix-missing',
       'Prior stage is incomplete; no automatic resume.');
   }
-  if (ctl.length > expected.length) throw refuse('stage-out-of-order');
+  if (eff.length > expected.length) throw refuse('stage-out-of-order');
   expected.forEach(([type, s], i) => {
-    if (ctl[i].type !== type || ctl[i].stage !== s) throw refuse('stage-out-of-order');
+    if (eff[i].type !== type || eff[i].stage !== s) throw refuse('stage-out-of-order');
   });
-  if (ctl.some((r) => r.type === 'stage-end' && r.halt === true)) throw refuse('prior-stage-halted', 'A prior stage failed; stop.');
+  if (eff.some((r) => r.type === 'stage-end' && r.halt === true)) throw refuse('prior-stage-halted', 'A prior stage failed; stop.');
+  return { attempt: 1, repeat: false };
 }
 
 function appendRecords(path, fsx, records) {
@@ -414,16 +456,25 @@ function readRecords(path, fsx) {
 export function completenessOracle(records) {
   const structural = [];
   const byCase = new Map();
+  // Attempts: only the latest attempt of a stage (the single authorized fallback repeat) is judged.
+  // Earlier attempts stay in the journal as retained failure evidence.
+  const latest = new Map();
+  for (const r of records) if (r.type === 'stage-begin') latest.set(r.stage, (latest.get(r.stage) ?? 0) + 1);
+  const stageOfCase = (caseId) => Object.keys(STAGE_CASES).find((st) => STAGE_CASES[st].includes(caseId));
   for (const r of records) {
     if (r.type !== 'case') continue;
     if (!CASE_IDS.includes(r.caseId)) { structural.push(`unknown-case:${r.caseId}`); continue; }
+    if ((r.attempt ?? 1) !== (latest.get(stageOfCase(r.caseId)) ?? 1)) continue;
     const list = byCase.get(r.caseId) ?? [];
     list.push(r);
     byCase.set(r.caseId, list);
   }
   const stageEnd = new Map(records.filter((r) => r.type === 'stage-end').map((r) => [r.stage, r]));
   const begun = records.filter((r) => r.type === 'stage-begin').map((r) => r.stage);
-  for (const s of begun) if (!stageEnd.has(s)) structural.push(`truncated-stage:${s}`);
+  const endCount = new Map();
+  for (const r of records) if (r.type === 'stage-end') endCount.set(r.stage, (endCount.get(r.stage) ?? 0) + 1);
+  for (const [st, n] of latest) if ((endCount.get(st) ?? 0) < n) structural.push(`truncated-stage:${st}`);
+  void begun;
   const stageOf = (caseId) => Object.keys(STAGE_CASES).find((s) => STAGE_CASES[s].includes(caseId));
   const cases = CASE_IDS.map((caseId) => {
     const list = byCase.get(caseId) ?? [];
@@ -440,7 +491,7 @@ export function completenessOracle(records) {
       outcome = 'FAIL';
       reasons.push(...end.evidence.reasons.map((x) => `stage-evidence:${x}`));
     }
-    if (outcome === 'PASS' && records.some((r) => r.type === 'invalidate' && r.stage === stageOf(caseId))) {
+    if (outcome === 'PASS' && records.some((r) => r.type === 'invalidate' && r.stage === stageOf(caseId) && (r.attempt ?? 1) === (latest.get(stageOf(caseId)) ?? 1))) {
       outcome = 'FAIL'; reasons.push('late-event-invalidated');
     }
     return { caseId, outcome, reasons };
@@ -498,10 +549,11 @@ export async function runStage({ args, adapters: a }) {
     closeRunJournal(handle);
   }
   const records0 = readRecords(path, fsx);
-  verifyPrefix(records0, stage, runId);
+  const { attempt, repeat } = verifyPrefix(records0, stage, runId, { ownerPermitsFallback: args.ownerPermitsFallback });
   const exp = await a.expectations();
   const before = await a.observe({ phase: 'before', stage });
   const priorBegin = records0.find((r) => r.type === 'stage-begin');
+  const nowMs = () => (typeof a.clock.nowMs === 'function' ? a.clock.nowMs() : Date.parse(a.clock.nowIso()));
   if (priorBegin) {
     const f = priorBegin.fence;
     if (before.context !== f.context || before.namespace !== f.namespace || before.namespaceUid !== f.namespaceUid ||
@@ -509,12 +561,27 @@ export async function runStage({ args, adapters: a }) {
   }
   if (before.context !== AGENT_CONTEXT || before.namespace !== `offscreen-${instance}`) throw refuse('fence-mismatch', 'Wrong context or namespace.');
   const at = () => a.clock.nowIso();
+  const beginAt = at();
   appendRecords(path, fsx, [{
-    type: 'stage-begin', stage, runId, at: at(), fence: before, ownerPermitsFallback: args.ownerPermitsFallback,
+    type: 'stage-begin', stage, runId, at: beginAt, fence: before, ownerPermitsFallback: args.ownerPermitsFallback,
+    attempt, ...(repeat ? { repeat: true } : {}), ...(args.windowExtensionMs ? { windowExtensionMs: args.windowExtensionMs } : {}),
     ...(idx === 0 ? { sourceSha: exp.sourceSha, imageRef: exp.imageRef, bundleSha256: exp.bundleSha256 } : {}),
   }]);
+  // The 20-minute native specimen window opens when the (latest) lean attempt begins, after the
+  // separately bounded image build, and closes at finalize. An owner extension is journaled.
+  const recsNow = readRecords(path, fsx);
+  const leanBegin = [...recsNow].reverse().find((r) => r.type === 'stage-begin' && r.stage === 'lean');
+  const windowOpenMs = leanBegin ? Date.parse(leanBegin.at) : null;
+  const extensionMs = leanBegin ? recsNow.filter((r) => r.type === 'stage-begin' && Date.parse(r.at) >= windowOpenMs).reduce((n, r) => n + (r.windowExtensionMs ?? 0), 0) : 0;
+  const windowEndMs = windowOpenMs === null ? null : windowOpenMs + WINDOW_MS + extensionMs;
   const ctx = {
     args, a, exp, path, fsx, before, stage, runId, instance,
+    attempt, repeat, windowEndMs, nowMs, priorRecords: records0,
+    /** Refuse a dependent operation that cannot finish inside the remaining specimen window. */
+    guard(needMs = 0) {
+      if (windowEndMs === null) return;
+      if (nowMs() + needMs > windowEndMs) throw refuse('window-exhausted', 'The 20-minute native specimen window cannot cover this operation.');
+    },
     slot: { ...(a.slot ?? {}), image: exp.imageRef },
     recs: () => readRecords(path, fsx),
     pods: before.pods ?? [],
@@ -531,17 +598,17 @@ export async function runStage({ args, adapters: a }) {
     let r;
     if (halted) r = notRun(caseId, `halted-after:${halted}`);
     else {
-      try { r = await CASES[caseId](ctx); } catch (e) { r = fail(caseId, [`typed-error:${e?.code ?? e?.id ?? 'error'}`], {}, false); }
+      try { ctx.guard(); r = await CASES[caseId](ctx); } catch (e) { r = fail(caseId, [`typed-error:${e?.code ?? e?.id ?? 'error'}`], {}, false); }
       if (r.outcome === 'FAIL') halted = caseId;
     }
     out.push(r);
-    appendRecords(path, fsx, [{ type: 'case', stage, ...r }]);
+    appendRecords(path, fsx, [{ type: 'case', stage, attempt, ...r }]);
   }
   // stage-level evidence: collected after physical settlement, joined to every intent
   const evidence = idx > 0 && stage !== 'replay' && stage !== 'finalize' ? await stageEvidence(ctx) : { ok: true, reasons: [] };
   const after = await a.observe({ phase: 'after', stage });
   const stageEnd = {
-    type: 'stage-end', stage, runId, at: at(), fence: after, evidence, halt: halted !== null || !evidence.ok,
+    type: 'stage-end', stage, runId, at: at(), attempt, fence: after, evidence, halt: halted !== null || !evidence.ok,
     cases: STAGE_CASES[stage],
   };
   appendRecords(path, fsx, [stageEnd]);
@@ -556,7 +623,8 @@ export async function runStage({ args, adapters: a }) {
 
 async function recordPriorShutdowns(ctx) {
   const { a, path, fsx, stage } = ctx;
-  const recs = ctx.recs();
+  // The journal as it was BEFORE this stage began (a repeat attempt shares its stage name with the failed one).
+  const recs = ctx.priorRecords;
   const prevEnd = [...recs].reverse().find((r) => r.type === 'stage-end');
   const prevBegin = [...recs].reverse().find((r) => r.type === 'stage-begin' && r.stage === prevEnd?.stage);
   const was = new Map((prevBegin?.fence?.pods ?? []).map((p) => [p.uid, p]));
@@ -587,10 +655,13 @@ async function stageEvidence(ctx) {
   const reasons = [];
   const recs = ctx.recs();
   const intents = intentsOf(recs, stage, ctx);
-  if (intents.length === 0) return { ok: true, reasons: [] };
   const allPods = ctx.pods;
-  const { events, rawText, late } = await collectSettled(ctx, allPods);
-  if (late) { reasons.push('late-event'); appendRecords(path, fsx, [{ type: 'invalidate', stage, reason: 'late-event' }]); }
+  // A pod that served no mission is still scanned for leakage; nothing to verify only when no pod exists.
+  if (intents.length === 0 && allPods.length === 0) return { ok: true, reasons: [] };
+  let settled;
+  try { settled = await collectSettled(ctx, allPods); } catch (e) { return { ok: false, reasons: [`logs-unavailable:${e?.code ?? 'error'}`] }; }
+  const { events, rawText, late } = settled;
+  if (late) { reasons.push('late-event'); appendRecords(path, fsx, [{ type: 'invalidate', stage, attempt: ctx.attempt, reason: 'late-event' }]); }
   const histories = [];
   for (const it of intents) {
     try { histories.push(await a.history.collect({ workflowId: it.workflowId, runId: it.runId })); } catch { reasons.push(`history-unavailable:${it.missionId}`); }
@@ -599,17 +670,29 @@ async function stageEvidence(ctx) {
   reasons.push(...v.reasons);
   const c = activityConcurrency(events);
   reasons.push(...c.reasons);
-  const priv = evaluatePrivacy(rawText, recs.filter((r) => r.type === 'case-intent' || r.type === 'canary').map((r) => r.canary).filter(Boolean));
+  const canaries = recs.filter((r) => r.type === 'case-intent' || r.type === 'canary').map((r) => r.canary).filter(Boolean);
+  // No canary exists yet for a pod that served nothing: the scan is then vacuous, but the pod is still recorded as scanned.
+  const priv = intents.length === 0 && canaries.length === 0 ? { ok: true, hits: 0, reasons: [] } : evaluatePrivacy(rawText, canaries);
   appendRecords(path, fsx, [{ type: 'privacy-scan', stage, podUids: allPods.map((p) => p.uid), bytes: rawText.length, hits: priv.hits, ok: priv.ok },
     { type: 'activity-concurrency', stage, max: c.max, ok: c.ok }]);
   if (!priv.ok) reasons.push(...priv.reasons);
+  // Final high-water, OOM, restart and CPU-throttle counters, read while the identified pods still exist
+  // and after every proof exec of the stage (those execs share the pod cgroup).
+  for (const pod of allPods) {
+    try {
+      const cap = await a.metrics.capture({ podUid: pod.uid, phase: 'final', durationMs: 0 });
+      const res = evaluateMemory(cap, { limitBytes: ctx.before.resources?.limitBytes, requestBytes: ctx.before.resources?.requestBytes, ownerPermitsFallback: ctx.args.ownerPermitsFallback, sampled: false, trend: false });
+      appendRecords(path, fsx, [{ type: 'memory', stage, attempt: ctx.attempt, caseId: 'final-high-water', summary: { ...res.detail, stage, caseId: 'final-high-water', ok: res.ok, durationMs: 0 } }]);
+      reasons.push(...res.reasons.map((r) => `final-high-water:${r}:${pod.uid}`));
+    } catch (e) { reasons.push(`final-high-water-unavailable:${pod.uid}:${e?.code ?? 'error'}`); }
+  }
   return { ok: reasons.length === 0, reasons: [...new Set(reasons)] };
 }
 
 /** Intents of a stage from the journal: client intents + session intents joined to run ids. */
 function intentsOf(recs, stage, ctx) {
   const out = [];
-  for (const r of recs.filter((x) => x.type === 'case-intent' && x.stage === stage && x.kind !== 'duplicate')) {
+  for (const r of recs.filter((x) => x.type === 'case-intent' && x.stage === stage && (x.attempt ?? 1) === ctx.attempt && x.kind !== 'duplicate')) {
     const run = recs.find((x) => x.type === 'case-run' && x.caseId === r.caseId && x.missionId === r.missionId && x.seqKey === r.seqKey);
     if (!run?.temporalRunId) continue;
     out.push({ kind: r.kind, missionId: r.missionId, mission: r.mission, workflowId: ctx.exp.workflowId(r.missionId), runId: run.temporalRunId });
@@ -623,26 +706,28 @@ function newCanary(ctx) { return `canary-${sha256(ctx.a.ids.uuid()).slice(0, 16)
 
 /** Journal the intent BEFORE the client call; journal the run id BEFORE consuming the result. */
 async function submitRecorded(ctx, caseId, seqKey, kind, payload, command = 'submit', uuid = ctx.a.ids.uuid(), recordRun = true) {
+  ctx.guard(0);
   const canary = newCanary(ctx);
   const text = payload ?? `synthetic proof ${caseId} ${canary}`;
   const body = payload ?? text;
   const m = mission(uuid, body);
   appendRecords(ctx.path, ctx.fsx, [{
-    type: 'case-intent', stage: ctx.stage, caseId, seqKey, kind, command, missionId: uuid, mission: m,
+    type: 'case-intent', stage: ctx.stage, attempt: ctx.attempt, caseId, seqKey, kind, command, missionId: uuid, mission: m,
     payloadSha256: sha256(body), payloadBytes: Buffer.byteLength(body, 'utf8'), canary: payload ? undefined : canary,
   }]);
   let result;
   try { result = await ctx.a.client.run({ command, uuid, payload: body }); } catch (e) {
-    appendRecords(ctx.path, ctx.fsx, [{ type: 'case-run', stage: ctx.stage, caseId, seqKey, missionId: uuid, temporalRunId: null, classification: 'transport-error', code: e?.code ?? e?.id ?? 'error' }]);
+    appendRecords(ctx.path, ctx.fsx, [{ type: 'case-run', stage: ctx.stage, attempt: ctx.attempt, caseId, seqKey, missionId: uuid, temporalRunId: null, classification: 'transport-error', code: e?.code ?? e?.id ?? 'error' }]);
     return { uuid, body, result: null, error: e?.code ?? e?.id ?? 'transport-error' };
   }
   if (recordRun) {
-    appendRecords(ctx.path, ctx.fsx, [{ type: 'case-run', stage: ctx.stage, caseId, seqKey, missionId: uuid, temporalRunId: result?.runId ?? null, classification: result?.classification ?? null }]);
+    appendRecords(ctx.path, ctx.fsx, [{ type: 'case-run', stage: ctx.stage, attempt: ctx.attempt, caseId, seqKey, missionId: uuid, temporalRunId: result?.runId ?? null, classification: result?.classification ?? null }]);
   }
   return { uuid, body, result, error: null };
 }
 
 async function memoryPhase(ctx, caseId, phase, { sampled, trend, durationMs }) {
+  ctx.guard(durationMs ?? 0);
   const pods = ctx.pods;
   const reasons = [];
   const details = [];
@@ -682,8 +767,9 @@ async function captureHistory(ctx, r, reasons) {
   try {
     const h = await ctx.a.history.collect({ workflowId: r.result.workflowId, runId: r.result.runId });
     const text = JSON.stringify(h.raw ?? h);
-    const store = Buffer.byteLength(text) <= MAX_STORED_HISTORY_BYTES;
-    appendRecords(ctx.path, ctx.fsx, [{ type: 'history-capture', stage: ctx.stage, missionId: r.uuid, workflowId: r.result.workflowId, runId: r.result.runId, historySha256: sha256(text), historyJson: store ? text : null }]);
+    const bytes = Buffer.byteLength(text);
+    const store = bytes <= MAX_STORED_HISTORY_BYTES;
+    appendRecords(ctx.path, ctx.fsx, [{ oversized: !store, historyBytes: bytes, type: 'history-capture', stage: ctx.stage, attempt: ctx.attempt, missionId: r.uuid, workflowId: r.result.workflowId, runId: r.result.runId, historySha256: sha256(text), historyJson: store ? text : null }]);
   } catch { reasons.push('history-capture-failed'); }
 }
 
@@ -693,6 +779,8 @@ const CASES = {
     const mem = ctx.before.resources;
     const reasons = [...res.reasons];
     if (mem?.limitBytes === LIMIT_BYTES.fallback && !ctx.args.ownerPermitsFallback) reasons.push('fallback-without-owner-permission');
+    // The one authorized repeat exists only to run the fallback profile; a plain retry of lean is not allowed.
+    if (ctx.repeat && mem?.limitBytes !== LIMIT_BYTES.fallback) reasons.push('repeat-requires-fallback-profile');
     return decide('admission', reasons, { pods: ctx.pods.map((p) => p.uid) }, false);
   },
   'lean-cold-1': async (ctx) => {
@@ -702,8 +790,8 @@ const CASES = {
   normal: normalCase('normal', 1),
   async duplicate(ctx) {
     const recs = ctx.recs();
-    const orig = recs.find((r) => r.type === 'case-intent' && r.caseId === 'normal');
-    const run = recs.find((r) => r.type === 'case-run' && r.caseId === 'normal');
+    const orig = recs.find((r) => r.type === 'case-intent' && r.caseId === 'normal' && (r.attempt ?? 1) === ctx.attempt);
+    const run = recs.find((r) => r.type === 'case-run' && r.caseId === 'normal' && (r.attempt ?? 1) === ctx.attempt);
     if (!orig || !run?.temporalRunId) return fail('duplicate', ['original-run-missing'], {}, false);
     const wf = ctx.exp.workflowId(orig.missionId);
     const reasons = [];
@@ -719,21 +807,21 @@ const CASES = {
     if (!isDeepStrictEqual(before, after)) reasons.push('original-history-changed');
     if (after.executions !== 1) reasons.push('additional-native-run');
     for (const seqKey of ['duplicate:resubmit', 'duplicate:reconcile', 'duplicate:changed']) {
-      appendRecords(ctx.path, ctx.fsx, [{ type: 'case-run', stage: ctx.stage, caseId: 'duplicate', seqKey, missionId: orig.missionId, temporalRunId: run.temporalRunId, classification: 'recorded' }]);
+      appendRecords(ctx.path, ctx.fsx, [{ type: 'case-run', stage: ctx.stage, attempt: ctx.attempt, caseId: 'duplicate', seqKey, missionId: orig.missionId, temporalRunId: run.temporalRunId, classification: 'recorded' }]);
     }
     return decide('duplicate', reasons, { original: orig.missionId });
   },
   async malformed(ctx) {
     const missionId = ctx.a.ids.uuid();
     const seqKey = 'malformed:max-steps-2';
-    appendRecords(ctx.path, ctx.fsx, [{ type: 'case-intent', stage: ctx.stage, caseId: 'malformed', seqKey, kind: 'malformed', command: 'malformed', missionId, mission: { caseId: 'max-steps-2' }, canary: null }]);
+    appendRecords(ctx.path, ctx.fsx, [{ type: 'case-intent', stage: ctx.stage, attempt: ctx.attempt, caseId: 'malformed', seqKey, kind: 'malformed', command: 'malformed', missionId, mission: { caseId: 'max-steps-2' }, canary: null }]);
     const run = (ctx.a.sessions?.malformed ?? runMalformedSession);
     const res = await run({
       journal: { path: ctx.path, fs: ctx.fsx }, runId: ctx.runId, caseId: 'max-steps-2', missionId, slot: ctx.slot,
       deps: ctx.a.sessionDeps ?? {}, requirePrefix: (recs) => hasOpenStage(recs, ctx.stage),
     });
     const ack = res?.acks?.[0];
-    appendRecords(ctx.path, ctx.fsx, [{ type: 'case-run', stage: ctx.stage, caseId: 'malformed', seqKey, missionId, temporalRunId: ack?.temporalRunId ?? null, classification: res?.ok ? 'denied' : 'unknown' }]);
+    appendRecords(ctx.path, ctx.fsx, [{ type: 'case-run', stage: ctx.stage, attempt: ctx.attempt, caseId: 'malformed', seqKey, missionId, temporalRunId: ack?.temporalRunId ?? null, classification: res?.ok ? 'denied' : 'unknown' }]);
     const reasons = [];
     if (res?.ok !== true) reasons.push(`session:${res?.reason ?? 'failed'}`);
     if (ack && res?.ok) {
@@ -755,7 +843,7 @@ const CASES = {
   async 'burst-5'(ctx) {
     const missions = Array.from({ length: BURST_COUNT }, () => { const id = ctx.a.ids.uuid(); return mission(id, `synthetic proof burst ${newCanary(ctx)}`); });
     // canaries for the burst are the inputs' tokens; recorded with the session intent
-    appendRecords(ctx.path, ctx.fsx, missions.map((m, i) => ({ type: 'case-intent', stage: ctx.stage, caseId: 'burst-5', seqKey: `burst:${i}`, kind: 'normal', command: 'burst', missionId: m.missionId, mission: m, canary: m.input.split(' ').pop() })));
+    appendRecords(ctx.path, ctx.fsx, missions.map((m, i) => ({ type: 'case-intent', stage: ctx.stage, attempt: ctx.attempt, caseId: 'burst-5', seqKey: `burst:${i}`, kind: 'normal', command: 'burst', missionId: m.missionId, mission: m, canary: m.input.split(' ').pop() })));
     const run = (ctx.a.sessions?.burst ?? runBurstSession);
     const res = await run({
       journal: { path: ctx.path, fs: ctx.fsx }, runId: ctx.runId, missions, slot: ctx.slot,
@@ -763,7 +851,7 @@ const CASES = {
     });
     const reasons = [];
     const acks = res?.acks ?? [];
-    appendRecords(ctx.path, ctx.fsx, missions.map((m, i) => ({ type: 'case-run', stage: ctx.stage, caseId: 'burst-5', seqKey: `burst:${i}`, missionId: m.missionId, temporalRunId: acks.find((x) => x.missionId === m.missionId)?.temporalRunId ?? null, classification: res?.ok ? 'completed' : 'unknown' })));
+    appendRecords(ctx.path, ctx.fsx, missions.map((m, i) => ({ type: 'case-run', stage: ctx.stage, attempt: ctx.attempt, caseId: 'burst-5', seqKey: `burst:${i}`, missionId: m.missionId, temporalRunId: acks.find((x) => x.missionId === m.missionId)?.temporalRunId ?? null, classification: res?.ok ? 'completed' : 'unknown' })));
     if (res?.ok !== true) reasons.push(`session:${res?.reason ?? 'failed'}`);
     if (acks.length !== BURST_COUNT) reasons.push('acks-incomplete');
     if (res?.confirmed?.length !== BURST_COUNT) reasons.push('confirms-incomplete');
@@ -781,23 +869,26 @@ const CASES = {
   },
   async replay(ctx) {
     const recs = ctx.recs();
-    const cap = recs.find((r) => r.type === 'history-capture');
-    if (!cap?.historyJson) return fail('replay', ['history-not-captured'], {}, false);
+    const cap = [...recs].reverse().find((r) => r.type === 'history-capture');
+    if (!cap) return fail('replay', ['history-not-captured'], {}, false);
+    if (cap.oversized === true) return fail('replay', ['history-oversized'], { historyBytes: cap.historyBytes ?? null }, false);
+    if (typeof cap.historyJson !== 'string' || cap.historyJson.length === 0) return fail('replay', ['history-not-captured'], {}, false);
     if (sha256(cap.historyJson) !== cap.historySha256) return fail('replay', ['history-hash-mismatch'], {}, false);
     const reasons = [];
     if ((ctx.before.pods ?? []).length !== 0 || ctx.before.replicas !== 0) reasons.push('slot-not-parked');
     const imageId = await ctx.a.replay.imageId(ctx.exp.imageRef);
     if (imageId !== ctx.exp.imageId) reasons.push('image-id-mismatch');
     if (reasons.length > 0) return fail('replay', reasons, {}, false);
-    const command = buildReplayCommand({ imageRef: ctx.exp.imageRef, imageId, memoryBound: ctx.exp.replayMemoryBound });
+    const command = buildReplayCommand({ imageRef: ctx.exp.imageRef, imageId, memoryBound: ctx.exp.replayMemoryBound, expectBundleSha256: ctx.exp.bundleSha256 });
     let run;
+    try { ctx.guard(REPLAY_BOUND_MS); } catch (e) { return fail('replay', [`typed-error:${e.code}`], {}, false); }
     try { run = await ctx.a.replay.run({ command, stdin: cap.historyJson }); } catch (e) { return fail('replay', [`replay-adapter:${e?.code ?? 'error'}`], {}, false); }
     const bad = evaluateReplay(run, { workflowId: cap.workflowId }, ctx.exp);
     return decide('replay', bad, { durationMs: run?.durationMs ?? null }, false);
   },
   async replacement(ctx) {
     const recs = ctx.recs();
-    const leanBegin = recs.find((r) => r.type === 'stage-begin' && r.stage === 'lean');
+    const leanBegin = [...recs].reverse().find((r) => r.type === 'stage-begin' && r.stage === 'lean');
     const oldUids = (leanBegin?.fence?.pods ?? []).map((p) => p.uid);
     const reasons = [];
     if (ctx.pods.length !== 1) reasons.push('replica-count');
@@ -896,17 +987,19 @@ const CASES = {
   },
 };
 
+/** The stage is open when its begin is the latest control record (an earlier halted attempt has its own end). */
 function hasOpenStage(records, stage) {
-  const begins = records.filter((r) => r.type === 'stage-begin').map((r) => r.stage);
-  const ends = records.filter((r) => r.type === 'stage-end').map((r) => r.stage);
-  return begins[begins.length - 1] === stage && !ends.includes(stage);
+  const ctl = records.filter((r) => r.type === 'stage-begin' || r.type === 'stage-end');
+  const last = ctl[ctl.length - 1];
+  return last?.type === 'stage-begin' && last.stage === stage;
 }
 
 // ------------------------------------------------------------------------ CLI
 
-/** Native adapters are wired by the operator gate (T03), never by this offline task. */
-export function createNativeAdapters() {
-  throw refuse('native-adapters-unwired', 'Native adapters are not wired; this driver has only run offline.');
+/** Native adapters (kubectl/docker/owner seams) live in qualification-native.mjs; loaded only when the CLI runs. */
+export async function createNativeAdapters(args) {
+  const native = await import('./qualification-native.mjs');
+  return native.createNativeAdapters(args);
 }
 
 export async function main(argv, adapterFactory = createNativeAdapters) {

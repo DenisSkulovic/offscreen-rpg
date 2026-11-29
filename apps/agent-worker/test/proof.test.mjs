@@ -459,3 +459,50 @@ test('replay refuses bundle, history and invocation discrepancies', async () => 
     if (code.startsWith('bundle') || code.startsWith('mismatch') || code.startsWith('history')) assert.equal(calls.replay.length, 0);
   }
 });
+
+// ---- history-begin: read-only exact-run history seam ------------------------
+
+const historyBegin = (over = {}) => line({ kind: 'history-begin', missionId: UUIDS[0], temporalRunId: TRUNS[0], ...over });
+const nativeHistory = () => ({ events: [
+  { eventId: 1, eventType: 1, workflowExecutionStartedEventAttributes: { workflowType: { name: 'storytellerDeveloperMissionV1' }, taskQueue: { name: TASK_QUEUE } } },
+  { eventId: 2, eventType: 10, activityTaskScheduledEventAttributes: { activityId: '1', activityType: { name: 'invokeModel' } } },
+] });
+
+test('history-begin returns exact-run proto-JSON with no start, ack, confirm or result read', async () => {
+  const r = await run(undefined, { initial: [historyBegin()], over: { history: nativeHistory } });
+  assert.equal(r.code, 0, JSON.stringify(r.err));
+  assert.equal(r.f.state.starts.length, 0);
+  assert.deepEqual(r.h.frames.map((f) => f.kind), ['history-result', 'end']);
+  assert.deepEqual(r.h.log.filter((x) => x === 'result' || x.startsWith('start')), []);
+  const frame = r.h.frames[0];
+  assert.equal(frame.missionId, UUIDS[0]);
+  assert.equal(frame.temporalRunId, TRUNS[0]);
+  assert.equal(frame.historyEvents, 2);
+  const parsed = JSON.parse(frame.historyJson);
+  // Replay-compatible proto-JSON: string event ids and enum names, as Worker.validateHistory expects.
+  assert.equal(typeof parsed.events[0].eventId, 'string');
+  assert.equal(parsed.events[0].eventType, 'EVENT_TYPE_WORKFLOW_EXECUTION_STARTED');
+  assert.equal(parsed.events[1].eventType, 'EVENT_TYPE_ACTIVITY_TASK_SCHEDULED');
+  assert.equal(r.f.state.closes, 1);
+});
+
+test('history-begin refuses extra keys, bad ids, an oversized history and an empty history', async () => {
+  for (const [name, initial] of [
+    ['extra key', historyBegin({ extra: 1 })],
+    ['bad mission', historyBegin({ missionId: 'nope' })],
+    ['bad run', historyBegin({ temporalRunId: 'nope' })],
+  ]) {
+    const r = await run(undefined, { initial: [initial], over: { history: nativeHistory } });
+    assert.equal(r.code, 1, name);
+    assert.equal(r.f.state.connects, 0, `${name}: no connection`);
+    assert.equal(r.h.frames.length, 0);
+  }
+  const big = () => ({ events: [{ eventId: 1, eventType: 1, workflowExecutionStartedEventAttributes: { workflowType: { name: 'x'.repeat(200_000) } } }] });
+  const oversized = await run(undefined, { initial: [historyBegin()], over: { history: big } });
+  assert.equal(oversized.code, 1);
+  assert.equal(errCode(oversized), 'frame-too-large');
+  assert.equal(oversized.h.frames.length, 0, 'an oversized history is refused, never truncated');
+  const empty = await run(undefined, { initial: [historyBegin()], over: { history: () => ({ events: [] }) } });
+  assert.equal(empty.code, 1);
+  assert.equal(errCode(empty), 'history-malformed');
+});

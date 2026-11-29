@@ -36,10 +36,16 @@ test('argument and authorization refusals (no adapter is built)', async () => {
   }
   const wrongToken = await Q.main(good.map((x) => (x === AUTH ? 'nope' : x)), () => assert.fail('adapter'));
   assert.match(wrongToken.line, /authorization-refused/);
-  // valid arguments with the unwired native factory refuse safely (never runs natively here)
-  const r = await Q.main(good);
-  assert.match(r.line, /native-adapters-unwired/);
-  assert.deepEqual(Q.parseArgs(good), { instance: 'dev-1', runId: RUN, stage: 'initial', ownerPermitsFallback: false });
+  // adapter construction failure is explicit; the native factory is never built in this offline suite
+  const refused = await Q.main(good, () => { throw new Q.QualificationError('adapter-construction-failed'); });
+  assert.equal(refused.exitCode, 1);
+  assert.match(refused.line, /adapter-construction-failed/);
+  assert.deepEqual(Q.parseArgs(good), { instance: 'dev-1', runId: RUN, stage: 'initial', ownerPermitsFallback: false, twoReplicasNotAdmitted: false, windowExtensionMs: 0 });
+  assert.equal(Q.parseArgs([...good.slice(0, 5), 'two', ...good.slice(6), '--capacity-two-replicas', 'not-admitted']).twoReplicasNotAdmitted, true);
+  assert.equal(Q.parseArgs([...good, '--owner-extends-window-minutes', '7']).windowExtensionMs, 7 * 60_000);
+  for (const bad of [['--capacity-two-replicas', 'admitted'], ['--capacity-two-replicas', 'not-admitted'], ['--owner-extends-window-minutes', '0'], ['--owner-extends-window-minutes', '21'], ['--owner-extends-window-minutes', '1.5']]) {
+    assert.throws(() => Q.parseArgs([...good, ...bad]), (e) => e.code === 'args-invalid', bad.join(' '));
+  }
 });
 
 // ------------------------------------------------------------- simulated world
@@ -61,7 +67,8 @@ function makeWorld(overrides = {}) {
     evidence: [], replayCalls: [], shutdownOverride: null, metricsOverride: null, burstOverride: null, onLogs: null, capacity: 'admitted',
     custody: { pending: false, lockHeld: false }, hooks: {}, ...overrides,
   };
-  w.pod = () => STAGE_PODS[w.stage][0];
+  w.pods = (stage) => w.podsOverride?.[stage] ?? STAGE_PODS[stage];
+  w.pod = () => w.pods(w.stage)[0];
   w.addRun = (m, { kind = 'normal', overlap = false } = {}) => {
     const runId = uuidN(5000 + w.n++);
     const pod = podUid(w.pod() ?? 'A');
@@ -78,9 +85,9 @@ function makeWorld(overrides = {}) {
   const fence = (stage) => ({
     context: Q.AGENT_CONTEXT, namespace: 'offscreen-dev-1', namespaceUid: exp.namespaceUid, temporal: { id: exp.temporalId, registered: true, retention: '24h' },
     queue: exp.queue, image: { ref: exp.imageRef, fingerprint: exp.imageFingerprint, loaderDigest: exp.loaderDigest, kindTargetEqual: true },
-    bundleSha256: exp.bundleSha256, replicas: STAGE_PODS[stage].length,
-    pods: STAGE_PODS[stage].map((k) => ({ uid: podUid(k), ready: true, owner: exp.owner, generation: `gen-${podUid(k)}` })),
-    resources: { requestBytes: 384 * MIB, limitBytes: 512 * MIB }, legacy: { six: true, three: true },
+    bundleSha256: exp.bundleSha256, replicas: w.pods(stage).length,
+    pods: w.pods(stage).map((k) => ({ uid: podUid(k), ready: true, owner: exp.owner, generation: `gen-${podUid(k)}` })),
+    resources: { requestBytes: 384 * MIB, limitBytes: (w.limitBytes ?? 512) * MIB }, legacy: { six: true, three: true },
     extras: { secrets: 0, services: 0, ingress: 0, providerEnv: false, appOtlp: false }, capacity: { twoReplicas: w.capacity },
     optionalRecord: { uidRetained: true }, tenantsRetained: true, custody: w.custody, owned: { processesStopped: true },
   });
@@ -92,7 +99,7 @@ function makeWorld(overrides = {}) {
   });
   const capture = ({ podUid: uid, phase, durationMs }) => {
     const c = {
-      podUid: uid, phase, peak: 300 * MIB, memoryMax: 512 * MIB, events: { oom: 0, oom_kill: 0 }, restartCount: 0, cpu: { nr_throttled: 0 },
+      podUid: uid, phase, peak: 300 * MIB, memoryMax: (w.limitBytes ?? 512) * MIB, events: { oom: 0, oom_kill: 0 }, restartCount: 0, cpu: { nr_throttled: 0 },
       cgroup: { verified: true, path: '/sys/fs/cgroup/x' },
       samples: durationMs === 60_000 ? Array.from({ length: 60 }, (_, i) => ({ tMs: i * 1000, current: 200 * MIB, inactiveFile: 50 * MIB })) : [],
     };
@@ -104,13 +111,16 @@ function makeWorld(overrides = {}) {
     return null;
   };
   w.adapters = {
-    repoRoot: w.root, fs, isGitIgnored: () => true, clock: { nowIso: () => `2026-11-29T00:00:${String(w.n++ % 60).padStart(2, '0')}Z`, sleep: async () => {} },
+    repoRoot: w.root, fs, isGitIgnored: () => true,
+    clock: w.nowMs === undefined ? { nowIso: () => `2026-11-29T00:00:${String(w.n++ % 60).padStart(2, '0')}Z`, sleep: async () => {} }
+      : { nowIso: () => new Date(w.nowMs).toISOString(), nowMs: () => w.nowMs, sleep: async () => {} },
     ids: { uuid: () => uuidN(w.n++) }, slot: { registryRoot: '/reg', slotId: 'dev-1' }, sessionDeps: {},
     expectations: async () => exp,
     observe: async ({ stage }) => { w.stage = stage; return fence(stage); },
     client: {
       async run({ command, uuid, payload }) {
-        if (w.hooks.client) return w.hooks.client({ command, uuid, payload }, w);
+        const hooked = w.hooks.client ? await w.hooks.client({ command, uuid, payload }, w) : undefined;
+        if (hooked) return hooked;
         const prev = w.runs.get(uuid);
         if (command === 'submit' && !prev) {
           const rec = w.addRun(mission(uuid, payload));
@@ -204,7 +214,7 @@ test('happy path: a complete simulated campaign passes all 17 cases and the rece
   assert.equal(fs.statSync(Q.journalPath(w.root, RUN)).mode & 0o777, 0o600);
   // replay command was an argv array bound to the verified image, 60s, no network
   const cmd = w.replayCalls[0].command;
-  assert.deepEqual(cmd.argv, ['docker', 'run', '--rm', '--network', 'none', '--memory', '1024m', '--entrypoint', 'node', exp.imageRef, Q.REPLAY_ENTRY]);
+  assert.deepEqual(cmd.argv, ['docker', 'run', '--rm', '--network', 'none', '--memory', '1024m', '--entrypoint', 'node', exp.imageRef, Q.REPLAY_ENTRY, '--expect-bundle-sha256', exp.bundleSha256]);
   assert.equal(cmd.timeoutMs, 60_000);
   assert.equal(cmd.expectImageId, exp.imageId);
   assert.equal(w.runs.size, 1 + 30 + 5 + 1 + 1 + 4 + 1);
@@ -283,10 +293,12 @@ test('working set, nearest-rank p95 and peak thresholds (just under / just over)
     ['oom event', cap({ events: { oom: 0, oom_kill: 1 } }), false],
     ['missing oom events', cap({ events: undefined }), false],
     ['restart', cap({ restartCount: 1 }), false],
-    ['throttle', cap({ cpu: { nr_throttled: 3 } }), false],
+    ['nonzero throttling alone is reported, not a failure', cap({ cpu: { nr_throttled: 3, throttled_usec: 40 } }), true],
+    ['missing throttle counter', cap({ cpu: {} }), false],
     ['too few samples', cap({ samples: cap().samples.slice(0, 59) }), false],
   ];
   for (const [name, c, ok] of table) assert.equal(Q.evaluateMemory(c, cfg).ok, ok, name);
+  assert.deepEqual(Q.evaluateMemory(cap({ cpu: { nr_throttled: 3, throttled_usec: 40 } }), cfg).detail.cpu, { nr_throttled: 3, throttled_usec: 40 });
   // fallback requires owner permission and uses 652 MiB
   const fb = { ...cfg, limitBytes: 768 * MIB };
   assert.ok(Q.evaluateMemory(cap({ memoryMax: 768 * MIB, peak: 652 * MIB }), { ...fb, ownerPermitsFallback: true }).ok);
@@ -300,7 +312,8 @@ test('trend rule over four contiguous 15 s bins', () => {
     [[100, 101, 102, 103], false, 'strictly increasing'],
     [[100, 101, 101, 103], true, 'not strictly increasing'],
     [[100, 99, 100, 115], true, 'growth just under 16 MiB'],
-    [[100, 99, 100, 116], false, 'growth 16 MiB'],
+    [[100, 99, 100, 116], true, 'growth of exactly 16 MiB passes (equality alone does not fail)'],
+    [[100, 99, 100, 117], false, 'growth over 16 MiB'],
     [[100, 130, 90, 100], true, 'noisy flat'],
   ];
   for (const [m, ok, name] of table) assert.equal(Q.evaluateTrend(series(m)).ok, ok, name);
@@ -566,4 +579,109 @@ test('fallback profile without the owner flag fails admission and one explicit f
   assert.ok(lean.cases.find((c) => c.caseId === 'admission').reasons.includes('fallback-without-owner-permission'));
   assert.equal(Q.parseArgs([...good, '--owner-permits-fallback', 'true']).ownerPermitsFallback, true);
   assert.throws(() => Q.parseArgs([...good, '--owner-permits-fallback', 'maybe']), { code: 'args-invalid' });
+});
+
+// ------------------------------------------- window, fallback repeat, history bounds
+
+const T0 = Date.parse('2026-11-29T10:00:00Z');
+const runStages = async (w, stages, over = {}) => {
+  const out = [];
+  for (const stage of stages) out.push(await Q.runStage({ args: { ...argsFor(stage), ...over }, adapters: w.adapters }));
+  return out;
+};
+
+test('20-minute specimen window: remaining time is checked before a dependent operation, never merely reported', async () => {
+  const w = makeWorld({ nowMs: T0 });
+  let jumped = false;
+  w.hooks.client = (x, world) => { if (!jumped) { jumped = true; world.nowMs += 19 * 60_000 + 30_000; } return undefined; };
+  let metricCalls = 0;
+  const baseCapture = w.adapters.metrics.capture;
+  w.adapters.metrics.capture = async (x) => { metricCalls += 1; return baseCapture(x); };
+  const [, lean] = await runStages(w, ['initial', 'lean']);
+  const idle = lean.cases.find((c) => c.caseId === 'idle');
+  assert.equal(idle.outcome, 'FAIL', JSON.stringify(lean.cases.map((c) => [c.caseId, c.outcome, c.reasons])));
+  assert.deepEqual(idle.reasons, ['typed-error:window-exhausted']);
+  assert.equal(lean.cases.find((c) => c.caseId === 'sequential-30').outcome, 'NOT RUN');
+  const seen = metricCalls;
+  assert.ok(seen <= 2, 'idle measurement never started');
+  assert.equal(lean.stageEnd.halt, true);
+});
+
+test('an owner window extension is journaled and admits the same operation', async () => {
+  const w = makeWorld({ nowMs: T0 });
+  let jumped = false;
+  w.hooks.client = (x, world) => { if (!jumped) { jumped = true; world.nowMs += 19 * 60_000 + 30_000; } return undefined; };
+  const [, lean] = await runStages(w, ['initial', 'lean'], { windowExtensionMs: 5 * 60_000 });
+  assert.equal(lean.cases.find((c) => c.caseId === 'idle').outcome, 'PASS');
+  assert.equal(records(w).find((r) => r.type === 'stage-begin' && r.stage === 'lean').windowExtensionMs, 5 * 60_000);
+});
+
+test('one owner-authorized fallback repeat of lean: needs permission, fallback profile, once; never automatic', async () => {
+  const w = makeWorld();
+  w.metricsOverride = (c) => (c.phase === 'cold' && w.limitBytes === undefined ? { ...c, peak: 500 * MIB } : c);
+  const [, first] = await runStages(w, ['initial', 'lean']);
+  assert.equal(first.stageEnd.halt, true);
+  assert.equal(first.cases.find((c) => c.caseId === 'lean-cold-1').outcome, 'FAIL');
+  // no permission, then a plain lean-profile retry
+  await assert.rejects(Q.runStage({ args: argsFor('lean'), adapters: w.adapters }), (e) => e.code === 'fallback-repeat-unauthorized');
+  await assert.rejects(Q.runStage({ args: argsFor('replay'), adapters: w.adapters }), (e) => e.code === 'prior-stage-halted');
+  const permit = { ...argsFor('lean'), ownerPermitsFallback: true };
+  const plain = await Q.runStage({ args: permit, adapters: w.adapters });
+  assert.ok(plain.cases.find((c) => c.caseId === 'admission').reasons.includes('repeat-requires-fallback-profile'));
+  // the repeat attempt is spent: a third attempt is refused
+  await assert.rejects(Q.runStage({ args: permit, adapters: w.adapters }), (e) => e.code === 'stage-already-recorded');
+});
+
+test('fallback repeat on the 768 MiB profile: judged attempt supersedes the retained failure; later stages continue', async () => {
+  const w = makeWorld();
+  w.metricsOverride = (c) => (c.phase === 'cold' && w.limitBytes === undefined ? { ...c, peak: 500 * MIB } : c);
+  await runStages(w, ['initial', 'lean']);
+  w.limitBytes = 768;
+  w.podsOverride = { lean: ['F'], replacement: ['B'] };
+  const second = await Q.runStage({ args: { ...argsFor('lean'), ownerPermitsFallback: true }, adapters: w.adapters });
+  assert.equal(second.stageEnd.halt, false, JSON.stringify(second.cases.filter((c) => c.outcome !== 'PASS')));
+  for (const stage of ['replay', 'replacement', 'two', 'one', 'finalize']) {
+    const r = await Q.runStage({ args: { ...argsFor(stage), ownerPermitsFallback: true }, adapters: w.adapters });
+    assert.equal(r.stageEnd.halt, false, `${stage}: ${JSON.stringify(r.cases.filter((c) => c.outcome !== 'PASS'))} ${JSON.stringify(r.stageEnd.evidence)}`);
+  }
+  const recs = records(w);
+  assert.equal(recs.filter((r) => r.type === 'stage-begin' && r.stage === 'lean').length, 2);
+  assert.equal(recs.find((r) => r.type === 'stage-begin' && r.repeat === true).attempt, 2);
+  const oracle = Q.completenessOracle(recs);
+  assert.equal(oracle.overall, 'PASS', JSON.stringify(oracle));
+  assert.equal(w.evidence[0].ownerPermitsFallback, true);
+  assert.ok(recs.some((r) => r.type === 'case' && r.caseId === 'lean-cold-1' && r.outcome === 'FAIL' && r.attempt === 1), 'failed first attempt is retained');
+});
+
+test('an oversized exact-run history refuses replay instead of truncating and certifying', async () => {
+  const w = makeWorld();
+  w.histMutate = (h) => ({ ...h, raw: { events: [{ eventId: '1', pad: 'x'.repeat(200_000) }] } });
+  await runStages(w, ['initial', 'lean']);
+  const cap = records(w).find((r) => r.type === 'history-capture');
+  assert.equal(cap.oversized, true);
+  assert.equal(cap.historyJson, null);
+  const replay = await Q.runStage({ args: argsFor('replay'), adapters: w.adapters });
+  assert.deepEqual(replay.cases[0].reasons, ['history-oversized']);
+  assert.equal(w.replayCalls.length, 0);
+  assert.equal(replay.stageEnd.halt, true);
+});
+
+test('final high-water is captured after the stage execs while the pod exists; an over-bound peak halts the stage', async () => {
+  const w = makeWorld();
+  const phases = [];
+  w.metricsOverride = (c) => { phases.push(c.phase); return c.phase === 'final' ? { ...c, peak: 436 * MIB } : c; };
+  const [, lean] = await runStages(w, ['initial', 'lean']);
+  assert.equal(phases[phases.length - 1], 'final');
+  assert.equal(lean.stageEnd.halt, true);
+  assert.ok(lean.stageEnd.evidence.reasons.some((r) => r.startsWith('final-high-water:peak-over-bound')));
+  const oracle = Q.completenessOracle(records(w));
+  assert.ok(oracle.cases.find((c) => c.caseId === 'normal').reasons.some((r) => r.startsWith('stage-evidence:final-high-water')));
+});
+
+test('evidence collection failure is an explicit stage failure, not an exception that leaves no stage end', async () => {
+  const w = makeWorld();
+  w.adapters.logs.collect = async () => { const e = new Error('x'); e.code = 'logs-unavailable'; throw e; };
+  const [, lean] = await runStages(w, ['initial', 'lean']);
+  assert.equal(lean.stageEnd.halt, true);
+  assert.deepEqual(lean.stageEnd.evidence.reasons, ['logs-unavailable:logs-unavailable']);
 });

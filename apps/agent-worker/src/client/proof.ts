@@ -3,7 +3,10 @@
  * protocol v1: UTF-8 newline-delimited JSON on stdin/stdout, strict frames,
  * one Temporal connection, five ordered starts each gated by a host confirm,
  * result consumption only after all five confirms. A separate fixed
- * `malformed-begin` mode submits one allowlisted malformed Workflow argument.
+ * `malformed-begin` mode submits one allowlisted malformed Workflow argument. A
+ * third read-only `history-begin` mode returns the exact-run history of one
+ * already-acknowledged mission as replay-compatible proto-JSON (no start, no
+ * retry, bounded by the frame size; oversized history refuses, never truncates).
  * stderr carries one bounded static failure code only. No server cancel or
  * terminate, no retry, no arbitrary arguments, no daemon control.
  */
@@ -13,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { missionWorkflowId, type MissionV1 } from '@offscreen/agent-core';
 import { defaultPayloadConverter } from '@temporalio/common';
+import { historyToJSON } from '@temporalio/common/lib/proto-utils.js';
 import { verifyBundle, verifyNamespace } from '../admission.js';
 import { parseConfig, type AgentConfig } from '../config.js';
 import { classify, Refusal } from '../diagnostics.js';
@@ -323,6 +327,46 @@ function validateMalformedBegin(frame: Frame): { caseId: MalformedCase; missionI
   return { caseId: caseId as MalformedCase, missionId };
 }
 
+function validateHistoryBegin(frame: Frame): { missionId: string; temporalRunId: string } {
+  if (!exactKeys(frame, ['v', 'runId', 'kind', 'missionId', 'temporalRunId']) || !UUID.test(frame.runId as string)) {
+    throw new Refusal('begin-invalid');
+  }
+  const { missionId, temporalRunId } = frame;
+  if (typeof missionId !== 'string' || !UUID.test(missionId)) throw new Refusal('mission-invalid');
+  if (typeof temporalRunId !== 'string' || !isRunId(temporalRunId)) throw new Refusal('run-id-invalid');
+  return { missionId, temporalRunId };
+}
+
+/** Exact-run history as proto-JSON; the describe must match the exact identity first. */
+async function readExactHistory(
+  client: ExecClient,
+  options: { queue: string; rpcMs: number },
+  workflowId: string,
+  runId: string,
+): Promise<{ json: string; events: number }> {
+  const handle = client.workflow.getHandle(workflowId, runId, { followRuns: false });
+  const description = rec(await bounded(client, options.rpcMs, 'rpc-deadline', () => handle.describe()));
+  if (
+    description === null ||
+    description.workflowId !== workflowId ||
+    description.runId !== runId ||
+    description.type !== WORKFLOW_TYPE ||
+    description.taskQueue !== options.queue
+  ) {
+    throw new Refusal('mismatch-describe');
+  }
+  const history = await bounded(client, options.rpcMs, 'rpc-deadline', () => handle.fetchHistory());
+  const events = rec(history)?.events;
+  if (!Array.isArray(events) || events.length === 0) throw new Refusal('history-malformed');
+  let json: string;
+  try {
+    json = historyToJSON(history as never);
+  } catch {
+    throw new Refusal('history-malformed');
+  }
+  return { json, events: events.length };
+}
+
 function isActivityScheduled(event: unknown): boolean {
   const type = rec(event)?.eventType;
   return type === ACTIVITY_SCHEDULED || type === ACTIVITY_SCHEDULED_NAME;
@@ -435,8 +479,10 @@ export async function runProofSession(io: ProofIo, deps: ProofDeps): Promise<num
     const writer = new FrameWriter(io.stdout, first.runId as string);
     let missions: MissionV1[] = [];
     let malformed: { caseId: MalformedCase; missionId: string } | undefined;
+    let history: { missionId: string; temporalRunId: string } | undefined;
     if (first.kind === 'begin') missions = validateBegin(first);
     else if (first.kind === 'malformed-begin') malformed = validateMalformedBegin(first);
+    else if (first.kind === 'history-begin') history = validateHistoryBegin(first);
     else throw new Refusal('frame-unexpected');
 
     const config = parseConfig(deps.env);
@@ -477,7 +523,20 @@ export async function runProofSession(io: ProofIo, deps: ProofDeps): Promise<num
       }
     };
 
-    if (malformed !== undefined) {
+    if (history !== undefined) {
+      // Read-only: no start, no ack/confirm. Exactly one history frame, then end.
+      const workflowId = missionWorkflowId(history.missionId);
+      const read = await guard(
+        readExactHistory(client as unknown as ExecClient, { queue: config.queue, rpcMs: deps.rpcMs ?? 5000 }, workflowId, history.temporalRunId),
+      );
+      writer.send('history-result', {
+        missionId: history.missionId,
+        temporalRunId: history.temporalRunId,
+        historyEvents: read.events,
+        historyJson: read.json,
+      });
+      writer.send('end');
+    } else if (malformed !== undefined) {
       const argument = malformedArgument(malformed.caseId, malformed.missionId);
       const workflowId = missionWorkflowId(malformed.missionId);
       const started = await guard(startRaw(client, workflowId, argument, execOptions));

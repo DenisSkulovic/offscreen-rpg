@@ -1,0 +1,533 @@
+// Offline fixtures for the WR-E1-06 native adapters and the read-only watcher. Every process,
+// owner, clock and filesystem seam is injected; nothing here touches kubectl, Docker, Temporal,
+// a provider or the network.
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import test from 'node:test';
+import * as Q from './qualification.mjs';
+import * as N from './qualification-native.mjs';
+import * as W from './qualification-watch.mjs';
+
+const MIB = 1048576;
+const RUN = '11111111-1111-4111-8111-111111111111';
+const POD = '22222222-2222-4222-8222-222222222222';
+const POD2 = '22222222-2222-4222-8222-222222222223';
+const NS_UID = '33333333-3333-4333-8333-333333333333';
+const TEMPORAL = '44444444-4444-4444-8444-444444444444';
+const DEP_UID = '55555555-5555-4555-8555-555555555555';
+const MISSION = '66666666-6666-4666-8666-666666666666';
+const TRUN = '77777777-7777-4777-8777-777777777777';
+const BUNDLE = 'a'.repeat(64);
+const FP = 'b'.repeat(64);
+const DIGEST = `sha256:${'c'.repeat(64)}`;
+const CONFIG = `sha256:${'d'.repeat(64)}`;
+const REF = `offscreen-dev-workspace:agent-${FP}`;
+const GEN = 'gen-1';
+
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'qual-native-'));
+const ok = (stdout = '') => ({ status: 0, stdout, stderr: '', timedOut: false, truncated: false, durationMs: 1 });
+const bad = (extra = {}) => ({ status: 1, stdout: '', stderr: 'x', timedOut: false, truncated: false, durationMs: 1, ...extra });
+
+const binding = () => ({ ref: REF, fingerprint: FP, digest: DIGEST, bundleSha256: BUNDLE, nodes: { n1: { configId: CONFIG, manifestDigest: DIGEST, targetDigest: DIGEST } } });
+const record = (over = {}) => ({ namespaceUid: NS_UID, temporalNamespaceId: TEMPORAL, deploymentUid: DEP_UID, phase: 'active', binding: binding(), ...over });
+const app = { queue: 'agent-worker-e1-v1', env: { namespaceId: 'OFFSCREEN_AGENT_NAMESPACE_ID', queue: 'OFFSCREEN_AGENT_QUEUE', bundleSha256: 'OFFSCREEN_AGENT_BUNDLE_SHA256', profile: 'OFFSCREEN_AGENT_PROFILE', namespace: 'OFFSCREEN_AGENT_NAMESPACE' }, workflowType: 'storytellerDeveloperMissionV1', completedText: '[synthetic] Hello, traveller.', bundleSha256: BUNDLE, pins: { ai: '7.0.183' } };
+
+function podJson(uid = POD, over = {}) {
+  return {
+    metadata: { uid, name: `agent-worker-${uid.slice(-2)}`, ...(over.metadata ?? {}) },
+    spec: { nodeName: 'n1', containers: [{ name: 'agent-worker', resources: { limits: { memory: '512Mi' }, requests: { memory: '384Mi' } } }] },
+    status: { phase: 'Running', conditions: [{ type: 'Ready', status: 'True' }], containerStatuses: [{ ready: true, restartCount: 0, containerID: 'containerd://abc123', ...(over.cs ?? {}) }] },
+  };
+}
+
+/** Recording process seam. `handler(command, argv, opts)` returns a result or undefined (-> bad). */
+function recorder(handler) {
+  const calls = [];
+  const run = async (command, argv, opts) => { calls.push({ command, argv, opts }); return (await handler(command, argv, opts)) ?? bad(); };
+  return { run, calls };
+}
+const verbOf = (argv) => argv.find((a, i) => i > 1 && !a.startsWith('-') && !['kind-offscreen-dev', 'offscreen-dev-1'].includes(a) && argv[i - 1] !== '-n' && argv[i - 1] !== '--context');
+
+function baseOwners(over = {}) {
+  return {
+    readRegistry: () => ({ environmentsById: { 'dev-1': { slotId: 'dev-1', worktreePath: over.root, namespace: 'offscreen-dev-1', cluster: N.CONTEXT, lease: null } } }),
+    readRecord: () => ('record' in over ? over.record : record()), sessionRoot: () => '/s', readSession: () => ({}), assertSession: () => ({ generation: 2 }),
+    collectObservation: () => ({ ok: true, deployment: over.deployment ?? deploymentJson(), replicaSets: [], pods: over.pods ?? [podJson()] }),
+    loadManifest: () => ({}), classify: () => over.verdict ?? { state: 'ready', required: true, ok: true, reasons: [], podUids: [POD] },
+    resolveImageIds: () => [CONFIG], acquireLock: () => ({ release() {} }), startTicks: () => 1,
+    runAgentCommand: over.runAgentCommand, runHistorySession: over.runHistorySession, registryRoot: () => '/reg',
+  };
+}
+function deploymentJson(over = {}) {
+  return {
+    metadata: { uid: DEP_UID, name: 'agent-worker' }, spec: { replicas: 1, template: { spec: { containers: [{
+      name: 'agent-worker', image: REF, resources: { limits: { memory: '512Mi' }, requests: { memory: '384Mi' } },
+      env: [{ name: 'OFFSCREEN_AGENT_NAMESPACE_ID', value: TEMPORAL }, { name: 'OFFSCREEN_AGENT_QUEUE', value: app.queue }, { name: 'OFFSCREEN_AGENT_BUNDLE_SHA256', value: BUNDLE }, ...(over.env ?? [])],
+    }] } } },
+  };
+}
+const items = (names) => ({ items: names.map((n) => ({ metadata: { name: n, uid: `uid-${n}` } })) });
+
+function kubeWorld(w = {}) {
+  return recorder((command, argv) => {
+    if (command !== 'kubectl') return undefined;
+    const rest = argv.slice(2);
+    const j = (o) => ok(JSON.stringify(o));
+    if (rest[0] === 'get' && rest[1] === 'namespace') return j({ metadata: { uid: w.nsUid ?? NS_UID } });
+    const nsArgs = rest[0] === '-n' ? rest.slice(2) : rest;
+    if (nsArgs[0] === 'get') {
+      if (nsArgs[1] === 'deployments') return j(items(w.deployments ?? ['web', 'api', 'agent-worker']));
+      if (nsArgs[1] === 'statefulsets') return j(items(w.statefulsets ?? ['pg']));
+      if (nsArgs[1] === 'secrets') return j(items(w.secrets ?? ['s1']));
+      if (nsArgs[1] === 'services') return j(items(w.services ?? ['svc1']));
+      if (nsArgs[1] === 'ingresses') return j(items(w.ingresses ?? []));
+      if (nsArgs[1] === 'pods') return j({ items: w.pods ?? [podJson(POD)] });
+      if (nsArgs[1] === 'pod') return j(w.podAfter?.(nsArgs[2]) ?? podJson(POD));
+    }
+    if (nsArgs[0] === 'logs') return ok(w.logs ?? `${JSON.stringify({ event: 'startup', generation: GEN, ts: '10' })}\n${JSON.stringify({ event: 'ready', generation: GEN, ts: '11' })}\n`);
+    if (nsArgs[0] === 'exec') return w.exec?.(nsArgs.slice(5)) ?? bad();
+    return undefined;
+  });
+}
+
+async function adapters(root, { world = {}, ownerOver = {}, deps = {} } = {}) {
+  const k = kubeWorld(world);
+  const { run, ...rest } = deps;
+  const a = await N.createNativeAdapters({ instance: 'dev-1', runId: RUN, stage: 'lean', twoReplicasNotAdmitted: false }, {
+    repoRoot: root, runSync: () => ({ status: 0, stdout: '', stderr: '' }), owners: baseOwners({ root, ...ownerOver }), app,
+    sleep: async () => {}, ...rest, run: run ?? k.run,
+  });
+  return { a, k };
+}
+
+// ------------------------------------------------------------------ parsers
+
+test('history normalization: native numeric and proto-JSON enum event types give the same exact-run shape', () => {
+  const payload = { metadata: { encoding: Buffer.from('json/plain').toString('base64') }, data: Buffer.from(JSON.stringify({ missionId: MISSION })).toString('base64') };
+  const started = (type) => ({ eventId: type === 1 ? 1 : '1', eventType: type, workflowExecutionStartedEventAttributes: { workflowType: { name: 'wf' }, taskQueue: { name: 'q' }, input: { payloads: [payload] } } });
+  const native = { events: [started(1), { eventId: 5, eventType: 10, activityTaskScheduledEventAttributes: { activityId: 'a1', activityType: { name: 'invokeModel' } } }, { eventId: 8, eventType: 12, activityTaskCompletedEventAttributes: { scheduledEventId: 5 } }, { eventId: 9, eventType: 2 }] };
+  const json = { events: [started('EVENT_TYPE_WORKFLOW_EXECUTION_STARTED'), { eventId: '5', eventType: 'EVENT_TYPE_ACTIVITY_TASK_SCHEDULED', activityTaskScheduledEventAttributes: { activityId: 'a1', activityType: { name: 'invokeModel' } } }, { eventId: '8', eventType: 'EVENT_TYPE_ACTIVITY_TASK_COMPLETED', activityTaskCompletedEventAttributes: { scheduledEventId: '5' } }, { eventId: '9', eventType: 'EVENT_TYPE_WORKFLOW_EXECUTION_COMPLETED' }] };
+  const id = { workflowId: 'w', runId: 'r' };
+  const a = N.normalizeHistory(native, id);
+  const b = N.normalizeHistory(JSON.stringify(json), id);
+  assert.deepEqual(a, b);
+  assert.deepEqual(a.schedules, [{ eventId: 5, type: 'invokeModel', activityId: 'a1' }]);
+  assert.deepEqual(a.completions, [{ scheduledEventId: 5 }]);
+  assert.deepEqual([a.executions, a.failures, a.taskQueue, a.startType, a.startArgs], [1, 0, 'q', 'wf', { missionId: MISSION }]);
+  // failures and continue-as-new are counted, never ignored
+  const failed = N.normalizeHistory({ events: [...json.events, { eventId: '10', eventType: 'EVENT_TYPE_ACTIVITY_TASK_FAILED' }, { eventId: '11', eventType: 20 }] }, id);
+  assert.deepEqual([failed.failures, failed.executions], [1, 2]);
+  for (const [name, h] of Object.entries({
+    empty: { events: [] }, 'not started first': { events: [json.events[1]] }, 'text not json': 'nope',
+    'unsupported payload': { events: [{ ...json.events[0], workflowExecutionStartedEventAttributes: { input: { payloads: [{ metadata: { encoding: Buffer.from('binary/plain').toString('base64') }, data: '' }] } } }] },
+  })) assert.throws(() => N.normalizeHistory(h, id), (e) => e instanceof N.NativeAdapterError, name);
+});
+
+test('cgroup and log parsers are exact and refuse partial input', () => {
+  assert.deepEqual(N.parseSample('1000\nanon 1\ninactive_file 40\nfile 2\n'), { current: 1000, inactiveFile: 40 });
+  assert.equal(N.parseSample('abc\ninactive_file 4'), null);
+  assert.equal(N.parseSample('1000\nanon 1'), null);
+  assert.deepEqual([N.parseQuantity('384Mi'), N.parseQuantity('1Gi'), N.parseQuantity('512'), N.parseQuantity('1.5Gi'), N.parseQuantity(undefined)], [384 * MIB, 1024 * MIB, 512, null, null]);
+  const ev = N.parseLogEvents(`${JSON.stringify({ event: 'draining', generation: 'g', ts: '5' })}\nnot json\n{"nope":1}\n`, POD);
+  assert.deepEqual(ev, [{ event: 'draining', generation: 'g', ts: '5', podUid: POD }]);
+});
+
+// -------------------------------------------------------------- expectations
+
+test('expectations: independent bundle receipt, exact image identity, clean committed source; drift refuses', async () => {
+  const root = tmp();
+  const git = (clean = true, sha = 'f'.repeat(40)) => ({ run: async (command, argv) => {
+    if (command !== 'git') return undefined;
+    if (argv.includes('rev-parse')) return ok(`${sha}\n`);
+    return ok(clean ? '' : ' M apps/agent-worker/src/x.ts\n');
+  } });
+  const mk = async (ownerOver, deps) => (await adapters(root, { ownerOver, deps })).a.expectations();
+  const e = await mk({}, git());
+  assert.deepEqual([e.sourceSha, e.imageRef, e.imageFingerprint, e.loaderDigest, e.imageId, e.bundleSha256, e.namespaceUid, e.temporalId, e.queue, e.owner], ['f'.repeat(40), REF, FP, DIGEST, CONFIG, BUNDLE, NS_UID, TEMPORAL, app.queue, 'dev-1']);
+  assert.equal(e.workflowId(MISSION), `agent-core-e1-${MISSION}`);
+  assert.deepEqual(e.outcomeOf(), { status: 'completed', text: '[synthetic] Hello, traveller.', steps: 1, toolCalls: 0 });
+  await assert.rejects(mk({}, git(false)), (x) => x.code === 'worktree-dirty');
+  await assert.rejects(mk({}, git(true, 'zz')), (x) => x.code === 'source-sha-unavailable');
+  await assert.rejects(mk({ record: record({ binding: { ...binding(), bundleSha256: 'e'.repeat(64) } }) }, git()), (x) => x.code === 'bundle-receipt-differs-from-admitted-image');
+  const two = binding();
+  two.nodes.n2 = { configId: `sha256:${'9'.repeat(64)}`, manifestDigest: DIGEST, targetDigest: DIGEST };
+  await assert.rejects(mk({ record: record({ binding: two }) }, git()), (x) => x.code === 'image-id-not-unique');
+  // a parked slot before first selection has no record: image fields are null, not invented
+  const none = await mk({ record: null }, git());
+  assert.deepEqual([none.imageRef, none.imageId, none.namespaceUid], [null, null, null]);
+});
+
+// ---------------------------------------------------------------- observation
+
+test('observation fence reuses owner classification and cluster reads; the admission predicate accepts it', async () => {
+  const root = tmp();
+  const { a } = await adapters(root, {});
+  const exp = await (async () => ({ namespaceUid: NS_UID, temporalId: TEMPORAL, queue: app.queue, imageRef: REF, imageFingerprint: FP, loaderDigest: DIGEST, bundleSha256: BUNDLE, owner: 'dev-1' }))();
+  const f = await a.observe({ phase: 'before', stage: 'lean' });
+  assert.deepEqual([f.context, f.namespace, f.namespaceUid, f.temporal, f.queue], [N.CONTEXT, 'offscreen-dev-1', NS_UID, { id: TEMPORAL, registered: true, retention: null }, app.queue]);
+  assert.deepEqual(f.pods, [{ uid: POD, name: `agent-worker-${POD.slice(-2)}`, ready: true, owner: 'dev-1', generation: GEN }]);
+  assert.deepEqual(f.resources, { requestBytes: 384 * MIB, limitBytes: 512 * MIB });
+  assert.deepEqual(Q.evaluateAdmission(f, exp, 'dev-1'), { ok: true, reasons: [] });
+  assert.equal(f.capacity.twoReplicas, 'admitted');
+  assert.deepEqual([f.custody, f.owned, f.optionalRecord.uidRetained, f.tenantsRetained], [{ pending: false, lockHeld: false }, { processesStopped: true }, true, true]);
+});
+
+test('observation refuses what the owners refuse: foreign checkout, wrong identity, drift, extras, provider env, foreign namespace UID', async () => {
+  const root = tmp();
+  const f0 = await (await adapters(root)).a.observe({});
+  const base = { ...f0, inventory: f0.inventory };
+  fs.mkdirSync(path.join(root, '.offscreen', 'qualification', RUN), { recursive: true });
+  fs.writeFileSync(path.join(root, '.offscreen', 'qualification', RUN, 'journal.jsonl'), `${JSON.stringify({ type: 'stage-begin', stage: 'initial', fence: base })}\n`);
+  const exp = { namespaceUid: NS_UID, temporalId: TEMPORAL, queue: app.queue, imageRef: REF, imageFingerprint: FP, loaderDigest: DIGEST, bundleSha256: BUNDLE, owner: 'dev-1' };
+  const reasons = async (world, ownerOver) => Q.evaluateAdmission(await (await adapters(root, { world, ownerOver })).a.observe({}), exp, 'dev-1').reasons;
+  assert.deepEqual(await reasons({}, {}), []);
+  assert.deepEqual(await reasons({ secrets: ['s1', 's2'] }, {}), ['extra-resources']);
+  assert.deepEqual(await reasons({ services: ['svc1', 'agent-svc'] }, {}), ['extra-resources']);
+  assert.deepEqual(await reasons({ deployments: ['web', 'agent-worker'] }, {}), ['legacy-roles-changed']);
+  assert.deepEqual(await reasons({ statefulsets: [] }, {}), ['legacy-roles-changed']);
+  assert.deepEqual(await reasons({ nsUid: '99999999-9999-4999-8999-999999999999' }, {}), ['namespace-uid-mismatch']);
+  assert.deepEqual(await reasons({}, { deployment: deploymentJson({ env: [{ name: 'OPENAI_API_KEY', value: 'x' }] }) }), ['provider-or-otlp-env']);
+  assert.deepEqual(await reasons({}, { deployment: deploymentJson({ env: [{ name: 'OTEL_EXPORTER_OTLP_ENDPOINT', value: 'x' }] }) }), ['provider-or-otlp-env']);
+  assert.deepEqual(await reasons({}, { verdict: { state: 'stale', reasons: ['image-identity'], podUids: [] } }), ['image-identity', 'pod-identity']);
+  await assert.rejects((await adapters(root, { ownerOver: { root: '/elsewhere' } })).a.observe({}), (e) => e.code === 'foreign-checkout');
+  const parked = await (await adapters(root, { world: { pods: [] }, ownerOver: { pods: [], record: record({ phase: 'parked' }), deployment: { ...deploymentJson(), spec: { ...deploymentJson().spec, replicas: 0 } } } })).a.observe({});
+  assert.deepEqual([parked.replicas, parked.pods, parked.custody.pending], [0, [], false]);
+  const pending = await (await adapters(root, { ownerOver: { record: record({ phase: 'park-incomplete' }) } })).a.observe({});
+  assert.equal(pending.custody.pending, true);
+  const locked = await (await adapters(root, { ownerOver: { } })).a;
+  void locked;
+  const held = await adapters(root);
+  const lockedOwners = { ...baseOwners({ root }), acquireLock: () => { throw new Error('held'); } };
+  const a2 = await N.createNativeAdapters({ instance: 'dev-1', runId: RUN, stage: 'lean' }, { repoRoot: root, run: kubeWorld().run, runSync: () => ({ status: 0, stdout: '' }), owners: lockedOwners, app });
+  assert.equal((await a2.observe({})).custody.lockHeld, true);
+  void held;
+  const two = await N.createNativeAdapters({ instance: 'dev-1', runId: RUN, stage: 'two', twoReplicasNotAdmitted: true }, { repoRoot: root, run: kubeWorld().run, runSync: () => ({ status: 0, stdout: '' }), owners: baseOwners({ root }), app });
+  assert.equal((await two.observe({})).capacity.twoReplicas, 'not-admitted');
+});
+
+// ------------------------------------------------------------- normal client
+
+test('normal client goes through runAgentCommand; uncertain custody is never reported as a result', async () => {
+  const root = tmp();
+  const calls = [];
+  const runAgentCommand = async (parsed, options) => {
+    calls.push({ parsed, options });
+    const line = JSON.stringify({ classification: 'completed', workflowId: 'w', runId: TRUN });
+    return options.payload === 'uncertain' ? { exitCode: 1, line, result: { uncertain: true, classification: { code: 'agent-exec-identity-lost' } } } : { exitCode: 0, line, result: { uncertain: false } };
+  };
+  const { a } = await adapters(root, { ownerOver: { runAgentCommand } });
+  assert.deepEqual(await a.client.run({ command: 'submit', uuid: MISSION, payload: 'hello' }), { classification: 'completed', workflowId: 'w', runId: TRUN });
+  assert.deepEqual(calls[0].parsed, { command: 'agent-submit', instance: 'dev-1', agentArgs: { uuid: MISSION, runUuid: null } });
+  assert.deepEqual([calls[0].options.registryRoot, calls[0].options.checkout, calls[0].options.payload], ['/reg', root, 'hello']);
+  await a.client.run({ command: 'reconcile', uuid: MISSION, payload: 'hello' });
+  assert.equal(calls[1].parsed.command, 'agent-reconcile');
+  assert.deepEqual(await a.client.run({ command: 'submit', uuid: MISSION, payload: 'uncertain' }), { classification: 'transport-uncertain', code: 'agent-exec-identity-lost' });
+  await assert.rejects(a.client.run({ command: 'get', uuid: MISSION, payload: '' }), (e) => e.code === 'client-command-refused');
+  const garbage = await adapters(root, { ownerOver: { runAgentCommand: async () => ({ exitCode: 0, line: 'not json', result: { uncertain: false } }) } });
+  await assert.rejects(garbage.a.client.run({ command: 'submit', uuid: MISSION, payload: 'x' }), (e) => e.code === 'client-output-invalid');
+});
+
+// --------------------------------------------------------------- exact history
+
+test('exact-run history goes through the owned proof session seam, validated and normalized', async () => {
+  const root = tmp();
+  const payload = { metadata: { encoding: Buffer.from('json/plain').toString('base64') }, data: Buffer.from('{"missionId":"m"}').toString('base64') };
+  const historyJson = JSON.stringify({ events: [{ eventId: '1', eventType: 'EVENT_TYPE_WORKFLOW_EXECUTION_STARTED', workflowExecutionStartedEventAttributes: { workflowType: { name: 'wf' }, taskQueue: { name: 'q' }, input: { payloads: [payload] } } }] });
+  const seen = [];
+  const runHistorySession = async (input) => { seen.push(input); return input.missionId === MISSION ? { ok: true, result: { historyJson, historyEvents: 1, historySha256: 'x' } } : { ok: false, reason: 'frame-timeout' }; };
+  const { a } = await adapters(root, { ownerOver: { runHistorySession } });
+  await a.expectations().catch(() => undefined);
+  const h = await a.history.collect({ workflowId: `agent-core-e1-${MISSION}`, runId: TRUN });
+  assert.deepEqual([h.workflowId, h.runId, h.startType, h.taskQueue, h.executions, h.raw.events.length], [`agent-core-e1-${MISSION}`, TRUN, 'wf', 'q', 1, 1]);
+  assert.deepEqual([seen[0].runId, seen[0].missionId, seen[0].temporalRunId, seen[0].slot.slotId, seen[0].deps], [RUN, MISSION, TRUN, 'dev-1', { exec: { checkout: root } }]);
+  assert.equal(seen[0].journal.path, path.join(root, '.offscreen', 'qualification', RUN, 'journal.jsonl'));
+  // stage must be open: begins === ends + 1
+  assert.equal(seen[0].requirePrefix([{ type: 'stage-begin' }]), true);
+  assert.equal(seen[0].requirePrefix([{ type: 'stage-begin' }, { type: 'stage-end' }]), false);
+  await assert.rejects(a.history.collect({ workflowId: `agent-core-e1-${'8'.repeat(8)}-8888-4888-8888-888888888888`, runId: TRUN }), (e) => e.code === 'history-session:frame-timeout');
+  await assert.rejects(a.history.collect({ workflowId: 'other-prefix', runId: TRUN }), (e) => e.code === 'history-workflow-id-invalid');
+});
+
+// ------------------------------------------------------------------------ logs
+
+test('logs: live exact-pod logs, retained watcher copy when the pod is gone, explicit failure when neither exists', async () => {
+  const root = tmp();
+  const runDir = path.join(root, '.offscreen', 'qualification', RUN);
+  fs.mkdirSync(runDir, { recursive: true });
+  const line = (event, ts) => JSON.stringify({ event, generation: GEN, ts, workflowId: 'w' });
+  const live = await adapters(root, { world: { logs: `${line('model.started', '5')}\n${line('model.completed', '6')}\n` } });
+  const r = await live.a.logs.collect({ podUids: [POD] });
+  assert.deepEqual(r.events.map((e) => [e.event, e.podUid]), [['model.started', POD], ['model.completed', POD]]);
+  assert.match(r.rawText, /model\.completed/);
+  // pod gone (logs fail) -> retained file; absent -> typed failure, never an empty pass
+  const gone = await adapters(root, { deps: { run: kubeWorld({ logs: undefined }).run } });
+  const failing = recorder((command, argv) => (argv.includes('logs') ? bad() : kubeWorld().run(command, argv)));
+  const g = await adapters(root, { deps: { run: failing.run } });
+  await g.a.observe({}).catch(() => undefined);
+  await assert.rejects(g.a.logs.collect({ podUids: [POD] }), (e) => e.code === 'logs-unavailable');
+  fs.writeFileSync(path.join(runDir, `logs-${POD}.log`), `${line('stopped', '9')}\n`);
+  assert.deepEqual((await g.a.logs.collect({ podUids: [POD] })).events.map((e) => e.event), ['stopped']);
+  void gone;
+  const truncated = recorder((command, argv) => (argv.includes('logs') ? { ...ok('x'), truncated: true } : kubeWorld().run(command, argv)));
+  const t = await adapters(root, { deps: { run: truncated.run } });
+  fs.rmSync(path.join(runDir, `logs-${POD}.log`));
+  await t.a.observe({}).catch(() => undefined);
+  await assert.rejects(t.a.logs.collect({ podUids: [POD] }), (e) => e.code === 'logs-unavailable');
+});
+
+// ------------------------------------------------------------------ resources
+
+test('cgroup measurement: paced samples, exact peak, bound memory.max, OOM/restart/throttle counters, identity rechecked', async () => {
+  const root = tmp();
+  let t = 0;
+  const execs = [];
+  const files = { '/proc/1/cgroup': '0::/\n', '/sys/fs/cgroup/memory.max': `${512 * MIB}\n`, '/sys/fs/cgroup/memory.peak': `${300 * MIB}\n`, '/sys/fs/cgroup/memory.events': 'low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\n', '/sys/fs/cgroup/cpu.stat': 'usage_usec 5\nnr_periods 9\nnr_throttled 3\nthrottled_usec 77\n' };
+  const exec = (argv) => {
+    execs.push(argv);
+    if (argv.length === 3) return ok(`${200 * MIB}\nanon 1\ninactive_file ${50 * MIB}\n`);
+    return files[argv[1]] === undefined ? bad() : ok(files[argv[1]]);
+  };
+  const { a, k } = await adapters(root, { world: { exec }, deps: { nowMs: () => t, sleep: async (ms) => { t += ms; } } });
+  await a.observe({});
+  const cap = await a.metrics.capture({ podUid: POD, phase: 'idle', durationMs: 5000 });
+  assert.equal(cap.samples.length, 5);
+  assert.deepEqual(cap.samples.map((s) => s.tMs), [0, 1000, 2000, 3000, 4000]);
+  assert.deepEqual(cap.samples[0], { tMs: 0, current: 200 * MIB, inactiveFile: 50 * MIB });
+  assert.deepEqual([cap.peak, cap.memoryMax, cap.events, cap.restartCount, cap.cpu, cap.cgroup], [300 * MIB, 512 * MIB, { oom: 0, oom_kill: 0 }, 0, { nr_throttled: 3, throttled_usec: 77 }, { verified: true, path: '0::/' }]);
+  assert.deepEqual(Q.evaluateMemory(cap, { limitBytes: 512 * MIB, requestBytes: 384 * MIB, ownerPermitsFallback: false, sampled: false }).ok, true);
+  // every exec is a fixed read of cgroup files; no shell
+  assert.ok(execs.every((e) => e[0] === 'cat' && e.slice(1).every((f) => f.startsWith('/sys/fs/cgroup/') || f === '/proc/1/cgroup')));
+  // unbound cgroup, configured-limit mismatch, missing peak, unreadable counters are all non-verifying
+  for (const [name, patch] of Object.entries({
+    'nested cgroup path': { '/proc/1/cgroup': '0::/kubepods/x\n' }, 'limit mismatch': { '/sys/fs/cgroup/memory.max': `${768 * MIB}\n` },
+    'unlimited': { '/sys/fs/cgroup/memory.max': 'max\n' },
+  })) {
+    Object.assign(files, patch);
+    const c = await a.metrics.capture({ podUid: POD, phase: 'cold', durationMs: 0 });
+    assert.equal(c.cgroup.verified, false, name);
+    Object.assign(files, { '/proc/1/cgroup': '0::/\n', '/sys/fs/cgroup/memory.max': `${512 * MIB}\n` });
+  }
+  delete files['/sys/fs/cgroup/memory.peak'];
+  assert.equal((await a.metrics.capture({ podUid: POD, phase: 'cold', durationMs: 0 })).peak, null);
+  files['/sys/fs/cgroup/memory.peak'] = `${300 * MIB}\n`;
+  // the exact Pod must still exist with the same UID after measurement
+  const swapped = await adapters(root, { world: { exec, podAfter: () => podJson(POD2) } });
+  await swapped.a.observe({});
+  await assert.rejects(swapped.a.metrics.capture({ podUid: POD, phase: 'cold', durationMs: 0 }), (e) => e.code === 'pod-identity-changed');
+  const deleting = await adapters(root, { world: { exec, podAfter: () => podJson(POD, { metadata: { deletionTimestamp: 'x' } }) } });
+  await deleting.a.observe({});
+  await assert.rejects(deleting.a.metrics.capture({ podUid: POD, phase: 'cold', durationMs: 0 }), (e) => e.code === 'pod-identity-changed');
+  void k;
+});
+
+// -------------------------------------------------------------------- shutdown
+
+test('shutdown evidence comes from the retained watcher and exact process generation; missing evidence is never success', async () => {
+  const root = tmp();
+  const runDir = path.join(root, '.offscreen', 'qualification', RUN);
+  fs.mkdirSync(runDir, { recursive: true });
+  const { a, k } = await adapters(root);
+  const watch = (rows) => fs.writeFileSync(path.join(runDir, 'watch.jsonl'), `${rows.map((r) => JSON.stringify({ uid: POD, ...r })).join('\n')}\n`);
+  const logs = (gen = GEN) => fs.writeFileSync(path.join(runDir, `logs-${POD}.log`), [{ event: 'startup', ts: '1' }, { event: 'ready', ts: '2' }, { event: 'draining', ts: '3000000000' }, { event: 'stopped', ts: '7000000000' }].map((e) => JSON.stringify({ ...e, generation: gen })).join('\n'));
+  assert.equal(await a.shutdown.collect({ podUid: POD, generation: GEN }), null, 'no watcher record');
+  watch([{ ready: true, running: true }, { ready: false, running: true, deletionTimestamp: '2026-11-29T10:00:00Z' }, { ready: false, running: false, deletionTimestamp: '2026-11-29T10:00:00Z', terminated: { exitCode: 0, reason: 'Completed', finishedAt: '2026-11-29T10:00:05Z' } }]);
+  logs();
+  const obs = await a.shutdown.collect({ podUid: POD, generation: GEN });
+  assert.deepEqual(obs, { sigtermTs: '3000000000', readyDropTs: '3000000000', statusReadinessDropped: true, drainingObserved: true, stoppedObserved: true, appDurationMs: 4000, terminationMs: 5000, exitCode: 0, forcedKill: false, oomKilled: false });
+  assert.deepEqual(Q.evaluateShutdown(obs), { ok: true, reasons: [] });
+  // wrong process generation: events are not attributed
+  logs('other-gen');
+  const wrong = await a.shutdown.collect({ podUid: POD, generation: GEN });
+  assert.deepEqual([wrong.drainingObserved, wrong.stoppedObserved], [false, false]);
+  assert.equal(Q.evaluateShutdown(wrong).ok, false);
+  logs();
+  // forced kill and OOM are classified
+  watch([{ ready: false, running: true, deletionTimestamp: '2026-11-29T10:00:00Z' }, { terminated: { exitCode: 137, reason: 'OOMKilled', finishedAt: '2026-11-29T10:00:50Z' } }]);
+  const killed = await a.shutdown.collect({ podUid: POD, generation: GEN });
+  assert.deepEqual([killed.forcedKill, killed.oomKilled, killed.terminationMs], [true, true, 50000]);
+  assert.ok(Q.evaluateShutdown(killed).reasons.includes('forced-kill'));
+  // readiness drop never observed independently
+  watch([{ ready: true, running: true }, { terminated: { exitCode: 0, reason: 'Completed', finishedAt: '2026-11-29T10:00:05Z' }, deletionTimestamp: '2026-11-29T10:00:00Z' }]);
+  assert.equal((await a.shutdown.collect({ podUid: POD, generation: GEN })).statusReadinessDropped, false);
+  void k;
+});
+
+test('shutdown falls back to the exact CRI container on a verified Kind node, read-only, when the Pod vanished first', async () => {
+  const root = tmp();
+  const runDir = path.join(root, '.offscreen', 'qualification', RUN);
+  fs.mkdirSync(runDir, { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'watch.jsonl'), `${JSON.stringify({ uid: POD, node: 'n1', containerId: 'abc123', ready: false, running: true, deletionTimestamp: '2026-11-29T10:00:00Z' })}\n`);
+  const docker = (label) => recorder((command, argv) => {
+    if (command !== 'docker') return undefined;
+    if (argv[0] === 'inspect') return ok(`${label}\n`);
+    if (argv[0] === 'exec') return ok(JSON.stringify({ status: { exitCode: 0, reason: 'Completed', finishedAt: '2026-11-29T10:00:04Z' } }));
+    return undefined;
+  });
+  const good = docker('offscreen-dev');
+  const { a } = await adapters(root, { deps: { run: good.run } });
+  const obs = await a.shutdown.collect({ podUid: POD, generation: GEN });
+  assert.deepEqual([obs.exitCode, obs.terminationMs], [0, 4000]);
+  assert.deepEqual(good.calls.map((c) => [c.command, c.argv.slice(0, 3)]), [['docker', ['inspect', '--format', '{{ index .Config.Labels "io.x-k8s.kind.cluster" }}']], ['docker', ['exec', 'n1', 'crictl']]]);
+  assert.deepEqual(good.calls[1].argv, ['exec', 'n1', 'crictl', 'inspect', '--output', 'json', 'abc123']);
+  const foreign = docker('some-other-cluster');
+  const f = await adapters(root, { deps: { run: foreign.run } });
+  assert.equal((await f.a.shutdown.collect({ podUid: POD, generation: GEN })).exitCode, null, 'unverified node is never inspected');
+  assert.equal(foreign.calls.length, 1);
+});
+
+// --------------------------------------------------------------- replay/evidence
+
+test('replay: frozen image identity, host headroom, one bounded isolated docker run, no shell', async () => {
+  const root = tmp();
+  const docker = recorder((command, argv) => {
+    if (argv[0] === 'image') return ok(`${CONFIG}\n`);
+    if (argv[0] === 'run') return { ...ok('{"ok":true}\n'), durationMs: 1234 };
+    return undefined;
+  });
+  const meminfo = (kb) => () => `MemTotal: 1 kB\nMemAvailable: ${kb} kB\n`;
+  const { a } = await adapters(root, { deps: { run: docker.run, readMeminfo: meminfo(4 * 1024 * 1024) } });
+  assert.equal(await a.replay.imageId(REF), CONFIG);
+  assert.deepEqual(docker.calls[0], { command: 'docker', argv: ['image', 'inspect', '--format', '{{.Id}}', REF], opts: undefined });
+  const command = Q.buildReplayCommand({ imageRef: REF, imageId: CONFIG, memoryBound: N.REPLAY_MEMORY_BOUND, expectBundleSha256: BUNDLE });
+  const r = await a.replay.run({ command, stdin: '{"events":[]}' });
+  assert.deepEqual([r.exitCode, r.timedOut, r.durationMs, r.stdout], [0, false, 1234, '{"ok":true}\n']);
+  const call = docker.calls[1];
+  assert.equal(call.command, 'docker');
+  assert.deepEqual(call.argv, command.argv.slice(1));
+  assert.deepEqual([call.opts.input, call.opts.timeoutMs], ['{"events":[]}', 60_000]);
+  assert.ok(!call.argv.some((x) => ['-v', '--volume', '--mount', '--privileged', '-e', '--env', '-p'].includes(x)), 'no mounts, env, ports or privileges');
+  // low host headroom and non-isolated commands refuse before any process starts
+  const low = await adapters(root, { deps: { run: docker.run, readMeminfo: meminfo(1024 * 1024) } });
+  await assert.rejects(low.a.replay.run({ command, stdin: 'x' }), (e) => e.code === 'replay-host-headroom');
+  await assert.rejects(a.replay.run({ command: { argv: ['docker', 'run', '--rm', REF], timeoutMs: 1 }, stdin: 'x' }), (e) => e.code === 'replay-command-refused');
+  await assert.rejects(a.replay.run({ command: { argv: ['sh', '-c', 'x'], timeoutMs: 1 }, stdin: 'x' }), (e) => e.code === 'replay-command-refused');
+  assert.equal(docker.calls.length, 2);
+  const timed = recorder(() => ({ ...ok(''), status: null, timedOut: true, durationMs: 60_001 }));
+  const t = await adapters(root, { deps: { run: timed.run, readMeminfo: meminfo(4 * 1024 * 1024) } });
+  const tr = await t.a.replay.run({ command, stdin: 'x' });
+  assert.deepEqual([tr.exitCode, tr.timedOut], [null, true]);
+  assert.ok(Q.evaluateReplay(tr, { workflowId: 'w' }, { bundleSha256: BUNDLE }).includes('replay-timeout'));
+  const bad2 = await adapters(root, { deps: { run: recorder(() => bad()).run } });
+  await assert.rejects(bad2.a.replay.imageId(REF), (e) => e.code === 'image-inspect-failed');
+});
+
+test('private evidence: 0600, atomic, never overwrites, failure propagates', async () => {
+  const root = tmp();
+  fs.mkdirSync(path.join(root, '.offscreen', 'qualification', RUN), { recursive: true });
+  const { a } = await adapters(root);
+  const file = await a.evidence.write({ overall: 'PASS' });
+  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { overall: 'PASS' });
+  assert.deepEqual(fs.readdirSync(path.dirname(file)), ['receipt.json']);
+  await assert.rejects(a.evidence.write({ overall: 'FAIL' }), (e) => e.code === 'receipt-exists');
+  const noDir = await adapters(tmp());
+  await assert.rejects(noDir.a.evidence.write({}), (e) => e.code === 'ENOENT');
+});
+
+// ------------------------------------------------------- read-only discipline
+
+test('every kubectl/docker verb the adapters can issue is read-only or the one isolated replay', async () => {
+  const root = tmp();
+  const runDir = path.join(root, '.offscreen', 'qualification', RUN);
+  fs.mkdirSync(runDir, { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'watch.jsonl'), `${JSON.stringify({ uid: POD, node: 'n1', containerId: 'abc', ready: false, running: true, deletionTimestamp: 'x' })}\n`);
+  const world = kubeWorld({ exec: (argv) => (argv.length === 3 ? ok(`${MIB}\ninactive_file 1\n`) : ok('0::/\n')) });
+  const docker = recorder((command, argv) => (command === 'docker' ? (argv[0] === 'inspect' ? ok('offscreen-dev\n') : ok('{"status":{"exitCode":0}}')) : world.run(command, argv)));
+  const { a } = await adapters(root, { deps: { run: docker.run, readMeminfo: () => 'MemAvailable: 99999999 kB' } });
+  await a.observe({});
+  await a.logs.collect({ podUids: [POD] });
+  await a.metrics.capture({ podUid: POD, phase: 'cold', durationMs: 0 });
+  await a.shutdown.collect({ podUid: POD, generation: GEN });
+  await a.replay.imageId(REF);
+  const kinds = new Set(docker.calls.map((c) => (c.command === 'kubectl' ? `kubectl:${verbOf(c.argv)}` : `docker:${c.argv[0]}`)));
+  const allowed = new Set(['kubectl:get', 'kubectl:logs', 'kubectl:exec', 'docker:inspect', 'docker:exec', 'docker:image']);
+  for (const k of kinds) assert.ok(allowed.has(k), `unexpected verb ${k}`);
+  const text = JSON.stringify(docker.calls);
+  for (const forbidden of ['scale', 'delete', 'patch', 'apply', 'rollout', 'edit', 'replace', 'create', '--force', 'port-forward']) {
+    assert.ok(!docker.calls.some((c) => c.argv.includes(forbidden)), forbidden);
+  }
+  void text;
+  assert.ok(docker.calls.filter((c) => c.command === 'kubectl').every((c) => c.argv[0] === '--context' && c.argv[1] === N.CONTEXT), 'explicit context on every kubectl call');
+  assert.ok(docker.calls.filter((c) => c.argv.includes('exec') && c.command === 'kubectl').every((c) => c.argv.includes('-c') && c.argv.includes('agent-worker') && c.argv.includes('--')), 'exec is container-scoped with a fixed argv');
+});
+
+// ----------------------------------------------------------------------- git
+
+test('git ignore check: ignored, not ignored and failure are three distinct results', async () => {
+  const root = tmp();
+  const mk = (status) => N.createNativeAdapters({ instance: 'dev-1', runId: RUN, stage: 'initial' }, { repoRoot: root, run: kubeWorld().run, runSync: () => ({ status }), owners: baseOwners({ root }), app });
+  assert.equal((await mk(0)).isGitIgnored(path.join(root, '.offscreen', 'qualification', RUN)), true);
+  assert.equal((await mk(1)).isGitIgnored(path.join(root, '.offscreen', 'qualification', RUN)), false);
+  const failing = await mk(128);
+  assert.throws(() => failing.isGitIgnored('x'), (e) => e.code === 'git-check-ignore-failed');
+});
+
+// -------------------------------------------------------------------- watcher
+
+function fakeSpawn() {
+  const procs = [];
+  const spawn = (command, argv, opts) => {
+    const handlers = {};
+    const out = { on: (ev, fn) => { handlers[`out:${ev}`] = fn; } };
+    const proc = { command, argv, opts, killed: [], stdout: out, on: (ev, fn) => { handlers[ev] = fn; }, kill: (s) => { proc.killed.push(s); return true; }, emit: (text) => handlers['out:data']?.(Buffer.from(text)), close: (code = 0) => handlers.close?.(code) };
+    procs.push(proc);
+    return proc;
+  };
+  return { spawn, procs };
+}
+
+test('watcher arguments are strict and authorization is judged first', () => {
+  const good = ['--instance', 'dev-1', '--run-id', RUN, '--authorize-live', W.AUTHORIZATION_TOKEN];
+  assert.deepEqual(W.parseArgs(good), { instance: 'dev-1', runId: RUN });
+  for (const argv of [good.slice(0, 4), [...good, '--stage', 'lean'], good.map((x) => (x === 'dev-1' ? 'dev-0' : x)), good.map((x) => (x === RUN ? 'nope' : x)), ['--instance', 'dev-1', '--instance', 'dev-2', '--authorize-live', W.AUTHORIZATION_TOKEN], good.map((x) => (x === W.AUTHORIZATION_TOKEN ? 'yes' : x))]) {
+    assert.throws(() => W.parseArgs(argv), (e) => e instanceof W.WatchError);
+  }
+});
+
+test('watcher: read-only pod watch, one log follower per Running pod UID, private retained evidence', async () => {
+  const root = tmp();
+  const runDir = path.join(root, '.offscreen', 'qualification', RUN);
+  await assert.rejects(W.runWatcher({ instance: 'dev-1', runId: RUN }, { repoRoot: root, spawn: () => assert.fail('spawned') }), (e) => e.code === 'journal-missing');
+  fs.mkdirSync(runDir, { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'journal.jsonl'), '');
+  const { spawn, procs } = fakeSpawn();
+  const seen = [];
+  const pending = W.runWatcher({ instance: 'dev-1', runId: RUN }, { repoRoot: root, spawn, now: () => 'T', onRecord: (r) => seen.push(r) });
+  const evt = (type, uid, over = {}) => `${JSON.stringify({ type, object: podJson(uid, over) })}\n`;
+  const watch = procs[0];
+  assert.deepEqual(watch.argv, ['--context', 'kind-offscreen-dev', 'get', '--raw', '/api/v1/namespaces/offscreen-dev-1/pods?watch=1&labelSelector=app%3Dagent-worker&timeoutSeconds=1500']);
+  watch.emit(evt('ADDED', POD, { }).slice(0, 40));
+  watch.emit(evt('ADDED', POD).slice(40));
+  watch.emit(evt('MODIFIED', POD));
+  watch.emit('not json\n');
+  watch.emit(evt('ADDED', POD2));
+  watch.emit(evt('MODIFIED', POD2, { metadata: { deletionTimestamp: '2026-11-29T10:00:00Z' } }));
+  watch.emit(evt('DELETED', POD, { cs: { state: { terminated: { exitCode: 0, reason: 'Completed', finishedAt: '2026-11-29T10:00:05Z' } }, ready: false } }));
+  assert.equal(procs.filter((p) => p.argv.includes('logs')).length, 2, 'one follower per Running pod UID, none duplicated');
+  assert.deepEqual(procs[1].argv, ['--context', 'kind-offscreen-dev', '-n', 'offscreen-dev-1', 'logs', '-f', `agent-worker-${POD.slice(-2)}`, '-c', 'agent-worker']);
+  procs[1].emit(`${JSON.stringify({ event: 'draining', generation: GEN, ts: '3' })}\n`);
+  watch.close(0);
+  const result = await pending;
+  assert.deepEqual([result.followers, result.exit], [2, 0]);
+  assert.ok(procs.slice(1).every((p) => p.killed.includes('SIGTERM')));
+  const rows = fs.readFileSync(path.join(runDir, 'watch.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.equal(rows.length, 5);
+  assert.deepEqual([rows[4].type, rows[4].terminated.exitCode, rows[4].ready], ['DELETED', 0, false]);
+  assert.equal(rows[3].deletionTimestamp, '2026-11-29T10:00:00Z');
+  assert.ok(rows.every((r) => !('env' in r) && !('spec' in r)), 'no env or spec is retained');
+  assert.equal(fs.statSync(path.join(runDir, 'watch.jsonl')).mode & 0o777, 0o600);
+  assert.equal(fs.statSync(path.join(runDir, `logs-${POD}.log`)).mode & 0o777, 0o600);
+  assert.match(fs.readFileSync(path.join(runDir, `logs-${POD}.log`), 'utf8'), /draining/);
+  // the only verbs are get --raw and logs -f
+  assert.ok(procs.every((p) => p.command === 'kubectl' && ((p.argv.includes('get') && p.argv.includes('--raw')) || (p.argv.includes('logs') && p.argv.includes('-f')))));
+  assert.equal(seen.length, 5);
+});
+
+// -------------------------------------------------- end to end with the driver
+
+test('the driver builds native adapters only through the factory and refuses on construction failure', async () => {
+  const r = await Q.main(['--instance', 'dev-1', '--run-id', RUN, '--stage', 'initial', '--authorize-live', 'worker-runtime-e1'], async () => { throw new N.NativeAdapterError('foreign-checkout'); });
+  assert.deepEqual([r.exitCode, JSON.parse(r.line)], [1, { refused: 'foreign-checkout' }]);
+});

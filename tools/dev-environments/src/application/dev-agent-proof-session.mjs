@@ -18,6 +18,7 @@
  * final identity and a persisted final receipt under the same lock.
  */
 
+import { createHash } from 'node:crypto';
 import * as nodeFs from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { isCanonicalUuid } from '../domain/dev-agent-worker.mjs';
@@ -124,6 +125,12 @@ const FRAME_SCHEMAS = Object.freeze({
     ok: (f) => isSeq(f.seq) && uuid(f.missionId) && uuid(f.temporalRunId) && OUTCOME_CLASSES.has(f.classification),
   },
   end: { keys: [], ok: () => true },
+  'history-begin': { keys: ['missionId', 'temporalRunId'], ok: (f) => uuid(f.missionId) && uuid(f.temporalRunId) },
+  'history-result': {
+    keys: ['missionId', 'temporalRunId', 'historyEvents', 'historyJson'],
+    ok: (f) => uuid(f.missionId) && uuid(f.temporalRunId) && Number.isInteger(f.historyEvents) && f.historyEvents > 0 &&
+      f.historyEvents <= 100_000 && typeof f.historyJson === 'string' && f.historyJson.length > 0,
+  },
   'malformed-result': {
     keys: ['caseId', 'missionId', 'temporalRunId', 'classification', 'code', 'steps', 'toolCalls', 'activitySchedules', 'historyEvents'],
     ok: (f) => MALFORMED_CASES.includes(f.caseId) && uuid(f.missionId) && uuid(f.temporalRunId) &&
@@ -131,8 +138,8 @@ const FRAME_SCHEMAS = Object.freeze({
       isNonNeg(f.steps) && isNonNeg(f.toolCalls) && isNonNeg(f.activitySchedules) && isNonNeg(f.historyEvents),
   },
 });
-const HOST_TO_CHILD = new Set(['begin', 'malformed-begin', 'confirm']);
-const CHILD_TO_HOST = new Set(['ack', 'outcome', 'end', 'malformed-result']);
+const HOST_TO_CHILD = new Set(['begin', 'malformed-begin', 'history-begin', 'confirm']);
+const CHILD_TO_HOST = new Set(['ack', 'outcome', 'end', 'malformed-result', 'history-result']);
 
 function validateFrameShape(frame, runId, allowed) {
   if (!isRecord(frame) || frame.v !== PROTOCOL_VERSION || frame.runId !== runId || typeof frame.kind !== 'string') {
@@ -574,6 +581,37 @@ export function runMalformedSession({ journal, runId, caseId, missionId, slot, d
       const denied = f.classification === 'denied' && f.code === 'invalid-mission' &&
         f.steps === 0 && f.toolCalls === 0 && f.activitySchedules === 0;
       return { complete: denied, result: fields };
+    },
+  };
+  return runSession({ journal, runId, slot, deps, spec, requirePrefix });
+}
+
+/**
+ * Read-only exact-run history retrieval seam (proof-only, never the public CLI).
+ * No intent list, ack or confirm: one `history-begin`, one `history-result`
+ * (replay-compatible proto-JSON string inside one <=128 KiB frame, so an
+ * oversized history fails closed, never truncated), then `end`. The history body
+ * is returned to the caller and only its hash and event count are journaled.
+ */
+export function runHistorySession({ journal, runId, missionId, temporalRunId, slot, deps = {}, requirePrefix }) {
+  if (!uuid(missionId) || !uuid(temporalRunId)) throw proofError('history-ids-invalid');
+  const stage = `history:${temporalRunId}`;
+  const spec = {
+    stage,
+    items: [],
+    beginKind: 'history-begin',
+    beginFields: { missionId, temporalRunId },
+    intentExtra: { missionId, temporalRunId },
+    async collect({ wait, handle }) {
+      const f = await wait(CONFIRM_MS * 6);
+      if (f.kind !== 'history-result') throw proofError('frame-unexpected');
+      if (f.missionId !== missionId || f.temporalRunId !== temporalRunId) throw proofError('outcome-mismatch');
+      let parsed;
+      try { parsed = JSON.parse(f.historyJson); } catch { throw proofError('history-malformed'); }
+      if (!isRecord(parsed) || !Array.isArray(parsed.events) || parsed.events.length !== f.historyEvents) throw proofError('history-malformed');
+      const historySha256 = createHash('sha256').update(f.historyJson).digest('hex');
+      appendJournal(handle, { type: 'history-result', stage, missionId, temporalRunId, historyEvents: f.historyEvents, historySha256 });
+      return { complete: true, result: { historyJson: f.historyJson, historyEvents: f.historyEvents, historySha256 } };
     },
   };
   return runSession({ journal, runId, slot, deps, spec, requirePrefix });
