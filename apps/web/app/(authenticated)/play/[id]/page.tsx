@@ -5,6 +5,7 @@ import { storySnapshotSchema } from '@offscreen/story-interface/stories';
 import { requireViewer } from '@/src/server/viewer';
 import { readNestJson } from '@/src/server/nest-reader';
 import { seedAuthorizedQuery } from '@/src/server/seed-authorized-query';
+import { OwnerPageBoundary } from '@/src/features/session/owner-page-boundary';
 import { createServerQueryClient } from '@/src/shared/api/query-client';
 import { storySnapshotQueryOptions } from '@/src/shared/api/story-snapshot-query';
 import { PlayQueryBoundary } from '@/src/features/play/play-query-boundary';
@@ -35,10 +36,12 @@ export default async function PlayPage({
     snapshot,
   );
   return (
-    <HydrationBoundary state={dehydrate(queryClient)}>
-      <PlayQueryBoundary>
-        <PlayScene viewerId={viewer.user.id} storyId={storyId} />
-      </PlayQueryBoundary>
-    </HydrationBoundary>
+    <OwnerPageBoundary purpose="player" tag={viewer.ownerTag}>
+      <HydrationBoundary state={dehydrate(queryClient)}>
+        <PlayQueryBoundary>
+          <PlayScene viewerId={viewer.user.id} storyId={storyId} />
+        </PlayQueryBoundary>
+      </HydrationBoundary>
+    </OwnerPageBoundary>
   );
 }
