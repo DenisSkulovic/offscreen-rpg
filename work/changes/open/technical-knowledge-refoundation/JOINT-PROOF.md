@@ -68,6 +68,7 @@ node --input-type=module <<'JS'
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import {execFileSync} from 'node:child_process';
 import {collectMaintainedPages,buildWikiModel} from './scripts/repo-tools/wiki-core/model.mjs';
 import {routePages,buildSectionIndex} from './scripts/repo-tools/wiki-core/route.mjs';
 import {parseMarkdownDocument} from './scripts/repo-tools/wiki-core/markdown.mjs';
@@ -85,7 +86,10 @@ function files(dir) {
 assert.deepEqual(files('docs-next').sort(),ev.stagePaths.slice().sort());
 for(const p of ev.canonicalReplacementPaths) {
  const ids=ev.sourceArticles.find(x=>x.path===p).headings.map(h=>h.anchor);
- assert.deepEqual(parseMarkdownDocument(fs.readFileSync('docs-next/'+p.slice(5),'utf8')).headings.map(h=>h.id),ids,p);
+ const original=parseMarkdownDocument(execFileSync('git',['show',ev.sourceSha+':'+p],{encoding:'utf8',maxBuffer:16*1024*1024})).headings;
+ const tuples=hs=>hs.map(h=>[h.id,h.text,h.depth]);
+ assert.deepEqual(original.map(h=>h.id),ids,p+' frozen identity');
+ assert.deepEqual(tuples(parseMarkdownDocument(fs.readFileSync('docs-next/'+p.slice(5),'utf8')).headings),tuples(original),p+' heading identity, text and depth');
 }
 const forbidden=p=>typeof p==='string'&&(p==='docs-next'||p.startsWith('docs-next/'));
 assert.ok(!collectMaintainedPages('.').some(forbidden));
@@ -101,7 +105,7 @@ console.log('Exact populated stage inventory and discovery exclusion PASS');
 JS
 ```
 
-Run above only when complete actual stage exists; negative foreign file/symlink and unknown heading must fail before publication. A duplicate or missing path is an error, not a count-only check. For a negative rehearsal, use a temporary disposable directory or a separate fixture worktree; never insert a foreign file into someone else's worktree. No guard weakening.
+Run above only when complete actual stage exists; negative foreign file/symlink, unknown heading and same-slug altered heading text/depth must fail before publication. A duplicate or missing path is an error, not a count-only check. For a negative rehearsal, use a temporary disposable directory or a separate fixture worktree; never insert a foreign file into someone else's worktree. No guard weakening.
 
 ## Canonical publication
 
@@ -123,10 +127,14 @@ All are exact mechanical substitutions in [11 source map](2026-11-29--pwr-e4-11-
 
 ## Post-cutover proof
 
-On the clean candidate capture raw command output/exit and graph/issues JSON for the exact SHA, same as owner preflight. Before 11 archive, compare authorized changed-content path set to the reconciled latest main (not old baseline); exclude only explicit lifecycle changes recorded by custodian, never source or product files. Use `git diff --name-status <current-main-sha> HEAD` and `git ls-tree -r HEAD docs/technical`; compare exact expected 61 identities and byte equality for 17 P + 3 no-op against current main. Record all 41 final blobs and exact 798 heading IDs; no dropped or added canonical paths. Confirm `test ! -e docs-next`, and no graph node/edge or canonical reference to it. Preserve every binding row including multiplicity and rationale (ignore line shift only), check exact endpoints and source labels. Existing four broken-path errors in candidate articles must resolve; source-map broken links corrected by exact replacements. Baseline unrelated errors/known warnings need not disappear; new or changed issue identity is not a PASS. Compare normalized `(severity, code, path, target, message)` multiset (ignore line shifts only); content health compares `(severity,code,path,quote,message)` with explicit resolution or planner justification for changed quote. Strict checker compare `(path, diagnostic text)` ignoring line position, not aggregate counts. Clean baseline actual current main must be captured before final acceptance if it moved, with unrelated concurrent new issue tracked separately, not attributed to E4. No missing parser (exit 3) or missing graph counted as success.
+On the clean candidate capture raw command output/exit and graph/issues JSON for the exact SHA, same as owner preflight. Set `reconciled_main` to the full current-main SHA recorded and reconciled in T02; use that exact ancestor for committed-range whitespace validation. Joint semantic acceptance explicitly inspects persistence `#story-snapshot-and-chronology`, `#scene-checkpoint-v2-storage` and `#mutable-field-inventory`: no blanket current v2 refusal in any; guarded reconstruction, actual refusal conditions, selected completeness, v1 history, storage limits and publication fence conserved; no native/release/arbitrary active-work proof upgrade. Before 11 archive, compare authorized changed-content path set to the reconciled latest main (not old baseline); exclude only explicit lifecycle changes recorded by custodian, never source or product files. Use `git diff --name-status <current-main-sha> HEAD` and `git ls-tree -r HEAD docs/technical`; compare exact expected 61 identities and byte equality for 17 P + 3 no-op against current main. Record all 41 final blobs and exact 798 heading IDs; no dropped or added canonical paths. Confirm `test ! -e docs-next`, and no graph node/edge or canonical reference to it. Preserve every binding row including multiplicity and rationale (ignore line shift only), check exact endpoints and source labels. Existing four broken-path errors in candidate articles must resolve; source-map broken links corrected by exact replacements. Baseline unrelated errors/known warnings need not disappear; new or changed issue identity is not a PASS. Compare normalized `(severity, code, path, target, message)` multiset (ignore line shifts only); content health compares `(severity,code,path,quote,message)` with explicit resolution or planner justification for changed quote. Strict checker compare `(path, diagnostic text)` ignoring line position, not aggregate counts. Clean baseline actual current main must be captured before final acceptance if it moved, with unrelated concurrent new issue tracked separately, not attributed to E4. No missing parser (exit 3) or missing graph counted as success.
 
 ```bash
 sha=$(git rev-parse HEAD)
+# Set reconciled_main to the exact T02 receipt SHA before this block.
+: "${reconciled_main:?set exact reconciled main SHA from T02 receipt}"
+test "$(git rev-parse --verify "$reconciled_main^{commit}")" = "$reconciled_main"
+git merge-base --is-ancestor "$reconciled_main" "$sha"
 test -z "$(git status --porcelain)"
 out="out/pwr-e4-acceptance/$sha"
 git check-ignore -q "$out/receipt.json"
@@ -136,6 +144,7 @@ run wiki-health pnpm wiki:health --json
 run content-health pnpm wiki:content-health --json
 run docs-check python3 scripts/check_docs.py
 run diff-check git diff --check
+run committed-diff-check git diff --check "$reconciled_main" "$sha"
 test -f "out/wiki-health/$sha/graph.json"
 test -f "out/wiki-health/$sha/issues.json"
 cp "out/wiki-health/$sha/graph.json" "$out/graph.json"
@@ -146,6 +155,6 @@ for p in work/changes/open/technical-knowledge-refoundation/2026-11-29--pwr-e4-*
 done
 ```
 
-The command captures diagnostics, not a PASS by itself. Acceptance lead compares exact issue/graph/path identities and per-article source receipts; no runtime checks required. Use existing wiki read/find for fixed reader journeys, inspect actual answer, correct owner/heading, negative and source/evidence tier. No search redesign and no requirement to cure unrelated ranking limitations. Record proof not run as NOT RUN. Acceptance lead independently validates actual final revision; owner accepts exact SHA; archive group and design under existing lifecycle, maintain ledger and verified historical links; only custodian merges main after actual gates. If accepted revision changes, rerun affected qualification.
+The command captures diagnostics, not a PASS by itself. Both whitespace checks must exit 0; the committed-range check must use the exact reconciled-main ancestor from T02. Acceptance lead compares exact issue/graph/path identities and per-article source receipts; no runtime checks required. Use existing wiki read/find for fixed reader journeys, inspect actual answer, correct owner/heading, negative and source/evidence tier. No search redesign and no requirement to cure unrelated ranking limitations. Record proof not run as NOT RUN. Acceptance lead independently validates actual final revision; owner accepts exact SHA; archive group and design under existing lifecycle, maintain ledger and verified historical links; only custodian merges main after actual gates. If accepted revision changes, rerun affected qualification.
 
 **Limitations of planning environment:** original full-checkout preflight was owner-run, not run remotely. Candidate plan guards and populated staging check remain NOT RUN (no installed pinned local Node/pnpm parser environment in planner sandbox). No production or native certification, no paid call. The exact commands above are proof obligations, not past results.
