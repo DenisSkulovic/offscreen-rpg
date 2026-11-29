@@ -1,6 +1,6 @@
 # Inference Foundation E1 | proposed target
 
-**Authority:** design candidate only. Read README and CUSTODY together. The target is deliberately one route and one guarded model boundary; it does not replace the agent loop or become a new service.
+**Authority:** design candidate only. Read README and CUSTODY together. The target is deliberately one text route and one guarded model boundary; it does not replace the agent loop or become a new service. The wider inference direction includes media and other modalities. [Usage composition](USAGE-MODEL.md) separates trusted normalized metering, valuation, entitlements, allocation and funding; provider adapters never decide subscription or budget policy.
 
 ## Composition and decision space
 
@@ -12,7 +12,7 @@
 | General routing and provider packages | Defer: one fixed adapter/route does not justify separate packages per concern. |
 | Vercel provider-compatible Node adapter at model Activity boundary | Selected: actual pinned offline specimen passed; reuse native loop and model Activity, put guard immediately before the irreversible effect. |
 
-Proposed physical layout: activate `packages/ai/inference` as `@offscreen/inference` (Node-only; no Workflow import); internal route, wire, normalize and guarded-model modules. `ai/model-routing` and `ai/ai-providers` remain README-only. Extract common pure usage policy resolver into existing `@offscreen/usage-policy` while maintaining legacy import compatibility. Select the Node-only commerce custody owner `packages/commerce/usage-custody` (`@offscreen/usage-custody`), preserving existing legacy SQL declaration placement and adding generic tables at the new owner. See CUSTODY for the exclusive paid-lane cutover, migration ownership and remaining IF-E1-D02 evidence. Inference depends on this narrow authority port, not Story Engine. Core never imports either Node owner. Worker composition creates the provider and ledger clients. No API or public endpoint for paid transport.
+Proposed physical layout: activate `packages/ai/inference` as `@offscreen/inference` (Node-only; no Workflow import); internal route, wire, normalize and guarded-model modules. `ai/model-routing` and `ai/ai-providers` remain README-only. Extract common pure usage policy resolver into existing `@offscreen/usage-policy` while maintaining legacy import compatibility; add the typed E1 budget rule/metric registry and pure resolved allocation-plan contract from USAGE-MODEL. Custody consumes the complete trusted plan, not model-specific quota branches. Select the Node-only commerce custody owner `packages/commerce/usage-custody` (`@offscreen/usage-custody`), preserving existing legacy SQL declaration placement and adding generic tables at the new owner. See CUSTODY for the exclusive paid-lane cutover, migration ownership and remaining IF-E1-D02 evidence. Inference depends on this narrow authority port, not Story Engine. Core never imports either Node owner. Worker composition creates the provider and ledger clients. No API or public endpoint for paid transport.
 
 ```mermaid
 flowchart TD
