@@ -57,7 +57,7 @@ Record the actual selected model and speed, or say they are unverified. Record C
 | careful-engineer | Grok 4.6 Medium **exception only** | A named, owner-authorized high-risk implementation or diagnosis. |
 | boundary-reviewer | Grok 4.6 Medium **exception only** | A named independent adversarial diff review. Not mandatory per Change. |
 
-`design-challenger` and `test-strategist` use inherit and are **not approved for automatic invocation**. Do not use them until their model is explicitly pinned and the owner asks. Prefer an independent review context that already satisfies the shared review rule.
+`design-challenger` and `test-strategist` currently declare inherit and are **not approved for invocation**. Inherit is forbidden even for a manual launch. Do not use them unless the model is explicitly pinned to an approved route and the owner authorizes that assignment. Prefer an independent review context that already satisfies the shared review rule.
 
 ## Execution depth is not model price
 

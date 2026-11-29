@@ -92,3 +92,7 @@ For each documented failure case, ask: did agents using the pack **notice it bef
 Measure knowledge coverage by **important alternatives considered correctly, constraints recognized, justified selections and failure classes anticipated**, not the number of pages or skills. The [scenario lab](scenario-lab.md) contains read-only exercises to evaluate this without touching game code or spending model-provider credit.
 
 Research base: [Anthropic skill best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices), [Anthropic context engineering](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents), and [OpenAI Harness Engineering](https://openai.com/index/harness-engineering/).
+
+## Activation evidence limits
+
+Use the [recognition router](README.md#recognition-before-depth) before consequential design/review and when a material unresolved concern warrants depth. Preserve the existing knowledge receipt and independent counterexample. Static anchor coverage and human walkthroughs do not establish improved model reasoning, tokens or spend. Use independently selected held-out cross-domain scenarios and small-edit negative controls; authorize a real client evaluation only to answer a concrete remaining question. If relevant concepts are missed repeatedly, investigate whether recognition, depth or execution was the cause before expanding manuals or retrieval.

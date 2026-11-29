@@ -4,7 +4,7 @@ Base `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; check actual Change branch and 
 
 ## T01 | Admission before staff touch | Proposed task
 
-DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, 01 source joined; serial API join with 02.
+DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, 01/02 source joined (actual player proof).
 
 May write: packages/admin/src/session.ts. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
 
@@ -28,7 +28,7 @@ May write: apps/api/src/modules/admin/admin-actor-service.ts; apps/api/src/modul
 
 Read: admin-actor-service.ts requireAuthProof/requireStaffActor/requireCapability; admin-session.ts enter/me/exit/staffAccess; ../INTERFACES.md A.
 
-Algorithm: For v1 memoize actual proof and resolved actor request-locally, compare tag pre-touch; bootstrap/exit no touch; staff-enter compare player proof before sessions.enter and use returned actor for tag. Exit uses exact admitted token/proof, no catch-and-clear; emit clear only on success. Preserve typed HttpException v1, legacy map/error/entry/exit unchanged.
+Algorithm: For v1 memoize actual proof and resolved actor request-locally, compare tag pre-touch; bootstrap/exit no touch; staff-enter compare player proof before sessions.enter and use returned actor for tag. Exit uses exact admitted token/proof, no catch-and-clear; emit clear only on success. Preserve typed HttpException v1, legacy map/error/entry/exit unchanged. For local fixed-identity player-purpose staff enter enforce the same native player ID equality restriction via the shared player-proof admission before any enter effect; use that native session proof, including createdAt, for the step-up rather than resolving a different session. Ordinary staff path stays native.
 
 Test: Source gate then T03
 

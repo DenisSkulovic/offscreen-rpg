@@ -1,6 +1,6 @@
 # Packet review worksheet | compact reviewer receipt
 
-Use [independent readiness review](packet-readiness-review.md) for meanings and evidence standards, and [finding severity](../../AGENTS.md#finding-severity-and-blocking) for blocking. This worksheet is an output format, not an automatic score and not another packet file. Write it in the user-facing audit or the existing review notes when that is useful. Do not create a permanent review artifact for every small patch, and do not create a document per finding.
+Use [independent readiness review](packet-readiness-review.md) for meanings and evidence standards, and [finding severity](../rules/review-policy.md#finding-severity-and-blocking) for blocking. This worksheet is an output format, not an automatic score and not another packet file. Write it in the user-facing audit or the existing review notes when that is useful. Do not create a permanent review artifact for every small patch, and do not create a document per finding.
 
 ## Audit identity
 - Repository / Change / integration baseline / candidate SHA / date:

@@ -1,3 +1,5 @@
+> **RETIRED HISTORICAL RECORD — 2026-11-29.** Superseded coordination, not current dispatch, authority, proof or branch instructions. See [disposition](RETIREMENT.md) and [current Undertaking](../first-playable-campaign/OVERVIEW.md). Original content and exact historical standing are preserved below.
+
 # Platform normalization | INF09–INF15
 
 **Temporal supersession (2026-11-26):** the INF11 local-chart/section renderer and legacy bootstrap/smoke instructions below are historical, not current executable work. Use [native Helm technical contract](../../../docs/technical/platform/temporal-infrastructure.md) and [current outcome](TEMPORAL-INFRASTRUCTURE.md).

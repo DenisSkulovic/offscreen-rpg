@@ -1,6 +1,6 @@
 ---
 name: implementation-slice
-description: Follow the canonical Offscreen RPG implementation slice procedure when this task calls for it.
+description: Execute one authorized bounded Change T-ID or equivalent atomic route card with exact source anchors, decided implementation and assigned focused proof; not whole-feature design.
 ---
 
 Read [the shared procedure](../../../.agents/skills/implementation-slice/SKILL.md). This adapter adds no policy or duplicate guidance.

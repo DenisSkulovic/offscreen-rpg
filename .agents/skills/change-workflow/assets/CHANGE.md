@@ -1,6 +1,6 @@
 # Change: bounded authoritative documentation or executable implementation outcome
 
-**Execution/acceptance ownership:** [apply root AGENTS.md]; record exact cheap checks and heavy acceptance owner below. Remove template instructions when filling the packet.
+**Execution/acceptance ownership:** [apply root AGENTS.md, work authority and the assigned verification boundary]; record exact cheap checks and heavy acceptance owner below. Remove template instructions when filling the packet.
 
 **Create under:** `work/changes/open/YYYY-MM-DD--slug/`. After **Done/Cancelled** and completing reconciliation, `git mv` to `work/changes/archive/YYYY-MM/<program>/YYYY-MM-DD--slug/`; repair all inbound links and update the queue. Existing legacy code-bearing packets retain their original meaning.
 

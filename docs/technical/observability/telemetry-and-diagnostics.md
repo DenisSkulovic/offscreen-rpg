@@ -2,7 +2,17 @@
 
 **Authority:** this page owns the proposed application-side telemetry contract: OpenTelemetry as the instrumentation standard, the trace and span design, a bounded metric vocabulary, the logging policy, sampling and backpressure rules, and operational objectives (technical recommendation, 2026-11-15). It is the **operational** sibling of [durable evidence](./identities-and-evidence.md), not its replacement. It authorizes no monitoring service, no paid observability account and no application instrumentation change.
 
-**Platform boundary (selected 2026-11-26):** [native observability infrastructure](../platform/observability-native-infrastructure.md) owns the optional five-release local foundation (Prometheus, Loki, Tempo, an OpenTelemetry collector and Grafana), its install, readiness and qualification. This page does not restate that contract and does not assert whether any live stack is running today. General application instrumentation below remains proposed; the bounded E1 qualification-trace contract is separately selected (below). Durable evidence is unchanged. Historical source observations below are dated, not current inventory; [Reality of current source](#2-reality-of-current-source) is the current realization.
+**Enrollment and qualification boundary:** General application OpenTelemetry enrollment—the topology in [section 1](#1-platform-choice), span design in [section 4](#4-trace-context-and-span-design), metric vocabulary, logging policy, sampling rules and operational objectives—remains **proposed and unwired**. The separately selected [Durable Execution E1 qualification traces](#durable-execution-e1-qualification-traces) (five required traces, twenty-eight spans, qualified 2026-11-29) are a bounded native test-only contract. They are not universal application enrollment, do not wire `apps/api` or `apps/worker` OTLP exporters, and do **not** certify all production application telemetry, release health, billing truth or forensic completeness. [Execution and delivery](../platform/execution-and-delivery.md) keeps execution correctness and bounded trace qualification on separate proof surfaces.
+
+**Platform boundary (selected 2026-11-26):** [native observability infrastructure](../platform/observability-native-infrastructure.md) owns the optional five-release local foundation (Prometheus, Loki, Tempo, an OpenTelemetry collector and Grafana), its install, readiness, E1 foundation acceptance and bounded dev E2 evolution under its own contract. This page does not restate that contract, does not assert whether any live stack is running today, and does not upgrade native infrastructure or E2 proof into application instrumentation or production certification. Durable evidence is unchanged. Historical source observations below are dated, not current inventory; [Reality of current source](#2-reality-of-current-source) is the branch-checked realization for the named anchors only.
+
+| Part of this page | Standing |
+| --- | --- |
+| [Platform choice](#1-platform-choice), [trace design](#4-trace-context-and-span-design), [metrics](#5-recommended-metric-vocabulary), [logging](#6-logging-policy-less-volume-more-signal), [sampling](#7-sampling-reliability-and-backpressure), [objectives](#8-operational-objectives-and-proof), [tool verdict](#9-tool-choice-verdict) | Proposed application enrollment; not wired |
+| [Reality of current source](#2-reality-of-current-source) | Branch-checked observation; older dated items stay historical where stated |
+| [Durable Execution E1 qualification traces](#durable-execution-e1-qualification-traces) | Selected bounded native qualification; separate from app enrollment |
+| Native stack install, E2 evolution, collector admission | Owned by [native observability](../platform/observability-native-infrastructure.md) |
+| [Folded invariants](#folded-invariants-from-the-2026-11-essays) | Proposed application telemetry framing; E1 traces excluded from enrollment |
 
 ## Owner map
 
@@ -14,9 +24,9 @@ Telemetry stays on this page. General application enrollment stays proposed; the
 | Capture and causal identity | [Committed transition capture](./capture-and-provenance.md#owner-map) | Proposal. |
 | Investigation and reconstruction | [Forensic read contract](./investigation-and-reconstruction.md#owner-map) | Proposed read. |
 | Retention and access | [Replay, retention and privacy](./retention-and-access.md#owner-map) | Unratified where that page already says so. |
-| Telemetry | This page | General application enrollment proposed; bounded Durable Execution E1 trace qualification implemented and passed 2026-11-29. The optional native stack is owned by [native observability](../platform/observability-native-infrastructure.md). |
+| Telemetry | This page | Proposed bounded application enrollment only; not universal. Bounded Durable Execution E1 qualification traces are selected separately on [this page](#durable-execution-e1-qualification-traces). Optional native stack install and E2 remain owned by [native observability](../platform/observability-native-infrastructure.md). |
 
-**Negative:** Telemetry is not the canonical replay source. Installed platform charts do not mean any game span exists. A lossy summary does not replace original evidence identity. An analyst read does not grant forbidden prompts. Candidate retention figures stay unratified. This map does not settle a legal, privacy, or access policy, and it does not authorize a new forensic read.
+**Negative:** Telemetry is not the canonical replay source. Installed platform charts do not mean any game span exists. A lossy summary does not replace original evidence identity. An analyst read does not grant forbidden prompts. Candidate retention figures stay unratified. Qualified native E1 synthetic traces do not certify all production application telemetry, release health, billing truth or forensic completeness. This map does not settle a legal, privacy, or access policy, and it does not authorize a new forensic read.
 
 ## 1. Platform choice
 
@@ -45,7 +55,7 @@ flowchart LR
 
 ## 2. Reality of current source
 
-Source-inspected on this branch. Facts are scoped to the file named; none asserts a running stack.
+Source-inspected on this branch. Facts are scoped to the file named; none asserts a running stack. Unless explicitly refreshed below, older dated observations retain their original date, revision and scope as **historical** evidence, not as claims about today's tree.
 
 - **Platform artifacts.** `infra/platform/observability/` carries the five vendored chart archives (Prometheus, Loki, Tempo, OpenTelemetry collector, Grafana), values files, pinned artifacts and an install and readiness implementation (`install.mjs`, `readiness.mjs`, `artifacts.mjs`; release order `obs-prometheus`, `obs-loki`, `obs-tempo`, `obs-collector`, `obs-grafana`). Qualification, live acceptance and the developer contract belong to the [native contract](../platform/observability-native-infrastructure.md). The presence of these artifacts is not a claim that the stack is installed or healthy.
 - **Application instrumentation.** `apps/api/package.json` and `apps/worker/package.json` declare no OpenTelemetry or Prometheus client. No application span, OTLP export or application metric endpoint is wired.
@@ -56,6 +66,8 @@ Source-inspected on this branch. Facts are scoped to the file named; none assert
 ## Durable Execution E1 qualification traces
 
 **Selected 2026-11-28; qualified 2026-11-29 at `7da9ad3de205122207d997f3954433717cbd89d6`:** five required traces (28 spans) exported and verified exactly against Tempo by exact-ID GET (seven queries, zero dropped/failed/incomplete) plus a separate exporter-negative case ([evidence](../../../evidence/runs/2026-11-29-durable-execution-e1.md)). Owner substituted automated native history inspection and exact backend verification for manual Grafana/Temporal UI inspection; none was performed. The two maintained test consumers use a shared test-only, explicit opt-in bounded trace producer, not a general application telemetry SDK. Use existing dev admission (`offscreen-agent-poc`, namespace `offscreen`, environment `development`, scope `offscreen.operational.v1`), loopback HTTP OTLP JSON forward 14318 to 4328, no arbitrary URL/redirect/credentials or new Collector enrollment. Reconcile the actual admitted contract after E2 integrates; no E2 manifest/dashboard edits. No new metric families or application logs.
+
+**Scope:** This qualification certifies only the named five-trace, twenty-eight-span bounded producer against Tempo under the admitted dev contract. It is not release-health certification, not billing-truth certification, not forensic completeness, and not proof that production API or worker services export application spans.
 
 Static observation spans: `execution.probe.start`, `execution.agent.start`, `execution.probe.activity`, `execution.agent.model`, `execution.agent.tool`, `execution.probe.wait`, `execution.agent.wait`, `execution.worker.stop`, `execution.worker.start`, `execution.probe.result`, `execution.agent.result`, `execution.probe.duplicate`. Use actual accepted starts, settled history checkpoints, completed lifecycle calls (start is not polling readiness), physical observations and native client outcomes. Per-scenario fresh lowercase hex16 run correlation, unique trace/span identities, local mapping to namespace/Workflow ID/Run ID; no raw Workflow IDs, prompt/argument/result text, arbitrary errors, links/events or free-form fields exported. Candidate `vercel` only for agent; bounded admitted outcomes and retry=attempt-1 only for actual attempts. Producer enforces allowlist, not Collector filtering alone.
 
@@ -172,4 +184,4 @@ Do not add Kafka, ClickHouse or a microservice tracing fleet in order to inspect
 
 ## Folded invariants from the 2026-11 essays
 
-**Proposed application telemetry; not wired.** Platform installation is owned by the native contract. The folded invariants sit where they govern: bounded labels in [section 5](#5-recommended-metric-vocabulary), no raw prompt in logs in [section 6](#6-logging-policy-less-volume-more-signal), missing traces versus durable evidence in [section 3](#3-telemetry-is-three-cheap-signals-plus-one-durable-evidence-spine), and the exporter and third-party limits in [section 9](#9-tool-choice-verdict).
+**Proposed application telemetry; not wired.** Bounded E1 qualification traces are separately selected, test-only, and are not application enrollment. Platform installation and E2 evolution are owned by the native contract. The folded invariants sit where they govern: bounded labels in [section 5](#5-recommended-metric-vocabulary), no raw prompt in logs in [section 6](#6-logging-policy-less-volume-more-signal), missing traces versus durable evidence in [section 3](#3-telemetry-is-three-cheap-signals-plus-one-durable-evidence-spine), and the exporter and third-party limits in [section 9](#9-tool-choice-verdict).

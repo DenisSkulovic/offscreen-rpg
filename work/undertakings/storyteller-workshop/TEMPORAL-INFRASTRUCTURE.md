@@ -1,3 +1,5 @@
+> **RETIRED HISTORICAL RECORD — 2026-11-29.** Superseded coordination, not current dispatch, authority, proof or branch instructions. See [disposition](RETIREMENT.md) and [current Undertaking](../first-playable-campaign/OVERVIEW.md). Original content and exact historical standing are preserved below.
+
 # Temporal infrastructure | greenfield outcome and residual work
 
 **2026-11-26: design closed, development implementation live-observed.** The prior selected wave is superseded, not an executable plan. Owner accepted retirement of the design after wiki promotion.

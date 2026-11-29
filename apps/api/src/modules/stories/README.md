@@ -1,7 +1,7 @@
 # Nest stories / Chamber routes | API ownership map
 
 **First look:** Stories HTTP routes are thin authenticated Nest facades under `controllers/`. They call application operations using `ownerId` and map `StoryError` to HTTP; they do **not** decide game rules, effects or private narrative. **Current:** resolution-receipt GET (W19) and story SSE updates (W16) are implemented.
-**Start:** [route registry](controllers/registry.ts) → handler group (`catalogue-and-launch`, `story-reads`, `story-commands`, `story-events`, `story-documents`) → [story HTTP context](story-http-context.ts) → [createStoryApplication](../../../../../packages/application/src/stories/index.ts) → [story application map](../../../../../packages/story-engine/src/stories/README.md). For private browser reads see [web transport map](../../../../web/src/lib/README.md).
+**Start:** [route registry](controllers/registry.ts) → handler group (`catalogue-and-launch`, `story-reads`, `story-commands`, `story-events`, `story-documents`) → [story HTTP context](story-http-context.ts) → [createStoryApplication](../../../../../packages/story-engine/src/stories/index.ts) → [story application map](../../../../../packages/story-engine/src/stories/README.md). For private browser reads see [web transport map](../../../../web/src/lib/README.md).
 **Source basis:** post-W16; recheck symbols before editing. **Never call provider from a GET, retry after ambiguous charged work automatically, or expose internal workflow rows as public DTOs.** Cross-route status and identity rules shared with drafts and openings: [HTTP and client contracts](../../../../../docs/technical/platform/http-api-and-client-contracts.md).
 
 ## Identity and error mapping

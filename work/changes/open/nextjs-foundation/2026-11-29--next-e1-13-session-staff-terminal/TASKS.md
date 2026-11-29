@@ -1,26 +1,26 @@
 # NEXT-E1-13 | task queue
 
-Base `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; check actual Change branch and predecessor receipts at dispatch. Proposed; selected task none. PLANNER-BLOCKED pending P1 native pin and P2 composition census. Shared path custody: web/API/infra as named. Dispatch serial T01 → T02 → T03 → T04. No concurrent child builds or tests in one checkout.
+Base `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; check actual Change branch and predecessor receipts at dispatch. PLANNER-BLOCKED H01; selected task none. Corrected candidate pending focused independent re-review. Shared path custody: web/API/infra as named. Dispatch serial T01 → T02 → T03 → T04. No concurrent child builds or tests in one checkout.
 
-## T01 | Player lifecycle UI | PLANNER-BLOCKED
+## T01 | Player lifecycle UI | Proposed task
 
-DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, 04/05/08/09; P1/P2 closed.
+DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, 04/05/08/09.
 
 May write: apps/web/src/features/session/session-refresh.tsx; apps/web/src/features/session/sign-out-button.tsx. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
 
 Read: SessionRefresh authClient.useSession and /api/me; SignOutButton signOut; ../INTERFACES.md B/E.
 
-Algorithm: Remove protected native-client useSession/signOut paths; use guarded observational check/refresh and explicit one-shot signout permit. Revalidate after possible native cookie effects, no false logout on 503, hard safe entry on authoritative transition, base change retires both. Native OAuth sign-in unchanged.
+Algorithm: SessionRefresh registers E1 requestRenewal with player owner coordinator in effect, passing redirectOnExpiry; provider owns initial/focus/activation scheduling, dedupe and settlement outside hidden child. Remove native useSession and fallback legacy /api/me, no mount-owned POST or reload on same tag. SignOutButton invokes one explicit runOwnerLifecycle sign-out; pending disables duplicate, no false logout on uncertainty; safe hard navigation only after settled actual sign-out. Preserve native OAuth sign-in unchanged.
 
 Test: Source gate T04
 
-Negative: Late Set-Cookie or unknown response cannot enable another owner; no automatic signout retry
+Negative: Same-tag renewal terminates without navigation/reload loop, mount/focus/StrictMode dedupe; delayed Set-Cookie or unknown response cannot enable another owner; no automatic sign-out replay.
 
 Stop: Unexpected contract or unlisted affected caller; preserve baseline and return exact evidence to planner
 
 Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
 
-## T02 | Staff transport and transition | PLANNER-BLOCKED
+## T02 | Staff transport and transition | Proposed task
 
 DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, T01 source postcondition.
 
@@ -38,7 +38,7 @@ Stop: Unexpected contract or unlisted affected caller; preserve baseline and ret
 
 Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
 
-## T03 | Staff panels and terminal approval | PLANNER-BLOCKED
+## T03 | Staff panels and terminal approval | Proposed task
 
 DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, T02 source postcondition.
 
@@ -56,17 +56,17 @@ Stop: Unexpected contract or unlisted affected caller; preserve baseline and ret
 
 Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
 
-## T04 | Test guarded transitions and staff/terminal fixtures | PLANNER-BLOCKED
+## T04 | Test guarded transitions and staff/terminal fixtures | Proposed task
 
 DEPTH=PATCH · TEST. Requires: accepted packet, actual commission, T03 source postcondition.
 
-May write: apps/web/src/features/session/web-session-lifecycle.test.tsx; apps/web/src/features/admin/web-staff-admission.test.tsx; apps/web/src/features/terminal/terminal-connect-form.test.tsx. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
+May write: apps/web/src/features/session/web-session-lifecycle.test.tsx; apps/web/src/features/admin/web-staff-admission.test.tsx; apps/web/src/features/terminal/terminal-connect-form.test.tsx; apps/web/src/features/admin/governance-panel.test.tsx; apps/web/src/features/admin/player-lookup.test.tsx; apps/web/src/features/admin/support-situation-panel.test.tsx; apps/web/src/features/admin/usage-lookup.test.tsx. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
 
 Read: T01–T03; ../INTERFACES.md E/F.
 
-Algorithm: Fake marker/tag responses and deferred effect, player→staff no adoption, uncertain logout unavailable, stale terminal approval, staff-only exit and cross-tab base retirement. No native/provider call.
+Algorithm: Use explicit 08 fixture and marked responses. Exercise SessionRefresh mount+focus/StrictMode single guarded renewal, fake clock cooldown, same-tag successful renewal and independent staff resume without reload; changed tag/expiry redirect policy, delayed cookie response and 503/timeout remain neutral; explicit sign-out, player→staff no adoption, staff-only exit, cross-tab base suspension and stale terminal approval. Adapt named staff fixtures preserving actual route/method/tag assertions and original domain negatives; no native/provider call.
 
-Test: pnpm --filter @offscreen/web exec vitest run src/features/session/web-session-lifecycle.test.tsx src/features/admin/web-staff-admission.test.tsx src/features/terminal/terminal-connect-form.test.tsx after join
+Test: pnpm --filter @offscreen/web exec vitest run src/features/session/web-session-lifecycle.test.tsx src/features/admin/web-staff-admission.test.tsx src/features/terminal/terminal-connect-form.test.tsx (focused when all imported predecessors landed; otherwise 15 joined proof)
 
 Negative: No unversioned fallback or false success from native cookie-changing uncertainty
 

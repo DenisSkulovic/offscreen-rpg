@@ -1,3 +1,5 @@
+> **RETIRED HISTORICAL RECORD — 2026-11-29.** Superseded coordination, not current dispatch, authority, proof or branch instructions. See [disposition](RETIREMENT.md) and [current Undertaking](../first-playable-campaign/OVERVIEW.md). Original content and exact historical standing are preserved below.
+
 > **2026-11-23 current status after integration `a755b183`:** HR02 and HR03 are Done/archived; DXK10-A reserve/attach is Done/archived. HR01 has been explicitly commissioned and is in progress (not yet accepted); do not start another API writer. The older "all three not dispatched" checkpoint and shared HR03 integration-custodian sequence below are **historical**, not current instructions. Current next product-proof plan is [TURN03 route and release evidence](../../changes/open/2026-11-19--turn03-full-distributed-forkable-turn-proof/NEXT-EXECUTION-2026-11-23.md); source-only R1 can be commissioned separately, while R2/R3 are held. The single default selector in `work/QUEUE.md` is unchanged; named commissions override it only for their own Change.
 
 # Next implementation wave | HR01 · HR02 · HR03

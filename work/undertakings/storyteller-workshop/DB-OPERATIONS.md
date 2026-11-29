@@ -1,3 +1,5 @@
+> **RETIRED HISTORICAL RECORD — 2026-11-29.** Superseded coordination, not current dispatch, authority, proof or branch instructions. See [disposition](RETIREMENT.md) and [current Undertaking](../first-playable-campaign/OVERVIEW.md). Original content and exact historical standing are preserved below.
+
 # Database operations programme | 2026-11-25
 
 Baseline 182efaf9563307636f993a66fb4e0bd158d14fcb, main. DB11–14 source Done, live NOT RUN. Selected [local-first contract](../../../docs/technical/platform/database-operations.md). Existing @offscreen/db migration runner now validates full final ledger; schema journal idx24, newest snapshot idx4; do not fabricate missing snapshots. tools/db-migrations generation remains guarded. DBOPS01 backlog remains metadata/mixed-version/nontransactional DDL owner; DBOPS02 performance separate. New ops tool never imported by application, explicit registry and new independent operational schema. VER02 provides disposable proof infrastructure, no competing provisioner.

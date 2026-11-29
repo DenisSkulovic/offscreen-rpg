@@ -1,3 +1,5 @@
+> **RETIRED HISTORICAL RECORD — 2026-11-29.** Superseded coordination, not current dispatch, authority, proof or branch instructions. See [disposition](RETIREMENT.md) and [current Undertaking](../first-playable-campaign/OVERVIEW.md). Original content and exact historical standing are preserved below.
+
 # Unified verification programme | first DB wave
 
 Baseline 0c45ae7318295398d706511b9d702720a55c8a92 (DB03/07 archived; DB04/05/09/10 outstanding). Owner-selected 2026-11-25. [Normative contract](../../../docs/technical/platform/verification-programmes.md). Do not interrupt current DB implementation. New source-only Changes are commissioned; live runs separately authorized. Current target main.

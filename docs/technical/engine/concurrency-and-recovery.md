@@ -1,20 +1,25 @@
 # Engine concurrency and recovery
 
-**Target recovery boundary:** Storyteller Workdesk staging is provisional. Scene publication atomically selects the admitted Library root and semantic world-state frontier under one version fence. A crash before that selection cannot leave half-published canon; a retry after commit observes the committed identity rather than replaying paid or mechanical side effects.
+**Target recovery boundary (selected).** Storyteller Workdesk staging is provisional. Scene publication atomically selects the admitted Library root and semantic world-state frontier under one version fence. A crash before that selection cannot leave half-published canon; a retry after commit observes the committed identity rather than replaying paid or mechanical side effects.
 
-**Owns:** how a story lock, a capture, an outbox wake and a retry interact so one accepted action has one effect.  
-**Selected target:** short capture under the lock, materialization and provider work outside the lock, then a fenced publication. See [selected architecture](selected-architecture.md).
-**Landed subset (exact scope):** ENG03-C1 provisional recovery, ENG03-C2 interrupted-action capture, and the isolated `change/eng03-short-lock` branch proofs, each recorded below with its own evidence. **Full ENG03 (the complete short-lock refactor) is not finished.** No ENG03 Change packet is open on this base (the C1, C2 and earlier ENG03 packets are archived under `work/changes/archive/2026-11/eng/`), and the unfinished scope is listed under [What is still not done](#what-is-still-not-done), not selected for work.
-**Proof boundary:** C1 and C2 prove the named capture, recovery and rearm paths only. They are not evidence that every concurrent transition (resolution admission, continuation commit, fork, delegated decision, activity settlement) is race-safe; those routes keep their own tests and owners.
+**Owns:** how a story lock, a capture, an outbox wake and a retry interact so one accepted action has one effect.
+
+**Selected capture shape.** Short SQL capture under the story lock, materialization and provider work outside the lock, then fenced publication. See [selected architecture](selected-architecture.md).
+
+**Landed historical slices (narrow evidence only).** ENG03-C1 provisional recovery, ENG03-C2 interrupted-action capture, and the isolated `change/eng03-short-lock` branch proofs each landed with the exact scope, dates and evidence recorded in the sections below. Those slices are archived observations and tests—not ratification of the complete ENG03 short-lock refactor.
+
+**Unselected remainder.** Full ENG03—the complete short-lock refactor across every concurrent transition—is not finished and is not selected for open work on this base. No ENG03 Change packet is open here (the C1, C2 and earlier ENG03 packets are archived under `work/changes/archive/2026-11/eng/`). The unfinished scope is listed under [What is still not done](#what-is-still-not-done), separate from the landed slices above.
+
+**Proof boundary.** C1 and C2 prove only the named capture, recovery and rearm paths they exercised. They are not evidence that every concurrent transition (resolution admission, continuation commit, fork, delegated decision, activity settlement) is race-safe; those routes keep their own tests and owners. The isolated branch proof names only the paths it lists and was not re-run for this page.
 
 **Does not own:** fictional time rules ([chronology](chronology-and-activities.md)) or provider settlement math ([spending](../platform/spending-and-entitlements.md)).
 
 ## Before, during, and after the lock
 
-The selected target is still a short capture under the lock, work outside it, and then a fenced publication. C1 and C2 are the landed subset below. They are not the full ENG03 path.
+The selected target remains a short capture under the lock, work outside it, and then a fenced publication. C1 and C2 are landed subsets with the narrow evidence in the next section; they are not the full ENG03 path.
 
 - **Before.** Stage 1 freezes under the story lock in SQL. It does not write the document store or a success receipt.
-- **During.** Stage 2 materializes the interrupted receipt off the lock and keeps the same generation.
+- **During.** Stage 2 materializes the interrupted receipt off the lock—including any provider work outside the lock—and keeps the same generation.
 - **After.** Stage 3 publishes only through the fence. A duplicate prepare keeps one generation and no second success receipt.
 
 An uncertain retry reconciles that generation and receipt. It does not reroll a settled reward, and it does not publish an outdated generation under a new identity. This note adds no transaction algorithm.
@@ -43,6 +48,8 @@ This branch proof is separate evidence from C1 and C2: it was run on `change/eng
 
 ## Negatives that are already enforced in those slices
 
+These negatives apply to the C1, C2 and branch-proof paths above—not to every engine race.
+
 - A non-exhausted capture denies rearm (`rearm_ineligible_state`).
 - A live lease denies rearm (`lease_live`).
 - A duplicate `rearmId` is idempotent. A second distinct epoch after promote conflicts.
@@ -51,9 +58,9 @@ This branch proof is separate evidence from C1 and C2: it was run on `change/eng
 
 ## What is still not done
 
-This Change is closed. It does not include an opening-checkpoint measurement or moving the fork branch-manifest write before the source story lock. An Admin-granted operator rearm endpoint and Control UI remain out of scope. Holding a story lock across a paid model call is still forbidden.
+The landed C1/C2 slices are closed. They do not include an opening-checkpoint measurement or moving the fork branch-manifest write before the source story lock. An Admin-granted operator rearm endpoint and Control UI remain out of scope. Holding a story lock across a paid model call is still forbidden. Full ENG03—the refactor that shortens every listed transition under the selected capture shape—remains unimplemented and unselected here.
 
-**Negative:** do not describe full short-lock refactor as Done because C1 and C2 passed. Do not describe a synthetic disposable grant or a local Chamber race as production Support authority. A retry of an uncertain provider attempt must reconcile the existing receipt. It must not pay again or advance fictional time because the model was slow.
+**Negative:** do not describe the full short-lock refactor as Done because C1 and C2 passed. Do not describe a synthetic disposable grant or a local Chamber race as production Support authority. Do not treat C1/C2 or the branch proof as universal race safety: a duplicate or stale retry must not cause a second success receipt, reroll, provider send, or half-published root. A retry of an uncertain provider attempt must reconcile the existing receipt. It must not pay again or advance fictional time because the model was slow.
 
 ## Recovery the player can see
 

@@ -1,10 +1,10 @@
 # NEXT-E1-09 | task queue
 
-Base `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; check actual Change branch and predecessor receipts at dispatch. Proposed; selected task none. PLANNER-BLOCKED pending P2 exact census reconciliation. Shared path custody: web/API/infra as named. Dispatch serial T01 → T02 → T03. No concurrent child builds or tests in one checkout.
+Base `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; check actual Change branch and predecessor receipts at dispatch. Proposed; selected task none. Planner-authored; independent readiness pending. Shared path custody: web/API/infra as named. Dispatch serial T01 → T02 → T03. No concurrent child builds or tests in one checkout.
 
-## T01 | Player shell and story pages | PLANNER-BLOCKED
+## T01 | Player shell and story pages | Proposed task
 
-DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, 07/08; P2 page census closed.
+DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, 07/08.
 
 May write: apps/web/app/(authenticated)/layout.tsx; apps/web/app/(authenticated)/stories/page.tsx; apps/web/app/(authenticated)/stories/new/page.tsx; apps/web/app/(authenticated)/stories/[id]/page.tsx. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
 
@@ -20,7 +20,7 @@ Stop: Unexpected contract or unlisted affected caller; preserve baseline and ret
 
 Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
 
-## T02 | Remaining player and staff pages | PLANNER-BLOCKED
+## T02 | Remaining player and staff pages | Proposed task
 
 DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, T01 source postcondition.
 
@@ -38,7 +38,7 @@ Stop: Unexpected contract or unlisted affected caller; preserve baseline and ret
 
 Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
 
-## T03 | Test subtree and SSR seed boundaries | PLANNER-BLOCKED
+## T03 | Test subtree and SSR seed boundaries | Proposed task
 
 DEPTH=PATCH · TEST. Requires: accepted packet, actual commission, T02 source postcondition.
 

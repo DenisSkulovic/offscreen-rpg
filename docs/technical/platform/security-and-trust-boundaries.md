@@ -75,7 +75,7 @@ The package id `support-investigator` exists in the registry. This page did not 
 
 **Normal:** one story's task receives handles for documents in that story's manifest.
 
-**Negative:** importing a document is not permission to reveal it. A stored object is not a public read, not another story's model context, and not a staff reveal. The unratified [rights matrix](../../../work/designs/open/player-data-lifecycle/README.md#rights-matrix) is not a retention policy and not a reveal rule.
+**Negative:** importing a document is not permission to reveal it. A stored object is not a public read, not another story's model context, and not a staff reveal. The historical [rights matrix](https://github.com/DenisSkulovic/offscreen-rpg/blob/ce96b1c405a3f5f21d0f37bf37824edcddd265ef/work/designs/open/player-data-lifecycle/README.md#rights-matrix) (full SHA `ce96b1c405a3f5f21d0f37bf37824edcddd265ef`) is a historical observation, not a retention policy, not a reveal rule, and not an access, deletion or export grant. Current policy status is deferred: [Current authority and safeguards](../../../work/designs/backlog/player-data-lifecycle/README.md#current-authority-and-safeguards) and [Eight unresolved decisions](../../../work/designs/backlog/player-data-lifecycle/README.md#eight-unresolved-decisions). Deferral is not an exemption. Reactivation is mandatory before external player onboarding or material personal-data processing, and immediately if that processing already occurs.
 
 ## SSE hint
 
@@ -102,7 +102,7 @@ These sentences are the boundary. They do not add a right.
 - A model does not receive another story's document handles from a shared hash. The handle is local to the manifest that matched the story id.
 - No production staff role is created here.
 
-Who may export, correct, or delete stored classes stays unratified. [Player data lifecycle](../../../work/designs/open/player-data-lifecycle/README.md) is an open design. This page does not set a retention period.
+Who may export, correct, or delete stored classes stays unresolved. [Player data lifecycle](../../../work/designs/backlog/player-data-lifecycle/README.md) is deferred backlog, not an exemption and not a selected retention period. Current policy status is [Current authority and safeguards](../../../work/designs/backlog/player-data-lifecycle/README.md#current-authority-and-safeguards) and [Eight unresolved decisions](../../../work/designs/backlog/player-data-lifecycle/README.md#eight-unresolved-decisions). Reactivation is mandatory before external player onboarding or material personal-data processing, and immediately if that processing already occurs. This page does not set a retention period, a new right, an audit result, or an access, deletion or export policy.
 
 ## Contract dependencies
 

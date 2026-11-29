@@ -1,6 +1,6 @@
 # Planning artifact quality | design dossiers and Change packets
 
-**Mandatory admission and review standard.** Applies to authors, maintainers and independent reviewers of active Designs and Changes, including repaired submissions. The aim is a coherent current engineering deliverable that can be executed with minimal avoidable rework, not a perfect document. [Finding severity](../../AGENTS.md#finding-severity-and-blocking) decides what blocks. Design freedom and rigorous technical proof remain mandatory. Existing design, Change, source-quality, authority and safety standards still apply.
+**Mandatory admission and review standard.** Applies to authors, maintainers and independent reviewers of active Designs and Changes, including repaired submissions. The aim is a coherent current engineering deliverable that can be executed with minimal avoidable rework, not a perfect document. [Finding severity](../rules/review-policy.md#finding-severity-and-blocking) decides what blocks. Design freedom and rigorous technical proof remain mandatory. Existing design, Change, source-quality, authority and safety standards still apply.
 
 ## 1. Two artifacts, different readers
 
@@ -118,7 +118,7 @@ Other smells: giant paragraphs, repair/recovery/amendment headings as current in
 
 Before the expensive technical review, verify the candidate SHA, open the current front door, check file purposes, and follow the actual normative and mandatory execution routes. Inspect the active artifact, not only the passages the author changed. Record the measurements and smells that affect the verdict. Reconsider scope whose size prevents reliable review or bounded dispatch, rather than reformatting it. For a Change, record the parent route and the per-task context disposition as part of the existing child and parent checks. Do not write a second audit tome.
 
-Classify submission defects with the [severity policy](../../AGENTS.md#finding-severity-and-blocking). The following are blocking when their stated consequence is present, and not merely because a number or a guideline was missed:
+Classify submission defects with the [severity policy](../rules/review-policy.md#finding-severity-and-blocking). The following are blocking when their stated consequence is present, and not merely because a number or a guideline was missed:
 
 - Contradictory or hidden normative instructions, or an append-only patch layer that the executor must reconstruct.
 - Pervasive duplicate material that prevents a coherent defense or a bounded dispatch.

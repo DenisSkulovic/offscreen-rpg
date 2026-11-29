@@ -1,6 +1,6 @@
 # NEXT-E1-08 | task queue
 
-Base `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; check actual Change branch and predecessor receipts at dispatch. Proposed; selected task none. Planner-authored; independent readiness pending. Shared path custody: web/API/infra as named. Dispatch serial T01 → T02 → T03 → T04. No concurrent child builds or tests in one checkout.
+Base `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; check actual Change branch and predecessor receipts at dispatch. PLANNER-BLOCKED H01; selected task none. Corrected candidate pending focused independent re-review. Shared path custody: web/API/infra as named. Dispatch serial T01 → T02 → T03 → T04. No concurrent child builds or tests in one checkout.
 
 ## T01 | Owner capture and retirement primitive | Proposed task
 
@@ -10,7 +10,7 @@ May write: apps/web/src/shared/api/web-owner.ts; apps/web/src/shared/api/story-s
 
 Read: ../INTERFACES.md E; story-snapshot-write.ts allocate/clear/write; query-client.ts.
 
-Algorithm: Implement immutable OwnerRef and capture/activation fence, state/listeners/abort/cleanup, per-client WeakMap epochs and explicit owner association, guarded snapshot write; preserve version reconciliation. No current mutable global owner or default fixture.
+Algorithm: Implement immutable OwnerRef/OwnerCapture and capture/activation fence, state/listeners/abort/cleanup, per-client WeakMap epochs and explicit client-fence association. Export the exact F1 SnapshotCompletion/allocator/writer signatures; counter is monotonic across same-tag activation, no completion allocation, preserve domain version reconciliation. No mutable global current owner or default fixture.
 
 Test: Source gate T04
 
@@ -28,7 +28,7 @@ May write: apps/web/src/shared/api/web-transport.ts. Must not write: other packe
 
 Read: ../INTERFACES.md E; ../SOURCE-MAP.md exact alias map; T01 owner.
 
-Algorithm: Validate exact canonical path/method/purpose then translate to v1, capture before fetch, bound body and caller/owner abort, marker/tag checks, special staff transition/settlement tag rules, retire on mismatch/auth, suspend on network/protocol/503. Observational revalidation exact same tag. Transition-only permit prevents other private dispatch; no fallback or automatic replay.
+Algorithm: Implement ordinary webFetch and exact E marker/tag/status/abort rules. Implement E1 observational revalidation separately from runOwnerLifecycle single transition-only permit; freeze capture/affected fences and original request, renew settles via authoritative same-tag checks and resumes new activation without navigation; explicit transitions only hard-navigate. Unknown cookie effects remain suspended, no replay/adoption. Expose provider coordinator hooks for T03; no component-owned renewal flight.
 
 Test: Source gate T04
 
@@ -46,7 +46,7 @@ May write: apps/web/src/features/session/authenticated-query-provider.tsx; apps/
 
 Read: ../INTERFACES.md E; current providers; T01/T02.
 
-Algorithm: Construct fence+QueryClient in keyed child by purpose/tag, React context and sync subscription. Page boundary compare before mount/hydration; retire/hard safe entry in layout effect, suspend on activation/history until exact revalidation. Broadcast hint both purposes for base change, close send/receive channels, cleanup queries/streams. Distinguish staff-only retirement; StrictMode rehearsal safe.
+Algorithm: Construct fence+QueryClient in keyed child; implement E/E1 owner-page gate and document-local mounted-fence registry with one lifecycle flight. Provider owns renewal registration, 60s attempt cooldown, initial mount trigger, coalesced focus/visible/pageshow checks, independent staff revalidation and start/settled channel hints; no renewal from channel or recursive revalidation. StrictMode rehearsal does not retire or repeat a flight. Correct safe expiry redirect policy and neutral unavailable state; synchronously suspend before effect, only exact matching tag may resume new activation. T13 consumes registration and explicit transition API.
 
 Test: Source gate T04
 
@@ -60,15 +60,15 @@ Receipt: exact changed paths and source postcondition, actual assigned command/r
 
 DEPTH=PATCH · TEST. Requires: accepted packet, actual commission, T03 source postcondition.
 
-May write: apps/web/src/shared/api/web-owner.test.ts; apps/web/src/shared/api/web-transport.test.ts; apps/web/src/features/session/authenticated-query-provider.test.tsx; apps/web/src/shared/api/story-snapshot-write.test.ts. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
+May write: apps/web/src/shared/api/web-owner.test.ts; apps/web/src/shared/api/web-transport.test.ts; apps/web/src/features/session/authenticated-query-provider.test.tsx; apps/web/src/shared/api/story-snapshot-write.test.ts; apps/web/src/test/web-owner-fixture.tsx. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
 
 Read: T01–T03 APIs; ../INTERFACES.md E.
 
-Algorithm: Synthetic explicit test owners and mock fetch; test capture before transition, late completion, key change, activation/suspension, StrictMode, independent player/staff cache, owner response mismatch/old API, exact transition permit and per-client epoch.
+Algorithm: Use explicit fixture factory and original tests as assigned: synthetic deterministic tags, bound fresh client/fence, marked response factory and outgoing tag assertions. Add controlled clock/deferred-promise tests for duplicate mount/StrictMode/focus single flight, renewal no reload, changed/denied tag, delayed native response, 503/timeout, explicit sign-out no replay, simultaneous player/staff suspension and independent revalidation. Assert same-client same-tag old activation and wrong-client captures cannot allocate/write, current capture preserves version/epoch reconciliation. Export fixture for 09–15; no default/global fetch rewrite.
 
 Test: pnpm --filter @offscreen/web exec vitest run src/shared/api/web-owner.test.ts src/shared/api/web-transport.test.ts src/features/session/authenticated-query-provider.test.tsx src/shared/api/story-snapshot-write.test.ts
 
-Negative: Old callbacks cannot mutate cache or resume a new owner; missing owner fails closed
+Negative: One renewal POST for overlapping triggers and temporary child remount; unchanged tag no navigation; old activation/unknown cookie cannot dispatch/write; staff and player only resume their actual matching ref.
 
 Stop: Unexpected contract or unlisted affected caller; preserve baseline and return exact evidence to planner
 

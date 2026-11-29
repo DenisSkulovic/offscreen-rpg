@@ -1,13 +1,6 @@
 ---
-description: Cheap Cursor execution of one authorized Offscreen RPG React/Next code-bearing Change
-globs: apps/web/**, work/changes/*--web-*/CHANGE.md
+description: Cursor implementation of an explicitly commissioned frontend code Change; not a read-only reviewer or a path-only trigger
 alwaysApply: false
 ---
 
-**One Change, one source map, only relevant code.** Read selected `CHANGE.md` first screen/required acceptance, then its linked source-adjacent `README.md`. Open exact source symbols and tests, not entire targets/manuals/old minutes. Current source ≠ future target.
-
-**No redesign or recursive research.** The planner already selected architecture, source owners and failure semantics. Stop with a concise file/symbol contradiction if actual code materially differs. Do not spend cheap-model tokens building a second plan or spawning review agents. Model choice follows [.cursor/MODEL-POLICY.md](../MODEL-POLICY.md).
-
-**Fast checks at boundaries.** Warm pnpm/Next/Vitest/TypeScript caches; diff and IDE feedback during edits. Run a targeted negative test when that seam is the assigned proof boundary. Keep a larger build, database or browser check at the agreed integration or qualification gate. `test:focus` resets the named disposable DB; never run paid providers or deployment automatically.
-
-**Return:** diff/paths, checks run or skipped, one discriminating negative case, blocker and next dependency. Full instructions: selected Change; deeper [owner maps](../../apps/web/README.md) only as needed.
+Use [frontend engineering](../../.agents/skills/frontend-engineering/SKILL.md) and the selected T-ID's exact contract/source/test anchors. Load the [construction adapter](execution-depth.mdc) for commissioned code work. No path match authorizes work. Preserve frontend state/authority and assigned focused negative checks; do not run broad tests or reset a database without named permission. [Verification](../../.agents/rules/verification.md) owns proof scheduling; [web owner map](../../apps/web/README.md) is on demand.

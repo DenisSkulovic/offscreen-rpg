@@ -1,16 +1,16 @@
 # NEXT-E1-19 | task queue
 
-Base `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; check actual Change branch and predecessor receipts at dispatch. Proposed; selected task none. PLANNER-BLOCKED pending P2 exact census reconciliation. Shared path custody: web/API/infra as named. Dispatch serial T01 → T02 → T03. No concurrent child builds or tests in one checkout.
+Base `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; check actual Change branch and predecessor receipts at dispatch. PLANNER-BLOCKED H03; selected task none. Corrected candidate pending focused independent re-review. Shared path custody: web/API/infra as named. Dispatch serial T01 → T02 → T03. No concurrent child builds or tests in one checkout.
 
-## T01 | Capture and compare complete generation | PLANNER-BLOCKED
+## T01 | Capture and compare complete generation | Proposed task
 
-DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, 05/16/17/18; P2 route/build custody closed.
+DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, 05/16/17/18.
 
 May write: infra/environments/release/rollout.mjs; infra/environments/release/edge-transition.mjs. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
 
 Read: rollout.mjs existing loader/image and deployment checks; ../INTERFACES.md G; 18 predicate.
 
-Algorithm: Compare exact coherent web template (artifact/profile/readiness/command/env/resources/security/annotations) rather than digest alone, capture actual prior UID/template/owned Service plus endpoints/image mapping, sanitized local receipt, verify restore artifact available. Reject foreign/unknown or unsafe literal secrets. Preserve other family digest and loader semantics.
+Algorithm: Partition exact selected Service/Deployment documents by API versus web; capture full G1 UID/resourceVersion, template, replicas, Service selector/ports/immutable allocations, artifact/endpoint identities under shared lock before effect; reject drift, foreign/HPA, unsafe/mixed warm state. Preserve selected family/loader semantics. Define runPreparedEdgeTransition(input,deps) and native adapter fixed to release context, used by normal installer and 20 operator. No image-only comparison.
 
 Test: Source gate T03
 
@@ -20,7 +20,7 @@ Stop: Unexpected contract or unlisted affected caller; preserve baseline and ret
 
 Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
 
-## T02 | Wire ordered transition and restore | PLANNER-BLOCKED
+## T02 | Wire ordered transition and restore | Proposed task
 
 DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, T01 source postcondition.
 
@@ -28,29 +28,29 @@ May write: infra/environments/release/install.sh; infra/environments/release/edg
 
 Read: install.sh joint edge apply; rollout.mjs prepare/verify; ../INTERFACES.md G.
 
-Algorithm: Acquire shared lock before observing, capture before effect, split namespace/services/selected API and web template. Web-only requires compatible existing API, no implicit rollout; cold explicit absence. Apply route separately, verify 18 native predicate and current exact state before web apply. Verify new coherent generation and public/private serving; on failed post-switch restore captured exact template and changed owned Service preserving UID/immutable fields, retain compatible API and route union. Cold failure park only attempted owned web. Unknown restore stops, no success; never alter unrelated families.
+Algorithm: Wire install.sh prepared docs through G1 engine under 18 lock. Stage selected API Service/Deployment and route only; warm web Service/Deployment/replicas read-only until native barrier. Cold explicitly absent both may create only owned Service to resolve route; no Deployment before barrier. API-only requires certified compatible candidate when new web serves; web-only requires compatible existing API. After recheck mark attempted effect before Service patch then full template+replicas patch; UID/resourceVersion JSON Patch tests, preserve immutable allocation. Restore captured full Service/template/replicas on any attempted/unknown web effect, re-read exact old or intended projections; stop on unverifiable/foreign drift. Cold park exact created Deployment to zero only; verify absence of endpoints. Same engine exposes injected post-switch verification for 20, no production fault flag. Keep unrelated family/migrations unchanged.
 
 Test: bash -n infra/environments/release/install.sh
 
-Negative: Route failure leaves old web unchanged; post-switch wrong template must restore full prior generation or stop
+Negative: Warm barrier failure leaves old Service/template/replicas unchanged; partial/uncertain web effect must restore exact captured generation or stop; no incompatible API-only replacement.
 
 Stop: Unexpected contract or unlisted affected caller; preserve baseline and return exact evidence to planner
 
 Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
 
-## T03 | Test transition ordering and recovery | PLANNER-BLOCKED
+## T03 | Test transition ordering and recovery | Proposed task
 
 DEPTH=PATCH · TEST. Requires: accepted packet, actual commission, T02 source postcondition.
 
-May write: infra/environments/release/edge-transition.test.mjs; infra/environments/release/rollout.test.mjs; infra/images/release/test/overlay-guard.test.mjs. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
+May write: infra/environments/release/edge-transition.test.mjs; infra/environments/release/test/rollout.test.mjs; infra/images/release/test/overlay-guard.test.mjs; infra/environments/release/test/install-operation.test.mjs. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
 
 Read: T01/T02; ../INTERFACES.md G.
 
-Algorithm: Injected call trace warm/cold, web-only/API incompatibility, stale route, failure at apply/rollout/restore, exact prior spec and Service restoration, preserve selected families and digest receipt checks. No live mutation.
+Algorithm: Injected trace tests for warm selected Service diff + failed route (zero warm web writes), same digest different template, replica override + failed candidate verification (restore exact old replicas/template/Service), Service-only partial/unknown apply, UID/resourceVersion drift/unreadable refusal, cold owned Service create/park and no fabricated rollback; API-only incompatible candidate refused before effect. Adapt named install/rollout/overlay tests to exact native adapter entry and ordering; retain original family/image/monitoring assertions. No live commands.
 
-Test: node --test infra/environments/release/edge-transition.test.mjs infra/environments/release/rollout.test.mjs infra/images/release/test/overlay-guard.test.mjs
+Test: node --test infra/environments/release/edge-transition.test.mjs infra/environments/release/test/rollout.test.mjs infra/environments/release/test/install-operation.test.mjs infra/images/release/test/overlay-guard.test.mjs
 
-Negative: No web mutation before barrier; incomplete restoration cannot report success
+Negative: Trace cannot authorize pre-barrier warm Service patch or scale; failed post-switch must restore old replicas as well as template/Service; stale UID/version or unknown projection cannot report success.
 
 Stop: Unexpected contract or unlisted affected caller; preserve baseline and return exact evidence to planner
 
