@@ -10,6 +10,12 @@ This harness governs **how** coding agents navigate the three authority layers: 
 
 **Development runtime:** use the current [owned dev stack runbook](../docs/runbooks/dev-worktree-stacks.md) only when needed. Verify actual worktree/environment identity and recorded acceptance; no ambient context, stale rollout assumption or foreign resource mutation. Lease state is machine-local.
 
+## Selected E1 evolution (2026-11-29) — not yet active
+
+The owner ratified the bounded Agent Engineering Harness E1 architecture (A1, K1, C1–C6, P1–P6), independently [DEFENDED at `15b33b287b2f6a52d5b5a6a1d896c530fe1d0ba1`](../work/designs/open/agent-engineering-harness/committee/pass-01.md). The selected target is concern-owned shared authority, a small universal entrypoint with direct role routes, separate work-authority/review-policy/Git-lifecycle owners, task-specific procedures and artifact contracts, advisory recognition plus selective professional knowledge, and equivalent client-native adaptation. Preserve selected work, role, review, permission, spend, resource, Git, proof and acceptance semantics; preserve executable guards, model identifiers and existing tool limits. Do not adopt a new retrieval platform, automatic launcher or billing mechanism. No claim of measured context or cost savings.
+
+**Activation boundary:** this is the accepted direction, not a new active instruction route. All current rules, entrypoints, native configurations and authorized frozen commissions remain governing until the complete migrated policy set passes semantic, route, client and cutover qualification and is coherently published by the authorized custodian. Proposed owner paths in the Design do not exist yet and are not required reads. No new commission follows from this section. See the [migration planning route](../work/designs/open/agent-engineering-harness/MIGRATION.md) only when assigned to E1. No unrelated agent must preload the dossier.
+
 ## What loads, and when?
 
 | Surface                          | Load trigger                                                      | Purpose                                                                          |
