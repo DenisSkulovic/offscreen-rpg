@@ -4,6 +4,7 @@ import { superviseOwnedWebPortForward } from '../src/application/dev-lifecycle.m
 import {
   acceptedCriImageIds,
   assessWebDevServerReadiness,
+  collectWebDevServerReadiness,
   canonicalDockerImageReference,
   DEV_RUNTIME_FRESHNESS_ROLES,
   KIND_DEV_IMAGE_NODES,
@@ -15,6 +16,7 @@ const healthy = {
   expectedImage: 'offscreen-dev:gen',
   pod: { ready: true, namespace: 'dev-5', image: 'offscreen-dev:gen' },
   httpStatus: 200,
+  readyHttpStatus: 200,
 };
 
 test('a running pod manifest digest counts only when it is on the current CRI image', () => {
@@ -305,4 +307,88 @@ test('optional agent-worker status: absent input leaves snapshot keys; parked ze
   const drift = collectSelectedSlotReadiness({ ...base, agentWorker: { record, observation: { ...zero, pods: [{}] } } });
   assert.equal(drift.agentWorker.state, 'parked-violation');
   assert.equal(drift.runtimeReady, false);
+});
+
+test('web readiness requires /healthz/ready 200 in addition to public sign-in', () => {
+  const assess = (patch) => assessWebDevServerReadiness({ ...healthy, ...patch });
+  assert.equal(assess({}).ready, true);
+  for (const readyHttpStatus of [null, 503, 500, 404, 204, 0, undefined]) {
+    const refused = assess({ readyHttpStatus });
+    assert.equal(refused.ready, false, String(readyHttpStatus));
+    assert.equal(refused.reason, 'web_ready_unavailable');
+  }
+  const missing = { ...healthy };
+  delete missing.readyHttpStatus;
+  const absent = assessWebDevServerReadiness(missing);
+  assert.equal(absent.ready, false);
+  assert.equal(absent.reason, 'web_ready_unavailable');
+  // sign-in alone is not ready; a failed sign-in keeps its own reason.
+  assert.equal(assess({ httpStatus: 200, readyHttpStatus: null }).ready, false);
+  assert.equal(assess({ httpStatus: 500, readyHttpStatus: 200 }).reason, 'http_unsuccessful');
+});
+
+test('identity refusals stay ahead of the ready probe', () => {
+  const wrongImage = assessWebDevServerReadiness({
+    ...healthy,
+    readyHttpStatus: 200,
+    pod: { ...healthy.pod, image: 'other' },
+  });
+  assert.equal(wrongImage.reason, 'image_mismatch');
+  const wrongImageNoReady = assessWebDevServerReadiness({
+    ...healthy,
+    readyHttpStatus: null,
+    pod: { ...healthy.pod, image: 'other' },
+  });
+  assert.equal(wrongImageNoReady.reason, 'image_mismatch');
+  const noPod = assessWebDevServerReadiness({ ...healthy, readyHttpStatus: 200, pod: null });
+  assert.equal(noPod.reason, 'web_pod_not_ready');
+  const foreign = assessWebDevServerReadiness({
+    ...healthy,
+    readyHttpStatus: 200,
+    pod: { ...healthy.pod, namespace: 'offscreen-dev-9' },
+  });
+  assert.equal(foreign.reason, 'namespace_mismatch');
+});
+
+function mockedKubectl({ readyStdout = '200', readyStatus = 0, podReady = 'true' } = {}) {
+  const calls = [];
+  const run = (args) => {
+    calls.push(args);
+    const joined = args.join(' ');
+    if (joined.includes('get pod')) {
+      return { status: 0, stdout: `dev-5 ${podReady} offscreen-dev:gen sha256:abc` };
+    }
+    if (joined.includes('/healthz/ready')) return { status: readyStatus, stdout: readyStdout };
+    if (joined.includes('/sign-in')) return { status: 0, stdout: '200' };
+    if (joined.includes('get deploy')) return { status: 0, stdout: 'offscreen-dev:gen' };
+    return { status: 1, stdout: '' };
+  };
+  return { run, calls };
+}
+
+test('collector adds exactly one in-pod /healthz/ready exec and reports readyHttpStatus', () => {
+  const { run, calls } = mockedKubectl();
+  const web = collectWebDevServerReadiness({ namespace: 'dev-5', run });
+  assert.equal(web.readyHttpStatus, 200);
+  assert.equal(web.httpStatus, 200);
+  assert.equal(calls.length, 4);
+  const execs = calls.filter((args) => args.includes('exec'));
+  assert.equal(execs.length, 2);
+  assert.equal(execs.filter((args) => args.join(' ').includes('127.0.0.1:3000/healthz/ready')).length, 1);
+  assert.equal(execs.filter((args) => args.join(' ').includes('127.0.0.1:3000/sign-in')).length, 1);
+  for (const args of execs) assert.deepEqual(args.slice(0, 4), ['--context', 'kind-offscreen-dev', '-n', 'dev-5']);
+  assert.equal(assessWebDevServerReadiness(web).ready, true);
+});
+
+test('collector maps a failed or 503 ready probe to a refusal and skips it for a not-ready pod', () => {
+  const failed = collectWebDevServerReadiness({ namespace: 'dev-5', ...mockedKubectl({ readyStatus: 1, readyStdout: '' }) });
+  assert.equal(failed.readyHttpStatus, null);
+  assert.equal(assessWebDevServerReadiness(failed).reason, 'web_ready_unavailable');
+  const unavailable = collectWebDevServerReadiness({ namespace: 'dev-5', ...mockedKubectl({ readyStdout: '503' }) });
+  assert.equal(unavailable.readyHttpStatus, 503);
+  assert.equal(assessWebDevServerReadiness(unavailable).ready, false);
+  const idle = mockedKubectl({ podReady: 'false' });
+  const notReady = collectWebDevServerReadiness({ namespace: 'dev-5', run: idle.run });
+  assert.equal(notReady.readyHttpStatus, null);
+  assert.equal(idle.calls.filter((args) => args.includes('exec')).length, 0);
 });

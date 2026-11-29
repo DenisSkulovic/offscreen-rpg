@@ -105,7 +105,15 @@ test('slot graph game-web uses watched dev compile and slot image', () => {
   assert.match(command, /exec pnpm exec next dev/);
   assert.doesNotMatch(command, /dev-pod-web-receipt/);
   const readiness = web.spec.template.spec.containers[0].readinessProbe;
-  assert.equal(readiness.tcpSocket.port, 'http');
+  assert.equal(readiness.tcpSocket, undefined);
+  assert.deepEqual(readiness.httpGet, { path: '/healthz/ready', port: 'http' });
+  const env = Object.fromEntries(
+    web.spec.template.spec.containers[0].env.map((e) => [e.name, e.value]),
+  );
+  assert.equal(env.OFFSCREEN_WEB_PROFILE, 'dev-slot');
+  assert.equal(env.OFFSCREEN_WEB_API_NAMESPACE, 'offscreen-dev-1');
+  assert.equal('API_PROXY_ORIGIN' in env, false);
+  assert.equal('API_INTERNAL_ORIGIN' in env, false);
 });
 
 test('dev web contract rejects missing rebuild fallbacks', () => {
