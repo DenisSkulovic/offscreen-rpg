@@ -9,11 +9,18 @@ import {
   type StorytellerPreset,
 } from '@/src/shared/api/settings-query';
 import { submitStoryJson } from '@/src/lib/story-transport';
+import {
+  assertCurrentOwner,
+  useWebOwnerFence,
+  type OwnerCapture,
+} from '@/src/shared/api/web-owner';
 
 export type FrozenPresetSave = {
   id: string;
   body: { name: string; creative: CreativeSettings };
 };
+
+type PresetAttempt = { frozen: FrozenPresetSave; capture: OwnerCapture };
 
 export type PresetSaveResult =
   | { kind: 'saved'; preset: StorytellerPreset }
@@ -22,28 +29,30 @@ export type PresetSaveResult =
 
 async function putPresetFrozen(
   frozen: FrozenPresetSave,
+  capture: OwnerCapture,
   signal?: AbortSignal,
 ): Promise<PresetSaveResult> {
-  const response = await submitStoryJson({
-    url: `/api/stories/presets/${frozen.id}`,
+  const response = await submitStoryJson(capture, {
+    url: `/stories/presets/${frozen.id}`,
     body: frozen.body,
     ...(signal ? { signal } : {}),
   });
+  assertCurrentOwner(capture);
   if (response.status === 401) {
     return { kind: 'unauthorized' };
   }
   if (!response.ok) {
     return { kind: 'unavailable' };
   }
-  return {
-    kind: 'saved',
-    preset: storytellerPresetSchema.parse(await response.json()),
-  };
+  const preset = storytellerPresetSchema.parse(await response.json());
+  assertCurrentOwner(capture);
+  return { kind: 'saved', preset };
 }
 
 /** Immutable private-preset save; retries reuse the frozen UUID/body. */
 export function usePresetSave(viewerId: string) {
   const queryClient = useQueryClient();
+  const fence = useWebOwnerFence();
   const frozenRef = useRef<FrozenPresetSave | null>(null);
   const [needsRetry, setNeedsRetry] = useState(false);
   const [message, setMessage] = useState('');
@@ -52,8 +61,12 @@ export function usePresetSave(viewerId: string) {
     mutationKey: ['viewer', viewerId, 'preset-save'],
     networkMode: 'always',
     retry: 0,
-    mutationFn: (frozen: FrozenPresetSave) => putPresetFrozen(frozen),
-    onSuccess: (result) => {
+    mutationFn: (attempt: PresetAttempt) =>
+      putPresetFrozen(attempt.frozen, attempt.capture),
+    onSuccess: (result, attempt) => {
+      if (!fence.isCurrent(attempt.capture)) {
+        return;
+      }
       if (result.kind === 'saved') {
         frozenRef.current = null;
         setNeedsRetry(false);
@@ -74,7 +87,10 @@ export function usePresetSave(viewerId: string) {
         'Could not confirm preset save. The next save retries the same captured values.',
       );
     },
-    onError: () => {
+    onError: (_error, attempt) => {
+      if (!fence.isCurrent(attempt.capture)) {
+        return;
+      }
       setNeedsRetry(true);
       setMessage(
         'Could not confirm preset save. The next save retries the same captured values.',
@@ -86,21 +102,34 @@ export function usePresetSave(viewerId: string) {
     if (mutation.isPending) {
       return;
     }
+    // Captured synchronously before any await; bound to this attempt.
+    let capture: OwnerCapture;
+    try {
+      capture = fence.capture();
+    } catch {
+      return;
+    }
     frozenRef.current ??= {
       id: crypto.randomUUID(),
       body: { name: args.name, creative: args.creative },
     };
     setNeedsRetry(false);
     setMessage('');
-    mutation.mutate(frozenRef.current);
+    mutation.mutate({ frozen: frozenRef.current, capture });
   }
 
   function retry() {
     if (!frozenRef.current || mutation.isPending) {
       return;
     }
+    let capture: OwnerCapture;
+    try {
+      capture = fence.capture();
+    } catch {
+      return;
+    }
     setMessage('');
-    mutation.mutate(frozenRef.current);
+    mutation.mutate({ frozen: frozenRef.current, capture });
   }
 
   return {
