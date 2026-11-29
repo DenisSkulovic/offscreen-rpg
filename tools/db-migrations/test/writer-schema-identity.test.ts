@@ -28,9 +28,13 @@ const EXPECTED_EXPORTS = [
   'storytellerWriterStep',
 ] as const;
 
-/** Frozen from getTableConfig before the lifecycle-file split. */
+/** Reviewed G1 declaration reconciliation: native equality with preserved SQL.
+ * Prior extraction fingerprint: d6a9a98b262f8c31869e5ec75bc6f2fd14ac2a4f3c811a3cabfe52748759f3ba.
+ * Only historical column order, key/index identity and the platform profile
+ * CHECK changed. Preserve the 20-table regression guard for future changes.
+ */
 const BASELINE_FINGERPRINT =
-  'd6a9a98b262f8c31869e5ec75bc6f2fd14ac2a4f3c811a3cabfe52748759f3ba';
+  'a60d2a0b9dfbc05e207f8c4968809ecb337508fa6d927e90db68eedcc5b360d2';
 
 function sqlText(value: unknown): unknown {
   if (value == null) {

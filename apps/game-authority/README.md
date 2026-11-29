@@ -18,3 +18,5 @@
 The service credential is `Authorization: Bearer`. The actor is `x-offscreen-actor-id`, supplied by Nest after the browser session check. A body `ownerId` is rejected. A forged credential is HTTP 401. A story the actor does not own is HTTP 404. The same operation id returns the stored admission. A different body for that id is HTTP 409. The snapshot read is HTTP 200. Resolution admission is HTTP 202.
 
 `GAME_AUTHORITY_MODE=distributed` on the API makes Nest call this process for the configured Story Seam (read, launch, start, fork and resolution). Unset mode keeps the in-process writer. There is no fallback from a failed call back to a second SQL write. The procedure is [Game Authority seam](../../docs/runbooks/local-development.md#game-authority-seam).
+
+DBF-E1 lifecycle source tracks physical work beyond HTTP timeout and drains before database close; focused offline proof is representative, not whole-process native qualification. DBF-E1-IR-M02 remains nonblocking: add a mutation-path or branch-evidence physical-drain regression fixture when touching that boundary; the current representative snapshot fixture and mapped routes do not prove every live path.

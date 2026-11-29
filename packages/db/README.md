@@ -50,4 +50,6 @@ Live transaction, migration recovery, telemetry workload, and replicated-topolog
 
 ## Side effects and verification
 
+DBF-E1-IR-M01 (nonblocking test-maintenance guidance): strengthen the queued late-COMMIT regression by advancing a nonzero fake clock interval while queued, then settling COMMIT between the original absolute deadline and a hypothetical restarted deadline. Existing admission continuity and settlement tests remain valid; this is not a new mandatory gate. The native component suite passed 19/19 at `746115b614e017df76490c5bfe47fbf5a4c0e118` on owned PostgreSQL 17.11. Synthetic acknowledgement loss is not real wire-level DB-R04.
+
 `build` and `typecheck` do not require a running DB. Schema generation lives in `@offscreen/db-migrations` (`check:schema`, guarded `generate`); `migrate` and `test:integration` have materially different effects. Read [development](../../docs/runbooks/local-development.md) and [verification policy](../../.agents/rules/verification.md) before invoking them. Never reset or migrate an arbitrary database for routine checking. SQL constraints are not proof of correct concurrent application commands; follow the transaction owner and one genuine failure/retry case.

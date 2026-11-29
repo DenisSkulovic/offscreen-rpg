@@ -113,6 +113,7 @@ export async function runOneAttempt<T>(
   };
 
   let inTransaction = false;
+  let commitEntered = false;
 
   try {
     // Begin: open transaction and verify BEGIN tag.
@@ -147,6 +148,7 @@ export async function runOneAttempt<T>(
 
     // Commit: finalize or surface commit/unknown outcomes.
     requireBudget('COMMIT');
+    commitEntered = true;
     await commitClient(client, discard);
     inTransaction = false;
     return callbackResult;
@@ -154,7 +156,7 @@ export async function runOneAttempt<T>(
     // Rollback: best-effort cleanup when still inside a transaction.
     if (inTransaction) {
       const classified = classifyDatabaseError(error);
-      if (classified.category !== 'commit-unknown') {
+      if (!(commitEntered && classified.category === 'commit-unknown')) {
         try {
           const rollbackResult = await client.query('ROLLBACK');
           if (rollbackResult.command !== 'ROLLBACK') {

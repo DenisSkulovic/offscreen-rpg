@@ -242,7 +242,7 @@ test('managed transaction maps semantic policy name to database.transaction', as
 
   await executeManagedTransaction(
     {
-      withClient: runtime.withClient,
+      withTransactionClient: runtime.withTransactionClient,
       onBackgroundError: () => {},
       telemetry,
     },
@@ -272,7 +272,7 @@ test('rollback and retry counters settle once per attempt', async () => {
 
   await executeManagedTransaction(
     {
-      withClient: runtime.withClient,
+      withTransactionClient: runtime.withTransactionClient,
       onBackgroundError: () => {},
       telemetry,
     },
@@ -306,7 +306,7 @@ test('commit-unknown is classified on final transaction error', async () => {
   await assert.rejects(
     executeManagedTransaction(
       {
-        withClient: runtime.withClient,
+        withTransactionClient: runtime.withTransactionClient,
         onBackgroundError: () => {},
         telemetry,
       },
@@ -351,7 +351,7 @@ test('observer receives allowlisted fields only even when callback throws secret
   await assert.rejects(
     executeManagedTransaction(
       {
-        withClient: runtime.withClient,
+        withTransactionClient: runtime.withTransactionClient,
         onBackgroundError: () => {},
         telemetry,
       },
@@ -500,4 +500,43 @@ test('telemetry snapshot exposes nonnegative gauges and monotonic elapsed time',
   assert.ok(second.gauges.admissionQueued >= 0);
   assert.ok(second.gauges.poolIdle >= 0);
   assert.ok(second.gauges.poolWaiting >= 0);
+});
+
+test('late acknowledged COMMIT records one ok transaction, no timeout or retry, and observer throw cannot replace success', async () => {
+  const clock = new FakeClock();
+  const client = createFakeClient({
+    COMMIT: () => {
+      clock.tick(6_000);
+      return okResult('COMMIT');
+    },
+  });
+  const events: DatabaseTelemetryEvent[] = [];
+  const { runtime, telemetry } = instrumentedRuntime(
+    async () => client,
+    clock,
+    (event) => {
+      events.push(event);
+      throw new Error('observer failure');
+    },
+  );
+
+  const result = await executeManagedTransaction(
+    {
+      withTransactionClient: runtime.withTransactionClient,
+      onBackgroundError: () => {},
+      telemetry,
+    },
+    basePolicy({ retry: 'sql-only-conflicts' }),
+    async () => 'late-ok',
+  );
+
+  assert.equal(result, 'late-ok');
+  const counters = telemetry.snapshot().counters;
+  assert.equal(counters['transaction|ok|worker'], 1);
+  assert.equal(counters['retry|ok|worker'], undefined);
+  assert.equal(counters['transaction|error|worker|timeout'], undefined);
+  assert.equal(counters['rollback|ok|worker'], undefined);
+  assert.equal(events.filter((e) => e.operation === 'transaction').length, 1);
+  assert.equal(client.releases, 1);
+  assert.equal(client.discardCalls, 0);
 });

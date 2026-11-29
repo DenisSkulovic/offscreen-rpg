@@ -1,238 +1,85 @@
 #!/usr/bin/env node
+import { deepStrictEqual, strictEqual } from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import {
-  existsSync,
-  mkdtempSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
-import os from 'node:os';
+import { cpSync, lstatSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { pathToFileURL } from 'node:url';
+import { migrationsDir, toolRoot, validateHistory } from './check-history.mjs';
 
-const FROZEN_DIGEST =
-  '1958c5f5dd8d31ff703fe3a8cce383e829900f9abc4a60d5c8d29eed0de34bad';
-
-const toolRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const repoRoot = path.resolve(toolRoot, '../..');
-const fixtureRoot = path.join(toolRoot, 'test', 'fixtures');
-const baselinePath = path.join(fixtureRoot, 'schema-baseline.json');
-const trackedMigrations = path.join(repoRoot, 'packages', 'db', 'migrations');
-
-const GENERATE_TIMEOUT_MS = 30_000;
-
-/** @param {string} dir */
-function listFiles(dir) {
-  /** @type {string[]} */
-  const files = [];
-  if (!existsSync(dir)) return files;
-  for (const entry of readdirSync(dir)) {
-    const full = path.join(dir, entry);
-    const rel = path.relative(dir, full);
-    if (statSync(full).isDirectory()) {
-      files.push(...listFiles(full).map((child) => path.join(rel, child)));
-    } else {
-      files.push(rel);
+export function inventory(folder) {
+  const out = {};
+  function visit(dir, prefix) {
+    for (const name of readdirSync(dir).sort()) {
+      const file = path.join(dir, name);
+      const relative = prefix + name;
+      const stat = lstatSync(file);
+      if (stat.isDirectory()) {
+        out[relative + '/'] = 'directory';
+        visit(file, relative + '/');
+      } else if (stat.isFile()) {
+        out[relative] = createHash('sha256').update(readFileSync(file)).digest('hex');
+      } else throw new Error(`unexpected migration entry: ${relative}`);
     }
   }
-  return files.sort();
+  if (!lstatSync(folder).isDirectory()) throw new Error('migration root not a directory');
+  visit(folder, '');
+  return out;
 }
 
-/** @param {string} dir */
-function hashTree(dir) {
-  /** @type {Record<string, string>} */
-  const hashes = {};
-  for (const rel of listFiles(dir)) {
-    const full = path.join(dir, rel);
-    hashes[rel] = createHash('sha256')
-      .update(readFileSync(full))
-      .digest('hex');
-  }
-  return hashes;
-}
-
-/**
- * @param {Record<string, string>} before
- * @param {Record<string, string>} after
- * @param {string} label
- */
-function assertTreeUnchanged(before, after, label) {
-  const beforeKeys = Object.keys(before).sort();
-  const afterKeys = Object.keys(after).sort();
-  if (beforeKeys.join('\0') !== afterKeys.join('\0')) {
-    const added = afterKeys.filter((key) => !(key in before));
-    const removed = beforeKeys.filter((key) => !(key in after));
-    throw new Error(
-      `${label}: file set changed (added: ${added.join(', ') || 'none'}; removed: ${removed.join(', ') || 'none'})`,
-    );
-  }
-  for (const key of beforeKeys) {
-    if (before[key] !== after[key]) {
-      throw new Error(`${label}: modified file ${key}`);
-    }
-  }
-}
-
-/**
- * @param {string} configPath
- * @param {string[]} extraArgs
- */
-function runDrizzleKit(configPath, extraArgs = []) {
+// Config paths relative to the tool cwd: the installed 0.31.10 specimen proved
+// this layout. No env file or database connection is used by check/generate.
+export function runKit(command, config, args = []) {
   const env = { ...process.env };
   delete env.DATABASE_URL;
-  const result = spawnSync(
-    'pnpm',
-    ['exec', 'drizzle-kit', 'generate', `--config=${configPath}`, ...extraArgs],
-    {
-      cwd: toolRoot,
-      env,
-      encoding: 'utf8',
-      timeout: GENERATE_TIMEOUT_MS,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    },
-  );
-  if (result.error) {
-    throw result.error;
-  }
-  const combined = `${result.stdout ?? ''}\n${result.stderr ?? ''}`;
-  if (result.signal === 'SIGTERM' && GENERATE_TIMEOUT_MS > 0) {
-    throw new Error(`drizzle-kit generate timed out after ${GENERATE_TIMEOUT_MS}ms`);
-  }
-  if (result.status !== 0) {
-    throw new Error(
-      `drizzle-kit generate failed (status ${result.status}): ${combined}`,
-    );
-  }
-  return combined;
+  delete env.DATABASE_TEST_URL;
+  const r = spawnSync('pnpm', ['exec', 'drizzle-kit', command, `--config=${config}`, ...args], {
+    cwd: toolRoot, env, encoding: 'utf8', timeout: 60_000,
+    maxBuffer: 4 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  if (r.error) throw r.error;
+  if (r.status !== 0 || r.signal) throw new Error(`drizzle-kit ${command} failed (status ${r.status}, signal ${r.signal})`);
 }
 
-/** @type {string[]} */
-const tempConfigPaths = [];
-
-/**
- * @param {string} outDir
- */
-function writeTempConfig(outDir) {
-  const configBody = `import { defineConfig } from 'drizzle-kit';
-
-export default defineConfig({
-  dialect: 'postgresql',
-  schema: ${JSON.stringify(path.join(toolRoot, 'src/registry/index.ts'))},
-  out: ${JSON.stringify(outDir)},
-});
-`;
-  const configPath = path.join(
-    mkdtempSync(path.join(os.tmpdir(), 'offscreen-drizzle-config-')),
-    'drizzle.check.config.ts',
-  );
-  writeFileSync(configPath, configBody);
-  tempConfigPaths.push(path.dirname(configPath));
-  return configPath;
+export function writeConfig(file, out, schema) {
+  const rel = p => './' + path.relative(toolRoot, p);
+  writeFileSync(file, `export default { dialect: 'postgresql', schema: ${JSON.stringify(rel(schema))}, out: ${JSON.stringify(rel(out))} };\n`);
 }
 
-/**
- * @param {string} outDir
- */
-function seedSyntheticHistory(outDir, baseline) {
-  const metaDir = path.join(outDir, 'meta');
-  mkdirSync(metaDir, { recursive: true });
-  writeFileSync(path.join(metaDir, '0000_snapshot.json'), baseline);
-  writeFileSync(
-    path.join(metaDir, '_journal.json'),
-    `${JSON.stringify(
-      {
-        version: '7',
-        dialect: 'postgresql',
-        entries: [
-          {
-            idx: 0,
-            version: '7',
-            when: 1,
-            tag: '0000_db01_identity',
-            breakpoints: true,
-          },
-        ],
-      },
-      null,
-      2,
-    )}\n`,
-  );
-  writeFileSync(path.join(outDir, '0000_db01_identity.sql'), '');
-}
-
-function assertTrackedMigrationsClean() {
-  const result = spawnSync(
-    'git',
-    ['diff', '--exit-code', '--', 'packages/db/migrations'],
-  { cwd: repoRoot, encoding: 'utf8' },
-  );
-  if (result.status !== 0) {
-    throw new Error(
-      `tracked migrations changed on disk: ${result.stdout ?? ''}${result.stderr ?? ''}`,
-    );
-  }
-}
-
-async function main() {
-  if (!existsSync(baselinePath)) {
-    throw new Error(`missing frozen baseline at ${baselinePath}`);
-  }
-  const baseline = readFileSync(baselinePath, 'utf8');
-
-  const { canonicalSnapshotDigest } = await import(
-    path.join(toolRoot, 'dist/src/canonical-snapshot.js')
-  );
-
-  const noDdlRoot = mkdtempSync(
-    path.join(toolRoot, '.check-schema-no-ddl-'),
-  );
-  const digestRoot = mkdtempSync(path.join(toolRoot, '.check-schema-digest-'));
-
+export async function checkSchema({ folder = migrationsDir, schema = path.join(toolRoot, 'src/registry/index.ts'), kit = runKit } = {}) {
+  const before = inventory(folder);
+  const scratch = mkdtempSync(path.join(toolRoot, '.check-schema-'));
   try {
-    seedSyntheticHistory(noDdlRoot, baseline);
-    const beforeNoDdl = hashTree(noDdlRoot);
-    const noDdlConfig = writeTempConfig(noDdlRoot);
-    runDrizzleKit(noDdlConfig);
-    const afterNoDdl = hashTree(noDdlRoot);
-    assertTreeUnchanged(beforeNoDdl, afterNoDdl, 'synthetic no-DDL fixture');
-
-    mkdirSync(digestRoot, { recursive: true });
-    const digestConfig = writeTempConfig(digestRoot);
-    runDrizzleKit(digestConfig, ['--name=db01_identity']);
-    const generatedSnapshot = path.join(digestRoot, 'meta', '0000_snapshot.json');
-    if (!existsSync(generatedSnapshot)) {
-      throw new Error(
-        `fresh generate did not create ${path.relative(toolRoot, generatedSnapshot)}`,
-      );
-    }
-    const snapshot = JSON.parse(readFileSync(generatedSnapshot, 'utf8'));
-    const digest = canonicalSnapshotDigest(snapshot);
-    if (digest !== FROZEN_DIGEST) {
-      console.error(`expected digest: ${FROZEN_DIGEST}`);
-      console.error(`actual digest:   ${digest}`);
-      process.exit(1);
-    }
-
-    assertTrackedMigrationsClean();
-    console.log('check:schema ok (synthetic no-DDL and frozen digest match)');
+    const { terminal } = validateHistory(folder);
+    const { canonicalSnapshotDigest } = await import('../dist/src/canonical-snapshot.js');
+    const history = path.join(scratch, 'history');
+    const fresh = path.join(scratch, 'fresh');
+    const config = path.join(scratch, 'drizzle.config.ts');
+    cpSync(folder, history, { recursive: true, errorOnExist: true, force: false });
+    deepStrictEqual(inventory(history), before, 'scratch history copy mismatch');
+    writeConfig(config, history, schema);
+    kit('check', config);
+    deepStrictEqual(inventory(history), before, 'Kit check modified history');
+    kit('generate', config);
+    deepStrictEqual(inventory(history), before, 'unchanged generation modified history');
+    writeConfig(config, fresh, schema);
+    kit('generate', config, ['--name=rolling_schema_check']);
+    const { journal, terminal: generated, terminalName } = validateHistory(fresh);
+    strictEqual(journal.entries.length, 1, 'fresh generation did not create exactly one migration');
+    strictEqual(journal.entries[0].tag, '0000_rolling_schema_check');
+    strictEqual(terminalName, '0000_snapshot.json');
+    deepStrictEqual(Object.keys(inventory(fresh)).sort(), ['0000_rolling_schema_check.sql', 'meta/', 'meta/0000_snapshot.json', 'meta/_journal.json'].sort(), 'unexpected fresh-generation inventory');
+    strictEqual(canonicalSnapshotDigest(generated), canonicalSnapshotDigest(terminal), 'fresh declaration digest differs from terminal snapshot');
   } finally {
-    for (const temp of [noDdlRoot, digestRoot, ...tempConfigPaths]) {
-      if (existsSync(temp)) rmSync(temp, { recursive: true, force: true });
-    }
-    for (const entry of readdirSync(toolRoot)) {
-      if (entry.startsWith('.check-schema-')) {
-        rmSync(path.join(toolRoot, entry), { recursive: true, force: true });
-      }
-    }
+    // No prefix-wide cleanup; only remove the directory allocated by this call.
+    try { rmSync(scratch, { recursive: true, force: true }); }
+    finally { deepStrictEqual(inventory(folder), before, 'original migration inventory changed'); }
   }
 }
 
-main().catch((error) => {
-  console.error(error instanceof Error ? error.message : error);
-  process.exit(1);
-});
+if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+  checkSchema().then(() => console.log('check:schema ok (rolling terminal snapshot and no-op generation match)')).catch(error => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  });
+}

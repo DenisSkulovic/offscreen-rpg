@@ -70,3 +70,17 @@ test('fresh admission requires both exact ACL hooks; historical observation rema
     assert.equal(assessClusterSpec(profile, old).ok, false);
   }
 });
+
+test('both profiles require the selected 100-connection baseline', () => {
+  for (const profile of ['dev', 'release']) {
+    const spec = expectedClusterSpec(profile);
+    assert.equal(spec.postgresql.parameters.max_connections, '100');
+    assert.equal(assessClusterSpec(profile, spec).ok, true);
+
+    spec.postgresql.parameters.max_connections = '20';
+    assert.deepEqual(assessClusterSpec(profile, spec), {
+      ok: false,
+      path: '/spec/postgresql/parameters/max_connections',
+    });
+  }
+});

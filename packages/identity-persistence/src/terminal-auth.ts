@@ -5,7 +5,7 @@ import {
   text,
   timestamp,
   index,
-  uniqueIndex,
+  unique,
   check,
 } from 'drizzle-orm/pg-core';
 import { user } from './auth';
@@ -39,7 +39,7 @@ export const terminalDevicePairing = pgTable(
     consumedAt: timestamp('consumed_at', { withTimezone: true, precision: 3 }),
   },
   (t) => [
-    uniqueIndex('terminal_device_pairing_code_hash_key').on(t.codeHash),
+    unique('terminal_device_pairing_code_hash_key').on(t.codeHash),
     index('terminal_device_pairing_source_ip_created_idx').on(
       t.sourceIpHash,
       t.createdAt,
@@ -92,7 +92,7 @@ export const terminalAccessToken = pgTable(
     revokedAt: timestamp('revoked_at', { withTimezone: true, precision: 3 }),
   },
   (t) => [
-    uniqueIndex('terminal_access_token_token_hash_key').on(t.tokenHash),
+    unique('terminal_access_token_token_hash_key').on(t.tokenHash),
     check(
       'terminal_access_token_token_hash',
       sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`,

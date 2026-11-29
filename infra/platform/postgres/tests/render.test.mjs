@@ -119,7 +119,7 @@ const expectedReleaseCluster = {
     postgresql: {
       parameters: {
         shared_buffers: '64MB',
-        max_connections: '20',
+        max_connections: '100',
         work_mem: '4MB',
         maintenance_work_mem: '32MB',
       },

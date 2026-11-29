@@ -21,7 +21,7 @@ Two guarantees hold across every row: a stale SSE hint or a hydration race does 
 
 ## Scope and routing
 
-**Scope:** React 19, Next.js 16 App Router, `apps/web`, the browser/SSR boundary, Nest-facing contracts and verification. **Purpose:** senior-engineering portfolio. **Excluded from this target's authority:** inventing new game rules, live model spending, unrelated infrastructure. **Behavioral authority:** this page for the frontend target; [identity and access](../platform/identities-and-access.md) for sessions and membership; [story lifecycle](../engine/lifecycle-and-compatibility.md), [execution](../platform/execution-and-delivery.md) and [player experience](../../product/experience/principles.md) for what the client renders.
+**Scope:** React 19, Next.js 16 App Router, `apps/web`, the browser/SSR boundary, Nest-facing contracts and verification. **Purpose:** senior-engineering portfolio. **Excluded from this target's authority:** inventing new game rules, live model spending, unrelated infrastructure. **Behavioral authority:** this page for the frontend target; [identity and access](../platform/identities-and-access.md) for sessions and membership; [story lifecycle](../engine/lifecycle-and-compatibility.md), [execution](../platform/execution-and-delivery.md) and [player experience](../../product/experience/README.md) for what the client renders.
 
 The selected [Living Book client target](living-book-poc.md) may replace `StoryFrame` visual markup and in-book navigation while retaining **all** Query, SSR, frozen-intent and privacy contracts below. That target accepts no code or final art direction.
 

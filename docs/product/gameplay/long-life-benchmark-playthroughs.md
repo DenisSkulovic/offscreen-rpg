@@ -1,16 +1,24 @@
 # Long-life benchmark playthroughs
 
-**Owns:** the long-life benchmark atlas. The selected earned-life promise stays [Earned life](../foundations/vision.md#earned-life). The first solo oracle is [harbor and return](acceptance-scenarios.md#first-solo-acceptance-walkthrough--harbor-and-return). The later wizard and goblin vignette stays on [Acceptance scenarios](acceptance-scenarios.md#1-arrive-and-create). The short obligation list stays [what the first playable build should demonstrate](acceptance-scenarios.md#what-the-first-playable-build-should-demonstrate). Authored traces for these benchmarks stay in [research/authored-scenarios](../../../research/authored-scenarios/README.md).
+**Owns:** the comparative long-life benchmark atlas—authored stories that ask whether a character can become valuable through **accumulated real time** and **persistent consequences**, distinct from the orchestration-focused [wizard and goblin walkthrough](acceptance-scenarios.md#1-arrive-and-create) on [Acceptance scenarios](acceptance-scenarios.md). The **selected** earned-life promise remains [Earned life](../foundations/vision.md#earned-life). The first solo oracle is [Harbor and return](acceptance-scenarios.md#first-solo-acceptance-walkthrough--harbor-and-return). The short obligation list for the near-term build stays [What the first playable build should demonstrate](acceptance-scenarios.md#what-the-first-playable-build-should-demonstrate). Authored traces for these benchmarks live in [research/authored-scenarios](../../../research/authored-scenarios/README.md).
 
-Selected expectation: time, persistence, and consequence can make a life feel earned, as [Earned life](../foundations/vision.md#earned-life) already states. Durable activity, state, and consequence do not require a wallet, armour, employment, or human-scale movement. That limit is [World-independent foundation](rules.md#world-independent-foundation) and [Flexible settings and protagonists](worlds-and-characters.md#flexible-settings-and-protagonists).
+**Selected** expectation: time, persistence, and consequence can make a life feel earned, as [Earned life](../foundations/vision.md#earned-life) already states. Durable activity, state, and consequence do not require a wallet, armour, employment, or human-scale movement—that limit is [World-independent foundation](rules.md#world-independent-foundation) and [Flexible settings and protagonists](worlds-and-characters.md#flexible-settings-and-protagonists).
 
-Illustration: names, places, currencies, durations, jobs, ships, and creatures in the scenes below. A Vvardenfell life, a cargo contract, a microorganism, a patrol, and a chained itinerary are benchmarks. They are not required release content and not a universal mechanic.
+**Illustrative** in every scene below: names, places, currencies, durations, jobs, ships, and creatures. A Vvardenfell life, a cargo contract, a microorganism, a Gotham patrol, and a chained itinerary are **benchmarks**. They are not required release content, not universal mechanics, and **not logged runs or passed tests**.
 
-Unresolved: a fallback the player already authorized stays Proposed/Blocked in [First playable scope](time-and-autonomy.md#first-playable-scope). These scenes do not ratify shared play. A delegated result stays inside that boundary. A goblin deadline is not a scene on this page and is not selected delegated-decision policy.
+**Deferred / unresolved:** a **fallback** the player already authorized for absence stays **Proposed/Blocked** in [First playable scope](time-and-autonomy.md#first-playable-scope). These scenes do not ratify shared play. A delegated result stays inside that boundary. A goblin deadline is not a scene on this page and is not selected delegated-decision policy.
+
+**Observed** runtime capability for any benchmark must be confirmed in [STATUS](../../../STATUS.md)—nothing on this page certifies that a benchmark has passed.
 
 A benchmark may remain deliberately ahead of the runtime; its gap should stay visible and link to the owning contract rather than being erased or rewritten as though the limitation were intended.
 
-**How to read a benchmark.** The wizard-and-goblin walkthrough exercises orchestration and interruption. These examples exercise a different requirement: whether a character becomes valuable through accumulated real time and persistent consequences. They are authored acceptance oracles for that requirement, not requirements for setting-specific subsystems, not logged runs and not passed tests. Names, currencies, durations and mechanics are illustrative; an authored duration such as one hour, ten hours or sixteen hours is an example at an assumed campaign pace, not a universal timing rule. A licensed or named setting (Vvardenfell, Gotham, Seyda Neen) is a borrowed illustration of a feeling, never required content. Each section below tells a short story and then states its **Expected outcome** and its **Forbidden shortcut**, both drawn from the story itself and the table above.
+### Reading a benchmark well and poorly
+
+**Sound use (normal).** A designer evaluates a travel feature against the Vvardenfell walk: does intending the trip differ from completing it, does closed-browser time fail to advance the journey, and can an interruption supersede the old arrival estimate? They treat septims, shift length, and place names as **texture**, and they open [Travel duration and progress](time-and-autonomy.md#travel-duration-and-progress) for clock authority.
+
+**Poor use (adverse).** A reader copies “one real-time hour guard shift” or “twenty septims after five shifts” into a mechanics spec as mandatory wages, quotas, or universal timing—never opening [Calendars, seasons and story deadlines](time-and-autonomy.md#calendars-seasons-and-story-deadlines) or [World-independent foundation](rules.md#world-independent-foundation). That turns an authored atlas into phantom policy. Equally poor: treating the stage table below as a release checklist implying PASS, or assuming a **Proposed/Blocked** player-authorized fallback is already live acceptance.
+
+**How to read a benchmark.** The wizard-and-goblin walkthrough exercises orchestration and interruption. These examples exercise a different requirement: whether a character becomes valuable through accumulated real time and persistent consequences. They are authored acceptance oracles for that requirement—not requirements for setting-specific subsystems, not logged runs, and not passed tests. Names, currencies, durations and mechanics are illustrative; an authored duration such as one hour, ten hours or sixteen hours is an example at an assumed campaign pace, not a universal timing rule. A licensed or named setting (Vvardenfell, Gotham, Seyda Neen) is a borrowed illustration of a feeling, never required content. Each section below tells a short story and then states its **Expected outcome** and its **Forbidden shortcut**, both drawn from the story itself and the table above.
 
 | Scene | Stage | Missing before it is a release test | Discriminating failure | Provider-work shape |
 | --- | --- | --- | --- | --- |
@@ -47,7 +55,7 @@ The player closes the application.
 
 Nothing interesting needs to happen. The game does not call an LLM every minute to narrate looking at a wall.
 
-Fifty minutes later, however, the storyteller may determine that someone approaches the gate and requires judgment. The shift is interrupted by a meaningful situation. The player can return and respond. A fallback the player already authorized is one illustrated possibility. Whether that fallback is live acceptance is Proposed/Blocked in [First playable scope](time-and-autonomy.md#first-playable-scope). With no ratified fallback, missing the window holds the decision. It does not invent a reaction.
+Fifty minutes later, however, the storyteller may determine that someone approaches the gate and requires judgment. The shift is interrupted by a meaningful situation. The player can return and respond. A fallback the player already authorized is one illustrated possibility. Whether that fallback is live acceptance is **Proposed/Blocked** in [First playable scope](time-and-autonomy.md#first-playable-scope)—a **nonblocking** product warning, not permission to invent reactions without ratified absence policy. With no ratified fallback, missing the window holds the decision. It does not invent a reaction.
 
 If no interruption occurs, the shift completes. The committed result records the elapsed activity and earned compensation.
 
@@ -125,6 +133,16 @@ Offscreen RPG exists specifically to put authoritative application behavior betw
 
 That order is the selected [Causal spine](../../technical/engine/selected-architecture.md#causal-spine). A custom intention remains a future design on that heading. This contrast does not authorize a new loop or a provider call.
 
+```mermaid
+flowchart LR
+  I[intend] --> C[commit activity]
+  C --> T[real time passes]
+  T --> X{interruption or completion}
+  X --> V[validate consequence]
+  V --> S[commit state]
+  S --> N[narrate result]
+```
+
 The language model provides judgment and storytelling inside that loop. It does not get to erase the loop.
 
 ## Space benchmark
@@ -169,7 +187,7 @@ The admitted rest completes under its rules. The next permitted routine rechecks
 
 In another run, a due occurrence or relevant state condition requests an unusual development. The runtime commits work up to that boundary and records one escalation. The Storyteller prepares a situation and meaningful options from those facts, such as the confrontation. It must not retroactively decide that the patrol was never performed or that a previously committed reward was unearned. The detailed scene and subsequent attempts use the same character/resources as the routine.
 
-If the player is away, the visible policy determines whether to hold or apply a captured permitted fallback after a response window. No assumed consent to a whole generated battle follows from “patrol.” That withholding is [What it must not do](../storyteller/behavior-and-quality.md#authority-limits) and [Decisions with deadlines](../../technical/engine/chronology-and-activities.md#decisions-with-deadlines). Batman, the katana and the eight hours are illustrative. After resolution, the remaining plan is revalidated; it may continue, be blocked or need replacement. Returning explains which results came from routine execution and which decisions were delegated. A delegated result here is still inside the Proposed/Blocked boundary in [First playable scope](time-and-autonomy.md#first-playable-scope).
+If the player is away, the visible policy determines whether to hold or apply a captured permitted fallback after a response window. No assumed consent to a whole generated battle follows from “patrol.” That withholding is [What it must not do](../storyteller/behavior-and-quality.md#authority-limits) and [Decisions with deadlines](../../technical/engine/chronology-and-activities.md#decisions-with-deadlines). Batman, the katana and the eight hours are illustrative. After resolution, the remaining plan is revalidated; it may continue, be blocked or need replacement. Returning explains which results came from routine execution and which decisions were delegated. A delegated result here is still inside the **Proposed/Blocked** boundary in [First playable scope](time-and-autonomy.md#first-playable-scope)—nonblocking, not ratified shared policy.
 
 Contrast with the Seyda Neen life: conversation with a guard can reveal a destination immediately, while walking to Balmora takes actual time at the selected pace. Three real hours is an illustrative experience, not a global duration. Arrival commits only when the route rule succeeds. The trip can be entirely uneventful. A microbe's growth followed by migration, or an abstract entity's connection work followed by contemplation, should fit without a patrol/combat/calendar subsystem.
 

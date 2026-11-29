@@ -18,6 +18,7 @@ import {
 } from '../application.js';
 import { readGameAuthorityConfig } from '../config.js';
 import { startGameAuthorityServer } from '../server.js';
+import { startAuthorityWithCustody } from './lifecycle.js';
 import {
   createWriterRoundSeam,
   writerRoundCapturePolicyModeForBootstrap,
@@ -142,54 +143,101 @@ async function main() {
       error,
     );
   });
-  const documentStore = createDocumentStoreFromEnv(process.env);
-  if (documentStore instanceof S3DocumentStore) {
-    await documentStore.requireBucket();
-  }
-  await database.checkConnection();
-  const applicationOptions = documentStore ? { documentStore } : {};
-  const defaultRules = await resolveBootstrapDefaultRules(documentStore);
-  const seamOptions = {
-    ...applicationOptions,
-    ...(defaultRules ? { defaultRules } : {}),
-  };
-  const writerRoundBootstrapMode = readWriterRoundBootstrapMode(process.env);
-  const writerRounds =
-    writerRoundBootstrapMode === 'unavailable' || documentStore === undefined
-      ? undefined
-      : createWriterRoundSeam(database, documentStore, {
-          providerPolicy: writerRoundModelPolicyForBootstrap(
-            writerRoundBootstrapMode,
-            process.env,
-          ),
-          capturePolicyMode: writerRoundCapturePolicyModeForBootstrap(
-            writerRoundBootstrapMode,
-          ),
-        });
-
-  const server = await startGameAuthorityServer({
-    seam: createGameAuthoritySeam(database, seamOptions),
-    custody: createStorytellerTaskCustodySeam(database, applicationOptions),
-    publication: createStorytellerPublicationSeam(database, applicationOptions),
-    ...(writerRounds === undefined ? {} : { writerRounds }),
-    ...(documentStore === undefined ? {} : { documentStore }),
-    token: config.token,
-    executorToken,
-    controlToken: config.controlToken,
-    timeoutMs: config.timeoutMs,
-    host: config.host,
-    port: config.port,
+  const { stop } = await startAuthorityWithCustody({
+    database,
+    reportCleanup: (resource, error) => {
+      log(
+        'error',
+        `game-authority.${resource}_cleanup_failed`,
+        'Game Authority cleanup failed.',
+        error,
+      );
+    },
+    start: async () => {
+      const documentStore = createDocumentStoreFromEnv(process.env);
+      if (documentStore instanceof S3DocumentStore) {
+        await documentStore.requireBucket();
+      }
+      await database.checkConnection();
+      const applicationOptions = documentStore ? { documentStore } : {};
+      const defaultRules = await resolveBootstrapDefaultRules(documentStore);
+      const seamOptions = {
+        ...applicationOptions,
+        ...(defaultRules ? { defaultRules } : {}),
+      };
+      const writerRoundBootstrapMode = readWriterRoundBootstrapMode(
+        process.env,
+      );
+      const writerRounds =
+        writerRoundBootstrapMode === 'unavailable' ||
+        documentStore === undefined
+          ? undefined
+          : createWriterRoundSeam(database, documentStore, {
+              providerPolicy: writerRoundModelPolicyForBootstrap(
+                writerRoundBootstrapMode,
+                process.env,
+              ),
+              capturePolicyMode: writerRoundCapturePolicyModeForBootstrap(
+                writerRoundBootstrapMode,
+              ),
+            });
+      return startGameAuthorityServer({
+        seam: createGameAuthoritySeam(database, seamOptions),
+        custody: createStorytellerTaskCustodySeam(database, applicationOptions),
+        publication: createStorytellerPublicationSeam(
+          database,
+          applicationOptions,
+        ),
+        ...(writerRounds === undefined ? {} : { writerRounds }),
+        ...(documentStore === undefined ? {} : { documentStore }),
+        token: config.token,
+        executorToken,
+        controlToken: config.controlToken,
+        timeoutMs: config.timeoutMs,
+        host: config.host,
+        port: config.port,
+      });
+    },
   });
-  log(
-    'info',
-    'game-authority.listening',
-    'Game Authority story seam is listening.',
-  );
-  const stop = () => {
-    void server.close().finally(() => database.close());
+  const onSignal = () => {
+    void stop()
+      .catch((error) => {
+        log(
+          'error',
+          'game-authority.shutdown_failed',
+          'Game Authority shutdown failed.',
+          error,
+        );
+        process.exitCode = 1;
+      })
+      .finally(() => {
+        process.off('SIGINT', onSignal);
+        process.off('SIGTERM', onSignal);
+      });
   };
-  process.once('SIGINT', stop);
-  process.once('SIGTERM', stop);
+  try {
+    process.on('SIGINT', onSignal);
+    process.on('SIGTERM', onSignal);
+    log(
+      'info',
+      'game-authority.listening',
+      'Game Authority story seam is listening.',
+    );
+  } catch (error) {
+    process.off('SIGINT', onSignal);
+    process.off('SIGTERM', onSignal);
+    try {
+      await stop();
+    } catch (stopError) {
+      log(
+        'error',
+        'game-authority.shutdown_failed',
+        'Game Authority shutdown failed.',
+        stopError,
+      );
+    }
+    throw error;
+  }
 }
 
 void main().catch((error) => {

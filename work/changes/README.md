@@ -1,10 +1,12 @@
 # Changes | active catalog
 
+**Storyteller and Player Experience Refoundation E3:** accepted at `855de40a183e22610b622577a8483a253be17283`. [Group](archive/2026-11/other/storyteller-and-player-experience-refoundation/README.md) · [PWR-E3-05](archive/2026-11/other/2026-11-29--pwr-e3-05-canonical-cutover/CHANGE.md) · [Design](../designs/archive/storyteller-and-player-experience-refoundation/README.md).
+
 **Worker Runtime E1:** [WR-E1-01–06 current batch](open/worker-runtime/README.md); owner-ratified defended architecture, READY (dependency-gated), review 02; H01–H04 closed. No commission, native proof or queue change.
 
-**Gameplay Knowledge Refoundation E2:** [PWR-E2-01–05](open/gameplay-knowledge-refoundation/README.md); owner-ratified G1–G4, all five READY (dependency-gated), H01 CLOSED per review 02 linked in the group register. Planning preflight captured; refreshed source, preparation and commission pending. No queue change or live authorization.
+**Gameplay Knowledge Refoundation E2:** accepted and archived at `a6514c71a10b8521ab3db4f42eb3f8e7d8d56360`. [Group](archive/2026-11/other/gameplay-knowledge-refoundation/README.md) · [PWR-E2-05](archive/2026-11/other/2026-11-28--pwr-e2-05-canonical-cutover/CHANGE.md) · [Design](../designs/archive/gameplay-knowledge-refoundation/README.md).
 
-**Database Foundation E1:** [DBF-E1-01–04 runtime/lifecycle batch](open/database-foundation/README.md); proposed for focused readiness, no commission. Migration recovery and release authority/capacity remain separately evidence-gated. No live authorization or queue change.
+**Database Foundation E1:** [DBF-E1-01–04 runtime/lifecycle batch](open/database-foundation/README.md); all four constructed and archived on `implementation/database-foundation`; joint source rebuild and bounded native PostgreSQL component proof passed at `746115b614e017df76490c5bfe47fbf5a4c0e118`; staged scope integrated into main; wider joint acceptance pending. G1 technical PASS at `ca70eeb6fc3062efbea6f7a55b84cb26ed020d94`; 100-connection baseline source PASS at `8595b3317af25d280cb50378418415d715bd0406`. G2 credential authority, occupied maintenance and wider VER04 qualification remain open; no full E1 acceptance. No live authorization or queue change.
 
 **Product and Wiki Refoundation E1:** [archived dossier](../designs/archive/product-and-wiki-refoundation/README.md). PWR-E1-01–04 archived and joined. Owner accepted the editorial foundation. Editorial and scoped navigation acceptance PASS (documentation only); see the retired group's [implementation record](../designs/archive/product-and-wiki-refoundation/implementation-record/README.md). Runtime and provider qualification NOT RUN. No queue change.
 

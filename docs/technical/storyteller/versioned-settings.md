@@ -34,6 +34,8 @@ Versioned settings are split by authority instead of collapsed into one JSON pro
 
 Prepared-experience customization produces a captured effective configuration. A fork retains the historical creative/rule pins needed to understand the selected scene while obtaining fresh account/security/spend authorization for new work.
 
+The selected initial product [campaign configuration](../../product/gameplay/rules.md#campaign-configuration) pins enabled packages and precise-clock participation; an ordinary settings edit or fork cannot convert them. A future conversion requires its own admitted migration design. This is a product boundary, not a new current settings value or API; captured revisions, explicit pace rescheduling, locks, historical pins and fresh external authorization retain their existing contracts.
+
 ## Canon invention policy
 
 **Status: selected design, not implemented** (see [Current adapters](#current-adapters)). Absence of a stored permission is not a grant: where no matrix is captured, no domain is treated as `broad-invention`, and the missing control is a known evaluation blocker, not a default.

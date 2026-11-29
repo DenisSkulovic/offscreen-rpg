@@ -2,14 +2,36 @@
 
 **Owns:** the near-term product playthrough, from arrival through return. Authored scenario traces live in [research/authored-scenarios](../../../research/authored-scenarios/README.md). They are examples, not technical law and not recorded live sessions. The accumulated-life atlas is [Long-life benchmark playthroughs](long-life-benchmark-playthroughs.md).
 
+**How to read this page.** Four layers sit here; do not collapse them:
+
+| Layer | Headings | Solo first-playable? | Evidence status |
+| --- | --- | --- | --- |
+| **Selected solo oracle** | [Harbor and return](#first-solo-acceptance-walkthrough--harbor-and-return) | Yes — the concrete first tested solo milestone | Authored target; no logged run on this page |
+| **Refoundation specimens** | [Storyteller refoundation acceptance narratives](#storyteller-refoundation-acceptance-narratives) (prepared play, one-word world, observer, callback, fork) | Complements the harbor fixture; not a second solo gate | Authored targets, not passed tests |
+| **Illustrative stress vignette** | Sections [1](#1-arrive-and-create)–[6](#6-return-and-conclude) (wizard, conditional shared party, goblin, apple) | **No** — kept for changed body, shared conditionals, missed windows | Conditional shared rows are **illustrative / Proposed·Blocked**, not required solo behavior |
+| **Obligation index** | [What the first playable build should demonstrate](#what-the-first-playable-build-should-demonstrate); pointer to [long-life benchmarks](#long-life-benchmark-playthroughs) | Harbor numbers only for the solo proof | Illustrative benchmarks are not universal mechanics |
+
 **Route.** In order of authority for the first playable milestone:
 
 1. [Storyteller refoundation acceptance narratives](#storyteller-refoundation-acceptance-narratives): five target narratives (Prepared Play, `BAH`, conscious galaxy, two-hundred-scene callback, fork at scene 137).
 2. The first solo acceptance oracle, [Harbor and return](#first-solo-acceptance-walkthrough--harbor-and-return).
-3. The later wizard, companion and goblin stress vignette, sections [1](#1-arrive-and-create)–[6](#6-return-and-conclude), kept for shared decisions, a changed body and a missed window.
+3. The later wizard, companion and goblin stress vignette, sections [1](#1-arrive-and-create)–[6](#6-return-and-conclude), kept for shared decisions, a changed body and a missed window — **illustrative only** for anything that requires a co-present player, a companion’s autonomous choice, or a selected delegated fallback.
 4. The [short obligation list](#what-the-first-playable-build-should-demonstrate) and a pointer to the [long-life benchmark playthroughs](#long-life-benchmark-playthroughs).
 
-**Status.** Every scenario is an authored target read as product intent. None is a logged run, a recorded live session, a passing test, an implementation plan or technical law. Characters, wording, durations and outcomes are illustrative, and nothing here requires goblin mechanics, apple mechanics or software concepts called nodes and events. Unsettled behavior is named where it affects the experience.
+**Concept owners (read the article, not this scene).** Scenes route pressure to gameplay partitions; they do not restate those contracts.
+
+| Topic | Owner |
+| --- | --- |
+| What may be held, counted, and settled | [Possessions and exchanges](possessions-and-exchanges.md) |
+| Where someone is, interrupted travel, admitted moves | [Space and movement](space-and-movement.md) |
+| Record classes, fork inheritance | [Continuity](continuity.md) |
+| Clocks, windows, pause, first-playable solo scope | [Time and autonomy](time-and-autonomy.md) |
+| Admitted mechanics, checks, refusal | [Rules](rules.md) |
+| Offers, continuations, activity lifecycle | [Actions and commitments](actions-and-commitments.md) |
+| Forms, sparse identity | [Worlds and characters](worlds-and-characters.md) |
+| Recall scope and cost routing | [Knowledge and perspective](knowledge-and-perspective.md) |
+
+**Status.** Every scenario is an authored target read as product intent. None is a logged run, a recorded live session, a passing test, an implementation plan or technical law. Characters, wording, durations and outcomes are illustrative, and nothing here requires goblin mechanics, apple mechanics or software concepts called nodes and events. Unsettled behavior is named where it affects the experience. **Do not treat illustrative shared-party or fallback rows as solo requirements or as reported passes.**
 
 **Shared play is not part of the first solo target.** The invited friend and a companion acting at the same time belong to the distant small-party aspiration, beyond the solo [first playable target](../foundations/vision.md#first-playable-target); they are not required before the first solo story and are not implemented. Their live acceptance is Proposed/Blocked. A missed-window autonomous choice is an unsettled delegation protocol: [What it must not do](../storyteller/behavior-and-quality.md#authority-limits) forbids taking a human's action without an admitted delegation rule, and [First playable scope](time-and-autonomy.md#first-playable-scope) keeps an unanswered decision open.
 
@@ -37,19 +59,19 @@ The player asks to experience a conscious galaxy observing civilizations inside 
 
 ### Two-hundred-scene callback
 
-Much later, the Storyteller needs the exact wording and circumstances of an old promise. The mission does not receive 200 scenes in its initial prompt. It discovers likely Library sources, reads the exact historical evidence, optionally consults a continuity-writing skill, stages/revises a note or draft, and writes the continuation with source-grounded recall. A separate bounded assistant may investigate another thread without inheriting the parent's full context.
+Much later, the Storyteller needs the exact wording and circumstances of an old promise. The mission does not receive 200 scenes in its initial prompt. It discovers likely Library sources, reads the exact historical evidence, optionally consults a continuity-writing skill, stages/revises a note or draft, and writes the continuation with source-grounded recall. A separate bounded assistant may investigate another thread without inheriting the parent's full context. Bounded recall and cost scope belong to [Knowledge and perspective](knowledge-and-perspective.md#context-and-cost), not to a scene count invented here.
 
 ### Fork during an unfinished journey
 
 At scene 137 a caravan has completed part of a long journey, carries an accepted obligation, and still has unresolved work. The player forks scene 137. Both branches inherit exactly the facts, progress, clock and source versions that existed there. The child creates fresh operational ownership for remaining work; it does not copy parent provider attempts, leases, billing identity or knowledge from scenes 138+. Parent and child may then diverge independently.
 
-A system that can show old prose but cannot faithfully resume the admitted active fiction at that point has historical viewing, not the target fork contract.
+A system that can show old prose but cannot faithfully resume the admitted active fiction at that point has historical viewing, not the target fork contract. Fork inheritance is owned by [Continuity — Committed history and independent forks](continuity.md#committed-history-and-independent-forks).
 
 ## First solo acceptance walkthrough | harbor and return
 
 **Stage:** authored solo V0 target. **Missing:** a logged run of this story, a provider-connected quality judgment, and a proved restart through the published snapshot. **Failure:** reading the harbor prose as acceptance, or treating a synthetic receipt as a human play. The page calls no provider. The arithmetic lives in [the harbor session](../../../research/authored-scenarios/harbor-session.md).
 
-One player tends a dark harbor beacon. The opening offers three quiet opportunities: repair the light (A), secure the tools (B), and wait (W). An apple may already be among the character's things. Its presence does not create an "eat the apple" choice. The numbers below are this fixture's authored target. They are not a universal timing rule or a universal reward.
+One player tends a dark harbor beacon. The opening offers three quiet opportunities: repair the light (A), secure the tools (B), and wait (W). An apple may already be among the character's things. Its presence does not create an "eat the apple" choice. Authoritative holdings—not descriptive flavor—are owned by [Possessions and exchanges](possessions-and-exchanges.md). The numbers below are this fixture's authored target. They are not a universal timing rule or a universal reward; clock participation for admitted work is [Time and autonomy](time-and-autonomy.md), not a second policy copied from this table.
 
 | Step | Authored target | What it must not mean |
 | --- | --- | --- |
@@ -64,7 +86,7 @@ One player tends a dark harbor beacon. The opening offers three quiet opportunit
 
 A co-op partner, a transformed body, a timed delegated fallback, a complete map, and proprietary world content are not required for this solo proof. They are not cancelled. Calling the prose "green," or counting a synthetic receipt, is not human acceptance. Provider-connected dialogue quality is unproved. A restart that shows the real published now and history is unproved here.
 
-**Later stress vignette.** Sections 1–6 below are not the first solo acceptance oracle; they are the later stress vignette described in the route above.
+**Later stress vignette (illustrative, not solo oracle).** Sections 1–6 below are not the first solo acceptance oracle; they are the later stress vignette described in the route above. Treat every **beyond V0** and **Historical shared vignette (conditional)** row as outside the selected solo milestone unless an owner explicitly promotes it.
 
 ## 1. Arrive and create
 
@@ -84,7 +106,7 @@ The opening presents the mountain path and several possible intentions. The part
 
 The scene changes to the journey. A background illustration may show the travelers, while the main text describes their movement and estimated arrival. There is no need to refresh the image or generate prose every minute. The players can leave the page.
 
-The story may already have prepared an interruption. Nothing about that preparation belongs in the visible chronology. If the party changes route before reaching it, the old continuation must not fire blindly. In scope: [From intention to continuation](actions-and-commitments.md#from-intention-to-continuation), where a planned arrival is not a completed journey. This scene does not add a route-planning system.
+The story may already have prepared an interruption. Nothing about that preparation belongs in the visible chronology. If the party changes route before reaching it, the old continuation must not fire blindly. In scope: [From intention to continuation](actions-and-commitments.md#from-intention-to-continuation), where a planned arrival is not a completed journey; situated movement and interrupted travel are [Space and movement](space-and-movement.md). This scene does not add a route-planning system.
 
 ## 3. Meet the goblin
 
@@ -96,7 +118,7 @@ The wizard's options might be to accept either fruit, tell a joke, wait or attac
 
 The wizard chooses the apple. A short processing state acknowledges the choice, then the consequence follows promptly: the wizard is tiny, inside the apple beside a seed. There is no artificial two-hour delay between accepting the fruit and seeing this immediate result.
 
-Scope: the goblin, the fruit and any response clock in this scene are illustrative fiction. They do not select a delegated default. The governing prohibitions are [What it must not do](../storyteller/behavior-and-quality.md#authority-limits) and [Decisions with deadlines](../../technical/engine/chronology-and-activities.md#decisions-with-deadlines): do not import the narrative-rehearsal deadline into the mechanical campaign. [First playable scope](time-and-autonomy.md#first-playable-scope) leaves an ordinary unanswered decision open. A general timed fallback remains proposed. The archived [GM07](../../../work/changes/archive/2026-11/experience/2026-11-13--gm-delegated-decision/CHANGE.md) packet covers one harmless invitation and is not selected policy. The landed rows [Implemented decision deadline](../../technical/platform/data-and-persistence.md#implemented-decision-deadline) and [Implemented solo response deadline](../../technical/platform/execution-and-delivery.md#implemented-solo-response-deadline) are a source exception for that fixture. They are not this engine policy. The companion's own response belongs to the small-party ambition. Choosing another player's action is outside this scene.
+Scope: the goblin, the fruit and any response clock in this scene are illustrative fiction. They do not select a delegated default. The governing prohibitions are [What it must not do](../storyteller/behavior-and-quality.md#authority-limits) and [Decisions with deadlines](../../technical/engine/chronology-and-activities.md#decisions-with-deadlines): do not import the narrative-rehearsal deadline into the mechanical campaign. [First playable scope](time-and-autonomy.md#first-playable-scope) leaves an ordinary unanswered decision open. A general timed fallback remains proposed. The archived [GM07](../../../work/changes/archive/2026-11/experience/2026-11-13--gm-delegated-decision/CHANGE.md) packet covers one harmless invitation and is not selected policy. The landed rows [Implemented decision deadline](../../technical/platform/data-and-persistence.md#implemented-decision-deadline) and [Implemented solo response deadline](../../technical/platform/execution-and-delivery.md#implemented-solo-response-deadline) are a source exception for that fixture. They are not this engine policy. The companion's own response belongs to the small-party ambition. Choosing another player's action is outside this scene. Judgment, chance, and holdings in play route to [Actions and commitments — Judgment, chance and possessions](actions-and-commitments.md#judgment-chance-and-possessions) and [Possessions and exchanges](possessions-and-exchanges.md); admitted checks route to [Rules](rules.md).
 
 ## 4. Wait inside the apple
 
@@ -106,7 +128,7 @@ The wizard chooses to wait and observe. The presentation settles into darkness a
 
 In the solo version, the goblin might carry the apple away. In the shared version, the companion is still outside and may act. We cannot truthfully schedule five hours of uninterrupted waiting if the companion picks up, cuts open or destroys the apple in the meantime. Their action would change both characters' circumstances.
 
-For this branch, assume nobody intervenes and the apple stays with the goblin. Several real hours later, a notification reports that the goblin is about to eat it. The wizard now has a response window and contextual ways to attempt escape. The story must remember who has the apple, who is inside and what capabilities remain plausible. Who holds the apple is [Six kinds of record](continuity.md#six-kinds-of-record) once later correctness depends on that identity. The wizard's changed form uses [Flexible settings and protagonists](worlds-and-characters.md#flexible-settings-and-protagonists): abilities apply to the current form, and a missing humanoid inventory is not invented here. The hours and the eating clock are illustration, not a selected deadline.
+For this branch, assume nobody intervenes and the apple stays with the goblin. Several real hours later, a notification reports that the goblin is about to eat it. The wizard now has a response window and contextual ways to attempt escape. The story must remember who has the apple, who is inside and what capabilities remain plausible. Who holds the apple is [Six kinds of record](continuity.md#six-kinds-of-record) once later correctness depends on that identity. The wizard's changed form uses [Flexible settings and protagonists](worlds-and-characters.md#flexible-settings-and-protagonists): abilities apply to the current form, and a missing humanoid inventory is not invented here. The hours and the eating clock are illustration, not a selected deadline; response windows and absence are [Time and autonomy — Response windows and absence](time-and-autonomy.md#response-windows-and-absence).
 
 ## 5. Respond or miss the window
 

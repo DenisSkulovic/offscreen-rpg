@@ -40,6 +40,12 @@ export interface AcquireOptions {
   operationName?: DatabaseRegisteredOperationName;
 }
 
+/**
+ * Internal completion mode. `settled-transaction` is reachable only from the
+ * managed transaction executor and is not a user-selectable timeout escape.
+ */
+export type CompletionPolicy = 'callback-deadline' | 'settled-transaction';
+
 export interface AdmissionController<C extends ReleasableClient> {
   acquire<T>(
     options: AcquireOptions,
@@ -48,6 +54,7 @@ export interface AdmissionController<C extends ReleasableClient> {
       remainingMs: () => number,
       discard: () => void,
     ) => Promise<T>,
+    completionPolicy?: CompletionPolicy,
   ): Promise<T>;
   close(): void;
   whenDrained(): Promise<void>;
@@ -72,6 +79,7 @@ type QueuedWaiter = {
   options: AcquireOptions;
   totalDeadline: number;
   acquisitionDeadline: number;
+  completionPolicy: CompletionPolicy;
   settlement: AcquireSettlement;
   run: (
     client: ReleasableClient,
@@ -215,6 +223,7 @@ export function createAdmissionController<C extends ReleasableClient>(
         waiter.acquisitionDeadline,
         waiter.settlement,
         waiter.run as never,
+        waiter.completionPolicy,
       )
         .then(waiter.resolve, waiter.reject)
         .catch(waiter.reject);
@@ -237,6 +246,7 @@ export function createAdmissionController<C extends ReleasableClient>(
       remainingMs: () => number,
       discard: () => void,
     ) => Promise<T>,
+    completionPolicy: CompletionPolicy,
   ): Promise<T> => {
     // Reserve: consume one active permit before connect or callback work begins.
     active += 1;
@@ -413,7 +423,11 @@ export function createAdmissionController<C extends ReleasableClient>(
             callbackError = error;
           }
 
-          if (callbackSucceeded && clock.now() >= totalDeadline) {
+          if (
+            callbackSucceeded &&
+            completionPolicy === 'callback-deadline' &&
+            clock.now() >= totalDeadline
+          ) {
             callbackSucceeded = false;
             callbackFailed = true;
             callbackError = new DatabaseAdmissionError('timeout');
@@ -472,6 +486,7 @@ export function createAdmissionController<C extends ReleasableClient>(
       remainingMs: () => number,
       discard: () => void,
     ) => Promise<T>,
+    completionPolicy: CompletionPolicy = 'callback-deadline',
   ): Promise<T> => {
     validateAcquireTimeout(acquireOptions.timeoutMs);
 
@@ -502,6 +517,7 @@ export function createAdmissionController<C extends ReleasableClient>(
         acquisitionDeadline,
         settlement,
         run,
+        completionPolicy,
       );
     }
 
@@ -521,6 +537,7 @@ export function createAdmissionController<C extends ReleasableClient>(
         options: acquireOptions,
         totalDeadline,
         acquisitionDeadline,
+        completionPolicy,
         settlement: queuedSettlement,
         run: run as QueuedWaiter['run'],
         resolve: resolve as (value: unknown) => void,

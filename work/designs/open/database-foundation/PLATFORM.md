@@ -39,13 +39,31 @@ Selected order for separately authorized cutover: verify exact cluster, owned re
 
 After new owner credential authentication, create migration-only projection, run/verify migration identity (replace stale owned Job only through migration owner), enable and authenticate runtime role, create runtime-only projections and apply separated chart. Prove old owner URI cannot authenticate, no old projection or old owner-bound Pod survives, verify current role and positive/negative SQL on disposable specimens, then restore service only after exact ledger/privilege/capacity admission. Persist minimal private phase/UID/operation evidence before and after each mutation; resume only from re-observed exact state, no blind replay of password change or Secret deletion. Failure after quiescence leaves affected application stopped until operator/planner resolves; no automatic re-distribution of old owner URI. Unchanged unrelated state is an acceptance criterion. Detailed pinned rotation, journal and operation mechanics are packet-preparation obligations for the gated occupied scope, not tasks for a cheap agent to design. If material complexity remains, split the occupied conversion into a subsequent reviewed evolution; do not block runtime/schema construction.
 
-## 4. Connection budget (bounded local release)
+## 4. Connection capacity baseline
 
-Source nominal pool maximum is 3 x 5 = 15 before other connections; Temporal release points both datastores to lab-pg and does not explicitly set maxConns/maxIdleConns in `infra/platform/temporal/{values,profiles/release}.yaml`. The chart's resolved service/pool multiplicity, reserved slots and actual other sessions are not known. Do not treat observed idle connection count as a configured upper bound. PostgreSQL 18 reserved connections semantics: https://www.postgresql.org/docs/18/runtime-config-connection.html. Temporal SQL pool fields: https://docs.temporal.io/references/service-configuration (general reference, not pinned chart proof).
+Owner-selected baseline: max_connections=100 in both dev
+and release. Dev already used 100; release source was
+normalized at 8595b3317af25d280cb50378418415d715bd0406.
+Other resource, application pool and Temporal settings
+remain unchanged.
 
-Select initial local release application envelope: one replica per SQL role, `DB_POOL_MAX=2` on each of API, Authority and relay; aggregate configured steady-state maximum 6. Migration Job uses one dedicated connection, not a runtime pool. `lab_runtime` role connectionLimit 6 as secondary guard (not proof of an exact global cap under concurrent login). For E1 SQL workload rollout use stop-old-before-start-new (`Recreate` strategy, verify terminating Pod/session absence before admission); no HPA, SQL replica overrides or parallel rollout that can exceed budget. Non-SQL replica settings unchanged. Scope is trusted local release; downtime during SQL rollouts is accepted as design recommendation, not production policy. Existing dev limits and slot policy unchanged. Do not assert 100 dev slots' theoretical combined limits fit from current source; separate owner capacity policy remains.
+Do not optimize around the previous arbitrary release
+limit of 20. Representative stress, resource measurement
+and Grafana-driven tuning follow staged main integration.
+No performance certification is implied.
 
-Admission requires `application worst case + concurrent migration/operation allowance + Temporal resolved maximum (all processes, both stores, schema jobs and rollout overlap) + CNPG/monitor/other bounded demand + ordinary headroom <= max_connections - superuser_reserved_connections - reserved_connections`. Separate reserve for authorized operator/admin and emergency slots; do not double-count reserved capacity as normal workload capacity. Reserve at least one migration and one ordinary operator/diagnostic connection plus two ordinary headroom slots for this local profile, unless a tighter selected concurrent operation policy proves no overlap. Record actual server settings and exact rendered workloads/pool caps at the relevant pin. If unknown or inequality fails, refuse separated rollout; no arbitrary max_connections bump, Temporal configuration change, pooler or shared-cluster restart. Planner may select a bounded explicit capacity correction through existing native owners after specimen; this is an evidence gate for platform admission, not for runtime/migration source work. Source check rejects invalid pool/replica combinations; live read-only capacity check before release mutation and again before rollout; native positive concurrent load and negative saturation/refusal demonstrate retained owner reserve, not only a healthy idle probe. Qualification cannot claim adequate production performance from this small local envelope.
+The earlier proposed two-connection application pools,
+runtime role cap of six and non-overlapping rollout policy
+are unaccepted candidates, not current implementation
+requirements. Any future credential admission must account
+for actual pools, dedicated LISTEN sessions, migration and
+operator access, Temporal and reconnect/rollout overlap.
+Observed idle counts are not configured maxima.
+
+Existing release remains at its observed limit of 20 until
+separately authorized maintenance. Ordinary ensure must
+refuse incompatible configuration. Preserve data and
+cluster identity; verify restart and effective readback.
 
 ## 5. Process lifecycle (targeted repair)
 
@@ -60,6 +78,6 @@ API: enter guarded scope immediately after DB creation; track optional acquired 
 | Source | Render exact migration/runtime refs, no SQL secret for Web/control/executor, no owner secret in runtime, SQL replica/pool bounds; reject missing/foreign/legacy and unknown identities, mismatched/stale receipts. Startup/stop fake checks retain original failures. |
 | Native fresh | Owned disposable CNPG release-like database and role/Secret resources: exact ownership, allowed DML and new-object default grants, migration ledger apply, refusal of DDL, ledger writes/reads, TRUNCATE, role assumption, unrelated/Temporal DB connections, no unapproved PUBLIC privilege. Effective ACL negatives through actual login. |
 | Native occupied | Disposable predecessor with seeded durable rows and existing owner projections/Pod identity. Authorized quiescence, supported password rotation and old credential refusal, exact Secret custody, preserved data/ledger/owner, resume/refusal at interrupted phases, unrelated-store invariance. No real occupied release operation implied. |
-| Capacity | Resolve pinned Temporal chart/server pool multiplicity and bounded auxiliary sessions; observe actual settings; prove formula and concurrent normal operation, then negative overflow/refusal without loss of migration/operator access. |
+| Capacity | Baseline source PASS; live maintenance and representative stress NOT RUN. Credential admission retains its own safety proof. |
 
-All gates NOT RUN. DBF-H03 design candidate is selected but permission and capacity claims remain evidence-gated; actual occupied transition remains separately authorized and gated. Do not declare E1 release-ready from fresh-only proof. No need to wait for unrelated E2 joint acceptance to prepare runtime or migration Changes; reconcile the actual integrated PostgreSQL authority source before platform dispatch. Review the consequential credential/occupied authority transition independently before ratification if retained in E1; do not reopen settled runtime and migration architecture solely for ceremony.
+Capacity baseline source PASS. Native credential and occupied transition gates remain NOT RUN. DBF-H03 design candidate is selected but permission and capacity claims remain evidence-gated; actual occupied transition remains separately authorized and gated. Do not declare E1 release-ready from fresh-only proof. No need to wait for unrelated E2 joint acceptance to prepare runtime or migration Changes; reconcile the actual integrated PostgreSQL authority source before platform dispatch. Review the consequential credential/occupied authority transition independently before ratification if retained in E1; do not reopen settled runtime and migration architecture solely for ceremony.

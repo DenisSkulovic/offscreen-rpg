@@ -18,6 +18,7 @@ import {
   S3DocumentStore,
 } from '@offscreen/documents';
 import { resolveStartupDefaultRules } from './default-rules-startup.js';
+import { startApiWithCustody } from './bootstrap/startup-custody.js';
 
 let startupStage = 'configuration';
 
@@ -33,69 +34,82 @@ async function main() {
       service: 'api',
     }),
   );
-  startupStage = 'cache';
-  const cache = await createCacheAdapter(process.env, (incident) =>
-    writeRuntimeLog({
-      level: 'warn',
-      event: 'api.cache.adapter_unavailable',
-      message:
-        'Optional Redis cache operation failed; database reads remain authoritative.',
-      service: 'api',
-      correlation: { operation: incident.operation },
-      errorKind: incident.errorKind,
-    }),
-  );
-  try {
-    startupStage = 'database-connection';
-    await database.checkConnection();
-    startupStage = 'document-store';
-    const documentStore = createDocumentStoreFromEnv(process.env);
-    if (documentStore instanceof S3DocumentStore) {
-      await documentStore.requireBucket();
-    }
-    startupStage = 'default-rules';
-    const defaultRules = await resolveStartupDefaultRules(
-      documentStore,
-      process.env,
-    );
-    startupStage = 'application-construction';
-    const app = await createApp(
-      database,
-      createAuth(database, authConfig),
-      authConfig.origin,
-      {
-        databaseConfig,
-        ...(documentStore ? { documentStore } : {}),
-        ...(defaultRules ? { defaultRules } : {}),
-        terminalPairingHmacSecret: authConfig.secret,
-        storytellerExecution: readStorytellerExecution(process.env),
-        storySnapshotCache: createStorySnapshotCache(
-          cache.store,
-          readStorySnapshotCacheEnvironment(process.env),
-        ),
-        closeCache: cache.close,
-        onCacheIncident: (incident) =>
-          writeRuntimeLog({
-            level: 'warn',
-            event: 'api.cache.read_fallback',
-            message:
-              'Cached projection was unavailable; PostgreSQL fallback is in use.',
-            service: 'api',
-            correlation: {
-              operation: incident.operation,
-              projection: incident.projection,
-            },
-            errorKind: incident.errorKind,
-          }),
-      },
-    );
-    app.enableShutdownHooks();
-    startupStage = 'listen';
-    await app.listen(config.port, config.host);
-  } catch (error) {
-    await Promise.allSettled([cache.close(), database.close()]);
-    throw error;
-  }
+  await startApiWithCustody({
+    database,
+    createCache: () => {
+      startupStage = 'cache';
+      return createCacheAdapter(process.env, (incident) =>
+        writeRuntimeLog({
+          level: 'warn',
+          event: 'api.cache.adapter_unavailable',
+          message:
+            'Optional Redis cache operation failed; database reads remain authoritative.',
+          service: 'api',
+          correlation: { operation: incident.operation },
+          errorKind: incident.errorKind,
+        }),
+      );
+    },
+    createApp: async (cache, closeCache) => {
+      startupStage = 'database-connection';
+      await database.checkConnection();
+      startupStage = 'document-store';
+      const documentStore = createDocumentStoreFromEnv(process.env);
+      if (documentStore instanceof S3DocumentStore) {
+        await documentStore.requireBucket();
+      }
+      startupStage = 'default-rules';
+      const defaultRules = await resolveStartupDefaultRules(
+        documentStore,
+        process.env,
+      );
+      startupStage = 'application-construction';
+      return createApp(
+        database,
+        createAuth(database, authConfig),
+        authConfig.origin,
+        {
+          databaseConfig,
+          ...(documentStore ? { documentStore } : {}),
+          ...(defaultRules ? { defaultRules } : {}),
+          terminalPairingHmacSecret: authConfig.secret,
+          storytellerExecution: readStorytellerExecution(process.env),
+          storySnapshotCache: createStorySnapshotCache(
+            cache.store,
+            readStorySnapshotCacheEnvironment(process.env),
+          ),
+          closeCache,
+          onCacheIncident: (incident) =>
+            writeRuntimeLog({
+              level: 'warn',
+              event: 'api.cache.read_fallback',
+              message:
+                'Cached projection was unavailable; PostgreSQL fallback is in use.',
+              service: 'api',
+              correlation: {
+                operation: incident.operation,
+                projection: incident.projection,
+              },
+              errorKind: incident.errorKind,
+            }),
+        },
+      );
+    },
+    listen: async (app) => {
+      app.enableShutdownHooks();
+      startupStage = 'listen';
+      await app.listen(config.port, config.host);
+    },
+    reportCleanup: (resource, error) =>
+      writeRuntimeLog({
+        level: 'error',
+        event: 'api.runtime.cleanup_failed',
+        message: 'API startup cleanup failed for an acquired resource.',
+        correlation: { resource },
+        service: 'api',
+        errorKind: classifyRuntimeError(error),
+      }),
+  });
 }
 
 void main().catch((error) => {

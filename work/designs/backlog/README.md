@@ -4,6 +4,8 @@ Deferred worthwhile investigations, not selected designs or implementation commi
 
 | Dossier | Deferred reason | Reactivation trigger | Owner / provenance |
 | --- | --- | --- | --- |
+| [Technical knowledge refoundation E4](technical-knowledge-refoundation/README.md) | End-of-day checkpoint | Owner selects E4; refresh source and engineering state | Repository owner + ChatGPT |
+| [Whole-wiki integration E5](whole-wiki-integration/README.md) | Await E4 | Relevant E4 acceptance and owner selection | Repository owner + ChatGPT |
 
 
 - [Player experience renewal](player-experience-renewal/README.md): deferred creative design; reactivate at suitable game/Storyteller/publication contract milestone or explicit independent visual study.
