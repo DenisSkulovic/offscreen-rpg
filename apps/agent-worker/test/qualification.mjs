@@ -331,7 +331,8 @@ export function evaluateAdmission(obs, exp, instance) {
   need(obs.temporal?.id === exp.temporalId && obs.temporal?.registered === true && obs.temporal?.retentionSeconds === exp.temporalRetentionSeconds, 'temporal-identity');
   need(obs.queue === exp.queue, 'queue-mismatch');
   need(obs.image?.ref === exp.imageRef && obs.image?.fingerprint === exp.imageFingerprint &&
-    obs.image?.loaderDigest === exp.loaderDigest && obs.image?.kindTargetEqual === true, 'image-identity');
+    obs.image?.loaderDigest === exp.loaderDigest && obs.image?.imageId === exp.imageId &&
+    isDeepStrictEqual(obs.image?.nodes, exp.nodes) && obs.image?.kindTargetEqual === true, 'image-identity');
   need(obs.bundleSha256 === exp.bundleSha256 && SHA256.test(String(obs.bundleSha256)), 'bundle-sha-mismatch');
   need(Array.isArray(obs.pods) && obs.pods.length >= 1 && obs.pods.every((p) => isCanonicalUuid(p.uid) && p.ready === true && p.owner === exp.owner), 'pod-identity');
   need(obs.legacy?.six === true && obs.legacy?.three === true, 'legacy-roles-changed');
@@ -574,7 +575,7 @@ export function buildReceipt(records, { runId, instance, exp, ownerPermitsFallba
     schema: 'wr-e1-06-native-qualification/1',
     runId, instance, generatedAt: now,
     sourceSha: exp.sourceSha, image: { ref: exp.imageRef, fingerprint: exp.imageFingerprint, loaderDigest: exp.loaderDigest, imageId: exp.imageId },
-    pins: exp.pins, bundleSha256: exp.bundleSha256,
+    pins: exp.pins, pluginSnapshot: exp.pluginSnapshot, nodes: exp.nodes, bundleSha256: exp.bundleSha256,
     ownerPermitsFallback: ownerPermitsFallback === true,
     identities: { context: first.context ?? null, namespace: first.namespace ?? null, namespaceUid: first.namespaceUid ?? null, temporal: first.temporal ?? null },
     pods: records.filter((r) => r.type === 'memory').map((r) => r.summary),
@@ -594,7 +595,7 @@ const decide = (caseId, reasons, detail, usesEvents) => (reasons.length === 0 ? 
 const notRun = (caseId, reason) => ({ caseId, outcome: 'NOT RUN', reasons: [reason], detail: {}, usesEvents: false });
 
 const STATIC_EXP_KEYS = ['queue', 'workflowType', 'owner', 'workflowId', 'outcomeOf', 'replayMemoryBound'];
-const ARTIFACT_KEYS = ['imageRef', 'imageFingerprint', 'loaderDigest', 'imageId', 'bundleSha256', 'pins'];
+const ARTIFACT_KEYS = ['imageRef', 'imageFingerprint', 'loaderDigest', 'imageId', 'bundleSha256', 'pins', 'pluginSnapshot', 'nodes'];
 const INITIAL_KEYS = ['sourceSha', 'namespaceUid', 'temporalId', 'temporalRetentionSeconds'];
 export const NORMAL_CALL_MS = 50_000;
 export const PROOF_SESSION_MS = 95_000;

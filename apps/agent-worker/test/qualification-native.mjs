@@ -17,6 +17,7 @@ import * as nodeFs from 'node:fs';
 import { spawn as nodeSpawn, spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 
 export const CONTEXT = 'kind-offscreen-dev';
 export const CONTAINER = 'agent-worker';
@@ -185,6 +186,8 @@ const stripScheme = (id) => String(id ?? '').replace(/^[a-z]+:\/\//, '');
 async function loadOwners() {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'tools', 'dev-environments', 'src');
   const load = (rel) => import(pathToFileURL(join(root, rel)).href);
+  const loaderUrl = pathToFileURL(join(root, '..', '..', '..', 'infra', 'images', 'distribution', 'kind-image-loader.mjs')).href;
+  const loader = await import(loaderUrl);
   const [registry, session, observation, park, status, client, proof, lifecycle, procs] = await Promise.all([
     load('domain/dev-worktree-registry.mjs'), load('domain/dev-environment-session.mjs'), load('application/dev-agent-observation.mjs'),
     load('application/dev-agent-park.mjs'), load('application/dev-status.mjs'), load('application/dev-agent-client.mjs'),
@@ -199,6 +202,8 @@ async function loadOwners() {
     resolveImageIds: (image, runSync) => status.resolveDevImageConfigIds(image, runSync),
     runAgentCommand: client.runAgentCommand, runHistorySession: proof.runHistorySession,
     registryRoot: lifecycle.devWorktreeRegistryRoot, startTicks: procs.readProcessStartTicks,
+    // Fresh read-only identity proof and actual-image receipt (loader owner; synchronous bounded docker/kind reads).
+    verifyImage: loader.verifyAdmittedAgentImage, readBundleEvidence: loader.readAgentBundleEvidence,
     ...(await loadTemporal(load)),
   };
 }
@@ -217,11 +222,23 @@ async function loadTemporal(load) {
 async function loadApp(repoRoot) {
   const dist = join(repoRoot, 'apps', 'agent-worker', 'dist');
   const load = (rel) => import(pathToFileURL(join(dist, rel)).href);
-  const [config, execution, profile] = await Promise.all([load('config.js'), load('client/execution.js'), load('workloads/storyteller/profile.js')]);
+  const [config, execution, profile, build] = await Promise.all([load('config.js'), load('client/execution.js'), load('workloads/storyteller/profile.js'), load('build-bundle.js')]);
   const receipt = JSON.parse(nodeFs.readFileSync(join(dist, 'bundle-receipt.json'), 'utf8'));
+  // Expected composition from the trusted host: resolved installed packages and the clean-source lockfile. The host
+  // bundle bytes/hash are discarded; they are never compared to the admitted image (hashes may legitimately differ).
+  let expected;
+  try {
+    const composition = build.resolveComposition(join(dist, 'build-bundle.js'));
+    build.assertComposition(composition);
+    const pluginSnapshot = build.assertLockfileComposition(nodeFs.readFileSync(join(repoRoot, 'pnpm-lock.yaml'), 'utf8'));
+    expected = { pins: build.buildReceipt(composition, pluginSnapshot, '', 'workloads/storyteller/workflow.js').pins, pluginSnapshot };
+  } catch { throw refuse('stale-composition', 'Host composition or lockfile is not a valid expected composition.'); }
+  if (!isDeepStrictEqual(receipt.pins, expected.pins) || receipt.pluginSnapshot !== expected.pluginSnapshot) {
+    throw refuse('stale-composition', 'Host receipt pins/pluginSnapshot differ from the resolved composition; rebuild the host app.');
+  }
   return {
     queue: config.TASK_QUEUE, env: config.ENV, workflowType: execution.WORKFLOW_TYPE, completedText: profile.COMPLETED_TEXT,
-    bundleSha256: receipt.bundleSha256, pins: receipt.pins,
+    pins: expected.pins, pluginSnapshot: expected.pluginSnapshot,
   };
 }
 
@@ -327,12 +344,19 @@ export async function createNativeAdapters(args, deps = {}) {
     const record = readRecord();
     const binding = record?.binding ?? null;
     if (!binding || record.phase !== 'active') throw refuse('artifact-unadmitted', 'No active admitted record.');
-    if (binding.bundleSha256 !== app.bundleSha256) throw refuse('bundle-receipt-differs-from-admitted-image');
-    const configIds = [...new Set(Object.values(binding.nodes).map((n) => n.configId))];
-    if (configIds.length !== 1) throw refuse('image-id-not-unique');
+    let proof;
+    let actual;
+    try {
+      proof = owners.verifyImage(binding);
+      actual = owners.readBundleEvidence({ ref: binding.ref, expectedDigest: binding.digest });
+    } catch { throw refuse('image-proof-failed', 'Fresh admitted-image proof or actual bundle receipt failed.'); }
+    if (proof?.digest !== binding.digest || !isDeepStrictEqual(proof?.nodes, binding.nodes)) throw refuse('image-proof-mismatch');
+    if (actual?.bundleSha256 !== binding.bundleSha256) throw refuse('bundle-receipt-differs-from-admitted-image');
+    if (!isDeepStrictEqual(actual.pins, app.pins) || actual.pluginSnapshot !== app.pluginSnapshot) throw refuse('image-composition-differs-from-host');
     return {
-      imageRef: binding.ref, imageFingerprint: binding.fingerprint, loaderDigest: binding.digest, imageId: configIds[0],
-      bundleSha256: app.bundleSha256, pins: app.pins, namespaceUid: record.namespaceUid, temporalId: record.temporalNamespaceId,
+      imageRef: binding.ref, imageFingerprint: binding.fingerprint, loaderDigest: binding.digest, imageId: binding.digest,
+      bundleSha256: actual.bundleSha256, pins: actual.pins, pluginSnapshot: actual.pluginSnapshot, nodes: structuredClone(binding.nodes),
+      namespaceUid: record.namespaceUid, temporalId: record.temporalNamespaceId,
     };
   };
 
@@ -377,8 +401,11 @@ export async function createNativeAdapters(args, deps = {}) {
     try { session = owners.assertSession(owners.readSession(sessionRoot, instance), { slotId: instance, agentWorker: record }) ?? null; } catch { session = null; }
     let manifest = null;
     try { manifest = record ? owners.loadManifest({ sessionRoot, slotId: instance, record }) : null; } catch { manifest = null; }
+    // Fresh identity proof only at this boundary and only for an active record; a parked stage needs none.
+    let imageProof = null;
+    if (record?.phase === 'active' && record.binding) { try { imageProof = owners.verifyImage(record.binding); } catch { imageProof = null; } }
     const verdict = owners.classify({
-      record, observation, namespace, session, manifest,
+      record, observation, namespace, session, manifest, imageProof,
       resolveImageIds: (image) => owners.resolveImageIds(image, (cmd, argv) => runSync(cmd, argv)),
     });
     const deployment = observation?.deployment ?? null;
@@ -418,7 +445,9 @@ export async function createNativeAdapters(args, deps = {}) {
       queue: envValue(container, app.env.queue),
       image: {
         ref: imageRef, fingerprint: /agent-([0-9a-f]{64})$/.exec(String(imageRef ?? ''))?.[1] ?? null, loaderDigest: binding?.digest ?? null,
-        kindTargetEqual: verdict.state === 'ready' && binding !== null && Object.values(binding.nodes).every((n) => n.targetDigest === binding.digest),
+        imageId: imageProof?.digest ?? null, nodes: imageProof?.nodes ?? null,
+        kindTargetEqual: verdict.state === 'ready' && binding !== null && imageProof !== null && imageProof.digest === binding.digest &&
+          Object.values(imageProof.nodes ?? {}).length > 0 && Object.values(imageProof.nodes).every((n) => n.targetDigest === imageProof.digest),
       },
       bundleSha256: envValue(container, app.env.bundleSha256),
       replicas: deployment?.spec?.replicas ?? 0, pods, verdict: { state: verdict.state, reasons: verdict.reasons },
