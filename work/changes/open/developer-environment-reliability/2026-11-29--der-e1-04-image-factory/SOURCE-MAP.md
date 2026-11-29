@@ -5,7 +5,7 @@ Baseline: `eb38918dbb42dca0033b8e2a09db34c83188fdcb`. Paths relative to reposito
 | Source | Actual current mechanism |
 | --- | --- |
 | `IM/development/build.sh` `ensureDevArtifact` | Union ref uses first 16 fingerprint hex; inspect error swallowed, differing label enters build and overwrites canonical tag. Agent full tag already uses explicit inventory/never overwrite. Both recompute after build; hit path lacks final source revalidation. |
-| `IM/development/load-dev-slot-image.sh` agent mode and no-hint path | Agent recomputes under fingerprint flock; no-hint union computes before waiting and does not recheck after acquisition. Hint path rechecks; ordinary warm aliases verifies both nodes before zero-load return. |
+| `IM/development/load-dev-slot-image.sh` agent mode and no-hint path | Agent recomputes under full fingerprint flock; both union paths currently lock by full hash despite 16-hex tag suffix. H04 selects one canonical union-prefix lock in both branches, full label still required; no-hint union computes before waiting and does not recheck after acquisition. Hint path rechecks; ordinary warm aliases verifies both nodes before zero-load return. |
 | `IM/development/startup-timing.sh` | Existing JSONL phase name/parent/ms/cache/timestamps; no new telemetry storage. |
 | `D/application/dev-slot-startup.mjs` 300–327 | Union images timePhase; optional admission outside its own timed phase. |
 | `IM/distribution/kind-image-loader.mjs` `ensureKindImage` | Already verifies all targets, returns loadedNodes/reusedNodes and digest, one archive export for both dev nodes; DO NOT edit here. Agent `ensureAgentArtifact` currently discards counts in public binding. |
