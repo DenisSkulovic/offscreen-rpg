@@ -8,7 +8,7 @@
 
 | Change | Owned authored draft files | Readiness / prerequisites |
 | --- | ---: | --- |
-| [PWR-E4-01 Engine authority and lifecycle](2026-11-29--pwr-e4-01-engine-authority/CHANGE.md) | 4 | READY; shared branch preparation and plan guard |
+| [PWR-E4-01 Engine authority and lifecycle](../../archive/2026-11/other/2026-11-29--pwr-e4-01-engine-authority/CHANGE.md) | 4 | source construction Done; joint semantic acceptance transferred to 11, not passed |
 | [PWR-E4-02 Mechanics, chronology and simulation](2026-11-29--pwr-e4-02-mechanics-and-chronology/CHANGE.md) | 4 | READY; shared branch preparation and plan guard |
 | [PWR-E4-03 Storyteller execution and publication](2026-11-29--pwr-e4-03-storyteller-execution/CHANGE.md) | 4 | READY; shared branch preparation and plan guard |
 | [PWR-E4-04 Library, recall, settings and cost](2026-11-29--pwr-e4-04-library-recall-and-cost/CHANGE.md) | 5 | READY; shared branch preparation and plan guard |

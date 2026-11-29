@@ -4,7 +4,7 @@
 
 **Agent Engineering Harness E1:** [AEH-E1-01](agent-engineering-harness/README.md); owner-ratified architecture, frozen delta independently READY at `3c991f342f0fd1720b64602349f53593a5ad5750`; zero blocking findings. Next: explicit commission and isolated qualification. No activation or queue change.
 
-**Technical Knowledge Refoundation E4:** [PWR-E4-01–11 READY batch](technical-knowledge-refoundation/README.md); owner-ratified D1–D4, 01–10 READY, 11 READY dependency-gated; Cursor batch commissioned, plan guards and shared preparation pending; no queue change.
+**Technical Knowledge Refoundation E4:** [PWR-E4-02–11 batch](technical-knowledge-refoundation/README.md); owner-ratified D1–D4. PWR-E4-01 source construction archived; joint semantic acceptance transferred to 11 and not passed. 02–10 READY, 11 READY dependency-gated; no queue change.
 
 **Storyteller and Player Experience Refoundation E3:** archived. [Group](../archive/2026-11/other/storyteller-and-player-experience-refoundation/README.md). The open group is retired.
 
