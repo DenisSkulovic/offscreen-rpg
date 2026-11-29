@@ -1,5 +1,7 @@
 # Admin control-plane architecture | selected long-term technical topology
 
+This page states a **selected logical Admin control plane** and its authorization model. Source inspected for this recomposition (`packages/admin/src/session.ts`, `policy.ts`, `registry.ts`) shows the **observed realization** is a narrow staff-session, scoped-read and case slice—not the full target topology or proposed module catalog. The [code-owner map](#3-code-owner-map-destination-not-existing-folders) records **destination** ownership boundaries; it is not current source layout and does not grant a new staff permission.
+
 **Status:** Selected technical target, 2026-11-14, for the logical control plane and its authorization model. A narrow staff-session, scoped-read and case slice is realized in source (see [Current realization](#current-realization-source-verified-2026-11-27)); landing that slice does not ratify the target's package catalog, any production grant or any proposed module split. Product authority: [accepted Admin target](../../product/admin/README.md). Source evidence: [baseline](./investigation-and-privacy.md). Staff-console navigation, rendering and cache isolation are the [console and read models](console-and-read-models.md) contract. This page owns control-plane topology and authorization.
 
 ## 1. The architecture choice
