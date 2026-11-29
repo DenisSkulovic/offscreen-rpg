@@ -23,7 +23,6 @@ const FILE_IMAGES = {
   'infra/images/release/build-web.sh': ['web'],
   'infra/images/release/build.sh': ['api', 'game-authority'],
   'infra/images/release/build-worker.sh': ['worker'],
-  'infra/images/release/release-service-origin.mjs': ['web'],
   'infra/images/release/verify-production-rewrite.mjs': ['web'],
 };
 

@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { LAB_NEST_SERVICE_ORIGIN } from '../release-service-origin.mjs';
 
 const appReleaseDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const commonDir = join(appReleaseDir, '../common');
@@ -76,27 +75,49 @@ test('toolchain.pin matches builders and recipes consume ARG plumbing', () => {
   assert.match(lib, /--target "\$image"/);
 });
 
-test('Dockerfile.web binds Pod-wide and targets lab Nest Service', () => {
+test('Dockerfile.web is a portable release-edge artifact with no baked API target', () => {
   const text = readFileSync(join(appReleaseDir, 'Dockerfile.web'), 'utf8');
   assertArgPlumbing(text);
   assert.doesNotMatch(text, /\bCOPY\b[^\n]*\bcontent\//);
   assert.doesNotMatch(text, /\bARG\b[^\n]*(SECRET|TOKEN|PASSWORD|KEY)/i);
 
+  // Direct Next build under the release-edge profile, never the cached turbo task.
+  assert.match(
+    text,
+    /^RUN OFFSCREEN_WEB_PROFILE=release-edge pnpm --filter @offscreen\/web exec next build$/m,
+  );
+  assert.doesNotMatch(text, /turbo run build[^\n]*@offscreen\/web(?!\^)/);
+  // Artifact verifier runs after the build and names the release-edge profile.
+  const build = text.indexOf('exec next build');
+  const verify = text.indexOf(
+    'node infra/images/release/verify-production-rewrite.mjs apps/web/.next release-edge',
+  );
+  assert.ok(build > 0 && verify > build, 'verifier step follows next build');
+  assert.match(text, /COPY infra\/images\/release\/verify-production-rewrite\.mjs/);
+  assert.doesNotMatch(text, /release-service-origin|LAB_NEST_SERVICE_ORIGIN/);
+
+  // No API origin or namespace baked at build or in the runner; deployment supplies them.
+  assert.doesNotMatch(text, /API_PROXY_ORIGIN|API_INTERNAL_ORIGIN|OFFSCREEN_LAB_NEST_ORIGIN/);
+  assert.doesNotMatch(text, /svc\.cluster\.local|lab-edge/);
+  assert.doesNotMatch(text, /^\s*(?:ENV|ARG)\s+OFFSCREEN_WEB_API_NAMESPACE/m);
+  assert.doesNotMatch(text, /^\s*ENV\s+OFFSCREEN_WEB_PROFILE/m);
+
   const runner = text.slice(text.indexOf('FROM base AS runner'));
   assert.match(runner, /HOSTNAME=0\.0\.0\.0/);
-  assert.match(
-    runner,
-    new RegExp(
-      `ENV API_PROXY_ORIGIN=${LAB_NEST_SERVICE_ORIGIN.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`,
-    ),
-  );
-  assert.match(
-    runner,
-    new RegExp(
-      `ENV API_INTERNAL_ORIGIN=${LAB_NEST_SERVICE_ORIGIN.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`,
-    ),
-  );
   assert.doesNotMatch(runner, /127\.0\.0\.1|localhost/i);
+  assert.match(runner, /USER nextjs/);
+  assert.match(runner, /\.next\/standalone/);
+  assert.match(runner, /\.next\/static/);
+  assert.match(runner, /apps\/web\/public/);
+  assert.match(runner, /CMD \["node", "server\.js"\]/);
+
+  assert.equal(
+    existsSync(join(appReleaseDir, 'release-service-origin.mjs')),
+    false,
+    'retired origin module stays removed',
+  );
+  const lib = readFileSync(join(appReleaseDir, 'lib-build.sh'), 'utf8');
+  assert.doesNotMatch(lib, /release-service-origin/);
 
   const webPkg = readFileSync(
     join(repoRoot, 'apps/web/package.json'),
@@ -104,4 +125,29 @@ test('Dockerfile.web binds Pod-wide and targets lab Nest Service', () => {
   );
   assert.match(webPkg, /"dev":\s*"[^"]*127\.0\.0\.1/);
   assert.match(webPkg, /"start":\s*"[^"]*127\.0\.0\.1/);
+});
+test('release artifact is rejected by the local profile and local output is never promoted', async () => {
+  const { assertLocalCompatArtifact, assertReleaseArtifact } = await import(
+    '../verify-production-rewrite.mjs'
+  );
+  const marker = (profile) => ({
+    config: { env: { OFFSCREEN_WEB_ARTIFACT_PROFILE: profile } },
+  });
+  const release = {
+    routesManifest: { rewrites: { beforeFiles: [], afterFiles: [], fallback: [] } },
+    requiredServerFiles: marker('release-edge'),
+  };
+  assert.doesNotThrow(() => assertReleaseArtifact(release));
+  assert.throws(() => assertLocalCompatArtifact(release), /local-compat/);
+  const local = {
+    routesManifest: {
+      rewrites: {
+        beforeFiles: [],
+        afterFiles: [{ source: '/api/health', destination: 'http://127.0.0.1:3001/api/health' }],
+        fallback: [],
+      },
+    },
+    requiredServerFiles: marker('local-compat'),
+  };
+  assert.throws(() => assertReleaseArtifact(local), /release-edge/);
 });
