@@ -4,7 +4,7 @@
 
 ## Dependency readiness is not a planner blocker
 
-Follow [shared rule](../../AGENTS.md#dependency-readiness-is-not-a-planner-blocker). Freeze predecessor receipts and exact source postconditions. Dispatch after verified prerequisites and commission; changed material contract returns to planner. A specified future harness is not itself a blocker.
+Follow [shared rule](../rules/work-authority.md#dependency-readiness-is-not-a-planner-blocker). Freeze predecessor receipts and exact source postconditions. Dispatch after verified prerequisites and commission; changed material contract returns to planner. A specified future harness is not itself a blocker.
 
 ## 1. Plan backward from cheap execution, not forward from document completion
 
@@ -12,7 +12,7 @@ Imagine parent does branch guard, reads front door/index and dispatches; child o
 
 ## 2. Complete the expensive source investigation against the accepted target
 
-Follow [planner source investigation](planner-investigation-standard.md#before-authoring-settle-design-then-map-the-current-repo) at the [selected depth](../../AGENTS.md#investigation-depth). Material new architecture must pass the [design gate](../rules/target-driven-renewal.md) before implementation planning. Evolutionary work reuses the accepted architecture and does not wait for a full committee. Record verified source and authority, the actual impact map, the exact algorithm and normal and negative semantics, the migration or composition map, and drift conditions. Keep facts, contracts and proof in their respective owners. Do not paste a duplicate source transcript.
+Follow [planner source investigation](planner-investigation-standard.md#before-authoring-settle-design-then-map-the-current-repo) at the [selected depth](../rules/review-policy.md#investigation-depth). Material new architecture must pass the [design gate](../rules/target-driven-renewal.md) before implementation planning. Evolutionary work reuses the accepted architecture and does not wait for a full committee. Record verified source and authority, the actual impact map, the exact algorithm and normal and negative semantics, the migration or composition map, and drift conditions. Keep facts, contracts and proof in their respective owners. Do not paste a duplicate source transcript.
 
 ## 3. Design the execution DAG before writing T-IDs
 

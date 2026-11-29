@@ -1,8 +1,12 @@
 # Changes | active catalog
 
+**API Foundation E1:** [API-E1-01–18](open/api-foundation/README.md); owner-ratified at `52fafa61558bc6b85077da0c174498f07ce59ace`, DEFENDED pass 02 persisted. Proposed batch, independent readiness pending; DER and native proof gates as recorded. No commission, live mutation or queue change.
+
+**Developer Environment Reliability E1:** [DER-E1-01–04](open/developer-environment-reliability/README.md); source correction and image factory batch Proposed, independent readiness pending. Worker native qualification remains deferred; physical context isolation planner-held. No commission, live mutation or queue change.
+
 **Next.js Foundation E1:** [NEXT-E1 construction and qualification batch](open/nextjs-foundation/README.md); owner-ratified, independently DEFENDED at `20e2d731ad6f34e885cb6983af3d047a672db576`; Proposed, independent readiness pending; see named planner gates. No commission, live mutation or queue change.
 
-**Agent Engineering Harness E1:** [AEH-E1-01](open/agent-engineering-harness/README.md); owner-ratified architecture, frozen delta independently READY at `3c991f342f0fd1720b64602349f53593a5ad5750`; zero blocking findings. Next: explicit commission and isolated qualification. No activation or queue change.
+**Agent Engineering Harness E1:** [AEH-E1-01](archive/2026-11/agent-engineering-harness/2026-11-29--aeh-e1-01-policy-cutover/CHANGE.md) accepted and archived; individual and joint qualification PASS.
 
 **Technical Knowledge Refoundation E4:** [PWR-E4-01–11 READY batch](open/technical-knowledge-refoundation/README.md); owner-ratified D1–D4, 01–10 READY, 11 READY dependency-gated; Cursor batch commissioned, plan guards and shared preparation pending; no queue change.
 

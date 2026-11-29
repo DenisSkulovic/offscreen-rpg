@@ -54,3 +54,5 @@ Official subagent notes warn that a parent in an automatic or bypass permission 
 Workers do not commission more work, merge branches, run heavy acceptance, read secrets, authorize paid application calls, or perform destructive operations. A client limitation is not permission to skip ownership, correctness or safety gates. Independent review still needs an independent context when the shared procedure requires one.
 
 Direct execution by the coordinator is the right path for a trivial edit. Do not spawn a worker to satisfy a ritual.
+
+A native bounded critic receipt is not a formal committee verdict. The reviewer must have independent context, adequate actual access and the complete [review contract](../.agents/rules/review-policy.md#review-identity-and-evidence-reuse). Bash-capable evidence/localization agents are not OS-level read-only sandboxes; no Edit/Write does not preclude shell mutation. Respect existing tool ceilings, effective permission, named command authority and stop rather than silently substitute models. No expanded roster or automatic additional launch.

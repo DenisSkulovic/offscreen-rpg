@@ -4,7 +4,7 @@
 
 **Selected Next.js Foundation E1:** construction and joint qualification NOT RUN; not implemented or qualified. Route to [client architecture](client/architecture.md) for the ratified target and current presentation source.
 
-**Pending API foundation** is not implemented authority. Route to [HTTP and client contracts](platform/http-api-and-client-contracts.md), [topology](platform/topology.md) and current source for what is live today—not a grant of new public composition.
+**Selected API Foundation E1:** owner-ratified; implementation and native qualification NOT RUN. The [private developer API contract](platform/http-api-and-client-contracts.md#private-developer-api-foundation-e1) governs the isolated synthetic operator composition, not public routes or product commands. Existing legacy API authority remains unchanged.
 
 **Read as contracts, not implementation certification.** Each entry below routes to one owner, and an owner may hold four different kinds of statement. Tell them apart before relying on one:
 

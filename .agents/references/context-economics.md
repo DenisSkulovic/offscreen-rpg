@@ -43,3 +43,7 @@ The planner does the expensive architecture, alternatives and broad source inves
 The workstation is now more powerful than the earlier laptop, but wall-clock remains scarce. Prefer pinned pnpm, workspace filters, warm Turbo/Next/Vitest/TypeScript caches and staged check cadence. No automatic entire repo build, install or E2E on each small edit; no default of never checking either. See [frontend execution playbook](../../research/legacy-engineering/frontend-execution-playbook.md#5-command-and-cache-cookbook). Measure actual elapsed time, cache hits and client usage rather than claiming imaginary savings.
 
 **Stop rule:** once you know scope, owner, actual implementation, negative case and next action, stop searching. Escalate only for a concrete unresolved uncertainty. The [evaluation protocol](../../.agents/references/context-economics.md) captures the evidence.
+
+## E1 context measurement boundary
+
+Compare equivalent mandatory role routes including applicable client metadata, explicit reads, sections and hops, not just AGENTS source size. Count unique required text once; report discretionary source/knowledge reads separately. Static bytes/words and authored walkthroughs are not actual prompt tokens, inference quality, usage or billing. An empirical comparison requires a named question and an authorized matched trial, including rework and human corrections.

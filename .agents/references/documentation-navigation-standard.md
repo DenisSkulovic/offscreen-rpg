@@ -76,3 +76,7 @@ For a substantial retrieval redesign, compare fresh read-only contexts on React 
 ## Current audit against this ideal
 
 Historical 11–12 November audits and their measurements are retained in [the preceding revision](https://github.com/DenisSkulovic/offscreen-rpg/blob/3a1a16629bba7b8f817c4f934107593dd057d65d/.agents/references/documentation-navigation-standard.md#current-audit-against-this-ideal). They are not a current census. For new audit measure actual HEAD, classify semantic ownership and follow representative routes; inspect source/STATUS for consequential truth claims. Do not treat a structural pass as proof of SQL, storage, gameplay or runtime behavior.
+
+## Harness authority and historical references
+
+The shared policy owners are current instructions. The compatibility pages for working agreement and role orchestration are navigation, not independent normative policies. The original research is available by immutable Git reference, and the dated retrieval register under `research/` is historical. For changed routes inspect effective section authority and lane, not merely editorial labels: the default search must not present historical advice as a grant. No change to ranking or retrieval semantics is selected by E1. Preserve original evidence and repair current dependents before retiring an old dossier; existing unrelated ranking issues are not part of this migration.

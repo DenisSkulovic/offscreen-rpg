@@ -1,6 +1,6 @@
 ---
 name: implementation-slice
-description: Implement one already-approved, bounded Offscreen RPG task or feature PLAN slice; optimize for low context, maintainability and a verifiable handoff. Usable by any coding agent.
+description: Execute one authorized bounded Change T-ID or equivalent atomic route card with exact source anchors, decided implementation and assigned focused proof; not whole-feature design.
 ---
 
 # Implementation slice (executor mode)
