@@ -36,3 +36,34 @@ Source-only corrections to the archived WR-E1-05 construction after joined revie
 **Focused evidence (fakes only).** dev-agent-generation 14/14, dev-agent-capacity 9/9, dev-agent-worker 36/36, dev-tilt 65/65, dev-environment-session 23/23, dev-web-readiness 8/8, dev-fu03-startup 4/4, dev-worktree-registry-v2 16/16, dev-slot-operation-lock 7/7, dev-v2-cli-startup 14/14, dev-tiltfile-split 5/5, dev-slot-app-graph 12/12, dev-slot-project 19/19, dev-slot-startup 42/44 (two PRE-EXISTING failures identical on main: 'slot image script reports build, control-plane and worker failures', 'concurrent slot loads of one fingerprint build once'). Not repeated: the full construction suites. Existing tests changed for the new contract: `dev-agent-worker.test.mjs` (ReplicaSet fixture spec, session generation 2, manifest injection), `dev-tilt.test.mjs` (readiness stub generation 2).
 
 **Remaining limitations (not waived).** The controller-managed label/annotation whitelist (`pod-template-hash`, `app.kubernetes.io/managed-by`, Tilt-prefixed labels, kube-api-access volumes, `node.kubernetes.io/*` tolerations) is unverified against a live cluster and is a WR-E1-06 acceptance check. A real `dev-status` caller must supply the frozen manifest to the classifier (only test-injected today). Parked-state unexpected scaling stays fail-closed with separate operator recovery (no `parked -> park-incomplete`; no automatic recovery). Duplicate pin map (`EXPECTED_PINS` vs `build-bundle.ts`) deferred. All native/live proof, memory envelope and DE-E1-03 acceptance remain NOT RUN and owned by WR-E1-06; WR-E1-06 is not commissioned.
+
+## WR-E1-06 T01 source construction (commissioned 2026-11-29; T02–T04 not commissioned)
+
+Source construction of the maintained proof driver, executed before accepted DE integration as the planner explicitly permitted. DE acceptance (DE-E1-03) and affected E2 reconciliation remain mandatory before T02 (joined offline acceptance) and T03 (native qualification). The WR-E1-06 packet stays OPEN.
+
+**Included.** (1) Bounded integration correction: the selected v2 status route now supplies the optional Worker input (`dev-agent-status.mjs`, `dev-tilt.mjs::runDevSelectedStatusCli`, `dev-status.mjs`), reusing `classifyAgentWorker`; active requires frozen manifest + exact active generation; retained parked custody is shown and verified at zero without a session; unowned optional Deployment is `unowned` (not healthy); never-selected output unchanged (one extra read-only `get deployments -o json` on that path to detect an unowned Deployment). (2) In-Pod proof client and replay helper (`apps/agent-worker/src/client/{proof,replay}.ts`, `execution.ts` gains `startRaw`/`observeExact`, `submit` behavior unchanged). (3) Host framed proof session with durable 0600 journal and lock custody (`tools/dev-environments/src/application/dev-agent-proof-session.mjs`; `dev-agent-client.mjs` unchanged). (4) Stage driver and evaluators (`apps/agent-worker/test/qualification.mjs`, `qualification.test.mjs`).
+
+**Focused offline results.** agent-worker build/typecheck/test 81/81 (qualification 20, proof 16, previous 45); dev-agent-status-wiring 15/15, dev-agent-proof-session 21/21, dev-agent-worker 36/36, dev-agent-generation 14/14, dev-agent-capacity 9/9, dev-tilt 65/65. Earlier construction suites not repeated. Current bundle sha256 `fde2f4e29ef5c3d68b934e10792d117e38958f05b510ee265e6334a93243ee57` (per-install identity, not a qualification artifact). No live, Docker, provider or native action.
+
+**Remaining gates and limitations (nothing waived).**
+- `createNativeAdapters` is deliberately unwired (throws `native-adapters-unwired`): the read-only kubectl observation, cgroup/metrics reads, history collection, `docker run` replay execution and `runAgentCommand` wiring still need construction/authorization before T03.
+- `.offscreen/qualification/` is not Git-ignored; the `initial` stage refuses (`journal-dir-not-ignored`) until the owner adds an ignore rule (for example `.offscreen/qualification/`).
+- The replay stage replays the history captured into the journal by the `lean` normal case (capped at 100 KB); an oversized history fails `history-not-captured`.
+- Malformed submission runs only the `max-steps-2` case; trend, CPU-throttle strictness and stage-to-case mapping are the implementer's reading of PROOF (Medium, confirm at T02); fallback repeat count and the 20-minute window are recorded, not enforced.
+- Gates carried from earlier receipts: DE-E1-03 acceptance, E2 reconciliation, cluster verification of the controller-managed field whitelist, `dev-status` freshness limits, owner approval of capacity and explicit live authorization. All native cases NOT RUN.
+
+**Operator command sequence for the eventual native campaign** (`R` a fresh run UUID, `dev-N` the owner-approved slot; no live permission is implied by this record):
+```
+Q="node apps/agent-worker/test/qualification.mjs --instance dev-N --run-id R --authorize-live worker-runtime-e1"
+1. $Q --stage initial                              # slot parked/unready; creates the private journal
+2. pnpm dev --agent-worker --instance dev-N         # activate, wait Ready
+   $Q --stage lean                                  # --owner-permits-fallback true only with explicit owner permission
+3. park via the dev CLI; $Q --stage replay
+4. pnpm dev --agent-worker --instance dev-N         # re-admit same image
+   $Q --stage replacement
+5. park, then: pnpm dev --agent-worker --agent-worker-replicas 2 --instance dev-N
+   $Q --stage two                                   # NOT RUN if capacity is not admitted
+6. park, re-admit one replica; $Q --stage one
+7. owner stop/park (all replicas zero); $Q --stage finalize
+```
+Start the read-only Pod status watch and log follow before each owner stop (shutdown evidence needs them).
