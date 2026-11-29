@@ -3,6 +3,36 @@ import test from 'node:test';
 import { publicFailure, scopeObservations, summarizeHistory, validateQualificationEnv } from './qualification.mjs';
 import { toolCompletionSettled } from './qualification-recovery.mjs';
 
+import { waitForHeldDuplicateBaseline } from './qualification-scenarios.mjs';
+
+test('active duplicate baseline waits for the held Workflow task and refuses effects or wrong execution', async () => {
+  const started = { workflowId: 'w', runId: 'r', handle: {} };
+  const early = { workflowId: 'w', runId: 'r', eventCount: 2, scheduled: [], completions: [], observations: [], workflowTaskCompleted: [] };
+  const settled = { ...early, eventCount: 4, workflowTaskCompleted: ['4'] };
+  let reads = 0;
+  const fixture = (samples) => ({
+    history: async (handle) => {
+      assert.equal(handle, started.handle);
+      reads += 1;
+      return samples.shift();
+    },
+    waitFor: async (predicate, ms) => {
+      assert.equal(ms, 20_000);
+      while (samples.length) if (await predicate()) return;
+      throw new Error('wait-deadline');
+    },
+  });
+  assert.equal(await waitForHeldDuplicateBaseline(fixture([early, settled]), started), settled);
+  assert.equal(reads, 2);
+  await assert.rejects(waitForHeldDuplicateBaseline(fixture([early]), started), /wait-deadline/);
+  for (const changed of [{ ...settled, runId: 'other' }, { ...settled, workflowId: 'other' }]) {
+    await assert.rejects(waitForHeldDuplicateBaseline(fixture([changed]), started), /duplicate baseline identity/);
+  }
+  for (const field of ['scheduled', 'completions', 'observations']) {
+    await assert.rejects(waitForHeldDuplicateBaseline(fixture([{ ...settled, [field]: [{}] }]), started), /duplicate baseline effects/);
+  }
+});
+
 const base = {
   E1_QUALIFY: '1',
   POC_TEMPORAL_ADDRESS: '127.0.0.1:7233',
