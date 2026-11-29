@@ -3,6 +3,7 @@ import { setupServer } from 'msw/node';
 import {
   afterAll,
   afterEach,
+  beforeEach,
   beforeAll,
   describe,
   expect,
@@ -12,7 +13,12 @@ import {
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { StoryLaunchStatus } from '@offscreen/story-interface/story-launch';
-import { clearLaunchPointer } from '@/src/shared/api/story-launch-intent-store';
+import { OwnerFenceContext } from '@/src/shared/api/web-owner';
+import {
+  WEB_V1_OWNER_HEADER,
+  WEB_V1_PROTOCOL_HEADER,
+} from '@/src/shared/api/web-transport';
+import { makeBoundOwner } from '@/src/test/web-owner-fixture';
 import { StoryLaunchForm } from './story-launch-form';
 
 const viewerId = 'viewer-launch-form';
@@ -30,9 +36,25 @@ beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' });
 });
 
+let owner = makeBoundOwner();
+
+/** Marked, owner-tagged guarded response (never a blanket fetch wrapper). */
+function marked(body: unknown, init: { status?: number } = {}) {
+  return HttpResponse.json(body, {
+    ...init,
+    headers: {
+      [WEB_V1_PROTOCOL_HEADER]: '1',
+      [WEB_V1_OWNER_HEADER]: owner.capture.ref.tag,
+    },
+  });
+}
+
+beforeEach(() => {
+  owner = makeBoundOwner();
+});
+
 afterEach(() => {
   server.resetHandlers();
-  clearLaunchPointer(viewerId);
   sessionStorage.clear();
   vi.restoreAllMocks();
 });
@@ -88,15 +110,19 @@ describe('StoryLaunchForm', () => {
     let putBody: unknown;
 
     server.use(
-      http.put('/api/stories/launch/:operationId', async ({ request }) => {
+      http.put('/api/web/v1/stories/launch/:operationId', async ({ request }) => {
         putCount += 1;
         putBody = await request.json();
         const op = (putBody as { operationId: string }).operationId;
-        return HttpResponse.json(pendingStatus(op));
+        return marked(pendingStatus(op));
       }),
     );
 
-    render(<StoryLaunchForm viewerId={viewerId} />);
+    render(
+      <OwnerFenceContext.Provider value={owner.fence}>
+        <StoryLaunchForm viewerId={viewerId} />
+      </OwnerFenceContext.Provider>,
+    );
     const promptText = 'A pilgrim washed ashore on the Bitter Coast.';
     await user.type(screen.getByLabelText('Story prompt'), promptText);
     await user.click(screen.getByRole('button', { name: 'Create story' }));
@@ -110,7 +136,11 @@ describe('StoryLaunchForm', () => {
   });
 
   it('does not show a fake prepared section when presets are empty', () => {
-    render(<StoryLaunchForm viewerId={viewerId} />);
+    render(
+      <OwnerFenceContext.Provider value={owner.fence}>
+        <StoryLaunchForm viewerId={viewerId} />
+      </OwnerFenceContext.Provider>,
+    );
     expect(screen.queryByText('Prepared experiences')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
     expect(
@@ -119,7 +149,11 @@ describe('StoryLaunchForm', () => {
   });
 
   it('one prompt does not ask for a title, character, or review wizard', () => {
-    render(<StoryLaunchForm viewerId={viewerId} />);
+    render(
+      <OwnerFenceContext.Provider value={owner.fence}>
+        <StoryLaunchForm viewerId={viewerId} />
+      </OwnerFenceContext.Provider>,
+    );
     expect(screen.getByLabelText('Story prompt')).toBeInTheDocument();
     expect(screen.queryByLabelText(/title/i)).toBeNull();
     expect(screen.queryByLabelText(/character/i)).toBeNull();
@@ -135,15 +169,19 @@ describe('StoryLaunchForm', () => {
     let putBody: unknown;
 
     server.use(
-      http.put('/api/stories/launch/:operationId', async ({ request }) => {
+      http.put('/api/web/v1/stories/launch/:operationId', async ({ request }) => {
         putCount += 1;
         putBody = await request.json();
         const op = (putBody as { operationId: string }).operationId;
-        return HttpResponse.json(pendingStatus(op));
+        return marked(pendingStatus(op));
       }),
     );
 
-    render(<StoryLaunchForm viewerId={viewerId} presets={[samplePreset]} />);
+    render(
+      <OwnerFenceContext.Provider value={owner.fence}>
+        <StoryLaunchForm viewerId={viewerId} presets={[samplePreset]} />
+      </OwnerFenceContext.Provider>,
+    );
     await user.click(screen.getByRole('button', { name: 'Play' }));
 
     await waitFor(() => {
@@ -166,14 +204,18 @@ describe('StoryLaunchForm', () => {
     let putBody: unknown;
 
     server.use(
-      http.put('/api/stories/launch/:operationId', async ({ request }) => {
+      http.put('/api/web/v1/stories/launch/:operationId', async ({ request }) => {
         putBody = await request.json();
         const op = (putBody as { operationId: string }).operationId;
-        return HttpResponse.json(pendingStatus(op));
+        return marked(pendingStatus(op));
       }),
     );
 
-    render(<StoryLaunchForm viewerId={viewerId} presets={[samplePreset]} />);
+    render(
+      <OwnerFenceContext.Provider value={owner.fence}>
+        <StoryLaunchForm viewerId={viewerId} presets={[samplePreset]} />
+      </OwnerFenceContext.Provider>,
+    );
     const card = screen.getByRole('listitem');
     await user.click(within(card).getByText('Customize'));
     const promptText = 'A fresh arrival on the Bitter Coast.';
@@ -205,13 +247,17 @@ describe('StoryLaunchForm', () => {
     let putCount = 0;
 
     server.use(
-      http.put('/api/stories/launch/:operationId', async () => {
+      http.put('/api/web/v1/stories/launch/:operationId', async () => {
         putCount += 1;
-        return HttpResponse.json(pendingStatus(crypto.randomUUID()));
+        return marked(pendingStatus(crypto.randomUUID()));
       }),
     );
 
-    render(<StoryLaunchForm viewerId={viewerId} />);
+    render(
+      <OwnerFenceContext.Provider value={owner.fence}>
+        <StoryLaunchForm viewerId={viewerId} />
+      </OwnerFenceContext.Provider>,
+    );
     await user.click(screen.getByRole('button', { name: 'Create story' }));
 
     await waitFor(() => {
@@ -231,15 +277,19 @@ describe('StoryLaunchForm', () => {
     });
 
     server.use(
-      http.put('/api/stories/launch/:operationId', async ({ request }) => {
+      http.put('/api/web/v1/stories/launch/:operationId', async ({ request }) => {
         putCount += 1;
         const body = (await request.json()) as { operationId: string };
         await putDone;
-        return HttpResponse.json(pendingStatus(body.operationId));
+        return marked(pendingStatus(body.operationId));
       }),
     );
 
-    render(<StoryLaunchForm viewerId={viewerId} />);
+    render(
+      <OwnerFenceContext.Provider value={owner.fence}>
+        <StoryLaunchForm viewerId={viewerId} />
+      </OwnerFenceContext.Provider>,
+    );
     await user.type(screen.getByLabelText('Story prompt'), 'Hold at the gate.');
     const submit = screen.getByRole('button', { name: 'Create story' });
     await user.click(submit);
@@ -263,18 +313,22 @@ describe('StoryLaunchForm', () => {
     let getCount = 0;
 
     server.use(
-      http.put('/api/stories/launch/:operationId', async ({ request }) => {
+      http.put('/api/web/v1/stories/launch/:operationId', async ({ request }) => {
         putCount += 1;
         const body = (await request.json()) as { operationId: string };
-        return HttpResponse.json(uncertainStatus(body.operationId));
+        return marked(uncertainStatus(body.operationId));
       }),
-      http.get('/api/stories/launch/:operationId', ({ params }) => {
+      http.get('/api/web/v1/stories/launch/:operationId', ({ params }) => {
         getCount += 1;
-        return HttpResponse.json(uncertainStatus(String(params.operationId)));
+        return marked(uncertainStatus(String(params.operationId)));
       }),
     );
 
-    render(<StoryLaunchForm viewerId={viewerId} />);
+    render(
+      <OwnerFenceContext.Provider value={owner.fence}>
+        <StoryLaunchForm viewerId={viewerId} />
+      </OwnerFenceContext.Provider>,
+    );
     await user.type(screen.getByLabelText('Story prompt'), 'A lost pilgrim.');
     await user.click(screen.getByRole('button', { name: 'Create story' }));
 
@@ -299,13 +353,17 @@ describe('StoryLaunchForm', () => {
     vi.spyOn(window.location, 'assign').mockImplementation(() => {});
 
     server.use(
-      http.put('/api/stories/launch/:operationId', async ({ request }) => {
+      http.put('/api/web/v1/stories/launch/:operationId', async ({ request }) => {
         const body = (await request.json()) as { operationId: string };
-        return HttpResponse.json(readyStatus(body.operationId, storyId));
+        return marked(readyStatus(body.operationId, storyId));
       }),
     );
 
-    render(<StoryLaunchForm viewerId={viewerId} />);
+    render(
+      <OwnerFenceContext.Provider value={owner.fence}>
+        <StoryLaunchForm viewerId={viewerId} />
+      </OwnerFenceContext.Provider>,
+    );
     await user.type(screen.getByLabelText('Story prompt'), 'Meet Vivec.');
     await user.click(screen.getByRole('button', { name: 'Create story' }));
 
@@ -321,13 +379,17 @@ describe('StoryLaunchForm', () => {
     const secretPrompt = 'The secret kwama mine under Suran.';
 
     server.use(
-      http.put('/api/stories/launch/:operationId', async ({ request }) => {
+      http.put('/api/web/v1/stories/launch/:operationId', async ({ request }) => {
         const body = (await request.json()) as { operationId: string };
-        return HttpResponse.json(pendingStatus(body.operationId));
+        return marked(pendingStatus(body.operationId));
       }),
     );
 
-    render(<StoryLaunchForm viewerId={viewerId} />);
+    render(
+      <OwnerFenceContext.Provider value={owner.fence}>
+        <StoryLaunchForm viewerId={viewerId} />
+      </OwnerFenceContext.Provider>,
+    );
     await user.type(screen.getByLabelText('Story prompt'), secretPrompt);
     await user.click(screen.getByRole('button', { name: 'Create story' }));
 

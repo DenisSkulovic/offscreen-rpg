@@ -5,6 +5,13 @@ import {
   type OpeningPreview,
 } from '@offscreen/story-interface/openings';
 import { queryKeys } from '@/src/shared/api/query-keys';
+import {
+  assertClientCapture,
+  assertCurrentOwner,
+  useWebOwnerFence,
+  type OwnerCapture,
+} from '@/src/shared/api/web-owner';
+import { webFetch } from '@/src/shared/api/web-transport';
 
 export type FrozenOpeningGenerate = {
   draftId: string;
@@ -20,11 +27,13 @@ export type OpeningGenerateResult =
   | { kind: 'unavailable' };
 
 export async function generateOpeningFrozen(
+  capture: OwnerCapture,
   frozen: FrozenOpeningGenerate,
   signal?: AbortSignal,
 ): Promise<OpeningGenerateResult> {
-  const response = await fetch(
-    `/api/drafts/${frozen.draftId}/openings/${frozen.attemptId}`,
+  const response = await webFetch(
+    capture,
+    `/drafts/${frozen.draftId}/openings/${frozen.attemptId}`,
     {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
@@ -32,23 +41,31 @@ export async function generateOpeningFrozen(
         expectedRevision: frozen.expectedRevision,
         ...(frozen.contentId ? { contentId: frozen.contentId } : {}),
       }),
-      signal: signal ?? AbortSignal.timeout(15_000),
+      timeoutMs: 15_000,
+      ...(signal ? { signal } : {}),
     },
   );
   if (response.status === 409) {
+    assertCurrentOwner(capture);
     return { kind: 'conflict' };
   }
   if (response.status === 401) {
+    assertCurrentOwner(capture);
     return { kind: 'unauthorized' };
   }
   if (!response.ok) {
+    assertCurrentOwner(capture);
     return { kind: 'unavailable' };
   }
-  return {
-    kind: 'accepted',
-    preview: openingPreviewSchema.parse(await response.json()),
-  };
+  const preview = openingPreviewSchema.parse(await response.json());
+  assertCurrentOwner(capture);
+  return { kind: 'accepted', preview };
 }
+
+type OpeningEnvelope = {
+  capture: OwnerCapture;
+  frozen: FrozenOpeningGenerate;
+};
 
 /**
  * Generation admission only. Never auto-retries paid provider work.
@@ -56,6 +73,7 @@ export async function generateOpeningFrozen(
  */
 export function useOpeningGenerate(viewerId: string, draftId: string) {
   const queryClient = useQueryClient();
+  const fence = useWebOwnerFence();
   const frozenRef = useRef<FrozenOpeningGenerate | null>(null);
   const [message, setMessage] = useState('');
   const [canRetrySame, setCanRetrySame] = useState(false);
@@ -64,9 +82,15 @@ export function useOpeningGenerate(viewerId: string, draftId: string) {
     mutationKey: ['viewer', viewerId, 'draft', draftId, 'opening-generate'],
     networkMode: 'always',
     retry: 0,
-    mutationFn: (frozen: FrozenOpeningGenerate) =>
-      generateOpeningFrozen(frozen),
-    onSuccess: (result, frozen) => {
+    mutationFn: ({ capture, frozen }: OpeningEnvelope) =>
+      generateOpeningFrozen(capture, frozen),
+    onSuccess: (result, { capture, frozen }) => {
+      // Stale owner or foreign client: no query write, status or pointer reset.
+      try {
+        assertClientCapture(queryClient, capture);
+      } catch {
+        return;
+      }
       if (result.kind === 'accepted') {
         frozenRef.current = null;
         setCanRetrySame(false);
@@ -99,13 +123,25 @@ export function useOpeningGenerate(viewerId: string, draftId: string) {
         'The result could not be confirmed. Retry to recover the same request, or reload to check its saved result.',
       );
     },
-    onError: () => {
+    onError: (_error, { capture }) => {
+      if (!fence.isCurrent(capture)) {
+        return;
+      }
       setCanRetrySame(true);
       setMessage(
         'The result could not be confirmed. Retry to recover the same request, or reload to check its saved result.',
       );
     },
   });
+
+  // Explicit user action on the mounted owner; an inactive owner dispatches nothing.
+  function tryCapture(): OwnerCapture | null {
+    try {
+      return fence.capture();
+    } catch {
+      return null;
+    }
+  }
 
   function submit(input: {
     expectedRevision: number;
@@ -115,8 +151,12 @@ export function useOpeningGenerate(viewerId: string, draftId: string) {
     if (mutation.isPending) {
       return;
     }
+    const capture = tryCapture();
+    if (!capture) {
+      return;
+    }
     if (frozenRef.current) {
-      mutation.mutate(frozenRef.current);
+      mutation.mutate({ capture, frozen: frozenRef.current });
       return;
     }
     const frozen: FrozenOpeningGenerate = {
@@ -128,15 +168,19 @@ export function useOpeningGenerate(viewerId: string, draftId: string) {
     frozenRef.current = frozen;
     setMessage('');
     setCanRetrySame(false);
-    mutation.mutate(frozen);
+    mutation.mutate({ capture, frozen });
   }
 
   function retryFrozen() {
     if (!frozenRef.current || mutation.isPending) {
       return;
     }
+    const capture = tryCapture();
+    if (!capture) {
+      return;
+    }
     setMessage('');
-    mutation.mutate(frozenRef.current);
+    mutation.mutate({ capture, frozen: frozenRef.current });
   }
 
   function clearMessage() {
