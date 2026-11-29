@@ -14,18 +14,18 @@ Shared-file serial joins: 01–05 legacy API app/providers/Admin and any concurr
 
 | Change | Outcome | Requires | Standing | Tasks |
 | --- | --- | --- | --- | ---: |
-| [NEXT-E1-01](2026-11-29--next-e1-01-api-protocol/CHANGE.md) | Guarded v1 wire parser and owner-tag primitives | Ratified contract; P2 closed | READY (first eligible) | 3 |
+| [NEXT-E1-01](2026-11-29--next-e1-01-api-protocol/CHANGE.md) | Guarded v1 wire parser and owner-tag primitives | Ratified contract; P2 closed | JOINED source `74b3f7f43` (archived; joint proof pending) | 3 |
 | [NEXT-E1-02](2026-11-29--next-e1-02-player-admission/CHANGE.md) | Actual player and stream admission | 01 source joined | READY (dependency-gated) | 3 |
 | [NEXT-E1-03](2026-11-29--next-e1-03-staff-admission/CHANGE.md) | Actual staff incarnation and pre-effect check | 01/02 source joined (actual player proof) | READY (dependency-gated) | 3 |
 | [NEXT-E1-04](2026-11-29--next-e1-04-auth-lifecycle/CHANGE.md) | Native player refresh/sign-out adapters | 01/02; P1 closed | READY (dependency-gated) | 2 |
 | [NEXT-E1-05](2026-11-29--next-e1-05-api-composition/CHANGE.md) | Join additive legacy API guarded namespace | 01–04; P1/P2 closed | READY (dependency-gated) | 3 |
-| [NEXT-E1-06](2026-11-29--next-e1-06-native-host/CHANGE.md) | Explicit native Next profiles and local health | Ratification; independent of API construction | READY (first eligible) | 3 |
-| [NEXT-E1-07](2026-11-29--next-e1-07-server-reader/CHANGE.md) | Bounded guarded SSR reader and bootstrap | 06; 01 wire contract frozen (actual API join by 20) | READY (dependency-gated) | 3 |
-| [NEXT-E1-08](2026-11-29--next-e1-08-owner-runtime/CHANGE.md) | Memory-only private owner and guarded browser transport | 01 wire frozen; 07; actual API joined for qualification | READY (dependency-gated) | 4 |
-| [NEXT-E1-09](2026-11-29--next-e1-09-private-pages/CHANGE.md) | Independent private page owner before hydration | 07/08; P2 page census closed | READY (dependency-gated) | 3 |
-| [NEXT-E1-10](2026-11-29--next-e1-10-read-transport/CHANGE.md) | Player reads, Query options and native SSE | 08/09; P2 census closed | READY (dependency-gated) | 4 |
-| [NEXT-E1-11](2026-11-29--next-e1-11-play-commands/CHANGE.md) | Play mutation, recovery and completion fencing | 08/10; P2 census closed | READY (dependency-gated) | 4 |
-| [NEXT-E1-12](2026-11-29--next-e1-12-story-creation/CHANGE.md) | Draft, opening and story launch fencing | 08/10; P2 census closed | READY (dependency-gated) | 3 |
+| [NEXT-E1-06](2026-11-29--next-e1-06-native-host/CHANGE.md) | Explicit native Next profiles and local health | Ratification; independent of API construction | JOINED source `a75ac06e0` (archived; joint proof pending) | 3 |
+| [NEXT-E1-07](2026-11-29--next-e1-07-server-reader/CHANGE.md) | Bounded guarded SSR reader and bootstrap | 06; 01 wire contract frozen (actual API join by 20) | JOINED source `314d32da9` (archived; joint proof pending) | 3 |
+| [NEXT-E1-08](2026-11-29--next-e1-08-owner-runtime/CHANGE.md) | Memory-only private owner and guarded browser transport | 01 wire frozen; 07; actual API joined for qualification | JOINED source `b4a60aa64` (archived; joint proof pending) | 4 |
+| [NEXT-E1-09](2026-11-29--next-e1-09-private-pages/CHANGE.md) | Independent private page owner before hydration | 07/08; P2 page census closed | JOINED source `567ff0bf8` (archived; joint proof pending) | 3 |
+| [NEXT-E1-10](2026-11-29--next-e1-10-read-transport/CHANGE.md) | Player reads, Query options and native SSE | 08/09; P2 census closed | JOINED source `3e12c73d5` (archived; joint proof pending) | 4 |
+| [NEXT-E1-11](2026-11-29--next-e1-11-play-commands/CHANGE.md) | Play mutation, recovery and completion fencing | 08/10; P2 census closed | JOINED source `456cb20b5` (archived; joint proof pending) | 4 |
+| [NEXT-E1-12](2026-11-29--next-e1-12-story-creation/CHANGE.md) | Draft, opening and story launch fencing | 08/10; P2 census closed | JOINED source `f2afa125a` (archived; joint proof pending) | 3 |
 | [NEXT-E1-13](2026-11-29--next-e1-13-session-staff-terminal/CHANGE.md) | Session lifecycle, staff consumers and pairing | 04/05/08/09; P1/P2 closed | READY (dependency-gated) | 4 |
 | [NEXT-E1-14](2026-11-29--next-e1-14-chamber-compatibility/CHANGE.md) | Guard optional Chamber browser consumers | 05/08/10; P2 census closed | READY (dependency-gated) | 3 |
 | [NEXT-E1-15](2026-11-29--next-e1-15-browser-test-boundaries/CHANGE.md) | Browser fixture adaptation and dependency guards | 08–14; P2 exact test census closed | READY (dependency-gated) | 3 |
@@ -36,3 +36,8 @@ Shared-file serial joins: 01–05 legacy API app/providers/Admin and any concurr
 | [NEXT-E1-20](2026-11-29--next-e1-20-joint-qualification/CHANGE.md) | Joined native E1 acceptance evidence | 01–19 joined; P1/P2 closed; separate owner live/disposable permission only for later actual acceptance, not source construction | READY (dependency-gated) | 5 |
 
 Total: 20 Changes, 65 task cards (20 split into five bounded fixture/acceptance construction cards; no scope expansion). All are construction/proof assignments, not implementation. Status and exact task paths may be corrected only against the actual planner preflight and independent readiness findings. The initial 63-card review is persisted. Targeted re-review only H01–H04, corrected tasks and affected dependencies/proof; reuse unaffected verdicts after drift check. No architecture committee pass 03 solely for these facts.
+
+
+## Execution receipt (2026-11-29)
+
+Joined to `implementation/nextjs-foundation`: 01, 06, 07, 08, 09, 10, 12, 11 (SHAs in table). **Blocked, planner decision:** NEXT-E1-02 T01 has no carrier for the signing secret (`webOwnerHmacSecret`, supplied by 05) or `webV1LocalFixedIdentity` into IdentityService/StoryPlayerIdentity; blocks 02-05 and transitively 13-20. Unowned callers: SSR seed pages (`stories/page.tsx`, `stories/[id]/page.tsx`, `preview/page.tsx`, `play/[id]/page.tsx`) and `shared/api/list-page.test.ts` need migration to `queryKeys` (INTERFACES D/F); chamber files belong to 14. Owed obligations are in JOINT-PROOF.
