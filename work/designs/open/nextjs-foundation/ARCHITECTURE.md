@@ -36,7 +36,7 @@ apps/web/
     (public)/                  # public shell; URL names remain compatible
     (authenticated)/           # player identity shell
     (control)/                 # staff-purpose shell; not a permission grant
-    healthz/route.ts           # provisional native health path, exact contract at freeze
+    healthz/{live,ready}/route.ts # native health paths (see RUNTIME)
   src/
     server/                    # server-only config, request context, typed API readers
     features/                  # product-facing feature composition; legacy consumers retained
@@ -47,7 +47,7 @@ apps/web/
   next.config.ts               # native framework/build configuration, no domain logic
 ```
 
-Dependency direction: app composition -> server adapters and feature entrypoints; features -> own model/UI and narrow shared contracts; server -> server-safe public contracts and admitted HTTP; shared -> no feature, app, backend implementation, or server-only imports. Client-reachable graph must exclude server modules and Node-only transitive imports. Do not interpret `use client` as meaning no server prerender; it marks a client module boundary. Cookie/auth context is never a client prop or serialized hydration field. Existing package `@offscreen/game` imports need an exact use-site and transitive closure audit before removal or retention; public projections can depend on narrowly exposed safe contracts, not game execution.
+Dependency direction: app composition -> server adapters and feature entrypoints; features -> own model/UI and narrow shared contracts; server -> server-safe public contracts and admitted HTTP; shared -> no feature, app, backend implementation, or server-only imports. Client-reachable graph must exclude server modules and Node-only transitive imports. Do not interpret `use client` as meaning no server prerender; it marks a client module boundary. Cookie/auth context is never a client prop or serialized hydration field. The direct `@offscreen/game` compatibility uses are inventoried in [RUNTIME](RUNTIME.md); verify the transitive client closure before implementation acceptance; public projections can depend on narrowly exposed safe contracts, not game execution.
 
 ## E1 safety floor and migration
 
@@ -59,6 +59,6 @@ Dependency direction: app composition -> server adapters and feature entrypoints
 
 ## Freeze and acceptance
 
-Before defense: resolve exact installed Next/React lock graph and framework behavior; current route/build/access inventory incl. terminal pairing; pin/config and origin specimen; session provider identity/recovery negative; concrete deployment binding and ownership map; exact public vs private cache policy and health contract. Reconcile prior selected canonical client contracts and concurrent API/infra/doc changes. Record meaningful alternatives and a formal defense of only E1; independent SHA-bound review and owner ratification before promotion or packets.
+Before defense: installed Next/React metadata resolved in [RUNTIME](RUNTIME.md); run bounded native framework specimen; current route/build/access inventory incl. terminal pairing; pin/config and origin specimen; session provider identity/recovery negative; concrete deployment binding and ownership map; exact public vs private cache policy and health contract. Reconcile prior selected canonical client contracts and concurrent API/infra/doc changes. Record meaningful alternatives and a formal defense of only E1; independent SHA-bound review and owner ratification before promotion or packets.
 
 Joint qualification (commands and deadlines to be made exact before commission): production-mode Next build without live backend/provider, isolated fixture-backed native server, authorized read with initial HTML and hydration, two principals and two staff epochs, denied/other-owner/unavailable/malformed read, logout/account switch and back navigation, cancellation and delayed body, forbidden client import and secret canary scan, safe ingress path and stream behavior, malformed/mismatched binding refusal, standalone process health and resource baseline. Qualify real compatible API + browser paths in an owned environment where authorized, not just a mock. Capture exact artifact, config profile, relevant SHAs and proof limits. No paid provider operation, no protected data writes, no general game certification. See [inventory](INVENTORY.md) for the immediate evidence gaps.
