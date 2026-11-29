@@ -7,7 +7,7 @@ import {
   resolveSafeEntryDestination,
 } from '@/src/features/session/safe-entry-destination';
 import { resolveSafeControlDestination } from '@/src/features/admin/safe-control-destination';
-import { nestFetch } from '@/src/server/nest-reader';
+import { bootstrapNestIdentity } from '@/src/server/nest-reader';
 
 function resolvePostAuthDestination(nextRaw: unknown): string {
   if (typeof nextRaw === 'string' && nextRaw.trim().startsWith('/control')) {
@@ -24,12 +24,15 @@ export default async function SignIn({
   const { error, next: nextRaw } = await searchParams;
   const next = resolvePostAuthDestination(nextRaw);
   const cookie = (await headers()).get('cookie') ?? '';
+  let signedIn = false;
   try {
-    const session = await nestFetch({ cookie }, '/api/me');
-    if (session.ok) redirect(next);
+    const { response } = await bootstrapNestIdentity(cookie, 'player');
+    signedIn = response.ok;
   } catch {
-    // Nest down: still offer sign-in; Better Auth may be reachable separately.
+    // Nest down or protocol failure: still offer sign-in; Better Auth may be reachable separately.
   }
+  // Outside the broad catch so Next redirect control-flow is never swallowed.
+  if (signedIn) redirect(next);
 
   return (
     <main>
