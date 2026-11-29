@@ -64,7 +64,7 @@ flowchart LR
 | What lock and capture behavior is proved? | [Concurrency and recovery](engine/concurrency-and-recovery.md) |
 | How do calendars name the same chronology? | [Calendars](engine/calendars-and-world-time.md) |
 | How do ticks and tags work? | [Ticks and tags](engine/ticks-and-tags.md) |
-| Who owns a committed scene checkpoint for a future fork? | [Proposed service ownership](platform/topology.md#proposed-service-ownership). The engine is the single consistency boundary. See [lifecycle and compatibility](engine/lifecycle-and-compatibility.md#forked-continuities) for the selected contract and STATUS for measured coverage. Historical fixture proof is not arbitrary active-scene or cross-Pod acceptance |
+| Who owns a committed scene checkpoint for a future fork? | [Lifecycle and compatibility](engine/lifecycle-and-compatibility.md#forked-continuities) owns fork semantics; [Data and persistence](platform/data-and-persistence.md#story-snapshot-and-chronology) owns the stored checkpoint/root pair. The engine is the single consistency boundary. [Proposed service ownership](platform/topology.md#proposed-service-ownership) is a topology proposal, not the checkpoint authority; see STATUS for measured coverage. Historical fixture proof is not arbitrary active-scene or cross-Pod acceptance |
 | Can a replay duplicate an admitted roll, a story-item transfer, or another committed effect? | [Commands, business events, and workflows](platform/execution-and-delivery.md#commands-business-events-and-workflows). No. An imaginary market is not a service |
 
 **Storyteller and intelligence**
