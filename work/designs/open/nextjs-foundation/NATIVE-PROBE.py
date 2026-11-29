@@ -33,10 +33,10 @@ require(next_cli.is_file(), 'Installed Next missing; do not install for this pro
 for pkg, pin in [('next', '16.3.5'), ('react', '19.3.0'), ('react-dom', '19.3.0')]:
     actual = json.loads((modules / pkg / 'package.json').read_text())['version']
     require(actual == pin, f'{pkg} expected {pin}, got {actual}')
-base = root / '.offscreen'
+base = root / 'work'
 require(base.resolve() == base, 'Refuse symlinked fixture parent')
-require(subprocess.run(['git', 'check-ignore', '-q', '.offscreen/next-e1-native-probe/example'], cwd=root).returncode == 0,
-        'Fixture must be in ignored .offscreen; no fallback location')
+require(subprocess.run(['git', 'check-ignore', '-q', 'work/next-e1-native-probe/example'], cwd=root).returncode == 0,
+        'Fixture must be in ignored work scratch space; no fallback location')
 if Path('/proc/meminfo').is_file():
     available = re.search(r'^MemAvailable:\s+(\d+) kB', Path('/proc/meminfo').read_text(), re.M)
     require(available and int(available.group(1)) >= 4 * 1024 * 1024,
