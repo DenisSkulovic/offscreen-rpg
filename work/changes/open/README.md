@@ -1,5 +1,7 @@
 # Open Changes | current sprint / execution horizon
 
+**Whole-wiki integration E5:** [PWR-E5-01–03](whole-wiki-integration/README.md); ratified D1–D4; proposed realization, readiness and commission pending. No queue change.
+
 **API Foundation E1:** [API-E1-01–18](api-foundation/README.md); owner-ratified at `52fafa61558bc6b85077da0c174498f07ce59ace`, DEFENDED pass 02 persisted. All 18 READY (56 tasks) at `91c269948179acb7f0932783bd9ca1c4741ff10b`, independent pass 03; DER and native proof gates as recorded. No commission, live mutation or queue change.
 
 **Developer Environment Reliability E1:** [DER-E1-01–04](developer-environment-reliability/README.md); source correction and image factory batch Proposed, independent readiness pending. Worker native qualification remains deferred; physical context isolation planner-held. No commission, live mutation or queue change.

@@ -50,4 +50,4 @@ C: benchmark recovery and final integrated integrity/retrieval reconciliation; n
 
 Strict check has 46 reported occurrences, not 46 independent defects. Full path/heading and typed-edge identities must come from source and parser outputs at realization baseline. The first capture contains graph summary, not graph JSON or issues JSON; retrieve generated artifacts for complete comparison at planning/qualification. No claim that all 49 hard errors have been individually classified. Preserve unchanged current instructions and all First Playable work.
 
-**Decision gate:** D1–D4 remain proposed pending explicit owner ratification. Recommend three cohesive outcomes and one final editorial review, no separate new-architecture committee. No code/runtime construction, qualification, spend or work selection authorized by this receipt.
+**Decision gate:** owner ratified D1–D4 and the three-outcome realization strategy on 2026-11-29; see [current Design](README.md) and [realization register](../../../changes/open/whole-wiki-integration/README.md). This historical diagnostic receipt is not a fresh proof or implementation commission.
