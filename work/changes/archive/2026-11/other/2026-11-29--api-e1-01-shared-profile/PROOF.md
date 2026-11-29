@@ -1,6 +1,6 @@
 # API-E1-01 | assigned proof boundary
 
-**Standing:** NOT RUN; no implementation or live commission.
+**Standing:** Source gate PASS: profile.ts byte-identical to original; Worker forwarder; manifests pinned; `pnpm install --frozen-lockfile --offline --ignore-scripts` passes with lockfile diff of 37 importer-only insertions and 0 deletions (storyteller-developer importer, Worker/API workspace links, API express 5.2.1 reusing existing snapshot). Build, bundle and behavior NOT RUN (owned by 08).
 
 Source gate: exact copied profile and forwarder, pinned manifests, lock importer diff; no runtime claims. 08 runs profile/client/Worker build and bundle resource checks. 18 compares actual container bundle and replay evidence.
 
