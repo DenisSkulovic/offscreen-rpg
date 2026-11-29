@@ -285,6 +285,62 @@ async function observe(
   }
 }
 
+export type StartOutcome =
+  | { readonly ok: true; readonly workflowId: string; readonly runId: string }
+  | { readonly ok: false; readonly result: ExecutionResult };
+
+/**
+ * Start exactly once with the fixed 03 start policy and an explicit (possibly
+ * proof-only malformed) argument. Never retries and never observes the result.
+ */
+export async function startRaw(
+  client: ExecClient,
+  workflowId: string,
+  arg: unknown,
+  options: ExecOptions,
+): Promise<StartOutcome> {
+  const resolved = resolveOptions(options);
+  let started: ExecHandle & { readonly firstExecutionRunId: string };
+  try {
+    started = await scoped(client, resolved.rpcMs, resolved.graceMs, 'start-deadline', () =>
+      client.workflow.start(WORKFLOW_TYPE, {
+        workflowId,
+        taskQueue: options.queue,
+        args: [arg],
+        workflowIdReusePolicy: 'REJECT_DUPLICATE',
+        workflowIdConflictPolicy: 'FAIL',
+        followRuns: false,
+        workflowExecutionTimeout: WORKFLOW_EXECUTION_TIMEOUT,
+        retry: { maximumAttempts: 1 },
+      }),
+    );
+  } catch (error) {
+    if (errorName(error) === 'WorkflowExecutionAlreadyStartedError') {
+      return { ok: false, result: result('duplicate', 'already-started', workflowId) };
+    }
+    return {
+      ok: false,
+      result: result('ambiguous-start', error instanceof Refusal ? error.code : 'start-failed', workflowId),
+    };
+  }
+  const runId = started.firstExecutionRunId;
+  if (typeof runId !== 'string' || !isRunId(runId)) {
+    return { ok: false, result: result('ambiguous-start', 'run-id-missing', workflowId) };
+  }
+  return { ok: true, workflowId, runId };
+}
+
+/** Verify and observe one explicit Run of a canonical mission. Never starts. */
+export function observeExact(
+  client: ExecClient,
+  options: ExecOptions,
+  workflowId: string,
+  runId: string,
+  expected: MissionV1,
+): Promise<ExecutionResult> {
+  return observe(new Window(client, resolveOptions(options)), client, options, workflowId, runId, expected);
+}
+
 /** Start exactly once with the caller UUID; never replaces the UUID or retries. */
 export async function submit(
   client: ExecClient,
@@ -300,33 +356,10 @@ export async function submit(
   }
   const workflowId = missionWorkflowId(mission.missionId);
   options.record?.({ receipt: 'recorded', uuid, workflowId });
-  const resolved = resolveOptions(options);
-  let started: ExecHandle & { readonly firstExecutionRunId: string };
-  try {
-    started = await scoped(client, resolved.rpcMs, resolved.graceMs, 'start-deadline', () =>
-      client.workflow.start(WORKFLOW_TYPE, {
-        workflowId,
-        taskQueue: options.queue,
-        args: [mission],
-        workflowIdReusePolicy: 'REJECT_DUPLICATE',
-        workflowIdConflictPolicy: 'FAIL',
-        followRuns: false,
-        workflowExecutionTimeout: WORKFLOW_EXECUTION_TIMEOUT,
-        retry: { maximumAttempts: 1 },
-      }),
-    );
-  } catch (error) {
-    if (errorName(error) === 'WorkflowExecutionAlreadyStartedError') {
-      return result('duplicate', 'already-started', workflowId);
-    }
-    return result('ambiguous-start', error instanceof Refusal ? error.code : 'start-failed', workflowId);
-  }
-  const runId = started.firstExecutionRunId;
-  if (typeof runId !== 'string' || !isRunId(runId)) {
-    return result('ambiguous-start', 'run-id-missing', workflowId);
-  }
-  options.record?.({ receipt: 'started', uuid, workflowId, runId });
-  return observe(new Window(client, resolved), client, options, workflowId, runId, mission);
+  const started = await startRaw(client, workflowId, mission, options);
+  if (!started.ok) return started.result;
+  options.record?.({ receipt: 'started', uuid, workflowId, runId: started.runId });
+  return observe(new Window(client, resolveOptions(options)), client, options, workflowId, started.runId, mission);
 }
 
 /** Resolve the UUID to its current exact Run, then verify and observe it. Never starts. */
