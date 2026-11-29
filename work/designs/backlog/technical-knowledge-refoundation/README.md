@@ -16,7 +16,7 @@ architecture requiring separate design.
 **Reactivate when:** the owner selects E4 and the designer
 refreshes current source and concurrent engineering state.
 
-[Existing wiki roadmap](../../archive/product-and-wiki-refoundation/README.md#later-evolutions-candidate-scopes-not-commissions).
+[Existing wiki roadmap](https://github.com/DenisSkulovic/offscreen-rpg/blob/89a7405f2576ac504b2eeb5f32d93d7bc257de69/work/designs/archive/product-and-wiki-refoundation/README.md#later-evolutions-candidate-scopes-not-commissions).
 [Product canon](../../../../docs/product/README.md).
 [Technical canon](../../../../docs/technical/README.md).
 

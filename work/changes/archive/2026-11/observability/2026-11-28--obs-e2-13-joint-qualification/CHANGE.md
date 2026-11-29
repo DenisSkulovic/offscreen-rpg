@@ -24,4 +24,4 @@ No unrelated cleanup, E1 re-certification, release mutation, paid work, external
 
 At source closure: retain actual command/result, changed paths, commit, failed/not-run evidence and durable limitations. Transfer remaining joint proof to the Design, archive this Change before joining the Design branch only if its assigned gate passed. Otherwise leave it open. Do not merge main or dispatch another uncommissioned Change.
 
-**Closure:** exact evidence and owner disposition in [Design INTEGRATION](../../../../../designs/archive/observability-infrastructure-visibility/INTEGRATION.md#obs-e2-13--joint-qualification-and-owner-acceptance-2026-11-29). Residual certification transferred to durable technical owner, not declared PASS.
+**Closure:** exact evidence and owner disposition in [Design INTEGRATION](https://github.com/DenisSkulovic/offscreen-rpg/blob/9c82c257dc98825e320a3acf6f45123fbff162d1/work/designs/archive/observability-infrastructure-visibility/INTEGRATION.md#obs-e2-13--joint-qualification-and-owner-acceptance-2026-11-29). Residual certification transferred to durable technical owner, not declared PASS.

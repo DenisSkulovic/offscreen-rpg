@@ -14,7 +14,7 @@ documentation retirements after E4.
 **Reactivate when:** relevant E4 scopes are accepted and the
 owner selects whole-wiki integration.
 
-[Existing wiki roadmap](../../archive/product-and-wiki-refoundation/README.md#later-evolutions-candidate-scopes-not-commissions).
+[Existing wiki roadmap](https://github.com/DenisSkulovic/offscreen-rpg/blob/89a7405f2576ac504b2eeb5f32d93d7bc257de69/work/designs/archive/product-and-wiki-refoundation/README.md#later-evolutions-candidate-scopes-not-commissions).
 Preserve E2 and E3 retrieval limitations and inherited
 diagnostics until deliberately reconciled.
 

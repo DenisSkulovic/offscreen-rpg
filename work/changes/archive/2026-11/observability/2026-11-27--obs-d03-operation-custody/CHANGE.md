@@ -5,7 +5,7 @@
 ## Outcome
 Cooperative observability writers share a stable lock and durable pending intent; failed, cancelled or ambiguous owned process cannot authorize later writes or clear another record.
 
-Authority: [accepted R5 contract](../../../../../../docs/technical/platform/observability-native-infrastructure.md), [design](../../../../../designs/archive/observability-developer/README.md), [programme acceptance](../../../../../designs/archive/observability-developer/ACCEPTANCE.md). [Pass 03](https://github.com/DenisSkulovic/offscreen-rpg/blob/114cc39cf4e1477ac34e24d4a26684ad9f91b8c3/work/designs/open/observability-developer/committee/pass-03.md) defended D01 only; all other staged boundaries remain unratified. Dependencies: D02 full tuple; D04 consumes strict exclusive owned record and finalization; D05 consumes foreground process primitive. Existing joint certification binds until affected revised boundary is defended and accepted. Owner's explicit release authorizes offline implementation only; no live operation, deployment, spend or main merge.
+Authority: [accepted R5 contract](../../../../../../docs/technical/platform/observability-native-infrastructure.md), [design](https://github.com/DenisSkulovic/offscreen-rpg/blob/5b8cb88596efae72c43ced9e51a59b76f2d08214/work/designs/archive/observability-developer/README.md), [programme acceptance](https://github.com/DenisSkulovic/offscreen-rpg/blob/5b8cb88596efae72c43ced9e51a59b76f2d08214/work/designs/archive/observability-developer/ACCEPTANCE.md). [Pass 03](https://github.com/DenisSkulovic/offscreen-rpg/blob/114cc39cf4e1477ac34e24d4a26684ad9f91b8c3/work/designs/open/observability-developer/committee/pass-03.md) defended D01 only; all other staged boundaries remain unratified. Dependencies: D02 full tuple; D04 consumes strict exclusive owned record and finalization; D05 consumes foreground process primitive. Existing joint certification binds until affected revised boundary is defended and accepted. Owner's explicit release authorizes offline implementation only; no live operation, deployment, spend or main merge.
 
 ## Scope and exclusions
 Own P/custody.mjs, P/forward.mjs owned primitive only, P/exec-owned.py, P/install.mjs mutation result wiring and named custody/forward/install fixtures. D05 owns actual forwarding; D10 owns fixed restoration capability and operation-specific disruption finalization. No generic upgrade engine, global process kill or reset.
@@ -29,7 +29,7 @@ Owner directed immediate release of this frozen candidate for reversible offline
 
 ## First dispatch — owner-released
 
-Batch index: [observability group](../../../../../designs/archive/observability-developer/implementation-record/README.md). Prerequisite: OBS-D02 is already on `implementation/observability-developer`. OBS-D03 is already merged there too. Do not start it again from the retired integration ref. Design-level A1–A12/V01–V12 acceptance remains pending. Do not join main. Do not start another Change.
+Batch index: [observability group](https://github.com/DenisSkulovic/offscreen-rpg/blob/5b8cb88596efae72c43ced9e51a59b76f2d08214/work/designs/archive/observability-developer/implementation-record/README.md). Prerequisite: OBS-D02 is already on `implementation/observability-developer`. OBS-D03 is already merged there too. Do not start it again from the retired integration ref. Design-level A1–A12/V01–V12 acceptance remains pending. Do not join main. Do not start another Change.
 
 ## Reconciliation ledger
 

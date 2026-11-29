@@ -1,6 +1,6 @@
 # CLI01 | Human-first Offscreen command entry point
 
-**Kind:** implementation (focused PATCH/CONTRACT). **State:** DONE at source tier (2026-11-28), archived on `implementation/human-operator-cli`. Design [E1](../../../../../designs/archive/human-operator-cli/README.md); no live authorization. **Baseline:** `main` / `f686b80d273a8f784d8121c50ac3d9017f35cdfa` (snapshot). **Goal:** one small discoverable adapter and truthful cluster inventory, with native owner workflow. No predecessors or sibling Changes. Source-only scope; owner live walkthrough remains separate. One coordinated assignment, no subagent swarm or companion files.
+**Kind:** implementation (focused PATCH/CONTRACT). **State:** DONE at source tier (2026-11-28), archived on `implementation/human-operator-cli`. Design [E1](https://github.com/DenisSkulovic/offscreen-rpg/blob/3f3363a8abc6d51802b2b30e460ceb73bc327193/work/designs/archive/human-operator-cli/README.md); no live authorization. **Baseline:** `main` / `f686b80d273a8f784d8121c50ac3d9017f35cdfa` (snapshot). **Goal:** one small discoverable adapter and truthful cluster inventory, with native owner workflow. No predecessors or sibling Changes. Source-only scope; owner live walkthrough remains separate. One coordinated assignment, no subagent swarm or companion files.
 
 ## Integration and authority
 

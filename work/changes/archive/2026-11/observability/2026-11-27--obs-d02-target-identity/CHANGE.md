@@ -5,7 +5,7 @@
 ## Outcome
 Every admitted observability operation binds to the verified local Kind target and actual created namespace UID; mismatch or uncertain read cannot authorize the next write.
 
-Authority: [accepted R5 contract](../../../../../../docs/technical/platform/observability-native-infrastructure.md), [design](../../../../../designs/archive/observability-developer/README.md), [programme acceptance](../../../../../designs/archive/observability-developer/ACCEPTANCE.md). [Pass 03](https://github.com/DenisSkulovic/offscreen-rpg/blob/114cc39cf4e1477ac34e24d4a26684ad9f91b8c3/work/designs/open/observability-developer/committee/pass-03.md) defended D01 only; all other staged boundaries remain unratified. Dependencies: D01 exact descriptor/path receipt; D03 consumes frozen tuple. Existing public callers must remain safe until D04 migration. Existing joint certification binds until affected revised boundary is defended and accepted. Owner's explicit release authorizes offline implementation only; no live operation, deployment, spend or main merge.
+Authority: [accepted R5 contract](../../../../../../docs/technical/platform/observability-native-infrastructure.md), [design](https://github.com/DenisSkulovic/offscreen-rpg/blob/5b8cb88596efae72c43ced9e51a59b76f2d08214/work/designs/archive/observability-developer/README.md), [programme acceptance](https://github.com/DenisSkulovic/offscreen-rpg/blob/5b8cb88596efae72c43ced9e51a59b76f2d08214/work/designs/archive/observability-developer/ACCEPTANCE.md). [Pass 03](https://github.com/DenisSkulovic/offscreen-rpg/blob/114cc39cf4e1477ac34e24d4a26684ad9f91b8c3/work/designs/open/observability-developer/committee/pass-03.md) defended D01 only; all other staged boundaries remain unratified. Dependencies: D01 exact descriptor/path receipt; D03 consumes frozen tuple. Existing public callers must remain safe until D04 migration. Existing joint certification binds until affected revised boundary is defended and accepted. Owner's explicit release authorizes offline implementation only; no live operation, deployment, spend or main merge.
 
 ## Scope and exclusions
 Own P/identity.mjs, scoped read defaults in P/artifacts.mjs and P/install.mjs, corresponding identity/install/readiness/diagnostic-worker fixtures and V/tests/proof.test.mjs identity fields. Common target guard read-only; no global command redesign, new policy, release mutation or upgrade.
@@ -29,7 +29,7 @@ Owner directed immediate release of this frozen candidate for reversible offline
 
 ## First dispatch — owner-released
 
-Batch index: [observability group](../../../../../designs/archive/observability-developer/implementation-record/README.md). Prerequisite: OBS-D01 is already on `implementation/observability-developer`. OBS-D02 is already merged there too. Do not start it again from the retired integration ref. Design-level A1–A12/V01–V12 acceptance remains pending. Do not join main. Do not start another Change.
+Batch index: [observability group](https://github.com/DenisSkulovic/offscreen-rpg/blob/5b8cb88596efae72c43ced9e51a59b76f2d08214/work/designs/archive/observability-developer/implementation-record/README.md). Prerequisite: OBS-D01 is already on `implementation/observability-developer`. OBS-D02 is already merged there too. Do not start it again from the retired integration ref. Design-level A1–A12/V01–V12 acceptance remains pending. Do not join main. Do not start another Change.
 
 ## Reconciliation ledger
 

@@ -48,7 +48,7 @@ flowchart LR
     Scene --> UI[Browser GET renders committed truth]
 ```
 
-**This diagram explains the selected full-turn target, not demonstrated Kubernetes behavior.** Use [STATUS](../STATUS.md) and the governing technical contracts for current coverage. The [19 November distributed-turn audit](../work/designs/archive/distributed-turn-poc/POC-READINESS-AUDIT-2026-11-19.md) is superseded historical evidence, not the current implementation plan.
+**This diagram explains the selected full-turn target, not demonstrated Kubernetes behavior.** Use [STATUS](../STATUS.md) and the governing technical contracts for current coverage. The [19 November distributed-turn audit](https://github.com/DenisSkulovic/offscreen-rpg/blob/76e28a45dbddbbc551c7a3efb35691e7ba23c379/work/designs/archive/distributed-turn-poc/POC-READINESS-AUDIT-2026-11-19.md) is superseded historical evidence, not the current implementation plan.
 
 Start here, then open the owner. Two steps should be enough for a scoped question.
 
