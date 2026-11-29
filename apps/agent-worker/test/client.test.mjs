@@ -283,3 +283,99 @@ test('CLI get needs no stdin; reconcile reads it; cleanup failure is nonzero; ha
   assert.equal(await runCli(hung.deps), 1);
   assert.deepEqual(JSON.parse(hung.out[0]), { classification: 'observation-timeout', code: 'process-deadline' });
 });
+
+// ---- API-E1-03 T03: shared-primitive behavior locked through the legacy CLI client ----
+
+test('P03 exact negatives per field: wrong type, queue, workflow, run, request, no normalized input', async () => {
+  const withMission = (m) => ({ history: () => ({ events: [startedEvent({ input: { payloads: [defaultPayloadConverter.toPayload(m)] } })] }) });
+  const cases = [
+    ['mismatch-describe', { describe: () => okDescription({ type: 'other' }) }],
+    ['mismatch-describe', { describe: () => okDescription({ taskQueue: 'default' }) }],
+    ['mismatch-describe', { describe: () => okDescription({ workflowId: 'agent-core-e1-other' }) }],
+    ['mismatch-describe', { describe: () => okDescription({ runId: OTHER_RUN }) }],
+    ['mismatch-type', { history: () => ({ events: [startedEvent({ workflowType: undefined })] }) }],
+    ['history-malformed', { history: () => ({ events: [{ eventType: 1 }] }) }],
+    ['history-malformed', { history: () => ({ events: [{ eventType: 2, workflowExecutionStartedEventAttributes: startedEvent().workflowExecutionStartedEventAttributes }] }) }],
+    ['mismatch-payload', { history: () => ({ events: [startedEvent({ input: { payloads: [{ metadata: { encoding: Buffer.from('binary/unknown') }, data: Buffer.from('x') }] } })] }) }],
+    ['mismatch-payload', { history: () => ({ events: [startedEvent({ input: undefined })] }) }],
+    ['mismatch-profile', withMission({ ...mission(), definitionId: 'other' })],
+    ['mismatch-identity', withMission(mission('hello', OTHER_RUN))],
+    ['mismatch-request', withMission(mission(' hello'))],
+    ['mismatch-request', withMission(mission('hello '))],
+  ];
+  for (const [code, variant] of cases) {
+    const { client, log } = fake(variant);
+    const r = await submit(client, UUID, 'hello', opts());
+    assert.equal(r.classification, 'mismatch', code);
+    assert.equal(r.code, code);
+    assert.equal(r.outcome, undefined);
+    assert.equal(log.starts.length, 1, 'no alternate start');
+  }
+  // reconcile with an input that differs only by whitespace is not normalized to match
+  const rc = fake({ history: () => ({ events: [startedEvent()] }) });
+  assert.equal((await reconcile(rc.client, UUID, 'hello ', opts())).code, 'mismatch-request');
+  assert.equal(rc.log.starts.length, 0);
+});
+
+test('P03 non-canonical Run IDs are refused and never resolved or started', async () => {
+  for (const bad of [RUN.toUpperCase(), RUN.slice(0, 35), 'short', '']) {
+    const { client, log } = fake();
+    const r = await get(client, UUID, bad, opts());
+    assert.deepEqual(r, { classification: 'refused', code: 'request-invalid' });
+    assert.equal(log.handles.length, 0);
+    assert.equal(log.starts.length, 0);
+  }
+  for (const bad of [RUN.toUpperCase(), 'short', undefined, 5]) {
+    const { client, log } = fake({ describe: () => okDescription({ runId: bad }) });
+    const r = await reconcile(client, UUID, 'hello', opts());
+    assert.deepEqual(r, { classification: 'mismatch', code: 'run-id-invalid', workflowId: WF });
+    assert.equal(log.starts.length, 0);
+  }
+});
+
+test('P03 lost acknowledgement: missing or non-canonical first Run ID is ambiguous-start, never observed or restarted', async () => {
+  for (const ack of [undefined, null, '', 'short', RUN.toUpperCase(), 7]) {
+    const { client, log } = fake({ start: async () => ({ firstExecutionRunId: ack }) });
+    const r = await submit(client, UUID, 'hello', opts());
+    assert.deepEqual(r, { classification: 'ambiguous-start', code: 'run-id-missing', workflowId: WF });
+    assert.equal(log.starts.length, 1);
+    assert.equal(log.handles.length, 0);
+  }
+});
+
+test('P03 duplicate shape is exact and only the exact error name is a duplicate', async () => {
+  const dup = fake({ start: () => Promise.reject(Object.assign(new Error('x'), { name: 'WorkflowExecutionAlreadyStartedError' })) });
+  assert.deepEqual(await submit(dup.client, UUID, 'hello', opts()), { classification: 'duplicate', code: 'already-started', workflowId: WF });
+  assert.equal(dup.log.starts.length, 1);
+  assert.equal(dup.log.handles.length, 0);
+  for (const name of ['WorkflowNotFoundError', 'Error', 'WorkflowExecutionAlreadyStarted']) {
+    const f = fake({ start: () => Promise.reject(Object.assign(new Error('x'), { name })) });
+    assert.deepEqual(await submit(f.client, UUID, 'hello', opts()), { classification: 'ambiguous-start', code: 'start-failed', workflowId: WF });
+  }
+});
+
+test('P03 startRaw passes a malformed raw argument through unchanged with exact start options', async () => {
+  const { startRaw } = await import('../dist/client/execution.js');
+  const malformed = { ...mission(), maxSteps: 99, input: 7, extra: true };
+  const { client, log } = fake();
+  const out = await startRaw(client, WF, malformed, opts());
+  assert.deepEqual(out, { ok: true, workflowId: WF, runId: RUN });
+  assert.equal(log.starts.length, 1);
+  assert.equal(log.starts[0].type, 'storytellerDeveloperMissionV1');
+  assert.equal(log.starts[0].options.args.length, 1);
+  assert.equal(log.starts[0].options.args[0], malformed);
+  assert.deepEqual(log.starts[0].options, {
+    workflowId: WF, taskQueue: TASK_QUEUE, args: [malformed], workflowIdReusePolicy: 'REJECT_DUPLICATE',
+    workflowIdConflictPolicy: 'FAIL', followRuns: false, workflowExecutionTimeout: '120s', retry: { maximumAttempts: 1 },
+  });
+  assert.equal(log.handles.length, 0);
+});
+
+test('P03 legacy re-exports and Refusal identity are the shared ones', async () => {
+  const exec = await import('../dist/client/execution.js');
+  const shared = await import('@offscreen/storyteller-developer/client');
+  assert.equal(exec.WORKFLOW_TYPE, shared.WORKFLOW_TYPE);
+  assert.equal(exec.WORKFLOW_EXECUTION_TIMEOUT, shared.WORKFLOW_EXECUTION_TIMEOUT);
+  assert.equal(exec.isRunId, shared.isRunId);
+  assert.equal(Refusal, shared.Refusal);
+});
