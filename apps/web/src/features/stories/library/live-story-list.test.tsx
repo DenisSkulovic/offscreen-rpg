@@ -1,34 +1,62 @@
-import { http, HttpResponse, delay } from 'msw';
-import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { createBrowserQueryClient } from '@/src/shared/api/query-client';
 import { queryKeys } from '@/src/shared/api/query-keys';
 import { fixtureIds } from '@/src/test/story-fixtures';
+import { OwnerFenceContext } from '@/src/shared/api/web-owner';
+import {
+  makeBoundOwner,
+  makeFetchStub,
+  markedResponse,
+} from '@/src/test/web-owner-fixture';
 import { LiveStoryList } from './live-story-list';
 
 const viewerId = 'viewer-list';
 const olderId = '22222222-2222-4222-8222-222222222222';
-const server = setupServer();
-
-beforeAll(() => {
-  server.listen({ onUnhandledRequest: 'error' });
-});
+type Owner = ReturnType<typeof makeBoundOwner>;
+type ListReply = { status?: number; body: unknown };
 
 afterEach(() => {
-  server.resetHandlers();
+  vi.unstubAllGlobals();
 });
 
-afterAll(() => {
-  server.close();
-});
+function withOwner(owner: Owner, viewer: string) {
+  return (
+    <OwnerFenceContext.Provider value={owner.fence}>
+      <QueryClientProvider client={owner.queryClient}>
+        <LiveStoryList viewerId={viewer} />
+      </QueryClientProvider>
+    </OwnerFenceContext.Provider>
+  );
+}
 
-function renderList() {
-  const queryClient = createBrowserQueryClient();
+/** Guarded GET /stories: asserts the v1 path and owner header before answering. */
+function installList(
+  owner: Owner,
+  respond: (before: string | null) => ListReply | Promise<ListReply>,
+) {
+  const f = makeFetchStub(async (call) => {
+    expect(call.ownerHeader).toBe(owner.capture.ref.tag);
+    const url = new URL(call.url, 'http://localhost');
+    expect(url.pathname).toBe('/api/web/v1/stories');
+    return markedResponse(
+      owner.capture.ref.tag,
+      await respond(url.searchParams.get('before')),
+    );
+  });
+  vi.stubGlobal('fetch', f.stub);
+  return f;
+}
+
+function renderList(
+  respond?: (before: string | null) => ListReply | Promise<ListReply>,
+) {
+  const owner = makeBoundOwner();
+  if (respond) installList(owner, respond);
+  const queryClient = owner.queryClient;
   queryClient.setQueryData(queryKeys.storiesList(viewerId), {
     pages: [
       {
@@ -45,23 +73,18 @@ function renderList() {
     ],
     pageParams: [null],
   });
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <LiveStoryList viewerId={viewerId} />
-    </QueryClientProvider>,
-  );
+  return render(withOwner(owner, viewerId));
 }
 
 describe('LiveStoryList useInfiniteQuery', () => {
   it('appends the next page once and shows end-of-list', async () => {
     const user = userEvent.setup();
     let pages = 0;
-    server.use(
-      http.get('/api/stories', ({ request }) => {
-        pages += 1;
-        const before = new URL(request.url).searchParams.get('before');
-        expect(before).toBe(olderId);
-        return HttpResponse.json({
+    renderList((before) => {
+      pages += 1;
+      expect(before).toBe(olderId);
+      return {
+        body: {
           items: [
             {
               id: olderId,
@@ -77,11 +100,9 @@ describe('LiveStoryList useInfiniteQuery', () => {
             },
           ],
           nextBefore: null,
-        });
-      }),
-    );
-
-    renderList();
+        },
+      };
+    });
     expect(
       screen.getByRole('heading', { name: 'Newest live' }),
     ).toBeInTheDocument();
@@ -111,18 +132,10 @@ describe('LiveStoryList useInfiniteQuery', () => {
   });
 
   it('does not claim empty stories when the list request failed', async () => {
-    const queryClient = createBrowserQueryClient();
-    queryClient.setDefaultOptions({ queries: { retry: false } });
-    server.use(
-      http.get('/api/stories', () =>
-        HttpResponse.json({ message: 'down' }, { status: 503 }),
-      ),
-    );
-    render(
-      <QueryClientProvider client={queryClient}>
-        <LiveStoryList viewerId={viewerId} />
-      </QueryClientProvider>,
-    );
+    const owner = makeBoundOwner();
+    owner.queryClient.setDefaultOptions({ queries: { retry: false } });
+    installList(owner, () => ({ status: 500, body: { message: 'down' } }));
+    render(withOwner(owner, viewerId));
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent(
         /Stories could not be loaded/i,
@@ -138,7 +151,8 @@ describe('LiveStoryList useInfiniteQuery', () => {
   });
 
   it('keeps one viewer cache out of another viewer list', () => {
-    const harbor = createBrowserQueryClient();
+    const harborOwner = makeBoundOwner();
+    const harbor = harborOwner.queryClient;
     harbor.setQueryData(queryKeys.storiesList('viewer-harbor'), {
       pages: [
         {
@@ -155,7 +169,8 @@ describe('LiveStoryList useInfiniteQuery', () => {
       ],
       pageParams: [null],
     });
-    const marsh = createBrowserQueryClient();
+    const marshOwner = makeBoundOwner();
+    const marsh = marshOwner.queryClient;
     marsh.setQueryData(queryKeys.storiesList('viewer-marsh'), {
       pages: [
         {
@@ -172,16 +187,8 @@ describe('LiveStoryList useInfiniteQuery', () => {
       ],
       pageParams: [null],
     });
-    const first = render(
-      <QueryClientProvider client={harbor}>
-        <LiveStoryList viewerId="viewer-harbor" />
-      </QueryClientProvider>,
-    );
-    const second = render(
-      <QueryClientProvider client={marsh}>
-        <LiveStoryList viewerId="viewer-marsh" />
-      </QueryClientProvider>,
-    );
+    const first = render(withOwner(harborOwner, 'viewer-harbor'));
+    const second = render(withOwner(marshOwner, 'viewer-marsh'));
     expect(
       within(first.container).getByRole('heading', { name: 'Harbor only' }),
     ).toBeInTheDocument();
@@ -207,7 +214,8 @@ describe('LiveStoryList useInfiniteQuery', () => {
     expect(titleRule?.[0]).not.toMatch(/white-space:\s*nowrap/);
     expect(css).not.toMatch(/^(?:button|main|body|a|p)\s*\{/m);
     expect(css).not.toMatch(/\.story-demo|\.chamber\b/);
-    const queryClient = createBrowserQueryClient();
+    const owner = makeBoundOwner();
+    const queryClient = owner.queryClient;
     const title = `霧の港 — ${'とても長い名前'.repeat(12)}`;
     queryClient.setQueryData(queryKeys.storiesList(viewerId), {
       pages: [
@@ -225,11 +233,7 @@ describe('LiveStoryList useInfiniteQuery', () => {
       ],
       pageParams: [null],
     });
-    render(
-      <QueryClientProvider client={queryClient}>
-        <LiveStoryList viewerId={viewerId} />
-      </QueryClientProvider>,
-    );
+    render(withOwner(owner, viewerId));
     expect(screen.getByRole('heading', { name: title })).toHaveClass(
       'stories-library__story-title',
     );
@@ -242,13 +246,12 @@ describe('LiveStoryList useInfiniteQuery', () => {
   it('ignores a rapid second fetchNextPage while the first is in flight (negative)', async () => {
     const user = userEvent.setup();
     let pages = 0;
-    server.use(
-      http.get('/api/stories', async ({ request }) => {
-        pages += 1;
-        await delay(80);
-        const before = new URL(request.url).searchParams.get('before');
-        expect(before).toBe(olderId);
-        return HttpResponse.json({
+    renderList(async (before) => {
+      pages += 1;
+      await new Promise((r) => setTimeout(r, 80));
+      expect(before).toBe(olderId);
+      return {
+        body: {
           items: [
             {
               id: olderId,
@@ -258,11 +261,9 @@ describe('LiveStoryList useInfiniteQuery', () => {
             },
           ],
           nextBefore: null,
-        });
-      }),
-    );
-
-    renderList();
+        },
+      };
+    });
     const button = screen.getByRole('button', { name: 'Older stories' });
     await user.click(button);
     await user.click(button);

@@ -9,6 +9,7 @@ import type { Draft } from '@offscreen/story-interface/drafts';
 import type { MechanicalContentSummary } from '@offscreen/story-interface/openings';
 import { SessionRefresh } from '@/src/features/session/session-refresh';
 import { draftQueryOptions, readDraft } from '@/src/shared/api/draft-query';
+import { useWebOwner } from '@/src/shared/api/web-owner';
 import { queryKeys } from '@/src/shared/api/query-keys';
 import {
   contentFromDraft,
@@ -44,9 +45,14 @@ export function DraftEditor({
   preparedStarts: MechanicalContentSummary[];
 }) {
   const queryClient = useQueryClient();
+  const owner = useWebOwner();
+  const capture = useMemo(
+    () => owner.fence.capture(),
+    [owner.fence, owner.activation],
+  );
   const [draftKnown, setDraftKnown] = useState(initial != null);
   const { data: saved = initial } = useQuery({
-    ...draftQueryOptions(viewerId, id),
+    ...draftQueryOptions(capture, viewerId, id),
     enabled: draftKnown,
     ...(initial ? { initialData: initial } : {}),
   });
@@ -175,7 +181,7 @@ export function DraftEditor({
     if (!window.confirm('Discard these choices and load the saved setup?'))
       return;
     try {
-      const latest = await readDraft(id);
+      const latest = await readDraft(capture, id);
       queryClient.setQueryData(queryKeys.draft(viewerId, id), latest);
       setDraftKnown(true);
       reset(contentFromDraft(latest));

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { Draft } from '@offscreen/story-interface/drafts';
 import type { OpeningPreview } from '@offscreen/story-interface/openings';
@@ -9,6 +9,7 @@ import { SessionRefresh } from '@/src/features/session/session-refresh';
 import { Action } from '@/src/shared/ui/action';
 import { SystemNotice } from '@/src/shared/ui/system-notice';
 import { paceOptions } from '@/src/features/play/model/pace-options';
+import { useWebOwner } from '@/src/shared/api/web-owner';
 import { openingQueryOptions } from '@/src/shared/api/opening-query';
 import { useOpeningGenerate } from './use-opening-generate';
 import { useStartStory } from './use-start-story';
@@ -26,8 +27,13 @@ export function OpeningPreviewPanel({
   initial: OpeningPreview | null;
   mechanicalContent: MechanicalContentSummary[];
 }) {
+  const owner = useWebOwner();
+  const capture = useMemo(
+    () => owner.fence.capture(),
+    [owner.fence, owner.activation],
+  );
   const openingQuery = useQuery({
-    ...openingQueryOptions(viewerId, draft.id),
+    ...openingQueryOptions(capture, viewerId, draft.id),
     initialData: initial,
   });
   const generate = useOpeningGenerate(viewerId, draft.id);
