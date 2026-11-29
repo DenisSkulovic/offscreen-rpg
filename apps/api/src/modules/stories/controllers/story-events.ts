@@ -14,6 +14,9 @@ import type { Request } from 'express';
 import type { Observable } from 'rxjs';
 import { StoryError } from '@offscreen/story-engine/stories';
 import { StoryPlayerIdentity } from '../story-player-identity.js';
+import { IdentityService } from '../../auth/identity.js';
+import { getWebV1Context } from '../../auth/web-v1-context.js';
+import { webOwnerTagsEqual } from '../../auth/web-owner-tag.js';
 import type { StorySeam } from '../game-authority-client.js';
 import type { StoryUpdateHub } from '../story-update-hub.js';
 import {
@@ -32,6 +35,9 @@ export class StoriesEventsController {
     private readonly updates: StoryUpdateHub | null,
     @Inject(STORY_SEAM)
     private readonly seam: StorySeam,
+    @Optional()
+    @Inject(IdentityService)
+    private readonly identity?: IdentityService,
   ) {}
 
   /**
@@ -48,7 +54,12 @@ export class StoriesEventsController {
     if (!this.updates) {
       throw new ServiceUnavailableException('Story updates unavailable');
     }
+    // Initial guard (admits and, for v1, writes the owner header) before the seam.
     const user = await this.playerIdentity.requireStoryPlayer(request.headers);
+    // Captured before the response starts; periodic rechecks never write headers.
+    const headers = request.headers;
+    const v1 = getWebV1Context(headers);
+    const expectedTag = v1?.admittedTag();
     try {
       await this.seam.read({ ownerId: user.id, storyId: id });
     } catch (error) {
@@ -63,7 +74,21 @@ export class StoriesEventsController {
         storyId: id,
         stillAuthorized: async () => {
           try {
-            await this.playerIdentity.requireStoryPlayer(request.headers);
+            if (v1) {
+              if (!expectedTag || !this.identity || headers.authorization) {
+                return false;
+              }
+              // Fresh actual native proof; compares tag and original owner.
+              const proof = await this.identity.resolvePlayerProof(headers, true);
+              if (
+                proof.user.id !== user.id ||
+                !webOwnerTagsEqual(expectedTag, proof.ownerTag)
+              ) {
+                return false;
+              }
+            } else {
+              await this.playerIdentity.requireStoryPlayer(headers);
+            }
             await this.seam.read({ ownerId: user.id, storyId: id });
             return true;
           } catch {
