@@ -4,18 +4,11 @@
  * error text, SDK metadata, payloads and environment values never pass.
  */
 import { randomUUID } from 'node:crypto';
+import { Refusal } from '@offscreen/storyteller-developer/client';
 import type { Logger } from '@temporalio/common';
 import type { SyntheticObserver } from './models/synthetic.js';
 
-/** Safe classified refusal. The message is the static code and nothing else. */
-export class Refusal extends Error {
-  readonly code: string;
-  constructor(code: string) {
-    super(code);
-    this.name = 'Refusal';
-    this.code = code;
-  }
-}
+export { Refusal };
 
 export const EVENTS: ReadonlySet<string> = new Set([
   'startup',
