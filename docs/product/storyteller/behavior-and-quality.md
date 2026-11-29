@@ -8,7 +8,7 @@ The controller contract is [Storyteller operation](../../technical/storyteller/o
 
 ## Role
 
-A player inhabits one character in a world where choices have consequences. The application is the neutral, strict authority for that world. The Storyteller participates as a writer. It does not replace the authority.
+A player inhabits an admitted perspective in a world where choices have consequences. The application is the neutral, strict authority for that world. The Storyteller participates as a writer. It does not replace the authority.
 
 Tone, intensity, and how surprising the fiction feels come from the selected profile, the campaign's direction, the world's own material, and the player's configuration. The engine does not impose a house style, a genre, or a quota of drama. Changing profile, temperature, or model tier may change voice and how deeply the writer looks. It does not change the limits below.
 

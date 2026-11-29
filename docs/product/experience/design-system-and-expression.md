@@ -1,10 +1,10 @@
 # Player visual system and expressive worlds
 
-**State:** SELECTED **architectural product requirements** for the next design-system implementation program, 2026-11-17. They state an intended aesthetic, vocabulary and quality bar, not evidence that any component has rolled out. No final palette, art direction, typography, book cover, illustration style or button design is accepted. These requirements elaborate [Living Book POC](living-book-poc.md) and [Presentation](presentation.md), not a new gameplay mechanism. The studies and unselected aesthetics remain in [Phase 3](https://github.com/DenisSkulovic/offscreen-rpg/blob/7694d4124e6227e7b6b5092ada4067a63df4b4fb/work/designs/open/player-experience-refoundation/phase-3/README.md).
+**State:** SELECTED **architectural product requirements** for the next design-system implementation program, 2026-11-17. They state an intended aesthetic, vocabulary and quality bar, not evidence that any component has rolled out. No final palette, art direction, typography, book cover, illustration style or button design is accepted. These requirements preserve the bounded historical [Living Book POC](living-book-poc.md) and [Presentation](presentation.md) contracts. Owner-ratified E3 X1 supersedes the permanent literal-book mandate without changing gameplay or technical POC requirements. The studies and unselected aesthetics remain in [Phase 3](https://github.com/DenisSkulovic/offscreen-rpg/blob/7694d4124e6227e7b6b5092ada4067a63df4b4fb/work/designs/open/player-experience-refoundation/phase-3/README.md).
 
 ## The product experience we are building
 
-Offscreen RPG is a **reader's stable book surrounded by the fictional world**. A cave, bus, spacecraft and microscopic consciousness have the same recognizable reading object and reliable controls. The scene can change the visual field **around** the book and cast measured lighting across it, but it must not replace it with four genre-specific UI designs. The story remains source text, not a chat UI disguised as a book.
+Offscreen RPG uses a **stable semantic interaction grammar with adaptable fictional expression**. A cave, bus, spacecraft and microscopic consciousness retain recognizable reader roles, source identity, reliable controls and accessible navigation. Composition may express the fiction without arbitrary genre-specific controls or model-authored layout. The recognizable book remains the selected first POC composition, not a permanent product requirement. Final composition remains unselected. The story remains source text, not a disguised chat interface.
 
 **Foundation must be designed once:** surface roles, readable typography, spacing, focus, disabled/pending/uncertain controls, panels, menus, notifications, motion and no-art fallbacks share a deliberate identity across Welcome, Stories, Create, Now and Journal. An isolated clever component that contradicts the rest of the platform is a design failure.
 
@@ -12,7 +12,7 @@ Offscreen RPG is a **reader's stable book surrounded by the fictional world**. A
 
 ## Visual hierarchy and ownership
 
-1. **Reader/Platform:** consistent book object, familiar controls, legible text, navigation, system statuses and stable interaction semantics; user needs to recognize it across worlds.
+1. **Reader/Platform:** consistent semantic reader roles, familiar controls, legible text, navigation, system statuses and stable interaction semantics; user needs to recognize it across worlds.
 2. **Story identity:** optional persistent art signature, tied to a particular published life rather than a genre label. It must not fluctuate randomly every turn.
 3. **Scene field:** optional environment light/background/image/motion tied to *this exact* published situation. A quiet scene may have no effects.
 4. **Passage/choice accents:** optional, sparse semantic emphasis attached to exact source spans/offers when a future supported format exists.
@@ -26,7 +26,7 @@ Each row is a semantic job to design, not a shipped component. A component exist
 
 | Need | User-facing job | Explicit constraint |
 | --- | --- | --- |
-| **Book surface** | Read a continuing life in one stable visual place | Fluid height; no forced spread, clipping or physical page number authority |
+| **Reader surface** | Read a continuing life in one stable visual place | Fluid height; no forced spread, clipping or physical page number authority |
 | **Narrative flow** | Read exact published title and prose, later safe optional semantic marks | No generated HTML; source order and screen reader order agree |
 | **Decision group / intention** | Understand all current choices and choose safely | Every current option reachable; explore vs commit and blocked/status semantics remain distinct |
 | **Contents / return navigation** | Reach Now, Journal and Stories without permanent toolbars | On-demand, discoverable, keyboard reachable and clear focus return |
@@ -37,7 +37,7 @@ Each row is a semantic job to design, not a shipped component. A component exist
 
 ## Actual design quality bar
 
-A design-system implementation is not done when CSS variables merely exist. It must be demonstrated through **the same source content** in at least Greywater/ordinary, dark cave, spacecraft, nonhuman abstract, quiet no-art and malformed-direction fixtures, with the same book identity, choices and responsive behavior.
+A design-system implementation is not done when CSS variables merely exist. It must be demonstrated through **the same source content** in at least Greywater/ordinary, dark cave, spacecraft, nonhuman abstract, quiet no-art and malformed-direction fixtures, with the same source identity, choices, semantic roles and responsive behavior. The first Living Book POC retains its own book-specific geometry and acceptance constraints.
 
 For each component: document usage, states (idle/hover/focus/selected/disabled/pending/error as applicable), spacing/typography, surface/ink, reduced-motion/forced-colors fallback, mobile/zoom behavior, ownership and a Storybook specimen. No automatic "AI style": a dramatic scene should not force huge headers, glowing borders or a HUD. A small number of intentional expressive details are better than every element competing for attention.
 
