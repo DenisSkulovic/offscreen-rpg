@@ -56,6 +56,20 @@ Only the Agent Core E1 activation and the separate Durable Execution E1 target a
 | foundation | object-storage | Candidate | Storage adapter and integrity/error contract | Library semantics |
 | foundation | persistence / db | Candidate family | Connection/migration infrastructure; domain schema ownership remains open | Domain business decisions |
 
+## API-driven renewal hypotheses (2026-11-29)
+
+Source investigation at `de6417da7a035f06bd18c9da35e368b1e84567a1`. These are unratified architectural directions, not new workspace identities, implementation assignments or defects proven by runtime. The current owners remain authoritative; revisit at the named consumer/renewal trigger.
+
+| Existing owner / candidate | Discovery and trigger |
+| --- | --- |
+| identity-interface, identity-persistence / platform identity-access | API-local Better Auth composition and terminal-token persistence suggest a server-side identity/access owner for principal, credential type, session/token lifecycle and bounded credential validation; domain ownership and staff grants remain separate. High priority before browser-authenticated developer or new player endpoints. Preserve OAuth library custody and generated schema. |
+| story-engine, game-authority-protocol / story authority | Distributed StorySeam routes only a subset while API still composes local story operations. Map a single command owner and typed query/command ports before migrating gameplay routes; retain existing receipts, commit/publication fences and privacy 404. No generic service-per-package rule. |
+| platform temporal-runtime / native client custody | The Worker host owns native Worker and Client connections; API admission needs a client-only path and exact namespace/Workflow/Run identity. Inspect the existing developer client before deciding whether to extract shared custody. High priority for first API synthetic mission; do not introduce a second orchestration engine or bypass domain SQL/outbox on real effects. |
+| cache / notifications | API-local PostgreSQL LISTEN fanout is a viable invalidation candidate, with per-pod stream limits and reconnect. Consider reusable bounded delivery primitives only when a second consumer justifies them; domain projection versions and durable GET state stay authoritative. Revisit when multi-replica SSE is selected. |
+| db / identity persistence | Shared raw Drizzle access and managed connection admission coexist. Before real authenticated load, inventory raw versus managed paths, dedicated LISTEN sessions, pool budgets and deadline/queue behavior per process. Reuse DB Foundation rather than creating API-local pools. |
+| library, documents, object-storage | Separate authorized Library read/export requests from storage transport, revision ownership and long-running export execution. Small reads/downloads need no Workflow; large, retryable export production may. Revisit before new Library endpoints; never expose storage keys as authorization. |
+| observability / runtime-logging | API composition should emit bounded request/dependency/stream and admission telemetry without credentials, prompt/result bodies or arbitrary high-cardinality labels. Revisit at E1 process qualification; reuse accepted observability foundations. |
+
 ## Known limitations and next triggers
 
 Mixed flat/grouped discovery must work in pnpm/Turbo, image closure, dev sync and repository source/knowledge checks. See [repo tooling findings](../scripts/repo-tools/README.md); proof remains NOT RUN until maintained E1 qualification. Existing fixed database and domain paths are intentionally preserved. Future package moves require source-grounded compatibility and ownership audit. No speculative split, global rename or second active workspace for an existing identity. Preserve [existing execution](../docs/technical/platform/execution-and-delivery.md), [canonical documents](../docs/technical/storyteller/canonical-documents-and-packages.md), and [spending](../docs/technical/platform/spending-and-entitlements.md) authority.
