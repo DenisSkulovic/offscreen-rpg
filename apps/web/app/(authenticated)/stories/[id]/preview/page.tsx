@@ -12,7 +12,9 @@ import {
 } from '@/src/features/session/safe-entry-destination';
 import { requireViewer } from '@/src/server/viewer';
 import { nestFetch, parseNestJson } from '@/src/server/nest-reader';
+import { seedAuthorizedQuery } from '@/src/server/seed-authorized-query';
 import { NestTransientError } from '@/src/server/nest-errors';
+import { OwnerPageBoundary } from '@/src/features/session/owner-page-boundary';
 import { OpeningPreviewPanel } from '@/src/features/stories/opening/opening-preview';
 import { classifyNestStatus } from '@/src/shared/api/classify-nest-status';
 import { createServerQueryClient } from '@/src/shared/api/query-client';
@@ -59,18 +61,21 @@ export default async function Preview({
     await parseNestJson(catalogueResponse, mechanicalContentCatalogueSchema)
   ).entries;
   const queryClient = createServerQueryClient();
-  await queryClient.prefetchQuery({
-    ...openingQueryOptions(viewer.user.id, parsed.data),
-    queryFn: async () => preview,
-  });
+  seedAuthorizedQuery(
+    queryClient,
+    openingQueryOptions(viewer.user.id, parsed.data),
+    preview,
+  );
   return (
-    <HydrationBoundary state={dehydrate(queryClient)}>
-      <OpeningPreviewPanel
-        viewerId={viewer.user.id}
-        draft={draft}
-        initial={preview}
-        mechanicalContent={mechanicalContent}
-      />
-    </HydrationBoundary>
+    <OwnerPageBoundary purpose="player" tag={viewer.ownerTag}>
+      <HydrationBoundary state={dehydrate(queryClient)}>
+        <OpeningPreviewPanel
+          viewerId={viewer.user.id}
+          draft={draft}
+          initial={preview}
+          mechanicalContent={mechanicalContent}
+        />
+      </HydrationBoundary>
+    </OwnerPageBoundary>
   );
 }

@@ -4,7 +4,9 @@ import {
   type PlayerSummaryEnvelopeV1,
 } from '@offscreen/admin-interface/admin';
 import { requireAdminActor } from '@/src/server/admin-actor';
-import { nestFetch } from '@/src/server/nest-reader';
+import { readNestJson } from '@/src/server/nest-reader';
+import { seedAuthorizedQuery } from '@/src/server/seed-authorized-query';
+import { OwnerPageBoundary } from '@/src/features/session/owner-page-boundary';
 import { createServerQueryClient } from '@/src/shared/api/query-client';
 import { adminQueryKeys } from '@/src/features/admin/admin-query-keys';
 import { AdminPlayerLookup } from '@/src/features/admin/player-lookup';
@@ -16,7 +18,7 @@ export default async function ControlPlayersPage({
 }: {
   searchParams: Promise<{ ref?: string }>;
 }) {
-  const { self, cookie } = await requireAdminActor();
+  const { self, cookie, purpose, ownerTag } = await requireAdminActor();
   const { ref: refRaw } = await searchParams;
   const ref =
     typeof refRaw === 'string' && REF_ID.test(refRaw.trim())
@@ -27,26 +29,34 @@ export default async function ControlPlayersPage({
   let initialSummary: PlayerSummaryEnvelopeV1 | null = null;
 
   if (ref) {
-    const response = await nestFetch(
-      { cookie },
+    // Only a true concealed 404 yields null; other failures propagate.
+    initialSummary = await readNestJson(
+      { cookie, purpose, ownerTag },
       `/api/admin/players/${encodeURIComponent(ref)}`,
+      playerSummaryEnvelopeV1Schema,
+      { optional: true },
     );
-    if (response.ok) {
-      initialSummary = playerSummaryEnvelopeV1Schema.parse(await response.json());
-      queryClient.setQueryData(
-        adminQueryKeys.playerSummary(
-          self.staffPrincipalId,
-          self.accessEpoch,
-          ref,
-        ),
+    if (initialSummary) {
+      seedAuthorizedQuery(
+        queryClient,
+        {
+          queryKey: adminQueryKeys.playerSummary(
+            self.staffPrincipalId,
+            self.accessEpoch,
+            ref,
+          ),
+        },
         initialSummary,
       );
-      queryClient.setQueryData(
-        adminQueryKeys.playerSearch(
-          self.staffPrincipalId,
-          self.accessEpoch,
-          ref,
-        ),
+      seedAuthorizedQuery(
+        queryClient,
+        {
+          queryKey: adminQueryKeys.playerSearch(
+            self.staffPrincipalId,
+            self.accessEpoch,
+            ref,
+          ),
+        },
         {
           version: 1 as const,
           items: [
@@ -65,17 +75,19 @@ export default async function ControlPlayersPage({
   }
 
   return (
-    <main>
-      <h1>Players</h1>
-      {initialSummary ? (
-        <p>
-          Authorized summary for {initialSummary.data.id} is included in this
-          response.
-        </p>
-      ) : null}
-      <HydrationBoundary state={dehydrate(queryClient)}>
-        <AdminPlayerLookup self={self} initialRef={ref ?? ''} />
-      </HydrationBoundary>
-    </main>
+    <OwnerPageBoundary purpose="staff" tag={ownerTag}>
+      <main>
+        <h1>Players</h1>
+        {initialSummary ? (
+          <p>
+            Authorized summary for {initialSummary.data.id} is included in this
+            response.
+          </p>
+        ) : null}
+        <HydrationBoundary state={dehydrate(queryClient)}>
+          <AdminPlayerLookup self={self} initialRef={ref ?? ''} />
+        </HydrationBoundary>
+      </main>
+    </OwnerPageBoundary>
   );
 }

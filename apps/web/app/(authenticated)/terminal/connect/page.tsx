@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { notFound } from 'next/navigation';
 import { terminalPairingConsentSchema } from '@offscreen/identity-interface/terminal-auth';
+import { OwnerPageBoundary } from '@/src/features/session/owner-page-boundary';
 import { TerminalConnectForm } from '@/src/features/terminal/terminal-connect-form';
 import { requireViewer } from '@/src/server/viewer';
 import { classifyNestStatus } from '@/src/shared/api/classify-nest-status';
@@ -37,5 +38,9 @@ export default async function TerminalConnectPage({
   }
 
   const consent = await parseNestJson(response, terminalPairingConsentSchema);
-  return <TerminalConnectForm consent={consent} />;
+  return (
+    <OwnerPageBoundary purpose="player" tag={viewer.ownerTag}>
+      <TerminalConnectForm consent={consent} />
+    </OwnerPageBoundary>
+  );
 }
