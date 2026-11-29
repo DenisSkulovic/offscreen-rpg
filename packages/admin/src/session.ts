@@ -83,7 +83,7 @@ export function createAdminSessions(database: Database) {
       authSessionId: string;
       authSessionCreatedAt: Date;
       now?: Date;
-    }): Promise<{ token: string; self: AdminSelfV1 }> {
+    }): Promise<{ token: string; self: AdminSelfV1; actor: AdminActor }> {
       const now = input.now ?? new Date();
       const nowMs = now.getTime();
       const createdMs = input.authSessionCreatedAt.getTime();
@@ -148,22 +148,17 @@ export function createAdminSessions(database: Database) {
         payload: { adminSessionId: row.id },
       });
 
-      return {
-        token,
-        self: toSelf(
-          {
-            staffPrincipalId: principal.id,
-            adminSessionId: row.id,
-            authUserId: input.authUserId,
-            authSessionId: input.authSessionId,
-            accessEpoch: principal.accessEpoch,
-            status: principal.status,
-            sessionExpiresAt: expiresAt,
-            idleExpiresAt,
-          },
-          principal.status,
-        ),
+      const actor: AdminActor = {
+        staffPrincipalId: principal.id,
+        adminSessionId: row.id,
+        authUserId: input.authUserId,
+        authSessionId: input.authSessionId,
+        accessEpoch: principal.accessEpoch,
+        status: principal.status,
+        sessionExpiresAt: expiresAt,
+        idleExpiresAt,
       };
+      return { token, self: toSelf(actor, principal.status), actor };
     },
 
     async resolve(input: {
@@ -172,6 +167,8 @@ export function createAdminSessions(database: Database) {
       authSessionId: string;
       now?: Date;
       touch?: boolean;
+      /** Synchronous admission guard; runs after all row checks and before any touch. */
+      admit?: (actor: AdminActor) => void;
     }): Promise<{ actor: AdminActor; self: AdminSelfV1 }> {
       const now = input.now ?? new Date();
       const digest = digestAdminToken(input.token);
@@ -215,9 +212,22 @@ export function createAdminSessions(database: Database) {
         throw new AdminSessionError('staff_session_required');
       }
 
-      let idleExpiresAt = session.idleExpiresAt;
+      // Built with the original idle expiry so the guard sees pre-touch state.
+      const actor: { -readonly [K in keyof AdminActor]: AdminActor[K] } = {
+        staffPrincipalId: principal.id,
+        adminSessionId: session.id,
+        authUserId: principal.authUserId,
+        authSessionId: session.authSessionId,
+        accessEpoch: principal.accessEpoch,
+        status: principal.status,
+        sessionExpiresAt: session.expiresAt,
+        idleExpiresAt: session.idleExpiresAt,
+      };
+      // A throwing guard propagates before any update.
+      input.admit?.(actor);
+
       if (input.touch !== false) {
-        idleExpiresAt = new Date(now.getTime() + ADMIN_IDLE_TTL_MS);
+        let idleExpiresAt = new Date(now.getTime() + ADMIN_IDLE_TTL_MS);
         const absoluteCap = session.expiresAt;
         if (idleExpiresAt.getTime() > absoluteCap.getTime()) {
           idleExpiresAt = absoluteCap;
@@ -226,18 +236,9 @@ export function createAdminSessions(database: Database) {
           .update(adminStaffSession)
           .set({ lastSeenAt: now, idleExpiresAt })
           .where(eq(adminStaffSession.id, session.id));
+        actor.idleExpiresAt = idleExpiresAt;
       }
 
-      const actor: AdminActor = {
-        staffPrincipalId: principal.id,
-        adminSessionId: session.id,
-        authUserId: principal.authUserId,
-        authSessionId: session.authSessionId,
-        accessEpoch: principal.accessEpoch,
-        status: principal.status,
-        sessionExpiresAt: session.expiresAt,
-        idleExpiresAt,
-      };
       return { actor, self: toSelf(actor, principal.status) };
     },
 
