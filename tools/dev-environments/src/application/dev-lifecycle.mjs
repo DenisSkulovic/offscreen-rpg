@@ -2507,15 +2507,33 @@ export async function runDevEnvironmentStop(selection, deps = {}) {
         withSlotEnvironmentOperationLock(
           registryRoot,
           selection.record.slotId,
-          (slotLock) =>
-            parkSelectedEnvironment({
+          (slotLock) => {
+            // Reread the actual owner under the lock; selection is only the
+            // expected scope, never authority.
+            const actual = readExistingRegistryV2(registryRoot)
+              .environmentsById?.[selection.record.slotId];
+            const exp = selection.record;
+            if (
+              !actual ||
+              actual.worktreePath !== exp.worktreePath ||
+              actual.namespace !== exp.namespace ||
+              actual.ports?.game !== exp.ports?.game ||
+              actual.ports?.tilt !== exp.ports?.tilt
+            ) {
+              return {
+                ok: false,
+                released: false,
+                reason: 'selection-scope-mismatch',
+              };
+            }
+            return parkSelectedEnvironment({
               ...buildAgentParkInputs({
                 registryRoot,
-                owner: selection.record,
+                owner: actual,
                 slotLock,
                 deps,
               }),
-              owner: selection.record,
+              owner: actual,
               sessionRoot,
               signal: deps.signal ?? ((pid, sig) => process.kill(pid, sig)),
               processDeps: {
@@ -2537,7 +2555,8 @@ export async function runDevEnvironmentStop(selection, deps = {}) {
                   [ports.game, ports.tilt].some((port) =>
                     probeLoopbackPortOccupiedSync(port),
                   )),
-            }),
+            });
+          },
         ),
     );
     if (!result.ok || !result.released) {
