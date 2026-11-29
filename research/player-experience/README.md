@@ -1,6 +1,6 @@
 # Player experience | retained design research
 
-Historical research and inspectable specimens, not an approved frontend specification. The owner retired the original programme on 2026-11-27 after bounded BOOK01–02/UI01–08/DIR01–03 outcomes. The [deferred successor](../../work/designs/backlog/player-experience-renewal/README.md) owns reactivation. Existing [product experience](../../docs/product/experience/living-book-poc.md), [design-system roles](../../docs/product/experience/design-system-and-expression.md), [technical foundation](../../docs/technical/client/semantic-design-foundation.md) and [scene direction](../../docs/technical/client/scene-direction-production.md) retain selected scope and limitations.
+Historical research and inspectable specimens, not an approved frontend specification. The owner retired the original programme on 2026-11-27 after bounded BOOK01–02/UI01–08/DIR01–03 outcomes. The [deferred successor](../../work/designs/backlog/player-experience-renewal/README.md) owns reactivation. Existing [historical Living Book POC record](#living-book-poc-record), [current Play reader rights](../../docs/product/experience/play-and-decisions.md#reader-jobs-and-non-negotiable-outcomes), [Journal](../../docs/product/experience/return-and-journal.md), [Presentation](../../docs/product/experience/presentation.md), [visual roles](../../docs/product/experience/design-system-and-expression.md#visual-hierarchy-and-ownership), [design-system roles](../../docs/product/experience/design-system-and-expression.md), [technical foundation](../../docs/technical/client/semantic-design-foundation.md) and [scene direction](../../docs/technical/client/scene-direction-production.md) retain selected scope and limitations.
 
 ## Research worth reopening
 
@@ -72,3 +72,23 @@ Composition lab historically reported 34 Chromium layout scenarios and ten inter
 - [phase-3/README.md](https://github.com/DenisSkulovic/offscreen-rpg/blob/7694d4124e6227e7b6b5092ada4067a63df4b4fb/work/designs/open/player-experience-refoundation/phase-3/README.md)
 
 Original dated coordination, source maps, packet order and design process do not authorize future work.
+
+## Living Book POC record
+
+Historical selection of 2026-11-17 only. Immutable original: [living-book-poc.md](https://github.com/DenisSkulovic/offscreen-rpg/blob/e4779d03fe11042a586f978c02cd20cb714897dd/docs/product/experience/living-book-poc.md). Technical scope stays in [living-book-poc.md](../../docs/technical/client/living-book-poc.md). This record is evidence, not a second product owner. Current reader rights live in [Play](../../docs/product/experience/play-and-decisions.md#reader-jobs-and-non-negotiable-outcomes), [Journal](../../docs/product/experience/return-and-journal.md), [Presentation](../../docs/product/experience/presentation.md), and [visual hierarchy](../../docs/product/experience/design-system-and-expression.md#visual-hierarchy-and-ownership).
+
+## POC promise
+
+The historical promise selected a recognizable book, low-chrome Now and Journal, a desktop spread where safe, a single natural leaf on mobile or large type, a continuous fallback, and no forced split, pagination, curl, or page physics. Original heading: [POC promise](https://github.com/DenisSkulovic/offscreen-rpg/blob/e4779d03fe11042a586f978c02cd20cb714897dd/docs/product/experience/living-book-poc.md#poc-promise). Geometry remains historical. It is not waived and not newly ratified as permanent product law.
+
+## Composition without premature pagination
+
+Measured layout was disposable. The historical selection refused lost or reordered text, fixed-character pagination, and a mandatory page-curl package. Original heading: [Composition without premature pagination](https://github.com/DenisSkulovic/offscreen-rpg/blob/e4779d03fe11042a586f978c02cd20cb714897dd/docs/product/experience/living-book-poc.md#composition-without-premature-pagination). The technical POC keeps that geometry.
+
+## Deferred, deliberately not authorized by POC acceptance
+
+Final visual design, typography, motion, button styling, and illustrated art direction were deferred. Original heading: [Deferred, deliberately not authorized by POC acceptance](https://github.com/DenisSkulovic/offscreen-rpg/blob/e4779d03fe11042a586f978c02cd20cb714897dd/docs/product/experience/living-book-poc.md#deferred-deliberately-not-authorized-by-poc-acceptance). Those deferrals stay historical. They are not accepted by this record.
+
+## Human POC acceptance walkthrough
+
+The human walkthrough is **NOT RUN**. No human run is recorded, and nothing in the historical page counts as passed. Original heading: [Human POC acceptance walkthrough](https://github.com/DenisSkulovic/offscreen-rpg/blob/e4779d03fe11042a586f978c02cd20cb714897dd/docs/product/experience/living-book-poc.md#human-poc-acceptance-walkthrough). The technical POC keeps its own human test bar. This record does not mark it passed.

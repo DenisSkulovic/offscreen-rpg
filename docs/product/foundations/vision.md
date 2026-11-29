@@ -52,7 +52,7 @@ Settings and characters stay flexible: fantasy, space, everyday life, unusual cr
 
 The browser is a visual, atmospheric place for the current scene. It shows what the perspective is doing, what it perceives, and what it can do next. A quiet moment does not need invented activity to fill the screen. Relevant possessions, people, and places are available when they are useful. A focused chronology supports memory and return after a long break. The screen is not a spreadsheet of world systems.
 
-Presentation detail belongs to the experience pages, starting with [principles](../experience/principles.md) and [play and decisions](../experience/play-and-decisions.md). Contact outside the session — a notification, a brief prompt to choose — is a separate concern from Storyteller intensity and from character autonomy. No messaging-channel integration is selected. How contact and quiet hours behave is owned by [time and autonomy](../gameplay/time-and-autonomy.md).
+Presentation detail belongs to the experience pages, starting with the [Experience hub](../experience/README.md) and [play and decisions](../experience/play-and-decisions.md). Contact outside the session — a notification, a brief prompt to choose — is a separate concern from Storyteller intensity and from character autonomy. No messaging-channel integration is selected. How contact and quiet hours behave is owned by [time and autonomy](../gameplay/time-and-autonomy.md).
 
 ## First playable target
 
