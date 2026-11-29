@@ -1,3 +1,13 @@
 # PWR-E3-01 | construction proof
 
-**NOT RUN.** Assigned boundary source construction only. Coordinator inspects actual committed diff: only 3 specified ordinary draft files plus lifecycle metadata, no canonical/custody/sibling/executable edits. Validate all required heading IDs once, accurate final-relative links, each mapped selected claim, illustrative/adverse specimen and evidence limits; no invented capability, no conflicting policy. Record exact draft blob IDs, source SHA, scope, discrepancy and actual source proof in archived CHANGE/PROOF and group register. Unknown source drift stops affected work. No fake executable test or runtime claim. Joint populated-stage graph, canonical semantic/editorial and navigation proof belongs to 05. Archive after construction gate, serialized join, verify archived packet/open absence on Design branch; no joint PASS asserted.
+**Source construction inspected.** No executable test was assigned. Joint semantic and editorial acceptance remains with ChatGPT and the owner through PWR-E3-05. That joint proof is not marked passed.
+
+Base preparation: `cbf57a57640e0a1d0fe3f64e022555c782b477a4`. Frozen originals and promoted X1–X3 blobs matched PREPARATION.md before authoring.
+
+Draft blobs:
+
+- `docs-next/product/storyteller/README.md` `3dd5dae0487a326949f6dad7baf8bc2fb0194287`
+- `docs-next/product/storyteller/behavior-and-quality.md` `34a57f7891c4ce4c708511984237dcbb78c8c405`
+- `docs-next/product/storyteller/memory-and-continuity.md` `653d8e1b66ccca686ade6abdb5b8cfd0a4b28c2e`
+
+Required heading IDs from the shared source map are present once. Selected claims, illustrative positives, and named negatives were checked against the lane map. Custody README was not edited.
