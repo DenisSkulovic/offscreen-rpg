@@ -17,23 +17,19 @@ describe('parseNestJson', () => {
     });
   });
 
-  it('throws NestProtocolError on malformed Nest body (negative)', async () => {
-    const response = new Response(JSON.stringify({ id: 1 }), {
-      status: 200,
-      headers: { 'content-type': 'application/json' },
-    });
-    await expect(parseNestJson(response, sampleSchema)).rejects.toBeInstanceOf(
-      NestProtocolError,
-    );
+  it('schema failure names only issue paths, never payload values (negative)', async () => {
+    const response = new Response(JSON.stringify({ id: 1, title: 'SECRET-VALUE' }));
+    const error = await parseNestJson(response, sampleSchema).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(NestProtocolError);
+    expect((error as Error).message).toContain('id');
+    expect((error as Error).message).not.toContain('SECRET-VALUE');
   });
 
-  it('throws NestProtocolError when body is not JSON (negative)', async () => {
-    const response = new Response('not-json', {
-      status: 200,
-      headers: { 'content-type': 'text/plain' },
-    });
-    await expect(parseNestJson(response, sampleSchema)).rejects.toBeInstanceOf(
-      NestProtocolError,
-    );
+  it('non-JSON body fails closed without quoting or chaining payload text (negative)', async () => {
+    const response = new Response('SECRET-TEXT not-json', { status: 200 });
+    const error = await parseNestJson(response, sampleSchema).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(NestProtocolError);
+    expect((error as Error).message).not.toContain('SECRET-TEXT');
+    expect((error as Error).cause).toBeUndefined();
   });
 });

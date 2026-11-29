@@ -7,8 +7,8 @@ import {
   PATHNAME_HEADER,
   signInHrefFor,
 } from '@/src/features/session/safe-entry-destination';
-import { nestFetch, type ServerRequestContext } from './nest-reader';
-import { NestTransientError } from './nest-errors';
+import { bootstrapNestIdentity, type ServerRequestContext } from './nest-reader';
+import { NestProtocolError, NestTransientError } from './nest-errors';
 import { parseNestJson } from './parse-nest-json';
 
 const viewerSchema = z.object({
@@ -30,7 +30,7 @@ export type ViewerContext = ServerRequestContext & {
 export const requireViewer = cache(async (): Promise<ViewerContext> => {
   const requestHeaders = await headers();
   const cookie = requestHeaders.get('cookie') ?? '';
-  const response = await nestFetch({ cookie }, '/api/me');
+  const { response, ownerTag } = await bootstrapNestIdentity(cookie, 'player');
   if (response.status === 401) {
     redirect(signInHrefFor(requestHeaders.get(PATHNAME_HEADER)));
   }
@@ -40,6 +40,10 @@ export const requireViewer = cache(async (): Promise<ViewerContext> => {
       'Account could not be loaded',
     );
   }
+  // An unmarked or tagless success cannot create an owner.
+  if (ownerTag === null) {
+    throw new NestProtocolError('Player bootstrap lacked an owner tag');
+  }
   const user = await parseNestJson(response, viewerSchema);
-  return { user, cookie };
+  return { user, cookie, purpose: 'player', ownerTag };
 });
