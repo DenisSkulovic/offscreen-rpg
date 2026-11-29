@@ -4,11 +4,10 @@ Deferred worthwhile investigations, not selected designs or implementation commi
 
 ## First Playable Campaign — near-term launch candidates
 
-These seven stubs are the initial flexible horizon in the [active Undertaking](../../undertakings/open/first-playable-campaign/UNDERTAKING.md#candidate-design-horizon), not seven mandatory active Designs. Select, refresh, split/combine or retire as dependencies and actual source warrant. All have owner direction to plan the programme, not individual commission or ratification.
+The remaining stubs are the flexible horizon in the [active Undertaking](../../undertakings/open/first-playable-campaign/UNDERTAKING.md#candidate-design-horizon), not mandatory active Designs. Select, refresh, split/combine or retire as dependencies and actual source warrant. Backlog entries have owner direction to plan the programme, not individual commission or ratification.
 
 | Dossier | Investigation entry trigger |
 | --- | --- |
-| [FPC-D01 Document Versioning](document-versioning-foundation/README.md) | Owner selects; no investigation predecessor |
 | [FPC-D02 Library and Workbench](library-and-workbench/README.md) | Owner selects as revision interface emerges; coordinate D04 root contract |
 | [FPC-D03 Inference](inference-foundation/README.md) | Owner selects; independent investigation |
 | [FPC-D04 Campaign and Scene Authority](campaign-scene-authority/README.md) | Owner selects; independent discovery, coordinate D02/D05 interfaces |
