@@ -1,6 +1,6 @@
 # PWR-E4-07 | task queue
 
-Base `c7854dda213f5fd65fe2feb0378cabaa6a4e4a90`; recheck integration source before dispatch. Change Proposed, selected task none. One task at a time. Parent owns path lock and proof; each task may write its single draft only. [Group](../README.md) and [proof](PROOF.md).
+Base `c7854dda213f5fd65fe2feb0378cabaa6a4e4a90`; recheck integration source before dispatch. Change independently READY; selected task none, commission pending. One task at a time. Parent owns path lock and proof; each task may write its single draft only. [Group](../README.md) and [proof](PROOF.md).
 
 ## T01 | commands-and-audit | proposed task
 

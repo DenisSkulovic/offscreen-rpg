@@ -1,6 +1,6 @@
 # PWR-E4-04 | Library, recall, settings and cost
 
-**State:** Proposed. Not commissioned or independently READY. **Source baseline:** main `c7854dda213f5fd65fe2feb0378cabaa6a4e4a90`; target `implementation/technical-knowledge-refoundation`; branch `change/pwr-e4-04-library-recall-and-cost`. [Group register](../README.md) · [Shared source map](../SOURCE-MAP.md) · [Defended design D1–D4](../../../../designs/open/technical-knowledge-refoundation/TARGET.md).
+**State:** Independently READY in [review 01](../committee/readiness-01.md) at `8254aaa166ccfba6b76afb1eabaa4346fd2a0057`; not commissioned. Owner ratification, guard and dispatch gates remain. **Source baseline:** main `c7854dda213f5fd65fe2feb0378cabaa6a4e4a90`; target `implementation/technical-knowledge-refoundation`; branch `change/pwr-e4-04-library-recall-and-cost`. [Group register](../README.md) · [Shared source map](../SOURCE-MAP.md) · [Defended design D1–D4](../../../../designs/open/technical-knowledge-refoundation/TARGET.md).
 
 **Outcome:** Produce the bounded, semantically conserved draft articles named below, keeping the existing canonical paths and exact headings. No new product or runtime behavior; no intended code diff. Each article has one owner and exact scoped editorial decisions in its [source map](SOURCE-MAP.md). This is source construction only; joint proof and canonical cutover belong to PWR-E4-11.
 
