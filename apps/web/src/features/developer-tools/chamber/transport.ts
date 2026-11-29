@@ -10,13 +10,16 @@ import {
 } from '@offscreen/lab-interface/qa';
 import { z } from 'zod';
 import {
+  assertCurrentOwner,
+  type OwnerCapture,
+} from '@/src/shared/api/web-owner';
+import { webFetch } from '@/src/shared/api/web-transport';
+import {
   preferNewerSnapshot,
   readSnapshotFromResponse,
   readStorySnapshot,
   submitStoryJson,
 } from '@/src/lib/story-transport';
-
-const requestTimeoutMs = 10000;
 
 export {
   preferNewerSnapshot,
@@ -26,87 +29,123 @@ export {
 };
 
 export async function readChamberInspector(
+  capture: OwnerCapture,
   storyId: string,
   signal?: AbortSignal,
 ) {
-  const response = await fetch(`/api/chamber-tools/stories/${storyId}`, {
-    cache: 'no-store',
-    signal:
-      signal === undefined
-        ? AbortSignal.timeout(requestTimeoutMs)
-        : AbortSignal.any([signal, AbortSignal.timeout(requestTimeoutMs)]),
-  });
+  const response = await webFetch(
+    capture,
+    `/chamber-tools/stories/${storyId}`,
+    signal === undefined ? {} : { signal },
+  );
   if (response.status === 404) {
+    assertCurrentOwner(capture);
     return null;
   }
   if (!response.ok) {
     throw new Error('Unavailable');
   }
-  return chamberInspectorSchema.parse(await response.json());
+  const parsed = chamberInspectorSchema.parse(await response.json());
+  assertCurrentOwner(capture);
+  return parsed;
 }
 
-async function qaRequest(url: string, init?: RequestInit) {
-  const response = await fetch(url, {
-    cache: 'no-store',
-    ...init,
-    ...(init?.body ? { headers: { 'content-type': 'application/json' } } : {}),
-    signal: AbortSignal.timeout(requestTimeoutMs),
-  });
+async function qaRequest(
+  capture: OwnerCapture,
+  path: string,
+  init?: { method: 'PUT'; body: string },
+) {
+  const response = await webFetch(
+    capture,
+    path,
+    init
+      ? {
+          method: init.method,
+          headers: { 'content-type': 'application/json' },
+          body: init.body,
+        }
+      : {},
+  );
   if (!response.ok) {
     const code = (await response.json().catch(() => null)) as {
       code?: string;
     } | null;
+    assertCurrentOwner(capture);
     throw new Error(code?.code ?? 'qa_unavailable');
   }
   return response;
 }
 
-export async function readQaCases() {
-  const response = await qaRequest('/api/chamber-tools/qa/cases');
-  return z.array(qaJourneyCaseSchema).parse(await response.json());
+async function qaJson<T>(
+  capture: OwnerCapture,
+  response: Response,
+  parse: (value: unknown) => T,
+) {
+  const parsed = parse(await response.json());
+  assertCurrentOwner(capture);
+  return parsed;
 }
 
-export async function readQaRun(runId: string) {
-  const response = await qaRequest(`/api/chamber-tools/qa/runs/${runId}`);
-  return qaRunSchema.parse(await response.json());
+export async function readQaCases(capture: OwnerCapture) {
+  const response = await qaRequest(capture, '/chamber-tools/qa/cases');
+  return qaJson(capture, response, (v) =>
+    z.array(qaJourneyCaseSchema).parse(v),
+  );
 }
 
-export async function readQaRuns() {
-  const response = await qaRequest('/api/chamber-tools/qa/runs');
-  return z.array(qaRunSummarySchema).parse(await response.json());
+export async function readQaRun(capture: OwnerCapture, runId: string) {
+  const response = await qaRequest(capture, `/chamber-tools/qa/runs/${runId}`);
+  return qaJson(capture, response, (v) => qaRunSchema.parse(v));
 }
 
-export async function openQaRun(runId: string, body: OpenQaRun) {
-  const response = await qaRequest(`/api/chamber-tools/qa/runs/${runId}`, {
+export async function readQaRuns(capture: OwnerCapture) {
+  const response = await qaRequest(capture, '/chamber-tools/qa/runs');
+  return qaJson(capture, response, (v) => z.array(qaRunSummarySchema).parse(v));
+}
+
+export async function openQaRun(
+  capture: OwnerCapture,
+  runId: string,
+  body: OpenQaRun,
+) {
+  const response = await qaRequest(capture, `/chamber-tools/qa/runs/${runId}`, {
     method: 'PUT',
     body: JSON.stringify(body),
   });
-  return qaRunSchema.parse(await response.json());
+  return qaJson(capture, response, (v) => qaRunSchema.parse(v));
 }
 
 export async function recordQaStage(
+  capture: OwnerCapture,
   runId: string,
   stageId: string,
   body: RecordQaStage,
 ) {
   const response = await qaRequest(
-    `/api/chamber-tools/qa/runs/${runId}/stages/${stageId}`,
+    capture,
+    `/chamber-tools/qa/runs/${runId}/stages/${stageId}`,
     { method: 'PUT', body: JSON.stringify(body) },
   );
-  return qaRunSchema.parse(await response.json());
+  return qaJson(capture, response, (v) => qaRunSchema.parse(v));
 }
 
-export async function finalizeQaRun(runId: string, body: FinalizeQaRun) {
+export async function finalizeQaRun(
+  capture: OwnerCapture,
+  runId: string,
+  body: FinalizeQaRun,
+) {
   const response = await qaRequest(
-    `/api/chamber-tools/qa/runs/${runId}/finalization`,
+    capture,
+    `/chamber-tools/qa/runs/${runId}/finalization`,
     { method: 'PUT', body: JSON.stringify(body) },
   );
-  return qaRunSchema.parse(await response.json());
+  return qaJson(capture, response, (v) => qaRunSchema.parse(v));
 }
 
-export async function readQaEvidence(runId: string) {
+export async function readQaEvidence(capture: OwnerCapture, runId: string) {
   const response = await qaRequest(
-    `/api/chamber-tools/qa/runs/${runId}/evidence`,
+    capture,
+    `/chamber-tools/qa/runs/${runId}/evidence`,
   );
-  return qaEvidenceBundleSchema.parse(await response.json());
+  return qaJson(capture, response, (v) => qaEvidenceBundleSchema.parse(v));
 }
