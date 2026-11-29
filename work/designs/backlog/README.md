@@ -9,7 +9,6 @@ The remaining stubs are the flexible horizon in the [active Undertaking](../../u
 | Dossier | Investigation entry trigger |
 | --- | --- |
 | [FPC-D02 Library and Workbench](library-and-workbench/README.md) | Owner selects as revision interface emerges; coordinate D04 root contract |
-| [FPC-D03 Inference](inference-foundation/README.md) | Owner selects; independent investigation |
 | [FPC-D04 Campaign and Scene Authority](campaign-scene-authority/README.md) | Owner selects; independent discovery, coordinate D02/D05 interfaces |
 | [FPC-D05 Storyteller Mission](storyteller-mission/README.md) | Owner selects when Library/campaign interfaces emerge |
 | [FPC-D06 Durable Story Execution](durable-story-execution/README.md) | Owner selects when domain/mission contracts emerge; native proof separately gated |
