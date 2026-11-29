@@ -1,6 +1,6 @@
 # API Foundation E1 | HTTP application composition
 
-**Standing:** open investigation, not selected architecture, defense, commission or runtime proof. **Owner:** repository owner; design/planning: ChatGPT. **Posture:** clean-slate API application architecture, evolutionary reuse of ratified lower foundations. **Investigation baseline:** main `de6417da7a035f06bd18c9da35e368b1e84567a1` (remote observed 2026-11-29); concurrent `implementation/worker-runtime` observed at `6d6fafcdbb7c3fe80f9bd0da320546ddf230b437`, not a qualified or integrated dependency. **Next decision/review:** 2026-11-29 workshop: select E1 admission/trust boundary and coexistence shape; then settle actual client-only Temporal custody and HTTP specimens. No live mutation, deployment, provider calls or spending authorized.
+**Standing:** open investigation, not selected architecture, defense, commission or runtime proof. **Owner:** repository owner; design/planning: ChatGPT. **Posture:** clean-slate API application architecture, evolutionary reuse of ratified lower foundations. **Investigation baseline:** main `de6417da7a035f06bd18c9da35e368b1e84567a1` (remote observed 2026-11-29); concurrent `implementation/worker-runtime` observed at `6d6fafcdbb7c3fe80f9bd0da320546ddf230b437`, not a qualified or integrated dependency. **Next decision/review:** 2026-11-29 workshop: [architecture candidate](ARCHITECTURE.md) now proposes isolated operator-only Nest composition, exact HTTP/Temporal semantics and shared-client reuse. Next: [installed-pin evidence](PIN-PROBE.md), joined Worker integration and deployment/slot custody map before defense. No live mutation, deployment, provider calls or spending authorized.
 
 ## Intent and candidate evolution
 
@@ -73,6 +73,8 @@ apps/api/src/
 Prefer a feature module only for a real bounded capability; use singleton shared resource providers, explicit imports/exports, pure mapping where appropriate, no request-scope pool or giant generic service. Future names are not empty folders to create. Leave unselected capabilities absent or explicitly unavailable; never return fake successful authentication or game mutations. Existing POC routes remain in their existing profile until preservation and migration are approved.
 
 ## Decisions and proof before defense
+
+Current refinement: [architecture candidate](ARCHITECTURE.md) supersedes the initial open options below where it proposes a concrete direction. The [pin probe](PIN-PROBE.md) and exact joined Worker/deployment reconciliation remain outstanding; nothing is ratified.
 
 - Select trust/exposure boundary and profile/coexistence (private operator path vs browser-authenticated developer surface); confirm service identity and exact environment admission.
 - Inspect current worker branch and pinned SDK client-only start/describe/history/result/close semantics; reuse accepted identity and uncertain-ack rules. Set request, deadline, response and refusal specimens. Evaluate native Nest modules, Express/SSE lifecycle and alternatives with version-matched sources; current public docs are preliminary research, not pinned proof.
