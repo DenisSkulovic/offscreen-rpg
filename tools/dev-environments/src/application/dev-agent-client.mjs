@@ -22,6 +22,7 @@ import {
 import {
   assertSessionAgentWorkerMatchesRecord,
   environmentSessionRoot,
+  observeV2SessionOwnership,
   readEnvironmentSession,
 } from '../domain/dev-environment-session.mjs';
 import { readProcessStartTicks } from '../domain/dev-process-identity.mjs';
@@ -145,15 +146,16 @@ function verifyIdentity(input, deps) {
   }
   const procs = deps.processDeps ?? defaultProcessDeps();
   const lease = owner.lease;
-  if (
-    !lease ||
-    lease.pid !== Number(session.pid) ||
-    String(lease.startTimeJiffies) !== String(session.processStartTicks) ||
-    session.namespace !== owner.namespace ||
-    !procs.pidAlive(lease.pid) ||
-    String(procs.readStartTicks(lease.pid)) !== String(lease.startTimeJiffies)
-  ) {
+  const ticksText = (v) => (v === null || v === undefined ? null : String(v));
+  const contradictory =
+    (lease && (lease.pid !== Number(session.pid) || ticksText(lease.startTimeJiffies) !== ticksText(session.processStartTicks))) ||
+    (owner.processIdentity && (owner.processIdentity.pid !== Number(session.pid) || ticksText(owner.processIdentity.startTimeJiffies) !== ticksText(session.processStartTicks)));
+  if (contradictory) {
     throw refusal('agent-exec-lease', 'Slot lease or process identity does not match the active session.');
+  }
+  const authority = observeV2SessionOwnership({ owner, session, processDeps: procs, checkout: deps.checkout });
+  if (authority.state !== 'active' || !authority.incarnation) {
+    throw refusal('agent-exec-session', `Session ownership is ${authority.state}: ${authority.reason}.`);
   }
   const observation = deps.observe({ namespace: owner.namespace });
   const resolveImageIds = deps.resolveImageIds ?? ((image) => resolveDevImageConfigIds(image, spawnSync));
@@ -178,14 +180,18 @@ function verifyIdentity(input, deps) {
     desiredReplicas: record.desiredReplicas,
     sessionGeneration: session.agentWorker.generation,
     deploymentGeneration: verdict.generation,
-    leasePid: lease.pid,
+    incarnation: Object.freeze({ ...authority.incarnation }),
   });
 }
+
+const INCARNATION_KEYS = ['slotId', 'namespace', 'checkoutPath', 'gamePort', 'tiltPort', 'pid', 'processStartTicks', 'startedAt'];
+const sameIncarnation = (a, b) =>
+  Boolean(a && b) && INCARNATION_KEYS.every((k) => a[k] === b[k] && a[k] !== undefined && a[k] !== null);
 
 const sameIdentity = (a, b) =>
   a.slotId === b.slotId && a.namespace === b.namespace && a.podName === b.podName && a.podUid === b.podUid &&
   a.deploymentUid === b.deploymentUid && a.sessionGeneration === b.sessionGeneration &&
-  a.deploymentGeneration === b.deploymentGeneration && a.leasePid === b.leasePid;
+  a.deploymentGeneration === b.deploymentGeneration && sameIncarnation(a.incarnation, b.incarnation);
 
 /** Fixed argv for kubectl. No TTY, no shell. */
 export function buildAgentExecArgs(identity, mode, clientArgs) {

@@ -127,7 +127,7 @@ function fixture({ script, failFsync, failWrite, observeAfterEnd } = {}) {
   wl.release();
   writeEnvironmentSession(environmentSessionRoot(root), {
     slotId: 'dev-1', namespace: NS, checkoutPath: CHECKOUT, gamePort: 13104, tiltPort: 13106,
-    pid: 40, processStartTicks: '100', forwardPid: 41, forwardStartTicks: '100', consumerId: 'c',
+    pid: 40, processStartTicks: '100', forwardPid: 41, forwardStartTicks: '100', consumerId: 'c', startedAt: '2026-11-29T00:00:00.000Z',
     agentWorker: { binding: binding(), deploymentUid: DEP_UID, desiredReplicas: 2, generation: 2, memoryProfile: 'lean' },
   });
   const w = world();

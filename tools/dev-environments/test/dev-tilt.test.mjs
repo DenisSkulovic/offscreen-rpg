@@ -1,5 +1,5 @@
 import { createServer } from 'node:net';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { EventEmitter } from 'node:events';
@@ -13,6 +13,7 @@ import {
   maybeAnnounce,
   readDevSession,
   runDevTiltLaunch,
+  superviseOwnedWebPortForward,
   stopDevSession,
   scaleDevSlotWorkloads,
   writeDevSession,
@@ -1185,25 +1186,6 @@ test('injected tilt spawn failure parks without signalling foreign pids', async 
   );
 });
 
-test('missing tilt start ticks parks and signals only the spawned child', async () => {
-  const worktree = mkdtempSync(join(tmpdir(), 'offscreen-wt-unknown-ticks-'));
-  const harness = ownedLaunch(worktree);
-  /** @type {string[]} */
-  const signals = [];
-  await harness.launch({
-    readStartTicks: () => null,
-    signal: (pid, sig) => signals.push(`${pid}:${sig}`),
-    exitAfterSession: true,
-  });
-  assert.deepEqual(signals, ['42001:SIGTERM']);
-  assert.equal(harness.scaled.length, 6);
-  assert.equal(readDevSession(worktree), null);
-  assert.equal(
-    harness.lines.some((line) => line.startsWith('startup-parked:')),
-    true,
-  );
-});
-
 test('tilt child exit during startup poll parks the slot', async () => {
   const worktree = mkdtempSync(join(tmpdir(), 'offscreen-wt-child-exit-'));
   const harness = ownedLaunch(worktree);
@@ -2159,4 +2141,361 @@ test('agent startup: record becomes active only after exact readiness', async ()
   assert.deepEqual(f.calls, ['strict', 'cas:active']);
   // the verified active generation (not the baseline 1) is persisted before activation
   assert.equal(readEnvironmentSession(environmentSessionRoot(harness.registryRoot), 'dev-2').agentWorker.generation, 2);
+});
+
+// ---- DER-E1-01 T02: launch/rollback transaction ----
+import {
+  environmentSessionPath,
+  readEnvironmentSessionState,
+  writeEnvironmentSession,
+} from '../src/domain/dev-environment-session.mjs';
+import { acquireSlotOperationLock } from '../src/domain/dev-worktree-registry.mjs';
+
+function txFixture(label, { prior = false } = {}) {
+  const worktree = mkdtempSync(join(tmpdir(), `offscreen-wt-tx-${label}-`));
+  const harness = ownedLaunch(worktree);
+  const root = environmentSessionRoot(harness.registryRoot);
+  mkdirSync(root, { recursive: true });
+  const file = environmentSessionPath(root, FAKE_OWNER.slotId);
+  const base = {
+    pid: 99,
+    processStartTicks: '5',
+    forwardPid: null,
+    forwardStartTicks: null,
+    slotId: FAKE_OWNER.slotId,
+    namespace: FAKE_OWNER.namespace,
+    gamePort: FAKE_OWNER.ports.game,
+    tiltPort: FAKE_OWNER.ports.tilt,
+    startedAt: '2026-01-01T00:00:00.000Z',
+    checkoutPath: worktree,
+    parked: true,
+    released: true,
+  };
+  if (prior) writeEnvironmentSession(root, base);
+  const state = () => readEnvironmentSessionState(root, FAKE_OWNER.slotId);
+  /** Fresh independent launcher on the same files: must refuse before work. */
+  const freshLauncher = async () => {
+    let reconciled = 0;
+    const spawn = fakeSpawn();
+    const before = harness.lines.length;
+    await harness.launch({
+      spawnFn: spawn,
+      reconcileDevSlot: async () => {
+        reconciled += 1;
+        return { ok: false, phase: 'x' };
+      },
+      signal: () => assert.fail('fresh launcher must not signal'),
+    });
+    return { reconciled, spawned: spawn.called(), lines: harness.lines.slice(before) };
+  };
+  return { worktree, harness, root, file, base, state, freshLauncher };
+}
+
+test('T02 missing ticks keeps durable pending, no signal/scale; fresh launcher refuses before reconcile/spawn', async () => {
+  for (const prior of [false, true]) {
+    const fx = txFixture('ticks', { prior });
+    const events = [];
+    const signals = [];
+    await fx.harness.launch({
+      readStartTicks: () => null,
+      signal: (pid, sig) => signals.push(`${pid}:${sig}`),
+      pidAlive: () => true,
+      spawnFn: () => {
+        const st = fx.state();
+        events.push(`intent:${st.pending}:${st.session.pendingSpawn.kind}:${st.session.pendingSpawn.prior}`);
+        events.push('spawn');
+        return fakeSpawn()();
+      },
+    });
+    assert.deepEqual(events, [`intent:true:tilt:${prior ? 'existing' : 'absent'}`, 'spawn']);
+    assert.deepEqual(signals, []);
+    assert.equal(fx.harness.scaled.length, 0);
+    assert.ok(fx.harness.lines.some((l) => l.startsWith('rollback-incomplete:')));
+    const st = fx.state();
+    assert.equal(st.pending, true);
+    assert.equal(st.session.pendingSpawn.child, null);
+    const fresh = await fx.freshLauncher();
+    assert.equal(fresh.reconciled, 0);
+    assert.equal(fresh.spawned, false);
+    assert.ok(fresh.lines.some((l) => /pending/.test(l)) || fresh.lines.includes('exit:1'));
+    assert.equal(fx.state().pending, true);
+  }
+});
+
+test('T02 intent write failure means zero spawns', async () => {
+  const fx = txFixture('nowrite');
+  chmodSync(fx.root, 0o555);
+  const spawn = fakeSpawn();
+  try {
+    await fx.harness.launch({ spawnFn: spawn });
+  } finally {
+    chmodSync(fx.root, 0o755);
+  }
+  assert.equal(spawn.called(), false);
+  assert.equal(existsSync(fx.file), false);
+});
+
+test('T02 publication failure with verified own child restores scoped base (absent and prior parked)', async () => {
+  for (const prior of [false, true]) {
+    const fx = txFixture('settle', { prior });
+    const signals = [];
+    let alive = true;
+    await fx.harness.launch({
+      pidAlive: () => alive,
+      signal: (pid, sig) => {
+        signals.push(`${pid}:${sig}`);
+        alive = false;
+        chmodSync(fx.root, 0o755);
+      },
+      spawnFn: () => {
+        chmodSync(fx.root, 0o555); // pending already persisted; publication fails
+        return fakeSpawn()();
+      },
+    });
+    chmodSync(fx.root, 0o755);
+    assert.deepEqual(signals, ['42001:SIGTERM']);
+    const st = fx.state();
+    if (prior) {
+      assert.equal(st.state, 'present');
+      assert.equal(st.pending, false);
+      assert.equal(st.session.pid, 99);
+    } else {
+      assert.equal(st.state, 'missing');
+    }
+    assert.equal(fx.harness.lines.some((l) => l.startsWith('startup-')), true);
+  }
+});
+
+test('T02 publication failure with unverifiable settlement retains pending; fresh launcher and reconcile refuse', async () => {
+  for (const prior of [false, true]) {
+    const fx = txFixture('unverifiable', { prior });
+    const signals = [];
+    await fx.harness.launch({
+      pidAlive: () => null,
+      signal: (pid, sig) => signals.push(`${pid}:${sig}`),
+      spawnFn: () => {
+        chmodSync(fx.root, 0o555);
+        return fakeSpawn()();
+      },
+    });
+    chmodSync(fx.root, 0o755);
+    assert.deepEqual(signals, []);
+    assert.equal(fx.harness.scaled.length, 0);
+    assert.equal(fx.state().pending, true);
+    assert.equal(fx.state().session.pendingSpawn.child, null); // best-effort child record also blocked
+    const fresh = await fx.freshLauncher();
+    assert.equal(fresh.reconciled, 0);
+    assert.equal(fresh.spawned, false);
+    assert.equal(fx.state().pending, true);
+  }
+});
+
+test('T02 conflicting/corrupt record after spawn refuses with no replacement write, signal or scale; fresh launcher refuses', async () => {
+  const fx = txFixture('conflict');
+  const signals = [];
+  await fx.harness.launch({
+    signal: (pid, sig) => signals.push(`${pid}:${sig}`),
+    spawnFn: () => {
+      writeFileSync(fx.file, '{not json');
+      return fakeSpawn()();
+    },
+  });
+  assert.deepEqual(signals, []);
+  assert.equal(fx.harness.scaled.length, 0);
+  assert.equal(readFileSync(fx.file, 'utf8'), '{not json');
+  const fresh = await fx.freshLauncher();
+  assert.equal(fresh.reconciled, 0);
+  assert.equal(fresh.spawned, false);
+});
+
+test('T02 cancellation during reconcile cannot park/release before reconcile completes', async () => {
+  const fx = txFixture('cancel');
+  let cancel = null;
+  let scaledAtReconcileEnd = -1;
+  await fx.harness.launch({
+    exposeLaunchCancellation: (h) => {
+      cancel = h;
+    },
+    reconcileDevSlot: async () => {
+      cancel('SIGINT');
+      await new Promise((r) => setTimeout(r, 5));
+      scaledAtReconcileEnd = fx.harness.scaled.length;
+      return { ok: true, readyForWorkloads: true, workloadsTouched: true, record: { ...FAKE_OWNER, worktreePath: fx.worktree } };
+    },
+  });
+  assert.equal(scaledAtReconcileEnd, 0);
+  assert.equal(fx.harness.scaled.length, 6);
+  assert.equal(fx.harness.lines.filter((l) => l.startsWith('startup-parked:')).length, 1);
+});
+
+test('T02 forward transaction: intent before spawn, publish merges forward fields; stop-wins and busy do not spawn', async () => {
+  const fx = txFixture('forward');
+  let seam = null;
+  const spawnChild = fakeSpawn();
+  const tilt = spawnChild;
+  const events = [];
+  const fwdChild = new EventEmitter();
+  await fx.harness.launch({
+    exitAfterReady: false,
+    collectStartupReadiness: async () => fullReadiness(),
+    spawnFn: tilt,
+    supervisePortForward: async (input) => {
+      seam = input.startOwnedForward;
+    },
+    spawnPortForward: () => {
+      const st = fx.state();
+      events.push(`intent:${st.session.pendingSpawn?.kind}`);
+      events.push('spawn');
+      return { pid: 42_002, onExit: (cb) => fwdChild.on('exit', cb) };
+    },
+  });
+  assert.equal(typeof seam, 'function');
+  // busy: another holder owns the slot lock -> bounded refusal, no child
+  const held = acquireSlotOperationLock({ registryRoot: fx.harness.registryRoot, slotId: FAKE_OWNER.slotId, lockTimeoutMs: 0, tryOnly: true });
+  assert.equal((await seam()).state, 'busy');
+  held.release();
+  assert.deepEqual(events, []);
+  const started = await seam();
+  assert.equal(started.state, 'started');
+  assert.deepEqual(events, ['intent:forward', 'spawn']);
+  const st = fx.state();
+  assert.equal(st.pending, false);
+  assert.equal(st.session.forwardPid, 42_002);
+  assert.equal(st.session.pid, 42_001);
+  // stop wins: parked record -> cancelled, no spawn
+  writeEnvironmentSession(fx.root, { ...st.session, parked: true, released: true, forwardPid: null, forwardStartTicks: null });
+  assert.equal((await seam()).state, 'cancelled');
+  assert.deepEqual(events, ['intent:forward', 'spawn']);
+  tilt.child.emit('exit', 0);
+  await new Promise((r) => setTimeout(r, 5));
+});
+
+test('T02 superviseOwnedWebPortForward uses the awaited transaction seam', async () => {
+  const results = [{ state: 'no-child' }, { state: 'started', child: { pid: 1, onExit: (cb) => cb(0) } }];
+  let active = true;
+  const r = await superviseOwnedWebPortForward({
+    sessionActive: () => active,
+    backendReady: () => true,
+    portOccupied: () => assert.fail('legacy path'),
+    spawnForward: () => assert.fail('legacy path'),
+    readStartTicks: () => null,
+    recordForward: () => assert.fail('legacy path'),
+    sleep: async () => {},
+    maxAttempts: 3,
+    startOwnedForward: async () => {
+      const next = results.shift();
+      if (!next) active = false;
+      return next ?? { state: 'cancelled' };
+    },
+  });
+  assert.equal(r.ok, true);
+  const busy = await superviseOwnedWebPortForward({
+    sessionActive: () => true,
+    backendReady: () => true,
+    sleep: async () => {},
+    startOwnedForward: async () => ({ state: 'busy' }),
+  });
+  assert.deepEqual([busy.ok, busy.reason], [false, 'slot_busy']);
+});
+
+import { writeEnvironmentSessionVerified } from '../src/domain/dev-environment-session.mjs';
+
+test('T02 park rereads the owner from the registry: stale owner refuses with no signal/scale/write', async () => {
+  const fx = txFixture('stale-owner');
+  const stale = {
+    slotId: 'dev-2', worktreePath: fx.worktree, cluster: 'kind-offscreen-dev', namespace: 'offscreen-dev-2',
+    ports: { game: 13108, control: 13109, tilt: 13110, spare: 13111 },
+    processIdentity: null, resourceUids: { namespace: 'uid-2' }, lease: null,
+  }; // registry ports differ from the selected owner
+  writeRegistry(fx.harness.registryRoot, {
+    version: 2,
+    nextSequence: 4,
+    environmentsById: { [FAKE_OWNER.slotId]: stale },
+    defaultEnvironmentByCheckout: { [fx.worktree]: FAKE_OWNER.slotId },
+  });
+  const signals = [];
+  await fx.harness.launch({
+    signal: (pid, sig) => signals.push(`${pid}:${sig}`),
+    reconcileDevSlot: async () => ({ ok: true, readyForWorkloads: true, workloadsTouched: true, record: { ...FAKE_OWNER, worktreePath: fx.worktree } }),
+    fingerprintDevImageContext: () => ({ ok: false, reason: 'boom' }),
+  });
+  assert.deepEqual(signals, []);
+  assert.equal(fx.harness.scaled.length, 0);
+  assert.equal(existsSync(fx.file), false);
+  assert.ok(fx.harness.lines.some((l) => /rollback-incomplete:.*owner-mismatch/.test(l)), fx.harness.lines.join(' / '));
+});
+
+async function forwardFixture(label, { fault = true, pidAlive, spawnPortForward, signal } = {}) {
+  const fx = txFixture(label);
+  let seam = null;
+  const tilt = fakeSpawn();
+  await fx.harness.launch({
+    exitAfterReady: false,
+    collectStartupReadiness: async () => fullReadiness(),
+    spawnFn: tilt,
+    supervisePortForward: async (input) => {
+      seam = input.startOwnedForward;
+    },
+    writeSessionVerified: (root, rec, opt) =>
+      fault && !rec.pendingSpawn && rec.forwardPid
+        ? { ok: false, reason: 'injected-fault' }
+        : writeEnvironmentSessionVerified(root, rec, opt),
+    ...(pidAlive ? { pidAlive } : {}),
+    ...(signal ? { signal } : {}),
+    spawnPortForward,
+  });
+  const finish = async () => {
+    tilt.child.emit('exit', 0);
+    await new Promise((r) => setTimeout(r, 5));
+  };
+  return { fx, seam, finish };
+}
+
+test('T02 forward publication fault: positive settlement restores base; unverifiable keeps pending and refuses', async () => {
+  // positive settlement
+  let alive = true;
+  const signals = [];
+  const fwd = new EventEmitter();
+  let t = await forwardFixture('fwd-settle', {
+    pidAlive: (pid) => (pid === 42_002 ? alive : true),
+    signal: (pid, sig) => {
+      signals.push(`${pid}:${sig}`);
+      if (pid === 42_002) alive = false;
+    },
+    spawnPortForward: () => ({ pid: 42_002, onExit: (cb) => fwd.on('exit', cb) }),
+  });
+  let r = await t.seam();
+  assert.equal(r.state, 'no-child');
+  assert.deepEqual(signals, ['42002:SIGTERM']);
+  let st = t.fx.state();
+  assert.equal(st.pending, false);
+  assert.equal(st.session.forwardPid, null);
+  assert.equal(st.session.pid, 42_001);
+  await t.finish();
+  // unverifiable settlement
+  t = await forwardFixture('fwd-unverifiable', {
+    pidAlive: (pid) => (pid === 42_002 ? null : true),
+    signal: () => assert.fail('no signal on unverifiable'),
+    spawnPortForward: () => ({ pid: 42_002, onExit: () => {} }),
+  });
+  r = await t.seam();
+  assert.deepEqual([r.state, r.reason], ['refused', 'rollback-incomplete']);
+  st = t.fx.state();
+  assert.equal(st.pending, true);
+  assert.equal(st.session.pendingSpawn.kind, 'forward');
+  assert.equal(st.session.pendingSpawn.child.pid, 42_002);
+  assert.equal((await t.seam()).reason, 'pending-spawn');
+  await t.finish();
+});
+
+test('T02 forward child exiting before publication clears only its own pending', async () => {
+  const t = await forwardFixture('fwd-early-exit', {
+    fault: false,
+    spawnPortForward: () => ({ pid: 42_002, onExit: (cb) => cb(1) }),
+  });
+  const before = JSON.stringify(t.fx.state().session);
+  const r = await t.seam();
+  assert.equal(r.state, 'no-child');
+  assert.equal(JSON.stringify(t.fx.state().session), before);
+  await t.finish();
 });

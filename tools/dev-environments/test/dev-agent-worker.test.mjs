@@ -537,7 +537,7 @@ function parkFixture({ phase = 'active', record, session = true, sessionExtra = 
   if (session) {
     writeEnvironmentSession(sessions, {
       slotId: 'dev-1', namespace: owner.namespace, checkoutPath: owner.worktreePath, gamePort: owner.ports.game, tiltPort: owner.ports.tilt,
-      pid: 40, processStartTicks: '100', forwardPid: 41, forwardStartTicks: '100', consumerId: 'c',
+      pid: 40, processStartTicks: '100', forwardPid: 41, forwardStartTicks: '100', consumerId: 'c', startedAt: '2026-11-29T00:00:00.000Z',
       ...(initial && ['active', 'activation-pending'].includes(initial.phase) ? { agentWorker: { binding: binding(), deploymentUid: DEP_UID, desiredReplicas: 1, generation: 1, memoryProfile: 'lean' } } : {}),
       ...sessionExtra,
     });
@@ -843,7 +843,7 @@ function execFixture({ spawnImpl, observe, lease = true, session = true, timeout
   if (session) {
     writeEnvironmentSession(environmentSessionRoot(root), {
       slotId: 'dev-1', namespace: NS, checkoutPath: T6_CHECKOUT, gamePort: 13104, tiltPort: 13106,
-      pid: 40, processStartTicks: '100', forwardPid: 41, forwardStartTicks: '100', consumerId: 'c',
+      pid: 40, processStartTicks: '100', forwardPid: 41, forwardStartTicks: '100', consumerId: 'c', startedAt: '2026-11-29T00:00:00.000Z',
       agentWorker: { binding: binding(), deploymentUid: DEP_UID, desiredReplicas: 2, generation: 2, memoryProfile: 'lean' },
     });
   }
@@ -1067,11 +1067,48 @@ test('T06 refusals before any exec: wrong lease, missing session, unready, stale
     await assert.rejects(run(noSession), refusalId('agent-exec-session'));
     assert.equal(noSession.spawns.length, 0);
   } finally { noSession.cleanup(); }
-  const noLease = execFixture({ lease: false });
+  const legacyConflict = execFixture();
   try {
-    await assert.rejects(run(noLease), refusalId('agent-exec-lease'));
-    assert.equal(noLease.spawns.length, 0);
-  } finally { noLease.cleanup(); }
+    const o = readExistingRegistryV2(legacyConflict.root).environmentsById['dev-1'];
+    writeRegistry(legacyConflict.root, { version: 2, nextSequence: 4, environmentsById: { 'dev-1': { ...o, lease: { ...o.lease, pid: 77 } }, 'dev-2': ownerRecord(2) }, defaultEnvironmentByCheckout: { '/canonical/checkout-1': 'dev-1', '/canonical/checkout-2': 'dev-2' } });
+    await assert.rejects(run(legacyConflict), refusalId('agent-exec-lease'));
+    assert.equal(legacyConflict.spawns.length, 0);
+  } finally { legacyConflict.cleanup(); }
+  const pending = execFixture();
+  try {
+    const sroot = environmentSessionRoot(pending.root);
+    writeFileSync(join(sroot, 'dev-1.json'), JSON.stringify({ ...readEnvironmentSession(sroot, 'dev-1'), pendingSpawn: null }));
+    await assert.rejects(run(pending), (e) => /session/.test(e.id));
+    assert.equal(pending.spawns.length, 0);
+  } finally { pending.cleanup(); }
+  const preMoved = execFixture();
+  try {
+    let t = '100';
+    preMoved.deps.processDeps = { pidAlive: () => true, readStartTicks: () => t };
+    await assert.rejects(run(preMoved, { beforeSpawn: () => { t = '101'; } }));
+    assert.equal(preMoved.spawns.length, 0, 'same PID, changed ticks before spawn: no spawn');
+  } finally { preMoved.cleanup(); }
+  const postMoved = execFixture();
+  try {
+    let t = '100';
+    postMoved.deps.processDeps = { pidAlive: () => true, readStartTicks: () => t };
+    const p = run(postMoved, {});
+    await tick(15);
+    t = '101';
+    postMoved.children[0].finish(OK_LINE, 0);
+    const r = await p;
+    assert.equal(r.uncertain, true, 'same PID, changed ticks after close: uncertain');
+    assert.equal(postMoved.spawns.length, 1);
+  } finally { postMoved.cleanup(); }
+  const nullLease = execFixture({ lease: false });
+  try {
+    const p = run(nullLease, {});
+    await tick(15);
+    assert.equal(nullLease.spawns.length, 1);
+    nullLease.children[0].finish(OK_LINE, 0);
+    await p;
+    assert.equal(nullLease.spawns.length, 1);
+  } finally { nullLease.cleanup(); }
   const busy = execFixture();
   try {
     const held = acquireSlotOperationLock({ registryRoot: busy.root, slotId: 'dev-1', tryOnly: true });
