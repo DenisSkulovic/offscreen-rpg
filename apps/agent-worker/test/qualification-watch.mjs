@@ -58,6 +58,7 @@ export function summarizePodEvent(event, at) {
   return {
     at, type: String(event.type), uid, name: pod.metadata.name, node: pod.spec?.nodeName ?? null, phase: pod.status?.phase ?? null,
     deletionTimestamp: pod.metadata.deletionTimestamp ?? null,
+    deletionGracePeriodSeconds: pod.metadata.deletionGracePeriodSeconds ?? null,
     ready: (pod.status?.conditions ?? []).some((c) => c.type === 'Ready' && c.status === 'True') && cs?.ready === true,
     running: cs?.state?.running !== undefined, containerId: String(cs?.containerID ?? '').replace(/^[a-z]+:\/\//, '') || null,
     restartCount: cs?.restartCount ?? null, terminated: term(t), lastTerminated: term(last),

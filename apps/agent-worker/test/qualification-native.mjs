@@ -584,7 +584,12 @@ export async function createNativeAdapters(args, deps = {}) {
       const dropped = rows.some((r) => r.deletionTimestamp && r.ready === false && r.running === true);
       const t0 = draining ? BigInt(nsOf(draining) ?? '0') : null;
       const t1 = stopped ? BigInt(nsOf(stopped) ?? '0') : null;
-      const del = deleting ? Date.parse(deleting.deletionTimestamp) : null;
+      // Kubernetes deletionTimestamp is the graceful deletion deadline.
+      const grace = deleting?.deletionGracePeriodSeconds;
+      const deadline = deleting ? Date.parse(deleting.deletionTimestamp) : NaN;
+      const del = Number.isFinite(deadline) &&
+        Number.isSafeInteger(grace) && grace > 0 && grace <= 45
+        ? deadline - grace * 1000 : null;
       const fin = terminated?.finishedAt ? Date.parse(terminated.finishedAt) : null;
       return {
         // The first `draining` event is an application-observed signal-handling boundary, NOT an independently

@@ -373,7 +373,7 @@ test('shutdown evidence comes from the retained watcher and exact process genera
   const watch = (rows) => fs.writeFileSync(path.join(runDir, 'watch.jsonl'), `${rows.map((r) => JSON.stringify({ uid: POD, ...r })).join('\n')}\n`);
   const logs = (gen = GEN) => fs.writeFileSync(path.join(runDir, `logs-${POD}.log`), [{ event: 'startup', ts: '1' }, { event: 'ready', ts: '2' }, { event: 'draining', ts: '3000000000' }, { event: 'stopped', ts: '7000000000' }].map((e) => JSON.stringify({ ...e, generation: gen })).join('\n'));
   assert.equal(await a.shutdown.collect({ podUid: POD, generation: GEN }), null, 'no watcher record');
-  watch([{ ready: true, running: true }, { ready: false, running: true, deletionTimestamp: '2026-11-29T10:00:00Z' }, { ready: false, running: false, deletionTimestamp: '2026-11-29T10:00:00Z', terminated: { exitCode: 0, reason: 'Completed', finishedAt: '2026-11-29T10:00:05Z' } }]);
+  watch([{ ready: true, running: true }, { ready: false, running: true, deletionTimestamp: '2026-11-29T10:00:45Z', deletionGracePeriodSeconds: 45 }, { ready: false, running: false, deletionTimestamp: '2026-11-29T10:00:45Z', deletionGracePeriodSeconds: 45, terminated: { exitCode: 0, reason: 'Completed', finishedAt: '2026-11-29T10:00:05Z' } }]);
   logs();
   const obs = await a.shutdown.collect({ podUid: POD, generation: GEN });
   assert.deepEqual(obs, { sigtermBasis: 'application-draining-event', sigtermTs: '3000000000', readyDropTs: '3000000000', statusReadinessDropped: true, drainingObserved: true, stoppedObserved: true, appDurationMs: 4000, terminationMs: 5000, exitCode: 0, forcedKill: false, oomKilled: false });
@@ -385,12 +385,12 @@ test('shutdown evidence comes from the retained watcher and exact process genera
   assert.equal(Q.evaluateShutdown(wrong).ok, false);
   logs();
   // forced kill and OOM are classified
-  watch([{ ready: false, running: true, deletionTimestamp: '2026-11-29T10:00:00Z' }, { terminated: { exitCode: 137, reason: 'OOMKilled', finishedAt: '2026-11-29T10:00:50Z' } }]);
+  watch([{ ready: false, running: true, deletionTimestamp: '2026-11-29T10:00:45Z', deletionGracePeriodSeconds: 45 }, { terminated: { exitCode: 137, reason: 'OOMKilled', finishedAt: '2026-11-29T10:00:50Z' } }]);
   const killed = await a.shutdown.collect({ podUid: POD, generation: GEN });
   assert.deepEqual([killed.forcedKill, killed.oomKilled, killed.terminationMs], [true, true, 50000]);
   assert.ok(Q.evaluateShutdown(killed).reasons.includes('forced-kill'));
   // readiness drop never observed independently
-  watch([{ ready: true, running: true }, { terminated: { exitCode: 0, reason: 'Completed', finishedAt: '2026-11-29T10:00:05Z' }, deletionTimestamp: '2026-11-29T10:00:00Z' }]);
+  watch([{ ready: true, running: true }, { terminated: { exitCode: 0, reason: 'Completed', finishedAt: '2026-11-29T10:00:05Z' }, deletionTimestamp: '2026-11-29T10:00:45Z', deletionGracePeriodSeconds: 45 }]);
   assert.equal((await a.shutdown.collect({ podUid: POD, generation: GEN })).statusReadinessDropped, false);
   void k;
 });
@@ -399,7 +399,7 @@ test('shutdown falls back to the exact CRI container on a verified Kind node, re
   const root = tmp();
   const runDir = path.join(root, '.offscreen', 'qualification', RUN);
   fs.mkdirSync(runDir, { recursive: true });
-  fs.writeFileSync(path.join(runDir, 'watch.jsonl'), `${JSON.stringify({ uid: POD, node: 'n1', containerId: 'abc123', ready: false, running: true, deletionTimestamp: '2026-11-29T10:00:00Z' })}\n`);
+  fs.writeFileSync(path.join(runDir, 'watch.jsonl'), `${JSON.stringify({ uid: POD, node: 'n1', containerId: 'abc123', ready: false, running: true, deletionTimestamp: '2026-11-29T10:00:45Z', deletionGracePeriodSeconds: 45 })}\n`);
   const docker = (label) => recorder((command, argv) => {
     if (command !== 'docker') return undefined;
     if (argv[0] === 'inspect') return ok(`${label}\n`);
