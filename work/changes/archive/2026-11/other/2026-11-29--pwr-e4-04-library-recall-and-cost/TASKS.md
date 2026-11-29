@@ -1,6 +1,6 @@
 # PWR-E4-04 | task queue
 
-Base `c7854dda213f5fd65fe2feb0378cabaa6a4e4a90`; recheck integration source before dispatch. Change independently READY; Cursor-commissioned; first eligible T01 after guard/shared preparation. One task at a time. Parent owns path lock and proof; each task may write its single draft only. [Group](../../../../open/technical-knowledge-refoundation/README.md) and [proof](PROOF.md).
+Base `c7854dda213f5fd65fe2feb0378cabaa6a4e4a90`; recheck integration source before dispatch. Change independently READY; Cursor-commissioned; first eligible T01 after guard/shared preparation. One task at a time. Parent owns path lock and proof; each task may write its single draft only. [Group](../../../../../designs/archive/technical-knowledge-refoundation/implementation-record/README.md) and [proof](PROOF.md).
 
 ## T01 | canonical-documents-and-packages | proposed task
 

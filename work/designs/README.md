@@ -18,7 +18,7 @@ Active investigations belong in `open/`; deferred worthwhile investigations belo
 
 ## Wiki refoundation checkpoint
 
-E1, E2 and E3 are accepted and integrated. [E4 Technical knowledge](open/technical-knowledge-refoundation/README.md) is open by owner selection, with owner-ratified D1–D4 and the independently READY, commissioned editorial batch. [E5 Whole-wiki integration](backlog/whole-wiki-integration/README.md) remains deferred until E4 acceptance and owner selection. E4 joint acceptance remains pending; E5 is not commissioned.
+E1–E4 are accepted. [E4 Technical knowledge](archive/technical-knowledge-refoundation/README.md) closed at `14461bef299bcfb4f374754a9a24a8a9f63372a0`. [E5 Whole-wiki integration](backlog/whole-wiki-integration/README.md) remains deferred until owner selection; not commissioned.
 
 ## Open dossier inventory (pre-triage)
 
@@ -27,7 +27,6 @@ Existing classifications below are historical starting points, not fresh disposi
 | Item | Status |
 | --- | --- |
 | [Next.js Foundation](open/nextjs-foundation/README.md) | OPEN, E1 owner-ratified 2026-11-29; [DEFENDED pass 02](open/nextjs-foundation/committee/pass-02.md) at `20e2d731ad6f34e885cb6983af3d047a672db576`; [proposed Change batch](../changes/open/nextjs-foundation/README.md), next independent readiness after named planner gates. No commission or live operations. |
-| [Technical knowledge refoundation E4](open/technical-knowledge-refoundation/README.md) | OPEN, owner-ratified D1–D4 2026-11-29; [DEFENDED](open/technical-knowledge-refoundation/committee/pass-01.md) at `7bd3326f862c211745a5853efc1ff7bd1ae1ad96`. [PWR-E4-01–11 READY](../changes/open/technical-knowledge-refoundation/README.md) at `9495b54c706a68b3832c7da0d50fbe856c300cc2`; Cursor batch commissioned; 11 dependency-gated. Next: joint editorial acceptance. |
 | [API Foundation](open/api-foundation/README.md) | OPEN for execution/acceptance; E1 owner-ratified 2026-11-29 at `52fafa61558bc6b85077da0c174498f07ce59ace`, [DEFENDED pass 02](open/api-foundation/committee/pass-02.md); canonical promotion and [proposed API-E1-01–18](../changes/open/api-foundation/README.md). Next independent readiness review, no commission or live operations. |
 | [Database foundation](open/database-foundation/README.md) | E1 open. Runtime/lifecycle DBF-E1-01–04 source archived; joint offline and bounded PostgreSQL component PASS at `746115b614e017df76490c5bfe47fbf5a4c0e118`. G1 recovery technical PASS at `ca70eeb6fc3062efbea6f7a55b84cb26ed020d94`; 100-connection baseline source PASS at `8595b3317af25d280cb50378418415d715bd0406`. Staged scope integrated into main; G2 credential authority, occupied maintenance and wider VER04 proof remain open. |
 | [Product and wiki refoundation](https://github.com/DenisSkulovic/offscreen-rpg/blob/89a7405f2576ac504b2eeb5f32d93d7bc257de69/work/designs/archive/product-and-wiki-refoundation/README.md) | E1 DEFENDED at `ea1df9bac04bb3aa6b874ef3727e7478c753ccd2`; owner accepted the editorial foundation 2026-11-28. PWR-E1-01–04 archived; editorial and scoped navigation acceptance PASS (documentation only). Retired group register in [implementation record](https://github.com/DenisSkulovic/offscreen-rpg/blob/89a7405f2576ac504b2eeb5f32d93d7bc257de69/work/designs/archive/product-and-wiki-refoundation/implementation-record/README.md). |

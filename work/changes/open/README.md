@@ -7,7 +7,6 @@
 **Next.js Foundation E1:** [NEXT-E1 construction and qualification batch](nextjs-foundation/README.md); owner-ratified, independently DEFENDED at `20e2d731ad6f34e885cb6983af3d047a672db576`; Proposed, independent readiness pending; see named planner gates. No commission, live mutation or queue change.
 
 
-**Technical Knowledge Refoundation E4:** [PWR-E4-01–11 READY batch](technical-knowledge-refoundation/README.md); owner-ratified D1–D4, 01–10 READY, 11 READY dependency-gated; Cursor batch commissioned, plan guards and shared preparation pending; no queue change.
 
 **Storyteller and Player Experience Refoundation E3:** archived. [Group](../archive/2026-11/other/storyteller-and-player-experience-refoundation/README.md). The open group is retired.
 

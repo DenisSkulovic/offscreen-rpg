@@ -1,6 +1,6 @@
 # PWR-E4-06 | article-specific source and conservation map
 
-Frozen original `c7854dda213f5fd65fe2feb0378cabaa6a4e4a90`. Read only the section for the assigned article; the exact section ranges below refer to the original (not mutable line numbers after staging). See [shared conservation policy](../../../../open/technical-knowledge-refoundation/SOURCE-MAP.md#conservation-policy-and-exact-destinations). Every direct section body keeps every material claim under its existing owner and same heading, with exact authority and scope. No discretionary transfer or deletion. Only explicitly named correction/label exceptions are authorized.
+Frozen original `c7854dda213f5fd65fe2feb0378cabaa6a4e4a90`. Read only the section for the assigned article; the exact section ranges below refer to the original (not mutable line numbers after staging). See [shared conservation policy](../../../../../designs/archive/technical-knowledge-refoundation/implementation-record/SOURCE-MAP.md#conservation-policy-and-exact-destinations). Every direct section body keeps every material claim under its existing owner and same heading, with exact authority and scope. No discretionary transfer or deletion. Only explicitly named correction/label exceptions are authorized.
 
 ## accessibility-and-performance
 

@@ -1,6 +1,6 @@
 # E4 | joint cutover and proof contract
 
-Source baseline `c7854dda213f5fd65fe2feb0378cabaa6a4e4a90`; comparison to remote `0c137ec46dfe78dc64d80292c542db8c4bd8687a` showed only concurrent Design changes. Release reconciliation at `7d29259beaa96fa1f927a1c012cfc0a912412eab` preserves the exact four approved Next E1 article leads and newer protected/no-op owners; see SOURCE-MAP. This candidate is not a runtime or final semantic PASS. Owner-operated preflight evidence already captured; rerun only on changed integration baseline or actual candidate. [Evidence](PREFLIGHT-EVIDENCE.json) records exact baseline identities. [Design acceptance](../../../designs/open/technical-knowledge-refoundation/ACCEPTANCE.md) owns the seven reader journeys and semantic negatives. No new guard or retrieval engine.
+Source baseline `c7854dda213f5fd65fe2feb0378cabaa6a4e4a90`; comparison to remote `0c137ec46dfe78dc64d80292c542db8c4bd8687a` showed only concurrent Design changes. Release reconciliation at `7d29259beaa96fa1f927a1c012cfc0a912412eab` preserves the exact four approved Next E1 article leads and newer protected/no-op owners; see SOURCE-MAP. This candidate is not a runtime or final semantic PASS. Owner-operated preflight evidence already captured; rerun only on changed integration baseline or actual candidate. [Evidence](PREFLIGHT-EVIDENCE.json) records exact baseline identities. [Design acceptance](../ACCEPTANCE.md) owns the seven reader journeys and semantic negatives. No new guard or retrieval engine.
 
 ## Exact custody
 
@@ -138,7 +138,7 @@ After proof and current-main reconciliation, 11 writes final index as specified 
 | `tools/chamber/README.md` | 1 exact replacement(s) |
 | `tools/chamber/src/README.md` | 1 exact replacement(s) |
 
-All are exact mechanical substitutions in [11 source map](2026-11-29--pwr-e4-11-canonical-cutover/SOURCE-MAP.md), checked against frozen source and existing destination paths. No other external writes authorized. `packages/db/README.md` and protected foundation links are separately owned; runbooks, STATUS, Atlas and unrelated stale routes are E5/owner debt. Correcting a known stale path does not imply fresh runtime proof.
+All are exact mechanical substitutions in [11 source map](../../../../changes/archive/2026-11/other/2026-11-29--pwr-e4-11-canonical-cutover/SOURCE-MAP.md), checked against frozen source and existing destination paths. No other external writes authorized. `packages/db/README.md` and protected foundation links are separately owned; runbooks, STATUS, Atlas and unrelated stale routes are E5/owner debt. Correcting a known stale path does not imply fresh runtime proof.
 
 ## Post-cutover proof
 

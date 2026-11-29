@@ -8,7 +8,7 @@
 
 **Agent Engineering Harness E1:** [AEH-E1-01](archive/2026-11/agent-engineering-harness/2026-11-29--aeh-e1-01-policy-cutover/CHANGE.md) accepted and archived; individual and joint qualification PASS.
 
-**Technical Knowledge Refoundation E4:** [PWR-E4-01–11 READY batch](open/technical-knowledge-refoundation/README.md); owner-ratified D1–D4, 01–10 READY, 11 READY dependency-gated; Cursor batch commissioned, plan guards and shared preparation pending; no queue change.
+**Technical Knowledge Refoundation E4:** PWR-E4-01–11 Done; owner accepted `14461bef299bcfb4f374754a9a24a8a9f63372a0`. [Archived implementation and acceptance](../designs/archive/technical-knowledge-refoundation/implementation-record/README.md). No queue change.
 
 **Storyteller and Player Experience Refoundation E3:** accepted at `855de40a183e22610b622577a8483a253be17283`. [Group](archive/2026-11/other/storyteller-and-player-experience-refoundation/README.md) · [PWR-E3-05](archive/2026-11/other/2026-11-29--pwr-e3-05-canonical-cutover/CHANGE.md) · [Design](../designs/archive/storyteller-and-player-experience-refoundation/README.md).
 

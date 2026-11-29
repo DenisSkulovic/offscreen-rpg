@@ -1,6 +1,6 @@
 # PWR-E4-11 | exact index and source-route map
 
-Source `c7854dda213f5fd65fe2feb0378cabaa6a4e4a90`. The index keeps all original headings and all existing 61 article routes, reorganized within those headings by D2 six responsibility domains; no new canonical authority. Original index blob `66547b91e7f5abcf9b675a6de8955c5f8be9c4d7`. Preserve the original authority/proof distinction, current Agent Worker accepted bounded source foundation (native qualification NOT established), selected Next E1 (construction and joint qualification NOT RUN), all 61 routes, exact governing heading when available, and existing source/STATUS/verification routes. Do not let the index select a pending design. [Shared map](../../../../open/technical-knowledge-refoundation/SOURCE-MAP.md) gives exact article paths and lanes.
+Source `c7854dda213f5fd65fe2feb0378cabaa6a4e4a90`. The index keeps all original headings and all existing 61 article routes, reorganized within those headings by D2 six responsibility domains; no new canonical authority. Original index blob `66547b91e7f5abcf9b675a6de8955c5f8be9c4d7`. Preserve the original authority/proof distinction, current Agent Worker accepted bounded source foundation (native qualification NOT established), selected Next E1 (construction and joint qualification NOT RUN), all 61 routes, exact governing heading when available, and existing source/STATUS/verification routes. Do not let the index select a pending design. [Shared map](../../../../../designs/archive/technical-knowledge-refoundation/implementation-record/SOURCE-MAP.md) gives exact article paths and lanes.
 
 | Original heading | Exact retained destination |
 | --- | --- |
@@ -17,7 +17,7 @@ Apply only after checking each old anchor occurs exactly once in the actual curr
 Old exact substring:
 
 ```text
-[bounded acceptance](../../../../open/technical-knowledge-refoundation/work/designs/archive/agent-core-monorepo-map/OWNER-ACCEPTANCE.md)
+[bounded acceptance](../../../../../designs/archive/technical-knowledge-refoundation/implementation-record/work/designs/archive/agent-core-monorepo-map/OWNER-ACCEPTANCE.md)
 ```
 
 Replacement:
@@ -161,7 +161,7 @@ Replacement:
 Old exact substring:
 
 ```text
-[story façade](../../../../open/technical-knowledge-refoundation/stories/index.ts)
+[story façade](../../../../../designs/archive/technical-knowledge-refoundation/implementation-record/stories/index.ts)
 ```
 
 Replacement:
@@ -173,7 +173,7 @@ Replacement:
 Old exact substring:
 
 ```text
-[story persistence](../../../../open/technical-knowledge-refoundation/stories/persistence.ts)
+[story persistence](../../../../../designs/archive/technical-knowledge-refoundation/implementation-record/stories/persistence.ts)
 ```
 
 Replacement:

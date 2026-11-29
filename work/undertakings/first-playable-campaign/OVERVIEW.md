@@ -26,7 +26,7 @@ Rough weights: platform/runtime 20%, edge 15%, knowledge 20%, Storyteller/infere
 | State | Human-readable outcome |
 | --- | --- |
 | Established, bounded | Local distributed infrastructure, observability, Temporal host and initial generic agent foundation |
-| In flight | Reliable developer activation/Worker qualification, database remaining gates, renewed API and web host; current knowledge/harness housekeeping in their own lanes |
+| In flight | Reliable developer activation/Worker qualification, database remaining gates, renewed API and web host; E4 technical knowledge and engineering harness accepted; no new gameplay proof |
 | Missing | Real versioned agent knowledge, safe model execution, minimal new campaign authority, Storyteller mission, durable game integration and player path |
 | Finish line | A real authenticated campaign advances through at least five model-authored scenes (aim for ten), retaining choices and facts after reload |
 

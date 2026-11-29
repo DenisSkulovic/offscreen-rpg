@@ -1,6 +1,6 @@
 # PWR-E4 | Technical knowledge refoundation
 
-**State:** READY all 11 Changes, [independent review 02](committee/readiness-02.md) at `9495b54c706a68b3832c7da0d50fbe856c300cc2`; H01 closed, M01/M02 resolved. **Design:** [E4 independently DEFENDED and owner-ratified D1–D4](../../../designs/open/technical-knowledge-refoundation/README.md), reviewed `7bd3326f862c211745a5853efc1ff7bd1ae1ad96`. **Commission:** owner 2026-11-29, PWR-E4-01–11 via Cursor, 11 dependency-gated; actual guard PASS and shared preparation before dispatch. **Frozen source:** `c7854dda213f5fd65fe2feb0378cabaa6a4e4a90`; approved concurrent-source reconciliation at `7d29259beaa96fa1f927a1c012cfc0a912412eab` in [source map](SOURCE-MAP.md). **Target:** `implementation/technical-knowledge-refoundation`. No global queue change, live operations or provider calls. [Joint proof](JOINT-PROOF.md); [preflight evidence](PREFLIGHT-EVIDENCE.json) is not a child read.
+**State:** Done; all eleven Changes complete and joint acceptance PASS at `14461bef299bcfb4f374754a9a24a8a9f63372a0`; owner accepted 2026-11-29. [Acceptance](committee/acceptance-01.md) · [Design](../README.md). Remaining sections document the historical execution plan and receipts, not current dispatch instructions.
 
 ## Lanes and custody
 
@@ -8,17 +8,17 @@
 
 | Change | Owned authored draft files | Readiness / prerequisites |
 | --- | ---: | --- |
-| [PWR-E4-01 Engine authority and lifecycle](../../archive/2026-11/other/2026-11-29--pwr-e4-01-engine-authority/CHANGE.md) | 4 | source construction Done; joint semantic acceptance transferred to 11, not passed |
-| [PWR-E4-02 Mechanics, chronology and simulation](../../archive/2026-11/other/2026-11-29--pwr-e4-02-mechanics-and-chronology/CHANGE.md) | 4 | Done source; joint semantic acceptance not passed, held by 11 |
-| [PWR-E4-03 Storyteller execution and publication](../../archive/2026-11/other/2026-11-29--pwr-e4-03-storyteller-execution/CHANGE.md) | 4 | Done source construction; joint semantic acceptance transferred to 11, not passed |
-| [PWR-E4-04 Library, recall, settings and cost](../../archive/2026-11/other/2026-11-29--pwr-e4-04-library-recall-and-cost/CHANGE.md) | 5 | Source-joined; joint semantic proof remains with PWR-E4-11 and is not passed |
-| [PWR-E4-05 Frontend architecture and interaction](../../archive/2026-11/other/2026-11-29--pwr-e4-05-client-architecture/CHANGE.md) | 3 | Source-joined; joint semantic proof remains with PWR-E4-11 and is not passed |
-| [PWR-E4-06 Presentation, accessibility and POC](../../archive/2026-11/other/2026-11-29--pwr-e4-06-presentation-and-accessibility/CHANGE.md) | 5 | Source-joined; joint semantic proof remains with PWR-E4-11 and is not passed |
-| [PWR-E4-07 Administration, trust and spending](../../archive/2026-11/other/2026-11-29--pwr-e4-07-staff-and-trust/CHANGE.md) | 5 | Source-joined; joint semantic proof remains with PWR-E4-11 and is not passed |
-| [PWR-E4-08 Application observability and evidence](../../archive/2026-11/other/2026-11-29--pwr-e4-08-application-observability/CHANGE.md) | 5 | Source-joined; joint semantic proof remains with PWR-E4-11 and is not passed |
-| [PWR-E4-09 Chamber and experiment semantics](../../archive/2026-11/other/2026-11-29--pwr-e4-09-chamber-and-experiments/CHANGE.md) | 2 | Source-joined; joint semantic proof remains with PWR-E4-11 and is not passed |
-| [PWR-E4-10 Product-facing platform boundaries](../../archive/2026-11/other/2026-11-29--pwr-e4-10-platform-boundaries/CHANGE.md) | 3 | Source-joined; joint semantic proof remains with PWR-E4-11 and is not passed |
-| [PWR-E4-11 Canonical publication and joint acceptance](2026-11-29--pwr-e4-11-canonical-cutover/CHANGE.md) | 1 | READY (dependency-gated); 01–10 joined; exact stage inventory; current-main reconciliation |
+| [PWR-E4-01 Engine authority and lifecycle](../../../../changes/archive/2026-11/other/2026-11-29--pwr-e4-01-engine-authority/CHANGE.md) | 4 | Done; joint editorial acceptance PASS |
+| [PWR-E4-02 Mechanics, chronology and simulation](../../../../changes/archive/2026-11/other/2026-11-29--pwr-e4-02-mechanics-and-chronology/CHANGE.md) | 4 | Done; joint editorial acceptance PASS |
+| [PWR-E4-03 Storyteller execution and publication](../../../../changes/archive/2026-11/other/2026-11-29--pwr-e4-03-storyteller-execution/CHANGE.md) | 4 | Done; joint editorial acceptance PASS |
+| [PWR-E4-04 Library, recall, settings and cost](../../../../changes/archive/2026-11/other/2026-11-29--pwr-e4-04-library-recall-and-cost/CHANGE.md) | 5 | Done; joint editorial acceptance PASS |
+| [PWR-E4-05 Frontend architecture and interaction](../../../../changes/archive/2026-11/other/2026-11-29--pwr-e4-05-client-architecture/CHANGE.md) | 3 | Done; joint editorial acceptance PASS |
+| [PWR-E4-06 Presentation, accessibility and POC](../../../../changes/archive/2026-11/other/2026-11-29--pwr-e4-06-presentation-and-accessibility/CHANGE.md) | 5 | Done; joint editorial acceptance PASS |
+| [PWR-E4-07 Administration, trust and spending](../../../../changes/archive/2026-11/other/2026-11-29--pwr-e4-07-staff-and-trust/CHANGE.md) | 5 | Done; joint editorial acceptance PASS |
+| [PWR-E4-08 Application observability and evidence](../../../../changes/archive/2026-11/other/2026-11-29--pwr-e4-08-application-observability/CHANGE.md) | 5 | Done; joint editorial acceptance PASS |
+| [PWR-E4-09 Chamber and experiment semantics](../../../../changes/archive/2026-11/other/2026-11-29--pwr-e4-09-chamber-and-experiments/CHANGE.md) | 2 | Done; joint editorial acceptance PASS |
+| [PWR-E4-10 Product-facing platform boundaries](../../../../changes/archive/2026-11/other/2026-11-29--pwr-e4-10-platform-boundaries/CHANGE.md) | 3 | Done; joint editorial acceptance PASS |
+| [PWR-E4-11 Canonical publication and joint acceptance](../../../../changes/archive/2026-11/other/2026-11-29--pwr-e4-11-canonical-cutover/CHANGE.md) | 1 | Done; joint editorial acceptance PASS |
 
 **Branch preparation:** integration custodian (11 exclusive owner) creates one isolated implementation worktree from current accepted planning main; branch must not already contain a foreign stage tree. Verify no `docs-next` on main or target before preparation. Create exactly `docs-next/README.md` on the target with content specified in JOINT-PROOF, commit once; this is a shared preparation step, not execution of 11 or a cyclic predecessor. Each Change gets branch `change/pwr-e4-NN-<slug>` from that target in a separate worktree; verify actual branch, base, dirty paths and `pnpm repo:change-branch` applicable guard. Serial join and shared catalog/archive updates by custodian only. Preserve existing worktree/branch custody; no deletion of unrelated branches or worktrees. Independently eligible lanes do not wait on each other. A blocked sibling does not stop disjoint work.
 
