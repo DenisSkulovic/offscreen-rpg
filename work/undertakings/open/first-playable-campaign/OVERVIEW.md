@@ -14,7 +14,7 @@ These are **judgment estimates of completed versus remaining engineering effort 
 | --- | ---: | ---: | --- |
 | Platform & durable runtime | ~70% | ~30% | `■■■■■■■■■■■■■■□□□□□□` substantial local infrastructure and native Temporal host; DER planning READY, Worker recovery and exact consumer proof outstanding |
 | API, identity & web host | ~35% | ~65% | `■■■■■■■□□□□□□□□□□□□□` both E1 hosts ratified and independently construction-ready; authenticated integration and durable product API delivery (D08/D09) still missing |
-| Versioned knowledge & Workbench | ~15% | ~85% | `■■■□□□□□□□□□□□□□□□□□` D01 E1 ratified and implementation planned; Library/Workbench and actual revision realization/proof outstanding |
+| Versioned knowledge & Workbench | ~15% | ~85% | `■■■□□□□□□□□□□□□□□□□□` D01 E1 ratified and implementation planned; Library/Workbench and actual revision realization/proof outstanding; D02 Library/Workbench selected |
 | Storyteller & guarded inference | ~20% | ~80% | `■■■■□□□□□□□□□□□□□□□□` inference Design selected; real guarded domain mission not established |
 | Campaign authority & joint play | ~10% | ~90% | `■■□□□□□□□□□□□□□□□□□□` campaign authority Design selected; narrative-only successor and end-to-end result not demonstrated |
 | **Overall** | **~30%** | **~70%** | `■■■■■■□□□□□□□□□□□□□□` provisional effort/risk weighting, not gameplay completeness |
@@ -48,7 +48,7 @@ flowchart LR
 
 ## Next cycles
 
-D01 E1 is ratified; review the proposed [implementation batch](../../../changes/open/document-versioning-foundation/README.md) independently and require explicit commission. Continue selected inference and campaign authority investigations; in parallel finish existing foundation commitments. Design Library/Workbench on the ratified revision interface and Storyteller as domain contracts emerge. Select D08 authenticated API/web integration when the owner chooses; D09 durable operation delivery co-designs with domain/durable execution, and D07 connects the compatible player UI. The [candidate Design map](UNDERTAKING.md#candidate-design-horizon) owns the flexible sequence and launch links, including explicit deferred D01 E2 storage lifecycle and E3 scaling gates before external adoption. Carry all required outcomes across intermediate Design closures, but combine settled obligations where appropriate instead of manufacturing reviews. Effort percentages are unchanged: ratification is not source realization or playable evidence.
+D01 E1 is ratified; review the proposed [implementation batch](../../../changes/open/document-versioning-foundation/README.md) independently and require explicit commission. Continue selected inference and campaign authority investigations; in parallel finish existing foundation commitments. Continue selected D02 Library/Workbench on the ratified revision interface and Storyteller as domain contracts emerge. Select D08 authenticated API/web integration when the owner chooses; D09 durable operation delivery co-designs with domain/durable execution, and D07 connects the compatible player UI. The [candidate Design map](UNDERTAKING.md#candidate-design-horizon) owns the flexible sequence and launch links, including explicit deferred D01 E2 storage lifecycle and E3 scaling gates before external adoption. Carry all required outcomes across intermediate Design closures, but combine settled obligations where appropriate instead of manufacturing reviews. Effort percentages are unchanged: ratification is not source realization or playable evidence.
 
 | Milestone | At kickoff |
 | --- | --- |

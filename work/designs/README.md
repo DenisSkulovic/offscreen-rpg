@@ -26,6 +26,7 @@ Existing classifications below are historical starting points, not fresh disposi
 
 | Item | Status |
 | --- | --- |
+| [FPC-D02 Library and Workbench](open/library-and-workbench/README.md) | OPEN, owner-selected E1 2026-11-30; high-level direction discussion, then source investigation and D01/D04/D05 boundary reconciliation. Not ratified, no implementation or live permission. |
 | [FPC-D04 Campaign and Scene Authority](open/campaign-scene-authority/README.md) | OPEN, owner-selected E1; proposed target, EVIDENCE-GATED on D02/D05 interfaces and integration mapping. No ratification, implementation or live operations. |
 | [Inference Foundation](open/inference-foundation/README.md) | OPEN, FPC-D03 E1 owner-selected 2026-11-29; evolutionary investigation, next SDK/financial/route evidence closure and self-defense. Not ratified, no implementation or live permission. |
 | [Document Versioning Foundation FPC-D01](open/document-versioning-foundation/README.md) | OPEN; owner-ratified 2026-11-29 at `47fed995d1675d039b637aa99e9c4f26d63b614c`, [DEFENDED pass 01](open/document-versioning-foundation/committee/pass-01.md); canonical selected target, [proposed Change batch](../changes/open/document-versioning-foundation/README.md) next independent readiness; native proof held separately. No commission or live operations. |
