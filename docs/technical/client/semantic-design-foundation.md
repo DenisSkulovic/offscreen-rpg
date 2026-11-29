@@ -33,7 +33,7 @@ apps/web/src/features/play/
 
 Define scale names for spacing, font size, leading, reading measure, focus ring, surface elevation, borders, radius, and restrained durations. Establish **semantic roles** below and map local existing values without an unapproved wholesale reskin:
 
-| Immutable system/platform | Reader/book | Creative scene, optional |
+| Immutable system/platform | Reader (Book is the first POC realization) | Creative scene, optional |
 | --- | --- | --- |
 | `--ui-canvas`, `--ui-ink`, `--ui-muted`, `--ui-focus` | `--reader-paper`, `--reader-ink`, `--reader-muted`, `--reader-measure` | `--scene-backdrop`, `--scene-accent`, `--scene-light-strength` |
 | `--ui-border`, `--ui-action`, `--ui-action-ink` | `--reader-edge`, `--reader-shadow`, `--reader-spacing` | `--scene-motion`, `--scene-vignette`, `--scene-texture` |
@@ -41,7 +41,7 @@ Define scale names for spacing, font size, leading, reading measure, focus ring,
 
 These are **illustrative role names approved as architecture direction**, not a frozen names registry; implement names once, document and test them. Never set system success, error or disabled colors from scene mood; those stay on the platform roles above. Normalize supplied hex/gradient only through the existing V1 resolver. User/OS overrides apply last (forced-colors, zoom, reduced motion, text selection, no-art). A Storyteller cannot inject CSS selectors, image URLs or arbitrary custom properties.
 
-**Safe cascade:** default platform role → consistent Book role → validated scene-specific decoration → platform safety/interaction. A shared button in an error state cannot inherit a red danger meaning from the cave's lighting.
+**Safe cascade:** default platform role → consistent reader role (Book is the first POC realization) → validated scene-specific decoration → platform safety/interaction. A shared button in an error state cannot inherit a red danger meaning from the cave's lighting.
 
 **Dated realization: implemented registry (UI01, fixture-tested):** the role names in the table are the registry in `apps/web/src/shared/design/tokens.css`, loaded once from `apps/web/app/style.css`. `:root` copies the existing app-chrome and book-paper values. `.story-frame` and `.stories-library` redefine a role only where that surface already used a different hex, then point the local `--sf-*` or `--sl-*` name at it. A resolved scene may set `--sf-chrome-*`, `--sf-stage`, `--sf-option-*`, `--sf-vignette`, and `--sf-texture` on `.story-viewport`. It does not assign `--ui-danger`, `--ui-focus`, `--ui-action`, `--ui-action-ink`, `--ui-attention`, `--ui-success`, `--reader-ink`, `--sf-ink`, `--sf-focus`, `--sf-action`, or `--sf-status-attention`. `--ui-danger` and `--ui-success` are painted only by `SystemNotice` and the critical `Action` variant. A scene still cannot assign them. This records the cascade that source now enforces. It does not accept a final palette.
 

@@ -1,12 +1,12 @@
 # Storyteller
 
-Offscreen RPG treats the Storyteller as a **writer with persistent knowledge**, not as the game's authority and not as an immortal chat. You read for prose, consequence, and continuity; the application decides what becomes mechanically true, what may be spent, and what enters canon. This hub maps the product contract as it stands on the implementation branch: where craft lives, how memory and profiles shape a turn, how the Library and Workbench feed investigation, and where epistemic rules and spend boundaries sit outside the writer's voice.
+Offscreen RPG treats the Storyteller as a **writer with persistent knowledge**, not as the game's authority and not as an immortal chat. You read for prose, consequence, and continuity; the application decides what becomes mechanically true, what may be spent, and what enters canon. This hub maps the product contract as selected: where craft lives, how memory and profiles shape a turn, how the Library and Workbench feed investigation, and where epistemic rules and spend boundaries sit outside the writer's voice.
 
 If you already know tabletop play, the split is familiar: the Storyteller may propose richly; **admission** is the gate that publishes one coherent outcome. What follows routes the **current selected contract** documented in the sibling articles and in [Gameplay and Storyteller concepts](../foundations/concepts.md)—not a superseded proposal from an earlier doc generation.
 
 ## How the Storyteller works
 
-A Storyteller **mission** (also called a task in technical contracts) begins from a small **pinned orientation**: exact source roots and situation facts the turn may treat as starting evidence. From those roots the writer may inspect the versioned **Library**, compare revisions, load **writing skills**, keep notes on a reconstructable **Workbench** (the player-facing name for the technical Workdesk), revise drafts, and—when the turn needs it—delegate a **bounded** research or editorial question to an optional assistant. The mission ends in a **proposal**: scene text, offers or intentions, and any source changes that should accompany them. **Game Authority** runs **admission**; refused or amended material never silently becomes fact.
+A Storyteller **mission** (also called a task in technical contracts) begins from a small **pinned orientation**: exact source roots and situation facts the turn may treat as starting evidence. From those roots the writer may inspect the versioned **Library**, compare revisions, load **writing skills**, keep notes on a reconstructable **Workbench** (product vocabulary for the private technical Workdesk, not a player-visible workspace), revise drafts, and—when the turn needs it—delegate a **bounded** research or editorial question to an optional assistant. The mission ends in a **proposal**: scene text, offers or intentions, and any source changes that should accompany them. **Game Authority** runs **admission**; refused or amended material never silently becomes fact.
 
 Nothing in this hub is a runtime graph. The diagram below is **conceptual**: it shows how product meaning flows from evidence to publication, not which service calls which API today.
 
@@ -66,7 +66,7 @@ Use this table as a **question-led map**. Each row points at the owner of the an
 
 Distinguish three kinds of material you will meet across those links:
 
-- **Selected target** — product meaning chosen for the refoundation branch; may exceed what STATUS lists as realized.
+- **Selected target** — product meaning selected for the product; may exceed what STATUS lists as realized.
 - **Illustrative specimen** — dated offline rehearsals, proposed evaluation families, or labeled examples that show a shape without certifying live play.
 - **Source and evidence** — committed behavior described in STATUS, focused test receipts, and technical pages that record scope and negatives.
 
@@ -76,4 +76,4 @@ Sustained multi-turn creative quality and long-horizon memory remain **unproved*
 
 When you need proof boundaries rather than philosophy, read [supported behavior and evidence limits](../../technical/storyteller/operation-and-controller.md#supported-behavior-and-evidence-limits) and the evaluation section of [Behavior and quality](behavior-and-quality.md#evaluation-and-evidence). Multi-day narrative acceptance families stay **proposed and blocked**; remembered-promise and quiet-breakfast rehearsals are **dated offline specimens**, not demonstrations of production play.
 
-This hub is a **route map**. It does not introduce a new runtime, a router-as-policy, or a standing general agent. For player-facing promises—entry, play, return—use the Experience hub when it lands; the Storyteller articles own writer craft and continuity, not the whole reader shell.
+This hub is a **route map**. It does not introduce a new runtime, a router-as-policy, or a standing general agent. For player-facing promises—entry, play, return—use the [Experience hub](../experience/README.md). The Storyteller articles own writer craft and continuity, not the whole reader shell.

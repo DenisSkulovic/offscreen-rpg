@@ -1,6 +1,6 @@
 # Library and workbench
 
-The Storyteller is a writer with durable knowledge, not Game Authority and not an immortal chat. Players meet the result as admitted scenes and choices; behind that boundary the product provides a **Library** of versioned story knowledge and a **Workbench**—the player-facing name of the technical **Workdesk**—where one mission stages research and revision before anything becomes canon. Shared vocabulary for missions, admission, scenes, and pins lives in [concepts](../foundations/concepts.md). Promoted creative-workspace outcomes from the archived [Writer dossier](../../../work/designs/archive/story-creation-and-writers-workbench/README.md) inform this page; unratified research protocols are evidence only. What is actually built is recorded in [STATUS](../../../STATUS.md).
+The Storyteller is a writer with durable knowledge, not Game Authority and not an immortal chat. Players meet the result as admitted scenes and choices; This article describes the selected product architecture, not a claim of full realization. Behind that boundary the product provides a **Library** of versioned story knowledge and a **Workbench**—product vocabulary for the private technical **Workdesk**, not a player-facing workspace—where one mission stages research and revision before anything becomes canon. Shared vocabulary for missions, admission, scenes, and pins lives in [concepts](../foundations/concepts.md). Promoted creative-workspace outcomes from the archived [Writer dossier](../../../work/designs/archive/story-creation-and-writers-workbench/README.md) inform this page; unratified research protocols are evidence only. What is actually built is recorded in [STATUS](../../../STATUS.md).
 
 ## Creative workspace
 
@@ -11,14 +11,14 @@ Three surfaces cooperate inside one bounded turn:
 | Surface | What it is | What it is not |
 | --- | --- | --- |
 | Library | Versioned, navigable story knowledge with exact roots and revisions | One prompt, an open filesystem, or a marketplace |
-| Workbench | Mission-local staged notes, drafts, and research artifacts | Player-visible editor, canon, or world authority |
+| Workbench | Product name for the private technical Workdesk: mission-local staged notes, drafts, and research artifacts | Player-visible editor, canon, or world authority |
 | Skills and assistants | Versioned craft guidance and optional bounded research | Permission grants, spend authority, or publishers |
 
 The Storyteller proposes; **admission** is Game Authority's gate. A saved sentence in the Workbench is provisional. A readable Markdown paragraph is not mechanical state. That split is developed in [from proposal to published continuity](#from-proposal-to-published-continuity) and in technical [generation and publication](../../technical/storyteller/generation-and-publication.md).
 
 ## Library, sources, and authored experiences
 
-The **Library** is persistent, branch-aware, versioned knowledge. Paths help authors navigate; immutable object identity, content hash, role, provenance, visibility, and historical root membership are authority. A story has a **Story Library** whose head advances only through admitted publication. **Reference libraries**—reusable world packages, rule packages, and similar authored roots—mount as read-only shelves with pinned hashes; reading from a shelf is evidence, not an automatic commit into campaign canon.
+The **Library** is persistent, branch-aware, versioned knowledge. Paths help authors navigate; immutable object identity, content hash, role, provenance, visibility, and historical root membership are authority. A story has a **Story Library** whose head advances only through admitted publication. **Reference libraries**—reusable world packages, rule packages, and similar authored roots—are the selected shape for read-only shelves with pinned hashes. Pinned reference shelves are a [selected target, not implemented](../../technical/storyteller/canonical-documents-and-packages.md#pinned-reference-shelves--selected-target-not-implemented-lib04). Reading from a shelf is evidence, not an automatic commit into campaign canon.
 
 Conventional entry documents are orientation, not magic filenames:
 
@@ -30,7 +30,7 @@ The Library also holds world lore, published passages, private possibilities, at
 
 **Authored shelves, start pins, and campaign overlay** are deliberately separate identities. **Source canon** is the exact pinned world-library material at start. **Campaign canon** adds published developments and admitted overlay documents permitted under the campaign's [canon invention policy](profiles-and-settings.md#canon-invention-policy). A campaign overlay reuses unchanged objects from its pinned roots; later edits to the reusable package do not rewrite an existing story's historical roots. **Selected** configuration (which roots and revisions a player chose) and **actual** admitted state (what Game Authority committed) can diverge until publication; neither branch of a fork may read a parent or sibling's later private or public documents merely because ids or search infrastructure are shared.
 
-There is no arbitrary import marketplace, no execution of user-authored code from package bytes, and no permission for pretrained model recollection to substitute for supplied world material. Bounded user-authorized import, validation, and immutable root publication are described in [content package authoring](../../../runbooks/content-package-authoring.md) and [canonical documents and packages](../../technical/storyteller/canonical-documents-and-packages.md).
+There is no arbitrary import marketplace, no execution of user-authored code from package bytes, and no permission for pretrained model recollection to substitute for supplied world material. Bounded user-authorized import, validation, and immutable root publication are described in [content package authoring](../../runbooks/content-package-authoring.md) and [canonical documents and packages](../../technical/storyteller/canonical-documents-and-packages.md).
 
 A **prepared experience** is a reusable complete composition: applicable world and rule library roots, creative profile and constraints, starting circumstances, optional presentation, and visibility choices exposed at entry—not a text seed welded to a generic wizard. Two lives may pin the same prepared world and diverge only through admitted play and overlay. Custom play still records a **Story Prompt** as verbatim intent even when no prepared package is selected. How players reach that composition is [entry and onboarding](../experience/entry-and-onboarding.md).
 
@@ -58,7 +58,7 @@ Creative temperament and initiative stay with [profiles and settings](profiles-a
 
 ## From proposal to published continuity
 
-Every turn ends in a **proposal**: scene prose, visible choices with stored intentions, and any source changes that should accompany them. **Publication** is Game Authority's coherent commit under captured roots, actor, generation, operation, and narrative revision fences. The writer never mutates canon or mechanics directly.
+A Storyteller generation mission submits a **proposal**: scene prose, visible choices with stored intentions, and any source changes that should accompany them. Quiet admitted progress can still finish without a generation mission. **Publication** is Game Authority's coherent commit under captured roots, actor, generation, operation, and narrative revision fences. The writer never mutates canon or mechanics directly.
 
 A **committed scene** is a historical boundary, not only prose. It binds the immutable passage and choices to the exact Library root, semantic world-state frontier, effective creative and rule pins, and active fictional commitments at that point. Internal chain-of-thought is not player history. Summaries and search hits are derived aids; exact source objects and receipts remain authoritative for what was admitted.
 
