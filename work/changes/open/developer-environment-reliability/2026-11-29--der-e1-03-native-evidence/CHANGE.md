@@ -1,6 +1,6 @@
 # DER-E1-03 | Native qualification process and evidence continuity
 
-**Status:** PLANNER-BLOCKED pending focused confirmation of the residual H03 correction; [independent pass 02](../committee/readiness-02.md); not commissioned. **Baseline:** `eb38918dbb42dca0033b8e2a09db34c83188fdcb` (`main`). **Target:** `implementation/developer-environment-reliability` (create only on commission); individual Change branch/worktree. [Group register](../README.md).
+**Status:** READY (dependency-gated on verified 01/02 joins); residual H03 closed in [independent pass 03](../committee/readiness-03.md); not commissioned. **Baseline:** `eb38918dbb42dca0033b8e2a09db34c83188fdcb` (`main`). **Target:** `implementation/developer-environment-reliability` (create only on commission); individual Change branch/worktree. [Group register](../README.md).
 
 **Outcome:** native acceptance cannot pass on missing lease, a reused Pod name, mixed container incarnations, or silent log truncation. Closes A3 and the narrowly inspected native adapter evidence holes. Depends on 01 shared ownership and 02 actual image contract; no Worker Runtime architecture redesign or expansion of mission cases. Preserve original oracle and case cardinality. Qualification is still NOT RUN until owner operates exact joined source.
 
