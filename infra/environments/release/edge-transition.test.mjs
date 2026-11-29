@@ -15,11 +15,19 @@ import {
   WEB_PROTOCOL_VALUE,
   admitEdgeBarrier,
   assertEdgeBarrier,
+  buildMutablePatch,
+  captureWebGeneration,
+  compareWebGeneration,
+  deploymentPatchTarget,
   evaluateEdgeState,
+  planEdgeGeneration,
+  runPreparedEdgeTransition,
+  servicePatchTarget,
   observeEdgeState,
   readKubectlJson,
   recheckEdgeBarrier,
 } from './edge-transition.mjs';
+import { partitionPreparedEdgeDocuments } from './rollout.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, '../../..');
@@ -414,4 +422,495 @@ test('reset path locks via destroy.sh source: lock acquired before the first obs
   assert.match(afterLock, /kubectl|kind|docker/);
   const beforeLock = text.slice(0, acquire).split('\n').filter((l) => !l.trim().startsWith('#'));
   assert.ok(!beforeLock.some((l) => /\b(kind|kubectl|docker)\s+(get|delete|config|volume|image)/.test(l)));
+});
+
+
+// =============================================================================================
+// NEXT-E1-19 T03 | G1 generation transaction. Stateful in-memory fake world: no kubectl, no
+// network, no filesystem; `patchObject` enforces JSON Patch uid/resourceVersion tests like the
+// API server would, and every write/recovery/probe is recorded in one ordered trace.
+// =============================================================================================
+
+const ANNO = 'offscreen.rpg/deployment-image-id';
+const OLD = 'sha256:' + '1'.repeat(64);
+const NEW = 'sha256:' + '2'.repeat(64);
+const API_D = 'sha256:' + '3'.repeat(64);
+const WEB_LABELS = { app: 'game-web', 'offscreen.rpg/lab': 'disposable' };
+
+function webTemplate({ digest = OLD, image = 'game-web:old', extra = {} } = {}) {
+  return {
+    metadata: { labels: { app: 'game-web' }, annotations: { [ANNO]: digest } },
+    spec: { containers: [{ name: 'web', image, env: [{ name: 'MODE', value: 'a' }], ...extra }] },
+  };
+}
+
+function webServiceSpec({ targetPort = 3000 } = {}) {
+  return { selector: { app: 'game-web' }, ports: [{ name: 'http', port: 3000, targetPort, protocol: 'TCP' }] };
+}
+
+function preparedDocs({ webSvc = webServiceSpec(), webTpl = webTemplate(), webReplicas = 2, api = true, web = true } = {}) {
+  const meta = (name, extra = {}) => ({ name, namespace: 'lab-edge', labels: { app: name, 'offscreen.rpg/lab': 'disposable' }, ...extra });
+  const docs = [{ kind: 'Namespace', metadata: { name: 'lab-edge' } }];
+  if (api) {
+    docs.push({ kind: 'Service', metadata: meta('game-api'), spec: { selector: SELECTOR, ports: [{ port: 3001 }] } });
+    docs.push({
+      kind: 'Deployment', metadata: meta('game-api'),
+      spec: { replicas: 2, template: { metadata: { annotations: { [ANNO]: API_D } }, spec: { containers: [{ name: 'api', image: 'game-api:new' }] } } },
+    });
+  }
+  if (web) {
+    docs.push({ kind: 'Service', metadata: meta('game-web'), spec: webSvc });
+    docs.push({
+      kind: 'Deployment', metadata: meta('game-web'),
+      spec: { replicas: webReplicas, selector: { matchLabels: { app: 'game-web' } }, template: webTpl },
+    });
+  }
+  return docs;
+}
+
+function applyOps(object, ops, ledger) {
+  for (const op of ops) {
+    const parts = op.path.split('/').slice(1);
+    if (op.op === 'test') {
+      const have = parts.reduce((o, k) => o?.[k], object);
+      if (!isDeepEqual(have, op.value)) return { ok: false, reason: `test failed at ${op.path}` };
+      continue;
+    }
+    ledger.push(op);
+    if (parts[0] !== 'spec' || parts.length !== 2) return { ok: false, reason: `unsupported path ${op.path}` };
+    if (op.op === 'remove') delete object.spec[parts[1]];
+    else object.spec[parts[1]] = clone(op.value);
+  }
+  object.metadata.resourceVersion = String(Number(object.metadata.resourceVersion) + 1);
+  return { ok: true };
+}
+const isDeepEqual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/** @param {{mode?: 'warm'|'cold', selectApi?: boolean}} [opts] */
+function makeWorld({ mode = 'warm' } = {}) {
+  const w = {
+    trace: [], reads: [], ledger: { service: [], deployment: [] }, patchAttempts: [], recovery: {},
+    barrierCluster: baseCluster(), probeOk: () => true, hpas: { items: [] }, readFail: null,
+    dep: null, svc: null, hooks: {}, failPatch: {}, created: [],
+  };
+  w.pods = [];
+  const rebuildPods = () => {
+    const n = w.dep?.spec?.replicas ?? 0;
+    const digest = w.dep?.spec?.template?.metadata?.annotations?.[ANNO];
+    w.pods = Array.from({ length: n }, (_, i) => ({
+      metadata: { uid: `web-pod-${i}`, name: `game-web-${i}` },
+      spec: { nodeName: 'node-1' },
+      status: { phase: 'Running', containerStatuses: [{ imageID: `docker.io/offscreen/game-web@${digest}` }] },
+    }));
+  };
+  const settle = () => {
+    const n = w.dep.spec.replicas;
+    w.dep.status = { observedGeneration: w.dep.metadata.generation, replicas: n, updatedReplicas: n, readyReplicas: n, availableReplicas: n };
+    rebuildPods();
+  };
+  if (mode === 'warm') {
+    w.dep = {
+      metadata: { name: 'game-web', namespace: 'lab-edge', uid: 'dep-uid', resourceVersion: '100', generation: 2, labels: { ...WEB_LABELS } },
+      spec: { replicas: 2, selector: { matchLabels: { app: 'game-web' } }, template: webTemplate() },
+    };
+    w.svc = {
+      metadata: { name: 'game-web', namespace: 'lab-edge', uid: 'svc-uid', resourceVersion: '200', labels: { ...WEB_LABELS } },
+      spec: {
+        type: 'ClusterIP', ...webServiceSpec(), clusterIP: '10.0.0.5', clusterIPs: ['10.0.0.5'], ipFamilies: ['IPv4'],
+        ipFamilyPolicy: 'SingleStack', internalTrafficPolicy: 'Cluster', sessionAffinity: 'None',
+      },
+    };
+    settle();
+  }
+  w.original = { dep: clone(w.dep), svc: clone(w.svc) };
+  const json = (v) => ({ ok: true, status: 0, stdout: v === null || v === undefined ? '' : JSON.stringify(v), stderr: '' });
+  const slices = () => ({
+    items: [{ metadata: { labels: {} }, ports: [{ port: 3000 }], endpoints: w.pods.map((p) => ({ conditions: { ready: true }, targetRef: { kind: 'Pod', uid: p.metadata.uid } })) }],
+  });
+  const barrierRun = fakeRun(w.barrierCluster);
+  w.run = (command, args) => {
+    const j = args.join(' ');
+    assert.ok(!/\b(apply|delete|patch|create|replace|edit|scale)\b/.test(args.filter((a) => !a.startsWith('-')).join(' ')), `run issued a write: ${j}`);
+    w.reads.push(j);
+    if (w.hooks.onRead) w.hooks.onRead(j, w);
+    if (w.readFail && w.readFail.test(j)) return { ok: false, status: 1, stdout: '', stderr: 'unreadable' };
+    if (j.includes('game-edge-routes')) return json(w.barrierCluster.routes.items[0]);
+    if (j.includes('horizontalpodautoscalers')) return json(w.hpas);
+    if (j.includes('get deployment game-web')) return json(w.dep);
+    if (j.includes('get service game-web')) return json(w.svc);
+    if (j.includes('service-name=game-web')) return json(slices());
+    if (j.includes('app=game-web')) return json({ items: w.pods });
+    return barrierRun(command, args);
+  };
+  w.probe = (req) => {
+    w.trace.push({ op: 'probe' });
+    if (!w.probeOk(req, w)) return { status: 200, headers: {} };
+    return validProbe()(req);
+  };
+  const rec = (op, extra) => w.trace.push({ op, ...extra });
+  w.deps = {
+    run: (c, a) => w.run(c, a),
+    probe: (r) => w.probe(r),
+    assertLockHeld: () => rec('assert-lock'),
+    inspectArtifact: () => ({ ok: true }),
+    writeRecovery: (name, data) => { rec(`recovery:${name}`); w.recovery[name] = clone(data); if (w.hooks.onRecovery) w.hooks.onRecovery(name, w); },
+    applyObject: (o) => {
+      rec('apply', { name: o.metadata?.name, kind: o.kind });
+      if (w.hooks.onApply) w.hooks.onApply(o, w);
+      return { ok: true };
+    },
+    createObject: (o) => {
+      rec('create', { name: o.metadata?.name, kind: o.kind });
+      w.created.push(o.kind);
+      const obj = clone(o);
+      if (o.kind === 'Service') {
+        obj.metadata = { ...obj.metadata, uid: 'cold-svc-uid', resourceVersion: '1' };
+        obj.spec = { type: 'ClusterIP', ...obj.spec, clusterIP: '10.0.0.9', clusterIPs: ['10.0.0.9'], sessionAffinity: 'None' };
+        w.svc = obj;
+      } else {
+        obj.metadata = { ...obj.metadata, uid: 'cold-dep-uid', resourceVersion: '1', generation: 1 };
+        w.dep = obj;
+        settle();
+      }
+      return { ok: true };
+    },
+    patchObject: ({ kind, name, ops }) => {
+      rec('patch', { kind, name });
+      w.patchAttempts.push({ kind, name, ops: clone(ops) });
+      if (w.hooks.onPatch) w.hooks.onPatch(kind, w);
+      if (w.failPatch[kind]) return { ok: false, reason: `injected ${kind} failure` };
+      const target = kind === 'service' ? w.svc : w.dep;
+      const res = applyOps(target, ops, w.ledger[kind]);
+      if (res.ok && kind === 'deployment') { target.metadata.generation += 1; settle(); }
+      return res;
+    },
+    verifyApi: () => { rec('verify-api'); return { ok: true }; },
+    waitRollout: () => ({ ok: true }),
+    buildExpected: () => expected(),
+    certifyCompatibility: () => ({ candidateApiCertified: true, existingApiCompatible: true }),
+  };
+  return w;
+}
+
+function input(docs, { families = ['api', 'web'], webDigest = NEW } = {}) {
+  return {
+    documents: docs,
+    selectedFamilies: new Set(families),
+    loaderReceipts: { api: { digest: API_D }, web: { digest: webDigest } },
+    routeDocument,
+  };
+}
+
+const NEW_TPL = () => webTemplate({ digest: NEW, image: 'game-web:new' });
+const webWrites = (w) => w.trace.filter((t) => t.name === 'game-web' && ['apply', 'create', 'patch'].includes(t.op));
+const idx = (w, op, name) => w.trace.findIndex((t) => t.op === op && (name === undefined || t.name === name));
+const tooCoverage = (w) => w.trace.map((t) => t.op);
+
+test('G1 warm: failed barrier with changed Service+template+replicas makes zero web writes and leaves old state byte-identical', () => {
+  const w = makeWorld();
+  w.probeOk = ({ target, path }) => !(target === 'edge' && path === '/api/terminal-auth/consent' && w.trace.some((t) => t.op === 'apply' && t.kind === 'HTTPRoute'));
+  const docs = preparedDocs({ webSvc: webServiceSpec({ targetPort: 3001 }), webTpl: NEW_TPL(), webReplicas: 3 });
+  const result = runPreparedEdgeTransition(input(docs), w.deps);
+  assert.equal(result.status, 'refused');
+  assert.ok(result.reasons.some((r) => /^barrier:/.test(r)), JSON.stringify(result.reasons));
+  assert.equal(result.webUntouched, true);
+  assert.deepEqual(webWrites(w), []);
+  assert.equal(w.patchAttempts.length, 0);
+  assert.equal(w.created.length, 0);
+  assert.deepEqual(w.dep, w.original.dep);
+  assert.deepEqual(w.svc, w.original.svc);
+  assert.ok(!w.trace.some((t) => t.op === 'recovery:attempted-web-effect.json'));
+});
+
+test('G1 warm: ordering is lock, capture, API stage, route, barrier, attempted record, Service patch, Deployment patch', () => {
+  const w = makeWorld();
+  const docs = preparedDocs({ webSvc: webServiceSpec({ targetPort: 3001 }), webTpl: NEW_TPL(), webReplicas: 3 });
+  const result = runPreparedEdgeTransition(input(docs), w.deps);
+  assert.equal(result.status, 'ok', JSON.stringify(result));
+  const ops = w.trace.map((t) => `${t.op}${t.name ? ':' + t.name : ''}`);
+  const at = (s) => ops.indexOf(s);
+  assert.ok(at('assert-lock') === 0);
+  assert.ok(at('recovery:capture.json') < at('apply:game-api'));
+  assert.ok(at('apply:game-api') < at('verify-api'));
+  const route = w.trace.findIndex((t) => t.op === 'apply' && t.kind === 'HTTPRoute');
+  assert.ok(route > at('verify-api'));
+  assert.ok(w.trace.findIndex((t) => t.op === 'probe') > route, 'barrier probes only after the route');
+  const attempted = at('recovery:attempted-web-effect.json');
+  const firstWeb = w.trace.findIndex((t) => t.name === 'game-web');
+  assert.ok(attempted > route && attempted < firstWeb, 'attempted record precedes the first web request');
+  assert.deepEqual(webWrites(w).map((t) => t.kind ?? t.op), ['service', 'deployment']);
+  assert.equal(w.dep.spec.replicas, 3);
+  assert.equal(w.svc.spec.clusterIP, '10.0.0.5');
+  assert.deepEqual(w.svc.spec.clusterIPs, ['10.0.0.5']);
+  assert.equal(w.recovery['attempted-web-effect.json'].phase, 'attempted-web-effect');
+  const before = JSON.stringify(w.recovery['capture-public.json']);
+  assert.ok(!/MODE/.test(before), 'public receipt carries no template body');
+});
+
+test('G1 warm: changed replicas + failed post-switch verification restores exact prior replicas, template and Service, verified', () => {
+  const w = makeWorld();
+  const docs = preparedDocs({ webSvc: webServiceSpec({ targetPort: 3001 }), webTpl: NEW_TPL(), webReplicas: 3 });
+  const deps = { ...w.deps, postSwitchVerify: () => ({ ok: false, refusals: ['operator injected failure'] }) };
+  const result = runPreparedEdgeTransition(input(docs), deps);
+  assert.equal(result.status, 'restored', JSON.stringify(result.reasons));
+  assert.equal(result.ok, false);
+  assert.equal(w.dep.spec.replicas, 2);
+  assert.deepEqual(w.dep.spec.template, w.original.dep.spec.template);
+  assert.deepEqual(w.svc.spec, w.original.svc.spec);
+  assert.deepEqual(w.pods.map((p) => p.status.containerStatuses[0].imageID.slice(-71)), [OLD, OLD].map((d) => d.slice(-71)));
+  assert.equal(w.pods.length, 2);
+  assert.ok(w.recovery['restored.json']);
+  assert.ok(!w.trace.some((t) => t.op === 'delete'));
+});
+
+test('G1 warm: same image digest with a different template (probe) is a required transition, not image-only equal', () => {
+  const tpl = webTemplate({ digest: OLD, extra: { readinessProbe: { httpGet: { path: '/ready', port: 3000 } } } });
+  const capture = captureWebGeneration({ run: makeWorld().run, partition: { web: {} }, inspectArtifact: () => ({ ok: true }) }).capture;
+  const partition = partitionPreparedEdgeDocuments({ documents: preparedDocs({ webTpl: tpl }), selectedFamilies: new Set(['api', 'web']), loaderReceipts: { api: { digest: API_D }, web: { digest: OLD } } });
+  const cmp = compareWebGeneration(capture, partition.web);
+  assert.equal(cmp.template.equal, false);
+  assert.equal(cmp.transitionRequired, true);
+  const plan = planEdgeGeneration({ partition, capture, compatibility: { candidateApiCertified: true } });
+  assert.equal(cmp.service.equal, true);
+  assert.ok(plan.afterBarrier.some((o) => o.op === 'patch-web-deployment'));
+  assert.equal(plan.warmWebWritesBeforeBarrier, 0);
+  assert.ok(plan.beforeBarrier.every((o) => o.object.metadata.name !== 'game-web'));
+  const w = makeWorld();
+  const result = runPreparedEdgeTransition(input(preparedDocs({ webTpl: tpl }), { webDigest: OLD }), w.deps);
+  assert.equal(result.status, 'ok', JSON.stringify(result));
+  assert.deepEqual(webWrites(w).map((t) => t.kind), ['deployment']);
+  assert.ok(w.dep.spec.template.spec.containers[0].readinessProbe);
+  // negative: an identical template/replicas/Service needs no web write at all
+  const w2 = makeWorld();
+  const same = runPreparedEdgeTransition(input(preparedDocs({ webTpl: webTemplate() }), { webDigest: OLD }), w2.deps);
+  assert.equal(same.status, 'ok');
+  assert.deepEqual(webWrites(w2), []);
+  assert.ok(!w2.trace.some((t) => t.op === 'recovery:attempted-web-effect.json'));
+});
+
+test('G1 warm: partial effect (Service patched, Deployment patch fails) restores the Service exactly', () => {
+  const w = makeWorld();
+  w.failPatch.deployment = true;
+  const docs = preparedDocs({ webSvc: webServiceSpec({ targetPort: 3001 }), webTpl: NEW_TPL(), webReplicas: 3 });
+  const result = runPreparedEdgeTransition(input(docs), w.deps);
+  assert.equal(result.status, 'restored', JSON.stringify(result.reasons));
+  assert.equal(w.ledger.service.length >= 4, true, 'Service was patched and patched back');
+  assert.deepEqual(w.svc.spec, w.original.svc.spec);
+  assert.deepEqual(w.dep.spec, w.original.dep.spec);
+  assert.deepEqual(w.patchAttempts.map((a) => a.kind), ['service', 'deployment', 'service']);
+});
+
+test('G1 stale UID/resourceVersion: a racing writer fails the patch test op; nothing blind-replays and success is never reported', () => {
+  const w = makeWorld();
+  w.hooks.onPatch = (kind) => { if (kind === 'service') w.svc.metadata.resourceVersion = '999'; };
+  const docs = preparedDocs({ webSvc: webServiceSpec({ targetPort: 3001 }), webTpl: NEW_TPL(), webReplicas: 3 });
+  const result = runPreparedEdgeTransition(input(docs), w.deps);
+  assert.notEqual(result.status, 'ok');
+  assert.equal(result.ok, false);
+  assert.equal(w.ledger.service.length, 0, 'no Service mutation was accepted');
+  assert.equal(w.ledger.deployment.length, 0);
+  assert.equal(w.patchAttempts.filter((a) => a.kind === 'deployment').length, 0);
+  assert.deepEqual(w.dep.spec, w.original.dep.spec);
+});
+
+test('G1 stale identity before the patch (resourceVersion bump after the attempted record) never succeeds and writes nothing', () => {
+  const w = makeWorld();
+  w.hooks.onRecovery = (name) => { if (name === 'attempted-web-effect.json') w.dep.metadata.resourceVersion = '777'; };
+  const docs = preparedDocs({ webTpl: NEW_TPL(), webReplicas: 3 });
+  const result = runPreparedEdgeTransition(input(docs), w.deps);
+  assert.notEqual(result.status, 'ok');
+  assert.equal(w.patchAttempts.length, 0, 'engine refused to patch on stale versions');
+});
+
+test('G1 UID changed (recreated object) during the effect is stopped with recovery retained, no delete/recreate', () => {
+  const w = makeWorld();
+  w.failPatch.deployment = true;
+  w.hooks.onPatch = (kind) => { if (kind === 'deployment') w.dep.metadata.uid = 'foreign-uid'; };
+  const docs = preparedDocs({ webTpl: NEW_TPL(), webReplicas: 3 });
+  const result = runPreparedEdgeTransition(input(docs), w.deps);
+  assert.equal(result.status, 'stopped');
+  assert.equal(result.recoveryRetained, true);
+  assert.ok(w.recovery['stopped.json']);
+  assert.ok(w.recovery['attempted-web-effect.json']);
+  assert.ok(!w.trace.some((t) => t.op === 'delete' || t.op === 'create'));
+  assert.equal(w.patchAttempts.length, 1, 'no replay after unknown state');
+});
+
+test('G1 unreadable web object during restore is stopped, never success', () => {
+  const w = makeWorld();
+  w.failPatch.deployment = true;
+  w.hooks.onPatch = (kind) => { if (kind === 'deployment') w.readFail = /get deployment game-web/; };
+  const result = runPreparedEdgeTransition(input(preparedDocs({ webTpl: NEW_TPL(), webReplicas: 3 })), w.deps);
+  assert.equal(result.status, 'stopped');
+  assert.equal(result.recoveryRetained, true);
+  assert.ok(result.reasons.some((r) => /unreadable/.test(r)));
+  assert.ok(!w.trace.some((t) => t.op === 'delete' || t.op === 'create'));
+});
+
+test('G1 pre-effect drift: an edit of the captured web object between capture and the effect is refused with zero web writes', () => {
+  const w = makeWorld();
+  w.hooks.onApply = (o) => { if (o.kind === 'HTTPRoute') w.dep.spec.replicas = 5; };
+  const result = runPreparedEdgeTransition(input(preparedDocs({ webTpl: NEW_TPL(), webReplicas: 3 })), w.deps);
+  assert.equal(result.status, 'refused');
+  assert.ok(result.reasons.some((r) => /web recheck/.test(r)));
+  assert.equal(w.patchAttempts.length, 0);
+  assert.ok(!w.trace.some((t) => t.op === 'recovery:attempted-web-effect.json'));
+});
+
+test('G1 pre-effect benign status-only resourceVersion change is accepted and the refreshed version is used in the patch tests', () => {
+  const w = makeWorld();
+  w.hooks.onApply = (o) => { if (o.kind === 'HTTPRoute') { w.dep.metadata.resourceVersion = '150'; w.svc.metadata.resourceVersion = '250'; } };
+  const result = runPreparedEdgeTransition(input(preparedDocs({ webSvc: webServiceSpec({ targetPort: 3001 }), webTpl: NEW_TPL(), webReplicas: 3 })), w.deps);
+  assert.equal(result.status, 'ok', JSON.stringify(result.reasons));
+  assert.equal(w.patchAttempts[0].ops[1].value, '250');
+  assert.equal(w.patchAttempts[1].ops[1].value, '150');
+});
+
+test('G1 cold with explicit absence: only the owned Service is created before the barrier, the Deployment strictly after the attempted record', () => {
+  const w = makeWorld({ mode: 'cold' });
+  const result = runPreparedEdgeTransition(input(preparedDocs({ webTpl: NEW_TPL(), webReplicas: 2 })), w.deps);
+  assert.equal(result.status, 'ok', JSON.stringify(result.reasons));
+  const creates = w.trace.filter((t) => t.op === 'create');
+  assert.deepEqual(creates.map((t) => t.kind), ['Service', 'Deployment']);
+  const svcAt = w.trace.findIndex((t) => t.op === 'create' && t.kind === 'Service');
+  const depAt = w.trace.findIndex((t) => t.op === 'create' && t.kind === 'Deployment');
+  const route = w.trace.findIndex((t) => t.op === 'apply' && t.kind === 'HTTPRoute');
+  const attempted = w.trace.findIndex((t) => t.op === 'recovery:attempted-web-effect.json');
+  const firstProbe = w.trace.findIndex((t) => t.op === 'probe');
+  assert.ok(svcAt < route && route < firstProbe && firstProbe < attempted && attempted < depAt);
+  assert.equal(w.recovery['cold-created-service.json'].service.uid, 'cold-svc-uid');
+  assert.equal(w.dep.spec.replicas, 2);
+});
+
+test('G1 cold barrier failure leaves the owned Service unserved and never creates the Deployment', () => {
+  const w = makeWorld({ mode: 'cold' });
+  w.probeOk = ({ target, path }) => !(target === 'edge' && path === '/api/web/v1/session' && w.trace.some((t) => t.kind === 'HTTPRoute'));
+  const result = runPreparedEdgeTransition(input(preparedDocs({ webTpl: NEW_TPL() })), w.deps);
+  assert.equal(result.status, 'refused');
+  assert.equal(result.webUntouched, true);
+  assert.equal(w.dep, null);
+  assert.deepEqual(w.created, ['Service']);
+  assert.equal(w.pods.length, 0);
+});
+
+test('G1 cold failure after the Deployment create parks it at zero replicas, retains the Service, fabricates no prior', () => {
+  const w = makeWorld({ mode: 'cold' });
+  const deps = { ...w.deps, postSwitchVerify: () => ({ ok: false, refusals: ['injected'] }) };
+  const result = runPreparedEdgeTransition(input(preparedDocs({ webTpl: NEW_TPL(), webReplicas: 2 })), deps);
+  assert.equal(result.status, 'parked');
+  assert.equal(result.deploymentCreated, true);
+  assert.equal(result.serviceRetained, true);
+  assert.equal(w.dep.spec.replicas, 0);
+  assert.equal(w.pods.length, 0);
+  assert.ok(w.svc && w.svc.metadata.uid === 'cold-svc-uid');
+  assert.deepEqual(w.patchAttempts.map((a) => a.kind), ['deployment']);
+  assert.deepEqual(w.patchAttempts[0].ops.map((o) => o.path), ['/metadata/uid', '/metadata/resourceVersion', '/spec/replicas']);
+  assert.ok(!w.trace.some((t) => t.op === 'delete'));
+  assert.equal(result.restored, undefined);
+});
+
+test('G1 unknown/foreign state at restore time is stopped with recovery retained, no delete or recreate', () => {
+  const w = makeWorld();
+  w.failPatch.deployment = true;
+  w.hooks.onPatch = (kind) => { if (kind === 'deployment') w.dep.spec.replicas = 9; };
+  const result = runPreparedEdgeTransition(input(preparedDocs({ webTpl: NEW_TPL(), webReplicas: 3 })), w.deps);
+  assert.equal(result.status, 'stopped');
+  assert.ok(w.recovery['stopped.json']);
+  assert.ok(!w.trace.some((t) => t.op === 'delete'));
+  assert.equal(w.patchAttempts.length, 1);
+  assert.equal(w.created.length, 0);
+});
+
+test('G1 API-only on warm web without a certified candidate is refused before any effect; web-only without a compatible API is refused', () => {
+  const a = makeWorld();
+  a.deps.certifyCompatibility = () => ({ candidateApiCertified: false });
+  const apiOnly = runPreparedEdgeTransition(input(preparedDocs({ web: false }), { families: ['api'] }), a.deps);
+  assert.equal(apiOnly.status, 'refused');
+  assert.ok(apiOnly.reasons.some((r) => /certified compatible candidate/.test(r)));
+  assert.ok(!a.trace.some((t) => ['apply', 'create', 'patch'].includes(t.op)));
+  const b = makeWorld();
+  b.deps.certifyCompatibility = () => ({ existingApiCompatible: false });
+  const webOnly = runPreparedEdgeTransition(input(preparedDocs({ api: false, webTpl: NEW_TPL() }), { families: ['web'] }), b.deps);
+  assert.equal(webOnly.status, 'refused');
+  assert.ok(webOnly.reasons.some((r) => /compatible existing API/.test(r)), JSON.stringify(webOnly.reasons));
+  assert.ok(!b.trace.some((t) => ['apply', 'create', 'patch'].includes(t.op)));
+  // positive controls: the same selections succeed when compatibility is actually certified
+  const c = makeWorld();
+  const ok = runPreparedEdgeTransition(input(preparedDocs({ web: false }), { families: ['api'] }), c.deps);
+  assert.equal(ok.status, 'ok', JSON.stringify(ok.reasons));
+  assert.deepEqual(webWrites(c), []);
+});
+
+test('G1 capture refusals: mixed warm state, HPA, foreign owner, literal credential and unreadable read all stop before any write', () => {
+  const cases = {
+    mixed: [(w) => { w.dep = null; }, /mixed warm state/],
+    hpa: [(w) => { w.hpas = { items: [{ spec: { scaleTargetRef: { name: 'game-web' } } }] }; }, /foreign HPA/],
+    owner: [(w) => { w.dep.metadata.ownerReferences = [{ kind: 'Foo', name: 'x' }]; }, /ownership\/identity drift/],
+    credential: [(w) => { w.dep.spec.template.spec.containers[0].env.push({ name: 'SESSION_SECRET', value: 'literal' }); }, /literal credential/],
+    unreadable: [(w) => { w.readFail = /horizontalpodautoscalers/; }, /unreadable/],
+    notServing: [(w) => { w.pods = []; }, /not serving/],
+  };
+  for (const [name, [mutate, pattern]] of Object.entries(cases)) {
+    const w = makeWorld();
+    mutate(w);
+    const result = runPreparedEdgeTransition(input(preparedDocs({ webTpl: NEW_TPL() })), w.deps);
+    assert.equal(result.status, 'refused', name);
+    assert.ok(result.reasons.some((r) => pattern.test(r)), `${name}: ${JSON.stringify(result.reasons)}`);
+    assert.ok(!w.trace.some((t) => ['apply', 'create', 'patch'].includes(t.op)), name);
+  }
+  const w = makeWorld();
+  const unrestorable = runPreparedEdgeTransition(input(preparedDocs({ webTpl: NEW_TPL() })), { ...w.deps, inspectArtifact: () => ({ ok: false }) });
+  assert.equal(unrestorable.status, 'refused');
+  assert.ok(unrestorable.reasons.some((r) => /not restorable/.test(r)));
+});
+
+test('G1 intended web template with a literal credential or changed immutable selector is refused before the effect', () => {
+  const w = makeWorld();
+  const bad = webTemplate({ digest: NEW, extra: { env: [{ name: 'API_TOKEN', value: 'literal' }] } });
+  const r1 = runPreparedEdgeTransition(input(preparedDocs({ webTpl: bad })), w.deps);
+  assert.equal(r1.status, 'refused');
+  assert.ok(r1.reasons.some((r) => /literal credential/.test(r)));
+  const docs = preparedDocs({ webTpl: NEW_TPL() });
+  docs.find((d) => d.kind === 'Deployment' && d.metadata.name === 'game-web').spec.selector = { matchLabels: { app: 'other' } };
+  const w2 = makeWorld();
+  const r2 = runPreparedEdgeTransition(input(docs), w2.deps);
+  assert.equal(r2.status, 'refused');
+  assert.ok(r2.reasons.some((r) => /immutable captured selector/.test(r)));
+  assert.equal(w2.patchAttempts.length, 0);
+});
+
+test('G1 engine refuses to run without every injected dependency (no implicit native adapter)', () => {
+  const result = runPreparedEdgeTransition(input(preparedDocs()), { run: () => ({}) });
+  assert.equal(result.status, 'refused');
+  assert.match(result.reasons[0], /dependencies missing/);
+});
+
+test('G1 partition refusals reach the engine as refused with zero effects', () => {
+  const dup = preparedDocs();
+  dup.push(clone(dup.find((d) => d.kind === 'Service' && d.metadata.name === 'game-web')));
+  const w = makeWorld();
+  const r = runPreparedEdgeTransition(input(dup), w.deps);
+  assert.equal(r.status, 'refused');
+  assert.match(r.reasons[0], /duplicate/);
+  assert.deepEqual(w.trace.map((t) => t.op), ['assert-lock']);
+});
+
+test('buildMutablePatch starts with uid and resourceVersion tests and never touches allocations', () => {
+  const live = {
+    metadata: { uid: 'u1', resourceVersion: '7' },
+    spec: { clusterIP: '10.0.0.5', clusterIPs: ['10.0.0.5'], type: 'ClusterIP', selector: { a: 'b' }, ports: [{ port: 1 }], sessionAffinity: 'None' },
+  };
+  const ops = buildMutablePatch({ live, target: servicePatchTarget({ selector: { a: 'c' }, ports: [{ port: 2 }] }) });
+  assert.deepEqual(ops.slice(0, 2), [
+    { op: 'test', path: '/metadata/uid', value: 'u1' },
+    { op: 'test', path: '/metadata/resourceVersion', value: '7' },
+  ]);
+  assert.deepEqual(ops.slice(2).map((o) => [o.op, o.path]), [['replace', '/spec/selector'], ['replace', '/spec/ports']]);
+  assert.ok(ops.every((o) => !/clusterIP|ipFamil|\/spec\/type/.test(o.path)));
+  assert.deepEqual(Object.keys(servicePatchTarget({ clusterIP: 'x', selector: {}, ports: [] })).sort(), ['ports', 'selector']);
+  assert.deepEqual(Object.keys(deploymentPatchTarget({ selector: {}, template: {}, replicas: 1 })).sort(), ['replicas', 'template']);
+  // absent path -> add; wanted undefined and present -> remove; both absent -> no op
+  const mixed = buildMutablePatch({ live: { metadata: { uid: 'u', resourceVersion: '1' }, spec: { template: {} } }, target: { replicas: 3, template: undefined, other: undefined } });
+  assert.deepEqual(mixed.slice(2), [{ op: 'add', path: '/spec/replicas', value: 3 }, { op: 'remove', path: '/spec/template' }]);
+  assert.throws(() => buildMutablePatch({ live: { metadata: {} }, target: {} }), (e) => e.edgeRefusal === true);
 });

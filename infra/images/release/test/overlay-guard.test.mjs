@@ -10,6 +10,9 @@ import {
   renderWorkloadDocuments,
 } from '../../../workloads/render.mjs';
 
+// install.sh now takes the shared edge lock under $HOME; keep every spawned install in a private HOME.
+process.env.HOME = mkdtempSync(join(tmpdir(), 'overlay-guard-home-'));
+
 const appReleaseDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const repoRoot = join(appReleaseDir, '../../..');
 const releaseInstallPath = join(repoRoot, 'infra/environments/release/install.sh');
@@ -396,4 +399,13 @@ test('release web binds only profile and namespace keys with an HTTP ready probe
   assert.equal(envBlock(containerEnv(web), 'API_INTERNAL_ORIGIN'), undefined);
   assert.deepEqual(container.readinessProbe.httpGet, { path: '/healthz/ready', port: 'http' });
   assert.equal(container.readinessProbe.tcpSocket, undefined);
+});
+
+
+test('install.sh keeps the pre-mutation refusals before any edge lock observation or apply, and no joint edge kubectl apply remains', () => {
+  const source = readFileSync(releaseInstallPath, 'utf8');
+  const code = source.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
+  assert.ok(!code.split('\n').some((l) => /KUBECTL\[@\]\}"\s+apply/.test(l) && /edge\.apply\.yaml|EDGE_ROUTE_YAML/.test(l)));
+  assert.ok(code.indexOf('is missing') > 0);
+  assert.ok(code.indexOf('run-prepared') > code.indexOf('workers.apply.yaml'));
 });
