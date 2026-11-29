@@ -42,7 +42,7 @@ Do not infer a new game contract from these transfers. The technical-wiki refoun
 
 ## 3. Prior Repository Agent Workbench disposition
 
-The old [Workbench dossier](../repository-agent-workbench/README.md) is mixed history and a remaining unrun investigation. Its 2026-11-17 accepted [agent-native direction](../repository-agent-workbench/AGENT-NATIVE-EVALUATION.md) remains compatible with E1. Preserve native Git/rg/language navigation, exact wiki/source routes, authority/revision evidence and committed snapshot transport. The existing [experiment register](../../../../research/agent-practice/RETRIEVAL-EXPERIMENTS-2026-11-17.md) distinguishes the actual HAR results from unrun agent trials. No reopening completed HAR/WIKI Changes, no vendor adoption, no replacement search service or ranking change.
+The old [Workbench dossier](../../open/repository-agent-workbench/README.md) is mixed history and a remaining unrun investigation. Its 2026-11-17 accepted [agent-native direction](../../open/repository-agent-workbench/AGENT-NATIVE-EVALUATION.md) remains compatible with E1. Preserve native Git/rg/language navigation, exact wiki/source routes, authority/revision evidence and committed snapshot transport. The existing [experiment register](../../../../research/agent-practice/RETRIEVAL-EXPERIMENTS-2026-11-17.md) distinguishes the actual HAR results from unrun agent trials. No reopening completed HAR/WIKI Changes, no vendor adoption, no replacement search service or ranking change.
 
 | Old document(s) | Proposed disposition |
 | --- | --- |
