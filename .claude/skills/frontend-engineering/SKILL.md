@@ -1,6 +1,6 @@
 ---
 name: frontend-engineering
-description: React and Next.js engineering guidance for coding agents covering UI state, effects, server/client, races and accessibility.
+description: Review or design React 19 and Next.js App Router implementation decisions in Offscreen RPG, including server/client boundaries, state, effects, async races, accessibility and UI verification. Coding-agent expertise, not in-game AI behavior.
 ---
 
 Read and follow [the canonical frontend-engineering skill](../../../.agents/skills/frontend-engineering/SKILL.md). This adapter adds no separate policy.

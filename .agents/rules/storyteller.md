@@ -45,3 +45,7 @@ reviewer's taste can reject that configured experience or motivate a profile
 change, but it cannot become an implicit engine default. Neutrality does not
 weaken engine authority over declared rules, time, evidence, persistence,
 permissions, safety or spending.
+
+## Continuity diagnosis
+
+A saved fact is not proof retrieval selected it; selection is not proof it survived request packing; generation is not publication. Trace the full authoritative state, selection, packing, generation, validation and publication path when diagnosing continuity. Preserve the original evidence.

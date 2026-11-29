@@ -2,7 +2,7 @@
 
 **Layer-zero authority:** This file defines how software-development roles collaborate to improve Offscreen RPG. The **role** is an assignment and accountability boundary; the **agent** is one way to execute it. This is not the game's runtime Storyteller or an instruction to spawn agents automatically.
 
-Start with [the independent operating principle](../references/role-orchestration.md), then use [the role catalog](catalog.md) and [the assignment/handoff contract](assignments.md). For a concrete end-to-end example use [the UI feature playbook](playbooks/ui-feature.md). The [portable orchestration skill](../skills/role-orchestration/SKILL.md) applies this to an actual proposed feature.
+Start with [work authority](../rules/work-authority.md#engineering-roles), then use [the role catalog](catalog.md) and [the assignment/handoff contract](assignments.md). Historical vendor and role research is linked from [role orchestration navigation](../references/role-orchestration.md), not a required read. For a concrete end-to-end example use [the UI feature playbook](playbooks/ui-feature.md). The [portable orchestration skill](../skills/role-orchestration/SKILL.md) applies this to an actual proposed feature.
 
 ## Four axes, not one giant job title
 
