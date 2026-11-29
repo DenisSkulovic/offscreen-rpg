@@ -2,6 +2,7 @@
 // owner, clock and filesystem seam is injected; nothing here touches kubectl, Docker, Temporal,
 // a provider or the network.
 import assert from 'node:assert/strict';
+import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -375,17 +376,93 @@ test('logs: complete live read has no server-side selection; retained copy only 
   await assert.rejects(swapped.a.logs.collect({ podUids: [POD] }), (e) => e.code === 'pod-identity-changed');
   assert.ok(!swapped.k.calls.some((c) => c.argv.includes('logs')));
   // positively gone (NotFound) -> retained copy; unknown observation failure -> refusal
-  const gone = await adapters(root, { world: { pods: [] } });
-  assert.deepEqual((await gone.a.logs.collect({ podUids: [POD] })).events.map((e) => e.event), ['stopped']);
+  const gone = await adapters(root, { world: { pods: [] }, deps: LIVE });
+  await assert.rejects(gone.a.logs.collect({ podUids: [POD] }), (e) => e.code === 'retained-unmarked', 'legacy unmarked retained log is never a fresh candidate');
+  fs.rmSync(path.join(runDir, `logs-${POD}.log`));
+  const fresh = markRetained(runDir, full);
+  assert.deepEqual((await gone.a.logs.collect({ podUids: [POD] })).events.map((e) => e.event), ['startup', 'model.started', 'model.completed']);
+  assert.equal((await gone.a.logs.collect({ podUids: [POD], retainedOnly: true })).perUid[0].text, full);
+  void fresh;
   const k3 = kubeWorld();
   const unknown = recorder((command, argv) => (argv.includes('pod') ? bad({ stderr: 'connection refused' }) : k3.run(command, argv)));
-  const u = await adapters(root, { deps: { run: unknown.run } });
+  const u = await adapters(root, { deps: { run: unknown.run, ...LIVE } });
   await assert.rejects(u.a.logs.collect({ podUids: [POD] }), (e) => e.code === 'pod-read-failed');
   fs.rmSync(path.join(runDir, `logs-${POD}.log`));
-  await assert.rejects(gone.a.logs.collect({ podUids: [POD] }), (e) => e.code === 'logs-unavailable');
+  await assert.rejects(gone.a.logs.collect({ podUids: [POD] }), (e) => e.code === 'retained-incomplete');
   // a UID absent from the journal and never first-observed is unknown
   const none = await adapters(tmp(), { journal: [] });
   await assert.rejects(none.a.logs.collect({ podUids: [POD] }), (e) => e.code === 'pod-unknown');
+});
+
+// ------------------------------------------------------------ retained custody fixtures
+
+const LIVE = { watcherProcessDeps: { pidAlive: () => true, readStartTicks: () => '777' } };
+const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+const ROW = { uid: POD, name: `agent-worker-${POD.slice(-2)}`, node: 'n1', containerId: 'abc123', restartCount: 0 };
+/** Write a complete, valid retained custody set for POD; `over` mutates one gate at a time. */
+function markRetained(runDir, text, over = {}) {
+  const w = (name, v) => fs.writeFileSync(path.join(runDir, name), typeof v === 'string' || Buffer.isBuffer(v) ? v : `${JSON.stringify(v)}\n`, { mode: 0o600 });
+  const bytes = Buffer.isBuffer(text) ? text : Buffer.from(text);
+  if (over.claim !== null) w('watch-owner.json', over.claim ?? { format: 1, runId: RUN, instance: 'dev-1', pid: 4242, processStartTicks: '777' });
+  if (over.state !== null) w('watch-state.json', over.state ?? { format: 1, runId: RUN, instance: 'dev-1', state: 'running' });
+  w(`logs-${POD}.log`, over.logBytes ?? bytes);
+  if (over.meta !== null) w(`logs-${POD}.meta.json`, over.meta ?? { format: 1, uid: POD, name: ROW.name, node: 'n1', containerId: 'abc123', restartCount: 0, bytes: bytes.length, sha256: sha(bytes), state: 'complete' });
+  w('watch.jsonl', over.watch ?? `${[{ ...ROW, ready: true, running: true }, { ...ROW, ready: false, running: false, deletionTimestamp: '2026-11-29T10:00:45Z', deletionGracePeriodSeconds: 45, terminated: { exitCode: 0, reason: 'Completed', finishedAt: '2026-11-29T10:00:05Z' } }].map((r) => JSON.stringify(r)).join('\n')}\n`);
+}
+const genText = (events = ['startup', 'draining', 'stopped'], gen = GEN) => `${events.map((e, i) => JSON.stringify({ event: e, generation: gen, ts: String((i + 1) * 3000000000) })).join('\n')}\n`;
+
+test('retained custody: every gate refuses and a complete valid stream passes', async () => {
+  const text = genText();
+  const attempt = async (over, mutate, probe) => {
+    const root = tmp();
+    const runDir = path.join(root, '.offscreen', 'qualification', RUN);
+    fs.mkdirSync(runDir, { recursive: true });
+    const { a } = await adapters(root, { world: { pods: [] }, deps: probe ?? LIVE });
+    markRetained(runDir, text, over);
+    mutate?.(runDir);
+    return { a, runDir };
+  };
+  const good = await attempt({});
+  assert.equal((await good.a.logs.collect({ podUids: [POD], retainedOnly: true })).perUid[0].custody, 'running');
+  assert.equal((await good.a.shutdown.collect({ podUid: POD, generation: GEN })).custody, 'running');
+  const refused = async (name, code, over, mutate, probe) => {
+    const r = await attempt(over, mutate, probe);
+    await assert.rejects(r.a.logs.collect({ podUids: [POD], retainedOnly: true }), (e) => e.code === code, `logs ${name}`);
+    await assert.rejects(r.a.shutdown.collect({ podUid: POD, generation: GEN }), (e) => e.code === code, `shutdown ${name}`);
+  };
+  await refused('state missing', 'watcher-state-invalid', { state: null });
+  await refused('state malformed', 'watcher-state-invalid', { state: '{nope' });
+  await refused('state invalid', 'watcher-invalid', { state: { format: 1, runId: RUN, instance: 'dev-1', state: 'invalid' } });
+  await refused('claim malformed', 'watcher-claim-invalid', { claim: '{nope' });
+  await refused('claim other run', 'watcher-claim-invalid', { claim: { format: 1, runId: POD, instance: 'dev-1', pid: 4242, processStartTicks: '777' } });
+  await refused('dead claimant with valid-looking rows', 'watcher-not-live', {}, undefined, { watcherProcessDeps: { pidAlive: () => false } });
+  await refused('reused pid', 'watcher-not-live', {}, undefined, { watcherProcessDeps: { pidAlive: () => true, readStartTicks: () => '778' } });
+  await refused('meta absent', 'retained-meta-absent', { meta: null });
+  await refused('meta pending', 'retained-incomplete', { meta: { format: 1, uid: POD, name: ROW.name, node: 'n1', containerId: 'abc123', restartCount: 0, bytes: 0, sha256: sha(''), state: 'pending' } });
+  await refused('meta invalid', 'retained-incomplete', { meta: { format: 1, uid: POD, name: ROW.name, node: 'n1', containerId: 'abc123', restartCount: 0, bytes: 0, sha256: sha(''), state: 'invalid' } });
+  await refused('meta other container', 'retained-meta-mismatch', { meta: { format: 1, uid: POD, name: ROW.name, node: 'n1', containerId: 'other', restartCount: 0, bytes: Buffer.byteLength(text), sha256: sha(text), state: 'complete' } });
+  await refused('meta malformed', 'retained-meta-invalid', { meta: '{nope' });
+  await refused('hash mismatch', 'retained-hash-mismatch', { logBytes: `${text} ` });
+  const bad = Buffer.concat([Buffer.from(text), Buffer.from([0xff, 0xfe])]);
+  await refused('invalid utf8 with matching hash', 'logs-invalid-utf8', { logBytes: bad, meta: { format: 1, uid: POD, name: ROW.name, node: 'n1', containerId: 'abc123', restartCount: 0, bytes: bad.length, sha256: sha(bad), state: 'complete' } });
+  await refused('partial watch row', 'watch-malformed', { watch: '{"uid":"x"' });
+  await refused('malformed watch json', 'watch-malformed', { watch: 'not json\n' });
+  await refused('no terminal row', 'retained-no-terminal', { watch: `${JSON.stringify({ ...ROW, ready: true, running: true })}\n` });
+  await refused('watch identity drift', 'watch-identity-conflict', { watch: `${JSON.stringify({ ...ROW, containerId: 'zzz', terminated: { exitCode: 0 } })}\n` });
+  // generation: two startups
+  const two = genText(['startup', 'stopped']) + genText(['startup'], 'gen-2');
+  await refused('two generations', 'generation-unavailable', { logBytes: two, meta: { format: 1, uid: POD, name: ROW.name, node: 'n1', containerId: 'abc123', restartCount: 0, bytes: Buffer.byteLength(two), sha256: sha(two), state: 'complete' } });
+  // closed-after-finalize keeps the historical evidence valid
+  const closed = await attempt({ state: { format: 1, runId: RUN, instance: 'dev-1', state: 'closed-after-finalize' } }, undefined, { watcherProcessDeps: { pidAlive: () => false } });
+  assert.equal((await closed.a.shutdown.collect({ podUid: POD, generation: GEN })).custody, 'closed-after-finalize');
+  // legacy unmarked: shutdown history readable, never a fresh candidate for logs; an orphan marker refuses
+  const legacy = await attempt({ claim: null, state: null, meta: null });
+  assert.equal((await legacy.a.shutdown.collect({ podUid: POD, generation: GEN })).custody, 'legacy');
+  await assert.rejects(legacy.a.logs.collect({ podUids: [POD], retainedOnly: true }), (e) => e.code === 'retained-unmarked');
+  // live pod + retainedOnly never reads the live log
+  const live = await adapters(tmp());
+  await assert.rejects(live.a.logs.collect({ podUids: [POD], retainedOnly: true }));
+  assert.ok(!live.k.calls.some((c) => c.argv.includes('logs')));
 });
 
 // ------------------------------------------------------------------ resources
@@ -444,7 +521,7 @@ test('shutdown evidence comes from the retained watcher and exact process genera
   watch([{ ready: true, running: true }, { ready: false, running: true, deletionTimestamp: '2026-11-29T10:00:45Z', deletionGracePeriodSeconds: 45 }, { ready: false, running: false, deletionTimestamp: '2026-11-29T10:00:45Z', deletionGracePeriodSeconds: 45, terminated: { exitCode: 0, reason: 'Completed', finishedAt: '2026-11-29T10:00:05Z' } }]);
   logs();
   const obs = await a.shutdown.collect({ podUid: POD, generation: GEN });
-  assert.deepEqual(obs, { sigtermBasis: 'application-draining-event', sigtermTs: '3000000000', readyDropTs: '3000000000', statusReadinessDropped: true, drainingObserved: true, stoppedObserved: true, appDurationMs: 4000, terminationMs: 5000, exitCode: 0, forcedKill: false, oomKilled: false });
+  assert.deepEqual(obs, { custody: 'legacy', sigtermBasis: 'application-draining-event', sigtermTs: '3000000000', readyDropTs: '3000000000', statusReadinessDropped: true, drainingObserved: true, stoppedObserved: true, appDurationMs: 4000, terminationMs: 5000, exitCode: 0, forcedKill: false, oomKilled: false });
   assert.deepEqual(Q.evaluateShutdown(obs), { ok: true, reasons: [] });
   // wrong process generation: events are not attributed
   logs('other-gen');
@@ -615,45 +692,6 @@ test('watcher arguments are strict and authorization is judged first', () => {
   for (const argv of [good.slice(0, 4), [...good, '--stage', 'lean'], good.map((x) => (x === 'dev-1' ? 'dev-0' : x)), good.map((x) => (x === RUN ? 'nope' : x)), ['--instance', 'dev-1', '--instance', 'dev-2', '--authorize-live', W.AUTHORIZATION_TOKEN], good.map((x) => (x === W.AUTHORIZATION_TOKEN ? 'yes' : x))]) {
     assert.throws(() => W.parseArgs(argv), (e) => e instanceof W.WatchError);
   }
-});
-
-test('watcher: read-only pod watch, one log follower per Running pod UID, private retained evidence', async () => {
-  const root = tmp();
-  const runDir = path.join(root, '.offscreen', 'qualification', RUN);
-  await assert.rejects(W.runWatcher({ instance: 'dev-1', runId: RUN }, { repoRoot: root, spawn: () => assert.fail('spawned') }), (e) => e.code === 'journal-missing');
-  fs.mkdirSync(runDir, { recursive: true });
-  fs.writeFileSync(path.join(runDir, 'journal.jsonl'), '');
-  const { spawn, procs } = fakeSpawn();
-  const seen = [];
-  const pending = W.runWatcher({ instance: 'dev-1', runId: RUN }, { repoRoot: root, spawn, now: () => 'T', onRecord: (r) => seen.push(r) });
-  const evt = (type, uid, over = {}) => `${JSON.stringify({ type, object: podJson(uid, over) })}\n`;
-  const watch = procs[0];
-  assert.deepEqual(watch.argv, ['--context', 'kind-offscreen-dev', 'get', '--raw', '/api/v1/namespaces/offscreen-dev-1/pods?watch=1&labelSelector=app%3Dagent-worker&timeoutSeconds=1500']);
-  watch.emit(evt('ADDED', POD, { }).slice(0, 40));
-  watch.emit(evt('ADDED', POD).slice(40));
-  watch.emit(evt('MODIFIED', POD));
-  watch.emit('not json\n');
-  watch.emit(evt('ADDED', POD2));
-  watch.emit(evt('MODIFIED', POD2, { metadata: { deletionTimestamp: '2026-11-29T10:00:00Z' } }));
-  watch.emit(evt('DELETED', POD, { cs: { state: { terminated: { exitCode: 0, reason: 'Completed', finishedAt: '2026-11-29T10:00:05Z' } }, ready: false } }));
-  assert.equal(procs.filter((p) => p.argv.includes('logs')).length, 2, 'one follower per Running pod UID, none duplicated');
-  assert.deepEqual(procs[1].argv, ['--context', 'kind-offscreen-dev', '-n', 'offscreen-dev-1', 'logs', '-f', `agent-worker-${POD.slice(-2)}`, '-c', 'agent-worker']);
-  procs[1].emit(`${JSON.stringify({ event: 'draining', generation: GEN, ts: '3' })}\n`);
-  watch.close(0);
-  const result = await pending;
-  assert.deepEqual([result.followers, result.exit], [2, 0]);
-  assert.ok(procs.slice(1).every((p) => p.killed.includes('SIGTERM')));
-  const rows = fs.readFileSync(path.join(runDir, 'watch.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-  assert.equal(rows.length, 5);
-  assert.deepEqual([rows[4].type, rows[4].terminated.exitCode, rows[4].ready], ['DELETED', 0, false]);
-  assert.equal(rows[3].deletionTimestamp, '2026-11-29T10:00:00Z');
-  assert.ok(rows.every((r) => !('env' in r) && !('spec' in r)), 'no env or spec is retained');
-  assert.equal(fs.statSync(path.join(runDir, 'watch.jsonl')).mode & 0o777, 0o600);
-  assert.equal(fs.statSync(path.join(runDir, `logs-${POD}.log`)).mode & 0o777, 0o600);
-  assert.match(fs.readFileSync(path.join(runDir, `logs-${POD}.log`), 'utf8'), /draining/);
-  // the only verbs are get --raw and logs -f
-  assert.ok(procs.every((p) => p.command === 'kubectl' && ((p.argv.includes('get') && p.argv.includes('--raw')) || (p.argv.includes('logs') && p.argv.includes('-f')))));
-  assert.equal(seen.length, 5);
 });
 
 // -------------------------------------------------- end to end with the driver

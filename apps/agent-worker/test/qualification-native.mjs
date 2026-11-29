@@ -18,6 +18,8 @@ import { spawn as nodeSpawn, spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
+import { readWatcherCustody, metaFile, META_STATES } from './qualification-watch.mjs';
+import { observeProcessIncarnation } from '../../../tools/dev-environments/src/domain/dev-process-identity.mjs';
 import { readRunJournal } from '../../../tools/dev-environments/src/application/dev-agent-proof-session.mjs';
 
 export const CONTEXT = 'kind-offscreen-dev';
@@ -668,28 +670,32 @@ export async function createNativeAdapters(args, deps = {}) {
 
   // ---- logs ----------------------------------------------------------------
   const logs = {
-    async collect({ podUids, budgetMs }) {
+    async collect({ podUids, budgetMs, retainedOnly = false }) {
       const deadline = deadlineOf(budgetMs);
       const events = [];
       const parts = [];
+      const perUid = [];
       for (const uid of podUids) {
         const info = await podInfo(uid);
-        // Identity-bracketed complete live read. A mismatch, unknown observation or failed live read refuses; the
-        // retained copy is considered only when the exact Pod is positively gone.
-        const res = await checkedLog(info, deadline);
         let text;
+        let custody = 'live';
+        // Identity-bracketed complete live read. A mismatch, unknown observation or failed live read refuses; the
+        // retained copy is considered only when the exact Pod is positively gone (or explicitly requested).
+        const res = retainedOnly === true ? { gone: true } : await checkedLog(info, deadline);
         if (!res.gone) {
           text = res.text;
           if (generationFromText(text) !== info.generation) throw refuse('generation-mismatch', 'Live log generation differs from the frozen tuple.');
         } else {
-          const retained = join(runDir, `logs-${uid}.log`);
-          if (!fsx.existsSync(retained)) throw refuse('logs-unavailable', `No complete log for pod ${uid}.`);
-          text = strictText({ stdoutBytes: Buffer.from(fsx.readFileSync(retained)) });
+          const kept = readRetained(info);
+          if (kept.legacy) throw refuse('retained-unmarked', 'A legacy unmarked retained log is never a fresh complete candidate.');
+          text = kept.text;
+          custody = kept.watcherState;
         }
         parts.push(text);
+        perUid.push({ uid, text, custody });
         events.push(...parseLogEvents(text, uid));
       }
-      return { events, rawText: parts.join('\n') };
+      return { events, rawText: parts.join('\n'), perUid };
     },
   };
 
@@ -744,10 +750,34 @@ export async function createNativeAdapters(args, deps = {}) {
   };
 
   // ---- shutdown evidence (retained watcher records, then the exact CRI container) ----
+  /** Strict parse of the complete private JSONL: a malformed, truncated or non-record row refuses (never skipped). */
   const readWatch = (uid) => {
     const file = join(runDir, 'watch.jsonl');
     if (!fsx.existsSync(file)) return [];
-    return fsx.readFileSync(file, 'utf8').split('\n').filter((l) => l.startsWith('{')).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter((r) => r && r.uid === uid);
+    const data = Buffer.from(fsx.readFileSync(file));
+    if (data.length === 0) return [];
+    if (data[data.length - 1] !== 0x0a) throw refuse('watch-malformed', 'The watch file ends with a partial row.');
+    let text;
+    try { text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(data); } catch { throw refuse('watch-malformed', 'The watch file is not valid UTF-8.'); }
+    const lines = text.split('\n');
+    lines.pop();
+    const rows = [];
+    for (const l of lines) {
+      let r;
+      try { r = JSON.parse(l); } catch { throw refuse('watch-malformed', 'A watch row is not JSON.'); }
+      if (!isRec(r) || typeof r.uid !== 'string') throw refuse('watch-malformed', 'A watch row is not a pod record.');
+      if (r.uid === uid) rows.push(r);
+    }
+    return rows;
+  };
+  /** Live watcher custody: valid claim + state; running requires the exact claimant incarnation to be live. */
+  const custodyNow = () => {
+    const c = readWatcherCustody(fsx, runDir, { runId: args.runId, instance });
+    if (c.legacy) return { legacy: true, state: null };
+    if (c.problem) throw refuse(c.problem, 'Watcher custody is not valid.');
+    if (c.state === 'invalid') throw refuse('watcher-invalid', 'The watcher recorded a terminal continuity failure.');
+    if (c.state === 'running' && observeProcessIncarnation(c.claim, deps.watcherProcessDeps ?? {}).state !== 'owned') throw refuse('watcher-not-live', 'The watcher claimant is not a live exact process.');
+    return { legacy: false, state: c.state };
   };
   /**
    * Exact recorded container on the verified admitted dev node: Kind cluster label, status.id equal to the recorded
@@ -780,6 +810,36 @@ export async function createNativeAdapters(args, deps = {}) {
     return rows;
   };
   const sameContainer = (r, info) => r.containerId === info.containerId && r.restartCount === info.restartCount && r.node === info.node;
+  /**
+   * Retained stream for one frozen Pod: valid watcher custody before and after, exact complete meta, byte length and
+   * hash, strictly parsed matching terminal watch rows and the unique original generation. Legacy unmarked runs are
+   * returned only as `legacy` historical text and never as a fresh complete candidate.
+   */
+  const readRetained = (info) => {
+    const before = custodyNow();
+    const file = join(runDir, `logs-${info.uid}.log`);
+    if (before.legacy) {
+      if (fsx.existsSync(join(runDir, metaFile(info.uid)))) throw refuse('retained-meta-orphan', 'A meta marker exists without watcher custody.');
+      return { legacy: true, text: fsx.existsSync(file) ? strictText({ stdoutBytes: Buffer.from(fsx.readFileSync(file)) }) : '', watcherState: null };
+    }
+    const metaPath = join(runDir, metaFile(info.uid));
+    if (!fsx.existsSync(metaPath)) throw refuse('retained-meta-absent', 'No retained log marker for the Pod.');
+    let meta;
+    try { meta = JSON.parse(fsx.readFileSync(metaPath, 'utf8')); } catch { throw refuse('retained-meta-invalid', 'The retained log marker is malformed.'); }
+    if (!isRec(meta) || Object.keys(meta).length !== 9 || meta.format !== 1 || !META_STATES.includes(meta.state)) throw refuse('retained-meta-invalid', 'The retained log marker is malformed.');
+    if (meta.uid !== info.uid || meta.name !== info.name || meta.node !== info.node || meta.containerId !== info.containerId || meta.restartCount !== info.restartCount) throw refuse('retained-meta-mismatch', 'The retained log marker is for another identity.');
+    if (meta.state !== 'complete') throw refuse('retained-incomplete', `The retained log is ${meta.state}.`);
+    if (!fsx.existsSync(file)) throw refuse('retained-incomplete', 'The retained log file is missing.');
+    const bytes = Buffer.from(fsx.readFileSync(file));
+    if (!Number.isSafeInteger(meta.bytes) || bytes.length !== meta.bytes || meta.sha256 !== createHash('sha256').update(bytes).digest('hex')) throw refuse('retained-hash-mismatch', 'The retained log bytes differ from the marker.');
+    const text = strictText({ stdoutBytes: bytes });
+    const rows = watchRowsFor(info);
+    if (!rows.some((r) => r.terminated && sameContainer(r, info))) throw refuse('retained-no-terminal', 'No terminal watch observation of the original container.');
+    if (generationFromText(text) !== info.generation) throw refuse('generation-mismatch', 'The retained generation differs from the frozen tuple.');
+    const after = custodyNow();
+    if (after.legacy || after.state !== before.state) throw refuse('watcher-custody-changed', 'Watcher custody changed during the retained read.');
+    return { legacy: false, text, rows, watcherState: after.state };
+  };
   const shutdown = {
     async collect({ podUid, generation, budgetMs }) {
       const deadline = deadlineOf(budgetMs);
@@ -787,14 +847,14 @@ export async function createNativeAdapters(args, deps = {}) {
       if (generation !== info.generation) throw refuse('generation-mismatch', 'The requested generation differs from the journaled tuple.');
       const rows = watchRowsFor(info);
       if (rows.length === 0) return null; // no read-only watcher record: missing evidence, never success
-      const retained = join(runDir, `logs-${podUid}.log`);
-      const text = fsx.existsSync(retained) ? strictText({ stdoutBytes: Buffer.from(fsx.readFileSync(retained)) }) : '';
+      const kept = readRetained(info);
+      const text = kept.text;
       const events = parseLogEvents(text, podUid).filter((e) => e.generation === generation);
       const draining = events.find((e) => e.event === 'draining');
       const stopped = events.find((e) => e.event === 'stopped');
       const deleting = rows.find((r) => r.deletionTimestamp);
       // Only a state.terminated record of this very container counts; lastState of an earlier container is never mixed in.
-      const terminated = [...rows].reverse().find((r) => r.terminated && sameContainer(r, info))?.terminated ?? await criTerminated(info, deadline);
+      const terminated = [...rows].reverse().find((r) => r.terminated && sameContainer(r, info))?.terminated ?? (kept.legacy ? await criTerminated(info, deadline) : null);
       const dropped = rows.some((r) => r.deletionTimestamp && r.ready === false && r.running === true);
       const t0 = draining ? BigInt(nsOf(draining) ?? '0') : null;
       const t1 = stopped ? BigInt(nsOf(stopped) ?? '0') : null;
@@ -808,6 +868,7 @@ export async function createNativeAdapters(args, deps = {}) {
       return {
         // The first `draining` event is an application-observed signal-handling boundary, NOT an independently
         // measured SIGTERM arrival time; independent readiness comes from the Kubernetes watcher records.
+        custody: kept.legacy ? 'legacy' : kept.watcherState,
         sigtermBasis: 'application-draining-event', sigtermTs: nsOf(draining), readyDropTs: nsOf(draining), statusReadinessDropped: dropped,
         drainingObserved: draining !== undefined, stoppedObserved: stopped !== undefined,
         appDurationMs: t0 !== null && t1 !== null && t1 >= t0 ? Number((t1 - t0) / 1_000_000n) : null,
