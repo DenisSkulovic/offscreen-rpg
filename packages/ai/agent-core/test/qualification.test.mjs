@@ -25,6 +25,40 @@ function scheduled(eventId, name, activityId) {
   };
 }
 
+test('native numeric history preserves Agent counts, exact observations and restart boundary', () => {
+  const execution = { workflowId: 'mission-a', runId: 'run-a' };
+  const events = [
+    { ...scheduled('5', 'invokeModel', 'm'), eventType: 10 },
+    { eventId: '7', eventType: 12, activityTaskCompletedEventAttributes: { scheduledEventId: '5' } },
+    { ...scheduled('8', 'runSyntheticTool', 't'), eventType: 10 },
+    { eventId: '9', eventType: 7 },
+    { eventId: '11', eventType: 12, activityTaskCompletedEventAttributes: { scheduledEventId: '8' } },
+  ];
+  const observations = [
+    { ...execution, activityId: 'm', kind: 'model', phase: 'completed' },
+    { ...execution, activityId: 't', kind: 'tool', phase: 'completed' },
+    { ...execution, activityId: 'foreign', kind: 'tool', phase: 'completed' },
+    { ...execution, runId: 'run-b', activityId: 't', kind: 'tool', phase: 'completed' },
+  ];
+  const early = summarizeHistory({ events }, observations, execution);
+  assert.deepEqual(early.counts, { invokeModel: 1, runSyntheticTool: 1 });
+  assert.deepEqual(early.completedIds, ['5', '8']);
+  assert.deepEqual(early.observations.map(o => o.activityId), ['m', 't']);
+  assert.equal(toolCompletionSettled(early), false);
+  const boundary = [...events, { eventId: '12', eventType: 7 }];
+  assert.equal(toolCompletionSettled(summarizeHistory({ events: boundary }, observations, execution)), true);
+  const later = [...boundary, { ...scheduled('13', 'invokeModel', 'm2'), eventType: 10 }];
+  assert.equal(toolCompletionSettled(summarizeHistory({ events: later }, observations, execution)), false);
+  const wrong = summarizeHistory({ events: [
+    { ...events[0], eventType: 11 },
+    { ...events[1], eventType: 'NOT_ACTIVITY_TASK_COMPLETED' },
+    { eventId: '12', eventType: '7' },
+  ] }, [], execution);
+  assert.deepEqual(wrong.counts, { invokeModel: 0, runSyntheticTool: 0 });
+  assert.deepEqual(wrong.completions, []);
+  assert.deepEqual(wrong.workflowTaskCompleted, []);
+});
+
 test('history observations stay inside one workflow run and activity', () => {
   const observations = [
     { workflowId: 'mission-a', runId: 'run-a', activityId: '1', attempt: 1, phase: 'completed', kind: 'model', workerGeneration: 1 },

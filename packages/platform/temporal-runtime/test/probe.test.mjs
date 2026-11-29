@@ -31,6 +31,30 @@ const wft = (eventId) => ({ eventId, eventType: 'EVENT_TYPE_WORKFLOW_TASK_COMPLE
 const obs = (phase, attempt, over = {}) => ({ ...exec, kind: 'probe', phase, attempt, activityId: '5', ...over });
 const summary = (events, observations = []) => summarizeProbeHistory({ events }, observations, exec);
 
+test('native numeric history recognizes exact Activity and Workflow task events', () => {
+  // Event order and enum values captured from the completed native normal probe.
+  const types = [1, 5, 6, 7, 10, 11, 12, 5, 6, 7, 2];
+  const events = types.map((eventType, index) => ({ eventId: String(index + 1), eventType }));
+  events[4].activityTaskScheduledEventAttributes = { activityType: { name: 'probeActivity' }, activityId: '1' };
+  events[6].activityTaskCompletedEventAttributes = { scheduledEventId: '5' };
+  const native = summary(events);
+  assert.equal(native.eventCount, 11);
+  assert.deepEqual(native.scheduled, [{ eventId: '5', name: 'probeActivity', activityId: '1' }]);
+  assert.deepEqual(native.completions, [{ eventId: '7', scheduledEventId: '5' }]);
+  assert.deepEqual(native.workflowTaskCompleted, ['4', '10']);
+  assert.equal(probeSettled(native), true);
+  assert.equal(probeSettled(summary(events.slice(0, 7))), false);
+  // A different type must not become a schedule/completion just because attributes exist.
+  const wrong = summary([
+    { ...events[4], eventType: 11 },
+    { ...events[6], eventType: 'NOT_ACTIVITY_TASK_COMPLETED' },
+    { ...events[9], eventType: '7' },
+  ]);
+  assert.deepEqual(wrong.scheduled, []);
+  assert.deepEqual(wrong.completions, []);
+  assert.deepEqual(wrong.workflowTaskCompleted, []);
+});
+
 test('mode refusal: unknown mode is rejected before native start and in the activity nonretryably', async () => {
   for (const mode of ['normal', 'retry-once', 'hold-after-activity']) assert.equal(assertProbeMode(mode), mode);
   for (const mode of ['', 'NORMAL', undefined, null, 'hold', 7]) assert.throws(() => assertProbeMode(mode), /unrecognized-probe-mode/);

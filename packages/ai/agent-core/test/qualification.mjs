@@ -48,13 +48,18 @@ function activityContext() {
   return { info: current.info, cancellationSignal: current.cancellationSignal };
 }
 
-function eventName(event) {
-  return String(event.eventType ?? '');
-}
+// SDK 1.24 fetchHistory() returns numeric protobuf EventType values.
+// The three history predicates also accept exact symbolic fixture names.
+const HISTORY_EVENT_TYPES = Object.freeze({
+  WORKFLOW_TASK_COMPLETED: 7,
+  ACTIVITY_TASK_SCHEDULED: 10,
+  ACTIVITY_TASK_COMPLETED: 12,
+});
 
 function matches(event, suffix) {
-  const name = eventName(event);
-  return name === suffix || name.endsWith(`_${suffix}`) || name.endsWith(suffix);
+  const type = event?.eventType;
+  return (typeof type === 'number' && type === HISTORY_EVENT_TYPES[suffix]) ||
+    type === suffix || type === `EVENT_TYPE_${suffix}`;
 }
 
 function publicObservation(item) {
