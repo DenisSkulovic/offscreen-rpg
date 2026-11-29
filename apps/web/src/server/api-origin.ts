@@ -1,35 +1,39 @@
-const LOOPBACK_ORIGIN_PATTERN = /127\.0\.0\.1|localhost/i;
+import { resolveRuntimeBinding, type WebBinding, type WebProfileInvalidCode } from './web-profile';
 
-/** Trusted Nest origin for Next SSR reads. Never expose via NEXT_PUBLIC_*. */
+/** Typed refusal when the host profile cannot bind an API origin. Code only; no target echo. */
+export class ApiOriginUnavailableError extends Error {
+  readonly code: WebProfileInvalidCode;
+  constructor(code: WebProfileInvalidCode) {
+    super(`API origin unavailable: ${code}`);
+    this.name = 'ApiOriginUnavailableError';
+    this.code = code;
+  }
+}
+
+function binding(): WebBinding {
+  // Compiled nonsecret marker set by next.config `env`; runtime profile must match it.
+  const result = resolveRuntimeBinding(process.env.OFFSCREEN_WEB_ARTIFACT_PROFILE, process.env);
+  if (!result.ok) throw new ApiOriginUnavailableError(result.code);
+  return result;
+}
+
+/** Trusted Nest origin for Next SSR reads. Throws ApiOriginUnavailableError if unbound. */
 export function apiInternalOrigin(): string {
-  return process.env.API_INTERNAL_ORIGIN ?? 'http://127.0.0.1:3001';
+  return binding().origin;
 }
 
-/**
- * Release Pod SSR guard: local dev/start (HOSTNAME ≠ 0.0.0.0) allows any configured origin;
- * in-cluster runners require a non-loopback origin matching API_PROXY_ORIGIN.
- */
+/** True only when the origin equals the validated binding; never throws. */
 export function releasePodAllowsSsr(origin: string): boolean {
-  if (process.env.HOSTNAME !== '0.0.0.0') {
-    return true;
-  }
-  if (!origin) {
+  try {
+    return origin === binding().origin;
+  } catch {
     return false;
   }
-  const proxyOrigin = process.env.API_PROXY_ORIGIN;
-  if (!proxyOrigin || origin !== proxyOrigin) {
-    return false;
-  }
-  if (LOOPBACK_ORIGIN_PATTERN.test(origin)) {
-    return false;
-  }
-  return true;
 }
 
-/**
- * Nest origin for Next's same-origin `/api` rewrite (Node process only).
- * Independently configurable from SSR so local vs container network paths can differ.
- */
+/** Nest origin for the local/dev `/api` rewrite; throws for release-edge (zero rewrites). */
 export function apiProxyOrigin(): string {
-  return process.env.API_PROXY_ORIGIN ?? 'http://127.0.0.1:3001';
+  const b = binding();
+  if (!b.browserRewrite) throw new ApiOriginUnavailableError('profile_phase_mismatch');
+  return b.origin;
 }
