@@ -11,7 +11,9 @@ The remaining stubs are the flexible horizon in the [active Undertaking](../../u
 | [FPC-D02 Library and Workbench](library-and-workbench/README.md) | Owner selects as revision interface emerges; coordinate D04 root contract |
 | [FPC-D05 Storyteller Mission](storyteller-mission/README.md) | Owner selects when Library/campaign interfaces emerge |
 | [FPC-D06 Durable Story Execution](durable-story-execution/README.md) | Owner selects when domain/mission contracts emerge; native proof separately gated |
-| [FPC-D07 Playable Campaign Integration](playable-campaign-integration/README.md) | Owner selects as edge and campaign contracts settle; joint native/funded proof gated |
+| [FPC-D07 Playable Campaign Integration](playable-campaign-integration/README.md) | Owner selects as D08/D09 edge and campaign contracts settle; joint native/funded proof gated |
+| [FPC-D08 Authenticated API and Web Integration](authenticated-api-web-integration/README.md) | API E2 candidate; owner selects from ratified E1 hosts; integration proof waits for applicable host gates |
+| [FPC-D09 API Operation Admission and Delivery](api-operation-admission-delivery/README.md) | API E3 candidate; owner selects as D08 and D04/D06 contracts emerge; D03 for funded path |
 
 ## Other deferred investigations
 
