@@ -1,56 +1,56 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
-import { QueryClientProvider } from '@tanstack/react-query';
-import { createBrowserQueryClient } from '@/src/shared/api/query-client';
+import type { ReactNode } from 'react';
+import type { QueryClient } from '@tanstack/react-query';
+import {
+  OwnerShell,
+  type OwnerShellLogout,
+} from '@/src/features/session/owner-page-boundary';
 
 const ADMIN_LOGOUT_CHANNEL = 'offscreen-admin-auth';
 
-export function flushAdminQueryCachesLocally(queryClient: { clear: () => void }) {
+export function flushAdminQueryCachesLocally(queryClient: QueryClient) {
   queryClient.clear();
 }
 
-export function clearAdminQueryCaches(queryClient: { clear: () => void }) {
+export function clearAdminQueryCaches(queryClient: QueryClient) {
   flushAdminQueryCachesLocally(queryClient);
   if (typeof BroadcastChannel !== 'undefined') {
     new BroadcastChannel(ADMIN_LOGOUT_CHANNEL).postMessage({ type: 'admin-exit' });
   }
 }
 
+const ADMIN_LOGOUT: OwnerShellLogout = {
+  channel: ADMIN_LOGOUT_CHANNEL,
+  type: 'admin-exit',
+  flush: flushAdminQueryCachesLocally,
+};
+
 /**
- * Isolated Admin Query provider. Keyed by staff principal + epoch so a
- * different actor/revocation cannot reuse hydrated private cache.
+ * Isolated staff owner provider, keyed by staff owner tag (plus principal and
+ * epoch) so a different actor/revocation cannot reuse a hydrated private cache.
+ * Staff pages do observational checks only, never a native renewal.
  */
 export function AdminQueryProvider({
   staffPrincipalId,
   accessEpoch,
+  ownerTag,
   children,
 }: {
   staffPrincipalId: string;
   accessEpoch: number;
+  ownerTag: string;
   children: ReactNode;
 }) {
-  const [queryClient] = useState(() => createBrowserQueryClient());
-
-  useEffect(() => {
-    if (typeof BroadcastChannel === 'undefined') return;
-    const channel = new BroadcastChannel(ADMIN_LOGOUT_CHANNEL);
-    channel.onmessage = (event: MessageEvent<{ type?: string }>) => {
-      if (event.data?.type !== 'admin-exit') return;
-      flushAdminQueryCachesLocally(queryClient);
-    };
-    return () => {
-      channel.close();
-    };
-  }, [queryClient]);
-
   return (
-    <QueryClientProvider
-      client={queryClient}
-      key={`${staffPrincipalId}:${accessEpoch}`}
+    <OwnerShell
+      key={`staff:${ownerTag}:${staffPrincipalId}:${accessEpoch}`}
+      purpose="staff"
+      tag={ownerTag}
+      logout={ADMIN_LOGOUT}
     >
       {children}
-    </QueryClientProvider>
+    </OwnerShell>
   );
 }
 
