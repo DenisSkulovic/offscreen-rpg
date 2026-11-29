@@ -7,7 +7,7 @@ Release and authorized-dev Temporal executors refuse refused plans and malformed
 
 ## Authority and baseline
 
-- Programme: [TEMPORAL-INFRASTRUCTURE.md](../../../../../undertakings/storyteller-workshop/TEMPORAL-INFRASTRUCTURE.md) corrective wave
+- Programme: [TEMPORAL-INFRASTRUCTURE.md](../../../../../undertakings/archive/storyteller-workshop/TEMPORAL-INFRASTRUCTURE.md) corrective wave
 - Technical (unchanged durable-execution ownership claim): [persistence-and-caching.md](../../../../../../docs/technical/platform/persistence-and-caching.md)
 - Runbook (unchanged narrative): [kubernetes-temporal.md](../../../../../../docs/runbooks/kubernetes-temporal.md)
 - Dependency: INF70 integrated (positional argv + explicit `PGPASSWORD`)
@@ -18,7 +18,7 @@ Touched implementation paths: `infra/platform/temporal/release-install.mjs`, `in
 
 Touched documentation/status paths: `work/undertakings/storyteller-workshop/TEMPORAL-INFRASTRUCTURE.md`, `work/undertakings/storyteller-workshop/OVERVIEW.md`, `work/undertakings/storyteller-workshop/UNDERTAKING.md`, `work/changes/open/README.md`, `work/changes/README.md`, `work/changes/ledger/2026-11.md`.
 
-[Tasks](TASKS.md) · [Programme](../../../../../undertakings/storyteller-workshop/TEMPORAL-INFRASTRUCTURE.md)
+[Tasks](TASKS.md) · [Programme](../../../../../undertakings/archive/storyteller-workshop/TEMPORAL-INFRASTRUCTURE.md)
 
 ## Planned specification and implementation delta | planned-impact.v1
 

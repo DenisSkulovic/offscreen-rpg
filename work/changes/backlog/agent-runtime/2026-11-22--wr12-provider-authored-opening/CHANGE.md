@@ -1,6 +1,6 @@
 # WR12 | Provider-authored first scene and canonical Launch
 
-**State: PROPOSED / PLANNER-GATED, not Cursor-ready.** Owner outcome: an actual Storyteller creates a playable new campaign from a premise, not only a scripted opening followed by a generated continuation. [Owner minutes](../../../../sessions/2026-11-22.md#4-understand-the-agent-its-context-and-temporal-holistically) · [Undertaking overview](../../../../undertakings/storyteller-workshop/OVERVIEW.md).
+**State: PROPOSED / PLANNER-GATED, not Cursor-ready.** Owner outcome: an actual Storyteller creates a playable new campaign from a premise, not only a scripted opening followed by a generated continuation. [Owner minutes](../../../../sessions/2026-11-22.md#4-understand-the-agent-its-context-and-temporal-holistically) · [Undertaking overview](../../../../undertakings/archive/storyteller-workshop/OVERVIEW.md).
 
 ## Independent outcome
 

@@ -2,7 +2,7 @@
 
 **Status: Done / source-only. Kind: implementation. Profile: CONTRACT.** Baseline 2fb3f056; target undertaking/storyteller-workshop. DB01 joined. Executable now; no further promotion. Live SQL separately gated.
 
-[Selected architecture](../../../../../../docs/technical/platform/database-infrastructure.md) · [Parallel program and frozen interfaces](../../../../../undertakings/storyteller-workshop/DB-PARALLEL.md) · [TASKS](TASKS.md)
+[Selected architecture](../../../../../../docs/technical/platform/database-infrastructure.md) · [Parallel program and frozen interfaces](../../../../../undertakings/archive/storyteller-workshop/DB-PARALLEL.md) · [TASKS](TASKS.md)
 
 ## Outcome and scope
 

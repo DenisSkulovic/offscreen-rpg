@@ -4,13 +4,13 @@
 
 ## Current direction
 
-Deliver the [First Playable Campaign](undertakings/first-playable-campaign/OVERVIEW.md): one authenticated player starts a narrative-only campaign, sees a committed scene with choices, selects a choice, and receives successive original Storyteller scenes through the renewed distributed system. Persistent Library revisions, private Workbench, typed mission results, durable execution and authoritative publication are the foundation. Visual redesign, D&D mechanics, fictional time, player-facing forks and broad production hardening are not this milestone.
+Deliver the [First Playable Campaign](undertakings/open/first-playable-campaign/OVERVIEW.md): one authenticated player starts a narrative-only campaign, sees a committed scene with choices, selects a choice, and receives successive original Storyteller scenes through the renewed distributed system. Persistent Library revisions, private Workbench, typed mission results, durable execution and authoritative publication are the foundation. Visual redesign, D&D mechanics, fictional time, player-facing forks and broad production hardening are not this milestone.
 
 1. Finish the already selected foundation evolutions and the Worker native recovery prerequisites at their existing acceptance boundaries. Do not restart accepted foundation work or require unrelated certification.
 2. Investigate document versioning, guarded inference and narrative campaign authority in parallel where contracts permit. Grow Library/Workbench and Storyteller composition as their upstream decisions settle.
 3. Connect the domain to the accepted Temporal/Agent Core/Worker host; expose the bounded player API and wire the current compatible UI. Prove the deterministic distributed path before an explicitly funded real mission, then demonstrate a continuing campaign.
 
-The [Undertaking](undertakings/first-playable-campaign/UNDERTAKING.md) owns the flexible Design map, dependencies and milestone exit contracts. Its stubs in the [Design backlog](designs/backlog/README.md) are selectable investigations, not accepted architectures or Change packets. Use real predecessor contracts rather than a total order; add, split, combine or retire candidate Designs when evidence warrants it. Preserve concurrent independent commissions, the current Design/Change branch lifecycle and all safety gates. [STATUS](../STATUS.md) and scoped receipts own demonstrated capability.
+The [Undertaking](undertakings/open/first-playable-campaign/UNDERTAKING.md) owns the flexible Design map, dependencies and milestone exit contracts. Its stubs in the [Design backlog](designs/backlog/README.md) are selectable investigations, not accepted architectures or Change packets. Use real predecessor contracts rather than a total order; add, split, combine or retire candidate Designs when evidence warrants it. Preserve concurrent independent commissions, the current Design/Change branch lifecycle and all safety gates. [STATUS](../STATUS.md) and scoped receipts own demonstrated capability.
 
 ## Superseded direction
 

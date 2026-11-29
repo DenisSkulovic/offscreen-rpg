@@ -15,6 +15,6 @@ Touched paths: `docs/runbooks/kubernetes-redis.md`, `docs/runbooks/kubernetes-ra
 | Optional boundary | work/undertakings/storyteller-workshop/PLATFORM-PARALLEL.md | unchanged: Redis and RabbitMQ stay optional and are not application runtimes | docs/runbooks/kubernetes-redis.md | source-observed | no application env or package wiring in this Change | N/A |
 | Product behavior | docs/product | unchanged because no player-facing behavior was selected | no source behavior changed | source-observed | live apply remains outside this Change | N/A |
 
-Exclusive owner: infra/platform/redis,rabbitmq; matching smokes/runbooks. Outcome: Redis optional chart and smoke fence; RabbitMQ lifecycle; Optional boundary and proof. Preserve runtime identities and existing data. [Batch contract](../../../../../undertakings/storyteller-workshop/PLATFORM-PARALLEL.md) · [Execution](EXECUTION.md) · [Tasks](TASKS.md) · [Proof](PROOF.md).
+Exclusive owner: infra/platform/redis,rabbitmq; matching smokes/runbooks. Outcome: Redis optional chart and smoke fence; RabbitMQ lifecycle; Optional boundary and proof. Preserve runtime identities and existing data. [Batch contract](../../../../../undertakings/archive/storyteller-workshop/PLATFORM-PARALLEL.md) · [Execution](EXECUTION.md) · [Tasks](TASKS.md) · [Proof](PROOF.md).
 
 Acceptance: exact task proofs pass; parent reconciles and integrates/archives, no live proof or queue change; no successor auto-start.

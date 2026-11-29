@@ -4,17 +4,20 @@ An **Undertaking** is a finite, named, owner-directed development programme: a f
 
 This page owns Undertaking-specific coordination. [Workflow](../../WORKFLOW.md), [repository structure](../../REPOSITORY-STRUCTURE.md#4-work-is-temporary-coordination-not-product-truth), [work authority](../../.agents/rules/work-authority.md) and [Git lifecycle](../../.agents/rules/git-lifecycle.md) own the general lifecycle and permission boundaries.
 
-## Active undertaking
+## Lifecycle catalog
 
-| Undertaking | Outcome target | State |
-| --- | --- | --- |
-| [First Playable Campaign · human overview](first-playable-campaign/OVERVIEW.md) · [programme and Design map](first-playable-campaign/UNDERTAKING.md) | `main`, renewed distributed narrative campaign | **Active** |
+| Lane | Meaning |
+| --- | --- |
+| [open/](open/README.md) | Selected active or landing Undertakings; one preferred |
+| [backlog/](backlog/README.md) | Worthwhile deferred programme proposals; not active or commissioned |
+| [archive/](archive/README.md) | Terminal dossiers retained as a browsable review cache |
+| [ledger/](ledger/2026-11.md) | Durable dated dispositions and immutable Git recovery |
 
-Prefer one active Undertaking unless genuinely independent outcome programmes justify more. Independent Designs and Changes do not need Undertaking membership to proceed.
+Prefer one active Undertaking unless genuinely independent outcome programmes justify more. Independent Designs and Changes do not need Undertaking membership to proceed. The root is a router and shared template only; every dossier belongs in exactly one lifecycle lane.
 
 ## The working contract
 
-Create two linked front doors at kickoff, directly under `work/undertakings/<slug>/`:
+Create two linked front doors at kickoff, under `work/undertakings/open/<slug>/`:
 
 - **`OVERVIEW.md`**, using [the human-first template](OVERVIEW-TEMPLATE.md): why, demonstrated reality, in-flight work, remaining outcomes, immediate focus, risks, rough overall and major-track complete/remaining percentages. Read it first in a supervision session.
 - **`UNDERTAKING.md`**: entry baseline, outcome and exclusions, constituent roadmap, real dependencies, integration target, milestone acceptance and exit. Link existing active Designs and their actual group records rather than copy their task schedules. Record future investigations compactly; create separate unratified [Design backlog](../designs/backlog/README.md) stubs only when useful as independent launchable work. Stubs are neither active dossiers nor decisions; owner selection, current source refresh and the normal Design method precede promotion to `open/`.
@@ -29,17 +32,13 @@ Create two linked front doors at kickoff, directly under `work/undertakings/<slu
 
 ## Lifecycle
 
-**Active → Landing → Closed** (accepted, superseded or abandoned).
+**Deferred (optional) → Active → Landing → Closed** (accepted, superseded or abandoned).
 
+- **Deferred:** `backlog/<slug>/UNDERTAKING.md` records a candidate outcome, owner, reason for deferral and reactivation trigger. No overview or estimated progress is required until activation. Owner selection and current-context refresh move the dossier to `open/`, create the overview and update indexes.
 - **Active:** programme outcome is selected; constituent scope and order evolve under ordinary work authority.
 - **Landing:** validate the integrated observable outcome on its recorded target; no scope growth by default. Child acceptance remains real; no extra merge for already integrated Designs.
-- **Closed:** record reason, before/after summary, full immutable provenance, canonical successors and residual proof owners. Retire the active dossier, reconcile live navigation and archive/prune only after the repository retirement checks. No false acceptance for a superseded programme. Retire a separate branch only if present and safely reconciled. Retained historical path caches are explicitly nonactive, do not receive new dispatches, and may be pruned after backlink/evidence review.
+- **Closed:** record the reason, final before/after summary (or honest pre-activation disposition), full immutable provenance, canonical successors and residual proof owners. Move the entire dossier to `archive/<slug>/`, remove its open/backlog entry, update the archive index and dated ledger, and repair backlinks. No false acceptance for supersession or abandonment. Retire a separately authorized branch only after safe reconciliation. Review archive retention after seven days by default; prune only after authorized owner, evidence and backlink review. Git remains permanent recovery; the ledger remains even after archive pruning.
 
-## Retired historical dossiers
+## Retirement
 
-| Undertaking | Disposition | Provenance and successor |
-| --- | --- | --- |
-| [Storyteller Workshop](storyteller-workshop/UNDERTAKING.md) | **Closed — superseded**, 2026-11-29. Earlier foundational source work retains scoped evidence; legacy gameplay/fork and old topology finish line not accepted. | [Original dossier](https://github.com/DenisSkulovic/offscreen-rpg/tree/59c1e2cb88f7e85c714250a37c3ea8239c496c78/work/undertakings/storyteller-workshop); [First Playable Campaign](first-playable-campaign/UNDERTAKING.md) replaces programme coordination; [STATUS](../../STATUS.md), [technical owners](../../docs/technical/README.md) and existing packets own continuing evidence and independent obligations. |
-| [Modular Monolith](modular-monolith/UNDERTAKING.md) | **Closed — superseded**, 2026-11-29. No independent programme was activated; earlier MA work retains its exact receipts. | [Original dossier](https://github.com/DenisSkulovic/offscreen-rpg/tree/59c1e2cb88f7e85c714250a37c3ea8239c496c78/work/undertakings/modular-monolith); [package organization](../../packages/README.md) and current Designs own subsequent boundaries. |
-
-Both original directory paths are retained as explicitly retired, frozen historical caches to conserve existing backlinks and unique material pending a separate verified prune. Their prior status tables, estimates, dispatch, branch instructions and acceptance schedules are historical only. No child proof is waived or cancelled by coordination retirement. See the [disposition](storyteller-workshop/RETIREMENT.md) for the residual ownership map. There is no active `open/` directory under this lane; active membership is this catalog, not folder existence.
+See the [archive index](archive/README.md) and [dated ledger](ledger/2026-11.md) for terminal dossiers, including the superseded Storyteller Workshop and Modular Monolith. Archived work is never a current selector, implementation instruction or proof waiver.

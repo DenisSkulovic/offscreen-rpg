@@ -4,7 +4,7 @@ Deferred worthwhile investigations, not selected designs or implementation commi
 
 ## First Playable Campaign — near-term launch candidates
 
-These seven stubs are the initial flexible horizon in the [active Undertaking](../../undertakings/first-playable-campaign/UNDERTAKING.md#candidate-design-horizon), not seven mandatory active Designs. Select, refresh, split/combine or retire as dependencies and actual source warrant. All have owner direction to plan the programme, not individual commission or ratification.
+These seven stubs are the initial flexible horizon in the [active Undertaking](../../undertakings/open/first-playable-campaign/UNDERTAKING.md#candidate-design-horizon), not seven mandatory active Designs. Select, refresh, split/combine or retire as dependencies and actual source warrant. All have owner direction to plan the programme, not individual commission or ratification.
 
 | Dossier | Investigation entry trigger |
 | --- | --- |

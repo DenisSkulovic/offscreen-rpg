@@ -2,7 +2,7 @@
 
 **State: PROPOSED / NOT CURSOR-READY.** Owner request in the [2026-11-22 minutes](../../../../sessions/2026-11-22.md). This Change owns schema evolution, not PostgreSQL replica failover or per-query domain correctness.
 
-**Coordination:** [DB redesign](../../../../undertakings/storyteller-workshop/DB-PARALLEL.md) owns schema composition and basic migration runner integrity (DB01/DB08). This backlog Change retains mixed-version release/backfill, nontransactional operator path, risk review and real interruption proof; do not duplicate those source changes.
+**Coordination:** [DB redesign](../../../../undertakings/archive/storyteller-workshop/DB-PARALLEL.md) owns schema composition and basic migration runner integrity (DB01/DB08). This backlog Change retains mixed-version release/backfill, nontransactional operator path, risk review and real interruption proof; do not duplicate those source changes.
 
 
 **Metadata recovery disposition (2026-11-29):** former missing terminal snapshot and extraction-era guard were technically resolved by Database Foundation G1 at `ca70eeb6fc3062efbea6f7a55b84cb26ed020d94`. Native historical/fresh equivalence, lineage/additive and rolling guard proof passed. See [database infrastructure](../../../../../docs/technical/platform/database-infrastructure.md#g1-migration-recovery-realization-2026-11-29) and [migration tooling](../../../../../tools/db-migrations/README.md). G1 owner acceptance separate. No rewrite of applied history or release deployment. This backlog retains mixed-version releases, general backfill/interruption, risk review, release sequencing and nontransactional DDL; no duplicate recovery implementation.
@@ -22,4 +22,4 @@ On disposable multi-version services: start old binaries on schema N, safely exp
 
 **2026-11-25 reconciliation:** DB10 owns source graph closure and disposable component proof of DB01–DB09. Do not repeat component migration-lock/hash/rollback tests here as a new framework. DBOPS01 remains backlog for actual mixed-version release and backfill/interrupt evidence; generator metadata recovery is separately realized by G1. No implicit DB deployment authorization.
 
-2026-11-25: [DBOPS03–06](../../../../undertakings/storyteller-workshop/DB-OPERATIONS.md) now own generic local operations catalog, ledger, bounded SQL batches and offline schema review. This backlog retains actual mixed-version deployment/backfill proof, nontransactional DDL and release sequencing; do not duplicate their generic engines. No execution promotion.
+2026-11-25: [DBOPS03–06](../../../../undertakings/archive/storyteller-workshop/DB-OPERATIONS.md) now own generic local operations catalog, ledger, bounded SQL batches and offline schema review. This backlog retains actual mixed-version deployment/backfill proof, nontransactional DDL and release sequencing; do not duplicate their generic engines. No execution promotion.

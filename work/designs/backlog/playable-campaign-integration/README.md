@@ -1,6 +1,6 @@
 # FPC-D07 | Playable Campaign Integration
 
-**Standing:** Proposed near-term Design launch stub; not selected, investigated, ratified, implementation-ready or commissioned. **Owner:** repository owner; design/planning: owner-assigned planner. **Origin:** First Playable Campaign kickoff on main `59c1e2cb88f7e85c714250a37c3ea8239c496c78`, 2026-11-29; [original baseline](https://github.com/DenisSkulovic/offscreen-rpg/commit/59c1e2cb88f7e85c714250a37c3ea8239c496c78). [Programme map](../../../undertakings/first-playable-campaign/UNDERTAKING.md#candidate-design-horizon).
+**Standing:** Proposed near-term Design launch stub; not selected, investigated, ratified, implementation-ready or commissioned. **Owner:** repository owner; design/planning: owner-assigned planner. **Origin:** First Playable Campaign kickoff on main `59c1e2cb88f7e85c714250a37c3ea8239c496c78`, 2026-11-29; [original baseline](https://github.com/DenisSkulovic/offscreen-rpg/commit/59c1e2cb88f7e85c714250a37c3ea8239c496c78). [Programme map](../../../undertakings/open/first-playable-campaign/UNDERTAKING.md#candidate-design-horizon).
 
 **Question:** What minimal authenticated browser/API integration makes the renewed narrative campaign playable, observable and resumable without reviving the legacy backend path?
 

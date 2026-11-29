@@ -1,6 +1,6 @@
 # INF43 | Repair integrated source verification
 
-**State: Done (2026-11-24).** Kind: implementation. Profile: PATCH. Integrated on undertaking/storyteller-workshop from change/inf43-source-baseline-repair. Baseline 21ed6630e8a8f60a9a3e2bc49054eb5a0bec916e; worktree start c26945f32f9cf885faf58d23b90fa1e4e2fd5e48. Dependency INF36 Done. Source-only. Live cluster was not exercised. Goal: Repair integrated source verification. No product/technical behavior is impacted. Technical context remains docs/technical/platform/developer-environments.md. [Program](../../../../../undertakings/storyteller-workshop/LOCAL-DEV-PLATFORM.md) · [Tasks](TASKS.md) · [Execution](EXECUTION.md) · [Source map](SOURCE-MAP.md) · [Proof](PROOF.md).
+**State: Done (2026-11-24).** Kind: implementation. Profile: PATCH. Integrated on undertaking/storyteller-workshop from change/inf43-source-baseline-repair. Baseline 21ed6630e8a8f60a9a3e2bc49054eb5a0bec916e; worktree start c26945f32f9cf885faf58d23b90fa1e4e2fd5e48. Dependency INF36 Done. Source-only. Live cluster was not exercised. Goal: Repair integrated source verification. No product/technical behavior is impacted. Technical context remains docs/technical/platform/developer-environments.md. [Program](../../../../../undertakings/archive/storyteller-workshop/LOCAL-DEV-PLATFORM.md) · [Tasks](TASKS.md) · [Execution](EXECUTION.md) · [Source map](SOURCE-MAP.md) · [Proof](PROOF.md).
 
 exception: node_modules because the close-guard process linked the primary checkout modules and that path is not part of this change.
 

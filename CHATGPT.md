@@ -12,6 +12,8 @@ The owner's ChatGPT session has read-only GitHub access. It may investigate, des
 
 ### Local Git patch delivery
 
+**Download formats (owner requirement):** Do not deliver downloadable JavaScript files (`.js`, `.mjs`, `.cjs`); the owner’s browser blocks them. Prefer `.patch` for repository changes and `.sh` or `.py` for local helpers, with explicit WSL invocation. If Node.js is necessary, provide a clearly identified shell helper containing the Node source inline, or a `.patch` that creates the needed source locally. Do not ask the owner to disable browser protection. This is a delivery-format rule, not a restriction on repository JavaScript source.
+
 For this owner's Windows browser downloads applied in WSL, assume Windows executable interoperability is unavailable. Use this Linux-native command template, substituting the actual delivered patch filename, not a placeholder in the handoff. Invoke Bash explicitly so the interactive shell need not be Bash. Do not use `powershell.exe`, `cmd.exe`, Windows environment variables, `wslpath` or inferred usernames to discover the download. The normal Windows Downloads location is `/mnt/c/Users/*/Downloads/`; if it is unavailable, redirected or ambiguous, stop and ask for the actual Linux-visible file path. Never silently select the first match.
 
 ```bash

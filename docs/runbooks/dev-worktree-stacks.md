@@ -81,7 +81,7 @@ The source for allocation/registration is `scripts/repo-tools/dev-worktree-{allo
 - Dev image build: `infra/images/development/load-dev-slot-image.sh`.
 - Watch graph/compiled freshness: `infra/images/development/sync-plan.mjs` and `tools/dev-environments/runtime/{compile-watch,generation,status}.mjs` (slot readiness via `src/application/dev-status.mjs::collectSelectedSlotReadiness`). The accepted dev graph is the root `Tiltfile`.
 - Change gate and evidence: [DXK09](../../work/changes/archive/2026-11/infrastructure/2026-11-22--dxk09-isolated-parallel-development-stacks/CHANGE.md), [T05](../../work/changes/archive/2026-11/infrastructure/2026-11-22--dxk09-isolated-parallel-development-stacks/TASKS.md), [PROOF](../../work/changes/archive/2026-11/infrastructure/2026-11-22--dxk09-isolated-parallel-development-stacks/PROOF.md).
-- HR01–HR03 gated wave: [NEXT-WAVE](../../work/undertakings/storyteller-workshop/NEXT-WAVE.md).
+- HR01–HR03 gated wave: [NEXT-WAVE](../../work/undertakings/archive/storyteller-workshop/NEXT-WAVE.md).
 
 This page owns **worktree development operations**. [Local development](local-development.md) explains toolchain, source-only checks and historical/release lab procedures, but does not override this dev-slot route. The selected architecture belongs to [the technical contract](../technical/platform/developer-environments.md).
 

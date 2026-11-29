@@ -1,6 +1,6 @@
 # Designs | lifecycle catalog
 
-**Programme horizon:** [First Playable Campaign](../undertakings/first-playable-campaign/UNDERTAKING.md) coordinates the next outcomes. Its [launchable Design stubs](backlog/README.md#first-playable-campaign--near-term-launch-candidates) remain unratified backlog candidates until owner selection and context refresh; no extra selector or commission.
+**Programme horizon:** [First Playable Campaign](../undertakings/open/first-playable-campaign/UNDERTAKING.md) coordinates the next outcomes. Its [launchable Design stubs](backlog/README.md#first-playable-campaign--near-term-launch-candidates) remain unratified backlog candidates until owner selection and context refresh; no extra selector or commission.
 
 **Developer environment reliability E1:** [active investigation](open/developer-environment-reliability/README.md); owner-operated diagnostics and bounded corrective design, no commission.
 

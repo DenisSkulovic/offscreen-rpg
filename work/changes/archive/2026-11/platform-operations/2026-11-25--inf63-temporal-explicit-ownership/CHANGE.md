@@ -7,7 +7,7 @@ Reject unidentified resource ownership so Temporal bootstrap refuses resources t
 
 ## Authority and baseline
 
-- Programme: [TEMPORAL-INFRASTRUCTURE.md](../../../../../undertakings/storyteller-workshop/TEMPORAL-INFRASTRUCTURE.md) fail-closed ownership decision
+- Programme: [TEMPORAL-INFRASTRUCTURE.md](../../../../../undertakings/archive/storyteller-workshop/TEMPORAL-INFRASTRUCTURE.md) fail-closed ownership decision
 - Technical (unchanged durable-execution ownership claim): [persistence-and-caching.md](../../../../../../docs/technical/platform/persistence-and-caching.md)
 - Runbook (unchanged narrative): [kubernetes-temporal.md](../../../../../../docs/runbooks/kubernetes-temporal.md)
 - No product/technical behavior is impacted beyond enforcing the already-selected fail-closed ownership rule in local Temporal installer policy.
