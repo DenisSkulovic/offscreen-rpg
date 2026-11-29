@@ -423,6 +423,64 @@
             {
               "path": {
                 "type": "PathPrefix",
+                "value": "/api/terminal-auth"
+              }
+            }
+          ],
+          "backendRefs": [
+            {
+              "name": "game-api",
+              "port": 3001,
+              "filters": [
+                {
+                  "type": "ResponseHeaderModifier",
+                  "responseHeaderModifier": {
+                    "set": [
+                      {
+                        "name": "X-Offscreen-Edge-Route",
+                        "value": "game-api-e1"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "matches": [
+            {
+              "path": {
+                "type": "PathPrefix",
+                "value": "/api/web/v1"
+              }
+            }
+          ],
+          "backendRefs": [
+            {
+              "name": "game-api",
+              "port": 3001,
+              "filters": [
+                {
+                  "type": "ResponseHeaderModifier",
+                  "responseHeaderModifier": {
+                    "set": [
+                      {
+                        "name": "X-Offscreen-Edge-Route",
+                        "value": "game-api-e1"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "matches": [
+            {
+              "path": {
+                "type": "PathPrefix",
                 "value": "/"
               }
             }

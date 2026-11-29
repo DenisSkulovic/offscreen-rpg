@@ -11,6 +11,7 @@ import { assessStackHealth, EXPECTED_IMPORT_ROOTS } from './stack-health.mjs';
 import { APP_PHASES, emitStackProgress, shouldUseStackDashboard, runStackDashboard } from './stack-dashboard.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const EDGE_LOCK_SCRIPT = resolve(REPO_ROOT, 'infra/environments/release/edge-route-lock.sh');
 
 /**
  * @param {'up' | 'down' | 'reset'} command
@@ -303,6 +304,27 @@ function defaultRunner(argv, { planned = false } = {}) {
 export async function runStackCliArgv(argv, deps = {}) {
   const runner = deps.runner ?? defaultRunner;
   const collectProbes = deps.collectProbes ?? collectDefaultProbes;
+  const spawn = deps.spawnSync ?? spawnSync;
+  if (argv[0] === 'down' && deps.runner === undefined) {
+    // Real down: re-execute under the shared release edge lock (acquired before any observation).
+    const locked = spawn(
+      'bash',
+      [EDGE_LOCK_SCRIPT, '--', process.execPath, fileURLToPath(import.meta.url), 'down-under-lock', ...argv.slice(1)],
+      { stdio: 'inherit' },
+    );
+    return { exitCode: locked.error ? 1 : (locked.status ?? 1) };
+  }
+  if (argv[0] === 'down-under-lock') {
+    // The internal argv is not an authorization grant: require the inherited FD 9 to be the held lock.
+    const verified = spawn('bash', [EDGE_LOCK_SCRIPT, '--verify-fd9'], {
+      stdio: ['ignore', 'pipe', 'pipe', 'ignore', 'ignore', 'ignore', 'ignore', 'ignore', 'ignore', 9],
+    });
+    if (verified.error || verified.status !== 0) {
+      console.error('stack down refused: release edge lock is not held by this process.');
+      return { exitCode: 1 };
+    }
+    argv = ['down', ...argv.slice(1)];
+  }
   const command = argv[0];
   if (command === 'status') {
     const observation = readLiveStatusObservation(runner);
