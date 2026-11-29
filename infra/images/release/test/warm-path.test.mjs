@@ -170,3 +170,17 @@ test('warm build helper bounds concurrency and still has a clean all-image path'
   const releaseTiltPath = join(repoRoot, 'infra/environments/release/Tiltfile');
   assert.equal(existsSync(releaseTiltPath), false);
 });
+
+test('retired origin module is not an affected-image key; verifier still selects web', () => {
+  assert.deepEqual(
+    selectImagesFromPaths(['infra/images/release/verify-production-rewrite.mjs'], graph),
+    ['web'],
+  );
+  assert.equal(
+    readFileSync(join(appReleaseDir, 'select-affected-images.mjs'), 'utf8').includes(
+      'release-service-origin',
+    ),
+    false,
+  );
+  assert.equal(existsSync(join(appReleaseDir, 'release-service-origin.mjs')), false);
+});

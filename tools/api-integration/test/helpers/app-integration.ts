@@ -62,9 +62,9 @@ export type AppIntegration = {
   workerErrors: ReadonlyArray<{ name: string; message: string }>;
 };
 
-/** Nest listen port; must match apps/web next.config build-time API_PROXY_ORIGIN default. */
+/** Nest listen port; must match the fixed local-compat loopback origin (127.0.0.1:3001). */
 const INTEGRATION_API_PORT = 3001;
-/** Next --port; must match a web build whose rewrites still target INTEGRATION_API_PORT. */
+/** Next --port; web must be a local-compat build whose rewrites target INTEGRATION_API_PORT. */
 const INTEGRATION_WEB_PORT = 3100;
 
 async function release(steps: ReadonlyArray<() => void | Promise<void>>) {
@@ -179,8 +179,8 @@ export async function withAppIntegration(
     );
   };
   try {
-    // Client /api requests use Next rewrites baked at web build time (default 127.0.0.1:3001);
-    // runtime API_INTERNAL_ORIGIN only affects SSR — do not use ephemeral apiPort without rebuilding web.
+    // The local-compat web artifact binds /api to fixed 127.0.0.1:3001; the runtime profile must
+    // equal the artifact marker. Do not use an ephemeral apiPort.
     await app.listen(apiPort, '127.0.0.1');
     web = spawn(
       process.execPath,
@@ -196,7 +196,7 @@ export async function withAppIntegration(
         cwd: fileURLToPath(new URL('../../../../../apps/web', import.meta.url)),
         env: {
           ...process.env,
-          API_INTERNAL_ORIGIN: 'http://127.0.0.1:3001',
+          OFFSCREEN_WEB_PROFILE: 'local-compat',
         },
         stdio: 'ignore',
         windowsHide: true,

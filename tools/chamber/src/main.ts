@@ -1169,7 +1169,7 @@ try {
           TEMP: process.env['TEMP'],
           TMP: process.env['TMP'],
           NODE_ENV: 'production',
-          API_INTERNAL_ORIGIN: 'http://127.0.0.1:3001',
+          OFFSCREEN_WEB_PROFILE: 'local-compat',
         },
         windowsHide: true,
         stdio: 'ignore',

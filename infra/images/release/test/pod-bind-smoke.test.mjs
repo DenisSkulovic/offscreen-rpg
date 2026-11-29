@@ -247,3 +247,10 @@ test('API and GA listen on 0.0.0.0 and answer from a sibling container', async (
   ]);
   assert.notEqual(loopbackDenied.status, 0);
 });
+test('web smoke fixtures bake no API target and the runner serves static/public', () => {
+  const text = readFileSync(join(appReleaseDir, 'Dockerfile.web'), 'utf8');
+  assert.doesNotMatch(text, /API_PROXY_ORIGIN|API_INTERNAL_ORIGIN|svc\.cluster\.local/);
+  assert.match(text, /OFFSCREEN_WEB_PROFILE=release-edge pnpm/);
+  assert.match(text, /\.next\/static/);
+  assert.match(text, /apps\/web\/public/);
+});

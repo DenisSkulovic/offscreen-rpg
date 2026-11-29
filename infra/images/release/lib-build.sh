@@ -94,7 +94,7 @@ stage_pruned_context() {
   mkdir -p "$stage/prune/infra/images/common" "$stage/prune/infra/images/release"
   cp "$COMMON_DIR/docker.npmrc" "$stage/prune/docker.npmrc"
   cp "$COMMON_DIR/workspace-graph.mjs" "$stage/prune/infra/images/common/"
-  cp "$APP_RELEASE_DIR"/{prepare-runtime-tree.sh,production-workspace-closure.mjs,release-process-env-shim.mjs,release-service-origin.mjs,verify-production-rewrite.mjs} \
+  cp "$APP_RELEASE_DIR"/{prepare-runtime-tree.sh,production-workspace-closure.mjs,release-process-env-shim.mjs,verify-production-rewrite.mjs} \
     "$stage/prune/infra/images/release/"
   cp "$APP_RELEASE_DIR/$(dockerfile_for "$image")" \
     "$stage/prune/infra/images/release/"
@@ -119,11 +119,7 @@ build_release_image() {
     --build-arg "NODE_IMAGE=${TOOLCHAIN_NODE_IMAGE}"
     --build-arg "PNPM_VERSION=${PNPM_VERSION}"
   )
-  if [[ "$image" == "web" ]]; then
-    build_args+=(
-      --build-arg "OFFSCREEN_LAB_NEST_ORIGIN=${OFFSCREEN_LAB_NEST_ORIGIN:-http://game-api.lab-edge.svc.cluster.local:3001}"
-    )
-  else
+  if [[ "$image" != "web" ]]; then
     build_args+=(
       --target "$image"
       --build-arg "APP_WORKSPACE=$(workspace_filter "$image")"
