@@ -22,6 +22,8 @@ PWR-E4-05 source construction (architecture, interaction contracts, and state-an
 
 PWR-E4-06 source construction (accessibility, Living Book POC, presentation runtime, scene-direction production, and semantic design foundation drafts, exact heading sequences, X1 silhouette scope with original POC and accessibility obligations retained) is a Change-level source gate. Joint semantic, graph and reader-journey acceptance for those articles stays with PWR-E4-11 and is not passed.
 
+PWR-E4-08 source construction (five staged observability drafts, exact heading sequences) is a Change-level source gate. Joint semantic, graph and reader-journey acceptance for those articles stays with PWR-E4-11 and is not passed.
+
 ## Joint semantic acceptance
 
 For each case record actual owner/heading, substantive answer, exact source/evidence scope, disposition and the wrong answer that must be rejected. A correct link to the wrong authority is a failure. Require both authoring source postconditions and joint acceptance of the exact integrated revision.
