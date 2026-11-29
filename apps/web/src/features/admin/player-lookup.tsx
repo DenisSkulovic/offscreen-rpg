@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMemo, useState, type FormEvent } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AdminSelfV1 } from '@offscreen/admin-interface/admin';
 import {
   listAdminCampaignOperations,
@@ -10,6 +10,7 @@ import {
   readAdminPlayerSummary,
   searchAdminPlayers,
 } from '@/src/lib/admin-transport';
+import { assertClientCapture, useWebOwner } from '@/src/shared/api/web-owner';
 import { adminQueryKeys } from './admin-query-keys';
 
 export function AdminPlayerLookup({
@@ -19,6 +20,12 @@ export function AdminPlayerLookup({
   self: AdminSelfV1;
   initialRef?: string;
 }) {
+  const queryClient = useQueryClient();
+  const owner = useWebOwner();
+  const capture = useMemo(
+    () => owner.fence.capture(),
+    [owner.fence, owner.activation],
+  );
   const [refInput, setRefInput] = useState(initialRef);
   const [submittedRef, setSubmittedRef] = useState<string | null>(
     initialRef.length > 0 ? initialRef : null,
@@ -36,7 +43,12 @@ export function AdminPlayerLookup({
       self.accessEpoch,
       submittedRef ?? '',
     ),
-    queryFn: ({ signal }) => searchAdminPlayers(submittedRef!, signal),
+    queryFn: async ({ signal }) => {
+      assertClientCapture(queryClient, capture);
+      const result = await searchAdminPlayers(capture, submittedRef!, signal);
+      assertClientCapture(queryClient, capture);
+      return result;
+    },
     enabled: Boolean(submittedRef),
   });
 
@@ -48,7 +60,12 @@ export function AdminPlayerLookup({
       self.accessEpoch,
       hitId ?? '',
     ),
-    queryFn: ({ signal }) => readAdminPlayerSummary(hitId!, signal),
+    queryFn: async ({ signal }) => {
+      assertClientCapture(queryClient, capture);
+      const result = await readAdminPlayerSummary(capture, hitId!, signal);
+      assertClientCapture(queryClient, capture);
+      return result;
+    },
     enabled: Boolean(hitId),
   });
 
@@ -58,7 +75,12 @@ export function AdminPlayerLookup({
       self.accessEpoch,
       hitId ?? '',
     ),
-    queryFn: ({ signal }) => listAdminPlayerCampaigns(hitId!, signal),
+    queryFn: async ({ signal }) => {
+      assertClientCapture(queryClient, capture);
+      const result = await listAdminPlayerCampaigns(capture, hitId!, signal);
+      assertClientCapture(queryClient, capture);
+      return result;
+    },
     enabled: Boolean(hitId) && Boolean(summary.data),
   });
 
@@ -68,8 +90,12 @@ export function AdminPlayerLookup({
       self.accessEpoch,
       selectedCampaignId ?? '',
     ),
-    queryFn: ({ signal }) =>
-      listAdminCampaignOperations(selectedCampaignId!, signal),
+    queryFn: async ({ signal }) => {
+      assertClientCapture(queryClient, capture);
+      const result = await listAdminCampaignOperations(capture, selectedCampaignId!, signal);
+      assertClientCapture(queryClient, capture);
+      return result;
+    },
     enabled: Boolean(selectedCampaignId),
   });
 
@@ -79,7 +105,12 @@ export function AdminPlayerLookup({
       self.accessEpoch,
       selectedOperationId ?? '',
     ),
-    queryFn: ({ signal }) => readAdminOperation(selectedOperationId!, signal),
+    queryFn: async ({ signal }) => {
+      assertClientCapture(queryClient, capture);
+      const result = await readAdminOperation(capture, selectedOperationId!, signal);
+      assertClientCapture(queryClient, capture);
+      return result;
+    },
     enabled: Boolean(selectedOperationId),
   });
 

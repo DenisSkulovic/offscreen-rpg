@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AdminSelfV1, SupportSituationV1 } from '@offscreen/admin-interface/admin';
 import { readAdminCaseSituation } from '@/src/lib/admin-transport';
+import { assertClientCapture, useWebOwner } from '@/src/shared/api/web-owner';
 import { adminQueryKeys } from './admin-query-keys';
 import {
   ATTEMPT_COVERAGE_LABEL,
@@ -55,6 +56,11 @@ export function SupportSituationPanel({
   campaignId: string;
 }) {
   const queryClient = useQueryClient();
+  const owner = useWebOwner();
+  const capture = useMemo(
+    () => owner.fence.capture(),
+    [owner.fence, owner.activation],
+  );
   const queryKey = adminQueryKeys.supportSituation(
     self.staffPrincipalId,
     self.accessEpoch,
@@ -63,7 +69,12 @@ export function SupportSituationPanel({
   );
   const situation = useQuery({
     queryKey,
-    queryFn: ({ signal }) => readAdminCaseSituation(caseId, campaignId, signal),
+    queryFn: async ({ signal }) => {
+      assertClientCapture(queryClient, capture);
+      const result = await readAdminCaseSituation(capture, caseId, campaignId, signal);
+      assertClientCapture(queryClient, capture);
+      return result;
+    },
     // Pinned view: no focus/reconnect/interval revalidation; Support refreshes
     // explicitly. Protected data is dropped as soon as nobody observes it.
     staleTime: Infinity,
