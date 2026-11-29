@@ -1,5 +1,7 @@
 # Designs | lifecycle catalog
 
+**Developer environment reliability E1:** [active investigation](open/developer-environment-reliability/README.md); owner-operated diagnostics and bounded corrective design, no commission.
+
 **Lifecycle and retirement reference:** [Repository structure](../../REPOSITORY-STRUCTURE.md#4-work-is-temporary-coordination-not-product-truth). Every dossier in `open/` must have an unresolved decision and next review; accepted or historical designs leave the active tree only after canon/ledger/link reconciliation. No age-only deletion.
 
 Active investigations belong in `open/`; deferred worthwhile investigations belong in [backlog](backlog/README.md); terminal dossiers belong in [archive](archive/README.md). Neither backlog nor archive grants implementation authority. [Work taxonomy](../WORK-TAXONOMY.md) · [Current work selection](../QUEUE.md).
