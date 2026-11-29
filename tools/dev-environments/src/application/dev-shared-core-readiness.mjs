@@ -3,47 +3,31 @@
  * Does not run platform ensure; slot startup assumes cores were installed separately.
  */
 
-import { spawnSync } from 'node:child_process';
+import { runPlatformCommand } from '../../../../infra/platform/common/commands.mjs';
 import { statusObjectStorage } from '../../../../infra/platform/object-storage/providers/seaweedfs/install.mjs';
 import { observeDevPostgresReady } from '../../../../infra/platform/postgres/readiness.mjs';
 import { observeTemporalReady } from '../../../../infra/platform/temporal/readiness.mjs';
 
 /**
- * @param {string} command
- * @param {string[]} args
- * @returns {{ status: number | null, stdout?: string, stderr?: string }}
+ * @param {(command: string, args: string[], options?: { input?: string, timeoutMs?: number }) => { status: number | null, stdout?: string, stderr?: string, timedOut?: boolean, missing?: boolean }} run
  */
-function defaultRun(command, args) {
-  const result = spawnSync(command, args, {
-    encoding: 'utf8',
-    timeout: 30_000,
-  });
-  return {
-    status: result.status,
-    stdout: result.stdout ?? '',
-    stderr: result.stderr ?? '',
-  };
-}
-
-/**
- * @param {(command: string, args: string[]) => { status: number | null, stdout?: string, stderr?: string }} run
- */
-function adaptRunForPlatform(run) {
+export function adaptRunForPlatform(run) {
   return (command, args, options = {}) => {
     const timeoutMs = options.timeoutMs ?? 30_000;
-    const result = run(command, args);
+    const result = run(command, args, { ...options, timeoutMs });
     const timedOut =
       typeof result === 'object' &&
       result !== null &&
       'timedOut' in result &&
       result.timedOut === true;
+    const missing = result.missing === true;
     return {
-      ok: !timedOut && result.status === 0,
+      ok: !timedOut && !missing && result.status === 0,
       status: result.status,
       stdout: result.stdout ?? '',
       stderr: result.stderr ?? '',
       timedOut,
-      missing: false,
+      missing,
       timeoutMs,
     };
   };
@@ -87,7 +71,7 @@ export function sampleTemporalReady(run) {
  * }} [deps]
  */
 export async function verifySharedCoreReadiness(deps = {}) {
-  const run = deps.run ?? defaultRun;
+  const run = deps.run ?? runPlatformCommand;
   const cnpg = deps.verifyCnpg?.() ?? sampleCnpgReady(run);
   if (!cnpg.ok) {
     return cnpg;

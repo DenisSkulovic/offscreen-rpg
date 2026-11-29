@@ -493,20 +493,7 @@ export async function reconcileOwnedDevSlot(input) {
       ...(wantsAgent ? { agentStartup: await createLiveAgentDeps(input) } : {}),
       allocate: allocateDevWorktreeOwner,
       validateOauth: (worktree) => resolveOauthReadiness(worktree),
-      verifySharedCore: () =>
-        verifySharedCoreReadiness({
-          run: (command, args) => {
-            const result = spawnSync(command, args, {
-              encoding: 'utf8',
-              timeout: 30_000,
-            });
-            return {
-              status: result.status,
-              stdout: result.stdout ?? '',
-              stderr: result.stderr ?? '',
-            };
-          },
-        }),
+      verifySharedCore: () => verifySharedCoreReadiness(),
       prepareMigrationArtifact: (record) =>
         prepareMigrationArtifact(input, record),
       probeCluster: async () => {
