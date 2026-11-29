@@ -1,6 +1,6 @@
 # Agent engineering harness | E1 operating architecture
 
-**Standing:** OPEN, exploration; no selected architecture, committee verdict, promotion or implementation commission. **Owner:** repository owner; designer: owner with ChatGPT, independent reviewers to be assigned. **Baseline:** `main@de6417da7a035f06bd18c9da35e368b1e84567a1`, lean committed snapshot exported 2026-11-29 13:47:50 UTC, clean at export. Local state after export is not observed.
+**Standing:** OPEN, designer DEFENDED candidate; independent committee, owner ratification, promotion and implementation commission pending. **Owner:** repository owner; designer: owner with ChatGPT, independent reviewers to be assigned. **Baseline:** `main@de6417da7a035f06bd18c9da35e368b1e84567a1`, lean committed snapshot exported 2026-11-29 13:47:50 UTC, clean at export. Local state after export is not observed.
 
 **Posture:** evolutionary redesign of the developer-agent operating architecture. Preserve the working engineering process and existing safeguards; reason independently about how its knowledge, policies and procedures should be organized. The current implementation is evidence, not the target. Treat changes to shared authority and coordination as material redesign for defense and independent review.
 
@@ -28,12 +28,13 @@ E1 investigates the whole harness but proposes a bounded first evolution: one co
 | How do native clients discover, route, enforce and transport the same work? | [Client architecture](CLIENTS.md) |
 | What is the current governing workflow? | [Workflow](../../../../WORKFLOW.md), [AGENTS](../../../../AGENTS.md), [harness](../../../../.agents/HARNESS.md) |
 | What is the bounded cutover, semantic conservation and proof boundary? | [Convergence](CONVERGENCE.md) |
+| What were the designer's strongest objections and their dispositions? | [Designer defense](DEFENSE.md) |
 | What prior retrieval experiments must we preserve or reconcile? | [Repository agent workbench](../repository-agent-workbench/README.md) |
 
 ## Current review route
 
 Review the proposed target through [architecture](ARCHITECTURE.md), [knowledge](KNOWLEDGE.md), [clients](CLIENTS.md) and [convergence](CONVERGENCE.md); use [route specimens](ROUTE-SPECIMENS.md) for control-flow counterexamples. [Target hypotheses](TARGET.md), inventory, atlas and initial audit are supporting investigation, not extra normative routes. E1 is one coupled policy cutover: splitting the effective authority graph across independent releases would introduce conflicting instructions. Keep the existing evidence corpus on demand rather than make every reader reconstruct the investigation. The design scale signal is exceeded by the combined research/specimen corpus; the review route excludes historical exploration unless needed for a claim. Consolidate rather than add more architecture mechanisms. No size-only blocking rule.
 
-**Next decision / review:** 2026-11-29, converge and defend A1/K1/C1–C6 and the proposed conservation/cutover boundary. Tighten the root specimen against the transfer map and desk-check the refusal scenarios, then prepare the designer defense and exact-SHA independent committee. The older Workbench disposition is proposed, not executed. No selected architecture, promotion or implementation commission yet. Full affected-clause and link migration mapping remains a planner obligation before edits, not a delegated worker investigation. Continue authorized investigation without repeated checkpoint approval.
+**Next decision / review:** 2026-11-29, independent architecture committee on the exact committed candidate containing [DEFENSE.md](DEFENSE.md); freeze the reviewed dossier while that review runs. Review A1/K1/C1–C6 and the conservation/cutover boundary only. The older Workbench disposition is proposed, not executed. Owner ratification and canonical promotion remain separate; no implementation commission. Full affected-clause and link migration mapping remains a planner obligation before construction, not a delegated worker investigation.
 
 **Later candidates:** broader engineering knowledge coverage, more precise activation from task signals, client-specific quality/cost trials, and selective improvements to existing tools only where evidence warrants them. No new work queue or mandatory governance mechanism.

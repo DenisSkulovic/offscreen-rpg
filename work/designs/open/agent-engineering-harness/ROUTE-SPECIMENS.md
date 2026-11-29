@@ -39,17 +39,20 @@ Do not claim unrun proof passed. Read-only agents deliver artifacts for a custod
 ## Route by assignment (only relevant sections)
 - Determine work/authority: .agents/rules/work-authority.md; work/QUEUE.md if
   default selection is needed; work/WORK-TAXONOMY.md for ambiguous work type.
-- Design: .agents/rules/target-driven-renewal.md; review-policy.md for depth and
-  review; .agents/knowledge/README.md for consequential decisions.
+- Design: .agents/rules/target-driven-renewal.md and
+  .agents/rules/review-policy.md; .agents/knowledge/README.md for consequential
+  decisions. Read STATUS.md when orienting to demonstrated system state.
 - Plan: .agents/references/planner-investigation-standard.md, then the packet
   construction and artifact standards it names for this assignment.
-- Independent review: review-policy.md plus the applicable architecture or
-  packet-readiness review procedure; exact candidate, no author-context reuse.
+- Independent review: .agents/rules/review-policy.md plus the committee section
+  of .agents/rules/target-driven-renewal.md or
+  .agents/references/packet-readiness-review.md; exact candidate, independent context.
 - Construct: selected CHANGE.md and TASKS dispatch index; coordinator reads
-  bounded-parent-orchestration.md and git-lifecycle.md; worker gets one task card.
-- Qualify: assigned PROOF/Design acceptance boundary and verification.md;
-  relevant target runbook; no automatic permission for live operations.
-- Standalone Task: selected TASK.md and task-workflow skill; verify selector,
+  .agents/references/bounded-parent-orchestration.md and
+  .agents/rules/git-lifecycle.md; worker gets one task card.
+- Qualify: assigned PROOF/Design acceptance boundary and
+  .agents/rules/verification.md; relevant target runbook; no implicit live rights.
+- Standalone Task: selected TASK.md and .agents/skills/task-workflow/SKILL.md; verify selector,
   exact environment and permissions.
 - Undertaking supervisor: selected OVERVIEW.md and UNDERTAKING.md; reconcile
   milestones and rough progress at meaningful checkpoints.
@@ -58,7 +61,9 @@ Do not claim unrun proof passed. Read-only agents deliver artifacts for a custod
 - Bootstrap: docs/runbooks/fresh-clone-bootstrap.md; owned runtime only when
   assigned, following docs/runbooks/dev-worktree-stacks.md.
 - Harness: .agents/HARNESS.md. Placement/retirement: REPOSITORY-STRUCTURE.md.
-- Client: only the actual client's adapter. No universal model policy.
+- Client: CHATGPT.md, CLAUDE.md and .claude/MODEL-POLICY.md, or
+  .cursor/MODEL-POLICY.md and its applicable native rule, according to the actual
+  client and role; no universal model policy. Read model policy before dispatch.
 
 Load affected canonical contracts, source/test anchors and relevant constraints.
 Resolve work-authority before commission/dispatch or permission-sensitive action;
@@ -107,4 +112,4 @@ The [knowledge architecture](KNOWLEDGE.md) now owns the section-anchored recogni
 
 ## 5. What the specimens establish and what remains
 
-The examples establish a plausible simpler route with direct ownership, and demonstrate how the same lifecycle may shorten or deepen by risk. They do not establish native discovery, actual token savings, absence of regressions or complete semantic conservation. Measure only real required route text after drafting the actual owners; use static path/frontmatter tests and selected client smoke observations where relevant. No paid launch authorized. Before defense: challenge the proposed knowledge activation, inspect consequential native discovery, settle E1 boundaries, reconcile old Workbench scope, enumerate exact transfers and dependent anchors at the candidate baseline, and compare these routes against the old routes with discriminating refusal fixtures. A failure in the proposed route changes the design, not the accepted safeguards.
+The examples establish a plausible simpler route with direct ownership, and demonstrate how the same lifecycle may shorten or deepen by risk. They do not establish native discovery, actual token savings, absence of regressions or complete semantic conservation. Measure only real required route text after drafting the actual owners; use static path/frontmatter tests and selected client smoke observations where relevant. No paid launch authorized. [Designer defense](DEFENSE.md) evaluates these routes and their evidence limits. Exact destination clauses and dependent anchors remain planning obligations before construction; native behavior and final semantic conservation remain qualification obligations. A failed route changes the candidate, not the accepted safeguards.
