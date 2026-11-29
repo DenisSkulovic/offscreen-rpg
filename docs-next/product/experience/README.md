@@ -1,10 +1,3 @@
-**Receipt (PWR-E3-04 T01):** draft `docs-next/product/experience/README.md` (canonical target `docs/product/experience/README.md`).
-**Required headings:** `player-experience`, `core-promise`, `who-owns-each-reader-promise`, `find-your-way-through-a-life`, `evidence-and-limits` (each once).
-**Transferred anchors:** `principles.md#core-promise`, `principles.md#who-owns-each-reader-promise`; demo vs live and human-validation honesty routed to [Play and decisions](play-and-decisions.md#demo-vs-live).
-**Specimens:** positive — find what to do after absence and who owns current vs historical source; negative — this hub is not permanent prototype canon nor human UX proof.
-**Source SHA:** main `e312d64f2e1cd7d1ebdb8986296e7cd8d406c959`; principles blob per shared source map.
-**Exclusions:** single-file write only; no commit; normative reader rights stay in sibling owners, not here.
-
 # Player experience
 
 **Routes questions; does not own them.** This hub orients a reader through arrival, living a scene, return, and saved history. Permanent guarantees, screen behavior, and proof boundaries live in the articles linked below—not in this router. Shared campaigns remain a [deferred design](../../../work/designs/backlog/shared-play/README.md), not a promise here. Browser/runtime boundaries sit in [client state and server boundary](../../technical/client/state-and-server-boundary.md); game rules sit under [Gameplay](../gameplay/README.md); staff Admin UX under [Admin](../admin/README.md).

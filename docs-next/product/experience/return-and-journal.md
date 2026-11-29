@@ -35,7 +35,7 @@ The **player experience must allow** the player to navigate back to **any commit
 
 ### Narrow current proof and limits
 
-The journal remains **source-faithful passage reading**. Opening a saved scene may load that scene's checkpoint, but it **never** reuses the live snapshot and **never** makes a historic offer commandable (query-key detail is recorded in [Living Book POC](../../technical/client/living-book-poc.md#data-and-command-invariants)). A **quiescent** checkpoint can start an independent fork. **Replay** of dice, provider spend, or changing live time from the journal stays **forbidden**. This page does **not** claim the long-term target is built or proved beyond that narrow boundary.
+The journal remains **source-faithful passage reading**. Opening a saved scene may load that scene's checkpoint, but it **never** reuses the live snapshot and **never** makes a historic offer commandable (query-key detail is recorded in [Living Book POC](../../technical/client/living-book-poc.md#data-and-command-invariants)). A **quiescent** v1 checkpoint can start an independent fork. Representable v2 checkpoints can capture admitted active work and support exact historical forks under the technical lifecycle contract. Unsupported checkpoints still refuse. **Replay** of dice, provider spend, or changing live time from the journal stays **forbidden**. Source-observed and disposable-SQL evidence does not certify distributed play-forward, multi-worker, or hosted fork acceptance. This page does **not** claim the long-term target is built or proved beyond that narrow boundary, and it does not restate the field-level technical contract.
 
 ## No chapters
 
