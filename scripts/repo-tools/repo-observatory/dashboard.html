@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repo Observatory</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0c1118;
+  --panel:#131c27;
+  --border:#283747;
+  --text:#e7eff8;
+  --muted:#a1b4c7;
+  --accent:#6ee7ce;
+  --cell:#1d2a38;
+  --positive:#53d4b3;
+  --negative:#f38c88
+}
+*{
+  box-sizing:border-box
+}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font:14px/1.45 system-ui,sans-serif
+}
+main{
+  max-width:1920px;
+  margin:auto;
+  padding:28px clamp(14px,3vw,48px)
+}
+h1{
+  font-size:clamp(29px,3vw,42px);
+  letter-spacing:-1.5px;
+  margin:0
+}
+h2{
+  font-size:19px;
+  margin:0 0 5px
+}
+p{
+  margin:5px 0
+}
+.muted,small{
+  color:var(--muted)
+}
+.eyebrow{
+  font-size:11px;
+  letter-spacing:.14em;
+  font-weight:700;
+  color:var(--accent)
+}
+.top,.section-head,.toolbar,.legend{
+  display:flex;
+  justify-content:space-between;
+  gap:12px;
+  align-items:center;
+  flex-wrap:wrap
+}
+.top{
+  align-items:flex-start
+}
+.kpis{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+  gap:10px;
+  margin:10px 0 12px
+}
+.kpi,.panel{
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:16px
+}
+.kpi strong{
+  display:block;
+  font-size:26px;
+  font-variant-numeric:tabular-nums;
+  letter-spacing:-.6px;
+  margin:6px 0
+}
+.kpi svg{
+  display:block;
+  width:100%;
+  height:30px;
+  margin:5px 0
+}
+.delta-up{
+  color:var(--positive)
+}
+.delta-down{
+  color:var(--negative)
+}
+.controls{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(134px,1fr));
+  gap:10px;
+  margin:14px 0
+}
+.control{
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  min-width:0
+}
+.control label{
+  font-size:11px;
+  font-weight:600;
+  color:var(--muted)
+}
+select,input,button{
+  background:#0f1822;
+  color:var(--text);
+  border:1px solid #35485c;
+  border-radius:7px;
+  padding:9px;
+  font:inherit;
+  min-width:0
+}
+button{
+  cursor:pointer
+}
+button:hover,button:focus-visible,select:focus-visible,input:focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:2px
+}
+.primary{
+  background:#173d38;
+  border-color:#398e7c;
+  color:#b5f5e7
+}
+.viewbar{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin:18px 0 10px
+}
+.viewbar button{
+  font-size:12px;
+  padding:8px 13px
+}
+.viewbar button[aria-pressed=true]{
+  background:#173d38;
+  border-color:#398e7c;
+  color:#b5f5e7
+}
+.viewselect{
+  display:flex;
+  gap:10px;
+  align-items:center;
+  flex-wrap:wrap
+}
+.viewselect select{
+  min-width:min(100%,320px)
+}
+.summary{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(170px,1fr));
+  gap:8px;
+  margin:12px 0
+}
+.summary>div{
+  background:#0e1721;
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:10px 13px
+}
+.summary strong{
+  display:block;
+  font-size:18px;
+  font-variant-numeric:tabular-nums
+}
+.legend{
+  justify-content:flex-start;
+  font-size:12px;
+  color:var(--muted);
+  padding:6px 0
+}
+.gradient{
+  height:9px;
+  width:130px;
+  border-radius:4px;
+  background:linear-gradient(90deg,#202b39,#0e827f,#f1ce73)
+}
+#matrixwrap{
+  overflow:auto;
+  max-height:68vh;
+  position:relative;
+  margin-top:8px;
+  scrollbar-color:#46596d #101923;
+  border:1px solid var(--border);
+  border-radius:8px
+}
+table{
+  border-collapse:separate;
+  border-spacing:3px;
+  font-size:12px;
+  font-variant-numeric:tabular-nums;
+  width:max-content;
+  min-width:100%
+}
+th{
+  font-weight:550;
+  color:var(--muted);
+  padding:5px 7px;
+  text-align:right;
+  white-space:nowrap
+}
+thead th{
+  position:sticky;
+  top:0;
+  background:var(--panel);
+  z-index:2
+}
+tbody th,thead th:first-child{
+  position:sticky;
+  left:0;
+  background:var(--panel);
+  text-align:left;
+  z-index:1;
+  max-width:300px;
+  overflow:hidden;
+  text-overflow:ellipsis
+}
+thead th:first-child{
+  z-index:3
+}
+td{
+  padding:0;
+  text-align:center
+}
+td button{
+  width:100%;
+  min-width:37px;
+  height:32px;
+  padding:0 5px;
+  border:1px solid transparent;
+  border-radius:4px;
+  font-size:11px;
+  font-variant-numeric:tabular-nums
+}
+td button[aria-pressed=true]{
+  outline:2px solid #fff;
+  outline-offset:-2px
+}
+td button:hover,td button:focus-visible{
+  outline:2px solid #fff;
+  outline-offset:-2px
+}
+.total{
+  background:#101923;
+  color:var(--text);
+  padding:0 10px;
+  font-weight:600;
+  white-space:nowrap
+}
+.unknown{
+  background:repeating-linear-gradient(135deg,#24313f,#24313f 4px,#17212d 4px,#17212d 8px)!important;
+  color:var(--muted)!important
+}
+#detail{
+  margin-top:14px;
+  border-top:1px solid var(--border);
+  padding-top:14px
+}
+#detail table{
+  width:100%;
+  min-width:0;
+  table-layout:fixed
+}
+#detail td,#detail th{
+  text-align:left;
+  overflow-wrap:anywhere;
+  padding:7px;
+  border-bottom:1px solid var(--border)
+}
+#detail th{
+  position:static
+}
+#detail td:first-child{
+  width:65%
+}
+#detail td:nth-child(2){
+  width:17%
+}
+.footer{
+  margin-top:18px;
+  font-size:12px;
+  color:var(--muted)
+}
+.warn{
+  color:#f1ce73
+}
+code{
+  color:var(--accent)
+}
+@media(max-width:650px){
+  main{
+    padding:14px
+  }
+  .controls{
+    grid-template-columns:repeat(2,minmax(0,1fr))
+  }
+  .viewselect select{
+    width:100%
+  }
+  .kpis{
+    grid-template-columns:repeat(2,minmax(0,1fr))
+  }
+}
+</style>
+</head>
+<body><main>
+<header class="top"><div><div class="eyebrow">OFFLINE / GIT ANALYTICS</div><h1>Repo Observatory</h1><p id="identity" class="muted"></p></div><button class="primary" id="export">Export matrix CSV</button></header>
+<div class="section-head" style="margin-top:20px"><div class="eyebrow">SNAPSHOT / FILTERED SCOPE</div><small id="snapshot-label"></small></div>
+<div class="kpis" id="kpis"></div>
+<section class="panel">
+<div class="section-head"><div><div class="eyebrow">EXPLORER</div><h2>Repository atlas</h2><p class="muted" id="description"></p></div><button id="reset">Reset filters</button></div>
+<div class="viewbar" id="presets" aria-label="Exploration presets"></div>
+<div class="viewselect"><label for="view">Heatmap</label><select id="view"></select></div>
+<div class="controls">
+<div class="control"><label for="depth">Folder depth</label><select id="depth"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></div>
+<div class="control"><label for="scope">Scope</label><select id="scope"><option value="all">Everything</option><option value="active">Exclude archives</option><option value="archive">Archives only</option><option value="source">Apps &amp; packages</option><option value="eng">Infrastructure &amp; tools</option><option value="work">Work management</option></select></div>
+<div class="control"><label for="filter">Path contains (literal)</label><input id="filter" placeholder="e.g. story-engine"></div>
+<div class="control"><label for="scale">Color scale</label><select id="scale"><option value="log">Logarithmic</option><option value="linear">Linear</option><option value="row">Relative per row</option></select></div>
+<div class="control"><label for="limit">Top rows</label><select id="limit"><option>15</option><option selected>30</option><option>60</option><option>150</option><option value="0">All</option></select></div>
+<div class="control"><label for="at">Snapshot (cross-sections)</label><select id="at"></select></div>
+<div class="control"><label for="values">Cell labels</label><select id="values"><option value="yes">Show</option><option value="no">Hide</option></select></div>
+</div>
+<div class="summary" id="summary"></div>
+<div class="legend"><span id="legendlow">0</span><div class="gradient" id="gradient"></div><span id="legendhigh"></span><span id="matrixmeta"></span><span>· striped = unavailable</span></div>
+<div id="matrixwrap"><table id="matrix"></table></div>
+<div id="detail" aria-live="polite"><p class="muted">Select a cell to inspect its contributing paths.</p></div>
+</section><p class="footer" id="method"></p>
+</main>
+<script id="data" type="application/json">/*__DATA__*/</script>
+<script>
+/*__UI__*/
+</script>
+</body>
+</html>
