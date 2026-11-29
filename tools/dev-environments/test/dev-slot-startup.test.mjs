@@ -30,6 +30,10 @@ process.stdout.write(result.fingerprint);`,
   assert.equal(result.status, 0, result.stderr);
   return result.stdout.trim();
 }
+import {
+  beginStartupTiming,
+  finishStartupTiming,
+} from '../src/application/dev-startup-timing.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -2070,4 +2074,156 @@ test('workload apply validates the retained optional and never bulk-creates it',
   const foreign = await applyOwnedSlotWorkloads(plain, { run: runner, helmRun: runner });
   assert.equal(foreign.ok, false);
   assert.match(foreign.refusals[0].detail, /unexpected workload agent-worker/);
+});
+
+// ---- DER-E1-04 T02: independent timing rows and cache counts ----
+function timingEnv(fixture) {
+  return join(fixture.root, 'timing.jsonl');
+}
+function readTimingRows(file) {
+  try {
+    return readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  } catch {
+    return [];
+  }
+}
+const rowNames = (rows) => rows.map((row) => row.name);
+const rowOf = (rows, name) => rows.find((row) => row.name === name);
+function assertCleanRows(rows) {
+  const text = JSON.stringify(rows);
+  assert.doesNotMatch(text, /secret|password|token|credential/i);
+  for (const row of rows) {
+    assert.deepEqual(
+      Object.keys(row).filter(
+        (key) => !['name', 'parent', 'ms', 'cache', 'startedAt', 'finishedAt', 'phaseId', 'parentHintApproximate', 'operationId', 'parentPhaseId'].includes(key),
+      ),
+      [],
+    );
+    assert.equal(row.parent, 'images');
+  }
+}
+
+test('timing: ordinary cold build records docker miss, lock wait, distribution and alias rows', async () => {
+  const fixture = newFactoryFixture();
+  const file = timingEnv(fixture);
+  const result = await runFactory(fixture, ['dev-3', 'authority'], noHintEnv(FP_A, { OFFSCREEN_STARTUP_TIMING: file }));
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout.trimEnd().split('\n').at(-1), /^builds=1 kindLoads=2 digest=sha256:[a-f0-9]{64} ref=offscreen-dev-workspace:union-a{16}$/);
+  const rows = readTimingRows(file);
+  for (const name of ['fingerprint', 'image-lock-wait', 'docker-build', 'kind-distribution', 'alias-reconciliation']) {
+    assert.ok(rowOf(rows, name), `row ${name} in ${rowNames(rows)}`);
+  }
+  assert.equal(rowOf(rows, 'docker-build').cache, 'miss');
+  assert.equal(rowOf(rows, 'warm-alias-verification'), undefined);
+  assertCleanRows(rows);
+});
+
+test('timing: ordinary warm hit records docker hit and warm alias hit without distribution', async () => {
+  const fixture = newFactoryFixture();
+  seedWarmArtifact(fixture.fakes, FP_A);
+  const file = timingEnv(fixture);
+  const result = await runFactory(fixture, ['dev-3', 'authority'], hintEnv(FP_A, { OFFSCREEN_STARTUP_TIMING: file }));
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.trimEnd().split('\n').at(-1), `builds=0 kindLoads=0 digest=${FAKE_ID_A} ref=${canonicalOf(FP_A)} warmAliasProof=hit`);
+  const rows = readTimingRows(file);
+  assert.equal(rowOf(rows, 'docker-build').cache, 'hit');
+  assert.equal(rowOf(rows, 'warm-alias-verification').cache, 'hit');
+  assert.ok(rowOf(rows, 'image-lock-wait'));
+  assert.equal(rowOf(rows, 'kind-distribution'), undefined);
+  assert.equal(rowOf(rows, 'alias-reconciliation'), undefined);
+  assertCleanRows(rows);
+});
+
+test('timing: image hit with stale node alias records warm alias miss then reconciles', async () => {
+  const fixture = newFactoryFixture();
+  fixture.fakes.seedImage(canonicalOf(FP_A), FP_A);
+  const file = timingEnv(fixture);
+  const result = await runFactory(fixture, ['dev-3', 'authority'], noHintEnv(FP_A, { OFFSCREEN_STARTUP_TIMING: file }));
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout.trimEnd().split('\n').at(-1), /^builds=0 kindLoads=2 /);
+  const rows = readTimingRows(file);
+  assert.equal(rowOf(rows, 'docker-build').cache, 'hit');
+  assert.equal(rowOf(rows, 'warm-alias-verification').cache, 'miss');
+  assert.ok(rowOf(rows, 'kind-distribution'));
+});
+
+test('timing: lock wait is measured separately from fingerprint computation', async () => {
+  const fixture = newFactoryFixture();
+  seedWarmArtifact(fixture.fakes, FP_A);
+  mkdirSync(fixture.locks, { recursive: true });
+  const lockFile = join(fixture.locks, `union-${FP_A.slice(0, 16)}.lock`);
+  const holder = spawn('bash', ['-c', `exec 9>"${lockFile}"; flock 9; echo held; sleep 0.7`]);
+  const holderClosed = new Promise((resolve) => holder.on('close', resolve));
+  await new Promise((resolve) => holder.stdout.once('data', resolve));
+  const file = timingEnv(fixture);
+  const result = await runFactory(fixture, ['dev-3', 'authority'], hintEnv(FP_A, { OFFSCREEN_STARTUP_TIMING: file }));
+  assert.equal(result.status, 0, result.stderr);
+  const rows = readTimingRows(file);
+  const wait = rowOf(rows, 'image-lock-wait');
+  const fingerprint = rowOf(rows, 'fingerprint');
+  assert.ok(wait.ms >= 300, `lock wait ${wait.ms}ms`);
+  assert.ok(fingerprint.ms < wait.ms, `fingerprint ${fingerprint.ms}ms excludes the wait`);
+  await holderClosed;
+});
+
+test('timing: agent artifact records artifact hit and miss with one JSON binding and no alias', async () => {
+  const fixture = newFactoryFixture();
+  const file = timingEnv(fixture);
+  const env = { OFFSCREEN_STARTUP_TIMING: file };
+  const first = await runFactory(fixture, ['--agent-artifact', 'dev-3'], env);
+  assert.equal(first.status, 0, first.stderr);
+  const binding = JSON.parse(first.stdout);
+  assert.deepEqual(Object.keys(binding).sort(), ['digest', 'ref']);
+  assert.equal(first.stdout.trim().split('\n').length, 1);
+  let rows = readTimingRows(file);
+  for (const name of ['agent-fingerprint', 'agent-image-lock-wait', 'agent-docker-build', 'agent-artifact-distribution']) {
+    assert.ok(rowOf(rows, name), `row ${name} in ${rowNames(rows)}`);
+  }
+  assert.equal(rowOf(rows, 'agent-docker-build').cache, 'miss');
+  assert.equal(rowOf(rows, 'docker-build'), undefined);
+  assert.equal(rowOf(rows, 'alias-reconciliation'), undefined);
+  assertCleanRows(rows);
+
+  rmSync(file);
+  const second = await runFactory(fixture, ['--agent-artifact', 'dev-3'], env);
+  assert.equal(second.status, 0, second.stderr);
+  assert.deepEqual(JSON.parse(second.stdout), binding);
+  rows = readTimingRows(file);
+  assert.equal(rowOf(rows, 'agent-docker-build').cache, 'hit');
+  assert.ok(rowOf(rows, 'agent-artifact-distribution'));
+  assert.equal(fixture.fakes.count('build.count'), 1);
+});
+
+test('timing: refused agent artifact records no hit, build or distribution row', async () => {
+  const fixture = newFactoryFixture();
+  const file = timingEnv(fixture);
+  const first = await runFactory(fixture, ['--agent-artifact', 'dev-3']);
+  const binding = JSON.parse(first.stdout);
+  fixture.fakes.seedImage(binding.ref, 'f'.repeat(64));
+  const refused = await runFactory(fixture, ['--agent-artifact', 'dev-3'], { OFFSCREEN_STARTUP_TIMING: file });
+  assert.equal(refused.status, 1);
+  const rows = readTimingRows(file);
+  assert.equal(rowOf(rows, 'agent-docker-build'), undefined);
+  assert.equal(rowOf(rows, 'agent-artifact-distribution'), undefined);
+});
+
+test('timing: agent-admission phase exists only when an agent selection exists', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'agent-admission-timing-'));
+  const withSelection = agentFake();
+  beginStartupTiming(join(root, 'a.json'), { skipGit: true });
+  const selected = await reconcileDevSlot(
+    { worktree: '/tmp/new', registryRoot: '/tmp/reg', owner: { ...record }, agentWorkerSelection: SELECTION },
+    agentDeps(withSelection),
+  );
+  const selectedReceipt = finishStartupTiming('ok');
+  assert.equal(selected.ok, true, selected.detail);
+  const phase = selectedReceipt.phases.find((p) => p.name === 'agent-admission');
+  assert.ok(phase);
+  assert.equal(phase.parent, 'reconcile');
+
+  beginStartupTiming(join(root, 'b.json'), { skipGit: true });
+  const none = await reconcileDevSlot({ worktree: '/tmp/new', registryRoot: '/tmp/reg' }, deps());
+  const noneReceipt = finishStartupTiming('ok');
+  assert.equal(none.ok, true);
+  assert.equal(noneReceipt.phases.some((p) => p.name === 'agent-admission'), false);
 });

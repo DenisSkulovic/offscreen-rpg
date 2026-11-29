@@ -324,7 +324,9 @@ export async function reconcileDevSlot(input, deps) {
     };
     const outcome =
       agentPlan.mode === 'select'
-        ? await admitAgentWorker(agentPlan, ctx, deps.agentStartup)
+        ? await timePhase('agent-admission', 'reconcile', () =>
+            admitAgentWorker(agentPlan, ctx, deps.agentStartup),
+          )
         : await verifyRetainedParked(agentPlan, ctx, deps.agentStartup);
     const outcomeDetail = phaseResult(outcome);
     if (outcomeDetail) {

@@ -174,6 +174,8 @@ ensureAgentArtifact() {
     echo "refusing agent build: host image inventory unreadable" >&2
     return 1
   }
+  local agent_build_started agent_build_cache=""
+  agent_build_started="$(startup_timing_begin)"
   if [[ -n "$listed" ]]; then
     if [[ "$listed" != "$DEV_AGENT_REF" ]]; then
       echo "refusing agent artifact: ambiguous host inventory for ${DEV_AGENT_REF}" >&2
@@ -194,6 +196,7 @@ ensureAgentArtifact() {
       return 1
     fi
     if declare -F image_progress >/dev/null; then image_progress "agent artifact cache hit"; fi
+    agent_build_cache=hit
   else
     if declare -F image_progress >/dev/null; then image_progress "building agent artifact"; fi
     echo "phase=docker-build role=agent" >&2
@@ -230,10 +233,13 @@ ensureAgentArtifact() {
       return 1
     fi
     DEV_AGENT_BUILDS=1
+    agent_build_cache=miss
   fi
   DEV_AGENT_DIGEST="$(docker image inspect "$DEV_AGENT_REF" --format '{{.Id}}')"
   if [[ ! "$DEV_AGENT_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]; then
     echo "refusing agent artifact: invalid host digest for ${DEV_AGENT_REF}" >&2
     return 1
   fi
+  # Artifact-level cache outcome only; BuildKit layer hits are not measured.
+  startup_timing_end agent-docker-build images "$agent_build_cache" "$agent_build_started"
 }
