@@ -718,6 +718,23 @@ const DEV_CP = 'offscreen-dev-control-plane';
 const DEV_WORKER = 'offscreen-dev-worker';
 const BUNDLE_SHA = '9'.repeat(64);
 
+const agentReceipt = (over = {}) => ({
+  format: 1,
+  bundleSha256: BUNDLE_SHA,
+  bundleBytes: 42,
+  workflowsPath: 'workloads/storyteller/workflow.js',
+  pins: { ai: '7.0.183', zod: '4.6.7' },
+  resolved: { ai: '/app/node_modules/ai', zod: '/app/node_modules/zod' },
+  pluginSnapshot: 'snap-1',
+  ...over,
+});
+const agentEvidence = ({ computed = {}, stored = {}, sha = BUNDLE_SHA, bytes = 42 } = {}) => ({
+  sha,
+  bytes,
+  computed: agentReceipt(computed),
+  stored: agentReceipt(stored),
+});
+
 /**
  * Stateful fake. mapping values: null (absent), a digest, 'unreadable',
  * 'duplicate', 'malformed'. Tracks every mutating command.
@@ -726,11 +743,7 @@ function agentRunner(initial, hooks = {}) {
   const mapping = { [DEV_CP]: initial.cp ?? null, [DEV_WORKER]: initial.worker ?? null };
   const configs = { [TARGET_T]: CONFIG_A, [TARGET_U]: CONFIG_A }; // same config, different target
   const calls = [];
-  const bundle = initial.bundle ?? {
-    sha: BUNDLE_SHA,
-    receipt: JSON.stringify({ format: 1, bundleSha256: BUNDLE_SHA, pins: { ai: '7.0.183', zod: '4.6.7' } }),
-    pkg: JSON.stringify({ dependencies: { ai: '7.0.183', zod: '4.6.7', '@offscreen/agent-core': 'workspace:*' } }),
-  };
+  const bundle = initial.bundle ?? agentEvidence();
   const host = initial.host ?? TARGET_T;
   const label = initial.label ?? AGENT_FP;
   const ok = (stdout = '') => ({ status: 0, stdout, stderr: '', signal: null });
@@ -750,7 +763,7 @@ function agentRunner(initial, hooks = {}) {
     if (args[0] === 'image' && args[1] === 'inspect' && args[3]?.includes('offscreen.fingerprint')) return ok(`${label}\n`);
     if (args[0] === 'image' && args[1] === 'inspect') return ok(`${host}\n`);
     if (args[0] === 'image' && args[1] === 'save') return ok();
-    if (args[0] === 'run') return bundle === 'fail' ? fail() : ok(JSON.stringify(bundle));
+    if (args[0] === 'run') return bundle === 'fail' ? fail() : ok(typeof bundle === 'string' ? bundle : JSON.stringify(bundle));
     if (args[0] === 'exec' && joined.endsWith('images\0ls')) {
       const value = mapping[args[1]];
       if (value === 'unreadable') return fail();
@@ -800,7 +813,8 @@ test('agent artifact: absent on both nodes imports, verifies, and returns one re
   assert.equal(mapping[DEV_CP], TARGET_T);
   assert.equal(mutating(calls).filter((c) => c.args[0] === 'load').length, 2);
   const runCall = calls.find((c) => c.args[0] === 'run');
-  assert.deepEqual(runCall.args.slice(0, 7), ['run', '--rm', '--network', 'none', '--read-only', '--entrypoint', 'node']);
+  assert.deepEqual(runCall.args.slice(0, 9), ['run', '--rm', '--pull', 'never', '--network', 'none', '--read-only', '--entrypoint', 'node']);
+  assert.ok(runCall.args.includes(TARGET_T));
 });
 
 test('agent artifact: exact reuse on both nodes loads nothing', () => {
@@ -862,9 +876,9 @@ test('agent artifact: label, digest, bundle and receipt mismatches refuse before
     [{ label: 'b'.repeat(64) }, /label mismatch/],
     [{ host: TARGET_U }, /expected digest does not match/],
     [{ bundle: 'fail' }, /unreadable from image/],
-    [{ bundle: { sha: BUNDLE_SHA, receipt: JSON.stringify({ format: 1, bundleSha256: '8'.repeat(64), pins: { ai: '7.0.183' } }), pkg: JSON.stringify({ dependencies: { ai: '7.0.183' } }) } }, /hash mismatch/],
-    [{ bundle: { sha: BUNDLE_SHA, receipt: JSON.stringify({ format: 1, bundleSha256: BUNDLE_SHA, pins: { ai: '7.0.1' } }), pkg: JSON.stringify({ dependencies: { ai: '7.0.183' } }) } }, /pin mismatch ai/],
-    [{ bundle: { sha: BUNDLE_SHA, receipt: 'not json', pkg: '{}' } }, /malformed/],
+    [{ bundle: agentEvidence({ stored: { bundleSha256: '8'.repeat(64) } }) }, /hash mismatch/],
+    [{ bundle: agentEvidence({ stored: { pins: { ai: '7.0.1', zod: '4.6.7' } } }) }, /receipt fields mismatch/],
+    [{ bundle: 'not json' }, /malformed/],
   ];
   for (const [initial, pattern] of cases) {
     const { run, calls } = agentRunner(initial);

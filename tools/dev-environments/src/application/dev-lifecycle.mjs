@@ -2063,8 +2063,7 @@ async function runScopedDevTiltLaunch(deps) {
             run: runKubectl,
             session: agentSession,
             manifest: agentHandoff.manifestDocument,
-            resolveImageIds:
-              deps.resolveDevImageConfigIds ?? resolveDevImageConfigIds,
+            ...(deps.verifyAgentImage ? { verifyImage: deps.verifyAgentImage } : {}),
           })))
       : null;
     announceDevStartup('▶ ' + ownerRecord.slotId + ' / waiting for six workloads');

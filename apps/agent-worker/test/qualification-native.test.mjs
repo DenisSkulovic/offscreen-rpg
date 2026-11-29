@@ -32,7 +32,7 @@ const bad = (extra = {}) => ({ status: 1, stdout: '', stderr: 'x', timedOut: fal
 
 const binding = () => ({ ref: REF, fingerprint: FP, digest: DIGEST, bundleSha256: BUNDLE, nodes: { n1: { configId: CONFIG, manifestDigest: DIGEST, targetDigest: DIGEST } } });
 const record = (over = {}) => ({ namespaceUid: NS_UID, temporalNamespaceId: TEMPORAL, deploymentUid: DEP_UID, phase: 'active', binding: binding(), ...over });
-const app = { queue: 'agent-worker-e1-v1', env: { namespaceId: 'OFFSCREEN_AGENT_NAMESPACE_ID', queue: 'OFFSCREEN_AGENT_QUEUE', bundleSha256: 'OFFSCREEN_AGENT_BUNDLE_SHA256', profile: 'OFFSCREEN_AGENT_PROFILE', namespace: 'OFFSCREEN_AGENT_NAMESPACE' }, workflowType: 'storytellerDeveloperMissionV1', completedText: '[synthetic] Hello, traveller.', bundleSha256: BUNDLE, pins: { ai: '7.0.183' } };
+const app = { queue: 'agent-worker-e1-v1', env: { namespaceId: 'OFFSCREEN_AGENT_NAMESPACE_ID', queue: 'OFFSCREEN_AGENT_QUEUE', bundleSha256: 'OFFSCREEN_AGENT_BUNDLE_SHA256', profile: 'OFFSCREEN_AGENT_PROFILE', namespace: 'OFFSCREEN_AGENT_NAMESPACE' }, workflowType: 'storytellerDeveloperMissionV1', completedText: '[synthetic] Hello, traveller.', pluginSnapshot: 'snap-1', pins: { ai: '7.0.183' } };
 
 function podJson(uid = POD, over = {}) {
   return {
@@ -56,6 +56,8 @@ function baseOwners(over = {}) {
     readRecord: () => ('record' in over ? over.record : record()), sessionRoot: () => '/s', readSession: () => ({}), assertSession: () => ({ generation: 2 }),
     collectObservation: () => ({ ok: true, deployment: over.deployment ?? deploymentJson(), replicaSets: [], pods: over.pods ?? [podJson()] }),
     loadManifest: () => ({}), classify: () => over.verdict ?? { state: 'ready', required: true, ok: true, reasons: [], podUids: [POD] },
+    verifyImage: over.verifyImage ?? ((b) => ({ ref: b.ref, fingerprint: b.fingerprint, digest: b.digest, nodes: structuredClone(b.nodes) })),
+    readBundleEvidence: over.readBundleEvidence ?? (() => ({ bundleSha256: BUNDLE, bundleBytes: 10, pins: { ai: '7.0.183' }, pluginSnapshot: 'snap-1' })),
     resolveImageIds: () => [CONFIG], acquireLock: () => ({ release() {} }), startTicks: () => 1,
     temporalName: (slot) => `tenant-${slot}`, describeTemporal: over.describeTemporal ?? (async () => ({ status: 'ready', id: TEMPORAL, retentionSeconds: 86400 })),
     observeRegistered: over.observeRegistered ?? (async (name, id) => ({ ok: true, namespace: name, id, retentionSeconds: 86400 })),
@@ -182,14 +184,30 @@ test('first admitted artifact: exact immutable identity from the active record; 
   const root = tmp();
   const mk = async (ownerOver) => (await adapters(root, { ownerOver })).a.admittedArtifact();
   const a1 = await mk({});
-  assert.deepEqual([a1.imageRef, a1.imageFingerprint, a1.loaderDigest, a1.imageId, a1.bundleSha256, a1.namespaceUid, a1.temporalId], [REF, FP, DIGEST, CONFIG, BUNDLE, NS_UID, TEMPORAL]);
+  assert.deepEqual([a1.imageRef, a1.imageFingerprint, a1.loaderDigest, a1.imageId, a1.bundleSha256, a1.namespaceUid, a1.temporalId], [REF, FP, DIGEST, DIGEST, BUNDLE, NS_UID, TEMPORAL]);
+  assert.notEqual(a1.imageId, CONFIG, 'imageId is the Docker target, never the config ID');
+  assert.equal(a1.pluginSnapshot, 'snap-1');
+  assert.deepEqual(a1.nodes, binding().nodes);
   assert.deepEqual(a1.pins, { ai: '7.0.183' });
   await assert.rejects(mk({ record: record({ phase: 'parked' }) }), (x) => x.code === 'artifact-unadmitted');
   await assert.rejects(mk({ record: null }), (x) => x.code === 'artifact-unadmitted');
   await assert.rejects(mk({ record: record({ binding: { ...binding(), bundleSha256: 'e'.repeat(64) } }) }), (x) => x.code === 'bundle-receipt-differs-from-admitted-image');
+  // The host bundle hash is not an input at all: a different host app hash cannot matter, an actual-image mismatch refuses.
+  const evid = (o) => () => ({ bundleSha256: BUNDLE, bundleBytes: 10, pins: { ai: '7.0.183' }, pluginSnapshot: 'snap-1', ...o });
+  await assert.rejects(mk({ readBundleEvidence: evid({ bundleSha256: 'f'.repeat(64) }) }), (x) => x.code === 'bundle-receipt-differs-from-admitted-image');
+  await assert.rejects(mk({ readBundleEvidence: evid({ pins: { ai: '7.0.184' } }) }), (x) => x.code === 'image-composition-differs-from-host');
+  await assert.rejects(mk({ readBundleEvidence: evid({ pins: {} }) }), (x) => x.code === 'image-composition-differs-from-host');
+  await assert.rejects(mk({ readBundleEvidence: evid({ pluginSnapshot: 'snap-2' }) }), (x) => x.code === 'image-composition-differs-from-host');
+  await assert.rejects(mk({ readBundleEvidence: () => { throw new Error('boom'); } }), (x) => x.code === 'image-proof-failed');
+  await assert.rejects(mk({ verifyImage: () => { throw new Error('retargeted'); } }), (x) => x.code === 'image-proof-failed');
   const two = binding();
   two.nodes.n2 = { configId: `sha256:${'9'.repeat(64)}`, manifestDigest: DIGEST, targetDigest: DIGEST };
-  await assert.rejects(mk({ record: record({ binding: two }) }), (x) => x.code === 'image-id-not-unique');
+  // Several nodes with different config IDs are fine: the Docker target digest (not a config ID) is the identity.
+  const multi = await mk({ record: record({ binding: two }), verifyImage: (b) => ({ ref: b.ref, fingerprint: b.fingerprint, digest: b.digest, nodes: structuredClone(b.nodes) }) });
+  assert.equal(multi.imageId, DIGEST);
+  assert.deepEqual(Object.keys(multi.nodes), ['n1', 'n2']);
+  // Fresh proof whose actual nodes differ from the stored map (retargeted node) refuses.
+  await assert.rejects(mk({ verifyImage: (b) => ({ ref: b.ref, fingerprint: b.fingerprint, digest: b.digest, nodes: { n1: { ...b.nodes.n1, targetDigest: `sha256:${'8'.repeat(64)}` } } }) }), (x) => x.code === 'image-proof-mismatch');
 });
 
 // ---------------------------------------------------------------- observation
@@ -197,7 +215,7 @@ test('first admitted artifact: exact immutable identity from the active record; 
 test('observation fence reuses owner classification and cluster reads; the admission predicate accepts it', async () => {
   const root = tmp();
   const { a } = await adapters(root, {});
-  const exp = await (async () => ({ temporalRetentionSeconds: 86400, namespaceUid: NS_UID, temporalId: TEMPORAL, queue: app.queue, imageRef: REF, imageFingerprint: FP, loaderDigest: DIGEST, bundleSha256: BUNDLE, owner: 'dev-1' }))();
+  const exp = await (async () => ({ temporalRetentionSeconds: 86400, namespaceUid: NS_UID, temporalId: TEMPORAL, queue: app.queue, imageRef: REF, imageFingerprint: FP, loaderDigest: DIGEST, imageId: DIGEST, nodes: binding().nodes, bundleSha256: BUNDLE, owner: 'dev-1' }))();
   const f = await a.observe({ phase: 'before', stage: 'lean' });
   assert.deepEqual([f.context, f.namespace, f.namespaceUid, f.temporal, f.queue], [N.CONTEXT, 'offscreen-dev-1', NS_UID, { id: TEMPORAL, registered: true, retentionSeconds: 86400 }, app.queue]);
   assert.deepEqual(f.pods, [{ uid: POD, name: `agent-worker-${POD.slice(-2)}`, ready: true, owner: 'dev-1', generation: GEN }]);
@@ -213,7 +231,7 @@ test('observation refuses what the owners refuse: foreign checkout, wrong identi
   const base = { ...f0, inventory: f0.inventory };
   fs.mkdirSync(path.join(root, '.offscreen', 'qualification', RUN), { recursive: true });
   fs.writeFileSync(path.join(root, '.offscreen', 'qualification', RUN, 'journal.jsonl'), `${JSON.stringify({ type: 'stage-begin', stage: 'initial', fence: base })}\n`);
-  const exp = { temporalRetentionSeconds: 86400, namespaceUid: NS_UID, temporalId: TEMPORAL, queue: app.queue, imageRef: REF, imageFingerprint: FP, loaderDigest: DIGEST, bundleSha256: BUNDLE, owner: 'dev-1' };
+  const exp = { temporalRetentionSeconds: 86400, namespaceUid: NS_UID, temporalId: TEMPORAL, queue: app.queue, imageRef: REF, imageFingerprint: FP, loaderDigest: DIGEST, imageId: DIGEST, nodes: binding().nodes, bundleSha256: BUNDLE, owner: 'dev-1' };
   const reasons = async (world, ownerOver) => Q.evaluateAdmission(await (await adapters(root, { world, ownerOver })).a.observe({}), exp, 'dev-1').reasons;
   assert.deepEqual(await reasons({}, {}), []);
   assert.deepEqual(await reasons({ secrets: ['s1', 's2'] }, {}), ['extra-resources']);

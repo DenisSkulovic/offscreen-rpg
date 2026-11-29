@@ -258,6 +258,7 @@ export function runDevSelectedStatusCli(selection, options = {}) {
     sessionRoot,
     session,
     run,
+    ...(options.verifyImage ? { verifyImage: options.verifyImage } : {}),
   });
   return (options.print ?? printDevStatus)(owner.worktreePath, {
     session,

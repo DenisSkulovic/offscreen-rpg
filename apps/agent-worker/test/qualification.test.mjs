@@ -54,7 +54,7 @@ const uuidN = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const mission = (missionId, input) => ({ version: 1, missionId, definitionId: 'storyteller-developer', definitionVersion: 1, input, requestedTools: [], maxSteps: 1 });
 const exp = {
   sourceSha: 'a'.repeat(40), imageRef: 'localhost/agent-worker@sha256:' + 'b'.repeat(64), imageFingerprint: 'fp-1', loaderDigest: 'sha256:' + 'c'.repeat(64),
-  imageId: 'sha256:' + 'd'.repeat(64), bundleSha256: 'e'.repeat(64), pins: { ai: '7.0.183' }, namespaceUid: uuidN(900), temporalId: uuidN(901),
+  imageId: 'sha256:' + 'd'.repeat(64), bundleSha256: 'e'.repeat(64), pins: { ai: '7.0.183' }, pluginSnapshot: 'snap-1', nodes: { n1: { configId: 'sha256:' + '1'.repeat(64), manifestDigest: 'sha256:' + '2'.repeat(64), targetDigest: 'sha256:' + 'c'.repeat(64) } }, namespaceUid: uuidN(900), temporalId: uuidN(901),
   queue: 'agent-worker-e1-v1', workflowType: 'storytellerDeveloperMissionV1', owner: 'dev-1', replayMemoryBound: '1024m', temporalRetentionSeconds: 86400,
   workflowId: (u) => `mission-${u}`, outcomeOf: (p) => ({ summary: `ok:${p.length}` }),
 };
@@ -84,7 +84,7 @@ function makeWorld(overrides = {}) {
   };
   const fence = (stage) => ({
     context: Q.AGENT_CONTEXT, namespace: 'offscreen-dev-1', namespaceUid: w.fenceNsUid?.(stage) ?? exp.namespaceUid, temporal: { id: exp.temporalId, registered: true, retentionSeconds: 86400 },
-    queue: exp.queue, image: { ref: w.imageAt?.(stage) ?? exp.imageRef, fingerprint: exp.imageFingerprint, loaderDigest: exp.loaderDigest, kindTargetEqual: true },
+    queue: exp.queue, image: { ref: w.imageAt?.(stage) ?? exp.imageRef, fingerprint: exp.imageFingerprint, loaderDigest: exp.loaderDigest, imageId: exp.imageId, nodes: exp.nodes, kindTargetEqual: true },
     bundleSha256: w.bundleAt?.(stage) ?? exp.bundleSha256, replicas: w.pods(stage).length,
     pods: w.pods(stage).map((k) => ({ uid: podUid(k), ready: true, owner: exp.owner, generation: `gen-${podUid(k)}` })),
     resources: { requestBytes: 384 * MIB, limitBytes: (w.limitBytes ?? 512) * MIB }, legacy: w.legacyAt?.(stage) ?? { six: true, three: true },
@@ -119,7 +119,7 @@ function makeWorld(overrides = {}) {
     ids: { uuid: () => uuidN(w.n++) }, slot: { registryRoot: '/reg', slotId: 'dev-1' }, sessionDeps: {},
     expectations: async () => ({ ...exp, sourceSha: w.sourceSha?.() ?? exp.sourceSha, worktreeClean: w.dirty !== true }),
     initialIdentity: async () => ({ sourceSha: exp.sourceSha, owner: 'dev-1', namespaceUid: exp.namespaceUid, temporalId: exp.temporalId, temporalRetentionSeconds: 86400, temporalName: 't', inventory: { six: [], three: [] } }),
-    admittedArtifact: async () => ({ imageRef: exp.imageRef, imageFingerprint: exp.imageFingerprint, loaderDigest: exp.loaderDigest, imageId: exp.imageId, bundleSha256: exp.bundleSha256, pins: exp.pins, namespaceUid: exp.namespaceUid, temporalId: exp.temporalId, ...(w.artifact ?? {}) }),
+    admittedArtifact: async () => ({ imageRef: exp.imageRef, imageFingerprint: exp.imageFingerprint, loaderDigest: exp.loaderDigest, imageId: exp.imageId, bundleSha256: exp.bundleSha256, pins: exp.pins, pluginSnapshot: exp.pluginSnapshot, nodes: exp.nodes, namespaceUid: exp.namespaceUid, temporalId: exp.temporalId, ...(w.artifact ?? {}) }),
     observe: async ({ stage }) => { w.stage = stage; return fence(stage); },
     client: {
       async run({ command, uuid, payload }) {
@@ -714,7 +714,7 @@ test('never-selected initial slot then first admission binds one identity that e
   const begins = records(w).filter((r) => r.type === 'stage-begin');
   assert.deepEqual(Object.keys(begins[0].initial).sort(), ['inventory', 'namespaceUid', 'owner', 'sourceSha', 'temporalId', 'temporalName', 'temporalRetentionSeconds']);
   assert.equal(begins[0].fence.parked.verdict, 'not-selected');
-  assert.deepEqual(Object.keys(begins[1].artifact).sort(), ['bundleSha256', 'imageFingerprint', 'imageId', 'imageRef', 'loaderDigest', 'pins']);
+  assert.deepEqual(Object.keys(begins[1].artifact).sort(), ['bundleSha256', 'imageFingerprint', 'imageId', 'imageRef', 'loaderDigest', 'nodes', 'pins', 'pluginSnapshot']);
   assert.equal(begins[1].artifact.imageRef, exp.imageRef);
   assert.equal(begins[1].initial, undefined, 'artifact identity is bound at lean, tenant identity at initial');
 });
@@ -916,4 +916,22 @@ test('finalize after the deadline can only produce a FAIL receipt', async () => 
   assert.equal(fin.receipt.overall, 'FAIL');
   assert.ok(records(w).some((r) => r.type === 'window-exhausted' && r.stage === 'finalize'));
   assert.ok(fin.receipt.structural.includes('window-exhausted'));
+});
+
+test('journaled artifact identity includes nodes and pluginSnapshot: fallback repeat and image fence compare them exactly', async () => {
+  for (const drift of [{ pluginSnapshot: 'snap-third' }, { nodes: { n1: { ...exp.nodes.n1, targetDigest: 'sha256:' + '7'.repeat(64) } } }]) {
+    const w2 = makeWorld();
+    w2.metricsOverride = (c) => (c.phase === 'cold' && w2.limitBytes === undefined ? { ...c, peak: 500 * MIB } : c);
+    await runStages(w2, ['initial', 'lean']);
+    w2.limitBytes = 768;
+    w2.artifact = drift;
+    await assert.rejects(Q.runStage({ args: { ...argsFor('lean'), ownerPermitsFallback: true }, adapters: w2.adapters }), (e) => e.code === 'artifact-drift');
+  }
+  // the image fence compares exact node map and Docker target, never the mutable label alone
+  const obs = { context: 'kind-offscreen-dev', namespace: 'offscreen-dev-1', image: { ref: exp.imageRef, fingerprint: exp.imageFingerprint, loaderDigest: exp.loaderDigest, imageId: exp.imageId, nodes: exp.nodes, kindTargetEqual: true } };
+  const reasonsFor = (image) => Q.evaluateAdmission({ ...obs, image }, exp, 'dev-1').reasons;
+  assert.ok(!reasonsFor(obs.image).includes('image-identity'));
+  assert.ok(reasonsFor({ ...obs.image, nodes: { n1: { ...exp.nodes.n1, configId: 'sha256:' + '5'.repeat(64) } } }).includes('image-identity'));
+  assert.ok(reasonsFor({ ...obs.image, imageId: 'sha256:' + '4'.repeat(64) }).includes('image-identity'));
+  assert.ok(reasonsFor({ ...obs.image, nodes: null }).includes('image-identity'));
 });
