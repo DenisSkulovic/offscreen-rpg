@@ -1,3 +1,5 @@
+> **RETIRED HISTORICAL RECORD — 2026-11-29.** Superseded coordination, not current dispatch, authority, proof or branch instructions. See [disposition](RETIREMENT.md) and [current Undertaking](../first-playable-campaign/OVERVIEW.md). Original content and exact historical standing are preserved below.
+
 # INF01–INF05 | Infrastructure source ownership cleanup
 
 Owner selected this sequential batch 2026-11-24. Baseline undertaking/storyteller-workshop@b01a68b4e91fbbb68f4e67c91427db7435e44738. Source-only; no live cluster operations, providers, tenant mutation or resource renaming. Existing DXK09 start/status/stop gate is already proven; remaining capacity/acceptance does not block path relocation. Coordinate with any active DB/Cache/DXK09 writer touching shared paths. One infrastructure parent at a time; user explicitly starts each named Change; no further planner promotion when predecessor passes. Global QUEUE stays DXK09.

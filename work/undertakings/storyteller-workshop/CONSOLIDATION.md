@@ -1,3 +1,5 @@
+> **RETIRED HISTORICAL RECORD — 2026-11-29.** Superseded coordination, not current dispatch, authority, proof or branch instructions. See [disposition](RETIREMENT.md) and [current Undertaking](../first-playable-campaign/OVERVIEW.md). Original content and exact historical standing are preserved below.
+
 # Consolidation | November 24
 
 Reconciled 2026-11-25; target main; source baseline 86c9461a1fa117ef2aaf90029411981a8eefbfc1. [Overview](OVERVIEW.md). At most two source lanes after owner resumes, no unsupervised full-stack retries; explicit measured headroom; no automatic uncommissioned successor dispatch; explicit DB batch follows its dependency gates.

@@ -1,3 +1,5 @@
+> **RETIRED HISTORICAL RECORD — 2026-11-29.** Superseded coordination, not current dispatch, authority, proof or branch instructions. See [disposition](RETIREMENT.md) and [current Undertaking](../first-playable-campaign/OVERVIEW.md). Original content and exact historical standing are preserved below.
+
 # Database craftsmanship wave | 2026-11-25
 
 Baseline 630f70bb0d2bf1f4de0304dc3bd6bde5c6e696d0, main. Owner commissioned source-only DB package improvements while learning actual mechanisms. DB10 T01–T03 already source joined; live acceptance not run. VER04/05 own transaction/migration/recovery/topology proof; no duplicate live harness. DBOPS01 owns stale generator metadata (journal idx24 vs newest snapshot idx4), mixed-version releases/backfills and nontransactional DDL. No schema migration edits or live DB access.

@@ -1,3 +1,5 @@
+> **RETIRED HISTORICAL RECORD — 2026-11-29.** Superseded coordination, not current dispatch, authority, proof or branch instructions. See [disposition](RETIREMENT.md) and [current Undertaking](../first-playable-campaign/OVERVIEW.md). Original content and exact historical standing are preserved below.
+
 # Storyteller Workshop | reality check and finish line
 
 **2026-11-24 end-of-day checkpoint.** Integration target main; audited source 45251aa99ffe9ff4dc8d749637a2a662b979ef94. [Technical dossier](UNDERTAKING.md) · [Current consolidation](CONSOLIDATION.md) · [Demonstrated status](../../../STATUS.md).

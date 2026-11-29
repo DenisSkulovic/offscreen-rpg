@@ -1,0 +1,13 @@
+# FPC-D01 | Document Versioning Foundation
+
+**Standing:** Proposed near-term Design launch stub; not selected, investigated, ratified, implementation-ready or commissioned. **Owner:** repository owner; design/planning: owner-assigned planner. **Origin:** First Playable Campaign kickoff on main `59c1e2cb88f7e85c714250a37c3ea8239c496c78`, 2026-11-29; [original baseline](https://github.com/DenisSkulovic/offscreen-rpg/commit/59c1e2cb88f7e85c714250a37c3ea8239c496c78). [Programme map](../../../undertakings/first-playable-campaign/UNDERTAKING.md#candidate-design-horizon).
+
+**Question:** Which minimal reusable document-revision model can support Markdown/structured content, stable identity, immutable revision lineage, exact reconstruction and bounded comparison without inheriting the legacy document representation blindly?
+
+**Candidate E1 outcome and boundary:** One versioned document can be created, revised, persisted and reconstructed at an exact historical revision. Select representation, identity, integrity, concurrency/refusal, portability and persistence split. Keep future branching compatible with selected requirements; do not implement full Git merge/branch UI, packing or a general VCS. Library membership, visibility and scene publication stay with domain owners.
+
+**Activation trigger:** Owner selects D01; no programme predecessor for investigation. Refresh package graph, documents/object-storage source, schemas, tests and current canonical requirements. Agree exact revision interface before dependent D02 construction. The reason to retain this in backlog is that it is a launchable future investigation, not an already active dossier. Owner selection and current source/context refresh before moving to open; select posture, next decision and review trigger then. Use the proportionate existing Design method; do not promote this stub as canon.
+
+**Proof intent (not a selected test contract):** Demonstrate exact old/new reconstruction and immutable identity, deterministic representation or documented equivalence, wrong-parent/concurrent update/refusal and corrupt/missing revision handling at the selected storage boundary.
+
+**Starting routes:** [canonical-documents-and-packages](../../../../docs/technical/storyteller/canonical-documents-and-packages.md) · [README](../../../../packages/README.md) · [database-infrastructure](../../../../docs/technical/platform/database-infrastructure.md). These are navigation hints; inspect current applicable contracts and source when activated. No architecture, branch, paid inference, deployment or implementation permission is established here.

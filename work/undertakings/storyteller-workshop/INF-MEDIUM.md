@@ -1,3 +1,5 @@
+> **RETIRED HISTORICAL RECORD — 2026-11-29.** Superseded coordination, not current dispatch, authority, proof or branch instructions. See [disposition](RETIREMENT.md) and [current Undertaking](../first-playable-campaign/OVERVIEW.md). Original content and exact historical standing are preserved below.
+
 # Infrastructure medium-grained reconciliation
 
 2026-11-24: INF20–28 source Done. INF23 registry flock and atomic session write landed; INF29 final join planner-blocked. Owner commissioned second corrective wave focused on personal developer usability. No new live acceptance credit.

@@ -1,5 +1,7 @@
 # Designs | lifecycle catalog
 
+**Programme horizon:** [First Playable Campaign](../undertakings/first-playable-campaign/UNDERTAKING.md) coordinates the next outcomes. Its [launchable Design stubs](backlog/README.md#first-playable-campaign--near-term-launch-candidates) remain unratified backlog candidates until owner selection and context refresh; no extra selector or commission.
+
 **Developer environment reliability E1:** [active investigation](open/developer-environment-reliability/README.md); owner-operated diagnostics and bounded corrective design, no commission.
 
 **Lifecycle and retirement reference:** [Repository structure](../../REPOSITORY-STRUCTURE.md#4-work-is-temporary-coordination-not-product-truth). Every dossier in `open/` must have an unresolved decision and next review; accepted or historical designs leave the active tree only after canon/ledger/link reconciliation. No age-only deletion.

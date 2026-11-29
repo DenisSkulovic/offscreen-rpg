@@ -1,3 +1,5 @@
+> **RETIRED HISTORICAL RECORD — 2026-11-29.** Superseded coordination, not current dispatch, authority, proof or branch instructions. See [disposition](RETIREMENT.md) and [current Undertaking](../first-playable-campaign/OVERVIEW.md). Original content and exact historical standing are preserved below.
+
 # Redis infrastructure | selected first wave, 2026-11-25
 
 **Historical wave:** 2026-11-26 native R9 supersedes the create/CAS and named-pool direction. See [selected contract](../../../docs/technical/platform/redis-native-infrastructure.md) and [implementation draft](../../changes/archive/2026-11/platform-operations/2026-11-26--redis-native-baseline/CHANGE.md). INF60 cancelled; historical commission below not executable.

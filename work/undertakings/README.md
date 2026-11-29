@@ -1,54 +1,45 @@
-# Undertakings | themed integration envelopes
+# Undertakings | outcome programmes
 
-**Owner decision 2026-11-24: `main` is the integration trunk.** Storyteller Workshop remains an active outcome/acceptance dossier, not a separate integration branch. New Changes branch from current `main` and join `main` after their own proof, using dedicated Change branches and linked worktrees. The former `undertaking/storyteller-workshop` reference is a historical transition checkpoint; no new joins there. Reconcile in-flight branches against main without resetting or discarding user work. Do not force-push or delete the old branch until local migration is verified. This explicitly overrides older Storyteller Workshop target instructions, not safety, release, live acceptance or Change gates. The dossier closes on accepted outcome, not branch promotion.
+An **Undertaking** is a finite, named, owner-directed development programme: a flexible sequence of Design–implementation–qualification cycles and focused Changes or Tasks converging on a concrete, observable system state. It is larger than a Design or Change, narrower than the product roadmap, and can span several intensive working days or longer. It is outcome-bounded, not a fixed-duration sprint or a fixed list of deliverables.
 
-**Folder lifecycle:** [Repository structure](../../REPOSITORY-STRUCTURE.md#4-work-is-temporary-coordination-not-product-truth) and [How we work](../../WORKFLOW.md) cover temporary integration dossiers, distinct Change branches, landing and retirement.
-
-**Lifecycle/branch map:** [How we work](../../WORKFLOW.md) covers Undertaking creation, documentation-first work, dedicated Change subbranches, integration and retirement. This page owns the Undertaking-specific rules.
-
-An **Undertaking** is a temporary, named engineering transformation that groups multiple existing work units under one coherent focus and recorded integration target. The dossier does not imply a dedicated branch. It is larger than a Change and narrower than the product roadmap.
-
-Undertakings exist to prevent a familiar failure mode: a week of related Designs, Changes, audits and documentation edits accumulates as disconnected packets and branches even though everyone is mentally working on one thing. The undertaking gives that thing a durable name, scope and landing boundary without inventing another execution queue.
+This page owns Undertaking-specific coordination. [Workflow](../../WORKFLOW.md), [repository structure](../../REPOSITORY-STRUCTURE.md#4-work-is-temporary-coordination-not-product-truth), [work authority](../../.agents/rules/work-authority.md) and [Git lifecycle](../../.agents/rules/git-lifecycle.md) own the general lifecycle and permission boundaries.
 
 ## Active undertaking
 
-| Undertaking | Branch | State | Purpose |
-| --- | --- | --- | --- |
-| [Storyteller Workshop · **human progress overview**](storyteller-workshop/OVERVIEW.md) · [technical dossier](storyteller-workshop/UNDERTAKING.md) | `main` | **Active** | Re-found the Storyteller as a disciplined writing system with persistent source/library identity, a writer workdesk, bounded research support, coherent publication, fork-aware fictional state and one-prompt creation flow |
-
-## Proposed subsequent Undertaking (not active)
-
-| Undertaking | Intended integration branch | Gate |
+| Undertaking | Outcome target | State |
 | --- | --- | --- |
-| [Modular Monolith](modular-monolith/UNDERTAKING.md) | `main` | Earlier MA01–MA06 target is historical. New commissions verify actual target and use dedicated Change worktree. |
+| [First Playable Campaign · human overview](first-playable-campaign/OVERVIEW.md) · [programme and Design map](first-playable-campaign/UNDERTAKING.md) | `main`, renewed distributed narrative campaign | **Active** |
 
-Only one active Undertaking is preferred unless there is a strong reason to run truly independent integration programs concurrently.
+Prefer one active Undertaking unless genuinely independent outcome programmes justify more. Independent Designs and Changes do not need Undertaking membership to proceed.
 
-## Required supervisor overview (first-class)
+## The working contract
 
-Every new Undertaking **MUST** create two front doors together:
+Create two linked front doors at kickoff, directly under `work/undertakings/<slug>/`:
 
-1. **`OVERVIEW.md`** using [the shared human-first template](OVERVIEW-TEMPLATE.md). This is the first page for the supervisor and for a new planner session. It visually and **numerically** answers: *What are we building? Roughly how far through are we (and how much remains)? What is actually achieved? What is currently in flight? What is still missing? How will we know we're done?* Include **mandatory rough complete/remaining percentages** for the combined Undertaking and each important major track, 5%-rounded visual bars, uncertainty and honest reasoning. Use outcome-sized milestones, not packet counts or unexplained architecture jargon.
-2. **`UNDERTAKING.md`** for scope, evidence, dependencies, branch/integration and exit contract. Link to the overview conspicuously near the top. Neither page replaces `STATUS.md`, permanent product/technical docs, proof or the single current-work selector.
+- **`OVERVIEW.md`**, using [the human-first template](OVERVIEW-TEMPLATE.md): why, demonstrated reality, in-flight work, remaining outcomes, immediate focus, risks, rough overall and major-track complete/remaining percentages. Read it first in a supervision session.
+- **`UNDERTAKING.md`**: entry baseline, outcome and exclusions, constituent roadmap, real dependencies, integration target, milestone acceptance and exit. Link existing active Designs and their actual group records rather than copy their task schedules. Record future investigations compactly; create separate unratified [Design backlog](../designs/backlog/README.md) stubs only when useful as independent launchable work. Stubs are neither active dossiers nor decisions; owner selection, current source refresh and the normal Design method precede promotion to `open/`.
 
-**Required upkeep:** Create both at kickoff. Refresh the human overview **and its numeric estimates** after a material Change join, meaningful outcome/roadmap change, next-wave commission and before final landing. Percentages estimate remaining engineering effort/risk against accepted outcomes, not completed packet counts; they may decline if new blockers appear. The integration custodian serializes edits and uses actual HEAD/receipts. The planner checks it at every Undertaking cold start and **proactively summarizes and links it to the supervisor at meaningful checkpoints**. If unchanged, record/check accuracy rather than rewriting cosmetically. No timed automatic monitoring is implied. At close, provide a final accessible before/after summary, then retire the temporary page with the dossier after history and canonical docs are reconciled. A stale/missing human overview is an Undertaking process gap, not a reason to bury the user in the technical ledger.
+**Progressive planning:** settle the next necessary outcome, not the entire future architecture. The roadmap is a living hypothesis within the selected outcome. Reorder, split, combine, add or remove investigations as actual dependencies and evidence emerge; document consequential scope/priority changes in the existing dossier. A selected Design may yield several Changes. A focused settled-contract fix need not become a Design. No additional committee, per-Design permission or programme-level batch gate is introduced. Owner commission, existing review and acceptance rules remain applicable. The supervisor tracks the whole, specialist chats investigate and deliver the parts.
 
-## Rules
+**Authority:** [implementation roadmap](../IMPLEMENTATION-ROADMAP.md) owns global short-term direction; the Undertaking owns its constituent outcome map and local priorities within that direction. [QUEUE](../QUEUE.md) remains the sole default work selector. Product and technical docs own accepted requirements; child packets own their dependencies and proof; [STATUS](../../STATUS.md) and evidence own demonstrated reality. Neither the Undertaking nor a stub grants implementation, deployment, destructive access or paid inference authorization. No new execution queue.
 
-- **Coordination, not authority.** An Undertaking cannot select work, approve a Design, close a Change, authorize model spend or prove implementation. [QUEUE](../QUEUE.md), child packets, canonical docs and evidence retain those responsibilities.
-- **Memorable names.** Name the actual transformation. Prefer `Storyteller Workshop` over `Storyteller Evolution`, `Phase 2`, `Consolidated` or chat-specific jokes that will become archaeological riddles.
-- **Integration target.** `main` is the current trunk. An Undertaking may use a different integration branch only when explicitly authorized; its dossier alone does not create one. Each commissioned implementation Change uses a dedicated short-lived branch and linked worktree from the actual recorded target; retire after accepted integration.
-- **Finite scope.** The dossier lists included work, explicit exclusions, entry state and exit conditions. New work can join only when it genuinely serves the same transformation.
-- **Child lifecycles stay real.** A Done child can coexist with an Active undertaking; a Proposed child does not become Ready merely because it is listed here.
-- **Land coherently.** Before merge, reconcile permanent docs, queue/status claims, tests/evidence and stale links as one integration candidate.
-- **Retire aggressively.** After landing or abandonment, record a concise disposition in Git-visible history and remove the active dossier and undertaking branch. Git is the long-term archive.
+**Integration:** `main` is the trunk and default Undertaking outcome target. Follow current [Git lifecycle](../../.agents/rules/git-lifecycle.md): commissioned Designs normally use `implementation/<design-slug>`; their Changes use dedicated branches/worktrees from that target and join it under its lock. Accepted Design closure joins main. Standalone Changes follow their recorded target. The Undertaking does not imply a branch, an extra merge or a requirement to delay independently ready work. Any exceptional programme branch needs explicit authorization. Preserve grandfathered refs and unrelated in-flight work; no new joins to the old Storyteller Workshop branch and no unverified retirement of branches/worktrees.
+
+**Upkeep:** Reconcile `OVERVIEW.md` and the technical map from actual target HEAD, scoped receipts and STATUS at kickoff, meaningful Change/Design joins, changed priorities/risks, next-wave commission and before closure. Maintain 5%-rounded complete/remaining estimates for the whole and major tracks, with rationale, uncertainty and visible bars. Estimates describe effort/risk, not packet counts or certification. They may fall. If unchanged, check accuracy rather than rewrite cosmetically. The integration custodian serializes shared updates; the planner shares the human summary and link at meaningful checkpoints. No background monitoring or extra reporting machinery.
 
 ## Lifecycle
 
-**Active → Landing → Closed**
+**Active → Landing → Closed** (accepted, superseded or abandoned).
 
-- **Active:** scope and constituent work are still evolving.
-- **Landing:** no new scope by default; validate the integrated outcome on the recorded target. Merge a separately authorized integration branch only if one exists.
-- **Closed:** accepted or explicitly abandoned. Reconcile and retire the dossier; retire a separate branch only if present and safely reconciled.
+- **Active:** programme outcome is selected; constituent scope and order evolve under ordinary work authority.
+- **Landing:** validate the integrated observable outcome on its recorded target; no scope growth by default. Child acceptance remains real; no extra merge for already integrated Designs.
+- **Closed:** record reason, before/after summary, full immutable provenance, canonical successors and residual proof owners. Retire the active dossier, reconcile live navigation and archive/prune only after the repository retirement checks. No false acceptance for a superseded programme. Retire a separate branch only if present and safely reconciled. Retained historical path caches are explicitly nonactive, do not receive new dispatches, and may be pruned after backlink/evidence review.
 
-Historical themed pushes such as the documentation **wikipedization** and the Kubernetes-first repository/developer-experience refoundation predate this convention. They are useful examples, not retroactive folders that need to be manufactured.
+## Retired historical dossiers
+
+| Undertaking | Disposition | Provenance and successor |
+| --- | --- | --- |
+| [Storyteller Workshop](storyteller-workshop/UNDERTAKING.md) | **Closed — superseded**, 2026-11-29. Earlier foundational source work retains scoped evidence; legacy gameplay/fork and old topology finish line not accepted. | [Original dossier](https://github.com/DenisSkulovic/offscreen-rpg/tree/59c1e2cb88f7e85c714250a37c3ea8239c496c78/work/undertakings/storyteller-workshop); [First Playable Campaign](first-playable-campaign/UNDERTAKING.md) replaces programme coordination; [STATUS](../../STATUS.md), [technical owners](../../docs/technical/README.md) and existing packets own continuing evidence and independent obligations. |
+| [Modular Monolith](modular-monolith/UNDERTAKING.md) | **Closed — superseded**, 2026-11-29. No independent programme was activated; earlier MA work retains its exact receipts. | [Original dossier](https://github.com/DenisSkulovic/offscreen-rpg/tree/59c1e2cb88f7e85c714250a37c3ea8239c496c78/work/undertakings/modular-monolith); [package organization](../../packages/README.md) and current Designs own subsequent boundaries. |
+
+Both original directory paths are retained as explicitly retired, frozen historical caches to conserve existing backlinks and unique material pending a separate verified prune. Their prior status tables, estimates, dispatch, branch instructions and acceptance schedules are historical only. No child proof is waived or cancelled by coordination retirement. See the [disposition](storyteller-workshop/RETIREMENT.md) for the residual ownership map. There is no active `open/` directory under this lane; active membership is this catalog, not folder existence.

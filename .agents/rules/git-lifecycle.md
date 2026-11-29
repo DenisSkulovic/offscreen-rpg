@@ -4,7 +4,7 @@
 
 ## Integration targets and branch custody
 
-**Git:** main is the current integration trunk. Design dossiers, reviews and Change packets are normally prepared on main. Material candidate review stays bound to its exact revision; a change to reviewed content invalidates the affected evidence. Storyteller Workshop is a dossier, not a second trunk. No new joins to the old branch; preserve in-flight work and do not force-push or delete an old branch before a verified migration.
+**Git:** main is the current integration trunk. Design dossiers, reviews and Change packets are normally prepared on main. Material candidate review stays bound to its exact revision; a change to reviewed content invalidates the affected evidence. An [Undertaking](../../work/undertakings/README.md) is outcome coordination, not a second trunk or an implicit implementation branch. Storyteller Workshop is retired historical coordination; no new joins to its old branch. Preserve in-flight work and do not force-push or delete an old branch before a verified migration.
 
 A Design commission authorizes creating the recorded implementation target from verified main with accepted design and packets. Record target, base revision, scope and dependency schedule in the existing design implementation plan or catalog; do not request another confirmation solely for branch creation. Preserve existing explicitly authorized grandfathered refs; do not rename/recreate them. No Undertaking is required. Constituent Changes join only the recorded Design branch.
 
