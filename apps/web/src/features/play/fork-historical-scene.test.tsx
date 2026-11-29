@@ -1,5 +1,8 @@
-import { http, HttpResponse } from 'msw';
-import { setupServer } from 'msw/node';
+import type { ReactNode } from 'react';
+import { OwnerFenceContext, useWebOwner } from '@/src/shared/api/web-owner';
+import { WEB_V1_OWNER_HEADER } from '@/src/shared/api/web-transport';
+import { delay } from 'msw';
+import { makeBoundOwner, markedResponse, playerRef } from '@/src/test/web-owner-fixture';
 import {
   afterAll,
   afterEach,
@@ -14,7 +17,6 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { historicalSceneSchema } from '@offscreen/story-interface/stories';
-import { createBrowserQueryClient } from '@/src/shared/api/query-client';
 import { makeCampaign } from '@/src/test/campaign-fixtures';
 import { fixtureIds } from '@/src/test/story-fixtures';
 import { StoryHistoryView } from './history';
@@ -49,7 +51,117 @@ vi.mock('next/navigation', () => ({
   }),
 }));
 
-const server = setupServer();
+/* ---- guarded-v1 test shim: explicit owner, one file-local fetch stub (NEXT-E1-11 T04) ---- */
+type ShimReply = { status: number; body: unknown };
+class HttpResponse {
+  status: number;
+  constructor(
+    public body: unknown,
+    init: { status?: number } = {},
+  ) {
+    this.status = init.status ?? 200;
+  }
+  static json(body: unknown, init: { status?: number } = {}): ShimReply {
+    return { status: init.status ?? 200, body };
+  }
+  /** Lost response: the stub rejects like a network failure. */
+  static error(): ShimReply {
+    return { status: -1, body: null };
+  }
+}
+type ShimCtx = {
+  params: Record<string, string>;
+  request: { url: string; json: () => Promise<unknown> };
+};
+type ShimResolver = (ctx: ShimCtx) => ShimReply | Promise<ShimReply>;
+type ShimHandler = { method: string; re: RegExp; keys: string[]; resolve: ShimResolver };
+let shimHandlers: ShimHandler[] = [];
+const sent: Array<{ method: string; path: string; owner: string | null; body: unknown }> = [];
+let serverTag: string | null = null;
+function shimRoute(method: string) {
+  return (path: string | RegExp, resolve: ShimResolver): ShimHandler => {
+    if (path instanceof RegExp) {
+      return {
+        method,
+        re: new RegExp(path.source.replace('\\/api\\/', '\\/api\\/web\\/v1\\/')),
+        keys: [],
+        resolve,
+      };
+    }
+    const keys: string[] = [];
+    const src = path
+      .replace(/^\/api\//, '/api/web/v1/')
+      .replace(/\*/g, '.*')
+      .replace(/:([A-Za-z]+)/g, (_m, k: string) => {
+        keys.push(k);
+        return '([^/]+)';
+      });
+    return { method, re: new RegExp(`^${src}$`), keys, resolve };
+  };
+}
+const http = { get: shimRoute('GET'), put: shimRoute('PUT'), post: shimRoute('POST') };
+const server = {
+  listen(_options?: unknown) {},
+  close() {
+    vi.unstubAllGlobals();
+  },
+  resetHandlers() {
+    shimHandlers = [];
+    sent.length = 0;
+    serverTag = null;
+  },
+  use(...added: ShimHandler[]) {
+    shimHandlers = [...added, ...shimHandlers];
+  },
+};
+let ownerNow = makeBoundOwner(playerRef('a'));
+/** Fresh bound owner (fence + associated QueryClient); the stub verifies the outgoing tag. */
+function newOwner(seed = 'a') {
+  ownerNow = makeBoundOwner(playerRef(seed));
+  installShimFetch();
+  return ownerNow;
+}
+/** Mirrors the keyed shell: private children mount only while the owner is active. */
+function ActiveOnly({ children }: { children: ReactNode }) {
+  const owner = useWebOwner();
+  return owner.state === 'active' ? <>{children}</> : <p data-testid="owner-neutral">{owner.state}</p>;
+}
+function OwnerShell({ children }: { children: ReactNode }) {
+  return (
+    <OwnerFenceContext.Provider value={ownerNow.fence}>
+      <ActiveOnly>{children}</ActiveOnly>
+    </OwnerFenceContext.Provider>
+  );
+}
+function installShimFetch() {
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input), 'http://localhost');
+    const method = init?.method ?? 'GET';
+    const owner = new Headers(init?.headers).get(WEB_V1_OWNER_HEADER);
+    const text = typeof init?.body === 'string' ? init.body : null;
+    sent.push({
+      method,
+      path: url.pathname,
+      owner,
+      body: text === null ? null : JSON.parse(text),
+    });
+    const tag = serverTag ?? ownerNow.capture.ref.tag;
+    // A stale tag at the server never reaches a handler: no effect, owner-changed refusal.
+    if (owner !== tag) {
+      return markedResponse(tag, { status: 409, body: { code: 'web_owner_changed' } });
+    }
+    const handler = shimHandlers.find((h) => h.method === method && h.re.test(url.pathname));
+    if (!handler) throw new Error(`unhandled guarded request ${method} ${url.pathname}`);
+    const match = handler.re.exec(url.pathname)!;
+    const params = Object.fromEntries(handler.keys.map((k, i) => [k, match[i + 1]!]));
+    const reply = await handler.resolve({
+      params,
+      request: { url: url.href, json: async () => (text ? JSON.parse(text) : null) },
+    });
+    if (reply.status === -1) throw new TypeError('network error');
+    return markedResponse(tag, { status: reply.status, body: reply.body });
+  });
+}
 
 beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' });
@@ -130,11 +242,11 @@ function makeScene37Historical() {
 }
 
 function renderHistory() {
-  const queryClient = createBrowserQueryClient();
+  const queryClient = newOwner().queryClient;
   return render(
-    <QueryClientProvider client={queryClient}>
+    <OwnerShell><QueryClientProvider client={queryClient}>
       <StoryHistoryView viewerId={viewerId} storyId={storyId} />
-    </QueryClientProvider>,
+    </QueryClientProvider></OwnerShell>,
   );
 }
 
@@ -303,5 +415,58 @@ describe('historical scene fork panel', () => {
       screen.queryByRole('button', { name: 'Fork from this scene' }),
     ).not.toBeInTheDocument();
     expect(putCalls).toBe(0);
+  });
+});
+describe('historical fork owner race (NEXT-E1-11)', () => {
+  it('a fork that completes after the owner ended does not navigate (negative)', async () => {
+    const user = userEvent.setup();
+    const stableId = historicalForkStoryIdSync(storyId, 37);
+    let puts = 0;
+    server.use(
+      http.get(`/api/stories/${storyId}/history`, () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: passage37,
+              sequence: 37,
+              content: { version: 1, title: 'Quay at dusk', paragraphs: ['You stand on the quay.'] },
+            },
+          ],
+          nextBefore: null,
+        }),
+      ),
+      http.get(`/api/stories/${storyId}/scenes/37`, () => HttpResponse.json(makeScene37Historical())),
+      http.put(`/api/stories/${storyId}/forks/${stableId}`, async () => {
+        puts += 1;
+        await delay(80);
+        return HttpResponse.json({
+          id: stableId,
+          revision: 1,
+          viewVersion: 1,
+          canRespond: true,
+          items: [],
+          decision: null,
+          waiting: null,
+          lineage: { sourceStoryId: storyId, sourcePassageId: passage37, sourceSequence: 37 },
+          current: {
+            id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            content: { version: 1, title: 'Child opening', paragraphs: ['The fork begins.'] },
+            interaction: null,
+          },
+          resolution: null,
+        });
+      }),
+    );
+    renderHistory();
+    await user.click(screen.getByRole('button', { name: 'Read saved passages' }));
+    await user.click(await screen.findByRole('button', { name: /37\. Quay at dusk/ }));
+    const forkButton = await screen.findByRole('button', { name: 'Fork from this scene' });
+    await waitFor(() => expect(forkButton).toBeEnabled());
+    await user.click(forkButton);
+    await waitFor(() => expect(puts).toBe(1));
+    ownerNow.fence.suspend(); // owner replaced while the fork is in flight
+    await new Promise((r) => setTimeout(r, 250));
+    expect(push).not.toHaveBeenCalled();
+    expect(puts).toBe(1);
   });
 });

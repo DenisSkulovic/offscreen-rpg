@@ -1,5 +1,8 @@
-import { http, HttpResponse, delay } from 'msw';
-import { setupServer } from 'msw/node';
+import type { ReactNode } from 'react';
+import { OwnerFenceContext, useWebOwner } from '@/src/shared/api/web-owner';
+import { WEB_V1_OWNER_HEADER } from '@/src/shared/api/web-transport';
+import { makeBoundOwner, markedResponse, playerRef, playerTag } from '@/src/test/web-owner-fixture';
+import { delay } from 'msw';
 import {
   afterAll,
   afterEach,
@@ -11,10 +14,122 @@ import {
 } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClientProvider } from '@tanstack/react-query';
+import type { SnapshotCompletion } from '@/src/shared/api/story-snapshot-write';
 import { ResolutionRecovery } from './resolution-recovery';
 import { makeStorySnapshot, fixtureIds } from '@/src/test/story-fixtures';
 
-const server = setupServer();
+/* ---- guarded-v1 test shim: explicit owner, one file-local fetch stub (NEXT-E1-11 T04) ---- */
+type ShimReply = { status: number; body: unknown };
+class HttpResponse {
+  status: number;
+  constructor(
+    public body: unknown,
+    init: { status?: number } = {},
+  ) {
+    this.status = init.status ?? 200;
+  }
+  static json(body: unknown, init: { status?: number } = {}): ShimReply {
+    return { status: init.status ?? 200, body };
+  }
+  /** Lost response: the stub rejects like a network failure. */
+  static error(): ShimReply {
+    return { status: -1, body: null };
+  }
+}
+type ShimCtx = {
+  params: Record<string, string>;
+  request: { url: string; json: () => Promise<unknown> };
+};
+type ShimResolver = (ctx: ShimCtx) => ShimReply | Promise<ShimReply>;
+type ShimHandler = { method: string; re: RegExp; keys: string[]; resolve: ShimResolver };
+let shimHandlers: ShimHandler[] = [];
+const sent: Array<{ method: string; path: string; owner: string | null; body: unknown }> = [];
+let serverTag: string | null = null;
+function shimRoute(method: string) {
+  return (path: string | RegExp, resolve: ShimResolver): ShimHandler => {
+    if (path instanceof RegExp) {
+      return {
+        method,
+        re: new RegExp(path.source.replace('\\/api\\/', '\\/api\\/web\\/v1\\/')),
+        keys: [],
+        resolve,
+      };
+    }
+    const keys: string[] = [];
+    const src = path
+      .replace(/^\/api\//, '/api/web/v1/')
+      .replace(/\*/g, '.*')
+      .replace(/:([A-Za-z]+)/g, (_m, k: string) => {
+        keys.push(k);
+        return '([^/]+)';
+      });
+    return { method, re: new RegExp(`^${src}$`), keys, resolve };
+  };
+}
+const http = { get: shimRoute('GET'), put: shimRoute('PUT'), post: shimRoute('POST') };
+const server = {
+  listen(_options?: unknown) {},
+  close() {
+    vi.unstubAllGlobals();
+  },
+  resetHandlers() {
+    shimHandlers = [];
+    sent.length = 0;
+    serverTag = null;
+  },
+  use(...added: ShimHandler[]) {
+    shimHandlers = [...added, ...shimHandlers];
+  },
+};
+let ownerNow = makeBoundOwner(playerRef('a'));
+/** Fresh bound owner (fence + associated QueryClient); the stub verifies the outgoing tag. */
+function newOwner(seed = 'a') {
+  ownerNow = makeBoundOwner(playerRef(seed));
+  installShimFetch();
+  return ownerNow;
+}
+/** Mirrors the keyed shell: private children mount only while the owner is active. */
+function ActiveOnly({ children }: { children: ReactNode }) {
+  const owner = useWebOwner();
+  return owner.state === 'active' ? <>{children}</> : <p data-testid="owner-neutral">{owner.state}</p>;
+}
+function OwnerShell({ children }: { children: ReactNode }) {
+  return (
+    <OwnerFenceContext.Provider value={ownerNow.fence}>
+      <ActiveOnly>{children}</ActiveOnly>
+    </OwnerFenceContext.Provider>
+  );
+}
+function installShimFetch() {
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input), 'http://localhost');
+    const method = init?.method ?? 'GET';
+    const owner = new Headers(init?.headers).get(WEB_V1_OWNER_HEADER);
+    const text = typeof init?.body === 'string' ? init.body : null;
+    sent.push({
+      method,
+      path: url.pathname,
+      owner,
+      body: text === null ? null : JSON.parse(text),
+    });
+    const tag = serverTag ?? ownerNow.capture.ref.tag;
+    // A stale tag at the server never reaches a handler: no effect, owner-changed refusal.
+    if (owner !== tag) {
+      return markedResponse(tag, { status: 409, body: { code: 'web_owner_changed' } });
+    }
+    const handler = shimHandlers.find((h) => h.method === method && h.re.test(url.pathname));
+    if (!handler) throw new Error(`unhandled guarded request ${method} ${url.pathname}`);
+    const match = handler.re.exec(url.pathname)!;
+    const params = Object.fromEntries(handler.keys.map((k, i) => [k, match[i + 1]!]));
+    const reply = await handler.resolve({
+      params,
+      request: { url: url.href, json: async () => (text ? JSON.parse(text) : null) },
+    });
+    if (reply.status === -1) throw new TypeError('network error');
+    return markedResponse(tag, { status: reply.status, body: reply.body });
+  });
+}
 
 beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' });
@@ -27,6 +142,17 @@ afterEach(() => {
 afterAll(() => {
   server.close();
 });
+
+function renderRecovery(story: ReturnType<typeof makeStorySnapshot>, onSnapshot: (c: SnapshotCompletion) => void) {
+  const { queryClient } = newOwner();
+  return render(
+    <OwnerShell>
+      <QueryClientProvider client={queryClient}>
+        <ResolutionRecovery story={story} onSnapshot={onSnapshot} />
+      </QueryClientProvider>
+    </OwnerShell>,
+  );
+}
 
 describe('ResolutionRecovery', () => {
   it('refreshes the saved scene after a deferred GET (normal)', async () => {
@@ -57,7 +183,7 @@ describe('ResolutionRecovery', () => {
       }),
     );
 
-    render(<ResolutionRecovery story={pending} onSnapshot={onSnapshot} />);
+    renderRecovery(pending, onSnapshot);
 
     await user.click(
       screen.getByRole('button', { name: 'Refresh saved state' }),
@@ -66,9 +192,12 @@ describe('ResolutionRecovery', () => {
     await waitFor(() => {
       expect(onSnapshot).toHaveBeenCalledWith(
         expect.objectContaining({
-          viewVersion: 9,
-          current: expect.objectContaining({
-            content: expect.objectContaining({ title: 'Reconciled scene' }),
+          requestEpoch: 1,
+          snapshot: expect.objectContaining({
+            viewVersion: 9,
+            current: expect.objectContaining({
+              content: expect.objectContaining({ title: 'Reconciled scene' }),
+            }),
           }),
         }),
       );
@@ -95,11 +224,11 @@ describe('ResolutionRecovery', () => {
 
     server.use(
       http.get(`/api/stories/${fixtureIds.storyId}`, () =>
-        HttpResponse.json({ error: 'Unavailable' }, { status: 503 }),
+        HttpResponse.json({ error: 'Unavailable' }, { status: 500 }),
       ),
     );
 
-    render(<ResolutionRecovery story={pending} onSnapshot={onSnapshot} />);
+    renderRecovery(pending, onSnapshot);
     await user.click(
       screen.getByRole('button', { name: 'Refresh saved state' }),
     );
@@ -107,6 +236,78 @@ describe('ResolutionRecovery', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(
       /Could not confirm the request/i,
     );
+    expect(onSnapshot).not.toHaveBeenCalled();
+  });
+});
+
+describe('ResolutionRecovery owner races (NEXT-E1-11)', () => {
+  const pendingStory = () =>
+    makeStorySnapshot({
+      canRespond: false,
+      resolution: {
+        state: 'failed',
+        evidence: 'committed',
+        version: 1,
+        canRetry: true,
+        blocker: { kind: 'generation', recovery: 'retry' },
+      },
+      interaction: null,
+    });
+
+  it('allocates a fresh epoch for each recovery GET under its own capture', async () => {
+    const user = userEvent.setup();
+    const onSnapshot = vi.fn();
+    server.use(
+      http.get(`/api/stories/${fixtureIds.storyId}`, () =>
+        HttpResponse.json(makeStorySnapshot({ viewVersion: 9 })),
+      ),
+    );
+    renderRecovery(pendingStory(), onSnapshot);
+    const refresh = screen.getByRole('button', { name: 'Refresh saved state' });
+    await user.click(refresh);
+    await waitFor(() => expect(onSnapshot).toHaveBeenCalledTimes(1));
+    await user.click(refresh);
+    await waitFor(() => expect(onSnapshot).toHaveBeenCalledTimes(2));
+    const [first, second] = onSnapshot.mock.calls.map((c) => c[0] as SnapshotCompletion);
+    expect(first!.requestEpoch).toBe(1);
+    expect(second!.requestEpoch).toBe(2);
+    expect(first!.capture.fence).toBe(ownerNow.fence);
+  });
+
+  it('stale success after the owner ends gives no completion and no feedback (negative)', async () => {
+    const user = userEvent.setup();
+    const onSnapshot = vi.fn();
+    server.use(
+      http.get(`/api/stories/${fixtureIds.storyId}`, async () => {
+        await delay(60);
+        return HttpResponse.json(makeStorySnapshot({ viewVersion: 9 }));
+      }),
+    );
+    renderRecovery(pendingStory(), onSnapshot);
+    await user.click(screen.getByRole('button', { name: 'Refresh saved state' }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    ownerNow.fence.retire();
+    await new Promise((r) => setTimeout(r, 200));
+    expect(onSnapshot).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Could not confirm the request/i)).not.toBeInTheDocument();
+  });
+
+  it('stale tag at the server prevents the retry effect and any completion (negative)', async () => {
+    const user = userEvent.setup();
+    const onSnapshot = vi.fn();
+    let retryHandled = 0;
+    server.use(
+      http.put(`/api/stories/${fixtureIds.storyId}/retries/:retryId`, () => {
+        retryHandled += 1;
+        return HttpResponse.json(makeStorySnapshot());
+      }),
+    );
+    renderRecovery(pendingStory(), onSnapshot);
+    serverTag = playerTag('b'); // the cookie now names B; this page still holds A
+    await user.click(screen.getByRole('button', { name: 'Retry this intention' }));
+    await waitFor(() => expect(ownerNow.fence.getState()).toBe('retired'));
+    expect(sent[0]?.owner).toBe(ownerNow.capture.ref.tag);
+    expect(retryHandled).toBe(0);
     expect(onSnapshot).not.toHaveBeenCalled();
   });
 });

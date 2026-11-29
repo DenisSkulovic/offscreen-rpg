@@ -169,7 +169,7 @@ describe('CampaignPlay composition', () => {
 
   it('keeps opening preview off the Play Client campaign module (negative)', () => {
     const previewSource = readFileSync(
-      resolve(__dirname, '../../stories/opening-preview.tsx'),
+      resolve(__dirname, '../../stories/opening/opening-preview.tsx'),
       'utf8',
     );
     expect(previewSource).toMatch(/model\/pace-options/);
