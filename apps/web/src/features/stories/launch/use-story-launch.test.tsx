@@ -1,39 +1,58 @@
-import { http, HttpResponse } from 'msw';
-import { setupServer } from 'msw/node';
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest';
+import { createElement, type ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { StoryLaunchStatus } from '@offscreen/story-interface/story-launch';
 import {
-  clearLaunchPointer,
+  loadLaunchPointer,
   saveLaunchPointer,
+  type LaunchPointer,
 } from '@/src/shared/api/story-launch-intent-store';
+import { OwnerFenceContext, type OwnerFence } from '@/src/shared/api/web-owner';
+import {
+  deferred,
+  flush,
+  makeBoundOwner,
+  makeFetchStub,
+  markedResponse,
+  playerRef,
+  type FetchCall,
+} from '@/src/test/web-owner-fixture';
 import { useStoryLaunch } from './use-story-launch';
 
 const viewerId = 'viewer-launch-hook';
 const requestHash = 'c'.repeat(64);
 
-const server = setupServer();
+let owner = makeBoundOwner(playerRef('a'));
 
-beforeAll(() => {
-  server.listen({ onUnhandledRequest: 'error' });
+function wrapperFor(fence: OwnerFence) {
+  return function Wrapper({ children }: { children: ReactNode }) {
+    return createElement(OwnerFenceContext.Provider, { value: fence }, children);
+  };
+}
+
+const opId = (call: FetchCall) => call.url.split('/').pop() as string;
+const json = (body: unknown, status = 200) =>
+  markedResponse(owner.capture.ref.tag, { status, body });
+
+function useLaunch() {
+  return renderHook(() => useStoryLaunch(viewerId), {
+    wrapper: wrapperFor(owner.fence),
+  });
+}
+
+function pointerOf(operationId: string): LaunchPointer {
+  return { version: 1, viewerId, operationId, requestHash, createdAt: Date.now() };
+}
+
+beforeEach(() => {
+  sessionStorage.clear();
+  owner = makeBoundOwner(playerRef('a'));
 });
 
 afterEach(() => {
-  server.resetHandlers();
-  clearLaunchPointer(viewerId);
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
-});
-
-afterAll(() => {
-  server.close();
+  sessionStorage.clear();
 });
 
 function statusBase(
@@ -90,136 +109,103 @@ function uncertainStatus(operationId: string): StoryLaunchStatus {
 
 describe('useStoryLaunch', () => {
   it('same operation is reused when the PUT response is lost', async () => {
-    let putCount = 0;
-    let capturedOperationId = '';
+    const { stub, calls } = makeFetchStub((call) => {
+      // Marked 202 without a receipt: the PUT outcome is unknown, recover by GET.
+      if (call.method === 'PUT') return json({}, 202);
+      return json(pendingStatus(opId(call)));
+    });
+    vi.stubGlobal('fetch', stub);
 
-    server.use(
-      http.put('/api/stories/launch/:operationId', ({ params }) => {
-        putCount += 1;
-        capturedOperationId = String(params.operationId);
-        return HttpResponse.error();
-      }),
-      http.get('/api/stories/launch/:operationId', ({ params }) => {
-        expect(params.operationId).toBe(capturedOperationId);
-        return HttpResponse.json(pendingStatus(capturedOperationId));
-      }),
-    );
-
-    const { result } = renderHook(() => useStoryLaunch(viewerId));
+    const { result } = useLaunch();
     await act(async () => {
-      await result.current.beginLaunch({
-        prompt: 'Begin in Seyda Neen.',
-      });
+      await result.current.beginLaunch({ prompt: 'Begin in Seyda Neen.' });
     });
 
-    await waitFor(() => {
-      expect(result.current.phase.kind).toBe('polling');
+    await waitFor(() => expect(result.current.phase.kind).toBe('polling'));
+    const puts = calls.filter((c) => c.method === 'PUT');
+    expect(puts).toHaveLength(1);
+    const gets = calls.filter((c) => c.method === 'GET');
+    expect(gets.length).toBeGreaterThan(0);
+    expect(new Set(gets.map(opId))).toEqual(new Set([opId(puts[0])]));
+    expect(calls.every((c) => c.ownerHeader === owner.capture.ref.tag)).toBe(true);
+  });
+
+  it('network loss suspends the owner and never resends the PUT (negative)', async () => {
+    const { stub, calls } = makeFetchStub((call) => {
+      if (call.method === 'PUT') throw new TypeError('lost');
+      return json(pendingStatus(opId(call)));
     });
-    expect(putCount).toBe(1);
+    vi.stubGlobal('fetch', stub);
+
+    const { result } = useLaunch();
+    await act(async () => {
+      await result.current.beginLaunch({ prompt: 'Begin in Seyda Neen.' });
+    });
+    await flush();
+    expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1);
+    expect(result.current.phase.kind).not.toBe('ready');
+    expect(sessionStorage.length).toBe(1);
   });
 
   it('404 after reload is needs-input and does not PUT', async () => {
     const operationId = crypto.randomUUID();
-    let putCount = 0;
+    saveLaunchPointer(owner.capture, pointerOf(operationId));
+    const { stub, calls } = makeFetchStub(() => json(null, 404));
+    vi.stubGlobal('fetch', stub);
 
-    saveLaunchPointer({
-      version: 1,
-      viewerId,
-      operationId,
-      requestHash,
-      createdAt: Date.now(),
-    });
+    const { result } = useLaunch();
 
-    server.use(
-      http.put('/api/stories/launch/:operationId', () => {
-        putCount += 1;
-        return HttpResponse.json(pendingStatus(operationId));
-      }),
-      http.get('/api/stories/launch/:operationId', () =>
-        HttpResponse.json(null, { status: 404 }),
-      ),
-    );
-
-    const { result } = renderHook(() => useStoryLaunch(viewerId));
-
-    await waitFor(() => {
-      expect(result.current.phase.kind).toBe('needs-input');
-    });
+    await waitFor(() => expect(result.current.phase.kind).toBe('needs-input'));
     expect(result.current.phase).toMatchObject({
       message:
         'This launch was not submitted. Enter the prompt again. Nothing was started.',
     });
-    expect(putCount).toBe(0);
+    expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(0);
   });
 
   it('failed status does not navigate', async () => {
-    const assign = vi
-      .spyOn(window.location, 'assign')
-      .mockImplementation(() => {});
+    const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
+    const { stub } = makeFetchStub((call) => json(failedStatus(opId(call))));
+    vi.stubGlobal('fetch', stub);
 
-    server.use(
-      http.put('/api/stories/launch/:operationId', ({ params }) =>
-        HttpResponse.json(failedStatus(String(params.operationId))),
-      ),
-    );
-
-    const { result } = renderHook(() => useStoryLaunch(viewerId));
+    const { result } = useLaunch();
     await act(async () => {
       await result.current.beginLaunch({ prompt: 'A doomed kwama farmer.' });
     });
 
-    await waitFor(() => {
-      expect(result.current.phase.kind).toBe('attention');
-    });
+    await waitFor(() => expect(result.current.phase.kind).toBe('attention'));
     expect(assign).not.toHaveBeenCalled();
   });
 
   it('ready navigates to the validated story', async () => {
     const storyId = crypto.randomUUID();
-    const assign = vi
-      .spyOn(window.location, 'assign')
-      .mockImplementation(() => {});
+    const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
+    const { stub } = makeFetchStub((call) => json(readyStatus(opId(call), storyId)));
+    vi.stubGlobal('fetch', stub);
 
-    server.use(
-      http.put('/api/stories/launch/:operationId', ({ params }) =>
-        HttpResponse.json(readyStatus(String(params.operationId), storyId)),
-      ),
-    );
-
-    const { result } = renderHook(() => useStoryLaunch(viewerId));
+    const { result } = useLaunch();
     await act(async () => {
       await result.current.beginLaunch({ prompt: 'Meet the god Vivec.' });
     });
 
-    await waitFor(() => {
-      expect(result.current.phase.kind).toBe('ready');
-    });
+    await waitFor(() => expect(result.current.phase.kind).toBe('ready'));
     expect(assign).toHaveBeenCalledTimes(1);
     expect(assign).toHaveBeenCalledWith(`/play/${storyId}`);
   });
 
   it('malformed status is rejected', async () => {
-    const assign = vi
-      .spyOn(window.location, 'assign')
-      .mockImplementation(() => {});
-
-    server.use(
-      http.put('/api/stories/launch/:operationId', () =>
-        HttpResponse.json({ state: 'ready' }),
-      ),
-      http.get('/api/stories/launch/:operationId', () =>
-        HttpResponse.json({ state: 'pending' }),
-      ),
+    const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
+    const { stub } = makeFetchStub((call) =>
+      call.method === 'PUT' ? json({ state: 'ready' }) : json({ state: 'pending' }),
     );
+    vi.stubGlobal('fetch', stub);
 
-    const { result } = renderHook(() => useStoryLaunch(viewerId));
+    const { result } = useLaunch();
     await act(async () => {
       await result.current.beginLaunch({ prompt: 'Walk the Ashlands.' });
     });
 
-    await waitFor(() => {
-      expect(result.current.phase.kind).toBe('rejected');
-    });
+    await waitFor(() => expect(result.current.phase.kind).toBe('rejected'));
     expect(result.current.phase).toMatchObject({
       message: 'The server status could not be read.',
     });
@@ -227,95 +213,161 @@ describe('useStoryLaunch', () => {
   });
 
   it('held and uncertain do not resubmit', async () => {
-    let putCount = 0;
     const operationId = crypto.randomUUID();
-
-    server.use(
-      http.put('/api/stories/launch/:operationId', () => {
-        putCount += 1;
-        return HttpResponse.json(heldStatus(operationId));
-      }),
-      http.get('/api/stories/launch/:operationId', () =>
-        HttpResponse.json(uncertainStatus(operationId)),
-      ),
+    const { stub, calls } = makeFetchStub((call) =>
+      call.method === 'PUT'
+        ? json(heldStatus(operationId))
+        : json(uncertainStatus(operationId)),
     );
+    vi.stubGlobal('fetch', stub);
 
-    const { result } = renderHook(() => useStoryLaunch(viewerId));
+    const { result } = useLaunch();
     await act(async () => {
-      await result.current.beginLaunch({
-        prompt: 'Temple politics in Vvardenfell.',
-      });
+      await result.current.beginLaunch({ prompt: 'Temple politics in Vvardenfell.' });
     });
 
-    await waitFor(() => {
-      expect(result.current.phase.kind).toBe('attention');
-    });
-    expect(putCount).toBe(1);
+    await waitFor(() => expect(result.current.phase.kind).toBe('attention'));
+    expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1);
 
     await act(async () => {
       await result.current.refreshStatus();
     });
-    expect(putCount).toBe(1);
+    expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1);
   });
 
   it('empty prompt is rejected', async () => {
-    let fetchCount = 0;
-    const originalFetch = globalThis.fetch;
-    vi.spyOn(globalThis, 'fetch').mockImplementation((...args) => {
-      fetchCount += 1;
-      return originalFetch(...args);
-    });
+    const { stub, calls } = makeFetchStub(() => json({}));
+    vi.stubGlobal('fetch', stub);
 
-    const { result } = renderHook(() => useStoryLaunch(viewerId));
+    const { result } = useLaunch();
     await act(async () => {
       await result.current.beginLaunch({ prompt: '   ' });
     });
 
     expect(result.current.phase.kind).toBe('rejected');
-    expect(fetchCount).toBe(0);
+    expect(calls).toHaveLength(0);
   });
 
   it('oversize prompt is rejected', async () => {
-    let fetchCount = 0;
-    const originalFetch = globalThis.fetch;
-    vi.spyOn(globalThis, 'fetch').mockImplementation((...args) => {
-      fetchCount += 1;
-      return originalFetch(...args);
-    });
+    const { stub, calls } = makeFetchStub(() => json({}));
+    vi.stubGlobal('fetch', stub);
 
-    const { result } = renderHook(() => useStoryLaunch(viewerId));
+    const { result } = useLaunch();
     await act(async () => {
       await result.current.beginLaunch({ prompt: 'x'.repeat(24001) });
     });
 
     expect(result.current.phase.kind).toBe('rejected');
-    expect(fetchCount).toBe(0);
+    expect(calls).toHaveLength(0);
   });
 
   it('ignores cross-viewer pointer and does not fetch', async () => {
-    const operationId = crypto.randomUUID();
     sessionStorage.setItem(
       `offscreen:story-launch-pointer:v1:${viewerId}`,
       JSON.stringify({
         version: 1,
         viewerId: 'someone-else',
-        operationId,
+        operationId: crypto.randomUUID(),
         createdAt: Date.now(),
       }),
     );
+    const { stub, calls } = makeFetchStub(() => json({}));
+    vi.stubGlobal('fetch', stub);
 
-    let fetchCount = 0;
-    const originalFetch = globalThis.fetch;
-    vi.spyOn(globalThis, 'fetch').mockImplementation((...args) => {
-      fetchCount += 1;
-      return originalFetch(...args);
+    const { result } = useLaunch();
+
+    await waitFor(() => expect(result.current.phase.kind).toBe('idle'));
+    expect(calls).toHaveLength(0);
+  });
+
+  it('delayed hash after account switch: no dispatch, no pointer save, no state (negative)', async () => {
+    const { stub, calls } = makeFetchStub(() => json({}));
+    vi.stubGlobal('fetch', stub);
+    const gate = deferred<ArrayBuffer>();
+    const real = crypto.subtle.digest.bind(crypto.subtle);
+    vi.spyOn(crypto.subtle, 'digest').mockImplementation(() => gate.promise);
+
+    const { result } = useLaunch();
+    let pending!: Promise<void>;
+    act(() => {
+      pending = result.current.beginLaunch({ prompt: 'Switch while hashing.' });
+    });
+    await flush();
+    owner.fence.retire();
+    gate.resolve(await real('SHA-256', new Uint8Array([1])));
+    await act(async () => {
+      await pending;
     });
 
-    const { result } = renderHook(() => useStoryLaunch(viewerId));
+    expect(calls).toHaveLength(0);
+    expect(sessionStorage.length).toBe(0);
+    expect(result.current.phase.kind).not.toBe('submitting');
+  });
 
-    await waitFor(() => {
-      expect(result.current.phase.kind).toBe('idle');
+  it('old response cannot clear a replacement pointer or navigate (negative)', async () => {
+    const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
+    const gate = deferred<Response>();
+    const { stub, calls } = makeFetchStub(() => gate.promise);
+    vi.stubGlobal('fetch', stub);
+
+    const { result } = useLaunch();
+    let pending!: Promise<void>;
+    act(() => {
+      pending = result.current.beginLaunch({ prompt: 'Old owner launch.' });
     });
-    expect(fetchCount).toBe(0);
+    await waitFor(() => expect(calls).toHaveLength(1));
+    const oldOp = opId(calls[0]);
+
+    // Account switch: old fence ends; a replacement owner stores its own pointer.
+    owner.fence.retire();
+    const replacement = makeBoundOwner(playerRef('c'));
+    const replacementPointer = pointerOf(crypto.randomUUID());
+    saveLaunchPointer(replacement.capture, replacementPointer);
+
+    gate.resolve(markedResponse(owner.capture.ref.tag, { body: readyStatus(oldOp, crypto.randomUUID()) }));
+    await act(async () => {
+      await pending;
+    });
+
+    expect(assign).not.toHaveBeenCalled();
+    expect(result.current.phase.kind).not.toBe('ready');
+    expect(await loadLaunchPointer(replacement.capture, viewerId)).toEqual(replacementPointer);
+    expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1);
+  });
+
+  it('recovery is GET-only: never auto-resends, even for an uncertain receipt (negative)', async () => {
+    const operationId = crypto.randomUUID();
+    saveLaunchPointer(owner.capture, pointerOf(operationId));
+    const { stub, calls } = makeFetchStub(() => json(uncertainStatus(operationId)));
+    vi.stubGlobal('fetch', stub);
+
+    const { result } = useLaunch();
+    await waitFor(() => expect(result.current.phase.kind).toBe('attention'));
+    await flush();
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every((c) => c.method === 'GET')).toBe(true);
+    expect(JSON.stringify(Object.entries(sessionStorage))).not.toMatch(/v1\.player/);
+  });
+
+  it('same viewer under a new owner recovers only by explicit refresh, GET-only (negative)', async () => {
+    const operationId = crypto.randomUUID();
+    saveLaunchPointer(owner.capture, pointerOf(operationId));
+    owner.fence.retire();
+    const next = makeBoundOwner(playerRef('d'));
+    const { stub, calls } = makeFetchStub((call) =>
+      markedResponse(next.capture.ref.tag, { body: uncertainStatus(opId(call)) }),
+    );
+    vi.stubGlobal('fetch', stub);
+
+    const { result } = renderHook(() => useStoryLaunch(viewerId), {
+      wrapper: wrapperFor(next.fence),
+    });
+    // Mount-time recovery is receipt GET only; no PUT is ever issued.
+    await waitFor(() => expect(result.current.phase.kind).toBe('attention'));
+    await act(async () => {
+      await result.current.refreshStatus();
+    });
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every((c) => c.method === 'GET' && c.ownerHeader === next.capture.ref.tag)).toBe(true);
   });
 });
