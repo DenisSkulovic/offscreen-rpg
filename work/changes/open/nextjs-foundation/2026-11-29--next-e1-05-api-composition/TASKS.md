@@ -20,6 +20,8 @@ Stop: Unexpected contract or unlisted affected caller; preserve baseline and ret
 
 Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
 
+**Planner resolution 2026-11-29:** 05 supplies the immutable authority through `buildApiProviders` from explicit `CreateAppOptions`; register the actual `IdentityService` class and `LEGACY_IDENTITY` separately. Accept `localFixedIdentity` only with the explicit flag, configured legacy resolver, actual signing authority and exact canonical Chamber loopback origin; middleware verifies the actual socket loopback before attaching an admitted context; custom identity without explicit admitted mode cannot enter v1; configuration never originates from request headers. Focused tests in the already assigned 02/03/05 suites: missing authority, custom identity without permission, valid fixed identity with matching native user, mismatch, unchanged legacy constructor behavior.
+
 ## T02 | Connect actual config and fixture signing custody | Proposed task
 
 DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, T01 source postcondition.

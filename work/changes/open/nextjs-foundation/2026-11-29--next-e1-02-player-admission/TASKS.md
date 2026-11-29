@@ -20,6 +20,8 @@ Stop: Unexpected contract or unlisted affected caller; preserve baseline and ret
 
 Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
 
+**Planner resolution 2026-11-29:** Option (b). In `identity.ts` define/export `WEB_V1_AUTHORITY` (Nest symbol) and `WebV1Authority = Readonly<{signingSecret:string; localFixedIdentity:boolean}>`; inject as optional application-scoped dependency into `IdentityService` beside optional `LEGACY_IDENTITY`; direct constructor compatibility and legacy behavior preserved. Absent/invalid signing authority refuses guarded admission with sanitized 503; no default secret. Guarded player admission resolves the actual native session (refresh and cookie cache disabled), enforces fixed-identity restriction when selected, derives the tag from the actual session/user and compares before effects; missing native session or fixed-user mismatch refuses; a fixed legacy DTO is never session proof. `StoryPlayerIdentity` uses existing request context to select guarded admission and delegates to `IdentityService`; it owns no configuration or signing. Joined `WebV1Context`/protocol primitives stay unchanged.
+
 ## T02 | Catalogue and stream guards | Proposed task
 
 DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, T01 source postcondition.

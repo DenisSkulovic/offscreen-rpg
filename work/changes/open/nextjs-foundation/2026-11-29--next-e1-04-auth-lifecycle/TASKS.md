@@ -20,6 +20,8 @@ Stop: Exact pin response shape differs, or native semantics cannot meet reviewed
 
 Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
 
+**Planner resolution 2026-11-29:** 04 consumes the admitted player proof and preserves the frozen lifecycle contract (INTERFACES B).
+
 ## T02 | Test lifecycle settlement | Proposed task
 
 DEPTH=PATCH · TEST. Requires: accepted packet, actual commission, T01 source postcondition.

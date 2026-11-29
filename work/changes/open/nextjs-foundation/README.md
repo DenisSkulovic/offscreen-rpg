@@ -41,3 +41,7 @@ Total: 20 Changes, 65 task cards (20 split into five bounded fixture/acceptance 
 ## Execution receipt (2026-11-29)
 
 Joined to `implementation/nextjs-foundation`: 01, 06, 07, 08, 09, 10, 12, 11 (SHAs in table). **Blocked, planner decision:** NEXT-E1-02 T01 has no carrier for the signing secret (`webOwnerHmacSecret`, supplied by 05) or `webV1LocalFixedIdentity` into IdentityService/StoryPlayerIdentity; blocks 02-05 and transitively 13-20. Unowned callers: SSR seed pages (`stories/page.tsx`, `stories/[id]/page.tsx`, `preview/page.tsx`, `play/[id]/page.tsx`) and `shared/api/list-page.test.ts` need migration to `queryKeys` (INTERFACES D/F); chamber files belong to 14. Owed obligations are in JOINT-PROOF.
+
+## Planner resolutions (2026-11-29, against implementation HEAD 93e0115f9)
+
+A. 02 carrier: option (b), `WEB_V1_AUTHORITY`/`WebV1Authority` optional application-scoped injection into `IdentityService` (details on 02 T01, 03 T02, 04, 05 T01). B. 15 T01 write inventory extended with four SSR seed pages and `list-page.test.ts`. C. Render-time capture: activation-scoped immutable capture published by the owner provider; `capture()` stays throwing for operation admission. D. Regressions for 11 custody in 15. E. No further installs without owner authorization; no Docker/Kubernetes/DB reset/paid calls/live qualification/main merge. The independent readiness-02 review remains historical evidence.

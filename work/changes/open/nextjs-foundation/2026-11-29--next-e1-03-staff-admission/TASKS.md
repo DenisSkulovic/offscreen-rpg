@@ -38,6 +38,8 @@ Stop: Unexpected contract or unlisted affected caller; preserve baseline and ret
 
 Receipt: exact changed paths and source postcondition, actual assigned command/result or NOT RUN, unexpected drift and retained constraints. No broader acceptance claim.
 
+**Planner resolution 2026-11-29:** Staff tag derivation uses the same `WEB_V1_AUTHORITY` injection. Player-purpose staff entry uses the shared admitted native player proof. Ordinary staff admission compares the actual staff incarnation, not a player-purpose tag.
+
 ## T03 | Test staff owner and actual actor reuse | Proposed task
 
 DEPTH=PATCH · TEST. Requires: accepted packet, actual commission, T02 source postcondition.
