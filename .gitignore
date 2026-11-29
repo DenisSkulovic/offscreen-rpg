@@ -36,6 +36,8 @@ work/*
 !work/undertakings/**
 !work/designs/
 !work/designs/**
+!work/tasks/
+!work/tasks/**
 !work/sessions/
 !work/sessions/README.md
 work/sessions/*
