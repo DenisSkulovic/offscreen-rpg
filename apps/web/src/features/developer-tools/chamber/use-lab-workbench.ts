@@ -1,8 +1,9 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { queryKeys } from '@/src/shared/api/query-keys';
+import { useWebOwner, type OwnerCapture } from '@/src/shared/api/web-owner';
 import {
   openLabRun,
   readLabCommands,
@@ -25,6 +26,24 @@ function laneAvailability(
 
 export function useLabWorkbench(viewerId: string) {
   const queryClient = useQueryClient();
+  const owner = useWebOwner();
+  const { fence } = owner;
+  // Render-time capture behind the keyed shell; renewed only on a new activation.
+  const queryCapture = useMemo(
+    () => fence.capture(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fence, owner.activation],
+  );
+  /** Late completion of an earlier owner activation has no effect. */
+  const isCurrent = (capture: OwnerCapture) => fence.isCurrent(capture);
+  /** Event-time capture, before the mutation's first await; null when inactive. */
+  const captureNow = (): OwnerCapture | null => {
+    try {
+      return fence.capture();
+    } catch {
+      return null;
+    }
+  };
   const [search, setSearch] = useState('activity');
   const [selected, setSelected] = useState<{
     id: string;
@@ -38,24 +57,28 @@ export function useLabWorkbench(viewerId: string) {
 
   const scenariosQuery = useQuery({
     queryKey: queryKeys.chamber(viewerId, 'lab-scenarios', search),
-    queryFn: () => readLabScenarios(search),
+    queryFn: () => readLabScenarios(queryCapture, search),
   });
 
   const commandsQuery = useQuery({
     queryKey: queryKeys.chamber(viewerId, 'lab-commands'),
-    queryFn: readLabCommands,
+    queryFn: () => readLabCommands(queryCapture),
   });
 
   const runQuery = useQuery({
     queryKey: queryKeys.chamber(viewerId, 'lab-run', runId ?? 'none'),
-    queryFn: () => readLabRun(runId!),
+    queryFn: () => readLabRun(queryCapture, runId!),
     enabled: runId !== null,
   });
 
   const openMutation = useMutation({
-    mutationFn: openLabRun,
+    mutationFn: (input: {
+      capture: OwnerCapture;
+      body: Parameters<typeof openLabRun>[1];
+    }) => openLabRun(input.capture, input.body),
     retry: false,
-    onSuccess: (opened) => {
+    onSuccess: (opened, { capture }) => {
+      if (!isCurrent(capture)) return;
       setRunId(opened.runId);
       setStatus(`opened ${opened.scenarioId}@${opened.scenarioVersion}`);
       setReplayCommand(null);
@@ -63,14 +86,26 @@ export function useLabWorkbench(viewerId: string) {
         queryKey: queryKeys.chamber(viewerId, 'lab-run'),
       });
     },
-    onError: (error: Error) => setStatus(error.message),
+    onError: (error: Error, { capture }) => {
+      if (isCurrent(capture)) setStatus(error.message);
+    },
   });
 
   const commandMutation = useMutation({
-    mutationFn: (body: unknown) =>
-      submitLabCommand(runId!, crypto.randomUUID(), body),
+    mutationFn: (input: {
+      capture: OwnerCapture;
+      runId: string;
+      body: unknown;
+    }) =>
+      submitLabCommand(
+        input.capture,
+        input.runId,
+        crypto.randomUUID(),
+        input.body,
+      ),
     retry: false,
-    onSuccess: (payload) => {
+    onSuccess: (payload, { capture, runId: commandRunId }) => {
+      if (!isCurrent(capture)) return;
       const record = payload as {
         kind?: string;
         replayCommand?: string;
@@ -87,23 +122,29 @@ export function useLabWorkbench(viewerId: string) {
         setStatus(record.result?.outcome ?? record.kind ?? 'ok');
       }
       void queryClient.invalidateQueries({
-        queryKey: queryKeys.chamber(viewerId, 'lab-run', runId ?? 'none'),
+        queryKey: queryKeys.chamber(viewerId, 'lab-run', commandRunId),
       });
     },
-    onError: (error: Error) => setStatus(error.message),
+    onError: (error: Error, { capture }) => {
+      if (isCurrent(capture)) setStatus(error.message);
+    },
   });
 
   const replayMutation = useMutation({
-    mutationFn: () => replayLabRun(runId!, crypto.randomUUID()),
+    mutationFn: (input: { capture: OwnerCapture; runId: string }) =>
+      replayLabRun(input.capture, input.runId, crypto.randomUUID()),
     retry: false,
-    onSuccess: (opened) => {
+    onSuccess: (opened, { capture }) => {
+      if (!isCurrent(capture)) return;
       setRunId(opened.runId);
       setStatus(`replayed as ${opened.runId}`);
       void queryClient.invalidateQueries({
         queryKey: queryKeys.chamber(viewerId, 'lab-run'),
       });
     },
-    onError: (error: Error) => setStatus(error.message),
+    onError: (error: Error, { capture }) => {
+      if (isCurrent(capture)) setStatus(error.message);
+    },
   });
 
   const selectedScenario =
@@ -181,11 +222,16 @@ export function useLabWorkbench(viewerId: string) {
     openPending: openMutation.isPending,
     open: () => {
       if (!selected || !canOpen) return;
+      const capture = captureNow();
+      if (!capture) return;
       openMutation.mutate({
-        scenarioId: selected.id,
-        scenarioVersion: selected.version,
-        lane,
-        seed: 141,
+        capture,
+        body: {
+          scenarioId: selected.id,
+          scenarioVersion: selected.version,
+          lane,
+          seed: 141,
+        },
       });
     },
     runId,
@@ -200,7 +246,9 @@ export function useLabWorkbench(viewerId: string) {
         setStatus('Unknown or invalid console command');
         return;
       }
-      commandMutation.mutate(body);
+      const capture = captureNow();
+      if (!capture) return;
+      commandMutation.mutate({ capture, runId, body });
     },
     commandPending: commandMutation.isPending,
     status,
@@ -212,7 +260,9 @@ export function useLabWorkbench(viewerId: string) {
     },
     replay: () => {
       if (!runId) return;
-      replayMutation.mutate();
+      const capture = captureNow();
+      if (!capture) return;
+      replayMutation.mutate({ capture, runId });
     },
     replayPending: replayMutation.isPending,
   };
