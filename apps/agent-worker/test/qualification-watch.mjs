@@ -16,9 +16,12 @@
  */
 
 import * as nodeFs from 'node:fs';
-import { spawn as nodeSpawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { spawn as nodeSpawn, spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { readRunJournal } from '../../../tools/dev-environments/src/application/dev-agent-proof-session.mjs';
+import { readProcessStartTicks } from '../../../tools/dev-environments/src/domain/dev-process-identity.mjs';
 
 export const AUTHORIZATION_TOKEN = 'worker-runtime-e1';
 export const CONTEXT = 'kind-offscreen-dev';
@@ -51,7 +54,7 @@ export function summarizePodEvent(event, at) {
   const pod = event?.object;
   const uid = pod?.metadata?.uid;
   if (typeof uid !== 'string' || !UUID.test(uid) || typeof pod.metadata?.name !== 'string' || !POD_NAME.test(pod.metadata.name)) return null;
-  const cs = pod.status?.containerStatuses?.[0];
+  const cs = (pod.status?.containerStatuses ?? []).find((c) => c?.name === 'agent-worker');
   const t = cs?.state?.terminated ?? null;
   const last = cs?.lastState?.terminated ?? null;
   const term = (x) => (x ? { exitCode: x.exitCode ?? null, signal: x.signal ?? null, reason: x.reason ?? null, startedAt: x.startedAt ?? null, finishedAt: x.finishedAt ?? null } : null);
@@ -65,69 +68,239 @@ export function summarizePodEvent(event, at) {
   };
 }
 
+// ------------------------------------------------------------ custody files
+
+export const CLAIM_FILE = 'watch-owner.json';
+export const STATE_FILE = 'watch-state.json';
+export const WATCH_STATES = Object.freeze(['running', 'invalid', 'closed-after-finalize']);
+export const META_STATES = Object.freeze(['pending', 'complete', 'invalid']);
+export const metaFile = (uid) => `logs-${uid}.meta.json`;
+export const logFile = (uid) => `logs-${uid}.log`;
+const CONTAINER = 'agent-worker';
+const sha256Of = (bytes) => createHash('sha256').update(bytes).digest('hex');
+const isRec = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Atomic private JSON write (temp file + fsync + rename). Throws on any failure. */
+export function writePrivateJson(fsx, file, value) {
+  const tmp = `${file}.${process.pid}.tmp`;
+  const fd = fsx.openSync(tmp, 'w', 0o600);
+  try { fsx.writeSync(fd, `${JSON.stringify(value)}\n`); fsx.fsyncSync(fd); } finally { fsx.closeSync(fd); }
+  fsx.chmodSync(tmp, 0o600);
+  fsx.renameSync(tmp, file);
+}
+
+/**
+ * Strict read of the custody claim and state. Never throws: returns {claim,state,problem}. Missing, malformed or
+ * mismatched files are a `problem`; the caller must not treat them as a running watcher.
+ */
+export function readWatcherCustody(fsx, runDir, { runId, instance }) {
+  const parse = (name) => {
+    const file = join(runDir, name);
+    if (!fsx.existsSync(file)) return { absent: true };
+    try { const v = JSON.parse(fsx.readFileSync(file, 'utf8')); return isRec(v) ? { value: v } : { bad: true }; } catch { return { bad: true }; }
+  };
+  const c = parse(CLAIM_FILE);
+  const s = parse(STATE_FILE);
+  if (c.absent && s.absent) return { claim: null, state: null, problem: null, legacy: true };
+  if (c.absent || c.bad) return { claim: null, state: null, problem: 'watcher-claim-invalid', legacy: false };
+  const k = c.value;
+  if (!(Object.keys(k).length === 5 && k.format === 1 && k.runId === runId && k.instance === instance && Number.isInteger(k.pid) && k.pid > 0 && typeof k.processStartTicks === 'string' && /^(0|[1-9][0-9]*)$/.test(k.processStartTicks))) {
+    return { claim: null, state: null, problem: 'watcher-claim-invalid', legacy: false };
+  }
+  if (s.absent || s.bad) return { claim: k, state: null, problem: 'watcher-state-invalid', legacy: false };
+  const st = s.value;
+  if (!(Object.keys(st).length === 4 && st.format === 1 && st.runId === runId && st.instance === instance && WATCH_STATES.includes(st.state))) {
+    return { claim: k, state: null, problem: 'watcher-state-invalid', legacy: false };
+  }
+  return { claim: k, state: st.state, problem: null, legacy: false };
+}
+
 /**
  * @param {{ instance: string, runId: string }} args
- * @param {{ repoRoot?: string, spawn?: Function, fs?: object, now?: () => string, onRecord?: (r: object) => void, signal?: AbortSignal }} [deps]
- * @returns {Promise<{ records: number, followers: number, exit: number | null }>}
+ * @param {{ repoRoot?: string, spawn?: Function, fs?: object, now?: () => string, onRecord?: (r: object) => void, signal?: AbortSignal,
+ *   readPod?: (name: string, ctx: { namespace: string }) => Promise<object | null>, processIdentity?: () => ({ pid: number, processStartTicks: string | null }),
+ *   finalized?: () => boolean, maxLogBytes?: number }} [deps]
+ * @returns {Promise<{ records: number, followers: number, exit: number | null, state: string }>}
  */
 export async function runWatcher(args, deps = {}) {
   const repoRoot = resolve(deps.repoRoot ?? join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..'));
   const fsx = deps.fs ?? nodeFs;
   const spawn = deps.spawn ?? nodeSpawn;
   const now = deps.now ?? (() => new Date().toISOString());
+  const maxLog = deps.maxLogBytes ?? MAX_LOG_BYTES;
   const runDir = join(repoRoot, '.offscreen', 'qualification', args.runId);
-  if (!fsx.existsSync(join(runDir, 'journal.jsonl'))) throw new WatchError('journal-missing');
+  const journalPath = join(runDir, 'journal.jsonl');
+  if (!fsx.existsSync(journalPath)) throw new WatchError('journal-missing');
+  const journal = readRunJournal(journalPath, fsx);
+  const first = journal.records[0];
+  if (!journal.ok) throw new WatchError('journal-invalid');
+  if (!first || first.type !== 'stage-begin' || first.stage !== 'initial' || first.runId !== args.runId) throw new WatchError('control-record-mismatch');
+  // No prior evidence of any kind may exist; there is no resume or reinitialization.
+  if (fsx.readdirSync(runDir).some((n) => n === CLAIM_FILE || n === STATE_FILE || n === 'watch.jsonl' || /^logs-.*\.(log|meta\.json)$/.test(n))) throw new WatchError('prior-watch-evidence');
+  const identity = (deps.processIdentity ?? (() => ({ pid: process.pid, processStartTicks: readProcessStartTicks(process.pid) })))();
+  if (!identity || !Number.isInteger(identity.pid) || typeof identity.processStartTicks !== 'string') throw new WatchError('process-identity-unavailable');
+  // The exclusive create is decisive: the loser has opened, appended and spawned nothing.
+  let fd;
+  try { fd = fsx.openSync(join(runDir, CLAIM_FILE), 'wx', 0o600); } catch { throw new WatchError('claim-exists'); }
+  try {
+    fsx.writeSync(fd, `${JSON.stringify({ format: 1, runId: args.runId, instance: args.instance, pid: identity.pid, processStartTicks: identity.processStartTicks })}\n`);
+    fsx.fsyncSync(fd);
+  } finally { fsx.closeSync(fd); }
+  const stateRec = (state) => ({ format: 1, runId: args.runId, instance: args.instance, state });
+  let state = 'running';
+  const setState = (next) => { try { writePrivateJson(fsx, join(runDir, STATE_FILE), stateRec(next)); return true; } catch { return false; } };
+  if (!setState('running')) { throw new WatchError('state-write-failed'); }
+
   const namespace = `offscreen-${args.instance}`;
   const env = { PATH: process.env.PATH, HOME: process.env.HOME, KUBECONFIG: process.env.KUBECONFIG };
   const watchFile = join(runDir, 'watch.jsonl');
-  const append = (file, text) => { fsx.appendFileSync(file, text, { mode: 0o600 }); fsx.chmodSync(file, 0o600); };
-  const followers = new Map();
+  const readPod = deps.readPod ?? (async (name) => {
+    const r = spawnSync('kubectl', ['--context', CONTEXT, '-n', namespace, 'get', 'pod', name, '-o', 'json', '--request-timeout=10s'], { encoding: 'utf8', timeout: 15_000, maxBuffer: 1024 * 1024, shell: false, env });
+    if (r.status !== 0) return null;
+    try { return JSON.parse(r.stdout); } catch { return null; }
+  });
+  const followers = new Map(); // uid -> follower record
+  const nameToUid = new Map();
   let records = 0;
-  let buffer = '';
+  let buffer = Buffer.alloc(0);
+  let chain = Promise.resolve();
+  let stopped = false;
+  const lastRows = new Map(); // uid -> last summarized rows
 
-  const follow = (uid, name) => {
+  const invalidateCampaign = () => {
+    if (state === 'invalid') return;
+    state = 'invalid';
+    setState('invalid'); // sticky in memory even if this write fails; no later row resets it
+    for (const f of followers.values()) invalidateFollower(f);
+  };
+  const writeMeta = (f, st) => {
+    const bytes = f.size;
+    writePrivateJson(fsx, join(runDir, metaFile(f.uid)), { format: 1, uid: f.uid, name: f.name, node: f.node, containerId: f.containerId, restartCount: f.restartCount, bytes, sha256: f.hash.copy().digest('hex'), state: st });
+  };
+  function invalidateFollower(f) {
+    if (f.meta === 'complete') return;
+    f.invalid = true;
+    if (f.child && !f.closed) { try { f.child.kill('SIGTERM'); } catch { /* gone */ } }
+    if (f.meta !== 'invalid') { f.meta = 'invalid'; try { writeMeta(f, 'invalid'); } catch { /* campaign state carries the failure */ } }
+  }
+  const sameId = (f, r) => (r.name === f.name) && (r.node === null || r.node === undefined || r.node === f.node) && r.containerId === f.containerId && r.restartCount === f.restartCount;
+  const tryComplete = (f) => {
+    if (f.meta !== 'pending' || f.invalid || state !== 'running' || !f.logClosed || !f.terminal) return;
+    let text;
+    try { text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(Buffer.concat(f.chunks)); } catch { invalidateFollower(f); return; }
+    const gens = new Set();
+    for (const line of text.split('\n')) {
+      if (!line.startsWith('{')) continue;
+      try { const o = JSON.parse(line); if (isRec(o) && o.event === 'startup') gens.add(o.generation); } catch { /* not a diagnostic line */ }
+    }
+    if (gens.size !== 1 || typeof [...gens][0] !== 'string' || [...gens][0] === '') { invalidateFollower(f); return; }
+    try { writeMeta(f, 'complete'); f.meta = 'complete'; } catch { invalidateFollower(f); invalidateCampaign(); }
+  };
+
+  const follow = async (rec) => {
+    const uid = rec.uid;
     if (followers.has(uid)) return;
-    const file = join(runDir, `logs-${uid}.log`);
-    let size = 0;
-    const child = spawn('kubectl', ['--context', CONTEXT, '-n', namespace, 'logs', '-f', name, '-c', 'agent-worker'], { stdio: ['ignore', 'pipe', 'ignore'], shell: false, env });
-    followers.set(uid, child);
+    if (nameToUid.has(rec.name) && nameToUid.get(rec.name) !== uid && followers.get(nameToUid.get(rec.name)).meta === 'pending') { invalidateCampaign(); return; }
+    let pod = null;
+    try { pod = await readPod(rec.name, { namespace }); } catch { pod = null; }
+    if (!pod) return; // unestablished: nothing recorded, a later Running row may retry
+    const cs = (pod.status?.containerStatuses ?? []).find((c) => c?.name === CONTAINER);
+    const containerId = String(cs?.containerID ?? '').replace(/^[a-z]+:\/\//, '');
+    const exact = pod.metadata?.uid === uid && pod.metadata?.name === rec.name && !pod.metadata?.deletionTimestamp && pod.spec?.nodeName === rec.node &&
+      cs?.state?.running !== undefined && containerId !== '' && containerId === rec.containerId && cs.restartCount === rec.restartCount;
+    if (!exact) { if (pod.metadata?.uid === uid) invalidateCampaign(); return; }
+    if (state !== 'running' || stopped) return;
+    const f = { uid, name: rec.name, node: rec.node, containerId, restartCount: rec.restartCount, size: 0, hash: createHash('sha256'), chunks: [], meta: 'pending', invalid: false, logClosed: false, terminal: false, closed: false, child: null };
+    followers.set(uid, f);
+    nameToUid.set(rec.name, uid);
+    const file = join(runDir, logFile(uid));
+    try { writeMeta(f, 'pending'); const lfd = fsx.openSync(file, 'wx', 0o600); fsx.closeSync(lfd); } catch { invalidateFollower(f); invalidateCampaign(); return; }
+    const child = spawn('kubectl', ['--context', CONTEXT, '-n', namespace, 'logs', '-f', rec.name, '-c', CONTAINER, '--tail=-1'], { stdio: ['ignore', 'pipe', 'ignore'], shell: false, env });
+    f.child = child;
     child.stdout?.on('data', (d) => {
-      if (size + d.length > MAX_LOG_BYTES) return; // bounded; truncation is visible as a missing stopped event
-      size += d.length;
-      append(file, d.toString('utf8'));
+      if (f.invalid || f.meta === 'complete') return;
+      const buf = Buffer.isBuffer(d) ? d : Buffer.from(d);
+      if (f.size + buf.length > maxLog) { invalidateFollower(f); invalidateCampaign(); return; }
+      try { fsx.appendFileSync(file, buf, { mode: 0o600 }); fsx.chmodSync(file, 0o600); } catch { invalidateFollower(f); invalidateCampaign(); return; }
+      f.size += buf.length; f.hash.update(buf); f.chunks.push(buf);
     });
-    child.on?.('error', () => undefined);
+    child.on?.('error', () => { f.closed = true; invalidateFollower(f); invalidateCampaign(); });
+    child.on?.('close', (code, signal) => {
+      f.closed = true;
+      if (f.invalid) return;
+      if (code !== 0 || (signal !== null && signal !== undefined)) { invalidateFollower(f); invalidateCampaign(); return; }
+      f.logClosed = true;
+      tryComplete(f);
+    });
+  };
+
+  const handleRow = (rec) => {
+    try { fsx.appendFileSync(watchFile, `${JSON.stringify(rec)}\n`, { mode: 0o600 }); fsx.chmodSync(watchFile, 0o600); } catch { invalidateCampaign(); return null; }
+    records += 1;
+    deps.onRecord?.(rec);
+    const f = followers.get(rec.uid);
+    if (f && !sameId(f, rec) && !(rec.containerId === null && rec.restartCount === null)) { invalidateFollower(f); invalidateCampaign(); return null; }
+    if (f) {
+      if (rec.terminated && sameId(f, rec)) { f.terminal = true; tryComplete(f); }
+      return null;
+    }
+    if (rec.phase === 'Running' && !rec.deletionTimestamp && rec.running && rec.containerId && Number.isInteger(rec.restartCount) && rec.node) return rec;
+    return null;
   };
 
   return new Promise((done) => {
-    const child = spawn('kubectl', ['--context', CONTEXT, 'get', '--raw',
+    const watch = spawn('kubectl', ['--context', CONTEXT, 'get', '--raw',
       `/api/v1/namespaces/${namespace}/pods?watch=1&labelSelector=app%3Dagent-worker&timeoutSeconds=${WATCH_SECONDS}`],
     { stdio: ['ignore', 'pipe', 'ignore'], shell: false, env });
+    let aborted = false;
     const finish = (exit) => {
-      for (const f of followers.values()) { try { f.kill('SIGTERM'); } catch { /* gone */ } }
-      done({ records, followers: followers.size, exit });
+      if (stopped) return;
+      stopped = true;
+      chain = chain.then(async () => {
+        const fin = (deps.finalized ?? (() => {
+          try {
+            const r = readRunJournal(journalPath, fsx).records;
+            const last = r[r.length - 1];
+            return last?.type === 'stage-end' && last.stage === 'finalize' && last.halt === false && fsx.existsSync(join(runDir, 'receipt.json'));
+          } catch { return false; }
+        }))();
+        const normal = fin === true && state === 'running';
+        for (const f of followers.values()) {
+          if (f.child && !f.closed) { try { f.child.kill('SIGTERM'); } catch { /* gone */ } }
+          if (f.meta === 'pending' && (!f.logClosed || !normal)) invalidateFollowerForce(f);
+        }
+        if (normal) { if (!setState('closed-after-finalize')) state = 'invalid'; else state = 'closed-after-finalize'; } else invalidateCampaign();
+        done({ records, followers: followers.size, exit, state });
+      });
     };
-    child.stdout?.on('data', (d) => {
-      buffer += d.toString('utf8');
-      if (buffer.length > MAX_LINE_BYTES * 4 && !buffer.includes('\n')) { buffer = ''; return; }
+    function invalidateFollowerForce(f) { f.invalid = true; f.meta = 'invalid'; try { writeMeta(f, 'invalid'); } catch { /* sticky campaign state */ } }
+    const decoder = new TextDecoder('utf-8', { fatal: true });
+    watch.stdout?.on('data', (d) => {
+      if (stopped) return;
+      buffer = Buffer.concat([buffer, Buffer.isBuffer(d) ? d : Buffer.from(d)]);
+      const lines = [];
       let nl;
-      while ((nl = buffer.indexOf('\n')) >= 0) {
-        const line = buffer.slice(0, nl);
-        buffer = buffer.slice(nl + 1);
-        if (line.length === 0 || line.length > MAX_LINE_BYTES) continue;
+      while ((nl = buffer.indexOf(0x0a)) >= 0) { lines.push(buffer.subarray(0, nl)); buffer = buffer.subarray(nl + 1); }
+      if (buffer.length > MAX_LINE_BYTES) { buffer = Buffer.alloc(0); invalidateCampaign(); return; }
+      const todo = [];
+      for (const raw of lines) {
+        if (state !== 'running') break;
+        if (raw.length === 0) continue;
+        if (raw.length > MAX_LINE_BYTES) { invalidateCampaign(); break; }
         let parsed;
-        try { parsed = JSON.parse(line); } catch { continue; }
+        try { parsed = JSON.parse(decoder.decode(raw)); } catch { invalidateCampaign(); break; }
+        if (!isRec(parsed) || parsed.type === 'ERROR') { invalidateCampaign(); break; }
         const rec = summarizePodEvent(parsed, now());
-        if (!rec) continue;
-        append(watchFile, `${JSON.stringify(rec)}\n`);
-        records += 1;
-        deps.onRecord?.(rec);
-        if (rec.phase === 'Running' && !rec.deletionTimestamp) follow(rec.uid, rec.name);
+        if (!rec) continue; // well-formed, irrelevant event
+        const start = handleRow(rec);
+        if (start) todo.push(start);
       }
+      if (todo.length > 0) chain = chain.then(async () => { for (const r of todo) { if (state === 'running' && !stopped) await follow(r); } });
     });
-    child.on?.('error', () => finish(null));
-    child.on?.('close', (code) => finish(code));
-    deps.signal?.addEventListener?.('abort', () => { try { child.kill('SIGTERM'); } catch { /* gone */ } });
+    watch.on?.('error', () => finish(null));
+    watch.on?.('close', (code) => finish(code));
+    deps.signal?.addEventListener?.('abort', () => { aborted = true; try { watch.kill('SIGTERM'); } catch { /* gone */ } });
+    void aborted;
   });
 }
 
