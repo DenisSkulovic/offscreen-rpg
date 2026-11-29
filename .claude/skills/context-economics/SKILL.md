@@ -1,6 +1,6 @@
 ---
 name: context-economics
-description: Use when diagnosing or improving the Offscreen RPG software coding-agent context consumption and handoff costs.
+description: Analyze expensive Claude Code, Cursor or ChatGPT coding-agent sessions, redundant file loading, skill collisions, context compaction and paid role handoffs. Excludes in-game model token costs.
 ---
 
 Read and follow [the canonical context-economics procedure](../../../.agents/skills/context-economics/SKILL.md). Do not duplicate its instructions here.

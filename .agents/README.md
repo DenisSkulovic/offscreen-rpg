@@ -4,7 +4,7 @@
 
 **Whole lifecycle in one place:** [How we work](../WORKFLOW.md) gives role-oriented decision diagrams and routes for Undertakings, Designs, docs-first Changes, bounded implementation tasks, branches, review and cleanup. This is the recommended reading bridge between root AGENTS and the specific reference/skill needed for a task.
 
-**New engineer / portfolio evaluator?** Start with the [Engineering System Tour](../ENGINEERING.md) for the *why*, then this index for the *where*, and [HARNESS.md](HARNESS.md) for the binding operating model. For an ordinary scoped task, skip the public tour and load only what the task needs.
+**New engineer / portfolio evaluator?** Start with the [Engineering System Tour](../ENGINEERING.md) for the *why*, then this index for the *where*, and [HARNESS.md](HARNESS.md) for the loading and discovery model. For an ordinary scoped task, skip the public tour and load only what the task needs.
 
 Root [`AGENTS.md`](../AGENTS.md) is the short default instruction. Start from [STATUS.md](../STATUS.md) and the single selected item in [work/QUEUE.md](../work/QUEUE.md): a Change, a standalone Task or none. See [work taxonomy](../work/WORK-TAXONOMY.md). [Layer-zero harness](HARNESS.md) and [context economics](references/context-economics.md) own coding-agent setup, not the in-game Storyteller.
 
@@ -37,7 +37,7 @@ Permanent product and technical truth lives under [docs/product](../docs/product
 ## Conditional rules
 
 - [`git-commits`](rules/git-commits.md) — mandatory format and verifiable rationale/evidence for all new commits.
-- [`working-agreement`](rules/working-agreement.md), [`documentation`](rules/documentation.md), [`domain-design`](rules/domain-design.md), [`storyteller`](rules/storyteller.md), [`verification`](rules/verification.md), [`spending`](rules/spending.md).
+- [Work authority](rules/work-authority.md), [review policy](rules/review-policy.md), [Git lifecycle](rules/git-lifecycle.md), [documentation](rules/documentation.md), [domain design](rules/domain-design.md), [Storyteller](rules/storyteller.md), [verification](rules/verification.md), [spending](rules/spending.md).
 
 ## Skills
 

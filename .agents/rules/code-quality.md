@@ -1,6 +1,6 @@
 # Code craftsmanship | reviewable, strongly typed and safe implementation
 
-**Applies whenever executable code, public types, schemas, services, queries or tests are created or materially edited.** This is the canonical code-quality rule for planners, implementation coordinators and implementation workers. [AGENTS.md](../../AGENTS.md) is the short entry; [working agreement](working-agreement.md) and [verification](verification.md) retain product/safety authority. A prettier diff, passing compiler, or green tests alone are **not** a readability or security review.
+**Applies whenever executable code, public types, schemas, services, queries or tests are created or materially edited.** This is the canonical code-quality rule for planners, implementation coordinators and implementation workers. [AGENTS.md](../../AGENTS.md) is the short entry; [documentation](documentation.md), [work authority](work-authority.md) and [verification](verification.md) retain their respective product, permission and proof boundaries. A prettier diff, passing compiler, or green tests alone are **not** a readability or security review.
 
 > **Standard:** A competent teammate should be able to locate an operation, follow its state transitions, understand its invariants, find the failure/authorization path, and change it without reconstructing the model's private reasoning.
 
@@ -105,3 +105,7 @@ Run the affected package's typecheck and focused normal and negative tests at th
 ## Recurring architecture-health review
 
 During heavy development review hotspots roughly every two weeks and before Undertaking integration. Compare against the actual integration baseline at a qualification boundary or a join to main, not after every construction Change. Use `pnpm repo:code-health` and `pnpm repo:module-graph` with the documented semantics in [repository structure](../../REPOSITORY-STRUCTURE.md). Inspect runtime and type-only imports, actual reverse consumers, public exports, composition roots, validators and transaction boundaries; green manifest graphs do not establish internal modularity. Investigate semantic responsibility rather than moving files to satisfy thresholds. Keep developer fixtures out of production authority; explicit outer composition gates default deny. Preserve authorization, expected-root/revision, transaction/outbox, idempotency, provider uncertain-delivery, funding and settlement fences when moving code. Remove compatibility exports only after actual consumers and focused build/negative proof are reconciled. Record confirmed findings with source SHA, owner, proof and disposition in an individually scoped Design or Change; no automatic refactor queue. Historical research: [architecture-health findings](../../research/agent-practice/CODE-ARCHITECTURE-HEALTH-2026-11.md).
+
+## Source-health diagnostics
+
+`pnpm repo:code-health` measures source health; compare reference with `--base`, newly crossed severe bands with `--strict-new`. Numeric hot spots trigger review, not automatic refactor. Code readability and validation remain required for generated code; typechecking does not establish authorization correctness.
