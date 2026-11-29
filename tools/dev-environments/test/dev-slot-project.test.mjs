@@ -874,3 +874,42 @@ test('decodeSecretStringData maps base64 secret data', () => {
   });
   assert.equal(decoded.uri, 'postgresql://x');
 });
+
+test('namespace UID is captured only on the explicit optional-role option', () => {
+  const NS_UID = '0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8';
+  const run = (options = {}, uidOverride = NS_UID) => {
+    const { kubectl, namespace, readObject } = stubKubectl('dev-2');
+    const wrapped = (spec) =>
+      spec.resource === 'namespace'
+        ? {
+            state: 'present',
+            object: {
+              metadata: {
+                name: namespace,
+                ...(uidOverride ? { uid: uidOverride } : {}),
+                labels: { 'offscreen.dev/slot': 'dev-2' },
+              },
+            },
+          }
+        : readObject(spec);
+    return projectDevSlot({
+      record: {
+        slotId: 'dev-2',
+        worktreePath: '/tmp/wt-2',
+        cluster: PROFILE.clusterName,
+        namespace,
+        ports: { game: 13104, control: 13105, tilt: 13106, spare: 13107 },
+        processIdentity: null,
+        resourceUids: {},
+        lease: null,
+      },
+      oauth,
+      schemaProof: schemaProof('dev-2', 25),
+      deps: { kubectl, readObject: wrapped, randomBytes: () => Buffer.alloc(24, 1) },
+      ...options,
+    });
+  };
+  assert.equal('namespaceUid' in run(), false);
+  assert.equal(run({ captureNamespaceUid: true }).namespaceUid, NS_UID);
+  assert.throws(() => run({ captureNamespaceUid: true }, null), /uid is not observable/);
+});

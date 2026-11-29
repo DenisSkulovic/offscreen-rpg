@@ -99,3 +99,22 @@ Registry migration must preserve existing dev-1/dev-2 assignments, UIDs, ports, 
 **Startup binding (T05-FU03).** An explicit `dev-N` selection uses that registry record for SQL, migration, S3, Temporal, projection, images and Tilt. It does not allocate a second id. Each environment has its own Tilt process, session file, namespace and ports. Two environments may watch one checkout. Application compilation stays in that environment's Pods. A host database build or a dev-slot release-image fallback refuses when another environment session for the same checkout has a live PID and matching start ticks. Until v2 sessions exist, the checkout's own `.offscreen/dev-session.json` is the same kind of consumer: a verified live legacy PID refuses the write, a dead legacy PID does not, and an unreadable legacy file refuses before the write. One consumer, or a dead session, keeps the existing host command. Release builds that do not set `OFFSCREEN_DEV_SLOT` are unchanged.
 
 **Park on release (selected for T05-FU02).** When an implementation coordinator finishes a Change and no other verified consumer holds the environment, its normal release is park, not destroy. Park means: the owned Tilt and port-forward processes are stopped, the six application Deployments are scaled to zero, and the active reservation is cleared only after those desired replicas read back as zero. The `dev-N` identity, namespace, secrets, ports, SQL/S3/Temporal tenants and image artifacts remain. Leave the environment running when the owner asked it to stay up or another authorized consumer has taken the lease. Do not park `dev-1` through `dev-4` from Headlamp idle appearance; confirm ownership and whether a current proof still needs them. A stale PID, foreign lease, mismatched namespace or second active consumer refuses without scaling. Repeated park of an already verified parked environment is a no-op. Tenant deletion is a separate explicit operation and is outside this release.
+
+## Optional agent-worker operator commands (source only; not live-available)
+
+**Status: source-gated by WR-E1-05. No claim of live availability exists until WR-E1-06 proves the runtime. These commands have not been run against a live slot; do not assume they work.**
+
+Owner-operated, one slot at a time, against an owned `dev-N` whose optional agent-worker record is `active` and Ready:
+
+```
+node tools/dev-environments/src/cli/dev-tilt.mjs agent-submit    --instance dev-N UUID   < mission.txt
+node tools/dev-environments/src/cli/dev-tilt.mjs agent-reconcile --instance dev-N UUID   < mission.txt
+node tools/dev-environments/src/cli/dev-tilt.mjs agent-get       --instance dev-N UUID RUN_UUID
+```
+
+- UUID is a caller-chosen lowercase v4 mission id. Text goes on stdin only (at most 16 KiB and 4096 code units, never on argv); `get` takes no stdin.
+- The command takes the slot operation lock, rereads the registry record, session, lease and live Deployment/Pods, refuses pending, unready, stale or incompatible state, picks the lexicographically first verified current pod, and runs one bounded (50 s) `kubectl exec -i` with the fixed context/namespace/container and no TTY or shell. Pod identity is checked before and after; a lost or replaced pod, lost exec or unknown output is **uncertainty**: reconcile the original UUID. There is no retry, cancel or new UUID.
+- The lock is held until the child has closed, identity is re-observed and the receipt written, so park or reconfiguration of that slot refuses meanwhile. Other slots are unaffected.
+- Output is one JSON classification line; exit 0 only for a verified completed/denied result. Private receipts (UUIDs, payload SHA-256 and size, pod identity, never payload text) are kept mode 0600 under the session root `agent-worker-receipts/`, bounded at 1000 entries.
+
+**Zero-replica, reconfigure and fallback.** A parked optional worker stays at zero replicas and is not Ready-gated. Changing 1 to 2 replicas or the memory profile is park then re-admit with the same immutable image (`--agent-worker-replicas 2`, `--agent-worker-memory fallback` only after an owner-admitted measured need); there is no direct scale. A changed artifact on an admitted queue is refused in E1. Default `pnpm dev` keeps the original six roles.

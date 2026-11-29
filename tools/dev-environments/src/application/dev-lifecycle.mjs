@@ -31,12 +31,21 @@ import {
   environmentSessionRoot,
   isAllocatorRefusal as isSelectionRefusal,
   readEnvironmentSession,
+  desiredLeftoverRoles,
   parkSelectedEnvironment,
   withSlotEnvironmentOperationLock,
   writeEnvironmentSession,
 } from '../domain/dev-environment-session.mjs';
 import { writeDevSessionJsonAtomically } from '../domain/dev-session-json.mjs';
 import { reconcileOwnedDevSlot } from '../application/dev-slot-startup.mjs';
+import { createLiveAgentDeps } from '../application/dev-agent-startup.mjs';
+import { buildAgentParkInputs } from '../application/dev-agent-park.mjs';
+import {
+  activateAgentRecord,
+  buildAgentTiltEnv,
+  evaluateAgentReadiness,
+  prepareAgentHandoff,
+} from '../application/dev-agent-observation.mjs';
 import {
   fingerprintDevImageContext,
   UNION_ROLE_FILTER,
@@ -331,6 +340,10 @@ function waitOwnedProcessExitPoll() {
  *   readStartTicks?: (pid: number) => string | null,
  *   scaleRole?: (namespace: string, role: string) => void,
  *   readDesiredReplicas?: (namespace: string) => Record<string, number>,
+ *   slotLock?: { isHeld: () => boolean } | null,
+ *   readAgentWorkerRecord?: (registryRoot: string, slotId: string) => object | null,
+ *   agentPark?: Record<string, any>,
+ *   agentParkTimeoutMs?: number,
  *   ownedProcessPoll?: () => void,
  *   log?: (line: string) => void,
  *   workloadsTouched?: boolean,
@@ -357,6 +370,14 @@ export function rollbackFailedOwnedStartup(input) {
   const signal =
     input.signal ?? ((childPid, sig) => process.kill(childPid, sig));
   const workloadsTouched = input.workloadsTouched !== false;
+  // The selected current durable record, never the stale session or a flag.
+  const agentInputs = buildAgentParkInputs({
+    registryRoot: input.registryRoot,
+    owner: input.owner,
+    slotLock: input.slotLock,
+    deps: input,
+  });
+  const agentRecord = agentInputs.agentWorkerRecord;
   if (!environmentSession) {
     try {
       for (const child of input.ephemeralChildren ?? []) {
@@ -373,6 +394,14 @@ export function rollbackFailedOwnedStartup(input) {
         pidAlive: input.pidAlive,
         readStartTicks: input.readStartTicks,
       });
+      if (agentInputs.agentWorkerReadError) {
+        throw new Error(agentInputs.agentWorkerReadError);
+      }
+      // Without a session an active or pending optional role is never parked
+      // or released; only a retained parked record may proceed (verified).
+      if (agentRecord && agentRecord.phase !== 'parked') {
+        throw new Error('agent_worker_missing_session');
+      }
       if (!workloadsTouched) {
         log(`startup-aborted: ${input.reason}; ${namespace}`);
         return {
@@ -401,7 +430,7 @@ export function rollbackFailedOwnedStartup(input) {
     const desired = (
       input.readDesiredReplicas ?? ((ns) => readDevSlotDesiredReplicas(ns))
     )(namespace);
-    const leftover = SLOT_WORKLOADS.filter((role) => desired?.[role] !== 0);
+    const leftover = desiredLeftoverRoles(desired, agentRecord);
     if (leftover.length > 0) {
       log(
         `rollback-incomplete: ${input.reason}; replicas still desired; ${JSON.stringify({ ...ownedResources, leftover })}`,
@@ -412,6 +441,16 @@ export function rollbackFailedOwnedStartup(input) {
         parked: false,
         ownedResources: { ...ownedResources, leftover },
       };
+    }
+    if (agentRecord) {
+      // Retained parked role: same zero and quiescence evidence, no write.
+      const verified = agentInputs.parkAgentWorker(agentRecord);
+      if (verified?.ok !== true) {
+        log(
+          `rollback-incomplete: ${input.reason}; ${verified?.reason ?? 'agent_worker_park_failed'}; ${JSON.stringify(ownedResources)}`,
+        );
+        return { ok: false, id: 'rollback-incomplete', parked: false, reason: verified?.reason, ownedResources };
+      }
     }
     log(`startup-parked: ${input.reason}; ${namespace}`);
     return { ok: true, id: 'startup-parked', parked: true, ownedResources };
@@ -433,6 +472,7 @@ export function rollbackFailedOwnedStartup(input) {
         ((ns, role) => scaleDevSlotWorkloads(ns, spawnSync, [role])),
       readDesiredReplicas:
         input.readDesiredReplicas ?? ((ns) => readDevSlotDesiredReplicas(ns)),
+      ...agentInputs,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -461,7 +501,7 @@ export function rollbackFailedOwnedStartup(input) {
   const desired = (
     input.readDesiredReplicas ?? ((ns) => readDevSlotDesiredReplicas(ns))
   )(namespace);
-  const leftover = SLOT_WORKLOADS.filter((role) => desired?.[role] !== 0);
+  const leftover = desiredLeftoverRoles(desired, agentRecord);
   if (leftover.length > 0) {
     log(
       `rollback-incomplete: ${input.reason}; replicas still desired; ${JSON.stringify({ ...ownedResources, leftover })}`,
@@ -505,6 +545,31 @@ export function readDevSlotDesiredReplicas(namespace, spawnFn = spawnSync) {
     }
     desired[role] = Number(String(result.stdout).trim());
   }
+  // Inventory of the optional role: reported only when the resource exists, so
+  // an unexpected seventh resource is visible and a missing known one is not.
+  const optional = spawnFn(
+    'kubectl',
+    [
+      '--context',
+      'kind-offscreen-dev',
+      '-n',
+      namespace,
+      'get',
+      'deploy',
+      'agent-worker',
+      '--ignore-not-found',
+      '-o',
+      'jsonpath={.spec.replicas}',
+    ],
+    { encoding: 'utf8' },
+  );
+  if (optional.status !== 0) {
+    throw new Error(
+      optional.stderr || `replica read failed for ${namespace}/agent-worker`,
+    );
+  }
+  const optionalText = String(optional.stdout).trim();
+  if (optionalText !== '') desired['agent-worker'] = Number(optionalText);
   return desired;
 }
 
@@ -897,8 +962,15 @@ function ensureSerializedSlotOwnedCleanup(slotId, run) {
  *   deps?: RunDevTiltLaunchDeps,
  * }} input
  */
-function runOwnedEnvironmentParkOperation(input) {
+function runOwnedEnvironmentParkOperation(input, slotLockHandle = null) {
   const deps = input.deps ?? {};
+  const slotLock = slotLockHandle ?? input.slotLock ?? null;
+  const agentInputs = buildAgentParkInputs({
+    registryRoot: input.registryRoot,
+    owner: input.owner,
+    slotLock,
+    deps,
+  });
   const readStart =
     deps.readStartTicks ?? ((pid) => readProcessStartTicks(pid));
   const sessionRoot = environmentSessionRoot(input.registryRoot);
@@ -928,6 +1000,7 @@ function runOwnedEnvironmentParkOperation(input) {
       readDesiredReplicas:
         deps.readDesiredReplicas ?? ((ns) => readDevSlotDesiredReplicas(ns)),
       portOccupied: deps.portOccupied,
+      ...agentInputs,
     });
     const log = deps.log ?? ((line) => console.error(line));
     if (!park?.ok || park.released !== true) {
@@ -950,7 +1023,10 @@ function runOwnedEnvironmentParkOperation(input) {
     const desired = (
       deps.readDesiredReplicas ?? ((ns) => readDevSlotDesiredReplicas(ns))
     )(input.owner.namespace);
-    const leftover = SLOT_WORKLOADS.filter((role) => desired?.[role] !== 0);
+    const leftover = desiredLeftoverRoles(
+      desired,
+      agentInputs.agentWorkerRecord,
+    );
     if (leftover.length > 0) {
       log(
         `rollback-incomplete: ${input.reason}; replicas still desired; ${JSON.stringify({ leftover })}`,
@@ -977,6 +1053,10 @@ function runOwnedEnvironmentParkOperation(input) {
     scaleRole: deps.scaleRole,
     readDesiredReplicas: deps.readDesiredReplicas,
     log: deps.log,
+    slotLock,
+    readAgentWorkerRecord: deps.readAgentWorkerRecord,
+    agentPark: deps.agentPark,
+    agentParkTimeoutMs: deps.agentParkTimeoutMs,
   });
 }
 
@@ -989,7 +1069,7 @@ async function settleOwnedEnvironmentPark(input, options = {}) {
     return { ok: true, id: 'startup-aborted', parked: false };
   }
   return ensureSerializedSlotOwnedCleanup(input.owner.slotId, async () => {
-    const runPark = () => runOwnedEnvironmentParkOperation(input);
+    const runPark = (handle) => runOwnedEnvironmentParkOperation(input, handle);
     if (options.launcherHoldsOperationLock === true) {
       return runPark();
     }
@@ -1295,6 +1375,15 @@ async function runScopedDevTiltLaunch(deps) {
         registryRoot,
         owner: ownerRecord,
         launchAdmissionProved: true,
+        ...(deps.agentWorkerSelection !== undefined ||
+        ownerRecord.agentWorker !== undefined
+          ? {
+              slotLock: slotOperationLock,
+              ...(deps.agentWorkerSelection !== undefined
+                ? { agentWorkerSelection: deps.agentWorkerSelection }
+                : {}),
+            }
+          : {}),
       }),
     );
     workloadsTouched = Boolean(slot?.workloadsTouched);
@@ -1372,7 +1461,7 @@ async function runScopedDevTiltLaunch(deps) {
       );
       return;
     }
-    const tiltEnv = {
+    const baseTiltEnv = {
       ...process.env,
       ...startupTimingChildEnv(),
       OFFSCREEN_DEV_SLOT: ownerRecord.slotId,
@@ -1388,6 +1477,42 @@ async function runScopedDevTiltLaunch(deps) {
       await settleLaunchCleanup(cancelReason ?? 'cancelled', 130);
       return;
     }
+    // Optional agent-worker: custody re-read, capacity and strict namespace
+    // refresh run last, immediately before Tilt. Failure never spawns Tilt and
+    // leaves the activation-pending record for the park/recovery path.
+    let agentHandoff = null;
+    if (slot.agentWorker) {
+      const agentDeps =
+        deps.agentStartup ??
+        (await createLiveAgentDeps({
+          owner: ownerRecord,
+          registryRoot,
+          slotLock: slotOperationLock,
+          worktree,
+        }));
+      const prepared = deps.owner
+        ? await prepareAgentHandoff({
+            agent: agentDeps,
+            result: slot.agentWorker,
+            slotId: ownerRecord.slotId,
+            namespace: ownerRecord.namespace,
+            registryRoot,
+            sessionRoot: environmentSessionRoot(registryRoot),
+            readRecord: deps.readAgentWorkerRecord,
+          })
+        : { ok: false, id: 'agent-worker-v1', detail: 'agent-worker needs an attached v2 slot' };
+      if (!prepared.ok) {
+        console.error(`agent-worker handoff refused: ${prepared.id}: ${prepared.detail}`);
+        await settleLaunchCleanup(`agent-worker handoff refused: ${prepared.id}`, 1);
+        return;
+      }
+      agentHandoff = { ...prepared, agent: agentDeps };
+      if (launchCancelled) {
+        await settleLaunchCleanup(cancelReason ?? 'cancelled', 130);
+        return;
+      }
+    }
+    const tiltEnv = buildAgentTiltEnv(baseTiltEnv, agentHandoff);
     announceDevStartup('▶ ' + ownerRecord.slotId + ' / starting Tilt');
     const child = spawnFn(
       'tilt',
@@ -1426,6 +1551,7 @@ async function runScopedDevTiltLaunch(deps) {
       gamePort,
       tiltPort,
       startedAt: new Date().toISOString(),
+      ...(agentHandoff ? { agentWorker: agentHandoff.session } : {}),
     };
     if (deps.owner) {
       activeSessionRecord = {
@@ -1467,6 +1593,19 @@ async function runScopedDevTiltLaunch(deps) {
               deps.resolveDevImageConfigIds ?? resolveDevImageConfigIds,
           }).readiness,
         ));
+    let agentRecord = agentHandoff?.record ?? null;
+    const readAgent = agentHandoff
+      ? (deps.collectAgentReadiness ??
+        (() =>
+          evaluateAgentReadiness({
+            record: agentRecord,
+            namespace: ownerRecord.namespace,
+            run: runKubectl,
+            session: agentHandoff.session,
+            resolveImageIds:
+              deps.resolveDevImageConfigIds ?? resolveDevImageConfigIds,
+          })))
+      : null;
     announceDevStartup('▶ ' + ownerRecord.slotId + ' / waiting for six workloads');
     const readinessStarted = performance.now();
     /** @type {string | null} */
@@ -1507,17 +1646,28 @@ async function runScopedDevTiltLaunch(deps) {
         gamePort,
         tiltPort,
       });
-      if (assessment.ok) {
+      const agentStatus = readAgent ? await readAgent() : null;
+      if (assessment.ok && (!agentStatus || agentStatus.ok)) {
+        if (agentStatus) {
+          const activated = activateAgentRecord(agentHandoff.agent, agentRecord);
+          if (!activated.ok) {
+            startupFailure = activated.detail;
+            break;
+          }
+          agentRecord = activated.record;
+        }
         startupFailure = null;
         recordPhase('readiness', null, performance.now() - readinessStarted);
         finishStartupTiming('six-roles-ready');
         break;
       }
-      announceDevStartup('… ' + ownerRecord.slotId + ' / waiting: ' + assessment.refusals.map(refusal => refusal.id).join(', '));
+      const waiting = [
+        ...assessment.refusals.map((refusal) => refusal.id),
+        ...(agentStatus && !agentStatus.ok ? [`agent-worker:${agentStatus.state}`] : []),
+      ];
+      announceDevStartup('… ' + ownerRecord.slotId + ' / waiting: ' + waiting.join(', '));
       if (elapsed === startupWindowMs) {
-        const missing = assessment.refusals
-          .map((refusal) => refusal.id)
-          .join(',');
+        const missing = waiting.join(',');
         startupFailure = `startup window elapsed before six workloads were ready (${missing})`;
         break;
       }
@@ -1686,17 +1836,33 @@ export async function runDevEnvironmentStop(selection, deps = {}) {
     const slotId = legacy?.slotId;
     const parkLegacy = () => {
       const stopped = stopDevSession(deps.worktree ?? REPO_ROOT);
+      let unexpectedOptional = false;
       if (
         stopped.signalled &&
         stopped.reason === 'pid_and_start_time' &&
         legacy?.namespace
       ) {
-        scaleDevSlotWorkloads(legacy.namespace);
+        // The legacy path has no optional record: a present optional
+        // Deployment is unexpected and is neither scaled nor released.
+        unexpectedOptional = desiredLeftoverRoles(
+          (deps.readDesiredReplicas ?? readDevSlotDesiredReplicas)(
+            legacy.namespace,
+          ),
+          null,
+        ).includes('agent-worker');
+        if (unexpectedOptional) {
+          (deps.logError ?? console.error)(
+            `Refusing to release ${legacy.namespace}: unexpected_optional_resource`,
+          );
+        } else {
+          (deps.scaleWorkloads ?? scaleDevSlotWorkloads)(legacy.namespace);
+        }
       }
       const quiet =
-        stopped.signalled ||
-        stopped.reason === 'no_session' ||
-        stopped.reason === 'not_running';
+        !unexpectedOptional &&
+        (stopped.signalled ||
+          stopped.reason === 'no_session' ||
+          stopped.reason === 'not_running');
       if (quiet) stopOperation?.finish('success');
       else stopOperation?.fail('failure');
       (deps.exit ?? ((code) => process.exit(code)))(quiet ? 0 : 1);
@@ -1722,24 +1888,36 @@ export async function runDevEnvironmentStop(selection, deps = {}) {
         withSlotEnvironmentOperationLock(
           registryRoot,
           selection.record.slotId,
-          () =>
+          (slotLock) =>
             parkSelectedEnvironment({
+              ...buildAgentParkInputs({
+                registryRoot,
+                owner: selection.record,
+                slotLock,
+                deps,
+              }),
               owner: selection.record,
               sessionRoot,
-              signal: (pid, sig) => process.kill(pid, sig),
+              signal: deps.signal ?? ((pid, sig) => process.kill(pid, sig)),
               processDeps: {
-                pidAlive,
-                readStartTicks: (pid) => readProcessStartTicks(pid),
-                sleep: waitOwnedProcessExitPoll,
+                pidAlive: deps.pidAlive ?? pidAlive,
+                readStartTicks:
+                  deps.readStartTicks ?? ((pid) => readProcessStartTicks(pid)),
+                sleep: deps.ownedProcessPoll ?? waitOwnedProcessExitPoll,
               },
-              scaleRole: (namespace, role) =>
-                scaleDevSlotWorkloads(namespace, spawnSync, [role]),
-              readDesiredReplicas: (namespace) =>
-                readDevSlotDesiredReplicas(namespace),
-              portOccupied: (ports) =>
-                [ports.game, ports.tilt].some((port) =>
-                  probeLoopbackPortOccupiedSync(port),
-                ),
+              scaleRole:
+                deps.scaleRole ??
+                ((namespace, role) =>
+                  scaleDevSlotWorkloads(namespace, spawnSync, [role])),
+              readDesiredReplicas:
+                deps.readDesiredReplicas ??
+                ((namespace) => readDevSlotDesiredReplicas(namespace)),
+              portOccupied:
+                deps.portOccupied ??
+                ((ports) =>
+                  [ports.game, ports.tilt].some((port) =>
+                    probeLoopbackPortOccupiedSync(port),
+                  )),
             }),
         ),
     );

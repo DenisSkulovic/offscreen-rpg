@@ -21,6 +21,13 @@ import {
   selectColdStartDocuments,
   validateOwnedSlotInventory,
 } from '../rendering/dev-slot-app-graph.mjs';
+import {
+  admitAgentWorker,
+  createLiveAgentDeps,
+  observeAgentTemporal,
+  planAgentPath,
+  verifyRetainedParked,
+} from './dev-agent-startup.mjs';
 import { verifySharedCoreReadiness } from './dev-shared-core-readiness.mjs';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -172,6 +179,16 @@ export async function reconcileDevSlot(input, deps) {
     return stopped('cluster', `refusing cluster ${record.cluster}`);
   }
 
+  // Optional agent-worker path is planned before any mutation; absent
+  // selection and record leave the legacy path untouched.
+  const agentPlan = planAgentPath(input.agentWorkerSelection, record);
+  if (agentPlan.mode === 'refused') {
+    return stopped('agent-worker', `${agentPlan.refusal.id}: ${agentPlan.refusal.detail}`);
+  }
+  if (agentPlan.mode !== 'none' && !deps.agentStartup) {
+    return stopped('agent-worker', 'agent-worker startup dependencies are unavailable');
+  }
+
   const health = await deps.probeCluster();
   if (!health?.ok || health.cluster !== DEV_CLUSTER) {
     return stopped(
@@ -249,9 +266,22 @@ export async function reconcileDevSlot(input, deps) {
   const temporalDetail = phaseResult(temporal);
   if (temporalDetail) return stopped('temporal', temporalDetail, retained);
 
+  if (agentPlan.mode !== 'none') {
+    const seen = await observeAgentTemporal(
+      agentPlan,
+      { namespace: temporal?.namespace, id: temporal?.id },
+      deps.agentStartup,
+    );
+    const seenDetail = phaseResult(seen);
+    if (seenDetail) return stopped('agent-worker', seenDetail, retained);
+  }
+
   let projected;
   try {
-    projected = await deps.project(record, migration);
+    projected =
+      agentPlan.mode === 'select'
+        ? await deps.project(record, migration, { captureNamespaceUid: true })
+        : await deps.project(record, migration);
   } catch (error) {
     return stopped(
       'project',
@@ -285,6 +315,25 @@ export async function reconcileDevSlot(input, deps) {
     }
   }
 
+  let agentWorker = null;
+  if (agentPlan.mode !== 'none') {
+    const ctx = {
+      record,
+      projected,
+      temporal: { namespace: temporal.namespace, id: temporal.id },
+    };
+    const outcome =
+      agentPlan.mode === 'select'
+        ? await admitAgentWorker(agentPlan, ctx, deps.agentStartup)
+        : await verifyRetainedParked(agentPlan, ctx, deps.agentStartup);
+    const outcomeDetail = phaseResult(outcome);
+    if (outcomeDetail) {
+      return stopped('agent-worker', outcomeDetail, retained, true);
+    }
+    agentWorker = outcome.agentWorker ?? null;
+    workloadsTouched = workloadsTouched || Boolean(outcome.workloadsTouched);
+  }
+
   const identities = {
     slotId: record.slotId,
     namespace: record.namespace,
@@ -308,6 +357,7 @@ export async function reconcileDevSlot(input, deps) {
     record,
     identities,
     workloadsTouched,
+    ...(agentWorker ? { agentWorker } : {}),
   };
 }
 
@@ -433,10 +483,14 @@ export async function reconcileOwnedDevSlot(input) {
   const { describeTemporalNamespace, createTemporalNamespace } =
     await import('../../../../infra/platform/temporal/namespaces.mjs');
   const temporal = readPlatformProfile('dev');
+  const wantsAgent =
+    input.agentWorkerSelection !== undefined ||
+    input.owner?.agentWorker !== undefined;
 
   return reconcileDevSlot(
     { ...input, owner: input.owner },
     {
+      ...(wantsAgent ? { agentStartup: await createLiveAgentDeps(input) } : {}),
       allocate: allocateDevWorktreeOwner,
       validateOauth: (worktree) => resolveOauthReadiness(worktree),
       verifySharedCore: () =>
@@ -517,8 +571,9 @@ export async function reconcileOwnedDevSlot(input) {
             wait: () => new Promise((resolve) => setTimeout(resolve, 1000)),
           },
         }),
-      project: (owner, migration) =>
+      project: (owner, migration, projectOptions = {}) =>
         projectDevSlot({
+          ...projectOptions,
           record: owner,
           oauthFile: oauthFileFor(input.worktree),
           schemaProof: {
@@ -754,7 +809,19 @@ export async function applyOwnedSlotWorkloads(projected, deps = {}) {
       'owned workload inventory read malformed',
     );
   }
-  const validation = validateOwnedSlotInventory(inventory, slotId);
+  const retainedAgent = projected.record.agentWorker;
+  const validation = validateOwnedSlotInventory(
+    inventory,
+    slotId,
+    retainedAgent
+      ? {
+          agentWorker: {
+            deploymentUid: retainedAgent.deploymentUid,
+            requireZero: true,
+          },
+        }
+      : {},
+  );
   if (!validation.ok) {
     return workloadRefusal(validation.id, validation.detail);
   }
@@ -767,6 +834,12 @@ export async function applyOwnedSlotWorkloads(projected, deps = {}) {
   const deploymentsToCreate = pending.filter(
     (item) => item.kind === 'Deployment',
   );
+  if (deploymentsToCreate.some((item) => item.metadata?.name === 'agent-worker')) {
+    return workloadRefusal(
+      'agent-worker-bulk',
+      'the optional agent-worker is never part of the bulk create',
+    );
+  }
   const servicesToApply = preserveOwnedServicePorts(
     documents,
     inventory.items ?? [],

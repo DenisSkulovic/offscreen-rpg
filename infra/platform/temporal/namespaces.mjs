@@ -64,6 +64,65 @@ export function describeTemporalNamespace(profileId, name, { run = runPlatformCo
   return parseTemporalDescribe(result.ok ? result.stdout : result.stderr, result.ok ? 0 : result.status, name);
 }
 
+const DEV_NAMESPACE_NAME = /^offscreen-dev-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const CANONICAL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const REGISTERED_STATES = new Set([1, 'NAMESPACE_STATE_REGISTERED', 'Registered']);
+
+/** Single explicit value across camel/Pascal aliases; conflicting aliases are ambiguous. */
+function aliasValue(object, camel, pascal) {
+  const a = object?.[camel];
+  const b = object?.[pascal];
+  if (a !== undefined && b !== undefined && a !== b) return { conflict: true };
+  return { value: a !== undefined ? a : b };
+}
+
+/**
+ * Strict read-only observation that a dev Temporal namespace is exactly the
+ * expected name/ID, retained for 86400s and explicitly Registered. Used by the
+ * optional-role owner only. Never creates, retries or repairs; the ordinary
+ * ensure/parse path is unchanged. Returns a fixed code, never raw output.
+ * @returns {{ ok: true, namespace: string, id: string, retentionSeconds: 86400 } | { ok: false, reason: 'invalid-binding' | 'observation-failed' | 'identity-mismatch' | 'not-registered' }}
+ */
+export function observeRegisteredDevNamespace(name, expectedId, { run = runPlatformCommand } = {}) {
+  if (typeof name !== 'string' || !DEV_NAMESPACE_NAME.test(name) || name.length > 63 ||
+      typeof expectedId !== 'string' || !CANONICAL_UUID.test(expectedId)) {
+    return { ok: false, reason: 'invalid-binding' };
+  }
+  let result;
+  try {
+    result = namespaceCommand('dev', ['describe', '--namespace', name, '--output', 'json'], run);
+  } catch {
+    return { ok: false, reason: 'observation-failed' };
+  }
+  if (result?.ok !== true || result.status !== 0 || result.timedOut || result.missing ||
+      typeof result.stdout !== 'string') {
+    return { ok: false, reason: 'observation-failed' };
+  }
+  const parsed = parseTemporalDescribe(result.stdout, 0, name);
+  if (parsed.status !== 'ready') return { ok: false, reason: 'observation-failed' };
+  let value;
+  try {
+    value = JSON.parse(result.stdout);
+  } catch {
+    return { ok: false, reason: 'observation-failed' };
+  }
+  const info = value?.namespaceInfo ?? value?.NamespaceInfo;
+  const fields = [
+    aliasValue(value, 'namespaceInfo', 'NamespaceInfo'),
+    aliasValue(info, 'name', 'Name'),
+    aliasValue(info, 'id', 'Id'),
+    aliasValue(info, 'state', 'State'),
+  ];
+  if (fields.some((f) => f.conflict)) return { ok: false, reason: 'observation-failed' };
+  const [, actualName, actualId, state] = fields;
+  if (actualName.value !== name || actualId.value !== expectedId || parsed.id !== expectedId ||
+      parsed.retentionSeconds !== 86400) {
+    return { ok: false, reason: 'identity-mismatch' };
+  }
+  if (!REGISTERED_STATES.has(state.value)) return { ok: false, reason: 'not-registered' };
+  return { ok: true, namespace: name, id: expectedId, retentionSeconds: 86400 };
+}
+
 /**
  * Register once after the environment owner has verified readiness and absence.
  * Namespace registration is not part of ordinary read-only platform observation.

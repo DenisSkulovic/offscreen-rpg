@@ -675,12 +675,29 @@ export function projectDevSlot(options) {
     deps,
   );
 
-  return assertDevSlotProjectionRedacted({
+  const report = {
     record,
     dbUid,
     s3Uid,
     appUid,
     images: graph.images,
     documents: graph.documents,
-  });
+  };
+  if (options.captureNamespaceUid === true) {
+    // Optional-role path only: the owned namespace UID after projection.
+    const observed = readObject({
+      profileId: PROFILE_ID,
+      resource: 'namespace',
+      name: record.namespace,
+    });
+    const meta = observed.state === 'present' ? observed.object?.metadata : null;
+    if (
+      typeof meta?.uid !== 'string' ||
+      meta.labels?.['offscreen.dev/slot'] !== record.slotId
+    ) {
+      throw new Error(`namespace ${record.namespace} uid is not observable`);
+    }
+    report.namespaceUid = meta.uid;
+  }
+  return assertDevSlotProjectionRedacted(report);
 }

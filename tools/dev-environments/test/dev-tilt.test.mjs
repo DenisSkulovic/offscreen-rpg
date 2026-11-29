@@ -2035,3 +2035,126 @@ test('replica readback keeps another environment out of the rollback report', as
     true,
   );
 });
+
+// ---- WR-E1-05 T04: optional agent-worker handoff ----------------------------
+import { createHash } from 'node:crypto';
+import { renderDevSlotAppGraph } from '../src/rendering/dev-slot-app-graph.mjs';
+import { readEnvironmentSession, environmentSessionRoot } from '../src/domain/dev-environment-session.mjs';
+
+function agentLaunchFixture(agentOverrides = {}) {
+  const FP = 'a'.repeat(64);
+  const DIGEST = `sha256:${'b'.repeat(64)}`;
+  const nodes = {};
+  for (const n of ['offscreen-dev-control-plane', 'offscreen-dev-worker']) {
+    nodes[n] = { configId: `sha256:${'c'.repeat(64)}`, manifestDigest: `sha256:${'d'.repeat(64)}`, targetDigest: DIGEST };
+  }
+  const binding = { ref: `offscreen-dev-workspace:agent-${FP}`, fingerprint: FP, digest: DIGEST, bundleSha256: 'e'.repeat(64), nodes };
+  const TID = '22222222-2222-4222-8222-222222222222';
+  const UID = '33333333-3333-4333-8333-333333333333';
+  const doc = renderDevSlotAppGraph('dev-2', { schemaReady: true, ports: { game: 13_110 } }, {
+    agentWorker: { ref: binding.ref, bundleSha256: binding.bundleSha256, namespaceId: TID, replicas: 1, memoryProfile: 'lean' },
+  }).documents.find((d) => d.metadata.name === 'agent-worker');
+  const json = JSON.stringify(doc);
+  const sha256 = createHash('sha256').update(json).digest('hex');
+  const record = {
+    version: 1, namespaceUid: '11111111-1111-4111-8111-111111111111', temporalNamespaceId: TID, deploymentUid: UID,
+    createAttemptId: '44444444-4444-4444-8444-444444444444', phase: 'activation-pending', binding,
+    desiredReplicas: 1, memoryProfile: 'lean', manifestSha256: sha256,
+  };
+  const calls = [];
+  const agent = {
+    lockHeld: () => true,
+    readMemAvailableKib: async () => 16_000_000,
+    readOtherReservedMiB: async () => 0,
+    observeCluster: async () => ({ ok: true, nodes: [{ metadata: { name: 'n1' }, status: { conditions: [{ type: 'Ready', status: 'True' }], allocatable: { cpu: '4', memory: '8Gi', pods: '100' } } }], pods: [] }),
+    observeOptional: async () => ({ ok: true, deployment: { metadata: { name: 'agent-worker', uid: UID, namespace: 'offscreen-dev-2', generation: 1, labels: { 'offscreen.dev/slot': 'dev-2' } }, spec: { replicas: 0 } }, pods: [] }),
+    observeNamespace: async (n, id) => { calls.push('strict'); return { ok: true, namespace: n, id }; },
+    cas: ({ next }) => calls.push(`cas:${next.phase}`),
+    ...agentOverrides,
+  };
+  return { record, json, sha256, agent, calls, UID };
+}
+
+test('agent handoff: strict refresh failure prevents Tilt spawn and keeps pending record', async () => {
+  const worktree = mkdtempSync(join(tmpdir(), 'offscreen-wt-agent-refuse-'));
+  const harness = ownedLaunch(worktree);
+  const f = agentLaunchFixture({ observeNamespace: async () => ({ ok: false, reason: 'not-registered' }) });
+  const spawn = fakeSpawn();
+  await harness.launch({
+    spawnFn: spawn,
+    agentStartup: f.agent,
+    readAgentWorkerRecord: () => f.record,
+    reconcileDevSlot: async () => ({
+      ok: true, readyForWorkloads: true, workloadsTouched: true,
+      record: { ...FAKE_OWNER, worktreePath: worktree },
+      agentWorker: { record: f.record, deploymentUid: f.UID, manifest: { json: f.json, sha256: f.sha256 } },
+    }),
+  });
+  assert.equal(spawn.called(), false);
+  assert.equal(f.calls.includes('cas:active'), false);
+  assert.equal(harness.lines.includes('exit:1'), true);
+});
+
+test('agent handoff: owner passes exact binding, private manifest and session identity; default passes none', async () => {
+  const worktree = mkdtempSync(join(tmpdir(), 'offscreen-wt-agent-ok-'));
+  const harness = ownedLaunch(worktree);
+  const f = agentLaunchFixture();
+  let seenEnv = null;
+  const child = fakeSpawn().child;
+  await harness.launch({
+    spawnFn: (_cmd, _args, opts) => { seenEnv = opts.env; return child; },
+    agentStartup: f.agent,
+    readAgentWorkerRecord: () => f.record,
+    exitAfterSession: true,
+    reconcileDevSlot: async () => ({
+      ok: true, readyForWorkloads: true, workloadsTouched: true,
+      record: { ...FAKE_OWNER, worktreePath: worktree },
+      agentWorker: { record: f.record, deploymentUid: f.UID, manifest: { json: f.json, sha256: f.sha256 } },
+    }),
+  });
+  assert.equal(seenEnv.OFFSCREEN_DEV_AGENT_MANIFEST_SHA256, f.sha256);
+  assert.equal(JSON.parse(seenEnv.OFFSCREEN_DEV_AGENT_BINDING).deploymentUid, f.UID);
+  assert.equal(readFileSync(seenEnv.OFFSCREEN_DEV_AGENT_MANIFEST, 'utf8'), f.json);
+  const session = readEnvironmentSession(environmentSessionRoot(harness.registryRoot), 'dev-2');
+  assert.deepEqual(
+    [session.agentWorker.deploymentUid, session.agentWorker.generation, session.pid],
+    [f.UID, 1, 42_001],
+  );
+  assert.deepEqual(f.calls, ['strict']);
+
+  // default: no selection, no record -> ambient optional env is scrubbed.
+  const plain = ownedLaunch(mkdtempSync(join(tmpdir(), 'offscreen-wt-agent-none-')));
+  let plainEnv = null;
+  process.env.OFFSCREEN_DEV_AGENT_BINDING = '{"ambient":true}';
+  try {
+    await plain.launch({
+      spawnFn: (_c, _a, opts) => { plainEnv = opts.env; return fakeSpawn().child; },
+      exitAfterSession: true,
+    });
+  } finally {
+    delete process.env.OFFSCREEN_DEV_AGENT_BINDING;
+  }
+  assert.equal(plainEnv.OFFSCREEN_DEV_AGENT_BINDING, undefined);
+});
+
+test('agent startup: record becomes active only after exact readiness', async () => {
+  const worktree = mkdtempSync(join(tmpdir(), 'offscreen-wt-agent-ready-'));
+  const harness = ownedLaunch(worktree);
+  const f = agentLaunchFixture();
+  const readiness = [{ ok: false, state: 'pending' }, { ok: true, state: 'ready' }];
+  await harness.launch({
+    spawnFn: fakeSpawn(),
+    agentStartup: f.agent,
+    readAgentWorkerRecord: () => f.record,
+    collectAgentReadiness: async () => readiness.shift() ?? { ok: true, state: 'ready' },
+    collectStartupReadiness: async () => fullReadiness(),
+    startupWindowMs: 10,
+    startupPollMs: 1,
+    reconcileDevSlot: async () => ({
+      ok: true, readyForWorkloads: true, workloadsTouched: true,
+      record: { ...FAKE_OWNER, worktreePath: worktree },
+      agentWorker: { record: f.record, deploymentUid: f.UID, manifest: { json: f.json, sha256: f.sha256 } },
+    }),
+  });
+  assert.deepEqual(f.calls, ['strict', 'cas:active']);
+});

@@ -78,3 +78,11 @@ test('release profile uses explicit image build and install.sh, not a release Ti
     /build-release-images\.sh/,
   );
 });
+
+test('Tiltfile selects the agent only by owner binding, with no build, live update or port-forward', () => {
+  assert.match(rootTiltfile, /if os\.getenv\('OFFSCREEN_DEV_AGENT_BINDING', ''\) != '':\n    k8s_resource\('agent-worker'\)/);
+  assert.equal((rootTiltfile.match(/dev_workspace_docker_build\(DEV_/g) ?? []).length, 4);
+  assert.equal((rootTiltfile.match(/custom_build\(/g) ?? []).length, 1);
+  assert.doesNotMatch(rootTiltfile, /agent[^\n]*(custom_build|live_update|port_forwards)/i);
+  assert.match(rootTiltfile, /for name in \['game-web', 'game-api', 'game-authority', 'game-control', 'game-executor', 'game-relay'\]:/);
+});

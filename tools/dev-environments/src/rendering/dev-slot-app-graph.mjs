@@ -1,3 +1,7 @@
+import { createHash } from 'node:crypto';
+import { readFileSync, statSync } from 'node:fs';
+import { basename, dirname } from 'node:path';
+import { isCanonicalUuid } from '../domain/dev-agent-worker.mjs';
 import { DEV_CLUSTER_NAME } from '../domain/dev-worktree-allocator.mjs';
 import { deriveDevNamespace } from '../domain/dev-worktree-registry.mjs';
 import { DEV_CNPG_NAMESPACE } from '../../../../infra/platform/postgres/config.mjs';
@@ -194,11 +198,125 @@ const CLUSTER_METADATA = [
   'generation',
 ];
 
+/** Owner-only internal env for the optional agent-worker Tilt render. */
+export const AGENT_TILT_ENV = Object.freeze({
+  binding: 'OFFSCREEN_DEV_AGENT_BINDING',
+  manifest: 'OFFSCREEN_DEV_AGENT_MANIFEST',
+  manifestSha256: 'OFFSCREEN_DEV_AGENT_MANIFEST_SHA256',
+});
+const AGENT_TILT_BINDING_KEYS = [
+  'bundleSha256',
+  'deploymentUid',
+  'memoryProfile',
+  'namespace',
+  'namespaceId',
+  'namespaceUid',
+  'ref',
+  'replicas',
+  'slotId',
+];
+
+/**
+ * Verify the owner-produced optional binding and frozen manifest bytes.
+ * Returns null when no optional env is present; any partial, malformed,
+ * foreign or hash-mismatched input refuses. Runs on every render.
+ *
+ * @param {NodeJS.ProcessEnv} env
+ * @param {string} slotId
+ * @param {string} namespace
+ * @param {{ readFile?: typeof readFileSync, stat?: typeof statSync }} [io]
+ */
+export function readFrozenAgentManifest(env, slotId, namespace, io = {}) {
+  const raw = Object.values(AGENT_TILT_ENV).map((k) => env[k] ?? '');
+  if (raw.every((v) => v === '')) return null;
+  const bad = (detail) => refusal('agent-binding', detail);
+  if (raw.some((v) => v === ''))
+    throw bad('incomplete agent-worker Tilt environment');
+  let binding;
+  try {
+    binding = JSON.parse(env[AGENT_TILT_ENV.binding]);
+  } catch {
+    throw bad('agent-worker binding is not JSON');
+  }
+  if (
+    !binding ||
+    typeof binding !== 'object' ||
+    Array.isArray(binding) ||
+    Object.keys(binding).sort().join() !== AGENT_TILT_BINDING_KEYS.join()
+  )
+    throw bad('agent-worker binding must contain exactly its nine fields');
+  if (binding.slotId !== slotId || binding.namespace !== namespace)
+    throw bad('agent-worker binding belongs to another slot');
+  if (!isCanonicalUuid(binding.namespaceUid) || !isCanonicalUuid(binding.deploymentUid))
+    throw bad('agent-worker binding identity is invalid');
+  if (binding.replicas !== 1 && binding.replicas !== 2)
+    throw bad('active agent-worker replicas must be 1 or 2');
+  try {
+    validateAgentWorkerBinding({
+      ref: binding.ref,
+      bundleSha256: binding.bundleSha256,
+      namespaceId: binding.namespaceId,
+      replicas: binding.replicas,
+      memoryProfile: binding.memoryProfile,
+    });
+  } catch (error) {
+    throw bad(error.message);
+  }
+  const expectedSha = env[AGENT_TILT_ENV.manifestSha256];
+  if (!/^[0-9a-f]{64}$/.test(expectedSha))
+    throw bad('agent-worker manifest hash is invalid');
+  const path = env[AGENT_TILT_ENV.manifest];
+  if (basename(path) !== `${slotId}.json` || basename(dirname(path)) !== 'agent-worker')
+    throw bad('agent-worker manifest path is not the owner-private slot file');
+  let text;
+  try {
+    const st = (io.stat ?? statSync)(path);
+    if (!st.isFile() || (st.mode & 0o077) !== 0)
+      throw new Error('mode');
+    text = (io.readFile ?? readFileSync)(path, 'utf8');
+  } catch {
+    throw bad('agent-worker manifest is unreadable or not owner-private');
+  }
+  if (createHash('sha256').update(text).digest('hex') !== expectedSha)
+    throw bad('agent-worker manifest bytes do not match the frozen hash');
+  let doc;
+  try {
+    doc = JSON.parse(text);
+  } catch {
+    throw bad('agent-worker manifest is not JSON');
+  }
+  const pod = doc?.spec?.template?.spec;
+  const container = pod?.containers?.[0];
+  const envValue = (name) =>
+    (container?.env ?? []).find((e) => e.name === name)?.value;
+  const labels = doc?.metadata?.labels ?? {};
+  if (
+    doc?.kind !== 'Deployment' ||
+    doc.apiVersion !== 'apps/v1' ||
+    doc.metadata?.name !== 'agent-worker' ||
+    doc.metadata.namespace !== namespace ||
+    labels['offscreen.dev/slot'] !== slotId ||
+    labels['offscreen.dev/owner'] !== 'offscreen-dev' ||
+    doc.metadata.uid !== undefined ||
+    doc.spec?.replicas !== binding.replicas ||
+    pod?.containers?.length !== 1 ||
+    container.image !== binding.ref ||
+    envValue('OFFSCREEN_AGENT_NAMESPACE_ID') !== binding.namespaceId ||
+    envValue('OFFSCREEN_AGENT_BUNDLE_SHA256') !== binding.bundleSha256 ||
+    envValue('OFFSCREEN_AGENT_NAMESPACE') !== namespace ||
+    JSON.stringify(pod).includes('secretKeyRef')
+  )
+    throw bad('agent-worker manifest does not match its binding or slot');
+  return { binding, document: doc };
+}
+
 /**
  * Declarative Deployments for a slot Tilt session. Read-only: no tenants, secrets, or kubectl.
+ * The optional agent-worker joins only through the owner-verified frozen manifest.
  * @param {NodeJS.ProcessEnv} [env]
+ * @param {{ readFile?: typeof readFileSync, stat?: typeof statSync }} [io]
  */
-export function renderTiltDeploymentDocuments(env = process.env) {
+export function renderTiltDeploymentDocuments(env = process.env, io = {}) {
   const slotId = env.OFFSCREEN_DEV_SLOT?.trim() ?? '';
   const namespace = env.OFFSCREEN_DEV_NAMESPACE?.trim() ?? '';
   const gamePort = Number(env.OFFSCREEN_DEV_GAME_PORT);
@@ -217,11 +335,15 @@ export function renderTiltDeploymentDocuments(env = process.env) {
   });
   if (graph.namespace !== namespace)
     throw refusal('namespace-mismatch', graph.namespace);
-  return graph.documents.filter((item) => item.kind === 'Deployment');
+  const agent = readFrozenAgentManifest(env, slotId, namespace, io);
+  return [
+    ...graph.documents.filter((item) => item.kind === 'Deployment'),
+    ...(agent ? [agent.document] : []),
+  ];
 }
 
-export function renderTiltDeploymentYaml(env = process.env) {
-  const documents = renderTiltDeploymentDocuments(env);
+export function renderTiltDeploymentYaml(env = process.env, io = {}) {
+  const documents = renderTiltDeploymentDocuments(env, io);
   const text = JSON.stringify(documents);
   for (const field of CLUSTER_METADATA) {
     if (text.includes(`"${field}"`)) throw refusal('cluster-metadata', field);
@@ -253,7 +375,9 @@ export function selectColdStartDocuments(
  * @param {{ items?: Array<{ kind?: string, metadata?: { name?: string, labels?: Record<string, string> } }> }} inventory
  * @param {string} slotId
  */
-export function validateOwnedSlotInventory(inventory, slotId) {
+export function validateOwnedSlotInventory(inventory, slotId, options = {}) {
+  const optional = options.agentWorker ?? null;
+  let optionalSeen = false;
   const items = inventory?.items;
   if (!Array.isArray(items)) {
     return {
@@ -266,6 +390,39 @@ export function validateOwnedSlotInventory(inventory, slotId) {
     const name = item.metadata?.name ?? '';
     const kind = item.kind ?? '';
     const labels = item.metadata?.labels ?? {};
+    if (kind === 'Deployment' && optional && name === 'agent-worker') {
+      // Retained optional role: exact recorded UID, ownership labels and zero
+      // replicas. Never adopted by name or label alone.
+      if (
+        labels['offscreen.dev/slot'] !== slotId ||
+        labels['offscreen.dev/owner'] !== 'offscreen-dev'
+      ) {
+        return {
+          ok: false,
+          id: 'workload-inventory',
+          detail: `managed-name collision ${name}`,
+        };
+      }
+      if (
+        typeof optional.deploymentUid !== 'string' ||
+        item.metadata?.uid !== optional.deploymentUid
+      ) {
+        return {
+          ok: false,
+          id: 'agent-worker-uid',
+          detail: 'agent-worker Deployment UID does not match the retained record',
+        };
+      }
+      if (optional.requireZero !== false && item.spec?.replicas !== 0) {
+        return {
+          ok: false,
+          id: 'agent-worker-replicas',
+          detail: 'retained agent-worker Deployment is not at zero replicas',
+        };
+      }
+      optionalSeen = true;
+      continue;
+    }
     if (kind === 'Deployment') {
       if (!WORKLOADS.includes(name)) {
         return {
@@ -305,6 +462,13 @@ export function validateOwnedSlotInventory(inventory, slotId) {
         };
       }
     }
+  }
+  if (optional && !optionalSeen) {
+    return {
+      ok: false,
+      id: 'agent-worker-missing',
+      detail: 'retained agent-worker Deployment is missing or was replaced',
+    };
   }
   return { ok: true };
 }
@@ -348,8 +512,21 @@ export function assertSlotOwnership(record, observed) {
       'foreign-namespace',
       `foreign-namespace ${observed?.namespace ?? 'missing'}`,
     );
+  const retainedUid = record.agentWorker?.deploymentUid ?? null;
   for (const name of observed.workloads ?? []) {
+    if (name === 'agent-worker' && record.agentWorker) {
+      if (retainedUid === null || observed.agentWorkerUid !== retainedUid)
+        throw refusal('agent-worker-uid', 'agent-worker UID mismatch');
+      continue;
+    }
     if (!WORKLOADS.includes(name)) throw refusal('unexpected-workload', name);
+  }
+  if (
+    retainedUid !== null &&
+    observed.workloads &&
+    !observed.workloads.includes('agent-worker')
+  ) {
+    throw refusal('agent-worker-missing', 'retained agent-worker is missing');
   }
   for (const [name, uid] of Object.entries(record.resourceUids ?? {})) {
     if (observed.secretUids?.[name] && observed.secretUids[name] !== uid)
