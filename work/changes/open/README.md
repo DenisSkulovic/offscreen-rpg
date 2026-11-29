@@ -1,6 +1,6 @@
 # Open Changes | current sprint / execution horizon
 
-**Storyteller and Player Experience Refoundation E3:** [PWR-E3-01–05 batch](storyteller-and-player-experience-refoundation/README.md); X1–X3 owner-ratified, all five READY (dependency-gated), independent review 01 PASS. No commission or queue change.
+**Storyteller and Player Experience Refoundation E3:** archived. [Group](../archive/2026-11/other/storyteller-and-player-experience-refoundation/README.md). The open group is retired.
 
 **Worker Runtime E1:** [WR-E1-01–06 current batch](worker-runtime/README.md); owner-ratified defended architecture, READY (dependency-gated), review 02; H01–H04 closed. No commission, native proof or queue change.
 

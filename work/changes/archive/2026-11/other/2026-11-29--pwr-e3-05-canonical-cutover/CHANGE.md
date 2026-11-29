@@ -1,6 +1,6 @@
 # PWR-E3-05 | Canonical cutover and joint acceptance
 
-**State:** IMPLEMENTED — ACCEPTANCE PENDING. Candidate `8ac51e29ea9f995be77d1769b800cedb74de40dd` plus this ledger commit. Joint acceptance is not passed. [independent verdict 01](../READINESS-REVIEW-01.md). Commissioned through T03 only. **Kind:** documentation. **Baseline:** `e312d64f2e1cd7d1ebdb8986296e7cd8d406c959`. **Target:** `implementation/storyteller-and-player-experience-refoundation`. [Group](../README.md) · [tasks](TASKS.md) · [source map](SOURCE-MAP.md) · [proof](PROOF.md).
+**State:** Accepted at `855de40a183e22610b622577a8483a253be17283`. Owner and acceptance lead ChatGPT, 2026-11-29. Critical 0. High 0. [Acceptance](ACCEPTANCE.md) · [shape receipt](SHAPE-RECEIPT.md) · [independent verdict 01](../READINESS-REVIEW-01.md). **Kind:** documentation. **Baseline:** `e312d64f2e1cd7d1ebdb8986296e7cd8d406c959`. **Target:** `implementation/storyteller-and-player-experience-refoundation`. [Group](../README.md) · [tasks](TASKS.md) · [source map](SOURCE-MAP.md) · [proof](PROOF.md).
 
 One coherent outcome: ten replacements, three additions, two exact superseded product retirements; reconcile actual active routes and history/evidence; retire exactly fourteen temporary files after populated isolation. No executable change, other wiki debt repair, provider, cluster or live operation. 05 exclusive cutover and custody owner. Negative: loss of a unique reader right, POC promoted to universal architecture or foreign stage content removed.
 
@@ -25,7 +25,7 @@ One coherent outcome: ten replacements, three additions, two exact superseded pr
 
 ## Acceptance and closure
 
-Joint proof remains NOT RUN. Complete actual reconciled ledger, exact migration receipt, independent acceptance lead verdict and owner acceptance of clean candidate SHA. No archive/join while indispensable joint proof pending. Follow group closure and preserve unrelated main work.
+Joint proof passed at `855de40a183e22610b622577a8483a253be17283`. The ledger below and [shape receipt](SHAPE-RECEIPT.md) are the migration record. Archive and Design integration follow this acceptance. No runtime certification.
 
 ## Reconciliation ledger
 
