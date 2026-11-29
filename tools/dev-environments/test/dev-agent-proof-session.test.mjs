@@ -50,6 +50,7 @@ const binding = () => {
   for (const n of NODES) nodes[n] = { configId: CONFIG, manifestDigest: MANIFEST, targetDigest: DIGEST };
   return { ref: `offscreen-dev-workspace:agent-${FP}`, fingerprint: FP, digest: DIGEST, bundleSha256: 'e'.repeat(64), nodes };
 };
+const goodProof = () => ({ ref: binding().ref, fingerprint: FP, digest: DIGEST, nodes: structuredClone(binding().nodes) });
 const rec = (phase) => ({
   version: 1, namespaceUid: NS_UID, temporalNamespaceId: TEMPORAL_ID, deploymentUid: ['prepare-pending', 'create-pending'].includes(phase) ? null : DEP_UID,
   createAttemptId: ATTEMPT, phase, binding: phase === 'prepare-pending' ? null : binding(), desiredReplicas: 2,
@@ -74,10 +75,11 @@ function world() {
   const pod = (i) => ({
     metadata: { uid: POD_UIDS[i], name: `agent-worker-x-${i}`, ownerReferences: ownerRef('ReplicaSet', RS_UID) },
     spec: { nodeName: NODES[0], containers: [container()] },
-    status: { phase: 'Running', conditions: [{ type: 'Ready', status: 'True' }], containerStatuses: [{ ready: true, image: `docker.io/library/${REF}`, imageID: `docker.io/library/x@${IMAGE_ID}` }] },
+    status: { phase: 'Running', conditions: [{ type: 'Ready', status: 'True' }], containerStatuses: [{ name: 'agent-worker', containerID: `containerd://c${i}`, restartCount: 0, ready: true, image: `docker.io/library/${REF}`, imageID: `docker.io/library/x@${IMAGE_ID}` }] },
   });
   return {
     ok: true,
+    namespaceObject: { name: NS, uid: NS_UID },
     deployment: {
       metadata: { uid: DEP_UID, namespace: NS, generation: 2, annotations: { 'deployment.kubernetes.io/revision': '1' } },
       spec: { replicas: 2, template: { spec: { containers: [container()] } } },
@@ -163,7 +165,7 @@ function fixture({ script, failFsync, failWrite, observeAfterEnd } = {}) {
         if (observeAfterEnd && f.ended) o.pods[0].metadata.uid = '77777777-7777-4777-8777-777777777771';
         return o;
       },
-      resolveImageIds: () => [IMAGE_ID],
+      verifyImage: () => goodProof(),
       loadManifest: () => structuredClone(world().deployment),
       processDeps: { pidAlive: () => true, readStartTicks: () => '100' },
       timeouts: { proofMs: 3000, settleMs: 50, killGraceMs: 50 },

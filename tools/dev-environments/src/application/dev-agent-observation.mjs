@@ -13,11 +13,50 @@ import {
 } from '../domain/dev-agent-worker.mjs';
 import { readAgentWorkerRecord } from '../domain/dev-worktree-registry.mjs';
 import { AGENT_TILT_ENV } from '../rendering/dev-slot-app-graph.mjs';
+import { verifyAdmittedAgentImage } from '../../../../infra/images/distribution/kind-image-loader.mjs';
 import { AGENT_DEPLOYMENT, assessAgentCapacity } from './dev-agent-startup.mjs';
 
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 const refuse = (id, detail) => ({ ok: false, id, detail });
 const canonicalImage = (s) => String(s ?? '').replace(/^docker\.io\/library\//, '');
+const AGENT_CONTAINER = 'agent-worker';
+const DIGEST_RE = /^sha256:[a-f0-9]{64}$/;
+const IMAGE_ID_DIGEST = /(?:^|@)(sha256:[a-f0-9]{64})$/;
+
+/** Production fresh-proof seam (DER-E1-02): read-only loader verification. */
+export const defaultVerifyAgentImage = verifyAdmittedAgentImage;
+
+/** Fresh proof or null: any verifier exception is a missing proof, never a guess. */
+export function obtainAgentImageProof(verifyImage, binding) {
+  try {
+    const proof = (verifyImage ?? defaultVerifyAgentImage)(binding);
+    return proof && typeof proof === 'object' ? proof : null;
+  } catch {
+    return null;
+  }
+}
+
+const nodeTuple = (n) =>
+  n && typeof n === 'object' && DIGEST_RE.test(n.targetDigest ?? '') && DIGEST_RE.test(n.manifestDigest ?? '') && DIGEST_RE.test(n.configId ?? '')
+    ? n
+    : null;
+
+/** Structural scalar equality of a fresh proof against the durable binding. */
+export function imageProofMatchesBinding(proof, binding) {
+  if (!proof || !binding || typeof proof !== 'object') return false;
+  if (proof.ref !== binding.ref || proof.fingerprint !== binding.fingerprint || proof.digest !== binding.digest) return false;
+  const a = proof.nodes;
+  const b = binding.nodes;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) || Array.isArray(b)) return false;
+  const an = Object.keys(a).sort();
+  const bn = Object.keys(b).sort();
+  if (an.length === 0 || an.length !== bn.length || an.some((k, i) => k !== bn[i])) return false;
+  return bn.every((k) => {
+    const x = nodeTuple(a[k]);
+    const y = nodeTuple(b[k]);
+    return x && y && x.targetDigest === y.targetDigest && x.manifestDigest === y.manifestDigest && x.configId === y.configId;
+  });
+}
 
 /** Remove every optional Tilt field, then add the exact owner binding if any. */
 export function buildAgentTiltEnv(baseEnv, handoff) {
@@ -221,8 +260,24 @@ export function collectAgentWorkerObservation({ namespace, run }) {
   const replicaSets = get(['replicasets', '-l', `app=${AGENT_DEPLOYMENT}`]);
   const pods = get(['pods', '-l', `app=${AGENT_DEPLOYMENT}`]);
   if (!deployments || !replicaSets || !pods) return { ok: false };
+  // Exact Namespace read (no -n, no mutation). Missing or malformed stays null;
+  // the active classifier and exec refuse a null Namespace identity.
+  let namespaceObject = null;
+  try {
+    const r = run(['--context', 'kind-offscreen-dev', 'get', 'namespace', namespace, '-o', 'json']);
+    if (r?.status === 0) {
+      const doc = JSON.parse(String(r.stdout ?? ''));
+      const m = doc?.metadata;
+      if (m && typeof m.name === 'string' && m.name.length > 0 && typeof m.uid === 'string' && m.uid.length > 0) {
+        namespaceObject = { name: m.name, uid: m.uid };
+      }
+    }
+  } catch {
+    namespaceObject = null;
+  }
   return {
     ok: true,
+    namespaceObject,
     deployment: (deployments.items ?? []).find((d) => d.metadata?.name === AGENT_DEPLOYMENT) ?? null,
     replicaSets: replicaSets.items ?? [],
     pods: pods.items ?? [],
@@ -338,7 +393,7 @@ const owner = (o, kind, uid) => (o?.metadata?.ownerReferences ?? []).some((r) =>
  * pending | stale | mismatch | unknown. ok is false for anything an operator
  * must act on; parked at zero is ok and never required Ready.
  */
-export function classifyAgentWorker({ record, observation, namespace, session, resolveImageIds, manifest }) {
+export function classifyAgentWorker({ record, observation, namespace, session, imageProof, manifest }) {
   if (record === undefined || record === null) return { state: 'not-selected', required: false, ok: true, reasons: [] };
   let rec;
   try {
@@ -359,6 +414,10 @@ export function classifyAgentWorker({ record, observation, namespace, session, r
   if (rec.phase !== 'active' && rec.phase !== 'activation-pending') return out('custody-pending', false, [`phase-${rec.phase}`]);
   if (observation?.ok !== true) return out('unknown', true, ['observation-failed']);
   if (!manifest || typeof manifest !== 'object') return out('unknown', true, ['manifest-unavailable']);
+  const ns = observation.namespaceObject;
+  if (!ns || typeof ns.name !== 'string' || typeof ns.uid !== 'string' || ns.uid.length === 0) {
+    return out('unknown', true, ['namespace-unavailable']);
+  }
   const d = observation.deployment;
   if (!d) return out('mismatch', true, ['deployment-missing']);
   const mismatch = [];
@@ -367,6 +426,10 @@ export function classifyAgentWorker({ record, observation, namespace, session, r
   const desired = rec.desiredReplicas;
   const binding = rec.binding;
   if (d.metadata?.uid !== rec.deploymentUid) mismatch.push('uid-mismatch');
+  if (ns.name !== namespace || ns.uid !== rec.namespaceUid) mismatch.push('namespace-uid-mismatch');
+  // Fresh proof is a pure input: absent is pending (never ready), different is mismatch.
+  if (imageProof === undefined || imageProof === null) pending.push('image-proof-missing');
+  else if (!imageProofMatchesBinding(imageProof, binding)) mismatch.push('image-proof-mismatch');
   if (d.metadata?.namespace !== undefined && d.metadata.namespace !== namespace) mismatch.push('namespace-mismatch');
   const gen = d.metadata?.generation;
   // session.generation is the zero-replica BASELINE while activation-pending and
@@ -404,7 +467,7 @@ export function classifyAgentWorker({ record, observation, namespace, session, r
   if (live.length !== mine.length) mismatch.push('foreign-pods');
   if (mine.length > desired) mismatch.push('extra-pods');
   else if (mine.length < desired) pending.push('pods-missing');
-  const accepted = resolveImageIds ? resolveImageIds(binding.ref).filter(Boolean) : [];
+  const podIdentities = [];
   const uids = new Set();
   const podUids = [];
   for (const p of mine) {
@@ -418,15 +481,35 @@ export function classifyAgentWorker({ record, observation, namespace, session, r
     ) {
       stale.push('pod-drift');
     }
-    const cstat = p.status?.containerStatuses?.[0];
-    const imageSha = String(cstat?.imageID ?? '').match(/sha256:[a-f0-9]{64}/)?.[0] ?? null;
-    if (canonicalImage(cstat?.image) !== binding.ref || !imageSha || !accepted.includes(imageSha)) stale.push('image-identity');
-    if (!Object.hasOwn(binding.nodes, p.spec?.nodeName ?? '')) mismatch.push('node-not-admitted');
+    const named = (p.status?.containerStatuses ?? []).filter((c) => c?.name === AGENT_CONTAINER);
+    const node = p.spec?.nodeName ?? '';
+    const admitted = Object.hasOwn(binding.nodes, node) ? nodeTuple(binding.nodes[node]) : null;
+    if (!admitted) mismatch.push('node-not-admitted');
+    const cstat = named.length === 1 ? named[0] : null;
+    if (named.length > 1) stale.push('container-identity');
+    else if (!cstat) {
+      if (rec.phase === 'activation-pending') pending.push('container-status-pending');
+      else stale.push('image-identity');
+    } else {
+      const imageSha = String(cstat.imageID ?? '').match(IMAGE_ID_DIGEST)?.[1] ?? null;
+      if (
+        canonicalImage(cstat.image) !== binding.ref ||
+        !imageSha ||
+        !admitted ||
+        ![admitted.targetDigest, admitted.manifestDigest, admitted.configId].includes(imageSha)
+      ) {
+        stale.push('image-identity');
+      }
+      if (typeof cstat.containerID !== 'string' || cstat.containerID.length === 0 || !Number.isInteger(cstat.restartCount) || cstat.restartCount < 0) {
+        stale.push('container-identity');
+      }
+      podIdentities.push({ uid, name: p.metadata?.name, node, containerId: cstat.containerID, restartCount: cstat.restartCount });
+    }
     const ready = (p.status?.conditions ?? []).some((c) => c.type === 'Ready' && c.status === 'True');
     if (p.status?.phase !== 'Running' || !ready || cstat?.ready !== true) pending.push('pod-not-ready');
   }
   const uniq = (a) => [...new Set(a)];
-  const extra = { podUids, generation: Number.isInteger(gen) ? gen : null };
+  const extra = { podUids, podIdentities, generation: Number.isInteger(gen) ? gen : null };
   if (mismatch.length) return out('mismatch', true, uniq([...mismatch, ...stale, ...pending]), extra);
   if (stale.length) return out('stale', true, uniq([...stale, ...pending]), extra);
   if (pending.length) return out('pending', true, uniq(pending), extra);
@@ -437,14 +520,19 @@ export function formatAgentWorkerStatusLine(c) {
   return `agent-worker ${c.state}${c.required ? ' (required)' : ' (not required)'}${c.reasons.length ? `: ${c.reasons.join(',')}` : ''}`;
 }
 
-/** Convenience for startup polling and status callers. */
-export function evaluateAgentReadiness({ record, namespace, run, resolveImageIds, session, manifest }) {
-  return classifyAgentWorker({
-    record,
-    manifest,
-    namespace,
-    session,
-    resolveImageIds,
-    observation: collectAgentWorkerObservation({ namespace, run }),
-  });
+/**
+ * Startup/status convenience. Classify structurally with the proof unavailable
+ * first; only when the missing image proof is the SOLE open item is the fresh
+ * proof obtained (once, at the readiness boundary) and the same observation
+ * reclassified. Never ready without a proof; a verifier exception is a
+ * missing proof.
+ */
+export function evaluateAgentReadiness({ record, namespace, run, session, manifest, verifyImage }) {
+  const observation = collectAgentWorkerObservation({ namespace, run });
+  const args = { record, manifest, namespace, session, observation };
+  const first = classifyAgentWorker({ ...args, imageProof: null });
+  const soleProof = first.state === 'pending' && first.reasons.length === 1 && first.reasons[0] === 'image-proof-missing';
+  if (!soleProof) return first;
+  const binding = record?.binding;
+  return classifyAgentWorker({ ...args, imageProof: obtainAgentImageProof(verifyImage, binding) });
 }

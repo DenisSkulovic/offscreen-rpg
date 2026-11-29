@@ -308,6 +308,7 @@ const POD_UIDS = ['66666666-6666-4666-8666-666666666661', '66666666-6666-4666-86
 const sha = (t) => createHash('sha256').update(t).digest('hex');
 const REF = binding().ref;
 const IMAGE_ID = `sha256:${'c'.repeat(64)}`;
+const goodProof = () => ({ ref: REF, fingerprint: FP, digest: DIGEST, nodes: structuredClone(binding().nodes) });
 const ownerRef = (kind, uid) => [{ kind, uid, controller: true }];
 
 function frozen(replicas = 1) {
@@ -386,10 +387,11 @@ function world(over = (o) => o) {
   const pod = (i) => ({
     metadata: { uid: POD_UIDS[i], ownerReferences: ownerRef('ReplicaSet', RS_UID) },
     spec: { nodeName: NODES[0], containers: [container()] },
-    status: { phase: 'Running', conditions: [{ type: 'Ready', status: 'True' }], containerStatuses: [{ ready: true, image: `docker.io/library/${REF}`, imageID: `docker.io/library/x@${IMAGE_ID}` }] },
+    status: { phase: 'Running', conditions: [{ type: 'Ready', status: 'True' }], containerStatuses: [{ name: 'agent-worker', containerID: `containerd://c${i}`, restartCount: 0, ready: true, image: `docker.io/library/${REF}`, imageID: `docker.io/library/x@${IMAGE_ID}` }] },
   });
   const observation = {
     ok: true,
+    namespaceObject: { name: NS, uid: NS_UID },
     deployment: {
       metadata: { uid: DEP_UID, namespace: NS, generation: 2, annotations: { 'deployment.kubernetes.io/revision': '1' } },
       spec: { replicas: 2, template: { spec: { containers: [container()] } } },
@@ -402,7 +404,7 @@ function world(over = (o) => o) {
 }
 const classify = (over = (o) => o, record) => {
   const w = world(over);
-  return classifyAgentWorker({ record: record ?? w.record, observation: w.observation, namespace: NS, session: { generation: 2 }, manifest: world().observation.deployment, resolveImageIds: () => [IMAGE_ID] });
+  return classifyAgentWorker({ record: record ?? w.record, observation: w.observation, namespace: NS, session: { generation: 2 }, manifest: world().observation.deployment, imageProof: goodProof() });
 };
 
 test('T04 observation: exact two-replica ready, then each negative classification', () => {
@@ -411,7 +413,7 @@ test('T04 observation: exact two-replica ready, then each negative classificatio
   assert.deepEqual(classify().podUids, POD_UIDS);
   assert.match(classify((o) => { o.deployment.metadata.uid = DEP_UID.replace('3', '9'); }).reasons.join(), /uid-mismatch/);
   assert.match(classify((o) => { o.deployment.status.observedGeneration = 1; }).reasons.join(), /generation-pending/);
-  const gen = classifyAgentWorker({ ...world(), record: world().record, observation: world().observation, namespace: NS, session: { generation: 5 }, manifest: world().observation.deployment, resolveImageIds: () => [IMAGE_ID] });
+  const gen = classifyAgentWorker({ ...world(), record: world().record, observation: world().observation, namespace: NS, session: { generation: 5 }, manifest: world().observation.deployment, imageProof: goodProof() });
   assert.match(gen.reasons.join(), /generation-mismatch/);
   assert.equal(classify((o) => { o.deployment.spec.template.spec.containers[0].image = 'offscreen-dev-workspace:agent-' + '1'.repeat(64); }).state, 'stale');
   assert.equal(classify((o) => { o.pods[0].status.containerStatuses[0].imageID = `x@sha256:${'9'.repeat(64)}`; }).state, 'stale');
@@ -854,7 +856,7 @@ function execFixture({ spawnImpl, observe, lease = true, session = true, timeout
   f.deps = {
     checkout: T6_CHECKOUT,
     observe: observe ?? (() => structuredClone(f.obs)),
-    resolveImageIds: () => [IMAGE_ID],
+    verifyImage: () => goodProof(),
     loadManifest: () => structuredClone(w.observation.deployment),
     processDeps: { pidAlive: () => true, readStartTicks: () => '100' },
     timeouts: { normalMs: 2000, proofMs: 2000, settleMs: 30, killGraceMs: 30, ...(timeouts ?? {}) },
@@ -1208,4 +1210,276 @@ test('T06 oversized or invalid stdin refuses before any lock or exec; empty subm
     assert.equal(f.spawns.length, 0);
     assert.equal(f.releases, 0, 'no lock was ever taken');
   } finally { f.cleanup(); }
+});
+
+// ---- DER-E1-02 T02: fresh artifact gate and exact client identity ----------
+import {
+  collectAgentWorkerObservation,
+  evaluateAgentReadiness,
+} from '../src/application/dev-agent-observation.mjs';
+import { collectAgentWorkerStatusInput } from '../src/application/dev-agent-status.mjs';
+import { sameIdentity } from '../src/application/dev-agent-client.mjs';
+
+const withProof = (mut, over = (o) => o, record) => {
+  const proof = goodProof();
+  mut?.(proof);
+  const w = world(over);
+  return classifyAgentWorker({
+    record: record ?? w.record, observation: w.observation, namespace: NS, session: { generation: 2 },
+    manifest: world().observation.deployment, imageProof: proof,
+  });
+};
+const OTHER = `sha256:${'8'.repeat(64)}`;
+
+test('T02 classifier is a pure consumer: missing proof is never ready and never defaults to tag identity', () => {
+  const w = world();
+  for (const imageProof of [undefined, null]) {
+    const c = classifyAgentWorker({ record: w.record, observation: w.observation, namespace: NS, session: { generation: 2 }, manifest: world().observation.deployment, imageProof });
+    assert.equal(c.state, 'pending');
+    assert.equal(c.ok, false);
+    assert.deepEqual(c.reasons, ['image-proof-missing']);
+  }
+  // legacy tag-derived ids are not an input any more
+  const legacy = classifyAgentWorker({ record: w.record, observation: w.observation, namespace: NS, session: { generation: 2 }, manifest: world().observation.deployment, resolveImageIds: () => [IMAGE_ID] });
+  assert.notEqual(legacy.state, 'ready');
+  assert.equal(withProof().state, 'ready');
+});
+
+test('T02 proof must equal the binding: same config but different target, retargeting, missing and foreign nodes refuse', () => {
+  const r = (mut) => withProof(mut);
+  const sameConfigOtherTarget = r((p) => { p.nodes[NODES[1]].targetDigest = OTHER; });
+  assert.equal(sameConfigOtherTarget.state, 'mismatch');
+  assert.match(sameConfigOtherTarget.reasons.join(), /image-proof-mismatch/);
+  assert.equal(r((p) => { p.digest = OTHER; }).state, 'mismatch');
+  assert.equal(r((p) => { p.nodes[NODES[0]].manifestDigest = OTHER; }).state, 'mismatch');
+  assert.equal(r((p) => { p.nodes[NODES[0]].configId = OTHER; }).state, 'mismatch');
+  assert.equal(r((p) => { delete p.nodes[NODES[1]]; }).state, 'mismatch');
+  assert.equal(r((p) => { p.nodes['foreign-node'] = p.nodes[NODES[0]]; }).state, 'mismatch');
+  assert.equal(r((p) => { p.ref = `offscreen-dev-workspace:agent-${'1'.repeat(64)}`; }).state, 'mismatch');
+  assert.equal(r((p) => { p.fingerprint = '1'.repeat(64); }).state, 'mismatch');
+  assert.equal(r((p) => { p.nodes = {}; }).state, 'mismatch');
+  // property order is irrelevant
+  assert.equal(r((p) => { p.nodes = Object.fromEntries(Object.entries(p.nodes).reverse()); }).state, 'ready');
+});
+
+test('T02 pod and container identity: node, container name, image digest, containerID and restartCount', () => {
+  const pod0 = (f) => (o) => f(o.pods[0]);
+  assert.equal(withProof(null, pod0((p) => { p.spec.nodeName = 'foreign-node'; })).state, 'mismatch');
+  // digest of any admitted tuple member is accepted; an unrelated digest is stale
+  for (const id of [DIGEST, CONFIG, MANIFEST]) assert.equal(withProof(null, pod0((p) => { p.status.containerStatuses[0].imageID = `x@${id}`; })).state, 'ready');
+  assert.equal(withProof(null, pod0((p) => { p.status.containerStatuses[0].imageID = `x@${OTHER}`; })).state, 'stale');
+  assert.equal(withProof(null, pod0((p) => { p.status.containerStatuses[0].image = `offscreen-dev-workspace:agent-${'1'.repeat(64)}`; })).state, 'stale');
+  assert.equal(withProof(null, pod0((p) => { p.status.containerStatuses[0].name = 'sidecar'; })).state, 'stale');
+  assert.equal(withProof(null, pod0((p) => { p.status.containerStatuses.push({ ...p.status.containerStatuses[0] }); })).state, 'stale');
+  for (const bad of [-1, 1.5, '0', undefined, null]) {
+    assert.equal(withProof(null, pod0((p) => { p.status.containerStatuses[0].restartCount = bad; })).state, 'stale', `restartCount ${bad}`);
+  }
+  for (const bad of ['', undefined, 7]) {
+    assert.equal(withProof(null, pod0((p) => { p.status.containerStatuses[0].containerID = bad; })).state, 'stale', `containerID ${bad}`);
+  }
+  const ok = withProof();
+  assert.deepEqual(ok.podIdentities.map((p) => [p.uid, p.node, p.restartCount]), POD_UIDS.map((u) => [u, NODES[0], 0]));
+  // missing container status: pending only while activating, stale when active
+  const noStatus = (o) => { o.pods[0].status.containerStatuses = []; };
+  assert.equal(withProof(null, noStatus).state, 'stale');
+  const pendingRec = rec('activation-pending', { desiredReplicas: 2 });
+  const act = withProof(null, noStatus, pendingRec);
+  assert.equal(act.state, 'pending');
+  assert.match(act.reasons.join(), /container-status-pending/);
+});
+
+test('T02 Namespace UID drift or a missing Namespace refuses; generation drift refuses', () => {
+  const drift = withProof(null, (o) => { o.namespaceObject.uid = '99999999-9999-4999-8999-999999999990'; });
+  assert.equal(drift.state, 'mismatch');
+  assert.match(drift.reasons.join(), /namespace-uid-mismatch/);
+  assert.equal(withProof(null, (o) => { o.namespaceObject.name = 'other'; }).state, 'mismatch');
+  for (const bad of [null, undefined, { name: NS }, { uid: NS_UID }, { name: NS, uid: '' }]) {
+    assert.equal(withProof(null, (o) => { o.namespaceObject = bad; }).state, 'unknown');
+  }
+  const w = world();
+  const gen = classifyAgentWorker({ record: w.record, observation: w.observation, namespace: NS, session: { generation: 1 }, manifest: world().observation.deployment, imageProof: goodProof() });
+  assert.equal(gen.state, 'mismatch');
+  assert.match(gen.reasons.join(), /generation-mismatch/);
+});
+
+test('T02 activation-pending stays valid after the observed generation advances; parked needs no image proof', () => {
+  const pendingRec = rec('activation-pending', { desiredReplicas: 2 });
+  const w = world();
+  const c = classifyAgentWorker({ record: pendingRec, observation: w.observation, namespace: NS, session: { generation: 1 }, manifest: world().observation.deployment, imageProof: goodProof() });
+  assert.equal(c.state, 'ready');
+  assert.equal(c.generation, 2);
+  const zero = { ok: true, deployment: { metadata: { uid: DEP_UID }, spec: { replicas: 0 }, status: {} }, replicaSets: [], pods: [] };
+  const parked = classifyAgentWorker({ record: rec('parked'), observation: zero, namespace: NS });
+  assert.deepEqual([parked.state, parked.ok], ['parked', true]);
+  assert.equal(classifyAgentWorker({ record: undefined, observation: null, namespace: NS }).state, 'not-selected');
+});
+
+function kubectlFake(over = {}) {
+  const w = world();
+  const calls = [];
+  const run = (args) => {
+    calls.push(args);
+    const ok = (o) => ({ status: 0, stdout: JSON.stringify(o) });
+    const res = args[args.indexOf('get') + 1];
+    if (res === 'namespace') return over.namespace ? over.namespace(args) : ok({ metadata: { name: NS, uid: NS_UID } });
+    if (res === 'deployments') return ok({ items: [{ ...w.observation.deployment, metadata: { ...w.observation.deployment.metadata, name: 'agent-worker' } }] });
+    if (res === 'replicasets') return ok({ items: w.observation.replicaSets });
+    return ok({ items: w.observation.pods });
+  };
+  return { run, calls, w };
+}
+
+test('T02 observation reads the exact Namespace under the dev context and rejects missing or malformed', () => {
+  const f = kubectlFake();
+  const obs = collectAgentWorkerObservation({ namespace: NS, run: f.run });
+  assert.deepEqual(obs.namespaceObject, { name: NS, uid: NS_UID });
+  assert.deepEqual(f.calls.at(-1), ['--context', 'kind-offscreen-dev', 'get', 'namespace', NS, '-o', 'json']);
+  assert.ok(f.calls.every((a) => a[0] === '--context' && a[1] === 'kind-offscreen-dev' && a.includes('get')), 'read-only gets only');
+  for (const bad of [{ status: 1, stdout: '' }, { status: 0, stdout: 'nope' }, { status: 0, stdout: '{}' }, { status: 0, stdout: JSON.stringify({ metadata: { name: NS } }) }, { status: 0, stdout: JSON.stringify({ metadata: { uid: NS_UID } }) }]) {
+    const g = kubectlFake({ namespace: () => bad });
+    assert.equal(collectAgentWorkerObservation({ namespace: NS, run: g.run }).namespaceObject, null);
+  }
+});
+
+test('T02 evaluateAgentReadiness: proof only when it is the sole missing item; exception is non-ready', () => {
+  const f = kubectlFake();
+  let calls = 0;
+  const base = { record: f.w.record, namespace: NS, run: f.run, session: { generation: 2 }, manifest: { ...world().observation.deployment, metadata: { ...world().observation.deployment.metadata, name: 'agent-worker' } } };
+  const ready = evaluateAgentReadiness({ ...base, verifyImage: (b) => { calls += 1; assert.equal(b, f.w.record.binding); return goodProof(); } });
+  assert.equal(ready.state, 'ready');
+  assert.equal(calls, 1);
+  // not otherwise ready: no proof is requested
+  calls = 0;
+  const notReady = evaluateAgentReadiness({ ...base, session: { generation: 1 }, verifyImage: () => { calls += 1; return goodProof(); } });
+  assert.equal(notReady.state, 'mismatch');
+  const podNotReady = kubectlFake();
+  podNotReady.w.observation.pods[1].status.conditions = [{ type: 'Ready', status: 'False' }];
+  const waiting = evaluateAgentReadiness({ ...base, run: podNotReady.run, verifyImage: () => { calls += 1; return goodProof(); } });
+  assert.equal(waiting.state, 'pending');
+  assert.equal(calls, 0, 'no proof per waiting iteration');
+  // exceptions and wrong proofs are never ready
+  const thrown = evaluateAgentReadiness({ ...base, verifyImage: () => { throw new Error('docker down'); } });
+  assert.deepEqual([thrown.state, thrown.ok, thrown.reasons], ['pending', false, ['image-proof-missing']]);
+  const wrong = evaluateAgentReadiness({ ...base, verifyImage: () => { const p = goodProof(); p.nodes[NODES[0]].targetDigest = OTHER; return p; } });
+  assert.equal(wrong.state, 'mismatch');
+});
+
+test('T02 status input: one fresh verification per active status; parked and failures carry none', () => {
+  const f = kubectlFake();
+  let calls = 0;
+  const mk = (record, extra = {}) => collectAgentWorkerStatusInput({
+    owner: { slotId: SLOT, namespace: NS }, registryRoot: '/r', sessionRoot: '/s', session: null, run: f.run,
+    readRecord: () => record, collect: () => ({ ...f.w.observation }), loadManifest: () => null, ...extra,
+  });
+  const active = mk(f.w.record, { verifyImage: () => { calls += 1; return goodProof(); } });
+  assert.equal(calls, 1);
+  assert.deepEqual(active.imageProof, goodProof());
+  const failed = mk(f.w.record, { verifyImage: () => { throw new Error('nope'); } });
+  assert.equal(failed.imageProof, null);
+  const parked = mk(rec('parked'), { verifyImage: () => { calls += 1; return goodProof(); } });
+  assert.equal(parked.imageProof, null);
+  const unobserved = mk(f.w.record, { collect: () => ({ ok: false }), verifyImage: () => { calls += 1; return goodProof(); } });
+  assert.equal(unobserved.imageProof, null);
+  assert.equal(calls, 1, 'no verification for parked or unobserved status');
+});
+
+const baseIdentity = () => ({
+  slotId: 'dev-1', namespace: NS, podName: 'p', podUid: POD_UIDS[0], deploymentUid: DEP_UID, sessionGeneration: 2, deploymentGeneration: 2,
+  bindingDigest: DIGEST, bindingFingerprint: FP, bindingNodes: 'n', namespaceUid: NS_UID, selectedNode: NODES[0], containerId: 'containerd://c0', restartCount: 0,
+  incarnation: { slotId: 'dev-1', namespace: NS, checkoutPath: '/c', gamePort: 1, tiltPort: 2, pid: 3, processStartTicks: '4', startedAt: 'x' },
+});
+
+test('T02 sameIdentity covers the 01 tuple and the 02 artifact and container tuple', () => {
+  assert.equal(sameIdentity(baseIdentity(), baseIdentity()), true);
+  const mutations = {
+    slotId: 'dev-2', namespace: 'x', podName: 'q', podUid: POD_UIDS[1], deploymentUid: POD_UIDS[1], sessionGeneration: 3, deploymentGeneration: 3,
+    bindingDigest: OTHER, bindingFingerprint: '1'.repeat(64), bindingNodes: 'm', namespaceUid: DEP_UID, selectedNode: NODES[1],
+    containerId: 'containerd://c9', restartCount: 1,
+  };
+  for (const [k, v] of Object.entries(mutations)) assert.equal(sameIdentity(baseIdentity(), { ...baseIdentity(), [k]: v }), false, k);
+  const inc = baseIdentity();
+  inc.incarnation.pid = 9;
+  assert.equal(sameIdentity(baseIdentity(), inc), false);
+});
+
+test('T02 exec: fresh proof before hook, before spawn and after close; identity carries the 02 tuple', async () => {
+  const f = execFixture();
+  try {
+    const seen = [];
+    f.deps.verifyImage = () => { seen.push(f.events.slice().join('>')); return goodProof(); };
+    const p = run(f, { beforeSpawn: () => { f.events.push('hook'); } });
+    await tick(20);
+    f.children[0].finish(OK_LINE, 0);
+    const r = await p;
+    assert.equal(seen.length, 3);
+    assert.deepEqual(seen, ['', 'hook', 'hook>spawn']);
+    assert.equal(r.uncertain, false);
+    assert.equal(r.identity.namespaceUid, NS_UID);
+    assert.equal(r.identity.selectedNode, NODES[0]);
+    assert.equal(r.identity.containerId, 'containerd://c1');
+    assert.equal(r.identity.restartCount, 0);
+    assert.equal(r.identity.bindingDigest, DIGEST);
+  } finally { f.cleanup(); }
+});
+
+test('T02 exec refuses without a spawn on missing, throwing or mismatched proof and on Namespace UID drift', async () => {
+  const cases = {
+    throws: (f) => { f.deps.verifyImage = () => { throw new Error('docker down'); }; },
+    retargeted: (f) => { f.deps.verifyImage = () => { const p = goodProof(); p.nodes[NODES[1]].targetDigest = OTHER; return p; }; },
+    nullProof: (f) => { f.deps.verifyImage = () => null; },
+    namespaceUid: (f) => { f.obs.namespaceObject.uid = '99999999-9999-4999-8999-999999999990'; },
+    namespaceMissing: (f) => { f.obs.namespaceObject = null; },
+    podOnWrongNode: (f) => { f.obs.pods[0].spec.nodeName = 'foreign-node'; },
+    wrongContainer: (f) => { f.obs.pods[0].status.containerStatuses[0].name = 'other'; },
+    changedImage: (f) => { f.obs.pods[1].status.containerStatuses[0].imageID = `x@${OTHER}`; },
+    noContainerId: (f) => { f.obs.pods[0].status.containerStatuses[0].containerID = ''; },
+    badRestart: (f) => { f.obs.pods[0].status.containerStatuses[0].restartCount = -1; },
+    generationDrift: (f) => { f.obs.deployment.metadata.generation = 3; },
+  };
+  for (const [name, arrange] of Object.entries(cases)) {
+    const f = execFixture();
+    try {
+      arrange(f);
+      await assert.rejects(run(f), refusalId('agent-exec-not-ready'), name);
+      assert.equal(f.spawns.length, 0, name);
+      assert.equal(f.releases, 1, name);
+    } finally { f.cleanup(); }
+  }
+});
+
+test('T02 exec: container or artifact change between verifications refuses before spawn', async () => {
+  for (const change of [
+    (f) => { f.obs.pods[0].status.containerStatuses[0].containerID = 'containerd://replaced'; f.obs.pods[1].status.containerStatuses[0].containerID = 'containerd://replaced2'; },
+    (f) => { f.obs.pods[0].status.containerStatuses[0].restartCount = 1; f.obs.pods[1].status.containerStatuses[0].restartCount = 1; },
+  ]) {
+    const f = execFixture();
+    try {
+      await assert.rejects(run(f, { beforeSpawn: () => change(f) }), refusalId('agent-exec-pod'));
+      assert.equal(f.spawns.length, 0);
+    } finally { f.cleanup(); }
+  }
+});
+
+test('T02 exec: unknown after spawn is never success (post-close proof failure, container change, Namespace drift)', async () => {
+  const afterClose = {
+    proofThrows: (f) => { let n = 0; f.deps.verifyImage = () => { n += 1; if (n >= 3) throw new Error('docker down'); return goodProof(); }; },
+    containerChanged: (f) => { f.children.onClose = () => { f.obs.pods.forEach((p) => { p.status.containerStatuses[0].restartCount = 2; }); }; },
+    namespaceDrift: (f) => { f.children.onClose = () => { f.obs.namespaceObject.uid = '99999999-9999-4999-8999-999999999990'; }; },
+  };
+  for (const [name, arrange] of Object.entries(afterClose)) {
+    const f = execFixture();
+    try {
+      arrange(f);
+      const p = run(f, {});
+      await tick(20);
+      f.children.onClose?.();
+      f.children[0].finish(OK_LINE, 0);
+      const r = await p;
+      assert.equal(f.spawns.length, 1, name);
+      assert.equal(r.uncertain, true, name);
+      assert.equal(r.finalIdentity, null, name);
+      assert.equal(r.classification.classification, 'transport-uncertain', name);
+      assert.equal(f.releases, 1, name);
+    } finally { f.cleanup(); }
+  }
 });

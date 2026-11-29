@@ -31,13 +31,14 @@ const ATTEMPT = '44444444-4444-4444-8444-444444444444';
 const RS_UID = '55555555-5555-4555-8555-555555555555';
 const POD_UID = '66666666-6666-4666-8666-666666666661';
 const NODES = ['offscreen-dev-control-plane', 'offscreen-dev-worker'];
-const IMAGE_ID = `sha256:${'9'.repeat(64)}`;
+const IMAGE_ID = CONFIG;
 
 function binding() {
   const nodes = {};
   for (const n of NODES) nodes[n] = { configId: CONFIG, manifestDigest: MANIFEST_DIGEST, targetDigest: DIGEST };
   return { ref: `offscreen-dev-workspace:agent-${FP}`, fingerprint: FP, digest: DIGEST, bundleSha256: 'e'.repeat(64), nodes };
 }
+const goodProof = () => ({ ref: binding().ref, fingerprint: FP, digest: DIGEST, nodes: structuredClone(binding().nodes) });
 const authored = () =>
   renderDevSlotAppGraph(SLOT, { schemaReady: true, ports: { game: 3100 } }, {
     agentWorker: { ref: binding().ref, bundleSha256: binding().bundleSha256, namespaceId: TEMPORAL_ID, replicas: 1, memoryProfile: 'lean' },
@@ -84,7 +85,7 @@ function liveObjects({ generation = 2, observedGeneration = generation } = {}) {
   const pod = {
     metadata: { name: 'agent-worker-abc-x', uid: POD_UID, labels: { ...templateLabels, 'pod-template-hash': 'abc' }, ownerReferences: [{ kind: 'ReplicaSet', uid: RS_UID, controller: true }] },
     spec: { ...defaulted(doc.spec.template.spec), nodeName: NODES[0], priority: 0, preemptionPolicy: 'PreemptLowerPriority', tolerations: [{ key: 'node.kubernetes.io/not-ready', operator: 'Exists', effect: 'NoExecute', tolerationSeconds: 300 }] },
-    status: { phase: 'Running', conditions: [{ type: 'Ready', status: 'True' }], containerStatuses: [{ ready: true, image: container.image, imageID: `docker.io/library/x@${IMAGE_ID}` }] },
+    status: { phase: 'Running', conditions: [{ type: 'Ready', status: 'True' }], containerStatuses: [{ name: 'agent-worker', containerID: 'containerd://c0', restartCount: 0, ready: true, image: container.image, imageID: `docker.io/library/x@${IMAGE_ID}` }] },
   };
   return { deployment, rs, pod };
 }
@@ -131,6 +132,7 @@ function fixture({ phase = null, session = 'active', manifest = true, sessionGen
     if (kube.throws && args.at(-1) === 'json') throw new Error('kubectl exploded');
     const ok = (obj) => ({ status: 0, stdout: JSON.stringify(obj) });
     if (args.includes('get') && args.includes('-o') && args.at(-1) === 'json') {
+      if (resource === 'namespace') return ok({ metadata: { name: NS, uid: NS_UID } });
       if (resource === 'deployments') return ok({ items: kube.deployments ?? (live ? [live.deployment] : []) });
       if (resource === 'replicasets') return ok({ items: live ? [live.rs] : [] });
       if (resource === 'pods') return ok({ items: kube.pods ?? (live ? [live.pod] : []) });
@@ -140,7 +142,7 @@ function fixture({ phase = null, session = 'active', manifest = true, sessionGen
   const lines = [];
   const status = () =>
     runDevSelectedStatusCli({ record: owner }, {
-      registryRoot: root, run, resolveImageIds: () => [IMAGE_ID], log: (l) => lines.push(l),
+      registryRoot: root, run, verifyImage: () => goodProof(), log: (l) => lines.push(l),
       processDeps: { pidAlive: () => true, readStartTicks: () => '100' },
     });
   return { status, lines, calls, base, record, root, owner, agentLine: () => lines.find((l) => l.startsWith('agent-worker')) };
