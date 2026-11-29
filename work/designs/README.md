@@ -18,7 +18,7 @@ Active investigations belong in `open/`; deferred worthwhile investigations belo
 
 ## Wiki refoundation checkpoint
 
-E1–E4 are accepted. [E4 Technical knowledge](archive/technical-knowledge-refoundation/README.md) closed at `14461bef299bcfb4f374754a9a24a8a9f63372a0`. [E5 Whole-wiki integration](backlog/whole-wiki-integration/README.md) remains deferred until owner selection; not commissioned.
+E1–E4 are accepted. [E4 Technical knowledge](archive/technical-knowledge-refoundation/README.md) closed at `14461bef299bcfb4f374754a9a24a8a9f63372a0`. [E5 Whole-wiki integration](open/whole-wiki-integration/README.md) is selected for Design investigation 2026-11-29; proposed editorial target, not ratified or commissioned.
 
 ## Open dossier inventory (pre-triage)
 
