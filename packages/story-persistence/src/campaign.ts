@@ -180,7 +180,7 @@ export const storyDelegationPolicyCommand = pgTable(
     resultVersion: integer('result_version').notNull(),
   },
   (t) => [
-    primaryKey({ columns: [t.storyId, t.operationId] }),
+    primaryKey({ name: 'story_delegation_policy_command_pkey', columns: [t.storyId, t.operationId] }),
     check(
       'story_delegation_policy_command_version',
       sql`${t.resultVersion} > 0`,

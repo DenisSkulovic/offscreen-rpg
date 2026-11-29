@@ -14,7 +14,12 @@ import { createStories } from '@offscreen/story-engine/stories';
 // leave `dist/src/activities.js` behind and otherwise shadow `activities/index.js`
 // in incremental/local builds, silently dropping newly registered activities.
 import { createWorkerActivities } from '../activities/index';
+import {
+  classifyRuntimeError,
+  writeRuntimeLog,
+} from '@offscreen/runtime-logging';
 import { closeWorkerConnections } from './connections';
+import { createRelayLifecycle } from './relay-lifecycle';
 import {
   WRITER_CONTINUATION_ADMISSION_SCRIPTED,
   type WorkerConfig,
@@ -99,27 +104,25 @@ export async function startRuntime(
       controller.signal,
       report,
     );
-    // Attach the rejection handler immediately; main also observes completion.
-    const done = work.finally(() => controller.abort());
-    void done.catch(() => {});
-    let stopping: Promise<void> | undefined;
-    return {
-      done,
-      stop() {
-        return (stopping ??= (async () => {
-          controller.abort();
-          await relay;
-          if (worker.getState() === 'RUNNING') {
-            worker.shutdown();
-          }
-          await work.finally(async () => {
-            await closeWorkerConnections({ native, connection });
-          });
-        })());
-      },
-    };
+    return createRelayLifecycle({
+      abort: () => controller.abort(),
+      relay,
+      work,
+      worker,
+      closeConnections: () => closeWorkerConnections({ native, connection }),
+    });
   } catch (error) {
-    await closeWorkerConnections({ native, connection });
+    try {
+      await closeWorkerConnections({ native, connection });
+    } catch (cleanupError) {
+      writeRuntimeLog({
+        level: 'error',
+        event: 'worker.runtime.cleanup_failed',
+        message: 'Worker startup cleanup failed.',
+        service: 'worker',
+        errorKind: classifyRuntimeError(cleanupError),
+      });
+    }
     throw error;
   }
 }

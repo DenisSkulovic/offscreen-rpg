@@ -2,6 +2,7 @@ import {
   createAdmissionController,
   type AcquireOptions,
   type AdmissionClock,
+  type CompletionPolicy,
   type ReleasableClient,
 } from './admission';
 import type { AdmissionInstrumentation } from '../telemetry/runtime.js';
@@ -18,6 +19,18 @@ export interface ManagedClientOptions<C extends ReleasableClient> {
 
 export interface ManagedClientRuntime<C extends ReleasableClient> {
   withClient<T>(
+    options: Pick<
+      AcquireOptions,
+      'timeoutMs' | 'signal' | 'workload' | 'operationName'
+    >,
+    run: (
+      client: C,
+      remainingMs: () => number,
+      discard: () => void,
+    ) => Promise<T>,
+  ): Promise<T>;
+  /** Internal: settled-transaction lease for the managed transaction executor only. */
+  withTransactionClient<T>(
     options: Pick<
       AcquireOptions,
       'timeoutMs' | 'signal' | 'workload' | 'operationName'
@@ -84,7 +97,8 @@ export function createManagedClientRuntime<C extends ReleasableClient>(
   let closePromise: Promise<void> | undefined;
   let ended = false;
 
-  const withClient = async <T>(
+  const lease = async <T>(
+    completionPolicy: CompletionPolicy,
     acquireOptions: Pick<
       AcquireOptions,
       'timeoutMs' | 'signal' | 'workload' | 'operationName'
@@ -97,12 +111,20 @@ export function createManagedClientRuntime<C extends ReleasableClient>(
   ): Promise<T> => {
     outstanding += 1;
     try {
-      return await admission.acquire(acquireOptions, run);
+      return await admission.acquire(acquireOptions, run, completionPolicy);
     } finally {
       outstanding -= 1;
       notifyIfIdle();
     }
   };
+
+  const withClient: ManagedClientRuntime<C>['withClient'] = (
+    acquireOptions,
+    run,
+  ) => lease('callback-deadline', acquireOptions, run);
+
+  const withTransactionClient: ManagedClientRuntime<C>['withTransactionClient'] =
+    (acquireOptions, run) => lease('settled-transaction', acquireOptions, run);
 
   const close = (): Promise<void> => {
     if (closePromise) {
@@ -121,5 +143,5 @@ export function createManagedClientRuntime<C extends ReleasableClient>(
     return closePromise;
   };
 
-  return { withClient, close };
+  return { withClient, withTransactionClient, close };
 }

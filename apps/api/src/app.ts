@@ -29,6 +29,10 @@ import type {
 import type { DocumentStore, RulePackageReference } from '@offscreen/documents';
 import type { ApiOptionalExtension } from './lab-host-contract.js';
 import { buildApiControllers } from './bootstrap/api-controllers.js';
+import {
+  classifyRuntimeError,
+  writeRuntimeLog,
+} from '@offscreen/runtime-logging';
 import { buildApiProviders } from './bootstrap/api-providers.js';
 
 @Module({})
@@ -69,116 +73,159 @@ export type CreateAppOptions = Readonly<{
   terminalPairingHmacSecret?: string;
 }>;
 
+function reportCleanupFailure(event: string, error: unknown) {
+  try {
+    writeRuntimeLog({
+      level: 'error',
+      event,
+      message: 'API application cleanup failed after a startup failure.',
+      service: 'api',
+      errorKind: classifyRuntimeError(error),
+    });
+  } catch {
+    /* diagnostics must not replace the startup failure */
+  }
+}
+
 export async function createApp(
   database: Database,
   auth: Auth,
   origin: string,
   options: CreateAppOptions = {},
 ) {
-  let storyUpdateHub = options.storyUpdateHub ?? null;
+  let selectedHub = options.storyUpdateHub ?? null;
   if (options.storyUpdateHub === undefined) {
-    storyUpdateHub = options.databaseConfig
+    selectedHub = options.databaseConfig
       ? createStoryUpdateHub(options.databaseConfig)
       : null;
   }
-  if (storyUpdateHub) {
-    await storyUpdateHub.start();
-  }
-  const stories = createStoryApplication(database, {
-    ...(options.documentStore ? { documentStore: options.documentStore } : {}),
-    ...(options.defaultRules ? { defaultRules: options.defaultRules } : {}),
-    ...(options.readCache ? { cache: options.readCache } : {}),
-    ...(options.storySnapshotCache
-      ? { storySnapshotCache: options.storySnapshotCache }
-      : {}),
-    ...(options.onCacheIncident
-      ? { onCacheIncident: options.onCacheIncident }
-      : {}),
-    ...(options.optionalExtension?.fixtureSourceCanRespond
-      ? {
-          fixtureSourceCanRespond:
-            options.optionalExtension.fixtureSourceCanRespond,
-        }
-      : {}),
-  });
-  const requireExplicitStoryAuthority =
-    (process.env['OFFSCREEN_DOCUMENT_STORE'] ?? '').trim().toLowerCase() ===
-    's3';
-  const storyAuthority =
-    options.storyAuthority ??
-    readStoryAuthorityConfig(process.env, {
-      requireExplicitMode: requireExplicitStoryAuthority,
-    });
-  const launchAuthority =
-    storyAuthority.mode === 'embedded'
-      ? createGameAuthoritySeam(database, {
-          ...(options.documentStore
-            ? { documentStore: options.documentStore }
-            : {}),
-          ...(options.defaultRules
-            ? { defaultRules: options.defaultRules }
-            : {}),
-        })
-      : null;
-  const storySeam = storySeamFor(
-    {
-      ...stories,
-      ...(launchAuthority
+  // One shared close promise for the root failure path and the Nest hook.
+  let hubClosing: Promise<void> | undefined;
+  const closeHubOnce = (): Promise<void> => {
+    hubClosing ??= Promise.resolve().then(() => selectedHub?.close());
+    return hubClosing;
+  };
+  const guardedHub: StoryUpdateHub | null = selectedHub
+    ? { ...selectedHub, close: closeHubOnce }
+    : null;
+  let app: NestExpressApplication | undefined;
+  try {
+    if (guardedHub) {
+      await guardedHub.start();
+    }
+    const stories = createStoryApplication(database, {
+      ...(options.documentStore
+        ? { documentStore: options.documentStore }
+        : {}),
+      ...(options.defaultRules ? { defaultRules: options.defaultRules } : {}),
+      ...(options.readCache ? { cache: options.readCache } : {}),
+      ...(options.storySnapshotCache
+        ? { storySnapshotCache: options.storySnapshotCache }
+        : {}),
+      ...(options.onCacheIncident
+        ? { onCacheIncident: options.onCacheIncident }
+        : {}),
+      ...(options.optionalExtension?.fixtureSourceCanRespond
         ? {
-            putLaunch: (args) => launchAuthority.putLaunch(args),
-            getLaunch: (args) => launchAuthority.getLaunch(args),
+            fixtureSourceCanRespond:
+              options.optionalExtension.fixtureSourceCanRespond,
           }
         : {}),
-    },
-    storyAuthority,
-  );
-  const app = await NestFactory.create<NestExpressApplication>(
-    {
-      module: AppModule,
-      controllers: buildApiControllers(options.optionalExtension),
-      providers: buildApiProviders({
-        database,
-        auth,
-        origin,
-        identity: options.identity,
-        optionalExtension: options.optionalExtension,
-        storytellerExecution: options.storytellerExecution,
-        storytellerUsagePolicy: options.storytellerUsagePolicy,
-        closeCache: options.closeCache,
-        documentStore: options.documentStore,
-        openingContent: options.openingContent,
-        scriptedOpeningFallback: options.scriptedOpeningFallback,
-        storyUpdateHub,
-        stories,
-        storySeam,
-        terminalPairingHmacSecret: options.terminalPairingHmacSecret,
-      }),
-    },
-    {
-      logger: ['error', 'warn', 'log'],
-      bodyParser: false,
-    },
-  );
-  const express: Express = app.getHttpAdapter().getInstance();
-  express.use(
-    '/api',
-    (request: Request, response: Response, next: NextFunction) => {
-      request.headers['x-offscreen-client-ip'] =
-        request.socket.remoteAddress ?? '127.0.0.1';
-      response.setHeader('Cache-Control', 'no-store');
-      if (
-        ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method) &&
-        !request.path.startsWith('/auth/') &&
-        request.headers.origin !== origin
-      ) {
-        response.status(403).json({ code: 'invalid_origin' });
-        return;
+    });
+    const requireExplicitStoryAuthority =
+      (process.env['OFFSCREEN_DOCUMENT_STORE'] ?? '').trim().toLowerCase() ===
+      's3';
+    const storyAuthority =
+      options.storyAuthority ??
+      readStoryAuthorityConfig(process.env, {
+        requireExplicitMode: requireExplicitStoryAuthority,
+      });
+    const launchAuthority =
+      storyAuthority.mode === 'embedded'
+        ? createGameAuthoritySeam(database, {
+            ...(options.documentStore
+              ? { documentStore: options.documentStore }
+              : {}),
+            ...(options.defaultRules
+              ? { defaultRules: options.defaultRules }
+              : {}),
+          })
+        : null;
+    const storySeam = storySeamFor(
+      {
+        ...stories,
+        ...(launchAuthority
+          ? {
+              putLaunch: (args) => launchAuthority.putLaunch(args),
+              getLaunch: (args) => launchAuthority.getLaunch(args),
+            }
+          : {}),
+      },
+      storyAuthority,
+    );
+    app = await NestFactory.create<NestExpressApplication>(
+      {
+        module: AppModule,
+        controllers: buildApiControllers(options.optionalExtension),
+        providers: buildApiProviders({
+          database,
+          auth,
+          origin,
+          identity: options.identity,
+          optionalExtension: options.optionalExtension,
+          storytellerExecution: options.storytellerExecution,
+          storytellerUsagePolicy: options.storytellerUsagePolicy,
+          closeCache: options.closeCache,
+          documentStore: options.documentStore,
+          openingContent: options.openingContent,
+          scriptedOpeningFallback: options.scriptedOpeningFallback,
+          storyUpdateHub: guardedHub,
+          stories,
+          storySeam,
+          terminalPairingHmacSecret: options.terminalPairingHmacSecret,
+        }),
+      },
+      {
+        logger: ['error', 'warn', 'log'],
+        bodyParser: false,
+        abortOnError: false,
+      },
+    );
+    const express: Express = app.getHttpAdapter().getInstance();
+    express.use(
+      '/api',
+      (request: Request, response: Response, next: NextFunction) => {
+        request.headers['x-offscreen-client-ip'] =
+          request.socket.remoteAddress ?? '127.0.0.1';
+        response.setHeader('Cache-Control', 'no-store');
+        if (
+          ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method) &&
+          !request.path.startsWith('/auth/') &&
+          request.headers.origin !== origin
+        ) {
+          response.status(403).json({ code: 'invalid_origin' });
+          return;
+        }
+        next();
+      },
+    );
+    express.all('/api/auth/{*path}', toNodeHandler(auth));
+    app.useBodyParser('json', { limit: '64kb' });
+    app.setGlobalPrefix('api');
+    return app;
+  } catch (error) {
+    if (app) {
+      try {
+        await app.close();
+      } catch (closeError) {
+        reportCleanupFailure('api.runtime.cleanup_failed', closeError);
       }
-      next();
-    },
-  );
-  express.all('/api/auth/{*path}', toNodeHandler(auth));
-  app.useBodyParser('json', { limit: '64kb' });
-  app.setGlobalPrefix('api');
-  return app;
+    }
+    try {
+      await closeHubOnce();
+    } catch (closeError) {
+      reportCleanupFailure('api.database.listener_cleanup_failed', closeError);
+    }
+    throw error;
+  }
 }
