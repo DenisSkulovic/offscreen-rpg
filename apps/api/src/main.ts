@@ -73,6 +73,7 @@ async function main() {
           ...(documentStore ? { documentStore } : {}),
           ...(defaultRules ? { defaultRules } : {}),
           terminalPairingHmacSecret: authConfig.secret,
+          webOwnerHmacSecret: authConfig.secret,
           storytellerExecution: readStorytellerExecution(process.env),
           storySnapshotCache: createStorySnapshotCache(
             cache.store,

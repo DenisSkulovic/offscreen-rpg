@@ -114,10 +114,11 @@ export async function withAppIntegration(
       return { ...result, options: result.options ?? {} };
     },
   };
+  const webOwnerHmacSecret = 'integration-only-not-a-runtime-secret-1234';
   const auth = betterAuth({
     ...authOptions(database, {
       origin,
-      secret: 'integration-only-not-a-runtime-secret-1234',
+      secret: webOwnerHmacSecret,
       githubClientId: 'test-client',
       githubClientSecret: 'test-secret',
     }),
@@ -125,6 +126,7 @@ export async function withAppIntegration(
   });
   const app = await createLabApp(database, auth, origin, {
     databaseConfig: config,
+    webOwnerHmacSecret,
     ...(options.chamberStorytellerControl
       ? { chamberStorytellerControl: options.chamberStorytellerControl }
       : {}),
