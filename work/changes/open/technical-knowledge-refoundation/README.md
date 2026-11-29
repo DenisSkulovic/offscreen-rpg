@@ -15,7 +15,7 @@
 | [PWR-E4-05 Frontend architecture and interaction](../../archive/2026-11/other/2026-11-29--pwr-e4-05-client-architecture/CHANGE.md) | 3 | Source-joined; joint semantic proof remains with PWR-E4-11 and is not passed |
 | [PWR-E4-06 Presentation, accessibility and POC](../../archive/2026-11/other/2026-11-29--pwr-e4-06-presentation-and-accessibility/CHANGE.md) | 5 | Source-joined; joint semantic proof remains with PWR-E4-11 and is not passed |
 | [PWR-E4-07 Administration, trust and spending](2026-11-29--pwr-e4-07-staff-and-trust/CHANGE.md) | 5 | READY; shared branch preparation and plan guard |
-| [PWR-E4-08 Application observability and evidence](2026-11-29--pwr-e4-08-application-observability/CHANGE.md) | 5 | READY; shared branch preparation and plan guard |
+| [PWR-E4-08 Application observability and evidence](../../archive/2026-11/other/2026-11-29--pwr-e4-08-application-observability/CHANGE.md) | 5 | Source-joined; joint semantic proof remains with PWR-E4-11 and is not passed |
 | [PWR-E4-09 Chamber and experiment semantics](2026-11-29--pwr-e4-09-chamber-and-experiments/CHANGE.md) | 2 | READY; shared branch preparation and plan guard |
 | [PWR-E4-10 Product-facing platform boundaries](2026-11-29--pwr-e4-10-platform-boundaries/CHANGE.md) | 3 | READY; shared branch preparation and plan guard |
 | [PWR-E4-11 Canonical publication and joint acceptance](2026-11-29--pwr-e4-11-canonical-cutover/CHANGE.md) | 1 | READY (dependency-gated); 01–10 joined; exact stage inventory; current-main reconciliation |
