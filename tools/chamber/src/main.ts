@@ -632,6 +632,8 @@ const chamberIdentity = {
 const chamberHostOptions = {
   databaseConfig: config,
   identity: chamberIdentity,
+  webOwnerHmacSecret: authConfig.secret,
+  webV1LocalFixedIdentity: true as const,
   documentStore,
   defaultRules: {
     ruleSetId: defaultRulePackage.manifest.ruleSetId,
