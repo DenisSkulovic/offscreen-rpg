@@ -14,6 +14,10 @@ Planner captures a clean exact main SHA, current worktree/branch ownership, rele
 
 Before joint cutover, reconcile actual current main versus frozen source and draft; compare protected owners against current integration baseline (not old source snapshot). Concurrent engineering changes win for their own accepted scope; unknown overlapping semantics return to planner. Source-only drift may update evidence and anchors without changing policy. Re-run affected proof when the candidate changes. Validate exact staging inventory before publication; refuse unknown or foreign paths. Publish all approved replacements and dependent repairs together; no partial canon on main. Remove exactly authorized staging files; never use a broad deletion without inventory equality. Check protected owners byte-for-byte except exact reviewed link corrections and independently integrated engineering edits; no product meaning, code, configuration, schema, tests, deployment or agent rules changed by E4. Scoped source-adjacent README route fixes are documentation only and must not overwrite ongoing engineering work. No queue change.
 
+## Transferred construction obligations
+
+PWR-E4-04 source construction (five staged storyteller drafts, exact heading sequences) is a Change-level source gate. Joint semantic, graph and reader-journey acceptance for those articles stays with PWR-E4-11 and is not passed.
+
 ## Joint semantic acceptance
 
 For each case record actual owner/heading, substantive answer, exact source/evidence scope, disposition and the wrong answer that must be rejected. A correct link to the wrong authority is a failure. Require both authoring source postconditions and joint acceptance of the exact integrated revision.
