@@ -4,7 +4,7 @@
 
 | Change | Source prerequisites | Selected outcome / join gate |
 | --- | --- | --- |
-| [DER-E1-01](2026-11-29--der-e1-01-session-custody/CHANGE.md) | None | Exact v2 session authority, serialized startup/forward/park and exec; focused injected lifecycle proof |
+| DER-E1-01 | None | **Done at source scope 2026-11-29**, archived: [packet](../../archive/2026-11/infrastructure/2026-11-29--der-e1-01-session-custody/CHANGE.md); source `6f151e768`, `0dd533281`, `d6b6b4621`, `1f435eefd`; joined to `implementation/developer-environment-reliability` in merge `cc6fd7e1591b3fae5cda7e35121203156431631f`; 221/221 PROOF PASS, native NOT RUN; 02 dispatchable on commission |
 | [DER-E1-02](2026-11-29--der-e1-02-artifact-identity/CHANGE.md) | 01 (shared exec identity) | Actual admitted image receipt and fresh immutable all-node / Pod identity; source and adapter fixtures |
 | [DER-E1-03](2026-11-29--der-e1-03-native-evidence/CHANGE.md) | 01 + 02 | Qualification process, logs, metrics and shutdown evidence bound to real incarnations; original oracle unchanged |
 | DER-E1-04 | None | **Done at source scope 2026-11-29**, archived: [packet](../../archive/2026-11/infrastructure/2026-11-29--der-e1-04-image-factory/CHANGE.md); source `f2420f01a`, `63b9345eb`; joined to `implementation/developer-environment-reliability` in merge `9c41b3eea5377b7491fecd23005922d6f5b925a9`; 63/63 fixture PASS, native warm timing NOT RUN |
