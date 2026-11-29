@@ -130,7 +130,7 @@ function podRequest(pod) {
  * other reserved optional limits; then schedulable-node placement from
  * allocatable minus bound nonterminal Pod requests. Unknown refuses.
  */
-export function assessAgentCapacity(input) {
+export function assessHostCapacity(input) {
   const profile = AGENT_MEMORY_MIB[input.memoryProfile];
   if (!profile || ![1, 2].includes(input.replicas)) return { ok: false, id: 'capacity-selection', detail: 'invalid selection' };
   const mem = input.memAvailableKib;
@@ -142,6 +142,27 @@ export function assessAgentCapacity(input) {
   if (mem < needKib) {
     return { ok: false, id: 'capacity-host', detail: `available ${Math.floor(mem / 1024)}MiB is below required ${Math.ceil(needKib / 1024)}MiB` };
   }
+  return { ok: true, needKib };
+}
+
+/** Sum of OTHER slots' pending optional reservation limits (MiB) in one registry snapshot. */
+export function sumOtherReservedMiB(snapshot, slotId) {
+  let total = 0;
+  for (const [id, env] of Object.entries(snapshot?.environmentsById ?? {})) {
+    const a = env?.agentWorker;
+    if (id === slotId || !a) continue;
+    if (['prepare-pending', 'create-pending', 'activation-pending'].includes(a.phase)) {
+      total += a.desiredReplicas * AGENT_MEMORY_MIB[a.memoryProfile].limit;
+    }
+  }
+  return total;
+}
+
+export function assessAgentCapacity(input) {
+  const host = assessHostCapacity(input);
+  if (!host.ok) return host;
+  const profile = AGENT_MEMORY_MIB[input.memoryProfile];
+  const needKib = host.needKib;
   const cluster = input.cluster;
   if (!cluster?.ok || !Array.isArray(cluster.nodes) || !Array.isArray(cluster.pods)) {
     return { ok: false, id: 'capacity-unknown', detail: 'node and Pod observation failed' };
@@ -332,10 +353,31 @@ export async function admitAgentWorker(plan, ctx, agent) {
     manifestSha256: retained?.manifestSha256 ?? null,
   };
   let current;
+  // Atomic admission: host headroom and other slots' reservations are judged
+  // from the registry snapshot read inside the same synchronous critical
+  // section as the prepare-pending write. Nothing async runs under that lock.
+  const admit = (snapshot) => {
+    let mem;
+    try {
+      const read = agent.readMemAvailableKibSync ?? agent.readMemAvailableKib;
+      mem = read.call(agent);
+    } catch {
+      mem = Number.NaN;
+    }
+    if (mem && typeof mem.then === 'function') mem = Number.NaN;
+    const host = assessHostCapacity({
+      memAvailableKib: mem,
+      otherReservedMiB: sumOtherReservedMiB(snapshot, ctx.record.slotId),
+      replicas: selection.replicas,
+      memoryProfile: selection.memoryProfile,
+    });
+    return host.ok ? { ok: true } : { ok: false, detail: `${host.id}: ${host.detail}` };
+  };
   try {
-    agent.cas({ expected: retained, next: pending });
+    agent.cas({ expected: retained, next: pending, admit });
     current = pending;
   } catch (error) {
+    if (error?.id === 'agent-worker-capacity') return refuse('agent-worker-capacity', error.message);
     return refuse('agent-journal', `prepare-pending was not persisted: ${error?.id ?? 'refused'}`);
   }
 
@@ -451,30 +493,22 @@ export async function createLiveAgentDeps(input) {
     }
   };
   const slotId = input.owner?.slotId;
+  const memKib = () => {
+    try {
+      return Number(readFileSync('/proc/meminfo', 'utf8').match(/^MemAvailable:\s+(\d+)\s+kB/m)?.[1] ?? 0);
+    } catch {
+      return 0;
+    }
+  };
   return {
     lockHeld: () => input.slotLock?.isHeld?.() === true,
     newId: () => randomUUID(),
     observeNamespace: (name, id) => observeRegisteredDevNamespace(name, id),
-    cas: ({ expected, next, noUnknownMutation }) =>
-      registry.compareAndWriteAgentWorker({ registryRoot: input.registryRoot, slotId, slotLock: input.slotLock, expected, next, noUnknownMutation }),
-    readMemAvailableKib: () => {
-      try {
-        return Number(readFileSync('/proc/meminfo', 'utf8').match(/^MemAvailable:\s+(\d+)\s+kB/m)?.[1] ?? 0);
-      } catch {
-        return 0;
-      }
-    },
-    readOtherReservedMiB: () => {
-      let total = 0;
-      for (const [id, env] of Object.entries(registry.readExistingRegistryV2(input.registryRoot).environmentsById)) {
-        const a = env.agentWorker;
-        if (id === slotId || !a) continue;
-        if (['prepare-pending', 'create-pending', 'activation-pending'].includes(a.phase)) {
-          total += a.desiredReplicas * AGENT_MEMORY_MIB[a.memoryProfile].limit;
-        }
-      }
-      return total;
-    },
+    cas: ({ expected, next, noUnknownMutation, admit }) =>
+      registry.compareAndWriteAgentWorker({ registryRoot: input.registryRoot, slotId, slotLock: input.slotLock, expected, next, noUnknownMutation, admit }),
+    readMemAvailableKibSync: memKib,
+    readMemAvailableKib: memKib,
+    readOtherReservedMiB: () => sumOtherReservedMiB(registry.readExistingRegistryV2(input.registryRoot), slotId),
     observeCluster: () => {
       const nodes = json(['get', 'nodes']);
       const pods = json(['get', 'pods', '-A']);

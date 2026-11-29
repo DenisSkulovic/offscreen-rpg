@@ -2141,12 +2141,12 @@ test('agent startup: record becomes active only after exact readiness', async ()
   const worktree = mkdtempSync(join(tmpdir(), 'offscreen-wt-agent-ready-'));
   const harness = ownedLaunch(worktree);
   const f = agentLaunchFixture();
-  const readiness = [{ ok: false, state: 'pending' }, { ok: true, state: 'ready' }];
+  const readiness = [{ ok: false, state: 'pending' }, { ok: true, state: 'ready', generation: 2 }];
   await harness.launch({
     spawnFn: fakeSpawn(),
     agentStartup: f.agent,
     readAgentWorkerRecord: () => f.record,
-    collectAgentReadiness: async () => readiness.shift() ?? { ok: true, state: 'ready' },
+    collectAgentReadiness: async () => readiness.shift() ?? { ok: true, state: 'ready', generation: 2 },
     collectStartupReadiness: async () => fullReadiness(),
     startupWindowMs: 10,
     startupPollMs: 1,
@@ -2157,4 +2157,6 @@ test('agent startup: record becomes active only after exact readiness', async ()
     }),
   });
   assert.deepEqual(f.calls, ['strict', 'cas:active']);
+  // the verified active generation (not the baseline 1) is persisted before activation
+  assert.equal(readEnvironmentSession(environmentSessionRoot(harness.registryRoot), 'dev-2').agentWorker.generation, 2);
 });

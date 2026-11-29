@@ -1137,6 +1137,13 @@ export function readAgentWorkerRecord(registryRoot, slotId) {
  * unattached target, or a released/foreign slot lock refuses with the old
  * durable record intact.
  *
+ * Optional `admit` is a SYNCHRONOUS predicate run inside the registry lock after
+ * the expected-record check and before the write. It receives a private copy of
+ * the freshly read snapshot (so cross-slot reservations are summed atomically
+ * with the write). A non-ok result, a throw or an async (thenable) result
+ * refuses with `agent-worker-capacity` and leaves the registry bytes unchanged.
+ * No awaits or external commands may happen while the lock is held.
+ *
  * @param {{
  *   registryRoot: string,
  *   slotId: string,
@@ -1144,6 +1151,7 @@ export function readAgentWorkerRecord(registryRoot, slotId) {
  *   expected: object | null,
  *   next: object | null,
  *   noUnknownMutation?: boolean,
+ *   admit?: (snapshot: object, context: { slotId: string }) => { ok: boolean, detail?: string },
  *   lockTimeoutMs?: number,
  * }} options
  * @returns {{ agentWorker: object | null }}
@@ -1188,6 +1196,20 @@ export function compareAndWriteAgentWorker(options) {
           'agent-worker-stale',
           `agentWorker record of ${slotId} no longer matches the expected predecessor.`,
         );
+      }
+      if (options.admit !== undefined) {
+        let verdict;
+        try {
+          verdict = options.admit(structuredClone(snapshot), { slotId });
+        } catch {
+          verdict = { ok: false, detail: 'admission predicate failed' };
+        }
+        if (verdict && typeof verdict.then === 'function') {
+          throw refusal('agent-worker-capacity', 'admission predicate must be synchronous');
+        }
+        if (verdict?.ok !== true) {
+          throw refusal('agent-worker-capacity', verdict?.detail ?? 'capacity admission refused');
+        }
       }
       if (options.next === null) {
         delete record.agentWorker;

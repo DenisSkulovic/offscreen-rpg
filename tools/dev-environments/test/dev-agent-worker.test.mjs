@@ -395,14 +395,14 @@ function world(over = (o) => o) {
       spec: { replicas: 2, template: { spec: { containers: [container()] } } },
       status: { observedGeneration: 2, replicas: 2, updatedReplicas: 2, readyReplicas: 2, availableReplicas: 2 },
     },
-    replicaSets: [{ metadata: { uid: RS_UID, ownerReferences: ownerRef('Deployment', DEP_UID), annotations: { 'deployment.kubernetes.io/revision': '1' } } }],
+    replicaSets: [{ metadata: { uid: RS_UID, ownerReferences: ownerRef('Deployment', DEP_UID), annotations: { 'deployment.kubernetes.io/revision': '1' } }, spec: { replicas: 2, template: { spec: { containers: [container()] } } } }],
     pods: [pod(0), pod(1)],
   };
   return { record: r, observation: over(observation) ?? observation, pod };
 }
 const classify = (over = (o) => o, record) => {
   const w = world(over);
-  return classifyAgentWorker({ record: record ?? w.record, observation: w.observation, namespace: NS, session: { generation: 1 }, resolveImageIds: () => [IMAGE_ID] });
+  return classifyAgentWorker({ record: record ?? w.record, observation: w.observation, namespace: NS, session: { generation: 2 }, manifest: world().observation.deployment, resolveImageIds: () => [IMAGE_ID] });
 };
 
 test('T04 observation: exact two-replica ready, then each negative classification', () => {
@@ -411,7 +411,7 @@ test('T04 observation: exact two-replica ready, then each negative classificatio
   assert.deepEqual(classify().podUids, POD_UIDS);
   assert.match(classify((o) => { o.deployment.metadata.uid = DEP_UID.replace('3', '9'); }).reasons.join(), /uid-mismatch/);
   assert.match(classify((o) => { o.deployment.status.observedGeneration = 1; }).reasons.join(), /generation-pending/);
-  const gen = classifyAgentWorker({ ...world(), record: world().record, observation: world().observation, namespace: NS, session: { generation: 5 }, resolveImageIds: () => [IMAGE_ID] });
+  const gen = classifyAgentWorker({ ...world(), record: world().record, observation: world().observation, namespace: NS, session: { generation: 5 }, manifest: world().observation.deployment, resolveImageIds: () => [IMAGE_ID] });
   assert.match(gen.reasons.join(), /generation-mismatch/);
   assert.equal(classify((o) => { o.deployment.spec.template.spec.containers[0].image = 'offscreen-dev-workspace:agent-' + '1'.repeat(64); }).state, 'stale');
   assert.equal(classify((o) => { o.pods[0].status.containerStatuses[0].imageID = `x@sha256:${'9'.repeat(64)}`; }).state, 'stale');
@@ -844,7 +844,7 @@ function execFixture({ spawnImpl, observe, lease = true, session = true, timeout
     writeEnvironmentSession(environmentSessionRoot(root), {
       slotId: 'dev-1', namespace: NS, checkoutPath: T6_CHECKOUT, gamePort: 13104, tiltPort: 13106,
       pid: 40, processStartTicks: '100', forwardPid: 41, forwardStartTicks: '100', consumerId: 'c',
-      agentWorker: { binding: binding(), deploymentUid: DEP_UID, desiredReplicas: 2, generation: 1, memoryProfile: 'lean' },
+      agentWorker: { binding: binding(), deploymentUid: DEP_UID, desiredReplicas: 2, generation: 2, memoryProfile: 'lean' },
     });
   }
   const w = world();
@@ -855,6 +855,7 @@ function execFixture({ spawnImpl, observe, lease = true, session = true, timeout
     checkout: T6_CHECKOUT,
     observe: observe ?? (() => structuredClone(f.obs)),
     resolveImageIds: () => [IMAGE_ID],
+    loadManifest: () => structuredClone(w.observation.deployment),
     processDeps: { pidAlive: () => true, readStartTicks: () => '100' },
     timeouts: { normalMs: 2000, proofMs: 2000, settleMs: 30, killGraceMs: 30, ...(timeouts ?? {}) },
     acquireLock: (o) => {

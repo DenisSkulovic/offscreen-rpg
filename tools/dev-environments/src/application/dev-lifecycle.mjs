@@ -41,7 +41,7 @@ import { reconcileOwnedDevSlot } from '../application/dev-slot-startup.mjs';
 import { createLiveAgentDeps } from '../application/dev-agent-startup.mjs';
 import { buildAgentParkInputs } from '../application/dev-agent-park.mjs';
 import {
-  activateAgentRecord,
+  completeAgentActivation,
   buildAgentTiltEnv,
   evaluateAgentReadiness,
   prepareAgentHandoff,
@@ -1594,6 +1594,18 @@ async function runScopedDevTiltLaunch(deps) {
           }).readiness,
         ));
     let agentRecord = agentHandoff?.record ?? null;
+    // Baseline (zero-replica) generation until the verified active generation is persisted.
+    let agentSession = agentHandoff?.session ?? null;
+    const persistAgentSession = (next) => {
+      if (deps.owner) {
+        const candidate = { ...activeSessionRecord, agentWorker: next };
+        writeEnvironmentSession(environmentSessionRoot(registryRoot), candidate);
+        activeSessionRecord = candidate;
+      } else {
+        writeDevSession(worktree, { ...sessionRecord, agentWorker: next });
+      }
+      sessionRecord.agentWorker = next;
+    };
     const readAgent = agentHandoff
       ? (deps.collectAgentReadiness ??
         (() =>
@@ -1601,7 +1613,8 @@ async function runScopedDevTiltLaunch(deps) {
             record: agentRecord,
             namespace: ownerRecord.namespace,
             run: runKubectl,
-            session: agentHandoff.session,
+            session: agentSession,
+            manifest: agentHandoff.manifestDocument,
             resolveImageIds:
               deps.resolveDevImageConfigIds ?? resolveDevImageConfigIds,
           })))
@@ -1649,12 +1662,20 @@ async function runScopedDevTiltLaunch(deps) {
       const agentStatus = readAgent ? await readAgent() : null;
       if (assessment.ok && (!agentStatus || agentStatus.ok)) {
         if (agentStatus) {
-          const activated = activateAgentRecord(agentHandoff.agent, agentRecord);
+          // Persist the verified ACTIVE generation, then activate, under the held slot lock.
+          const activated = completeAgentActivation({
+            agent: agentHandoff.agent,
+            record: agentRecord,
+            session: agentSession,
+            activeGeneration: agentStatus.generation,
+            persistSession: persistAgentSession,
+          });
           if (!activated.ok) {
             startupFailure = activated.detail;
             break;
           }
           agentRecord = activated.record;
+          agentSession = activated.session;
         }
         startupFailure = null;
         recordPhase('readiness', null, performance.now() - readinessStarted);

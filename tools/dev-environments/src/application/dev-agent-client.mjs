@@ -33,6 +33,7 @@ import {
 import { resolveDevImageConfigIds } from './dev-status.mjs';
 import {
   classifyAgentWorker,
+  loadFrozenAgentManifest,
   collectAgentWorkerObservation,
 } from './dev-agent-observation.mjs';
 
@@ -156,8 +157,9 @@ function verifyIdentity(input, deps) {
   }
   const observation = deps.observe({ namespace: owner.namespace });
   const resolveImageIds = deps.resolveImageIds ?? ((image) => resolveDevImageConfigIds(image, spawnSync));
+  const manifest = (deps.loadManifest ?? loadFrozenAgentManifest)({ sessionRoot, slotId, record });
   const verdict = classifyAgentWorker({
-    record, observation, namespace: owner.namespace, session: session.agentWorker, resolveImageIds,
+    record, observation, namespace: owner.namespace, session: session.agentWorker, resolveImageIds, manifest,
   });
   if (verdict.state !== 'ready' || verdict.ok !== true) {
     throw refusal('agent-exec-not-ready', `agent-worker is ${verdict.state}: ${verdict.reasons.join(',')}`);
@@ -175,13 +177,15 @@ function verifyIdentity(input, deps) {
     deploymentUid: record.deploymentUid,
     desiredReplicas: record.desiredReplicas,
     sessionGeneration: session.agentWorker.generation,
+    deploymentGeneration: verdict.generation,
     leasePid: lease.pid,
   });
 }
 
 const sameIdentity = (a, b) =>
   a.slotId === b.slotId && a.namespace === b.namespace && a.podName === b.podName && a.podUid === b.podUid &&
-  a.deploymentUid === b.deploymentUid && a.sessionGeneration === b.sessionGeneration && a.leasePid === b.leasePid;
+  a.deploymentUid === b.deploymentUid && a.sessionGeneration === b.sessionGeneration &&
+  a.deploymentGeneration === b.deploymentGeneration && a.leasePid === b.leasePid;
 
 /** Fixed argv for kubectl. No TTY, no shell. */
 export function buildAgentExecArgs(identity, mode, clientArgs) {

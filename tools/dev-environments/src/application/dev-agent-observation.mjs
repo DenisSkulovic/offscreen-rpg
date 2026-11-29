@@ -131,6 +131,7 @@ export async function prepareAgentHandoff(input) {
     record,
     generation,
     manifestPath,
+    manifestDocument: JSON.parse(result.manifest.json),
     manifestSha256: record.manifestSha256,
     tiltBinding: {
       bundleSha256: record.binding.bundleSha256,
@@ -160,6 +161,46 @@ export function activateAgentRecord(agent, record) {
     return { ok: true, record: { ...record, phase: 'active' } };
   } catch {
     return refuse('agent-journal', 'active phase was not persisted');
+  }
+}
+
+/**
+ * Persist the verified ACTIVE generation into the session, then (and only
+ * then) move the durable record to active. The caller holds the slot lock and
+ * passes a classification that was `ready` under the pending baseline. The
+ * session generation is the pre-activation baseline until this succeeds.
+ * Failure of either step never reports activation; the record stays pending
+ * (or the CAS refusal is returned) for the existing park custody.
+ */
+export function completeAgentActivation({ agent, record, session, activeGeneration, persistSession }) {
+  if (record?.phase !== 'activation-pending') return refuse('agent-journal', 'record is not activation-pending');
+  if (
+    !Number.isInteger(activeGeneration) ||
+    activeGeneration < 1 ||
+    !Number.isInteger(session?.generation) ||
+    activeGeneration <= session.generation
+  ) {
+    return refuse('agent-generation', 'verified active generation is absent or not newer than the baseline');
+  }
+  const next = { ...session, generation: activeGeneration };
+  try {
+    persistSession(next);
+  } catch {
+    return refuse('agent-session', 'active generation was not persisted to the session');
+  }
+  const activated = activateAgentRecord(agent, record);
+  return activated.ok ? { ...activated, session: next } : activated;
+}
+
+/** Read the owner-private frozen manifest; null unless its bytes match the record hash. */
+export function loadFrozenAgentManifest({ sessionRoot, slotId, record }) {
+  try {
+    const text = readFileSync(join(sessionRoot, 'agent-worker', `${slotId}.json`), 'utf8');
+    if (!record?.manifestSha256 || sha256(text) !== record.manifestSha256) return null;
+    const doc = JSON.parse(text);
+    return doc?.kind === 'Deployment' && doc.metadata?.name === AGENT_DEPLOYMENT ? doc : null;
+  } catch {
+    return null;
   }
 }
 
@@ -200,6 +241,95 @@ function templateDrift(spec, binding, namespace, namespaceId) {
     envOf(c, 'OFFSCREEN_AGENT_NAMESPACE') !== namespace
   );
 }
+
+// ---- authored-vs-observed comparison ---------------------------------------
+// Every authored field must be present and equal. An observed field the manifest
+// did not author is tolerated only when it is a known server default or
+// controller-managed field below. Anything else is material drift.
+
+const SERVER_DEFAULT_KEYS = new Set([
+  'creationTimestamp', 'dnsPolicy', 'restartPolicy', 'schedulerName', 'serviceAccount', 'serviceAccountName',
+  'terminationGracePeriodSeconds', 'terminationMessagePath', 'terminationMessagePolicy', 'imagePullPolicy',
+  'revisionHistoryLimit', 'progressDeadlineSeconds', 'nodeName', 'priority', 'preemptionPolicy',
+  'protocol', 'scheme', 'successThreshold', 'apiVersion',
+]);
+const isEmptyObject = (v) => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 0;
+const CONTROLLER_LABEL = (k) => k === 'pod-template-hash' || k === 'app.kubernetes.io/managed-by' || k.startsWith('tilt.dev/') || k.startsWith('tilt-');
+const SA_MOUNT = '/var/run/secrets/kubernetes.io/serviceaccount';
+
+function tolerated(key, value) {
+  if (SERVER_DEFAULT_KEYS.has(key)) return true;
+  if (key === 'securityContext') return isEmptyObject(value);
+  if (key === 'tolerations') {
+    return Array.isArray(value) && value.every((t) => String(t?.key ?? '').startsWith('node.kubernetes.io/'));
+  }
+  if (key === 'volumes') {
+    return Array.isArray(value) && value.every((v) => /^kube-api-access-/.test(String(v?.name ?? '')) && Object.keys(v).sort().join() === 'name,projected');
+  }
+  if (key === 'volumeMounts') {
+    return Array.isArray(value) && value.every((m) => m?.mountPath === SA_MOUNT && /^kube-api-access-/.test(String(m?.name ?? '')));
+  }
+  return false;
+}
+
+function compareAuthored(a, o, path, out) {
+  if (Array.isArray(a)) {
+    if (!Array.isArray(o) || o.length !== a.length) {
+      out.push(path);
+      return;
+    }
+    a.forEach((item, i) => compareAuthored(item, o[i], `${path}[${i}]`, out));
+    return;
+  }
+  if (a && typeof a === 'object') {
+    if (!o || typeof o !== 'object' || Array.isArray(o)) {
+      out.push(path);
+      return;
+    }
+    for (const k of Object.keys(a)) {
+      if (!(k in o)) out.push(`${path}.${k}`);
+      else compareAuthored(a[k], o[k], `${path}.${k}`, out);
+    }
+    for (const k of Object.keys(o)) if (!(k in a) && !tolerated(k, o[k])) out.push(`${path}.${k}`);
+    return;
+  }
+  if (a !== o) out.push(path);
+}
+
+function compareLabels(a, o, path, out) {
+  const authored = a ?? {};
+  const observed = o ?? {};
+  for (const [k, v] of Object.entries(authored)) if (observed[k] !== v) out.push(`${path}.${k}`);
+  for (const k of Object.keys(observed)) if (!(k in authored) && !CONTROLLER_LABEL(k)) out.push(`${path}.${k}`);
+}
+
+/** Deployment object vs the frozen manifest document. Returns drifting paths. */
+function deploymentDrift(manifest, d) {
+  const out = [];
+  const m = manifest?.metadata ?? {};
+  if (d.metadata?.name !== m.name) out.push('metadata.name');
+  if (d.metadata?.namespace !== undefined && d.metadata.namespace !== m.namespace) out.push('metadata.namespace');
+  compareLabels(m.labels, d.metadata?.labels, 'metadata.labels', out);
+  const ms = manifest?.spec ?? {};
+  const ds = d.spec ?? {};
+  for (const k of Object.keys(ms)) {
+    if (k === 'template') continue;
+    if (!(k in ds)) out.push(`spec.${k}`);
+    else compareAuthored(ms[k], ds[k], `spec.${k}`, out);
+  }
+  for (const k of Object.keys(ds)) if (k !== 'template' && !(k in ms) && !tolerated(k, ds[k])) out.push(`spec.${k}`);
+  compareLabels(ms.template?.metadata?.labels, ds.template?.metadata?.labels, 'spec.template.metadata.labels', out);
+  compareAuthored(ms.template?.spec, ds.template?.spec, 'spec.template.spec', out);
+  return out;
+}
+
+/** Pod (or ReplicaSet template) against the manifest's pod template. */
+function podTemplateDrift(manifest, labels, spec) {
+  const out = [];
+  compareLabels(manifest?.spec?.template?.metadata?.labels, labels, 'labels', out);
+  compareAuthored(manifest?.spec?.template?.spec, spec, 'spec', out);
+  return out;
+}
 const owner = (o, kind, uid) => (o?.metadata?.ownerReferences ?? []).some((r) => r.kind === kind && r.uid === uid && r.controller === true);
 
 /**
@@ -208,7 +338,7 @@ const owner = (o, kind, uid) => (o?.metadata?.ownerReferences ?? []).some((r) =>
  * pending | stale | mismatch | unknown. ok is false for anything an operator
  * must act on; parked at zero is ok and never required Ready.
  */
-export function classifyAgentWorker({ record, observation, namespace, session, resolveImageIds }) {
+export function classifyAgentWorker({ record, observation, namespace, session, resolveImageIds, manifest }) {
   if (record === undefined || record === null) return { state: 'not-selected', required: false, ok: true, reasons: [] };
   let rec;
   try {
@@ -228,6 +358,7 @@ export function classifyAgentWorker({ record, observation, namespace, session, r
   }
   if (rec.phase !== 'active' && rec.phase !== 'activation-pending') return out('custody-pending', false, [`phase-${rec.phase}`]);
   if (observation?.ok !== true) return out('unknown', true, ['observation-failed']);
+  if (!manifest || typeof manifest !== 'object') return out('unknown', true, ['manifest-unavailable']);
   const d = observation.deployment;
   if (!d) return out('mismatch', true, ['deployment-missing']);
   const mismatch = [];
@@ -238,7 +369,13 @@ export function classifyAgentWorker({ record, observation, namespace, session, r
   if (d.metadata?.uid !== rec.deploymentUid) mismatch.push('uid-mismatch');
   if (d.metadata?.namespace !== undefined && d.metadata.namespace !== namespace) mismatch.push('namespace-mismatch');
   const gen = d.metadata?.generation;
-  if (!Number.isInteger(gen) || gen < (session?.generation ?? 1)) mismatch.push('generation-mismatch');
+  // session.generation is the zero-replica BASELINE while activation-pending and
+  // the exact verified ACTIVE generation once the record is active.
+  const baseline = session?.generation;
+  if (!Number.isInteger(baseline) || baseline < 1) mismatch.push('session-generation-invalid');
+  else if (!Number.isInteger(gen) || gen < baseline) mismatch.push('generation-mismatch');
+  else if (rec.phase === 'active' && gen !== baseline) mismatch.push('generation-mismatch');
+  else if (rec.phase === 'activation-pending' && gen === baseline) pending.push('generation-not-advanced');
   else if (d.status?.observedGeneration !== gen) pending.push('generation-pending');
   if (d.spec?.replicas !== desired) mismatch.push('desired-mismatch');
   const st = d.status ?? {};
@@ -248,11 +385,18 @@ export function classifyAgentWorker({ record, observation, namespace, session, r
     else if (n !== desired) pending.push(`${k}-pending`);
   }
   if (templateDrift(d.spec?.template?.spec, binding, namespace, rec.temporalNamespaceId)) stale.push('template-drift');
+  if (deploymentDrift(manifest, d).length > 0) stale.push('manifest-drift');
   const revision = d.metadata?.annotations?.['deployment.kubernetes.io/revision'];
   const owned = (observation.replicaSets ?? []).filter((rs) => owner(rs, 'Deployment', d.metadata?.uid));
   const current = owned.filter((rs) => rs.metadata?.annotations?.['deployment.kubernetes.io/revision'] === revision);
   const rs = current.length === 1 ? current[0] : null;
   if (!rs) mismatch.push('replicaset-missing');
+  else if (
+    rs.spec?.replicas !== desired ||
+    podTemplateDrift(manifest, rs.spec?.template?.metadata?.labels, rs.spec?.template?.spec).length > 0
+  ) {
+    stale.push('replicaset-drift');
+  }
   const pods = observation.pods ?? [];
   const live = pods.filter((p) => !p.metadata?.deletionTimestamp);
   if (pods.length !== live.length) pending.push('terminating-pods');
@@ -268,7 +412,12 @@ export function classifyAgentWorker({ record, observation, namespace, session, r
     if (!isCanonicalUuid(uid) || uids.has(uid)) mismatch.push('pod-uid-invalid');
     uids.add(uid);
     podUids.push(uid);
-    if (templateDrift(p.spec, binding, namespace, rec.temporalNamespaceId)) stale.push('pod-drift');
+    if (
+      templateDrift(p.spec, binding, namespace, rec.temporalNamespaceId) ||
+      podTemplateDrift(manifest, p.metadata?.labels, p.spec).length > 0
+    ) {
+      stale.push('pod-drift');
+    }
     const cstat = p.status?.containerStatuses?.[0];
     const imageSha = String(cstat?.imageID ?? '').match(/sha256:[a-f0-9]{64}/)?.[0] ?? null;
     if (canonicalImage(cstat?.image) !== binding.ref || !imageSha || !accepted.includes(imageSha)) stale.push('image-identity');
@@ -277,10 +426,11 @@ export function classifyAgentWorker({ record, observation, namespace, session, r
     if (p.status?.phase !== 'Running' || !ready || cstat?.ready !== true) pending.push('pod-not-ready');
   }
   const uniq = (a) => [...new Set(a)];
-  if (mismatch.length) return out('mismatch', true, uniq([...mismatch, ...stale, ...pending]), { podUids });
-  if (stale.length) return out('stale', true, uniq([...stale, ...pending]), { podUids });
-  if (pending.length) return out('pending', true, uniq(pending), { podUids });
-  return out('ready', true, [], { podUids });
+  const extra = { podUids, generation: Number.isInteger(gen) ? gen : null };
+  if (mismatch.length) return out('mismatch', true, uniq([...mismatch, ...stale, ...pending]), extra);
+  if (stale.length) return out('stale', true, uniq([...stale, ...pending]), extra);
+  if (pending.length) return out('pending', true, uniq(pending), extra);
+  return out('ready', true, [], extra);
 }
 
 export function formatAgentWorkerStatusLine(c) {
@@ -288,9 +438,10 @@ export function formatAgentWorkerStatusLine(c) {
 }
 
 /** Convenience for startup polling and status callers. */
-export function evaluateAgentReadiness({ record, namespace, run, resolveImageIds, session }) {
+export function evaluateAgentReadiness({ record, namespace, run, resolveImageIds, session, manifest }) {
   return classifyAgentWorker({
     record,
+    manifest,
     namespace,
     session,
     resolveImageIds,
