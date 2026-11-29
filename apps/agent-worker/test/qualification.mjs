@@ -328,7 +328,7 @@ export function evaluateAdmission(obs, exp, instance) {
   need(obs.context === AGENT_CONTEXT, 'context-mismatch');
   need(obs.namespace === `offscreen-${instance}`, 'namespace-mismatch');
   need(obs.namespaceUid === exp.namespaceUid, 'namespace-uid-mismatch');
-  need(obs.temporal?.id === exp.temporalId && obs.temporal?.registered === true, 'temporal-identity');
+  need(obs.temporal?.id === exp.temporalId && obs.temporal?.registered === true && obs.temporal?.retentionSeconds === exp.temporalRetentionSeconds, 'temporal-identity');
   need(obs.queue === exp.queue, 'queue-mismatch');
   need(obs.image?.ref === exp.imageRef && obs.image?.fingerprint === exp.imageFingerprint &&
     obs.image?.loaderDigest === exp.loaderDigest && obs.image?.kindTargetEqual === true, 'image-identity');
@@ -359,9 +359,12 @@ export function buildReplayCommand({ imageRef, imageId, memoryBound, expectBundl
   if (typeof memoryBound !== 'string' || !/^[1-9][0-9]*[mg]$/.test(memoryBound)) throw refuse('replay-memory-bound');
   if (expectBundleSha256 !== undefined && !SHA256.test(String(expectBundleSha256))) throw refuse('replay-bundle-sha');
   return Object.freeze({
-    argv: Object.freeze(['docker', 'run', '--rm', '--network', 'none', '--memory', memoryBound, '--entrypoint', 'node', imageRef, REPLAY_ENTRY,
+    // `-i` delivers the exact history on stdin. The container is created from the already verified immutable
+    // image ID, never from the mutable tag, so the tag cannot move between verification and creation.
+    argv: Object.freeze(['docker', 'run', '--rm', '-i', '--network', 'none', '--memory', memoryBound, '--entrypoint', 'node', imageId, REPLAY_ENTRY,
       ...(expectBundleSha256 === undefined ? [] : ['--expect-bundle-sha256', expectBundleSha256])]),
     expectImageId: imageId,
+    provenanceImageRef: imageRef,
     timeoutMs: REPLAY_BOUND_MS,
   });
 }
@@ -389,6 +392,58 @@ export function evaluateReplay(run, history, exp) {
 export const journalDir = (repoRoot, runId) => join(repoRoot, '.offscreen', 'qualification', runId);
 export const journalPath = (repoRoot, runId) => join(journalDir(repoRoot, runId), 'journal.jsonl');
 
+const ENVELOPE_CASES = new Set(['lean-cold-1', 'idle', 'sequential-30', 'burst-5', 'post-idle']);
+/** Positively identified resource-envelope failures. Measurement or identity failures are NOT in this set. */
+const ENVELOPE_REASONS = new Set(['peak-over-bound', 'p95-over-request', 'trend-strictly-increasing', 'trend-growth-16mib', 'oom-observed']);
+const SETTLED_CLASSES = new Set(['completed', 'denied', 'duplicate', 'mismatch', 'refused']);
+const reasonKey = (r) => String(r).split(':')[0];
+
+/**
+ * The fallback repeat is allowed only after a positively identified resource-envelope failure of the first
+ * lean attempt with every attempted execution settled: each intent answered by a run row with a definite
+ * classification (and a Run ID where one is required), every proof session finished successfully, no
+ * unrelated or typed failure, no invalidation. Existence of a case-run row is never settlement.
+ * @returns {{ eligible: boolean, reasons: string[] }}
+ */
+export function assessFallback(records) {
+  const reasons = [];
+  const first = (r) => (r.attempt ?? 1) === 1;
+  const end = records.find((r) => r.type === 'stage-end' && r.stage === 'lean' && first(r));
+  if (!end || end.halt !== true) return { eligible: false, reasons: ['first-attempt-not-halted'] };
+  const failed = records.filter((r) => r.type === 'case' && r.stage === 'lean' && first(r) && r.outcome === 'FAIL');
+  if (failed.length === 0) reasons.push('no-failed-case');
+  let envelope = false;
+  for (const f of failed) {
+    if (!ENVELOPE_CASES.has(f.caseId)) { reasons.push(`unrelated-failure:${f.caseId}`); continue; }
+    for (const r of f.reasons ?? []) {
+      if (ENVELOPE_REASONS.has(reasonKey(r))) envelope = true;
+      else reasons.push(`unrelated-reason:${f.caseId}:${reasonKey(r)}`);
+    }
+  }
+  if (!envelope) reasons.push('no-resource-envelope-failure');
+  for (const r of end.evidence?.reasons ?? []) {
+    const m = /^final-high-water:([a-z-]+)/.exec(r);
+    if (!m || !ENVELOPE_REASONS.has(m[1])) reasons.push(`unrelated-evidence:${reasonKey(r)}`);
+  }
+  if (records.some((r) => r.type === 'invalidate' && r.stage === 'lean' && first(r))) reasons.push('late-event-invalidation');
+  if (records.some((r) => r.type === 'window-exhausted' && first(r))) reasons.push('window-exhausted');
+  const leanBeginAt = records.find((r) => r.type === 'stage-begin' && r.stage === 'lean' && first(r));
+  void leanBeginAt;
+  for (const it of records.filter((r) => r.type === 'case-intent' && r.stage === 'lean' && first(r))) {
+    const runs = records.filter((r) => r.type === 'case-run' && r.missionId === it.missionId && r.seqKey === it.seqKey);
+    const run = runs[runs.length - 1];
+    const needsRunId = it.kind === 'normal' || it.caseId === 'malformed';
+    if (!run || !SETTLED_CLASSES.has(run.classification) || (needsRunId && !run.temporalRunId)) reasons.push(`unsettled-intent:${it.caseId}:${it.missionId}`);
+  }
+  const finals = new Map(records.filter((r) => r.type === 'final').map((r) => [r.stage, r]));
+  for (const i of records.filter((r) => r.type === 'intent')) {
+    const f = finals.get(i.stage);
+    if (!f || f.success !== true || (f.unknown ?? []).length > 0) reasons.push(`unresolved-session:${i.stage}`);
+  }
+  for (const sh of records.filter((r) => r.type === 'shutdown-observed' && first(r))) void sh;
+  return { eligible: reasons.length === 0, reasons: [...new Set(reasons)] };
+}
+
 /**
  * Verify the control prefix (stage-begin/stage-end pairs) before accepting `stage`.
  * Returns `{ attempt, repeat }`. Exactly one owner-authorized targeted fallback repeat of
@@ -411,6 +466,8 @@ export function verifyPrefix(records, stage, runId, opts = {}) {
       ctl[2].stage === 'lean' && ctl[3].type === 'stage-end' && ctl[3].stage === 'lean';
     if (!shape || ctl[3].halt !== true) throw refuse('stage-already-recorded', 'Stage lean is already recorded and is not a halted first attempt.');
     if (opts.ownerPermitsFallback !== true) throw refuse('fallback-repeat-unauthorized', 'A lean repeat needs explicit owner fallback permission.');
+    const fb = assessFallback(records);
+    if (!fb.eligible) throw refuse('fallback-not-eligible', `Fallback needs a settled resource-envelope failure: ${fb.reasons.join(',')}`);
     return { attempt: 2, repeat: true };
   }
   if (ctl.some((r) => r.stage === stage)) throw refuse('stage-already-recorded', `Stage ${stage} is already recorded.`);
@@ -475,6 +532,7 @@ export function completenessOracle(records) {
   for (const r of records) if (r.type === 'stage-end') endCount.set(r.stage, (endCount.get(r.stage) ?? 0) + 1);
   for (const [st, n] of latest) if ((endCount.get(st) ?? 0) < n) structural.push(`truncated-stage:${st}`);
   void begun;
+  if (records.some((r) => r.type === 'window-exhausted')) structural.push('window-exhausted');
   const stageOf = (caseId) => Object.keys(STAGE_CASES).find((s) => STAGE_CASES[s].includes(caseId));
   const cases = CASE_IDS.map((caseId) => {
     const list = byCase.get(caseId) ?? [];
@@ -535,6 +593,41 @@ const fail = (caseId, reasons, detail = {}, usesEvents = true) => ({ caseId, out
 const decide = (caseId, reasons, detail, usesEvents) => (reasons.length === 0 ? pass(caseId, detail, usesEvents) : fail(caseId, reasons, detail, usesEvents));
 const notRun = (caseId, reason) => ({ caseId, outcome: 'NOT RUN', reasons: [reason], detail: {}, usesEvents: false });
 
+const STATIC_EXP_KEYS = ['queue', 'workflowType', 'owner', 'workflowId', 'outcomeOf', 'replayMemoryBound'];
+const ARTIFACT_KEYS = ['imageRef', 'imageFingerprint', 'loaderDigest', 'imageId', 'bundleSha256', 'pins'];
+const INITIAL_KEYS = ['sourceSha', 'namespaceUid', 'temporalId', 'temporalRetentionSeconds'];
+export const NORMAL_CALL_MS = 50_000;
+export const PROOF_SESSION_MS = 95_000;
+const EVIDENCE_CAP_MS = 90_000;
+export const CANONICAL_WORKLOADS = Object.freeze(['game-api', 'game-authority', 'game-control', 'game-executor', 'game-relay', 'game-web']);
+export const CANONICAL_SERVICES = Object.freeze(['game-api', 'game-authority', 'game-web']);
+
+/** Bounded remaining-time budget for one operation, capped by `capMs`. Throws when nothing is left. */
+function budgetOf(ctx, capMs) {
+  if (ctx.windowEndMs === null) return capMs;
+  const remaining = ctx.windowEndMs - ctx.nowMs();
+  if (remaining <= 0) throw refuse('window-exhausted', 'The 20-minute native specimen window is exhausted.');
+  return Math.min(capMs, remaining);
+}
+
+/** Run `fn(budgetMs)` inside the remaining window: the adapter receives the budget and a local timer backs it. */
+async function timed(ctx, capMs, fn) {
+  const ms = budgetOf(ctx, capMs);
+  if (ctx.windowEndMs === null) return fn(ms);
+  let timer;
+  const expiry = new Promise((_, reject) => { timer = setTimeout(() => reject(refuse('window-exhausted', 'Operation exceeded the remaining window.')), ms + 1000); });
+  try { return await Promise.race([fn(ms), expiry]); } finally { clearTimeout(timer); }
+}
+
+/** Identity every later stage must still match. Never re-derived from whatever is active now. */
+export function journaledIdentity(records) {
+  const initial = records.find((r) => r.type === 'stage-begin' && r.stage === 'initial')?.initial ?? null;
+  const artifact = records.find((r) => r.type === 'stage-begin' && r.stage === 'lean')?.artifact ?? null;
+  return { initial, artifact };
+}
+
+const sameFields = (x, y, keys) => keys.every((k) => isDeepStrictEqual(x?.[k], y?.[k]));
+
 /** Run one stage with injected adapters. Returns { stage, cases, halted, stageEnd }. */
 export async function runStage({ args, adapters: a }) {
   const { stage, runId, instance } = args;
@@ -550,38 +643,77 @@ export async function runStage({ args, adapters: a }) {
   }
   const records0 = readRecords(path, fsx);
   const { attempt, repeat } = verifyPrefix(records0, stage, runId, { ownerPermitsFallback: args.ownerPermitsFallback });
-  const exp = await a.expectations();
-  const before = await a.observe({ phase: 'before', stage });
-  const priorBegin = records0.find((r) => r.type === 'stage-begin');
   const nowMs = () => (typeof a.clock.nowMs === 'function' ? a.clock.nowMs() : Date.parse(a.clock.nowIso()));
-  if (priorBegin) {
-    const f = priorBegin.fence;
-    if (before.context !== f.context || before.namespace !== f.namespace || before.namespaceUid !== f.namespaceUid ||
-      !isDeepStrictEqual(before.temporal?.id, f.temporal?.id)) throw refuse('fence-mismatch', 'Cluster/namespace/Temporal identity changed.');
+  // 2. source and identity. The clean committed source must equal the initial journaled source on every stage.
+  const base = await a.expectations();
+  if (base.worktreeClean !== true) throw refuse('worktree-dirty', 'Tracked or non-ignored untracked changes are present.');
+  const journaled = journaledIdentity(records0);
+  let initial = journaled.initial;
+  let artifact = journaled.artifact;
+  if (idx === 0) {
+    const ident = await a.initialIdentity();
+    if (ident.sourceSha !== base.sourceSha) throw refuse('source-drift', 'Initial identity and worktree HEAD differ.');
+    initial = { ...Object.fromEntries(INITIAL_KEYS.map((k) => [k, ident[k]])), owner: instance, inventory: ident.inventory, temporalName: ident.temporalName ?? null };
+  } else {
+    if (initial === null) throw refuse('initial-identity-missing', 'No journaled initial tenant identity.');
+    if (base.sourceSha !== initial.sourceSha) throw refuse('source-drift', 'Source changed since the initial stage.');
+    if (stage === 'lean') {
+      const live = await a.admittedArtifact();
+      const found = Object.fromEntries(ARTIFACT_KEYS.map((k) => [k, live[k]]));
+      if (live.namespaceUid !== initial.namespaceUid || live.temporalId !== initial.temporalId) throw refuse('tenant-drift', 'Admitted record tenant differs from the initial identity.');
+      if (attempt === 1) {
+        if (ARTIFACT_KEYS.some((k) => found[k] === null || found[k] === undefined)) throw refuse('artifact-unadmitted', 'No complete admitted immutable artifact identity.');
+        artifact = found;
+      } else if (!isDeepStrictEqual(found, artifact)) throw refuse('artifact-drift', 'The fallback repeat must use the same immutable artifact.');
+    } else if (artifact === null) throw refuse('artifact-missing', 'No journaled first admitted artifact.');
+  }
+  const exp = Object.freeze({
+    ...Object.fromEntries(STATIC_EXP_KEYS.map((k) => [k, base[k]])),
+    ...(initial ?? {}), ...(artifact ?? {}), sourceSha: initial.sourceSha,
+    temporalRetentionSeconds: initial.temporalRetentionSeconds,
+  });
+  const before = await a.observe({ phase: 'before', stage });
+  if (initial && idx > 0) {
+    if (before.namespaceUid !== initial.namespaceUid || before.temporal?.id !== initial.temporalId ||
+      before.temporal?.retentionSeconds !== initial.temporalRetentionSeconds) throw refuse('fence-mismatch', 'Cluster/namespace/Temporal identity changed.');
   }
   if (before.context !== AGENT_CONTEXT || before.namespace !== `offscreen-${instance}`) throw refuse('fence-mismatch', 'Wrong context or namespace.');
+  if (idx === 0) {
+    // A never-selected (or parked) owned slot: canonical legacy inventory, zero optional workload, settled custody.
+    const bad = [];
+    if (before.legacy?.six !== true || before.legacy?.three !== true) bad.push('legacy-inventory-noncanonical');
+    if ((before.pods ?? []).length !== 0 || before.replicas !== 0) bad.push('optional-workload-present');
+    if (!['not-selected', 'parked'].includes(before.parked?.verdict)) bad.push('optional-state-not-parked');
+    if (before.custody?.pending !== false || before.custody?.lockHeld !== false || before.owned?.processesStopped !== true) bad.push('custody-uncertain');
+    if (before.temporal?.registered !== true || !Number.isSafeInteger(before.temporal?.retentionSeconds)) bad.push('temporal-unregistered');
+    if (bad.length > 0) throw refuse(bad[0], `Initial slot refused: ${bad.join(',')}`);
+    initial = { ...initial, inventory: before.inventory ?? initial.inventory };
+  }
   const at = () => a.clock.nowIso();
   const beginAt = at();
   appendRecords(path, fsx, [{
     type: 'stage-begin', stage, runId, at: beginAt, fence: before, ownerPermitsFallback: args.ownerPermitsFallback,
     attempt, ...(repeat ? { repeat: true } : {}), ...(args.windowExtensionMs ? { windowExtensionMs: args.windowExtensionMs } : {}),
-    ...(idx === 0 ? { sourceSha: exp.sourceSha, imageRef: exp.imageRef, bundleSha256: exp.bundleSha256 } : {}),
+    ...(idx === 0 ? { initial } : {}),
+    ...(stage === 'lean' && attempt === 1 ? { artifact } : {}),
   }]);
-  // The 20-minute native specimen window opens when the (latest) lean attempt begins, after the
-  // separately bounded image build, and closes at finalize. An owner extension is journaled.
+  // The 20-minute native specimen window opens at the FIRST lean begin (after the separately bounded image
+  // build) and is never reset by a fallback repeat; journaled owner extensions add to it.
   const recsNow = readRecords(path, fsx);
-  const leanBegin = [...recsNow].reverse().find((r) => r.type === 'stage-begin' && r.stage === 'lean');
+  const leanBegin = recsNow.find((r) => r.type === 'stage-begin' && r.stage === 'lean');
   const windowOpenMs = leanBegin ? Date.parse(leanBegin.at) : null;
   const extensionMs = leanBegin ? recsNow.filter((r) => r.type === 'stage-begin' && Date.parse(r.at) >= windowOpenMs).reduce((n, r) => n + (r.windowExtensionMs ?? 0), 0) : 0;
   const windowEndMs = windowOpenMs === null ? null : windowOpenMs + WINDOW_MS + extensionMs;
   const ctx = {
     args, a, exp, path, fsx, before, stage, runId, instance,
-    attempt, repeat, windowEndMs, nowMs, priorRecords: records0,
-    /** Refuse a dependent operation that cannot finish inside the remaining specimen window. */
+    attempt, repeat, windowEndMs, nowMs, priorRecords: records0, exhausted: false,
+    /** Refuse an operation whose worst-case duration does not fit the remaining window. */
     guard(needMs = 0) {
       if (windowEndMs === null) return;
       if (nowMs() + needMs > windowEndMs) throw refuse('window-exhausted', 'The 20-minute native specimen window cannot cover this operation.');
     },
+    budget: (capMs) => budgetOf(ctx, capMs),
+    timed: (capMs, fn) => timed(ctx, capMs, fn),
     slot: { ...(a.slot ?? {}), image: exp.imageRef },
     recs: () => readRecords(path, fsx),
     pods: before.pods ?? [],
@@ -598,21 +730,37 @@ export async function runStage({ args, adapters: a }) {
     let r;
     if (halted) r = notRun(caseId, `halted-after:${halted}`);
     else {
-      try { ctx.guard(); r = await CASES[caseId](ctx); } catch (e) { r = fail(caseId, [`typed-error:${e?.code ?? e?.id ?? 'error'}`], {}, false); }
+      try { ctx.guard(); r = await CASES[caseId](ctx); } catch (e) {
+        if (e?.code === 'window-exhausted') ctx.exhausted = true;
+        r = fail(caseId, [`typed-error:${e?.code ?? e?.id ?? 'error'}`], {}, false);
+      }
       if (r.outcome === 'FAIL') halted = caseId;
     }
     out.push(r);
     appendRecords(path, fsx, [{ type: 'case', stage, attempt, ...r }]);
   }
-  // stage-level evidence: collected after physical settlement, joined to every intent
-  const evidence = idx > 0 && stage !== 'replay' && stage !== 'finalize' ? await stageEvidence(ctx) : { ok: true, reasons: [] };
-  const after = await a.observe({ phase: 'after', stage });
+  // stage-level evidence: collected after physical settlement, joined to every intent, inside the window
+  let evidence = { ok: true, reasons: [] };
+  if (idx > 0 && stage !== 'replay' && stage !== 'finalize') {
+    try { evidence = await stageEvidence(ctx); } catch (e) { evidence = { ok: false, reasons: [`evidence-failed:${e?.code ?? 'error'}`] }; }
+  }
+  let after;
+  try { after = await ctx.timed(30_000, (ms) => a.observe({ phase: 'after', stage, budgetMs: ms })); } catch (e) {
+    after = { unobserved: true, reason: e?.code ?? 'error' };
+    evidence = { ok: false, reasons: [...evidence.reasons, `final-observation-unavailable:${e?.code ?? 'error'}`] };
+  }
+  if (ctx.exhausted || evidence.reasons.some((r) => r.includes('window-exhausted'))) {
+    appendRecords(path, fsx, [{ type: 'window-exhausted', stage, attempt, at: at() }]);
+    evidence = { ok: false, reasons: [...new Set([...evidence.reasons, 'window-exhausted'])] };
+  }
   const stageEnd = {
     type: 'stage-end', stage, runId, at: at(), attempt, fence: after, evidence, halt: halted !== null || !evidence.ok,
     cases: STAGE_CASES[stage],
   };
   appendRecords(path, fsx, [stageEnd]);
   if (stage === 'finalize') {
+    // Receipt completion is inside the same deadline: after exhaustion the receipt can only say FAIL.
+    if (windowEndMs !== null && nowMs() > windowEndMs) appendRecords(path, fsx, [{ type: 'window-exhausted', stage, attempt, at: at() }]);
     const records = ctx.recs();
     const receipt = buildReceipt(records, { runId, instance, exp, ownerPermitsFallback: records.some((r) => r.type === 'stage-begin' && r.ownerPermitsFallback), now: at() });
     await a.evidence.write(receipt);
@@ -632,8 +780,10 @@ async function recordPriorShutdowns(ctx) {
   const gone = [...was.keys()].filter((uid) => !now.has(uid));
   const rows = [];
   for (const uid of gone) {
-    const obs = await a.shutdown.collect({ podUid: uid, generation: was.get(uid).generation });
-    const ev = evaluateShutdown(obs);
+    let obs = null;
+    let code = null;
+    try { obs = await ctx.timed(60_000, (ms) => a.shutdown.collect({ podUid: uid, generation: was.get(uid).generation, budgetMs: ms })); } catch (e) { code = e?.code ?? 'error'; if (code === 'window-exhausted') ctx.exhausted = true; }
+    const ev = code ? { ok: false, reasons: [code] } : evaluateShutdown(obs);
     rows.push({ type: 'shutdown-observed', stage, podUid: uid, ok: ev.ok, reasons: ev.reasons, summary: obs ? { exitCode: obs.exitCode, appDurationMs: obs.appDurationMs, terminationMs: obs.terminationMs } : null });
   }
   if (rows.length > 0) appendRecords(path, fsx, rows);
@@ -643,9 +793,10 @@ async function recordPriorShutdowns(ctx) {
 async function collectSettled(ctx, pods) {
   const { a } = ctx;
   const uids = pods.map((p) => p.uid);
-  const first = await a.logs.collect({ podUids: uids });
+  const first = await ctx.timed(60_000, (ms) => a.logs.collect({ podUids: uids, budgetMs: ms }));
+  ctx.guard(SETTLE_MS);
   await a.clock.sleep(SETTLE_MS);
-  const second = await a.logs.collect({ podUids: uids });
+  const second = await ctx.timed(60_000, (ms) => a.logs.collect({ podUids: uids, budgetMs: ms }));
   const late = second.events.length !== first.events.length || sha256(second.rawText) !== sha256(first.rawText);
   return { events: second.events, rawText: second.rawText, late };
 }
@@ -658,13 +809,17 @@ async function stageEvidence(ctx) {
   const allPods = ctx.pods;
   // A pod that served no mission is still scanned for leakage; nothing to verify only when no pod exists.
   if (intents.length === 0 && allPods.length === 0) return { ok: true, reasons: [] };
+  try { ctx.budget(1); } catch { return { ok: false, reasons: ['window-exhausted'] }; }
   let settled;
-  try { settled = await collectSettled(ctx, allPods); } catch (e) { return { ok: false, reasons: [`logs-unavailable:${e?.code ?? 'error'}`] }; }
+  try { settled = await collectSettled(ctx, allPods); } catch (e) { return { ok: false, reasons: [e?.code === 'window-exhausted' ? 'window-exhausted' : `logs-unavailable:${e?.code ?? 'error'}`] }; }
   const { events, rawText, late } = settled;
   if (late) { reasons.push('late-event'); appendRecords(path, fsx, [{ type: 'invalidate', stage, attempt: ctx.attempt, reason: 'late-event' }]); }
   const histories = [];
   for (const it of intents) {
-    try { histories.push(await a.history.collect({ workflowId: it.workflowId, runId: it.runId })); } catch { reasons.push(`history-unavailable:${it.missionId}`); }
+    try { histories.push(await ctx.timed(EVIDENCE_CAP_MS, (ms) => a.history.collect({ workflowId: it.workflowId, runId: it.runId, budgetMs: ms }))); } catch (e) {
+      reasons.push(e?.code === 'window-exhausted' ? 'window-exhausted' : `history-unavailable:${it.missionId}`);
+      if (e?.code === 'window-exhausted') break;
+    }
   }
   const v = verifyIntents(intents, histories, events, { queue: ctx.exp.queue, workflowType: ctx.exp.workflowType, podGenerations: ctx.podGenerations });
   reasons.push(...v.reasons);
@@ -680,11 +835,11 @@ async function stageEvidence(ctx) {
   // and after every proof exec of the stage (those execs share the pod cgroup).
   for (const pod of allPods) {
     try {
-      const cap = await a.metrics.capture({ podUid: pod.uid, phase: 'final', durationMs: 0 });
+      const cap = await ctx.timed(30_000, (ms) => a.metrics.capture({ podUid: pod.uid, phase: 'final', durationMs: 0, budgetMs: ms }));
       const res = evaluateMemory(cap, { limitBytes: ctx.before.resources?.limitBytes, requestBytes: ctx.before.resources?.requestBytes, ownerPermitsFallback: ctx.args.ownerPermitsFallback, sampled: false, trend: false });
       appendRecords(path, fsx, [{ type: 'memory', stage, attempt: ctx.attempt, caseId: 'final-high-water', summary: { ...res.detail, stage, caseId: 'final-high-water', ok: res.ok, durationMs: 0 } }]);
       reasons.push(...res.reasons.map((r) => `final-high-water:${r}:${pod.uid}`));
-    } catch (e) { reasons.push(`final-high-water-unavailable:${pod.uid}:${e?.code ?? 'error'}`); }
+    } catch (e) { reasons.push(e?.code === 'window-exhausted' ? 'window-exhausted' : `final-high-water-unavailable:${pod.uid}:${e?.code ?? 'error'}`); }
   }
   return { ok: reasons.length === 0, reasons: [...new Set(reasons)] };
 }
@@ -706,7 +861,7 @@ function newCanary(ctx) { return `canary-${sha256(ctx.a.ids.uuid()).slice(0, 16)
 
 /** Journal the intent BEFORE the client call; journal the run id BEFORE consuming the result. */
 async function submitRecorded(ctx, caseId, seqKey, kind, payload, command = 'submit', uuid = ctx.a.ids.uuid(), recordRun = true) {
-  ctx.guard(0);
+  ctx.guard(NORMAL_CALL_MS);
   const canary = newCanary(ctx);
   const text = payload ?? `synthetic proof ${caseId} ${canary}`;
   const body = payload ?? text;
@@ -727,12 +882,12 @@ async function submitRecorded(ctx, caseId, seqKey, kind, payload, command = 'sub
 }
 
 async function memoryPhase(ctx, caseId, phase, { sampled, trend, durationMs }) {
-  ctx.guard(durationMs ?? 0);
+  ctx.guard((durationMs ?? 0) + 15_000);
   const pods = ctx.pods;
   const reasons = [];
   const details = [];
   for (const pod of pods) {
-    const cap = await ctx.a.metrics.capture({ podUid: pod.uid, phase, durationMs: durationMs ?? 0 });
+    const cap = await ctx.a.metrics.capture({ podUid: pod.uid, phase, durationMs: durationMs ?? 0, budgetMs: ctx.budget((durationMs ?? 0) + 15_000) });
     const res = evaluateMemory(cap, {
       limitBytes: ctx.before.resources?.limitBytes, requestBytes: ctx.before.resources?.requestBytes,
       ownerPermitsFallback: ctx.args.ownerPermitsFallback, sampled, trend,
@@ -765,7 +920,7 @@ const normalCase = (caseId, count) => async (ctx) => {
 
 async function captureHistory(ctx, r, reasons) {
   try {
-    const h = await ctx.a.history.collect({ workflowId: r.result.workflowId, runId: r.result.runId });
+    const h = await ctx.timed(EVIDENCE_CAP_MS, (ms) => ctx.a.history.collect({ ...{ workflowId: r.result.workflowId, runId: r.result.runId }, budgetMs: ms }));
     const text = JSON.stringify(h.raw ?? h);
     const bytes = Buffer.byteLength(text);
     const store = bytes <= MAX_STORED_HISTORY_BYTES;
@@ -795,37 +950,35 @@ const CASES = {
     if (!orig || !run?.temporalRunId) return fail('duplicate', ['original-run-missing'], {}, false);
     const wf = ctx.exp.workflowId(orig.missionId);
     const reasons = [];
-    const before = await ctx.a.history.collect({ workflowId: wf, runId: run.temporalRunId });
+    const before = await ctx.timed(EVIDENCE_CAP_MS, (ms) => ctx.a.history.collect({ ...{ workflowId: wf, runId: run.temporalRunId }, budgetMs: ms }));
     const body = orig.mission.input;
-    const dup = await submitRecorded(ctx, 'duplicate', 'duplicate:resubmit', 'duplicate', body, 'submit', orig.missionId, false);
+    const dup = await submitRecorded(ctx, 'duplicate', 'duplicate:resubmit', 'duplicate', body, 'submit', orig.missionId, true);
     if (dup.error || !['duplicate', 'refused', 'mismatch'].includes(dup.result?.classification)) reasons.push(`resubmit:${dup.error ?? dup.result?.classification}`);
-    const same = await submitRecorded(ctx, 'duplicate', 'duplicate:reconcile', 'duplicate', body, 'reconcile', orig.missionId, false);
+    const same = await submitRecorded(ctx, 'duplicate', 'duplicate:reconcile', 'duplicate', body, 'reconcile', orig.missionId, true);
     if (same.error || same.result?.classification !== 'completed' || same.result?.runId !== run.temporalRunId) reasons.push('reconcile-not-exact-run');
-    const changed = await submitRecorded(ctx, 'duplicate', 'duplicate:changed', 'duplicate', `${body} changed`, 'reconcile', orig.missionId, false);
+    const changed = await submitRecorded(ctx, 'duplicate', 'duplicate:changed', 'duplicate', `${body} changed`, 'reconcile', orig.missionId, true);
     if (changed.error || !['mismatch', 'refused'].includes(changed.result?.classification)) reasons.push(`changed-payload:${changed.error ?? changed.result?.classification}`);
-    const after = await ctx.a.history.collect({ workflowId: wf, runId: run.temporalRunId });
+    const after = await ctx.timed(EVIDENCE_CAP_MS, (ms) => ctx.a.history.collect({ ...{ workflowId: wf, runId: run.temporalRunId }, budgetMs: ms }));
     if (!isDeepStrictEqual(before, after)) reasons.push('original-history-changed');
     if (after.executions !== 1) reasons.push('additional-native-run');
-    for (const seqKey of ['duplicate:resubmit', 'duplicate:reconcile', 'duplicate:changed']) {
-      appendRecords(ctx.path, ctx.fsx, [{ type: 'case-run', stage: ctx.stage, attempt: ctx.attempt, caseId: 'duplicate', seqKey, missionId: orig.missionId, temporalRunId: run.temporalRunId, classification: 'recorded' }]);
-    }
     return decide('duplicate', reasons, { original: orig.missionId });
   },
   async malformed(ctx) {
     const missionId = ctx.a.ids.uuid();
     const seqKey = 'malformed:max-steps-2';
     appendRecords(ctx.path, ctx.fsx, [{ type: 'case-intent', stage: ctx.stage, attempt: ctx.attempt, caseId: 'malformed', seqKey, kind: 'malformed', command: 'malformed', missionId, mission: { caseId: 'max-steps-2' }, canary: null }]);
+    ctx.guard(PROOF_SESSION_MS);
     const run = (ctx.a.sessions?.malformed ?? runMalformedSession);
     const res = await run({
       journal: { path: ctx.path, fs: ctx.fsx }, runId: ctx.runId, caseId: 'max-steps-2', missionId, slot: ctx.slot,
-      deps: ctx.a.sessionDeps ?? {}, requirePrefix: (recs) => hasOpenStage(recs, ctx.stage),
+      deps: ctx.a.sessionDeps ?? {}, requirePrefix: (recs) => hasOpenStage(recs, ctx.stage), attempt: ctx.attempt,
     });
     const ack = res?.acks?.[0];
     appendRecords(ctx.path, ctx.fsx, [{ type: 'case-run', stage: ctx.stage, attempt: ctx.attempt, caseId: 'malformed', seqKey, missionId, temporalRunId: ack?.temporalRunId ?? null, classification: res?.ok ? 'denied' : 'unknown' }]);
     const reasons = [];
     if (res?.ok !== true) reasons.push(`session:${res?.reason ?? 'failed'}`);
     if (ack && res?.ok) {
-      const h = await ctx.a.history.collect({ workflowId: ctx.exp.workflowId(missionId), runId: ack.temporalRunId });
+      const h = await ctx.timed(EVIDENCE_CAP_MS, (ms) => ctx.a.history.collect({ ...{ workflowId: ctx.exp.workflowId(missionId), runId: ack.temporalRunId }, budgetMs: ms }));
       if (h.schedules.length !== 0) reasons.push('malformed-scheduled-activity');
     }
     return decide('malformed', reasons, { missionId });
@@ -844,10 +997,11 @@ const CASES = {
     const missions = Array.from({ length: BURST_COUNT }, () => { const id = ctx.a.ids.uuid(); return mission(id, `synthetic proof burst ${newCanary(ctx)}`); });
     // canaries for the burst are the inputs' tokens; recorded with the session intent
     appendRecords(ctx.path, ctx.fsx, missions.map((m, i) => ({ type: 'case-intent', stage: ctx.stage, attempt: ctx.attempt, caseId: 'burst-5', seqKey: `burst:${i}`, kind: 'normal', command: 'burst', missionId: m.missionId, mission: m, canary: m.input.split(' ').pop() })));
+    ctx.guard(PROOF_SESSION_MS);
     const run = (ctx.a.sessions?.burst ?? runBurstSession);
     const res = await run({
       journal: { path: ctx.path, fs: ctx.fsx }, runId: ctx.runId, missions, slot: ctx.slot,
-      deps: ctx.a.sessionDeps ?? {}, requirePrefix: (recs) => hasOpenStage(recs, ctx.stage),
+      deps: ctx.a.sessionDeps ?? {}, requirePrefix: (recs) => hasOpenStage(recs, ctx.stage), attempt: ctx.attempt,
     });
     const reasons = [];
     const acks = res?.acks ?? [];
@@ -875,13 +1029,13 @@ const CASES = {
     if (typeof cap.historyJson !== 'string' || cap.historyJson.length === 0) return fail('replay', ['history-not-captured'], {}, false);
     if (sha256(cap.historyJson) !== cap.historySha256) return fail('replay', ['history-hash-mismatch'], {}, false);
     const reasons = [];
-    if ((ctx.before.pods ?? []).length !== 0 || ctx.before.replicas !== 0) reasons.push('slot-not-parked');
+    reasons.push(...parkCustodyReasons(ctx.before));
     const imageId = await ctx.a.replay.imageId(ctx.exp.imageRef);
     if (imageId !== ctx.exp.imageId) reasons.push('image-id-mismatch');
     if (reasons.length > 0) return fail('replay', reasons, {}, false);
-    const command = buildReplayCommand({ imageRef: ctx.exp.imageRef, imageId, memoryBound: ctx.exp.replayMemoryBound, expectBundleSha256: ctx.exp.bundleSha256 });
+    let command = buildReplayCommand({ imageRef: ctx.exp.imageRef, imageId, memoryBound: ctx.exp.replayMemoryBound, expectBundleSha256: ctx.exp.bundleSha256 });
     let run;
-    try { ctx.guard(REPLAY_BOUND_MS); } catch (e) { return fail('replay', [`typed-error:${e.code}`], {}, false); }
+    try { command = Object.freeze({ ...command, timeoutMs: Math.min(command.timeoutMs, ctx.budget(REPLAY_BOUND_MS)) }); ctx.guard(command.timeoutMs); } catch (e) { return fail('replay', [`typed-error:${e.code}`], {}, false); }
     try { run = await ctx.a.replay.run({ command, stdin: cap.historyJson }); } catch (e) { return fail('replay', [`replay-adapter:${e?.code ?? 'error'}`], {}, false); }
     const bad = evaluateReplay(run, { workflowId: cap.workflowId }, ctx.exp);
     return decide('replay', bad, { durationMs: run?.durationMs ?? null }, false);
@@ -890,7 +1044,7 @@ const CASES = {
     const recs = ctx.recs();
     const leanBegin = [...recs].reverse().find((r) => r.type === 'stage-begin' && r.stage === 'lean');
     const oldUids = (leanBegin?.fence?.pods ?? []).map((p) => p.uid);
-    const reasons = [];
+    const reasons = [...identityReasons(ctx)];
     if (ctx.pods.length !== 1) reasons.push('replica-count');
     if (ctx.pods.some((p) => oldUids.includes(p.uid))) reasons.push('pod-uid-not-new');
     if (ctx.before.image?.ref !== ctx.exp.imageRef || ctx.before.bundleSha256 !== ctx.exp.bundleSha256) reasons.push('not-same-frozen-image');
@@ -909,7 +1063,7 @@ const CASES = {
   },
   async 'two-replicas'(ctx) {
     if (ctx.before.capacity?.twoReplicas === 'not-admitted') return notRun('two-replicas', 'capacity-not-admitted');
-    const reasons = [];
+    const reasons = [...identityReasons(ctx)];
     const uids = ctx.pods.map((p) => p.uid);
     if (ctx.pods.length !== 2 || new Set(uids).size !== 2) reasons.push('two-distinct-pods-required');
     if (ctx.pods.some((p) => p.ready !== true)) reasons.push('not-ready');
@@ -933,7 +1087,7 @@ const CASES = {
     if (two?.outcome === 'NOT RUN') return notRun('one-after-two', 'two-replicas-not-run');
     const twoBegin = recs.find((r) => r.type === 'stage-begin' && r.stage === 'two');
     const oldUids = (twoBegin?.fence?.pods ?? []).map((p) => p.uid);
-    const reasons = [];
+    const reasons = [...identityReasons(ctx)];
     if (ctx.pods.length !== 1 || ctx.pods[0].ready !== true) reasons.push('single-ready-pod-required');
     if (ctx.pods.some((p) => oldUids.includes(p.uid))) reasons.push('pod-uid-not-new');
     for (const uid of oldUids) if (!recs.some((r) => r.type === 'shutdown-observed' && r.podUid === uid && r.ok)) reasons.push(`old-poller-not-quiesced:${uid}`);
@@ -988,6 +1142,22 @@ const CASES = {
 };
 
 /** The stage is open when its begin is the latest control record (an earlier halted attempt has its own end). */
+/** Same tenant, immutable artifact, bundle and Temporal identity as the journaled first admission. */
+function identityReasons(ctx) {
+  return evaluateAdmission(ctx.before, ctx.exp, ctx.instance).reasons;
+}
+
+/** Replay needs actual owner park custody, not merely an absence of pods. */
+export function parkCustodyReasons(b) {
+  const r = [];
+  if ((b.pods ?? []).length !== 0 || b.replicas !== 0) r.push('slot-not-parked');
+  if (b.parked?.verdict !== 'parked') r.push(`park-verdict:${b.parked?.verdict ?? 'missing'}`);
+  if (b.parked?.deploymentUidMatches !== true || b.optionalRecord?.uidRetained !== true) r.push('optional-deployment-uid-not-retained');
+  if (b.owned?.processesStopped !== true) r.push('owned-processes-running');
+  if (b.custody?.pending !== false || b.custody?.lockHeld !== false) r.push('custody-uncertain');
+  return r;
+}
+
 function hasOpenStage(records, stage) {
   const ctl = records.filter((r) => r.type === 'stage-begin' || r.type === 'stage-end');
   const last = ctl[ctl.length - 1];

@@ -57,6 +57,8 @@ function baseOwners(over = {}) {
     collectObservation: () => ({ ok: true, deployment: over.deployment ?? deploymentJson(), replicaSets: [], pods: over.pods ?? [podJson()] }),
     loadManifest: () => ({}), classify: () => over.verdict ?? { state: 'ready', required: true, ok: true, reasons: [], podUids: [POD] },
     resolveImageIds: () => [CONFIG], acquireLock: () => ({ release() {} }), startTicks: () => 1,
+    temporalName: (slot) => `tenant-${slot}`, describeTemporal: over.describeTemporal ?? (async () => ({ status: 'ready', id: TEMPORAL, retentionSeconds: 86400 })),
+    observeRegistered: over.observeRegistered ?? (async (name, id) => ({ ok: true, namespace: name, id, retentionSeconds: 86400 })),
     runAgentCommand: over.runAgentCommand, runHistorySession: over.runHistorySession, registryRoot: () => '/reg',
   };
 }
@@ -68,6 +70,8 @@ function deploymentJson(over = {}) {
     }] } } },
   };
 }
+const CANON6 = ['game-api', 'game-authority', 'game-control', 'game-executor', 'game-relay', 'game-web'];
+const CANON3 = ['game-api', 'game-authority', 'game-web'];
 const items = (names) => ({ items: names.map((n) => ({ metadata: { name: n, uid: `uid-${n}` } })) });
 
 function kubeWorld(w = {}) {
@@ -78,10 +82,10 @@ function kubeWorld(w = {}) {
     if (rest[0] === 'get' && rest[1] === 'namespace') return j({ metadata: { uid: w.nsUid ?? NS_UID } });
     const nsArgs = rest[0] === '-n' ? rest.slice(2) : rest;
     if (nsArgs[0] === 'get') {
-      if (nsArgs[1] === 'deployments') return j(items(w.deployments ?? ['web', 'api', 'agent-worker']));
+      if (nsArgs[1] === 'deployments') return j(items(w.deployments ?? [...CANON6, 'agent-worker']));
       if (nsArgs[1] === 'statefulsets') return j(items(w.statefulsets ?? ['pg']));
       if (nsArgs[1] === 'secrets') return j(items(w.secrets ?? ['s1']));
-      if (nsArgs[1] === 'services') return j(items(w.services ?? ['svc1']));
+      if (nsArgs[1] === 'services') return j(items(w.services ?? CANON3));
       if (nsArgs[1] === 'ingresses') return j(items(w.ingresses ?? []));
       if (nsArgs[1] === 'pods') return j({ items: w.pods ?? [podJson(POD)] });
       if (nsArgs[1] === 'pod') return j(w.podAfter?.(nsArgs[2]) ?? podJson(POD));
@@ -136,27 +140,56 @@ test('cgroup and log parsers are exact and refuse partial input', () => {
 
 // -------------------------------------------------------------- expectations
 
-test('expectations: independent bundle receipt, exact image identity, clean committed source; drift refuses', async () => {
+test('expectations are static plus the current source state; tracked or untracked non-ignored changes are visible', async () => {
   const root = tmp();
-  const git = (clean = true, sha = 'f'.repeat(40)) => ({ run: async (command, argv) => {
+  const git = (porcelain = '', sha = 'f'.repeat(40)) => ({ run: async (command, argv) => {
     if (command !== 'git') return undefined;
-    if (argv.includes('rev-parse')) return ok(`${sha}\n`);
-    return ok(clean ? '' : ' M apps/agent-worker/src/x.ts\n');
+    return argv.includes('rev-parse') ? ok(`${sha}\n`) : ok(porcelain);
   } });
-  const mk = async (ownerOver, deps) => (await adapters(root, { ownerOver, deps })).a.expectations();
-  const e = await mk({}, git());
-  assert.deepEqual([e.sourceSha, e.imageRef, e.imageFingerprint, e.loaderDigest, e.imageId, e.bundleSha256, e.namespaceUid, e.temporalId, e.queue, e.owner], ['f'.repeat(40), REF, FP, DIGEST, CONFIG, BUNDLE, NS_UID, TEMPORAL, app.queue, 'dev-1']);
+  const mk = async (deps, ownerOver) => (await adapters(root, { deps, ownerOver })).a.expectations();
+  const e = await mk(git());
+  assert.deepEqual([e.sourceSha, e.worktreeClean, e.queue, e.owner], ['f'.repeat(40), true, app.queue, 'dev-1']);
   assert.equal(e.workflowId(MISSION), `agent-core-e1-${MISSION}`);
   assert.deepEqual(e.outcomeOf(), { status: 'completed', text: '[synthetic] Hello, traveller.', steps: 1, toolCalls: 0 });
-  await assert.rejects(mk({}, git(false)), (x) => x.code === 'worktree-dirty');
-  await assert.rejects(mk({}, git(true, 'zz')), (x) => x.code === 'source-sha-unavailable');
-  await assert.rejects(mk({ record: record({ binding: { ...binding(), bundleSha256: 'e'.repeat(64) } }) }, git()), (x) => x.code === 'bundle-receipt-differs-from-admitted-image');
+  assert.equal('imageRef' in e, false, 'no tenant or artifact identity is derived from the active deployment here');
+  assert.equal((await mk(git(' M apps/agent-worker/src/x.ts\n'))).worktreeClean, false);
+  assert.equal((await mk(git('?? apps/agent-worker/test/new.mjs\n'))).worktreeClean, false, 'untracked non-ignored files count');
+  await assert.rejects(mk(git('', 'zz')), (x) => x.code === 'source-sha-unavailable');
+  await assert.rejects(mk(git(), { root: '/elsewhere' }), (x) => x.code === 'foreign-checkout');
+});
+
+test('initial identity works for a never-selected slot: cluster UID, strict registered Temporal identity and retention, canonical inventory', async () => {
+  const root = tmp();
+  const kube0 = kubeWorld();
+  const git = { run: async (command, argv) => (command === 'git' ? (argv.includes('rev-parse') ? ok(`${'f'.repeat(40)}\n`) : ok('')) : kube0.run(command, argv)) };
+  const { a } = await adapters(root, { ownerOver: { record: null }, deps: git });
+  const id = await a.initialIdentity();
+  assert.deepEqual([id.sourceSha, id.owner, id.namespaceUid, id.temporalId, id.temporalRetentionSeconds, id.temporalName], ['f'.repeat(40), 'dev-1', NS_UID, TEMPORAL, 86400, 'tenant-dev-1']);
+  assert.deepEqual(id.inventory.six.map((x) => x.split('@')[0]), CANON6);
+  const fence = await a.observe({});
+  assert.deepEqual(fence.parked, { verdict: 'ready', deploymentUidMatches: false, recordPhase: null }, 'never selected: no record, nothing retained');
+  assert.deepEqual(fence.temporal, { id: TEMPORAL, registered: true, retentionSeconds: 86400 });
+  // the strict WR-E1-05 observer is consulted; an unregistered or mismatched namespace refuses
+  const seen = [];
+  const strict = await adapters(root, { ownerOver: { record: null, observeRegistered: async (n, i) => { seen.push([n, i]); return { ok: false, reason: 'not-registered' }; } }, deps: git });
+  await assert.rejects(strict.a.initialIdentity(), (e) => e.code === 'temporal-not-registered');
+  assert.deepEqual(seen, [['tenant-dev-1', TEMPORAL]]);
+  const absent = await adapters(root, { ownerOver: { record: null, describeTemporal: async () => ({ status: 'absent' }) }, deps: git });
+  await assert.rejects(absent.a.initialIdentity(), (e) => e.code === 'temporal-namespace-unobserved');
+});
+
+test('first admitted artifact: exact immutable identity from the active record; unadmitted, drifted and ambiguous refuse', async () => {
+  const root = tmp();
+  const mk = async (ownerOver) => (await adapters(root, { ownerOver })).a.admittedArtifact();
+  const a1 = await mk({});
+  assert.deepEqual([a1.imageRef, a1.imageFingerprint, a1.loaderDigest, a1.imageId, a1.bundleSha256, a1.namespaceUid, a1.temporalId], [REF, FP, DIGEST, CONFIG, BUNDLE, NS_UID, TEMPORAL]);
+  assert.deepEqual(a1.pins, { ai: '7.0.183' });
+  await assert.rejects(mk({ record: record({ phase: 'parked' }) }), (x) => x.code === 'artifact-unadmitted');
+  await assert.rejects(mk({ record: null }), (x) => x.code === 'artifact-unadmitted');
+  await assert.rejects(mk({ record: record({ binding: { ...binding(), bundleSha256: 'e'.repeat(64) } }) }), (x) => x.code === 'bundle-receipt-differs-from-admitted-image');
   const two = binding();
   two.nodes.n2 = { configId: `sha256:${'9'.repeat(64)}`, manifestDigest: DIGEST, targetDigest: DIGEST };
-  await assert.rejects(mk({ record: record({ binding: two }) }, git()), (x) => x.code === 'image-id-not-unique');
-  // a parked slot before first selection has no record: image fields are null, not invented
-  const none = await mk({ record: null }, git());
-  assert.deepEqual([none.imageRef, none.imageId, none.namespaceUid], [null, null, null]);
+  await assert.rejects(mk({ record: record({ binding: two }) }), (x) => x.code === 'image-id-not-unique');
 });
 
 // ---------------------------------------------------------------- observation
@@ -164,9 +197,9 @@ test('expectations: independent bundle receipt, exact image identity, clean comm
 test('observation fence reuses owner classification and cluster reads; the admission predicate accepts it', async () => {
   const root = tmp();
   const { a } = await adapters(root, {});
-  const exp = await (async () => ({ namespaceUid: NS_UID, temporalId: TEMPORAL, queue: app.queue, imageRef: REF, imageFingerprint: FP, loaderDigest: DIGEST, bundleSha256: BUNDLE, owner: 'dev-1' }))();
+  const exp = await (async () => ({ temporalRetentionSeconds: 86400, namespaceUid: NS_UID, temporalId: TEMPORAL, queue: app.queue, imageRef: REF, imageFingerprint: FP, loaderDigest: DIGEST, bundleSha256: BUNDLE, owner: 'dev-1' }))();
   const f = await a.observe({ phase: 'before', stage: 'lean' });
-  assert.deepEqual([f.context, f.namespace, f.namespaceUid, f.temporal, f.queue], [N.CONTEXT, 'offscreen-dev-1', NS_UID, { id: TEMPORAL, registered: true, retention: null }, app.queue]);
+  assert.deepEqual([f.context, f.namespace, f.namespaceUid, f.temporal, f.queue], [N.CONTEXT, 'offscreen-dev-1', NS_UID, { id: TEMPORAL, registered: true, retentionSeconds: 86400 }, app.queue]);
   assert.deepEqual(f.pods, [{ uid: POD, name: `agent-worker-${POD.slice(-2)}`, ready: true, owner: 'dev-1', generation: GEN }]);
   assert.deepEqual(f.resources, { requestBytes: 384 * MIB, limitBytes: 512 * MIB });
   assert.deepEqual(Q.evaluateAdmission(f, exp, 'dev-1'), { ok: true, reasons: [] });
@@ -180,13 +213,14 @@ test('observation refuses what the owners refuse: foreign checkout, wrong identi
   const base = { ...f0, inventory: f0.inventory };
   fs.mkdirSync(path.join(root, '.offscreen', 'qualification', RUN), { recursive: true });
   fs.writeFileSync(path.join(root, '.offscreen', 'qualification', RUN, 'journal.jsonl'), `${JSON.stringify({ type: 'stage-begin', stage: 'initial', fence: base })}\n`);
-  const exp = { namespaceUid: NS_UID, temporalId: TEMPORAL, queue: app.queue, imageRef: REF, imageFingerprint: FP, loaderDigest: DIGEST, bundleSha256: BUNDLE, owner: 'dev-1' };
+  const exp = { temporalRetentionSeconds: 86400, namespaceUid: NS_UID, temporalId: TEMPORAL, queue: app.queue, imageRef: REF, imageFingerprint: FP, loaderDigest: DIGEST, bundleSha256: BUNDLE, owner: 'dev-1' };
   const reasons = async (world, ownerOver) => Q.evaluateAdmission(await (await adapters(root, { world, ownerOver })).a.observe({}), exp, 'dev-1').reasons;
   assert.deepEqual(await reasons({}, {}), []);
   assert.deepEqual(await reasons({ secrets: ['s1', 's2'] }, {}), ['extra-resources']);
-  assert.deepEqual(await reasons({ services: ['svc1', 'agent-svc'] }, {}), ['extra-resources']);
+  assert.deepEqual(await reasons({ services: [...CANON3, 'agent-svc'] }, {}), ['legacy-roles-changed', 'extra-resources']);
   assert.deepEqual(await reasons({ deployments: ['web', 'agent-worker'] }, {}), ['legacy-roles-changed']);
-  assert.deepEqual(await reasons({ statefulsets: [] }, {}), ['legacy-roles-changed']);
+  assert.deepEqual(await reasons({ services: ['game-api', 'game-web'] }, {}), ['legacy-roles-changed']);
+  assert.deepEqual(await reasons({ deployments: [...CANON6, 'game-extra', 'agent-worker'] }, {}), ['legacy-roles-changed']);
   assert.deepEqual(await reasons({ nsUid: '99999999-9999-4999-8999-999999999999' }, {}), ['namespace-uid-mismatch']);
   assert.deepEqual(await reasons({}, { deployment: deploymentJson({ env: [{ name: 'OPENAI_API_KEY', value: 'x' }] }) }), ['provider-or-otlp-env']);
   assert.deepEqual(await reasons({}, { deployment: deploymentJson({ env: [{ name: 'OTEL_EXPORTER_OTLP_ENDPOINT', value: 'x' }] }) }), ['provider-or-otlp-env']);
@@ -243,6 +277,13 @@ test('exact-run history goes through the owned proof session seam, validated and
   assert.deepEqual([h.workflowId, h.runId, h.startType, h.taskQueue, h.executions, h.raw.events.length], [`agent-core-e1-${MISSION}`, TRUN, 'wf', 'q', 1, 1]);
   assert.deepEqual([seen[0].runId, seen[0].missionId, seen[0].temporalRunId, seen[0].slot.slotId, seen[0].deps], [RUN, MISSION, TRUN, 'dev-1', { exec: { checkout: root } }]);
   assert.equal(seen[0].journal.path, path.join(root, '.offscreen', 'qualification', RUN, 'journal.jsonl'));
+  // each intentional read-only observation has its own operation identity and its own bounded budget
+  const second = await a.history.collect({ workflowId: `agent-core-e1-${MISSION}`, runId: TRUN, budgetMs: 12_345 });
+  assert.equal(second.runId, TRUN);
+  assert.match(seen[0].operationId, /^[0-9a-f-]{36}$/);
+  assert.notEqual(seen[0].operationId, seen[1].operationId);
+  assert.deepEqual(seen[1].deps, { exec: { checkout: root, timeouts: { proofMs: 12_345 } } });
+  assert.deepEqual(seen[0].deps, { exec: { checkout: root } });
   // stage must be open: begins === ends + 1
   assert.equal(seen[0].requirePrefix([{ type: 'stage-begin' }]), true);
   assert.equal(seen[0].requirePrefix([{ type: 'stage-begin' }, { type: 'stage-end' }]), false);
@@ -335,7 +376,7 @@ test('shutdown evidence comes from the retained watcher and exact process genera
   watch([{ ready: true, running: true }, { ready: false, running: true, deletionTimestamp: '2026-11-29T10:00:00Z' }, { ready: false, running: false, deletionTimestamp: '2026-11-29T10:00:00Z', terminated: { exitCode: 0, reason: 'Completed', finishedAt: '2026-11-29T10:00:05Z' } }]);
   logs();
   const obs = await a.shutdown.collect({ podUid: POD, generation: GEN });
-  assert.deepEqual(obs, { sigtermTs: '3000000000', readyDropTs: '3000000000', statusReadinessDropped: true, drainingObserved: true, stoppedObserved: true, appDurationMs: 4000, terminationMs: 5000, exitCode: 0, forcedKill: false, oomKilled: false });
+  assert.deepEqual(obs, { sigtermBasis: 'application-draining-event', sigtermTs: '3000000000', readyDropTs: '3000000000', statusReadinessDropped: true, drainingObserved: true, stoppedObserved: true, appDurationMs: 4000, terminationMs: 5000, exitCode: 0, forcedKill: false, oomKilled: false });
   assert.deepEqual(Q.evaluateShutdown(obs), { ok: true, reasons: [] });
   // wrong process generation: events are not attributed
   logs('other-gen');
@@ -401,7 +442,8 @@ test('replay: frozen image identity, host headroom, one bounded isolated docker 
   // low host headroom and non-isolated commands refuse before any process starts
   const low = await adapters(root, { deps: { run: docker.run, readMeminfo: meminfo(1024 * 1024) } });
   await assert.rejects(low.a.replay.run({ command, stdin: 'x' }), (e) => e.code === 'replay-host-headroom');
-  await assert.rejects(a.replay.run({ command: { argv: ['docker', 'run', '--rm', REF], timeoutMs: 1 }, stdin: 'x' }), (e) => e.code === 'replay-command-refused');
+  await assert.rejects(a.replay.run({ command: { argv: ['docker', 'run', '--rm', '-i', '--network', 'none', '--entrypoint', 'node', REF], timeoutMs: 1 }, stdin: 'x' }), (e) => e.code === 'replay-command-refused');
+  await assert.rejects(a.replay.run({ command: { argv: ['docker', 'run', '--rm', '--network', 'none', '--entrypoint', 'node', CONFIG], timeoutMs: 1 }, stdin: 'x' }), (e) => e.code === 'replay-command-refused', 'no -i');
   await assert.rejects(a.replay.run({ command: { argv: ['sh', '-c', 'x'], timeoutMs: 1 }, stdin: 'x' }), (e) => e.code === 'replay-command-refused');
   assert.equal(docker.calls.length, 2);
   const timed = recorder(() => ({ ...ok(''), status: null, timedOut: true, durationMs: 60_001 }));

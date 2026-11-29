@@ -411,6 +411,9 @@ async function runSession({ journal, runId, slot, deps = {}, spec, requirePrefix
     const read = readRunJournal(state.handle.path, state.handle.fs);
     if (!read.ok) throw proofError(read.reason);
     if (read.records.some((r) => r.type === 'intent' && r.stage === spec.stage)) throw proofError('stage-already-recorded');
+    // An earlier operation that never wrote its `final` receipt is unresolved custody: never start another.
+    const finals = new Set(read.records.filter((r) => r.type === 'final').map((r) => r.stage));
+    if (read.records.some((r) => r.type === 'intent' && !finals.has(r.stage))) throw proofError('unresolved-prior-operation');
     if (requirePrefix && requirePrefix(read.records) !== true) throw proofError('stage-prefix-invalid');
     appendJournal(state.handle, {
       type: 'intent', stage: spec.stage, runId, slot: tupleOf(identity, slot), ...spec.intentExtra,
@@ -527,11 +530,11 @@ async function runSession({ journal, runId, slot, deps = {}, spec, requirePrefix
  *           slot: { registryRoot: string, slotId: string, image?: string },
  *           deps?: object, requirePrefix?: (records: object[]) => boolean }} input
  */
-export function runBurstSession({ journal, runId, missions, slot, deps = {}, requirePrefix }) {
+export function runBurstSession({ journal, runId, missions, slot, deps = {}, requirePrefix, attempt = 1 }) {
   validateMissions(missions);
   const items = missions.map((m, i) => ({ seq: i + 1, missionId: m.missionId }));
   const spec = {
-    stage: 'burst-5',
+    stage: attempt === 1 ? 'burst-5' : `burst-5#${attempt}`,
     items,
     beginKind: 'begin',
     beginFields: { missions },
@@ -544,7 +547,7 @@ export function runBurstSession({ journal, runId, missions, slot, deps = {}, req
         const ack = state.acks.find((a) => a.seq === item.seq);
         if (f.seq !== item.seq || f.missionId !== item.missionId || f.temporalRunId !== ack?.temporalRunId) throw proofError('outcome-mismatch');
         const outcome = { seq: f.seq, missionId: f.missionId, temporalRunId: f.temporalRunId, classification: f.classification };
-        appendJournal(handle, { type: 'outcome', stage: 'burst-5', ...outcome });
+        appendJournal(handle, { type: 'outcome', stage: spec.stage, ...outcome });
         state.outcomes.push(outcome);
       }
       return { complete: state.outcomes.length === BURST_SIZE && state.outcomes.every((o) => o.classification === 'completed') };
@@ -557,10 +560,10 @@ export function runBurstSession({ journal, runId, missions, slot, deps = {}, req
  * Malformed: one proof-only typed denied submission. Expects ack seq 1, host
  * confirm, one `malformed-result` (invalid-mission, 0 steps/tools/activities), `end`.
  */
-export function runMalformedSession({ journal, runId, caseId, missionId, slot, deps = {}, requirePrefix }) {
+export function runMalformedSession({ journal, runId, caseId, missionId, slot, deps = {}, requirePrefix, attempt = 1 }) {
   if (!MALFORMED_CASES.includes(caseId) || !uuid(missionId)) throw proofError('malformed-case-refused');
   const items = [{ seq: 1, missionId }];
-  const stage = `malformed:${caseId}`;
+  const stage = attempt === 1 ? `malformed:${caseId}` : `malformed:${caseId}#${attempt}`;
   const spec = {
     stage,
     items,
@@ -593,15 +596,17 @@ export function runMalformedSession({ journal, runId, caseId, missionId, slot, d
  * oversized history fails closed, never truncated), then `end`. The history body
  * is returned to the caller and only its hash and event count are journaled.
  */
-export function runHistorySession({ journal, runId, missionId, temporalRunId, slot, deps = {}, requirePrefix }) {
-  if (!uuid(missionId) || !uuid(temporalRunId)) throw proofError('history-ids-invalid');
-  const stage = `history:${temporalRunId}`;
+export function runHistorySession({ journal, runId, missionId, temporalRunId, operationId, slot, deps = {}, requirePrefix }) {
+  if (!uuid(missionId) || !uuid(temporalRunId) || !uuid(operationId)) throw proofError('history-ids-invalid');
+  // Each intentional read-only observation has its own journal operation identity (a repeat of the same
+  // operationId, or any earlier unsettled operation, is refused); the Run binding stays exact.
+  const stage = `history:${temporalRunId}:${operationId}`;
   const spec = {
     stage,
     items: [],
     beginKind: 'history-begin',
     beginFields: { missionId, temporalRunId },
-    intentExtra: { missionId, temporalRunId },
+    intentExtra: { missionId, temporalRunId, operationId },
     async collect({ wait, handle }) {
       const f = await wait(CONFIRM_MS * 6);
       if (f.kind !== 'history-result') throw proofError('frame-unexpected');

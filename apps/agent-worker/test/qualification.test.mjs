@@ -55,7 +55,7 @@ const mission = (missionId, input) => ({ version: 1, missionId, definitionId: 's
 const exp = {
   sourceSha: 'a'.repeat(40), imageRef: 'localhost/agent-worker@sha256:' + 'b'.repeat(64), imageFingerprint: 'fp-1', loaderDigest: 'sha256:' + 'c'.repeat(64),
   imageId: 'sha256:' + 'd'.repeat(64), bundleSha256: 'e'.repeat(64), pins: { ai: '7.0.183' }, namespaceUid: uuidN(900), temporalId: uuidN(901),
-  queue: 'agent-worker-e1-v1', workflowType: 'storytellerDeveloperMissionV1', owner: 'dev-1', replayMemoryBound: '1024m',
+  queue: 'agent-worker-e1-v1', workflowType: 'storytellerDeveloperMissionV1', owner: 'dev-1', replayMemoryBound: '1024m', temporalRetentionSeconds: 86400,
   workflowId: (u) => `mission-${u}`, outcomeOf: (p) => ({ summary: `ok:${p.length}` }),
 };
 const STAGE_PODS = { initial: [], lean: ['A'], replay: [], replacement: ['B'], two: ['C', 'D'], one: ['E'], finalize: [] };
@@ -83,13 +83,15 @@ function makeWorld(overrides = {}) {
     return rec;
   };
   const fence = (stage) => ({
-    context: Q.AGENT_CONTEXT, namespace: 'offscreen-dev-1', namespaceUid: exp.namespaceUid, temporal: { id: exp.temporalId, registered: true, retention: '24h' },
-    queue: exp.queue, image: { ref: exp.imageRef, fingerprint: exp.imageFingerprint, loaderDigest: exp.loaderDigest, kindTargetEqual: true },
-    bundleSha256: exp.bundleSha256, replicas: w.pods(stage).length,
+    context: Q.AGENT_CONTEXT, namespace: 'offscreen-dev-1', namespaceUid: w.fenceNsUid?.(stage) ?? exp.namespaceUid, temporal: { id: exp.temporalId, registered: true, retentionSeconds: 86400 },
+    queue: exp.queue, image: { ref: w.imageAt?.(stage) ?? exp.imageRef, fingerprint: exp.imageFingerprint, loaderDigest: exp.loaderDigest, kindTargetEqual: true },
+    bundleSha256: w.bundleAt?.(stage) ?? exp.bundleSha256, replicas: w.pods(stage).length,
     pods: w.pods(stage).map((k) => ({ uid: podUid(k), ready: true, owner: exp.owner, generation: `gen-${podUid(k)}` })),
-    resources: { requestBytes: 384 * MIB, limitBytes: (w.limitBytes ?? 512) * MIB }, legacy: { six: true, three: true },
+    resources: { requestBytes: 384 * MIB, limitBytes: (w.limitBytes ?? 512) * MIB }, legacy: w.legacyAt?.(stage) ?? { six: true, three: true },
     extras: { secrets: 0, services: 0, ingress: 0, providerEnv: false, appOtlp: false }, capacity: { twoReplicas: w.capacity },
-    optionalRecord: { uidRetained: true }, tenantsRetained: true, custody: w.custody, owned: { processesStopped: true },
+    optionalRecord: { uidRetained: true }, inventory: { six: [], three: [] },
+    parked: w.parked?.(stage) ?? { verdict: stage === 'initial' ? 'not-selected' : 'parked', deploymentUidMatches: stage !== 'initial', recordPhase: stage === 'initial' ? null : 'parked' },
+    tenantsRetained: true, custody: w.custody, owned: { processesStopped: true },
   });
   const hist = (rec) => ({
     workflowId: exp.workflowId(rec.mission.missionId), runId: rec.runId, taskQueue: w.queueOverride ?? exp.queue, startType: exp.workflowType,
@@ -115,7 +117,9 @@ function makeWorld(overrides = {}) {
     clock: w.nowMs === undefined ? { nowIso: () => `2026-11-29T00:00:${String(w.n++ % 60).padStart(2, '0')}Z`, sleep: async () => {} }
       : { nowIso: () => new Date(w.nowMs).toISOString(), nowMs: () => w.nowMs, sleep: async () => {} },
     ids: { uuid: () => uuidN(w.n++) }, slot: { registryRoot: '/reg', slotId: 'dev-1' }, sessionDeps: {},
-    expectations: async () => exp,
+    expectations: async () => ({ ...exp, sourceSha: w.sourceSha?.() ?? exp.sourceSha, worktreeClean: w.dirty !== true }),
+    initialIdentity: async () => ({ sourceSha: exp.sourceSha, owner: 'dev-1', namespaceUid: exp.namespaceUid, temporalId: exp.temporalId, temporalRetentionSeconds: 86400, temporalName: 't', inventory: { six: [], three: [] } }),
+    admittedArtifact: async () => ({ imageRef: exp.imageRef, imageFingerprint: exp.imageFingerprint, loaderDigest: exp.loaderDigest, imageId: exp.imageId, bundleSha256: exp.bundleSha256, pins: exp.pins, namespaceUid: exp.namespaceUid, temporalId: exp.temporalId, ...(w.artifact ?? {}) }),
     observe: async ({ stage }) => { w.stage = stage; return fence(stage); },
     client: {
       async run({ command, uuid, payload }) {
@@ -133,6 +137,7 @@ function makeWorld(overrides = {}) {
     },
     sessions: {
       async burst(input) {
+        (w.sessionAttempts ??= []).push(['burst', input.attempt]);
         const early = await sessionOk(input); if (early) return early;
         if (w.burstOverride) return w.burstOverride(input);
         const recs = input.missions.map((m, i) => ({ m, rec: w.addRun(m, { overlap: i % 2 === 0 }) }));
@@ -142,6 +147,7 @@ function makeWorld(overrides = {}) {
         };
       },
       async malformed(input) {
+        (w.sessionAttempts ??= []).push(['malformed', input.attempt]);
         const early = await sessionOk(input); if (early) return early;
         const rec = w.addRun({ bad: true, missionId: input.missionId, input: 'x' }, { kind: 'malformed' });
         return { ok: true, acks: [{ seq: 1, missionId: input.missionId, temporalRunId: rec.runId }], confirmed: [1], outcomes: [], unknown: [] };
@@ -214,7 +220,9 @@ test('happy path: a complete simulated campaign passes all 17 cases and the rece
   assert.equal(fs.statSync(Q.journalPath(w.root, RUN)).mode & 0o777, 0o600);
   // replay command was an argv array bound to the verified image, 60s, no network
   const cmd = w.replayCalls[0].command;
-  assert.deepEqual(cmd.argv, ['docker', 'run', '--rm', '--network', 'none', '--memory', '1024m', '--entrypoint', 'node', exp.imageRef, Q.REPLAY_ENTRY, '--expect-bundle-sha256', exp.bundleSha256]);
+  assert.deepEqual(cmd.argv, ['docker', 'run', '--rm', '-i', '--network', 'none', '--memory', '1024m', '--entrypoint', 'node', exp.imageId, Q.REPLAY_ENTRY, '--expect-bundle-sha256', exp.bundleSha256]);
+  assert.equal(cmd.provenanceImageRef, exp.imageRef);
+  assert.ok(!cmd.argv.includes(exp.imageRef), 'the mutable tag is not resolved again at container creation');
   assert.equal(cmd.timeoutMs, 60_000);
   assert.equal(cmd.expectImageId, exp.imageId);
   assert.equal(w.runs.size, 1 + 30 + 5 + 1 + 1 + 4 + 1);
@@ -240,8 +248,14 @@ test('stage-prefix enforcement: missing, out-of-order, duplicate, partial tail, 
   const lean = makeWorld();
   lean.adapters.client.run = async () => { throw new Error('boom'); };
   const calls = []; const orig = w.adapters.observe;
-  w.adapters.observe = async (x) => { if (x.phase === 'after' && x.stage === 'lean') throw new Error('interrupted'); calls.push(x); return orig(x); };
+  // a crash after the stage began (the process dies before its stage-end is journaled)
+  let crash = false;
+  const nowIso0 = w.adapters.clock.nowIso;
+  w.adapters.clock.nowIso = () => { if (crash) throw new Error('interrupted'); return nowIso0(); };
+  w.adapters.observe = async (x) => { if (x.phase === 'after' && x.stage === 'lean') crash = true; calls.push(x); return orig(x); };
   await assert.rejects(Q.runStage({ args: argsFor('lean'), adapters: w.adapters }), /interrupted/);
+  crash = false;
+  w.adapters.clock.nowIso = nowIso0;
   w.adapters.observe = orig;
   await assert.rejects(Q.runStage({ args: argsFor('replay'), adapters: w.adapters }), { code: 'stage-uncertain-start' });
   await assert.rejects(Q.runStage({ args: argsFor('lean'), adapters: w.adapters }), { code: 'stage-already-recorded' });
@@ -486,8 +500,9 @@ test('missing case, truncated receipt, duplicate case: NOT RUN/FAIL, never PASS 
 
 test('uncertain custody, privacy canary, shutdown late and forced kill block the campaign', async () => {
   let w = makeWorld();
+  await runStages(w, Q.STAGES.slice(0, -1));
   w.custody = { pending: true, lockHeld: true };
-  await campaign(w);
+  await runStages(w, ['finalize']);
   assert.equal(caseOf(w, 'cleanup').outcome, 'FAIL');
   assert.ok(caseOf(w, 'cleanup').reasons.includes('custody-uncertain'));
   w = makeWorld(); w.leak = true;
@@ -593,24 +608,27 @@ const runStages = async (w, stages, over = {}) => {
 test('20-minute specimen window: remaining time is checked before a dependent operation, never merely reported', async () => {
   const w = makeWorld({ nowMs: T0 });
   let jumped = false;
-  w.hooks.client = (x, world) => { if (!jumped) { jumped = true; world.nowMs += 19 * 60_000 + 30_000; } return undefined; };
+  w.hooks.client = (x, world) => { if (!jumped) { jumped = true; world.nowMs += 19 * 60_000; } return undefined; };
   let metricCalls = 0;
   const baseCapture = w.adapters.metrics.capture;
   w.adapters.metrics.capture = async (x) => { metricCalls += 1; return baseCapture(x); };
   const [, lean] = await runStages(w, ['initial', 'lean']);
-  const idle = lean.cases.find((c) => c.caseId === 'idle');
-  assert.equal(idle.outcome, 'FAIL', JSON.stringify(lean.cases.map((c) => [c.caseId, c.outcome, c.reasons])));
-  assert.deepEqual(idle.reasons, ['typed-error:window-exhausted']);
+  // 19:00 elapsed: a 95 s proof session cannot finish inside the window, so it is refused before any exec starts
+  const malformed = lean.cases.find((c) => c.caseId === 'malformed');
+  assert.equal(malformed.outcome, 'FAIL', JSON.stringify(lean.cases.map((c) => [c.caseId, c.outcome, c.reasons])));
+  assert.deepEqual(malformed.reasons, ['typed-error:window-exhausted']);
+  assert.equal(w.sessionAttempts, undefined, 'no proof session was started');
   assert.equal(lean.cases.find((c) => c.caseId === 'sequential-30').outcome, 'NOT RUN');
-  const seen = metricCalls;
-  assert.ok(seen <= 2, 'idle measurement never started');
+  assert.ok(metricCalls <= 2, 'no later measurement started');
   assert.equal(lean.stageEnd.halt, true);
+  assert.ok(records(w).some((r) => r.type === 'window-exhausted'), 'exhaustion is journaled');
+  assert.ok(lean.stageEnd.evidence.reasons.includes('window-exhausted'));
 });
 
 test('an owner window extension is journaled and admits the same operation', async () => {
   const w = makeWorld({ nowMs: T0 });
   let jumped = false;
-  w.hooks.client = (x, world) => { if (!jumped) { jumped = true; world.nowMs += 19 * 60_000 + 30_000; } return undefined; };
+  w.hooks.client = (x, world) => { if (!jumped) { jumped = true; world.nowMs += 19 * 60_000; } return undefined; };
   const [, lean] = await runStages(w, ['initial', 'lean'], { windowExtensionMs: 5 * 60_000 });
   assert.equal(lean.cases.find((c) => c.caseId === 'idle').outcome, 'PASS');
   assert.equal(records(w).find((r) => r.type === 'stage-begin' && r.stage === 'lean').windowExtensionMs, 5 * 60_000);
@@ -684,4 +702,218 @@ test('evidence collection failure is an explicit stage failure, not an exception
   const [, lean] = await runStages(w, ['initial', 'lean']);
   assert.equal(lean.stageEnd.halt, true);
   assert.deepEqual(lean.stageEnd.evidence.reasons, ['logs-unavailable:logs-unavailable']);
+});
+
+// ------------------------------------------ cross-stage identity (H03)
+
+test('never-selected initial slot then first admission binds one identity that every later stage must match', async () => {
+  const w = makeWorld();
+  const [init, lean] = await runStages(w, ['initial', 'lean']);
+  assert.equal(init.stageEnd.halt, false);
+  assert.equal(lean.stageEnd.halt, false);
+  const begins = records(w).filter((r) => r.type === 'stage-begin');
+  assert.deepEqual(Object.keys(begins[0].initial).sort(), ['inventory', 'namespaceUid', 'owner', 'sourceSha', 'temporalId', 'temporalName', 'temporalRetentionSeconds']);
+  assert.equal(begins[0].fence.parked.verdict, 'not-selected');
+  assert.deepEqual(Object.keys(begins[1].artifact).sort(), ['bundleSha256', 'imageFingerprint', 'imageId', 'imageRef', 'loaderDigest', 'pins']);
+  assert.equal(begins[1].artifact.imageRef, exp.imageRef);
+  assert.equal(begins[1].initial, undefined, 'artifact identity is bound at lean, tenant identity at initial');
+});
+
+test('source, tenant and artifact drift refuse; the identity is never re-derived from the active deployment', async () => {
+  let w = makeWorld();
+  await runStages(w, ['initial']);
+  w.sourceSha = () => 'f'.repeat(40);
+  await assert.rejects(Q.runStage({ args: argsFor('lean'), adapters: w.adapters }), { code: 'source-drift' });
+  w = makeWorld();
+  await runStages(w, ['initial']);
+  w.dirty = true;
+  await assert.rejects(Q.runStage({ args: argsFor('lean'), adapters: w.adapters }), { code: 'worktree-dirty' });
+  w = makeWorld(); w.dirty = true;
+  await assert.rejects(Q.runStage({ args: argsFor('initial'), adapters: w.adapters }), { code: 'worktree-dirty' });
+  w = makeWorld();
+  await runStages(w, ['initial']);
+  w.artifact = { namespaceUid: uuidN(777) };
+  await assert.rejects(Q.runStage({ args: argsFor('lean'), adapters: w.adapters }), { code: 'tenant-drift' });
+  w = makeWorld();
+  await runStages(w, ['initial']);
+  w.artifact = { imageRef: null };
+  await assert.rejects(Q.runStage({ args: argsFor('lean'), adapters: w.adapters }), { code: 'artifact-unadmitted' });
+  // later stages: tenant, artifact and bundle changes cannot be admitted by re-deriving from what is active now
+  w = makeWorld();
+  await runStages(w, ['initial', 'lean', 'replay']);
+  w.fenceNsUid = (stage) => (stage === 'replacement' ? uuidN(778) : undefined);
+  await assert.rejects(Q.runStage({ args: argsFor('replacement'), adapters: w.adapters }), { code: 'fence-mismatch' });
+  w.fenceNsUid = undefined;
+  w.imageAt = (stage) => (stage === 'replacement' ? 'localhost/agent-worker@sha256:' + '9'.repeat(64) : undefined);
+  const swapped = await Q.runStage({ args: argsFor('replacement'), adapters: w.adapters });
+  assert.ok(swapped.cases.find((c) => c.caseId === 'replacement').reasons.includes('image-identity'));
+  w = makeWorld();
+  await runStages(w, ['initial', 'lean', 'replay']);
+  w.bundleAt = (stage) => (stage === 'replacement' ? 'f'.repeat(64) : undefined);
+  const rebundled = await Q.runStage({ args: argsFor('replacement'), adapters: w.adapters });
+  assert.ok(rebundled.cases.find((c) => c.caseId === 'replacement').reasons.includes('bundle-sha-mismatch'));
+  // a changed source on a later stage
+  w = makeWorld();
+  await runStages(w, ['initial', 'lean']);
+  w.sourceSha = () => 'e'.repeat(40);
+  await assert.rejects(Q.runStage({ args: argsFor('replay'), adapters: w.adapters }), { code: 'source-drift' });
+});
+
+test('initial refuses a non-canonical legacy inventory or an unowned/uncertain optional state', async () => {
+  for (const [name, setup, code] of [
+    ['legacy', (w) => { w.legacyAt = () => ({ six: false, three: true }); }, 'legacy-inventory-noncanonical'],
+    ['unowned optional', (w) => { w.parked = () => ({ verdict: 'unowned', deploymentUidMatches: false }); }, 'optional-state-not-parked'],
+    ['custody', (w) => { w.custody = { pending: true, lockHeld: false }; }, 'custody-uncertain'],
+  ]) {
+    const w = makeWorld(); setup(w);
+    await assert.rejects(Q.runStage({ args: argsFor('initial'), adapters: w.adapters }), { code }, name);
+  }
+});
+
+test('replay requires actual owner park custody: retained matching Deployment UID, parked verdict, settled process', async () => {
+  for (const [name, parked, reason] of [
+    ['unowned parked state', () => ({ verdict: 'parked-violation', deploymentUidMatches: true }), 'park-verdict:parked-violation'],
+    ['foreign deployment uid', () => ({ verdict: 'parked', deploymentUidMatches: false }), 'optional-deployment-uid-not-retained'],
+    ['not selected', () => ({ verdict: 'not-selected', deploymentUidMatches: false }), 'park-verdict:not-selected'],
+  ]) {
+    const w = makeWorld();
+    await runStages(w, ['initial', 'lean']);
+    w.parked = (stage) => (stage === 'replay' ? parked() : undefined);
+    const r = await Q.runStage({ args: argsFor('replay'), adapters: w.adapters });
+    assert.equal(r.cases[0].outcome, 'FAIL', name);
+    assert.ok(r.cases[0].reasons.includes(reason), `${name}: ${r.cases[0].reasons}`);
+    assert.equal(w.replayCalls.length, 0, `${name}: Docker replay never ran`);
+  }
+  assert.ok(Q.parkCustodyReasons({ pods: [{}], replicas: 1 }).includes('slot-not-parked'));
+});
+
+// ------------------------------------------ fallback and uncertainty (H04)
+
+const envelopeFail = (w) => { w.metricsOverride = (c) => (c.phase === 'cold' && w.limitBytes === undefined ? { ...c, peak: 500 * MIB } : c); };
+
+test('fallback is refused after uncertain submit, incomplete burst or an unrelated failure; allowed only after a settled envelope failure', async () => {
+  const refused = async (name, setup) => {
+    const w = makeWorld(); setup(w);
+    const [, first] = await runStages(w, ['initial', 'lean']);
+    assert.equal(first.stageEnd.halt, true, name);
+    await assert.rejects(Q.runStage({ args: { ...argsFor('lean'), ownerPermitsFallback: true }, adapters: w.adapters }), { code: 'fallback-not-eligible' }, name);
+    return w;
+  };
+  const w1 = await refused('uncertain submit', (w) => { w.hooks.client = async () => { throw Object.assign(new Error('x'), { code: 'agent-exec-transport' }); }; });
+  assert.ok(records(w1).some((r) => r.type === 'case-run' && r.classification === 'transport-error' && r.temporalRunId === null));
+  await refused('uncertain classification', (w) => { w.hooks.client = async (x) => ({ classification: 'transport-uncertain', code: 'identity-lost', workflowId: exp.workflowId(x.uuid) }); });
+  await refused('incomplete burst', (w) => { w.burstOverride = () => ({ ok: false, reason: 'frame-timeout', acks: [], confirmed: [], outcomes: [], unknown: [{ seq: 1, status: 'unknown' }] }); });
+  await refused('unrelated failure', (w) => { w.hooks.client = async (x) => ({ classification: 'workflow-failed', workflowId: exp.workflowId(x.uuid), runId: uuidN(9000) }); });
+  const mem = await refused('memory failure with an unrelated one', (w) => {
+    w.metricsOverride = (c) => ({ ...c, cgroup: { verified: false } });
+  });
+  assert.ok(mem);
+  // pure assessment: a case-run row alone is not settlement
+  const base = [
+    { type: 'stage-begin', stage: 'lean', attempt: 1 },
+    { type: 'case', stage: 'lean', attempt: 1, caseId: 'idle', outcome: 'FAIL', reasons: ['p95-over-request:p'] },
+    { type: 'stage-end', stage: 'lean', attempt: 1, halt: true, evidence: { ok: true, reasons: [] } },
+    { type: 'case-intent', stage: 'lean', attempt: 1, caseId: 'normal', kind: 'normal', missionId: 'm', seqKey: 's' },
+  ];
+  assert.equal(Q.assessFallback([...base, { type: 'case-run', missionId: 'm', seqKey: 's', temporalRunId: 'r', classification: 'completed' }]).eligible, true);
+  for (const row of [
+    { temporalRunId: null, classification: 'completed' }, { temporalRunId: 'r', classification: 'transport-uncertain' },
+    { temporalRunId: 'r', classification: 'unknown' }, { temporalRunId: 'r', classification: 'ambiguous-start' },
+  ]) assert.equal(Q.assessFallback([...base, { type: 'case-run', missionId: 'm', seqKey: 's', ...row }]).eligible, false, JSON.stringify(row));
+  assert.equal(Q.assessFallback([...base, { type: 'case-run', missionId: 'm', seqKey: 's', temporalRunId: 'r', classification: 'completed' }, { type: 'intent', stage: 'burst-5' }]).eligible, false, 'unresolved session');
+  assert.equal(Q.assessFallback([...base, { type: 'case-run', missionId: 'm', seqKey: 's', temporalRunId: 'r', classification: 'completed' }, { type: 'intent', stage: 'burst-5' }, { type: 'final', stage: 'burst-5', success: false, unknown: [] }]).eligible, false, 'failed session');
+});
+
+test('settled envelope failure permits exactly one fallback; the repeat uses attempt-specific identities and keeps first-attempt evidence', async () => {
+  const w = makeWorld();
+  w.metricsOverride = (c) => (c.phase === 'cold' && w.limitBytes === undefined ? { ...c, peak: 500 * MIB } : c);
+  // run the first attempt past the sessions so mutating operations exist, then fail on a post-idle envelope breach
+  w.metricsOverride = (c) => (c.phase === 'post-idle' && w.limitBytes === undefined ? { ...c, peak: 500 * MIB } : c);
+  const [, first] = await runStages(w, ['initial', 'lean']);
+  assert.equal(first.cases.find((c) => c.caseId === 'post-idle').outcome, 'FAIL');
+  assert.equal(Q.assessFallback(records(w)).eligible, true, JSON.stringify(Q.assessFallback(records(w))));
+  w.limitBytes = 768; w.podsOverride = { lean: ['F'] };
+  const second = await Q.runStage({ args: { ...argsFor('lean'), ownerPermitsFallback: true }, adapters: w.adapters });
+  assert.equal(second.stageEnd.halt, false, JSON.stringify(second.cases.filter((c) => c.outcome !== 'PASS')));
+  assert.deepEqual(w.sessionAttempts.filter(([k]) => k === 'burst').map(([, a]) => a), [1, 2]);
+  const recs = records(w);
+  const ids = (attempt) => new Set(recs.filter((r) => r.type === 'case-intent' && r.stage === 'lean' && r.attempt === attempt).map((r) => r.missionId));
+  assert.ok(ids(1).size > 30 && ids(2).size > 30);
+  assert.deepEqual([...ids(1)].filter((id) => ids(2).has(id)), [], 'no mission UUID is reused across attempts');
+  assert.ok(recs.some((r) => r.type === 'case' && r.attempt === 1 && r.caseId === 'post-idle' && r.outcome === 'FAIL'));
+  await assert.rejects(Q.runStage({ args: { ...argsFor('lean'), ownerPermitsFallback: true }, adapters: w.adapters }), { code: 'stage-already-recorded' });
+});
+
+test('duplicate case keeps the actual classifications and their Run IDs (no unconditional receipt)', async () => {
+  const w = makeWorld();
+  await runStages(w, ['initial', 'lean']);
+  const rows = records(w).filter((r) => r.type === 'case-run' && r.caseId === 'duplicate');
+  assert.deepEqual(rows.map((r) => [r.seqKey, r.classification]), [['duplicate:resubmit', 'duplicate'], ['duplicate:reconcile', 'completed'], ['duplicate:changed', 'mismatch']]);
+  assert.ok(rows.every((r) => r.classification !== 'recorded'));
+  assert.equal(rows[1].temporalRunId, records(w).find((r) => r.type === 'case-run' && r.caseId === 'normal').temporalRunId);
+});
+
+// ------------------------------------------ overall deadline (H05)
+
+test('every long operation receives a bounded remaining-time budget, not a zero-need check', async () => {
+  const w = makeWorld({ nowMs: T0 });
+  const budgets = { history: [], logs: [], metrics: [], shutdown: [], observe: [] };
+  const wrap = (obj, key, bucket) => { const f = obj[key]; obj[key] = async (x) => { budgets[bucket].push(x.budgetMs); return f(x); }; };
+  wrap(w.adapters.history, 'collect', 'history'); wrap(w.adapters.logs, 'collect', 'logs'); wrap(w.adapters.metrics, 'capture', 'metrics');
+  wrap(w.adapters.shutdown, 'collect', 'shutdown'); wrap(w.adapters, 'observe', 'observe');
+  await runStages(w, ['initial', 'lean', 'replay', 'replacement']);
+  const window = 20 * 60_000;
+  for (const [bucket, list] of Object.entries(budgets)) {
+    assert.ok(list.length > 0, bucket);
+    // observations before the window opens are unbounded by it; every windowed call carries a finite budget
+    assert.ok(list.filter((b) => b !== undefined).every((b) => Number.isFinite(b) && b > 0 && b <= window), `${bucket}: ${list}`);
+  }
+  assert.ok(budgets.history.every((b) => b <= 90_000) && budgets.shutdown.every((b) => b <= 60_000) && budgets.logs.every((b) => b <= 60_000));
+  assert.ok(budgets.history.length >= 30, 'stage evidence read every intent');
+});
+
+test('deadline exhaustion before evidence collection: no PASS, journal prefix preserved, evidence not attempted', async () => {
+  const w = makeWorld({ nowMs: T0 });
+  w.metricsOverride = (c) => { if (c.phase === 'post-idle') w.nowMs = T0 + 21 * 60_000; return c; };
+  let historyCalls = 0;
+  const h = w.adapters.history.collect; w.adapters.history.collect = async (x) => { historyCalls += 1; return h(x); };
+  const calls0 = historyCalls;
+  const [, lean] = await runStages(w, ['initial', 'lean']);
+  assert.equal(lean.stageEnd.halt, true);
+  assert.ok(lean.stageEnd.evidence.reasons.includes('window-exhausted'));
+  assert.ok(historyCalls - calls0 <= 5, `only in-case reads ran; no evidence sweep (${historyCalls})`);
+  const recs = records(w);
+  assert.ok(recs.some((r) => r.type === 'window-exhausted' && r.stage === 'lean'));
+  assert.ok(recs.some((r) => r.type === 'stage-end' && r.stage === 'lean'), 'the stage end is still journaled');
+  assert.equal(Q.completenessOracle(recs).overall, 'FAIL');
+  assert.ok(Q.completenessOracle(recs).structural.includes('window-exhausted'));
+});
+
+test('a fallback repeat does not reset the campaign clock', async () => {
+  const w = makeWorld({ nowMs: T0 });
+  w.metricsOverride = (c) => (c.phase === 'cold' && w.limitBytes === undefined ? { ...c, peak: 500 * MIB } : c);
+  await runStages(w, ['initial', 'lean']);
+  w.limitBytes = 768; w.podsOverride = { lean: ['F'] };
+  w.nowMs = T0 + 21 * 60_000;
+  const second = await Q.runStage({ args: { ...argsFor('lean'), ownerPermitsFallback: true }, adapters: w.adapters });
+  assert.deepEqual(second.cases[0].reasons, ['typed-error:window-exhausted']);
+  assert.equal(second.stageEnd.halt, true);
+  // an explicit journaled owner extension re-opens exactly that much time
+  const w2 = makeWorld({ nowMs: T0 });
+  w2.metricsOverride = (c) => (c.phase === 'cold' && w2.limitBytes === undefined ? { ...c, peak: 500 * MIB } : c);
+  await runStages(w2, ['initial', 'lean']);
+  w2.limitBytes = 768; w2.podsOverride = { lean: ['F'] };
+  w2.nowMs = T0 + 21 * 60_000;
+  const ext = await Q.runStage({ args: { ...argsFor('lean'), ownerPermitsFallback: true, windowExtensionMs: 5 * 60_000 }, adapters: w2.adapters });
+  assert.equal(ext.stageEnd.halt, false, JSON.stringify(ext.cases.filter((c) => c.outcome !== 'PASS')));
+});
+
+test('finalize after the deadline can only produce a FAIL receipt', async () => {
+  const w = makeWorld({ nowMs: T0 });
+  await runStages(w, Q.STAGES.slice(0, -1));
+  w.nowMs = T0 + 21 * 60_000;
+  const [fin] = await runStages(w, ['finalize']);
+  assert.equal(fin.receipt.overall, 'FAIL');
+  assert.ok(records(w).some((r) => r.type === 'window-exhausted' && r.stage === 'finalize'));
+  assert.ok(fin.receipt.structural.includes('window-exhausted'));
 });

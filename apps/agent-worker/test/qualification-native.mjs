@@ -199,6 +199,18 @@ async function loadOwners() {
     resolveImageIds: (image, runSync) => status.resolveDevImageConfigIds(image, runSync),
     runAgentCommand: client.runAgentCommand, runHistorySession: proof.runHistorySession,
     registryRoot: lifecycle.devWorktreeRegistryRoot, startTicks: procs.readProcessStartTicks,
+    ...(await loadTemporal(load)),
+  };
+}
+
+/** Read-only Temporal namespace seams: the tenant derivation, a describe, and the strict WR-E1-05 observer. */
+async function loadTemporal(load) {
+  const tenant = await load('adapters/dev-temporal-tenant.mjs');
+  const ns = await import(pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'infra', 'platform', 'temporal', 'namespaces.mjs')).href);
+  return {
+    temporalName: (slotId) => tenant.deriveDevTemporalTenant(slotId).temporalNamespace,
+    describeTemporal: (name) => ns.describeTemporalNamespace('dev', name),
+    observeRegistered: (name, id) => ns.observeRegisteredDevNamespace(name, id),
   };
 }
 
@@ -234,8 +246,8 @@ export async function createNativeAdapters(args, deps = {}) {
   const runDir = join(repoRoot, '.offscreen', 'qualification', args.runId);
   const journalFile = join(runDir, 'journal.jsonl');
   const kube = (argv, opts) => run('kubectl', ['--context', CONTEXT, ...argv], opts);
-  const kubeJson = async (argv) => {
-    const r = await kube(argv);
+  const kubeJson = async (argv, budgetMs) => {
+    const r = await kube(argv, budgetMs === undefined ? undefined : { timeoutMs: Math.min(KUBECTL_TIMEOUT_MS, budgetMs) });
     if (r.status !== 0 || r.timedOut || r.truncated) throw refuse('kubectl-failed', `kubectl ${argv[0]} failed`);
     try { return JSON.parse(r.stdout); } catch { throw refuse('kubectl-output-invalid'); }
   };
@@ -273,29 +285,55 @@ export async function createNativeAdapters(args, deps = {}) {
     return r;
   };
 
-  let cachedExp = null;
-  const expectations = async () => {
-    if (cachedExp) return cachedExp;
-    readOwner();
-    const record = readRecord();
+  const sourceState = async () => {
     const head = await git(['rev-parse', 'HEAD']);
     const sourceSha = head.stdout.trim();
     if (!/^[0-9a-f]{40}$/.test(sourceSha)) throw refuse('source-sha-unavailable');
-    const dirty = await git(['status', '--porcelain', '--untracked-files=no']);
-    if (dirty.status !== 0 || dirty.stdout.trim().length > 0) throw refuse('worktree-dirty', 'The qualified candidate must be a clean committed revision.');
-    const binding = record?.binding ?? null;
-    if (binding && binding.bundleSha256 !== app.bundleSha256) throw refuse('bundle-receipt-differs-from-admitted-image');
-    const configIds = binding ? [...new Set(Object.values(binding.nodes).map((n) => n.configId))] : [];
-    if (binding && configIds.length !== 1) throw refuse('image-id-not-unique');
-    cachedExp = Object.freeze({
-      sourceSha, imageRef: binding?.ref ?? null, imageFingerprint: binding?.fingerprint ?? null, loaderDigest: binding?.digest ?? null,
-      imageId: configIds[0] ?? null, pins: app.pins, bundleSha256: app.bundleSha256,
-      namespaceUid: record?.namespaceUid ?? null, temporalId: record?.temporalNamespaceId ?? null,
-      queue: app.queue, workflowType: app.workflowType, owner: instance, replayMemoryBound: REPLAY_MEMORY_BOUND,
+    // Tracked changes AND untracked files that are not ignored (ignored .offscreen evidence is expected).
+    const dirty = await git(['status', '--porcelain']);
+    if (dirty.status !== 0) throw refuse('git-failed');
+    return { sourceSha, worktreeClean: dirty.stdout.trim().length === 0 };
+  };
+  // Static contract constants plus the CURRENT source state. Tenant and artifact identity are NOT here: they are
+  // journaled once (initial tenant, first admitted artifact) and every later stage must match that journal.
+  const expectations = async () => {
+    readOwner();
+    return Object.freeze({
+      ...(await sourceState()), queue: app.queue, workflowType: app.workflowType, owner: instance, replayMemoryBound: REPLAY_MEMORY_BOUND,
       workflowId: (uuid) => `${WORKFLOW_ID_PREFIX}${uuid}`,
       outcomeOf: () => ({ status: 'completed', text: app.completedText, steps: 1, toolCalls: 0 }),
     });
-    return cachedExp;
+  };
+  const temporalIdentity = async () => {
+    const name = owners.temporalName(instance);
+    const described = await owners.describeTemporal(name);
+    if (described?.status !== 'ready' || typeof described.id !== 'string') throw refuse('temporal-namespace-unobserved');
+    const strict = await owners.observeRegistered(name, described.id);
+    if (strict?.ok !== true || strict.id !== described.id) throw refuse('temporal-not-registered', String(strict?.reason ?? 'unknown'));
+    return { name, id: strict.id, registered: true, retentionSeconds: strict.retentionSeconds };
+  };
+  /** Initial tenant identity from the owned slot and the cluster, valid for a never-selected parked slot. */
+  const initialIdentity = async () => {
+    readOwner();
+    const ns = await kubeJson(['get', 'namespace', namespace, '-o', 'json']);
+    const temporal = await temporalIdentity();
+    return {
+      ...(await sourceState()), owner: instance, namespaceUid: ns.metadata?.uid ?? null, temporalId: temporal.id,
+      temporalRetentionSeconds: temporal.retentionSeconds, temporalName: temporal.name, inventory: await inventory(),
+    };
+  };
+  /** The first admitted immutable artifact, from the active owner record. Called once, at the first lean stage. */
+  const admittedArtifact = async () => {
+    const record = readRecord();
+    const binding = record?.binding ?? null;
+    if (!binding || record.phase !== 'active') throw refuse('artifact-unadmitted', 'No active admitted record.');
+    if (binding.bundleSha256 !== app.bundleSha256) throw refuse('bundle-receipt-differs-from-admitted-image');
+    const configIds = [...new Set(Object.values(binding.nodes).map((n) => n.configId))];
+    if (configIds.length !== 1) throw refuse('image-id-not-unique');
+    return {
+      imageRef: binding.ref, imageFingerprint: binding.fingerprint, loaderDigest: binding.digest, imageId: configIds[0],
+      bundleSha256: app.bundleSha256, pins: app.pins, namespaceUid: record.namespaceUid, temporalId: record.temporalNamespaceId,
+    };
   };
 
   // ---- observation fence ---------------------------------------------------
@@ -324,10 +362,15 @@ export async function createNativeAdapters(args, deps = {}) {
   const containerOf = (spec) => (spec?.containers ?? []).find((c) => c.name === CONTAINER) ?? spec?.containers?.[0];
   const envValue = (c, name) => (c?.env ?? []).find((e) => e.name === name)?.value ?? null;
 
-  const observe = async () => {
+  const WORKLOADS = ['game-api', 'game-authority', 'game-control', 'game-executor', 'game-relay', 'game-web'];
+  const SERVICES = ['game-api', 'game-authority', 'game-web'];
+  const bare = (list) => list.map((x) => x.split('@')[0]);
+  const sameSet = (list, expected) => list.length === expected.length && [...list].sort().every((n, i) => n === expected[i]);
+  const observe = async ({ budgetMs } = {}) => {
     const owner = readOwner();
     const record = readRecord();
-    const ns = await kubeJson(['get', 'namespace', namespace, '-o', 'json']);
+    const ns = await kubeJson(['get', 'namespace', namespace, '-o', 'json'], budgetMs);
+    const temporal = await temporalIdentity();
     const observation = owners.collectObservation({ namespace, run: (argv) => runSync('kubectl', argv) });
     const sessionRoot = owners.sessionRoot(registryRoot);
     let session = null;
@@ -356,7 +399,8 @@ export async function createNativeAdapters(args, deps = {}) {
     }
     const inv = await inventory();
     const base = readBaseline() ?? inv;
-    const diff = (a, b) => a.filter((x) => !b.includes(x)).length;
+    const diff = (a2, b2) => a2.filter((x) => !b2.includes(x)).length;
+    const unchanged = (x, y) => diff(x, y) === 0 && diff(y, x) === 0;
     const binding = record?.binding ?? null;
     const imageRef = container?.image ?? binding?.ref ?? null;
     let lockHeld = false;
@@ -366,9 +410,11 @@ export async function createNativeAdapters(args, deps = {}) {
     if (lease && Number.isInteger(lease.pid)) {
       try { process.kill(lease.pid, 0); leaseAlive = String(owners.startTicks(lease.pid)) === String(lease.startTimeJiffies); } catch { leaseAlive = false; }
     }
+    const uidRetained = record !== null && typeof record.deploymentUid === 'string' && deployment !== null && deployment.metadata?.uid === record.deploymentUid;
     return {
       context: CONTEXT, namespace, namespaceUid: ns.metadata?.uid ?? null,
-      temporal: { id: record?.temporalNamespaceId ?? null, registered: record !== null && envValue(container, app.env.namespaceId) === record.temporalNamespaceId, retention: null },
+      // Strict WR-E1-05 observation of the actual registered Temporal namespace (identity, state and retention).
+      temporal: { id: temporal.id, registered: temporal.registered, retentionSeconds: temporal.retentionSeconds },
       queue: envValue(container, app.env.queue),
       image: {
         ref: imageRef, fingerprint: /agent-([0-9a-f]{64})$/.exec(String(imageRef ?? ''))?.[1] ?? null, loaderDigest: binding?.digest ?? null,
@@ -379,15 +425,21 @@ export async function createNativeAdapters(args, deps = {}) {
       resources: {
         requestBytes: parseQuantity(container?.resources?.requests?.memory), limitBytes: parseQuantity(container?.resources?.limits?.memory),
       },
-      legacy: { six: diff(base.six, inv.six) === 0 && diff(inv.six, base.six) === 0, three: diff(base.three, inv.three) === 0 && diff(inv.three, base.three) === 0 },
+      // Legacy six workloads and three Services must equal the canonical role sets AND keep their baseline identities.
+      legacy: {
+        six: sameSet(bare(inv.six), WORKLOADS) && unchanged(base.six, inv.six),
+        three: sameSet(bare(inv.services.filter((x) => SERVICES.includes(x.split('@')[0]))), SERVICES) && unchanged(base.services, inv.services),
+      },
       extras: {
         secrets: diff(inv.secrets, base.secrets), services: diff(inv.services, base.services), ingress: diff(inv.ingresses, base.ingresses),
         providerEnv: envNames.some((n) => !allowedEnv.has(n)), appOtlp: envNames.some((n) => /^OTEL_/.test(n)),
       },
       inventory: inv,
       capacity: { twoReplicas: args.twoReplicasNotAdmitted === true ? 'not-admitted' : 'admitted' },
-      optionalRecord: { uidRetained: record !== null && typeof record.deploymentUid === 'string' && (deployment === null || deployment.metadata?.uid === record.deploymentUid) },
-      tenantsRetained: record !== null && ns.metadata?.uid === record.namespaceUid,
+      optionalRecord: { uidRetained },
+      // Park custody: the retained matching optional Deployment, the owner's parked verdict, no uncertain ownership.
+      parked: { verdict: verdict.state, deploymentUidMatches: uidRetained, recordPhase: record?.phase ?? null },
+      tenantsRetained: record === null ? ns.metadata?.uid !== undefined : ns.metadata?.uid === record.namespaceUid && temporal.id === record.temporalNamespaceId,
       custody: { pending: record !== null && !['active', 'parked'].includes(record.phase), lockHeld },
       owned: { processesStopped: !leaseAlive },
     };
@@ -418,12 +470,14 @@ export async function createNativeAdapters(args, deps = {}) {
   const sessionDeps = { exec: { checkout: repoRoot } };
   const slot = { registryRoot, slotId: instance };
   const history = {
-    async collect({ workflowId, runId }) {
+    async collect({ workflowId, runId, budgetMs }) {
       if (typeof workflowId !== 'string' || !workflowId.startsWith(WORKFLOW_ID_PREFIX) || !UUID.test(workflowId.slice(WORKFLOW_ID_PREFIX.length))) throw refuse('history-workflow-id-invalid');
       const missionId = workflowId.slice(WORKFLOW_ID_PREFIX.length);
       const res = await owners.runHistorySession({
-        journal: { path: journalFile, fs: fsx }, runId: args.runId, missionId, temporalRunId: runId, slot: { ...slot, image: cachedExp?.imageRef ?? undefined },
-        deps: sessionDeps, requirePrefix: openStage,
+        journal: { path: journalFile, fs: fsx }, runId: args.runId, missionId, temporalRunId: runId,
+        // a distinct journal operation identity for every intentional read-only observation
+        operationId: (deps.uuid ?? randomUUID)(), slot,
+        deps: budgetMs === undefined ? sessionDeps : { exec: { ...sessionDeps.exec, timeouts: { proofMs: Math.max(1000, budgetMs) } } }, requirePrefix: openStage,
       });
       if (res?.ok !== true || !res.result?.historyJson) throw refuse(`history-session:${res?.reason ?? 'failed'}`);
       return { ...normalizeHistory(res.result.historyJson, { workflowId, runId }), raw: JSON.parse(res.result.historyJson) };
@@ -432,13 +486,13 @@ export async function createNativeAdapters(args, deps = {}) {
 
   // ---- logs ----------------------------------------------------------------
   const logs = {
-    async collect({ podUids }) {
+    async collect({ podUids, budgetMs }) {
       const events = [];
       const parts = [];
       for (const uid of podUids) {
         const info = await podInfo(uid);
         let text = null;
-        const live = await kube(['-n', namespace, 'logs', info.name, '-c', CONTAINER, '--limit-bytes', String(MAX_OUTPUT_BYTES)]);
+        const live = await kube(['-n', namespace, 'logs', info.name, '-c', CONTAINER, '--limit-bytes', String(MAX_OUTPUT_BYTES)], budgetMs === undefined ? undefined : { timeoutMs: Math.min(KUBECTL_TIMEOUT_MS, budgetMs) });
         if (live.status === 0 && !live.truncated) text = live.stdout;
         else {
           const retained = join(runDir, `logs-${uid}.log`);
@@ -455,7 +509,9 @@ export async function createNativeAdapters(args, deps = {}) {
   // ---- cgroup resource measurement ----------------------------------------
   const CG = '/sys/fs/cgroup';
   const metrics = {
-    async capture({ podUid, phase, durationMs }) {
+    async capture({ podUid, phase, durationMs, budgetMs }) {
+      const deadline = budgetMs === undefined ? null : nowMs() + budgetMs;
+      const left = () => { if (deadline !== null && nowMs() >= deadline) throw refuse('window-exhausted', 'measurement budget exhausted'); };
       const info = await podInfo(podUid);
       const before = await kubeJson(['-n', namespace, 'get', 'pod', info.name, '-o', 'json']);
       if (before.metadata?.uid !== podUid || before.metadata?.deletionTimestamp) throw refuse('pod-identity-changed');
@@ -466,6 +522,7 @@ export async function createNativeAdapters(args, deps = {}) {
         for (;;) {
           const t = nowMs() - start;
           if (t >= durationMs) break;
+          left();
           const r = await execRead(info, ['cat', `${CG}/memory.current`, `${CG}/memory.stat`]);
           const s = r.status === 0 ? parseSample(r.stdout) : null;
           if (s) samples.push({ tMs: t, ...s });
@@ -473,7 +530,7 @@ export async function createNativeAdapters(args, deps = {}) {
           if (wait > 0) await sleep(wait);
         }
       }
-      const read = async (file) => { const r = await execRead(info, ['cat', file]); return r.status === 0 ? r.stdout : null; };
+      const read = async (file) => { left(); const r = await execRead(info, ['cat', file]); return r.status === 0 ? r.stdout : null; };
       const [proc, max, peak, eventsText, cpuText] = await Promise.all([
         read('/proc/1/cgroup'), read(`${CG}/memory.max`), read(`${CG}/memory.peak`), read(`${CG}/memory.events`), read(`${CG}/cpu.stat`),
       ]);
@@ -513,7 +570,8 @@ export async function createNativeAdapters(args, deps = {}) {
   };
   const nsOf = (e) => (typeof e?.ts === 'string' ? e.ts : null);
   const shutdown = {
-    async collect({ podUid, generation }) {
+    async collect({ podUid, generation, budgetMs }) {
+      void budgetMs; // local file reads; the CRI fallback below is bounded by the runner timeout
       const rows = readWatch(podUid);
       if (rows.length === 0) return null; // no read-only watcher record: missing evidence, never success
       const text = fsx.existsSync(join(runDir, `logs-${podUid}.log`)) ? fsx.readFileSync(join(runDir, `logs-${podUid}.log`), 'utf8') : '';
@@ -529,7 +587,9 @@ export async function createNativeAdapters(args, deps = {}) {
       const del = deleting ? Date.parse(deleting.deletionTimestamp) : null;
       const fin = terminated?.finishedAt ? Date.parse(terminated.finishedAt) : null;
       return {
-        sigtermTs: nsOf(draining), readyDropTs: nsOf(draining), statusReadinessDropped: dropped,
+        // The first `draining` event is an application-observed signal-handling boundary, NOT an independently
+        // measured SIGTERM arrival time; independent readiness comes from the Kubernetes watcher records.
+        sigtermBasis: 'application-draining-event', sigtermTs: nsOf(draining), readyDropTs: nsOf(draining), statusReadinessDropped: dropped,
         drainingObserved: draining !== undefined, stoppedObserved: stopped !== undefined,
         appDurationMs: t0 !== null && t1 !== null && t1 >= t0 ? Number((t1 - t0) / 1_000_000n) : null,
         terminationMs: del !== null && fin !== null && fin >= del ? fin - del : null,
@@ -552,7 +612,7 @@ export async function createNativeAdapters(args, deps = {}) {
       const avail = /MemAvailable:\s+([0-9]+) kB/.exec(meminfo);
       if (!avail || Number(avail[1]) * 1024 < MIN_REPLAY_HEADROOM_BYTES) throw refuse('replay-host-headroom', 'Host memory headroom is below the replay floor.');
       const [bin, ...rest] = command.argv;
-      if (bin !== 'docker' || rest[0] !== 'run' || !rest.includes('--rm') || rest[rest.indexOf('--network') + 1] !== 'none') throw refuse('replay-command-refused');
+      if (bin !== 'docker' || rest[0] !== 'run' || !rest.includes('--rm') || !rest.includes('-i') || rest[rest.indexOf('--network') + 1] !== 'none' || !/^sha256:[0-9a-f]{64}$/.test(rest[rest.indexOf('--entrypoint') + 2] ?? '')) throw refuse('replay-command-refused');
       const r = await run(bin, rest, { input: stdin, timeoutMs: command.timeoutMs, maxBytes: REPLAY_STDOUT_BYTES });
       return { exitCode: r.status, timedOut: r.timedOut || r.truncated, durationMs: r.durationMs, stdout: r.stdout };
     },
@@ -572,7 +632,7 @@ export async function createNativeAdapters(args, deps = {}) {
   };
 
   return {
-    repoRoot, fs: fsx, slot, sessionDeps, expectations, observe, client, history, logs, metrics, shutdown, replay, evidence,
+    repoRoot, fs: fsx, slot, sessionDeps, expectations, initialIdentity, admittedArtifact, observe, client, history, logs, metrics, shutdown, replay, evidence,
     isGitIgnored: (dir) => spawnIgnored(deps, repoRoot, join(dir, 'journal.jsonl')),
     clock: { nowIso: () => new Date(nowMs()).toISOString(), nowMs, sleep },
     ids: { uuid: () => (deps.uuid ?? randomUUID)() },

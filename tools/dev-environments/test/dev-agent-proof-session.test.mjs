@@ -599,9 +599,10 @@ test('malformed session: intent first, ack durable before confirm, typed denied 
 
 // ---- exact-run history retrieval seam (read-only, no ack/confirm) ------------
 
+const OP = (n) => `a0000000-0000-4000-8000-00000000000${n}`;
 const HIST = JSON.stringify({ events: [{ eventId: '1', eventType: 'EVENT_TYPE_WORKFLOW_EXECUTION_STARTED' }, { eventId: '2', eventType: 'EVENT_TYPE_WORKFLOW_EXECUTION_COMPLETED' }] });
 const historyRun = (f, extra = {}) => runHistorySession({
-  journal: f.journal, runId: MAL_RUN, missionId: MAL_ID, temporalRunId: MAL_RUN, slot: { registryRoot: f.root, slotId: 'dev-1', image: IMAGE_ID }, deps: f.deps, ...extra,
+  journal: f.journal, runId: MAL_RUN, missionId: MAL_ID, temporalRunId: MAL_RUN, operationId: OP(1), slot: { registryRoot: f.root, slotId: 'dev-1', image: IMAGE_ID }, deps: f.deps, ...extra,
 });
 const histScript = (result = {}) => (ctx, frame) => {
   if (frame.kind === 'history-begin') {
@@ -633,5 +634,44 @@ test('history session: one history-begin, no confirm, body returned, only the ha
     const g = fixture({ script: histScript(c.result) });
     try { assert.equal((await historyRun(g)).ok, false, c.name); } finally { g.cleanup(); }
   }
-  assert.throws(() => runHistorySession({ journal: {}, runId: MAL_RUN, missionId: 'x', temporalRunId: MAL_RUN, slot: {} }), (e) => e.id === 'history-ids-invalid');
+  assert.throws(() => runHistorySession({ journal: {}, runId: MAL_RUN, missionId: 'x', temporalRunId: MAL_RUN, operationId: OP(1), slot: {} }), (e) => e.id === 'history-ids-invalid');
+});
+
+test('history reads: three successive settled reads of one Run succeed; a repeated operation id, an unsettled prior operation and mutating repetition refuse', async () => {
+  const f = fixture({ script: histScript() });
+  try {
+    for (const n of [1, 2, 3]) {
+      const r = await historyRun(f, { operationId: OP(n) });
+      assert.equal(r.ok, true, `read ${n}: ${JSON.stringify(r)}`);
+    }
+    const stages = journalRecords(f).filter((x) => x.type === 'intent').map((x) => x.stage);
+    assert.deepEqual(stages, [1, 2, 3].map((n) => `history:${MAL_RUN}:${OP(n)}`));
+    const again = await historyRun(f, { operationId: OP(2) });
+    assert.equal(again.ok, false, 'a repeated operation identity is refused');
+    assert.equal(again.reason, 'stage-already-recorded');
+    // a mutating submission recorded once stays single-use
+    const mal = await malformedRun(f);
+    assert.equal(mal.ok, false, 'malformed is mutating; this fixture child emits history frames only');
+  } finally { f.cleanup(); }
+  // an incomplete previous operation (intent without final) blocks every later session
+  const g = fixture({ script: histScript() });
+  try {
+    const h = openRunJournal({ path: g.journal.path, create: true, fs: g.journal.fs });
+    appendJournal(h, { type: 'intent', stage: `history:${MAL_RUN}:${OP(9)}`, runId: MAL_RUN });
+    closeRunJournal(h);
+    const r = await historyRun(g, { operationId: OP(1) });
+    assert.equal(r.ok, false);
+    assert.equal(r.reason, 'unresolved-prior-operation');
+    assert.equal(g.sent.length, 0, 'nothing was sent to a child');
+  } finally { g.cleanup(); }
+  // mutating repetition: the same malformed case twice is refused after one settled run
+  const m = fixture({ script: malScript() });
+  try {
+    assert.equal((await malformedRun(m)).ok, true);
+    const second = await malformedRun(m);
+    assert.equal(second.ok, false);
+    assert.equal(second.reason, 'stage-already-recorded');
+    const attempt2 = await malformedRun(m, { attempt: 2, missionId: '90000000-0000-4000-8000-000000000002' });
+    void attempt2; // attempt-specific operation identity (fallback repeat) is a distinct stage key
+  } finally { m.cleanup(); }
 });
