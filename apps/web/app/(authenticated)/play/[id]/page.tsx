@@ -7,7 +7,7 @@ import { readNestJson } from '@/src/server/nest-reader';
 import { seedAuthorizedQuery } from '@/src/server/seed-authorized-query';
 import { OwnerPageBoundary } from '@/src/features/session/owner-page-boundary';
 import { createServerQueryClient } from '@/src/shared/api/query-client';
-import { storySnapshotQueryOptions } from '@/src/shared/api/story-snapshot-query';
+import { queryKeys } from '@/src/shared/api/query-keys';
 import { PlayQueryBoundary } from '@/src/features/play/play-query-boundary';
 import { PlayScene } from '@/src/features/play/view';
 
@@ -32,7 +32,7 @@ export default async function PlayPage({
   const queryClient = createServerQueryClient();
   seedAuthorizedQuery(
     queryClient,
-    { queryKey: storySnapshotQueryOptions(viewer.user.id, storyId).queryKey },
+    { queryKey: queryKeys.storySnapshot(viewer.user.id, storyId) },
     snapshot,
   );
   return (

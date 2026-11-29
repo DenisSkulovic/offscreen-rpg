@@ -11,8 +11,7 @@ import { OwnerPageBoundary } from '@/src/features/session/owner-page-boundary';
 import { SignOutButton } from '@/src/features/session/sign-out-button';
 import { SessionRefresh } from '@/src/features/session/session-refresh';
 import { createServerQueryClient } from '@/src/shared/api/query-client';
-import { storiesListInfiniteOptions } from '@/src/shared/api/stories-list-query';
-import { draftsListInfiniteOptions } from '@/src/shared/api/drafts-list-query';
+import { queryKeys } from '@/src/shared/api/query-keys';
 import '@/src/features/stories/stories-library.css';
 import { StoriesHomeActions } from '@/src/features/stories/library/stories-home-actions';
 
@@ -26,11 +25,11 @@ export default async function Stories() {
     readNestJson(viewer, '/api/stories', storyListSchema),
     readNestJson(viewer, '/api/drafts', draftListSchema),
   ]);
-  seedAuthorizedQuery(queryClient, storiesListInfiniteOptions(viewerId), {
+  seedAuthorizedQuery(queryClient, { queryKey: queryKeys.storiesList(viewerId) }, {
     pages: [stories],
     pageParams: [null],
   });
-  seedAuthorizedQuery(queryClient, draftsListInfiniteOptions(viewerId), {
+  seedAuthorizedQuery(queryClient, { queryKey: queryKeys.draftsList(viewerId) }, {
     pages: [drafts],
     pageParams: [null],
   });

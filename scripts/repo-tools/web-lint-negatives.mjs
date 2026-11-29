@@ -9,7 +9,9 @@ const root = path.resolve(
 const fixtures = [
   'apps/web/src/test/lint-fixtures/forbidden-server-import.ts',
   'apps/web/src/test/lint-fixtures/unstable-query-key.tsx',
+  'apps/web/src/test/lint-fixtures/forbidden-unversioned-api.ts',
 ];
+const positiveFixture = 'apps/web/src/test/lint-fixtures/allowed-public-api.ts';
 
 const result = spawnSync(
   process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm',
@@ -39,6 +41,10 @@ const expects = [
     file: 'unstable-query-key.tsx',
     needle: 'no-rest-destructuring',
   },
+  {
+    file: 'forbidden-unversioned-api.ts',
+    needle: 'offscreen-web/no-unversioned-api',
+  },
 ];
 
 let failed = false;
@@ -54,6 +60,25 @@ for (const expect of expects) {
     );
     failed = true;
   }
+}
+
+const positive = spawnSync(
+  process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm',
+  [
+    'exec',
+    'eslint',
+    '--config',
+    'eslint.web-negatives.config.mjs',
+    '--max-warnings',
+    '0',
+    positiveFixture,
+  ],
+  { cwd: root, encoding: 'utf8', shell: process.platform === 'win32' },
+);
+if (positive.status !== 0) {
+  console.error('Expected allowed positive fixture to lint clean (exit 0).');
+  console.error(`${positive.stdout ?? ''}${positive.stderr ?? ''}`);
+  failed = true;
 }
 
 if (failed) {

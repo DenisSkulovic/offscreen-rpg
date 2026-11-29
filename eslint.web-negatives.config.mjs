@@ -1,4 +1,4 @@
-import base from './eslint.config.mjs';
+import base, { offscreenWebPlugin } from './eslint.config.mjs';
 
 /** Lint only deliberate W13 failure fixtures (not part of normal lint:web). */
 export default [
@@ -15,7 +15,10 @@ export default [
   }),
   {
     files: ['apps/web/src/test/lint-fixtures/**/*.{ts,tsx}'],
+    plugins: { 'offscreen-web': offscreenWebPlugin },
     rules: {
+      'offscreen-web/no-unversioned-api': 'error',
+      'offscreen-web/no-client-server-reach': 'error',
       'no-restricted-imports': [
         'error',
         {

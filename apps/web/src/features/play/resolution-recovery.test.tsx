@@ -1,4 +1,11 @@
 import type { ReactNode } from 'react';
+import { renderHook, act } from '@testing-library/react';
+import { deferred } from '@/src/test/web-owner-fixture';
+import type { StorySnapshot } from '@offscreen/story-interface/stories';
+import { queryKeys } from '@/src/shared/api/query-keys';
+import { readResolutionReceipt } from '@/src/shared/api/resolution-receipt-client';
+import { allocateStorySnapshotEpoch, peekStorySnapshotEpoch } from '@/src/shared/api/story-snapshot-write';
+import { useResolutionCommand } from './use-resolution-command';
 import { OwnerFenceContext, useWebOwner } from '@/src/shared/api/web-owner';
 import { WEB_V1_OWNER_HEADER } from '@/src/shared/api/web-transport';
 import { makeBoundOwner, markedResponse, playerRef, playerTag } from '@/src/test/web-owner-fixture';
@@ -309,5 +316,83 @@ describe('ResolutionRecovery owner races (NEXT-E1-11)', () => {
     expect(sent[0]?.owner).toBe(ownerNow.capture.ref.tag);
     expect(retryHandled).toBe(0);
     expect(onSnapshot).not.toHaveBeenCalled();
+  });
+});
+
+describe('Receipt-only observation (NEXT-E1-15 D3)', () => {
+  const viewer = 'viewer-receipt';
+  const operationId = '44444444-4444-4444-8444-444444444444';
+  const snapKey = () => queryKeys.storySnapshot(viewer, fixtureIds.storyId);
+
+  it('a receipt read allocates no snapshot epoch and writes no snapshot cache (negative)', async () => {
+    const { queryClient, capture } = newOwner();
+    const seeded = makeStorySnapshot();
+    queryClient.setQueryData(snapKey(), seeded);
+    server.use(
+      http.get(`/api/stories/${fixtureIds.storyId}/resolutions/:op/receipt`, () =>
+        HttpResponse.json({ error: 'nf' }, { status: 404 }),
+      ),
+    );
+    const read = await readResolutionReceipt(capture, fixtureIds.storyId, operationId);
+    expect(read.kind).toBe('not_found');
+    expect(sent.map((r) => r.method + ' ' + r.path)).toEqual([
+      `GET /api/web/v1/stories/${fixtureIds.storyId}/resolutions/${operationId}/receipt`,
+    ]);
+    expect(allocateStorySnapshotEpoch(queryClient, capture)).toBe(1);
+    expect(peekStorySnapshotEpoch(queryClient, viewer, fixtureIds.storyId)).toBe(0);
+    expect(queryClient.getQueryData(snapKey())).toBe(seeded);
+  });
+
+  it('recovery receipt issues no epoch; only the snapshot GET allocates and writes (control)', async () => {
+    const { queryClient, capture } = newOwner();
+    const seeded = makeStorySnapshot();
+    queryClient.setQueryData(snapKey(), seeded);
+    const gate = deferred<void>();
+    const body = {
+      expectedRevision: 1,
+      submission: { interactionId: fixtureIds.interactionId, answer: { kind: 'choice.v1', optionId: 'walk' } },
+    };
+    sessionStorage.setItem(
+      `offscreen:resolution-intent:v1:${viewer}:${fixtureIds.storyId}`,
+      JSON.stringify({
+        version: 1,
+        kind: 'resolution',
+        viewerId: viewer,
+        storyId: fixtureIds.storyId,
+        operationId,
+        endpoint: `/api/stories/${fixtureIds.storyId}/resolutions/${operationId}`,
+        body,
+        requestDigest: 'ab'.repeat(32),
+        createdAt: Date.now(),
+      }),
+    );
+    server.use(
+      http.get(`/api/stories/${fixtureIds.storyId}/resolutions/:op/receipt`, () =>
+        HttpResponse.json({ error: 'nf' }, { status: 404 }),
+      ),
+      http.get(`/api/stories/${fixtureIds.storyId}`, async () => {
+        await gate.promise;
+        return HttpResponse.json(makeStorySnapshot({ viewVersion: 9 }));
+      }),
+    );
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <OwnerShell>
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      </OwnerShell>
+    );
+    const { result } = renderHook(
+      () => useResolutionCommand({ viewerId: viewer, storyId: fixtureIds.storyId }),
+      { wrapper },
+    );
+    await waitFor(() => expect(sent.filter((r) => r.path.endsWith('/receipt'))).toHaveLength(1));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    // Receipt settled, snapshot GET still pending: nothing written, exactly one epoch issued (the GET's).
+    expect(queryClient.getQueryData(snapKey())).toBe(seeded);
+    expect(peekStorySnapshotEpoch(queryClient, viewer, fixtureIds.storyId)).toBe(0);
+    expect(allocateStorySnapshotEpoch(queryClient, capture)).toBe(2);
+    gate.resolve();
+    await waitFor(() => expect(result.current.intentStatus).toBe('blocked'));
+    expect(peekStorySnapshotEpoch(queryClient, viewer, fixtureIds.storyId)).toBe(1);
+    expect(queryClient.getQueryData<StorySnapshot>(snapKey())?.viewVersion).toBe(9);
   });
 });

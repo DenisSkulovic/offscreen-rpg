@@ -1,6 +1,13 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { setupServer } from 'msw/node';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  chamberDeniedHandlers,
+  emptyStoriesHandlers,
+  storyOwnerTag,
+} from './msw/handlers';
+import { playerTag, staffTag } from '@/src/test/web-owner-fixture';
 import { allocateIsolatedQueryClients } from './decorators/query-isolation';
 
 const storiesRoot = path.resolve(__dirname);
@@ -61,6 +68,54 @@ describe('Storybook isolation (W18)', () => {
       }
       expect(text, path.relative(storiesRoot, file)).not.toMatch(
         /sk-[a-zA-Z0-9]{8,}/,
+      );
+    }
+  });
+});
+
+describe('Guarded v1 mock surface (NEXT-E1-15 T02)', () => {
+  const server = setupServer(...emptyStoriesHandlers, ...chamberDeniedHandlers);
+  beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+  afterAll(() => server.close());
+
+  const call = (path: string, tag: string | null, method = 'GET') =>
+    fetch(`${globalThis.location?.origin ?? 'http://localhost'}${path}`, {
+      method,
+      headers: tag === null ? {} : { 'X-Offscreen-Owner': tag },
+    });
+
+  it('marks success with protocol and the matching owner tag', async () => {
+    const res = await call('/api/web/v1/stories', storyOwnerTag);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('X-Offscreen-Web-Protocol')).toBe('1');
+    expect(res.headers.get('X-Offscreen-Owner')).toBe(playerTag());
+  });
+
+  it('refuses a wrong or absent owner tag with the marker and no owner echo (negative)', async () => {
+    for (const tag of [staffTag(), null]) {
+      const res = await call('/api/web/v1/stories', tag);
+      expect(res.status).toBe(409);
+      expect(res.headers.get('X-Offscreen-Web-Protocol')).toBe('1');
+      expect(res.headers.get('X-Offscreen-Owner')).toBeNull();
+    }
+  });
+
+  it('serves the Chamber denial on PUT v1 and rejects the old POST and legacy paths (negative)', async () => {
+    const put = await call('/api/web/v1/stories/s1/chamber', storyOwnerTag, 'PUT');
+    expect(put.status).toBe(404);
+    expect(put.headers.get('X-Offscreen-Web-Protocol')).toBe('1');
+    expect(put.headers.get('X-Offscreen-Owner')).toBeNull();
+    await expect(
+      call('/api/web/v1/stories/s1/chamber', storyOwnerTag, 'POST'),
+    ).rejects.toThrow();
+    await expect(call('/api/stories', storyOwnerTag)).rejects.toThrow();
+  });
+
+  it('keeps workbench mocks off legacy protected paths', () => {
+    for (const file of listWorkbenchSources()) {
+      const text = readFileSync(file, 'utf8');
+      expect(text, path.relative(storiesRoot, file)).not.toMatch(
+        /['"`]\/api\/(?!web\/v1)(stories|drafts|chamber-tools)/,
       );
     }
   });

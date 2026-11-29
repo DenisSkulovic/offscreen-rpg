@@ -1,4 +1,8 @@
 import type { ReactNode } from 'react';
+import { renderHook, act } from '@testing-library/react';
+import { deferred } from '@/src/test/web-owner-fixture';
+import { allocateStorySnapshotEpoch, peekStorySnapshotEpoch } from '@/src/shared/api/story-snapshot-write';
+import { useResolutionCommand } from './use-resolution-command';
 import { OwnerFenceContext, useWebOwner } from '@/src/shared/api/web-owner';
 import { WEB_V1_OWNER_HEADER } from '@/src/shared/api/web-transport';
 import { makeBoundOwner, markedResponse, playerRef, playerTag } from '@/src/test/web-owner-fixture';
@@ -312,5 +316,113 @@ describe('Play resolution owner races (NEXT-E1-11)', () => {
     await new Promise((r) => setTimeout(r, 150));
     expect(sessionStorage.getItem(pointerKey)).toBe(bPointer);
     expect(queryClient.isMutating()).toBe(0);
+  });
+});
+
+describe('Play resolution domain-409 epoch custody (NEXT-E1-15 D1)', () => {
+  const choice = {
+    expectedRevision: 1,
+    interactionId: fixtureIds.interactionId,
+    optionId: 'walk',
+  };
+  function mountHook() {
+    const { queryClient } = newOwner();
+    queryClient.setQueryData(queryKeys.storySnapshot('viewer-test', fixtureIds.storyId), makeStorySnapshot());
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <OwnerShell>
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      </OwnerShell>
+    );
+    const view = renderHook(
+      () => useResolutionCommand({ viewerId: 'viewer-test', storyId: fixtureIds.storyId }),
+      { wrapper },
+    );
+    return { queryClient, ...view };
+  }
+  const probe = (queryClient: Parameters<typeof allocateStorySnapshotEpoch>[0]) =>
+    allocateStorySnapshotEpoch(queryClient, ownerNow.fence.capture());
+
+  it('domain 409 issues its own GET epoch under the original capture and writes with it', async () => {
+    const gate = deferred<void>();
+    server.use(
+      http.put(`/api/stories/${fixtureIds.storyId}/resolutions/:operationId`, () =>
+        HttpResponse.json({ code: 'revision_conflict' }, { status: 409 }),
+      ),
+      http.get(`/api/stories/${fixtureIds.storyId}`, async () => {
+        await gate.promise;
+        return HttpResponse.json(makeStorySnapshot({ viewVersion: 9 }));
+      }),
+    );
+    const { queryClient, result } = mountHook();
+    await act(async () => {
+      await result.current.submitChoice(choice);
+    });
+    await waitFor(() => expect(sent.map((r) => r.method)).toEqual(['PUT', 'GET']));
+    // Epoch 1 went to the PUT, epoch 2 to the conflict GET: the next allocation is 3.
+    expect(probe(queryClient)).toBe(3);
+    expect(peekStorySnapshotEpoch(queryClient, 'viewer-test', fixtureIds.storyId)).toBe(0);
+    gate.resolve();
+    await waitFor(() => expect(result.current.intentStatus).toBe('conflict'));
+    // The write used the conflict GET's own epoch (2), not the PUT's (1) or a completion-time one.
+    expect(peekStorySnapshotEpoch(queryClient, 'viewer-test', fixtureIds.storyId)).toBe(2);
+    expect(probe(queryClient)).toBe(4);
+    expect(sent.every((r) => r.owner === ownerNow.capture.ref.tag)).toBe(true);
+  });
+
+  it('domain 409 GET finishing after suspend/reactivate neither writes nor allocates (negative)', async () => {
+    const gate = deferred<void>();
+    server.use(
+      http.put(`/api/stories/${fixtureIds.storyId}/resolutions/:operationId`, () =>
+        HttpResponse.json({ code: 'revision_conflict' }, { status: 409 }),
+      ),
+      http.get(`/api/stories/${fixtureIds.storyId}`, async () => {
+        await gate.promise;
+        return HttpResponse.json(makeStorySnapshot({ viewVersion: 9 }));
+      }),
+    );
+    const { queryClient, result } = mountHook();
+    await act(async () => {
+      await result.current.submitChoice(choice);
+    });
+    await waitFor(() => expect(sent.map((r) => r.method)).toEqual(['PUT', 'GET']));
+    act(() => {
+      ownerNow.fence.suspend();
+      ownerNow.fence.resumeSame(ownerNow.capture.ref.tag);
+    });
+    gate.resolve();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(result.current.intentStatus).not.toBe('conflict');
+    expect(peekStorySnapshotEpoch(queryClient, 'viewer-test', fixtureIds.storyId)).toBe(0);
+    expect(sent).toHaveLength(2);
+    // Only the PUT (1) and the GET (2) were ever issued.
+    expect(probe(queryClient)).toBe(3);
+  });
+
+  it('owner-mismatch 409 (web_owner_changed) never enters domain recovery (negative)', async () => {
+    let getHandled = 0;
+    server.use(
+      http.put(`/api/stories/${fixtureIds.storyId}/resolutions/:operationId`, () =>
+        HttpResponse.json(makeStorySnapshot()),
+      ),
+      http.get(`/api/stories/${fixtureIds.storyId}`, () => {
+        getHandled += 1;
+        return HttpResponse.json(makeStorySnapshot({ viewVersion: 9 }));
+      }),
+    );
+    const { queryClient, result } = mountHook();
+    serverTag = playerTag('b');
+    await act(async () => {
+      await result.current.submitChoice(choice);
+    });
+    await waitFor(() => expect(ownerNow.fence.getState()).toBe('retired'));
+    expect(sent.map((r) => r.method)).toEqual(['PUT']);
+    expect(getHandled).toBe(0);
+    expect(result.current.intentStatus).not.toBe('conflict');
+    expect(peekStorySnapshotEpoch(queryClient, 'viewer-test', fixtureIds.storyId)).toBe(0);
+    expect(
+      queryClient.getQueryData<StorySnapshot>(queryKeys.storySnapshot('viewer-test', fixtureIds.storyId))?.viewVersion,
+    ).toBe(makeStorySnapshot().viewVersion);
   });
 });

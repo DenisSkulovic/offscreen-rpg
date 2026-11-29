@@ -1,4 +1,8 @@
 import type { ReactNode } from 'react';
+import { renderHook, act } from '@testing-library/react';
+import { deferred } from '@/src/test/web-owner-fixture';
+import { allocateStorySnapshotEpoch, peekStorySnapshotEpoch, writeStorySnapshot } from '@/src/shared/api/story-snapshot-write';
+import { useCampaignCommand } from './api/use-campaign-command';
 import { OwnerFenceContext, useWebOwner } from '@/src/shared/api/web-owner';
 import { WEB_V1_OWNER_HEADER } from '@/src/shared/api/web-transport';
 import { makeBoundOwner, markedResponse, playerRef } from '@/src/test/web-owner-fixture';
@@ -13,7 +17,7 @@ import {
 } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { delay } from 'msw';
 import { queryKeys } from '@/src/shared/api/query-keys';
 import { makeCampaign } from '@/src/test/campaign-fixtures';
@@ -371,7 +375,7 @@ describe('CampaignSettingsEditor owner races (NEXT-E1-11)', () => {
     name: 'First name',
     creative: makeCampaign().settings.creative,
   });
-  const presetsState = (queryClient: { getQueryCache: () => { find: (f: { queryKey: unknown }) => { state: { isInvalidated: boolean } } | undefined } }) =>
+  const presetsState = (queryClient: QueryClient) =>
     queryClient.getQueryCache().find({ queryKey: queryKeys.presets(viewerId) })?.state.isInvalidated ?? false;
 
   it('current owner reports success and invalidates the presets list (control)', async () => {
@@ -414,5 +418,83 @@ describe('CampaignSettingsEditor owner races (NEXT-E1-11)', () => {
     expect(presetsState(queryClient)).toBe(false);
     expect(presetListGets).toBe(getsBefore);
     expect(sent.filter((r) => r.method === 'PUT')).toHaveLength(1);
+  });
+});
+
+describe('Campaign command domain-409 epoch custody (NEXT-E1-15 D2)', () => {
+  function mountCommand(onSnapshot: (c: unknown) => void) {
+    const { queryClient } = newOwner();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <OwnerShell>
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      </OwnerShell>
+    );
+    const view = renderHook(
+      () => useCampaignCommand(fixtureIds.storyId, onSnapshot as never),
+      { wrapper },
+    );
+    return { queryClient, ...view };
+  }
+  const handlers = (gate: { promise: Promise<void> }) =>
+    server.use(
+      http.put(`/api/stories/${fixtureIds.storyId}/settings/:id`, () =>
+        HttpResponse.json({ code: 'settings_locked' }, { status: 409 }),
+      ),
+      http.get(`/api/stories/${fixtureIds.storyId}`, async () => {
+        await gate.promise;
+        return HttpResponse.json(makeStorySnapshot({ viewVersion: 9 }));
+      }),
+    );
+
+  it('ordinary 409 delivers the separately issued GET epoch under the frozen capture', async () => {
+    const gate = deferred<void>();
+    handlers(gate);
+    const onSnapshot = vi.fn();
+    const { queryClient, result } = mountCommand(onSnapshot);
+    act(() => result.current.send('settings', { creative: {} }));
+    await waitFor(() => expect(sent.map((r) => r.method)).toEqual(['PUT', 'GET']));
+    // PUT took epoch 1, the conflict GET epoch 2: nothing is delivered before the GET completes.
+    expect(onSnapshot).not.toHaveBeenCalled();
+    gate.resolve();
+    await waitFor(() => expect(onSnapshot).toHaveBeenCalledTimes(1));
+    const completion = onSnapshot.mock.calls[0]![0] as { requestEpoch: number; capture: { fence: unknown; activation: number } };
+    expect(completion.requestEpoch).toBe(2);
+    expect(completion.capture.fence).toBe(ownerNow.fence);
+    expect(completion.capture.activation).toBe(ownerNow.capture.activation);
+    // Exactly two epochs were issued.
+    expect(allocateStorySnapshotEpoch(queryClient, ownerNow.fence.capture())).toBe(3);
+  });
+
+  it('delayed onSnapshot across suspend then resumeSame cannot allocate or write (negative)', async () => {
+    const gate = deferred<void>();
+    handlers(gate);
+    const onSnapshot = vi.fn();
+    const { queryClient, result } = mountCommand(onSnapshot);
+    const oldCapture = ownerNow.capture;
+    act(() => result.current.send('settings', { creative: {} }));
+    await waitFor(() => expect(sent.map((r) => r.method)).toEqual(['PUT', 'GET']));
+    act(() => {
+      ownerNow.fence.suspend();
+      ownerNow.fence.resumeSame(oldCapture.ref.tag);
+    });
+    gate.resolve();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(onSnapshot).not.toHaveBeenCalled();
+    expect(sent).toHaveLength(2);
+    // The reactivated activation is new: the old capture can neither allocate nor write.
+    expect(() => allocateStorySnapshotEpoch(queryClient, oldCapture)).toThrow();
+    expect(() =>
+      writeStorySnapshot(
+        queryClient,
+        { viewerId, storyId: fixtureIds.storyId, capture: oldCapture, requestEpoch: 2 },
+        makeStorySnapshot({ viewVersion: 9 }),
+      ),
+    ).toThrow();
+    expect(peekStorySnapshotEpoch(queryClient, viewerId, fixtureIds.storyId)).toBe(0);
+    expect(queryClient.getQueryData(queryKeys.storySnapshot(viewerId, fixtureIds.storyId))).toBeUndefined();
+    // Only the PUT (1) and GET (2) were issued; the late completion allocated nothing.
+    expect(allocateStorySnapshotEpoch(queryClient, ownerNow.fence.capture())).toBe(3);
   });
 });

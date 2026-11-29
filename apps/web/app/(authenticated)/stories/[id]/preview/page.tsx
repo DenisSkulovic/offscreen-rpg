@@ -18,7 +18,7 @@ import { OwnerPageBoundary } from '@/src/features/session/owner-page-boundary';
 import { OpeningPreviewPanel } from '@/src/features/stories/opening/opening-preview';
 import { classifyNestStatus } from '@/src/shared/api/classify-nest-status';
 import { createServerQueryClient } from '@/src/shared/api/query-client';
-import { openingQueryOptions } from '@/src/shared/api/opening-query';
+import { queryKeys } from '@/src/shared/api/query-keys';
 
 export default async function Preview({
   params,
@@ -63,7 +63,7 @@ export default async function Preview({
   const queryClient = createServerQueryClient();
   seedAuthorizedQuery(
     queryClient,
-    openingQueryOptions(viewer.user.id, parsed.data),
+    { queryKey: queryKeys.draftOpening(viewer.user.id, parsed.data) },
     preview,
   );
   return (
