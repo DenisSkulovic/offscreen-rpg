@@ -1,6 +1,6 @@
 # NEXT-E1-10 | task queue
 
-Base `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; check actual Change branch and predecessor receipts at dispatch. Proposed; selected task none. Planner-authored; independent readiness pending. Shared path custody: web/API/infra as named. Dispatch serial T01 → T02 → T03 → T04. No concurrent child builds or tests in one checkout.
+Base `62d3aeef4a0d978ec69a99bde7f927c2669bd1a3`; check actual Change branch and predecessor receipts at dispatch. PLANNER-BLOCKED H02; selected task none. Corrected candidate pending focused independent re-review. Shared path custody: web/API/infra as named. Dispatch serial T01 → T02 → T03 → T04. No concurrent child builds or tests in one checkout.
 
 ## T01 | Guard shared read leaves | Proposed task
 
@@ -24,11 +24,11 @@ Receipt: exact changed paths and source postcondition, actual assigned command/r
 
 DEPTH=PATCH · CODE/WIRING. Requires: accepted packet, actual commission, T01 source postcondition.
 
-May write: apps/web/src/lib/story-transport.ts; apps/web/src/shared/api/story-snapshot-query.ts; apps/web/src/features/play/view.tsx; apps/web/src/features/play/history.tsx; apps/web/src/features/play/campaign-settings.tsx; apps/web/src/features/stories/drafts/storyteller-select.tsx; apps/web/src/features/stories/drafts/draft-editor.tsx; apps/web/src/features/stories/opening/opening-preview.tsx; apps/web/src/features/stories/library/draft-list.tsx; apps/web/src/features/stories/library/live-story-list.tsx. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
+May write: apps/web/src/lib/story-transport.ts; apps/web/src/shared/api/story-snapshot-query.ts; apps/web/src/features/play/view.tsx; apps/web/src/features/play/history.tsx; apps/web/src/features/play/campaign-settings.tsx; apps/web/src/features/play/ui/campaign-play.tsx; apps/web/src/features/stories/drafts/storyteller-select.tsx; apps/web/src/features/stories/drafts/draft-editor.tsx; apps/web/src/features/stories/opening/opening-preview.tsx; apps/web/src/features/stories/library/draft-list.tsx; apps/web/src/features/stories/library/live-story-list.tsx. Must not write: other packet paths, canonical contracts, other roles/foreign resources; no unassigned runtime operation.
 
-Read: ../SOURCE-MAP.md read consumer row; story-transport.ts readStorySnapshot/submitStoryJson; story-snapshot-query.ts; ../INTERFACES.md F.
+Read: ../SOURCE-MAP.md read consumer and snapshot callback rows; story-transport.ts readStorySnapshot/submitStoryJson; story-snapshot-query.ts; view.tsx acceptSnapshot; ../INTERFACES.md F/F1.
 
-Algorithm: Convert read and shared submit helper signatures to explicit capture, pass capture through read options/closures, update normal snapshot epoch write with per-client epoch and capture. Keep existing query keys and reconciliation; command callers updated in 11–14. No unguarded temporary compatibility helper.
+Algorithm: Convert story-transport to exact F1 readStorySnapshot(capture,storyId,signal?) and submitStoryJson(capture,{url,body,signal?}); carry initiating capture and allocate epoch before actual snapshot GET. In story-snapshot-query use guarded writer and same capture/epoch; in view.tsx change playFrameDetails/stage-extras and PlayScene.acceptSnapshot to SnapshotCompletion, pass through unchanged. Change campaign-settings and ui/campaign-play props to identical callback type, no epoch allocation in receiver. Convert listed read consumer closures; 11 T01/T03 owns callback producers. Keep existing keys/schema/reconciliation and no temporary compatibility overload.
 
 Test: Source gate T04 (joined source may temporarily not compile until remaining call sites)
 
@@ -68,7 +68,7 @@ Algorithm: Explicit synthetic captures, mock marker/tag, body/status semantics a
 
 Test: pnpm --filter @offscreen/web exec vitest run src/lib/story-transport.test.ts src/shared/api/story-snapshot-query.test.ts src/shared/api/story-update-stream.test.ts src/features/play/use-story-live-updates.test.tsx (focused when all imported predecessors landed; otherwise 15 joined proof)
 
-Negative: No unversioned requests or cross-owner invalidation
+Negative: No unversioned request/cross-owner invalidation; same-tag old activation and wrong-client writer refuse; equal-version newer request wins regardless of arrival; valid higher domain version still wins; no callback-time epoch.
 
 Stop: Unexpected contract or unlisted affected caller; preserve baseline and return exact evidence to planner
 
