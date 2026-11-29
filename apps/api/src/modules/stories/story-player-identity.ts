@@ -7,6 +7,7 @@ import {
 } from '../terminal-auth/store.js';
 import { IdentityService, type AuthenticatedUser } from '../auth/identity.js';
 import { digestAccessToken } from '../terminal-auth/crypto.js';
+import { getWebV1Context } from '../auth/web-v1-context.js';
 import { DATABASE } from '../../database-token.js';
 
 function parseBearerToken(headers: Request['headers']): string | null {
@@ -37,6 +38,11 @@ export class StoryPlayerIdentity {
   async requireStoryPlayer(
     headers: Request['headers'],
   ): Promise<AuthenticatedUser> {
+    if (getWebV1Context(headers)) {
+      // Guarded v1: cookie-only; bearer is denied before any effect.
+      if (headers.authorization) throw new UnauthorizedException();
+      return this.identity.requireGuardedPlayer(headers);
+    }
     if (hasCookieSession(headers)) {
       if (headers.authorization) {
         throw new UnauthorizedException({ code: 'ambiguous_credentials' });
