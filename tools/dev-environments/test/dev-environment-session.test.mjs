@@ -13,9 +13,19 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { randomUUID } from 'node:crypto';
+import {
+  observeProcessIncarnation,
+  probeProcessExists,
+} from '../src/domain/dev-process-identity.mjs';
 import {
   adoptLegacyEnvironmentSession,
   environmentSessionPath,
+  observeV2SessionOwnership,
+  ownedEnvironmentSessionPid,
+  readEnvironmentSessionState,
+  validatePendingSpawn,
+  writeEnvironmentSessionVerified,
   environmentSessionRoot,
   parseDevCliArgs,
   readEnvironmentSession,
@@ -1084,4 +1094,804 @@ test('concurrent readers see only complete session JSON during atomic replace', 
   assert.equal(corruptReads, 0);
   assert.equal(readEnvironmentSession(sessions, 'dev-3').pid, 31);
   rmSync(root, { recursive: true, force: true });
+});
+
+// ---- DER-E1-01 T01: shared process/session authority ----
+
+test('observeProcessIncarnation table: absent, owned, gone, reused, unknown', () => {
+  const obs = (record, deps) => observeProcessIncarnation(record, deps);
+  const up = (ticks) => ({ pidAlive: () => true, readStartTicks: () => ticks });
+  const rows = [
+    [{}, up('1'), 'absent'],
+    [{ pid: null, processStartTicks: null }, up('1'), 'absent'],
+    [{ pid: 5, processStartTicks: '100' }, up('100'), 'owned'],
+    [{ pid: 5, processStartTicks: '100' }, up('101'), 'reused'],
+    [{ pid: 5, processStartTicks: '100' }, { pidAlive: () => false }, 'gone'],
+    // unreadable ticks with the PID still present is unknown, never gone
+    [{ pid: 5, processStartTicks: '100' }, up(null), 'unknown'],
+    // denied probe is unknown
+    [{ pid: 5, processStartTicks: '100' }, { pidAlive: () => null }, 'unknown'],
+    [
+      { pid: 5, processStartTicks: '100' },
+      {
+        pidAlive: () => {
+          throw new Error('EPERM');
+        },
+      },
+      'unknown',
+    ],
+    // malformed pairs: one half, non-canonical ticks, non-integer pid
+    [{ pid: 5, processStartTicks: null }, up('100'), 'unknown'],
+    [{ pid: null, processStartTicks: '100' }, up('100'), 'unknown'],
+    [{ pid: 5, processStartTicks: '0100' }, up('100'), 'unknown'],
+    [{ pid: 5, processStartTicks: 100 }, up('100'), 'unknown'],
+    [{ pid: '5', processStartTicks: '100' }, up('100'), 'unknown'],
+    [{ pid: -1, processStartTicks: '100' }, up('100'), 'unknown'],
+  ];
+  for (const [record, deps, state] of rows) {
+    assert.equal(obs(record, deps).state, state, JSON.stringify(record));
+  }
+  // Ticks unavailable: only a confirmed second absence becomes gone.
+  let probes = 0;
+  const vanishing = obs(
+    { pid: 5, processStartTicks: '100' },
+    { pidAlive: () => (probes += 1) === 1, readStartTicks: () => null },
+  );
+  assert.equal(vanishing.state, 'gone');
+  assert.equal(probes, 2);
+  const shape = obs({ pid: 5, processStartTicks: '100' }, up('100'));
+  assert.deepEqual(Object.keys(shape).sort(), [
+    'pid',
+    'processStartTicks',
+    'reason',
+    'state',
+  ]);
+});
+
+test('probeProcessExists: ESRCH false, EPERM null, success true, invalid pid rejected', () => {
+  const kill = (code) => () => {
+    if (code) throw Object.assign(new Error(code), { code });
+  };
+  assert.equal(probeProcessExists(7, { kill: kill(null) }), true);
+  assert.equal(probeProcessExists(7, { kill: kill('ESRCH') }), false);
+  assert.equal(probeProcessExists(7, { kill: kill('EPERM') }), null);
+  assert.equal(probeProcessExists(7, { kill: kill('EIO') }), null);
+  for (const bad of [0, -3, 1.5, '7', null, undefined, NaN])
+    assert.throws(() => probeProcessExists(bad, { kill: kill(null) }), RangeError);
+});
+
+function v2Owner(slot, checkout, extra = {}) {
+  return { ...owner(slot, checkout), ...extra };
+}
+
+function activeSession(record, extra = {}) {
+  return sessionFor(record, {
+    startedAt: '2026-11-29T00:00:00.000Z',
+    parked: false,
+    released: false,
+    ...extra,
+  });
+}
+
+const procs = (map) => ({
+  pidAlive: (pid) => map.has(pid),
+  readStartTicks: (pid) => map.get(pid) ?? null,
+});
+
+test('observeV2SessionOwnership admits a null-lease active session with the exact incarnation', () => {
+  const record = v2Owner('dev-3', '/canonical/a');
+  const result = observeV2SessionOwnership({
+    owner: record,
+    session: activeSession(record),
+    processDeps: procs(new Map([[40, '100'], [41, '100']])),
+    checkout: '/canonical/a',
+  });
+  assert.equal(result.state, 'active');
+  assert.equal(result.processesStopped, false);
+  assert.deepEqual(result.incarnation, {
+    slotId: 'dev-3',
+    namespace: 'offscreen-dev-3',
+    checkoutPath: '/canonical/a',
+    gamePort: 13003,
+    tiltPort: 14003,
+    pid: 40,
+    processStartTicks: '100',
+    startedAt: '2026-11-29T00:00:00.000Z',
+  });
+  assert.deepEqual(Object.keys(result).sort(), [
+    'forward',
+    'incarnation',
+    'processesStopped',
+    'reason',
+    'state',
+    'tilt',
+  ]);
+  // Forwarder absent or positively gone is still active.
+  const noForward = observeV2SessionOwnership({
+    owner: record,
+    session: activeSession(record, { forwardPid: null, forwardStartTicks: null }),
+    processDeps: procs(new Map([[40, '100']])),
+  });
+  assert.equal(noForward.state, 'active');
+  const goneForward = observeV2SessionOwnership({
+    owner: record,
+    session: activeSession(record),
+    processDeps: procs(new Map([[40, '100']])),
+  });
+  assert.equal(goneForward.state, 'active');
+});
+
+test('observeV2SessionOwnership refuses conflicting identity, scope and flags', () => {
+  const record = v2Owner('dev-3', '/canonical/a');
+  const live = procs(new Map([[40, '100'], [41, '100']]));
+  const observe = (overrides = {}, sessionExtra = {}, input = {}) =>
+    observeV2SessionOwnership({
+      owner: { ...record, ...overrides },
+      session: activeSession(record, sessionExtra),
+      processDeps: live,
+      ...input,
+    });
+  const cases = {
+    'lease-pid': observe({ lease: { pid: 99, startTimeJiffies: 100 } }),
+    'lease-ticks': observe({ lease: { pid: 40, startTimeJiffies: 999 } }),
+    'identity-pid': observe({
+      processIdentity: { pid: 99, startTimeJiffies: 100 },
+    }),
+    'identity-ticks': observe({
+      processIdentity: { pid: 40, startTimeJiffies: 7 },
+    }),
+    checkout: observe({}, {}, { checkout: '/canonical/other' }),
+    'session-checkout': observe({}, { checkoutPath: '/canonical/other' }),
+    namespace: observe({}, { namespace: 'offscreen-dev-9' }),
+    'owner-namespace': observe({ namespace: 'offscreen-dev-9' }),
+    slot: observe({}, { slotId: 'dev-4' }),
+    'game-port': observe({}, { gamePort: 1 }),
+    'tilt-port': observe({}, { tiltPort: '14003' }),
+    cluster: observe({ cluster: 'kind-other' }),
+    unattached: observe({ worktreePath: null }),
+    parkedFlag: observe({}, { parked: true }),
+    stoppedFlag: observe({}, { stopped: true }),
+    badFlag: observe({}, { parked: 'no' }),
+    parkIncomplete: observe({}, { parkIncomplete: true }),
+    'bad-lease-shape': observe({ lease: { pid: 40 } }),
+  };
+  for (const [name, result] of Object.entries(cases)) {
+    assert.notEqual(result.state, 'active', name);
+    assert.equal(result.processesStopped, false, name);
+  }
+  for (const name of [
+    'lease-pid',
+    'lease-ticks',
+    'identity-pid',
+    'identity-ticks',
+    'checkout',
+    'session-checkout',
+    'namespace',
+    'owner-namespace',
+    'slot',
+    'game-port',
+    'tilt-port',
+    'cluster',
+    'unattached',
+    'badFlag',
+    'bad-lease-shape',
+  ])
+    assert.equal(cases[name].state, 'conflict', name);
+  // Matching non-null lease and processIdentity (numeric ticks) are admitted.
+  assert.equal(
+    observe({
+      lease: { pid: 40, startTimeJiffies: 100, acquiredAt: 't' },
+      processIdentity: { pid: 40, startTimeJiffies: 100 },
+    }).state,
+    'active',
+  );
+  // Reused forwarder or Tilt is never active.
+  const reusedForward = observeV2SessionOwnership({
+    owner: record,
+    session: activeSession(record),
+    processDeps: procs(new Map([[40, '100'], [41, '555']])),
+  });
+  assert.equal(reusedForward.state, 'conflict');
+  const unknownForward = observeV2SessionOwnership({
+    owner: record,
+    session: activeSession(record),
+    processDeps: {
+      pidAlive: () => true,
+      readStartTicks: (pid) => (pid === 40 ? '100' : null),
+    },
+  });
+  assert.equal(unknownForward.state, 'unknown');
+  const reusedTilt = observeV2SessionOwnership({
+    owner: record,
+    session: activeSession(record),
+    processDeps: procs(new Map([[40, '9'], [41, '100']])),
+  });
+  assert.equal(reusedTilt.state, 'conflict');
+});
+
+test('observeV2SessionOwnership absent, inactive and parked states', () => {
+  const record = v2Owner('dev-3', '/canonical/a');
+  const none = observeV2SessionOwnership({
+    owner: record,
+    session: null,
+    processDeps: procs(new Map()),
+  });
+  assert.equal(none.state, 'absent');
+  assert.equal(none.processesStopped, false);
+  const legacyOnly = observeV2SessionOwnership({
+    owner: { ...record, lease: { pid: 40, startTimeJiffies: 100 } },
+    session: null,
+    processDeps: procs(new Map()),
+  });
+  assert.equal(legacyOnly.state, 'conflict');
+  const inactive = observeV2SessionOwnership({
+    owner: record,
+    session: activeSession(record),
+    processDeps: procs(new Map()),
+  });
+  assert.equal(inactive.state, 'inactive');
+  assert.equal(inactive.processesStopped, true);
+  const needsCleanup = observeV2SessionOwnership({
+    owner: record,
+    session: activeSession(record),
+    processDeps: procs(new Map([[41, '100']])),
+  });
+  assert.equal(needsCleanup.state, 'inactive');
+  assert.equal(needsCleanup.processesStopped, false);
+  const parkedSession = activeSession(record, {
+    stopped: true,
+    parked: true,
+    released: true,
+    parkIncomplete: false,
+  });
+  const parked = observeV2SessionOwnership({
+    owner: record,
+    session: parkedSession,
+    processDeps: procs(new Map()),
+  });
+  assert.equal(parked.state, 'parked');
+  assert.equal(parked.processesStopped, true);
+  // Historical PID reuse is only evidence the old incarnation is gone.
+  const reusedParked = observeV2SessionOwnership({
+    owner: record,
+    session: parkedSession,
+    processDeps: procs(new Map([[40, '999'], [41, '999']])),
+  });
+  assert.equal(reusedParked.state, 'parked');
+  const liveParked = observeV2SessionOwnership({
+    owner: record,
+    session: parkedSession,
+    processDeps: procs(new Map([[41, '100']])),
+  });
+  assert.equal(liveParked.state, 'conflict');
+  assert.equal(liveParked.processesStopped, false);
+  const unreadable = observeV2SessionOwnership({
+    owner: record,
+    session: parkedSession,
+    processDeps: { pidAlive: () => true, readStartTicks: () => null },
+  });
+  assert.equal(unreadable.state, 'unknown');
+  assert.equal(unreadable.processesStopped, false);
+});
+
+function pendingFor(record, session, overrides = {}) {
+  return {
+    format: 1,
+    attemptId: randomUUID(),
+    kind: 'tilt',
+    scope: {
+      slotId: record.slotId,
+      namespace: record.namespace,
+      cluster: 'kind-offscreen-dev',
+      checkoutPath: record.worktreePath,
+      gamePort: record.ports.game,
+      tiltPort: record.ports.tilt,
+    },
+    startedAt: session.startedAt,
+    prior: 'existing',
+    child: null,
+    ...overrides,
+  };
+}
+
+function absentStub(record, startedAt) {
+  return {
+    slotId: record.slotId,
+    namespace: record.namespace,
+    checkoutPath: record.worktreePath,
+    gamePort: record.ports.game,
+    tiltPort: record.ports.tilt,
+    pid: null,
+    processStartTicks: null,
+    forwardPid: null,
+    forwardStartTicks: null,
+    startedAt,
+    parked: false,
+    released: false,
+    parkIncomplete: true,
+  };
+}
+
+test('observeV2SessionOwnership never admits a pending spawn and flags malformed metadata', () => {
+  const record = v2Owner('dev-3', '/canonical/a');
+  const deps = procs(new Map([[40, '100'], [41, '100']]));
+  const base = activeSession(record);
+  const parkedBase = activeSession(record, {
+    stopped: true,
+    parked: true,
+    released: true,
+  });
+  const stub = absentStub(record, '2026-11-29T01:00:00.000Z');
+  const fixtures = {
+    'active base': { ...base, pendingSpawn: pendingFor(record, base) },
+    'parked base': {
+      ...parkedBase,
+      pendingSpawn: pendingFor(record, parkedBase, { child: { pid: 77, processStartTicks: '5' } }),
+    },
+    'forward on active base': {
+      ...base,
+      pendingSpawn: pendingFor(record, base, { kind: 'forward' }),
+    },
+    'absent stub': {
+      ...stub,
+      pendingSpawn: pendingFor(record, stub, { prior: 'absent' }),
+    },
+  };
+  for (const [name, session] of Object.entries(fixtures)) {
+    const result = observeV2SessionOwnership({ owner: record, session, processDeps: deps });
+    assert.equal(result.state, 'unknown', name);
+    assert.equal(result.reason, 'pending-spawn', name);
+    assert.equal(result.processesStopped, false, name);
+    assert.doesNotThrow(() => validatePendingSpawn(session, record), name);
+  }
+  const good = pendingFor(record, base);
+  const malformed = {
+    null: null,
+    string: 'x',
+    array: [],
+    'extra key': { ...good, extra: 1 },
+    'missing key': (({ child: _c, ...rest }) => rest)(good),
+    format: { ...good, format: 2 },
+    attempt: { ...good, attemptId: 'not-a-uuid' },
+    kind: { ...good, kind: 'both' },
+    prior: { ...good, prior: 'maybe' },
+    startedAt: { ...good, startedAt: 'yesterday' },
+    child: { ...good, child: { pid: 5 } },
+    'child ticks': { ...good, child: { pid: 5, processStartTicks: '05' } },
+    'scope foreign': { ...good, scope: { ...good.scope, slotId: 'dev-9' } },
+    'scope port': { ...good, scope: { ...good.scope, gamePort: 1 } },
+    'scope cluster': { ...good, scope: { ...good.scope, cluster: 'kind-x' } },
+    'scope extra': { ...good, scope: { ...good.scope, extra: 1 } },
+    'absent + forward': { ...good, prior: 'absent', kind: 'forward' },
+    'absent over real base': { ...good, prior: 'absent' },
+    'forward startedAt differs': {
+      ...good,
+      kind: 'forward',
+      startedAt: '2026-01-01T00:00:00.000Z',
+    },
+  };
+  for (const [name, pendingSpawn] of Object.entries(malformed)) {
+    const result = observeV2SessionOwnership({
+      owner: record,
+      session: { ...base, pendingSpawn },
+      processDeps: deps,
+    });
+    assert.equal(result.state, 'unknown', name);
+    assert.equal(result.reason, 'corrupt-pending-spawn', name);
+    assert.throws(
+      () => validatePendingSpawn({ ...base, pendingSpawn }),
+      (e) => e.id === 'corrupt-session' || e.code === 'corrupt-session' || /pendingSpawn/.test(e.message),
+      name,
+    );
+  }
+  // forward requires an exact Tilt base
+  const noTilt = { ...base, pid: null, processStartTicks: null };
+  assert.throws(() =>
+    validatePendingSpawn({
+      ...noTilt,
+      pendingSpawn: pendingFor(record, noTilt, { kind: 'forward' }),
+    }),
+  );
+  // Pending scope that does not match the attached owner is unknown/corrupt.
+  const other = v2Owner('dev-3', '/canonical/b');
+  assert.equal(
+    observeV2SessionOwnership({
+      owner: other,
+      session: fixtures['active base'],
+      processDeps: deps,
+    }).reason,
+    'corrupt-pending-spawn',
+  );
+});
+
+function pendingRig(prefix, kind) {
+  const checkout = mkdtempSync(join(tmpdir(), `${prefix}-src-`));
+  const root = mkdtempSync(join(tmpdir(), `${prefix}-reg-`));
+  const record = { ...owner('dev-3', checkout), lease: null };
+  const sessions = environmentSessionRoot(root);
+  const base = activeSession(record);
+  const parkedBase = activeSession(record, {
+    stopped: true,
+    parked: true,
+    released: true,
+  });
+  const chosen = {
+    active: base,
+    parked: parkedBase,
+    absent: absentStub(record, '2026-11-29T01:00:00.000Z'),
+  }[kind];
+  const session = {
+    ...chosen,
+    pendingSpawn: pendingFor(record, chosen, {
+      prior: kind === 'absent' ? 'absent' : 'existing',
+    }),
+  };
+  writeEnvironmentSession(sessions, session);
+  const file = environmentSessionPath(sessions, 'dev-3');
+  return {
+    record,
+    sessions,
+    session,
+    file,
+    bytes: readFileSync(file, 'utf8'),
+    cleanup: () => {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(checkout, { recursive: true, force: true });
+    },
+  };
+}
+
+test('park, stop and adoption refuse a pending spawn without signal, scale or write', () => {
+  for (const kind of ['active', 'parked', 'absent']) {
+    const rig = pendingRig(`offscreen-pending-${kind}`, kind);
+    const events = [];
+    const trap = {
+      signal: () => events.push('signal'),
+      scale: () => events.push('scale'),
+      scaleRole: () => events.push('scale'),
+      clearReservation: () => events.push('clear'),
+      parkAgentWorker: () => {
+        events.push('agent');
+        return { ok: true };
+      },
+    };
+    const live = procs(new Map([[40, '100'], [41, '100']]));
+    const parkRead = parkSelectedEnvironment({
+      owner: rig.record,
+      sessionRoot: rig.sessions,
+      processDeps: live,
+      readDesiredReplicas: () => {
+        events.push('read');
+        return Object.fromEntries(PARKED.map((r) => [r, 0]));
+      },
+      ...trap,
+    });
+    assert.equal(parkRead.ok, false, kind);
+    assert.equal(parkRead.reason, 'pending_spawn', kind);
+    assert.equal(parkRead.released, false);
+    const parkInjected = parkSelectedEnvironment({
+      owner: rig.record,
+      sessionRoot: rig.sessions,
+      session: rig.session,
+      processDeps: { pidAlive: () => false, readStartTicks: () => null },
+      ...trap,
+    });
+    assert.equal(parkInjected.reason, 'pending_spawn', kind);
+    const stop = stopSelectedEnvironment({
+      owner: rig.record,
+      sessionRoot: rig.sessions,
+      processDeps: live,
+      ...trap,
+    });
+    assert.equal(stop.ok, false, kind);
+    assert.equal(stop.reason, 'pending_spawn', kind);
+    assert.equal(stop.signalled, false);
+    assert.equal(stop.scaled, false);
+    assert.deepEqual(events, [], kind);
+    assert.equal(readFileSync(rig.file, 'utf8'), rig.bytes, kind);
+    rig.cleanup();
+  }
+});
+
+const PARKED = [
+  'game-web',
+  'game-api',
+  'game-authority',
+  'game-control',
+  'game-executor',
+  'game-relay',
+];
+
+test('legacy adoption refuses to replace a pending record or an unverifiable session', () => {
+  for (const kind of ['active', 'parked', 'absent']) {
+    const rig = pendingRig(`offscreen-adopt-pending-${kind}`, kind);
+    mkdirSync(join(rig.record.worktreePath, '.offscreen'), { recursive: true });
+    writeFileSync(
+      join(rig.record.worktreePath, '.offscreen', 'dev-session.json'),
+      JSON.stringify(sessionFor(rig.record)),
+    );
+    assert.throws(
+      () =>
+        adoptLegacyEnvironmentSession({
+          worktree: rig.record.worktreePath,
+          owner: rig.record,
+          sessionRoot: rig.sessions,
+          processDeps: alive,
+        }),
+      (error) => error.id === 'pending-spawn' || /pending spawn/.test(error.message),
+      kind,
+    );
+    assert.equal(readFileSync(rig.file, 'utf8'), rig.bytes, kind);
+    // Corrupt existing file cannot be proven non-pending either.
+    writeFileSync(rig.file, '{not json');
+    assert.throws(() =>
+      adoptLegacyEnvironmentSession({
+        worktree: rig.record.worktreePath,
+        owner: rig.record,
+        sessionRoot: rig.sessions,
+        processDeps: alive,
+      }),
+    );
+    assert.equal(readFileSync(rig.file, 'utf8'), '{not json');
+    rig.cleanup();
+  }
+});
+
+test('session state distinguishes ENOENT missing from unreadable and corrupt', () => {
+  const root = mkdtempSync(join(tmpdir(), 'offscreen-state-'));
+  assert.deepEqual(readEnvironmentSessionState(root, 'dev-3'), { state: 'missing' });
+  assert.equal(readEnvironmentSession(root, 'dev-3'), null);
+  // A directory at the session path is an I/O error, not absence.
+  mkdirSync(environmentSessionPath(root, 'dev-3'), { recursive: true });
+  assert.equal(readEnvironmentSessionState(root, 'dev-3').state, 'unreadable');
+  assert.throws(() => readEnvironmentSession(root, 'dev-3'));
+  rmSync(environmentSessionPath(root, 'dev-3'), { recursive: true });
+  writeFileSync(environmentSessionPath(root, 'dev-3'), '{broken');
+  assert.equal(readEnvironmentSessionState(root, 'dev-3').state, 'corrupt');
+  writeFileSync(environmentSessionPath(root, 'dev-3'), '{"slotId":"dev-9"}');
+  assert.equal(readEnvironmentSessionState(root, 'dev-3').state, 'corrupt');
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('verified session write refuses unowned pending, reads back, and accepts the owning attempt', () => {
+  const rig = pendingRig('offscreen-verified', 'active');
+  const next = { ...sessionFor(rig.record), startedAt: 'x' };
+  assert.deepEqual(writeEnvironmentSessionVerified(rig.sessions, next), {
+    ok: false,
+    reason: 'pending-spawn',
+  });
+  assert.deepEqual(
+    writeEnvironmentSessionVerified(rig.sessions, next, {
+      replacePendingAttemptId: randomUUID(),
+    }),
+    { ok: false, reason: 'pending-spawn' },
+  );
+  assert.equal(readFileSync(rig.file, 'utf8'), rig.bytes);
+  assert.deepEqual(
+    writeEnvironmentSessionVerified(rig.sessions, next, {
+      replacePendingAttemptId: rig.session.pendingSpawn.attemptId,
+    }),
+    { ok: true },
+  );
+  assert.equal(readEnvironmentSession(rig.sessions, 'dev-3').pendingSpawn, undefined);
+  // Corrupt existing file: no overwrite.
+  writeFileSync(rig.file, '{broken');
+  assert.equal(writeEnvironmentSessionVerified(rig.sessions, next).ok, false);
+  assert.equal(readFileSync(rig.file, 'utf8'), '{broken');
+  rig.cleanup();
+});
+
+test('ownedEnvironmentSessionPid is null for a pending spawn and a gated v2 mismatch', () => {
+  const checkout = mkdtempSync(join(tmpdir(), 'offscreen-owned-pid-src-'));
+  const root = mkdtempSync(join(tmpdir(), 'offscreen-owned-pid-reg-'));
+  const record = v2Owner('dev-1', checkout);
+  writeRegistry(root, {
+    version: 2,
+    nextSequence: 2,
+    environmentsById: { 'dev-1': record },
+    defaultEnvironmentByCheckout: { [checkout]: 'dev-1' },
+  });
+  const sessions = environmentSessionRoot(root);
+  const deps = procs(new Map([[40, '100'], [41, '100']]));
+  const base = activeSession(record, { slotId: 'dev-1' });
+  writeEnvironmentSession(sessions, base);
+  assert.equal(ownedEnvironmentSessionPid(root, record, deps), 40);
+  writeEnvironmentSession(sessions, {
+    ...base,
+    pendingSpawn: pendingFor(record, base),
+  });
+  assert.equal(ownedEnvironmentSessionPid(root, record, deps), null);
+  writeEnvironmentSession(sessions, { ...base, namespace: 'offscreen-dev-9' });
+  assert.equal(ownedEnvironmentSessionPid(root, record, deps), null);
+  rmSync(root, { recursive: true, force: true });
+  rmSync(checkout, { recursive: true, force: true });
+});
+
+function parkRig(prefix, sessionExtra = {}, ownerExtra = {}) {
+  const checkout = mkdtempSync(join(tmpdir(), `${prefix}-src-`));
+  const root = mkdtempSync(join(tmpdir(), `${prefix}-reg-`));
+  const record = { ...owner('dev-5', checkout), ...ownerExtra };
+  const sessions = environmentSessionRoot(root);
+  writeEnvironmentSession(sessions, sessionFor(record, sessionExtra));
+  const file = environmentSessionPath(sessions, 'dev-5');
+  return {
+    record,
+    sessions,
+    file,
+    bytes: () => readFileSync(file, 'utf8'),
+    cleanup: () => {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(checkout, { recursive: true, force: true });
+    },
+  };
+}
+
+test('park verifies the forwarder before the already-parked idempotent return', () => {
+  const parkedExtra = { stopped: true, parked: true, released: true };
+  const rig = parkRig('offscreen-idem-forward', parkedExtra);
+  const signals = [];
+  const scaled = [];
+  const common = {
+    owner: rig.record,
+    sessionRoot: rig.sessions,
+    signal: (pid, sig) => signals.push([pid, sig]),
+    scaleRole: (_n, role) => scaled.push(role),
+    readDesiredReplicas: () => Object.fromEntries(PARKED.map((r) => [r, 0])),
+    portOccupied: () => false,
+  };
+  // Tilt gone, forwarder still live and owned: must run verified stop, not succeed idempotently.
+  const live = new Map([[41, '100']]);
+  const first = parkSelectedEnvironment({
+    ...common,
+    processDeps: {
+      pidAlive: (pid) => live.has(pid),
+      readStartTicks: (pid) => live.get(pid) ?? null,
+      sleep: () => {},
+    },
+    signal: (pid, sig) => {
+      signals.push([pid, sig]);
+      live.delete(pid);
+    },
+  });
+  assert.notEqual(first.reason, 'already_parked');
+  assert.deepEqual(signals, [[41, 'SIGTERM']]);
+  // Unreadable forwarder identity: refuse, never idempotent, no signal/scale.
+  const rig2 = parkRig('offscreen-idem-unknown', parkedExtra);
+  const before = rig2.bytes();
+  scaled.length = 0;
+  const unknown = parkSelectedEnvironment({
+    owner: rig2.record,
+    sessionRoot: rig2.sessions,
+    processDeps: {
+      pidAlive: (pid) => pid === 41,
+      readStartTicks: () => null,
+    },
+    signal: () => signals.push('foreign'),
+    scaleRole: () => scaled.push('foreign'),
+    readDesiredReplicas: () => Object.fromEntries(PARKED.map((r) => [r, 0])),
+  });
+  assert.equal(unknown.ok, false);
+  assert.notEqual(unknown.reason, 'already_parked');
+  assert.equal(rig2.bytes(), before);
+  assert.deepEqual(scaled, []);
+  assert.equal(signals.includes('foreign'), false);
+  // Both gone: idempotent.
+  const rig3 = parkRig('offscreen-idem-gone', parkedExtra);
+  const gone = parkSelectedEnvironment({
+    owner: rig3.record,
+    sessionRoot: rig3.sessions,
+    processDeps: { pidAlive: () => false, readStartTicks: () => null },
+    readDesiredReplicas: () => Object.fromEntries(PARKED.map((r) => [r, 0])),
+  });
+  assert.equal(gone.reason, 'already_parked');
+  // Historical reused PIDs in a parked record are not authority to signal.
+  const rig4 = parkRig('offscreen-idem-reused', parkedExtra);
+  const reused = parkSelectedEnvironment({
+    owner: rig4.record,
+    sessionRoot: rig4.sessions,
+    processDeps: procs(new Map([[40, '999'], [41, '999']])),
+    signal: () => signals.push('foreign'),
+    readDesiredReplicas: () => Object.fromEntries(PARKED.map((r) => [r, 0])),
+  });
+  assert.equal(reused.reason, 'already_parked');
+  assert.equal(signals.includes('foreign'), false);
+  for (const r of [rig, rig2, rig3, rig4]) r.cleanup();
+});
+
+test('park never treats unreadable or missing /proc ticks as gone and never signals', () => {
+  for (const [name, deps] of [
+    ['ticks unreadable', { pidAlive: () => true, readStartTicks: () => null }],
+    ['probe denied', { pidAlive: () => null, readStartTicks: () => '100' }],
+    [
+      'probe throws',
+      {
+        pidAlive: () => {
+          throw new Error('EPERM');
+        },
+        readStartTicks: () => '100',
+      },
+    ],
+  ]) {
+    const rig = parkRig('offscreen-unknown-proc');
+    const before = rig.bytes();
+    const events = [];
+    const result = parkSelectedEnvironment({
+      owner: rig.record,
+      sessionRoot: rig.sessions,
+      processDeps: deps,
+      signal: () => events.push('signal'),
+      scaleRole: () => events.push('scale'),
+      clearReservation: () => events.push('clear'),
+    });
+    assert.equal(result.ok, false, name);
+    assert.equal(result.released, false, name);
+    assert.deepEqual(events, [], name);
+    assert.equal(rig.bytes(), before, name);
+    rig.cleanup();
+  }
+  // Unknown appearing after the first signal keeps an incomplete record, no scale.
+  const rig = parkRig('offscreen-unknown-mid', {
+    forwardPid: null,
+    forwardStartTicks: null,
+  });
+  let phase = 'ok';
+  const events = [];
+  const result = parkSelectedEnvironment({
+    owner: rig.record,
+    sessionRoot: rig.sessions,
+    processDeps: {
+      pidAlive: () => true,
+      readStartTicks: () => (phase === 'ok' ? '100' : null),
+      sleep: () => {},
+    },
+    signal: () => {
+      events.push('signal');
+      phase = 'blind';
+    },
+    scaleRole: () => events.push('scale'),
+  });
+  assert.equal(result.ok, false);
+  assert.deepEqual(events, ['signal']);
+  const kept = readEnvironmentSession(rig.sessions, 'dev-5');
+  assert.equal(kept.parkIncomplete, true);
+  assert.equal(kept.parked, false);
+  rig.cleanup();
+});
+
+test('park never signals a reused PID before TERM or KILL, and counts changed ticks as exited', () => {
+  const rig = parkRig('offscreen-reuse-guard', { forwardPid: null, forwardStartTicks: null });
+  const signals = [];
+  const scaled = [];
+  // Initial nonparked reused PID: fail closed, nothing signalled or scaled.
+  const refused = parkSelectedEnvironment({
+    owner: rig.record,
+    sessionRoot: rig.sessions,
+    processDeps: procs(new Map([[40, '999']])),
+    signal: (pid, sig) => signals.push([pid, sig]),
+    scaleRole: (_n, role) => scaled.push(role),
+  });
+  assert.equal(refused.reason, 'start_time_mismatch');
+  assert.deepEqual(signals, []);
+  assert.deepEqual(scaled, []);
+  // Ticks change right after TERM: exited, no KILL.
+  let termSent = false;
+  const ok = parkSelectedEnvironment({
+    owner: rig.record,
+    sessionRoot: rig.sessions,
+    processDeps: {
+      pidAlive: () => true,
+      readStartTicks: () => (termSent ? '999' : '100'),
+      sleep: () => {},
+    },
+    signal: (pid, sig) => {
+      signals.push([pid, sig]);
+      termSent = true;
+    },
+    scaleRole: (_n, role) => scaled.push(role),
+    readDesiredReplicas: () => Object.fromEntries(scaled.map((r) => [r, 0])),
+    portOccupied: () => false,
+  });
+  assert.equal(ok.ok, true);
+  assert.deepEqual(signals, [[40, 'SIGTERM']]);
+  rig.cleanup();
 });
