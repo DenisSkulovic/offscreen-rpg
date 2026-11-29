@@ -1,0 +1,3 @@
+# PWR-E2-01 | scoped source map
+
+Source main `b594e5f9028f94f40783b1957b0a982eb388de68`. [Shared source map](../SOURCE-MAP.md) owns verified input blobs, exact 76-heading destinations, eleven final paths, affected adjacent contracts and full-checkout gate. Read its lane-01 section and relevant heading rows only. Exclusive outputs: `docs-next/product/gameplay/worlds-and-characters.md`, `docs-next/product/gameplay/space-and-movement.md`, `docs-next/product/gameplay/possessions-and-exchanges.md`. Current rule promotion, when applicable, is recorded by the preparation custodian. No source behavior changes. Joint typed edges and actual dependent write boundary belong to 05. Do not write cross-lane references into existing canonical files during construction.

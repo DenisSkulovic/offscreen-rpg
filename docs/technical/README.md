@@ -1,5 +1,7 @@
 # Technical contracts
 
+[Agent Worker E1](platform/agent-worker.md) owns the ratified application execution runtime, synthetic workload, process/client admission, immutable bundle and qualification boundary. Selected, not implemented or natively qualified.
+
 **Read as contracts, not implementation certification.** Each entry below routes to one owner, and an owner may hold four different kinds of statement. Tell them apart before relying on one:
 
 | Kind | How the owner marks it | What it licenses |

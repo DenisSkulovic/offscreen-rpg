@@ -1,8 +1,14 @@
 # Open Changes | current sprint / execution horizon
 
-**Database Foundation E1:** [DBF-E1-01–04 runtime/lifecycle batch](database-foundation/README.md); all four constructed and archived on `implementation/database-foundation`; joint source rebuild and bounded native PostgreSQL component proof passed at `746115b614e017df76490c5bfe47fbf5a4c0e118`; main integration and wider joint acceptance pending. Migration recovery and release authority/capacity remain separately evidence-gated. No live authorization or queue change.
+**Storyteller and Player Experience Refoundation E3:** [PWR-E3-01–05 batch](storyteller-and-player-experience-refoundation/README.md); X1–X3 owner-ratified, all five READY (dependency-gated), independent review 01 PASS. No commission or queue change.
 
-**Product and Wiki Refoundation E1** is archived: [dossier](../../designs/archive/product-and-wiki-refoundation/README.md) and [retired register](../../designs/archive/product-and-wiki-refoundation/implementation-record/README.md). Editorial and scoped navigation acceptance PASS (documentation only). Existing [Durable Execution](durable-execution/README.md) and [Observability](observability-infrastructure-visibility/README.md) groups retain their actual registers. Native platform foundation Changes remain archived; residual qualification and cutover gates stay with permanent owners. No queue change or new commission.
+**Worker Runtime E1:** [WR-E1-01–06 current batch](worker-runtime/README.md); owner-ratified defended architecture, READY (dependency-gated), review 02; H01–H04 closed. No commission, native proof or queue change.
+
+**Gameplay Knowledge Refoundation E2:** archived. [Group](../archive/2026-11/other/gameplay-knowledge-refoundation/README.md). The open group is retired.
+
+**Database Foundation E1:** [DBF-E1-01–04 runtime/lifecycle batch](database-foundation/README.md); all four constructed and archived on `implementation/database-foundation`; joint source rebuild and bounded native PostgreSQL component proof passed at `746115b614e017df76490c5bfe47fbf5a4c0e118`; main integration and wider joint acceptance pending. G1 technical PASS at `ca70eeb6fc3062efbea6f7a55b84cb26ed020d94`; 100-connection baseline source PASS at `8595b3317af25d280cb50378418415d715bd0406`. G2 credential authority, occupied maintenance and wider VER04 qualification remain open; no full E1 acceptance. No live authorization or queue change.
+
+**Product and Wiki Refoundation E1** is archived: [dossier](../../designs/archive/product-and-wiki-refoundation/README.md) and [retired register](../../designs/archive/product-and-wiki-refoundation/implementation-record/README.md). Editorial and scoped navigation acceptance PASS (documentation only). The [Durable Execution](durable-execution/README.md) group retains its active register; [Observability E2](../../designs/archive/observability-infrastructure-visibility/implementation-record/README.md) is closed. Native platform foundation Changes remain archived; residual qualification and cutover gates stay with permanent owners. No queue change or new commission.
 
 **Documentation renewal E1:** [product](../../designs/archive/product-documentation-renewal/README.md) and [technical](../../designs/archive/technical-documentation-renewal/implementation-record/README.md) — both owner-accepted. Technical: TD01–TD08 and TD10 archived, technical joint semantic acceptance PASS (see the retired group's [implementation record](../../designs/archive/technical-documentation-renewal/implementation-record/README.md)); TD09 protected no-op. Product: PD01–PD07 archived and product joint semantic acceptance PASS (see the retired group's [implementation record](../../designs/archive/product-documentation-renewal/implementation-record/README.md)). Runtime, native and live qualification NOT RUN; no queue change.
 
@@ -36,7 +42,7 @@
 
 ## Current / immediate work
 
-- [Observability E2 / OBS-E2-01–13 and PG01](observability-infrastructure-visibility/README.md): current-sprint batch; 01/02/05 Ready (dependency order), PG01 independently Ready (review 02), 03/06 independently Ready (review 03); remaining native evidence and readiness gates retained; commission and join receipts belong to the active Design branch. No global queue change.
+- Observability E2: closed at bounded owner-accepted scope; [qualification](../../designs/archive/observability-infrastructure-visibility/INTEGRATION.md#obs-e2-13--joint-qualification-and-owner-acceptance-2026-11-29). No new commission.
 
 **2026-11-23 source-only commissions:** [TURN03-R2C scripted player-smoke composition](../archive/2026-11/storyteller/2026-11-23--turn03-r2c-scripted-smoke-composition/CHANGE.md) is archived Done at injected-trace tier, 9/9. [TURN03-R2D](../archive/2026-11/storyteller/2026-11-23--turn03-r2d-causal-sql-observer/CHANGE.md) is archived Done at injected-query tier, 6/6. Neither produces cross-Pod PASS. R2A and R2B remain archived Done at source-only tier. Parent TURN03 cancelled; legacy operator not commissioned.
 

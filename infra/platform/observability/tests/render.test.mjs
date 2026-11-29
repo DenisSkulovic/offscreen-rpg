@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
+import process from 'node:process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -16,6 +23,37 @@ import {
   OBSERVABILITY_RELEASE_ORDER,
   renderObservabilityDocuments,
 } from '../artifacts.mjs';
+
+// render.test.mjs tampers with checked-in values files in place, and both files
+// load them. Serialize the two files (separate processes under `node --test`)
+// with a process-lifetime lock so neither observes the other's temporary edits.
+function acquireSourceTreeLock() {
+  const dir = join(tmpdir(), 'offscreen-obs-artifact-tests.lock');
+  const pidFile = join(dir, 'pid');
+  for (;;) {
+    try {
+      mkdirSync(dir);
+      writeFileSync(pidFile, String(process.pid));
+      break;
+    } catch (error) {
+      if (error?.code !== 'EEXIST') throw error;
+      let owner = NaN;
+      try {
+        owner = Number(readFileSync(pidFile, 'utf8'));
+        process.kill(owner, 0);
+      } catch (probe) {
+        if (probe?.code === 'ESRCH' || Number.isNaN(owner)) {
+          // Stale only when the recorded owner is gone (or never wrote a pid
+          // for more than a moment).
+          if (probe?.code === 'ESRCH') rmSync(dir, { recursive: true, force: true });
+        }
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+    }
+  }
+  process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
+}
+acquireSourceTreeLock();
 
 const observabilityRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const valuesRoot = join(observabilityRoot, 'values');
@@ -178,12 +216,29 @@ test('release profile renders frozen inventory and five digest-pinned images', (
   assert.equal(bundle.expectedInventory.generatedClaims.length, 2);
 });
 
-test('renderObservabilityDocuments and lintObservability succeed for both profiles', () => {
-  for (const profileId of /** @type {const} */ (['dev', 'release'])) {
-    const docs = renderObservabilityDocuments(profileId, { run: helmRun });
-    assert.ok(docs.length > 0);
-    lintObservability(profileId, { run: helmRun });
+test('release render/lint is exact E1; dev refuses without a trust binding (no E1 fallback)', () => {
+  const docs = renderObservabilityDocuments('release', { run: helmRun });
+  assert.ok(docs.length > 0);
+  lintObservability('release', { run: helmRun });
+  const unavailable = () => {
+    const error = new Error('x');
+    error.code = 'kubelet-trust-unavailable';
+    throw error;
+  };
+  for (const op of [renderObservabilityDocuments, lintObservability]) {
+    assert.throws(
+      () => op('dev', { run: helmRun, readKubeletTrust: unavailable }),
+      /kubelet-trust-unavailable/,
+    );
   }
+  assert.throws(
+    () =>
+      renderObservabilityDocuments('release', {
+        run: helmRun,
+        readKubeletTrust: unavailable,
+      }),
+    /release profile/,
+  );
 });
 
 test('vendor archives match pins.yaml sha256', () => {
@@ -997,5 +1052,66 @@ test('negative: missing dev overlay refuses before template', () => {
     assert.equal(helmCalls, 0);
   } finally {
     writeFileSync(COLLECTOR_OVERLAY_PATH, backup);
+  }
+});
+
+test('named E1 artifact IDs load and match their historical alias renders', () => {
+  const cases = [
+    ['dev', 'dev-e1-developer', 'desired'],
+    ['dev', 'dev-e1-base', 'predecessor'],
+    ['release', 'release-e1', 'desired'],
+  ];
+  for (const [profileId, artifactId, alias] of cases) {
+    const named = loadArtifacts(profileId, { run: helmRun, variant: artifactId });
+    const legacy = loadArtifacts(profileId, { run: helmRun, variant: alias });
+    assert.equal(named.artifactId, artifactId);
+    assert.equal(legacy.artifactId, artifactId);
+    assert.deepEqual(named.documents, legacy.documents);
+    assert.deepEqual(named.releases, legacy.releases);
+  }
+  const variants = loadObservabilityVariants('dev', { run: helmRun });
+  assert.equal(variants.desired.artifactId, 'dev-e1-developer');
+  assert.equal(variants.predecessor.artifactId, 'dev-e1-base');
+  assert.equal(loadArtifacts('dev', { run: helmRun }).artifactId, 'dev-e1-developer');
+  assert.equal(
+    loadObservabilityVariants('release', { run: helmRun }).desired.artifactId,
+    'release-e1',
+  );
+});
+
+test('named dev base vs developer differs only in the collector release', () => {
+  const base = loadArtifacts('dev', { run: helmRun, variant: 'dev-e1-base' });
+  const developer = loadArtifacts('dev', {
+    run: helmRun,
+    variant: 'dev-e1-developer',
+  });
+  for (let i = 0; i < base.releases.length; i += 1) {
+    const same =
+      JSON.stringify(base.releases[i].documents) ===
+      JSON.stringify(developer.releases[i].documents);
+    assert.equal(same, base.releases[i].role !== 'collector');
+  }
+});
+
+test('negative: unknown, cross-profile and trustless dev-e2 artifact IDs reject before any template', () => {
+  for (const [profileId, variant] of [
+    ['dev', 'nope'],
+    ['dev', 'release-e1'],
+    ['release', 'dev-e1-developer'],
+    ['release', 'dev-e1-base'],
+    ['dev', 'dev-e2'],
+    ['release', 'dev-e2'],
+  ]) {
+    let helmCalls = 0;
+    const countingRun = (command, args, options) => {
+      if (command === 'helm') helmCalls += 1;
+      return helmRun(command, args, options);
+    };
+    assert.throws(
+      () => loadArtifacts(profileId, { run: countingRun, variant }),
+      /artifact-invalid/,
+      `${profileId}/${variant}`,
+    );
+    assert.equal(helmCalls, 0);
   }
 });

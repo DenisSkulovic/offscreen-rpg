@@ -32,9 +32,9 @@ The Storyteller is a product identity. The selected design realizes it through p
 | Scene | The local dramatic or perceptual context: this conversation, confrontation, visit, or stretch of experience | Can span several Storyteller turns and activities; no mandatory start and end machine, and no required clock duration |
 | Committed scene | The published historical boundary: admitted state, pins, choices, and commitments at publication | Not every model round and not every passage; reviewable without replaying the writer |
 | Narration | Prose that presents a situation or explains an outcome | Presentation, not an instruction that mutates game state |
-| Decision point | A currently open opportunity to choose among authored options | Deliberation holds the fiction; the accepted action owns the elapsed time that follows |
+| Decision point | A currently open opportunity to choose among authored options | Deliberation holds the fiction; in clock-enabled play the accepted action owns the elapsed time that follows |
 | Offer | The concrete authorized choices and their private admitted plans | A reusable activity offer can survive through fresh projections without a new Storyteller turn |
-| Action | The player's selected intention, resolved by supported rules with explicit time semantics | Atomic resolution does not mean zero fictional duration; starting or resuming an activity commits its work rule |
+| Action | The player's selected intention, resolved by supported rules with explicit time semantics when clock-enabled | In clock-enabled play atomic resolution does not mean zero fictional duration; starting or resuming an activity commits its work rule |
 | Execution | A durable accepted action or active activity that authorizes a bounded span of progression | Shared clock authority, not a second clock and not a table required for each action family |
 | Calendar | A defined reading of simulation positions as days, dates, and optional era labels | Does not advance time or cause seasons by displaying a date; optional for a campaign |
 | World obligation | An admitted scheduled condition change or development at a simulation boundary | Joins shared execution settlement; no independent permission to advance the clock |
@@ -46,7 +46,7 @@ The Storyteller is a product identity. The selected design realizes it through p
 Four distinctions keep these words from collapsing into each other.
 
 - **Scene** is descriptive context. A new passage can describe the same scene. One scene can hold several turns, events, and decisions, or no dramatic event at all. Ordinary dialogue can warrant a turn without pretending a new incident happened. A **committed scene** is the published boundary, not a synonym for the situation the player is still inside.
-- **Decision** is the moment of choice. Deliberation holds the fiction. The accepted action owns the elapsed time that follows.
+- **Decision** is the moment of choice. Deliberation holds the fiction. In clock-enabled play the accepted action owns the elapsed time that follows.
 - **Activity** is a commitment extended over eligible game time. Immediate dialogue choices and single attempts are actions, even when they share mechanical policies with activities.
 - **Authority** decides what becomes true. Narration, reports, and Storyteller proposals present or suggest. Only committed actions, events, and work change the situation.
 

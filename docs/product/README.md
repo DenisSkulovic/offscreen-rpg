@@ -14,7 +14,7 @@ The intended loop is short. Enter through prepared Play or a Story Prompt. Read 
 
 That sequence is product intent. It does not assert that every premise, every long life, or every fork can already be played. Current-versus-target system shape is in the [visual architecture atlas](../architecture/README.md). Feasibility of a selected target is [STATUS](../../STATUS.md).
 
-The rest of the product is organized so each question has one home. A later reader-driven partition of these pages (M01) is an editorial follow-up. It does not move the owners below.
+The rest of the product is organized so each question has one home. The gameplay partition delivered by E2 is the concept set under [Gameplay knowledge](gameplay/README.md). That hub routes to the owning articles. It does not move the owners below.
 
 | Question | Where it is answered |
 | --- | --- |
@@ -34,6 +34,10 @@ The rest of the product is organized so each question has one home. A later read
 | When does time move? | [Time and autonomy](gameplay/time-and-autonomy.md) |
 | What is remembered, and what is only prose? | [Continuity](gameplay/continuity.md) |
 | Which bodies and worlds must work? | [Worlds and characters](gameplay/worlds-and-characters.md) |
+| Where do gameplay concepts start? | [Gameplay knowledge](gameplay/README.md) |
+| Who holds a thing, and how does an exchange settle? | [Possessions and exchanges](gameplay/possessions-and-exchanges.md) |
+| Where is a character, and what can presentation move? | [Space and movement](gameplay/space-and-movement.md) |
+| What does someone know, and what does recall cost? | [Knowledge and perspective](gameplay/knowledge-and-perspective.md) |
 | Which stories define acceptance texture? | [Acceptance scenarios](gameplay/acceptance-scenarios.md) |
 | What may the Storyteller do and refuse? | [Behavior and quality](storyteller/behavior-and-quality.md) |
 | What creative controls exist? | [Profiles and settings](storyteller/profiles-and-settings.md) |
