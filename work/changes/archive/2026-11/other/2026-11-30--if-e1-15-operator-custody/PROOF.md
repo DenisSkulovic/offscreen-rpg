@@ -1,6 +1,6 @@
 # IF-E1-15 | assigned proof boundaries
 
-All checks NOT RUN. No executable source yet. [OPERATOR-QUALIFICATION-CONSTRUCTION.md](../OPERATOR-QUALIFICATION-CONSTRUCTION.md) owns detailed discriminators; preserve actual SQL/native/funded gates. Source-only assigned checks by card:
+All checks NOT RUN. No executable source yet. [OPERATOR-QUALIFICATION-CONSTRUCTION.md](../../../../open/inference-foundation/OPERATOR-QUALIFICATION-CONSTRUCTION.md) owns detailed discriminators; preserve actual SQL/native/funded gates. Source-only assigned checks by card:
 
 - T01: none — T04. Negative: Wrong role/db, symlink, permission, environment override, arbitrary target deny before mutation.
 - T02: none — T04 and 16. Negative: Unowned or expired grant, wrong payer/purpose/approval, conflicting duplicate refuse.
