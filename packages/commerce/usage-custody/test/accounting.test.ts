@@ -7,6 +7,7 @@ import {
   applyCommittedDispatch,
   assertReservationHeadroom,
   closeWindowProjection,
+  initializeWindowProjection,
   metricVectorBigintFromV1,
   openEnvelopeIdentityHolds,
   openOperationEnvelope,
@@ -14,6 +15,7 @@ import {
   reserveWindowFromUnallocated,
   settleKnownConsumption,
   settleWindowProjection,
+  windowEnvelopeIdentityHolds,
   zeroMetricVectorBigint,
 } from '../src/accounting.js';
 import {
@@ -198,4 +200,20 @@ test('child reserve does not add account money and dispatch counts a request onc
   assert.equal(state.partition.pending.requests, 0n);
   assert.equal(state.dispatchedRounds, 1);
   assert.throws(() => applyCommittedDispatch(state));
+});
+
+test('request window settleWindowProjection(1n) consumes one pending request', () => {
+  const unallocatedBefore = 9n;
+  let window = initializeWindowProjection(10n);
+  window = reserveWindowFromUnallocated(window, 1n);
+  assert.equal(window.envelopeQuantity, 10n);
+  assert.equal(window.actualQuantity, 0n);
+  assert.equal(window.pendingQuantity, 1n);
+  assert.equal(window.unallocatedQuantity, unallocatedBefore);
+
+  const outcome = settleWindowProjection(window, 1n);
+  assert.equal(outcome.next.actualQuantity, 1n);
+  assert.equal(outcome.next.pendingQuantity, 0n);
+  assert.equal(outcome.next.unallocatedQuantity, unallocatedBefore);
+  assert.ok(windowEnvelopeIdentityHolds(outcome.next));
 });

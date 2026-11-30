@@ -27,13 +27,17 @@ import {
 } from '../src/accounting.js';
 import {
   MAX_SAFE_JS_INTEGER,
+  canonicalJsonString,
   parseCanonicalUnsignedDecimal,
+  sha256CanonicalJson,
 } from '../src/encoding.js';
 import {
+  E1_SOURCE_DIGEST,
+  computeExecutionPolicyDigest,
   computePlanHash,
   resolveAllocationPlanFromAuthority,
 } from '../src/authority.js';
-import { sha256CanonicalJson } from '../src/encoding.js';
+import type { UsageAllocationPlanEntryV1 } from '@offscreen/usage-policy/budget-policy';
 import type { DispatchReceipt } from '../src/permits.js';
 import { createSettlementPort } from '../src/settlement.js';
 import {
@@ -52,13 +56,18 @@ import {
 } from '@offscreen/story-persistence/storyteller';
 import type { CustodyStore } from '../src/storage.js';
 
-const DISPATCH_HASH_PLACEHOLDER = 'a'.repeat(64);
 const ROUTE_HASH = 'c'.repeat(64);
 const WIRE_HASH = 'b'.repeat(64);
 const DB_NOW_MS = 1_700_000_000_000;
+const STORY_ID = '11111111-2222-4333-8444-555555555555';
+const GRANT_ID = '11111111-2222-4333-8444-555555555501';
+const PLATFORM_ID = '22222222-3333-4444-8555-666666666601';
+const NAMESPACE_ID = '33333333-4444-4555-8666-777777777701';
+const OTHER_NAMESPACE_ID = '44444444-5555-4666-8777-888888888802';
 
 const OPERATION_ID = '00000000-0000-4000-8000-000000000001';
 const ATTEMPT_ID = '00000000-0000-4000-8000-000000000002';
+const OTHER_ATTEMPT_ID = '00000000-0000-4000-8000-000000000099';
 const ACCOUNT_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const RUN_ID = '11111111-2222-4333-8444-555555555502';
 
@@ -70,7 +79,7 @@ const BASE_WIRE: WireBinding = Object.freeze({
 });
 
 const BASE_NATIVE: NativeAttemptBinding = Object.freeze({
-  namespaceId: 'ns-1',
+  namespaceId: NAMESPACE_ID,
   namespaceName: 'default',
   workflowId: 'wf-1',
   runNativeId: 'run-1',
@@ -82,6 +91,10 @@ const BASE_NATIVE: NativeAttemptBinding = Object.freeze({
   isLocal: false,
   inWorkflow: true,
 });
+
+function opaqueUtf8(value: string): Buffer {
+  return Buffer.from(value, 'utf8');
+}
 
 function microusdOnly(amount: string) {
   return {
@@ -97,25 +110,35 @@ function microusdVector(amount: bigint) {
   return { ...zeroMetricVectorBigint(), microusd: amount };
 }
 
+const FIXTURE_ENVELOPE = {
+  requests: '2',
+  input_tokens: '400',
+  generated_tokens: '200',
+  microusd: '39630',
+  background_jobs: '0',
+} as const;
+
 function routeAuthority(): RouteAuthority {
-  return {
+  const recipeEnvelope = { ...FIXTURE_ENVELOPE };
+  const base: RouteAuthority = {
     routeId: 'fake:economy',
     routeRevision: 1,
     priceVersion: 'fixture.v1',
     routeHash: ROUTE_HASH,
-    executionPolicyDigest: 'ef'.repeat(32),
-    sourceDigest: 'cd'.repeat(32),
+    executionPolicyDigest: '',
+    sourceDigest: E1_SOURCE_DIGEST,
     model: 'fixture-model-v1',
     provider: 'fixture-provider',
     issuer: 'openai',
-    perAttempt: microusdOnly('5000'),
+    perAttempt: { ...recipeEnvelope },
     recipeEnvelopes: {
-      'direct.v1': microusdOnly('5000'),
-      'read-then-result.v1': microusdOnly('8000'),
+      'direct.v1': { ...recipeEnvelope },
+      'read-then-result.v1': { ...recipeEnvelope },
     },
     maxWireBytes: 16_384,
     validUntilMs: DB_NOW_MS + 86_400_000,
   };
+  return { ...base, executionPolicyDigest: computeExecutionPolicyDigest(base) };
 }
 
 function trustedAuthority(): TrustedAuthority {
@@ -184,12 +207,30 @@ function factsPartialDigest(facts: KnownFacts): string {
   });
 }
 
-function storedResult(facts: KnownFacts): StoredResult {
+function deliveryToolResult(facts: KnownFacts): StoredResult {
+  const usage: KnownUsage = {
+    inputTokens: facts.inputTokens,
+    generatedTokens: facts.generatedTokens,
+    totalTokens: facts.totalTokens,
+    reasoningTokens: facts.reasoningTokens,
+    cachedRead: facts.cachedRead,
+    cachedWrite: facts.cachedWrite,
+    costLexeme: facts.costLexeme,
+    chargedMicrousd: facts.chargedMicrousd,
+    calculatedMicrousd: facts.calculatedMicrousd,
+  };
   return Object.freeze({
     phase: 'tool',
-    content: [{ type: 'text' as const, text: 'Fixture completion.' }],
-    finishReason: 'stop',
-    usage: { ...facts },
+    finishReason: 'tool-calls',
+    usage,
+    content: Object.freeze([
+      Object.freeze({
+        type: 'tool-call' as const,
+        toolName: 'read_source' as const,
+        toolCallId: 'call-1',
+        input: canonicalJsonString({ id: 'source-1' }),
+      }),
+    ]),
   });
 }
 
@@ -228,6 +269,30 @@ function platformProfile() {
         limit: '100000',
         window: { kind: 'rolling' as const, durationSeconds: 86_400 },
       },
+      {
+        id: 'plat-req',
+        version: 1,
+        scope: 'platform' as const,
+        metric: 'requests' as const,
+        limit: '100',
+        window: { kind: 'rolling' as const, durationSeconds: 86_400 },
+      },
+      {
+        id: 'plat-input',
+        version: 1,
+        scope: 'platform' as const,
+        metric: 'input_tokens' as const,
+        limit: '500000',
+        window: { kind: 'rolling' as const, durationSeconds: 86_400 },
+      },
+      {
+        id: 'plat-gen',
+        version: 1,
+        scope: 'platform' as const,
+        metric: 'generated_tokens' as const,
+        limit: '500000',
+        window: { kind: 'rolling' as const, durationSeconds: 86_400 },
+      },
     ],
   };
 }
@@ -261,28 +326,35 @@ function entitlementProfile() {
 }
 
 function snapshotsForAccount(accountId: string): BudgetScopeSnapshotV1[] {
+  const platformDefs = platformProfile().windows.map((window) => ({
+    id: window.id,
+    version: window.version,
+    scope: window.scope,
+    metric: window.metric,
+    limit: window.limit,
+    window: window.window,
+  }));
   return [
     {
       schemaVersion: 1,
       scope: 'platform',
       scopeKey: 'platform',
       revision: 1,
-      definitions: [
-        {
-          id: 'plat-shared',
-          version: 1,
-          scope: 'platform',
-          metric: 'microusd',
-          limit: '100000',
-          window: { kind: 'rolling', durationSeconds: 86_400 },
-        },
-      ],
+      definitions: platformDefs,
       retired: [],
     },
     {
       schemaVersion: 1,
       scope: 'account',
       scopeKey: accountId,
+      revision: 1,
+      definitions: [],
+      retired: [],
+    },
+    {
+      schemaVersion: 1,
+      scope: 'story',
+      scopeKey: STORY_ID,
       revision: 1,
       definitions: [],
       retired: [],
@@ -303,21 +375,6 @@ function effectivePolicy(): EffectiveUsagePolicy {
   return resolved.policy;
 }
 
-function baseDispatchReceipt(): DispatchReceipt {
-  return {
-    operationId: OPERATION_ID,
-    attemptId: ATTEMPT_ID,
-    native: BASE_NATIVE,
-    wire: BASE_WIRE,
-    ordinal: 1,
-    dispatchAtMs: DB_NOW_MS,
-    dispatchHash: DISPATCH_HASH_PLACEHOLDER,
-    platformRevision: 1,
-    grantRevision: 1,
-    planHash: 'placeholder',
-  };
-}
-
 function resolvePlanFixture() {
   const policy = effectivePolicy();
   const classification = {
@@ -327,27 +384,35 @@ function resolvePlanFixture() {
     provider: 'fixture-provider',
     purpose: 'fixture-purpose',
     accountId: ACCOUNT_ID,
-    storyId: null,
-  };
-  const envelope = {
-    requests: '1',
-    input_tokens: '400',
-    generated_tokens: '0',
-    microusd: '10000',
-    background_jobs: '0',
+    storyId: STORY_ID,
   };
   const resolved = resolveAllocationPlanFromAuthority({
     classification,
     policy,
-    grant: { id: '11111111-2222-4333-8444-555555555501', revision: 1 },
+    grant: { id: GRANT_ID, revision: 1 },
     scopeSnapshots: snapshotsForAccount(ACCOUNT_ID),
-    envelope,
+    envelope: FIXTURE_ENVELOPE,
   });
   if (resolved.kind !== 'allowed') {
     throw new Error('plan_fixture_refused');
   }
   const planHash = computePlanHash(resolved.plan);
-  return { plan: resolved.plan, planHash, envelopeBigint: 10_000n };
+  return { plan: resolved.plan, planHash };
+}
+
+function attemptHoldQuantity(entry: UsageAllocationPlanEntryV1): bigint {
+  switch (entry.metric) {
+    case 'microusd':
+      return 19_815n;
+    case 'requests':
+      return 1n;
+    case 'input_tokens':
+      return 100n;
+    case 'generated_tokens':
+      return 50n;
+    default:
+      return 0n;
+  }
 }
 
 function observationDigest(
@@ -391,49 +456,62 @@ type SettlementStore = {
   windows: Array<Record<string, unknown>>;
   allocations: Array<Record<string, unknown>>;
   claims: Array<Record<string, unknown>>;
-  generationClaimSelectIndex: number;
-  windowUpdateIndex: number;
-  claimContext?: { issuer: string; externalGenerationId: string };
 };
 
 function defaultOperation(plan: unknown, planHash: string) {
+  const dispatchAt = new Date(DB_NOW_MS);
   return {
     id: OPERATION_ID,
     accountId: ACCOUNT_ID,
     runId: RUN_ID,
+    grantId: GRANT_ID,
+    grantRevision: 1,
+    platformId: PLATFORM_ID,
+    platformRevision: 1,
+    namespaceId: NAMESPACE_ID,
+    namespaceName: opaqueUtf8(BASE_NATIVE.namespaceName),
+    workflowId: opaqueUtf8(BASE_NATIVE.workflowId),
+    runNativeId: opaqueUtf8(BASE_NATIVE.runNativeId),
+    workflowType: opaqueUtf8(BASE_NATIVE.workflowType),
+    taskQueue: opaqueUtf8(BASE_NATIVE.taskQueue),
+    routeHash: ROUTE_HASH,
     state: 'open',
     revision: 1,
     dispatchedRounds: 1,
     plan,
     planHash,
-    envelopeRequests: 1n,
-    envelopeInputTokens: 0n,
-    envelopeGeneratedTokens: 0n,
-    envelopeMicrousd: 10_000n,
+    envelopeRequests: 2n,
+    envelopeInputTokens: 400n,
+    envelopeGeneratedTokens: 200n,
+    envelopeMicrousd: 39_630n,
     envelopeBackgroundJobs: 0n,
     actualRequests: 1n,
     actualInputTokens: 0n,
     actualGeneratedTokens: 0n,
     actualMicrousd: 0n,
     actualBackgroundJobs: 0n,
-    unallocatedRequests: 0n,
-    // request already consumed at dispatch; identity is 1 actual + 0 pending + 0 unallocated
-    unallocatedInputTokens: 0n,
-    unallocatedGeneratedTokens: 0n,
-    unallocatedMicrousd: 10_000n,
+    unallocatedRequests: 1n,
+    unallocatedInputTokens: 300n,
+    unallocatedGeneratedTokens: 150n,
+    unallocatedMicrousd: 19_815n,
     unallocatedBackgroundJobs: 0n,
     pendingRequests: 0n,
-    pendingInputTokens: 0n,
-    pendingGeneratedTokens: 0n,
-    pendingMicrousd: 0n,
+    pendingInputTokens: 100n,
+    pendingGeneratedTokens: 50n,
+    pendingMicrousd: 19_815n,
     pendingBackgroundJobs: 0n,
+    updatedAt: dispatchAt,
   };
 }
 
-function defaultAttempt(dispatchReceipt: DispatchReceipt) {
+function defaultAttempt(
+  dispatchReceipt: Record<string, unknown>,
+  dispatchHash: string,
+) {
   return {
     id: ATTEMPT_ID,
     operationId: OPERATION_ID,
+    activityId: opaqueUtf8(BASE_NATIVE.activityId),
     phase: 'tool',
     wireHash: WIRE_HASH,
     wireBytes: 128,
@@ -441,7 +519,14 @@ function defaultAttempt(dispatchReceipt: DispatchReceipt) {
     state: 'dispatched',
     revision: 1,
     ordinal: 1,
-    dispatchHash: sha256CanonicalJson(dispatchReceipt),
+    nativeAttempt: 1,
+    reservationRequests: 1n,
+    reservationInputTokens: 100n,
+    reservationGeneratedTokens: 50n,
+    reservationMicrousd: 19_815n,
+    reservationBackgroundJobs: 0n,
+    actualMicrousd: null,
+    dispatchHash,
     dispatchAt: new Date(DB_NOW_MS),
     dispatchReceipt,
     receipt: null,
@@ -455,64 +540,170 @@ function defaultAttempt(dispatchReceipt: DispatchReceipt) {
   };
 }
 
-function createSettlementTx(store: SettlementStore): Transaction {
-  store.generationClaimSelectIndex = 0;
-  store.windowUpdateIndex = 0;
-  const limitForTable = async (table: unknown) => {
-    if (table === inferencePaidLane) {
-      return [store.lane];
+const COLUMN_TO_FIELD: Record<string, string> = {
+  id: 'id',
+  operation_id: 'operationId',
+  attempt_id: 'attemptId',
+  scope: 'scope',
+  scope_key: 'scopeKey',
+  budget_id: 'budgetId',
+  revision: 'revision',
+  account_id: 'accountId',
+  run_id: 'runId',
+  issuer_namespace: 'issuerNamespace',
+  legacy_attempt_id: 'legacyAttemptId',
+};
+
+function extractWhereBounds(whereSql: unknown): Map<string, unknown> {
+  const bounds = new Map<string, unknown>();
+  if (
+    !whereSql ||
+    typeof whereSql !== 'object' ||
+    !('queryChunks' in whereSql)
+  ) {
+    return bounds;
+  }
+  const chunks = (whereSql as { queryChunks: unknown[] }).queryChunks;
+  let pendingColumn: string | null = null;
+  const walk = (list: unknown[]): void => {
+    for (const item of list) {
+      if (Array.isArray(item)) {
+        walk(item);
+        continue;
+      }
+      if (!item || typeof item !== 'object') {
+        continue;
+      }
+      const obj = item as Record<string, unknown>;
+      if (typeof obj.name === 'string' && obj.columnType) {
+        pendingColumn = obj.name;
+        continue;
+      }
+      if (pendingColumn && 'encoder' in obj && 'value' in obj) {
+        bounds.set(pendingColumn, obj.value);
+        pendingColumn = null;
+        continue;
+      }
+      if (Array.isArray(obj.queryChunks)) {
+        walk(obj.queryChunks);
+      }
     }
-    if (table === inferenceOperation) {
-      return [store.operation];
+  };
+  walk(chunks);
+  return bounds;
+}
+
+function boundsMatchRow(
+  row: Record<string, unknown>,
+  bounds: Map<string, unknown>,
+): boolean {
+  if (bounds.size === 0) {
+    return false;
+  }
+  for (const [column, expected] of bounds) {
+  const field = COLUMN_TO_FIELD[column] ?? column;
+    if (column === 'external_generation_id') {
+      const actual = row.externalGenerationId;
+      if (!Buffer.isBuffer(actual) || !Buffer.isBuffer(expected)) {
+        return false;
+      }
+      if (!actual.equals(expected)) {
+        return false;
+      }
+      continue;
     }
-    if (table === storytellerFunding) {
-      return [store.account];
+    if (row[field] !== expected) {
+      return false;
     }
-    if (table === storytellerRun) {
-      return [store.run];
-    }
-    if (table === inferenceAttempt) {
-      return [store.attempt];
-    }
-    if (table === inferenceOperationWindow) {
+  }
+  return true;
+}
+
+function selectRows(
+  store: SettlementStore,
+  table: unknown,
+  whereSql?: unknown,
+): Record<string, unknown>[] {
+  if (table === inferencePaidLane) {
+    return [store.lane];
+  }
+  if (table === inferenceOperation) {
+    return [store.operation];
+  }
+  if (table === storytellerFunding) {
+    return [store.account];
+  }
+  if (table === storytellerRun) {
+    return [store.run];
+  }
+  if (table === inferenceAttempt) {
+    return [store.attempt];
+  }
+  if (table === inferenceOperationWindow) {
+    const bounds = extractWhereBounds(whereSql);
+    if (bounds.size === 0) {
       return store.windows;
     }
-    if (table === inferenceUsageAllocation) {
-      return store.allocations;
-    }
-    if (table === inferenceGenerationClaim) {
-      store.generationClaimSelectIndex += 1;
-      if (store.generationClaimSelectIndex === 1 && store.claimContext) {
-        const idBuf = Buffer.from(store.claimContext.externalGenerationId, 'utf8');
-        return store.claims.filter(
-          (row) =>
-            row.issuerNamespace === store.claimContext!.issuer &&
-            (row.externalGenerationId as Buffer).equals(idBuf),
-        );
-      }
-      if (store.generationClaimSelectIndex === 2) {
-        return store.claims.filter((row) => row.attemptId === ATTEMPT_ID);
-      }
-      return [];
-    }
-    return [];
-  };
+    return store.windows.filter((row) => boundsMatchRow(row, bounds));
+  }
+  if (table === inferenceUsageAllocation) {
+    const bounds = extractWhereBounds(whereSql);
+    const rows = store.allocations.filter((row) =>
+      bounds.size === 0 ? true : boundsMatchRow(row, bounds),
+    );
+    return [...rows].sort((left, right) =>
+      String(left.scope).localeCompare(String(right.scope)),
+    );
+  }
+  if (table === inferenceGenerationClaim) {
+    const bounds = extractWhereBounds(whereSql);
+    return store.claims.filter((row) => boundsMatchRow(row, bounds));
+  }
+  return [];
+}
 
-  const chain = (table: unknown) => {
-    const link = {
-      where: () => link,
-      for: () => link,
-      orderBy: () => link,
-      limit: async () => limitForTable(table),
-      then(
-        onFulfilled: (value: unknown) => unknown,
-        onRejected?: (reason: unknown) => unknown,
-      ) {
-        return limitForTable(table).then(onFulfilled, onRejected);
-      },
-    };
-    return link;
-  };
+function pickRow(
+  rows: Record<string, unknown>[],
+  bounds: Map<string, unknown>,
+): Record<string, unknown> | undefined {
+  if (bounds.size === 0) {
+    throw new Error('unmatched_where');
+  }
+  return rows.find((row) => boundsMatchRow(row, bounds));
+}
+
+function createSettlementTx(store: SettlementStore): Transaction {
+  const makeFrom = (table: unknown) => ({
+    where: (whereSql?: unknown) => {
+      const filtered = selectRows(store, table, whereSql);
+      const thenableRows = () => Promise.resolve(filtered);
+      const chain = {
+        for: () => {
+          const locked = thenableRows();
+          return Object.assign(locked, {
+            limit: async (count?: number) =>
+              count === undefined ? filtered.slice(0, 1) : filtered.slice(0, count),
+          });
+        },
+        limit: async (count?: number) =>
+          count === undefined ? filtered : filtered.slice(0, count),
+        orderBy: () =>
+          Promise.resolve(
+            [...filtered].sort((left, right) =>
+              String(left.scope).localeCompare(String(right.scope)),
+            ),
+          ),
+        then(
+          onFulfilled: (value: unknown) => unknown,
+          onRejected?: (reason: unknown) => unknown,
+        ) {
+          return thenableRows().then(onFulfilled, onRejected);
+        },
+      };
+      return chain;
+    },
+    limit: async () => selectRows(store, table),
+  });
 
   return {
     select: (projection?: unknown) => ({
@@ -531,7 +722,7 @@ function createSettlementTx(store: SettlementStore): Transaction {
             }),
           };
         }
-        return chain(table);
+        return makeFrom(table);
       },
     }),
     insert: (table: unknown) => ({
@@ -548,10 +739,15 @@ function createSettlementTx(store: SettlementStore): Transaction {
     }),
     update: (table: unknown) => ({
       set: (fields: Record<string, unknown>) => ({
-        where: () => ({
-          returning: async () => {
-            store.writes += 1;
+        where: (whereSql: unknown) => {
+          const applyUpdate = (): Record<string, unknown>[] => {
+            const bounds = extractWhereBounds(whereSql);
             if (table === inferencePaidLane) {
+              const target = pickRow([store.lane], bounds);
+              if (!target) {
+                return [];
+              }
+              store.writes += 1;
               if (fields.stopped === true) {
                 store.lane.stopped = true;
               }
@@ -559,44 +755,76 @@ function createSettlementTx(store: SettlementStore): Transaction {
               return [{ id: store.lane.id }];
             }
             if (table === inferenceOperation) {
+              const target = pickRow([store.operation], bounds);
+              if (!target) {
+                return [];
+              }
+              store.writes += 1;
               Object.assign(store.operation, fields);
               return [{ id: store.operation.id }];
             }
             if (table === storytellerFunding) {
+              const target = pickRow([store.account], bounds);
+              if (!target) {
+                return [];
+              }
+              store.writes += 1;
               if (fields.stopped === true) {
                 store.accountStopped = true;
+                store.account.stopped = true;
               }
               Object.assign(store.account, fields);
               return [{ id: store.account.id }];
             }
             if (table === storytellerRun) {
+              const target = pickRow([store.run], bounds);
+              if (!target) {
+                return [];
+              }
+              store.writes += 1;
               Object.assign(store.run, fields);
               return [{ id: store.run.id }];
             }
             if (table === inferenceAttempt) {
+              const target = pickRow([store.attempt], bounds);
+              if (!target) {
+                return [];
+              }
+              store.writes += 1;
               Object.assign(store.attempt, fields);
               return [{ id: store.attempt.id }];
             }
             if (table === inferenceOperationWindow) {
-              const target = store.windows[store.windowUpdateIndex];
-              store.windowUpdateIndex += 1;
-              if (target) {
-                Object.assign(target, fields);
+              const target = pickRow(store.windows, bounds);
+              if (!target) {
+                return [];
               }
-              return [{ operationId: OPERATION_ID }];
+              store.writes += 1;
+              Object.assign(target, fields);
+              return [{ operationId: target.operationId }];
             }
             if (table === inferenceUsageAllocation) {
-              const target = store.allocations.find(
-                (row) => row.state === row.state,
-              );
-              if (target) {
-                Object.assign(target, fields);
+              const target = pickRow(store.allocations, bounds);
+              if (!target) {
+                return [];
               }
-              return [{ attemptId: ATTEMPT_ID }];
+              store.writes += 1;
+              Object.assign(target, fields);
+              return [{ attemptId: target.attemptId }];
             }
             throw new Error('unexpected_update');
-          },
-        }),
+          };
+          return {
+            returning: async () => applyUpdate(),
+            then(
+              onFulfilled: (value: unknown) => unknown,
+              onRejected?: (reason: unknown) => unknown,
+            ) {
+              applyUpdate();
+              return Promise.resolve(undefined).then(onFulfilled, onRejected);
+            },
+          };
+        },
       }),
     }),
   } as unknown as Transaction;
@@ -621,9 +849,9 @@ function fixtureDispatchArtifacts(): {
     wireBytes: 128,
     phase: 'tool',
     activityId: BASE_NATIVE.activityId,
-    namespaceId: BASE_NATIVE.namespaceId,
-    grantId: '11111111-2222-4333-8444-555555555501',
-    platformId: '22222222-3333-4444-8555-666666666601',
+    namespaceId: NAMESPACE_ID,
+    grantId: GRANT_ID,
+    platformId: PLATFORM_ID,
   };
   const dispatchHash = sha256CanonicalJson(persisted);
   return {
@@ -647,9 +875,68 @@ function fixtureDispatchReceipt(): DispatchReceipt {
   return fixtureDispatchArtifacts().permit;
 }
 
-function settlementStore(attemptOverrides: Record<string, unknown> = {}): SettlementStore {
+function buildWindowRow(
+  entry: UsageAllocationPlanEntryV1,
+  hold: bigint,
+): Record<string, unknown> {
+  const envelopeQuantity = parseCanonicalUnsignedDecimal(entry.limit);
+  return {
+    operationId: OPERATION_ID,
+    scope: entry.scope,
+    scopeKey: entry.scopeKey,
+    budgetId: entry.budgetId,
+    definitionRevision: entry.definitionRevision,
+    metric: entry.metric,
+    metricVersion: entry.metricVersion,
+    unit: entry.unit,
+    definition: { window: entry.window, limit: entry.limit },
+    definitionHash: sha256CanonicalJson({
+      window: entry.window,
+      limit: entry.limit,
+    }),
+    envelopeQuantity,
+    actualQuantity: 0n,
+    unallocatedQuantity: envelopeQuantity - hold,
+    pendingQuantity: hold,
+    releasedQuantity: 0n,
+    revision: 1,
+  };
+}
+
+function buildAllocationRow(
+  entry: UsageAllocationPlanEntryV1,
+  hold: bigint,
+  dispatchAt: Date,
+): Record<string, unknown> {
+  return {
+    attemptId: ATTEMPT_ID,
+    operationId: OPERATION_ID,
+    scope: entry.scope,
+    scopeKey: entry.scopeKey,
+    budgetId: entry.budgetId,
+    definitionRevision: entry.definitionRevision,
+    metric: entry.metric,
+    metricVersion: entry.metricVersion,
+    unit: entry.unit,
+    reservedQuantity: hold,
+    actualQuantity: null,
+    state: 'dispatched',
+    dispatchAt,
+  };
+}
+
+function settlementStore(
+  attemptOverrides: Record<string, unknown> = {},
+): SettlementStore {
   const { plan, planHash } = resolvePlanFixture();
   const { persisted, permit } = fixtureDispatchArtifacts();
+  const dispatchAt = new Date(DB_NOW_MS);
+  const windows = plan.entries.map((entry) =>
+    buildWindowRow(entry, attemptHoldQuantity(entry)),
+  );
+  const allocations = plan.entries.map((entry) =>
+    buildAllocationRow(entry, attemptHoldQuantity(entry), dispatchAt),
+  );
   return {
     writes: 0,
     lane: { id: 'primary', stopped: false },
@@ -657,65 +944,36 @@ function settlementStore(attemptOverrides: Record<string, unknown> = {}): Settle
     operation: defaultOperation(plan, planHash),
     account: {
       id: ACCOUNT_ID,
-      reservedMicrousd: 0n,
+      reservedMicrousd: 39_630n,
       settledMicrousd: 0n,
       stopped: false,
     },
     run: {
       id: RUN_ID,
       accountId: ACCOUNT_ID,
-      reservedMicrousd: 0n,
+      reservedMicrousd: 39_630n,
       settledMicrousd: 0n,
     },
     attempt: {
-      ...defaultAttempt(permit),
+      ...defaultAttempt(persisted, permit.dispatchHash),
       dispatchReceipt: persisted,
-      dispatchHash: permit.dispatchHash,
       ...attemptOverrides,
     },
-    windows: [
-      {
-        operationId: OPERATION_ID,
-        scope: 'platform',
-        scopeKey: 'platform',
-        budgetId: 'b1',
-        metric: 'microusd',
-        revision: 1,
-        envelopeQuantity: 10_000n,
-        actualQuantity: 0n,
-        unallocatedQuantity: 10_000n,
-        pendingQuantity: 0n,
-        releasedQuantity: 0n,
-      },
-      {
-        operationId: OPERATION_ID,
-        scope: 'account',
-        scopeKey: ACCOUNT_ID,
-        budgetId: 'b2',
-        metric: 'microusd',
-        revision: 1,
-        envelopeQuantity: 10_000n,
-        actualQuantity: 0n,
-        unallocatedQuantity: 10_000n,
-        pendingQuantity: 0n,
-        releasedQuantity: 0n,
-      },
-    ],
-    allocations: [
-      {
-        attemptId: ATTEMPT_ID,
-        scope: 'platform',
-        scopeKey: 'platform',
-        budgetId: 'b1',
-        metric: 'microusd',
-        state: 'dispatched',
-      },
-    ],
+    windows,
+    allocations,
     claims: [],
-    generationClaimSelectIndex: 0,
-    windowUpdateIndex: 0,
-    claimContext: { issuer: 'openai', externalGenerationId: 'fixture-generation-id' },
   };
+}
+
+function knownValidObservation() {
+  const facts = baseFacts();
+  const result = deliveryToolResult(facts);
+  const observation: ProviderObservation = {
+    kind: 'known-valid',
+    facts,
+    result,
+  };
+  return { facts, result, observation, evidence: buildEvidence(observation) };
 }
 
 function custodyStore(tx: Transaction): CustodyStore {
@@ -796,50 +1054,75 @@ test('overrun keeps full consumption, reports overrun, and clears pending', () =
   assert.equal(outcome.next.partition.actual.microusd, 900n);
 });
 
-test('known-valid delivery returns stored result and canonical hash', async () => {
+test('first charge from dispatched store delivers and debits projections', async () => {
   const store = settlementStore();
-  const facts = baseFacts();
-  const result = storedResult(facts);
-  const observation: ProviderObservation = {
-    kind: 'known-valid',
-    facts,
-    result,
-  };
-  const evidence = buildEvidence(observation);
+  const { observation, evidence, result } = knownValidObservation();
   const permit = fixtureDispatchReceipt();
-  const { persisted } = fixtureDispatchArtifacts();
-  const receiptBody = {
-    schemaVersion: 1 as const,
-    observationDigest: evidence.observationDigest,
-    transport: evidence.transport,
-    wireHash: evidence.wireHash,
-    observationKind: observation.kind,
-    dispatchHash: permit.dispatchHash,
-    factsDigest: factsPartialDigest(facts),
-    resultHash: sha256CanonicalJson(result),
-    failureCode: null,
-  };
-  store.attempt = {
-    ...store.attempt,
-    state: 'settled',
-    outcome: 'delivered',
-    dispatchHash: permit.dispatchHash,
-    dispatchReceipt: persisted,
-    result,
-    resultHash: sha256CanonicalJson(result),
-    receipt: receiptBody,
-    receiptHash: sha256CanonicalJson(receiptBody),
-  };
   const port = createSettlementPort(custodyStore(createSettlementTx(store)));
   const finished = await port.finishAttempt(permit, observation, evidence);
   assert.equal(finished.kind, 'ok');
   if (finished.kind !== 'ok') return;
   assert.equal(finished.value.outcome, 'delivered');
   if (finished.value.outcome !== 'delivered') return;
+  assert.equal(store.claims.length, 1);
+  assert.equal(store.operation.actualMicrousd, 2_400n);
+  assert.equal(store.operation.pendingMicrousd, 0n);
+  assert.equal(store.operation.unallocatedMicrousd, 37_230n);
+  assert.equal(store.operation.actualRequests, 1n);
+  assert.equal(store.account.reservedMicrousd, 37_230n);
+  assert.equal(store.account.settledMicrousd, 2_400n);
+  assert.equal(store.run.reservedMicrousd, 37_230n);
+  assert.equal(store.run.settledMicrousd, 2_400n);
+  for (const window of store.windows) {
+    if (window.metric === 'microusd') {
+      assert.equal(window.actualQuantity, 2_400n);
+      assert.equal(window.pendingQuantity, 0n);
+    }
+    if (window.metric === 'requests') {
+      assert.equal(window.actualQuantity, 1n);
+      assert.equal(window.pendingQuantity, 0n);
+    }
+    if (window.metric === 'input_tokens') {
+      assert.equal(window.actualQuantity, 10n);
+      assert.equal(window.pendingQuantity, 0n);
+    }
+    if (window.metric === 'generated_tokens') {
+      assert.equal(window.actualQuantity, 5n);
+      assert.equal(window.pendingQuantity, 0n);
+    }
+  }
+  for (const allocation of store.allocations) {
+    assert.equal(allocation.state, 'settled');
+    if (allocation.metric === 'microusd') {
+      assert.equal(allocation.actualQuantity, 2_400n);
+    }
+    if (allocation.metric === 'requests') {
+      assert.equal(allocation.actualQuantity, 1n);
+    }
+    if (allocation.metric === 'input_tokens') {
+      assert.equal(allocation.actualQuantity, 10n);
+    }
+    if (allocation.metric === 'generated_tokens') {
+      assert.equal(allocation.actualQuantity, 5n);
+    }
+  }
   assert.equal(
     sha256CanonicalJson(finished.value.result),
     sha256CanonicalJson(result),
   );
+});
+
+test('repeated finishAttempt on delivered attempt is write-neutral', async () => {
+  const store = settlementStore();
+  const { observation, evidence } = knownValidObservation();
+  const permit = fixtureDispatchReceipt();
+  const port = createSettlementPort(custodyStore(createSettlementTx(store)));
+  const first = await port.finishAttempt(permit, observation, evidence);
+  assert.equal(first.kind, 'ok');
+  const writesAfterFirst = store.writes;
+  const second = await port.finishAttempt(permit, observation, evidence);
+  assert.equal(second.kind, 'ok');
+  assert.equal(store.writes, writesAfterFirst);
 });
 
 test('known-invalid content with valid charge debits once in accounting', () => {
@@ -854,10 +1137,28 @@ test('known-invalid content with valid charge debits once in accounting', () => 
   assert.equal(outcome.consumption.microusd, 2_400n);
 });
 
-test('missing metering observation stays uncertain and retains outstanding exposure', async () => {
+test('known-invalid observation debits once without a delivery result', async () => {
   const store = settlementStore();
-  const pendingBefore = store.operation.pendingMicrousd as bigint;
-  const unallocatedBefore = store.operation.unallocatedMicrousd as bigint;
+  const facts = baseFacts();
+  const observation: ProviderObservation = {
+    kind: 'known-invalid',
+    facts,
+    code: 'invalid-content',
+  };
+  const evidence = buildEvidence(observation);
+  const port = createSettlementPort(custodyStore(createSettlementTx(store)));
+  const finished = await port.finishAttempt(fixtureDispatchReceipt(), observation, evidence);
+  assert.equal(finished.kind, 'ok');
+  if (finished.kind !== 'ok') return;
+  assert.equal(finished.value.outcome, 'failed-known-usage');
+  assert.equal(store.operation.actualMicrousd, 2_400n);
+  assert.equal(store.attempt.result, null);
+  assert.equal(store.account.settledMicrousd, 2_400n);
+  assert.equal(store.claims.length, 1);
+});
+
+test('missing metering stays uncertain with funding stopped', async () => {
+  const store = settlementStore();
   const observation: ProviderObservation = {
     kind: 'unknown',
     issuer: 'openai',
@@ -885,40 +1186,97 @@ test('missing metering observation stays uncertain and retains outstanding expos
   assert.equal(finished.kind, 'ok');
   if (finished.kind !== 'ok') return;
   assert.equal(finished.value.outcome, 'uncertain');
-  assert.equal(store.operation.pendingMicrousd, pendingBefore);
-  assert.equal(store.operation.unallocatedMicrousd, unallocatedBefore);
+  assert.equal(store.operation.pendingMicrousd, 19_815n);
+  assert.equal(store.account.reservedMicrousd, 39_630n);
   assert.equal(store.operation.state, 'uncertain');
   assert.equal(store.attempt.state, 'uncertain');
+  assert.equal(store.lane.stopped, true);
+  assert.equal(store.account.stopped, true);
 });
 
-test('unknown observation retains reserved exposure counters', async () => {
+test('overrun rejects delivery and stops funding', async () => {
   const store = settlementStore();
-  const reservedBefore = store.account.reservedMicrousd;
+  const facts = baseFacts({ chargedMicrousd: '20000' });
+  const result = deliveryToolResult({
+    ...facts,
+    inputTokens: 10,
+    generatedTokens: 5,
+    totalTokens: 15,
+  });
   const observation: ProviderObservation = {
-    kind: 'unknown',
-    issuer: 'openai',
-    externalGenerationId: null,
-    partial: {
-      issuer: null,
-      externalGenerationId: null,
-      reportedModel: null,
-      reportedProvider: null,
-      inputTokens: null,
-      generatedTokens: null,
-      totalTokens: null,
-      reasoningTokens: null,
-      cachedRead: null,
-      cachedWrite: null,
-      costLexeme: null,
-      chargedMicrousd: null,
-      calculatedMicrousd: null,
-    },
-    code: 'provider-unknown',
+    kind: 'known-valid',
+    facts,
+    result,
   };
   const evidence = buildEvidence(observation);
   const port = createSettlementPort(custodyStore(createSettlementTx(store)));
-  await port.finishAttempt(fixtureDispatchReceipt(), observation, evidence);
-  assert.equal(store.account.reservedMicrousd, reservedBefore);
+  const finished = await port.finishAttempt(fixtureDispatchReceipt(), observation, evidence);
+  assert.equal(finished.kind, 'ok');
+  if (finished.kind !== 'ok') return;
+  assert.equal(finished.value.outcome, 'failed-known-usage');
+  assert.equal(store.attempt.actualMicrousd, 20_000n);
+  assert.ok(store.lane.stopped || store.account.stopped);
+});
+
+test('duplicate failure finishAttempt is idempotent', async () => {
+  const store = settlementStore();
+  const facts = baseFacts();
+  const observation: ProviderObservation = {
+    kind: 'known-invalid',
+    facts,
+    code: 'invalid-content',
+  };
+  const evidence = buildEvidence(observation);
+  const port = createSettlementPort(custodyStore(createSettlementTx(store)));
+  const first = await port.finishAttempt(fixtureDispatchReceipt(), observation, evidence);
+  assert.equal(first.kind, 'ok');
+  if (first.kind !== 'ok') return;
+  const code = first.value.outcome === 'failed-known-usage' ? first.value.code : '';
+  const writesAfterFirst = store.writes;
+  const second = await port.finishAttempt(fixtureDispatchReceipt(), observation, evidence);
+  assert.equal(second.kind, 'ok');
+  if (second.kind !== 'ok') return;
+  assert.equal(
+    second.value.outcome === 'failed-known-usage' ? second.value.code : '',
+    code,
+  );
+  assert.equal(store.writes, writesAfterFirst);
+});
+
+test('crossed native identity refuses without writes', async () => {
+  const store = settlementStore();
+  const { observation, evidence } = knownValidObservation();
+  const permit: DispatchReceipt = {
+    ...fixtureDispatchReceipt(),
+    native: {
+      ...BASE_NATIVE,
+      namespaceId: OTHER_NAMESPACE_ID,
+    },
+  };
+  const port = createSettlementPort(custodyStore(createSettlementTx(store)));
+  const finished = await port.finishAttempt(permit, observation, evidence);
+  assert.equal(finished.kind, 'refused');
+  assert.equal(store.writes, 0);
+  assert.equal(store.operation.pendingMicrousd, 19_815n);
+});
+
+test('conflicting external generation claim stops funding', async () => {
+  const store = settlementStore();
+  store.claims.push({
+    issuerNamespace: 'openai',
+    externalGenerationId: Buffer.from('fixture-generation-id', 'utf8'),
+    legacyAttemptId: null,
+    attemptId: OTHER_ATTEMPT_ID,
+    correlationHash: 'e'.repeat(64),
+  });
+  const { observation, evidence } = knownValidObservation();
+  const port = createSettlementPort(custodyStore(createSettlementTx(store)));
+  const finished = await port.finishAttempt(fixtureDispatchReceipt(), observation, evidence);
+  assert.equal(finished.kind, 'ok');
+  if (finished.kind !== 'ok') return;
+  assert.equal(finished.value.outcome, 'uncertain');
+  assert.equal(store.claims[0]!.attemptId, OTHER_ATTEMPT_ID);
+  assert.ok(store.account.stopped);
 });
 
 test('overrun blocks delivery and reports full consumption', () => {
@@ -934,14 +1292,7 @@ test('overrun blocks delivery and reports full consumption', () => {
 
 test('lost acknowledgement returns the exact persisted receipt without writes', async () => {
   const store = settlementStore();
-  const facts = baseFacts();
-  const result = storedResult(facts);
-  const observation: ProviderObservation = {
-    kind: 'known-valid',
-    facts,
-    result,
-  };
-  const evidence = buildEvidence(observation);
+  const { facts, result, observation, evidence } = knownValidObservation();
   const permit = fixtureDispatchReceipt();
   const { persisted } = fixtureDispatchArtifacts();
   const receiptBody = {
@@ -955,6 +1306,13 @@ test('lost acknowledgement returns the exact persisted receipt without writes', 
     resultHash: sha256CanonicalJson(result),
     failureCode: null,
   };
+  store.claims.push({
+    issuerNamespace: 'openai',
+    externalGenerationId: Buffer.from('fixture-generation-id', 'utf8'),
+    legacyAttemptId: null,
+    attemptId: ATTEMPT_ID,
+    correlationHash: 'f'.repeat(64),
+  });
   store.attempt = {
     ...store.attempt,
     state: 'settled',
@@ -975,17 +1333,63 @@ test('lost acknowledgement returns the exact persisted receipt without writes', 
   assert.equal(store.writes, writesBefore);
 });
 
+test('known-valid delivery replay returns stored tool result', async () => {
+  const store = settlementStore();
+  const { facts, result, observation, evidence } = knownValidObservation();
+  const permit = fixtureDispatchReceipt();
+  const { persisted } = fixtureDispatchArtifacts();
+  const receiptBody = {
+    schemaVersion: 1 as const,
+    observationDigest: evidence.observationDigest,
+    transport: evidence.transport,
+    wireHash: evidence.wireHash,
+    observationKind: observation.kind,
+    dispatchHash: permit.dispatchHash,
+    factsDigest: factsPartialDigest(facts),
+    resultHash: sha256CanonicalJson(result),
+    failureCode: null,
+  };
+  store.claims.push({
+    issuerNamespace: 'openai',
+    externalGenerationId: Buffer.from('fixture-generation-id', 'utf8'),
+    legacyAttemptId: null,
+    attemptId: ATTEMPT_ID,
+    correlationHash: 'f'.repeat(64),
+  });
+  store.attempt = {
+    ...store.attempt,
+    state: 'settled',
+    outcome: 'delivered',
+    dispatchHash: permit.dispatchHash,
+    dispatchReceipt: persisted,
+    result,
+    resultHash: sha256CanonicalJson(result),
+    receipt: receiptBody,
+    receiptHash: sha256CanonicalJson(receiptBody),
+  };
+  const port = createSettlementPort(custodyStore(createSettlementTx(store)));
+  const finished = await port.finishAttempt(permit, observation, evidence);
+  assert.equal(finished.kind, 'ok');
+  if (finished.kind !== 'ok') return;
+  assert.equal(finished.value.outcome, 'delivered');
+  if (finished.value.outcome !== 'delivered') return;
+  assert.equal(
+    sha256CanonicalJson(finished.value.result),
+    sha256CanonicalJson(result),
+  );
+});
+
 test('conflicting settled receipt refuses and does not replace stored result', async () => {
   const store = settlementStore();
-  const facts = baseFacts();
-  const result = storedResult(facts);
-  const observation: ProviderObservation = {
-    kind: 'known-valid',
-    facts,
-    result,
-  };
-  const evidence = buildEvidence(observation);
+  const { facts, result, observation, evidence } = knownValidObservation();
   const permit = fixtureDispatchReceipt();
+  store.claims.push({
+    issuerNamespace: 'openai',
+    externalGenerationId: Buffer.from('fixture-generation-id', 'utf8'),
+    legacyAttemptId: null,
+    attemptId: ATTEMPT_ID,
+    correlationHash: 'f'.repeat(64),
+  });
   store.attempt = {
     ...store.attempt,
     state: 'settled',

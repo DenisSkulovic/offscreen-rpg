@@ -567,6 +567,66 @@ export async function establishGenerationClaimInTransaction(
   });
 }
 
+export async function verifyExclusiveClaimForSettledReplay(
+  tx: Transaction,
+  attemptId: string,
+  claimPair: Readonly<{
+    issuer: string;
+    externalGenerationId: string;
+  }> | null,
+): Promise<boolean> {
+  const [attemptClaim] = await tx
+    .select()
+    .from(inferenceGenerationClaim)
+    .where(eq(inferenceGenerationClaim.attemptId, attemptId))
+    .limit(1);
+
+  if (claimPair === null) {
+    return attemptClaim === undefined;
+  }
+
+  let idBuffer: Buffer;
+  try {
+    idBuffer = encodeOpaqueUtf8(claimPair.externalGenerationId);
+  } catch {
+    return false;
+  }
+
+  const [pairClaim] = await tx
+    .select()
+    .from(inferenceGenerationClaim)
+    .where(
+      and(
+        eq(inferenceGenerationClaim.issuerNamespace, claimPair.issuer),
+        eq(inferenceGenerationClaim.externalGenerationId, idBuffer),
+      ),
+    )
+    .limit(1);
+
+  if (pairClaim === undefined) {
+    return false;
+  }
+  if (
+    pairClaim.attemptId !== attemptId ||
+    pairClaim.legacyAttemptId !== null
+  ) {
+    return false;
+  }
+  if (attemptClaim === undefined) {
+    return false;
+  }
+  if (
+    attemptClaim.issuerNamespace !== pairClaim.issuerNamespace ||
+    !bufferEquals(
+      attemptClaim.externalGenerationId,
+      pairClaim.externalGenerationId,
+    )
+  ) {
+    return false;
+  }
+  return true;
+}
+
 export function createGenerationClaimsPort(store: CustodyStore): GenerationClaimsPort {
   const { runLocked } = store;
 

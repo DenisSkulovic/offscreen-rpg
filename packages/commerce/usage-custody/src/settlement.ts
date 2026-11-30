@@ -6,6 +6,11 @@ import {
   storytellerRun,
 } from '@offscreen/story-persistence/storyteller';
 import type { UsageAllocationPlanV1 } from '@offscreen/usage-policy/budget-policy';
+import {
+  validateAllocationCorrespondence,
+  type CorrespondenceAllocationRow,
+  type CorrespondenceWindowRow,
+} from './allocation-correspondence.js';
 import { computePlanHash } from './authority.js';
 import {
   settleKnownConsumption,
@@ -25,7 +30,6 @@ import type {
   Result,
   StoredResult,
   TrustedAuthority,
-  WireBinding,
 } from './contracts.js';
 import {
   assertJsonEncodable,
@@ -39,9 +43,20 @@ import {
 } from './encoding.js';
 import {
   establishGenerationClaimInTransaction,
+  verifyExclusiveClaimForSettledReplay,
   type ClaimObservationInput,
   type ClaimOwner,
 } from './generation-claims.js';
+import { dispatchPermitIdentityMatches } from './dispatch-identity.js';
+import {
+  decideSettledReplay,
+  factsDigestForObservation,
+  parseSettlementReceiptV1,
+  settledReplayIdentityMatches,
+  storedResultColumnsConsistent,
+  validateDeliveredResult,
+  validateKnownUsage,
+} from './observation-validation.js';
 import type { DispatchReceipt } from './permits.js';
 import {
   inferenceOperationWindow,
@@ -53,8 +68,6 @@ import type { CustodyStore } from './storage.js';
 
 const OBSERVATION_DIGEST_PATTERN = /^[a-f0-9]{64}$/;
 const WIRE_HASH_PATTERN = /^[a-f0-9]{64}$/;
-const DISPATCH_HASH_PATTERN = /^[a-f0-9]{64}$/;
-
 export type FinishAttemptOutcome =
   | Readonly<{ outcome: 'delivered'; result: StoredResult }>
   | Readonly<{
@@ -86,26 +99,6 @@ function freezeResult(result: StoredResult): StoredResult {
       result.content.map((item) => Object.freeze({ ...item })),
     ) as StoredResult['content'],
   });
-}
-
-function wireFromAttempt(
-  row: typeof inferenceAttempt.$inferSelect,
-): WireBinding {
-  return {
-    wireHash: row.wireHash,
-    wireBytes: row.wireBytes,
-    phase: row.phase,
-    routeHash: row.routeHash,
-  };
-}
-
-function wireExactMatch(left: WireBinding, right: WireBinding): boolean {
-  return (
-    left.wireHash === right.wireHash &&
-    left.wireBytes === right.wireBytes &&
-    left.phase === right.phase &&
-    left.routeHash === right.routeHash
-  );
 }
 
 function partitionFromOperation(
@@ -266,53 +259,6 @@ function consumptionFromKnownUsage(usage: KnownUsage): MetricVectorBigint {
   };
 }
 
-function isSafeNonNegativeInteger(value: number): boolean {
-  return (
-    Number.isInteger(value) &&
-    value >= 0 &&
-    value <= 9_007_199_254_740_991
-  );
-}
-
-function validateKnownUsage(usage: KnownUsage): boolean {
-  if (
-    !isSafeNonNegativeInteger(usage.inputTokens) ||
-    !isSafeNonNegativeInteger(usage.generatedTokens) ||
-    !isSafeNonNegativeInteger(usage.totalTokens)
-  ) {
-    return false;
-  }
-  if (
-    usage.inputTokens + usage.generatedTokens !== usage.totalTokens &&
-    usage.totalTokens <
-      usage.inputTokens + usage.generatedTokens
-  ) {
-    return false;
-  }
-  if (usage.reasoningTokens !== null && !isSafeNonNegativeInteger(usage.reasoningTokens)) {
-    return false;
-  }
-  if (usage.cachedRead !== null && !isSafeNonNegativeInteger(usage.cachedRead)) {
-    return false;
-  }
-  if (usage.cachedWrite !== null && !isSafeNonNegativeInteger(usage.cachedWrite)) {
-    return false;
-  }
-  try {
-    parseCanonicalUnsignedDecimal(usage.chargedMicrousd);
-  } catch {
-    return false;
-  }
-  if (usage.calculatedMicrousd !== null) {
-    try {
-      parseCanonicalUnsignedDecimal(usage.calculatedMicrousd);
-    } catch {
-      return false;
-    }
-  }
-  return typeof usage.costLexeme === 'string' && usage.costLexeme.length > 0;
-}
-
 function routeAnomaly(
   facts: KnownFacts,
   authority: TrustedAuthority,
@@ -322,20 +268,6 @@ function routeAnomaly(
     facts.reportedProvider !== authority.route.provider ||
     facts.issuer !== authority.route.issuer ||
     (facts.reasoningTokens !== null && facts.reasoningTokens > 0)
-  );
-}
-
-function usageMatches(left: KnownUsage, right: KnownUsage): boolean {
-  return (
-    left.inputTokens === right.inputTokens &&
-    left.generatedTokens === right.generatedTokens &&
-    left.totalTokens === right.totalTokens &&
-    left.reasoningTokens === right.reasoningTokens &&
-    left.cachedRead === right.cachedRead &&
-    left.cachedWrite === right.cachedWrite &&
-    left.costLexeme === right.costLexeme &&
-    left.chargedMicrousd === right.chargedMicrousd &&
-    left.calculatedMicrousd === right.calculatedMicrousd
   );
 }
 
@@ -364,95 +296,6 @@ function parseStoredResult(value: unknown): Result<StoredResult> {
     return refused('invalid-receipt');
   }
   return ok(row as unknown as StoredResult);
-}
-
-function validateDeliveredResult(
-  result: StoredResult,
-  attemptPhase: 'tool' | 'terminal',
-  facts: KnownFacts,
-): boolean {
-  if (result.phase !== attemptPhase) {
-    return false;
-  }
-  if (!validateKnownUsage(result.usage)) {
-    return false;
-  }
-  if (!usageMatches(result.usage, facts)) {
-    return false;
-  }
-  try {
-    assertJsonEncodable(result);
-    const bytes = canonicalJsonUtf8(result);
-    if (bytes.length === 0 || bytes.length > MAX_FACT_OR_RESULT_JSON_BYTES) {
-      return false;
-    }
-  } catch {
-    return false;
-  }
-  for (const item of result.content) {
-    if (item.type === 'text') {
-      if (typeof item.text !== 'string' || item.text.length > 32_768) {
-        return false;
-      }
-    } else if (item.type === 'tool-call') {
-      if (
-        item.toolName !== 'read_source' ||
-        typeof item.toolCallId !== 'string' ||
-        typeof item.input !== 'string' ||
-        item.input.length > 32_768
-      ) {
-        return false;
-      }
-    } else {
-      return false;
-    }
-  }
-  return true;
-}
-
-function dispatchReceiptMatches(
-  permitReceipt: DispatchReceipt,
-  attempt: typeof inferenceAttempt.$inferSelect,
-): boolean {
-  if (
-    attempt.dispatchHash === null ||
-    attempt.dispatchReceipt === null ||
-    attempt.dispatchAt === null
-  ) {
-    return false;
-  }
-  if (attempt.dispatchHash !== permitReceipt.dispatchHash) {
-    return false;
-  }
-  if (!DISPATCH_HASH_PATTERN.test(attempt.dispatchHash)) {
-    return false;
-  }
-  if (permitReceipt.attemptId !== attempt.id) {
-    return false;
-  }
-  if (permitReceipt.operationId !== attempt.operationId) {
-    return false;
-  }
-  if (permitReceipt.ordinal !== attempt.ordinal) {
-    return false;
-  }
-  if (
-    permitReceipt.dispatchAtMs !== attempt.dispatchAt.getTime()
-  ) {
-    return false;
-  }
-  const wire = wireFromAttempt(attempt);
-  if (!wireExactMatch(wire, permitReceipt.wire)) {
-    return false;
-  }
-  try {
-    if (sha256CanonicalJson(attempt.dispatchReceipt) !== attempt.dispatchHash) {
-      return false;
-    }
-  } catch {
-    return false;
-  }
-  return true;
 }
 
 type SettlementReceiptV1 = Readonly<{
@@ -715,38 +558,96 @@ async function finishAttemptLocked(
   if (!attempt) {
     return refused('invalid-binding');
   }
-  if (!dispatchReceiptMatches(permitReceipt, attempt)) {
+  if (!dispatchPermitIdentityMatches(permitReceipt, attempt, operation)) {
     return refused('receipt-conflict');
   }
 
   if (attempt.state === 'settled') {
-    const proposed = buildSettlementReceipt({
-      observationDigest: evidence.observationDigest,
-      transport: evidence.transport,
-      wireHash: evidence.wireHash,
-      observation,
-      dispatchHash: attempt.dispatchHash!,
-      resultHash:
-        observation.kind === 'known-valid'
-          ? sha256CanonicalJson(observation.result)
-          : null,
-      failureCode:
-        observation.kind === 'known-invalid'
-          ? boundedFailureCode(observation.code)
-          : observation.kind === 'unknown'
-            ? boundedFailureCode(observation.code)
-            : null,
-    });
-    const proposedHash = sha256CanonicalJson(proposed);
-    if (proposedHash === attempt.receiptHash) {
-      return terminalOutcomeFromSettledAttempt(attempt);
+    const storedReceipt = parseSettlementReceiptV1(attempt.receipt);
+    if (
+      storedReceipt === null ||
+      attempt.receiptHash === null ||
+      attempt.dispatchHash === null ||
+      (attempt.outcome !== 'delivered' &&
+        attempt.outcome !== 'failed-known-usage')
+    ) {
+      await stopLaneAndAccount(tx, operation.accountId, operation);
+      return refused('conflict');
     }
-    await stopLaneAndAccount(tx, operation.accountId, operation);
-    return refused('conflict');
+
+    const receiptResultHash = storedReceipt.resultHash;
+    const columnsOk = storedResultColumnsConsistent({
+      storedOutcome: attempt.outcome,
+      receiptResultHash,
+      attemptResultHash: attempt.resultHash,
+      attemptResult: attempt.result,
+    });
+    const identityMatches =
+      columnsOk &&
+      settledReplayIdentityMatches({
+        storedReceipt,
+        receiptHash: attempt.receiptHash,
+        storedReceiptBlob: attempt.receipt,
+        observationDigest: evidence.observationDigest,
+        evidenceTransport: evidence.transport,
+        evidenceWireHash: evidence.wireHash,
+        dispatchHash: attempt.dispatchHash,
+        factsDigest: factsDigestForObservation(observation),
+      });
+    const claimOk = await verifyExclusiveClaimForSettledReplay(
+      tx,
+      attempt.id,
+      claimIssuerAndId(observation),
+    );
+
+    if (!identityMatches || !claimOk) {
+      await stopLaneAndAccount(tx, operation.accountId, operation);
+      return refused('conflict');
+    }
+
+    const decision = decideSettledReplay({
+      identityMatches: true,
+      storedOutcome: attempt.outcome,
+      evidenceTransport: evidence.transport,
+    });
+    if (decision.action === 'invalid-receipt') {
+      return refused('invalid-receipt');
+    }
+    if (decision.action === 'conflict') {
+      await stopLaneAndAccount(tx, operation.accountId, operation);
+      return refused('conflict');
+    }
+    return terminalOutcomeFromSettledAttempt(attempt);
   }
 
   if (attempt.state !== 'dispatched' && attempt.state !== 'uncertain') {
     return refused('invalid-state');
+  }
+
+  const storedPlan = loadVerifiedPlan(operation);
+  if (storedPlan.kind !== 'ok') {
+    return storedPlan;
+  }
+  const settlementWindows = await tx
+    .select()
+    .from(inferenceOperationWindow)
+    .where(eq(inferenceOperationWindow.operationId, operation.id));
+  const settlementAllocations = await tx
+    .select()
+    .from(inferenceUsageAllocation)
+    .where(eq(inferenceUsageAllocation.attemptId, attempt.id))
+    .orderBy(asc(inferenceUsageAllocation.scope));
+  const settlementCorrespondence = validateAllocationCorrespondence({
+    mode: 'settlement',
+    plan: storedPlan.value,
+    operationId: operation.id,
+    attemptId: attempt.id,
+    attemptDispatchAt: attempt.dispatchAt,
+    windows: settlementWindows as CorrespondenceWindowRow[],
+    allocations: settlementAllocations as CorrespondenceAllocationRow[],
+  });
+  if (settlementCorrespondence.kind !== 'ok') {
+    return settlementCorrespondence;
   }
 
   const settledAt = new Date(dbNowMs);
@@ -1098,6 +999,31 @@ async function applyFinancialUpdates(
     throw new Error('plan_invalid');
   }
 
+  const windows = await tx
+    .select()
+    .from(inferenceOperationWindow)
+    .where(eq(inferenceOperationWindow.operationId, input.operation.id))
+    .for('update');
+
+  const allocations = await tx
+    .select()
+    .from(inferenceUsageAllocation)
+    .where(eq(inferenceUsageAllocation.attemptId, input.attempt.id))
+    .orderBy(asc(inferenceUsageAllocation.scope));
+
+  const financialCorrespondence = validateAllocationCorrespondence({
+    mode: 'settlement',
+    plan: planResult.value,
+    operationId: input.operation.id,
+    attemptId: input.attempt.id,
+    attemptDispatchAt: input.attempt.dispatchAt,
+    windows: windows as CorrespondenceWindowRow[],
+    allocations: allocations as CorrespondenceAllocationRow[],
+  });
+  if (financialCorrespondence.kind !== 'ok') {
+    throw new Error('allocation_correspondence');
+  }
+
   const partition = input.settlement.next.partition;
 
   const updatedOperation = await tx
@@ -1172,17 +1098,11 @@ async function applyFinancialUpdates(
     .returning({ id: storytellerRun.id });
   expectOneAffected(updatedRun.length);
 
-  const windows = await tx
-    .select()
-    .from(inferenceOperationWindow)
-    .where(eq(inferenceOperationWindow.operationId, input.operation.id))
-    .for('update');
-
   for (const windowRow of windows) {
     const metric = windowRow.metric;
     const consumed =
       metric === 'requests'
-        ? input.consumption.requests
+        ? 1n
         : metric === 'input_tokens'
           ? input.consumption.input_tokens
           : metric === 'generated_tokens'
@@ -1190,11 +1110,7 @@ async function applyFinancialUpdates(
             : metric === 'microusd'
               ? input.consumption.microusd
               : input.consumption.background_jobs;
-    const projected = settleWindowProjection(
-      windowFromRow(windowRow),
-      consumed,
-      metric === 'requests',
-    );
+    const projected = settleWindowProjection(windowFromRow(windowRow), consumed);
     const updatedWindow = await tx
       .update(inferenceOperationWindow)
       .set({
@@ -1215,12 +1131,6 @@ async function applyFinancialUpdates(
       .returning({ operationId: inferenceOperationWindow.operationId });
     expectOneAffected(updatedWindow.length);
   }
-
-  const allocations = await tx
-    .select()
-    .from(inferenceUsageAllocation)
-    .where(eq(inferenceUsageAllocation.attemptId, input.attempt.id))
-    .orderBy(asc(inferenceUsageAllocation.scope));
 
   for (const allocation of allocations) {
     const metric = allocation.metric;
