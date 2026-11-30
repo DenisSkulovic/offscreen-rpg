@@ -1,6 +1,6 @@
 # D6-E1-03 | assigned proof
 
-**Status:** NOT RUN. Selected gate(s): A2/A3. [Permanent qualification matrix](../../../../../packages/domain/story-execution/QUALIFICATION.md#2-gates-for-selected-component).
+**Status:** NOT RUN. Selected gate(s): A2/A3. [Permanent qualification matrix](../../../../../../packages/domain/story-execution/QUALIFICATION.md#2-gates-for-selected-component).
 
 Source declarations and compiled type proof; actual Kit generation assigned 04 and real DB catalog/negative constraints 15. No native migration here.
 
