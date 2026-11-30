@@ -1,20 +1,34 @@
-// IF-E1-16 T04: private disposable-qualification runner (OPERATOR-QUALIFICATION-CONSTRUCTION 4 and 5.2).
+// IF-E1-16 T04 / IF-E1-17 T05: private disposable-qualification runner (OPERATOR-QUALIFICATION-CONSTRUCTION 4 and 5.2/5.4).
 // Inert on import: no env read, no spawn, no connect. Real dependencies are resolved only inside main()
 // after the runner has admitted the exact source, custody directory and loopback/dev target.
-import { lstatSync } from 'node:fs';
+// Exit codes (main): 0 PASS (complete `all` scope with journal correspondence), 1 FAIL / NOT RUN, 2 REFUSED, 3 PARTIAL
+// (successful `sql` or `native` scoped run; never a qualification PASS).
+import { createHash, randomBytes } from 'node:crypto';
+import { lstatSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { isAbsolute, join } from 'node:path';
+import { basename, isAbsolute, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const SUITE_CEILING_MS = 1_800_000;
-export const SQL_GROUP_MS = 120_000;
-export const NATIVE_RUN_MS = 150_000;
 export const CLEANUP_RESERVE_MS = 60_000;
-export const SETUP_MAX_MS = 180_000;
+export const SETTLE_GRACE_MS = 10_000;
+export const SQL_SETUP_MS = 60_000;
+export const SQL_RUN_MS = 120_000;
+export const SQL_RELEASE_MS = 30_000;
+export const NATIVE_SETUP_MS = 90_000;
+export const NATIVE_RUN_MS = 150_000;
+export const NATIVE_CLOSE_MS = 60_000;
+export const SQL_GROUP_MS = SQL_RUN_MS; // compatibility alias
+export const SETUP_MAX_MS = NATIVE_SETUP_MS; // compatibility alias (largest setup bound)
+/** native-cancel consists of two distinct Runs (known, unknown): its bound is two Run bounds; grace is added by bounded(). */
+export const nativeGroupBoundMs = (id) => (id === 'native-cancel' ? 2 * NATIVE_RUN_MS : NATIVE_RUN_MS);
+/** Worst case of one SQL group: three phases plus a settle grace each. */
+export const SQL_GROUP_WORST_MS = SQL_SETUP_MS + SQL_RUN_MS + SQL_RELEASE_MS + 3 * SETTLE_GRACE_MS;
 export const COMMAND_TIMEOUT_MS = 60_000;
 export const COMMAND_MAX_BUFFER = 1024 * 1024;
 export const NATIVE_ADDRESS = '127.0.0.1:7233';
 export const AUTHORIZATION_ENV = 'OFFSCREEN_INFERENCE_QUALIFICATION';
+export const SCOPES = Object.freeze(['sql', 'native', 'all']);
 export const SQL_CASE_IDS = Object.freeze([
   'migrations-roles', 'historical-import', 'composite-budgets', 'reservation-dispatch',
   'settlement-claims', 'legacy-exclusion', 'sql-crash-deadline',
@@ -28,11 +42,13 @@ export const FAILURE_CODES = Object.freeze([
   'custody-symlink', 'custody-not-directory', 'custody-not-owned', 'custody-mode', 'custody-unverifiable',
   'native-endpoint-refused', 'dev-target-refused', 'case-set-mismatch', 'journal-unavailable',
   'ceiling-insufficient', 'group-timeout', 'case-failed', 'setup-failed', 'cleanup-ambiguous',
-  'receipt-missing', 'prior-group-unresolved',
+  'receipt-missing', 'prior-group-unresolved', 'aborted', 'journal-write-failed', 'journal-correspondence-failed',
 ]);
 
 const HEX40 = /^[0-9a-f]{40}$/;
+const HEX64 = /^[0-9a-f]{64}$/;
 const CODE_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const GENESIS = '0'.repeat(64);
 const AMBIENT = [
   /^(DATABASE|DB|PG|POSTGRES|POSTGRESQL)[_A-Z0-9]*$/,
   /^(OPENROUTER|OPENAI|ANTHROPIC|GOOGLE|GEMINI|MISTRAL|COHERE|GROQ|AI_GATEWAY)[_A-Z0-9]*$/,
@@ -44,18 +60,20 @@ const AMBIENT = [
 
 const fail = (code) => Object.assign(new Error(code), { code });
 const staticCode = (e, fallback = 'case-failed') => (typeof e?.code === 'string' && CODE_RE.test(e.code) ? e.code : fallback);
+const idsFor = (scope) => (scope === 'sql' ? [...SQL_CASE_IDS] : scope === 'native' ? [...NATIVE_GROUP_IDS] : [...SQL_CASE_IDS, ...NATIVE_GROUP_IDS]);
 
-/** Pure parser. Never echoes arguments; throws a static code. */
+/** Pure parser. Never echoes arguments; throws a static code. `--scope` is optional (default all); invalid/empty/repeated refuses. */
 export function parseQualificationArgs(argv, env) {
   if (!Array.isArray(argv) || env === null || typeof env !== 'object') throw fail('arguments-refused');
   const seen = new Map();
-  const names = new Set(['--live', '--source-sha', '--custody-dir']);
+  const names = new Set(['--live', '--source-sha', '--custody-dir', '--scope']);
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (typeof a !== 'string' || !names.has(a) || seen.has(a)) throw fail('arguments-refused');
     if (a === '--live') { seen.set(a, true); continue; }
     const v = argv[i + 1];
     if (typeof v !== 'string' || v.startsWith('--')) throw fail('arguments-refused');
+    if (a === '--scope' && !SCOPES.includes(v)) throw fail('arguments-refused');
     seen.set(a, v);
     i += 1;
   }
@@ -69,7 +87,72 @@ export function parseQualificationArgs(argv, env) {
   if (!HEX40.test(sourceSha)) throw fail('source-sha-invalid');
   const custodyDir = seen.get('--custody-dir');
   if (!isAbsolute(custodyDir) || custodyDir.includes('\0') || custodyDir === '/') throw fail('custody-dir-invalid');
-  return Object.freeze({ live: true, sourceSha, custodyDir });
+  return Object.freeze({ live: true, sourceSha, custodyDir, scope: seen.get('--scope') ?? 'all' });
+}
+
+/**
+ * Re-reads the journal file and checks it against the in-memory result: valid seq/prevHash chain, first record admitted with the
+ * exact source and scope, final record agreeing with the result (sourceSha, scope, unrun, owned), exactly one terminal group-result per
+ * launched group matching the result row, and every resource lifecycle resolved (intent -> acquired -> released, or explicit
+ * unresolved-intent / resource-unresolved reflected in owned[]). Returns {ok, reasons[]}; never PASS-capable on any mismatch.
+ */
+export function verifyJournalCorrespondence(result, journalPath) {
+  const reasons = [];
+  const bad = (r) => { if (!reasons.includes(r)) reasons.push(r); };
+  let text;
+  try { text = readFileSync(journalPath, 'utf8'); } catch { return { ok: false, reasons: ['journal-unreadable'] }; }
+  if (text === '' || !text.endsWith('\n')) return { ok: false, reasons: ['journal-truncated'] };
+  const lines = text.slice(0, -1).split('\n');
+  const recs = [];
+  let prev = GENESIS;
+  for (let i = 0; i < lines.length; i += 1) {
+    let r;
+    try { r = JSON.parse(lines[i]); } catch { return { ok: false, reasons: ['journal-invalid-line'] }; }
+    if (r?.seq !== i || r.prevHash !== prev) return { ok: false, reasons: ['journal-chain-broken'] };
+    prev = createHash('sha256').update(lines[i]).digest('hex');
+    recs.push(r);
+  }
+  const first = recs[0]; const last = recs[recs.length - 1];
+  if (first?.event !== 'admitted') bad('first-not-admitted');
+  if (first?.sourceSha !== result?.sourceSha) bad('source-sha-mismatch');
+  if (first?.scope !== result?.scope) bad('scope-mismatch');
+  if (last?.event !== 'final' || recs.filter((r) => r.event === 'final').length !== 1) bad('final-missing');
+  else {
+    if (last.sourceSha !== result.sourceSha) bad('final-source-sha-mismatch');
+    if (last.scope !== result.scope) bad('final-scope-mismatch');
+    if (JSON.stringify(last.unrun) !== JSON.stringify(result.unrun)) bad('final-unrun-mismatch');
+    const ids = (a) => JSON.stringify((Array.isArray(a) ? a : []).map((o) => o?.resourceId).sort());
+    if (ids(last.owned) !== ids(result.owned)) bad('final-owned-mismatch');
+  }
+  const started = recs.filter((r) => r.event === 'group-start').map((r) => r.id);
+  const terminal = recs.filter((r) => r.event === 'group-result');
+  for (const id of started) if (terminal.filter((r) => r.id === id).length !== 1) bad('group-result-missing');
+  for (const r of terminal) if (!started.includes(r.id)) bad('group-result-unlaunched');
+  for (const row of result?.cases ?? []) {
+    const t = terminal.find((r) => r.id === row.id);
+    if (row.status === 'NOT RUN') { if (t || started.includes(row.id)) bad('unrun-group-launched'); continue; }
+    if (!t || t.status !== row.status || (t.code ?? null) !== (row.code ?? null)) bad('group-result-mismatch');
+  }
+  const life = new Map(); // resourceId -> state
+  const step = (id, from, to) => { const cur = life.get(id) ?? 'none'; if (!from.includes(cur)) bad('resource-lifecycle-invalid'); life.set(id, to); };
+  for (const r of recs) {
+    const id = r.resourceId;
+    switch (r.event) {
+      case 'resource-intent': step(id, ['none', 'released', 'unresolved-intent', 'unresolved'], 'intent'); break;
+      case 'resource-acquired': step(id, ['none', 'intent'], 'acquired'); break;
+      case 'late-acquired': step(id, ['none', 'intent', 'acquired', 'unresolved-intent'], 'late-acquired'); break;
+      case 'resource-released': step(id, ['acquired', 'late-acquired'], 'released'); break;
+      case 'resource-unresolved': step(id, ['acquired', 'late-acquired', 'intent'], 'unresolved'); break;
+      case 'unresolved-intent': step(id, ['intent'], 'unresolved-intent'); break;
+      default: break;
+    }
+  }
+  const owned = new Set((result?.owned ?? []).map((o) => o?.resourceId));
+  for (const [id, state] of life) {
+    if (state === 'released') continue;
+    if (state === 'unresolved' || state === 'unresolved-intent') { if (!owned.has(id)) bad('unresolved-not-in-owned'); } else bad('resource-unreleased');
+  }
+  return { ok: reasons.length === 0, reasons };
 }
 
 const REQUIRED = [
@@ -77,10 +160,18 @@ const REQUIRED = [
   ['clock', 'now'], ['timer', 'set'], ['timer', 'clear'], ['fixtures', 'acquireSql'], ['fixtures', 'acquireNative'],
 ];
 
-/** deps are validated at construction; nothing is invoked until run() after admission. */
+/**
+ * deps are validated at construction; nothing is invoked until run() after admission.
+ * Fixture contract (T05): acquireSql/acquireNative(admission, {signal, deadlineMs, journal}); the returned fixture's
+ * run(fx, {signal, deadlineMs}), release({signal, deadlineMs}) / close({signal, deadlineMs}); optional fx.attach({signal, deadlineMs})
+ * is called before each run so ctx.checkpoint() observes the abort. `journal.append(rec)` records resource lifecycle events
+ * (resource-intent BEFORE acquisition, resource-acquired with ownerReceiptId, resource-released|resource-unresolved);
+ * `journal.child(name)` derives a sub-resource id.
+ */
 export function createQualificationRunner(deps) {
   for (const [group, name] of REQUIRED) if (typeof deps?.[group]?.[name] !== 'function') throw fail('adapter-missing');
   for (const name of ['openJournal', 'createSqlCases', 'createNativeCases']) if (typeof deps[name] !== 'function') throw fail('adapter-missing');
+  const verifyCorrespondence = deps.verifyCorrespondence ?? verifyJournalCorrespondence;
 
   async function admit(sourceSha, custodyDir) {
     try {
@@ -103,18 +194,11 @@ export function createQualificationRunner(deps) {
     return null;
   }
 
-  const bounded = (fn, ms) => new Promise((resolve, reject) => {
-    let done = false;
-    const handle = deps.timer.set(() => { if (!done) { done = true; reject(fail('group-timeout')); } }, ms);
-    Promise.resolve().then(fn).then(
-      (v) => { if (!done) { done = true; deps.timer.clear(handle); resolve(v); } },
-      (e) => { if (!done) { done = true; deps.timer.clear(handle); reject(e); } },
-    );
-  });
-
   async function run(input) {
-    const result = { verdict: 'NOT RUN', code: null, cases: [], unrun: [], owned: [] };
-    const all = [...SQL_CASE_IDS, ...NATIVE_GROUP_IDS];
+    const scope = input?.scope ?? 'all';
+    const scopeOk = SCOPES.includes(scope);
+    const all = idsFor(scopeOk ? scope : 'all');
+    const result = { verdict: 'NOT RUN', code: null, sourceSha: HEX40.test(input?.sourceSha ?? '') ? input.sourceSha : null, scope: scopeOk ? scope : null, cases: [], unrun: [], owned: [], custody: [], journal: null };
     const mark = (id, status, code) => {
       const row = result.cases.find((c) => c.id === id);
       if (row) { row.status = status; if (code) row.code = code; else delete row.code; }
@@ -122,108 +206,235 @@ export function createQualificationRunner(deps) {
     for (const id of all) result.cases.push({ id, status: 'NOT RUN' });
     const refuse = (code) => { result.verdict = 'REFUSED'; result.code = code; result.unrun = [...all]; return result; };
 
-    if (!HEX40.test(input?.sourceSha ?? '') || input?.live !== true || typeof input.custodyDir !== 'string' || !isAbsolute(input.custodyDir)) {
+    if (!scopeOk || !HEX40.test(input?.sourceSha ?? '') || input?.live !== true || typeof input.custodyDir !== 'string' || !isAbsolute(input.custodyDir)) {
       return refuse('arguments-refused');
     }
     const refusal = await admit(input.sourceSha, input.custodyDir);
     if (refusal) return refuse(refusal);
 
-    let sqlCases; let nativeCases;
+    const wantSql = scope !== 'native'; const wantNative = scope !== 'sql';
+    let sqlCases = []; let nativeCases = [];
     try {
-      sqlCases = await deps.createSqlCases();
-      nativeCases = await deps.createNativeCases();
+      if (wantSql) sqlCases = await deps.createSqlCases();
+      if (wantNative) nativeCases = await deps.createNativeCases();
     } catch { return refuse('adapter-missing'); }
     const ids = (cs) => (Array.isArray(cs) ? cs.map((c) => c?.id) : null);
     const callable = (cs) => Array.isArray(cs) && cs.every((c) => typeof c?.run === 'function');
-    if (JSON.stringify(ids(sqlCases)) !== JSON.stringify(SQL_CASE_IDS) || JSON.stringify(ids(nativeCases)) !== JSON.stringify(NATIVE_GROUP_IDS)
-      || !callable(sqlCases) || !callable(nativeCases)) return refuse('case-set-mismatch');
+    if ((wantSql && (JSON.stringify(ids(sqlCases)) !== JSON.stringify(SQL_CASE_IDS) || !callable(sqlCases)))
+      || (wantNative && (JSON.stringify(ids(nativeCases)) !== JSON.stringify(NATIVE_GROUP_IDS) || !callable(nativeCases)))) return refuse('case-set-mismatch');
 
-    const admission = Object.freeze({ ok: true, live: true, sourceSha: input.sourceSha, custodyDir: input.custodyDir, address: NATIVE_ADDRESS });
+    const admission = Object.freeze({ ok: true, live: true, sourceSha: input.sourceSha, custodyDir: input.custodyDir, address: NATIVE_ADDRESS, scope });
     let journal;
-    try { journal = await deps.openJournal({ custodyDir: input.custodyDir, sourceSha: input.sourceSha }); } catch { return refuse('journal-unavailable'); }
-    const note = (event, fields = {}) => { try { journal.append({ event, ...fields }); } catch { /* receipt check below */ } };
-    note('admitted', { sourceSha: input.sourceSha });
+    try { journal = await deps.openJournal({ custodyDir: input.custodyDir, sourceSha: input.sourceSha, scope }); } catch { return refuse('journal-unavailable'); }
+
+    // ---- journal: an append failure is fatal for the run (stop launching, clean up, FAIL) ----
+    let journalFailed = false;
+    const emit = (event, fields = {}) => {
+      if (journalFailed) throw fail('journal-write-failed');
+      try { journal.append({ event, ...fields }); } catch { journalFailed = true; throw fail('journal-write-failed'); }
+    };
+    const note = (event, fields) => { try { emit(event, fields); return true; } catch { return false; } };
+
+    // ---- resource custody table (every row's lifecycle is journaled) ----
+    const custody = new Map();
+    const row = (id, kind, group) => { let r = custody.get(id); if (!r) { r = { resourceId: id, kind, group, state: 'none', ownerReceiptId: null }; custody.set(id, r); } return r; };
+    let disposalFailed = false;
+    const facade = (rid, kind, group) => Object.freeze({
+      append(rec) {
+        const id = typeof rec?.resourceId === 'string' ? rec.resourceId : rid;
+        const r = row(id, rec?.kind ?? kind, group);
+        if (rec?.event === 'resource-intent') r.state = 'intent';
+        else if (rec?.event === 'resource-acquired') { r.state = 'acquired'; r.ownerReceiptId = rec.ownerReceiptId ?? null; }
+        else if (rec?.event === 'resource-released') r.state = 'released';
+        else if (rec?.event === 'resource-unresolved') r.state = 'unresolved';
+        else if (rec?.event === 'resource-disposed' && rec.ok === false) disposalFailed = true;
+        const { event, ...rest } = rec;
+        emit(event, { ...rest, resourceId: id, group });
+      },
+      child: (name) => facade(`${rid}/${name}`, name, group),
+    });
+    const under = (rid) => [...custody.values()].filter((r) => r.resourceId === rid || r.resourceId.startsWith(`${rid}/`));
+    /** After a failed/aborted acquisition: unacknowledged intents become unresolved-intent (never destroyed); acknowledged but unresolved become resource-unresolved. */
+    const settleUnresolved = (rid) => {
+      for (const r of under(rid)) {
+        if (r.state === 'intent') { r.state = 'unresolved-intent'; note('unresolved-intent', { resourceId: r.resourceId, group: r.group }); }
+        else if (r.state === 'acquired' || r.state === 'late-acquired') { r.state = 'unresolved'; note('resource-unresolved', { resourceId: r.resourceId, group: r.group, via: 'runner' }); }
+      }
+    };
+    /** After the owner-receipt release/close attempt for a group: ok -> acquired/late rows released; otherwise unresolved. */
+    const finishRows = (rid, ok, via) => {
+      if (!ok) { settleUnresolved(rid); return; }
+      for (const r of under(rid)) {
+        if (r.state === 'acquired' || r.state === 'late-acquired') { r.state = 'released'; note('resource-released', { resourceId: r.resourceId, group: r.group, via }); }
+        else if (r.state === 'intent') { r.state = 'unresolved-intent'; note('unresolved-intent', { resourceId: r.resourceId, group: r.group }); }
+      }
+    };
 
     const start = deps.clock.now();
     const remaining = () => SUITE_CEILING_MS - (deps.clock.now() - start) - CLEANUP_RESERVE_MS;
-    let stopped = null; // static code that halts launching groups
-    let ambiguous = false;
+    let halt = null; // static code that stops launching any further group
+    let sqlStopped = false; let nativeStopped = false;
+    let ambiguous = false; let unsettled = false;
+    const latePending = [];
 
-    const releaseBounded = async (fn) => {
-      try { await bounded(fn, CLEANUP_RESERVE_MS); return true; } catch { return false; }
+    /**
+     * Cooperative bound: fn receives {signal, deadlineMs}. At the deadline the signal is aborted, then a settle grace
+     * (SETTLE_GRACE_MS) waits for the underlying promise. Rejects group-timeout {settled: boolean}. A value that arrives after
+     * the deadline is handed to onLate (late-acquisition cleanup); after the grace it is handled detached and tracked.
+     */
+    const bounded = (fn, ms, onLate) => new Promise((resolve, reject) => {
+      const ac = new AbortController();
+      const ctl = Object.freeze({ signal: ac.signal, deadlineMs: deps.clock.now() + ms });
+      let state = 'running';
+      const timers = [];
+      const clearAll = () => { for (const h of timers) deps.timer.clear(h); };
+      const timeoutErr = (settled) => Object.assign(fail('group-timeout'), { settled });
+      const late = (v) => (typeof onLate === 'function' ? Promise.resolve().then(() => onLate(v)).catch(() => {}) : Promise.resolve());
+      let p;
+      try { p = Promise.resolve(fn(ctl)); } catch (e) { p = Promise.reject(e); }
+      timers.push(deps.timer.set(() => {
+        if (state !== 'running') return;
+        state = 'aborting';
+        ac.abort(fail('aborted'));
+        timers.push(deps.timer.set(() => { if (state === 'aborting') { state = 'unsettled'; reject(timeoutErr(false)); } }, SETTLE_GRACE_MS));
+      }, ms));
+      p.then((v) => {
+        if (state === 'running') { state = 'done'; clearAll(); resolve(v); }
+        else if (state === 'aborting') { state = 'settled-late'; clearAll(); late(v).then(() => reject(timeoutErr(true))); }
+        else if (state === 'unsettled') latePending.push(late(v));
+      }, (e) => {
+        if (state === 'running') { state = 'done'; clearAll(); reject(e); }
+        else if (state === 'aborting') { state = 'settled-late'; clearAll(); reject(timeoutErr(true)); }
+      });
+    });
+    const isUnsettled = (e) => e?.code === 'group-timeout' && e.settled === false;
+
+    // Late acquisition is never claimed as cleanup from a detached callback: it is journaled late-acquired and cleaned only through
+    // the fixture's owner-receipt release/close (bounded), with the true result recorded.
+    const lateCleanup = (rid, kind, group, releaseMs, method) => async (value) => {
+      const r = row(rid, kind, group); r.state = 'late-acquired'; r.ownerReceiptId = value?.ownerReceiptId ?? r.ownerReceiptId;
+      note('late-acquired', { resourceId: rid, group, ownerReceiptId: r.ownerReceiptId });
+      let ok = false;
+      if (typeof value?.[method] === 'function') {
+        try { ok = (await bounded((ctl) => value[method](ctl), releaseMs)) !== false; } catch { ok = false; }
+      }
+      finishRows(rid, ok, 'late-acquired-cleanup');
+      if (!ok) ambiguous = true;
     };
 
+    note('admitted', { sourceSha: input.sourceSha, scope });
+    const deferred = []; // native group results are journaled after close so a cleanup failure cannot contradict them
+
+    // ---------------------------------------------------------------- SQL groups
     for (const c of sqlCases) {
-      if (stopped) break;
-      const need = SQL_GROUP_MS;
-      const setup = Math.min(remaining() - need, SETUP_MAX_MS);
-      if (setup <= 0) { stopped = 'ceiling-insufficient'; break; }
+      if (halt || sqlStopped || journalFailed) break;
+      if (remaining() < SQL_GROUP_WORST_MS) { halt = 'ceiling-insufficient'; break; }
+      const rid = `sql/${c.id}`;
       note('group-start', { id: c.id });
-      let fx;
-      try { fx = await bounded(() => deps.fixtures.acquireSql(admission), setup); } catch (e) {
-        mark(c.id, 'FAIL', e?.code === 'group-timeout' ? 'group-timeout' : 'setup-failed');
-        result.owned.push({ kind: 'sql-fixture', group: c.id, state: 'acquire-unresolved' });
-        note('group-result', { id: c.id, status: 'FAIL', code: 'setup-failed' });
-        ambiguous = true; stopped = 'prior-group-unresolved';
-        break;
-      }
-      let status = 'PASS'; let code = null;
+      let fx = null; let status = 'PASS'; let code = null;
       try {
-        await bounded(() => c.run(fx), Math.min(SQL_GROUP_MS, Math.max(remaining(), 1)));
-      } catch (e) { status = 'FAIL'; code = staticCode(e); }
-      const released = typeof fx?.release === 'function' && await releaseBounded(async () => { if ((await fx.release()) !== true) throw fail('cleanup-ambiguous'); });
-      if (!released) {
-        status = 'FAIL'; code = 'cleanup-ambiguous'; ambiguous = true; stopped = 'prior-group-unresolved';
-        result.owned.push({ kind: 'sql-fixture', group: c.id, state: 'release-unresolved' });
+        fx = await bounded((ctl) => deps.fixtures.acquireSql(admission, { ...ctl, journal: facade(rid, 'sql-fixture', c.id) }), SQL_SETUP_MS, lateCleanup(rid, 'sql-fixture', c.id, SQL_RELEASE_MS, 'release'));
+      } catch (e) {
+        status = 'FAIL'; code = e?.code === 'group-timeout' ? 'group-timeout' : 'setup-failed';
+        if (isUnsettled(e)) { unsettled = true; ambiguous = true; }
+        settleUnresolved(rid);
+        if (under(rid).some((r) => r.state === 'unresolved' || r.state === 'unresolved-intent')) ambiguous = true;
+        sqlStopped = true; halt = ambiguous || unsettled ? 'prior-group-unresolved' : 'setup-failed';
+      }
+      if (fx) {
+        try {
+          await bounded((ctl) => { fx.attach?.(ctl); return c.run(fx, ctl); }, SQL_RUN_MS);
+        } catch (e) { status = 'FAIL'; code = staticCode(e); if (isUnsettled(e)) unsettled = true; }
+        let released = false;
+        if (typeof fx.release === 'function') {
+          try { released = (await bounded((ctl) => fx.release(ctl), SQL_RELEASE_MS)) === true; } catch (e) { released = false; if (isUnsettled(e)) unsettled = true; }
+        }
+        finishRows(rid, released, 'owner-receipt-release');
+        if (!released) { status = 'FAIL'; code = 'cleanup-ambiguous'; ambiguous = true; }
+        if (status === 'FAIL') sqlStopped = true;
+        if (unsettled || ambiguous) halt = 'prior-group-unresolved';
       }
       mark(c.id, status, code);
       note('group-result', { id: c.id, status, code });
     }
 
-    if (!stopped) {
-      const setup = Math.min(remaining() - NATIVE_RUN_MS, SETUP_MAX_MS);
-      if (setup <= 0) stopped = 'ceiling-insufficient';
+    // ---------------------------------------------------------------- native groups (own composed fixture)
+    if (wantNative && !halt && !journalFailed) {
+      const rid = 'native';
+      if (remaining() < NATIVE_SETUP_MS + SETTLE_GRACE_MS + NATIVE_RUN_MS + SETTLE_GRACE_MS) halt = 'ceiling-insufficient';
       else {
         let fx = null;
-        try { fx = await bounded(() => deps.fixtures.acquireNative(admission), setup); } catch {
-          for (const c of nativeCases) mark(c.id, 'FAIL', 'setup-failed');
-          result.owned.push({ kind: 'native-fixture', state: 'acquire-unresolved' });
-          ambiguous = true; stopped = 'prior-group-unresolved';
-          note('group-result', { id: 'native', status: 'FAIL', code: 'setup-failed' });
+        try {
+          fx = await bounded((ctl) => deps.fixtures.acquireNative(admission, { ...ctl, journal: facade(rid, 'native-fixture', 'native') }), NATIVE_SETUP_MS, lateCleanup(rid, 'native-fixture', 'native', NATIVE_CLOSE_MS, 'close'));
+        } catch (e) {
+          if (isUnsettled(e)) { unsettled = true; ambiguous = true; }
+          settleUnresolved(rid);
+          if (under(rid).some((r) => r.state === 'unresolved' || r.state === 'unresolved-intent')) ambiguous = true;
+          for (const c of nativeCases) { note('group-start', { id: c.id }); mark(c.id, 'FAIL', 'setup-failed'); note('group-result', { id: c.id, status: 'FAIL', code: 'setup-failed' }); }
+          halt = ambiguous ? 'prior-group-unresolved' : 'setup-failed';
         }
         if (fx) {
           for (const c of nativeCases) {
-            if (remaining() < NATIVE_RUN_MS) { stopped = 'ceiling-insufficient'; break; }
+            if (halt || nativeStopped || journalFailed) break;
+            const bound = nativeGroupBoundMs(c.id);
+            if (remaining() < bound + SETTLE_GRACE_MS) { halt = 'ceiling-insufficient'; break; }
             note('group-start', { id: c.id });
             let status = 'PASS'; let code = null;
-            try { await bounded(() => c.run(fx), NATIVE_RUN_MS); } catch (e) { status = 'FAIL'; code = staticCode(e); }
+            try { await bounded((ctl) => { fx.attach?.(ctl); return c.run(fx, ctl); }, bound); } catch (e) {
+              status = 'FAIL'; code = staticCode(e);
+              if (isUnsettled(e)) { unsettled = true; halt = 'prior-group-unresolved'; }
+            }
+            // A failed group may leave unresolved exposure on the shared fixture: never reuse it.
+            if (status === 'FAIL') nativeStopped = true;
             mark(c.id, status, code);
-            note('group-result', { id: c.id, status, code });
+            deferred.push({ id: c.id });
           }
-          const closed = typeof fx.close === 'function' && await releaseBounded(() => fx.close());
+          let closed = false;
+          if (typeof fx.close === 'function') {
+            try { await bounded((ctl) => fx.close(ctl), NATIVE_CLOSE_MS); closed = true; } catch (e) { if (isUnsettled(e)) unsettled = true; }
+          }
+          finishRows(rid, closed, 'native-close');
+          if (typeof fx.nativeCustody === 'function') { try { const nc = fx.nativeCustody(); if (nc) note('native-custody', { file: nc.file ?? null, finalHash: nc.finalHash ?? null }); } catch { /* custody file facts are best effort */ } }
           if (!closed) {
             ambiguous = true;
-            result.owned.push({ kind: 'native-fixture', state: 'close-unresolved' });
-            for (const c of nativeCases) if (result.cases.find((r) => r.id === c.id).status === 'PASS') mark(c.id, 'FAIL', 'cleanup-ambiguous');
+            for (const d of deferred) if (result.cases.find((r) => r.id === d.id).status === 'PASS') mark(d.id, 'FAIL', 'cleanup-ambiguous');
           }
+          for (const d of deferred) { const r = result.cases.find((x) => x.id === d.id); note('group-result', { id: d.id, status: r.status, code: r.code ?? null }); }
+          if (unsettled) halt = 'prior-group-unresolved';
         }
       }
     }
 
+    // ---------------------------------------------------------------- settle late work, resolve leftovers, finalize
+    if (latePending.length > 0) {
+      try { await bounded(() => Promise.allSettled(latePending), SETTLE_GRACE_MS); } catch { unsettled = true; ambiguous = true; }
+    }
+    for (const r of custody.values()) if (r.state === 'intent' || r.state === 'acquired' || r.state === 'late-acquired') settleUnresolved(r.resourceId);
+    for (const r of custody.values()) {
+      if (r.state === 'unresolved' || r.state === 'unresolved-intent') { ambiguous = true; result.owned.push({ resourceId: r.resourceId, kind: r.kind, group: r.group, state: r.state, ownerReceiptId: r.ownerReceiptId }); }
+    }
+    if (disposalFailed) ambiguous = true;
+    result.custody = [...custody.values()].filter((r) => r.state !== 'none').map((r) => ({ ...r }));
     result.unrun = result.cases.filter((c) => c.status === 'NOT RUN').map((c) => c.id);
-    if (ambiguous) result.code = 'cleanup-ambiguous';
-    else if (result.unrun.length > 0) result.code = stopped ?? 'ceiling-insufficient';
-    const allPass = result.cases.every((c) => c.status === 'PASS');
-    note('final', { unrun: result.unrun.length, owned: result.owned.length, ambiguous });
+    const counts = { pass: result.cases.filter((c) => c.status === 'PASS').length, fail: result.cases.filter((c) => c.status === 'FAIL').length, notRun: result.unrun.length };
+    note('final', { sourceSha: input.sourceSha, scope, unrun: result.unrun, owned: result.owned, counts, ambiguous });
     let receipt = null;
     try { receipt = await journal.close(); } catch { receipt = null; }
-    const receiptOk = receipt !== null && typeof receipt === 'object' && receipt.ok === true && Number.isInteger(receipt.records) && receipt.records > 0;
-    if (allPass && !ambiguous && receiptOk) result.verdict = 'PASS';
+    const receiptOk = !journalFailed && receipt !== null && typeof receipt === 'object' && receipt.ok === true && Number.isInteger(receipt.records) && receipt.records > 0 && HEX64.test(String(receipt.lastHash ?? ''));
+    result.journal = { path: typeof journal.path === 'string' ? journal.path : null, records: receipt?.records ?? null, lastHash: receipt?.lastHash ?? null };
+
+    const anyFail = result.cases.some((c) => c.status === 'FAIL');
+    if (journalFailed) { result.verdict = 'FAIL'; result.code = 'journal-write-failed'; }
+    else if (ambiguous) { result.verdict = 'FAIL'; result.code = 'cleanup-ambiguous'; }
+    else if (anyFail) { result.verdict = 'FAIL'; result.code = halt ?? null; }
+    else if (result.unrun.length > 0) { result.verdict = 'NOT RUN'; result.code = halt ?? 'ceiling-insufficient'; }
+    else if (!receiptOk) { result.verdict = 'FAIL'; result.code = 'receipt-missing'; }
     else {
-      result.verdict = result.cases.some((c) => c.status === 'FAIL') || ambiguous ? 'FAIL' : 'NOT RUN';
-      if (allPass && !ambiguous && !receiptOk) { result.verdict = 'FAIL'; result.code = 'receipt-missing'; }
+      let ok = false;
+      try { ok = typeof result.journal.path === 'string' && (await verifyCorrespondence(result, result.journal.path))?.ok === true; } catch { ok = false; }
+      if (!ok) { result.verdict = 'FAIL'; result.code = 'journal-correspondence-failed'; }
+      else result.verdict = scope === 'all' ? 'PASS' : 'PARTIAL';
     }
-    if (result.unrun.length > 0 && result.verdict === 'PASS') result.verdict = 'NOT RUN';
     return result;
   }
 
@@ -245,20 +456,29 @@ export function createCommandAdapter(spawn = spawnSync) {
   };
 }
 
-function liveDeps(args, env) {
-  const cmd = createCommandAdapter();
+/**
+ * Live dependency composition. `seams` (tests only; default none) substitutes the command adapter and the module resolvers so the
+ * real composition (context keys, ordered teardown, journal facade, shared disposal registry) can be driven with functional fakes.
+ */
+export function liveDeps(args, env, seams = {}) {
+  const cmd = seams.cmd ?? createCommandAdapter();
   const gitOut = (a) => { const r = cmd('git', ['-C', ROOT, ...a]); if (!r.ok) throw fail('source-unverifiable'); return r.stdout.trim(); };
-  const lazy = (rel) => import(new URL(rel, import.meta.url).href);
+  const lazy = seams.lazy ?? ((rel) => import(new URL(rel, import.meta.url).href));
+  const pkg = seams.pkg ?? ((name) => import(name));
   const fetchCounter = (() => { let n = 0; return { post: async () => { n += 1; }, count: () => n }; })();
   let attempt = 0;
-  const acquireSql = async (admission) => {
+  // ctl = {signal, deadlineMs, journal}; the fixture checks the signal at every step (ctx.checkpoint) and journals resource lifecycle.
+  const acquireSql = async (admission, ctl = {}, shared = {}) => {
     const { createFixtureDb } = await lazy('./fixture-db.mjs');
-    const { Client, Pool } = (await import('pg')).default ?? (await import('pg'));
-    const db = await import('@offscreen/db');
-    const migrate = await import('@offscreen/db/migrate');
+    const pgModule = await pkg('pg');
+    const { Client, Pool } = pgModule.default ?? pgModule;
+    const db = await pkg('@offscreen/db');
+    const migrate = await pkg('@offscreen/db/migrate');
     return createFixtureDb(admission, {
       run: cmd, Client, Pool, custodyDir: admission.custodyDir, sourceSha: admission.sourceSha,
       migrationsDir: join(ROOT, 'packages/db/migrations'), createDatabase: db.createDatabase, applyMigrations: migrate.applyMigrations, env,
+      signal: ctl.signal ?? null, deadlineMs: ctl.deadlineMs ?? null,
+      journal: ctl.journal?.child ? ctl.journal.child('postgres') : ctl.journal, registry: shared.registry,
     });
   };
   return {
@@ -270,11 +490,11 @@ function liveDeps(args, env) {
     },
     clock: { now: () => Date.now() },
     timer: { set: (fn, ms) => setTimeout(fn, ms), clear: (h) => clearTimeout(h) },
-    openJournal: async ({ custodyDir }) => {
+    openJournal: async ({ custodyDir, sourceSha }) => {
       const { openResourceJournal } = await lazy('./fixture-db.mjs');
-      const j = openResourceJournal(custodyDir, 'runner-journal.ndjson');
-      let records = 0;
-      return { append: (e) => { j.append(e); records += 1; }, close: () => { j.close(); return { ok: true, records }; } };
+      const runId = randomBytes(8).toString('hex');
+      const j = openResourceJournal(custodyDir, `${sourceSha.slice(0, 12)}-${runId}.ndjson`);
+      return { path: j.path, runId, append: (e) => j.append(e), close: () => j.close() };
     },
     createSqlCases: async () => {
       const { createSqlCases } = await lazy('./sql-cases.mjs');
@@ -283,42 +503,62 @@ function liveDeps(args, env) {
     },
     createNativeCases: async () => (await lazy('./native-cases.mjs')).createNativeCases({}),
     fixtures: {
-      acquireSql,
-      acquireNative: async (admission) => {
+      acquireSql: (admission, ctl) => acquireSql(admission, ctl),
+      acquireNative: async (admission, ctl = {}) => {
         const nativeCases = await lazy('./native-cases.mjs');
         const infra = await lazy('../../../../../infra/verification/smoke/temporal/qualify.mjs');
-        const { createSqlHarness } = await lazy('./fixture-db.mjs');
+        const { createSqlHarness, createDisposalRegistry } = await lazy('./fixture-db.mjs');
+        const control = { signal: ctl.signal ?? null };
+        const checkpoint = () => { if (control.signal?.aborted) throw fail('aborted'); };
+        // One disposal registry for the SQL fixture, harness, Temporal host/worker/client and owned Runs.
+        const registry = createDisposalRegistry({ journal: ctl.journal ?? null });
         // Fresh SQL fixture dedicated to the native group (its own journal intent/ack events); never a reused fixture.
-        const sql = await acquireSql(admission);
+        const sql = await acquireSql(admission, { ...ctl, journal: ctl.journal?.child ? ctl.journal.child('sql') : ctl.journal }, { registry });
         attempt += 1;
         const attemptId = `${Date.now().toString(16)}${attempt}`;
-        let journal = null; let native = null; let harness = null;
-        const cleanup = async () => {
-          const outcomes = { native: 'absent', harness: 'absent', sql: 'absent' };
-          if (native) { try { await native.close(); outcomes.native = 'closed'; } catch { outcomes.native = 'failed'; } }
-          try { journal?.close(); } catch { /* journal close is best effort */ }
-          if (harness) { try { await harness.dispose(); outcomes.harness = 'disposed'; } catch { outcomes.harness = 'failed'; } }
+        const custodyPath = join(admission.custodyDir, `native-custody-${attemptId}.jsonl`);
+        let journal = null; let native = null; let harness = null; let finalHash = null;
+        const closeCustody = () => {
+          if (journal === null) return;
+          try { journal.close(); } catch { /* retained file stays as written */ }
+          try { finalHash = createHash('sha256').update(readFileSync(custodyPath)).digest('hex'); } catch { finalHash = null; }
+          journal = null;
+        };
+        // Ordered close: registry (harness -> owned Runs -> worker -> host/client -> SQL handles), custody journal, then SQL owner-receipt release.
+        const teardown = async () => {
+          const outcomes = { native: 'absent', registry: 'absent', sql: 'absent' };
+          try { if (native) { await native.close(); outcomes.native = 'closed'; } } catch { outcomes.native = 'failed'; }
+          try { await registry.disposeAll(); outcomes.registry = registry.failed ? 'failed' : 'disposed'; } catch { outcomes.registry = 'failed'; }
+          closeCustody();
           try { outcomes.sql = (await sql.release()) === true ? 'released' : 'failed'; } catch { outcomes.sql = 'failed'; }
           return outcomes;
         };
         try {
-          journal = infra.openCustodyJournal({ path: join(admission.custodyDir, `native-custody-${attemptId}.jsonl`), sourceSha: admission.sourceSha, attemptId });
-          native = await nativeCases.createNativeFixture({ address: admission.address, recordCustody: (row) => journal.append(row), attemptId });
+          checkpoint();
+          journal = infra.openCustodyJournal({ path: custodyPath, sourceSha: admission.sourceSha, attemptId });
+          native = await nativeCases.createNativeFixture({
+            address: admission.address, recordCustody: (row) => journal.append(row), attemptId,
+            journal: ctl.journal?.child ? ctl.journal.child('namespace') : null, registry, signal: ctl.signal ?? null,
+          });
+          checkpoint();
           const fake = nativeCases.createFakeProvider();
           const adapters = await nativeCases.createNativeCustodyAdapters(native);
           harness = await createSqlHarness({ fetchCounter: { post: async () => {}, count: () => fake.count() }, native: adapters })(sql);
-          const workerModule = await import('@temporalio/worker');
+          checkpoint();
+          const workerModule = await pkg('@temporalio/worker');
           return Object.freeze({
-            native, sql, harness, fake, workerModule,
-            // Ordered close: native cleanup -> harness.dispose -> SQL release; each outcome reported; any failure is ambiguous.
+            native, sql, harness, fake, workerModule, ownerReceiptId: sql.ownerReceiptId ?? null,
+            checkpoint,
+            attach: ({ signal = null } = {}) => { control.signal = signal; sql.attach?.({ signal }); native.attach?.({ signal }); },
+            nativeCustody: () => ({ file: basename(custodyPath), finalHash }),
             close: async () => {
-              const outcomes = await cleanup();
-              if (outcomes.native === 'failed' || outcomes.harness === 'failed' || outcomes.sql === 'failed') throw Object.assign(fail('cleanup-ambiguous'), { outcomes });
+              const outcomes = await teardown();
+              if (outcomes.native === 'failed' || outcomes.registry === 'failed' || outcomes.sql === 'failed') throw Object.assign(fail('cleanup-ambiguous'), { outcomes });
               return outcomes;
             },
           });
         } catch (error) {
-          const outcomes = await cleanup();
+          const outcomes = await teardown();
           throw Object.assign(fail(staticCode(error, 'setup-failed')), { outcomes });
         }
       },
@@ -328,9 +568,9 @@ function liveDeps(args, env) {
 
 function summarize(result) {
   return JSON.stringify({
-    verdict: result.verdict, code: result.code,
+    verdict: result.verdict, code: result.code, scope: result.scope ?? null, sourceSha: result.sourceSha ?? null,
     cases: result.cases.map((c) => (c.code ? { id: c.id, status: c.status, code: c.code } : { id: c.id, status: c.status })),
-    unrun: result.unrun, owned: result.owned,
+    unrun: result.unrun, owned: result.owned, custody: result.custody ?? [], journal: result.journal ?? null,
   });
 }
 
@@ -349,6 +589,7 @@ export async function main(argv, env, deps) {
   const result = await runner.run(args);
   out(summarize(result));
   if (result.verdict === 'PASS') return 0;
+  if (result.verdict === 'PARTIAL') return 3;
   return result.verdict === 'REFUSED' ? 2 : 1;
 }
 

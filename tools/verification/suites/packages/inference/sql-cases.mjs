@@ -587,7 +587,9 @@ async function twoRoundsNoClose(h, s) {
 const wrap = (fn) => (deps) => async (ctx) => {
   if (typeof deps?.harness !== 'function') throw fail('adapter-missing');
   if (!ctx || typeof ctx.q !== 'function' || ctx.owned === undefined) throw fail('fixture-not-admitted');
+  ctx.checkpoint?.();
   const h = await deps.harness(ctx);
+  ctx.checkpoint?.();
   return fn(ctx, h, deps);
 };
 

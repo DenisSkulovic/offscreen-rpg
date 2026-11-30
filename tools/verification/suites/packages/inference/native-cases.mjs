@@ -3,7 +3,7 @@
 // lazily inside createNativeFixture (after runner admission) or inside a case run.
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { synthesizeCompletionBody } from './fixture-db.mjs';
+import { createDisposalRegistry, synthesizeCompletionBody } from './fixture-db.mjs';
 
 const WORKFLOW_PATH = fileURLToPath(
   new URL('../../../../../packages/ai/inference/test/native/typed-inference.workflow.ts', import.meta.url),
@@ -45,9 +45,16 @@ export async function createNativeFixture(admission, deps = {}) {
   const worker = deps.worker ?? await import('@temporalio/worker');
   const clientMod = deps.clientModule ?? await import('@temporalio/client');
 
+  // Disposal registry (shared with the SQL fixture when the runner composes them) and runner journal facade (optional).
+  const registry = deps.registry ?? admission.registry ?? createDisposalRegistry({ journal: admission.journal ?? null });
+  const rjournal = admission.journal ?? null;
+  const control = { signal: admission.signal ?? null };
+  const checkpoint = () => { if (control.signal?.aborted) throw fail('aborted'); };
   const custody = qual.createCustody(admission.recordCustody, 'inference-native', {});
   const name = `offscreen-agent-poc-${randomUUID().replaceAll('-', '')}`;
   const intentOp = custody.intent('namespace-intent', { profileId: 'dev', namespace: name, retentionDays: 1 });
+  // Resource intent is journaled BEFORE the namespace is admitted/created; acknowledgement (id) follows below.
+  rjournal?.append({ event: 'resource-intent', kind: 'temporal-namespace', plannedName: name });
   let nsAdmission;
   try {
     nsAdmission = ns.createQualificationNamespace('dev', name, {
@@ -59,9 +66,12 @@ export async function createNativeFixture(admission, deps = {}) {
   }
   ns.assertQualificationNamespaceAdmission(nsAdmission);
   custody.result('namespace-admitted', intentOp, { namespace: nsAdmission.name, namespaceId: nsAdmission.id, retentionDays: 1, ok: true });
+  rjournal?.append({ event: 'resource-acquired', ownerReceiptId: String(nsAdmission.id), kind: 'temporal-namespace' });
   const scoped = qual.createCustody(admission.recordCustody, 'inference-native', { namespaceId: nsAdmission.id });
   const host = await runtime.openTemporalHost({ address: admission.address, namespace: nsAdmission.name });
   const owned = [];
+  registry.register('temporal-host', 'host-and-client', () => host.close());
+  registry.register('temporal-worker', 'fixture-worker', () => host.stopWorker());
   let generation = 0;
   let closed = false;
   let bundle = null;
@@ -73,7 +83,7 @@ export async function createNativeFixture(admission, deps = {}) {
   }
   const getBundle = async () => (bundle ??= await bundleTypedFixture(worker.bundleWorkflowCode));
 
-  return Object.freeze({
+  const api = {
     admission: nsAdmission, host, client: host.client, custody: scoped, queue: NATIVE_QUEUE, owned, clientModule: clientMod,
     workflowBundle: getBundle,
     async startWorker({ plugin, activities }) {
@@ -90,6 +100,8 @@ export async function createNativeFixture(admission, deps = {}) {
       }
     },
     stopWorker: () => host.stopWorker(),
+    registry, checkpoint,
+    attach: ({ signal = null } = {}) => { control.signal = signal; },
     /** Cleanup only owned acknowledged runs; any non-terminal remainder is ambiguous (never PASS). */
     async cleanup() {
       const unresolved = [];
@@ -110,15 +122,17 @@ export async function createNativeFixture(admission, deps = {}) {
       }
       return { ok: unresolved.length === 0, unresolved };
     },
+    /** Disposal covers owned Runs, worker, host/client (and every other registered handle); any failure is ambiguous. */
     async close() {
       if (closed) return;
       closed = true;
-      const cleaned = await this.cleanup();
-      await host.stopWorker().catch(() => {});
-      await host.close().catch(() => {});
-      if (!cleaned.ok) throw fail('cleanup-ambiguous');
+      await registry.disposeAll();
+      rjournal?.append({ event: registry.failed ? 'resource-unresolved' : 'resource-released', kind: 'temporal-namespace', retained: true });
+      if (registry.failed) throw fail('cleanup-ambiguous');
     },
-  });
+  };
+  registry.register('owned-runs', 'owned-workflow-runs', async () => { const c = await api.cleanup(); if (!c.ok) throw fail('cleanup-ambiguous'); });
+  return Object.freeze(api);
 }
 
 /**
@@ -264,6 +278,7 @@ function readActivities(counter) {
 }
 
 async function startRun(ctx, { recipeId, control, readCounter }) {
+  ctx.checkpoint?.();
   const { native } = ctx;
   const mod = native.clientModule;
   const { typedMissionWorkflowId } = await import('@offscreen/agent-core');
@@ -296,6 +311,7 @@ async function startRun(ctx, { recipeId, control, readCounter }) {
 }
 
 async function openFor(ctx, run, recipeId = 'read-then-result.v1') {
+  ctx.checkpoint?.();
   const s = await ctx.harness.newScenario(recipeId === 'direct.v1' ? { recipeId } : {});
   // Real admission: the harness verifies the exact acknowledged Run live before the operation opens.
   const opened = await ctx.harness.open(s, { recipeId, nativeRun: { workflowId: run.workflowId, runId: run.runId } });
@@ -317,11 +333,13 @@ async function dbReceipts(ctx, s) {
 const history = async (run) => summarizeHistory(await run.handle.fetchHistory());
 
 async function withWorker(ctx, readCounter, fn) {
+  ctx.checkpoint?.();
   await ctx.native.startWorker({ plugin: await makePlugin(ctx), activities: readActivities(readCounter) });
   return fn();
 }
 
 async function finish(ctx, run, s) {
+  ctx.checkpoint?.();
   const outcome = await run.handle.result();
   const d = await run.handle.describe();
   must(statusName(d) === 'COMPLETED', 'not-completed');
@@ -435,6 +453,7 @@ async function replacementReplayCase(ctx) {
 }
 
 async function cancelCase(ctx, known) {
+  ctx.checkpoint?.();
   await assertNoPriorExposure(ctx);
   const reads = { n: 0 };
   const before = ctx.fake.count();

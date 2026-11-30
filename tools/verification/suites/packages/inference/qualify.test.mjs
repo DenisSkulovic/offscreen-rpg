@@ -1,7 +1,10 @@
 // IF-E1-16 T04: offline import/composition proof (OPERATOR-QUALIFICATION-CONSTRUCTION 5.2). Provider-free, no live resource.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -205,8 +208,8 @@ console.log('RESULT ' + JSON.stringify({ afterImport, afterConstruct, exports: [
 const code = (fn) => { try { fn(); } catch (e) { return e.code; } return null; };
 
 test('parser accepts the exact grammar', () => {
-  assert.deepEqual({ ...qualify.parseQualificationArgs(GOOD_ARGS, OK_ENV) }, { live: true, sourceSha: SHA, custodyDir: DIR });
-  assert.deepEqual({ ...qualify.parseQualificationArgs(['--custody-dir', DIR, '--live', '--source-sha', SHA], OK_ENV) }, { live: true, sourceSha: SHA, custodyDir: DIR });
+  assert.deepEqual({ ...qualify.parseQualificationArgs(GOOD_ARGS, OK_ENV) }, { live: true, sourceSha: SHA, custodyDir: DIR, scope: 'all' });
+  assert.deepEqual({ ...qualify.parseQualificationArgs(['--custody-dir', DIR, '--live', '--source-sha', SHA], OK_ENV) }, { live: true, sourceSha: SHA, custodyDir: DIR, scope: 'all' });
 });
 
 test('parser negatives', () => {
@@ -228,31 +231,98 @@ test('parser negatives', () => {
   assert.equal(p('--live', OK_ENV), 'arguments-refused');
 });
 
-// ---------------------------------------------------------------- runner with fake adapters
-function fakeDeps(over = {}) {
-  const calls = { acquireSql: 0, acquireNative: 0, runs: [], journalOpen: 0, createSql: 0, createNative: 0, released: 0, timers: [], events: [] };
+// ---------------------------------------------------------------- scope parsing
+test('parser: --scope sql|native|all accepted; invalid, empty, repeated or valueless refuse before admission', () => {
+  for (const s of ['sql', 'native', 'all']) assert.equal(qualify.parseQualificationArgs([...GOOD_ARGS, '--scope', s], OK_ENV).scope, s);
+  assert.equal(qualify.parseQualificationArgs(GOOD_ARGS, OK_ENV).scope, 'all');
+  const p = (a) => code(() => qualify.parseQualificationArgs(a, OK_ENV));
+  assert.equal(p([...GOOD_ARGS, '--scope', 'bogus']), 'arguments-refused');
+  assert.equal(p([...GOOD_ARGS, '--scope', '']), 'arguments-refused');
+  assert.equal(p([...GOOD_ARGS, '--scope', 'sql', '--scope', 'native']), 'arguments-refused');
+  assert.equal(p([...GOOD_ARGS, '--scope', 'sql', '--scope', 'sql']), 'arguments-refused');
+  assert.equal(p([...GOOD_ARGS, '--scope']), 'arguments-refused');
+  assert.equal(p([...GOOD_ARGS, '--scope', '--live']), 'arguments-refused');
+  assert.equal(p([...GOOD_ARGS, '--scope', 'SQL']), 'arguments-refused');
+});
+
+// ---------------------------------------------------------------- fake clock/timers and private custody dirs
+const tmpDirs = [];
+function privateDir() { const d = mkdtempSync(join(tmpdir(), 'if-e1-17-')); chmodSync(d, 0o700); tmpDirs.push(d); return d; }
+process.on('exit', () => { for (const d of tmpDirs) { try { rmSync(d, { recursive: true, force: true }); } catch { /* best effort */ } } });
+
+/** Fake clock plus timers that fire strictly in due-time order; firing advances the clock to the due time. */
+function makeTimers() {
   const clock = { t: 0, now: () => clock.t };
-  const sqlList = SQL_IDS.map((id) => Object.freeze({ id, run: async () => { calls.runs.push(id); clock.t += over.sqlAdvance ?? 1; return over.runResult?.(id); } }));
-  const natList = NATIVE_IDS.map((id) => Object.freeze({ id, run: async () => { calls.runs.push(id); return over.runResult?.(id); } }));
+  const timers = [];
+  const api = {
+    clock, timers,
+    timer: { set: (fn, ms) => { const h = { at: clock.t + ms, fn, ms, cleared: false, fired: false, seq: timers.length }; timers.push(h); return h; }, clear: (h) => { h.cleared = true; } },
+    pending: () => timers.filter((h) => !h.cleared && !h.fired),
+    async fireNext() {
+      const p = api.pending().sort((a, b) => a.at - b.at || a.seq - b.seq)[0];
+      if (!p) return false;
+      p.fired = true; clock.t = Math.max(clock.t, p.at); p.fn();
+      return true;
+    },
+  };
+  return api;
+}
+const flush = async () => { for (let i = 0; i < 25; i += 1) await new Promise((res) => setImmediate(res)); };
+/** Lets the runner settle; fires the next pending fake timer only when it is otherwise stalled. */
+async function drive(promise, tm, maxSteps = 60) {
+  let done = false; let value; let err;
+  promise.then((v) => { done = true; value = v; }, (e) => { done = true; err = e; });
+  for (let i = 0; i < maxSteps && !done; i += 1) { await flush(); if (done) break; if (!(await tm.fireNext())) await flush(); }
+  assert.ok(done, 'runner settled');
+  if (err) throw err;
+  return value;
+}
+
+// ---------------------------------------------------------------- runner with fake adapters (functional: real journal, ordered fake timers)
+function fakeDeps(over = {}) {
+  const tm = over.tm ?? makeTimers();
+  const dir = privateDir();
+  const calls = { acquireSql: 0, acquireNative: 0, runs: [], journalOpen: 0, createSql: 0, createNative: 0, released: 0, closed: 0, order: [], destructive: [], journals: [], aborts: [] };
+  let jn = 0;
+  const mkCase = (id, advance) => Object.freeze({ id, run: async (fx, ctl) => { calls.runs.push(id); calls.order.push(`run:${id}`); tm.clock.t += advance; return over.runResult?.(id, ctl, calls); } });
+  const sqlList = SQL_IDS.map((id) => mkCase(id, over.sqlAdvance ?? 1));
+  const natList = NATIVE_IDS.map((id) => mkCase(id, over.nativeAdvance ?? 0));
   const deps = {
     git: { head: () => SHA, clean: () => true },
     fs: { lstat: () => ({ isSymbolicLink: () => false, isDirectory: () => true, uid: 1000, mode: 0o40700 }), uid: () => 1000 },
     target: { nativeAddress: () => '127.0.0.1:7233', devTarget: async () => ({ profile: 'dev' }) },
-    clock,
-    timer: { set: (fn, ms) => { const h = { fn, ms, cleared: false }; calls.timers.push(h); return h; }, clear: (h) => { h.cleared = true; } },
-    openJournal: async () => { calls.journalOpen += 1; let n = 0; return { append: (e) => { n += 1; calls.events.push(e.event); }, close: () => ('receipt' in over ? over.receipt : { ok: true, records: n }) }; },
+    clock: tm.clock, timer: tm.timer,
+    openJournal: async ({ sourceSha }) => {
+      calls.journalOpen += 1;
+      const j = fixtureDb.openResourceJournal(dir, `${sourceSha.slice(0, 12)}-${jn += 1}.ndjson`);
+      calls.journals.push(j.path);
+      return { path: j.path, append: (e) => j.append(e), close: () => { const r = j.close(); return 'receipt' in over ? over.receipt : r; } };
+    },
     createSqlCases: () => { calls.createSql += 1; return sqlList; },
     createNativeCases: () => { calls.createNative += 1; return natList; },
     fixtures: {
-      acquireSql: async () => { calls.acquireSql += 1; return { owned: { containerId: 'c' }, q() {}, release: async () => { calls.released += 1; return over.releaseResult ?? true; } }; },
-      acquireNative: async () => { calls.acquireNative += 1; return { close: async () => { if (over.nativeCloseThrows) throw new Error('x'); } }; },
+      acquireSql: async (adm, ctl) => {
+        calls.acquireSql += 1; calls.order.push('acquireSql');
+        if (over.acquireSql) return over.acquireSql(adm, ctl, calls);
+        ctl.journal.append({ event: 'resource-intent', kind: 'postgres-docker' });
+        ctl.journal.append({ event: 'resource-acquired', ownerReceiptId: `c${calls.acquireSql}` });
+        return { q() {}, release: async () => { calls.released += 1; calls.order.push('release'); return over.releaseResult ?? true; } };
+      },
+      acquireNative: async (adm, ctl) => {
+        calls.acquireNative += 1; calls.order.push('acquireNative');
+        ctl.journal.append({ event: 'resource-intent', kind: 'temporal-namespace' });
+        ctl.journal.append({ event: 'resource-acquired', ownerReceiptId: 'ns-1' });
+        return { close: async () => { calls.closed += 1; calls.order.push('native-close'); if (over.nativeCloseThrows) throw new Error('x'); } };
+      },
     },
     ...over.deps,
   };
-  return { deps, calls, clock };
+  return { deps, calls, clock: tm.clock, tm };
 }
 const INPUT = { live: true, sourceSha: SHA, custodyDir: DIR };
 const statuses = (r) => Object.fromEntries(r.cases.map((c) => [c.id, c.status]));
+const runWith = (f, input = INPUT) => drive(qualify.createQualificationRunner(f.deps).run(input), f.tm);
+const readJournal = (path) => readFileSync(path, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 
 test('missing or incorrect adapters are rejected before run', () => {
   assert.equal(code(() => qualify.createQualificationRunner({})), 'adapter-missing');
@@ -268,10 +338,10 @@ test('missing or incorrect adapters are rejected before run', () => {
   }
 });
 
-test('run refuses malformed input without touching adapters', async () => {
+test('run refuses malformed input (including invalid scope) without touching adapters', async () => {
   const { deps, calls } = fakeDeps();
   const runner = qualify.createQualificationRunner(deps);
-  for (const bad of [undefined, {}, { ...INPUT, live: false }, { ...INPUT, sourceSha: 'x' }, { ...INPUT, custodyDir: 'rel' }]) {
+  for (const bad of [undefined, {}, { ...INPUT, live: false }, { ...INPUT, sourceSha: 'x' }, { ...INPUT, custodyDir: 'rel' }, { ...INPUT, scope: 'bogus' }, { ...INPUT, scope: '' }, { ...INPUT, scope: ['sql'] }]) {
     const r = await runner.run(bad);
     assert.equal(r.verdict, 'REFUSED');
     assert.equal(r.code, 'arguments-refused');
@@ -297,7 +367,7 @@ const REFUSALS = [
 for (const [expected, deps] of REFUSALS) {
   test(`admission refusal ${expected} runs no case and acquires nothing`, async () => {
     const f = fakeDeps({ deps });
-    const r = await qualify.createQualificationRunner(f.deps).run(INPUT);
+    const r = await runWith(f);
     assert.equal(r.verdict, 'REFUSED');
     assert.equal(r.code, expected);
     assert.deepEqual(r.unrun, [...SQL_IDS, ...NATIVE_IDS]);
@@ -306,21 +376,30 @@ for (const [expected, deps] of REFUSALS) {
   });
 }
 
-test('all groups pass with fakes: sequential order, per-group fixture released, receipt required (fake-only)', async () => {
+test('all groups pass with fakes and a real journal: order, release per group, correspondence verified', async () => {
   const f = fakeDeps();
-  const r = await qualify.createQualificationRunner(f.deps).run(INPUT);
+  const r = await runWith(f);
   assert.equal(r.verdict, 'PASS');
+  assert.equal(r.scope, 'all');
   assert.deepEqual(f.calls.runs, [...SQL_IDS, ...NATIVE_IDS]);
-  assert.deepEqual([f.calls.acquireSql, f.calls.released, f.calls.acquireNative], [7, 7, 1]);
+  assert.deepEqual([f.calls.acquireSql, f.calls.released, f.calls.acquireNative, f.calls.closed], [7, 7, 1, 1]);
   assert.ok(r.cases.every((c) => c.status === 'PASS'));
   assert.deepEqual(r.unrun, []);
-  assert.ok(f.calls.timers.every((t) => t.cleared), 'every bounded wait cleared its timer');
+  assert.deepEqual(r.owned, []);
+  assert.ok(f.tm.timers.every((t) => t.cleared), 'every bounded wait cleared its timer');
   assert.equal(JSON.stringify(r).includes(DIR), false, 'result does not echo the custody path');
+  assert.deepEqual(qualify.verifyJournalCorrespondence(r, r.journal.path), { ok: true, reasons: [] });
+  assert.ok(r.journal.records > 10 && /^[0-9a-f]{64}$/.test(r.journal.lastHash));
+  // every resource released, one terminal group-result per launched group
+  const recs = readJournal(r.journal.path);
+  assert.equal(recs.filter((x) => x.event === 'resource-intent').length, recs.filter((x) => x.event === 'resource-released').length);
+  assert.equal(recs.filter((x) => x.event === 'group-result').length, 12);
+  assert.deepEqual(recs.map((x) => x.seq), recs.map((_, i) => i));
 });
 
 test('case-set mismatch refuses before any acquisition', async () => {
   const f = fakeDeps({ deps: { createSqlCases: () => [{ id: 'migrations-roles', run: async () => {} }] } });
-  const r = await qualify.createQualificationRunner(f.deps).run(INPUT);
+  const r = await runWith(f);
   assert.equal(r.verdict, 'REFUSED');
   assert.equal(r.code, 'case-set-mismatch');
   assert.equal(f.calls.acquireSql, 0);
@@ -328,107 +407,253 @@ test('case-set mismatch refuses before any acquisition', async () => {
 
 test('a failing case FAILs with a static code only; message never surfaces', async () => {
   const f = fakeDeps({ runResult: (id) => { if (id === 'composite-budgets') throw Object.assign(new Error('postgres://user:secret@host'), { code: 'money-not-settled-once' }); if (id === 'native-read') throw new Error('postgres://leak'); } });
-  const r = await qualify.createQualificationRunner(f.deps).run(INPUT);
+  const r = await runWith(f);
   assert.equal(r.verdict, 'FAIL');
   assert.deepEqual(r.cases.find((c) => c.id === 'composite-budgets'), { id: 'composite-budgets', status: 'FAIL', code: 'money-not-settled-once' });
   assert.equal(r.cases.find((c) => c.id === 'native-read').code, 'case-failed');
+  // a failed SQL group stops further SQL groups; a failed native group stops further native groups (fixture never reused)
+  assert.equal(statuses(r)['reservation-dispatch'], 'NOT RUN');
+  assert.equal(statuses(r)['native-unbound'], 'NOT RUN');
   assert.equal(JSON.stringify(r).includes('secret'), false);
   assert.equal(JSON.stringify(r).includes('leak'), false);
 });
 
-test('ceiling: stops launching groups when remaining ceiling is insufficient; records unrun; no PASS', async () => {
+test('ceiling: stops launching SQL groups when remaining ceiling is insufficient; records unrun; no PASS', async () => {
   const f = fakeDeps({ sqlAdvance: 600_000 });
-  const r = await qualify.createQualificationRunner(f.deps).run(INPUT);
+  const r = await runWith(f);
   assert.deepEqual(f.calls.runs, SQL_IDS.slice(0, 3));
   assert.equal(f.calls.acquireSql, 3);
   assert.equal(f.calls.acquireNative, 0);
   assert.deepEqual(r.unrun, [...SQL_IDS.slice(3), ...NATIVE_IDS]);
   assert.equal(r.verdict, 'NOT RUN');
   assert.equal(r.code, 'ceiling-insufficient');
+  assert.deepEqual(qualify.verifyJournalCorrespondence(r, r.journal.path).ok, true, 'unrun groups were never launched');
+});
+
+test('ceiling: all SQL groups run but native has no remaining time -> every native group NOT RUN, nothing acquired', async () => {
+  const f = fakeDeps({ sqlAdvance: 250_000 });
+  const r = await runWith(f);
+  assert.equal(f.calls.runs.length, 7);
+  assert.equal(f.calls.acquireNative, 0);
+  assert.equal(r.verdict, 'NOT RUN');
+  assert.deepEqual(r.unrun, NATIVE_IDS);
   assert.notEqual(r.verdict, 'PASS');
 });
 
-test('ceiling constants match the contract', () => {
-  assert.deepEqual([qualify.SUITE_CEILING_MS, qualify.SQL_GROUP_MS, qualify.NATIVE_RUN_MS, qualify.CLEANUP_RESERVE_MS], [1_800_000, 120_000, 150_000, 60_000]);
-  assert.ok(qualify.COMMAND_TIMEOUT_MS <= 60_000);
-  assert.equal(qualify.COMMAND_MAX_BUFFER, 1024 * 1024);
+test('ceiling: native stops between groups when the next group worst case no longer fits; fixture still closed', async () => {
+  const f = fakeDeps({ sqlAdvance: 100_000, nativeAdvance: 450_000 });
+  const r = await runWith(f);
+  assert.deepEqual(f.calls.runs, [...SQL_IDS, 'native-direct', 'native-read']);
+  assert.deepEqual(r.unrun, ['native-unbound', 'native-replacement-replay', 'native-cancel']);
+  assert.equal(f.calls.closed, 1);
+  assert.equal(r.verdict, 'NOT RUN');
+  assert.equal(r.code, 'ceiling-insufficient');
 });
 
-test('group timeout (fake timer) FAILs the group and still releases', async () => {
-  const f = fakeDeps({ runResult: (id) => (id === 'historical-import' ? new Promise(() => {}) : undefined) });
-  const pending = qualify.createQualificationRunner(f.deps).run(INPUT);
-  for (let i = 0; i < 200 && !f.calls.timers.some((t) => t.ms === 120_000 && !t.cleared); i += 1) await new Promise((res) => setImmediate(res));
-  // first SQL group's timer was cleared on completion; the hung one is the live 120s timer
-  f.calls.timers.find((t) => t.ms === 120_000 && !t.cleared).fn();
-  const r = await pending;
+test('ceiling and timing constants match the contract (native-cancel bound is two Runs)', () => {
+  assert.deepEqual([qualify.SUITE_CEILING_MS, qualify.SQL_RUN_MS, qualify.NATIVE_RUN_MS, qualify.CLEANUP_RESERVE_MS, qualify.SETTLE_GRACE_MS], [1_800_000, 120_000, 150_000, 60_000, 10_000]);
+  assert.deepEqual([qualify.SQL_SETUP_MS, qualify.SQL_RELEASE_MS, qualify.NATIVE_SETUP_MS, qualify.NATIVE_CLOSE_MS], [60_000, 30_000, 90_000, 60_000]);
+  assert.equal(qualify.nativeGroupBoundMs('native-cancel'), 300_000);
+  assert.equal(qualify.nativeGroupBoundMs('native-direct'), 150_000);
+  assert.ok(qualify.COMMAND_TIMEOUT_MS <= 60_000);
+  assert.equal(qualify.COMMAND_MAX_BUFFER, 1024 * 1024);
+  const worst = 7 * qualify.SQL_GROUP_WORST_MS + qualify.NATIVE_SETUP_MS + 3 * qualify.NATIVE_RUN_MS + 300_000;
+  assert.ok(worst > qualify.SUITE_CEILING_MS, 'worst case of all groups combined exceeds the ceiling (expected, not claimed achievable)');
+});
+
+// ---------------------------------------------------------------- cooperative cancellation, no overlap
+const abortable = (f, id, { obey = true } = {}) => (gid, ctl, calls) => {
+  if (gid !== id) return undefined;
+  return new Promise((_, reject) => {
+    ctl.signal.addEventListener('abort', () => {
+      calls.order.push(`abort:${id}`); calls.aborts.push({ id, at: f.tm.clock.t, graceTimerPending: f.tm.pending().some((t) => t.ms === 10_000) });
+      if (obey) setImmediate(() => { calls.order.push(`settled:${id}`); reject(Object.assign(new Error('aborted'), { code: 'aborted' })); });
+    }, { once: true });
+  });
+};
+
+test('SQL hanging case that obeys abort: signal aborted at the deadline (ordered timers), settles inside grace, release then no next group', async () => {
+  const holder = {};
+  const f = fakeDeps({ runResult: (id, ctl, calls) => holder.fn(id, ctl, calls) });
+  holder.fn = abortable(f, 'historical-import');
+  const r = await runWith(f);
   assert.deepEqual(r.cases.find((c) => c.id === 'historical-import'), { id: 'historical-import', status: 'FAIL', code: 'group-timeout' });
+  assert.deepEqual(f.calls.aborts.map((a) => a.id), ['historical-import']);
+  const order = f.calls.order;
+  assert.ok(order.indexOf('abort:historical-import') < order.indexOf('settled:historical-import'));
+  assert.ok(order.indexOf('settled:historical-import') < order.indexOf('release', order.indexOf('run:historical-import')), 'release only after the case settled');
+  assert.equal(f.calls.aborts[0].graceTimerPending, false, 'grace timer is armed after the abort, not before');
+  const graceTimer = f.tm.timers.find((t) => t.ms === 10_000);
+  assert.ok(graceTimer && graceTimer.cleared && !graceTimer.fired, 'settled within grace: grace timer cleared, not fired');
+  assert.deepEqual(f.calls.runs.filter((id) => SQL_IDS.includes(id)), ['migrations-roles', 'historical-import'], 'no later SQL group starts after a SQL FAIL (native still runs: held item)');
   assert.equal(r.verdict, 'FAIL');
-  assert.equal(f.calls.released, 7);
+  assert.equal(f.calls.released, 2);
+});
+
+test('SQL case that ignores abort: grace expires, later groups never start (prior-group-unresolved), late settle changes nothing', async () => {
+  let resolveLate;
+  const f = fakeDeps({ runResult: (id, ctl, calls) => { if (id !== 'historical-import') return undefined; ctl.signal.addEventListener('abort', () => calls.order.push('abort:historical-import')); return new Promise((res) => { resolveLate = res; }); } });
+  const r = await runWith(f);
+  assert.equal(r.cases.find((c) => c.id === 'historical-import').code, 'group-timeout');
+  assert.equal(r.verdict, 'FAIL');
+  assert.equal(r.code, 'prior-group-unresolved');
+  assert.equal(f.calls.acquireNative, 0);
+  assert.ok(f.tm.timers.some((t) => t.ms === 10_000 && t.fired), 'grace timer fired');
+  const before = f.calls.runs.length;
+  resolveLate(); await flush();
+  assert.equal(f.calls.runs.length, before, 'a late settle never launches another group');
+  assert.deepEqual(f.calls.runs, ['migrations-roles', 'historical-import']);
+});
+
+test('native hanging group: abort observed, settles, no next native group, fixture closed afterwards, never PASS', async () => {
+  const holder = {};
+  const f = fakeDeps({ runResult: (id, ctl, calls) => holder.fn(id, ctl, calls) });
+  holder.fn = abortable(f, 'native-read');
+  const r = await runWith(f);
+  const order = f.calls.order;
+  assert.ok(order.indexOf('abort:native-read') < order.indexOf('settled:native-read'));
+  assert.ok(order.indexOf('settled:native-read') < order.indexOf('native-close'));
+  assert.equal(order.includes('run:native-unbound'), false);
+  assert.equal(r.cases.find((c) => c.id === 'native-read').code, 'group-timeout');
+  assert.deepEqual(r.unrun, ['native-unbound', 'native-replacement-replay', 'native-cancel']);
+  assert.notEqual(r.verdict, 'PASS');
+  assert.ok(f.tm.timers.find((t) => t.ms === 150_000 && t.fired), 'the 150 s native Run bound is what fired');
+});
+
+test('native-cancel bound is two Runs (300 s)', async () => {
+  const f = fakeDeps();
+  await runWith(f);
+  assert.ok(f.tm.timers.some((t) => t.ms === 300_000), 'native-cancel armed a 2x150 s bound');
 });
 
 test('ambiguous SQL cleanup is never PASS, stops later groups, records the owned resource', async () => {
   const f = fakeDeps({ releaseResult: false });
-  const r = await qualify.createQualificationRunner(f.deps).run(INPUT);
+  const r = await runWith(f);
   assert.deepEqual(r.cases[0], { id: 'migrations-roles', status: 'FAIL', code: 'cleanup-ambiguous' });
   assert.equal(r.verdict, 'FAIL');
   assert.equal(r.code, 'cleanup-ambiguous');
   assert.deepEqual(f.calls.runs, ['migrations-roles']);
-  assert.deepEqual(r.owned, [{ kind: 'sql-fixture', group: 'migrations-roles', state: 'release-unresolved' }]);
+  assert.deepEqual(r.owned, [{ resourceId: 'sql/migrations-roles', kind: 'postgres-docker', group: 'migrations-roles', state: 'unresolved', ownerReceiptId: 'c1' }]);
   assert.equal(f.calls.acquireNative, 0);
+  assert.ok(readJournal(r.journal.path).some((x) => x.event === 'resource-unresolved'));
 });
 
 test('ambiguous native cleanup downgrades native cases and is never PASS', async () => {
   const f = fakeDeps({ nativeCloseThrows: true });
-  const r = await qualify.createQualificationRunner(f.deps).run(INPUT);
+  const r = await runWith(f);
   assert.equal(r.verdict, 'FAIL');
   assert.ok(NATIVE_IDS.every((id) => statuses(r)[id] === 'FAIL'));
-  assert.equal(r.owned[0].kind, 'native-fixture');
+  assert.equal(r.owned[0].kind, 'temporal-namespace');
+  assert.equal(r.owned[0].state, 'unresolved');
+  assert.equal(r.code, 'cleanup-ambiguous');
 });
 
-test('setup failure records owned unresolved acquire and stops', async () => {
-  const f = fakeDeps({ deps: { fixtures: { acquireSql: async () => { throw new Error('docker postgres://x'); }, acquireNative: async () => ({}) } } });
-  const r = await qualify.createQualificationRunner(f.deps).run(INPUT);
+test('setup failure with an unacknowledged intent is unresolved-intent (reported, never destroyed) and stops', async () => {
+  const f = fakeDeps({ acquireSql: async (adm, ctl, calls) => { ctl.journal.append({ event: 'resource-intent', kind: 'postgres-docker' }); calls.destructive.push('never'); calls.destructive.pop(); throw new Error('docker postgres://x'); } });
+  const r = await runWith(f);
   assert.equal(r.verdict, 'FAIL');
   assert.equal(r.cases[0].code, 'setup-failed');
-  assert.equal(r.owned[0].state, 'acquire-unresolved');
+  assert.equal(r.owned[0].state, 'unresolved-intent');
+  assert.equal(r.owned[0].ownerReceiptId, null);
+  assert.deepEqual(f.calls.destructive, []);
+  assert.equal(f.calls.released, 0, 'no release/destructive call exists for an unacknowledged intent');
   assert.equal(JSON.stringify(r).includes('postgres://'), false);
+  assert.ok(readJournal(r.journal.path).some((x) => x.event === 'unresolved-intent'));
 });
 
 test('missing or invalid receipt is never PASS even when every case passes', async () => {
-  for (const receipt of [undefined, null, { ok: false, records: 3 }, { ok: true, records: 0 }, { ok: true }]) {
+  for (const receipt of [undefined, null, { ok: false, records: 3, lastHash: 'a'.repeat(64) }, { ok: true, records: 0, lastHash: 'a'.repeat(64) }, { ok: true, records: 3 }]) {
     const f = fakeDeps({ receipt });
-    const r = await qualify.createQualificationRunner(f.deps).run(INPUT);
+    const r = await runWith(f);
     assert.ok(r.cases.every((c) => c.status === 'PASS'));
     assert.equal(r.verdict, 'FAIL');
     assert.equal(r.code, 'receipt-missing');
   }
   const f = fakeDeps({ deps: { openJournal: async () => { throw new Error('x'); } } });
-  const r = await qualify.createQualificationRunner(f.deps).run(INPUT);
+  const r = await runWith(f);
   assert.equal(r.verdict, 'REFUSED');
   assert.equal(r.code, 'journal-unavailable');
   assert.equal(f.calls.acquireSql, 0);
 });
 
-test('main: parser negatives never reach adapters; admission refusals exit 2; success exits 0', async () => {
+test('journal append failure is fatal: no group launches, FAIL journal-write-failed', async () => {
+  const f = fakeDeps({ deps: { openJournal: async () => ({ path: '/nonexistent/j', append: () => { throw new Error('disk'); }, close: () => ({ ok: false, records: 0, lastHash: '0'.repeat(64) }) }) } });
+  const r = await runWith(f);
+  assert.equal(r.verdict, 'FAIL');
+  assert.equal(r.code, 'journal-write-failed');
+  assert.deepEqual([f.calls.acquireSql, f.calls.runs.length], [0, 0]);
+});
+
+test('a correspondence failure or throw is never PASS', async () => {
+  for (const verifyCorrespondence of [() => ({ ok: false, reasons: ['x'] }), () => { throw new Error('x'); }, () => ({ ok: 'yes' })]) {
+    const f = fakeDeps({ deps: { verifyCorrespondence } });
+    const r = await runWith(f);
+    assert.equal(r.verdict, 'FAIL');
+    assert.equal(r.code, 'journal-correspondence-failed');
+  }
+});
+
+// ---------------------------------------------------------------- scope behavior and PARTIAL
+test('scope sql runs the seven SQL groups only and is PARTIAL; scope native runs five native groups only and is PARTIAL; all is PASS', async () => {
+  const s = fakeDeps(); const rs = await runWith(s, { ...INPUT, scope: 'sql' });
+  assert.deepEqual(s.calls.runs, SQL_IDS);
+  assert.equal(s.calls.acquireNative, 0);
+  assert.equal(rs.verdict, 'PARTIAL');
+  assert.equal(rs.scope, 'sql');
+  assert.deepEqual(rs.cases.map((c) => c.id), SQL_IDS);
+  assert.deepEqual(rs.unrun, []);
+  assert.equal(qualify.verifyJournalCorrespondence(rs, rs.journal.path).ok, true);
+
+  const n = fakeDeps(); const rn = await runWith(n, { ...INPUT, scope: 'native' });
+  assert.deepEqual(n.calls.runs, NATIVE_IDS);
+  assert.equal(n.calls.acquireSql, 0);
+  assert.equal(n.calls.createSql, 0);
+  assert.equal(rn.verdict, 'PARTIAL');
+  assert.deepEqual(rn.cases.map((c) => c.id), NATIVE_IDS);
+
+  const a = fakeDeps(); const ra = await runWith(a, { ...INPUT, scope: 'all' });
+  assert.equal(ra.verdict, 'PASS');
+  const d = fakeDeps(); assert.equal((await runWith(d)).scope, 'all');
+});
+
+test('a failed scoped run is FAIL, never PARTIAL; PARTIAL is never promoted to PASS (journal scope tamper rejected)', async () => {
+  const f = fakeDeps({ runResult: (id) => { if (id === 'historical-import') throw new Error('x'); } });
+  const r = await runWith(f, { ...INPUT, scope: 'sql' });
+  assert.equal(r.verdict, 'FAIL');
+  const ok = fakeDeps(); const rp = await runWith(ok, { ...INPUT, scope: 'sql' });
+  assert.equal(rp.verdict, 'PARTIAL');
+  assert.notEqual(rp.verdict, 'PASS');
+  const promoted = { ...rp, scope: 'all' };
+  const v = qualify.verifyJournalCorrespondence(promoted, rp.journal.path);
+  assert.equal(v.ok, false);
+  assert.ok(v.reasons.includes('scope-mismatch'));
+});
+
+test('main exit codes: PASS 0, PARTIAL 3, FAIL 1, NOT RUN 1, REFUSED 2; parser negatives never reach adapters', async () => {
   const lines = [];
   const f = fakeDeps();
   const touch = new Proxy(f.deps, { get(t, k) { f.calls.proxyReads = (f.calls.proxyReads ?? 0) + 1; return t[k]; } });
   assert.equal(await qualify.main(['--live', '--bogus'], OK_ENV, { ...touch, stdout: (l) => lines.push(l) }), 2);
   assert.equal(await qualify.main(GOOD_ARGS, { PATH: '/usr/bin' }, { ...touch, stdout: (l) => lines.push(l) }), 2);
   assert.equal(await qualify.main(GOOD_ARGS, { ...OK_ENV, PGHOST: 'x' }, { ...touch, stdout: (l) => lines.push(l) }), 2);
+  assert.equal(await qualify.main([...GOOD_ARGS, '--scope', 'bogus'], OK_ENV, { ...touch, stdout: (l) => lines.push(l) }), 2);
+  assert.equal(await qualify.main([...GOOD_ARGS, '--scope', 'sql', '--scope', 'sql'], OK_ENV, { ...touch, stdout: (l) => lines.push(l) }), 2);
   assert.deepEqual([f.calls.createSql, f.calls.acquireSql, f.calls.journalOpen, f.calls.runs.length], [0, 0, 0, 0]);
   assert.equal(lines.some((l) => l.includes(SHA) || l.includes(DIR)), false, 'never echoes arguments');
+  const run = (args, fd) => drive(qualify.main(args, OK_ENV, { ...fd.deps, stdout: (l) => lines.push(l) }), fd.tm);
 
   const dirty = fakeDeps({ deps: { git: { head: () => SHA, clean: () => false } } });
-  assert.equal(await qualify.main(GOOD_ARGS, OK_ENV, { ...dirty.deps, stdout: (l) => lines.push(l) }), 2);
+  assert.equal(await run(GOOD_ARGS, dirty), 2);
   assert.equal(dirty.calls.runs.length, 0);
-
-  const good = fakeDeps();
-  assert.equal(await qualify.main(GOOD_ARGS, OK_ENV, { ...good.deps, stdout: (l) => lines.push(l) }), 0);
+  assert.equal(await run(GOOD_ARGS, fakeDeps()), 0);
   assert.equal(JSON.parse(lines.at(-1)).verdict, 'PASS');
-
-  const bad = fakeDeps({ releaseResult: false });
-  assert.equal(await qualify.main(GOOD_ARGS, OK_ENV, { ...bad.deps, stdout: () => {} }), 1);
+  assert.equal(await run([...GOOD_ARGS, '--scope', 'sql'], fakeDeps()), 3);
+  assert.equal(JSON.parse(lines.at(-1)).verdict, 'PARTIAL');
+  assert.equal(JSON.parse(lines.at(-1)).scope, 'sql');
+  assert.equal(await run([...GOOD_ARGS, '--scope', 'native'], fakeDeps()), 3);
+  assert.equal(await run(GOOD_ARGS, fakeDeps({ releaseResult: false })), 1);
+  assert.equal(await run(GOOD_ARGS, fakeDeps({ sqlAdvance: 600_000 })), 1);
+  assert.equal(JSON.parse(lines.at(-1)).verdict, 'NOT RUN');
 });
 
 test('command adapter is bounded and sanitized', () => {
@@ -440,4 +665,378 @@ test('command adapter is bounded and sanitized', () => {
   assert.equal(seen.maxBuffer, 1024 * 1024);
   assert.equal(seen.shell, false);
   assert.deepEqual(qualify.createCommandAdapter(() => { throw new Error('boom'); })('x'), { ok: false, stdout: '', stderr: 'command-failed' });
+});
+
+// ---------------------------------------------------------------- journal correspondence: every tampering is rejected
+function rewriteJournal(src, mutate) {
+  const recs = readFileSync(src, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const out = mutate(recs) ?? recs;
+  let prev = '0'.repeat(64); const lines = [];
+  out.forEach((r, i) => { const line = JSON.stringify({ ...r, seq: i, prevHash: prev }); prev = createHash('sha256').update(line).digest('hex'); lines.push(line); });
+  const dst = join(privateDir(), 'tampered.ndjson');
+  writeFileSync(dst, `${lines.join('\n')}\n`, { mode: 0o600 });
+  return dst;
+}
+test('verifyJournalCorrespondence rejects each tampering with its own reason', async () => {
+  const f = fakeDeps(); const r = await runWith(f);
+  assert.equal(r.verdict, 'PASS');
+  const verify = (mutate) => qualify.verifyJournalCorrespondence(r, rewriteJournal(r.journal.path, mutate));
+  const drop = (pred) => (recs) => { const i = recs.findIndex(pred); recs.splice(i, 1); };
+  const edit = (pred, fn) => (recs) => { fn(recs.find(pred)); };
+  assert.deepEqual(verify(() => undefined), { ok: true, reasons: [] }, 'rechained untouched copy verifies');
+  const cases = [
+    ['missing group-result', drop((x) => x.event === 'group-result'), 'group-result-missing'],
+    ['wrong sourceSha', edit((x) => x.event === 'admitted', (x) => { x.sourceSha = 'b'.repeat(40); }), 'source-sha-mismatch'],
+    ['wrong admitted scope', edit((x) => x.event === 'admitted', (x) => { x.scope = 'sql'; }), 'scope-mismatch'],
+    ['wrong final scope', edit((x) => x.event === 'final', (x) => { x.scope = 'native'; }), 'final-scope-mismatch'],
+    ['final source mismatch', edit((x) => x.event === 'final', (x) => { x.sourceSha = 'c'.repeat(40); }), 'final-source-sha-mismatch'],
+    ['unreleased resource', drop((x) => x.event === 'resource-released'), 'resource-unreleased'],
+    ['unresolved resource missing from owned[]', edit((x) => x.event === 'resource-released', (x) => { x.event = 'resource-unresolved'; }), 'unresolved-not-in-owned'],
+    ['final.unrun mismatch', edit((x) => x.event === 'final', (x) => { x.unrun = ['native-cancel']; }), 'final-unrun-mismatch'],
+    ['final.owned mismatch', edit((x) => x.event === 'final', (x) => { x.owned = [{ resourceId: 'sql/x' }]; }), 'final-owned-mismatch'],
+    ['group-result status differs from result', edit((x) => x.event === 'group-result', (x) => { x.status = 'FAIL'; }), 'group-result-mismatch'],
+    ['final missing', drop((x) => x.event === 'final'), 'final-missing'],
+    ['first record not admitted', drop((x) => x.event === 'admitted'), 'first-not-admitted'],
+    ['group-result without group-start', drop((x) => x.event === 'group-start'), 'group-result-unlaunched'],
+  ];
+  for (const [label, mutate, reason] of cases) {
+    const v = verify(mutate);
+    assert.equal(v.ok, false, label);
+    assert.ok(v.reasons.includes(reason), `${label}: ${v.reasons.join(',')}`);
+  }
+  // an unrun group that was nevertheless launched
+  const unrunResult = { ...r, cases: r.cases.map((c) => (c.id === 'native-cancel' ? { id: c.id, status: 'NOT RUN' } : c)) };
+  assert.ok(qualify.verifyJournalCorrespondence(unrunResult, r.journal.path).reasons.includes('unrun-group-launched'));
+  // chain / structural damage
+  const text = readFileSync(r.journal.path, 'utf8');
+  const chain = (body) => { const p = join(privateDir(), 'c.ndjson'); writeFileSync(p, body); return qualify.verifyJournalCorrespondence(r, p); };
+  assert.deepEqual(chain(text.replace('"scope":"all"', '"scope":"sql"')).reasons, ['journal-chain-broken']);
+  assert.deepEqual(chain(text.split('\n').filter((_, i) => i !== 2).join('\n')).reasons, ['journal-chain-broken']);
+  assert.deepEqual(chain(text.slice(0, -1)).reasons, ['journal-truncated']);
+  assert.deepEqual(chain('').reasons, ['journal-truncated']);
+  assert.deepEqual(chain('not json\n').reasons, ['journal-invalid-line']);
+  assert.deepEqual(qualify.verifyJournalCorrespondence(r, '/nonexistent/none.ndjson').reasons, ['journal-unreadable']);
+});
+
+// ---------------------------------------------------------------- journal and disposal registry (real, offline)
+test('real resource journal: exclusive 0600 file, chain, append failure sticky, secrets refused', () => {
+  const dir = privateDir();
+  const j = fixtureDb.openResourceJournal(dir, 't.ndjson');
+  j.append({ event: 'a' }); j.append({ event: 'b' });
+  const rc = j.close();
+  assert.equal(rc.ok, true); assert.equal(rc.records, 2); assert.match(rc.lastHash, /^[0-9a-f]{64}$/);
+  assert.throws(() => fixtureDb.openResourceJournal(dir, 't.ndjson'), (e) => e.code === 'journal-create-failed', 'O_EXCL');
+  const k = fixtureDb.openResourceJournal(dir, 'u.ndjson');
+  assert.throws(() => k.append({ event: 'x', password: 'p' }), (e) => e.code === 'journal-write-failed');
+  assert.throws(() => k.append({ event: 'ok' }), (e) => e.code === 'journal-write-failed', 'failure is sticky');
+  assert.equal(k.close().ok, false);
+  assert.equal(statSync0600(join(dir, 't.ndjson')), true);
+});
+const statSync0600 = (p) => (statSync(p).mode & 0o777) === 0o600;
+
+test('disposal registry: reverse order, every result journaled and observed, a failure is sticky', async () => {
+  const seen = []; const events = [];
+  const reg = fixtureDb.createDisposalRegistry({ journal: { append: (e) => events.push(e) } });
+  reg.register('a', 'one', async () => { seen.push('one'); });
+  reg.register('b', 'two', async () => { seen.push('two'); throw Object.assign(new Error('x'), { code: 'boom' }); });
+  reg.register('c', 'three', async () => { seen.push('three'); });
+  const res = await reg.disposeAll();
+  assert.deepEqual(seen, ['three', 'two', 'one']);
+  assert.deepEqual(res.map((x) => [x.label, x.ok]), [['three', true], ['two', false], ['one', true]]);
+  assert.equal(reg.failed, true);
+  assert.deepEqual(events.map((e) => e.ok), [true, false, true]);
+  assert.equal(reg.pending, 0);
+  assert.equal((await reg.disposeAll()).length, 3, 'idempotent: nothing is disposed twice');
+  assert.deepEqual(seen, ['three', 'two', 'one']);
+});
+
+// ---------------------------------------------------------------- composition: real liveDeps + runner over functional instrumented fakes
+// Functional fakes (not throwing doubles): fake command/Docker adapter, fake pg Pool/Client, fake Temporal host/worker/client registrations,
+// fake fixture module for the Postgres/Temporal acquisition. They record every call and really return resources. Real: liveDeps wiring,
+// runner, journal, disposal registry, harness, fake provider fetch, case-name scans. NOT driven here: real createFixtureDb against Docker
+// and real createNativeFixture against Temporal (need live resources).
+const srcText = (f) => readFileSync(here(f), 'utf8');
+const scan = (src, re) => [...new Set([...src.matchAll(re)].map((m) => m[1]))].sort();
+
+async function composed(over = {}) {
+  const tm = over.tm ?? makeTimers();
+  const dir = privateDir();
+  const log = []; const docker = []; const probes = { sql: [], native: [] };
+  const realFx = await esm('./fixture-db.mjs');
+  const realNative = await esm('./native-cases.mjs');
+  const cmd = (c, a = []) => { docker.push([c, ...a]); log.push(`cmd:${c}:${a[0] ?? ''}`); return { ok: true, stdout: '', stderr: '' }; };
+  class FakeClient { async query() { return { rows: [] }; } async end() { log.push('client.end'); } }
+  class FakePool { constructor(cfg) { this.cfg = cfg; } async end() { log.push('pool.end'); } }
+  const workerModule = Object.freeze({ fakeWorkerModule: true });
+  let seq = 0;
+  const fakeCreateFixtureDb = async (admission, deps) => {
+    assert.equal(admission.ok, true); assert.equal(admission.live, true);
+    assert.equal(deps.run, cmd, 'liveDeps hands the command adapter through'); assert.equal(deps.Client, FakeClient); assert.equal(deps.Pool, FakePool);
+    assert.equal(deps.custodyDir, dir); assert.equal(deps.sourceSha, SHA); assert.equal(typeof deps.createDatabase, 'function'); assert.equal(typeof deps.applyMigrations, 'function');
+    assert.ok(deps.signal instanceof AbortSignal, 'the runner abort signal reaches the fixture');
+    const cid = `cid-${(seq += 1)}`;
+    const journal = deps.journal;
+    const registry = deps.registry ?? realFx.createDisposalRegistry({ journal });
+    const state = { signal: deps.signal };
+    const checkpoint = () => { if (state.signal?.aborted) throw Object.assign(new Error('aborted'), { code: 'aborted' }); };
+    journal.append({ event: 'resource-intent', kind: 'postgres-docker', containerName: `name-${cid}` });
+    deps.run('docker', ['create', `name-${cid}`]);
+    if (over.hangAcquire) await new Promise(() => {});
+    if (over.lateAck) { await new Promise((res) => state.signal.addEventListener('abort', res, { once: true })); }
+    journal.append({ event: 'resource-acquired', ownerReceiptId: cid });
+    const track = (kind, label, obj, method) => realFx.trackDisposable(registry, kind, label, obj, method);
+    const ctx = Object.freeze({
+      owned: Object.freeze({ kind: 'owned-fixture-db', database: 'fixture_db', databaseOid: 7, containerId: cid }), seeded: {}, historicalBefore: {}, prefix: { tags: [], next: 'x' },
+      q: async (text) => (/clock_timestamp/.test(text) ? [{ t: new Date(1_900_000_000_000) }] : /inference_paid_lane/.test(text) ? [{ mode: 'closed', stopped: false, revision: 1, a: null }] : []),
+      adminClient: track('client', 'admin-observer', new FakeClient(), 'end'),
+      adminDatabase: track('managed-database', 'admin', { transaction: async () => {}, close: async () => { log.push('db.close:admin'); } }, 'close'),
+      database: (role) => track('managed-database', role, { close: async () => { log.push(`db.close:${role}`); } }, 'close'),
+      pool: (role) => track('pool', role, new deps.Pool({ role }), 'end'),
+      roleConn: () => ({}), journal, registry, ownerReceiptId: cid, checkpoint,
+      attach: ({ signal = null } = {}) => { state.signal = signal; },
+      release: async () => { await registry.disposeAll(); deps.run('docker', ['rm', '-f', cid]); journal.append({ event: 'resource-released', containerId: cid, via: 'owner-receipt' }); return true; },
+    });
+    return ctx;
+  };
+  const fakeCreateNativeFixture = async (adm) => {
+    assert.equal(adm.address, '127.0.0.1:7233'); assert.equal(typeof adm.recordCustody, 'function'); assert.equal(typeof adm.attemptId, 'string');
+    assert.ok(adm.registry && typeof adm.registry.register === 'function', 'one shared disposal registry');
+    adm.journal.append({ event: 'resource-intent', kind: 'temporal-namespace', plannedName: 'ns-planned' });
+    log.push('namespace.create'); adm.recordCustody({ type: 'namespace-admitted' });
+    adm.journal.append({ event: 'resource-acquired', ownerReceiptId: 'ns-id-1', kind: 'temporal-namespace' });
+    const host = { client: { workflowService: {}, workflow: {} } };
+    adm.registry.register('temporal-host', 'host-and-client', async () => { log.push('host.close'); });
+    adm.registry.register('temporal-worker', 'fixture-worker', async () => { log.push('worker.stop'); });
+    adm.registry.register('owned-runs', 'owned-workflow-runs', async () => { log.push('owned-runs.cleanup'); });
+    let closed = false;
+    return Object.freeze({
+      admission: { id: 'ns-id-1', name: 'ns-planned' }, host, client: host.client, custody: {}, queue: 'if-e1-typed-fixture', owned: [], registry: adm.registry,
+      startWorker: async () => ({}), stopWorker: async () => {}, workflowBundle: async () => ({}), checkpoint: () => {}, attach: () => {},
+      close: async () => { if (closed) return; closed = true; await adm.registry.disposeAll(); adm.journal.append({ event: 'resource-released', kind: 'temporal-namespace', retained: true }); },
+    });
+  };
+  const fakeInfra = { openCustodyJournal: ({ path }) => { writeFileSync(path, 'custody-rows\n', { mode: 0o600 }); log.push('custody.open'); return { append() {}, close() { log.push('custody.close'); } }; } };
+  const seams = {
+    cmd,
+    lazy: async (rel) => {
+      if (rel === './fixture-db.mjs') return { ...realFx, createFixtureDb: fakeCreateFixtureDb };
+      if (rel === './native-cases.mjs') return { ...realNative, createNativeFixture: fakeCreateNativeFixture, createNativeCustodyAdapters: async (native) => ({ namespaceId: native.admission.id, namespaceName: native.admission.name, verifyAdmission: async () => ({}), verifyTerminal: async () => null }) };
+      if (rel.endsWith('infra/verification/smoke/temporal/qualify.mjs')) return fakeInfra;
+      return esm(rel);
+    },
+    pkg: async (name) => ({
+      pg: { default: { Client: FakeClient, Pool: FakePool } },
+      '@offscreen/db': { createDatabase: () => ({ close: async () => {} }) },
+      '@offscreen/db/migrate': { applyMigrations: async () => {} },
+      '@temporalio/worker': workerModule,
+    })[name] ?? assert.fail(`unexpected package ${name}`),
+  };
+  const live = qualify.liveDeps({ live: true, sourceSha: SHA, custodyDir: dir }, OK_ENV, seams);
+  const mk = (id, bucket) => Object.freeze({ id, run: async (fx, ctl) => { log.push(`run:${id}`); bucket.push({ id, fx, ctl }); return over.runResult?.(id, fx, ctl); } });
+  const deps = {
+    ...live,
+    git: { head: () => SHA, clean: () => true },
+    target: { nativeAddress: live.target.nativeAddress, devTarget: async () => ({ profile: 'dev' }) },
+    clock: tm.clock, timer: tm.timer,
+    createSqlCases: () => SQL_IDS.map((id) => mk(id, probes.sql)),
+    createNativeCases: () => NATIVE_IDS.map((id) => mk(id, probes.native)),
+  };
+  const run = (scope = 'all') => drive(qualify.createQualificationRunner(deps).run({ live: true, sourceSha: SHA, custodyDir: dir, scope }), tm, 80);
+  return { run, log, docker, probes, dir, tm, workerModule, FakeClient, FakePool, deps };
+}
+const acknowledged = (path) => new Set(readJournal(path).filter((r) => r.event === 'resource-acquired').map((r) => r.ownerReceiptId));
+
+test('liveDeps composition: real runner over functional fakes PASSes with exact context keys, ordered disposal and owner-receipt cleanup', async () => {
+  const seen = {};
+  const c = await composed({ runResult: async (id, fx) => {
+    if (id !== 'native-direct') return;
+    const before = fx.harness.fetchCount();
+    const res = await fx.fake.fetch('http://fake.invalid', { body: JSON.stringify({ tools: [] }), method: 'POST' });
+    Object.assign(seen, { status: res.status, delta: fx.harness.fetchCount() - before, fakeCount: fx.fake.count(), before });
+  } });
+  assert.equal(c.deps.fs.uid(), process.getuid?.());
+  const r = await c.run('all');
+  assert.equal(r.verdict, 'PASS', JSON.stringify({ code: r.code, cases: r.cases.filter((x) => x.status !== 'PASS'), owned: r.owned }));
+  assert.equal(r.scope, 'all');
+  assert.equal(c.probes.sql.length, 7); assert.equal(c.probes.native.length, 5);
+  assert.ok(c.probes.sql.every((p) => p.ctl.signal instanceof AbortSignal && Number.isFinite(p.ctl.deadlineMs)));
+
+  // --- context keys the cases read, enumerated from source text ---
+  const nSrc = srcText('./native-cases.mjs'); const sSrc = srcText('./sql-cases.mjs');
+  const fx = c.probes.native[0].fx;
+  for (const k of ['native', 'sql', 'harness', 'fake', 'workerModule']) assert.ok(k in fx, `native ctx.${k}`);
+  assert.equal(fx.workerModule, c.workerModule);
+  const nativeFirst = scan(nSrc, /\bctx\.([a-zA-Z]+)/g);
+  assert.deepEqual(nativeFirst.filter((k) => !(k in fx)), [], 'every ctx.<name> read by native-cases exists on the composed context');
+  for (const [parent, obj] of [['native', fx.native], ['sql', fx.sql], ['fake', fx.fake], ['harness', fx.harness]]) {
+    const names = scan(nSrc, new RegExp(`\\bctx\\.${parent}\\.([a-zA-Z]+)`, 'g'));
+    assert.deepEqual(names.filter((k) => !(k in obj)), [], `ctx.${parent}.<name> exists`);
+  }
+  assert.deepEqual(scan(nSrc, /\bfake\.([a-zA-Z]+)/g).filter((k) => typeof fx.fake[k] !== 'function'), []);
+  // the SQL context: names read by sql-cases exist on the composed SQL fixture
+  const sctx = c.probes.sql[0].fx;
+  assert.deepEqual(scan(sSrc, /\bctx\.([a-zA-Z]+)/g).filter((k) => !(k in sctx)), [], 'sql-cases ctx.<name> exist on the SQL fixture context');
+  // fake fetch is functional and the harness counts through it
+  assert.deepEqual([seen.status, seen.delta, seen.fakeCount], [200, 1, seen.before + 1]);
+  assert.equal(fx.native.admission.id, 'ns-id-1');
+  assert.equal(typeof fx.checkpoint, 'function');
+
+  // --- disposal order, all observed ---
+  const idx = (s, from = 0) => c.log.indexOf(s, from);
+  const nStart = idx('namespace.create');
+  const seqNative = ['owned-runs.cleanup', 'worker.stop', 'host.close'].map((s) => idx(s, nStart));
+  assert.ok(seqNative.every((i) => i > nStart) && seqNative[0] < seqNative[1] && seqNative[1] < seqNative[2], `native disposal order: ${seqNative}`);
+  const cClose = idx('custody.close'); const lastRm = c.log.lastIndexOf('cmd:docker:rm');
+  assert.ok(seqNative[2] < cClose && cClose < lastRm, 'registry (native then SQL handles), custody journal, then SQL owner-receipt release');
+  assert.ok(idx('client.end', nStart) > seqNative[2], 'SQL handles disposed after Temporal handles');
+  assert.ok(idx('db.close:admin', nStart) > seqNative[2]);
+  const recs = readJournal(r.journal.path);
+  const disposed = recs.filter((x) => x.event === 'resource-disposed');
+  assert.ok(disposed.length >= 3 + 7 * 2, 'every registered disposal journaled');
+  assert.ok(disposed.every((x) => x.ok === true));
+  const custody = recs.find((x) => x.event === 'native-custody');
+  assert.ok(custody && /^native-custody-/.test(custody.file) && /^[0-9a-f]{64}$/.test(custody.finalHash));
+
+  // --- owner-receipt-only cleanup: every destructive command targets a journaled acknowledged id; none otherwise ---
+  const acks = acknowledged(r.journal.path);
+  const rms = c.docker.filter((d) => d[1] === 'rm');
+  assert.equal(rms.length, 8, '7 SQL groups + the native-scope SQL ledger fixture');
+  assert.ok(rms.every((d) => acks.has(d[3])), 'rm only on acknowledged owner receipts');
+  assert.equal(new Set(rms.map((d) => d[3])).size, 8);
+  assert.equal(c.docker.filter((d) => d[1] === 'create').length, 8);
+  assert.equal(qualify.verifyJournalCorrespondence(r, r.journal.path).ok, true);
+});
+
+test('liveDeps composition: scope sql composes no Temporal; scope native composes its own SQL ledger; both PARTIAL', async () => {
+  const s = await composed(); const rs = await s.run('sql');
+  assert.equal(rs.verdict, 'PARTIAL'); assert.equal(s.probes.native.length, 0); assert.equal(s.log.includes('namespace.create'), false);
+  const n = await composed(); const rn = await n.run('native');
+  assert.equal(rn.verdict, 'PARTIAL'); assert.equal(n.probes.sql.length, 0);
+  assert.equal(n.docker.filter((d) => d[1] === 'create').length, 1, 'native acquires its own SQL ledger fixture');
+  assert.equal(n.docker.filter((d) => d[1] === 'rm').length, 1);
+  assert.ok(n.probes.native.every((p) => p.fx.sql && p.fx.harness));
+});
+
+test('liveDeps composition: unacknowledged acquisition that never returns is unresolved-intent and NO destructive call is made', async () => {
+  const c = await composed({ hangAcquire: true });
+  const r = await c.run('all');
+  assert.equal(r.verdict, 'FAIL'); assert.equal(r.cases[0].code, 'group-timeout');
+  assert.deepEqual(r.owned.map((o) => [o.resourceId, o.state, o.ownerReceiptId]), [['sql/migrations-roles/postgres', 'unresolved-intent', null]]);
+  assert.equal(c.docker.filter((d) => d[1] === 'rm' || d[1] === 'kill' || d[1] === 'stop').length, 0, 'no destructive command for an unacknowledged intent');
+  assert.equal(c.docker.some((d) => d[0] !== 'docker' || d[1] !== 'create'), false, 'only the create attempt ran');
+  assert.equal(c.probes.sql.length, 0); assert.equal(c.probes.native.length, 0);
+  assert.ok(readJournal(r.journal.path).some((x) => x.event === 'unresolved-intent' && x.resourceId === 'sql/migrations-roles/postgres'));
+  assert.ok(c.tm.timers.some((t) => t.ms === 60_000 && t.fired) && c.tm.timers.some((t) => t.ms === 10_000 && t.fired), 'setup bound then settle grace, in order');
+  assert.equal(qualify.verifyJournalCorrespondence(r, r.journal.path).ok, true, 'explicitly unresolved and reflected in owned[]');
+  const hidden = qualify.verifyJournalCorrespondence({ ...r, owned: [] }, r.journal.path);
+  assert.equal(hidden.ok, false);
+  assert.ok(hidden.reasons.includes('unresolved-not-in-owned'));
+});
+
+test('liveDeps composition: acquisition acknowledged only after the abort (late) is journaled late-acquired and cleaned only via its owner receipt', async () => {
+  const c = await composed({ lateAck: true });
+  const r = await c.run('sql');
+  assert.equal(r.verdict, 'FAIL'); assert.equal(r.cases[0].code, 'group-timeout');
+  const recs = readJournal(r.journal.path);
+  const iLate = recs.findIndex((x) => x.event === 'late-acquired'); const iRel = recs.findIndex((x) => x.event === 'resource-released');
+  assert.ok(iLate > 0 && iRel > iLate);
+  assert.equal(recs[iLate].ownerReceiptId, 'cid-1');
+  assert.deepEqual(c.docker.filter((d) => d[1] === 'rm'), [['docker', 'rm', '-f', 'cid-1']]);
+  assert.deepEqual(r.owned, []);
+  assert.equal(c.probes.sql.length, 0, 'the case never ran on a late fixture');
+  const v = qualify.verifyJournalCorrespondence(r, r.journal.path);
+  assert.ok(!v.reasons.includes('resource-lifecycle-invalid') && !v.reasons.includes('resource-unreleased'), v.reasons.join(','));
+});
+
+test('liveDeps composition: a hanging case is aborted (abort observed), the SQL fixture is released, and the next group waits for settlement', async () => {
+  const state = { order: [] };
+  const c = await composed({ runResult: (id, fx, ctl) => {
+    if (id !== 'historical-import') return undefined;
+    return new Promise((_, reject) => ctl.signal.addEventListener('abort', () => { state.order.push('abort'); setImmediate(() => { state.order.push('settled'); reject(new Error('x')); }); }, { once: true }));
+  } });
+  const r = await c.run('sql');
+  assert.deepEqual(state.order, ['abort', 'settled']);
+  assert.equal(c.probes.sql.map((p) => p.id).join(','), 'migrations-roles,historical-import');
+  assert.equal(c.docker.filter((d) => d[1] === 'rm').length, 2, 'both started fixtures released through their receipts');
+  assert.equal(r.verdict, 'FAIL');
+  assert.ok(c.log.indexOf('run:historical-import') < c.log.lastIndexOf('cmd:docker:rm'));
+});
+
+// ---------------------------------------------------------------- real harness / authority / normalizer (offline)
+async function stubHarness() {
+  const closed = [];
+  const ctx = {
+    q: async (t) => (/clock_timestamp/.test(t) ? [{ t: new Date() }] : /inference_paid_lane/.test(t) ? [{ mode: 'closed', stopped: false, revision: 1, a: null }] : []),
+    owned: { database: 'd', databaseOid: 1 }, checkpoint() {}, adminDatabase: {}, registry: fixtureDb.createDisposalRegistry(),
+    database: (role) => ({ close: async () => { closed.push(role); } }),
+  };
+  const h = await fixtureDb.createSqlHarness({ fetchCounter: { post: async () => {}, count: () => 0 } })(ctx);
+  return { h, ctx, closed };
+}
+
+test('every h.<name> / ctx.harness.<name> call site in the case sources exists on the real harness', async () => {
+  const { h } = await stubHarness();
+  const sqlNames = scan(srcText('./sql-cases.mjs'), /\bh\.([a-zA-Z]+)/g);
+  const nativeNames = scan(srcText('./native-cases.mjs'), /\bctx\.harness\.([a-zA-Z]+)/g);
+  assert.ok(sqlNames.length > 20 && nativeNames.length > 3);
+  assert.deepEqual([...sqlNames, ...nativeNames].filter((k) => !(k in h)), []);
+  for (const k of ['ports', 'closeOperation', 'attemptCounts']) assert.equal(typeof h[k], 'function', k);
+});
+
+test('harness: operation close is distinct from dispose; no duplicate close; the old h.close(...) call shape is gone', async () => {
+  const { h, closed, ctx } = await stubHarness();
+  assert.equal('close' in h, false, 'no ambiguous close key');
+  assert.notEqual(h.closeOperation, h.dispose);
+  assert.equal(/\bh\.close\(/.test(srcText('./sql-cases.mjs')) || /\bharness\.close\(/.test(srcText('./native-cases.mjs')), false);
+  const fxSrc = srcText('./fixture-db.mjs');
+  const apiBlock = fxSrc.slice(fxSrc.indexOf('const api = {'), fxSrc.indexOf('const descriptors = Object.getOwnPropertyDescriptors(api)'));
+  assert.equal(/(^|[\s,{])close[,\s:]/.test(apiBlock.replace(/closeOperation|closers/g, '')), false, 'api has no close key');
+  // OFFLINE-CHECKABLE PART ONLY: an operation close that fails (needs SQL for the real path) does not dispose the harness.
+  await assert.rejects(() => h.closeOperation({ operationId: 'x' }, { reason: 'terminal' }), (e) => e?.code !== 'harness-disposed');
+  const ports = await h.ports();
+  assert.ok(ports.runtime && ports.operator, 'harness still usable after an operation-close attempt');
+  assert.deepEqual(closed, []);
+  await h.dispose();
+  assert.ok(closed.length >= 1, 'dispose closes the DB handles it created');
+  await assert.rejects(() => h.ports(), (e) => e.code === 'harness-disposed');
+  await h.dispose();
+  assert.equal(ctx.registry.pending, 1, 'registered disposal still pending in the shared registry (memoized dispose is idempotent)');
+});
+
+test('real-route authority: passes verifyTrustedRouteDigests, equals inferenceRouteHash, tamper fails', async () => {
+  const route = await fixtureDb.buildE1RouteAuthority(Date.now());
+  const { inferenceRoute, inferenceRouteHash } = await esm('../../../../../packages/ai/inference/dist/route.js');
+  const A = cjs('../../../../../packages/commerce/usage-custody/dist/src/authority.js');
+  assert.equal(route.routeHash, inferenceRouteHash);
+  assert.equal(route.routeId, inferenceRoute.routeId);
+  assert.equal(route.model, inferenceRoute.model);
+  assert.equal(route.issuer, inferenceRoute.issuer);
+  assert.equal(route.sourceDigest, A.E1_SOURCE_DIGEST);
+  assert.equal(A.verifyTrustedRouteDigests(route), true);
+  assert.equal(A.verifyTrustedRouteDigests({ ...route, model: 'other/model' }), false);
+  assert.equal(A.verifyTrustedRouteDigests({ ...route, executionPolicyDigest: 'f'.repeat(64) }), false);
+  assert.equal(A.verifyTrustedRouteDigests({ ...route, sourceDigest: 'f'.repeat(64) }), false);
+  assert.deepEqual(route.perAttempt, { requests: '1', input_tokens: '128000', generated_tokens: '1024', microusd: '19815', background_jobs: '0' });
+  const synthetic = fixtureDb.deriveSyntheticIssuerRoute(route);
+  assert.notEqual(synthetic.issuer, route.issuer);
+  assert.notEqual(synthetic.routeId, route.routeId);
+});
+
+test('normalized observation: real normalizer output unmodified; digest covers {observation, attemptId, wireHash, transport}', async () => {
+  const { normalizeCompletion } = await esm('../../../../../packages/ai/inference/dist/providers/openrouter/normalize.js');
+  const { sha256CanonicalJson } = cjs('../../../../../packages/commerce/usage-custody/dist/src/encoding.js');
+  for (const [phase, recipe] of [['terminal', 'direct.v1'], ['tool', 'read-then-result.v1'], ['terminal', 'read-then-result.v1']]) {
+    const body = fixtureDb.synthesizeCompletionBody({ phase, id: 'gen-fixed', input: 78000, output: 500, charge: 12000 });
+    const direct = normalizeCompletion(body, null, phase, recipe);
+    const built = await fixtureDb.buildOrdinaryObservation({ phase, recipe, externalId: 'gen-fixed', input: 78000, output: 500, charge: 12000 });
+    assert.deepEqual(built, direct, `${phase}/${recipe} equals the real normalizer output`);
+    assert.ok(direct && typeof direct === 'object');
+    const parts = { attemptId: 'attempt-1', wireHash: 'a'.repeat(64), transport: 'completion' };
+    const full = sha256CanonicalJson({ observation: built, ...parts });
+    assert.notEqual(full, sha256CanonicalJson(built), 'the old observation-only digest differs from the production formula');
+    for (const k of Object.keys(parts)) { const { [k]: _omit, ...rest } = parts; assert.notEqual(full, sha256CanonicalJson({ observation: built, ...rest }), `digest depends on ${k}`); }
+  }
+  const prod = readFileSync(here('../../../../../packages/commerce/usage-custody/dist/src/settlement.js'), 'utf8');
+  assert.match(prod, /\(0,\s*encoding_js_1\.sha256CanonicalJson\)\(\{\s*observation,\s*attemptId:\s*evidence\.attemptId,\s*wireHash:\s*evidence\.wireHash,\s*transport:\s*evidence\.transport,?\s*\}\)|sha256CanonicalJson\)?\(\{\s*observation,\s*attemptId:\s*evidence\.attemptId,\s*wireHash:\s*evidence\.wireHash,\s*transport:\s*evidence\.transport/);
+  assert.match(srcText('./fixture-db.mjs'), /observationDigest: sha256CanonicalJson\(\{ observation: ob, attemptId: a\.attemptId, wireHash: a\.wire\.wireHash, transport: 'completion' \}\)/);
 });

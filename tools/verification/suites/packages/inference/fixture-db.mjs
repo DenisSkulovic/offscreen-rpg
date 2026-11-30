@@ -3,8 +3,10 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
   closeSync,
+  constants as fsConstants,
   copyFileSync,
   fstatSync,
+  fsyncSync,
   mkdirSync,
   mkdtempSync,
   openSync,
@@ -134,23 +136,85 @@ export function buildRoleGrantStatements({ database, runtimePassword, operatorPa
   return out;
 }
 
-// ---- 0600 append journal (sanitized public facts only) ----
+// ---- hardened 0600 exclusive append journal (sanitized public facts only; IF-E1-17 T05) ----
+export const JOURNAL_GENESIS = '0'.repeat(64);
+/**
+ * O_CREAT|O_EXCL|O_WRONLY|O_NOFOLLOW 0600 in the (already verified) custody dir; fstat uid/mode; fsync per record;
+ * `seq` + `prevHash` chain where each hash is sha256 of the exact record line (without newline).
+ * Any append failure is fatal for this journal (`journal-write-failed`). close() -> {ok, records, lastHash}.
+ */
 export function openResourceJournal(custodyDir, name = 'sql-resource-journal.ndjson', fsx = {}) {
   const open = fsx.openSync ?? openSync;
-  const fd = open(join(custodyDir, name), 'a', 0o600);
+  const write = fsx.writeSync ?? writeSync;
+  const sync = fsx.fsyncSync ?? fsyncSync;
+  const closeFd = fsx.closeSync ?? closeSync;
+  const path = join(custodyDir, name);
+  let fd;
+  try {
+    fd = open(path, fsConstants.O_CREAT | fsConstants.O_EXCL | fsConstants.O_WRONLY | (fsConstants.O_NOFOLLOW ?? 0), 0o600);
+  } catch { throw fail('journal-create-failed'); }
   const st = (fsx.fstatSync ?? fstatSync)(fd);
-  if ((st.mode & 0o077) !== 0) {
-    (fsx.closeSync ?? closeSync)(fd);
+  const uid = fsx.uid ?? process.getuid?.();
+  if ((st.mode & 0o077) !== 0 || (uid !== undefined && st.uid !== uid)) {
+    closeFd(fd);
     throw fail('journal-mode-refused');
   }
+  let seq = 0; let prev = JOURNAL_GENESIS; let failed = false; let closed = false;
   return Object.freeze({
+    path,
     append(event) {
-      const line = JSON.stringify({ at: Date.now(), ...event });
-      if (/password|secret|credential|connection/i.test(line)) throw fail('journal-secret-refused');
-      (fsx.writeSync ?? writeSync)(fd, `${line}\n`);
+      if (failed || closed) throw fail('journal-write-failed');
+      try {
+        const line = JSON.stringify({ ...event, seq, prevHash: prev, at: Date.now() });
+        if (/password|secret|credential|connection/i.test(line)) throw fail('journal-secret-refused');
+        const bytes = Buffer.from(`${line}\n`, 'utf8');
+        let off = 0;
+        while (off < bytes.length) off += write(fd, bytes, off, bytes.length - off);
+        sync(fd);
+        prev = createHash('sha256').update(line).digest('hex');
+        seq += 1;
+        return seq;
+      } catch { failed = true; throw fail('journal-write-failed'); }
     },
-    close: () => (fsx.closeSync ?? closeSync)(fd),
+    close() {
+      if (!closed) { closed = true; try { closeFd(fd); } catch { failed = true; } }
+      return { ok: !failed, records: seq, lastHash: prev };
+    },
   });
+}
+
+/**
+ * One disposal registry for every pool, client, managed database, recording proxy, Temporal host/worker/client and owned Run.
+ * Each registers on creation; disposeAll() awaits each disposal (reverse creation order), reports every result and journals it.
+ * A failed disposal is sticky (`failed`) and must be reported as cleanup-ambiguous, never PASS.
+ */
+export function createDisposalRegistry({ journal = null } = {}) {
+  const entries = []; const results = []; let failed = false;
+  return Object.freeze({
+    register(kind, label, fn) { if (typeof fn !== 'function') throw fail('adapter-missing'); entries.push({ kind, label, fn }); },
+    async disposeAll() {
+      for (const e of entries.splice(0).reverse()) {
+        let ok = true; let code = null;
+        try { await e.fn(); } catch (err) { ok = false; failed = true; code = typeof err?.code === 'string' && /^[a-z0-9-]{1,64}$/.test(err.code) ? err.code : 'dispose-failed'; }
+        results.push({ kind: e.kind, label: e.label, ok, code });
+        try { journal?.append({ event: 'resource-disposed', kind: e.kind, label: e.label, ok, code }); } catch { failed = true; }
+      }
+      return results.slice();
+    },
+    get failed() { return failed; },
+    get pending() { return entries.length; },
+    results: () => results.slice(),
+  });
+}
+/** Register obj[method] as a disposal (memoized, so an in-case end plus registry disposal never double-ends). */
+export function trackDisposable(registry, kind, label, obj, method) {
+  if (typeof obj?.[method] !== 'function') return obj;
+  const original = obj[method].bind(obj);
+  let p = null;
+  const once = () => (p ??= Promise.resolve().then(original));
+  try { Object.defineProperty(obj, method, { value: once, configurable: true, writable: true }); } catch { /* frozen handle: registry still disposes once */ }
+  registry?.register(kind, label, once);
+  return obj;
 }
 
 // ---- migrations: copied historical prefix ----
@@ -182,34 +246,48 @@ export async function createFixtureDb(admission, deps) {
   for (const k of ['run', 'Client', 'Pool', 'custodyDir', 'sourceSha', 'migrationsDir', 'createDatabase', 'applyMigrations']) {
     if (deps?.[k] === undefined) throw fail('adapter-missing');
   }
+  // Cooperative cancellation: runner supplies {signal}; acquisition and later case steps stop at checkpoints.
+  const control = { signal: deps.signal ?? null, deadlineMs: deps.deadlineMs ?? null };
+  const checkpoint = () => { if (control.signal?.aborted) throw fail('aborted'); };
+  const ownJournal = deps.journal ? null : openResourceJournal(deps.custodyDir, undefined, deps.fs);
+  const journal = deps.journal ?? ownJournal;
+  const registry = deps.registry ?? createDisposalRegistry({ journal });
   const { planPostgresDockerResource } = await dockerPlan();
   const { createPostgresDockerResource, releasePostgresDockerResource, cleanupPartialPostgresDockerResource } = await docker();
   const runId = deps.runId ?? randomBytes(8).toString('hex');
   const base = { profile: 'single', runId, env: deps.env ?? {}, run: deps.run };
   const planned = planPostgresDockerResource({ ...base, live: false });
-  if (!planned.ok) throw fail('plan-refused');
+  if (!planned.ok) { ownJournal?.close(); throw fail('plan-refused'); }
   const plan = planned.plan;
-  const journal = openResourceJournal(deps.custodyDir, undefined, deps.fs);
-  journal.append({ event: 'plan', runId, containerName: plan.containerName });
+  checkpoint();
+  // Intent is journaled BEFORE acquisition. Without a later resource-acquired it stays unresolved-intent and is never destroyed by name.
+  journal.append({ event: 'resource-intent', kind: 'postgres-docker', runId, containerName: plan.containerName });
   const created = await createPostgresDockerResource({ ...base, live: true, plan, Client: deps.Client });
   if (!created.ok) {
     journal.append({ event: 'create-failed', reason: created.reason, receipt: created.ownerReceipt ?? null });
     if (created.containerId) {
+      journal.append({ event: 'resource-acquired', ownerReceiptId: created.containerId, partial: true });
       const c = await cleanupPartialPostgresDockerResource({ containerId: created.containerId, plan, run: deps.run });
-      journal.append({ event: c.ok ? 'partial-cleaned' : 'unresolved', containerId: created.containerId });
-    } else journal.append({ event: 'unresolved-unknown-create' });
-    journal.close();
+      journal.append({ event: c.ok ? 'resource-released' : 'resource-unresolved', containerId: created.containerId, via: 'partial-cleanup' });
+    } else journal.append({ event: 'create-unacknowledged' });
+    ownJournal?.close();
     throw fail('resource-create-failed');
   }
-  journal.append({ event: 'owned', receipt: created.ownerReceipt });
+  const ownerReceiptId = created.ownerReceipt?.containerId ?? created.resource.containerId;
+  journal.append({ event: 'resource-acquired', ownerReceiptId, receipt: created.ownerReceipt });
   const res = created.resource;
+  let released = null;
   const release = async () => {
+    if (released !== null) return released;
+    await registry.disposeAll();
     const r = await releasePostgresDockerResource({ resource: res, plan, run: deps.run });
-    journal.append({ event: r.ok ? 'released' : 'unresolved', containerId: res.containerId, reason: r.reason ?? null });
-    journal.close();
-    return r.ok;
+    journal.append({ event: r.ok ? 'resource-released' : 'resource-unresolved', containerId: res.containerId, via: 'owner-receipt', reason: r.reason ?? null });
+    ownJournal?.close();
+    released = r.ok === true && !registry.failed;
+    return released;
   };
   try {
+    checkpoint();
     const rp = randomBytes(18).toString('hex');
     const op = randomBytes(18).toString('hex');
     const admin = await res.adminObserver.connectClient();
@@ -218,22 +296,27 @@ export async function createFixtureDb(admission, deps) {
       const idr = await admin.query('SELECT oid::int AS oid FROM pg_database WHERE datname=current_database()');
       dbOid = idr.rows[0].oid;
     } finally { await admin.end().catch(() => {}); }
+    checkpoint();
     const conn = (user, password) => ({ host: res.host, port: res.port, database: res.database, user, password });
     const migOwner = conn(res.runtimeRole, plan.credentials.runtimePassword);
     const migCfg = toDatabaseConfig(migOwner, { statement_timeout: 60_000, connectionTimeoutMillis: 5_000 });
     const prefix = copyHistoricalPrefix(deps.migrationsDir);
     await deps.applyMigrations(migCfg, prefix.dir);
     journal.append({ event: 'prefix-applied', tags: prefix.prefixTags.length });
-    const adminClient = await res.adminObserver.connectClient();
-    const q = async (text, params) => (await adminClient.query(text, params)).rows;
+    checkpoint();
+    const adminClient = trackDisposable(registry, 'client', 'admin-observer', await res.adminObserver.connectClient(), 'end');
+    const q = async (text, params) => { checkpoint(); return (await adminClient.query(text, params)).rows; };
     const seeded = await (deps.seedHistorical ?? seedHistoricalFixture)(q, { runId });
     const before = await snapshotLegacy(q);
+    checkpoint();
     await deps.applyMigrations(migCfg, deps.migrationsDir);
     journal.append({ event: 'full-applied' });
+    checkpoint();
     // verify prefix identities preserved after append
     if (JSON.stringify(before) !== JSON.stringify(await snapshotLegacy(q))) throw fail('historical-rows-changed');
     for (const stmt of buildRoleGrantStatements({ database: res.database, runtimePassword: rp, operatorPassword: op })) await adminClient.query(stmt);
     journal.append({ event: 'roles-created' });
+    checkpoint();
     const owned = Object.freeze({
       kind: 'owned-fixture-db', runId, sourceSha: deps.sourceSha, containerId: res.containerId,
       database: res.database, databaseOid: dbOid, host: res.host, port: res.port,
@@ -248,23 +331,25 @@ export async function createFixtureDb(admission, deps) {
     return Object.freeze({
       owned, seeded, historicalBefore: before, prefix: { tags: prefix.prefixTags, next: prefix.nextTag },
       q, adminClient,
-      adminDatabase: deps.createDatabase(toDatabaseConfig(adminConn), () => {}),
-      database: (role, opts = {}) => deps.createDatabase(toDatabaseConfig(roleConn[role], opts), () => {}),
+      adminDatabase: trackDisposable(registry, 'managed-database', 'admin', deps.createDatabase(toDatabaseConfig(adminConn), () => {}), 'close'),
+      database: (role, opts = {}) => trackDisposable(registry, 'managed-database', role, deps.createDatabase(toDatabaseConfig(roleConn[role], opts), () => {}), 'close'),
       roleConn: (role) => Object.freeze({ ...roleConn[role] }),
-      pool: (role) => new deps.Pool({ ...roleConn[role], max: 1 }),
-      journal,
-      release: async () => { await adminClient.end().catch(() => {}); return release(); },
+      pool: (role) => trackDisposable(registry, 'pool', role, new deps.Pool({ ...roleConn[role], max: 1 }), 'end'),
+      journal, registry, ownerReceiptId,
+      checkpoint,
+      attach: ({ signal = null, deadlineMs = null } = {}) => { control.signal = signal; control.deadlineMs = deadlineMs; },
+      release: async () => release(),
     });
   } catch (error) {
     journal.append({ event: 'setup-failed', code: error?.code ?? 'setup-failed' });
+    try { await registry.disposeAll(); } catch { /* reported through registry.failed */ }
     const c = await cleanupPartialPostgresDockerResource({ containerId: res.containerId, plan, run: deps.run, partialResource: res });
-    journal.append({ event: c.ok ? 'partial-cleaned' : 'unresolved', containerId: res.containerId });
-    journal.close();
+    journal.append({ event: c.ok ? 'resource-released' : 'resource-unresolved', containerId: res.containerId, via: 'partial-cleanup' });
+    ownJournal?.close();
     throw fail(error?.code ?? 'fixture-setup-failed');
   }
 }
 
-const LEGACY_SNAPSHOT_TABLES = ['"user"', 'generation', 'storyteller_funding', 'storyteller_run', 'storyteller_operation', 'storyteller_attempt'];
 async function snapshotLegacy(q) {
   const out = {};
   for (const t of LEGACY_SNAPSHOT_TABLES) {
@@ -355,7 +440,7 @@ async function inspectOwned(adminDatabase, sql, rows, owned) {
 }
 
 /** Lost COMMIT-ACK seam (5.2). Real COMMIT first; afterCommit throws once. */
-export function createFaultDatabase({ pool, afterCommit }) {
+export function createFaultDatabase({ pool, afterCommit, registry = null }) {
   const { createManagedClientRuntime } = managedClient();
   const { executeManagedTransaction } = executeMod();
   let fired = false;
@@ -385,10 +470,13 @@ export function createFaultDatabase({ pool, afterCommit }) {
     },
     end: async () => { await pool.end(); },
   });
+  let closing = null;
+  const close = () => (closing ??= runtime.close());
+  registry?.register('recording-proxy', 'fault-database', close);
   return Object.freeze({
     transaction: (policy, run) =>
       executeManagedTransaction({ withTransactionClient: runtime.withTransactionClient.bind(runtime), onBackgroundError: () => {} }, policy, run),
-    close: () => runtime.close(),
+    close,
     get fired() { return fired; },
   });
 }
@@ -448,7 +536,7 @@ export function recordingClient(target, { actor, log, control, key = LEGACY_ADVI
     },
   });
 }
-export function createRecordingDatabase({ pool, actor, log }) {
+export function createRecordingDatabase({ pool, actor, log, registry = null }) {
   const { createManagedClientRuntime } = managedClient();
   const { executeManagedTransaction } = executeMod();
   const control = createActorControl();
@@ -458,10 +546,12 @@ export function createRecordingDatabase({ pool, actor, log }) {
     connect: async () => recordingClient(await pool.connect(), { actor, log, control }),
     end: async () => { await pool.end(); },
   });
+  const closeOnce = async () => { if (closed) return; closed = true; await runtime.close(); };
+  registry?.register('recording-proxy', `recording-${actor}`, closeOnce);
   return Object.freeze({
     actor, control,
     transaction: (policy, run) => executeManagedTransaction({ withTransactionClient: runtime.withTransactionClient.bind(runtime), onBackgroundError: () => {} }, policy, run),
-    close: async () => { if (closed) return; closed = true; await runtime.close(); },
+    close: closeOnce,
     pid: () => log.list().filter((e) => e.actor === actor && e.pid !== null).map((e) => e.pid).at(-1) ?? null,
   });
 }
@@ -902,6 +992,7 @@ function makeSqlHarness(deps, synthetic) {
       if (request.reason === 'deadline') return (await getOperator()).closeAbandonedOperation(request);
       return (await custodyFor(o)).closeOperation(request);
     };
+    ctx.registry?.register('harness', 'custody-ports', () => dispose());
     const dispose = async () => {
       if (disposed) return;
       disposed = true;
@@ -913,7 +1004,7 @@ function makeSqlHarness(deps, synthetic) {
     const withLostCommit = async (s, fn, { disarmed = false } = {}) => {
       let armed = false; let threw = false; let result; let code = null; let outcome = null;
       const pool = ctx.pool('runtime');
-      const fault = createFaultDatabase({ pool, afterCommit: () => { if (armed) { armed = false; throw new Error('lost-commit-ack'); } } });
+      const fault = createFaultDatabase({ pool, registry: ctx.registry, afterCommit: () => { if (armed) { armed = false; throw new Error('lost-commit-ack'); } } });
       try {
         const custody = createUsageCustody(fault, await authorityFor('runtime'));
         result = await fn({ custody, arm: () => { if (!disarmed) armed = true; } });
@@ -948,7 +1039,7 @@ function makeSqlHarness(deps, synthetic) {
       await declareSyntheticTerminal(s);
       const log = createContentionLog();
       const make = async (actor) => {
-        const rec = createRecordingDatabase({ pool: ctx.pool('runtime'), actor, log });
+        const rec = createRecordingDatabase({ pool: ctx.pool('runtime'), actor, log, registry: ctx.registry });
         return { ...rec, custody: createUsageCustody(rec, await authorityFor('runtime')) };
       };
       const closer = await make('close'); const dispatcher = await make('dispatch');
@@ -1128,6 +1219,7 @@ function makeSqlHarness(deps, synthetic) {
       const isAsync = f.constructor?.name === 'AsyncFunction';
       d.value = (...args) => {
         if (disposed) { const e = fail('harness-disposed'); if (isAsync) return Promise.reject(e); throw e; }
+        try { ctx.checkpoint?.(); } catch (e) { if (isAsync) return Promise.reject(e); throw e; }
         return f(...args);
       };
     }
