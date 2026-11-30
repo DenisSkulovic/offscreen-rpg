@@ -1,5 +1,7 @@
 # Arrival | the threshold into a story
 
+**Convergence checkpoint (2026-11-30):** [TARGET](TARGET.md#2-selected-experience-composition) selects the designer candidate for Home/collection: one `/stories` route, explicit collection mode and selection/entry, direct switch from story. Earlier alternatives/sketches below are retained exploration, not competing current selections. The actual E1 collection uses truthful list identity and platform atmosphere; richer current-scene preview is fixture-only and transferred to PX-D02/D03. Owner critique and formal review remain outstanding.
+
 **Standing:** owner-directed exploration, 2026-11-30; working direction, not architecture ratification, final visual acceptance or implementation commission. [Product map](PRODUCT.md) · [Scope](SCOPE.md). The owner's rough sketch and ensuing discussion establish the purpose and candidate layering, not literal colors, oval geometry, artwork, copy or pixel positions.
 
 ## 1. Role

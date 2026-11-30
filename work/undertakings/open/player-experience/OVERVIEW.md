@@ -1,6 +1,6 @@
 # Player Experience | The big picture
 
-**Checked:** 2026-11-30 · **Target:** `main` · **Baseline:** [`b19dd938175de165d2183b370f7246a925742625`](https://github.com/DenisSkulovic/offscreen-rpg/commit/b19dd938175de165d2183b370f7246a925742625) · **Evidence limit:** repository docs and source observations only; no new tests or rendered browser evidence. [Programme and Design map](UNDERTAKING.md).
+**Checked:** 2026-11-30 · **Target:** `main` · **Baseline:** [`b19dd938175de165d2183b370f7246a925742625`](https://github.com/DenisSkulovic/offscreen-rpg/commit/b19dd938175de165d2183b370f7246a925742625) · **Evidence limit:** repository source inspection and 104 standalone specimen assertions at main `8167fcc7c580504fe5fbc58502c711285dce654d`; no new real app/production tests or acceptance. [Programme and Design map](UNDERTAKING.md).
 
 ## Why
 
@@ -34,6 +34,6 @@ Estimates measure remaining effort and integration risk toward this bounded prog
 
 ## Right now
 
-Finish arrival/collection composition, then Now/history, shallow creation and supported account/status paths. Freeze a coherent browser specimen and actual source boundary; independently consult, defend, review and ratify before construction planning. No need to solve advanced authoring or gameplay now. Next observable milestone: provider-free representative browser journey with truthful supported behavior and no-image scene transitions. Owner decisions: select the final E1 composition, ratify exact design, separately commission construction; later select successor candidates and authorize any funded/native proof. Risks: shared route drift, false resume/appearance metadata, scope creep and unproven model visual output. Preserve Next C2 and FPC independence.
+Review the [converged PX-D01 target](../../../designs/open/player-experience-renewal/TARGET.md) and [standalone browser specimen receipt](../../../designs/open/player-experience-renewal/specimens/EXPERIENCE-LAB-RENDER.md). Owner visual critique and independent creative consultation, final affected source/caller/style/test census and self-defense remain before architecture committee and ratification. No new implementation acceptance; rough effort estimates retained. No need to solve advanced authoring or gameplay now. Next observable milestone: provider-free representative browser journey with truthful supported behavior and no-image scene transitions. Owner decisions: select the final E1 composition, ratify exact design, separately commission construction; later select successor candidates and authorize any funded/native proof. Risks: shared route drift, false resume/appearance metadata, scope creep and unproven model visual output. Preserve Next C2 and FPC independence.
 
 Reconcile this estimate and [technical map](UNDERTAKING.md) at meaningful joins, scope changes and before closure; do not infer parallel worktree progress. [STATUS](../../../../STATUS.md) · [Queue](../../../QUEUE.md).

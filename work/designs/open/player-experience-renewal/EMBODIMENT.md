@@ -1,5 +1,7 @@
 # E1 frontend embodiment | composition before feature expansion
 
+**Convergence checkpoint (2026-11-30):** [TARGET §3–4](TARGET.md#3-physical-composition-and-preservation) owns the proposed physical composition and refreshed source map at `8167fcc7c580504fe5fbc58502c711285dce654d`. This earlier source map is retained for provenance; its unresolved Home/reader/layout assumptions do not override TARGET. Reverse caller/style/test census remains incomplete.
+
 **Standing:** historical focused source map plus provisional technical constraints. Product composition is reopened after the owner rejected the first lab; no shared layout, route decision, module/API contract or implementation packet is frozen. [HOME](HOME.md) supersedes previous global chrome assumptions. Baseline `a294e7d67555bc5e4796f77f3165c45e06264467`; read-only. [Product](PRODUCT.md) · [Scope](SCOPE.md) · [Horizon](HORIZON.md).
 
 ## 1. Choose a thin composition cutover

@@ -1,5 +1,7 @@
 # E1 surrounding outline | the product beyond this slice
 
+**Convergence checkpoint:** [TARGET](TARGET.md) owns the bounded E1 route and product composition candidate; the map below remains a surrounding conceptual horizon, not competing routes. The separate [Player Experience programme](../../../undertakings/open/player-experience/UNDERTAKING.md) owns candidate successor activation.
+
 **Standing:** candidate map and seam offers, not ratified routes, schemas, API, Change packets or successor commission. E1 realizes the bounded [scope](SCOPE.md), and leaves launchable low-resolution candidates. Do not build every row now or create one empty component per noun. On closure promote accepted meaning into the canonical owners and persist a compact successor register/backlog with real entry triggers; split/combine as design evidence warrants.
 
 ## 1. Spatial and mental map
