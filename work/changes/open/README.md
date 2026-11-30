@@ -8,7 +8,7 @@
 
 **API Foundation E1:** [API-E1-01–18](../../designs/archive/api-foundation/implementation-record/README.md); owner-ratified at `52fafa61558bc6b85077da0c174498f07ce59ace`, DEFENDED pass 02 persisted. All 18 READY (56 tasks) at `91c269948179acb7f0932783bd9ca1c4741ff10b`, independent pass 03; DER and native proof gates as recorded. No commission, live mutation or queue change.
 
-**Developer Environment Reliability E1:** [DER-E1-01–04](developer-environment-reliability/README.md); source correction and image factory batch Proposed, independent readiness pending. Worker native qualification remains deferred; physical context isolation planner-held. No commission, live mutation or queue change.
+**Developer Environment Reliability E1:** archived. [Implementation record](../../designs/archive/developer-environment-reliability/implementation-record/README.md). The open group is retired; native qualification is the deferred [TASK-WR-NATIVE](../../tasks/open/2026-11-29--wr-e1-native-qualification-matrix/TASK.md); DER-E1-05 stays deferred planner-held.
 
 **Next.js Foundation E1:** [NEXT-E1 construction and qualification batch](nextjs-foundation/README.md); owner-ratified, independently DEFENDED at `20e2d731ad6f34e885cb6983af3d047a672db576`; Proposed, independent readiness pending; see named planner gates. No commission, live mutation or queue change.
 
