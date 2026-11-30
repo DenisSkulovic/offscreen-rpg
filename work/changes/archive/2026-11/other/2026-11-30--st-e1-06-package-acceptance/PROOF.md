@@ -29,4 +29,19 @@ Compatibility: only `packages/storyteller/package.json` gains one `./narrative-v
 
 Repairs made by the first compile (recorded, not golden changes): `observations.ts` shorthand typo `laterSources` (TS2552); two ST-E1-04 test expectations wrong against the spec (digit-only fixture UUID cannot test upper-case; the 32nd late alias `s33` is outside `s1..s32` so it is a shape fault, not the record-cap fault). One environmental prerequisite: the legacy `fork-lineage-evidence` test requires sibling `@offscreen/story-engine` built (`dist` absent in a fresh worktree; passes in the primary checkout); built it in the owned worktree with `turbo run build --filter=@offscreen/story-engine`.
 
-Not proven: ST-J1–J4 (held); body 64 KiB cap unreachable through the public wrapper; 256 KiB private-commitment cap unreachable; no native, provider, deployment or paid operation; prettier/eslint not run on new files. Owner component acceptance still required; no main merge.
+Not proven at the original assembled gate: ST-J1–J4 (held); body 64 KiB cap unreachable through the public wrapper; no native, provider, deployment or paid operation; prettier/eslint not run on new files. Owner component acceptance still required; no main merge. The private 256 KiB commitment ceiling is no longer in this list; the correction below supersedes the earlier "unreachable" statement.
+
+## Private commitment ceiling correction (2026-11-30)
+
+Executable narrative-v1 source is unchanged from assembled head `1f81409ee1aef68db894e7513c674c90cb2582b4`. The prior package result remains 226/226 for that executable source and the tests that already existed; this correction does not rerun that package suite. The preparation suite gained the exact-boundary positive and the one-byte-over negative.
+
+Commands from the corrective worktree, Node v24.19.0, pnpm 11.19.0, each exit 0:
+
+1. `pnpm exec turbo run build --filter=@offscreen/storyteller` — exit 0, 8/8 tasks (storyteller `tsc` rebuilt; dependency builds cached).
+2. `pnpm --filter @offscreen/storyteller exec node --test dist/test/narrative-v1-prepare.test.js` — exit 0, 25 tests, 25 pass, 0 fail/cancelled/skipped. The previous preparation file had 24 tests.
+
+Measured on the new case: baseline private commitment 173042 bytes, exact private commitment 262144 bytes, visible pack 27947 bytes at both sizes. The overflow input adds one ASCII byte to unselected guidance that occurs once in the private tuple, so its canonical size is 262145 bytes; `prepareNarrative` refuses `limit-exceeded` and does not return a body.
+
+Body 64 KiB ceiling: the guard stays. It is unreachable under current upstream bounds. The conservative calculated maximum is 27999 bytes. No public fixture was added for it.
+
+Still not proven: ST-J1–J4; native, provider, deployment or paid operation. Owner component acceptance and main integration remain separate. Prior archived Change receipts are unchanged apart from this ST-E1-06 correction.

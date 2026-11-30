@@ -610,6 +610,63 @@ test('mixed faults follow the fixed phase schedule', () => {
   refused(withFields(base, { grants: Array.from({ length: 5 }, () => ['bad']) }), 'limit-exceeded');
 });
 
+test('private preparation commitment accepts exactly 256 KiB and refuses one byte over', () => {
+  const controls = (count: number): string => '\u0001'.repeat(count);
+  const unselected = (index: number, guidance: string): Row =>
+    descriptor(
+      `ext.cap${String(index).padStart(2, '0')}`,
+      `ext_cap${String(index).padStart(2, '0')}`,
+      guidance,
+    );
+  const owned = (n: number, text: string, owner: Row): Row => {
+    const row = projection(n, text);
+    (row[1] as Row)[1] = owner;
+    return row;
+  };
+  const descriptors = (pad: string): Row[] => [
+    ...allowlistDescriptors(),
+    unselected(0, controls(1024 - 187) + 'aaa' + pad),
+    ...Array.from({ length: 17 }, (_, index) => unselected(index + 1, controls(1024))),
+  ];
+  const presented = [controls(1982) + 'a'.repeat(19), controls(1982)] as const;
+  const baselineOwner = scope();
+  const baseline = prepared(
+    withFields(openingInput(), {
+      eligibleDescriptors: descriptors(''),
+      projections: presented.map((text, index) => owned(70 + index, text, baselineOwner)),
+    }),
+  );
+  assert.equal(canonicalBytes(baseline), 173042);
+  assert.equal(visibleBytes(baseline), 27947);
+
+  const exactOwner = scope();
+  exactOwner[0] = controls(197);
+  const exact = prepared(
+    withFields(openingInput(), {
+      scope: exactOwner,
+      eligibleDescriptors: descriptors('a'.repeat(53)),
+      projections: [
+        ...presented.map((text, index) => owned(70 + index, text, exactOwner)),
+        ...Array.from({ length: 6 }, (_, index) => owned(72 + index, controls(2048), exactOwner)),
+      ],
+    }),
+  );
+  assert.equal(canonicalBytes(exact), 262144);
+  assert.equal(visibleBytes(exact), 27947);
+  // One more ASCII byte in unselected guidance is one canonical byte: 262145.
+  refused(
+    withFields(openingInput(), {
+      scope: exactOwner,
+      eligibleDescriptors: descriptors('a'.repeat(54)),
+      projections: [
+        ...presented.map((text, index) => owned(70 + index, text, exactOwner)),
+        ...Array.from({ length: 6 }, (_, index) => owned(72 + index, controls(2048), exactOwner)),
+      ],
+    }),
+    'limit-exceeded',
+  );
+});
+
 test('constants referenced by the fixtures match the reviewed tuple fields', () => {
   assert.equal(RESERVED, uuid(11));
   assert.equal(STAGE, uuid(10));
