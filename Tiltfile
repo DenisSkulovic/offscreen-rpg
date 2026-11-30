@@ -142,3 +142,8 @@ for name in ['game-web', 'game-api', 'game-authority', 'game-control', 'game-exe
 # port-forward; absent binding leaves the original six resources untouched.
 if os.getenv('OFFSCREEN_DEV_AGENT_BINDING', '') != '':
     k8s_resource('agent-worker')
+
+# Optional api-foundation: same frozen-manifest rule. Direct immutable ref, no
+# build, live update or port-forward; absent binding leaves the graph untouched.
+if os.getenv('OFFSCREEN_DEV_API_FOUNDATION_BINDING', '') != '':
+    k8s_resource('api-foundation')
