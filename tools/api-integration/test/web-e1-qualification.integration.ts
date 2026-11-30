@@ -75,6 +75,19 @@ function sha256Hex(value: Buffer | string) {
   return createHash('sha256').update(value).digest('hex');
 }
 
+async function waitUntil(
+  predicate: () => boolean | Promise<boolean>,
+  timeoutMs: number,
+  what: string,
+) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    if (await predicate()) return;
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+    await delay(100);
+  }
+}
+
 function deferred<T = void>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((r) => {
@@ -933,21 +946,48 @@ async function installDigestLatch(context: BrowserContext) {
   });
 }
 
+type CanaryReport = { docId: string; which: 'a' | 'b' };
+
+/**
+ * Mutation observer for the A/B canaries. When `reports` is given, every sighting is also pushed
+ * through an exposed binding so evidence survives document replacement (a mismatch hard-navigates).
+ */
 async function installCanaryObserver(
   context: BrowserContext,
   canaries: { a: string; b: string },
+  reports?: CanaryReport[],
 ) {
+  if (reports) {
+    await context.exposeFunction(
+      '__webE1Report',
+      (docId: string, which: string) => {
+        reports.push({ docId, which: which === 'a' ? 'a' : 'b' });
+      },
+    );
+  }
   await context.addInitScript((c: { a: string; b: string }) => {
     const seen = { a: false, b: false };
+    const docId = Math.random().toString(36).slice(2);
+    (window as unknown as { __webE1Doc: string }).__webE1Doc = docId;
     (window as unknown as { __webE1Seen: typeof seen }).__webE1Seen = seen;
     (window as unknown as { __webE1Reset: () => void }).__webE1Reset = () => {
       seen.a = false;
       seen.b = false;
     };
+    const report = (which: 'a' | 'b') => {
+      const bound = (window as any).__webE1Report;
+      if (typeof bound === 'function') void bound(docId, which);
+    };
     const scan = (node: Node) => {
       const text = node.textContent ?? '';
-      if (text.includes(c.a)) seen.a = true;
-      if (text.includes(c.b)) seen.b = true;
+      if (text.includes(c.a)) {
+        seen.a = true;
+        report('a');
+      }
+      if (text.includes(c.b)) {
+        seen.b = true;
+        report('b');
+      }
     };
     const start = () => {
       new MutationObserver((records: any) => {
@@ -1067,88 +1107,130 @@ async function groupC(ctx: LabContext, t: TestContext) {
     );
 
     await t.test(
-      'C2 soft navigation with replaced cookie never mounts the old owner subtree',
+      'C2 fresh RSC under a replaced cookie never admits the mismatched private subtree',
       { timeout: GROUP_TIMEOUT },
       async () => {
+        const reports: CanaryReport[] = [];
         await withBrowserSession(WEB_ORIGIN, cookie, async ({ context }) => {
-          await installCanaryObserver(context, { a: aTitle, b: bTitle });
+          await installCanaryObserver(
+            context,
+            { a: aTitle, b: bTitle },
+            reports,
+          );
           const page = await context.newPage();
-          // Block only Next prefetches of the target so a cached payload cannot pose as fresh.
+          // The target /stories is never cached: the scenario starts directly on the
+          // owned A draft and every Next prefetch of the target is refused.
+          let refusedPrefetches = 0;
           await page.route(
             (url) => url.pathname === '/stories',
             async (route) => {
-              const headers = route.request().headers();
-              if (headers['next-router-prefetch']) {
+              if (route.request().headers()['next-router-prefetch']) {
+                refusedPrefetches += 1;
                 await route.abort();
                 return;
               }
               await route.continue();
             },
           );
-          await page.goto(`${WEB_ORIGIN}/stories`);
-          await page.getByText(aTitle).first().waitFor({ timeout: BROWSER_WAIT });
-          const draftLink = page.locator(`a[href="/stories/${draftA}"]`).first();
-          await draftLink.click();
-          await page.waitForURL(`**/stories/${draftA}`, {
-            timeout: BROWSER_WAIT,
+          await page.goto(`${WEB_ORIGIN}/stories/${draftA}`);
+          const backLink = page.getByRole('link', {
+            name: 'Back to your stories',
           });
-          await replaceCookie(context, otherCookie);
-          await page.evaluate(() =>
-            (window as unknown as { __webE1Reset: () => void }).__webE1Reset(),
+          await backLink.waitFor({ timeout: BROWSER_WAIT });
+          const retainedDocument = await page.evaluate(
+            () => window.__webE1Doc as string,
           );
-          const rscRequest = page
-            .waitForRequest(
-              (r) =>
-                new URL(r.url()).pathname === '/stories' &&
-                r.headers()['rsc'] === '1',
-              { timeout: BROWSER_WAIT },
-            )
-            .then(
-              () => true,
-              () => false,
-            );
-          await page.locator('a[href="/stories"]').first().click();
-          const requested = await rscRequest;
-          await page
-            .waitForURL((url) => url.pathname !== `/stories/${draftA}`, {
-              timeout: BROWSER_WAIT,
-            })
-            .catch(() => undefined);
-          await delay(1500);
-          const seen = await seenSince(page);
-          assert.equal(
-            seen.a,
-            false,
-            `old-owner canary mounted after cookie replacement (rsc request observed: ${requested})`,
-          );
-          const serverB = await (
-            await fetch(`${WEB_ORIGIN}/stories`, {
-              headers: { cookie: otherCookie },
-              signal: AbortSignal.timeout(FETCH_TIMEOUT),
-            })
-          ).text();
-          assert.ok(serverB.includes(bTitle), 'server response positive for B');
+          assert.ok(retainedDocument, 'canary observer lives in the A document');
 
-          // Reverse: B list cached, then A cookie and history back.
-          await page.goto(`${WEB_ORIGIN}/stories`);
-          await page.getByText(bTitle).first().waitFor({ timeout: BROWSER_WAIT });
-          await replaceCookie(context, cookie);
-          await page.evaluate(() =>
-            (window as unknown as { __webE1Reset: () => void }).__webE1Reset(),
+          await replaceCookie(context, otherCookie);
+          await page.evaluate(() => window.__webE1Reset());
+          reports.length = 0;
+          const isFreshTargetRsc = (
+            url: string,
+            headers: Record<string, string>,
+          ) =>
+            new URL(url).pathname === '/stories' &&
+            headers['rsc'] === '1' &&
+            !headers['next-router-prefetch'];
+          const rscRequest = page.waitForRequest(
+            (r) => isFreshTargetRsc(r.url(), r.headers()),
+            { timeout: BROWSER_WAIT },
           );
-          await page.goBack({ timeout: BROWSER_WAIT }).catch(() => null);
-          await delay(1500);
-          const reverse = await seenSince(page).catch(() => ({
-            a: false,
-            b: false,
-          }));
-          assert.equal(reverse.b, false, 'B canary mounted under A cookie');
+          const rscResponse = page.waitForResponse(
+            (r) => isFreshTargetRsc(r.url(), r.request().headers()),
+            { timeout: BROWSER_WAIT },
+          );
+          await backLink.click(); // the real soft link, not page.goto
+          const request = await rscRequest;
+          const response = await rscResponse;
+          assert.equal(request.method(), 'GET');
+          assert.equal(response.status(), 200, 'actual RSC response');
+          const payload = await response.text();
+          assert.ok(
+            payload.includes(bTitle),
+            'the actual RSC response carries the positive B canary',
+          );
+          assert.ok(
+            !payload.includes(aTitle),
+            'the actual RSC response carries no A canary',
+          );
+          await delay(2000);
+          // The mismatched B subtree is never admitted under the retained A shell,
+          // and the old A subtree is not remounted either (reports persist across
+          // any document replacement; a failed observer call is a test failure).
+          assert.deepEqual(
+            reports.filter((r) => r.docId === retainedDocument),
+            [],
+            `canary mounted in the retained document (refused prefetches: ${refusedPrefetches})`,
+          );
+          // Afterwards the fresh B document is positive and holds no A content.
+          await page.getByText(bTitle).first().waitFor({ timeout: BROWSER_WAIT });
+          assert.equal(await page.getByText(aTitle).count(), 0);
         });
       },
     );
 
     await t.test(
-      'C3 native renewal coalesces and does not loop (60s window)',
+      'C2b cached history under a replaced cookie never mounts the other owner canary',
+      { timeout: GROUP_TIMEOUT },
+      async () => {
+        const reports: CanaryReport[] = [];
+        await withBrowserSession(WEB_ORIGIN, cookie, async ({ context }) => {
+          await installCanaryObserver(
+            context,
+            { a: aTitle, b: bTitle },
+            reports,
+          );
+          const page = await context.newPage();
+          await page.goto(`${WEB_ORIGIN}/stories/${draftA}`);
+          await page
+            .getByRole('link', { name: 'Back to your stories' })
+            .waitFor({ timeout: BROWSER_WAIT });
+          // B document becomes the current history entry.
+          await replaceCookie(context, otherCookie);
+          await page.goto(`${WEB_ORIGIN}/stories`);
+          await page.getByText(bTitle).first().waitFor({ timeout: BROWSER_WAIT });
+          // A cookie again, then history back to the cached A document.
+          await replaceCookie(context, cookie);
+          reports.length = 0;
+          await page.evaluate(() => window.__webE1Reset());
+          await page.goBack({ timeout: BROWSER_WAIT });
+          await page.waitForURL(`**/stories/${draftA}`, {
+            timeout: BROWSER_WAIT,
+          });
+          await delay(1500);
+          assert.deepEqual(
+            reports.filter((r) => r.which === 'b'),
+            [],
+            'B canary mounted under the A cookie after history back',
+          );
+          assert.equal(await page.getByText(bTitle).count(), 0);
+        });
+      },
+    );
+
+    await t.test(
+      'C3 native renewal: one held actual refresh, coalesced wakes, resumed same tag, no loop (60s window)',
       { timeout: GROUP_TIMEOUT },
       async () => {
         const authContext = await ctx.auth.$context;
@@ -1159,39 +1241,117 @@ async function groupC(ctx: LabContext, t: TestContext) {
           updatedAt: new Date(now - 2 * 86_400_000),
         });
         const agingCookie = requireCookie(aging.headers);
+        const agingTag = (await bootstrapTag(api, agingCookie)).tag;
+        const sessionExpiry = async () =>
+          new Date(
+            String(
+              (
+                await rows(
+                  database,
+                  'SELECT expires_at FROM session WHERE token = $1',
+                  [aging.token],
+                )
+              )[0]?.['expires_at'],
+            ),
+          ).getTime();
+        const expiryBefore = await sessionExpiry();
         await withBrowserSession(WEB_ORIGIN, agingCookie, async ({ context }) => {
           const page = await context.newPage();
-          let refreshCount = 0;
           const hold = deferred();
-          let held = true;
+          let refreshCount = 0;
+          const refreshes: Array<{ status: number; clearsOrSets: boolean }> = [];
           await page.route('**/api/web/v1/session/refresh', async (route) => {
             refreshCount += 1;
-            const response = await route.fetch();
-            if (held) await hold.promise;
-            await route.fulfill({ response });
+            if (refreshCount > 1) {
+              await route.continue();
+              return;
+            }
+            const actual = await route.fetch();
+            refreshes.push({
+              status: actual.status(),
+              clearsOrSets: actual
+                .headersArray()
+                .some((h) => h.name.toLowerCase() === 'set-cookie'),
+            });
+            await hold.promise;
+            await route.fulfill({ response: actual }).catch(() => undefined);
+          });
+          let sequence = 0;
+          const observations: Array<{
+            status: number;
+            tag: string | null;
+            seq: number;
+          }> = [];
+          page.on('response', (response) => {
+            if (new URL(response.url()).pathname === '/api/web/v1/me') {
+              observations.push({
+                status: response.status(),
+                tag: response.headers()['x-offscreen-owner'] ?? null,
+                seq: (sequence += 1),
+              });
+            }
           });
           const navigations: string[] = [];
+          let loads = 0;
           page.on('framenavigated', (frame) => {
             if (frame === page.mainFrame()) navigations.push(frame.url());
           });
+          page.on('load', () => {
+            loads += 1;
+          });
+          const wake = () =>
+            page.evaluate(() => {
+              for (let i = 0; i < 4; i += 1) {
+                window.dispatchEvent(new Event('focus'));
+                document.dispatchEvent(new Event('visibilitychange'));
+                window.dispatchEvent(new Event('pageshow'));
+              }
+            });
           try {
             await page.goto(`${WEB_ORIGIN}/stories`);
-            await delay(2000);
-            await page.evaluate(() => {
-              window.dispatchEvent(new Event('focus'));
-              document.dispatchEvent(new Event('visibilitychange'));
-              window.dispatchEvent(new Event('pageshow'));
-              window.dispatchEvent(new Event('focus'));
-            });
-            await delay(500);
-            assert.ok(refreshCount <= 1, 'held refresh is coalesced');
+            await waitUntil(
+              () => refreshes.length === 1,
+              BROWSER_WAIT,
+              'the actual refresh response',
+            );
+            assert.equal(refreshCount, 1, 'exactly one actual refresh started');
+            const observedBeforeHold = observations.length;
+            await wake(); // repeated wake events while the actual response is held
+            await delay(1000);
+            assert.equal(refreshCount, 1, 'held refresh coalesces every wake event');
+            assert.equal(
+              observations.length,
+              observedBeforeHold,
+              'no observation or second flight while the renewal is held',
+            );
           } finally {
-            held = false;
-            hold.resolve();
+            hold.resolve(); // latch always released
           }
+          await waitUntil(
+            () => observations.some((o) => o.status === 200),
+            BROWSER_WAIT,
+            'same-tag observational bootstrap after the refresh',
+          );
+          assert.equal(refreshes.length, 1);
+          assert.equal(refreshes[0]?.status, 200, 'actual refresh succeeded');
+          assert.ok(refreshes[0]?.clearsOrSets, 'actual refresh set native cookies');
+          const observed = observations.find((o) => o.status === 200);
+          assert.equal(observed?.tag, agingTag, 'same-tag observation');
+          await page.getByText(aTitle).first().waitFor({ timeout: BROWSER_WAIT });
+          await waitUntil(
+            async () => (await sessionExpiry()) > expiryBefore,
+            BROWSER_WAIT,
+            'increased native session expiry',
+          );
+          assert.equal(navigations.length, 1, 'no hard navigation after load');
+          assert.equal(loads, 1);
+          // Wake events after settlement observe only; they never start a second refresh.
+          await wake();
+          await delay(1000);
+          assert.equal(refreshCount, 1, 'cooldown: wake after settlement is observation only');
           const settledNavigations = navigations.length;
           await delay(61_000);
-          assert.ok(refreshCount <= 1, 'no second refresh within 60s');
+          assert.equal(refreshCount, 1, 'exactly one refresh over the 60s window');
           assert.equal(
             navigations.length,
             settledNavigations,
@@ -1746,6 +1906,385 @@ async function groupE(ctx: LabContext, t: TestContext) {
   );
 }
 
+async function cleanupAdminRows(database: Database, authUserIds: string[]) {
+  const run = (sql: string) =>
+    database.db.$client.query(sql, [authUserIds]) as Promise<unknown>;
+  await run(`DELETE FROM admin_case_link WHERE case_id IN (
+       SELECT id FROM admin_case WHERE created_by_staff_id IN (
+         SELECT id FROM admin_staff_principal WHERE auth_user_id = ANY($1::text[])
+       ) OR assigned_staff_id IN (
+         SELECT id FROM admin_staff_principal WHERE auth_user_id = ANY($1::text[])
+       ))`);
+  await run(`DELETE FROM admin_case WHERE created_by_staff_id IN (
+       SELECT id FROM admin_staff_principal WHERE auth_user_id = ANY($1::text[])
+     ) OR assigned_staff_id IN (
+       SELECT id FROM admin_staff_principal WHERE auth_user_id = ANY($1::text[])
+     )`);
+  await run(`DELETE FROM admin_audit_event WHERE auth_user_id = ANY($1::text[])
+       OR staff_principal_id IN (
+         SELECT id FROM admin_staff_principal WHERE auth_user_id = ANY($1::text[])
+       )`);
+  await run(`DELETE FROM admin_staff_session WHERE staff_principal_id IN (
+       SELECT id FROM admin_staff_principal WHERE auth_user_id = ANY($1::text[])
+     )`);
+  await run(`DELETE FROM admin_capability_assignment WHERE staff_principal_id IN (
+       SELECT id FROM admin_staff_principal WHERE auth_user_id = ANY($1::text[])
+     )`);
+  await run(
+    `DELETE FROM admin_staff_principal WHERE auth_user_id = ANY($1::text[])`,
+  );
+}
+
+/** Focused G03 browser specimens: actual sign-out, isolated staff contexts, EventSource suspension. */
+async function groupF(ctx: LabContext, t: TestContext) {
+  const { database, cookie, otherCookie, user, apiOrigin, helpers } = ctx;
+  const api = apiOrigin as string;
+
+  await t.test(
+    'F1 two-tab SignOutButton revokes the real cookie and refuses sibling private content',
+    { timeout: GROUP_TIMEOUT },
+    async () => {
+      const login = await helpers.login({ userId: user.id });
+      const sessionCookie = requireCookie(login.headers);
+      const cookieName = sessionCookie.slice(0, sessionCookie.indexOf('='));
+      const sessionTag = (await bootstrapTag(api, sessionCookie)).tag;
+      const title = `web-e1-F1-${randomUUID()}`;
+      const draftId = randomUUID();
+      try {
+        const saved = await v1(api, 'PUT', `/api/web/v1/drafts/${draftId}`, {
+          cookie: sessionCookie,
+          tag: sessionTag,
+          body: draftBody(title),
+        });
+        assert.equal(saved.status, 200, 'owned draft saved under the fresh session');
+        await withBrowserSession(WEB_ORIGIN, sessionCookie, async ({ context }) => {
+          const tab1 = await context.newPage();
+          const tab2 = await context.newPage();
+          await Promise.all([
+            tab1.goto(`${WEB_ORIGIN}/stories`),
+            tab2.goto(`${WEB_ORIGIN}/stories`),
+          ]);
+          await Promise.all([
+            tab1.getByText(title).first().waitFor({ timeout: BROWSER_WAIT }),
+            tab2.getByText(title).first().waitFor({ timeout: BROWSER_WAIT }),
+          ]);
+          assert.ok(
+            (await context.cookies(WEB_ORIGIN)).some((c) => c.name === cookieName),
+            'shared jar holds the session cookie before sign-out',
+          );
+          const signOutResponse = tab1.waitForResponse(
+            (r) =>
+              r.request().method() === 'POST' &&
+              new URL(r.url()).pathname === '/api/web/v1/session/sign-out',
+            { timeout: BROWSER_WAIT },
+          );
+          await tab1.getByRole('button', { name: 'Sign out' }).click();
+          const signedOut = await signOutResponse;
+          assert.ok(
+            [200, 204].includes(signedOut.status()),
+            `actual sign-out status ${signedOut.status()}`,
+          );
+          const clearing = (await signedOut.headersArray()).filter(
+              (h) =>
+                h.name.toLowerCase() === 'set-cookie' &&
+                h.value.startsWith(`${cookieName}=`),
+            );
+          assert.ok(clearing.length >= 1, 'individual clearing Set-Cookie');
+          // Real revocation: browser jar, native session row and the server's view of the old cookie.
+          await waitUntil(
+            async () =>
+              !(await context.cookies(WEB_ORIGIN)).some(
+                (c) => c.name === cookieName && c.value !== '',
+              ),
+            BROWSER_WAIT,
+            'session cookie cleared from the browser jar',
+          );
+          assert.equal(
+            (
+              await rows(database, 'SELECT id FROM session WHERE token = $1', [
+                login.token,
+              ])
+            ).length,
+            0,
+            'native session row is revoked',
+          );
+          const revoked = await v1(api, 'GET', '/api/web/v1/me', {
+            cookie: sessionCookie,
+          });
+          assert.equal(revoked.status, 401);
+          assert.equal(revoked.tag, null);
+          await tab1.waitForURL((url) => url.pathname !== '/stories', {
+            timeout: BROWSER_WAIT,
+          });
+          // Sibling tab: its private content is refused and it leaves the private page.
+          await tab2.waitForURL((url) => /\/sign-in/.test(url.pathname), {
+            timeout: BROWSER_WAIT,
+          });
+          assert.equal(await tab2.getByText(title).count(), 0);
+          const stale = await fetch(`${WEB_ORIGIN}/stories`, {
+            headers: { cookie: sessionCookie },
+            redirect: 'manual',
+            signal: AbortSignal.timeout(FETCH_TIMEOUT),
+          });
+          assert.equal(stale.status, 307);
+          assert.ok(!(await stale.text()).includes(title));
+        });
+      } finally {
+        await deleteDrafts(database, [draftId]);
+      }
+    },
+  );
+
+  await t.test(
+    'F2 isolated staff-cookie contexts: authorized positive and wrong-base refusal',
+    { timeout: GROUP_TIMEOUT },
+    async () => {
+      try {
+        const boot = await bootstrapAdminStaff(database, {
+          authUserId: user.id,
+          environment: 'local',
+          actorLabel: 'web-e1-g03',
+        });
+        await database.db.$client.query(
+          `UPDATE admin_capability_assignment SET scope = $2::jsonb WHERE id = $1`,
+          [
+            boot.assignmentId,
+            JSON.stringify({ environments: ['local'], playerIds: [user.id] }),
+          ],
+        );
+        const player = await bootstrapTag(api, cookie);
+        const enter = await v1(api, 'POST', '/api/web/v1/admin/session/enter', {
+          cookie,
+          tag: player.tag,
+        });
+        assert.equal(enter.status, 200);
+        const admin = adminCookieFrom(enter);
+        assert.ok(admin && enter.tag, 'enter yields an admin cookie and a staff tag');
+        const staffTag = enter.tag as string;
+        const staffCookie = `${cookie}; ${admin}`;
+        const wrongBase = `${otherCookie}; ${admin}`;
+
+        // Wire level: authorized positive and wrong-base refusal.
+        const positive = await v1(api, 'GET', '/api/web/v1/admin/me', {
+          cookie: staffCookie,
+          tag: staffTag,
+        });
+        assert.equal(positive.status, 200);
+        assert.equal(positive.tag, staffTag);
+        const refused = await v1(api, 'GET', '/api/web/v1/admin/me', {
+          cookie: wrongBase,
+          tag: staffTag,
+        });
+        assert.ok(refused.status >= 400, 'wrong base cookie refused');
+        assert.equal(refused.tag, null);
+
+        // Browser level: two isolated contexts, one jar each, independent outcomes.
+        await withBrowserSession(WEB_ORIGIN, staffCookie, async ({ browser, context }) => {
+          const wrongContext = await browser.newContext();
+          try {
+            await wrongContext.addCookies(cookiesFromHeader(wrongBase, WEB_ORIGIN));
+            const positivePage = await context.newPage();
+            const wrongPage = await wrongContext.newPage();
+            await positivePage.goto(`${WEB_ORIGIN}/control`, {
+              waitUntil: 'domcontentloaded',
+            });
+            await positivePage
+              .getByRole('heading', { name: 'Command overview' })
+              .waitFor({ timeout: BROWSER_WAIT });
+            await positivePage
+              .getByRole('link', { name: 'Player 360 lookup' })
+              .waitFor({ timeout: BROWSER_WAIT });
+            await wrongPage.goto(`${WEB_ORIGIN}/control`, {
+              waitUntil: 'domcontentloaded',
+            });
+            await wrongPage.waitForURL(
+              (url) => url.pathname !== '/control',
+              { timeout: BROWSER_WAIT },
+            );
+            assert.ok(
+              /\/control\/enter|\/sign-in/.test(new URL(wrongPage.url()).pathname),
+              `wrong base lands on enter or sign-in, got ${wrongPage.url()}`,
+            );
+            assert.equal(
+              await wrongPage
+                .getByRole('heading', { name: 'Command overview' })
+                .count(),
+              0,
+              'wrong base cookie never shows the staff overview',
+            );
+            // Isolation: the refused context did not disturb the authorized one.
+            await positivePage.reload({ waitUntil: 'domcontentloaded' });
+            await positivePage
+              .getByRole('heading', { name: 'Command overview' })
+              .waitFor({ timeout: BROWSER_WAIT });
+            const jarOf = async (c: BrowserContext) =>
+              JSON.stringify(
+                (await c.cookies(WEB_ORIGIN)).map((x) => [x.name, x.value]).sort(),
+              );
+            assert.notEqual(await jarOf(context), await jarOf(wrongContext));
+          } finally {
+            await wrongContext.close();
+          }
+        });
+      } finally {
+        await cleanupAdminRows(database, [user.id]);
+      }
+    },
+  );
+
+  await t.test(
+    'F3 browser EventSource suspends on wake and reopens only after a successful same-tag observation',
+    { timeout: GROUP_TIMEOUT },
+    async () => {
+      const tagA = (await bootstrapTag(api, cookie)).tag;
+      await withBrowserSession(WEB_ORIGIN, cookie, async ({ context }) => {
+        await context.addInitScript(() => {
+          const Native = (window as any).EventSource;
+          const streams: any[] = [];
+          (window as any).__webE1Streams = streams;
+          (window as any).EventSource = class extends Native {
+            constructor(url: string, init?: unknown) {
+              super(url, init);
+              streams.push(this);
+            }
+          };
+        });
+        const page = await context.newPage();
+        let sequence = 0;
+        const updates: Array<{
+          url: string;
+          status: number | null;
+          contentType: string;
+          requestSeq: number;
+        }> = [];
+        const observations: Array<{ status: number; tag: string | null; seq: number }> = [];
+        page.on('request', (request) => {
+          if (/\/api\/web\/v1\/stories\/[^/]+\/updates/.test(request.url())) {
+            updates.push({
+              url: request.url(),
+              status: null,
+              contentType: '',
+              requestSeq: (sequence += 1),
+            });
+          }
+        });
+        page.on('response', (response) => {
+          const { pathname } = new URL(response.url());
+          if (/\/api\/web\/v1\/stories\/[^/]+\/updates$/.test(pathname)) {
+            const entry = updates.find(
+              (u) => u.url === response.url() && u.status === null,
+            );
+            if (entry) {
+              entry.status = response.status();
+              entry.contentType = response.headers()['content-type'] ?? '';
+            }
+          }
+          if (pathname === '/api/web/v1/me') {
+            observations.push({
+              status: response.status(),
+              tag: response.headers()['x-offscreen-owner'] ?? null,
+              seq: (sequence += 1),
+            });
+          }
+        });
+        const streamState = () =>
+          page.evaluate(() =>
+            ((window as any).__webE1Streams as any[]).map((s) => ({
+              url: String(s.url),
+              state: Number(s.readyState),
+            })),
+          );
+        const storyId = await startScriptedStory(ctx, page, `web-e1-F3-${randomUUID()}`);
+
+        // Quiesce the initial renewal/open sequence: one open stream, stable for 2s.
+        let stable = 0;
+        await waitUntil(
+          async () => {
+            const state = await streamState();
+            const open = state.length > 0 && state[state.length - 1]?.state === 1;
+            const count = state.length;
+            await delay(500);
+            const again = await streamState();
+            stable = open && again.length === count ? stable + 1 : 0;
+            return stable >= 4;
+          },
+          BROWSER_WAIT,
+          'a stable open EventSource',
+        );
+        const baseline = await streamState();
+        const updatesBefore = updates.length;
+        assert.ok(
+          baseline[baseline.length - 1]?.url.includes(`/stories/${storyId}/updates`),
+          'stream targets the story updates route',
+        );
+
+        // Hold the next actual observation so suspension and reactivation are separable.
+        let armed = false;
+        let entered = false;
+        const release = deferred();
+        await page.route('**/api/web/v1/me', async (route) => {
+          if (!armed) {
+            await route.continue();
+            return;
+          }
+          armed = false;
+          entered = true;
+          await release.promise;
+          await route.continue().catch(() => undefined);
+        });
+        try {
+          armed = true;
+          await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+          await waitUntil(
+            () => entered,
+            BROWSER_WAIT,
+            'the wake to start an observation request',
+          );
+          const held = await streamState();
+          assert.equal(held.length, baseline.length, 'no new stream while observation is held');
+          assert.ok(
+            held.every((s) => s.state === 2),
+            'the old stream is closed on suspension',
+          );
+          assert.equal(updates.length, updatesBefore, 'no new updates request before observation');
+        } finally {
+          release.resolve(); // latch always released
+        }
+        await waitUntil(
+          async () => (await streamState()).length === baseline.length + 1,
+          BROWSER_WAIT,
+          'a new EventSource after the observation',
+        );
+        const after = await streamState();
+        const reopened = after[after.length - 1];
+        assert.equal(reopened?.state === 1 || reopened?.state === 0, true);
+        assert.ok(
+          reopened?.url.includes(`ownerTag=${encodeURIComponent(tagA)}`),
+          'reactivated stream carries the same owner tag',
+        );
+        assert.ok(
+          after.slice(0, -1).every((s) => s.state === 2),
+          'old streams stay closed',
+        );
+        await waitUntil(
+          () => updates.length === updatesBefore + 1 && updates[updates.length - 1]?.status !== null,
+          BROWSER_WAIT,
+          'the reopened stream response',
+        );
+        const reopenedRequest = updates[updates.length - 1];
+        assert.equal(reopenedRequest?.status, 200);
+        assert.match(reopenedRequest?.contentType ?? '', /text\/event-stream/);
+        const successful = observations.find((o) => o.status === 200 && o.tag === tagA);
+        assert.ok(successful, 'successful same-tag observation preceded the reopen');
+        assert.ok(
+          (successful?.seq ?? Infinity) < (reopenedRequest?.requestSeq ?? 0),
+          'new stream was requested only after the successful observation',
+        );
+      });
+    },
+  );
+}
+
 test(
   'web-e1 C-E: lab browser, races, SSE and diagnostics',
   { timeout: GROUP_TIMEOUT * 4 },
@@ -1755,6 +2294,7 @@ test(
         await t.test('C browser races', (child) => groupC(ctx, child));
         await t.test('D deterministic holds', (child) => groupD(ctx, child));
         await t.test('E SSE and diagnostics', (child) => groupE(ctx, child));
+        await t.test('F focused G03 browser specimens', (child) => groupF(ctx, child));
       },
       { webE1: true },
     );
