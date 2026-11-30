@@ -885,7 +885,11 @@ export async function createNativeAdapters(args, env, deps = {}) {
   /** Convert watcher files into driver records: watch-observation, stream status, late invalidation. */
   const appendWatchEvidence = async (ctx, withStreams) => {
     const ids = watchedIdentities();
-    if (ids.length > 0) await ctx.append({ type: 'watch-observation', incarnations: ids });
+    // Watcher rows accumulate across stages: journal only incarnations not already observed in an earlier stage.
+    const seen = new Set();
+    for (const r of ctx.records ?? []) if (r?.type === 'watch-observation') for (const i of r.incarnations ?? []) seen.add(i?.podUid);
+    const fresh = ids.filter((i) => !seen.has(i.podUid));
+    if (fresh.length > 0) await ctx.append({ type: 'watch-observation', incarnations: fresh });
     const c = readWatcherCustody(fsx, campaignDir, { runId: args.runId, instance: slotId });
     let bad = Boolean(c.problem) || c.state === 'invalid';
     for (const id of ids) {
