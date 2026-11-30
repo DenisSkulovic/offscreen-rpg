@@ -2,7 +2,7 @@
 
 **Inference Foundation E1:** [construction planning checkpoint](open/inference-foundation/README.md); owner-ratified at `54718c9bf7fd12dec1b4ce768d927915d4f03d19`, DEFENDED pass 02 persisted. Provisional decomposition only; no Change READY, commission, live operation or queue change.
 
-**Whole-wiki integration E5:** [PWR-E5-01–03](open/whole-wiki-integration/README.md); ratified D1–D4; proposed realization, readiness and commission pending. No queue change.
+**Whole-wiki integration E5:** closed 2026-11-30 at `24c180ca5b9dd807727090b1068c55854305a83c`; PWR-E5-01–03 are [archived](archive/2026-11/README.md) and the Design is in [the Design archive](../designs/archive/whole-wiki-integration/README.md). No queue change.
 
 **Document Versioning Foundation E1:** [DV-E1-01–04](open/document-versioning-foundation/README.md); owner-ratified `47fed995d1675d039b637aa99e9c4f26d63b614c`, DEFENDED pass 01 persisted. All four READY (13 tasks) at `c60bda03ee87c5ad208dfdf6a519f77f71e53171`, independent pass 02 persisted; 01 first, 02–04 dependency-gated; separate DV-A6 native proof planner-held. No commission, live mutation or queue change.
 

@@ -396,3 +396,9 @@ Done and Cancelled packets from November 2026. Hot queue: [work/changes/README.m
 - [PWR-E4-09](other/2026-11-29--pwr-e4-09-chamber-and-experiments/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
 - [PWR-E4-10](other/2026-11-29--pwr-e4-10-platform-boundaries/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
 - [PWR-E4-11](other/2026-11-29--pwr-e4-11-canonical-cutover/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
+
+## Whole-Wiki Integration E5 (3)
+
+- [PWR-E5-01](other/2026-11-29--pwr-e5-01-human-atlas/CHANGE.md) — Done; joint editorial acceptance at `24c180ca5b9dd807727090b1068c55854305a83c`.
+- [PWR-E5-02](other/2026-11-29--pwr-e5-02-operational-truth/CHANGE.md) — Done; joint editorial acceptance at `24c180ca5b9dd807727090b1068c55854305a83c`.
+- [PWR-E5-03](other/2026-11-29--pwr-e5-03-retrieval-reconciliation/CHANGE.md) — Done; joint editorial acceptance at `24c180ca5b9dd807727090b1068c55854305a83c`.
