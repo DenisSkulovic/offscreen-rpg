@@ -75,6 +75,62 @@ describe('OwnerFence capture / suspend / resumeSame / retire', () => {
   });
 });
 
+describe('render capture publication', () => {
+  it('publishes one stable immutable render capture per activation without allocating in render', () => {
+    const { fence, capture } = makeBoundOwner();
+    const first = fence.getSnapshot();
+    expect(first.activeCapture).toBe(first.renderCapture);
+    expect(Object.isFrozen(first.renderCapture)).toBe(true);
+    expect(fence.getSnapshot().renderCapture).toBe(first.renderCapture);
+    // Reading the snapshot repeatedly (render) never replaces it.
+    for (let i = 0; i < 3; i += 1) expect(fence.getSnapshot()).toBe(first);
+    expect(fence.isCurrent(first.renderCapture)).toBe(true);
+    expect(fence.capture()).toBe(first.renderCapture);
+    expect(capture.fence).toBe(fence);
+  });
+
+  it('keeps an invalid historical capture while suspended and refuses dispatch with it', () => {
+    const { fence } = makeBoundOwner();
+    const before = fence.getSnapshot();
+    fence.suspend();
+    const suspended = fence.getSnapshot();
+    expect(suspended.state).toBe('suspended');
+    expect(suspended.activeCapture).toBeNull();
+    expect(suspended.renderCapture).toBe(before.renderCapture); // safe for option construction
+    expect(fence.isCurrent(suspended.renderCapture)).toBe(false);
+    expect(() => assertClientCapture(createBrowserQueryClient(), suspended.renderCapture)).toThrow(
+      WebOwnerInactive,
+    );
+    expect(() => fence.capture()).toThrow(WebOwnerInactive);
+  });
+
+  it('replaces the render capture only on same-tag reactivation; a stale snapshot capture stays dead', () => {
+    const { fence } = makeBoundOwner();
+    const first = fence.getSnapshot();
+    fence.suspend();
+    expect(fence.resumeSame(playerTag('c'))).toBe(false);
+    expect(fence.getSnapshot().renderCapture).toBe(first.renderCapture);
+    expect(fence.resumeSame(playerTag('a'))).toBe(true);
+    const next = fence.getSnapshot();
+    expect(next.renderCapture).not.toBe(first.renderCapture);
+    expect(next.activeCapture).toBe(next.renderCapture);
+    expect(fence.isCurrent(first.renderCapture)).toBe(false); // old event must not recapture
+    expect(fence.isCurrent(next.renderCapture)).toBe(true);
+  });
+
+  it('retirement publishes no active capture and keeps only the invalid historical value', () => {
+    const { fence } = makeBoundOwner();
+    const first = fence.getSnapshot();
+    fence.retire();
+    const retired = fence.getSnapshot();
+    expect(retired.state).toBe('retired');
+    expect(retired.activeCapture).toBeNull();
+    expect(retired.renderCapture).toBe(first.renderCapture);
+    expect(fence.isCurrent(retired.renderCapture)).toBe(false);
+    expect(fence.resumeSame(playerTag('a'))).toBe(false);
+  });
+});
+
 describe('same viewer, different owner', () => {
   it('a capture from owner A is not accepted for owner B or its client', () => {
     const a = makeBoundOwner(playerRef('a'));

@@ -46,10 +46,7 @@ export function DraftEditor({
 }) {
   const queryClient = useQueryClient();
   const owner = useWebOwner();
-  const capture = useMemo(
-    () => owner.fence.capture(),
-    [owner.fence, owner.activation],
-  );
+  const capture = owner.renderCapture;
   const [draftKnown, setDraftKnown] = useState(initial != null);
   const { data: saved = initial } = useQuery({
     ...draftQueryOptions(capture, viewerId, id),

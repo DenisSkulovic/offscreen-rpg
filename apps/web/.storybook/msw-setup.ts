@@ -22,9 +22,14 @@ export async function setupStorybookMsw() {
       }
       const pathname = new URL(request.url).pathname;
       if (pathname.startsWith('/api/')) {
+        // Protected `/api/web/v1/*` and any legacy/native `/api/*` call without
+        // a story handler fails; nothing is bypassed or forwarded to Nest.
+        const kind = pathname.startsWith('/api/web/v1/')
+          ? 'protected v1'
+          : 'API';
         print.error();
         throw new Error(
-          `Unhandled Storybook API request (no Nest/provider): ${request.method} ${pathname}`,
+          `Unhandled Storybook ${kind} request (no Nest/provider): ${request.method} ${pathname}`,
         );
       }
       print.warning();

@@ -1,6 +1,5 @@
 'use client';
 
-import { useMemo } from 'react';
 import Link from 'next/link';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { draftsListInfiniteOptions } from '@/src/shared/api/drafts-list-query';
@@ -12,10 +11,7 @@ import '../stories-library.css';
 
 export function DraftList({ viewerId }: { viewerId: string }) {
   const owner = useWebOwner();
-  const capture = useMemo(
-    () => owner.fence.capture(),
-    [owner.fence, owner.activation],
-  );
+  const capture = owner.renderCapture;
   const {
     data,
     error,

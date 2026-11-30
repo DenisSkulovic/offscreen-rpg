@@ -1,4 +1,4 @@
-import { http, HttpResponse } from 'msw';
+import { http, HttpResponse, type JsonBodyType } from 'msw';
 import { setupServer } from 'msw/node';
 import {
   afterAll,
@@ -39,7 +39,7 @@ beforeAll(() => {
 let owner = makeBoundOwner();
 
 /** Marked, owner-tagged guarded response (never a blanket fetch wrapper). */
-function marked(body: unknown, init: { status?: number } = {}) {
+function marked(body: JsonBodyType, init: { status?: number } = {}) {
   return HttpResponse.json(body, {
     ...init,
     headers: {

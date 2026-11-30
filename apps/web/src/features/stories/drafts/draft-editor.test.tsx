@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from 'react';
-import { http, HttpResponse, delay } from 'msw';
+import { http, HttpResponse, delay, type JsonBodyType } from 'msw';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { setupServer } from 'msw/node';
@@ -53,7 +53,7 @@ const server = setupServer();
 let owner = makeBoundOwner();
 
 /** Marked, owner-tagged guarded response (never a blanket fetch wrapper). */
-function marked(body: unknown, init: { status?: number } = {}) {
+function marked(body: JsonBodyType, init: { status?: number } = {}) {
   return HttpResponse.json(body, {
     ...init,
     headers: {
@@ -81,11 +81,11 @@ afterAll(() => {
 
 /** The keyed provider remounts on owner end in production; here contain the render throw. */
 class OwnerEndBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
+  override state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
   }
-  render() {
+  override render() {
     return this.state.failed ? null : this.props.children;
   }
 }

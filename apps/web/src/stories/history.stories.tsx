@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse } from 'msw';
+import { guardedGet } from './msw/handlers';
 import { StoryHistoryView } from '@/src/features/play/history';
 import { withIsolatedQueryClient } from './decorators/query-isolation';
 
@@ -12,7 +13,7 @@ const meta = {
     layout: 'fullscreen',
     msw: {
       handlers: [
-        http.get(`/api/stories/${storyId}/history`, ({ request }) => {
+        guardedGet(`/stories/${storyId}/history`, ({ request }) => {
           const before = new URL(request.url).searchParams.get('before');
           if (before === null) {
             return HttpResponse.json({

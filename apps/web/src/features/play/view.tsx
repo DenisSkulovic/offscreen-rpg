@@ -13,7 +13,7 @@ import { StoryFrame } from './ui/story-frame';
 import { Action } from '@/src/shared/ui/action';
 import { SystemNotice } from '@/src/shared/ui/system-notice';
 
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { StorySnapshot } from '@offscreen/story-interface/stories';
 import { SessionRefresh } from '@/src/features/session/session-refresh';
@@ -259,7 +259,7 @@ export function PlayScene({
   );
   const liveUpdates = useStoryLiveUpdates({ viewerId, storyId });
   // Private shell is gated while suspended/retired, so capture occurs only for an active activation.
-  const capture = useMemo(() => owner.fence.capture(), [owner.fence, owner.activation]);
+  const capture = owner.renderCapture;
   const {
     data: story,
     error: snapshotError,

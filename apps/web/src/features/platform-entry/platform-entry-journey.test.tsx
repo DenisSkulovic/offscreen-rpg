@@ -5,7 +5,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import {
   afterAll,
@@ -25,7 +25,9 @@ import {
 } from '@/src/features/session/safe-entry-destination';
 import { SignInButton } from '@/src/features/session/sign-in-button';
 import { LiveStoryList } from '@/src/features/stories/library/live-story-list';
-import { createBrowserQueryClient } from '@/src/shared/api/query-client';
+import { OwnerFenceContext } from '@/src/shared/api/web-owner';
+import { makeBoundOwner } from '@/src/test/web-owner-fixture';
+import { guardedGet } from '@/src/stories/msw/handlers';
 
 vi.mock('next/font/google', () => ({
   Fraunces: () => ({ className: '', variable: '--public-display' }),
@@ -127,17 +129,19 @@ describe('PF05 C — real-play handoff destinations', () => {
 
 describe('PF05 D/E — player home empty vs failure and identity scope', () => {
   it('does not claim zero stories when the list request fails (negative)', async () => {
-    const queryClient = createBrowserQueryClient();
+    const { fence, queryClient } = makeBoundOwner();
     queryClient.setDefaultOptions({ queries: { retry: false } });
     server.use(
-      http.get('/api/stories', () =>
-        HttpResponse.json({ message: 'down' }, { status: 503 }),
+      guardedGet('/stories', () =>
+        HttpResponse.json({ message: 'down' }, { status: 500 }),
       ),
     );
     render(
-      <QueryClientProvider client={queryClient}>
-        <LiveStoryList viewerId="viewer-a" />
-      </QueryClientProvider>,
+      <OwnerFenceContext.Provider value={fence}>
+        <QueryClientProvider client={queryClient}>
+          <LiveStoryList viewerId="viewer-a" />
+        </QueryClientProvider>
+      </OwnerFenceContext.Provider>,
     );
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent(
@@ -150,8 +154,8 @@ describe('PF05 D/E — player home empty vs failure and identity scope', () => {
   });
 
   it('keeps viewer-scoped Query keys distinct across accounts (negative)', () => {
-    const a = createBrowserQueryClient();
-    const b = createBrowserQueryClient();
+    const a = makeBoundOwner().queryClient;
+    const b = makeBoundOwner().queryClient;
     expect(a).not.toBe(b);
   });
 });

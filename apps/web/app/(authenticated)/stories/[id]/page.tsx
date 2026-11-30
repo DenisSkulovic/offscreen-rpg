@@ -8,7 +8,7 @@ import { OwnerPageBoundary } from '@/src/features/session/owner-page-boundary';
 import { DraftEditor } from '@/src/features/stories/drafts/draft-editor';
 import { mechanicalContentCatalogueSchema } from '@offscreen/story-interface/openings';
 import { createServerQueryClient } from '@/src/shared/api/query-client';
-import { draftQueryOptions } from '@/src/shared/api/draft-query';
+import { queryKeys } from '@/src/shared/api/query-keys';
 
 export default async function SavedDraft({
   params,
@@ -32,7 +32,7 @@ export default async function SavedDraft({
   const queryClient = createServerQueryClient();
   seedAuthorizedQuery(
     queryClient,
-    draftQueryOptions(viewer.user.id, parsed.data),
+    { queryKey: queryKeys.draft(viewer.user.id, parsed.data) },
     draft,
   );
   return (
