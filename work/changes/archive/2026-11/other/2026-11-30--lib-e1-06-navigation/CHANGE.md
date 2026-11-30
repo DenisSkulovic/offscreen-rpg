@@ -1,6 +1,6 @@
 # LIB-E1-06 | Historical scoped navigation and fresh authorization
 
-**Status:** READY (dependency-gated), preserved by [readiness-02](../committee/readiness-02.md); not commissioned. **Baseline:** implementation `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. **Architecture:** [569841a32c7db72fb5f033e7d5916f56961b9d35](../../../../designs/open/library-and-workbench/OWNER-ACCEPTANCE.md). **Integration target:** `implementation/library-and-workbench` recorded; this Change is not commissioned; isolated `change/lib-e1-06-navigation` worktree. [Group register](../README.md).
+**Status:** Source accepted and archived. Assigned offline tests passed at `7b944d6c9070116fc16203b752830098ef14d710`. Native selected-version SQL and the fresh-snapshot race remain NOT RUN. Readiness: [readiness-02](../../../../open/library-and-workbench/committee/readiness-02.md). **Baseline:** implementation `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. **Architecture:** [569841a32c7db72fb5f033e7d5916f56961b9d35](../../../../../designs/open/library-and-workbench/OWNER-ACCEPTANCE.md). **Integration target:** `implementation/library-and-workbench` recorded; isolated `change/lib-e1-06-navigation` worktree. [Group register](../../../../open/library-and-workbench/README.md).
 
 **Outcome:** Bounded list/browse/find/read/compare and private artifact inspection with exact selected membership and post-I/O authorization.
 
