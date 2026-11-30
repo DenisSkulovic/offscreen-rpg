@@ -12,3 +12,8 @@ export {
   type PreflightValidationResult,
   type RouteObservation,
 } from './preflight.js';
+export {
+  createGuardedPlugin,
+  type GuardObservation,
+  type GuardedPluginConfig,
+} from './plugin.js';

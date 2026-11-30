@@ -1,6 +1,6 @@
 # IF-E1-14 | assigned proof boundaries
 
-All checks NOT RUN. No executable source yet. Transferred from IF-E1-10: SR-L01, the pre-settlement result accessibility check still reads the initial fixture rather than a settled read. Prove that on the guarded consumer in this Change. [GUARD-CONSTRUCTION.md](../GUARD-CONSTRUCTION.md) owns detailed discriminators; preserve actual SQL/native/funded gates. Source-only assigned checks by card:
+Source commit `ba65e38bb`. `pnpm exec turbo run build --filter=@offscreen/inference...` exit 0. `pnpm --filter @offscreen/inference test` 93/93 PASS. SR-L01: a fresh reservation does not deliver model content; delivered SDK content is the StoredResult returned by finishAttempt. Native Temporal and SQL NOT RUN. [GUARD-CONSTRUCTION.md](../../../../open/inference-foundation/GUARD-CONSTRUCTION.md) owns detailed discriminators; preserve actual SQL/native/funded gates. Source-only assigned checks by card:
 
 - T01: none — T04 compile. Negative: Wrong receipt/result type or missing required facts cannot be coerced into success.
 - T02: none — T04. Negative: Wrong native identity, timeout, local Activity, missing namespace evidence, deadline or excessive skew => no effect.
