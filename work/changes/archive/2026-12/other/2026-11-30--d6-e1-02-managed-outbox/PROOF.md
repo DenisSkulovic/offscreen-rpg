@@ -1,6 +1,6 @@
 # D6-E1-02 | assigned proof
 
-**Status:** NOT RUN. Selected gate(s): A2. [Permanent qualification matrix](../../../../../packages/domain/story-execution/QUALIFICATION.md#2-gates-for-selected-component).
+**Status:** NOT RUN. Selected gate(s): A2. [Permanent qualification matrix](../../../../../../packages/domain/story-execution/QUALIFICATION.md#2-gates-for-selected-component).
 
 Build/typecheck only at source join; A2 real SQL competing claimants, rollback, stale ACK/defer, legacy behavior assigned 15.
 
