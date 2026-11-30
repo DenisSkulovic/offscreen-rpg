@@ -1288,6 +1288,9 @@ importers:
       '@offscreen/outbox':
         specifier: workspace:*
         version: link:../../packages/outbox
+      '@offscreen/story-execution':
+        specifier: workspace:*
+        version: link:../../packages/domain/story-execution
       '@offscreen/story-persistence':
         specifier: workspace:*
         version: link:../../packages/story-persistence
