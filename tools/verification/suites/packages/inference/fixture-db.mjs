@@ -438,22 +438,83 @@ const usageCustodyOperator = lazy('../../../../../packages/commerce/usage-custod
 const usageCustodyEncoding = lazy('../../../../../packages/commerce/usage-custody/dist/src/encoding.js');
 const sha = (s) => createHash('sha256').update(String(s)).digest('hex');
 const NS_ID = '11111111-2222-4333-8444-555555555555';
-const FIXTURE_ROUTE_ID = 'fake:economy';
-const ENVELOPE_VECTOR = { requests: '2', input_tokens: '160000', generated_tokens: '2000', microusd: '39630', background_jobs: '0' };
-const ATTEMPT_VECTOR = { requests: '1', input_tokens: '80000', generated_tokens: '1000', microusd: '19815', background_jobs: '0' };
+const E1_ATTEMPT_ENVELOPE = Object.freeze({ requests: '1', input_tokens: '128000', generated_tokens: '1024', microusd: '19815', background_jobs: '0' });
+const E1_TWO_ROUND_ENVELOPE = Object.freeze({ requests: '2', input_tokens: '256000', generated_tokens: '2048', microusd: '39630', background_jobs: '0' });
+const SYNTHETIC_ISSUER = 'fixture-issuer-b';
 const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+const inferenceDist = (rel) => import(new URL(`../../../../../packages/ai/inference/dist/${rel}`, import.meta.url).href);
 const LIMITS = {
-  maxInputTokensPerRequest: 100_000, maxSerializedBytesPerRequest: 50_000, maxGeneratedTokensPerRequest: 4_000,
-  maxReasoningTokensPerRequest: 2_000, maxInputTokensPerOperation: 200_000, maxGeneratedTokensPerOperation: 8_000,
+  maxInputTokensPerRequest: 128_000, maxSerializedBytesPerRequest: 50_000, maxGeneratedTokensPerRequest: 1_024,
+  maxReasoningTokensPerRequest: 2_000, maxInputTokensPerOperation: 256_000, maxGeneratedTokensPerOperation: 2_048,
   maxModelRoundsPerOperation: 5, maxReadsPerOperation: 10, maxRetainedReadBytes: 100_000,
   maxMicrousdPerOperation: '100000', maxInFlightDispatches: 20, maxBackgroundJobsPerWindow: 100,
 };
-const profileBase = (id) => ({ schemaVersion: 1, id, revision: 1, enabled: true, allowedRoutes: [FIXTURE_ROUTE_ID], defaultRoute: FIXTURE_ROUTE_ID, fundingModes: ['prepaid'], recovery: 'auto-resume', limits: LIMITS });
+const profileBase = (id, routes) => ({ schemaVersion: 1, id, revision: 1, enabled: true, allowedRoutes: routes, defaultRoute: routes[0], fundingModes: ['prepaid'], recovery: 'auto-resume', limits: LIMITS });
 const rolling = { kind: 'rolling', durationSeconds: 86_400 };
 const def = (id, scope, metric, limit, version = 1, window = rolling) => ({ id, version, scope, metric, limit: String(limit), window });
 
+/** Real E1 custody RouteAuthority derived from the compiled inference route and custody digest functions. */
+export async function buildE1RouteAuthority(dbNowMs) {
+  const A = usageCustodyAuthority();
+  const { inferenceRoute, inferenceRouteHash } = await inferenceDist('route.js');
+  const base = {
+    routeId: inferenceRoute.routeId, routeRevision: 1, priceVersion: inferenceRoute.priceVersion, routeHash: inferenceRouteHash,
+    executionPolicyDigest: '', sourceDigest: A.E1_SOURCE_DIGEST, model: inferenceRoute.model, provider: inferenceRoute.baseProvider,
+    issuer: inferenceRoute.issuer, perAttempt: { ...E1_ATTEMPT_ENVELOPE },
+    recipeEnvelopes: { 'direct.v1': { ...E1_ATTEMPT_ENVELOPE }, 'read-then-result.v1': { ...E1_TWO_ROUND_ENVELOPE } },
+    maxWireBytes: inferenceRoute.maxWireUtf8Bytes, validUntilMs: Number(dbNowMs) + 86_400_000,
+  };
+  return Object.freeze({ ...base, executionPolicyDigest: A.computeExecutionPolicyDigest(base) });
+}
+
+/** SYNTHETIC custody identity for the single distinct-issuer uniqueness case; never used by ordinary operations. */
+export function deriveSyntheticIssuerRoute(real) {
+  const A = usageCustodyAuthority();
+  const base = { ...real, routeId: `${real.routeId}:synthetic-issuer-b`, issuer: SYNTHETIC_ISSUER, executionPolicyDigest: '' };
+  return Object.freeze({ ...base, executionPolicyDigest: A.computeExecutionPolicyDigest(base) });
+}
+
+const costLexemeFor = (microusd) => {
+  const digits = String(microusd).padStart(7, '0');
+  const lexeme = `${digits.slice(0, -6)}.${digits.slice(-6)}`.replace(/0+$/, '');
+  return lexeme.endsWith('.') ? `${lexeme}0` : lexeme;
+};
+
+/** Synthetic OpenRouter completion JSON text consumed by the real compiled normalizer (offline; no network). */
+export function synthesizeCompletionBody({ phase, id = `gen-${randomUUID()}`, input = 78000, output = 500, charge = 12000, invalidContent = false, omitCost = false, omitId = false, omitUsage = false }) {
+  const choice = phase === 'tool'
+    ? { finish_reason: invalidContent ? 'stop' : 'tool_calls', message: { role: 'assistant', content: null, tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'read_source', arguments: '{"id":"src-1"}' } }] } }
+    : { finish_reason: invalidContent ? 'length' : 'stop', message: { role: 'assistant', content: '{"answer":"ok"}' } };
+  const body = { model: 'openai/gpt-4o-mini', provider: 'OpenAI', choices: [choice] };
+  if (!omitId) body.id = id;
+  if (!omitUsage) {
+    body.usage = { prompt_tokens: input, completion_tokens: output, total_tokens: input + output };
+    if (!omitCost) body.usage.cost = '__COST__';
+  }
+  return JSON.stringify(body).replace('"__COST__"', costLexemeFor(charge));
+}
+
+/** Ordinary observation: the compiled normalizer output, returned unmodified. */
+export async function buildOrdinaryObservation({ phase, recipe, ...o }) {
+  const { normalizeCompletion } = await inferenceDist('providers/openrouter/normalize.js');
+  const body = synthesizeCompletionBody({
+    phase, id: o.externalId, input: o.input, output: o.output, charge: o.charge, invalidContent: o.invalidContent,
+    omitCost: o.partial === true, omitId: o.missingMetering === true, omitUsage: o.missingMetering === true,
+  });
+  return normalizeCompletion(body, null, phase, recipe);
+}
+
 /** deps: { fetchCounter:{post():Promise<void>,count():number}, sourceSha?, sleep? } */
 export function createSqlHarness(deps) {
+  return makeSqlHarness(deps, false);
+}
+
+/** Isolated SYNTHETIC-issuer composition (distinct-issuer uniqueness case only; fixture-issuer-b is not producible by the normalizer). */
+export function syntheticIssuerHarness(deps) {
+  return makeSqlHarness(deps, true);
+}
+
+function makeSqlHarness(deps, synthetic) {
   if (typeof deps?.fetchCounter?.post !== 'function' || typeof deps.fetchCounter.count !== 'function') throw fail('adapter-missing');
   const cache = new WeakMap();
   const harness = (ctx) => { let p = cache.get(ctx); if (!p) { p = build(ctx); cache.set(ctx, p); } return p; };
@@ -467,17 +528,16 @@ export function createSqlHarness(deps) {
     const sleep = deps.sleep ?? sleepMs;
     const rows = (r) => (Array.isArray(r?.rows) ? r.rows : []);
     const dbNow = async () => Number(new Date((await ctx.q('SELECT clock_timestamp() AS t'))[0].t));
+    let disposed = false;
+    const syntheticTerminals = new Map();
+    const tupleOf = (n) => JSON.stringify([n.namespaceId, n.namespaceName, n.workflowId, n.runNativeId, n.workflowType, n.taskQueue]);
     const target = {
       databaseName: ctx.owned.database, databaseOid: ctx.owned.databaseOid, runtimeRole: RUNTIME_ROLE, operatorRole: OPERATOR_ROLE,
       grantIssuerId: 'fixture-issuer', namespaceName: 'fixture-ns', namespaceId: NS_ID,
     };
-    const baseRoute = {
-      routeId: FIXTURE_ROUTE_ID, routeRevision: 1, priceVersion: 'fixture.v1', routeHash: sha('fixture-route'), executionPolicyDigest: '',
-      sourceDigest: A.E1_SOURCE_DIGEST, model: HISTORICAL_FACT.model, provider: HISTORICAL_FACT.provider, issuer: HISTORICAL_FACT.issuer,
-      perAttempt: ATTEMPT_VECTOR, recipeEnvelopes: { 'direct.v1': ATTEMPT_VECTOR, 'read-then-result.v1': ENVELOPE_VECTOR },
-      maxWireBytes: 16_384, validUntilMs: (await dbNow()) + 86_400_000,
-    };
-    const route = { ...baseRoute, executionPolicyDigest: A.computeExecutionPolicyDigest(baseRoute) };
+    const realRoute = await buildE1RouteAuthority(await dbNow());
+    const syntheticRoute = deriveSyntheticIssuerRoute(realRoute);
+    const route = synthetic ? syntheticRoute : realRoute;
     const lane = async () => (await ctx.q(`SELECT mode, stopped, revision, activation_receipt a FROM inference_paid_lane WHERE id='primary'`))[0];
     const authorityFor = async (role) => {
       const l = await lane();
@@ -491,7 +551,7 @@ export function createSqlHarness(deps) {
             purpose: intent.purpose, recipeId: intent.recipeId, grantId: intent.grantId, grantRevision: b.grant_revision, approvalHash: b.approval_hash,
             admissionHash: intent.admissionHash, dispatchMode: 'unheld-guarded-fixture' };
         },
-        verifyTerminal: async () => null,
+        verifyTerminal: async (binding) => syntheticTerminals.get(tupleOf(binding)) ?? null,
         verifyLegacyFact: async () => ({ kind: 'unproved' }),
       };
     };
@@ -506,7 +566,7 @@ export function createSqlHarness(deps) {
       if (!operatorCustody) { const d = ctx.database('operator'); closers.push(() => d.close?.()); operatorCustody = createUsageCustodyOperator(d, await authorityFor('operator'), async () => { throw fail('lookup-not-enabled'); }); }
       return operatorCustody;
     };
-    const must = (r, code) => { if (r?.kind !== 'ok') throw fail(r?.code ? `${code}:${r.code}` : code); return r.value; };
+    const must = (r, code) => { if (r?.kind !== 'ok') throw Object.assign(fail(r?.code ? `${code}:${r.code}` : code), { custody: { kind: r?.kind ?? 'unknown', code: r?.code ?? null } }); return r.value; };
     const adminTx = (fn) => ctx.adminDatabase.transaction(ADMIN_POLICY, async (tx) => { await db.acquireTransactionAdvisoryLock(tx, LEGACY_ADVISORY_LOCK_KEY); return fn(tx); });
     const adminExec = async (stmt) => adminTx((tx) => tx.execute(stmt));
 
@@ -551,11 +611,18 @@ export function createSqlHarness(deps) {
     const platformDefs = (cap, suffix = '') => [def(`plat-money${suffix}`, 'platform', 'microusd', cap), def(`plat-req${suffix}`, 'platform', 'requests', 1000), def(`plat-input${suffix}`, 'platform', 'input_tokens', 50_000_000), def(`plat-gen${suffix}`, 'platform', 'generated_tokens', 50_000_000)];
     const ensurePlatform = async (cap = 100_000) => {
       if (platformReady) return;
-      const id = randomUUID();
-      const profile = { ...profileBase('fixture-platform.v1'), windows: platformDefs(cap) };
-      const routeMap = { schemaVersion: 1, revision: 1, routes: [{ route: FIXTURE_ROUTE_ID, provider: route.provider, model: route.model, priceVersion: route.priceVersion, fundingModes: ['prepaid'], executionPolicyDigest: route.executionPolicyDigest, sourceDigest: route.sourceDigest }] };
-      await ctx.q('INSERT INTO storyteller_current_platform_policy (id, revision, profile, route_map, enabled) VALUES ($1,1,$2::jsonb,$3::jsonb,true)', [id, JSON.stringify(profile), JSON.stringify(routeMap)]);
-      await publish('platform', 'platform', platformDefs(cap));
+      const existing = Number((await ctx.q('SELECT count(*)::int c FROM storyteller_current_platform_policy WHERE enabled'))[0].c);
+      if (existing === 0) {
+        const id = randomUUID();
+        const entry = (r) => ({ route: r.routeId, provider: r.provider, model: r.model, priceVersion: r.priceVersion, fundingModes: ['prepaid'], executionPolicyDigest: r.executionPolicyDigest, sourceDigest: r.sourceDigest });
+        const profile = { ...profileBase('fixture-platform.v1', [realRoute.routeId, syntheticRoute.routeId]), windows: platformDefs(cap) };
+        const routeMap = { schemaVersion: 1, revision: 1, routes: [entry(realRoute), entry(syntheticRoute)] };
+        await ctx.q('INSERT INTO storyteller_current_platform_policy (id, revision, profile, route_map, enabled) VALUES ($1,1,$2::jsonb,$3::jsonb,true)', [id, JSON.stringify(profile), JSON.stringify(routeMap)]);
+        await publish('platform', 'platform', platformDefs(cap));
+      } else {
+        const cur = (await ctx.q(`SELECT revision FROM usage_budget_scope_current WHERE scope='platform' AND scope_key='platform'`))[0];
+        if (cur) { scopeRevisions.set('platform\u0000platform', Number(cur.revision)); scopeDefs.set('platform\u0000platform', platformDefs(cap)); }
+      }
       platformReady = true;
     };
 
@@ -582,15 +649,27 @@ export function createSqlHarness(deps) {
       const grantId = randomUUID(); const operationId = randomUUID();
       if (opts.replaceGrant && base) await ctx.q('UPDATE storyteller_current_owner_grant SET enabled=false, revoked_at=now() WHERE run_id=$1 AND revoked_at IS NULL', [runId]);
       const expiresAtMs = (await dbNow()) + 600_000;
-      const grantRow = { id: grantId, revision: 1, userId, accountId, runId, requestedRoute: FIXTURE_ROUTE_ID, requestedFundingMode: 'prepaid', operatorId: target.grantIssuerId, noExpiry: false, expiresAt: new Date(expiresAtMs).toISOString(), enabled: true, revokedAt: null };
-      const binding = { operationId, grantId, grantRevision: 1, ownerId: userId, accountId, runId, purpose: 'fixture-purpose', routeId: FIXTURE_ROUTE_ID, recipeId, storyId: null, expiresAt: new Date(expiresAtMs), approvalHash: '', approvalIdentity: '' };
+      const grantRow = { id: grantId, revision: 1, userId, accountId, runId, requestedRoute: route.routeId, requestedFundingMode: 'prepaid', operatorId: target.grantIssuerId, noExpiry: false, expiresAt: new Date(expiresAtMs).toISOString(), enabled: true, revokedAt: null };
+      const binding = { operationId, grantId, grantRevision: 1, ownerId: userId, accountId, runId, purpose: 'fixture-purpose', routeId: route.routeId, recipeId, storyId: null, expiresAt: new Date(expiresAtMs), approvalHash: '', approvalIdentity: '' };
       const hash = A.computeGrantApprovalHash(A.buildGrantApprovalTuple({ binding, grant: grantRow, route }));
       await ctx.q(`INSERT INTO storyteller_current_owner_grant (id, revision, user_id, account_id, run_id, entitlement_profile, enabled, no_expiry, expires_at, requested_route, requested_funding_mode, operator_id, approval_identity)
-        VALUES ($1,1,$2,$3,$4,$5::jsonb,true,false,$6,$7,'prepaid',$8,$9)`, [grantId, userId, accountId, runId, JSON.stringify({ ...profileBase('fixture-entitlement.v1'), windows: [] }), new Date(expiresAtMs), FIXTURE_ROUTE_ID, target.grantIssuerId, A.approvalIdentityFromHash(hash)]);
+        VALUES ($1,1,$2,$3,$4,$5::jsonb,true,false,$6,$7,'prepaid',$8,$9)`, [grantId, userId, accountId, runId, JSON.stringify({ ...profileBase('fixture-entitlement.v1', [route.routeId]), windows: [] }), new Date(expiresAtMs), route.routeId, target.grantIssuerId, A.approvalIdentityFromHash(hash)]);
       const s = { operationId, grantId, userId, accountId, runId, ownerId: userId, recipeId, expiresAtMs, deadlineMs: null, deadlineOffsetMs: opts.deadlineMs ?? 150_000, native: null, attempts: new Map() };
       s.native = { namespaceId: NS_ID, namespaceName: 'fixture-ns', workflowId: `wf-${operationId}`, runNativeId: `run-${operationId}`, workflowType: 'typedInferenceMission', taskQueue: 'if-e1-typed-fixture' };
       scenarios.push(s);
       return s;
+    };
+    // Real operator publishScopeSnapshot with a definition whose window period changes under an existing id
+    // (scope-policies.ts definitionsCompatible -> 'invalid-history'); pointer must not move.
+    const publishIncompatibleRevision = async (s) => {
+      const key = `account\u0000${s.accountId}`;
+      const prev = scopeRevisions.get(key); const current = scopeDefs.get(key);
+      if (!prev || !current?.[0]) throw fail('scope-not-published');
+      const pointer = async () => Number((await ctx.q(`SELECT revision FROM usage_budget_scope_current WHERE scope='account' AND scope_key=$1`, [s.accountId]))[0].revision);
+      const before = await pointer();
+      const changed = [{ ...current[0], window: { kind: 'rolling', durationSeconds: 3600 } }];
+      const result = await (await getOperator()).publishScopeSnapshot({ scope: 'account', scopeKey: s.accountId, expectedRevision: prev, snapshot: snapshotOf('account', s.accountId, prev + 1, changed) });
+      return { result, before, after: await pointer(), knownRevision: prev };
     };
     const publishCap = async (s, { scope, cap, fresh = false }) => {
       const scopeKey = scope === 'platform' ? 'platform' : s.accountId;
@@ -603,10 +682,10 @@ export function createSqlHarness(deps) {
     const open = async (s, o = {}) => {
       if (o.recipeId !== undefined && o.recipeId !== s.recipeId) throw fail('recipe-mismatch');
       const op = await getOperator();
-      const bound = await op.bindGrant({ operationId: s.operationId, grantId: s.grantId, ownerId: s.ownerId, accountId: s.accountId, runId: s.runId, purpose: 'fixture-purpose', recipeId: s.recipeId, storyId: null, routeId: FIXTURE_ROUTE_ID });
+      const bound = await op.bindGrant({ operationId: s.operationId, grantId: s.grantId, ownerId: s.ownerId, accountId: s.accountId, runId: s.runId, purpose: 'fixture-purpose', recipeId: s.recipeId, storyId: null, routeId: route.routeId });
       if (!o.second) must(bound, 'bind-grant');
       s.deadlineMs ??= (await dbNow()) + s.deadlineOffsetMs;
-      const intent = { operationId: s.operationId, grantId: s.grantId, ownerId: s.ownerId, accountId: s.accountId, runId: s.runId, storyId: null, purpose: 'fixture-purpose', recipeId: s.recipeId, routeId: FIXTURE_ROUTE_ID, deadlineMs: s.deadlineMs, native: s.native, admissionHash: sha(`admission:${s.operationId}`) };
+      const intent = { operationId: s.operationId, grantId: s.grantId, ownerId: s.ownerId, accountId: s.accountId, runId: s.runId, storyId: null, purpose: 'fixture-purpose', recipeId: s.recipeId, routeId: route.routeId, deadlineMs: s.deadlineMs, native: s.native, admissionHash: sha(`admission:${s.operationId}`) };
       const evidence = await (await authorityFor('runtime')).verifyAdmission(intent);
       const c = await custodyFor(o);
       o.arm?.();
@@ -639,27 +718,54 @@ export function createSqlHarness(deps) {
       await deps.fetchCounter.post();
       return a.receipt;
     };
-    const observation = (a, o) => {
-      if (o.partial || o.missingMetering) return { kind: 'unknown', issuer: HISTORICAL_FACT.issuer, externalGenerationId: null, code: 'metering-incomplete', partial: { issuer: HISTORICAL_FACT.issuer, externalGenerationId: o.missingMetering ? null : (o.externalId ?? null), reportedModel: null, reportedProvider: null, inputTokens: null, generatedTokens: null, totalTokens: null, reasoningTokens: null, cachedRead: null, cachedWrite: null, costLexeme: null, chargedMicrousd: null, calculatedMicrousd: null } };
-      const usage = { inputTokens: o.input ?? 78000, generatedTokens: o.output ?? 500, totalTokens: (o.input ?? 78000) + (o.output ?? 500), reasoningTokens: null, cachedRead: null, cachedWrite: null, costLexeme: '0.012', chargedMicrousd: String(o.charge ?? 12000), calculatedMicrousd: null };
-      const facts = { ...usage, issuer: o.issuer ?? HISTORICAL_FACT.issuer, externalGenerationId: o.externalId ?? `gen-${randomUUID()}`, reportedModel: route.model, reportedProvider: route.provider };
-      if (o.invalidContent) return { kind: 'known-invalid', facts, code: 'invalid-content' };
-      const content = a.wire.phase === 'tool' ? [{ type: 'tool-call', toolCallId: 'tc-1', toolName: 'read_source', input: '{}' }] : [{ type: 'text', text: 'ok' }];
+    // Synthetic (isolated harness only): canonical facts built directly, flagged synthetic; never from the normalizer.
+    const syntheticObservation = (a, o) => {
+      const usage = { inputTokens: 78000, generatedTokens: 500, totalTokens: 78500, reasoningTokens: null, cachedRead: null, cachedWrite: null, costLexeme: '0.012', chargedMicrousd: '12000', calculatedMicrousd: null };
+      const facts = { ...usage, issuer: SYNTHETIC_ISSUER, externalGenerationId: o.externalId, reportedModel: 'openai/gpt-4o-mini', reportedProvider: 'OpenAI' };
+      const content = a.wire.phase === 'tool' ? [{ type: 'tool-call', toolCallId: 'call_1', toolName: 'read_source', input: '{"id":"src-1"}' }] : [{ type: 'text', text: '{"answer":"ok"}' }];
       return { kind: 'known-valid', facts, result: { phase: a.wire.phase, content, finishReason: a.wire.phase === 'tool' ? 'tool-calls' : 'stop', usage } };
+    };
+    const observation = async (s, a, o) => {
+      if (synthetic) {
+        if (typeof o.externalId !== 'string') throw fail('synthetic-external-id-required');
+        return syntheticObservation(a, o);
+      }
+      if (o.issuer !== undefined) throw fail('ordinary-issuer-override-forbidden');
+      return buildOrdinaryObservation({ phase: a.wire.phase, recipe: s.recipeId, ...o });
     };
     const settle = async (s, a, o = {}) => {
       if (!a.receipt) await post(s, a, o);
-      const ob = observation(a, o);
-      const evidence = { transport: 'completion', wireHash: a.wire.wireHash, attemptId: a.attemptId, observationDigest: sha256CanonicalJson(ob) };
+      const ob = await observation(s, a, o);
+      const evidence = { transport: 'completion', wireHash: a.wire.wireHash, attemptId: a.attemptId, observationDigest: sha256CanonicalJson({ observation: ob, attemptId: a.attemptId, wireHash: a.wire.wireHash, transport: 'completion' }) };
       const c = o.custody ?? a.custody;
       o.arm?.();
       return c.finishAttempt(a.receipt, ob, evidence);
     };
-    const close = async (s, o = {}) => {
-      const c = await custodyFor(o);
-      const op = (await ctx.q('SELECT revision FROM inference_operation WHERE id=$1', [s.operationId]))[0];
+    const declareSyntheticTerminal = async (s) => {
+      const n = s.native;
+      const native = { namespaceId: n.namespaceId, namespaceName: n.namespaceName, workflowId: n.workflowId, runNativeId: n.runNativeId, workflowType: n.workflowType, taskQueue: n.taskQueue };
+      const tuple = tupleOf(native);
+      const entry = { native, status: 'completed', observedAtMs: await dbNow(), evidenceDigest: sha(`fixture-synthetic-terminal:${tuple}`) };
+      syntheticTerminals.set(tuple, entry);
+      return { synthetic: true, tuple, evidenceDigest: entry.evidenceDigest };
+    };
+    // terminal -> runtime closeOperation (fixture-synthetic terminal registry); deadline -> operator closeAbandonedOperation.
+    const closeOperation = async (s, o = {}) => {
+      const reason = o.reason ?? 'terminal';
+      if (reason !== 'terminal' && reason !== 'deadline') throw fail('close-reason-invalid');
+      const expectedRevision = o.repeat && s.lastClose ? s.lastClose.expectedRevision : o.expectedRevision ?? Number((await ctx.q('SELECT revision FROM inference_operation WHERE id=$1', [s.operationId]))[0].revision);
+      const request = { operationId: s.operationId, native: s.native, accountId: s.accountId, runId: s.runId, expectedRevision, reason };
+      s.lastClose = request;
       o.arm?.();
-      return c.closeOperation({ operationId: s.operationId, native: s.native, accountId: s.accountId, runId: s.runId, expectedRevision: op.revision, reason: o.reason ?? 'terminal' });
+      if (reason === 'deadline') return (await getOperator()).closeAbandonedOperation(request);
+      return (await custodyFor(o)).closeOperation(request);
+    };
+    const dispose = async () => {
+      if (disposed) return;
+      disposed = true;
+      const pending = closers.splice(0);
+      runtimeCustody = null; operatorCustody = null;
+      for (const c of pending) await c?.();
     };
     const withLostCommit = async (s, fn) => {
       let armed = false; let threw = false; let result; let code = null;
@@ -680,8 +786,8 @@ export function createSqlHarness(deps) {
     const raceCloseDispatch = async (s, a, order) => {
       let dispatchRefused = false;
       const doDispatch = async () => { try { await dispatch(s, a); await post(s, a); } catch { dispatchRefused = true; } };
-      if (order === 'close-first') { await close(s, { reason: 'terminal' }); await doDispatch(); }
-      else { await doDispatch(); await close(s, { reason: 'terminal' }); }
+      if (order === 'close-first') { await closeOperation(s, { reason: 'terminal' }); await doDispatch(); }
+      else { await doDispatch(); await closeOperation(s, { reason: 'terminal' }); }
       const r = (await ctx.q(`SELECT o.state ostate, at.state astate, COALESCE(sum(w.released_quantity),0)::text rel FROM inference_operation o JOIN inference_attempt at ON at.operation_id=o.id
         LEFT JOIN inference_operation_window w ON w.operation_id=o.id AND w.metric='microusd' WHERE o.id=$1 GROUP BY o.state, at.state`, [s.operationId]))[0];
       return { dispatchRefused, releasedUnsafe: r.ostate === 'closed' && ['dispatched', 'uncertain'].includes(r.astate) && Number(r.rel) > 0 };
@@ -710,7 +816,7 @@ export function createSqlHarness(deps) {
     const settleCollidingCandidate = async (addition) => {
       const s = await newScenario({}); await open(s); const a = await reserve(s, 1); await dispatch(s, a);
       const before = Number((await ctx.q('SELECT settled_microusd::text x FROM storyteller_funding WHERE id=$1', [s.accountId]))[0].x);
-      const r = await settle(s, a, { externalId: addition.externalGenerationId, issuer: addition.issuerNamespace });
+      const r = await settle(s, a, { externalId: addition.externalGenerationId });
       const after = Number((await ctx.q('SELECT settled_microusd::text x FROM storyteller_funding WHERE id=$1', [s.accountId]))[0].x);
       const claims = Number((await ctx.q('SELECT count(*)::int c FROM inference_generation_claim WHERE legacy_attempt_id=$1', [addition.legacyAttemptId]))[0].c);
       return { claimPreserved: claims === 1, held: r.kind !== 'ok' || r.value?.held === true || (await ctx.q(`SELECT state FROM inference_attempt WHERE id=$1`, [a.attemptId]))[0].state !== 'settled', newDebitMicrousd: after - before };
@@ -761,7 +867,7 @@ export function createSqlHarness(deps) {
       if (stage >= 2) await dispatch(s, a);
       if (stage >= 3) await post(s, a);
       if (stage >= 4) await settle(s, a, {});
-      if (stage === 5) await close(s, { reason: 'terminal' }).catch(() => {});
+      if (stage === 5) { await declareSyntheticTerminal(s); await closeOperation(s, { reason: 'terminal' }).catch(() => {}); }
       const before = deps.fetchCounter.count();
       const fresh = await getRuntime(ctx.database('runtime')); // replacement worker: new custody instance, no in-memory permit
       try {
@@ -781,11 +887,13 @@ export function createSqlHarness(deps) {
     };
     const stopAndDrain = async () => {
       await ctx.q(`UPDATE inference_paid_lane SET stopped=true, revision=revision+1 WHERE id='primary'`);
-      for (const c of closers.splice(0)) await c?.();
     };
     const asRole = async (role, text) => {
-      const client = await ctx.pool(role === RUNTIME_ROLE ? 'runtime' : 'operator').connect();
-      try { await client.query(text); } finally { client.release(); }
+      const pool = ctx.pool(role === RUNTIME_ROLE ? 'runtime' : 'operator');
+      try {
+        const client = await pool.connect();
+        try { await client.query(text); } finally { client.release(); }
+      } finally { await pool.end().catch(() => {}); }
     };
     const wrongRoleOrDatabase = async () => {
       const { Client } = await import('pg');
@@ -794,9 +902,9 @@ export function createSqlHarness(deps) {
     };
     const reconcile = async (s, { attemptId }) => (await getOperator()).reconcileClaimedAttempt(s.operationId, attemptId);
 
-    return Object.freeze({
-      newScenario, open, reserve, dispatch, post, settle, close, reserveRequest, withLostCommit, mutateAuthorityUnderLock, raceCloseDispatch,
-      publishCap, pollDbClockPast, dbNow, planLegacy, get verifyLegacyFact() { return verifyLegacyFact; },
+    const api = {
+      newScenario, open, reserve, dispatch, post, settle, closeOperation, declareSyntheticTerminal, dispose, reserveRequest, withLostCommit, mutateAuthorityUnderLock, raceCloseDispatch,
+      publishCap, publishIncompatibleRevision, pollDbClockPast, dbNow, planLegacy, get verifyLegacyFact() { return verifyLegacyFact; },
       plantAlteredOriginal, restoreOriginal, plantConflictingClaim, removePlantedClaim, settleCollidingCandidate,
       cutoverWithUnresolvedLegacy, cutoverWithUnknownProvenance, cutoverWithMarkerOnlyOrContradictory, knownHistoryQuotaCount,
       runToPointAndReplace, cancelDuringTransport, stopAndDrain, asRole, wrongRoleOrDatabase, reconcile,
@@ -814,8 +922,19 @@ export function createSqlHarness(deps) {
         return r ? { namespaceId: r.namespace_id, namespaceName: r.namespace_name, workflowId: r.workflow_id, runNativeId: r.run_native_id, workflowType: r.workflow_type, taskQueue: r.task_queue } : null;
       },
       ports: async () => ({ runtime: await getRuntime(), operator: await getOperator() }),
-      close: async () => { for (const c of closers.splice(0)) await c?.(); },
-    });
+      synthetic, fetchCounter: deps.fetchCounter,
+    };
+    const descriptors = Object.getOwnPropertyDescriptors(api);
+    for (const [k, d] of Object.entries(descriptors)) {
+      if (k === 'dispose' || typeof d.value !== 'function') continue;
+      const f = d.value;
+      const isAsync = f.constructor?.name === 'AsyncFunction';
+      d.value = (...args) => {
+        if (disposed) { const e = fail('harness-disposed'); if (isAsync) return Promise.reject(e); throw e; }
+        return f(...args);
+      };
+    }
+    return Object.freeze(Object.defineProperties({}, descriptors));
   }
   return harness;
 }
