@@ -78,7 +78,7 @@ Receipt: exact changed paths/source postcondition, assigned command/result or NO
 
 DEPTH=PATCH · TEST. Requires: accepted packet, actual commission, T04 source postcondition. Separate live/disposable permission applies only to later acceptance.
 
-May write: work/changes/open/nextjs-foundation/2026-11-29--next-e1-20-joint-qualification/PROOF.md. Must not write: other packet paths, canonical contracts, foreign resources; no unassigned runtime operation.
+May write: work/designs/archive/nextjs-foundation/implementation-record/2026-11-29--next-e1-20-joint-qualification/PROOF.md. Must not write: other packet paths, canonical contracts, foreign resources; no unassigned runtime operation.
 
 Read: ../QUALIFICATION-FIXTURES.md Q5; ../JOINT-PROOF.md; actual 01–19 receipts and fixture source.
 

@@ -1,6 +1,6 @@
 # NEXT-E1-24 | Native command-race fixture and SSE revocation correction
 
-**State:** Done (source) 2026-11-30 on `implementation/nextjs-foundation`; API build, story-update-hub unit file and api-integration build PASS; native qualification NOT RUN. **Base:** `9d480257dd850d8de2e3acb61bd9d8ac8351530a`. Worktree `change/next-e1-24-native-race-fixture-sse-revocation`. [Group](../../../../open/nextjs-foundation/README.md). Owner-assigned correction; no Docker, Kubernetes, DB reset, install, native run or provider call.
+**State:** Done (source) 2026-11-30 on `implementation/nextjs-foundation`; API build, story-update-hub unit file and api-integration build PASS; native qualification NOT RUN. **Base:** `9d480257dd850d8de2e3acb61bd9d8ac8351530a`. Worktree `change/next-e1-24-native-race-fixture-sse-revocation`. [Group](../../../../../designs/archive/nextjs-foundation/implementation-record/README.md). Owner-assigned correction; no Docker, Kubernetes, DB reset, install, native run or provider call.
 
 ## Observed native failures (input)
 

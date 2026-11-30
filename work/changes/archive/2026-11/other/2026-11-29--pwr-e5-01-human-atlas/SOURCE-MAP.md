@@ -6,7 +6,7 @@ Current Atlas chapters all inventoried; openings and section structure inspected
 | --- | --- |
 | Selected game | `docs/product/foundations/vision.md`, `docs/product/storyteller/behavior-and-quality.md#authority-limits`, `docs/technical/engine/selected-architecture.md#ownership-lines` |
 | Native generic foundations | `docs/technical/platform/agent-core.md`, `docs/technical/platform/execution-and-delivery.md`, `docs/technical/platform/agent-worker.md`, `packages/ai/agent-core/src/index.ts`, `apps/agent-worker/src/main.ts` |
-| Legacy vs selected clients | `apps/api/README.md`, `apps/web/README.md`, `docs/technical/client/architecture.md`, `work/designs/open/api-foundation/README.md`, `work/designs/open/nextjs-foundation/README.md` |
+| Legacy vs selected clients | `apps/api/README.md`, `apps/web/README.md`, `docs/technical/client/architecture.md`, `work/designs/open/api-foundation/README.md`, `work/designs/archive/nextjs-foundation/README.md` |
 | First Playable | `work/undertakings/open/first-playable-campaign/OVERVIEW.md`, `UNDERTAKING.md` in same directory; current domain Designs read only, no new architecture or dependency decisions |
 
 Known strict baseline broken routes: ENGINEERING old application campaign activities (present `packages/story-engine/src/campaign/activities.ts`; inspect symbol before redirect); docs entrance three retired player-experience routes; Atlas 08 and README two references to old distributed POC audit, README K8S10. Read pinned ledger/audit before moving historical references. Ownership of STATUS/ROADMAP and runbooks remains 02. No direct writes to canonical contracts except exact route-only repairs needed by 01 and recorded before editing.

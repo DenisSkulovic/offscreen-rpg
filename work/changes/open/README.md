@@ -10,7 +10,7 @@
 
 **Developer Environment Reliability E1:** [DER-E1-01–04](developer-environment-reliability/README.md); source correction and image factory batch Proposed, independent readiness pending. Worker native qualification remains deferred; physical context isolation planner-held. No commission, live mutation or queue change.
 
-**Next.js Foundation E1:** [NEXT-E1 construction and qualification batch](nextjs-foundation/README.md); owner-ratified, independently DEFENDED at `20e2d731ad6f34e885cb6983af3d047a672db576`; Proposed, independent readiness pending; see named planner gates. No commission, live mutation or queue change.
+**Next.js Foundation E1:** [NEXT-E1](../../designs/archive/nextjs-foundation/implementation-record/README.md) archived at bounded source scope 2026-11-30 (`ab4cff1c6093994d655ea2a7e82ad5fa9c7d5ad7`); native qualification deferred to the [permanent proof owner](../../../docs/technical/platform/verification-programmes.md#nextjs-foundation-e1-deferred-native-qualification). No commission, live mutation or queue change.
 
 
 

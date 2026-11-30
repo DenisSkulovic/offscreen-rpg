@@ -1,6 +1,6 @@
 # NEXT-E1-28 | Final browser oracle corrections
 
-**State:** Done (source) 2026-11-30 on `implementation/nextjs-foundation`; api-integration compile PASS; web-transport and resolution-intent-store unit tests PASS; native NOT RUN. **Base:** `da75d356a681fea42f5167ba2d2dd47cd736bc59`. Worktree branch `change/next-e1-28-final-browser-oracle-corrections`. [Group](../../../../open/nextjs-foundation/README.md). Owner assignment 2026-11-30. One file of test source; no child agents; no production change.
+**State:** Done (source) 2026-11-30 on `implementation/nextjs-foundation`; api-integration compile PASS; web-transport and resolution-intent-store unit tests PASS; native NOT RUN. **Base:** `da75d356a681fea42f5167ba2d2dd47cd736bc59`. Worktree branch `change/next-e1-28-final-browser-oracle-corrections`. [Group](../../../../../designs/archive/nextjs-foundation/implementation-record/README.md). Owner assignment 2026-11-30. One file of test source; no child agents; no production change.
 
 ## Native receipt preserved (owner-operated, against `da75d356a`)
 

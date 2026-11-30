@@ -1,6 +1,6 @@
 # NEXT-E1-27 | Deterministic browser qualification synchronization
 
-**State:** Done (source) 2026-11-30 on `implementation/nextjs-foundation`; api-integration compile PASS; native NOT RUN. **Base:** `a812910ab448584b4d1dcfdde42820a88ab1e053`. Worktree branch `change/next-e1-27-deterministic-browser-sync`. [Group](../../../../open/nextjs-foundation/README.md). Owner assignment 2026-11-30. One file of test source; no child agents; no production change.
+**State:** Done (source) 2026-11-30 on `implementation/nextjs-foundation`; api-integration compile PASS; native NOT RUN. **Base:** `a812910ab448584b4d1dcfdde42820a88ab1e053`. Worktree branch `change/next-e1-27-deterministic-browser-sync`. [Group](../../../../../designs/archive/nextjs-foundation/implementation-record/README.md). Owner assignment 2026-11-30. One file of test source; no child agents; no production change.
 
 ## Native receipt preserved (owner-operated, against `a812910ab`)
 

@@ -1,6 +1,6 @@
 # NEXT-E1-21 | Qualification-source correction
 
-**State:** Done (source) 2026-11-30 on `implementation/nextjs-foundation`; injected/pure checks PASS; native qualification NOT RUN. **Base:** `b9b0c2baac28864c9230089500f3db4cf04e2b7e`. Target `implementation/nextjs-foundation`; worktree `change/next-e1-21-qualification-source-correction`. [Group](../../../../open/nextjs-foundation/README.md). Owner-assigned correction after the twenty archived Changes; no new architecture or readiness committee. No install, Docker/Kubernetes, DB reset, paid call, native qualification or main merge.
+**State:** Done (source) 2026-11-30 on `implementation/nextjs-foundation`; injected/pure checks PASS; native qualification NOT RUN. **Base:** `b9b0c2baac28864c9230089500f3db4cf04e2b7e`. Target `implementation/nextjs-foundation`; worktree `change/next-e1-21-qualification-source-correction`. [Group](../../../../../designs/archive/nextjs-foundation/implementation-record/README.md). Owner-assigned correction after the twenty archived Changes; no new architecture or readiness committee. No install, Docker/Kubernetes, DB reset, paid call, native qualification or main merge.
 
 ## Scope (owner assignment 2026-11-30)
 

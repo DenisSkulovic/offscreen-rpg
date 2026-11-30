@@ -4,4 +4,4 @@
 
 `pnpm --filter @offscreen/web exec vitest run src/server/api-origin.test.ts src/server/web-profile.test.ts`; typecheck only after joined browser migration. Actual standalone release packaging later.
 
-Joint acceptance owner: [NEXT-E1-20](../../../../open/nextjs-foundation/2026-11-29--next-e1-20-joint-qualification/CHANGE.md), ChatGPT/owner. No live resource permission from this packet. Preserve actual output and limitations; stop if assigned check cannot discriminate.
+Joint acceptance owner: [NEXT-E1-20](../2026-11-29--next-e1-20-joint-qualification/CHANGE.md), ChatGPT/owner. No live resource permission from this packet. Preserve actual output and limitations; stop if assigned check cannot discriminate.

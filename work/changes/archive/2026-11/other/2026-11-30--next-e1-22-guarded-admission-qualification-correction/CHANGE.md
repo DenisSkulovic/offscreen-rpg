@@ -1,6 +1,6 @@
 # NEXT-E1-22 | Guarded admission and native qualification harness correction
 
-**State:** Done (source) 2026-11-30 on `implementation/nextjs-foundation`; unit and compile checks PASS; native qualification NOT RUN. **Base:** `c873dbfe5e795b6ac8595aab8bf283656087be58`. Target `implementation/nextjs-foundation`; worktree `change/next-e1-22-guarded-admission-qualification-correction`. [Group](../../../../open/nextjs-foundation/README.md). Owner-assigned correction after the native diagnostic; no new architecture. No Docker/Kubernetes, DB reset, native qualification, paid call, install or main merge.
+**State:** Done (source) 2026-11-30 on `implementation/nextjs-foundation`; unit and compile checks PASS; native qualification NOT RUN. **Base:** `c873dbfe5e795b6ac8595aab8bf283656087be58`. Target `implementation/nextjs-foundation`; worktree `change/next-e1-22-guarded-admission-qualification-correction`. [Group](../../../../../designs/archive/nextjs-foundation/implementation-record/README.md). Owner-assigned correction after the native diagnostic; no new architecture. No Docker/Kubernetes, DB reset, native qualification, paid call, install or main merge.
 
 ## Owner diagnostic (input)
 

@@ -1,6 +1,6 @@
 # NEXT-E1-25 | Scripted-story heading locator correction
 
-**State:** Done (source) 2026-11-30 on `implementation/nextjs-foundation`; api-integration compile PASS; native qualification NOT RUN. **Base:** `eab87db52cdf71360d4b53017593671702f19f6b`. Worktree `change/next-e1-25-scripted-story-heading-locator`. [Group](../../../../open/nextjs-foundation/README.md). Owner-assigned correction; no production change, install, native run or provider call.
+**State:** Done (source) 2026-11-30 on `implementation/nextjs-foundation`; api-integration compile PASS; native qualification NOT RUN. **Base:** `eab87db52cdf71360d4b53017593671702f19f6b`. Worktree `change/next-e1-25-scripted-story-heading-locator`. [Group](../../../../../designs/archive/nextjs-foundation/implementation-record/README.md). Owner-assigned correction; no production change, install, native run or provider call.
 
 ## Observed native failure (input)
 

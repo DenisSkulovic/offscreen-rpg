@@ -1,6 +1,6 @@
 # NEXT-E1-26 | Final qualification closure preparation
 
-**State:** Done (source) 2026-11-30 on `implementation/nextjs-foundation`; api-integration compile PASS; artifact harness unit 22/22 PASS; every native gate beyond the owner receipt below NOT RUN. **Base:** `50bcc446bc538cdc5d271058e7b2dfd91a3bdd15`. Worktree branch `change/next-e1-26-final-qualification-closure`. [Group](../../../../open/nextjs-foundation/README.md). Owner direction: finish this evolution decisively at minimum remaining procedural and execution cost; no architecture reopening, no unrelated modernization, no repository audit. One bounded Change, one installed worktree, no child agents.
+**State:** Done (source) 2026-11-30 on `implementation/nextjs-foundation`; api-integration compile PASS; artifact harness unit 22/22 PASS; every native gate beyond the owner receipt below NOT RUN. **Base:** `50bcc446bc538cdc5d271058e7b2dfd91a3bdd15`. Worktree branch `change/next-e1-26-final-qualification-closure`. [Group](../../../../../designs/archive/nextjs-foundation/implementation-record/README.md). Owner direction: finish this evolution decisively at minimum remaining procedural and execution cost; no architecture reopening, no unrelated modernization, no repository audit. One bounded Change, one installed worktree, no child agents.
 
 ## Owner receipt preserved (not produced by this Change)
 

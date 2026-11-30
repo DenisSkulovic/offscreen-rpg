@@ -1,7 +1,7 @@
 /**
  * Guarded web protocol v1: pure, exact route matcher (NEXT-E1-01 T01).
  *
- * Realizes work/changes/open/nextjs-foundation/INTERFACES.md section A and the
+ * Realizes work/designs/archive/nextjs-foundation/implementation-record/INTERFACES.md section A and the
  * exact alias map in SOURCE-MAP.md. No I/O, no Express types, no wildcard or
  * prefix aliasing. Only paths under the exact `/api/web/v1` namespace enter
  * the protocol; everything else is `legacy` and must be left untouched.

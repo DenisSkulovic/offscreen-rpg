@@ -1,6 +1,6 @@
 # NEXT-E1-23 | Qualification bearer-refusal oracle correction
 
-**State:** Done (source) 2026-11-30 on `implementation/nextjs-foundation`; api-integration build PASS; native qualification NOT RUN. **Base:** `975a327ebf2ffb81d332b868c69f0c4d0e4659b9`. Target `implementation/nextjs-foundation`; worktree `change/next-e1-23-bearer-oracle-correction`. [Group](../../../../open/nextjs-foundation/README.md). Owner-assigned oracle correction; no production source change. No native execution, DB reset, deployment, install or provider call.
+**State:** Done (source) 2026-11-30 on `implementation/nextjs-foundation`; api-integration build PASS; native qualification NOT RUN. **Base:** `975a327ebf2ffb81d332b868c69f0c4d0e4659b9`. Target `implementation/nextjs-foundation`; worktree `change/next-e1-23-bearer-oracle-correction`. [Group](../../../../../designs/archive/nextjs-foundation/implementation-record/README.md). Owner-assigned oracle correction; no production source change. No native execution, DB reset, deployment, install or provider call.
 
 ## Previous native evidence (input)
 
