@@ -1,16 +1,16 @@
-# D08-E1-01 | task queue (draft)
+# D08-E1-01 | task queue (refined draft)
 
-Base `c8820f03cc2f787932faf0f8cec1ee6c07b41427`. Proposed; no dispatch. Serial T01 → T02 → T03. Predecessors: none. [Construction](../CONSTRUCTION.md); canonical HTTP/identity sections. No shared generated output or runtime collision permitted.
+Base `f80dfad7a51e9e980a70285a67562436346c843e`. Proposed; no dispatch. Serial T01 → T02 → T03. Predecessors: none. [Construction](../CONSTRUCTION.md); canonical HTTP/identity sections. No shared generated output or runtime collision permitted.
 
-## T01 | Route and credential capture | Proposed (planner audit pending)
+## T01 | Route and credential capture | Proposed; ABI/source refinement recorded; final planner audit pending
 
 DEPTH=PATCH
 
-Requires: Change predecessors and prior card source postcondition if any. May write: `apps/api/src/application/http/route-policy.ts`.
+Requires: verified Change predecessor receipts and exact ABI postconditions in group graph. May write: `apps/api/src/application/http/route-policy.ts`.
 
-Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/api/src/modules/auth/web-v1-protocol.ts`, `apps/api/src/modules/auth/web-owner-tag.ts`, `apps/api/src/app.ts`; [construction mapping](../CONSTRUCTION.md) and its direct canonical section for this boundary.
+Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/api/src/modules/auth/web-v1-protocol.ts`, `apps/api/src/modules/auth/web-owner-tag.ts`, `apps/api/src/app.ts`; [API-CONSTRUCTION.md §A1](../API-CONSTRUCTION.md); follow that section’s exact construction ABI and its canonical owner links.
 
-Algorithm: Implement closed classifyD08Request(method, originalUrl, rawHeaders, origin, cookieName, enabled) returning legacy/refusal/admitted; exact alpha/beta GET, compute POST; case/encoded/ambiguous alternatives that normalize into namespace refuse before legacy. Capture detached route, expected tag and one exact native cookie pair, framing mode and raw bounds; no permit or auth. Apply canonical refusal precedence; exact raw cardinality and no identity headers or bearer. No GET bytes, only canonical decimal length or single chunked POST.
+Algorithm: Implement closed classifyD08Request(method, originalUrl, rawHeaders, peerIp, policy) returning legacy/refusal/admitted; exact alpha/beta GET, compute POST; case/encoded/ambiguous alternatives that normalize into namespace refuse before legacy. Capture detached route, expected tag and one exact native cookie pair, framing mode and raw bounds; no permit or auth. Apply canonical refusal precedence; exact raw cardinality and no identity headers or bearer. No GET bytes, only canonical decimal length or single chunked POST.
 
 Test / source gate: Source gate only; later test card and joint 11 own executable proof. No native action.
 
@@ -20,13 +20,13 @@ Stop: any material contract, actual source/ABI, ownership or test-route mismatch
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 
-## T02 | Fixture grammar and fixed response | Proposed (planner audit pending)
+## T02 | Fixture grammar and fixed response | Proposed; ABI/source refinement recorded; final planner audit pending
 
 DEPTH=PATCH
 
-Requires: Change predecessors and prior card source postcondition if any. May write: `apps/api/src/application/fixtures/contract.ts`, `apps/api/src/application/http/response.ts`.
+Requires: same Change T01 source receipt and exact postcondition; predecessor receipts remain valid. May write: `apps/api/src/application/fixtures/contract.ts`, `apps/api/src/application/http/response.ts`.
 
-Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/api/src/modules/auth/web-v1-protocol.ts`, `apps/api/src/app.ts`; [construction mapping](../CONSTRUCTION.md) and its direct canonical section for this boundary.
+Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/api/src/modules/auth/web-v1-protocol.ts`, `apps/api/src/app.ts`; [API-CONSTRUCTION.md §A2](../API-CONSTRUCTION.md); follow that section’s exact construction ABI and its canonical owner links.
 
 Algorithm: Implement fixture DTO and strict canonical UTF-8 compact integer grammar (0..999, exact order and complete bytes, no BOM). Map exact known status/code pairs; fixed writer accepts only bounded known DTO or {code}, computes byte length once, native end, no cache validation/cookie/redirect; no tag on error. Committed or lost response never gets second status. Refusal cleanup owned by request lane/gate, not generic writer.
 
@@ -38,17 +38,17 @@ Stop: any material contract, actual source/ABI, ownership or test-route mismatch
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 
-## T03 | Offline wire discriminators | Proposed (planner audit pending)
+## T03 | Offline wire discriminators | Proposed; ABI/source refinement recorded; final planner audit pending
 
 DEPTH=PATCH
 
-Requires: Change predecessors and prior card source postcondition if any. May write: `apps/api/test/d08-wire.test.mjs`.
+Requires: same Change T02 source receipt and exact postcondition; predecessor receipts remain valid. May write: `apps/api/test/d08-wire.test.mjs`.
 
-Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/api/src/application/http/route-policy.ts`, `apps/api/src/application/http/response.ts`, `apps/api/src/application/fixtures/contract.ts`, `apps/api/test/web-v1-protocol.test.mjs`; [construction mapping](../CONSTRUCTION.md) and its direct canonical section for this boundary.
+Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/api/src/application/http/route-policy.ts`, `apps/api/src/application/http/response.ts`, `apps/api/src/application/fixtures/contract.ts`, `apps/api/test/web-v1-protocol.test.mjs`; [API-CONSTRUCTION.md §A1/A2](../API-CONSTRUCTION.md); follow that section’s exact construction ABI and its canonical owner links.
 
 Algorithm: Use actual compiled exports and loopback Node writer contrast. Table all canonical method/path, exact response/error map, malformed combinations and conditional GET. No DB, provider, or new host.
 
-Test / source gate: Assigned focused proof in PROOF.md; confirm exact command/fixture in final planner audit.
+Test / source gate: Run the exact commands in PROOF.md from repo root, after this card’s test files exist. All assigned discriminators must pass; no native action.
 
 Negative discriminator: Exact 200/body/headers; invalid route/cookie/framing/body and status/tag rejected.
 

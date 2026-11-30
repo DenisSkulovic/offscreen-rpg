@@ -1,14 +1,14 @@
-# D08-E1-07 | task queue (draft)
+# D08-E1-07 | task queue (refined draft)
 
-Base `c8820f03cc2f787932faf0f8cec1ee6c07b41427`. Proposed; no dispatch. Serial T01 → T02 → T03. Predecessors: none. [Construction](../CONSTRUCTION.md); canonical environment/deployment sections. No shared generated output or runtime collision permitted.
+Base `f80dfad7a51e9e980a70285a67562436346c843e`. Proposed; no dispatch. Serial T01 → T02 → T03. Predecessors: none. [Construction](../CONSTRUCTION.md); canonical environment/deployment sections. No shared generated output or runtime collision permitted.
 
-## T01 | Selection parser and owner route | Proposed (planner audit pending)
+## T01 | Selection parser and owner route | Proposed; ABI/source refinement recorded; final planner audit pending
 
 DEPTH=PATCH
 
-Requires: Change predecessors and prior card source postcondition if any. May write: `tools/dev-environments/src/domain/d08-fixture.mjs`, `tools/dev-environments/src/domain/dev-environment-session.mjs`, `tools/dev-environments/src/cli/dev-tilt.mjs`.
+Requires: verified Change predecessor receipts and exact ABI postconditions in group graph. May write: `tools/dev-environments/src/domain/d08-fixture.mjs`, `tools/dev-environments/src/domain/dev-environment-session.mjs`, `tools/dev-environments/src/cli/dev-tilt.mjs`.
 
-Must not write: unassigned paths, other Changes, production or live activation. Read: `tools/dev-environments/src/domain/dev-environment-session.mjs`, `tools/dev-environments/src/cli/dev-tilt.mjs`, `tools/dev-environments/src/domain/dev-worktree-registry.mjs`; [construction mapping](../CONSTRUCTION.md) and its direct canonical section for this boundary.
+Must not write: unassigned paths, other Changes, production or live activation. Read: `tools/dev-environments/src/domain/dev-environment-session.mjs`, `tools/dev-environments/src/cli/dev-tilt.mjs`, `tools/dev-environments/src/domain/dev-worktree-registry.mjs`; [SLOT-CONSTRUCTION.md §S1](../SLOT-CONSTRUCTION.md); follow that section’s exact construction ABI and its canonical owner links.
 
 Algorithm: Add --d08-fixture-file once only to up --instance attached parked registry v2, no new/reserve/optional selected roles. Owner-private regular nonsymlink bounded 4096 bytes strict JSON exact keys and slot/IDs, duplicate rejection; pass validated selection through buildTiltLaunchInput. No mutation here; actual parked/process/lease proof remains lifecycle.
 
@@ -20,13 +20,13 @@ Stop: any material contract, actual source/ABI, ownership or test-route mismatch
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 
-## T02 | Durable session and frozen handoff | Proposed (planner audit pending)
+## T02 | Durable session and frozen handoff | Proposed; ABI/source refinement recorded; final planner audit pending
 
 DEPTH=PATCH
 
-Requires: Change predecessors and prior card source postcondition if any. May write: `tools/dev-environments/src/domain/d08-fixture.mjs`, `tools/dev-environments/src/domain/dev-environment-session.mjs`.
+Requires: same Change T01 source receipt and exact postcondition; predecessor receipts remain valid. May write: `tools/dev-environments/src/domain/d08-fixture.mjs`, `tools/dev-environments/src/domain/dev-environment-session.mjs`.
 
-Must not write: unassigned paths, other Changes, production or live activation. Read: `tools/dev-environments/src/domain/dev-environment-session.mjs`, `tools/dev-environments/src/application/dev-lifecycle.mjs`; [construction mapping](../CONSTRUCTION.md) and its direct canonical section for this boundary.
+Must not write: unassigned paths, other Changes, production or live activation. Read: `tools/dev-environments/src/domain/dev-environment-session.mjs`, `tools/dev-environments/src/application/dev-lifecycle.mjs`; [SLOT-CONSTRUCTION.md §S1](../SLOT-CONSTRUCTION.md); follow that section’s exact construction ABI and its canonical owner links.
 
 Algorithm: Closed d08Fixture metadata and canonical handoff shape from canonical owner. Derived path under existing sessionRoot/<slotId>/d08-<launchId>.json (owner-private dir, no symlink), exact SHA256 canonical field order UTF-8 JSON, atomic temp/fsync/readback, check namespace UID, exact record/lease/current pending or active phase. Existing pending attempt identity for launch, not second registry. Validate every read/write and preserve metadata; no enabled rendering in disabled phase.
 
@@ -38,17 +38,17 @@ Stop: any material contract, actual source/ABI, ownership or test-route mismatch
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 
-## T03 | Codec and CLI tests | Proposed (planner audit pending)
+## T03 | Codec and CLI tests | Proposed; ABI/source refinement recorded; final planner audit pending
 
 DEPTH=PATCH
 
-Requires: Change predecessors and prior card source postcondition if any. May write: `tools/dev-environments/test/d08-fixture.test.mjs`.
+Requires: same Change T02 source receipt and exact postcondition; predecessor receipts remain valid. May write: `tools/dev-environments/test/d08-fixture.test.mjs`.
 
-Must not write: unassigned paths, other Changes, production or live activation. Read: `tools/dev-environments/src/domain/d08-fixture.mjs`, `tools/dev-environments/src/domain/dev-environment-session.mjs`, `tools/dev-environments/src/cli/dev-tilt.mjs`, `tools/dev-environments/test/dev-environment-session.test.mjs`; [construction mapping](../CONSTRUCTION.md) and its direct canonical section for this boundary.
+Must not write: unassigned paths, other Changes, production or live activation. Read: `tools/dev-environments/src/domain/d08-fixture.mjs`, `tools/dev-environments/src/domain/dev-environment-session.mjs`, `tools/dev-environments/src/cli/dev-tilt.mjs`, `tools/dev-environments/test/dev-environment-session.test.mjs`; [SLOT-CONSTRUCTION.md §S1](../SLOT-CONSTRUCTION.md); follow that section’s exact construction ABI and its canonical owner links.
 
 Algorithm: Temp files only; strict codec, owner scope, pending/active/park-incomplete/disabled, corrupt or missing, mismatch, atomic write/readback failure, no secret/ID status. Verify old session codec unchanged.
 
-Test / source gate: Assigned focused proof in PROOF.md; confirm exact command/fixture in final planner audit.
+Test / source gate: Run the exact commands in PROOF.md from repo root, after this card’s test files exist. All assigned discriminators must pass; no native action.
 
 Negative discriminator: No partial record or fallback authority; ordinary selections preserve old semantics.
 

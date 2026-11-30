@@ -1,14 +1,14 @@
-# D08-E1-04 | task queue (draft)
+# D08-E1-04 | task queue (refined draft)
 
-Base `c8820f03cc2f787932faf0f8cec1ee6c07b41427`. Proposed; no dispatch. Serial T01 → T02 → T03. Predecessors: D08-E1-03. [Construction](../CONSTRUCTION.md); canonical HTTP/identity sections. No shared generated output or runtime collision permitted.
+Base `f80dfad7a51e9e980a70285a67562436346c843e`. Proposed; no dispatch. Serial T01 → T02 → T03. Predecessors: D08-E1-03. [Construction](../CONSTRUCTION.md); canonical HTTP/identity sections. No shared generated output or runtime collision permitted.
 
-## T01 | Named fixture module | Proposed (planner audit pending)
+## T01 | Named fixture module | Proposed; ABI/source refinement recorded; final planner audit pending
 
 DEPTH=PATCH
 
-Requires: Change predecessors and prior card source postcondition if any. May write: `apps/api/src/application/module.ts`, `apps/api/src/application/fixtures/controller.ts`.
+Requires: verified Change predecessor receipts and exact ABI postconditions in group graph. May write: `apps/api/src/application/module.ts`, `apps/api/src/application/fixtures/controller.ts`.
 
-Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/api/src/application/http/request-lane.ts`, `apps/api/src/application/http/route-policy.ts`, `apps/api/src/app.ts`; [construction mapping](../CONSTRUCTION.md) and its direct canonical section for this boundary.
+Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/api/src/application/http/request-lane.ts`, `apps/api/src/application/http/route-policy.ts`, `apps/api/src/app.ts`; [API-CONSTRUCTION.md §A5](../API-CONSTRUCTION.md); follow that section’s exact construction ABI and its canonical owner links.
 
 Algorithm: Explicit three literal named @Get/@Post handlers with @Req/@Res, actual request-private context and matching route id, one awaited lane chain; no @Body, generic dispatcher, auth fallback or optional lab registration. Dynamic module providers use root-owned lane; disabled no module.
 
@@ -20,13 +20,13 @@ Stop: any material contract, actual source/ABI, ownership or test-route mismatch
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 
-## T02 | Root activation and drain | Proposed (planner audit pending)
+## T02 | Root activation and drain | Proposed; ABI/source refinement recorded; final planner audit pending
 
 DEPTH=PATCH
 
-Requires: Change predecessors and prior card source postcondition if any. May write: `apps/api/src/app.ts`, `apps/api/src/main.ts`, `apps/api/src/bootstrap/api-providers.ts`, `apps/api/src/application/http/shutdown-adapter.ts`.
+Requires: same Change T01 source receipt and exact postcondition; predecessor receipts remain valid. May write: `apps/api/src/app.ts`, `apps/api/src/main.ts`, `apps/api/src/bootstrap/api-providers.ts`, `apps/api/src/application/http/shutdown-adapter.ts`, `apps/api/src/bootstrap/startup-custody.ts`.
 
-Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/api/src/app.ts`, `apps/api/src/main.ts`, `apps/api/src/bootstrap/api-providers.ts`, `apps/api/src/bootstrap/startup-custody.ts`, `apps/api/src/application/module.ts`; [construction mapping](../CONSTRUCTION.md) and its direct canonical section for this boundary.
+Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/api/src/app.ts`, `apps/api/src/main.ts`, `apps/api/src/bootstrap/api-providers.ts`, `apps/api/src/bootstrap/startup-custody.ts`, `apps/api/src/application/module.ts`; [API-CONSTRUCTION.md §A5](../API-CONSTRUCTION.md); follow that section’s exact construction ABI and its canonical owner links.
 
 Algorithm: Root validates binding, one lane, explicit imports; pre-legacy namespace gate; private context bypasses legacy generic alias/IP/parser only for exact admitted path; legacy parser options unchanged, native auth mounted unchanged. Enabled adapter beforeClose latch, module destroy fallback and beforeShutdown await actual drain; DB lifecycle awaits same promise; ensure startup fallback has no admitted chain or awaits same drain. Preserve ordinary disabled root and existing hooks.
 
@@ -38,17 +38,17 @@ Stop: any material contract, actual source/ABI, ownership or test-route mismatch
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 
-## T03 | Compiled root proof | Proposed (planner audit pending)
+## T03 | Compiled root proof | Proposed; ABI/source refinement recorded; final planner audit pending
 
 DEPTH=PATCH
 
-Requires: Change predecessors and prior card source postcondition if any. May write: `apps/api/test/d08-composition.test.mjs`.
+Requires: same Change T02 source receipt and exact postcondition; predecessor receipts remain valid. May write: `apps/api/test/d08-composition.test.mjs`.
 
-Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/api/test/web-v1-composition.test.mjs`, `apps/api/src/app.ts`, `apps/api/src/application/module.ts`, `apps/api/src/application/http/request-lane.ts`; [construction mapping](../CONSTRUCTION.md) and its direct canonical section for this boundary.
+Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/api/test/web-v1-composition.test.mjs`, `apps/api/src/app.ts`, `apps/api/src/application/module.ts`, `apps/api/src/application/http/request-lane.ts`; [API-CONSTRUCTION.md §A5](../API-CONSTRUCTION.md); follow that section’s exact construction ABI and its canonical owner links.
 
 Algorithm: Actual Nest HTTP controlled auth, raw request sockets, both accounts, developer denial, normal request close, conditionals, malformed/oversize, loss/late settlement, explicit close and signal/fallback. Verify disabled route inventory, legacy auth/alias/parser/staff/SSE and Foundation isolation.
 
-Test / source gate: Assigned focused proof in PROOF.md; confirm exact command/fixture in final planner audit.
+Test / source gate: Run the exact commands in PROOF.md from repo root, after this card’s test files exist. All assigned discriminators must pass; no native action.
 
 Negative discriminator: No route effect through alias/head/options, no unintended 304 or late invocation, actual DB close order.
 

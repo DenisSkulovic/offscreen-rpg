@@ -1,6 +1,6 @@
 # D08-E1-08 | assigned proof (draft)
 
-**State:** NOT RUN. Source construction gate, focused test gate and later qualification distinct. From repo root: `node --test tools/dev-environments/test/d08-zero-barrier.test.mjs`; 09 uses installed Helm through existing renderer test helper (no cluster).
+**State:** NOT RUN. Refined proof cases and ownership: [SLOT-CONSTRUCTION.md](../SLOT-CONSTRUCTION.md). Source construction gate, focused test gate and later qualification distinct. From repo root: `node --test tools/dev-environments/test/d08-zero-barrier.test.mjs`; 09 uses installed Helm through existing renderer test helper (no cluster).
 
 | Task | Required discriminator |
 | --- | --- |

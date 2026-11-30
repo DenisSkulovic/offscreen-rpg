@@ -1,14 +1,14 @@
-# D08-E1-05 | task queue (draft)
+# D08-E1-05 | task queue (refined draft)
 
-Base `c8820f03cc2f787932faf0f8cec1ee6c07b41427`. Proposed; no dispatch. Serial T01 → T02 → T03. Predecessors: none. [Construction](../CONSTRUCTION.md); canonical HTTP/client/deployment sections. No shared generated output or runtime collision permitted.
+Base `f80dfad7a51e9e980a70285a67562436346c843e`. Proposed; no dispatch. Serial T01 → T02 → T03. Predecessors: none. [Construction](../CONSTRUCTION.md); canonical HTTP/client/deployment sections. No shared generated output or runtime collision permitted.
 
-## T01 | Closed web binding and literal routes | Proposed (planner audit pending)
+## T01 | Closed web binding and literal routes | Proposed; ABI/source refinement recorded; final planner audit pending
 
 DEPTH=PATCH
 
-Requires: Change predecessors and prior card source postcondition if any. May write: `apps/web/src/server/d08-profile.ts`, `apps/web/next.config.ts`, `apps/web/proxy.ts`.
+Requires: verified Change predecessor receipts and exact ABI postconditions in group graph. May write: `apps/web/src/server/d08-profile.ts`, `apps/web/next.config.ts`, `apps/web/proxy.ts`.
 
-Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/web/src/server/web-profile.ts`, `apps/web/next.config.ts`, `apps/web/proxy.ts`; [construction mapping](../CONSTRUCTION.md) and its direct canonical section for this boundary.
+Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/web/src/server/web-profile.ts`, `apps/web/next.config.ts`, `apps/web/proxy.ts`; [WEB-CONSTRUCTION.md §W1](../WEB-CONSTRUCTION.md); follow that section’s exact construction ABI and its canonical owner links.
 
 Algorithm: Validate exact OFFSCREEN_D08_WEB_FIXTURE version/slot and compiled/runtime dev-slot binding; disabled other profiles. Exact three literal rewrite entries (not wildcard), proxy exact effective method/path including visible query separator, no legacy fallback. Next normalization before matcher is not raw wire fidelity.
 
@@ -20,13 +20,13 @@ Stop: any material contract, actual source/ABI, ownership or test-route mismatch
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 
-## T02 | Strict portable response parser | Proposed (planner audit pending)
+## T02 | Strict portable response parser | Proposed; ABI/source refinement recorded; final planner audit pending
 
 DEPTH=PATCH
 
-Requires: Change predecessors and prior card source postcondition if any. May write: `apps/web/src/features/developer-tools/d08-fixture/protocol.ts`.
+Requires: same Change T01 source receipt and exact postcondition; predecessor receipts remain valid. May write: `apps/web/src/features/developer-tools/d08-fixture/protocol.ts`.
 
-Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/web/src/shared/api/web-transport.ts`, `apps/web/src/server/nest-reader.ts`, `apps/web/src/server/nest-errors.ts`; [construction mapping](../CONSTRUCTION.md) and its direct canonical section for this boundary.
+Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/web/src/shared/api/web-transport.ts`, `apps/web/src/server/nest-reader.ts`, `apps/web/src/server/nest-errors.ts`; [WEB-CONSTRUCTION.md §W2](../WEB-CONSTRUCTION.md); follow that section’s exact construction ABI and its canonical owner links.
 
 Algorithm: Fixed literal route identifiers and typed DTOs; enforce <=4096 decoded bytes via stream reader, cancel on overrun, fatal UTF-8, strict exact fields, marked status/code pairs, owner tag only exact success and equal capture, no replacement. Fetch wrappers separately set redirect:error/no-store. No generic arbitrary URL.
 
@@ -38,17 +38,17 @@ Stop: any material contract, actual source/ABI, ownership or test-route mismatch
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 
-## T03 | Profile and protocol tests | Proposed (planner audit pending)
+## T03 | Profile and protocol tests | Proposed; ABI/source refinement recorded; final planner audit pending
 
 DEPTH=PATCH
 
-Requires: Change predecessors and prior card source postcondition if any. May write: `apps/web/src/server/d08-profile.test.ts`, `apps/web/src/features/developer-tools/d08-fixture/protocol.test.ts`.
+Requires: same Change T02 source receipt and exact postcondition; predecessor receipts remain valid. May write: `apps/web/src/server/d08-profile.test.ts`, `apps/web/src/features/developer-tools/d08-fixture/protocol.test.ts`.
 
-Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/web/src/server/web-profile.test.ts`, `apps/web/src/features/developer-tools/d08-fixture/protocol.ts`, `apps/web/next.config.ts`, `apps/web/proxy.ts`; [construction mapping](../CONSTRUCTION.md) and its direct canonical section for this boundary.
+Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/web/src/server/web-profile.test.ts`, `apps/web/src/features/developer-tools/d08-fixture/protocol.ts`, `apps/web/next.config.ts`, `apps/web/proxy.ts`; [WEB-CONSTRUCTION.md §W4](../WEB-CONSTRUCTION.md); follow that section’s exact construction ABI and its canonical owner links.
 
 Algorithm: Vitest actual config/proxy functions and strict bounded reader with injected Response streams; exercise exact profile/slot/route methods, wrong statuses/code/tag/byte bounds and UTF-8. Real Next normalization proof assigned joint/native.
 
-Test / source gate: Assigned focused proof in PROOF.md; confirm exact command/fixture in final planner audit.
+Test / source gate: Run the exact commands in PROOF.md from repo root, after this card’s test files exist. All assigned discriminators must pass; no native action.
 
 Negative discriminator: No whole family wildcard; redirect/error cannot be trusted or fallback.
 

@@ -1,18 +1,18 @@
-# D08-E1-02 | task queue (draft)
+# D08-E1-02 | task queue (refined draft)
 
-Base `c8820f03cc2f787932faf0f8cec1ee6c07b41427`. Proposed; no dispatch. Serial T01 → T02 → T03. Predecessors: none. [Construction](../CONSTRUCTION.md); canonical HTTP/identity sections. No shared generated output or runtime collision permitted.
+Base `f80dfad7a51e9e980a70285a67562436346c843e`. Proposed; no dispatch. Serial T01 → T02 → T03. Predecessors: none. [Construction](../CONSTRUCTION.md); canonical HTTP/identity sections. No shared generated output or runtime collision permitted.
 
-## T01 | Extract existing native proof | Proposed (planner audit pending)
+## T01 | Extract existing native proof | Proposed; ABI/source refinement recorded; final planner audit pending
 
 DEPTH=PATCH
 
-Requires: Change predecessors and prior card source postcondition if any. May write: `apps/api/src/modules/auth/identity.ts`, `apps/api/src/modules/auth/native-player-proof.ts`.
+Requires: verified Change predecessor receipts and exact ABI postconditions in group graph. May write: `apps/api/src/modules/auth/identity.ts`, `apps/api/src/modules/auth/native-player-proof.ts`.
 
-Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/api/src/modules/auth/identity.ts`, `apps/api/src/modules/auth/web-owner-tag.ts`, `apps/api/src/modules/auth/auth.ts`; [construction mapping](../CONSTRUCTION.md) and its direct canonical section for this boundary.
+Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/api/src/modules/auth/identity.ts`, `apps/api/src/modules/auth/web-owner-tag.ts`, `apps/api/src/modules/auth/auth.ts`; [API-CONSTRUCTION.md §A3](../API-CONSTRUCTION.md); follow that section’s exact construction ABI and its canonical owner links.
 
 Algorithm: Move current resolveNativePlayerProof implementation to API-internal resolveNativePlayerProof(auth:Auth,headers:Headers,secret:string):Promise<PlayerProof>; legacy method passes fromNodeHeaders unchanged. Keep exact validation, exceptions and tag algorithm; no changes to legacy requireUser, staff, fixed identity or context.
 
-Test / source gate: Assigned focused proof in PROOF.md; confirm exact command/fixture in final planner audit.
+Test / source gate: Source gate only; 02 T03 owns the focused executable proof after extraction and actor land.
 
 Negative discriminator: Native invalid/throw remain 401/503, same-session tag unchanged; legacy resolver cannot mint D08 proof.
 
@@ -20,13 +20,13 @@ Stop: any material contract, actual source/ABI, ownership or test-route mismatch
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 
-## T02 | D08 binding and actor | Proposed (planner audit pending)
+## T02 | D08 binding and actor | Proposed; ABI/source refinement recorded; final planner audit pending
 
 DEPTH=PATCH
 
-Requires: Change predecessors and prior card source postcondition if any. May write: `apps/api/src/application/config.ts`, `apps/api/src/application/identity/player.ts`.
+Requires: same Change T01 source receipt and exact postcondition; predecessor receipts remain valid. May write: `apps/api/src/application/config.ts`, `apps/api/src/application/identity/player.ts`.
 
-Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/api/src/modules/auth/config.ts`, `apps/api/src/modules/auth/auth.ts`, `apps/api/src/modules/auth/native-player-proof.ts`; [construction mapping](../CONSTRUCTION.md) and its direct canonical section for this boundary.
+Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/api/src/modules/auth/config.ts`, `apps/api/src/modules/auth/auth.ts`, `apps/api/src/modules/auth/native-player-proof.ts`; [API-CONSTRUCTION.md §A3](../API-CONSTRUCTION.md); follow that section’s exact construction ABI and its canonical owner links.
 
 Algorithm: Implement validated optional binding from OFFSCREEN_D08_API_FIXTURE, slot, namespace/origin/prefix trusted deployment inputs; no default enable, production/fixed identity refuse. Exact closed shape and distinct scalar IDs. D08 adapter uses only one detached cookie pair and trusted socket-derived IP; resolve native once, compare actual player tag constant time with presented valid player/staff tag; return trusted private account projection only on match. No universal actor export.
 
@@ -38,17 +38,17 @@ Stop: any material contract, actual source/ABI, ownership or test-route mismatch
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 
-## T03 | Proof extraction tests | Proposed (planner audit pending)
+## T03 | Proof extraction tests | Proposed; ABI/source refinement recorded; final planner audit pending
 
 DEPTH=PATCH
 
-Requires: Change predecessors and prior card source postcondition if any. May write: `apps/api/test/d08-player.test.mjs`.
+Requires: same Change T02 source receipt and exact postcondition; predecessor receipts remain valid. May write: `apps/api/test/d08-player.test.mjs`.
 
-Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/api/src/modules/auth/native-player-proof.ts`, `apps/api/src/application/identity/player.ts`, `apps/api/src/application/config.ts`, `apps/api/test/web-v1-player-admission.test.mjs`; [construction mapping](../CONSTRUCTION.md) and its direct canonical section for this boundary.
+Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/api/src/modules/auth/native-player-proof.ts`, `apps/api/src/application/identity/player.ts`, `apps/api/src/application/config.ts`, `apps/api/test/web-v1-player-admission.test.mjs`; [API-CONSTRUCTION.md §A3](../API-CONSTRUCTION.md); follow that section’s exact construction ABI and its canonical owner links.
 
 Algorithm: Use controlled native promise and real HMAC helper (not production bypass), exact native header subset and both disable flags, owner A1/A2/B and staff tag, config refusal. Existing guarded admission regressions at joint.
 
-Test / source gate: Assigned focused proof in PROOF.md; confirm exact command/fixture in final planner audit.
+Test / source gate: Run the exact commands in PROOF.md from repo root, after this card’s test files exist. All assigned discriminators must pass; no native action.
 
 Negative discriminator: One native call; errors sanitized; no false grant by tag or fallback.
 

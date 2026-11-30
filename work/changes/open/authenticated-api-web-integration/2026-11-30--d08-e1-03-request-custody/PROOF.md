@@ -1,6 +1,6 @@
 # D08-E1-03 | assigned proof (draft)
 
-**State:** NOT RUN. Source construction gate, focused test gate and later qualification distinct. From repo root: `pnpm --filter @offscreen/api build`; then `node --test apps/api/test/d08-request-lane.test.mjs`.
+**State:** NOT RUN. Refined proof cases and ownership: [API-CONSTRUCTION.md](../API-CONSTRUCTION.md). Source construction gate, focused test gate and later qualification distinct. From repo root: `pnpm --filter @offscreen/api build`; then `node --test apps/api/test/d08-request-lane.test.mjs`.
 
 | Task | Required discriminator |
 | --- | --- |

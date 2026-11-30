@@ -1,6 +1,6 @@
 # D08-E1-06 | assigned proof (draft)
 
-**State:** NOT RUN. Source construction gate, focused test gate and later qualification distinct. From repo root: `pnpm --filter @offscreen/web exec vitest run src/features/developer-tools/d08-fixture/browser.test.ts src/features/developer-tools/d08-fixture/view.test.tsx src/server/d08-reader.test.ts`.
+**State:** NOT RUN. Refined proof cases and ownership: [WEB-CONSTRUCTION.md](../WEB-CONSTRUCTION.md). Source construction gate, focused test gate and later qualification distinct. From repo root: `pnpm --filter @offscreen/web exec vitest run src/features/developer-tools/d08-fixture/browser.test.ts src/features/developer-tools/d08-fixture/view.test.tsx src/server/d08-reader.test.ts`.
 
 | Task | Required discriminator |
 | --- | --- |

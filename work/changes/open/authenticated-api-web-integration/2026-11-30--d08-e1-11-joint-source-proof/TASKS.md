@@ -1,14 +1,16 @@
-# D08-E1-11 | task queue (draft)
+# D08-E1-11 | task queue (refined draft)
 
-Base `c8820f03cc2f787932faf0f8cec1ee6c07b41427`. Proposed; no dispatch. Serial T01 → T02. Predecessors: D08-E1-04, D08-E1-06, D08-E1-10. [Construction](../CONSTRUCTION.md); canonical proof programme and applicable canonical owners sections. No shared generated output or runtime collision permitted.
+Base `f80dfad7a51e9e980a70285a67562436346c843e`. Proposed; no dispatch. Serial T01 → T02. Predecessors: D08-E1-04, D08-E1-06, D08-E1-10. [Construction](../CONSTRUCTION.md); canonical proof programme and applicable canonical owners sections. No shared generated output or runtime collision permitted.
 
-## T01 | Joined API and web source proof | Proposed (planner audit pending)
+## T01 | Joined API and web source proof | Proposed; PLANNER-BLOCKED (see group hold)
 
 DEPTH=PATCH
 
-Requires: Change predecessors and prior card source postcondition if any. May write: `apps/api/test/d08-joint.test.mjs`, `apps/web/src/features/developer-tools/d08-fixture/joint.test.tsx`.
+PLANNER HOLD: Exact controlled Next source runner versus native route-proof allocation remains to be finalized. Do not dispatch.
 
-Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/api/test/d08-composition.test.mjs`, `apps/api/test/web-v1-composition.test.mjs`, `apps/web/src/shared/api/web-transport.test.ts`, `apps/web/src/server/nest-reader.test.ts`; [construction mapping](../CONSTRUCTION.md) and its direct canonical section for this boundary.
+Requires: verified Change predecessor receipts and exact ABI postconditions in group graph. May write: `apps/api/test/d08-joint.test.mjs`, `apps/web/src/features/developer-tools/d08-fixture/joint.test.tsx`.
+
+Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/api/test/d08-composition.test.mjs`, `apps/api/test/web-v1-composition.test.mjs`, `apps/web/src/shared/api/web-transport.test.ts`, `apps/web/src/server/nest-reader.test.ts`; [NATIVE-PLANNING.md §P1](../NATIVE-PLANNING.md); follow that section’s exact construction ABI and its canonical owner links.
 
 Algorithm: Exercise joined compiled composition and strict client outcomes; actual installed dependency versions/compiled receipt, module import closure, route/context, H01/H02 full negative matrix and existing legacy tests. No real DB/slot mutation.
 
@@ -20,13 +22,15 @@ Stop: any material contract, actual source/ABI, ownership or test-route mismatch
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 
-## T02 | Joined owner and renderer proof | Proposed (planner audit pending)
+## T02 | Joined owner and renderer proof | Proposed; PLANNER-BLOCKED (see group hold)
 
 DEPTH=PATCH
 
-Requires: Change predecessors and prior card source postcondition if any. May write: `tools/dev-environments/test/d08-joint.test.mjs`.
+PLANNER HOLD: Exact controlled Next source runner versus native route-proof allocation remains to be finalized. Do not dispatch.
 
-Must not write: unassigned paths, other Changes, production or live activation. Read: `tools/dev-environments/test/d08-lifecycle.test.mjs`, `tools/dev-environments/test/d08-zero-barrier.test.mjs`, `tools/dev-environments/test/d08-render.test.mjs`, `infra/workloads/tests/d08-fixture.test.mjs`; [construction mapping](../CONSTRUCTION.md) and its direct canonical section for this boundary.
+Requires: same Change T01 source receipt and exact postcondition; predecessor receipts remain valid. May write: `tools/dev-environments/test/d08-joint.test.mjs`.
+
+Must not write: unassigned paths, other Changes, production or live activation. Read: `tools/dev-environments/test/d08-lifecycle.test.mjs`, `tools/dev-environments/test/d08-zero-barrier.test.mjs`, `tools/dev-environments/test/d08-render.test.mjs`, `infra/workloads/tests/d08-fixture.test.mjs`; [NATIVE-PLANNING.md §P1](../NATIVE-PLANNING.md); follow that section’s exact construction ABI and its canonical owner links.
 
 Algorithm: Actual owner driver/renderer with injected IO, verify retained selection/metadata across all fault sequence transitions, exact manifest evidence and default/legacy/optional role regressions. Use no live cluster.
 
