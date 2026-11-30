@@ -1107,8 +1107,7 @@ function makeSqlHarness(deps, synthetic) {
       runToPointAndReplace, cancelDuringTransport, stopAndDrain, asRole, wrongRoleOrDatabase, reconcile, reconcileViaLookup,
       lookupRequests: () => lookupLog.map((x) => x.url), native: nativeDeps !== null,
       fetchCount: () => deps.fetchCounter.count(),
-      legacyMutators: deps.legacyMutators ?? legacyMutatorMap(ctx, ensureActive),
-      chamberAggregateZeroReserve: () => (deps.chamberAggregateZeroReserve ? deps.chamberAggregateZeroReserve(ctx) : chamberAggregateZeroReserve(ctx, ensureActive)),
+      legacyExclusionEntries: () => (deps.legacyExclusionEntries ? deps.legacyExclusionEntries(ctx) : legacyExclusionEntries(ctx, ensureActive, deps)()),
       crossFixedBoundaryWithDbClock: async (s) => { await pollDbClockPast(s, 6000, 20_000); },
       canary: deps.canary ?? null,
       attemptCounts: async (operationId) => {
@@ -1137,94 +1136,258 @@ function makeSqlHarness(deps, synthetic) {
   return harness;
 }
 
-// ---- IF-E1-12 legacy financial fence map (compiled owners resolved lazily) ----
+// ---- IF-E1-17 T04 legacy financial fence: real entrypoints, frozen 20-row mapping (LEGACY-CONSTRUCTION 2-3) ----
 const FENCE_REFUSAL = 'Legacy financial mutation is not permitted under the current inference paid lane.';
-const REPO_ROOT = new URL('../../../../../', import.meta.url);
-const SOURCE_TEST = 'packages/story-engine/test/legacy-financial-fence.test.mjs';
-const STORY02_TEST = 'tools/api-integration/legacy-engine-tests/story02-task-claim.test.mjs';
 const importFixed = (rel) => import(new URL(rel, import.meta.url).href);
-const storyEngineFence = () => importFixed('../../../../../packages/story-engine/dist/storyteller/legacy-financial-fence.js');
-const chamberFence = () => importFixed('../../../../../tools/chamber/dist/src/legacy-financial-fence.js');
 const messageChain = (e) => { const out = []; for (let c = e, i = 0; c && i < 5; c = c.cause, i += 1) out.push(String(c.message ?? '')); return out; };
 const isFenceRefusal = (e) => messageChain(e).some((m) => m === FENCE_REFUSAL);
+const FENCE_LOCK_KEY_TEXT = String(LEGACY_ADVISORY_LOCK_KEY);
+const SETUP_STATEMENT = /^\s*(begin\b|select\s+set_config\('(statement_timeout|lock_timeout|idle_in_transaction_session_timeout)')/i;
+const TERMINAL_STATEMENT = /^\s*(commit|rollback)\b/i;
 
 async function legacyMoney(ctx) {
   return ctx.q(`SELECT 'f' k, id::text, reserved_microusd::text r, settled_microusd::text s FROM storyteller_funding UNION ALL SELECT 'r', id::text, reserved_microusd::text, settled_microusd::text FROM storyteller_run ORDER BY 1, 2`);
 }
-/** Run a legacy write attempt on a real admin-migrated tx; must throw the exact fence refusal and leave money rows unchanged. */
-async function attemptLegacyWrite(ctx, ensureActive, body) {
-  await ensureActive();
-  const before = await legacyMoney(ctx);
-  let refused = false;
-  try { await ctx.adminDatabase.transaction(ADMIN_POLICY, body); } catch (e) {
-    if (!isFenceRefusal(e)) throw fail('wrong-refusal');
-    refused = true;
-  }
-  if (JSON.stringify(await legacyMoney(ctx)) !== JSON.stringify(before)) throw fail('legacy-write-leaked');
-  return refused ? { kind: 'refused', code: 'fence-refusal' } : { kind: 'ok' };
-}
-const SITE = (id, sourceFile, fenceCall, reason, testFile = SOURCE_TEST) => ({
-  id, kind: 'source-fence-only', reason, sourceFile, fenceCall, testFile,
-  async verifySource() {
-    const src = readFileSync(new URL(sourceFile, REPO_ROOT), 'utf8');
-    const test = readFileSync(new URL(testFile, REPO_ROOT), 'utf8');
-    return src.includes(fenceCall) && test.includes('assertLegacyFinancialWrite');
-  },
-});
-
-/** Default mapped-mutator list. DB-executed entries run real fence functions on the disposable migrated schema in exclusive/receipt mode. */
-export function legacyMutatorMap(ctx, ensureActive) {
-  const { sql: sqlTag } = { sql: null };
-  void sqlTag;
-  const dbEntry = (id, callers, run) => ({ id, kind: 'db-executed', callers, call: () => attemptLegacyWrite(ctx, ensureActive, run) });
-  return Object.freeze([
-    dbEntry('story-engine.assertLegacyFinancialWrite', 'budget.ts:135,989; launch-admission.ts:190; writer-mission-custody.ts:863,1038,1101; test-revoke-current-owner-grant.ts:31', async (tx) => {
-      const f = await storyEngineFence(); await f.assertLegacyFinancialWrite(tx);
-      await tx.execute((await import('drizzle-orm')).sql`UPDATE storyteller_funding SET reserved_microusd = reserved_microusd + 1`);
-    }),
-    dbEntry('story-engine.withLegacyFinancialFence', 'execution.ts:468; action-executions.ts:364; action-execution-controls.ts:38; test-synthetic-current-authority.ts:151', async (tx) => {
-      const f = await storyEngineFence(); const { sql } = await import('drizzle-orm');
-      await f.withLegacyFinancialFence(tx, async () => { await tx.execute(sql`UPDATE storyteller_run SET reserved_microusd = reserved_microusd + 1`); });
-    }),
-    dbEntry('story-engine.requireLegacyFinancialFence-unscoped', 'execution.ts:383,446; writer-continuation.ts:256; narrative-intent-settlement.ts:44; action-executions.ts:113', async (tx) => {
-      const f = await storyEngineFence(); const { sql } = await import('drizzle-orm');
-      f.requireLegacyFinancialFence(tx);
-      await tx.execute(sql`UPDATE storyteller_funding SET settled_microusd = settled_microusd + 1`);
-    }),
-    dbEntry('chamber.assertLegacyFinancialWrite', 'tools/chamber/src/story-funding.ts, live-evaluation-run.ts, memory-evaluation-run.ts', async (tx) => {
-      const f = await chamberFence(); const { sql } = await import('drizzle-orm');
-      await f.assertLegacyFinancialWrite(tx);
-      await tx.execute(sql`UPDATE storyteller_funding SET reserved_microusd = 0`);
-    }),
-    SITE('budget.lockAllowance', 'packages/story-engine/src/storyteller/budget.ts', 'assertLegacyFinancialWrite(tx)', 'needs ProviderExecution/task context (service-level), fenced as first statement'),
-    SITE('launch-admission.admitLaunchWriterMission', 'packages/story-engine/src/storyteller/launch-admission.ts', 'assertLegacyFinancialWrite(tx)', 'needs launch/story service context'),
-    SITE('writer-mission-custody.planWriterProviderStepInTransaction', 'packages/story-engine/src/storyteller/writer-mission-custody.ts', 'assertLegacyFinancialWrite(tx)', 'needs Writer mission/Temporal context'),
-    SITE('test-revoke-current-owner-grant', 'packages/story-engine/src/storyteller/test-revoke-current-owner-grant.ts', 'assertLegacyFinancialWrite(tx)', 'needs ProviderExecution context'),
-    SITE('execution.ts', 'packages/story-engine/src/storyteller/execution.ts', 'withLegacyFinancialFence', 'needs Storyteller execution service'),
-    SITE('action-executions', 'packages/story-engine/src/campaign/action-executions.ts', 'withLegacyFinancialFence', 'needs campaign service context'),
-    SITE('action-execution-controls', 'packages/story-engine/src/campaign/action-execution-controls.ts', 'withLegacyFinancialFence', 'needs campaign service context'),
-    SITE('narrative-intent-settlement', 'packages/story-engine/src/campaign/narrative-intent-settlement.ts', 'requireLegacyFinancialFence(tx)', 'needs campaign service context'),
-    SITE('writer-continuation', 'packages/story-engine/src/storyteller/writer-continuation.ts', 'requireLegacyFinancialFence(tx)', 'needs Writer continuation/Temporal context'),
-    SITE('test-synthetic-current-authority', 'packages/story-engine/src/storyteller/test-synthetic-current-authority.ts', 'withLegacyFinancialFence', 'test-only synthetic authority helper'),
-  ]);
+async function legacyAuthorityRows(ctx) {
+  return ctx.q(`SELECT 'p' k, to_jsonb(x)::text j FROM storyteller_current_platform_policy x UNION ALL SELECT 'g', to_jsonb(y)::text FROM storyteller_current_owner_grant y ORDER BY 1, 2`);
 }
 
-/** Chamber aggregate recompute (story-funding.ts bootstrap) must not zero the generic reserve under exclusive mode. */
-export async function chamberAggregateZeroReserve(ctx, ensureActive) {
-  await ensureActive();
+/**
+ * Statement observation for ONE entry: instruments pg.Client.prototype.query between start() and stop().
+ * Records {seq,pid,text,boundKey?}; only the advisory lock key 714092631 is ever captured from bound values.
+ */
+export function createStatementRecorder(pg) {
+  const proto = pg?.Client?.prototype;
+  if (typeof proto?.query !== 'function') throw fail('adapter-missing');
+  let original = null;
+  let seq = 0;
+  let records = [];
+  const stop = () => { if (original) { proto.query = original; original = null; } };
+  return Object.freeze({
+    start() {
+      if (original) throw fail('recorder-active');
+      seq = 0; records = [];
+      original = proto.query;
+      const orig = original;
+      proto.query = function recordedQuery(...args) {
+        const first = args[0];
+        const text = typeof first === 'string' ? first : typeof first?.text === 'string' ? first.text : null;
+        if (text !== null) {
+          const values = typeof first === 'string' ? args[1] : first?.values;
+          const rec = { seq: (seq += 1), pid: this?.processID ?? null, text };
+          if (Array.isArray(values) && values.some((v) => String(v) === FENCE_LOCK_KEY_TEXT)) rec.boundKey = LEGACY_ADVISORY_LOCK_KEY;
+          records.push(rec);
+        }
+        return orig.apply(this, args);
+      };
+    },
+    stop,
+    active: () => original !== null,
+    records: () => records.map((r) => ({ ...r })),
+    /** Statements of the session that issued the first BEGIN, excluding BEGIN/timeout setup and COMMIT/ROLLBACK. */
+    actorStatements() {
+      const begin = records.find((r) => /^\s*begin\b/i.test(r.text));
+      if (!begin) return [];
+      return records.filter((r) => r.pid === begin.pid && !SETUP_STATEMENT.test(r.text) && !TERMINAL_STATEMENT.test(r.text)).map((r) => ({ ...r }));
+    },
+  });
+}
+
+/**
+ * Wraps the callback passed to database.transaction / database.db.transaction (real original delegated to,
+ * production transaction ownership preserved). A fence refusal thrown inside the callback is intercepted while the
+ * transaction is still open, onRefusal runs, then the refusal is rethrown so normal rollback happens.
+ */
+export function wrapDatabaseForRefusalProbe(database, { isRefusal, onRefusal }) {
+  const wrapRun = (cb) => async (tx) => {
+    try { return await cb(tx); } catch (e) {
+      if (isRefusal(e)) await onRefusal(e);
+      throw e;
+    }
+  };
+  const wrapMethod = (owner) => function wrappedTransaction(...args) {
+    const i = args.length - 1;
+    if (typeof args[i] !== 'function') throw fail('transaction-callback-missing');
+    args[i] = wrapRun(args[i]);
+    return owner.transaction.apply(owner, args);
+  };
+  const origDb = database.db;
+  const dbProxy = Object.create(origDb);
+  Object.defineProperty(dbProxy, 'transaction', { value: wrapMethod(origDb), enumerable: true });
+  const wrapped = Object.create(database);
+  Object.defineProperty(wrapped, 'transaction', { value: wrapMethod(database), enumerable: true });
+  Object.defineProperty(wrapped, 'db', { value: dbProxy, enumerable: true });
+  return wrapped;
+}
+
+const dbPgModule = () => createRequire(new URL('../../../../../packages/db/package.json', import.meta.url))('pg');
+
+// Observer session probes, run from a second pooled admin session while the actor's refusing transaction is still open.
+async function runProbes(ctx, category) {
   const { sql } = await import('drizzle-orm');
-  const f = await chamberFence();
-  const id = randomUUID();
-  await ctx.q('INSERT INTO storyteller_funding (id, limit_microusd, stopped, verified_at, reserved_microusd) VALUES ($1,250000,false,now(),5000)', [id]);
-  let refused = false;
-  try {
-    await ctx.adminDatabase.transaction(ADMIN_POLICY, async (tx) => {
-      await f.assertLegacyFinancialWrite(tx);
-      await tx.execute(sql`UPDATE storyteller_funding SET reserved_microusd = COALESCE((SELECT sum(a.reserved_microusd) FROM storyteller_attempt a WHERE a.account_id = ${id} AND a.state IN ('reserved','dispatched','uncertain')), 0) WHERE id = ${id}`);
-    });
-  } catch (e) { if (!isFenceRefusal(e)) throw fail('wrong-refusal'); refused = true; }
-  const after = Number((await ctx.q('SELECT reserved_microusd::text r FROM storyteller_funding WHERE id=$1', [id]))[0].r);
-  return { reserveZeroed: after !== 5000, refused };
+  return ctx.adminDatabase.transaction({ ...ADMIN_POLICY, lockTimeoutMs: 1_000 }, async (tx) => {
+    const got = (await tx.execute(sql`SELECT pg_try_advisory_xact_lock(${LEGACY_ADVISORY_LOCK_KEY}::bigint) AS got`)).rows[0].got;
+    const rowLocks = {};
+    if (category === 'A') {
+      for (const [name, stmt] of [
+        ['storyteller_funding', sql`SELECT id FROM storyteller_funding FOR UPDATE NOWAIT`],
+        ['storyteller_run', sql`SELECT id FROM storyteller_run FOR UPDATE NOWAIT`],
+        ['storyteller_attempt', sql`SELECT id FROM storyteller_attempt FOR UPDATE NOWAIT`],
+      ]) {
+        const rows = (await tx.execute(stmt)).rows;
+        if (rows.length === 0) throw fail('probe-fixture-rows-missing');
+        rowLocks[name] = rows.length;
+      }
+    }
+    return { advisoryTryLock: got, rowLocksFree: category === 'A' ? rowLocks : null };
+  });
+}
+
+function summarize(stmts) {
+  return stmts.map((s) => ({ seq: s.seq, text: s.text.replace(/\s+/g, ' ').slice(0, 70), ...(s.boundKey ? { boundKey: s.boundKey } : {}) }));
+}
+
+async function runLegacyEntry(ctx, ensureActive, rec, spec) {
+  await ensureActive();
+  const moneyBefore = await legacyMoney(ctx);
+  const authBefore = await legacyAuthorityRows(ctx);
+  let probe = null;
+  const probeNow = async () => { probe ??= await runProbes(ctx, spec.category); };
+  const wrapped = wrapDatabaseForRefusalProbe(ctx.adminDatabase, { isRefusal: isFenceRefusal, onRefusal: probeNow });
+  let thrown = null; let result = null;
+  rec.start();
+  try { result = await spec.invoke(wrapped, probeNow); } catch (e) { thrown = e; } finally { rec.stop(); }
+  const structured = spec.structured === true;
+  const refusalOk = structured
+    ? JSON.stringify(result) === JSON.stringify({ ok: false, outcome: 'refused', refusals: [{ id: 'legacy-financial-fence', message: FENCE_REFUSAL }] })
+    : thrown !== null && isFenceRefusal(thrown);
+  if (!refusalOk) throw Object.assign(fail('wrong-refusal'), { entry: spec.id, detail: thrown ? String(thrown.message).slice(0, 120) : 'no-throw' });
+  const stmts = rec.actorStatements();
+  if (probe === null) throw Object.assign(fail('probe-missing'), { entry: spec.id });
+  let probesOk;
+  if (spec.category === 'A') {
+    const first = stmts[0]; const second = stmts[1];
+    const orderOk = Boolean(first) && /pg_advisory_xact_lock\(\s*\$1::bigint\s*\)/.test(first.text) && first.boundKey === LEGACY_ADVISORY_LOCK_KEY
+      && Boolean(second) && /inference_paid_lane/.test(second.text) && stmts.length === 2;
+    if (!orderOk) throw Object.assign(fail('statement-order'), { entry: spec.id, observed: summarize(stmts) });
+    probesOk = probe.advisoryTryLock === false && probe.rowLocksFree !== null;
+  } else {
+    if (stmts.length !== 0) throw Object.assign(fail('sql-before-refusal'), { entry: spec.id, observed: summarize(stmts) });
+    probesOk = probe.advisoryTryLock === true;
+  }
+  if (!probesOk) throw Object.assign(fail('probe-failed'), { entry: spec.id, probe });
+  if (JSON.stringify(await legacyMoney(ctx)) !== JSON.stringify(moneyBefore)) throw Object.assign(fail('legacy-write-leaked'), { entry: spec.id });
+  if (spec.authorityUnchanged && JSON.stringify(await legacyAuthorityRows(ctx)) !== JSON.stringify(authBefore)) throw Object.assign(fail('legacy-authority-changed'), { entry: spec.id });
+  return { id: spec.id, row: spec.row, category: spec.category, statements: summarize(stmts), refusalOk, probesOk, probe };
+}
+
+// Pure helper: capturedPolicy/execution.policy exactly as obs00-b-dispatch-authority (call ~281-289), no DB.
+async function buildLegacyAuthorityInputs({ ownerId, accountId, runId }) {
+  const { storytellerCatalogue } = await importFixed('../../../../../packages/storyteller/dist/src/profiles/index.js');
+  const { prepareStorytellerTask } = await importFixed('../../../../../packages/storyteller/dist/src/tasks/index.js');
+  const { resolveIndependentAuthorityFromStore } = await importFixed('../../../../../packages/story-engine/dist/storyteller/current-authority.js');
+  const digest = 'ef'.repeat(32); const route = 'fake:economy'; const priceVersion = 'obs00-dispatch.v1';
+  const profile = (revision, id) => ({
+    schemaVersion: 1, id, revision, enabled: true, allowedRoutes: [route], defaultRoute: route, fundingModes: ['prepaid'], recovery: 'explicit-resume',
+    limits: { maxInputTokensPerRequest: 1_000, maxSerializedBytesPerRequest: 4_096, maxGeneratedTokensPerRequest: 128, maxReasoningTokensPerRequest: 0, maxInputTokensPerOperation: 3_000, maxGeneratedTokensPerOperation: 256, maxModelRoundsPerOperation: 2, maxReadsPerOperation: 0, maxRetainedReadBytes: 0, maxMicrousdPerOperation: '0', maxInFlightDispatches: 2, maxBackgroundJobsPerWindow: 0 },
+    windows: [],
+  });
+  const platform = { revision: 1, profile: profile(1, 'obs00-dispatch-platform.v1'), routeMap: { schemaVersion: 1, revision: 1, routes: [{ route, provider: 'Fake', model: 'fake/test', priceVersion, fundingModes: ['prepaid'], executionPolicyDigest: digest, sourceDigest: digest }] }, enabled: true };
+  const grant = { id: randomUUID(), revision: 1, userId: ownerId, accountId, runId, entitlementProfile: profile(1, 'obs00-dispatch-entitlement.v1'), restrictions: [], enabled: true, revokedAt: null, noExpiry: true, expiresAt: null, requestedRoute: route, requestedFundingMode: 'prepaid', operatorId: 'op-obs00', approvalIdentity: 'approval-obs00' };
+  const store = resolveIndependentAuthorityFromStore({ platform, grant });
+  if (store.kind !== 'allowed') throw fail('authority-fixture-invalid');
+  const executionPolicy = { version: 'obs00-dispatch.v1', route, model: 'fake/test', provider: 'Fake', priceVersion, inputMicrousdPerMillion: '0', outputMicrousdPerMillion: '0', maxInputTokens: 1_000, maxOutputTokens: 128, timeoutMs: 5_000 };
+  prepareStorytellerTask({
+    task: 'opening', source: { draftId: randomUUID(), draftRevision: 1 }, profile: storytellerCatalogue.resolve({ id: 'absurd-action-comedy', revision: 1 }),
+    execution: { mode: 'provider', accountId, runId, dispatchReview: { mode: 'hold' }, policy: executionPolicy },
+    resources: { version: 'storyteller-resources.v2', recipe: { version: 'single-turn.v1', maxModelRounds: 1, maxReads: 0, tools: 'disabled', automaticEscalation: false }, envelope: { maxSerializedRequestBytes: 48_000, maxInputTokens: 1_000, maxGeneratedTokens: 128, maxReasoningTokens: 0, maxMicrousd: '1000000000000', deadlineMs: 5_000 }, authority: { kind: 'effective-usage-policy', policy: store.policy } },
+    context: { premise: { title: 'Trial', premise: 'A disposable dispatch trial.', storytellingDirection: 'Direct.' }, current: null, selected: null, items: [], notes: [], evidence: [] },
+  });
+  return { capturedPolicy: store.policy, executionPolicy };
+}
+
+/** The frozen 20-row mapping (TASKS T04). Compiled owners are imported lazily; nothing runs at import. */
+function legacyEntrySpecs(ctx, fx) {
+  const se = (m) => importFixed(`../../../../../packages/story-engine/dist/${m}.js`);
+  const ch = (m) => importFixed(`../../../../../tools/chamber/dist/src/${m}.js`);
+  const ids = () => ({ accountId: randomUUID(), runId: randomUUID(), ownerId: randomUUID(), generationId: randomUUID() });
+  const isoNow = () => new Date().toISOString();
+  const rawTx = (fn) => (db) => db.transaction(ADMIN_POLICY, (tx) => fn(tx));
+  const A = (row, id, invoke, extra = {}) => ({ row, id, category: 'A', invoke, ...extra });
+  const B = (row, id, fn) => ({ row, id, category: 'B', invoke: rawTx(fn) });
+  const providerTask = async (f) => {
+    const { createRequestAuditFixtureCases } = await importFixed('../../../../../packages/storyteller/dist/src/providers/request-audit-fixtures.js');
+    const { executionPolicySchema } = await importFixed('../../../../../packages/storyteller/dist/src/tasks/index.js');
+    const base = createRequestAuditFixtureCases({ caseIds: ['opening-narrative'] })[0].task;
+    const task = { ...base, execution: { ...base.execution, accountId: f.accountId, runId: f.runId } };
+    executionPolicySchema.parse(task.execution);
+    return task;
+  };
+  const chamberConfig = (f, recipe) => ({ accountId: f.accountId, runId: f.runId, recipe });
+  const credits = () => ({ availableMicrousd: 250_000n, verifiedAt: isoNow(), validUntil: new Date(Date.now() + 3_600_000).toISOString() });
+  return [
+    A(1, 'budget.reserve (lockAllowance)', async (db) => { const f = ids(); const { createStorytellerBudget } = await se('storyteller/budget'); return createStorytellerBudget(db).reserve({ id: randomUUID(), generationId: f.generationId, ownerId: f.ownerId, task: await providerTask(f) }); }),
+    A(1, 'budget.dispatch (lockAllowance)', async (db) => { const f = ids(); const { createStorytellerBudget } = await se('storyteller/budget'); const task = await providerTask(f); return createStorytellerBudget(db).dispatch(randomUUID(), task.execution, true); }),
+    A(2, 'budget.stop', async (db) => { const { createStorytellerBudget } = await se('storyteller/budget'); return createStorytellerBudget(db).stop(randomUUID()); }),
+    A(3, 'writer-mission-custody.planWriterProviderStepInTransaction', rawTx(async (tx) => (await se('storyteller/writer-mission-custody')).planWriterProviderStepInTransaction(tx, {}))),
+    A(4, 'writer-mission-custody.finalizeDurableWriterDeliveryInTransaction', rawTx(async (tx) => (await se('storyteller/writer-mission-custody')).finalizeDurableWriterDeliveryInTransaction(tx, {}))),
+    A(5, 'writer-mission-custody.finalizeDurableWriterSentFailureInTransaction', rawTx(async (tx) => (await se('storyteller/writer-mission-custody')).finalizeDurableWriterSentFailureInTransaction(tx, {}))),
+    A(6, 'launch-admission.admitLaunchWriterMission', async (db) => (await se('storyteller/launch-admission')).admitLaunchWriterMission(db, { ownerId: randomUUID(), operationId: randomUUID(), libraryRootHash: 'a'.repeat(64), libraryRootRevision: 1 })),
+    A(7, 'test-revoke-current-owner-grant.revokeCurrentOwnerGrantUnderFundingLock', rawTx(async (tx) => (await se('storyteller/test-revoke-current-owner-grant')).revokeCurrentOwnerGrantUnderFundingLock(tx, { accountId: randomUUID(), runId: randomUUID() }, randomUUID()))),
+    A(8, 'test-synthetic-current-authority.insertSyntheticCurrentAuthorityForTest', async (db) => {
+      const f = ids(); const inputs = await buildLegacyAuthorityInputs(f);
+      return (await se('storyteller/test-synthetic-current-authority')).insertSyntheticCurrentAuthorityForTest(db, { ...inputs, ownerId: f.ownerId, accountId: f.accountId, runId: f.runId });
+    }, { authorityUnchanged: true }),
+    A(9, 'execution.createStorytellerExecution.claimGeneration', async (db) => (await se('storyteller/execution')).createStorytellerExecution(db, {}).claimGeneration({ generationId: randomUUID(), pinnedRoot: null })),
+    B(10, 'execution.insertScriptedCustodyAttempt', async (tx) => (await se('storyteller/execution')).insertScriptedCustodyAttempt(tx, {})),
+    B(11, 'execution.saveCustodyResultOnAttempt', async (tx) => (await se('storyteller/execution')).saveCustodyResultOnAttempt(tx, {})),
+    A(12, 'action-executions.advance', async (db) => (await se('campaign/action-executions')).createCampaignActionExecutions(db).advance(randomUUID())),
+    A(13, 'action-execution-controls.control', async (db) => (await se('campaign/action-execution-controls')).createActionExecutionControls(db)({ ownerId: randomUUID(), storyId: randomUUID(), operationId: randomUUID(), body: { executionId: randomUUID(), expectedRevision: 0, action: 'pause' } })),
+    B(14, 'action-executions.settleActionExecution', async (tx) => (await se('campaign/action-executions')).settleActionExecution(tx, {})),
+    B(15, 'narrative-intent-settlement.settleNarrativeIntentExecution', async (tx) => (await se('campaign/narrative-intent-settlement')).settleNarrativeIntentExecution(tx, {})),
+    B(16, 'writer-continuation.scheduleWriterContinuation', async (tx) => (await se('storyteller/writer-continuation')).scheduleWriterContinuation(tx, {})),
+    A(17, 'chamber.bootstrapLocalStoryFunding', async (db) => (await ch('story-funding')).bootstrapLocalStoryFunding(db, { accountId: fx.accountId, defaultRunId: randomUUID(), accountLimitMicrousd: 250_000n, defaultRunLimitMicrousd: 100_000n, defaultRunMaxAttempts: 1, trial: null, verifiedAt: isoNow() }), { reserveAccount: true }),
+    A('18a', 'chamber.provisionAndPreflightLiveEvaluation', async (db) => { const f = ids(); return (await ch('live-evaluation-run')).provisionAndPreflightLiveEvaluation({ database: db, config: chamberConfig(f, { maxMicrousd: '250000', primaryCalls: 1 }), manifest: {}, review: {}, credits: credits() }); }),
+    A('18b', 'chamber.enableSingleLiveAttempt', async (db) => { const f = ids(); return (await ch('live-evaluation-run')).enableSingleLiveAttempt(db, { accountId: f.accountId, runId: f.runId }); }),
+    A('18c', 'chamber.closeSingleLiveAttempt', async (db) => { const f = ids(); return (await ch('live-evaluation-run')).closeSingleLiveAttempt(db, { accountId: f.accountId, runId: f.runId }); }),
+    A('18d', 'chamber.provisionMemoryEvaluation', async (db) => { const f = ids(); return (await ch('memory-evaluation-run')).provisionMemoryEvaluation({ database: db, config: chamberConfig(f, { maxMicrousd: '250000', modelRounds: 1 }), manifest: {}, review: {}, credits: credits() }); }),
+    A(19, 'testlab-grant-store.ensureTestlabGrant', async (db, probeNow) => {
+      const { ensureTestlabGrant, buildTestlabSuiteApprovalIdentity } = await importFixed('../../../../../scripts/repo-tools/testlab-grant-store.mjs');
+      const { sql } = await import('drizzle-orm');
+      const adapter = (tx) => ({ async query(text, params = []) {
+        const parts = text.split(/(\$\d+)/); const chunks = parts.map((p) => (/^\$\d+$/.test(p) ? sql`${params[Number(p.slice(1)) - 1]}` : sql.raw(p)));
+        return tx.execute(sql.join(chunks, sql.raw('')));
+      } });
+      const now = Number((await ctx.q(`SELECT (extract(epoch from clock_timestamp())*1000)::bigint AS ms`))[0].ms);
+      const suiteId = 'suite-turn03-smoke';
+      const deps = { withTransaction: (fn) => db.transaction(ADMIN_POLICY, async (tx) => { const r = await fn(adapter(tx)); if (r?.refusals?.some((x) => x.id === 'legacy-financial-fence')) await probeNow(); return r; }) };
+      return ensureTestlabGrant(deps, { ownerId: randomUUID(), suiteId, targetIdentity: 'disposable', operatorId: 'operator-testlab', approvalIdentity: buildTestlabSuiteApprovalIdentity(suiteId), now });
+    }, { structured: true }),
+  ];
+}
+
+/** Harness entry list: each runs one real entrypoint under the recorder; row 20 is covered by rows 1/4 (no invocation). */
+export function legacyExclusionEntries(ctx, ensureActive, deps = {}) {
+  const pg = deps.pg ?? dbPgModule();
+  return async function* runAll() {
+    const rec = createStatementRecorder(pg);
+    try {
+      await ensureActive();
+      const accountId = randomUUID(); const runId = randomUUID();
+      await ctx.q('INSERT INTO storyteller_funding (id, limit_microusd, stopped, verified_at, reserved_microusd) VALUES ($1,250000,false,now(),5000)', [accountId]);
+      await ctx.q('INSERT INTO storyteller_run (id, account_id, limit_microusd, max_attempts, enabled) VALUES ($1,$2,100000,3,true)', [runId, accountId]);
+      for (const spec of legacyEntrySpecs(ctx, { accountId, runId })) {
+        const receipt = await runLegacyEntry(ctx, ensureActive, rec, spec);
+        if (spec.reserveAccount) {
+          const after = Number((await ctx.q('SELECT reserved_microusd::text r FROM storyteller_funding WHERE id=$1', [accountId]))[0].r);
+          if (after !== 5000) throw Object.assign(fail('reserve-zeroed'), { entry: spec.id });
+          receipt.reserveStill5000 = true;
+        }
+        yield receipt;
+      }
+      yield { id: 'row-20-applySavedRepair', row: 20, category: 'covered', statements: [], refusalOk: true, probesOk: true, coveredBy: [1, 4] };
+    } finally { rec.stop(); }
+  };
 }
 
 /** Composition: returns closures; no dependency invoked here. */

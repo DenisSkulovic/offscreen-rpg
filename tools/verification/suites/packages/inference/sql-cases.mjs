@@ -493,30 +493,18 @@ async function settlementClaims(ctx, h) {
 }
 
 async function legacyExclusion(ctx, h) {
-  const cases = h.legacyMutators; // [{name, call}] for every mapped mutator from LEGACY 12
-  ok(Array.isArray(cases) && cases.length > 0, 'mutator-map-missing');
-  const before = await snapshotLegacyRows(ctx.q);
-  const dbExecuted = [];
-  const sourceFenceOnly = [];
-  for (const m of cases) {
-    if (m.kind === 'source-fence-only') {
-      ok(typeof m.reason === 'string' && typeof m.testFile === 'string', `mutator-${m.id}-entry`);
-      ok(await m.verifySource(), `mutator-${m.id}-source-fence`);
-      sourceFenceOnly.push(m.id);
-      continue;
-    }
+  // IF-E1-17 T04: every frozen-mapping entry runs its real compiled entrypoint under the statement recorder.
+  const receipts = [];
+  for await (const r of h.legacyExclusionEntries()) {
     const f = h.fetchCount();
-    const r = await m.call();
-    eq(r, { kind: 'refused', code: 'fence-refusal' }, `mutator-${m.id}`);
-    eq(h.fetchCount(), f, `mutator-${m.id}-fetch`);
-    dbExecuted.push(m.id);
+    ok(r.refusalOk === true, `entry-${r.id}-refusal`);
+    ok(r.probesOk === true, `entry-${r.id}-probes`);
+    eq(h.fetchCount(), f, `entry-${r.id}-fetch`);
+    receipts.push({ id: r.id, row: r.row, category: r.category, statements: r.statements, refusalOk: r.refusalOk, probesOk: r.probesOk });
   }
-  ok(dbExecuted.length > 0, 'no-db-executed-mutator');
-  eq(await snapshotLegacyRows(ctx.q), before, 'legacy-mutated');
-  // Chamber aggregate cannot zero generic reserve
-  const chamber = await h.chamberAggregateZeroReserve();
-  eq(chamber.refused, true, 'chamber-not-refused');
-  eq(chamber.reserveZeroed, false, 'chamber-zeroed-reserve');
+  const covered = (c) => receipts.filter((r) => r.category === c).length;
+  eq([covered('A'), covered('B'), covered('covered')], [18, 5, 1], 'entry-category-counts');
+  eq((await ctx.q('SELECT reserved_microusd::text r FROM storyteller_funding WHERE reserved_microusd = 5000')).length >= 1, true, 'chamber-reserve-5000');
   // actual old paid/uncertain attempt blocks cutover; unknown provenance never no-usage; no mode on partial evidence
   const blocked = await h.cutoverWithUnresolvedLegacy();
   eq([blocked.refused, blocked.lane.mode], [true, 'disabled'], 'unresolved-legacy-cutover');
@@ -527,7 +515,7 @@ async function legacyExclusion(ctx, h) {
   // known source history counted once at dispatch
   const once = await h.knownHistoryQuotaCount();
   eq(once, 1, 'history-not-counted-once');
-  return { dbExecuted, sourceFenceOnly };
+  return { entries: receipts };
 }
 
 async function sqlCrashDeadline(ctx, h) {
