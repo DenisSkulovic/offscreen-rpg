@@ -1,8 +1,8 @@
-# D08-E1-02 | task queue (refined draft)
+# D08-E1-02 | task queue (planner candidate)
 
-Base `f80dfad7a51e9e980a70285a67562436346c843e`. Proposed; no dispatch. Serial T01 → T02 → T03. Predecessors: none. [Construction](../CONSTRUCTION.md); canonical HTTP/identity sections. No shared generated output or runtime collision permitted.
+Base `2fe07fa06fdfd49fb887622329429d2e6867107b`. Planner candidate; no dispatch. Serial T01 → T02 → T03. Predecessors: none. [Construction](../CONSTRUCTION.md); canonical HTTP/identity sections. No shared generated output or runtime collision permitted.
 
-## T01 | Extract existing native proof | Proposed; ABI/source refinement recorded; final planner audit pending
+## T01 | Extract existing native proof | Planner candidate; independent readiness pending
 
 DEPTH=PATCH
 
@@ -16,11 +16,11 @@ Test / source gate: Source gate only; 02 T03 owns the focused executable proof a
 
 Negative discriminator: Native invalid/throw remain 401/503, same-session tag unchanged; legacy resolver cannot mint D08 proof.
 
-Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch until exact mapping is complete and independent readiness/commission.
+Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch before independent readiness, explicit commission and predecessor receipt.
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 
-## T02 | D08 binding and actor | Proposed; ABI/source refinement recorded; final planner audit pending
+## T02 | D08 binding and actor | Planner candidate; independent readiness pending
 
 DEPTH=PATCH
 
@@ -34,11 +34,11 @@ Test / source gate: Source gate only; later test card and joint 11 own executabl
 
 Negative discriminator: Invalid binding, missing cookie, native 401/503, mismatch 409 and no legacy proof path.
 
-Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch until exact mapping is complete and independent readiness/commission.
+Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch before independent readiness, explicit commission and predecessor receipt.
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 
-## T03 | Proof extraction tests | Proposed; ABI/source refinement recorded; final planner audit pending
+## T03 | Proof extraction tests | Planner candidate; independent readiness pending
 
 DEPTH=PATCH
 
@@ -52,7 +52,7 @@ Test / source gate: Run the exact commands in PROOF.md from repo root, after thi
 
 Negative discriminator: One native call; errors sanitized; no false grant by tag or fallback.
 
-Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch until exact mapping is complete and independent readiness/commission.
+Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch before independent readiness, explicit commission and predecessor receipt.
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 

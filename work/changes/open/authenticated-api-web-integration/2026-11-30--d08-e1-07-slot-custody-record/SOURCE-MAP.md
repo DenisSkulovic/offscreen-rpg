@@ -1,6 +1,6 @@
-# D08-E1-07 | source and ownership map (draft)
+# D08-E1-07 | source and ownership map
 
-Inspected main `f80dfad7a51e9e980a70285a67562436346c843e`. Existing source anchors below are known from repository census/selected source inspection or predecessor planned postcondition. New paths are proposed, not claimed present. Exact refined symbols, caller mappings and test anchors: [SLOT-CONSTRUCTION.md §§S1](../SLOT-CONSTRUCTION.md). Final task-paper audit remains planner-owned before readiness.
+Inspected main `2fe07fa06fdfd49fb887622329429d2e6867107b`. Existing source anchors below are known from repository census/selected source inspection or predecessor planned postcondition. New paths are proposed, not claimed present. Exact refined symbols, caller mappings and test anchors: [SLOT-CONSTRUCTION.md §§S1](../SLOT-CONSTRUCTION.md). Source and interface anchors are frozen for independent readiness; no execution yet.
 
 | Anchor | Role |
 | --- | --- |

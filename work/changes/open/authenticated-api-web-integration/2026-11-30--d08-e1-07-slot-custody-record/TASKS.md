@@ -1,8 +1,8 @@
-# D08-E1-07 | task queue (refined draft)
+# D08-E1-07 | task queue (planner candidate)
 
-Base `f80dfad7a51e9e980a70285a67562436346c843e`. Proposed; no dispatch. Serial T01 → T02 → T03. Predecessors: none. [Construction](../CONSTRUCTION.md); canonical environment/deployment sections. No shared generated output or runtime collision permitted.
+Base `2fe07fa06fdfd49fb887622329429d2e6867107b`. Planner candidate; no dispatch. Serial T01 → T02 → T03. Predecessors: none. [Construction](../CONSTRUCTION.md); canonical environment/deployment sections. No shared generated output or runtime collision permitted.
 
-## T01 | Selection parser and owner route | Proposed; ABI/source refinement recorded; final planner audit pending
+## T01 | Selection parser and owner route | Planner candidate; independent readiness pending
 
 DEPTH=PATCH
 
@@ -16,11 +16,11 @@ Test / source gate: Source gate only; later test card and joint 11 own executabl
 
 Negative discriminator: Wrong command/version/slot, duplicate flags/keys, symlink, invalid IDs fail, no ambient activation.
 
-Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch until exact mapping is complete and independent readiness/commission.
+Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch before independent readiness, explicit commission and predecessor receipt.
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 
-## T02 | Durable session and frozen handoff | Proposed; ABI/source refinement recorded; final planner audit pending
+## T02 | Durable session and frozen handoff | Planner candidate; independent readiness pending
 
 DEPTH=PATCH
 
@@ -34,11 +34,11 @@ Test / source gate: Source gate only; later test card and joint 11 own executabl
 
 Negative discriminator: Wrong hash/path/owner/phase, lost handoff/unknown read refuse; orphan alone never authorizes.
 
-Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch until exact mapping is complete and independent readiness/commission.
+Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch before independent readiness, explicit commission and predecessor receipt.
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 
-## T03 | Codec and CLI tests | Proposed; ABI/source refinement recorded; final planner audit pending
+## T03 | Codec and CLI tests | Planner candidate; independent readiness pending
 
 DEPTH=PATCH
 
@@ -52,7 +52,7 @@ Test / source gate: Run the exact commands in PROOF.md from repo root, after thi
 
 Negative discriminator: No partial record or fallback authority; ordinary selections preserve old semantics.
 
-Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch until exact mapping is complete and independent readiness/commission.
+Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch before independent readiness, explicit commission and predecessor receipt.
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 

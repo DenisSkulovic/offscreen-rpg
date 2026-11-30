@@ -1,6 +1,6 @@
 # D08 E1 | construction contract routing
 
-Planning baseline `f80dfad7a51e9e980a70285a67562436346c843e`; architecture owner-ratified at `eaa59a7a5f9b4115a1289283255fab1fb45142a5`. This is a refined draft, not an independent readiness verdict. Selected canonical owners retain authority. All implementation and native proof NOT RUN.
+Planning baseline `2fe07fa06fdfd49fb887622329429d2e6867107b`; architecture owner-ratified at `eaa59a7a5f9b4115a1289283255fab1fb45142a5`. This is a refined draft, not an independent readiness verdict. Selected canonical owners retain authority. All implementation and native proof NOT RUN.
 
 | Boundary | Exact internal construction mapping | Changes |
 | --- | --- | --- |

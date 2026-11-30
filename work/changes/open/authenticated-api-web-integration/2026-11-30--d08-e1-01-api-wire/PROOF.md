@@ -1,4 +1,4 @@
-# D08-E1-01 | assigned proof (draft)
+# D08-E1-01 | assigned proof
 
 **State:** NOT RUN. Refined proof cases and ownership: [API-CONSTRUCTION.md](../API-CONSTRUCTION.md). Source construction gate, focused test gate and later qualification distinct. From repo root: `pnpm --filter @offscreen/api build`; then `node --test apps/api/test/d08-wire.test.mjs`.
 

@@ -1,8 +1,8 @@
-# D08-E1-01 | task queue (refined draft)
+# D08-E1-01 | task queue (planner candidate)
 
-Base `f80dfad7a51e9e980a70285a67562436346c843e`. Proposed; no dispatch. Serial T01 → T02 → T03. Predecessors: none. [Construction](../CONSTRUCTION.md); canonical HTTP/identity sections. No shared generated output or runtime collision permitted.
+Base `2fe07fa06fdfd49fb887622329429d2e6867107b`. Planner candidate; no dispatch. Serial T01 → T02 → T03. Predecessors: none. [Construction](../CONSTRUCTION.md); canonical HTTP/identity sections. No shared generated output or runtime collision permitted.
 
-## T01 | Route and credential capture | Proposed; ABI/source refinement recorded; final planner audit pending
+## T01 | Route and credential capture | Planner candidate; independent readiness pending
 
 DEPTH=PATCH
 
@@ -16,11 +16,11 @@ Test / source gate: Source gate only; later test card and joint 11 own executabl
 
 Negative discriminator: Unknown/malformed/disabled route cannot reach proof; coalesced duplicate cookie or owner rejects.
 
-Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch until exact mapping is complete and independent readiness/commission.
+Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch before independent readiness, explicit commission and predecessor receipt.
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 
-## T02 | Fixture grammar and fixed response | Proposed; ABI/source refinement recorded; final planner audit pending
+## T02 | Fixture grammar and fixed response | Planner candidate; independent readiness pending
 
 DEPTH=PATCH
 
@@ -34,11 +34,11 @@ Test / source gate: Source gate only; later test card and joint 11 own executabl
 
 Negative discriminator: If-None-Match:* never changes 200; no ETag or error owner tag; invalid grammar and oversize fail.
 
-Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch until exact mapping is complete and independent readiness/commission.
+Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch before independent readiness, explicit commission and predecessor receipt.
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 
-## T03 | Offline wire discriminators | Proposed; ABI/source refinement recorded; final planner audit pending
+## T03 | Offline wire discriminators | Planner candidate; independent readiness pending
 
 DEPTH=PATCH
 
@@ -52,7 +52,7 @@ Test / source gate: Run the exact commands in PROOF.md from repo root, after thi
 
 Negative discriminator: Exact 200/body/headers; invalid route/cookie/framing/body and status/tag rejected.
 
-Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch until exact mapping is complete and independent readiness/commission.
+Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch before independent readiness, explicit commission and predecessor receipt.
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 

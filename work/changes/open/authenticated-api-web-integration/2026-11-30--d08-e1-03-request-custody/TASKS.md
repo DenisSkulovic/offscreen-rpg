@@ -1,8 +1,8 @@
-# D08-E1-03 | task queue (refined draft)
+# D08-E1-03 | task queue (planner candidate)
 
-Base `f80dfad7a51e9e980a70285a67562436346c843e`. Proposed; no dispatch. Serial T01 → T02 → T03. Predecessors: D08-E1-01, D08-E1-02. [Construction](../CONSTRUCTION.md); canonical HTTP/identity sections. No shared generated output or runtime collision permitted.
+Base `2fe07fa06fdfd49fb887622329429d2e6867107b`. Planner candidate; no dispatch. Serial T01 → T02 → T03. Predecessors: D08-E1-01, D08-E1-02. [Construction](../CONSTRUCTION.md); canonical HTTP/identity sections. No shared generated output or runtime collision permitted.
 
-## T01 | Bounded native receiver | Proposed; ABI/source refinement recorded; final planner audit pending
+## T01 | Bounded native receiver | Planner candidate; independent readiness pending
 
 DEPTH=PATCH
 
@@ -16,11 +16,11 @@ Test / source gate: Source gate only; later test card and joint 11 own executabl
 
 Negative discriminator: Truncated/oversize/error and loss never start auth; valid completed message survives ordinary close.
 
-Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch until exact mapping is complete and independent readiness/commission.
+Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch before independent readiness, explicit commission and predecessor receipt.
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 
-## T02 | Exact permit chain | Proposed; ABI/source refinement recorded; final planner audit pending
+## T02 | Exact permit chain | Planner candidate; independent readiness pending
 
 DEPTH=PATCH
 
@@ -28,17 +28,17 @@ Requires: same Change T01 source receipt and exact postcondition; predecessor re
 
 Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/api/src/application/http/receive.ts`, `apps/api/src/application/http/response.ts`, `apps/api/src/application/identity/player.ts`, `apps/api/src/application/fixtures/contract.ts`; [API-CONSTRUCTION.md §A4](../API-CONSTRUCTION.md); follow that section’s exact construction ABI and its canonical owner links.
 
-Algorithm: One active identity object; phase, disposition, timers/listeners and actual promise local; synchronous acquire, busy429 vs drain/stuck503. Monotonic recheck immediately before receive/auth/invoke/project; 4s response, 20s diagnostic once, early timer rearm; actual promise and receive cleanup awaited, compare-and-clear once, stale callbacks no-op. On loss suppress later invocation/write. Drain latch and shared drain promise, no cancel-race substitution. Invoke pure owner/developer-specific fixture only after proof and match.
+Algorithm: One active identity object; phase, disposition, timers/listeners and actual promise local; synchronous acquire, busy429 vs drain/stuck503. Monotonic recheck immediately before receive/auth/invoke/project; 4s response, 20s diagnostic once, early timer rearm; actual promise and receive cleanup awaited, compare-and-clear once, stale callbacks no-op. On loss suppress later invocation/write. Drain latch and shared drain promise, static one-time drain start/settled callbacks for A5, no cancel-race substitution. Invoke pure owner/developer-specific fixture only after proof and match.
 
 Test / source gate: Source gate only; later test card and joint 11 own executable proof. No native action.
 
 Negative discriminator: Old A callback during B cannot poison; timed out/late reject still retains capacity, drain waits real settlement.
 
-Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch until exact mapping is complete and independent readiness/commission.
+Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch before independent readiness, explicit commission and predecessor receipt.
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 
-## T03 | Custody source tests | Proposed; ABI/source refinement recorded; final planner audit pending
+## T03 | Custody source tests | Planner candidate; independent readiness pending
 
 DEPTH=PATCH
 
@@ -52,7 +52,7 @@ Test / source gate: Run the exact commands in PROOF.md from repo root, after thi
 
 Negative discriminator: Complete close delayed proof -> 200; late response/abort/no release until actual work; no stale mutations.
 
-Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch until exact mapping is complete and independent readiness/commission.
+Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch before independent readiness, explicit commission and predecessor receipt.
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 

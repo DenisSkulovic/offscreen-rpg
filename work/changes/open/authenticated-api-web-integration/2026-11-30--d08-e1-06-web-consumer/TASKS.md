@@ -1,8 +1,8 @@
-# D08-E1-06 | task queue (refined draft)
+# D08-E1-06 | task queue (planner candidate)
 
-Base `f80dfad7a51e9e980a70285a67562436346c843e`. Proposed; no dispatch. Serial T01 → T02 → T03. Predecessors: D08-E1-05. [Construction](../CONSTRUCTION.md); canonical HTTP/client/deployment sections. No shared generated output or runtime collision permitted.
+Base `2fe07fa06fdfd49fb887622329429d2e6867107b`. Planner candidate; no dispatch. Serial T01 → T02 → T03. Predecessors: D08-E1-05. [Construction](../CONSTRUCTION.md); canonical HTTP/client/deployment sections. No shared generated output or runtime collision permitted.
 
-## T01 | Capture-bound browser transport | Proposed; ABI/source refinement recorded; final planner audit pending
+## T01 | Capture-bound browser transport | Planner candidate; independent readiness pending
 
 DEPTH=PATCH
 
@@ -16,11 +16,11 @@ Test / source gate: Source gate only; later test card and joint 11 own executabl
 
 Negative discriminator: Retired capture cannot render or issue follow-on; 503/unmarked does not sign out; same-account new session mismatch.
 
-Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch until exact mapping is complete and independent readiness/commission.
+Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch before independent readiness, explicit commission and predecessor receipt.
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 
-## T02 | Server reader and private proof page | Proposed; ABI/source refinement recorded; final planner audit pending
+## T02 | Server reader and private proof page | Planner candidate; independent readiness pending
 
 DEPTH=PATCH
 
@@ -34,11 +34,11 @@ Test / source gate: Source gate only; later test card and joint 11 own executabl
 
 Negative discriminator: No private hydration on replaced tag; disabled/release/local page refuses; no credentials serialized.
 
-Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch until exact mapping is complete and independent readiness/commission.
+Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch before independent readiness, explicit commission and predecessor receipt.
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 
-## T03 | Browser and SSR tests | Proposed; ABI/source refinement recorded; final planner audit pending
+## T03 | Browser and SSR tests | Planner candidate; independent readiness pending
 
 DEPTH=PATCH
 
@@ -52,7 +52,7 @@ Test / source gate: Run the exact commands in PROOF.md from repo root, after thi
 
 Negative discriminator: No target invocation after redirect; no private data rendering under retired owner.
 
-Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch until exact mapping is complete and independent readiness/commission.
+Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch before independent readiness, explicit commission and predecessor receipt.
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 
