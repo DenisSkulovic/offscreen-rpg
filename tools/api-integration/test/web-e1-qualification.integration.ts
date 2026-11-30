@@ -1,0 +1,1666 @@
+/**
+ * NEXT-E1-20 T02: native admission and browser qualification fixtures (Q2 A-E, Q1 old API).
+ *
+ * Sequential node:test groups, 240s each. Every secret-bearing comparison is made in memory and
+ * asserted as a boolean (assert.ok with a static label); raw tags, cookies and session rows are
+ * never printed. Cleanup is scoped to created users, UUIDs and child rows only.
+ */
+import assert from 'node:assert/strict';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import http from 'node:http';
+import net from 'node:net';
+import path from 'node:path';
+import { test, type TestContext } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import type { BrowserContext, Page } from 'playwright';
+import { bootstrapAdminStaff } from '@offscreen/admin';
+import type { Database } from '@offscreen/db';
+import { incrementStoryViewVersion } from '@offscreen/story-engine/stories';
+import {
+  storySnapshotSchema,
+  storyUpdateHintSchema,
+} from '@offscreen/story-interface/stories';
+import { withApiOnlyAuth } from './helpers/api-only-auth.js';
+import { withAppIntegration } from './helpers/app-integration.js';
+import {
+  cookiesFromHeader,
+  withBrowserSession,
+} from './helpers/browser-session.js';
+import {
+  createCustomDraftSetup,
+  scriptedBrowserDraft,
+} from './helpers/draft-wizard.js';
+import { requireCookie } from './helpers/require.js';
+
+/* Browser-side globals used only inside Playwright-evaluated callbacks (no DOM lib here). */
+/* eslint-disable @typescript-eslint/no-explicit-any */
+declare const window: any;
+declare const document: any;
+declare const SubtleCrypto: any;
+declare const MutationObserver: any;
+type Node = any;
+type AlgorithmIdentifier = any;
+type BufferSource = any;
+
+const GROUP_TIMEOUT = 240_000;
+const FETCH_TIMEOUT = 10_000;
+const BROWSER_WAIT = 30_000;
+const WEB_ORIGIN = 'http://127.0.0.1:3100';
+
+type Row = Record<string, unknown>;
+
+async function rows(
+  database: Database,
+  sql: string,
+  params: unknown[] = [],
+): Promise<Row[]> {
+  const result = (await database.db.$client.query(sql, params)) as {
+    rows: Row[];
+  };
+  return result.rows;
+}
+
+function sha256Hex(value: Buffer | string) {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+function deferred<T = void>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+
+// ---------------------------------------------------------------- guarded v1 HTTP
+
+type V1Result = {
+  status: number;
+  /** Protocol marker present on the response. */
+  marked: boolean;
+  tag: string | null;
+  setCookies: string[];
+  code: string | null;
+  text: string;
+  json: unknown;
+};
+
+type V1Options = {
+  cookie?: string | undefined;
+  tag?: string | undefined;
+  body?: unknown;
+  rawBody?: string;
+  /** undefined: configured web origin; null: omit; string: explicit. */
+  origin?: string | null;
+  unmarked?: boolean;
+};
+
+async function v1(
+  apiOrigin: string,
+  method: string,
+  route: string,
+  options: V1Options = {},
+): Promise<V1Result> {
+  const headers: Record<string, string> = {};
+  if (!options.unmarked) headers['x-offscreen-web-protocol'] = '1';
+  if (options.cookie) headers['cookie'] = options.cookie;
+  if (options.tag !== undefined) headers['x-offscreen-owner'] = options.tag;
+  const origin = options.origin === undefined ? WEB_ORIGIN : options.origin;
+  if (origin !== null) headers['origin'] = origin;
+  let body: string | undefined;
+  if (options.rawBody !== undefined) {
+    body = options.rawBody;
+    headers['content-type'] = 'application/json';
+  } else if (options.body !== undefined) {
+    body = JSON.stringify(options.body);
+    headers['content-type'] = 'application/json';
+  }
+  const response = await fetch(`${apiOrigin}${route}`, {
+    method,
+    headers,
+    ...(body !== undefined ? { body } : {}),
+    redirect: 'manual',
+    signal: AbortSignal.timeout(FETCH_TIMEOUT),
+  });
+  const text = await response.text();
+  let json: unknown = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = null;
+  }
+  const code =
+    json && typeof json === 'object' && 'code' in json
+      ? String((json as { code: unknown }).code)
+      : null;
+  return {
+    status: response.status,
+    marked: response.headers.get('x-offscreen-web-protocol') === '1',
+    tag: response.headers.get('x-offscreen-owner'),
+    setCookies: response.headers.getSetCookie(),
+    code,
+    text,
+    json,
+  };
+}
+
+/** Native http.request so duplicate owner headers really go on the wire twice. */
+function rawV1(
+  apiOrigin: string,
+  method: string,
+  route: string,
+  headers: Record<string, string | string[]>,
+  body?: string,
+): Promise<{ status: number; marked: boolean; tag: string | null }> {
+  return new Promise((resolve, reject) => {
+    const url = new URL(`${apiOrigin}${route}`);
+    const req = http.request(
+      {
+        host: url.hostname,
+        port: url.port,
+        path: `${url.pathname}${url.search}`,
+        method,
+        headers: {
+          'x-offscreen-web-protocol': '1',
+          ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+          ...headers,
+        },
+        timeout: FETCH_TIMEOUT,
+      },
+      (res) => {
+        res.resume();
+        res.on('end', () => {
+          const tag = res.headers['x-offscreen-owner'];
+          resolve({
+            status: res.statusCode ?? 0,
+            marked: res.headers['x-offscreen-web-protocol'] === '1',
+            tag: typeof tag === 'string' ? tag : null,
+          });
+        });
+      },
+    );
+    req.on('timeout', () => req.destroy(new Error('raw request timeout')));
+    req.on('error', reject);
+    if (body !== undefined) req.write(body);
+    req.end();
+  });
+}
+
+function draftBody(title: string) {
+  return {
+    expectedRevision: 0,
+    storyteller: null,
+    openingContentId: null,
+    characterName: '',
+    title,
+    premise: 'fixture',
+    storytellingDirection: '',
+  };
+}
+
+async function draftRows(database: Database, id: string) {
+  return rows(
+    database,
+    'SELECT id, owner_id, revision, title FROM story_draft WHERE id = $1',
+    [id],
+  );
+}
+
+async function deleteDrafts(database: Database, ids: string[]) {
+  if (ids.length === 0) return;
+  await database.db.$client.query(
+    'DELETE FROM draft_opening WHERE draft_id = ANY($1::uuid[])',
+    [ids],
+  );
+  await database.db.$client.query(
+    'DELETE FROM story_draft WHERE id = ANY($1::uuid[])',
+    [ids],
+  );
+}
+
+async function bootstrapTag(apiOrigin: string, cookie: string) {
+  const first = await v1(apiOrigin, 'GET', '/api/web/v1/me', { cookie });
+  assert.equal(first.status, 200);
+  assert.ok(first.marked, 'bootstrap response carries the protocol marker');
+  assert.ok(first.tag, 'bootstrap response carries an owner tag');
+  const again = await v1(apiOrigin, 'GET', '/api/web/v1/me', { cookie });
+  assert.ok(again.tag === first.tag, 'same session keeps a stable owner tag');
+  return { tag: first.tag as string, dto: first.json };
+}
+
+function adminCookieFrom(result: V1Result): string | null {
+  const line = result.setCookies.find(
+    (entry) =>
+      entry.startsWith('offscreen-admin=') ||
+      entry.startsWith('__Host-offscreen-admin='),
+  );
+  return line ? (line.split(';', 1)[0] ?? null) : null;
+}
+
+function cookieNamed(cookies: string[], name: string) {
+  return cookies.find((entry) => entry.includes(`${name}=`));
+}
+
+// ---------------------------------------------------------------- A. real guard/effects
+
+test(
+  'web-e1 A1: plain host guard, effects, terminal consent, chamber-tools absence',
+  { timeout: GROUP_TIMEOUT },
+  async () => {
+    await withApiOnlyAuth(
+      async (ctx) => {
+        const { database, apiOrigin, helpers, user, cookie, otherCookie } = ctx;
+        const a2Login = await helpers.login({ userId: user.id });
+        const a2Cookie = requireCookie(a2Login.headers);
+        const created: string[] = [];
+        const pairings: string[] = [];
+        try {
+          const a1 = await bootstrapTag(apiOrigin, cookie);
+          const a2 = await bootstrapTag(apiOrigin, a2Cookie);
+          const b1 = await bootstrapTag(apiOrigin, otherCookie);
+          assert.ok(a1.tag !== b1.tag, 'distinct users have distinct tags');
+          assert.ok(a1.tag !== a2.tag, 'distinct sessions have distinct tags');
+          const dto = a1.dto as Record<string, unknown>;
+          assert.equal(
+            JSON.stringify(Object.keys(dto).sort()),
+            JSON.stringify(['email', 'id', 'name']),
+          );
+          assert.ok(
+            !JSON.stringify(dto).includes(ctx.helpers ? 'token' : 'token'),
+            'safe DTO carries no token field',
+          );
+
+          const canary = `web-e1-canary-${randomUUID()}`;
+          const target = randomUUID();
+          created.push(target);
+          const path = `/api/web/v1/drafts/${target}`;
+          const absentAfter = async (label: string) => {
+            assert.equal(
+              (await draftRows(database, target)).length,
+              0,
+              `${label}: no draft row`,
+            );
+          };
+          assert.equal((await draftRows(database, target)).length, 0);
+
+          const stale = await v1(apiOrigin, 'PUT', path, {
+            cookie: otherCookie,
+            tag: a1.tag,
+            body: draftBody(canary),
+          });
+          assert.equal(stale.status, 409);
+          assert.equal(stale.code, 'web_owner_changed');
+          assert.ok(stale.marked && stale.tag === null, 'stale: marker only');
+          await absentAfter('A1 tag with B1 cookie');
+
+          const sameUserOtherSession = await v1(apiOrigin, 'PUT', path, {
+            cookie: a2Cookie,
+            tag: a1.tag,
+            body: draftBody(canary),
+          });
+          assert.equal(sameUserOtherSession.status, 409);
+          await absentAfter('A1 tag with A2 cookie');
+
+          const missing = await v1(apiOrigin, 'PUT', path, {
+            cookie: otherCookie,
+            body: draftBody(canary),
+          });
+          assert.equal(missing.status, 428);
+          assert.equal(missing.code, 'web_owner_required');
+          await absentAfter('missing tag');
+
+          const duplicate = await rawV1(
+            apiOrigin,
+            'PUT',
+            path,
+            {
+              cookie: otherCookie,
+              origin: WEB_ORIGIN,
+              'x-offscreen-owner': [b1.tag, b1.tag],
+            },
+            JSON.stringify(draftBody(canary)),
+          );
+          assert.ok(
+            duplicate.status === 400 && duplicate.marked,
+            'duplicate owner header is refused as malformed with marker',
+          );
+          await absentAfter('duplicate tag');
+
+          const wrongOrigin = await v1(apiOrigin, 'PUT', path, {
+            cookie: otherCookie,
+            tag: b1.tag,
+            origin: 'http://127.0.0.1:9',
+            body: draftBody(canary),
+          });
+          assert.equal(wrongOrigin.status, 403);
+          await absentAfter('wrong Origin');
+
+          const oversized = await v1(apiOrigin, 'PUT', path, {
+            cookie: otherCookie,
+            tag: b1.tag,
+            rawBody: JSON.stringify(draftBody('x'.repeat(70 * 1024))),
+          });
+          assert.ok(
+            oversized.status === 413 || oversized.status === 400,
+            'oversized body refused',
+          );
+          await absentAfter('oversized body');
+
+          const positive = await v1(apiOrigin, 'PUT', path, {
+            cookie: otherCookie,
+            tag: b1.tag,
+            body: draftBody(canary),
+          });
+          assert.ok(positive.status < 300, 'matching B1 write admitted');
+          const after = await draftRows(database, target);
+          assert.equal(after.length, 1);
+          assert.equal(after[0]?.['owner_id'], ctx.otherUser.id);
+          assert.equal(Number(after[0]?.['revision']), 1);
+          const replay = await v1(apiOrigin, 'PUT', path, {
+            cookie: otherCookie,
+            tag: b1.tag,
+            body: draftBody(canary),
+          });
+          assert.ok(replay.status < 300, 'identical replay accepted');
+          const replayed = await draftRows(database, target);
+          assert.equal(replayed.length, 1);
+          assert.equal(Number(replayed[0]?.['revision']), 1);
+
+          // Legacy unversioned matching caller still succeeds.
+          const legacyId = randomUUID();
+          created.push(legacyId);
+          const legacy = await fetch(`${apiOrigin}/api/drafts/${legacyId}`, {
+            method: 'PUT',
+            headers: {
+              cookie: otherCookie,
+              origin: WEB_ORIGIN,
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify(draftBody(`legacy-${canary}`)),
+            signal: AbortSignal.timeout(FETCH_TIMEOUT),
+          });
+          assert.ok(legacy.status < 300, 'legacy unversioned caller succeeds');
+          assert.equal((await draftRows(database, legacyId)).length, 1);
+
+          // No chamber-tools on the plain host; no bearer fallback on a v1 route.
+          const qa = await fetch(`${apiOrigin}/api/chamber-tools/qa/cases`, {
+            headers: { cookie },
+            signal: AbortSignal.timeout(FETCH_TIMEOUT),
+          });
+          assert.equal(qa.status, 404);
+          const bearer = await v1(apiOrigin, 'GET', '/api/web/v1/me', {
+            cookie,
+          });
+          assert.equal(bearer.status, 200);
+          const bearerRefused = await fetch(`${apiOrigin}/api/web/v1/me`, {
+            headers: {
+              'x-offscreen-web-protocol': '1',
+              authorization: 'Bearer web-e1-fixture-not-a-token',
+            },
+            signal: AbortSignal.timeout(FETCH_TIMEOUT),
+          });
+          assert.ok(
+            bearerRefused.status === 401,
+            'bearer without cookie is not an identity source',
+          );
+
+          // Terminal pairing: create legacy; guarded approve only.
+          const createPairing = await fetch(
+            `${apiOrigin}/api/terminal-auth/pairings`,
+            {
+              method: 'POST',
+              headers: {
+                'content-type': 'application/json',
+                origin: WEB_ORIGIN,
+              },
+              body: JSON.stringify({
+                challengeSha256: sha256Hex(randomBytes(32)),
+                label: 'web-e1-fixture',
+              }),
+              signal: AbortSignal.timeout(FETCH_TIMEOUT),
+            },
+          );
+          assert.equal(createPairing.status, 201);
+          const pairing = (await createPairing.json()) as {
+            pairingId: string;
+            code: string;
+          };
+          pairings.push(pairing.pairingId);
+          const pairingRow = () =>
+            rows(
+              database,
+              'SELECT state, owner_id, approved_at, consumed_at FROM terminal_device_pairing WHERE id = $1',
+              [pairing.pairingId],
+            );
+          const before = await pairingRow();
+          assert.equal(before[0]?.['state'], 'pending');
+          assert.equal(before[0]?.['owner_id'], null);
+          const approvePath = `/api/web/v1/terminal-auth/pairings/${pairing.pairingId}/approve`;
+          const refusedApprove = await v1(apiOrigin, 'POST', approvePath, {
+            cookie: otherCookie,
+            tag: a1.tag,
+            body: { userCode: pairing.code },
+          });
+          assert.equal(refusedApprove.status, 409);
+          const unchanged = await pairingRow();
+          assert.equal(unchanged[0]?.['state'], 'pending');
+          assert.equal(unchanged[0]?.['owner_id'], null);
+          assert.equal(unchanged[0]?.['approved_at'], null);
+          const approved = await v1(apiOrigin, 'POST', approvePath, {
+            cookie,
+            tag: a1.tag,
+            body: { userCode: pairing.code },
+          });
+          assert.equal(approved.status, 204);
+          const done = await pairingRow();
+          assert.equal(done[0]?.['state'], 'approved');
+          assert.equal(done[0]?.['owner_id'], user.id);
+          assert.equal(done[0]?.['consumed_at'], null);
+        } finally {
+          if (pairings.length > 0) {
+            await database.db.$client.query(
+              'DELETE FROM terminal_device_pairing WHERE id = ANY($1::uuid[])',
+              [pairings],
+            );
+          }
+          await deleteDrafts(database, created);
+        }
+      },
+      { webE1Mode: 'plain' },
+    );
+  },
+);
+
+test(
+  'web-e1 A2: fixed-disabled refuses marked v1, legacy resolver unchanged',
+  { timeout: GROUP_TIMEOUT },
+  async () => {
+    await withApiOnlyAuth(
+      async ({ apiOrigin, cookie, database }) => {
+        const legacy = await fetch(`${apiOrigin}/api/me`, {
+          headers: { cookie },
+          signal: AbortSignal.timeout(FETCH_TIMEOUT),
+        });
+        assert.equal(legacy.status, 200);
+        const marked = await v1(apiOrigin, 'GET', '/api/web/v1/me', { cookie });
+        assert.equal(marked.status, 503);
+        assert.equal(marked.code, 'web_unavailable');
+        assert.ok(marked.marked && marked.tag === null, 'marked refusal only');
+        const id = randomUUID();
+        const write = await v1(apiOrigin, 'PUT', `/api/web/v1/drafts/${id}`, {
+          cookie,
+          tag: 'x',
+          body: draftBody('web-e1-disabled'),
+        });
+        assert.ok(write.status >= 400, 'marked write refused');
+        assert.equal((await draftRows(database, id)).length, 0);
+      },
+      { webE1Mode: 'fixed-disabled' },
+    );
+  },
+);
+
+test(
+  'web-e1 A3: fixed-admitted needs the matching native cookie',
+  { timeout: GROUP_TIMEOUT },
+  async () => {
+    await withApiOnlyAuth(
+      async ({ apiOrigin, cookie, otherCookie, database }) => {
+        const matching = await v1(apiOrigin, 'GET', '/api/web/v1/me', {
+          cookie,
+        });
+        assert.equal(matching.status, 200);
+        assert.ok(matching.tag, 'matching cookie obtains a tag');
+        const missing = await v1(apiOrigin, 'GET', '/api/web/v1/me');
+        assert.equal(missing.status, 401);
+        assert.ok(missing.tag === null, 'missing cookie obtains no tag');
+        const wrong = await v1(apiOrigin, 'GET', '/api/web/v1/me', {
+          cookie: otherCookie,
+        });
+        assert.equal(wrong.status, 401);
+        assert.ok(wrong.tag === null, 'other cookie obtains no tag');
+        const id = randomUUID();
+        const effect = await v1(apiOrigin, 'PUT', `/api/web/v1/drafts/${id}`, {
+          cookie: otherCookie,
+          tag: matching.tag as string,
+          body: draftBody('web-e1-fixed-b'),
+        });
+        assert.ok(effect.status >= 400, 'B cookie refused before effect');
+        assert.equal((await draftRows(database, id)).length, 0);
+      },
+      { webE1Mode: 'fixed-admitted' },
+    );
+  },
+);
+
+// ---------------------------------------------------------------- B. native lifecycle and staff
+
+test(
+  'web-e1 B1: native renewal, sign-out postcondition, stale-session non-revocation',
+  { timeout: GROUP_TIMEOUT },
+  async () => {
+    await withApiOnlyAuth(
+      async ({ apiOrigin, database, auth, helpers, user }) => {
+        const sessionRow = (token: string) =>
+          rows(
+            database,
+            'SELECT id, expires_at FROM session WHERE token = $1',
+            [token],
+          );
+        const authContext = await auth.$context;
+        const now = Date.now();
+        const aging = await helpers.login({ userId: user.id });
+        await authContext.internalAdapter.updateSession(aging.token, {
+          expiresAt: new Date(now + 2 * 86_400_000),
+          updatedAt: new Date(now - 2 * 86_400_000),
+        });
+        const agingCookie = requireCookie(aging.headers);
+        const before = (await sessionRow(aging.token))[0];
+        assert.ok(before, 'aging session row exists');
+        const boot = await v1(apiOrigin, 'GET', '/api/web/v1/me', {
+          cookie: agingCookie,
+        });
+        assert.equal(boot.status, 200);
+        assert.equal(boot.setCookies.length, 0);
+        const afterBoot = (await sessionRow(aging.token))[0];
+        assert.ok(
+          new Date(String(afterBoot?.['expires_at'])).getTime() ===
+            new Date(String(before['expires_at'])).getTime(),
+          'observational bootstrap does not extend expiry',
+        );
+        const refreshed = await v1(
+          apiOrigin,
+          'POST',
+          '/api/web/v1/session/refresh',
+          { cookie: agingCookie, tag: boot.tag as string },
+        );
+        assert.equal(refreshed.status, 200);
+        assert.ok(refreshed.tag === boot.tag, 'refresh keeps the same tag');
+        assert.ok(
+          refreshed.setCookies.length > 0 &&
+            Boolean(cookieNamed(refreshed.setCookies, 'session_token')),
+          'refresh forwards native cookies individually',
+        );
+        const afterRefresh = (await sessionRow(aging.token))[0];
+        assert.ok(
+          afterRefresh?.['id'] === before['id'],
+          'refresh keeps the native session id',
+        );
+        assert.ok(
+          new Date(String(afterRefresh?.['expires_at'])).getTime() >
+            new Date(String(before['expires_at'])).getTime(),
+          'refresh extends the persisted expiry',
+        );
+        const stillBoot = await v1(apiOrigin, 'GET', '/api/web/v1/me', {
+          cookie: agingCookie,
+        });
+        assert.ok(stillBoot.tag === boot.tag, 'follow-up bootstrap same tag');
+
+        // Sign-out with a separate fresh login.
+        const doomed = await helpers.login({ userId: user.id });
+        const doomedCookie = requireCookie(doomed.headers);
+        const doomedBoot = await bootstrapTag(apiOrigin, doomedCookie);
+        const bystander = await helpers.login({ userId: user.id });
+        const bystanderCookie = requireCookie(bystander.headers);
+        const bystanderBoot = await bootstrapTag(apiOrigin, bystanderCookie);
+        const staleSignOut = await v1(
+          apiOrigin,
+          'POST',
+          '/api/web/v1/session/sign-out',
+          { cookie: bystanderCookie, tag: doomedBoot.tag },
+        );
+        assert.equal(staleSignOut.status, 409);
+        assert.equal((await sessionRow(bystander.token)).length, 1);
+        const signOut = await v1(
+          apiOrigin,
+          'POST',
+          '/api/web/v1/session/sign-out',
+          { cookie: doomedCookie, tag: doomedBoot.tag },
+        );
+        assert.equal(signOut.status, 204);
+        assert.ok(
+          signOut.setCookies.some((c) => /Max-Age=0/i.test(c)),
+          'sign-out forwards individual clearing cookies',
+        );
+        assert.equal((await sessionRow(doomed.token)).length, 0);
+        const afterOut = await v1(apiOrigin, 'GET', '/api/web/v1/me', {
+          cookie: doomedCookie,
+        });
+        assert.equal(afterOut.status, 401);
+        assert.ok(afterOut.tag === null, 'revoked cookie yields no tag');
+        const survivor = await v1(apiOrigin, 'GET', '/api/web/v1/me', {
+          cookie: bystanderCookie,
+        });
+        assert.ok(
+          survivor.status === 200 && survivor.tag === bystanderBoot.tag,
+          'other session of the same user is untouched',
+        );
+      },
+      { webE1Mode: 'plain' },
+    );
+  },
+);
+
+test(
+  'web-e1 B2: staff enter, distinct staff tags, stale staff tag effects, epoch',
+  { timeout: GROUP_TIMEOUT },
+  async () => {
+    await withApiOnlyAuth(
+      async ({ apiOrigin, database, user, cookie }) => {
+        const boot = await bootstrapAdminStaff(database, {
+          authUserId: user.id,
+          environment: 'local',
+          actorLabel: 'web-e1',
+        });
+        await database.db.$client.query(
+          `UPDATE admin_capability_assignment SET scope = $2::jsonb WHERE id = $1`,
+          [
+            boot.assignmentId,
+            JSON.stringify({ environments: ['local'], playerIds: [user.id] }),
+          ],
+        );
+        const player = await bootstrapTag(apiOrigin, cookie);
+        const enter = async () => {
+          const res = await v1(
+            apiOrigin,
+            'POST',
+            '/api/web/v1/admin/session/enter',
+            { cookie, tag: player.tag },
+          );
+          assert.equal(res.status, 200);
+          const admin = adminCookieFrom(res);
+          assert.ok(admin && res.tag, 'enter yields admin cookie and staff tag');
+          const self = res.json as { staffPrincipalId: string };
+          return {
+            staffTag: res.tag as string,
+            staffCookie: `${cookie}; ${admin}`,
+            staffId: self.staffPrincipalId,
+          };
+        };
+        const first = await enter();
+        const second = await enter();
+        assert.ok(first.staffId === second.staffId, 'same principal');
+        assert.ok(first.staffTag !== second.staffTag, 'distinct staff tags');
+        const staffId = first.staffId;
+        const snapshot = () =>
+          rows(
+            database,
+            'SELECT id, last_seen_at, idle_expires_at, revoked_at FROM admin_staff_session WHERE staff_principal_id = $1 ORDER BY id',
+            [staffId],
+          );
+        // Age last_seen so a touch is discriminable.
+        await database.db.$client.query(
+          `UPDATE admin_staff_session SET last_seen_at = last_seen_at - interval '1 hour' WHERE staff_principal_id = $1`,
+          [staffId],
+        );
+        const aged = await snapshot();
+        const accessPath = `/api/web/v1/admin/staff/${staffId}/access`;
+        const staleAccess = await v1(apiOrigin, 'GET', accessPath, {
+          cookie: second.staffCookie,
+          tag: first.staffTag,
+        });
+        assert.equal(staleAccess.status, 409);
+        assert.equal(staleAccess.setCookies.length, 0);
+        const staleExit = await v1(
+          apiOrigin,
+          'POST',
+          '/api/web/v1/admin/session/exit',
+          { cookie: second.staffCookie, tag: first.staffTag },
+        );
+        assert.equal(staleExit.status, 409);
+        assert.equal(staleExit.setCookies.length, 0);
+        assert.ok(
+          JSON.stringify(await snapshot()) === JSON.stringify(aged),
+          'refused staff operations do not touch or revoke any staff session',
+        );
+        const valid = await v1(apiOrigin, 'GET', accessPath, {
+          cookie: second.staffCookie,
+          tag: second.staffTag,
+        });
+        assert.equal(valid.status, 200);
+        const touched = await snapshot();
+        assert.ok(
+          touched.some(
+            (row, i) =>
+              new Date(String(row['last_seen_at'])).getTime() >
+              new Date(String(aged[i]?.['last_seen_at'])).getTime(),
+          ),
+          'valid ordinary staff GET touches exactly the admitted session',
+        );
+        assert.equal(
+          touched.filter((row) => row['revoked_at'] !== null).length,
+          0,
+        );
+        const exit = await v1(
+          apiOrigin,
+          'POST',
+          '/api/web/v1/admin/session/exit',
+          { cookie: second.staffCookie, tag: second.staffTag },
+        );
+        assert.equal(exit.status, 200);
+        const exited = await snapshot();
+        assert.equal(
+          exited.filter((row) => row['revoked_at'] !== null).length,
+          1,
+          'valid exit revokes only the admitted row',
+        );
+
+        // Epoch change refuses the previous staff tag.
+        const third = await enter();
+        const bump = (await database.db.$client.query(
+          'UPDATE admin_staff_principal SET access_epoch = access_epoch + 1 WHERE id = $1',
+          [staffId],
+        )) as { rowCount: number | null };
+        assert.equal(bump.rowCount, 1);
+        const afterEpoch = await v1(apiOrigin, 'GET', accessPath, {
+          cookie: third.staffCookie,
+          tag: third.staffTag,
+        });
+        assert.ok(
+          afterEpoch.status >= 400 && afterEpoch.tag === null,
+          'previous staff tag refused after an epoch change',
+        );
+        // Wrong-purpose tag: a staff tag on a player route is an owner mismatch.
+        const draftId = randomUUID();
+        const wrongPurpose = await v1(
+          apiOrigin,
+          'PUT',
+          `/api/web/v1/drafts/${draftId}`,
+          { cookie, tag: third.staffTag, body: draftBody('web-e1-wp') },
+        );
+        assert.equal(wrongPurpose.status, 409);
+        assert.equal((await draftRows(database, draftId)).length, 0);
+        // Helper cleanup (scoped to both fixture users) runs before the helper closes.
+      },
+      { webE1Mode: 'plain' },
+    );
+  },
+);
+
+// ---------------------------------------------------------------- lab: C, D, E
+
+type LabContext = Parameters<Parameters<typeof withAppIntegration>[0]>[0];
+
+async function startScriptedStory(page: Page, label: string) {
+  await page.goto(`${WEB_ORIGIN}/stories/new`);
+  await createCustomDraftSetup(page, { title: label });
+  await page.getByRole('link', { name: 'Create the opening' }).click();
+  await page
+    .getByRole('button', { name: 'Create opening', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Start story' }).waitFor();
+  await page.getByRole('button', { name: 'Start story' }).click();
+  await page.waitForURL(/\/play\/[0-9a-f-]{36}$/);
+  await page
+    .getByText(scriptedBrowserDraft.openingTitle, { exact: true })
+    .waitFor();
+  const id = /\/play\/([0-9a-f-]{36})$/.exec(page.url())?.[1];
+  assert.ok(id, 'play URL carries the story id');
+  return id as string;
+}
+
+async function replaceCookie(
+  context: BrowserContext,
+  cookieHeader: string,
+) {
+  await context.clearCookies();
+  await context.addCookies(cookiesFromHeader(cookieHeader, WEB_ORIGIN));
+}
+
+async function installDigestLatch(context: BrowserContext) {
+  await context.addInitScript(() => {
+    type Latch = {
+      armed: boolean;
+      entered: boolean;
+      release: (() => void) | null;
+    };
+    const latch: Latch = { armed: false, entered: false, release: null };
+    (window as unknown as { __webE1Digest: Latch }).__webE1Digest = latch;
+    const original = SubtleCrypto.prototype.digest;
+    SubtleCrypto.prototype.digest = function (
+      this: any,
+      algorithm: AlgorithmIdentifier,
+      data: BufferSource,
+    ) {
+      const name = typeof algorithm === 'string' ? algorithm : algorithm.name;
+      if (latch.armed && /sha-256/i.test(name)) {
+        latch.armed = false;
+        latch.entered = true;
+        return new Promise<ArrayBuffer>((resolve) => {
+          latch.release = () => resolve(original.call(this, algorithm, data));
+        });
+      }
+      return original.call(this, algorithm, data);
+    };
+  });
+}
+
+async function installCanaryObserver(
+  context: BrowserContext,
+  canaries: { a: string; b: string },
+) {
+  await context.addInitScript((c: { a: string; b: string }) => {
+    const seen = { a: false, b: false };
+    (window as unknown as { __webE1Seen: typeof seen }).__webE1Seen = seen;
+    (window as unknown as { __webE1Reset: () => void }).__webE1Reset = () => {
+      seen.a = false;
+      seen.b = false;
+    };
+    const scan = (node: Node) => {
+      const text = node.textContent ?? '';
+      if (text.includes(c.a)) seen.a = true;
+      if (text.includes(c.b)) seen.b = true;
+    };
+    const start = () => {
+      new MutationObserver((records: any) => {
+        for (const record of records) record.addedNodes.forEach(scan);
+      }).observe(document, { childList: true, subtree: true });
+    };
+    if (document.documentElement) start();
+    else document.addEventListener('DOMContentLoaded', start, { once: true });
+  }, canaries);
+}
+
+async function seenSince(page: Page) {
+  return page.evaluate(
+    () =>
+      (window as unknown as { __webE1Seen: { a: boolean; b: boolean } })
+        .__webE1Seen,
+  );
+}
+
+function spawnNext(webPort: number): ChildProcess {
+  return spawn(
+    process.execPath,
+    [
+      'node_modules/next/dist/bin/next',
+      'start',
+      '--hostname',
+      '127.0.0.1',
+      '--port',
+      String(webPort),
+    ],
+    {
+      cwd: fileURLToPath(new URL('../../../../apps/web', import.meta.url)),
+      env: { ...process.env, OFFSCREEN_WEB_PROFILE: 'local-compat' },
+      stdio: 'ignore',
+      windowsHide: true,
+    },
+  );
+}
+
+async function waitNextReady(web: ChildProcess) {
+  for (let attempt = 0; attempt < 150; attempt++) {
+    try {
+      if ((await fetch(`${WEB_ORIGIN}/sign-in`)).ok) return;
+    } catch {
+      /* starting */
+    }
+    if (web.exitCode !== null) throw new Error('Web server exited');
+    await delay(200);
+  }
+  throw new Error('Web server did not become ready');
+}
+
+async function groupC(ctx: LabContext, t: TestContext) {
+  const { database, cookie, otherCookie, user, otherUser, apiOrigin, helpers } =
+    ctx;
+  assert.ok(apiOrigin);
+  const api = apiOrigin as string;
+  const aTitle = `web-e1-A-${randomUUID()}`;
+  const bTitle = `web-e1-B-${randomUUID()}`;
+  const draftA = randomUUID();
+  const draftB = randomUUID();
+  const created: string[] = [draftA, draftB];
+  const tagA = (await bootstrapTag(api, cookie)).tag;
+  const tagB = (await bootstrapTag(api, otherCookie)).tag;
+  try {
+    const saveA = await v1(api, 'PUT', `/api/web/v1/drafts/${draftA}`, {
+      cookie,
+      tag: tagA,
+      body: draftBody(aTitle),
+    });
+    const saveB = await v1(api, 'PUT', `/api/web/v1/drafts/${draftB}`, {
+      cookie: otherCookie,
+      tag: tagB,
+      body: draftBody(bTitle),
+    });
+    assert.ok(saveA.status < 300 && saveB.status < 300, 'real draft saves');
+    assert.equal(
+      (await draftRows(database, draftA))[0]?.['owner_id'],
+      user.id,
+    );
+    assert.equal(
+      (await draftRows(database, draftB))[0]?.['owner_id'],
+      otherUser.id,
+    );
+
+    await t.test(
+      'C1 SSR: authorized HTML carries the canary, anonymous/foreign do not',
+      { timeout: GROUP_TIMEOUT },
+      async () => {
+        const html = async (cookieHeader?: string) =>
+          (
+            await fetch(`${WEB_ORIGIN}/stories`, {
+              ...(cookieHeader ? { headers: { cookie: cookieHeader } } : {}),
+              redirect: 'manual',
+              signal: AbortSignal.timeout(FETCH_TIMEOUT),
+            })
+          ).text();
+        const [ownerHtml, otherHtml, anonHtml] = await Promise.all([
+          html(cookie),
+          html(otherCookie),
+          html(),
+        ]);
+        assert.ok(ownerHtml.includes(aTitle), 'owner A HTML has A canary');
+        assert.ok(!ownerHtml.includes(bTitle), 'owner A HTML lacks B canary');
+        assert.ok(otherHtml.includes(bTitle), 'owner B HTML has B canary');
+        assert.ok(!otherHtml.includes(aTitle), 'owner B HTML lacks A canary');
+        assert.ok(
+          !anonHtml.includes(aTitle) && !anonHtml.includes(bTitle),
+          'anonymous HTML has neither canary',
+        );
+        const token = cookie.slice(cookie.indexOf('=') + 1).split(';')[0] ?? '';
+        assert.ok(
+          token.length < 8 || !ownerHtml.includes(token),
+          'HTML never serializes the session cookie value',
+        );
+      },
+    );
+
+    await t.test(
+      'C2 soft navigation with replaced cookie never mounts the old owner subtree',
+      { timeout: GROUP_TIMEOUT },
+      async () => {
+        await withBrowserSession(WEB_ORIGIN, cookie, async ({ context }) => {
+          await installCanaryObserver(context, { a: aTitle, b: bTitle });
+          const page = await context.newPage();
+          // Block only Next prefetches of the target so a cached payload cannot pose as fresh.
+          await page.route(
+            (url) => url.pathname === '/stories',
+            async (route) => {
+              const headers = route.request().headers();
+              if (headers['next-router-prefetch']) {
+                await route.abort();
+                return;
+              }
+              await route.continue();
+            },
+          );
+          await page.goto(`${WEB_ORIGIN}/stories`);
+          await page.getByText(aTitle).first().waitFor({ timeout: BROWSER_WAIT });
+          const draftLink = page.locator(`a[href="/stories/${draftA}"]`).first();
+          await draftLink.click();
+          await page.waitForURL(`**/stories/${draftA}`, {
+            timeout: BROWSER_WAIT,
+          });
+          await replaceCookie(context, otherCookie);
+          await page.evaluate(() =>
+            (window as unknown as { __webE1Reset: () => void }).__webE1Reset(),
+          );
+          const rscRequest = page
+            .waitForRequest(
+              (r) =>
+                new URL(r.url()).pathname === '/stories' &&
+                r.headers()['rsc'] === '1',
+              { timeout: BROWSER_WAIT },
+            )
+            .then(
+              () => true,
+              () => false,
+            );
+          await page.locator('a[href="/stories"]').first().click();
+          const requested = await rscRequest;
+          await page
+            .waitForURL((url) => url.pathname !== `/stories/${draftA}`, {
+              timeout: BROWSER_WAIT,
+            })
+            .catch(() => undefined);
+          await delay(1500);
+          const seen = await seenSince(page);
+          assert.equal(
+            seen.a,
+            false,
+            `old-owner canary mounted after cookie replacement (rsc request observed: ${requested})`,
+          );
+          const serverB = await (
+            await fetch(`${WEB_ORIGIN}/stories`, {
+              headers: { cookie: otherCookie },
+              signal: AbortSignal.timeout(FETCH_TIMEOUT),
+            })
+          ).text();
+          assert.ok(serverB.includes(bTitle), 'server response positive for B');
+
+          // Reverse: B list cached, then A cookie and history back.
+          await page.goto(`${WEB_ORIGIN}/stories`);
+          await page.getByText(bTitle).first().waitFor({ timeout: BROWSER_WAIT });
+          await replaceCookie(context, cookie);
+          await page.evaluate(() =>
+            (window as unknown as { __webE1Reset: () => void }).__webE1Reset(),
+          );
+          await page.goBack({ timeout: BROWSER_WAIT }).catch(() => null);
+          await delay(1500);
+          const reverse = await seenSince(page).catch(() => ({
+            a: false,
+            b: false,
+          }));
+          assert.equal(reverse.b, false, 'B canary mounted under A cookie');
+        });
+      },
+    );
+
+    await t.test(
+      'C3 native renewal coalesces and does not loop (60s window)',
+      { timeout: GROUP_TIMEOUT },
+      async () => {
+        const authContext = await ctx.auth.$context;
+        const aging = await helpers.login({ userId: user.id });
+        const now = Date.now();
+        await authContext.internalAdapter.updateSession(aging.token, {
+          expiresAt: new Date(now + 2 * 86_400_000),
+          updatedAt: new Date(now - 2 * 86_400_000),
+        });
+        const agingCookie = requireCookie(aging.headers);
+        await withBrowserSession(WEB_ORIGIN, agingCookie, async ({ context }) => {
+          const page = await context.newPage();
+          let refreshCount = 0;
+          const hold = deferred();
+          let held = true;
+          await page.route('**/api/web/v1/session/refresh', async (route) => {
+            refreshCount += 1;
+            const response = await route.fetch();
+            if (held) await hold.promise;
+            await route.fulfill({ response });
+          });
+          const navigations: string[] = [];
+          page.on('framenavigated', (frame) => {
+            if (frame === page.mainFrame()) navigations.push(frame.url());
+          });
+          try {
+            await page.goto(`${WEB_ORIGIN}/stories`);
+            await delay(2000);
+            await page.evaluate(() => {
+              window.dispatchEvent(new Event('focus'));
+              document.dispatchEvent(new Event('visibilitychange'));
+              window.dispatchEvent(new Event('pageshow'));
+              window.dispatchEvent(new Event('focus'));
+            });
+            await delay(500);
+            assert.ok(refreshCount <= 1, 'held refresh is coalesced');
+          } finally {
+            held = false;
+            hold.resolve();
+          }
+          const settledNavigations = navigations.length;
+          await delay(61_000);
+          assert.ok(refreshCount <= 1, 'no second refresh within 60s');
+          assert.equal(
+            navigations.length,
+            settledNavigations,
+            'no extra navigation after settlement',
+          );
+          const cookies = await context.cookies(WEB_ORIGIN);
+          assert.ok(
+            cookies.some((c) => /session_token/.test(c.name)),
+            'browser jar still holds the native session cookie',
+          );
+        });
+      },
+    );
+  } finally {
+    await deleteDrafts(database, created);
+  }
+}
+
+async function groupD(ctx: LabContext, t: TestContext) {
+  const { database, cookie, otherCookie, user, apiOrigin, helpers } = ctx;
+  const api = apiOrigin as string;
+  const receiptFor = async (
+    storyId: string,
+    operationId: string,
+    cookieHeader: string,
+    tag: string,
+  ) =>
+    v1(
+      api,
+      'GET',
+      `/api/web/v1/stories/${storyId}/resolutions/${operationId}/receipt`,
+      { cookie: cookieHeader, tag },
+    );
+  const resolutionCount = async (storyId: string) =>
+    Number(
+      (
+        await rows(
+          database,
+          'SELECT count(*)::int AS count FROM story_resolution WHERE story_id = $1',
+          [storyId],
+        )
+      )[0]?.['count'],
+    );
+
+  await t.test(
+    'D1 digest latch: replaced actual identity before dispatch has zero effect',
+    { timeout: GROUP_TIMEOUT },
+    async () => {
+      const a2Login = await helpers.login({ userId: user.id });
+      const a2Cookie = requireCookie(a2Login.headers);
+      for (const replacement of [a2Cookie, otherCookie]) {
+        await withBrowserSession(WEB_ORIGIN, cookie, async ({ context }) => {
+          await installDigestLatch(context);
+          const page = await context.newPage();
+          const puts: Array<{ path: string; status: number | null }> = [];
+          page.on('response', (response) => {
+            const request = response.request();
+            if (
+              request.method() === 'PUT' &&
+              /\/api\/web\/v1\/stories\/[^/]+\/resolutions\//.test(request.url())
+            ) {
+              puts.push({
+                path: new URL(request.url()).pathname,
+                status: response.status(),
+              });
+            }
+          });
+          const storyId = await startScriptedStory(
+            page,
+            `web-e1-D-${randomUUID()}`,
+          );
+          const before = await resolutionCount(storyId);
+          await page.evaluate(() => {
+            (
+              window as unknown as { __webE1Digest: { armed: boolean } }
+            ).__webE1Digest.armed = true;
+          });
+          await page
+            .getByRole('button', { name: scriptedBrowserDraft.openingChoice })
+            .click();
+          await page.waitForFunction(
+            () =>
+              (window as unknown as { __webE1Digest: { entered: boolean } })
+                .__webE1Digest.entered,
+            undefined,
+            { timeout: 10_000 },
+          );
+          await replaceCookie(context, replacement);
+          await page.evaluate(() => {
+            (
+              window as unknown as {
+                __webE1Digest: { release: (() => void) | null };
+              }
+            ).__webE1Digest.release?.();
+          });
+          await delay(3000);
+          for (const put of puts) {
+            assert.ok(
+              put.status === 409,
+              'a dispatched post-transition operation must be denied 409',
+            );
+          }
+          assert.equal(
+            await resolutionCount(storyId),
+            before,
+            'no resolution effect for the replaced identity',
+          );
+          for (const put of puts) {
+            const op = put.path.split('/').at(-1) ?? '';
+            const ownerTag = (await bootstrapTag(api, cookie)).tag;
+            const receipt = await receiptFor(storyId, op, cookie, ownerTag);
+            assert.equal(receipt.status, 404);
+          }
+        });
+      }
+    },
+  );
+
+  await t.test(
+    'D2 unchanged owner: 202 pending, receipt, same frozen retry same UUID/digest',
+    { timeout: GROUP_TIMEOUT },
+    async () => {
+      await withBrowserSession(WEB_ORIGIN, cookie, async ({ context }) => {
+        const page = await context.newPage();
+        const observed = deferred<{
+          path: string;
+          body: string;
+          status: number;
+        }>();
+        page.on('response', (response) => {
+          const request = response.request();
+          if (
+            request.method() === 'PUT' &&
+            /\/api\/web\/v1\/stories\/[^/]+\/resolutions\//.test(request.url())
+          ) {
+            observed.resolve({
+              path: new URL(request.url()).pathname,
+              body: request.postData() ?? '',
+              status: response.status(),
+            });
+          }
+        });
+        const storyId = await startScriptedStory(
+          page,
+          `web-e1-D2-${randomUUID()}`,
+        );
+        await page
+          .getByRole('button', { name: scriptedBrowserDraft.openingChoice })
+          .click();
+        const put = await Promise.race([
+          observed.promise,
+          delay(BROWSER_WAIT).then(() => null),
+        ]);
+        assert.ok(put, 'browser dispatched the resolution PUT');
+        assert.ok(put.status === 202 || put.status === 200, 'admitted');
+        const operationId = put.path.split('/').at(-1) ?? '';
+        const ownerTag = (await bootstrapTag(api, cookie)).tag;
+        const receipt = await receiptFor(storyId, operationId, cookie, ownerTag);
+        assert.equal(receipt.status, 200);
+        const count = await resolutionCount(storyId);
+        assert.equal(count, 1);
+        // Explicit same frozen retry: same UUID path, identical body.
+        const retry = await v1(api, 'PUT', put.path, {
+          cookie,
+          tag: ownerTag,
+          rawBody: put.body,
+        });
+        assert.ok(retry.status < 300, 'frozen retry is accepted');
+        assert.equal(
+          await resolutionCount(storyId),
+          1,
+          'frozen retry creates no second operation',
+        );
+      });
+    },
+  );
+
+  await t.test(
+    'D3 held late response: replaced identity, intent pointer bytes unchanged',
+    { timeout: GROUP_TIMEOUT },
+    async () => {
+      await withBrowserSession(WEB_ORIGIN, cookie, async ({ context }) => {
+        const page = await context.newPage();
+        const gate = deferred();
+        let fetched = false;
+        let released = false;
+        await page.route(
+          /\/api\/web\/v1\/stories\/[^/]+\/resolutions\/[^/]+$/,
+          async (route) => {
+            if (route.request().method() !== 'PUT') {
+              await route.continue();
+              return;
+            }
+            const response = await route.fetch();
+            fetched = true;
+            await gate.promise;
+            if (released) await route.fulfill({ response });
+            else await route.abort();
+          },
+        );
+        try {
+          await startScriptedStory(page, `web-e1-D3-${randomUUID()}`);
+          await page
+            .getByRole('button', { name: scriptedBrowserDraft.openingChoice })
+            .click();
+          const start = Date.now();
+          while (!fetched && Date.now() - start < 10_000) await delay(100);
+          assert.ok(fetched, 'actual API response retained behind latch');
+          await replaceCookie(context, otherCookie);
+          await page.evaluate(() => {
+            window.dispatchEvent(new Event('focus'));
+            window.dispatchEvent(new Event('pageshow'));
+          });
+          const pointers = () =>
+            page.evaluate(() =>
+              Object.keys(sessionStorage)
+                .filter((k) => k.startsWith('offscreen:resolution-intent:v1:'))
+                .sort()
+                .map((k) => `${k}=${sessionStorage.getItem(k)}`)
+                .join('\n'),
+            );
+          const seeded = `offscreen:resolution-intent:v1:web-e1-synthetic:${randomUUID()}`;
+          await page.evaluate(
+            (key) => sessionStorage.setItem(key, '{"synthetic":true}'),
+            seeded,
+          );
+          const before = await pointers();
+          released = true;
+          gate.resolve();
+          await delay(3000);
+          const after = await pointers();
+          assert.ok(
+            before === after,
+            'intent pointer bytes unchanged by stale late completion',
+          );
+        } finally {
+          released = false;
+          gate.resolve();
+        }
+      });
+    },
+  );
+}
+
+async function readSseUntilEnd(
+  response: Response,
+  timeoutMs: number,
+  onEvent?: (value: unknown) => void,
+) {
+  assert.ok(response.body, 'SSE response has a body');
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  const deadline = Date.now() + timeoutMs;
+  try {
+    while (Date.now() < deadline) {
+      const result = await Promise.race([
+        reader.read(),
+        delay(Math.max(1, deadline - Date.now())).then(() => 'timeout' as const),
+      ]);
+      if (result === 'timeout') return 'open' as const;
+      if (result.done) return 'closed' as const;
+      buffer += decoder.decode(result.value, { stream: true });
+      const blocks = buffer.split('\n\n');
+      buffer = blocks.pop() ?? '';
+      for (const block of blocks) {
+        const lines = block.split('\n');
+        const data = lines.find((l) => l.startsWith('data:'));
+        if (!data || lines.some((l) => l.includes('heartbeat'))) continue;
+        onEvent?.(JSON.parse(data.slice(5).trim()));
+        return 'event' as const;
+      }
+    }
+    return 'open' as const;
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+}
+
+async function groupE(ctx: LabContext, t: TestContext) {
+  const { database, cookie, otherCookie, user, apiOrigin, helpers, auth } = ctx;
+  const api = apiOrigin as string;
+  const tagA = (await bootstrapTag(api, cookie)).tag;
+  const tagB = (await bootstrapTag(api, otherCookie)).tag;
+  const storyId = randomUUID();
+  const chamber = await fetch(`${api}/api/stories/${storyId}/chamber`, {
+    method: 'PUT',
+    headers: {
+      cookie,
+      origin: WEB_ORIGIN,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ scenario: 'chamber.v2' }),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT),
+  });
+  assert.equal(chamber.status, 200);
+  const streamUrl = (tag?: string, repeat = 1) => {
+    const params = Array.from({ length: repeat }, () =>
+      tag === undefined ? '' : `ownerTag=${encodeURIComponent(tag)}`,
+    )
+      .filter(Boolean)
+      .join('&');
+    return `${api}/api/web/v1/stories/${storyId}/updates${params ? `?${params}` : ''}`;
+  };
+  const open = (url: string, cookieHeader: string) =>
+    fetch(url, {
+      headers: {
+        cookie: cookieHeader,
+        accept: 'text/event-stream',
+        'x-offscreen-web-protocol': '1',
+      },
+    });
+
+  await t.test(
+    'E1 stream: hint-only event with one encoded tag, reject duplicate/missing/wrong',
+    { timeout: GROUP_TIMEOUT },
+    async () => {
+      const snapshotResponse = await v1(
+        api,
+        'GET',
+        `/api/web/v1/stories/${storyId}`,
+        { cookie, tag: tagA },
+      );
+      assert.equal(snapshotResponse.status, 200);
+      const snapshot = storySnapshotSchema.parse(snapshotResponse.json);
+      const next = snapshot.viewVersion + 1;
+      const stream = await open(streamUrl(tagA), cookie);
+      assert.equal(stream.status, 200);
+      assert.match(
+        stream.headers.get('content-type') ?? '',
+        /text\/event-stream/i,
+      );
+      let hint: unknown;
+      const reading = readSseUntilEnd(stream, 10_000, (v) => {
+        hint = v;
+      });
+      await database.db.transaction(async (tx) => {
+        await incrementStoryViewVersion(tx, { storyId, viewVersion: next });
+      });
+      assert.equal(await reading, 'event');
+      const parsed = storyUpdateHintSchema.parse(hint);
+      assert.equal(parsed.storyId, storyId);
+      assert.equal(parsed.viewVersion, next);
+      assert.ok(
+        !('paragraphs' in (parsed as object)),
+        'hint carries no private content',
+      );
+      const reconciled = await v1(api, 'GET', `/api/web/v1/stories/${storyId}`, {
+        cookie,
+        tag: tagA,
+      });
+      assert.equal(reconciled.status, 200);
+      assert.equal(
+        storySnapshotSchema.parse(reconciled.json).viewVersion,
+        next,
+      );
+
+      const duplicate = await open(streamUrl(tagA, 2), cookie);
+      assert.ok(
+        [400, 404].includes(duplicate.status),
+        'duplicate ownerTag refused',
+      );
+      await duplicate.body?.cancel().catch(() => undefined);
+      const missing = await open(streamUrl(), cookie);
+      assert.equal(missing.status, 428);
+      await missing.body?.cancel().catch(() => undefined);
+      const wrong = await open(streamUrl(tagB), cookie);
+      assert.equal(wrong.status, 409);
+      await wrong.body?.cancel().catch(() => undefined);
+    },
+  );
+
+  await t.test(
+    'E2 stream closes after actual native session invalidation (<=30s)',
+    { timeout: GROUP_TIMEOUT },
+    async () => {
+      const login = await helpers.login({ userId: user.id });
+      const sessionCookie = requireCookie(login.headers);
+      const sessionTag = (await bootstrapTag(api, sessionCookie)).tag;
+      const stream = await open(streamUrl(sessionTag), sessionCookie);
+      assert.equal(stream.status, 200);
+      const reading = readSseUntilEnd(stream, 30_000);
+      await (await auth.$context).internalAdapter.updateSession(login.token, {
+        expiresAt: new Date(0),
+      });
+      assert.equal(await reading, 'closed');
+    },
+  );
+
+  await t.test(
+    'E3 diagnostics: captured API output has no cookie, tag or private title',
+    { timeout: GROUP_TIMEOUT },
+    async () => {
+      const cookieValue = cookie.slice(cookie.indexOf('=') + 1).split(';')[0] ?? '';
+      const secrets = [cookieValue, tagA, tagB, 'The Quiet Chamber'].filter(
+        (value) => value.length > 0,
+      );
+      const detect = (text: string) =>
+        secrets.some(
+          (secret) =>
+            text.includes(secret) || text.includes(encodeURIComponent(secret)),
+        );
+      for (const secret of secrets) {
+        assert.ok(
+          detect(`isolated ${secret} buffer`) &&
+            detect(`isolated ${encodeURIComponent(secret)} buffer`),
+          'detector positive control',
+        );
+      }
+      assert.ok(ctx.capturedOutput, 'output capture is installed');
+      const output = (ctx.capturedOutput as () => string)();
+      assert.ok(!detect(output), 'captured API diagnostics carry no secret');
+    },
+  );
+}
+
+test(
+  'web-e1 C-E: lab browser, races, SSE and diagnostics',
+  { timeout: GROUP_TIMEOUT * 4 },
+  async (t) => {
+    await withAppIntegration(
+      async (ctx) => {
+        await t.test('C browser races', () => groupC(ctx, t));
+        await t.test('D deterministic holds', () => groupD(ctx, t));
+        await t.test('E SSE and diagnostics', () => groupE(ctx, t));
+      },
+      { webE1: true },
+    );
+  },
+);
+
+// ---------------------------------------------------------------- Q1: old API frozen source
+
+type OldHost = (
+  run: (ctx: {
+    origin: string;
+    apiOrigin: string;
+    cookie: string;
+    user: { id: string; name: string; email: string };
+  }) => Promise<void>,
+) => Promise<void>;
+
+async function loadOldHost(): Promise<OldHost> {
+  const root = process.env['OFFSCREEN_WEB_E1_OLD_ROOT'];
+  assert.ok(root, 'OFFSCREEN_WEB_E1_OLD_ROOT must name the frozen old checkout');
+  const helper = path.join(
+    root as string,
+    'tools/api-integration/dist/test/helpers/api-only-auth.js',
+  );
+  const module = (await import(pathToFileURL(helper).href)) as {
+    withApiOnlyAuth: OldHost;
+  };
+  return module.withApiOnlyAuth;
+}
+
+test(
+  'web-e1 Q1-old: frozen pre-E1 API stays unmarked and the new web refuses it',
+  { timeout: GROUP_TIMEOUT },
+  async () => {
+    const oldHost = await loadOldHost();
+    await oldHost(async (old) => {
+      const legacy = await fetch(`${old.origin}/api/me`, {
+        headers: { cookie: old.cookie },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT),
+      });
+      assert.equal(legacy.status, 200);
+      assert.ok(
+        legacy.headers.get('x-offscreen-web-protocol') === null,
+        'old legacy response is unmarked',
+      );
+      const guarded = await fetch(`${old.origin}/api/web/v1/me`, {
+        headers: {
+          cookie: old.cookie,
+          'x-offscreen-web-protocol': '1',
+        },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT),
+      });
+      assert.equal(guarded.status, 404);
+      assert.ok(
+        guarded.headers.get('x-offscreen-web-protocol') === null,
+        'old host refuses v1 without a marker',
+      );
+
+      // Loopback relay 3001 -> 3199 (no HTTP rewrite, no auth injection).
+      const sockets = new Set<net.Socket>();
+      let upstreamText = '';
+      const relay = net.createServer((client) => {
+        sockets.add(client);
+        const upstream = net.connect(3199, '127.0.0.1');
+        sockets.add(upstream);
+        client.on('data', (chunk) => {
+          upstreamText += chunk.toString('latin1');
+        });
+        client.pipe(upstream);
+        upstream.pipe(client);
+        const drop = () => {
+          client.destroy();
+          upstream.destroy();
+        };
+        client.on('error', drop);
+        upstream.on('error', drop);
+        client.on('close', () => upstream.destroy());
+        upstream.on('close', () => client.destroy());
+      });
+      let web: ChildProcess | undefined;
+      try {
+        relay.listen(3001, '127.0.0.1');
+        await once(relay, 'listening');
+        web = spawnNext(3100);
+        await waitNextReady(web);
+        const storiesResponse = await fetch(`${WEB_ORIGIN}/stories`, {
+          headers: { cookie: old.cookie },
+          redirect: 'manual',
+          signal: AbortSignal.timeout(FETCH_TIMEOUT),
+        });
+        const html = await storiesResponse.text();
+        assert.ok(
+          !html.includes(old.user.email) && !html.includes(old.user.name),
+          'no private HTML for the old API owner',
+        );
+        const me = await fetch(`${WEB_ORIGIN}/api/web/v1/me`, {
+          headers: {
+            cookie: old.cookie,
+            'x-offscreen-web-protocol': '1',
+          },
+          signal: AbortSignal.timeout(FETCH_TIMEOUT),
+        });
+        assert.ok(me.status !== 200, 'guarded bootstrap unavailable');
+        assert.ok(
+          me.headers.get('x-offscreen-web-protocol') === null,
+          'old API response remains unmarked',
+        );
+        assert.ok(
+          !/GET \/api\/me[ ?]/.test(upstreamText),
+          'no fallback GET to legacy /api/me',
+        );
+        // Browser path too (actual old native cookie).
+        await withBrowserSession(WEB_ORIGIN, old.cookie, async ({ context }) => {
+          const page = await context.newPage();
+          await page.goto(`${WEB_ORIGIN}/stories`).catch(() => null);
+          const content = await page.content();
+          assert.ok(
+            !content.includes(old.user.email),
+            'browser shows no private old-owner content',
+          );
+        });
+        assert.ok(
+          !/GET \/api\/me[ ?]/.test(upstreamText),
+          'browser path made no fallback GET to legacy /api/me',
+        );
+        // Positive control: the same cookie works on the old API directly.
+        const control = await fetch(`${old.origin}/api/me`, {
+          headers: { cookie: old.cookie },
+          signal: AbortSignal.timeout(FETCH_TIMEOUT),
+        });
+        assert.equal(control.status, 200);
+      } finally {
+        if (web) {
+          web.kill();
+          if (web.exitCode === null) await once(web, 'exit');
+        }
+        for (const socket of sockets) socket.destroy();
+        await new Promise<void>((resolve) => relay.close(() => resolve()));
+      }
+    });
+  },
+);
