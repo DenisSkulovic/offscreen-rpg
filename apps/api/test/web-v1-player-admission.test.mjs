@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Subject } from 'rxjs';
 import {
+  IdentityController,
   IdentityService,
   LEGACY_IDENTITY,
   WEB_V1_AUTHORITY,
@@ -324,3 +325,100 @@ test('story stream: initial wrong-tag guard refuses before seam read or subscrib
   assert.equal(subscribed, 0);
   assert.equal(reads, 0);
 });
+
+// ---- public requireUser / IdentityController.me dispatch (v1 context -> guarded admission)
+
+const entries = {
+  requireUser: (svc, headers) => svc.requireUser(headers),
+  'IdentityController.me': (svc, headers) =>
+    new IdentityController(svc).me({ headers }),
+};
+
+for (const [name, enter] of Object.entries(entries)) {
+  test(`${name}: v1 context bootstraps through guarded admission, writes tag, keeps both observational flags`, async () => {
+    const auth = fakeAuth(() => sessionOf('u1', 's1'));
+    const svc = new IdentityService(auth, undefined, AUTHORITY);
+    const headers = newHeaders();
+    const { context, written } = ctx(headers);
+    assert.deepEqual(await enter(svc, headers), user('u1'));
+    assert.deepEqual(written, [tagFor('u1', 's1')]);
+    assert.equal(context.admittedTag(), tagFor('u1', 's1'));
+    assert.equal(auth.calls.length, 1);
+    assert.equal(auth.calls[0].query.disableRefresh, true);
+    assert.equal(auth.calls[0].query.disableCookieCache, true);
+  });
+
+  test(`${name}: same-user replacement session and different user refuse with 409, zero callback, no tag`, async () => {
+    for (const [userId, sessionId] of [['u1', 's2'], ['u2', 's1']]) {
+      const svc = new IdentityService(fakeAuth(() => sessionOf(userId, sessionId)), undefined, AUTHORITY);
+      const headers = newHeaders();
+      const { written } = ctx(headers, { expectedTag: tagFor('u1', 's1') });
+      let downstream = 0;
+      await rejects(
+        enter(svc, headers).then(() => {
+          downstream += 1;
+        }),
+        (e) => {
+          assert.equal(status(e), 409);
+          assert.deepEqual(e.getResponse(), { code: 'web_owner_changed' });
+        },
+      );
+      assert.equal(downstream, 0);
+      assert.deepEqual(written, []);
+    }
+  });
+
+  test(`${name}: absent native session on v1 -> 401 without tag`, async () => {
+    const svc = new IdentityService(fakeAuth(() => null), undefined, AUTHORITY);
+    const headers = newHeaders();
+    const { written } = ctx(headers);
+    await rejects(enter(svc, headers), (e) => assert.equal(status(e), 401));
+    assert.deepEqual(written, []);
+  });
+
+  test(`${name}: v1 with fixed identity admits only the matching native user; mismatch refuses`, async () => {
+    const fixedAuthority = { signingSecret: SECRET, localFixedIdentity: true };
+    const legacy = { async requireUser() { return user('u1'); } };
+
+    const okHeaders = newHeaders();
+    const ok = ctx(okHeaders);
+    assert.deepEqual(
+      await enter(new IdentityService(fakeAuth(() => sessionOf('u1', 's9')), legacy, fixedAuthority), okHeaders),
+      user('u1'),
+    );
+    assert.deepEqual(ok.written, [tagFor('u1', 's9')]);
+
+    const badHeaders = newHeaders();
+    const bad = ctx(badHeaders);
+    await rejects(
+      enter(new IdentityService(fakeAuth(() => sessionOf('u2', 's9')), legacy, fixedAuthority), badHeaders),
+      (e) => assert.equal(status(e), 401),
+    );
+    assert.deepEqual(bad.written, []);
+  });
+
+  test(`${name}: v1 with a legacy resolver and no fixed flag still takes native guarded proof, not the legacy DTO`, async () => {
+    const auth = fakeAuth(() => sessionOf('native', 's1'));
+    const legacy = { async requireUser() { return user('fixed'); } };
+    const svc = new IdentityService(auth, legacy, AUTHORITY);
+    const headers = newHeaders();
+    const { written } = ctx(headers);
+    assert.deepEqual(await enter(svc, headers), user('native'));
+    assert.deepEqual(written, [tagFor('native', 's1')]);
+  });
+
+  test(`${name}: unversioned requests keep both legacy branches`, async () => {
+    const auth = fakeAuth(() => sessionOf('native'));
+    const fixed = user('fixed');
+    const withLegacy = new IdentityService(auth, { async requireUser() { return fixed; } }, AUTHORITY);
+    assert.deepEqual(await enter(withLegacy, newHeaders()), fixed);
+    assert.equal(auth.calls.length, 0);
+
+    const nativeAuth = fakeAuth(() => sessionOf('u7'));
+    assert.deepEqual(await enter(new IdentityService(nativeAuth), newHeaders()), user('u7'));
+    assert.equal(nativeAuth.calls[0].query?.disableCookieCache, undefined);
+    await rejects(enter(new IdentityService(fakeAuth(() => null)), newHeaders()), (e) =>
+      assert.equal(status(e), 401),
+    );
+  });
+}

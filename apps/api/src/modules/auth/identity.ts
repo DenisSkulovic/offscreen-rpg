@@ -61,6 +61,9 @@ export class IdentityService implements IdentityResolver {
   ) {}
 
   async requireUser(headers: Request['headers']) {
+    // A v1 request is admitted only through the guarded path, so the public
+    // entry point cannot bypass owner-tag validation or the response tag.
+    if (getWebV1Context(headers)) return this.requireGuardedPlayer(headers);
     if (this.legacy) return this.legacy.requireUser(headers);
     return this.requireNativeUser(headers);
   }
