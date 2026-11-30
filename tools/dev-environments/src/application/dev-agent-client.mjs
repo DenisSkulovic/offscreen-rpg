@@ -26,8 +26,10 @@ import {
   readEnvironmentSession,
 } from '../domain/dev-environment-session.mjs';
 import { readProcessStartTicks } from '../domain/dev-process-identity.mjs';
+import { validateApiFoundationRecord } from '../domain/dev-api-foundation.mjs';
 import {
   acquireSlotOperationLock,
+  readApiFoundationRecord,
   readExistingRegistryV2,
   refusal,
 } from '../domain/dev-worktree-registry.mjs';
@@ -112,11 +114,47 @@ function defaultProcessDeps() {
 }
 
 /**
+ * Exclusive-lane gate (API-E1-12). Caller holds the slot lock. Reads the retained
+ * apiFoundation field directly (never through an injected hook). Absent field:
+ * ordinary Worker slot, old behavior. Any present record, in every phase, refuses
+ * normal submit and unrestricted proof; an invalid record refuses. Only normal
+ * get/reconcile and the fixed history-only proof invocation are permitted.
+ * Returns whether the slot is an API-foundation lane.
+ */
+function assertApiLane(input) {
+  let record;
+  try {
+    record = readApiFoundationRecord(input.registryRoot, input.slotId);
+  } catch {
+    throw refusal('agent-exec-api-record', 'apiFoundation record is unreadable.');
+  }
+  if (record === null || record === undefined) return false;
+  try {
+    validateApiFoundationRecord(record);
+  } catch {
+    throw refusal('agent-exec-api-record', 'apiFoundation record is invalid.');
+  }
+  if (input.mode === 'normal') {
+    const verb = input.clientArgs?.[0];
+    if (verb !== 'get' && verb !== 'reconcile') {
+      throw refusal('agent-exec-api-lane', 'API-foundation lane refuses normal submit.');
+    }
+  } else if (!input.historyOnly) {
+    throw refusal('agent-exec-api-lane', 'API-foundation lane refuses unrestricted proof mode.');
+  } else if (!UUID_V4.test(input.historyOnly.missionId)) {
+    // Enforced here, before beforeSpawn and any intent, so a non-v4 mission never journals.
+    throw refusal('agent-exec-api-lane', 'API-foundation history requires a UUIDv4 mission.');
+  }
+  return true;
+}
+
+/**
  * Verify the exact current owned identity. Pure reads; caller holds the lock.
  * Returns the identity or throws a refusal naming the first failed gate.
  */
 function verifyIdentity(input, deps) {
   const { registryRoot, slotId } = input;
+  const apiLane = assertApiLane(input);
   let owner;
   try {
     owner = readExistingRegistryV2(registryRoot).environmentsById?.[slotId];
@@ -178,6 +216,7 @@ function verifyIdentity(input, deps) {
   }
   return Object.freeze({
     slotId,
+    apiLane,
     namespace: owner.namespace,
     podName: pod.metadata.name,
     podUid: pod.metadata.uid,
@@ -210,14 +249,24 @@ export const sameIdentity = (a, b) =>
   a.bindingDigest === b.bindingDigest && a.bindingFingerprint === b.bindingFingerprint &&
   a.bindingNodes === b.bindingNodes && a.namespaceUid === b.namespaceUid && a.selectedNode === b.selectedNode &&
   a.containerId === b.containerId && a.restartCount === b.restartCount &&
-  a.slotId === b.slotId && a.namespace === b.namespace && a.podName === b.podName && a.podUid === b.podUid &&
+  a.apiLane === b.apiLane && a.slotId === b.slotId && a.namespace === b.namespace && a.podName === b.podName && a.podUid === b.podUid &&
   a.deploymentUid === b.deploymentUid && a.sessionGeneration === b.sessionGeneration &&
   a.deploymentGeneration === b.deploymentGeneration && sameIncarnation(a.incarnation, b.incarnation);
 
 /** Fixed argv for kubectl. No TTY, no shell. */
-export function buildAgentExecArgs(identity, mode, clientArgs) {
-  const command =
-    mode === 'proof' ? ['node', PROOF_CLIENT_PATH] : ['node', NORMAL_CLIENT_PATH, ...clientArgs];
+export function buildAgentExecArgs(identity, mode, clientArgs, historyOnly = null) {
+  let command;
+  if (mode === 'proof') {
+    command = ['node', PROOF_CLIENT_PATH];
+    if (identity.apiLane === true) {
+      if (!historyOnly || !UUID_V4.test(historyOnly.missionId) || !isCanonicalUuid(historyOnly.temporalRunId)) {
+        throw refusal('agent-exec-api-lane', 'API-foundation lane permits only fixed history-only proof.');
+      }
+      command.push('--history-only', historyOnly.missionId, historyOnly.temporalRunId);
+    }
+  } else {
+    command = ['node', NORMAL_CLIENT_PATH, ...clientArgs];
+  }
   return [
     '--context', AGENT_EXEC_CONTEXT, '-n', identity.namespace,
     'exec', '-i', identity.podName, '-c', AGENT_EXEC_CONTAINER, '--', ...command,
@@ -253,6 +302,16 @@ function parseClassification(stdout, exit) {
 export async function withOwnedAgentExec(input, hooks = {}, deps = {}) {
   const { registryRoot, slotId, mode } = input;
   if (mode !== 'normal' && mode !== 'proof') throw refusal('agent-exec-mode', 'Unknown exec mode.');
+  let historyOnly = null;
+  if (input.historyOnly !== undefined && input.historyOnly !== null) {
+    const h = input.historyOnly;
+    if (mode !== 'proof' || typeof h !== 'object' || typeof h.missionId !== 'string' || typeof h.temporalRunId !== 'string' ||
+      !isCanonicalUuid(h.missionId) || !isCanonicalUuid(h.temporalRunId)) {
+      throw refusal('agent-exec-args', 'History-only identity is invalid.');
+    }
+    historyOnly = Object.freeze({ missionId: h.missionId, temporalRunId: h.temporalRunId });
+  }
+  input = { ...input, historyOnly };
   let clientArgs = [];
   if (mode === 'normal') clientArgs = validateClientArgs(input.clientArgs);
   else if (input.clientArgs !== undefined && input.clientArgs.length !== 0) {
@@ -282,7 +341,7 @@ export async function withOwnedAgentExec(input, hooks = {}, deps = {}) {
     if (!sameIdentity(identity, again)) throw refusal('agent-exec-pod', 'Pod identity changed before exec; no exec performed.');
 
     // ---- one started attempt from here ----
-    const args = buildAgentExecArgs(identity, mode, clientArgs);
+    const args = buildAgentExecArgs(identity, mode, clientArgs, historyOnly);
     const reasons = [];
     let child;
     let spawnFailed = false;
