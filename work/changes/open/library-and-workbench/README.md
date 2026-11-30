@@ -23,6 +23,14 @@ Group target `implementation/library-and-workbench` created from verified main `
 
 Read [CONSTRUCTION](CONSTRUCTION.md), [SOURCE-MAP](SOURCE-MAP.md), [PROOF](PROOF.md). Corrected owner contracts: H01 exact ABI/factory/receipt/recovery CONTRACT §5.1; H02 customType C-collation and lossless text SCHEMA §2.2; H03 exact O/Q/C0/OR/B/PR and namespace SCHEMA §4.1; H04 pinned SDK and body inactivity CONSTRUCTION §3.1; H05 fixture singleton-first allocation PROOF §1.1; H06 exact build/compiled route CONSTRUCTION §1.1; H07 owned target/fault/barrier/restart CONSTRUCTION §§5.1–5.2. Exact affected cards and source/proof anchors updated, no independent closure claimed. No architecture reopening; R01–R05 held at actual seams.
 
+## FPC-D02 corrective Changes (owner commission 2026-11-30, baseline `1e4efbdf7`)
+
+Compact corrective Changes under this group; historical receipts for LIB-E1-01..11 are preserved and the affected acceptance claims are superseded by audit findings. LIB-E1-12 stays suspended; R04–R06 held.
+
+| ID | Outcome | Status |
+| --- | --- | --- |
+| [LIB-E1-R01](../../archive/2026-11/other/2026-11-30--lib-e1-r01-revision-identity/CHANGE.md) | Exact SHA-256 durable revision identity (H09), migration 0026 | Source accepted; native NOT RUN |
+
 ## Proof schedule
 
 - 01–09 implement actual D02 package, no consumer activation. Offline tests only at assigned boundaries; SQL/native proof deferred.

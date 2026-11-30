@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -1402,8 +1403,10 @@ describe('adoptPrepared through public publication (recording store)', () => {
   });
 });
 
+const NONTRIVIAL_REVISION = createHash('sha256').update('lib-e1-r01-adopted-passage-revision').digest('hex');
+
 describe('readAdoption through public service', () => {
-  function historicalBinding(view, receipt) {
+  function historicalBinding(view, receipt, revisionId) {
     return {
       scope: missionScope,
       result: RESULT_REF,
@@ -1414,7 +1417,7 @@ describe('readAdoption through public service', () => {
         storageScopeId: STORY_SCOPE_ID,
         revision: {
           documentId: '00000000-0000-4000-8000-000000000018',
-          revisionId: '0000000000000000000000000000000000000000000000000000000000000009',
+          revisionId,
           generation: 1,
         },
       },
@@ -1426,7 +1429,7 @@ describe('readAdoption through public service', () => {
     };
   }
 
-  it('returns historical binding when adoption rows match', async () => {
+  async function readAdoptionWith({ storedRevisionId, bindingRevisionId = storedRevisionId }) {
     const store = createSqlStore({ library_adoption: [], library_root: [], library_member_version: [] });
     const nextRoot = {
       libraryId: '00000000-0000-4000-8000-000000000006',
@@ -1437,7 +1440,18 @@ describe('readAdoption through public service', () => {
     const view = { ...storyView(), storyRoot: nextRoot };
     const receipt = {
       id: '00000000-0000-4000-8000-00000000001f',
-      digest: commitmentAdoption(adoptionCommitmentInput()).digest,
+      digest: commitmentAdoption(
+        adoptionCommitmentInput({
+          passageRevision: {
+            scopeId: STORY_SCOPE_ID,
+            revision: {
+              documentId: '00000000-0000-4000-8000-000000000018',
+              revisionId: bindingRevisionId,
+              generation: 1,
+            },
+          },
+        }),
+      ).digest,
     };
     store.committed.library_root.push({
       library_id: nextRoot.libraryId,
@@ -1481,7 +1495,7 @@ describe('readAdoption through public service', () => {
       id: '00000000-0000-4000-8000-00000000001e',
       scope_id: STORY_SCOPE_ID,
       document_id: '00000000-0000-4000-8000-000000000018',
-      revision_id: '0000000000000000000000000000000000000000000000000000000000000009',
+      revision_id: storedRevisionId,
       generation: 1,
       title: 'Scene',
       role: 'source-passage',
@@ -1493,7 +1507,7 @@ describe('readAdoption through public service', () => {
     const service = createLibraryService({
       database,
       authority: buildMissionAuthority({
-        checkHistoricalAdoption: async () => historicalBinding(view, receipt),
+        checkHistoricalAdoption: async () => historicalBinding(view, receipt, bindingRevisionId),
       }),
       namespaces: namespaceConfig(),
       executor: executorContext(),
@@ -1503,9 +1517,47 @@ describe('readAdoption through public service', () => {
       result: RESULT_REF,
       prepared: PREPARED_REF,
     });
+    return { result, receipt, nextRoot };
+  }
+
+  // The recording store replays supplied rows; it does NOT enforce the SQL CHECK constraints
+  // (library_member_version_revision_id_sha256). Real SQL enforcement is native proof (LIB-E1-12, NOT RUN).
+  it('returns historical binding when adoption rows match', async () => {
+    const { result, receipt, nextRoot } = await readAdoptionWith({ storedRevisionId: NONTRIVIAL_REVISION });
     assert.equal(result.receipt.id, receipt.id);
     assert.equal(result.receipt.digest, receipt.digest);
     assert.equal(result.view.storyRoot.rootId, nextRoot.rootId);
+    assert.equal(result.passage.revision.revisionId, NONTRIVIAL_REVISION);
+  });
+
+  it('preserves the exact stored digest into the historical passage revision (no UUID reshaping)', async () => {
+    const { result } = await readAdoptionWith({ storedRevisionId: NONTRIVIAL_REVISION });
+    assert.strictEqual(result.passage.revision.revisionId, NONTRIVIAL_REVISION);
+    assert.match(result.passage.revision.revisionId, /^[0-9a-f]{64}$/);
+  });
+
+  for (const [label, bad] of [
+    ['UUID-shaped', '00000000-0000-4000-8000-00000000000e'],
+    ['63 characters', NONTRIVIAL_REVISION.slice(1)],
+    ['65 characters', `${NONTRIVIAL_REVISION}a`],
+    ['uppercase hex', NONTRIVIAL_REVISION.toUpperCase()],
+  ]) {
+    it(`refuses a stored ${label} revision_id instead of reshaping it`, async () => {
+      await assert.rejects(
+        readAdoptionWith({ storedRevisionId: bad, bindingRevisionId: NONTRIVIAL_REVISION }),
+        (error) => error?.name === 'ZodError' && /revisionId/.test(JSON.stringify(error.issues)),
+      );
+    });
+  }
+
+  it('conflicts when the stored digest differs from the binding digest', async () => {
+    await assert.rejects(
+      readAdoptionWith({
+        storedRevisionId: NONTRIVIAL_REVISION,
+        bindingRevisionId: createHash('sha256').update('other-revision').digest('hex'),
+      }),
+      (error) => error instanceof LibraryError && error.code === 'conflict',
+    );
   });
 
   it('throws conflict when prepared ref does not match historical binding', async () => {

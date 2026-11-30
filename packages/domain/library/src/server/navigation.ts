@@ -46,7 +46,7 @@ import {
   isAllowedMetadataTriple,
   parseSourceHandle,
 } from '../contracts/identity.js';
-import { parseMemberMetadata } from '../contracts/identity.js';
+import { parseMemberMetadata, parseSha256 } from '../contracts/identity.js';
 import {
   parseArtifactRef,
   parseBrowseInput,
@@ -880,11 +880,11 @@ function membersMatch(left: SelectedMember, right: SelectedMember): boolean {
 }
 
 function revisionIdFromSql(value: string): Sha256 {
-  const hex = value.replaceAll('-', '').toLowerCase();
-  if (!/^[0-9a-f]{32}$/.test(hex)) {
+  try {
+    return parseSha256(value);
+  } catch {
     throw new LibraryError('corrupt');
   }
-  return hex.padStart(64, '0') as Sha256;
 }
 
 function generationFromSql(value: bigint): number {

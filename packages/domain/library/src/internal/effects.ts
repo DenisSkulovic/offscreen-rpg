@@ -18,7 +18,7 @@ export type EffectSlotDisposition = 'active' | 'quarantined' | 'abandoned';
 
 export type ConfirmedRevisionRef = Readonly<{
   documentId: UUID;
-  revisionId: UUID;
+  revisionId: Sha256;
   generation: number;
 }>;
 

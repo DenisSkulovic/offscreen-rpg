@@ -39,6 +39,7 @@ import {
   parsePreparedRef,
   parseRevisionRef,
   parseTitle,
+  parseSha256,
   parseUuid,
 } from '../contracts/identity.js';
 import { parseArtifactRef } from '../contracts/knowledge.js';
@@ -1209,7 +1210,7 @@ async function settleVerifiedOpeningPermit(
   attemptNumber: 1 | 2,
   confirmedRef: Readonly<{
     documentId: UUID;
-    revisionId: UUID;
+    revisionId: Sha256;
     generation: number;
   }>,
   remainingMs: number,
@@ -1592,7 +1593,7 @@ async function invokeOpeningDocumentOrigin(
     confirmed.attemptNumber,
     {
       documentId: parseUuid(revisionRef.documentId),
-      revisionId: parseUuid(revisionRef.revisionId),
+      revisionId: parseSha256(revisionRef.revisionId),
       generation: revisionRef.generation,
     },
     remainingMs,
@@ -3588,7 +3589,7 @@ async function settleVerifiedPassagePermit(
   prepId: UUID,
   permitId: UUID,
   attemptNumber: 1 | 2,
-  confirmedRef: Readonly<{ documentId: UUID; revisionId: UUID; generation: number }>,
+  confirmedRef: Readonly<{ documentId: UUID; revisionId: Sha256; generation: number }>,
   remainingMs: number,
 ): Promise<void> {
   try {
@@ -3785,7 +3786,7 @@ async function invokePassageDocumentOrigin(
     confirmed.attemptNumber,
     {
       documentId: parseUuid(revisionRef.documentId),
-      revisionId: parseUuid(revisionRef.revisionId),
+      revisionId: parseSha256(revisionRef.revisionId),
       generation: revisionRef.generation,
     },
     remainingMs,
