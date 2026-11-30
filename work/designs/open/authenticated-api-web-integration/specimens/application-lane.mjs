@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 const PREFIX = '/api/application/v1/fixtures';
 const ORIGIN = 'http://127.0.0.1:3100';
-const TAG = /^v1\.player\.[0-9a-f]{64}$/;
+const PRESENTED_TAG = /^v1\.(?:player|staff)\.[0-9a-f]{64}$/;
+const PLAYER_TAG = /^v1\.player\.[0-9a-f]{64}$/;
 const routes = new Map([
   [`GET ${PREFIX}/alpha`, 'alpha'], [`GET ${PREFIX}/beta`, 'beta'],
   [`POST ${PREFIX}/compute`, 'compute'],
@@ -39,7 +40,7 @@ function lane({lookup, enabled=true, now=()=>0}) {
     if ((h.has('origin')&&h.get('origin')!==ORIGIN)||(route==='compute'&&h.get('origin')!==ORIGIN))return {response:Promise.resolve(reply(403,'invalid_origin'))};
     if (!h.has('x-offscreen-owner'))return {response:Promise.resolve(reply(428,'web_owner_required'))};
     const expected=h.get('x-offscreen-owner');
-    if (!TAG.test(expected))return {response:Promise.resolve(reply(400,'web_malformed'))};
+    if (!PRESENTED_TAG.test(expected))return {response:Promise.resolve(reply(400,'web_malformed'))};
     if (draining||stuck)return {response:Promise.resolve(reply(503,'web_unavailable'))};
     if (busy)return {response:Promise.resolve(reply(429,'web_rate_limited'))};
     busy=true;
@@ -54,8 +55,8 @@ function lane({lookup, enabled=true, now=()=>0}) {
         const proof=await lookup(h.get('cookie')); // actual promise retained in this model
         if (expired()){finish(reply(503,'web_unavailable'));return;}
         if(!proof){finish(reply(401,'unauthenticated'));return;}
-        if(!TAG.test(proof.ownerTag)){finish(reply(503,'web_unavailable'));return;}
-        if(!timingSafeEqual(Buffer.from(expected),Buffer.from(proof.ownerTag))){finish(reply(409,'web_owner_changed'));return;}
+        if(!PLAYER_TAG.test(proof.ownerTag)){finish(reply(503,'web_unavailable'));return;}
+        if(expected.length!==proof.ownerTag.length||!timingSafeEqual(Buffer.from(expected),Buffer.from(proof.ownerTag))){finish(reply(409,'web_owner_changed'));return;}
         if(route==='compute'&&proof.accountId!=='user-a'){finish(reply(403,'web_forbidden'));return;}
         if(route!=='compute'&&owner[route]!==proof.accountId){finish(reply(404,'web_not_found'));return;}
         calls++;
@@ -80,3 +81,5 @@ test('canonical flat fixture body rejects duplicate keys, overflow, BOM and inva
 test('deadline retains physical permit, late identity never invokes, stuck refuses',async()=>{const d=deferred();let clock=0;const l=lane({lookup:()=>d.promise,now:()=>clock});const one=l.start(request());assert.equal(l.busy,true);clock=4000;one.deadline();assert.equal((await one.response).status,503);assert.equal((await run(l,request())).status,429);one.markStuck();assert.equal((await run(l,request())).status,503);d.resolve(A);await one.settled;assert.equal(l.busy,false);assert.equal(l.calls,0);assert.equal((await run(l,request())).status,200);});
 test('disconnect does not release work; drain waits and suppresses late dispatch',async()=>{const d=deferred();const l=lane({lookup:()=>d.promise});const one=l.start(request());one.disconnect();assert.equal(await one.response,null);assert.equal(l.busy,true);let done=false;const drain=l.drain().then(()=>{done=true});await Promise.resolve();assert.equal(done,false);assert.equal((await run(l,request())).status,503);d.resolve(A);await drain;assert.equal(done,true);assert.equal(l.calls,0);});
 test('elapsed deadline refuses invocation even before timer callback',async()=>{const d=deferred();let clock=0;const l=lane({lookup:()=>d.promise,now:()=>clock});const r=l.start(request());clock=4001;d.resolve(A);assert.equal((await r.response).status,503);await r.settled;assert.equal(l.calls,0);});
+test('same account new session is a distinct incarnation; new capture may read same stable owner',async()=>{const a2=Object.freeze({accountId:'user-a',ownerTag:tag('user-a','s3')});const l=lane({lookup:async()=>a2});const stale=await run(l,request(A));assert.equal(stale.status,409);assert.equal(stale.headers['x-offscreen-owner'],undefined);assert.equal(l.calls,0);assert.equal((await run(l,request(a2))).status,200);assert.equal(l.calls,1);});
+test('valid staff tag is correlation only; valid player session mismatches, missing session remains unauthenticated',async()=>{const staff={ownerTag:'v1.staff.'+'0'.repeat(64)};const l=lane({lookup:async()=>A});const r=await run(l,request(staff));assert.equal(r.status,409);assert.equal(r.headers['x-offscreen-owner'],undefined);assert.equal(l.calls,0);const missing=lane({lookup:async()=>null});assert.equal((await run(missing,request(staff))).status,401);});
