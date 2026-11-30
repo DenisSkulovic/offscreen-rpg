@@ -30,6 +30,7 @@ Compact corrective Changes under this group; historical receipts for LIB-E1-01..
 | ID | Outcome | Status |
 | --- | --- | --- |
 | [LIB-E1-R01](../../archive/2026-11/other/2026-11-30--lib-e1-r01-revision-identity/CHANGE.md) | Exact SHA-256 durable revision identity (H09), migration 0026 | Source accepted; native NOT RUN |
+| [LIB-E1-R02](../../archive/2026-11/other/2026-11-30--lib-e1-r02-namespace-lifetime/CHANGE.md) | Exact namespace commitment, factory-owned resolver, public capture/close lifetime (H01, H02, H07) | Source accepted; facade 5-op and native NOT RUN |
 
 ## Proof schedule
 

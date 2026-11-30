@@ -63,7 +63,7 @@ function syntheticNamespaceConfig() {
   return [
     {
       scopeId: STORY_SCOPE_ID,
-      deploymentId: '00000000-0000-4000-8000-000000000099',
+      deploymentId: '00000000-0000-4000-8000-000000000004',
       endpoint: 'http://127.0.0.1:19000',
       region: 'us-east-1',
       bucket: 'lib-fixture-01',
@@ -298,7 +298,7 @@ describe('LIB-E1-11 joint offline contract', () => {
 
   it('namespace commitment matches PROOF §3.1 descriptor digest', () => {
     const commitment = commitmentNamespace({
-      scopeId: STORY_SCOPE_ID,
+      deploymentId: '00000000-0000-4000-8000-000000000004',
       endpoint: 'http://127.0.0.1:19000',
       region: 'us-east-1',
       bucket: 'lib-fixture-01',

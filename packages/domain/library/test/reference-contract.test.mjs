@@ -182,13 +182,13 @@ describe('PROOF reference intent and charge vectors', () => {
 
   it('commitmentNamespace fixture bucket discriminates offline digest', () => {
     const fixture = commitmentNamespace({
-      scopeId: '00000000-0000-4000-8000-000000000004',
+      deploymentId: '00000000-0000-4000-8000-000000000004',
       endpoint: 'http://127.0.0.1:19000',
       region: 'us-east-1',
       bucket: 'lib-fixture-01',
     });
     const otherBucket = commitmentNamespace({
-      scopeId: '00000000-0000-4000-8000-000000000004',
+      deploymentId: '00000000-0000-4000-8000-000000000004',
       endpoint: 'http://127.0.0.1:19000',
       region: 'us-east-1',
       bucket: 'lib-fixture-02',

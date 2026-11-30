@@ -24,9 +24,10 @@ import type {
 import type { RecoveryKey } from '../internal/effects.js';
 import {
   createNamespaceResolver,
+  type NamespaceResolver,
   type OriginEvent,
 } from '../internal/namespace.js';
-import { LibraryError } from './capture.js';
+import { captureLibraryValue, LibraryError } from './capture.js';
 import {
   makeHistoryReader,
   makeMissionReader,
@@ -48,6 +49,7 @@ import {
 } from './workbench.js';
 
 const MAX_NAMESPACE_CONFIGS = 8;
+const PUBLIC_INPUT_BYTE_CAP = 128 * 1024;
 const EXECUTOR_BUDGET_MS = 45 * 60 * 1000;
 
 type CreateLibraryServiceInput = Readonly<{
@@ -62,6 +64,7 @@ type ServiceDependencies = Readonly<{
   database: Database;
   authority: AuthorityPort;
   namespaces: readonly NamespaceConfig[];
+  resolver: NamespaceResolver;
   executor: ExecutorContext;
 }>;
 
@@ -98,88 +101,144 @@ export function createLibraryService(input: CreateLibraryServiceInput) {
     return left;
   };
 
+  // One immutable configuration snapshot and one resolver (one D01 client and
+  // handler per configured scope) for the whole factory lifetime.
+  const namespaces: readonly NamespaceConfig[] = Object.freeze(
+    input.namespaces.map((config) => Object.freeze({ ...config })),
+  );
+  const executor: ExecutorContext = Object.freeze({ ...input.executor });
+  const ownedResolver = createNamespaceResolver(namespaces, input.observeOrigin);
+
   const deps: ServiceDependencies = {
     database: input.database,
     authority: input.authority,
-    namespaces: input.namespaces,
-    executor: input.executor,
+    namespaces,
+    resolver: ownedResolver,
+    executor,
   };
 
-  const ownedResolver = createNamespaceResolver(input.namespaces, input.observeOrigin);
   const workbench = makeWorkbench(deps);
   const reference = makeReference(deps);
   const publicationPort = makePublication(deps);
 
   let closed = false;
   let inFlight = 0;
-  let closeDrain: (() => void) | null = null;
+  let drained: (() => void) | null = null;
+  let closePromise: Promise<void> | null = null;
 
-  const admit = async <R>(operation: () => Promise<R>): Promise<R> => {
+  const admit = <R>(operation: () => Promise<R>): Promise<R> => {
     if (closed) {
-      throw new LibraryError('unavailable');
+      return Promise.reject(new LibraryError('unavailable'));
     }
     inFlight += 1;
-    try {
-      return await operation();
-    } finally {
+    const settle = () => {
       inFlight -= 1;
-      if (closed && inFlight === 0 && closeDrain !== null) {
-        closeDrain();
-        closeDrain = null;
+      if (closed && inFlight === 0 && drained !== null) {
+        const done = drained;
+        drained = null;
+        setImmediate(done);
       }
+    };
+    let running: Promise<R>;
+    try {
+      running = operation();
+    } catch (error) {
+      settle();
+      return Promise.reject(error);
     }
+    return running.finally(settle);
   };
 
+  // Synchronous, exact, detached capture of caller-owned input BEFORE any
+  // property of the caller's object is inspected and before async work.
+  const deepFreeze = <T>(value: T): T => {
+    if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
+      Object.freeze(value);
+      for (const key of Reflect.ownKeys(value)) {
+        deepFreeze((value as Record<PropertyKey, unknown>)[key]);
+      }
+    }
+    return value;
+  };
+  const capture = <T>(value: T): T =>
+    deepFreeze(captureLibraryValue(value, PUBLIC_INPUT_BYTE_CAP) as T);
+  const refuse = (error: unknown): Promise<never> => Promise.reject(error);
+
+  // Wrap a public async use case: capture all args (after an optional
+  // caller-owned leading transaction), then admit and track settlement.
+  const op =
+    <A extends readonly unknown[], R>(fn: (...args: A) => Promise<R>) =>
+    (...args: A): Promise<R> => {
+      let captured: A;
+      try {
+        captured = capture(args) as A;
+      } catch (error) {
+        return refuse(error);
+      }
+      return admit(() => fn(...captured));
+    };
+  const opTx =
+    <T, A extends readonly unknown[], R>(fn: (tx: T, ...args: A) => Promise<R>) =>
+    (tx: T, ...args: A): Promise<R> => {
+      let captured: A;
+      try {
+        captured = capture(args) as A;
+      } catch (error) {
+        return refuse(error);
+      }
+      return admit(() => fn(tx, ...captured));
+    };
+
   return {
-    mission(bind: Readonly<{ scope: MissionScope; view: KnowledgeView }>) {
+    mission(rawBind: Readonly<{ scope: MissionScope; view: KnowledgeView }>) {
+      const bind = capture(rawBind);
       const bound = { kind: 'mission' as const, scope: bind.scope, view: bind.view };
       const reader = makeMissionReader(deps, bound);
 
       return {
         listShelves: () => admit(() => reader.listShelves(remainingMs())),
-        browse: (browseInput: BrowseInput) =>
-          admit(() => reader.browse(remainingMs(), browseInput)),
-        find: (findInput: FindInput) => admit(() => reader.find(remainingMs(), findInput)),
-        read: (readInput: ReadInput) => admit(() => reader.read(remainingMs(), readInput)),
-        compare: (compareInput: CompareInput) =>
-          admit(() => reader.compare(remainingMs(), compareInput)),
+        browse: op((browseInput: BrowseInput) => reader.browse(remainingMs(), browseInput)),
+        find: op((findInput: FindInput) => reader.find(remainingMs(), findInput)),
+        read: op((readInput: ReadInput) => reader.read(remainingMs(), readInput)),
+        compare: op((compareInput: CompareInput) =>
+          reader.compare(remainingMs(), compareInput),
+        ),
         inspectStage: () => admit(() => reader.inspectStage(remainingMs())),
-        readArtifact: (artifactInput: { artifact: ArtifactRef } & Range) =>
-          admit(() => reader.readArtifact(remainingMs(), artifactInput)),
-        mutate: (request: MutationRequest) =>
-          admit(async () => {
-            const missionBound = { scope: bind.scope, view: bind.view };
-            if (request.mutation.kind === 'discard') {
-              return workbench.mutation.discardArtifact(
-                missionBound,
-                request,
-                remainingMs(),
-              );
-            }
-            const reserved: MutationReserveResult = await workbench.mutation.reserveMutation(
-              missionBound,
-              request,
-              remainingMs(),
-            );
-            if (!('disposition' in reserved)) {
-              return reserved;
-            }
-            const dispatch: MutationDispatchResult = await workbench.mutation.dispatchMutation(
-              missionBound,
-              request,
-              remainingMs(),
-            );
-            return workbench.mutation.settleMutation(
-              missionBound,
-              request,
-              dispatch,
-              remainingMs(),
-            );
-          }),
+        readArtifact: op((artifactInput: { artifact: ArtifactRef } & Range) =>
+          reader.readArtifact(remainingMs(), artifactInput),
+        ),
+        mutate: op(async (request: MutationRequest) => {
+          const missionBound = { scope: bind.scope, view: bind.view };
+          if (request.mutation.kind === 'discard') {
+            return workbench.mutation.discardArtifact(missionBound, request, remainingMs());
+          }
+          const reserved: MutationReserveResult = await workbench.mutation.reserveMutation(
+            missionBound,
+            request,
+            remainingMs(),
+          );
+          if (!('disposition' in reserved)) {
+            return reserved;
+          }
+          const dispatch: MutationDispatchResult = await workbench.mutation.dispatchMutation(
+            missionBound,
+            request,
+            remainingMs(),
+          );
+          return workbench.mutation.settleMutation(
+            missionBound,
+            request,
+            dispatch,
+            remainingMs(),
+          );
+        }),
       };
     },
 
-    history(bind: Readonly<{ campaign: OwnedCampaignRef; sceneId: UUID; view: KnowledgeView }>) {
+    history(
+      rawBind: Readonly<{ campaign: OwnedCampaignRef; sceneId: UUID; view: KnowledgeView }>,
+    ) {
+      const bind = capture(rawBind);
       const bound: BoundHistoryReadScope = {
         kind: 'history',
         campaign: bind.campaign,
@@ -194,65 +253,96 @@ export function createLibraryService(input: CreateLibraryServiceInput) {
     },
 
     publication: {
-      ...publicationPort,
-      readAdoption: (input: Readonly<{
-        scope: MissionScope;
-        result: ResultRef;
-        prepared: PreparedRef;
-      }>) =>
-        admit(() =>
+      reserveCapacity: opTx(
+        (tx: Transaction, scope: MissionScope, view: KnowledgeView) =>
+          publicationPort.reserveCapacity(tx, scope, view),
+      ),
+      prepareOpening: op((intentId: UUID) => publicationPort.prepareOpening(intentId)),
+      verifyOpening: opTx(
+        (
+          tx: Transaction,
+          intentId: UUID,
+          prepared: Parameters<typeof publicationPort.verifyOpening>[2],
+        ) => publicationPort.verifyOpening(tx, intentId, prepared),
+      ),
+      prepareAdoption: op((input: Parameters<typeof publicationPort.prepareAdoption>[0]) =>
+        publicationPort.prepareAdoption(input),
+      ),
+      adoptPrepared: opTx(
+        (
+          tx: Transaction,
+          input: Parameters<typeof publicationPort.adoptPrepared>[1],
+          prepared: PreparedRef,
+        ) => publicationPort.adoptPrepared(tx, input, prepared),
+      ),
+      seal: op((input: Parameters<typeof publicationPort.seal>[0]) =>
+        publicationPort.seal(input),
+      ),
+      readAdoption: op(
+        (input: Readonly<{ scope: MissionScope; result: ResultRef; prepared: PreparedRef }>) =>
           readAdoption(
             deps,
             { scope: input.scope, result: input.result },
             input.prepared,
             remainingMs(),
           ),
-        ),
+      ),
     },
 
     reference: {
-      prepareReference: (intentId: UUID) =>
-        admit(() => reference.prepareReference(intentId)),
-      admitReference: (
-        tx: Transaction,
-        intentId: UUID,
-        prepared: Parameters<typeof reference.admitReference>[2],
-      ) => reference.admitReference(tx, intentId, prepared),
-      withdrawRelease: (releaseId: UUID, expectedEpoch: number) =>
-        admit(() => reference.withdrawRelease(releaseId, expectedEpoch)),
-      revokeAttachment: (
-        tx: Transaction,
-        campaign: OwnedCampaignRef,
-        setId: UUID,
-        attachmentId: UUID,
-        expectedEpoch: number,
-      ) => reference.revokeAttachment(tx, campaign, setId, attachmentId, expectedEpoch),
+      prepareReference: op((intentId: UUID) => reference.prepareReference(intentId)),
+      admitReference: opTx(
+        (
+          tx: Transaction,
+          intentId: UUID,
+          prepared: Parameters<typeof reference.admitReference>[2],
+        ) => reference.admitReference(tx, intentId, prepared),
+      ),
+      withdrawRelease: op((releaseId: UUID, expectedEpoch: number) =>
+        reference.withdrawRelease(releaseId, expectedEpoch),
+      ),
+      revokeAttachment: opTx(
+        (
+          tx: Transaction,
+          campaign: OwnedCampaignRef,
+          setId: UUID,
+          attachmentId: UUID,
+          expectedEpoch: number,
+        ) => reference.revokeAttachment(tx, campaign, setId, attachmentId, expectedEpoch),
+      ),
     },
 
     recovery: {
-      recoverMutation: (scope: MissionScope, key: RecoveryKey) =>
-        admit(() => recoverMutation(deps, scope, key, remainingMs())),
-      recoverOpening: (key: RecoveryKey) =>
-        admit(() => recoverOpeningPreparation(deps, key, remainingMs())),
-      recoverReference: (key: RecoveryKey) =>
-        admit(() => reference.recoverReference(key)),
-      recoverPassage: (scope: MissionScope, key: RecoveryKey) =>
-        admit(() => recoverPassage(deps, scope, key, remainingMs())),
-      abandonMutation: (scope: MissionScope, key: RecoveryKey) =>
-        admit(() => abandonMutation(deps, scope, key, remainingMs())),
+      recoverMutation: op((scope: MissionScope, key: RecoveryKey) =>
+        recoverMutation(deps, scope, key, remainingMs()),
+      ),
+      recoverOpening: op((key: RecoveryKey) =>
+        recoverOpeningPreparation(deps, key, remainingMs()),
+      ),
+      recoverReference: op((key: RecoveryKey) => reference.recoverReference(key)),
+      recoverPassage: op((scope: MissionScope, key: RecoveryKey) =>
+        recoverPassage(deps, scope, key, remainingMs()),
+      ),
+      abandonMutation: op((scope: MissionScope, key: RecoveryKey) =>
+        abandonMutation(deps, scope, key, remainingMs()),
+      ),
     },
 
-    async close(): Promise<void> {
-      if (closed) {
-        return;
+    close(): Promise<void> {
+      if (closePromise !== null) {
+        return closePromise;
       }
       closed = true;
-      if (inFlight > 0) {
-        await new Promise<void>((resolve) => {
-          closeDrain = resolve;
-        });
-      }
-      ownedResolver.close();
+      closePromise = (async () => {
+        if (inFlight > 0) {
+          await new Promise<void>((resolve) => {
+            drained = resolve;
+          });
+        }
+        // Owned transport only; the caller-owned database is never closed.
+        ownedResolver.close();
+      })();
+      return closePromise;
     },
   };
 }

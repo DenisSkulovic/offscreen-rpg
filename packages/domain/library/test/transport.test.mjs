@@ -98,7 +98,7 @@ function makeResolver(endpoint, observeOrigin) {
     credentials: CREDS,
   };
   const commitment = commitmentNamespace({
-    scopeId: trusted.scopeId,
+    deploymentId: trusted.deploymentId,
     endpoint: trusted.endpoint,
     region: trusted.region,
     bucket: trusted.bucket,

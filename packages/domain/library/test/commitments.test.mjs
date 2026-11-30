@@ -150,7 +150,7 @@ function assertCommitment(name, result, expectedCanonical, expectedDigest) {
 describe('PROOF §3.1 commitment vectors', () => {
   it('namespace', () => {
     const result = commitmentNamespace({
-      scopeId: '00000000-0000-4000-8000-000000000004',
+      deploymentId: '00000000-0000-4000-8000-000000000004',
       endpoint: 'http://127.0.0.1:19000',
       region: 'us-east-1',
       bucket: 'lib-fixture-01',
@@ -719,13 +719,13 @@ describe('PROOF §3.1 commitment vectors', () => {
 describe('commitment negative vectors', () => {
   it('namespace: one field change alters digest', () => {
     const baseline = commitmentNamespace({
-      scopeId: '00000000-0000-4000-8000-000000000004',
+      deploymentId: '00000000-0000-4000-8000-000000000004',
       endpoint: 'http://127.0.0.1:19000',
       region: 'us-east-1',
       bucket: 'lib-fixture-01',
     });
     const mutated = commitmentNamespace({
-      scopeId: '00000000-0000-4000-8000-000000000004',
+      deploymentId: '00000000-0000-4000-8000-000000000004',
       endpoint: 'http://127.0.0.1:19000',
       region: 'us-east-1',
       bucket: 'lib-fixture-02',

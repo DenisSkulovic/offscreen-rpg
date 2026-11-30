@@ -58,8 +58,8 @@ import {
   parseShelf,
 } from '../contracts/knowledge.js';
 import {
-  createNamespaceResolver,
   type NamespaceDescriptorTuple,
+  type NamespaceResolver,
 } from '../internal/namespace.js';
 import {
   cursorMatchesBrowseRequest,
@@ -120,6 +120,7 @@ export type NavigationDependencies = Readonly<{
   database: Database;
   authority: AuthorityPort;
   namespaces: readonly NamespaceConfig[];
+  resolver: NamespaceResolver;
 }>;
 
 export type BoundMissionReadScope = Readonly<{
@@ -654,7 +655,7 @@ async function loadScopeNamespace(
   }
   const config = matches[0]!;
   const commitment = commitmentNamespace({
-    scopeId: config.scopeId,
+    deploymentId: config.deploymentId,
     endpoint: config.endpoint,
     region: config.region,
     bucket: config.bucket,
@@ -666,6 +667,8 @@ async function loadScopeNamespace(
   if (
     scope === undefined ||
     scope.namespaceDescriptor !== commitment.canonical ||
+    scope.deploymentId !== config.deploymentId ||
+    scope.bucket !== config.bucket ||
     scope.namespaceDigest !== commitment.digest
   ) {
     throw new LibraryError('conflict');
@@ -1515,20 +1518,16 @@ export async function read(
     text: '',
     projectionId: 'markdown.v1',
   };
-  const resolver = createNamespaceResolver(deps.namespaces);
+  const resolver = deps.resolver;
+  const versioning = resolver.resolveNamespace(
+    capture.member.namespaceRef,
+    capture.member.descriptor,
+  );
   try {
-    const versioning = resolver.resolveNamespace(
-      capture.member.namespaceRef,
-      capture.member.descriptor,
-    );
-    try {
-      const result = await versioning.read(capture.member.d01Ref);
-      projected = projectedReadText(result.record.content);
-    } catch (error) {
-      invokeDocumentVersioning(error);
-    }
-  } finally {
-    resolver.close();
+    const result = await versioning.read(capture.member.d01Ref);
+    projected = projectedReadText(result.record.content);
+  } catch (error) {
+    invokeDocumentVersioning(error);
   }
 
   await deps.database.transaction(libraryPolicy('read', remainingMs), async (tx) => {
@@ -1700,26 +1699,22 @@ export async function compare(
   const leftD01 = capture.left.selected;
   const rightD01 = capture.right.selected;
 
-  const resolver = createNamespaceResolver(deps.namespaces);
+  const resolver = deps.resolver;
+  const versioning = resolver.resolveNamespace(
+    leftD01.namespaceRef,
+    leftD01.descriptor,
+  );
   try {
-    const versioning = resolver.resolveNamespace(
-      leftD01.namespaceRef,
-      leftD01.descriptor,
+    const compared = await versioning.compare(
+      leftD01.d01Ref,
+      rightD01.d01Ref,
     );
-    try {
-      const compared = await versioning.compare(
-        leftD01.d01Ref,
-        rightD01.d01Ref,
-      );
-      sameRevision = compared.sameRevision;
-      sameContent = compared.sameContent;
-      leftContent = compared.left;
-      rightContent = compared.right;
-    } catch (error) {
-      invokeDocumentVersioning(error);
-    }
-  } finally {
-    resolver.close();
+    sameRevision = compared.sameRevision;
+    sameContent = compared.sameContent;
+    leftContent = compared.left;
+    rightContent = compared.right;
+  } catch (error) {
+    invokeDocumentVersioning(error);
   }
 
   await deps.database.transaction(libraryPolicy('read', remainingMs), async (tx) => {
@@ -1860,20 +1855,16 @@ export async function readArtifact(
     text: '',
     projectionId: 'markdown.v1',
   };
-  const resolver = createNamespaceResolver(deps.namespaces);
+  const resolver = deps.resolver;
+  const versioning = resolver.resolveNamespace(
+    capture.artifact.namespaceRef,
+    capture.artifact.descriptor,
+  );
   try {
-    const versioning = resolver.resolveNamespace(
-      capture.artifact.namespaceRef,
-      capture.artifact.descriptor,
-    );
-    try {
-      const result = await versioning.read(capture.artifact.d01Ref);
-      projected = projectedReadText(result.record.content);
-    } catch (error) {
-      invokeDocumentVersioning(error);
-    }
-  } finally {
-    resolver.close();
+    const result = await versioning.read(capture.artifact.d01Ref);
+    projected = projectedReadText(result.record.content);
+  } catch (error) {
+    invokeDocumentVersioning(error);
   }
 
   await deps.database.transaction(libraryPolicy('read', remainingMs), async (tx) => {
@@ -2085,20 +2076,16 @@ export async function readPassage(
   );
 
   let passage: Passage = { title: '', paragraphs: [] };
-  const resolver = createNamespaceResolver(deps.namespaces);
+  const resolver = deps.resolver;
+  const versioning = resolver.resolveNamespace(
+    capture.member.namespaceRef,
+    capture.member.descriptor,
+  );
   try {
-    const versioning = resolver.resolveNamespace(
-      capture.member.namespaceRef,
-      capture.member.descriptor,
-    );
-    try {
-      const result = await versioning.read(capture.member.d01Ref);
-      passage = passageFromContent(result.record.content);
-    } catch (error) {
-      invokeDocumentVersioning(error);
-    }
-  } finally {
-    resolver.close();
+    const result = await versioning.read(capture.member.d01Ref);
+    passage = passageFromContent(result.record.content);
+  } catch (error) {
+    invokeDocumentVersioning(error);
   }
 
   await deps.database.transaction(libraryPolicy('read', remainingMs), async (tx) => {

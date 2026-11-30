@@ -79,8 +79,8 @@ import {
   verifyConsultationEvidenceBytes,
 } from '../internal/evidence.js';
 import {
-  createNamespaceResolver,
   type NamespaceDescriptorTuple,
+  type NamespaceResolver,
 } from '../internal/namespace.js';
 import { libraryPolicy } from '../internal/transaction.js';
 import {
@@ -148,6 +148,7 @@ export type WorkbenchDependencies = Readonly<{
   database: Database;
   authority: AuthorityPort;
   namespaces: readonly NamespaceConfig[];
+  resolver: NamespaceResolver;
   executor: ExecutorContext;
 }>;
 
@@ -1458,7 +1459,7 @@ async function resolveConsultationSource(
   }
   const namespaceConfig = matches[0]!;
   const commitment = commitmentNamespace({
-    scopeId: namespaceConfig.scopeId,
+    deploymentId: namespaceConfig.deploymentId,
     endpoint: namespaceConfig.endpoint,
     region: namespaceConfig.region,
     bucket: namespaceConfig.bucket,
@@ -1470,6 +1471,8 @@ async function resolveConsultationSource(
   if (
     scope === undefined ||
     scope.namespaceDescriptor !== commitment.canonical ||
+    scope.deploymentId !== namespaceConfig.deploymentId ||
+    scope.bucket !== namespaceConfig.bucket ||
     scope.namespaceDigest !== commitment.digest
   ) {
     throw new LibraryError('conflict');
@@ -1588,47 +1591,43 @@ async function verifyMutationConsultationsOffLock(
   }
 
   const recordById = new Map(consultations.map((record) => [record.consultationId, record]));
-  const resolver = createNamespaceResolver(deps.namespaces);
-  try {
-    for (const entry of mutationProvenance(mutation)) {
-      if (!isConsultationEvidence(entry)) {
-        continue;
-      }
-      const record = recordById.get(entry.consultationId);
-      if (record === undefined) {
-        throw new LibraryError('not-eligible');
-      }
-      if (!missionScopeEqual(record.scope, scope)) {
-        throw new LibraryError('not-eligible');
-      }
-      const source = consultationSources.get(entry.consultationId);
-      if (source === undefined) {
-        throw new LibraryError('not-eligible');
-      }
-      if (source.namespaceRef.namespaceDigest !== namespaceDigest) {
-        throw new LibraryError('conflict');
-      }
-      assertConsultationSourceRole(mutation, entry, source.role);
-      const versioning = resolver.resolveNamespace(
-        source.namespaceRef,
-        source.descriptor,
-      );
-      try {
-        const readResult = await versioning.read(source.d01Ref);
-        const projected = projectDocumentContent(readResult.record.content);
-        verifyConsultationEvidenceBytes(entry, record, projected);
-      } catch (error) {
-        if (error instanceof DocumentVersioningError) {
-          throw new LibraryError('unavailable');
-        }
-        if (error instanceof LibraryError) {
-          throw error;
-        }
+  const resolver = deps.resolver;
+  for (const entry of mutationProvenance(mutation)) {
+    if (!isConsultationEvidence(entry)) {
+      continue;
+    }
+    const record = recordById.get(entry.consultationId);
+    if (record === undefined) {
+      throw new LibraryError('not-eligible');
+    }
+    if (!missionScopeEqual(record.scope, scope)) {
+      throw new LibraryError('not-eligible');
+    }
+    const source = consultationSources.get(entry.consultationId);
+    if (source === undefined) {
+      throw new LibraryError('not-eligible');
+    }
+    if (source.namespaceRef.namespaceDigest !== namespaceDigest) {
+      throw new LibraryError('conflict');
+    }
+    assertConsultationSourceRole(mutation, entry, source.role);
+    const versioning = resolver.resolveNamespace(
+      source.namespaceRef,
+      source.descriptor,
+    );
+    try {
+      const readResult = await versioning.read(source.d01Ref);
+      const projected = projectDocumentContent(readResult.record.content);
+      verifyConsultationEvidenceBytes(entry, record, projected);
+    } catch (error) {
+      if (error instanceof DocumentVersioningError) {
         throw new LibraryError('unavailable');
       }
+      if (error instanceof LibraryError) {
+        throw error;
+      }
+      throw new LibraryError('unavailable');
     }
-  } finally {
-    resolver.close();
   }
 }
 
@@ -1802,7 +1801,7 @@ async function loadMutationNamespace(
     }
     const namespaceConfig = matches[0]!;
     const commitment = commitmentNamespace({
-      scopeId: namespaceConfig.scopeId,
+      deploymentId: namespaceConfig.deploymentId,
       endpoint: namespaceConfig.endpoint,
       region: namespaceConfig.region,
       bucket: namespaceConfig.bucket,
@@ -1817,6 +1816,8 @@ async function loadMutationNamespace(
     if (
       scope === undefined ||
       scope.namespaceDescriptor !== commitment.canonical ||
+      scope.deploymentId !== namespaceConfig.deploymentId ||
+      scope.bucket !== namespaceConfig.bucket ||
       scope.namespaceDigest !== namespaceDigest
     ) {
       throw new LibraryError('conflict');
@@ -2114,24 +2115,20 @@ export async function dispatchMutation(
     remainingMs,
   );
 
-  const resolver = createNamespaceResolver(deps.namespaces);
+  const resolver = deps.resolver;
   let confirmedRevision: ConfirmedRevisionRef;
-  try {
-    const versioning = resolver.resolveNamespace(
-      namespace.namespaceRef,
-      namespace.descriptor,
-    );
-    confirmedRevision = await invokeMutationDocumentOrigin(
-      deps,
-      confirmed,
-      pending.mutationRow,
-      parsedRequest,
-      versioning,
-      remainingMs,
-    );
-  } finally {
-    resolver.close();
-  }
+  const versioning = resolver.resolveNamespace(
+    namespace.namespaceRef,
+    namespace.descriptor,
+  );
+  confirmedRevision = await invokeMutationDocumentOrigin(
+    deps,
+    confirmed,
+    pending.mutationRow,
+    parsedRequest,
+    versioning,
+    remainingMs,
+  );
 
   return {
     invocationId: parsedRequest.invocationId,
@@ -3127,33 +3124,29 @@ export async function recoverMutation(
       recovered.mutationRow.namespaceDigest as Sha256,
       remainingMs,
     );
-    const resolver = createNamespaceResolver(deps.namespaces);
-    try {
-      const versioning = resolver.resolveNamespace(
-        namespace.namespaceRef,
-        namespace.descriptor,
-      );
-      const confirmed: ConfirmedMutationPermit = {
-        stageId: recovered.stageId,
-        slot: recovered.slot,
-        permitId: recovered.permitId,
-        attemptNumber: recovered.attemptNumber,
-        replayedPermit: false,
-        requestDigest: parsedKey.expectedRequestDigest,
-      };
-      confirmedRevision = await invokeMutationDocumentOrigin(
-        deps,
-        confirmed,
-        recovered.mutationRow,
-        recovered.request,
-        versioning,
-        remainingMs,
-      );
-      permitId = recovered.permitId;
-      attemptNumber = recovered.attemptNumber;
-    } finally {
-      resolver.close();
-    }
+    const resolver = deps.resolver;
+    const versioning = resolver.resolveNamespace(
+      namespace.namespaceRef,
+      namespace.descriptor,
+    );
+    const confirmed: ConfirmedMutationPermit = {
+      stageId: recovered.stageId,
+      slot: recovered.slot,
+      permitId: recovered.permitId,
+      attemptNumber: recovered.attemptNumber,
+      replayedPermit: false,
+      requestDigest: parsedKey.expectedRequestDigest,
+    };
+    confirmedRevision = await invokeMutationDocumentOrigin(
+      deps,
+      confirmed,
+      recovered.mutationRow,
+      recovered.request,
+      versioning,
+      remainingMs,
+    );
+    permitId = recovered.permitId;
+    attemptNumber = recovered.attemptNumber;
   }
 
   return settleMutation(
@@ -3364,7 +3357,7 @@ async function loadScopeNamespaceForStage(
   }
   const namespaceConfig = matches[0]!;
   const commitment = commitmentNamespace({
-    scopeId: namespaceConfig.scopeId,
+    deploymentId: namespaceConfig.deploymentId,
     endpoint: namespaceConfig.endpoint,
     region: namespaceConfig.region,
     bucket: namespaceConfig.bucket,
@@ -3376,6 +3369,8 @@ async function loadScopeNamespaceForStage(
   if (
     scope === undefined ||
     scope.namespaceDescriptor !== commitment.canonical ||
+    scope.deploymentId !== namespaceConfig.deploymentId ||
+    scope.bucket !== namespaceConfig.bucket ||
     scope.namespaceDigest !== commitment.digest
   ) {
     throw new LibraryError('conflict');
@@ -3629,79 +3624,35 @@ async function verifySealConsultationsOffLock(
   namespaceDigest: Sha256,
 ): Promise<void> {
   const recordById = new Map(consultations.map((record) => [record.consultationId, record]));
-  const resolver = createNamespaceResolver(deps.namespaces);
-  try {
-    for (const list of evidenceLists) {
-      for (const entry of list) {
-        if (!isConsultationEvidence(entry)) {
-          continue;
-        }
-        const record = recordById.get(entry.consultationId);
-        if (record === undefined) {
-          throw new LibraryError('not-eligible');
-        }
-        if (!missionScopeEqual(record.scope, scope)) {
-          throw new LibraryError('not-eligible');
-        }
-        const source = consultationSources.get(entry.consultationId);
-        if (source === undefined) {
-          throw new LibraryError('not-eligible');
-        }
-        if (source.namespaceRef.namespaceDigest !== namespaceDigest) {
-          throw new LibraryError('conflict');
-        }
-        assertSealConsultationSourceRole(entry, source.role);
-        const versioning = resolver.resolveNamespace(
-          source.namespaceRef,
-          source.descriptor,
-        );
-        try {
-          const readResult = await versioning.read(source.d01Ref);
-          const projected = projectDocumentContent(readResult.record.content);
-          verifyConsultationEvidenceBytes(entry, record, projected);
-        } catch (error) {
-          if (error instanceof DocumentVersioningError) {
-            throw new LibraryError('unavailable');
-          }
-          if (error instanceof LibraryError) {
-            throw error;
-          }
-          throw new LibraryError('unavailable');
-        }
+  const resolver = deps.resolver;
+  for (const list of evidenceLists) {
+    for (const entry of list) {
+      if (!isConsultationEvidence(entry)) {
+        continue;
       }
-    }
-  } finally {
-    resolver.close();
-  }
-}
-
-async function verifySealArtifactsOffLock(
-  deps: WorkbenchDependencies,
-  artifacts: readonly SealArtifactCapture[],
-  namespaceDigest: Sha256,
-): Promise<void> {
-  const resolver = createNamespaceResolver(deps.namespaces);
-  try {
-    for (const artifact of artifacts) {
-      if (artifact.namespaceRef.namespaceDigest !== namespaceDigest) {
+      const record = recordById.get(entry.consultationId);
+      if (record === undefined) {
+        throw new LibraryError('not-eligible');
+      }
+      if (!missionScopeEqual(record.scope, scope)) {
+        throw new LibraryError('not-eligible');
+      }
+      const source = consultationSources.get(entry.consultationId);
+      if (source === undefined) {
+        throw new LibraryError('not-eligible');
+      }
+      if (source.namespaceRef.namespaceDigest !== namespaceDigest) {
         throw new LibraryError('conflict');
       }
+      assertSealConsultationSourceRole(entry, source.role);
       const versioning = resolver.resolveNamespace(
-        artifact.namespaceRef,
-        artifact.descriptor,
+        source.namespaceRef,
+        source.descriptor,
       );
       try {
-        const readResult = await versioning.read(artifact.d01Ref);
-        const record = readResult.record;
-        const expected = artifact.d01Ref;
-        if (
-          record.documentId !== expected.documentId ||
-          record.generation !== expected.generation
-        ) {
-          throw new LibraryError('not-eligible');
-        }
-        projectDocumentContent(record.content);
-        void readResult.bytes;
+        const readResult = await versioning.read(source.d01Ref);
+        const projected = projectDocumentContent(readResult.record.content);
+        verifyConsultationEvidenceBytes(entry, record, projected);
       } catch (error) {
         if (error instanceof DocumentVersioningError) {
           throw new LibraryError('unavailable');
@@ -3712,8 +3663,44 @@ async function verifySealArtifactsOffLock(
         throw new LibraryError('unavailable');
       }
     }
-  } finally {
-    resolver.close();
+  }
+}
+
+async function verifySealArtifactsOffLock(
+  deps: WorkbenchDependencies,
+  artifacts: readonly SealArtifactCapture[],
+  namespaceDigest: Sha256,
+): Promise<void> {
+  const resolver = deps.resolver;
+  for (const artifact of artifacts) {
+    if (artifact.namespaceRef.namespaceDigest !== namespaceDigest) {
+      throw new LibraryError('conflict');
+    }
+    const versioning = resolver.resolveNamespace(
+      artifact.namespaceRef,
+      artifact.descriptor,
+    );
+    try {
+      const readResult = await versioning.read(artifact.d01Ref);
+      const record = readResult.record;
+      const expected = artifact.d01Ref;
+      if (
+        record.documentId !== expected.documentId ||
+        record.generation !== expected.generation
+      ) {
+        throw new LibraryError('not-eligible');
+      }
+      projectDocumentContent(record.content);
+      void readResult.bytes;
+    } catch (error) {
+      if (error instanceof DocumentVersioningError) {
+        throw new LibraryError('unavailable');
+      }
+      if (error instanceof LibraryError) {
+        throw error;
+      }
+      throw new LibraryError('unavailable');
+    }
   }
 }
 
