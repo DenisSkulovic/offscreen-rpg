@@ -8,12 +8,19 @@ The remaining stubs are the flexible horizon in the [active Undertaking](../../u
 
 | Dossier | Investigation entry trigger |
 | --- | --- |
-| [FPC-D02 Library and Workbench](library-and-workbench/README.md) | Owner selects as revision interface emerges; coordinate D04 root contract |
-| [FPC-D05 Storyteller Mission](storyteller-mission/README.md) | Owner selects when Library/campaign interfaces emerge |
 | [FPC-D06 Durable Story Execution](durable-story-execution/README.md) | Owner selects when domain/mission contracts emerge; native proof separately gated |
 | [FPC-D07 Playable Campaign Integration](playable-campaign-integration/README.md) | Owner selects as D08/D09 edge and campaign contracts settle; joint native/funded proof gated |
 | [FPC-D08 Authenticated API and Web Integration](authenticated-api-web-integration/README.md) | API E2 candidate; owner selects from ratified E1 hosts; integration proof waits for applicable host gates |
 | [FPC-D09 API Operation Admission and Delivery](api-operation-admission-delivery/README.md) | API E3 candidate; owner selects as D08 and D04/D06 contracts emerge; D03 for funded path |
+
+## Document storage successor evolutions
+
+| Dossier | Reactivation trigger |
+| --- | --- |
+| [FPC-D01 E2 Physical Storage Lifecycle](document-storage-lifecycle/README.md) | Real retained-user data / erasure policy or expected loose-object pressure; before external production scale; coordinate D02 and player data lifecycle. |
+| [FPC-D01 E3 Storage at Scale](document-storage-scale/README.md) | Representative workload, cost or capacity evidence; before large external scale. Co-design with E2 when its physical layout matters. |
+
+Neither is necessary for offline first-playable E1 construction. Neither is selected or commissioned; their current horizons are not capacity certifications.
 
 ## Other deferred investigations
 

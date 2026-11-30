@@ -1,5 +1,7 @@
 # Infrastructure ownership and navigation
 
+**Operate by environment and permission, not by historical folder name.** [Ordinary platform use](../docs/runbooks/local-development-platform.md), [owned development slots](../docs/runbooks/dev-worktree-stacks.md), [bootstrap](../docs/runbooks/fresh-clone-bootstrap.md) and the [capability catalog](verification/CAPABILITIES.md) are the current operating routes. Development and release contexts are distinct local purposes. Native qualification and exceptional recovery remain separate authorized procedures. For actual bounded native and source-only results use [STATUS](../STATUS.md); the staged INF records below remain historical layout rationale, not a fresh install or release verdict.
+
 **Workstation observability:** [measurement contract](../docs/technical/platform/workstation-observability.md) · [operator runbook](../docs/runbooks/workstation-observability.md). Separate from release OTel debug collector; INF44–47 planned implementation, not installed.
 
 **Developer platform:** [selected direction](../docs/technical/platform/local-developer-platform.md), [operator quick reference](../docs/runbooks/local-development-platform.md), [permanent capability acceptance catalog](verification/CAPABILITIES.md). INF01–INF28 and INF30–INF36 source Done; live integrated proof outstanding. The historical sections below describe staged implementation, not all current paths.

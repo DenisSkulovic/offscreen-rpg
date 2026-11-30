@@ -1,5 +1,7 @@
 # 11. Visitor, GitHub sign-in and a private page
 
+**Dated legacy source journey.** The source labels and paths below refer to the inspected baseline, not the selected API/Next E1 or a demonstrated First Playable campaign. For current standing start at the [human tour](00-human-tour.md) and [STATUS](../../STATUS.md).
+
 **Question:** Someone types our URL into a browser. What actually happens? **Baseline:** source inspected at `e2c0e751` on 2026-11-23; CURRENT SOURCE, **not** a live OAuth/browser acceptance. [Canonical identity contract](../technical/platform/identities-and-access.md). [Back to the human map](00-human-tour.md).
 
 ## A visitor needs almost nothing

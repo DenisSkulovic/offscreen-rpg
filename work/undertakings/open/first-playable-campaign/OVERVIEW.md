@@ -1,6 +1,6 @@
 # First Playable Campaign | the big picture
 
-**Checked:** 2026-11-29 · **Outcome target:** `main` · **Evidence baseline:** [`0d3752621e9b5c144d44ec675c7406ce003e3827`](https://github.com/DenisSkulovic/offscreen-rpg/commit/0d3752621e9b5c144d44ec675c7406ce003e3827) · **Evidence limit:** current repository registers and accepted source/native receipts, no new runtime test; parallel branch progress not assumed. [Programme scope, roadmap and proof](UNDERTAKING.md) · [demonstrated status](../../../../STATUS.md).
+**Checked:** 2026-11-30 · **Outcome target:** `main` · **Evidence baseline:** [`0d3752621e9b5c144d44ec675c7406ce003e3827`](https://github.com/DenisSkulovic/offscreen-rpg/commit/0d3752621e9b5c144d44ec675c7406ce003e3827) · **Evidence limit:** current repository registers and accepted source/native receipts, no new runtime test; parallel branch progress not assumed; D01 accepted source `c9216b2cd91ca466f033334b61a69f89b960ec99` and [qualification evidence](../../../../evidence/runs/2026-11-30-document-versioning-e1.md). [Programme scope, roadmap and proof](UNDERTAKING.md) · [demonstrated status](../../../../STATUS.md).
 
 ## Why are we doing this?
 
@@ -8,26 +8,26 @@ We want to sit down, start a story, choose what happens and watch a fictional wo
 
 ## Rough progress
 
-These are **judgment estimates of completed versus remaining engineering effort and integration risk**, including inherited accepted foundations. Not measured coverage, not packet counts, not a schedule. Uncertainty at least ±20 percentage points until the new domain contracts and native adoption are investigated. Rechecked after final API readiness and explicit successor mapping: keep the kickoff estimates at this coarse resolution. Planning risk is reduced, but neither host integration nor gameplay has been demonstrated; the additional candidate Designs name work already necessary for the existing finish line.
+These are **judgment estimates of completed versus remaining engineering effort and integration risk**, including inherited accepted foundations. Not measured coverage, not packet counts, not a schedule. Uncertainty at least ±20 percentage points until the new domain contracts and native adoption are investigated. Rechecked after D01 E1 owner acceptance: versioned knowledge is provisionally raised from 15% to 35%; other tracks retain their previous coarse estimates, with no credit for unverified parallel progress. Planning risk is reduced, but neither host integration nor gameplay has been demonstrated; the additional candidate Designs name work already necessary for the existing finish line.
 
 | Major track | Complete | Remaining | Why / illustrative progress |
 | --- | ---: | ---: | --- |
 | Platform & durable runtime | ~70% | ~30% | `■■■■■■■■■■■■■■□□□□□□` substantial local infrastructure and native Temporal host; DER planning READY, Worker recovery and exact consumer proof outstanding |
 | API, identity & web host | ~35% | ~65% | `■■■■■■■□□□□□□□□□□□□□` both E1 hosts ratified and independently construction-ready; authenticated integration and durable product API delivery (D08/D09) still missing |
-| Versioned knowledge & Workbench | ~15% | ~85% | `■■■□□□□□□□□□□□□□□□□□` document-versioning Design selected; Library/Workbench and actual revision realization outstanding |
-| Storyteller & guarded inference | ~20% | ~80% | `■■■■□□□□□□□□□□□□□□□□` inference Design selected; real guarded domain mission not established |
+| Versioned knowledge & Workbench | ~35% | ~65% | `■■■■■■■□□□□□□□□□□□□□` D01 E1 implemented and native component qualified; D02 Library/Workbench and joint application integration still outstanding |
+| Storyteller & guarded inference | ~20% | ~80% | `■■■■□□□□□□□□□□□□□□□□` D03 architecture ratified, construction planning pending; real guarded domain mission not established |
 | Campaign authority & joint play | ~10% | ~90% | `■■□□□□□□□□□□□□□□□□□□` campaign authority Design selected; narrative-only successor and end-to-end result not demonstrated |
-| **Overall** | **~30%** | **~70%** | `■■■■■■□□□□□□□□□□□□□□` provisional effort/risk weighting, not gameplay completeness |
+| **Overall** | **~35%** | **~65%** | `■■■■■■■□□□□□□□□□□□□□` provisional effort/risk weighting, not gameplay completeness |
 
-Rough weights: platform/runtime 20%, edge 15%, knowledge 20%, Storyteller/inference 20%, campaign/integration 25%. Weighted estimate ~29%, rounded to 30%; use the numeric values, bars use twenty cells (5 percentage points per cell). The game itself is not 30% proven playable. No previous estimate applies to this new outcome; old Workshop percentage was for a different programme. Reestimate after material evidence, even if the number falls.
+Rough weights: platform/runtime 20%, edge 15%, knowledge 20%, Storyteller/inference 20%, campaign/integration 25%. Weighted estimate ~33%, rounded to 35%; use the numeric values, bars use twenty cells (5 percentage points per cell). The game itself is not 35% proven playable. No previous estimate applies to this new outcome; old Workshop percentage was for a different programme. Reestimate after material evidence, even if the number falls.
 
 ## Where we are
 
 | State | Human-readable outcome |
 | --- | --- |
-| Established, bounded | Local distributed infrastructure, observability, Temporal host and initial generic agent foundation |
-| In flight | Reliable developer activation/Worker qualification, database remaining gates, API/Next E1 hosts READY for separately commissioned construction; document, inference and campaign authority investigations selected; E4 and harness accepted |
-| Missing | Authenticated Next-to-Nest integration, real durable application operations, versioned agent knowledge, guarded model execution, new campaign authority, Storyteller mission and actual integrated player path |
+| Established, bounded | Local distributed infrastructure, observability, Temporal host, initial generic agent foundation and qualified D01 revision engine |
+| In flight | Reliable developer activation/Worker qualification, database remaining gates, API/Next E1 hosts READY for separately commissioned construction; Library/Workbench, inference and campaign authority investigations selected; E4 and harness accepted |
+| Missing | Authenticated Next-to-Nest integration, real durable application operations, domain-governed Library/Workbench, guarded model execution, new campaign authority, Storyteller mission and actual integrated player path |
 | Finish line | A real authenticated campaign advances through at least five model-authored scenes (aim for ten), retaining choices and facts after reload |
 
 ```mermaid
@@ -48,7 +48,9 @@ flowchart LR
 
 ## Next cycles
 
-Continue the selected document versioning, inference and campaign authority investigations. In parallel finish existing foundation commitments. Design Library/Workbench and Storyteller as domain contracts emerge. Select D08 authenticated API/web integration when the owner chooses; D09 durable operation delivery co-designs with domain/durable execution, and D07 connects the compatible player UI. The [candidate Design map](UNDERTAKING.md#candidate-design-horizon) owns the flexible sequence and launch links. Carry all required outcomes across intermediate Design closures, but combine settled obligations where appropriate instead of manufacturing reviews.
+FPC-D05 Storyteller Mission is owner-selected for E1 investigation; direction and shared D02/D04 interfaces remain unratified. Discovery may overlap; freeze shared interfaces before affected construction.
+
+D01 E1 is owner-accepted and component-qualified; [qualification evidence](../../../../evidence/runs/2026-11-30-document-versioning-e1.md). D02 may consume the exact revision interface, with its own authority and integration proof still outstanding. Complete D03 construction planning and readiness on the ratified inference contract; continue selected campaign authority investigation; in parallel finish existing foundation commitments. Continue selected D02 Library/Workbench on the ratified revision interface and Storyteller as domain contracts emerge. Select D08 authenticated API/web integration when the owner chooses; D09 durable operation delivery co-designs with domain/durable execution, and D07 connects the compatible player UI. The [candidate Design map](UNDERTAKING.md#candidate-design-horizon) owns the flexible sequence and launch links, including explicit deferred D01 E2 storage lifecycle and E3 scaling gates before external adoption. Carry all required outcomes across intermediate Design closures, but combine settled obligations where appropriate instead of manufacturing reviews. The D01 track estimate reflects real component realization, not demonstrated gameplay.
 
 | Milestone | At kickoff |
 | --- | --- |

@@ -18,7 +18,9 @@ Active investigations belong in `open/`; deferred worthwhile investigations belo
 
 ## Wiki refoundation checkpoint
 
-E1–E4 are accepted. [E4 Technical knowledge](archive/technical-knowledge-refoundation/README.md) closed at `14461bef299bcfb4f374754a9a24a8a9f63372a0`. [E5 Whole-wiki integration](open/whole-wiki-integration/README.md) is selected for Design investigation 2026-11-29; proposed editorial target, not ratified or commissioned.
+E1–E5 are accepted and closed. [E4 Technical knowledge](archive/technical-knowledge-refoundation/README.md) closed at `14461bef299bcfb4f374754a9a24a8a9f63372a0`; [E5 Whole-wiki integration](archive/whole-wiki-integration/README.md) closed at `24c180ca5b9dd807727090b1068c55854305a83c` with [retired register](archive/whole-wiki-integration/implementation-record/README.md). The renewed documentation is the sole current knowledge system.
+
+**D01 E1 closed:** [Document Versioning Foundation](archive/document-versioning-foundation/README.md); Owner-accepted 2026-11-30; all seven DV-A1–A7 gates PASS at `c9216b2cd91ca466f033334b61a69f89b960ec99`; cleanup PASS. No app adoption, legacy migration or production scale/HA claim. [qualification evidence](../../evidence/runs/2026-11-30-document-versioning-e1.md).
 
 ## Open dossier inventory (pre-triage)
 
@@ -26,9 +28,10 @@ Existing classifications below are historical starting points, not fresh disposi
 
 | Item | Status |
 | --- | --- |
+| [FPC-D05 Storyteller Mission](open/storyteller-mission/README.md) | OPEN, owner-selected 2026-11-30; E1 direction discussion and cross-Design interface investigation next. No ratification, implementation or live operations. |
+| [FPC-D02 Library and Workbench](open/library-and-workbench/README.md) | OPEN, owner-selected E1 2026-11-30; high-level direction discussion, then source investigation and D01/D04/D05 boundary reconciliation. Not ratified, no implementation or live permission. |
 | [FPC-D04 Campaign and Scene Authority](open/campaign-scene-authority/README.md) | OPEN, owner-selected E1; proposed target, EVIDENCE-GATED on D02/D05 interfaces and integration mapping. No ratification, implementation or live operations. |
-| [Inference Foundation](open/inference-foundation/README.md) | OPEN, FPC-D03 E1 owner-selected 2026-11-29; evolutionary investigation, next SDK/financial/route evidence closure and self-defense. Not ratified, no implementation or live permission. |
-| [Document Versioning Foundation FPC-D01](open/document-versioning-foundation/README.md) | OPEN, E1 selected 2026-11-29; proposed architecture and designer self-defense, independent committee next after persistence, owner ratification pending. No implementation or live permission. |
+| [Inference Foundation](open/inference-foundation/README.md) | OPEN; FPC-D03 E1 owner-ratified 2026-11-30 at `54718c9bf7fd12dec1b4ce768d927915d4f03d19`; [DEFENDED pass 02](open/inference-foundation/committee/pass-02.md) persisted, canonical target selected; [planning checkpoint](../changes/open/inference-foundation/README.md), packets and independent readiness pending. No implementation or live permission. |
 | [Next.js Foundation](open/nextjs-foundation/README.md) | OPEN, E1 owner-ratified 2026-11-29; [DEFENDED pass 02](open/nextjs-foundation/committee/pass-02.md) at `20e2d731ad6f34e885cb6983af3d047a672db576`; [proposed Change batch](../changes/open/nextjs-foundation/README.md), next independent readiness after named planner gates. No commission or live operations. |
 | [API Foundation](open/api-foundation/README.md) | OPEN for execution/acceptance; E1 owner-ratified 2026-11-29 at `52fafa61558bc6b85077da0c174498f07ce59ace`, [DEFENDED pass 02](open/api-foundation/committee/pass-02.md); canonical promotion and [API-E1-01–18 READY](../changes/open/api-foundation/README.md), independent pass 03 at `91c269948179acb7f0932783bd9ca1c4741ff10b`. Next explicit implementation commission; native proof NOT RUN. No commission or live operations. |
 | [Database foundation](open/database-foundation/README.md) | E1 open. Runtime/lifecycle DBF-E1-01–04 source archived; joint offline and bounded PostgreSQL component PASS at `746115b614e017df76490c5bfe47fbf5a4c0e118`. G1 recovery technical PASS at `ca70eeb6fc3062efbea6f7a55b84cb26ed020d94`; 100-connection baseline source PASS at `8595b3317af25d280cb50378418415d715bd0406`. Staged scope integrated into main; G2 credential authority, occupied maintenance and wider VER04 proof remain open. |

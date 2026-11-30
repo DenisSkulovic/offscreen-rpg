@@ -27,7 +27,7 @@ Never use Grok 4.7, Grok High or XHigh, Fast, Inherit, unlisted models, silent s
 
 ## How this client dispatches
 
-Follow the shared [dispatcher contract](../.agents/references/bounded-parent-orchestration.md#0a-budget-first-composer-dispatcher-contract-2026-11-21) and the portable [task card](../.agents/references/task-execution-standard.md#tasksmd-format). Cursor adds only the model choice:
+Follow the shared [dispatcher contract](../.agents/references/bounded-parent-orchestration.md#0a-budget-first-implementation-dispatcher-contract-2026-11-21) and the portable [task card](../.agents/references/task-execution-standard.md#tasksmd-format). Cursor adds only the model choice:
 
 - The coordinator is Composer 2.5 Standard, Fast off.
 - The first substantive PATCH goes to the Composer implementer. A truly trivial, locally obvious edit may stay with the coordinator. Do not chain substantive direct implementations.
