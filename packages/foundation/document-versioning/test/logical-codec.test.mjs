@@ -44,8 +44,8 @@ const manualGenesis = (contentJson) =>
 const manualJsonContent = (dataJson) => `{"data":${dataJson},"kind":"json","schemaId":"${SCHEMA}"}`;
 
 // ---------------------------------------------------------------- export surface
-test('root export is only the error class (types are erased)', () => {
-  assert.deepEqual(Object.keys(root), ['DocumentVersioningError']);
+test('root export is the error class and the 03 service class (types are erased)', () => {
+  assert.deepEqual(Object.keys(root).sort(), ['DocumentVersioning', 'DocumentVersioningError']);
   assert.equal(root.DocumentVersioningError, DocumentVersioningError);
   const e = new DocumentVersioningError('corrupt');
   assert.ok(e instanceof Error);

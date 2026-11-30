@@ -45,8 +45,8 @@ test('deltaWins threshold', () => {
   assert.equal(deltaWins(66, 100), false);
 });
 
-test('root export exposes only DocumentVersioningError', () => {
-  assert.deepEqual(Object.keys(root), ['DocumentVersioningError']);
+test('root export exposes only DocumentVersioningError and DocumentVersioning', () => {
+  assert.deepEqual(Object.keys(root).sort(), ['DocumentVersioning', 'DocumentVersioningError']);
 });
 
 test('H02 wrong-byte equal-length patch refuses corrupt through shared selector', async () => {
