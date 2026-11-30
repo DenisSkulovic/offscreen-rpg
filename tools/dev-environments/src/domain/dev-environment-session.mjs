@@ -24,6 +24,10 @@ import {
   validateApiFoundationWorkerBinding,
 } from './dev-api-foundation.mjs';
 import {
+  readD08SelectionFile,
+  validateD08SessionFixture,
+} from './d08-fixture.mjs';
+import {
   allocateIndependentEnvironment,
   getDefaultEnvironment,
   getEnvironment,
@@ -55,7 +59,11 @@ export const AGENT_COMMANDS = Object.freeze([
 ]);
 
 /** Explicit API-foundation operator verbs (API-E1-16 T03); no flags, Pod or URL selection. */
-export const API_COMMANDS = Object.freeze(['api-submit', 'api-reconcile', 'api-get']);
+export const API_COMMANDS = Object.freeze([
+  'api-submit',
+  'api-reconcile',
+  'api-get',
+]);
 const isOperatorCommand = (value) =>
   AGENT_COMMANDS.includes(value) || API_COMMANDS.includes(value);
 
@@ -177,6 +185,8 @@ export function parseDevCliArgs(argv) {
   let apiOptIn = false;
   /** @type {string | null} */
   let apiReplicas = null;
+  /** @type {string | null} */
+  let d08FixtureFile = null;
   /** @type {string[]} */
   const positionals = [];
   for (let index = 0; index < args.length; index += 1) {
@@ -189,6 +199,23 @@ export function parseDevCliArgs(argv) {
           '--agent-worker was provided more than once.',
         );
       optIn = true;
+      continue;
+    }
+    if (arg === '--d08-fixture-file') {
+      const value = args[index + 1];
+      if (!value || !isAbsolute(value)) {
+        throw refusal(
+          'invalid-arguments',
+          '--d08-fixture-file requires an absolute path.',
+        );
+      }
+      if (d08FixtureFile !== null)
+        throw refusal(
+          'conflicting-arguments',
+          '--d08-fixture-file was provided more than once.',
+        );
+      d08FixtureFile = value;
+      index += 1;
       continue;
     }
     if (arg === '--api-foundation') {
@@ -287,6 +314,32 @@ export function parseDevCliArgs(argv) {
   if (command === 'attach' && !instance) {
     throw refusal('invalid-arguments', 'dev:attach requires --instance.');
   }
+  if (d08FixtureFile !== null) {
+    if (command !== 'up' || sawCommand) {
+      throw refusal(
+        'invalid-arguments',
+        '--d08-fixture-file is accepted only for up.',
+      );
+    }
+    if (!instance) {
+      throw refusal(
+        'invalid-arguments',
+        '--d08-fixture-file requires --instance.',
+      );
+    }
+    if (
+      optIn ||
+      apiOptIn ||
+      replicas !== null ||
+      memory !== null ||
+      apiReplicas !== null
+    ) {
+      throw refusal(
+        'conflicting-arguments',
+        '--d08-fixture-file does not accept optional Worker or API flags.',
+      );
+    }
+  }
   const agentWorker = buildAgentWorkerSelection(
     { optIn, replicas, memory },
     command,
@@ -299,6 +352,7 @@ export function parseDevCliArgs(argv) {
   const parsed = /** @type {Record<string, unknown>} */ ({ command, instance });
   if (agentWorker) parsed.agentWorker = agentWorker;
   if (apiFoundation) parsed.apiFoundation = apiFoundation;
+  if (d08FixtureFile !== null) parsed.d08FixtureFile = d08FixtureFile;
   if (AGENT_COMMANDS.includes(command)) {
     if (!instance) {
       throw refusal('invalid-arguments', `${command} requires --instance.`);
@@ -348,7 +402,7 @@ export function parseDevCliArgs(argv) {
       runUuid: positionals[1] ?? null,
     });
   }
-  return /** @type {{ command: string, instance: string | null, agentWorker?: ReturnType<typeof buildAgentWorkerSelection>, apiFoundation?: ReturnType<typeof buildApiFoundationSelection>, agentArgs?: { uuid: string, runUuid: string | null }, apiArgs?: { uuid: string, runUuid: string | null } }} */ (
+  return /** @type {{ command: string, instance: string | null, agentWorker?: ReturnType<typeof buildAgentWorkerSelection>, apiFoundation?: ReturnType<typeof buildApiFoundationSelection>, d08FixtureFile?: string, agentArgs?: { uuid: string, runUuid: string | null }, apiArgs?: { uuid: string, runUuid: string | null } }} */ (
     parsed
   );
 }
@@ -392,6 +446,7 @@ function defaultFromEitherRegistry(registryRoot, checkout) {
  *   instance: string | null,
  *   agentWorker?: { enabled: true, replicas: 1 | 2, memoryProfile: 'lean' | 'fallback' } | null,
  *   apiFoundation?: { enabled: true, replicas: 1 | 3 } | null,
+ *   d08FixtureFile?: string | null,
  *   worktree: string,
  *   registryRoot: string,
  *   allocate?: typeof allocateIndependentEnvironment,
@@ -399,6 +454,7 @@ function defaultFromEitherRegistry(registryRoot, checkout) {
  * }} input
  */
 export function resolveDevEnvironmentSelection(input) {
+  if (input.d08FixtureFile) return resolveD08Selection(input);
   const selected = resolveBaseSelection(input);
   const agentWorker = input.agentWorker ?? null;
   const apiFoundation = input.apiFoundation ?? null;
@@ -438,6 +494,51 @@ export function resolveDevEnvironmentSelection(input) {
     return { ...selected, agentWorker, apiFoundation };
   }
   return { ...selected, agentWorker };
+}
+
+/**
+ * Validates the D08 route before resolveBaseSelection (which can allocate);
+ * no mutation here. Parked/process/lease proof remains lifecycle's.
+ *
+ * @param {Parameters<typeof resolveDevEnvironmentSelection>[0]} input
+ */
+function resolveD08Selection(input) {
+  if (
+    input.command !== 'up' ||
+    !input.instance ||
+    input.agentWorker ||
+    input.apiFoundation
+  ) {
+    throw refusal(
+      'd08-fixture-command',
+      '--d08-fixture-file is accepted only for up of an explicit attached slot without optional roles.',
+    );
+  }
+  if (readRegistryJson(input.registryRoot)?.version !== 2) {
+    throw refusal(
+      'd08-fixture-registry-version',
+      '--d08-fixture-file requires registry v2.',
+    );
+  }
+  const selected = resolveBaseSelection({ ...input, d08FixtureFile: null });
+  if (
+    selected.action !== 'up' ||
+    selected.allocatedNew ||
+    selected.allocatedDefault ||
+    !selected.record ||
+    selected.record.worktreePath === null ||
+    selected.record.worktreePath === undefined
+  ) {
+    throw refusal(
+      'd08-fixture-command',
+      '--d08-fixture-file is accepted only for up of an explicit attached slot.',
+    );
+  }
+  const d08Fixture = readD08SelectionFile(
+    input.d08FixtureFile,
+    selected.record.slotId,
+  );
+  return { ...selected, d08Fixture };
 }
 
 /** @param {Parameters<typeof resolveDevEnvironmentSelection>[0]} input */
@@ -761,7 +862,8 @@ export function retainedApiFoundationSelection(owner, session = null) {
   if (!owner || owner.apiFoundation === undefined) return null;
   if (owner.apiFoundation === null) return null;
   const record = validateApiFoundationRecord(owner.apiFoundation);
-  const selectedUid = /** @type {any} */ (session?.apiFoundation)?.deploymentUid;
+  const selectedUid = /** @type {any} */ (session?.apiFoundation)
+    ?.deploymentUid;
   return {
     record,
     selected:
@@ -804,7 +906,10 @@ const CANONICAL_TICKS = /^(0|[1-9][0-9]*)$/;
 const isPlainObject = (/** @type {unknown} */ v) =>
   !!v && typeof v === 'object' && !Array.isArray(v);
 
-const sameKeys = (/** @type {object} */ value, /** @type {string[]} */ keys) => {
+const sameKeys = (
+  /** @type {object} */ value,
+  /** @type {string[]} */ keys,
+) => {
   const actual = Object.keys(value).sort();
   return actual.length === keys.length && actual.every((k, i) => k === keys[i]);
 };
@@ -927,6 +1032,7 @@ export function readEnvironmentSessionState(sessionRoot, slotId) {
     validateSessionApiFoundation(data.apiFoundation, slotId);
     const pending = hasPendingSpawn(data);
     if (pending) validatePendingSpawn(data);
+    validateD08SessionFixture(data);
     return { state: 'present', session: data, pending };
   } catch {
     return { state: 'corrupt', reason: 'session-corrupt' };
@@ -957,6 +1063,7 @@ export function writeEnvironmentSession(sessionRoot, session) {
   validateSessionApiFoundation(session.apiFoundation, slotId);
   if (hasPendingSpawn(session))
     validatePendingSpawn(/** @type {Record<string, any>} */ (session));
+  validateD08SessionFixture(session);
   const file = environmentSessionPath(sessionRoot, slotId);
   writeDevSessionJsonAtomically(file, session);
 }
@@ -986,9 +1093,21 @@ export function writeEnvironmentSessionVerified(
     current.state === 'present' &&
     current.pending &&
     (!options.replacePendingAttemptId ||
-      current.session.pendingSpawn.attemptId !== options.replacePendingAttemptId)
+      current.session.pendingSpawn.attemptId !==
+        options.replacePendingAttemptId)
   )
     return { ok: false, reason: 'pending-spawn' };
+  // Unresolved fixture metadata is never dropped or re-identified by a write.
+  if (current.state === 'present') {
+    const held = /** @type {any} */ (current.session.d08Fixture);
+    const next = /** @type {any} */ (session.d08Fixture);
+    if (
+      held &&
+      held.phase !== 'disabled' &&
+      (!next || next.launchId !== held.launchId)
+    )
+      return { ok: false, reason: 'd08-fixture-dropped' };
+  }
   try {
     writeEnvironmentSession(sessionRoot, session);
   } catch {
@@ -1130,7 +1249,8 @@ export function observeV2SessionOwnership(input) {
   for (const claimed of [lease.value, registered.value]) {
     if (
       claimed &&
-      (claimed.pid !== session.pid || claimed.ticks !== session.processStartTicks)
+      (claimed.pid !== session.pid ||
+        claimed.ticks !== session.processStartTicks)
     )
       return conflict('legacy-identity-mismatch');
   }
@@ -1193,7 +1313,8 @@ export function observeV2SessionOwnership(input) {
   if (tilt.state === 'reused' || forward.state === 'reused')
     return out('conflict', 'process-reused');
   if (tilt.state === 'owned') {
-    if (session.stopped === true) return out('conflict', 'stopped-process-live');
+    if (session.stopped === true)
+      return out('conflict', 'stopped-process-live');
     if (!incarnation && input.requireIncarnation !== false)
       return out('conflict', 'startedAt-invalid');
     return out('active', 'active');
@@ -1445,7 +1566,11 @@ export const OPTIONAL_API_ROLE = 'api-foundation';
  * @param {{ deploymentUid?: string | null } | null | undefined} agentRecord
  * @returns {string[]}
  */
-export function desiredLeftoverRoles(desired, agentRecord = null, apiRecord = undefined) {
+export function desiredLeftoverRoles(
+  desired,
+  agentRecord = null,
+  apiRecord = undefined,
+) {
   const leftover = PARKED_APPLICATION_ROLES.filter(
     (role) => desired?.[role] !== 0,
   );
@@ -1597,19 +1722,34 @@ export function parkSelectedEnvironment(input) {
       const outcome = input.parkApiFoundation(apiRecord);
       return {
         ok: outcome?.ok === true,
-        reason: outcome?.ok === true ? undefined : (outcome?.reason ?? 'api_foundation_park_failed'),
+        reason:
+          outcome?.ok === true
+            ? undefined
+            : (outcome?.reason ?? 'api_foundation_park_failed'),
         // Lane custody is reported next to, never instead of, the park outcome.
         laneReleased: false,
         laneFrozen: outcome?.laneFrozen !== false,
         continuity: outcome?.continuity ?? null,
       };
     } catch {
-      return { ok: false, reason: 'api_foundation_park_failed', laneReleased: false, laneFrozen: true, continuity: null };
+      return {
+        ok: false,
+        reason: 'api_foundation_park_failed',
+        laneReleased: false,
+        laneFrozen: true,
+        continuity: null,
+      };
     }
   };
   const apiReport = (outcome) =>
     apiPresent && outcome
-      ? { apiFoundation: { laneReleased: false, laneFrozen: outcome.laneFrozen, continuity: outcome.continuity } }
+      ? {
+          apiFoundation: {
+            laneReleased: false,
+            laneFrozen: outcome.laneFrozen,
+            continuity: outcome.continuity,
+          },
+        }
       : {};
   if (!session) {
     return {
@@ -1691,7 +1831,8 @@ export function parkSelectedEnvironment(input) {
         released: false,
         signalled: false,
         scaled: false,
-        reason: seen === 'occupied' ? 'conflicting_listener' : 'port_unverified',
+        reason:
+          seen === 'occupied' ? 'conflicting_listener' : 'port_unverified',
         tenantIdentity,
       };
     }
@@ -1748,11 +1889,13 @@ export function parkSelectedEnvironment(input) {
     let apiSeen = null;
     if (apiPresent) {
       apiSeen = runApiPark();
-      if (!apiSeen.ok) return { ...agentGate(apiSeen.reason), ...apiReport(apiSeen) };
+      if (!apiSeen.ok)
+        return { ...agentGate(apiSeen.reason), ...apiReport(apiSeen) };
     }
     if (agentRecord) {
       const verified = runAgentPark();
-      if (!verified.ok) return { ...agentGate(verified.reason), ...apiReport(apiSeen) };
+      if (!verified.ok)
+        return { ...agentGate(verified.reason), ...apiReport(apiSeen) };
     }
     return {
       ok: true,
@@ -1769,7 +1912,9 @@ export function parkSelectedEnvironment(input) {
   const stoppedProcess = (record) => {
     const seen = observeRecord(record);
     return (
-      seen.state === 'gone' || seen.state === 'absent' || seen.state === 'reused'
+      seen.state === 'gone' ||
+      seen.state === 'absent' ||
+      seen.state === 'reused'
     );
   };
   let signalled = false;
@@ -1905,7 +2050,8 @@ export function parkSelectedEnvironment(input) {
       released: false,
       signalled,
       scaled: false,
-      reason: portsSeen === 'occupied' ? 'conflicting_listener' : 'port_unverified',
+      reason:
+        portsSeen === 'occupied' ? 'conflicting_listener' : 'port_unverified',
       tenantIdentity,
     };
   }
