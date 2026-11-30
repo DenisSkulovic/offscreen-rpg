@@ -1,0 +1,58 @@
+# D08-E1-07 | task queue (draft)
+
+Base `c8820f03cc2f787932faf0f8cec1ee6c07b41427`. Proposed; no dispatch. Serial T01 → T02 → T03. Predecessors: none. [Construction](../CONSTRUCTION.md); canonical environment/deployment sections. No shared generated output or runtime collision permitted.
+
+## T01 | Selection parser and owner route | Proposed (planner audit pending)
+
+DEPTH=PATCH
+
+Requires: Change predecessors and prior card source postcondition if any. May write: `tools/dev-environments/src/domain/d08-fixture.mjs`, `tools/dev-environments/src/domain/dev-environment-session.mjs`, `tools/dev-environments/src/cli/dev-tilt.mjs`.
+
+Must not write: unassigned paths, other Changes, production or live activation. Read: `tools/dev-environments/src/domain/dev-environment-session.mjs`, `tools/dev-environments/src/cli/dev-tilt.mjs`, `tools/dev-environments/src/domain/dev-worktree-registry.mjs`; [construction mapping](../CONSTRUCTION.md) and its direct canonical section for this boundary.
+
+Algorithm: Add --d08-fixture-file once only to up --instance attached parked registry v2, no new/reserve/optional selected roles. Owner-private regular nonsymlink bounded 4096 bytes strict JSON exact keys and slot/IDs, duplicate rejection; pass validated selection through buildTiltLaunchInput. No mutation here; actual parked/process/lease proof remains lifecycle.
+
+Test / source gate: Source gate only; later test card and joint 11 own executable proof. No native action.
+
+Negative discriminator: Wrong command/version/slot, duplicate flags/keys, symlink, invalid IDs fail, no ambient activation.
+
+Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch until exact mapping is complete and independent readiness/commission.
+
+Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
+
+## T02 | Durable session and frozen handoff | Proposed (planner audit pending)
+
+DEPTH=PATCH
+
+Requires: Change predecessors and prior card source postcondition if any. May write: `tools/dev-environments/src/domain/d08-fixture.mjs`, `tools/dev-environments/src/domain/dev-environment-session.mjs`.
+
+Must not write: unassigned paths, other Changes, production or live activation. Read: `tools/dev-environments/src/domain/dev-environment-session.mjs`, `tools/dev-environments/src/application/dev-lifecycle.mjs`; [construction mapping](../CONSTRUCTION.md) and its direct canonical section for this boundary.
+
+Algorithm: Closed d08Fixture metadata and canonical handoff shape from canonical owner. Derived path under existing sessionRoot/<slotId>/d08-<launchId>.json (owner-private dir, no symlink), exact SHA256 canonical field order UTF-8 JSON, atomic temp/fsync/readback, check namespace UID, exact record/lease/current pending or active phase. Existing pending attempt identity for launch, not second registry. Validate every read/write and preserve metadata; no enabled rendering in disabled phase.
+
+Test / source gate: Source gate only; later test card and joint 11 own executable proof. No native action.
+
+Negative discriminator: Wrong hash/path/owner/phase, lost handoff/unknown read refuse; orphan alone never authorizes.
+
+Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch until exact mapping is complete and independent readiness/commission.
+
+Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
+
+## T03 | Codec and CLI tests | Proposed (planner audit pending)
+
+DEPTH=PATCH
+
+Requires: Change predecessors and prior card source postcondition if any. May write: `tools/dev-environments/test/d08-fixture.test.mjs`.
+
+Must not write: unassigned paths, other Changes, production or live activation. Read: `tools/dev-environments/src/domain/d08-fixture.mjs`, `tools/dev-environments/src/domain/dev-environment-session.mjs`, `tools/dev-environments/src/cli/dev-tilt.mjs`, `tools/dev-environments/test/dev-environment-session.test.mjs`; [construction mapping](../CONSTRUCTION.md) and its direct canonical section for this boundary.
+
+Algorithm: Temp files only; strict codec, owner scope, pending/active/park-incomplete/disabled, corrupt or missing, mismatch, atomic write/readback failure, no secret/ID status. Verify old session codec unchanged.
+
+Test / source gate: Assigned focused proof in PROOF.md; confirm exact command/fixture in final planner audit.
+
+Negative discriminator: No partial record or fallback authority; ordinary selections preserve old semantics.
+
+Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch until exact mapping is complete and independent readiness/commission.
+
+Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
+

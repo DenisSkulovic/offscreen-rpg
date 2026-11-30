@@ -1,0 +1,58 @@
+# D08-E1-06 | task queue (draft)
+
+Base `c8820f03cc2f787932faf0f8cec1ee6c07b41427`. Proposed; no dispatch. Serial T01 → T02 → T03. Predecessors: D08-E1-05. [Construction](../CONSTRUCTION.md); canonical HTTP/client/deployment sections. No shared generated output or runtime collision permitted.
+
+## T01 | Capture-bound browser transport | Proposed (planner audit pending)
+
+DEPTH=PATCH
+
+Requires: Change predecessors and prior card source postcondition if any. May write: `apps/web/src/features/developer-tools/d08-fixture/browser.ts`, `apps/web/src/shared/api/web-transport.ts`.
+
+Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/web/src/shared/api/web-owner.ts`, `apps/web/src/shared/api/web-transport.ts`, `apps/web/src/features/developer-tools/d08-fixture/protocol.ts`; [construction mapping](../CONSTRUCTION.md) and its direct canonical section for this boundary.
+
+Algorithm: Use existing capture/fence, before first await and at headers/body/return. Literal same-origin paths, redirect:error, no-store, same-origin credentials, capture owner header only, fixed canonical compute bytes, finite 5s client budget and suspension abort. Reuse existing endOwner coordination via narrow exported helper (no second coordinator); only validated marked 401/409 retire, protocol/network/503 suspend; no retry/fallback. Preserve old webFetch behavior.
+
+Test / source gate: Source gate only; later test card and joint 11 own executable proof. No native action.
+
+Negative discriminator: Retired capture cannot render or issue follow-on; 503/unmarked does not sign out; same-account new session mismatch.
+
+Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch until exact mapping is complete and independent readiness/commission.
+
+Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
+
+## T02 | Server reader and private proof page | Proposed (planner audit pending)
+
+DEPTH=PATCH
+
+Requires: Change predecessors and prior card source postcondition if any. May write: `apps/web/src/server/d08-reader.ts`, `apps/web/app/(authenticated)/d08-fixture/page.tsx`, `apps/web/src/features/developer-tools/d08-fixture/view.tsx`.
+
+Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/web/src/server/viewer.ts`, `apps/web/src/server/api-origin.ts`, `apps/web/src/server/nest-reader.ts`, `apps/web/app/(authenticated)/chamber/page.tsx`, `apps/web/src/features/session/owner-page-boundary.tsx`; [construction mapping](../CONSTRUCTION.md) and its direct canonical section for this boundary.
+
+Algorithm: Server-only exact dev binding and derived service origin, GET alpha/beta only, cookie/tag snapshot from requireViewer, redirect:error/no-store 5s full-body deadline, strict response parser; no generic nestFetch alias. Page notFound when disabled, existing OwnerPageBoundary with actual viewer tag; safe SSR fixtures via explicit reads and browser buttons for read/compute, no owner IDs in page payload, no product nav/second cache. Both read buttons only explicit action; 404 neutral.
+
+Test / source gate: Source gate only; later test card and joint 11 own executable proof. No native action.
+
+Negative discriminator: No private hydration on replaced tag; disabled/release/local page refuses; no credentials serialized.
+
+Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch until exact mapping is complete and independent readiness/commission.
+
+Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
+
+## T03 | Browser and SSR tests | Proposed (planner audit pending)
+
+DEPTH=PATCH
+
+Requires: Change predecessors and prior card source postcondition if any. May write: `apps/web/src/features/developer-tools/d08-fixture/browser.test.ts`, `apps/web/src/features/developer-tools/d08-fixture/view.test.tsx`, `apps/web/src/server/d08-reader.test.ts`.
+
+Must not write: unassigned paths, other Changes, production or live activation. Read: `apps/web/src/test/web-owner-fixture.tsx`, `apps/web/src/shared/api/web-transport.test.ts`, `apps/web/src/server/nest-reader.test.ts`, `apps/web/src/features/developer-tools/d08-fixture/view.tsx`; [construction mapping](../CONSTRUCTION.md) and its direct canonical section for this boundary.
+
+Algorithm: Test actual capture/retirement and private boundary, fixed origin/method, bounded body, response/status/redirect handling, SSR wrong purpose/profile and no fallback. Real C2 remains native.
+
+Test / source gate: Assigned focused proof in PROOF.md; confirm exact command/fixture in final planner audit.
+
+Negative discriminator: No target invocation after redirect; no private data rendering under retired owner.
+
+Stop: any material contract, actual source/ABI, ownership or test-route mismatch goes to planner, not executor design. No dispatch until exact mapping is complete and independent readiness/commission.
+
+Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
+
