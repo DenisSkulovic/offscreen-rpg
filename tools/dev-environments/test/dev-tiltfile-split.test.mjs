@@ -86,3 +86,20 @@ test('Tiltfile selects the agent only by owner binding, with no build, live upda
   assert.doesNotMatch(rootTiltfile, /agent[^\n]*(custom_build|live_update|port_forwards)/i);
   assert.match(rootTiltfile, /for name in \['game-web', 'game-api', 'game-authority', 'game-control', 'game-executor', 'game-relay'\]:/);
 });
+
+test('API-E1-11 Tiltfile selects api-foundation only by its binding env, with no build, live update or port-forward', () => {
+  assert.match(rootTiltfile, /if os\.getenv\('OFFSCREEN_DEV_API_FOUNDATION_BINDING', ''\) != '':\n    k8s_resource\('api-foundation'\)/);
+  assert.equal((rootTiltfile.match(/k8s_resource\('api-foundation'\)/g) ?? []).length, 1);
+  assert.equal((rootTiltfile.match(/OFFSCREEN_DEV_API_FOUNDATION_BINDING/g) ?? []).length, 1);
+  assert.doesNotMatch(rootTiltfile, /api-foundation[^\n]*(custom_build|docker_build|live_update|port_forwards)/i);
+  assert.doesNotMatch(rootTiltfile, /(custom_build|docker_build|dev_workspace_docker_build)\([^\n]*api-foundation/);
+  // agent conditional and the original build counts are untouched
+  assert.match(rootTiltfile, /if os\.getenv\('OFFSCREEN_DEV_AGENT_BINDING', ''\) != '':\n    k8s_resource\('agent-worker'\)/);
+  assert.equal((rootTiltfile.match(/dev_workspace_docker_build\(DEV_/g) ?? []).length, 4);
+  assert.equal((rootTiltfile.match(/custom_build\(/g) ?? []).length, 1);
+  // the conditional is a top-level block of exactly one resource line
+  const block = rootTiltfile.slice(rootTiltfile.indexOf("if os.getenv('OFFSCREEN_DEV_API_FOUNDATION_BINDING'"));
+  assert.equal(block.trimEnd().split('\n').length, 2);
+  // the API conditional is not reachable from the agent or manifest env alone
+  assert.equal(rootTiltfile.includes('OFFSCREEN_DEV_API_FOUNDATION_MANIFEST'), false);
+});

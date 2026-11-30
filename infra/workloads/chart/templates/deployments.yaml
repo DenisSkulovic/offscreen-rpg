@@ -23,6 +23,11 @@
 {{- include "offscreen-app.jsonFrom" (dict "name" "offscreen-app.doc.deployment.agent-worker.dev" "ctx" $ctx) -}}
 {{- end -}}
 {{- end -}}
+{{- if hasKey .Values.bindings "apiFoundation" -}}
+{{- if or (eq $section "all") (eq $section "deployments") -}}
+{{- include "offscreen-app.jsonFrom" (dict "name" "offscreen-app.doc.deployment.api-foundation.dev" "ctx" $ctx) -}}
+{{- end -}}
+{{- end -}}
 {{- else -}}
 {{- include "offscreen-app.jsonFrom" (dict "name" "offscreen-app.doc.deployment.game-control.release" "ctx" $ctx) -}}
 {{- include "offscreen-app.jsonFrom" (dict "name" "offscreen-app.doc.deployment.game-executor.release" "ctx" $ctx) -}}
