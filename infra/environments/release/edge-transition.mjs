@@ -1749,7 +1749,7 @@ export function validateApiCompatibilityReceipt(receipt, selected) {
 export const API_COMPAT_RECEIPT_FILE = 'api-compat-receipt.json';
 const RECEIPT_MAX_BYTES = 64 * 1024;
 
-function privateDirRefusals(dir, label, { lstat }) {
+export function privateDirRefusals(dir, label, { lstat }) {
   let st;
   try { st = lstat(dir); } catch { return [`${label} is missing or unreadable`]; }
   const out = [];

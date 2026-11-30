@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import test from 'node:test';
 import { DEFAULT_PROBE_PATHS, EDGE_CONTEXT, EDGE_MARKER_HEADER, EDGE_MARKER_VALUE, WEB_PROTOCOL_HEADER, WEB_SERVING_PATHS } from './edge-transition.mjs';
 import {
+  SYNTHETIC_PROBE_COOKIE, SYNTHETIC_PROBE_TAG, SYNTHETIC_SSE_PATH,
   PROBE_CONTEXT, PROBE_MARKER_HEADER, PROBE_MARKER_VALUE, PROBE_PATHS, PROBE_PROTOCOL_HEADER,
   createNativeEdgeProbe, parseHelperOutput, runForwardProbe, validateProbeRequest,
 } from './edge-probe.mjs';
@@ -19,7 +20,7 @@ test('constants and fixed paths agree with the engine and the corrected defaults
   assert.equal(V1, '/api/web/v1/me');
   assert.deepEqual(
     [...PROBE_PATHS].sort(),
-    [...Object.values(DEFAULT_PROBE_PATHS), ...Object.values(WEB_SERVING_PATHS)].sort(),
+    [...Object.values(DEFAULT_PROBE_PATHS), ...Object.values(WEB_SERVING_PATHS), SYNTHETIC_SSE_PATH].sort(),
   );
 });
 
@@ -204,4 +205,15 @@ test('no kill-by-name or port sweep exists in the transport source', async () =>
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('./edge-probe.mjs', import.meta.url), 'utf8');
   assert.ok(!/pkill|killall|fuser|lsof|process\.kill\(|xargs/.test(src));
+});
+
+test('only the fixed synthetic invalid credentials are ever admitted; real-looking or free-form values refuse', () => {
+  const ok = { cookie: SYNTHETIC_PROBE_COOKIE, 'x-offscreen-owner': SYNTHETIC_PROBE_TAG };
+  assert.doesNotThrow(() => validateProbeRequest({ target: 'edge', path: V1, headers: ok }));
+  assert.doesNotThrow(() => validateProbeRequest({ target: 'direct-api', path: SYNTHETIC_SSE_PATH, headers: ok }));
+  for (const headers of [{ cookie: 'session=real' }, { 'x-offscreen-owner': `v1.player.${'a'.repeat(64)}` }, { authorization: 'Bearer x' }]) {
+    assert.throws(() => validateProbeRequest({ target: 'edge', path: V1, headers }), /request header not allowed/);
+  }
+  assert.throws(() => validateProbeRequest({ target: 'edge', path: '/api/web/v1/stories/x/updates?ownerTag=other' }), /path not allowed/);
+  assert.match(SYNTHETIC_PROBE_TAG, /synthetic/);
 });
