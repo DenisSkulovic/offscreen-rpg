@@ -8,9 +8,53 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import test from 'node:test';
 import * as Q from './qualification.mjs';
-import * as N from './qualification-native.mjs';
+import * as NRaw from './qualification-native.mjs';
 import * as W from './qualification-watch.mjs';
 import { observeV2SessionOwnership } from '../../../tools/dev-environments/src/domain/dev-environment-session.mjs';
+
+// DER-E1-H03: a fresh non-initial stage needs live watcher custody. This fixture seam gives every adapter built here a
+// live running claimant and, at each observation, the watch row and pending follower marker for every Pod the owner
+// observation reports. `custody: false` (or `custody: { ... }` overrides) builds the adapter with whatever files the
+// test itself provides, so each discriminator controls exactly one custody gate.
+const LIVE_PROC = { pidAlive: () => true, readStartTicks: () => '777' };
+const CLAIM = { format: 1, runId: '11111111-1111-4111-8111-111111111111', instance: 'dev-1', pid: 4242, processStartTicks: '777' };
+function seedPodCustody(runDir, p) {
+  const cs = (p.status?.containerStatuses ?? [])[0] ?? {};
+  const id = { uid: p.metadata.uid, name: p.metadata.name, node: p.spec?.nodeName ?? null, containerId: String(cs.containerID ?? '').replace(/^[a-z]+:\/\//, ''), restartCount: cs.restartCount ?? 0 };
+  const metaPath = path.join(runDir, `logs-${id.uid}.meta.json`);
+  if (!fs.existsSync(metaPath)) fs.writeFileSync(metaPath, `${JSON.stringify({ format: 1, ...id, bytes: 0, sha256: crypto.createHash('sha256').update('').digest('hex'), state: 'pending' })}\n`, { mode: 0o600 });
+  const rowsPath = path.join(runDir, 'watch.jsonl');
+  const row = `${JSON.stringify({ ...id, ready: true, running: true })}\n`;
+  const have = fs.existsSync(rowsPath) ? fs.readFileSync(rowsPath, 'utf8') : '';
+  if (!have.includes(`"uid":"${id.uid}"`)) fs.appendFileSync(rowsPath, row, { mode: 0o600 });
+}
+const CUSTODY_FILES = /^(watch-owner\.json|watch-state\.json|watch\.jsonl|logs-.*\.meta\.json)$/;
+/** Remove every seeded custody file so a test can exercise the historical/legacy path on the same run directory. */
+const unseed = (runDir) => { for (const n of fs.readdirSync(runDir)) if (CUSTODY_FILES.test(n)) fs.rmSync(path.join(runDir, n)); };
+const N = {
+  ...NRaw,
+  async createNativeAdapters(args, deps = {}) {
+    const { custody, ...rest } = deps;
+    const raw = await NRaw.createNativeAdapters(args, { watcherProcessDeps: LIVE_PROC, ...rest });
+    if (custody === false || args.stage === 'initial') return raw;
+    const runDir = path.join(rest.repoRoot, '.offscreen', 'qualification', args.runId);
+    // Lazy, only at a fresh-qualification boundary, so historical/retained-only tests keep their legacy files.
+    const seed = (pods) => {
+      fs.mkdirSync(runDir, { recursive: true });
+      const put = (name, v) => { const f = path.join(runDir, name); if (!fs.existsSync(f)) fs.writeFileSync(f, `${JSON.stringify(v)}\n`, { mode: 0o600 }); };
+      put('watch-owner.json', { ...CLAIM, runId: args.runId });
+      put('watch-state.json', { format: 1, runId: args.runId, instance: args.instance, state: 'running' });
+      if (pods) { try { for (const p of rest.owners.collectObservation({ namespace: `offscreen-${args.instance}`, run: () => ({}) })?.pods ?? []) seedPodCustody(runDir, p); } catch { /* the owner seam decides */ } }
+    };
+    const { observe } = raw;
+    const { collect } = raw.logs;
+    const { capture } = raw.metrics;
+    raw.observe = (o) => { seed(true); return observe(o); };
+    raw.logs.collect = (o) => { if (o?.retainedOnly !== true) seed(false); return collect.call(raw.logs, o); };
+    raw.metrics.capture = (o) => { seed(false); return capture.call(raw.metrics, o); };
+    return raw;
+  },
+};
 
 const MIB = 1048576;
 const RUN = '11111111-1111-4111-8111-111111111111';
@@ -376,8 +420,10 @@ test('logs: complete live read has no server-side selection; retained copy only 
   await assert.rejects(swapped.a.logs.collect({ podUids: [POD] }), (e) => e.code === 'pod-identity-changed');
   assert.ok(!swapped.k.calls.some((c) => c.argv.includes('logs')));
   // positively gone (NotFound) -> retained copy; unknown observation failure -> refusal
-  const gone = await adapters(root, { world: { pods: [] }, deps: LIVE });
-  await assert.rejects(gone.a.logs.collect({ podUids: [POD] }), (e) => e.code === 'retained-unmarked', 'legacy unmarked retained log is never a fresh candidate');
+  unseed(runDir); // the historical (unmarked) retained path needs a run directory with no custody files
+  const gone = await adapters(root, { world: { pods: [] }, deps: { ...LIVE, custody: false } });
+  await assert.rejects(gone.a.logs.collect({ podUids: [POD] }), (e) => e.code === 'watcher-missing', 'a non-initial live evidence boundary without watcher custody refuses before any read');
+  await assert.rejects(gone.a.logs.collect({ podUids: [POD], retainedOnly: true }), (e) => e.code === 'retained-unmarked', 'legacy unmarked retained log is never a fresh candidate');
   fs.rmSync(path.join(runDir, `logs-${POD}.log`));
   const fresh = markRetained(runDir, full);
   assert.deepEqual((await gone.a.logs.collect({ podUids: [POD] })).events.map((e) => e.event), ['startup', 'model.started', 'model.completed']);
@@ -648,6 +694,8 @@ test('every kubectl/docker verb the adapters can issue is read-only or the one i
   await a.observe({});
   await a.logs.collect({ podUids: [POD] });
   await a.metrics.capture({ podUid: POD, phase: 'cold', durationMs: 0 });
+  unseed(runDir); // the historical shutdown read (including the CRI fallback) works on the unmarked run directory
+  fs.writeFileSync(path.join(runDir, 'watch.jsonl'), `${JSON.stringify({ uid: POD, name: `agent-worker-${POD.slice(-2)}`, node: 'n1', containerId: 'abc123', restartCount: 0, ready: false, running: true, deletionTimestamp: 'x' })}\n`);
   await a.shutdown.collect({ podUid: POD, generation: GEN });
   await a.replay.imageId(REF);
   const kinds = new Set(docker.calls.map((c) => (c.command === 'kubectl' ? `kubectl:${verbOf(c.argv)}` : `docker:${c.argv[0]}`)));
@@ -849,6 +897,7 @@ test('T02 a name reused by a new UID refuses; a permitted new UID leaves the pri
   assert.deepEqual(f.pods.map((p) => [p.uid, p.generation, p.containerId]), [[POD2, GEN, 'abc123']]);
   assert.equal((await rep.a.metrics.capture({ podUid: POD2, phase: 'cold', durationMs: 0 }).catch((e) => e.code)), 'metrics-read-failed', 'new UID is usable only through the exact bracket (exec fixture absent)');
   const runDir = path.join(root, '.offscreen', 'qualification', RUN);
+  unseed(runDir); // historical shutdown evidence of the replaced C1 is read from the unmarked run directory
   const ID = { name: `agent-worker-${POD.slice(-2)}`, node: 'n1', containerId: 'abc123', restartCount: 0 };
   fs.writeFileSync(path.join(runDir, 'watch.jsonl'), `${[{ ready: true, running: true }, { ready: false, running: true, deletionTimestamp: '2026-11-29T10:00:45Z', deletionGracePeriodSeconds: 45 }, { terminated: { exitCode: 0, reason: 'Completed', finishedAt: '2026-11-29T10:00:05Z' }, deletionTimestamp: '2026-11-29T10:00:45Z', deletionGracePeriodSeconds: 45 }].map((r) => JSON.stringify({ uid: POD, ...ID, ...r })).join('\n')}\n`);
   const obs = await rep.a.shutdown.collect({ podUid: POD, generation: GEN });
@@ -924,4 +973,154 @@ test('T02 metrics before/after drift invalidates the whole capture; reads are bo
   }
   const expired = await adapters(tmp(), { world: { exec }, deps: { nowMs: () => 1000 } });
   await assert.rejects(expired.a.metrics.capture({ podUid: POD, phase: 'cold', durationMs: 0, budgetMs: 0 }), (e) => e.code === 'window-exhausted');
+});
+
+// ------------------------------------------------------------ H03 native watcher custody discriminators
+
+const CUSTODY_RUN = (root) => path.join(root, '.offscreen', 'qualification', RUN);
+const writeJson = (root, name, v) => fs.writeFileSync(path.join(CUSTODY_RUN(root), name), typeof v === 'string' ? v : `${JSON.stringify(v)}\n`, { mode: 0o600 });
+const stateRec = (state) => ({ format: 1, runId: RUN, instance: 'dev-1', state });
+const POD_ID = { uid: POD, name: `agent-worker-${POD.slice(-2)}`, node: 'n1', containerId: 'abc123', restartCount: 0 };
+const podMeta = (state = 'pending', over = {}) => ({ format: 1, ...POD_ID, bytes: 0, sha256: sha(''), state, ...over });
+/** Valid live custody for one serving Pod; each `over` key replaces or (null) removes one file. */
+function liveCustody(root, over = {}) {
+  fs.mkdirSync(CUSTODY_RUN(root), { recursive: true });
+  const put = (name, v, dflt) => { if (v === null) return; writeJson(root, name, v ?? dflt); };
+  put('watch-owner.json', over.claim, { format: 1, runId: RUN, instance: 'dev-1', pid: 4242, processStartTicks: '777' });
+  put('watch-state.json', over.state, stateRec('running'));
+  put('watch.jsonl', over.watch, `${JSON.stringify({ ...POD_ID, ready: true, running: true })}\n`);
+  put(`logs-${POD}.meta.json`, over.meta, podMeta());
+}
+/** Raw adapter (no fixture seeding): the test controls every custody gate. */
+const rawAdapter = (root, { stage = 'lean', world = {}, deps = {}, journal } = {}) => {
+  fs.mkdirSync(CUSTODY_RUN(root), { recursive: true });
+  const f = path.join(CUSTODY_RUN(root), 'journal.jsonl');
+  if (!fs.existsSync(f)) fs.writeFileSync(f, journalText(journal ?? [{ type: 'stage-begin', stage: 'lean', pods: [tuple(POD)] }]), { mode: 0o600 });
+  const k = kubeWorld(world);
+  return NRaw.createNativeAdapters({ instance: 'dev-1', runId: RUN, stage }, { repoRoot: root, run: k.run, runSync: () => ({ status: 0, stdout: '', stderr: '' }), owners: baseOwners({ root }), app, sleep: async () => {}, watcherProcessDeps: LIVE_PROC, ...deps }).then((a) => ({ a, k }));
+};
+const boundaries = {
+  observe: (a) => a.observe({ phase: 'before', stage: 'lean' }),
+  'live logs': (a) => a.logs.collect({ podUids: [POD], budgetMs: 5000 }),
+  metrics: (a) => a.metrics.capture({ podUid: POD, phase: 'cold', durationMs: 0 }),
+};
+
+test('H03 watcher: every non-initial observation and live evidence boundary needs a live exact running watcher', async () => {
+  const gates = {
+    'no custody at all': [{ claim: null, state: null, meta: null, watch: null }, 'watcher-missing'],
+    'claim without state': [{ state: null }, 'watcher-state-invalid'],
+    'malformed claim': [{ claim: '{nope' }, 'watcher-claim-invalid'],
+    'invalid state': [{ state: stateRec('invalid') }, 'watcher-invalid'],
+    'closed after finalize is never fresh': [{ state: stateRec('closed-after-finalize') }, 'watcher-not-running'],
+  };
+  for (const [name, [over, code]] of Object.entries(gates)) {
+    for (const [bname, call] of Object.entries(boundaries)) {
+      const root = tmp();
+      liveCustody(root, over);
+      const { a } = await rawAdapter(root);
+      await assert.rejects(call(a), (e) => e.code === code, `${name} / ${bname}`);
+    }
+  }
+  const dead = { pidAlive: () => false, readStartTicks: () => null };
+  const reused = { pidAlive: () => true, readStartTicks: () => '778' };
+  for (const [name, probe] of [['dead claimant', dead], ['reused pid', reused]]) {
+    for (const [bname, call] of Object.entries(boundaries)) {
+      const root = tmp();
+      liveCustody(root);
+      const { a } = await rawAdapter(root, { deps: { watcherProcessDeps: probe } });
+      await assert.rejects(call(a), (e) => e.code === 'watcher-not-live', `${name} / ${bname}`);
+    }
+  }
+  // positive: a live running watcher with the serving row and a pending or complete marker passes every boundary
+  for (const state of ['pending', 'complete']) {
+    const root = tmp();
+    liveCustody(root, { meta: podMeta(state) });
+    const { a } = await rawAdapter(root, { world: { exec: (argv) => (argv.length === 3 ? ok(`${MIB}\ninactive_file 1\n`) : ok('0::/\n')) } });
+    assert.equal((await a.observe({ phase: 'before', stage: 'lean' })).pods[0].uid, POD, state);
+    assert.equal((await a.logs.collect({ podUids: [POD], budgetMs: 5000 })).events.length > 0, true);
+    assert.equal((await a.metrics.capture({ podUid: POD, phase: 'cold', durationMs: 0 })).podUid, POD);
+  }
+  // initial is the only pre-watcher exemption
+  const root = tmp();
+  const { a } = await rawAdapter(root, { stage: 'initial', world: { pods: [] }, deps: { owners: baseOwners({ root, pods: [], record: null }) } });
+  assert.equal((await a.observe({ phase: 'before', stage: 'initial' })).pods.length, 0);
+});
+
+test('H03 watcher: custody that fails during the boundary is refused by the after check', async () => {
+  const flip = async (trigger, name, call) => {
+    const root = tmp();
+    liveCustody(root);
+    const base = kubeWorld({ exec: (argv) => (argv.length === 3 ? ok(`${MIB}\ninactive_file 1\n`) : ok('0::/\n')) });
+    let flipped = false;
+    const run = recorder((command, argv, opts) => {
+      if (!flipped && trigger(argv)) { flipped = true; writeJson(root, 'watch-state.json', stateRec('invalid')); }
+      return base.run(command, argv, opts);
+    });
+    const { a } = await rawAdapter(root, { deps: { run: run.run } });
+    await assert.rejects(call(a), (e) => e.code === 'watcher-invalid', name);
+    assert.ok(flipped, `${name}: the failure was injected inside the boundary`);
+  };
+  await flip((argv) => argv.includes('namespace'), 'observe', boundaries.observe);
+  await flip((argv) => argv.includes('logs'), 'live logs', boundaries['live logs']);
+  await flip((argv) => argv.includes('exec'), 'metrics', boundaries.metrics);
+  // a claimant that dies after the read began
+  const root = tmp();
+  liveCustody(root);
+  let alive = true;
+  const base = kubeWorld();
+  const run = recorder((command, argv, opts) => { if (argv.includes('logs')) alive = false; return base.run(command, argv, opts); });
+  const { a } = await rawAdapter(root, { deps: { run: run.run, watcherProcessDeps: { pidAlive: () => alive, readStartTicks: () => '777' } } });
+  await assert.rejects(a.logs.collect({ podUids: [POD], budgetMs: 5000 }), (e) => e.code === 'watcher-not-live');
+});
+
+test('H03 watcher: serving admission needs the matching watch row and follower marker for each serving incarnation', async () => {
+  const row = (over = {}) => `${JSON.stringify({ ...POD_ID, ready: true, running: true, ...over })}\n`;
+  const cases = {
+    'no watch file': [{ watch: null }, 'watcher-row-missing'],
+    'row for another uid only': [{ watch: row({ uid: POD2 }) }, 'watcher-row-missing'],
+    'row for the same name with another container': [{ watch: row({ containerId: 'zzz' }) }, 'watch-identity-conflict'],
+    'row for another restart count': [{ watch: row({ restartCount: 1 }) }, 'watch-identity-conflict'],
+    'malformed watch row': [{ watch: '{"uid"' }, 'watch-malformed'],
+    'marker absent': [{ meta: null }, 'retained-meta-absent'],
+    'marker malformed': [{ meta: '{nope' }, 'retained-meta-invalid'],
+    'marker invalid': [{ meta: podMeta('invalid') }, 'watcher-follower-invalid'],
+    'marker for another container': [{ meta: podMeta('pending', { containerId: 'zzz' }) }, 'retained-meta-mismatch'],
+    'marker for another node': [{ meta: podMeta('pending', { node: 'n2' }) }, 'retained-meta-mismatch'],
+  };
+  for (const [name, [over, code]] of Object.entries(cases)) {
+    const root = tmp();
+    liveCustody(root, over);
+    const { a } = await rawAdapter(root);
+    await assert.rejects(a.observe({ phase: 'before', stage: 'lean' }), (e) => e.code === code, name);
+  }
+  // two serving incarnations: both need their own row and marker
+  const root = tmp();
+  liveCustody(root);
+  const second = podJson(POD2);
+  const { a } = await rawAdapter(root, { world: { pods: [podJson(POD), second] }, deps: { owners: baseOwners({ root, pods: [podJson(POD), second] }) } });
+  await assert.rejects(a.observe({ phase: 'before', stage: 'lean' }), (e) => ['watcher-row-missing', 'retained-meta-absent'].includes(e.code), 'second incarnation lacks custody');
+  // an unready (not serving) Pod needs no follower
+  const root2 = tmp();
+  liveCustody(root2);
+  const unready = podJson(POD2, { cs: { ready: false } });
+  const b = await rawAdapter(root2, { world: { pods: [podJson(POD), unready] }, deps: { owners: baseOwners({ root: root2, pods: [podJson(POD), unready] }) } });
+  assert.equal((await b.a.observe({ phase: 'before', stage: 'lean' })).pods.length, 2);
+  // retained evidence still requires a complete marker even under a live watcher
+  const root3 = tmp();
+  liveCustody(root3, { meta: podMeta('pending'), watch: `${[{ ...POD_ID, ready: true, running: true }, { ...POD_ID, ready: false, running: false, terminated: { exitCode: 0, finishedAt: '2026-11-29T10:00:05Z' } }].map((r) => JSON.stringify(r)).join('\n')}\n` });
+  const c = await rawAdapter(root3, { world: { pods: [] } });
+  await assert.rejects(c.a.logs.collect({ podUids: [POD], retainedOnly: true }), (e) => e.code === 'retained-incomplete');
+});
+
+test('H03 watcher: historical closed-after-finalize evidence stays readable but never admits a new qualification', async () => {
+  const text = genText();
+  const root = tmp();
+  liveCustody(root, { state: stateRec('closed-after-finalize'), meta: podMeta('complete', { bytes: Buffer.byteLength(text), sha256: sha(text) }), watch: `${[{ ...POD_ID, ready: true, running: true }, { ...POD_ID, ready: false, running: false, deletionTimestamp: '2026-11-29T10:00:45Z', deletionGracePeriodSeconds: 45, terminated: { exitCode: 0, reason: 'Completed', finishedAt: '2026-11-29T10:00:05Z' } }].map((r) => JSON.stringify(r)).join('\n')}\n` });
+  fs.writeFileSync(path.join(CUSTODY_RUN(root), `logs-${POD}.log`), text);
+  const { a } = await rawAdapter(root, { world: { pods: [] }, deps: { watcherProcessDeps: { pidAlive: () => false, readStartTicks: () => null } } });
+  assert.equal((await a.shutdown.collect({ podUid: POD, generation: GEN })).custody, 'closed-after-finalize');
+  assert.equal((await a.logs.collect({ podUids: [POD], retainedOnly: true })).perUid[0].custody, 'closed-after-finalize');
+  await assert.rejects(a.observe({ phase: 'before', stage: 'lean' }), (e) => e.code === 'watcher-not-running');
+  await assert.rejects(a.logs.collect({ podUids: [POD] }), (e) => e.code === 'watcher-not-running');
+  assert.equal(Q.evaluateShutdown({ custody: 'closed-after-finalize', sigtermBasis: 'application-draining-event', drainingObserved: true, stoppedObserved: true, statusReadinessDropped: true, appDurationMs: 4000, terminationMs: 5000, exitCode: 0, forcedKill: false, oomKilled: false }).reasons.includes('shutdown-custody:closed-after-finalize'), false);
 });

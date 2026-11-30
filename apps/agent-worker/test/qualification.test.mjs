@@ -1115,13 +1115,44 @@ test('H03: unobservable final observation durably invalidates finalize before st
   const end = recs.findIndex((r) => r.type === 'stage-end' && r.stage === 'finalize');
   assert.ok(inv >= 0 && inv < end);
   assert.equal(recs[inv].attempt, 1);
-  assert.equal(recs[inv].reason, 'final-observation-unavailable:obs-down');
+  assert.equal(recs[inv].reason, 'final-evidence-invalid');
+  assert.ok(recs[end].evidence.reasons.includes('final-observation-unavailable:obs-down'), 'the detailed observation failure stays in the stage evidence');
   assert.equal(w.evidence.length, 1);
   assert.equal(w.evidence[0].overall ?? Q.completenessOracle(recs).overall, 'FAIL');
   for (const id of ['shutdown', 'privacy', 'cleanup']) assert.ok(caseOf(w, id).reasons.includes('late-event-invalidated'), id);
   // valid final observation adds no record
   const ok = makeWorld(); await campaign(ok);
   assert.ok(!records(ok).some((r) => r.type === 'invalidate'));
+});
+
+test('H03 watcher custody: successful privacy followed by watcher invalidation before the final observation fails the campaign', async () => {
+  for (const code of ['watcher-invalid', 'watcher-not-live', 'watcher-missing', 'watcher-not-running']) {
+    const w = makeWorld();
+    await runStages(w, Q.STAGES.slice(0, -1));
+    const obs = w.adapters.observe;
+    let privacyPassed = false;
+    w.adapters.observe = async (x) => {
+      if (x.stage === 'finalize' && x.phase === 'after') {
+        // The native adapter's custody gate: privacy already ran in this stage and passed before the watcher failed.
+        privacyPassed = records(w).some((r) => r.type === 'case' && r.stage === 'finalize' && r.caseId === 'privacy' && r.outcome === 'PASS');
+        const e = new Error(code); e.code = code; throw e;
+      }
+      return obs(x);
+    };
+    await runStages(w, ['finalize']);
+    assert.ok(privacyPassed, `${code}: privacy had passed before the watcher failure`);
+    const recs = records(w);
+    const inv = recs.findIndex((r) => r.type === 'invalidate' && r.stage === 'finalize');
+    const end = recs.findIndex((r) => r.type === 'stage-end' && r.stage === 'finalize');
+    assert.ok(inv >= 0 && inv < end, `${code}: durable invalidation precedes stage-end`);
+    assert.equal(recs[inv].reason, 'final-evidence-invalid');
+    assert.ok(recs[end].evidence.reasons.includes(`final-observation-unavailable:${code}`), code);
+    assert.equal(recs[end].halt, true);
+    assert.equal(w.evidence.length, 1);
+    assert.equal(Q.completenessOracle(recs).overall, 'FAIL', code);
+    assert.equal(w.evidence[0].overall, 'FAIL', code);
+    assert.ok(caseOf(w, 'privacy').reasons.includes('late-event-invalidated'), code);
+  }
 });
 
 test('H03: invalidate append failure propagates before stage-end and no receipt is built', async () => {
