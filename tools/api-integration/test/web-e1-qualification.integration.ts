@@ -104,7 +104,8 @@ async function v1(
   route: string,
   options: V1Options = {},
 ): Promise<V1Result> {
-  const headers: Record<string, string> = {};
+  // Test-only transport isolation between sequential fixture server incarnations.
+  const headers: Record<string, string> = { connection: 'close' };
   if (!options.unmarked) headers['x-offscreen-web-protocol'] = '1';
   if (options.cookie) headers['cookie'] = options.cookie;
   if (options.tag !== undefined) headers['x-offscreen-owner'] = options.tag;
@@ -570,6 +571,10 @@ test(
           new Date(String(afterBoot?.['expires_at'])).getTime() ===
             new Date(String(before['expires_at'])).getTime(),
           'observational bootstrap does not extend expiry',
+        );
+        assert.ok(
+          typeof boot.tag === 'string' && boot.tag.length > 0,
+          'bootstrap returned a valid owner tag before refresh',
         );
         const refreshed = await v1(
           apiOrigin,
@@ -1519,9 +1524,9 @@ test(
   async (t) => {
     await withAppIntegration(
       async (ctx) => {
-        await t.test('C browser races', () => groupC(ctx, t));
-        await t.test('D deterministic holds', () => groupD(ctx, t));
-        await t.test('E SSE and diagnostics', () => groupE(ctx, t));
+        await t.test('C browser races', (child) => groupC(ctx, child));
+        await t.test('D deterministic holds', (child) => groupD(ctx, child));
+        await t.test('E SSE and diagnostics', (child) => groupE(ctx, child));
       },
       { webE1: true },
     );
