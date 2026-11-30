@@ -1483,3 +1483,270 @@ test('T02 exec: unknown after spawn is never success (post-close proof failure, 
     } finally { f.cleanup(); }
   }
 });
+
+// ---- API-E1-12 T03: exclusive API lane fencing on the owned exec route ---------
+
+const API_PHASES = ['prepare-pending', 'create-pending', 'parked', 'activation-pending', 'active', 'park-incomplete'];
+const API_DEP_UID = '77777777-7777-4777-8777-777777777777';
+const API_PROOF = '/app/apps/agent-worker/dist/client/proof.js';
+const API_NORMAL = '/app/apps/agent-worker/dist/client/main.js';
+const H_MISSION = '90000000-0000-4000-8000-000000000001';
+const H_RUN = '91000000-0000-4000-8000-000000000001';
+const HISTORY = { missionId: H_MISSION, temporalRunId: H_RUN };
+
+function apiRecordFor(phase) {
+  const nodes = {};
+  for (const n of NODES) nodes[n] = { configId: CONFIG, manifestDigest: MANIFEST, targetDigest: DIGEST };
+  const wb = binding();
+  const record = {
+    version: 1, phase, namespaceUid: NS_UID, temporalNamespaceId: TEMPORAL_ID, deploymentUid: API_DEP_UID, createAttemptId: ATTEMPT,
+    desiredReplicas: 1,
+    binding: { ref: `offscreen-dev-workspace:api-foundation-${'1'.repeat(64)}`, fingerprint: '1'.repeat(64), digest: DIGEST, nodes },
+    workerBinding: { deploymentUid: DEP_UID, ref: wb.ref, digest: wb.digest, bundleSha256: wb.bundleSha256, temporalNamespaceId: TEMPORAL_ID },
+    manifestSha256: '8'.repeat(64),
+    journal: { device: '64769', inode: '1234', records: 1, bytes: 200, sha256: 'a'.repeat(64) },
+  };
+  if (phase === 'prepare-pending') Object.assign(record, { deploymentUid: null, binding: null, workerBinding: null, manifestSha256: null });
+  if (phase === 'create-pending') Object.assign(record, { deploymentUid: null, manifestSha256: null });
+  if (phase === 'parked') record.desiredReplicas = 0;
+  return record;
+}
+
+/** Direct registry write (test-only) of the retained apiFoundation field; undefined removes it. */
+function setApiRecord(root, value) {
+  const snapshot = JSON.parse(readFileSync(registryFilePath(root), 'utf8'));
+  if (value === undefined) delete snapshot.environmentsById['dev-1'].apiFoundation;
+  else snapshot.environmentsById['dev-1'].apiFoundation = value;
+  writeRegistry(root, snapshot);
+}
+function apiFixture(phase) {
+  const f = execFixture();
+  if (phase) setApiRecord(f.root, apiRecordFor(phase));
+  return f;
+}
+const tailOf = (f, n = 6) => f.spawns[0].args.slice(-n);
+async function finishRun(f, input, hooks = {}) {
+  const p = run(f, hooks, input);
+  await tick(20);
+  f.children[0].finish(OK_LINE, 0);
+  return p;
+}
+
+test('API-E1-12 T03 fixtures: every phase record validates against the Worker record', () => {
+  const f = execFixture();
+  try {
+    for (const phase of API_PHASES) setApiRecord(f.root, apiRecordFor(phase));
+    assert.equal(readExistingRegistryV2(f.root).environmentsById['dev-1'].apiFoundation.phase, 'park-incomplete');
+  } finally { f.cleanup(); }
+});
+
+test('API-E1-12 T03 every API phase refuses normal submit and unrestricted proof before beforeSpawn, intent or spawn', async () => {
+  for (const phase of API_PHASES) {
+    const f = apiFixture(phase);
+    try {
+      let hooks = 0;
+      const h = { beforeSpawn: () => { hooks += 1; }, exchange: () => { hooks += 1; } };
+      await assert.rejects(run(f, h, { clientArgs: ['submit', U4] }), refusalId('agent-exec-api-lane'), `${phase} submit`);
+      await assert.rejects(run(f, h, { mode: 'proof', clientArgs: undefined }), refusalId('agent-exec-api-lane'), `${phase} proof`);
+      await assert.rejects(run(f, h, { mode: 'proof', clientArgs: [] }), refusalId('agent-exec-api-lane'), `${phase} proof []`);
+      assert.equal(hooks, 0, `${phase} no hook`);
+      assert.equal(f.spawns.length, 0, `${phase} no spawn`);
+      assert.equal(f.releases, 3, `${phase} lock released on each refusal`);
+    } finally { f.cleanup(); }
+  }
+});
+
+test('API-E1-12 T03 every API phase permits normal get/reconcile and fixed history-only with exact argv and no extra args', async () => {
+  for (const phase of API_PHASES) {
+    const get = apiFixture(phase);
+    try {
+      const r = await finishRun(get, { clientArgs: ['get', U4, RUN] });
+      assert.equal(r.uncertain, false, `${phase} get`);
+      assert.equal(r.identity.apiLane, true);
+      assert.deepEqual(tailOf(get, 6), ['--', 'node', API_NORMAL, 'get', U4, RUN], `${phase} get argv`);
+    } finally { get.cleanup(); }
+    const rec2 = apiFixture(phase);
+    try {
+      const r = await finishRun(rec2, { clientArgs: ['reconcile', U4] });
+      assert.equal(r.uncertain, false, `${phase} reconcile`);
+      assert.deepEqual(tailOf(rec2, 5), ['--', 'node', API_NORMAL, 'reconcile', U4]);
+    } finally { rec2.cleanup(); }
+    const hist = apiFixture(phase);
+    try {
+      const r = await finishRun(hist, { mode: 'proof', clientArgs: undefined, historyOnly: HISTORY });
+      assert.equal(r.uncertain, false, `${phase} history`);
+      assert.equal(r.identity.apiLane, true);
+      assert.deepEqual(tailOf(hist, 6), ['--', 'node', API_PROOF, '--history-only', H_MISSION, H_RUN], `${phase} history argv`);
+      assert.equal(hist.spawns.length, 1);
+      assert.equal(hist.spawns[0].args.includes('-t'), false);
+    } finally { hist.cleanup(); }
+  }
+  assert.deepEqual(
+    buildAgentExecArgs({ namespace: NS, podName: 'p', apiLane: true }, 'proof', [], HISTORY).slice(-6),
+    ['--', 'node', API_PROOF, '--history-only', H_MISSION, H_RUN],
+  );
+});
+
+test('API-E1-12 T03 history-only identity enforcement: UUIDv4 mission, canonical run, proof-only, no arbitrary args', async () => {
+  const f = apiFixture('active');
+  try {
+    for (const bad of [
+      'x', 1, true, { missionId: H_MISSION }, { temporalRunId: H_RUN }, { missionId: 'nope', temporalRunId: H_RUN },
+      { missionId: H_MISSION, temporalRunId: 'nope' }, { missionId: 'A0000000-0000-4000-8000-00000000000A', temporalRunId: H_RUN }, { missionId: 7, temporalRunId: H_RUN },
+    ]) {
+      await assert.rejects(run(f, {}, { mode: 'proof', clientArgs: undefined, historyOnly: bad }), refusalId('agent-exec-args'), JSON.stringify(bad));
+    }
+    // history-only is a proof-mode discriminator; normal mode never accepts it
+    await assert.rejects(run(f, {}, { clientArgs: ['get', U4, RUN], historyOnly: HISTORY }), refusalId('agent-exec-args'));
+    // proof mode never accepts arbitrary arguments, history-only or not
+    await assert.rejects(run(f, {}, { mode: 'proof', clientArgs: ['--history-only', H_MISSION, H_RUN], historyOnly: HISTORY }), refusalId('agent-exec-args'));
+    await assert.rejects(run(f, {}, { mode: 'proof', clientArgs: ['x'], historyOnly: HISTORY }), refusalId('agent-exec-args'));
+    assert.equal(f.spawns.length, 0);
+    // a canonical but non-v4 mission is never spawned on an API lane
+    await assert.rejects(
+      run(f, {}, { mode: 'proof', clientArgs: undefined, historyOnly: { missionId: '90000000-0000-1000-8000-000000000001', temporalRunId: H_RUN } }),
+      refusalId('agent-exec-api-lane'),
+    );
+    assert.equal(f.spawns.length, 0);
+  } finally { f.cleanup(); }
+  assert.throws(() => buildAgentExecArgs({ namespace: NS, podName: 'p', apiLane: true }, 'proof', []), refusalId('agent-exec-api-lane'));
+  assert.throws(() => buildAgentExecArgs({ namespace: NS, podName: 'p', apiLane: true }, 'proof', [], { missionId: 'x', temporalRunId: H_RUN }), refusalId('agent-exec-api-lane'));
+});
+
+test('API-E1-12 T03 invalid, corrupt or unreadable apiFoundation record refuses every mode including get and history', async () => {
+  const good = apiRecordFor('active');
+  const bads = [
+    ['explicit null', null], ['array', []], ['string', 'active'], ['empty object', {}],
+    ['extra key', { ...good, extra: 1 }], ['version 2', { ...good, version: 2 }], ['unknown phase', { ...good, phase: 'running' }],
+    ['missing journal', (() => { const r = { ...good }; delete r.journal; return r; })()], ['bad namespace uid', { ...good, namespaceUid: 'x' }],
+  ];
+  for (const [name, value] of bads) {
+    const f = execFixture();
+    try {
+      setApiRecord(f.root, value);
+      let hooks = 0;
+      const h = { beforeSpawn: () => { hooks += 1; } };
+      for (const input of [
+        { clientArgs: ['get', U4, RUN] }, { clientArgs: ['reconcile', U4] }, { clientArgs: ['submit', U4] },
+        { mode: 'proof', clientArgs: undefined, historyOnly: HISTORY }, { mode: 'proof', clientArgs: undefined },
+      ]) {
+        await assert.rejects(run(f, h, input), refusalId('agent-exec-api-record'), `${name} ${JSON.stringify(input)}`);
+      }
+      assert.equal(hooks, 0, name);
+      assert.equal(f.spawns.length, 0, name);
+    } finally { f.cleanup(); }
+  }
+  const f = apiFixture('active');
+  try {
+    fsx.writeFileSync(registryFilePath(f.root), '{ not json');
+    await assert.rejects(run(f, {}, { clientArgs: ['get', U4, RUN] }), refusalId('agent-exec-api-record'));
+    assert.equal(f.spawns.length, 0);
+  } finally { f.cleanup(); }
+});
+
+test('API-E1-12 T03 record is re-read at all three identity points', async () => {
+  // 1. appears between the first read and spawn (inside beforeSpawn): ordinary submit and proof refuse, no spawn
+  for (const [label, input] of [['submit', { clientArgs: ['submit', U4] }], ['proof', { mode: 'proof', clientArgs: undefined }]]) {
+    const f = execFixture();
+    try {
+      await assert.rejects(run(f, { beforeSpawn: () => setApiRecord(f.root, apiRecordFor('parked')) }, input), refusalId('agent-exec-api-lane'), label);
+      assert.equal(f.spawns.length, 0, label);
+      assert.equal(f.releases, 1);
+    } finally { f.cleanup(); }
+  }
+  // 1b. appears before spawn for an otherwise-permitted verb: the lane identity changed, no spawn
+  {
+    const f = execFixture();
+    try {
+      await assert.rejects(run(f, { beforeSpawn: () => setApiRecord(f.root, apiRecordFor('active')) }, { clientArgs: ['get', U4, RUN] }), refusalId('agent-exec-pod'));
+      assert.equal(f.spawns.length, 0);
+    } finally { f.cleanup(); }
+  }
+  // 2. an API record that becomes invalid or vanishes before spawn refuses, no spawn
+  for (const [label, next, id] of [['corrupted', { version: 9 }, 'agent-exec-api-record'], ['removed', undefined, 'agent-exec-pod']]) {
+    const f = apiFixture('active');
+    try {
+      await assert.rejects(
+        run(f, { beforeSpawn: () => setApiRecord(f.root, next) }, { mode: 'proof', clientArgs: undefined, historyOnly: HISTORY }),
+        refusalId(id), label,
+      );
+      assert.equal(f.spawns.length, 0, label);
+    } finally { f.cleanup(); }
+  }
+  // 3. final identity: changed or invalid after spawn is transport-uncertain, never success
+  for (const [label, fixturePhase, next, reason] of [
+    ['removed', 'active', undefined, 'final-identity-changed'],
+    ['corrupted', 'active', { version: 9 }, 'final-identity-unverified'],
+    ['appeared', null, apiRecordFor('active'), 'final-identity-changed'],
+  ]) {
+    const f = apiFixture(fixturePhase);
+    try {
+      const input = fixturePhase ? { mode: 'proof', clientArgs: undefined, historyOnly: HISTORY } : { clientArgs: ['get', U4, RUN] };
+      const r = await finishRun(f, input, { exchange: (c) => { setApiRecord(f.root, next); c.stdin.end(); } });
+      assert.equal(f.spawns.length, 1, label);
+      assert.equal(r.uncertain, true, label);
+      assert.equal(r.finalIdentity, null, label);
+      assert.ok(r.reasons.includes(reason), `${label}: ${r.reasons}`);
+      assert.equal(r.classification.classification, 'transport-uncertain', label);
+      assert.equal(r.classification.code, 'agent-exec-identity-lost', label);
+      assert.equal(f.releases, 1);
+    } finally { f.cleanup(); }
+  }
+});
+
+test('API-E1-12 T03 no injected hook, dep or input property can bypass the lane or make proof mode read-only by name', async () => {
+  const f = apiFixture('active');
+  try {
+    f.deps.readApiFoundationRecord = () => null;
+    f.deps.assertApiLane = () => false;
+    f.deps.apiFoundation = null;
+    f.deps.historyOnly = HISTORY;
+    f.deps.readOnly = true;
+    f.deps.mode = 'history';
+    const hooks = { readOnly: true, historyOnly: HISTORY, isHistoryOnly: () => true, beforeSpawn: () => { throw new Error('must not run'); } };
+    await assert.rejects(run(f, hooks, { mode: 'proof', clientArgs: undefined, readOnly: true, proofMode: 'history', exec: 'history' }), refusalId('agent-exec-api-lane'));
+    await assert.rejects(run(f, hooks, { clientArgs: ['submit', U4], readOnly: true, apiLane: false }), refusalId('agent-exec-api-lane'));
+    await assert.rejects(run(f, hooks, { mode: 'history', clientArgs: undefined, historyOnly: HISTORY }), refusalId('agent-exec-mode'));
+    await assert.rejects(run(f, hooks, { mode: 'proof', clientArgs: undefined, historyOnly: true }), refusalId('agent-exec-args'));
+    assert.equal(f.spawns.length, 0);
+  } finally { f.cleanup(); }
+});
+
+test('API-E1-12 T03 ordinary Worker slot (no record) keeps old behavior: submit passes, plain proof argv even with a supplied history identity', async () => {
+  const submit = execFixture();
+  try {
+    const r = await finishRun(submit, { clientArgs: ['submit', U4] }, { exchange: (c) => c.stdin.end('x') });
+    assert.equal(r.uncertain, false);
+    assert.equal(r.identity.apiLane, false);
+    assert.deepEqual(tailOf(submit, 4), ['node', API_NORMAL, 'submit', U4]);
+  } finally { submit.cleanup(); }
+  for (const input of [{ mode: 'proof', clientArgs: undefined }, { mode: 'proof', clientArgs: undefined, historyOnly: HISTORY }]) {
+    const f = execFixture();
+    try {
+      const r = await finishRun(f, input, { exchange: (c) => c.stdin.end() });
+      assert.equal(r.uncertain, false);
+      assert.equal(r.identity.apiLane, false);
+      assert.deepEqual(f.spawns[0].args.slice(-3), ['--', 'node', API_PROOF], 'byte-identical plain proof argv');
+      assert.equal(f.spawns[0].args.includes('--history-only'), false);
+    } finally { f.cleanup(); }
+  }
+  assert.equal(
+    buildAgentExecArgs({ namespace: NS, podName: 'p', apiLane: false }, 'proof', [], HISTORY).join(' '),
+    `--context kind-offscreen-dev -n ${NS} exec -i p -c agent-worker -- node ${API_PROOF}`,
+  );
+});
+
+// DEFECT evidence (source not edited by T03): withOwnedAgentExec validates historyOnly.missionId only as a canonical UUID,
+// so a non-v4 mission passes input validation and beforeSpawn (the session journals its intent) and is refused only later
+// in buildAgentExecArgs. The contract requires UUIDv4 mission enforcement before intent. Remove `todo` once fixed.
+test('API-E1-12 T03 non-v4 history mission is refused before beforeSpawn/intent', async () => {
+  const f = apiFixture('active');
+  try {
+    let hooks = 0;
+    await assert.rejects(
+      run(f, { beforeSpawn: () => { hooks += 1; } }, { mode: 'proof', clientArgs: undefined, historyOnly: { missionId: '90000000-0000-1000-8000-000000000001', temporalRunId: H_RUN } }),
+      (e) => e.id === 'agent-exec-args' || e.id === 'agent-exec-api-lane',
+    );
+    assert.equal(hooks, 0, 'beforeSpawn must not run for a non-v4 mission');
+  } finally { f.cleanup(); }
+});

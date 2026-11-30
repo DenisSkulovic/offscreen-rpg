@@ -383,6 +383,7 @@ function validateMissions(missions) {
  * { records:[journal records], complete:boolean, expectedFrames:number }.
  */
 async function runSession({ journal, runId, slot, deps = {}, spec, requirePrefix }) {
+  const historyOnly = spec.historyOnly ?? null;
   if (!uuid(runId)) throw proofError('run-id-invalid');
   if (!isRecord(slot) || typeof slot.slotId !== 'string' || typeof slot.registryRoot !== 'string') throw proofError('slot-invalid');
   const t = { ackMs: ACK_MS, confirmMs: CONFIRM_MS, totalMs: TOTAL_MS, ...(deps.proofTimeouts ?? {}) };
@@ -488,7 +489,7 @@ async function runSession({ journal, runId, slot, deps = {}, spec, requirePrefix
   let beforeSpawnError = null;
   try {
     result = await (deps.withExec ?? withOwnedAgentExec)(
-      { registryRoot: slot.registryRoot, slotId: slot.slotId, mode: 'proof' },
+      { registryRoot: slot.registryRoot, slotId: slot.slotId, mode: 'proof', ...(historyOnly ? { historyOnly } : {}) },
       { beforeSpawn, exchange, finalize },
       deps.exec ?? {},
     );
@@ -604,6 +605,7 @@ export function runHistorySession({ journal, runId, missionId, temporalRunId, op
   const spec = {
     stage,
     items: [],
+    historyOnly: { missionId, temporalRunId },
     beginKind: 'history-begin',
     beginFields: { missionId, temporalRunId },
     intentExtra: { missionId, temporalRunId, operationId },
