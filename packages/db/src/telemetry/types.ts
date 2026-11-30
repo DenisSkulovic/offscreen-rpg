@@ -10,7 +10,16 @@ export type DatabaseTelemetryOperation =
 export type DatabaseTelemetryOutcome = 'ok' | 'error';
 
 export type DatabaseRegisteredOperationName =
-  'database.probe' | 'database.managed' | 'database.transaction';
+  | 'database.probe'
+  | 'database.managed'
+  | 'database.transaction'
+  | 'library.read'
+  | 'library.reference'
+  | 'library.opening'
+  | 'library.mutation'
+  | 'library.seal'
+  | 'library.prepare'
+  | 'library.custody';
 
 export type DatabaseTelemetryEvent = Readonly<{
   operation: DatabaseTelemetryOperation;
@@ -45,6 +54,13 @@ const REGISTERED_OPERATION_NAMES = new Set<DatabaseRegisteredOperationName>([
   'database.probe',
   'database.managed',
   'database.transaction',
+  'library.read',
+  'library.reference',
+  'library.opening',
+  'library.mutation',
+  'library.seal',
+  'library.prepare',
+  'library.custody',
 ]);
 
 export function resolveRegisteredOperationName(
