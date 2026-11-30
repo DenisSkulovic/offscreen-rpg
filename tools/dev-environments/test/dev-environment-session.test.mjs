@@ -2213,3 +2213,236 @@ test('T04 retained record: present-but-unselected stays explicit, absent is null
   assert.throws(() => retainedApiFoundationSelection({ slotId: 'dev-1', apiFoundation: { ...record, journal: undefined } }), (e) => e?.id === 'api-foundation-invalid');
   assert.throws(() => retainedApiFoundationSelection({ slotId: 'dev-1', apiFoundation: 'x' }), (e) => e?.id === 'api-foundation-invalid');
 });
+
+// ================================================================ API-E1-14 T04 part 2: API-before-Worker park
+{
+  const A_NS_UID = '11111111-1111-4111-8111-111111111111';
+  const A_TEMPORAL = '22222222-2222-4222-8222-222222222222';
+  const A_DEP = '33333333-3333-4333-8333-333333333333';
+  const A_ATTEMPT = '44444444-4444-4444-8444-444444444444';
+  const A_WORKER = '55555555-5555-4555-8555-555555555555';
+  const A_FP = 'a'.repeat(64);
+  const A_DIGEST = `sha256:${'b'.repeat(64)}`;
+  const A_NODES = ['offscreen-dev-control-plane', 'offscreen-dev-worker'];
+  const apiRec = (over = {}) => ({
+    version: 1,
+    phase: 'active',
+    namespaceUid: A_NS_UID,
+    temporalNamespaceId: A_TEMPORAL,
+    deploymentUid: A_DEP,
+    createAttemptId: A_ATTEMPT,
+    desiredReplicas: 1,
+    binding: {
+      ref: `offscreen-dev-workspace:api-foundation-${A_FP}`,
+      fingerprint: A_FP,
+      digest: A_DIGEST,
+      nodes: Object.fromEntries(
+        A_NODES.map((n) => [n, { configId: `sha256:${'c'.repeat(64)}`, manifestDigest: `sha256:${'d'.repeat(64)}`, targetDigest: A_DIGEST }]),
+      ),
+    },
+    workerBinding: {
+      deploymentUid: A_WORKER,
+      ref: `offscreen-dev-workspace:agent-${'e'.repeat(64)}`,
+      digest: A_DIGEST,
+      bundleSha256: '9'.repeat(64),
+      temporalNamespaceId: A_TEMPORAL,
+    },
+    manifestSha256: '8'.repeat(64),
+    journal: { device: '1', inode: '2', records: 1, bytes: 10, sha256: '0'.repeat(64) },
+    ...over,
+  });
+  const workerRec = () => ({
+    version: 1,
+    namespaceUid: A_NS_UID,
+    temporalNamespaceId: A_TEMPORAL,
+    deploymentUid: A_WORKER,
+    createAttemptId: A_ATTEMPT,
+    phase: 'active',
+    binding: {
+      ref: `offscreen-dev-workspace:agent-${'e'.repeat(64)}`,
+      fingerprint: 'e'.repeat(64),
+      digest: A_DIGEST,
+      bundleSha256: '9'.repeat(64),
+      nodes: Object.fromEntries(
+        A_NODES.map((n) => [n, { configId: `sha256:${'c'.repeat(64)}`, manifestDigest: `sha256:${'d'.repeat(64)}`, targetDigest: A_DIGEST }]),
+      ),
+    },
+    desiredReplicas: 1,
+    memoryProfile: 'lean',
+    manifestSha256: 'f'.repeat(64),
+  });
+  const zeroDesired = () => Object.fromEntries([...PARKED, 'agent-worker', 'api-foundation'].map((r) => [r, 0]));
+  const activeExtra = { startedAt: '2026-11-29T00:00:00.000Z', parked: false, released: false };
+  const apiParkRun = (rig, over = {}, events = []) => {
+    const live = new Map([[40, '100'], [41, '100']]);
+    const result = parkSelectedEnvironment({
+      portOccupied: () => false,
+      owner: rig.record,
+      sessionRoot: rig.sessions,
+      apiFoundationRecord: apiRec(),
+      observeOwnership: (i) => observeV2SessionOwnership(i),
+      processDeps: { pidAlive: (p) => live.has(p), readStartTicks: (p) => live.get(p) ?? null, sleep: () => {} },
+      signal: (pid, sig) => { events.push(`signal:${pid}:${sig}`); live.delete(pid); },
+      scaleRole: (_n, role) => events.push(`scale:${role}`),
+      readDesiredReplicas: zeroDesired,
+      parkApiFoundation: () => { events.push('api'); return { ok: true }; },
+      parkAgentWorker: () => { events.push('agent'); return { ok: true }; },
+      clearReservation: () => events.push('clear'),
+      ...over,
+    });
+    return { result, events, live };
+  };
+
+  test('API park runs after Tilt/forwarder stop and scale, before the Worker park, and only then releases', () => {
+    const rig = parkRig('offscreen-api-order', activeExtra);
+    const { result, events } = apiParkRun(rig, { agentWorkerRecord: workerRec() });
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.equal(result.reason, 'parked');
+    const iApi = events.indexOf('api');
+    const iAgent = events.indexOf('agent');
+    assert.ok(iApi > events.findIndex((e) => e.startsWith('signal:')), 'API after process stop');
+    assert.ok(iApi > events.lastIndexOf('scale:game-relay'), 'API after the six scales');
+    assert.ok(iAgent > iApi, 'Worker park after API park');
+    assert.ok(events.indexOf('clear') > iAgent, 'reservation cleared last');
+    assert.equal(result.apiFoundation.laneReleased, false);
+    assert.equal(JSON.parse(rig.bytes()).parked, true);
+    assert.equal(JSON.parse(rig.bytes()).apiFoundation, undefined);
+    rig.cleanup();
+  });
+
+  test('failed signal keeps the session parkIncomplete and parks neither API nor Worker', () => {
+    const rig = parkRig('offscreen-api-signalfail', activeExtra);
+    const { result, events } = apiParkRun(rig, {
+      agentWorkerRecord: workerRec(),
+      signal: () => { throw new Error('EPERM'); },
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.reason, 'signal-failed');
+    assert.equal(JSON.parse(rig.bytes()).parkIncomplete, true);
+    assert.equal(JSON.parse(rig.bytes()).parked, false);
+    assert.deepEqual(events, [], 'no scale, API park, Worker park or clear');
+    rig.cleanup();
+  });
+
+  test('a child that survives SIGTERM and SIGKILL keeps parkIncomplete and parks nothing', () => {
+    const rig = parkRig('offscreen-api-childclose', activeExtra);
+    const { result, events } = apiParkRun(rig, {
+      agentWorkerRecord: workerRec(),
+      signal: () => {},
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.reason, 'process-stop-incomplete');
+    assert.equal(JSON.parse(rig.bytes()).parkIncomplete, true);
+    assert.equal(events.includes('api'), false);
+    assert.equal(events.includes('agent'), false);
+    assert.equal(events.some((e) => e.startsWith('scale:')), false);
+    rig.cleanup();
+  });
+
+  test('API park failure still runs the Worker park and reports secondaryFailure; session stays parkIncomplete', () => {
+    const rig = parkRig('offscreen-api-secondary', activeExtra);
+    const events = [];
+    const { result } = apiParkRun(rig, {
+      agentWorkerRecord: workerRec(),
+      parkApiFoundation: () => { events.push('api'); return { ok: false, reason: 'api_foundation_not_quiescent', laneFrozen: true }; },
+      parkAgentWorker: () => { events.push('agent'); return { ok: false, reason: 'agent_worker_scale_failed' }; },
+    }, events);
+    assert.equal(result.ok, false);
+    assert.equal(result.reason, 'api_foundation_not_quiescent');
+    assert.equal(result.secondaryFailure, 'agent_worker_scale_failed');
+    assert.equal(result.apiFoundation.laneFrozen, true);
+    assert.equal(result.apiFoundation.laneReleased, false);
+    assert.ok(events.indexOf('agent') > events.indexOf('api'));
+    assert.equal(events.includes('clear'), false);
+    const written = JSON.parse(rig.bytes());
+    assert.equal(written.parkIncomplete, true);
+    assert.equal(written.parked, false);
+    assert.equal(written.released, false);
+    rig.cleanup();
+  });
+
+  test('API park failure with a healthy Worker park still refuses release and runs the Worker', () => {
+    const rig = parkRig('offscreen-api-only-fail', activeExtra);
+    const events = [];
+    const { result } = apiParkRun(rig, {
+      agentWorkerRecord: workerRec(),
+      parkApiFoundation: () => { events.push('api'); return { ok: false, reason: 'api_foundation_scale_failed' }; },
+    }, events);
+    assert.equal(result.reason, 'api_foundation_scale_failed');
+    assert.equal(result.secondaryFailure, undefined);
+    assert.ok(events.includes('agent'));
+    assert.equal(events.includes('clear'), false);
+    assert.equal(JSON.parse(rig.bytes()).parkIncomplete, true);
+    rig.cleanup();
+  });
+
+  test('pendingSpawn, unknown or conflicting API session ownership refuses before any signal or scale', () => {
+    // pendingSpawn
+    const pend = pendingRig('offscreen-api-pending', 'active');
+    const trap = [];
+    const hooks = {
+      signal: () => trap.push('signal'),
+      scaleRole: () => trap.push('scale'),
+      parkApiFoundation: () => { trap.push('api'); return { ok: true }; },
+      parkAgentWorker: () => { trap.push('agent'); return { ok: true }; },
+      clearReservation: () => trap.push('clear'),
+    };
+    const refused = parkSelectedEnvironment({
+      portOccupied: () => false,
+      owner: pend.record,
+      sessionRoot: pend.sessions,
+      apiFoundationRecord: apiRec(),
+      processDeps: procs(new Map([[40, '100'], [41, '100']])),
+      readDesiredReplicas: zeroDesired,
+      ...hooks,
+    });
+    assert.equal(refused.reason, 'pending_spawn');
+    assert.equal(readFileSync(pend.file, 'utf8'), pend.bytes);
+    pend.cleanup();
+    // unknown / conflict through the injected ownership observation
+    for (const state of ['unknown', 'conflict']) {
+      const rig = parkRig(`offscreen-api-own-${state}`, activeExtra);
+      const before = rig.bytes();
+      const r = parkSelectedEnvironment({
+        portOccupied: () => false,
+        owner: rig.record,
+        sessionRoot: rig.sessions,
+        apiFoundationRecord: apiRec(),
+        observeOwnership: () => ({ state, reason: 'x' }),
+        processDeps: procs(new Map([[40, '100'], [41, '100']])),
+        readDesiredReplicas: zeroDesired,
+        ...hooks,
+      });
+      assert.equal(r.ok, false, state);
+      assert.equal(r.reason, `api_foundation_session_${state}`);
+      assert.equal(rig.bytes(), before, 'no write');
+      rig.cleanup();
+    }
+    // real conflicting observation: a live foreign process incarnation
+    const rig = parkRig('offscreen-api-own-real', activeExtra);
+    const r = parkSelectedEnvironment({
+      portOccupied: () => false,
+      owner: rig.record,
+      sessionRoot: rig.sessions,
+      apiFoundationRecord: apiRec(),
+      observeOwnership: (i) => observeV2SessionOwnership(i),
+      processDeps: { pidAlive: () => true, readStartTicks: () => null },
+      readDesiredReplicas: zeroDesired,
+      ...hooks,
+    });
+    assert.equal(r.ok, false);
+    assert.deepEqual(trap, [], 'no signal, scale, API park, Worker park or clear in any refusal');
+    rig.cleanup();
+  });
+
+  test('an unreadable or invalid API record refuses before any signal or scale', () => {
+    for (const over of [{ apiFoundationReadError: 'EIO' }, { apiFoundationRecord: { version: 1, phase: 'bogus' } }]) {
+      const rig = parkRig('offscreen-api-badrec', activeExtra);
+      const { result, events } = apiParkRun(rig, over);
+      assert.equal(result.ok, false);
+      assert.match(result.reason, /^api_foundation_record_(unreadable|invalid)$/);
+      assert.deepEqual(events, []);
+      rig.cleanup();
+    }
+  });
+}

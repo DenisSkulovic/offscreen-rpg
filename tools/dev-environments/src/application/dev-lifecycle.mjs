@@ -39,6 +39,7 @@ import {
   isAllocatorRefusal as isSelectionRefusal,
   readEnvironmentSession,
   readEnvironmentSessionState,
+  observeV2SessionOwnership,
   writeEnvironmentSessionVerified,
   desiredLeftoverRoles,
   parkSelectedEnvironment,
@@ -55,6 +56,16 @@ import {
   evaluateAgentReadiness,
   prepareAgentHandoff,
 } from '../application/dev-agent-observation.mjs';
+import { buildApiParkInputs } from '../application/dev-api-foundation-park.mjs';
+import {
+  buildApiTiltEnv,
+  completeApiActivation,
+  readApiNamespaceObject,
+  evaluateApiReadiness,
+  prepareApiHandoff,
+} from '../application/dev-api-foundation-observation.mjs';
+import { rollbackFirstPairedIntent } from '../application/dev-api-foundation-startup.mjs';
+import { verifyAdmittedApiImage } from '../../../../infra/images/distribution/kind-image-loader.mjs';
 import {
   fingerprintDevImageContext,
   UNION_ROLE_FILTER,
@@ -354,6 +365,9 @@ function waitOwnedProcessExitPoll() {
  *   readAgentWorkerRecord?: (registryRoot: string, slotId: string) => object | null,
  *   agentPark?: Record<string, any>,
  *   agentParkTimeoutMs?: number,
+ *   readApiFoundationRecord?: (registryRoot: string, slotId: string) => object | null,
+ *   apiPark?: Record<string, any>,
+ *   apiParkTimeoutMs?: number,
  *   ownedProcessPoll?: () => void,
  *   log?: (line: string) => void,
  *   workloadsTouched?: boolean,
@@ -388,6 +402,13 @@ export function rollbackFailedOwnedStartup(input) {
     deps: input,
   });
   const agentRecord = agentInputs.agentWorkerRecord;
+  const apiInputs = buildApiParkInputs({
+    registryRoot: input.registryRoot,
+    owner: input.owner,
+    slotLock: input.slotLock,
+    deps: input,
+  });
+  const apiRecord = apiInputs.apiFoundationRecord;
   if (!environmentSession) {
     try {
       for (const child of input.ephemeralChildren ?? []) {
@@ -418,10 +439,16 @@ export function rollbackFailedOwnedStartup(input) {
       if (agentInputs.agentWorkerReadError) {
         throw new Error(agentInputs.agentWorkerReadError);
       }
+      if (apiInputs.apiFoundationReadError) {
+        throw new Error(apiInputs.apiFoundationReadError);
+      }
       // Without a session an active or pending optional role is never parked
       // or released; only a retained parked record may proceed (verified).
       if (agentRecord && agentRecord.phase !== 'parked') {
         throw new Error('agent_worker_missing_session');
+      }
+      if (apiRecord && apiRecord.phase !== 'parked') {
+        throw new Error('api_foundation_missing_session');
       }
       if (!workloadsTouched) {
         log(`startup-aborted: ${input.reason}; ${namespace}`);
@@ -451,7 +478,7 @@ export function rollbackFailedOwnedStartup(input) {
     const desired = (
       input.readDesiredReplicas ?? ((ns) => readDevSlotDesiredReplicas(ns))
     )(namespace);
-    const leftover = desiredLeftoverRoles(desired, agentRecord);
+    const leftover = desiredLeftoverRoles(desired, agentRecord, apiRecord);
     if (leftover.length > 0) {
       log(
         `rollback-incomplete: ${input.reason}; replicas still desired; ${JSON.stringify({ ...ownedResources, leftover })}`,
@@ -462,6 +489,16 @@ export function rollbackFailedOwnedStartup(input) {
         parked: false,
         ownedResources: { ...ownedResources, leftover },
       };
+    }
+    if (apiRecord) {
+      // Retained parked API first (then the Worker): same zero evidence, no write.
+      const verified = apiInputs.parkApiFoundation(apiRecord);
+      if (verified?.ok !== true) {
+        log(
+          `rollback-incomplete: ${input.reason}; ${verified?.reason ?? 'api_foundation_park_failed'}; ${JSON.stringify(ownedResources)}`,
+        );
+        return { ok: false, id: 'rollback-incomplete', parked: false, reason: verified?.reason, ownedResources };
+      }
     }
     if (agentRecord) {
       // Retained parked role: same zero and quiescence evidence, no write.
@@ -496,6 +533,7 @@ export function rollbackFailedOwnedStartup(input) {
       portOccupied:
         input.portOccupied ?? ((ports) => observeOwnedLoopbackPortsSync(ports)),
       ...agentInputs,
+      ...apiInputs,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -524,7 +562,7 @@ export function rollbackFailedOwnedStartup(input) {
   const desired = (
     input.readDesiredReplicas ?? ((ns) => readDevSlotDesiredReplicas(ns))
   )(namespace);
-  const leftover = desiredLeftoverRoles(desired, agentRecord);
+  const leftover = desiredLeftoverRoles(desired, agentRecord, apiRecord);
   if (leftover.length > 0) {
     log(
       `rollback-incomplete: ${input.reason}; replicas still desired; ${JSON.stringify({ ...ownedResources, leftover })}`,
@@ -593,6 +631,31 @@ export function readDevSlotDesiredReplicas(namespace, spawnFn = spawnSync) {
   }
   const optionalText = String(optional.stdout).trim();
   if (optionalText !== '') desired['agent-worker'] = Number(optionalText);
+  // API foundation inventory: same rule; an unreadable or non-numeric value is
+  // unknown and never counts as zero (desiredLeftoverRoles).
+  const api = spawnFn(
+    'kubectl',
+    [
+      '--context',
+      'kind-offscreen-dev',
+      '-n',
+      namespace,
+      'get',
+      'deploy',
+      'api-foundation',
+      '--ignore-not-found',
+      '-o',
+      'jsonpath={.spec.replicas}',
+    ],
+    { encoding: 'utf8' },
+  );
+  if (api.status !== 0) {
+    throw new Error(
+      api.stderr || `replica read failed for ${namespace}/api-foundation`,
+    );
+  }
+  const apiText = String(api.stdout).trim();
+  if (apiText !== '') desired['api-foundation'] = Number(apiText);
   return desired;
 }
 
@@ -1181,6 +1244,12 @@ function runOwnedEnvironmentParkOperation(input, slotLockHandle = null) {
     slotLock,
     deps,
   });
+  const apiInputs = buildApiParkInputs({
+    registryRoot: input.registryRoot,
+    owner: input.owner,
+    slotLock,
+    deps,
+  });
   const readStart =
     deps.readStartTicks ?? ((pid) => readProcessStartTicks(pid));
   const sessionRoot = environmentSessionRoot(input.registryRoot);
@@ -1214,6 +1283,7 @@ function runOwnedEnvironmentParkOperation(input, slotLockHandle = null) {
       portOccupied:
         deps.portOccupied ?? ((ports) => observeOwnedLoopbackPortsSync(ports)),
       ...agentInputs,
+      ...apiInputs,
     });
     const log = deps.log ?? ((line) => console.error(line));
     if (!park?.ok || park.released !== true) {
@@ -1239,6 +1309,7 @@ function runOwnedEnvironmentParkOperation(input, slotLockHandle = null) {
     const leftover = desiredLeftoverRoles(
       desired,
       agentInputs.agentWorkerRecord,
+      apiInputs.apiFoundationRecord,
     );
     if (leftover.length > 0) {
       log(
@@ -1271,6 +1342,9 @@ function runOwnedEnvironmentParkOperation(input, slotLockHandle = null) {
     readAgentWorkerRecord: deps.readAgentWorkerRecord,
     agentPark: deps.agentPark,
     agentParkTimeoutMs: deps.agentParkTimeoutMs,
+    readApiFoundationRecord: deps.readApiFoundationRecord,
+    apiPark: deps.apiPark,
+    apiParkTimeoutMs: deps.apiParkTimeoutMs,
     portOccupied: deps.portOccupied,
   });
 }
@@ -1458,6 +1532,19 @@ function settleOwnedChild({ identity, exited, signal, processDeps, poll }) {
 function describePending(session) {
   const p = session?.pendingSpawn;
   return `slot ${session?.slotId} has a pending ${p?.kind ?? 'unknown'} spawn (attempt ${p?.attemptId ?? 'unknown'}, child identity ${p?.child ? 'known' : 'unknown'}); the session file is preserved and needs explicit separately authorized recovery`;
+}
+
+/** Live API handoff dependencies layered over the live agent dependencies. */
+async function createLiveApiHandoffDeps(agentDeps, { registryRoot, ownerRecord, slotLock, run, extra }) {
+  const registry = await import('../domain/dev-worktree-registry.mjs');
+  return {
+    ...agentDeps,
+    observeNamespaceObject: (namespace) => readApiNamespaceObject({ namespace, run }),
+    verifyImage: verifyAdmittedApiImage,
+    casApi: (args) =>
+      registry.compareAndWriteApiFoundation({ registryRoot, slotId: ownerRecord.slotId, slotLock, ...args }),
+    ...(extra ?? {}),
+  };
 }
 
 /** @param {RunDevTiltLaunchDeps} deps */
@@ -1754,9 +1841,14 @@ async function runScopedDevTiltLaunch(deps) {
         owner: ownerRecord,
         launchAdmissionProved: true,
         ...(deps.agentWorkerSelection !== undefined ||
-        ownerRecord.agentWorker !== undefined
+        ownerRecord.agentWorker !== undefined ||
+        deps.apiFoundationSelection !== undefined ||
+        (ownerRecord.apiFoundation !== undefined && ownerRecord.apiFoundation !== null)
           ? {
               slotLock: slotOperationLock,
+              ...(deps.apiFoundationSelection !== undefined
+                ? { apiFoundationSelection: deps.apiFoundationSelection }
+                : {}),
               ...(deps.agentWorkerSelection !== undefined
                 ? { agentWorkerSelection: deps.agentWorkerSelection }
                 : {}),
@@ -1776,6 +1868,32 @@ async function runScopedDevTiltLaunch(deps) {
       return;
     }
     if (!slot?.ok || slot.readyForWorkloads !== true) {
+      if (
+        slot?.pendingRoles?.agentWorker === 'prepare-pending' &&
+        slot?.pendingRoles?.apiFoundation === 'prepare-pending' &&
+        slotOperationLock
+      ) {
+        // Proven pre-effect failure of the FIRST paired intent only; the
+        // function re-verifies every precondition and otherwise retains custody.
+        try {
+          const liveAgent =
+            deps.agentStartup ??
+            (await createLiveAgentDeps({ owner: ownerRecord, registryRoot, slotLock: slotOperationLock, worktree }));
+          const rolled = await rollbackFirstPairedIntent(
+            { record: ownerRecord },
+            await createLiveApiHandoffDeps(liveAgent, {
+              registryRoot,
+              ownerRecord,
+              slotLock: slotOperationLock,
+              run: runKubectl,
+              extra: deps.apiFoundationStartup,
+            }),
+          );
+          if (rolled?.ok) workloadsTouched = false;
+        } catch {
+          // custody retained; the park below still refuses unparked pending roles
+        }
+      }
       if (workloadsTouched) {
         await settleOwnedEnvironmentPark(
           parkInput(
@@ -1896,7 +2014,37 @@ async function runScopedDevTiltLaunch(deps) {
         return;
       }
     }
-    const tiltEnv = buildAgentTiltEnv(baseTiltEnv, agentHandoff);
+    // Optional API foundation: after BOTH zero admissions, immediately before
+    // Tilt, under the same held slot lock. Failure never spawns Tilt.
+    let apiHandoff = null;
+    if (slot.apiFoundation) {
+      const apiDeps = await createLiveApiHandoffDeps(agentHandoff?.agent, {
+        registryRoot,
+        ownerRecord,
+        slotLock: slotOperationLock,
+        run: runKubectl,
+        extra: deps.apiFoundationStartup,
+      });
+      const preparedApi = agentHandoff
+        ? await prepareApiHandoff({
+            api: apiDeps,
+            result: slot.apiFoundation,
+            slotId: ownerRecord.slotId,
+            namespace: ownerRecord.namespace,
+          })
+        : { ok: false, id: 'api-foundation-worker', detail: 'API foundation requires the admitted Worker handoff' };
+      if (!preparedApi.ok) {
+        console.error(`api-foundation handoff refused: ${preparedApi.id}: ${preparedApi.detail}`);
+        await settleLaunchCleanup(`api-foundation handoff refused: ${preparedApi.id}`, 1);
+        return;
+      }
+      apiHandoff = { ...preparedApi, api: apiDeps };
+      if (launchCancelled) {
+        await settleLaunchCleanup(cancelReason ?? 'cancelled', 130);
+        return;
+      }
+    }
+    const tiltEnv = buildApiTiltEnv(buildAgentTiltEnv(baseTiltEnv, agentHandoff), apiHandoff);
     announceDevStartup('▶ ' + ownerRecord.slotId + ' / starting Tilt');
     const sessionRoot = environmentSessionRoot(registryRoot);
     const launchStartedAt = new Date().toISOString();
@@ -2050,6 +2198,7 @@ async function runScopedDevTiltLaunch(deps) {
       tiltPort,
       startedAt: launchStartedAt,
       ...(agentHandoff ? { agentWorker: agentHandoff.session } : {}),
+      ...(apiHandoff ? { apiFoundation: apiHandoff.session } : {}),
     };
     if (deps.owner) {
       const published = {
@@ -2147,6 +2296,52 @@ async function runScopedDevTiltLaunch(deps) {
       }
       sessionRecord.agentWorker = next;
     };
+    let apiRecord = apiHandoff?.record ?? null;
+    let apiSession = apiHandoff?.session ?? null;
+    // Re-read the latest session so a forward publication or the sibling role is never erased.
+    const persistApiSession = (next) => {
+      if (deps.owner) {
+        const read = readEnvironmentSessionState(sessionRoot, ownerRecord.slotId);
+        const base =
+          read.state === 'present' && !read.pending && incarnationOf(read.session)
+            ? read.session
+            : null;
+        if (!base) throw new Error('session-incarnation-changed');
+        const candidate = { ...base, apiFoundation: next };
+        writeEnvironmentSession(sessionRoot, candidate);
+        activeSessionRecord = candidate;
+      } else {
+        writeDevSession(worktree, { ...sessionRecord, apiFoundation: next });
+      }
+      sessionRecord.apiFoundation = next;
+    };
+    const incarnationOf = (s) =>
+      !!s &&
+      !!launchIncarnation &&
+      s.pid === launchIncarnation.pid &&
+      s.processStartTicks === launchIncarnation.processStartTicks &&
+      s.startedAt === launchIncarnation.startedAt;
+    const readApi = apiHandoff
+      ? (deps.collectApiReadiness ??
+        (() =>
+          evaluateApiReadiness({
+            record: apiRecord,
+            namespace: ownerRecord.namespace,
+            run: runKubectl,
+            session: apiSession,
+            manifest: apiHandoff.manifestDocument,
+            verifyImage: deps.verifyApiImage ?? verifyAdmittedApiImage,
+            ownership: observeV2SessionOwnership({
+              owner: ownerRecord,
+              session: activeSessionRecord,
+              processDeps,
+              checkout: worktree,
+            }),
+            slotId: ownerRecord.slotId,
+            // The already-held slot handle; never a recursive acquire.
+            continuityDeps: { registryRoot, slotLock: slotOperationLock },
+          })))
+      : null;
     const readAgent = agentHandoff
       ? (deps.collectAgentReadiness ??
         (() =>
@@ -2200,7 +2395,8 @@ async function runScopedDevTiltLaunch(deps) {
         tiltPort,
       });
       const agentStatus = readAgent ? await readAgent() : null;
-      if (assessment.ok && (!agentStatus || agentStatus.ok)) {
+      const apiStatus = readApi ? await readApi() : null;
+      if (assessment.ok && (!agentStatus || agentStatus.ok) && (!apiStatus || apiStatus.ready === true)) {
         if (agentStatus) {
           // Persist the verified ACTIVE generation, then activate, under the held slot lock.
           const activated = completeAgentActivation({
@@ -2217,6 +2413,23 @@ async function runScopedDevTiltLaunch(deps) {
           agentRecord = activated.record;
           agentSession = activated.session;
         }
+        if (apiStatus) {
+          // Persisted same-incarnation session generation first, then the active CAS.
+          const activatedApi = completeApiActivation({
+            api: apiHandoff.api,
+            record: apiRecord,
+            session: apiSession,
+            classification: apiStatus.runtime,
+            continuity: apiStatus.continuity,
+            persistSession: persistApiSession,
+          });
+          if (!activatedApi.ok) {
+            startupFailure = activatedApi.detail;
+            break;
+          }
+          apiRecord = activatedApi.record;
+          apiSession = activatedApi.session;
+        }
         startupFailure = null;
         recordPhase('readiness', null, performance.now() - readinessStarted);
         finishStartupTiming('six-roles-ready');
@@ -2225,6 +2438,7 @@ async function runScopedDevTiltLaunch(deps) {
       const waiting = [
         ...assessment.refusals.map((refusal) => refusal.id),
         ...(agentStatus && !agentStatus.ok ? [`agent-worker:${agentStatus.state}`] : []),
+        ...(apiStatus && apiStatus.ready !== true ? [`api-foundation:${apiStatus.runtime?.state ?? 'unknown'}`] : []),
       ];
       announceDevStartup('… ' + ownerRecord.slotId + ' / waiting: ' + waiting.join(', '));
       if (elapsed === startupWindowMs) {
@@ -2630,6 +2844,12 @@ export async function runDevEnvironmentStop(selection, deps = {}) {
             }
             return parkSelectedEnvironment({
               ...buildAgentParkInputs({
+                registryRoot,
+                owner: actual,
+                slotLock,
+                deps,
+              }),
+              ...buildApiParkInputs({
                 registryRoot,
                 owner: actual,
                 slotLock,

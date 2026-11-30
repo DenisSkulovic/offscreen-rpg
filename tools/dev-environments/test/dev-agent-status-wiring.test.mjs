@@ -284,3 +284,21 @@ test('status is read-only: only get calls, session unchanged', () => {
     assert.equal(JSON.stringify(readEnvironmentSession(environmentSessionRoot(f.root), SLOT)), before);
   } finally { rmSync(f.base, { recursive: true, force: true }); }
 });
+
+// ---- API-E1-14 T04: selected API status wiring ----
+test('API-E1-14: unowned api-foundation Deployment without a record is refused in selected status', () => {
+  const f = fixture({ session: 'plain', kube: { deployments: [{ metadata: { name: 'api-foundation', namespace: NS, uid: DEP_UID }, spec: { replicas: 1 } }] } });
+  try {
+    assert.equal(f.status(), 2);
+    assert.ok(f.lines.some((l) => /^api-foundation unowned \(not required\): deployment-without-record/.test(l)), f.lines.join('\n'));
+  } finally { rmSync(f.base, { recursive: true, force: true }); }
+});
+
+test('API-E1-14: no API record and no API Deployment keeps default output with no api-foundation line', () => {
+  const f = fixture({ session: 'plain' });
+  try {
+    f.status();
+    assert.equal(f.lines.some((l) => l.startsWith('api-foundation')), false);
+    assert.ok(f.lines.some((l) => l.startsWith('web ')));
+  } finally { rmSync(f.base, { recursive: true, force: true }); }
+});
