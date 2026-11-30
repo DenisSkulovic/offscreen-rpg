@@ -10,6 +10,10 @@
     "./usage-policy-resolution": {
       "types": "./dist/src/usage-policy-resolution.d.ts",
       "default": "./dist/src/usage-policy-resolution.js"
+    },
+    "./budget-policy": {
+      "types": "./dist/src/budget-policy.d.ts",
+      "default": "./dist/src/budget-policy.js"
     }
   },
   "scripts": {
