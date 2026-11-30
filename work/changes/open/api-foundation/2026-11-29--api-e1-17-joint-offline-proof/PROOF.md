@@ -1,9 +1,0 @@
-# API-E1-17 | assigned proof boundary
-
-**Standing:** NOT RUN; no implementation or live commission.
-
-Root in isolated joined worktree: `pnpm install --offline --frozen-lockfile --ignore-scripts` only if links needed; `pnpm exec turbo run build --filter=@offscreen/api... --filter=@offscreen/agent-worker...`; `pnpm --filter @offscreen/storyteller-developer test`; `pnpm --filter @offscreen/temporal-runtime test`; `pnpm --filter @offscreen/agent-worker test`; `node --test apps/api/test/*.test.mjs`; `node --test tools/dev-environments/test/*.test.mjs`; `node --test infra/images/development/tests/*.test.mjs infra/images/distribution/kind-image-loader.test.mjs infra/workloads/tests/*.test.mjs`; `bash -n infra/images/development/build.sh && bash -n infra/images/development/load-dev-slot-image.sh`; `pnpm repo:module-graph`; `git diff --check`. Check compiled foundation main/probe/operator helper and leaf subpath outputs; compare baseline render/exports/graph and actual import trace. Same baseline known failures adjudicated by reproducer and unchanged relevant source only. No live Docker/Kind or provider; no final main integration on source gate alone. 18 owns native proof.
-
-Joined regression includes H01 continuity across registry, admission, lifecycle, exec, H02 both reservation orders, H04 distinct proof-only mismatch vs ordinary refusal and unchanged journal, 05/08 deadline cap. Verify 11 rendered config parity with compiled 06 (06 is transitively joined via 08/09).
-
-Record actual SHA/dirty state, exact command, exit and relevant positive/negative observation. A source gate is not behavior PASS. No fabricated evidence, unrelated broad regression repair, global resource mutation or paid call. Stop on material drift or failed required check. Parent owns local assigned checks; ChatGPT acceptance lead owns joint heavy/native proof with explicit owner authorization.
