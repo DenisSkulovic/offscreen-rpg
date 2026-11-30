@@ -1,10 +1,10 @@
-# E1 product architecture | a collection of lives, not an administrative dashboard
+# E1 product architecture | playable stories, not an administrative dashboard
 
 **Standing:** space-by-space product exploration, 2026-11-30; updated against main `089bd56b66465a35e287d88eed5c9b4e79d73c51`. Not ratified, production source, or construction authority. [Scope](SCOPE.md) and [horizon](HORIZON.md) remain the boundary. [HOME](HOME.md) is the first detailed environment candidate. The earlier [specimen](specimens/RENDER.md) is rejected as a product direction, retained only for historical evidence.
 
 ## 1. Product thesis and reader hierarchy
 
-Offscreen is a personal collection of persistent fictional lives, an intimate place to inhabit one, and eventually a creative environment for shaping reusable worlds. The user should never have to think in internal entities or deployment stages to decide what to do next. Organize by **choose a life → inhabit a life → remember or shape that life**. Creation is a threshold, not a settings dashboard. Fictional expression can change within a stable, legible interaction grammar. Use precise plain language for real operation states; literary language for the fiction. No universal fantasy skin, mandatory humanoid mechanics, or permanent literal book.
+Offscreen is a medium for playing and collaboratively developing persistent stories. A story, not a single life or controlled character, is the enduring unit. Perspective, cast, participation, scale and narrative form can evolve within supported authority. See [playable-story vision and consultation synthesis](VISION.md). The earlier life-centric environment labels and journeys below are provisional exploration, not universal ontology or selected navigation. Reconsider them against single-actor, ensemble, colony, succession and abstract stories. Creation is an invitation to imagine, not a settings dashboard. Use precise plain language for real operation states; literary language for the fiction. No universal fantasy skin, mandatory humanoid mechanics, or permanent literal book.
 
 The account holder, player, reader, director, explorer, creator and curator are jobs, not authorization roles. One person switches jobs in context. Their primary attention target changes accordingly. Account, usage and accessibility remain reachable without competing with reading. Staff and developer experiences are independent and are not player navigation.
 
