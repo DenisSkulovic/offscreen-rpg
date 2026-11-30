@@ -1,8 +1,8 @@
 # <Undertaking name> | The big picture
 
-> **Required for every multi-Change Undertaking.** Name this file `OVERVIEW.md` beside `UNDERTAKING.md`. This is the supervisor's human-first, maintained **current picture**, not a technical spec, Change queue or evidence ledger. Create it when the Undertaking starts; update it **as meaningful progress happens** and link it at the top of the dossier and from the Undertakings index.
+> **Required for every Undertaking.** Name this file `OVERVIEW.md` beside `UNDERTAKING.md` in `work/undertakings/open/<slug>/`. This is the supervisor's human-first, maintained **current picture**, not a technical spec, Change queue or evidence ledger. Create it at kickoff; update it **as meaningful progress happens** and link it at the top of the dossier and from the Undertakings index.
 
-**Checked:** YYYY-MM-DD · **Integration branch:** `undertaking/<slug>` · **Evidence limit:** say whether this is source inspection, tests executed, or integrated/landed. Never claim a branch result is on `main` before merging.
+**Checked:** YYYY-MM-DD · **Outcome target:** `main` unless explicitly authorized otherwise · **Evidence limit:** record exact checked revision and whether source inspection, tests executed, or integrated/landed. Never claim a branch result is on `main` before merging. Use the ordinary Design/Change branch lifecycle; the Undertaking creates no branch.
 
 ## 🎯 Why are we doing this?
 
@@ -60,4 +60,4 @@ At Undertaking kickoff, every material Change integration or milestone, scope/pr
 - Preserve a human-first perspective. This is a **navigation and communication contract**, not a new work selector, an executor’s T-ID checklist or the product bible.
 - On closure, provide a final before/after view and retire the temporary page with the dossier. Durable product rules go to canonical docs; unique evidence stays in evidence/history.
 
-**Links:** [technical undertaking scope](UNDERTAKING.md) · [demonstrated status](../../../STATUS.md) · [active work](../../QUEUE.md).
+**Links:** [technical undertaking scope](UNDERTAKING.md) · [demonstrated status](../../../../STATUS.md) · [active work](../../../QUEUE.md).

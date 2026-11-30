@@ -14,7 +14,7 @@ Allow an explicitly named additional disposable cache pool on release without mo
 ## Dependencies and file ownership
 INF58 + INF59 source integrated; their chart values/ownership APIs must match. Own named pool additions and new operator CLI only after both land.
 
-[Tasks](TASKS.md) · [Redis infrastructure direction](../../../../../undertakings/storyteller-workshop/REDIS-INFRASTRUCTURE.md) · [Cache architecture](../../../../../../docs/technical/platform/persistence-and-caching.md) · [Operator experience](../../../../../../docs/technical/platform/infrastructure-operator-experience.md).
+[Tasks](TASKS.md) · [Redis infrastructure direction](../../../../../undertakings/archive/storyteller-workshop/REDIS-INFRASTRUCTURE.md) · [Cache architecture](../../../../../../docs/technical/platform/persistence-and-caching.md) · [Operator experience](../../../../../../docs/technical/platform/infrastructure-operator-experience.md).
 
 ## planned-impact.v1
 | Plane | Disposition |

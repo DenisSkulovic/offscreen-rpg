@@ -2,7 +2,7 @@
 
 **Status: Done (2026-11-24). Kind: implementation. Profile: PATCH.** Baseline b01a68b4e91fbbb68f4e67c91427db7435e44738; integrated from undertaking/storyteller-workshop@801f60732ade. No runtime file moves. Live cluster NOT-RUN. User starts INF02.
 
-[Selected atlas](../../../../../../infra/README.md) · [Exact execution contract](../../../../../undertakings/storyteller-workshop/INF-PARALLEL.md) · [Move map](../../../../../undertakings/storyteller-workshop/INF-MOVE-MAP.json) · [TASKS](TASKS.md)
+[Selected atlas](../../../../../../infra/README.md) · [Exact execution contract](../../../../../undertakings/archive/storyteller-workshop/INF-PARALLEL.md) · [Move map](../../../../../undertakings/archive/storyteller-workshop/INF-MOVE-MAP.json) · [TASKS](TASKS.md)
 
 ## Outcome and acceptance
 

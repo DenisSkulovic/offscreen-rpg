@@ -14,6 +14,6 @@
 
 Owner: service readiness and shared dev core.
 
-[Program](../../../../../undertakings/storyteller-workshop/INF-MEDIUM.md) · [TASKS](TASKS.md) · [EXECUTION](EXECUTION.md) · [PROOF](PROOF.md).
+[Program](../../../../../undertakings/archive/storyteller-workshop/INF-MEDIUM.md) · [TASKS](TASKS.md) · [EXECUTION](EXECUTION.md) · [PROOF](PROOF.md).
 
 Parent executes whole Change, integrates and archives after source acceptance; no live authorization.

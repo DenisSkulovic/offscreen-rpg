@@ -1,6 +1,6 @@
 # INF42 | Repeatable source verification entrypoint
 
-**State: Done (2026-11-24).** Kind: implementation. Profile: PROOF. Integrated on undertaking/storyteller-workshop from change/inf42-verification-source-runner. Baseline 88a4e1b23bf3637b7b3a1886e6943ccb08be24fb. Dependency INF43 Done. Source-only. Live cluster was not exercised. Goal: Repeatable source verification entrypoint. No product behavior is impacted. Technical context remains infra/verification/CAPABILITIES.md. [Program](../../../../../undertakings/storyteller-workshop/LOCAL-DEV-PLATFORM.md) · [Tasks](TASKS.md) · [Execution](EXECUTION.md) · [Source map](SOURCE-MAP.md) · [Proof](PROOF.md).
+**State: Done (2026-11-24).** Kind: implementation. Profile: PROOF. Integrated on undertaking/storyteller-workshop from change/inf42-verification-source-runner. Baseline 88a4e1b23bf3637b7b3a1886e6943ccb08be24fb. Dependency INF43 Done. Source-only. Live cluster was not exercised. Goal: Repeatable source verification entrypoint. No product behavior is impacted. Technical context remains infra/verification/CAPABILITIES.md. [Program](../../../../../undertakings/archive/storyteller-workshop/LOCAL-DEV-PLATFORM.md) · [Tasks](TASKS.md) · [Execution](EXECUTION.md) · [Source map](SOURCE-MAP.md) · [Proof](PROOF.md).
 
 ## Reconciliation ledger
 

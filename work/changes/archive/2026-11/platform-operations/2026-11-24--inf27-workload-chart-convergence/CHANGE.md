@@ -6,7 +6,7 @@
 
 Owner: workload templates and parity tests.
 
-[Program](../../../../../undertakings/storyteller-workshop/INF-MEDIUM.md) · [TASKS](TASKS.md) · [EXECUTION](EXECUTION.md) · [PROOF](PROOF.md).
+[Program](../../../../../undertakings/archive/storyteller-workshop/INF-MEDIUM.md) · [TASKS](TASKS.md) · [EXECUTION](EXECUTION.md) · [PROOF](PROOF.md).
 
 ## Reconciliation ledger
 

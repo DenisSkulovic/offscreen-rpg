@@ -9,7 +9,7 @@ Unify the read-only ownership model and guarded local reconciliation while prese
 
 - Technical: [persistence-and-caching.md § Redis boundary](../../../../../../docs/technical/platform/persistence-and-caching.md#redis-boundary)
 - Runbook: [kubernetes-redis.md](../../../../../../docs/runbooks/kubernetes-redis.md)
-- Direction: [REDIS-INFRASTRUCTURE.md](../../../../../undertakings/storyteller-workshop/REDIS-INFRASTRUCTURE.md)
+- Direction: [REDIS-INFRASTRUCTURE.md](../../../../../undertakings/archive/storyteller-workshop/REDIS-INFRASTRUCTURE.md)
 - Operator experience: [infrastructure-operator-experience.md](../../../../../../docs/technical/platform/infrastructure-operator-experience.md)
 - Baseline main at commission planning: `c5da10d8d722c3d067fbb06d84d8fd57c22faf00`; integration base at closure: `7326338a578b8be26513a78326128a8cb0bd56dd`
 

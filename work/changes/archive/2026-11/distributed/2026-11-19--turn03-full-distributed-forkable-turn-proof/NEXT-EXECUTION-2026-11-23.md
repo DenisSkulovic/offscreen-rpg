@@ -3,7 +3,7 @@
 
 # TURN03 | next execution route after current-head audit
 
-**2026-11-23 · source baseline `a755b183` · Existing Change remains OPEN.** [Source map](SOURCE-ROUTE-MAP-2026-11-23.md) · [release audit](../../../../../undertakings/storyteller-workshop/RELEASE-PROOF-AUDIT-2026-11-23.md).
+**2026-11-23 · source baseline `a755b183` · Existing Change remains OPEN.** [Source map](SOURCE-ROUTE-MAP-2026-11-23.md) · [release audit](../../../../../undertakings/archive/storyteller-workshop/RELEASE-PROOF-AUDIT-2026-11-23.md).
 
 ## Next R2 source-only lanes after R2A/R2B landed (2026-11-23)
 

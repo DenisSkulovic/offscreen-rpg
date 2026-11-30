@@ -68,6 +68,9 @@ importers:
       '@offscreen/agent-core':
         specifier: workspace:*
         version: link:../../packages/ai/agent-core
+      '@offscreen/storyteller-developer':
+        specifier: workspace:*
+        version: link:../../packages/domain/storyteller-developer
       '@offscreen/temporal-runtime':
         specifier: workspace:*
         version: link:../../packages/platform/temporal-runtime
@@ -171,6 +174,12 @@ importers:
       '@offscreen/storyteller':
         specifier: workspace:*
         version: link:../../packages/storyteller
+      '@offscreen/storyteller-developer':
+        specifier: workspace:*
+        version: link:../../packages/domain/storyteller-developer
+      '@offscreen/temporal-runtime':
+        specifier: workspace:*
+        version: link:../../packages/platform/temporal-runtime
       '@offscreen/usage-policy':
         specifier: workspace:*
         version: link:../../packages/usage-policy
@@ -180,6 +189,9 @@ importers:
       drizzle-orm:
         specifier: 0.45.2
         version: 0.45.2(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.0)
+      express:
+        specifier: 5.2.1
+        version: 5.2.1(supports-color@8.1.1)
       pg:
         specifier: 8.23.0
         version: 8.23.0
@@ -631,6 +643,47 @@ importers:
       '@offscreen/config':
         specifier: workspace:*
         version: link:../config
+      '@types/node':
+        specifier: 22.20.3
+        version: 22.20.3
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+
+  packages/domain/storyteller-developer:
+    dependencies:
+      '@offscreen/agent-core':
+        specifier: workspace:*
+        version: link:../../ai/agent-core
+      '@temporalio/client':
+        specifier: 1.24.0
+        version: 1.24.0
+      '@temporalio/common':
+        specifier: 1.24.0
+        version: 1.24.0
+      '@temporalio/proto':
+        specifier: 1.24.0
+        version: 1.24.0
+    devDependencies:
+      '@offscreen/config':
+        specifier: workspace:*
+        version: link:../../config
+      '@types/node':
+        specifier: 22.20.3
+        version: 22.20.3
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+
+  packages/foundation/document-versioning:
+    dependencies:
+      '@offscreen/object-storage':
+        specifier: workspace:*
+        version: link:../../object-storage
+    devDependencies:
+      '@offscreen/config':
+        specifier: workspace:*
+        version: link:../../config
       '@types/node':
         specifier: 22.20.3
         version: 22.20.3

@@ -2,7 +2,7 @@
 
 **Status: Done (2026-11-24). Kind: implementation. Profile: CONTRACT.** Baseline b01a68b4e91fbbb68f4e67c91427db7435e44738; integrated on undertaking/storyteller-workshop from change/inf03-application-workload-layout. Live cluster NOT-RUN. User starts INF04.
 
-[Selected atlas](../../../../../../infra/README.md) · [Exact execution contract](../../../../../../work/undertakings/storyteller-workshop/INF-PARALLEL.md) · [Move map](../../../../../../work/undertakings/storyteller-workshop/INF-MOVE-MAP.json) · [TASKS](TASKS.md)
+[Selected atlas](../../../../../../infra/README.md) · [Exact execution contract](../../../../../undertakings/archive/storyteller-workshop/INF-PARALLEL.md) · [Move map](../../../../../undertakings/archive/storyteller-workshop/INF-MOVE-MAP.json) · [TASKS](TASKS.md)
 
 ## Outcome and acceptance
 

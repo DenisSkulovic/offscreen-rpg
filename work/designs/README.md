@@ -1,5 +1,7 @@
 # Designs | lifecycle catalog
 
+**Programme horizon:** [First Playable Campaign](../undertakings/open/first-playable-campaign/UNDERTAKING.md) coordinates the next outcomes. Its [launchable Design stubs](backlog/README.md#first-playable-campaign--near-term-launch-candidates) remain unratified backlog candidates until owner selection and context refresh; no extra selector or commission.
+
 **Developer environment reliability E1:** [active investigation](open/developer-environment-reliability/README.md); owner-operated diagnostics and bounded corrective design, no commission.
 
 **Lifecycle and retirement reference:** [Repository structure](../../REPOSITORY-STRUCTURE.md#4-work-is-temporary-coordination-not-product-truth). Every dossier in `open/` must have an unresolved decision and next review; accepted or historical designs leave the active tree only after canon/ledger/link reconciliation. No age-only deletion.
@@ -16,7 +18,9 @@ Active investigations belong in `open/`; deferred worthwhile investigations belo
 
 ## Wiki refoundation checkpoint
 
-E1, E2 and E3 are accepted and integrated. [E4 Technical knowledge](open/technical-knowledge-refoundation/README.md) is open by owner selection, with owner-ratified D1–D4 and the independently READY, commissioned editorial batch. [E5 Whole-wiki integration](backlog/whole-wiki-integration/README.md) remains deferred until E4 acceptance and owner selection. E4 joint acceptance remains pending; E5 is not commissioned.
+E1–E5 are accepted and closed. [E4 Technical knowledge](archive/technical-knowledge-refoundation/README.md) closed at `14461bef299bcfb4f374754a9a24a8a9f63372a0`; [E5 Whole-wiki integration](archive/whole-wiki-integration/README.md) closed at `24c180ca5b9dd807727090b1068c55854305a83c` with [retired register](archive/whole-wiki-integration/implementation-record/README.md). The renewed documentation is the sole current knowledge system.
+
+**D01 E1 closed:** [Document Versioning Foundation](archive/document-versioning-foundation/README.md); Owner-accepted 2026-11-30; all seven DV-A1–A7 gates PASS at `c9216b2cd91ca466f033334b61a69f89b960ec99`; cleanup PASS. No app adoption, legacy migration or production scale/HA claim. [qualification evidence](../../evidence/runs/2026-11-30-document-versioning-e1.md).
 
 ## Open dossier inventory (pre-triage)
 
@@ -24,9 +28,12 @@ Existing classifications below are historical starting points, not fresh disposi
 
 | Item | Status |
 | --- | --- |
+| [FPC-D05 Storyteller Mission](open/storyteller-mission/README.md) | OPEN, owner-selected 2026-11-30; E1 direction discussion and cross-Design interface investigation next. No ratification, implementation or live operations. |
+| [FPC-D02 Library and Workbench](open/library-and-workbench/README.md) | OPEN, owner-selected E1 2026-11-30; high-level direction discussion, then source investigation and D01/D04/D05 boundary reconciliation. Not ratified, no implementation or live permission. |
+| [FPC-D04 Campaign and Scene Authority](open/campaign-scene-authority/README.md) | OPEN, owner-selected E1; proposed target, EVIDENCE-GATED on D02/D05 interfaces and integration mapping. No ratification, implementation or live operations. |
+| [Inference Foundation](open/inference-foundation/README.md) | OPEN; FPC-D03 E1 owner-ratified 2026-11-30 at `54718c9bf7fd12dec1b4ce768d927915d4f03d19`; [DEFENDED pass 02](open/inference-foundation/committee/pass-02.md) persisted, canonical target selected; [construction batch](../changes/open/inference-foundation/README.md) all 16 READY (59 tasks), [readiness-02](../changes/open/inference-foundation/committee/readiness-02.md) at `0501353425e163d59eb8ccdb72a12ced68870c49`. Explicit source commission separate; native/funded proof NOT RUN. |
 | [Next.js Foundation](open/nextjs-foundation/README.md) | OPEN, E1 owner-ratified 2026-11-29; [DEFENDED pass 02](open/nextjs-foundation/committee/pass-02.md) at `20e2d731ad6f34e885cb6983af3d047a672db576`; [proposed Change batch](../changes/open/nextjs-foundation/README.md), next independent readiness after named planner gates. No commission or live operations. |
-| [Technical knowledge refoundation E4](open/technical-knowledge-refoundation/README.md) | OPEN, owner-ratified D1–D4 2026-11-29; [DEFENDED](open/technical-knowledge-refoundation/committee/pass-01.md) at `7bd3326f862c211745a5853efc1ff7bd1ae1ad96`. [PWR-E4-01–11 READY](../changes/open/technical-knowledge-refoundation/README.md) at `9495b54c706a68b3832c7da0d50fbe856c300cc2`; Cursor batch commissioned; 11 dependency-gated. Next: joint editorial acceptance. |
-| [API Foundation](open/api-foundation/README.md) | E1 open investigation; [architecture candidate](open/api-foundation/ARCHITECTURE.md) proposes isolated operator-only Nest composition and exact HTTP/Temporal contract. Next review 2026-11-29: installed-pin evidence and joined Worker/deployment custody map before defense. No architecture acceptance, implementation or live commission. |
+| [API Foundation E1](archive/api-foundation/README.md) | Owner-accepted bounded source foundation 2026-11-30 at `d49d87157f594c090bbe4dcb3e3e171d9f73295c`; 18/18 Changes joined; native NOT RUN, deferred [permanent proof owner](../../docs/technical/platform/verification-programmes.md#api-foundation-e1-deferred-native-qualification). Archived, not active dispatch. |
 | [Database foundation](open/database-foundation/README.md) | E1 open. Runtime/lifecycle DBF-E1-01–04 source archived; joint offline and bounded PostgreSQL component PASS at `746115b614e017df76490c5bfe47fbf5a4c0e118`. G1 recovery technical PASS at `ca70eeb6fc3062efbea6f7a55b84cb26ed020d94`; 100-connection baseline source PASS at `8595b3317af25d280cb50378418415d715bd0406`. Staged scope integrated into main; G2 credential authority, occupied maintenance and wider VER04 proof remain open. |
 | [Product and wiki refoundation](https://github.com/DenisSkulovic/offscreen-rpg/blob/89a7405f2576ac504b2eeb5f32d93d7bc257de69/work/designs/archive/product-and-wiki-refoundation/README.md) | E1 DEFENDED at `ea1df9bac04bb3aa6b874ef3727e7478c753ccd2`; owner accepted the editorial foundation 2026-11-28. PWR-E1-01–04 archived; editorial and scoped navigation acceptance PASS (documentation only). Retired group register in [implementation record](https://github.com/DenisSkulovic/offscreen-rpg/blob/89a7405f2576ac504b2eeb5f32d93d7bc257de69/work/designs/archive/product-and-wiki-refoundation/implementation-record/README.md). |
 | [Gameplay knowledge refoundation](https://github.com/DenisSkulovic/offscreen-rpg/blob/8b764f08bff772619d95fdb42bd14f96b3e13b36/work/designs/archive/gameplay-knowledge-refoundation/README.md) | Accepted editorial foundation 2026-11-29 at `a6514c71a10b8521ab3db4f42eb3f8e7d8d56360`; open group retired. |

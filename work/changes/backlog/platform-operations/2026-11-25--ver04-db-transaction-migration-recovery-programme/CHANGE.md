@@ -2,7 +2,7 @@
 
 **State:** Proposed / deferred; owner withdrew implementation commission on 2026-11-26. Platform-operations backlog. Selected acceptance requirements, including transferred DB10 proof, remain intact; live NOT RUN. Revalidate current DB12/13/14 source, resource contracts, scenario anchors and proof before owner-selected promotion. No dispatch or live authorization.
 
-[Normative verification programme](../../../../../docs/technical/platform/verification-programmes.md) · [Program and ownership](../../../../undertakings/storyteller-workshop/VERIFICATION-PROGRAMME.md) · [TASKS](TASKS.md)
+[Normative verification programme](../../../../../docs/technical/platform/verification-programmes.md) · [Program and ownership](../../../../undertakings/archive/storyteller-workshop/VERIFICATION-PROGRAMME.md) · [TASKS](TASKS.md)
 
 ## Outcome
 Persistent transactional and migration acceptance, real faults and evidence independent of infrastructure installation. Reuse DB10 instead of duplicating tests.

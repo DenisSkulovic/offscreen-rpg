@@ -59,7 +59,7 @@ The detailed classification lives in [work taxonomy](work/WORK-TAXONOMY.md). The
 
 | Subtree | Admission / active contents | Exit / terminal lifecycle |
 | --- | --- | --- |
-| [`work/undertakings/`](work/undertakings/README.md) | Real multi-Change transformation with named outcome; **required human-first `OVERVIEW.md` plus technical `UNDERTAKING.md`**, scoped Changes and recorded integration target (main by default) | **Active → Landing → Closed**; integrate accepted result, reconcile, record compact disposition, retire temporary dossier/branch |
+| [`work/undertakings/`](work/undertakings/README.md) | Outcome programme lifecycle: [open](work/undertakings/open/README.md) holds selected active/landing work with `OVERVIEW.md` and `UNDERTAKING.md`; [backlog](work/undertakings/backlog/README.md) holds deferred candidates with owner and trigger | **Active → Landing → Closed**; move terminal dossiers to [archive](work/undertakings/archive/README.md), reconcile and record full-SHA disposition in the [ledger](work/undertakings/ledger/2026-11.md); review retention after seven days, prune only with authorization and evidence/link checks |
 | [`work/designs/open/`](work/designs/README.md) | Active unresolved decision, owner, next choice and review trigger | Promote accepted meaning to canon; move terminal dossiers to archive or worthwhile deferred investigations to backlog with ledger and link reconciliation |
 | [`work/designs/backlog/`](work/designs/backlog/README.md) | Deferred worthwhile design, unratified or unresolved, with reactivation trigger | Owner selects and refreshes before returning to open; terminal disposition to archive |
 | [`work/designs/archive/`](work/designs/archive/README.md) | Terminal design review cache, not canon | Record full-SHA provenance, preserve unique evidence, repair links; review after seven days and prune only when authorized |
@@ -71,7 +71,7 @@ The detailed classification lives in [work taxonomy](work/WORK-TAXONOMY.md). The
 | `work/designs/ledger/` / `work/changes/ledger/` | Compact historical disposition and source locators | Keep navigable and durable, **not** a reprinted packet archive |
 | `work/IMPLEMENTATION-ROADMAP.md` | Short-term implementation priorities and gates | Update when implementation strategy changes, not a new selector |
 
-**Undertaking navigation:** link required human OVERVIEW and technical UNDERTAKING bidirectionally and in catalog. [Template](work/undertakings/OVERVIEW-TEMPLATE.md) and [lifecycle](WORKFLOW.md#3-undertaking-group-a-real-transformation) own numeric progress and cadence.
+**Undertaking navigation:** link the required open human OVERVIEW and technical UNDERTAKING bidirectionally and from the open index. [Template](work/undertakings/OVERVIEW-TEMPLATE.md) and [lifecycle](WORKFLOW.md#3-undertaking-group-a-real-transformation) own progress and cadence. Keep future launchable Design stubs in the existing Design backlog; Undertaking backlog is for deferred programme outcomes, not child Designs. Archive is historical only; ledger and immutable Git provenance survive pruning.
 
 **Active planning artifacts:** [submission standard](.agents/references/planning-artifact-quality.md) owns Design and Change scale signals, file roles and review application. [Finding severity](.agents/rules/review-policy.md#finding-severity-and-blocking) decides what blocks. Archives are history, not current authority, and are not rewritten to match a later procedure.
 

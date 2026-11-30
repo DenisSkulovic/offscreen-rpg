@@ -1,6 +1,6 @@
 # INF39 | Standard workload values overrides
 
-**Status: Done (2026-11-24). Kind: implementation. Profile: CONTRACT.** Integrated on undertaking/storyteller-workshop from change/inf39-helm-workload-overrides. Worktree start c26945f32f9c. Dependency INF36 Done. Source-only. Live cluster NOT-RUN. Goal: Standard workload values overrides. [Program](../../../../../undertakings/storyteller-workshop/LOCAL-DEV-PLATFORM.md) · [Tasks](TASKS.md) · [Execution](EXECUTION.md) · [Source map](SOURCE-MAP.md) · [Proof](PROOF.md).
+**Status: Done (2026-11-24). Kind: implementation. Profile: CONTRACT.** Integrated on undertaking/storyteller-workshop from change/inf39-helm-workload-overrides. Worktree start c26945f32f9c. Dependency INF36 Done. Source-only. Live cluster NOT-RUN. Goal: Standard workload values overrides. [Program](../../../../../undertakings/archive/storyteller-workshop/LOCAL-DEV-PLATFORM.md) · [Tasks](TASKS.md) · [Execution](EXECUTION.md) · [Source map](SOURCE-MAP.md) · [Proof](PROOF.md).
 
 ## Reconciliation ledger
 

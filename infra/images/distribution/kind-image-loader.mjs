@@ -25,6 +25,9 @@ const INDEX_MEDIA_TYPES = new Set([
 const DEV_CANONICAL_RE = /^offscreen-dev-workspace:union-[0-9a-f]{16}$/;
 // Optional agent artifact: exact full 64-hex fingerprint tag, dev only, no alias.
 const DEV_AGENT_RE = /^offscreen-dev-workspace:agent-[0-9a-f]{64}$/;
+// API foundation artifact: exact full 64-hex fingerprint tag, dev only, no alias.
+const DEV_API_FOUNDATION_RE = /^offscreen-dev-workspace:api-foundation-[0-9a-f]{64}$/;
+const API_FOUNDATION_REF_PREFIX = 'offscreen-dev-workspace:api-foundation-';
 const DEV_SLOT_RE =
   /^offscreen-dev-workspace:dev-[1-9][0-9]*-(web|api|authority|worker)$/;
 const RELEASE_PINNED = new Set([
@@ -85,7 +88,8 @@ export function validateRefForProfile(profileId, ref) {
   const isDevFamily =
     DEV_CANONICAL_RE.test(ref) ||
     DEV_SLOT_RE.test(ref) ||
-    DEV_AGENT_RE.test(ref);
+    DEV_AGENT_RE.test(ref) ||
+    DEV_API_FOUNDATION_RE.test(ref);
   const isReleaseFamily =
     RELEASE_PINNED.has(ref) || RELEASE_REPO_RES.some((re) => re.test(ref));
 
@@ -550,7 +554,9 @@ export function ensureKindImage(opts) {
   }
 
   const nodes = discoverKindNodes(profile, run);
-  const strictAgent = profileId === 'dev' && DEV_AGENT_RE.test(validatedRef);
+  const strictAgent =
+    profileId === 'dev' &&
+    (DEV_AGENT_RE.test(validatedRef) || DEV_API_FOUNDATION_RE.test(validatedRef));
 
   /** @type {Map<string, { configId: string, manifestDigest: string, targetDigest: string } | null>} */
   const snapshot = new Map();
@@ -899,6 +905,33 @@ export function ensureAgentArtifact(opts) {
 }
 
 /**
+ * Verify the admitted API foundation image (exact ref, fingerprint label,
+ * immutable Docker image ID) and distribute it to every dev node with the
+ * strict all-node gate: actual required-node target mapping is preflighted
+ * before any export/import, conflicts or unreadable inventory refuse, and the
+ * final receipt is actual per-node evidence plus a host recheck. No bundle
+ * evidence and no alias tag exist for this role.
+ * @param {{ ref: string, fingerprint: string, expectedDigest: string, run?: CommandRunner }} opts
+ */
+export function ensureApiFoundationArtifact(opts) {
+  const { ref, fingerprint, expectedDigest, run = defaultRun } = opts;
+  validateRefForProfile('dev', ref);
+  if (
+    !DEV_API_FOUNDATION_RE.test(ref) ||
+    ref !== `${API_FOUNDATION_REF_PREFIX}${fingerprint}`
+  ) {
+    throw new Error('refusing api foundation artifact: ref does not match fingerprint');
+  }
+  if (!isValidSha256Digest(expectedDigest ?? '')) {
+    throw new Error('malformed expected digest');
+  }
+  assertAgentHostIdentity(ref, fingerprint, expectedDigest, run);
+  const receipt = ensureKindImage({ profileId: 'dev', ref, expectedDigest, run });
+  assertAgentHostIdentity(ref, fingerprint, expectedDigest, run);
+  return { ref, fingerprint, digest: receipt.digest, nodes: receipt.nodes };
+}
+
+/**
  * Fresh read-only proof that the admitted agent image is still exactly the
  * stored binding on the host and on every dev node. No import, tag or repair.
  * @param {{ ref: string, fingerprint: string, digest: string, nodes: Record<string, { configId: string, manifestDigest: string, targetDigest: string }> }} binding
@@ -966,6 +999,74 @@ export function verifyAdmittedAgentImage(binding, { run = defaultRun } = {}) {
   return { ref, fingerprint, digest, nodes };
 }
 
+/**
+ * Fresh read-only proof that the admitted API foundation image is still exactly the
+ * stored binding on the host and on every dev node. No import, tag or repair.
+ * @param {{ ref: string, fingerprint: string, digest: string, nodes: Record<string, { configId: string, manifestDigest: string, targetDigest: string }> }} binding
+ * @param {{ run?: CommandRunner }} [options]
+ */
+export function verifyAdmittedApiImage(binding, { run = defaultRun } = {}) {
+  if (!binding || typeof binding !== 'object') {
+    throw new Error('refusing api foundation verification: malformed binding');
+  }
+  const { ref, fingerprint, digest, nodes: stored } = binding;
+  validateRefForProfile('dev', ref);
+  if (
+    !DEV_API_FOUNDATION_RE.test(ref) ||
+    typeof fingerprint !== 'string' ||
+    ref !== `${API_FOUNDATION_REF_PREFIX}${fingerprint}`
+  ) {
+    throw new Error('refusing api foundation verification: ref does not match fingerprint');
+  }
+  if (!isValidSha256Digest(digest ?? '')) {
+    throw new Error('refusing api foundation verification: malformed digest');
+  }
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) {
+    throw new Error('refusing api foundation verification: malformed node map');
+  }
+  assertAgentHostIdentity(ref, fingerprint, digest, run);
+  const profile = readKindProfile('dev');
+  const discovered = discoverKindNodes(profile, run);
+  const storedNames = Object.keys(stored).sort();
+  const discoveredNames = [...discovered].sort();
+  if (
+    storedNames.length !== discoveredNames.length ||
+    storedNames.some((name, i) => name !== discoveredNames[i])
+  ) {
+    throw new Error('api foundation verification node set mismatch');
+  }
+  /** @type {Record<string, { configId: string, manifestDigest: string, targetDigest: string }>} */
+  const nodes = {};
+  for (const node of discovered) {
+    const expected = stored[node];
+    if (
+      !expected ||
+      !isValidSha256Digest(expected.targetDigest ?? '') ||
+      !isValidSha256Digest(expected.manifestDigest ?? '') ||
+      !isValidSha256Digest(expected.configId ?? '')
+    ) {
+      throw new Error(`api foundation verification malformed stored node ${node}`);
+    }
+    const actual = readKindImageIdentity({ node, ref, run });
+    if (
+      !actual ||
+      actual.targetDigest !== expected.targetDigest ||
+      actual.manifestDigest !== expected.manifestDigest ||
+      actual.configId !== expected.configId ||
+      actual.targetDigest !== digest
+    ) {
+      throw new Error(`api foundation verification node mismatch node=${node}`);
+    }
+    nodes[node] = {
+      configId: actual.configId,
+      manifestDigest: actual.manifestDigest,
+      targetDigest: actual.targetDigest,
+    };
+  }
+  assertAgentHostIdentity(ref, fingerprint, digest, run);
+  return { ref, fingerprint, digest, nodes };
+}
+
 function isCli() {
   return Boolean(process.argv[1]?.endsWith('kind-image-loader.mjs'));
 }
@@ -984,6 +1085,19 @@ if (isCli()) {
       const [, , , ref, fingerprint, expectedDigest] = process.argv;
       process.stdout.write(
         `${JSON.stringify(ensureAgentArtifact({ ref, fingerprint, expectedDigest }))}\n`,
+      );
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exit(1);
+    }
+  } else if (command === 'api-foundation-artifact') {
+    try {
+      if (process.argv.length !== 6) {
+        throw new Error('usage: api-foundation-artifact <ref> <fingerprint> <dockerImageId>');
+      }
+      const [, , , ref, fingerprint, expectedDigest] = process.argv;
+      process.stdout.write(
+        `${JSON.stringify(ensureApiFoundationArtifact({ ref, fingerprint, expectedDigest }))}\n`,
       );
     } catch (error) {
       console.error(error instanceof Error ? error.message : String(error));

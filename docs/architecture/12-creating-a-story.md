@@ -1,5 +1,7 @@
 # 12. Creating a story and setting up its Storyteller
 
+**Dated legacy source journey.** The source labels and paths below refer to the inspected baseline, not the selected API/Next E1 or a demonstrated First Playable campaign. For current standing start at the [human tour](00-human-tour.md) and [STATUS](../../STATUS.md).
+
 **Question:** Why do I see both a prompt-first story launch and a draft/opening/Start system? **Baseline:** source inspected at `e2c0e751`, 2026-11-23. CURRENT SOURCE, not an end-to-end cluster claim. [Product entry and onboarding](../product/experience/entry-and-onboarding.md) owns intended experience; [Storyteller operations](../technical/storyteller/operation-and-controller.md) owns selected deeper Writer behavior. [Start at the human map](00-human-tour.md).
 
 ## There are two entry routes, not one giant wizard

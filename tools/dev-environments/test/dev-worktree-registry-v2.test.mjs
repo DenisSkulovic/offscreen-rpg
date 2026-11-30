@@ -495,3 +495,62 @@ test('concurrent v2 allocations do not duplicate ids or ports', () => {
     assert.equal(new Set(ports).size, 4);
   });
 });
+
+// ---------------------------------------------------------------------------
+// API-E1-10 T04: apiFoundation role record in the v2 registry (appended).
+// Pre-existing fixtures above are untouched.
+// ---------------------------------------------------------------------------
+import { readApiFoundationRecord as readApiRecordT04 } from '../src/domain/dev-worktree-registry.mjs';
+
+const T04_NS = '11111111-1111-4111-8111-111111111111';
+const T04_TEMPORAL = '22222222-2222-4222-8222-222222222222';
+const T04_ATTEMPT = '44444444-4444-4444-8444-444444444444';
+function t04PrepareFirst() {
+  return {
+    version: 1, phase: 'prepare-pending', namespaceUid: T04_NS, temporalNamespaceId: T04_TEMPORAL,
+    deploymentUid: null, createAttemptId: T04_ATTEMPT, desiredReplicas: 1, binding: null, workerBinding: null,
+    manifestSha256: null, journal: { device: '64769', inode: '1234', records: 1, bytes: 200, sha256: 'a'.repeat(64) },
+  };
+}
+function t04V1WithApi() {
+  const v1 = fourSlotV1();
+  v1.ownersByWorktree['/canonical/checkout-1'].apiFoundation = t04PrepareFirst();
+  return v1;
+}
+function t04V2(extraFor1 = {}) {
+  const v2 = convertRegistryV1ToV2(fourSlotV1());
+  Object.assign(v2.environmentsById['dev-1'], extraFor1);
+  return v2;
+}
+
+test('T04: a v1 registry or v1->v2 conversion never carries apiFoundation', () => {
+  assert.throws(() => convertRegistryV1ToV2(t04V1WithApi()), (e) => isAllocatorRefusal(e));
+  withTemp((root) => {
+    writeRegistry(root, t04V1WithApi());
+    assert.throws(() => readApiRecordT04(root, 'dev-1'), (e) => isAllocatorRefusal(e));
+  });
+});
+
+test('T04: v2 attached record may carry apiFoundation; null/undefined field and unattached carriers are corrupt', () => {
+  const ok = t04V2({ apiFoundation: t04PrepareFirst() });
+  assert.doesNotThrow(() => validateRegistryV2(ok));
+  assert.equal(validateRegistryV2(ok).environmentsById['dev-1'].apiFoundation.phase, 'prepare-pending');
+  for (const bad of [null, undefined, {}, { ...t04PrepareFirst(), journal: undefined }, { ...t04PrepareFirst(), phase: 'nope' }]) {
+    assert.throws(() => validateRegistryV2(t04V2({ apiFoundation: bad })), (e) => isAllocatorRefusal(e) && e.id === 'api-foundation-invalid', JSON.stringify(bad));
+  }
+  const unattached = t04V2();
+  Object.assign(unattached.environmentsById['dev-1'], { worktreePath: null, processIdentity: null, lease: null, resourceUids: {}, apiFoundation: t04PrepareFirst() });
+  assert.throws(() => validateRegistryV2(unattached), (e) => isAllocatorRefusal(e) && e.id === 'api-foundation-unattached');
+});
+
+test('T04: allocator and default operations preserve sibling apiFoundation bytes', () => {
+  withTemp((root) => {
+    writeRegistry(root, t04V2({ apiFoundation: t04PrepareFirst() }));
+    const before = JSON.stringify(readExistingRegistryV2(root).environmentsById['dev-1']);
+    allocateIndependentEnvironment('/canonical/checkout-1', root, deps);
+    reserveUnattachedEnvironment(root, deps);
+    assert.equal(JSON.stringify(readExistingRegistryV2(root).environmentsById['dev-1']), before);
+    assert.equal(readApiRecordT04(root, 'dev-1').phase, 'prepare-pending');
+    assert.equal(readApiRecordT04(root, 'dev-2'), null, 'a slot without the field is absent (null), not unknown');
+  });
+});

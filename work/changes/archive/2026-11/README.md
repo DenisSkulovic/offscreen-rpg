@@ -318,18 +318,18 @@ Done and Cancelled packets from November 2026. Hot queue: [work/changes/README.m
 
 ## web (22)
 
-- [2026-11-11--web-campaign-composition](../../../../work/changes/archive/2026-11/web/2026-11-11--web-campaign-composition/CHANGE.md)
-- [2026-11-11--web-play-command-lifecycle](../../../../work/changes/archive/2026-11/web/2026-11-11--web-play-command-lifecycle/CHANGE.md)
-- [2026-11-11--web-play-refresh-lifecycle](../../../../work/changes/archive/2026-11/web/2026-11-11--web-play-refresh-lifecycle/CHANGE.md)
-- [2026-11-11--web-play-route-recovery](../../../../work/changes/archive/2026-11/web/2026-11-11--web-play-route-recovery/CHANGE.md)
-- [2026-11-11--web-server-read-boundary](../../../../work/changes/archive/2026-11/web/2026-11-11--web-server-read-boundary/CHANGE.md)
-- [2026-11-11--web-snapshot-identity](../../../../work/changes/archive/2026-11/web/2026-11-11--web-snapshot-identity/CHANGE.md)
-- [2026-11-11--web-test-foundation](../../../../work/changes/archive/2026-11/web/2026-11-11--web-test-foundation/CHANGE.md)
-- [2026-11-12--web-chamber-qa-isolation](../../../../work/changes/archive/2026-11/web/2026-11-12--web-chamber-qa-isolation/CHANGE.md)
-- [2026-11-12--web-ci-budget](../../../../work/changes/archive/2026-11/web/2026-11-12--web-ci-budget/CHANGE.md)
+- [2026-11-11--web-campaign-composition](https://github.com/DenisSkulovic/offscreen-rpg/blob/5f9238109043683c0e02a40e8280cd1b09f0e91c/work/changes/archive/2026-11/web/2026-11-11--web-campaign-composition/CHANGE.md)
+- [2026-11-11--web-play-command-lifecycle](https://github.com/DenisSkulovic/offscreen-rpg/blob/5f9238109043683c0e02a40e8280cd1b09f0e91c/work/changes/archive/2026-11/web/2026-11-11--web-play-command-lifecycle/CHANGE.md)
+- [2026-11-11--web-play-refresh-lifecycle](https://github.com/DenisSkulovic/offscreen-rpg/blob/5f9238109043683c0e02a40e8280cd1b09f0e91c/work/changes/archive/2026-11/web/2026-11-11--web-play-refresh-lifecycle/CHANGE.md)
+- [2026-11-11--web-play-route-recovery](https://github.com/DenisSkulovic/offscreen-rpg/blob/5f9238109043683c0e02a40e8280cd1b09f0e91c/work/changes/archive/2026-11/web/2026-11-11--web-play-route-recovery/CHANGE.md)
+- [2026-11-11--web-server-read-boundary](https://github.com/DenisSkulovic/offscreen-rpg/blob/5f9238109043683c0e02a40e8280cd1b09f0e91c/work/changes/archive/2026-11/web/2026-11-11--web-server-read-boundary/CHANGE.md)
+- [2026-11-11--web-snapshot-identity](https://github.com/DenisSkulovic/offscreen-rpg/blob/5f9238109043683c0e02a40e8280cd1b09f0e91c/work/changes/archive/2026-11/web/2026-11-11--web-snapshot-identity/CHANGE.md)
+- [2026-11-11--web-test-foundation](https://github.com/DenisSkulovic/offscreen-rpg/blob/5f9238109043683c0e02a40e8280cd1b09f0e91c/work/changes/archive/2026-11/web/2026-11-11--web-test-foundation/CHANGE.md)
+- [2026-11-12--web-chamber-qa-isolation](https://github.com/DenisSkulovic/offscreen-rpg/blob/5f9238109043683c0e02a40e8280cd1b09f0e91c/work/changes/archive/2026-11/web/2026-11-12--web-chamber-qa-isolation/CHANGE.md)
+- [2026-11-12--web-ci-budget](https://github.com/DenisSkulovic/offscreen-rpg/blob/5f9238109043683c0e02a40e8280cd1b09f0e91c/work/changes/archive/2026-11/web/2026-11-12--web-ci-budget/CHANGE.md)
 - [2026-11-12--web-context-navigation-check](https://github.com/DenisSkulovic/offscreen-rpg/blob/db4d00032e75bee05b391a15246e92d215bcdb3c/work/changes/archive/2026-11/web/2026-11-12--web-context-navigation-check/CHANGE.md)
 - [2026-11-12--web-draft-editor-lifecycle](https://github.com/DenisSkulovic/offscreen-rpg/blob/069631daf9f17d885be92732594876fdc5ddf4fa/work/changes/archive/2026-11/web/2026-11-12--web-draft-editor-lifecycle/CHANGE.md)
-- [2026-11-12--web-fast-feedback-toolchain](../../../../work/changes/archive/2026-11/web/2026-11-12--web-fast-feedback-toolchain/CHANGE.md)
+- [2026-11-12--web-fast-feedback-toolchain](https://github.com/DenisSkulovic/offscreen-rpg/blob/5f9238109043683c0e02a40e8280cd1b09f0e91c/work/changes/archive/2026-11/web/2026-11-12--web-fast-feedback-toolchain/CHANGE.md)
 - [2026-11-12--web-import-type-guardrails](https://github.com/DenisSkulovic/offscreen-rpg/blob/069631daf9f17d885be92732594876fdc5ddf4fa/work/changes/archive/2026-11/web/2026-11-12--web-import-type-guardrails/CHANGE.md)
 - [2026-11-12--web-opening-start-recovery](https://github.com/DenisSkulovic/offscreen-rpg/blob/069631daf9f17d885be92732594876fdc5ddf4fa/work/changes/archive/2026-11/web/2026-11-12--web-opening-start-recovery/CHANGE.md)
 - [2026-11-12--web-pagination-navigation](https://github.com/DenisSkulovic/offscreen-rpg/blob/069631daf9f17d885be92732594876fdc5ddf4fa/work/changes/archive/2026-11/web/2026-11-12--web-pagination-navigation/CHANGE.md)
@@ -382,3 +382,31 @@ Done and Cancelled packets from November 2026. Hot queue: [work/changes/README.m
 - [DIST03](distributed/2026-11-19--dist03-game-authority-private-boundary/CHANGE.md) (Superseded 2026-11-27; legacy extraction acceptance retired).
 
 - [MA12](other/2026-11-22--ma12-production-api-lab-isolation/CHANGE.md) (Done historical source scope 2026-11-27; legacy artifact proof retired).
+
+## Technical Knowledge Refoundation E4 (11)
+
+- [PWR-E4-01](other/2026-11-29--pwr-e4-01-engine-authority/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
+- [PWR-E4-02](other/2026-11-29--pwr-e4-02-mechanics-and-chronology/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
+- [PWR-E4-03](other/2026-11-29--pwr-e4-03-storyteller-execution/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
+- [PWR-E4-04](other/2026-11-29--pwr-e4-04-library-recall-and-cost/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
+- [PWR-E4-05](other/2026-11-29--pwr-e4-05-client-architecture/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
+- [PWR-E4-06](other/2026-11-29--pwr-e4-06-presentation-and-accessibility/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
+- [PWR-E4-07](other/2026-11-29--pwr-e4-07-staff-and-trust/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
+- [PWR-E4-08](other/2026-11-29--pwr-e4-08-application-observability/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
+- [PWR-E4-09](other/2026-11-29--pwr-e4-09-chamber-and-experiments/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
+- [PWR-E4-10](other/2026-11-29--pwr-e4-10-platform-boundaries/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
+- [PWR-E4-11](other/2026-11-29--pwr-e4-11-canonical-cutover/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
+
+## Whole-Wiki Integration E5 (3)
+
+- [PWR-E5-01](other/2026-11-29--pwr-e5-01-human-atlas/CHANGE.md) — Done; joint editorial acceptance at `24c180ca5b9dd807727090b1068c55854305a83c`.
+- [PWR-E5-02](other/2026-11-29--pwr-e5-02-operational-truth/CHANGE.md) — Done; joint editorial acceptance at `24c180ca5b9dd807727090b1068c55854305a83c`.
+- [PWR-E5-03](other/2026-11-29--pwr-e5-03-retrieval-reconciliation/CHANGE.md) — Done; joint editorial acceptance at `24c180ca5b9dd807727090b1068c55854305a83c`.
+
+## Document Versioning Foundation E1 (4)
+
+- [DV-E1-01](other/2026-11-29--dv-e1-01-logical-codec/CHANGE.md) — Done source construction; DV-A1/H01 focused PASS 26/26; joint A5/A7 transferred to DV-E1-04, A6 NOT RUN. Source `f92a9fed3`.
+- [DV-E1-02](other/2026-11-29--dv-e1-02-physical-codec/CHANGE.md) — Done source construction; DV-A7 codec/adaptive focused PASS 65/65 on Node v24.19.0 (delta 10, physical 20, adaptive 9, logical 26), H02 mutation check observed failing. Source `52d37bead`.
+- [DV-E1-03](other/2026-11-29--dv-e1-03-revision-store/CHANGE.md) — Done source construction; DV-A2–A4 injected proof PASS 53/53 (whole package 118/118) on Node v24.19.0. Source `25824459b`.
+- [DV-E1-04](other/2026-11-29--dv-e1-04-source-qualification/CHANGE.md) — Done source construction; DV-A1–A5/A7 joint offline PASS, package 142/142 on Node v24.19.0, legacy regressions PASS. Source `2a6fc916c`.
+- **Joint E1 closure (2026-11-30):** Owner-accepted 2026-11-30; all seven DV-A1–A7 gates PASS at `c9216b2cd91ca466f033334b61a69f89b960ec99`; cleanup PASS. No app adoption, legacy migration or production scale/HA claim. [qualification evidence](../../../../evidence/runs/2026-11-30-document-versioning-e1.md). Earlier per-Change transferred/unrun obligations are historical; exact joined source/archive tree `c9216b2cd91ca466f033334b61a69f89b960ec99`.

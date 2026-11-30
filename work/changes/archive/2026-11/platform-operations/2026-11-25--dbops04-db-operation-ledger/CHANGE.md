@@ -3,7 +3,7 @@
 **State: Done / source-only.** Kind: implementation. Profile: STANDARD. Baseline main 182efaf9563307636f993a66fb4e0bd158d14fcb; execution from main `311e053b001f337e258f00b576560b7adad1ec36`. T01–T03 accepted. Live PostgreSQL NOT RUN. No outcome credit beyond enrollment/ledger/atomic tooling.
 
 ## Outcome
-Explicit enrollment and atomic operation ledger. Selected authority: [database operations](../../../../../../docs/technical/platform/database-operations.md). [Programme](../../../../../undertakings/storyteller-workshop/DB-OPERATIONS.md) · [Tasks](TASKS.md).
+Explicit enrollment and atomic operation ledger. Selected authority: [database operations](../../../../../../docs/technical/platform/database-operations.md). [Programme](../../../../../undertakings/archive/storyteller-workshop/DB-OPERATIONS.md) · [Tasks](TASKS.md).
 
 ## Execution
 Dedicated change branch and linked worktree; node scripts/repo-tools/change-branch-guard.mjs --change DBOPS04 --target main before edits. Composer Standard, one bounded T-ID at a time. Parent owns changed-file quality/format review, focused tests, archive/ledger/STATUS reconciliation and squash join. No live DB, Docker, Kubernetes, providers, protected resources or destructive Git. No global queue change.

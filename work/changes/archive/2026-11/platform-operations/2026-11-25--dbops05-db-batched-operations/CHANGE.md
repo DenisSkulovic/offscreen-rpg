@@ -3,7 +3,7 @@
 **State: Done / source-only.** Kind: implementation. Profile: STANDARD. Baseline main 182efaf9563307636f993a66fb4e0bd158d14fcb; execution from main `7c3b73afc1683c633a9152313e3ab35587f1273b`. T01–T03 accepted. Live PostgreSQL NOT RUN. No outcome credit beyond batched runner/CLI/fixture tooling.
 
 ## Outcome
-Resumable bounded data-operation engine. Selected authority: [database operations](../../../../../../docs/technical/platform/database-operations.md). [Programme](../../../../../undertakings/storyteller-workshop/DB-OPERATIONS.md) · [Tasks](TASKS.md).
+Resumable bounded data-operation engine. Selected authority: [database operations](../../../../../../docs/technical/platform/database-operations.md). [Programme](../../../../../undertakings/archive/storyteller-workshop/DB-OPERATIONS.md) · [Tasks](TASKS.md).
 
 ## Execution
 Dedicated change branch and linked worktree; node scripts/repo-tools/change-branch-guard.mjs --change DBOPS05 --target main before edits. Composer Standard, one bounded T-ID at a time. Parent owns changed-file quality/format review, focused tests, archive/ledger/STATUS reconciliation and squash join. No live DB, Docker, Kubernetes, providers, protected resources or destructive Git. No global queue change.

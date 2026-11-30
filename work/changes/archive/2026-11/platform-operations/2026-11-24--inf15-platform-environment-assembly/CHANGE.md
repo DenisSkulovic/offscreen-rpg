@@ -15,6 +15,6 @@ Touched paths: `infra/environments/platform-plan.mjs`, `infra/environments/dev/p
 | Move-map successors | scripts/repo-tools/infra-layout.test.mjs | changed: active destinations name the landed chart templates; historical INF-MOVE-MAP stays untouched | scripts/repo-tools/infra-layout.test.mjs | source-observed | INF07 and INF08 guards remain | N/A |
 | Product behavior | docs/product | unchanged because no player-facing behavior was selected | no source behavior changed | source-observed | live apply remains outside this Change | N/A |
 
-Exclusive owner: infra/environments platform entrypoints; stack plan/runner; dev slot startup; aggregate guards. Outcome: Explicit environment plans; Stack and slot startup; Final guard and docs join. Preserve runtime identities and existing data. [Batch contract](../../../../../undertakings/storyteller-workshop/PLATFORM-PARALLEL.md) · [Execution](EXECUTION.md) · [Tasks](TASKS.md) · [Proof](PROOF.md).
+Exclusive owner: infra/environments platform entrypoints; stack plan/runner; dev slot startup; aggregate guards. Outcome: Explicit environment plans; Stack and slot startup; Final guard and docs join. Preserve runtime identities and existing data. [Batch contract](../../../../../undertakings/archive/storyteller-workshop/PLATFORM-PARALLEL.md) · [Execution](EXECUTION.md) · [Tasks](TASKS.md) · [Proof](PROOF.md).
 
 Acceptance: exact task proofs pass; parent reconciles and integrates/archives, no live proof or queue change; no successor auto-start.

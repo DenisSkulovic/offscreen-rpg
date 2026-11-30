@@ -1,5 +1,20 @@
 # 1. System map and decision ownership
 
+## Current orientation: authority, execution and realization
+
+The selected game is an authority boundary, not a service-per-noun topology. Game Authority admits changes to story truth; the Storyteller proposes from captured knowledge. A browser displays authorized committed projections. A generic execution host supplies history, retries and Activity dispatch, not story or spending authority. See [engine ownership](../technical/engine/selected-architecture.md#ownership-lines) and [publication](../technical/storyteller/generation-and-publication.md#scene-publication-fence).
+
+| Owner or component | Standing at inspected main `cde39d3cc087d7ebfa07c37c99386198a4b47d78` |
+| --- | --- |
+| Existing application | Exploratory `apps/web`, `apps/api`, `apps/game-authority`, `apps/worker` and domain packages. Retain scoped evidence, not blanket retention. [Source map](../../packages/README.md) |
+| Agent Core | Generic bounded mission foundation, not the real Storyteller; [contract](../technical/platform/agent-core.md) |
+| Temporal runtime | Native host foundation with bounded dev qualification; [receipt](../../evidence/runs/2026-11-29-durable-execution-e1.md) |
+| Agent Worker | Accepted source, native `normal` failed; [remaining gates](../technical/platform/agent-worker.md) |
+| Selected API and Next E1 | Ratified host contracts, no new real game route inferred. [API](../technical/platform/http-api-and-client-contracts.md#private-developer-api-foundation-e1) · [Next](../technical/client/architecture.md) |
+| First Playable domain work | Target and convergence, not implemented arrows. [Programme overview](../../work/undertakings/open/first-playable-campaign/OVERVIEW.md) |
+
+## Legacy system and earlier selected decomposition
+
 > **How to read the two source diagrams (2026-11-27):** the first diagram below is the 2026-11-19 `584b594` baseline, kept as dated context. At the later inspected revision `e2c0e751` the API's `StorySeam` routes **launch, start, read, resolution and fork** to the private Game Authority server in distributed mode, and `apps/worker` has separate distributed control and execution Activities. The older statements that Nest start/fork stayed local and that the worker was exclusively combined are therefore historical. Neither inspection is a runtime proof; follow the [human map](00-human-tour.md), [creation](12-creating-a-story.md) and [playing](13-playing-and-forking.md) for the later route.
 
 **Storyteller evolution:** the Storyteller is a writer over a rooted Library and Workdesk, while Game Authority remains the sole publisher of authoritative scene state. Treat service/process boxes as deployment choices, not permission to move world authority into the model.

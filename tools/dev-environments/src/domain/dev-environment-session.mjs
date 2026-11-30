@@ -19,6 +19,11 @@ import {
   validateAgentWorkerRecord,
 } from './dev-agent-worker.mjs';
 import {
+  validateApiFoundationBinding,
+  validateApiFoundationRecord,
+  validateApiFoundationWorkerBinding,
+} from './dev-api-foundation.mjs';
+import {
   allocateIndependentEnvironment,
   getDefaultEnvironment,
   getEnvironment,
@@ -48,6 +53,11 @@ export const AGENT_COMMANDS = Object.freeze([
   'agent-reconcile',
   'agent-get',
 ]);
+
+/** Explicit API-foundation operator verbs (API-E1-16 T03); no flags, Pod or URL selection. */
+export const API_COMMANDS = Object.freeze(['api-submit', 'api-reconcile', 'api-get']);
+const isOperatorCommand = (value) =>
+  AGENT_COMMANDS.includes(value) || API_COMMANDS.includes(value);
 
 /**
  * Parse the optional agent-worker selection flags into the inert selection
@@ -98,6 +108,58 @@ function buildAgentWorkerSelection(flags, command) {
 }
 
 /**
+ * Parse the optional API-foundation selection (API-E1-10 T03). Inert value
+ * `{ enabled: true, replicas: 1 | 3, replicasExplicit: boolean }`; absent
+ * opt-in yields no selection and no default exists. Valid only for an
+ * explicit `up` that also selects exactly one Worker replica.
+ *
+ * @param {{ optIn: boolean, replicas: string | null }} flags
+ * @param {string} command
+ * @param {ReturnType<typeof buildAgentWorkerSelection>} agentWorker
+ */
+function buildApiFoundationSelection(flags, command, agentWorker) {
+  const { optIn, replicas } = flags;
+  if (!optIn) {
+    if (replicas !== null) {
+      throw refusal(
+        'invalid-arguments',
+        '--api-foundation-replicas requires --api-foundation.',
+      );
+    }
+    return null;
+  }
+  if (command !== 'up') {
+    throw refusal(
+      'invalid-arguments',
+      '--api-foundation is accepted only for up of an attached slot.',
+    );
+  }
+  if (!agentWorker) {
+    throw refusal(
+      'invalid-arguments',
+      '--api-foundation requires --agent-worker.',
+    );
+  }
+  if (agentWorker.replicas !== 1) {
+    throw refusal(
+      'invalid-arguments',
+      '--api-foundation requires exactly one Worker replica.',
+    );
+  }
+  if (replicas !== null && replicas !== '3') {
+    throw refusal(
+      'invalid-arguments',
+      '--api-foundation-replicas accepts only 3.',
+    );
+  }
+  return Object.freeze({
+    enabled: true,
+    replicas: replicas === null ? 1 : 3,
+    replicasExplicit: replicas !== null,
+  });
+}
+
+/**
  * @param {string[]} argv
  */
 export function parseDevCliArgs(argv) {
@@ -112,6 +174,9 @@ export function parseDevCliArgs(argv) {
   let replicas = null;
   /** @type {string | null} */
   let memory = null;
+  let apiOptIn = false;
+  /** @type {string | null} */
+  let apiReplicas = null;
   /** @type {string[]} */
   const positionals = [];
   for (let index = 0; index < args.length; index += 1) {
@@ -124,6 +189,29 @@ export function parseDevCliArgs(argv) {
           '--agent-worker was provided more than once.',
         );
       optIn = true;
+      continue;
+    }
+    if (arg === '--api-foundation') {
+      if (apiOptIn)
+        throw refusal(
+          'conflicting-arguments',
+          '--api-foundation was provided more than once.',
+        );
+      apiOptIn = true;
+      continue;
+    }
+    if (arg === '--api-foundation-replicas') {
+      const value = args[index + 1];
+      if (!value || value.startsWith('-')) {
+        throw refusal('invalid-arguments', `${arg} requires a value.`);
+      }
+      if (apiReplicas !== null)
+        throw refusal(
+          'conflicting-arguments',
+          `${arg} was provided more than once.`,
+        );
+      apiReplicas = value;
+      index += 1;
       continue;
     }
     if (arg === '--agent-worker-replicas' || arg === '--agent-worker-memory') {
@@ -168,9 +256,9 @@ export function parseDevCliArgs(argv) {
       arg !== 'new' &&
       arg !== 'reserve' &&
       arg !== 'attach' &&
-      !AGENT_COMMANDS.includes(arg)
+      !isOperatorCommand(arg)
     ) {
-      if (sawCommand && AGENT_COMMANDS.includes(command)) {
+      if (sawCommand && isOperatorCommand(command)) {
         positionals.push(arg);
         continue;
       }
@@ -203,8 +291,14 @@ export function parseDevCliArgs(argv) {
     { optIn, replicas, memory },
     command,
   );
+  const apiFoundation = buildApiFoundationSelection(
+    { optIn: apiOptIn, replicas: apiReplicas },
+    command,
+    agentWorker,
+  );
   const parsed = /** @type {Record<string, unknown>} */ ({ command, instance });
   if (agentWorker) parsed.agentWorker = agentWorker;
+  if (apiFoundation) parsed.apiFoundation = apiFoundation;
   if (AGENT_COMMANDS.includes(command)) {
     if (!instance) {
       throw refusal('invalid-arguments', `${command} requires --instance.`);
@@ -228,7 +322,33 @@ export function parseDevCliArgs(argv) {
       runUuid: positionals[1] ?? null,
     });
   }
-  return /** @type {{ command: string, instance: string | null, agentWorker?: ReturnType<typeof buildAgentWorkerSelection>, agentArgs?: { uuid: string, runUuid: string | null } }} */ (
+  if (API_COMMANDS.includes(command)) {
+    if (!instance) {
+      throw refusal('invalid-arguments', `${command} requires --instance.`);
+    }
+    const wantsRun = command === 'api-get';
+    if (positionals.length !== (wantsRun ? 2 : 1)) {
+      throw refusal(
+        'invalid-arguments',
+        wantsRun
+          ? `${command} requires exactly MISSION_UUID and RUN_UUID.`
+          : `${command} requires exactly MISSION_UUID.`,
+      );
+    }
+    for (const value of positionals) {
+      if (!isCanonicalUuid(value)) {
+        throw refusal(
+          'invalid-arguments',
+          `${command} arguments must be canonical UUIDs.`,
+        );
+      }
+    }
+    parsed.apiArgs = Object.freeze({
+      uuid: positionals[0],
+      runUuid: positionals[1] ?? null,
+    });
+  }
+  return /** @type {{ command: string, instance: string | null, agentWorker?: ReturnType<typeof buildAgentWorkerSelection>, apiFoundation?: ReturnType<typeof buildApiFoundationSelection>, agentArgs?: { uuid: string, runUuid: string | null }, apiArgs?: { uuid: string, runUuid: string | null } }} */ (
     parsed
   );
 }
@@ -271,6 +391,7 @@ function defaultFromEitherRegistry(registryRoot, checkout) {
  *   command: 'up' | 'status' | 'stop' | 'new',
  *   instance: string | null,
  *   agentWorker?: { enabled: true, replicas: 1 | 2, memoryProfile: 'lean' | 'fallback' } | null,
+ *   apiFoundation?: { enabled: true, replicas: 1 | 3 } | null,
  *   worktree: string,
  *   registryRoot: string,
  *   allocate?: typeof allocateIndependentEnvironment,
@@ -280,6 +401,13 @@ function defaultFromEitherRegistry(registryRoot, checkout) {
 export function resolveDevEnvironmentSelection(input) {
   const selected = resolveBaseSelection(input);
   const agentWorker = input.agentWorker ?? null;
+  const apiFoundation = input.apiFoundation ?? null;
+  if (apiFoundation && (!agentWorker || agentWorker.replicas !== 1)) {
+    throw refusal(
+      'api-foundation-worker',
+      '--api-foundation requires --agent-worker with exactly one replica.',
+    );
+  }
   if (!agentWorker) return selected;
   const raw = readRegistryJson(input.registryRoot);
   if (raw?.version !== 2) {
@@ -294,6 +422,21 @@ export function resolveDevEnvironmentSelection(input) {
       '--agent-worker is accepted only for up or new.',
     );
   }
+  if (apiFoundation) {
+    if (
+      input.command !== 'up' ||
+      selected.allocatedNew ||
+      !selected.record ||
+      selected.record.worktreePath === null ||
+      selected.record.worktreePath === undefined
+    ) {
+      throw refusal(
+        'api-foundation-command',
+        '--api-foundation is accepted only for up of an attached slot.',
+      );
+    }
+    return { ...selected, agentWorker, apiFoundation };
+  }
   return { ...selected, agentWorker };
 }
 
@@ -305,6 +448,18 @@ function resolveBaseSelection(input) {
     throw refusal(
       'agent-worker-registry-version',
       '--agent-worker requires registry v2; v1 slots are not migrated.',
+    );
+  }
+  if (input.apiFoundation && raw?.version !== 2) {
+    throw refusal(
+      'api-foundation-registry-version',
+      '--api-foundation requires registry v2; v1 slots are not migrated.',
+    );
+  }
+  if (input.apiFoundation && input.command === 'new') {
+    throw refusal(
+      'api-foundation-command',
+      '--api-foundation is accepted only for up of an attached slot.',
     );
   }
   if (input.command === 'new') {
@@ -488,6 +643,132 @@ export function retainedAgentWorkerSelection(owner) {
   return validateAgentWorkerRecord(owner.agentWorker);
 }
 
+const SESSION_API_KEYS = [
+  'binding',
+  'deploymentUid',
+  'desiredReplicas',
+  'generation',
+  'workerBinding',
+];
+
+/**
+ * Strict shape of an optional session-selected API-foundation binding.
+ * Absent (undefined) is valid and means no API selection.
+ *
+ * @param {unknown} value
+ * @param {string} slotId
+ */
+export function validateSessionApiFoundation(value, slotId) {
+  if (value === undefined) return null;
+  const bad = (/** @type {string} */ why) =>
+    refusal('corrupt-session', `Session for ${slotId} apiFoundation ${why}.`);
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    throw bad('must be an object');
+  const v = /** @type {Record<string, any>} */ (value);
+  const keys = Object.keys(v).sort();
+  if (
+    keys.length !== SESSION_API_KEYS.length ||
+    keys.some((k, i) => k !== SESSION_API_KEYS[i])
+  )
+    throw bad(`must contain exactly ${SESSION_API_KEYS.join(', ')}`);
+  if (!isCanonicalUuid(v.deploymentUid)) throw bad('deploymentUid is invalid');
+  if (!Number.isInteger(v.generation) || v.generation < 1)
+    throw bad('generation is invalid');
+  if (v.desiredReplicas !== 1 && v.desiredReplicas !== 3)
+    throw bad('desiredReplicas is invalid');
+  try {
+    validateApiFoundationBinding(v.binding);
+  } catch {
+    throw bad('binding is invalid');
+  }
+  try {
+    validateApiFoundationWorkerBinding(v.workerBinding);
+  } catch {
+    throw bad('workerBinding is invalid');
+  }
+  return v;
+}
+
+/**
+ * Session-selected API binding must match the durable record exactly. A
+ * session selection without a matching activation-pending/active record is a
+ * refusal; no session selection is valid for any record.
+ *
+ * @param {{ slotId?: unknown, apiFoundation?: unknown } | null} session
+ * @param {{ slotId: string, apiFoundation?: unknown } | null} owner
+ */
+export function assertSessionApiFoundationMatchesRecord(session, owner) {
+  if (!session || session.apiFoundation === undefined) return null;
+  if (!owner || session.slotId !== owner.slotId) {
+    throw refusal(
+      'api-foundation-session-slot',
+      'Session API-foundation selection belongs to another slot.',
+    );
+  }
+  const selected = validateSessionApiFoundation(
+    session.apiFoundation,
+    owner.slotId,
+  );
+  let record;
+  try {
+    record = validateApiFoundationRecord(owner.apiFoundation ?? null);
+  } catch {
+    throw refusal(
+      'api-foundation-session-mismatch',
+      'Session API-foundation selection has no valid durable record.',
+    );
+  }
+  if (
+    !selected ||
+    (record.phase !== 'activation-pending' && record.phase !== 'active') ||
+    record.deploymentUid !== selected.deploymentUid ||
+    record.desiredReplicas !== selected.desiredReplicas ||
+    JSON.stringify(sortedJson(record.binding)) !==
+      JSON.stringify(sortedJson(selected.binding)) ||
+    JSON.stringify(sortedJson(record.workerBinding)) !==
+      JSON.stringify(sortedJson(selected.workerBinding))
+  ) {
+    throw refusal(
+      'api-foundation-session-mismatch',
+      'Session API-foundation selection does not match the durable record.',
+    );
+  }
+  return selected;
+}
+
+/** @param {any} v @returns {any} key-sorted deep copy */
+function sortedJson(v) {
+  if (Array.isArray(v)) return v.map(sortedJson);
+  if (v && typeof v === 'object') {
+    /** @type {Record<string, any>} */
+    const out = {};
+    for (const k of Object.keys(v).sort()) out[k] = sortedJson(v[k]);
+    return out;
+  }
+  return v;
+}
+
+/**
+ * Status/stop consume the retained durable record, never CLI flags. A record
+ * that is present but not selected by the session stays explicit
+ * (`selected: false`), never silently absent. Absent record yields null.
+ *
+ * @param {{ slotId?: string, apiFoundation?: unknown } | null} owner
+ * @param {{ apiFoundation?: unknown } | null} [session]
+ * @returns {{ record: any, selected: boolean } | null}
+ */
+export function retainedApiFoundationSelection(owner, session = null) {
+  if (!owner || owner.apiFoundation === undefined) return null;
+  if (owner.apiFoundation === null) return null;
+  const record = validateApiFoundationRecord(owner.apiFoundation);
+  const selectedUid = /** @type {any} */ (session?.apiFoundation)?.deploymentUid;
+  return {
+    record,
+    selected:
+      record.deploymentUid !== null && selectedUid === record.deploymentUid,
+  };
+}
+
 /**
  * @param {unknown} session
  * @returns {boolean}
@@ -612,7 +893,8 @@ export function validatePendingSpawn(session, owner = null) {
       session.parked !== false ||
       session.released !== false ||
       session.parkIncomplete !== true ||
-      session.agentWorker !== undefined
+      session.agentWorker !== undefined ||
+      session.apiFoundation !== undefined
     )
       throw bad('absent base must be the exact scoped stub');
   }
@@ -642,6 +924,7 @@ export function readEnvironmentSessionState(sessionRoot, slotId) {
     if (!isPlainObject(data) || data.slotId !== slotId)
       return { state: 'corrupt', reason: 'session-corrupt' };
     validateSessionAgentWorker(data.agentWorker, slotId);
+    validateSessionApiFoundation(data.apiFoundation, slotId);
     const pending = hasPendingSpawn(data);
     if (pending) validatePendingSpawn(data);
     return { state: 'present', session: data, pending };
@@ -671,6 +954,7 @@ export function readEnvironmentSession(sessionRoot, slotId) {
 export function writeEnvironmentSession(sessionRoot, session) {
   const slotId = String(session.slotId);
   validateSessionAgentWorker(session.agentWorker, slotId);
+  validateSessionApiFoundation(session.apiFoundation, slotId);
   if (hasPendingSpawn(session))
     validatePendingSpawn(/** @type {Record<string, any>} */ (session));
   const file = environmentSessionPath(sessionRoot, slotId);
@@ -1147,6 +1431,9 @@ function reservationMatchesSession(owner, session) {
 /** The one optional Deployment (WR-E1-05); never a member of the fixed six. */
 export const OPTIONAL_AGENT_ROLE = 'agent-worker';
 
+/** The optional API-foundation Deployment (API-E1-14); not the legacy `game-api`. */
+export const OPTIONAL_API_ROLE = 'api-foundation';
+
 /**
  * Roles whose desired replicas are not the expected zero. The expected set is
  * the original six plus the optional role exactly when the selected current
@@ -1158,7 +1445,7 @@ export const OPTIONAL_AGENT_ROLE = 'agent-worker';
  * @param {{ deploymentUid?: string | null } | null | undefined} agentRecord
  * @returns {string[]}
  */
-export function desiredLeftoverRoles(desired, agentRecord = null) {
+export function desiredLeftoverRoles(desired, agentRecord = null, apiRecord = undefined) {
   const leftover = PARKED_APPLICATION_ROLES.filter(
     (role) => desired?.[role] !== 0,
   );
@@ -1172,11 +1459,28 @@ export function desiredLeftoverRoles(desired, agentRecord = null) {
   ) {
     leftover.push(OPTIONAL_AGENT_ROLE);
   }
+  // The API role (API-E1-14) is considered only when the caller supplies the
+  // selected durable record view: undefined keeps the prior behavior exactly,
+  // null means "no record" (a present resource is unexpected), a record must
+  // have an acknowledged UID and read back as exactly zero. Unknown (missing
+  // or non-numeric) never counts as zero.
+  if (apiRecord !== undefined) {
+    const apiPresent = Object.hasOwn(desired ?? {}, OPTIONAL_API_ROLE);
+    if (!apiRecord) {
+      if (apiPresent) leftover.push(OPTIONAL_API_ROLE);
+    } else if (
+      apiRecord.deploymentUid === null ||
+      !apiPresent ||
+      desired[OPTIONAL_API_ROLE] !== 0
+    ) {
+      leftover.push(OPTIONAL_API_ROLE);
+    }
+  }
   return leftover;
 }
 
-function desiredAreZero(desired, agentRecord = null) {
-  return desiredLeftoverRoles(desired, agentRecord).length === 0;
+function desiredAreZero(desired, agentRecord = null, apiRecord = undefined) {
+  return desiredLeftoverRoles(desired, agentRecord, apiRecord).length === 0;
 }
 
 /**
@@ -1196,6 +1500,10 @@ function desiredAreZero(desired, agentRecord = null) {
  *   agentWorkerRecord?: object | null,
  *   agentWorkerReadError?: string | null,
  *   parkAgentWorker?: (record: object) => { ok: boolean, reason?: string },
+ *   apiFoundationRecord?: object | null,
+ *   apiFoundationReadError?: string | null,
+ *   parkApiFoundation?: (record: object) => { ok: boolean, reason?: string, laneReleased?: boolean, laneFrozen?: boolean, continuity?: object | null },
+ *   observeOwnership?: typeof observeV2SessionOwnership,
  *   activeConsumer?: string | null,
  *   processDeps: { pidAlive: (pid: number) => boolean, readStartTicks: (pid: number) => string | null },
  * }} input
@@ -1217,6 +1525,10 @@ export function parkSelectedEnvironment(input) {
   // lock) is the only source of optional-role expectations; never the session
   // or an ambient flag. undefined/null means no optional role is known.
   const agentRecord = input.agentWorkerRecord ?? null;
+  // API-foundation record view (undefined = no API selection or knowledge:
+  // behavior is then identical to the Worker-only park).
+  const apiRecord = input.apiFoundationRecord;
+  const apiPresent = apiRecord !== undefined && apiRecord !== null;
   const agentGate = (reason) => ({
     ok: false,
     released: false,
@@ -1232,6 +1544,30 @@ export function parkSelectedEnvironment(input) {
   }
   if (input.agentWorkerReadError) {
     return agentGate('agent_worker_record_unreadable');
+  }
+  if (input.apiFoundationReadError) {
+    return agentGate('api_foundation_record_unreadable');
+  }
+  if (apiPresent) {
+    try {
+      validateApiFoundationRecord(apiRecord);
+    } catch {
+      return agentGate('api_foundation_record_invalid');
+    }
+    // DER01 ownership first: a pendingSpawn, unknown or conflicting session is
+    // a refusal before any signal, scale, write or idempotent return. The
+    // durable pending marker is never cleared from this route.
+    if (session) {
+      const observed = (input.observeOwnership ?? observeV2SessionOwnership)({
+        owner: input.owner,
+        session,
+        processDeps: input.processDeps,
+        checkout: input.owner.worktreePath,
+      });
+      if (observed.state === 'unknown' || observed.state === 'conflict') {
+        return agentGate(`api_foundation_session_${observed.state}`);
+      }
+    }
   }
   if (agentRecord) {
     try {
@@ -1253,6 +1589,28 @@ export function parkSelectedEnvironment(input) {
       return { ok: false, reason: 'agent_worker_park_failed' };
     }
   };
+  const runApiPark = () => {
+    if (typeof input.parkApiFoundation !== 'function') {
+      return { ok: false, reason: 'api_foundation_park_unavailable' };
+    }
+    try {
+      const outcome = input.parkApiFoundation(apiRecord);
+      return {
+        ok: outcome?.ok === true,
+        reason: outcome?.ok === true ? undefined : (outcome?.reason ?? 'api_foundation_park_failed'),
+        // Lane custody is reported next to, never instead of, the park outcome.
+        laneReleased: false,
+        laneFrozen: outcome?.laneFrozen !== false,
+        continuity: outcome?.continuity ?? null,
+      };
+    } catch {
+      return { ok: false, reason: 'api_foundation_park_failed', laneReleased: false, laneFrozen: true, continuity: null };
+    }
+  };
+  const apiReport = (outcome) =>
+    apiPresent && outcome
+      ? { apiFoundation: { laneReleased: false, laneFrozen: outcome.laneFrozen, continuity: outcome.continuity } }
+      : {};
   if (!session) {
     return {
       ok: false,
@@ -1378,12 +1736,23 @@ export function parkSelectedEnvironment(input) {
     !tiltOwned &&
     !forwardOwned &&
     !input.owner.lease &&
-    desiredAreZero(readDesired(input.owner.namespace), agentRecord)
+    desiredAreZero(
+      readDesired(input.owner.namespace),
+      agentRecord,
+      apiPresent ? apiRecord : undefined,
+    )
   ) {
+    // Same evidence again: every known retained role must still verify (API
+    // first, then the Worker); a retained unselected API at zero verifies and
+    // is never removed.
+    let apiSeen = null;
+    if (apiPresent) {
+      apiSeen = runApiPark();
+      if (!apiSeen.ok) return { ...agentGate(apiSeen.reason), ...apiReport(apiSeen) };
+    }
     if (agentRecord) {
-      // Same evidence again: a known retained role must still verify.
       const verified = runAgentPark();
-      if (!verified.ok) return agentGate(verified.reason);
+      if (!verified.ok) return { ...agentGate(verified.reason), ...apiReport(apiSeen) };
     }
     return {
       ok: true,
@@ -1393,6 +1762,7 @@ export function parkSelectedEnvironment(input) {
       scaled: false,
       reason: 'already_parked',
       tenantIdentity,
+      ...apiReport(apiSeen),
     };
   }
   const signal = input.signal ?? (() => {});
@@ -1555,6 +1925,22 @@ export function parkSelectedEnvironment(input) {
     });
     return { ...agentGate('agent_worker_session_mismatch'), signalled };
   }
+  // A session API selection must match the selected record; otherwise it is
+  // stale: writers are stopped, nothing further is mutated or released.
+  const sessionApi = session.apiFoundation;
+  if (
+    sessionApi !== undefined &&
+    (!apiPresent || apiRecord.deploymentUid !== sessionApi?.deploymentUid)
+  ) {
+    writeEnvironmentSession(input.sessionRoot, {
+      ...session,
+      processesStopped: signalled || session.processesStopped === true,
+      parkIncomplete: true,
+      released: false,
+      parked: false,
+    });
+    return { ...agentGate('api_foundation_session_mismatch'), signalled };
+  }
   const scaleRole = input.scaleRole ?? (() => {});
   const scaled = [];
   try {
@@ -1581,8 +1967,16 @@ export function parkSelectedEnvironment(input) {
       scaledRoles: scaled,
     };
   }
-  // The optional role is parked only here: Tilt and the forwarder are gone,
-  // the six roles are scaled, and only a known exact UID is ever mutated.
+  // The optional roles are parked only here: Tilt and the forwarder are gone,
+  // the six roles are scaled, and only a known exact UID is ever mutated. The
+  // API is parked FIRST, then the Worker through its existing owner; both
+  // outcomes are kept even when the first fails.
+  let apiFailure = null;
+  let apiOutcome = null;
+  if (apiPresent) {
+    apiOutcome = runApiPark();
+    if (!apiOutcome.ok) apiFailure = apiOutcome;
+  }
   let agentFailure = null;
   if (agentRecord) {
     agentFailure =
@@ -1592,8 +1986,12 @@ export function parkSelectedEnvironment(input) {
     if (agentFailure.ok) agentFailure = null;
   }
   const desired = readDesired(input.owner.namespace);
-  const leftover = desiredLeftoverRoles(desired, agentRecord);
-  if (agentFailure || leftover.length > 0) {
+  const leftover = desiredLeftoverRoles(
+    desired,
+    agentRecord,
+    input.apiFoundationRecord,
+  );
+  if (apiFailure || agentFailure || leftover.length > 0) {
     writeEnvironmentSession(input.sessionRoot, {
       ...session,
       processesStopped: signalled || session.processesStopped === true,
@@ -1608,18 +2006,30 @@ export function parkSelectedEnvironment(input) {
       signalled,
       scaled: true,
       reason:
+        apiFailure?.reason ??
         agentFailure?.reason ??
         (!agentRecord && leftover.includes(OPTIONAL_AGENT_ROLE)
           ? 'unexpected_optional_resource'
-          : 'replicas_not_zero'),
+          : input.apiFoundationRecord === null &&
+              leftover.includes(OPTIONAL_API_ROLE)
+            ? 'unexpected_api_resource'
+            : 'replicas_not_zero'),
       tenantIdentity,
       ...(leftover.length > 0 ? { leftoverRoles: leftover } : {}),
+      ...(apiFailure && agentFailure
+        ? { secondaryFailure: agentFailure.reason }
+        : {}),
+      ...apiReport(apiOutcome),
     };
   }
   if (input.clearReservation) input.clearReservation(input.owner);
   // The retained optional record stays in the registry; the session selection
   // belongs only to an active launch and is dropped on a verified park.
-  const { agentWorker: _released, ...releasedSession } = session;
+  const {
+    agentWorker: _released,
+    apiFoundation: _apiReleased,
+    ...releasedSession
+  } = session;
   writeEnvironmentSession(input.sessionRoot, {
     ...releasedSession,
     stopped: true,
@@ -1636,6 +2046,7 @@ export function parkSelectedEnvironment(input) {
     scaled: true,
     reason: 'parked',
     tenantIdentity,
+    ...apiReport(apiOutcome),
   };
 }
 

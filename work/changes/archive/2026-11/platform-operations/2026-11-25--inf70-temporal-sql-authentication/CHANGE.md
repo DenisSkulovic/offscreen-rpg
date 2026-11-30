@@ -7,7 +7,7 @@ Existing Temporal kubectl SQL probes map container `POSTGRES_PASSWORD` into `PGP
 
 ## Authority and baseline
 
-- Programme: [TEMPORAL-INFRASTRUCTURE.md](../../../../../undertakings/storyteller-workshop/TEMPORAL-INFRASTRUCTURE.md) corrective wave
+- Programme: [TEMPORAL-INFRASTRUCTURE.md](../../../../../undertakings/archive/storyteller-workshop/TEMPORAL-INFRASTRUCTURE.md) corrective wave
 - Technical (unchanged durable-execution ownership claim): [persistence-and-caching.md](../../../../../../docs/technical/platform/persistence-and-caching.md)
 - Runbook (unchanged narrative): [kubernetes-temporal.md](../../../../../../docs/runbooks/kubernetes-temporal.md)
 - Chart credential owner: `infra/platform/temporal/chart/templates/_postgres.tpl` (`POSTGRES_PASSWORD`)

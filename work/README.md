@@ -10,8 +10,8 @@
 
 | Path | Question |
 | --- | --- |
-| [undertakings/](undertakings/README.md) | Which named transformation owns the integration branch and final landing? |
-| [IMPLEMENTATION-ROADMAP.md](IMPLEMENTATION-ROADMAP.md) | **Current priority order and release gates**, not a second selected work pointer. |
+| [undertakings/](undertakings/README.md) | Which finite outcome programme coordinates the Design cycles, constituent roadmap and final acceptance? |
+| [IMPLEMENTATION-ROADMAP.md](IMPLEMENTATION-ROADMAP.md) | **Current short-term priorities and programme route**, not a second selected work pointer. |
 | [QUEUE.md](QUEUE.md) | **Only selected work item** (Change, standalone Task or none); no duplicate selectors. |
 | [WORK-TAXONOMY.md](WORK-TAXONOMY.md) | Definitions and routing for Initiative, Design, Investigation, Change, Task, Experiment and Evidence. |
 | [changes/](changes/README.md) | Which lasting implementation/documentation Change packets are open or archived? Change-local T-IDs remain subordinate. |
@@ -21,7 +21,7 @@
 
 **Single-owner routing:** [STATUS.md](../STATUS.md) owns demonstrated implementation/proof; [ROADMAP.md](../ROADMAP.md) owns strategy; [docs/](../docs/README.md) owns ratified product and technical targets; [research/](../research/README.md) owns concluded studies; [evidence/](../evidence/README.md) owns dated proof. `work/QUEUE.md` is the **only current-work selection authority**; Changes and Tasks each have catalog indexes, not competing selectors. No mirrored P5-era queue remains.
 
-**Maintenance:** [repository housekeeping and prevention design](designs/open/repository-housekeeping/README.md) explains how active documents should be routed and retired without deleting unique evidence.
+**Maintenance:** [repository maintenance](../.agents/references/repository-maintenance.md) owns current checks and dispositions; [concluded housekeeping research](../research/agent-practice/REPOSITORY-HOUSEKEEPING-2026-11-17.md) retains the original audit, rationale and proof limits.
 
 **Change lifecycle (owner decision 2026-11-27):** Open is the current sprint/execution horizon, including every owner-intended current Change (proposed, planner-blocked, dependency-gated, Ready, commissioned, in progress or acceptance-pending). It is not limited to the next dispatch, and there is no arbitrary sprint-size cap. Backlog is genuinely deferred work outside that horizon, potentially revisited in weeks or months. Move work to open when it becomes current, before readiness or commission if necessary; do not move current blockers to backlog. Placement, readiness, selection, commission and live permissions are separate. [Open Changes](changes/open/README.md) · [Deferred backlog](changes/backlog/README.md).
 

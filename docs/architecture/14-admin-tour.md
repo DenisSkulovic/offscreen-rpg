@@ -1,5 +1,7 @@
 # 14. Admin and support: an entirely separate permission journey
 
+**Dated legacy source journey.** The source labels and paths below refer to the inspected baseline, not the selected API/Next E1 or a demonstrated First Playable campaign. For current standing start at the [human tour](00-human-tour.md) and [STATUS](../../STATUS.md).
+
 **Question:** How does a logged-in player become a staff actor, view another player's summary or investigate a support case? **Baseline:** source inspected at `e2c0e751` on 2026-11-23. CURRENT SOURCE; no live staff-session smoke or broad authorization review was performed for this documentation. [Platform identity](../technical/platform/identities-and-access.md), [security boundaries](../technical/platform/security-and-trust-boundaries.md). [Human map](00-human-tour.md).
 
 ## Player login does not give staff powers

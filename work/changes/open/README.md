@@ -1,11 +1,18 @@
 # Open Changes | current sprint / execution horizon
 
+**Inference Foundation E1:** [IF-E1-01–16](inference-foundation/README.md); owner-ratified at `54718c9bf7fd12dec1b4ce768d927915d4f03d19`, DEFENDED pass 02. All 16 READY (59 tasks; 01/03/13 immediately eligible, 13 dependency-gated) per [readiness-02](inference-foundation/committee/readiness-02.md) at `0501353425e163d59eb8ccdb72a12ced68870c49`. Explicit commission separate; no live operation or queue change.
+
+**Whole-wiki integration E5:** closed 2026-11-30 at `24c180ca5b9dd807727090b1068c55854305a83c`; PWR-E5-01–03 are [archived](../archive/2026-11/README.md) and the Design is in [the Design archive](../../designs/archive/whole-wiki-integration/README.md). No queue change.
+
+**Document Versioning Foundation E1:** Done; all four Changes archived, owner-accepted at bounded component scope. [Retired register](../../designs/archive/document-versioning-foundation/implementation-record/README.md); [qualification evidence](../../../evidence/runs/2026-11-30-document-versioning-e1.md). No new commission or queue change.
+
+**API Foundation E1:** [API-E1-01–18](../../designs/archive/api-foundation/implementation-record/README.md); owner-ratified at `52fafa61558bc6b85077da0c174498f07ce59ace`, DEFENDED pass 02 persisted. All 18 READY (56 tasks) at `91c269948179acb7f0932783bd9ca1c4741ff10b`, independent pass 03; DER and native proof gates as recorded. No commission, live mutation or queue change.
+
 **Developer Environment Reliability E1:** [DER-E1-01–04](developer-environment-reliability/README.md); source correction and image factory batch Proposed, independent readiness pending. Worker native qualification remains deferred; physical context isolation planner-held. No commission, live mutation or queue change.
 
 **Next.js Foundation E1:** [NEXT-E1 construction and qualification batch](nextjs-foundation/README.md); owner-ratified, independently DEFENDED at `20e2d731ad6f34e885cb6983af3d047a672db576`; Proposed, independent readiness pending; see named planner gates. No commission, live mutation or queue change.
 
 
-**Technical Knowledge Refoundation E4:** [PWR-E4-01–11 READY batch](technical-knowledge-refoundation/README.md); owner-ratified D1–D4, 01–10 READY, 11 READY dependency-gated; Cursor batch commissioned, plan guards and shared preparation pending; no queue change.
 
 **Storyteller and Player Experience Refoundation E3:** archived. [Group](../archive/2026-11/other/storyteller-and-player-experience-refoundation/README.md). The open group is retired.
 
@@ -21,13 +28,13 @@
 
 ## Database platform redesign
 
-[Ten prepared Change packets](../README.md#database-platform-redesign) · [Dependency DAG and ownership](../../undertakings/storyteller-workshop/DB-PARALLEL.md). DB01–DB09 are Done source-only and archived. DB10 source scope Done and archived; outstanding live SQL proof transferred to VER04. All new Changes branch from and join main. No further planner promotion for dependency-gated successors. Check predecessor source receipts and active ownership before dispatch. VER04 live SQL proof requires explicit disposable permission. No global queue change.
+[Ten prepared Change packets](../README.md#database-platform-redesign) · [Dependency DAG and ownership](../../undertakings/archive/storyteller-workshop/DB-PARALLEL.md). DB01–DB09 are Done source-only and archived. DB10 source scope Done and archived; outstanding live SQL proof transferred to VER04. All new Changes branch from and join main. No further planner promotion for dependency-gated successors. Check predecessor source receipts and active ownership before dispatch. VER04 live SQL proof requires explicit disposable permission. No global queue change.
 
 **Final-wave conditional commission (2026-11-24):** Owner commissioned DO06 and DO07 now. DO06 may execute after DO05 integrates (DO03 already integrated); DO04 need not land first. DO07 may execute only after all six extractions integrate and no live residual module remains. Each assigned parent checks predecessor receipts and exact source/export postconditions on latest undertaking HEAD before editing; if they pass, no further planner release or approval is needed. Genuine semantic contradictions remain stop conditions. Coordinate joins with DO04 wave B custodian while active; otherwise the sole remaining parent owns its join. No global queue change, no new proof or completion credit.
 
 ## Cache platform parallel waves
 
-[Full catalog](../README.md#cache-platform-redesign) · [Frozen contracts and ownership](../../undertakings/storyteller-workshop/CACHE-PARALLEL.md). All eight owner-commissioned; DO07 and Documents predecessors verified. CACHE01, CACHE02, CACHE03, CACHE05, CACHE06A, and CACHE06B are Done source-only. CACHE04 source is joined and its SQL suite remains NOT-RUN. CACHE07 source harness is implemented; live proof remains NOT-RUN until explicit disposable local Docker Redis authorization. No further release required when gates pass. No queue change.
+[Full catalog](../README.md#cache-platform-redesign) · [Frozen contracts and ownership](../../undertakings/archive/storyteller-workshop/CACHE-PARALLEL.md). All eight owner-commissioned; DO07 and Documents predecessors verified. CACHE01, CACHE02, CACHE03, CACHE05, CACHE06A, and CACHE06B are Done source-only. CACHE04 source is joined and its SQL suite remains NOT-RUN. CACHE07 source harness is implemented; live proof remains NOT-RUN until explicit disposable local Docker Redis authorization. No further release required when gates pass. No queue change.
 
 ## Near-term domain ownership sequence (2026-11-24)
 
@@ -41,11 +48,11 @@
 | [DO04 Authority protocol](../archive/2026-11/platform-operations/2026-11-24--do04-authority-protocol/CHANGE.md) | DO03 | Done, source-only |
 | [DO05 Storyteller / engine](../archive/2026-11/platform-operations/2026-11-24--do05-storyteller-engine-ownership/CHANGE.md) | DO02 + DO03 | Done, source-only |
 | [DO06 Lab ownership](../archive/2026-11/platform-operations/2026-11-24--do06-lab-ownership/CHANGE.md) | DO03 + DO05 | Done / source-only |
-[Retirement program](../../designs/open/code-architecture-health/DOMAIN-OWNERSHIP-RETIREMENT.md) · [Parallel execution rules](../../designs/open/code-architecture-health/DO-PARALLEL-EXECUTION.md).
+Historical, superseded coordination: [Retirement program](https://github.com/DenisSkulovic/offscreen-rpg/blob/e1e7dd68862a2e282894f395726a97b8bebc7ce3/work/designs/open/code-architecture-health/DOMAIN-OWNERSHIP-RETIREMENT.md) · [Parallel execution rules](https://github.com/DenisSkulovic/offscreen-rpg/blob/e1e7dd68862a2e282894f395726a97b8bebc7ce3/work/designs/open/code-architecture-health/DO-PARALLEL-EXECUTION.md). No current dispatch authority.
 
 **Purpose:** All Changes intended for the current sprint belong here, including Proposed, planner-blocked, dependency-gated, Ready, commissioned, in-progress and acceptance-pending Changes. There is no arbitrary cap on the number of current Changes; keep each Change bounded. A folder in open is not necessarily Ready or automatically commissioned. The one global default selector is [work/QUEUE.md](../../QUEUE.md); explicit owner commissions can exist separately.
 
-[Backlog by domain](../backlog/README.md) · [Change catalog](../README.md) · [Terminal archive](../archive/README.md) · [Storyteller undertaking](../../undertakings/storyteller-workshop/OVERVIEW.md)
+[Backlog by domain](../backlog/README.md) · [Change catalog](../README.md) · [Terminal archive](../archive/README.md) · [Storyteller undertaking](../../undertakings/archive/storyteller-workshop/OVERVIEW.md)
 
 ## Current / immediate work
 
@@ -63,7 +70,7 @@
 
 ## Infrastructure ownership cleanup (INF01–INF05)
 
-Sequential source-only batch; INF01–INF05 Done. Live cluster NOT-RUN. [Plan](../../undertakings/storyteller-workshop/INF-PARALLEL.md).
+Sequential source-only batch; INF01–INF05 Done. Live cluster NOT-RUN. [Plan](../../undertakings/archive/storyteller-workshop/INF-PARALLEL.md).
 - [INF01](../archive/2026-11/platform-operations/2026-11-23--inf01-infra-ownership-map/CHANGE.md): Done. Ownership atlas guard; no runtime moves.
 - [INF02](../archive/2026-11/platform-operations/2026-11-23--inf02-dev-environment-manager-boundary/CHANGE.md): Done. Dev manager under tools/dev-environments. Live cluster NOT-RUN.
 - [INF03](../archive/2026-11/platform-operations/2026-11-23--inf03-application-workload-layout/CHANGE.md): Done. Cluster, workload and environment layout. Live cluster NOT-RUN.
@@ -74,22 +81,22 @@ Sequential source-only batch; INF01–INF05 Done. Live cluster NOT-RUN. [Plan](.
 
 ## Unified verification programme (2026-11-25)
 
-[VER01–VER05 execution program](../../undertakings/storyteller-workshop/VERIFICATION-PROGRAMME.md) · [Normative verification contract](../../../docs/technical/platform/verification-programmes.md). [VER01](../archive/2026-11/platform-operations/2026-11-25--ver01-unified-verification-runner/CHANGE.md) source Done (live NOT-RUN). [VER02](../archive/2026-11/platform-operations/2026-11-25--ver02-owned-postgres-verification-resource/CHANGE.md) source Done (live Docker NOT-RUN). [VER03](../archive/2026-11/platform-operations/2026-11-25--ver03-db-admission-workloads/CHANGE.md) source Done (live admission/stress NOT-RUN). [VER06](../archive/2026-11/platform-operations/2026-11-25--ver06-cache-resource-and-harness/CHANGE.md) source Done (owned Redis + harness migration; live Redis NOT-RUN). VER04 and VER05 deferred to platform-operations backlog; no current commission. VER05 retains VER04 source prerequisite. DB work continues; live resources separately authorized. No global queue change.
+[VER01–VER05 execution program](../../undertakings/archive/storyteller-workshop/VERIFICATION-PROGRAMME.md) · [Normative verification contract](../../../docs/technical/platform/verification-programmes.md). [VER01](../archive/2026-11/platform-operations/2026-11-25--ver01-unified-verification-runner/CHANGE.md) source Done (live NOT-RUN). [VER02](../archive/2026-11/platform-operations/2026-11-25--ver02-owned-postgres-verification-resource/CHANGE.md) source Done (live Docker NOT-RUN). [VER03](../archive/2026-11/platform-operations/2026-11-25--ver03-db-admission-workloads/CHANGE.md) source Done (live admission/stress NOT-RUN). [VER06](../archive/2026-11/platform-operations/2026-11-25--ver06-cache-resource-and-harness/CHANGE.md) source Done (owned Redis + harness migration; live Redis NOT-RUN). VER04 and VER05 deferred to platform-operations backlog; no current commission. VER05 retains VER04 source prerequisite. DB work continues; live resources separately authorized. No global queue change.
 
 ## Infrastructure reconciliation (2026-11-25)
 
-INF38 deferred to platform backlog. [INF49](../archive/2026-11/platform-operations/2026-11-24--inf49-monitor-composition/CHANGE.md) composition source Done (live install NOT-RUN). [INF50](../archive/2026-11/platform-operations/2026-11-24--inf50-infrastructure-correctness/CHANGE.md) residual regression source Done (live NOT-RUN). [INF47](../archive/2026-11/platform-operations/2026-11-24--inf47-historical-observability-queries/CHANGE.md) historical CLI source Done (live query NOT-RUN). [INF52](../archive/2026-11/platform-operations/2026-11-25--inf52-owned-lifecycle-verification/CHANGE.md) source Done (live NOT-RUN); INF38 gates selective scenarios only. INF29 superseded; residual proof in capability catalog. INF51 archived source-only. INF48 backlog. See [consolidation](../../undertakings/storyteller-workshop/CONSOLIDATION.md). No live permission or global queue change.
+INF38 deferred to platform backlog. [INF49](../archive/2026-11/platform-operations/2026-11-24--inf49-monitor-composition/CHANGE.md) composition source Done (live install NOT-RUN). [INF50](../archive/2026-11/platform-operations/2026-11-24--inf50-infrastructure-correctness/CHANGE.md) residual regression source Done (live NOT-RUN). [INF47](../archive/2026-11/platform-operations/2026-11-24--inf47-historical-observability-queries/CHANGE.md) historical CLI source Done (live query NOT-RUN). [INF52](../archive/2026-11/platform-operations/2026-11-25--inf52-owned-lifecycle-verification/CHANGE.md) source Done (live NOT-RUN); INF38 gates selective scenarios only. INF29 superseded; residual proof in capability catalog. INF51 archived source-only. INF48 backlog. See [consolidation](../../undertakings/archive/storyteller-workshop/CONSOLIDATION.md). No live permission or global queue change.
 
 ## Cache reconciliation (2026-11-25)
 
-Original CACHE01–07 eight Changes archived; CACHE08 source Done and archived. CACHE04/CACHE08 source Done; CACHE07 superseded; live acceptance remains NOT-RUN. [Verification programme](../../undertakings/storyteller-workshop/VERIFICATION-PROGRAMME.md). [VER06](../archive/2026-11/platform-operations/2026-11-25--ver06-cache-resource-and-harness/CHANGE.md) source Done; VER07 and VER08 deferred to platform-operations backlog; no current commission. VER08 retains VER07 source prerequisite and CACHE04 application acceptance obligations. Use `pnpm verify package cache`; no legacy live command, no global queue change.
+Original CACHE01–07 eight Changes archived; CACHE08 source Done and archived. CACHE04/CACHE08 source Done; CACHE07 superseded; live acceptance remains NOT-RUN. [Verification programme](../../undertakings/archive/storyteller-workshop/VERIFICATION-PROGRAMME.md). [VER06](../archive/2026-11/platform-operations/2026-11-25--ver06-cache-resource-and-harness/CHANGE.md) source Done; VER07 and VER08 deferred to platform-operations backlog; no current commission. VER08 retains VER07 source prerequisite and CACHE04 application acceptance obligations. Use `pnpm verify package cache`; no legacy live command, no global queue change.
 
 ## Redis infrastructure source wave (2026-11-25)
 
 - [INF58 Redis chart configuration and rollout identity](../archive/2026-11/platform-operations/2026-11-25--inf58-redis-chart-configuration/CHANGE.md) — Done (source); live NOT-RUN.
 - [INF59 Redis installer safety and readiness](../archive/2026-11/platform-operations/2026-11-25--inf59-redis-reconciliation-safety/CHANGE.md) — Done (source); live NOT-RUN.
 
-[Decisions and dependency graph](../../undertakings/storyteller-workshop/REDIS-INFRASTRUCTURE.md). No live authorization or global queue change.
+[Decisions and dependency graph](../../undertakings/archive/storyteller-workshop/REDIS-INFRASTRUCTURE.md). No live authorization or global queue change.
 
 ## Cache craftsmanship wave
 CACHE09, CACHE10, CACHE11 and CQ06 archived Done (source). CACHE12 held for planner migration; no global queue change.
@@ -113,7 +120,7 @@ No global queue change or live permission; DBOPS01 metadata and release proof re
 - INF62 archived Done (source): [packet](../archive/2026-11/platform-operations/2026-11-25--inf62-temporal-bootstrap-verification/CHANGE.md).
 - INF63 archived Done (source): [packet](../archive/2026-11/platform-operations/2026-11-25--inf63-temporal-explicit-ownership/CHANGE.md).
 
-[Programme and later gates](../../undertakings/storyteller-workshop/TEMPORAL-INFRASTRUCTURE.md).
+[Programme and later gates](../../undertakings/archive/storyteller-workshop/TEMPORAL-INFRASTRUCTURE.md).
 
 ## Temporal corrective wave
 - INF70 archived Done (source): [packet](../archive/2026-11/platform-operations/2026-11-25--inf70-temporal-sql-authentication/CHANGE.md).
