@@ -32,6 +32,7 @@ import {
   parseSourceHandle,
   parseStageSealRef,
   parseTitle,
+  parseSha256,
   parseUuid,
 } from '../contracts/identity.js';
 import { parseArtifactRef } from '../contracts/knowledge.js';
@@ -1935,7 +1936,7 @@ function confirmedRefFromD01(ref: {
 }): ConfirmedRevisionRef {
   return {
     documentId: parseUuid(ref.documentId),
-    revisionId: parseUuid(ref.revisionId),
+    revisionId: parseSha256(ref.revisionId),
     generation: ref.generation,
   };
 }

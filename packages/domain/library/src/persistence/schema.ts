@@ -182,7 +182,7 @@ export const libraryMemberVersion = pgTable(
     id: uuid('id').notNull(),
     scopeId: uuid('scope_id').notNull(),
     documentId: uuid('document_id').notNull(),
-    revisionId: uuid('revision_id').notNull(),
+    revisionId: text('revision_id').notNull(),
     generation: bigint('generation', { mode: 'bigint' }).notNull(),
     title: text('title').notNull(),
     role: text('role').notNull(),
@@ -200,6 +200,10 @@ export const libraryMemberVersion = pgTable(
       t.libraryId,
       t.slotId,
       t.id,
+    ),
+    check(
+      'library_member_version_revision_id_sha256',
+      sql`${t.revisionId} ~ '^[0-9a-f]{64}$'`,
     ),
     check(
       'library_member_version_ordinal',
@@ -506,7 +510,7 @@ export const libraryArtifactVersion = pgTable(
     kind: text('kind').notNull(),
     scopeId: uuid('scope_id').notNull(),
     documentId: uuid('document_id').notNull(),
-    revisionId: uuid('revision_id').notNull(),
+    revisionId: text('revision_id').notNull(),
     generation: bigint('generation', { mode: 'bigint' }).notNull(),
     targetPath: cText('target_path'),
     targetSlotId: uuid('target_slot_id'),
@@ -525,6 +529,10 @@ export const libraryArtifactVersion = pgTable(
       columns: [t.stageId, t.artifactId, t.versionId],
     }),
     unique('library_artifact_version_version_id').on(t.versionId),
+    check(
+      'library_artifact_version_revision_id_sha256',
+      sql`${t.revisionId} ~ '^[0-9a-f]{64}$'`,
+    ),
     check('library_artifact_version_kind', sql`${t.kind} IN ('scratch', 'candidate')`),
     check(
       'library_artifact_version_generation',

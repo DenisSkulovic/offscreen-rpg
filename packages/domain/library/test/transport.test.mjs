@@ -404,7 +404,7 @@ describe('transport discriminators', () => {
       const ref = (documentId) => ({
         documentId,
         revisionId:
-          '0000000000000000000000000000000000000000000000000000000000000001',
+          '5ebe7cb4a6b2669eb866bb53790fde396022ea5d1725d8b8b612f80ddbbb6824',
         generation: 1,
       });
       const pending = docs.map((documentId) => versioning.read(ref(documentId)));
@@ -415,7 +415,7 @@ describe('transport discriminators', () => {
           versioning.read({
             documentId: '00000000-0000-4000-8000-0000000000e5',
             revisionId:
-              '0000000000000000000000000000000000000000000000000000000000000002',
+              '91675998e485f93b771776fc3a694b861ad6d39721a51b8885398b9074085497',
             generation: 1,
           }),
         (error) =>

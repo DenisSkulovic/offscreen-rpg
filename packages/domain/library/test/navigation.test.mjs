@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -83,7 +84,7 @@ const grants = [
 
 function revision(index) {
   const docSuffix = (0x100 + index).toString(16).padStart(12, '0');
-  const revisionId = (0x1000 + index).toString(16).padStart(64, '0');
+  const revisionId = createHash('sha256').update(`lib-e1-r01-nav-revision-${index}`).digest('hex');
   return {
     documentId: `00000000-0000-4000-8000-${docSuffix}`,
     revisionId,

@@ -83,9 +83,9 @@ const LIBRARY_TERMINAL_TABLES = [
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  'c354ab249e17d92529fb9f6779376813a9db100afada40c95e5d3f35d6b28256';
+  '1536c6553ade9e5d1748beb1bd55d9aab97a5ac54add81a517d2101e88aba99d';
 
-const MIGRATION_TERMINAL_TAG = '0025_small_wolfpack';
+const MIGRATION_TERMINAL_TAG = '0026_library_revision_id_sha256';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 function loadBaseline(): Record<string, unknown> {
@@ -220,7 +220,7 @@ test('migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = JSON.parse(journalText) as { entries: { tag: string }[] };
-  assert.equal(journal.entries.length, 26);
+  assert.equal(journal.entries.length, 27);
   assert.equal(journal.entries.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 

@@ -9,7 +9,7 @@ import {
 } from '@offscreen/document-versioning';
 import type { ReferencePreparationRef, RootRef, Sha256, UUID } from '../contracts/index.js';
 import { parseReferencePreparationRef } from '../contracts/index.js';
-import { parseUuid } from '../contracts/identity.js';
+import { parseSha256, parseUuid } from '../contracts/identity.js';
 import {
   CHARGE_BYTES,
   CHARGE_UNITS,
@@ -1118,7 +1118,7 @@ async function settleVerifiedPermit(
   attemptNumber: 1 | 2,
   confirmedRef: Readonly<{
     documentId: UUID;
-    revisionId: UUID;
+    revisionId: Sha256;
     generation: number;
   }>,
   remainingMs: number,
@@ -1786,7 +1786,7 @@ async function invokeDocumentOrigin(
     confirmed.attemptNumber,
     {
       documentId: parseUuid(revisionRef.documentId),
-      revisionId: parseUuid(revisionRef.revisionId),
+      revisionId: parseSha256(revisionRef.revisionId),
       generation: revisionRef.generation,
     },
     remainingMs,
