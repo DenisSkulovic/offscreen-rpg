@@ -1,0 +1,12 @@
+# PX-E1-02 | source and write ownership
+
+Inspected main `008f39122f0be8e8f1452cb9727ab26e1698cfd6`; defended source ancestor `202af89fe0efb0678ec48c106405ab8e10bf4ae1`. Frozen normative PHYSICAL §3.1 + 3.4; retained lexical census plus current direct source inspection, no executable affected-file delta between those revisions. New paths are construction targets, not existing exports. Recheck exact affected source at dispatch; no discretionary redesign.
+
+| Task | Source/contract anchors | Exclusive writes |
+| --- | --- | --- |
+| T01 | `apps/web/src/shared/api/story-snapshot-write.ts::ClientEpochState,allocateStorySnapshotEpoch,writeStorySnapshot,clearStorySnapshotEpochs`<br>`apps/web/src/shared/api/story-snapshot-reconcile.ts::reconcileStorySnapshot`<br>`apps/web/src/shared/api/web-owner.ts::assertClientCapture,OwnerCapture` | `apps/web/src/shared/api/resource-read-authority.ts`<br>`apps/web/src/shared/api/story-snapshot-write.ts`<br>`apps/web/src/shared/api/story-snapshot-write.test.ts` |
+| T02 | `apps/web/src/lib/story-transport.ts::readStorySnapshot`<br>`apps/web/src/shared/api/story-snapshot-query.ts::storySnapshotQueryOptions,playStorySnapshotQueryOptions`<br>`apps/web/src/shared/api/story-snapshot-write.ts::writeStorySnapshot`<br>`apps/web/src/shared/api/web-transport.ts::webFetch` | `apps/web/src/lib/story-transport.ts`<br>`apps/web/src/shared/api/story-snapshot-query.ts`<br>`apps/web/src/shared/api/story-snapshot-query.test.ts` |
+| T03 | `apps/web/src/shared/api/story-history-query.ts::readStoryHistoryPage,storyHistoryInfiniteOptions`<br>`apps/web/src/shared/api/story-historical-query.ts::readHistoricalScene,storyHistoricalSceneOptions`<br>`apps/web/src/test/web-owner-fixture.tsx` | `apps/web/src/shared/api/story-history-query.ts`<br>`apps/web/src/shared/api/story-historical-query.ts`<br>`apps/web/src/shared/api/resource-history-query.test.ts` |
+| T04 | `apps/web/src/shared/api/story-snapshot-query.ts::playStorySnapshotQueryOptions`<br>`apps/web/src/shared/api/story-history-query.ts::storyHistoryInfiniteOptions`<br>`apps/web/src/shared/api/story-historical-query.ts::storyHistoricalSceneOptions`<br>`apps/web/src/test/web-owner-fixture.tsx` | `apps/web/src/shared/api/resource-read-authority.ts`<br>`apps/web/src/shared/api/resource-read-authority.test.ts` |
+
+Per-owner query custody and exact GET boundaries, with actual locked Query discriminators; not a standalone production cutover. Any shared-file drift or accepted seam change returns to planner. No native or provider execution.

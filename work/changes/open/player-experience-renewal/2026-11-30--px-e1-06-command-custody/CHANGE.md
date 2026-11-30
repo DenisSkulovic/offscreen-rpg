@@ -1,0 +1,16 @@
+# PX-E1-06 | Play command authority and stable campaign attempt
+
+**Standing:** PROPOSED construction candidate; independent readiness and separate explicit commission pending. Base `008f39122f0be8e8f1452cb9727ab26e1698cfd6`; ratified `202af89fe0efb0678ec48c106405ab8e10bf4ae1`. [Group and dependency graph](../README.md). [Task cards](TASKS.md), [source map](SOURCE-MAP.md), [proof](PROOF.md). PHYSICAL §3.1 selected; canonical product/client owners promoted. Predecessors: PX-E1-02. 4 ordered checkpoints; no parallel writers within this Change.
+
+**Outcome:** Actual command transport and completion paths share root gate, preserve frozen attempts, separate offer UI from command ownership.
+
+**Dispatch after readiness and commission only:** coordinator checks actual repo/HEAD, accepted predecessor joins and affected-source drift; one bounded task at a time, read only its card plus exact source anchors and named shared contract section. Existing Git lifecycle and proof rules apply. New paths are expressly identified by cards; no other writes, dependencies, endpoints, migrations, production deploy, provider calls, native activation or unrelated fixes. Implementation branch integration only; no independent main cutover. Stop affected scope on material contradiction or failed safety proof. No source or proof ran at planning.
+
+| Task | Result | After |
+| --- | --- | --- |
+| T01 | Fence resolution submit, retry and settlement | none |
+| T02 | Fence control commands and embedded preset admission | T01 |
+| T03 | Keep one campaign attempt across offer changes | T02 |
+| T04 | Extract offer-only presentation and persistent feedback | T03 |
+
+**Acceptance:** P3/P4: exact transport refusal and frozen retry, independent receipt custody; joint parent test 09 mandatory. No standalone main join.

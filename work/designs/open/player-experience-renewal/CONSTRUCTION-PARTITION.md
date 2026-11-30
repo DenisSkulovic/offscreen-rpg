@@ -1,6 +1,6 @@
 # PX-D01 E1 | proposed construction partition
 
-**State:** planning, not a construction packet, READY verdict, or commission. This is a proposed ownership/dependency partition for source investigation, not a dispatch index. Authority: [owner ratification](OWNER-RATIFICATION.md), frozen TARGET and PHYSICAL. Current base at preparation `cfe2ca55448a4cb9dff825502bdac7692d00e6cd`. Refresh actual source, callers, tests, adjacent accepted seams and locked dependencies before freezing cards. No source was changed or tested by this delivery.
+**State:** historical proposed partition; superseded as dispatch index by the [construction candidate](../../../changes/open/player-experience-renewal/README.md). Not a READY verdict or commission. This is a proposed ownership/dependency partition for source investigation, not a dispatch index. Authority: [owner ratification](OWNER-RATIFICATION.md), frozen TARGET and PHYSICAL. Current base at preparation `cfe2ca55448a4cb9dff825502bdac7692d00e6cd`. Refresh actual source, callers, tests, adjacent accepted seams and locked dependencies before freezing cards. No source was changed or tested by this delivery.
 
 | Proposed Change | Independently measurable outcome | Predecessor / proof |
 | --- | --- | --- |
