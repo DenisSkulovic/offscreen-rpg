@@ -1,6 +1,6 @@
 # Player Experience Renewal | E1 Product Surface Foundation
 
-**Standing:** OPEN, independent committee REVISE AND RE-DEFEND at `67bd0236c134a76669433e56ec33cf6f9c845b43`; two High findings open. Not ratified, implementation-ready or commissioned. **Owner:** product owner; designer/planner: owner-assigned ChatGPT; future implementation client preference: Cursor. **Inspected main:** `c8820f03cc2f787932faf0f8cec1ee6c07b41427`. Read-only GitHub; local dirty paths and rendered app unobserved. **Next decision:** owner selects launch compatibility policy for H01; correct H01/H02 and submit focused re-defense. [Complete pass 01](committee/pass-01.md).
+**Standing:** OPEN, corrective author DEFENDED for AC-H01/H02 after independent REVISE AND RE-DEFEND at `67bd0236c134a76669433e56ec33cf6f9c845b43`. Focused independent review pending; not ratified, implementation-ready or commissioned. **Owner:** product owner; designer/planner: owner-assigned ChatGPT; future implementation client preference: Cursor. **Inspected main:** `b4ebced94576afefd2ee29de30658f9f908a22e5`. Local dirty paths and rendered app unobserved. **Next:** persist exact corrected candidate and submit focused re-defense. [Complete pass 01](committee/pass-01.md).
 
 ## Why now
 
@@ -8,24 +8,14 @@ The owner explicitly reactivates the deferred player-experience investigation wi
 
 **Posture:** clean-slate product composition, selective reuse of accepted behavior and infrastructure, evolutionary cutover inside `apps/web`. No second production web host, blanket legacy deletion, or new framework assumption. Next.js E1 is accepted at source scope, not full native qualification; preserve its identity/transport/operation fences and deferred C2 proof. Existing canonical product constraints bind until explicitly ratified changes are promoted.
 
-| Read | Responsibility |
+| Normative reading route | Responsibility |
 | --- | --- |
-| [VISION](VISION.md) | Owner-corrected playable-story premise, consultation synthesis and future design discriminators; read first |
-| [SCOPE](SCOPE.md#delivery-register-and-stopping-rule) | E1 outcome, live delivery register, stopping rule, exclusions, source anchors and exit proof |
-| [HORIZON](HORIZON.md) | Low-resolution surrounding product map, future design slices, ownership and seams |
-| [PRODUCT](PRODUCT.md) | Product-wide map, journey semantics and decision status |
-| [HOME](HOME.md) | Current Home and global navigation direction; contents, states, flows, E1 boundary and open questions |
-| [EMBODIMENT](EMBODIMENT.md) | Earlier source map and alternative composition boundaries; TARGET supersedes unresolved candidate choices |
-| [TARGET](TARGET.md) | Selected E1 product composition, preservation map and P1–P6; not ratified |
-| [PHYSICAL](PHYSICAL.md) | Exact component, paint, command/receipt and route lifetime contract, source/test anchors |
-| [DEFENSE](DEFENSE.md) · [SOURCE-CENSUS](SOURCE-CENSUS.md) | Final author verdict, bounded corrections, inspected immutable lexical receipt and limitations |
-| [Creative consultation 02](consultation/creative-02.md) · [supplied visual appendix](consultation/creative-02-assets/README.md) | Independent advisory report at `8b6528d48e3cb516fb00d9c7e6096285bec64d26`, not formal committee verdict |
-| [Constrained refinement](specimens/refinement.html) · [render receipt](specimens/REFINEMENT-RENDER.md) | Matched integrated/contained reader, actual-field-constrained collection and bounded journeys; standalone evidence only |
-| [Earlier experience specimen](specimens/experience-lab.html) · [original render receipt](specimens/EXPERIENCE-LAB-RENDER.md) | Retained richer horizon and prior evidence, not live data or current default |
-| [Rejected surface lab](specimens/surface-lab.html) · [historical render receipt](specimens/RENDER.md) | Retained experiment, not a visual or navigation baseline |
-| [Retained research](../../../../research/player-experience/README.md) | Prior specimens and evidence, not mandatory geometry |
-| [Product experience](../../../../docs/product/experience/README.md) | Current selected product meaning |
-| [Client architecture](../../../../docs/technical/client/architecture.md) | Existing technical constraints |
+| [TARGET](TARGET.md) | Selected E1 product composition and P1–P6 |
+| [PHYSICAL](PHYSICAL.md) | Exact component, paint, command/read/receipt and route lifetimes |
+| [SCOPE](SCOPE.md) | Delivery boundary, live register, stopping rule |
+| [DEFENSE](DEFENSE.md) | Author objections, correction dispositions, proof and limits |
+
+Supporting evidence: [VISION](VISION.md), [HORIZON](HORIZON.md), [SOURCE-CENSUS](SOURCE-CENSUS.md), [creative consultation 02](consultation/creative-02.md) and [visual appendix](consultation/creative-02-assets/README.md), [constrained refinement](specimens/refinement.html) and [receipt](specimens/REFINEMENT-RENDER.md), [earlier specimen](specimens/experience-lab.html) and [receipt](specimens/EXPERIENCE-LAB-RENDER.md). Historical exploration, not normative: [PRODUCT](PRODUCT.md), [HOME](HOME.md), [EMBODIMENT](EMBODIMENT.md), [rejected surface lab](specimens/surface-lab.html) and [receipt](specimens/RENDER.md), [retained research](../../../../research/player-experience/README.md). [Product experience](../../../../docs/product/experience/README.md) and [client architecture](../../../../docs/technical/client/architecture.md) remain canonical constraints. Earlier consultation receipt unavailable; preserve provenance.
 
 ## Current workshop checkpoint
 
@@ -33,6 +23,6 @@ Verified main `c8820f03cc2f787932faf0f8cec1ee6c07b41427` and previous physical d
 
 ## Remaining design work
 
-Independent [pass 01](committee/pass-01.md) reviews the frozen author-defended candidate; 0 Critical, 2 High, 7 Medium, 2 Low. Retain the selected architecture. Resolve launch capability (H01, owner decision pending) and cached resource refusal (H02); record nonblocking dispositions and return for impact-based review. Owner ratification and canonical promotion precede construction readiness/commission. P1–P6 remain unexecuted. No routine creative exploration, new backend or unselected successor scope.
+Independent [pass 01](committee/pass-01.md): 0 Critical, 2 High, 7 Medium, 2 Low. Selected architecture retained. Owner direction retains full target input, old script refuses unsupported output before admission; resource refusal dominates cached content/actions. Author corrections recorded in PHYSICAL and DEFENSE. Verify persisted exact SHA, focused independent re-defense, then separate owner ratification and canonical promotion before construction readiness/commission. P1–P6 unexecuted. No backend renewal, routine creative exploration or unselected successor scope.
 
 No further canonical promotion, source, Change packet, live activation or provider call is authorized by this dossier alone. The [original deferred record](https://github.com/DenisSkulovic/offscreen-rpg/blob/0de76fc3ac46471cca3ef160228429b3450009e3/work/designs/backlog/player-experience-renewal/README.md) and [earlier creative dossier](https://github.com/DenisSkulovic/offscreen-rpg/tree/7694d4124e6227e7b6b5092ada4067a63df4b4fb/work/designs/open/player-experience-refoundation) preserve provenance. Do not restart historical dispatch.
