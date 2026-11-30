@@ -25,8 +25,8 @@ DEPTH=PATCH
 Requires: T01 source receipt and exact preceding postcondition
 May write: `packages/commerce/usage-custody/src/admission.ts`
 Must not write: other packets, protected runtime/config, unassigned files.
-Read: [CUSTODY-CONSTRUCTION](../CUSTODY-CONSTRUCTION.md) §3; `packages/commerce/usage-custody/src/authority.ts`, `history.ts`, `storage.ts`; `packages/commerce/usage-custody/src/schema/operations.ts`
-Algorithm: Implement locked open, exact admission/native binding, grant/route/vector and current headroom, zero unmatched reserve/legacy exposure, all window checks before mutation. Insert op/window rows and increment existing account/run reserved once; duplicate exact open no replenishment; CAS and rollback all. 12 verifier required for historical payable rows; no activation.
+Read: [CUSTODY-CONSTRUCTION](../CUSTODY-CONSTRUCTION.md) §3; `packages/commerce/usage-custody/src/authority.ts`, `history.ts`, `storage.ts`; `packages/commerce/usage-custody/src/schema/operations.ts`; OPERATOR-QUALIFICATION-CONSTRUCTION §1.2
+Algorithm: Implement locked open, exact admission/native binding, grant/route/vector and current headroom, zero unmatched reserve/legacy exposure, all window checks before mutation. Insert op/window rows and increment existing account/run reserved once; duplicate exact open no replenishment; CAS and rollback all. 12 verifier required for historical payable rows; no activation. Use locked method openOperation, shared issued-grant verifier, persist immutable authorityVector.sourceDigest and exact fixture activation match.
 Test: none — SQL proof 16; T04 pure discriminator.
 Negative: Any exhausted applicable window causes zero writes; wrong native binding, stopped lane or competing operation refuse.
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
@@ -39,8 +39,8 @@ DEPTH=PATCH
 Requires: T02 source receipt and exact preceding postcondition
 May write: `packages/commerce/usage-custody/src/attempts.ts`
 Must not write: other packets, protected runtime/config, unassigned files.
-Read: [CUSTODY-CONSTRUCTION](../CUSTODY-CONSTRUCTION.md) §3; `packages/commerce/usage-custody/src/admission.ts`, `accounting.ts`; `packages/commerce/usage-custody/src/schema/operations.ts`
-Algorithm: Resolve same Activity before selecting next phase; return persisted deadline and same-transaction DB time with exact phase and prior tool receipt. Return exact reserve union from custody §3; direct or required tool then terminal only with settled tool receipt. Lock/recheck op/grant/vector and remaining U/headroom; one outstanding child, unique ordinal and attempt key; transfer U to P, allocations reserved, increment admitted attempts, no account reserve increment. Confirmed new commit returns private branded reserve handle from attempts.ts store-owned WeakSet; expose only private consume-once method to 09; duplicate/lost ACK never returns fresh send handle.
+Read: [CUSTODY-CONSTRUCTION](../CUSTODY-CONSTRUCTION.md) §3; `packages/commerce/usage-custody/src/admission.ts`, `accounting.ts`; `packages/commerce/usage-custody/src/schema/operations.ts`; OPERATOR-QUALIFICATION-CONSTRUCTION §1.2
+Algorithm: Resolve same Activity before selecting next phase; return persisted deadline and same-transaction DB time with exact phase and prior tool receipt. Return exact reserve union from custody §3; direct or required tool then terminal only with settled tool receipt. Lock/recheck op/grant/vector and remaining U/headroom; one outstanding child, unique ordinal and attempt key; transfer U to P, allocations reserved, increment admitted attempts, no account reserve increment. Confirmed new commit returns private branded reserve handle from attempts.ts store-owned WeakSet; expose only private consume-once method to 09; duplicate/lost ACK never returns fresh send handle. Use resolveInvocation/reserveAttempt method gate; return immutable pinned sourceDigest even for exact settled replay; fresh attempt rechecks authority.
 Test: none — T04 pure/ABI, 16 SQL.
 Negative: Same Activity changed wire or new Activity beyond ordinal refuses; reserved duplicate cannot dispatch.
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.

@@ -9,8 +9,8 @@ DEPTH=PATCH
 Requires: 06/07/10 joined; shared lock/migration schema; bounded legacy verifier and fixture producer frozen in LEGACY-CONSTRUCTION §5; independent readiness and explicit commission before dispatch.
 May write: packages/story-engine/src/storyteller/legacy-financial-fence.ts; packages/story-engine/src/storyteller/budget.ts
 Must not write: unassigned paths or other Changes, live environment/config, historical migrations.
-Read: budget.ts::lockAllowance, createStorytellerBudget.stop, settleStorytellerAttemptInTransaction; @offscreen/db::acquireTransactionAdvisoryLock; [LEGACY-CONSTRUCTION.md](../LEGACY-CONSTRUCTION.md).
-Algorithm: Implement §1 and budget row §2. First lock and exact singleton check; stop in managed transaction; keep read-only methods and existing legacy behavior. No provider IO.
+Read: budget.ts::lockAllowance, createStorytellerBudget.stop, settleStorytellerAttemptInTransaction; @offscreen/db::acquireTransactionAdvisoryLock; [LEGACY-CONSTRUCTION.md](../LEGACY-CONSTRUCTION.md); [LEGACY-CONSTRUCTION §2.1](../LEGACY-CONSTRUCTION.md#21-frozen-export-and-direct-caller-census-ir-h03)
+Algorithm: Implement §1 and budget row §2. First lock and exact singleton check; stop in managed transaction; keep read-only methods and existing legacy behavior. No provider IO. Implement scoped withLegacyFinancialFence and requireLegacyFinancialFence exactly; no mark-only API.
 Test: none — T07 and 16.
 Negative: Missing/unknown mode or old activation receipt refuses before funding lock; old stop does not reopen.
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
@@ -23,8 +23,8 @@ DEPTH=PATCH
 Requires: prior T01 source receipt; independent readiness and explicit commission before dispatch.
 May write: packages/story-engine/src/storyteller/writer-mission-custody.ts; packages/story-engine/src/storyteller/writer-round-private-custody.ts
 Must not write: unassigned paths or other Changes, live environment/config, historical migrations.
-Read: planWriterProviderStepInTransaction; reserveWriterMissionProviderAttempt; markWriterMissionDispatched; finalizeDurableWriterDeliveryInTransaction; writer-round-private-custody.ts planner caller; [LEGACY-CONSTRUCTION.md](../LEGACY-CONSTRUCTION.md).
-Algorithm: Use first-statement common fence before domain lock; strict and compatibility share it. Keep existing strict lock ordering and held result semantics. Preserve exact provider-free behavior on separate legacy authority.
+Read: planWriterProviderStepInTransaction; reserveWriterMissionProviderAttempt; markWriterMissionDispatched; finalizeDurableWriterDeliveryInTransaction; writer-round-private-custody.ts planner caller; [LEGACY-CONSTRUCTION.md](../LEGACY-CONSTRUCTION.md); [LEGACY-CONSTRUCTION §2.1](../LEGACY-CONSTRUCTION.md#21-frozen-export-and-direct-caller-census-ir-h03)
+Algorithm: Use first-statement common fence before domain lock; strict and compatibility share it. Keep existing strict lock ordering and held result semantics. Preserve exact provider-free behavior on separate legacy authority. Remove exports on two private Writer helpers; preserve exact three planner callers and first lock.
 Test: none — T07 and 16.
 Negative: Exclusive lane cannot produce a transport plan or private ready result, even with synthetic marker.
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
@@ -35,10 +35,10 @@ Receipt: actual diff, postcondition, assigned check and real exit or NOT RUN, ne
 DEPTH=PATCH
 
 Requires: prior T02 source receipt; independent readiness and explicit commission before dispatch.
-May write: packages/story-engine/src/storyteller/launch-admission.ts; packages/story-engine/src/campaign/action-executions.ts; packages/story-engine/src/campaign/action-execution-controls.ts
+May write: packages/story-engine/src/storyteller/launch-admission.ts; packages/story-engine/src/campaign/action-executions.ts; packages/story-engine/src/campaign/action-execution-controls.ts; packages/story-engine/src/campaign/narrative-intent-settlement.ts; packages/story-engine/src/storyteller/writer-continuation.ts; apps/worker/test/scripted-writer-scene.test.mjs; tools/api-integration/test/wr11-provider-continuation.integration.ts; tools/api-integration/test/wr10b-provider-free-temporal-writer.integration.ts; packages/story-engine/test/writer-continuation-scene.test.mjs
 Must not write: unassigned paths or other Changes, live environment/config, historical migrations.
-Read: admitLaunchWriterMission; createCampaignActionExecutions.advance; createActionExecutionControls; narrative-intent-settlement.ts::settleNarrativeIntentExecution; [LEGACY-CONSTRUCTION.md](../LEGACY-CONSTRUCTION.md).
-Algorithm: Acquire common fence at outer transaction before story/launch lock; continuation inherits outer guard. No new financial lock after domain lock. Preserve exact legacy command receipt and generation semantics.
+Read: admitLaunchWriterMission; createCampaignActionExecutions.advance; createActionExecutionControls; narrative-intent-settlement.ts::settleNarrativeIntentExecution; [LEGACY-CONSTRUCTION.md](../LEGACY-CONSTRUCTION.md); [LEGACY-CONSTRUCTION §2.1](../LEGACY-CONSTRUCTION.md#21-frozen-export-and-direct-caller-census-ir-h03)
+Algorithm: Acquire common fence at outer transaction before story/launch lock; continuation inherits outer guard. No new financial lock after domain lock. Preserve exact legacy command receipt and generation semantics. Own continuation/narrative helpers and six existing direct test call sites; scoped first transaction gate and synchronous require before helper mutation.
 Test: none — T07 and 16.
 Negative: Exclusive refusal rolls back all campaign/admission mutations; no generation/op inserted.
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
@@ -49,10 +49,10 @@ Receipt: actual diff, postcondition, assigned check and real exit or NOT RUN, ne
 DEPTH=PATCH
 
 Requires: prior T03 source receipt; independent readiness and explicit commission before dispatch.
-May write: packages/story-engine/src/storyteller/execution.ts; packages/story-engine/src/storyteller/test-synthetic-current-authority.ts; packages/story-engine/src/storyteller/test-revoke-current-owner-grant.ts
+May write: packages/story-engine/src/storyteller/execution.ts; packages/story-engine/src/storyteller/test-synthetic-current-authority.ts; packages/story-engine/src/storyteller/test-revoke-current-owner-grant.ts; tools/api-integration/legacy-engine-tests/story02-task-claim.test.mjs
 Must not write: unassigned paths or other Changes, live environment/config, historical migrations.
-Read: createDrizzleClaimStore.transaction; insertScriptedCustodyAttempt; saveCustodyResultOnAttempt; insertSyntheticCurrentAuthorityForTest; revokeCurrentOwnerGrantUnderFundingLock; [LEGACY-CONSTRUCTION.md](../LEGACY-CONSTRUCTION.md).
-Algorithm: Fence before domain locks in claim adapter; wrap fixture platform/grant creation in one managed transaction; constrain revoke exact account/run/grant. Preserve legacy profile behavior, no synthetic override.
+Read: createDrizzleClaimStore.transaction; insertScriptedCustodyAttempt; saveCustodyResultOnAttempt; insertSyntheticCurrentAuthorityForTest; revokeCurrentOwnerGrantUnderFundingLock; [LEGACY-CONSTRUCTION.md](../LEGACY-CONSTRUCTION.md); [LEGACY-CONSTRUCTION §2.1](../LEGACY-CONSTRUCTION.md#21-frozen-export-and-direct-caller-census-ir-h03)
+Algorithm: Fence before domain locks in claim adapter; wrap fixture platform/grant creation in one managed transaction; constrain revoke exact account/run/grant. Preserve legacy profile behavior, no synthetic override. Retain scripted exports, require scoped guard before each mutation; update exact story02 direct test, including unbranded/wrong tx/expired scope/exclusive denial.
 Test: none — T07 and 16.
 Negative: Provider-custody zero amount cannot bypass; wrong grant scope no update.
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
@@ -93,9 +93,9 @@ DEPTH=PATCH
 Requires: prior T06 source receipt; independent readiness and explicit commission before dispatch.
 May write: packages/commerce/usage-custody/src/legacy-cutover.ts; packages/commerce/usage-custody/test/legacy-cutover.test.ts; packages/story-engine/test/legacy-financial-fence.test.mjs
 Must not write: unassigned paths or other Changes, live environment/config, historical migrations.
-Read: LEGACY-CONSTRUCTION §4; CUSTODY-CONSTRUCTION §2; actual legacy funding.ts and writer-mission-custody.ts; [LEGACY-CONSTRUCTION.md](../LEGACY-CONSTRUCTION.md).
-Algorithm: Build deterministic bounded cutover validation and exact digest recheck with trusted positive evidence port. Implement only the frozen source verifier and fixture-only positive producer contract; real provenance acquisition remains an activation-owner gate, never implement arbitrary assertion. Add source tests for gate ordering and read-only plan/refusal.
-Test: repo root: pnpm exec turbo run build --filter=@offscreen/story-engine... --filter=@offscreen/usage-custody... --filter=@offscreen/chamber...; node --test packages/story-engine/test/legacy-financial-fence.test.mjs; pnpm --filter @offscreen/usage-custody test.
+Read: LEGACY-CONSTRUCTION §4; CUSTODY-CONSTRUCTION §2; actual legacy funding.ts and writer-mission-custody.ts; [LEGACY-CONSTRUCTION.md](../LEGACY-CONSTRUCTION.md); [LEGACY-CONSTRUCTION §2.1](../LEGACY-CONSTRUCTION.md#21-frozen-export-and-direct-caller-census-ir-h03); LEGACY-CONSTRUCTION §6
+Algorithm: Build deterministic bounded cutover validation and exact digest recheck with trusted positive evidence port. Implement only the frozen source verifier and fixture-only positive producer contract; real provenance acquisition remains an activation-owner gate, never implement arbitrary assertion. Add source tests for gate ordering and read-only plan/refusal. Assert private exports absent, exact scoped helper refusal, gate before domain locks and Chamber rollback assigned SQL. Run direct story02 test in addition to existing checks. Freeze exact private digestLegacyRow/createLegacyFactVerifier/planLegacyCutover(tx,verifier) and plan/hash fields, read-only no activation.
+Test: repo root: pnpm exec turbo run build --filter=@offscreen/story-engine... --filter=@offscreen/usage-custody... --filter=@offscreen/chamber...; node --test packages/story-engine/test/legacy-financial-fence.test.mjs; pnpm --filter @offscreen/usage-custody test.; node --test tools/api-integration/legacy-engine-tests/story02-task-claim.test.mjs (pure direct mock; no DB integration)
 Negative: Marker-only/zero-cost/provider-custody/unknown issuer/duplicate claim/missing dispatch time refuse; actual legacy liabilities not released.
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
 Receipt: actual diff, postcondition, assigned check and real exit or NOT RUN, negative result, any contradiction.

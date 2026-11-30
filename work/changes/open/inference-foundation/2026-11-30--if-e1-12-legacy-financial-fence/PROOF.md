@@ -11,3 +11,5 @@ All checks NOT RUN. No executable source yet. [LEGACY-CONSTRUCTION.md](../LEGACY
 - T07: repo root: pnpm exec turbo run build --filter=@offscreen/story-engine... --filter=@offscreen/usage-custody... --filter=@offscreen/chamber...; node --test packages/story-engine/test/legacy-financial-fence.test.mjs; pnpm --filter @offscreen/usage-custody test. Negative: Marker-only/zero-cost/provider-custody/unknown issuer/duplicate claim/missing dispatch time refuse; actual legacy liabilities not released.
 
 Do not claim provider-free mocks prove SQL concurrency, exact native scheduling, external eligibility or physical role/key cutover. Independent readiness pending; no commission.
+
+IR-H03: T07 additionally `node --test tools/api-integration/legacy-engine-tests/story02-task-claim.test.mjs`; test each retained helper without scope, wrong tx, after callback/throw, exclusive/past activation, no writes. Verify private Writer exports absent and all direct callers first fence; actual campaign/Writer/Chamber SQL refusal and lock/rollback owned 16. Existing DB integration cases updated, not executed here.

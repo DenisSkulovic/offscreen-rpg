@@ -8,3 +8,5 @@ All checks NOT RUN. No executable source yet. [OPERATOR-QUALIFICATION-CONSTRUCTI
 - T04: repo root: pnpm exec turbo run build --filter=@offscreen/inference-custody-cli... && pnpm --filter @offscreen/inference-custody-cli test && pnpm --filter @offscreen/usage-custody test. Negative: Runtime cannot invoke operator method; operator cannot dispatch; no command changes lane mode.
 
 Do not claim provider-free mocks prove SQL concurrency, exact native scheduling, external eligibility or physical role/key cutover. Independent readiness pending; no commission.
+
+IR-H01: static tests for wrong DB OID despite correct role, excess column/table/PUBLIC, membership/ownership, missing privilege, wrong role/method, altered issued payer/purpose/recipe. Actual role/column catalog discriminators are 16 SQL, not run during construction. No grant mutation or live role setup.

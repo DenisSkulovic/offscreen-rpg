@@ -1,5 +1,7 @@
 # Source investigation | historical planning record, not an execution contract
 
+**Standing:** historical investigation/checkpoint retained for source facts. The controlling construction contracts are now CUSTODY-SCHEMA/CUSTODY-CONSTRUCTION, LEGACY-CONSTRUCTION §§2.1/6, GUARD-CONSTRUCTION and OPERATOR-QUALIFICATION-CONSTRUCTION §§1.1–1.2/5, and the corrective group register. Any wording below that says planner work remains describes the earlier checkpoint, not a current unresolved design decision. Independent focused readiness still pending.
+
 Canonical authority: `packages/commerce/usage-custody/CONTRACT.md` and `packages/usage-policy/CONTRACT.md`. Scope remaining IF-E1-12, 14–16. Draft packets and owning construction selections now exist in [LEGACY-CONSTRUCTION](LEGACY-CONSTRUCTION.md), [GUARD-CONSTRUCTION](GUARD-CONSTRUCTION.md), and [OPERATOR-QUALIFICATION-CONSTRUCTION](OPERATOR-QUALIFICATION-CONSTRUCTION.md). The earlier source-planning gaps below are historical. Current selected source boundary is LEGACY-CONSTRUCTION §5, OPERATOR-QUALIFICATION-CONSTRUCTION §§1.1,4 and GUARD-CONSTRUCTION. Real retained history and live activation stay owner-gated; independent readiness may identify remaining construction defects. IF-E1-06–11 now have selected [physical](CUSTODY-SCHEMA.md) and [transaction](CUSTODY-CONSTRUCTION.md) contracts and proposed task cards; the controlling contracts are submitted for independent review. Do not delegate remaining decisions.
 
 ## Source facts that must be conserved

@@ -1,6 +1,6 @@
 # IF-E1-01 | Move pure policy resolution without behavior change
 
-**Status:** Proposed; independent readiness pending, not commissioned. **Baseline:** `5d2e36946ad2e9237a445d86e64c5d41bd7d001c` (`main`), source snapshot f0f842241e17 verified no affected executable drift. **Authority:** [owner ratification](../../../../designs/open/inference-foundation/OWNER-ACCEPTANCE.md) at `54718c9bf7fd12dec1b4ce768d927915d4f03d19` and [DEFENDED pass 02](../../../../designs/open/inference-foundation/committee/pass-02.md). **Target:** `implementation/inference-foundation` only on explicit commission; own `change/if-e1-01-policy-extraction` worktree. [Group register](../README.md).
+**Status:** READY per [readiness-01](../committee/readiness-01.md) at `a51d73052eecac7adf0f23fa97ed95079b6295fc`; retain exact predecessor gates and verify corrected dependent ABI before dispatch; not commissioned. **Baseline:** `5d2e36946ad2e9237a445d86e64c5d41bd7d001c` (`main`), source snapshot f0f842241e17 verified no affected executable drift. **Authority:** [owner ratification](../../../../designs/open/inference-foundation/OWNER-ACCEPTANCE.md) at `54718c9bf7fd12dec1b4ce768d927915d4f03d19` and [DEFENDED pass 02](../../../../designs/open/inference-foundation/committee/pass-02.md). **Target:** `implementation/inference-foundation` only on explicit commission; own `change/if-e1-01-policy-extraction` worktree. [Group register](../README.md).
 
 **Outcome:** One pure implementation and identical legacy export behavior.
 

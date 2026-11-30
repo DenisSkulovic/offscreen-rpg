@@ -8,3 +8,5 @@ All checks NOT RUN. No executable source yet. [GUARD-CONSTRUCTION.md](../GUARD-C
 - T04: repo root: pnpm exec turbo run build --filter=@offscreen/inference... && pnpm --filter @offscreen/inference test. Negative: All unsupported/binding/permission failure cases no POST; all non-delivered no content.
 
 Do not claim provider-free mocks prove SQL concurrency, exact native scheduling, external eligibility or physical role/key cutover. Independent readiness pending; no commission.
+
+IR-H02: exact registry digest and system instruction equality, changed digest/instructions and tool identity refusal; relevant wire/normalizer/guard tests discriminate malformed or overlong/control tool IDs, duplicate nested JSON keys and invalid args/terminal content. Known complete charge remains failed-known-usage, no unauthorized later model/tool call. Joint exact cross-package equality in 16 T01/T04. All unrun.

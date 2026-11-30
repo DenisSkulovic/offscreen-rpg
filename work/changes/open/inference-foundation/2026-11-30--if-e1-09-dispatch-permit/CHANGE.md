@@ -1,6 +1,6 @@
 # IF-E1-09 | Commit exact one-use dispatch permission
 
-**Status:** Proposed; independent readiness pending, not commissioned. **Baseline:** `e4d5f24bf6ad45602f053cf72a20d4af676d3efc` (`main`), source snapshot f0f842241e17 verified no affected executable drift. **Authority:** [owner ratification](../../../../designs/open/inference-foundation/OWNER-ACCEPTANCE.md) at `54718c9bf7fd12dec1b4ce768d927915d4f03d19` and [DEFENDED pass 02](../../../../designs/open/inference-foundation/committee/pass-02.md). **Target:** `implementation/inference-foundation` only on explicit commission; own `change/if-e1-09-dispatch-permit` worktree. [Group register](../README.md).
+**Status:** READY (dependency-gated) per [readiness-01](../committee/readiness-01.md) at `a51d73052eecac7adf0f23fa97ed95079b6295fc`; retain exact predecessor gates and verify corrected dependent ABI before dispatch; not commissioned. **Baseline:** `e4d5f24bf6ad45602f053cf72a20d4af676d3efc` (`main`), source snapshot f0f842241e17 verified no affected executable drift. **Authority:** [owner ratification](../../../../designs/open/inference-foundation/OWNER-ACCEPTANCE.md) at `54718c9bf7fd12dec1b4ce768d927915d4f03d19` and [DEFENDED pass 02](../../../../designs/open/inference-foundation/committee/pass-02.md). **Target:** `implementation/inference-foundation` only on explicit commission; own `change/if-e1-09-dispatch-permit` worktree. [Group register](../README.md).
 
 **Outcome:** Durable dispatch CAS and nonserializable one-use permission only on confirmed commit.
 

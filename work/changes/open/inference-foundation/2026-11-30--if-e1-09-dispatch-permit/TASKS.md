@@ -25,8 +25,8 @@ DEPTH=PATCH
 Requires: T01 source receipt and exact preceding postcondition
 May write: `packages/commerce/usage-custody/src/dispatch.ts`
 Must not write: other packets, protected runtime/config, unassigned files.
-Read: [CUSTODY-CONSTRUCTION](../CUSTODY-CONSTRUCTION.md) §4; `packages/commerce/usage-custody/src/authority.ts`, `history.ts`, `permits.ts`; `packages/commerce/usage-custody/src/accounting.ts`
-Algorithm: Take branded reserve, lock lane/funding/run/op/attempt/windows/current authorities in fixed order. Verify state/revisions/native/wire/phase/route, DB deadline and minimum remaining budget, current full plan and window headroom excluding own exposure once. Commit dispatch time/receipt, request A and round count; allocation timestamp original DB dispatch; only confirmed commit mints permit. Ambiguous commit returns unknown and never mints; no network.
+Read: [CUSTODY-CONSTRUCTION](../CUSTODY-CONSTRUCTION.md) §4; `packages/commerce/usage-custody/src/authority.ts`, `history.ts`, `permits.ts`; `packages/commerce/usage-custody/src/accounting.ts`; OPERATOR-QUALIFICATION-CONSTRUCTION §1.2
+Algorithm: Take branded reserve, lock lane/funding/run/op/attempt/windows/current authorities in fixed order. Verify state/revisions/native/wire/phase/route, DB deadline and minimum remaining budget, current full plan and window headroom excluding own exposure once. Commit dispatch time/receipt, request A and round count; allocation timestamp original DB dispatch; only confirmed commit mints permit. Ambiguous commit returns unknown and never mints; no network. Use authorizeDispatch method gate, validate immutable sourceDigest/issued grant/fixture activation again.
 Test: none — T03 and 16.
 Negative: Revocation/plan drift/expired deadline/competing close/ambiguous COMMIT zero permit.
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.

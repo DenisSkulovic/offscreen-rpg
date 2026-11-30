@@ -11,8 +11,8 @@ DEPTH=PATCH
 Requires: 10 joined (exclusive claim + settlement); 09 permit state; protected authority contract in 15 before use
 May write: `packages/commerce/usage-custody/src/recovery.ts`
 Must not write: other packets, protected runtime/config, unassigned files.
-Read: [CUSTODY-CONSTRUCTION](../CUSTODY-CONSTRUCTION.md) §6; `packages/commerce/usage-custody/src/storage.ts`, `accounting.ts`, `attempts.ts`; `packages/commerce/usage-custody/src/schema/operations.ts`
-Algorithm: Implement bounded inspection and same locked close from trusted exact native terminal evidence or persisted deadline. Independent operator role, original grant expiry irrelevant; exact identity/revision, no unresolved dispatch, CAS reserved→unsent with zero actual and allocations, return P to U then release once, immutable close receipt. Exact lost ACK read, no reopen. No native client/network implementation here.
+Read: [CUSTODY-CONSTRUCTION](../CUSTODY-CONSTRUCTION.md) §6; `packages/commerce/usage-custody/src/storage.ts`, `accounting.ts`, `attempts.ts`; `packages/commerce/usage-custody/src/schema/operations.ts`; OPERATOR-QUALIFICATION-CONSTRUCTION §1.2
+Algorithm: Implement bounded inspection and same locked close from trusted exact native terminal evidence or persisted deadline. Independent operator role, original grant expiry irrelevant; exact identity/revision, no unresolved dispatch, CAS reserved→unsent with zero actual and allocations, return P to U then release once, immutable close receipt. Exact lost ACK read, no reopen. No native client/network implementation here. Use inspectOperation/closeOperation/closeAbandonedOperation fixed method gate, role-specific factory, no authority on caller input.
 Test: none — T03 and 16.
 Negative: Wrong Run, stale revision, early or unauthorized close, dispatched/uncertain refuse release; close winner fences stale permit.
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
@@ -25,8 +25,8 @@ DEPTH=PATCH
 Requires: T01 source receipt and exact preceding postcondition
 May write: `packages/commerce/usage-custody/src/recovery.ts`, `src/index.ts`
 Must not write: other packets, protected runtime/config, unassigned files.
-Read: [CUSTODY-CONSTRUCTION](../CUSTODY-CONSTRUCTION.md) §6; `packages/commerce/usage-custody/src/settlement.ts`, `generation-claims.ts`, `dispatch.ts`
-Algorithm: Compose factory private trusted authority and separate operator methods; lookup only already exclusive claim, outside lock injected exact trusted adapter, locked revalidate and settle known-invalid charge only, no new success. Expose narrow methods, no raw tx/SQL/mint/transport, no production enablement. Operator target and role positive proof owned by 15; until then fixture-only composition.
+Read: [CUSTODY-CONSTRUCTION](../CUSTODY-CONSTRUCTION.md) §6; `packages/commerce/usage-custody/src/settlement.ts`, `generation-claims.ts`, `dispatch.ts`; OPERATOR-QUALIFICATION-CONSTRUCTION §1.2
+Algorithm: Compose factory private trusted authority and separate operator methods; lookup only already exclusive claim, outside lock injected exact trusted adapter, locked revalidate and settle known-invalid charge only, no new success. Expose narrow methods, no raw tx/SQL/mint/transport, no production enablement. Operator target and role positive proof owned by 15; until then fixture-only composition. Use reconcileClaimedAttempt fixed operator method for existing-claim reads and settlement; export createUsageCustody runtime factory per custody §6 only; 15 owns operator factory.
 Test: none — T03.
 Negative: No arbitrary ID, 404 refund, claim reassignment, new send or automatic lane resume.
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
