@@ -1,10 +1,10 @@
 # IF-E1-08 | task queue
 
-Base SHA: `e4d5f24bf6ad45602f053cf72a20d4af676d3efc`; latest: recheck. Change state: Proposed. Contract owners: [CHANGE](CHANGE.md), [SOURCE-MAP](SOURCE-MAP.md). Shared path lock: No legacy shared write paths; same financial lock for all new transitions.
+Base SHA: `e4d5f24bf6ad45602f053cf72a20d4af676d3efc`; latest: recheck. Change state: READY (dependency-gated); not commissioned. Contract owners: [CHANGE](CHANGE.md), [SOURCE-MAP](SOURCE-MAP.md). Shared path lock: No legacy shared write paths; same financial lock for all new transitions.
 
 Tasks: T01 → T02 → T03 → T04; selected task: none. Serial only; no concurrent child writes or builds.
 
-## T01 | Implement exact vector arithmetic and headroom | PLANNER-READY (proposed; independent review pending)
+## T01 | Implement exact vector arithmetic and headroom | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -18,7 +18,7 @@ Negative: Child reservation does not add account money, request counted once; ov
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T02 | Open operation under complete current authority | PLANNER-READY (proposed; independent review pending)
+## T02 | Open operation under complete current authority | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -32,7 +32,7 @@ Negative: Any exhausted applicable window causes zero writes; wrong native bindi
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T03 | Resolve invocation and reserve child exactly once | PLANNER-READY (proposed; independent review pending)
+## T03 | Resolve invocation and reserve child exactly once | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -46,7 +46,7 @@ Negative: Same Activity changed wire or new Activity beyond ordinal refuses; res
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T04 | Prove envelope arithmetic and admission discriminators | PLANNER-READY (proposed; independent review pending)
+## T04 | Prove envelope arithmetic and admission discriminators | PLANNER-READY
 
 DEPTH=PATCH
 

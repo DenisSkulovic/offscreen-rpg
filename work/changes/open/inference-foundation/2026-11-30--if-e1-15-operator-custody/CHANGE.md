@@ -1,6 +1,6 @@
 # IF-E1-15 | Protected operator authority and recovery composition
 
-**Status:** Proposed; independent readiness pending, not commissioned. **Baseline:** `91735187cc082f2e5a52965d0f813fa6bd6aff33` (`main`); source snapshot f0f842241e17 verified no executable drift. **Authority:** [owner ratification](../../../../designs/open/inference-foundation/OWNER-ACCEPTANCE.md) and [DEFENDED pass 02](../../../../designs/open/inference-foundation/committee/pass-02.md) at `54718c9bf7fd12dec1b4ce768d927915d4f03d19`. **Target:** `implementation/inference-foundation` only on explicit commission, own `change/if-e1-15-operator-custody` worktree.
+**Status:** READY (dependency-gated) per [readiness-02](../committee/readiness-02.md) at `0501353425e163d59eb8ccdb72a12ced68870c49`; verify exact predecessor/source postconditions and shared-path serialization before dispatch; not commissioned. **Baseline:** `91735187cc082f2e5a52965d0f813fa6bd6aff33` (`main`); source snapshot f0f842241e17 verified no executable drift. **Authority:** [owner ratification](../../../../designs/open/inference-foundation/OWNER-ACCEPTANCE.md) and [DEFENDED pass 02](../../../../designs/open/inference-foundation/committee/pass-02.md) at `54718c9bf7fd12dec1b4ce768d927915d4f03d19`. **Target:** `implementation/inference-foundation` only on explicit commission, own `change/if-e1-15-operator-custody` worktree.
 
 **Outcome:** Private operator CLI with role-bound custody operations, no activation or public API.
 

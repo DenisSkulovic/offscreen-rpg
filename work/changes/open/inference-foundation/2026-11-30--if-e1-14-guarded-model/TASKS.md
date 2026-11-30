@@ -1,8 +1,8 @@
 # IF-E1-14 | task queue
 
-Base SHA: `91735187cc082f2e5a52965d0f813fa6bd6aff33`; latest recheck. Proposed. Contract owner [GUARD-CONSTRUCTION.md](../GUARD-CONSTRUCTION.md); no selected task. T01 → T02 → T03 → T04. Serial only; lockfile and shared build outputs serialized. Cards proposed for independent readiness; none commissioned.
+Base SHA: `91735187cc082f2e5a52965d0f813fa6bd6aff33`; latest recheck. Change state: READY (dependency-gated); not commissioned. Contract owner [GUARD-CONSTRUCTION.md](../GUARD-CONSTRUCTION.md); no selected task. T01 → T02 → T03 → T04. Serial only; lockfile and shared build outputs serialized. Cards proposed for independent readiness; none commissioned.
 
-## T01 | Freeze Node import and guarded custody ABI | PLANNER-READY (proposed; independent review pending)
+## T01 | Freeze Node import and guarded custody ABI | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -16,7 +16,7 @@ Negative: Wrong receipt/result type or missing required facts cannot be coerced 
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
 Receipt: actual diff, postcondition, assigned check and real exit or NOT RUN, negative result, any contradiction.
 
-## T02 | Extract trusted native binding and monotonic deadline | PLANNER-READY (proposed; independent review pending)
+## T02 | Extract trusted native binding and monotonic deadline | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -30,7 +30,7 @@ Negative: Wrong native identity, timeout, local Activity, missing namespace evid
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
 Receipt: actual diff, postcondition, assigned check and real exit or NOT RUN, negative result, any contradiction.
 
-## T03 | Implement guarded provider and plugin composition | PLANNER-READY (proposed; independent review pending)
+## T03 | Implement guarded provider and plugin composition | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -44,7 +44,7 @@ Negative: No POST without confirmed permit or after cancel/ambiguous commit; no 
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
 Receipt: actual diff, postcondition, assigned check and real exit or NOT RUN, negative result, any contradiction.
 
-## T04 | Prove guard and actual plugin discriminators | PLANNER-READY (proposed; independent review pending)
+## T04 | Prove guard and actual plugin discriminators | PLANNER-READY
 
 DEPTH=PATCH
 

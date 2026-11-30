@@ -1,10 +1,10 @@
 # IF-E1-03 | task queue
 
-Base SHA: `5d2e36946ad2e9237a445d86e64c5d41bd7d001c`; latest: recheck. Change state: Proposed. Contract owners: [CHANGE](CHANGE.md), [SOURCE-MAP](SOURCE-MAP.md). Shared path lock: Workspace manifest/lockfile serialized with other branches; recheck pin closure.
+Base SHA: `5d2e36946ad2e9237a445d86e64c5d41bd7d001c`; latest: recheck. Change state: READY; not commissioned. Contract owners: [CHANGE](CHANGE.md), [SOURCE-MAP](SOURCE-MAP.md). Shared path lock: Workspace manifest/lockfile serialized with other branches; recheck pin closure.
 
 Tasks: T01 → T02 → T03; selected task: none. Serial only; no concurrent child writes or builds.
 
-## T01 | Activate package and fixed route descriptor | PLANNER-READY (proposed; independent review pending)
+## T01 | Activate package and fixed route descriptor | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -18,7 +18,7 @@ Negative: No network client export, no secret env access or route fallback.
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T02 | Implement bound projection and preflight validator | PLANNER-READY (proposed; independent review pending)
+## T02 | Implement bound projection and preflight validator | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -32,7 +32,7 @@ Negative: Lower cap denies; ambiguous additional/private endpoint eligibility re
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T03 | Prove fixed route and reservations | PLANNER-READY (proposed; independent review pending)
+## T03 | Prove fixed route and reservations | PLANNER-READY
 
 DEPTH=PATCH
 

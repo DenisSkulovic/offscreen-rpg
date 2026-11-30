@@ -1,10 +1,10 @@
 # IF-E1-05 | task queue
 
-Base SHA: `5d2e36946ad2e9237a445d86e64c5d41bd7d001c`; latest: recheck. Change state: Proposed. Contract owners: [CHANGE](CHANGE.md), [SOURCE-MAP](SOURCE-MAP.md). Shared path lock: No shared manifest edits.
+Base SHA: `5d2e36946ad2e9237a445d86e64c5d41bd7d001c`; latest: recheck. Change state: READY (dependency-gated); not commissioned. Contract owners: [CHANGE](CHANGE.md), [SOURCE-MAP](SOURCE-MAP.md). Shared path lock: No shared manifest edits.
 
 Tasks: T01 → T02 → T03 → T04; selected task: none. Serial only; no concurrent child writes or builds.
 
-## T01 | Implement bounded duplicate-aware JSON and decimal cost | PLANNER-READY (proposed; independent review pending)
+## T01 | Implement bounded duplicate-aware JSON and decimal cost | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -18,7 +18,7 @@ Negative: Duplicate escaped key, exponent overflow, negative number and >64KiB r
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T02 | Normalize independently attributable usage and content | PLANNER-READY (proposed; independent review pending)
+## T02 | Normalize independently attributable usage and content | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -32,7 +32,7 @@ Negative: Known charge with invalid result stays charged-invalid; missing usage 
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T03 | Construct private bounded transport | PLANNER-READY (proposed; independent review pending)
+## T03 | Construct private bounded transport | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -46,7 +46,7 @@ Negative: Abort/overflow/timeout/redirect/non-2xx without trustworthy complete m
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T04 | Prove receipt and transport discriminators | PLANNER-READY (proposed; independent review pending)
+## T04 | Prove receipt and transport discriminators | PLANNER-READY
 
 DEPTH=PATCH
 

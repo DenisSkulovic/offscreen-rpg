@@ -1,10 +1,10 @@
 # IF-E1-09 | task queue
 
-Base SHA: `e4d5f24bf6ad45602f053cf72a20d4af676d3efc`; latest: recheck. Change state: Proposed. Contract owners: [CHANGE](CHANGE.md), [SOURCE-MAP](SOURCE-MAP.md). Shared path lock: No shared file collision except dependency-owned reservation helpers; 08 and 09 exact private ABI must agree.
+Base SHA: `e4d5f24bf6ad45602f053cf72a20d4af676d3efc`; latest: recheck. Change state: READY (dependency-gated); not commissioned. Contract owners: [CHANGE](CHANGE.md), [SOURCE-MAP](SOURCE-MAP.md). Shared path lock: No shared file collision except dependency-owned reservation helpers; 08 and 09 exact private ABI must agree.
 
 Tasks: T01 → T02 → T03; selected task: none. Serial only; no concurrent child writes or builds.
 
-## T01 | Implement private permit lifecycle | PLANNER-READY (proposed; independent review pending)
+## T01 | Implement private permit lifecycle | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -18,7 +18,7 @@ Negative: Copied object, wrong body, second consume, restarted instance or faile
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T02 | Implement dispatch transition and current-window recheck | PLANNER-READY (proposed; independent review pending)
+## T02 | Implement dispatch transition and current-window recheck | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -32,7 +32,7 @@ Negative: Revocation/plan drift/expired deadline/competing close/ambiguous COMMI
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T03 | Prove permit and dispatch discrimination | PLANNER-READY (proposed; independent review pending)
+## T03 | Prove permit and dispatch discrimination | PLANNER-READY
 
 DEPTH=PATCH
 

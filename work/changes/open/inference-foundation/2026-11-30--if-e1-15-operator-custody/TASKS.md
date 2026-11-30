@@ -1,8 +1,8 @@
 # IF-E1-15 | task queue
 
-Base SHA: `91735187cc082f2e5a52965d0f813fa6bd6aff33`; latest recheck. Proposed. Contract owner [OPERATOR-QUALIFICATION-CONSTRUCTION.md](../OPERATOR-QUALIFICATION-CONSTRUCTION.md); no selected task. T01 → T02 → T03 → T04. Serial only; lockfile and shared build outputs serialized. Cards proposed for independent readiness; none commissioned.
+Base SHA: `91735187cc082f2e5a52965d0f813fa6bd6aff33`; latest recheck. Change state: READY (dependency-gated); not commissioned. Contract owner [OPERATOR-QUALIFICATION-CONSTRUCTION.md](../OPERATOR-QUALIFICATION-CONSTRUCTION.md); no selected task. T01 → T02 → T03 → T04. Serial only; lockfile and shared build outputs serialized. Cards proposed for independent readiness; none commissioned.
 
-## T01 | Protected target parsing and session identity | PLANNER-READY (proposed; independent review pending)
+## T01 | Protected target parsing and session identity | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -16,7 +16,7 @@ Negative: Wrong role/db, symlink, permission, environment override, arbitrary ta
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
 Receipt: actual diff, postcondition, assigned check and real exit or NOT RUN, negative result, any contradiction.
 
-## T02 | Implement protected grant binding and operator scope | PLANNER-READY (proposed; independent review pending)
+## T02 | Implement protected grant binding and operator scope | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -30,7 +30,7 @@ Negative: Unowned or expired grant, wrong payer/purpose/approval, conflicting du
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
 Receipt: actual diff, postcondition, assigned check and real exit or NOT RUN, negative result, any contradiction.
 
-## T03 | Compose private CLI and bounded claimed lookup | PLANNER-READY (proposed; independent review pending)
+## T03 | Compose private CLI and bounded claimed lookup | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -44,7 +44,7 @@ Negative: Forged actor/Run/latest-run/receipt ID cannot mutate; missing positive
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
 Receipt: actual diff, postcondition, assigned check and real exit or NOT RUN, negative result, any contradiction.
 
-## T04 | Prove protected CLI admission and isolation | PLANNER-READY (proposed; independent review pending)
+## T04 | Prove protected CLI admission and isolation | PLANNER-READY
 
 DEPTH=PATCH
 

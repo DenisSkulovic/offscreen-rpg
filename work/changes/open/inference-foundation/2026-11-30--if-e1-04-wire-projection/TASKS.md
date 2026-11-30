@@ -1,10 +1,10 @@
 # IF-E1-04 | task queue
 
-Base SHA: `5d2e36946ad2e9237a445d86e64c5d41bd7d001c`; latest: recheck. Change state: Proposed. Contract owners: [CHANGE](CHANGE.md), [SOURCE-MAP](SOURCE-MAP.md). Shared path lock: No shared writes with 02/13; 03 manifest must already exist.
+Base SHA: `5d2e36946ad2e9237a445d86e64c5d41bd7d001c`; latest: recheck. Change state: READY (dependency-gated); not commissioned. Contract owners: [CHANGE](CHANGE.md), [SOURCE-MAP](SOURCE-MAP.md). Shared path lock: No shared writes with 02/13; 03 manifest must already exist.
 
 Tasks: T01 → T02 → T03; selected task: none. Serial only; no concurrent child writes or builds.
 
-## T01 | Create data-only recipe and canonical bytes helpers | PLANNER-READY (proposed; independent review pending)
+## T01 | Create data-only recipe and canonical bytes helpers | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -18,7 +18,7 @@ Negative: Cycle/accessor/unsupported schema/duplicate required properties refuse
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T02 | Implement strict V4 wire projection | PLANNER-READY (proposed; independent review pending)
+## T02 | Implement strict V4 wire projection | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -32,7 +32,7 @@ Negative: Terminal tools forbidden, incorrect prior call ID/input refused; file/
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T03 | Test exact bytes and refusal | PLANNER-READY (proposed; independent review pending)
+## T03 | Test exact bytes and refusal | PLANNER-READY
 
 DEPTH=PATCH
 

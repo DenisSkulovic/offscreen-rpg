@@ -1,10 +1,10 @@
 # IF-E1-07 | task queue
 
-Base SHA: `e4d5f24bf6ad45602f053cf72a20d4af676d3efc`; latest: recheck. Change state: Proposed. Contract owners: [CHANGE](CHANGE.md), [SOURCE-MAP](SOURCE-MAP.md). Shared path lock: usage-policy manifest serialized; scope/authority code consumed by 08–12.
+Base SHA: `e4d5f24bf6ad45602f053cf72a20d4af676d3efc`; latest: recheck. Change state: READY (dependency-gated); not commissioned. Contract owners: [CHANGE](CHANGE.md), [SOURCE-MAP](SOURCE-MAP.md). Shared path lock: usage-policy manifest serialized; scope/authority code consumed by 08–12.
 
 Tasks: T01 → T02 → T03 → T04 → T05; selected task: none. Serial only; no concurrent child writes or builds.
 
-## T01 | Extract pure current-authority parsers | PLANNER-READY (proposed; independent review pending)
+## T01 | Extract pure current-authority parsers | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -18,7 +18,7 @@ Negative: Old row parser still rejects route map mismatch and grant invalid expi
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T02 | Add typed custody contracts and managed lock helpers | PLANNER-READY (proposed; independent review pending)
+## T02 | Add typed custody contracts and managed lock helpers | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -32,7 +32,7 @@ Negative: Commit-unknown distinct from confirmed rollback; no arbitrary actor st
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T03 | Resolve exact current authority and publish scope revisions | PLANNER-READY (proposed; independent review pending)
+## T03 | Resolve exact current authority and publish scope revisions | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -46,7 +46,7 @@ Negative: Replacement grant missing budget cannot omit pointer; incompatible def
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T04 | Project historical facts without duplicate expense | PLANNER-READY (proposed; independent review pending)
+## T04 | Project historical facts without duplicate expense | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -60,7 +60,7 @@ Negative: Incomplete/unknown legacy facts deny instead of becoming nonmatching; 
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T05 | Prove static authority and history discriminators | PLANNER-READY (proposed; independent review pending)
+## T05 | Prove static authority and history discriminators | PLANNER-READY
 
 DEPTH=PATCH
 

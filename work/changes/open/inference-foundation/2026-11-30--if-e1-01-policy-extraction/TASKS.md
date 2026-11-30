@@ -1,10 +1,10 @@
 # IF-E1-01 | task queue
 
-Base SHA: `5d2e36946ad2e9237a445d86e64c5d41bd7d001c`; latest: recheck. Change state: Proposed. Contract owners: [CHANGE](CHANGE.md), [SOURCE-MAP](SOURCE-MAP.md). Shared path lock: `packages/usage-policy/package.json` (exports only); serialize manifest edits.
+Base SHA: `5d2e36946ad2e9237a445d86e64c5d41bd7d001c`; latest: recheck. Change state: READY; not commissioned. Contract owners: [CHANGE](CHANGE.md), [SOURCE-MAP](SOURCE-MAP.md). Shared path lock: `packages/usage-policy/package.json` (exports only); serialize manifest edits.
 
 Tasks: T01 → T02; selected task: none. Serial only; no concurrent child writes or builds.
 
-## T01 | Move resolver and expose exact compatibility path | PLANNER-READY (proposed; independent review pending)
+## T01 | Move resolver and expose exact compatibility path | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -18,7 +18,7 @@ Negative: No alternate resolver or forwarding import back to Story Engine.
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T02 | Prove policy and compatibility behavior | PLANNER-READY (proposed; independent review pending)
+## T02 | Prove policy and compatibility behavior | PLANNER-READY
 
 DEPTH=PATCH
 

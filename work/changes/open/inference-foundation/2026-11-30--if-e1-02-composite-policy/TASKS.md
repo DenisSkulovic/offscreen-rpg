@@ -1,10 +1,10 @@
 # IF-E1-02 | task queue
 
-Base SHA: `5d2e36946ad2e9237a445d86e64c5d41bd7d001c`; latest: recheck. Change state: Proposed. Contract owners: [CHANGE](CHANGE.md), [SOURCE-MAP](SOURCE-MAP.md). Shared path lock: `packages/usage-policy/package.json`; after 01.
+Base SHA: `5d2e36946ad2e9237a445d86e64c5d41bd7d001c`; latest: recheck. Change state: READY (dependency-gated); not commissioned. Contract owners: [CHANGE](CHANGE.md), [SOURCE-MAP](SOURCE-MAP.md). Shared path lock: `packages/usage-policy/package.json`; after 01.
 
 Tasks: T01 → T02 → T03; selected task: none. Serial only; no concurrent child writes or builds.
 
-## T01 | Define strict metrics, scopes and selectors | PLANNER-READY (proposed; independent review pending)
+## T01 | Define strict metrics, scopes and selectors | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -18,7 +18,7 @@ Negative: Wrong scope/unknown selector/duplicate ID/undefined or missing metric 
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T02 | Resolve plan and window predicates | PLANNER-READY (proposed; independent review pending)
+## T02 | Resolve plan and window predicates | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -32,7 +32,7 @@ Negative: Incompatible revision, missing required scope and unregistered selecto
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T03 | Prove composition and history-independent policy identity | PLANNER-READY (proposed; independent review pending)
+## T03 | Prove composition and history-independent policy identity | PLANNER-READY
 
 DEPTH=PATCH
 

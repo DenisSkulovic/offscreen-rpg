@@ -1,8 +1,8 @@
 # IF-E1-12 | task queue
 
-Base SHA: `91735187cc082f2e5a52965d0f813fa6bd6aff33`; latest recheck. Proposed. Contract owner [LEGACY-CONSTRUCTION.md](../LEGACY-CONSTRUCTION.md); no selected task. T01 → T02 → T03 → T04 → T05 → T06 → T07. Serial only; lockfile and shared build outputs serialized. Cards proposed for independent readiness; none commissioned.
+Base SHA: `91735187cc082f2e5a52965d0f813fa6bd6aff33`; latest recheck. Change state: READY (dependency-gated); not commissioned. Contract owner [LEGACY-CONSTRUCTION.md](../LEGACY-CONSTRUCTION.md); no selected task. T01 → T02 → T03 → T04 → T05 → T06 → T07. Serial only; lockfile and shared build outputs serialized. Cards proposed for independent readiness; none commissioned.
 
-## T01 | Fence ordinary budget and repair entrypoints | PLANNER-READY (proposed; independent review pending)
+## T01 | Fence ordinary budget and repair entrypoints | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -16,7 +16,7 @@ Negative: Missing/unknown mode or old activation receipt refuses before funding 
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
 Receipt: actual diff, postcondition, assigned check and real exit or NOT RUN, negative result, any contradiction.
 
-## T02 | Fence Writer strict, compatibility and private transport | PLANNER-READY (proposed; independent review pending)
+## T02 | Fence Writer strict, compatibility and private transport | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -30,7 +30,7 @@ Negative: Exclusive lane cannot produce a transport plan or private ready result
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
 Receipt: actual diff, postcondition, assigned check and real exit or NOT RUN, negative result, any contradiction.
 
-## T03 | Fence generation and campaign insertion boundaries | PLANNER-READY (proposed; independent review pending)
+## T03 | Fence generation and campaign insertion boundaries | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -44,7 +44,7 @@ Negative: Exclusive refusal rolls back all campaign/admission mutations; no gene
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
 Receipt: actual diff, postcondition, assigned check and real exit or NOT RUN, negative result, any contradiction.
 
-## T04 | Fence scripted and fixture grant mutations | PLANNER-READY (proposed; independent review pending)
+## T04 | Fence scripted and fixture grant mutations | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -58,7 +58,7 @@ Negative: Provider-custody zero amount cannot bypass; wrong grant scope no updat
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
 Receipt: actual diff, postcondition, assigned check and real exit or NOT RUN, negative result, any contradiction.
 
-## T05 | Move Chamber financial writes to pinned managed tx | PLANNER-READY (proposed; independent review pending)
+## T05 | Move Chamber financial writes to pinned managed tx | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -72,7 +72,7 @@ Negative: Bootstrap never overwrites generic reserve; refused mode no INSERT/UPD
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
 Receipt: actual diff, postcondition, assigned check and real exit or NOT RUN, negative result, any contradiction.
 
-## T06 | Fence lab grant raw transaction | PLANNER-READY (proposed; independent review pending)
+## T06 | Fence lab grant raw transaction | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -86,7 +86,7 @@ Negative: No writes on exclusive/past activation/missing singleton; no alternati
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
 Receipt: actual diff, postcondition, assigned check and real exit or NOT RUN, negative result, any contradiction.
 
-## T07 | Prove source fences and cutover refusal | PLANNER-READY (proposed; independent review pending)
+## T07 | Prove source fences and cutover refusal | PLANNER-READY
 
 DEPTH=PATCH
 

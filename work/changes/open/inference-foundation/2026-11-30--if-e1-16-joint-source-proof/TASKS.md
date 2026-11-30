@@ -1,8 +1,8 @@
 # IF-E1-16 | task queue
 
-Base SHA: `91735187cc082f2e5a52965d0f813fa6bd6aff33`; latest recheck. Proposed. Contract owner [OPERATOR-QUALIFICATION-CONSTRUCTION.md](../OPERATOR-QUALIFICATION-CONSTRUCTION.md); no selected task. T01 → T02 → T03 → T04. Serial only; lockfile and shared build outputs serialized. Cards proposed for independent readiness; none commissioned.
+Base SHA: `91735187cc082f2e5a52965d0f813fa6bd6aff33`; latest recheck. Change state: READY (dependency-gated); not commissioned. Contract owner [OPERATOR-QUALIFICATION-CONSTRUCTION.md](../OPERATOR-QUALIFICATION-CONSTRUCTION.md); no selected task. T01 → T02 → T03 → T04. Serial only; lockfile and shared build outputs serialized. Cards proposed for independent readiness; none commissioned.
 
-## T01 | Prove exact joined source closure | PLANNER-READY (proposed; independent review pending)
+## T01 | Prove exact joined source closure | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -16,7 +16,7 @@ Negative: No incompatible schema/tool/pin or Workflow import of Node package.
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
 Receipt: actual diff, postcondition, assigned check and real exit or NOT RUN, negative result, any contradiction.
 
-## T02 | Construct disposable SQL custody cases | PLANNER-READY (proposed; independent review pending)
+## T02 | Construct disposable SQL custody cases | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -30,7 +30,7 @@ Negative: Every §3 SQL discriminator including no second permit or debit, no un
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
 Receipt: actual diff, postcondition, assigned check and real exit or NOT RUN, negative result, any contradiction.
 
-## T03 | Construct native typed fixture and custody oracle | PLANNER-READY (proposed; independent review pending)
+## T03 | Construct native typed fixture and custody oracle | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -44,7 +44,7 @@ Negative: Wrong/unbound Run no transport; replay and cancellation never duplicat
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
 Receipt: actual diff, postcondition, assigned check and real exit or NOT RUN, negative result, any contradiction.
 
-## T04 | Verify joint fixture custody and deliver proof manifest | PLANNER-READY (proposed; independent review pending)
+## T04 | Verify joint fixture custody and deliver proof manifest | PLANNER-READY
 
 DEPTH=PATCH
 

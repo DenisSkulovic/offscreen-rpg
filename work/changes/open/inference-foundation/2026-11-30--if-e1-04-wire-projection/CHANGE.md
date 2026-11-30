@@ -1,6 +1,6 @@
 # IF-E1-04 | Project exact SDK request to immutable provider bytes
 
-**Status:** Proposed; independent readiness pending, not commissioned. **Baseline:** `5d2e36946ad2e9237a445d86e64c5d41bd7d001c` (`main`), source snapshot f0f842241e17 verified no affected executable drift. **Authority:** [owner ratification](../../../../designs/open/inference-foundation/OWNER-ACCEPTANCE.md) at `54718c9bf7fd12dec1b4ce768d927915d4f03d19` and [DEFENDED pass 02](../../../../designs/open/inference-foundation/committee/pass-02.md). **Target:** `implementation/inference-foundation` only on explicit commission; own `change/if-e1-04-wire-projection` worktree. [Group register](../README.md).
+**Status:** READY (dependency-gated) per [readiness-02](../committee/readiness-02.md) at `0501353425e163d59eb8ccdb72a12ced68870c49`; verify exact predecessor/source postconditions and shared-path serialization before dispatch; not commissioned. **Baseline:** `5d2e36946ad2e9237a445d86e64c5d41bd7d001c` (`main`), source snapshot f0f842241e17 verified no affected executable drift. **Authority:** [owner ratification](../../../../designs/open/inference-foundation/OWNER-ACCEPTANCE.md) at `54718c9bf7fd12dec1b4ce768d927915d4f03d19` and [DEFENDED pass 02](../../../../designs/open/inference-foundation/committee/pass-02.md). **Target:** `implementation/inference-foundation` only on explicit commission; own `change/if-e1-04-wire-projection` worktree. [Group register](../README.md).
 
 **Outcome:** Strict phase-aware text/tool/schema projection with immutable body hash; no transport.
 

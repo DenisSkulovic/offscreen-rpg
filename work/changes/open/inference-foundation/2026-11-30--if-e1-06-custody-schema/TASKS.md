@@ -1,10 +1,10 @@
 # IF-E1-06 | task queue
 
-Base SHA: `e4d5f24bf6ad45602f053cf72a20d4af676d3efc`; latest: recheck. Change state: Proposed. Contract owners: [CHANGE](CHANGE.md), [SOURCE-MAP](SOURCE-MAP.md). Shared path lock: One migration/lockfile writer, reconcile D01/D04 and actual journal; no shared legacy schema writes.
+Base SHA: `e4d5f24bf6ad45602f053cf72a20d4af676d3efc`; latest: recheck. Change state: READY (dependency-gated); not commissioned. Contract owners: [CHANGE](CHANGE.md), [SOURCE-MAP](SOURCE-MAP.md). Shared path lock: One migration/lockfile writer, reconcile D01/D04 and actual journal; no shared legacy schema writes.
 
 Tasks: T01 → T02 → T03 → T04; selected task: none. Serial only; no concurrent child writes or builds.
 
-## T01 | Activate workspace and authority schema | PLANNER-READY (proposed; independent review pending)
+## T01 | Activate workspace and authority schema | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -18,7 +18,7 @@ Negative: Missing snapshot is not default empty; lane default stopped and disabl
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T02 | Declare operation and attempt identities | PLANNER-READY (proposed; independent review pending)
+## T02 | Declare operation and attempt identities | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -32,7 +32,7 @@ Negative: Wrong run-account FK, duplicate native tuple or second active operatio
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T03 | Declare budget projections and claim ownership | PLANNER-READY (proposed; independent review pending)
+## T03 | Declare budget projections and claim ownership | PLANNER-READY
 
 DEPTH=PATCH
 
@@ -46,7 +46,7 @@ Negative: Two claims for same generation or one claim with both/no owners violat
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T04 | Register, generate and check migration | PLANNER-READY (proposed; independent review pending)
+## T04 | Register, generate and check migration | PLANNER-READY
 
 DEPTH=PATCH
 

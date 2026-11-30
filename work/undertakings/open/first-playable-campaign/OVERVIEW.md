@@ -15,7 +15,7 @@ These are **judgment estimates of completed versus remaining engineering effort 
 | Platform & durable runtime | ~70% | ~30% | `■■■■■■■■■■■■■■□□□□□□` substantial local infrastructure and native Temporal host; DER planning READY, Worker recovery and exact consumer proof outstanding |
 | API, identity & web host | ~45% | ~55% | `■■■■■■■■■□□□□□□□□□□□` API E1 source accepted; native and Next integration remain separate; authenticated integration and durable product API delivery (D08/D09) still missing |
 | Versioned knowledge & Workbench | ~35% | ~65% | `■■■■■■■□□□□□□□□□□□□□` D01 E1 implemented and native component qualified; D02 Library/Workbench and joint application integration still outstanding |
-| Storyteller & guarded inference | ~20% | ~80% | `■■■■□□□□□□□□□□□□□□□□` D03 architecture ratified, construction planning pending; real guarded domain mission not established |
+| Storyteller & guarded inference | ~20% | ~80% | `■■■■□□□□□□□□□□□□□□□□` D03 architecture ratified, all 16 Changes independently construction-ready; source commission separate; real guarded domain mission not established |
 | Campaign authority & joint play | ~10% | ~90% | `■■□□□□□□□□□□□□□□□□□□` campaign authority Design selected; narrative-only successor and end-to-end result not demonstrated |
 | **Overall** | **~35%** | **~65%** | `■■■■■■■□□□□□□□□□□□□□` provisional effort/risk weighting, not gameplay completeness |
 
@@ -26,7 +26,7 @@ Rough weights: platform/runtime 20%, edge 15%, knowledge 20%, Storyteller/infere
 | State | Human-readable outcome |
 | --- | --- |
 | Established, bounded | Local distributed infrastructure, observability, Temporal host, initial generic agent foundation and qualified D01 revision engine |
-| In flight | Reliable developer activation/Worker qualification, database remaining gates, API E1 source accepted, Next E1 separate; native adoption deferred; Library/Workbench, inference and campaign authority investigations selected; E4 and harness accepted |
+| In flight | Reliable developer activation/Worker qualification, database remaining gates, API E1 source accepted, Next E1 separate; native adoption deferred; D03 independently construction-ready; Library/Workbench and campaign authority in flight; E4 and harness accepted |
 | Missing | Authenticated Next-to-Nest integration, real durable application operations, domain-governed Library/Workbench, guarded model execution, new campaign authority, Storyteller mission and actual integrated player path |
 | Finish line | A real authenticated campaign advances through at least five model-authored scenes (aim for ten), retaining choices and facts after reload |
 
@@ -50,7 +50,7 @@ flowchart LR
 
 FPC-D05 Storyteller Mission is owner-selected for E1 investigation; direction and shared D02/D04 interfaces remain unratified. Discovery may overlap; freeze shared interfaces before affected construction.
 
-D01 E1 is owner-accepted and component-qualified; [qualification evidence](../../../../evidence/runs/2026-11-30-document-versioning-e1.md). D02 may consume the exact revision interface, with its own authority and integration proof still outstanding. Complete D03 construction planning and readiness on the ratified inference contract; continue selected campaign authority investigation; in parallel finish existing foundation commitments. Continue selected D02 Library/Workbench on the ratified revision interface and Storyteller as domain contracts emerge. Select D08 authenticated API/web integration when the owner chooses; D09 durable operation delivery co-designs with domain/durable execution, and D07 connects the compatible player UI. The [candidate Design map](UNDERTAKING.md#candidate-design-horizon) owns the flexible sequence and launch links, including explicit deferred D01 E2 storage lifecycle and E3 scaling gates before external adoption. Carry all required outcomes across intermediate Design closures, but combine settled obligations where appropriate instead of manufacturing reviews. The D01 track estimate reflects real component realization, not demonstrated gameplay.
+D01 E1 is owner-accepted and component-qualified; [qualification evidence](../../../../evidence/runs/2026-11-30-document-versioning-e1.md). D02 may consume the exact revision interface, with its own authority and integration proof still outstanding. Commission independently READY D03 source construction explicitly, keeping native/funded proof separate; continue selected campaign authority investigation; in parallel finish existing foundation commitments. Continue selected D02 Library/Workbench on the ratified revision interface and Storyteller as domain contracts emerge. Select D08 authenticated API/web integration when the owner chooses; D09 durable operation delivery co-designs with domain/durable execution, and D07 connects the compatible player UI. The [candidate Design map](UNDERTAKING.md#candidate-design-horizon) owns the flexible sequence and launch links, including explicit deferred D01 E2 storage lifecycle and E3 scaling gates before external adoption. Carry all required outcomes across intermediate Design closures, but combine settled obligations where appropriate instead of manufacturing reviews. The D01 track estimate reflects real component realization, not demonstrated gameplay.
 
 | Milestone | At kickoff |
 | --- | --- |
