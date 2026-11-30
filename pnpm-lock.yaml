@@ -1062,6 +1062,9 @@ importers:
       '@offscreen/api-lab':
         specifier: workspace:*
         version: link:../api-lab
+      '@offscreen/cache':
+        specifier: workspace:*
+        version: link:../../packages/cache
       '@offscreen/content-packages':
         specifier: workspace:*
         version: link:../../packages/content-packages

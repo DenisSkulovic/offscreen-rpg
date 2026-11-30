@@ -9,10 +9,8 @@ import {
   adminAuditPageV1Schema,
   caseSummaryPageV1Schema,
   caseSummaryV1Schema,
-  adminSelfV1Schema,
   supportSituationV1Schema,
   type SupportSituationV1,
-  type AdminSelfV1,
   type AdminStaffAccessV1,
   type AdminAuditPageV1,
   type CaseCreateRequestV1,
@@ -25,51 +23,28 @@ import {
   type RedactedOperationEnvelopeV1,
   type UsageStatusEnvelopeV1,
 } from '@offscreen/admin-interface/admin';
+import { webFetch } from '@/src/shared/api/web-transport';
+import type { OwnerCapture } from '@/src/shared/api/web-owner';
 
 async function readJson(response: Response): Promise<unknown> {
   return response.json();
 }
 
-function getInit(signal?: AbortSignal): RequestInit {
-  return {
-    credentials: 'same-origin',
-    cache: 'no-store',
-    ...(signal ? { signal } : {}),
-  };
-}
-
-/** Browser Admin session enter. Same-origin so Origin CSRF is present. */
-export async function enterAdminSession(): Promise<AdminSelfV1> {
-  const response = await fetch('/api/admin/session/enter', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'content-type': 'application/json' },
-  });
-  if (!response.ok) {
-    const body = (await readJson(response).catch(() => null)) as {
-      code?: string;
-    } | null;
-    throw new Error(body?.code ?? `enter_failed_${response.status}`);
-  }
-  return adminSelfV1Schema.parse(await readJson(response));
-}
-
-export async function exitAdminSession(): Promise<void> {
-  await fetch('/api/admin/session/exit', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'content-type': 'application/json' },
-  });
+/**
+ * Staff reads/writes go only through the guarded transport with a capture of the
+ * staff owner taken by the caller before the request. Staff enter/exit are owner
+ * lifecycle transitions (see enter/exit components), never ordinary requests.
+ */
+function getInit(signal?: AbortSignal): { signal?: AbortSignal } {
+  return signal ? { signal } : {};
 }
 
 export async function searchAdminPlayers(
+  capture: OwnerCapture,
   ref: string,
   signal?: AbortSignal,
 ): Promise<PlayerSearchPageV1> {
-  const response = await fetch(
-    `/api/admin/players?ref=${encodeURIComponent(ref)}&limit=1`,
-    getInit(signal),
-  );
+  const response = await webFetch(capture, `/admin/players?ref=${encodeURIComponent(ref)}&limit=1`, getInit(signal));
   if (response.status === 401 || response.status === 403) {
     throw new Error('staff_session_required');
   }
@@ -80,13 +55,11 @@ export async function searchAdminPlayers(
 }
 
 export async function readAdminPlayerSummary(
+  capture: OwnerCapture,
   playerId: string,
   signal?: AbortSignal,
 ): Promise<PlayerSummaryEnvelopeV1> {
-  const response = await fetch(
-    `/api/admin/players/${encodeURIComponent(playerId)}`,
-    getInit(signal),
-  );
+  const response = await webFetch(capture, `/admin/players/${encodeURIComponent(playerId)}`, getInit(signal));
   if (response.status === 404) {
     throw new Error('not_found');
   }
@@ -100,13 +73,11 @@ export async function readAdminPlayerSummary(
 }
 
 export async function listAdminPlayerCampaigns(
+  capture: OwnerCapture,
   playerId: string,
   signal?: AbortSignal,
 ): Promise<CampaignMetadataPageV1> {
-  const response = await fetch(
-    `/api/admin/players/${encodeURIComponent(playerId)}/campaigns`,
-    getInit(signal),
-  );
+  const response = await webFetch(capture, `/admin/players/${encodeURIComponent(playerId)}/campaigns`, getInit(signal));
   if (response.status === 401 || response.status === 403) {
     throw new Error('staff_session_required');
   }
@@ -117,13 +88,11 @@ export async function listAdminPlayerCampaigns(
 }
 
 export async function listAdminCampaignOperations(
+  capture: OwnerCapture,
   campaignId: string,
   signal?: AbortSignal,
 ): Promise<RedactedOperationPageV1> {
-  const response = await fetch(
-    `/api/admin/campaigns/${encodeURIComponent(campaignId)}/operations`,
-    getInit(signal),
-  );
+  const response = await webFetch(capture, `/admin/campaigns/${encodeURIComponent(campaignId)}/operations`, getInit(signal));
   if (response.status === 404) {
     throw new Error('not_found');
   }
@@ -137,13 +106,11 @@ export async function listAdminCampaignOperations(
 }
 
 export async function readAdminOperation(
+  capture: OwnerCapture,
   operationId: string,
   signal?: AbortSignal,
 ): Promise<RedactedOperationEnvelopeV1> {
-  const response = await fetch(
-    `/api/admin/operations/${encodeURIComponent(operationId)}`,
-    getInit(signal),
-  );
+  const response = await webFetch(capture, `/admin/operations/${encodeURIComponent(operationId)}`, getInit(signal));
   if (response.status === 404) {
     throw new Error('not_found');
   }
@@ -157,13 +124,11 @@ export async function readAdminOperation(
 }
 
 export async function readAdminUsageStatus(
+  capture: OwnerCapture,
   accountRef: string,
   signal?: AbortSignal,
 ): Promise<UsageStatusEnvelopeV1> {
-  const response = await fetch(
-    `/api/admin/usage/status?accountRef=${encodeURIComponent(accountRef)}`,
-    getInit(signal),
-  );
+  const response = await webFetch(capture, `/admin/usage/status?accountRef=${encodeURIComponent(accountRef)}`, getInit(signal));
   if (response.status === 404) {
     throw new Error('not_found');
   }
@@ -177,13 +142,11 @@ export async function readAdminUsageStatus(
 }
 
 export async function readAdminStaffAccess(
+  capture: OwnerCapture,
   staffId: string,
   signal?: AbortSignal,
 ): Promise<AdminStaffAccessV1> {
-  const response = await fetch(
-    `/api/admin/staff/${encodeURIComponent(staffId)}/access`,
-    getInit(signal),
-  );
+  const response = await webFetch(capture, `/admin/staff/${encodeURIComponent(staffId)}/access`, getInit(signal));
   if (response.status === 401 || response.status === 403) {
     throw new Error('staff_session_required');
   }
@@ -194,9 +157,10 @@ export async function readAdminStaffAccess(
 }
 
 export async function listAdminAuditEvents(
+  capture: OwnerCapture,
   signal?: AbortSignal,
 ): Promise<AdminAuditPageV1> {
-  const response = await fetch(`/api/admin/audit`, getInit(signal));
+  const response = await webFetch(capture, `/admin/audit`, getInit(signal));
   if (response.status === 401 || response.status === 403) {
     throw new Error('staff_session_required');
   }
@@ -207,9 +171,10 @@ export async function listAdminAuditEvents(
 }
 
 export async function listAdminCases(
+  capture: OwnerCapture,
   signal?: AbortSignal,
 ): Promise<CaseSummaryPageV1> {
-  const response = await fetch(`/api/admin/cases`, getInit(signal));
+  const response = await webFetch(capture, `/admin/cases`, getInit(signal));
   if (response.status === 401 || response.status === 403) {
     throw new Error('staff_session_required');
   }
@@ -227,6 +192,7 @@ const SITUATION_UUID =
  * entry). Every server denial is a privacy 404 → one non-enumerating error.
  */
 export async function readAdminCaseSituation(
+  capture: OwnerCapture,
   caseId: string,
   campaignId: string,
   signal?: AbortSignal,
@@ -234,10 +200,7 @@ export async function readAdminCaseSituation(
   if (!SITUATION_UUID.test(caseId) || !SITUATION_UUID.test(campaignId)) {
     throw new Error('situation_not_available');
   }
-  const response = await fetch(
-    `/api/admin/cases/${caseId}/campaigns/${campaignId}/situation`,
-    getInit(signal),
-  );
+  const response = await webFetch(capture, `/admin/cases/${caseId}/campaigns/${campaignId}/situation`, getInit(signal));
   if (response.status === 401) {
     throw new Error('staff_session_required');
   }
@@ -256,11 +219,11 @@ export async function readAdminCaseSituation(
 }
 
 export async function createAdminCase(
+  capture: OwnerCapture,
   body: CaseCreateRequestV1,
 ): Promise<CaseSummaryV1> {
-  const response = await fetch(`/api/admin/cases`, {
+  const response = await webFetch(capture, `/admin/cases`, {
     method: 'POST',
-    credentials: 'same-origin',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   });

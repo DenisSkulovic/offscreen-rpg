@@ -12,7 +12,10 @@ import {
   hashStoryLaunchRequest,
   loadLaunchPointer,
   saveLaunchPointer,
+  type LaunchPointer,
 } from '@/src/shared/api/story-launch-intent-store';
+import { useWebOwner, type OwnerCapture } from '@/src/shared/api/web-owner';
+import { webFetch } from '@/src/shared/api/web-transport';
 
 const POLL_MS = 2000;
 const NEEDS_INPUT_404 =
@@ -35,16 +38,25 @@ function isPollingState(state: StoryLaunchStatus['state']): boolean {
   return state === 'pending' || state === 'preparing' || state === 'composing';
 }
 
-async function putLaunch(
-  operationId: string,
-  frozenBody: string,
-): Promise<
+type PutResult =
   | { outcome: 'status'; status: StoryLaunchStatus }
   | { outcome: 'unauthorized' }
-  | { outcome: 'recover' }
-> {
+  | { outcome: 'recover' };
+
+type GetResult =
+  | { outcome: 'status'; status: StoryLaunchStatus }
+  | { outcome: 'not_found' }
+  | { outcome: 'malformed' }
+  | { outcome: 'unauthorized' };
+
+// Helpers have no effects; callers re-check the capture after every await.
+async function putLaunch(
+  capture: OwnerCapture,
+  operationId: string,
+  frozenBody: string,
+): Promise<PutResult> {
   try {
-    const response = await fetch(`/api/stories/launch/${operationId}`, {
+    const response = await webFetch(capture, `/stories/launch/${operationId}`, {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
       body: frozenBody,
@@ -62,9 +74,6 @@ async function putLaunch(
       return { outcome: 'recover' };
     }
     const parsed = storyLaunchStatusSchema.safeParse(json);
-    if (response.ok && parsed.success) {
-      return { outcome: 'status', status: parsed.data };
-    }
     if (parsed.success) {
       return { outcome: 'status', status: parsed.data };
     }
@@ -75,17 +84,11 @@ async function putLaunch(
 }
 
 async function getLaunchStatus(
+  capture: OwnerCapture,
   operationId: string,
-): Promise<
-  | { outcome: 'status'; status: StoryLaunchStatus }
-  | { outcome: 'not_found' }
-  | { outcome: 'malformed' }
-  | { outcome: 'unauthorized' }
-> {
+): Promise<GetResult> {
   try {
-    const response = await fetch(`/api/stories/launch/${operationId}`, {
-      cache: 'no-store',
-    });
+    const response = await webFetch(capture, `/stories/launch/${operationId}`);
     if (response.status === 401) {
       return { outcome: 'unauthorized' };
     }
@@ -109,38 +112,57 @@ async function getLaunchStatus(
 }
 
 export function useStoryLaunch(viewerId: string) {
+  const { fence, state: ownerState, activation } = useWebOwner();
   const [phase, setPhase] = useState<StoryLaunchPhase>({ kind: 'idle' });
   const phaseRef = useRef<StoryLaunchPhase>(phase);
   phaseRef.current = phase;
   const requestRef = useRef<StoryLaunchRequest | null>(null);
-  const mountRecoveryStarted = useRef(false);
 
-  const applyStatus = useCallback((status: StoryLaunchStatus) => {
-    const state = status.state;
-    if (isPollingState(state)) {
-      setPhase({ kind: 'polling', status });
-      return;
+  // Explicit user action on the mounted owner; an inactive owner dispatches nothing.
+  const tryCapture = useCallback((): OwnerCapture | null => {
+    try {
+      return fence.capture();
+    } catch {
+      return null;
     }
-    if (state === 'held' || state === 'failed' || state === 'uncertain') {
-      setPhase({ kind: 'attention', status });
-      return;
-    }
-    if (state === 'ready') {
-      const href = `/play/${status.storyId}`;
-      setPhase({ kind: 'ready', status, href });
-      window.location.assign(href);
-    }
-  }, []);
+  }, [fence]);
+
+  const applyStatus = useCallback(
+    (capture: OwnerCapture, status: StoryLaunchStatus) => {
+      if (!fence.isCurrent(capture)) {
+        return;
+      }
+      const state = status.state;
+      if (isPollingState(state)) {
+        setPhase({ kind: 'polling', status });
+        return;
+      }
+      if (state === 'held' || state === 'failed' || state === 'uncertain') {
+        setPhase({ kind: 'attention', status });
+        return;
+      }
+      if (state === 'ready') {
+        const href = `/play/${status.storyId}`;
+        setPhase({ kind: 'ready', status, href });
+        window.location.assign(href);
+      }
+    },
+    [fence],
+  );
 
   const handleGetResult = useCallback(
-    (result: Awaited<ReturnType<typeof getLaunchStatus>>) => {
+    (capture: OwnerCapture, result: GetResult, pointer: LaunchPointer) => {
+      if (!fence.isCurrent(capture)) {
+        return;
+      }
       if (result.outcome === 'status') {
-        applyStatus(result.status);
+        applyStatus(capture, result.status);
         return;
       }
       if (result.outcome === 'not_found') {
         requestRef.current = null;
-        clearLaunchPointer(viewerId);
+        // Exact compare-remove: a replacement pointer is never deleted.
+        clearLaunchPointer(capture, pointer);
         setPhase({ kind: 'needs-input', message: NEEDS_INPUT_404 });
         return;
       }
@@ -156,21 +178,41 @@ export function useStoryLaunch(viewerId: string) {
         message: 'The server status could not be read.',
       });
     },
-    [applyStatus, viewerId],
+    [applyStatus, fence],
   );
 
+  const refreshWith = useCallback(
+    async (capture: OwnerCapture) => {
+      if (!fence.isCurrent(capture)) {
+        return;
+      }
+      const pointer = await loadLaunchPointer(capture, viewerId).catch(
+        () => null,
+      );
+      if (!fence.isCurrent(capture)) {
+        return;
+      }
+      if (!pointer) {
+        setPhase({
+          kind: 'needs-input',
+          message: 'No launch in progress. Enter a prompt to begin.',
+        });
+        return;
+      }
+      const result = await getLaunchStatus(capture, pointer.operationId);
+      handleGetResult(capture, result, pointer);
+    },
+    [fence, handleGetResult, viewerId],
+  );
+
+  // Explicit refresh: a fresh capture from the user action, never from an old closure.
   const refreshStatus = useCallback(async () => {
-    const pointer = await loadLaunchPointer(viewerId);
-    if (!pointer) {
-      setPhase({
-        kind: 'needs-input',
-        message: 'No launch in progress. Enter a prompt to begin.',
-      });
+    const capture = tryCapture();
+    if (!capture) {
       return;
     }
-    const result = await getLaunchStatus(pointer.operationId);
-    handleGetResult(result);
-  }, [handleGetResult, viewerId]);
+    await refreshWith(capture);
+  }, [refreshWith, tryCapture]);
 
   const beginLaunch = useCallback(
     async (input: {
@@ -186,6 +228,11 @@ export function useStoryLaunch(viewerId: string) {
         currentPhase.kind === 'submitting' ||
         currentPhase.kind === 'polling'
       ) {
+        return;
+      }
+      // Capture before the first await (the digest).
+      const capture = tryCapture();
+      if (!capture) {
         return;
       }
 
@@ -221,20 +268,29 @@ export function useStoryLaunch(viewerId: string) {
         return;
       }
 
+      // Reserve the frozen operation id and body before any async work.
       const frozenBody = freezeLaunchRequest(parsed.data);
       requestRef.current = parsed.data;
       const requestHash = await hashStoryLaunchRequest(parsed.data);
-      saveLaunchPointer({
+      // Delayed digest after owner change: no pointer, no dispatch, no state.
+      if (!fence.isCurrent(capture)) {
+        return;
+      }
+      const pointer: LaunchPointer = {
         version: 1,
         viewerId,
         operationId,
         requestHash,
         createdAt: Date.now(),
-      });
+      };
+      saveLaunchPointer(capture, pointer);
 
       setPhase({ kind: 'submitting', operationId });
 
-      const putResult = await putLaunch(operationId, frozenBody);
+      const putResult = await putLaunch(capture, operationId, frozenBody);
+      if (!fence.isCurrent(capture)) {
+        return;
+      }
       if (putResult.outcome === 'unauthorized') {
         setPhase({
           kind: 'rejected',
@@ -243,32 +299,53 @@ export function useStoryLaunch(viewerId: string) {
         return;
       }
       if (putResult.outcome === 'status') {
-        applyStatus(putResult.status);
+        applyStatus(capture, putResult.status);
         return;
       }
 
       // Lost or ambiguous PUT: one GET, never a second PUT.
-      const getResult = await getLaunchStatus(operationId);
-      handleGetResult(getResult);
+      const getResult = await getLaunchStatus(capture, operationId);
+      handleGetResult(capture, getResult, pointer);
     },
-    [applyStatus, handleGetResult, viewerId],
+    [applyStatus, fence, handleGetResult, tryCapture, viewerId],
   );
 
+  // Mount/resume recovery: receipt GET only, one capture per effect, never a PUT.
   useEffect(() => {
-    if (mountRecoveryStarted.current) {
+    if (ownerState !== 'active') {
       return;
     }
-    mountRecoveryStarted.current = true;
-    void loadLaunchPointer(viewerId).then((pointer) => {
-      if (!pointer) {
+    const capture = tryCapture();
+    if (!capture) {
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const pointer = await loadLaunchPointer(capture, viewerId).catch(
+        () => null,
+      );
+      if (cancelled || !pointer || !fence.isCurrent(capture)) {
         return;
       }
-      void getLaunchStatus(pointer.operationId).then(handleGetResult);
-    });
-  }, [handleGetResult, viewerId]);
+      const result = await getLaunchStatus(capture, pointer.operationId);
+      if (cancelled) {
+        return;
+      }
+      handleGetResult(capture, result, pointer);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // `activation` restarts recovery after a same-owner resume.
+  }, [fence, ownerState, activation, handleGetResult, tryCapture, viewerId]);
 
   useEffect(() => {
-    if (phase.kind !== 'polling') {
+    if (phase.kind !== 'polling' || ownerState !== 'active') {
+      return;
+    }
+    // One capture for this polling run; ticks never obtain a new one.
+    const capture = tryCapture();
+    if (!capture) {
       return;
     }
     let cancelled = false;
@@ -277,14 +354,14 @@ export function useStoryLaunch(viewerId: string) {
       if (cancelled || document.visibilityState === 'hidden') {
         return;
       }
-      void refreshStatus();
+      void refreshWith(capture!);
     }
 
     const intervalId = window.setInterval(tick, POLL_MS);
 
     function onVisibility() {
       if (document.visibilityState === 'visible' && !cancelled) {
-        void refreshStatus();
+        void refreshWith(capture!);
       }
     }
     document.addEventListener('visibilitychange', onVisibility);
@@ -294,7 +371,7 @@ export function useStoryLaunch(viewerId: string) {
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [phase.kind, refreshStatus]);
+  }, [phase.kind, ownerState, activation, refreshWith, tryCapture]);
 
   return {
     phase,

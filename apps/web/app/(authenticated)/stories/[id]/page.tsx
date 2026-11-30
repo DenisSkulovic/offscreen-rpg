@@ -3,10 +3,12 @@ import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import { draftIdSchema, draftSchema } from '@offscreen/story-interface/drafts';
 import { requireViewer } from '@/src/server/viewer';
 import { readNestJson } from '@/src/server/nest-reader';
+import { seedAuthorizedQuery } from '@/src/server/seed-authorized-query';
+import { OwnerPageBoundary } from '@/src/features/session/owner-page-boundary';
 import { DraftEditor } from '@/src/features/stories/drafts/draft-editor';
 import { mechanicalContentCatalogueSchema } from '@offscreen/story-interface/openings';
 import { createServerQueryClient } from '@/src/shared/api/query-client';
-import { draftQueryOptions } from '@/src/shared/api/draft-query';
+import { queryKeys } from '@/src/shared/api/query-keys';
 
 export default async function SavedDraft({
   params,
@@ -28,18 +30,21 @@ export default async function SavedDraft({
     mechanicalContentCatalogueSchema,
   );
   const queryClient = createServerQueryClient();
-  await queryClient.prefetchQuery({
-    ...draftQueryOptions(viewer.user.id, parsed.data),
-    queryFn: async () => draft,
-  });
+  seedAuthorizedQuery(
+    queryClient,
+    { queryKey: queryKeys.draft(viewer.user.id, parsed.data) },
+    draft,
+  );
   return (
-    <HydrationBoundary state={dehydrate(queryClient)}>
-      <DraftEditor
-        viewerId={viewer.user.id}
-        id={parsed.data}
-        initial={draft}
-        preparedStarts={catalogue.entries}
-      />
-    </HydrationBoundary>
+    <OwnerPageBoundary purpose="player" tag={viewer.ownerTag}>
+      <HydrationBoundary state={dehydrate(queryClient)}>
+        <DraftEditor
+          viewerId={viewer.user.id}
+          id={parsed.data}
+          initial={draft}
+          preparedStarts={catalogue.entries}
+        />
+      </HydrationBoundary>
+    </OwnerPageBoundary>
   );
 }

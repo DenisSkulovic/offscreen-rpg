@@ -2,6 +2,8 @@ import {
   storyUpdateHintSchema,
   type StoryUpdateHint,
 } from '@offscreen/story-interface/stories';
+import type { OwnerCapture } from './web-owner';
+import { WEB_V1_PREFIX } from './web-transport';
 
 const SEEN_EVENT_LIMIT = 64;
 
@@ -29,6 +31,8 @@ export type StoryUpdateStream = {
 };
 
 export type OpenStoryUpdateStreamArgs = {
+  /** Active player-owner capture; the stream lives and dies with this activation. */
+  capture: OwnerCapture;
   storyId: string;
   onOpen: () => void;
   onHint: (hint: StoryUpdateHint) => void;
@@ -59,8 +63,18 @@ export function setStoryUpdateEventSourceFactoryForTests(
 export function openStoryUpdateStream(
   args: OpenStoryUpdateStreamArgs,
 ): StoryUpdateStream {
-  const url = `/api/stories/${args.storyId}/updates`;
+  const { capture } = args;
+  if (capture.ref.purpose !== 'player') {
+    throw new TypeError('Story updates require a player owner');
+  }
+  // Throws WebOwnerInactive unless this is the exact active activation.
+  capture.fence.assertCurrent(capture);
+  const url =
+    `${WEB_V1_PREFIX}/stories/${encodeURIComponent(args.storyId)}/updates` +
+    `?ownerTag=${encodeURIComponent(capture.ref.tag)}`;
   const source = eventSourceFactory(url);
+  let unregisterSuspend: () => void = () => {};
+  let unregisterRetire: () => void = () => {};
   const seenEventIds = new Set<string>();
   let highestViewVersion = 0;
   let closed = false;
@@ -78,6 +92,10 @@ export function openStoryUpdateStream(
 
   function handleHintMessage(event: MessageEvent<string>) {
     if (closed) {
+      return;
+    }
+    if (!capture.fence.isCurrent(capture)) {
+      close();
       return;
     }
     let raw: unknown;
@@ -107,40 +125,56 @@ export function openStoryUpdateStream(
   }
 
   const onOpen = () => {
+    if (!closed && !capture.fence.isCurrent(capture)) {
+      close();
+      return;
+    }
     if (!closed) {
       args.onOpen();
     }
   };
   const onError = () => {
-    if (!closed) {
-      args.onError();
+    if (closed) {
+      return;
     }
+    // Native EventSource would auto-reconnect with the same URL; never allow it.
+    // Reopening is an explicit caller decision after authoritative revalidation.
+    close();
+    args.onError();
   };
 
   function handleListenerRecovered() {
     if (closed) {
       return;
     }
+    if (!capture.fence.isCurrent(capture)) {
+      close();
+      return;
+    }
     // LISTEN reconnected while this SSE socket stayed open — refresh via GET.
     args.onOpen();
+  }
+
+  function close() {
+    if (closed) {
+      return;
+    }
+    closed = true;
+    unregisterSuspend();
+    unregisterRetire();
+    source.removeEventListener('story-update', handleHintMessage);
+    source.removeEventListener('listener-recovered', handleListenerRecovered);
+    source.onopen = null;
+    source.onerror = null;
+    source.close();
   }
 
   source.onopen = onOpen;
   source.onerror = onError;
   source.addEventListener('story-update', handleHintMessage);
   source.addEventListener('listener-recovered', handleListenerRecovered);
+  unregisterSuspend = capture.fence.onSuspend(close);
+  unregisterRetire = capture.fence.onRetire(close);
 
-  return {
-    close() {
-      if (closed) {
-        return;
-      }
-      closed = true;
-      source.removeEventListener('story-update', handleHintMessage);
-      source.removeEventListener('listener-recovered', handleListenerRecovered);
-      source.onopen = null;
-      source.onerror = null;
-      source.close();
-    },
-  };
+  return { close };
 }

@@ -308,6 +308,14 @@ export function assessWebDevServerReadiness(input) {
       currentGeneration: null,
     };
   }
+  // Profile-bound readiness: public /sign-in alone or a listening port is not ready.
+  if (input.readyHttpStatus !== 200) {
+    return {
+      ready: false,
+      reason: 'web_ready_unavailable',
+      currentGeneration: null,
+    };
+  }
   return {
     ready: true,
     reason: 'dev_server_serving',
@@ -565,6 +573,23 @@ export function collectWebDevServerReadiness(input) {
     ]);
     httpStatus = http.status === 0 ? Number(String(http.stdout).trim()) : null;
   }
+  let readyHttpStatus = input.readyHttpStatus ?? null;
+  if (readyHttpStatus === null && pod.status === 0 && ready === 'true') {
+    const readyProbe = run([
+      '--context',
+      'kind-offscreen-dev',
+      '-n',
+      input.namespace,
+      'exec',
+      'deploy/game-web',
+      '--',
+      'node',
+      '-e',
+      'fetch("http://127.0.0.1:3000/healthz/ready").then((r)=>process.stdout.write(String(r.status))).catch(()=>process.exit(1))',
+    ]);
+    readyHttpStatus =
+      readyProbe.status === 0 ? Number(String(readyProbe.stdout).trim()) : null;
+  }
   const expected = run([
     '--context',
     'kind-offscreen-dev',
@@ -603,6 +628,7 @@ export function collectWebDevServerReadiness(input) {
           }
         : null,
     httpStatus: Number.isFinite(httpStatus) ? httpStatus : null,
+    readyHttpStatus: Number.isFinite(readyHttpStatus) ? readyHttpStatus : null,
   };
 }
 

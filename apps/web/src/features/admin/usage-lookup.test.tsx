@@ -1,9 +1,20 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import type { AdminSelfV1 } from '@offscreen/admin-interface/admin';
 import { AdminUsageLookup } from './usage-lookup';
+import {
+  makeBoundOwner,
+  markedResponse,
+  staffRef,
+  staffTag,
+} from '@/src/test/web-owner-fixture';
+import { OwnerFenceContext } from '@/src/shared/api/web-owner';
+
+const json = (body: unknown, status = 200) =>
+  markedResponse(staffTag(), { body, status });
+const bare = (status: number) => markedResponse(staffTag(), { status });
 
 const self: AdminSelfV1 = {
   version: 1,
@@ -18,13 +29,13 @@ const self: AdminSelfV1 = {
 const accountRef = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 function renderLookup() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+  const { fence, queryClient: client } = makeBoundOwner(staffRef());
   return render(
-    <QueryClientProvider client={client}>
+    <OwnerFenceContext.Provider value={fence}>
+      <QueryClientProvider client={client}>
       <AdminUsageLookup self={self} />
-    </QueryClientProvider>,
+      </QueryClientProvider>
+    </OwnerFenceContext.Provider>,
   );
 }
 
@@ -34,8 +45,8 @@ describe('AdminUsageLookup', () => {
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
-        if (url.includes(`/api/admin/usage/status?accountRef=${accountRef}`)) {
-          return Response.json({
+        if (url.includes(`/api/web/v1/admin/usage/status?accountRef=${accountRef}`)) {
+          return json({
             version: 1,
             subject: {
               kind: 'account',
@@ -65,10 +76,10 @@ describe('AdminUsageLookup', () => {
             limitations: ['unsupported'],
           });
         }
-        if (url.includes('/api/admin/usage/status?accountRef=')) {
-          return new Response(null, { status: 404 });
+        if (url.includes('/api/web/v1/admin/usage/status?accountRef=')) {
+          return bare(404);
         }
-        return new Response(null, { status: 500 });
+        return bare(500);
       }),
     );
   });

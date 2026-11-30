@@ -1,12 +1,17 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { StorySnapshot } from '@offscreen/story-interface/stories';
 import {
   allocateStorySnapshotEpoch,
   writeStorySnapshot,
+  type SnapshotCompletion,
 } from '@/src/shared/api/story-snapshot-write';
+import {
+  assertCurrentOwner,
+  useWebOwnerFence,
+  type OwnerCapture,
+} from '@/src/shared/api/web-owner';
 import {
   readSnapshotFromResponse,
   readStorySnapshot,
@@ -20,43 +25,66 @@ type FrozenControlEnvelope = {
     expectedControlRevision: number;
     action: 'pause' | 'resume';
   };
+  /** In-memory capture frozen with the operation (never persisted). */
+  capture: OwnerCapture;
 };
+
+const unconfirmedMessage =
+  'Could not confirm the control. Retry the same request or reload to check saved progress.';
 
 export function useControlCommand(args: { viewerId: string; storyId: string }) {
   const { viewerId, storyId } = args;
   const queryClient = useQueryClient();
+  const fence = useWebOwnerFence();
   const envelope = useRef<FrozenControlEnvelope | null>(null);
   const [error, setError] = useState('');
   const [retryVisible, setRetryVisible] = useState(false);
   const [hasFrozen, setHasFrozen] = useState(false);
 
-  function acceptSnapshot(next: StorySnapshot, epoch?: number) {
-    writeStorySnapshot(
-      queryClient,
-      {
-        viewerId,
-        storyId,
-        requestEpoch: epoch ?? allocateStorySnapshotEpoch(),
-      },
-      next,
-    );
-  }
+  /** Same-capture write with an already-issued epoch; refuses a stale capture. */
+  const acceptSnapshot = useCallback(
+    (completion: SnapshotCompletion) => {
+      writeStorySnapshot(
+        queryClient,
+        {
+          viewerId,
+          storyId,
+          capture: completion.capture,
+          requestEpoch: completion.requestEpoch,
+        },
+        completion.snapshot,
+      );
+    },
+    [queryClient, viewerId, storyId],
+  );
+
+  /** Every continuation is fenced by the operation's own capture. */
+  const isActive = (capture: OwnerCapture) => fence.isCurrent(capture);
 
   const mutation = useMutation({
     mutationKey: ['viewer', viewerId, 'story', storyId, 'control-command'],
     networkMode: 'always',
     retry: 0,
     mutationFn: async (current: FrozenControlEnvelope) => {
-      const epoch = allocateStorySnapshotEpoch();
-      const response = await submitStoryJson({
-        url: `/api/stories/${storyId}/controls/${current.id}`,
+      const { capture } = current;
+      const epoch = allocateStorySnapshotEpoch(queryClient, capture);
+      const response = await submitStoryJson(capture, {
+        url: `/stories/${storyId}/controls/${current.id}`,
         body: current.body,
       });
-      return { response, epoch };
+      assertCurrentOwner(capture);
+      return { response, epoch, capture };
     },
-    onSuccess: async ({ response, epoch }) => {
+    onSuccess: async ({ response, epoch, capture }) => {
+      if (!isActive(capture)) {
+        return;
+      }
       if (response.status === 409) {
-        acceptSnapshot(await readStorySnapshot(storyId), epoch);
+        // Domain conflict: own epoch allocated before this GET, same capture.
+        const conflictEpoch = allocateStorySnapshotEpoch(queryClient, capture);
+        const snapshot = await readStorySnapshot(capture, storyId);
+        assertCurrentOwner(capture);
+        acceptSnapshot({ capture, requestEpoch: conflictEpoch, snapshot });
         envelope.current = null;
         setHasFrozen(false);
         setRetryVisible(false);
@@ -67,22 +95,24 @@ export function useControlCommand(args: { viewerId: string; storyId: string }) {
       }
       if (!response.ok) {
         setRetryVisible(true);
-        setError(
-          'Could not confirm the control. Retry the same request or reload to check saved progress.',
-        );
+        setError(unconfirmedMessage);
         return;
       }
-      acceptSnapshot(await readSnapshotFromResponse(response), epoch);
+      const snapshot = await readSnapshotFromResponse(response);
+      assertCurrentOwner(capture);
+      acceptSnapshot({ capture, requestEpoch: epoch, snapshot });
       envelope.current = null;
       setHasFrozen(false);
       setRetryVisible(false);
       setError('');
     },
-    onError: () => {
+    onError: (_error, current) => {
+      // Stale/inactive owner failures (incl. owner-changed 409) produce no effect.
+      if (!isActive(current.capture)) {
+        return;
+      }
       setRetryVisible(true);
-      setError(
-        'Could not confirm the control. Retry the same request or reload to check saved progress.',
-      );
+      setError(unconfirmedMessage);
     },
   });
 
@@ -94,9 +124,17 @@ export function useControlCommand(args: { viewerId: string; storyId: string }) {
     if (mutation.isPending || envelope.current) {
       return;
     }
+    // Captured synchronously before any await; frozen with this operation.
+    let capture: OwnerCapture;
+    try {
+      capture = fence.capture();
+    } catch {
+      return;
+    }
     envelope.current = {
       id: crypto.randomUUID(),
       body: input,
+      capture,
     };
     setHasFrozen(true);
     setError('');
@@ -108,8 +146,19 @@ export function useControlCommand(args: { viewerId: string; storyId: string }) {
     if (!envelope.current || mutation.isPending) {
       return;
     }
+    // Explicit user retry of the same frozen operation: keep its capture while
+    // current, otherwise bind this attempt to the explicit current owner.
+    let frozen = envelope.current;
+    if (!fence.isCurrent(frozen.capture)) {
+      try {
+        frozen = { ...frozen, capture: fence.capture() };
+      } catch {
+        return;
+      }
+      envelope.current = frozen;
+    }
     setError('');
-    mutation.mutate(envelope.current);
+    mutation.mutate(frozen);
   }
 
   return {

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { requireAdminActor } from '@/src/server/admin-actor';
 import { AdminQueryProvider } from '@/src/features/admin/admin-query-provider';
+import { OwnerPageBoundary } from '@/src/features/session/owner-page-boundary';
 import { ExitAdminSessionButton } from '@/src/features/admin/exit-admin-session';
 
 /**
@@ -13,30 +14,34 @@ export default async function ControlStaffLayout({
 }: {
   children: ReactNode;
 }) {
-  const { self } = await requireAdminActor();
+  const { self, ownerTag } = await requireAdminActor();
   return (
     <AdminQueryProvider
       staffPrincipalId={self.staffPrincipalId}
       accessEpoch={self.accessEpoch}
+      ownerTag={ownerTag}
     >
-      <div>
-        <header>
-          <p className="eyebrow">Offscreen Control</p>
-          <nav aria-label="Admin">
-            <Link href="/control">Overview</Link>
-            {' · '}
-            <Link href="/control/players">Players</Link>
-          </nav>
-          <p>
-            Staff {self.staffPrincipalId.slice(0, 8)}… · epoch {self.accessEpoch}
-            {self.workspaceFamilies.length > 0
-              ? ` · ${self.workspaceFamilies.join(', ')}`
-              : ' · no active workspace families'}
-          </p>
-          <ExitAdminSessionButton />
-        </header>
-        {children}
-      </div>
+      <OwnerPageBoundary purpose="staff" tag={ownerTag}>
+        <div>
+          <header>
+            <p className="eyebrow">Offscreen Control</p>
+            <nav aria-label="Admin">
+              <Link href="/control">Overview</Link>
+              {' · '}
+              <Link href="/control/players">Players</Link>
+            </nav>
+            <p>
+              Staff {self.staffPrincipalId.slice(0, 8)}… · epoch{' '}
+              {self.accessEpoch}
+              {self.workspaceFamilies.length > 0
+                ? ` · ${self.workspaceFamilies.join(', ')}`
+                : ' · no active workspace families'}
+            </p>
+            <ExitAdminSessionButton />
+          </header>
+          {children}
+        </div>
+      </OwnerPageBoundary>
     </AdminQueryProvider>
   );
 }

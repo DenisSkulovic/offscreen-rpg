@@ -2,92 +2,136 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
-import { LAB_NEST_SERVICE_ORIGIN } from './release-service-origin.mjs';
 import {
-  assertLocalDevRewriteUsesLoopback,
-  assertReleaseRewriteMatchesNestService,
-  assertReleaseRewriteNotLoopback,
-  readApiRewriteDestination,
+  LOCAL_FAMILIES,
+  LOCAL_LOOPBACK_ORIGIN,
+  assertLocalCompatArtifact,
+  assertReleaseArtifact,
+  verifyArtifactDir,
 } from './verify-production-rewrite.mjs';
 
-function writeManifest(dir, destination) {
-  writeFileSync(
-    join(dir, 'routes-manifest.json'),
-    JSON.stringify({
-      rewrites: {
-        afterFiles: [{ source: '/api/:path*', destination }],
-      },
-    }),
-  );
-}
+const required = (profile, extra = {}) => ({
+  config: { env: { OFFSCREEN_WEB_ARTIFACT_PROFILE: profile, ...extra } },
+});
+const releaseArtifact = () => ({
+  routesManifest: { rewrites: { beforeFiles: [], afterFiles: [], fallback: [] } },
+  requiredServerFiles: required('release-edge'),
+});
+const localRewrites = () =>
+  LOCAL_FAMILIES.flatMap((f) => [
+    { source: `/api/${f}`, destination: `${LOCAL_LOOPBACK_ORIGIN}/api/${f}` },
+    { source: `/api/${f}/:path*`, destination: `${LOCAL_LOOPBACK_ORIGIN}/api/${f}/:path*` },
+  ]);
+const localArtifact = () => ({
+  routesManifest: { rewrites: { beforeFiles: [], afterFiles: localRewrites(), fallback: [] } },
+  requiredServerFiles: required('local-compat'),
+});
 
-describe('verify-production-rewrite', () => {
-  it('rejects loopback destinations for release builds', () => {
-    assert.throws(
-      () =>
-        assertReleaseRewriteNotLoopback(
-          'http://127.0.0.1:3001/api/:path*',
-        ),
-      /must not target loopback/,
-    );
-    assert.throws(
-      () =>
-        assertReleaseRewriteNotLoopback(
-          'http://localhost:3001/api/stories',
-        ),
-      /must not target loopback/,
-    );
-  });
-
-  it('accepts lab Nest Service DNS for release builds', () => {
-    const destination = `${LAB_NEST_SERVICE_ORIGIN}/api/:path*`;
-    assert.doesNotThrow(() => assertReleaseRewriteNotLoopback(destination));
+describe('release artifact', () => {
+  it('accepts release-edge marker with zero rewrites (object and bare array)', () => {
+    assert.doesNotThrow(() => assertReleaseArtifact(releaseArtifact()));
     assert.doesNotThrow(() =>
-      assertReleaseRewriteMatchesNestService(destination),
+      assertReleaseArtifact({ ...releaseArtifact(), routesManifest: { rewrites: [] } }),
     );
   });
 
-  it('reads /api rewrite destination from routes-manifest.json', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'next-routes-'));
-    try {
-      writeManifest(dir, `${LAB_NEST_SERVICE_ORIGIN}/api/:path*`);
-      assert.equal(
-        readApiRewriteDestination(join(dir, 'routes-manifest.json')),
-        `${LAB_NEST_SERVICE_ORIGIN}/api/:path*`,
-      );
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
+  it('rejects the local-compat artifact as a release', () => {
+    assert.throws(() => assertReleaseArtifact(localArtifact()), /release-edge/);
+    const relabeled = { ...localArtifact(), requiredServerFiles: required('release-edge') };
+    assert.throws(() => assertReleaseArtifact(relabeled), /rewrite/);
+  });
+
+  it('rejects external or /api rewrites in every phase', () => {
+    for (const phase of ['beforeFiles', 'afterFiles', 'fallback']) {
+      const a = releaseArtifact();
+      a.routesManifest.rewrites[phase] = [
+        { source: '/api/stories', destination: 'http://game-api.ns.svc.cluster.local:3001/api/stories' },
+      ];
+      assert.throws(() => assertReleaseArtifact(a), /rewrite/, phase);
+    }
+    const a = releaseArtifact();
+    a.routesManifest.rewrites.afterFiles = [{ source: '/x', destination: 'https://evil.example/x' }];
+    assert.throws(() => assertReleaseArtifact(a), /rewrite/);
+  });
+
+  it('rejects missing, wrong or extra marker/env and baked origins', () => {
+    const base = releaseArtifact();
+    for (const bad of [{ config: {} }, {}, null, required('release-edgE'), required(undefined)]) {
+      assert.throws(() => assertReleaseArtifact({ ...base, requiredServerFiles: bad }));
+    }
+    assert.throws(
+      () =>
+        assertReleaseArtifact({
+          ...base,
+          requiredServerFiles: required('release-edge', { API_PROXY_ORIGIN: 'http://x' }),
+        }),
+      /only the artifact profile marker/,
+    );
+    assert.throws(
+      () =>
+        assertReleaseArtifact({
+          ...base,
+          requiredServerFiles: { config: { env: required('release-edge').config.env, other: 'game-api.a.svc.cluster.local' } },
+        }),
+      /baked/,
+    );
+  });
+
+  it('rejects malformed or unknown manifests', () => {
+    const base = releaseArtifact();
+    for (const routesManifest of [
+      null,
+      {},
+      { rewrites: 'x' },
+      { rewrites: { extra: [] } },
+      { rewrites: { afterFiles: {} } },
+      { rewrites: { afterFiles: [{ source: '/a' }] } },
+    ]) {
+      assert.throws(() => assertReleaseArtifact({ ...base, routesManifest }));
     }
   });
+});
 
-  it('expects loopback rewrite for default local dev build', () => {
-    assert.doesNotThrow(() =>
-      assertLocalDevRewriteUsesLoopback('http://127.0.0.1:3001/api/:path*'),
+describe('local-compat artifact', () => {
+  it('accepts exactly the fixed loopback family rewrites', () => {
+    assert.doesNotThrow(() => assertLocalCompatArtifact(localArtifact()));
+  });
+
+  it('rejects a catch-all, wrong origin, missing family or release marker', () => {
+    const catchAll = localArtifact();
+    catchAll.routesManifest.rewrites.afterFiles = [
+      { source: '/api/:path*', destination: `${LOCAL_LOOPBACK_ORIGIN}/api/:path*` },
+    ];
+    assert.throws(() => assertLocalCompatArtifact(catchAll), /fixed loopback/);
+    const origin = localArtifact();
+    origin.routesManifest.rewrites.afterFiles[0].destination = 'http://localhost:3001/api/me';
+    assert.throws(() => assertLocalCompatArtifact(origin), /fixed loopback/);
+    const missing = localArtifact();
+    missing.routesManifest.rewrites.afterFiles.pop();
+    assert.throws(() => assertLocalCompatArtifact(missing), /fixed loopback/);
+    assert.throws(
+      () => assertLocalCompatArtifact({ ...localArtifact(), requiredServerFiles: required('release-edge') }),
+      /local-compat/,
     );
   });
 });
 
-describe('verify-production-rewrite integration', () => {
-  it('validates existing apps/web production routes manifest when present', () => {
-    const manifestPath = fileURLToPath(
-      new URL('../../../apps/web/.next/routes-manifest.json', import.meta.url),
-    );
+describe('verifyArtifactDir', () => {
+  it('reads built manifests; missing or malformed files fail closed', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'next-artifact-'));
     try {
-      const destination = readApiRewriteDestination(manifestPath);
-      const proxyOrigin = process.env.API_PROXY_ORIGIN;
-      if (proxyOrigin === LAB_NEST_SERVICE_ORIGIN) {
-        assertReleaseRewriteNotLoopback(destination);
-        assertReleaseRewriteMatchesNestService(destination);
-      } else if (proxyOrigin === undefined) {
-        assertLocalDevRewriteUsesLoopback(destination);
-      }
-    } catch (error) {
-      if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') {
-        return;
-      }
-      throw error;
+      assert.throws(() => verifyArtifactDir(dir), /cannot read/);
+      const a = releaseArtifact();
+      writeFileSync(join(dir, 'routes-manifest.json'), JSON.stringify(a.routesManifest));
+      writeFileSync(join(dir, 'required-server-files.json'), '{not json');
+      assert.throws(() => verifyArtifactDir(dir), /malformed JSON/);
+      writeFileSync(join(dir, 'required-server-files.json'), JSON.stringify(a.requiredServerFiles));
+      assert.doesNotThrow(() => verifyArtifactDir(dir, 'release-edge'));
+      assert.throws(() => verifyArtifactDir(dir, 'local-compat'), /local-compat/);
+      assert.throws(() => verifyArtifactDir(dir, 'bogus'), /unknown expected profile/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });

@@ -20,10 +20,28 @@ import {
   readQaRuns,
   recordQaStage,
 } from './transport';
+import {
+  useWebOwner,
+  type OwnerCapture,
+} from '@/src/shared/api/web-owner';
 
 const savedRunKey = 'offscreen.qa-run-id';
 
+/** Exact current activation of the initiating owner (never a replacement). */
+function ownerIsCurrent(capture: OwnerCapture) {
+  return capture.fence.isCurrent(capture);
+}
+
 export function QaWorkspace() {
+  const owner = useWebOwner();
+  /** Event-time admission: null when the owner is inactive, so no work starts. */
+  const admit = (): OwnerCapture | null => {
+    try {
+      return owner.fence.capture();
+    } catch {
+      return null;
+    }
+  };
   const [cases, setCases] = useState<QaJourneyCase[]>([]);
   const [caseId, setCaseId] = useState('');
   const [variantId, setVariantId] = useState<string | null>(null);
@@ -41,15 +59,18 @@ export function QaWorkspace() {
     useState<QaDisposition>('useful-evidence');
   const [notes, setNotes] = useState('');
 
+  const effectCapture = owner.renderCapture;
   useEffect(() => {
+    const capture = effectCapture;
     let active = true;
+    const live = () => active && ownerIsCurrent(capture);
     void (async () => {
       try {
         const [catalogue, recent] = await Promise.all([
-          readQaCases(),
-          readQaRuns(),
+          readQaCases(capture),
+          readQaRuns(capture),
         ]);
-        if (!active) return;
+        if (!live()) return;
         setCases(catalogue);
         setRecentRuns(recent);
         const first = catalogue.find(
@@ -60,16 +81,22 @@ export function QaWorkspace() {
         const savedRun = window.localStorage.getItem(savedRunKey);
         if (savedRun) {
           try {
-            setRun(await readQaRun(savedRun));
+            const resumed = await readQaRun(capture, savedRun);
+            if (!live()) return;
+            setRun(resumed);
             setStatus('Resumed the last open or finalized QA run.');
             return;
           } catch {
-            window.localStorage.removeItem(savedRunKey);
+            // Only the initiating owner may clear, and only the pointer it read.
+            if (!live()) return;
+            if (window.localStorage.getItem(savedRunKey) === savedRun) {
+              window.localStorage.removeItem(savedRunKey);
+            }
           }
         }
         setStatus('Choose an available offline journey to begin.');
       } catch {
-        if (active) {
+        if (live()) {
           setStatus(
             'QA tools are unavailable. Launch this page through the local Chamber.',
           );
@@ -79,7 +106,7 @@ export function QaWorkspace() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [effectCapture]);
 
   const selected = cases.find((candidate) => candidate.id === caseId) ?? null;
   const selectedVariant = selected?.variants.find(
@@ -104,18 +131,21 @@ export function QaWorkspace() {
 
   async function start() {
     if (!selected || selected.availability.state !== 'available') return;
+    const capture = admit();
+    if (!capture) return;
     setPending(true);
     setStatus('Opening QA run…');
     try {
       const id = crypto.randomUUID();
       window.localStorage.setItem(savedRunKey, id);
-      const opened = await openQaRun(id, {
+      const opened = await openQaRun(capture, id, {
         caseId: selected.id,
         caseVersion: selected.version,
         variantId,
         driver: 'manual-chamber',
         setup: { scenario: selected.initialScenario },
       });
+      if (!ownerIsCurrent(capture)) return;
       setRun(opened);
       setRecentRuns((current) => [
         {
@@ -135,14 +165,18 @@ export function QaWorkspace() {
         'Run opened. Follow the current stage and record what happened.',
       );
     } catch (error) {
-      setStatus(`Could not open the run: ${message(error)}`);
+      if (ownerIsCurrent(capture)) {
+        setStatus(`Could not open the run: ${message(error)}`);
+      }
     } finally {
-      setPending(false);
+      if (ownerIsCurrent(capture)) setPending(false);
     }
   }
 
   async function record() {
     if (!run || !currentStage) return;
+    const capture = admit();
+    if (!capture) return;
     setPending(true);
     setStatus('Recording stage evidence…');
     try {
@@ -152,7 +186,7 @@ export function QaWorkspace() {
           reference: evidence[requirement.kind]?.trim() ?? '',
         }))
         .filter((reference) => reference.reference.length > 0);
-      const next = await recordQaStage(run.id, currentStage.id, {
+      const next = await recordQaStage(capture, run.id, currentStage.id, {
         expectedRevision: run.revision,
         status: outcome as 'passed' | 'failed' | 'blocked' | 'skipped',
         observation,
@@ -165,28 +199,34 @@ export function QaWorkspace() {
           }))
           .filter((rating) => rating.score >= 0 && rating.evidence.length > 0),
       });
+      if (!ownerIsCurrent(capture)) return;
       setRun(next);
       setObservation('');
       setEvidence({});
       setRatings({});
       setStatus('Stage recorded. Captured results cannot be overwritten.');
     } catch (error) {
-      setStatus(`Could not record the stage: ${message(error)}`);
+      if (ownerIsCurrent(capture)) {
+        setStatus(`Could not record the stage: ${message(error)}`);
+      }
     } finally {
-      setPending(false);
+      if (ownerIsCurrent(capture)) setPending(false);
     }
   }
 
   async function finish() {
     if (!run) return;
+    const capture = admit();
+    if (!capture) return;
     setPending(true);
     setStatus('Finalizing evidence…');
     try {
-      const finalized = await finalizeQaRun(run.id, {
+      const finalized = await finalizeQaRun(capture, run.id, {
         expectedRevision: run.revision,
         disposition,
         operatorNotes: notes,
       });
+      if (!ownerIsCurrent(capture)) return;
       setRun(finalized);
       setRecentRuns((current) =>
         current.map((candidate) =>
@@ -202,17 +242,22 @@ export function QaWorkspace() {
       );
       setStatus('Run finalized. Its captured facts are now immutable.');
     } catch (error) {
-      setStatus(`Could not finalize the run: ${message(error)}`);
+      if (ownerIsCurrent(capture)) {
+        setStatus(`Could not finalize the run: ${message(error)}`);
+      }
     } finally {
-      setPending(false);
+      if (ownerIsCurrent(capture)) setPending(false);
     }
   }
 
   async function downloadEvidence() {
     if (!run) return;
+    const capture = admit();
+    if (!capture) return;
     setPending(true);
     try {
-      const bundle = await readQaEvidence(run.id);
+      const bundle = await readQaEvidence(capture, run.id);
+      if (!ownerIsCurrent(capture)) return;
       const url = URL.createObjectURL(
         new Blob([JSON.stringify(bundle, null, 2)], {
           type: 'application/json',
@@ -225,9 +270,11 @@ export function QaWorkspace() {
       URL.revokeObjectURL(url);
       setStatus('Sanitized evidence bundle exported.');
     } catch (error) {
-      setStatus(`Could not export evidence: ${message(error)}`);
+      if (ownerIsCurrent(capture)) {
+        setStatus(`Could not export evidence: ${message(error)}`);
+      }
     } finally {
-      setPending(false);
+      if (ownerIsCurrent(capture)) setPending(false);
     }
   }
 
@@ -241,17 +288,22 @@ export function QaWorkspace() {
   }
 
   async function resume(runId: string) {
+    const capture = admit();
+    if (!capture) return;
     setPending(true);
     setStatus('Loading saved QA run…');
     try {
-      const saved = await readQaRun(runId);
+      const saved = await readQaRun(capture, runId);
+      if (!ownerIsCurrent(capture)) return;
       window.localStorage.setItem(savedRunKey, runId);
       setRun(saved);
       setStatus('Saved QA run loaded.');
     } catch (error) {
-      setStatus(`Could not load the run: ${message(error)}`);
+      if (ownerIsCurrent(capture)) {
+        setStatus(`Could not load the run: ${message(error)}`);
+      }
     } finally {
-      setPending(false);
+      if (ownerIsCurrent(capture)) setPending(false);
     }
   }
 

@@ -458,3 +458,70 @@ test('agent binding negatives: malformed fields, extra field, release injection 
   const release = helmTemplate({ profile: 'release', overlay: { section: 'all', bindings: { agentWorker: AGENT } } });
   assert.notEqual(release.status, 0);
 });
+
+function webDeployment(docs) {
+  return docs.find((d) => d.kind === 'Deployment' && d.metadata.name === 'game-web');
+}
+
+function webEnvMap(docs) {
+  return Object.fromEntries(webDeployment(docs).spec.template.spec.containers[0].env.map((e) => [e.name, e.value]));
+}
+
+test('web binding: release-edge profile and supplied non-dev namespace, no origin env', () => {
+  const docs = render('release', { section: 'edge' });
+  const env = webEnvMap(docs);
+  assert.deepEqual(env, { HOSTNAME: '0.0.0.0', OFFSCREEN_WEB_PROFILE: 'release-edge', OFFSCREEN_WEB_API_NAMESPACE: 'lab-edge' });
+  const custom = webEnvMap(render('release', { section: 'edge', release: { webApiNamespace: 'edge-two' } }));
+  assert.equal(custom.OFFSCREEN_WEB_API_NAMESPACE, 'edge-two');
+  const text = JSON.stringify(docs.filter((d) => d.metadata.name === 'game-web'));
+  assert.equal(text.includes('API_PROXY_ORIGIN'), false);
+  assert.equal(text.includes('API_INTERNAL_ORIGIN'), false);
+  assert.equal(text.includes('game-api.lab-edge'), false);
+  assert.equal(text.includes('lab-edge.svc'), false);
+  const probe = webDeployment(docs).spec.template.spec.containers[0].readinessProbe;
+  assert.deepEqual(probe, { httpGet: { path: '/healthz/ready', port: 'http' }, periodSeconds: 5, timeoutSeconds: 2, failureThreshold: 12 });
+});
+
+test('web binding: dev-slot profile and derived slot namespace, no origin env', () => {
+  for (const [slot, port] of [['dev-1', 3100], ['dev-12', 3300]]) {
+    const docs = render('development', { section: 'all', ...deriveDevWorkloadBindings(slot, port) });
+    const env = webEnvMap(docs);
+    assert.deepEqual(Object.keys(env).sort(), [
+      'OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR', 'OFFSCREEN_DEV_SLOT', 'OFFSCREEN_WEB_API_NAMESPACE', 'OFFSCREEN_WEB_PROFILE',
+    ]);
+    assert.equal(env.OFFSCREEN_WEB_PROFILE, 'dev-slot');
+    assert.equal(env.OFFSCREEN_DEV_SLOT, slot);
+    assert.equal(env.OFFSCREEN_WEB_API_NAMESPACE, `offscreen-dev-${slot.slice(4)}`);
+    const probe = webDeployment(docs).spec.template.spec.containers[0].readinessProbe;
+    assert.deepEqual(probe.httpGet, { path: '/healthz/ready', port: 'http' });
+    assert.equal(probe.tcpSocket, undefined);
+    assert.equal(probe.failureThreshold, 24);
+    assert.equal(probe.periodSeconds, 5);
+    assert.equal(probe.timeoutSeconds, 2);
+    // Other roles keep their TCP probes.
+    for (const d of docs.filter((x) => x.kind === 'Deployment' && ['game-api', 'game-authority'].includes(x.metadata.name))) {
+      assert.deepEqual(d.spec.template.spec.containers[0].readinessProbe.tcpSocket, { port: 'http' });
+    }
+  }
+});
+
+test('web binding negative: foreign or mismatched namespace cannot render a web Deployment', () => {
+  for (const namespace of ['offscreen-dev-2', 'lab-edge', 'offscreen-dev-01', 'Offscreen-Dev-1', '']) {
+    const overlay = deriveDevWorkloadBindings('dev-1', 3100);
+    overlay.bindings.namespace = namespace;
+    expectHelmFails('development', overlay, /bindings\.namespace|namespace/);
+  }
+  const bad = deriveDevWorkloadBindings('dev-1', 3100);
+  bad.bindings.slotId = 'dev-0';
+  expectHelmFails('development', bad, /slotId|pattern/);
+  for (const webApiNamespace of ['offscreen-dev-1', 'offscreen-dev-', 'Bad_NS', 'a.b', '', '-x', 'x'.repeat(64)]) {
+    expectHelmFails('release', { section: 'edge', release: { webApiNamespace } }, /webApiNamespace|pattern|not/);
+  }
+});
+
+test('web binding: optional agent-worker leaves web and the six roles byte-identical', () => {
+  const plain = render('development', { section: 'all', ...deriveDevWorkloadBindings('dev-1', 3100) });
+  const withAgent = render('development', devWithAgent(AGENT));
+  assert.deepEqual(withAgent.filter((d) => d.metadata.name !== 'agent-worker'), plain);
+  assert.deepEqual(webEnvMap(withAgent), webEnvMap(plain));
+});

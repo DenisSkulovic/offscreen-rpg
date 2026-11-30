@@ -6,8 +6,15 @@ import {
   resolveSafeControlDestination,
   signInHrefForControl,
 } from '@/src/features/admin/safe-control-destination';
-import { nestFetch } from '@/src/server/nest-reader';
+import { z } from 'zod';
+import { bootstrapNestIdentity } from '@/src/server/nest-reader';
+import { parseNestJson } from '@/src/server/parse-nest-json';
+import { NestProtocolError } from '@/src/server/nest-errors';
+import { AuthenticatedQueryProvider } from '@/src/features/session/authenticated-query-provider';
+import { OwnerPageBoundary } from '@/src/features/session/owner-page-boundary';
 import { adminSelfV1Schema } from '@offscreen/admin-interface/admin';
+
+const playerSelfSchema = z.object({ id: z.string() });
 
 /**
  * Deliberate Admin enter surface. Requires a player session; never grants
@@ -22,7 +29,10 @@ export default async function ControlEnterPage({
   const returnTo = resolveSafeControlDestination(nextRaw ?? '/control');
   const cookie = (await headers()).get('cookie') ?? '';
 
-  const me = await nestFetch({ cookie }, '/api/me');
+  const { response: me, ownerTag } = await bootstrapNestIdentity(
+    cookie,
+    'player',
+  );
   if (me.status === 401) {
     redirect(signInHrefForControl('/control/enter'));
   }
@@ -38,7 +48,14 @@ export default async function ControlEnterPage({
     );
   }
 
-  const adminMe = await nestFetch({ cookie }, '/api/admin/me');
+  // An unmarked or tagless success cannot create a player owner.
+  if (ownerTag === null) {
+    throw new NestProtocolError('Player bootstrap lacked an owner tag');
+  }
+  const player = await parseNestJson(me, playerSelfSchema);
+
+  // Separate observational staff bootstrap; a staff failure is never permission.
+  const { response: adminMe } = await bootstrapNestIdentity(cookie, 'staff');
   if (adminMe.ok) {
     const self = adminSelfV1Schema.safeParse(await adminMe.json());
     if (self.success) {
@@ -54,7 +71,11 @@ export default async function ControlEnterPage({
         You are signed in as a player identity. Starting Admin requires an
         enrolled staff principal and a recent sign-in.
       </p>
-      <EnterAdminSessionButton returnTo={returnTo} />
+      <AuthenticatedQueryProvider viewerId={player.id} ownerTag={ownerTag}>
+        <OwnerPageBoundary purpose="player" tag={ownerTag}>
+          <EnterAdminSessionButton returnTo={returnTo} />
+        </OwnerPageBoundary>
+      </AuthenticatedQueryProvider>
       <p>
         <Link href="/stories">Back to stories</Link>
         {' · '}

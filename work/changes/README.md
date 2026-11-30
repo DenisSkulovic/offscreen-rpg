@@ -10,7 +10,7 @@
 
 **Developer Environment Reliability E1:** archived. [Implementation record](../designs/archive/developer-environment-reliability/implementation-record/README.md); 01–04 Done at source scope, owner accepted the bounded source foundation at `6944cc4500f3f867f4286f5d35b0cc4b1f3d5422` on 2026-11-30 ([receipt](../designs/archive/developer-environment-reliability/implementation-record/ACCEPTANCE-RECEIPT.md)). Native qualification deferred to [TASK-WR-NATIVE](../tasks/open/2026-11-29--wr-e1-native-qualification-matrix/TASK.md), not passed; physical context isolation (DER-E1-05) stays deferred planner-held. No commission, live mutation or queue change.
 
-**Next.js Foundation E1:** [NEXT-E1 construction and qualification batch](open/nextjs-foundation/README.md); owner-ratified, independently DEFENDED at `20e2d731ad6f34e885cb6983af3d047a672db576`; Proposed, independent readiness pending; see named planner gates. No commission, live mutation or queue change.
+**Next.js Foundation E1:** archived at bounded source scope, 2026-11-30, `ab4cff1c6093994d655ea2a7e82ad5fa9c7d5ad7`. 28 Changes joined; [retired register](../designs/archive/nextjs-foundation/implementation-record/README.md), [permanent deferred proof and open C2](../../docs/technical/platform/verification-programmes.md#nextjs-foundation-e1-deferred-native-qualification). Native NOT complete; no active batch or live permission.
 
 **Agent Engineering Harness E1:** [AEH-E1-01](archive/2026-11/agent-engineering-harness/2026-11-29--aeh-e1-01-policy-cutover/CHANGE.md) accepted and archived; individual and joint qualification PASS.
 

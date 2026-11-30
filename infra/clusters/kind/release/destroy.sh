@@ -15,6 +15,10 @@ if [[ "$1" != "kind-offscreen-release" ]]; then
 fi
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
+source "$LAB_ROOT/../../../environments/release/edge-route-lock.sh"
+
+# Shared release edge route lock before the first observation; held on FD 9 until exit.
+acquire_release_edge_lock || exit 1
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT

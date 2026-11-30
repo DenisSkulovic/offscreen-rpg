@@ -1,54 +1,104 @@
-import { http, HttpResponse } from 'msw';
-import { setupServer } from 'msw/node';
 import {
-  afterAll,
+  vi,
   afterEach,
-  beforeAll,
   beforeEach,
   describe,
   expect,
   it,
 } from 'vitest';
+import type { ReactNode } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { createBrowserQueryClient } from '@/src/shared/api/query-client';
+import { OwnerFenceContext, useWebOwner } from '@/src/shared/api/web-owner';
+import {
+  makeBoundOwner,
+  makeFetchStub,
+  markedResponse,
+} from '@/src/test/web-owner-fixture';
 import { fixtureIds } from '@/src/test/story-fixtures';
 import { StoryHistoryView } from './history';
 
 const viewerId = 'viewer-history';
 const storyA = fixtureIds.storyId;
 const storyB = '99999999-9999-4999-8999-999999999999';
-const server = setupServer();
+type Reply = { status?: number; body: unknown };
+type Handler = { pattern: RegExp; reply: (url: URL) => Reply };
+let handlers: Handler[] = [];
 
-beforeAll(() => {
-  server.listen({ onUnhandledRequest: 'error' });
-});
+/** Local shim over the guarded transport: routes by v1 path, always checks the owner header. */
+const server = {
+  use(...added: Handler[]) {
+    handlers = [...added, ...handlers];
+  },
+};
+function get(path: string | RegExp, reply: (url: URL) => Reply): Handler {
+  const pattern =
+    typeof path === 'string'
+      ? new RegExp(`^/api/web/v1${path.replace(/^\/api/, '')}$`)
+      : new RegExp(path.source.replace('\\/api\\/', '\\/api\\/web\\/v1\\/'));
+  return { pattern, reply };
+}
+
+const HttpResponse = {
+  json: (body: unknown, init: { status?: number } = {}): Reply => ({
+    body,
+    ...(init.status === undefined ? {} : { status: init.status }),
+  }),
+};
+
+function installFetch(tag: string) {
+  const f = makeFetchStub((call) => {
+    expect(call.ownerHeader).toBe(tag);
+    expect(call.method).toBe('GET');
+    const url = new URL(call.url, 'http://localhost');
+    const handler = handlers.find((h) => h.pattern.test(url.pathname));
+    if (!handler) throw new Error(`unhandled guarded request ${url.pathname}`);
+    return markedResponse(tag, handler.reply(url));
+  });
+  vi.stubGlobal('fetch', f.stub);
+}
 
 beforeEach(() => {
+  handlers = [];
   server.use(
-    http.get(/\/api\/stories\/[^/]+\/scenes\/\d+$/, () =>
-      HttpResponse.json({ code: 'not_found' }, { status: 404 }),
-    ),
+    get(/\/api\/stories\/[^/]+\/scenes\/\d+$/, () => ({
+      status: 404,
+      body: { code: 'not_found' },
+    })),
   );
 });
 
 afterEach(() => {
-  server.resetHandlers();
+  vi.unstubAllGlobals();
+  handlers = [];
 });
 
-afterAll(() => {
-  server.close();
-});
+/** Mirrors the keyed shell: private children mount only while the owner is active. */
+function ActiveOnly({ children }: { children: ReactNode }) {
+  const owner = useWebOwner();
+  return owner.state === 'active' ? (
+    <>{children}</>
+  ) : (
+    <p data-testid="owner-neutral">{owner.state}</p>
+  );
+}
 
 function renderHistory(storyId: string) {
-  const queryClient = createBrowserQueryClient();
+  const owner = makeBoundOwner();
+  installFetch(owner.capture.ref.tag);
+  const queryClient = owner.queryClient;
   return {
     queryClient,
+    owner,
     ...render(
-      <QueryClientProvider client={queryClient}>
-        <StoryHistoryView viewerId={viewerId} storyId={storyId} />
-      </QueryClientProvider>,
+      <OwnerFenceContext.Provider value={owner.fence}>
+        <QueryClientProvider client={queryClient}>
+          <ActiveOnly>
+            <StoryHistoryView viewerId={viewerId} storyId={storyId} />
+          </ActiveOnly>
+        </QueryClientProvider>
+      </OwnerFenceContext.Provider>,
     ),
   };
 }
@@ -66,9 +116,9 @@ describe('StoryHistoryView useInfiniteQuery', () => {
     const user = userEvent.setup();
     let calls = 0;
     server.use(
-      http.get(`/api/stories/${storyA}/history`, ({ request }) => {
+      get(`/api/stories/${storyA}/history`, (url) => {
         calls += 1;
-        const before = new URL(request.url).searchParams.get('before');
+        const before = url.searchParams.get('before');
         if (before === null) {
           return HttpResponse.json({
             items: [
@@ -135,7 +185,7 @@ describe('StoryHistoryView useInfiniteQuery', () => {
   it('does not show story A chronology after switching to story B (negative)', async () => {
     const user = userEvent.setup();
     server.use(
-      http.get(`/api/stories/${storyA}/history`, () =>
+      get(`/api/stories/${storyA}/history`, () =>
         HttpResponse.json({
           items: [
             {
@@ -151,7 +201,7 @@ describe('StoryHistoryView useInfiniteQuery', () => {
           nextBefore: null,
         }),
       ),
-      http.get(`/api/stories/${storyB}/history`, () =>
+      get(`/api/stories/${storyB}/history`, () =>
         HttpResponse.json({
           items: [
             {
@@ -197,9 +247,9 @@ describe('StoryHistoryView useInfiniteQuery', () => {
     const user = userEvent.setup();
     let calls = 0;
     server.use(
-      http.get(`/api/stories/${storyA}/history`, ({ request }) => {
+      get(`/api/stories/${storyA}/history`, (url) => {
         calls += 1;
-        const before = new URL(request.url).searchParams.get('before');
+        const before = url.searchParams.get('before');
         if (before === null) {
           return HttpResponse.json({
             items: [
@@ -279,7 +329,7 @@ describe('StoryHistoryView useInfiniteQuery', () => {
   it('shows an empty history without inventing a passage', async () => {
     const user = userEvent.setup();
     server.use(
-      http.get(`/api/stories/${storyA}/history`, () =>
+      get(`/api/stories/${storyA}/history`, () =>
         HttpResponse.json({ items: [], nextBefore: null }),
       ),
     );
@@ -295,7 +345,7 @@ describe('StoryHistoryView useInfiniteQuery', () => {
   it('does not keep a private passage after a 401 (negative)', async () => {
     const user = userEvent.setup();
     server.use(
-      http.get(`/api/stories/${storyA}/history`, () =>
+      get(`/api/stories/${storyA}/history`, () =>
         HttpResponse.json({
           items: [
             {
@@ -320,16 +370,19 @@ describe('StoryHistoryView useInfiniteQuery', () => {
     first.unmount();
 
     server.use(
-      http.get(`/api/stories/${storyB}/history`, () =>
+      get(`/api/stories/${storyB}/history`, () =>
         HttpResponse.json({ message: 'expired' }, { status: 401 }),
       ),
     );
-    renderHistory(storyB);
+    const second = renderHistory(storyB);
     expect(screen.queryByText('Secret sentence.')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Read saved passages' }));
+    // A marked 401 ends the owner; the keyed shell (mirrored by ActiveOnly)
+    // replaces the private subtree instead of rendering a per-view alert.
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent(/could not be loaded/i);
+      expect(screen.getByTestId('owner-neutral')).toHaveTextContent('retired');
     });
+    expect(second.owner.fence.getState()).toBe('retired');
     expect(screen.queryByText('Secret sentence.')).not.toBeInTheDocument();
     expect(screen.queryByText('Private passage')).not.toBeInTheDocument();
   });

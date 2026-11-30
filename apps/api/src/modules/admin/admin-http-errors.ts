@@ -30,3 +30,13 @@ export function mapAdminError(error: unknown): HttpException {
     HttpStatus.SERVICE_UNAVAILABLE,
   );
 }
+
+/**
+ * Guarded web v1 mapping: a typed HttpException (for example the 409 owner
+ * mismatch or a sanitized 503) passes through unchanged; everything else uses
+ * the legacy map. Legacy callers keep `mapAdminError` untouched.
+ */
+export function mapAdminHttpError(error: unknown): HttpException {
+  if (error instanceof HttpException) return error;
+  return mapAdminError(error);
+}

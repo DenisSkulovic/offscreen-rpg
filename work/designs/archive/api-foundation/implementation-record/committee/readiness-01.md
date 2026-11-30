@@ -439,7 +439,7 @@ Simplified construction and convergence view. The group README remains the autho
 | Next.js Foundation     | Shared-file coordination and preserved legacy contracts                                  |
 | Technical Knowledge E4 | Protected canonical document and claim conservation                                      |
 
-The concluding main contains the newly persisted [Next.js readiness pass 02](https://github.com/DenisSkulovic/offscreen-rpg/blob/59c1e2cb88f7e85c714250a37c3ea8239c496c78/work/changes/open/nextjs-foundation/committee/readiness-02.md?utm_source=chatgpt.com), establishing all twenty Next.js Changes as READY.
+The concluding main contains the newly persisted [Next.js readiness pass 02](https://github.com/DenisSkulovic/offscreen-rpg/blob/59c1e2cb88f7e85c714250a37c3ea8239c496c78/work/designs/archive/nextjs-foundation/implementation-record/committee/readiness-02.md?utm_source=chatgpt.com), establishing all twenty Next.js Changes as READY.
 
 That does not force a new serialization dependency across the two Designs. Coordinate the actual manifest, lockfile, chart, CLI and status owners. Preserve Next's selected versioned legacy API contract.
 

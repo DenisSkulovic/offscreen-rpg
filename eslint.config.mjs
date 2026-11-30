@@ -102,6 +102,127 @@ const webClientServerPatterns = [
   ]),
 ];
 
+
+const V1_PREFIX = '/api/web/v1';
+const PUBLIC_API_PREFIXES = ['/api/auth'];
+
+function staticPrefix(node) {
+  if (!node) return null;
+  if (node.type === 'Literal' && typeof node.value === 'string') {
+    return node.value;
+  }
+  if (node.type === 'TemplateLiteral') return node.quasis[0].value.cooked ?? '';
+  if (node.type === 'BinaryExpression' && node.operator === '+') {
+    return staticPrefix(node.left);
+  }
+  return null;
+}
+
+function isAllowedApiPath(value) {
+  const at = (prefix) =>
+    value === prefix || /^[/?#]/.test(value.slice(prefix.length))
+      ? value.startsWith(prefix)
+      : false;
+  return at(V1_PREFIX) || PUBLIC_API_PREFIXES.some(at);
+}
+
+function isProtectedUnversioned(value) {
+  return (
+    value === '/api' || value.startsWith('/api/') || value.startsWith('/api?')
+  ) && !isAllowedApiPath(value);
+}
+
+const SERVER_ONLY_SPECIFIERS = [
+  /^server-only$/,
+  /^@\/src\/server(\/|$)/,
+  /(^|\/)src\/server(\/|$)/,
+  /^(\.\.?\/)+(.*\/)?server(\/|$)/,
+  /^@offscreen\/(db|identity-persistence|story-persistence|outbox|admin|lab-support|application|storyteller|workflows|worker|game-authority-protocol|object-storage|story-engine)(\/|$)/,
+  /^node:/,
+];
+
+/** Local AST guards: protected unversioned browser transport and client reachability. */
+export const offscreenWebPlugin = {
+  rules: {
+    'no-unversioned-api': {
+      meta: {
+        type: 'problem',
+        schema: [],
+        messages: {
+          unversioned:
+            'Protected browser transport must use webFetch with a canonical /api/web/v1 suffix; "{{path}}" is an unversioned protected path (only /api/web/v1 and /api/auth are allowed).',
+        },
+      },
+      create(context) {
+        function check(node, arg) {
+          const value = staticPrefix(arg);
+          if (value !== null && isProtectedUnversioned(value)) {
+            context.report({
+              node,
+              messageId: 'unversioned',
+              data: { path: value },
+            });
+          }
+        }
+        return {
+          CallExpression(node) {
+            const callee = node.callee;
+            const name =
+              callee.type === 'Identifier'
+                ? callee.name
+                : callee.type === 'MemberExpression' &&
+                    callee.property.type === 'Identifier' &&
+                    ['globalThis', 'window', 'self'].includes(
+                      callee.object.name,
+                    )
+                  ? callee.property.name
+                  : null;
+            if (name === 'fetch') check(node, node.arguments[0]);
+          },
+          NewExpression(node) {
+            if (
+              node.callee.type === 'Identifier' &&
+              (node.callee.name === 'EventSource' ||
+                node.callee.name === 'Request')
+            ) {
+              check(node, node.arguments[0]);
+            }
+          },
+        };
+      },
+    },
+    'no-client-server-reach': {
+      meta: {
+        type: 'problem',
+        schema: [],
+        messages: {
+          server:
+            "'use client' module must not import server-only/backend module \"{{source}}\". Pure @offscreen/game leaves and interface entrypoints stay allowed.",
+        },
+      },
+      create(context) {
+        let isClient = false;
+        return {
+          Program(node) {
+            isClient = node.body.some(
+              (st) =>
+                st.type === 'ExpressionStatement' &&
+                st.directive === 'use client',
+            );
+          },
+          ImportDeclaration(node) {
+            if (!isClient) return;
+            const source = String(node.source.value);
+            if (SERVER_ONLY_SPECIFIERS.some((re) => re.test(source))) {
+              context.report({ node, messageId: 'server', data: { source } });
+            }
+          },
+        };
+      },
+    },
+  },
+};
+
 export default ts.config(
   {
     ignores: [
@@ -295,6 +416,20 @@ export default ts.config(
           ],
         },
       ],
+    },
+  },
+  {
+    files: ['apps/web/**/*.{ts,tsx}'],
+    ignores: [
+      '**/*.test.{ts,tsx}',
+      '**/*.stories.{ts,tsx}',
+      'apps/web/src/test/**',
+      'apps/web/src/server/**',
+    ],
+    plugins: { 'offscreen-web': offscreenWebPlugin },
+    rules: {
+      'offscreen-web/no-unversioned-api': 'error',
+      'offscreen-web/no-client-server-reach': 'error',
     },
   },
   {

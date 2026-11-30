@@ -1,5 +1,8 @@
-import { http, HttpResponse, delay } from 'msw';
-import { setupServer } from 'msw/node';
+import type { ReactNode } from 'react';
+import { OwnerFenceContext, useWebOwner } from '@/src/shared/api/web-owner';
+import { WEB_V1_OWNER_HEADER } from '@/src/shared/api/web-transport';
+import { makeBoundOwner, markedResponse, playerRef } from '@/src/test/web-owner-fixture';
+import { delay } from 'msw';
 import {
   afterAll,
   afterEach,
@@ -43,7 +46,8 @@ const minimalCampaignCharacter = {
   facts: [],
   quantities: [],
 } as NonNullable<CampaignView['character']>;
-import { renderWithStoryQuery } from '@/src/test/query-harness';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryKeys } from '@/src/shared/api/query-keys';
 
 vi.mock('@/src/features/session/session-refresh', () => ({
   SessionRefresh: () => null,
@@ -60,7 +64,134 @@ vi.mock('./ui/campaign-play', () => ({
 
 import { PlayScene } from './view';
 
-const server = setupServer();
+/* ---- guarded-v1 test shim: explicit owner, one file-local fetch stub (NEXT-E1-11 T04) ---- */
+type ShimReply = { status: number; body: unknown };
+class HttpResponse {
+  status: number;
+  constructor(
+    public body: unknown,
+    init: { status?: number } = {},
+  ) {
+    this.status = init.status ?? 200;
+  }
+  static json(body: unknown, init: { status?: number } = {}): ShimReply {
+    return { status: init.status ?? 200, body };
+  }
+  /** Lost response: the stub rejects like a network failure. */
+  static error(): ShimReply {
+    return { status: -1, body: null };
+  }
+}
+type ShimCtx = {
+  params: Record<string, string>;
+  request: { url: string; json: () => Promise<unknown> };
+};
+type ShimResolver = (ctx: ShimCtx) => ShimReply | Promise<ShimReply>;
+type ShimHandler = { method: string; re: RegExp; keys: string[]; resolve: ShimResolver };
+let shimHandlers: ShimHandler[] = [];
+const sent: Array<{ method: string; path: string; owner: string | null; body: unknown }> = [];
+let serverTag: string | null = null;
+function shimRoute(method: string) {
+  return (path: string | RegExp, resolve: ShimResolver): ShimHandler => {
+    if (path instanceof RegExp) {
+      return {
+        method,
+        re: new RegExp(path.source.replace('\\/api\\/', '\\/api\\/web\\/v1\\/')),
+        keys: [],
+        resolve,
+      };
+    }
+    const keys: string[] = [];
+    const src = path
+      .replace(/^\/api\//, '/api/web/v1/')
+      .replace(/\*/g, '.*')
+      .replace(/:([A-Za-z]+)/g, (_m, k: string) => {
+        keys.push(k);
+        return '([^/]+)';
+      });
+    return { method, re: new RegExp(`^${src}$`), keys, resolve };
+  };
+}
+const http = { get: shimRoute('GET'), put: shimRoute('PUT'), post: shimRoute('POST') };
+const server = {
+  listen(_options?: unknown) {},
+  close() {
+    vi.unstubAllGlobals();
+  },
+  resetHandlers() {
+    shimHandlers = [];
+    sent.length = 0;
+    serverTag = null;
+  },
+  use(...added: ShimHandler[]) {
+    shimHandlers = [...added, ...shimHandlers];
+  },
+};
+let ownerNow = makeBoundOwner(playerRef('a'));
+/** Fresh bound owner (fence + associated QueryClient); the stub verifies the outgoing tag. */
+function newOwner(seed = 'a') {
+  ownerNow = makeBoundOwner(playerRef(seed));
+  installShimFetch();
+  return ownerNow;
+}
+/** Mirrors the keyed shell: private children mount only while the owner is active. */
+function ActiveOnly({ children }: { children: ReactNode }) {
+  const owner = useWebOwner();
+  return owner.state === 'active' ? <>{children}</> : <p data-testid="owner-neutral">{owner.state}</p>;
+}
+function OwnerShell({ children }: { children: ReactNode }) {
+  return (
+    <OwnerFenceContext.Provider value={ownerNow.fence}>
+      <ActiveOnly>{children}</ActiveOnly>
+    </OwnerFenceContext.Provider>
+  );
+}
+function installShimFetch() {
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input), 'http://localhost');
+    const method = init?.method ?? 'GET';
+    const owner = new Headers(init?.headers).get(WEB_V1_OWNER_HEADER);
+    const text = typeof init?.body === 'string' ? init.body : null;
+    sent.push({
+      method,
+      path: url.pathname,
+      owner,
+      body: text === null ? null : JSON.parse(text),
+    });
+    const tag = serverTag ?? ownerNow.capture.ref.tag;
+    // A stale tag at the server never reaches a handler: no effect, owner-changed refusal.
+    if (owner !== tag) {
+      return markedResponse(tag, { status: 409, body: { code: 'web_owner_changed' } });
+    }
+    const handler = shimHandlers.find((h) => h.method === method && h.re.test(url.pathname));
+    if (!handler) throw new Error(`unhandled guarded request ${method} ${url.pathname}`);
+    const match = handler.re.exec(url.pathname)!;
+    const params = Object.fromEntries(handler.keys.map((k, i) => [k, match[i + 1]!]));
+    const reply = await handler.resolve({
+      params,
+      request: { url: url.href, json: async () => (text ? JSON.parse(text) : null) },
+    });
+    if (reply.status === -1) throw new TypeError('network error');
+    return markedResponse(tag, { status: reply.status, body: reply.body });
+  });
+}
+
+function renderWithStoryQuery(
+  ui: (args: { viewerId: string; storyId: string }) => ReactNode,
+  story: StorySnapshot,
+  viewerId = 'viewer-test',
+) {
+  const { queryClient } = newOwner();
+  queryClient.setQueryData(queryKeys.storySnapshot(viewerId, story.id), story);
+  return {
+    queryClient,
+    element: (
+      <OwnerShell>
+        <QueryClientProvider client={queryClient}>{ui({ viewerId, storyId: story.id })}</QueryClientProvider>
+      </OwnerShell>
+    ),
+  };
+}
 
 beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' });
@@ -463,17 +594,22 @@ describe('PlayScene', () => {
     );
 
     const first = renderPlay(initial);
+    const firstFence = ownerNow.fence;
     await user.click(
       screen.getByRole('button', { name: 'Walk the gate road' }),
     );
+    // A lost response suspends the owner: no feedback from the stale callback, pointer kept.
     await waitFor(() => {
-      expect(
-        screen.getByRole('button', { name: 'Retry the same choice' }),
-      ).toBeInTheDocument();
+      expect(screen.getByTestId('owner-neutral')).toBeInTheDocument();
     });
+    expect(firstFence.getState()).toBe('suspended');
     expect(puts).toBe(1);
     const frozenId = operationIds[0];
     expect(frozenId).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Retry the same choice' }),
+    ).toBeNull();
+    expect(sessionStorage.length).toBe(1);
 
     first.unmount();
     const putsAfterUnmount = puts;
@@ -652,13 +788,23 @@ describe('PlayScene', () => {
       ),
     );
 
-    const { element } = renderWithStoryQuery(
-      ({ viewerId, storyId }) => (
-        <LivePlayScene viewerId={viewerId} storyId={storyId} />
-      ),
+    // resetModules reloaded the owner module: build the bound owner from the same fresh graph.
+    const freshOwner = await import('@/src/shared/api/web-owner');
+    const freshFixture = await import('@/src/test/web-owner-fixture');
+    const freshKeys = await import('@/src/shared/api/query-keys');
+    const bound = freshFixture.makeBoundOwner(freshFixture.playerRef('a'));
+    bound.queryClient.setQueryData(
+      freshKeys.queryKeys.storySnapshot('viewer-test', initial.id),
       initial,
     );
-    render(element);
+    installShimFetch();
+    render(
+      <freshOwner.OwnerFenceContext.Provider value={bound.fence}>
+        <QueryClientProvider client={bound.queryClient}>
+          <LivePlayScene viewerId="viewer-test" storyId={initial.id} />
+        </QueryClientProvider>
+      </freshOwner.OwnerFenceContext.Provider>,
+    );
 
     expect(screen.queryByText(/Character abilities/i)).toBeNull();
     expect(
@@ -704,7 +850,7 @@ describe('PlayScene', () => {
     server.use(
       http.get(`/api/stories/${fixtureIds.storyId}`, () => {
         gets += 1;
-        return HttpResponse.json({ error: 'Unavailable' }, { status: 503 });
+        return HttpResponse.json({ error: 'Unavailable' }, { status: 500 });
       }),
       http.put(
         `/api/stories/${fixtureIds.storyId}/resolutions/:operationId`,

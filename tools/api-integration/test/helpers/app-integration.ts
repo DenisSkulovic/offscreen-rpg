@@ -38,6 +38,13 @@ type SessionLogin = {
 export type AppIntegration = {
   database: Database;
   origin: string;
+  /** Direct loopback API origin (fixed 3001); the browser origin stays `origin`. */
+  apiOrigin?: string;
+  /**
+   * NEXT-E1 only (`webE1: true`): process stdout/stderr text captured in memory
+   * while the host is up, never persisted. Callers must scan, not print, it.
+   */
+  capturedOutput?: () => string;
   auth: {
     $context: Promise<{
       internalAdapter: {
@@ -62,9 +69,9 @@ export type AppIntegration = {
   workerErrors: ReadonlyArray<{ name: string; message: string }>;
 };
 
-/** Nest listen port; must match apps/web next.config build-time API_PROXY_ORIGIN default. */
+/** Nest listen port; must match the fixed local-compat loopback origin (127.0.0.1:3001). */
 const INTEGRATION_API_PORT = 3001;
-/** Next --port; must match a web build whose rewrites still target INTEGRATION_API_PORT. */
+/** Next --port; web must be a local-compat build whose rewrites target INTEGRATION_API_PORT. */
 const INTEGRATION_WEB_PORT = 3100;
 
 async function release(steps: ReadonlyArray<() => void | Promise<void>>) {
@@ -93,6 +100,8 @@ export async function withAppIntegration(
     storytellerRuntime?: StorytellerRuntimeOptions;
     /** STORY03 T06: relay plus control and executor Temporal workers. */
     storytellerDistributedLive?: boolean;
+    /** NEXT-E1 Q1: capture in-memory API output; no other behaviour change. */
+    webE1?: true;
   } = {},
 ) {
   const config = readDatabaseConfig({ DATABASE_URL: databaseURL });
@@ -114,10 +123,11 @@ export async function withAppIntegration(
       return { ...result, options: result.options ?? {} };
     },
   };
+  const webOwnerHmacSecret = 'integration-only-not-a-runtime-secret-1234';
   const auth = betterAuth({
     ...authOptions(database, {
       origin,
-      secret: 'integration-only-not-a-runtime-secret-1234',
+      secret: webOwnerHmacSecret,
       githubClientId: 'test-client',
       githubClientSecret: 'test-secret',
     }),
@@ -125,6 +135,7 @@ export async function withAppIntegration(
   });
   const app = await createLabApp(database, auth, origin, {
     databaseConfig: config,
+    webOwnerHmacSecret,
     ...(options.chamberStorytellerControl
       ? { chamberStorytellerControl: options.chamberStorytellerControl }
       : {}),
@@ -137,6 +148,33 @@ export async function withAppIntegration(
     helpers.createUser({ name: 'Integration Reader' }),
   );
   const otherUser = await helpers.saveUser(helpers.createUser());
+  const captured: string[] = [];
+  let restoreCapture: (() => void) | undefined;
+  if (options.webE1) {
+    const stdoutWrite = process.stdout.write;
+    const stderrWrite = process.stderr.write;
+    const tap = (original: typeof process.stdout.write) =>
+      function (this: unknown, chunk: unknown, ...rest: unknown[]) {
+        captured.push(
+          typeof chunk === 'string'
+            ? chunk
+            : Buffer.isBuffer(chunk) || chunk instanceof Uint8Array
+              ? Buffer.from(chunk).toString('utf8')
+              : '',
+        );
+        return (original as (...args: unknown[]) => boolean).call(
+          this,
+          chunk,
+          ...rest,
+        );
+      } as typeof process.stdout.write;
+    process.stdout.write = tap(stdoutWrite);
+    process.stderr.write = tap(stderrWrite);
+    restoreCapture = () => {
+      process.stdout.write = stdoutWrite;
+      process.stderr.write = stderrWrite;
+    };
+  }
   let web: ReturnType<typeof spawn> | undefined;
   let exited: Promise<unknown> | undefined;
   let runtime: Awaited<ReturnType<typeof startRuntime>> | undefined;
@@ -177,8 +215,8 @@ export async function withAppIntegration(
     );
   };
   try {
-    // Client /api requests use Next rewrites baked at web build time (default 127.0.0.1:3001);
-    // runtime API_INTERNAL_ORIGIN only affects SSR — do not use ephemeral apiPort without rebuilding web.
+    // The local-compat web artifact binds /api to fixed 127.0.0.1:3001; the runtime profile must
+    // equal the artifact marker. Do not use an ephemeral apiPort.
     await app.listen(apiPort, '127.0.0.1');
     web = spawn(
       process.execPath,
@@ -194,7 +232,7 @@ export async function withAppIntegration(
         cwd: fileURLToPath(new URL('../../../../../apps/web', import.meta.url)),
         env: {
           ...process.env,
-          API_INTERNAL_ORIGIN: 'http://127.0.0.1:3001',
+          OFFSCREEN_WEB_PROFILE: 'local-compat',
         },
         stdio: 'ignore',
         windowsHide: true,
@@ -227,6 +265,8 @@ export async function withAppIntegration(
     await run({
       database,
       origin,
+      apiOrigin: `http://127.0.0.1:${apiPort}`,
+      capturedOutput: () => captured.join(''),
       auth,
       helpers,
       user,
@@ -241,6 +281,9 @@ export async function withAppIntegration(
     });
   } finally {
     await release([
+      () => {
+        restoreCapture?.();
+      },
       async () => {
         await stopWorker();
       },

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { flattenUniqueById } from '@/src/shared/api/list-page';
+import { useWebOwner } from '@/src/shared/api/web-owner';
 import { queryKeys } from '@/src/shared/api/query-keys';
 import { storyHistoricalSceneOptions } from '@/src/shared/api/story-historical-query';
 import { storyHistoryInfiniteOptions } from '@/src/shared/api/story-history-query';
@@ -35,6 +36,8 @@ export function StoryHistoryView({
   storyId: string;
 }) {
   const queryClient = useQueryClient();
+  const owner = useWebOwner();
+  const capture = owner.renderCapture;
   const [opened, setOpened] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [droppedSelection, setDroppedSelection] = useState(false);
@@ -47,7 +50,7 @@ export function StoryHistoryView({
     isFetching,
     isLoading,
   } = useInfiniteQuery({
-    ...storyHistoryInfiniteOptions(viewerId, storyId),
+    ...storyHistoryInfiniteOptions(capture, viewerId, storyId),
     enabled: opened,
   });
   const items = flattenUniqueById(data?.pages);
@@ -67,6 +70,7 @@ export function StoryHistoryView({
   );
   const historicalQuery = useQuery({
     ...storyHistoricalSceneOptions(
+      capture,
       viewerId,
       storyId,
       selected?.sequence ?? 1,

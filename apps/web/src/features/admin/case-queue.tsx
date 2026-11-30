@@ -4,6 +4,11 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AdminSelfV1, CaseSummaryV1 } from '@offscreen/admin-interface/admin';
 import { createAdminCase, listAdminCases } from '@/src/lib/admin-transport';
+import {
+  assertClientCapture,
+  useWebOwner,
+  type OwnerCapture,
+} from '@/src/shared/api/web-owner';
 import { adminQueryKeys } from './admin-query-keys';
 import {
   SITUATION_NOT_AUTHORIZED_COPY,
@@ -41,27 +46,40 @@ type Selection = Readonly<{
 export function AdminCaseQueue({ self }: { self: AdminSelfV1 }) {
   const canSupport = self.workspaceFamilies.includes('support');
   const queryClient = useQueryClient();
+  const owner = useWebOwner();
+  const capture = owner.renderCapture;
   const [title, setTitle] = useState('');
   const [playerRef, setPlayerRef] = useState('');
   const [selection, setSelection] = useState<Selection | null>(null);
 
   const cases = useQuery({
     queryKey: adminQueryKeys.cases(self.staffPrincipalId, self.accessEpoch),
-    queryFn: ({ signal }) => listAdminCases(signal),
+    queryFn: async ({ signal }) => {
+      assertClientCapture(queryClient, capture);
+      const result = await listAdminCases(capture, signal);
+      assertClientCapture(queryClient, capture);
+      return result;
+    },
     enabled: canSupport,
   });
 
   const create = useMutation({
-    mutationFn: () =>
-      createAdminCase({
+    // The capture is taken in the submit handler and travels as the variable.
+    mutationFn: async (mutationCapture: OwnerCapture) => {
+      assertClientCapture(queryClient, mutationCapture);
+      const created = await createAdminCase(mutationCapture, {
         idempotencyKey: crypto.randomUUID(),
         category: 'account',
         title: title.trim(),
         ...(playerRef.trim()
           ? { link: { kind: 'player' as const, id: playerRef.trim() } }
           : {}),
-      }),
-    onSuccess: async () => {
+      });
+      assertClientCapture(queryClient, mutationCapture);
+      return created;
+    },
+    onSuccess: async (_created, mutationCapture) => {
+      assertClientCapture(queryClient, mutationCapture);
       setTitle('');
       setPlayerRef('');
       await queryClient.invalidateQueries({
@@ -85,7 +103,14 @@ export function AdminCaseQueue({ self }: { self: AdminSelfV1 }) {
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (!title.trim()) return;
-    create.mutate();
+    // Capture at the event; an inactive owner never starts the write.
+    let mutationCapture: OwnerCapture;
+    try {
+      mutationCapture = owner.fence.capture();
+    } catch {
+      return;
+    }
+    create.mutate(mutationCapture);
   }
 
   // The panel exists only while the selection matches this principal+epoch AND

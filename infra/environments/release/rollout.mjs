@@ -190,6 +190,108 @@ export function buildFilteredApplyManifest(input) {
   return output;
 }
 
+const EDGE_NAMESPACE_NAME = 'lab-edge';
+const EDGE_FAMILY_OBJECTS = Object.freeze({
+  api: Object.freeze({ service: 'game-api', deployment: 'game-api' }),
+  web: Object.freeze({ service: 'game-web', deployment: 'game-web' }),
+});
+
+/**
+ * NEXT-E1-19 G1 | exact partition of the prepared edge apply documents (the output of
+ * buildFilteredApplyManifest for the edge section) into Namespace/lab-edge, selected API
+ * Service+Deployment and selected web Service+Deployment. Pure; no I/O.
+ * Refuses duplicates, any unexpected kind/name/namespace, a document of an unselected family,
+ * a missing selected document, a missing/foreign receipt annotation and a replicas value that is
+ * not an explicit non-negative integer on a Deployment.
+ * @param {{
+ *   documents: object[],
+ *   selectedFamilies: Set<string>,
+ *   loaderReceipts: Record<string, { digest: string }>,
+ * }} input
+ * @returns {{
+ *   namespace: object | null,
+ *   api: { service: object, deployment: object } | null,
+ *   web: { service: object, deployment: object } | null,
+ * }}
+ */
+export function partitionPreparedEdgeDocuments(input) {
+  const { documents, selectedFamilies, loaderReceipts } = input;
+  if (!Array.isArray(documents)) {
+    throw rolloutRefusal('prepared edge documents are missing');
+  }
+  const wantApi = selectedFamilies.has('api');
+  const wantWeb = selectedFamilies.has('web');
+  if (!wantApi && !wantWeb) {
+    throw rolloutRefusal('no edge family (api or web) is selected');
+  }
+  const slots = {
+    api: { service: null, deployment: null },
+    web: { service: null, deployment: null },
+  };
+  let namespace = null;
+  for (const doc of documents) {
+    const kind = doc?.kind;
+    const name = doc?.metadata?.name;
+    if (kind === 'Namespace') {
+      if (name !== EDGE_NAMESPACE_NAME) {
+        throw rolloutRefusal(`unexpected prepared edge Namespace ${name}`);
+      }
+      if (namespace) {
+        throw rolloutRefusal('duplicate prepared edge Namespace lab-edge');
+      }
+      namespace = doc;
+      continue;
+    }
+    if (kind !== 'Service' && kind !== 'Deployment') {
+      throw rolloutRefusal(`unexpected prepared edge document kind ${kind}`);
+    }
+    const family = Object.keys(EDGE_FAMILY_OBJECTS).find(
+      (key) => EDGE_FAMILY_OBJECTS[key][kind.toLowerCase()] === name,
+    );
+    if (!family) {
+      throw rolloutRefusal(`unexpected prepared edge ${kind} ${name}`);
+    }
+    if (doc.metadata?.namespace !== EDGE_NAMESPACE_NAME) {
+      throw rolloutRefusal(`prepared edge ${kind} ${name} is not in ${EDGE_NAMESPACE_NAME}`);
+    }
+    if (!selectedFamilies.has(family)) {
+      throw rolloutRefusal(`prepared edge ${kind} ${name} belongs to an unselected family`);
+    }
+    const slot = kind.toLowerCase();
+    if (slots[family][slot]) {
+      throw rolloutRefusal(`duplicate prepared edge ${kind} ${name}`);
+    }
+    slots[family][slot] = doc;
+  }
+  for (const family of ['api', 'web']) {
+    if (!selectedFamilies.has(family)) continue;
+    const { service, deployment } = slots[family];
+    if (!service || !deployment) {
+      throw rolloutRefusal(`selected family ${family} is missing its prepared Service or Deployment`);
+    }
+    const receipt = loaderReceipts?.[family];
+    if (!receipt) {
+      throw rolloutRefusal(`loader receipt is missing for selected family ${family}`);
+    }
+    if (deploymentPodTemplateImageIdAnnotation(deployment) !== receipt.digest) {
+      throw rolloutRefusal(
+        `prepared Deployment ${deployment.metadata.name} lacks the receipt annotation for ${family}`,
+      );
+    }
+    const replicas = deployment.spec?.replicas;
+    if (!Number.isInteger(replicas) || replicas < 0) {
+      throw rolloutRefusal(
+        `prepared Deployment ${deployment.metadata.name} has no explicit replicas`,
+      );
+    }
+  }
+  return {
+    namespace,
+    api: wantApi ? slots.api : null,
+    web: wantWeb ? slots.web : null,
+  };
+}
+
 /**
  * @param {typeof runPlatformCommand} run
  * @param {string} namespace

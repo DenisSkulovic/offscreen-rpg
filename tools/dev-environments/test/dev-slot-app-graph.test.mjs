@@ -22,7 +22,16 @@ test('dev-1 and dev-2 graphs stay in their own namespaces with distinct images',
   const leftText = JSON.stringify(left.documents);
   assert.equal(leftText.includes('offscreen-dev-2'), false);
   assert.equal(leftText.includes('lab-edge'), false);
-  assert.match(leftText, /game-api\.offscreen-dev-1\.svc\.cluster\.local:3001/);
+  assert.equal(leftText.includes('API_PROXY_ORIGIN'), false);
+  assert.equal(leftText.includes('API_INTERNAL_ORIGIN'), false);
+  assert.equal(leftText.includes('game-api.offscreen-dev-1.svc.cluster.local'), false);
+  const webEnv = (g) => Object.fromEntries(
+    g.documents.find((item) => item.kind === 'Deployment' && item.metadata.name === 'game-web')
+      .spec.template.spec.containers[0].env.map((e) => [e.name, e.value]),
+  );
+  assert.equal(webEnv(left).OFFSCREEN_WEB_PROFILE, 'dev-slot');
+  assert.equal(webEnv(left).OFFSCREEN_WEB_API_NAMESPACE, 'offscreen-dev-1');
+  assert.equal(webEnv(right).OFFSCREEN_WEB_API_NAMESPACE, 'offscreen-dev-2');
   assert.match(leftText, /TEMPORAL_NAMESPACE/);
   assert.equal(leftText.includes('"value":"default"'), false);
   assert.equal(leftText.includes('dev-1-mig-auth'), false);
@@ -259,6 +268,41 @@ test('slot ownership compares the explicit optional UID only when the record ret
   assert.ok(assertSlotOwnership(withAgent, { ...seen, workloads: ['game-web', 'agent-worker'], agentWorkerUid: AGENT_UID }));
   assert.throws(() => assertSlotOwnership(withAgent, { ...seen, workloads: ['agent-worker'], agentWorkerUid: 'x' }), /UID mismatch/);
   assert.throws(() => assertSlotOwnership(withAgent, { ...seen, workloads: ['game-web'] }), /missing/);
+});
+
+test('web binding refuses a foreign namespace, profile or restored origin env', () => {
+  const base = graph('dev-1');
+  const mutate = (fn) => {
+    const documents = structuredClone(base.documents);
+    const web = documents.find((item) => item.kind === 'Deployment' && item.metadata.name === 'game-web');
+    fn(web.spec.template.spec.containers[0].env);
+    return documents;
+  };
+  const set = (name, value) => (env) => { env.find((e) => e.name === name).value = value; };
+  assert.doesNotThrow(() => assertRenderedGraph(base.documents, 'dev-1'));
+  for (const documents of [
+    mutate(set('OFFSCREEN_WEB_API_NAMESPACE', 'offscreen-dev-2')),
+    mutate(set('OFFSCREEN_WEB_API_NAMESPACE', 'lab-edge')),
+    mutate(set('OFFSCREEN_WEB_PROFILE', 'release-edge')),
+    mutate(set('OFFSCREEN_DEV_SLOT', 'dev-2')),
+    mutate((env) => env.push({ name: 'API_PROXY_ORIGIN', value: 'http://game-api.offscreen-dev-1.svc.cluster.local:3001' })),
+    mutate((env) => env.push({ name: 'API_INTERNAL_ORIGIN', value: 'http://x' })),
+  ]) {
+    assert.throws(() => assertRenderedGraph(documents, 'dev-1'));
+  }
+});
+
+test('optional agentWorker leaves the web binding and the six default roles unchanged', () => {
+  const plain = graph('dev-1');
+  const opted = renderDevSlotAppGraph('dev-1', { schemaReady: true, ports }, { agentWorker: AGENT_WORKER });
+  const six = opted.documents.filter((d) => d.metadata.name !== 'agent-worker');
+  assert.deepEqual(six, plain.documents);
+  const web = opted.documents.find((d) => d.kind === 'Deployment' && d.metadata.name === 'game-web');
+  assert.deepEqual(
+    web.spec.template.spec.containers[0].env.map((e) => e.name),
+    ['OFFSCREEN_DEV_SLOT', 'OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR', 'OFFSCREEN_WEB_PROFILE', 'OFFSCREEN_WEB_API_NAMESPACE'],
+  );
+  assert.doesNotThrow(() => assertRenderedGraph(opted.documents, 'dev-1', { agentWorker: AGENT_WORKER }));
 });
 
 // ---------------------------------------------------------------------------
