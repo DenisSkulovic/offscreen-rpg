@@ -1,6 +1,6 @@
 # Changes | active catalog
 
-**Inference Foundation E1:** [IF-E1-01–16](open/inference-foundation/README.md); owner-ratified at `54718c9bf7fd12dec1b4ce768d927915d4f03d19`, DEFENDED pass 02. Commissioned 2026-11-30 onto `implementation/inference-foundation`. IF-E1-01 source Done; joint proof NOT RUN. Remaining Changes stay in the open group. No live operation or queue change.
+**Inference Foundation E1:** [IF-E1-01–16](open/inference-foundation/README.md); owner-ratified at `54718c9bf7fd12dec1b4ce768d927915d4f03d19`, DEFENDED pass 02. Commissioned 2026-11-30 onto `implementation/inference-foundation`. IF-E1-01 and IF-E1-03 source Done; joint proof NOT RUN. Remaining Changes stay in the open group. No live operation or queue change.
 
 **Whole-wiki integration E5:** closed 2026-11-30 at `24c180ca5b9dd807727090b1068c55854305a83c`; PWR-E5-01–03 are [archived](archive/2026-11/README.md) and the Design is in [the Design archive](../designs/archive/whole-wiki-integration/README.md). No queue change.
 
