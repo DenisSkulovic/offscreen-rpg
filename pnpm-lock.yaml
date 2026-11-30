@@ -1297,6 +1297,9 @@ importers:
       '@offscreen/lab-support':
         specifier: workspace:*
         version: link:../../packages/lab-support
+      '@offscreen/library':
+        specifier: workspace:*
+        version: link:../../packages/domain/library
       '@offscreen/outbox':
         specifier: workspace:*
         version: link:../../packages/outbox

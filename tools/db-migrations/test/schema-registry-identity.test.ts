@@ -13,6 +13,7 @@ import * as admin from '../src/registry/admin.js';
 import * as auth from '../src/registry/auth.js';
 import * as outbox from '../src/registry/outbox.js';
 import * as qa from '../src/registry/qa.js';
+import * as library from '../src/registry/library.js';
 import * as story from '../src/registry/story.js';
 import * as registry from '../src/registry/index.js';
 import {
@@ -21,6 +22,7 @@ import {
   userRelations as sourceUserRelations,
 } from '@offscreen/identity-persistence/auth';
 import { canonicalSnapshotDigest } from '../src/canonical-snapshot.js';
+import * as sourceLibrary from '@offscreen/library/persistence';
 
 const ORIGIN_SHA = '7033f654091a4fc66c7de6b0dce37e2b8fb504c1';
 
@@ -31,6 +33,29 @@ const AUTH_RELATION_EXPORTS = [
   'userRelations',
   'sessionRelations',
   'accountRelations',
+] as const;
+
+const LIBRARY_TABLE_EXPORTS = [
+  'libraryScope',
+  'libraryCollection',
+  'libraryRoot',
+  'libraryMemberSlot',
+  'libraryMemberVersion',
+  'libraryRelease',
+  'libraryAttachmentSet',
+  'libraryAttachment',
+  'libraryAttachmentGrant',
+  'libraryStage',
+  'libraryMutation',
+  'libraryArtifactVersion',
+  'libraryActiveArtifact',
+  'librarySeal',
+  'libraryPreparation',
+  'libraryAdoption',
+  'libraryOpeningPreparation',
+  'libraryReferencePreparation',
+  'libraryFixtureBudget',
+  'libraryBudgetCharge',
 ] as const;
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
@@ -79,7 +104,7 @@ function assertRegistry(
   assert.deepEqual([...names].sort(), [...expectedNames].sort(), 'terminal/registry table inventory mismatch');
 }
 
-const partitions = [auth, story, admin, qa, outbox];
+const partitions = [auth, story, admin, qa, outbox, library];
 
 test('actual explicit registry and root exports match rolling terminal identity', () => {
   assertRegistry(partitions, registry, terminalNames());
@@ -92,8 +117,8 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
   assert.equal(omitted, auth.user);
   const { user: omittedRoot, ...withoutRootUser } = registry;
   assert.equal(omittedRoot, auth.user);
-  assert.throws(() => assertRegistry([withoutUser, story, admin, qa, outbox], registry, expected), /root\/partition/);
-  assert.throws(() => assertRegistry([withoutUser, story, admin, qa, outbox], withoutRootUser, expected), /terminal\/registry/);
+  assert.throws(() => assertRegistry([withoutUser, story, admin, qa, outbox, library], registry, expected), /root\/partition/);
+  assert.throws(() => assertRegistry([withoutUser, story, admin, qa, outbox, library], withoutRootUser, expected), /terminal\/registry/);
   const extra = pgTable('dbf_guard_unexpected', { id: integer('id').primaryKey() });
   assert.throws(() => assertRegistry([...partitions, { extra }], { ...registry, extra }, expected), /terminal\/registry/);
   assert.throws(() => assertRegistry(partitions, { ...registry, user: extra }, expected), /root export object identity/);
@@ -103,6 +128,20 @@ test('frozen synthetic baseline digest matches origin capture', () => {
   const baseline = loadBaseline();
   assert.equal(canonicalSnapshotDigest(baseline), BASELINE_DIGEST);
   assert.equal(ORIGIN_SHA, '7033f654091a4fc66c7de6b0dce37e2b8fb504c1');
+});
+
+test('library table exports are identical to @offscreen/library/persistence', () => {
+  for (const name of LIBRARY_TABLE_EXPORTS) {
+    assert.equal(library[name], sourceLibrary[name], `${name} object identity mismatch`);
+  }
+});
+
+test('library path columns use text COLLATE "C"', () => {
+  const sqlType = (table: unknown, column: string) =>
+    getTableConfig(table as never).columns.find((c) => c.name === column)?.getSQLType();
+  assert.equal(sqlType(library.libraryMemberSlot, 'path'), 'text COLLATE "C"');
+  assert.equal(sqlType(library.libraryArtifactVersion, 'target_path'), 'text COLLATE "C"');
+  assert.equal(sqlType(library.libraryActiveArtifact, 'target_path'), 'text COLLATE "C"');
 });
 
 test('auth relation exports are identical to @offscreen/identity-persistence/auth', () => {
