@@ -15,7 +15,7 @@
 | [IF-E1-07](../../archive/2026-11/other/2026-11-30--if-e1-07-scope-authority/CHANGE.md) (5 cards, source Done) | Scope configuration, current authority and historical window projection | source `debe928de`; SQL race NOT RUN |
 | [IF-E1-08](../../archive/2026-11/other/2026-11-30--if-e1-08-operation-envelope/CHANGE.md) (4 cards, source Done) | Atomic envelope open and child reservation | source `3d25bba43`; SQL race NOT RUN |
 | [IF-E1-09](../../archive/2026-11/other/2026-11-30--if-e1-09-dispatch-permit/CHANGE.md) (3 cards, source Done) | Exact dispatch CAS, phase and one-use permit | source `2eebe65f6`; SQL race NOT RUN |
-| [IF-E1-10](2026-11-30--if-e1-10-settlement-claims/CHANGE.md) (3 cards, READY (dependency-gated)) | Exclusive generation claims and known/unknown settlement | 09; same financial lock |
+| [IF-E1-10](../../archive/2026-11/other/2026-11-30--if-e1-10-settlement-claims/CHANGE.md) (3 cards, source Done) | Exclusive generation claims and known/unknown settlement | source `b3b15add6`; native SQL NOT RUN |
 | [IF-E1-11](2026-11-30--if-e1-11-custody-recovery/CHANGE.md) (3 cards, READY (dependency-gated)) | Explicit reconciliation and abandoned-envelope closure | 10 |
 | [IF-E1-12](2026-11-30--if-e1-12-legacy-financial-fence/CHANGE.md) (7 cards, READY (dependency-gated)) | Legacy paid entry and administrative writer fencing/cutover | 06/07/10; shared finance paths |
 | [IF-E1-13](../../archive/2026-11/other/2026-11-30--if-e1-13-typed-core/CHANGE.md) (3 cards, source Done) | Versioned Workflow-safe typed recipe and preserved MissionV1 | source `92868bca5`; joint native proof NOT RUN |

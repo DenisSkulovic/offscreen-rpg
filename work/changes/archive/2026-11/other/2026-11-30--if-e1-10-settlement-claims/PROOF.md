@@ -1,6 +1,6 @@
 # IF-E1-10 | assigned proof
 
-Checkpoint, not accepted. `review-01.md` and `review-02.md` are unchanged and both say REVISE. This Change is not joined.
+Source accepted at `b3b15add6f71d0ea600b8edf3a75d52aa8199d7e`. Independent PASS is review-04.md. review-01.md and review-02.md remain REVISE receipts and are unchanged. Native PostgreSQL qualification is NOT RUN. SR-M01 is transferred to IF-E1-16. SR-L01 is transferred to IF-E1-14.
 
 Final localized corrections R04–R06 on `change/if-e1-10-settlement-claims`.
 

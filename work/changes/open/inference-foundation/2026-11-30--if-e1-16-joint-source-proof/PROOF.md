@@ -1,6 +1,6 @@
 # IF-E1-16 | assigned proof boundaries
 
-All checks NOT RUN. No executable source yet. [OPERATOR-QUALIFICATION-CONSTRUCTION.md](../OPERATOR-QUALIFICATION-CONSTRUCTION.md) owns detailed discriminators; preserve actual SQL/native/funded gates. Source-only assigned checks by card:
+All checks NOT RUN. No executable source yet. Transferred from IF-E1-10: SR-M01, the historical replay fixture can still construct a settled replay record without the complete financial rows. The combined charged-failure replay proof belongs in this Change. Native PostgreSQL qualification for IF-E1-10 remains NOT RUN here. [OPERATOR-QUALIFICATION-CONSTRUCTION.md](../OPERATOR-QUALIFICATION-CONSTRUCTION.md) owns detailed discriminators; preserve actual SQL/native/funded gates. Source-only assigned checks by card:
 
 - T01: Commands in §2, exact package scripts; native NOT RUN. Negative: No incompatible schema/tool/pin or Workflow import of Node package.
 - T02: node --check fixture-db.mjs and sql-cases.mjs at exact paths in TASKS; actual SQL separately authorized. Negative: Every §3 SQL discriminator including no second permit or debit, no unsafe release or quota reset.
