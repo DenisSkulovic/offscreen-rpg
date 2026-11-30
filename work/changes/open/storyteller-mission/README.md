@@ -8,13 +8,17 @@ Historical promotion remote tree recheck: `089bd56b66465a35e287d88eed5c9b4e79d73
 
 Inspected main `f5afe59f580d14c1f1bf0c50052e412134b76a12`, frozen readiness candidate `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`; original verdict persisted byte-for-byte, independent architecture unchanged. Dossier BOUNDARIES drift only historical D06 backlog link repair. No changed source, canonical owner, applicable rules or construction file blobs since reviewed candidate except added verdict. H01: CONSTRUCTION §1.2 establishes phase ABI/order and exact codes; §§2–5 consume it, task/source routes aligned. H02: PROOF §3 assigns explicit public wrapper negative tests to 02/03/05, internal paired faults to 04 and compiled identity/entrypoint to 06. H03: 06 entry/T01 requires absent export; T02 requires new exact export after T01 in same worktree, acceptance before 06 join. All six Changes/16 cards and goldens unchanged. Preserve exact selected phase/refusal semantics in code-adjacent ownership before packet retirement; do not silently change the canonical refusal contract. IR-M01/M02/L01 and original AC Medium/Low dispositions retained; no commission, no actual tests. The corrected candidate was independently accepted by readiness 02. All three High findings closed; no architecture reopening or ST-J proof.
 
+## Construction progress
+
+- ST-E1-01 Done (source-only) at `60c43312998cc7d224d17088f7126c93b7279333`; compiled A1/A8 proof held for ST-E1-06. Nonblocking: continuation `baseSceneId`/`baseOfferId`/`choiceId` typed UUID from D04 designs (not stated in ST-E1 contracts); files unformatted/uncompiled until 06.
+
 ## Construction graph
 
 Readiness reconciled from the persisted independent receipt (verified blob `e87e326e1ee926d68a047012d02c205658d2a8ca`); reviewed scope unchanged at inspected main `8b17dd4c67e45aadf861d7766c4a19770e3065a0` except addition of that verdict. ST-A1–A9 and ST-J1–J4 remain NOT RUN. No further packet review required absent material drift.
 
 | ID | Lasting source outcome | Source predecessors | Cards | Proof allocation |
 | --- | --- | --- | ---: | --- |
-| [ST-E1-01](2026-11-30--st-e1-01-local-contracts/CHANGE.md) | Strict local data, identity and commitment primitives | none | 3 | A1/A8 foundational contracts |
+| [ST-E1-01](../../archive/2026-11/other/2026-11-30--st-e1-01-local-contracts/CHANGE.md) (Done, source-only; archived) | Strict local data, identity and commitment primitives | none | 3 | A1/A8 foundational contracts |
 | [ST-E1-02](2026-11-30--st-e1-02-profession-release/CHANGE.md) | Immutable profession release and exact asset pins | ST-E1-01 | 2 | A1 release |
 | [ST-E1-03](2026-11-30--st-e1-03-mission-preparation/CHANGE.md) | Deterministic bounded preparation and typed policy | ST-E1-01, ST-E1-02 | 3 | A1–A4/A8 preparation |
 | [ST-E1-04](2026-11-30--st-e1-04-terminal-evidence/CHANGE.md) | Strict terminal delivery and consultation interpretation | ST-E1-01, ST-E1-03 | 3 | A5/A6/A8 terminal/evidence |
