@@ -12,6 +12,9 @@
  * slot operation lock; nothing async runs inside the registry transaction.
  */
 
+import { createHash } from 'node:crypto';
+import { chmodSync, lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import {
   API_DEPLOYMENT,
@@ -28,11 +31,16 @@ import {
 import {
   assertApiFoundationWorkerCompatible,
   isCanonicalUuid,
+  isHeaderOnlyJournal,
+  validateApiFoundationBinding,
   validateApiFoundationRecord,
 } from '../domain/dev-api-foundation.mjs';
 import { validateAgentWorkerRecord } from '../domain/dev-agent-worker.mjs';
+import { environmentSessionRoot } from '../domain/dev-environment-session.mjs';
+import { API_FOUNDATION_TILT_ENV, renderDevSlotAppGraph } from '../rendering/dev-slot-app-graph.mjs';
 
 const WORKER_DEPLOYMENT = 'agent-worker';
+const DEV_CLUSTER = 'kind-offscreen-dev';
 
 const refuse = (id, detail, extra = {}) => ({ ok: false, refusals: [{ id, detail }], ...extra });
 
@@ -67,6 +75,44 @@ function exactZeroRole(obs, name, uid, ctx) {
     Array.isArray(obs.pods) &&
     obs.pods.length === 0
   );
+}
+
+/**
+ * Live default for the Worker submission receipts proof (dev-agent-client.mjs
+ * receiptPath). Absent file or absent directory is a clean zero; a symlink,
+ * non-regular, hardlinked, group/other-accessible or unparsable entry is
+ * unknown (`ok:false`); otherwise the number of non-empty receipt lines.
+ */
+export function defaultObserveWorkerSubmissionReceipts(registryRoot, io = {}) {
+  const lstat = io.lstatSync ?? lstatSync;
+  const read = io.readFileSync ?? readFileSync;
+  return (slotId) => {
+    try {
+      const dir = join(environmentSessionRoot(registryRoot), 'agent-worker-receipts');
+      const file = join(dir, `${slotId}.jsonl`);
+      let dst;
+      try {
+        dst = lstat(dir);
+      } catch (error) {
+        if (error?.code === 'ENOENT') return { ok: true, count: 0 };
+        return { ok: false };
+      }
+      if (!dst.isDirectory() || dst.isSymbolicLink()) return { ok: false };
+      let st;
+      try {
+        st = lstat(file);
+      } catch (error) {
+        if (error?.code === 'ENOENT') return { ok: true, count: 0 };
+        return { ok: false };
+      }
+      if (st.isSymbolicLink() || !st.isFile() || st.nlink !== 1 || (st.mode & 0o077) !== 0) return { ok: false };
+      const lines = read(file, 'utf8').split('\n').filter(Boolean);
+      for (const line of lines) JSON.parse(line);
+      return { ok: true, count: lines.length };
+    } catch {
+      return { ok: false };
+    }
+  };
 }
 
 async function observe(fn, namespace) {
@@ -119,7 +165,9 @@ async function classifyLane(ctx, deps, plan) {
     }
     let receipts;
     try {
-      receipts = await deps.observeWorkerSubmissionReceipts(ctx.record.slotId);
+      receipts = await (deps.observeWorkerSubmissionReceipts ?? defaultObserveWorkerSubmissionReceipts(deps.registryRoot))(
+        ctx.record.slotId,
+      );
     } catch {
       receipts = null;
     }
@@ -299,4 +347,336 @@ export async function admitOptionalRolePair(plan, apiSelection, ctx, deps) {
   });
   if (!outcome.ok) return { ...outcome, reserved: reservation };
   return { ...outcome, apiFoundation: reservation.apiFoundation, reserved: reservation, mode: reservation.mode };
+}
+
+// ---- API create/ack state machine (API-E1-13 T02) -------------------------
+
+const sha256 = (text) => createHash('sha256').update(text).digest('hex');
+
+function pendingFailure(id, detail, phase, extra = {}) {
+  // The Worker is already acknowledged; the pending API custody is never forgotten.
+  return refuse(id, detail, { workloadsTouched: true, apiPending: phase, ...extra });
+}
+
+function validateApiCreated(text, ctx) {
+  let value;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const m = value?.metadata;
+  const ok =
+    value?.kind === 'Deployment' &&
+    value.apiVersion === 'apps/v1' &&
+    m?.name === API_DEPLOYMENT &&
+    m.namespace === ctx.record.namespace &&
+    labelsOwned(value, ctx.record.slotId) &&
+    isCanonicalUuid(m.uid) &&
+    value.spec?.replicas === 0;
+  return ok ? m.uid : null;
+}
+
+/** Same UID, name, namespace, owner labels and `app` label, at zero with no Pods. */
+function exactZeroApi(obs, uid, ctx) {
+  return exactZeroRole(obs, API_DEPLOYMENT, uid, ctx) && obs.deployment.metadata?.labels?.app === API_DEPLOYMENT;
+}
+
+/** Private, atomic, mode 0600 frozen manifest `<sessionRoot>/api-foundation/<slot>.json`. */
+export function writeFrozenApiFoundationManifest({ registryRoot, slotId, manifest, io = {} }) {
+  if (sha256(manifest.json) !== manifest.sha256) throw new Error('manifest hash differs from its bytes');
+  const dir = join(environmentSessionRoot(registryRoot), 'api-foundation');
+  (io.mkdirSync ?? mkdirSync)(dir, { recursive: true, mode: 0o700 });
+  const path = join(dir, `${slotId}.json`);
+  const tmp = `${path}.${process.pid}.tmp`;
+  (io.writeFileSync ?? writeFileSync)(tmp, manifest.json, { mode: 0o600, flag: 'w' });
+  (io.chmodSync ?? chmodSync)(tmp, 0o600);
+  (io.renameSync ?? renameSync)(tmp, path);
+  if (sha256((io.readFileSync ?? readFileSync)(path, 'utf8')) !== manifest.sha256) throw new Error('manifest readback mismatch');
+  return path;
+}
+
+async function defaultCasApi(deps) {
+  const registry = await import('../domain/dev-worktree-registry.mjs');
+  return (args) =>
+    registry.compareAndWriteApiFoundation({
+      registryRoot: deps.registryRoot,
+      slotId: deps.slotId,
+      slotLock: deps.slotLock,
+      ...args,
+    });
+}
+
+async function liveApiDeps(deps, ctx) {
+  const needsLive = !deps.buildApiArtifact || !deps.createApiDeployment;
+  const spawnSync = needsLive ? (await import('node:child_process')).spawnSync : null;
+  return {
+    casApi: deps.casApi ?? (await defaultCasApi(deps)),
+    buildApiArtifact:
+      deps.buildApiArtifact ??
+      (() => {
+        const built = spawnSync('bash', ['infra/images/development/load-dev-slot-image.sh', '--api-foundation-artifact', ctx.record.slotId], {
+          cwd: ctx.record.worktreePath,
+          encoding: 'utf8',
+          timeout: 1_800_000,
+        });
+        if (built.status !== 0) throw new Error('api-foundation artifact build failed');
+        return JSON.parse(built.stdout.trim().split('\n').at(-1));
+      }),
+    createApiDeployment:
+      deps.createApiDeployment ??
+      ((namespace, document) =>
+        spawnSync('kubectl', ['--context', DEV_CLUSTER, '-n', namespace, 'create', '-f', '-', '-o', 'json'], {
+          encoding: 'utf8',
+          timeout: 60_000,
+          input: JSON.stringify(document),
+        })),
+    renderApiDocument:
+      deps.renderApiDocument ??
+      (({ record, worker, namespaceId, binding, replicas }) =>
+        renderDevSlotAppGraph(
+          record.slotId,
+          { schemaReady: true, ports: record.ports },
+          {
+            agentWorker: {
+              ref: worker.binding.ref,
+              bundleSha256: worker.binding.bundleSha256,
+              namespaceId,
+              replicas: worker.replicas,
+              memoryProfile: worker.memoryProfile,
+            },
+            apiFoundation: { ref: binding.ref, namespaceId, replicas },
+          },
+        ).documents.find((d) => d.kind === 'Deployment' && d.metadata.name === API_DEPLOYMENT)),
+    writeManifest: deps.writeApiManifest ?? ((manifest) => writeFrozenApiFoundationManifest({ registryRoot: deps.registryRoot, slotId: ctx.record.slotId, manifest })),
+  };
+}
+
+async function strictNamespace(deps, temporal) {
+  let r;
+  try {
+    r = await deps.observeNamespace(temporal.namespace, temporal.id);
+  } catch {
+    r = { ok: false };
+  }
+  return r?.ok === true && r.namespace === temporal.namespace && r.id === temporal.id;
+}
+
+function exactBoundCheckpoint(deps, ctx, record) {
+  try {
+    const v = (deps.verifyJournal ?? verifyApiJournal)({
+      registryRoot: deps.registryRoot,
+      slotId: ctx.record.slotId,
+      slotLock: deps.slotLock,
+      ...(deps.journalFs ? { fs: deps.journalFs } : {}),
+    });
+    return ['device', 'inode', 'records', 'bytes', 'sha256'].every((k) => v.checkpoint?.[k] === record.journal[k]);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Create/ack the zero-replica API Deployment after Worker admission succeeded.
+ * `pair` is the successful result of {@link admitOptionalRolePair} (exact Worker
+ * handoff and reserved API prepare record). Fresh lane: workerBinding + binding
+ * persisted with create-pending BEFORE the single create (one CAS; the domain
+ * has no prepare-pending -> prepare-pending transition); a lost/malformed create
+ * response or readback leaves create-pending (no retry/adopt/scale). Retained
+ * verified-zero lane skips create and accepts the same artifact only. Both end
+ * with the frozen manifest file and activation-pending carrying the exact UID.
+ */
+export async function admitApiFoundation(plan, ctx, deps, pair) {
+  if (!pair?.ok || !pair.agentWorker || !pair.apiFoundation) return refuse('api-foundation-pair', 'API admission requires the successful paired Worker admission');
+  const { selection } = plan;
+  const worker = pair.agentWorker;
+  const apiReplicas = pair.reserved?.apiReplicas ?? pair.apiFoundation.desiredReplicas;
+  const slotId = ctx.record.slotId;
+  const held = () => deps.lockHeld() === true;
+  const pend = (id, detail, phase, extra) => pendingFailure(id, detail, phase, extra);
+  if (!held()) return pend('agent-worker-lock', 'slot operation lock is not held', 'prepare-pending');
+  const reserved = pair.apiFoundation;
+
+  // The registry, not memory, is the authority for both predecessors.
+  const roles = readRoles(deps);
+  if (
+    !roles ||
+    !isDeepStrictEqual(roles.apiFoundation, reserved) ||
+    !isDeepStrictEqual(roles.agentWorker, worker.record) ||
+    worker.record.phase !== 'activation-pending' ||
+    !isCanonicalUuid(worker.deploymentUid) ||
+    worker.record.deploymentUid !== worker.deploymentUid ||
+    reserved.phase !== 'prepare-pending'
+  ) {
+    return pend('api-lane-stale', 'registry no longer holds the exact acknowledged Worker and reserved API prepare record', 'prepare-pending');
+  }
+  const workerBinding = {
+    deploymentUid: worker.deploymentUid,
+    ref: worker.binding.ref,
+    digest: worker.binding.digest,
+    bundleSha256: worker.binding.bundleSha256,
+    temporalNamespaceId: worker.temporalNamespaceId,
+  };
+  const retained = reserved.deploymentUid !== null;
+  if (retained && !isDeepStrictEqual(reserved.workerBinding, workerBinding)) {
+    return pend('api-lane-binding', 'retained API workerBinding differs from the acknowledged Worker', 'prepare-pending');
+  }
+  const live = await liveApiDeps(deps, ctx);
+
+  // Observe before any costly work.
+  const before = await observe((n) => deps.observeApiOptional(n), ctx.record.namespace);
+  if (retained ? !exactZeroApi(before, reserved.deploymentUid, ctx) : !absentInventory(before)) {
+    return pend('api-lane-retained', 'API role inventory is not the expected exact state; no adoption', 'prepare-pending');
+  }
+  if (!exactBoundCheckpoint(deps, ctx, reserved)) {
+    return pend('api-journal', 'journal does not match the exact bound checkpoint', 'prepare-pending');
+  }
+  const recheck = await checkCapacity(deps, selection, { apiReplicas });
+  if (!recheck.ok) return pend(recheck.id, recheck.detail, 'prepare-pending');
+
+  let binding;
+  try {
+    const nodes = recheck.cluster.nodes.map((n) => n.metadata?.name);
+    binding = validateApiFoundationBinding(await live.buildApiArtifact(), { admittedNodes: nodes });
+  } catch (error) {
+    return pend('api-artifact', `API artifact was not admitted: ${error?.id ?? 'failed'}`, 'prepare-pending');
+  }
+  if (retained && !isDeepStrictEqual(JSON.parse(JSON.stringify(binding)), JSON.parse(JSON.stringify(reserved.binding)))) {
+    return pend('api-artifact-changed', 'changed API artifact needs the separate compatibility route; frozen binding retained', 'prepare-pending');
+  }
+  if (!(await strictNamespace(deps, ctx.temporal))) return pend('agent-namespace', 'refreshed namespace observation failed', 'prepare-pending');
+  if (!held()) return pend('agent-worker-lock', 'slot operation lock was lost', 'prepare-pending');
+  const render = (replicas) =>
+    live.renderApiDocument({ record: ctx.record, worker, namespaceId: ctx.temporal.id, binding, replicas });
+
+  const freeze = (uid) => {
+    const json = JSON.stringify(render(apiReplicas));
+    const manifest = { json, sha256: sha256(json) };
+    const tiltBinding = {
+      deploymentUid: uid,
+      namespace: ctx.record.namespace,
+      namespaceId: ctx.temporal.id,
+      namespaceUid: reserved.namespaceUid,
+      ref: binding.ref,
+      replicas: apiReplicas,
+      slotId,
+    };
+    return { manifest, tiltBinding };
+  };
+  const finish = async (current, uid) => {
+    let frozen;
+    let manifestPath;
+    try {
+      frozen = freeze(uid);
+      manifestPath = live.writeManifest(frozen.manifest);
+    } catch {
+      return pend('api-manifest', 'active manifest could not be frozen; no activation', current.phase);
+    }
+    const ack = { ...current, deploymentUid: uid, phase: 'activation-pending', manifestSha256: frozen.manifest.sha256 };
+    try {
+      live.casApi({ expected: current, next: ack });
+    } catch (error) {
+      return pend('api-journal', `activation-pending was not persisted: ${error?.id ?? 'refused'}`, current.phase);
+    }
+    return {
+      ok: true,
+      workloadsTouched: true,
+      apiFoundation: Object.freeze({
+        record: ack,
+        binding,
+        deploymentUid: uid,
+        replicas: apiReplicas,
+        namespaceUid: reserved.namespaceUid,
+        temporalNamespaceId: ctx.temporal.id,
+        manifest: Object.freeze({ json: frozen.manifest.json, sha256: frozen.manifest.sha256 }),
+        tiltBinding: frozen.tiltBinding,
+        manifestPath,
+        manifestSha256: frozen.manifest.sha256,
+        tiltEnv: Object.freeze({
+          [API_FOUNDATION_TILT_ENV.binding]: JSON.stringify(frozen.tiltBinding),
+          [API_FOUNDATION_TILT_ENV.manifest]: manifestPath,
+          [API_FOUNDATION_TILT_ENV.manifestSha256]: frozen.manifest.sha256,
+        }),
+      }),
+    };
+  };
+
+  if (retained) {
+    const again = await observe((n) => deps.observeApiOptional(n), ctx.record.namespace);
+    if (!exactZeroApi(again, reserved.deploymentUid, ctx)) {
+      return pend('api-lane-retained', 'retained API Deployment changed during admission', 'prepare-pending');
+    }
+    return finish(reserved, reserved.deploymentUid);
+  }
+
+  const createPending = { ...reserved, phase: 'create-pending', binding, workerBinding };
+  try {
+    live.casApi({ expected: reserved, next: createPending });
+  } catch (error) {
+    return pend('api-journal', `create-pending was not persisted: ${error?.id ?? 'refused'}; no API resource was created`, 'prepare-pending');
+  }
+  let created;
+  try {
+    created = await live.createApiDeployment(ctx.record.namespace, render(0));
+  } catch {
+    created = null;
+  }
+  // Lost, failed or malformed create stays pending: no retry, adopt or scale.
+  if (!created || created.error || created.signal || created.status !== 0) {
+    return pend('api-create-ambiguous', 'API create outcome is unknown; create-pending retained', 'create-pending');
+  }
+  const uid = validateApiCreated(created.stdout ?? '', ctx);
+  if (!uid) return pend('api-create-ambiguous', 'API create result is malformed; create-pending retained', 'create-pending');
+  const readback = await observe((n) => deps.observeApiOptional(n), ctx.record.namespace);
+  if (!exactZeroApi(readback, uid, ctx)) {
+    return pend('api-create-ambiguous', 'created API Deployment could not be re-read as the same UID at zero; create-pending retained', 'create-pending');
+  }
+  return finish(createPending, uid);
+}
+
+/**
+ * Proven pre-effect rollback of the FIRST paired intent to absent. Only when
+ * both records are exactly the fresh prepare-pending pair (no UID, no binding,
+ * Worker not created), the API journal is the exact header-only bound
+ * checkpoint, both role inventories are absent and no Worker submission
+ * receipts exist. The journal file and attempt header are retained. Anything
+ * else retains pending custody and refuses.
+ */
+export async function rollbackFirstPairedIntent(ctx, deps) {
+  const keep = (detail) => refuse('api-rollback-refused', `${detail}; pending custody retained`);
+  if (deps.lockHeld() !== true) return keep('slot operation lock is not held');
+  const roles = readRoles(deps);
+  const { agentWorker: w, apiFoundation: a } = roles ?? {};
+  if (
+    !w ||
+    !a ||
+    w.phase !== 'prepare-pending' ||
+    w.deploymentUid !== null ||
+    w.binding !== null ||
+    a.phase !== 'prepare-pending' ||
+    a.deploymentUid !== null ||
+    a.binding !== null ||
+    a.workerBinding !== null ||
+    !isHeaderOnlyJournal(a.journal) ||
+    !exactBoundCheckpoint(deps, ctx, a)
+  ) {
+    return keep('records are not the exact first header-only paired prepare intent');
+  }
+  const ns = ctx.record.namespace;
+  const [wo, ao] = [await observe((n) => deps.observeOptional(n), ns), await observe((n) => deps.observeApiOptional(n), ns)];
+  if (!absentInventory(wo) || !absentInventory(ao)) return keep('a role resource exists or inventory is unreadable');
+  let receipts;
+  try {
+    receipts = await (deps.observeWorkerSubmissionReceipts ?? defaultObserveWorkerSubmissionReceipts(deps.registryRoot))(ctx.record.slotId);
+  } catch {
+    receipts = null;
+  }
+  if (receipts?.ok !== true || receipts.count !== 0) return keep('Worker submission receipts exist or are unreadable');
+  if (deps.lockHeld() !== true) return keep('slot operation lock was lost');
+  try {
+    deps.casPaired({ expectedAgent: w, expectedApi: a, nextAgent: null, nextApi: null, noUnknownMutation: true });
+  } catch (error) {
+    return keep(`rollback was not persisted: ${error?.id ?? 'refused'}`);
+  }
+  return { ok: true, rolledBack: true, retainedJournal: a.journal };
 }
