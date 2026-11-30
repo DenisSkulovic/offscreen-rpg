@@ -56,6 +56,12 @@ function issueConfirmed(slot, permitId, attemptId, executorId = EXECUTOR_A) {
   return acknowledgePermitIssue(prepared, 'confirmed');
 }
 
+function recoverConfirmed(slot, permitId, attemptId, executorId = EXECUTOR_A) {
+  const executor = { executorId, deadlineEpochMs: Date.now() + 60_000, stoppedExecutors: [] };
+  const prepared = recoverIssuePermit(slot, recoveryKey, executor, { executorId, attemptId, permitId });
+  return acknowledgePermitIssue(prepared, 'confirmed');
+}
+
 function assertLibraryError(fn, code) {
   assert.throws(fn, (error) => error instanceof LibraryError && error.code === code);
 }
@@ -82,7 +88,7 @@ describe('effects permit transitions', () => {
       executorId: EXECUTOR_A,
       outcomeCode: 'busy',
     });
-    slot = issueConfirmed(slot, PERMIT_2, ATTEMPT_2, EXECUTOR_B);
+    slot = recoverConfirmed(slot, PERMIT_2, ATTEMPT_2, EXECUTOR_B);
     slot = markEffectReturned(slot, {
       permitId: PERMIT_2,
       executorId: EXECUTOR_B,
@@ -130,7 +136,7 @@ describe('effects permit transitions', () => {
       executorId: EXECUTOR_A,
       outcomeCode: 'busy',
     });
-    slot = issueConfirmed(slot, PERMIT_2, ATTEMPT_2);
+    slot = recoverConfirmed(slot, PERMIT_2, ATTEMPT_2);
     slot = markEffectReturned(slot, {
       permitId: PERMIT_2,
       executorId: EXECUTOR_A,
@@ -180,7 +186,7 @@ describe('effects permit transitions', () => {
         stoppedExecutors: [{ executorId: EXECUTOR_A, exitReceiptId: EXIT_RECEIPT }],
       },
     );
-    slot = issueConfirmed(slot, PERMIT_2, ATTEMPT_2, EXECUTOR_B);
+    slot = recoverConfirmed(slot, PERMIT_2, ATTEMPT_2, EXECUTOR_B);
     assertLibraryError(
       () =>
         settleEffectVerified(slot, {

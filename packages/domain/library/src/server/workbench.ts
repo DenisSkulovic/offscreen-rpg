@@ -106,6 +106,10 @@ import type {
   NamespaceRef,
   ValidatedBodyBinding,
 } from './access.js';
+import {
+  assertNoUnresolvedCustody,
+  assertRetainedMutationAccounting,
+} from '../internal/mutation-accounting.js';
 import { captureLibraryValue, LibraryError } from './capture.js';
 import {
   commitmentNamespace,
@@ -117,7 +121,6 @@ import {
 
 const MUTATION_REQUEST_BYTE_CAP = 128 * 1024;
 const MAX_STAGE_ARTIFACTS = 16;
-const MAX_STAGE_MUTATIONS = 32;
 const MAX_SEAL_SELECTED_ARTIFACTS = 8;
 const MAX_SEAL_DISTINCT_CONSULTATIONS = 32;
 const GENERATION_MAX = 9_007_199_254_740_991n;
@@ -794,18 +797,23 @@ async function assertMutationCapacity(
       throw new LibraryError('limit-exceeded');
     }
   }
-  const receipts = await libraryQuery(tx)
-    .select({ invocationId: libraryMutation.invocationId })
+}
+
+async function assertRetainedAccounting(
+  tx: Transaction,
+  stageId: UUID,
+  invocationId: string,
+  proposedCanonical: string,
+): Promise<void> {
+  const retained = await libraryQuery(tx)
+    .select({
+      invocationId: libraryMutation.invocationId,
+      requestCanonical: libraryMutation.requestCanonical,
+      status: libraryMutation.status,
+    })
     .from(libraryMutation)
-    .where(
-      and(
-        eq(libraryMutation.stageId, stageId),
-        ne(libraryMutation.status, 'refused'),
-      ),
-    );
-  if (receipts.length >= MAX_STAGE_MUTATIONS) {
-    throw new LibraryError('limit-exceeded');
-  }
+    .where(eq(libraryMutation.stageId, stageId));
+  assertRetainedMutationAccounting(retained, invocationId, proposedCanonical);
 }
 
 function effectSlotFromCommitment(
@@ -1054,20 +1062,18 @@ async function verifyConsultations(
 async function assertNoOtherPending(
   tx: Transaction,
   stageId: UUID,
+  pendingInvocationId: string | null,
   invocationId: UUID,
 ): Promise<void> {
-  const [pending] = await libraryQuery(tx)
-    .select()
+  const retained = await libraryQuery(tx)
+    .select({
+      invocationId: libraryMutation.invocationId,
+      requestCanonical: libraryMutation.requestCanonical,
+      status: libraryMutation.status,
+    })
     .from(libraryMutation)
-    .where(
-      and(eq(libraryMutation.stageId, stageId), eq(libraryMutation.status, 'pending')),
-    );
-  if (pending === undefined) {
-    return;
-  }
-  if (pending.invocationId !== invocationId) {
-    throw new LibraryError('busy');
-  }
+    .where(eq(libraryMutation.stageId, stageId));
+  assertNoUnresolvedCustody(pendingInvocationId, retained, invocationId);
 }
 
 type MutationTransactionInput = CapturedMissionMutationInput &
@@ -1185,7 +1191,14 @@ async function runMutationReserveTransaction(
         await assertNoOtherPending(
           tx,
           parseUuid(String(stageRow.id)),
+          stageRow.pendingInvocationId,
           parseUuid(String(request.invocationId)),
+        );
+        await assertRetainedAccounting(
+          tx,
+          parseUuid(String(stageRow.id)),
+          request.invocationId,
+          commitment.canonical,
         );
         await verifyConsultations(tx, deps.authority, scope, request.mutation);
         const storyAttachmentId = await loadStoryAttachmentId(
@@ -1208,6 +1221,7 @@ async function runMutationReserveTransaction(
             and(
               eq(libraryActiveArtifact.stageId, stageRow.id),
               eq(libraryActiveArtifact.artifactId, reserved.artifactId),
+              eq(libraryActiveArtifact.versionId, request.mutation.artifact.versionId),
             ),
           );
         const pendingPointer =
@@ -1229,11 +1243,14 @@ async function runMutationReserveTransaction(
           scopeId: stageRow.storyScopeId,
           namespaceDigest: binding.reservation.namespace.namespaceDigest,
           expectedFence: request.expectedFence,
-          reservedArtifactId: reserved.artifactId,
+          // Discard binds the exact existing target; it reserves no new
+          // document/version identity (the unique reserved-version index
+          // stays owned by the original create/revise row).
+          reservedArtifactId: request.mutation.artifact.artifactId,
           reservedDocumentId: null,
-          reservedArtifactVersionId: reserved.versionId,
-          baseArtifactId: null,
-          baseArtifactVersionId: null,
+          reservedArtifactVersionId: null,
+          baseArtifactId: request.mutation.artifact.artifactId,
+          baseArtifactVersionId: request.mutation.artifact.versionId,
           baseLibraryId: null,
           baseSlotId: null,
           baseMemberVersionId: null,
@@ -1261,7 +1278,14 @@ async function runMutationReserveTransaction(
       await assertNoOtherPending(
         tx,
         parseUuid(String(stageRow.id)),
+        stageRow.pendingInvocationId,
         parseUuid(String(request.invocationId)),
+      );
+      await assertRetainedAccounting(
+        tx,
+        parseUuid(String(stageRow.id)),
+        request.invocationId,
+        commitment.canonical,
       );
 
       const storyAttachmentId = await loadStoryAttachmentId(
@@ -1893,6 +1917,7 @@ async function quarantineMutationPermit(
   stageId: UUID,
   invocationId: UUID,
   remainingMs: number,
+  expected: Readonly<{ permitId: UUID; attemptNumber: 1 | 2 }>,
 ): Promise<void> {
   try {
     await deps.database.transaction(libraryPolicy('mutation', remainingMs), async (tx) => {
@@ -1910,7 +1935,7 @@ async function quarantineMutationPermit(
         throw new LibraryError('not-found');
       }
       const slot = parseMutationPermitState(row.permitState, row);
-      const nextSlot = quarantineEffectSlot(slot);
+      const nextSlot = quarantineEffectSlot(slot, expected);
       await libraryQuery(tx)
         .update(libraryMutation)
         .set({
@@ -2023,7 +2048,7 @@ async function invokeMutationDocumentOrigin(
   } catch (error) {
     if (error instanceof DocumentVersioningError) {
       const code = error.code;
-      if (code === 'unavailable') {
+      if (code === 'unavailable' || code === 'busy') {
         await persistReturnedMutationPermit(
           deps,
           confirmed.stageId,
@@ -2040,6 +2065,7 @@ async function invokeMutationDocumentOrigin(
           confirmed.stageId,
           parseUuid(String(request.invocationId)),
           remainingMs,
+          { permitId: confirmed.permitId, attemptNumber: confirmed.attemptNumber },
         );
         throw new LibraryError('conflict');
       }
@@ -2048,6 +2074,7 @@ async function invokeMutationDocumentOrigin(
         confirmed.stageId,
         parseUuid(String(request.invocationId)),
         remainingMs,
+        { permitId: confirmed.permitId, attemptNumber: confirmed.attemptNumber },
       );
       throw new LibraryError('conflict');
     }
@@ -2099,6 +2126,19 @@ export async function dispatchMutation(
     pending.mutationRow.namespaceDigest as Sha256,
   );
 
+  // Validate the durable namespace against the captured trusted configuration
+  // BEFORE any permit is minted; a mismatch must leave zero durable permit state.
+  const namespace = await loadMutationNamespace(
+    deps,
+    pending.mutationRow.scopeId as UUID,
+    pending.mutationRow.namespaceDigest as Sha256,
+    remainingMs,
+  );
+  const versioning = deps.resolver.resolveNamespace(
+    namespace.namespaceRef,
+    namespace.descriptor,
+  );
+
   const confirmed = await issueConfirmedMutationPermit(
     deps,
     input,
@@ -2108,20 +2148,7 @@ export async function dispatchMutation(
     remainingMs,
   );
 
-  const namespace = await loadMutationNamespace(
-    deps,
-    pending.mutationRow.scopeId as UUID,
-    pending.mutationRow.namespaceDigest as Sha256,
-    remainingMs,
-  );
-
-  const resolver = deps.resolver;
-  let confirmedRevision: ConfirmedRevisionRef;
-  const versioning = resolver.resolveNamespace(
-    namespace.namespaceRef,
-    namespace.descriptor,
-  );
-  confirmedRevision = await invokeMutationDocumentOrigin(
+  const confirmedRevision: ConfirmedRevisionRef = await invokeMutationDocumentOrigin(
     deps,
     confirmed,
     pending.mutationRow,
@@ -2575,6 +2602,8 @@ type SettleMutationTransactionInput = Readonly<{
   remainingMs: number;
 }>;
 
+const SETTLE_REFUSED_AFTER_QUARANTINE = Symbol('settle-refused-after-quarantine');
+
 async function runMutationSettleTransaction(
   deps: WorkbenchDependencies,
   input: SettleMutationTransactionInput,
@@ -2593,8 +2622,9 @@ async function runMutationSettleTransaction(
     throw new LibraryError('invalid-input');
   }
 
+  let settled: MutationReceipt | typeof SETTLE_REFUSED_AFTER_QUARANTINE;
   try {
-    return await deps.database.transaction(
+    settled = await deps.database.transaction(
       libraryPolicy('mutation', remainingMs),
       async (tx) => {
         const binding = await deps.authority.lockEligible(tx, {
@@ -2691,7 +2721,9 @@ async function runMutationSettleTransaction(
                 eq(libraryMutation.invocationId, request.invocationId),
               ),
             );
-          throw new LibraryError('not-eligible');
+          // The quarantine above must commit; report the refusal only after
+          // this transaction has succeeded (a throw here would roll it back).
+          return SETTLE_REFUSED_AFTER_QUARANTINE;
         }
 
         const stageGrants = grantTuplesFromStageRow(stageRow);
@@ -2704,20 +2736,6 @@ async function runMutationSettleTransaction(
           binding.reservation.namespace.namespaceDigest,
         );
         const current = latestEffectAttempt(slot);
-        if (slot.attemptCount >= 2 && current !== undefined) {
-          const replayVerified =
-            current.state === 'verified' &&
-            current.attemptNumber === dispatchResult.attemptNumber &&
-            current.permitId === dispatchResult.permitId &&
-            current.confirmedRef !== undefined &&
-            current.confirmedRef.documentId === dispatchResult.confirmedRevision.documentId &&
-            current.confirmedRef.revisionId === dispatchResult.confirmedRevision.revisionId &&
-            current.confirmedRef.generation === dispatchResult.confirmedRevision.generation;
-          if (!replayVerified) {
-            throw new LibraryError('not-eligible');
-          }
-        }
-
         if (current === undefined) {
           throw new LibraryError('not-eligible');
         }
@@ -2891,6 +2909,10 @@ async function runMutationSettleTransaction(
   } catch (error) {
     propagateTransactionError(error);
   }
+  if (settled === SETTLE_REFUSED_AFTER_QUARANTINE) {
+    throw new LibraryError('not-eligible');
+  }
+  return settled;
 }
 
 export async function settleMutation(
@@ -2969,6 +2991,42 @@ async function issueRecoveredMutationPermit(
     throw new LibraryError('conflict');
   }
 
+  // Off-lock revalidation BEFORE any recovery permit state: original canonical
+  // request, consultation records, selected source bytes and trusted namespace.
+  const recoveryView = await deps.database.transaction(
+    libraryPolicy('read', remainingMs),
+    async (tx) => loadKnowledgeViewForStage(tx, preview.stageRow),
+  );
+  const pending = await loadPendingMutationContext(
+    deps,
+    scope,
+    recoveryView,
+    request,
+    remainingMs,
+  );
+  const recoveryCommitment = mutationRequestCommitment(scope, pending.stageId, request);
+  if (
+    pending.mutationRow.requestCanonical !== recoveryCommitment.canonical ||
+    pending.mutationRow.requestDigest !== recoveryCommitment.digest
+  ) {
+    throw new LibraryError('conflict');
+  }
+  await verifyMutationConsultationsOffLock(
+    deps,
+    scope,
+    request.mutation,
+    pending.consultations,
+    pending.consultationSources,
+    pending.mutationRow.namespaceDigest as Sha256,
+  );
+  const recoveryNamespace = await loadMutationNamespace(
+    deps,
+    pending.mutationRow.scopeId as UUID,
+    pending.mutationRow.namespaceDigest as Sha256,
+    remainingMs,
+  );
+  deps.resolver.resolveNamespace(recoveryNamespace.namespaceRef, recoveryNamespace.descriptor);
+
   try {
     return await deps.database.transaction(
       libraryPolicy('mutation', remainingMs),
@@ -2981,6 +3039,17 @@ async function issueRecoveredMutationPermit(
           invocationId: request.invocationId,
         });
         assertEligibleRunning(binding, scope, binding.view);
+        if (binding.invocation === null) {
+          throw new LibraryError('not-eligible');
+        }
+        assertInvocationBinding(
+          binding.invocation,
+          scope,
+          preview.stageRow.id as UUID,
+          recoveryCommitment.canonical,
+          recoveryCommitment.digest,
+          request,
+        );
 
         const [stageRow] = await libraryQuery(tx)
           .select()
@@ -2991,6 +3060,9 @@ async function issueRecoveredMutationPermit(
           throw new LibraryError('not-found');
         }
         if (stageRow.state !== 'open') {
+          throw new LibraryError('not-eligible');
+        }
+        if (stageRow.pendingInvocationId !== request.invocationId) {
           throw new LibraryError('not-eligible');
         }
 
@@ -3009,6 +3081,34 @@ async function issueRecoveredMutationPermit(
         }
         if (mutationRow.requestDigest !== key.expectedRequestDigest) {
           throw new LibraryError('conflict');
+        }
+        if (
+          mutationRow.requestCanonical !== recoveryCommitment.canonical ||
+          mutationRow.requestDigest !== recoveryCommitment.digest
+        ) {
+          throw new LibraryError('conflict');
+        }
+        if (stageRow.fence !== mutationRow.expectedFence) {
+          throw new LibraryError('conflict');
+        }
+        if (stageRow.storyScopeId !== mutationRow.scopeId) {
+          throw new LibraryError('conflict');
+        }
+        if (!grantsEqual(grantTuplesFromStageRow(stageRow), binding.grants)) {
+          throw new LibraryError('not-eligible');
+        }
+        await assertNamespaceBinding(
+          tx,
+          parseUuid(String(stageRow.storyScopeId)),
+          binding.reservation.namespace.namespaceDigest,
+        );
+        if (mutationRow.namespaceDigest !== binding.reservation.namespace.namespaceDigest) {
+          throw new LibraryError('conflict');
+        }
+        for (const record of pending.consultations) {
+          if (!grantsEqual(record.capturedGrantTuples, binding.grants)) {
+            throw new LibraryError('not-eligible');
+          }
         }
 
         let slot = parseMutationPermitState(mutationRow.permitState, mutationRow);
@@ -3214,7 +3314,15 @@ export async function abandonMutation(
     return await deps.database.transaction(
       libraryPolicy('mutation', remainingMs),
       async (tx) => {
-        await deps.authority.lockCustody(tx, parsedScope);
+        const custody = await deps.authority.lockCustody(tx, parsedScope);
+        // Exact custody binding and current terminal authority. A live or
+        // foreign mission is refused; abandonment never restores active state.
+        if (!missionScopeEqual(custody.scope, parsedScope)) {
+          throw new LibraryError('not-found');
+        }
+        if (custody.phase !== 'terminated') {
+          throw new LibraryError('not-eligible');
+        }
 
         const [stageRow] = await libraryQuery(tx)
           .select()
@@ -3226,6 +3334,13 @@ export async function abandonMutation(
         }
         if (stageRow.missionId !== parsedScope.missionId) {
           throw new LibraryError('not-found');
+        }
+        if (stageRow.state !== 'open') {
+          throw new LibraryError('not-eligible');
+        }
+        // The original pending pointer must be exactly the retained receipt.
+        if (stageRow.pendingInvocationId !== parsedKey.originalId) {
+          throw new LibraryError('not-eligible');
         }
 
         const [mutationRow] = await libraryQuery(tx)
@@ -3241,24 +3356,31 @@ export async function abandonMutation(
         if (mutationRow === undefined || mutationRow.status !== 'pending') {
           throw new LibraryError('not-eligible');
         }
-        if (mutationRow.requestDigest !== parsedKey.expectedRequestDigest) {
+        if (
+          mutationRow.requestDigest !== parsedKey.expectedRequestDigest ||
+          createHash('sha256').update(mutationRow.requestCanonical).digest('hex') !==
+            mutationRow.requestDigest
+        ) {
           throw new LibraryError('conflict');
         }
 
         const slot = parseMutationPermitState(mutationRow.permitState, mutationRow);
         const { slot: abandonedSlot, held } = abandonEffectSlot(slot, parsedKey);
 
-        const pendingPointer =
-          stageRow.pendingInvocationId === parsedKey.originalId
-            ? null
-            : stageRow.pendingInvocationId;
+        // Clear only the verified matching pointer; all receipts and attempt
+        // history stay retained.
         await libraryQuery(tx)
           .update(libraryStage)
           .set({
             state: 'abandoned',
-            pendingInvocationId: pendingPointer,
+            pendingInvocationId: null,
           })
-          .where(eq(libraryStage.id, stageRow.id));
+          .where(
+            and(
+              eq(libraryStage.id, stageRow.id),
+              eq(libraryStage.pendingInvocationId, parsedKey.originalId),
+            ),
+          );
 
         await libraryQuery(tx)
           .update(libraryMutation)

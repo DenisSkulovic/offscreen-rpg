@@ -217,7 +217,7 @@ export function createLibraryService(input: CreateLibraryServiceInput) {
             request,
             remainingMs(),
           );
-          if (!('disposition' in reserved)) {
+          if (reserved.disposition !== 'pending') {
             return reserved;
           }
           const dispatch: MutationDispatchResult = await workbench.mutation.dispatchMutation(
