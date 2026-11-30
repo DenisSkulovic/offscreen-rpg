@@ -1,6 +1,6 @@
 # IF-E1-01 | task queue
 
-Base SHA: `5d2e36946ad2e9237a445d86e64c5d41bd7d001c`; latest: recheck. Change state: READY; not commissioned. Contract owners: [CHANGE](CHANGE.md), [SOURCE-MAP](SOURCE-MAP.md). Shared path lock: `packages/usage-policy/package.json` (exports only); serialize manifest edits.
+Base SHA: `7107171058de7bc4d02c204d2d2631f3ed83a875`. Change state: commissioned; selected task T01. Contract owners: [CHANGE](CHANGE.md), [SOURCE-MAP](SOURCE-MAP.md). Shared path lock: `packages/usage-policy/package.json` (exports only); serialize manifest edits.
 
 Tasks: T01 → T02; selected task: none. Serial only; no concurrent child writes or builds.
 
