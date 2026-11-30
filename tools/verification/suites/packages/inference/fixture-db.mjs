@@ -577,15 +577,17 @@ export function createSqlHarness(deps) {
           await publish('account', accountId, variant === 'empty' ? [] : [def('acct-money', 'account', 'microusd', opts.accountCap ?? 50_000, 1, window)]);
         }
       }
+      const recipeId = opts.recipeId ?? 'read-then-result.v1';
+      if (recipeId !== 'direct.v1' && recipeId !== 'read-then-result.v1') throw fail('recipe-invalid');
       const grantId = randomUUID(); const operationId = randomUUID();
       if (opts.replaceGrant && base) await ctx.q('UPDATE storyteller_current_owner_grant SET enabled=false, revoked_at=now() WHERE run_id=$1 AND revoked_at IS NULL', [runId]);
       const expiresAtMs = (await dbNow()) + 600_000;
       const grantRow = { id: grantId, revision: 1, userId, accountId, runId, requestedRoute: FIXTURE_ROUTE_ID, requestedFundingMode: 'prepaid', operatorId: target.grantIssuerId, noExpiry: false, expiresAt: new Date(expiresAtMs).toISOString(), enabled: true, revokedAt: null };
-      const binding = { operationId, grantId, grantRevision: 1, ownerId: userId, accountId, runId, purpose: 'fixture-purpose', routeId: FIXTURE_ROUTE_ID, recipeId: 'read-then-result.v1', storyId: null, expiresAt: new Date(expiresAtMs), approvalHash: '', approvalIdentity: '' };
+      const binding = { operationId, grantId, grantRevision: 1, ownerId: userId, accountId, runId, purpose: 'fixture-purpose', routeId: FIXTURE_ROUTE_ID, recipeId, storyId: null, expiresAt: new Date(expiresAtMs), approvalHash: '', approvalIdentity: '' };
       const hash = A.computeGrantApprovalHash(A.buildGrantApprovalTuple({ binding, grant: grantRow, route }));
       await ctx.q(`INSERT INTO storyteller_current_owner_grant (id, revision, user_id, account_id, run_id, entitlement_profile, enabled, no_expiry, expires_at, requested_route, requested_funding_mode, operator_id, approval_identity)
         VALUES ($1,1,$2,$3,$4,$5::jsonb,true,false,$6,$7,'prepaid',$8,$9)`, [grantId, userId, accountId, runId, JSON.stringify({ ...profileBase('fixture-entitlement.v1'), windows: [] }), new Date(expiresAtMs), FIXTURE_ROUTE_ID, target.grantIssuerId, A.approvalIdentityFromHash(hash)]);
-      const s = { operationId, grantId, userId, accountId, runId, ownerId: userId, expiresAtMs, deadlineMs: null, deadlineOffsetMs: opts.deadlineMs ?? 150_000, native: null, attempts: new Map() };
+      const s = { operationId, grantId, userId, accountId, runId, ownerId: userId, recipeId, expiresAtMs, deadlineMs: null, deadlineOffsetMs: opts.deadlineMs ?? 150_000, native: null, attempts: new Map() };
       s.native = { namespaceId: NS_ID, namespaceName: 'fixture-ns', workflowId: `wf-${operationId}`, runNativeId: `run-${operationId}`, workflowType: 'typedInferenceMission', taskQueue: 'if-e1-typed-fixture' };
       scenarios.push(s);
       return s;
@@ -599,18 +601,19 @@ export function createSqlHarness(deps) {
     const opOf = (s, o) => o.custody ?? null;
     const custodyFor = async (o = {}) => o.custody ?? (await getRuntime());
     const open = async (s, o = {}) => {
+      if (o.recipeId !== undefined && o.recipeId !== s.recipeId) throw fail('recipe-mismatch');
       const op = await getOperator();
-      const bound = await op.bindGrant({ operationId: s.operationId, grantId: s.grantId, ownerId: s.ownerId, accountId: s.accountId, runId: s.runId, purpose: 'fixture-purpose', recipeId: 'read-then-result.v1', storyId: null, routeId: FIXTURE_ROUTE_ID });
+      const bound = await op.bindGrant({ operationId: s.operationId, grantId: s.grantId, ownerId: s.ownerId, accountId: s.accountId, runId: s.runId, purpose: 'fixture-purpose', recipeId: s.recipeId, storyId: null, routeId: FIXTURE_ROUTE_ID });
       if (!o.second) must(bound, 'bind-grant');
       s.deadlineMs ??= (await dbNow()) + s.deadlineOffsetMs;
-      const intent = { operationId: s.operationId, grantId: s.grantId, ownerId: s.ownerId, accountId: s.accountId, runId: s.runId, storyId: null, purpose: 'fixture-purpose', recipeId: 'read-then-result.v1', routeId: FIXTURE_ROUTE_ID, deadlineMs: s.deadlineMs, native: s.native, admissionHash: sha(`admission:${s.operationId}`) };
+      const intent = { operationId: s.operationId, grantId: s.grantId, ownerId: s.ownerId, accountId: s.accountId, runId: s.runId, storyId: null, purpose: 'fixture-purpose', recipeId: s.recipeId, routeId: FIXTURE_ROUTE_ID, deadlineMs: s.deadlineMs, native: s.native, admissionHash: sha(`admission:${s.operationId}`) };
       const evidence = await (await authorityFor('runtime')).verifyAdmission(intent);
       const c = await custodyFor(o);
       o.arm?.();
       return c.openOperation(intent, evidence);
     };
     const nativeFor = (s, ordinal) => ({ ...s.native, activityId: `act-${ordinal}`, nativeAttempt: 1, activityType: 'invokeModel', isLocal: false, inWorkflow: true });
-    const wireFor = (s, ordinal, mismatch = false) => ({ wireHash: sha(`wire-${s.operationId}-${ordinal}${mismatch ? '-x' : ''}`), wireBytes: 512, phase: ordinal === 1 ? 'tool' : 'terminal', routeHash: route.routeHash });
+    const wireFor = (s, ordinal, mismatch = false) => ({ wireHash: sha(`wire-${s.operationId}-${ordinal}${mismatch ? '-x' : ''}`), wireBytes: 512, phase: (s.recipeId === 'direct.v1' || ordinal === 2) ? 'terminal' : 'tool', routeHash: route.routeHash });
     const reserveRequest = (s, ordinal, o = {}) => ({ native: nativeFor(s, o.distinctActivity ? ordinal + 100 : ordinal), wire: wireFor(s, ordinal, o.wireMismatch) });
     const reserve = async (s, ordinal, o = {}) => {
       const c = await custodyFor(o);
@@ -802,6 +805,14 @@ export function createSqlHarness(deps) {
       chamberAggregateZeroReserve: () => (deps.chamberAggregateZeroReserve ? deps.chamberAggregateZeroReserve(ctx) : chamberAggregateZeroReserve(ctx, ensureActive)),
       crossFixedBoundaryWithDbClock: async (s) => { await pollDbClockPast(s, 6000, 20_000); },
       canary: deps.canary ?? null,
+      attemptCounts: async (operationId) => {
+        const r = (await ctx.q(`SELECT count(*)::int AS attempts, count(*) FILTER (WHERE state = 'settled')::int AS settled FROM inference_attempt WHERE operation_id = $1`, [operationId]))[0];
+        return { attempts: r.attempts, settled: r.settled };
+      },
+      operationNative: async (operationId) => {
+        const r = (await ctx.q(`SELECT namespace_id::text AS namespace_id, convert_from(namespace_name,'UTF8') AS namespace_name, convert_from(workflow_id,'UTF8') AS workflow_id, convert_from(run_native_id,'UTF8') AS run_native_id, convert_from(workflow_type,'UTF8') AS workflow_type, convert_from(task_queue,'UTF8') AS task_queue FROM inference_operation WHERE id = $1`, [operationId]))[0];
+        return r ? { namespaceId: r.namespace_id, namespaceName: r.namespace_name, workflowId: r.workflow_id, runNativeId: r.run_native_id, workflowType: r.workflow_type, taskQueue: r.task_queue } : null;
+      },
       ports: async () => ({ runtime: await getRuntime(), operator: await getOperator() }),
       close: async () => { for (const c of closers.splice(0)) await c?.(); },
     });
