@@ -44,6 +44,7 @@
     "@offscreen/admin-interface": "workspace:*",
     "@offscreen/api": "workspace:*",
     "@offscreen/api-lab": "workspace:*",
+    "@offscreen/cache": "workspace:*",
     "@offscreen/content-packages": "workspace:*",
     "@offscreen/game-authority-protocol": "workspace:*",
     "@offscreen/db": "workspace:*",

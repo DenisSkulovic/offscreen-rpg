@@ -5,6 +5,13 @@ import {
   type DraftContent,
 } from '@offscreen/story-interface/drafts';
 import { queryKeys } from '@/src/shared/api/query-keys';
+import {
+  assertClientCapture,
+  assertCurrentOwner,
+  useWebOwnerFence,
+  type OwnerCapture,
+} from '@/src/shared/api/web-owner';
+import { webFetch } from '@/src/shared/api/web-transport';
 
 export type FrozenDraftSave = {
   draftId: string;
@@ -19,41 +26,55 @@ export type DraftSaveResult =
   | { kind: 'unavailable' };
 
 export async function saveDraftFrozen(
+  capture: OwnerCapture,
   frozen: FrozenDraftSave,
   signal?: AbortSignal,
 ): Promise<DraftSaveResult> {
-  const response = await fetch(`/api/drafts/${frozen.draftId}`, {
+  const response = await webFetch(capture, `/drafts/${frozen.draftId}`, {
     method: 'PUT',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
       ...frozen.content,
       expectedRevision: frozen.expectedRevision,
     }),
-    signal: signal ?? AbortSignal.timeout(15_000),
+    timeoutMs: 15_000,
+    ...(signal ? { signal } : {}),
   });
   if (response.status === 409) {
+    assertCurrentOwner(capture);
     return { kind: 'conflict' };
   }
   if (response.status === 401) {
+    assertCurrentOwner(capture);
     return { kind: 'unauthorized' };
   }
   if (!response.ok) {
+    assertCurrentOwner(capture);
     return { kind: 'unavailable' };
   }
-  return {
-    kind: 'saved',
-    draft: draftSchema.parse(await response.json()),
-  };
+  const draft = draftSchema.parse(await response.json());
+  assertCurrentOwner(capture);
+  return { kind: 'saved', draft };
 }
+
+type DraftSaveEnvelope = { capture: OwnerCapture; frozen: FrozenDraftSave };
 
 export function useDraftSave(viewerId: string) {
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (frozen: FrozenDraftSave) => saveDraftFrozen(frozen),
+  const fence = useWebOwnerFence();
+  const mutation = useMutation({
+    mutationFn: ({ capture, frozen }: DraftSaveEnvelope) =>
+      saveDraftFrozen(capture, frozen),
     retry: 0,
     networkMode: 'always' as const,
-    onSuccess: (result, frozen) => {
+    onSuccess: (result, { capture, frozen }) => {
       if (result.kind !== 'saved') {
+        return;
+      }
+      // Stale owner or foreign client: no cache write, no invalidation.
+      try {
+        assertClientCapture(queryClient, capture);
+      } catch {
         return;
       }
       queryClient.setQueryData(
@@ -65,4 +86,10 @@ export function useDraftSave(viewerId: string) {
       });
     },
   });
+  // Capture the initiating owner synchronously at the explicit save action.
+  async function mutateAsync(frozen: FrozenDraftSave) {
+    const capture = fence.capture();
+    return mutation.mutateAsync({ capture, frozen });
+  }
+  return { ...mutation, mutateAsync };
 }

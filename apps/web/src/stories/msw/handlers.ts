@@ -1,22 +1,75 @@
-import { http, HttpResponse } from 'msw';
+import { http, HttpResponse, type HttpResponseResolver, type PathParams } from 'msw';
 import { makeDraft, fixtureDraftId } from '@/src/test/draft-fixtures';
 import { makeStorySnapshot, fixtureIds } from '@/src/test/story-fixtures';
+import { playerTag } from '@/src/test/web-owner-fixture';
+
+const V1 = '/api/web/v1';
+const PROTOCOL = 'X-Offscreen-Web-Protocol';
+const OWNER = 'X-Offscreen-Owner';
+
+/**
+ * The synthetic fixture owner every guarded story/test mounts under (08 fixture,
+ * `withIsolatedQueryClient` default). Never a production identity.
+ */
+export const storyOwnerTag = playerTag();
+
+function marked(response: Response, ownerTag: string | null): Response {
+  response.headers.set(PROTOCOL, '1');
+  if (ownerTag !== null) response.headers.set(OWNER, ownerTag);
+  return response;
+}
+
+/**
+ * Guarded v1 handler: refuses (marker only, no owner echo) when the request
+ * does not carry the expected synthetic owner tag; otherwise marks the
+ * resolver's response with the protocol marker and the matching owner tag.
+ */
+function guarded(
+  method: 'get' | 'put',
+  path: string,
+  resolver: HttpResponseResolver<PathParams, any, any>,
+  expectedTag: string = storyOwnerTag,
+) {
+  return http[method](`${V1}${path}`, async (info) => {
+    if (info.request.headers.get(OWNER) !== expectedTag) {
+      return marked(
+        HttpResponse.json({ code: 'web_owner_changed', error: 'owner mismatch' }, { status: 409 }),
+        null,
+      );
+    }
+    const result = await resolver(info);
+    if (!(result instanceof Response)) {
+      return marked(HttpResponse.json({ error: 'no response' }, { status: 500 }), null);
+    }
+    // Refusals (non-2xx) carry the marker only; success echoes the owner.
+    return marked(result, result.ok ? expectedTag : null);
+  });
+}
+
+export const guardedGet = (
+  path: string,
+  resolver: HttpResponseResolver<PathParams, any, any>,
+) => guarded('get', path, resolver);
+export const guardedPut = (
+  path: string,
+  resolver: HttpResponseResolver<PathParams, any, any>,
+) => guarded('put', path, resolver);
 
 export const emptyStoriesHandlers = [
-  http.get('/api/stories', () =>
+  guardedGet('/stories', () =>
     HttpResponse.json({ items: [], nextBefore: null }),
   ),
 ];
 
-/** First-page stories failure — must not render verified-empty copy. */
+/** First-page stories failure (domain 500: a marked 503 would suspend the owner by design) — must not render verified-empty copy. */
 export const failedStoriesHandlers = [
-  http.get('/api/stories', () =>
-    HttpResponse.json({ message: 'unavailable' }, { status: 503 }),
+  guardedGet('/stories', () =>
+    HttpResponse.json({ message: 'unavailable' }, { status: 500 }),
   ),
 ];
 
 export const oneStoryHandlers = [
-  http.get('/api/stories', () =>
+  guardedGet('/stories', () =>
     HttpResponse.json({
       items: [
         {
@@ -32,7 +85,7 @@ export const oneStoryHandlers = [
 ];
 
 export const pagedStoriesHandlers = [
-  http.get('/api/stories', ({ request }) => {
+  guardedGet('/stories', ({ request }) => {
     const before = new URL(request.url).searchParams.get('before');
     if (before) {
       return HttpResponse.json({
@@ -62,16 +115,16 @@ export const pagedStoriesHandlers = [
 ];
 
 export const emptyDraftsHandlers = [
-  http.get('/api/drafts', () =>
+  guardedGet('/drafts', () =>
     HttpResponse.json({ items: [], nextCursor: null }),
   ),
 ];
 
 export const draftConflictHandlers = [
-  http.get(`/api/drafts/${fixtureDraftId}`, () =>
+  guardedGet(`/drafts/${fixtureDraftId}`, () =>
     HttpResponse.json(makeDraft()),
   ),
-  http.put(`/api/drafts/${fixtureDraftId}`, () =>
+  guardedPut(`/drafts/${fixtureDraftId}`, () =>
     HttpResponse.json(
       { error: 'Revision conflict', code: 'conflict' },
       { status: 409 },
@@ -80,19 +133,19 @@ export const draftConflictHandlers = [
 ];
 
 export const emptyPresetHandlers = [
-  http.get('/api/stories/presets/catalogue', () => HttpResponse.json([])),
-  http.get('/api/stories/presets', () => HttpResponse.json([])),
+  guardedGet('/stories/presets/catalogue', () => HttpResponse.json([])),
+  guardedGet('/stories/presets', () => HttpResponse.json([])),
 ];
 
 /** Explicit deny: Chamber tools are absent on ordinary Nest boot. */
 export const chamberDeniedHandlers = [
-  http.get('/api/chamber-tools/stories/:id', () =>
+  guardedGet('/chamber-tools/stories/:id', () =>
     HttpResponse.json(
       { error: 'Chamber tools are not mounted on this API.' },
       { status: 404 },
     ),
   ),
-  http.post('/api/stories/:id/chamber', () =>
+  guardedPut('/stories/:id/chamber', () =>
     HttpResponse.json(
       { error: 'Chamber tools are not mounted on this API.' },
       { status: 404 },
@@ -101,7 +154,7 @@ export const chamberDeniedHandlers = [
 ];
 
 export const storySnapshotHandlers = [
-  http.get(`/api/stories/${fixtureIds.storyId}`, () =>
+  guardedGet(`/stories/${fixtureIds.storyId}`, () =>
     HttpResponse.json(makeStorySnapshot()),
   ),
 ];

@@ -10,6 +10,9 @@ import {
   renderWorkloadDocuments,
 } from '../../../workloads/render.mjs';
 
+// install.sh now takes the shared edge lock under $HOME; keep every spawned install in a private HOME.
+process.env.HOME = mkdtempSync(join(tmpdir(), 'overlay-guard-home-'));
+
 const appReleaseDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const repoRoot = join(appReleaseDir, '../../..');
 const releaseInstallPath = join(repoRoot, 'infra/environments/release/install.sh');
@@ -385,4 +388,24 @@ test('release render CLI output is parseable for install groups', () => {
     assert.equal(result.status, 0, result.stderr);
     assert.ok(parseWorkloadDocuments(result.stdout).length > 0);
   }
+});
+test('release web binds only profile and namespace keys with an HTTP ready probe', () => {
+  const web = edgeDocs.find((doc) => doc.kind === 'Deployment' && doc.metadata.name === 'game-web');
+  assert.ok(web);
+  const container = web.spec.template.spec.containers[0];
+  assert.equal(envBlock(containerEnv(web), 'OFFSCREEN_WEB_PROFILE')?.value, 'release-edge');
+  assert.equal(envBlock(containerEnv(web), 'OFFSCREEN_WEB_API_NAMESPACE')?.value, 'lab-edge');
+  assert.equal(envBlock(containerEnv(web), 'API_PROXY_ORIGIN'), undefined);
+  assert.equal(envBlock(containerEnv(web), 'API_INTERNAL_ORIGIN'), undefined);
+  assert.deepEqual(container.readinessProbe.httpGet, { path: '/healthz/ready', port: 'http' });
+  assert.equal(container.readinessProbe.tcpSocket, undefined);
+});
+
+
+test('install.sh keeps the pre-mutation refusals before any edge lock observation or apply, and no joint edge kubectl apply remains', () => {
+  const source = readFileSync(releaseInstallPath, 'utf8');
+  const code = source.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
+  assert.ok(!code.split('\n').some((l) => /KUBECTL\[@\]\}"\s+apply/.test(l) && /edge\.apply\.yaml|EDGE_ROUTE_YAML/.test(l)));
+  assert.ok(code.indexOf('is missing') > 0);
+  assert.ok(code.indexOf('run-prepared') > code.indexOf('workers.apply.yaml'));
 });

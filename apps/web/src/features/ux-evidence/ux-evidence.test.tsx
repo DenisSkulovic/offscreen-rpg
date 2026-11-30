@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import {
   afterAll,
@@ -16,7 +16,9 @@ import { StoryDemo } from '../../../app/demo/story-demo';
 import { PublicPortal } from '@/src/features/public-portal/public-portal';
 import { StoryFrame } from '@/src/features/play/ui/story-frame';
 import { LiveStoryList } from '@/src/features/stories/library/live-story-list';
-import { createBrowserQueryClient } from '@/src/shared/api/query-client';
+import { OwnerFenceContext } from '@/src/shared/api/web-owner';
+import { makeBoundOwner } from '@/src/test/web-owner-fixture';
+import { guardedGet } from '@/src/stories/msw/handlers';
 
 vi.mock('next/font/google', () => ({
   Fraunces: () => ({ className: '', variable: '--public-display' }),
@@ -78,17 +80,19 @@ describe('UX11 visual/a11y evidence (shipped surfaces)', () => {
   });
 
   it('rejects the false empty-library state when stories fail (counterexample)', async () => {
-    const queryClient = createBrowserQueryClient();
+    const { fence, queryClient } = makeBoundOwner();
     queryClient.setDefaultOptions({ queries: { retry: false } });
     server.use(
-      http.get('/api/stories', () =>
-        HttpResponse.json({ message: 'down' }, { status: 503 }),
+      guardedGet('/stories', () =>
+        HttpResponse.json({ message: 'down' }, { status: 500 }),
       ),
     );
     render(
-      <QueryClientProvider client={queryClient}>
-        <LiveStoryList viewerId="ux11-viewer" />
-      </QueryClientProvider>,
+      <OwnerFenceContext.Provider value={fence}>
+        <QueryClientProvider client={queryClient}>
+          <LiveStoryList viewerId="ux11-viewer" />
+        </QueryClientProvider>
+      </OwnerFenceContext.Provider>,
     );
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent(

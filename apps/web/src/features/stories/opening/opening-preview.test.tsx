@@ -1,4 +1,5 @@
-import { http, HttpResponse, delay } from 'msw';
+import { Component, type ReactNode } from 'react';
+import { http, HttpResponse, delay, type JsonBodyType } from 'msw';
 import { setupServer } from 'msw/node';
 import {
   afterAll,
@@ -13,10 +14,14 @@ import {
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { createBrowserQueryClient } from '@/src/shared/api/query-client';
+import { OwnerFenceContext } from '@/src/shared/api/web-owner';
+import {
+  WEB_V1_OWNER_HEADER,
+  WEB_V1_PROTOCOL_HEADER,
+} from '@/src/shared/api/web-transport';
+import { deferred, makeBoundOwner } from '@/src/test/web-owner-fixture';
 import { queryKeys } from '@/src/shared/api/query-keys';
 import {
-  clearStartEnvelope,
   saveStartEnvelope,
   type FrozenStartEnvelope,
 } from '@/src/shared/api/start-intent-store';
@@ -36,18 +41,33 @@ vi.mock('@/src/features/session/session-refresh', () => ({
 const server = setupServer();
 const viewerId = 'viewer-opening';
 
+// Explicit owner per test (capture-first); QueryClient is fence-associated.
+let owner = makeBoundOwner();
+
+/** Marked, owner-tagged guarded response (never a blanket fetch wrapper). */
+function marked(body: JsonBodyType, init: { status?: number } = {}) {
+  return HttpResponse.json(body, {
+    ...init,
+    headers: {
+      [WEB_V1_PROTOCOL_HEADER]: '1',
+      [WEB_V1_OWNER_HEADER]: owner.capture.ref.tag,
+    },
+  });
+}
+
 beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' });
 });
 
 beforeEach(() => {
+  owner = makeBoundOwner();
   sessionStorage.clear();
   window.history.replaceState(null, '', `/stories/${fixtureDraftId}/preview`);
 });
 
 afterEach(() => {
   server.resetHandlers();
-  clearStartEnvelope(viewerId, fixtureStartStoryId);
+  sessionStorage.clear();
   vi.restoreAllMocks();
 });
 
@@ -55,12 +75,25 @@ afterAll(() => {
   server.close();
 });
 
+/** The keyed provider remounts on owner end in production; here contain the render throw. */
+class OwnerEndBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  override render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
 function renderPreview(preview = makeOpeningPreview(), draft = makeDraft()) {
-  const queryClient = createBrowserQueryClient();
+  const { queryClient } = owner;
   queryClient.setQueryData(queryKeys.draftOpening(viewerId, draft.id), preview);
   return {
     queryClient,
     ...render(
+      <OwnerFenceContext.Provider value={owner.fence}>
+      <OwnerEndBoundary>
       <QueryClientProvider client={queryClient}>
         <OpeningPreviewPanel
           viewerId={viewerId}
@@ -68,7 +101,9 @@ function renderPreview(preview = makeOpeningPreview(), draft = makeDraft()) {
           initial={preview}
           mechanicalContent={[]}
         />
-      </QueryClientProvider>,
+      </QueryClientProvider>
+      </OwnerEndBoundary>
+      </OwnerFenceContext.Provider>,
     ),
   };
 }
@@ -102,9 +137,9 @@ describe('OpeningPreviewPanel Start recovery', () => {
       .mockImplementation(() => undefined);
     let putBody: unknown;
     server.use(
-      http.put(`/api/stories/:storyId/start`, async ({ request }) => {
+      http.put(`/api/web/v1/stories/:storyId/start`, async ({ request }) => {
         putBody = await request.json();
-        return HttpResponse.json(makeStorySnapshot());
+        return marked(makeStorySnapshot());
       }),
     );
 
@@ -135,22 +170,22 @@ describe('OpeningPreviewPanel Start recovery', () => {
       .mockImplementation(() => undefined);
     let puts = 0;
     let gets = 0;
-    saveStartEnvelope(frozenStart());
+    saveStartEnvelope(owner.capture, frozenStart());
     window.history.replaceState(
       null,
       '',
       `/stories/${fixtureDraftId}/preview?story=${fixtureStartStoryId}`,
     );
     server.use(
-      http.get(`/api/stories/${fixtureStartStoryId}`, () => {
+      http.get(`/api/web/v1/stories/${fixtureStartStoryId}`, () => {
         gets += 1;
-        return HttpResponse.json(
+        return marked(
           makeStorySnapshot({ id: fixtureStartStoryId }),
         );
       }),
-      http.put(`/api/stories/${fixtureStartStoryId}/start`, () => {
+      http.put(`/api/web/v1/stories/${fixtureStartStoryId}/start`, () => {
         puts += 1;
-        return HttpResponse.json(
+        return marked(
           makeStorySnapshot({ id: fixtureStartStoryId }),
         );
       }),
@@ -170,10 +205,11 @@ describe('OpeningPreviewPanel Start recovery', () => {
     const user = userEvent.setup();
     const putBodies: unknown[] = [];
     server.use(
-      http.put(`/api/stories/:storyId/start`, async ({ request }) => {
+      http.put(`/api/web/v1/stories/:storyId/start`, async ({ request }) => {
         putBodies.push(await request.json());
         await delay(20);
-        return HttpResponse.error();
+        // Marked 500: ACK unknown to the client, owner stays active.
+        return marked({ error: 'unknown' }, { status: 500 });
       }),
     );
 
@@ -208,8 +244,8 @@ describe('OpeningPreviewPanel Start recovery', () => {
       `/stories/${fixtureDraftId}/preview?story=${fixtureStartStoryId}`,
     );
     server.use(
-      http.get(`/api/stories/${fixtureStartStoryId}`, () =>
-        HttpResponse.json({ error: 'missing' }, { status: 404 }),
+      http.get(`/api/web/v1/stories/${fixtureStartStoryId}`, () =>
+        marked({ error: 'missing' }, { status: 404 }),
       ),
     );
 
@@ -230,27 +266,31 @@ describe('OpeningPreviewPanel Start recovery', () => {
     let puts = 0;
     let gets = 0;
     server.use(
-      http.put(`/api/drafts/${fixtureDraftId}/openings/:id`, () => {
+      http.put(`/api/web/v1/drafts/${fixtureDraftId}/openings/:id`, () => {
         puts += 1;
-        return HttpResponse.json(pending, { status: 202 });
+        return marked(pending, { status: 202 });
       }),
-      http.get(`/api/drafts/${fixtureDraftId}/openings/latest`, () => {
+      http.get(`/api/web/v1/drafts/${fixtureDraftId}/openings/latest`, () => {
         gets += 1;
-        return HttpResponse.json({ preview: pending });
+        return marked({ preview: pending });
       }),
     );
 
     try {
-      const queryClient = createBrowserQueryClient();
+      const { queryClient } = owner;
       render(
-        <QueryClientProvider client={queryClient}>
+        <OwnerFenceContext.Provider value={owner.fence}>
+      <OwnerEndBoundary>
+      <QueryClientProvider client={queryClient}>
           <OpeningPreviewPanel
             viewerId={viewerId}
             draft={makeDraft()}
             initial={pending}
             mechanicalContent={[]}
           />
-        </QueryClientProvider>,
+        </QueryClientProvider>
+      </OwnerEndBoundary>
+      </OwnerFenceContext.Provider>,
       );
       await act(async () => {
         await vi.advanceTimersByTimeAsync(4500);
@@ -261,5 +301,37 @@ describe('OpeningPreviewPanel Start recovery', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('stale Start success after owner end is not accepted and keeps the envelope (negative)', async () => {
+    const user = userEvent.setup();
+    const assign = vi
+      .spyOn(window.location, 'assign')
+      .mockImplementation(() => undefined);
+    const gate = deferred<void>();
+    let puts = 0;
+    server.use(
+      http.put(`/api/web/v1/stories/:storyId/start`, async () => {
+        puts += 1;
+        await gate.promise;
+        return marked(makeStorySnapshot());
+      }),
+    );
+
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderPreview();
+    await user.click(screen.getByRole('button', { name: 'Start story' }));
+    await waitFor(() => expect(puts).toBe(1));
+    expect(sessionStorage.length).toBe(1);
+    const before = JSON.stringify(Object.entries(sessionStorage));
+
+    act(() => owner.fence.retire());
+    gate.resolve();
+    await new Promise((r) => setTimeout(r, 50));
+
+    expect(assign).not.toHaveBeenCalled();
+    expect(puts).toBe(1);
+    expect(JSON.stringify(Object.entries(sessionStorage))).toBe(before);
+    expect(before).not.toMatch(/v1\.player/);
   });
 });

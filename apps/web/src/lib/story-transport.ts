@@ -2,7 +2,13 @@ import { storySnapshotSchema } from '@offscreen/story-interface/stories';
 import type { StorySnapshot } from '@offscreen/story-interface/stories';
 import { reconcileStorySnapshot } from '@/src/shared/api/story-snapshot-reconcile';
 
-const requestTimeoutMs = 10000;
+import { assertCurrentOwner, WebOwnerInactive, type OwnerCapture } from '@/src/shared/api/web-owner';
+import {
+  webFetch,
+  WebOwnerChanged,
+  WebOwnerDenied,
+  WebTransportUnavailable,
+} from '@/src/shared/api/web-transport';
 
 /**
  * Legacy local-state helper (Chamber). Prefer `writeStorySnapshot` for Query.
@@ -37,41 +43,57 @@ export class StorySnapshotReadError extends Error {
   }
 }
 
-export async function readStorySnapshot(storyId: string, signal?: AbortSignal) {
+export async function readStorySnapshot(
+  capture: OwnerCapture,
+  storyId: string,
+  signal?: AbortSignal,
+) {
   let response: Response;
   try {
-    response = await fetch(`/api/stories/${storyId}`, {
-      cache: 'no-store',
-      signal:
-        signal === undefined
-          ? AbortSignal.timeout(requestTimeoutMs)
-          : AbortSignal.any([signal, AbortSignal.timeout(requestTimeoutMs)]),
-    });
+    response = await webFetch(
+      capture,
+      `/stories/${storyId}`,
+      signal === undefined ? {} : { signal },
+    );
   } catch (error) {
-    if (signal?.aborted) {
+    if (
+      error instanceof WebOwnerInactive ||
+      error instanceof WebOwnerChanged ||
+      error instanceof WebOwnerDenied ||
+      signal?.aborted
+    ) {
       throw error;
     }
-    throw new StorySnapshotReadError(0);
+    if (error instanceof WebTransportUnavailable) {
+      throw new StorySnapshotReadError(0);
+    }
+    throw error;
   }
   if (!response.ok) {
     throw new StorySnapshotReadError(response.status);
   }
-  return storySnapshotSchema.parse(await response.json());
+  const parsed = storySnapshotSchema.parse(await response.json());
+  assertCurrentOwner(capture);
+  return parsed;
 }
 
 export async function readSnapshotFromResponse(response: Response) {
   return storySnapshotSchema.parse(await response.json());
 }
 
-export async function submitStoryJson(args: {
-  url: string;
-  body: unknown;
-  signal?: AbortSignal;
-}) {
-  return fetch(args.url, {
+/** `url` is the canonical path suffix under the guarded v1 prefix (e.g. `/stories/:id/start`). */
+export async function submitStoryJson(
+  capture: OwnerCapture,
+  args: {
+    url: string;
+    body: unknown;
+    signal?: AbortSignal;
+  },
+) {
+  return webFetch(capture, args.url, {
     method: 'PUT',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(args.body),
-    signal: args.signal ?? AbortSignal.timeout(requestTimeoutMs),
+    ...(args.signal === undefined ? {} : { signal: args.signal }),
   });
 }

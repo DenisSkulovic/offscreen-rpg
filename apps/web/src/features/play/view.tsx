@@ -21,9 +21,10 @@ import { classifyReadRecovery } from '@/src/features/recovery/read-error';
 import { RouteRecoveryPanel } from '@/src/features/recovery/route-recovery';
 import { playStorySnapshotQueryOptions } from '@/src/shared/api/story-snapshot-query';
 import {
-  allocateStorySnapshotEpoch,
   writeStorySnapshot,
+  type SnapshotCompletion,
 } from '@/src/shared/api/story-snapshot-write';
+import { useWebOwner } from '@/src/shared/api/web-owner';
 import { isActivityActive } from './model/campaign-projections';
 import type { ResolvedPresentation } from './presentation/types';
 
@@ -98,7 +99,7 @@ function playTechnicalDetails(scene: StorySnapshot) {
 function playFrameDetails(args: {
   viewerId: string;
   scene: StorySnapshot;
-  onSnapshot: (next: StorySnapshot) => void;
+  onSnapshot: (completion: SnapshotCompletion) => void;
 }) {
   const { viewerId, scene, onSnapshot } = args;
   return (
@@ -139,7 +140,7 @@ type PlayStageExtrasProps = {
   snapshotPaused: boolean;
   snapshotFetching: boolean;
   refetchSnapshot: () => void;
-  onSnapshot: (next: StorySnapshot) => void;
+  onSnapshot: (completion: SnapshotCompletion) => void;
   campaignSurface: boolean;
   presentation: ResolvedPresentation | null;
 };
@@ -250,12 +251,15 @@ export function PlayScene({
   storyId: string;
 }) {
   const queryClient = useQueryClient();
+  const owner = useWebOwner();
   const online = useSyncExternalStore(
     subscribeOnline,
     getOnlineSnapshot,
     getOnlineServerSnapshot,
   );
   const liveUpdates = useStoryLiveUpdates({ viewerId, storyId });
+  // Private shell is gated while suspended/retired, so capture occurs only for an active activation.
+  const capture = owner.renderCapture;
   const {
     data: story,
     error: snapshotError,
@@ -265,22 +269,23 @@ export function PlayScene({
     isPending: snapshotPending,
     refetch: refetchSnapshot,
   } = useQuery(
-    playStorySnapshotQueryOptions(viewerId, storyId, {
+    playStorySnapshotQueryOptions(capture, viewerId, storyId, {
       liveStreamHealthy: liveUpdates.healthy,
     }),
   );
   const resolution = useResolutionCommand({ viewerId, storyId });
   const control = useControlCommand({ viewerId, storyId });
 
-  function acceptSnapshot(next: StorySnapshot) {
+  function acceptSnapshot(completion: SnapshotCompletion) {
     writeStorySnapshot(
       queryClient,
       {
         viewerId,
         storyId,
-        requestEpoch: allocateStorySnapshotEpoch(),
+        capture: completion.capture,
+        requestEpoch: completion.requestEpoch,
       },
-      next,
+      completion.snapshot,
     );
   }
 

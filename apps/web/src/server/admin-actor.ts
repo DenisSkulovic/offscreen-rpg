@@ -8,8 +8,8 @@ import {
 } from '@offscreen/admin-interface/admin';
 import { PATHNAME_HEADER } from '@/src/features/session/safe-entry-destination';
 import { signInHrefForControl } from '@/src/features/admin/safe-control-destination';
-import { nestFetch, type ServerRequestContext } from './nest-reader';
-import { NestTransientError } from './nest-errors';
+import { bootstrapNestIdentity, type ServerRequestContext } from './nest-reader';
+import { NestProtocolError, NestTransientError } from './nest-errors';
 import { parseNestJson } from './parse-nest-json';
 
 export type AdminActorContext = ServerRequestContext & {
@@ -24,7 +24,7 @@ export const requireAdminActor = cache(async (): Promise<AdminActorContext> => {
   const requestHeaders = await headers();
   const cookie = requestHeaders.get('cookie') ?? '';
   const pathname = requestHeaders.get(PATHNAME_HEADER) ?? '/control';
-  const response = await nestFetch({ cookie }, '/api/admin/me');
+  const { response, ownerTag } = await bootstrapNestIdentity(cookie, 'staff');
   if (response.status === 401) {
     redirect(signInHrefForControl(pathname));
   }
@@ -38,6 +38,10 @@ export const requireAdminActor = cache(async (): Promise<AdminActorContext> => {
       'Admin session could not be loaded',
     );
   }
+  // An unmarked or tagless success cannot create an owner.
+  if (ownerTag === null) {
+    throw new NestProtocolError('Staff bootstrap lacked an owner tag');
+  }
   const self = await parseNestJson(response, adminSelfV1Schema);
-  return { self, cookie };
+  return { self, cookie, purpose: 'staff', ownerTag };
 });

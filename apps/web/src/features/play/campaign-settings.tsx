@@ -6,6 +6,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { StorySnapshot } from '@offscreen/story-interface/stories';
 import type { CampaignView } from '@offscreen/story-interface/campaign';
+import type { SnapshotCompletion } from '@/src/shared/api/story-snapshot-write';
+import { useWebOwner } from '@/src/shared/api/web-owner';
 import { useCampaignCommand } from './api/use-campaign-command';
 import {
   creativeToFormValues,
@@ -47,10 +49,12 @@ export function CampaignSettingsEditor({
   viewerId: string;
   story: StorySnapshot;
   campaign: CampaignView;
-  onSnapshot: (story: StorySnapshot) => void;
+  onSnapshot: (completion: SnapshotCompletion) => void;
 }) {
   const formId = useId();
   const queryClient = useQueryClient();
+  const owner = useWebOwner();
+  const capture = owner.renderCapture;
   const command = useCampaignCommand(story.id, onSnapshot);
   const presetSave = usePresetSave(viewerId);
   const [presetId, setPresetId] = useState<string | null>(null);
@@ -78,10 +82,10 @@ export function CampaignSettingsEditor({
   const tagsArray = useFieldArray({ control, name: 'tags' });
   const guidanceValues = watch('guidance');
 
-  const catalogueQuery = useQuery(presetCatalogueQueryOptions(viewerId));
-  const ownedQuery = useQuery(ownedPresetsQueryOptions(viewerId));
+  const catalogueQuery = useQuery(presetCatalogueQueryOptions(capture, viewerId));
+  const ownedQuery = useQuery(ownedPresetsQueryOptions(capture, viewerId));
   const historyQuery = useQuery({
-    ...settingsHistoryQueryOptions(viewerId, story.id),
+    ...settingsHistoryQueryOptions(capture, viewerId, story.id),
     enabled: historyOpen,
   });
 
@@ -416,7 +420,7 @@ export function CampaignSettingsEditor({
         onClick={() => {
           setHistoryOpen(true);
           void queryClient.invalidateQueries({
-            queryKey: settingsHistoryQueryOptions(viewerId, story.id).queryKey,
+            queryKey: settingsHistoryQueryOptions(capture, viewerId, story.id).queryKey,
           });
         }}
       >

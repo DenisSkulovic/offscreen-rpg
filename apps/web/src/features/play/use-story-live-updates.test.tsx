@@ -1,10 +1,15 @@
-import { http, HttpResponse } from 'msw';
-import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, render, waitFor } from '@testing-library/react';
-import { useQuery } from '@tanstack/react-query';
+import { QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { makeStorySnapshot, fixtureIds } from '@/src/test/story-fixtures';
-import { renderWithStoryQuery } from '@/src/test/query-harness';
+import { queryKeys } from '@/src/shared/api/query-keys';
+import { OwnerFenceContext, useWebOwner } from '@/src/shared/api/web-owner';
+import {
+  makeBoundOwner,
+  makeFetchStub,
+  markedResponse,
+} from '@/src/test/web-owner-fixture';
 import { pendingStoryRefetchMs } from '@/src/shared/api/story-pending-refresh';
 import { playStorySnapshotQueryOptions } from '@/src/shared/api/story-snapshot-query';
 import {
@@ -71,36 +76,31 @@ class FakeEventSource implements StoryUpdateEventSource {
   }
 }
 
-const server = setupServer();
+const viewerId = 'viewer-test';
 let gets = 0;
 let puts = 0;
-
-beforeAll(() => {
-  server.listen({ onUnhandledRequest: 'error' });
-});
+let meStatus = 200;
+let meCalls: Array<{ url: string; ownerHeader: string | null }> = [];
 
 afterEach(() => {
-  server.resetHandlers();
+  vi.unstubAllGlobals();
   FakeEventSource.instances = [];
   setStoryUpdateEventSourceFactoryForTests(null);
   gets = 0;
   puts = 0;
+  meStatus = 200;
+  meCalls = [];
 });
 
-afterAll(() => {
-  server.close();
-});
-
-function LivePlayProbe({
-  viewerId,
-  storyId,
-}: {
-  viewerId: string;
-  storyId: string;
-}) {
+function ActiveProbe({ storyId }: { storyId: string }) {
+  const owner = useWebOwner();
   const live = useStoryLiveUpdates({ viewerId, storyId });
+  const capture = useMemo(
+    () => owner.fence.capture(),
+    [owner.fence, owner.activation],
+  );
   useQuery(
-    playStorySnapshotQueryOptions(viewerId, storyId, {
+    playStorySnapshotQueryOptions(capture, viewerId, storyId, {
       liveStreamHealthy: live.healthy,
     }),
   );
@@ -114,52 +114,77 @@ function LivePlayProbe({
   );
 }
 
+function LivePlayProbe({ storyId }: { storyId: string }) {
+  const owner = useWebOwner();
+  // The data query needs an active capture; the bridge hook handles inactive itself.
+  return owner.state === 'active' ? (
+    <ActiveProbe storyId={storyId} />
+  ) : (
+    <span data-testid="inactive">{owner.state}</span>
+  );
+}
+
 function mountLive() {
   setStoryUpdateEventSourceFactoryForTests((url) => new FakeEventSource(url));
+  const owner = makeBoundOwner();
+  const tag = owner.capture.ref.tag;
   const pending = makeStorySnapshot({
     canRespond: false,
     title: 'Pending live',
     interaction: null,
-    resolution: {
-      state: 'pending',
-      evidence: 'committed',
-      version: 1,
-    },
+    resolution: { state: 'pending', evidence: 'committed', version: 1 },
   });
-  server.use(
-    http.get(`/api/stories/${fixtureIds.storyId}`, () => {
+  owner.queryClient.setQueryData(
+    queryKeys.storySnapshot(viewerId, pending.id),
+    pending,
+  );
+  const f = makeFetchStub((call) => {
+    if (call.url === '/api/web/v1/me') {
+      meCalls.push({ url: call.url, ownerHeader: call.ownerHeader });
+      return markedResponse(tag, { status: meStatus, body: {} });
+    }
+    expect(call.ownerHeader).toBe(tag);
+    if (call.method === 'GET' && call.url === `/api/web/v1/stories/${fixtureIds.storyId}`) {
       gets += 1;
-      return HttpResponse.json(
-        makeStorySnapshot({
+      return markedResponse(tag, {
+        body: makeStorySnapshot({
           viewVersion: 4 + gets,
           title: `Scene ${gets}`,
           canRespond: false,
           interaction: null,
-          resolution: {
-            state: 'pending',
-            evidence: 'committed',
-            version: 1,
-          },
+          resolution: { state: 'pending', evidence: 'committed', version: 1 },
         }),
-      );
-    }),
-    http.put(`/api/stories/${fixtureIds.storyId}/*`, () => {
+      });
+    }
+    if (call.method === 'PUT') {
       puts += 1;
-      return HttpResponse.json(pending);
-    }),
+      return markedResponse(tag, { body: pending });
+    }
+    throw new Error(`unexpected request ${call.method} ${call.url}`);
+  });
+  vi.stubGlobal('fetch', f.stub);
+  const view = render(
+    <OwnerFenceContext.Provider value={owner.fence}>
+      <QueryClientProvider client={owner.queryClient}>
+        <LivePlayProbe storyId={pending.id} />
+      </QueryClientProvider>
+    </OwnerFenceContext.Provider>,
   );
-  const { element } = renderWithStoryQuery(
-    ({ viewerId, storyId }) => (
-      <LivePlayProbe viewerId={viewerId} storyId={storyId} />
-    ),
-    pending,
-  );
-  return render(element);
+  return { view, owner, calls: f.calls };
+}
+
+function hintFor(viewVersion: number, eventId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd') {
+  return {
+    eventId,
+    storyId: fixtureIds.storyId,
+    viewVersion,
+    kind: 'committed-view',
+  };
 }
 
 describe('useStoryLiveUpdates', () => {
   it('invalidates with one GET after a committed-view hint and uses 30s safety cadence', async () => {
-    const view = mountLive();
+    const { view } = mountLive();
     const source = requireSource();
 
     await act(async () => {
@@ -175,12 +200,7 @@ describe('useStoryLiveUpdates', () => {
     const getsAfterOpen = gets;
 
     await act(async () => {
-      source.emitStoryUpdate({
-        eventId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
-        storyId: fixtureIds.storyId,
-        viewVersion: 7,
-        kind: 'committed-view',
-      });
+      source.emitStoryUpdate(hintFor(7));
     });
     await waitFor(() => {
       expect(gets).toBeGreaterThan(getsAfterOpen);
@@ -188,12 +208,7 @@ describe('useStoryLiveUpdates', () => {
     const getsAfterHint = gets;
 
     await act(async () => {
-      source.emitStoryUpdate({
-        eventId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
-        storyId: fixtureIds.storyId,
-        viewVersion: 7,
-        kind: 'committed-view',
-      });
+      source.emitStoryUpdate(hintFor(7));
     });
     await act(async () => {
       await Promise.resolve();
@@ -202,8 +217,18 @@ describe('useStoryLiveUpdates', () => {
     expect(puts).toBe(0);
   });
 
+  it('opens one stream with exactly one encoded ownerTag and no owner header on the stream', () => {
+    const { owner } = mountLive();
+    expect(FakeEventSource.instances).toHaveLength(1);
+    const url = requireSource().url;
+    expect(url).toBe(
+      `/api/web/v1/stories/${fixtureIds.storyId}/updates?ownerTag=${encodeURIComponent(owner.capture.ref.tag)}`,
+    );
+    expect(url.split('ownerTag=')).toHaveLength(2);
+  });
+
   it('does not invalidate from a foreign story hint and never POSTs (negative)', async () => {
-    const view = mountLive();
+    const { view } = mountLive();
     const source = requireSource();
     await act(async () => {
       source.emitOpen();
@@ -215,10 +240,8 @@ describe('useStoryLiveUpdates', () => {
 
     await act(async () => {
       source.emitStoryUpdate({
-        eventId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+        ...hintFor(99, 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'),
         storyId: '99999999-9999-4999-8999-999999999999',
-        viewVersion: 99,
-        kind: 'committed-view',
       });
     });
     await act(async () => {
@@ -228,8 +251,105 @@ describe('useStoryLiveUpdates', () => {
     expect(puts).toBe(0);
   });
 
-  it('falls back to 2s pending polling after stream error (negative)', async () => {
-    const view = mountLive();
+  it('on stream error revalidates the same tag and reopens only after resume with a new activation', async () => {
+    const { view, owner } = mountLive();
+    const first = requireSource();
+    await act(async () => {
+      first.emitOpen();
+    });
+    await waitFor(() => {
+      expect(view.getByTestId('cadence').textContent).toBe('30000');
+    });
+    const activationBefore = owner.fence.activation;
+
+    await act(async () => {
+      first.emitError();
+    });
+    await waitFor(() => {
+      expect(FakeEventSource.instances).toHaveLength(2);
+    });
+    expect(first.closed).toBe(true);
+    expect(meCalls).toEqual([
+      { url: '/api/web/v1/me', ownerHeader: owner.capture.ref.tag },
+    ]);
+    expect(owner.fence.getState()).toBe('active');
+    expect(owner.fence.activation).toBeGreaterThan(activationBefore);
+    expect(FakeEventSource.instances[1]!.url).toContain(
+      `ownerTag=${encodeURIComponent(owner.capture.ref.tag)}`,
+    );
+  });
+
+  it('does not reopen when revalidation is denied or unavailable (negative)', async () => {
+    for (const status of [401, 503]) {
+      FakeEventSource.instances = [];
+      meStatus = status;
+      meCalls = [];
+      const { owner } = mountLive();
+      const source = requireSource();
+      await act(async () => {
+        source.emitError();
+      });
+      await waitFor(() => {
+        expect(meCalls).toHaveLength(1);
+      });
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 20));
+      });
+      expect(FakeEventSource.instances).toHaveLength(1);
+      expect(owner.fence.getState()).toBe(status === 401 ? 'retired' : 'suspended');
+      document.body.innerHTML = '';
+    }
+  });
+
+  it('an old-activation stream hint cannot invalidate the resumed owner (negative)', async () => {
+    const { view, owner } = mountLive();
+    const first = requireSource();
+    const oldListener = [...(first.listeners.get('story-update') ?? [])][0]!;
+    await act(async () => {
+      first.emitOpen();
+    });
+    await waitFor(() => {
+      expect(view.getByTestId('healthy').textContent).toBe('true');
+    });
+    await act(async () => {
+      owner.fence.suspend();
+    });
+    await act(async () => {
+      owner.fence.resumeSame(owner.capture.ref.tag);
+    });
+    await waitFor(() => {
+      expect(FakeEventSource.instances).toHaveLength(2);
+    });
+    expect(first.closed).toBe(true);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    const before = gets;
+    await act(async () => {
+      oldListener({ data: JSON.stringify(hintFor(50)) } as MessageEvent<string>);
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(gets).toBe(before);
+  });
+
+  it('closes the stream and opens none while the owner is suspended (negative)', async () => {
+    const { owner, view } = mountLive();
+    const source = requireSource();
+    await act(async () => {
+      owner.fence.suspend();
+    });
+    expect(source.closed).toBe(true);
+    await waitFor(() => {
+      expect(view.getByTestId('inactive').textContent).toBe('suspended');
+    });
+    expect(FakeEventSource.instances).toHaveLength(1);
+  });
+
+  it('stays suspended with no active probe after stream error and unavailable revalidation (negative)', async () => {
+    meStatus = 503;
+    const { view } = mountLive();
     const source = requireSource();
     await act(async () => {
       source.emitOpen();
@@ -242,13 +362,12 @@ describe('useStoryLiveUpdates', () => {
       source.emitError();
     });
     await waitFor(() => {
-      expect(view.getByTestId('healthy').textContent).toBe('false');
-      expect(view.getByTestId('cadence').textContent).toBe('2000');
+      expect(view.getByTestId('inactive').textContent).toBe('suspended');
     });
   });
 
   it('closes the EventSource on unmount', () => {
-    const view = mountLive();
+    const { view } = mountLive();
     const source = requireSource();
     view.unmount();
     expect(source.closed).toBe(true);

@@ -1,19 +1,30 @@
 'use client';
 import { useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { StorySnapshot } from '@offscreen/story-interface/stories';
 import {
   readStorySnapshot,
   readSnapshotFromResponse,
   submitStoryJson,
 } from '@/src/lib/story-transport';
+import {
+  allocateStorySnapshotEpoch,
+  type SnapshotCompletion,
+} from '@/src/shared/api/story-snapshot-write';
+import {
+  assertCurrentOwner,
+  useWebOwnerFence,
+} from '@/src/shared/api/web-owner';
 
 export function ResolutionRecovery({
   story,
   onSnapshot,
 }: {
   story: StorySnapshot;
-  onSnapshot: (snapshot: StorySnapshot) => void;
+  onSnapshot: (completion: SnapshotCompletion) => void;
 }) {
+  const fence = useWebOwnerFence();
+  const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const retryId = useRef<string | null>(null);
@@ -21,28 +32,45 @@ export function ResolutionRecovery({
     if (pending) {
       return;
     }
+    // One capture per explicit action, before the first await; never reacquired.
+    let capture;
+    try {
+      capture = fence.capture();
+    } catch {
+      return;
+    }
     setPending(true);
     setError('');
     try {
       if (retry) {
         retryId.current ??= crypto.randomUUID();
-        const response = await submitStoryJson({
-          url: `/api/stories/${story.id}/retries/${retryId.current}`,
+        const requestEpoch = allocateStorySnapshotEpoch(queryClient, capture);
+        const response = await submitStoryJson(capture, {
+          url: `/stories/${story.id}/retries/${retryId.current}`,
           body: {},
         });
+        assertCurrentOwner(capture);
         if (!response.ok) {
           throw new Error('Retry unavailable');
         }
-        onSnapshot(await readSnapshotFromResponse(response));
+        const snapshot = await readSnapshotFromResponse(response);
+        assertCurrentOwner(capture);
+        onSnapshot({ capture, requestEpoch, snapshot });
         retryId.current = null;
       } else {
-        onSnapshot(await readStorySnapshot(story.id));
+        const requestEpoch = allocateStorySnapshotEpoch(queryClient, capture);
+        const snapshot = await readStorySnapshot(capture, story.id);
+        assertCurrentOwner(capture);
+        onSnapshot({ capture, requestEpoch, snapshot });
       }
     } catch {
-      setError(
-        'Could not confirm the request. Refresh the saved state or retry the same request.',
-      );
+      if (fence.isCurrent(capture)) {
+        setError(
+          'Could not confirm the request. Refresh the saved state or retry the same request.',
+        );
+      }
     } finally {
+      // Local re-entrancy lock only; releasing it is not a cache/storage/feedback effect.
       setPending(false);
     }
   }

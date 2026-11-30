@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Build context: `turbo prune @offscreen/web --docker` directory (json/ + full/), not the repository root.
-# (see build-web.sh). Bakes API_PROXY_ORIGIN at `next build`; set API_INTERNAL_ORIGIN
-# at Pod runtime to the same trusted Nest Service — runtime env does not re-bake rewrites.
+# (see build-web.sh). Portable release-edge artifact: no API origin or namespace is baked.
+# The deployment supplies OFFSCREEN_WEB_PROFILE=release-edge and OFFSCREEN_WEB_API_NAMESPACE at runtime.
 
 ARG NODE_IMAGE
 ARG PNPM_VERSION
@@ -26,29 +26,15 @@ ARG PNPM_VERSION
 WORKDIR /app
 COPY --from=deps /app/ .
 COPY full/ ./
-COPY infra/images/release/release-service-origin.mjs \
-  infra/images/release/verify-production-rewrite.mjs \
+COPY infra/images/release/verify-production-rewrite.mjs \
   ./infra/images/release/
 
-ARG OFFSCREEN_LAB_NEST_ORIGIN=http://game-api.lab-edge.svc.cluster.local:3001
-ENV API_PROXY_ORIGIN=${OFFSCREEN_LAB_NEST_ORIGIN}
-
-# Build workspace deps first, then Next so API_PROXY_ORIGIN is visible to next.config.ts
-# (turbo cache keys do not include API_PROXY_ORIGIN).
+# Workspace deps first (web itself excluded); then Next directly, never through the cached turbo task.
+# The release-edge profile applies to this direct build only; no API origin or namespace at build.
 RUN pnpm turbo run build --filter=@offscreen/web^...
-RUN pnpm --filter @offscreen/web exec next build
-
-RUN node --input-type=module <<'VERIFY'
-import { readApiRewriteDestination, assertReleaseRewriteNotLoopback, assertReleaseRewriteMatchesNestService } from './infra/images/release/verify-production-rewrite.mjs';
-import { LAB_NEST_SERVICE_ORIGIN } from './infra/images/release/release-service-origin.mjs';
-
-const destination = readApiRewriteDestination('apps/web/.next/routes-manifest.json');
-assertReleaseRewriteNotLoopback(destination);
-assertReleaseRewriteMatchesNestService(
-  destination,
-  process.env.API_PROXY_ORIGIN ?? LAB_NEST_SERVICE_ORIGIN,
-);
-VERIFY
+RUN OFFSCREEN_WEB_PROFILE=release-edge pnpm --filter @offscreen/web exec next build
+# Artifact guard: release-edge marker, zero external rewrites, no baked origin or namespace.
+RUN node infra/images/release/verify-production-rewrite.mjs apps/web/.next release-edge
 
 FROM base AS runner
 ARG PNPM_VERSION
@@ -56,9 +42,7 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
-# SSR and baked rewrite compare against the same in-cluster Nest Service (runtime env does not re-bake).
-ENV API_PROXY_ORIGIN=http://game-api.lab-edge.svc.cluster.local:3001
-ENV API_INTERNAL_ORIGIN=http://game-api.lab-edge.svc.cluster.local:3001
+# Runtime profile and API namespace are supplied by the deployment; nothing is baked here.
 
 RUN groupadd --system --gid 1001 nodejs \
   && useradd --system --uid 1001 --gid nodejs nextjs

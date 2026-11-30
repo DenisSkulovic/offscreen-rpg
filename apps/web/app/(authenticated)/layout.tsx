@@ -13,7 +13,10 @@ export default async function AuthenticatedLayout({
 }) {
   const viewer = await requireViewer();
   return (
-    <AuthenticatedQueryProvider viewerId={viewer.user.id}>
+    <AuthenticatedQueryProvider
+      viewerId={viewer.user.id}
+      ownerTag={viewer.ownerTag}
+    >
       {children}
     </AuthenticatedQueryProvider>
   );

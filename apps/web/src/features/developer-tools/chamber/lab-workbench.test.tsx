@@ -2,7 +2,8 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createBrowserQueryClient } from '@/src/shared/api/query-client';
+import { OwnerFenceContext } from '@/src/shared/api/web-owner';
+import { makeBoundOwner } from '@/src/test/web-owner-fixture';
 import { LabWorkbench } from './lab-workbench';
 
 const readLabScenarios = vi.fn();
@@ -22,12 +23,16 @@ vi.mock('./lab-transport', () => ({
 }));
 
 function renderWorkbench(viewerId: string) {
-  const client = createBrowserQueryClient();
-  return render(
-    <QueryClientProvider client={client}>
-      <LabWorkbench viewerId={viewerId} />
-    </QueryClientProvider>,
+  // Explicit owner: QueryClient is associated with the fence by the fixture.
+  const owner = makeBoundOwner();
+  const view = render(
+    <OwnerFenceContext.Provider value={owner.fence}>
+      <QueryClientProvider client={owner.queryClient}>
+        <LabWorkbench viewerId={viewerId} />
+      </QueryClientProvider>
+    </OwnerFenceContext.Provider>,
   );
+  return { ...view, owner };
 }
 
 describe('LabWorkbench', () => {
@@ -105,7 +110,7 @@ describe('LabWorkbench', () => {
       evidence: null,
     });
 
-    renderWorkbench('viewer-a');
+    const { owner } = renderWorkbench('viewer-a');
     await screen.findByRole('heading', { name: 'Lab workbench' });
     await waitFor(() => expect(readLabScenarios).toHaveBeenCalled());
 
@@ -115,6 +120,16 @@ describe('LabWorkbench', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Open LabRun' }));
     await waitFor(() => expect(openLabRun).toHaveBeenCalledTimes(1));
+    // Every transport leaf receives the explicit owner capture first.
+    for (const mock of [readLabScenarios, readLabCommands, openLabRun]) {
+      const capture = mock.mock.calls[0]?.[0] as typeof owner.capture;
+      expect(capture.fence).toBe(owner.fence);
+      expect(capture.ref).toBe(owner.fence.ref);
+    }
+    expect(openLabRun.mock.calls[0]?.[1]).toMatchObject({
+      scenarioId: 'activity-clock-wait-eighty',
+      lane: 'bench-policy',
+    });
 
     await user.selectOptions(screen.getByLabelText('Lane'), 'connected');
     expect(screen.getByText(/Lane unavailable: Connected later/i)).toBeInTheDocument();

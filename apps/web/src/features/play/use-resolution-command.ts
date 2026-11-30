@@ -15,7 +15,13 @@ import { readResolutionReceipt } from '@/src/shared/api/resolution-receipt-clien
 import {
   allocateStorySnapshotEpoch,
   writeStorySnapshot,
+  type SnapshotCompletion,
 } from '@/src/shared/api/story-snapshot-write';
+import {
+  assertCurrentOwner,
+  useWebOwnerFence,
+  type OwnerCapture,
+} from '@/src/shared/api/web-owner';
 import {
   readSnapshotFromResponse,
   readStorySnapshot,
@@ -26,6 +32,13 @@ import {
   playResolutionIntentReducer,
   type PlayResolutionIntent,
 } from './play-command-intent';
+
+/** Canonical guarded-v1 suffix of a frozen endpoint (legacy persisted `/api` prefix tolerated). */
+function endpointSuffix(endpoint: string) {
+  return endpoint.replace(/^\/api(?=\/stories\/)/, '');
+}
+
+type Attempt = { envelope: FrozenResolutionEnvelope; capture: OwnerCapture };
 
 const awaitingAckMessage =
   'Could not confirm this choice. Retry the same request or reload to check saved progress.';
@@ -42,6 +55,7 @@ export function useResolutionCommand(args: {
 }) {
   const { viewerId, storyId } = args;
   const queryClient = useQueryClient();
+  const fence = useWebOwnerFence();
   const [intent, dispatch] = useReducer(playResolutionIntentReducer, {
     status: 'idle',
   } satisfies PlayResolutionIntent);
@@ -50,6 +64,8 @@ export function useResolutionCommand(args: {
   const intentRef = useRef(intent);
   /** Held from first click until intent returns to idle — closes pre-digest double-submit window. */
   const captureLockRef = useRef(false);
+  /** In-memory capture frozen with the current operation (never persisted). */
+  const captureRef = useRef<OwnerCapture | null>(null);
 
   useEffect(() => {
     intentRef.current = intent;
@@ -58,37 +74,53 @@ export function useResolutionCommand(args: {
     }
   }, [intent]);
 
+  /** Same-capture write with an already-issued epoch; refuses a stale capture. */
   const acceptSnapshot = useCallback(
-    (next: StorySnapshot, epoch?: number) => {
+    (completion: SnapshotCompletion) => {
       writeStorySnapshot(
         queryClient,
         {
           viewerId,
           storyId,
-          requestEpoch: epoch ?? allocateStorySnapshotEpoch(),
+          capture: completion.capture,
+          requestEpoch: completion.requestEpoch,
         },
-        next,
+        completion.snapshot,
       );
     },
     [queryClient, viewerId, storyId],
+  );
+
+  /** Every callback/catch/finally continuation is fenced by the operation's own capture. */
+  const isActive = useCallback(
+    (capture: OwnerCapture) => fence.isCurrent(capture),
+    [fence],
   );
 
   const mutation = useMutation({
     mutationKey: ['viewer', viewerId, 'story', storyId, 'resolution-command'],
     networkMode: 'always',
     retry: 0,
-    mutationFn: async (envelope: FrozenResolutionEnvelope) => {
-      const epoch = allocateStorySnapshotEpoch();
-      const response = await submitStoryJson({
-        url: envelope.endpoint,
+    mutationFn: async ({ envelope, capture }: Attempt) => {
+      const epoch = allocateStorySnapshotEpoch(queryClient, capture);
+      const response = await submitStoryJson(capture, {
+        url: endpointSuffix(envelope.endpoint),
         body: envelope.body,
       });
-      return { response, envelope, epoch };
+      assertCurrentOwner(capture);
+      return { response, envelope, epoch, capture };
     },
-    onSuccess: async ({ response, envelope, epoch }) => {
+    onSuccess: async ({ response, envelope, epoch, capture }) => {
+      if (!isActive(capture)) {
+        return;
+      }
       if (response.status === 409) {
-        acceptSnapshot(await readStorySnapshot(storyId), epoch);
-        clearResolutionEnvelope(viewerId, storyId);
+        // Domain conflict: own epoch, allocated before this GET, same capture.
+        const conflictEpoch = allocateStorySnapshotEpoch(queryClient, capture);
+        const snapshot = await readStorySnapshot(capture, storyId);
+        assertCurrentOwner(capture);
+        acceptSnapshot({ capture, requestEpoch: conflictEpoch, snapshot });
+        clearResolutionEnvelope(capture, envelope);
         dispatch({
           type: 'conflict',
           envelope,
@@ -97,7 +129,7 @@ export function useResolutionCommand(args: {
         return;
       }
       if (response.status === 401) {
-        clearResolutionEnvelope(viewerId, storyId);
+        clearResolutionEnvelope(capture, envelope);
         dispatch({
           type: 'failed',
           envelope,
@@ -106,7 +138,7 @@ export function useResolutionCommand(args: {
         return;
       }
       if (response.status === 400 || response.status === 422) {
-        clearResolutionEnvelope(viewerId, storyId);
+        clearResolutionEnvelope(capture, envelope);
         dispatch({
           type: 'failed',
           envelope,
@@ -131,10 +163,16 @@ export function useResolutionCommand(args: {
         });
         return;
       }
-      acceptSnapshot(await readSnapshotFromResponse(response), epoch);
+      const snapshot = await readSnapshotFromResponse(response);
+      assertCurrentOwner(capture);
+      acceptSnapshot({ capture, requestEpoch: epoch, snapshot });
       dispatch({ type: 'admitted', envelope });
     },
-    onError: (_error, envelope) => {
+    onError: (_error, { envelope, capture }) => {
+      // Stale/inactive owner failures never produce feedback or state.
+      if (!isActive(capture)) {
+        return;
+      }
       dispatch({
         type: 'awaiting_ack',
         envelope,
@@ -148,31 +186,47 @@ export function useResolutionCommand(args: {
       return;
     }
     recoveryStarted.current = true;
-    const stored = loadResolutionEnvelope(viewerId, storyId);
+    let capture: OwnerCapture;
+    try {
+      // Captured before any storage read or await; frozen with the recovered operation.
+      capture = fence.capture();
+    } catch {
+      return;
+    }
+    let stored: FrozenResolutionEnvelope | null;
+    try {
+      stored = loadResolutionEnvelope(capture, viewerId, storyId);
+    } catch {
+      return;
+    }
     if (!stored) {
       return;
     }
+    const recovered = stored;
+    captureRef.current = capture;
     let cancelled = false;
+    const live = () => !cancelled && isActive(capture);
     void (async () => {
       try {
-        const epoch = allocateStorySnapshotEpoch();
+        // Receipt is not a snapshot write; only the snapshot GET gets an epoch.
+        const epoch = allocateStorySnapshotEpoch(queryClient, capture);
         const [receiptRead, snapshot] = await Promise.all([
-          readResolutionReceipt(storyId, stored.operationId),
-          readStorySnapshot(storyId),
+          readResolutionReceipt(capture, storyId, recovered.operationId),
+          readStorySnapshot(capture, storyId),
         ]);
-        if (cancelled) {
+        if (!live()) {
           return;
         }
-        acceptSnapshot(snapshot, epoch);
+        acceptSnapshot({ capture, requestEpoch: epoch, snapshot });
         if (receiptRead.kind === 'unauthorized') {
-          clearResolutionEnvelope(viewerId, storyId);
+          clearResolutionEnvelope(capture, recovered);
           dispatch({ type: 'reset' });
           return;
         }
         if (receiptRead.kind === 'not_found') {
           dispatch({
             type: 'blocked',
-            envelope: stored,
+            envelope: recovered,
             message: blockedMessage,
           });
           return;
@@ -180,22 +234,22 @@ export function useResolutionCommand(args: {
         if (receiptRead.kind === 'transient') {
           dispatch({
             type: 'awaiting_ack',
-            envelope: stored,
+            envelope: recovered,
             message: awaitingAckMessage,
           });
           return;
         }
-        if (receiptRead.receipt.requestDigest !== stored.requestDigest) {
-          clearResolutionEnvelope(viewerId, storyId);
+        if (receiptRead.receipt.requestDigest !== recovered.requestDigest) {
+          clearResolutionEnvelope(capture, recovered);
           dispatch({
             type: 'failed',
-            envelope: stored,
+            envelope: recovered,
             message: digestMismatchMessage,
           });
           return;
         }
         if (receiptRead.receipt.state === 'settled') {
-          clearResolutionEnvelope(viewerId, storyId);
+          clearResolutionEnvelope(capture, recovered);
           dispatch({ type: 'reset' });
           return;
         }
@@ -205,17 +259,17 @@ export function useResolutionCommand(args: {
         ) {
           dispatch({
             type: 'awaiting_ack',
-            envelope: stored,
+            envelope: recovered,
             message: awaitingAckMessage,
           });
           return;
         }
-        dispatch({ type: 'admitted', envelope: stored });
+        dispatch({ type: 'admitted', envelope: recovered });
       } catch {
-        if (!cancelled) {
+        if (live()) {
           dispatch({
             type: 'awaiting_ack',
-            envelope: stored,
+            envelope: recovered,
             message: awaitingAckMessage,
           });
         }
@@ -224,7 +278,7 @@ export function useResolutionCommand(args: {
     return () => {
       cancelled = true;
     };
-  }, [viewerId, storyId, queryClient, acceptSnapshot]);
+  }, [viewerId, storyId, queryClient, acceptSnapshot, fence, isActive]);
 
   async function submitChoice(input: {
     expectedRevision: number;
@@ -240,6 +294,14 @@ export function useResolutionCommand(args: {
     }
     // Reserve synchronously before any await so a second click cannot allocate another UUID.
     captureLockRef.current = true;
+    let capture: OwnerCapture;
+    try {
+      // Capture before digest/first await; frozen with this operation, never reacquired.
+      capture = fence.capture();
+    } catch {
+      captureLockRef.current = false;
+      return;
+    }
     try {
       const body = respondToStorySchema.parse({
         expectedRevision: input.expectedRevision,
@@ -250,6 +312,8 @@ export function useResolutionCommand(args: {
       });
       const operationId = crypto.randomUUID();
       const requestDigest = await digestResolutionRequest(body);
+      // Stale activation/relogin: no pointer, dispatch or mutation from this closure.
+      assertCurrentOwner(capture);
       if (intentEnvelope(intentRef.current)) {
         captureLockRef.current = false;
         return;
@@ -265,11 +329,12 @@ export function useResolutionCommand(args: {
         requestDigest,
         createdAt: Date.now(),
       };
-      saveResolutionEnvelope(envelope);
+      saveResolutionEnvelope(capture, envelope);
+      captureRef.current = capture;
       const submitting = { status: 'submitting' as const, envelope };
       intentRef.current = submitting;
       dispatch({ type: 'begin', envelope });
-      mutation.mutate(envelope);
+      mutation.mutate({ envelope, capture });
     } catch {
       captureLockRef.current = false;
     }
@@ -291,14 +356,31 @@ export function useResolutionCommand(args: {
     if (intent.status === 'admitted') {
       return;
     }
+    // Explicit user retry of the same frozen operation: keep its capture while
+    // current, otherwise bind this attempt to the explicit current owner.
+    let capture = captureRef.current;
+    if (!capture || !fence.isCurrent(capture)) {
+      try {
+        capture = fence.capture();
+      } catch {
+        return;
+      }
+      captureRef.current = capture;
+    }
     dispatch({ type: 'begin', envelope });
-    mutation.mutate(envelope);
+    mutation.mutate({ envelope, capture });
   }
 
   const clearAfterSettlement = useCallback(() => {
-    clearResolutionEnvelope(viewerId, storyId);
+    const capture = captureRef.current;
+    const current = intentRef.current;
+    const frozen = intentEnvelope(current);
+    if (!capture || !frozen || !fence.isCurrent(capture)) {
+      return;
+    }
+    clearResolutionEnvelope(capture, frozen);
     dispatch({ type: 'reset' });
-  }, [viewerId, storyId]);
+  }, [fence]);
 
   const envelope = intentEnvelope(intent);
   const pending = mutation.isPending || intent.status === 'submitting';

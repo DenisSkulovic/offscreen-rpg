@@ -1,14 +1,18 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AdminSelfV1 } from '@offscreen/admin-interface/admin';
 import { readAdminUsageStatus } from '@/src/lib/admin-transport';
+import { assertClientCapture, useWebOwner } from '@/src/shared/api/web-owner';
 import { adminQueryKeys } from './admin-query-keys';
 
 const ACCOUNT_REF = /^[0-9a-fA-F-]{36}$/;
 
 export function AdminUsageLookup({ self }: { self: AdminSelfV1 }) {
+  const queryClient = useQueryClient();
+  const owner = useWebOwner();
+  const capture = owner.renderCapture;
   const [refInput, setRefInput] = useState('');
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
 
@@ -18,7 +22,12 @@ export function AdminUsageLookup({ self }: { self: AdminSelfV1 }) {
       self.accessEpoch,
       submittedRef ?? '',
     ),
-    queryFn: ({ signal }) => readAdminUsageStatus(submittedRef!, signal),
+    queryFn: async ({ signal }) => {
+      assertClientCapture(queryClient, capture);
+      const result = await readAdminUsageStatus(capture, submittedRef!, signal);
+      assertClientCapture(queryClient, capture);
+      return result;
+    },
     enabled: Boolean(submittedRef),
   });
 

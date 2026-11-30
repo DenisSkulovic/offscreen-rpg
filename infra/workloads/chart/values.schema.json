@@ -41,7 +41,7 @@
       "additionalProperties": false,
       "properties": {
         "slotId": { "type": "string", "pattern": "^dev-[1-9][0-9]*$" },
-        "namespace": { "type": "string", "minLength": 1 },
+        "namespace": { "type": "string", "pattern": "^offscreen-dev-[1-9][0-9]*$" },
         "gamePort": { "type": "integer", "minimum": 1, "maximum": 65535 },
         "cookiePrefix": { "type": "string", "minLength": 1 },
         "dbPoolMax": { "type": "integer", "minimum": 1 },
@@ -148,6 +148,16 @@
       "then": {
         "required": ["namespaces", "images", "release", "workerCommands"],
         "properties": {
+          "release": {
+            "required": ["webApiNamespace"],
+            "properties": {
+              "webApiNamespace": {
+                "type": "string",
+                "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$",
+                "not": { "pattern": "^offscreen-dev-" }
+              }
+            }
+          },
           "bindings": { "maxProperties": 0 }
         }
       }

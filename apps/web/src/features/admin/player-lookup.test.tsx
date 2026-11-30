@@ -1,9 +1,20 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import type { AdminSelfV1 } from '@offscreen/admin-interface/admin';
 import { AdminPlayerLookup } from './player-lookup';
+import {
+  makeBoundOwner,
+  markedResponse,
+  staffRef,
+  staffTag,
+} from '@/src/test/web-owner-fixture';
+import { OwnerFenceContext } from '@/src/shared/api/web-owner';
+
+const json = (body: unknown, status = 200) =>
+  markedResponse(staffTag(), { body, status });
+const bare = (status: number) => markedResponse(staffTag(), { status });
 
 const self: AdminSelfV1 = {
   version: 1,
@@ -16,13 +27,13 @@ const self: AdminSelfV1 = {
 };
 
 function renderLookup() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+  const { fence, queryClient: client } = makeBoundOwner(staffRef());
   return render(
-    <QueryClientProvider client={client}>
+    <OwnerFenceContext.Provider value={fence}>
+      <QueryClientProvider client={client}>
       <AdminPlayerLookup self={self} />
-    </QueryClientProvider>,
+      </QueryClientProvider>
+    </OwnerFenceContext.Provider>,
   );
 }
 
@@ -32,8 +43,8 @@ describe('AdminPlayerLookup', () => {
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
-        if (url.includes('/api/admin/players?ref=allowed')) {
-          return Response.json({
+        if (url.includes('/api/web/v1/admin/players?ref=allowed')) {
+          return json({
             version: 1,
             items: [
               {
@@ -46,8 +57,8 @@ describe('AdminPlayerLookup', () => {
             nextCursor: null,
           });
         }
-        if (url.includes('/api/admin/players/allowed/campaigns')) {
-          return Response.json({
+        if (url.includes('/api/web/v1/admin/players/allowed/campaigns')) {
+          return json({
             version: 1,
             playerId: 'allowed',
             items: [
@@ -63,8 +74,8 @@ describe('AdminPlayerLookup', () => {
             nextCursor: null,
           });
         }
-        if (url.includes('/api/admin/players/allowed')) {
-          return Response.json({
+        if (url.includes('/api/web/v1/admin/players/allowed')) {
+          return json({
             version: 1,
             subject: {
               kind: 'player',
@@ -92,10 +103,10 @@ describe('AdminPlayerLookup', () => {
         }
         if (
           url.includes(
-            '/api/admin/campaigns/cccccccc-cccc-4ccc-8ccc-cccccccccccc/operations',
+            '/api/web/v1/admin/campaigns/cccccccc-cccc-4ccc-8ccc-cccccccccccc/operations',
           )
         ) {
-          return Response.json({
+          return json({
             version: 1,
             campaignId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
             items: [
@@ -113,9 +124,9 @@ describe('AdminPlayerLookup', () => {
           });
         }
         if (
-          url.includes('/api/admin/operations/eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee')
+          url.includes('/api/web/v1/admin/operations/eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee')
         ) {
-          return Response.json({
+          return json({
             version: 1,
             subject: {
               kind: 'operation',
@@ -137,15 +148,15 @@ describe('AdminPlayerLookup', () => {
             limitations: ['incomplete-evidence'],
           });
         }
-        if (url.includes('/api/admin/players?ref=secret')) {
-          return Response.json({
+        if (url.includes('/api/web/v1/admin/players?ref=secret')) {
+          return json({
             version: 1,
             items: [],
             limit: 1,
             nextCursor: null,
           });
         }
-        return new Response(null, { status: 500 });
+        return bare(500);
       }),
     );
   });

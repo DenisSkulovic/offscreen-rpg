@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { http, HttpResponse, delay } from 'msw';
+import { HttpResponse, delay } from 'msw';
 import { DraftList } from '@/src/features/stories/library/draft-list';
 import { LiveStoryList } from '@/src/features/stories/library/live-story-list';
 import { fixtureIds } from '@/src/test/story-fixtures';
@@ -7,6 +7,7 @@ import {
   emptyDraftsHandlers,
   emptyStoriesHandlers,
   failedStoriesHandlers,
+  guardedGet,
   oneStoryHandlers,
 } from './msw/handlers';
 
@@ -62,7 +63,7 @@ export const Loading: Story = {
   parameters: {
     msw: {
       handlers: [
-        http.get('/api/stories', async () => {
+        guardedGet('/stories', async () => {
           await delay('infinite');
           return HttpResponse.json({ items: [], nextBefore: null });
         }),
@@ -86,7 +87,7 @@ export const PrivateScopedList: Story = {
   parameters: {
     msw: {
       handlers: [
-        http.get('/api/stories', () =>
+        guardedGet('/stories', () =>
           HttpResponse.json({
             items: [
               {
@@ -111,7 +112,7 @@ export const LongUnicodeTitle: Story = {
   parameters: {
     msw: {
       handlers: [
-        http.get('/api/stories', () =>
+        guardedGet('/stories', () =>
           HttpResponse.json({
             items: [
               {

@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import type { Database } from '@offscreen/db';
 import { IdentityController } from '../modules/auth/identity.js';
+import { WebV1SessionController } from '../modules/auth/web-v1-session-controller.js';
 import { ADMIN_HTTP_CONTROLLERS } from '../modules/admin/controller.js';
 import { DraftsController } from '../modules/drafts/controller.js';
 import { StorytellersController } from '../modules/drafts/storytellers-controller.js';
@@ -34,13 +35,14 @@ export class HealthController {
   }
 }
 
-/** Nest controller registration order: health/identity, admin, drafts, stories registries, terminal auth, optional lab extension. */
+/** Nest controller registration order: health/identity, web v1 lifecycle, admin, drafts, stories registries, terminal auth, optional lab extension. */
 export function buildApiControllers(
   optionalExtension?: ApiOptionalExtension,
 ): Type<unknown>[] {
   return [
     HealthController,
     IdentityController,
+    WebV1SessionController,
     ...ADMIN_HTTP_CONTROLLERS,
     DraftsController,
     StorytellersController,

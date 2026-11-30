@@ -2,6 +2,12 @@
 
 import { useId, useState } from 'react';
 import type { TerminalPairingConsent } from '@offscreen/identity-interface/terminal-auth';
+import { webFetch } from '@/src/shared/api/web-transport';
+import {
+  assertCurrentOwner,
+  useWebOwner,
+  type OwnerCapture,
+} from '@/src/shared/api/web-owner';
 import { Action } from '@/src/shared/ui/action';
 
 type SubmitState =
@@ -15,6 +21,7 @@ export function TerminalConnectForm({
 }: {
   consent: TerminalPairingConsent;
 }) {
+  const owner = useWebOwner();
   const formId = useId();
   const [userCode, setUserCode] = useState('');
   const [state, setState] = useState<SubmitState>({ kind: 'idle' });
@@ -31,17 +38,27 @@ export function TerminalConnectForm({
       });
       return;
     }
+    // Capture the player owner at the event; an inactive owner never starts the POST.
+    let capture: OwnerCapture;
+    try {
+      capture = owner.fence.capture();
+    } catch {
+      return;
+    }
+    const code = userCode.trim().toUpperCase();
     setState({ kind: 'submitting' });
     try {
-      const response = await fetch(
-        `/api/terminal-auth/pairings/${consent.pairingId}/approve`,
+      // Single guarded POST: transport owns cookies/headers; never retried here.
+      const response = await webFetch(
+        capture,
+        `/terminal-auth/pairings/${encodeURIComponent(consent.pairingId)}/approve`,
         {
           method: 'POST',
-          credentials: 'include',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ userCode: userCode.trim().toUpperCase() }),
+          body: JSON.stringify({ userCode: code }),
         },
       );
+      assertCurrentOwner(capture);
       if (response.status === 204) {
         setState({ kind: 'approved' });
         return;
@@ -58,6 +75,9 @@ export function TerminalConnectForm({
         message: 'Approval could not be completed. Try again shortly.',
       });
     } catch {
+      // A stale/suspended/retired owner (including owner change, denial or an
+      // unavailable transport that suspended it) gets no state or feedback.
+      if (!capture.fence.isCurrent(capture)) return;
       setState({
         kind: 'error',
         message: 'Approval could not reach the server.',
@@ -110,7 +130,7 @@ export function TerminalConnectForm({
           <Action
             kind="button"
             type="submit"
-            disabled={state.kind === 'submitting'}
+            disabled={state.kind === 'submitting' || owner.state !== 'active'}
             aria-busy={state.kind === 'submitting'}
           >
             {state.kind === 'submitting' ? 'Approving…' : 'Approve access'}

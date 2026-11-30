@@ -7,6 +7,7 @@ import {
   saveLaunchPointer,
   type LaunchPointer,
 } from './story-launch-intent-store';
+import { makeBoundOwner } from '@/src/test/web-owner-fixture';
 import type { StoryLaunchRequest } from '@offscreen/story-interface/story-launch';
 
 const viewerId = 'viewer-launch';
@@ -23,27 +24,28 @@ function pointer(overrides: Partial<LaunchPointer> = {}): LaunchPointer {
   };
 }
 
+const { capture } = makeBoundOwner();
+
 afterEach(() => {
-  clearLaunchPointer(viewerId);
-  clearLaunchPointer(otherViewer);
+  sessionStorage.clear();
 });
 
 describe('story launch pointer session store', () => {
   it('round-trips a launch pointer without storing a prompt', async () => {
     const saved = pointer();
-    saveLaunchPointer(saved);
-    const loaded = await loadLaunchPointer(viewerId);
+    saveLaunchPointer(capture, saved);
+    const loaded = await loadLaunchPointer(capture, viewerId);
     expect(loaded).toEqual(saved);
     expect(loaded).not.toHaveProperty('prompt');
     expect(JSON.stringify(loaded)).not.toMatch(/premise|prompt/i);
   });
 
   it('rejects expired, cross-viewer and corrupt pointers', async () => {
-    saveLaunchPointer(pointer({ createdAt: Date.now() - 25 * 60 * 60 * 1000 }));
-    expect(await loadLaunchPointer(viewerId)).toBeNull();
+    saveLaunchPointer(capture, pointer({ createdAt: Date.now() - 25 * 60 * 60 * 1000 }));
+    expect(await loadLaunchPointer(capture, viewerId)).toBeNull();
 
-    saveLaunchPointer(pointer({ viewerId: otherViewer }));
-    expect(await loadLaunchPointer(viewerId)).toBeNull();
+    saveLaunchPointer(capture, pointer({ viewerId: otherViewer }));
+    expect(await loadLaunchPointer(capture, viewerId)).toBeNull();
 
     expect(
       parseLaunchPointer({
@@ -69,13 +71,36 @@ describe('story launch pointer session store', () => {
       operationId: '550e8400-e29b-41d4-a716-446655440000',
       source: { kind: 'prompt', prompt: 'BAH' },
     };
-    saveLaunchPointer(
+    saveLaunchPointer(capture,
       pointer({
         operationId: request.operationId,
         requestHash: 'b'.repeat(64),
       }),
     );
-    expect(await loadLaunchPointer(viewerId, request)).toBeNull();
-    expect(await loadLaunchPointer(viewerId)).toBeNull();
+    expect(await loadLaunchPointer(capture, viewerId, request)).toBeNull();
+    expect(await loadLaunchPointer(capture, viewerId)).toBeNull();
+  });
+
+  it('exact compare-remove leaves a replacement pointer and removes the identical one', async () => {
+    const replacement = pointer({ operationId: crypto.randomUUID() });
+    const old = pointer({ operationId: crypto.randomUUID() });
+    saveLaunchPointer(capture, replacement);
+    expect(clearLaunchPointer(capture, old)).toBe(false);
+    expect(await loadLaunchPointer(capture, viewerId)).toEqual(replacement);
+    expect(clearLaunchPointer(capture, { ...replacement })).toBe(true);
+    expect(await loadLaunchPointer(capture, viewerId)).toBeNull();
+  });
+
+  it('stores no owner tag and a stale capture cannot save, load or clear (negative)', async () => {
+    const saved = pointer();
+    saveLaunchPointer(capture, saved);
+    expect(JSON.stringify(Object.entries(sessionStorage))).not.toMatch(/v1\.player|v1\.staff/);
+    const second = makeBoundOwner();
+    second.fence.retire();
+    const ended = second.capture;
+    expect(() => saveLaunchPointer(ended, pointer())).toThrow();
+    await expect(loadLaunchPointer(ended, viewerId)).rejects.toThrow();
+    expect(() => clearLaunchPointer(ended, saved)).toThrow();
+    expect(await loadLaunchPointer(capture, viewerId)).toEqual(saved);
   });
 });

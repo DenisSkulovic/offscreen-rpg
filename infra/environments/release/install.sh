@@ -96,6 +96,17 @@ finish_release_install_operation() {
     "${exit_code}" >/dev/null 2>&1 || true
 }
 
+# Every edge writer runs under the shared host lock (fixed FD 9, inherited by the transition CLI).
+# Held for the whole install when an edge family is selected; never skipped, never nested.
+if image_selected web || image_selected api; then
+  # shellcheck source=edge-route-lock.sh
+  source "${RELEASE_DIR}/edge-route-lock.sh"
+  if ! acquire_release_edge_lock; then
+    echo "Refusing install: could not acquire the release edge lock." >&2
+    exit 1
+  fi
+fi
+
 begin_release_install_operation
 
 if ! kubectl config get-contexts -o name 2>/dev/null | grep -qx "$CONTEXT_NAME"; then
@@ -234,6 +245,20 @@ load_image_if_changed game-authority "$GA_IMAGE"
 load_image_if_changed worker "$WORKER_IMAGE"
 progress done images
 
+# Shared API compatibility fence (edge lock is held): a changed API beneath a serving release-edge web needs a
+# validated owner-private receipt. Refuse here, read-only, before any credential, migration or deployment mutation;
+# the transition engine revalidates the same contract before its own effects. No receipt is ever issued here.
+if image_selected api; then
+  CANDIDATE_SOURCE_SHA="$(git -C "${REPO_ROOT}" rev-parse HEAD 2>/dev/null || true)"
+  OFFSCREEN_EDGE_CONTEXT="${CONTEXT_NAME}" \
+  OFFSCREEN_EDGE_RECEIPTS_SHA256="sha256:$(sha256sum "${LOADER_RECEIPTS_FILE}" | cut -d' ' -f1)" \
+  OFFSCREEN_EDGE_CANDIDATE_SOURCE_SHA="${CANDIDATE_SOURCE_SHA}" \
+    node "${RELEASE_DIR}/edge-transition.mjs" preflight-api-compat "${LOADER_RECEIPTS_FILE}" "${SELECTED}" || {
+      echo "Refusing install: API replacement is unavailable under the serving release-edge web without a validated compatibility receipt." >&2
+      exit 1
+    }
+fi
+
 prepare_release_apply() {
   local section="$1"
   local rendered="$2"
@@ -292,9 +317,28 @@ if image_selected worker; then
   "${KUBECTL[@]}" apply -f "${RENDER_WORK}/workers.apply.yaml"
 fi
 if image_selected web || image_selected api; then
-  echo "Applying edge overlay and HTTPRoute…"
+  echo "Applying edge overlay and HTTPRoute (route-first ordered transition)…"
   prepare_release_apply edge "${RENDER_WORK}/edge.yaml" "${RENDER_WORK}/edge.apply.yaml"
-  "${KUBECTL[@]}" apply -f "${RENDER_WORK}/edge.apply.yaml" -f "${EDGE_ROUTE_YAML}"
+  # Protected recovery material lives outside RENDER_WORK and is never removed by install cleanup.
+  EDGE_RECOVERY_ROOT="${HOME}/.local/state/offscreen/next-e1-edge"
+  (umask 077 && mkdir -p -m 700 "${EDGE_RECOVERY_ROOT}")
+  if [[ -L "${EDGE_RECOVERY_ROOT}" || "$(stat -c '%a' "${EDGE_RECOVERY_ROOT}")" != "700" ]]; then
+    echo "Refusing install: edge recovery root is not an owner-private directory." >&2
+    exit 1
+  fi
+  EDGE_RECOVERY_DIR="$(umask 077 && mktemp -d "${EDGE_RECOVERY_ROOT}/run.XXXXXX")"
+  EDGE_TRANSITION_MJS="${RELEASE_DIR}/edge-transition.mjs"
+  OFFSCREEN_EDGE_CONTEXT="${CONTEXT_NAME}" \
+  OFFSCREEN_EDGE_PREPARED_SHA256="sha256:$(sha256sum "${RENDER_WORK}/edge.apply.yaml" | cut -d' ' -f1)" \
+  OFFSCREEN_EDGE_RECEIPTS_SHA256="sha256:$(sha256sum "${LOADER_RECEIPTS_FILE}" | cut -d' ' -f1)" \
+  OFFSCREEN_EDGE_ROUTE_SHA256="sha256:$(sha256sum "${EDGE_ROUTE_YAML}" | cut -d' ' -f1)" \
+  OFFSCREEN_EDGE_CANDIDATE_SOURCE_SHA="$(git -C "${REPO_ROOT}" rev-parse HEAD 2>/dev/null || true)" \
+    node "${EDGE_TRANSITION_MJS}" run-prepared \
+      "${RENDER_WORK}/edge.apply.yaml" "${LOADER_RECEIPTS_FILE}" "${SELECTED}" "${EDGE_ROUTE_YAML}" "${EDGE_RECOVERY_DIR}" \
+    || {
+      echo "Refusing install: edge transition did not complete; recovery material retained at ${EDGE_RECOVERY_DIR}." >&2
+      exit 1
+    }
 fi
 
 progress done apply

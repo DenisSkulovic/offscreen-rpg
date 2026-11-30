@@ -5,6 +5,7 @@ import { draftsListInfiniteOptions } from './drafts-list-query';
 import { storyHistoryInfiniteOptions } from './story-history-query';
 import { storyHistoricalSceneOptions } from './story-historical-query';
 import { fixtureIds } from '@/src/test/story-fixtures';
+import { makeBoundOwner } from '@/src/test/web-owner-fixture';
 
 describe('flattenUniqueById', () => {
   it('keeps first-seen order and drops duplicate ids', () => {
@@ -38,7 +39,8 @@ describe('flattenUniqueById', () => {
 
 describe('infinite list cursor kinds', () => {
   it('stories use UUID before; drafts opaque cursor; history numeric before', () => {
-    const stories = storiesListInfiniteOptions('viewer-1');
+    const { capture } = makeBoundOwner();
+    const stories = storiesListInfiniteOptions(capture, 'viewer-1');
     expect(stories.initialPageParam).toBeNull();
     expect(
       stories.getNextPageParam?.(
@@ -52,7 +54,7 @@ describe('infinite list cursor kinds', () => {
       ),
     ).toBe(fixtureIds.storyId);
 
-    const drafts = draftsListInfiniteOptions('viewer-1');
+    const drafts = draftsListInfiniteOptions(capture, 'viewer-1');
     expect(drafts.initialPageParam).toBeNull();
     expect(
       drafts.getNextPageParam?.(
@@ -66,7 +68,7 @@ describe('infinite list cursor kinds', () => {
       ),
     ).toBe(fixtureIds.storyId);
 
-    const history = storyHistoryInfiniteOptions('viewer-1', fixtureIds.storyId);
+    const history = storyHistoryInfiniteOptions(capture, 'viewer-1', fixtureIds.storyId);
     expect(history.initialPageParam).toBeUndefined();
     expect(
       history.getNextPageParam?.(
@@ -80,6 +82,7 @@ describe('infinite list cursor kinds', () => {
       ),
     ).toBe(12);
     const historical = storyHistoricalSceneOptions(
+      capture,
       'viewer-1',
       fixtureIds.storyId,
       1,
@@ -93,7 +96,7 @@ describe('infinite list cursor kinds', () => {
       1,
     ]);
     expect(historical.queryKey).not.toEqual(
-      storyHistoryInfiniteOptions('viewer-1', fixtureIds.storyId).queryKey,
+      storyHistoryInfiniteOptions(capture, 'viewer-1', fixtureIds.storyId).queryKey,
     );
 
     expect(

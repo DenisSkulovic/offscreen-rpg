@@ -15,6 +15,7 @@ import {
   parseWorkloadDocuments,
   renderWorkloadDocuments,
   renderWorkloadYaml,
+  validateWebReleaseNamespace,
 } from '../render.mjs';
 
 function writeValuesFile(contents) {
@@ -469,4 +470,49 @@ test('renderWorkloadDocuments: malformed agent binding, release injection and pu
   try {
     assert.throws(() => renderWorkloadDocuments({ profile: 'development', section: 'all', bindings, valuesPath: values.file }));
   } finally { values.cleanup(); }
+});
+
+test('renderWorkloadDocuments refuses a mismatched or foreign web dev namespace before helm', () => {
+  const run = () => {
+    throw new Error('helm must not run');
+  };
+  for (const namespace of ['offscreen-dev-2', 'lab-edge', 'offscreen-dev-01', undefined]) {
+    const { bindings } = deriveDevWorkloadBindings('dev-1', 3100);
+    bindings.namespace = namespace;
+    assert.throws(
+      () => renderWorkloadDocuments({ profile: 'development', section: 'all', bindings }, { run }),
+      /bindings\.namespace must be offscreen-dev-1 for slot dev-1/,
+    );
+  }
+  const { bindings } = deriveDevWorkloadBindings('dev-1', 3100);
+  bindings.slotId = 'dev-x';
+  assert.throws(
+    () => renderWorkloadDocuments({ profile: 'development', section: 'all', bindings }, { run }),
+    /bindings\.slotId must be dev-N/,
+  );
+});
+
+test('release web binding validator accepts one non-dev DNS label only', () => {
+  assert.doesNotThrow(() => validateWebReleaseNamespace('lab-edge'));
+  for (const bad of ['offscreen-dev-1', 'Lab', 'a.b', '', null, undefined, 7]) {
+    assert.throws(() => validateWebReleaseNamespace(bad), /webApiNamespace/);
+  }
+});
+
+test('renderWorkloadDocuments web env: dev-slot and release-edge keys, no origin env', () => {
+  const env = (docs) => Object.fromEntries(
+    docs.find((d) => d.kind === 'Deployment' && d.metadata.name === 'game-web')
+      .spec.template.spec.containers[0].env.map((e) => [e.name, e.value]),
+  );
+  const { bindings } = deriveDevWorkloadBindings('dev-2', 3200);
+  const dev = env(renderWorkloadDocuments({ profile: 'development', section: 'all', bindings }));
+  assert.equal(dev.OFFSCREEN_WEB_PROFILE, 'dev-slot');
+  assert.equal(dev.OFFSCREEN_WEB_API_NAMESPACE, 'offscreen-dev-2');
+  const release = env(renderWorkloadDocuments({ profile: 'release', section: 'edge' }));
+  assert.equal(release.OFFSCREEN_WEB_PROFILE, 'release-edge');
+  assert.equal(release.OFFSCREEN_WEB_API_NAMESPACE, 'lab-edge');
+  for (const e of [dev, release]) {
+    assert.equal('API_PROXY_ORIGIN' in e, false);
+    assert.equal('API_INTERNAL_ORIGIN' in e, false);
+  }
 });

@@ -21,7 +21,8 @@ import {
   type AdminAccess,
   type AdminSessions,
 } from '@offscreen/admin';
-import { mapAdminError } from '../admin-http-errors.js';
+import { mapAdminError, mapAdminHttpError } from '../admin-http-errors.js';
+import { setTransitionOwnerTag } from '../../auth/web-v1-context.js';
 import {
   ADMIN_ACCESS,
   ADMIN_SESSIONS,
@@ -43,17 +44,21 @@ export class AdminSessionController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const proof = await this.actors.requireAuthProof(request.headers);
+    const context = this.actors.v1Context(request);
+    const proof = await this.actors.requireEnterProof(request);
     try {
-      const { token, self } = await this.sessions.enter({
+      const { token, self, actor } = await this.sessions.enter({
         authUserId: proof.userId,
         authSessionId: proof.sessionId,
         authSessionCreatedAt: proof.sessionCreatedAt,
       });
+      // v1: new staff tag from the actual actor returned by enter, no re-resolve.
+      const staffTag = context ? this.actors.deriveStaffTag(actor) : undefined;
       const workspaceFamilies = await this.access.workspaceFamilies(
         self.staffPrincipalId,
       );
       const enriched = { ...self, workspaceFamilies };
+      if (context && staffTag) setTransitionOwnerTag(context, staffTag);
       response.setHeader(
         'Set-Cookie',
         serializeAdminCookie(
@@ -64,7 +69,7 @@ export class AdminSessionController {
       );
       return enriched;
     } catch (error) {
-      throw mapAdminError(error);
+      throw context ? mapAdminHttpError(error) : mapAdminError(error);
     }
   }
 
@@ -79,6 +84,28 @@ export class AdminSessionController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
+    const context = this.actors.v1Context(request);
+    if (context) {
+      // v1: exact admitted proof/token (no touch); no catch-and-clear.
+      const admitted = await this.actors.requireStaffSession(request);
+      const tag = context.admittedTag();
+      if (!tag) throw mapAdminHttpError(new Error('owner not admitted'));
+      try {
+        await this.sessions.exit({
+          token: admitted.token,
+          authUserId: admitted.proof.userId,
+          authSessionId: admitted.proof.sessionId,
+        });
+      } catch (error) {
+        throw mapAdminHttpError(error);
+      }
+      setTransitionOwnerTag(context, tag);
+      response.setHeader(
+        'Set-Cookie',
+        clearAdminCookie(this.actors.cookieMode()),
+      );
+      return { version: 1 as const, closed: true };
+    }
     let proof: AuthProof | null = null;
     try {
       proof = await this.actors.requireAuthProof(request.headers);

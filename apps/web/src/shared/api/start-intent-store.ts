@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { paceSchema } from '@offscreen/game/time';
 import { startPackageReferenceSchema } from '@offscreen/story-interface/campaign';
+import { assertCurrentOwner, type OwnerCapture } from '@/src/shared/api/web-owner';
 
 const TTL_MS = 24 * 60 * 60 * 1000;
 const storagePrefix = 'offscreen:start-intent:v1';
@@ -43,10 +44,21 @@ function readRaw(key: string): unknown {
   }
 }
 
+/** Unconditional key removal for this viewer's own expired/corrupt entries only. */
+function removeStartKey(viewerId: string, storyId: string) {
+  if (typeof sessionStorage === 'undefined') {
+    return;
+  }
+  sessionStorage.removeItem(storageKey(viewerId, storyId));
+}
+
+/** Read-only load; requires an active capture (no storage access for a stale owner). */
 export function loadStartEnvelope(
+  capture: OwnerCapture,
   viewerId: string,
   storyId: string,
 ): FrozenStartEnvelope | null {
+  assertCurrentOwner(capture);
   const parsed = frozenStartEnvelopeSchema.safeParse(
     readRaw(storageKey(viewerId, storyId)),
   );
@@ -54,17 +66,21 @@ export function loadStartEnvelope(
     return null;
   }
   if (Date.now() - parsed.data.createdAt > TTL_MS) {
-    clearStartEnvelope(viewerId, storyId);
+    removeStartKey(viewerId, storyId);
     return null;
   }
   if (parsed.data.viewerId !== viewerId || parsed.data.storyId !== storyId) {
-    clearStartEnvelope(viewerId, storyId);
+    removeStartKey(viewerId, storyId);
     return null;
   }
   return parsed.data;
 }
 
-export function saveStartEnvelope(envelope: FrozenStartEnvelope) {
+export function saveStartEnvelope(
+  capture: OwnerCapture,
+  envelope: FrozenStartEnvelope,
+) {
+  assertCurrentOwner(capture);
   if (typeof sessionStorage === 'undefined') {
     return;
   }
@@ -74,11 +90,32 @@ export function saveStartEnvelope(envelope: FrozenStartEnvelope) {
   );
 }
 
-export function clearStartEnvelope(viewerId: string, storyId: string) {
+/**
+ * Exact compare-remove: requires an active capture and removes the entry only
+ * when the stored serialized identity equals the caller's frozen envelope.
+ * A different incarnation's envelope is never deleted. Returns whether removed.
+ */
+export function clearStartEnvelope(
+  capture: OwnerCapture,
+  envelope: FrozenStartEnvelope,
+): boolean {
+  assertCurrentOwner(capture);
   if (typeof sessionStorage === 'undefined') {
-    return;
+    return false;
   }
-  sessionStorage.removeItem(storageKey(viewerId, storyId));
+  const key = storageKey(envelope.viewerId, envelope.storyId);
+  // Compare schema-normalized serializations so key order cannot hide or fake identity.
+  const stored = frozenStartEnvelopeSchema.safeParse(readRaw(key));
+  const mine = frozenStartEnvelopeSchema.safeParse(envelope);
+  if (
+    !stored.success ||
+    !mine.success ||
+    JSON.stringify(stored.data) !== JSON.stringify(mine.data)
+  ) {
+    return false;
+  }
+  sessionStorage.removeItem(key);
+  return true;
 }
 
 /** Reject corrupted/foreign captures without inventing a replacement body. */
