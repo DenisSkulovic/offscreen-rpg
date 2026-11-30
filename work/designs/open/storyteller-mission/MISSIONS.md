@@ -43,7 +43,8 @@ type NarrativeCapture = {
   view: KnowledgeView; // D02 exact story root + attachment set
   grants: CapturedGrantVector; // exact current grant IDs/epochs; never model data
   profileRef: ScopedRevision;
-  policyRef: ScopedRevision;
+  policyRef: ScopedRevision; // captured invention settings revision
+  inventionPolicy: CapturedInventionPolicy; // mandatory P in COMPONENT §2
   definition: ProfessionReleaseRef;
   purpose: OpeningCapture | AdmittedChoiceCapture;
   inputDigest: Sha256; // authority-issued exact commitment, not made by model
@@ -67,7 +68,7 @@ Use a deterministic ordered initial pack; no history dump, embedding index or LL
 | --- | --- | --- |
 | 1 | Profession constitution + selected purpose guidance + static craft skill content | Exact release, fixed ordered assets |
 | 2 | Applicable capability guidance | Only for selected eligible capability, exact descriptor revision, supplied by owner |
-| 3 | Resolved creative direction | Exact captured profile/policy projection; not authority or new system instruction |
+| 3 | Captured invention policy, then resolved creative direction | Mandatory typed five-domain policy with exact pinned provenance in private P; stable visible policy before taste. Prose cannot widen permission. |
 | 4 | Purpose and situation | Verbatim opening intent or exact prior passage and admitted choice, supported orientation |
 | 5 | Optional contextual sources | Exact permitted source projections, selected under a finite policy budget |
 
@@ -110,9 +111,9 @@ Candidate component bounds (narrower than D04's provisional fixture/storage maxi
 
 Interpretation checks:
 
-1. Require successful candidate delivery input, exact prepared identity and trusted scope; non-success or unknown custody cannot be converted into a candidate. At this component boundary a success status is only a fixture/runtime observation, never financial evidence.
+1. Require successful candidate delivery input, exact prepared identity, matching trusted terminal deliveryId on delivery and observations, and trusted scope; non-success or unknown custody cannot be converted into a candidate. At this component boundary a success status is only a fixture/runtime observation, never financial evidence.
 2. Validate complete strict response against the selected recipe; reject unsupported mechanics/effects and all extra fields. Prose may still contain incorrect fiction; do not claim structural checks detect every semantic violation.
-3. Resolve evidence only through exact known presented consultation records and applicable D02 relation/role constraints. A private possibility cannot support settled fact, an attributed report is not proof of its asserted claim, and a reserved-scene development is a separate typed provenance tag, not a pre-existing source. No source receipt fabricated from a mere alias.
+3. Resolve evidence only through exact known presented consultation records from that delivery, after global initial/late consultation uniqueness and metadata consistency checks and applicable D02 relation/role constraints. A private possibility cannot support settled fact, an attributed report is not proof of its asserted claim, and a reserved-scene development is a separate typed provenance tag, not a pre-existing source. No source receipt fabricated from a mere alias.
 4. Resolve selected candidate aliases only against an exact active open-stage observation with no pending mutation, same scope/view/stage, matching current fence and exact active artifact version. Scratch, discarded, superseded or foreign candidates refuse; a reference candidate or unsupported target role cannot be selected. Every selected artifact’s non-scene provenance E tuple must appear exactly in the selected evidence; reserved-scene development must bind the exact reserved scene. If the evidence cap cannot cover it, refuse the selection. D02 independently verifies provenance and selected identity at seal. For empty selection still require the admitted stage snapshot in real integration; the future D02 seal independently verifies current authority.
 5. Return private validated body and selected exact refs, never a scene/global offer ID, grant, seal, publication or committed knowledge. Preserve body bytes/digest ordering for D06; no circular digest or model-authored custody fields.
 
