@@ -8,8 +8,10 @@
  * adopts, truncates or rewrites an existing journal, and never acquires the slot
  * lock (the caller, API-E1-16, holds it; there is no recursive lock).
  *
- * Intent/settlement folding and `appendCommitted` are API-E1-15 T02 and build
- * on the handle returned here. Nothing here logs record content.
+ * T02 adds the typed record validation, the intent/settlement fold with its
+ * reserved-capacity model, and `appendCommitted` (full write + fsync + durable
+ * registry checkpoint CAS before anything is credited or dispatched). The handle
+ * is poisoned on any uncertainty. Nothing here logs record content.
  */
 
 import { createHash, randomUUID } from 'node:crypto';
@@ -19,10 +21,13 @@ import { isDeepStrictEqual } from 'node:util';
 import {
   API_FOUNDATION_MAX_JOURNAL_BYTES,
   API_FOUNDATION_MAX_JOURNAL_RECORDS,
+  isCanonicalUuid,
   validateApiFoundationRecord,
+  validateApiFoundationWorkerBinding,
 } from '../domain/dev-api-foundation.mjs';
 import { environmentSessionRoot } from '../domain/dev-environment-session.mjs';
 import {
+  compareAndWriteApiFoundation,
   isDnsSafeSlotId,
   readApiFoundationRecord,
   refusal,
@@ -289,7 +294,11 @@ function verifyDescriptor(fsx, fd, path, expectedHeader, checkpoint) {
   if (after.size !== before.size || after.dev !== before.dev || after.ino !== before.ino) {
     throw fail('api-journal-size-changed', 'Journal changed while being read.');
   }
-  const fold = parseApiJournalBytes(bytes, expectedHeader);
+  const parsed = parseApiJournalBytes(bytes, expectedHeader);
+  const fold = Object.freeze({
+    ...parsed,
+    state: foldApiJournalRecords(parsed.records, expectedHeader, bytes.length),
+  });
   const actual = computeApiJournalCheckpoint(after, bytes, fold.recordCount);
   if (checkpoint !== undefined && !isDeepStrictEqual(actual, checkpoint)) {
     throw fail(
@@ -393,6 +402,7 @@ export function openApiJournal(options) {
       byteLength: verified.bytes.length,
       poisoned: false,
       closed: false,
+      session: { opIds: new Set(), burstRemaining: 0 },
       close() {
         closeApiJournal(handle);
       },
@@ -630,4 +640,559 @@ export function initializeFreshApiJournal(options) {
   } finally {
     openPaths.delete(path);
   }
+}
+
+// ------------------------------------------------------- T02 typed records
+
+export const API_JOURNAL_INPUT_LIMIT = 4096;
+export const API_JOURNAL_COMPLETED_TEXT = '[synthetic] Hello, traveller.';
+export const API_JOURNAL_MAX_BURST = 5;
+/** Worst-case records one normal intent can still need: intent, unknown/ack, recovered ack, terminal. */
+export const API_JOURNAL_INTENT_RESERVATION = 4;
+/** Only statuses that prove the API never started a mission may settle an intent as refused. */
+export const API_JOURNAL_REFUSED_CODES = Object.freeze([
+  'admission-busy',
+  'body-too-large',
+  'invalid-request',
+  'not-ready',
+  'unsupported-media',
+]);
+/** The single verified duplicate-proof outcome; any other result stays unresolved forever. */
+export const API_JOURNAL_DUPLICATE_OK_CODE = 'already-started';
+
+const RUN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const CODE = /^[a-z][a-z0-9-]{0,63}$/;
+const SHA256_ID = /^sha256:[0-9a-f]{64}$/;
+const AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+const TERMINAL_CODE = Object.freeze({
+  failed: 'workflow-failed',
+  cancelled: 'workflow-cancelled',
+  terminated: 'workflow-terminated',
+  'timed-out': 'workflow-timed-out',
+});
+const OBSERVATION_STATES = Object.freeze([
+  'running',
+  'completed',
+  'denied',
+  'failed',
+  'cancelled',
+  'terminated',
+  'timed-out',
+]);
+
+// Canonical (emitted) key order per record type; reads require the exact set.
+const KEYS = Object.freeze({
+  intent: [
+    'v', 'n', 'type', 'opId', 'missionId', 'workflowId', 'input', 'slotId',
+    'namespaceUid', 'temporalNamespaceId', 'apiDeploymentUid', 'apiImageDigest',
+    'workerBinding', 'podUid', 'at',
+  ],
+  ack: ['v', 'n', 'type', 'opId', 'at', 'runId'],
+  unknown: ['v', 'n', 'type', 'opId', 'at', 'code'],
+  refused: ['v', 'n', 'type', 'opId', 'at', 'code'],
+  'not-dispatched': ['v', 'n', 'type', 'opId', 'at', 'code'],
+  observation: ['v', 'n', 'type', 'opId', 'at', 'runId', 'state'],
+  'duplicate-proof': ['v', 'n', 'type', 'opId', 'originalOpId', 'podUid', 'at'],
+  'duplicate-result': ['v', 'n', 'type', 'opId', 'at', 'code'],
+});
+const WORKER_BINDING_ORDER = ['deploymentUid', 'ref', 'digest', 'bundleSha256', 'temporalNamespaceId'];
+
+const bad = (message) => fail('api-journal-record-invalid', message);
+
+function isPlain(v) {
+  return (
+    v !== null &&
+    typeof v === 'object' &&
+    !Array.isArray(v) &&
+    (Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null)
+  );
+}
+
+function exactKeySet(v, keys, label) {
+  if (!isPlain(v)) throw bad(`${label} must be an object.`);
+  const actual = Object.keys(v).sort();
+  const want = [...keys].sort();
+  if (actual.length !== want.length || actual.some((k, i) => k !== want[i])) {
+    throw bad(`${label} does not have the exact key set.`);
+  }
+}
+
+function isWellFormed(str) {
+  for (let i = 0; i < str.length; i += 1) {
+    const u = str.charCodeAt(i);
+    if (u >= 0xd800 && u <= 0xdbff) {
+      const next = i + 1 < str.length ? str.charCodeAt(i + 1) : 0;
+      if (next < 0xdc00 || next > 0xdfff) return false;
+      i += 1;
+    } else if (u >= 0xdc00 && u <= 0xdfff) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Same rule as the owner wire: nonblank, untrimmed preserved, <=4096 units, well-formed. */
+export function isCanonicalSyntheticInput(input) {
+  return (
+    typeof input === 'string' &&
+    input.length <= API_JOURNAL_INPUT_LIMIT &&
+    input.trim().length > 0 &&
+    isWellFormed(input)
+  );
+}
+
+function checkAt(at) {
+  if (typeof at !== 'string' || !AT.test(at) || Number.isNaN(Date.parse(at)) || new Date(at).toISOString() !== at) {
+    throw bad('at must be a canonical UTC millisecond timestamp.');
+  }
+}
+
+const isV4 = (v) => typeof v === 'string' && UUID_V4.test(v);
+
+function checkOutcome(rec) {
+  const { state } = rec;
+  if (state === 'running') {
+    exactKeySet(rec, KEYS.observation, 'observation');
+  } else if (state === 'completed') {
+    exactKeySet(rec, [...KEYS.observation, 'outcome'], 'observation');
+    exactKeySet(rec.outcome, ['status', 'text', 'steps', 'toolCalls'], 'observation.outcome');
+    const o = rec.outcome;
+    if (o.status !== 'completed' || o.text !== API_JOURNAL_COMPLETED_TEXT || o.steps !== 1 || o.toolCalls !== 0) {
+      throw bad('completed outcome is not the fixed synthetic outcome.');
+    }
+  } else if (state === 'denied') {
+    exactKeySet(rec, [...KEYS.observation, 'outcome'], 'observation');
+    exactKeySet(rec.outcome, ['status', 'code', 'steps', 'toolCalls'], 'observation.outcome');
+    const o = rec.outcome;
+    if (o.status !== 'denied' || typeof o.code !== 'string' || !CODE.test(o.code) || o.steps !== 0 || o.toolCalls !== 0) {
+      throw bad('denied outcome is invalid.');
+    }
+  } else {
+    exactKeySet(rec, [...KEYS.observation, 'code'], 'observation');
+    if (rec.code !== TERMINAL_CODE[state]) throw bad('terminal code does not match its state.');
+  }
+}
+
+/**
+ * Pure exact-shape validation of one typed record against the journal scope.
+ * Returns a canonical-key-order copy. Messages never contain record content.
+ */
+export function normalizeApiJournalRecord(rec, scope) {
+  if (!isPlain(rec)) throw bad('record must be an object.');
+  const keys = Object.hasOwn(KEYS, rec.type) ? KEYS[rec.type] : null;
+  if (keys === null) throw bad('record type is not recognized.');
+  if (rec.type === 'observation') {
+    if (!OBSERVATION_STATES.includes(rec.state)) throw bad('observation state is not recognized.');
+    checkOutcome(rec);
+  } else {
+    exactKeySet(rec, keys, rec.type);
+  }
+  if (rec.v !== 1 || !Number.isSafeInteger(rec.n) || rec.n < 1) throw bad('v/n are invalid.');
+  checkAt(rec.at);
+  if (!isV4(rec.opId)) throw bad('opId must be a canonical UUIDv4.');
+  switch (rec.type) {
+    case 'intent': {
+      if (!isV4(rec.missionId)) throw bad('missionId must be a canonical UUIDv4.');
+      if (rec.workflowId !== `agent-core-e1-${rec.missionId}`) throw bad('workflowId is not derived from missionId.');
+      if (!isCanonicalSyntheticInput(rec.input)) throw bad('input is not canonical synthetic input.');
+      if (rec.slotId !== scope.slotId) throw bad('slotId does not match the journal scope.');
+      if (rec.namespaceUid !== scope.namespaceUid) throw bad('namespaceUid does not match the journal scope.');
+      if (rec.temporalNamespaceId !== scope.temporalNamespaceId) {
+        throw bad('temporalNamespaceId does not match the journal scope.');
+      }
+      if (!isCanonicalUuid(rec.apiDeploymentUid)) throw bad('apiDeploymentUid must be a canonical UUID.');
+      if (typeof rec.apiImageDigest !== 'string' || !SHA256_ID.test(rec.apiImageDigest)) {
+        throw bad('apiImageDigest must be sha256:<64 hex>.');
+      }
+      try {
+        validateApiFoundationWorkerBinding(rec.workerBinding);
+      } catch {
+        throw bad('workerBinding is invalid.');
+      }
+      if (rec.workerBinding.temporalNamespaceId !== scope.temporalNamespaceId) {
+        throw bad('workerBinding namespace does not match the journal scope.');
+      }
+      if (!isCanonicalUuid(rec.podUid)) throw bad('podUid must be a canonical UUID.');
+      const wb = {};
+      for (const k of WORKER_BINDING_ORDER) wb[k] = rec.workerBinding[k];
+      return Object.freeze(canonicalOrder('intent', { ...rec, workerBinding: Object.freeze(wb) }));
+    }
+    case 'ack':
+      if (typeof rec.runId !== 'string' || !RUN_ID.test(rec.runId)) throw bad('runId must be a canonical Run id.');
+      return Object.freeze(canonicalOrder('ack', rec));
+    case 'unknown':
+    case 'not-dispatched':
+    case 'duplicate-result':
+      if (typeof rec.code !== 'string' || !CODE.test(rec.code)) throw bad('code must be a static code.');
+      return Object.freeze(canonicalOrder(rec.type, rec));
+    case 'refused':
+      if (!API_JOURNAL_REFUSED_CODES.includes(rec.code)) {
+        throw bad('refused requires a verified pre-effect refusal code.');
+      }
+      return Object.freeze(canonicalOrder('refused', rec));
+    case 'observation': {
+      if (typeof rec.runId !== 'string' || !RUN_ID.test(rec.runId)) throw bad('runId must be a canonical Run id.');
+      const out = canonicalOrder('observation', rec);
+      if (rec.outcome !== undefined) {
+        out.outcome =
+          rec.state === 'completed'
+            ? { status: 'completed', text: rec.outcome.text, steps: rec.outcome.steps, toolCalls: rec.outcome.toolCalls }
+            : { status: 'denied', code: rec.outcome.code, steps: rec.outcome.steps, toolCalls: rec.outcome.toolCalls };
+      }
+      if (rec.code !== undefined) out.code = rec.code;
+      return Object.freeze(out);
+    }
+    case 'duplicate-proof':
+      if (!isV4(rec.originalOpId) || rec.originalOpId === rec.opId) throw bad('originalOpId is invalid.');
+      if (!isCanonicalUuid(rec.podUid)) throw bad('podUid must be a canonical UUID.');
+      return Object.freeze(canonicalOrder('duplicate-proof', rec));
+    default:
+      throw bad('record type is not recognized.');
+  }
+}
+
+function canonicalOrder(type, rec) {
+  const out = {};
+  for (const k of KEYS[type]) out[k] = rec[k];
+  return out;
+}
+
+// --------------------------------------------------------------------- fold
+
+const isTerminalState = (s) => s !== 'running';
+
+function newState(scope, recordCount, byteLength) {
+  return {
+    scope: { slotId: scope.slotId, namespaceUid: scope.namespaceUid, temporalNamespaceId: scope.temporalNamespaceId },
+    recordCount,
+    byteLength,
+    /** opId -> {intent, status: unsettled|unknown|ack|refused|not-dispatched, runId, code, terminal} */
+    ops: new Map(),
+    /** proof opId -> {proof, result: null | {code}} */
+    proofs: new Map(),
+    missionIds: new Set(),
+    runIds: new Set(),
+    opIds: new Set(),
+  };
+}
+
+function usedIds(state, id) {
+  return state.opIds.has(id) || state.missionIds.has(id);
+}
+
+function proofUnresolved(p) {
+  return p.result === null || p.result.code !== API_JOURNAL_DUPLICATE_OK_CODE;
+}
+
+/** Counts that freeze new normal starts. */
+export function apiJournalFreeze(state) {
+  let unsettled = 0;
+  let unknown = 0;
+  for (const op of state.ops.values()) {
+    if (op.status === 'unsettled') unsettled += 1;
+    else if (op.status === 'unknown') unknown += 1;
+  }
+  let proofUnresolvedCount = 0;
+  for (const p of state.proofs.values()) if (proofUnresolved(p)) proofUnresolvedCount += 1;
+  return Object.freeze({
+    unsettled,
+    unknown,
+    proofUnresolved: proofUnresolvedCount,
+    frozen: unsettled + unknown + proofUnresolvedCount > 0,
+  });
+}
+
+/** True only when a new normal mission may be admitted (no uncertainty at all). */
+export function canStartNewApiMission(fold) {
+  return !apiJournalFreeze(fold.state).frozen;
+}
+
+/** Worst-case records still owed to already-committed intents/proofs. */
+export function apiJournalOutstandingRecords(state) {
+  let out = 0;
+  for (const op of state.ops.values()) {
+    if (op.status === 'unsettled') out += 3;
+    else if (op.status === 'unknown') out += 2;
+    else if (op.status === 'ack' && op.terminal === null) out += 1;
+  }
+  for (const p of state.proofs.values()) if (p.result === null) out += 1;
+  return out;
+}
+
+const refuseFold = (message) => fail('api-journal-fold', message);
+
+/**
+ * Apply one normalized record to a (mutable) fold state. Pure besides `state`.
+ * Used for replay and for pre-validating an append on a clone.
+ */
+function applyRecord(state, rec) {
+  if (rec.n !== state.recordCount) throw refuseFold('record number is not contiguous.');
+  const op = rec.type === 'duplicate-proof' || rec.type === 'duplicate-result' || rec.type === 'intent'
+    ? null
+    : state.ops.get(rec.opId);
+  switch (rec.type) {
+    case 'intent': {
+      if (usedIds(state, rec.opId) || usedIds(state, rec.missionId) || rec.opId === rec.missionId) {
+        throw refuseFold('a known UUID is never reissued.');
+      }
+      const fz = apiJournalFreeze(state);
+      if (fz.unknown > 0 || fz.proofUnresolved > 0) {
+        throw refuseFold('unresolved uncertainty freezes every new start.');
+      }
+      state.opIds.add(rec.opId);
+      state.missionIds.add(rec.missionId);
+      state.ops.set(rec.opId, { intent: rec, status: 'unsettled', runId: null, code: null, terminal: null });
+      break;
+    }
+    case 'ack': {
+      if (!op || (op.status !== 'unsettled' && op.status !== 'unknown')) {
+        throw refuseFold('ack requires an unsettled or unknown intent; a known ack is never overwritten.');
+      }
+      if (state.runIds.has(rec.runId)) throw refuseFold('a Run is bound to one operation only.');
+      state.runIds.add(rec.runId);
+      op.status = 'ack';
+      op.runId = rec.runId;
+      break;
+    }
+    case 'unknown':
+      if (!op || op.status !== 'unsettled') throw refuseFold('unknown requires an unsettled intent.');
+      op.status = 'unknown';
+      op.code = rec.code;
+      break;
+    case 'refused':
+    case 'not-dispatched':
+      if (!op || op.status !== 'unsettled') {
+        throw refuseFold(`${rec.type} requires an unsettled intent (never resolves unknown).`);
+      }
+      op.status = rec.type;
+      op.code = rec.code;
+      break;
+    case 'observation': {
+      if (!op || op.status !== 'ack') throw refuseFold('observation requires an acknowledged intent.');
+      if (op.runId !== rec.runId) throw refuseFold('observation Run differs from the known Run.');
+      if (!isTerminalState(rec.state)) throw refuseFold('running observations are never journaled.');
+      if (op.terminal !== null) throw refuseFold('terminal observation is journaled exactly once.');
+      op.terminal = rec;
+      break;
+    }
+    case 'duplicate-proof': {
+      const orig = state.ops.get(rec.originalOpId);
+      if (!orig || orig.status !== 'ack') throw refuseFold('duplicate proof requires an acknowledged intent.');
+      if (usedIds(state, rec.opId)) throw refuseFold('a known UUID is never reissued.');
+      for (const p of state.proofs.values()) {
+        if (p.proof.originalOpId === rec.originalOpId || p.result === null) {
+          throw refuseFold('one duplicate proof per intent and none while one is pending.');
+        }
+      }
+      state.opIds.add(rec.opId);
+      state.proofs.set(rec.opId, { proof: rec, result: null });
+      break;
+    }
+    case 'duplicate-result': {
+      const p = state.proofs.get(rec.opId);
+      if (!p || p.result !== null) throw refuseFold('duplicate result requires a pending proof.');
+      p.result = { code: rec.code };
+      break;
+    }
+    default:
+      throw refuseFold('unrecognized record type.');
+  }
+  state.recordCount += 1;
+}
+
+/**
+ * Pure strict fold of the parsed records (excluding the header). Throws a
+ * refusal on any invalid typed record or illegal transition.
+ */
+export function foldApiJournalRecords(records, scope, byteLength = 0) {
+  const state = newState(scope, 1, byteLength);
+  for (const raw of records) {
+    let rec;
+    try {
+      rec = normalizeApiJournalRecord(raw, scope);
+    } catch (error) {
+      throw refuseFold(`journal record ${raw?.n ?? '?'} is invalid (${error.id ?? 'error'}).`);
+    }
+    applyRecord(state, rec);
+  }
+  return state;
+}
+
+// ------------------------------------------------------------- append
+
+function assertAppendReady(handle) {
+  if (!handle || handle.closed) throw fail('api-journal-closed', 'Journal handle is closed.');
+  if (handle.poisoned) throw fail('api-journal-poisoned', 'Journal handle is poisoned.');
+  if (handle.readOnly) throw fail('api-journal-readonly', 'Journal handle is read-only.');
+  assertSlotLock(handle.slotLock, handle.registryRoot, handle.slotId);
+}
+
+function assertIntentRoleBinding(rec, record) {
+  const b = record.binding;
+  if (
+    record.phase !== 'active' ||
+    record.deploymentUid === null ||
+    b === null ||
+    record.workerBinding === null ||
+    rec.apiDeploymentUid !== record.deploymentUid ||
+    rec.apiImageDigest !== b.digest ||
+    !isDeepStrictEqual(rec.workerBinding, record.workerBinding)
+  ) {
+    throw fail('api-journal-role-binding', 'Intent does not match the current active API/Worker role binding.');
+  }
+}
+
+function sameTerminal(prior, rec) {
+  return (
+    prior.runId === rec.runId &&
+    prior.state === rec.state &&
+    isDeepStrictEqual(prior.outcome, rec.outcome) &&
+    prior.code === rec.code
+  );
+}
+
+/**
+ * Durably append one typed record and advance the registry checkpoint.
+ *
+ * Order: verify current exact bound checkpoint (disk + registry) -> validate
+ * the record against the fold and capacity (no side effect; failures here do
+ * not poison) -> full write -> fsync -> exact independent byte verification
+ * -> single `journalAdvance` registry CAS (the registry publishes durably) ->
+ * read back the exact next record and re-verify. Only then return. Any
+ * failure after the first byte is written poisons the handle (no retry; a
+ * written-but-unchecked suffix makes the next invocation refuse). The handle's
+ * `record`/`checkpoint`/`fold` are replaced by the committed values; callers
+ * must use the returned/handle record, never a stale one.
+ *
+ * Read-only outcomes are returned without writing: a `running` observation of
+ * the known Run (no capacity consumed) and an identical terminal observation
+ * already committed. A conflicting terminal observation or any different Run
+ * refuses.
+ *
+ * @param {object} handle from openApiJournal (not readOnly)
+ * @param {object} record typed record with n === handle.fold.recordCount
+ * @param {{reserveIntents?: number}} [options] a burst declares its size on its FIRST intent
+ * @returns {{appended: boolean, record: object, checkpoint: object, fold: object}}
+ */
+export function appendCommitted(handle, record, options = {}) {
+  assertAppendReady(handle);
+  revalidateApiJournal(handle); // exact bound checkpoint before anything (poisons on failure)
+  const { fold, record: registryRecord } = handle;
+  const scope = {
+    slotId: handle.slotId,
+    namespaceUid: registryRecord.namespaceUid,
+    temporalNamespaceId: registryRecord.temporalNamespaceId,
+  };
+  const rec = normalizeApiJournalRecord(record, scope);
+  const session = handle.session;
+  const state = fold.state;
+
+  // Read-only observation outcomes (no capacity, no write).
+  if (rec.type === 'observation') {
+    const op = state.ops.get(rec.opId);
+    if (!op || op.status !== 'ack') throw fail('api-journal-fold', 'observation requires an acknowledged intent.');
+    if (op.runId !== rec.runId) throw fail('api-journal-run-mismatch', 'Observation Run differs from the known Run.');
+    if (!isTerminalState(rec.state)) {
+      if (op.terminal !== null) {
+        throw fail('api-journal-observation-conflict', 'Run is terminal; a running observation conflicts.');
+      }
+      return Object.freeze({ appended: false, record: handle.record, checkpoint: handle.checkpoint, fold: handle.fold });
+    }
+    if (op.terminal !== null) {
+      if (!sameTerminal(op.terminal, rec)) {
+        throw fail('api-journal-observation-conflict', 'Conflicting terminal observation.');
+      }
+      return Object.freeze({ appended: false, record: handle.record, checkpoint: handle.checkpoint, fold: handle.fold });
+    }
+  }
+
+  let extraReserve = 0;
+  let nextBurstRemaining = session.burstRemaining;
+  if (rec.type === 'intent') {
+    assertIntentRoleBinding(rec, registryRecord);
+    const unsettled = [...state.ops.entries()].filter(([, o]) => o.status === 'unsettled');
+    if (unsettled.length === 0) {
+      const n = options.reserveIntents ?? 1;
+      if (!Number.isInteger(n) || n < 1 || n > API_JOURNAL_MAX_BURST) {
+        throw fail('api-journal-burst', 'reserveIntents must be an integer 1..5.');
+      }
+      extraReserve = API_JOURNAL_INTENT_RESERVATION * (n - 1);
+      nextBurstRemaining = n - 1;
+    } else if (session.burstRemaining > 0 && unsettled.every(([id]) => session.opIds.has(id))) {
+      nextBurstRemaining = session.burstRemaining - 1;
+    } else {
+      throw fail('api-journal-frozen', 'An intent without settlement freezes every new start.');
+    }
+  } else if (rec.type === 'refused' || rec.type === 'not-dispatched') {
+    // Positive zero-effect evidence exists only in the process that holds the intent.
+    if (!session.opIds.has(rec.opId)) {
+      throw fail('api-journal-frozen', `${rec.type} needs positive evidence from this session's own intent.`);
+    }
+  }
+
+  const line = Buffer.from(`${JSON.stringify(rec)}\n`, 'utf8');
+  if (line.length > API_JOURNAL_MAX_RECORD_BYTES) throw fail('api-journal-record-size', 'Record exceeds 64 KiB.');
+
+  const next = structuredClone(state);
+  applyRecord(next, rec);
+  next.byteLength = handle.byteLength + line.length;
+  const outstanding = apiJournalOutstandingRecords(next) + extraReserve;
+  if (
+    next.recordCount + outstanding > API_JOURNAL_MAX_RECORDS ||
+    next.byteLength + outstanding * API_JOURNAL_MAX_RECORD_BYTES > API_JOURNAL_MAX_BYTES
+  ) {
+    throw fail('api-journal-capacity', 'Journal capacity (including reserved settlement room) is exhausted.');
+  }
+
+  const fsx = handle.fs;
+  const before = handle.checkpoint;
+  const beforeRecord = handle.record;
+  try {
+    // From the first byte on, any failure is uncertainty.
+    writeFully(fsx, handle.fd, line);
+    fsx.fsyncSync(handle.fd);
+    const verified = verifyDescriptor(fsx, handle.fd, handle.path, expectedHeaderOf(handle.slotId, beforeRecord));
+    const after = verified.checkpoint;
+    const prefix = verified.bytes.subarray(0, before.bytes);
+    if (
+      after.device !== before.device ||
+      after.inode !== before.inode ||
+      after.records !== before.records + 1 ||
+      after.bytes !== before.bytes + line.length ||
+      sha256Hex(prefix) !== before.sha256 ||
+      !verified.bytes.subarray(before.bytes).equals(line)
+    ) {
+      throw fail('api-journal-continuity', 'Journal bytes after append are not the exact prefix plus record.');
+    }
+    const nextRecord = { ...beforeRecord, journal: after };
+    compareAndWriteApiFoundation({
+      registryRoot: handle.registryRoot,
+      slotId: handle.slotId,
+      slotLock: handle.slotLock,
+      expected: beforeRecord,
+      next: nextRecord,
+      journalAdvance: true,
+    });
+    const readback = readApiFoundationRecord(handle.registryRoot, handle.slotId);
+    if (!isDeepStrictEqual(readback, nextRecord)) {
+      throw fail('api-journal-continuity', 'Registry readback is not the committed next record.');
+    }
+    revalidateApiJournal(handle, { expectedRecord: nextRecord });
+  } catch (error) {
+    handle.poisoned = true;
+    const uncertain = fail(
+      'api-journal-append-uncertain',
+      'Journal append or checkpoint outcome is uncertain; handle poisoned, no retry, no dispatch.',
+    );
+    uncertain.cause = error?.id ?? 'error';
+    throw uncertain;
+  }
+  if (rec.type === 'intent') session.opIds.add(rec.opId);
+  session.burstRemaining = nextBurstRemaining;
+  return Object.freeze({
+    appended: true,
+    record: handle.record,
+    checkpoint: handle.checkpoint,
+    fold: handle.fold,
+  });
 }
