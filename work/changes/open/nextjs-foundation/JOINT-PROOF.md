@@ -18,6 +18,29 @@ Each gate records timestamp, actual source and full artifact identity, profile/c
 
 Explicit exposure limitation: owner-controlled disposable environments and browsers, pre-E1 documents closed/refreshed before declaring active. No public/unmanaged client rollout, no security certification of existing unversioned endpoints/old web artifact, no new product or provider authority. Retain M01–M03/L01 and F1–F15 residual proof in actual durable owners. No E2–E5 implementation here.
 
+## Native receipt and remaining obligations (NEXT-E1-26, 2026-11-30)
+
+**Preserved owner receipt.** Owner-operated full native `web-e1` qualification (`pnpm test:focus web-e1`) against `50bcc446bc538cdc5d271058e7b2dfd91a3bdd15`: **19/19 passed, zero failed/cancelled/skipped, 112065.888977 ms, exit 0**; owned PostgreSQL fixture removed; Q1 historical API passed. This is evidence of the suite as it then existed. It is not PASS for every individual obligation below: C2 started from a cached `/stories` list shape with a defaulted observer read and C3 asserted `<=1` refresh without holding the actual response, and G03 had no actual two-tab sign-out, isolated staff-context or EventSource suspension node.
+
+**Corrections and focused checks ([NEXT-E1-26](../../archive/2026-11/other/2026-11-30--next-e1-26-final-qualification-closure/CHANGE.md)).** C2/C3 hardened, C2b split, F1–F3 added (source only, native NOT RUN); G04 fixture and harness repaired and made fail-closed (unit 22/22 PASS, api-integration compile exit 0). No production change.
+
+| Gate | Standing after NEXT-E1-26 | Exact remaining obligation |
+| --- | --- | --- |
+| G01 joined source | NOT RUN at this revision | Run the G01 list at the final joined SHA (web vitest, web typecheck, API and integration builds, `web-lint-negatives`, git cleanliness). Only api-integration compile and the artifact unit file ran here. |
+| G02 native guarded API | Suite evidence: owner receipt 19/19 at `50bcc446b` (A1–A3, B1, B2, Q1 old API passed within it) | Owner decides acceptance. Rerun is owed only because the shared file changed after that receipt. |
+| G03 native browser isolation | Partial: C1, C2 (old form), C3 (old form), D1–D3, E1–E3 passed natively; **new/changed nodes NOT RUN**: C2 fresh RSC, C2b, C3 single held refresh, F1 two-tab sign-out, F2 isolated staff contexts, F3 EventSource suspension/reactivation | Native rerun of `web-e1` at the joined SHA; confirm the selector/status assumptions listed in the NEXT-E1-26 PROOF. |
+| G04 artifact and host | NOT RUN | Owner-permitted `web-e1-artifact-qualification.mjs --confirm-disposable next-e1-artifact` (Docker build). Corrected harness and fixture exist and are unit-proven only. |
+| G05 dev slot | NOT RUN | Owner-selected disposable slot per Q4. |
+| G06 release route-first barrier | NOT RUN | `kind-offscreen-release`, per Q4, owner authorization. |
+| G07 generation transition/restore | NOT RUN | `warm-restore` / `cold-refusal` per Q4 with prepared dir, owner authorization. |
+
+**Indispensable proof not constructed or not executable here (explicit).**
+- G03 does not certify erasure of already delivered bytes or bfcache pixel behavior (design boundary). C2b asserts only that the other owner's canary is not newly mounted after history back.
+- G04 scans static assets referenced by the served HTML, the copied `.next`/public tree and captured web logs; it cannot enumerate chunks the browser would load only dynamically after interaction. The public health check reaches the web through an owned peer container on the internal network, not through the release edge (G06 owns the edge).
+- The G04 control-upstream refusal shape is keyed on absent private canary, bounded time and upstream counts. The exact HTTP status of a refused private page under streaming boundaries was not observed natively and is not asserted.
+- Uncertain native sign-out (success without revocation) remains the injected NEXT-E1-04 adapter test; the native F1 verifies the revocation postcondition only.
+- Every native gate above requires a separate owner permission (Docker, kind, dev slot, disposable database); none was commissioned in NEXT-E1-26.
+
 ## Transferred obligations (per joined Change)
 
 - **NEXT-E1-06 (joined 2026-11-29):** NOT RUN and owed to the joined gate (15/20): `proxy.ts` and `next.config.ts` admission negatives (near-prefix/encoded/traversal API paths, release `/api` 404, invalid profile 503, private-path header kept, release has zero rewrites, rewrite family roots and slash descendants); web typecheck after browser migration; confirm `next typegen` accepts `local-compat` phase; `nest-reader.ts` handling of `ApiOriginUnavailableError` is NEXT-E1-07 T01.
@@ -45,3 +68,4 @@ Explicit exposure limitation: owner-controlled disposable environments and brows
 - **NEXT-E1-23 (source joined 2026-11-30):** corrects the A1 `bearerRefused` oracle in the qualification harness: bearer-only and bearer-plus-cookie requests now assert 400 `web_malformed`, protocol marker, no owner header, no Set-Cookie; the no-credential case asserts 401. Previous native diagnostic: A2, A3, B1, B2 PASS; A1 reached this assertion. api-integration build PASS. NOT RUN and owed: native qualification (remaining A1 and onward), G02 and G03 against the joined SHA.
 - **NEXT-E1-24 (source joined 2026-11-30):** fixes the production SSE revocation defect (denied heartbeat authorization now terminates the whole merged stream, not only the subject; unit regression fails on the old source), replaces the obsolete D1–D3 wizard setup with guarded-route scripted preparation, adds the D2 202/receipt/digest/settlement checks, a discriminating D3 newer-envelope pointer oracle and an E2 401-then-closed oracle. Previous native: 12/19 nodes passed; D1–D3 selector and E2 open stream failed. API build, hub unit 19/19 and api-integration build PASS. NOT RUN and owed: native qualification, G02 and G03 against the joined SHA.
 - **NEXT-E1-25 (source joined 2026-11-30):** `startScriptedStory()` waits on the level-1 heading instead of ambiguous exact text (frame label and h1 both carry the title; native D1-D3 strict-mode violation after reaching the playable story). api-integration compile PASS. NOT RUN and owed: native web-e1 rerun (D1-D3), G02 and G03 against the joined SHA.
+- **NEXT-E1-26 (source joined 2026-11-30):** see "Native receipt and remaining obligations" above. Preserves the owner 19/19 native receipt, hardens C2/C3, adds F1–F3 and repairs the G04 fixture/harness (fail-closed, unit 22/22). NOT RUN and owed: native rerun of `web-e1` at the joined SHA and G01, G04–G07.

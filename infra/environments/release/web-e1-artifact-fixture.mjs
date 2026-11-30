@@ -4,28 +4,35 @@
  *
  * Not a production transport and not a real API/session impersonation: a tiny Node HTTP server that exists only
  * inside an owned disposable container. Listens on 3001. Records counts by safe path class only (never headers,
- * cookies or bodies). Mode comes from argv: `--mode=normal|redirect|delay|denied|unmarked`, `--tag=<player tag>`,
- * `--cookie=<synthetic cookie value>`, `--marker=<response marker>`, `--other-host=<redirect host>`.
+ * cookies or bodies). It speaks the actual v1 wire contract that `apps/web/src/server/nest-reader.ts` enforces:
+ * `X-Offscreen-Web-Protocol: 1` on every marked response and `X-Offscreen-Owner: v1.player.<64 hex>` on admitted
+ * successes only (never on a refusal). Mode comes from argv:
+ * `--mode=normal|redirect|delay|denied|unmarked|ownerless`, `--tag=<v1.player.64hex>`, `--cookie=<synthetic cookie>`,
+ * `--canary=<synthetic private canary rendered as the viewer name>`, `--other-host=<redirect host>`, `--port=<n>`.
  */
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
 
-export const MODES = Object.freeze(['normal', 'redirect', 'delay', 'denied', 'unmarked']);
-export const MARKER_HEADER = 'x-offscreen-fixture-marker';
+export const MODES = Object.freeze(['normal', 'redirect', 'delay', 'denied', 'unmarked', 'ownerless']);
+export const PROTOCOL_HEADER = 'x-offscreen-web-protocol';
+export const OWNER_HEADER = 'x-offscreen-owner';
 export const COOKIE_NAME = 'offscreen_fixture_session';
-export const PLAYER_TAG_HEADER = 'x-offscreen-player-tag';
-export const DELAY_MS = 6_000;
+export const TAG_PATTERN = /^v1\.player\.[0-9a-f]{64}$/;
+export const DELAY_MS = 6_000; // beyond the 5 s guardedFetch deadline of nest-reader
+export const COUNT_KEYS = Object.freeze(['me', 'stories', 'drafts', 'unexpected', 'refused', 'delayed']);
 
 export function parseFixtureArgs(argv) {
-  const out = { mode: 'normal', tag: '', cookie: '', marker: '', otherHost: '', port: 3001 };
+  const out = { mode: 'normal', tag: '', cookie: '', canary: '', otherHost: '', port: 3001 };
   for (const arg of argv) {
-    const m = /^--(mode|tag|cookie|marker|other-host|port)=(.*)$/.exec(arg);
+    const m = /^--(mode|tag|cookie|canary|other-host|port)=(.*)$/.exec(arg);
     if (!m) throw new Error('fixture: unknown argument');
     const key = m[1] === 'other-host' ? 'otherHost' : m[1];
     out[key] = key === 'port' ? Number(m[2]) : m[2];
   }
   if (!MODES.includes(out.mode)) throw new Error('fixture: invalid mode');
-  if (!out.tag || !out.cookie || !out.marker) throw new Error('fixture: tag, cookie and marker are required');
+  if (!out.tag || !out.cookie || !out.canary) throw new Error('fixture: tag, cookie and canary are required');
+  if (!TAG_PATTERN.test(out.tag)) throw new Error('fixture: invalid player tag');
+  if (out.mode === 'redirect' && !out.otherHost) throw new Error('fixture: redirect requires other-host');
   if (!Number.isInteger(out.port) || out.port < 0 || out.port > 65535) throw new Error('fixture: invalid port');
   return out;
 }
@@ -37,47 +44,58 @@ function classify(pathname) {
   return 'unexpected';
 }
 
-/** Create (not listen) the fixture server; `counts` is a plain object of path class -> number. */
+/** Stable synthetic identity for a binding; the private canary is the viewer name Stories renders. */
+export function viewerFor(config) {
+  const slug = config.tag.slice(-8);
+  return { id: `fixture-${slug}`, name: `Player ${config.canary}`, email: `${slug}@fixture.invalid` };
+}
+
+/** Create (not listen) the fixture server (`delayMs` is a unit-test override of the delay-mode body delay); `counts` is a plain object of path class -> number. */
 export function createFixture(config) {
-  const counts = { me: 0, stories: 0, drafts: 0, unexpected: 0, refused: 0 };
+  const counts = Object.fromEntries(COUNT_KEYS.map((k) => [k, 0]));
   const server = createServer((req, res) => {
-    const cls = req.method === 'GET' ? classify(new URL(req.url, 'http://fixture').pathname) : 'unexpected';
-    counts[cls] += 1;
-    if (req.url === '/__counts' && req.method === 'GET') {
-      counts.unexpected -= 1;
+    const url = new URL(req.url, 'http://fixture');
+    if (url.pathname === '/__counts' && req.method === 'GET') {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify(counts));
       return;
     }
-    const send = (status, body, extra = {}) => {
-      res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...extra });
+    const cls = req.method === 'GET' ? classify(url.pathname) : 'unexpected';
+    counts[cls] += 1;
+    const marked = config.mode === 'unmarked' ? {} : { [PROTOCOL_HEADER]: '1' };
+    const admitted = config.mode === 'ownerless' ? {} : { [OWNER_HEADER]: config.tag };
+    const base = { 'content-type': 'application/json', 'cache-control': 'no-store', ...marked };
+    const refuse = (status, body) => {
+      counts.refused += 1;
+      res.writeHead(status, base); // a refusal never carries an owner header
       res.end(JSON.stringify(body));
     };
-    const marked = config.mode === 'unmarked' ? {} : { [MARKER_HEADER]: config.marker };
-    if (cls === 'unexpected') { counts.refused += 1; return send(404, { error: 'unexpected' }, marked); }
+    if (cls === 'unexpected') return refuse(404, { error: 'unexpected' });
     if (config.mode === 'redirect') {
       res.writeHead(302, { location: `http://${config.otherHost}:3001${req.url}`, ...marked });
       return res.end();
     }
-    if (config.mode === 'denied') return send(403, { error: 'denied' }, marked);
-    const cookies = String(req.headers.cookie ?? '');
-    const authed = cookies.split(/;\s*/).includes(`${COOKIE_NAME}=${config.cookie}`);
-    const respond = () => {
-      if (cls === 'me') {
-        return authed
-          ? send(200, { id: `fixture-${config.tag}`, name: `Player ${config.tag}`, email: `${config.tag}@fixture.invalid` }, { ...marked, [PLAYER_TAG_HEADER]: config.tag })
-          : send(401, { error: 'unauthenticated' }, marked);
-      }
-      if (req.headers[PLAYER_TAG_HEADER] !== config.tag && !authed) return send(401, { error: 'unauthenticated' }, marked);
-      return cls === 'stories' ? send(200, { items: [], nextBefore: null }, marked) : send(200, { items: [], nextCursor: null }, marked);
-    };
+    if (config.mode === 'denied') return refuse(403, { error: 'denied' });
+    const cookieOk = String(req.headers.cookie ?? '').split(/;\s*/).includes(`${COOKIE_NAME}=${config.cookie}`);
+    if (!cookieOk) return refuse(401, { error: 'unauthenticated' });
+    if (cls === 'me') {
+      res.writeHead(200, { ...base, ...admitted });
+      return res.end(JSON.stringify(viewerFor(config)));
+    }
+    // Ordinary lists require BOTH the matching cookie and the exact expected owner tag.
+    if (req.headers[OWNER_HEADER] !== config.tag) return refuse(409, { code: 'web_owner_changed' });
+    const body = cls === 'stories' ? '{"items":[],"nextBefore":null}' : '{"items":[],"nextCursor":null}';
     if (config.mode === 'delay') {
-      res.writeHead(200, { 'content-type': 'application/json', ...marked });
-      res.write('{"items":[');
-      setTimeout(() => { try { res.end(']}'); } catch { /* peer gone */ } }, DELAY_MS).unref();
+      // Valid marked response with the correct owner and valid eventual JSON; only the body is late.
+      counts.delayed += 1;
+      res.writeHead(200, { ...base, ...admitted });
+      res.flushHeaders();
+      res.write(body.slice(0, -1));
+      setTimeout(() => { try { res.end('}'); } catch { /* peer gone */ } }, config.delayMs ?? DELAY_MS).unref();
       return;
     }
-    return respond();
+    res.writeHead(200, { ...base, ...admitted });
+    return res.end(body);
   });
   return { server, counts };
 }

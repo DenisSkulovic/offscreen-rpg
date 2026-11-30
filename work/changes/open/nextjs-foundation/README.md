@@ -39,6 +39,7 @@ Shared-file serial joins: 01–05 legacy API app/providers/Admin and any concurr
 | [NEXT-E1-23](../../archive/2026-11/other/2026-11-30--next-e1-23-bearer-oracle-correction/CHANGE.md) | Qualification bearer-refusal oracle correction | 22 joined; owner assignment 2026-11-30 | JOINED source (archived; native NOT RUN) | 1 |
 | [NEXT-E1-24](../../archive/2026-11/other/2026-11-30--next-e1-24-native-race-fixture-sse-revocation/CHANGE.md) | Native command-race fixture and SSE revocation correction | 23 joined; owner assignment 2026-11-30 | JOINED source (archived; native NOT RUN) | 1 |
 | [NEXT-E1-25](../../archive/2026-11/other/2026-11-30--next-e1-25-scripted-story-heading-locator/CHANGE.md) | Scripted-story heading locator correction | 24 joined; owner assignment 2026-11-30 | JOINED source (archived; native NOT RUN) | 1 |
+| [NEXT-E1-26](../../archive/2026-11/other/2026-11-30--next-e1-26-final-qualification-closure/CHANGE.md) | Final qualification closure preparation | 25 joined; owner direction 2026-11-30 | JOINED source (archived; native 19/19 receipt preserved, new nodes NOT RUN) | 1 |
 
 Total: 20 Changes, 65 task cards (20 split into five bounded fixture/acceptance construction cards; no scope expansion). All are construction/proof assignments, not implementation. Status and exact task paths may be corrected only against the actual planner preflight and independent readiness findings. The initial 63-card review is persisted. Targeted re-review only H01–H04, corrected tasks and affected dependencies/proof; reuse unaffected verdicts after drift check. No architecture committee pass 03 solely for these facts.
 
@@ -60,3 +61,7 @@ Planner items: (1) extend 15's write list for qa-workspace.tsx and those four te
 ## Planner resolutions 2026-11-30 (resumed batch)
 
 Persisted in the archived NEXT-E1-20 TASKS.md ("Corrective release-engine custody"): 15 A1/A2 realized and joined `b2a47ff60`; 20 B1–B5 realized as T06–T08, B4 receipt gate and T01–T05; C external ownership (DER-E1-04) and the Docker incident recorded; no repeat committees.
+
+## Closure preparation receipt (NEXT-E1-26, 2026-11-30)
+
+Owner-operated native `web-e1` against `50bcc446bc538cdc5d271058e7b2dfd91a3bdd15`: **19/19 passed**, 0 failed/cancelled/skipped, 112065.888977 ms, exit 0, fixture database removed, Q1 passed. Preserved in [JOINT-PROOF](JOINT-PROOF.md#native-receipt-and-remaining-obligations-next-e1-26-2026-11-30), which also lists the corrections (C2/C3, F1–F3, G04 fixture/harness) and the exact remaining G01–G07 obligations. Nothing outstanding is PASS; the next step is the owner's native rerun at the joined SHA and the separately permitted G04–G07 runs.
