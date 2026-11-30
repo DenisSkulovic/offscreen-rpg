@@ -26,6 +26,7 @@ Existing classifications below are historical starting points, not fresh disposi
 
 | Item | Status |
 | --- | --- |
+| [FPC-D05 Storyteller Mission](open/storyteller-mission/README.md) | OPEN, owner-selected 2026-11-30; E1 direction discussion and cross-Design interface investigation next. No ratification, implementation or live operations. |
 | [FPC-D02 Library and Workbench](open/library-and-workbench/README.md) | OPEN, owner-selected E1 2026-11-30; high-level direction discussion, then source investigation and D01/D04/D05 boundary reconciliation. Not ratified, no implementation or live permission. |
 | [FPC-D04 Campaign and Scene Authority](open/campaign-scene-authority/README.md) | OPEN, owner-selected E1; proposed target, EVIDENCE-GATED on D02/D05 interfaces and integration mapping. No ratification, implementation or live operations. |
 | [Inference Foundation](open/inference-foundation/README.md) | OPEN, FPC-D03 E1 owner-selected 2026-11-29; evolutionary investigation, next SDK/financial/route evidence closure and self-defense. Not ratified, no implementation or live permission. |

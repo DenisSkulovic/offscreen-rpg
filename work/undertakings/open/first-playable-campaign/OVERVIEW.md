@@ -48,6 +48,8 @@ flowchart LR
 
 ## Next cycles
 
+FPC-D05 Storyteller Mission is owner-selected for E1 investigation; direction and shared D02/D04 interfaces remain unratified. Discovery may overlap; freeze shared interfaces before affected construction.
+
 D01 E1 is ratified; review the proposed [implementation batch](../../../changes/open/document-versioning-foundation/README.md) independently and require explicit commission. Continue selected inference and campaign authority investigations; in parallel finish existing foundation commitments. Continue selected D02 Library/Workbench on the ratified revision interface and Storyteller as domain contracts emerge. Select D08 authenticated API/web integration when the owner chooses; D09 durable operation delivery co-designs with domain/durable execution, and D07 connects the compatible player UI. The [candidate Design map](UNDERTAKING.md#candidate-design-horizon) owns the flexible sequence and launch links, including explicit deferred D01 E2 storage lifecycle and E3 scaling gates before external adoption. Carry all required outcomes across intermediate Design closures, but combine settled obligations where appropriate instead of manufacturing reviews. Effort percentages are unchanged: ratification is not source realization or playable evidence.
 
 | Milestone | At kickoff |
