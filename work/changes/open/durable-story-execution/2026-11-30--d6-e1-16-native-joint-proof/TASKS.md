@@ -1,8 +1,8 @@
 # D6-E1-16 | task queue
 
-Planning baseline `c8820f03cc2f787932faf0f8cec1ee6c07b41427`; status CORRECTED (focused re-review pending), no dispatch. Predecessors: D6-E1-15, D6-E1-14. Serial T01 → T02 → T03. Parent selects exactly one eligible card. [CONTRACT](../../../../../packages/domain/story-execution/CONTRACT.md) · [SCHEMA](../../../../../packages/domain/story-execution/SCHEMA.md) · [RECOVERY](../../../../../packages/domain/story-execution/RECOVERY.md) · [QUALIFICATION](../../../../../packages/domain/story-execution/QUALIFICATION.md) · [CONSTRUCTION](../CONSTRUCTION.md)
+Planning baseline `c8820f03cc2f787932faf0f8cec1ee6c07b41427`; status residual H06 CORRECTED (focused re-review pending), no dispatch. Predecessors: D6-E1-15, D6-E1-14. Serial T01 → T02 → T03. Parent selects exactly one eligible card. [CONTRACT](../../../../../packages/domain/story-execution/CONTRACT.md) · [SCHEMA](../../../../../packages/domain/story-execution/SCHEMA.md) · [RECOVERY](../../../../../packages/domain/story-execution/RECOVERY.md) · [QUALIFICATION](../../../../../packages/domain/story-execution/QUALIFICATION.md) · [CONSTRUCTION](../CONSTRUCTION.md)
 
-## T01 | Build actual native transport and historical-provenance scenarios | CORRECTED (re-review pending)
+## T01 | Build actual native transport and historical-provenance scenarios | H06 RESIDUAL CORRECTED (re-review pending)
 
 DEPTH=PATCH
 
@@ -10,9 +10,9 @@ Requires: D6-E1-15, D6-E1-14; actual verified integration reference and assigned
 
 May write: `apps/agent-worker/test/story-execution-fixture/native-transport.mjs`; `apps/agent-worker/test/story-execution-fixture/proof-workflow.mjs`; `apps/agent-worker/test/story-execution-fixture/native-proof-bundle.mjs`; `apps/agent-worker/test/story-execution-fixture/transport-counter.mjs` .
 
-Must not write: unassigned paths, other Changes, default/legacy activation, live resources or unrelated files. Read: CONSTRUCTION §§5.2 A retry barriers,5.3 Run inventory,7 physical stream counter/7.2 artifacts; QUALIFICATION §2 A6; predecessor composition.mjs and build-bundle.ts.
+Must not write: unassigned paths, other Changes, default/legacy activation, live resources or unrelated files. Read: CONSTRUCTION §§5.2 A retry barriers,5.2.1 SQL/native split,5.3 Run inventory,7 physical stream counter/7.2 artifacts; QUALIFICATION §2 A6; predecessor composition.mjs and build-bundle.ts.
 
-Algorithm: Construct actual transport scenario run(ctx), exact HTTP/2 start counters/server history/SQL, matching direct unreserved Run park and genuine reserved lost ACK. Use fixed proof bundle build/verify and separate proof-only generation for actual crossed B valid R; isolate one-field origin negatives at SQL adapter tier. Actual A attempt1 after-commit response suppression and attempt2 barrier while continuation commits, no deadline extension. Inventory all starts.
+Algorithm: Construct actual transport scenario run(ctx), exact HTTP/2 start counters/server history/SQL, matching direct unreserved Run park and genuine reserved lost ACK. Use fixed proof bundle build/verify and separate proof-only generation for actual crossed B valid R; reference the actual 15 T03 SQL-only eight-field discriminator receipt; never use sqlActivity or shaped context on native suite. Actual A attempt1 after-commit response suppression and attempt2 barrier while continuation commits, no deadline extension. Inventory all starts.
 
 Test / source gate: Source gate only; downstream proof as assigned in PROOF.md.
 
@@ -22,7 +22,7 @@ Stop: material source/contract drift, unsafe scope or permission, unexpected req
 
 Receipt: exact source SHA, changed paths and postcondition, assigned check and actual result/NOT RUN, negative evidence where assigned, unresolved mismatch. Parent owns lifecycle and join.
 
-## T02 | Build actual same-Run interruption and publication recovery scenarios | CORRECTED (re-review pending)
+## T02 | Build actual same-Run interruption and publication recovery scenarios | H06 RESIDUAL CORRECTED (re-review pending)
 
 DEPTH=PATCH
 
@@ -30,9 +30,9 @@ Requires: T01 exact source postcondition; actual verified integration reference 
 
 May write: `apps/agent-worker/test/story-execution-fixture/native-recovery.mjs` .
 
-Must not write: unassigned paths, other Changes, default/legacy activation, live resources or unrelated files. Read: CONSTRUCTION §§5.2 controlled retry/replace,5.3 exact Run inventory,4.2 recovery; QUALIFICATION §2 A7; predecessor composition.mjs.
+Must not write: unassigned paths, other Changes, default/legacy activation, live resources or unrelated files. Read: CONSTRUCTION §§5.2 controlled retry/replace,5.2.2 injected observation,5.3 exact Run inventory,4.2 recovery; QUALIFICATION §2 A7; predecessor composition.mjs.
 
-Algorithm: Construct actual native recovery run(ctx): pause/suppress actual committed Activity response, controlled Worker replacement after settled old generation, same bound Run and artifact. Use exact owned Run cancellation/termination in assigned scenarios, verify actual terminal history; incomplete envelope holds, complete eligible publication-only. Inject unavailable history separately; no new effects or starts.
+Algorithm: Construct actual native recovery run(ctx): pause/suppress actual committed Activity response, controlled Worker replacement after settled old generation, same bound Run and artifact. Use exact owned Run cancellation/termination in assigned scenarios, verify actual terminal history; incomplete envelope holds, complete eligible publication-only. For separate unavailable observation scenario use exact armed observe-bound-unavailable V+1 edge, real ctx.reconcileOnce and actual SQL/publication proof as §5.2.2; no new effects or starts. Simulated observation loss only, no claim of actual lost history.
 
 Test / source gate: Source gate only; downstream proof as assigned in PROOF.md.
 

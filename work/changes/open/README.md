@@ -1,6 +1,6 @@
 # Open Changes | current sprint / execution horizon
 
-**Durable Story Execution E1:** [construction batch](durable-story-execution/README.md), owner-ratified architecture `46ced04f1a68f4238a55e8223a0a68fdb48d0e38`. Pass 01: 01–04 Ready, 05–16 corrective re-review pending. No commission, queue change or live authorization; A1–A8 NOT RUN.
+**Durable Story Execution E1:** [construction batch](durable-story-execution/README.md), owner-ratified architecture `46ced04f1a68f4238a55e8223a0a68fdb48d0e38`. Pass 02: 01–13 Ready, 14–16 residual H06 focused re-review pending. No commission, queue change or live authorization; A1–A8 NOT RUN.
 
 **Authenticated API & Web Integration E1 (D08):** [proposed 12-Change batch](authenticated-api-web-integration/README.md), owner-ratified `eaa59a7a5f9b4115a1289283255fab1fb45142a5`; 34 draft cards, planner audit and independent readiness pending. No commission, native action or queue change.
 
