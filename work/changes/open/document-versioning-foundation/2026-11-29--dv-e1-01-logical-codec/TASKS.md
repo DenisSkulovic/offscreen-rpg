@@ -1,6 +1,6 @@
 # DV-E1-01 | task queue
 
-Baseline `6f0bca8dc70c32e8d223758c53a680573491463f`, latest target recheck. 4 tasks, Proposed; no selected task/commission. [CHANGE](CHANGE.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md) · [construction contract](../CONSTRUCTION.md). Sequential T01 → T02 → T03 → T04; parent owns one writer and all join/lock custody. Each card reads exact sections/anchors, not the whole corpus. Paths in May write and short src/test anchors relative to `packages/foundation/document-versioning`, otherwise root-relative. All source-only, no live or provider permissions.
+Baseline `6f0bca8dc70c32e8d223758c53a680573491463f`, latest target recheck. 4 tasks, parent Change READY; no selected task/commission. [CHANGE](CHANGE.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md) · [construction contract](../CONSTRUCTION.md). Sequential T01 → T02 → T03 → T04; parent owns one writer and all join/lock custody. Each card reads exact sections/anchors, not the whole corpus. Paths in May write and short src/test anchors relative to `packages/foundation/document-versioning`, otherwise root-relative. All source-only, no live or provider permissions.
 
 ## T01 | Activate grouped workspace | PLANNER-PREPARED
 
