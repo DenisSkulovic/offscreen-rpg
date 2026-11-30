@@ -143,6 +143,8 @@ Change locality: a future book edition can select ordered scoped document refs o
 
 ## 7. Proposed D04 and D05 boundary refinements
 
+[AUTHORITY.md](AUTHORITY.md) extends this offer with actual transaction-local eligibility and grant rechecks, scoped member handles, role/visibility and mutation/result custody. It does not change counterpart dossiers or imply their agreement.
+
 This is a concrete counter-offer for discussion, not counterpart agreement. Baseline [D04 BOUNDARIES](../campaign-scene-authority/BOUNDARIES.md) offers `Pins {baseRoot, authorizedSourceRoots, profileRevision, policyRevision}` and same-transaction adoption. Preserve that architecture. Refine `authorizedSourceRoots` so the exact effective view (or equivalent canonical structured pins) includes the attachment meaning, not just a root array. Bind each source handle to the authorized captured view and member (including scope, revision and immutable metadata); do not accept loose paths or hashes. The source-purpose field is a bounded domain interpretation, not arbitrary executable policy or model-issued permission. Exact types and encoding require a joint freeze.
 
 | Consumer/operation | Required semantics | Decision still to negotiate |

@@ -82,6 +82,8 @@ Admitted private possibilities give E1 a useful way to maintain foreshadowing an
 
 ## 5. Mutation identity and crash recovery direction
 
+[Authority and custody checkpoint](AUTHORITY.md) now refines the proposed protocol below: actual D04 transaction-local eligibility for private mutations, live grant locks, terminal vs unresolved effect custody, and a noncircular proposal-body/seal/final-result binding. It remains a negotiation candidate, not a frozen schema or accepted counterpart contract.
+
 Preserve the useful legacy optimistic stage fence and replay receipt, but make intent durable before external effects. The following is a proposed correctness protocol; the exact SQL structures, durable eligibility/authorization owner, lock order, resource bounds and D06 interaction must be selected in the next investigation. Do not implement directly from this narrative.
 
 1. Trusted execution supplies an exact operation/mission and mutation identity tied to the durable tool invocation, not a model-chosen globally unique string. Capture canonical bounded request and expected stage fence. Check eligibility, current grants, role/target and exact original base/parent. In a short transaction reserve one pending intent with stable candidate/document identity and enough recoverable input (or an exact independently durable reference to it) to resume identical work. A new mutation must not begin while an incompatible pending mutation exists. Same identity/different request conflicts, even after failure or discard.
