@@ -13,6 +13,7 @@ Inspected main `f5afe59f580d14c1f1bf0c50052e412134b76a12`, frozen readiness cand
 - ST-E1-01 Done (source-only) at `60c43312998cc7d224d17088f7126c93b7279333`; compiled A1/A8 proof held for ST-E1-06. Nonblocking: continuation `baseSceneId`/`baseOfferId`/`choiceId` typed UUID from D04 designs (not stated in ST-E1 contracts); files unformatted/uncompiled until 06.
 - ST-E1-02 Done (source-only) at `dc1682631c7a10c37ddf615cff0d498b7746478d`; compiled A1 release proof held for ST-E1-06; `instructionRows(release, purpose)` takes the Purpose tuple.
 - ST-E1-03 Done (source-only) at `2c1a447ccb978d57959ed012618c968714d11a0c`; compiled A1-A4/A8 proof held for ST-E1-06; nonblocking interpretations: P consistency runs after direction/orientation parsing, world root R not compared to view, descriptor structural faults map to capability-mismatch.
+- ST-E1-04 Done (source-only) at `c04ff163aebeed4611c9217b3f2a22551c828c04`; compiled A5/A6/A8 proof held for ST-E1-06; nonblocking: duplicate evidence key is (consultationId, relation), aggregate-bound test row sizes hand-estimated.
 
 ## Construction graph
 
@@ -23,7 +24,7 @@ Readiness reconciled from the persisted independent receipt (verified blob `e87e
 | [ST-E1-01](../../archive/2026-11/other/2026-11-30--st-e1-01-local-contracts/CHANGE.md) (Done, source-only; archived) | Strict local data, identity and commitment primitives | none | 3 | A1/A8 foundational contracts |
 | [ST-E1-02](../../archive/2026-11/other/2026-11-30--st-e1-02-profession-release/CHANGE.md) (Done, source-only; archived) | Immutable profession release and exact asset pins | ST-E1-01 | 2 | A1 release |
 | [ST-E1-03](../../archive/2026-11/other/2026-11-30--st-e1-03-mission-preparation/CHANGE.md) (Done, source-only; archived) | Deterministic bounded preparation and typed policy | ST-E1-01, ST-E1-02 | 3 | A1–A4/A8 preparation |
-| [ST-E1-04](2026-11-30--st-e1-04-terminal-evidence/CHANGE.md) | Strict terminal delivery and consultation interpretation | ST-E1-01, ST-E1-03 | 3 | A5/A6/A8 terminal/evidence |
+| [ST-E1-04](../../archive/2026-11/other/2026-11-30--st-e1-04-terminal-evidence/CHANGE.md) (Done, source-only; archived) | Strict terminal delivery and consultation interpretation | ST-E1-01, ST-E1-03 | 3 | A5/A6/A8 terminal/evidence |
 | [ST-E1-05](2026-11-30--st-e1-05-private-body/CHANGE.md) | Exact artifact selection and interpreted body commitment | ST-E1-03, ST-E1-04 | 3 | A5–A8 body and selection |
 | [ST-E1-06](2026-11-30--st-e1-06-package-acceptance/CHANGE.md) | One narrow export and assembled package compatibility | ST-E1-01, ST-E1-02, ST-E1-03, ST-E1-04, ST-E1-05 | 2 | A1–A9 final compiled proof |
 
