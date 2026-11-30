@@ -2,7 +2,7 @@
 
 **Player Experience Renewal E1 (PX-D01):** [proposed 10-Change batch](open/player-experience-renewal/README.md), 31 checkpoints; independent readiness and separate commission pending. No source/native execution.
 
-**Authenticated API & Web Integration E1 (D08):** [12-Change batch](open/authenticated-api-web-integration/README.md), owner-ratified `eaa59a7a5f9b4115a1289283255fab1fb45142a5`; [independent pass 02](open/authenticated-api-web-integration/readiness/pass-02.md) READY at `a434291a1b3e6870c8a17fef4b99f43b1de0c78b` (37 cards; 4 initial, 8 dependency-gated). No commission, native action or queue change.
+**Authenticated API & Web Integration E1 (D08):** [group register](open/authenticated-api-web-integration/README.md); initial 12 Changes / 37 cards joined, reported offline PASS; corrective R01–R03 proposed after source assessment, native qualification and owner acceptance held. No new commission or queue change.
 
 **Storyteller Mission E1:** archived at the qualified isolated component `7763ad3e6185810e7ad457daa917828b6b09405e`. ST-E1-01–06 joined; ST-A1–A9 satisfied. [Retired register](../designs/archive/storyteller-mission/implementation-record/README.md). ST-J1–J4 held. No real execution, native qualification, provider eligibility, or production activation.
 

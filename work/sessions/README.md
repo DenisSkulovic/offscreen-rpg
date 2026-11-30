@@ -6,7 +6,7 @@ Short-lived continuity for coding-agent handoffs. Promote durable decisions to p
 
 | Date | Focus |
 | --- | --- |
-| [2026-12-01](2026-12-01.md) | D08 E1 final construction readiness; explicit commission separate |
+| [2026-12-01](2026-12-01.md) | D08 E1 construction receipt and focused corrective planning; native and acceptance held |
 | [2026-11-30](2026-11-30.md) | NEXT-E1 bounded source acceptance and archive (native incomplete, C2 open); FPC-D01 E1 final readiness persisted; source commission separate; API Foundation E1: all 18 Changes joined, source acceptance; native qualification deferred; DER-E1 native activation recovery, warm reuse and bounded owner acceptance (native certification deferred) |
 | [2026-11-29](2026-11-29.md) | API Foundation E1 final independent packet readiness, commission still pending |
 | [2026-11-22](2026-11-22.md) | Retrospective Storyteller Workshop gym brainstorming: current/future waves, human code ownership, agent/Temporal inspection, centwise evaluations, typed policies, Chamber and Admin governance; owner ideas vs proposed packets distinguished |

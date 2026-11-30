@@ -2,7 +2,7 @@
 
 **Durable Story Execution E1:** [construction batch](durable-story-execution/README.md), owner-ratified architecture `46ced04f1a68f4238a55e8223a0a68fdb48d0e38`. Pass 02: 01–13 Ready, 14–16 residual H06 focused re-review pending. No commission, queue change or live authorization; A1–A8 NOT RUN.
 
-**Authenticated API & Web Integration E1 (D08):** [12-Change batch](authenticated-api-web-integration/README.md), owner-ratified `eaa59a7a5f9b4115a1289283255fab1fb45142a5`; [independent pass 02](authenticated-api-web-integration/readiness/pass-02.md) READY at `a434291a1b3e6870c8a17fef4b99f43b1de0c78b` (37 cards; 4 initial, 8 dependency-gated). No commission, native action or queue change.
+**Authenticated API & Web Integration E1 (D08):** [group register](authenticated-api-web-integration/README.md); initial 12 Changes / 37 cards joined, reported offline PASS; corrective R01–R03 proposed after source assessment, native qualification and owner acceptance held. No new commission or queue change.
 
 **Inference Foundation E1:** [IF-E1-01–16](inference-foundation/README.md); owner-ratified at `54718c9bf7fd12dec1b4ce768d927915d4f03d19`, DEFENDED pass 02. All 16 READY (59 tasks; 01/03/13 immediately eligible, 13 dependency-gated) per [readiness-02](inference-foundation/committee/readiness-02.md) at `0501353425e163d59eb8ccdb72a12ced68870c49`. Explicit commission separate; no live operation or queue change.
 
