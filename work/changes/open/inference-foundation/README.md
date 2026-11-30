@@ -18,7 +18,7 @@
 | [IF-E1-10](2026-11-30--if-e1-10-settlement-claims/CHANGE.md) (3 cards, READY (dependency-gated)) | Exclusive generation claims and known/unknown settlement | 09; same financial lock |
 | [IF-E1-11](2026-11-30--if-e1-11-custody-recovery/CHANGE.md) (3 cards, READY (dependency-gated)) | Explicit reconciliation and abandoned-envelope closure | 10 |
 | [IF-E1-12](2026-11-30--if-e1-12-legacy-financial-fence/CHANGE.md) (7 cards, READY (dependency-gated)) | Legacy paid entry and administrative writer fencing/cutover | 06/07/10; shared finance paths |
-| [IF-E1-13](2026-11-30--if-e1-13-typed-core/CHANGE.md) (3 cards, READY) | Versioned Workflow-safe typed recipe and preserved MissionV1 | none; Core source, no Node imports |
+| [IF-E1-13](../../archive/2026-11/other/2026-11-30--if-e1-13-typed-core/CHANGE.md) (3 cards, source Done) | Versioned Workflow-safe typed recipe and preserved MissionV1 | source `92868bca5`; joint native proof NOT RUN |
 | [IF-E1-14](2026-11-30--if-e1-14-guarded-model/CHANGE.md) (4 cards, READY (dependency-gated)) | Guarded V4 composition with exact binding, deadlines and safe telemetry | 04/05/09/10/11/13; fixture only; no app Worker changes |
 | [IF-E1-15](2026-11-30--if-e1-15-operator-custody/CHANGE.md) (4 cards, READY (dependency-gated)) | Protected operator inspection/configuration/recovery composition | 07/11/12/14; no paid activation |
 | [IF-E1-16](2026-11-30--if-e1-16-joint-source-proof/CHANGE.md) (4 cards, READY (dependency-gated)) | Joined offline source qualification and maintained disposable SQL/native proof harnesses | 01–15; actual live proof separate |
