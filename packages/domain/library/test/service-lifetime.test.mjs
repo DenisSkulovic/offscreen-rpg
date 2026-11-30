@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createLibraryService } from '../dist/server/service.js';
+import { createLibraryService, detachExecutor } from '../dist/server/service.js';
 
 const U = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const SCOPE = { campaignId: U(1), missionId: U(2) };
@@ -143,5 +143,74 @@ describe('LIB-E1-R02 T03 public capture and shutdown', () => {
     key.a = U(9);
     await p2;
     for (const entry of seen) assert.ok(!entry.includes(U(9)), entry);
+  });
+
+  it('mission and history reach authority with the ORIGINAL detached bindings', async () => {
+    const seen = [];
+    const database = { transaction: async (_p, fn) => fn({}) };
+    const authority = new Proxy({}, {
+      get: () => (_tx, ...args) => {
+        seen.push(JSON.parse(JSON.stringify(args)));
+        throw new Error('stop');
+      },
+    });
+    const service = createLibraryService({
+      database, authority, namespaces: [],
+      executor: { executorId: 'x', deadlineEpochMs: Date.now() + 60_000, stoppedExecutors: [] },
+    });
+    const scope = { ...SCOPE };
+    const view = { ...VIEW };
+    const m = service.mission({ scope, view });
+    scope.campaignId = U(9);
+    scope.missionId = U(9);
+    view.campaignId = U(9);
+    await m.listShelves().catch(() => 'stopped');
+    assert.ok(seen.length > 0, 'authority callback was reached (mission)');
+    for (const args of seen) {
+      const text = JSON.stringify(args);
+      assert.ok(text.includes(SCOPE.campaignId) && text.includes(SCOPE.missionId), text);
+      assert.ok(!text.includes(U(9)), text);
+    }
+    seen.length = 0;
+    const campaign = { campaignId: U(1) };
+    const hview = { ...VIEW };
+    const h = service.history({ campaign, sceneId: U(3), view: hview });
+    campaign.campaignId = U(9);
+    hview.campaignId = U(9);
+    await h.readPassage().catch(() => 'stopped');
+    assert.ok(seen.length > 0, 'authority callback was reached (history)');
+    for (const args of seen) {
+      const text = JSON.stringify(args);
+      assert.ok(text.includes(U(1)) && !text.includes(U(9)), text);
+    }
+  });
+
+  it('stopped-executor receipts are detached and frozen at construction', () => {
+    const receipts = [{ executorId: 'old', exitReceiptId: U(7) }];
+    const executor = { executorId: 'x', deadlineEpochMs: Date.now() + 60_000, stoppedExecutors: receipts };
+    const service = createLibraryService({
+      database: { transaction: async () => { throw new Error('db'); } },
+      authority: new Proxy({}, { get: () => () => {} }),
+      namespaces: [],
+      executor,
+    });
+    const detached = detachExecutor(executor);
+    receipts[0].exitReceiptId = U(9);
+    receipts.push({ executorId: 'forged', exitReceiptId: U(8) });
+    executor.executorId = 'hijack';
+    assert.ok(service);
+    assert.equal(detached.executorId, 'x');
+    assert.deepEqual(detached.stoppedExecutors, [{ executorId: 'old', exitReceiptId: U(7) }]);
+    assert.ok(Object.isFrozen(detached) && Object.isFrozen(detached.stoppedExecutors));
+    assert.ok(Object.isFrozen(detached.stoppedExecutors[0]));
+    assert.notEqual(detached.stoppedExecutors, receipts);
+  });
+
+  it('refuses construction when a required authority method is missing', () => {
+    const ok = { executorId: 'x', deadlineEpochMs: Date.now() + 60_000, stoppedExecutors: [] };
+    assert.throws(
+      () => createLibraryService({ database: {}, authority: {}, namespaces: [], executor: ok }),
+      { code: 'invalid-input' },
+    );
   });
 });

@@ -216,28 +216,77 @@ export type NamespaceResolver = Readonly<{
   close: () => void;
 }>;
 
+/**
+ * Deep-detach and freeze namespace configuration, then validate each
+ * configured descriptor synchronously (no client, handler or I/O).
+ */
+export function detachNamespaceConfigs(
+  configs: readonly NamespaceConfig[],
+): readonly NamespaceConfig[] {
+  if (!Array.isArray(configs)) {
+    throw new LibraryError('invalid-input');
+  }
+  const detached = configs.map((config): NamespaceConfig => {
+    const credentials = config?.credentials;
+    if (
+      typeof config?.scopeId !== 'string' ||
+      typeof config.deploymentId !== 'string' ||
+      typeof config.endpoint !== 'string' ||
+      typeof config.region !== 'string' ||
+      typeof config.bucket !== 'string' ||
+      typeof credentials?.accessKeyId !== 'string' ||
+      typeof credentials.secretAccessKey !== 'string' ||
+      (credentials.sessionToken !== undefined &&
+        typeof credentials.sessionToken !== 'string')
+    ) {
+      throw new LibraryError('invalid-input');
+    }
+    return Object.freeze({
+      scopeId: config.scopeId,
+      deploymentId: config.deploymentId,
+      endpoint: config.endpoint,
+      region: config.region,
+      bucket: config.bucket,
+      credentials: Object.freeze({
+        accessKeyId: credentials.accessKeyId,
+        secretAccessKey: credentials.secretAccessKey,
+        ...(credentials.sessionToken !== undefined
+          ? { sessionToken: credentials.sessionToken }
+          : {}),
+      }),
+    });
+  });
+  const scopes = new Set<string>();
+  const pairs = new Set<string>();
+  for (const config of detached) {
+    // Throws invalid-input for any non-canonical descriptor field.
+    commitmentNamespace({
+      deploymentId: config.deploymentId,
+      endpoint: config.endpoint,
+      region: config.region,
+      bucket: config.bucket,
+    });
+    if (scopes.has(config.scopeId)) {
+      throw new LibraryError('conflict');
+    }
+    scopes.add(config.scopeId);
+    const pair = JSON.stringify([config.deploymentId, config.bucket]);
+    if (pairs.has(pair)) {
+      throw new LibraryError('conflict');
+    }
+    pairs.add(pair);
+  }
+  return Object.freeze(detached);
+}
+
 export function createNamespaceResolver(
-  trustedConfigs: readonly NamespaceConfig[],
+  inputConfigs: readonly NamespaceConfig[],
   observeOrigin?: (event: OriginEvent) => void,
 ): NamespaceResolver {
+  const trustedConfigs = detachNamespaceConfigs(inputConfigs);
   const trustedByScope = new Map<UUID, NamespaceConfig>();
   for (const config of trustedConfigs) {
-    if (trustedByScope.has(config.scopeId)) {
-      throw new LibraryError('conflict');
-    }
     trustedByScope.set(config.scopeId, config);
-  }
-  const ownedDeployments = new Set<string>();
-  const ownedBuckets = new Set<string>();
-  for (const config of trustedConfigs) {
-    if (
-      ownedDeployments.has(config.deploymentId) ||
-      ownedBuckets.has(config.bucket)
-    ) {
-      throw new LibraryError('conflict');
-    }
-    ownedDeployments.add(config.deploymentId);
-    ownedBuckets.add(config.bucket);
   }
 
   const runtimes = new Map<UUID, ScopeRuntime>();

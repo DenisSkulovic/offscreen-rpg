@@ -24,6 +24,7 @@ import type {
 import type { RecoveryKey } from '../internal/effects.js';
 import {
   createNamespaceResolver,
+  detachNamespaceConfigs,
   type NamespaceResolver,
   type OriginEvent,
 } from '../internal/namespace.js';
@@ -68,6 +69,57 @@ type ServiceDependencies = Readonly<{
   executor: ExecutorContext;
 }>;
 
+const REQUIRED_AUTHORITY_METHODS = [
+  'lockOpening',
+  'lockReference',
+  'lockEligible',
+  'checkRead',
+  'lockCustody',
+  'checkConsultations',
+  'lockReleaseControl',
+  'lockAttachmentControl',
+  'checkBody',
+  'checkResult',
+  'checkHistoricalAdoption',
+] as const satisfies readonly (keyof AuthorityPort)[];
+
+function validateAuthority(authority: AuthorityPort): void {
+  if (authority === null || typeof authority !== 'object') {
+    throw new LibraryError('invalid-input');
+  }
+  for (const name of REQUIRED_AUTHORITY_METHODS) {
+    if (typeof authority[name] !== 'function') {
+      throw new LibraryError('invalid-input');
+    }
+  }
+}
+
+export function detachExecutor(executor: ExecutorContext): ExecutorContext {
+  validateExecutorContext(executor);
+  const stopped = executor.stoppedExecutors ?? [];
+  if (!Array.isArray(stopped)) {
+    throw new LibraryError('invalid-input');
+  }
+  return Object.freeze({
+    executorId: executor.executorId,
+    deadlineEpochMs: executor.deadlineEpochMs,
+    stoppedExecutors: Object.freeze(
+      stopped.map((entry) => {
+        if (
+          typeof entry?.executorId !== 'string' ||
+          typeof entry.exitReceiptId !== 'string'
+        ) {
+          throw new LibraryError('invalid-input');
+        }
+        return Object.freeze({
+          executorId: entry.executorId,
+          exitReceiptId: entry.exitReceiptId,
+        });
+      }),
+    ),
+  });
+}
+
 function validateExecutorContext(executor: ExecutorContext): void {
   if (typeof executor.executorId !== 'string' || executor.executorId.length === 0) {
     throw new LibraryError('invalid-input');
@@ -89,10 +141,11 @@ function validateNamespaces(namespaces: readonly NamespaceConfig[]): void {
 }
 
 export function createLibraryService(input: CreateLibraryServiceInput) {
-  validateExecutorContext(input.executor);
+  validateAuthority(input.authority);
+  const executor = detachExecutor(input.executor);
   validateNamespaces(input.namespaces);
 
-  const deadlineEpochMs = input.executor.deadlineEpochMs;
+  const deadlineEpochMs = executor.deadlineEpochMs;
   let remainingMs = () => {
     const left = deadlineEpochMs - Date.now();
     if (!Number.isInteger(left) || left <= 0) {
@@ -103,10 +156,7 @@ export function createLibraryService(input: CreateLibraryServiceInput) {
 
   // One immutable configuration snapshot and one resolver (one D01 client and
   // handler per configured scope) for the whole factory lifetime.
-  const namespaces: readonly NamespaceConfig[] = Object.freeze(
-    input.namespaces.map((config) => Object.freeze({ ...config })),
-  );
-  const executor: ExecutorContext = Object.freeze({ ...input.executor });
+  const namespaces = detachNamespaceConfigs(input.namespaces);
   const ownedResolver = createNamespaceResolver(namespaces, input.observeOrigin);
 
   const deps: ServiceDependencies = {
