@@ -4,11 +4,13 @@ import {
   closeSync,
   copyFileSync,
   existsSync,
+  fsyncSync,
   mkdirSync,
   openSync,
   readFileSync,
   realpathSync,
   renameSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
@@ -19,6 +21,12 @@ import {
   assertAgentWorkerTransition,
   validateAgentWorkerRecord,
 } from './dev-agent-worker.mjs';
+import {
+  ApiFoundationError,
+  assertApiFoundationTransition,
+  assertApiFoundationWorkerCompatible,
+  validateApiFoundationRecord,
+} from './dev-api-foundation.mjs';
 
 export const REGISTRY_VERSION = 1;
 export const REGISTRY_VERSION_V2 = 2;
@@ -331,8 +339,39 @@ export function writeRegistry(registryRoot, snapshot) {
   const file = registryFilePath(registryRoot);
   const tmp = `${file}.tmp-${process.pid}`;
   const payload = `${JSON.stringify(snapshot)}\n`;
-  writeFileSync(tmp, payload, 'utf8');
-  renameSync(tmp, file);
+  if (/** @type {any} */ (snapshot).version !== REGISTRY_VERSION_V2) {
+    writeFileSync(tmp, payload, 'utf8');
+    renameSync(tmp, file);
+    return;
+  }
+  // Durable v2 publication: write+fsync temp, close, rename, fsync directory.
+  // Every failure propagates; success is never returned before all steps.
+  let renamed = false;
+  try {
+    const fd = openSync(tmp, 'w', 0o600);
+    try {
+      writeFileSync(fd, payload, 'utf8');
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    renameSync(tmp, file);
+    renamed = true;
+  } finally {
+    if (!renamed) {
+      try {
+        unlinkSync(tmp);
+      } catch {
+        // best-effort temp cleanup; the original failure propagates
+      }
+    }
+  }
+  const dirFd = openSync(registryRoot, 'r');
+  try {
+    fsyncSync(dirFd);
+  } finally {
+    closeSync(dirFd);
+  }
 }
 
 /**
@@ -608,6 +647,12 @@ export function validateRegistryV1(raw) {
       );
     }
     assertOwnerIdentity(record);
+    if (Object.hasOwn(record, 'apiFoundation')) {
+      throw refusal(
+        'api-foundation-v1',
+        `Registry v1 record ${record.slotId} cannot carry an apiFoundation record.`,
+      );
+    }
     if (Object.hasOwn(record, 'agentWorker')) {
       throw refusal(
         'agent-worker-v1',
@@ -678,10 +723,52 @@ function assertAgentWorkerField(record) {
 }
 
 /**
+ * Strict optional apiFoundation field on an attached v2 environment only.
+ * The API Deployment UID never lives in resourceUids, and a present Worker
+ * record must be compatible with it.
+ *
+ * @param {DevWorktreeOwnerRecord & { apiFoundation?: unknown }} record
+ */
+function assertApiFoundationField(record) {
+  if (record.worktreePath === null) {
+    throw refusal(
+      'api-foundation-unattached',
+      `Unattached reservation ${record.slotId} cannot carry an apiFoundation record.`,
+    );
+  }
+  try {
+    validateApiFoundationRecord(record.apiFoundation);
+    assertApiFoundationWorkerCompatible(
+      record.apiFoundation,
+      /** @type {any} */ (record).agentWorker ?? null,
+    );
+  } catch (error) {
+    throw toRegistryRefusal(error);
+  }
+  const api = /** @type {{ deploymentUid: string | null }} */ (
+    record.apiFoundation
+  );
+  for (const [key, value] of Object.entries(record.resourceUids ?? {})) {
+    if (
+      /api-?foundation/i.test(key) ||
+      (api.deploymentUid !== null && value === api.deploymentUid)
+    ) {
+      throw refusal(
+        'api-foundation-invalid',
+        `resourceUids of ${record.slotId} must not carry the API Deployment UID.`,
+      );
+    }
+  }
+}
+
+/**
  * @param {unknown} error
  * @returns {unknown}
  */
 function toRegistryRefusal(error) {
+  if (error instanceof ApiFoundationError) {
+    return refusal(error.id, error.message);
+  }
   if (error instanceof AgentWorkerError) {
     return refusal(error.id, error.message);
   }
@@ -742,6 +829,9 @@ export function validateRegistryV2(raw) {
     }
     if (Object.hasOwn(record, 'agentWorker')) {
       assertAgentWorkerField(record);
+    }
+    if (Object.hasOwn(record, 'apiFoundation')) {
+      assertApiFoundationField(record);
     }
     const sequence = Number(record.slotId.slice(4));
     if (
@@ -1219,6 +1309,248 @@ export function compareAndWriteAgentWorker(options) {
       validateRegistryV2(snapshot);
       writeRegistry(registryRoot, snapshot);
       return { agentWorker: record.agentWorker ?? null };
+    },
+  );
+}
+
+/**
+ * @param {any} lock
+ * @param {string} registryRoot
+ * @param {string} slotId
+ */
+function assertApiSlotLock(lock, registryRoot, slotId) {
+  if (
+    !lock ||
+    typeof lock.isHeld !== 'function' ||
+    lock.slotId !== slotId ||
+    lock.registryRoot !== resolve(registryRoot) ||
+    !lock.isHeld()
+  ) {
+    throw refusal(
+      'api-foundation-slot-lock',
+      `The held slot operation lock for ${slotId} is required.`,
+    );
+  }
+}
+
+/**
+ * Synchronous capacity predicate, run inside the registry lock before write.
+ * Throw, non-ok and thenable results refuse with `api-foundation-capacity`.
+ *
+ * @param {Function | undefined} admit
+ * @param {object} snapshot
+ * @param {string} slotId
+ */
+function runApiAdmit(admit, snapshot, slotId) {
+  if (admit === undefined) return;
+  let verdict;
+  try {
+    verdict = admit(structuredClone(snapshot), { slotId });
+  } catch {
+    verdict = { ok: false, detail: 'admission predicate failed' };
+  }
+  if (verdict && typeof verdict.then === 'function') {
+    throw refusal(
+      'api-foundation-capacity',
+      'admission predicate must be synchronous',
+    );
+  }
+  if (verdict?.ok !== true) {
+    throw refusal(
+      'api-foundation-capacity',
+      verdict?.detail ?? 'capacity admission refused',
+    );
+  }
+}
+
+/**
+ * Read the validated optional apiFoundation record of one attached v2 slot.
+ * Absent returns null. Read-only; no lock.
+ *
+ * @param {string} registryRoot
+ * @param {string} slotId
+ * @returns {object | null}
+ */
+export function readApiFoundationRecord(registryRoot, slotId) {
+  const snapshot = readExistingRegistryV2(registryRoot);
+  const record = lookupEnvironment(snapshot, slotId);
+  if (record.worktreePath === null) {
+    throw refusal(
+      'api-foundation-unattached',
+      `Environment ${slotId} is an unattached reservation.`,
+    );
+  }
+  return /** @type {any} */ (record).apiFoundation ?? null;
+}
+
+/**
+ * Compare-and-write of exactly one slot's apiFoundation record, same slot lock
+ * + synchronous registry lock + exact-predecessor pattern as
+ * compareAndWriteAgentWorker. Sibling fields and slots are preserved. The
+ * current Worker record (if any) must remain compatible with `next`.
+ *
+ * `journalAdvance: true` is the only way to change the journal checkpoint:
+ * same phase, all other fields identical, same device/inode, records +1,
+ * bytes strictly larger. Ordinary transitions preserve the journal exactly.
+ * `headerOnlyPreEffect` (with `noUnknownMutation`) is the caller's proof for
+ * rollback of a header-only prepare-pending record to absent.
+ *
+ * @param {{
+ *   registryRoot: string,
+ *   slotId: string,
+ *   slotLock: { slotId: string, registryRoot: string, isHeld: () => boolean },
+ *   expected: object | null,
+ *   next: object | null,
+ *   noUnknownMutation?: boolean,
+ *   headerOnlyPreEffect?: boolean,
+ *   journalAdvance?: boolean,
+ *   admit?: (snapshot: object, context: { slotId: string }) => { ok: boolean, detail?: string },
+ *   lockTimeoutMs?: number,
+ * }} options
+ * @returns {{ apiFoundation: object | null }}
+ */
+export function compareAndWriteApiFoundation(options) {
+  const { registryRoot, slotId } = options;
+  assertApiSlotLock(
+    options.slotLock ?? /** @type {any} */ (options).lockHandle,
+    registryRoot,
+    slotId,
+  );
+  try {
+    if (options.expected !== null) validateApiFoundationRecord(options.expected);
+    if (options.next !== null) validateApiFoundationRecord(options.next);
+    assertApiFoundationTransition(options.expected, options.next, {
+      noUnknownMutation: options.noUnknownMutation === true,
+      headerOnlyPreEffect: options.headerOnlyPreEffect === true,
+      journalAdvance: options.journalAdvance === true,
+    });
+  } catch (error) {
+    throw toRegistryRefusal(error);
+  }
+  return withRegistryLock(
+    { registryRoot, lockTimeoutMs: options.lockTimeoutMs },
+    () => {
+      const snapshot = readExistingRegistryV2(registryRoot);
+      const record = /** @type {any} */ (lookupEnvironment(snapshot, slotId));
+      if (record.worktreePath === null) {
+        throw refusal(
+          'api-foundation-unattached',
+          `Environment ${slotId} is an unattached reservation.`,
+        );
+      }
+      const current = record.apiFoundation ?? null;
+      if (!isDeepStrictEqual(current, options.expected)) {
+        throw refusal(
+          'api-foundation-stale',
+          `apiFoundation record of ${slotId} no longer matches the expected predecessor.`,
+        );
+      }
+      try {
+        assertApiFoundationWorkerCompatible(
+          options.next,
+          record.agentWorker ?? null,
+        );
+      } catch (error) {
+        throw toRegistryRefusal(error);
+      }
+      runApiAdmit(options.admit, snapshot, slotId);
+      if (options.next === null) {
+        delete record.apiFoundation;
+      } else {
+        record.apiFoundation = structuredClone(options.next);
+      }
+      validateRegistryV2(snapshot);
+      writeRegistry(registryRoot, snapshot);
+      return { apiFoundation: record.apiFoundation ?? null };
+    },
+  );
+}
+
+/**
+ * Paired agentWorker + apiFoundation compare-and-write for first reservation
+ * and proven pre-effect rollback ONLY. Both complete expected records must
+ * match; both next records are validated, share one namespace and Worker
+ * compatibility; transitions are checked with no journal advance. Clearing a
+ * non-null API record requires `noUnknownMutation: true`, which also asserts the
+ * header-only pre-effect proof (the transition additionally requires an exact
+ * header-only prepare-pending record). `admit` is synchronous and runs under the
+ * registry lock before the single write; no Promise is returned or awaited.
+ *
+ * @param {{
+ *   registryRoot: string,
+ *   slotId: string,
+ *   lockHandle: { slotId: string, registryRoot: string, isHeld: () => boolean },
+ *   expectedAgent: object | null,
+ *   expectedApi: object | null,
+ *   nextAgent: object | null,
+ *   nextApi: object | null,
+ *   admit?: (snapshot: object, context: { slotId: string }) => { ok: boolean, detail?: string },
+ *   noUnknownMutation?: boolean,
+ *   lockTimeoutMs?: number,
+ * }} options
+ * @returns {{ agentWorker: object | null, apiFoundation: object | null }}
+ */
+export function compareAndWriteOptionalRoles(options) {
+  const { registryRoot, slotId } = options;
+  assertApiSlotLock(options.lockHandle, registryRoot, slotId);
+  for (const key of ['expectedAgent', 'expectedApi', 'nextAgent', 'nextApi']) {
+    if (/** @type {any} */ (options)[key] === undefined) {
+      throw refusal(
+        'api-foundation-invalid',
+        `${key} must be a record or null (absent); undefined is unknown.`,
+      );
+    }
+  }
+  try {
+    for (const w of [options.expectedAgent, options.nextAgent]) {
+      if (w !== null) validateAgentWorkerRecord(w);
+    }
+    for (const a of [options.expectedApi, options.nextApi]) {
+      if (a !== null) validateApiFoundationRecord(a);
+    }
+    assertAgentWorkerTransition(options.expectedAgent, options.nextAgent, {
+      noUnknownMutation: options.noUnknownMutation === true,
+    });
+    assertApiFoundationTransition(options.expectedApi, options.nextApi, {
+      noUnknownMutation: options.noUnknownMutation === true,
+      headerOnlyPreEffect: options.noUnknownMutation === true,
+      journalAdvance: false,
+    });
+    assertApiFoundationWorkerCompatible(options.nextApi, options.nextAgent);
+  } catch (error) {
+    throw toRegistryRefusal(error);
+  }
+  return withRegistryLock(
+    { registryRoot, lockTimeoutMs: options.lockTimeoutMs },
+    () => {
+      const snapshot = readExistingRegistryV2(registryRoot);
+      const record = /** @type {any} */ (lookupEnvironment(snapshot, slotId));
+      if (record.worktreePath === null) {
+        throw refusal(
+          'api-foundation-unattached',
+          `Environment ${slotId} is an unattached reservation.`,
+        );
+      }
+      if (
+        !isDeepStrictEqual(record.agentWorker ?? null, options.expectedAgent) ||
+        !isDeepStrictEqual(record.apiFoundation ?? null, options.expectedApi)
+      ) {
+        throw refusal(
+          'api-foundation-stale',
+          `Optional role records of ${slotId} no longer match the expected predecessors.`,
+        );
+      }
+      runApiAdmit(options.admit, snapshot, slotId);
+      if (options.nextAgent === null) delete record.agentWorker;
+      else record.agentWorker = structuredClone(options.nextAgent);
+      if (options.nextApi === null) delete record.apiFoundation;
+      else record.apiFoundation = structuredClone(options.nextApi);
+      validateRegistryV2(snapshot);
+      writeRegistry(registryRoot, snapshot);
+      return {
+        agentWorker: record.agentWorker ?? null,
+        apiFoundation: record.apiFoundation ?? null,
+      };
     },
   );
 }
