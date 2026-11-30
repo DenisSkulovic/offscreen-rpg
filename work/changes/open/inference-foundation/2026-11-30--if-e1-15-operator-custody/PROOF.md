@@ -33,3 +33,11 @@ Limits (what these results do not prove):
 - Fake transactions do not evaluate WHERE clauses. SQL concurrency, role/catalog gates (IF-E1-16) and native scheduling are NOT RUN.
 - `packages/commerce/usage-custody` `test` globs `dist/test/*.test.js`, so `test/cross/*` is not executed by that script. The R01 cross-package test therefore lives in `test/recovery.test.ts`.
 - No SQL, native, provider, credential, deployment or funded activation.
+
+## Planner follow-up: isolate cross-package proof
+
+The R01 positive recovery-to-lookup test formerly loaded inference's compiled output from the ordinary custody test glob. Inference depends on custody; this introduced an undeclared reverse build-output dependency for custody-only test runs. Move the unchanged positive test into `test/cross/recovery-lookup.test.ts`, sharing only test fixtures in `test/fixture/recovery-harness.ts`. Keep the negative lookup-admission cases in the ordinary recovery suite. No production source, package dependencies, or prior assertions change.
+
+After the assigned IF-E1-15 build, explicitly run both cross-package tests: `node --test packages/commerce/usage-custody/dist/test/cross/openrouter-settlement.test.js packages/commerce/usage-custody/dist/test/cross/recovery-lookup.test.js`. The ordinary custody suite must not require inference dist. IF-E1-16 must retain these explicit cross-package checks in joint proof. Planner did not execute local build/tests; local results follow.
+
+Local post-relocation proof: assigned build, CLI suite, ordinary custody suite and both explicit cross-package test files exited 0.

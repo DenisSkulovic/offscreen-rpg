@@ -8,10 +8,7 @@ import type {
   TerminalEvidence,
   TrustedAuthority,
 } from '../src/contracts.js';
-// Cross-package proof loads the built inference lookup from dist at runtime.
-// @ts-expect-error resolved from packages/commerce/usage-custody/dist/test after build
-import { createStoredClaimLookup } from '../../../../ai/inference/dist/operator-lookup.js';
-import { createRecoveryPort, type ClaimedLookupRequest } from '../src/recovery.js';
+import { createRecoveryPort } from '../src/recovery.js';
 import { createUsageCustody } from '../src/index.js';
 import { sha256CanonicalJson } from '../src/encoding.js';
 import {
@@ -30,8 +27,15 @@ import {
   emptyPartialFields,
   settlementStore,
   trustedAuthority,
-  openAiRouteAuthority,
 } from './fixture/settlement-harness.js';
+import {
+  operatorAuthority,
+  operatorClaimedStore,
+  OR_ISSUER,
+  openAiOperator,
+  orPartial,
+  orClaimedStore,
+} from './fixture/recovery-harness.js';
 
 function extendWhereChain(chain: Record<string, unknown>): Record<string, unknown> {
   if (typeof chain.orderBy !== 'function') {
@@ -132,16 +136,6 @@ function runtimeWithTerminal(
   };
 }
 
-function operatorAuthority(
-  terminal: TerminalEvidence | null = null,
-): TrustedAuthority {
-  return {
-    ...dispatchTrustedAuthority(),
-    role: 'operator',
-    verifyTerminal: async () => terminal,
-  };
-}
-
 function recoveryReservedStore() {
   const store = dispatchAuthorizeStore();
   store.operation = {
@@ -154,45 +148,6 @@ function recoveryReservedStore() {
   };
   store.account = { ...store.account, stopped: true };
   store.lane = { ...store.lane, stopped: true };
-  return store;
-}
-
-function operatorClaimedStore() {
-  const store = settlementStore();
-  store.attempt = {
-    ...store.attempt,
-    state: 'uncertain',
-    partialEvidence: {
-      ...emptyPartialFields(),
-      issuer: 'openai',
-      externalGenerationId: 'fixture-generation-id',
-      reportedModel: 'fixture-model-v1',
-      reportedProvider: 'fixture-provider',
-      inputTokens: null,
-      generatedTokens: null,
-      totalTokens: null,
-    },
-  };
-  store.operation = {
-    ...store.operation,
-    state: 'uncertain',
-    pendingRequests: 0n,
-    pendingInputTokens: store.attempt.reservationInputTokens as bigint,
-    pendingGeneratedTokens: store.attempt.reservationGeneratedTokens as bigint,
-    pendingMicrousd: store.attempt.reservationMicrousd as bigint,
-    pendingBackgroundJobs: 0n,
-  };
-  store.allocations = store.allocations.map((row) => ({
-    ...row,
-    state: 'uncertain',
-  }));
-  store.claims.push({
-    issuerNamespace: 'openai',
-    externalGenerationId: Buffer.from('fixture-generation-id', 'utf8'),
-    legacyAttemptId: null,
-    attemptId: ATTEMPT_ID,
-    correlationHash: 'e'.repeat(64),
-  });
   return store;
 }
 
@@ -559,109 +514,6 @@ test('closeOperation without terminal evidence refuses before writes', async () 
     assert.equal(refused.code, 'not-terminal');
   }
   assert.equal(store.writes, writesBefore);
-});
-
-const OR_GEN = 'gen-if-e1-15-recovery-01';
-const OR_MODEL = 'openai/gpt-4o-mini';
-const OR_ISSUER = 'openrouter:production';
-
-function openAiOperator(): TrustedAuthority {
-  return { ...operatorAuthority(), route: openAiRouteAuthority() };
-}
-
-function orPartial(overrides: Record<string, unknown> = {}) {
-  return {
-    ...emptyPartialFields(),
-    issuer: OR_ISSUER,
-    externalGenerationId: OR_GEN,
-    reportedModel: OR_MODEL,
-    reportedProvider: 'OpenAI',
-    ...overrides,
-  };
-}
-
-function orClaimedStore(
-  options: {
-    attemptPartial?: unknown;
-    provenance?: unknown;
-    claimIssuer?: string;
-    attemptState?: string;
-    dispatchHash?: string;
-  } = {},
-) {
-  const store = operatorClaimedStore();
-  store.attempt = {
-    ...store.attempt,
-    state: options.attemptState ?? 'uncertain',
-    partialEvidence:
-      'attemptPartial' in options ? options.attemptPartial : orPartial(),
-    ...(options.dispatchHash === undefined
-      ? {}
-      : { dispatchHash: options.dispatchHash }),
-  };
-  store.claims = [
-    {
-      issuerNamespace: options.claimIssuer ?? OR_ISSUER,
-      externalGenerationId: Buffer.from(OR_GEN, 'utf8'),
-      legacyAttemptId: null,
-      attemptId: ATTEMPT_ID,
-      correlationHash: 'e'.repeat(64),
-      provenance: options.provenance ?? null,
-    },
-  ];
-  return store;
-}
-
-function lookupBody(overrides: Record<string, unknown> = {}): string {
-  return JSON.stringify({
-    id: OR_GEN,
-    model: OR_MODEL,
-    provider: 'OpenAI',
-    native_tokens_prompt: 100,
-    native_tokens_completion: 50,
-    total_tokens: 150,
-    total_cost: 0.001,
-    ...overrides,
-  });
-}
-
-test('reconcileClaimedAttempt composes with createStoredClaimLookup using recovery-produced input (openai -> OpenAI)', async () => {
-  const store = orClaimedStore({
-    attemptPartial: null,
-    provenance: {
-      schemaVersion: 1,
-      transport: 'completion',
-      wireHash: 'b'.repeat(64),
-      attemptId: ATTEMPT_ID,
-      observationDigest: 'd'.repeat(64),
-      partial: orPartial({ inputTokens: 100 }),
-    },
-  });
-  const seen: ClaimedLookupRequest[] = [];
-  const urls: string[] = [];
-  const stored = createStoredClaimLookup(
-    async (request: { url: string }) => {
-      urls.push(request.url);
-      return { status: 200, text: lookupBody() };
-    },
-  );
-  const result = await createRecoveryPort(
-    custodyStore(createSettlementTx(store), openAiOperator()),
-  ).reconcileClaimedAttempt(OPERATION_ID, ATTEMPT_ID, async (input) => {
-    seen.push(input);
-    return stored(input);
-  });
-  assert.equal(seen.length, 1);
-  assert.equal(seen[0]?.expectedProvider, 'OpenAI');
-  assert.equal(seen[0]?.expectedModel, OR_MODEL);
-  assert.equal(seen[0]?.issuer, OR_ISSUER);
-  assert.equal(seen[0]?.partial.inputTokens, 100);
-  assert.equal(urls.length, 1);
-  assert.equal(result.kind, 'ok');
-  if (result.kind === 'ok') {
-    assert.equal(result.value.outcome, 'failed-known-usage');
-  }
-  assert.equal(store.attempt.state, 'settled');
 });
 
 test('reconcileClaimedAttempt never invokes lookup for ineligible or contradictory evidence', async () => {
