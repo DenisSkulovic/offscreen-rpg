@@ -1,6 +1,6 @@
 # LIB-E1-07 | task queue
 
-Base `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. Status: READY (dependency-gated); not commissioned. Serial T01 → T02 → T03 → T04. Predecessors: LIB-E1-03, LIB-E1-05, LIB-E1-06. [Construction contract](../CONSTRUCTION.md) · [Canonical contract](../../../../../packages/domain/library/CONTRACT.md) · [Schema](../../../../../packages/domain/library/SCHEMA.md).
+Base `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. Status: Source accepted and archived. Serial T01 → T02 → T03 → T04. Predecessors: LIB-E1-03, LIB-E1-05, LIB-E1-06. [Construction contract](../../../../open/library-and-workbench/CONSTRUCTION.md) · [Canonical contract](../../../../../../packages/domain/library/CONTRACT.md) · [Schema](../../../../../../packages/domain/library/SCHEMA.md).
 
 ## T01 | Reserve exact authorized mutation and discard | READY (dependency-gated)
 
