@@ -6,6 +6,7 @@
  */
 
 import { createHash, randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import {
   isCanonicalUuid,
   validateAgentWorkerReceiptBinding,
@@ -20,6 +21,11 @@ export const AGENT_MEMORY_MIB = Object.freeze({
   fallback: Object.freeze({ request: 384, limit: 768 }),
 });
 const AGENT_CPU_MILLI = 100;
+/** Optional API role (API Foundation E1): per-pod request/limit MiB and CPU request. */
+export const API_DEPLOYMENT = 'api-foundation';
+export const API_MEMORY_MIB = Object.freeze({ request: 128, limit: 256 });
+export const API_CPU_MILLI = 100;
+export const API_REPLICAS = Object.freeze([1, 3]);
 /** Existing stack-preflight floor (4 GiB). */
 export const AGENT_HOST_FLOOR_KIB = 4 * 1024 * 1024;
 
@@ -126,42 +132,89 @@ function podRequest(pod) {
 }
 
 /**
- * Conservative read-only admission: host MemAvailable floor plus requested and
- * other reserved optional limits; then schedulable-node placement from
- * allocatable minus bound nonterminal Pod requests. Unknown refuses.
+ * Shared optional-role proposed limit (MiB): the Worker limit when the Worker is
+ * proposed and not already active, plus the API limit. Returns NaN for any
+ * unknown selection so callers refuse instead of treating it as zero.
+ */
+export function proposedOptionalMiB(input) {
+  const workerOn = input.workerNotActive !== false;
+  const apiReplicas = input.apiReplicas ?? 0;
+  if (apiReplicas !== 0 && !API_REPLICAS.includes(apiReplicas)) return Number.NaN;
+  let total = apiReplicas * API_MEMORY_MIB.limit;
+  if (workerOn) {
+    const profile = AGENT_MEMORY_MIB[input.memoryProfile];
+    if (!profile || ![1, 2].includes(input.replicas)) return Number.NaN;
+    total += input.replicas * profile.limit;
+  }
+  return total;
+}
+
+/**
+ * ONE shared host-memory predicate for ordinary Worker-only (apiReplicas 0) and
+ * paired admission: MemAvailable >= 4GiB + other slots' pending role limits +
+ * the proposed not-active Worker limit + API 256Mi * replicas. Active usage is
+ * already in MemAvailable and is not added. Unknown refuses.
  */
 export function assessHostCapacity(input) {
-  const profile = AGENT_MEMORY_MIB[input.memoryProfile];
-  if (!profile || ![1, 2].includes(input.replicas)) return { ok: false, id: 'capacity-selection', detail: 'invalid selection' };
+  const proposed = proposedOptionalMiB(input);
+  if (!Number.isFinite(proposed)) return { ok: false, id: 'capacity-selection', detail: 'invalid selection' };
   const mem = input.memAvailableKib;
   if (!Number.isFinite(mem) || mem <= 0) return { ok: false, id: 'capacity-unknown', detail: 'host memory pressure is unknown' };
   const other = input.otherReservedMiB;
   if (!Number.isFinite(other) || other < 0) return { ok: false, id: 'capacity-unknown', detail: 'other optional reservations are unknown' };
   const floor = input.floorKib ?? AGENT_HOST_FLOOR_KIB;
-  const needKib = floor + (input.replicas * profile.limit + other) * 1024;
+  const needKib = floor + (proposed + other) * 1024;
   if (mem < needKib) {
     return { ok: false, id: 'capacity-host', detail: `available ${Math.floor(mem / 1024)}MiB is below required ${Math.ceil(needKib / 1024)}MiB` };
   }
   return { ok: true, needKib };
 }
 
-/** Sum of OTHER slots' pending optional reservation limits (MiB) in one registry snapshot. */
+const PENDING_RESERVATION_PHASES = ['prepare-pending', 'create-pending', 'activation-pending', 'park-incomplete'];
+
+/**
+ * Sum of OTHER slots' pending optional reservation limits (MiB) in one registry
+ * snapshot: Worker replicas * profile limit plus API replicas * 256MiB for
+ * prepare/create/activation (and retained incomplete-park) custody. Active
+ * (already in MemAvailable) and parked records add nothing. An unreadable or
+ * unrecognized optional record returns NaN, which every caller refuses.
+ */
 export function sumOtherReservedMiB(snapshot, slotId) {
   let total = 0;
-  for (const [id, env] of Object.entries(snapshot?.environmentsById ?? {})) {
-    const a = env?.agentWorker;
-    if (id === slotId || !a) continue;
-    if (['prepare-pending', 'create-pending', 'activation-pending'].includes(a.phase)) {
-      total += a.desiredReplicas * AGENT_MEMORY_MIB[a.memoryProfile].limit;
+  const envs = snapshot?.environmentsById;
+  if (envs === undefined || envs === null || typeof envs !== 'object') return Number.NaN;
+  for (const [id, env] of Object.entries(envs)) {
+    if (id === slotId || !env) continue;
+    const a = env.agentWorker;
+    if (a !== undefined && a !== null) {
+      if (typeof a !== 'object' || typeof a.phase !== 'string') return Number.NaN;
+      if (PENDING_RESERVATION_PHASES.includes(a.phase)) {
+        const profile = AGENT_MEMORY_MIB[a.memoryProfile];
+        if (!profile || !Number.isInteger(a.desiredReplicas) || a.desiredReplicas < 0) return Number.NaN;
+        total += a.desiredReplicas * profile.limit;
+      }
+    }
+    const api = env.apiFoundation;
+    if (api !== undefined && api !== null) {
+      if (typeof api !== 'object' || typeof api.phase !== 'string') return Number.NaN;
+      if (PENDING_RESERVATION_PHASES.includes(api.phase)) {
+        if (!Number.isInteger(api.desiredReplicas) || api.desiredReplicas < 0) return Number.NaN;
+        total += api.desiredReplicas * API_MEMORY_MIB.limit;
+      }
     }
   }
   return total;
 }
 
+/**
+ * Deterministic first-fit simulation on schedulable Ready nodes in observation
+ * order: free = allocatable minus requests of bound nonterminal Pods (incl
+ * init/overhead) and pod slots; place Worker replicas then API replicas.
+ * Per-node, never an aggregate shortcut.
+ */
 export function assessAgentCapacity(input) {
   const host = assessHostCapacity(input);
   if (!host.ok) return host;
-  const profile = AGENT_MEMORY_MIB[input.memoryProfile];
   const needKib = host.needKib;
   const cluster = input.cluster;
   if (!cluster?.ok || !Array.isArray(cluster.nodes) || !Array.isArray(cluster.pods)) {
@@ -190,18 +243,34 @@ export function assessAgentCapacity(input) {
     target.mem -= req.mem;
     target.pods -= 1;
   }
-  const memReq = profile.request * 1024 * 1024;
-  for (let i = 0; i < input.replicas; i += 1) {
-    const node = free.find((n) => n.cpu >= AGENT_CPU_MILLI && n.mem >= memReq && n.pods >= 1);
-    if (!node) return { ok: false, id: 'capacity-nodes', detail: 'no schedulable node can host the requested Pods' };
-    node.cpu -= AGENT_CPU_MILLI;
-    node.mem -= memReq;
-    node.pods -= 1;
+  const place = (count, cpuMilli, memBytes) => {
+    for (let i = 0; i < count; i += 1) {
+      const node = free.find((n) => n.cpu >= cpuMilli && n.mem >= memBytes && n.pods >= 1);
+      if (!node) return false;
+      node.cpu -= cpuMilli;
+      node.mem -= memBytes;
+      node.pods -= 1;
+    }
+    return true;
+  };
+  if (input.workerNotActive !== false) {
+    const profile = AGENT_MEMORY_MIB[input.memoryProfile];
+    if (!place(input.replicas, AGENT_CPU_MILLI, profile.request * 1024 * 1024)) {
+      return { ok: false, id: 'capacity-nodes', detail: 'no schedulable node can host the requested Pods' };
+    }
+  }
+  if (!place(input.apiReplicas ?? 0, API_CPU_MILLI, API_MEMORY_MIB.request * 1024 * 1024)) {
+    return { ok: false, id: 'capacity-nodes', detail: 'no schedulable node can host the requested Pods' };
   }
   return { ok: true, needKib };
 }
 
-async function checkCapacity(agent, selection) {
+/**
+ * Asynchronous (non-locking) pre/post-reservation observation. `options.apiReplicas`
+ * (0|1|3) adds the API role to the proposed set; `options.workerNotActive:false`
+ * omits an already-active Worker. Any unreadable input refuses.
+ */
+export async function checkCapacity(agent, selection, options = {}) {
   let cluster;
   let mem;
   let other;
@@ -213,11 +282,56 @@ async function checkCapacity(agent, selection) {
   const result = assessAgentCapacity({
     memAvailableKib: mem,
     otherReservedMiB: other,
-    replicas: selection.replicas,
-    memoryProfile: selection.memoryProfile,
+    replicas: selection?.replicas,
+    memoryProfile: selection?.memoryProfile,
+    apiReplicas: options.apiReplicas ?? 0,
+    workerNotActive: options.workerNotActive,
     cluster,
   });
   return { ...result, cluster };
+}
+
+/**
+ * The synchronous admission closure shared by ordinary compareAndWriteAgentWorker
+ * and paired compareAndWriteOptionalRoles. It judges the CURRENT locked snapshot
+ * with the same predicate; nothing async runs under the registry lock.
+ */
+export function buildCombinedAdmit(agent, slotId, selection, options = {}) {
+  return (snapshot) => {
+    let mem;
+    try {
+      const read = agent.readMemAvailableKibSync ?? agent.readMemAvailableKib;
+      mem = read.call(agent);
+    } catch {
+      mem = Number.NaN;
+    }
+    if (mem && typeof mem.then === 'function') mem = Number.NaN;
+    const host = assessHostCapacity({
+      memAvailableKib: mem,
+      otherReservedMiB: sumOtherReservedMiB(snapshot, slotId),
+      replicas: selection?.replicas,
+      memoryProfile: selection?.memoryProfile,
+      apiReplicas: options.apiReplicas ?? 0,
+      workerNotActive: options.workerNotActive,
+    });
+    return host.ok ? { ok: true } : { ok: false, detail: `${host.id}: ${host.detail}` };
+  };
+}
+
+/** Exact Worker prepare-pending record (fresh or retained parked predecessor). */
+export function buildAgentPrepareRecord({ namespaceUid, temporalNamespaceId, selection, retained, createAttemptId }) {
+  return {
+    version: 1,
+    namespaceUid,
+    temporalNamespaceId,
+    deploymentUid: retained?.deploymentUid ?? null,
+    createAttemptId: retained?.createAttemptId ?? createAttemptId,
+    phase: 'prepare-pending',
+    binding: retained?.binding ?? null,
+    desiredReplicas: selection.replicas,
+    memoryProfile: selection.memoryProfile,
+    manifestSha256: retained?.manifestSha256 ?? null,
+  };
 }
 
 // ---- manifest ------------------------------------------------------------
@@ -321,11 +435,21 @@ function validateCreated(text, ctx) {
  * Step C: capacity, journal, artifact, refresh, create (first) or exact
  * reuse (parked), acknowledgment. Pending custody is retained on any failure
  * after the journal write except a provable capacity race.
+ *
+ * `options.reservedWorker` (paired caller only): the exact Worker prepare-pending
+ * predecessor already persisted by the paired optional-role CAS. It is verified
+ * and used as the predecessor; no second reservation is made and a failed
+ * post-reservation recheck retains (never unilaterally rolls back) the pair.
+ * `options.apiReplicas` carries the API limit into every later capacity check.
  */
-export async function admitAgentWorker(plan, ctx, agent) {
+export async function admitAgentWorker(plan, ctx, agent, options = {}) {
   const { selection, retained } = plan;
+  const reservedWorker = options.reservedWorker;
+  const paired = reservedWorker !== undefined;
+  const apiReplicas = options.apiReplicas ?? 0;
   const held = () => agent.lockHeld() === true;
   if (!held()) return refuse('agent-worker-lock', 'slot operation lock is not held');
+  if (!paired && apiReplicas !== 0) return refuse('agent-worker-selection', 'an API selection requires the paired reservation');
   const namespaceUid = ctx.projected?.namespaceUid;
   if (!isCanonicalUuid(namespaceUid)) return refuse('agent-namespace-uid', 'owned namespace UID was not observed');
   if (retained && retained.namespaceUid !== namespaceUid) return refuse('agent-namespace-uid', 'namespace UID differs from the retained record');
@@ -337,57 +461,62 @@ export async function admitAgentWorker(plan, ctx, agent) {
     return refuse('agent-worker-foreign', 'a named agent-worker resource exists or inventory is unreadable; no adoption');
   }
 
-  const capacity = await checkCapacity(agent, selection);
-  if (!capacity.ok) return refuse(capacity.id, capacity.detail);
-
-  const pending = {
-    version: 1,
-    namespaceUid,
-    temporalNamespaceId: ctx.temporal.id,
-    deploymentUid: retained?.deploymentUid ?? null,
-    createAttemptId: retained?.createAttemptId ?? agent.newId(),
-    phase: 'prepare-pending',
-    binding: retained?.binding ?? null,
-    desiredReplicas: selection.replicas,
-    memoryProfile: selection.memoryProfile,
-    manifestSha256: retained?.manifestSha256 ?? null,
-  };
   let current;
-  // Atomic admission: host headroom and other slots' reservations are judged
-  // from the registry snapshot read inside the same synchronous critical
-  // section as the prepare-pending write. Nothing async runs under that lock.
-  const admit = (snapshot) => {
-    let mem;
+  if (paired) {
+    let exact = false;
     try {
-      const read = agent.readMemAvailableKibSync ?? agent.readMemAvailableKib;
-      mem = read.call(agent);
+      validateAgentWorkerRecord(reservedWorker);
+      exact = isDeepStrictEqual(
+        reservedWorker,
+        buildAgentPrepareRecord({
+          namespaceUid,
+          temporalNamespaceId: ctx.temporal.id,
+          selection,
+          retained,
+          createAttemptId: reservedWorker.createAttemptId,
+        }),
+      );
     } catch {
-      mem = Number.NaN;
+      exact = false;
     }
-    if (mem && typeof mem.then === 'function') mem = Number.NaN;
-    const host = assessHostCapacity({
-      memAvailableKib: mem,
-      otherReservedMiB: sumOtherReservedMiB(snapshot, ctx.record.slotId),
-      replicas: selection.replicas,
-      memoryProfile: selection.memoryProfile,
+    if (!exact) return refuse('agent-worker-reserved', 'the reserved Worker predecessor is not the exact prepare-pending record');
+    current = reservedWorker;
+  } else {
+    const capacity = await checkCapacity(agent, selection);
+    if (!capacity.ok) return refuse(capacity.id, capacity.detail);
+
+    const pending = buildAgentPrepareRecord({
+      namespaceUid,
+      temporalNamespaceId: ctx.temporal.id,
+      selection,
+      retained,
+      createAttemptId: retained?.createAttemptId ?? agent.newId(),
     });
-    return host.ok ? { ok: true } : { ok: false, detail: `${host.id}: ${host.detail}` };
-  };
-  try {
-    agent.cas({ expected: retained, next: pending, admit });
-    current = pending;
-  } catch (error) {
-    if (error?.id === 'agent-worker-capacity') return refuse('agent-worker-capacity', error.message);
-    return refuse('agent-journal', `prepare-pending was not persisted: ${error?.id ?? 'refused'}`);
+    // Atomic admission: host headroom and other slots' reservations (Worker and
+    // API) are judged from the registry snapshot read inside the same
+    // synchronous critical section as the prepare-pending write. Nothing async
+    // runs under that lock.
+    const admit = buildCombinedAdmit(agent, ctx.record.slotId, selection);
+    try {
+      agent.cas({ expected: retained, next: pending, admit });
+      current = pending;
+    } catch (error) {
+      if (error?.id === 'agent-worker-capacity') return refuse('agent-worker-capacity', error.message);
+      return refuse('agent-journal', `prepare-pending was not persisted: ${error?.id ?? 'refused'}`);
+    }
   }
 
-  // Concurrent cooperative launches see each other's journal; recheck.
-  const recheck = await checkCapacity(agent, selection);
+  // Concurrent cooperative launches see each other's journal; recheck the full
+  // selected set (the paired set includes the API limit; this slot is excluded
+  // from the other-slot sum so nothing is counted twice).
+  const recheck = await checkCapacity(agent, selection, { apiReplicas });
   if (!recheck.ok) {
-    try {
-      agent.cas({ expected: current, next: retained, noUnknownMutation: true });
-    } catch {
-      /* retain pending custody */
+    if (!paired) {
+      try {
+        agent.cas({ expected: current, next: retained, noUnknownMutation: true });
+      } catch {
+        /* retain pending custody */
+      }
     }
     return refuse(recheck.id, recheck.detail);
   }
@@ -509,6 +638,28 @@ export async function createLiveAgentDeps(input) {
     readMemAvailableKibSync: memKib,
     readMemAvailableKib: memKib,
     readOtherReservedMiB: () => sumOtherReservedMiB(registry.readExistingRegistryV2(input.registryRoot), slotId),
+    // Paired optional-role admission (API-E1-13): same sync registry transaction.
+    readRoleRecords: () => ({
+      agentWorker: registry.readAgentWorkerRecord(input.registryRoot, slotId),
+      apiFoundation: registry.readApiFoundationRecord(input.registryRoot, slotId),
+    }),
+    casPaired: (args) =>
+      registry.compareAndWriteOptionalRoles({ registryRoot: input.registryRoot, slotId, lockHandle: input.slotLock, ...args }),
+    observeApiOptional: (namespace) => {
+      const deployments = json(['-n', namespace, 'get', 'deployments']);
+      const pods = json(['-n', namespace, 'get', 'pods']);
+      if (!deployments || !pods) return { ok: false };
+      return {
+        ok: true,
+        deployment: (deployments.items ?? []).find((d) => d.metadata?.name === API_DEPLOYMENT) ?? null,
+        pods: (pods.items ?? []).filter(
+          (p) => p.metadata?.labels?.app === API_DEPLOYMENT || String(p.metadata?.name ?? '').startsWith(API_DEPLOYMENT),
+        ),
+      };
+    },
+    registryRoot: input.registryRoot,
+    slotId,
+    slotLock: input.slotLock,
     observeCluster: () => {
       const nodes = json(['get', 'nodes']);
       const pods = json(['get', 'pods', '-A']);
