@@ -1,6 +1,6 @@
 # D08-E1-12 | assigned proof
 
-**State:** NOT RUN. [Native construction and exact authorization/run contract](../NATIVE-PLANNING.md#p2-native-harness-source-route-12). Source gate only: build dependencies when needed with `pnpm exec turbo run build --filter=@offscreen/api-integration^...`; `pnpm --filter @offscreen/api-integration build`; `node --test tools/api-integration/scripts/d08-native-owner.test.mjs tools/api-integration/scripts/d08-native-browser.test.mjs tools/api-integration/scripts/d08-native.test.mjs`. Parent compiles once and runs assigned offline subsets. Do not execute native command during source construction.
+**State:** Source gate PASS 2026-12-01 at `312869532`: `pnpm --filter @offscreen/api-integration build` exit 0; `node --test` d08-native-owner, d08-native-browser, d08-native 44/44. Native entrypoint, browser, kubectl and database NOT RUN. [Native construction and exact authorization/run contract](../../../../open/authenticated-api-web-integration/NATIVE-PLANNING.md#p2-native-harness-source-route-12). Source gate only: build dependencies when needed with `pnpm exec turbo run build --filter=@offscreen/api-integration^...`; `pnpm --filter @offscreen/api-integration build`; `node --test tools/api-integration/scripts/d08-native-owner.test.mjs tools/api-integration/scripts/d08-native-browser.test.mjs tools/api-integration/scripts/d08-native.test.mjs`. Parent compiles once and runs assigned offline subsets. Do not execute native command during source construction.
 
 | Card | Required discriminator |
 | --- | --- |
