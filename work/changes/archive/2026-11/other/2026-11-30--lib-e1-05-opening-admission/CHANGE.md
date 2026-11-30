@@ -1,6 +1,6 @@
 # LIB-E1-05 | Opening preparation and atomic stage initialization
 
-**Status:** READY (dependency-gated) per [readiness-02](../committee/readiness-02.md); not commissioned. **Baseline:** implementation `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. **Architecture:** [569841a32c7db72fb5f033e7d5916f56961b9d35](../../../../designs/open/library-and-workbench/OWNER-ACCEPTANCE.md). **Integration target:** `implementation/library-and-workbench` recorded; this Change is not commissioned; isolated `change/lib-e1-05-opening-admission` worktree. [Group register](../README.md).
+**Status:** Source accepted and archived. Assigned offline tests passed at `20ee25283e969eaf0aefeeaeb2053b1187b3a0d5`. Native SQL, origin races and simultaneous openings remain NOT RUN. Readiness: [readiness-02](../../../../open/library-and-workbench/committee/readiness-02.md). **Baseline:** implementation `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. **Architecture:** [569841a32c7db72fb5f033e7d5916f56961b9d35](../../../../../designs/open/library-and-workbench/OWNER-ACCEPTANCE.md). **Integration target:** `implementation/library-and-workbench` recorded; isolated `change/lib-e1-05-opening-admission` worktree. [Group register](../../../../open/library-and-workbench/README.md).
 
 **Outcome:** Durable original opening scope and dual charge; SQL-only verification and one stage per admitted operation.
 
