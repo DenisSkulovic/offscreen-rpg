@@ -4,6 +4,7 @@ import 'reflect-metadata';
 import { Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import expressModule from 'express';
 import type { Request, Response, NextFunction, Express } from 'express';
 import type { Database, DatabaseConfig } from '@offscreen/db';
 import { toNodeHandler } from 'better-auth/node';
@@ -37,6 +38,22 @@ import {
   buildApiProviders,
   resolveWebV1Authority,
 } from './bootstrap/api-providers.js';
+import type { D08Binding } from './application/config.js';
+import { fixtureModule } from './application/module.js';
+import { resolveD08Player } from './application/identity/player.js';
+import { D08ExpressAdapter } from './application/http/shutdown-adapter.js';
+import { FixtureLane } from './application/http/request-lane.js';
+import {
+  closeUnsafeMessage,
+  productionLaneClock,
+} from './application/http/receive.js';
+import { writeFixtureReply } from './application/http/response.js';
+import {
+  attachFixtureContext,
+  classifyD08Request,
+  getFixtureContext,
+  type RoutePolicy,
+} from './application/http/route-policy.js';
 import { attachWebV1Context } from './modules/auth/web-v1-context.js';
 import {
   matchWebV1,
@@ -90,6 +107,13 @@ export type CreateAppOptions = Readonly<{
    * (local Chamber only; requires the canonical loopback origin and socket).
    */
   webV1LocalFixedIdentity?: true;
+  /**
+   * D08 development fixture binding (enabled only by the verified API
+   * bootstrap). Absent: the D08 namespace is refused and nothing is composed.
+   */
+  d08Binding?: D08Binding;
+  /** API-internal bootstrap callback; notified synchronously before listen. */
+  onD08Lane?: (lane: FixtureLane) => void;
 }>;
 
 const LOOPBACK_ADDRESSES: ReadonlySet<string> = new Set([
@@ -108,6 +132,44 @@ function isCanonicalLifecyclePath(rawUrl: string): boolean {
     /* keep raw spelling */
   }
   return /^\/api\/session(\/|$)/i.test(path.replace(/\\/g, '/'));
+}
+
+function d08Log(event: string, correlation?: Record<string, string>): void {
+  try {
+    writeRuntimeLog({
+      level: 'info',
+      event,
+      message: 'D08 fixture lane lifecycle.',
+      service: 'api',
+      ...(correlation ? { correlation } : {}),
+    });
+  } catch {
+    /* diagnostics never change custody */
+  }
+}
+
+function swallowCleanup(): void {
+  /* refusal cleanup is observed; late errors carry no obligation */
+}
+
+/** Static cross-checks for an enabled D08 binding, before any resource. */
+function validateD08Options(
+  binding: D08Binding,
+  origin: string,
+  options: CreateAppOptions,
+): string {
+  const secret = options.webOwnerHmacSecret;
+  if (
+    options.identity !== undefined ||
+    options.optionalExtension !== undefined ||
+    options.webV1LocalFixedIdentity !== undefined ||
+    typeof secret !== 'string' ||
+    secret.length === 0 ||
+    origin !== binding.origin
+  ) {
+    throw new Error('Invalid D08 API composition options');
+  }
+  return secret;
 }
 
 function reportCleanupFailure(event: string, error: unknown) {
@@ -130,6 +192,23 @@ export async function createApp(
   origin: string,
   options: CreateAppOptions = {},
 ) {
+  const d08Binding = options.d08Binding;
+  let d08Lane: FixtureLane | undefined;
+  if (d08Binding !== undefined) {
+    const secret = validateD08Options(d08Binding, origin, options);
+    d08Lane = new FixtureLane({
+      binding: d08Binding,
+      lookup: (ctx) => resolveD08Player(auth, ctx, secret),
+      onDrainStart: (occupied) =>
+        d08Log('api.d08.drain_started', { occupied: occupied ? 'yes' : 'no' }),
+      onDrainSettled: () => d08Log('api.d08.drain_settled'),
+    });
+    options.onD08Lane?.(d08Lane);
+  }
+  const d08Policy: RoutePolicy =
+    d08Binding === undefined
+      ? null
+      : { origin: d08Binding.origin, cookieName: d08Binding.cookieName };
   let selectedHub = options.storyUpdateHub ?? null;
   if (options.storyUpdateHub === undefined) {
     selectedHub = options.databaseConfig
@@ -200,36 +279,46 @@ export async function createApp(
       },
       storyAuthority,
     );
-    app = await NestFactory.create<NestExpressApplication>(
-      {
-        module: AppModule,
-        controllers: buildApiControllers(options.optionalExtension),
-        providers: buildApiProviders({
-          database,
-          auth,
-          origin,
-          identity: options.identity,
-          optionalExtension: options.optionalExtension,
-          storytellerExecution: options.storytellerExecution,
-          storytellerUsagePolicy: options.storytellerUsagePolicy,
-          closeCache: options.closeCache,
-          documentStore: options.documentStore,
-          openingContent: options.openingContent,
-          scriptedOpeningFallback: options.scriptedOpeningFallback,
-          storyUpdateHub: guardedHub,
-          stories,
-          storySeam,
-          terminalPairingHmacSecret: options.terminalPairingHmacSecret,
-          webOwnerHmacSecret: options.webOwnerHmacSecret,
-          webV1LocalFixedIdentity: options.webV1LocalFixedIdentity,
-        }),
-      },
-      {
-        logger: ['error', 'warn', 'log'],
-        bodyParser: false,
-        abortOnError: false,
-      },
-    );
+    const rootModule = {
+      module: AppModule,
+      ...(d08Lane ? { imports: [fixtureModule(d08Lane)] } : {}),
+      controllers: buildApiControllers(options.optionalExtension),
+      providers: buildApiProviders({
+        database,
+        auth,
+        origin,
+        identity: options.identity,
+        optionalExtension: options.optionalExtension,
+        storytellerExecution: options.storytellerExecution,
+        storytellerUsagePolicy: options.storytellerUsagePolicy,
+        closeCache: options.closeCache,
+        documentStore: options.documentStore,
+        openingContent: options.openingContent,
+        scriptedOpeningFallback: options.scriptedOpeningFallback,
+        storyUpdateHub: guardedHub,
+        stories,
+        storySeam,
+        terminalPairingHmacSecret: options.terminalPairingHmacSecret,
+        webOwnerHmacSecret: options.webOwnerHmacSecret,
+        webV1LocalFixedIdentity: options.webV1LocalFixedIdentity,
+        d08Lane,
+      }),
+    };
+    const nestOptions = {
+      logger: ['error', 'warn', 'log'] as ('error' | 'warn' | 'log')[],
+      bodyParser: false,
+      abortOnError: false,
+    };
+    app = d08Lane
+      ? await NestFactory.create<NestExpressApplication>(
+          rootModule,
+          new D08ExpressAdapter(d08Lane),
+          nestOptions,
+        )
+      : await NestFactory.create<NestExpressApplication>(
+          rootModule,
+          nestOptions,
+        );
     const express: Express = app.getHttpAdapter().getInstance();
     const webV1Authority = resolveWebV1Authority({
       origin,
@@ -237,8 +326,37 @@ export async function createApp(
       webOwnerHmacSecret: options.webOwnerHmacSecret,
       webV1LocalFixedIdentity: options.webV1LocalFixedIdentity,
     });
+    // D08 gate always runs first: the recognized namespace is refused when
+    // disabled; an admitted request carries a private context only.
+    express.use((request: Request, response: Response, next: NextFunction) => {
+      const admission = classifyD08Request(
+        request.method,
+        request.originalUrl,
+        request.rawHeaders,
+        request.socket.remoteAddress ?? '',
+        d08Policy,
+      );
+      if (admission.kind === 'legacy') {
+        next();
+        return;
+      }
+      if (admission.kind === 'refused') {
+        // Not a lane permit: safe refusal, then observed bounded unsafe cleanup.
+        writeFixtureReply(response, { code: admission.code }, true);
+        closeUnsafeMessage(request, response, productionLaneClock).catch(
+          swallowCleanup,
+        );
+        return;
+      }
+      attachFixtureContext(request, admission.context);
+      next();
+    });
     // Guarded web protocol v1: classify the raw target before any /api policy.
     express.use((request: Request, response: Response, next: NextFunction) => {
+      if (getFixtureContext(request) !== undefined) {
+        next();
+        return;
+      }
       const refuse = (status: number, code: string) => {
         response.setHeader('Cache-Control', 'no-store');
         response.status(status).json({ code });
@@ -288,6 +406,10 @@ export async function createApp(
     express.use(
       '/api',
       (request: Request, response: Response, next: NextFunction) => {
+        if (getFixtureContext(request) !== undefined) {
+          next();
+          return;
+        }
         request.headers['x-offscreen-client-ip'] =
           request.socket.remoteAddress ?? '127.0.0.1';
         response.setHeader('Cache-Control', 'no-store');
@@ -303,10 +425,30 @@ export async function createApp(
       },
     );
     express.all('/api/auth/{*path}', toNodeHandler(auth));
-    app.useBodyParser('json', { limit: '64kb' });
+    if (d08Lane) {
+      const json = expressModule.json({ limit: '64kb' });
+      express.use(
+        (request: Request, response: Response, next: NextFunction) => {
+          if (getFixtureContext(request) !== undefined) {
+            next();
+            return;
+          }
+          json(request, response, next);
+        },
+      );
+    } else {
+      app.useBodyParser('json', { limit: '64kb' });
+    }
     app.setGlobalPrefix('api');
     return app;
   } catch (error) {
+    if (d08Lane) {
+      try {
+        await d08Lane.drain();
+      } catch (drainError) {
+        reportCleanupFailure('api.runtime.cleanup_failed', drainError);
+      }
+    }
     if (app) {
       try {
         await app.close();

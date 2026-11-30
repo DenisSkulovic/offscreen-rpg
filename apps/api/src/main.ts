@@ -18,6 +18,8 @@ import {
   S3DocumentStore,
 } from '@offscreen/documents';
 import { resolveStartupDefaultRules } from './default-rules-startup.js';
+import { readD08Binding } from './application/config.js';
+import type { FixtureLane } from './application/http/request-lane.js';
 import { startApiWithCustody } from './bootstrap/startup-custody.js';
 
 let startupStage = 'configuration';
@@ -25,6 +27,9 @@ let startupStage = 'configuration';
 async function main() {
   const config = readConfig(process.env);
   const authConfig = readAuthConfig(process.env);
+  // Parsed once, before any database allocation; null keeps D08 disabled.
+  const d08Binding = readD08Binding(process.env, authConfig);
+  let d08Lane: FixtureLane | undefined;
   const databaseConfig = readDatabaseConfig(process.env);
   const database = createDatabase(databaseConfig, () =>
     writeRuntimeLog({
@@ -70,6 +75,14 @@ async function main() {
         authConfig.origin,
         {
           databaseConfig,
+          ...(d08Binding
+            ? {
+                d08Binding,
+                onD08Lane: (lane: FixtureLane) => {
+                  d08Lane = lane;
+                },
+              }
+            : {}),
           ...(documentStore ? { documentStore } : {}),
           ...(defaultRules ? { defaultRules } : {}),
           terminalPairingHmacSecret: authConfig.secret,
@@ -100,6 +113,22 @@ async function main() {
       app.enableShutdownHooks();
       startupStage = 'listen';
       await app.listen(config.port, config.host);
+    },
+    beforeDatabaseClose: async () => {
+      const lane = d08Lane;
+      if (lane === undefined) return;
+      await lane.drain();
+      try {
+        writeRuntimeLog({
+          level: 'info',
+          event: 'api.d08.database_close_begin',
+          message: 'D08 fixture lane drained; closing the database.',
+          service: 'api',
+          correlation: { path: 'fallback' },
+        });
+      } catch {
+        /* diagnostics must not block the actual close */
+      }
     },
     reportCleanup: (resource, error) =>
       writeRuntimeLog({
