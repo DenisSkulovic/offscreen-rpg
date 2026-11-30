@@ -1,6 +1,6 @@
 # LIB-E1-08 | Exact immutable stage seal
 
-**Status:** READY (dependency-gated), preserved by [readiness-02](../committee/readiness-02.md); not commissioned. **Baseline:** implementation `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. **Architecture:** [569841a32c7db72fb5f033e7d5916f56961b9d35](../../../../designs/open/library-and-workbench/OWNER-ACCEPTANCE.md). **Integration target:** `implementation/library-and-workbench` recorded; this Change is not commissioned; isolated `change/lib-e1-08-seal` worktree. [Group register](../README.md).
+**Status:** Source accepted and archived. Assigned offline tests passed at `4bb19dbec7e83288d20f18f5e9a98ddc4ae79fd3`. Native revocation during off-lock I/O remains NOT RUN. Readiness: [readiness-02](../../../../open/library-and-workbench/committee/readiness-02.md). **Baseline:** implementation `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. **Architecture:** [569841a32c7db72fb5f033e7d5916f56961b9d35](../../../../../designs/open/library-and-workbench/OWNER-ACCEPTANCE.md). **Integration target:** `implementation/library-and-workbench` recorded; isolated `change/lib-e1-08-seal` worktree. [Group register](../../../../open/library-and-workbench/README.md).
 
 **Outcome:** Body-bound sealed exact selected candidates and evidence, no scratch or later edit.
 
