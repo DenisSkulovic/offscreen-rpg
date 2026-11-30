@@ -1,6 +1,6 @@
 # Remaining integration construction | planner work in progress, not an execution contract
 
-Canonical authority: `packages/commerce/usage-custody/CONTRACT.md` and `packages/usage-policy/CONTRACT.md`. Scope remaining IF-E1-12, 14–16. IF-E1-06–11 now have selected [physical](CUSTODY-SCHEMA.md) and [transaction](CUSTODY-CONSTRUCTION.md) contracts and proposed task cards; they still require planner cross-boundary reconciliation and independent review. Do not delegate remaining decisions.
+Canonical authority: `packages/commerce/usage-custody/CONTRACT.md` and `packages/usage-policy/CONTRACT.md`. Scope remaining IF-E1-12, 14–16. Draft packets and owning construction selections now exist in [LEGACY-CONSTRUCTION](LEGACY-CONSTRUCTION.md), [GUARD-CONSTRUCTION](GUARD-CONSTRUCTION.md), and [OPERATOR-QUALIFICATION-CONSTRUCTION](OPERATOR-QUALIFICATION-CONSTRUCTION.md). The explicitly named positive provenance, protected authority and fixture runner/seed gates remain planner-held; earlier contracts must be reconciled with the guard ABI. IF-E1-06–11 now have selected [physical](CUSTODY-SCHEMA.md) and [transaction](CUSTODY-CONSTRUCTION.md) contracts and proposed task cards; they still require planner cross-boundary reconciliation and independent review. Do not delegate remaining decisions.
 
 ## Source facts that must be conserved
 

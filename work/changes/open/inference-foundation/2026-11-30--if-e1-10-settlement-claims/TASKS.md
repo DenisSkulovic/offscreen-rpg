@@ -26,7 +26,7 @@ Requires: T01 source receipt and exact preceding postcondition
 May write: `packages/commerce/usage-custody/src/settlement.ts`
 Must not write: other packets, protected runtime/config, unassigned files.
 Read: [CUSTODY-CONSTRUCTION](../CUSTODY-CONSTRUCTION.md) §5; `packages/commerce/usage-custody/src/accounting.ts`, `generation-claims.ts`, `storage.ts`; `packages/commerce/usage-custody/src/schema/operations.ts`
-Algorithm: Implement locked finishAttempt exact dispatch receipt and provider observation, exclusive claim, known/invalid/unknown distinctions, actual counter and each window projection in one tx. Preserve full representable C, stop on overrun/route anomaly, no delivered result on held/invalid; unknown retains U/P and stops. Exact settled duplicate read, lost ACK exact persisted receipt, no repeat send. Do not mutate closed result, never expose raw error.
+Algorithm: Implement locked finishAttempt exact dispatch receipt and provider observation; independently recompute custody §1 evidence digest and return exact custody §5 outcome union; exclusive claim, known/invalid/unknown distinctions, actual counter and each window projection in one tx. Preserve full representable C, stop on overrun/route anomaly, no delivered result on held/invalid; unknown retains U/P and stops. Exact settled duplicate read, lost ACK exact persisted receipt, no repeat send. Do not mutate closed result, never expose raw error.
 Test: none — T03 pure/source, 16 actual SQL.
 Negative: Invalid content with valid charge debits once; missing usage retains all outstanding, duplicate generation never charges twice.
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.

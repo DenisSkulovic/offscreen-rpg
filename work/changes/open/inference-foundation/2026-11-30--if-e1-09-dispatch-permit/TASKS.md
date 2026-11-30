@@ -12,7 +12,7 @@ Requires: 08 joined (branded reservation and immutable phase/attempt identity)
 May write: `packages/commerce/usage-custody/src/permits.ts`
 Must not write: other packets, protected runtime/config, unassigned files.
 Read: [CUSTODY-CONSTRUCTION](../CUSTODY-CONSTRUCTION.md) §4; `packages/commerce/usage-custody/src/contracts.ts`; `packages/commerce/usage-custody/src/attempts.ts`
-Algorithm: Use the reservation brand provided by 08 attempts.ts; implement the separate dispatch-permit WeakMap; take reservation handle exactly once before transaction, mint only after confirmed successful transaction return, consume checks exact wire/attempt/hash and deletes before return. No mint from JSON, no root exposure of mint method or transport. Use same store instance, no process-global cross-authority registry.
+Algorithm: Use the reservation brand provided by 08 attempts.ts; implement the separate dispatch-permit WeakMap; take reservation handle exactly once before transaction, mint only after confirmed successful transaction return, consume checks exact wire/attempt/hash and deletes before returning synchronous Result<DispatchReceipt> (custody §4). Postcommit no-send consumes the permit for unknown settlement, never reconstructs it. No mint from JSON, no root exposure of mint method or transport. Use same store instance, no process-global cross-authority registry.
 Test: none — T03.
 Negative: Copied object, wrong body, second consume, restarted instance or failed commit cannot authorize.
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
