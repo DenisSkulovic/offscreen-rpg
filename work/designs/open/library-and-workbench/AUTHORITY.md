@@ -172,6 +172,8 @@ Future multiplayer: replace solo predicate with current actor/action/audience au
 
 ## 8. Shared contract offer and proof obligations before freeze
 
+The subsequent [package and integration contract candidate](CONTRACTS.md#5-shared-transaction-seam-without-a-package-cycle) proposes the injected SQL-only D04 eligibility port, whole-view grant epoch fence, acyclic result/seal binding and opening sequence. Counterpart acceptance and exact schema/retention/settlement proof remain open.
+
 D04 author: acknowledge/correct exact effective view (MODEL), trusted transaction-local eligibility/owner lock for every D02 mutation, grant row ownership and fixed order, opening admission before stage access, result/scene reservation, atomic adoption and historical projection. Decide how D04 provides the narrow fence without dependency cycle (composition or caller-owned managed transaction). D05 author: acknowledge/correct exact scope/handle/range, role/purpose/evidence validation, private scratch vs candidate, body-digest -> seal -> final result dependency, replay authorization and provider disclosure. D06 author when selected: stable invocation identity across retries, domain eligibility vs workflow attempt state, uncertain origin/SQL reconciliation, terminal/quarantine and result custody, bounded retry/capacity. D01 dependency: no new codec/API assumption; pin authorized namespace resolver, retention and actual native adoption proof. Record exact accepted counterpart SHAs and contract versions before dependent construction; no assumption of consent. Pure discovery/persistence investigation can continue meanwhile.
 
 | Indispensable discriminator (NOT RUN) | Expected evidence |
