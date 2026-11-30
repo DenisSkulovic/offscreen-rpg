@@ -1,6 +1,6 @@
 # API-E1-09 | assigned proof boundary
 
-**Standing:** NOT RUN; no implementation or live commission.
+**Standing:** Source gate PASS. Fixture-only (fake Docker/Kind): loader and dev image suites 99/103; 4 failures pre-existing and identical on the DER integration tip (45/49 there). Real image build, kind load and compiled main/probe/operator presence in an image NOT RUN (17/18). Dockerfile text is a fingerprint input so existing role fingerprints shift once. Consolidated build/bundle/behavior proof owned by 08/17/18.
 
 Offline injected artifact tests PASS; actual build/distribution only under 18 owner authorization after 16 and DER prerequisites. Existing broad closure intentional. No Docker/Kind in Change.
 

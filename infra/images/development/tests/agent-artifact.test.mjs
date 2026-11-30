@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdtempSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   writeFileSync,
 } from 'node:fs';
@@ -14,6 +15,8 @@ import { execPath } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import {
+  API_FOUNDATION_BUILD_TARGET,
+  API_FOUNDATION_ROLE_FILTER,
   AGENT_BUILD_TARGET,
   AGENT_ROLE_FILTER,
   fingerprintDevImageContext,
@@ -36,7 +39,7 @@ function agentFingerprint() {
 /**
  * state files: tagged (agent tag present), label, events (every docker/loader call)
  */
-function install(root, { existingLabel = null, appearsDuringBuild = false, drift = false } = {}) {
+function install(root, { existingLabel = null, appearsDuringBuild = false, drift = false, marker = 'AGENT_ROLE_FILTER' } = {}) {
   const bin = join(root, 'bin');
   mkdirSync(bin);
   const events = join(root, 'events.log');
@@ -57,7 +60,7 @@ if [[ "\${1:-}" == *kind-image-loader.mjs ]]; then
   echo '{"ref":"'"\$3"'","fingerprint":"'"\$4"'","digest":"'"\$5"'","bundleSha256":"${'9'.repeat(64)}","nodes":{}}'
   exit 0
 fi
-if [[ "\${1:-}" == --input-type=module && "\$*" == *AGENT_ROLE_FILTER* ]]; then
+if [[ "\${1:-}" == --input-type=module && "\$*" == *${marker}* ]]; then
   count=\$(($(cat "${fpCalls}") + 1)); echo "\$count" > "${fpCalls}"
   if [[ "${drift}" == true && "\$count" -ge 3 ]]; then printf '%s' "${'d'.repeat(64)}"; exit 0; fi
 fi
@@ -75,6 +78,7 @@ case "$1 $2" in
     if [[ -f "${tagged}" ]]; then echo "$(sed -n 's/.*reference=\\([^ ]*\\).*/\\1/p' <<<"$*")"; fi
     exit 0 ;;
   "image inspect")
+    if [[ "$*" == *offscreen.fingerprint* && "$*" == *-build-* ]]; then cat "${root}/built.label" 2>/dev/null; echo; exit 0; fi
     if [[ "$*" == *offscreen.fingerprint* ]]; then cat "${label}" 2>/dev/null; echo; exit 0; fi
     echo ${DIGEST}; exit 0 ;;
 esac
@@ -206,4 +210,91 @@ test('default union image path is unchanged: same filter, canonical ref and no t
   const loader = readFileSync(slotLoader, 'utf8');
   assert.match(loader, /\^offscreen-dev-workspace:dev-\[1-9\]\[0-9\]\*-\(web\|api\|authority\|worker\)\$/);
   assert.equal(existsSync(slotLoader), true);
+});
+
+// ---- API foundation artifact route (same fake toolchain, fixed arity) ----
+function apiFingerprint() {
+  const result = fingerprintDevImageContext(repoRoot, {
+    roleFilter: API_FOUNDATION_ROLE_FILTER,
+    target: API_FOUNDATION_BUILD_TARGET,
+  });
+  assert.equal(result.ok, true, result.reason);
+  return result.fingerprint;
+}
+const installApi = (prefix, options = {}) =>
+  install(mkdtempSync(join(tmpdir(), prefix)), { ...options, marker: 'API_FOUNDATION_ROLE_FILTER' });
+const runApi = (setup, args = ['--api-foundation-artifact', 'dev-2']) => run(setup, args);
+
+test('api fingerprint differs from agent and union fingerprints', () => {
+  assert.notEqual(apiFingerprint(), agentFingerprint());
+  assert.notEqual(
+    apiFingerprint(),
+    fingerprintDevImageContext(repoRoot, { roleFilter: UNION_ROLE_FILTER }).fingerprint,
+  );
+});
+
+test('api cache hit builds nothing, tags nothing and invokes the fixed loader command once', () => {
+  const fp = apiFingerprint();
+  const setup = installApi('api-hit-', { existingLabel: fp });
+  const result = runApi(setup);
+  assert.equal(result.status, 0, result.stderr);
+  const events = log(setup);
+  assert.equal(events.some((e) => e.startsWith('docker build') || e.startsWith('docker tag')), false);
+  assert.deepEqual(events.filter((e) => e.startsWith('loader')), [
+    `loader api-foundation-artifact offscreen-dev-workspace:api-foundation-${fp} ${fp} ${DIGEST}`,
+  ]);
+  assert.equal(JSON.parse(result.stdout).ref, `offscreen-dev-workspace:api-foundation-${fp}`);
+});
+
+test('api cache miss builds api-foundation-runtime under a temp tag then publishes the canonical tag', () => {
+  const fp = apiFingerprint();
+  const setup = installApi('api-miss-');
+  const result = runApi(setup);
+  assert.equal(result.status, 0, result.stderr);
+  const events = log(setup);
+  const build = events.filter((e) => e.startsWith('docker build'));
+  assert.equal(build.length, 1);
+  assert.match(build[0], /--target api-foundation-runtime /);
+  assert.match(build[0], /--build-arg API_FOUNDATION_ROLE_FILTER=@offscreen\/api\.\.\./);
+  assert.match(build[0], new RegExp(`--label offscreen.fingerprint=${fp}`));
+  assert.match(build[0], /-t offscreen-dev-workspace:api-foundation-build-\d+-\d+ /);
+  const tags = events.filter((e) => e.startsWith('docker tag'));
+  assert.equal(tags.length, 1);
+  assert.match(tags[0], new RegExp(`offscreen-dev-workspace:api-foundation-${fp}$`));
+  assert.equal(events.filter((e) => e.startsWith('loader')).length, 1);
+  assert.equal(events.some((e) => /dev-2-(web|api|authority|worker)/.test(e)), false);
+});
+
+test('api conflicting label is never overwritten, built or distributed', () => {
+  const setup = installApi('api-foreign-', { existingLabel: 'e'.repeat(64) });
+  const result = runApi(setup);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /different fingerprint label/);
+  const events = log(setup);
+  assert.equal(events.some((e) => /^docker (build|tag|rmi)/.test(e)), false);
+  assert.equal(events.some((e) => e.startsWith('loader') || e.startsWith('kind')), false);
+  assert.equal(result.stdout, '');
+});
+
+test('api route accepts only exact arity and runs nothing otherwise', () => {
+  for (const args of [
+    ['--api-foundation-artifact'],
+    ['--api-foundation-artifact', 'dev-0'],
+    ['--api-foundation-artifact', 'web'],
+    ['--api-foundation-artifact', 'dev-2', 'extra'],
+    ['--api-foundation-artifact', 'dev-2', 'offscreen-dev-workspace:api-foundation-x'],
+  ]) {
+    const setup = installApi('api-args-');
+    const result = runApi(setup, args);
+    assert.notEqual(result.status, 0, args.join(' '));
+    assert.deepEqual(log(setup), [], args.join(' '));
+  }
+});
+
+test('api route leaves agent and union locks untouched', () => {
+  const fp = apiFingerprint();
+  const setup = installApi('api-locks-', { existingLabel: fp });
+  assert.equal(runApi(setup).status, 0);
+  const locks = readdirSync(join(setup.root, 'offscreen-dev-image-locks')).sort();
+  assert.deepEqual(locks, ['.recompute.lock', `api-foundation-${fp}.lock`]);
 });

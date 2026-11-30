@@ -49,6 +49,19 @@ COPY --from=agent-build --chown=node:node /app/ ./
 USER node
 CMD ["node", "/app/apps/agent-worker/dist/main.js"]
 
+# Optional API foundation artifact (explicit target only; never built by the default target).
+# API_FOUNDATION_ROLE_FILTER is part of the artifact fingerprint (image-plan.mjs API_FOUNDATION_ROLE_FILTER).
+FROM installed AS api-foundation-build
+ARG API_FOUNDATION_ROLE_FILTER="@offscreen/api..."
+RUN pnpm exec turbo run build --filter="${API_FOUNDATION_ROLE_FILTER}"
+
+FROM base AS api-foundation-runtime
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=api-foundation-build --chown=node:node /app/ ./
+USER node
+CMD ["node", "--max-http-header-size=16384", "/app/apps/api/dist/src/foundation/main.js"]
+
 FROM base AS runner
 WORKDIR /app
 ENV NODE_ENV=development
