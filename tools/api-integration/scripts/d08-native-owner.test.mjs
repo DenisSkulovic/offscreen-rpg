@@ -1,0 +1,2027 @@
+/**
+ * Offline source tests for the D08 native owner (12 T01). Injected fakes only:
+ * no kubectl, Kubernetes, Docker, Tilt, database, browser or network.
+ */
+import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
+import { execFileSync } from 'node:child_process';
+import {
+  chmodSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import process from 'node:process';
+import test from 'node:test';
+
+import {
+  NATIVE_BOOTSTRAP,
+  execNativeFixture,
+  initialRunReceipt,
+  observeNativeScope,
+  readCapacity,
+  readNativePlan,
+  sameNativeTarget,
+  selectNativeApiTarget,
+  serializeReceipt,
+  writeRunReceipt,
+} from './d08-native-owner.mjs';
+
+const clone = (v) => JSON.parse(JSON.stringify(v));
+const RUN = '11111111-1111-4111-8111-111111111111';
+const NS_UID = '22222222-2222-4222-8222-222222222222';
+const SHA = 'a'.repeat(40);
+const SLOT = 'dev-7';
+const NS = 'offscreen-dev-7';
+const CHECKOUT = '/work/checkout';
+const LAUNCH = '33333333-3333-4333-8333-333333333333';
+const DIGEST = `sha256:${'b'.repeat(64)}`;
+const uid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+const PLAN = Object.freeze({
+  version: 1,
+  runId: RUN,
+  sourceSha: SHA,
+  slotId: SLOT,
+  namespaceUid: NS_UID,
+  checkoutPath: CHECKOUT,
+  approvalRef: 'approval-1',
+});
+
+/* ------------------------------------------------------------- plan file */
+
+function planDir() {
+  return mkdtempSync(join(tmpdir(), 'd08-owner-plan-'));
+}
+function writePlan(dir, value, mode = 0o600, name = 'plan.json') {
+  const p = join(dir, name);
+  writeFileSync(p, typeof value === 'string' ? value : JSON.stringify(value), {
+    mode,
+  });
+  chmodSync(p, mode);
+  return p;
+}
+
+test('readNativePlan accepts the closed private plan and refuses scope smuggling', () => {
+  const dir = planDir();
+  try {
+    const ok = readNativePlan(writePlan(dir, PLAN));
+    assert.equal(ok.ok, true);
+    assert.deepEqual({ ...ok.plan }, { ...PLAN });
+    for (const [label, bad, reason] of [
+      ['unknown field', { ...PLAN, podName: 'x' }, 'plan-keys'],
+      ['caller sql', { ...PLAN, sql: 'select 1' }, 'plan-keys'],
+      ['bad sha', { ...PLAN, sourceSha: 'A'.repeat(40) }, 'plan-invalid'],
+      ['bad slot', { ...PLAN, slotId: 'dev-0' }, 'plan-invalid'],
+      ['relative checkout', { ...PLAN, checkoutPath: 'x' }, 'plan-invalid'],
+      ['empty approval', { ...PLAN, approvalRef: '' }, 'plan-invalid'],
+      ['version', { ...PLAN, version: 2 }, 'plan-invalid'],
+    ]) {
+      const r = readNativePlan(writePlan(dir, bad));
+      assert.deepEqual([label, r.ok, r.reason], [label, false, reason]);
+    }
+    const dup = JSON.stringify(PLAN).replace(
+      '"version":1',
+      '"version":1,"runId":"' + RUN + '"',
+    );
+    assert.equal(readNativePlan(writePlan(dir, dup)).ok, false);
+    assert.equal(
+      readNativePlan(writePlan(dir, PLAN, 0o644, 'open.json')).reason,
+      'plan-not-private',
+    );
+    assert.equal(
+      readNativePlan(writePlan(dir, 'x'.repeat(5000), 0o600, 'big.json'))
+        .reason,
+      'plan-too-large',
+    );
+    symlinkSync(join(dir, 'plan.json'), join(dir, 'link.json'));
+    assert.equal(
+      readNativePlan(join(dir, 'link.json')).reason,
+      'plan-not-regular',
+    );
+    assert.equal(
+      readNativePlan(join(dir, 'missing.json')).reason,
+      'plan-missing',
+    );
+    assert.equal(readNativePlan('relative.json').reason, 'plan-path');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+/* ------------------------------------------------------ inventory fixture */
+
+function labelsFor(app) {
+  return {
+    app,
+    'offscreen.dev/slot': SLOT,
+    'offscreen.dev/owner': 'offscreen-dev',
+    'offscreen.rpg/profile': 'dev-slot',
+  };
+}
+function roleObjects(app, container, n, mode) {
+  const selected = mode === 'selected-enabled' && app === 'game-api';
+  const envList = selected
+    ? [{ name: 'OFFSCREEN_DEV_D08_LAUNCH_ID', value: LAUNCH }]
+    : [];
+  const ann = selected ? { 'offscreen.dev/d08-launch': LAUNCH } : undefined;
+  const image = `offscreen/${container}:dev`;
+  const tpl = () => ({
+    metadata: ann ? { annotations: { ...ann } } : {},
+    spec: { containers: [{ name: container, image, env: [...envList] }] },
+  });
+  const dep = {
+    kind: 'Deployment',
+    metadata: {
+      name: app,
+      namespace: NS,
+      uid: uid(n),
+      generation: 3,
+      labels: labelsFor(app),
+      annotations: { 'deployment.kubernetes.io/revision': '2' },
+    },
+    spec: {
+      replicas: 1,
+      selector: {
+        matchLabels: { app, 'offscreen.dev/slot': SLOT },
+      },
+      template: tpl(),
+    },
+    status: {
+      observedGeneration: 3,
+      replicas: 1,
+      updatedReplicas: 1,
+      readyReplicas: 1,
+      availableReplicas: 1,
+    },
+  };
+  const rs = {
+    kind: 'ReplicaSet',
+    metadata: {
+      name: `${app}-rs2`,
+      namespace: NS,
+      uid: uid(n + 1),
+      generation: 1,
+      labels: labelsFor(app),
+      annotations: { 'deployment.kubernetes.io/revision': '2' },
+      ownerReferences: [
+        { kind: 'Deployment', name: app, uid: uid(n), controller: true },
+      ],
+    },
+    spec: { replicas: 1, template: tpl() },
+    status: {
+      observedGeneration: 1,
+      replicas: 1,
+      readyReplicas: 1,
+      availableReplicas: 1,
+    },
+  };
+  const old = {
+    kind: 'ReplicaSet',
+    metadata: {
+      name: `${app}-rs1`,
+      namespace: NS,
+      uid: uid(n + 5),
+      generation: 1,
+      labels: labelsFor(app),
+      annotations: { 'deployment.kubernetes.io/revision': '1' },
+      ownerReferences: [
+        { kind: 'Deployment', name: app, uid: uid(n), controller: true },
+      ],
+    },
+    spec: { replicas: 0, template: tpl() },
+    status: { observedGeneration: 1, replicas: 0 },
+  };
+  const pod = {
+    kind: 'Pod',
+    metadata: {
+      name: `${app}-pod`,
+      namespace: NS,
+      uid: uid(n + 2),
+      labels: labelsFor(app),
+      annotations: ann ? { ...ann } : {},
+      ownerReferences: [
+        {
+          kind: 'ReplicaSet',
+          name: `${app}-rs2`,
+          uid: uid(n + 1),
+          controller: true,
+        },
+      ],
+    },
+    spec: { containers: [{ name: container, image, env: [...envList] }] },
+    status: {
+      phase: 'Running',
+      conditions: [{ type: 'Ready', status: 'True' }],
+      containerStatuses: [
+        {
+          name: container,
+          ready: true,
+          state: { running: {} },
+          imageID: `docker.io/library/${container}@${DIGEST}`,
+          containerID: `containerd://${container}-1`,
+          restartCount: 0,
+        },
+      ],
+    },
+  };
+  const svc = {
+    kind: 'Service',
+    metadata: {
+      name: app,
+      namespace: NS,
+      uid: uid(n + 3),
+      labels: labelsFor(app),
+    },
+    spec: { selector: { app, 'offscreen.dev/slot': SLOT } },
+  };
+  const slice = {
+    kind: 'EndpointSlice',
+    metadata: {
+      name: `${app}-s`,
+      namespace: NS,
+      uid: uid(n + 4),
+      labels: { 'kubernetes.io/service-name': app },
+      ownerReferences: [{ kind: 'Service', name: app, uid: uid(n + 3) }],
+    },
+    endpoints: [
+      {
+        conditions: { ready: true, serving: true, terminating: false },
+        targetRef: {
+          kind: 'Pod',
+          namespace: NS,
+          name: `${app}-pod`,
+          uid: uid(n + 2),
+        },
+      },
+    ],
+  };
+  return [dep, rs, old, pod, svc, slice];
+}
+function inventory(mode, mutate) {
+  const items = [
+    ...roleObjects('game-api', 'api', 100, mode),
+    ...roleObjects('game-web', 'web', 200, mode),
+  ];
+  const inv = {
+    kind: 'present',
+    namespace: { metadata: { uid: NS_UID, name: NS } },
+    items,
+  };
+  if (mutate)
+    mutate(inv, (kind, name) =>
+      inv.items.find((i) => i.kind === kind && i.metadata.name === name),
+    );
+  return inv;
+}
+
+function selectionFixture(mode, mutateSecond) {
+  const selected = mode === 'selected-enabled';
+  const reads = [];
+  const io = {
+    readInventory() {
+      const inv = inventory(mode);
+      reads.push(inv);
+      if (reads.length >= 2 && mutateSecond) mutateSecond(inv);
+      return inv;
+    },
+    classify: (owner, inv, expected) => ({
+      ok: true,
+      state: selected ? 'enabled' : 'disabled',
+      quiescent: !selected,
+      namespaceUid: NS_UID,
+      roles: {
+        api: { uid: uid(100), generation: 3 },
+        web: { uid: uid(200), generation: 3 },
+      },
+      expected,
+    }),
+    observeReady: () => ({
+      ok: true,
+      roles: {
+        api: { uid: uid(100), generation: 3 },
+        web: { uid: uid(200), generation: 3 },
+      },
+    }),
+    observeProcesses: () => ({
+      tilt: { state: 'owned', pid: 41, processStartTicks: '1001' },
+      forward: { state: 'owned', pid: 42, processStartTicks: '1002' },
+    }),
+    run: () => ({ status: 0, stdout: '{}' }),
+    parseRuntime: () => ({ ok: true }),
+    runtimeReadiness: () => ({ ready: true, currentGeneration: 'gen-1' }),
+    resolveImageIds: () => [DIGEST],
+  };
+  const scope = {
+    owner: { slotId: SLOT, namespace: NS, ports: { game: 3100, tilt: 3101 } },
+    session: selected
+      ? {
+          d08Fixture: {
+            launchId: LAUNCH,
+            namespaceUid: NS_UID,
+            phase: 'active',
+            roles: {
+              api: { uid: uid(100), generation: 3 },
+              web: { uid: uid(200), generation: 3 },
+            },
+          },
+        }
+      : {},
+    mode,
+    namespaceUid: NS_UID,
+    plan: PLAN,
+  };
+  return { io, scope, reads };
+}
+
+for (const mode of ['ordinary-disabled', 'selected-enabled']) {
+  test(`selectNativeApiTarget returns the exact frozen target (${mode})`, () => {
+    const { io, scope } = selectionFixture(mode);
+    const r = selectNativeApiTarget(scope, io);
+    assert.equal(r.ok, true, r.reason);
+    assert.equal(Object.isFrozen(r.target), true);
+    assert.equal(r.target.podName, 'game-api-pod');
+    assert.equal(r.target.podUid, uid(102));
+    assert.equal(r.target.containerName, 'api');
+    assert.equal(r.target.runtimeGeneration, 'gen-1');
+    assert.equal(r.target.mode, mode);
+    assert.equal(
+      r.target.launchId,
+      mode === 'selected-enabled' ? LAUNCH : null,
+    );
+    assert.equal(r.target.tiltPid, 41);
+    assert.equal(r.target.forwardStartTicks, '1002');
+    assert.equal(r.target.rsGeneration, 1);
+  });
+}
+
+test('selectNativeApiTarget refuses stale, foreign, replaced and drifting targets', () => {
+  const cases = [
+    [
+      'stale generation',
+      'ordinary-disabled',
+      (inv, f) => {
+        f('Deployment', 'game-api').status.observedGeneration = 2;
+      },
+      'role-generation-stale',
+    ],
+    [
+      'foreign replicaset owner',
+      'ordinary-disabled',
+      (inv, f) => {
+        f('ReplicaSet', 'game-api-rs2').metadata.ownerReferences[0].uid =
+          uid(999);
+      },
+      'replicaset-foreign',
+    ],
+    [
+      'old replicaset still serving',
+      'ordinary-disabled',
+      (inv, f) => {
+        f('ReplicaSet', 'game-api-rs1').spec.replicas = 1;
+      },
+      'replicaset-old-nonzero',
+    ],
+    [
+      'second residual pod',
+      'ordinary-disabled',
+      (inv, f) => {
+        const p = clone(f('Pod', 'game-api-pod'));
+        p.metadata.name = 'game-api-old';
+        p.metadata.uid = uid(777);
+        inv.items.push(p);
+      },
+      'pod-count',
+    ],
+    [
+      'pod not ready',
+      'ordinary-disabled',
+      (inv, f) => {
+        f('Pod', 'game-api-pod').status.conditions = [
+          { type: 'Ready', status: 'False' },
+        ];
+      },
+      'pod-not-ready',
+    ],
+    [
+      'foreign service selector',
+      'ordinary-disabled',
+      (inv, f) => {
+        f('Service', 'game-api').spec.selector.extra = 'x';
+      },
+      'service-foreign',
+    ],
+    [
+      'endpoint to other pod uid',
+      'ordinary-disabled',
+      (inv, f) => {
+        f('EndpointSlice', 'game-api-s').endpoints[0].targetRef.uid = uid(888);
+      },
+      'endpoint-mismatch',
+    ],
+    [
+      'two endpoints',
+      'ordinary-disabled',
+      (inv, f) => {
+        const s = f('EndpointSlice', 'game-api-s');
+        s.endpoints.push(clone(s.endpoints[0]));
+      },
+      'endpoint-count',
+    ],
+    [
+      'foreign endpointslice',
+      'ordinary-disabled',
+      (inv, f) => {
+        f('EndpointSlice', 'game-api-s').metadata.ownerReferences[0].uid =
+          uid(5);
+      },
+      'endpoint-foreign',
+    ],
+    [
+      'second container',
+      'ordinary-disabled',
+      (inv, f) => {
+        f('Deployment', 'game-api').spec.template.spec.containers.push({
+          name: 'side',
+          image: 'x',
+        });
+      },
+      'container-not-canonical',
+    ],
+    [
+      'ordinary pod carries D08 annotation',
+      'ordinary-disabled',
+      (inv, f) => {
+        f('Pod', 'game-api-pod').metadata.annotations[
+          'offscreen.dev/d08-launch'
+        ] = LAUNCH;
+      },
+      'mode-template-mismatch',
+    ],
+    [
+      'ordinary template carries D08 env',
+      'ordinary-disabled',
+      (inv, f) => {
+        f(
+          'ReplicaSet',
+          'game-api-rs2',
+        ).spec.template.spec.containers[0].env.push({
+          name: 'OFFSCREEN_D08_API_FIXTURE',
+          value: '1',
+        });
+      },
+      'mode-template-mismatch',
+    ],
+    [
+      'selected pod other launch',
+      'selected-enabled',
+      (inv, f) => {
+        f('Pod', 'game-api-pod').metadata.annotations[
+          'offscreen.dev/d08-launch'
+        ] = uid(9);
+      },
+      'mode-template-mismatch',
+    ],
+    [
+      'web graph missing for ordinary',
+      'ordinary-disabled',
+      (inv) => {
+        inv.items = inv.items.filter((i) => i.metadata.name !== 'game-web-pod');
+      },
+      'pod-count',
+    ],
+    [
+      'namespace uid replaced',
+      'ordinary-disabled',
+      (inv) => {
+        inv.namespace.metadata.uid = uid(31);
+      },
+      'namespace-uid-mismatch',
+    ],
+  ];
+  for (const [label, mode, mutate, reason] of cases) {
+    const { io, scope } = selectionFixture(mode);
+    const base = io.readInventory;
+    io.readInventory = () => {
+      const inv = base();
+      mutate(inv, (kind, name) =>
+        inv.items.find((i) => i.kind === kind && i.metadata.name === name),
+      );
+      return inv;
+    };
+    const r = selectNativeApiTarget(scope, io);
+    assert.deepEqual([label, r.ok, r.reason], [label, false, reason]);
+  }
+});
+
+test('selectNativeApiTarget refuses image, runtime, classifier, selected-observer and process doubt', () => {
+  const run = (label, mode, tweak, reason) => {
+    const { io, scope } = selectionFixture(mode);
+    tweak(io, scope);
+    const r = selectNativeApiTarget(scope, io);
+    assert.deepEqual([label, r.ok, r.reason], [label, false, reason]);
+  };
+  run(
+    'tag-only image',
+    'ordinary-disabled',
+    (io) => (io.resolveImageIds = () => []),
+    'image-digest-mismatch',
+  );
+  run(
+    'other image digest',
+    'ordinary-disabled',
+    (io) => (io.resolveImageIds = () => [`sha256:${'c'.repeat(64)}`]),
+    'image-digest-mismatch',
+  );
+  run(
+    'legacy runtime',
+    'ordinary-disabled',
+    (io) =>
+      (io.runtimeReadiness = () => ({ ready: false, currentGeneration: null })),
+    'runtime-not-ready',
+  );
+  run(
+    'null generation',
+    'ordinary-disabled',
+    (io) =>
+      (io.runtimeReadiness = () => ({ ready: true, currentGeneration: null })),
+    'runtime-not-ready',
+  );
+  run(
+    'classifier refuses',
+    'ordinary-disabled',
+    (io) => (io.classify = () => ({ ok: false, reason: 'pod-residual' })),
+    'pod-residual',
+  );
+  run(
+    'classifier wrong state',
+    'ordinary-disabled',
+    (io) => {
+      const c = io.classify;
+      io.classify = (...a) => ({ ...c(...a), state: 'enabled' });
+    },
+    'classify-refused',
+  );
+  run(
+    'selected observer refuses',
+    'selected-enabled',
+    (io) => (io.observeReady = () => ({ ok: false, reason: 'fence-drift' })),
+    'selected-ready-refused',
+  );
+  run(
+    'selected observer other generation',
+    'selected-enabled',
+    (io) =>
+      (io.observeReady = () => ({
+        ok: true,
+        roles: {
+          api: { uid: uid(100), generation: 2 },
+          web: { uid: uid(200), generation: 3 },
+        },
+      })),
+    'selected-ready-refused',
+  );
+  run(
+    'selected recorded role uid mismatch',
+    'selected-enabled',
+    (io, scope) => {
+      scope.session.d08Fixture.roles.api.uid = uid(1);
+    },
+    'role-record-mismatch',
+  );
+  run(
+    'tilt not owned',
+    'ordinary-disabled',
+    (io) =>
+      (io.observeProcesses = () => ({
+        tilt: { state: 'reused' },
+        forward: { state: 'owned' },
+      })),
+    'process-not-owned',
+  );
+  run(
+    'selected launch id absent',
+    'selected-enabled',
+    (io, scope) => {
+      delete scope.session.d08Fixture.launchId;
+    },
+    'launch-missing',
+  );
+});
+
+test('selectNativeApiTarget refuses replaced Pod, restart, runtime and process drift across the fence', () => {
+  const drift = (label, mutateSecond, reason, ioTweak) => {
+    const { io, scope } = selectionFixture('ordinary-disabled', mutateSecond);
+    ioTweak?.(io);
+    const r = selectNativeApiTarget(scope, io);
+    assert.deepEqual([label, r.ok, r.reason], [label, false, reason]);
+  };
+  drift(
+    'same-name pod replaced',
+    (inv) => {
+      const p = inv.items.find(
+        (i) => i.kind === 'Pod' && i.metadata.name === 'game-api-pod',
+      );
+      p.metadata.uid = uid(4242);
+      inv.items.find(
+        (i) => i.kind === 'EndpointSlice' && i.metadata.name === 'game-api-s',
+      ).endpoints[0].targetRef.uid = uid(4242);
+    },
+    'target-drift',
+  );
+  drift(
+    'container restart',
+    (inv) => {
+      inv.items.find(
+        (i) => i.kind === 'Pod' && i.metadata.name === 'game-api-pod',
+      ).status.containerStatuses[0].restartCount = 1;
+    },
+    'target-drift',
+  );
+  drift(
+    'deployment generation moved',
+    (inv) => {
+      const d = inv.items.find(
+        (i) => i.kind === 'Deployment' && i.metadata.name === 'game-api',
+      );
+      d.metadata.generation = 4;
+      d.status.observedGeneration = 4;
+    },
+    'target-drift',
+  );
+  let calls = 0;
+  drift('process replaced', null, 'process-drift', (io) => {
+    io.observeProcesses = () => {
+      calls += 1;
+      return {
+        tilt: {
+          state: 'owned',
+          pid: calls > 1 ? 99 : 41,
+          processStartTicks: '1001',
+        },
+        forward: { state: 'owned', pid: 42, processStartTicks: '1002' },
+      };
+    };
+  });
+});
+
+/* ------------------------------------------------------- scope observation */
+
+function scopeFixture(mode, tweak) {
+  const sel = selectionFixture(mode);
+  const owner = {
+    slotId: SLOT,
+    worktreePath: CHECKOUT,
+    namespace: NS,
+    ports: { game: 3100, tilt: 3101 },
+  };
+  const io = {
+    ...sel.io,
+    registryRoot: '/reg',
+    sessionRoot: '/reg/sessions',
+    git: () => ({ sha: SHA, clean: true, checkout: CHECKOUT }),
+    readRegistry: () => ({}),
+    lookupEnvironment: () => owner,
+    deriveTenant: () => ({ database: 'dev_7', runtimeRole: 'dev_7_run' }),
+    readSession: () => ({
+      state: 'present',
+      pending: false,
+      session:
+        mode === 'selected-enabled'
+          ? { ...sel.scope.session }
+          : { d08Fixture: { phase: 'disabled' } },
+    }),
+    observeOwnership: () => ({ state: 'active' }),
+  };
+  tweak?.(io);
+  return io;
+}
+test('observeNativeScope returns both modes from actual scope and refuses doubt', () => {
+  for (const mode of ['ordinary-disabled', 'selected-enabled']) {
+    const r = observeNativeScope(PLAN, scopeFixture(mode));
+    assert.equal(r.ok, true, r.reason);
+    assert.equal(r.mode, mode);
+    assert.equal(r.apiTarget.mode, mode);
+  }
+  const bad = (label, tweak, reason) => {
+    const r = observeNativeScope(
+      PLAN,
+      scopeFixture('ordinary-disabled', tweak),
+    );
+    assert.deepEqual([label, r.ok, r.reason], [label, false, reason]);
+  };
+  bad(
+    'dirty checkout',
+    (io) => (io.git = () => ({ sha: SHA, clean: false, checkout: CHECKOUT })),
+    'checkout-mismatch',
+  );
+  bad(
+    'other sha',
+    (io) =>
+      (io.git = () => ({
+        sha: 'b'.repeat(40),
+        clean: true,
+        checkout: CHECKOUT,
+      })),
+    'checkout-mismatch',
+  );
+  bad(
+    'other checkout owner',
+    (io) =>
+      (io.lookupEnvironment = () => ({
+        slotId: SLOT,
+        worktreePath: '/other',
+        namespace: NS,
+        ports: { game: 1, tilt: 2 },
+      })),
+    'owner-mismatch',
+  );
+  bad(
+    'optional role selected',
+    (io) => {
+      const o = io.lookupEnvironment();
+      io.lookupEnvironment = () => ({ ...o, agentWorker: { selected: true } });
+    },
+    'optional-role-selected',
+  );
+  bad(
+    'pending session',
+    (io) =>
+      (io.readSession = () => ({
+        state: 'present',
+        pending: true,
+        session: {},
+      })),
+    'session-unavailable',
+  );
+  bad(
+    'parked session',
+    (io) =>
+      (io.readSession = () => ({
+        state: 'present',
+        pending: false,
+        session: { parked: true },
+      })),
+    'session-not-current',
+  );
+  bad(
+    'not active ownership',
+    (io) => (io.observeOwnership = () => ({ state: 'conflict' })),
+    'ownership-not-active',
+  );
+  bad(
+    'pending fixture phase',
+    (io) =>
+      (io.readSession = () => ({
+        state: 'present',
+        pending: false,
+        session: { d08Fixture: { phase: 'pending' } },
+      })),
+    'fixture-phase',
+  );
+  const wrongUid = scopeFixture('selected-enabled');
+  const orig = wrongUid.readSession;
+  wrongUid.readSession = () => {
+    const r = orig();
+    return {
+      ...r,
+      session: {
+        d08Fixture: { ...r.session.d08Fixture, namespaceUid: uid(3) },
+      },
+    };
+  };
+  assert.equal(
+    observeNativeScope(PLAN, wrongUid).reason,
+    'namespace-uid-mismatch',
+  );
+});
+
+/* ----------------------------------------------------- receipt custody */
+
+function memFs() {
+  const files = new Map();
+  return {
+    files,
+    mkdirPrivate() {},
+    createExclusive(p, t) {
+      if (files.has(p)) throw new Error('exists');
+      files.set(p, t);
+    },
+    readText(p) {
+      if (!files.has(p)) throw new Error('missing');
+      return files.get(p);
+    },
+    replaceAtomic(p, t) {
+      files.set(p, t);
+    },
+  };
+}
+const RP = '/sessions/dev-7/d08-proof-x.json';
+const lockHeld = { isHeld: () => true };
+
+function advance(fs, prior, patch, opts = {}) {
+  const next = { ...clone(prior), ...patch };
+  const w = writeRunReceipt(RP, prior, next, {
+    fs,
+    slotLock: lockHeld,
+    ...opts,
+  });
+  return w;
+}
+const USERS = {
+  A: {
+    id: 'user-a',
+    email: `d08-${RUN}-a@example.invalid`,
+    name: `D08 ${RUN} A`,
+  },
+  B: {
+    id: 'user-b',
+    email: `d08-${RUN}-b@example.invalid`,
+    name: `D08 ${RUN} B`,
+  },
+};
+const SESSIONS = {
+  A1: { id: 's-a1', userId: 'user-a', state: 'valid', expiredAt: null },
+  A2: { id: 's-a2', userId: 'user-a', state: 'valid', expiredAt: null },
+  B1: { id: 's-b1', userId: 'user-b', state: 'valid', expiredAt: null },
+};
+function seededReceipt(fs) {
+  let r = initialRunReceipt(PLAN);
+  assert.equal(writeRunReceipt(RP, null, r, { fs }).ok, true);
+  r = advance(fs, r, { phase: 'absent-proved' }).receipt;
+  r = advance(fs, r, {
+    phase: 'seed-uncertain',
+    seedSha256: 'd'.repeat(64),
+    pendingOperation: { operationId: uid(70), op: 'seed', sessionKey: null },
+  }).receipt;
+  r = advance(fs, r, {
+    phase: 'seeded',
+    pendingOperation: null,
+    users: USERS,
+    sessions: SESSIONS,
+  }).receipt;
+  return r;
+}
+
+test('run receipt: exclusive create, exact prior CAS, closed transitions, no credential material', () => {
+  const fs = memFs();
+  const planned = initialRunReceipt(PLAN);
+  assert.equal(writeRunReceipt(RP, null, planned, { fs }).ok, true);
+  // no overwrite of an existing receipt
+  assert.equal(writeRunReceipt(RP, null, planned, { fs }).ok, false);
+  const seeded = seededReceipt(memFs());
+  assert.equal(seeded.phase, 'seeded');
+
+  const fs2 = memFs();
+  let r = initialRunReceipt(PLAN);
+  writeRunReceipt(RP, null, r, { fs: fs2 });
+  // out of order: planned cannot jump to seeded or open an intent
+  assert.equal(
+    advance(fs2, r, { phase: 'seeded', users: USERS, sessions: SESSIONS })
+      .reason,
+    'transition-refused',
+  );
+  assert.equal(
+    advance(fs2, r, {
+      phase: 'seed-uncertain',
+      seedSha256: 'd'.repeat(64),
+      pendingOperation: { operationId: uid(1), op: 'seed', sessionKey: null },
+    }).reason,
+    'transition-refused',
+  );
+  r = advance(fs2, r, { phase: 'absent-proved' }).receipt;
+  // stale prior (CAS mismatch)
+  const stale = { ...r, proofCodes: ['x-code'] };
+  assert.equal(
+    writeRunReceipt(
+      RP,
+      stale,
+      { ...stale, phase: 'seed-uncertain' },
+      { fs: fs2 },
+    ).ok,
+    false,
+  );
+  // seed intent requires a seed digest; pending op must match phase
+  assert.equal(
+    advance(fs2, r, {
+      phase: 'seed-uncertain',
+      pendingOperation: { operationId: uid(1), op: 'seed', sessionKey: null },
+    }).reason,
+    'transition-refused',
+  );
+  assert.equal(
+    advance(fs2, r, {
+      phase: 'seed-uncertain',
+      seedSha256: 'd'.repeat(64),
+      pendingOperation: { operationId: uid(1), op: 'revoke', sessionKey: 'B1' },
+    }).reason,
+    'receipt-pending',
+  );
+  // identity cannot be replaced after seed; sessions cannot regress
+  const fs3 = memFs();
+  const s = seededReceipt(fs3);
+  assert.equal(
+    advance(fs3, s, { users: { ...USERS, A: { ...USERS.A, id: 'user-z' } } })
+      .ok,
+    false,
+  );
+  assert.equal(
+    advance(fs3, s, {
+      sessions: { ...SESSIONS, A2: { ...SESSIONS.A2, id: 's-new' } },
+    }).ok,
+    false,
+  );
+  // expiry only on A1, revoke only on B1; no expired B1 / revoked A1 in a receipt
+  assert.equal(
+    advance(fs3, s, {
+      sessions: {
+        ...SESSIONS,
+        B1: { ...SESSIONS.B1, state: 'expired', expiredAt: 't' },
+      },
+    }).ok,
+    false,
+  );
+  assert.equal(
+    advance(fs3, s, {
+      sessions: { ...SESSIONS, A1: { ...SESSIONS.A1, state: 'revoked' } },
+    }).ok,
+    false,
+  );
+  // duplicate intent while one is pending
+  const intent = advance(fs3, s, {
+    phase: 'session-uncertain',
+    pendingOperation: { operationId: uid(2), op: 'expire', sessionKey: 'A1' },
+  });
+  assert.equal(intent.ok, true);
+  assert.equal(
+    advance(fs3, intent.receipt, {
+      phase: 'fault-uncertain',
+      pendingOperation: { operationId: uid(3), op: 'fault', sessionKey: null },
+    }).ok,
+    false,
+  );
+  // uncertain cannot be silently reverted without a no-proceed proof for seed
+  const fs4 = memFs();
+  let q = initialRunReceipt(PLAN);
+  writeRunReceipt(RP, null, q, { fs: fs4 });
+  q = advance(fs4, q, { phase: 'absent-proved' }).receipt;
+  q = advance(fs4, q, {
+    phase: 'seed-uncertain',
+    seedSha256: 'd'.repeat(64),
+    pendingOperation: { operationId: uid(1), op: 'seed', sessionKey: null },
+  }).receipt;
+  assert.equal(
+    advance(fs4, q, { phase: 'absent-proved', pendingOperation: null }).ok,
+    false,
+  );
+  assert.equal(
+    advance(
+      fs4,
+      q,
+      { phase: 'absent-proved', pendingOperation: null },
+      { noProceed: true },
+    ).ok,
+    true,
+  );
+  // unheld lock
+  assert.equal(
+    writeRunReceipt(
+      RP,
+      planned,
+      { ...planned, phase: 'absent-proved' },
+      { fs: memFs(), slotLock: { isHeld: () => false } },
+    ).reason,
+    'lock-not-held',
+  );
+  // closed schema: stray credential-bearing fields are refused
+  assert.equal(
+    writeRunReceipt(RP, null, { ...planned, cookie: 'x' }, { fs: memFs() })
+      .reason,
+    'receipt-keys',
+  );
+  assert.equal(serializeReceipt.length, 1);
+  assert.doesNotMatch(
+    serializeReceipt(seeded),
+    /cookie|token|better-auth|postgres:/i,
+  );
+});
+
+/* ------------------------------------------------------------- capacity */
+
+function capacityRow(over = {}) {
+  const f = {
+    version: '160004',
+    maxConn: '100',
+    suReserved: '3',
+    reserved: '0',
+    recovery: 'false',
+    roleLimit: '8',
+    canLogin: 'true',
+    isSuper: 'false',
+    dbLimit: '-1',
+    allowConn: 'true',
+    global: '20',
+    roleCount: '2',
+    dbCount: '2',
+    helper: '0',
+    ...over,
+  };
+  return Object.values(f).join('|') + '\n';
+}
+function capacityIo(row, calls = []) {
+  return {
+    deriveTenant: () => ({ database: 'dev_7', runtimeRole: 'dev_7_run' }),
+    assertReadOnly: (qs) => {
+      assert.ok(
+        qs.every(
+          (q) =>
+            /^SELECT /.test(q) &&
+            !/\b(INSERT|UPDATE|DELETE|DROP|ALTER)\b/i.test(q),
+        ),
+      );
+    },
+    run: (file, args) => {
+      calls.push([file, args]);
+      assert.equal(file, 'kubectl');
+      const joined = args.join(' ');
+      if (joined.includes('get pod')) {
+        return {
+          status: 0,
+          stdout: JSON.stringify({
+            metadata: {
+              name: 'dev-pg-1',
+              ownerReferences: [
+                { controller: true, kind: 'Cluster', uid: uid(50) },
+              ],
+            },
+          }),
+        };
+      }
+      if (joined.includes('get clusters')) {
+        return {
+          status: 0,
+          stdout: JSON.stringify({
+            metadata: { name: 'dev-pg', uid: uid(50) },
+          }),
+        };
+      }
+      return { status: 0, stdout: typeof row === 'function' ? row(args) : row };
+    },
+  };
+}
+const CAP_SCOPE = { owner: { slotId: SLOT } };
+const OPENED = { backendPid: 4242, backendStartUs: '1700000000123456' };
+
+test('readCapacity pre-connect and after-open admission', () => {
+  const calls = [];
+  const pre = readCapacity(CAP_SCOPE, null, capacityIo(capacityRow(), calls));
+  assert.equal(pre.ok, true, pre.reason);
+  // observer is inside the counted global; headroom = 100-3-0-20 = 77; role 8-2 = 6
+  assert.deepEqual(pre.headroom, { global: 77, role: 6, db: Infinity });
+  const psql = calls.at(-1)[1];
+  assert.ok(psql.includes('dev-pg-1') && psql.includes('postgres'));
+  assert.match(psql.at(-1), /rolname='dev_7_run'/);
+  assert.doesNotMatch(psql.at(-1), /4242/);
+  const after = readCapacity(
+    CAP_SCOPE,
+    OPENED,
+    capacityIo(capacityRow({ helper: '1' }, calls), calls),
+  );
+  assert.equal(after.ok, true);
+  assert.match(calls.at(-1)[1].at(-1), /pid=4242 AND .*=1700000000123456/);
+  const bad = (label, row, opened, reason) => {
+    const r = readCapacity(CAP_SCOPE, opened, capacityIo(row));
+    assert.deepEqual([label, r.ok, r.reason], [label, false, reason]);
+  };
+  bad(
+    'role headroom 2 pre',
+    capacityRow({ roleCount: '6' }),
+    null,
+    'capacity-insufficient',
+  );
+  assert.equal(
+    readCapacity(
+      CAP_SCOPE,
+      OPENED,
+      capacityIo(capacityRow({ roleCount: '6', helper: '1' })),
+    ).ok,
+    true,
+  );
+});
+test('readCapacity refuses lost headroom, unknown, ineligible and unmatched helper', () => {
+  const cases = [
+    [
+      'global gone',
+      capacityRow({ global: '95' }),
+      null,
+      'capacity-insufficient',
+    ],
+    [
+      'after-open role headroom 1',
+      capacityRow({ roleCount: '7', helper: '1' }),
+      OPENED,
+      'capacity-insufficient',
+    ],
+    [
+      'finite db cap',
+      capacityRow({ dbLimit: '4', dbCount: '2' }),
+      null,
+      'capacity-insufficient',
+    ],
+    [
+      'helper not matched',
+      capacityRow({ helper: '0' }),
+      OPENED,
+      'helper-backend-unmatched',
+    ],
+    [
+      'not primary',
+      capacityRow({ recovery: 'true' }),
+      null,
+      'capacity-not-primary',
+    ],
+    [
+      'superuser role',
+      capacityRow({ isSuper: 'true' }),
+      null,
+      'capacity-role-ineligible',
+    ],
+    [
+      'no login',
+      capacityRow({ canLogin: 'false' }),
+      null,
+      'capacity-role-ineligible',
+    ],
+    [
+      'reserved unknown on 16',
+      capacityRow({ reserved: '' }),
+      null,
+      'capacity-unknown',
+    ],
+    ['malformed', 'garbage\n', null, 'capacity-malformed'],
+    ['no row', '', null, 'capacity-malformed'],
+    ['bad limit', capacityRow({ roleLimit: '-5' }), null, 'capacity-unknown'],
+    [
+      'bad opened',
+      capacityRow(),
+      { backendPid: -1, backendStartUs: '1' },
+      'opened-invalid',
+    ],
+  ];
+  for (const [label, row, opened, reason] of cases) {
+    const r = readCapacity(CAP_SCOPE, opened, capacityIo(row));
+    assert.deepEqual([label, r.ok, r.reason], [label, false, reason]);
+  }
+  // unknown: kubectl failure and foreign Cluster owner
+  const failing = capacityIo(capacityRow());
+  failing.run = () => ({ status: 1, stdout: '' });
+  assert.equal(
+    readCapacity(CAP_SCOPE, null, failing).reason,
+    'capacity-unavailable',
+  );
+  const foreign = capacityIo(capacityRow());
+  const inner = foreign.run;
+  foreign.run = (f, a) => {
+    const r = inner(f, a);
+    return a.join(' ').includes('get pod')
+      ? {
+          status: 0,
+          stdout: JSON.stringify({
+            metadata: {
+              name: 'dev-pg-1',
+              ownerReferences: [{ controller: true, uid: uid(51) }],
+            },
+          }),
+        }
+      : r;
+  };
+  assert.equal(
+    readCapacity(CAP_SCOPE, null, foreign).reason,
+    'capacity-not-primary-owned',
+  );
+  // preserve version <16 without reserved_connections
+  assert.equal(
+    readCapacity(
+      CAP_SCOPE,
+      null,
+      capacityIo(capacityRow({ version: '150009', reserved: '' })),
+    ).ok,
+    true,
+  );
+});
+
+/* ------------------------------------------------------------ exec flows */
+
+const HELPER = Buffer.from('export async function runFixtureCommand(){}\n');
+const HELPER_SHA = (await import('node:crypto'))
+  .createHash('sha256')
+  .update(HELPER)
+  .digest('hex');
+const TARGET = Object.freeze({
+  namespace: NS,
+  namespaceUid: NS_UID,
+  deploymentUid: uid(100),
+  deploymentGeneration: 3,
+  rsUid: uid(101),
+  rsGeneration: 1,
+  serviceUid: uid(103),
+  podName: 'game-api-pod',
+  podUid: uid(102),
+  containerName: 'api',
+  containerId: 'containerd://api-1',
+  imageId: `docker.io/library/api@${DIGEST}`,
+  restartCount: 0,
+  runtimeGeneration: 'gen-1',
+  mode: 'ordinary-disabled',
+  launchId: null,
+  tiltPid: 41,
+  tiltStartTicks: '1001',
+  forwardPid: 42,
+  forwardStartTicks: '1002',
+});
+const EXEC_SCOPE = {
+  owner: { slotId: SLOT, namespace: NS, ports: { game: 3100, tilt: 3101 } },
+  mode: 'ordinary-disabled',
+  namespaceUid: NS_UID,
+  apiTarget: TARGET,
+};
+
+function execHarness({
+  receipt,
+  script,
+  capacities = [{ ok: true }, { ok: true }],
+  observes,
+}) {
+  const events = [];
+  const fs = memFs();
+  fs.files.set(RP, serializeReceipt(receipt));
+  const sent = [];
+  let clock = 0;
+  let observeCount = 0;
+  const frames = [];
+  let corr = null;
+  const session = {
+    async write(text) {
+      const f = JSON.parse(text);
+      sent.push(f);
+      if (f.request) {
+        corr = { operationId: f.request.operationId, sha256: f.sha256 };
+        events.push('frame0');
+      } else events.push(f.type + (f.cmd ? `:${f.cmd}` : ''));
+      for (const r of script(f, events)) frames.push(r);
+      return true;
+    },
+    async read() {
+      const next = frames.shift();
+      return next === undefined ? null : JSON.stringify({ ...corr, ...next });
+    },
+    close() {
+      events.push('closed');
+    },
+  };
+  let capCall = 0;
+  const io = {
+    now: () => (clock += 10),
+    randomUUID: () => uid(900),
+    helper: () => ({ bytes: HELPER }),
+    observe: () => {
+      observeCount += 1;
+      return observes
+        ? observes(observeCount)
+        : { ok: true, apiTarget: TARGET };
+    },
+    capacity: (scope, opened) => {
+      events.push(opened ? 'capacity:after' : 'capacity:pre');
+      return capacities[capCall++] ?? { ok: false, reason: 'capacity-unknown' };
+    },
+    openExec: (argv) => {
+      events.push('open');
+      sent.argv = argv;
+      return session;
+    },
+    writeReceipt: (prior, next, opts) => {
+      const w = writeRunReceipt(RP, prior, next, {
+        fs,
+        slotLock: lockHeld,
+        ...opts,
+      });
+      events.push(`receipt:${next.phase}${w.ok ? '' : ':refused'}`);
+      return w;
+    },
+  };
+  return { events, fs, sent, io };
+}
+const run = (h, receipt, request, extra = {}) =>
+  execNativeFixture(EXEC_SCOPE, request, {
+    plan: PLAN,
+    receiptPath: RP,
+    priorReceipt: receipt,
+    slotLock: lockHeld,
+    io: h.io,
+    ...extra,
+  });
+const OPENED_FRAME = {
+  type: 'opened',
+  backendPid: 4242,
+  backendStartUs: '1700000000123456',
+};
+function absentProved() {
+  const fs = memFs();
+  const r = initialRunReceipt(PLAN);
+  writeRunReceipt(RP, null, r, { fs });
+  return advance(fs, r, { phase: 'absent-proved' }).receipt;
+}
+const SEED_RESULT = {
+  users: USERS,
+  sessions: {
+    A1: { id: 's-a1', userId: 'user-a' },
+    A2: { id: 's-a2', userId: 'user-a' },
+    B1: { id: 's-b1', userId: 'user-b' },
+  },
+  cookies: {
+    A1: 'better-auth.session_token=SECRET-COOKIE-A1',
+    A2: 'c2',
+    B1: 'c3',
+  },
+};
+
+test('execNativeFixture seed: capacity, intent before the single proceed, exact receipt, no credential persisted', async () => {
+  const receipt = absentProved();
+  const h = execHarness({
+    receipt,
+    script: (f) =>
+      f.request
+        ? [OPENED_FRAME]
+        : f.type === 'proceed'
+          ? [{ type: 'result', result: SEED_RESULT }]
+          : [],
+  });
+  const r = await run(h, receipt, { op: 'seed' });
+  assert.equal(r.ok, true, r.reason);
+  assert.deepEqual(h.events, [
+    'capacity:pre',
+    'open',
+    'frame0',
+    'capacity:after',
+    'receipt:seed-uncertain',
+    'proceed',
+    'receipt:seeded',
+    'closed',
+  ]);
+  assert.equal(h.sent.filter((f) => f.type === 'proceed').length, 1);
+  assert.equal(r.receipt.phase, 'seeded');
+  assert.equal(r.receipt.pendingOperation, null);
+  assert.equal(r.receipt.seedSha256, HELPER_SHA);
+  assert.deepEqual(r.receipt.sessions.A2, SESSIONS.A2);
+  assert.equal(r.result.cookies.A1.includes('SECRET-COOKIE-A1'), true); // memory only
+  assert.doesNotMatch(h.fs.files.get(RP), /SECRET-COOKIE|cookie|token/i);
+  assert.deepEqual(h.sent.argv.slice(0, 12), [
+    '--context',
+    'kind-offscreen-dev',
+    '-n',
+    NS,
+    'exec',
+    '-i',
+    'game-api-pod',
+    '-c',
+    'api',
+    '--',
+    'node',
+    '--input-type=module',
+  ]);
+  const f0 = h.sent[0];
+  assert.equal(f0.sha256, HELPER_SHA);
+  assert.equal(Buffer.from(f0.sourceB64, 'base64').equals(HELPER), true);
+  assert.equal(f0.request.users, null);
+  // no second seed: seeded receipt refuses another seed (out of order)
+  const again = await run(
+    execHarness({ receipt: r.receipt, script: () => [] }),
+    r.receipt,
+    { op: 'seed' },
+  );
+  assert.deepEqual([again.ok, again.reason], [false, 'out-of-order']);
+});
+
+test('execNativeFixture: lost headroom after opened aborts with no intent, proceed or effect', async () => {
+  const receipt = absentProved();
+  const h = execHarness({
+    receipt,
+    capacities: [{ ok: true }, { ok: false, reason: 'capacity-insufficient' }],
+    script: (f) =>
+      f.request
+        ? [OPENED_FRAME]
+        : f.type === 'abort'
+          ? [{ type: 'aborted' }]
+          : [],
+  });
+  const r = await run(h, receipt, { op: 'seed' });
+  assert.deepEqual(
+    [r.ok, r.reason, r.uncertain],
+    [false, 'capacity-insufficient', false],
+  );
+  assert.equal(
+    h.sent.some((f) => f.type === 'proceed'),
+    false,
+  );
+  assert.equal(
+    h.sent.some((f) => f.type === 'abort'),
+    true,
+  );
+  assert.equal(
+    h.events.some((e) => e.startsWith('receipt:')),
+    false,
+  );
+  assert.equal(h.fs.files.get(RP), serializeReceipt(receipt));
+  assert.equal(r.receipt.phase, 'absent-proved');
+});
+
+test('execNativeFixture: insufficient precheck refuses before exec', async () => {
+  const receipt = absentProved();
+  const h = execHarness({
+    receipt,
+    capacities: [{ ok: false, reason: 'capacity-unknown' }],
+    script: () => [],
+  });
+  const r = await run(h, receipt, { op: 'seed' });
+  assert.deepEqual([r.ok, r.reason], [false, 'capacity-unknown']);
+  assert.equal(h.events.includes('open'), false);
+});
+
+test('execNativeFixture: stale/replaced/drifted target refuses before and after opened and before settle', async () => {
+  const receipt = absentProved();
+  const swapped = { ...TARGET, podUid: uid(5555) };
+  const script = (f) =>
+    f.request
+      ? [OPENED_FRAME]
+      : f.type === 'proceed'
+        ? [{ type: 'result', result: SEED_RESULT }]
+        : f.type === 'abort'
+          ? [{ type: 'aborted' }]
+          : [];
+  // before exec
+  let h = execHarness({
+    receipt,
+    script,
+    observes: () => ({ ok: true, apiTarget: swapped }),
+  });
+  let r = await run(h, receipt, { op: 'seed' });
+  assert.deepEqual(
+    [r.reason, h.events.includes('open')],
+    ['target-drift', false],
+  );
+  // after opened, before proceed: abort, no proceed, no intent
+  h = execHarness({
+    receipt,
+    script,
+    observes: (n) =>
+      n === 1
+        ? { ok: true, apiTarget: TARGET }
+        : { ok: true, apiTarget: swapped },
+  });
+  r = await run(h, receipt, { op: 'seed' });
+  assert.deepEqual([r.reason, r.uncertain], ['target-drift', false]);
+  assert.equal(
+    h.sent.some((f) => f.type === 'proceed'),
+    false,
+  );
+  assert.equal(
+    h.events.some((e) => e.startsWith('receipt:')),
+    false,
+  );
+  // after the effect: result discarded for a read-only op, intent retained for seed
+  h = execHarness({
+    receipt,
+    script,
+    observes: (n) =>
+      n <= 2
+        ? { ok: true, apiTarget: TARGET }
+        : { ok: false, reason: 'pod-count' },
+  });
+  r = await run(h, receipt, { op: 'seed' });
+  assert.deepEqual(
+    [r.ok, r.reason, r.uncertain],
+    [false, 'target-drift', true],
+  );
+  assert.equal(r.receipt.phase, 'seed-uncertain');
+  assert.equal(r.receipt.pendingOperation.op, 'seed');
+  assert.equal(JSON.parse(h.fs.files.get(RP)).phase, 'seed-uncertain');
+});
+
+test('execNativeFixture: lost ack after proceed, malformed or foreign frames retain intent', async () => {
+  const receipt = absentProved();
+  const mk = (script) => execHarness({ receipt, script });
+  // EOF after proceed
+  let h = mk((f) => (f.request ? [OPENED_FRAME] : []));
+  let r = await run(h, receipt, { op: 'seed' });
+  assert.deepEqual(
+    [r.ok, r.reason, r.uncertain, r.receipt.phase],
+    [false, 'ack-lost', true, 'seed-uncertain'],
+  );
+  // wrong identity in result (distinct users collapsed)
+  h = mk((f) =>
+    f.request
+      ? [OPENED_FRAME]
+      : [
+          {
+            type: 'result',
+            result: {
+              ...SEED_RESULT,
+              users: { A: USERS.A, B: { ...USERS.B, id: 'user-a' } },
+            },
+          },
+        ],
+  );
+  r = await run(h, receipt, { op: 'seed' });
+  assert.deepEqual(
+    [r.reason, r.uncertain, r.receipt.phase],
+    ['result-invalid', true, 'seed-uncertain'],
+  );
+  // helper refusal after proceed cannot prove no effect for a mutation
+  h = mk((f) => (f.request ? [OPENED_FRAME] : [{ type: 'refused' }]));
+  r = await run(h, receipt, { op: 'seed' });
+  assert.deepEqual([r.reason, r.uncertain], ['helper-refused', true]);
+  // out-of-order frame and extra/duplicate opened
+  h = mk((f) => (f.request ? [{ type: 'result', result: {} }] : []));
+  r = await run(h, receipt, { op: 'seed' });
+  assert.deepEqual(
+    [r.reason, h.sent.some((f) => f.type === 'proceed')],
+    ['frame-invalid', false],
+  );
+  // refused before open: no effect, no intent
+  h = mk((f) => (f.request ? [{ type: 'refused' }] : []));
+  r = await run(h, receipt, { op: 'seed' });
+  assert.deepEqual(
+    [r.reason, r.uncertain, r.receipt.phase],
+    ['helper-refused', false, 'absent-proved'],
+  );
+  // failed intent publication: abort, never proceed
+  h = mk((f) =>
+    f.request
+      ? [OPENED_FRAME]
+      : f.type === 'abort'
+        ? [{ type: 'aborted' }]
+        : [],
+  );
+  h.io.writeReceipt = () => ({ ok: false, reason: 'receipt-readback' });
+  r = await run(h, receipt, { op: 'seed' });
+  assert.deepEqual(
+    [r.reason, h.sent.some((f) => f.type === 'proceed')],
+    ['intent-unpersisted', false],
+  );
+  // failed final receipt publication retains uncertain custody
+  h = mk((f) =>
+    f.request ? [OPENED_FRAME] : [{ type: 'result', result: SEED_RESULT }],
+  );
+  const orig = h.io.writeReceipt;
+  h.io.writeReceipt = (p, n, o) =>
+    n.phase === 'seeded'
+      ? { ok: false, reason: 'receipt-readback' }
+      : orig(p, n, o);
+  r = await run(h, receipt, { op: 'seed' });
+  assert.deepEqual(
+    [r.reason, r.uncertain, r.receipt.phase],
+    ['receipt-unpersisted', true, 'seed-uncertain'],
+  );
+});
+
+test('execNativeFixture: precondition gates (lock, op enum, out-of-order, request shape, scope)', async () => {
+  const receipt = absentProved();
+  const h = () => execHarness({ receipt, script: () => [] });
+  const base = h();
+  assert.equal(
+    (
+      await execNativeFixture(
+        EXEC_SCOPE,
+        { op: 'seed' },
+        {
+          plan: PLAN,
+          receiptPath: RP,
+          priorReceipt: receipt,
+          slotLock: { isHeld: () => false },
+          io: base.io,
+        },
+      )
+    ).reason,
+    'lock-not-held',
+  );
+  for (const [req, reason] of [
+    [{ op: 'sql' }, 'op-invalid'],
+    [{ op: 'expire', sessionKey: 'A1' }, 'out-of-order'],
+    [{ op: 'cleanup' }, 'out-of-order'],
+    [{ op: 'preflight' }, 'out-of-order'],
+    [{ op: 'verify', mode: 'sessions' }, 'out-of-order'],
+  ]) {
+    const r = await run(h(), receipt, req);
+    assert.deepEqual(
+      [JSON.stringify(req), r.reason],
+      [JSON.stringify(req), reason],
+    );
+  }
+  const wrongRun = { ...receipt, namespaceUid: uid(1234) };
+  const w = execHarness({ receipt: wrongRun, script: () => [] });
+  assert.equal(
+    (await run(w, wrongRun, { op: 'seed' })).reason,
+    'receipt-scope',
+  );
+  assert.equal(
+    (
+      await execNativeFixture(
+        { ...EXEC_SCOPE, apiTarget: null },
+        { op: 'seed' },
+        {
+          plan: PLAN,
+          receiptPath: RP,
+          priorReceipt: receipt,
+          slotLock: lockHeld,
+          io: base.io,
+        },
+      )
+    ).reason,
+    'scope-invalid',
+  );
+});
+
+test('execNativeFixture: expire and revoke are bounded to A1/B1 with exact durable state', async () => {
+  const fs = memFs();
+  const seeded = seededReceipt(fs);
+  const script = (res) => (f) =>
+    f.request
+      ? [OPENED_FRAME]
+      : f.type === 'proceed'
+        ? [{ type: 'result', result: res }]
+        : [];
+  const mk = (receipt, res) => execHarness({ receipt, script: script(res) });
+  // wrong key refused before exec
+  let h = mk(seeded, {});
+  assert.equal(
+    (await run(h, seeded, { op: 'expire', sessionKey: 'A2' })).reason,
+    'request-invalid',
+  );
+  assert.equal(
+    (await run(h, seeded, { op: 'revoke', sessionKey: 'A1' })).reason,
+    'request-invalid',
+  );
+  assert.equal(h.events.includes('open'), false);
+  // expire A1
+  h = mk(seeded, {
+    sessionKey: 'A1',
+    state: 'expired',
+    expiredAt: '2000-01-01T00:00:00.000Z',
+  });
+  let r = await run(h, seeded, { op: 'expire', sessionKey: 'A1' });
+  assert.equal(r.ok, true, r.reason);
+  assert.deepEqual(
+    h.events.filter((e) => e.startsWith('receipt:')),
+    ['receipt:session-uncertain', 'receipt:seeded'],
+  );
+  assert.equal(r.receipt.sessions.A1.state, 'expired');
+  assert.equal(r.receipt.sessions.A2.state, 'valid');
+  // a second expiry of the same session is refused
+  assert.equal(
+    (
+      await run(mk(r.receipt, {}), r.receipt, {
+        op: 'expire',
+        sessionKey: 'A1',
+      })
+    ).reason,
+    'request-invalid',
+  );
+  // revoke B1 with wrong result state leaves intent
+  h = mk(r.receipt, { sessionKey: 'B1', state: 'valid' });
+  const bad = await run(h, r.receipt, { op: 'revoke', sessionKey: 'B1' });
+  assert.deepEqual(
+    [bad.reason, bad.uncertain, bad.receipt.phase],
+    ['result-invalid', true, 'session-uncertain'],
+  );
+  h = mk(r.receipt, { sessionKey: 'B1', state: 'revoked' });
+  const rev = await run(h, r.receipt, { op: 'revoke', sessionKey: 'B1' });
+  assert.equal(rev.ok, true);
+  assert.equal(rev.receipt.sessions.B1.state, 'revoked');
+  // read-only verify and complete-only clean repeat preserve the receipt
+  h = mk(rev.receipt, {
+    sessions: {
+      A1: { ...rev.receipt.sessions.A1 },
+      A2: { ...SESSIONS.A2 },
+      B1: { ...rev.receipt.sessions.B1 },
+    },
+  });
+  const v = await run(h, rev.receipt, { op: 'verify', mode: 'sessions' });
+  assert.equal(v.ok, true, v.reason);
+  assert.equal(
+    h.events.some((e) => e.startsWith('receipt:')),
+    false,
+  );
+  assert.equal(
+    (await run(h, rev.receipt, { op: 'verify', mode: 'clean' })).reason,
+    'out-of-order',
+  );
+});
+
+test('execNativeFixture cleanup path', async () => {
+  // Build a receipt through the owner so every step is a legal transition.
+  const script = (res) => (f) =>
+    f.request
+      ? [OPENED_FRAME]
+      : f.type === 'proceed'
+        ? [{ type: 'result', result: res }]
+        : [];
+  let receipt = seededReceipt(memFs());
+  const step = async (request, res) => {
+    const h = execHarness({ receipt, script: script(res) });
+    const out = await run(h, receipt, request);
+    assert.equal(out.ok, true, `${request.op}: ${out.reason}`);
+    receipt = out.receipt;
+    return h;
+  };
+  await step(
+    { op: 'expire', sessionKey: 'A1' },
+    {
+      sessionKey: 'A1',
+      state: 'expired',
+      expiredAt: '2000-01-01T00:00:00.000Z',
+    },
+  );
+  await step(
+    { op: 'revoke', sessionKey: 'B1' },
+    { sessionKey: 'B1', state: 'revoked' },
+  );
+  // cleanup before the disabled state is refused
+  let h = execHarness({
+    receipt,
+    script: script({ cleaned: true, verified: true }),
+  });
+  assert.equal(
+    (await run(h, receipt, { op: 'cleanup' })).reason,
+    'out-of-order',
+  );
+  // the disabled phase is reached by the lifecycle owner, not by this adapter
+  const fs = memFs();
+  fs.files.set(RP, serializeReceipt(receipt));
+  receipt = writeRunReceipt(
+    RP,
+    receipt,
+    { ...clone(receipt), phase: 'disabled' },
+    { fs, slotLock: lockHeld },
+  ).receipt;
+  assert.equal(receipt.phase, 'disabled');
+  h = execHarness({
+    receipt,
+    script: script({ cleaned: false, verified: true }),
+  });
+  let out = await run(h, receipt, { op: 'cleanup' });
+  assert.deepEqual(
+    [out.reason, out.uncertain, out.receipt.phase],
+    ['result-invalid', true, 'cleanup-uncertain'],
+  );
+  h = execHarness({
+    receipt,
+    script: script({ cleaned: true, verified: true }),
+  });
+  out = await run(h, receipt, { op: 'cleanup' });
+  assert.equal(out.ok, true, out.reason);
+  assert.equal(out.receipt.phase, 'complete');
+  // complete: no destructive repeat, only clean verify
+  for (const op of ['seed', 'cleanup', 'expire', 'revoke', 'fault']) {
+    const x = await run(
+      execHarness({ receipt: out.receipt, script: () => [] }),
+      out.receipt,
+      {
+        op,
+        sessionKey: op === 'expire' ? 'A1' : op === 'revoke' ? 'B1' : undefined,
+        onFaultLocked: () => ({}),
+      },
+    );
+    assert.equal(x.ok, false, op);
+  }
+  h = execHarness({ receipt: out.receipt, script: script({ clean: true }) });
+  const clean = await run(h, out.receipt, { op: 'verify', mode: 'clean' });
+  assert.equal(clean.ok, true, clean.reason);
+  assert.equal(
+    h.events.some((e) => e.startsWith('receipt:')),
+    false,
+  );
+});
+
+test('execNativeFixture http is a DB-free branch', async () => {
+  const receipt = seededReceipt(memFs());
+  const h = execHarness({
+    receipt,
+    script: (f) =>
+      f.request
+        ? [{ type: 'result', result: { status: 401, marker: 'x' } }]
+        : [],
+  });
+  const r = await run(h, receipt, {
+    op: 'http',
+    http: { route: 'session', method: 'GET' },
+  });
+  assert.equal(r.ok, true, r.reason);
+  assert.equal(h.events.includes('capacity:pre'), false);
+  assert.equal(
+    h.events.some((e) => e.startsWith('receipt:') || e === 'proceed'),
+    false,
+  );
+  assert.equal(
+    (await run(h, receipt, { op: 'http' })).reason,
+    'request-invalid',
+  );
+});
+
+test('execNativeFixture fault: locked handle, bounded commands, released vs owner-stopped contrast', async () => {
+  const receipt = seededReceipt(memFs());
+  const script = (f) => {
+    if (f.request) return [OPENED_FRAME];
+    if (f.type === 'proceed') return [{ type: 'locked' }];
+    if (f.type === 'command') {
+      return [
+        {
+          type: {
+            observe: 'blocked',
+            terminate: 'terminated',
+            release: 'released',
+          }[f.cmd],
+        },
+      ];
+    }
+    return [];
+  };
+  // no callback => refused before exec
+  let h = execHarness({ receipt, script });
+  assert.equal(
+    (await run(h, receipt, { op: 'fault' })).reason,
+    'fault-callback-missing',
+  );
+  // ordinary released
+  h = execHarness({ receipt, script });
+  let r = await run(
+    h,
+    receipt,
+    {
+      op: 'fault',
+    },
+    {
+      onFaultLocked: async (handle) => {
+        assert.deepEqual(Object.keys(handle).sort(), [
+          'observe',
+          'release',
+          'terminate',
+        ]);
+        await handle.observe();
+        await handle.release();
+        return { kind: 'released' };
+      },
+    },
+  );
+  assert.equal(r.ok, true, r.reason);
+  assert.equal(r.receipt.phase, 'seeded');
+  assert.equal(r.receipt.pendingOperation, null);
+  assert.deepEqual(
+    h.events.filter((e) => e.startsWith('receipt:')),
+    ['receipt:fault-uncertain', 'receipt:seeded'],
+  );
+  // terminated but target lost without the explicit owner-stop exception => retained
+  h = execHarness({
+    receipt,
+    script,
+    observes: (n) =>
+      n <= 2
+        ? { ok: true, apiTarget: TARGET }
+        : { ok: false, reason: 'pod-count' },
+  });
+  r = await run(
+    h,
+    receipt,
+    { op: 'fault' },
+    {
+      onFaultLocked: async (handle) => {
+        await handle.terminate();
+        return { kind: 'released' };
+      },
+    },
+  );
+  assert.deepEqual(
+    [r.ok, r.reason, r.uncertain, r.receipt.phase],
+    [false, 'target-drift', true, 'fault-uncertain'],
+  );
+  // explicit A5 owner-stop contrast accepted with proof; without proof retained
+  h = execHarness({
+    receipt,
+    script,
+    observes: (n) =>
+      n <= 2
+        ? { ok: true, apiTarget: TARGET }
+        : { ok: false, reason: 'pod-count' },
+  });
+  r = await run(
+    h,
+    receipt,
+    { op: 'fault' },
+    {
+      onFaultLocked: async (handle) => {
+        await handle.terminate();
+        return { kind: 'owner-stopped', proof: { drained: true } };
+      },
+    },
+  );
+  assert.equal(r.ok, true, r.reason);
+  assert.equal(r.receipt.phase, 'seeded');
+  h = execHarness({ receipt, script });
+  r = await run(
+    h,
+    receipt,
+    { op: 'fault' },
+    {
+      onFaultLocked: async (handle) => {
+        await handle.terminate();
+        return { kind: 'owner-stopped', proof: {} };
+      },
+    },
+  );
+  assert.deepEqual(
+    [r.reason, r.receipt.phase],
+    ['owner-stop-proof-missing', 'fault-uncertain'],
+  );
+  // callback failure / missing final observation / command budget retain intent
+  h = execHarness({ receipt, script });
+  r = await run(
+    h,
+    receipt,
+    { op: 'fault' },
+    {
+      onFaultLocked: async () => {
+        throw new Error('x');
+      },
+    },
+  );
+  assert.deepEqual([r.reason, r.uncertain], ['fault-callback-failed', true]);
+  h = execHarness({ receipt, script });
+  r = await run(
+    h,
+    receipt,
+    { op: 'fault' },
+    {
+      onFaultLocked: async (handle) => {
+        await handle.observe();
+        return { kind: 'released' };
+      },
+    },
+  );
+  assert.deepEqual(
+    [r.reason, r.receipt.phase],
+    ['fault-final-missing', 'fault-uncertain'],
+  );
+  h = execHarness({ receipt, script });
+  r = await run(
+    h,
+    receipt,
+    { op: 'fault' },
+    {
+      onFaultLocked: async (handle) => {
+        for (let i = 0; i < 6; i += 1) await handle.observe();
+        return { kind: 'released' };
+      },
+    },
+  );
+  assert.equal(r.reason, 'fault-callback-failed');
+  assert.equal(h.sent.filter((f) => f.type === 'command').length, 5);
+});
+
+/* ----------------------------------------------------------- bootstrap */
+
+test('fixed bootstrap is syntactically valid, bounded and exposes no caller-controlled path or command', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'd08-owner-bootstrap-'));
+  try {
+    const file = join(dir, 'bootstrap.mjs');
+    writeFileSync(file, NATIVE_BOOTSTRAP);
+    // Syntax check only; the module is never evaluated.
+    execFileSync(process.execPath, ['--check', file], { stdio: 'pipe' });
+    assert.match(
+      NATIVE_BOOTSTRAP,
+      /mkdtempSync\('\/app\/tools\/api-integration\/\.d08-proof-'\)/,
+    );
+    assert.match(NATIVE_BOOTSTRAP, /flag:'wx'/);
+    assert.match(NATIVE_BOOTSTRAP, /createHash\('sha256'\)/);
+    assert.match(NATIVE_BOOTSTRAP, /runFixtureCommand/);
+    assert.doesNotMatch(
+      NATIVE_BOOTSTRAP,
+      /child_process|process\.env|process\.argv|eval\(/,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('sameNativeTarget requires every field', () => {
+  assert.equal(sameNativeTarget(TARGET, { ...TARGET }), true);
+  for (const k of Object.keys(TARGET)) {
+    assert.equal(
+      sameNativeTarget(TARGET, { ...TARGET, [k]: 'changed' }),
+      false,
+      k,
+    );
+  }
+  assert.equal(sameNativeTarget(TARGET, { ...TARGET, extra: 1 }), false);
+});

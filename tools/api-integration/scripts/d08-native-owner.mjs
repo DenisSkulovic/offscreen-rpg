@@ -1,0 +1,1860 @@
+/**
+ * D08 E1 native harness owner (12 T01, NATIVE-PLANNING.md P2a/P2b).
+ *
+ * Source-only module: importing it has no effect and nothing here runs a
+ * native command by itself. Every cluster, process, filesystem-lock and
+ * transport access goes through injected `io`; the `default*` factories only
+ * construct real adapters for the separately authorized native runner.
+ * Receipts, results and cookies stay in memory; only static reason codes
+ * leave this module.
+ */
+import { Buffer } from 'node:buffer';
+import { createHash, randomUUID } from 'node:crypto';
+import { clearTimeout, setTimeout } from 'node:timers';
+import {
+  closeSync,
+  fsyncSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  writeSync,
+} from 'node:fs';
+import { spawn } from 'node:child_process';
+import { dirname, isAbsolute, join } from 'node:path';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const SHA40 = /^[0-9a-f]{40}$/;
+const SHA256 = /^[0-9a-f]{64}$/;
+const SLOT = /^dev-[1-9][0-9]*$/;
+const OPAQUE_ID = /^[A-Za-z0-9_-]{1,128}$/;
+const KUBE_CONTEXT = 'kind-offscreen-dev';
+const PG_CONTEXT = 'kind-offscreen-dev';
+const PG_NAMESPACE = 'offscreen-dev-postgres';
+const PG_CLUSTER = 'dev-pg';
+const PG_POD = 'dev-pg-1';
+
+export const PLAN_MAX_BYTES = 4096;
+export const SOURCE_MAX_BYTES = 256 * 1024;
+export const REQUEST_MAX_BYTES = 16 * 1024;
+export const FRAME_MAX_BYTES = 400 * 1024;
+export const STDOUT_MAX_BYTES = 64 * 1024;
+export const OVERALL_DEADLINE_MS = 30_000;
+export const OPENED_TO_PROCEED_MS = 15_000;
+export const FAULT_LOCK_WATCHDOG_MS = 10_000;
+export const MAX_FAULT_COMMANDS = 5;
+export const HEADROOM_PRE = 3;
+export const HEADROOM_OPENED = 2;
+export const OPS = Object.freeze([
+  'preflight',
+  'seed',
+  'verify',
+  'expire',
+  'revoke',
+  'cleanup',
+  'fault',
+  'http',
+]);
+const MUTATING = new Set(['seed', 'expire', 'revoke', 'cleanup', 'fault']);
+const D08_ENV_NAMES = Object.freeze([
+  'OFFSCREEN_D08_API_FIXTURE',
+  'OFFSCREEN_D08_WEB_FIXTURE',
+  'OFFSCREEN_D08_API_NAMESPACE',
+  'OFFSCREEN_D08_API_GAME_PORT',
+  'OFFSCREEN_DEV_D08_LAUNCH_ID',
+]);
+const D08_ANNOTATION = 'offscreen.dev/d08-launch';
+const D08_LAUNCH_ENV = 'OFFSCREEN_DEV_D08_LAUNCH_ID';
+const REVISION = 'deployment.kubernetes.io/revision';
+
+/** Fixed remote bootstrap; sole thing sent after `node --input-type=module -e`. */
+export const NATIVE_BOOTSTRAP = `import{createHash}from'node:crypto';import{mkdtempSync,writeFileSync,rmSync}from'node:fs';import{join}from'node:path';import{pathToFileURL}from'node:url';
+const MAX=${FRAME_MAX_BYTES};const lines=[];const waiters=[];let buf='';let total=0;let ended=false;
+const flush=()=>{while(waiters.length&&(lines.length||ended))waiters.shift()(lines.length?lines.shift():null);};
+process.stdin.setEncoding('utf8');
+process.stdin.on('data',c=>{total+=c.length;if(total>MAX+${STDOUT_MAX_BYTES}){process.exit(2);}buf+=c;let i;while((i=buf.indexOf('\\n'))>=0){lines.push(buf.slice(0,i));buf=buf.slice(i+1);}flush();});
+process.stdin.on('end',()=>{ended=true;flush();});
+const read=()=>new Promise(r=>{waiters.push(r);flush();});
+const write=f=>{process.stdout.write(JSON.stringify(f)+'\\n');};
+let dir=null;
+try{
+const first=await read();
+if(first===null||first.length>MAX)process.exit(2);
+const f=JSON.parse(first);
+const src=Buffer.from(String(f.sourceB64),'base64');
+if(src.length>${SOURCE_MAX_BYTES}||createHash('sha256').update(src).digest('hex')!==f.sha256)process.exit(2);
+dir=mkdtempSync('/app/tools/api-integration/.d08-proof-');
+const file=join(dir,'fixture.mjs');
+writeFileSync(file,src,{mode:0o600,flag:'wx'});
+const mod=await import(pathToFileURL(file).href);
+await mod.runFixtureCommand(f.request,{read,write});
+}finally{if(dir)rmSync(dir,{recursive:true,force:true});}
+`;
+
+class Refusal extends Error {
+  /** @param {string} reason */
+  constructor(reason) {
+    super(reason);
+    this.reason = reason;
+  }
+}
+/** @param {string} reason @returns {never} */
+const refuse = (reason) => {
+  throw new Refusal(reason);
+};
+/** @param {any} v */
+const clone = (v) => JSON.parse(JSON.stringify(v));
+/** @param {unknown} v */
+const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** @param {unknown} v */
+const isCount = (v) =>
+  Number.isSafeInteger(v) && /** @type {number} */ (v) >= 0;
+/** @param {Record<string, any>} o @param {readonly string[]} keys */
+const exactKeys = (o, keys) => {
+  const k = Object.keys(o);
+  return k.length === keys.length && keys.every((x) => k.includes(x));
+};
+/** @param {unknown} a @param {unknown} b */
+function deepEqual(a, b) {
+  if (a === b) return true;
+  if (!isObj(a) && !Array.isArray(a)) return false;
+  if (!isObj(b) && !Array.isArray(b)) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(/** @type {object} */ (a));
+  const kb = Object.keys(/** @type {object} */ (b));
+  return (
+    ka.length === kb.length &&
+    ka.every(
+      (k) =>
+        Object.hasOwn(/** @type {object} */ (b), k) &&
+        deepEqual(/** @type {any} */ (a)[k], /** @type {any} */ (b)[k]),
+    )
+  );
+}
+/**
+ * Runs `fn`, converting any thrown Refusal into a static `{ok:false}`.
+ * @param {() => any} fn
+ */
+function guarded(fn) {
+  try {
+    return fn();
+  } catch (error) {
+    return {
+      ok: false,
+      reason: error instanceof Refusal ? error.reason : 'owner-fault',
+    };
+  }
+}
+
+/* ------------------------------------------------------------------ plan -- */
+
+/**
+ * Closed owner-private plan file. Scope, not a grant.
+ *
+ * @param {string} path
+ * @param {{lstat?: Function, readFile?: Function, uid?: number|null}} [io]
+ */
+export function readNativePlan(path, io = {}) {
+  return guarded(() => {
+    const lstat = io.lstat ?? lstatSync;
+    const readFile = io.readFile ?? ((p) => readFileSync(p));
+    if (typeof path !== 'string' || !isAbsolute(path)) refuse('plan-path');
+    let st;
+    try {
+      st = lstat(path);
+    } catch {
+      return refuse('plan-missing');
+    }
+    if (!st.isFile() || st.isSymbolicLink?.()) refuse('plan-not-regular');
+    if (st.size > PLAN_MAX_BYTES) refuse('plan-too-large');
+    if ((st.mode & 0o077) !== 0) refuse('plan-not-private');
+    if (io.uid !== undefined && io.uid !== null && st.uid !== io.uid)
+      refuse('plan-owner');
+    const bytes = Buffer.from(readFile(path));
+    if (bytes.length > PLAN_MAX_BYTES) refuse('plan-too-large');
+    const text = bytes.toString('utf8');
+    // Duplicate keys: JSON.parse keeps the last; detect by key-token count.
+    let value;
+    try {
+      value = JSON.parse(text);
+    } catch {
+      return refuse('plan-malformed');
+    }
+    if (!isObj(value)) refuse('plan-malformed');
+    const keys = [
+      'version',
+      'runId',
+      'sourceSha',
+      'slotId',
+      'namespaceUid',
+      'checkoutPath',
+      'approvalRef',
+    ];
+    if (!exactKeys(value, keys)) refuse('plan-keys');
+    for (const k of keys) {
+      const occurrences = text.split(`"${k}"`).length - 1;
+      if (occurrences !== 1) refuse('plan-duplicate-key');
+    }
+    if (
+      value.version !== 1 ||
+      !UUID.test(value.runId) ||
+      !SHA40.test(value.sourceSha) ||
+      !SLOT.test(value.slotId) ||
+      !UUID.test(value.namespaceUid) ||
+      typeof value.checkoutPath !== 'string' ||
+      !isAbsolute(value.checkoutPath) ||
+      value.checkoutPath.length > 1024 ||
+      value.checkoutPath !== join(value.checkoutPath) ||
+      typeof value.approvalRef !== 'string' ||
+      value.approvalRef === '' ||
+      value.approvalRef.length > 256 ||
+      [...value.approvalRef].some((c) => c.charCodeAt(0) < 32)
+    )
+      refuse('plan-invalid');
+    return { ok: true, plan: Object.freeze({ ...value }) };
+  });
+}
+
+/* ----------------------------------------------------------- inventory -- */
+
+/** @param {Record<string, any>} inv @param {string} kind */
+const ofKind = (inv, kind) => inv.items.filter((i) => i?.kind === kind);
+/** @param {any} o */
+const labels = (o) => o?.metadata?.labels ?? {};
+/** @param {any} o */
+const owners = (o) => o?.metadata?.ownerReferences ?? [];
+/** @param {any} o */
+const annotationsOf = (o) => o?.metadata?.annotations ?? {};
+/** @param {any} o */
+const containersOf = (tpl) => tpl?.spec?.containers ?? [];
+
+/**
+ * True when a pod-template carries any reserved D08 name.
+ * @param {any} tpl
+ */
+function templateHasD08(tpl) {
+  if (D08_ANNOTATION in (tpl?.metadata?.annotations ?? {})) return true;
+  for (const c of [
+    ...containersOf(tpl),
+    ...(Array.isArray(tpl?.spec?.initContainers)
+      ? tpl.spec.initContainers
+      : []),
+  ]) {
+    if ((c?.env ?? []).some((e) => D08_ENV_NAMES.includes(e?.name)))
+      return true;
+  }
+  return false;
+}
+/** @param {any} tpl @param {string} launchId */
+function templateMatchesLaunch(tpl, launchId) {
+  if (annotationsOf({ metadata: tpl?.metadata })[D08_ANNOTATION] !== launchId)
+    return false;
+  const env = containersOf(tpl)[0]?.env ?? [];
+  const hit = env.filter((e) => e?.name === D08_LAUNCH_ENV);
+  return hit.length === 1 && hit[0].value === launchId;
+}
+/** @param {any} o @param {string} app @param {string} slotId */
+const ownedBy = (o, app, slotId) =>
+  labels(o).app === app &&
+  labels(o)['offscreen.dev/slot'] === slotId &&
+  labels(o)['offscreen.dev/owner'] === 'offscreen-dev' &&
+  labels(o)['offscreen.rpg/profile'] === 'dev-slot';
+/** @param {any} sel @param {string} app @param {string} slotId */
+const exactSelector = (sel, app, slotId) =>
+  isObj(sel) &&
+  Object.keys(sel).length === 2 &&
+  sel.app === app &&
+  sel['offscreen.dev/slot'] === slotId;
+/** @param {any} s @param {string[]} names */
+const zeroed = (s, names) =>
+  names.every((n) => s?.[n] === undefined || s[n] === 0);
+
+/**
+ * Pure exact-graph derivation for one role (`game-api` or `game-web`).
+ * Throws Refusal on any missing/duplicate/foreign/stale observation.
+ *
+ * @param {Record<string, any>} inv `{kind:'present',namespace,items}`
+ * @param {{app:string, container:string, slotId:string, namespace:string,
+ *   mode:string, launchId:string|null}} spec
+ */
+function deriveRoleGraph(inv, spec) {
+  const { app, container, slotId, namespace, mode, launchId } = spec;
+  const deployments = ofKind(inv, 'Deployment').filter(
+    (d) => d.metadata?.name === app,
+  );
+  const services = ofKind(inv, 'Service').filter(
+    (s) => s.metadata?.name === app,
+  );
+  if (deployments.length !== 1 || services.length !== 1)
+    refuse('role-missing-or-ambiguous');
+  const dep = deployments[0];
+  const svc = services[0];
+  if (
+    !UUID.test(String(dep.metadata.uid)) ||
+    dep.metadata.deletionTimestamp !== undefined ||
+    !ownedBy(dep, app, slotId) ||
+    !exactSelector(dep.spec?.selector?.matchLabels, app, slotId)
+  )
+    refuse('role-foreign');
+  const gen = dep.metadata.generation;
+  const ds = dep.status ?? {};
+  if (!Number.isSafeInteger(gen) || !(ds.observedGeneration >= gen))
+    refuse('role-generation-stale');
+  if (dep.spec.replicas !== 1) refuse('role-desired-not-one');
+  for (const n of [
+    'replicas',
+    'updatedReplicas',
+    'readyReplicas',
+    'availableReplicas',
+  ])
+    if (ds[n] !== 1) refuse('role-not-converged');
+  if (!zeroed(ds, ['unavailableReplicas', 'terminatingReplicas']))
+    refuse('role-not-converged');
+  const dtpl = dep.spec.template;
+  const cs = containersOf(dtpl);
+  if (cs.length !== 1 || cs[0].name !== container)
+    refuse('container-not-canonical');
+  const image = cs[0].image;
+  if (typeof image !== 'string' || image === '') refuse('image-missing');
+  if (
+    svc.metadata.deletionTimestamp !== undefined ||
+    !UUID.test(String(svc.metadata.uid)) ||
+    !ownedBy(svc, app, slotId) ||
+    !exactSelector(svc.spec?.selector, app, slotId)
+  )
+    refuse('service-foreign');
+
+  const tplOk = (tpl) =>
+    mode === 'selected-enabled' && app === 'game-api'
+      ? templateMatchesLaunch(tpl, /** @type {string} */ (launchId))
+      : mode === 'ordinary-disabled'
+        ? !templateHasD08(tpl)
+        : true;
+  if (!tplOk(dtpl)) refuse('mode-template-mismatch');
+
+  const rss = ofKind(inv, 'ReplicaSet').filter(
+    (r) =>
+      labels(r).app === app ||
+      owners(r).some((x) => x?.kind === 'Deployment' && x.name === app),
+  );
+  const revision = annotationsOf(dep)[REVISION];
+  if (typeof revision !== 'string' || revision === '')
+    refuse('revision-missing');
+  const current = [];
+  for (const rs of rss) {
+    const ctl = owners(rs).filter((x) => x?.controller === true);
+    if (
+      ctl.length !== 1 ||
+      ctl[0].kind !== 'Deployment' ||
+      ctl[0].name !== app ||
+      ctl[0].uid !== dep.metadata.uid ||
+      !ownedBy(rs, app, slotId) ||
+      rs.metadata.deletionTimestamp !== undefined ||
+      !UUID.test(String(rs.metadata.uid))
+    )
+      refuse('replicaset-foreign');
+    const rg = rs.metadata.generation;
+    const st = rs.status ?? {};
+    if (!(st.observedGeneration >= (rg ?? 0))) refuse('replicaset-stale');
+    if (annotationsOf(rs)[REVISION] === revision) {
+      current.push(rs);
+      if (rs.spec?.replicas !== 1) refuse('replicaset-not-one');
+      for (const n of ['replicas', 'readyReplicas', 'availableReplicas'])
+        if (st[n] !== 1) refuse('replicaset-not-converged');
+      if (!zeroed(st, ['terminatingReplicas']))
+        refuse('replicaset-terminating');
+      if (!tplOk(rs.spec?.template)) refuse('mode-template-mismatch');
+    } else {
+      if (rs.spec?.replicas !== 0) refuse('replicaset-old-nonzero');
+      if (
+        !zeroed(st, [
+          'replicas',
+          'readyReplicas',
+          'availableReplicas',
+          'fullyLabeledReplicas',
+          'terminatingReplicas',
+        ])
+      )
+        refuse('replicaset-old-nonzero');
+    }
+  }
+  if (current.length !== 1) refuse('replicaset-current-ambiguous');
+  const rsCur = current[0];
+
+  const pods = ofKind(inv, 'Pod').filter(
+    (p) =>
+      labels(p).app === app ||
+      owners(p).some(
+        (x) =>
+          rss.some(
+            (r) => r.metadata.uid === x?.uid || r.metadata.name === x?.name,
+          ) ||
+          (x?.kind === 'Deployment' && x.name === app),
+      ),
+  );
+  if (pods.length !== 1) refuse('pod-count');
+  const pod = pods[0];
+  const pc = owners(pod).filter((x) => x?.controller === true);
+  if (
+    pod.metadata.deletionTimestamp !== undefined ||
+    !UUID.test(String(pod.metadata.uid)) ||
+    pc.length !== 1 ||
+    pc[0].kind !== 'ReplicaSet' ||
+    pc[0].name !== rsCur.metadata.name ||
+    pc[0].uid !== rsCur.metadata.uid ||
+    !ownedBy(pod, app, slotId)
+  )
+    refuse('pod-foreign');
+  if (
+    mode === 'selected-enabled' && app === 'game-api'
+      ? annotationsOf(pod)[D08_ANNOTATION] !== launchId ||
+        !(pod.spec?.containers?.[0]?.env ?? []).some(
+          (e) => e?.name === D08_LAUNCH_ENV && e.value === launchId,
+        )
+      : mode === 'ordinary-disabled' &&
+        templateHasD08({ metadata: pod.metadata, spec: pod.spec })
+  )
+    refuse('mode-template-mismatch');
+  const conds = pod.status?.conditions;
+  if (
+    pod.status?.phase !== 'Running' ||
+    !Array.isArray(conds) ||
+    !conds.some((c) => c?.type === 'Ready' && c.status === 'True')
+  )
+    refuse('pod-not-ready');
+  const statuses = pod.status.containerStatuses;
+  if (
+    !Array.isArray(statuses) ||
+    statuses.length !== 1 ||
+    statuses[0].name !== container ||
+    statuses[0].ready !== true ||
+    !isObj(statuses[0].state?.running) ||
+    typeof statuses[0].imageID !== 'string' ||
+    statuses[0].imageID === '' ||
+    typeof statuses[0].containerID !== 'string' ||
+    statuses[0].containerID === '' ||
+    !isCount(statuses[0].restartCount)
+  )
+    refuse('pod-container-mismatch');
+  if (
+    pod.spec?.containers?.length !== 1 ||
+    pod.spec.containers[0].image !== image
+  )
+    refuse('pod-container-mismatch');
+
+  const slices = ofKind(inv, 'EndpointSlice').filter(
+    (e) =>
+      labels(e)['kubernetes.io/service-name'] === app ||
+      owners(e).some((x) => x?.kind === 'Service' && x.name === app),
+  );
+  if (slices.length === 0) refuse('endpoint-missing');
+  let endpoints = 0;
+  for (const slice of slices) {
+    const so = owners(slice).filter((x) => x?.kind === 'Service');
+    if (
+      labels(slice)['kubernetes.io/service-name'] !== app ||
+      so.length !== 1 ||
+      so[0].name !== app ||
+      so[0].uid !== svc.metadata.uid ||
+      slice.metadata.deletionTimestamp !== undefined ||
+      !Array.isArray(slice.endpoints)
+    )
+      refuse('endpoint-foreign');
+    for (const ep of slice.endpoints) {
+      endpoints += 1;
+      const c = ep?.conditions;
+      const ref = ep?.targetRef;
+      if (
+        !isObj(c) ||
+        c.ready !== true ||
+        c.serving === false ||
+        c.terminating === true ||
+        !isObj(ref) ||
+        ref.kind !== 'Pod' ||
+        ref.namespace !== namespace ||
+        ref.name !== pod.metadata.name ||
+        ref.uid !== pod.metadata.uid
+      )
+        refuse('endpoint-mismatch');
+    }
+  }
+  if (endpoints !== 1) refuse('endpoint-count');
+  return {
+    deploymentUid: dep.metadata.uid,
+    deploymentGeneration: gen,
+    rsUid: rsCur.metadata.uid,
+    rsGeneration: rsCur.metadata.generation ?? 0,
+    serviceUid: svc.metadata.uid,
+    podName: pod.metadata.name,
+    podUid: pod.metadata.uid,
+    containerName: container,
+    containerId: statuses[0].containerID,
+    imageId: statuses[0].imageID,
+    restartCount: statuses[0].restartCount,
+    image,
+  };
+}
+
+const TARGET_KEYS = Object.freeze([
+  'namespace',
+  'namespaceUid',
+  'deploymentUid',
+  'deploymentGeneration',
+  'rsUid',
+  'rsGeneration',
+  'serviceUid',
+  'podName',
+  'podUid',
+  'containerName',
+  'containerId',
+  'imageId',
+  'restartCount',
+  'runtimeGeneration',
+  'mode',
+  'launchId',
+  'tiltPid',
+  'tiltStartTicks',
+  'forwardPid',
+  'forwardStartTicks',
+]);
+/** @param {any} a @param {any} b */
+export function sameNativeTarget(a, b) {
+  return (
+    isObj(a) &&
+    isObj(b) &&
+    exactKeys(a, TARGET_KEYS) &&
+    exactKeys(b, TARGET_KEYS) &&
+    TARGET_KEYS.every((k) => a[k] === b[k])
+  );
+}
+
+/**
+ * Selects the sole exact API execution target. All cluster access via `io`:
+ * `readInventory(owner)`, `classify(owner,inv,expected)`, `run(file,args,opts)`,
+ * `parseRuntime`, `runtimeReadiness`, `resolveImageIds(image)`,
+ * `observeProcesses()` -> `{tilt:{state,pid,processStartTicks},forward:{...}}`.
+ *
+ * @param {Record<string, any>} scope `{owner,session,mode,namespaceUid,plan}`
+ * @param {Record<string, any>} io
+ */
+export function selectNativeApiTarget(scope, io) {
+  return guarded(() => {
+    const { owner, session, mode, namespaceUid } = scope;
+    if (mode !== 'ordinary-disabled' && mode !== 'selected-enabled')
+      refuse('mode-invalid');
+    const launchId =
+      mode === 'selected-enabled'
+        ? (session?.d08Fixture?.launchId ?? null)
+        : null;
+    if (mode === 'selected-enabled' && !UUID.test(String(launchId)))
+      refuse('launch-missing');
+
+    const readOnce = () => {
+      const inv = io.readInventory(owner);
+      if (!isObj(inv) || inv.kind !== 'present')
+        refuse('inventory-unavailable');
+      if (inv.namespace?.metadata?.uid !== namespaceUid)
+        refuse('namespace-uid-mismatch');
+      const expected =
+        mode === 'selected-enabled'
+          ? {
+              namespaceUid,
+              roles: session.d08Fixture.roles,
+            }
+          : null;
+      const cls = io.classify(owner, inv, expected);
+      if (
+        !isObj(cls) ||
+        cls.ok !== true ||
+        cls.namespaceUid !== namespaceUid ||
+        cls.state !== (mode === 'selected-enabled' ? 'enabled' : 'disabled')
+      )
+        refuse(
+          isObj(cls) && typeof cls.reason === 'string'
+            ? cls.reason
+            : 'classify-refused',
+        );
+      const base = {
+        slotId: owner.slotId,
+        namespace: owner.namespace,
+        mode,
+        launchId,
+      };
+      const api = deriveRoleGraph(inv, {
+        ...base,
+        app: 'game-api',
+        container: 'api',
+      });
+      // Ordinary also needs the positive owned web graph (no selected fields).
+      const web = deriveRoleGraph(inv, {
+        ...base,
+        app: 'game-web',
+        container: 'web',
+        mode: mode === 'ordinary-disabled' ? 'web-ordinary' : 'web-selected',
+      });
+      if (mode === 'selected-enabled') {
+        const roles = session.d08Fixture.roles;
+        if (
+          roles.api.uid !== api.deploymentUid ||
+          roles.web.uid !== web.deploymentUid ||
+          cls.roles?.api?.generation !== api.deploymentGeneration ||
+          cls.roles?.web?.generation !== web.deploymentGeneration ||
+          roles.api.generation > api.deploymentGeneration
+        )
+          refuse('role-record-mismatch');
+      }
+      return api;
+    };
+
+    const first = readOnce();
+    const accepted = io.resolveImageIds(first.image);
+    if (
+      !Array.isArray(accepted) ||
+      accepted.length === 0 ||
+      !accepted.some(
+        (id) => typeof id === 'string' && first.imageId.includes(id),
+      )
+    )
+      refuse('image-digest-mismatch');
+    if (mode === 'selected-enabled') {
+      const ready = io.observeReady();
+      if (
+        !isObj(ready) ||
+        ready.ok !== true ||
+        ready.roles?.api?.uid !== first.deploymentUid ||
+        ready.roles?.api?.generation !== first.deploymentGeneration
+      )
+        refuse('selected-ready-refused');
+    }
+    const procs = io.observeProcesses();
+    if (
+      !isObj(procs) ||
+      procs.tilt?.state !== 'owned' ||
+      procs.forward?.state !== 'owned'
+    )
+      refuse('process-not-owned');
+
+    const slot = owner.slotId;
+    const exec = io.run(
+      'kubectl',
+      [
+        '--context',
+        KUBE_CONTEXT,
+        '-n',
+        owner.namespace,
+        'exec',
+        first.podName,
+        '-c',
+        'api',
+        '--',
+        'node',
+        '/app/tools/dev-environments/runtime/status.mjs',
+        '--receipt-role',
+        'api',
+        '--compiled-entry',
+        '/app/apps/api/dist/src/main.js',
+        '--receipt-dir',
+        '/tmp/offscreen-dev-runtime',
+        '--environment-id',
+        slot,
+      ],
+      { timeoutMs: 10_000, maxBuffer: 1024 * 1024 },
+    );
+    const observation = io.parseRuntime(exec);
+    const readiness = io.runtimeReadiness(observation, slot);
+    if (
+      !isObj(readiness) ||
+      readiness.ready !== true ||
+      readiness.currentGeneration === null ||
+      readiness.currentGeneration === undefined
+    )
+      refuse('runtime-not-ready');
+
+    const second = readOnce();
+    if (!deepEqual(first, second)) refuse('target-drift');
+    const after = io.observeProcesses();
+    if (
+      !deepEqual(
+        [
+          procs.tilt.pid,
+          procs.tilt.processStartTicks,
+          procs.forward.pid,
+          procs.forward.processStartTicks,
+        ],
+        [
+          after?.tilt?.pid,
+          after?.tilt?.processStartTicks,
+          after?.forward?.pid,
+          after?.forward?.processStartTicks,
+        ],
+      ) ||
+      after.tilt.state !== 'owned' ||
+      after.forward.state !== 'owned'
+    )
+      refuse('process-drift');
+    return {
+      ok: true,
+      target: Object.freeze({
+        namespace: owner.namespace,
+        namespaceUid,
+        deploymentUid: first.deploymentUid,
+        deploymentGeneration: first.deploymentGeneration,
+        rsUid: first.rsUid,
+        rsGeneration: first.rsGeneration,
+        serviceUid: first.serviceUid,
+        podName: first.podName,
+        podUid: first.podUid,
+        containerName: 'api',
+        containerId: first.containerId,
+        imageId: first.imageId,
+        restartCount: first.restartCount,
+        runtimeGeneration: readiness.currentGeneration,
+        mode,
+        launchId,
+        tiltPid: procs.tilt.pid,
+        tiltStartTicks: procs.tilt.processStartTicks,
+        forwardPid: procs.forward.pid,
+        forwardStartTicks: procs.forward.processStartTicks,
+      }),
+    };
+  });
+}
+
+/**
+ * Observes the exact current native scope (caller holds the slot lock).
+ * `io`: `git()`->{sha,clean,checkout}, `registryRoot`, `readRegistry(root)`,
+ * `lookupEnvironment`, `readSession(root,slot)`->readEnvironmentSessionState
+ * shape, `observeOwnership({owner,session})`, `deriveTenant(slot)`, plus the
+ * selectNativeApiTarget adapters.
+ *
+ * @param {Record<string, any>} plan
+ * @param {Record<string, any>} io
+ */
+export function observeNativeScope(plan, io) {
+  return guarded(() => {
+    const git = io.git();
+    if (
+      !isObj(git) ||
+      git.sha !== plan.sourceSha ||
+      git.clean !== true ||
+      git.checkout !== plan.checkoutPath
+    )
+      refuse('checkout-mismatch');
+    const registry = io.readRegistry(io.registryRoot);
+    const owner = io.lookupEnvironment(registry, plan.slotId);
+    if (
+      !isObj(owner) ||
+      owner.slotId !== plan.slotId ||
+      owner.worktreePath !== plan.checkoutPath ||
+      owner.namespace !== `offscreen-dev-${plan.slotId.slice(4)}`
+    )
+      refuse('owner-mismatch');
+    // Reject any optional active/selected role.
+    if (
+      (owner.agentWorker?.selected ?? false) === true ||
+      (owner.apiFoundation?.selected ?? false) === true
+    )
+      refuse('optional-role-selected');
+    const tenant = io.deriveTenant(plan.slotId);
+    if (tenant?.database !== `dev_${plan.slotId.slice(4)}`)
+      refuse('tenant-mismatch');
+    const read = io.readSession(io.sessionRoot, plan.slotId);
+    if (!isObj(read) || read.state !== 'present' || read.pending === true)
+      refuse('session-unavailable');
+    const session = read.session;
+    const own = io.observeOwnership({ owner, session });
+    if (!isObj(own) || own.state !== 'active') refuse('ownership-not-active');
+    for (const f of ['parked', 'released', 'stopped', 'parkIncomplete'])
+      if (session[f] === true) refuse('session-not-current');
+    const fixture = session.d08Fixture;
+    let mode;
+    if (
+      fixture === undefined ||
+      fixture === null ||
+      fixture.phase === 'disabled'
+    )
+      mode = 'ordinary-disabled';
+    else if (fixture.phase === 'active') mode = 'selected-enabled';
+    else refuse('fixture-phase');
+    const scope = {
+      owner,
+      session,
+      mode,
+      namespaceUid: plan.namespaceUid,
+      plan,
+    };
+    if (mode === 'selected-enabled') {
+      if (fixture.namespaceUid !== plan.namespaceUid)
+        refuse('namespace-uid-mismatch');
+    }
+    const sel = selectNativeApiTarget(scope, io);
+    if (!sel.ok) return sel;
+    return {
+      ok: true,
+      owner,
+      session,
+      mode,
+      namespaceUid: plan.namespaceUid,
+      apiTarget: sel.target,
+    };
+  });
+}
+
+/* --------------------------------------------------------------- receipt -- */
+
+export const RECEIPT_PHASES = Object.freeze([
+  'planned',
+  'absent-proved',
+  'seeded',
+  'seed-uncertain',
+  'parked',
+  'enabled',
+  'session-uncertain',
+  'fault-uncertain',
+  'disabled',
+  'cleanup-uncertain',
+  'complete',
+]);
+const RECEIPT_KEYS = Object.freeze([
+  'version',
+  'runId',
+  'sourceSha',
+  'slotId',
+  'namespaceUid',
+  'checkoutPath',
+  'phase',
+  'emails',
+  'users',
+  'sessions',
+  'seedSha256',
+  'pendingOperation',
+  'proofCodes',
+]);
+const UNCERTAIN = Object.freeze({
+  'seed-uncertain': ['seed'],
+  'session-uncertain': ['expire', 'revoke'],
+  'fault-uncertain': ['fault'],
+  'cleanup-uncertain': ['cleanup'],
+});
+const KNOWN = ['seeded', 'parked', 'enabled', 'disabled'];
+const TRANSITIONS = Object.freeze({
+  planned: ['absent-proved'],
+  'absent-proved': ['seed-uncertain'],
+  'seed-uncertain': ['seeded', 'absent-proved'],
+  seeded: [
+    'parked',
+    'enabled',
+    'disabled',
+    'session-uncertain',
+    'fault-uncertain',
+  ],
+  parked: [
+    'seeded',
+    'enabled',
+    'disabled',
+    'session-uncertain',
+    'fault-uncertain',
+  ],
+  enabled: [
+    'seeded',
+    'parked',
+    'disabled',
+    'session-uncertain',
+    'fault-uncertain',
+  ],
+  disabled: [
+    'seeded',
+    'parked',
+    'enabled',
+    'session-uncertain',
+    'fault-uncertain',
+    'cleanup-uncertain',
+  ],
+  'session-uncertain': KNOWN,
+  'fault-uncertain': KNOWN,
+  'cleanup-uncertain': ['complete', 'disabled'],
+  complete: [],
+});
+const SESSION_OWNER = Object.freeze({ A1: 'A', A2: 'A', B1: 'B' });
+
+/** @param {string} runId */
+export function nativeEmails(runId) {
+  return {
+    A: { email: `d08-${runId}-a@example.invalid`, name: `D08 ${runId} A` },
+    B: { email: `d08-${runId}-b@example.invalid`, name: `D08 ${runId} B` },
+  };
+}
+
+/**
+ * Closed receipt validator. Throws Refusal.
+ * @param {any} r
+ */
+function validateReceipt(r) {
+  if (!isObj(r) || !exactKeys(r, RECEIPT_KEYS)) refuse('receipt-keys');
+  if (
+    r.version !== 1 ||
+    !UUID.test(r.runId) ||
+    !SHA40.test(r.sourceSha) ||
+    !SLOT.test(r.slotId) ||
+    !UUID.test(r.namespaceUid) ||
+    typeof r.checkoutPath !== 'string' ||
+    !isAbsolute(r.checkoutPath) ||
+    !RECEIPT_PHASES.includes(r.phase)
+  )
+    refuse('receipt-invalid');
+  const em = nativeEmails(r.runId);
+  if (!deepEqual(r.emails, { A: em.A.email, B: em.B.email }))
+    refuse('receipt-emails');
+  if (r.seedSha256 !== null && !SHA256.test(r.seedSha256))
+    refuse('receipt-seed');
+  if (
+    !Array.isArray(r.proofCodes) ||
+    r.proofCodes.length > 64 ||
+    r.proofCodes.some(
+      (c) => typeof c !== 'string' || !/^[a-z0-9-]{1,48}$/.test(c),
+    )
+  )
+    refuse('receipt-proof-codes');
+  const pre = ['planned', 'absent-proved', 'seed-uncertain'].includes(r.phase);
+  if (pre) {
+    if (r.users !== null || r.sessions !== null) refuse('receipt-identity');
+  } else if (r.users === null || r.sessions === null) {
+    refuse('receipt-identity');
+  }
+  if (!pre) {
+    if (
+      !isObj(r.users) ||
+      !exactKeys(r.users, ['A', 'B']) ||
+      !isObj(r.sessions) ||
+      !exactKeys(r.sessions, ['A1', 'A2', 'B1'])
+    )
+      refuse('receipt-identity');
+    for (const k of ['A', 'B']) {
+      const u = r.users[k];
+      if (
+        !isObj(u) ||
+        !exactKeys(u, ['id', 'email', 'name']) ||
+        !OPAQUE_ID.test(u.id) ||
+        u.email !== em[k].email ||
+        u.name !== em[k].name
+      )
+        refuse('receipt-identity');
+    }
+    if (r.users.A.id === r.users.B.id) refuse('receipt-identity');
+    const ids = new Set();
+    for (const [k, s] of Object.entries(r.sessions)) {
+      if (
+        !isObj(s) ||
+        !exactKeys(s, ['id', 'userId', 'state', 'expiredAt']) ||
+        !OPAQUE_ID.test(s.id) ||
+        s.userId !== r.users[SESSION_OWNER[k]].id ||
+        !['valid', 'expired', 'revoked'].includes(s.state) ||
+        (s.state === 'expired'
+          ? typeof s.expiredAt !== 'string' || s.expiredAt.length > 40
+          : s.expiredAt !== null) ||
+        (k !== 'A1' && s.state === 'expired') ||
+        (k !== 'B1' && s.state === 'revoked')
+      )
+        refuse('receipt-sessions');
+      ids.add(s.id);
+    }
+    if (ids.size !== 3) refuse('receipt-sessions');
+  }
+  const u = UNCERTAIN[r.phase];
+  if (u) {
+    const p = r.pendingOperation;
+    if (
+      !isObj(p) ||
+      !exactKeys(p, ['operationId', 'op', 'sessionKey']) ||
+      !UUID.test(p.operationId) ||
+      !u.includes(p.op) ||
+      p.sessionKey !==
+        (p.op === 'expire' ? 'A1' : p.op === 'revoke' ? 'B1' : null)
+    )
+      refuse('receipt-pending');
+  } else if (r.pendingOperation !== null) refuse('receipt-pending');
+}
+
+/** @param {any} r */
+export function serializeReceipt(r) {
+  validateReceipt(r);
+  const ordered = {};
+  for (const k of RECEIPT_KEYS) ordered[k] = r[k];
+  return `${JSON.stringify(ordered)}\n`;
+}
+
+/**
+ * Validates a single closed transition between two valid receipts.
+ * @param {any} prior @param {any} next @param {{noProceed?: boolean}} opts
+ */
+function validateTransition(prior, next, opts) {
+  for (const k of [
+    'version',
+    'runId',
+    'sourceSha',
+    'slotId',
+    'namespaceUid',
+    'checkoutPath',
+  ])
+    if (prior[k] !== next[k]) refuse('receipt-scope-changed');
+  if (!deepEqual(prior.emails, next.emails)) refuse('receipt-scope-changed');
+  if (prior.users !== null && !deepEqual(prior.users, next.users))
+    refuse('receipt-identity-replaced');
+  if (
+    prior.seedSha256 !== null &&
+    prior.seedSha256 !== next.seedSha256 &&
+    !(opts.noProceed && next.phase === 'absent-proved')
+  )
+    refuse('receipt-seed-changed');
+  if (prior.sessions !== null) {
+    for (const k of ['A1', 'A2', 'B1']) {
+      const a = prior.sessions[k];
+      const b = next.sessions?.[k];
+      if (!b || a.id !== b.id || a.userId !== b.userId)
+        refuse('receipt-identity-replaced');
+      if (a.state !== b.state && a.state !== 'valid')
+        refuse('receipt-session-regressed');
+      if (a.state !== 'valid' && !deepEqual(a, b))
+        refuse('receipt-session-regressed');
+    }
+  }
+  if (prior.phase === next.phase) {
+    // Same-phase progress only: no pending, proof codes may grow, session state
+    // may advance (after an intent already recorded) never here; seed/absent proof.
+    if (prior.pendingOperation !== null || next.pendingOperation !== null)
+      refuse('transition-refused');
+    if (!deepEqual(prior.sessions, next.sessions)) refuse('transition-refused');
+    return;
+  }
+  if (!TRANSITIONS[prior.phase].includes(next.phase))
+    refuse('transition-refused');
+  if (
+    prior.phase === 'seed-uncertain' &&
+    next.phase === 'absent-proved' &&
+    !opts.noProceed
+  )
+    refuse('transition-refused');
+  if (
+    prior.phase === 'cleanup-uncertain' &&
+    next.phase === 'disabled' &&
+    !opts.noProceed
+  )
+    refuse('transition-refused');
+  // Intent entry: pending operation must be fresh and not equal prior's.
+  if (UNCERTAIN[next.phase]) {
+    if (UNCERTAIN[prior.phase]) refuse('transition-refused');
+    if (next.phase === 'seed-uncertain' && next.seedSha256 === null)
+      refuse('transition-refused');
+    if (next.phase !== 'seed-uncertain' && prior.users === null)
+      refuse('transition-refused');
+    // Unchanged session metadata at intent time.
+    if (!deepEqual(prior.sessions, next.sessions)) refuse('transition-refused');
+  }
+  if (
+    UNCERTAIN[prior.phase] &&
+    next.phase === 'seeded' &&
+    prior.phase === 'seed-uncertain'
+  ) {
+    if (next.users === null || next.sessions === null)
+      refuse('transition-refused');
+    if (Object.values(next.sessions).some((s) => s.state !== 'valid'))
+      refuse('transition-refused');
+  }
+  if (
+    next.phase === 'complete' &&
+    (next.sessions.A1.state === 'valid' || next.sessions.B1.state !== 'revoked')
+  )
+    refuse('transition-refused');
+}
+
+/**
+ * Creates (prior=null) or CAS-replaces the private run receipt.
+ * `io.fs` default is node:fs; `io.dirMode` etc fixed by this function.
+ *
+ * @param {string} path
+ * @param {any} prior
+ * @param {any} next
+ * @param {{fs?: Record<string, Function>, noProceed?: boolean, slotLock?: any}} [io]
+ */
+export function writeRunReceipt(path, prior, next, io = {}) {
+  return guarded(() => {
+    const fs = io.fs ?? defaultReceiptFs();
+    if (io.slotLock && io.slotLock.isHeld?.() !== true) refuse('lock-not-held');
+    const nextBytes = serializeReceipt(next);
+    if (prior === null) {
+      if (next.phase !== 'planned') refuse('transition-refused');
+      fs.mkdirPrivate(dirname(path));
+      fs.createExclusive(path, nextBytes);
+      if (fs.readText(path) !== nextBytes) refuse('receipt-readback');
+      return { ok: true, receipt: next };
+    }
+    const priorBytes = serializeReceipt(prior);
+    validateTransition(prior, next, io);
+    let onDisk;
+    try {
+      onDisk = fs.readText(path);
+    } catch {
+      return refuse('receipt-unreadable');
+    }
+    if (onDisk !== priorBytes) refuse('receipt-prior-mismatch');
+    fs.replaceAtomic(path, nextBytes);
+    if (fs.readText(path) !== nextBytes) refuse('receipt-readback');
+    return { ok: true, receipt: next };
+  });
+}
+
+/** Real filesystem adapter (mode 0600 file, 0700 dir, fsync). */
+export function defaultReceiptFs() {
+  return {
+    mkdirPrivate(dir) {
+      mkdirSync(dir, { recursive: true, mode: 0o700 });
+    },
+    createExclusive(path, text) {
+      const fd = openSync(path, 'wx', 0o600);
+      try {
+        writeSync(fd, text);
+        fsyncSync(fd);
+      } finally {
+        closeSync(fd);
+      }
+    },
+    readText(path) {
+      return readFileSync(path, 'utf8');
+    },
+    replaceAtomic(path, text) {
+      const tmp = `${path}.${randomUUID()}.tmp`;
+      const fd = openSync(tmp, 'wx', 0o600);
+      try {
+        writeSync(fd, text);
+        fsyncSync(fd);
+      } finally {
+        closeSync(fd);
+      }
+      renameSync(tmp, path);
+    },
+  };
+}
+
+/** @param {Record<string, any>} plan */
+export function initialRunReceipt(plan) {
+  const em = nativeEmails(plan.runId);
+  return {
+    version: 1,
+    runId: plan.runId,
+    sourceSha: plan.sourceSha,
+    slotId: plan.slotId,
+    namespaceUid: plan.namespaceUid,
+    checkoutPath: plan.checkoutPath,
+    phase: 'planned',
+    emails: { A: em.A.email, B: em.B.email },
+    users: null,
+    sessions: null,
+    seedSha256: null,
+    pendingOperation: null,
+    proofCodes: [],
+  };
+}
+
+/* -------------------------------------------------------------- capacity -- */
+
+/** Fixed read-only snapshot SQL; identifiers are validated literals. */
+function capacitySql(tenant, opened) {
+  const db = tenant.database;
+  const role = tenant.runtimeRole;
+  if (!/^dev_[1-9][0-9]*$/.test(db) || !/^dev_[1-9][0-9]*_run$/.test(role))
+    refuse('tenant-identifier');
+  const helper = opened
+    ? `(SELECT count(*) FROM pg_stat_activity WHERE pid=${opened.backendPid} AND (extract(epoch from backend_start)*1000000)::bigint=${opened.backendStartUs} AND datname='${db}' AND usename='${role}' AND backend_type='client backend')`
+    : `0`;
+  return `SELECT current_setting('server_version_num'), current_setting('max_connections'), current_setting('superuser_reserved_connections'), COALESCE(current_setting('reserved_connections', true), ''), pg_is_in_recovery()::text, r.rolconnlimit, r.rolcanlogin::text, r.rolsuper::text, d.datconnlimit, d.datallowconn::text, (SELECT count(*) FROM pg_stat_activity WHERE backend_type IN ('client backend','walsender')), (SELECT count(*) FROM pg_stat_activity WHERE usename='${role}' AND backend_type='client backend'), (SELECT count(*) FROM pg_stat_activity WHERE datname='${db}' AND backend_type='client backend'), ${helper} FROM pg_roles r, pg_database d WHERE r.rolname='${role}' AND d.datname='${db}'`;
+}
+
+/**
+ * Read-only before/after-open capacity admission.
+ *
+ * `opened` null = pre-connect (headroom >= 3); `{backendPid,backendStartUs}`
+ * = after-open (headroom >= 2, exact helper backend matched). The observer
+ * backend is counted by the server and never subtracted. `io`:
+ * `run(file,args,opts)`, `deriveTenant(slot)`, `assertReadOnly(queries)`.
+ *
+ * @param {Record<string, any>} scope
+ * @param {null | {backendPid: number, backendStartUs: string}} opened
+ * @param {Record<string, any>} io
+ */
+export function readCapacity(scope, opened, io) {
+  return guarded(() => {
+    if (opened !== null) {
+      if (
+        !isObj(opened) ||
+        !Number.isSafeInteger(opened.backendPid) ||
+        opened.backendPid <= 0 ||
+        typeof opened.backendStartUs !== 'string' ||
+        !/^[1-9][0-9]{0,24}$/.test(opened.backendStartUs)
+      )
+        refuse('opened-invalid');
+    }
+    const tenant = io.deriveTenant(scope.owner.slotId);
+    const sql = capacitySql(tenant, opened);
+    io.assertReadOnly([sql]);
+    const opts = { timeoutMs: 5_000, maxBuffer: 64 * 1024 };
+    const kubectl = (args) => {
+      const r = io.run(
+        'kubectl',
+        ['--context', PG_CONTEXT, '-n', PG_NAMESPACE, ...args],
+        opts,
+      );
+      if (
+        !isObj(r) ||
+        r.error ||
+        r.signal ||
+        r.status !== 0 ||
+        typeof r.stdout !== 'string'
+      )
+        refuse('capacity-unavailable');
+      return r.stdout;
+    };
+    let pod;
+    let cluster;
+    try {
+      pod = JSON.parse(kubectl(['get', 'pod', PG_POD, '-o', 'json']));
+      cluster = JSON.parse(
+        kubectl([
+          'get',
+          'clusters.postgresql.cnpg.io',
+          PG_CLUSTER,
+          '-o',
+          'json',
+        ]),
+      );
+    } catch (e) {
+      if (e instanceof Refusal) throw e;
+      return refuse('capacity-malformed');
+    }
+    const ctl = (pod?.metadata?.ownerReferences ?? []).filter(
+      (x) => x?.controller === true,
+    );
+    if (
+      pod?.metadata?.name !== PG_POD ||
+      cluster?.metadata?.name !== PG_CLUSTER ||
+      !UUID.test(String(cluster.metadata.uid)) ||
+      ctl.length !== 1 ||
+      ctl[0].uid !== cluster.metadata.uid
+    )
+      refuse('capacity-not-primary-owned');
+    const out = kubectl([
+      'exec',
+      PG_POD,
+      '-c',
+      'postgres',
+      '--',
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      'postgres',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-A',
+      '-t',
+      '-F',
+      '|',
+      '-c',
+      sql,
+    ]);
+    const rows = out.split('\n').filter((l) => l.trim() !== '');
+    if (rows.length !== 1) refuse('capacity-malformed');
+    const f = rows[0].split('|');
+    if (f.length !== 14) refuse('capacity-malformed');
+    const int = (s) => {
+      if (!/^-?[0-9]{1,12}$/.test(s)) refuse('capacity-malformed');
+      return Number(s);
+    };
+    const version = int(f[0]);
+    const maxConn = int(f[1]);
+    const suReserved = int(f[2]);
+    let reserved = 0;
+    if (f[3] === '') {
+      if (version >= 160000) refuse('capacity-unknown');
+    } else reserved = int(f[3]);
+    if (f[4] !== 'false') refuse('capacity-not-primary');
+    const roleLimit = int(f[5]);
+    if (f[6] !== 'true' || f[7] !== 'false' || f[9] !== 'true')
+      refuse('capacity-role-ineligible');
+    const dbLimit = int(f[8]);
+    const globalCount = int(f[10]);
+    const roleCount = int(f[11]);
+    const dbCount = int(f[12]);
+    const helperCount = int(f[13]);
+    if (
+      maxConn <= 0 ||
+      suReserved < 0 ||
+      reserved < 0 ||
+      roleLimit < -1 ||
+      dbLimit < -1 ||
+      globalCount < 0 ||
+      roleCount < 0 ||
+      dbCount < 0
+    )
+      refuse('capacity-unknown');
+    const head = {
+      global: maxConn - suReserved - reserved - globalCount,
+      role: roleLimit === -1 ? Infinity : roleLimit - roleCount,
+      db: dbLimit === -1 ? Infinity : dbLimit - dbCount,
+    };
+    const need = opened === null ? HEADROOM_PRE : HEADROOM_OPENED;
+    if (opened !== null && helperCount !== 1)
+      refuse('helper-backend-unmatched');
+    if (head.global < need || head.role < need || head.db < need)
+      refuse('capacity-insufficient');
+    return {
+      ok: true,
+      headroom: head,
+      helperMatched: opened !== null,
+    };
+  });
+}
+
+/* ------------------------------------------------------------- transport -- */
+
+/** @param {any} frame */
+const encodeFrame = (frame) => `${JSON.stringify(frame)}\n`;
+
+/**
+ * Real bounded kubectl transport. Used only by the separately authorized
+ * native runner; never constructed in source tests.
+ *
+ * @param {string[]} argv kubectl arguments (without the binary)
+ */
+export function defaultOpenExec(argv) {
+  const child = spawn('kubectl', argv, { stdio: ['pipe', 'pipe', 'ignore'] });
+  const lines = [];
+  const waiters = [];
+  let buf = '';
+  let total = 0;
+  let ended = false;
+  const flush = () => {
+    while (waiters.length && (lines.length || ended)) {
+      const w = waiters.shift();
+      clearTimeout(w.timer);
+      w.resolve(lines.length ? lines.shift() : null);
+    }
+  };
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', (c) => {
+    total += Buffer.byteLength(c);
+    if (total > STDOUT_MAX_BYTES) {
+      child.kill('SIGKILL');
+      ended = true;
+      lines.length = 0;
+      flush();
+      return;
+    }
+    buf += c;
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      lines.push(buf.slice(0, i));
+      buf = buf.slice(i + 1);
+    }
+    flush();
+  });
+  child.on('close', () => {
+    ended = true;
+    flush();
+  });
+  child.on('error', () => {
+    ended = true;
+    flush();
+  });
+  return {
+    write(text) {
+      return new Promise((resolve) => {
+        child.stdin.write(text, (err) => resolve(!err));
+      });
+    },
+    read(timeoutMs) {
+      return new Promise((resolve) => {
+        const w = {
+          resolve,
+          timer: setTimeout(
+            () => {
+              const i = waiters.indexOf(w);
+              if (i >= 0) waiters.splice(i, 1);
+              resolve(undefined);
+            },
+            Math.max(1, timeoutMs),
+          ),
+        };
+        waiters.push(w);
+        flush();
+      });
+    },
+    close() {
+      try {
+        child.stdin.end();
+      } catch {
+        /* closed */
+      }
+      child.kill('SIGTERM');
+    },
+  };
+}
+
+/* --------------------------------------------------------------- exec -- */
+
+const NEEDS_INTENT_PHASE = Object.freeze({
+  seed: 'seed-uncertain',
+  expire: 'session-uncertain',
+  revoke: 'session-uncertain',
+  fault: 'fault-uncertain',
+  cleanup: 'cleanup-uncertain',
+});
+const OP_PRECONDITION = Object.freeze({
+  preflight: ['planned'],
+  seed: ['absent-proved'],
+  verify: ['seeded', 'parked', 'enabled', 'disabled', 'complete'],
+  expire: ['seeded', 'parked', 'enabled'],
+  revoke: ['seeded', 'parked', 'enabled'],
+  cleanup: ['disabled'],
+  fault: ['seeded', 'parked', 'enabled', 'disabled'],
+  http: ['seeded', 'parked', 'enabled', 'disabled'],
+});
+
+/** @param {any} frame @param {string} operationId @param {string} sha */
+const correlated = (frame, operationId, sha) =>
+  isObj(frame) && frame.operationId === operationId && frame.sha256 === sha;
+
+/** Validates one mutation/verify result against the exact recorded identity. */
+function validateResult(op, request, result, prior) {
+  if (!isObj(result)) refuse('result-invalid');
+  const em = nativeEmails(request.runId);
+  if (op === 'preflight') {
+    if (result.absent !== true) refuse('result-invalid');
+    return;
+  }
+  if (op === 'seed') {
+    const { users, sessions } = result;
+    if (!isObj(users) || !isObj(sessions)) refuse('result-invalid');
+    for (const k of ['A', 'B']) {
+      const u = users[k];
+      if (
+        !isObj(u) ||
+        !OPAQUE_ID.test(u.id) ||
+        u.email !== em[k].email ||
+        u.name !== em[k].name
+      )
+        refuse('result-invalid');
+    }
+    const ids = new Set([users.A.id, users.B.id]);
+    for (const [k, owner] of Object.entries(SESSION_OWNER)) {
+      const s = sessions[k];
+      if (!isObj(s) || !OPAQUE_ID.test(s.id) || s.userId !== users[owner].id)
+        refuse('result-invalid');
+      ids.add(s.id);
+    }
+    if (ids.size !== 5) refuse('result-invalid');
+    return;
+  }
+  if (op === 'verify') {
+    if (request.verifyMode === 'clean') {
+      if (result.clean !== true) refuse('result-invalid');
+      return;
+    }
+    if (!isObj(result.sessions)) refuse('result-invalid');
+    for (const k of ['A1', 'A2', 'B1']) {
+      const want = prior.sessions[k];
+      const got = result.sessions[k];
+      if (
+        !isObj(got) ||
+        got.id !== want.id ||
+        got.userId !== want.userId ||
+        got.state !== want.state
+      )
+        refuse('result-invalid');
+    }
+    return;
+  }
+  if (op === 'expire') {
+    if (
+      result.sessionKey !== 'A1' ||
+      result.state !== 'expired' ||
+      typeof result.expiredAt !== 'string'
+    )
+      refuse('result-invalid');
+    return;
+  }
+  if (op === 'revoke') {
+    if (result.sessionKey !== 'B1' || result.state !== 'revoked')
+      refuse('result-invalid');
+    return;
+  }
+  if (op === 'cleanup') {
+    if (result.cleaned !== true || result.verified !== true)
+      refuse('result-invalid');
+    return;
+  }
+  if (op === 'fault') return;
+  if (op === 'http') {
+    if (JSON.stringify(result).length > REQUEST_MAX_BYTES)
+      refuse('result-invalid');
+    return;
+  }
+  refuse('result-invalid');
+}
+
+/** @param {any} prior @param {string} op @param {any} result @param {string} to */
+function advanceReceipt(prior, op, request, result, resolvedPhase) {
+  const next = clone(prior);
+  next.pendingOperation = null;
+  next.phase = resolvedPhase;
+  if (op === 'preflight')
+    next.proofCodes = [...prior.proofCodes, 'absence-proved'];
+  if (op === 'seed') {
+    next.users = {
+      A: {
+        id: result.users.A.id,
+        email: result.users.A.email,
+        name: result.users.A.name,
+      },
+      B: {
+        id: result.users.B.id,
+        email: result.users.B.email,
+        name: result.users.B.name,
+      },
+    };
+    next.sessions = {};
+    for (const [k] of Object.entries(SESSION_OWNER))
+      next.sessions[k] = {
+        id: result.sessions[k].id,
+        userId: result.sessions[k].userId,
+        state: 'valid',
+        expiredAt: null,
+      };
+    next.proofCodes = [...prior.proofCodes, 'seed-verified'];
+  }
+  if (op === 'expire') {
+    next.sessions.A1 = {
+      ...prior.sessions.A1,
+      state: 'expired',
+      expiredAt: result.expiredAt,
+    };
+    next.proofCodes = [...prior.proofCodes, 'expiry-verified'];
+  }
+  if (op === 'revoke') {
+    next.sessions.B1 = {
+      ...prior.sessions.B1,
+      state: 'revoked',
+      expiredAt: null,
+    };
+    next.proofCodes = [...prior.proofCodes, 'revoke-verified'];
+  }
+  if (op === 'cleanup')
+    next.proofCodes = [...prior.proofCodes, 'cleanup-verified'];
+  return next;
+}
+
+/**
+ * The only host exec adapter.
+ *
+ * `options`: `{plan, receiptPath, priorReceipt, slotLock, io, onFaultLocked?}`.
+ * `io`: `observe()` (fresh {ok,apiTarget} scope), `capacity(scope,opened)`,
+ * `helper()` -> {bytes}, `openExec(argv)` -> `{write,read,close}`, `now()`
+ * monotonic ms, `randomUUID()`, `writeReceipt(prior,next,opts)`.
+ *
+ * @param {Record<string, any>} scope
+ * @param {Record<string, any>} request `{op, mode?, sessionKey?, http?}`
+ * @param {Record<string, any>} options
+ */
+export async function execNativeFixture(scope, request, options) {
+  const { plan, priorReceipt, slotLock, io } = options;
+  let receipt = priorReceipt;
+  /** @param {string} reason @param {boolean} [uncertain] */
+  const fail = (reason, uncertain = false) => ({
+    ok: false,
+    reason,
+    receipt,
+    uncertain,
+  });
+  let session = null;
+  try {
+    if (!slotLock || slotLock.isHeld?.() !== true) return fail('lock-not-held');
+    if (!isObj(scope) || scope.mode === undefined || !isObj(scope.apiTarget))
+      return fail('scope-invalid');
+    if (!isObj(request) || !OPS.includes(request.op)) return fail('op-invalid');
+    validateReceipt(receipt);
+    const op = request.op;
+    if (
+      receipt.runId !== plan.runId ||
+      receipt.sourceSha !== plan.sourceSha ||
+      receipt.slotId !== plan.slotId ||
+      receipt.namespaceUid !== plan.namespaceUid ||
+      receipt.namespaceUid !== scope.namespaceUid
+    )
+      return fail('receipt-scope');
+    if (!OP_PRECONDITION[op].includes(receipt.phase))
+      return fail('out-of-order');
+    if (op === 'verify' && !['sessions', 'clean'].includes(request.mode))
+      return fail('request-invalid');
+    if (
+      op === 'verify' &&
+      (request.mode === 'clean') !== (receipt.phase === 'complete')
+    )
+      return fail('out-of-order');
+    if (
+      op === 'expire' &&
+      (request.sessionKey !== 'A1' || receipt.sessions.A1.state !== 'valid')
+    )
+      return fail('request-invalid');
+    if (
+      op === 'revoke' &&
+      (request.sessionKey !== 'B1' || receipt.sessions.B1.state !== 'valid')
+    )
+      return fail('request-invalid');
+    if (op === 'fault' && typeof options.onFaultLocked !== 'function')
+      return fail('fault-callback-missing');
+    if (op === 'http' && !isObj(request.http)) return fail('request-invalid');
+
+    const startedAt = io.now();
+    const remaining = () => OVERALL_DEADLINE_MS - (io.now() - startedAt);
+    const isDb = op !== 'http';
+    const mutating = MUTATING.has(op);
+
+    // Fresh same-target fence before any exec.
+    const pre = io.observe();
+    if (!pre.ok || !sameNativeTarget(pre.apiTarget, scope.apiTarget))
+      return fail('target-drift');
+    if (isDb) {
+      const cap = io.capacity(scope, null);
+      if (!cap.ok) return fail(cap.reason);
+    }
+
+    const helper = io.helper();
+    const bytes = Buffer.from(helper.bytes);
+    if (bytes.length === 0 || bytes.length > SOURCE_MAX_BYTES)
+      return fail('helper-size');
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const operationId = io.randomUUID();
+    if (!UUID.test(operationId)) return fail('operation-id');
+    const full = {
+      version: 1,
+      op,
+      operationId,
+      runId: plan.runId,
+      sourceSha: plan.sourceSha,
+      slot: plan.slotId,
+      mode: scope.mode,
+      verifyMode: op === 'verify' ? request.mode : null,
+      namespace: scope.owner.namespace,
+      namespaceUid: scope.namespaceUid,
+      gamePort: scope.owner.ports.game,
+      sessionKey: request.sessionKey ?? null,
+      users: receipt.users,
+      sessions: receipt.sessions,
+      http: op === 'http' ? request.http : null,
+    };
+    const requestText = JSON.stringify(full);
+    if (Buffer.byteLength(requestText) > REQUEST_MAX_BYTES)
+      return fail('request-too-large');
+    const first = encodeFrame({
+      sha256,
+      sourceB64: bytes.toString('base64'),
+      request: full,
+    });
+    if (Buffer.byteLength(first) > FRAME_MAX_BYTES)
+      return fail('frame-too-large');
+
+    const target = scope.apiTarget;
+    session = io.openExec([
+      '--context',
+      KUBE_CONTEXT,
+      '-n',
+      target.namespace,
+      'exec',
+      '-i',
+      target.podName,
+      '-c',
+      'api',
+      '--',
+      'node',
+      '--input-type=module',
+      '-e',
+      NATIVE_BOOTSTRAP,
+    ]);
+    const send = async (frame) =>
+      (await session.write(encodeFrame(frame))) === true;
+    const recv = async (limitMs) => {
+      const raw = await session.read(
+        Math.max(1, Math.min(limitMs, remaining())),
+      );
+      if (raw === undefined || raw === null) return null;
+      try {
+        const f = JSON.parse(raw);
+        return correlated(f, operationId, sha256) ? f : null;
+      } catch {
+        return null;
+      }
+    };
+
+    if (!(await session.write(first))) return fail('transport-failed');
+
+    if (!isDb) {
+      const frame = await recv(remaining());
+      if (!frame) return fail('transport-failed');
+      if (frame.type === 'refused') return fail('helper-refused');
+      if (frame.type !== 'result') return fail('frame-invalid');
+      validateResult('http', full, frame.result, receipt);
+      return { ok: true, result: frame.result, receipt };
+    }
+
+    const opened = await recv(Math.min(OPENED_TO_PROCEED_MS, remaining()));
+    if (!opened) return fail('transport-failed');
+    if (opened.type === 'refused') return fail('helper-refused');
+    if (
+      opened.type !== 'opened' ||
+      !Number.isSafeInteger(opened.backendPid) ||
+      opened.backendPid <= 0 ||
+      typeof opened.backendStartUs !== 'string' ||
+      !/^[1-9][0-9]{0,24}$/.test(opened.backendStartUs)
+    )
+      return fail('frame-invalid');
+    const openedAt = io.now();
+    const abort = async (reason) => {
+      await send({ type: 'abort', operationId, sha256 });
+      await recv(2_000);
+      return fail(reason);
+    };
+    const post = io.observe();
+    if (!post.ok || !sameNativeTarget(post.apiTarget, target))
+      return abort('target-drift');
+    const cap = io.capacity(scope, {
+      backendPid: opened.backendPid,
+      backendStartUs: opened.backendStartUs,
+    });
+    if (!cap.ok) return abort(cap.reason);
+    if (io.now() - openedAt > OPENED_TO_PROCEED_MS || remaining() <= 0)
+      return abort('deadline');
+
+    // Durable intent before the single proceed.
+    const intentPhase = NEEDS_INTENT_PHASE[op];
+    const priorKnown = receipt;
+    if (intentPhase) {
+      const intent = clone(receipt);
+      intent.phase = intentPhase;
+      intent.pendingOperation = {
+        operationId,
+        op,
+        sessionKey: op === 'expire' ? 'A1' : op === 'revoke' ? 'B1' : null,
+      };
+      if (op === 'seed') intent.seedSha256 = sha256;
+      const w = io.writeReceipt(receipt, intent, {});
+      if (!w.ok) return abort('intent-unpersisted');
+      receipt = w.receipt;
+    }
+    if (!(await send({ type: 'proceed', operationId, sha256 }))) {
+      return fail('ack-lost', mutating);
+    }
+
+    let outcome;
+    if (op === 'fault') {
+      const locked = await recv(Math.min(FAULT_LOCK_WATCHDOG_MS, remaining()));
+      if (!locked || locked.type !== 'locked')
+        return fail('fault-not-locked', true);
+      let commands = 0;
+      let finalKind = null;
+      const command = async (cmd) => {
+        commands += 1;
+        if (commands > MAX_FAULT_COMMANDS) refuse('fault-command-budget');
+        if (!(await send({ type: 'command', cmd, operationId, sha256 })))
+          refuse('ack-lost');
+        const r = await recv(Math.min(FAULT_LOCK_WATCHDOG_MS, remaining()));
+        const okType =
+          cmd === 'observe'
+            ? ['blocked', 'refused']
+            : cmd === 'terminate'
+              ? ['terminated', 'refused']
+              : ['released', 'refused'];
+        if (!r || !okType.includes(r.type)) refuse('ack-lost');
+        if (r.type === 'refused') refuse('fault-refused');
+        if (cmd !== 'observe') finalKind = r.type;
+        return { type: r.type };
+      };
+      const handle = Object.freeze({
+        observe: () => command('observe'),
+        terminate: () => command('terminate'),
+        release: () => command('release'),
+      });
+      let cb;
+      try {
+        cb = await options.onFaultLocked(handle);
+      } catch {
+        return fail('fault-callback-failed', true);
+      }
+      if (!isObj(cb) || (cb.kind !== 'released' && cb.kind !== 'owner-stopped'))
+        return fail('fault-callback-invalid', true);
+      if (finalKind !== 'released' && finalKind !== 'terminated')
+        return fail('fault-final-missing', true);
+      if (
+        cb.kind === 'owner-stopped' &&
+        (!isObj(cb.proof) || Object.keys(cb.proof).length === 0)
+      )
+        return fail('owner-stop-proof-missing', true);
+      outcome = {
+        result: { kind: cb.kind },
+        ownerStopped: cb.kind === 'owner-stopped',
+      };
+    } else {
+      const frame = await recv(Math.min(OVERALL_DEADLINE_MS, remaining()));
+      if (!frame) return fail('ack-lost', mutating);
+      if (frame.type === 'refused') {
+        // Refusal after a proceed was sent cannot prove no effect for mutations.
+        return fail('helper-refused', mutating);
+      }
+      if (frame.type !== 'result') return fail('frame-invalid', mutating);
+      outcome = { result: frame.result, ownerStopped: false };
+    }
+
+    try {
+      validateResult(op, full, outcome.result, receipt);
+    } catch {
+      return fail('result-invalid', mutating);
+    }
+    if (!outcome.ownerStopped) {
+      const end = io.observe();
+      if (!end.ok || !sameNativeTarget(end.apiTarget, target))
+        return fail('target-drift', mutating);
+    }
+    if (op === 'verify') {
+      return { ok: true, result: outcome.result, receipt };
+    }
+    let resolved;
+    if (op === 'seed') resolved = 'seeded';
+    else if (op === 'cleanup') resolved = 'complete';
+    else if (op === 'preflight') resolved = 'absent-proved';
+    else if (op === 'verify') resolved = receipt.phase;
+    else resolved = priorKnown.phase;
+    const next = advanceReceipt(receipt, op, full, outcome.result, resolved);
+    if (op === 'fault')
+      next.proofCodes = [
+        ...receipt.proofCodes,
+        outcome.ownerStopped ? 'owner-stopped' : 'fault-released',
+      ];
+    const w = io.writeReceipt(receipt, next, {});
+    if (!w.ok) return fail('receipt-unpersisted', mutating);
+    receipt = w.receipt;
+    return { ok: true, result: outcome.result, receipt };
+  } catch (error) {
+    return fail(
+      error instanceof Refusal ? error.reason : 'owner-fault',
+      receipt?.pendingOperation !== null &&
+        receipt?.pendingOperation !== undefined,
+    );
+  } finally {
+    try {
+      session?.close();
+    } catch {
+      /* already closed */
+    }
+  }
+}
+
+export { Refusal as NativeOwnerRefusal };
