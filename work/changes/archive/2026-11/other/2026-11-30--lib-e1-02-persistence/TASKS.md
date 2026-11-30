@@ -1,6 +1,6 @@
 # LIB-E1-02 | task queue
 
-Base `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. Status: READY (dependency-gated); commissioned, not released. Serial T01 → T02 → T03 → T04. Predecessors: LIB-E1-01. [Construction contract](../CONSTRUCTION.md) · [Canonical contract](../../../../../packages/domain/library/CONTRACT.md) · [Schema](../../../../../packages/domain/library/SCHEMA.md).
+Base `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. Status: READY (dependency-gated); commissioned, not released. Serial T01 → T02 → T03 → T04. Predecessors: LIB-E1-01. [Construction contract](../../../../open/library-and-workbench/CONSTRUCTION.md) · [Canonical contract](../../../../../../packages/domain/library/CONTRACT.md) · [Schema](../../../../../../packages/domain/library/SCHEMA.md).
 
 ## T01 | Declare scopes, collections, history and mounts | READY (dependency-gated)
 
