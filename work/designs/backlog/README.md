@@ -9,7 +9,6 @@ The remaining stubs are the flexible horizon in the [active Undertaking](../../u
 | Dossier | Investigation entry trigger |
 | --- | --- |
 | [FPC-D07 Playable Campaign Integration](playable-campaign-integration/README.md) | Owner selects as D08/D09 edge and campaign contracts settle; joint native/funded proof gated |
-| [FPC-D08 Authenticated API and Web Integration](authenticated-api-web-integration/README.md) | API E2 candidate; owner selects from ratified E1 hosts; integration proof waits for applicable host gates |
 
 ## Document storage successor evolutions
 
