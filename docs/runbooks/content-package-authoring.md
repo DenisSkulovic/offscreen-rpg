@@ -44,7 +44,7 @@ Each page lists one or more topic tags. Tags let a later task select a section. 
 
 Use an adapter id the application already runs. A new string does not create an adapter. The sample `license` object records a name, a source URL and an attribution string. Recording those fields is not legal approval.
 
-`importRulePackageDirectory` reads only declared pages, rejects a path that leaves the directory, and rejects a symlink. Published orientation text must stay within the compact limit enforced by `rulePackageManifestSchema`. File limits match the world importer (`maximumRuleImportFiles` and its byte limits in [rule-import.ts](../../packages/documents/src/rule-import.ts)).
+`importRulePackageDirectory` reads only declared pages, rejects a path that leaves the directory, and rejects a symlink. Published orientation text must stay within the compact limit enforced by `rulePackageManifestSchema`. File limits match the world importer (`maximumRuleImportFiles` and its byte limits in [rule-import.ts](../../packages/content-packages/src/rule-import.ts)).
 
 Rule pages remain evidence. Binding them to an effect is [Reusable rule libraries](../technical/storyteller/canonical-documents-and-packages.md#reusable-rule-libraries).
 
@@ -99,7 +99,7 @@ A campaign adopts a later library revision only through the explicit conflict-ch
 
 When this staging is layered on ordinary campaign bootstrap, the package `START.md` is mounted at `start/package.md`. The collision and provenance rules are the [Campaign bootstrap](../technical/storyteller/canonical-documents-and-packages.md#campaign-bootstrap) contract.
 
-`createStoryStart` in [stories/start.ts](../../packages/application/src/stories/start.ts) is the application path that can schedule work. It reads entries whose activation is `executable-obligation`, requires `schemaId` `world-obligation.v1`, and passes those proposals into campaign start. A Markdown document is not on that path.
+`createStoryStart` in [stories/start.ts](../../packages/story-engine/src/stories/start.ts) is the application path that can schedule work. It reads entries whose activation is `executable-obligation`, requires `schemaId` `world-obligation.v1`, and passes those proposals into campaign start. A Markdown document is not on that path.
 
 ## Commands
 

@@ -1,5 +1,7 @@
 # Research
 
+**Start with [product](../docs/product/README.md) or [technical](../docs/technical/README.md) for current meaning; use research when you need the rationale, alternatives or experiment record.** The [active Design catalog](../work/designs/README.md) owns current proposals. An earlier experiment is neither a dispatch instruction nor proof of the selected successor.
+
 **Curated historical, not normative:** [Repository structure](../REPOSITORY-STRUCTURE.md#5-durable-history-evidence-and-concluded-research). Preserve conclusions and reopen criteria; move accepted authority to product/technical owners rather than creating competing rules here.
 
 Curated non-normative studies. Explicitly **not** product/technical authority.

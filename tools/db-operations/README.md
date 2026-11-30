@@ -4,7 +4,7 @@ Local operator CLI for the reviewed database-operations catalog, loopback target
 
 Configure the target only through `DB_OPS_URL` (literal `127.0.0.1` or `[::1]`, explicit port, database, role, and password). Loopback enforcement reduces accidental remote targets; it is not environment attestation.
 
-Authority and programme context: [database-operations.md](../../../docs/technical/platform/database-operations.md).
+Authority and programme context: [database-operations.md](../../docs/technical/platform/database-operations.md).
 
 ## Commands
 
