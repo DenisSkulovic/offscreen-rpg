@@ -11,7 +11,7 @@ DEPTH=PATCH
 Requires: none
 May write: `packages/usage-policy/src/usage-policy-resolution.ts`, `packages/usage-policy/package.json`, `packages/story-engine/src/storyteller/usage-policy-resolution.ts`
 Must not write: other packets, protected runtime/config, unassigned files.
-Read: `packages/story-engine/src/storyteller/usage-policy-resolution.ts` full; `packages/usage-policy/src/usage-policy.ts` schemas; `packages/usage-policy/package.json`; [POLICY-CONSTRUCTION §1](../POLICY-CONSTRUCTION.md#1-extraction-and-exports)
+Read: `packages/story-engine/src/storyteller/usage-policy-resolution.ts` full; `packages/usage-policy/src/usage-policy.ts` schemas; `packages/usage-policy/package.json`; [POLICY-CONSTRUCTION §1](../../../../open/inference-foundation/POLICY-CONSTRUCTION.md#1-extraction-and-exports)
 Algorithm: Copy the implementation and type definitions unchanged apart from the relative schema import. Add matching compiled subpath export, replace the source module with the one forwarding export. Preserve V1 schemas, old consumers, route intersection, minimum-limit arithmetic and denial result. No new dependencies or lockfile change required by export-only manifest edit.
 Test: none — source gate; T02 owns compiled verification.
 Negative: No alternate resolver or forwarding import back to Story Engine.
