@@ -1,6 +1,6 @@
 # LIB-E1-11 | task queue
 
-Base `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. Status: READY (dependency-gated); not commissioned. Serial T01 → T02. Predecessors: LIB-E1-01, LIB-E1-02, LIB-E1-03, LIB-E1-04, LIB-E1-05, LIB-E1-06, LIB-E1-07, LIB-E1-08, LIB-E1-09, LIB-E1-10. [Construction contract](../CONSTRUCTION.md) · [Canonical contract](../../../../../packages/domain/library/CONTRACT.md) · [Schema](../../../../../packages/domain/library/SCHEMA.md).
+Base `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. Status: Source accepted and archived. Serial T01 → T02. Predecessors: LIB-E1-01, LIB-E1-02, LIB-E1-03, LIB-E1-04, LIB-E1-05, LIB-E1-06, LIB-E1-07, LIB-E1-08, LIB-E1-09, LIB-E1-10. [Construction contract](../../../../open/library-and-workbench/CONSTRUCTION.md) · [Canonical contract](../../../../../../packages/domain/library/CONTRACT.md) · [Schema](../../../../../../packages/domain/library/SCHEMA.md).
 
 ## T01 | Complete compiled package/import and migration boundary tests | READY (dependency-gated)
 

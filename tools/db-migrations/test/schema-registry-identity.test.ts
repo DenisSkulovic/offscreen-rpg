@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -57,6 +58,34 @@ const LIBRARY_TABLE_EXPORTS = [
   'libraryFixtureBudget',
   'libraryBudgetCharge',
 ] as const;
+
+const LIBRARY_TERMINAL_TABLES = [
+  'public.library_active_artifact',
+  'public.library_adoption',
+  'public.library_artifact_version',
+  'public.library_attachment',
+  'public.library_attachment_grant',
+  'public.library_attachment_set',
+  'public.library_budget_charge',
+  'public.library_collection',
+  'public.library_fixture_budget',
+  'public.library_member_slot',
+  'public.library_member_version',
+  'public.library_mutation',
+  'public.library_opening_preparation',
+  'public.library_preparation',
+  'public.library_reference_preparation',
+  'public.library_release',
+  'public.library_root',
+  'public.library_scope',
+  'public.library_seal',
+  'public.library_stage',
+] as const;
+
+const MIGRATION_JOURNAL_DIGEST =
+  'c354ab249e17d92529fb9f6779376813a9db100afada40c95e5d3f35d6b28256';
+
+const MIGRATION_TERMINAL_TAG = '0025_small_wolfpack';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 function loadBaseline(): Record<string, unknown> {
@@ -142,6 +171,57 @@ test('library path columns use text COLLATE "C"', () => {
   assert.equal(sqlType(library.libraryMemberSlot, 'path'), 'text COLLATE "C"');
   assert.equal(sqlType(library.libraryArtifactVersion, 'target_path'), 'text COLLATE "C"');
   assert.equal(sqlType(library.libraryActiveArtifact, 'target_path'), 'text COLLATE "C"');
+});
+
+test('library registry partition exposes exactly the twenty D02 tables', () => {
+  const partitionTables = collectTables(library);
+  assert.equal(partitionTables.size, LIBRARY_TABLE_EXPORTS.length);
+  assert.deepEqual(
+    [...partitionTables.keys()].sort(),
+    [...LIBRARY_TABLE_EXPORTS].sort(),
+  );
+  const qualified = [...partitionTables.values()].map((table) => {
+    const cfg = getTableConfig(table);
+    return `${cfg.schema ?? 'public'}.${cfg.name}`;
+  });
+  assert.deepEqual([...qualified].sort(), [...LIBRARY_TERMINAL_TABLES].sort());
+});
+
+test('fixture authority tables are absent from registry and terminal snapshot', () => {
+  const terminal = terminalNames();
+  for (const qualified of terminal) {
+    assert.ok(
+      !/^public\.fixture_/.test(qualified),
+      `terminal snapshot must not contain fixture table ${qualified}`,
+    );
+  }
+  for (const partition of partitions) {
+    for (const table of collectTables(partition).values()) {
+      const cfg = getTableConfig(table);
+      assert.ok(
+        !cfg.name.startsWith('fixture_'),
+        `registry export must not reference fixture table ${cfg.name}`,
+      );
+    }
+  }
+  const rootTables = collectTables(registry);
+  for (const table of rootTables.values()) {
+    const cfg = getTableConfig(table);
+    assert.ok(
+      !cfg.name.startsWith('fixture_'),
+      `root registry must not reference fixture table ${cfg.name}`,
+    );
+  }
+});
+
+test('migration journal on this branch is unchanged', () => {
+  const journalPath = path.resolve('../../packages/db/migrations/meta/_journal.json');
+  const journalText = readFileSync(journalPath, 'utf8');
+  const digest = createHash('sha256').update(journalText).digest('hex');
+  assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
+  const journal = JSON.parse(journalText) as { entries: { tag: string }[] };
+  assert.equal(journal.entries.length, 26);
+  assert.equal(journal.entries.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 
 test('auth relation exports are identical to @offscreen/identity-persistence/auth', () => {
