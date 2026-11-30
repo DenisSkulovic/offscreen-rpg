@@ -494,6 +494,12 @@ export function synthesizeCompletionBody({ phase, id = `gen-${randomUUID()}`, in
   return JSON.stringify(body).replace('"__COST__"', costLexemeFor(charge));
 }
 
+/** Synthetic OpenRouter generation-lookup JSON text (bounded; consumed by the real normalizeGenerationLookup; no network). */
+export function synthesizeLookupBody({ id, input = 78000, output = 500, charge = 12000, model = 'openai/gpt-4o-mini', provider = 'OpenAI' }) {
+  const body = { data: { id, model, provider, native_tokens_prompt: input, native_tokens_completion: output, total_tokens: input + output, total_cost: '__COST__' } };
+  return JSON.stringify(body).replace('"__COST__"', costLexemeFor(charge));
+}
+
 /** Ordinary observation: the compiled normalizer output, returned unmodified. */
 export async function buildOrdinaryObservation({ phase, recipe, ...o }) {
   const { normalizeCompletion } = await inferenceDist('providers/openrouter/normalize.js');
@@ -516,6 +522,12 @@ export function syntheticIssuerHarness(deps) {
 
 function makeSqlHarness(deps, synthetic) {
   if (typeof deps?.fetchCounter?.post !== 'function' || typeof deps.fetchCounter.count !== 'function') throw fail('adapter-missing');
+  const nativeDeps = deps.native ?? null;
+  if (nativeDeps !== null) {
+    if (synthetic) throw fail('native-synthetic-forbidden');
+    for (const k of ['namespaceId', 'namespaceName']) if (typeof nativeDeps[k] !== 'string' || nativeDeps[k] === '') throw fail('adapter-missing');
+    for (const k of ['verifyAdmission', 'verifyTerminal']) if (typeof nativeDeps[k] !== 'function') throw fail('adapter-missing');
+  }
   const cache = new WeakMap();
   const harness = (ctx) => { let p = cache.get(ctx); if (!p) { p = build(ctx); cache.set(ctx, p); } return p; };
   async function build(ctx) {
@@ -533,7 +545,7 @@ function makeSqlHarness(deps, synthetic) {
     const tupleOf = (n) => JSON.stringify([n.namespaceId, n.namespaceName, n.workflowId, n.runNativeId, n.workflowType, n.taskQueue]);
     const target = {
       databaseName: ctx.owned.database, databaseOid: ctx.owned.databaseOid, runtimeRole: RUNTIME_ROLE, operatorRole: OPERATOR_ROLE,
-      grantIssuerId: 'fixture-issuer', namespaceName: 'fixture-ns', namespaceId: NS_ID,
+      grantIssuerId: 'fixture-issuer', namespaceName: nativeDeps?.namespaceName ?? 'fixture-ns', namespaceId: nativeDeps?.namespaceId ?? NS_ID,
     };
     const realRoute = await buildE1RouteAuthority(await dbNow());
     const syntheticRoute = deriveSyntheticIssuerRoute(realRoute);
@@ -547,11 +559,13 @@ function makeSqlHarness(deps, synthetic) {
         verifyAdmission: async (intent) => {
           const b = (await ctx.q('SELECT grant_revision, approval_hash FROM inference_grant_binding WHERE operation_id=$1', [intent.operationId]))[0];
           if (!b) throw fail('binding-missing');
+          // Native mode: real live Temporal admission (namespace + exact RUNNING Run) before any evidence is returned.
+          if (nativeDeps) await nativeDeps.verifyAdmission(intent);
           return { native: intent.native, operationId: intent.operationId, ownerId: intent.ownerId, accountId: intent.accountId, runId: intent.runId, storyId: intent.storyId,
             purpose: intent.purpose, recipeId: intent.recipeId, grantId: intent.grantId, grantRevision: b.grant_revision, approvalHash: b.approval_hash,
             admissionHash: intent.admissionHash, dispatchMode: 'unheld-guarded-fixture' };
         },
-        verifyTerminal: async (binding) => syntheticTerminals.get(tupleOf(binding)) ?? null,
+        verifyTerminal: async (binding) => (nativeDeps ? nativeDeps.verifyTerminal(binding) : (syntheticTerminals.get(tupleOf(binding)) ?? null)),
         verifyLegacyFact: async () => ({ kind: 'unproved' }),
       };
     };
@@ -562,8 +576,21 @@ function makeSqlHarness(deps, synthetic) {
       if (!runtimeCustody) { const d = ctx.database('runtime'); closers.push(() => d.close?.()); runtimeCustody = createUsageCustody(d, await authorityFor('runtime')); }
       return runtimeCustody;
     };
+    // Positive lookup path: real createStoredClaimLookup over an injected fixture transport (no network). The transport
+    // refuses (lookup-not-enabled) unless reconcileViaLookup installs a responder for exactly one reconcile.
+    let lookupResponder = null;
+    const lookupLog = [];
+    const lookupTransport = async (request) => {
+      lookupLog.push({ url: request.url });
+      if (typeof lookupResponder !== 'function') throw fail('lookup-not-enabled');
+      return lookupResponder(request);
+    };
     const getOperator = async () => {
-      if (!operatorCustody) { const d = ctx.database('operator'); closers.push(() => d.close?.()); operatorCustody = createUsageCustodyOperator(d, await authorityFor('operator'), async () => { throw fail('lookup-not-enabled'); }); }
+      if (!operatorCustody) {
+        const { createStoredClaimLookup } = await inferenceDist('operator-lookup.js');
+        const d = ctx.database('operator'); closers.push(() => d.close?.());
+        operatorCustody = createUsageCustodyOperator(d, await authorityFor('operator'), createStoredClaimLookup(deps.lookupTransport ?? lookupTransport));
+      }
       return operatorCustody;
     };
     const must = (r, code) => { if (r?.kind !== 'ok') throw Object.assign(fail(r?.code ? `${code}:${r.code}` : code), { custody: { kind: r?.kind ?? 'unknown', code: r?.code ?? null } }); return r.value; };
@@ -655,7 +682,8 @@ function makeSqlHarness(deps, synthetic) {
       await ctx.q(`INSERT INTO storyteller_current_owner_grant (id, revision, user_id, account_id, run_id, entitlement_profile, enabled, no_expiry, expires_at, requested_route, requested_funding_mode, operator_id, approval_identity)
         VALUES ($1,1,$2,$3,$4,$5::jsonb,true,false,$6,$7,'prepaid',$8,$9)`, [grantId, userId, accountId, runId, JSON.stringify({ ...profileBase('fixture-entitlement.v1', [route.routeId]), windows: [] }), new Date(expiresAtMs), route.routeId, target.grantIssuerId, A.approvalIdentityFromHash(hash)]);
       const s = { operationId, grantId, userId, accountId, runId, ownerId: userId, recipeId, expiresAtMs, deadlineMs: null, deadlineOffsetMs: opts.deadlineMs ?? 150_000, native: null, attempts: new Map() };
-      s.native = { namespaceId: NS_ID, namespaceName: 'fixture-ns', workflowId: `wf-${operationId}`, runNativeId: `run-${operationId}`, workflowType: 'typedInferenceMission', taskQueue: 'if-e1-typed-fixture' };
+      // Native mode: no fabricated Run; h.open(s,{nativeRun}) binds the acknowledged Run (unbound open refuses).
+      s.native = nativeDeps ? null : { namespaceId: NS_ID, namespaceName: 'fixture-ns', workflowId: `wf-${operationId}`, runNativeId: `run-${operationId}`, workflowType: 'typedInferenceMission', taskQueue: 'if-e1-typed-fixture' };
       scenarios.push(s);
       return s;
     };
@@ -681,6 +709,11 @@ function makeSqlHarness(deps, synthetic) {
     const custodyFor = async (o = {}) => o.custody ?? (await getRuntime());
     const open = async (s, o = {}) => {
       if (o.recipeId !== undefined && o.recipeId !== s.recipeId) throw fail('recipe-mismatch');
+      if (nativeDeps) {
+        const r = o.nativeRun;
+        if (typeof r?.workflowId !== 'string' || typeof r?.runId !== 'string' || r.workflowId === '' || r.runId === '') throw fail('native-run-required');
+        s.native = { namespaceId: target.namespaceId, namespaceName: target.namespaceName, workflowId: r.workflowId, runNativeId: r.runId, workflowType: 'typedInferenceMission', taskQueue: 'if-e1-typed-fixture' };
+      }
       const op = await getOperator();
       const bound = await op.bindGrant({ operationId: s.operationId, grantId: s.grantId, ownerId: s.ownerId, accountId: s.accountId, runId: s.runId, purpose: 'fixture-purpose', recipeId: s.recipeId, storyId: null, routeId: route.routeId });
       if (!o.second) must(bound, 'bind-grant');
@@ -742,6 +775,7 @@ function makeSqlHarness(deps, synthetic) {
       return c.finishAttempt(a.receipt, ob, evidence);
     };
     const declareSyntheticTerminal = async (s) => {
+      if (nativeDeps) throw fail('synthetic-terminal-forbidden-in-native');
       const n = s.native;
       const native = { namespaceId: n.namespaceId, namespaceName: n.namespaceName, workflowId: n.workflowId, runNativeId: n.runNativeId, workflowType: n.workflowType, taskQueue: n.taskQueue };
       const tuple = tupleOf(native);
@@ -764,7 +798,7 @@ function makeSqlHarness(deps, synthetic) {
       if (disposed) return;
       disposed = true;
       const pending = closers.splice(0);
-      runtimeCustody = null; operatorCustody = null;
+      runtimeCustody = null; operatorCustody = null; lookupResponder = null;
       for (const c of pending) await c?.();
     };
     const withLostCommit = async (s, fn) => {
@@ -901,13 +935,30 @@ function makeSqlHarness(deps, synthetic) {
       await c.connect().then(() => c.end());
     };
     const reconcile = async (s, { attemptId }) => (await getOperator()).reconcileClaimedAttempt(s.operationId, attemptId);
+    // Real recovery -> createStoredClaimLookup -> fixture transport -> real normalizeGenerationLookup -> reconcileClaimedAttempt.
+    // response: {status,text} | (request)=>{status,text} | undefined (default: bounded 200 generation body for the claimed id).
+    const reconcileViaLookup = async (s, { attemptId, response, externalId, charge = 12000, input = 78000, output = 500 }) => {
+      const claimed = externalId ?? (await ctx.q(`SELECT convert_from(external_generation_id,'UTF8') AS e FROM inference_generation_claim WHERE attempt_id=$1`, [attemptId]))[0]?.e;
+      if (typeof claimed !== 'string' || claimed === '') throw fail('claim-not-found');
+      const requests = [];
+      lookupResponder = async (request) => {
+        requests.push(request.url);
+        if (typeof response === 'function') return response(request);
+        return response ?? { status: 200, text: synthesizeLookupBody({ id: claimed, input, output, charge }) };
+      };
+      try {
+        const result = await (await getOperator()).reconcileClaimedAttempt(s.operationId, attemptId);
+        return { result, requests, externalId: claimed };
+      } finally { lookupResponder = null; }
+    };
 
     const api = {
       newScenario, open, reserve, dispatch, post, settle, closeOperation, declareSyntheticTerminal, dispose, reserveRequest, withLostCommit, mutateAuthorityUnderLock, raceCloseDispatch,
       publishCap, publishIncompatibleRevision, pollDbClockPast, dbNow, planLegacy, get verifyLegacyFact() { return verifyLegacyFact; },
       plantAlteredOriginal, restoreOriginal, plantConflictingClaim, removePlantedClaim, settleCollidingCandidate,
       cutoverWithUnresolvedLegacy, cutoverWithUnknownProvenance, cutoverWithMarkerOnlyOrContradictory, knownHistoryQuotaCount,
-      runToPointAndReplace, cancelDuringTransport, stopAndDrain, asRole, wrongRoleOrDatabase, reconcile,
+      runToPointAndReplace, cancelDuringTransport, stopAndDrain, asRole, wrongRoleOrDatabase, reconcile, reconcileViaLookup,
+      lookupRequests: () => lookupLog.map((x) => x.url), native: nativeDeps !== null,
       fetchCount: () => deps.fetchCounter.count(),
       legacyMutators: deps.legacyMutators ?? legacyMutatorMap(ctx, ensureActive),
       chamberAggregateZeroReserve: () => (deps.chamberAggregateZeroReserve ? deps.chamberAggregateZeroReserve(ctx) : chamberAggregateZeroReserve(ctx, ensureActive)),

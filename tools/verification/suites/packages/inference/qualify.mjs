@@ -251,6 +251,16 @@ function liveDeps(args, env) {
   const lazy = (rel) => import(new URL(rel, import.meta.url).href);
   const fetchCounter = (() => { let n = 0; return { post: async () => { n += 1; }, count: () => n }; })();
   let attempt = 0;
+  const acquireSql = async (admission) => {
+    const { createFixtureDb } = await lazy('./fixture-db.mjs');
+    const { Client, Pool } = (await import('pg')).default ?? (await import('pg'));
+    const db = await import('@offscreen/db');
+    const migrate = await import('@offscreen/db/migrate');
+    return createFixtureDb(admission, {
+      run: cmd, Client, Pool, custodyDir: admission.custodyDir, sourceSha: admission.sourceSha,
+      migrationsDir: join(ROOT, 'packages/db/migrations'), createDatabase: db.createDatabase, applyMigrations: migrate.applyMigrations, env,
+    });
+  };
   return {
     git: { head: () => gitOut(['rev-parse', 'HEAD']), clean: () => gitOut(['status', '--porcelain']) === '' },
     fs: { lstat: (p) => lstatSync(p), uid: () => process.getuid?.() },
@@ -273,24 +283,44 @@ function liveDeps(args, env) {
     },
     createNativeCases: async () => (await lazy('./native-cases.mjs')).createNativeCases({}),
     fixtures: {
-      acquireSql: async (admission) => {
-        const { createFixtureDb } = await lazy('./fixture-db.mjs');
-        const { Client, Pool } = (await import('pg')).default ?? (await import('pg'));
-        const db = await import('@offscreen/db');
-        const migrate = await import('@offscreen/db/migrate');
-        return createFixtureDb(admission, {
-          run: cmd, Client, Pool, custodyDir: admission.custodyDir, sourceSha: admission.sourceSha,
-          migrationsDir: join(ROOT, 'packages/db/migrations'), createDatabase: db.createDatabase, applyMigrations: migrate.applyMigrations, env,
-        });
-      },
+      acquireSql,
       acquireNative: async (admission) => {
-        const { createNativeFixture } = await lazy('./native-cases.mjs');
+        const nativeCases = await lazy('./native-cases.mjs');
         const infra = await lazy('../../../../../infra/verification/smoke/temporal/qualify.mjs');
+        const { createSqlHarness } = await lazy('./fixture-db.mjs');
+        // Fresh SQL fixture dedicated to the native group (its own journal intent/ack events); never a reused fixture.
+        const sql = await acquireSql(admission);
         attempt += 1;
         const attemptId = `${Date.now().toString(16)}${attempt}`;
-        const journal = infra.openCustodyJournal({ path: join(admission.custodyDir, `native-custody-${attemptId}.jsonl`), sourceSha: admission.sourceSha, attemptId });
-        const fx = await createNativeFixture({ address: admission.address, recordCustody: (row) => journal.append(row), attemptId });
-        return Object.freeze({ ...fx, close: async () => { try { await fx.close(); } finally { journal.close(); } } });
+        let journal = null; let native = null; let harness = null;
+        const cleanup = async () => {
+          const outcomes = { native: 'absent', harness: 'absent', sql: 'absent' };
+          if (native) { try { await native.close(); outcomes.native = 'closed'; } catch { outcomes.native = 'failed'; } }
+          try { journal?.close(); } catch { /* journal close is best effort */ }
+          if (harness) { try { await harness.dispose(); outcomes.harness = 'disposed'; } catch { outcomes.harness = 'failed'; } }
+          try { outcomes.sql = (await sql.release()) === true ? 'released' : 'failed'; } catch { outcomes.sql = 'failed'; }
+          return outcomes;
+        };
+        try {
+          journal = infra.openCustodyJournal({ path: join(admission.custodyDir, `native-custody-${attemptId}.jsonl`), sourceSha: admission.sourceSha, attemptId });
+          native = await nativeCases.createNativeFixture({ address: admission.address, recordCustody: (row) => journal.append(row), attemptId });
+          const fake = nativeCases.createFakeProvider();
+          const adapters = await nativeCases.createNativeCustodyAdapters(native);
+          harness = await createSqlHarness({ fetchCounter: { post: async () => {}, count: () => fake.count() }, native: adapters })(sql);
+          const workerModule = await import('@temporalio/worker');
+          return Object.freeze({
+            native, sql, harness, fake, workerModule,
+            // Ordered close: native cleanup -> harness.dispose -> SQL release; each outcome reported; any failure is ambiguous.
+            close: async () => {
+              const outcomes = await cleanup();
+              if (outcomes.native === 'failed' || outcomes.harness === 'failed' || outcomes.sql === 'failed') throw Object.assign(fail('cleanup-ambiguous'), { outcomes });
+              return outcomes;
+            },
+          });
+        } catch (error) {
+          const outcomes = await cleanup();
+          throw Object.assign(fail(staticCode(error, 'setup-failed')), { outcomes });
+        }
       },
     },
   };

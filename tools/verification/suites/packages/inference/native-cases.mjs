@@ -3,6 +3,7 @@
 // lazily inside createNativeFixture (after runner admission) or inside a case run.
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { synthesizeCompletionBody } from './fixture-db.mjs';
 
 const WORKFLOW_PATH = fileURLToPath(
   new URL('../../../../../packages/ai/inference/test/native/typed-inference.workflow.ts', import.meta.url),
@@ -120,6 +121,94 @@ export async function createNativeFixture(admission, deps = {}) {
   });
 }
 
+/**
+ * Real native custody adapters for createSqlHarness({native}). verifyAdmission queries the live Temporal service
+ * (namespace identity + exact RUNNING Run of the fixture Workflow type/queue); verifyTerminal is the compiled
+ * verifyNativeTerminal bound to the fixture client. Nothing is queried at construction.
+ */
+export async function createNativeCustodyAdapters(native, deps = {}) {
+  must(native?.client?.workflowService && native.client.workflow && native.admission?.id && native.admission?.name, 'adapter-missing');
+  const evidence = deps.nativeEvidence ?? await importFixed('../../../../../tools/inference-custody/dist/src/native-evidence.js');
+  const verifyNativeTerminal = evidence.verifyNativeTerminal ?? evidence.default?.verifyNativeTerminal;
+  must(typeof verifyNativeTerminal === 'function', 'adapter-missing');
+  const { client, admission } = native;
+  return Object.freeze({
+    namespaceId: admission.id,
+    namespaceName: admission.name,
+    async verifyAdmission(intent) {
+      const n = intent?.native;
+      must(n && n.namespaceId === admission.id && n.namespaceName === admission.name, 'admission-namespace-binding');
+      must(typeof n.workflowId === 'string' && n.workflowId !== '' && typeof n.runNativeId === 'string' && n.runNativeId !== '', 'admission-run-binding');
+      must(n.workflowType === NATIVE_WORKFLOW_TYPE && n.taskQueue === NATIVE_QUEUE, 'admission-type-queue');
+      const ns = await client.workflowService.describeNamespace({ namespace: admission.name });
+      must(ns?.namespaceInfo?.name === admission.name && ns.namespaceInfo.id === admission.id, 'admission-namespace-live');
+      const d = await client.workflow.getHandle(n.workflowId, n.runNativeId, { followRuns: false }).describe();
+      must(d.workflowId === n.workflowId && d.runId === n.runNativeId, 'admission-run-live');
+      must(statusName(d) === 'RUNNING', 'admission-not-running');
+      must(d.type === NATIVE_WORKFLOW_TYPE && d.taskQueue === NATIVE_QUEUE, 'admission-live-type-queue');
+      return Object.freeze({ namespaceId: admission.id, workflowId: n.workflowId, runNativeId: n.runNativeId, observed: 'running' });
+    },
+    verifyTerminal: (binding) => verifyNativeTerminal(client, binding),
+  });
+}
+
+/**
+ * Offline fake provider transport. fetch(url, init) returns a real Response shaped for the real OpenRouter
+ * normalizer. Phase derives from the request body (`tools` present => tool phase). Modes: normal | hold-known
+ * (resolves its body after releaseHold()) | hold-unknown (rejects on abort; never resolves otherwise).
+ */
+export function createFakeProvider({ counter = { n: 0 } } = {}) {
+  let mode = 'normal';
+  let gate = null;
+  let inFlight = 0;
+  const waiters = [];
+  const newGate = () => { let resolve; const promise = new Promise((r) => { resolve = r; }); return { promise, resolve }; };
+  const bodyFor = (init) => {
+    let request;
+    try { request = JSON.parse(String(init?.body ?? '')); } catch { throw fail('fake-request-invalid'); }
+    must(request !== null && typeof request === 'object', 'fake-request-invalid');
+    const phase = Object.hasOwn(request, 'tools') ? 'tool' : 'terminal';
+    return synthesizeCompletionBody({ phase, id: `gen-${randomUUID()}`, input: 78000, output: 500, charge: 12000 });
+  };
+  const response = (text) => new Response(text, { status: 200, headers: { 'content-type': 'application/json' } });
+  const settleFlight = () => { inFlight -= 1; };
+  return {
+    counter,
+    count: () => counter.n,
+    mode: () => mode,
+    setMode(next) {
+      must(['normal', 'hold-known', 'hold-unknown'].includes(next), 'fake-mode-invalid');
+      mode = next;
+      gate = next === 'normal' ? null : newGate();
+    },
+    arrived: () => (inFlight > 0 ? Promise.resolve() : new Promise((resolve) => { waiters.push(resolve); })),
+    releaseHold() { gate?.resolve(); },
+    async fetch(_url, init) {
+      counter.n += 1;
+      const text = bodyFor(init);
+      if (mode === 'normal') return response(text);
+      inFlight += 1;
+      for (const w of waiters.splice(0)) w();
+      if (mode === 'hold-known') {
+        try { await gate.promise; } finally { settleFlight(); }
+        return response(text);
+      }
+      return new Promise((_resolve, reject) => {
+        const signal = init?.signal;
+        const abort = () => { settleFlight(); reject(Object.assign(new Error('aborted'), { name: 'AbortError' })); };
+        if (signal?.aborted) abort(); else signal?.addEventListener('abort', abort, { once: true });
+      });
+    },
+  };
+}
+
+/** True while an operation of this fixture still carries a dispatched/uncertain attempt that is not closed. */
+export async function unresolvedExposure(ctx) {
+  const r = await ctx.sql.q(`SELECT count(*)::int c FROM inference_attempt a JOIN inference_operation o ON o.id=a.operation_id WHERE a.state IN ('dispatched','uncertain') AND o.state <> 'closed'`);
+  return r[0].c;
+}
+const assertNoPriorExposure = async (ctx) => { must((await unresolvedExposure(ctx)) === 0, 'prior-exposure-unresolved'); };
+
 // ---------------------------------------------------------------------------------------------------------------
 // History helpers (field-presence based; no enum dependency)
 // ---------------------------------------------------------------------------------------------------------------
@@ -208,11 +297,8 @@ async function startRun(ctx, { recipeId, control, readCounter }) {
 
 async function openFor(ctx, run, recipeId = 'read-then-result.v1') {
   const s = await ctx.harness.newScenario(recipeId === 'direct.v1' ? { recipeId } : {});
-  s.native = {
-    namespaceId: ctx.native.admission.id, namespaceName: ctx.native.admission.name,
-    workflowId: run.workflowId, runNativeId: run.runId, workflowType: NATIVE_WORKFLOW_TYPE, taskQueue: NATIVE_QUEUE,
-  };
-  const opened = await ctx.harness.open(s, { recipeId });
+  // Real admission: the harness verifies the exact acknowledged Run live before the operation opens.
+  const opened = await ctx.harness.open(s, { recipeId, nativeRun: { workflowId: run.workflowId, runId: run.runId } });
   must(opened?.kind === 'ok', 'open-refused');
   // Open operation exists only for that exact Run.
   const bound = await ctx.harness.operationNative(s.operationId);
@@ -223,7 +309,9 @@ async function openFor(ctx, run, recipeId = 'read-then-result.v1') {
 async function dbReceipts(ctx, s) {
   const a = [await ctx.harness.attemptCounts(s.operationId)];
   const f = await ctx.sql.q('SELECT settled_microusd::text s, reserved_microusd::text r FROM storyteller_funding WHERE id=$1', [s.accountId]);
-  return { attempts: a[0].attempts, settled: a[0].settled, fundingSettled: Number(f[0].s), fundingReserved: Number(f[0].r) };
+  const r = await ctx.sql.q('SELECT settled_microusd::text s, reserved_microusd::text r FROM storyteller_run WHERE id=$1', [s.runId]);
+  const charges = (await ctx.sql.q(`SELECT actual_microusd::text a FROM inference_attempt WHERE operation_id=$1 AND state='settled' ORDER BY dispatch_at, id`, [s.operationId])).map((x) => Number(x.a));
+  return { attempts: a[0].attempts, settled: a[0].settled, fundingSettled: Number(f[0].s), fundingReserved: Number(f[0].r), runSettled: Number(r[0].s), runReserved: Number(r[0].r), charges };
 }
 
 const history = async (run) => summarizeHistory(await run.handle.fetchHistory());
@@ -242,14 +330,19 @@ async function finish(ctx, run, s) {
 }
 
 async function successCase(ctx, recipeId) {
+  await assertNoPriorExposure(ctx);
   const reads = { n: 0 };
   const expectedFetch = recipeId === 'direct.v1' ? 1 : 2;
+  const envelope = recipeId === 'direct.v1' ? 19815 : 39630;
+  const charged = 12000 * expectedFetch;
+  const remainder = envelope - charged; // 15630 (two-round) / 7815 (direct): stays reserved until closure
   const before = ctx.fake.count();
   const run = await startRun(ctx, { recipeId, readCounter: reads });
   const s = await openFor(ctx, run, recipeId);
   await withWorker(ctx, reads, async () => {
     const early = await dbReceipts(ctx, s);
     must(early.settled === 0 && ctx.fake.count() === before, 'effect-before-release');
+    must(early.fundingReserved === envelope && early.runReserved === envelope, 'envelope-not-reserved');
     await run.handle.signal('if-e1-release');
     await run.handle.result();
   });
@@ -262,16 +355,23 @@ async function successCase(ctx, recipeId) {
   must(h.completedCount('invokeModel') === expectedFetch, 'history-model-completed');
   must(h.count('dispatchRead') === (recipeId === 'direct.v1' ? 0 : 1) && reads.n === h.count('dispatchRead'), 'history-read-count');
   must(db.attempts === expectedFetch && db.settled === expectedFetch, 'db-receipts-vs-history');
-  must(db.fundingSettled === 12000 * expectedFetch && db.fundingReserved === 0, 'settled-amount');
+  // Per round and in total: 12000 per charge; the unused envelope remainder stays reserved until closure.
+  must(db.charges.length === expectedFetch && db.charges.every((c) => c === 12000), 'settled-amount-per-round');
+  must(db.fundingSettled === charged && db.runSettled === charged, 'settled-amount');
+  must(db.fundingReserved === remainder && db.runReserved === remainder, 'remainder-before-close');
   must(outcome.value && typeof outcome.value.answer === 'string', 'valid-result');
   await ctx.native.stopWorker();
-  await ctx.harness.close(s, { reason: 'terminal' });
-  const closed = await dbReceipts(ctx, s);
-  must(closed.fundingSettled === 12000 * expectedFetch && closed.fundingReserved === 0, 'close-no-second-debit');
-  return { workflowId: run.workflowId, runId: run.runId, physical, db: closed };
+  // Real terminal path: runtime closeOperation verifies the actual COMPLETED Run via verifyNativeTerminal (no synthetic registry).
+  const closed = await ctx.harness.closeOperation(s, { reason: 'terminal' });
+  must(closed?.kind === 'ok', 'close-refused');
+  const after = await dbReceipts(ctx, s);
+  must(after.fundingSettled === charged && after.runSettled === charged, 'close-no-second-debit');
+  must(after.fundingReserved === 0 && after.runReserved === 0, 'reserve-not-released-on-close');
+  return { workflowId: run.workflowId, runId: run.runId, physical, remainderBeforeClose: remainder, db: after };
 }
 
 async function unboundCase(ctx) {
+  await assertNoPriorExposure(ctx);
   const reads = { n: 0 };
   const before = ctx.fake.count();
   const run = await startRun(ctx, { recipeId: 'read-then-result.v1', readCounter: reads });
@@ -292,6 +392,7 @@ async function unboundCase(ctx) {
 }
 
 async function replacementReplayCase(ctx) {
+  await assertNoPriorExposure(ctx);
   const reads = { n: 0 };
   const before = ctx.fake.count();
   const run = await startRun(ctx, { recipeId: 'read-then-result.v1', control: 'hold-after-tool', readCounter: reads });
@@ -328,11 +429,13 @@ async function replacementReplayCase(ctx) {
   );
   const dbAfter = await dbReceipts(ctx, s);
   must(ctx.fake.count() === fetchBefore && JSON.stringify(dbAfter) === JSON.stringify(dbBefore), 'replay-effect');
-  await ctx.harness.close(s, { reason: 'terminal' });
+  const closed = await ctx.harness.closeOperation(s, { reason: 'terminal' });
+  must(closed?.kind === 'ok', 'close-refused');
   return { workflowId: run.workflowId, runId: run.runId, replayEvents: hist.events.length };
 }
 
 async function cancelCase(ctx, known) {
+  await assertNoPriorExposure(ctx);
   const reads = { n: 0 };
   const before = ctx.fake.count();
   ctx.fake.setMode(known ? 'hold-known' : 'hold-unknown');
