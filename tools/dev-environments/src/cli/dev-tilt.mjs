@@ -159,7 +159,7 @@ export function runDevAttachCli(instance, deps = {}) {
  * Inert launch input: the validated optional selection rides to
  * runDevTiltLaunch, which ignores it until T03/T04 wire the receiving side.
  *
- * @param {{ record: unknown, agentWorker?: unknown, apiFoundation?: unknown }} selection
+ * @param {{ record: unknown, agentWorker?: unknown, apiFoundation?: unknown, d08Fixture?: unknown }} selection
  * @param {{ worktree: string, registryRoot: string }} base
  */
 export function buildTiltLaunchInput(selection, base) {
@@ -171,9 +171,12 @@ export function buildTiltLaunchInput(selection, base) {
   const withAgent = selection.agentWorker
     ? { ...input, agentWorkerSelection: selection.agentWorker }
     : input;
-  return selection.apiFoundation
+  const withApi = selection.apiFoundation
     ? { ...withAgent, apiFoundationSelection: selection.apiFoundation }
     : withAgent;
+  return selection.d08Fixture
+    ? { ...withApi, d08FixtureSelection: selection.d08Fixture }
+    : withApi;
 }
 
 /**
@@ -193,7 +196,10 @@ export function buildTiltLaunchInput(selection, base) {
  */
 export async function runDevAgentCommandCli(parsed, options = {}) {
   if (!parsed.instance || !parsed.agentArgs) {
-    throw refusal('invalid-arguments', `${parsed.command} requires --instance and UUID arguments.`);
+    throw refusal(
+      'invalid-arguments',
+      `${parsed.command} requires --instance and UUID arguments.`,
+    );
   }
   const needsPayload = parsed.command !== 'agent-get';
   const payload = needsPayload
@@ -219,12 +225,21 @@ export async function runDevAgentCommandCli(parsed, options = {}) {
  * @param {{ registryRoot?: string, checkout?: string, stdin?: AsyncIterable<Uint8Array | string>, log?: (line: string) => void, deps?: object }} [options]
  */
 export async function runDevApiCommandCli(parsed, options = {}) {
-  if (!parsed.instance || !parsed.apiArgs || !API_COMMANDS.includes(parsed.command)) {
-    throw refusal('invalid-arguments', `${parsed.command} requires --instance and UUID arguments.`);
+  if (
+    !parsed.instance ||
+    !parsed.apiArgs ||
+    !API_COMMANDS.includes(parsed.command)
+  ) {
+    throw refusal(
+      'invalid-arguments',
+      `${parsed.command} requires --instance and UUID arguments.`,
+    );
   }
   const verb = parsed.command.slice('api-'.length);
   const input =
-    verb === 'get' ? undefined : await readBoundedStdin(options.stdin ?? process.stdin);
+    verb === 'get'
+      ? undefined
+      : await readBoundedStdin(options.stdin ?? process.stdin);
   const result = await runApiOperatorCommand(
     {
       registryRoot: options.registryRoot ?? devWorktreeRegistryRoot(),
@@ -268,13 +283,17 @@ export function runDevSelectedStatusCli(selection, options = {}) {
     try {
       session = options.readSession(sessionRoot, owner.slotId);
     } catch {
-      log(`Status not ready: ${owner.slotId} session unreadable (read error, not absent).`);
+      log(
+        `Status not ready: ${owner.slotId} session unreadable (read error, not absent).`,
+      );
       return 2;
     }
   } else {
     const read = readEnvironmentSessionState(sessionRoot, owner.slotId);
     if (read.state === 'unreadable' || read.state === 'corrupt') {
-      log(`Status not ready: ${owner.slotId} session ${read.state} (${read.reason}).`);
+      log(
+        `Status not ready: ${owner.slotId} session ${read.state} (${read.reason}).`,
+      );
       return 2;
     }
     session = read.state === 'present' ? read.session : null;
@@ -286,7 +305,9 @@ export function runDevSelectedStatusCli(selection, options = {}) {
     processDeps: options.processDeps,
   });
   if (observed.state !== 'active' && observed.state !== 'parked') {
-    log(`Status not ready: ${owner.slotId} ${observed.state} (${observed.reason}).`);
+    log(
+      `Status not ready: ${owner.slotId} ${observed.state} (${observed.reason}).`,
+    );
     return 2;
   }
   const agentWorker = collectAgentWorkerStatusInput({
@@ -297,7 +318,9 @@ export function runDevSelectedStatusCli(selection, options = {}) {
     run,
     ...(options.verifyImage ? { verifyImage: options.verifyImage } : {}),
   });
-  const apiFoundation = (options.collectApiStatus ?? collectApiFoundationStatusInput)({
+  const apiFoundation = (
+    options.collectApiStatus ?? collectApiFoundationStatusInput
+  )({
     owner,
     registryRoot,
     session,
@@ -311,7 +334,9 @@ export function runDevSelectedStatusCli(selection, options = {}) {
     pullSlotReceipts: true,
     execKubectl: run,
     namespace: owner.namespace,
-    ...(options.resolveImageIds ? { resolveImageIds: options.resolveImageIds } : {}),
+    ...(options.resolveImageIds
+      ? { resolveImageIds: options.resolveImageIds }
+      : {}),
     ...(options.log ? { log: options.log } : {}),
     ...(agentWorker ? { agentWorker } : {}),
     ...(apiFoundation ? { apiFoundation } : {}),
@@ -403,6 +428,9 @@ if (invokedAsScript) {
           instance: parsed.instance,
           agentWorker: parsed.agentWorker ?? null,
           apiFoundation: parsed.apiFoundation ?? null,
+          ...(parsed.d08FixtureFile
+            ? { d08FixtureFile: parsed.d08FixtureFile }
+            : {}),
           worktree: REPO_ROOT,
           registryRoot,
           processDeps: {
