@@ -1,6 +1,6 @@
 # Document Versioning E1 | logical and physical contract
 
-**Status:** owner-ratified 2026-11-29 at `47fed995d1675d039b637aa99e9c4f26d63b614c`; selected technical target, not implemented or qualified. [Package owner](README.md) · [Reviewed architecture](https://github.com/DenisSkulovic/offscreen-rpg/blob/47fed995d1675d039b637aa99e9c4f26d63b614c/work/designs/open/document-versioning-foundation/ARCHITECTURE.md) · [Acceptance matrix](https://github.com/DenisSkulovic/offscreen-rpg/blob/47fed995d1675d039b637aa99e9c4f26d63b614c/work/designs/open/document-versioning-foundation/SOURCE-AND-PROOF.md#qualification-and-acceptance-all-not-run). This is the current generic contract; legacy readers and hashes retain their existing semantics.
+**Status:** owner-ratified 2026-11-29 at `47fed995d1675d039b637aa99e9c4f26d63b614c`; implemented and owner-accepted at bounded E1 source/native scope on 2026-11-30; see [qualification evidence](../../../evidence/runs/2026-11-30-document-versioning-e1.md). [Package owner](README.md) · [Reviewed architecture](https://github.com/DenisSkulovic/offscreen-rpg/blob/47fed995d1675d039b637aa99e9c4f26d63b614c/work/designs/open/document-versioning-foundation/ARCHITECTURE.md) · [Acceptance matrix](https://github.com/DenisSkulovic/offscreen-rpg/blob/47fed995d1675d039b637aa99e9c4f26d63b614c/work/designs/open/document-versioning-foundation/SOURCE-AND-PROOF.md#qualification-and-acceptance-all-not-run). This is the current generic contract; legacy readers and hashes retain their existing semantics.
 
 ## 1. What owns what
 

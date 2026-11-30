@@ -4,6 +4,7 @@ Browsable terminal dossier review cache: accepted/promoted, completed, rejected,
 
 | Dossier | Terminal disposition | Canonical successor / evidence | Provenance |
 | --- | --- | --- | --- |
+| [Document Versioning Foundation E1](document-versioning-foundation/README.md) | Owner-accepted and qualified 2026-11-30 | [Contract](../../../packages/foundation/document-versioning/CONTRACT.md); [qualification evidence](../../../evidence/runs/2026-11-30-document-versioning-e1.md) | `c9216b2cd91ca466f033334b61a69f89b960ec99:work/designs/open/document-versioning-foundation` |
 | [Agent engineering harness E1](agent-engineering-harness/README.md) | Accepted and qualified 2026-11-29 | [Harness](../../../.agents/HARNESS.md); [Acceptance](agent-engineering-harness/ACCEPTANCE.md) | `f5daa8dc5f29440e2ba9f5db84b4ca18d3b2dec6:work/designs/open/agent-engineering-harness` |
 
 | [PostgreSQL platform](https://github.com/DenisSkulovic/offscreen-rpg/blob/f686b80d273a8f784d8121c50ac3d9017f35cdfa/work/designs/archive/postgres-platform/README.md) | Accepted/promoted 2026-11-27; foundation accepted; residual qualification unestablished | [Database infrastructure](../../../docs/technical/platform/database-infrastructure.md#local-cnpg-baseline-renewal-owner-selected-2026-11-26), [Change](../../changes/archive/2026-11/platform-operations/2026-11-26--postgres-native-baseline/CHANGE.md) | [Original tree](https://github.com/DenisSkulovic/offscreen-rpg/tree/0a691bed6004e19010f4af29638f4823cd5a8aa5/work/designs/open/postgres-platform) |
