@@ -1,6 +1,6 @@
 # ST-E1-06 | assigned proof
 
-**Current:** ST-A1–A9 PASS at assembled head `30d5b68ae13d27b5a14725465abf826697a2e3a3` (see receipt below). Historical: READY per [readiness 02](../../../../open/storyteller-mission/committee/readiness-02.md). [Group proof matrix](../../../../open/storyteller-mission/PROOF.md).
+**Current:** ST-A1–A9 PASS at assembled head `30d5b68ae13d27b5a14725465abf826697a2e3a3` (see receipt below). Historical: READY per [readiness 02](../../../../../designs/archive/storyteller-mission/implementation-record/committee/readiness-02.md). [Group proof matrix](../../../../../designs/archive/storyteller-mission/implementation-record/PROOF.md).
 
 **Assigned join gate:** Actual package source and compiled ST-A1–A9 final gate, acceptance lead as specified in group PROOF. No source-only main join.
 
@@ -10,7 +10,7 @@
 
 **Predecessors:** Change entry/T01: 01–05 exact modules/tests joined, no public export or index yet, receipts intact. T02: T01 complete in same worktree, exactly the selected new subpath/index now present, all old exports/deps/lock unchanged; no self-join.
 
-**IR-H01–H03 correction:** [CONSTRUCTION](../../../../open/storyteller-mission/CONSTRUCTION.md) §6 T01 and T02 separate entry predicates; compiled direct-wrapper identity and all six new/legacy suites per group PROOF §§3–4; test exact 06 Change head before join.
+**IR-H01–H03 correction:** [CONSTRUCTION](../../../../../designs/archive/storyteller-mission/implementation-record/CONSTRUCTION.md) §6 T01 and T02 separate entry predicates; compiled direct-wrapper identity and all six new/legacy suites per group PROOF §§3–4; test exact 06 Change head before join.
 
 **Failure:** missing source/pin/receipt, unsafe drift or failed required check stops affected join; return exact evidence. No protected/native/paid operations; no publication, authority or custody verification implied. [Durable joint holds](../../../../../../packages/storyteller/NARRATIVE-INTEGRATION.md) remain ST-J1–J4 NOT RUN.
 

@@ -1,6 +1,6 @@
 # ST-E1-05 | assigned proof
 
-**Current:** NOT RUN. READY (dependency-gated) at packet scope per [readiness 02](../../../../open/storyteller-mission/committee/readiness-02.md); not commissioned. [Group proof matrix](../../../../open/storyteller-mission/PROOF.md).
+**Current:** NOT RUN. READY (dependency-gated) at packet scope per [readiness 02](../../../../../designs/archive/storyteller-mission/implementation-record/committee/readiness-02.md); not commissioned. [Group proof matrix](../../../../../designs/archive/storyteller-mission/implementation-record/PROOF.md).
 
 **Assigned join gate:** Source-only construction; source postcondition and test artifacts verified; all actual behavior assigned to ST-E1-06.
 
@@ -10,6 +10,6 @@
 
 **Predecessors:** 03/04: prepared context, terminal binding and evidence resolution functions plus fixtures joined.
 
-**IR-H01–H03 correction:** [CONSTRUCTION](../../../../open/storyteller-mission/CONSTRUCTION.md) §1.2.2 I0–I6; T03 actual interpretNarrative and both same-prep histories, paired fault/no-access proofs in group PROOF §3.
+**IR-H01–H03 correction:** [CONSTRUCTION](../../../../../designs/archive/storyteller-mission/implementation-record/CONSTRUCTION.md) §1.2.2 I0–I6; T03 actual interpretNarrative and both same-prep histories, paired fault/no-access proofs in group PROOF §3.
 
 **Failure:** missing source/pin/receipt, unsafe drift or failed required check stops affected join; return exact evidence. No protected/native/paid operations; no publication, authority or custody verification implied. [Durable joint holds](../../../../../../packages/storyteller/NARRATIVE-INTEGRATION.md) remain ST-J1–J4 NOT RUN.

@@ -1,6 +1,6 @@
 # Storyteller contracts and adapters
 
-**Selected renewal (D05 E1, 2026-11-30):** [narrative-v1 component contract](NARRATIVE-V1.md), [profession content](NARRATIVE-CONTENT.md), [mission semantics](NARRATIVE-MISSIONS.md), [integration holds](NARRATIVE-INTEGRATION.md). Owner-ratified isolated additive subpath, not yet implemented or qualified. The existing realization described below remains the legacy route; no caller changes or production activation are selected.
+**Isolated narrative-v1 component (accepted 2026-11-30):** [component contract](NARRATIVE-V1.md), [profession content](NARRATIVE-CONTENT.md), [mission semantics](NARRATIVE-MISSIONS.md), [integration holds](NARRATIVE-INTEGRATION.md). The additive `narrative-v1` export is implemented and fixture-proven at `7763ad3e6185810e7ad457daa917828b6b09405e`. ST-J1–J4 remain held. The realization described below remains the legacy route. No caller changes, real Storyteller execution, provider eligibility, or production activation are claimed.
 
 This package prepares bounded tasks, projects provider requests and validates results. It does not own story transactions, dice, publication or durable retry; those belong to the [Story Engine package](../story-engine/README.md). The former application package is deleted; do not look for it. A creative profile is data, not a running agent.
 
