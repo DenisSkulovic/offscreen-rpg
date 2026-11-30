@@ -62,13 +62,13 @@ function checkProjection(p) {
   assert.ok(eq(r[1],S) && eq(r[2][0],V) && eq(r[7],G), 'scope/view/grant');
   assert.ok(r[5] > 0 && r[5] === scalars(scalar(text)) && r[6] === sha(text), 'exact projection');
 }
-function prepare(purpose, purposeText, projections, orientation='', descriptors=[]) {
+function prepare(purpose, purposeText, projections, orientation='', descriptors=[], creativeDirection=direction) {
   const mandatory=guidance(purpose[0]==='continuation'?2:1);
   const eligible = [...descriptors].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
   // Representative allowlist subset, not full descriptor/schema validation.
   const selected=eligible.filter(x=>['library.read','workbench.create-candidate'].includes(x[0]));
   const cg=selected.map(x=>[x[3],x[5]]);
-  const visible=['storyteller.pack.v1',mandatory,cg,direction,purposeText,orientation,[]];
+  const visible=['storyteller.pack.v1',mandatory,cg,creativeDirection,purposeText,orientation,[]];
   assert.ok(bytes(json([mandatory,cg])) <= 8*K, 'guidance overflow');
   assert.ok(bytes(json(visible)) <= 32*K, 'mandatory overflow');
   const aliasMap=[], presented=new Map(), seen=new Map();
@@ -76,34 +76,50 @@ function prepare(purpose, purposeText, projections, orientation='', descriptors=
     checkProjection(p);
     const r=ref(p), text=p[6], key=json([r[2],r[3],r[4],r[5]]);
     assert.ok(bytes(text)<=2*K, 'projection cap');
-    if(seen.has(key)) { assert.equal(seen.get(key),text); continue; }
-    seen.set(key,text);
+    const meaning=json([p[2],p[3],p[4],p[5],text]);
+    if(seen.has(key)) { assert.equal(seen.get(key),meaning,'conflicting projection'); continue; }
+    seen.set(key,meaning);
     const a=`s${aliasMap.length+1}`, item=[a,p[2],p[3],p[5],text];
     visible[6].push(item);
     if(bytes(json(visible))>32*K){visible[6].pop();assert.ok(!p[0], 'required overflow');continue;}
     aliasMap.push([a,r[0]]);presented.set(a,p);
   }
-  const tuple=['storyteller.prepare.v1',S,reserved,V,G,stage,h(99),D(13),D(14),release,direction,purpose,orientation,eligible,projections,visible,aliasMap,selected.map(x=>x.slice(0,5))];
-  return {visible,presented,tuple,digest:digest(tuple)};
+  const tuple=['storyteller.prepare.v1',S,reserved,V,G,stage,h(99),D(13),D(14),release,creativeDirection,purpose,orientation,eligible,projections,visible,aliasMap,selected.map(x=>x.slice(0,5))];
+  return {visible,presented,selected: selected.map(x=>x.slice(0,5)),tuple,digest:digest(tuple)};
 }
 const evidence = (p,relation) => {const r=ref(p); return [r[2],relation,r[3],r[4],r[5],r[0],r[6]];};
 function interpret(p,delivery,obs) {
   // Only selection and commitment discriminators: not the complete response schema.
   assert.equal(delivery.prepareDigest,p.digest,'delivery binding');
   assert.equal(delivery.status,'completed','non-success');
+  assert.equal(obs.prepareDigest,p.digest,'observation preparation binding');
   assert.ok(eq(obs.S,S)&&eq(obs.V,V)&&eq(obs.G,G)&&obs.stage===stage,'observation binding');
   assert.equal(obs.state,'open','stage state');assert.equal(obs.pending,false,'pending');
+  const selectedDescriptor = (ref,ids) => {
+    assert.ok(Array.isArray(ref) && ids.includes(ref[0]) && p.selected.some(x=>eq(x,ref)),'unselected descriptor');
+  };
+  const mutationIds=['workbench.create-candidate']; // representative subset
+  if(obs.fence===0) assert.ok(!obs.active.length && !Object.keys(obs.aliases).length,'zero fence');
+  else assert.ok(p.selected.some(x=>mutationIds.includes(x[0])),'no mutation capability');
+  const presented=new Map(p.presented);
+  for(const [alias,proj,descriptor] of obs.later) {
+    selectedDescriptor(descriptor,['library.read']);
+    assert.equal(alias,`s${presented.size+1}`,'later alias order');
+    checkProjection(proj);
+    presented.set(alias,proj);
+  }
   const c=delivery.candidate;
   assert.ok(Array.isArray(c.evidence)&&Array.isArray(c.selectedCandidates),'explicit lists');
   assert.ok(bytes(c.scene.title)<=200&&scalars(c.scene.title)<=160,'title cap');
   const es=c.evidence.map(({alias,relation})=>{
-    const proj=p.presented.get(alias);assert.ok(proj,'unpresented');
+    const proj=presented.get(alias);assert.ok(proj,'unpresented');
     assert.ok(relation==='inspiration'||(relation==='supports'&&(['canon'].includes(proj[3])||(['world-reference','rule-reference'].includes(proj[2])&&proj[3]==='source')))||(relation==='attributed-report'&&proj[3]==='attributed'),'wrong relation');
     return evidence(proj,relation);
   });
   assert.equal(new Set(es.map(json)).size,es.length,'duplicate evidence');
   const selected=c.selectedCandidates.map(alias=>{
-    const a=obs.aliases[alias];assert.ok(a,'unknown alias');
+    const found=obs.aliases[alias];assert.ok(found,'unknown alias');
+    const [a,descriptor]=found;selectedDescriptor(descriptor,mutationIds);
     const active=obs.active.find(x=>eq(x.A,a));assert.ok(active&&a[0]===stage,'stale/foreign');assert.equal(active.kind,'candidate','scratch');
     for(const e of active.provenance) {
       if(e[0]==='reserved-scene.v1') assert.equal(e[1],reserved,'scene binding');
@@ -117,6 +133,7 @@ function interpret(p,delivery,obs) {
   return {tuple,digest:digest(tuple)};
 }
 const cap=['library.read',1,h(17),'library_read',sha('Read an admitted source.'),'Read an admitted source.'];
+const create=['workbench.create-candidate',1,h(19),'create_candidate',sha('Prepare a private candidate.'),'Prepare a private candidate.'];
 const unknown=['billing.charge',1,h(18),'billing_charge',sha('Not a writer tool.'),'Not a writer tool.'];
 const world=projection(20,'The harbor market closes at sunset.');
 const opening=['opening-prompt','Live quietly near the harbor.'];
@@ -125,20 +142,32 @@ assert.deepEqual(open.visible[2],[['library_read','Read an admitted source.']]);
 assert.equal(open.digest,prepare(opening,opening,[world],'',[cap,unknown]).digest);
 assert.ok(!json(open.visible).includes(S[0]));assert.ok(!json(open.visible).includes(uuid(7)));
 const scene={title:'At the harbor',paragraphs:['A ferry bell sounds across the water.'],prompt:'What do you do?',choices:[{localKey:'walk',label:'Walk to the market',intent:'Go to the harbor market.'},{localKey:'stay',label:'Stay by the water',intent:'Remain on the quay.'}]};
-const obs={S,V,G,stage,fence:0,state:'open',pending:false,active:[],aliases:{}};
+const obs={S,V,G,stage,prepareDigest:open.digest,fence:0,state:'open',pending:false,active:[],aliases:{},later:[]};
 const delivery=(p,c)=>({status:'completed',prepareDigest:p.digest,candidate:c});
 const blank={scene,evidence:[],selectedCandidates:[]};
 const obody=interpret(open,delivery(open,blank),obs);
 assert.equal(obody.tuple[10].length,0);
 const prior=['continuation',1,uuid(31),uuid(32),uuid(33),D(34),scene.title,scene.paragraphs,scene.choices[0].label,scene.choices[0].intent,null];
 const visiblePrior=['continuation',scene.title,scene.paragraphs,scene.choices[0].label,scene.choices[0].intent,null];
-const cont=prepare(prior,visiblePrior,[world]);assert.notEqual(open.digest,cont.digest);
+const cont=prepare(prior,visiblePrior,[world],'',[create,cap]);assert.notEqual(open.digest,cont.digest);
 assert.notEqual(open.visible[1][1][0],cont.visible[1][1][0]);
 const a=[stage,uuid(41),uuid(42)], e=evidence(world,'supports');
-const selectedObs={...obs,fence:1,active:[{A:a,kind:'candidate',provenance:[e,['reserved-scene.v1',reserved]]}],aliases:{a1:a}};
+const selectedObs={...obs,prepareDigest:cont.digest,fence:1,active:[{A:a,kind:'candidate',provenance:[e,['reserved-scene.v1',reserved]]}],aliases:{a1:[a,create.slice(0,5)]}};
 const candidate={scene:{...scene,title:'The market',paragraphs:['You reach the quay-side stalls before sunset.']},evidence:[{alias:'s1',relation:'supports'}],selectedCandidates:['a1']};
 const cbody=interpret(cont,delivery(cont,candidate),selectedObs);
 assert.deepEqual(cbody.tuple[10],[a]);assert.deepEqual(cbody.tuple[11],[e]);
+assert.throws(()=>interpret(cont,delivery(cont,candidate),{...selectedObs,prepareDigest:open.digest}),/observation preparation binding/);
+assert.throws(()=>interpret(cont,delivery(cont,candidate),{...selectedObs,aliases:{a1:[a,unknown.slice(0,5)]}}),/unselected descriptor/);
+assert.throws(()=>interpret(open,delivery(open,candidate),{...selectedObs,prepareDigest:open.digest}),/no mutation capability/);
+const late=projection(23,'The ferry leaves at dusk.');
+const lateCandidate={...candidate,evidence:[{alias:'s1',relation:'supports'},{alias:'s2',relation:'supports'}]};
+assert.equal(interpret(cont,delivery(cont,lateCandidate),{...selectedObs,later:[['s2',late,cap.slice(0,5)]]}).tuple[11].length,2);
+assert.throws(()=>interpret(cont,delivery(cont,lateCandidate),{...selectedObs,later:[['s2',late,unknown.slice(0,5)]]}),/unselected descriptor/);
+assert.throws(()=>interpret(cont,delivery(cont,lateCandidate),{...selectedObs,later:[['s1',late,cap.slice(0,5)]]}),/later alias order/);
+const lively=prepare(prior,visiblePrior,[world],'',[cap,create],['Adventure',...direction.slice(1)]);
+assert.notEqual(lively.digest,cont.digest);assert.deepEqual(lively.selected,cont.selected);
+const contradictory=structuredClone(world);contradictory[1][0]=uuid(24);contradictory[5]='historical';
+assert.throws(()=>prepare(opening,opening,[world,contradictory]),/conflicting projection/);
 assert.throws(()=>interpret(cont,delivery(cont,{...candidate,evidence:[]}),selectedObs),/missing provenance/);
 assert.throws(()=>interpret(cont,delivery(cont,candidate),{...selectedObs,active:[{...selectedObs.active[0],A:[stage,a[1],uuid(43)]}]}),/stale/);
 assert.throws(()=>interpret(cont,delivery(cont,candidate),{...selectedObs,pending:true}),/pending/);
@@ -157,13 +186,13 @@ assert.notEqual(digest(['é']),digest(['e\u0301']));
 assert.equal(bytes('🪶'),4);assert.equal(scalars('🪶'),1);
 const possibility=projection(22,'Perhaps the mayor is hiding something.',{role:'private-possibility',authority:'noncanonical',purpose:null});
 const possible=prepare(opening,opening,[possibility]);
-assert.throws(()=>interpret(possible,delivery(possible,{...blank,evidence:[{alias:'s1',relation:'supports'}]}),obs),/wrong relation/);
+assert.throws(()=>interpret(possible,delivery(possible,{...blank,evidence:[{alias:'s1',relation:'supports'}]}),{...obs,prepareDigest:possible.digest}),/wrong relation/);
 assert.throws(()=>interpret(cont,delivery(cont,candidate),{...selectedObs,active:[{...selectedObs.active[0],kind:'scratch'}]}),/scratch/);
 assert.throws(()=>interpret(open,delivery(open,{scene,evidence:[]}),obs),/explicit lists/);
 // Pin the observed fixed vectors so a later incompatible encoding change cannot silently pass.
 assert.equal(release[2],'28f67886c7284d82b1ca0a8bb839a5b94fb5ee8724982aecda566cc4bb69cf22');
 assert.equal(open.digest,'fed11760a75b938ef2bfe06a5e53e5ac374a05b2046dfa8e60167a9adc131c57');
 assert.equal(obody.digest,'d01b8e324777138c6015060a4a261dd97ca22cd55cdee8037e8d1fbb6d3b7fa1');
-assert.equal(cont.digest,'c68ec8c1de58583cb8a55390f7aed52646d5f680849c74bd0cbeb408ec290660');
-assert.equal(cbody.digest,'bd56e82f0c612d536c0ba285e3b0b7bc2d0271f09e420646d0873eaf4ad7e5ac');
+assert.equal(cont.digest,'735e7e9eafed6f67735ebd2120f3b82c6e15297b65263f14c633867dd91ef1e2');
+assert.equal(cbody.digest,'bbaafeaa3c32bde9bb042ca124a119c21e7b81cbf93ee00926b92a74adba421f');
 console.log(JSON.stringify({release,opening:{packBytes:bytes(json(open.visible)),prepare:open.digest,body:obody.digest},continuation:{packBytes:bytes(json(cont.visible)),prepare:cont.digest,body:cbody.digest},bounded:{packBytes:bytes(json(packed.visible)),presented:packed.presented.size},node:process.version,result:'PASS (representative design specimen only)'},null,2));
