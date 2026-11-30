@@ -8,6 +8,8 @@ E1 selects one new grouped workspace `packages/ai/agent-core` (`@offscreen/agent
 
 Evidence: three native integrations passed 12 synthetic missions; patched Vercel passed four additional missions and replayed one completed 23-event history. Selected pins: `ai` 7.0.183, `@temporalio/vercel-ai-sdk` 2.0.0, aligned Temporal SDK 1.24.0, `@ai-sdk/provider` 4.0.39, `@ai-sdk/mcp` 2.0.66 where required, Zod 4.6.7. Isolated npm audit reported zero vulnerabilities after Zod upgrade; packaged unionfs license was inspected. These are owner-operated isolated experiments, not monorepo lockfile/security assurance, scale benchmarks, crash recovery or production proof. Detailed experimental provenance is in the immutable reviewed candidate above. Final pnpm closure, notices and security verification remain required.
 
+**Successor selected, 2026-11-30:** [Inference Foundation E1](inference.md) retains MissionV1 and its history-compatible original entrypoints. Add a versioned, trusted bounded typed recipe path with native `TemporalLanguageModel`, `generateText` and deterministic tool/terminal phases; no Node inference/custody imports into the Workflow closure. D05 owns real schemas/tools. D03 establishes the guarded Node model and fixture path; no real domain consumer or native qualification implied. The original source shape below remains the existing E1 contract.
+
 ## E1 source shape
 
 ```text
