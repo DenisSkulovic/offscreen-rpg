@@ -1,12 +1,12 @@
 # IF-E1-14 | task queue
 
-Base SHA: `91735187cc082f2e5a52965d0f813fa6bd6aff33`; latest recheck. Proposed draft. Contract owner [GUARD-CONSTRUCTION.md](../GUARD-CONSTRUCTION.md); no selected task. T01 → T02 → T03 → T04. Serial only; lockfile and shared build outputs serialized. Cards remain **PLANNER-BLOCKED** until exact remaining contracts and cross-packet proof finalized.
+Base SHA: `91735187cc082f2e5a52965d0f813fa6bd6aff33`; latest recheck. Proposed. Contract owner [GUARD-CONSTRUCTION.md](../GUARD-CONSTRUCTION.md); no selected task. T01 → T02 → T03 → T04. Serial only; lockfile and shared build outputs serialized. Cards proposed for independent readiness; none commissioned.
 
-## T01 | Freeze Node import and guarded custody ABI | PLANNER-BLOCKED
+## T01 | Freeze Node import and guarded custody ABI | PLANNER-READY (proposed; independent review pending)
 
 DEPTH=PATCH
 
-Requires: 04/05/09/10/11/13 joined; ABI synchronization and lockfile serialized; complete planner freeze before any dispatch.
+Requires: 04/05/09/10/11/13 joined; ABI synchronization and lockfile serialized; independent readiness and explicit commission before dispatch.
 May write: packages/ai/inference/package.json; packages/ai/inference/src/guard-contract.ts; pnpm-lock.yaml
 Must not write: unassigned paths or other Changes, live environment/config, historical migrations.
 Read: GUARD-CONSTRUCTION §1; CUSTODY-CONSTRUCTION §§1,3–6; packages/ai/inference/src/index.ts; existing pinned Agent Core package.json; [GUARD-CONSTRUCTION.md](../GUARD-CONSTRUCTION.md).
@@ -16,11 +16,11 @@ Negative: Wrong receipt/result type or missing required facts cannot be coerced 
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
 Receipt: actual diff, postcondition, assigned check and real exit or NOT RUN, negative result, any contradiction.
 
-## T02 | Extract trusted native binding and monotonic deadline | PLANNER-BLOCKED
+## T02 | Extract trusted native binding and monotonic deadline | PLANNER-READY (proposed; independent review pending)
 
 DEPTH=PATCH
 
-Requires: prior T01 source receipt; complete planner freeze before any dispatch.
+Requires: prior T01 source receipt; independent readiness and explicit commission before dispatch.
 May write: packages/ai/inference/src/activity-binding.ts
 Must not write: unassigned paths or other Changes, live environment/config, historical migrations.
 Read: GUARD-CONSTRUCTION §2; apps/agent-worker/src/admission.ts::verifyNamespace; installed @temporalio/activity Context.info (owner pin archive); [GUARD-CONSTRUCTION.md](../GUARD-CONSTRUCTION.md).
@@ -30,11 +30,11 @@ Negative: Wrong native identity, timeout, local Activity, missing namespace evid
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
 Receipt: actual diff, postcondition, assigned check and real exit or NOT RUN, negative result, any contradiction.
 
-## T03 | Implement guarded provider and plugin composition | PLANNER-BLOCKED
+## T03 | Implement guarded provider and plugin composition | PLANNER-READY (proposed; independent review pending)
 
 DEPTH=PATCH
 
-Requires: prior T02 source receipt; complete planner freeze before any dispatch.
+Requires: prior T02 source receipt; independent readiness and explicit commission before dispatch.
 May write: packages/ai/inference/src/guarded-model.ts; packages/ai/inference/src/plugin.ts; packages/ai/inference/src/index.ts
 Must not write: unassigned paths or other Changes, live environment/config, historical migrations.
 Read: GUARD-CONSTRUCTION §§1–3; wire.ts; providers/openrouter/transport.ts and normalize.ts; synthetic.ts::createSyntheticPlugin; [GUARD-CONSTRUCTION.md](../GUARD-CONSTRUCTION.md).
@@ -44,11 +44,11 @@ Negative: No POST without confirmed permit or after cancel/ambiguous commit; no 
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
 Receipt: actual diff, postcondition, assigned check and real exit or NOT RUN, negative result, any contradiction.
 
-## T04 | Prove guard and actual plugin discriminators | PLANNER-BLOCKED
+## T04 | Prove guard and actual plugin discriminators | PLANNER-READY (proposed; independent review pending)
 
 DEPTH=PATCH
 
-Requires: prior T03 source receipt; complete planner freeze before any dispatch.
+Requires: prior T03 source receipt; independent readiness and explicit commission before dispatch.
 May write: packages/ai/inference/test/guarded-model.test.mjs; packages/ai/inference/test/plugin.test.mjs
 Must not write: unassigned paths or other Changes, live environment/config, historical migrations.
 Read: GUARD-CONSTRUCTION §4; guarded-model.ts; activity-binding.ts; plugin.ts; [GUARD-CONSTRUCTION.md](../GUARD-CONSTRUCTION.md).

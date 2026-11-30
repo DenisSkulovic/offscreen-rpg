@@ -1,40 +1,40 @@
 # IF-E1-15 | task queue
 
-Base SHA: `91735187cc082f2e5a52965d0f813fa6bd6aff33`; latest recheck. Proposed draft. Contract owner [OPERATOR-QUALIFICATION-CONSTRUCTION.md](../OPERATOR-QUALIFICATION-CONSTRUCTION.md); no selected task. T01 → T02 → T03 → T04. Serial only; lockfile and shared build outputs serialized. Cards remain **PLANNER-BLOCKED** until exact remaining contracts and cross-packet proof finalized.
+Base SHA: `91735187cc082f2e5a52965d0f813fa6bd6aff33`; latest recheck. Proposed. Contract owner [OPERATOR-QUALIFICATION-CONSTRUCTION.md](../OPERATOR-QUALIFICATION-CONSTRUCTION.md); no selected task. T01 → T02 → T03 → T04. Serial only; lockfile and shared build outputs serialized. Cards proposed for independent readiness; none commissioned.
 
-## T01 | Protected target parsing and session identity | PLANNER-BLOCKED
+## T01 | Protected target parsing and session identity | PLANNER-READY (proposed; independent review pending)
 
 DEPTH=PATCH
 
-Requires: 07/11/12/14 joined; exact protected target/role/approval mapping planner-held; complete planner freeze before any dispatch.
+Requires: 07/11/12/14 joined; protected target/role/approval contract §1.1; independent readiness and explicit commission before dispatch.
 May write: tools/inference-custody/package.json; tools/inference-custody/tsconfig.json; tools/inference-custody/src/target.ts; pnpm-lock.yaml
 Must not write: unassigned paths or other Changes, live environment/config, historical migrations.
 Read: OPERATOR-QUALIFICATION-CONSTRUCTION §1; tools/db-operations/src/target.ts::parseTarget; packages/db/src/database.ts::createDatabase; [OPERATOR-QUALIFICATION-CONSTRUCTION.md](../OPERATOR-QUALIFICATION-CONSTRUCTION.md).
-Algorithm: Implement strict bounded private file, explicit loopback/role/database, no ambient credentials/actor; managed db factory and role proof. No live connection in test. Do not proceed until exact role/scope contract frozen.
+Algorithm: Implement strict bounded private file, explicit loopback/role/database, no ambient credentials/actor; managed db factory and role proof. No live connection in test. Apply §1.1 exactly.
 Test: none — T04.
 Negative: Wrong role/db, symlink, permission, environment override, arbitrary target deny before mutation.
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
 Receipt: actual diff, postcondition, assigned check and real exit or NOT RUN, negative result, any contradiction.
 
-## T02 | Implement protected grant binding and operator scope | PLANNER-BLOCKED
+## T02 | Implement protected grant binding and operator scope | PLANNER-READY (proposed; independent review pending)
 
 DEPTH=PATCH
 
-Requires: prior T01 source receipt; complete planner freeze before any dispatch.
+Requires: prior T01 source receipt; independent readiness and explicit commission before dispatch.
 May write: packages/commerce/usage-custody/src/operator.ts; packages/commerce/usage-custody/src/index.ts
 Must not write: unassigned paths or other Changes, live environment/config, historical migrations.
 Read: OPERATOR-QUALIFICATION-CONSTRUCTION §1; CUSTODY-SCHEMA §2; scope-policies.ts; recovery.ts; [OPERATOR-QUALIFICATION-CONSTRUCTION.md](../OPERATOR-QUALIFICATION-CONSTRUCTION.md).
-Algorithm: Implement exact current grant binding under common lock and operator role, immutable expiry/approval, exact duplicate read. Separate operator and runtime ports. No grant creation/topup/enable. Await frozen positive authority map before dispatch.
+Algorithm: Implement exact current grant binding under common lock and operator role, immutable expiry/approval, exact duplicate read. Separate operator and runtime ports. No grant creation/topup/enable. Verify exact §1.1 grant-issued approval.
 Test: none — T04 and 16.
 Negative: Unowned or expired grant, wrong payer/purpose/approval, conflicting duplicate refuse.
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
 Receipt: actual diff, postcondition, assigned check and real exit or NOT RUN, negative result, any contradiction.
 
-## T03 | Compose private CLI and bounded claimed lookup | PLANNER-BLOCKED
+## T03 | Compose private CLI and bounded claimed lookup | PLANNER-READY (proposed; independent review pending)
 
 DEPTH=PATCH
 
-Requires: prior T02 source receipt; complete planner freeze before any dispatch.
+Requires: prior T02 source receipt; independent readiness and explicit commission before dispatch.
 May write: tools/inference-custody/src/cli.ts; tools/inference-custody/src/native-evidence.ts; packages/ai/inference/src/operator-lookup.ts; packages/ai/inference/package.json
 Must not write: unassigned paths or other Changes, live environment/config, historical migrations.
 Read: OPERATOR-QUALIFICATION-CONSTRUCTION §1; recovery.ts::reconcileClaimedAttempt; pinned Temporal Client; normalizeGenerationLookup; [OPERATOR-QUALIFICATION-CONSTRUCTION.md](../OPERATOR-QUALIFICATION-CONSTRUCTION.md).
@@ -44,11 +44,11 @@ Negative: Forged actor/Run/latest-run/receipt ID cannot mutate; missing positive
 Stop: unresolved authority, ABI, source or proof contradiction; no design decision or new live operation by executor.
 Receipt: actual diff, postcondition, assigned check and real exit or NOT RUN, negative result, any contradiction.
 
-## T04 | Prove protected CLI admission and isolation | PLANNER-BLOCKED
+## T04 | Prove protected CLI admission and isolation | PLANNER-READY (proposed; independent review pending)
 
 DEPTH=PATCH
 
-Requires: prior T03 source receipt; complete planner freeze before any dispatch.
+Requires: prior T03 source receipt; independent readiness and explicit commission before dispatch.
 May write: tools/inference-custody/test/operator.test.mjs; packages/commerce/usage-custody/test/operator.test.ts
 Must not write: unassigned paths or other Changes, live environment/config, historical migrations.
 Read: OPERATOR-QUALIFICATION-CONSTRUCTION §1; target.ts; operator.ts; native-evidence.ts; cli.ts; [OPERATOR-QUALIFICATION-CONSTRUCTION.md](../OPERATOR-QUALIFICATION-CONSTRUCTION.md).

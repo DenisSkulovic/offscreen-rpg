@@ -4,7 +4,7 @@ Base SHA: `e4d5f24bf6ad45602f053cf72a20d4af676d3efc`; latest: recheck. Change st
 
 Tasks: T01 → T02 → T03; selected task: none. Serial only; no concurrent child writes or builds.
 
-## T01 | Implement exact inspection and abandoned close | PLANNER-BLOCKED (draft; shared integration freeze and planner simulation pending)
+## T01 | Implement exact inspection and abandoned close | PLANNER-READY (proposed; independent review pending)
 
 DEPTH=PATCH
 
@@ -18,7 +18,7 @@ Negative: Wrong Run, stale revision, early or unauthorized close, dispatched/unc
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T02 | Compose protected reconciliation and narrow public port | PLANNER-BLOCKED (draft; shared integration freeze and planner simulation pending)
+## T02 | Compose protected reconciliation and narrow public port | PLANNER-READY (proposed; independent review pending)
 
 DEPTH=PATCH
 
@@ -32,7 +32,7 @@ Negative: No arbitrary ID, 404 refund, claim reassignment, new send or automatic
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T03 | Prove recovery predicates and receipt equality | PLANNER-BLOCKED (draft; shared integration freeze and planner simulation pending)
+## T03 | Prove recovery predicates and receipt equality | PLANNER-READY (proposed; independent review pending)
 
 DEPTH=PATCH
 

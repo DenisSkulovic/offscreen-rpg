@@ -4,7 +4,7 @@ Base SHA: `e4d5f24bf6ad45602f053cf72a20d4af676d3efc`; latest: recheck. Change st
 
 Tasks: T01 → T02 → T03; selected task: none. Serial only; no concurrent child writes or builds.
 
-## T01 | Implement private permit lifecycle | PLANNER-BLOCKED (draft; shared integration freeze and planner simulation pending)
+## T01 | Implement private permit lifecycle | PLANNER-READY (proposed; independent review pending)
 
 DEPTH=PATCH
 
@@ -18,7 +18,7 @@ Negative: Copied object, wrong body, second consume, restarted instance or faile
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T02 | Implement dispatch transition and current-window recheck | PLANNER-BLOCKED (draft; shared integration freeze and planner simulation pending)
+## T02 | Implement dispatch transition and current-window recheck | PLANNER-READY (proposed; independent review pending)
 
 DEPTH=PATCH
 
@@ -32,7 +32,7 @@ Negative: Revocation/plan drift/expired deadline/competing close/ambiguous COMMI
 Stop: unexpected source/pin/ownership or material contract contradiction; no architecture decisions by executor.
 Receipt: changed paths, exact postcondition, actual command/exit or NOT RUN, negative outcome if assigned, unresolved mismatch.
 
-## T03 | Prove permit and dispatch discrimination | PLANNER-BLOCKED (draft; shared integration freeze and planner simulation pending)
+## T03 | Prove permit and dispatch discrimination | PLANNER-READY (proposed; independent review pending)
 
 DEPTH=PATCH
 
