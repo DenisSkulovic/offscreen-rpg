@@ -1,8 +1,8 @@
 # API-E1-18 | task queue
 
-Base `579aa750333be3df2b7ca23b5c1328962d74a27a`; latest must recheck. Change Proposed, no selected task. [CHANGE](CHANGE.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md). Contract owners in [group](../README.md). Sequential T01 → T02 → T03; shared path lock: this Change coordinator, actual overlaps per group. No child parallelism; one writer, no shared generated output race.
+Base `579aa750333be3df2b7ca23b5c1328962d74a27a`; latest must recheck. Change Proposed, no selected task. [CHANGE](CHANGE.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md). Contract owners in [group](../../../../open/api-foundation/README.md). Sequential T01 → T02 → T03; shared path lock: this Change coordinator, actual overlaps per group. No child parallelism; one writer, no shared generated output race.
 
-## T01 | Finite qualification oracle and receipt | PLANNER-PREPARED
+## T01 | Finite qualification oracle and receipt | DONE (offline gate PASS)
 
 DEPTH=PATCH
 
@@ -17,7 +17,7 @@ Stop: Material source/contract/authority drift or a required check fails; return
 Receipt: exact changed paths/contract, assigned command and actual result or source-only gate, unexpected drift, no unassigned live action; parent inspects diff and records joined proof.
 
 
-## T02 | Native adapters, no new mutation lane | PLANNER-PREPARED
+## T02 | Native adapters, no new mutation lane | DONE (offline gate PASS)
 
 DEPTH=PATCH
 
@@ -32,7 +32,7 @@ Stop: Material source/contract/authority drift or a required check fails; return
 Receipt: exact changed paths/contract, assigned command and actual result or source-only gate, unexpected drift, no unassigned live action; parent inspects diff and records joined proof.
 
 
-## T03 | Proof orchestration and offline checks | PLANNER-PREPARED
+## T03 | Proof orchestration and offline checks | DONE (offline gate PASS)
 
 DEPTH=PATCH
 
