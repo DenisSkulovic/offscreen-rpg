@@ -1,6 +1,7 @@
 // D06 E1 qualification fault controller (14 T03; CONSTRUCTION 5.2, 5.2.2). Test-only: nothing here is imported by
 // the default Worker, host.ts, activities.ts or the D06 production package.
 // Closed edges, exact coordinates, one-shot synchronous consume at match, no wildcard, no before-start edge.
+import { clearTimeout, setTimeout } from 'node:timers';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { DatabaseTransactionError } from '@offscreen/db';
 import { ApplicationFailure } from '@temporalio/common';

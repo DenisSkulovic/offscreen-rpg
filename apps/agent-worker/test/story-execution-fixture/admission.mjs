@@ -2,6 +2,7 @@
 // Runs inside a caller-owned managed transaction `tx` (Drizzle NodePgTransaction). It never opens,
 // commits or retries a transaction: a thrown error leaves the caller's rollback to erase every row
 // and the outbox notice written here.
+import { Buffer } from 'node:buffer';
 import { createHash, randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { enqueue } from '@offscreen/outbox/enqueue';

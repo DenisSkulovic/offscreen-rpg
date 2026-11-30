@@ -1,6 +1,8 @@
 // D06 E1 qualification composition (14 T03; CONSTRUCTION 5.2, 5.2.1, 7.2). Test-only: constructs exactly one
 // custody per admitted suite over the wrapped managed database and the real fixture authority. No origin switch,
 // hook or route lives in host.ts, activities.ts, server or Workflow code. Nothing here connects on import.
+import { TextDecoder } from 'node:util';
+import { URL } from 'node:url';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -392,7 +394,6 @@ export async function composeFixture({
 const PROOF_TYPES = [FIXTURE_TYPE, WRONG_TYPE];
 const PROOF_COORDS = ['exact', 'wrong-id'];
 const PROOF_QUEUE = 'story-execution-fixture-proof-e1-v1';
-const NORMAL_QUEUE = 'story-execution-fixture-e1-v1';
 const TERMINAL = new Set([
   'completed',
   'failed',
@@ -407,6 +408,18 @@ const TERMINAL = new Set([
  * composition), client.{start,describe,terminate,cancel}, lease.{markQuiescent,markUnresolved}, recheck().
  * Every actual start journals its exact intent BEFORE the client call; no caller selects a profile.
  */
+function decodeStartTuple(start) {
+  const bytes = start?.bytes;
+  if (!(bytes instanceof Uint8Array))
+    throw new TypeError('direct run needs exact start bytes');
+  const tuple = JSON.parse(
+    new TextDecoder('utf-8', { fatal: true }).decode(bytes),
+  );
+  if (!Array.isArray(tuple))
+    throw new TypeError('start tuple must be an array');
+  return tuple;
+}
+
 export function createRunCustody({
   journal,
   scenarioId,
@@ -536,7 +549,9 @@ export function createRunCustody({
         bundleSha,
         reservationId: null,
       },
-      [...snapshot.start],
+      // snapshot.start is ExactBytes {bytes, sha256}; the transport sends the
+      // decoded start tuple as the sole json/plain argument.
+      [...decodeStartTuple(snapshot.start)],
     );
   }
 

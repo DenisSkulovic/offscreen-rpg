@@ -1,6 +1,8 @@
 // Offline proof for the D06 E1 guarded disposable database setup (14 T02). The pg client is an in-memory catalog
 // model that records every issued statement; migration is an injected fake; nothing connects to a database,
 // Kubernetes, Temporal or the network.
+import { Buffer } from 'node:buffer';
+import process from 'node:process';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -67,7 +69,7 @@ function catalog(over = {}) {
     async end() {
       c.client.ended = true;
     },
-    async query(text, params) {
+    async query(text) {
       c.statements.push(text);
       const rows = (r) => ({ rows: r });
       if (text.startsWith('SELECT current_database() AS database'))

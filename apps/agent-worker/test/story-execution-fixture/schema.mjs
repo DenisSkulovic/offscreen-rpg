@@ -1,4 +1,5 @@
 // D06 E1 fixture authority schema declaration (test-only; not a registry migration, no ordinary app activation).
+import { URL } from 'node:url';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 

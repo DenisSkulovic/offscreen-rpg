@@ -3,6 +3,7 @@
 // Called by authority.mjs with its locked-scope helpers; every method runs inside the caller-owned
 // managed transaction `tx`. Lock order: owner/campaign/operation (lockScope), then effects by
 // ascending ordinal, then stage. Never touches D06 invocation/execution rows or locks.
+import { Buffer } from 'node:buffer';
 import { createHash, randomUUID } from 'node:crypto';
 import { types } from 'node:util';
 import { sql } from 'drizzle-orm';
