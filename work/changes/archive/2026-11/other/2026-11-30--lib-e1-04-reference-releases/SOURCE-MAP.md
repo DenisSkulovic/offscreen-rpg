@@ -1,6 +1,6 @@
 # LIB-E1-04 | source map
 
-Verified remote main `20d9adcc20c2c0755ff39b57a5ced09b4a6280b4`; local checkout and in-flight worktrees unobserved. New D02 source; baseline workspace README only. New functions/paths named in cards are selected destinations, not claimed existing symbols. [Shared actual source inventory](../SOURCE-MAP.md) · [Construction decisions](../CONSTRUCTION.md).
+Verified implementation baseline `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. Source accepted at `c679df9921dc0b18afb95676d2f5fc0cc4eccb90`. [Shared actual source inventory](../../../../open/library-and-workbench/SOURCE-MAP.md) · [Construction decisions](../../../../open/library-and-workbench/CONSTRUCTION.md).
 
 | Card | Actual predecessor source / exact selected contract anchors | Destination ownership |
 | --- | --- | --- |
