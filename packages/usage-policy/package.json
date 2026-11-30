@@ -6,6 +6,10 @@
     "./usage-policy": {
       "types": "./dist/src/usage-policy.d.ts",
       "default": "./dist/src/usage-policy.js"
+    },
+    "./usage-policy-resolution": {
+      "types": "./dist/src/usage-policy-resolution.d.ts",
+      "default": "./dist/src/usage-policy-resolution.js"
     }
   },
   "scripts": {

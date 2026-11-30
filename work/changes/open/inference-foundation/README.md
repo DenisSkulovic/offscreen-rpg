@@ -6,7 +6,7 @@
 
 | ID | Lasting source outcome | Predecessors / collision |
 | --- | --- | --- |
-| [IF-E1-01](2026-11-30--if-e1-01-policy-extraction/CHANGE.md) (2 cards, READY) | Pure effective policy resolver extraction; legacy compatibility export | none; usage-policy manifest/lock |
+| [IF-E1-01](../../archive/2026-11/other/2026-11-30--if-e1-01-policy-extraction/CHANGE.md) (2 cards, source Done) | Pure effective policy resolver extraction; legacy compatibility export | source `d8745ad3745d0e17aac18abc54e0b9ab94506333`; joint proof NOT RUN |
 | [IF-E1-02](2026-11-30--if-e1-02-composite-policy/CHANGE.md) (3 cards, READY (dependency-gated)) | Typed metric/selector/scope-snapshot and allocation-plan contract | 01; pure package only |
 | [IF-E1-03](2026-11-30--if-e1-03-route-envelope/CHANGE.md) (3 cards, READY) | Node inference package, route/revision and reservation bounds | none; manifest/lock serialization |
 | [IF-E1-04](2026-11-30--if-e1-04-wire-projection/CHANGE.md) (3 cards, READY (dependency-gated)) | Exact SDK-call → frozen provider wire projection | 03 |
