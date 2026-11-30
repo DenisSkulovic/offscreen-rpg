@@ -268,9 +268,9 @@ const ledgerResults = packets
 
 if (
   process.argv.length > 2 &&
-  !process.argv.slice(2).every((arg) => arg === '--json')
+  !process.argv.slice(2).every((arg) => ['--json', '--archive-details'].includes(arg))
 ) {
-  console.error('Usage: pnpm repo:docs-health [--json]');
+  console.error('Usage: pnpm repo:docs-health [--json|--archive-details]');
   process.exitCode = 1;
 } else if (process.argv.includes('--json')) {
   console.log(
@@ -293,7 +293,16 @@ if (
   console.log('Packets scanned: ' + packets.length + ' (open/ + archive/).');
   if (!results.length)
     console.log('No Change execution plans found. An empty queue is valid.');
+  const archiveDetails = process.argv.includes('--archive-details');
+  const archived = (row) => row.name.startsWith('archive/');
+  const archivedCheckpoints = results.filter(archived);
+  if (!archiveDetails && archivedCheckpoints.length) {
+    const invalid = archivedCheckpoints.filter((row) => row.issue).length;
+    const review = archivedCheckpoints.filter((row) => row.review && !row.issue).length;
+    console.log(`Historical archive checkpoints: ${archivedCheckpoints.length}; ${invalid} invalid, ${review} review (details: --archive-details).`);
+  }
   for (const result of results) {
+    if (!archiveDetails && archived(result)) continue;
     const flag = result.issue ? 'INVALID' : result.review ? 'REVIEW' : 'ok';
     console.log(
       String(result.words).padStart(5) +
@@ -317,7 +326,12 @@ if (
       'ok | all ' + ledgerResults.length + ' Done packets declare a ledger heading',
     );
   } else {
+    const archivedMissing = missing.filter(archived).length;
+    if (!archiveDetails && archivedMissing) {
+      console.log(`Historical archive ledger gaps: ${archivedMissing} (details: --archive-details).`);
+    }
     for (const row of missing) {
+      if (!archiveDetails && archived(row)) continue;
       console.log('MISSING | ' + row.name);
       console.log('  ' + row.issue);
     }
@@ -350,6 +364,7 @@ if (
     'product',
     'technical',
     'decisions',
+    'architecture',
     'runbooks',
   ]);
   const docsRoot = path.join(root, 'docs');
@@ -390,7 +405,7 @@ if (
       '):',
   );
   if (!legacy.length && !unexpectedTop.length) {
-    console.log('ok | docs/ namespaces within product|technical|decisions|runbooks');
+    console.log('ok | docs/ namespaces within product|technical|decisions|architecture|runbooks');
   } else {
     for (const name of legacy.sort()) {
       console.log('FORBIDDEN | ' + name);
