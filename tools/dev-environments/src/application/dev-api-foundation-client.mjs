@@ -517,17 +517,13 @@ export async function runApiHelperFrame(ctx, identity, items) {
         await boundedWait(closedPromise, timeouts.settleMs, deps);
       }
     };
-    const writeDone = new Promise((resolveWrite) => {
-      try {
-        child.stdin.end(frameBytes, (error) => {
-          if (error) reasons.push('stdin-error');
-          resolveWrite();
-        });
-      } catch {
-        reasons.push('stdin-error');
-        resolveWrite();
-      }
-    });
+    try {
+      child.stdin.end(frameBytes, (error) => {
+        if (error) reasons.push('stdin-error');
+      });
+    } catch {
+      reasons.push('stdin-error');
+    }
     const timer = deps.setTimer ?? setTimeout;
     const clear = deps.clearTimer ?? clearTimeout;
     let handle;
@@ -540,8 +536,7 @@ export async function runApiHelperFrame(ctx, identity, items) {
       reasons.push('deadline');
       await terminate();
     }
-    await boundedWait(writeDone, timeouts.settleMs, deps);
-    if (!closed) await terminate();
+    // The child close event settles all stdio. Never start a second kill ladder.
     if (!closed) {
       ctx.retainLock();
       throw refusal('api-exec-unsettled', 'The local exec child did not settle; slot lock retained until process exit.');
@@ -562,6 +557,7 @@ export async function runApiHelperFrame(ctx, identity, items) {
   const finalOk = finalIdentity !== null;
   let replies;
   if (!child) replies = items.map(() => ({ kind: 'uncertain', code: 'spawn-failed' }));
+  else if (reasons.includes('deadline')) replies = items.map(() => ({ kind: 'uncertain', code: 'deadline' }));
   else if (overflow) replies = items.map(() => ({ kind: 'uncertain', code: 'response-too-large' }));
   else replies = parseHelperOutput(out.toString('utf8'), items);
   if (!finalOk) replies = replies.map(() => ({ kind: 'uncertain', code: 'identity-drift' }));

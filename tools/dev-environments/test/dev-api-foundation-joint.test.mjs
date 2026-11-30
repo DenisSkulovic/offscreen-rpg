@@ -4,6 +4,7 @@
 // child process or provider. This is source/offline proof, never native PASS.
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { spawnSync } from 'node:child_process';
 import * as realFs from 'node:fs';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync, renameSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -217,7 +218,7 @@ async function activateFresh(w, o = {}) {
   // Worker becomes active (its own launch path), then the API is classified and activated.
   const wr = w.worker();
   compareAndWriteAgentWorker({ registryRoot: w.root, slotId: SLOT, slotLock: s.lock, expected: wr, next: { ...wr, phase: 'active' } });
-  const live = liveFrom(ho.manifestDocument);
+  const live = liveFrom(ho.manifestDocument, o.liveOptions);
   const record = w.api();
   const cls = classifyApiFoundation({
     record, observation: live, namespace: NS, session: ho.session, imageProof: binding(), manifest: ho.manifestDocument, ownership: ACTIVE_OWN,
@@ -526,6 +527,23 @@ test('joint: wrong Run refuses and writes nothing; identity loss after close is 
   });
 });
 
+test('joint: fresh image proof with changed admitted node tuple refuses before dispatch', async () => {
+  await withWorld(async (w) => {
+    const { ex } = await activeWorld(w);
+    const registry = w.bytes();
+    const journal = jbytes(w);
+    for (const key of ['targetDigest', 'manifestDigest', 'configId']) {
+      const changed = binding();
+      changed.nodes[NODES[0]][key] = `sha256:${'8'.repeat(64)}`;
+      const r = await ex.op('submit', MISSION, { input: INPUT }, { verifyImage: () => changed });
+      assert.equal(r.outcome, 'refused', key);
+      assert.equal(r.code, 'api-exec-not-ready', key);
+      assert.equal(ex.calls.length, 0, key);
+      assert.ok(w.bytes().equals(registry) && jbytes(w).equals(journal), key);
+    }
+  });
+});
+
 test('joint: child close failure retains lock and journal, no ack, lock busy until released', async () => {
   await withWorld(async (w) => {
     const { ex } = await activeWorld(w);
@@ -537,7 +555,7 @@ test('joint: child close failure retains lock and journal, no ack, lock busy unt
     });
     assert.equal(r.outcome, 'refused');
     assert.equal(r.code, 'api-exec-unsettled');
-    assert.deepEqual(ex.calls[0].kills.slice(0, 2), ['SIGTERM', 'SIGKILL']);
+    assert.deepEqual(ex.calls[0].kills, ['SIGTERM', 'SIGKILL']);
     assert.throws(() => acquireSlotOperationLock({ registryRoot: w.root, slotId: SLOT, tryOnly: true }), (e) => e.id === 'slot-operation-busy');
     assert.deepEqual(types(w), ['intent']);
     held.release();
@@ -839,6 +857,85 @@ const slotDepsForReconcile = (w, s) => ({
   project: async (record) => ({ ok: true, record, namespaceUid: NS_UID }),
   ensureImages: async () => ({ ok: true, refs: {} }),
   agentStartup: s.deps,
+});
+
+test('joint: parked pair re-admits exact retained identities and hands off a fresh generation', async () => {
+  await withWorld(async (w) => {
+    const { a, ex } = await activeWorld(w);
+    const submit = await ex.op('submit', MISSION, { input: INPUT });
+    assert.equal(submit.outcome, 'acknowledged');
+    const park = parkWires(w, a);
+    assert.equal(park.run().ok, true);
+    for (const l of w.locks) l.release();
+    const parkedApi = w.api();
+    const parkedWorker = w.worker();
+    const journal = jbytes(w);
+    // Reflect the observed zero park in the next injected inventory, with an
+    // advanced Deployment generation and the same exact retained UID.
+    w.cluster.api.metadata.generation = 3;
+    w.cluster.api.spec.replicas = 0;
+    w.cluster.worker.spec.replicas = 0;
+    const mark = w.trace.length;
+    const warm = await activateFresh(w, {
+      retained: parkedWorker,
+      liveOptions: { generation: 4, podUid: '66666666-6666-4666-8666-666666666662' },
+    });
+    assert.equal(warm.pair.mode, 'retained');
+    assert.equal(warm.ho.generation, 3);
+    assert.equal(warm.session.apiFoundation.generation, 4);
+    assert.equal(w.api().deploymentUid, parkedApi.deploymentUid);
+    assert.equal(w.worker().deploymentUid, parkedWorker.deploymentUid);
+    assert.deepEqual(w.api().binding, parkedApi.binding);
+    assert.deepEqual(w.api().journal, parkedApi.journal);
+    assert.ok(jbytes(w).equals(journal));
+    assert.equal(w.trace.slice(mark).filter((e) => /create-(worker|api)$/.test(e)).length, 0);
+    // A different session incarnation serves the original acknowledged Run.
+    warm.session.pid = 4243;
+    warm.session.processStartTicks = '200';
+    warm.session.startedAt = '2026-11-30T00:00:00.000Z';
+    const resumed = operator(w, warm, { deps: { processDeps: { pidAlive: () => true, readStartTicks: () => '200' } } });
+    const read = await resumed.op('get', MISSION, { runId: runFor(MISSION) });
+    assert.equal(read.outcome, 'observed');
+    assert.equal(resumed.calls.length, 1);
+    assert.equal(resumed.calls[0].frame.items[0].verb, 'get');
+    assert.ok(jbytes(w).equals(journal), 'running GET is read-only');
+  });
+});
+
+test('joint: a separate Node process reopens the bound unresolved intent without changing custody', async () => {
+  await withWorld(async (w) => {
+    const { ex } = await activeWorld(w);
+    ex.box.script = () => ({ stdout: '', code: 1 });
+    assert.equal((await ex.op('submit', MISSION, { input: INPUT })).outcome, 'unknown');
+    const registry = w.bytes();
+    const journal = jbytes(w);
+    const registryUrl = new URL('../src/domain/dev-worktree-registry.mjs', import.meta.url).href;
+    const journalUrl = new URL('../src/application/dev-api-foundation-journal.mjs', import.meta.url).href;
+    const script = `
+      import assert from 'node:assert/strict';
+      import { acquireSlotOperationLock } from ${JSON.stringify(registryUrl)};
+      import { openApiJournal, closeApiJournal, apiJournalFreeze } from ${JSON.stringify(journalUrl)};
+      const registryRoot = process.argv[1];
+      const slotId = process.argv[2];
+      const slotLock = acquireSlotOperationLock({ registryRoot, slotId, tryOnly: true });
+      try {
+        const h = openApiJournal({ registryRoot, slotId, slotLock, readOnly: true });
+        try {
+          assert.equal(h.fold.state.ops.size, 1);
+          assert.equal(apiJournalFreeze(h.fold.state).frozen, true);
+        } finally { closeApiJournal(h); }
+      } finally { slotLock.release(); }
+    `;
+    const child = spawnSync(process.execPath, ['--input-type=module', '-e', script, w.root, SLOT], { encoding: 'utf8', timeout: 10000 });
+    assert.equal(child.status, 0, child.stderr || String(child.error ?? ''));
+    assert.ok(w.bytes().equals(registry) && jbytes(w).equals(journal));
+    ex.box.script = () => ({ replyFor: completedBody });
+    const recovered = await ex.op('reconcile', MISSION, { input: INPUT });
+    assert.equal(recovered.outcome, 'observed');
+    assert.equal(ex.calls.length, 2);
+    assert.equal(ex.calls[1].frame.items[0].verb, 'reconcile');
+    assert.equal(types(w).filter((t) => t === 'intent').length, 1);
+  });
 });
 
 test('joint: unselected retained parked API is verified at zero only: never built, created, scaled, activated or written', async () => {
