@@ -19,6 +19,18 @@ The remaining stubs are the flexible horizon in the [active Undertaking](../../u
 
 Neither is necessary for offline first-playable E1 construction. Neither is selected or commissioned; their current horizons are not capacity certifications.
 
+## Player Experience — core successor candidates
+
+[Programme map](../../undertakings/open/player-experience/UNDERTAKING.md). E1 remains active; candidates below require selection and fresh investigation.
+
+| Dossier | Entry trigger |
+| --- | --- |
+| [PX-D02 Story collection and re-entry](player-story-collection/README.md) | E1 collection accepted; renewed D04/D07 reads and identity ownership available. Coordinate PX-D03 appearance projection, without waiting for generated media. |
+| [PX-D03 Storyteller expressive presentation](storyteller-expressive-presentation/README.md) | E1 renderer composition accepted; D04/D05/D06 exact shared candidate/publication/custody and D07 authorized read seams settled. Provider authoring requires separately approved budget and quality policy. Do not reopen isolated predecessor E1s. |
+| [PX-D04 Reader and narrative memory](player-reader-and-memory/README.md) | E1 play/Journal composition accepted; renewed D04/D07 history and choice contracts available. Coordinate D02 source rights. PX-D03 expression is a compatible consumer, not a second reader. |
+| [PX-D05 Creation and creative direction](player-creation-and-direction/README.md) | E1 creation accepted and renewed D04/D05/D07 launch/configuration contracts established; real catalogue/profile rights before offering discovery controls. |
+| [PX-D06 Storyteller presence and recovery](player-storyteller-presence/README.md) | E1 status placement accepted; D06/D09 durable operation delivery and D07 authorized player projection established. Share exact semantics with operation owner, not a parallel workflow engine. |
+
 ## Other deferred investigations
 
 Player Experience Renewal E1 has been [reactivated](../open/player-experience-renewal/README.md) as an independent bounded product-surface investigation. No successor Change is commissioned.
