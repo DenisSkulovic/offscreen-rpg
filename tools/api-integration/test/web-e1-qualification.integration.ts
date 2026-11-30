@@ -893,7 +893,9 @@ async function startScriptedStory(ctx: LabContext, page: Page, label: string) {
   );
 
   await page.goto(`${WEB_ORIGIN}/play/${storyId}`);
-  await page.getByText(scriptedOpeningTitle, { exact: true }).waitFor();
+  await page
+    .getByRole('heading', { name: scriptedOpeningTitle, exact: true, level: 1 })
+    .waitFor();
   await page.getByRole('button', { name: scriptedOpeningChoice }).waitFor();
   return storyId;
 }
