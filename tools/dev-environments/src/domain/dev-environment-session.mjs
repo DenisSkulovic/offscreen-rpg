@@ -1400,6 +1400,9 @@ function reservationMatchesSession(owner, session) {
 /** The one optional Deployment (WR-E1-05); never a member of the fixed six. */
 export const OPTIONAL_AGENT_ROLE = 'agent-worker';
 
+/** The optional API-foundation Deployment (API-E1-14); not the legacy `game-api`. */
+export const OPTIONAL_API_ROLE = 'api-foundation';
+
 /**
  * Roles whose desired replicas are not the expected zero. The expected set is
  * the original six plus the optional role exactly when the selected current
@@ -1411,7 +1414,7 @@ export const OPTIONAL_AGENT_ROLE = 'agent-worker';
  * @param {{ deploymentUid?: string | null } | null | undefined} agentRecord
  * @returns {string[]}
  */
-export function desiredLeftoverRoles(desired, agentRecord = null) {
+export function desiredLeftoverRoles(desired, agentRecord = null, apiRecord = undefined) {
   const leftover = PARKED_APPLICATION_ROLES.filter(
     (role) => desired?.[role] !== 0,
   );
@@ -1425,11 +1428,28 @@ export function desiredLeftoverRoles(desired, agentRecord = null) {
   ) {
     leftover.push(OPTIONAL_AGENT_ROLE);
   }
+  // The API role (API-E1-14) is considered only when the caller supplies the
+  // selected durable record view: undefined keeps the prior behavior exactly,
+  // null means "no record" (a present resource is unexpected), a record must
+  // have an acknowledged UID and read back as exactly zero. Unknown (missing
+  // or non-numeric) never counts as zero.
+  if (apiRecord !== undefined) {
+    const apiPresent = Object.hasOwn(desired ?? {}, OPTIONAL_API_ROLE);
+    if (!apiRecord) {
+      if (apiPresent) leftover.push(OPTIONAL_API_ROLE);
+    } else if (
+      apiRecord.deploymentUid === null ||
+      !apiPresent ||
+      desired[OPTIONAL_API_ROLE] !== 0
+    ) {
+      leftover.push(OPTIONAL_API_ROLE);
+    }
+  }
   return leftover;
 }
 
-function desiredAreZero(desired, agentRecord = null) {
-  return desiredLeftoverRoles(desired, agentRecord).length === 0;
+function desiredAreZero(desired, agentRecord = null, apiRecord = undefined) {
+  return desiredLeftoverRoles(desired, agentRecord, apiRecord).length === 0;
 }
 
 /**
@@ -1449,6 +1469,10 @@ function desiredAreZero(desired, agentRecord = null) {
  *   agentWorkerRecord?: object | null,
  *   agentWorkerReadError?: string | null,
  *   parkAgentWorker?: (record: object) => { ok: boolean, reason?: string },
+ *   apiFoundationRecord?: object | null,
+ *   apiFoundationReadError?: string | null,
+ *   parkApiFoundation?: (record: object) => { ok: boolean, reason?: string, laneReleased?: boolean, laneFrozen?: boolean, continuity?: object | null },
+ *   observeOwnership?: typeof observeV2SessionOwnership,
  *   activeConsumer?: string | null,
  *   processDeps: { pidAlive: (pid: number) => boolean, readStartTicks: (pid: number) => string | null },
  * }} input
@@ -1470,6 +1494,10 @@ export function parkSelectedEnvironment(input) {
   // lock) is the only source of optional-role expectations; never the session
   // or an ambient flag. undefined/null means no optional role is known.
   const agentRecord = input.agentWorkerRecord ?? null;
+  // API-foundation record view (undefined = no API selection or knowledge:
+  // behavior is then identical to the Worker-only park).
+  const apiRecord = input.apiFoundationRecord;
+  const apiPresent = apiRecord !== undefined && apiRecord !== null;
   const agentGate = (reason) => ({
     ok: false,
     released: false,
@@ -1485,6 +1513,30 @@ export function parkSelectedEnvironment(input) {
   }
   if (input.agentWorkerReadError) {
     return agentGate('agent_worker_record_unreadable');
+  }
+  if (input.apiFoundationReadError) {
+    return agentGate('api_foundation_record_unreadable');
+  }
+  if (apiPresent) {
+    try {
+      validateApiFoundationRecord(apiRecord);
+    } catch {
+      return agentGate('api_foundation_record_invalid');
+    }
+    // DER01 ownership first: a pendingSpawn, unknown or conflicting session is
+    // a refusal before any signal, scale, write or idempotent return. The
+    // durable pending marker is never cleared from this route.
+    if (session) {
+      const observed = (input.observeOwnership ?? observeV2SessionOwnership)({
+        owner: input.owner,
+        session,
+        processDeps: input.processDeps,
+        checkout: input.owner.worktreePath,
+      });
+      if (observed.state === 'unknown' || observed.state === 'conflict') {
+        return agentGate(`api_foundation_session_${observed.state}`);
+      }
+    }
   }
   if (agentRecord) {
     try {
@@ -1506,6 +1558,28 @@ export function parkSelectedEnvironment(input) {
       return { ok: false, reason: 'agent_worker_park_failed' };
     }
   };
+  const runApiPark = () => {
+    if (typeof input.parkApiFoundation !== 'function') {
+      return { ok: false, reason: 'api_foundation_park_unavailable' };
+    }
+    try {
+      const outcome = input.parkApiFoundation(apiRecord);
+      return {
+        ok: outcome?.ok === true,
+        reason: outcome?.ok === true ? undefined : (outcome?.reason ?? 'api_foundation_park_failed'),
+        // Lane custody is reported next to, never instead of, the park outcome.
+        laneReleased: false,
+        laneFrozen: outcome?.laneFrozen !== false,
+        continuity: outcome?.continuity ?? null,
+      };
+    } catch {
+      return { ok: false, reason: 'api_foundation_park_failed', laneReleased: false, laneFrozen: true, continuity: null };
+    }
+  };
+  const apiReport = (outcome) =>
+    apiPresent && outcome
+      ? { apiFoundation: { laneReleased: false, laneFrozen: outcome.laneFrozen, continuity: outcome.continuity } }
+      : {};
   if (!session) {
     return {
       ok: false,
@@ -1631,12 +1705,23 @@ export function parkSelectedEnvironment(input) {
     !tiltOwned &&
     !forwardOwned &&
     !input.owner.lease &&
-    desiredAreZero(readDesired(input.owner.namespace), agentRecord)
+    desiredAreZero(
+      readDesired(input.owner.namespace),
+      agentRecord,
+      apiPresent ? apiRecord : undefined,
+    )
   ) {
+    // Same evidence again: every known retained role must still verify (API
+    // first, then the Worker); a retained unselected API at zero verifies and
+    // is never removed.
+    let apiSeen = null;
+    if (apiPresent) {
+      apiSeen = runApiPark();
+      if (!apiSeen.ok) return { ...agentGate(apiSeen.reason), ...apiReport(apiSeen) };
+    }
     if (agentRecord) {
-      // Same evidence again: a known retained role must still verify.
       const verified = runAgentPark();
-      if (!verified.ok) return agentGate(verified.reason);
+      if (!verified.ok) return { ...agentGate(verified.reason), ...apiReport(apiSeen) };
     }
     return {
       ok: true,
@@ -1646,6 +1731,7 @@ export function parkSelectedEnvironment(input) {
       scaled: false,
       reason: 'already_parked',
       tenantIdentity,
+      ...apiReport(apiSeen),
     };
   }
   const signal = input.signal ?? (() => {});
@@ -1808,6 +1894,22 @@ export function parkSelectedEnvironment(input) {
     });
     return { ...agentGate('agent_worker_session_mismatch'), signalled };
   }
+  // A session API selection must match the selected record; otherwise it is
+  // stale: writers are stopped, nothing further is mutated or released.
+  const sessionApi = session.apiFoundation;
+  if (
+    sessionApi !== undefined &&
+    (!apiPresent || apiRecord.deploymentUid !== sessionApi?.deploymentUid)
+  ) {
+    writeEnvironmentSession(input.sessionRoot, {
+      ...session,
+      processesStopped: signalled || session.processesStopped === true,
+      parkIncomplete: true,
+      released: false,
+      parked: false,
+    });
+    return { ...agentGate('api_foundation_session_mismatch'), signalled };
+  }
   const scaleRole = input.scaleRole ?? (() => {});
   const scaled = [];
   try {
@@ -1834,8 +1936,16 @@ export function parkSelectedEnvironment(input) {
       scaledRoles: scaled,
     };
   }
-  // The optional role is parked only here: Tilt and the forwarder are gone,
-  // the six roles are scaled, and only a known exact UID is ever mutated.
+  // The optional roles are parked only here: Tilt and the forwarder are gone,
+  // the six roles are scaled, and only a known exact UID is ever mutated. The
+  // API is parked FIRST, then the Worker through its existing owner; both
+  // outcomes are kept even when the first fails.
+  let apiFailure = null;
+  let apiOutcome = null;
+  if (apiPresent) {
+    apiOutcome = runApiPark();
+    if (!apiOutcome.ok) apiFailure = apiOutcome;
+  }
   let agentFailure = null;
   if (agentRecord) {
     agentFailure =
@@ -1845,8 +1955,12 @@ export function parkSelectedEnvironment(input) {
     if (agentFailure.ok) agentFailure = null;
   }
   const desired = readDesired(input.owner.namespace);
-  const leftover = desiredLeftoverRoles(desired, agentRecord);
-  if (agentFailure || leftover.length > 0) {
+  const leftover = desiredLeftoverRoles(
+    desired,
+    agentRecord,
+    input.apiFoundationRecord,
+  );
+  if (apiFailure || agentFailure || leftover.length > 0) {
     writeEnvironmentSession(input.sessionRoot, {
       ...session,
       processesStopped: signalled || session.processesStopped === true,
@@ -1861,18 +1975,30 @@ export function parkSelectedEnvironment(input) {
       signalled,
       scaled: true,
       reason:
+        apiFailure?.reason ??
         agentFailure?.reason ??
         (!agentRecord && leftover.includes(OPTIONAL_AGENT_ROLE)
           ? 'unexpected_optional_resource'
-          : 'replicas_not_zero'),
+          : input.apiFoundationRecord === null &&
+              leftover.includes(OPTIONAL_API_ROLE)
+            ? 'unexpected_api_resource'
+            : 'replicas_not_zero'),
       tenantIdentity,
       ...(leftover.length > 0 ? { leftoverRoles: leftover } : {}),
+      ...(apiFailure && agentFailure
+        ? { secondaryFailure: agentFailure.reason }
+        : {}),
+      ...apiReport(apiOutcome),
     };
   }
   if (input.clearReservation) input.clearReservation(input.owner);
   // The retained optional record stays in the registry; the session selection
   // belongs only to an active launch and is dropped on a verified park.
-  const { agentWorker: _released, ...releasedSession } = session;
+  const {
+    agentWorker: _released,
+    apiFoundation: _apiReleased,
+    ...releasedSession
+  } = session;
   writeEnvironmentSession(input.sessionRoot, {
     ...releasedSession,
     stopped: true,
@@ -1889,6 +2015,7 @@ export function parkSelectedEnvironment(input) {
     scaled: true,
     reason: 'parked',
     tenantIdentity,
+    ...apiReport(apiOutcome),
   };
 }
 
