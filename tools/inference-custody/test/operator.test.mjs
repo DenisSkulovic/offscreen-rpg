@@ -16,9 +16,9 @@ import { fileURLToPath } from 'node:url';
 import { createStoredClaimLookup } from '@offscreen/inference/operator-lookup';
 
 const TOOL_ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const { main } = await import(path.join(TOOL_ROOT, 'dist/cli.js'));
+const { main } = await import(path.join(TOOL_ROOT, 'dist/src/cli.js'));
 const { verifyNativeTerminal } = await import(
-  path.join(TOOL_ROOT, 'dist/native-evidence.js')
+  path.join(TOOL_ROOT, 'dist/src/native-evidence.js')
 );
 
 const GEN_ID = 'gen-test-receipt-01';

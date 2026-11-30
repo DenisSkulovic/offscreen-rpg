@@ -6,12 +6,12 @@ import { getTableName } from 'drizzle-orm';
 import { parseStorytellerCurrentOwnerGrantRow } from '@offscreen/usage-policy/dispatch-authority-policy';
 import { storytellerCurrentOwnerGrant } from '@offscreen/story-persistence/storyteller';
 import {
-  approvalIdentityFromHash,
   bindGrantInTransaction,
   createUsageCustodyOperator,
   type BindGrantRequest,
 } from '../src/operator.js';
 import {
+  approvalIdentityFromHash,
   buildGrantApprovalTuple,
   computeExecutionPolicyDigest,
   computeGrantApprovalHash,
