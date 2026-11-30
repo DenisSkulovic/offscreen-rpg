@@ -1,6 +1,6 @@
 # Local developer platform | operator quick reference
 
-Current baseline 91bc2af40a94cdf9a95ee7db31a846d60f3abd0c. See [selected target](../technical/platform/local-developer-platform.md) and [permanent verification catalog](../../infra/verification/CAPABILITIES.md). The target commands in that design are NOT implemented until explicitly recorded as such. Use the existing commands below and their linked runbooks. No new live authorization.
+The ordinary operator facade is source-tested; its original source checkpoint is `91bc2af40a94cdf9a95ee7db31a846d60f3abd0c`. A successful facade call is not qualification. Source dispatch is [offscreen.mjs](../../scripts/repo-tools/offscreen.mjs) → [infra CLI](../../infra/environments/infra-cli.mjs) or [owned dev CLI](../../tools/dev-environments/src/cli/dev-tilt.mjs); inspect the actual checkout and target before mutation. See [selected target](../technical/platform/local-developer-platform.md) and [permanent verification catalog](../../infra/verification/CAPABILITIES.md). The target commands in that design are NOT implemented until explicitly recorded as such. Use the existing commands below and their linked runbooks. No new live authorization.
 
 ## Human walkthrough (`pnpm offscreen`; source-tested, owner walkthrough NOT RUN)
 

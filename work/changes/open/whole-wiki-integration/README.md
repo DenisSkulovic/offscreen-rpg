@@ -1,11 +1,11 @@
 # Whole-wiki integration E5 | realization register
 
-**State:** Proposed, not commissioned. Owner ratified D1–D4 and three-outcome strategy on 2026-11-29; [Design](../../../designs/open/whole-wiki-integration/README.md), [baseline](../../../designs/open/whole-wiki-integration/BASELINE.md), [assessment](../../../designs/open/whole-wiki-integration/ASSESSMENT.md). Main planning SHA `3b284602ca6ad1f2448f4ec574d4c28e2e4c0953`; final remote main `6f0bca8dc70c32e8d223758c53a680573491463f` differs only by document-versioning committee pass-01. No affected drift. Captured clean diagnostics `f0f842241e1787b22faf89bf257f5e42325e9d83`; GitHub comparison shows five intervening commits, predominantly First Playable Design/catalog/Undertaking work and E5 baseline persistence. No executable source changed in that comparison. Preserve all concurrent owner work. Local worktree unobserved. **Target:** `implementation/whole-wiki-integration`, created only on explicit Design commission from the verified main containing accepted planning. No queue change, native operations or provider spend.
+**State:** In realization; E5-01 and E5-02 individually accepted; E5-03 and joint acceptance pending. Owner ratified D1–D4 and three-outcome strategy on 2026-11-29; [Design](../../../designs/open/whole-wiki-integration/README.md), [baseline](../../../designs/open/whole-wiki-integration/BASELINE.md), [assessment](../../../designs/open/whole-wiki-integration/ASSESSMENT.md). Main planning SHA `3b284602ca6ad1f2448f4ec574d4c28e2e4c0953`; final remote main `6f0bca8dc70c32e8d223758c53a680573491463f` differs only by document-versioning committee pass-01. No affected drift. Captured clean diagnostics `f0f842241e1787b22faf89bf257f5e42325e9d83`; GitHub comparison shows five intervening commits, predominantly First Playable Design/catalog/Undertaking work and E5 baseline persistence. No executable source changed in that comparison. Preserve all concurrent owner work. Local worktree unobserved. **Target:** `implementation/whole-wiki-integration`, created only on explicit Design commission from the verified main containing accepted planning. No queue change, native operations or provider spend.
 
 | Change | Outcome and writer | Construction order | Acceptance |
 | --- | --- | --- | --- |
 | [PWR-E5-01](../../archive/2026-11/other/2026-11-29--pwr-e5-01-human-atlas/CHANGE.md) (Done) | Human orientation and Atlas; direct ChatGPT editorial authoring | Independent | Human/source/target clarity, semantic and link conservation |
-| [PWR-E5-02](2026-11-29--pwr-e5-02-operational-truth/CHANGE.md) | Current standing and operator procedures; direct ChatGPT editorial authoring | Independent | Exact source and receipt custody, executable procedure safety |
+| [PWR-E5-02](../../archive/2026-11/other/2026-11-29--pwr-e5-02-operational-truth/CHANGE.md) (Done) | Current standing and operator procedures; direct ChatGPT editorial authoring | Independent | Exact source and receipt custody, executable procedure safety |
 | [PWR-E5-03](2026-11-29--pwr-e5-03-retrieval-reconciliation/CHANGE.md) | Benchmark recovery and integrated retrieval/navigation; bounded tooling work and direct editorial reconciliation | Benchmark task independent; final task consumes 01+02 joined results | Existing benchmark restored, affected graph and semantic journeys, joint review |
 
 One integration custodian serializes joins. One Change branch/worktree per Change. No per-article children and no default staging tree. 01 and 02 are direct authoring assignments, not paid investigation tasks; exact proposed text and source/edge receipt are produced by ChatGPT before any custodian import. 03 is not a commission to redesign search; ranking or corpus modifications beyond its decided benchmark migration require reproduced counterexample and planner decision first. Proposed is deliberate: complete current-source traces for operational edits, full graph/issue artifacts and affected inbound edges, and actual authored diffs are outstanding. Do not call this batch Ready or dispatch investigation to a coding agent. Obtain the parser artifacts at the next owned baseline; no need to repeat prior historical diagnostics for their own sake.
@@ -22,3 +22,11 @@ Individual editorial and graph-conservation checks passed at
 `d72a560dd905bbb59f55a1d811384ce2cfa0eef2`.
 Joint Design acceptance remains pending. E5-03 retains all joint
 verification and reconciliation obligations.
+
+## E5-02 closure
+
+Operational editorial acceptance passed at
+`795d053a520e43a93c794a8e486afe1e16dd59a5`.
+Wiki integrity errors fell from 42 to 14, strict documentation
+findings from 39 to 11. All 42 binding edges remain intact.
+E5-03 retains residual reconciliation and joint acceptance.

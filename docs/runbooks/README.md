@@ -1,5 +1,15 @@
 # Runbooks
 
+**Choose the operating tier before choosing a command.** The ordinary routes below do not authorize protected mutation, live proof, provider spend or destructive recovery. Start from the correct checkout, verify target identity, and use the smallest necessary tier.
+
+| Need | Start here |
+| --- | --- |
+| Source-only edits and tests | [Local development](local-development.md): no cluster or slot by default |
+| First workstation or normal local operation | [Fresh clone](fresh-clone-bootstrap.md), [local platform quick reference](local-development-platform.md), [owned developer slot](dev-worktree-stacks.md) |
+| Specific component proof | [Capability catalog](../../infra/verification/CAPABILITIES.md), then the exact component procedure and separately authorized target |
+| Exceptional fault, uncertain outcome or restore | [Uncertain work](uncertain-work-recovery.md), [restore readiness](release-restore-readiness.md), [fault harness](kubernetes-fault.md); not ordinary startup |
+| Dated lab experiments and historical receipts | Component-specific pages below and [evidence](../../evidence/README.md); the old disposable lab commands are not the default operating path |
+
 [Workstation observability](workstation-observability.md) (target; persistent local metrics and incident reconstruction).
 
 [Local developer platform quick reference](local-development-platform.md) and [permanent capability catalog](../../infra/verification/CAPABILITIES.md) route ordinary infrastructure use and repeatable verification.
