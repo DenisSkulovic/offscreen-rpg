@@ -65,4 +65,6 @@ Target proof (not a frozen test matrix): actual supported browser and SSR reques
 
 **Host workshop:** [HOST.md](HOST.md) records the source-grounded preferred composition direction and alternatives; deployment and identity realization remain open.
 
-**Next decision:** resolve native session authority, credential and actor/grant semantics, then the supported service/routing topology and specimen; reconcile the D09 seam before affected freeze. **Next review:** the next design workshop (2026-11-30 target, not a deadline), or after meaningful source/parallel-seam evidence; refresh main and only affected owners before freeze. Local dirty paths and active runtime unobserved; no new tests run. This activation is not a readiness packet.
+**Identity workshop:** [IDENTITY.md](IDENTITY.md) records the proposed request actor and authorization-time semantics, developer fixture boundary and dated cross-Design seam offers; physical credential realization and counterpart agreement remain open.
+
+**Next decision:** select supported service/routing topology, explicit route and credential configuration, request/dependency settlement and specimen; reconcile exact D09/D04 actor/transaction obligations before affected freeze. **Next review:** the next design workshop (2026-11-30 target, not a deadline), or after meaningful source/parallel-seam evidence; refresh main and only affected owners before freeze. Local dirty paths and active runtime unobserved; no new tests run. This activation is not a readiness packet.
