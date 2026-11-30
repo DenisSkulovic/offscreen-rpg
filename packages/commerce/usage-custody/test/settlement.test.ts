@@ -1,20 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Transaction } from '@offscreen/db';
-import type { BudgetScopeSnapshotV1 } from '@offscreen/usage-policy/budget-policy';
-import type { EffectiveUsagePolicy } from '@offscreen/usage-policy/usage-policy';
-import { resolveEffectiveUsagePolicy } from '@offscreen/usage-policy/usage-policy-resolution';
-import type {
-  KnownFacts,
-  KnownUsage,
-  NativeAttemptBinding,
-  ObservationEvidence,
-  ProviderObservation,
-  RouteAuthority,
-  StoredResult,
-  TrustedAuthority,
-  WireBinding,
-} from '../src/contracts.js';
+import { AffectedRowConflictError, type Transaction } from '@offscreen/db';
+import type { ProviderObservation, PartialFacts } from '../src/contracts.js';
+import { parseStoredPartialFacts } from '../src/generation-claims.js';
+import { parseStoredPartialFactsStrict } from '../src/observation-validation.js';
 import {
   applyCommittedDispatch,
   initializeWindowProjection,
@@ -27,964 +16,51 @@ import {
 } from '../src/accounting.js';
 import {
   MAX_SAFE_JS_INTEGER,
-  canonicalJsonString,
-  parseCanonicalUnsignedDecimal,
   sha256CanonicalJson,
 } from '../src/encoding.js';
-import {
-  E1_SOURCE_DIGEST,
-  computeExecutionPolicyDigest,
-  computePlanHash,
-  resolveAllocationPlanFromAuthority,
-} from '../src/authority.js';
-import type { UsageAllocationPlanEntryV1 } from '@offscreen/usage-policy/budget-policy';
+import { createAttemptsPort } from '../src/attempts.js';
+import { createDispatchPort } from '../src/dispatch.js';
+import { finishClaimedAttemptLocked, createSettlementPort } from '../src/settlement.js';
+import { createPermitsPort, type PermitsLifecycleBridge } from '../src/permits.js';
+import type { ReserveHandle } from '../src/attempts.js';
 import type { DispatchReceipt } from '../src/permits.js';
-import { createSettlementPort } from '../src/settlement.js';
 import {
-  inferenceGenerationClaim,
-  inferenceOperationWindow,
-  inferenceUsageAllocation,
-} from '../src/schema/allocations.js';
+  ATTEMPT_ID,
+  BASE_NATIVE,
+  BASE_WIRE,
+  DB_NOW_MS,
+  OPERATION_ID,
+  OTHER_ATTEMPT_ID,
+  OTHER_NAMESPACE_ID,
+  baseFacts,
+  buildEvidence,
+  createSettlementTx,
+  custodyStore,
+  deliveryToolResult,
+  dispatchAuthorizeStore,
+  dispatchNowBudget,
+  dispatchTrustedAuthority,
+  emptyPartialFields,
+  factsPartialDigest,
+  fixtureDispatchArtifacts,
+  fixtureDispatchReceipt,
+  knownValidObservation,
+  microusdOnly,
+  microusdVector,
+  mockReservationOnce,
+  openAiKnownValidObservation,
+  openAiTrustedAuthority,
+  resolvePlanFixture,
+  settlementStore,
+} from './fixture/settlement-harness.js';
 import {
-  inferenceAttempt,
-  inferenceOperation,
-} from '../src/schema/operations.js';
-import { inferencePaidLane } from '../src/schema/authority.js';
-import {
-  storytellerFunding,
-  storytellerRun,
-} from '@offscreen/story-persistence/storyteller';
-import type { CustodyStore } from '../src/storage.js';
-
-const ROUTE_HASH = 'c'.repeat(64);
-const WIRE_HASH = 'b'.repeat(64);
-const DB_NOW_MS = 1_700_000_000_000;
-const STORY_ID = '11111111-2222-4333-8444-555555555555';
-const GRANT_ID = '11111111-2222-4333-8444-555555555501';
-const PLATFORM_ID = '22222222-3333-4444-8555-666666666601';
-const NAMESPACE_ID = '33333333-4444-4555-8666-777777777701';
-const OTHER_NAMESPACE_ID = '44444444-5555-4666-8777-888888888802';
-
-const OPERATION_ID = '00000000-0000-4000-8000-000000000001';
-const ATTEMPT_ID = '00000000-0000-4000-8000-000000000002';
-const OTHER_ATTEMPT_ID = '00000000-0000-4000-8000-000000000099';
-const ACCOUNT_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
-const RUN_ID = '11111111-2222-4333-8444-555555555502';
-
-const BASE_WIRE: WireBinding = Object.freeze({
-  wireHash: WIRE_HASH,
-  wireBytes: 128,
-  phase: 'tool',
-  routeHash: ROUTE_HASH,
-});
-
-const BASE_NATIVE: NativeAttemptBinding = Object.freeze({
-  namespaceId: NAMESPACE_ID,
-  namespaceName: 'default',
-  workflowId: 'wf-1',
-  runNativeId: 'run-1',
-  workflowType: 'Storyteller',
-  taskQueue: 'story',
-  activityId: 'act-1',
-  nativeAttempt: 1,
-  activityType: 'invokeModel',
-  isLocal: false,
-  inWorkflow: true,
-});
-
-function opaqueUtf8(value: string): Buffer {
-  return Buffer.from(value, 'utf8');
-}
-
-function microusdOnly(amount: string) {
-  return {
-    requests: '0',
-    input_tokens: '0',
-    generated_tokens: '0',
-    microusd: amount,
-    background_jobs: '0',
-  };
-}
-
-function microusdVector(amount: bigint) {
-  return { ...zeroMetricVectorBigint(), microusd: amount };
-}
-
-const FIXTURE_ENVELOPE = {
-  requests: '2',
-  input_tokens: '400',
-  generated_tokens: '200',
-  microusd: '39630',
-  background_jobs: '0',
-} as const;
-
-function routeAuthority(): RouteAuthority {
-  const recipeEnvelope = { ...FIXTURE_ENVELOPE };
-  const base: RouteAuthority = {
-    routeId: 'fake:economy',
-    routeRevision: 1,
-    priceVersion: 'fixture.v1',
-    routeHash: ROUTE_HASH,
-    executionPolicyDigest: '',
-    sourceDigest: E1_SOURCE_DIGEST,
-    model: 'fixture-model-v1',
-    provider: 'fixture-provider',
-    issuer: 'openai',
-    perAttempt: { ...recipeEnvelope },
-    recipeEnvelopes: {
-      'direct.v1': { ...recipeEnvelope },
-      'read-then-result.v1': { ...recipeEnvelope },
-    },
-    maxWireBytes: 16_384,
-    validUntilMs: DB_NOW_MS + 86_400_000,
-  };
-  return { ...base, executionPolicyDigest: computeExecutionPolicyDigest(base) };
-}
-
-function trustedAuthority(): TrustedAuthority {
-  return {
-    target: {
-      databaseName: 'fixture',
-      databaseOid: 16_384,
-      runtimeRole: 'if_e1_runtime',
-      operatorRole: 'if_e1_operator',
-      grantIssuerId: 'fixture-issuer',
-      namespaceName: 'fixture-ns',
-      namespaceId: '11111111-2222-4333-8444-555555555555',
-    },
-    role: 'runtime',
-    route: routeAuthority(),
-    fixtureActivation: null,
-    verifyAdmission: async () => {
-      throw new Error('unexpected');
-    },
-    verifyTerminal: async () => null,
-    verifyLegacyFact: async () => ({ kind: 'unproved' }),
-  };
-}
-
-function baseUsage(overrides: Partial<KnownUsage> = {}): KnownUsage {
-  return {
-    inputTokens: 10,
-    generatedTokens: 5,
-    totalTokens: 15,
-    reasoningTokens: null,
-    cachedRead: null,
-    cachedWrite: null,
-    costLexeme: 'fixture.lexeme',
-    chargedMicrousd: '2400',
-    calculatedMicrousd: null,
-    ...overrides,
-  };
-}
-
-function baseFacts(overrides: Partial<KnownFacts> = {}): KnownFacts {
-  return {
-    ...baseUsage(),
-    issuer: 'openai',
-    externalGenerationId: 'fixture-generation-id',
-    reportedModel: 'fixture-model-v1',
-    reportedProvider: 'fixture-provider',
-    ...overrides,
-  };
-}
-
-function factsPartialDigest(facts: KnownFacts): string {
-  return sha256CanonicalJson({
-    issuer: facts.issuer,
-    externalGenerationId: facts.externalGenerationId,
-    reportedModel: facts.reportedModel,
-    reportedProvider: facts.reportedProvider,
-    inputTokens: facts.inputTokens,
-    generatedTokens: facts.generatedTokens,
-    totalTokens: facts.totalTokens,
-    reasoningTokens: facts.reasoningTokens,
-    cachedRead: facts.cachedRead,
-    cachedWrite: facts.cachedWrite,
-    costLexeme: facts.costLexeme,
-    chargedMicrousd: facts.chargedMicrousd,
-    calculatedMicrousd: facts.calculatedMicrousd,
-  });
-}
-
-function deliveryToolResult(facts: KnownFacts): StoredResult {
-  const usage: KnownUsage = {
-    inputTokens: facts.inputTokens,
-    generatedTokens: facts.generatedTokens,
-    totalTokens: facts.totalTokens,
-    reasoningTokens: facts.reasoningTokens,
-    cachedRead: facts.cachedRead,
-    cachedWrite: facts.cachedWrite,
-    costLexeme: facts.costLexeme,
-    chargedMicrousd: facts.chargedMicrousd,
-    calculatedMicrousd: facts.calculatedMicrousd,
-  };
-  return Object.freeze({
-    phase: 'tool',
-    finishReason: 'tool-calls',
-    usage,
-    content: Object.freeze([
-      Object.freeze({
-        type: 'tool-call' as const,
-        toolName: 'read_source' as const,
-        toolCallId: 'call-1',
-        input: canonicalJsonString({ id: 'source-1' }),
-      }),
-    ]),
-  });
-}
-
-const ROUTE_ID = 'fake:economy';
-
-function platformProfile() {
-  return {
-    schemaVersion: 1 as const,
-    id: 'fixture-platform.v1',
-    revision: 1,
-    enabled: true,
-    allowedRoutes: [ROUTE_ID],
-    defaultRoute: ROUTE_ID,
-    fundingModes: ['prepaid'] as const,
-    recovery: 'auto-resume' as const,
-    limits: {
-      maxInputTokensPerRequest: 8_000,
-      maxSerializedBytesPerRequest: 50_000,
-      maxGeneratedTokensPerRequest: 4_000,
-      maxReasoningTokensPerRequest: 2_000,
-      maxInputTokensPerOperation: 30_000,
-      maxGeneratedTokensPerOperation: 8_000,
-      maxModelRoundsPerOperation: 5,
-      maxReadsPerOperation: 10,
-      maxRetainedReadBytes: 100_000,
-      maxMicrousdPerOperation: '100000',
-      maxInFlightDispatches: 20,
-      maxBackgroundJobsPerWindow: 100,
-    },
-    windows: [
-      {
-        id: 'plat-money',
-        version: 1,
-        scope: 'platform' as const,
-        metric: 'microusd' as const,
-        limit: '100000',
-        window: { kind: 'rolling' as const, durationSeconds: 86_400 },
-      },
-      {
-        id: 'plat-req',
-        version: 1,
-        scope: 'platform' as const,
-        metric: 'requests' as const,
-        limit: '100',
-        window: { kind: 'rolling' as const, durationSeconds: 86_400 },
-      },
-      {
-        id: 'plat-input',
-        version: 1,
-        scope: 'platform' as const,
-        metric: 'input_tokens' as const,
-        limit: '500000',
-        window: { kind: 'rolling' as const, durationSeconds: 86_400 },
-      },
-      {
-        id: 'plat-gen',
-        version: 1,
-        scope: 'platform' as const,
-        metric: 'generated_tokens' as const,
-        limit: '500000',
-        window: { kind: 'rolling' as const, durationSeconds: 86_400 },
-      },
-    ],
-  };
-}
-
-function entitlementProfile() {
-  return {
-    schemaVersion: 1 as const,
-    id: 'fixture-entitlement.v1',
-    revision: 1,
-    enabled: true,
-    allowedRoutes: [ROUTE_ID],
-    defaultRoute: ROUTE_ID,
-    fundingModes: ['prepaid'] as const,
-    recovery: 'auto-resume' as const,
-    limits: {
-      maxInputTokensPerRequest: 6_000,
-      maxSerializedBytesPerRequest: 50_000,
-      maxGeneratedTokensPerRequest: 4_000,
-      maxReasoningTokensPerRequest: 2_000,
-      maxInputTokensPerOperation: 24_000,
-      maxGeneratedTokensPerOperation: 8_000,
-      maxModelRoundsPerOperation: 5,
-      maxReadsPerOperation: 10,
-      maxRetainedReadBytes: 100_000,
-      maxMicrousdPerOperation: '50000',
-      maxInFlightDispatches: 20,
-      maxBackgroundJobsPerWindow: 100,
-    },
-    windows: [],
-  };
-}
-
-function snapshotsForAccount(accountId: string): BudgetScopeSnapshotV1[] {
-  const platformDefs = platformProfile().windows.map((window) => ({
-    id: window.id,
-    version: window.version,
-    scope: window.scope,
-    metric: window.metric,
-    limit: window.limit,
-    window: window.window,
-  }));
-  return [
-    {
-      schemaVersion: 1,
-      scope: 'platform',
-      scopeKey: 'platform',
-      revision: 1,
-      definitions: platformDefs,
-      retired: [],
-    },
-    {
-      schemaVersion: 1,
-      scope: 'account',
-      scopeKey: accountId,
-      revision: 1,
-      definitions: [],
-      retired: [],
-    },
-    {
-      schemaVersion: 1,
-      scope: 'story',
-      scopeKey: STORY_ID,
-      revision: 1,
-      definitions: [],
-      retired: [],
-    },
-  ];
-}
-
-function effectivePolicy(): EffectiveUsagePolicy {
-  const resolved = resolveEffectiveUsagePolicy({
-    platform: platformProfile(),
-    entitlement: entitlementProfile(),
-    requestedRoute: ROUTE_ID,
-    requestedFundingMode: 'prepaid',
-  });
-  if (resolved.kind !== 'allowed') {
-    throw new Error('policy_fixture_denied');
-  }
-  return resolved.policy;
-}
-
-function resolvePlanFixture() {
-  const policy = effectivePolicy();
-  const classification = {
-    capability: 'text.generate' as const,
-    route: 'fake:economy',
-    model: 'fixture-model-v1',
-    provider: 'fixture-provider',
-    purpose: 'fixture-purpose',
-    accountId: ACCOUNT_ID,
-    storyId: STORY_ID,
-  };
-  const resolved = resolveAllocationPlanFromAuthority({
-    classification,
-    policy,
-    grant: { id: GRANT_ID, revision: 1 },
-    scopeSnapshots: snapshotsForAccount(ACCOUNT_ID),
-    envelope: FIXTURE_ENVELOPE,
-  });
-  if (resolved.kind !== 'allowed') {
-    throw new Error('plan_fixture_refused');
-  }
-  const planHash = computePlanHash(resolved.plan);
-  return { plan: resolved.plan, planHash };
-}
-
-function attemptHoldQuantity(entry: UsageAllocationPlanEntryV1): bigint {
-  switch (entry.metric) {
-    case 'microusd':
-      return 19_815n;
-    case 'requests':
-      return 1n;
-    case 'input_tokens':
-      return 100n;
-    case 'generated_tokens':
-      return 50n;
-    default:
-      return 0n;
-  }
-}
-
-function observationDigest(
-  observation: ProviderObservation,
-  evidence: Omit<ObservationEvidence, 'observationDigest'>,
-): string {
-  return sha256CanonicalJson({
-    observation,
-    attemptId: evidence.attemptId,
-    wireHash: evidence.wireHash,
-    transport: evidence.transport,
-  });
-}
-
-function buildEvidence(
-  observation: ProviderObservation,
-  transport: ObservationEvidence['transport'] = 'completion',
-): ObservationEvidence {
-  const attemptId = ATTEMPT_ID;
-  const wireHash = WIRE_HASH;
-  return {
-    transport,
-    wireHash,
-    attemptId,
-    observationDigest: observationDigest(observation, {
-      attemptId,
-      wireHash,
-      transport,
-    }),
-  };
-}
-
-type SettlementStore = {
-  writes: number;
-  lane: { id: string; stopped: boolean };
-  accountStopped: boolean;
-  operation: Record<string, unknown>;
-  account: { id: string; reservedMicrousd: bigint; settledMicrousd: bigint; stopped: boolean };
-  run: { id: string; accountId: string; reservedMicrousd: bigint; settledMicrousd: bigint };
-  attempt: Record<string, unknown>;
-  windows: Array<Record<string, unknown>>;
-  allocations: Array<Record<string, unknown>>;
-  claims: Array<Record<string, unknown>>;
-};
-
-function defaultOperation(plan: unknown, planHash: string) {
-  const dispatchAt = new Date(DB_NOW_MS);
-  return {
-    id: OPERATION_ID,
-    accountId: ACCOUNT_ID,
-    runId: RUN_ID,
-    grantId: GRANT_ID,
-    grantRevision: 1,
-    platformId: PLATFORM_ID,
-    platformRevision: 1,
-    namespaceId: NAMESPACE_ID,
-    namespaceName: opaqueUtf8(BASE_NATIVE.namespaceName),
-    workflowId: opaqueUtf8(BASE_NATIVE.workflowId),
-    runNativeId: opaqueUtf8(BASE_NATIVE.runNativeId),
-    workflowType: opaqueUtf8(BASE_NATIVE.workflowType),
-    taskQueue: opaqueUtf8(BASE_NATIVE.taskQueue),
-    routeHash: ROUTE_HASH,
-    state: 'open',
-    revision: 1,
-    dispatchedRounds: 1,
-    plan,
-    planHash,
-    envelopeRequests: 2n,
-    envelopeInputTokens: 400n,
-    envelopeGeneratedTokens: 200n,
-    envelopeMicrousd: 39_630n,
-    envelopeBackgroundJobs: 0n,
-    actualRequests: 1n,
-    actualInputTokens: 0n,
-    actualGeneratedTokens: 0n,
-    actualMicrousd: 0n,
-    actualBackgroundJobs: 0n,
-    unallocatedRequests: 1n,
-    unallocatedInputTokens: 300n,
-    unallocatedGeneratedTokens: 150n,
-    unallocatedMicrousd: 19_815n,
-    unallocatedBackgroundJobs: 0n,
-    pendingRequests: 0n,
-    pendingInputTokens: 100n,
-    pendingGeneratedTokens: 50n,
-    pendingMicrousd: 19_815n,
-    pendingBackgroundJobs: 0n,
-    updatedAt: dispatchAt,
-  };
-}
-
-function defaultAttempt(
-  dispatchReceipt: Record<string, unknown>,
-  dispatchHash: string,
-) {
-  return {
-    id: ATTEMPT_ID,
-    operationId: OPERATION_ID,
-    activityId: opaqueUtf8(BASE_NATIVE.activityId),
-    phase: 'tool',
-    wireHash: WIRE_HASH,
-    wireBytes: 128,
-    routeHash: ROUTE_HASH,
-    state: 'dispatched',
-    revision: 1,
-    ordinal: 1,
-    nativeAttempt: 1,
-    reservationRequests: 1n,
-    reservationInputTokens: 100n,
-    reservationGeneratedTokens: 50n,
-    reservationMicrousd: 19_815n,
-    reservationBackgroundJobs: 0n,
-    actualMicrousd: null,
-    dispatchHash,
-    dispatchAt: new Date(DB_NOW_MS),
-    dispatchReceipt,
-    receipt: null,
-    receiptHash: null,
-    result: null,
-    resultHash: null,
-    outcome: null,
-    failureCode: null,
-    partialEvidence: null,
-    conflictEvidence: null,
-  };
-}
-
-const COLUMN_TO_FIELD: Record<string, string> = {
-  id: 'id',
-  operation_id: 'operationId',
-  attempt_id: 'attemptId',
-  scope: 'scope',
-  scope_key: 'scopeKey',
-  budget_id: 'budgetId',
-  revision: 'revision',
-  account_id: 'accountId',
-  run_id: 'runId',
-  issuer_namespace: 'issuerNamespace',
-  legacy_attempt_id: 'legacyAttemptId',
-};
-
-function extractWhereBounds(whereSql: unknown): Map<string, unknown> {
-  const bounds = new Map<string, unknown>();
-  if (
-    !whereSql ||
-    typeof whereSql !== 'object' ||
-    !('queryChunks' in whereSql)
-  ) {
-    return bounds;
-  }
-  const chunks = (whereSql as { queryChunks: unknown[] }).queryChunks;
-  let pendingColumn: string | null = null;
-  const walk = (list: unknown[]): void => {
-    for (const item of list) {
-      if (Array.isArray(item)) {
-        walk(item);
-        continue;
-      }
-      if (!item || typeof item !== 'object') {
-        continue;
-      }
-      const obj = item as Record<string, unknown>;
-      if (typeof obj.name === 'string' && obj.columnType) {
-        pendingColumn = obj.name;
-        continue;
-      }
-      if (pendingColumn && 'encoder' in obj && 'value' in obj) {
-        bounds.set(pendingColumn, obj.value);
-        pendingColumn = null;
-        continue;
-      }
-      if (Array.isArray(obj.queryChunks)) {
-        walk(obj.queryChunks);
-      }
-    }
-  };
-  walk(chunks);
-  return bounds;
-}
-
-function boundsMatchRow(
-  row: Record<string, unknown>,
-  bounds: Map<string, unknown>,
-): boolean {
-  if (bounds.size === 0) {
-    return false;
-  }
-  for (const [column, expected] of bounds) {
-  const field = COLUMN_TO_FIELD[column] ?? column;
-    if (column === 'external_generation_id') {
-      const actual = row.externalGenerationId;
-      if (!Buffer.isBuffer(actual) || !Buffer.isBuffer(expected)) {
-        return false;
-      }
-      if (!actual.equals(expected)) {
-        return false;
-      }
-      continue;
-    }
-    if (row[field] !== expected) {
-      return false;
-    }
-  }
-  return true;
-}
-
-function selectRows(
-  store: SettlementStore,
-  table: unknown,
-  whereSql?: unknown,
-): Record<string, unknown>[] {
-  if (table === inferencePaidLane) {
-    return [store.lane];
-  }
-  if (table === inferenceOperation) {
-    return [store.operation];
-  }
-  if (table === storytellerFunding) {
-    return [store.account];
-  }
-  if (table === storytellerRun) {
-    return [store.run];
-  }
-  if (table === inferenceAttempt) {
-    return [store.attempt];
-  }
-  if (table === inferenceOperationWindow) {
-    const bounds = extractWhereBounds(whereSql);
-    if (bounds.size === 0) {
-      return store.windows;
-    }
-    return store.windows.filter((row) => boundsMatchRow(row, bounds));
-  }
-  if (table === inferenceUsageAllocation) {
-    const bounds = extractWhereBounds(whereSql);
-    const rows = store.allocations.filter((row) =>
-      bounds.size === 0 ? true : boundsMatchRow(row, bounds),
-    );
-    return [...rows].sort((left, right) =>
-      String(left.scope).localeCompare(String(right.scope)),
-    );
-  }
-  if (table === inferenceGenerationClaim) {
-    const bounds = extractWhereBounds(whereSql);
-    return store.claims.filter((row) => boundsMatchRow(row, bounds));
-  }
-  return [];
-}
-
-function pickRow(
-  rows: Record<string, unknown>[],
-  bounds: Map<string, unknown>,
-): Record<string, unknown> | undefined {
-  if (bounds.size === 0) {
-    throw new Error('unmatched_where');
-  }
-  return rows.find((row) => boundsMatchRow(row, bounds));
-}
-
-function createSettlementTx(store: SettlementStore): Transaction {
-  const makeFrom = (table: unknown) => ({
-    where: (whereSql?: unknown) => {
-      const filtered = selectRows(store, table, whereSql);
-      const thenableRows = () => Promise.resolve(filtered);
-      const chain = {
-        for: () => {
-          const locked = thenableRows();
-          return Object.assign(locked, {
-            limit: async (count?: number) =>
-              count === undefined ? filtered.slice(0, 1) : filtered.slice(0, count),
-          });
-        },
-        limit: async (count?: number) =>
-          count === undefined ? filtered : filtered.slice(0, count),
-        orderBy: () =>
-          Promise.resolve(
-            [...filtered].sort((left, right) =>
-              String(left.scope).localeCompare(String(right.scope)),
-            ),
-          ),
-        then(
-          onFulfilled: (value: unknown) => unknown,
-          onRejected?: (reason: unknown) => unknown,
-        ) {
-          return thenableRows().then(onFulfilled, onRejected);
-        },
-      };
-      return chain;
-    },
-    limit: async () => selectRows(store, table),
-  });
-
-  return {
-    select: (projection?: unknown) => ({
-      from: (table: unknown) => {
-        if (projection && table === inferenceOperation) {
-          return {
-            limit: async () => [{ now: new Date(DB_NOW_MS) }],
-          };
-        }
-        if (projection && table === inferenceAttempt) {
-          return {
-            where: () => ({
-              limit: async () => [
-                { partialEvidence: store.attempt.partialEvidence },
-              ],
-            }),
-          };
-        }
-        return makeFrom(table);
-      },
-    }),
-    insert: (table: unknown) => ({
-      values: (row: Record<string, unknown>) => ({
-        returning: async () => {
-          store.writes += 1;
-          if (table === inferenceGenerationClaim) {
-            store.claims.push(row);
-            return [{ correlationHash: row.correlationHash }];
-          }
-          throw new Error('unexpected_insert');
-        },
-      }),
-    }),
-    update: (table: unknown) => ({
-      set: (fields: Record<string, unknown>) => ({
-        where: (whereSql: unknown) => {
-          const applyUpdate = (): Record<string, unknown>[] => {
-            const bounds = extractWhereBounds(whereSql);
-            if (table === inferencePaidLane) {
-              const target = pickRow([store.lane], bounds);
-              if (!target) {
-                return [];
-              }
-              store.writes += 1;
-              if (fields.stopped === true) {
-                store.lane.stopped = true;
-              }
-              Object.assign(store.lane, fields);
-              return [{ id: store.lane.id }];
-            }
-            if (table === inferenceOperation) {
-              const target = pickRow([store.operation], bounds);
-              if (!target) {
-                return [];
-              }
-              store.writes += 1;
-              Object.assign(store.operation, fields);
-              return [{ id: store.operation.id }];
-            }
-            if (table === storytellerFunding) {
-              const target = pickRow([store.account], bounds);
-              if (!target) {
-                return [];
-              }
-              store.writes += 1;
-              if (fields.stopped === true) {
-                store.accountStopped = true;
-                store.account.stopped = true;
-              }
-              Object.assign(store.account, fields);
-              return [{ id: store.account.id }];
-            }
-            if (table === storytellerRun) {
-              const target = pickRow([store.run], bounds);
-              if (!target) {
-                return [];
-              }
-              store.writes += 1;
-              Object.assign(store.run, fields);
-              return [{ id: store.run.id }];
-            }
-            if (table === inferenceAttempt) {
-              const target = pickRow([store.attempt], bounds);
-              if (!target) {
-                return [];
-              }
-              store.writes += 1;
-              Object.assign(store.attempt, fields);
-              return [{ id: store.attempt.id }];
-            }
-            if (table === inferenceOperationWindow) {
-              const target = pickRow(store.windows, bounds);
-              if (!target) {
-                return [];
-              }
-              store.writes += 1;
-              Object.assign(target, fields);
-              return [{ operationId: target.operationId }];
-            }
-            if (table === inferenceUsageAllocation) {
-              const target = pickRow(store.allocations, bounds);
-              if (!target) {
-                return [];
-              }
-              store.writes += 1;
-              Object.assign(target, fields);
-              return [{ attemptId: target.attemptId }];
-            }
-            throw new Error('unexpected_update');
-          };
-          return {
-            returning: async () => applyUpdate(),
-            then(
-              onFulfilled: (value: unknown) => unknown,
-              onRejected?: (reason: unknown) => unknown,
-            ) {
-              applyUpdate();
-              return Promise.resolve(undefined).then(onFulfilled, onRejected);
-            },
-          };
-        },
-      }),
-    }),
-  } as unknown as Transaction;
-}
-
-function fixtureDispatchArtifacts(): {
-  permit: DispatchReceipt;
-  persisted: Record<string, unknown>;
-} {
-  const { planHash } = resolvePlanFixture();
-  const persisted = {
-    schemaVersion: 1,
-    operationId: OPERATION_ID,
-    attemptId: ATTEMPT_ID,
-    ordinal: 1,
-    dispatchAtMs: DB_NOW_MS,
-    platformRevision: 1,
-    grantRevision: 1,
-    planHash,
-    routeHash: ROUTE_HASH,
-    wireHash: WIRE_HASH,
-    wireBytes: 128,
-    phase: 'tool',
-    activityId: BASE_NATIVE.activityId,
-    namespaceId: NAMESPACE_ID,
-    grantId: GRANT_ID,
-    platformId: PLATFORM_ID,
-  };
-  const dispatchHash = sha256CanonicalJson(persisted);
-  return {
-    persisted,
-    permit: {
-      operationId: OPERATION_ID,
-      attemptId: ATTEMPT_ID,
-      native: BASE_NATIVE,
-      wire: BASE_WIRE,
-      ordinal: 1,
-      dispatchAtMs: DB_NOW_MS,
-      dispatchHash,
-      platformRevision: 1,
-      grantRevision: 1,
-      planHash,
-    },
-  };
-}
-
-function fixtureDispatchReceipt(): DispatchReceipt {
-  return fixtureDispatchArtifacts().permit;
-}
-
-function buildWindowRow(
-  entry: UsageAllocationPlanEntryV1,
-  hold: bigint,
-): Record<string, unknown> {
-  const envelopeQuantity = parseCanonicalUnsignedDecimal(entry.limit);
-  return {
-    operationId: OPERATION_ID,
-    scope: entry.scope,
-    scopeKey: entry.scopeKey,
-    budgetId: entry.budgetId,
-    definitionRevision: entry.definitionRevision,
-    metric: entry.metric,
-    metricVersion: entry.metricVersion,
-    unit: entry.unit,
-    definition: { window: entry.window, limit: entry.limit },
-    definitionHash: sha256CanonicalJson({
-      window: entry.window,
-      limit: entry.limit,
-    }),
-    envelopeQuantity,
-    actualQuantity: 0n,
-    unallocatedQuantity: envelopeQuantity - hold,
-    pendingQuantity: hold,
-    releasedQuantity: 0n,
-    revision: 1,
-  };
-}
-
-function buildAllocationRow(
-  entry: UsageAllocationPlanEntryV1,
-  hold: bigint,
-  dispatchAt: Date,
-): Record<string, unknown> {
-  return {
-    attemptId: ATTEMPT_ID,
-    operationId: OPERATION_ID,
-    scope: entry.scope,
-    scopeKey: entry.scopeKey,
-    budgetId: entry.budgetId,
-    definitionRevision: entry.definitionRevision,
-    metric: entry.metric,
-    metricVersion: entry.metricVersion,
-    unit: entry.unit,
-    reservedQuantity: hold,
-    actualQuantity: null,
-    state: 'dispatched',
-    dispatchAt,
-  };
-}
-
-function settlementStore(
-  attemptOverrides: Record<string, unknown> = {},
-): SettlementStore {
-  const { plan, planHash } = resolvePlanFixture();
-  const { persisted, permit } = fixtureDispatchArtifacts();
-  const dispatchAt = new Date(DB_NOW_MS);
-  const windows = plan.entries.map((entry) =>
-    buildWindowRow(entry, attemptHoldQuantity(entry)),
-  );
-  const allocations = plan.entries.map((entry) =>
-    buildAllocationRow(entry, attemptHoldQuantity(entry), dispatchAt),
-  );
-  return {
-    writes: 0,
-    lane: { id: 'primary', stopped: false },
-    accountStopped: false,
-    operation: defaultOperation(plan, planHash),
-    account: {
-      id: ACCOUNT_ID,
-      reservedMicrousd: 39_630n,
-      settledMicrousd: 0n,
-      stopped: false,
-    },
-    run: {
-      id: RUN_ID,
-      accountId: ACCOUNT_ID,
-      reservedMicrousd: 39_630n,
-      settledMicrousd: 0n,
-    },
-    attempt: {
-      ...defaultAttempt(persisted, permit.dispatchHash),
-      dispatchReceipt: persisted,
-      ...attemptOverrides,
-    },
-    windows,
-    allocations,
-    claims: [],
-  };
-}
-
-function knownValidObservation() {
-  const facts = baseFacts();
-  const result = deliveryToolResult(facts);
-  const observation: ProviderObservation = {
-    kind: 'known-valid',
-    facts,
-    result,
-  };
-  return { facts, result, observation, evidence: buildEvidence(observation) };
-}
-
-function custodyStore(tx: Transaction): CustodyStore {
-  return Object.freeze({
-    authority: trustedAuthority(),
-    runLocked: async (_method, _family, callback) => {
-      const value = await callback(tx);
-      return { kind: 'ok' as const, value };
-    },
-  });
-}
+  correspondenceAttemptReservation,
+  correspondenceOperationPending,
+  validateAllocationCorrespondence,
+  type CorrespondenceAllocationRow,
+  type CorrespondenceWindowRow,
+} from '../src/allocation-correspondence.js';
+import { parseCanonicalUnsignedDecimal } from '../src/encoding.js';
 
 test('contract accounting: envelope 10000 with reserves 4000 then 4000 yields actual 5500 unallocated 4500', () => {
   let state = openOperationEnvelope(microusdOnly('10000'));
@@ -1414,4 +490,666 @@ test('dispatched attempt does not expose a result before settlement', () => {
   assert.equal(store.attempt.state, 'dispatched');
   assert.equal(store.attempt.result, null);
   assert.equal(store.attempt.outcome, null);
+});
+
+test('OpenAI reported provider with openai route delivers without rewriting provider identity', async () => {
+  const store = settlementStore();
+  const { observation, evidence, result } = openAiKnownValidObservation();
+  assert.equal(observation.facts.reportedProvider, 'OpenAI');
+  const port = createSettlementPort(
+    custodyStore(createSettlementTx(store), openAiTrustedAuthority()),
+  );
+  const finished = await port.finishAttempt(fixtureDispatchReceipt(), observation, evidence);
+  assert.equal(finished.kind, 'ok');
+  if (finished.kind !== 'ok') return;
+  assert.equal(finished.value.outcome, 'delivered');
+  if (finished.value.outcome !== 'delivered') return;
+  assert.equal(sha256CanonicalJson(finished.value.result), sha256CanonicalJson(result));
+});
+
+test('valid generation id with incomplete usage establishes claim and retains exposure', async () => {
+  const store = settlementStore();
+  const observation: ProviderObservation = {
+    kind: 'unknown',
+    issuer: 'openai',
+    externalGenerationId: 'fixture-generation-id',
+    partial: {
+      issuer: 'openai',
+      externalGenerationId: 'fixture-generation-id',
+      reportedModel: 'fixture-model-v1',
+      reportedProvider: 'fixture-provider',
+      inputTokens: null,
+      generatedTokens: null,
+      totalTokens: null,
+      reasoningTokens: null,
+      cachedRead: null,
+      cachedWrite: null,
+      costLexeme: null,
+      chargedMicrousd: null,
+      calculatedMicrousd: null,
+    },
+    code: 'provider-unknown',
+  };
+  const evidence = buildEvidence(observation);
+  const port = createSettlementPort(custodyStore(createSettlementTx(store)));
+  const finished = await port.finishAttempt(fixtureDispatchReceipt(), observation, evidence);
+  assert.equal(finished.kind, 'ok');
+  if (finished.kind !== 'ok') return;
+  assert.equal(finished.value.outcome, 'uncertain');
+  assert.equal(store.claims.length, 1);
+  assert.equal(store.lane.stopped, true);
+  assert.equal(store.account.stopped, true);
+  assert.equal(store.attempt.result, null);
+});
+
+test('partial input token count is retained on persisted partial without delivery', async () => {
+  const store = settlementStore();
+  const observation: ProviderObservation = {
+    kind: 'unknown',
+    issuer: 'openai',
+    externalGenerationId: 'fixture-generation-id',
+    partial: {
+      issuer: 'openai',
+      externalGenerationId: 'fixture-generation-id',
+      reportedModel: 'fixture-model-v1',
+      reportedProvider: 'fixture-provider',
+      inputTokens: 10,
+      generatedTokens: null,
+      totalTokens: null,
+      reasoningTokens: null,
+      cachedRead: null,
+      cachedWrite: null,
+      costLexeme: null,
+      chargedMicrousd: null,
+      calculatedMicrousd: null,
+    },
+    code: 'provider-unknown',
+  };
+  const evidence = buildEvidence(observation);
+  const port = createSettlementPort(custodyStore(createSettlementTx(store)));
+  const finished = await port.finishAttempt(
+    fixtureDispatchReceipt(),
+    observation,
+    evidence,
+  );
+  assert.equal(finished.kind, 'ok');
+  if (finished.kind !== 'ok') return;
+  assert.equal(finished.value.outcome, 'uncertain');
+  assert.equal(store.claims.length, 1);
+  assert.equal(store.attempt.result, null);
+  const stored = parseStoredPartialFacts(store.attempt.partialEvidence);
+  assert.equal(stored?.inputTokens, 10);
+  assert.equal(stored?.generatedTokens, null);
+  assert.equal(stored?.totalTokens, null);
+});
+
+test('contradictory token totals are not stored and a compatible observation can still settle', async () => {
+  const store = settlementStore();
+  const poisoned: ProviderObservation = {
+    kind: 'unknown',
+    issuer: 'openai',
+    externalGenerationId: 'fixture-generation-id',
+    partial: {
+      issuer: 'openai',
+      externalGenerationId: 'fixture-generation-id',
+      reportedModel: 'fixture-model-v1',
+      reportedProvider: 'fixture-provider',
+      inputTokens: 10,
+      generatedTokens: 5,
+      totalTokens: 99,
+      reasoningTokens: null,
+      cachedRead: null,
+      cachedWrite: null,
+      costLexeme: null,
+      chargedMicrousd: null,
+      calculatedMicrousd: null,
+    },
+    code: 'provider-unknown',
+  };
+  const port = createSettlementPort(custodyStore(createSettlementTx(store)));
+  const first = await port.finishAttempt(
+    fixtureDispatchReceipt(),
+    poisoned,
+    buildEvidence(poisoned),
+  );
+  assert.equal(first.kind, 'ok');
+  const storedAfterFirst = parseStoredPartialFacts(store.attempt.partialEvidence);
+  assert.ok(storedAfterFirst);
+  assert.equal(storedAfterFirst!.inputTokens, null);
+  assert.equal(storedAfterFirst!.generatedTokens, null);
+  assert.equal(storedAfterFirst!.totalTokens, null);
+
+  store.lane.stopped = false;
+  store.account.stopped = false;
+  store.operation.state = 'open';
+  store.attempt = {
+    ...store.attempt,
+    state: 'dispatched',
+    outcome: null,
+    revision: (store.attempt.revision as number) + 1,
+  };
+
+  const { observation, evidence } = knownValidObservation();
+  const second = await port.finishAttempt(fixtureDispatchReceipt(), observation, evidence);
+  assert.equal(second.kind, 'ok');
+  if (second.kind !== 'ok') return;
+  assert.equal(second.value.outcome, 'delivered');
+  const storedAfterSecond = parseStoredPartialFacts(store.attempt.partialEvidence);
+  assert.equal(storedAfterSecond?.inputTokens, 10);
+  assert.equal(storedAfterSecond?.totalTokens, 15);
+});
+
+test('missing external id with valid partial metering persists partial without claim', async () => {
+  const store = settlementStore();
+  const observation: ProviderObservation = {
+    kind: 'unknown',
+    issuer: 'openai',
+    externalGenerationId: null,
+    partial: {
+      issuer: 'openai',
+      externalGenerationId: null,
+      reportedModel: 'fixture-model-v1',
+      reportedProvider: 'fixture-provider',
+      inputTokens: 10,
+      generatedTokens: 5,
+      totalTokens: 15,
+      reasoningTokens: null,
+      cachedRead: null,
+      cachedWrite: null,
+      costLexeme: 'fixture.lexeme',
+      chargedMicrousd: '2400',
+      calculatedMicrousd: null,
+    },
+    code: 'provider-unknown',
+  };
+  const port = createSettlementPort(custodyStore(createSettlementTx(store)));
+  const finished = await port.finishAttempt(
+    fixtureDispatchReceipt(),
+    observation,
+    buildEvidence(observation),
+  );
+  assert.equal(finished.kind, 'ok');
+  if (finished.kind !== 'ok') return;
+  assert.equal(finished.value.outcome, 'uncertain');
+  assert.equal(store.claims.length, 0);
+  assert.notEqual(store.attempt.partialEvidence, null);
+  assert.equal(
+    parseStoredPartialFacts(store.attempt.partialEvidence)?.inputTokens,
+    10,
+  );
+});
+
+test('wrong issuer refuses before claim insertion without funding stop', async () => {
+  const store = settlementStore();
+  const { observation, evidence, facts } = knownValidObservation();
+  const wrongIssuer: ProviderObservation = {
+    kind: 'known-valid',
+    facts: { ...facts, issuer: 'wrong-issuer' },
+    result: (observation as Extract<ProviderObservation, { kind: 'known-valid' }>).result,
+  };
+  const port = createSettlementPort(custodyStore(createSettlementTx(store)));
+  const writesBefore = store.writes;
+  const finished = await port.finishAttempt(
+    fixtureDispatchReceipt(),
+    wrongIssuer,
+    buildEvidence(wrongIssuer),
+  );
+  assert.equal(finished.kind, 'refused');
+  assert.equal(finished.code, 'invalid-receipt');
+  assert.equal(store.writes, writesBefore);
+  assert.equal(store.claims.length, 0);
+  assert.equal(store.lane.stopped, false);
+});
+
+test('malformed persisted partial fails closed rather than behaving as empty', () => {
+  assert.equal(parseStoredPartialFactsStrict({ inputTokens: 1 }), null);
+  assert.equal(parseStoredPartialFactsStrict({ ...emptyPartialFields(), extra: 1 }), null);
+  assert.equal(parseStoredPartialFacts(null), null);
+});
+
+test('finishAttempt refuses jointly corrupted allocation and window pending before any write', async () => {
+  const store = settlementStore();
+  const { observation, evidence } = knownValidObservation();
+  const badHold = 1n;
+  store.allocations = store.allocations.map((row) => ({
+    ...row,
+    reservedQuantity: badHold,
+  }));
+  store.windows = store.windows.map((row) => ({
+    ...row,
+    pendingQuantity: badHold,
+  }));
+  const port = createSettlementPort(custodyStore(createSettlementTx(store)));
+  const writesBefore = store.writes;
+  const finished = await port.finishAttempt(
+    fixtureDispatchReceipt(),
+    observation,
+    evidence,
+  );
+  assert.equal(finished.kind, 'refused');
+  if (finished.kind === 'refused') {
+    assert.equal(finished.code, 'invalid-state');
+  }
+  assert.equal(store.writes, writesBefore);
+});
+
+test('finishAttempt refuses corrupted window envelope before any write', async () => {
+  const store = settlementStore();
+  const { observation, evidence } = knownValidObservation();
+  store.windows = store.windows.map((row) => ({
+    ...row,
+    envelopeQuantity: 1n,
+  }));
+  const port = createSettlementPort(custodyStore(createSettlementTx(store)));
+  const writesBefore = store.writes;
+  const finished = await port.finishAttempt(
+    fixtureDispatchReceipt(),
+    observation,
+    evidence,
+  );
+  assert.equal(finished.kind, 'refused');
+  assert.equal(store.writes, writesBefore);
+});
+
+test('finishAttempt refuses corrupted operation pending vector before any write', async () => {
+  const store = settlementStore();
+  const { observation, evidence } = knownValidObservation();
+  store.operation = {
+    ...store.operation,
+    pendingMicrousd: 1n,
+  };
+  const port = createSettlementPort(custodyStore(createSettlementTx(store)));
+  const writesBefore = store.writes;
+  const finished = await port.finishAttempt(
+    fixtureDispatchReceipt(),
+    observation,
+    evidence,
+  );
+  assert.equal(finished.kind, 'refused');
+  assert.equal(store.writes, writesBefore);
+});
+
+test('dispatch fixture rows satisfy exact reservation correspondence', () => {
+  const store = settlementStore();
+  const attempt = store.attempt;
+  const operation = {
+    ...store.operation,
+    pendingRequests: attempt.reservationRequests as bigint,
+    pendingInputTokens: attempt.reservationInputTokens as bigint,
+    pendingGeneratedTokens: attempt.reservationGeneratedTokens as bigint,
+    pendingBackgroundJobs: attempt.reservationBackgroundJobs as bigint,
+    pendingMicrousd: attempt.reservationMicrousd as bigint,
+  };
+  const { plan } = resolvePlanFixture();
+  const dispatchResult = validateAllocationCorrespondence({
+    mode: 'dispatch',
+    plan,
+    operationId: OPERATION_ID,
+    attemptId: ATTEMPT_ID,
+    attemptDispatchAt: null,
+    attemptReservation: correspondenceAttemptReservation(
+      attempt as typeof attempt & {
+        reservationRequests: bigint;
+        reservationInputTokens: bigint;
+        reservationGeneratedTokens: bigint;
+        reservationBackgroundJobs: bigint;
+        reservationMicrousd: bigint;
+      },
+    ),
+    operationPending: correspondenceOperationPending(operation),
+    windows: store.windows as CorrespondenceWindowRow[],
+    allocations: store.allocations.map((row) => ({
+      ...row,
+      state: 'reserved',
+      dispatchAt: null,
+    })) as CorrespondenceAllocationRow[],
+  });
+  assert.equal(dispatchResult.kind, 'ok');
+});
+
+test('cumulative counter overflow commits uncertain with claim and preserved exposure', async () => {
+  const store = settlementStore();
+  store.operation = {
+    ...store.operation,
+    actualInputTokens: 9_223_372_036_854_775_800n,
+  };
+  const { observation, evidence } = knownValidObservation();
+  const port = createSettlementPort(custodyStore(createSettlementTx(store)));
+  const finished = await port.finishAttempt(
+    fixtureDispatchReceipt(),
+    observation,
+    evidence,
+  );
+  assert.equal(finished.kind, 'ok');
+  if (finished.kind !== 'ok') return;
+  assert.equal(finished.value.outcome, 'uncertain');
+  assert.equal(store.claims.length, 1);
+  assert.equal(store.attempt.result, null);
+  assert.equal(store.operation.pendingInputTokens, 100n);
+  assert.equal(store.lane.stopped, true);
+});
+
+test('finishAttempt throws after the first successful mutation when a later write fails', async () => {
+  const store = settlementStore();
+  const { observation, evidence } = knownValidObservation();
+  let successfulMutationsRemaining = 1;
+  const baseTx = createSettlementTx(store);
+  const tx = {
+    ...baseTx,
+    insert: ((table: unknown) => ({
+      values: (row: Record<string, unknown>) => ({
+        returning: async () => {
+          if (successfulMutationsRemaining === 0) {
+            throw new Error('injected_post_mutation_failure');
+          }
+          successfulMutationsRemaining -= 1;
+          return (baseTx.insert as (t: unknown) => ReturnType<Transaction['insert']>)(table)
+            .values(row)
+            .returning();
+        },
+      }),
+    })) as Transaction['insert'],
+    update: ((table: unknown) => ({
+      set: (fields: Record<string, unknown>) => ({
+        where: (whereSql: unknown) => {
+          const inner = (baseTx.update as (t: unknown) => ReturnType<Transaction['update']>)(table)
+            .set(fields)
+            .where(whereSql as never);
+          return {
+            returning: async () => {
+              const rows = await inner.returning();
+              if (rows.length > 0) {
+                if (successfulMutationsRemaining === 0) {
+                  throw new Error('injected_post_mutation_failure');
+                }
+                successfulMutationsRemaining -= 1;
+              }
+              return rows;
+            },
+          };
+        },
+      }),
+    })) as Transaction['update'],
+  } as Transaction;
+  const port = createSettlementPort(custodyStore(tx));
+  await assert.rejects(
+    () => port.finishAttempt(fixtureDispatchReceipt(), observation, evidence),
+    /injected_post_mutation_failure/,
+  );
+});
+
+test('protective uncertainty throws when lane stop matches zero rows', async () => {
+  const store = settlementStore();
+  store.lane = { id: 'not-primary', stopped: false };
+  const observation: ProviderObservation = {
+    kind: 'unknown',
+    issuer: 'openai',
+    externalGenerationId: null,
+    partial: emptyPartialFields(),
+    code: 'provider-unknown',
+  };
+  const port = createSettlementPort(custodyStore(createSettlementTx(store)));
+  await assert.rejects(
+    () =>
+      port.finishAttempt(
+        fixtureDispatchReceipt(),
+        observation,
+        buildEvidence(observation),
+      ),
+    AffectedRowConflictError,
+  );
+});
+
+test('authorizeDispatch refuses corrupted allocation-window correspondence before writes or permit mint', async () => {
+  const store = dispatchAuthorizeStore();
+  const badHold = 1n;
+  store.allocations = store.allocations.map((row) => ({
+    ...row,
+    reservedQuantity: badHold,
+  }));
+  store.windows = store.windows.map((row) => ({
+    ...row,
+    pendingQuantity: badHold,
+  }));
+  const custody = custodyStore(
+    createSettlementTx(store),
+    dispatchTrustedAuthority(),
+  );
+  let minted = 0;
+  const attempts = mockReservationOnce();
+  const basePermits = createPermitsPort(custody, attempts);
+  const permits: PermitsLifecycleBridge = Object.freeze({
+    takeReservationOnce: (handle) => basePermits.takeReservationOnce(handle),
+    mintDispatchPermit: (receipt) => {
+      minted += 1;
+      return basePermits.mintDispatchPermit(receipt);
+    },
+    consumePermit: (permit, wire) => basePermits.consumePermit(permit, wire),
+  });
+  const dispatch = createDispatchPort(custody, permits);
+  const writesBefore = store.writes;
+  const handle = {} as ReserveHandle;
+  const result = await dispatch.authorizeDispatch(handle, dispatchNowBudget());
+  assert.equal(result.kind, 'refused');
+  if (result.kind === 'refused') {
+    assert.equal(result.code, 'invalid-state');
+  }
+  assert.equal(minted, 0);
+  assert.equal(store.writes, writesBefore);
+});
+
+test('runtime finishAttempt with lookup transport refuses unresolved-liability before writes', async () => {
+  const store = settlementStore();
+  const { observation } = knownValidObservation();
+  const evidence = buildEvidence(observation, 'lookup');
+  const port = createSettlementPort(custodyStore(createSettlementTx(store)));
+  const writesBefore = store.writes;
+  const finished = await port.finishAttempt(fixtureDispatchReceipt(), observation, evidence);
+  assert.equal(finished.kind, 'refused');
+  if (finished.kind === 'refused') {
+    assert.equal(finished.code, 'unresolved-liability');
+  }
+  assert.equal(store.writes, writesBefore);
+});
+
+test('runtime finishAttempt on uncertain attempt refuses unresolved-liability', async () => {
+  const store = settlementStore();
+  store.operation = { ...store.operation, state: 'uncertain' };
+  store.attempt = { ...store.attempt, state: 'uncertain' };
+  store.lane = { ...store.lane, stopped: true };
+  store.account = { ...store.account, stopped: true };
+  const { observation, evidence } = knownValidObservation();
+  const port = createSettlementPort(custodyStore(createSettlementTx(store)));
+  const writesBefore = store.writes;
+  const finished = await port.finishAttempt(fixtureDispatchReceipt(), observation, evidence);
+  assert.equal(finished.kind, 'refused');
+  if (finished.kind === 'refused') {
+    assert.equal(finished.code, 'unresolved-liability');
+  }
+  assert.equal(store.operation.state, 'uncertain');
+  assert.equal(store.lane.stopped, true);
+  assert.equal(store.account.stopped, true);
+  assert.equal(store.writes, writesBefore);
+});
+
+test('finishClaimedAttemptLocked without an existing claim refuses unresolved-liability', async () => {
+  const store = settlementStore();
+  store.attempt = { ...store.attempt, state: 'uncertain' };
+  store.operation = { ...store.operation, state: 'uncertain' };
+  const facts = baseFacts();
+  const observation: ProviderObservation = {
+    kind: 'known-invalid',
+    facts,
+    code: 'invalid-content',
+  };
+  const evidence = buildEvidence(observation, 'lookup');
+  const permit = fixtureDispatchReceipt();
+  const tx = createSettlementTx(store);
+  const operator = { ...dispatchTrustedAuthority(), role: 'operator' as const };
+  const finished = await finishClaimedAttemptLocked(
+    tx,
+    permit,
+    observation,
+    evidence,
+    operator,
+    DB_NOW_MS,
+  );
+  assert.equal(finished.kind, 'refused');
+  if (finished.kind === 'refused') {
+    assert.equal(finished.code, 'unresolved-liability');
+  }
+  assert.equal(store.claims.length, 0);
+});
+
+test('finishClaimedAttemptLocked with operator lookup and claim settles known-invalid charge', async () => {
+  const store = settlementStore();
+  store.attempt = { ...store.attempt, state: 'uncertain' };
+  store.operation = {
+    ...store.operation,
+    state: 'uncertain',
+    pendingRequests: 0n,
+    pendingInputTokens: store.attempt.reservationInputTokens as bigint,
+    pendingGeneratedTokens: store.attempt.reservationGeneratedTokens as bigint,
+    pendingMicrousd: store.attempt.reservationMicrousd as bigint,
+    pendingBackgroundJobs: 0n,
+  };
+  store.allocations = store.allocations.map((row) => ({
+    ...row,
+    state: 'uncertain',
+  }));
+  store.lane = { ...store.lane, stopped: true };
+  store.account = { ...store.account, stopped: true };
+  store.claims.push({
+    issuerNamespace: 'openai',
+    externalGenerationId: Buffer.from('fixture-generation-id', 'utf8'),
+    legacyAttemptId: null,
+    attemptId: ATTEMPT_ID,
+    correlationHash: 'e'.repeat(64),
+  });
+  const facts = baseFacts();
+  const observation: ProviderObservation = {
+    kind: 'known-invalid',
+    facts,
+    code: 'invalid-content',
+  };
+  const evidence = buildEvidence(observation, 'lookup');
+  const permit = fixtureDispatchReceipt();
+  const tx = createSettlementTx(store);
+  const operator = { ...dispatchTrustedAuthority(), role: 'operator' as const };
+  const finished = await finishClaimedAttemptLocked(
+    tx,
+    permit,
+    observation,
+    evidence,
+    operator,
+    DB_NOW_MS,
+  );
+  assert.equal(finished.kind, 'ok');
+  if (finished.kind !== 'ok') return;
+  assert.equal(finished.value.outcome, 'failed-known-usage');
+  assert.equal(store.attempt.result, null);
+  assert.equal(store.attempt.state, 'settled');
+  assert.equal(store.operation.state, 'held');
+  assert.equal(store.lane.stopped, true);
+  assert.equal(store.account.stopped, true);
+  assert.equal(store.claims.length, 1);
+});
+
+test('overrun known-valid settles as failed and duplicate finishAttempt returns stored failure', async () => {
+  const store = settlementStore();
+  const facts = baseFacts({ chargedMicrousd: '20000' });
+  const result = deliveryToolResult({
+    ...facts,
+    inputTokens: 10,
+    generatedTokens: 5,
+    totalTokens: 15,
+  });
+  const observation: ProviderObservation = { kind: 'known-valid', facts, result };
+  const evidence = buildEvidence(observation);
+  const port = createSettlementPort(custodyStore(createSettlementTx(store)));
+  const first = await port.finishAttempt(fixtureDispatchReceipt(), observation, evidence);
+  assert.equal(first.kind, 'ok');
+  if (first.kind !== 'ok') return;
+  assert.equal(first.value.outcome, 'failed-known-usage');
+  if (first.value.outcome !== 'failed-known-usage') return;
+  const failureCode = first.value.code;
+  const second = await port.finishAttempt(fixtureDispatchReceipt(), observation, evidence);
+  assert.equal(second.kind, 'ok');
+  if (second.kind !== 'ok') return;
+  assert.equal(second.value.outcome, 'failed-known-usage');
+  assert.equal(second.value.code, failureCode);
+});
+
+test('settled replay succeeds when operation is closed', async () => {
+  const store = settlementStore();
+  const { facts, result, observation, evidence } = knownValidObservation();
+  const permit = fixtureDispatchReceipt();
+  const port = createSettlementPort(custodyStore(createSettlementTx(store)));
+  const delivered = await port.finishAttempt(permit, observation, evidence);
+  assert.equal(delivered.kind, 'ok');
+  store.operation = { ...store.operation, state: 'closed' };
+  const replay = await port.finishAttempt(permit, observation, evidence);
+  assert.equal(replay.kind, 'ok');
+  if (replay.kind === 'ok') {
+    assert.equal(replay.value.outcome, 'delivered');
+    assert.deepEqual(replay.value.result, result);
+  }
+});
+
+test('resolveInvocation and reserveAttempt on settled attempt perform no writes', async () => {
+  const store = settlementStore();
+  const { facts, result, observation, evidence } = knownValidObservation();
+  const permit = fixtureDispatchReceipt();
+  const custody = custodyStore(
+    createSettlementTx(store),
+    dispatchTrustedAuthority(),
+  );
+  const settlement = createSettlementPort(custody);
+  const delivered = await settlement.finishAttempt(permit, observation, evidence);
+  assert.equal(delivered.kind, 'ok');
+  const attempts = createAttemptsPort(custody);
+  const writesBefore = store.writes;
+  const resolved = await attempts.resolveInvocation(BASE_NATIVE);
+  assert.equal(resolved.kind, 'ok');
+  if (resolved.kind === 'ok') {
+    assert.equal(resolved.value.existingAttempt?.state, 'settled');
+  }
+  const reserved = await attempts.reserveAttempt(BASE_NATIVE, BASE_WIRE, 2);
+  assert.equal(reserved.kind, 'ok');
+  if (reserved.kind === 'ok') {
+    assert.equal(reserved.value.kind, 'terminal');
+    if (reserved.value.kind === 'terminal') {
+      assert.equal(reserved.value.outcome, 'delivered');
+      assert.deepEqual(reserved.value.result, result);
+    }
+  }
+  assert.equal(store.writes, writesBefore);
+});
+
+test('historical reserve and resolve succeed after operation close and past deadline', async () => {
+  const store = settlementStore();
+  const { result, observation, evidence } = knownValidObservation();
+  const permit = fixtureDispatchReceipt();
+  const custody = custodyStore(
+    createSettlementTx(store),
+    dispatchTrustedAuthority(),
+  );
+  await createSettlementPort(custody).finishAttempt(permit, observation, evidence);
+  store.operation = {
+    ...store.operation,
+    state: 'closed',
+    deadline: new Date(DB_NOW_MS - 60_000),
+  };
+  const attempts = createAttemptsPort(custody);
+  const resolved = await attempts.resolveInvocation(BASE_NATIVE);
+  assert.equal(resolved.kind, 'ok');
+  const reserved = await attempts.reserveAttempt(BASE_NATIVE, BASE_WIRE, store.operation.revision as number);
+  assert.equal(reserved.kind, 'ok');
+  if (
+    reserved.kind === 'ok' &&
+    reserved.value.kind === 'terminal' &&
+    reserved.value.outcome === 'delivered'
+  ) {
+    assert.deepEqual(reserved.value.result, result);
+  }
 });

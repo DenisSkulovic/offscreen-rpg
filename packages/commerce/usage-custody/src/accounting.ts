@@ -7,7 +7,9 @@ import {
   canonicalUnsignedDecimal,
   checkedAddBigint,
   checkedSubBigint,
+  EncodingError,
   parseCanonicalUnsignedDecimal,
+  PG_BIGINT_MAX,
 } from './encoding.js';
 
 export const USAGE_METRIC_NAMES = [
@@ -366,6 +368,41 @@ export function settleKnownConsumption(
       settledMicrousdDelta: consumption.microusd,
     },
   };
+}
+
+export type KnownSettlementPrecompute =
+  | { kind: 'ok'; settlement: SettlementOutcome }
+  | { kind: 'cumulative-overflow' }
+  | { kind: 'invalid-state' };
+
+export function precomputeKnownSettlement(
+  state: OperationAccountingState,
+  consumption: MetricVectorBigint,
+): KnownSettlementPrecompute {
+  try {
+    return { kind: 'ok', settlement: settleKnownConsumption(state, consumption) };
+  } catch (error) {
+    if (!(error instanceof AccountingError) && !(error instanceof EncodingError)) {
+      throw error;
+    }
+    try {
+      assertNonNegativeMetricVector(consumption, 'consumption');
+    } catch {
+      return { kind: 'invalid-state' };
+    }
+    for (const metric of USAGE_METRIC_NAMES) {
+      if (metric === 'requests') {
+        continue;
+      }
+      const actual = state.partition.actual[metric];
+      const consumed = consumption[metric];
+      const sum = actual + consumed;
+      if (sum < actual || sum > PG_BIGINT_MAX) {
+        return { kind: 'cumulative-overflow' };
+      }
+    }
+    return { kind: 'invalid-state' };
+  }
 }
 
 function minBigint(left: bigint, right: bigint): bigint {

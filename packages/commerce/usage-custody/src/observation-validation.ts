@@ -1,10 +1,14 @@
 import type {
+  CustodyCode,
   KnownFacts,
   KnownUsage,
   PartialFacts,
   ProviderObservation,
+  Result,
   StoredResult,
+  TrustedAuthority,
 } from './contracts.js';
+import { validateOpaqueGenerationId } from './generation-claims.js';
 import {
   assertJsonEncodable,
   canonicalJsonString,
@@ -565,4 +569,535 @@ export function settledReplayReturnsStoredFailure(input: {
     input.storedOutcome === 'failed-known-usage' &&
     input.observationKind === 'known-valid'
   );
+}
+
+export type TerminalCommitmentAttemptLike = Readonly<{
+  state: string;
+  outcome: string | null;
+  receipt: unknown;
+  receiptHash: string | null;
+  dispatchHash: string | null;
+  dispatchReceipt: unknown;
+  dispatchAt: Date | null;
+  failureCode: string | null;
+  result: unknown;
+  resultHash: string | null;
+}>;
+
+function terminalRefused(code: CustodyCode): Result<void> {
+  return { kind: 'refused', code };
+}
+
+function terminalOk(): Result<void> {
+  return { kind: 'ok', value: undefined };
+}
+
+export function isTerminalSettledAttempt(attempt: {
+  state: string;
+  outcome: string | null;
+}): boolean {
+  return (
+    attempt.state === 'settled' &&
+    (attempt.outcome === 'delivered' || attempt.outcome === 'failed-known-usage')
+  );
+}
+
+export function validateStoredTerminalCommitment(
+  attempt: TerminalCommitmentAttemptLike,
+): Result<void> {
+  if (!isTerminalSettledAttempt(attempt)) {
+    return terminalRefused('invalid-state');
+  }
+  const storedOutcome = attempt.outcome as 'delivered' | 'failed-known-usage';
+  if (attempt.dispatchHash === null || attempt.dispatchAt === null) {
+    return terminalRefused('invalid-receipt');
+  }
+  if (
+    typeof attempt.dispatchReceipt !== 'object' ||
+    attempt.dispatchReceipt === null
+  ) {
+    return terminalRefused('invalid-receipt');
+  }
+  const storedReceipt = parseSettlementReceiptV1(attempt.receipt);
+  if (storedReceipt === null || attempt.receiptHash === null) {
+    return terminalRefused('invalid-receipt');
+  }
+  try {
+    if (sha256CanonicalJson(attempt.receipt) !== attempt.receiptHash) {
+      return terminalRefused('invalid-receipt');
+    }
+  } catch {
+    return terminalRefused('invalid-receipt');
+  }
+  if (storedReceipt.dispatchHash !== attempt.dispatchHash) {
+    return terminalRefused('receipt-conflict');
+  }
+  if (!storedResultColumnsConsistent({
+    storedOutcome,
+    receiptResultHash: storedReceipt.resultHash,
+    attemptResultHash: attempt.resultHash,
+    attemptResult: attempt.result,
+  })) {
+    return terminalRefused('invalid-receipt');
+  }
+  if (storedOutcome === 'failed-known-usage') {
+    if (storedReceipt.failureCode !== attempt.failureCode) {
+      return terminalRefused('receipt-conflict');
+    }
+    if (storedReceipt.resultHash !== null) {
+      return terminalRefused('invalid-receipt');
+    }
+    if (
+      storedReceipt.observationKind !== 'known-invalid' &&
+      storedReceipt.observationKind !== 'known-valid'
+    ) {
+      return terminalRefused('invalid-receipt');
+    }
+  }
+  if (storedOutcome === 'delivered') {
+    if (
+      storedReceipt.observationKind !== 'known-valid' ||
+      storedReceipt.failureCode !== null
+    ) {
+      return terminalRefused('invalid-receipt');
+    }
+  }
+  return terminalOk();
+}
+
+export function storedDeliveredResultMatchesObservation(input: {
+  storedResult: unknown;
+  observation: Extract<ProviderObservation, { kind: 'known-valid' }>;
+  phase: 'tool' | 'terminal';
+}): boolean {
+  if (
+    input.storedResult === null ||
+    typeof input.storedResult !== 'object'
+  ) {
+    return false;
+  }
+  if (
+    !validateDeliveredResult(
+      input.observation.result,
+      input.phase,
+      input.observation.facts,
+    )
+  ) {
+    return false;
+  }
+  try {
+    return (
+      sha256CanonicalJson(input.storedResult) ===
+      sha256CanonicalJson(input.observation.result)
+    );
+  } catch {
+    return false;
+  }
+}
+
+const PARTIAL_FIELD_KEYS = [
+  'issuer',
+  'externalGenerationId',
+  'reportedModel',
+  'reportedProvider',
+  'inputTokens',
+  'generatedTokens',
+  'totalTokens',
+  'reasoningTokens',
+  'cachedRead',
+  'cachedWrite',
+  'costLexeme',
+  'chargedMicrousd',
+  'calculatedMicrousd',
+] as const satisfies ReadonlyArray<keyof PartialFacts>;
+
+const KNOWN_FACTS_KEYS = [
+  'issuer',
+  'externalGenerationId',
+  'reportedModel',
+  'reportedProvider',
+  ...KNOWN_USAGE_KEYS,
+] as const satisfies ReadonlyArray<keyof KnownFacts>;
+
+const UNKNOWN_OBSERVATION_KEYS = [
+  'kind',
+  'issuer',
+  'externalGenerationId',
+  'partial',
+  'code',
+] as const;
+
+const KNOWN_INVALID_OBSERVATION_KEYS = ['kind', 'facts', 'code'] as const;
+const KNOWN_VALID_OBSERVATION_KEYS = ['kind', 'facts', 'result'] as const;
+
+function observationIssuer(observation: ProviderObservation): string {
+  return observation.kind === 'unknown'
+    ? observation.issuer
+    : observation.facts.issuer;
+}
+
+type MutablePartialFacts = {
+  -readonly [Key in keyof PartialFacts]: PartialFacts[Key];
+};
+
+function partialFromKnownFactsFields(facts: KnownFacts): PartialFacts {
+  return Object.freeze({
+    issuer: facts.issuer,
+    externalGenerationId: facts.externalGenerationId,
+    reportedModel: facts.reportedModel,
+    reportedProvider: facts.reportedProvider,
+    inputTokens: facts.inputTokens,
+    generatedTokens: facts.generatedTokens,
+    totalTokens: facts.totalTokens,
+    reasoningTokens: facts.reasoningTokens,
+    cachedRead: facts.cachedRead,
+    cachedWrite: facts.cachedWrite,
+    costLexeme: facts.costLexeme,
+    chargedMicrousd: facts.chargedMicrousd,
+    calculatedMicrousd: facts.calculatedMicrousd,
+  });
+}
+
+function parsePartialFactsShape(value: unknown): PartialFacts | null {
+  if (!isPlainDataObject(value)) {
+    return null;
+  }
+  const object = value as Record<string, unknown>;
+  if (!hasOnlyOwnDataKeys(object, PARTIAL_FIELD_KEYS as unknown as string[])) {
+    return null;
+  }
+  const output: MutablePartialFacts = {
+    issuer: null,
+    externalGenerationId: null,
+    reportedModel: null,
+    reportedProvider: null,
+    inputTokens: null,
+    generatedTokens: null,
+    totalTokens: null,
+    reasoningTokens: null,
+    cachedRead: null,
+    cachedWrite: null,
+    costLexeme: null,
+    chargedMicrousd: null,
+    calculatedMicrousd: null,
+  };
+  for (const key of PARTIAL_FIELD_KEYS) {
+    const field = object[key];
+    if (
+      key === 'issuer' ||
+      key === 'externalGenerationId' ||
+      key === 'reportedModel' ||
+      key === 'reportedProvider' ||
+      key === 'costLexeme' ||
+      key === 'chargedMicrousd' ||
+      key === 'calculatedMicrousd'
+    ) {
+      if (field !== null && typeof field !== 'string') {
+        return null;
+      }
+      output[key] = field as string | null;
+      continue;
+    }
+    if (field !== null && !isSafeNonNegativeInteger(field as number)) {
+      return null;
+    }
+    output[key] = field as number | null;
+  }
+  return Object.freeze({ ...output });
+}
+
+function presentTokenInvalid(value: number | null): boolean {
+  return value !== null && !isSafeNonNegativeInteger(value);
+}
+
+function discardTokenGroup(mutable: MutablePartialFacts): void {
+  mutable.inputTokens = null;
+  mutable.generatedTokens = null;
+  mutable.totalTokens = null;
+}
+
+function detachMeteringGroups(partial: PartialFacts): PartialFacts {
+  const mutable: MutablePartialFacts = { ...partial };
+
+  const inputTokens = mutable.inputTokens;
+  const generatedTokens = mutable.generatedTokens;
+  const totalTokens = mutable.totalTokens;
+
+  if (
+    presentTokenInvalid(inputTokens) ||
+    presentTokenInvalid(generatedTokens) ||
+    presentTokenInvalid(totalTokens)
+  ) {
+    discardTokenGroup(mutable);
+  } else if (
+    inputTokens !== null &&
+    generatedTokens !== null &&
+    totalTokens !== null
+  ) {
+    const sum = inputTokens + generatedTokens;
+    if (!Number.isSafeInteger(sum) || sum !== totalTokens) {
+      discardTokenGroup(mutable);
+    }
+  }
+
+  const tokenGroupComplete =
+    mutable.inputTokens !== null &&
+    mutable.generatedTokens !== null &&
+    mutable.totalTokens !== null;
+
+  if (!tokenGroupComplete) {
+    mutable.reasoningTokens = null;
+    mutable.cachedRead = null;
+    mutable.cachedWrite = null;
+  } else {
+    const input = mutable.inputTokens as number;
+    const generated = mutable.generatedTokens as number;
+    if (
+      mutable.reasoningTokens !== null &&
+      (!isSafeNonNegativeInteger(mutable.reasoningTokens) ||
+        mutable.reasoningTokens > generated)
+    ) {
+      mutable.reasoningTokens = null;
+    }
+    if (
+      mutable.cachedRead !== null &&
+      (!isSafeNonNegativeInteger(mutable.cachedRead) ||
+        mutable.cachedRead > input)
+    ) {
+      mutable.cachedRead = null;
+    }
+    if (
+      mutable.cachedWrite !== null &&
+      (!isSafeNonNegativeInteger(mutable.cachedWrite) ||
+        mutable.cachedWrite > input)
+    ) {
+      mutable.cachedWrite = null;
+    }
+    if (mutable.cachedRead !== null && mutable.cachedWrite !== null) {
+      const cacheSum = mutable.cachedRead + mutable.cachedWrite;
+      if (!Number.isSafeInteger(cacheSum) || cacheSum > input) {
+        mutable.cachedRead = null;
+        mutable.cachedWrite = null;
+      }
+    }
+  }
+
+  let discardCostGroup = false;
+  const costLexeme = mutable.costLexeme;
+  const chargedMicrousd = mutable.chargedMicrousd;
+  const calculatedMicrousd = mutable.calculatedMicrousd;
+
+  if (costLexeme !== null) {
+    if (typeof costLexeme !== 'string' || costLexeme.length === 0) {
+      discardCostGroup = true;
+    }
+  }
+  if (chargedMicrousd !== null) {
+    if (typeof chargedMicrousd !== 'string') {
+      discardCostGroup = true;
+    } else {
+      try {
+        parseCanonicalUnsignedDecimal(chargedMicrousd);
+      } catch {
+        discardCostGroup = true;
+      }
+    }
+  }
+  if (calculatedMicrousd !== null) {
+    if (typeof calculatedMicrousd !== 'string') {
+      discardCostGroup = true;
+    } else {
+      try {
+        parseCanonicalUnsignedDecimal(calculatedMicrousd);
+      } catch {
+        discardCostGroup = true;
+      }
+    }
+  }
+  if (discardCostGroup) {
+    mutable.costLexeme = null;
+    mutable.chargedMicrousd = null;
+    mutable.calculatedMicrousd = null;
+  }
+
+  return Object.freeze({ ...mutable });
+}
+
+function meteringGroupsComplete(partial: PartialFacts): boolean {
+  return (
+    partial.inputTokens !== null &&
+    partial.generatedTokens !== null &&
+    partial.totalTokens !== null &&
+    partial.costLexeme !== null &&
+    partial.chargedMicrousd !== null
+  );
+}
+
+function validateObservationExactShape(
+  observation: ProviderObservation,
+): boolean {
+  if (!isPlainDataObject(observation as unknown as Record<string, unknown>)) {
+    return false;
+  }
+  const row = observation as unknown as Record<string, unknown>;
+  if (observation.kind === 'unknown') {
+    if (!hasOnlyOwnDataKeys(row, UNKNOWN_OBSERVATION_KEYS)) {
+      return false;
+    }
+    if (typeof row.issuer !== 'string' || typeof row.code !== 'string') {
+      return false;
+    }
+  if (row.externalGenerationId !== null && typeof row.externalGenerationId !== 'string') {
+      return false;
+    }
+    return parsePartialFactsShape(row.partial) !== null;
+  }
+  if (observation.kind === 'known-invalid') {
+    if (!hasOnlyOwnDataKeys(row, KNOWN_INVALID_OBSERVATION_KEYS)) {
+      return false;
+    }
+    if (typeof row.code !== 'string') {
+      return false;
+    }
+  } else if (observation.kind === 'known-valid') {
+    if (!hasOnlyOwnDataKeys(row, KNOWN_VALID_OBSERVATION_KEYS)) {
+      return false;
+    }
+  }
+  const facts = row.facts;
+  if (!isPlainDataObject(facts)) {
+    return false;
+  }
+  if (!hasOnlyOwnDataKeys(facts, KNOWN_FACTS_KEYS as unknown as string[])) {
+    return false;
+  }
+  if (!validateKnownUsage(facts as unknown as KnownUsage)) {
+    return false;
+  }
+  for (const key of [
+    'issuer',
+    'externalGenerationId',
+    'reportedModel',
+    'reportedProvider',
+  ] as const) {
+    if (typeof facts[key] !== 'string' || (facts[key] as string).length === 0) {
+      return false;
+    }
+  }
+  if (observation.kind === 'known-valid') {
+    const result = row.result;
+    if (!isPlainDataObject(result)) {
+      return false;
+    }
+    return hasOnlyOwnDataKeys(
+      result,
+      STORED_RESULT_KEYS as unknown as string[],
+    );
+  }
+  return true;
+}
+
+export function parseStoredPartialFactsStrict(value: unknown): PartialFacts | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  return parsePartialFactsShape(value);
+}
+
+export type DetachedSettlementObservation =
+  | Readonly<{ kind: 'refused'; code: CustodyCode }>
+  | Readonly<{
+      kind: 'ok';
+      observation: ProviderObservation;
+      partial: PartialFacts;
+      claim: Readonly<{ issuer: string; externalGenerationId: string }> | null;
+      chargeable: boolean;
+    }>;
+
+export function validateAndDetachObservationForSettlement(
+  observation: ProviderObservation,
+  authority: TrustedAuthority,
+): DetachedSettlementObservation {
+  if (!validateObservationExactShape(observation)) {
+    return { kind: 'refused', code: 'invalid-receipt' };
+  }
+
+  const registeredIssuer = authority.route.issuer;
+  const wireIssuer = observationIssuer(observation);
+  if (wireIssuer !== registeredIssuer) {
+    return { kind: 'refused', code: 'invalid-receipt' };
+  }
+
+  let rawPartial: PartialFacts;
+  if (observation.kind === 'unknown') {
+    const parsed = parsePartialFactsShape(observation.partial);
+    if (parsed === null) {
+      return { kind: 'refused', code: 'invalid-receipt' };
+    }
+    rawPartial = parsed;
+  } else {
+    rawPartial = partialFromKnownFactsFields(observation.facts);
+  }
+
+  const detached = detachMeteringGroups(rawPartial);
+  const detachedWithIdentity = Object.freeze({
+    ...detached,
+    issuer: wireIssuer,
+    externalGenerationId:
+      observation.kind === 'unknown'
+        ? observation.externalGenerationId
+        : observation.facts.externalGenerationId,
+  });
+
+  let normalized: ProviderObservation;
+  if (observation.kind === 'unknown') {
+    normalized = Object.freeze({
+      kind: 'unknown',
+      issuer: wireIssuer,
+      externalGenerationId: observation.externalGenerationId,
+      partial: detachedWithIdentity,
+      code: observation.code,
+    });
+  } else if (observation.kind === 'known-invalid') {
+    normalized = observation;
+  } else {
+    normalized = Object.freeze({
+      kind: 'known-valid',
+      facts: observation.facts,
+      result: observation.result,
+    });
+  }
+
+  const chargeable =
+    (observation.kind === 'known-valid' || observation.kind === 'known-invalid') &&
+    meteringGroupsComplete(detachedWithIdentity);
+
+  const claimId =
+    observation.kind === 'unknown'
+      ? observation.externalGenerationId
+      : observation.facts.externalGenerationId;
+
+  let claimPair: Readonly<{
+    issuer: string;
+    externalGenerationId: string;
+  }> | null = null;
+  if (claimId !== null && validateOpaqueGenerationId(claimId)) {
+    if (
+      detachedWithIdentity.externalGenerationId !== null &&
+      detachedWithIdentity.externalGenerationId === claimId
+    ) {
+      claimPair = {
+        issuer: wireIssuer,
+        externalGenerationId: claimId,
+      };
+    }
+  }
+
+  return {
+    kind: 'ok',
+    observation: normalized,
+    partial: detachedWithIdentity,
+    claim: claimPair,
+    chargeable,
+  };
 }

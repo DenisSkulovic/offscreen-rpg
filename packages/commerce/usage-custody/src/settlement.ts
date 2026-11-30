@@ -7,12 +7,15 @@ import {
 } from '@offscreen/story-persistence/storyteller';
 import type { UsageAllocationPlanV1 } from '@offscreen/usage-policy/budget-policy';
 import {
+  correspondenceAttemptReservation,
+  correspondenceOperationPending,
   validateAllocationCorrespondence,
   type CorrespondenceAllocationRow,
   type CorrespondenceWindowRow,
 } from './allocation-correspondence.js';
 import { computePlanHash } from './authority.js';
 import {
+  precomputeKnownSettlement,
   settleKnownConsumption,
   settleWindowProjection,
   type EnvelopePartition,
@@ -43,7 +46,9 @@ import {
 } from './encoding.js';
 import {
   establishGenerationClaimInTransaction,
+  mergeAndPersistAttemptPartialInTransaction,
   verifyExclusiveClaimForSettledReplay,
+  type ClaimAttemptMutation,
   type ClaimObservationInput,
   type ClaimOwner,
 } from './generation-claims.js';
@@ -51,14 +56,19 @@ import { dispatchPermitIdentityMatches } from './dispatch-identity.js';
 import {
   decideSettledReplay,
   factsDigestForObservation,
+  isTerminalSettledAttempt,
   parseSettlementReceiptV1,
   settledReplayIdentityMatches,
-  storedResultColumnsConsistent,
+  settledReplayReturnsStoredFailure,
+  storedDeliveredResultMatchesObservation,
+  validateAndDetachObservationForSettlement,
   validateDeliveredResult,
   validateKnownUsage,
+  validateStoredTerminalCommitment,
 } from './observation-validation.js';
 import type { DispatchReceipt } from './permits.js';
 import {
+  inferenceGenerationClaim,
   inferenceOperationWindow,
   inferenceUsageAllocation,
 } from './schema/allocations.js';
@@ -259,13 +269,26 @@ function consumptionFromKnownUsage(usage: KnownUsage): MetricVectorBigint {
   };
 }
 
+function reportedProviderMatchesRoute(
+  reportedProvider: string,
+  routeProvider: string,
+): boolean {
+  if (routeProvider === 'openai') {
+    return reportedProvider === 'OpenAI';
+  }
+  return reportedProvider === routeProvider;
+}
+
 function routeAnomaly(
   facts: KnownFacts,
   authority: TrustedAuthority,
 ): boolean {
   return (
     facts.reportedModel !== authority.route.model ||
-    facts.reportedProvider !== authority.route.provider ||
+    !reportedProviderMatchesRoute(
+      facts.reportedProvider,
+      authority.route.provider,
+    ) ||
     facts.issuer !== authority.route.issuer ||
     (facts.reasoningTokens !== null && facts.reasoningTokens > 0)
   );
@@ -403,6 +426,81 @@ async function stopLaneAndAccount(
     .where(eq(inferenceOperation.id, operation.id));
 }
 
+type FreshChargePrecompute = Readonly<{
+  facts: KnownFacts;
+  consumption: MetricVectorBigint;
+  settlement:
+    | Readonly<{ kind: 'ok'; value: ReturnType<typeof settleKnownConsumption> }>
+    | Readonly<{ kind: 'cumulative-overflow' }>;
+  overrun: boolean;
+  anomaly: boolean;
+  deliveryValid: boolean;
+}>;
+
+function precomputeFreshCharge(
+  operation: typeof inferenceOperation.$inferSelect,
+  observation: ProviderObservation,
+  authority: TrustedAuthority,
+  attemptPhase: 'tool' | 'terminal',
+): Result<FreshChargePrecompute> {
+  if (observation.kind === 'unknown') {
+    return refused('invalid-state');
+  }
+  const facts = observation.facts;
+  if (!validateKnownUsage(facts)) {
+    return refused('invalid-receipt');
+  }
+  let accounting: OperationAccountingState;
+  try {
+    accounting = accountingFromOperation(operation);
+  } catch {
+    return refused('invalid-state');
+  }
+  const consumption = consumptionFromKnownUsage(facts);
+  const precomputed = precomputeKnownSettlement(accounting, consumption);
+  if (precomputed.kind === 'invalid-state') {
+    return refused('invalid-state');
+  }
+  const overrun =
+    precomputed.kind === 'ok'
+      ? hasAccountingOverrun(precomputed.settlement.overrun)
+      : false;
+  const anomaly = routeAnomaly(facts, authority);
+  const deliveryValid =
+    observation.kind === 'known-valid'
+      ? validateDeliveredResult(observation.result, attemptPhase, facts)
+      : false;
+  return ok({
+    facts,
+    consumption,
+    settlement:
+      precomputed.kind === 'ok'
+        ? { kind: 'ok', value: precomputed.settlement }
+        : { kind: 'cumulative-overflow' },
+    overrun,
+    anomaly,
+    deliveryValid,
+  });
+}
+
+async function stopFundingAndLaneWithCas(
+  tx: Transaction,
+  accountId: string,
+): Promise<void> {
+  const updatedFunding = await tx
+    .update(storytellerFunding)
+    .set({ stopped: true })
+    .where(eq(storytellerFunding.id, accountId))
+    .returning({ id: storytellerFunding.id });
+  expectOneAffected(updatedFunding.length);
+  const updatedLane = await tx
+    .update(inferencePaidLane)
+    .set({ stopped: true, updatedAt: sql`clock_timestamp()` })
+    .where(eq(inferencePaidLane.id, 'primary'))
+    .returning({ id: inferencePaidLane.id });
+  expectOneAffected(updatedLane.length);
+}
+
 async function markUncertain(
   tx: Transaction,
   operation: typeof inferenceOperation.$inferSelect,
@@ -495,6 +593,9 @@ async function finishAttemptLocked(
   if (expectedDigest !== evidence.observationDigest) {
     return refused('invalid-receipt');
   }
+  if (evidence.transport === 'lookup') {
+    return refused('unresolved-liability');
+  }
 
   const [lane] = await tx
     .select()
@@ -514,9 +615,6 @@ async function finishAttemptLocked(
     .limit(1);
   if (!operation) {
     return refused('invalid-binding');
-  }
-  if (operation.state === 'closed') {
-    return refused('already-closed');
   }
 
   const [account] = await tx
@@ -562,38 +660,30 @@ async function finishAttemptLocked(
     return refused('receipt-conflict');
   }
 
-  if (attempt.state === 'settled') {
+  if (isTerminalSettledAttempt(attempt)) {
+    const commitment = validateStoredTerminalCommitment(attempt);
+    if (commitment.kind !== 'ok') {
+      return refused('conflict');
+    }
     const storedReceipt = parseSettlementReceiptV1(attempt.receipt);
     if (
       storedReceipt === null ||
       attempt.receiptHash === null ||
-      attempt.dispatchHash === null ||
-      (attempt.outcome !== 'delivered' &&
-        attempt.outcome !== 'failed-known-usage')
+      attempt.dispatchHash === null
     ) {
-      await stopLaneAndAccount(tx, operation.accountId, operation);
       return refused('conflict');
     }
 
-    const receiptResultHash = storedReceipt.resultHash;
-    const columnsOk = storedResultColumnsConsistent({
-      storedOutcome: attempt.outcome,
-      receiptResultHash,
-      attemptResultHash: attempt.resultHash,
-      attemptResult: attempt.result,
+    const identityMatches = settledReplayIdentityMatches({
+      storedReceipt,
+      receiptHash: attempt.receiptHash,
+      storedReceiptBlob: attempt.receipt,
+      observationDigest: evidence.observationDigest,
+      evidenceTransport: evidence.transport,
+      evidenceWireHash: evidence.wireHash,
+      dispatchHash: attempt.dispatchHash,
+      factsDigest: factsDigestForObservation(observation),
     });
-    const identityMatches =
-      columnsOk &&
-      settledReplayIdentityMatches({
-        storedReceipt,
-        receiptHash: attempt.receiptHash,
-        storedReceiptBlob: attempt.receipt,
-        observationDigest: evidence.observationDigest,
-        evidenceTransport: evidence.transport,
-        evidenceWireHash: evidence.wireHash,
-        dispatchHash: attempt.dispatchHash,
-        factsDigest: factsDigestForObservation(observation),
-      });
     const claimOk = await verifyExclusiveClaimForSettledReplay(
       tx,
       attempt.id,
@@ -601,27 +691,59 @@ async function finishAttemptLocked(
     );
 
     if (!identityMatches || !claimOk) {
-      await stopLaneAndAccount(tx, operation.accountId, operation);
       return refused('conflict');
     }
 
     const decision = decideSettledReplay({
       identityMatches: true,
-      storedOutcome: attempt.outcome,
+      storedOutcome: attempt.outcome as 'delivered' | 'failed-known-usage',
       evidenceTransport: evidence.transport,
     });
     if (decision.action === 'invalid-receipt') {
       return refused('invalid-receipt');
     }
     if (decision.action === 'conflict') {
-      await stopLaneAndAccount(tx, operation.accountId, operation);
       return refused('conflict');
+    }
+    if (
+      attempt.outcome === 'delivered' &&
+      observation.kind === 'known-valid' &&
+      !storedDeliveredResultMatchesObservation({
+        storedResult: attempt.result,
+        observation,
+        phase: attempt.phase,
+      })
+    ) {
+      return refused('conflict');
+    }
+    if (
+      settledReplayReturnsStoredFailure({
+        storedOutcome: attempt.outcome as 'delivered' | 'failed-known-usage',
+        observationKind: observation.kind,
+        identityMatches: true,
+      })
+    ) {
+      return terminalOutcomeFromSettledAttempt(attempt);
+    }
+    if (
+      attempt.outcome === 'delivered' &&
+      observation.kind !== 'known-valid'
+    ) {
+      return refused('invalid-receipt');
     }
     return terminalOutcomeFromSettledAttempt(attempt);
   }
 
-  if (attempt.state !== 'dispatched' && attempt.state !== 'uncertain') {
+  if (attempt.state === 'uncertain') {
+    return refused('unresolved-liability');
+  }
+
+  if (attempt.state !== 'dispatched') {
     return refused('invalid-state');
+  }
+
+  if (operation.state === 'closed') {
+    return refused('already-closed');
   }
 
   const storedPlan = loadVerifiedPlan(operation);
@@ -643,6 +765,8 @@ async function finishAttemptLocked(
     operationId: operation.id,
     attemptId: attempt.id,
     attemptDispatchAt: attempt.dispatchAt,
+    attemptReservation: correspondenceAttemptReservation(attempt),
+    operationPending: correspondenceOperationPending(operation),
     windows: settlementWindows as CorrespondenceWindowRow[],
     allocations: settlementAllocations as CorrespondenceAllocationRow[],
   });
@@ -654,18 +778,42 @@ async function finishAttemptLocked(
   const nextOpRevision = operation.revision + 1;
   const nextAttemptRevision = attempt.revision + 1;
 
-  const claimPair = claimIssuerAndId(observation);
-  if (claimPair !== null) {
+  const detached = validateAndDetachObservationForSettlement(
+    observation,
+    authority,
+  );
+  if (detached.kind === 'refused') {
+    return detached;
+  }
+  observation = detached.observation;
+
+  let freshCharge: FreshChargePrecompute | null = null;
+  if (detached.chargeable) {
+    const precomputed = precomputeFreshCharge(
+      operation,
+      observation,
+      authority,
+      attempt.phase,
+    );
+    if (precomputed.kind !== 'ok') {
+      return precomputed;
+    }
+    freshCharge = precomputed.value;
+  }
+
+  const attemptMutation: ClaimAttemptMutation = {
+    attemptId: attempt.id,
+    expectedRevision: attempt.revision,
+  };
+
+  if (detached.claim !== null) {
     const owner: ClaimOwner = { axis: 'attempt', attemptId: attempt.id };
     const claimInput: ClaimObservationInput = {
-      issuer: claimPair.issuer,
-      externalGenerationId: claimPair.externalGenerationId,
-      partial: partialFromObservation(observation),
+      issuer: detached.claim.issuer,
+      externalGenerationId: detached.claim.externalGenerationId,
+      partial: detached.partial,
       observation: evidence,
-      attemptMutation: {
-        attemptId: attempt.id,
-        expectedRevision: attempt.revision,
-      },
+      attemptMutation,
     };
     const claim = await establishGenerationClaimInTransaction(
       tx,
@@ -676,14 +824,7 @@ async function finishAttemptLocked(
       return claim;
     }
     if (claim.value.kind === 'conflict') {
-      await tx
-        .update(storytellerFunding)
-        .set({ stopped: true })
-        .where(eq(storytellerFunding.id, account.id));
-      await tx
-        .update(inferencePaidLane)
-        .set({ stopped: true, updatedAt: sql`clock_timestamp()` })
-        .where(eq(inferencePaidLane.id, 'primary'));
+      await stopFundingAndLaneWithCas(tx, account.id);
       await markUncertain(
         tx,
         operation,
@@ -697,17 +838,24 @@ async function finishAttemptLocked(
         code: claim.value.code,
       });
     }
+  } else {
+    const hasPartialEvidence = Object.values(detached.partial).some(
+      (value) => value !== null,
+    );
+    if (hasPartialEvidence) {
+      const merged = await mergeAndPersistAttemptPartialInTransaction(
+        tx,
+        attemptMutation,
+        detached.partial,
+      );
+      if (merged.kind !== 'ok') {
+        throw new Error('partial_merge_failed');
+      }
+    }
   }
 
-  if (observation.kind === 'unknown') {
-    await tx
-      .update(storytellerFunding)
-      .set({ stopped: true })
-      .where(eq(storytellerFunding.id, account.id));
-    await tx
-      .update(inferencePaidLane)
-      .set({ stopped: true, updatedAt: sql`clock_timestamp()` })
-      .where(eq(inferencePaidLane.id, 'primary'));
+  if (observation.kind === 'unknown' || !detached.chargeable) {
+    await stopFundingAndLaneWithCas(tx, account.id);
     await markUncertain(
       tx,
       operation,
@@ -716,34 +864,35 @@ async function finishAttemptLocked(
       nextAttemptRevision,
       settledAt,
     );
-    const code = boundedFailureCode(observation.code) ?? 'invalid-receipt';
+    const code =
+      observation.kind === 'unknown'
+        ? (boundedFailureCode(observation.code) ?? 'invalid-receipt')
+        : 'invalid-receipt';
     return ok({ outcome: 'uncertain', code });
   }
 
-  const facts = observation.facts;
-  if (!validateKnownUsage(facts)) {
-    await stopLaneAndAccount(tx, operation.accountId, operation);
-    await markUncertain(tx, operation, attempt, nextOpRevision, nextAttemptRevision, settledAt);
+  if (freshCharge === null) {
+    return refused('invalid-state');
+  }
+
+  if (freshCharge.settlement.kind === 'cumulative-overflow') {
+    await stopFundingAndLaneWithCas(tx, account.id);
+    await markUncertain(
+      tx,
+      operation,
+      attempt,
+      nextOpRevision,
+      nextAttemptRevision,
+      settledAt,
+    );
     return ok({ outcome: 'uncertain', code: 'invalid-receipt' });
   }
 
-  const consumption = consumptionFromKnownUsage(facts);
-  let accounting: OperationAccountingState;
-  try {
-    accounting = accountingFromOperation(operation);
-  } catch {
-    return refused('invalid-state');
-  }
-
-  let settlement;
-  try {
-    settlement = settleKnownConsumption(accounting, consumption);
-  } catch {
-    return refused('invalid-state');
-  }
-
-  const overrun = hasAccountingOverrun(settlement.overrun);
-  const anomaly = routeAnomaly(facts, authority);
+  const facts = freshCharge.facts;
+  const consumption = freshCharge.consumption;
+  const settlement = freshCharge.settlement.value;
+  const overrun = freshCharge.overrun;
+  const anomaly = freshCharge.anomaly;
 
   if (observation.kind === 'known-invalid' || anomaly) {
     const code =
@@ -770,26 +919,6 @@ async function finishAttemptLocked(
   }
 
   if (observation.kind === 'known-valid') {
-    if (evidence.transport === 'lookup') {
-      const code = boundedFailureCode('invalid-receipt') ?? 'invalid-receipt';
-      return await applyKnownChargeFailure(tx, {
-        operation,
-        attempt,
-        account,
-        run,
-        authority,
-        consumption,
-        settlement,
-        settledAt,
-        nextOpRevision,
-        nextAttemptRevision,
-        observation,
-        evidence,
-        failureCode: code,
-        holdOperation: true,
-        stopAfter: overrun,
-      });
-    }
     if (overrun) {
       return await applyKnownChargeFailure(tx, {
         operation,
@@ -809,7 +938,7 @@ async function finishAttemptLocked(
         stopAfter: true,
       });
     }
-    if (!validateDeliveredResult(observation.result, attempt.phase, facts)) {
+    if (!freshCharge.deliveryValid) {
       return await applyKnownChargeFailure(tx, {
         operation,
         attempt,
@@ -881,10 +1010,10 @@ async function applyKnownChargeFailure(
     assertJsonEncodable(receipt);
     const receiptBytes = canonicalJsonUtf8(receipt);
     if (receiptBytes.length === 0 || receiptBytes.length > MAX_STATIC_CODE_BYTES * 2) {
-      return refused('invalid-receipt');
+      throw new Error('invalid_receipt_bounds');
     }
   } catch {
-    return refused('invalid-receipt');
+    throw new Error('invalid_receipt_encode');
   }
   const receiptHash = sha256CanonicalJson(receipt);
 
@@ -1017,6 +1146,8 @@ async function applyFinancialUpdates(
     operationId: input.operation.id,
     attemptId: input.attempt.id,
     attemptDispatchAt: input.attempt.dispatchAt,
+    attemptReservation: correspondenceAttemptReservation(input.attempt),
+    operationPending: correspondenceOperationPending(input.operation),
     windows: windows as CorrespondenceWindowRow[],
     allocations: allocations as CorrespondenceAllocationRow[],
   });
@@ -1190,6 +1321,179 @@ async function applyFinancialUpdates(
     )
     .returning({ id: inferenceAttempt.id });
   expectOneAffected(updatedAttempt.length);
+}
+
+export async function finishClaimedAttemptLocked(
+  tx: Transaction,
+  permitReceipt: DispatchReceipt,
+  observation: ProviderObservation,
+  evidence: ObservationEvidence,
+  authority: TrustedAuthority,
+  dbNowMs: number,
+): Promise<Result<FinishAttemptOutcome>> {
+  void dbNowMs;
+  if (authority.role !== 'operator') {
+    return refused('not-authorized');
+  }
+  if (evidence.transport !== 'lookup') {
+    return refused('unresolved-liability');
+  }
+  if (evidence.attemptId !== permitReceipt.attemptId) {
+    return refused('invalid-binding');
+  }
+  if (evidence.wireHash !== permitReceipt.wire.wireHash) {
+    return refused('receipt-conflict');
+  }
+  const expectedDigest = computeObservationDigest(observation, {
+    attemptId: evidence.attemptId,
+    wireHash: evidence.wireHash,
+    transport: evidence.transport,
+  });
+  if (expectedDigest !== evidence.observationDigest) {
+    return refused('invalid-receipt');
+  }
+
+  const [operation] = await tx
+    .select()
+    .from(inferenceOperation)
+    .where(eq(inferenceOperation.id, permitReceipt.operationId))
+    .for('update')
+    .limit(1);
+  if (!operation) {
+    return refused('invalid-binding');
+  }
+
+  const [attempt] = await tx
+    .select()
+    .from(inferenceAttempt)
+    .where(
+      and(
+        eq(inferenceAttempt.id, permitReceipt.attemptId),
+        eq(inferenceAttempt.operationId, operation.id),
+      ),
+    )
+    .for('update')
+    .limit(1);
+  if (!attempt) {
+    return refused('invalid-binding');
+  }
+  if (!dispatchPermitIdentityMatches(permitReceipt, attempt, operation)) {
+    return refused('receipt-conflict');
+  }
+
+  const [existingClaim] = await tx
+    .select()
+    .from(inferenceGenerationClaim)
+    .where(eq(inferenceGenerationClaim.attemptId, attempt.id))
+    .limit(1);
+  if (!existingClaim) {
+    return refused('unresolved-liability');
+  }
+
+  const [account] = await tx
+    .select()
+    .from(storytellerFunding)
+    .where(eq(storytellerFunding.id, operation.accountId))
+    .for('update')
+    .limit(1);
+  if (!account) {
+    return refused('invalid-state');
+  }
+
+  const [run] = await tx
+    .select()
+    .from(storytellerRun)
+    .where(
+      and(
+        eq(storytellerRun.id, operation.runId),
+        eq(storytellerRun.accountId, operation.accountId),
+      ),
+    )
+    .for('update')
+    .limit(1);
+  if (!run) {
+    return refused('invalid-state');
+  }
+
+  const detached = validateAndDetachObservationForSettlement(
+    observation,
+    authority,
+  );
+  if (detached.kind === 'refused') {
+    return detached;
+  }
+  if (detached.observation.kind !== 'known-invalid' || !detached.chargeable) {
+    return refused('unresolved-liability');
+  }
+
+  const storedPlan = loadVerifiedPlan(operation);
+  if (storedPlan.kind !== 'ok') {
+    return storedPlan;
+  }
+  const settlementWindows = await tx
+    .select()
+    .from(inferenceOperationWindow)
+    .where(eq(inferenceOperationWindow.operationId, operation.id));
+  const settlementAllocations = await tx
+    .select()
+    .from(inferenceUsageAllocation)
+    .where(eq(inferenceUsageAllocation.attemptId, attempt.id))
+    .orderBy(asc(inferenceUsageAllocation.scope));
+  const settlementCorrespondence = validateAllocationCorrespondence({
+    mode: 'settlement',
+    plan: storedPlan.value,
+    operationId: operation.id,
+    attemptId: attempt.id,
+    attemptDispatchAt: attempt.dispatchAt,
+    attemptReservation: correspondenceAttemptReservation(attempt),
+    operationPending: correspondenceOperationPending(operation),
+    windows: settlementWindows as CorrespondenceWindowRow[],
+    allocations: settlementAllocations as CorrespondenceAllocationRow[],
+  });
+  if (settlementCorrespondence.kind !== 'ok') {
+    return settlementCorrespondence;
+  }
+
+  const precomputed = precomputeFreshCharge(
+    operation,
+    detached.observation,
+    authority,
+    attempt.phase,
+  );
+  if (precomputed.kind !== 'ok') {
+    return refused('unresolved-liability');
+  }
+  if (precomputed.value.settlement.kind === 'cumulative-overflow') {
+    return refused('unresolved-liability');
+  }
+
+  const settledAt = new Date(dbNowMs);
+  const nextOpRevision = operation.revision + 1;
+  const nextAttemptRevision = attempt.revision + 1;
+  const failureCode =
+    boundedFailureCode(
+      detached.observation.kind === 'known-invalid'
+        ? detached.observation.code
+        : 'invalid-receipt',
+    ) ?? 'invalid-receipt';
+
+  return await applyKnownChargeFailure(tx, {
+    operation,
+    attempt,
+    account,
+    run,
+    authority,
+    consumption: precomputed.value.consumption,
+    settlement: precomputed.value.settlement.value,
+    settledAt,
+    nextOpRevision,
+    nextAttemptRevision,
+    observation: detached.observation,
+    evidence,
+    failureCode,
+    holdOperation: true,
+    stopAfter: false,
+  });
 }
 
 export function createSettlementPort(store: CustodyStore): SettlementPort {

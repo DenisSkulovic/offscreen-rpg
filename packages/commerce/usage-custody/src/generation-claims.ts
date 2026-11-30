@@ -113,6 +113,15 @@ function ok<T>(value: T): Result<T> {
   return { kind: 'ok', value };
 }
 
+export function validateOpaqueGenerationId(value: string): boolean {
+  try {
+    encodeOpaqueUtf8(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function encodeOpaqueUtf8(value: string): Buffer {
   const buffer = Buffer.from(value, 'utf8');
   if (buffer.length === 0 || buffer.length > 256) {
@@ -199,12 +208,20 @@ export function parseStoredPartialFacts(value: unknown): PartialFacts | null {
     return null;
   }
   const object = value as Record<string, unknown>;
+  const ownKeys = Object.keys(object);
+  if (ownKeys.length !== PARTIAL_FIELD_KEYS.length) {
+    return null;
+  }
+  for (const key of ownKeys) {
+    if (!(PARTIAL_FIELD_KEYS as readonly string[]).includes(key)) {
+      return null;
+    }
+  }
   const output: MutablePartialFacts = { ...emptyPartialFacts() };
   for (const key of PARTIAL_FIELD_KEYS) {
     const field = object[key];
     if (field === undefined) {
-      output[key] = null;
-      continue;
+      return null;
     }
     if (
       key === 'issuer' ||
@@ -352,6 +369,24 @@ function existingOwnerFromRow(
     return { axis: 'legacy', legacyAttemptId: row.legacyAttemptId };
   }
   throw new Error('claim_owner_xor');
+}
+
+export async function mergeAndPersistAttemptPartialInTransaction(
+  tx: Transaction,
+  mutation: ClaimAttemptMutation,
+  incoming: PartialFacts,
+): Promise<Result<PartialFacts>> {
+  const stored = await readAttemptPartial(tx, mutation.attemptId);
+  const merged = mergeCompatiblePartialFacts(stored, incoming);
+  if (merged.kind === 'conflict') {
+    return refused('receipt-conflict');
+  }
+  try {
+    await persistAttemptPartial(tx, mutation, merged.merged);
+  } catch {
+    return refused('invalid-receipt');
+  }
+  return ok(merged.merged);
 }
 
 async function persistAttemptPartial(

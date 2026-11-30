@@ -43,6 +43,8 @@ import type {
   WireBinding,
 } from './contracts.js';
 import {
+  correspondenceAttemptReservation,
+  correspondenceOperationPending,
   validateAllocationCorrespondence,
   type CorrespondenceAllocationRow,
   type CorrespondenceWindowRow,
@@ -981,6 +983,8 @@ async function authorizeDispatchLocked(
     operationId: operation.id,
     attemptId: attempt.id,
     attemptDispatchAt: null,
+    attemptReservation: correspondenceAttemptReservation(attempt),
+    operationPending: correspondenceOperationPending(operation),
     windows: windows as CorrespondenceWindowRow[],
     allocations: allocationRows as CorrespondenceAllocationRow[],
   });

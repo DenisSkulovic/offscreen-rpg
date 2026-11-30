@@ -5,9 +5,12 @@ import type {
   UsageAllocationPlanEntryV1,
   UsageAllocationPlanV1,
 } from '@offscreen/usage-policy/budget-policy';
+import { parseCanonicalUnsignedDecimal } from '../src/encoding.js';
 import {
   validateAllocationCorrespondence,
   type CorrespondenceAllocationRow,
+  type CorrespondenceAttemptReservation,
+  type CorrespondenceOperationPending,
   type CorrespondenceWindowRow,
 } from '../src/allocation-correspondence.js';
 
@@ -30,6 +33,26 @@ const planEntry: UsageAllocationPlanEntryV1 = {
   sources: ['primary'],
 };
 
+const ATTEMPT_RESERVATION: CorrespondenceAttemptReservation = {
+  requests: 1n,
+  input_tokens: 0n,
+  generated_tokens: 0n,
+  background_jobs: 0n,
+  microusd: 0n,
+};
+
+const DISPATCH_OPERATION_PENDING: CorrespondenceOperationPending = {
+  ...ATTEMPT_RESERVATION,
+};
+
+const SETTLEMENT_OPERATION_PENDING: CorrespondenceOperationPending = {
+  requests: 0n,
+  input_tokens: 0n,
+  generated_tokens: 0n,
+  background_jobs: 0n,
+  microusd: 0n,
+};
+
 function planWith(entries: UsageAllocationPlanEntryV1[]): UsageAllocationPlanV1 {
   return { schemaVersion: 1, entries } as unknown as UsageAllocationPlanV1;
 }
@@ -46,6 +69,7 @@ function windowRow(
     metric: planEntry.metric,
     metricVersion: 1,
     unit: planEntry.unit,
+    envelopeQuantity: parseCanonicalUnsignedDecimal(planEntry.reservedQuantity),
     pendingQuantity: 1n,
     ...overrides,
   };
@@ -74,6 +98,10 @@ function allocationRow(
 function dispatchInput(
   windows: CorrespondenceWindowRow[],
   allocations: CorrespondenceAllocationRow[],
+  overrides: {
+    attemptReservation?: CorrespondenceAttemptReservation;
+    operationPending?: CorrespondenceOperationPending;
+  } = {},
 ) {
   return validateAllocationCorrespondence({
     mode: 'dispatch',
@@ -81,6 +109,8 @@ function dispatchInput(
     operationId: OPERATION_ID,
     attemptId: ATTEMPT_ID,
     attemptDispatchAt: null,
+    attemptReservation: overrides.attemptReservation ?? ATTEMPT_RESERVATION,
+    operationPending: overrides.operationPending ?? DISPATCH_OPERATION_PENDING,
     windows,
     allocations,
   });
@@ -89,6 +119,10 @@ function dispatchInput(
 function settlementInput(
   windows: CorrespondenceWindowRow[],
   allocations: CorrespondenceAllocationRow[],
+  overrides: {
+    attemptReservation?: CorrespondenceAttemptReservation;
+    operationPending?: CorrespondenceOperationPending;
+  } = {},
 ) {
   return validateAllocationCorrespondence({
     mode: 'settlement',
@@ -96,6 +130,8 @@ function settlementInput(
     operationId: OPERATION_ID,
     attemptId: ATTEMPT_ID,
     attemptDispatchAt: DISPATCH_AT,
+    attemptReservation: overrides.attemptReservation ?? ATTEMPT_RESERVATION,
+    operationPending: overrides.operationPending ?? SETTLEMENT_OPERATION_PENDING,
     windows,
     allocations,
   });
@@ -138,7 +174,7 @@ test('definitionRevision mismatch fails dispatch correspondence', () => {
   assert.equal(result.kind, 'refused');
 });
 
-test('attempt hold above plan entry reservedQuantity fails dispatch correspondence', () => {
+test('allocation below attempt reservation fails even when jointly equal to pending', () => {
   const largePlan = planWith([{ ...planEntry, reservedQuantity: '10' }]);
   const result = validateAllocationCorrespondence({
     mode: 'dispatch',
@@ -146,24 +182,36 @@ test('attempt hold above plan entry reservedQuantity fails dispatch corresponden
     operationId: OPERATION_ID,
     attemptId: ATTEMPT_ID,
     attemptDispatchAt: null,
-    windows: [windowRow({ pendingQuantity: 5n })],
-    allocations: [allocationRow({ reservedQuantity: 11n })],
+    attemptReservation: ATTEMPT_RESERVATION,
+    operationPending: DISPATCH_OPERATION_PENDING,
+    windows: [
+      windowRow({
+        envelopeQuantity: 10n,
+        pendingQuantity: 5n,
+      }),
+    ],
+    allocations: [allocationRow({ reservedQuantity: 5n })],
   });
   assert.equal(result.kind, 'refused');
 });
 
-test('attempt hold within plan entry reservedQuantity passes dispatch correspondence', () => {
-  const largePlan = planWith([{ ...planEntry, reservedQuantity: '10' }]);
-  const result = validateAllocationCorrespondence({
-    mode: 'dispatch',
-    plan: largePlan,
-    operationId: OPERATION_ID,
-    attemptId: ATTEMPT_ID,
-    attemptDispatchAt: null,
-    windows: [windowRow({ pendingQuantity: 5n })],
-    allocations: [allocationRow({ reservedQuantity: 5n })],
-  });
-  assert.equal(result.kind, 'ok');
+test('corrupted window envelope fails dispatch correspondence', () => {
+  const result = dispatchInput(
+    [windowRow({ envelopeQuantity: 999n })],
+    [allocationRow()],
+  );
+  assert.equal(result.kind, 'refused');
+});
+
+test('corrupted operation pending vector fails dispatch correspondence', () => {
+  const result = dispatchInput(
+    [windowRow()],
+    [allocationRow()],
+    {
+      operationPending: { ...DISPATCH_OPERATION_PENDING, microusd: 1n },
+    },
+  );
+  assert.equal(result.kind, 'refused');
 });
 
 test('non-reserved state fails dispatch correspondence', () => {
@@ -174,7 +222,7 @@ test('non-reserved state fails dispatch correspondence', () => {
   assert.equal(result.kind, 'refused');
 });
 
-test('pendingQuantity not equal to reservedQuantity fails settlement correspondence', () => {
+test('pendingQuantity not equal to attempt reservation fails settlement correspondence', () => {
   const result = settlementInput(
     [windowRow({ pendingQuantity: 0n })],
     [
@@ -198,6 +246,22 @@ test('coherent dispatched set with matching timestamps passes settlement corresp
     ],
   );
   assert.equal(result.kind, 'ok');
+});
+
+test('settlement requires operation pending requests at zero while window keeps request hold', () => {
+  const result = settlementInput(
+    [windowRow({ pendingQuantity: 1n })],
+    [
+      allocationRow({
+        state: 'dispatched',
+        dispatchAt: DISPATCH_AT,
+      }),
+    ],
+    {
+      operationPending: { ...SETTLEMENT_OPERATION_PENDING, requests: 1n },
+    },
+  );
+  assert.equal(result.kind, 'refused');
 });
 
 test('expectOneAffected throws AffectedRowConflictError when count is zero', () => {

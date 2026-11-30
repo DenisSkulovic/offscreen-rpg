@@ -40,6 +40,10 @@ import type {
   TrustedAuthority,
   WireBinding,
 } from './contracts.js';
+import {
+  isTerminalSettledAttempt,
+  validateStoredTerminalCommitment,
+} from './observation-validation.js';
 import { inferencePaidLane } from './schema/authority.js';
 import {
   inferenceOperationWindow,
@@ -546,6 +550,46 @@ async function resolveInvocationLocked(
     return operationResult;
   }
   const operation = operationResult.value;
+
+  const attempts = await loadAttemptsForOperation(tx, operation.id);
+  const activityId = encodeOpaqueUtf8(native.activityId);
+  const existing = attempts.find((attempt) =>
+    bufferEquals(attempt.activityId, activityId),
+  );
+
+  if (existing !== undefined && isTerminalSettledAttempt(existing)) {
+    const commitment = validateStoredTerminalCommitment(existing);
+    if (commitment.kind !== 'ok') {
+      return commitment;
+    }
+    const authorityVector = parseAuthorityVector(operation.authorityVector);
+    if (authorityVector.kind !== 'ok') {
+      return authorityVector;
+    }
+    return ok({
+      operationId: operation.id,
+      revision: operation.revision,
+      recipeId: operation.recipeId,
+      sourceDigest: authorityVector.value.sourceDigest,
+      phase: existing.phase,
+      byteLimit: authority.route.maxWireBytes,
+      deadlineMs: operation.deadline.getTime(),
+      dbNowMs,
+      priorToolCall: priorToolForInvocation(
+        operation.recipeId,
+        existing.phase,
+        attempts,
+      ),
+      existingAttempt: {
+        id: existing.id,
+        state: existing.state,
+        wire: wireFromAttempt(existing),
+        ordinal: existing.ordinal,
+        phase: existing.phase,
+      },
+    });
+  }
+
   if (operation.state !== 'open' && operation.state !== 'held') {
     return refused('invalid-state');
   }
@@ -557,12 +601,6 @@ async function resolveInvocationLocked(
   if (authorityVector.kind !== 'ok') {
     return authorityVector;
   }
-
-  const attempts = await loadAttemptsForOperation(tx, operation.id);
-  const activityId = encodeOpaqueUtf8(native.activityId);
-  const existing = attempts.find((attempt) =>
-    bufferEquals(attempt.activityId, activityId),
-  );
 
   let ordinal: number;
   let phase: 'tool' | 'terminal';
@@ -626,6 +664,12 @@ function terminalOutcomeFromAttempt(
   ) {
     return refused('already-pending');
   }
+  if (isTerminalSettledAttempt(row)) {
+    const commitment = validateStoredTerminalCommitment(row);
+    if (commitment.kind !== 'ok') {
+      return commitment;
+    }
+  }
   if (row.state === 'settled' && row.outcome === 'delivered') {
     const parsed = parseStoredResult(row.result);
     if (parsed.kind !== 'ok') {
@@ -637,13 +681,17 @@ function terminalOutcomeFromAttempt(
       result: parsed.value,
     });
   }
-  if (
-    row.state === 'settled' &&
-    (row.outcome === 'failed-known-usage' || row.outcome === 'refused-unsent')
-  ) {
+  if (row.state === 'settled' && row.outcome === 'failed-known-usage') {
     return ok({
       kind: 'terminal',
-      outcome: row.outcome,
+      outcome: 'failed-known-usage',
+      code: row.failureCode ?? 'invalid-state',
+    });
+  }
+  if (row.state === 'settled' && row.outcome === 'refused-unsent') {
+    return ok({
+      kind: 'terminal',
+      outcome: 'refused-unsent',
       code: row.failureCode ?? 'invalid-state',
     });
   }
@@ -700,16 +748,27 @@ async function reserveAttemptLocked(
     return refused('invalid-binding');
   }
 
-  const lane = await verifyLaneForEffect(tx, authority);
-  if (lane.kind !== 'ok') {
-    return lane;
-  }
-
   const operationResult = await loadOpenOperationForNative(tx, native);
   if (operationResult.kind !== 'ok') {
     return operationResult;
   }
   const operation = operationResult.value;
+
+  const attempts = await loadAttemptsForOperation(tx, operation.id);
+  const activityId = encodeOpaqueUtf8(native.activityId);
+  const existing = attempts.find((attempt) =>
+    bufferEquals(attempt.activityId, activityId),
+  );
+
+  if (existing !== undefined) {
+    return terminalOutcomeFromAttempt(existing, wire);
+  }
+
+  const lane = await verifyLaneForEffect(tx, authority);
+  if (lane.kind !== 'ok') {
+    return lane;
+  }
+
   if (operation.revision !== expectedOpRevision) {
     return refused('conflict');
   }
@@ -723,16 +782,6 @@ async function reserveAttemptLocked(
   const authorityVector = parseAuthorityVector(operation.authorityVector);
   if (authorityVector.kind !== 'ok') {
     return authorityVector;
-  }
-
-  const attempts = await loadAttemptsForOperation(tx, operation.id);
-  const activityId = encodeOpaqueUtf8(native.activityId);
-  const existing = attempts.find((attempt) =>
-    bufferEquals(attempt.activityId, activityId),
-  );
-
-  if (existing !== undefined) {
-    return terminalOutcomeFromAttempt(existing, wire);
   }
 
   if (native.nativeAttempt !== 1) {

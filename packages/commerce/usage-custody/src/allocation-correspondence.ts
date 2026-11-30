@@ -1,6 +1,7 @@
 import type {
   UsageAllocationPlanEntryV1,
   UsageAllocationPlanV1,
+  UsageMetricNameV1,
 } from '@offscreen/usage-policy/budget-policy';
 import type { CustodyCode, Result } from './contracts.js';
 import { parseCanonicalUnsignedDecimal } from './encoding.js';
@@ -29,10 +30,27 @@ export type CorrespondenceWindowRow = Readonly<{
   metric: UsageAllocationPlanEntryV1['metric'];
   metricVersion: number;
   unit: UsageAllocationPlanEntryV1['unit'];
+  envelopeQuantity: bigint;
   pendingQuantity: bigint;
 }>;
 
 export type CorrespondenceMode = 'dispatch' | 'settlement';
+
+export type CorrespondenceAttemptReservation = Readonly<{
+  requests: bigint;
+  input_tokens: bigint;
+  generated_tokens: bigint;
+  background_jobs: bigint;
+  microusd: bigint;
+}>;
+
+export type CorrespondenceOperationPending = Readonly<{
+  requests: bigint;
+  input_tokens: bigint;
+  generated_tokens: bigint;
+  background_jobs: bigint;
+  microusd: bigint;
+}>;
 
 export function allocationPlanKey(
   scope: string,
@@ -40,6 +58,42 @@ export function allocationPlanKey(
   budgetId: string,
 ): string {
   return `${scope}\u0000${scopeKey}\u0000${budgetId}`;
+}
+
+export function correspondenceAttemptReservation(
+  attempt: Readonly<{
+    reservationRequests: bigint;
+    reservationInputTokens: bigint;
+    reservationGeneratedTokens: bigint;
+    reservationBackgroundJobs: bigint;
+    reservationMicrousd: bigint;
+  }>,
+): CorrespondenceAttemptReservation {
+  return {
+    requests: attempt.reservationRequests,
+    input_tokens: attempt.reservationInputTokens,
+    generated_tokens: attempt.reservationGeneratedTokens,
+    background_jobs: attempt.reservationBackgroundJobs,
+    microusd: attempt.reservationMicrousd,
+  };
+}
+
+export function correspondenceOperationPending(
+  operation: Readonly<{
+    pendingRequests: bigint;
+    pendingInputTokens: bigint;
+    pendingGeneratedTokens: bigint;
+    pendingBackgroundJobs: bigint;
+    pendingMicrousd: bigint;
+  }>,
+): CorrespondenceOperationPending {
+  return {
+    requests: operation.pendingRequests,
+    input_tokens: operation.pendingInputTokens,
+    generated_tokens: operation.pendingGeneratedTokens,
+    background_jobs: operation.pendingBackgroundJobs,
+    microusd: operation.pendingMicrousd,
+  };
 }
 
 function refused(): Result<void> {
@@ -69,17 +123,75 @@ function matchesPlanEntry(
   );
 }
 
+function attemptHoldForMetric(
+  reservation: CorrespondenceAttemptReservation,
+  metric: UsageMetricNameV1,
+): bigint {
+  switch (metric) {
+    case 'requests':
+      return reservation.requests;
+    case 'input_tokens':
+      return reservation.input_tokens;
+    case 'generated_tokens':
+      return reservation.generated_tokens;
+    case 'microusd':
+      return reservation.microusd;
+    case 'background_jobs':
+      return reservation.background_jobs;
+    default:
+      throw new Error('metric_bounds');
+  }
+}
+
+function operationPendingMatches(
+  mode: CorrespondenceMode,
+  reservation: CorrespondenceAttemptReservation,
+  pending: CorrespondenceOperationPending,
+): boolean {
+  if (mode === 'dispatch') {
+    return (
+      pending.requests === reservation.requests &&
+      pending.input_tokens === reservation.input_tokens &&
+      pending.generated_tokens === reservation.generated_tokens &&
+      pending.background_jobs === reservation.background_jobs &&
+      pending.microusd === reservation.microusd
+    );
+  }
+  return (
+    pending.requests === 0n &&
+    pending.input_tokens === reservation.input_tokens &&
+    pending.generated_tokens === reservation.generated_tokens &&
+    pending.background_jobs === reservation.background_jobs &&
+    pending.microusd === reservation.microusd
+  );
+}
+
 export function validateAllocationCorrespondence(input: {
   mode: CorrespondenceMode;
   plan: UsageAllocationPlanV1;
   operationId: string;
   attemptId: string;
   attemptDispatchAt: Date | null;
+  attemptReservation: CorrespondenceAttemptReservation;
+  operationPending: CorrespondenceOperationPending;
   windows: readonly CorrespondenceWindowRow[];
   allocations: readonly CorrespondenceAllocationRow[];
 }): Result<void> {
-  const { plan, operationId, attemptId, attemptDispatchAt, windows, allocations } =
-    input;
+  const {
+    plan,
+    operationId,
+    attemptId,
+    attemptDispatchAt,
+    attemptReservation,
+    operationPending,
+    windows,
+    allocations,
+  } = input;
+
+  if (!operationPendingMatches(input.mode, attemptReservation, operationPending)) {
+    return refused();
+  }
+
   const entryByKey = new Map<string, UsageAllocationPlanEntryV1>();
   for (const entry of plan.entries) {
     const key = allocationPlanKey(entry.scope, entry.scopeKey, entry.budgetId);
@@ -148,16 +260,21 @@ export function validateAllocationCorrespondence(input: {
       return refused();
     }
 
-    let expectedReserved: bigint;
+    let expectedEnvelope: bigint;
     try {
-      expectedReserved = parseCanonicalUnsignedDecimal(entry.reservedQuantity);
+      expectedEnvelope = parseCanonicalUnsignedDecimal(entry.reservedQuantity);
     } catch {
       return refused();
     }
-    if (
-      allocation.reservedQuantity < 0n ||
-      allocation.reservedQuantity > expectedReserved
-    ) {
+    if (window.envelopeQuantity !== expectedEnvelope) {
+      return refused();
+    }
+
+    const expectedHold = attemptHoldForMetric(attemptReservation, entry.metric);
+    if (allocation.reservedQuantity !== expectedHold) {
+      return refused();
+    }
+    if (window.pendingQuantity !== expectedHold) {
       return refused();
     }
 
@@ -176,9 +293,6 @@ export function validateAllocationCorrespondence(input: {
     }
     const allocMs = allocation.dispatchAt.getTime();
     if (!Number.isSafeInteger(allocMs) || allocMs !== attemptDispatchMs) {
-      return refused();
-    }
-    if (window.pendingQuantity !== allocation.reservedQuantity) {
       return refused();
     }
   }
