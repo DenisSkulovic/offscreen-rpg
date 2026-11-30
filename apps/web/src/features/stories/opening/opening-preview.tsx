@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { Draft } from '@offscreen/story-interface/drafts';
 import type { OpeningPreview } from '@offscreen/story-interface/openings';
@@ -28,10 +28,7 @@ export function OpeningPreviewPanel({
   mechanicalContent: MechanicalContentSummary[];
 }) {
   const owner = useWebOwner();
-  const capture = useMemo(
-    () => owner.fence.capture(),
-    [owner.fence, owner.activation],
-  );
+  const capture = owner.renderCapture;
   const openingQuery = useQuery({
     ...openingQueryOptions(capture, viewerId, draft.id),
     initialData: initial,

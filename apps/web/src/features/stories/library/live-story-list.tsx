@@ -1,6 +1,5 @@
 'use client';
 
-import { useMemo } from 'react';
 import Link from 'next/link';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { flattenUniqueById } from '@/src/shared/api/list-page';
@@ -18,10 +17,7 @@ function featuredKicker(total: number): string {
 
 export function LiveStoryList({ viewerId }: { viewerId: string }) {
   const owner = useWebOwner();
-  const capture = useMemo(
-    () => owner.fence.capture(),
-    [owner.fence, owner.activation],
-  );
+  const capture = owner.renderCapture;
   const {
     data,
     error,

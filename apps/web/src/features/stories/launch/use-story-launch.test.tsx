@@ -126,7 +126,9 @@ describe('useStoryLaunch', () => {
     expect(puts).toHaveLength(1);
     const gets = calls.filter((c) => c.method === 'GET');
     expect(gets.length).toBeGreaterThan(0);
-    expect(new Set(gets.map(opId))).toEqual(new Set([opId(puts[0])]));
+    const [put] = puts;
+    if (!put) throw new Error('expected one PUT');
+    expect(new Set(gets.map(opId))).toEqual(new Set([opId(put)]));
     expect(calls.every((c) => c.ownerHeader === owner.capture.ref.tag)).toBe(true);
   });
 
@@ -316,7 +318,9 @@ describe('useStoryLaunch', () => {
       pending = result.current.beginLaunch({ prompt: 'Old owner launch.' });
     });
     await waitFor(() => expect(calls).toHaveLength(1));
-    const oldOp = opId(calls[0]);
+    const [firstCall] = calls;
+    if (!firstCall) throw new Error('expected one call');
+    const oldOp = opId(firstCall);
 
     // Account switch: old fence ends; a replacement owner stores its own pointer.
     owner.fence.retire();

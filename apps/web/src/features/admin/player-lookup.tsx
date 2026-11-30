@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AdminSelfV1 } from '@offscreen/admin-interface/admin';
 import {
@@ -22,10 +22,7 @@ export function AdminPlayerLookup({
 }) {
   const queryClient = useQueryClient();
   const owner = useWebOwner();
-  const capture = useMemo(
-    () => owner.fence.capture(),
-    [owner.fence, owner.activation],
-  );
+  const capture = owner.renderCapture;
   const [refInput, setRefInput] = useState(initialRef);
   const [submittedRef, setSubmittedRef] = useState<string | null>(
     initialRef.length > 0 ? initialRef : null,

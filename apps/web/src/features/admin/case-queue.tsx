@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AdminSelfV1, CaseSummaryV1 } from '@offscreen/admin-interface/admin';
 import { createAdminCase, listAdminCases } from '@/src/lib/admin-transport';
@@ -47,10 +47,7 @@ export function AdminCaseQueue({ self }: { self: AdminSelfV1 }) {
   const canSupport = self.workspaceFamilies.includes('support');
   const queryClient = useQueryClient();
   const owner = useWebOwner();
-  const capture = useMemo(
-    () => owner.fence.capture(),
-    [owner.fence, owner.activation],
-  );
+  const capture = owner.renderCapture;
   const [title, setTitle] = useState('');
   const [playerRef, setPlayerRef] = useState('');
   const [selection, setSelection] = useState<Selection | null>(null);

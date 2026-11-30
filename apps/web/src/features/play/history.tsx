@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { flattenUniqueById } from '@/src/shared/api/list-page';
 import { useWebOwner } from '@/src/shared/api/web-owner';
@@ -37,10 +37,7 @@ export function StoryHistoryView({
 }) {
   const queryClient = useQueryClient();
   const owner = useWebOwner();
-  const capture = useMemo(
-    () => owner.fence.capture(),
-    [owner.fence, owner.activation],
-  );
+  const capture = owner.renderCapture;
   const [opened, setOpened] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [droppedSelection, setDroppedSelection] = useState(false);

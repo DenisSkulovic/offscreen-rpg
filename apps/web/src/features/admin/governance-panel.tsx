@@ -1,6 +1,5 @@
 'use client';
 
-import { useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AdminSelfV1 } from '@offscreen/admin-interface/admin';
 import {
@@ -14,10 +13,7 @@ export function AdminGovernancePanel({ self }: { self: AdminSelfV1 }) {
   const canAudit = self.workspaceFamilies.includes('audit');
   const queryClient = useQueryClient();
   const owner = useWebOwner();
-  const capture = useMemo(
-    () => owner.fence.capture(),
-    [owner.fence, owner.activation],
-  );
+  const capture = owner.renderCapture;
 
   const access = useQuery({
     queryKey: adminQueryKeys.staffAccess(

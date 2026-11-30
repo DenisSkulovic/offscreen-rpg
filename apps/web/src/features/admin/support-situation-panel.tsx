@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AdminSelfV1, SupportSituationV1 } from '@offscreen/admin-interface/admin';
 import { readAdminCaseSituation } from '@/src/lib/admin-transport';
@@ -57,10 +57,7 @@ export function SupportSituationPanel({
 }) {
   const queryClient = useQueryClient();
   const owner = useWebOwner();
-  const capture = useMemo(
-    () => owner.fence.capture(),
-    [owner.fence, owner.activation],
-  );
+  const capture = owner.renderCapture;
   const queryKey = adminQueryKeys.supportSituation(
     self.staffPrincipalId,
     self.accessEpoch,

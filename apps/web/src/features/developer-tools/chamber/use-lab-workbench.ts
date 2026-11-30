@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { queryKeys } from '@/src/shared/api/query-keys';
 import { useWebOwner, type OwnerCapture } from '@/src/shared/api/web-owner';
 import {
@@ -29,11 +29,7 @@ export function useLabWorkbench(viewerId: string) {
   const owner = useWebOwner();
   const { fence } = owner;
   // Render-time capture behind the keyed shell; renewed only on a new activation.
-  const queryCapture = useMemo(
-    () => fence.capture(),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fence, owner.activation],
-  );
+  const queryCapture = owner.renderCapture;
   /** Late completion of an earlier owner activation has no effect. */
   const isCurrent = (capture: OwnerCapture) => fence.isCurrent(capture);
   /** Event-time capture, before the mutation's first await; null when inactive. */

@@ -15,9 +15,18 @@ export type OwnerCapture = Readonly<{
   activation: number;
 }>;
 
+/**
+ * Immutable external-store snapshot. `renderCapture` is stable for one activation
+ * (created at the initial activation, replaced only by same-tag reactivation) and
+ * is safe for render-time query-option construction. After suspension/retirement
+ * it remains as an invalid historical value: dispatch and completion reject it.
+ * `activeCapture` is the same value while active and null otherwise.
+ */
 export type OwnerFenceSnapshot = Readonly<{
   state: OwnerFenceState;
   activation: number;
+  renderCapture: OwnerCapture;
+  activeCapture: OwnerCapture | null;
 }>;
 
 export class WebOwnerInactive extends Error {
@@ -33,16 +42,29 @@ export class OwnerFence {
   readonly ref: OwnerRef;
   private state: OwnerFenceState = 'active';
   private activationCounter = 1;
-  private snapshot: OwnerFenceSnapshot = Object.freeze({
-    state: 'active',
-    activation: 1,
-  });
+  private snapshot: OwnerFenceSnapshot;
+  private renderCapture: OwnerCapture;
   private readonly listeners = new Set<() => void>();
   private readonly suspendHooks = new Set<() => void>();
   private readonly cleanups = new Set<() => void>();
 
   constructor(ref: OwnerRef) {
     this.ref = Object.freeze({ purpose: ref.purpose, tag: ref.tag });
+    this.renderCapture = this.mintCapture();
+    this.snapshot = Object.freeze({
+      state: 'active',
+      activation: 1,
+      renderCapture: this.renderCapture,
+      activeCapture: this.renderCapture,
+    });
+  }
+
+  private mintCapture(): OwnerCapture {
+    return Object.freeze({
+      fence: this,
+      ref: this.ref,
+      activation: this.activationCounter,
+    });
   }
 
   getState(): OwnerFenceState {
@@ -66,11 +88,7 @@ export class OwnerFence {
   /** Capture the current activation. Throws when suspended or retired. */
   capture(): OwnerCapture {
     if (this.state !== 'active') throw new WebOwnerInactive();
-    return Object.freeze({
-      fence: this,
-      ref: this.ref,
-      activation: this.activationCounter,
-    });
+    return this.renderCapture;
   }
 
   /** Throws unless the capture is this fence's exact active activation. */
@@ -111,6 +129,7 @@ export class OwnerFence {
     if (this.state !== 'suspended' || tag !== this.ref.tag) return false;
     this.state = 'active';
     this.activationCounter += 1;
+    this.renderCapture = this.mintCapture();
     this.publish();
     return true;
   }
@@ -156,6 +175,8 @@ export class OwnerFence {
     this.snapshot = Object.freeze({
       state: this.state,
       activation: this.activationCounter,
+      renderCapture: this.renderCapture,
+      activeCapture: this.state === 'active' ? this.renderCapture : null,
     });
     for (const listener of [...this.listeners]) listener();
   }
@@ -235,6 +256,9 @@ export function useWebOwner(): {
   ref: OwnerRef;
   state: OwnerFenceState;
   activation: number;
+  /** Stable render-time capture; never allocate or assert against mutable fence state in render. */
+  renderCapture: OwnerCapture;
+  activeCapture: OwnerCapture | null;
 } {
   const fence = useWebOwnerFence();
   const snap = useSyncExternalStore(
@@ -242,5 +266,12 @@ export function useWebOwner(): {
     fence.getSnapshot,
     fence.getSnapshot,
   );
-  return { fence, ref: fence.ref, state: snap.state, activation: snap.activation };
+  return {
+    fence,
+    ref: fence.ref,
+    state: snap.state,
+    activation: snap.activation,
+    renderCapture: snap.renderCapture,
+    activeCapture: snap.activeCapture,
+  };
 }
