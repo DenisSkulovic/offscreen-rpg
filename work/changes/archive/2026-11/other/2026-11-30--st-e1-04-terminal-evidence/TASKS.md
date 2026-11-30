@@ -1,6 +1,6 @@
 # ST-E1-04 | task queue
 
-Base `d0e58167c0acb9873dafc3512ce0b358ee7e74e7`. READY (dependency-gated) per [independent readiness 02](../committee/readiness-02.md) at `5c8ff7ebd294d6894ddede4636bef8dda9bfc47a`; not commissioned; M01 reconciled; H01–H03 closed; no dispatch. Selected task: none. Serial T01 → T02 → T03. Predecessors: ST-E1-01, ST-E1-03. [Group](../README.md) · [Construction](../CONSTRUCTION.md) · [Proof](../PROOF.md). Shared worktree: parent serializes cards, no child Git writes or tests on other worktrees.
+Base `d0e58167c0acb9873dafc3512ce0b358ee7e74e7`. READY (dependency-gated) per [independent readiness 02](../../../../open/storyteller-mission/committee/readiness-02.md) at `5c8ff7ebd294d6894ddede4636bef8dda9bfc47a`; not commissioned; M01 reconciled; H01–H03 closed; no dispatch. Selected task: none. Serial T01 → T02 → T03. Predecessors: ST-E1-01, ST-E1-03. [Group](../../../../open/storyteller-mission/README.md) · [Construction](../../../../open/storyteller-mission/CONSTRUCTION.md) · [Proof](../../../../open/storyteller-mission/PROOF.md). Shared worktree: parent serializes cards, no child Git writes or tests on other worktrees.
 
 ## T01 | Validate exact delivery header and candidate shape | PLANNER-READY (not commissioned)
 
@@ -12,7 +12,7 @@ May write: `packages/storyteller/src/narrative-v1/terminal.ts`.
 
 Must not write: anything else, shared catalogs, other Changes, legacy source/tests, lockfile, app activation or runtime configuration.
 
-Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §§1.2.1–1.2.2 I1–I2,4 terminal paragraph; [packages/storyteller/NARRATIVE-MISSIONS.md](../../../../../packages/storyteller/NARRATIVE-MISSIONS.md) §5; `packages/storyteller/src/narrative-v1/contracts.ts`; `packages/storyteller/src/narrative-v1/capture.ts`.
+Read: [../CONSTRUCTION.md](../../../../open/storyteller-mission/CONSTRUCTION.md) §§1.2.1–1.2.2 I1–I2,4 terminal paragraph; [packages/storyteller/NARRATIVE-MISSIONS.md](../../../../../../packages/storyteller/NARRATIVE-MISSIONS.md) §5; `packages/storyteller/src/narrative-v1/contracts.ts`; `packages/storyteller/src/narrative-v1/capture.ts`.
 
 Algorithm: Implement BoundDelivery, validateDeliveryBinding and parseWriterCandidate signatures exactly §4. I1 safe commitment and shallow envelope/header-only binding (1 KiB scalar header each); completed requires candidate key, non-success forbids it and returns without deep reads. I2 snapshot only candidate and strict detached parse with exact duplicate/bound faults. Never deep-walk observation/candidate before binding.
 
@@ -34,7 +34,7 @@ May write: `packages/storyteller/src/narrative-v1/observations.ts`.
 
 Must not write: anything else, shared catalogs, other Changes, legacy source/tests, lockfile, app activation or runtime configuration.
 
-Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §§1.2.2 I3–I5,4 observations paragraph; `packages/storyteller/src/narrative-v1/projections.ts`; `packages/storyteller/src/narrative-v1/prepare.ts`; [packages/storyteller/NARRATIVE-V1.md](../../../../../packages/storyteller/NARRATIVE-V1.md) §4; `packages/storyteller/src/narrative-v1/terminal.ts`.
+Read: [../CONSTRUCTION.md](../../../../open/storyteller-mission/CONSTRUCTION.md) §§1.2.2 I3–I5,4 observations paragraph; `packages/storyteller/src/narrative-v1/projections.ts`; `packages/storyteller/src/narrative-v1/prepare.ts`; [packages/storyteller/NARRATIVE-V1.md](../../../../../../packages/storyteller/NARRATIVE-V1.md) §4; `packages/storyteller/src/narrative-v1/terminal.ts`.
 
 Algorithm: Implement bindObservations(context,bound,candidate) and resolveEvidence. Charge one raw 128 KiB observation budget incl. checked header; bind scope/view/grants/stageId, capture late rows, verify combined registry, map E before stage/alias capture. Then capture/parse stage and artifact aliases, measure full exact 64 KiB framing; return detached BoundObservations with ordered evidence. Never eager whole-observation safeParse. No live authority.
 
@@ -56,7 +56,7 @@ May write: `packages/storyteller/test/narrative-v1-terminal.test.ts`.
 
 Must not write: anything else, shared catalogs, other Changes, legacy source/tests, lockfile, app activation or runtime configuration.
 
-Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §§1.2.2 I1–I5,4; [../PROOF.md](../PROOF.md) §3 (04 T03), A5/A6/A8; `packages/storyteller/src/narrative-v1/terminal.ts`; `packages/storyteller/src/narrative-v1/observations.ts`; `packages/storyteller/test/narrative-v1-fixtures.ts`.
+Read: [../CONSTRUCTION.md](../../../../open/storyteller-mission/CONSTRUCTION.md) §§1.2.2 I1–I5,4; [../PROOF.md](../../../../open/storyteller-mission/PROOF.md) §3 (04 T03), A5/A6/A8; `packages/storyteller/src/narrative-v1/terminal.ts`; `packages/storyteller/src/narrative-v1/observations.ts`; `packages/storyteller/test/narrative-v1-fixtures.ts`.
 
 Algorithm: Retain all existing terminal/evidence cases, correct and crossed same-prep source mappings, non-success, registry/relation/range/alias/serialized bounds. Add mixed-invalid I1–I5 discriminators in group PROOF §3 (04 T03), exact fault and no deep access. Use actual internal phase functions with their exact typed outputs; public interpretation proof owned by 05 T03. No helper test as substitute for public route.
 
