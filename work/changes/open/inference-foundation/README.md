@@ -1,27 +1,27 @@
-# Inference Foundation E1 | construction planning checkpoint
+# Inference Foundation E1 | construction planning
 
-**Standing:** architecture ratified at `54718c9bf7fd12dec1b4ce768d927915d4f03d19`; planning in progress, no Change READY or commissioned. [Owner acceptance](../../../designs/open/inference-foundation/OWNER-ACCEPTANCE.md) · [canonical contract](../../../../docs/technical/platform/inference.md). Source baseline `f0f842241e1787b22faf89bf257f5e42325e9d83` (owner lean snapshot); remote compare to `0c11d82004f1a59d70ec698c934e86c49513ebda` shows no affected executable source changes; current relevant governing files checked. This is a proposed decomposition and source map, not an execution packet or new queue. Exact T-IDs, schema/ABI, caller fences, migration, fixture commands and readiness review still need completion.
+**Standing:** architecture ratified at `54718c9bf7fd12dec1b4ce768d927915d4f03d19`; planning in progress, no Change READY or commissioned. [Owner acceptance](../../../designs/open/inference-foundation/OWNER-ACCEPTANCE.md) · [canonical contract](../../../../docs/technical/platform/inference.md). Source baseline `f0f842241e1787b22faf89bf257f5e42325e9d83` (owner lean snapshot); remote compare to `0c11d82004f1a59d70ec698c934e86c49513ebda` shows no affected executable source changes; current relevant governing files checked. Current planning baseline `5d2e36946ad2e9237a445d86e64c5d41bd7d001c`. Six proposed Changes (18 bounded cards) are authored for independent review; other ten remain planning work, not selectable packets. See [financial construction planning](CUSTODY-PLANNING.md). No new queue. No implementation or readiness commission.
 
-## Construction graph (provisional IDs, not selectable assignments)
+## Construction graph (proposed packets and remaining planner work)
 
 | ID | Lasting source outcome | Predecessors / collision |
 | --- | --- | --- |
-| IF-E1-01 | Pure effective policy resolver extraction; legacy compatibility export | none; usage-policy manifest/lock |
-| IF-E1-02 | Typed metric/selector/scope-snapshot and allocation-plan contract | 01; pure package only |
-| IF-E1-03 | Node inference package, route/revision and reservation bounds | none; manifest/lock serialization |
-| IF-E1-04 | Exact SDK-call → frozen provider wire projection | 03 |
-| IF-E1-05 | Bounded transport, exact-decimal usage and content normalization | 03/04; no real HTTP |
-| IF-E1-06 | Usage-custody physical schema, registry and additive migration | 02; one migration/lockfile writer |
-| IF-E1-07 | Scope configuration, current authority and historical window projection | 02/06 |
-| IF-E1-08 | Atomic envelope open and child reservation | 06/07 |
-| IF-E1-09 | Exact dispatch CAS, phase and one-use permit | 08 |
-| IF-E1-10 | Exclusive generation claims and known/unknown settlement | 09; same financial lock |
-| IF-E1-11 | Explicit reconciliation and abandoned-envelope closure | 10 |
-| IF-E1-12 | Legacy paid entry and administrative writer fencing/cutover | 06/07/10; shared finance paths |
-| IF-E1-13 | Versioned Workflow-safe typed recipe and preserved MissionV1 | none; Core source, no Node imports |
-| IF-E1-14 | Guarded V4 composition with exact binding, deadlines and safe telemetry | 04/05/09/10/13; fixture only |
-| IF-E1-15 | Protected operator inspection/configuration/recovery composition | 07/11/12; no paid activation |
-| IF-E1-16 | Joined offline source qualification and maintained disposable SQL/native proof harnesses | 01–15; actual live proof separate |
+| [IF-E1-01](2026-11-30--if-e1-01-policy-extraction/CHANGE.md) (2 cards, Proposed) | Pure effective policy resolver extraction; legacy compatibility export | none; usage-policy manifest/lock |
+| [IF-E1-02](2026-11-30--if-e1-02-composite-policy/CHANGE.md) (3 cards, Proposed) | Typed metric/selector/scope-snapshot and allocation-plan contract | 01; pure package only |
+| [IF-E1-03](2026-11-30--if-e1-03-route-envelope/CHANGE.md) (3 cards, Proposed) | Node inference package, route/revision and reservation bounds | none; manifest/lock serialization |
+| [IF-E1-04](2026-11-30--if-e1-04-wire-projection/CHANGE.md) (3 cards, Proposed) | Exact SDK-call → frozen provider wire projection | 03 |
+| [IF-E1-05](2026-11-30--if-e1-05-provider-receipt/CHANGE.md) (4 cards, Proposed) | Bounded transport, exact-decimal usage and content normalization | 03/04; no real HTTP |
+| IF-E1-06 (planning incomplete) | Usage-custody physical schema, registry and additive migration | 02; one migration/lockfile writer |
+| IF-E1-07 (planning incomplete) | Scope configuration, current authority and historical window projection | 02/06 |
+| IF-E1-08 (planning incomplete) | Atomic envelope open and child reservation | 06/07 |
+| IF-E1-09 (planning incomplete) | Exact dispatch CAS, phase and one-use permit | 08 |
+| IF-E1-10 (planning incomplete) | Exclusive generation claims and known/unknown settlement | 09; same financial lock |
+| IF-E1-11 (planning incomplete) | Explicit reconciliation and abandoned-envelope closure | 10 |
+| IF-E1-12 (planning incomplete) | Legacy paid entry and administrative writer fencing/cutover | 06/07/10; shared finance paths |
+| [IF-E1-13](2026-11-30--if-e1-13-typed-core/CHANGE.md) (3 cards, Proposed) | Versioned Workflow-safe typed recipe and preserved MissionV1 | none; Core source, no Node imports |
+| IF-E1-14 (planning incomplete) | Guarded V4 composition with exact binding, deadlines and safe telemetry | 04/05/09/10/13; fixture only |
+| IF-E1-15 (planning incomplete) | Protected operator inspection/configuration/recovery composition | 07/11/12; no paid activation |
+| IF-E1-16 (planning incomplete) | Joined offline source qualification and maintained disposable SQL/native proof harnesses | 01–15; actual live proof separate |
 
 No task or Change count commitment: subdivide by actual source ownership and 5–10-minute active implementation slices without breaking atomic transactions. No construction before independently reviewed complete packets and explicit commission. Target `implementation/inference-foundation` from verified main containing accepted batch; each Change own worktree and serialized join. Group graph owns edges, not a second queue. Disjoint pure work can be planned independently. Shared manifest/lock and migration generation serialize. Native/funded qualification separately authorized; no legacy activation while generic exposure exists. Preserve exact original Worker/DER/API/Next acceptance; D06 owns funded profile/deployment/native product release. No fake source readiness due to future prerequisite.
 
@@ -48,4 +48,4 @@ No task or Change count commitment: subdivide by actual source ownership and 5�
 - Enumerate all affected legacy raw writers and protected readers/repair/credential paths, exact permission/fencing predicates, actual DBF roles, migration and rollback. Inspect actual current parallel source before shared-path tasks; branch compare confirms API touches Worker profile/admission/build/client/test files and lockfile, DER touches Worker native qualification tests, Next lockfile. Whole-wiki E5 also touches package documentation. This is a collision and source-drift constraint, not a reason to block all independent planning.
 - Assign focused provider-free tests and actual compiled package commands, SQL migration/races in disposable target, native fake transport exact identity/replay/settlement-before-output and preserved original Worker history, bounded protected operator recovery and paid preflight. No native fixture or paid qualification claimed run. [Reviewed proof ladder](https://github.com/DenisSkulovic/offscreen-rpg/blob/54718c9bf7fd12dec1b4ce768d927915d4f03d19/work/designs/open/inference-foundation/DEFENSE.md) and [pass 02](../../../designs/open/inference-foundation/committee/pass-02.md) own the required discriminators; carry every proof to precise packet owner. Source construction independent of paid gate. Native qualification and exclusive cutover are separately authorized. No new product or commercial feature selected.
 
-Planning still requires complete source maps, task cards, source postconditions, proof matrices and independent readiness. No launch prompt or readiness request yet. Do not hand this checkpoint to a coding agent as an implementation commission.
+The six authored packets have scoped source maps, task cards and assigned pure/source checks (NOT RUN); their independent readiness has not happened. The financial/guard/operator/joint batch remains incomplete: see CUSTODY-PLANNING. Continue planner work; do not present the incomplete batch as ready or commission any part. No live operation.
