@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import test from 'node:test';
-import { DEFAULT_PROBE_PATHS, EDGE_CONTEXT, EDGE_MARKER_HEADER, EDGE_MARKER_VALUE, WEB_PROTOCOL_HEADER } from './edge-transition.mjs';
+import { DEFAULT_PROBE_PATHS, EDGE_CONTEXT, EDGE_MARKER_HEADER, EDGE_MARKER_VALUE, WEB_PROTOCOL_HEADER, WEB_SERVING_PATHS } from './edge-transition.mjs';
 import {
   PROBE_CONTEXT, PROBE_MARKER_HEADER, PROBE_MARKER_VALUE, PROBE_PATHS, PROBE_PROTOCOL_HEADER,
   createNativeEdgeProbe, parseHelperOutput, runForwardProbe, validateProbeRequest,
@@ -17,7 +17,18 @@ test('constants and fixed paths agree with the engine and the corrected defaults
   assert.equal(PROBE_PROTOCOL_HEADER, WEB_PROTOCOL_HEADER);
   assert.equal(TERMINAL, '/api/terminal-auth/pairings/00000000-0000-4000-8000-000000000001/consent');
   assert.equal(V1, '/api/web/v1/me');
-  assert.deepEqual([...PROBE_PATHS].sort(), Object.values(DEFAULT_PROBE_PATHS).sort());
+  assert.deepEqual(
+    [...PROBE_PATHS].sort(),
+    [...Object.values(DEFAULT_PROBE_PATHS), ...Object.values(WEB_SERVING_PATHS)].sort(),
+  );
+});
+
+test('web serving paths are allowed on fixed targets but never with a query or suffix', () => {
+  for (const path of Object.values(WEB_SERVING_PATHS)) {
+    assert.doesNotThrow(() => validateProbeRequest({ target: 'edge', path }));
+  }
+  assert.throws(() => validateProbeRequest({ target: 'edge', path: '/sign-in?next=/x' }), /path not allowed/);
+  assert.throws(() => validateProbeRequest({ target: 'edge', path: '/sign-in/' }), /path not allowed/);
 });
 
 test('wrong paths, targets, methods and headers refuse before any process', () => {

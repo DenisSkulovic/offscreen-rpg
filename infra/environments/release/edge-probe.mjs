@@ -29,6 +29,10 @@ export const PROBE_PATHS = Object.freeze([
   '/api/edge-barrier-unknown',
   '/api/terminal-authx',
   '/api/web/v1x',
+  // Web serving controls (fixed; no query, no arbitrary path).
+  '/sign-in',
+  '/healthz/ready',
+  '/stories',
 ]);
 
 const POD_NAME = /^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/;

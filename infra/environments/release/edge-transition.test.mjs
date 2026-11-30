@@ -27,6 +27,9 @@ import {
   observeEdgeState,
   readKubectlJson,
   recheckEdgeBarrier,
+  preflightEdgeRoute,
+  validateApiCompatibilityReceipt,
+  API_COMPAT_RECEIPT_SCHEMA,
 } from './edge-transition.mjs';
 import { partitionPreparedEdgeDocuments } from './rollout.mjs';
 
@@ -59,7 +62,7 @@ function liveRoute({ uid = 'route-uid-1', generation = 3, resourceVersion = '10'
 }
 
 function pod(uid, imageID = `docker.io/offscreen/game-api@${DIGEST}`) {
-  return { metadata: { uid, name: `game-api-${uid}` }, status: { containerStatuses: [{ imageID }] } };
+  return { metadata: { uid, name: `game-api-${uid}` }, status: { containerStatuses: [{ name: 'api', imageID }] } };
 }
 
 function slice(uids) {
@@ -75,11 +78,16 @@ function baseCluster() {
     routes: { items: [liveRoute()] },
     gateway: {
       metadata: { generation: 1 },
-      spec: { listeners: [{ name: 'web' }] },
+      spec: { gatewayClassName: 'lab-traefik', listeners: [{ name: 'web' }] },
       status: {
         conditions: [{ type: 'Programmed', status: 'True', observedGeneration: 1 }],
         listeners: [{ name: 'web', conditions: [{ type: 'Programmed', status: 'True', observedGeneration: 1 }] }],
       },
+    },
+    gatewayClass: {
+      metadata: { generation: 2 },
+      spec: { controllerName: CONTROLLER },
+      status: { conditions: [{ type: 'Accepted', status: 'True', observedGeneration: 2 }] },
     },
     service: { metadata: { uid: 'svc-1' }, spec: { selector: SELECTOR, ports: [{ port: 3001 }] } },
     slices: { items: [slice(['pod-1'])] },
@@ -94,7 +102,9 @@ function fakeRun(cluster, calls = []) {
     const joined = args.join(' ');
     const key = joined.includes('httproutes')
       ? 'routes'
-      : joined.includes('gateways')
+      : joined.includes('gatewayclasses')
+        ? 'gatewayClass'
+        : joined.includes('gateways')
         ? 'gateway'
         : joined.includes('endpointslices')
           ? 'slices'
@@ -125,6 +135,9 @@ function validProbe(overrides = {}) {
     'edge /api/edge-barrier-unknown': { status: 404, headers: {} },
     'edge /api/terminal-authx': { status: 404, headers: {} },
     'edge /api/web/v1x': { status: 404, headers: {} },
+    'edge /sign-in': { status: 200, headers: {} },
+    'direct-web /healthz/ready': { status: 200, headers: {} },
+    'edge /stories': { status: 307, headers: {} },
     ...overrides,
   };
   return ({ target, path }) => {
@@ -140,8 +153,8 @@ function expected(extra = {}) {
     controllerName: CONTROLLER,
     apiService: { selector: SELECTOR },
     admittedApiPods: [
-      { uid: 'pod-1', imageDigest: DIGEST },
-      { uid: 'pod-2', imageDigest: DIGEST },
+      { uid: 'pod-1', imageDigest: DIGEST, containerName: 'api' },
+      { uid: 'pod-2', imageDigest: DIGEST, containerName: 'api' },
     ],
     ...extra,
   };
@@ -501,7 +514,7 @@ function makeWorld({ mode = 'warm' } = {}) {
     w.pods = Array.from({ length: n }, (_, i) => ({
       metadata: { uid: `web-pod-${i}`, name: `game-web-${i}` },
       spec: { nodeName: 'node-1' },
-      status: { phase: 'Running', containerStatuses: [{ imageID: `docker.io/offscreen/game-web@${digest}` }] },
+      status: { phase: 'Running', containerStatuses: [{ name: 'web', imageID: `docker.io/offscreen/game-web@${digest}` }] },
     }));
   };
   const settle = () => {
@@ -546,6 +559,8 @@ function makeWorld({ mode = 'warm' } = {}) {
   w.probe = (req) => {
     w.trace.push({ op: 'probe' });
     if (!w.probeOk(req, w)) return { status: 200, headers: {} };
+    // A selected release-edge web (after the switch) answers direct API controls 404 with neither header.
+    if (w.postSwitch && req.target === 'direct-web' && req.path.startsWith('/api/')) return { status: 404, headers: {} };
     return validProbe()(req);
   };
   const rec = (op, extra) => w.trace.push({ op, ...extra });
@@ -586,7 +601,7 @@ function makeWorld({ mode = 'warm' } = {}) {
       return res;
     },
     verifyApi: () => { rec('verify-api'); return { ok: true }; },
-    waitRollout: () => ({ ok: true }),
+    waitRollout: () => { w.postSwitch = true; return { ok: true }; },
     buildExpected: () => expected(),
     certifyCompatibility: () => ({ candidateApiCertified: true, existingApiCompatible: true }),
   };
@@ -931,4 +946,258 @@ test('T07 web direct controls: legacy web may carry the protocol header but neve
 test('T07 DEFAULT_PROBE_PATHS are the corrected exact paths', () => {
   assert.equal(DEFAULT_PROBE_PATHS.terminal, '/api/terminal-auth/pairings/00000000-0000-4000-8000-000000000001/consent');
   assert.equal(DEFAULT_PROBE_PATHS.v1, '/api/web/v1/me');
+});
+
+// ---------------------------------------------------------------------------------------------
+// NEXT-E1-20 T08 | admission, restoration and evidence
+// ---------------------------------------------------------------------------------------------
+const effects = (w) => w.trace.filter((t) => ['apply', 'create', 'patch'].includes(t.op));
+
+test('T08 probes request exactly the fixed paths; a different probe-path set refuses', () => {
+  const seen = [];
+  const probe = (req) => { seen.push(`${req.target} ${req.path}`); return validProbe()(req); };
+  assert.equal(admit({ probe }).ok, true);
+  assert.deepEqual([...new Set(seen.map((x) => x.split(' ')[1]))].sort(), Object.values(DEFAULT_PROBE_PATHS).sort());
+  assertRefuses(admit({ exp: expected({ probePaths: { ...DEFAULT_PROBE_PATHS, terminal: '/api/terminal-auth/consent' } }) }), /probe paths differ/);
+});
+
+test('T08 duplicate/array marker headers and a failing transport refuse; connection failure is never absence', () => {
+  const dup = { status: 401, headers: { [EDGE_MARKER_HEADER]: [EDGE_MARKER_VALUE, EDGE_MARKER_VALUE] } };
+  assertRefuses(admit({ probe: validProbe({ 'edge /api/terminal-auth/pairings/00000000-0000-4000-8000-000000000001/consent': dup }) }), /edge terminal lacks exact marker/);
+  const throwing = (req) => { if (req.target === 'direct-web') throw new Error('edge probe transport: duplicate header'); return validProbe()(req); };
+  assertRefuses(admit({ probe: throwing }), /directWebTerminal probe failed/);
+  // warm web whose direct control cannot be reached is a refusal, not NOT APPLICABLE
+  const w = makeWorld();
+  w.deps.probe = (req) => { if (req.target === 'direct-web') throw new Error('connect refused'); return validProbe()(req); };
+  const r = runPreparedEdgeTransition(input(preparedDocs(), { webDigest: OLD }), w.deps);
+  assert.equal(r.status, 'refused');
+  assert.ok(r.reasons.some((x) => /directWebTerminal probe failed/.test(x)), JSON.stringify(r.reasons));
+});
+
+test('T08 cold: absence is proven before direct-web is NOT APPLICABLE; unknown/unreadable/present state refuses', () => {
+  const w = makeWorld({ mode: 'cold' });
+  const reqs = [];
+  const base = w.deps.probe;
+  w.deps.probe = (req) => { reqs.push(`${req.target} ${req.path}`); return base(req); };
+  const ok = runPreparedEdgeTransition(input(preparedDocs({ webTpl: NEW_TPL() })), w.deps);
+  assert.equal(ok.status, 'ok', JSON.stringify(ok.reasons));
+  const attemptedAt = w.trace.findIndex((t) => t.op === 'recovery:attempted-web-effect.json');
+  const preProbes = w.trace.slice(0, attemptedAt).filter((t) => t.op === 'probe').length;
+  const pre = reqs.slice(0, preProbes);
+  assert.ok(pre.length > 0 && pre.every((x) => !x.startsWith('direct-web')), 'no direct-web probe before the Deployment exists');
+  assert.ok(pre.some((x) => x.startsWith('edge ')) && pre.some((x) => x.startsWith('direct-api ')));
+  assert.ok(reqs.slice(preProbes).some((x) => x === 'direct-web /healthz/ready'), 'normal direct-web controls after the switch');
+  for (const [name, mutate, pattern] of [
+    ['unreadable pods', (x) => { x.readFail = /app=game-web/; }, /unreadable/],
+    ['unreadable slices', (x) => { x.readFail = /service-name=game-web/; }, /unreadable/],
+    ['stray pod', (x) => { x.pods = [{ metadata: { uid: 'stray' }, status: { containerStatuses: [] } }]; }, /web Pods exist|ready endpoints/],
+  ]) {
+    const c = makeWorld({ mode: 'cold' });
+    mutate(c);
+    const r = runPreparedEdgeTransition(input(preparedDocs({ webTpl: NEW_TPL() })), c.deps);
+    assert.equal(r.status, 'refused', name);
+    assert.ok(r.reasons.some((x) => pattern.test(x)), `${name}: ${JSON.stringify(r.reasons)}`);
+    assert.ok(!c.created.includes('Deployment'), name);
+    assert.ok(!c.trace.some((t) => t.op === 'recovery:attempted-web-effect.json'), name);
+  }
+});
+
+test('T08 cold post-switch requires actual public sign-in serving', () => {
+  const w = makeWorld({ mode: 'cold' });
+  const okProbe = w.deps.probe;
+  w.deps.probe = (req) => (w.postSwitch && req.path === '/sign-in' ? { status: 500, headers: {} } : okProbe(req));
+  const r = runPreparedEdgeTransition(input(preparedDocs({ webTpl: NEW_TPL() })), w.deps);
+  assert.equal(r.status, 'parked');
+  assert.ok(r.reasons.some((x) => /\/sign-in is not served/.test(x)), JSON.stringify(r.reasons));
+});
+
+test('T08 missing native marker at the edge refuses even when the status matches', () => {
+  assertRefuses(admit({ probe: validProbe({ 'edge /api/web/v1/me': { status: 401, headers: { [WEB_PROTOCOL_HEADER]: WEB_PROTOCOL_VALUE } } }) }), /edge v1 lacks exact marker/);
+});
+
+test('T08 stale controller/class generation, non-pinned controller, wrong class refuse', () => {
+  const stale = baseCluster();
+  stale.gatewayClass.status.conditions[0].observedGeneration = 1;
+  assertRefuses(admit({ cluster: stale }), /GatewayClass not currently Accepted/);
+  const other = baseCluster();
+  other.gatewayClass.spec.controllerName = 'other.io/c';
+  assertRefuses(admit({ cluster: other }), /GatewayClass controller is not the pinned controller/);
+  assertRefuses(admit({ exp: expected({ controllerName: 'other.io/c' }) }), /not the pinned edge controller/);
+  const klass = baseCluster();
+  klass.gateway.spec.gatewayClassName = 'other';
+  assertRefuses(admit({ cluster: klass }), /not of class lab-traefik/);
+  const noListener = baseCluster();
+  noListener.gateway.spec.listeners = [{ name: 'other' }];
+  assertRefuses(admit({ cluster: noListener }), /listener web absent/);
+});
+
+test('T08 full route semantics: defaulted fields equal omitted; weight, extra fields, wrong backend refuse', () => {
+  const defaulted = baseCluster();
+  for (const rule of defaulted.routes.items[0].spec.rules) for (const b of rule.backendRefs) Object.assign(b, { kind: 'Service', group: '', weight: 1 });
+  assert.equal(admit({ cluster: defaulted }).ok, true);
+  const weight = baseCluster();
+  weight.routes.items[0].spec.rules[0].backendRefs[0].weight = 0;
+  assertRefuses(admit({ cluster: weight }), /live route spec differs/);
+  const extra = baseCluster();
+  extra.routes.items[0].spec.rules[0].timeouts = { request: '1s' };
+  assertRefuses(admit({ cluster: extra }), /live route spec differs/);
+  const header = baseCluster();
+  header.routes.items[0].spec.rules[1].matches[0].headers = [{ name: 'x', value: 'y' }];
+  assertRefuses(admit({ cluster: header }), /live route spec differs/);
+  const backend = baseCluster();
+  backend.routes.items[0].spec.rules[1].backendRefs[0].name = 'game-web';
+  assertRefuses(admit({ cluster: backend }), /live route spec differs/);
+  const filter = baseCluster();
+  filter.routes.items[0].spec.rules[1].backendRefs[0].filters[0].responseHeaderModifier.set[0].value = 'x';
+  assertRefuses(admit({ cluster: filter }), /live route spec differs/);
+});
+
+test('T08 wrong pod digest, sidecar-only digest and permissive suffix are not proof', () => {
+  const sidecar = baseCluster();
+  sidecar.pods = { items: [
+    { metadata: { uid: 'pod-1' }, status: { containerStatuses: [{ name: 'sidecar', imageID: `x@${DIGEST}` }, { name: 'api', imageID: `x@${DIGEST2}` }] } }, pod('pod-2'),
+  ] };
+  assertRefuses(admit({ cluster: sidecar }), /image differs from admitted digest/);
+  const suffix = baseCluster();
+  suffix.pods = { items: [pod('pod-1', `x@${DIGEST}extra`), pod('pod-2')] };
+  assert.equal(admit({ cluster: suffix }).ok, true, 'regex-extracted digest equals exactly');
+  const noName = baseCluster();
+  assertRefuses(admit({ cluster: noName, exp: expected({ admittedApiPods: [{ uid: 'pod-1', imageDigest: DIGEST }] }) }), /no main container name/);
+  const verifierThrows = expected({ imageMatches: () => { throw new Error('verifier down'); } });
+  assertRefuses(admit({ exp: verifierThrows }), /image differs from admitted digest/);
+});
+
+test('T08 foreign or unowned route is refused before any effect (zero effects)', () => {
+  const foreign = { metadata: { name: 'intruder', namespace: 'other' }, spec: { parentRefs: [{ name: 'lab-edge', namespace: 'lab-edge' }], rules: [{ matches: [{ path: { value: '/api' } }] }] } };
+  const w = makeWorld();
+  w.barrierCluster.routes.items.push(foreign);
+  const r = runPreparedEdgeTransition(input(preparedDocs({ webTpl: NEW_TPL() })), w.deps);
+  assert.equal(r.status, 'refused');
+  assert.ok(r.reasons.some((x) => /foreign route other\/intruder/.test(x)), JSON.stringify(r.reasons));
+  assert.deepEqual(effects(w), []);
+  assert.ok(!w.trace.some((t) => t.op === 'probe'));
+  const unowned = makeWorld();
+  delete unowned.barrierCluster.routes.items[0].metadata.labels;
+  const r2 = runPreparedEdgeTransition(input(preparedDocs({ webTpl: NEW_TPL() })), unowned.deps);
+  assert.equal(r2.status, 'refused');
+  assert.ok(r2.reasons.some((x) => /not owned/.test(x)));
+  assert.deepEqual(effects(unowned), []);
+  // unreadable / blank / malformed route lists are not an authoritative empty inventory
+  for (const bad of [{ fail: true }, '', { raw: '{"foo":1}' }]) {
+    const c = makeWorld();
+    c.barrierCluster.routes = bad;
+    c.run = ((orig) => (cmd, args) => (args.join(' ').includes('get httproutes') && args.includes('-A') ? fakeRun({ routes: bad })(cmd, args) : orig(cmd, args)))(c.run);
+    c.deps.run = (a, b) => c.run(a, b);
+    const r3 = runPreparedEdgeTransition(input(preparedDocs({ webTpl: NEW_TPL() })), c.deps);
+    assert.equal(r3.status, 'refused');
+    assert.deepEqual(effects(c), []);
+  }
+  const pre = preflightEdgeRoute({ run: fakeRun(baseCluster()), routeDocument: { ...routeDocument, metadata: { ...routeDocument.metadata, name: 'other' } } });
+  assert.ok(pre.some((x) => /route document identity/.test(x)));
+});
+
+test('T08 bounded convergence: stale status retries with fresh observations; deadline ends it', () => {
+  let clock = 0;
+  let observations = 0;
+  const cluster = baseCluster();
+  cluster.routes = { items: [liveRoute({ generation: 4, observed: 3 })] };
+  const run = (c, a) => {
+    if (a.join(' ').includes('get httproutes')) { observations += 1; if (observations >= 3) cluster.routes = { items: [liveRoute({ generation: 4, observed: 4 })] }; }
+    return fakeRun(cluster)(c, a);
+  };
+  const convergence = { now: () => clock, sleep: (ms) => { clock += ms; }, timeoutMs: 10_000, intervalMs: 1_000 };
+  const ok = admitEdgeBarrier({ run, probe: validProbe(), expected: expected(), convergence });
+  assert.equal(ok.ok, true);
+  assert.ok(observations >= 3);
+  const stale = baseCluster();
+  stale.routes = { items: [liveRoute({ generation: 4, observed: 3 })] };
+  clock = 0;
+  const slept = [];
+  const never = admitEdgeBarrier({ run: fakeRun(stale), probe: validProbe(), expected: expected(), convergence: { ...convergence, sleep: (ms) => { slept.push(ms); clock += ms; } } });
+  assertRefuses(never, /Accepted stale generation/);
+  assert.ok(slept.length <= 10 && clock <= 10_000 + 1_000);
+  // non-convergent refusals (identity drift) never wait
+  const drift = baseCluster();
+  drift.routes.items[0].spec.rules.pop();
+  let waits = 0;
+  admitEdgeBarrier({ run: fakeRun(drift), probe: validProbe(), expected: expected(), convergence: { ...convergence, sleep: () => { waits += 1; } } });
+  assert.equal(waits, 0);
+});
+
+test('T08 warm: zero web mutation before the barrier; failure restores with the ORIGINAL routeDocument and loader inputs, verified', () => {
+  const w = makeWorld();
+  const calls = [];
+  w.deps.buildExpected = (args) => { calls.push(args); return expected({ routeDocument: args.routeDocument }); };
+  const deps = { ...w.deps, postSwitchVerify: () => ({ ok: false, refusals: ['injected'] }) };
+  const inp = input(preparedDocs({ webSvc: webServiceSpec({ targetPort: 3001 }), webTpl: NEW_TPL(), webReplicas: 3 }));
+  const r = runPreparedEdgeTransition(inp, deps);
+  assert.equal(r.status, 'restored', JSON.stringify(r.reasons));
+  assert.ok(calls.length >= 1);
+  for (const c of calls) {
+    assert.equal(c.routeDocument, inp.routeDocument);
+    assert.equal(c.loaderReceipts, inp.loaderReceipts);
+  }
+  assert.deepEqual(w.dep.spec, w.original.dep.spec);
+  assert.deepEqual(w.svc.spec, w.original.svc.spec);
+  // restoration is verified with the same barrier; its failure is STOP, not success
+  const w2 = makeWorld();
+  const base = w2.deps.probe;
+  w2.deps.probe = (req) => (w2.trace.some((t) => t.op === 'recovery:restore-observed.json') && req.target === 'edge' && req.path === '/sign-in' ? { status: 500, headers: {} } : base(req));
+  const r2 = runPreparedEdgeTransition(inp, { ...w2.deps, postSwitchVerify: () => ({ ok: false, refusals: ['injected'] }) });
+  assert.equal(r2.status, 'stopped');
+  assert.ok(r2.reasons.some((x) => /serving after restore/.test(x)));
+});
+
+test('T08 warm barrier failure performs zero Service/template/replica mutation and keeps the old web proof', () => {
+  const w = makeWorld();
+  const reqs = [];
+  const base = w.deps.probe;
+  w.deps.probe = (req) => { reqs.push(`${req.target} ${req.path}`); return req.target === 'edge' && req.path === '/sign-in' ? { status: 500, headers: {} } : base(req); };
+  const r = runPreparedEdgeTransition(input(preparedDocs({ webSvc: webServiceSpec({ targetPort: 3001 }), webTpl: NEW_TPL(), webReplicas: 3 })), w.deps);
+  assert.equal(r.status, 'refused');
+  assert.ok(r.reasons.some((x) => /\/sign-in is not served/.test(x)));
+  assert.ok(reqs.includes('edge /sign-in'));
+  assert.deepEqual(w.dep, w.original.dep);
+  assert.deepEqual(w.svc, w.original.svc);
+  assert.deepEqual(effects(w).filter((t) => t.name === 'game-web'), []);
+});
+
+test('T08 post-switch pod identity: a surplus nonterminating web Pod refuses and restores', () => {
+  const w = makeWorld();
+  w.hooks.onPatch = (kind) => { if (kind === 'deployment') setTimeout(() => {}, 0); };
+  const deps = { ...w.deps, verifyWebRollout: ({ digest }) => (digest === NEW ? { ok: false, reason: 'ReplicaSet ownership mismatch' } : { ok: true }) };
+  const r = runPreparedEdgeTransition(input(preparedDocs({ webTpl: NEW_TPL(), webReplicas: 3 })), deps);
+  assert.equal(r.status, 'restored', JSON.stringify(r.reasons));
+  assert.ok(r.reasons.some((x) => /web rollout evidence refused: ReplicaSet ownership mismatch/.test(x)));
+});
+
+const SHA = 'c'.repeat(40);
+const REF = `registry.local/game-api@${DIGEST}`;
+const goodReceipt = () => ({
+  schema: API_COMPAT_RECEIPT_SCHEMA, ownerApproved: true,
+  candidate: { sourceSha: SHA, runtimeRef: REF, loaderDigest: DIGEST },
+  g02: { result: 'PASS', native: true, evidenceDigest: DIGEST2, sourceSha: SHA },
+  provenance: { artifactDigest: DIGEST, sourceSha: SHA },
+});
+const selected = (over = {}) => ({ candidateSourceSha: SHA, loaderReceipt: { digest: DIGEST, runtimeRef: REF }, ...over });
+
+test('B4 compatibility receipt: exact identity accepted; absent, stale and mismatched evidence refuse', () => {
+  assert.deepEqual(validateApiCompatibilityReceipt(goodReceipt(), selected()), { ok: true, refusals: [] });
+  const refuses = (mut, sel, pattern) => {
+    const r = goodReceipt(); mut(r);
+    const res = validateApiCompatibilityReceipt(r, sel ?? selected());
+    assert.equal(res.ok, false);
+    assert.ok(res.refusals.some((x) => pattern.test(x)), JSON.stringify(res.refusals));
+  };
+  assert.equal(validateApiCompatibilityReceipt(undefined, selected()).ok, false);
+  assert.equal(validateApiCompatibilityReceipt(goodReceipt(), selected({ candidateSourceSha: undefined })).ok, false);
+  refuses((r) => { r.candidate.sourceSha = 'd'.repeat(40); }, null, /source SHA differs/);
+  refuses(() => {}, selected({ candidateSourceSha: 'd'.repeat(40) }), /source SHA differs/);
+  refuses((r) => { r.candidate.runtimeRef = 'registry.local/game-api:latest'; }, null, /runtime ref differs/);
+  refuses((r) => { r.candidate.loaderDigest = DIGEST2; }, null, /loader digest differs/);
+  refuses((r) => { r.g02.result = 'NOT RUN'; }, null, /G02 PASS/);
+  refuses((r) => { r.g02.native = false; }, null, /G02 PASS/);
+  refuses((r) => { r.provenance.artifactDigest = DIGEST2; }, null, /provenance/);
+  refuses((r) => { r.ownerApproved = false; }, null, /owner approved/);
+  refuses((r) => { r.schema = 'old'; }, null, /schema/);
 });
