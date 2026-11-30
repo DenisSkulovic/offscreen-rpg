@@ -5,7 +5,7 @@
 | Change | Measurable outcome | Source prerequisites | Tasks |
 | --- | --- | --- | ---: |
 | [DV-E1-01 (Done, archived)](../../archive/2026-11/other/2026-11-29--dv-e1-01-logical-codec/CHANGE.md) | Grouped package and deterministic logical identity/strict codec | None; exclusive manifest/lock custody | 4 |
-| [DV-E1-02](2026-11-29--dv-e1-02-physical-codec/CHANGE.md) | Bounded binary encoder/decoder, adaptive verified single-hop representation | 01 logical codec and package build | 3 |
+| [DV-E1-02 (Done, archived)](../../archive/2026-11/other/2026-11-29--dv-e1-02-physical-codec/CHANGE.md) | Bounded binary encoder/decoder, adaptive verified single-hop representation | 01 logical codec and package build | 3 |
 | [DV-E1-03](2026-11-29--dv-e1-03-revision-store/CHANGE.md) | Exact origin custody, public create/revise/read/compare and concurrency/failure fixtures | 01 + 02 joined, frozen private ABI | 3 |
 | [DV-E1-04](2026-11-29--dv-e1-04-source-qualification/CHANGE.md) | Joint offline history, resource, portability and isolation proof | 01–03 joined | 3 |
 
