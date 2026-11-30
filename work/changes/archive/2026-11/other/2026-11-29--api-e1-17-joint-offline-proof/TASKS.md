@@ -1,6 +1,6 @@
 # API-E1-17 | task queue
 
-Base `579aa750333be3df2b7ca23b5c1328962d74a27a`; latest must recheck. Change Proposed, no selected task. [CHANGE](../../../../open/api-foundation/2026-11-29--api-e1-17-joint-offline-proof/CHANGE.md) · [SOURCE-MAP](../../../../open/api-foundation/2026-11-29--api-e1-17-joint-offline-proof/SOURCE-MAP.md) · [PROOF](../../../../open/api-foundation/2026-11-29--api-e1-17-joint-offline-proof/PROOF.md). Contract owners in [group](../../../../open/api-foundation/README.md). Sequential T01 → T02; shared path lock: this Change coordinator, actual overlaps per group. No child parallelism; one writer, no shared generated output race.
+Base `579aa750333be3df2b7ca23b5c1328962d74a27a`; latest must recheck. Change Proposed, no selected task. [CHANGE](CHANGE.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md). Contract owners in [group](../../../../../designs/archive/api-foundation/implementation-record/README.md). Sequential T01 → T02; shared path lock: this Change coordinator, actual overlaps per group. No child parallelism; one writer, no shared generated output race.
 
 ## T01 | Joined custody regression | PLANNER-PREPARED
 

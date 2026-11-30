@@ -1,6 +1,6 @@
 # API-E1-18 | Maintained joint API qualification and owner-operated acceptance
 
-**Status:** IMPLEMENTED (offline construction gate PASS, T01–T03); native qualification NOT RUN and separately gated. **Baseline:** `579aa750333be3df2b7ca23b5c1328962d74a27a` (`main`). **Authority:** owner ratification `52fafa61558bc6b85077da0c174498f07ce59ace`, [DEFENDED pass 02](../../../../../designs/open/api-foundation/committee/pass-02.md). **Target:** `implementation/api-foundation`, only create on explicit commission; own `change/api-e1-18-native-qualification` linked worktree. [Group register](../../../../open/api-foundation/README.md).
+**Status:** IMPLEMENTED (offline construction gate PASS, T01–T03); native qualification NOT RUN and separately gated. **Baseline:** `579aa750333be3df2b7ca23b5c1328962d74a27a` (`main`). **Authority:** owner ratification `52fafa61558bc6b85077da0c174498f07ce59ace`, [DEFENDED pass 02](../../../../../designs/archive/api-foundation/committee/pass-02.md). **Target:** `implementation/api-foundation`, only create on explicit commission; own `change/api-e1-18-native-qualification` linked worktree. [Group register](../../../../../designs/archive/api-foundation/implementation-record/README.md).
 
 **Outcome:** Maintained finite driver plus exact-artifact evidence of native HTTP mission, recovery, replicas and bounded resources; no native claim until executed.
 

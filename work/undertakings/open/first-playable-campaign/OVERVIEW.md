@@ -13,7 +13,7 @@ These are **judgment estimates of completed versus remaining engineering effort 
 | Major track | Complete | Remaining | Why / illustrative progress |
 | --- | ---: | ---: | --- |
 | Platform & durable runtime | ~70% | ~30% | `■■■■■■■■■■■■■■□□□□□□` substantial local infrastructure and native Temporal host; DER planning READY, Worker recovery and exact consumer proof outstanding |
-| API, identity & web host | ~35% | ~65% | `■■■■■■■□□□□□□□□□□□□□` both E1 hosts ratified and independently construction-ready; authenticated integration and durable product API delivery (D08/D09) still missing |
+| API, identity & web host | ~45% | ~55% | `■■■■■■■■■□□□□□□□□□□□` API E1 source accepted; native and Next integration remain separate; authenticated integration and durable product API delivery (D08/D09) still missing |
 | Versioned knowledge & Workbench | ~35% | ~65% | `■■■■■■■□□□□□□□□□□□□□` D01 E1 implemented and native component qualified; D02 Library/Workbench and joint application integration still outstanding |
 | Storyteller & guarded inference | ~20% | ~80% | `■■■■□□□□□□□□□□□□□□□□` D03 architecture ratified, construction planning pending; real guarded domain mission not established |
 | Campaign authority & joint play | ~10% | ~90% | `■■□□□□□□□□□□□□□□□□□□` campaign authority Design selected; narrative-only successor and end-to-end result not demonstrated |
@@ -26,7 +26,7 @@ Rough weights: platform/runtime 20%, edge 15%, knowledge 20%, Storyteller/infere
 | State | Human-readable outcome |
 | --- | --- |
 | Established, bounded | Local distributed infrastructure, observability, Temporal host, initial generic agent foundation and qualified D01 revision engine |
-| In flight | Reliable developer activation/Worker qualification, database remaining gates, API/Next E1 hosts READY for separately commissioned construction; Library/Workbench, inference and campaign authority investigations selected; E4 and harness accepted |
+| In flight | Reliable developer activation/Worker qualification, database remaining gates, API E1 source accepted, Next E1 separate; native adoption deferred; Library/Workbench, inference and campaign authority investigations selected; E4 and harness accepted |
 | Missing | Authenticated Next-to-Nest integration, real durable application operations, domain-governed Library/Workbench, guarded model execution, new campaign authority, Storyteller mission and actual integrated player path |
 | Finish line | A real authenticated campaign advances through at least five model-authored scenes (aim for ten), retaining choices and facts after reload |
 
@@ -63,3 +63,5 @@ D01 E1 is owner-accepted and component-qualified; [qualification evidence](../..
 **Risks:** document/scene publication atomicity, provider-spend uncertainty and duplicate effect custody, remaining Worker/native qualification and the actual campaign-facing session/API boundary. These are reasons for rigorous targeted design, not for expanding gameplay scope. Mechanics, precise time, player-visible forks, UI redesign and public hosting are deliberately deferred.
 
 **Maintenance:** at meaningful integration/priority checkpoints refresh this page and the [programme map](UNDERTAKING.md) from actual HEAD, accepted receipts and STATUS. Do not turn the overview into a second issue tracker or pretend to observe parallel chats automatically.
+
+**2026-11-30 API E1 bounded closure:** edge effort/risk estimate raised from ~35% to ~45% for delivered source, not demonstrated native or playable behavior. Overall remains at the current coarse estimate; do not overwrite concurrent programme progress. D08/D09 and D07 obligations unchanged; [deferred API proof](../../../../docs/technical/platform/verification-programmes.md#api-foundation-e1-deferred-native-qualification) remains before affected adoption.

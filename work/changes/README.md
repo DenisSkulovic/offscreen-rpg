@@ -6,7 +6,7 @@
 
 **Document Versioning Foundation E1:** Done; all four Changes archived, owner-accepted at bounded component scope. [Retired register](../designs/archive/document-versioning-foundation/implementation-record/README.md); [qualification evidence](../../evidence/runs/2026-11-30-document-versioning-e1.md). No new commission or queue change.
 
-**API Foundation E1:** [API-E1-01–18](open/api-foundation/README.md); owner-ratified at `52fafa61558bc6b85077da0c174498f07ce59ace`, DEFENDED pass 02 persisted. All 18 READY (56 tasks) at `91c269948179acb7f0932783bd9ca1c4741ff10b`, independent pass 03; DER and native proof gates as recorded. No commission, live mutation or queue change.
+**API Foundation E1:** archived at bounded source scope, 2026-11-30, `d49d87157f594c090bbe4dcb3e3e171d9f73295c`. 18 Changes / 56 tasks joined; [retired register](../designs/archive/api-foundation/implementation-record/README.md), [permanent deferred proof](../../docs/technical/platform/verification-programmes.md#api-foundation-e1-deferred-native-qualification). Native NOT RUN; no active batch or live permission.
 
 **Developer Environment Reliability E1:** [DER-E1-01–04](open/developer-environment-reliability/README.md); 01 session custody, 02 artifact identity, 03 native evidence and 04 image factory Done at source scope (archived, joined to the implementation branch); joint native acceptance pending owner authorization. Worker native qualification remains deferred; physical context isolation planner-held. No commission, live mutation or queue change.
 

@@ -1,6 +1,6 @@
 # API-E1-02 | Owned client-only Temporal export
 
-**Status:** IMPLEMENTED; source gate and focused fixtures passed on implementation/api-foundation. Joint proof owned by API-E1-08/17/18. **Baseline:** `579aa750333be3df2b7ca23b5c1328962d74a27a` (`main`). **Authority:** owner ratification `52fafa61558bc6b85077da0c174498f07ce59ace`, [DEFENDED pass 02](../../../../open/api-foundation/../../../designs/open/api-foundation/committee/pass-02.md). **Target:** `implementation/api-foundation`, only create on explicit commission; own `change/api-e1-02-client-owner` linked worktree. [Group register](../../../../open/api-foundation/README.md).
+**Status:** IMPLEMENTED; source gate and focused fixtures passed on implementation/api-foundation. Joint proof owned by API-E1-08/17/18. **Baseline:** `579aa750333be3df2b7ca23b5c1328962d74a27a` (`main`). **Authority:** owner ratification `52fafa61558bc6b85077da0c174498f07ce59ace`, [DEFENDED pass 02](../../../../../designs/archive/api-foundation/committee/pass-02.md). **Target:** `implementation/api-foundation`, only create on explicit commission; own `change/api-e1-02-client-owner` linked worktree. [Group register](../../../../../designs/archive/api-foundation/implementation-record/README.md).
 
 **Outcome:** Native client resource acquired before await, explicit close ownership, unchanged native Worker host.
 

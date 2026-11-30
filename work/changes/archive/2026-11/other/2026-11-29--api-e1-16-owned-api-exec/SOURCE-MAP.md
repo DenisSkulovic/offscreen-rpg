@@ -4,7 +4,7 @@ Main `579aa750333be3df2b7ca23b5c1328962d74a27a`. Current accepted candidate `52f
 
 tools/dev-environments/src/application/dev-agent-client.mjs::withOwnedAgentExec,buildAgentExecArgs,runAgentCommand; dev-agent-proof-session.mjs::runSession (framed custody); cli/dev-tilt.mjs::runDevAgentCommandCli; domain/dev-environment-session.mjs::parseDevCliArgs; 14 role observation; 15 journal; `apps/api/src/foundation/developer-missions/wire.ts` from 06. New pod helper `apps/api/src/foundation/operator/http-client.ts`, host `tools/dev-environments/src/application/dev-api-foundation-client.mjs`. Never invoke arbitrary kubectl shell or reuse Worker identity for API.
 
-H01/H04: 15 exact bound journal open/append CAS, 14 identity and lifecycle. The fixed helper already supports read-only reconcile; no new HTTP endpoint or arbitrary transport. `proveChangedInputReconcile` is a proof-only host function, uses T02 lock/identity/helper and 18 exact history evidence. Keep normal input-equality gate. [Journal custody](../../../../open/api-foundation/JOURNAL-CUSTODY.md).
+H01/H04: 15 exact bound journal open/append CAS, 14 identity and lifecycle. The fixed helper already supports read-only reconcile; no new HTTP endpoint or arbitrary transport. `proveChangedInputReconcile` is a proof-only host function, uses T02 lock/identity/helper and 18 exact history evidence. Keep normal input-equality gate. [Journal custody](../../../../../designs/archive/api-foundation/implementation-record/JOURNAL-CUSTODY.md).
 
 **Write collision:** 14 CLI/session must join; NEXT legacy host untouched. Helper new file only; no broad Worker exec refactor.
 

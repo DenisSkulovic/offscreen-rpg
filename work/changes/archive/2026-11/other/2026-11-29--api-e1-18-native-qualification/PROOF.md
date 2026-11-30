@@ -1,6 +1,6 @@
 # API-E1-18 | assigned proof boundary
 
-**Standing:** offline construction gate ACCEPTED by the commissioned coordinator at the source gate; native qualification NOT RUN, owner/acceptance-lead operated only. Earlier readiness: [pass 03](../../../../open/api-foundation/committee/readiness-03.md).
+**Standing:** offline construction gate ACCEPTED by the commissioned coordinator at the source gate; native qualification NOT RUN, owner/acceptance-lead operated only. Earlier readiness: [pass 03](../../../../../designs/archive/api-foundation/implementation-record/committee/readiness-03.md).
 
 **Construction gate:** T03 offline oracle/adapter fixtures. Actual native gate is acceptance lead/owner only, separately commissioned. No implementation agent runs the following live commands. Original Worker source acceptance is not operational acceptance.
 
