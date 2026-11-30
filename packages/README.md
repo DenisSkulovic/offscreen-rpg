@@ -10,7 +10,7 @@ Retain `packages/*` and add the five explicit `packages/<family>/*` workspace gl
 
 **Selected Inference Foundation E1 (2026-11-30):** activate [ai/inference](ai/inference/README.md) and [commerce/usage-custody](commerce/usage-custody/README.md), both Node-only, and extend existing flat `@offscreen/usage-policy` without relocation. The [selected contract](../docs/technical/platform/inference.md) owns inference and spending boundaries. Source activation NOT RUN; no new service, second funding ledger or Node import in Core Workflow. `ai/model-routing` and `ai/ai-providers` remain README-only candidates. Preserve all original synthetic profile/history and legacy financial facts.
 
-**Selected Document Versioning E1 (2026-11-29):** [foundation/document-versioning](foundation/document-versioning/README.md) is ratified for activation as `@offscreen/document-versioning` using the existing grouped glob; still no manifest/source until its Changes land. Private server-only leaf, one runtime workspace edge to `@offscreen/object-storage`, normal config/types/TS development edges. No legacy relocation, app dependency, new service or database. Exact logical identity and bounded adaptive physical representation; D02/D04 own selection/authority. Keep all existing app build/runtime closures unchanged.
+**Selected Document Versioning E1 (2026-11-29):** [foundation/document-versioning](foundation/document-versioning/README.md) is ratified for activation as `@offscreen/document-versioning` using the existing grouped glob; activated, source and native component qualified, owner-accepted 2026-11-30 ([qualification evidence](../evidence/runs/2026-11-30-document-versioning-e1.md)). Private server-only leaf, one runtime workspace edge to `@offscreen/object-storage`, normal config/types/TS development edges. No legacy relocation, app dependency, new service or database. Exact logical identity and bounded adaptive physical representation; D02/D04 own selection/authority. Keep all existing app build/runtime closures unchanged.
 
 ## Selected next workspace: Temporal Runtime
 
@@ -57,7 +57,7 @@ Selected workspace activations are described above; other candidate names and sp
 | platform | search/retrieval | Discovery candidate | Generic indexing, query and ranking mechanisms if warranted | Library visibility policy, canonical facts |
 | platform | temporal-runtime | Implemented and natively qualified at bounded E1 scope (2026-11-29) | Native Temporal Client/Worker custody and lifecycle | Domain Workflow semantics, duplicate business execution truth, legacy migration |
 | foundation | cache | Outside core | Reusable cache infrastructure | Authoritative agent state or policy |
-| foundation | document-versioning | E1 ratified, source activation pending | Exact logical Markdown/JSON revisions and bounded adaptive physical encoding | Library membership, campaign history, authorization, storage selection |
+| foundation | document-versioning | E1 implemented and component qualified | Exact logical Markdown/JSON revisions and bounded adaptive physical encoding | Library membership, campaign history, authorization, storage selection |
 | foundation | object-storage | Candidate | Storage adapter and integrity/error contract | Library semantics |
 | foundation | persistence / db | Candidate family | Connection/migration infrastructure; domain schema ownership remains open | Domain business decisions |
 

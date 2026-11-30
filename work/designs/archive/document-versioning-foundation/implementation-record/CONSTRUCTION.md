@@ -1,6 +1,6 @@
 # DV-E1 | frozen realization contract
 
-Planning details implementing [ratified contract](../../../../packages/foundation/document-versioning/CONTRACT.md); no change of architecture, public representation or scope. Paths relative to `packages/foundation/document-versioning` unless noted. Only root export is public; private file exports for internal module composition/fixture imports, no public subpath. Test via built `.js` files using Node `node:test`. No new third-party codec.
+Planning details implementing [ratified contract](../../../../../packages/foundation/document-versioning/CONTRACT.md); no change of architecture, public representation or scope. Paths relative to `packages/foundation/document-versioning` unless noted. Only root export is public; private file exports for internal module composition/fixture imports, no public subpath. Test via built `.js` files using Node `node:test`. No new third-party codec.
 
 ## 1. ABI and package activation
 

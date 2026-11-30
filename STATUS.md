@@ -62,3 +62,7 @@ The complete pre-E5 STATUS is retained at [21e133837603](https://github.com/Deni
 ## Evidence and limits
 
 Dated DOC01 observations are under [doc01-retained-observations](evidence/inspections/doc01-retained-observations/README.md). The old snapshot is a [manifest](evidence/inspections/doc01-legacy-snapshot/MANIFEST.md). [Evidence index](evidence/README.md) routes newer component receipts, including the original failures and limitations. Provider spend requires fresh explicit authorization. No new runtime tests were performed for this editorial update.
+
+## 2026-11-30 | Document Versioning Foundation E1
+
+Owner-accepted bounded component at `c9216b2cd91ca466f033334b61a69f89b960ec99`; DV-A1–A7 PASS and disposable cleanup PASS. [qualification evidence](evidence/runs/2026-11-30-document-versioning-e1.md). No application dependency, legacy conversion, playable campaign, external production scale, HA or recovery/erasure claim.

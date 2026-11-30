@@ -4,7 +4,7 @@
 
 **Whole-wiki integration E5:** closed 2026-11-30 at `24c180ca5b9dd807727090b1068c55854305a83c`; PWR-E5-01–03 are [archived](../archive/2026-11/README.md) and the Design is in [the Design archive](../../designs/archive/whole-wiki-integration/README.md). No queue change.
 
-**Document Versioning Foundation E1:** [DV-E1-01–04](document-versioning-foundation/README.md); owner-ratified `47fed995d1675d039b637aa99e9c4f26d63b614c`, DEFENDED pass 01 persisted. All four READY (13 tasks) at `c60bda03ee87c5ad208dfdf6a519f77f71e53171`, independent pass 02 persisted; 01 first, 02–04 dependency-gated; separate DV-A6 native proof planner-held. No commission, live mutation or queue change.
+**Document Versioning Foundation E1:** Done; all four Changes archived, owner-accepted at bounded component scope. [Retired register](../../designs/archive/document-versioning-foundation/implementation-record/README.md); [qualification evidence](../../../evidence/runs/2026-11-30-document-versioning-e1.md). No new commission or queue change.
 
 **API Foundation E1:** [API-E1-01–18](api-foundation/README.md); owner-ratified at `52fafa61558bc6b85077da0c174498f07ce59ace`, DEFENDED pass 02 persisted. All 18 READY (56 tasks) at `91c269948179acb7f0932783bd9ca1c4741ff10b`, independent pass 03; DER and native proof gates as recorded. No commission, live mutation or queue change.
 

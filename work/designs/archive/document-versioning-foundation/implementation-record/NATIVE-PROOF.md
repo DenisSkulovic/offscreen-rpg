@@ -1,5 +1,7 @@
 # DV-A6 | native acceptance boundary (planner-owned, NOT RUN)
 
+**Final disposition 2026-11-30:** DV-A6 PASS at `c9216b2cd91ca466f033334b61a69f89b960ec99`; exact disposable cleanup PASS. [qualification evidence](../../../../../evidence/runs/2026-11-30-document-versioning-e1.md) · [owner acceptance](../OWNER-ACCEPTANCE.md). The following is the historical proof plan; its NOT RUN standing is superseded.
+
 **Standing:** held for actual disposable target and request settlement preflight. This is not a commission, automatic live harness or blocker for DV-E1-01–04. The ratified architecture requires A6 before affected native adoption. Source planning baseline `6f0bca8dc70c32e8d223758c53a680573491463f`. Native acceptance lead owns this work, not construction children. Do not use an existing shared dev/release store for restart or corruption. Do not interpret a test skipped on S3Mock as PASS.
 
 ## Actual source and unresolved operational prerequisite
