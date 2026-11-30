@@ -1,10 +1,39 @@
 # Start here: Offscreen RPG for a new human engineer
 
-**Question:** I have never seen this codebase. Where do I begin, what are the big parts, and what happens when a player clicks something?
+**The software is meant to sustain a fictional life, not merely generate the next paragraph.** A reader enters through prepared Play or a Story Prompt. A writer proposes scenes; Game Authority admits choices, effects and publication. Published scenes bind exact history. Forks are selected future behavior, not a First Playable requirement. Mechanics and clock participation are optional. See [the product](../product/README.md) and [engine authority](../technical/engine/selected-architecture.md).
 
-**Source inspected:** `undertaking/storyteller-workshop@e2c0e751`, 2026-11-23. **Evidence label:** CURRENT SOURCE means observed in repository code, **not** proven in a running cluster. The full provider-free scene-1 → scene-2 → historical-fork **cold Kind** acceptance remains open. Selected future behavior is explicitly separate from installed code. This is a reading guide, not a new product or technical contract.
+## Three views of the system
+
+**1. Selected logical behavior.** This picture does not select a service topology or imply a deployed mission.
+
+```mermaid
+flowchart TD
+  P[Player intent or selected choice] --> A[Game Authority admission]
+  A --> C[Captured state and Library]
+  C --> W[Storyteller proposal]
+  W --> G{Authority validates identity and effects}
+  G -->|Valid| S[Committed scene and choices]
+  G -->|Stale or unsafe| H[Hold or refuse]
+  S --> P
+```
+
+The writer has creative freedom inside admission and publication limits. An accepted operation, completed generation and published scene are different events. [One turn](02-one-turn.md) explains the boundary.
+
+**2. Actual engineering layers.** Standing is read from main `cde39d3cc087d7ebfa07c37c99386198a4b47d78` and the dated receipts, not a fresh runtime run.
+
+| Layer | Current evidence boundary |
+| --- | --- |
+| Local infrastructure | Established local platform; component-specific evidence and operational limits. [Runtime and deployment](06-runtime-and-deployment.md) |
+| Generic execution | Agent Core accepted source; native Temporal host dev E1: 5/5 plain probes, 29/29 Core cases, graceful Worker replacement. Not hard-crash/release proof or a real story consumer. [Native owner](../technical/platform/execution-and-delivery.md#native-temporal-host-foundation-durable-execution-e1) |
+| Agent Worker E1 | Accepted source, native `normal` failed (`agent-exec-lease`), remaining matrix NOT RUN. [Worker owner](../technical/platform/agent-worker.md) |
+| API and browser | Legacy Nest/Next application exists; ratified API/Next E1 foundations are not established as integrated new hosts by this snapshot. [Client](../technical/client/architecture.md) · [HTTP](../technical/platform/http-api-and-client-contracts.md) |
+| Story, rules and knowledge | Exploratory legacy source, with narrowly evidenced mechanisms. [Package map](../../packages/README.md); no general campaign engine acceptance |
+
+**3. First Playable convergence.** The [programme overview](../../work/undertakings/open/first-playable-campaign/OVERVIEW.md) owns the current milestone and dependency map: an authenticated narrative-only campaign through at least five model-authored scenes, aiming at ten, with facts and choices retained after reload. New campaign, knowledge and guarded inference foundations and their integrations must still converge. The milestone is not shared play, full mechanics, mandatory forking, or production hosting. Consult the programme, not this explanatory page, for live planning state.
 
 ## The shortest map
+
+**Legacy click-path specimen**, source inspected at `undertaking/storyteller-workshop@e2c0e751` (2026-11-23). The following picture and detailed package table are retained for tracing that implementation, not as a successor deployment diagram. The full cold-Kind scene-2/fork proof was cancelled, not passed.
 
 ```mermaid
 flowchart TB

@@ -1,5 +1,30 @@
 # 6. Kubernetes: the laboratory versus an actual game release
 
+## Local platform now: separate resource and proof boundaries
+
+**Current orientation, main `cde39d3cc087d7ebfa07c37c99386198a4b47d78`:** development uses `kind-offscreen-dev` with owned slots; release acceptance uses `kind-offscreen-release`, a local production-style environment, not production. The [infrastructure map](../../infra/README.md), [developer environment contract](../technical/platform/developer-environments.md) and [operator guide](../runbooks/local-development-platform.md) own actual commands and custody. The following is a resource ownership picture, not a running Pod inventory.
+
+```mermaid
+flowchart TB
+    Host[Local workstation] --> Dev[Development cluster: owned slots]
+    Host --> Rel[Release cluster: local acceptance]
+    Dev --> Backing[Shared dev backing infrastructure]
+    Dev --> Slots[Slot-specific application composition]
+    Rel --> Release[Release-specific infrastructure and workloads]
+```
+
+| Boundary | What must not be inferred |
+| --- | --- |
+| PostgreSQL and S3-compatible store | SQL selects exact roots; immutable objects are not in the same SQL transaction |
+| Temporal native host | Bounded dev E1 probe 5/5 and Core 29/29; no hard-crash, server-failover or release claim |
+| Agent Worker | Source accepted, native qualification incomplete; `normal` FAIL, remaining matrix NOT RUN |
+| API and Next E1 | Ratified target hosts, not proof of new deployed public game commands |
+| Redis, RabbitMQ, gateway and observability | Component-specific acceptance only; do not assume optional services, every profile or release scenario is proven |
+
+Read [STATUS](../../STATUS.md), the [verification catalog](../../infra/verification/CAPABILITIES.md) and [native execution owner](../technical/platform/execution-and-delivery.md#native-temporal-host-foundation-durable-execution-e1) for exact scopes. This page grants no cluster mutation or native test permission.
+
+## Historical release-lab investigation
+
 **Reader question:** what do the local clusters declare, what has actually been observed running, and how would we prove it serves a player? **Original baseline:** 584b594, 2026-11-19; current declarations re-read from source for this page, no live run. Canonical [topology](../technical/platform/topology.md#distributed-learning-target), [release](../technical/platform/deployment-and-compatibility.md), [Kubernetes runbooks](../runbooks/README.md), [TURN02 plan](https://github.com/DenisSkulovic/offscreen-rpg/blob/34e2b4fd8d9d9967e13311da3a938460b1a02244/work/changes/archive/2026-11/distributed/2026-11-19--turn02-compose-real-kubernetes-application-release/EXECUTION.md).
 
 ## CURRENT SOURCE: component labs and synthetic applications

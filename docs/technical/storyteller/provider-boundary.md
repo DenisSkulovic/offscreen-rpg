@@ -10,6 +10,8 @@
 
 **Route:** [attempt custody and an unknown call](#attempt-custody-and-an-unknown-call) · [exact packet boundary](#exact-packet-boundary) · [durable breakpoint](#durable-breakpoint-lifecycle) · [safety boundaries](#safety-boundaries). Grants and recovery stay in [Distinct authorities](../platform/spending-and-entitlements.md#distinct-authorities). Where a packet sits among the other trust boundaries is [Platform trust boundaries](../platform/security-and-trust-boundaries.md#boundary-map). The custody table and both constrained-by tables stay as written.
 
+**Selected generic inference E1 (2026-11-30):** [guarded inference](../platform/inference.md) now owns the future generic transport and [usage custody](../../../packages/commerce/usage-custody/CONTRACT.md) owns its financial transitions. Existing Storyteller packet/hold/observe and provider-free semantics remain in force. Do not admit a held or observed run to a recipe that cannot honor its authority; preparing/dry-running is never dispatch. D05/D06 must preserve those guarantees or refuse. Legacy real writers and usable credentials must be fenced before new paid activation; retain historical liability. The legacy realization described below remains historical/current source, not a new generic execution contract. No paid calls authorized.
+
 ## Attempt custody and an unknown call
 
 Preparing and inspecting a provider request are local. Dispatch is a separate authority transition, and this page does not grant it.

@@ -21,6 +21,8 @@ One owner per guarantee. Product intent is [product](../product/README.md). Thes
 
 [Agent Core foundation](platform/agent-core.md) records the independently reviewed E1 target, durable limitations, deferred findings and qualification boundary; its standing distinguishes review from owner acceptance and realization.
 
+**Selected Inference Foundation E1:** [guarded inference](platform/inference.md), pure composite budgets and transactional custody; owner-ratified 2026-11-30, source/native/funded proof NOT RUN. Generic model/financial boundary, not a product Storyteller or paid activation.
+
 ## Storyteller evolution | authoritative implementation contracts
 
 **Storyteller and intelligence** · **Knowledge and persistence** · **Game authority and simulation**
@@ -76,7 +78,7 @@ flowchart LR
 | What may be published? | [Generation and publication](storyteller/generation-and-publication.md) |
 | When does the model stop reading? | [Prompts and tools](storyteller/prompts-and-tools.md) |
 | What enters one request, and what does it cost? | [Request context and cost](storyteller/request-context-and-cost.md) |
-| How is a provider call reserved and settled? | [Provider boundary](storyteller/provider-boundary.md) |
+| How is a provider call reserved and settled? | [Guarded inference E1](platform/inference.md) for the selected generic path; [Provider boundary](storyteller/provider-boundary.md) for legacy packet/hold/observe |
 | How are story settings versioned? | [Versioned settings](storyteller/versioned-settings.md) |
 
 **Knowledge and persistence**

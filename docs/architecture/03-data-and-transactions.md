@@ -1,5 +1,7 @@
 # 3. Data truth, transaction boundaries and durable messages
 
+**Reading boundary (2026-11-30):** the detailed schema and stage-then-select examples below describe the legacy realization at their recorded revisions. The selected [Document Versioning Foundation E1](../../work/designs/open/document-versioning-foundation/README.md) has been ratified and planned, not established as a new runtime implementation. Its representation/storage contracts do not turn staged bytes into a published scene. Follow [publication](../technical/storyteller/generation-and-publication.md#scene-publication-fence) for the authority fence.
+
 **Storyteller evolution data boundary:** scene publication atomically selects an immutable Library root and semantic fictional-state frontier. Workdesk drafts and search indexes are provisional/derived; provider attempts, worker leases and billing remain operational records outside forked fiction.
 
 **Reader question:** which bytes form the story's truth and how do we prevent partial scenes? **Baseline:** 584b594, with the checkpoint and adoption routes re-pointed to the present source tree below. Canonical [data/persistence](../technical/platform/data-and-persistence.md), [canonical documents](../technical/storyteller/canonical-documents-and-packages.md), [execution](../technical/platform/execution-and-delivery.md).
