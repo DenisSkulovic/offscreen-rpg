@@ -60,7 +60,9 @@ import {
   authorizeOriginPermit,
   issuePermit,
   markEffectReturned,
+  assertCurrentAttempt,
   quarantineEffectSlot,
+  type ExpectedAttempt,
   recoverIssuePermit,
   replayEffectPermit,
   retireHolderForRecovery,
@@ -109,6 +111,7 @@ import type {
 import {
   assertNoUnresolvedCustody,
   assertRetainedMutationAccounting,
+  decideAbandonEligibility,
 } from '../internal/mutation-accounting.js';
 import { captureLibraryValue, LibraryError } from './capture.js';
 import {
@@ -1861,6 +1864,7 @@ async function persistReturnedMutationPermit(
   stageId: UUID,
   invocationId: UUID,
   permitId: UUID,
+  attemptNumber: 1 | 2,
   outcomeCode: string,
   remainingMs: number,
 ): Promise<void> {
@@ -1880,13 +1884,12 @@ async function persistReturnedMutationPermit(
         throw new LibraryError('not-found');
       }
       const slot = parseMutationPermitState(row.permitState, row);
-      const current = latestEffectAttempt(slot);
-      if (
-        current === undefined ||
-        current.state !== 'issued' ||
-        current.permitId !== permitId ||
-        current.executorId !== deps.executor.executorId
-      ) {
+      const current = assertCurrentAttempt(slot, {
+        permitId,
+        attemptNumber,
+        executorId: deps.executor.executorId,
+      });
+      if (current.state !== 'issued') {
         throw new LibraryError('conflict');
       }
       const nextSlot = markEffectReturned(slot, {
@@ -1917,7 +1920,7 @@ async function quarantineMutationPermit(
   stageId: UUID,
   invocationId: UUID,
   remainingMs: number,
-  expected: Readonly<{ permitId: UUID; attemptNumber: 1 | 2 }>,
+  expected: ExpectedAttempt,
 ): Promise<void> {
   try {
     await deps.database.transaction(libraryPolicy('mutation', remainingMs), async (tx) => {
@@ -2054,6 +2057,7 @@ async function invokeMutationDocumentOrigin(
           confirmed.stageId,
           parseUuid(String(request.invocationId)),
           confirmed.permitId,
+          confirmed.attemptNumber,
           code,
           remainingMs,
         );
@@ -2065,7 +2069,11 @@ async function invokeMutationDocumentOrigin(
           confirmed.stageId,
           parseUuid(String(request.invocationId)),
           remainingMs,
-          { permitId: confirmed.permitId, attemptNumber: confirmed.attemptNumber },
+          {
+          permitId: confirmed.permitId,
+          attemptNumber: confirmed.attemptNumber,
+          executorId: deps.executor.executorId,
+        },
         );
         throw new LibraryError('conflict');
       }
@@ -2074,7 +2082,11 @@ async function invokeMutationDocumentOrigin(
         confirmed.stageId,
         parseUuid(String(request.invocationId)),
         remainingMs,
-        { permitId: confirmed.permitId, attemptNumber: confirmed.attemptNumber },
+        {
+          permitId: confirmed.permitId,
+          attemptNumber: confirmed.attemptNumber,
+          executorId: deps.executor.executorId,
+        },
       );
       throw new LibraryError('conflict');
     }
@@ -2706,8 +2718,31 @@ async function runMutationSettleTransaction(
 
         let slot = parseMutationPermitState(mutationRow.permitState, mutationRow);
 
+        // Exact current-attempt fencing precedes any state-changing branch.
+        const latest = latestEffectAttempt(slot);
+        const fenced = assertCurrentAttempt(slot, {
+          permitId: dispatchResult.permitId,
+          attemptNumber: dispatchResult.attemptNumber,
+          ...(latest?.state === 'issued' ? { executorId: deps.executor.executorId } : {}),
+        });
+        if (fenced.state !== 'issued' && fenced.state !== 'verified') {
+          throw new LibraryError('not-eligible');
+        }
+        if (
+          fenced.state === 'verified' &&
+          (fenced.confirmedRef === undefined ||
+            fenced.confirmedRef.documentId !== dispatchResult.confirmedRevision.documentId ||
+            fenced.confirmedRef.revisionId !== dispatchResult.confirmedRevision.revisionId ||
+            fenced.confirmedRef.generation !== dispatchResult.confirmedRevision.generation)
+        ) {
+          throw new LibraryError('conflict');
+        }
+
         if (stageRow.state !== 'open') {
-          const quarantinedSlot = quarantineEffectSlot(slot);
+          const quarantinedSlot = quarantineEffectSlot(slot, {
+            permitId: fenced.permitId,
+            attemptNumber: fenced.attemptNumber,
+          });
           await libraryQuery(tx)
             .update(libraryMutation)
             .set({
@@ -3306,7 +3341,10 @@ export async function abandonMutation(
   if (preview.mutationRow.requestDigest !== parsedKey.expectedRequestDigest) {
     throw new LibraryError('conflict');
   }
-  if (preview.mutationRow.status !== 'pending') {
+  if (
+    preview.mutationRow.status !== 'pending' &&
+    preview.mutationRow.status !== 'quarantined'
+  ) {
     throw new LibraryError('not-eligible');
   }
 
@@ -3323,6 +3361,9 @@ export async function abandonMutation(
         if (custody.phase !== 'terminated') {
           throw new LibraryError('not-eligible');
         }
+        // NOTE: abandonment does not prove the remote effect was cancelled or
+        // that an earlier holder process stopped; any live or unknown holder
+        // stays recorded in the retained attempt history (never retired here).
 
         const [stageRow] = await libraryQuery(tx)
           .select()
@@ -3335,13 +3376,6 @@ export async function abandonMutation(
         if (stageRow.missionId !== parsedScope.missionId) {
           throw new LibraryError('not-found');
         }
-        if (stageRow.state !== 'open') {
-          throw new LibraryError('not-eligible');
-        }
-        // The original pending pointer must be exactly the retained receipt.
-        if (stageRow.pendingInvocationId !== parsedKey.originalId) {
-          throw new LibraryError('not-eligible');
-        }
 
         const [mutationRow] = await libraryQuery(tx)
           .select()
@@ -3353,15 +3387,23 @@ export async function abandonMutation(
             ),
           )
           .for('update');
-        if (mutationRow === undefined || mutationRow.status !== 'pending') {
+        if (mutationRow === undefined) {
           throw new LibraryError('not-eligible');
         }
-        if (
-          mutationRow.requestDigest !== parsedKey.expectedRequestDigest ||
-          createHash('sha256').update(mutationRow.requestCanonical).digest('hex') !==
-            mutationRow.requestDigest
-        ) {
-          throw new LibraryError('conflict');
+        const decision = decideAbandonEligibility({
+          receiptStatus: mutationRow.status,
+          operationPhase: custody.phase,
+          stageState: stageRow.state,
+          stagePendingInvocationId: stageRow.pendingInvocationId,
+          originalId: parsedKey.originalId,
+          keyDigest: parsedKey.expectedRequestDigest,
+          storedDigest: mutationRow.requestDigest,
+          canonicalDigest: createHash('sha256')
+            .update(mutationRow.requestCanonical)
+            .digest('hex'),
+        });
+        if (decision !== 'allow') {
+          throw new LibraryError(decision);
         }
 
         const slot = parseMutationPermitState(mutationRow.permitState, mutationRow);

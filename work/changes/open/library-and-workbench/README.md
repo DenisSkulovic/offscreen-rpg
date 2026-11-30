@@ -33,6 +33,7 @@ Compact corrective Changes under this group; historical receipts for LIB-E1-01..
 | [LIB-E1-R02](../../archive/2026-11/other/2026-11-30--lib-e1-r02-namespace-lifetime/CHANGE.md) | Exact namespace commitment, factory-owned resolver, public capture/close lifetime (H01, H02, H07) | Source accepted; facade 5-op and native NOT RUN |
 | [LIB-E1-R03](../../archive/2026-11/other/2026-11-30--lib-e1-r03-mutation-custody/CHANGE.md) | Mutation replay/discard, exact permit issuance and recovery, retained accounting and terminal custody (H03, H04, H06, H08) | Source accepted; workbench SQL runtime and native NOT RUN |
 | [LIB-E1-R02R](../../archive/2026-11/other/2026-11-30--lib-e1-r02r-namespace-composition/CHANGE.md) | (deploymentId,bucket) pair ownership, detached composition, authority validation | Source accepted; native NOT RUN |
+| [LIB-E1-R03R](../../archive/2026-11/other/2026-11-30--lib-e1-r03r-effect-fencing/CHANGE.md) | Exact callback fencing across preparation types; terminal abandonment of retained quarantine | Source accepted; SQL/native NOT RUN |
 
 ## Proof schedule
 

@@ -12,6 +12,7 @@ import {
   assertNoUnresolvedCustody,
   assertRetainedMutationAccounting,
   bodyBytesFromCanonical,
+  decideAbandonEligibility,
 } from '../dist/internal/mutation-accounting.js';
 
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -64,7 +65,7 @@ describe('LIB-E1-R03 T03 transaction structure (source-level, NOT runtime-proven
   });
 
   it('settle never throws after the quarantine update inside the transaction', () => {
-    const start = workbench.indexOf('const quarantinedSlot = quarantineEffectSlot(slot);');
+    const start = workbench.indexOf('const quarantinedSlot = quarantineEffectSlot(slot, {');
     const tail = workbench.slice(start, workbench.indexOf('const stageGrants', start));
     assert.match(tail, /return SETTLE_REFUSED_AFTER_QUARANTINE;/);
     assert.doesNotMatch(tail, /throw new LibraryError/);
@@ -75,8 +76,49 @@ describe('LIB-E1-R03 T03 transaction structure (source-level, NOT runtime-proven
     const body = workbench.slice(start, workbench.indexOf('export type SealBodyVerifiedSnapshot', start));
     assert.match(body, /custody\.phase !== 'terminated'/);
     assert.match(body, /missionScopeEqual\(custody\.scope, parsedScope\)/);
-    assert.match(body, /stageRow\.pendingInvocationId !== parsedKey\.originalId/);
+    assert.match(body, /stagePendingInvocationId: stageRow\.pendingInvocationId/);
     assert.match(body, /eq\(libraryStage\.pendingInvocationId, parsedKey\.originalId\)/);
     assert.doesNotMatch(body, /libraryActiveArtifact|\.delete\(/);
+  });
+});
+
+describe('LIB-E1-R03R T02 abandonment eligibility (pure; SQL NOT runtime-proven)', () => {
+  const D = 'a'.repeat(64);
+  const base = {
+    receiptStatus: 'pending', operationPhase: 'terminated', stageState: 'open',
+    stagePendingInvocationId: id(1), originalId: id(1),
+    keyDigest: D, storedDigest: D, canonicalDigest: D,
+  };
+  const d = (o) => decideAbandonEligibility({ ...base, ...o });
+  it('allows pending and quarantined under terminated', () => {
+    assert.equal(d({}), 'allow');
+    assert.equal(d({ receiptStatus: 'quarantined' }), 'allow');
+  });
+  it('refuses resolved statuses', () => {
+    for (const receiptStatus of ['applied', 'refused', 'discarded']) {
+      assert.equal(d({ receiptStatus }), 'not-eligible');
+    }
+  });
+  it('refuses non-terminated phases', () => {
+    for (const operationPhase of ['running', 'admitting', 'result-ready', 'published']) {
+      assert.equal(d({ operationPhase }), 'not-eligible');
+    }
+  });
+  it('refuses pointer and stage mismatch', () => {
+    assert.equal(d({ stagePendingInvocationId: id(2) }), 'not-eligible');
+    assert.equal(d({ stagePendingInvocationId: null }), 'not-eligible');
+    assert.equal(d({ stageState: 'abandoned' }), 'not-eligible');
+  });
+  it('refuses digest mismatch as conflict', () => {
+    assert.equal(d({ keyDigest: 'b'.repeat(64) }), 'conflict');
+    assert.equal(d({ canonicalDigest: 'b'.repeat(64) }), 'conflict');
+  });
+  it('source: no origin call, restoration or history rewrite in abandonMutation', () => {
+    const start = workbench.indexOf('export async function abandonMutation');
+    const body = workbench.slice(start, workbench.indexOf('export type SealBodyVerifiedSnapshot', start));
+    assert.match(body, /decideAbandonEligibility\(/);
+    assert.match(body, /abandonEffectSlot\(slot, parsedKey\)/);
+    assert.doesNotMatch(body, /retireHolder|quarantineEffectSlot|attempts\s*:|deps\.origin|fetch\(|libraryActiveArtifact|\.delete\(/);
+    assert.doesNotMatch(body, /status:\s*'/);
   });
 });

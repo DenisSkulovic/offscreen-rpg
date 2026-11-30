@@ -370,20 +370,40 @@ export function recoverIssuePermit(
   return issuePermit(slot, { ...input, recoveryKey: key, mode: 'recovery' });
 }
 
-export function quarantineEffectSlot(
-  slot: EffectSlot,
-  expected?: Readonly<{ permitId: UUID; attemptNumber: 1 | 2 }>,
-): EffectSlot {
-  assertActiveDisposition(slot);
+export type ExpectedAttempt = Readonly<{
+  permitId: UUID;
+  attemptNumber: 1 | 2;
+  executorId?: string;
+}>;
+
+/**
+ * Single fencing guard: the exact latest attempt must match the issued permit,
+ * attempt number and (when given) executor. Pure; throws conflict and never
+ * mutates. Every return/quarantine/settle callback calls this under the
+ * receipt-row lock before changing attempt or preparation state.
+ */
+export function assertCurrentAttempt(slot: EffectSlot, expected: ExpectedAttempt): EffectAttempt {
   const current = latestAttempt(slot);
   if (
-    expected !== undefined &&
-    (current === undefined ||
-      current.permitId !== expected.permitId ||
-      current.attemptNumber !== expected.attemptNumber)
+    current === undefined ||
+    current.permitId !== expected.permitId ||
+    current.attemptNumber !== expected.attemptNumber ||
+    (expected.executorId !== undefined && current.executorId !== expected.executorId)
   ) {
     throw new LibraryError('conflict');
   }
+  return current;
+}
+
+export function quarantineEffectSlot(
+  slot: EffectSlot,
+  expected?: ExpectedAttempt,
+): EffectSlot {
+  assertActiveDisposition(slot);
+  if (expected !== undefined) {
+    assertCurrentAttempt(slot, expected);
+  }
+  const current = latestAttempt(slot);
   if (current === undefined || current.state === 'verified') {
     return {
       ...withoutPendingIssue(slot),
