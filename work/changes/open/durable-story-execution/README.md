@@ -6,7 +6,7 @@
 
 | Change | Independently measurable outcome | Predecessors | Tasks | Gate | Readiness (pass 03) |
 |---|---|---|---:|---|---|
-| [D6-E1-01](2026-11-30--d6-e1-01-package-contracts/CHANGE.md) | Portable identity/tuple codecs and exact canonical commitments. | none | 3 | A1 | READY |
+| [D6-E1-01](../../archive/2026-12/other/2026-11-30--d6-e1-01-package-contracts/CHANGE.md) (Done; archived) | Portable identity/tuple codecs and exact canonical commitments. | none | 3 | A1 | READY |
 | [D6-E1-02](../../archive/2026-12/other/2026-11-30--d6-e1-02-managed-outbox/CHANGE.md) (Done, source-only; archived) | Add a managed exact-topic claim/ACK/defer path without changing legacy delivery. | none | 1 | A2 | READY |
 | [D6-E1-03](2026-11-30--d6-e1-03-custody-schema/CHANGE.md) | Declare the three exact internal custody relations and constraints. | D6-E1-01 | 2 | A2/A3 | READY (dependency-gated) |
 | [D6-E1-04](2026-11-30--d6-e1-04-registry-migration/CHANGE.md) | Register D06-only declarations and generate the next additive migration. | D6-E1-03 | 2 | A2 | READY (dependency-gated) |
