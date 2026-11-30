@@ -16,6 +16,14 @@ import {
   classifyAgentWorker,
   formatAgentWorkerStatusLine,
 } from './dev-agent-observation.mjs';
+import {
+  evaluateApiReadiness,
+  formatApiFoundationStatusLine,
+  loadFrozenApiManifest,
+} from './dev-api-foundation-observation.mjs';
+import { readSelectedApiFoundationRecord } from './dev-api-foundation-park.mjs';
+import { assertSessionApiFoundationMatchesRecord } from '../domain/dev-environment-session.mjs';
+import { acquireSlotOperationLock } from '../domain/dev-worktree-registry.mjs';
 import { DEV_POD_RUNTIME_RECEIPT_DIR } from '../rendering/dev-slot-app-graph.mjs';
 
 /** @typedef {{
@@ -643,6 +651,94 @@ function classifyOptionalAgentWorker(agentWorker, namespace, resolveImageIds) {
   });
 }
 
+/**
+ * Selected API-foundation status input (read-only). Null (default view) only
+ * when there is no durable API record and no API Deployment. A Deployment without
+ * a record is `{unowned:true}`. Journal continuity is read through the already
+ * held slot handle (`slotLock`) or a try-only acquire of the existing slot lock
+ * released in finally; busy/unreadable is unknown, never corruption.
+ */
+export function collectApiFoundationStatusInput(input) {
+  const { owner, registryRoot, run } = input;
+  const read = input.readRecord ?? readSelectedApiFoundationRecord;
+  let record;
+  try {
+    record = read(registryRoot, owner);
+  } catch {
+    return { runtime: { state: 'mismatch', required: false, ok: false, reasons: ['record-invalid'] }, continuity: null, required: false, ready: false, ok: false, reasons: ['record-invalid'] };
+  }
+  if (record === null || record === undefined) {
+    try {
+      const r = run(['--context', 'kind-offscreen-dev', '-n', owner.namespace, 'get', 'deployments', '-o', 'json']);
+      if (r?.status !== 0) return null;
+      const items = JSON.parse(String(r.stdout ?? '')).items ?? [];
+      return items.some((d) => d?.metadata?.name === 'api-foundation') ? { unowned: true } : null;
+    } catch {
+      return null;
+    }
+  }
+  let sessionApi;
+  try {
+    sessionApi =
+      assertSessionApiFoundationMatchesRecord(input.session ?? null, { slotId: owner.slotId, apiFoundation: record }) ?? undefined;
+  } catch {
+    sessionApi = undefined;
+  }
+  const manifest = (input.loadManifest ?? loadFrozenApiManifest)({ registryRoot, slotId: owner.slotId, record });
+  let lock = input.slotLock ?? null;
+  let acquired = null;
+  if (!lock) {
+    try {
+      acquired = (input.acquireSlotLock ?? acquireSlotOperationLock)({
+        registryRoot,
+        slotId: owner.slotId,
+        lockTimeoutMs: 0,
+        tryOnly: true,
+      });
+      lock = acquired;
+    } catch {
+      lock = null;
+    }
+  }
+  try {
+    const verifyJournal = input.verifyJournal;
+    return evaluateApiReadiness({
+      record,
+      namespace: owner.namespace,
+      run,
+      session: sessionApi,
+      manifest,
+      ...(input.verifyImage ? { verifyImage: input.verifyImage } : {}),
+      ownership: input.ownership,
+      slotId: owner.slotId,
+      continuityDeps: {
+        registryRoot,
+        slotLock: lock,
+        ...(lock
+          ? verifyJournal
+            ? { verifyJournal }
+            : {}
+          : {
+              // No slot handle: busy/unreadable, never journal corruption.
+              verifyJournal: () => {
+                throw Object.assign(new Error('slot lock busy'), { id: 'api-journal-busy' });
+              },
+            }),
+      },
+    });
+  } finally {
+    if (acquired) acquired.release();
+  }
+}
+
+function classifyOptionalApi(apiFoundation) {
+  if (!apiFoundation) return null;
+  if (apiFoundation.unowned === true) {
+    return { state: 'unowned', required: false, ok: false, reasons: ['deployment-without-record'] };
+  }
+  return apiFoundation;
+}
+
 export function collectSelectedSlotReadiness(input) {
   const roles = input.roles ?? DEV_RUNTIME_FRESHNESS_ROLES;
   const evaluate =
@@ -734,6 +830,7 @@ export function collectSelectedSlotReadiness(input) {
     input.namespace,
     resolveImageIds,
   );
+  const apiFoundation = classifyOptionalApi(input.apiFoundation);
   return {
     deploymentReadiness,
     roleObservations,
@@ -743,9 +840,11 @@ export function collectSelectedSlotReadiness(input) {
     readiness,
     hostHttpStatus: input.hostHttpStatus ?? null,
     ...(agentWorker ? { agentWorker } : {}),
+    ...(apiFoundation ? { apiFoundation } : {}),
     runtimeReady:
       LAB_RESOURCES.every((name) => readiness[name] === true) &&
-      (agentWorker ? agentWorker.ok : true),
+      (agentWorker ? agentWorker.ok : true) &&
+      (apiFoundation ? apiFoundation.ok : true),
   };
 }
 
@@ -778,7 +877,8 @@ export async function applySelectedSlotHostReadiness(snapshot, input) {
     hostHttpStatus,
     runtimeReady:
       LAB_RESOURCES.every((name) => readiness[name] === true) &&
-      (snapshot.agentWorker ? snapshot.agentWorker.ok : true),
+      (snapshot.agentWorker ? snapshot.agentWorker.ok : true) &&
+      (snapshot.apiFoundation ? snapshot.apiFoundation.ok : true),
   };
 }
 
@@ -810,6 +910,8 @@ export function printDevStatus(worktree, deps = {}) {
       deps.resolveImageIds ?? resolveDevImageConfigIds,
     );
     if (c) log(formatAgentWorkerStatusLine(c));
+    const a = classifyOptionalApi(deps.apiFoundation);
+    if (a) log(formatApiFoundationStatusLine(a.runtime ? a : { ...a, reasons: a.reasons ?? [] }));
   };
   if (!session) {
     logAgentOnly();
@@ -897,6 +999,7 @@ export function printDevStatus(worktree, deps = {}) {
         assessWebDevServerReadiness: deps.assessWebDevServerReadiness,
         readinessFromRemoteObservation: deps.readinessFromRemoteObservation,
         agentWorker: deps.agentWorker,
+        apiFoundation: deps.apiFoundation,
       });
     log(formatDevFreshnessStatusLine('web', snapshot.webStatus));
     if (!snapshot.webStatus.ready) everyRoleReady = false;
@@ -908,6 +1011,11 @@ export function printDevStatus(worktree, deps = {}) {
     if (snapshot.agentWorker) {
       log(formatAgentWorkerStatusLine(snapshot.agentWorker));
       if (!snapshot.agentWorker.ok) everyRoleReady = false;
+    }
+    if (snapshot.apiFoundation) {
+      const a = snapshot.apiFoundation;
+      log(formatApiFoundationStatusLine(a.runtime ? a : { ...a, reasons: a.reasons ?? [] }));
+      if (!a.ok) everyRoleReady = false;
     }
   }
 

@@ -12,6 +12,7 @@
     "@ai-sdk/mcp": "2.0.66",
     "@ai-sdk/provider": "4.0.39",
     "@offscreen/agent-core": "workspace:*",
+    "@offscreen/storyteller-developer": "workspace:*",
     "@offscreen/temporal-runtime": "workspace:*",
     "@temporalio/activity": "1.24.0",
     "@temporalio/client": "1.24.0",

@@ -28,6 +28,12 @@ import {
   planAgentPath,
   verifyRetainedParked,
 } from './dev-agent-startup.mjs';
+import {
+  admitApiFoundation,
+  admitOptionalRolePair,
+  planApiFoundationSelection,
+} from './dev-api-foundation-startup.mjs';
+import { validateApiFoundationRecord } from '../domain/dev-api-foundation.mjs';
 import { verifySharedCoreReadiness } from './dev-shared-core-readiness.mjs';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -134,6 +140,63 @@ function phaseResult(value) {
   return null;
 }
 
+const hasApiRecord = (record) =>
+  record?.apiFoundation !== undefined && record.apiFoundation !== null;
+
+/**
+ * Optional API path, decided before any mutation. mode: 'none' | 'select' |
+ * 'default-retained' | 'refused'. A retained API record is validated and must
+ * be a created zero-replica role (a UID); an unselected retained API is only
+ * verified, never activated. Unknown selection keys (name/UID) are refused.
+ */
+function planApiPath(selection, record, agentPlan) {
+  const bad = (id, detail) => ({ mode: 'refused', refusal: { id, detail } });
+  let retained = null;
+  if (hasApiRecord(record)) {
+    try {
+      retained = validateApiFoundationRecord(record.apiFoundation);
+    } catch {
+      return bad('api-foundation-record', 'retained api-foundation record is invalid');
+    }
+    if (record.agentWorker === undefined || record.agentWorker === null) {
+      return bad('api-foundation-record', 'retained api-foundation record has no agent-worker record');
+    }
+  }
+  if (selection === undefined || selection === null) {
+    if (!retained) return { mode: 'none' };
+    if (typeof retained.deploymentUid !== 'string') {
+      return bad('api-foundation-custody', `retained api-foundation phase ${retained.phase} requires operator recovery`);
+    }
+    return { mode: 'default-retained', retained };
+  }
+  if (Object.keys(selection).some((key) => key !== 'enabled' && key !== 'replicas')) {
+    return bad('api-foundation-selection', 'api-foundation selection accepts no UID or name');
+  }
+  const plan = planApiFoundationSelection(selection);
+  if (plan.mode !== 'select') return { mode: 'refused', refusal: plan.refusal };
+  if (agentPlan.mode !== 'select' || agentPlan.selection?.replicas !== 1) {
+    return bad('api-foundation-worker', 'api-foundation requires the explicit agent-worker selection with one replica');
+  }
+  return { mode: 'select', selection: plan.selection, retained };
+}
+
+/** Read-only exact observation of the API role against the retained record. */
+function apiRoleExact(obs, retained, record) {
+  const d = obs?.deployment;
+  const labels = d?.metadata?.labels ?? {};
+  if (obs?.ok !== true || !Array.isArray(obs.pods)) return false;
+  if (!retained) return d === null && obs.pods.length === 0;
+  return (
+    d?.metadata?.name === 'api-foundation' &&
+    d.metadata.uid === retained.deploymentUid &&
+    (d.metadata.namespace === undefined || d.metadata.namespace === record.namespace) &&
+    labels['offscreen.dev/slot'] === record.slotId &&
+    labels['offscreen.dev/owner'] === 'offscreen-dev' &&
+    d.spec?.replicas === 0 &&
+    obs.pods.length === 0
+  );
+}
+
 /**
  * @param {{
  *   worktree: string,
@@ -189,6 +252,20 @@ export async function reconcileDevSlot(input, deps) {
     return stopped('agent-worker', 'agent-worker startup dependencies are unavailable');
   }
 
+  // Optional API path: validated, with retained/unowned inventory, before any
+  // mutation. Absent selection and record leave the legacy path untouched.
+  const apiPlan = planApiPath(input.apiFoundationSelection, record, agentPlan);
+  if (apiPlan.mode === 'refused') {
+    return stopped('api-foundation', `${apiPlan.refusal.id}: ${apiPlan.refusal.detail}`);
+  }
+  const apiDeps =
+    apiPlan.mode !== 'none' && deps.agentStartup
+      ? { ...deps.agentStartup, ...(deps.apiFoundationStartup ?? {}) }
+      : null;
+  if (apiPlan.mode !== 'none' && (!apiDeps || typeof apiDeps.observeApiOptional !== 'function')) {
+    return stopped('api-foundation', 'api-foundation startup dependencies are unavailable');
+  }
+
   const health = await deps.probeCluster();
   if (!health?.ok || health.cluster !== DEV_CLUSTER) {
     return stopped(
@@ -232,6 +309,23 @@ export async function reconcileDevSlot(input, deps) {
         'artifact',
         artifact?.detail ?? 'migration artifact is not ready',
         [],
+      );
+    }
+  }
+
+  if (apiPlan.mode !== 'none') {
+    let seenApi;
+    try {
+      seenApi = await apiDeps.observeApiOptional(record.namespace);
+    } catch {
+      seenApi = null;
+    }
+    if (!apiRoleExact(seenApi, apiPlan.retained, record)) {
+      return stopped(
+        'api-foundation',
+        apiPlan.retained
+          ? 'api-foundation-retained: retained api-foundation Deployment is missing, replaced, scaled or has Pods'
+          : 'api-foundation-foreign: api-foundation inventory is not absent or unreadable',
       );
     }
   }
@@ -316,7 +410,50 @@ export async function reconcileDevSlot(input, deps) {
   }
 
   let agentWorker = null;
-  if (agentPlan.mode !== 'none') {
+  let apiFoundation = null;
+  if (apiPlan.mode === 'select') {
+    const ctx = {
+      record,
+      projected,
+      temporal: { namespace: temporal.namespace, id: temporal.id },
+    };
+    const pair = await timePhase('agent-admission', 'reconcile', () =>
+      admitOptionalRolePair(agentPlan, apiPlan.selection, ctx, apiDeps),
+    );
+    const pairDetail = phaseResult(pair);
+    if (pairDetail) {
+      // A reserved pair is durable pending custody for both roles.
+      return {
+        ...stopped('agent-worker', pairDetail, retained, true),
+        ...(pair.reserved
+          ? {
+              pendingRoles: {
+                agentWorker: pair.reserved.agentWorker?.phase ?? 'prepare-pending',
+                apiFoundation: pair.reserved.apiFoundation?.phase ?? 'prepare-pending',
+              },
+            }
+          : {}),
+      };
+    }
+    const api = await timePhase('api-admission', 'reconcile', () =>
+      admitApiFoundation(agentPlan, ctx, apiDeps, pair),
+    );
+    const apiDetail = phaseResult(api);
+    if (apiDetail) {
+      return {
+        ...stopped('api-foundation', apiDetail, retained, true),
+        apiPending: api.apiPending ?? 'prepare-pending',
+        agentWorker: pair.agentWorker ?? null,
+        pendingRoles: {
+          agentWorker: pair.agentWorker?.record?.phase ?? 'activation-pending',
+          apiFoundation: api.apiPending ?? 'prepare-pending',
+        },
+      };
+    }
+    agentWorker = pair.agentWorker ?? null;
+    apiFoundation = api.apiFoundation ?? null;
+    workloadsTouched = true;
+  } else if (agentPlan.mode !== 'none') {
     const ctx = {
       record,
       projected,
@@ -324,7 +461,9 @@ export async function reconcileDevSlot(input, deps) {
     };
     const outcome =
       agentPlan.mode === 'select'
-        ? await admitAgentWorker(agentPlan, ctx, deps.agentStartup)
+        ? await timePhase('agent-admission', 'reconcile', () =>
+            admitAgentWorker(agentPlan, ctx, deps.agentStartup),
+          )
         : await verifyRetainedParked(agentPlan, ctx, deps.agentStartup);
     const outcomeDetail = phaseResult(outcome);
     if (outcomeDetail) {
@@ -332,6 +471,24 @@ export async function reconcileDevSlot(input, deps) {
     }
     agentWorker = outcome.agentWorker ?? null;
     workloadsTouched = workloadsTouched || Boolean(outcome.workloadsTouched);
+  }
+
+  // Unselected retained API: verified zero, never activated or applied.
+  if (apiPlan.mode === 'default-retained') {
+    let seenApi;
+    try {
+      seenApi = await apiDeps.observeApiOptional(record.namespace);
+    } catch {
+      seenApi = null;
+    }
+    if (!apiRoleExact(seenApi, apiPlan.retained, record)) {
+      return stopped(
+        'api-foundation',
+        'api-foundation-retained: retained api-foundation Deployment is missing, replaced, scaled or has Pods',
+        retained,
+        true,
+      );
+    }
   }
 
   const identities = {
@@ -358,6 +515,7 @@ export async function reconcileDevSlot(input, deps) {
     identities,
     workloadsTouched,
     ...(agentWorker ? { agentWorker } : {}),
+    ...(apiFoundation ? { apiFoundation } : {}),
   };
 }
 
@@ -485,7 +643,9 @@ export async function reconcileOwnedDevSlot(input) {
   const temporal = readPlatformProfile('dev');
   const wantsAgent =
     input.agentWorkerSelection !== undefined ||
-    input.owner?.agentWorker !== undefined;
+    input.owner?.agentWorker !== undefined ||
+    input.apiFoundationSelection !== undefined ||
+    hasApiRecord(input.owner);
 
   return reconcileDevSlot(
     { ...input, owner: input.owner },
@@ -797,18 +957,27 @@ export async function applyOwnedSlotWorkloads(projected, deps = {}) {
     );
   }
   const retainedAgent = projected.record.agentWorker;
-  const validation = validateOwnedSlotInventory(
-    inventory,
-    slotId,
-    retainedAgent
+  const retainedApi = hasApiRecord(projected.record)
+    ? projected.record.apiFoundation
+    : null;
+  const validation = validateOwnedSlotInventory(inventory, slotId, {
+    ...(retainedAgent
       ? {
           agentWorker: {
             deploymentUid: retainedAgent.deploymentUid,
             requireZero: true,
           },
         }
-      : {},
-  );
+      : {}),
+    ...(retainedApi
+      ? {
+          apiFoundation: {
+            deploymentUid: retainedApi.deploymentUid ?? null,
+            requireZero: true,
+          },
+        }
+      : {}),
+  });
   if (!validation.ok) {
     return workloadRefusal(validation.id, validation.detail);
   }
@@ -825,6 +994,12 @@ export async function applyOwnedSlotWorkloads(projected, deps = {}) {
     return workloadRefusal(
       'agent-worker-bulk',
       'the optional agent-worker is never part of the bulk create',
+    );
+  }
+  if (deploymentsToCreate.some((item) => item.metadata?.name === 'api-foundation')) {
+    return workloadRefusal(
+      'api-foundation-bulk',
+      'the optional api-foundation is never part of the bulk create',
     );
   }
   const servicesToApply = preserveOwnedServicePorts(

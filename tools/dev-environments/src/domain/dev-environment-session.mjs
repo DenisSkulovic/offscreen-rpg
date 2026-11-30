@@ -1,8 +1,13 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { writeDevSessionJsonAtomically } from './dev-session-json.mjs';
-import { join, resolve } from 'node:path';
-import { assessOwnedProcess } from './dev-process-identity.mjs';
+import { isAbsolute, join, resolve } from 'node:path';
 import {
+  assessOwnedProcess,
+  observeProcessIncarnation,
+} from './dev-process-identity.mjs';
+import {
+  DEV_CLUSTER_NAME,
+  deriveDevNamespace,
   isAllocatorRefusal,
   readRegistryJson,
   refusal,
@@ -13,6 +18,11 @@ import {
   validateAgentWorkerReceiptBinding,
   validateAgentWorkerRecord,
 } from './dev-agent-worker.mjs';
+import {
+  validateApiFoundationBinding,
+  validateApiFoundationRecord,
+  validateApiFoundationWorkerBinding,
+} from './dev-api-foundation.mjs';
 import {
   allocateIndependentEnvironment,
   getDefaultEnvironment,
@@ -43,6 +53,11 @@ export const AGENT_COMMANDS = Object.freeze([
   'agent-reconcile',
   'agent-get',
 ]);
+
+/** Explicit API-foundation operator verbs (API-E1-16 T03); no flags, Pod or URL selection. */
+export const API_COMMANDS = Object.freeze(['api-submit', 'api-reconcile', 'api-get']);
+const isOperatorCommand = (value) =>
+  AGENT_COMMANDS.includes(value) || API_COMMANDS.includes(value);
 
 /**
  * Parse the optional agent-worker selection flags into the inert selection
@@ -93,6 +108,58 @@ function buildAgentWorkerSelection(flags, command) {
 }
 
 /**
+ * Parse the optional API-foundation selection (API-E1-10 T03). Inert value
+ * `{ enabled: true, replicas: 1 | 3, replicasExplicit: boolean }`; absent
+ * opt-in yields no selection and no default exists. Valid only for an
+ * explicit `up` that also selects exactly one Worker replica.
+ *
+ * @param {{ optIn: boolean, replicas: string | null }} flags
+ * @param {string} command
+ * @param {ReturnType<typeof buildAgentWorkerSelection>} agentWorker
+ */
+function buildApiFoundationSelection(flags, command, agentWorker) {
+  const { optIn, replicas } = flags;
+  if (!optIn) {
+    if (replicas !== null) {
+      throw refusal(
+        'invalid-arguments',
+        '--api-foundation-replicas requires --api-foundation.',
+      );
+    }
+    return null;
+  }
+  if (command !== 'up') {
+    throw refusal(
+      'invalid-arguments',
+      '--api-foundation is accepted only for up of an attached slot.',
+    );
+  }
+  if (!agentWorker) {
+    throw refusal(
+      'invalid-arguments',
+      '--api-foundation requires --agent-worker.',
+    );
+  }
+  if (agentWorker.replicas !== 1) {
+    throw refusal(
+      'invalid-arguments',
+      '--api-foundation requires exactly one Worker replica.',
+    );
+  }
+  if (replicas !== null && replicas !== '3') {
+    throw refusal(
+      'invalid-arguments',
+      '--api-foundation-replicas accepts only 3.',
+    );
+  }
+  return Object.freeze({
+    enabled: true,
+    replicas: replicas === null ? 1 : 3,
+    replicasExplicit: replicas !== null,
+  });
+}
+
+/**
  * @param {string[]} argv
  */
 export function parseDevCliArgs(argv) {
@@ -107,6 +174,9 @@ export function parseDevCliArgs(argv) {
   let replicas = null;
   /** @type {string | null} */
   let memory = null;
+  let apiOptIn = false;
+  /** @type {string | null} */
+  let apiReplicas = null;
   /** @type {string[]} */
   const positionals = [];
   for (let index = 0; index < args.length; index += 1) {
@@ -119,6 +189,29 @@ export function parseDevCliArgs(argv) {
           '--agent-worker was provided more than once.',
         );
       optIn = true;
+      continue;
+    }
+    if (arg === '--api-foundation') {
+      if (apiOptIn)
+        throw refusal(
+          'conflicting-arguments',
+          '--api-foundation was provided more than once.',
+        );
+      apiOptIn = true;
+      continue;
+    }
+    if (arg === '--api-foundation-replicas') {
+      const value = args[index + 1];
+      if (!value || value.startsWith('-')) {
+        throw refusal('invalid-arguments', `${arg} requires a value.`);
+      }
+      if (apiReplicas !== null)
+        throw refusal(
+          'conflicting-arguments',
+          `${arg} was provided more than once.`,
+        );
+      apiReplicas = value;
+      index += 1;
       continue;
     }
     if (arg === '--agent-worker-replicas' || arg === '--agent-worker-memory') {
@@ -163,9 +256,9 @@ export function parseDevCliArgs(argv) {
       arg !== 'new' &&
       arg !== 'reserve' &&
       arg !== 'attach' &&
-      !AGENT_COMMANDS.includes(arg)
+      !isOperatorCommand(arg)
     ) {
-      if (sawCommand && AGENT_COMMANDS.includes(command)) {
+      if (sawCommand && isOperatorCommand(command)) {
         positionals.push(arg);
         continue;
       }
@@ -198,8 +291,14 @@ export function parseDevCliArgs(argv) {
     { optIn, replicas, memory },
     command,
   );
+  const apiFoundation = buildApiFoundationSelection(
+    { optIn: apiOptIn, replicas: apiReplicas },
+    command,
+    agentWorker,
+  );
   const parsed = /** @type {Record<string, unknown>} */ ({ command, instance });
   if (agentWorker) parsed.agentWorker = agentWorker;
+  if (apiFoundation) parsed.apiFoundation = apiFoundation;
   if (AGENT_COMMANDS.includes(command)) {
     if (!instance) {
       throw refusal('invalid-arguments', `${command} requires --instance.`);
@@ -223,7 +322,33 @@ export function parseDevCliArgs(argv) {
       runUuid: positionals[1] ?? null,
     });
   }
-  return /** @type {{ command: string, instance: string | null, agentWorker?: ReturnType<typeof buildAgentWorkerSelection>, agentArgs?: { uuid: string, runUuid: string | null } }} */ (
+  if (API_COMMANDS.includes(command)) {
+    if (!instance) {
+      throw refusal('invalid-arguments', `${command} requires --instance.`);
+    }
+    const wantsRun = command === 'api-get';
+    if (positionals.length !== (wantsRun ? 2 : 1)) {
+      throw refusal(
+        'invalid-arguments',
+        wantsRun
+          ? `${command} requires exactly MISSION_UUID and RUN_UUID.`
+          : `${command} requires exactly MISSION_UUID.`,
+      );
+    }
+    for (const value of positionals) {
+      if (!isCanonicalUuid(value)) {
+        throw refusal(
+          'invalid-arguments',
+          `${command} arguments must be canonical UUIDs.`,
+        );
+      }
+    }
+    parsed.apiArgs = Object.freeze({
+      uuid: positionals[0],
+      runUuid: positionals[1] ?? null,
+    });
+  }
+  return /** @type {{ command: string, instance: string | null, agentWorker?: ReturnType<typeof buildAgentWorkerSelection>, apiFoundation?: ReturnType<typeof buildApiFoundationSelection>, agentArgs?: { uuid: string, runUuid: string | null }, apiArgs?: { uuid: string, runUuid: string | null } }} */ (
     parsed
   );
 }
@@ -266,6 +391,7 @@ function defaultFromEitherRegistry(registryRoot, checkout) {
  *   command: 'up' | 'status' | 'stop' | 'new',
  *   instance: string | null,
  *   agentWorker?: { enabled: true, replicas: 1 | 2, memoryProfile: 'lean' | 'fallback' } | null,
+ *   apiFoundation?: { enabled: true, replicas: 1 | 3 } | null,
  *   worktree: string,
  *   registryRoot: string,
  *   allocate?: typeof allocateIndependentEnvironment,
@@ -275,6 +401,13 @@ function defaultFromEitherRegistry(registryRoot, checkout) {
 export function resolveDevEnvironmentSelection(input) {
   const selected = resolveBaseSelection(input);
   const agentWorker = input.agentWorker ?? null;
+  const apiFoundation = input.apiFoundation ?? null;
+  if (apiFoundation && (!agentWorker || agentWorker.replicas !== 1)) {
+    throw refusal(
+      'api-foundation-worker',
+      '--api-foundation requires --agent-worker with exactly one replica.',
+    );
+  }
   if (!agentWorker) return selected;
   const raw = readRegistryJson(input.registryRoot);
   if (raw?.version !== 2) {
@@ -289,6 +422,21 @@ export function resolveDevEnvironmentSelection(input) {
       '--agent-worker is accepted only for up or new.',
     );
   }
+  if (apiFoundation) {
+    if (
+      input.command !== 'up' ||
+      selected.allocatedNew ||
+      !selected.record ||
+      selected.record.worktreePath === null ||
+      selected.record.worktreePath === undefined
+    ) {
+      throw refusal(
+        'api-foundation-command',
+        '--api-foundation is accepted only for up of an attached slot.',
+      );
+    }
+    return { ...selected, agentWorker, apiFoundation };
+  }
   return { ...selected, agentWorker };
 }
 
@@ -300,6 +448,18 @@ function resolveBaseSelection(input) {
     throw refusal(
       'agent-worker-registry-version',
       '--agent-worker requires registry v2; v1 slots are not migrated.',
+    );
+  }
+  if (input.apiFoundation && raw?.version !== 2) {
+    throw refusal(
+      'api-foundation-registry-version',
+      '--api-foundation requires registry v2; v1 slots are not migrated.',
+    );
+  }
+  if (input.apiFoundation && input.command === 'new') {
+    throw refusal(
+      'api-foundation-command',
+      '--api-foundation is accepted only for up of an attached slot.',
     );
   }
   if (input.command === 'new') {
@@ -354,7 +514,9 @@ function resolveBaseSelection(input) {
 }
 
 /**
- * PID to signal for the selected environment. A stale or unverified PID is not returned.
+ * PID to signal for the selected environment. A stale, unverified, foreign or
+ * pending-spawn PID is not returned. v2 registries use the shared exact
+ * owner/session gate; the v1 route keeps the legacy PID/start-time check.
  *
  * @param {string} registryRoot
  * @param {{ slotId: string }} owner
@@ -366,6 +528,19 @@ export function ownedEnvironmentSessionPid(registryRoot, owner, processDeps) {
     owner.slotId,
   );
   if (!session) return null;
+  if (hasPendingSpawn(session)) return null;
+  if (readRegistryJson(registryRoot)?.version === 2) {
+    const observed = observeV2SessionOwnership({
+      owner,
+      session,
+      processDeps,
+      // PID targeting needs no launch timestamp; exec consumers keep it required.
+      requireIncarnation: false,
+    });
+    return observed.state === 'active' && observed.tilt.state === 'owned'
+      ? Number(session.pid)
+      : null;
+  }
   const ownership = assessOwnedProcess(session, processDeps);
   return ownership.owned ? Number(session.pid) : null;
 }
@@ -468,24 +643,308 @@ export function retainedAgentWorkerSelection(owner) {
   return validateAgentWorkerRecord(owner.agentWorker);
 }
 
+const SESSION_API_KEYS = [
+  'binding',
+  'deploymentUid',
+  'desiredReplicas',
+  'generation',
+  'workerBinding',
+];
+
+/**
+ * Strict shape of an optional session-selected API-foundation binding.
+ * Absent (undefined) is valid and means no API selection.
+ *
+ * @param {unknown} value
+ * @param {string} slotId
+ */
+export function validateSessionApiFoundation(value, slotId) {
+  if (value === undefined) return null;
+  const bad = (/** @type {string} */ why) =>
+    refusal('corrupt-session', `Session for ${slotId} apiFoundation ${why}.`);
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    throw bad('must be an object');
+  const v = /** @type {Record<string, any>} */ (value);
+  const keys = Object.keys(v).sort();
+  if (
+    keys.length !== SESSION_API_KEYS.length ||
+    keys.some((k, i) => k !== SESSION_API_KEYS[i])
+  )
+    throw bad(`must contain exactly ${SESSION_API_KEYS.join(', ')}`);
+  if (!isCanonicalUuid(v.deploymentUid)) throw bad('deploymentUid is invalid');
+  if (!Number.isInteger(v.generation) || v.generation < 1)
+    throw bad('generation is invalid');
+  if (v.desiredReplicas !== 1 && v.desiredReplicas !== 3)
+    throw bad('desiredReplicas is invalid');
+  try {
+    validateApiFoundationBinding(v.binding);
+  } catch {
+    throw bad('binding is invalid');
+  }
+  try {
+    validateApiFoundationWorkerBinding(v.workerBinding);
+  } catch {
+    throw bad('workerBinding is invalid');
+  }
+  return v;
+}
+
+/**
+ * Session-selected API binding must match the durable record exactly. A
+ * session selection without a matching activation-pending/active record is a
+ * refusal; no session selection is valid for any record.
+ *
+ * @param {{ slotId?: unknown, apiFoundation?: unknown } | null} session
+ * @param {{ slotId: string, apiFoundation?: unknown } | null} owner
+ */
+export function assertSessionApiFoundationMatchesRecord(session, owner) {
+  if (!session || session.apiFoundation === undefined) return null;
+  if (!owner || session.slotId !== owner.slotId) {
+    throw refusal(
+      'api-foundation-session-slot',
+      'Session API-foundation selection belongs to another slot.',
+    );
+  }
+  const selected = validateSessionApiFoundation(
+    session.apiFoundation,
+    owner.slotId,
+  );
+  let record;
+  try {
+    record = validateApiFoundationRecord(owner.apiFoundation ?? null);
+  } catch {
+    throw refusal(
+      'api-foundation-session-mismatch',
+      'Session API-foundation selection has no valid durable record.',
+    );
+  }
+  if (
+    !selected ||
+    (record.phase !== 'activation-pending' && record.phase !== 'active') ||
+    record.deploymentUid !== selected.deploymentUid ||
+    record.desiredReplicas !== selected.desiredReplicas ||
+    JSON.stringify(sortedJson(record.binding)) !==
+      JSON.stringify(sortedJson(selected.binding)) ||
+    JSON.stringify(sortedJson(record.workerBinding)) !==
+      JSON.stringify(sortedJson(selected.workerBinding))
+  ) {
+    throw refusal(
+      'api-foundation-session-mismatch',
+      'Session API-foundation selection does not match the durable record.',
+    );
+  }
+  return selected;
+}
+
+/** @param {any} v @returns {any} key-sorted deep copy */
+function sortedJson(v) {
+  if (Array.isArray(v)) return v.map(sortedJson);
+  if (v && typeof v === 'object') {
+    /** @type {Record<string, any>} */
+    const out = {};
+    for (const k of Object.keys(v).sort()) out[k] = sortedJson(v[k]);
+    return out;
+  }
+  return v;
+}
+
+/**
+ * Status/stop consume the retained durable record, never CLI flags. A record
+ * that is present but not selected by the session stays explicit
+ * (`selected: false`), never silently absent. Absent record yields null.
+ *
+ * @param {{ slotId?: string, apiFoundation?: unknown } | null} owner
+ * @param {{ apiFoundation?: unknown } | null} [session]
+ * @returns {{ record: any, selected: boolean } | null}
+ */
+export function retainedApiFoundationSelection(owner, session = null) {
+  if (!owner || owner.apiFoundation === undefined) return null;
+  if (owner.apiFoundation === null) return null;
+  const record = validateApiFoundationRecord(owner.apiFoundation);
+  const selectedUid = /** @type {any} */ (session?.apiFoundation)?.deploymentUid;
+  return {
+    record,
+    selected:
+      record.deploymentUid !== null && selectedUid === record.deploymentUid,
+  };
+}
+
+/**
+ * @param {unknown} session
+ * @returns {boolean}
+ */
+export function hasPendingSpawn(session) {
+  return (
+    !!session &&
+    typeof session === 'object' &&
+    Object.hasOwn(session, 'pendingSpawn') &&
+    /** @type {Record<string, unknown>} */ (session).pendingSpawn !== undefined
+  );
+}
+
+const PENDING_KEYS = [
+  'attemptId',
+  'child',
+  'format',
+  'kind',
+  'prior',
+  'scope',
+  'startedAt',
+];
+const PENDING_SCOPE_KEYS = [
+  'checkoutPath',
+  'cluster',
+  'gamePort',
+  'namespace',
+  'slotId',
+  'tiltPort',
+];
+const CANONICAL_TICKS = /^(0|[1-9][0-9]*)$/;
+
+const isPlainObject = (/** @type {unknown} */ v) =>
+  !!v && typeof v === 'object' && !Array.isArray(v);
+
+const sameKeys = (/** @type {object} */ value, /** @type {string[]} */ keys) => {
+  const actual = Object.keys(value).sort();
+  return actual.length === keys.length && actual.every((k, i) => k === keys[i]);
+};
+
+/**
+ * Strict validation of the durable pre-spawn intent (EXECUTION 1.1) against
+ * the session record that carries it. Returns the intent; throws a
+ * `corrupt-session` refusal for any malformed, foreign or inconsistent shape.
+ * An optional owner pins the scope to the attached owner exactly.
+ *
+ * @param {Record<string, any>} session
+ * @param {{ slotId: string, worktreePath: string | null, cluster?: string, namespace: string, ports: { game: number, tilt: number } } | null} [owner]
+ */
+export function validatePendingSpawn(session, owner = null) {
+  const slotId = String(session?.slotId);
+  const bad = (/** @type {string} */ why) =>
+    refusal('corrupt-session', `Session for ${slotId} pendingSpawn ${why}.`);
+  const p = session?.pendingSpawn;
+  if (!isPlainObject(p)) throw bad('must be an object');
+  if (!sameKeys(p, PENDING_KEYS))
+    throw bad(`must contain exactly ${PENDING_KEYS.join(', ')}`);
+  if (p.format !== 1) throw bad('format is invalid');
+  if (!isCanonicalUuid(p.attemptId)) throw bad('attemptId is invalid');
+  if (p.kind !== 'tilt' && p.kind !== 'forward') throw bad('kind is invalid');
+  if (p.prior !== 'absent' && p.prior !== 'existing')
+    throw bad('prior is invalid');
+  if (typeof p.startedAt !== 'string' || Number.isNaN(Date.parse(p.startedAt)))
+    throw bad('startedAt is invalid');
+  const scope = p.scope;
+  if (!isPlainObject(scope) || !sameKeys(scope, PENDING_SCOPE_KEYS))
+    throw bad('scope is invalid');
+  if (
+    scope.cluster !== DEV_CLUSTER_NAME ||
+    scope.slotId !== session.slotId ||
+    scope.namespace !== session.namespace ||
+    scope.checkoutPath !== session.checkoutPath ||
+    typeof scope.checkoutPath !== 'string' ||
+    !isAbsolute(scope.checkoutPath) ||
+    scope.gamePort !== session.gamePort ||
+    scope.tiltPort !== session.tiltPort ||
+    !Number.isInteger(scope.gamePort) ||
+    !Number.isInteger(scope.tiltPort)
+  )
+    throw bad('scope does not match the session');
+  if (
+    owner &&
+    (scope.slotId !== owner.slotId ||
+      scope.namespace !== owner.namespace ||
+      scope.cluster !== owner.cluster ||
+      scope.checkoutPath !== owner.worktreePath ||
+      scope.gamePort !== owner.ports?.game ||
+      scope.tiltPort !== owner.ports?.tilt)
+  )
+    throw bad('scope does not match the owner');
+  const c = p.child;
+  if (c !== null) {
+    if (
+      !isPlainObject(c) ||
+      !sameKeys(c, ['pid', 'processStartTicks']) ||
+      !Number.isInteger(c.pid) ||
+      c.pid <= 0 ||
+      typeof c.processStartTicks !== 'string' ||
+      !CANONICAL_TICKS.test(c.processStartTicks)
+    )
+      throw bad('child is invalid');
+  }
+  if (p.kind === 'forward') {
+    if (p.prior !== 'existing') throw bad('forward requires an existing base');
+    if (
+      !Number.isInteger(session.pid) ||
+      session.pid <= 0 ||
+      typeof session.processStartTicks !== 'string' ||
+      !CANONICAL_TICKS.test(session.processStartTicks) ||
+      p.startedAt !== session.startedAt
+    )
+      throw bad('forward requires the exact Tilt base incarnation');
+  }
+  if (p.prior === 'absent') {
+    if (p.kind !== 'tilt') throw bad('absent base requires kind tilt');
+    if (
+      session.pid !== null ||
+      session.processStartTicks !== null ||
+      session.forwardPid !== null ||
+      session.forwardStartTicks !== null ||
+      session.startedAt !== p.startedAt ||
+      session.parked !== false ||
+      session.released !== false ||
+      session.parkIncomplete !== true ||
+      session.agentWorker !== undefined ||
+      session.apiFoundation !== undefined
+    )
+      throw bad('absent base must be the exact scoped stub');
+  }
+  return p;
+}
+
+/**
+ * Tri-state session read: `missing` is ENOENT only; anything else that cannot
+ * be read or validated is `unreadable` (I/O) or `corrupt` (content).
+ *
+ * @param {string} sessionRoot
+ * @param {string} slotId
+ * @returns {{ state: 'missing' } | { state: 'present', session: Record<string, any>, pending: boolean } | { state: 'unreadable' | 'corrupt', reason: string }}
+ */
+export function readEnvironmentSessionState(sessionRoot, slotId) {
+  const file = environmentSessionPath(sessionRoot, slotId);
+  let text;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch (error) {
+    if (/** @type {{ code?: unknown }} */ (error)?.code === 'ENOENT')
+      return { state: 'missing' };
+    return { state: 'unreadable', reason: 'session-unreadable' };
+  }
+  try {
+    const data = JSON.parse(text);
+    if (!isPlainObject(data) || data.slotId !== slotId)
+      return { state: 'corrupt', reason: 'session-corrupt' };
+    validateSessionAgentWorker(data.agentWorker, slotId);
+    validateSessionApiFoundation(data.apiFoundation, slotId);
+    const pending = hasPendingSpawn(data);
+    if (pending) validatePendingSpawn(data);
+    return { state: 'present', session: data, pending };
+  } catch {
+    return { state: 'corrupt', reason: 'session-corrupt' };
+  }
+}
+
 /**
  * @param {string} sessionRoot
  * @param {string} slotId
  */
 export function readEnvironmentSession(sessionRoot, slotId) {
-  const file = environmentSessionPath(sessionRoot, slotId);
-  if (!existsSync(file)) return null;
-  try {
-    const data = JSON.parse(readFileSync(file, 'utf8'));
-    if (!data || data.slotId !== slotId) {
-      throw refusal('corrupt-session', `Session for ${slotId} is corrupt.`);
-    }
-    validateSessionAgentWorker(data.agentWorker, slotId);
-    return data;
-  } catch (error) {
-    if (isAllocatorRefusal(error)) throw error;
-    throw refusal('corrupt-session', `Session for ${slotId} is unreadable.`);
-  }
+  const read = readEnvironmentSessionState(sessionRoot, slotId);
+  if (read.state === 'missing') return null;
+  if (read.state === 'present') return read.session;
+  throw refusal(
+    'corrupt-session',
+    `Session for ${slotId} is ${read.state === 'unreadable' ? 'unreadable' : 'corrupt'}.`,
+  );
 }
 
 /**
@@ -495,8 +954,53 @@ export function readEnvironmentSession(sessionRoot, slotId) {
 export function writeEnvironmentSession(sessionRoot, session) {
   const slotId = String(session.slotId);
   validateSessionAgentWorker(session.agentWorker, slotId);
+  validateSessionApiFoundation(session.apiFoundation, slotId);
+  if (hasPendingSpawn(session))
+    validatePendingSpawn(/** @type {Record<string, any>} */ (session));
   const file = environmentSessionPath(sessionRoot, slotId);
   writeDevSessionJsonAtomically(file, session);
+}
+
+/**
+ * Write one session record under the caller's slot lock and read it back.
+ * Refuses (no write) when the file is unreadable/corrupt or already carries a
+ * pending intent that the caller does not own (`replacePendingAttemptId`
+ * must equal the existing attemptId). Success means the complete matching
+ * JSON was observed, not power-loss durability.
+ *
+ * @param {string} sessionRoot
+ * @param {Record<string, unknown>} session
+ * @param {{ replacePendingAttemptId?: string | null }} [options]
+ * @returns {{ ok: true } | { ok: false, reason: string }}
+ */
+export function writeEnvironmentSessionVerified(
+  sessionRoot,
+  session,
+  options = {},
+) {
+  const slotId = String(session.slotId);
+  const current = readEnvironmentSessionState(sessionRoot, slotId);
+  if (current.state === 'unreadable' || current.state === 'corrupt')
+    return { ok: false, reason: current.reason };
+  if (
+    current.state === 'present' &&
+    current.pending &&
+    (!options.replacePendingAttemptId ||
+      current.session.pendingSpawn.attemptId !== options.replacePendingAttemptId)
+  )
+    return { ok: false, reason: 'pending-spawn' };
+  try {
+    writeEnvironmentSession(sessionRoot, session);
+  } catch {
+    return { ok: false, reason: 'write-failed' };
+  }
+  const back = readEnvironmentSessionState(sessionRoot, slotId);
+  if (
+    back.state !== 'present' ||
+    JSON.stringify(back.session) !== JSON.stringify(session)
+  )
+    return { ok: false, reason: 'readback-mismatch' };
+  return { ok: true };
 }
 
 /**
@@ -515,6 +1019,189 @@ export function readLegacyDevSession(worktree) {
     if (isAllocatorRefusal(error)) throw error;
     throw refusal('corrupt-session', 'Legacy dev session is unreadable.');
   }
+}
+
+/**
+ * Shared read-only ownership authority for a v2 selected slot. Pure except
+ * process reads; it never signals and never treats absence as proof.
+ *
+ * @param {{
+ *   owner: Record<string, any> | null | undefined,
+ *   session: Record<string, any> | null | undefined,
+ *   processDeps?: { pidAlive?: (pid: number) => boolean | null, readStartTicks?: (pid: number) => string | null },
+ *   checkout?: string | null,
+ *   requireIncarnation?: boolean,
+ * }} input
+ * @returns {{
+ *   state: 'absent' | 'active' | 'inactive' | 'parked' | 'conflict' | 'unknown',
+ *   reason: string,
+ *   tilt: ReturnType<typeof observeProcessIncarnation>,
+ *   forward: ReturnType<typeof observeProcessIncarnation>,
+ *   incarnation: null | { slotId: string, namespace: string, checkoutPath: string, gamePort: number, tiltPort: number, pid: number, processStartTicks: string, startedAt: string },
+ *   processesStopped: boolean,
+ * }}
+ */
+export function observeV2SessionOwnership(input) {
+  const { owner, session } = input;
+  const deps = input.processDeps ?? {};
+  const noProc = observeProcessIncarnation(null, deps);
+  const done = (state, reason, extra = {}) => ({
+    state,
+    reason,
+    tilt: noProc,
+    forward: noProc,
+    incarnation: null,
+    processesStopped: false,
+    ...extra,
+  });
+  const conflict = (reason, extra) => done('conflict', reason, extra);
+  // Owner gate: attached, kind cluster, canonical namespace, strict ports.
+  if (!isPlainObject(owner)) return conflict('owner-malformed');
+  if (
+    typeof owner.slotId !== 'string' ||
+    typeof owner.worktreePath !== 'string' ||
+    !isAbsolute(owner.worktreePath)
+  )
+    return conflict('owner-unattached');
+  if (owner.cluster !== DEV_CLUSTER_NAME) return conflict('cluster-mismatch');
+  if (owner.namespace !== deriveDevNamespace(owner.slotId))
+    return conflict('namespace-noncanonical');
+  if (
+    !Number.isInteger(owner.ports?.game) ||
+    !Number.isInteger(owner.ports?.tilt)
+  )
+    return conflict('owner-ports-invalid');
+  if (
+    input.checkout !== undefined &&
+    input.checkout !== null &&
+    resolve(input.checkout) !== owner.worktreePath
+  )
+    return conflict('checkout-mismatch');
+  const identityOf = (value) => {
+    if (value === null || value === undefined) return { ok: true, value: null };
+    if (
+      !isPlainObject(value) ||
+      !Number.isInteger(value.pid) ||
+      value.pid <= 0 ||
+      !(
+        (typeof value.startTimeJiffies === 'string' &&
+          CANONICAL_TICKS.test(value.startTimeJiffies)) ||
+        (Number.isSafeInteger(value.startTimeJiffies) &&
+          value.startTimeJiffies >= 0)
+      )
+    )
+      return { ok: false, value: null };
+    return {
+      ok: true,
+      value: { pid: value.pid, ticks: String(value.startTimeJiffies) },
+    };
+  };
+  const lease = identityOf(owner.lease);
+  const registered = identityOf(owner.processIdentity);
+  if (!lease.ok || !registered.ok) return conflict('legacy-identity-malformed');
+  if (session === null || session === undefined) {
+    return lease.value === null && registered.value === null
+      ? done('absent', 'no-session')
+      : conflict('legacy-identity-without-session');
+  }
+  if (!isPlainObject(session)) return done('unknown', 'session-malformed');
+  if (hasPendingSpawn(session)) {
+    try {
+      validatePendingSpawn(session, owner);
+    } catch {
+      return done('unknown', 'corrupt-pending-spawn');
+    }
+    return done('unknown', 'pending-spawn');
+  }
+  if (
+    session.slotId !== owner.slotId ||
+    session.namespace !== owner.namespace ||
+    typeof session.checkoutPath !== 'string' ||
+    session.checkoutPath !== owner.worktreePath ||
+    session.gamePort !== owner.ports.game ||
+    session.tiltPort !== owner.ports.tilt ||
+    (session.cluster !== undefined && session.cluster !== DEV_CLUSTER_NAME)
+  )
+    return conflict('session-scope-mismatch');
+  for (const flag of ['parked', 'released', 'stopped', 'parkIncomplete']) {
+    if (session[flag] !== undefined && typeof session[flag] !== 'boolean')
+      return conflict('session-flags-invalid');
+  }
+  for (const claimed of [lease.value, registered.value]) {
+    if (
+      claimed &&
+      (claimed.pid !== session.pid || claimed.ticks !== session.processStartTicks)
+    )
+      return conflict('legacy-identity-mismatch');
+  }
+  const tilt = observeProcessIncarnation(
+    { pid: session.pid, processStartTicks: session.processStartTicks },
+    deps,
+  );
+  const forward = observeProcessIncarnation(
+    { pid: session.forwardPid, processStartTicks: session.forwardStartTicks },
+    deps,
+  );
+  const incarnation =
+    tilt.state !== 'absent' &&
+    tilt.state !== 'unknown' &&
+    typeof session.startedAt === 'string' &&
+    session.startedAt !== ''
+      ? {
+          slotId: session.slotId,
+          namespace: session.namespace,
+          checkoutPath: session.checkoutPath,
+          gamePort: session.gamePort,
+          tiltPort: session.tiltPort,
+          pid: /** @type {number} */ (tilt.pid),
+          processStartTicks: /** @type {string} */ (tilt.processStartTicks),
+          startedAt: session.startedAt,
+        }
+      : null;
+  const out = (state, reason, processesStopped = false) => ({
+    state,
+    reason,
+    tilt,
+    forward,
+    incarnation,
+    processesStopped,
+  });
+  const gone = (o) => o.state === 'absent' || o.state === 'gone';
+  if (tilt.state === 'unknown' || forward.state === 'unknown')
+    return out('unknown', 'process-unknown');
+  const claimsPark = session.parked === true || session.released === true;
+  if (claimsPark && session.parkIncomplete !== true) {
+    if (
+      session.parked !== true ||
+      session.released !== true ||
+      session.stopped !== true
+    )
+      return out('conflict', 'park-flags-inconsistent');
+    if (tilt.state === 'owned' || forward.state === 'owned')
+      return out('conflict', 'parked-process-live');
+    // A reused historical PID only proves the old incarnation is gone.
+    return out('parked', 'parked', true);
+  }
+  if (session.parkIncomplete === true) {
+    return tilt.state === 'owned' || forward.state === 'owned' || claimsPark
+      ? out('conflict', 'park-incomplete')
+      : tilt.state === 'reused' || forward.state === 'reused'
+        ? out('conflict', 'process-reused')
+        : out('inactive', 'park-incomplete');
+  }
+  if (tilt.state === 'absent') return out('conflict', 'tilt-missing');
+  if (tilt.state === 'reused' || forward.state === 'reused')
+    return out('conflict', 'process-reused');
+  if (tilt.state === 'owned') {
+    if (session.stopped === true) return out('conflict', 'stopped-process-live');
+    if (!incarnation && input.requireIncarnation !== false)
+      return out('conflict', 'startedAt-invalid');
+    return out('active', 'active');
+  }
+  // Tilt is positively gone.
+  return forward.state === 'owned'
+    ? out('inactive', 'forward-cleanup-required')
+    : out('inactive', 'tilt-gone', gone(forward));
 }
 
 /**
@@ -578,6 +1265,22 @@ export function adoptLegacyEnvironmentSession(input) {
       `Legacy ${input.owner.slotId} process ownership is ${tilt.reason}/${forward.reason}.`,
     );
   }
+  const existing = readEnvironmentSessionState(
+    input.sessionRoot,
+    input.owner.slotId,
+  );
+  if (existing.state === 'unreadable' || existing.state === 'corrupt') {
+    throw refusal(
+      'session-state-unverified',
+      `Existing session for ${input.owner.slotId} cannot be verified; adoption refused.`,
+    );
+  }
+  if (existing.state === 'present' && existing.pending) {
+    throw refusal(
+      'pending-spawn',
+      `Session for ${input.owner.slotId} has a pending spawn; adoption refused.`,
+    );
+  }
   const adopted = {
     ...legacy,
     checkoutPath: checkout,
@@ -622,6 +1325,14 @@ export function stopSelectedEnvironment(input) {
       signalled: false,
       scaled: false,
       reason: 'already_stopped',
+    };
+  }
+  if (hasPendingSpawn(session)) {
+    return {
+      ok: false,
+      signalled: false,
+      scaled: false,
+      reason: 'pending_spawn',
     };
   }
   if (
@@ -720,6 +1431,9 @@ function reservationMatchesSession(owner, session) {
 /** The one optional Deployment (WR-E1-05); never a member of the fixed six. */
 export const OPTIONAL_AGENT_ROLE = 'agent-worker';
 
+/** The optional API-foundation Deployment (API-E1-14); not the legacy `game-api`. */
+export const OPTIONAL_API_ROLE = 'api-foundation';
+
 /**
  * Roles whose desired replicas are not the expected zero. The expected set is
  * the original six plus the optional role exactly when the selected current
@@ -731,7 +1445,7 @@ export const OPTIONAL_AGENT_ROLE = 'agent-worker';
  * @param {{ deploymentUid?: string | null } | null | undefined} agentRecord
  * @returns {string[]}
  */
-export function desiredLeftoverRoles(desired, agentRecord = null) {
+export function desiredLeftoverRoles(desired, agentRecord = null, apiRecord = undefined) {
   const leftover = PARKED_APPLICATION_ROLES.filter(
     (role) => desired?.[role] !== 0,
   );
@@ -745,11 +1459,28 @@ export function desiredLeftoverRoles(desired, agentRecord = null) {
   ) {
     leftover.push(OPTIONAL_AGENT_ROLE);
   }
+  // The API role (API-E1-14) is considered only when the caller supplies the
+  // selected durable record view: undefined keeps the prior behavior exactly,
+  // null means "no record" (a present resource is unexpected), a record must
+  // have an acknowledged UID and read back as exactly zero. Unknown (missing
+  // or non-numeric) never counts as zero.
+  if (apiRecord !== undefined) {
+    const apiPresent = Object.hasOwn(desired ?? {}, OPTIONAL_API_ROLE);
+    if (!apiRecord) {
+      if (apiPresent) leftover.push(OPTIONAL_API_ROLE);
+    } else if (
+      apiRecord.deploymentUid === null ||
+      !apiPresent ||
+      desired[OPTIONAL_API_ROLE] !== 0
+    ) {
+      leftover.push(OPTIONAL_API_ROLE);
+    }
+  }
   return leftover;
 }
 
-function desiredAreZero(desired, agentRecord = null) {
-  return desiredLeftoverRoles(desired, agentRecord).length === 0;
+function desiredAreZero(desired, agentRecord = null, apiRecord = undefined) {
+  return desiredLeftoverRoles(desired, agentRecord, apiRecord).length === 0;
 }
 
 /**
@@ -769,6 +1500,10 @@ function desiredAreZero(desired, agentRecord = null) {
  *   agentWorkerRecord?: object | null,
  *   agentWorkerReadError?: string | null,
  *   parkAgentWorker?: (record: object) => { ok: boolean, reason?: string },
+ *   apiFoundationRecord?: object | null,
+ *   apiFoundationReadError?: string | null,
+ *   parkApiFoundation?: (record: object) => { ok: boolean, reason?: string, laneReleased?: boolean, laneFrozen?: boolean, continuity?: object | null },
+ *   observeOwnership?: typeof observeV2SessionOwnership,
  *   activeConsumer?: string | null,
  *   processDeps: { pidAlive: (pid: number) => boolean, readStartTicks: (pid: number) => string | null },
  * }} input
@@ -790,6 +1525,10 @@ export function parkSelectedEnvironment(input) {
   // lock) is the only source of optional-role expectations; never the session
   // or an ambient flag. undefined/null means no optional role is known.
   const agentRecord = input.agentWorkerRecord ?? null;
+  // API-foundation record view (undefined = no API selection or knowledge:
+  // behavior is then identical to the Worker-only park).
+  const apiRecord = input.apiFoundationRecord;
+  const apiPresent = apiRecord !== undefined && apiRecord !== null;
   const agentGate = (reason) => ({
     ok: false,
     released: false,
@@ -798,8 +1537,37 @@ export function parkSelectedEnvironment(input) {
     reason,
     tenantIdentity,
   });
+  if (hasPendingSpawn(session)) {
+    // A pending spawn is custody of an unresolved child: no signal, scale,
+    // write or idempotent success is allowed from the park route.
+    return agentGate('pending_spawn');
+  }
   if (input.agentWorkerReadError) {
     return agentGate('agent_worker_record_unreadable');
+  }
+  if (input.apiFoundationReadError) {
+    return agentGate('api_foundation_record_unreadable');
+  }
+  if (apiPresent) {
+    try {
+      validateApiFoundationRecord(apiRecord);
+    } catch {
+      return agentGate('api_foundation_record_invalid');
+    }
+    // DER01 ownership first: a pendingSpawn, unknown or conflicting session is
+    // a refusal before any signal, scale, write or idempotent return. The
+    // durable pending marker is never cleared from this route.
+    if (session) {
+      const observed = (input.observeOwnership ?? observeV2SessionOwnership)({
+        owner: input.owner,
+        session,
+        processDeps: input.processDeps,
+        checkout: input.owner.worktreePath,
+      });
+      if (observed.state === 'unknown' || observed.state === 'conflict') {
+        return agentGate(`api_foundation_session_${observed.state}`);
+      }
+    }
   }
   if (agentRecord) {
     try {
@@ -821,6 +1589,28 @@ export function parkSelectedEnvironment(input) {
       return { ok: false, reason: 'agent_worker_park_failed' };
     }
   };
+  const runApiPark = () => {
+    if (typeof input.parkApiFoundation !== 'function') {
+      return { ok: false, reason: 'api_foundation_park_unavailable' };
+    }
+    try {
+      const outcome = input.parkApiFoundation(apiRecord);
+      return {
+        ok: outcome?.ok === true,
+        reason: outcome?.ok === true ? undefined : (outcome?.reason ?? 'api_foundation_park_failed'),
+        // Lane custody is reported next to, never instead of, the park outcome.
+        laneReleased: false,
+        laneFrozen: outcome?.laneFrozen !== false,
+        continuity: outcome?.continuity ?? null,
+      };
+    } catch {
+      return { ok: false, reason: 'api_foundation_park_failed', laneReleased: false, laneFrozen: true, continuity: null };
+    }
+  };
+  const apiReport = (outcome) =>
+    apiPresent && outcome
+      ? { apiFoundation: { laneReleased: false, laneFrozen: outcome.laneFrozen, continuity: outcome.continuity } }
+      : {};
   if (!session) {
     return {
       ok: false,
@@ -881,41 +1671,88 @@ export function parkSelectedEnvironment(input) {
       tenantIdentity,
     };
   }
-  if (session?.parked === true && input.portOccupied?.(input.owner.ports)) {
-    return {
-      ok: false,
-      released: false,
-      signalled: false,
-      scaled: false,
-      reason: 'conflicting_listener',
-      tenantIdentity,
-    };
+  // Only a strict `false` from the probe is a positive free-port observation.
+  // A missing probe, a throw, `'unknown'` or anything else is unverified and
+  // never releases, including the already-parked idempotent path.
+  const observePorts = () => {
+    if (typeof input.portOccupied !== 'function') return 'unknown';
+    try {
+      const seen = input.portOccupied(input.owner.ports);
+      return seen === false ? 'free' : seen === true ? 'occupied' : 'unknown';
+    } catch {
+      return 'unknown';
+    }
+  };
+  if (session?.parked === true) {
+    const seen = observePorts();
+    if (seen !== 'free') {
+      return {
+        ok: false,
+        released: false,
+        signalled: false,
+        scaled: false,
+        reason: seen === 'occupied' ? 'conflicting_listener' : 'port_unverified',
+        tenantIdentity,
+      };
+    }
   }
-  const assess = assessOwnedProcess(session, input.processDeps);
-  if (
-    !assess.owned &&
-    assess.reason !== 'not_running' &&
-    assess.reason !== 'missing_pid'
-  ) {
-    return {
-      ok: false,
-      released: false,
-      signalled: false,
-      scaled: false,
-      reason: assess.reason,
-      tenantIdentity,
-    };
+  // Both original incarnations are observed before any idempotent return.
+  const parkedClaim = session.parked === true;
+  const observeRecord = (record) =>
+    observeProcessIncarnation(record, input.processDeps);
+  const tiltSeen = observeRecord({
+    pid: session.pid,
+    processStartTicks: session.processStartTicks,
+  });
+  const forwardSeen = observeRecord({
+    pid: session.forwardPid,
+    processStartTicks: session.forwardStartTicks,
+  });
+  // A reused PID in an already parked record only proves the old incarnation
+  // is gone; before parking it fails closed under the existing policy.
+  const settled = (seen) =>
+    seen.state === 'gone' ||
+    seen.state === 'absent' ||
+    (parkedClaim && seen.state === 'reused');
+  for (const seen of [tiltSeen, forwardSeen]) {
+    if (seen.state !== 'owned' && !settled(seen)) {
+      // A missing recorded PID pair half (for example PID without ticks) is
+      // reported as the legacy reason; unobservable processes are unknown.
+      if (seen === forwardSeen && session.forwardPid == null) continue;
+      return {
+        ok: false,
+        released: false,
+        signalled: false,
+        scaled: false,
+        reason: seen.reason,
+        tenantIdentity,
+      };
+    }
   }
+  const tiltOwned = tiltSeen.state === 'owned';
+  const forwardOwned = forwardSeen.state === 'owned';
   if (
     session?.parked === true &&
-    !assess.owned &&
+    !tiltOwned &&
+    !forwardOwned &&
     !input.owner.lease &&
-    desiredAreZero(readDesired(input.owner.namespace), agentRecord)
+    desiredAreZero(
+      readDesired(input.owner.namespace),
+      agentRecord,
+      apiPresent ? apiRecord : undefined,
+    )
   ) {
+    // Same evidence again: every known retained role must still verify (API
+    // first, then the Worker); a retained unselected API at zero verifies and
+    // is never removed.
+    let apiSeen = null;
+    if (apiPresent) {
+      apiSeen = runApiPark();
+      if (!apiSeen.ok) return { ...agentGate(apiSeen.reason), ...apiReport(apiSeen) };
+    }
     if (agentRecord) {
-      // Same evidence again: a known retained role must still verify.
       const verified = runAgentPark();
-      if (!verified.ok) return agentGate(verified.reason);
+      if (!verified.ok) return { ...agentGate(verified.reason), ...apiReport(apiSeen) };
     }
     return {
       ok: true,
@@ -925,51 +1762,28 @@ export function parkSelectedEnvironment(input) {
       scaled: false,
       reason: 'already_parked',
       tenantIdentity,
+      ...apiReport(apiSeen),
     };
   }
   const signal = input.signal ?? (() => {});
   const stoppedProcess = (record) => {
-    const seen = assessOwnedProcess(record, input.processDeps);
+    const seen = observeRecord(record);
     return (
-      !seen.owned &&
-      (seen.reason === 'not_running' ||
-        seen.reason === 'missing_pid' ||
-        seen.reason === 'start_time_mismatch')
+      seen.state === 'gone' || seen.state === 'absent' || seen.state === 'reused'
     );
   };
   let signalled = false;
   const targets = [];
-  if (assess.owned)
+  if (tiltOwned)
     targets.push({
       pid: session.pid,
       processStartTicks: session.processStartTicks,
     });
-  const forward = assessOwnedProcess(
-    {
-      pid: session.forwardPid,
-      processStartTicks: session.forwardStartTicks,
-    },
-    input.processDeps,
-  );
-  if (forward.owned)
+  if (forwardOwned)
     targets.push({
       pid: session.forwardPid,
       processStartTicks: session.forwardStartTicks,
     });
-  else if (
-    forward.reason !== 'not_running' &&
-    forward.reason !== 'missing_pid' &&
-    session.forwardPid
-  ) {
-    return {
-      ok: false,
-      released: false,
-      signalled: false,
-      scaled: false,
-      reason: forward.reason,
-      tenantIdentity,
-    };
-  }
   const failSignal = () => {
     writeEnvironmentSession(input.sessionRoot, {
       ...session,
@@ -987,32 +1801,41 @@ export function parkSelectedEnvironment(input) {
       tenantIdentity,
     };
   };
+  const markIncomplete = () =>
+    writeEnvironmentSession(input.sessionRoot, {
+      ...session,
+      processesStopped: false,
+      parkIncomplete: true,
+      released: false,
+      parked: false,
+    });
+  // Original PID and start ticks are verified immediately before every signal.
+  // An unobservable process is never gone: incomplete record, no scale.
+  const verifiedOrStopped = (target) => {
+    const seen = observeRecord(target);
+    if (seen.state === 'owned') return { owned: true };
+    if (stoppedProcess(target)) return { owned: false };
+    markIncomplete();
+    return {
+      owned: false,
+      failure: {
+        ok: false,
+        released: false,
+        signalled,
+        scaled: false,
+        reason: seen.reason,
+        tenantIdentity,
+      },
+    };
+  };
   // Tilt is recorded first. Its exit is confirmed before the forwarder is signalled.
   for (const target of targets) {
-    const again = assessOwnedProcess(target, input.processDeps);
-    if (!again.owned) {
-      if (stoppedProcess(target)) continue;
-      return {
-        ok: false,
-        released: false,
-        signalled,
-        scaled: false,
-        reason: again.reason,
-        tenantIdentity,
-      };
-    }
-    const beforeSignal = assessOwnedProcess(target, input.processDeps);
-    if (!beforeSignal.owned) {
-      if (stoppedProcess(target)) continue;
-      return {
-        ok: false,
-        released: false,
-        signalled,
-        scaled: false,
-        reason: beforeSignal.reason,
-        tenantIdentity,
-      };
-    }
+    const again = verifiedOrStopped(target);
+    if (again.failure) return again.failure;
+    if (!again.owned) continue;
+    const beforeSignal = verifiedOrStopped(target);
+    if (beforeSignal.failure) return beforeSignal.failure;
+    if (!beforeSignal.owned) continue;
     try {
       signal(Number(target.pid), 'SIGTERM');
     } catch {
@@ -1030,49 +1853,15 @@ export function parkSelectedEnvironment(input) {
     let gone = waitForExit(40);
     if (!gone) {
       // Re-check PID and start time. A reused PID must not receive SIGKILL.
-      const stillOwned = assessOwnedProcess(target, input.processDeps);
+      const stillOwned = verifiedOrStopped(target);
+      if (stillOwned.failure) return stillOwned.failure;
       if (!stillOwned.owned) {
-        if (stoppedProcess(target)) {
-          gone = true;
-        } else {
-          writeEnvironmentSession(input.sessionRoot, {
-            ...session,
-            processesStopped: false,
-            parkIncomplete: true,
-            released: false,
-            parked: false,
-          });
-          return {
-            ok: false,
-            released: false,
-            signalled,
-            scaled: false,
-            reason: stillOwned.reason,
-            tenantIdentity,
-          };
-        }
+        gone = true;
       } else {
-        const beforeKill = assessOwnedProcess(target, input.processDeps);
+        const beforeKill = verifiedOrStopped(target);
+        if (beforeKill.failure) return beforeKill.failure;
         if (!beforeKill.owned) {
-          if (stoppedProcess(target)) {
-            gone = true;
-          } else {
-            writeEnvironmentSession(input.sessionRoot, {
-              ...session,
-              processesStopped: false,
-              parkIncomplete: true,
-              released: false,
-              parked: false,
-            });
-            return {
-              ok: false,
-              released: false,
-              signalled,
-              scaled: false,
-              reason: beforeKill.reason,
-              tenantIdentity,
-            };
-          }
+          gone = true;
         } else {
           // Under memory pressure Tilt can ignore SIGTERM for the whole polite wait.
           try {
@@ -1102,7 +1891,8 @@ export function parkSelectedEnvironment(input) {
       };
     }
   }
-  if (input.portOccupied?.(input.owner.ports)) {
+  const portsSeen = observePorts();
+  if (portsSeen !== 'free') {
     writeEnvironmentSession(input.sessionRoot, {
       ...session,
       processesStopped: true,
@@ -1115,7 +1905,7 @@ export function parkSelectedEnvironment(input) {
       released: false,
       signalled,
       scaled: false,
-      reason: 'conflicting_listener',
+      reason: portsSeen === 'occupied' ? 'conflicting_listener' : 'port_unverified',
       tenantIdentity,
     };
   }
@@ -1134,6 +1924,22 @@ export function parkSelectedEnvironment(input) {
       parked: false,
     });
     return { ...agentGate('agent_worker_session_mismatch'), signalled };
+  }
+  // A session API selection must match the selected record; otherwise it is
+  // stale: writers are stopped, nothing further is mutated or released.
+  const sessionApi = session.apiFoundation;
+  if (
+    sessionApi !== undefined &&
+    (!apiPresent || apiRecord.deploymentUid !== sessionApi?.deploymentUid)
+  ) {
+    writeEnvironmentSession(input.sessionRoot, {
+      ...session,
+      processesStopped: signalled || session.processesStopped === true,
+      parkIncomplete: true,
+      released: false,
+      parked: false,
+    });
+    return { ...agentGate('api_foundation_session_mismatch'), signalled };
   }
   const scaleRole = input.scaleRole ?? (() => {});
   const scaled = [];
@@ -1161,8 +1967,16 @@ export function parkSelectedEnvironment(input) {
       scaledRoles: scaled,
     };
   }
-  // The optional role is parked only here: Tilt and the forwarder are gone,
-  // the six roles are scaled, and only a known exact UID is ever mutated.
+  // The optional roles are parked only here: Tilt and the forwarder are gone,
+  // the six roles are scaled, and only a known exact UID is ever mutated. The
+  // API is parked FIRST, then the Worker through its existing owner; both
+  // outcomes are kept even when the first fails.
+  let apiFailure = null;
+  let apiOutcome = null;
+  if (apiPresent) {
+    apiOutcome = runApiPark();
+    if (!apiOutcome.ok) apiFailure = apiOutcome;
+  }
   let agentFailure = null;
   if (agentRecord) {
     agentFailure =
@@ -1172,8 +1986,12 @@ export function parkSelectedEnvironment(input) {
     if (agentFailure.ok) agentFailure = null;
   }
   const desired = readDesired(input.owner.namespace);
-  const leftover = desiredLeftoverRoles(desired, agentRecord);
-  if (agentFailure || leftover.length > 0) {
+  const leftover = desiredLeftoverRoles(
+    desired,
+    agentRecord,
+    input.apiFoundationRecord,
+  );
+  if (apiFailure || agentFailure || leftover.length > 0) {
     writeEnvironmentSession(input.sessionRoot, {
       ...session,
       processesStopped: signalled || session.processesStopped === true,
@@ -1188,18 +2006,30 @@ export function parkSelectedEnvironment(input) {
       signalled,
       scaled: true,
       reason:
+        apiFailure?.reason ??
         agentFailure?.reason ??
         (!agentRecord && leftover.includes(OPTIONAL_AGENT_ROLE)
           ? 'unexpected_optional_resource'
-          : 'replicas_not_zero'),
+          : input.apiFoundationRecord === null &&
+              leftover.includes(OPTIONAL_API_ROLE)
+            ? 'unexpected_api_resource'
+            : 'replicas_not_zero'),
       tenantIdentity,
       ...(leftover.length > 0 ? { leftoverRoles: leftover } : {}),
+      ...(apiFailure && agentFailure
+        ? { secondaryFailure: agentFailure.reason }
+        : {}),
+      ...apiReport(apiOutcome),
     };
   }
   if (input.clearReservation) input.clearReservation(input.owner);
   // The retained optional record stays in the registry; the session selection
   // belongs only to an active launch and is dropped on a verified park.
-  const { agentWorker: _released, ...releasedSession } = session;
+  const {
+    agentWorker: _released,
+    apiFoundation: _apiReleased,
+    ...releasedSession
+  } = session;
   writeEnvironmentSession(input.sessionRoot, {
     ...releasedSession,
     stopped: true,
@@ -1216,6 +2046,7 @@ export function parkSelectedEnvironment(input) {
     scaled: true,
     reason: 'parked',
     tenantIdentity,
+    ...apiReport(apiOutcome),
   };
 }
 

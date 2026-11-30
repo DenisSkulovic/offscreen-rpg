@@ -6,13 +6,11 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { namespaceRefusal } from '@offscreen/temporal-runtime/client';
 import type { AgentConfig } from './config.js';
 import { Refusal } from './diagnostics.js';
 
 export const NAMESPACE_DEADLINE_MS = 5000;
-/** temporal.api.enums.v1.NamespaceState.NAMESPACE_STATE_REGISTERED */
-const REGISTERED_ENUM = 1;
-const REGISTERED_NAME = 'NAMESPACE_STATE_REGISTERED';
 
 /** Exact pins the receipt must carry (mirrors package.json and the Worker bundle build). */
 export const EXPECTED_PINS: Readonly<Record<string, string>> = Object.freeze({
@@ -76,14 +74,8 @@ export async function verifyNamespace(
     if (error instanceof Refusal) throw error;
     throw new Refusal('namespace-unreadable');
   }
-  const info = record(record(response)?.namespaceInfo);
-  if (info === null) throw new Refusal('namespace-unreadable');
-  if (info.name !== config.namespace || info.id !== config.namespaceId) {
-    throw new Refusal('namespace-mismatch');
-  }
-  if (info.state !== REGISTERED_ENUM && info.state !== REGISTERED_NAME) {
-    throw new Refusal('namespace-state');
-  }
+  const refusal = namespaceRefusal(response, config);
+  if (refusal !== null) throw new Refusal(refusal);
 }
 
 export interface BundleAdmission {

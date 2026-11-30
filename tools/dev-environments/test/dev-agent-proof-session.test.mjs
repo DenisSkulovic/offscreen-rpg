@@ -50,6 +50,7 @@ const binding = () => {
   for (const n of NODES) nodes[n] = { configId: CONFIG, manifestDigest: MANIFEST, targetDigest: DIGEST };
   return { ref: `offscreen-dev-workspace:agent-${FP}`, fingerprint: FP, digest: DIGEST, bundleSha256: 'e'.repeat(64), nodes };
 };
+const goodProof = () => ({ ref: binding().ref, fingerprint: FP, digest: DIGEST, nodes: structuredClone(binding().nodes) });
 const rec = (phase) => ({
   version: 1, namespaceUid: NS_UID, temporalNamespaceId: TEMPORAL_ID, deploymentUid: ['prepare-pending', 'create-pending'].includes(phase) ? null : DEP_UID,
   createAttemptId: ATTEMPT, phase, binding: phase === 'prepare-pending' ? null : binding(), desiredReplicas: 2,
@@ -74,10 +75,11 @@ function world() {
   const pod = (i) => ({
     metadata: { uid: POD_UIDS[i], name: `agent-worker-x-${i}`, ownerReferences: ownerRef('ReplicaSet', RS_UID) },
     spec: { nodeName: NODES[0], containers: [container()] },
-    status: { phase: 'Running', conditions: [{ type: 'Ready', status: 'True' }], containerStatuses: [{ ready: true, image: `docker.io/library/${REF}`, imageID: `docker.io/library/x@${IMAGE_ID}` }] },
+    status: { phase: 'Running', conditions: [{ type: 'Ready', status: 'True' }], containerStatuses: [{ name: 'agent-worker', containerID: `containerd://c${i}`, restartCount: 0, ready: true, image: `docker.io/library/${REF}`, imageID: `docker.io/library/x@${IMAGE_ID}` }] },
   });
   return {
     ok: true,
+    namespaceObject: { name: NS, uid: NS_UID },
     deployment: {
       metadata: { uid: DEP_UID, namespace: NS, generation: 2, annotations: { 'deployment.kubernetes.io/revision': '1' } },
       spec: { replicas: 2, template: { spec: { containers: [container()] } } },
@@ -127,7 +129,7 @@ function fixture({ script, failFsync, failWrite, observeAfterEnd } = {}) {
   wl.release();
   writeEnvironmentSession(environmentSessionRoot(root), {
     slotId: 'dev-1', namespace: NS, checkoutPath: CHECKOUT, gamePort: 13104, tiltPort: 13106,
-    pid: 40, processStartTicks: '100', forwardPid: 41, forwardStartTicks: '100', consumerId: 'c',
+    pid: 40, processStartTicks: '100', forwardPid: 41, forwardStartTicks: '100', consumerId: 'c', startedAt: '2026-11-29T00:00:00.000Z',
     agentWorker: { binding: binding(), deploymentUid: DEP_UID, desiredReplicas: 2, generation: 2, memoryProfile: 'lean' },
   });
   const w = world();
@@ -163,7 +165,7 @@ function fixture({ script, failFsync, failWrite, observeAfterEnd } = {}) {
         if (observeAfterEnd && f.ended) o.pods[0].metadata.uid = '77777777-7777-4777-8777-777777777771';
         return o;
       },
-      resolveImageIds: () => [IMAGE_ID],
+      verifyImage: () => goodProof(),
       loadManifest: () => structuredClone(world().deployment),
       processDeps: { pidAlive: () => true, readStartTicks: () => '100' },
       timeouts: { proofMs: 3000, settleMs: 50, killGraceMs: 50 },
@@ -674,4 +676,216 @@ test('history reads: three successive settled reads of one Run succeed; a repeat
     const attempt2 = await malformedRun(m, { attempt: 2, missionId: '90000000-0000-4000-8000-000000000002' });
     void attempt2; // attempt-specific operation identity (fallback repeat) is a distinct stage key
   } finally { m.cleanup(); }
+});
+
+// ---- API-E1-12 T03: exclusive API lane vs the proof session ------------------------------------------------
+import { registryFilePath } from '../src/domain/dev-worktree-registry.mjs';
+import { withOwnedAgentExec } from '../src/application/dev-agent-client.mjs';
+
+const API_PHASES = ['prepare-pending', 'create-pending', 'parked', 'activation-pending', 'active', 'park-incomplete'];
+const API_PROOF = '/app/apps/agent-worker/dist/client/proof.js';
+
+function apiRecordFor(phase) {
+  const nodes = {};
+  for (const n of NODES) nodes[n] = { configId: CONFIG, manifestDigest: MANIFEST, targetDigest: DIGEST };
+  const wb = binding();
+  const record = {
+    version: 1, phase, namespaceUid: NS_UID, temporalNamespaceId: TEMPORAL_ID, deploymentUid: '77777777-7777-4777-8777-777777777777', createAttemptId: ATTEMPT,
+    desiredReplicas: 1,
+    binding: { ref: `offscreen-dev-workspace:api-foundation-${'1'.repeat(64)}`, fingerprint: '1'.repeat(64), digest: DIGEST, nodes },
+    workerBinding: { deploymentUid: DEP_UID, ref: wb.ref, digest: wb.digest, bundleSha256: wb.bundleSha256, temporalNamespaceId: TEMPORAL_ID },
+    manifestSha256: '8'.repeat(64),
+    journal: { device: '64769', inode: '1234', records: 1, bytes: 200, sha256: 'a'.repeat(64) },
+  };
+  if (phase === 'prepare-pending') Object.assign(record, { deploymentUid: null, binding: null, workerBinding: null, manifestSha256: null });
+  if (phase === 'create-pending') Object.assign(record, { deploymentUid: null, manifestSha256: null });
+  if (phase === 'parked') record.desiredReplicas = 0;
+  return record;
+}
+/** Direct registry write (test-only); undefined removes the retained field. */
+function setApiRecord(root, value) {
+  const snapshot = JSON.parse(readFileSync(registryFilePath(root), 'utf8'));
+  if (value === undefined) delete snapshot.environmentsById['dev-1'].apiFoundation;
+  else snapshot.environmentsById['dev-1'].apiFoundation = value;
+  writeRegistry(root, snapshot);
+}
+function apiFx(phase, opts) {
+  const f = fixture(opts);
+  if (phase) setApiRecord(f.root, apiRecordFor(phase));
+  return f;
+}
+const slotOf = (f) => ({ registryRoot: f.root, slotId: 'dev-1', image: IMAGE_ID });
+const noJournal = (f) => realFs.existsSync(f.journalPath) === false;
+
+test('API-E1-12 T03 every API phase: burst and malformed refuse with agent-exec-api-lane before intent, journal or spawn', async () => {
+  for (const phase of API_PHASES) {
+    for (const [label, start] of [['burst', (f) => burst(f)], ['malformed', (f) => malformedRun(f)]]) {
+      const f = apiFx(phase, { script: label === 'burst' ? goodScript() : malScript() });
+      try {
+        const r = await start(f);
+        assert.equal(r.ok, false, `${phase} ${label}`);
+        assert.equal(r.started, false);
+        assert.equal(r.reason, 'agent-exec-api-lane', `${phase} ${label}`);
+        assert.equal(f.spawns, 0);
+        assert.equal(f.sent.length, 0);
+        assert.equal(noJournal(f), true, `${phase} ${label}: no journal/intent created`);
+        assert.equal(f.releases, 1, 'lock released once');
+      } finally { f.cleanup(); }
+    }
+  }
+});
+
+test('API-E1-12 T03 every API phase: history session passes with exact fixed argv and one history-begin frame', async () => {
+  for (const phase of API_PHASES) {
+    const f = apiFx(phase, { script: histScript() });
+    try {
+      const r = await historyRun(f);
+      assert.equal(r.ok, true, `${phase}: ${JSON.stringify(r)}`);
+      assert.equal(r.exec.identity.apiLane, true);
+      assert.equal(f.spawns, 1);
+      assert.deepEqual(f.args.slice(-6), ['--', 'node', API_PROOF, '--history-only', MAL_ID, MAL_RUN], `${phase} argv`);
+      assert.equal(f.args.slice(f.args.indexOf('--')).length, 6, 'no extra args');
+      assert.deepEqual(f.sent.map((x) => x.kind), ['history-begin']);
+      assert.equal(f.sent[0].missionId, MAL_ID);
+      assert.equal(f.sent[0].temporalRunId, MAL_RUN);
+      assert.ok(idx(f.events, 'fsync:intent') < idx(f.events, 'spawn'));
+      assert.deepEqual(journalRecords(f).map((x) => x.type), ['intent', 'history-result', 'final']);
+    } finally { f.cleanup(); }
+  }
+});
+
+test('API-E1-12 T03 only runHistorySession supplies the discriminator, and it matches the history-begin frame', async () => {
+  const seen = [];
+  const spy = (input, hooks, d) => { seen.push(input); return withOwnedAgentExec(input, hooks, d); };
+  const b = fixture({ script: goodScript() });
+  try {
+    b.deps.withExec = spy;
+    assert.equal((await burst(b)).ok, true);
+  } finally { b.cleanup(); }
+  const m = fixture({ script: malScript() });
+  try {
+    m.deps.withExec = spy;
+    assert.equal((await malformedRun(m, { historyOnly: { missionId: MAL_ID, temporalRunId: MAL_RUN } })).ok, true);
+  } finally { m.cleanup(); }
+  const h = fixture({ script: histScript() });
+  try {
+    h.deps.withExec = spy;
+    assert.equal((await historyRun(h)).ok, true);
+    assert.deepEqual(h.sent.map((x) => ({ kind: x.kind, missionId: x.missionId, temporalRunId: x.temporalRunId })), [{ kind: 'history-begin', missionId: MAL_ID, temporalRunId: MAL_RUN }]);
+  } finally { h.cleanup(); }
+  assert.equal(seen.length, 3);
+  assert.equal(Object.hasOwn(seen[0], 'historyOnly'), false, 'burst has no discriminator');
+  assert.equal(Object.hasOwn(seen[1], 'historyOnly'), false, 'malformed has no discriminator');
+  assert.deepEqual(seen[2].historyOnly, { missionId: MAL_ID, temporalRunId: MAL_RUN });
+  assert.deepEqual(Object.keys(seen[2]).sort(), ['historyOnly', 'mode', 'registryRoot', 'slotId']);
+  // and on an API lane a smuggled discriminator on burst/malformed still refuses
+  const f = apiFx('active', { script: goodScript() });
+  try {
+    const r = await burst(f, { historyOnly: { missionId: MAL_ID, temporalRunId: MAL_RUN } });
+    assert.equal(r.reason, 'agent-exec-api-lane');
+    assert.equal(f.spawns, 0);
+    assert.equal(noJournal(f), true);
+  } finally { f.cleanup(); }
+});
+
+test('API-E1-12 T03 injected exec deps cannot bypass the lane for burst or malformed', async () => {
+  for (const start of [(f) => burst(f), (f) => malformedRun(f)]) {
+    const f = apiFx('active', { script: goodScript() });
+    try {
+      Object.assign(f.deps.exec, {
+        readApiFoundationRecord: () => null, assertApiLane: () => false, apiFoundation: null, readOnly: true,
+        historyOnly: { missionId: MAL_ID, temporalRunId: MAL_RUN }, mode: 'history',
+      });
+      const r = await start(f);
+      assert.equal(r.ok, false);
+      assert.equal(r.reason, 'agent-exec-api-lane');
+      assert.equal(f.spawns, 0);
+      assert.equal(noJournal(f), true);
+    } finally { f.cleanup(); }
+  }
+});
+
+test('API-E1-12 T03 invalid or corrupt record refuses burst, malformed and history before intent', async () => {
+  for (const bad of [null, { version: 9 }, { ...apiRecordFor('active'), extra: 1 }, []]) {
+    for (const start of [(f) => burst(f), (f) => malformedRun(f), (f) => historyRun(f)]) {
+      const f = fixture({ script: histScript() });
+      try {
+        setApiRecord(f.root, bad);
+        const r = await start(f);
+        assert.equal(r.ok, false);
+        assert.equal(r.reason, 'agent-exec-api-record', JSON.stringify(bad));
+        assert.equal(f.spawns, 0);
+        assert.equal(noJournal(f), true);
+      } finally { f.cleanup(); }
+    }
+  }
+});
+
+test('API-E1-12 T03 ordinary Worker slot: history keeps the plain proof argv and the same history-begin wire; burst unchanged', async () => {
+  const f = fixture({ script: histScript() });
+  try {
+    const r = await historyRun(f);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(r.exec.identity.apiLane, false);
+    assert.deepEqual(f.args.slice(-3), ['--', 'node', API_PROOF]);
+    assert.equal(f.args.includes('--history-only'), false);
+    assert.deepEqual(f.sent.map((x) => x.kind), ['history-begin']);
+    assert.deepEqual(f.sent[0], { v: 1, runId: MAL_RUN, kind: 'history-begin', missionId: MAL_ID, temporalRunId: MAL_RUN });
+  } finally { f.cleanup(); }
+  const b = fixture({ script: goodScript() });
+  try {
+    assert.equal((await burst(b)).ok, true);
+    assert.deepEqual(b.args.slice(-3), ['--', 'node', API_PROOF]);
+  } finally { b.cleanup(); }
+});
+
+test('API-E1-12 T03 record appears between first read and spawn: burst refuses before spawn; history lane change refuses before spawn', async () => {
+  for (const [label, start, id] of [['burst', (f) => burst(f), 'agent-exec-api-lane'], ['history', (f) => historyRun(f), 'agent-exec-pod']]) {
+    const f = fixture({ script: label === 'burst' ? goodScript() : histScript() });
+    try {
+      const real = f.deps.exec.observe;
+      let n = 0;
+      f.deps.exec.observe = (o) => { n += 1; if (n === 1) setApiRecord(f.root, apiRecordFor('active')); return real(o); };
+      const r = await start(f);
+      assert.equal(r.ok, false, label);
+      assert.equal(r.started, false);
+      assert.equal(r.reason, id, label);
+      assert.equal(f.spawns, 0, label);
+      assert.equal(f.releases, 1);
+    } finally { f.cleanup(); }
+  }
+});
+
+test('API-E1-12 T03 record removed or corrupted before spawn or before final identity: history is never reported as success', async () => {
+  // before spawn (second identity read)
+  for (const [label, next, id] of [['corrupted', { version: 9 }, 'agent-exec-api-record'], ['removed', undefined, 'agent-exec-pod']]) {
+    const f = apiFx('active', { script: histScript() });
+    try {
+      const real = f.deps.exec.observe;
+      let n = 0;
+      f.deps.exec.observe = (o) => { n += 1; if (n === 1) setApiRecord(f.root, next); return real(o); };
+      const r = await historyRun(f);
+      assert.equal(r.ok, false, label);
+      assert.equal(r.started, false);
+      assert.equal(r.reason, id, label);
+      assert.equal(f.spawns, 0);
+    } finally { f.cleanup(); }
+  }
+  // after spawn, before final identity
+  for (const [label, next] of [['corrupted', { version: 9 }], ['removed', undefined]]) {
+    const f = apiFx('active', {
+      script: (ctx, frame) => { setApiRecord(ctx.fixture.root, next); histScript()(ctx, frame); },
+    });
+    try {
+      const r = await historyRun(f);
+      assert.equal(r.started, true, label);
+      assert.equal(r.ok, false, label);
+      assert.equal(r.reason, 'final-identity-unverified', label);
+      assert.equal(r.exec.finalIdentity, null);
+      const fin = journalRecords(f).find((x) => x.type === 'final');
+      assert.equal(fin.success, false);
+      assert.equal(fin.finalIdentityVerified, false);
+      assert.equal(f.releases, 1);
+    } finally { f.cleanup(); }
+  }
 });

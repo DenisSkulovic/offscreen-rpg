@@ -6,6 +6,7 @@ import { assertSessionAgentWorkerMatchesRecord } from '../domain/dev-environment
 import {
   collectAgentWorkerObservation,
   loadFrozenAgentManifest,
+  obtainAgentImageProof,
 } from './dev-agent-observation.mjs';
 import { readSelectedAgentRecord } from './dev-agent-park.mjs';
 import { AGENT_DEPLOYMENT } from './dev-agent-startup.mjs';
@@ -41,6 +42,7 @@ function unownedAgentDeployment(namespace, run) {
  *   readRecord?: typeof readSelectedAgentRecord,
  *   collect?: typeof collectAgentWorkerObservation,
  *   loadManifest?: typeof loadFrozenAgentManifest,
+ *   verifyImage?: (binding: object) => object,
  * }} input
  */
 export function collectAgentWorkerStatusInput(input) {
@@ -81,5 +83,11 @@ export function collectAgentWorkerStatusInput(input) {
   } catch {
     sessionAgent = undefined;
   }
-  return { record, observation, manifest, session: sessionAgent };
+  // One fresh read-only image proof per requested active status. Any failure is
+  // a missing proof (non-ready); never defaulted from stored or tag identity.
+  const imageProof =
+    record?.phase === 'active' && observation?.ok === true
+      ? obtainAgentImageProof(input.verifyImage, record.binding)
+      : null;
+  return { record, observation, manifest, session: sessionAgent, imageProof };
 }
