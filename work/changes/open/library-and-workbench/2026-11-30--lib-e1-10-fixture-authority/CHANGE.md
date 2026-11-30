@@ -1,6 +1,6 @@
 # LIB-E1-10 | Private contract-faithful SQL fixture authority
 
-**Status:** PROPOSED; independent implementation-readiness pending; not commissioned. **Baseline:** `32ee651bc613bbf97fcad23a767c288d614f74cc` (`main`). **Architecture:** [569841a32c7db72fb5f033e7d5916f56961b9d35](../../../../designs/open/library-and-workbench/OWNER-ACCEPTANCE.md). **Integration target:** `implementation/library-and-workbench` only on explicit later commission; isolated `change/lib-e1-10-fixture-authority` worktree. [Group register](../README.md).
+**Status:** Corrected H01–H07 candidate; focused independent readiness pending; not commissioned. **Baseline:** `20d9adcc20c2c0755ff39b57a5ced09b4a6280b4` (`main`). **Architecture:** [569841a32c7db72fb5f033e7d5916f56961b9d35](../../../../designs/open/library-and-workbench/OWNER-ACCEPTANCE.md). **Integration target:** `implementation/library-and-workbench` only on explicit later commission; isolated `change/lib-e1-10-fixture-authority` worktree. [Group register](../README.md).
 
 **Outcome:** Test-only bounded authoritative tables, exact intent/invocation/consultation/body/result bindings and atomic selector caller.
 
@@ -17,5 +17,6 @@
 - `packages/domain/library/test/fixtures/mission.ts`
 - `packages/domain/library/test/fixtures/publication.ts`
 - `packages/domain/library/test/fixtures/composition.ts`
+- `packages/domain/library/test/fixtures/fault-controller.ts`
 
 No production app wiring, legacy migration/cutover, provider credentials/calls, native operation, deployment, destructive cleanup, queue edit or successor commission. Use separate worktree and existing join lock. No independent Ready, implementation acceptance or native permission inferred. [TASKS](TASKS.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md). Parent selects exactly one eligible card; serialize cards in this Change. Assigned proof only; no broad suites by default.
