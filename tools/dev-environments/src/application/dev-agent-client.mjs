@@ -141,6 +141,9 @@ function assertApiLane(input) {
     }
   } else if (!input.historyOnly) {
     throw refusal('agent-exec-api-lane', 'API-foundation lane refuses unrestricted proof mode.');
+  } else if (!UUID_V4.test(input.historyOnly.missionId)) {
+    // Enforced here, before beforeSpawn and any intent, so a non-v4 mission never journals.
+    throw refusal('agent-exec-api-lane', 'API-foundation history requires a UUIDv4 mission.');
   }
   return true;
 }
