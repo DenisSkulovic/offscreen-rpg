@@ -1975,3 +1975,241 @@ for (const parked of [false, true]) {
     });
   }
 }
+
+// ---------------------------------------------------------------------------
+// API-E1-10 T04: apiFoundation flags, session selection and retained record
+// (appended; pre-existing fixtures above are untouched).
+// ---------------------------------------------------------------------------
+import {
+  assertSessionApiFoundationMatchesRecord,
+  retainedApiFoundationSelection,
+  validateSessionApiFoundation,
+} from '../src/domain/dev-environment-session.mjs';
+
+const T04_NS = '11111111-1111-4111-8111-111111111111';
+const T04_TEMPORAL = '22222222-2222-4222-8222-222222222222';
+const T04_DEP = '33333333-3333-4333-8333-333333333333';
+const T04_WORKER = '55555555-5555-4555-8555-555555555555';
+const T04_ATTEMPT = '44444444-4444-4444-8444-444444444444';
+const T04_NODES = ['offscreen-dev-control-plane', 'offscreen-dev-worker'];
+
+function t04Binding() {
+  const digest = `sha256:${'b'.repeat(64)}`;
+  const nodes = {};
+  for (const n of T04_NODES) {
+    nodes[n] = { configId: `sha256:${'c'.repeat(64)}`, manifestDigest: `sha256:${'d'.repeat(64)}`, targetDigest: digest };
+  }
+  return { ref: `offscreen-dev-workspace:api-foundation-${'a'.repeat(64)}`, fingerprint: 'a'.repeat(64), digest, nodes };
+}
+const t04WorkerBinding = () => ({
+  deploymentUid: T04_WORKER,
+  ref: `offscreen-dev-workspace:agent-${'e'.repeat(64)}`,
+  digest: `sha256:${'f'.repeat(64)}`,
+  bundleSha256: '9'.repeat(64),
+  temporalNamespaceId: T04_TEMPORAL,
+});
+function t04Record(phase = 'active', extra = {}) {
+  return {
+    version: 1, phase, namespaceUid: T04_NS, temporalNamespaceId: T04_TEMPORAL, deploymentUid: T04_DEP,
+    createAttemptId: T04_ATTEMPT, desiredReplicas: 1, binding: t04Binding(), workerBinding: t04WorkerBinding(),
+    manifestSha256: '8'.repeat(64),
+    journal: { device: '64769', inode: '1234', records: 1, bytes: 200, sha256: 'a'.repeat(64) },
+    ...extra,
+  };
+}
+const t04Selection = (extra = {}) => ({
+  binding: t04Binding(), deploymentUid: T04_DEP, desiredReplicas: 1, generation: 1, workerBinding: t04WorkerBinding(), ...extra,
+});
+const t04Argv = (...rest) => ['node', 'dev-tilt.mjs', ...rest];
+const t04Id = (id) => (e) => { assert.equal(e?.id, id, `${id} vs ${e?.id}: ${e?.message}`); return true; };
+
+test('T04 flags: accepted forms and exact selection value', () => {
+  assert.equal(parseDevCliArgs(t04Argv('--agent-worker')).apiFoundation, undefined, 'no default API selection');
+  const one = parseDevCliArgs(t04Argv('--agent-worker', '--api-foundation'));
+  assert.deepEqual({ ...one.apiFoundation }, { enabled: true, replicas: 1, replicasExplicit: false });
+  assert.ok(Object.isFrozen(one.apiFoundation));
+  const three = parseDevCliArgs(t04Argv('--agent-worker', '--api-foundation', '--api-foundation-replicas', '3'));
+  assert.deepEqual({ ...three.apiFoundation }, { enabled: true, replicas: 3, replicasExplicit: true });
+  // Implicit `up` command and flag order do not matter.
+  assert.equal(parseDevCliArgs(t04Argv('--api-foundation-replicas', '3', '--api-foundation', '--agent-worker')).apiFoundation.replicas, 3);
+  assert.equal(parseDevCliArgs(t04Argv('--api-foundation', '--agent-worker', '--instance', 'dev-2')).apiFoundation.enabled, true);
+});
+
+test('T04 flags: refusals (table)', () => {
+  /** @type {Array<[string, string[], string]>} */
+  const cases = [
+    ['duplicate --api-foundation', ['--agent-worker', '--api-foundation', '--api-foundation'], 'conflicting-arguments'],
+    ['duplicate replicas flag', ['--agent-worker', '--api-foundation', '--api-foundation-replicas', '3', '--api-foundation-replicas', '3'], 'conflicting-arguments'],
+    ['replicas without opt-in', ['--agent-worker', '--api-foundation-replicas', '3'], 'invalid-arguments'],
+    ['replicas without any opt-in', ['--api-foundation-replicas', '3'], 'invalid-arguments'],
+    ['replicas value 1 (default is not explicit)', ['--agent-worker', '--api-foundation', '--api-foundation-replicas', '1'], 'invalid-arguments'],
+    ['replicas value 2', ['--agent-worker', '--api-foundation', '--api-foundation-replicas', '2'], 'invalid-arguments'],
+    ['replicas value 03', ['--agent-worker', '--api-foundation', '--api-foundation-replicas', '03'], 'invalid-arguments'],
+    ['replicas value 3.0', ['--agent-worker', '--api-foundation', '--api-foundation-replicas', '3.0'], 'invalid-arguments'],
+    ['replicas value text', ['--agent-worker', '--api-foundation', '--api-foundation-replicas', 'three'], 'invalid-arguments'],
+    ['replicas missing value', ['--agent-worker', '--api-foundation', '--api-foundation-replicas'], 'invalid-arguments'],
+    ['replicas value looks like flag', ['--agent-worker', '--api-foundation', '--api-foundation-replicas', '--agent-worker'], 'invalid-arguments'],
+    ['without --agent-worker', ['--api-foundation'], 'invalid-arguments'],
+    ['Worker replicas 2', ['--agent-worker', '--agent-worker-replicas', '2', '--api-foundation'], 'invalid-arguments'],
+    ['status', ['status', '--agent-worker', '--api-foundation'], 'invalid-arguments'],
+    ['stop', ['stop', '--agent-worker', '--api-foundation'], 'invalid-arguments'],
+    ['new', ['new', '--agent-worker', '--api-foundation'], 'invalid-arguments'],
+    ['reserve', ['reserve', '--api-foundation'], 'invalid-arguments'],
+    ['attach', ['attach', '--instance', 'dev-1', '--agent-worker', '--api-foundation'], 'invalid-arguments'],
+    ['unknown flavour', ['--agent-worker', '--api-foundation=1'], 'invalid-arguments'],
+    ['near-miss flag name', ['--agent-worker', '--api-foundation-replica', '3'], 'invalid-arguments'],
+  ];
+  for (const [name, argv, id] of cases) {
+    assert.throws(() => parseDevCliArgs(t04Argv(...argv)), t04Id(id), name);
+  }
+});
+
+function t04WithRegistry(fn, { v2 = true } = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'offscreen-t04-session-'));
+  try {
+    if (v2) {
+      writeRegistry(root, {
+        version: 2, nextSequence: 3,
+        environmentsById: { 'dev-1': owner('dev-1', '/canonical/a'), 'dev-2': owner('dev-2', '/canonical/b') },
+        defaultEnvironmentByCheckout: { '/canonical/a': 'dev-1', '/canonical/b': 'dev-2' },
+      });
+    } else {
+      v1(root);
+    }
+    return fn(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test('T04 selection: attached v2 up resolves; v1, new, unattached, status, missing Worker and foreign checkout refuse', () => {
+  const sel = { enabled: true, replicas: 1 };
+  const worker = { enabled: true, replicas: 1, memoryProfile: 'lean' };
+  t04WithRegistry((root) => {
+    const out = resolveDevEnvironmentSelection({ command: 'up', instance: 'dev-1', worktree: '/canonical/a', registryRoot: root, agentWorker: worker, apiFoundation: sel });
+    assert.equal(out.record.slotId, 'dev-1');
+    assert.deepEqual(out.apiFoundation, sel);
+    assert.deepEqual(out.agentWorker, worker);
+    // Without --agent-worker; with two Worker replicas.
+    assert.throws(() => resolveDevEnvironmentSelection({ command: 'up', instance: 'dev-1', worktree: '/canonical/a', registryRoot: root, apiFoundation: sel }), t04Id('api-foundation-worker'));
+    assert.throws(() => resolveDevEnvironmentSelection({ command: 'up', instance: 'dev-1', worktree: '/canonical/a', registryRoot: root, agentWorker: { ...worker, replicas: 2 }, apiFoundation: sel }), t04Id('api-foundation-worker'));
+    // New never allocates for the API role.
+    const before = readFileSync(join(root, 'owners.json'), 'utf8');
+    assert.throws(() => resolveDevEnvironmentSelection({ command: 'new', instance: null, worktree: '/canonical/n', registryRoot: root, agentWorker: worker, apiFoundation: sel }), t04Id('api-foundation-command'));
+    // status/stop with the API flag.
+    for (const command of ['status', 'stop']) {
+      assert.throws(() => resolveDevEnvironmentSelection({ command, instance: 'dev-1', worktree: '/canonical/a', registryRoot: root, agentWorker: worker, apiFoundation: sel }), (e) => ['agent-worker-command', 'api-foundation-command'].includes(e?.id), command);
+    }
+    // Foreign checkout refuses.
+    assert.throws(() => resolveDevEnvironmentSelection({ command: 'up', instance: 'dev-2', worktree: '/canonical/a', registryRoot: root, agentWorker: worker, apiFoundation: sel }), t04Id('foreign-checkout'));
+    assert.equal(readFileSync(join(root, 'owners.json'), 'utf8'), before, 'refusals mutate no registry byte');
+  });
+  // v1 registry: not migrated and not mutated.
+  t04WithRegistry((root) => {
+    const before = readFileSync(join(root, 'owners.json'), 'utf8');
+    assert.throws(() => resolveDevEnvironmentSelection({ command: 'up', instance: 'dev-1', worktree: '/canonical/a', registryRoot: root, agentWorker: worker, apiFoundation: sel }), t04Id('agent-worker-registry-version'));
+    assert.throws(() => resolveDevEnvironmentSelection({ command: 'up', instance: 'dev-1', worktree: '/canonical/a', registryRoot: root, apiFoundation: sel }), t04Id('api-foundation-registry-version'));
+    assert.equal(readFileSync(join(root, 'owners.json'), 'utf8'), before);
+  }, { v2: false });
+  // Unattached reservation.
+  t04WithRegistry((root) => {
+    const reserved = reserveUnattachedEnvironment(root, { isPortAvailable: () => true });
+    assert.throws(() => resolveDevEnvironmentSelection({ command: 'up', instance: reserved.slotId, worktree: '/canonical/a', registryRoot: root, agentWorker: worker, apiFoundation: sel }), t04Id('unattached-environment'));
+  });
+});
+
+test('T04 session shape: absent is valid; every malformed shape is corrupt-session (table)', () => {
+  assert.equal(validateSessionApiFoundation(undefined, 'dev-1'), null);
+  assert.deepEqual(validateSessionApiFoundation(t04Selection(), 'dev-1').generation, 1);
+  assert.equal(validateSessionApiFoundation(t04Selection({ desiredReplicas: 3 }), 'dev-1').desiredReplicas, 3);
+  const dropped = (key) => { const s = t04Selection(); delete s[key]; return s; };
+  /** @type {Array<[string, unknown]>} */
+  const cases = [
+    ['null (not absent)', null],
+    ['array', []],
+    ['string', 'x'],
+    ['extra key', { ...t04Selection(), extra: 1 }],
+    ['missing binding', dropped('binding')],
+    ['missing workerBinding', dropped('workerBinding')],
+    ['missing generation', dropped('generation')],
+    ['missing deploymentUid', dropped('deploymentUid')],
+    ['missing desiredReplicas', dropped('desiredReplicas')],
+    ['null deploymentUid', t04Selection({ deploymentUid: null })],
+    ['non-uuid deploymentUid', t04Selection({ deploymentUid: 'x' })],
+    ['generation 0', t04Selection({ generation: 0 })],
+    ['generation negative', t04Selection({ generation: -1 })],
+    ['generation float', t04Selection({ generation: 1.5 })],
+    ['generation string', t04Selection({ generation: '1' })],
+    ['desiredReplicas 0', t04Selection({ desiredReplicas: 0 })],
+    ['desiredReplicas 2', t04Selection({ desiredReplicas: 2 })],
+    ['binding null', t04Selection({ binding: null })],
+    ['binding with bad node id', t04Selection({ binding: { ...t04Binding(), nodes: { [T04_NODES[0]]: { configId: 'x', manifestDigest: 'x', targetDigest: 'x' } } } })],
+    ['binding node targetDigest differs', t04Selection({ binding: { ...t04Binding(), digest: `sha256:${'1'.repeat(64)}` } })],
+    ['workerBinding null', t04Selection({ workerBinding: null })],
+    ['workerBinding bad ref', t04Selection({ workerBinding: { ...t04WorkerBinding(), ref: 'x' } })],
+  ];
+  for (const [name, value] of cases) {
+    assert.throws(() => validateSessionApiFoundation(value, 'dev-1'), t04Id('corrupt-session'), name);
+  }
+  // The same shape rules gate session persistence and read-back.
+  const sessions = mkdtempSync(join(tmpdir(), 'offscreen-t04-sessions-'));
+  try {
+    assert.throws(() => writeEnvironmentSession(sessions, { slotId: 'dev-1', apiFoundation: t04Selection({ generation: 0 }) }), t04Id('corrupt-session'));
+    assert.equal(readEnvironmentSession(sessions, 'dev-1'), null, 'refused write leaves no session');
+    writeEnvironmentSession(sessions, { slotId: 'dev-1', apiFoundation: t04Selection() });
+    assert.deepEqual(readEnvironmentSession(sessions, 'dev-1').apiFoundation, t04Selection());
+  } finally { rmSync(sessions, { recursive: true, force: true }); }
+});
+
+test('T04 session/record match: only activation-pending|active with exact UID, replicas, binding and Worker', () => {
+  const sel = t04Selection();
+  const session = { slotId: 'dev-1', apiFoundation: sel };
+  const own = (record) => ({ slotId: 'dev-1', ...(record === undefined ? {} : { apiFoundation: record }) });
+  assert.equal(assertSessionApiFoundationMatchesRecord(null, own(t04Record())), null);
+  assert.equal(assertSessionApiFoundationMatchesRecord({ slotId: 'dev-1' }, own(t04Record())), null, 'no session selection is valid for any record');
+  for (const phase of ['active', 'activation-pending']) {
+    assert.deepEqual(assertSessionApiFoundationMatchesRecord(session, own(t04Record(phase))), sel, phase);
+  }
+  const reordered = { ...t04Record('active'), binding: { nodes: Object.fromEntries(Object.entries(t04Binding().nodes).reverse()), digest: t04Binding().digest, fingerprint: t04Binding().fingerprint, ref: t04Binding().ref } };
+  assert.deepEqual(assertSessionApiFoundationMatchesRecord(session, own(reordered)), sel, 'key order is irrelevant');
+  /** @type {Array<[string, any, any]>} */
+  const mismatches = [
+    ['record absent (undefined)', session, own(undefined)],
+    ['record explicitly null', session, own(null)],
+    ['record prepare-pending', session, own(t04Record('prepare-pending'))],
+    ['record parked', session, own(t04Record('parked', { desiredReplicas: 0 }))],
+    ['record park-incomplete', session, own(t04Record('park-incomplete'))],
+    ['record invalid', session, own({ ...t04Record(), extra: 1 })],
+    ['UID differs', session, own(t04Record('active', { deploymentUid: '77777777-7777-4777-8777-777777777777' }))],
+    ['replicas differ', session, own(t04Record('active', { desiredReplicas: 3 }))],
+    ['binding differs', { slotId: 'dev-1', apiFoundation: t04Selection({ binding: { ...t04Binding(), nodes: { ...t04Binding().nodes, 'extra-node': t04Binding().nodes[T04_NODES[0]] } } }) }, own(t04Record())],
+    ['workerBinding differs', { slotId: 'dev-1', apiFoundation: t04Selection({ workerBinding: { ...t04WorkerBinding(), deploymentUid: '77777777-7777-4777-8777-777777777777' } }) }, own(t04Record())],
+  ];
+  for (const [name, s, o] of mismatches) {
+    assert.throws(() => assertSessionApiFoundationMatchesRecord(s, o), t04Id('api-foundation-session-mismatch'), name);
+  }
+  assert.throws(() => assertSessionApiFoundationMatchesRecord({ slotId: 'dev-9', apiFoundation: sel }, own(t04Record())), t04Id('api-foundation-session-slot'), 'foreign slot session');
+  assert.throws(() => assertSessionApiFoundationMatchesRecord(session, null), t04Id('api-foundation-session-slot'), 'no owner');
+  assert.throws(() => assertSessionApiFoundationMatchesRecord({ slotId: 'dev-1', apiFoundation: { ...sel, generation: 0 } }, own(t04Record())), t04Id('corrupt-session'));
+});
+
+test('T04 retained record: present-but-unselected stays explicit, absent is null, invalid refuses', () => {
+  assert.equal(retainedApiFoundationSelection(null), null);
+  assert.equal(retainedApiFoundationSelection({ slotId: 'dev-1' }), null, 'field missing = absent');
+  assert.equal(retainedApiFoundationSelection({ slotId: 'dev-1', apiFoundation: null }), null, 'explicit null = absent');
+  for (const phase of ['prepare-pending', 'parked', 'park-incomplete', 'active', 'activation-pending']) {
+    const record = t04Record(phase, phase === 'parked' ? { desiredReplicas: 0 } : {});
+    const unselected = retainedApiFoundationSelection({ slotId: 'dev-1', apiFoundation: record }, null);
+    assert.equal(unselected?.selected, false, `${phase} retained, not selected`);
+    assert.equal(unselected.record.phase, phase, `${phase} is explicit, never silently absent`);
+    assert.equal(retainedApiFoundationSelection({ slotId: 'dev-1', apiFoundation: record }, { slotId: 'dev-1' })?.selected, false);
+  }
+  const record = t04Record('active');
+  assert.equal(retainedApiFoundationSelection({ slotId: 'dev-1', apiFoundation: record }, { apiFoundation: t04Selection() }).selected, true);
+  assert.equal(retainedApiFoundationSelection({ slotId: 'dev-1', apiFoundation: record }, { apiFoundation: t04Selection({ deploymentUid: '77777777-7777-4777-8777-777777777777' }) }).selected, false);
+  // Unresolved create (UID null) is never "selected", even against a UID-less session.
+  const unresolved = t04Record('create-pending', { deploymentUid: null, manifestSha256: null });
+  assert.equal(retainedApiFoundationSelection({ slotId: 'dev-1', apiFoundation: unresolved }, { apiFoundation: { deploymentUid: undefined } }).selected, false);
+  assert.throws(() => retainedApiFoundationSelection({ slotId: 'dev-1', apiFoundation: { ...record, journal: undefined } }), (e) => e?.id === 'api-foundation-invalid');
+  assert.throws(() => retainedApiFoundationSelection({ slotId: 'dev-1', apiFoundation: 'x' }), (e) => e?.id === 'api-foundation-invalid');
+});
