@@ -4,14 +4,15 @@ import { test } from 'node:test';
 
 const states = new Set(['admitted', 'running', 'held', 'uncertain', 'published', 'rejected']);
 const error = (status, code) => ({ status, body: { code } });
-const receipt = (key, r, submit) => {
+const receipt = (key, r, submit, family, campaign) => {
   // Deliberately tiny fixture DTO, not D04's final schema.
-  if (!r || r.key !== key || !states.has(r.state) || !Number.isSafeInteger(r.version) || r.version < 1 ||
+  if (!r || r.key !== key || !['opening', 'decision'].includes(r.family) ||
+      (family !== undefined && r.family !== family) || (campaign !== undefined && r.campaign !== campaign) || !states.has(r.state) || !Number.isSafeInteger(r.version) || r.version < 1 ||
       typeof r.campaign !== 'string' || (r.state === 'published' ? typeof r.scene !== 'string' : r.scene !== undefined)) {
     return error(503, submit ? 'admission-unknown' : 'observation-unavailable');
   }
   return { status: submit && ['admitted', 'running'].includes(r.state) ? 202 : 200,
-    body: { key, campaign: r.campaign, version: r.version, state: r.state,
+    body: { key, family: r.family, campaign: r.campaign, version: r.version, state: r.state,
       ...(r.state === 'published' ? { scene: r.scene } : {}) } };
 };
 
@@ -37,7 +38,7 @@ function makeTransport(ownerPort) {
     }
     try {
       const outcome = await (family === 'opening' ? ownerPort.open(actor, body) : ownerPort.choose(actor, body));
-      if (outcome.kind === 'recorded') return receipt(id, outcome.receipt, true);
+      if (outcome.kind === 'recorded') return receipt(id, outcome.receipt, true, family, campaign);
       if (outcome.kind === 'conflict') return error(409, 'command-conflict');
       if (outcome.kind === 'not-visible') return error(404, 'not-found');
       return error(503, 'admission-unknown');
@@ -79,7 +80,7 @@ function fixtureOwner() {
     const campaign = family === 'opening' ? `c${campaigns.size + 1}` : body.campaign;
     if (family === 'opening') campaigns.set(campaign, { owner: actor.owner, head: 0, active: true });
     else campaigns.get(campaign).active = true;
-    const r = { key: body.key, campaign, version: 1, state: 'admitted', privateRef: 'must-not-leak' };
+    const r = { key: body.key, family, campaign, version: 1, state: 'admitted', privateRef: 'must-not-leak' };
     rows.set(id, { frozen, receipt: r }); effects++;
     if (loseAck) { loseAck = false; throw Error('private error after effect'); }
     return { kind: 'recorded', receipt: r };
@@ -103,9 +104,12 @@ function fixtureOwner() {
 
 // Illustrative browser acceptance; actual D08 owner capture and D07 cache policy are pending.
 function accept(capture, current, previous, next) {
-  if (capture !== current || next.status !== 200 || next.body.key !== previous.key) return 'ignore';
+  if (capture !== current || ![200, 202].includes(next.status) || next.body.key !== previous.key) return 'ignore';
+  if (next.body.family !== previous.family || next.body.campaign !== previous.campaign ||
+      (next.status === 202 && !['admitted', 'running'].includes(next.body.state))) return 'inconsistent';
   if (next.body.version < previous.version) return 'ignore';
   if (next.body.version === previous.version) return JSON.stringify(previous) === JSON.stringify(next.body) ? 'same' : 'inconsistent';
+  if (['published', 'rejected'].includes(previous.state)) return 'inconsistent';
   return 'accept';
 }
 
@@ -159,7 +163,7 @@ test('exact replay after later publication returns historical result; stale new 
   assert.equal(owner.effects(), 2);
 });
 test('wrong-key or contradictory published DTO never produces accepted/published response', async () => {
-  const malformed = { key: key2, campaign: 'c1', version: 1, state: 'admitted' };
+  const malformed = { key: key2, family: 'opening', campaign: 'c1', version: 1, state: 'admitted' };
   const t = makeTransport({ open: async () => ({kind:'recorded', receipt:malformed}), read: async () => ({kind:'found', receipt:{...malformed,key,state:'published'}}) });
   assert.deepEqual(await t.open(alice, key, open()), error(503, 'admission-unknown'));
   assert.deepEqual(await t.get(alice, key), error(503, 'observation-unavailable'));
@@ -172,4 +176,28 @@ test('delayed version and retired owner cannot overwrite accepted receipt', asyn
   assert.equal(accept(alice, alice, current.body, old), 'ignore');
   assert.equal(accept(alice, {...alice,incarnation:'a2'}, old.body, current), 'ignore');
   assert.equal(accept(alice, alice, old.body, { ...old, body:{...old.body,state:'uncertain'} }), 'inconsistent');
+});
+
+test('crossed returned command kind or decision campaign is unknown, never recorded success', async () => {
+  const r = {key, family:'decision', campaign:'c1', version:1, state:'admitted'};
+  const t = makeTransport({open:async()=>({kind:'recorded',receipt:r}), choose:async()=>({kind:'recorded',receipt:{...r,campaign:'c2'}})});
+  assert.deepEqual(await t.open(alice,key,open()),error(503,'admission-unknown'));
+  assert.deepEqual(await t.choose(alice,'c1',key,choice(key)),error(503,'admission-unknown'));
+});
+test('observer accepts pending 202 but refuses crossed immutable identity or terminal regression', async () => {
+  const o=fixtureOwner(),t=makeTransport(o);const pending=await t.open(alice,key,open());
+  assert.equal(accept(alice,alice,pending.body,pending),'same');
+  o.mark(alice,key,'running');const running=await t.open(alice,key,open());
+  assert.equal(accept(alice,alice,pending.body,running),'accept');
+  assert.equal(accept(alice,alice,pending.body,{...running,body:{...running.body,campaign:'c2'}}),'inconsistent');
+  assert.equal(accept(alice,alice,pending.body,{...running,body:{...running.body,family:'decision'}}),'inconsistent');
+  o.mark(alice,key,'published');const done=await t.get(alice,key);
+  assert.equal(accept(alice,alice,done.body,{status:200,body:{...done.body,version:done.body.version+1,state:'running',scene:undefined}}),'inconsistent');
+});
+test('new same-owner incarnation can explicitly observe but cannot accept retired callback', async () => {
+  const o=fixtureOwner(),t=makeTransport(o);const old=await t.open(alice,key,open());
+  const renewed=Object.freeze({...alice,incarnation:'a2'});const observed=await t.get(renewed,key);
+  assert.equal(observed.status,200);assert.deepEqual(observed.body,old.body);
+  assert.equal(accept(alice,renewed,old.body,observed),'ignore');
+  assert.equal(accept(renewed,renewed,old.body,observed),'same');assert.equal(o.effects(),1);
 });
