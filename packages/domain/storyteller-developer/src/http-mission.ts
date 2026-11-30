@@ -163,7 +163,8 @@ const CLOSE_SHAPES: ReadonlyMap<number, CloseShape> = new Map([
 
 /** Exactly one event from a one-page response; empty is unavailable, extra is a mismatch. */
 function singleEvent(response: unknown): Record<string, unknown> {
-  const events = rec(response)?.events;
+  // Native GetWorkflowExecutionHistoryResponse carries events at response.history.events.
+  const events = rec(rec(response)?.history)?.events;
   if (!Array.isArray(events) || events.length === 0) throw new Refusal('history-empty');
   const event = rec(events[0]);
   if (events.length !== 1 || event === null) throw new Refusal('history-malformed');

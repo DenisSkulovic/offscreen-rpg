@@ -88,7 +88,9 @@ function world(opts = {}) {
       },
       getWorkflowExecutionHistory: async (req) => {
         log.push(['history', req]);
-        return history(req);
+        // Native response shape: events live under response.history.
+        const page = history(req);
+        return page !== null && typeof page === 'object' && 'events' in page ? { history: page } : page;
       },
     },
   };
