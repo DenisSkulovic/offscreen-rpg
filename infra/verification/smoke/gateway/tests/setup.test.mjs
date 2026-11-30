@@ -10,18 +10,42 @@ const smokeDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const setupPath = join(smokeDir, 'setup.sh');
 
 /** @typedef {'ok' | 'unreadable' | 'foreign'} ContextMode */
-/** @typedef {'absent' | 'owned' | 'foreign' | 'error' | 'malformed' | 'noitems'} RouteListMode */
+/** @typedef {'absent' | 'owned' | 'foreign' | 'error' | 'malformed' | 'noitems' | 'blank'} RouteListMode */
+/** @typedef {'none' | 'owned' | 'foreignLabel' | 'foreignProjection' | 'unreadable' | 'malformed'} ObjectMode */
 
 const route = (namespace, name, parentNamespace = 'lab-edge') => ({
   metadata: { namespace, name },
   spec: { parentRefs: [{ name: 'lab-edge', namespace: parentNamespace }] },
 });
 
+const DIGEST = 'python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89';
+const meta = (name, labelled = true) => ({ name, namespace: 'lab-edge', labels: labelled ? { 'offscreen.rpg/lab': 'disposable' } : {} });
+const deployment = (name, role) => ({
+  metadata: meta(name),
+  spec: {
+    selector: { matchLabels: { app: name } },
+    template: { metadata: { labels: { app: name } }, spec: { containers: [{ name: role, image: DIGEST, env: [{ name: 'ROLE', value: role }] }] } },
+  },
+});
+const service = (name) => ({ metadata: meta(name), spec: { selector: { app: name }, ports: [{ port: 8080 }] } });
+const ownedObjects = () => ({
+  'httproute/lab-edge-routes': {
+    metadata: meta('lab-edge-routes'),
+    spec: { parentRefs: [{ name: 'lab-edge', namespace: 'lab-edge' }], rules: [{ backendRefs: [{ name: 'synthetic-api' }, { name: 'absent-backend' }] }] },
+  },
+  'deployment/synthetic-web': deployment('synthetic-web', 'web'),
+  'deployment/synthetic-api': deployment('synthetic-api', 'api'),
+  'service/synthetic-web': service('synthetic-web'),
+  'service/synthetic-api': service('synthetic-api'),
+  'service/absent-backend': service('absent-backend'),
+  'configmap/synthetic-backend': { metadata: meta('synthetic-backend'), data: { 'server.py': 'x' } },
+});
+
 /**
  * Confined PATH: only stubs plus an explicit list of harmless tools, so no real kubectl/kind/docker is reachable.
- * @param {{ contextMode?: ContextMode, routeList?: RouteListMode, clusterPresent?: boolean, flockBusy?: boolean }} [options]
+ * @param {{ contextMode?: ContextMode, routeList?: RouteListMode, clusterPresent?: boolean, flockBusy?: boolean, objects?: ObjectMode }} [options]
  */
-function stubEnv({ contextMode = 'ok', routeList = 'absent', clusterPresent = true, flockBusy = false } = {}) {
+function stubEnv({ contextMode = 'ok', routeList = 'absent', clusterPresent = true, flockBusy = false, objects = 'none' } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'gateway-setup-guard-'));
   const binDir = join(root, 'stubs');
   const toolDir = join(root, 'tools');
@@ -87,13 +111,25 @@ exit 2
 
   const owned = route('lab-edge', 'lab-edge-routes');
   const listBody = {
-    absent: `exit 0`,
+    absent: `echo '{"items":[]}'; exit 0`,
+    blank: `exit 0`,
     owned: `echo '${JSON.stringify({ items: [owned] })}'; exit 0`,
     foreign: `echo '${JSON.stringify({ items: [owned, route('lab-edge', 'game-edge-routes')] })}'; exit 0`,
     error: `echo "connection refused" >&2; exit 1`,
     malformed: `echo '{not json'; exit 0`,
     noitems: `echo '{}'; exit 0`,
   }[routeList];
+
+  const objs = ownedObjects();
+  if (objects === 'foreignLabel') objs['deployment/synthetic-web'].metadata.labels = {};
+  if (objects === 'foreignProjection') objs['service/synthetic-api'].spec.selector = { app: 'game-api' };
+  const objectDir = join(root, 'objects');
+  mkdirSync(objectDir);
+  for (const [key, value] of Object.entries(objs)) {
+    if (objects === 'none') continue;
+    const text = objects === 'malformed' && key === 'configmap/synthetic-backend' ? '{nope' : JSON.stringify(value);
+    writeFileSync(join(objectDir, key.replace('/', '.')), text, 'utf8');
+  }
 
   writeStub(
     'kubectl',
@@ -108,6 +144,11 @@ if [[ "\${1:-}" == "config" && "\${2:-}" == "get-contexts" ]]; then
   ${contextBlock}
 fi
 if [[ "$joined" == *"get gateway lab-edge"* ]]; then exit 0; fi
+re=' get (httproute|deployment|service|configmap) ([a-z-]+) --ignore-not-found -o json$'
+if [[ "$joined" =~ $re ]]; then
+  ${objects === 'unreadable' ? 'echo "forbidden" >&2; exit 1' : `f="${objectDir}/\${BASH_REMATCH[1]}.\${BASH_REMATCH[2]}"; if [[ -f "$f" ]]; then cat "$f"; fi; exit 0`}
+fi
+if [[ "$joined" == *" label --local "* ]]; then exit 0; fi
 if [[ "$joined" == *"get httproute -A"* ]]; then ${listBody}; fi
 if [[ "$joined" == *" delete "* ]]; then exit 0; fi
 if [[ "$joined" == *" apply "* || "$joined" == *" apply -f"* ]]; then exit 0; fi
@@ -156,6 +197,11 @@ test('setup.sh refuses an unreadable route list and a malformed list distinctly 
   assert.notEqual(malformed.result.status, 0);
   assert.match(malformed.result.stderr, /HTTPRoute list is malformed/);
   assert.deepEqual(mutating(malformed.calls()), []);
+
+  const blank = runSetup({ routeList: 'blank' });
+  assert.notEqual(blank.result.status, 0);
+  assert.match(blank.result.stderr, /HTTPRoute list is malformed/);
+  assert.deepEqual(mutating(blank.calls()), []);
 
   const noItems = runSetup({ routeList: 'noitems' });
   assert.notEqual(noItems.result.status, 0);
@@ -208,16 +254,67 @@ test('setup.sh creates the lock file under HOME and takes the lock before the fi
   assert.match(calls()[0], /^kind get clusters/);
 });
 
-test('setup.sh --cleanup deletes only the three owned resources and does not read or delete routes', () => {
-  const { result, calls } = runSetup({ routeList: 'foreign' }, ['--cleanup']);
+const deletes = (calls) => calls.filter((c) => / delete /.test(c));
+
+test('setup.sh --cleanup deletes exactly the named, verified owned objects by name', () => {
+  const { result, calls } = runSetup({ objects: 'owned' }, ['--cleanup']);
   assert.equal(result.status, 0, result.stderr);
-  const deletes = calls().filter((c) => / delete /.test(c));
-  assert.equal(deletes.length, 3);
-  assert.match(deletes[0], /-n lab-edge delete httproute lab-edge-routes --ignore-not-found$/);
-  assert.match(deletes[1], /-n lab-edge delete -f .*\/backends\.yaml --ignore-not-found$/);
-  assert.match(deletes[2], /-n lab-edge delete configmap synthetic-backend --ignore-not-found$/);
-  assert.ok(deletes.every((c) => !/game-edge|--all|delete namespace|delete crd|delete gateway /i.test(c)));
+  const del = deletes(calls()).map((c) => c.replace(/^kubectl --context \S+ /, ''));
+  assert.deepEqual(del, [
+    '-n lab-edge delete httproute lab-edge-routes --ignore-not-found',
+    '-n lab-edge delete deployment synthetic-web --ignore-not-found',
+    '-n lab-edge delete deployment synthetic-api --ignore-not-found',
+    '-n lab-edge delete service synthetic-web --ignore-not-found',
+    '-n lab-edge delete service synthetic-api --ignore-not-found',
+    '-n lab-edge delete service absent-backend --ignore-not-found',
+    '-n lab-edge delete configmap synthetic-backend --ignore-not-found',
+  ]);
   assert.ok(!calls().some((c) => /apply|create|docker/.test(c)));
+});
+
+test('setup.sh --cleanup with nothing present deletes nothing', () => {
+  const { result, calls } = runSetup({ objects: 'none' }, ['--cleanup']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(deletes(calls()), []);
+});
+
+test('setup.sh --cleanup and setup delete nothing for unreadable, malformed, overlapping or foreign-owned state', () => {
+  const cases = [
+    { routeList: 'error', objects: 'owned' },
+    { routeList: 'blank', objects: 'owned' },
+    { routeList: 'malformed', objects: 'owned' },
+    { routeList: 'noitems', objects: 'owned' },
+    { routeList: 'foreign', objects: 'owned' },
+    { routeList: 'absent', objects: 'unreadable' },
+    { routeList: 'absent', objects: 'malformed' },
+    { routeList: 'absent', objects: 'foreignLabel' },
+    { routeList: 'absent', objects: 'foreignProjection' },
+  ];
+  for (const options of cases) {
+    for (const args of [['--cleanup'], []]) {
+      const { result, calls } = runSetup(options, args);
+      const label = `${JSON.stringify(options)} ${args.join(' ')}`;
+      assert.notEqual(result.status, 0, label);
+      assert.match(result.stderr, /Nothing was deleted/, label);
+      assert.deepEqual(deletes(calls()), [], label);
+      assert.deepEqual(mutating(calls()), [], label);
+    }
+  }
+});
+
+test('setup.sh never deletes via manifest or namespace, even on a fully owned cluster', () => {
+  const { calls } = runSetup({ objects: 'owned' }, ['--cleanup']);
+  assert.ok(deletes(calls()).every((c) => !/ (-f|--filename)\b|--filename=|\bnamespaces?\b|\bns\b|--all|\bcrd\b|\bgateway\b|game-edge/i.test(c)));
+  const text = readFileSync(setupPath, 'utf8');
+  assert.doesNotMatch(text, /delete[^\n]*(\s-f\b|--filename|namespace|\bns\b|--all)/i);
+  const backends = readFileSync(join(smokeDir, 'backends.yaml'), 'utf8');
+  assert.doesNotMatch(backends, /^kind:\s*Namespace\s*$/m);
+});
+
+test('setup.sh labels the synthetic ConfigMap during owned setup', () => {
+  const { result, calls } = runSetup();
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(calls().some((c) => / label --local .*offscreen\.rpg\/lab=disposable/.test(c)));
 });
 
 test('setup.sh --cleanup is a no-op when the cluster is absent and refuses foreign context', () => {

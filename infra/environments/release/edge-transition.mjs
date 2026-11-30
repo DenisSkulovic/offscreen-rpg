@@ -57,10 +57,12 @@ import { parse as parseYaml } from 'yaml';
 import { inspectKindImageOnNode, matchesRuntimeImageDigest } from '../../images/distribution/kind-image-loader.mjs';
 import { runPlatformCommand } from '../../platform/common/commands.mjs';
 import { parseWorkloadDocuments } from '../../workloads/render.mjs';
+import { createNativeEdgeProbe } from './edge-probe.mjs';
 import { digestFromPodImageId } from './migration.mjs';
 import {
   DEPLOYMENT_IMAGE_ID_ANNOTATION,
   collectAcceptedReleaseImageIds,
+  verifyDeploymentRolloutExecution,
   parseLoaderReceiptMap,
   parseReleaseImageSelection,
   partitionPreparedEdgeDocuments,
@@ -74,10 +76,17 @@ export const EDGE_MARKER_HEADER = 'x-offscreen-edge-route';
 export const EDGE_MARKER_VALUE = 'game-api-e1';
 export const WEB_PROTOCOL_HEADER = 'x-offscreen-web-protocol';
 export const WEB_PROTOCOL_VALUE = '1';
+/** Pinned intended edge controller and class; never derived solely from the live GatewayClass. */
+export const EDGE_CONTROLLER_NAME = 'traefik.io/gateway-controller';
+export const EDGE_GATEWAY_CLASS = 'lab-traefik';
+/** Web serving controls (public sign-in, readiness, unauthenticated private entry). */
+export const WEB_SERVING_PATHS = Object.freeze({ signIn: '/sign-in', ready: '/healthz/ready', privateEntry: '/stories' });
+const REDIRECT_STATUSES = new Set([302, 303, 307, 308]);
+const GATEWAY_GROUP = 'gateway.networking.k8s.io';
 
 export const DEFAULT_PROBE_PATHS = Object.freeze({
-  terminal: '/api/terminal-auth/consent',
-  v1: '/api/web/v1/session',
+  terminal: '/api/terminal-auth/pairings/00000000-0000-4000-8000-000000000001/consent',
+  v1: '/api/web/v1/me',
   unknown: '/api/edge-barrier-unknown',
   nearTerminal: '/api/terminal-authx',
   nearV1: '/api/web/v1x',
@@ -123,30 +132,46 @@ function listItems(list) {
   return Array.isArray(list?.items) ? list.items : null;
 }
 
-/** Defaults-insensitive projection of an HTTPRoute for exact comparison. */
+const keysOutside = (object, allowed) =>
+  Object.keys(object ?? {}).filter((k) => !allowed.includes(k)).sort();
+
+/**
+ * Semantic projection of an HTTPRoute: Gateway API defaults are applied (kind, group, weight, path type/value),
+ * so a defaulted-explicit field equals its omitted form; any unexpected traffic-affecting field is carried in
+ * `extra` and therefore differs from the intended document.
+ */
 function projectRoute(route) {
   const spec = route?.spec ?? {};
+  const ns = route?.metadata?.namespace;
   const parents = (spec.parentRefs ?? []).map((p) => ({
+    group: p.group ?? GATEWAY_GROUP,
+    kind: p.kind ?? 'Gateway',
     name: p.name,
-    namespace: p.namespace ?? route?.metadata?.namespace,
+    namespace: p.namespace ?? ns,
     sectionName: p.sectionName ?? null,
+    port: p.port ?? null,
+    extra: keysOutside(p, ['group', 'kind', 'name', 'namespace', 'sectionName', 'port']),
   }));
   const rules = (spec.rules ?? []).map((rule) => ({
+    extra: keysOutside(rule, ['matches', 'filters', 'backendRefs']),
     matches: (rule.matches ?? []).map((m) => ({
       type: m.path?.type ?? 'PathPrefix',
       value: m.path?.value ?? '/',
-      extra: Object.keys(m).filter((k) => k !== 'path'),
+      extra: [...keysOutside(m, ['path']), ...keysOutside(m.path, ['type', 'value']).map((k) => `path.${k}`)],
     })),
     filters: rule.filters ?? [],
     backends: (rule.backendRefs ?? []).map((b) => ({
+      group: b.group ?? '',
+      kind: b.kind ?? 'Service',
       name: b.name,
       port: b.port,
-      namespace: b.namespace ?? route?.metadata?.namespace,
-      kind: b.kind ?? 'Service',
+      namespace: b.namespace ?? ns,
+      weight: b.weight ?? 1,
       filters: b.filters ?? [],
+      extra: keysOutside(b, ['group', 'kind', 'name', 'port', 'namespace', 'weight', 'filters']),
     })),
   }));
-  return { hostnames: spec.hostnames ?? [], parents, rules };
+  return { extra: keysOutside(spec, ['hostnames', 'parentRefs', 'rules']), hostnames: spec.hostnames ?? [], parents, rules };
 }
 
 function pathsOverlap(a, b) {
@@ -165,6 +190,96 @@ function attachesToGateway(route, gatewayName, listener) {
       (p.namespace ?? ns) === EDGE_NAMESPACE &&
       (p.sectionName === undefined || p.sectionName === null || p.sectionName === listener),
   );
+}
+
+const isOwnedRouteMeta = (route) =>
+  route?.metadata?.labels?.['offscreen.rpg/lab'] === 'disposable' &&
+  (route?.metadata?.ownerReferences ?? []).length === 0;
+
+/** Refusals for attached routes (other than `live`) that overlap the intended paths, or are unattributable. */
+function foreignRouteRefusals({ routes, live, want, gatewayName, listener, allowed = [] }) {
+  const refusals = [];
+  for (const other of routes) {
+    if (other === live) continue;
+    if (other === null || typeof other !== 'object' || typeof other.metadata?.name !== 'string' || typeof other.metadata?.namespace !== 'string') {
+      refusals.push('HTTPRoute list contains an unidentifiable route');
+      continue;
+    }
+    const id = `${other.metadata.namespace}/${other.metadata.name}`;
+    if (!attachesToGateway(other, gatewayName, listener)) continue;
+    if (allowed.some((a) => a.namespace === other.metadata.namespace && a.name === other.metadata.name)) continue;
+    const otherPaths = (other.spec?.rules ?? []).flatMap((r) => (r.matches ?? []).map((m) => m.path?.value ?? '/'));
+    const mine = want.rules.flatMap((r) => r.matches.map((m) => m.value));
+    if (otherPaths.length === 0 || otherPaths.some((p) => mine.some((q) => pathsOverlap(p, q)))) {
+      refusals.push(`foreign route ${id} overlaps attached listener`);
+    }
+  }
+  return refusals;
+}
+
+/** The intended route document itself must be the fixed game route (no caller-supplied identity or backend). */
+function routeDocumentRefusals(doc) {
+  const out = [];
+  if (doc?.kind !== 'HTTPRoute' || doc?.apiVersion !== `${GATEWAY_GROUP}/v1`) out.push('route document is not a gateway.networking.k8s.io/v1 HTTPRoute');
+  if (doc?.metadata?.name !== EDGE_ROUTE_NAME || doc?.metadata?.namespace !== EDGE_NAMESPACE) out.push('route document identity is not lab-edge/game-edge-routes');
+  const parents = doc?.spec?.parentRefs ?? [];
+  if (parents.length !== 1 || parents[0]?.name !== 'lab-edge' || (parents[0]?.namespace ?? EDGE_NAMESPACE) !== EDGE_NAMESPACE || parents[0]?.sectionName !== 'web') {
+    out.push('route document must attach only to Gateway lab-edge listener web');
+  }
+  const allowedBackends = new Set(['game-api:3001', 'game-web:3000']);
+  for (const rule of doc?.spec?.rules ?? []) {
+    for (const b of rule.backendRefs ?? []) {
+      if (!allowedBackends.has(`${b.name}:${b.port}`) || (b.kind ?? 'Service') !== 'Service' || (b.namespace ?? EDGE_NAMESPACE) !== EDGE_NAMESPACE) {
+        out.push(`route document backend ${b.name}:${b.port} is not an allowed edge Service`);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Pre-effect validation (caller holds the lock; read-only): every attached route identity, existing same-name
+ * ownership, the intended route document, the pinned GatewayClass/controller and the existing web listener.
+ * An absent/unreadable/malformed list is never an authoritative empty inventory. Nothing is applied before this.
+ * @returns {string[]} refusals
+ */
+export function preflightEdgeRoute({ run, routeDocument, gatewayName = 'lab-edge', listenerName = 'web', allowedForeignRoutes = [] }) {
+  const docRefusals = routeDocumentRefusals(routeDocument);
+  const refusals = [...docRefusals];
+  const routes = readKubectlJson(run, ['get', 'httproutes.gateway.networking.k8s.io', '-A']);
+  const gateway = readKubectlJson(run, ['-n', EDGE_NAMESPACE, 'get', 'gateways.gateway.networking.k8s.io', gatewayName, '--ignore-not-found']);
+  const klass = readKubectlJson(run, ['get', 'gatewayclasses.gateway.networking.k8s.io', EDGE_GATEWAY_CLASS, '--ignore-not-found']);
+  for (const [key, obs] of Object.entries({ routes, gateway, gatewayClass: klass })) {
+    if (obs.state === 'unreadable') refusals.push(`${key} unreadable before any effect: ${obs.reason}`);
+  }
+  if (routes.state === 'absent') refusals.push('HTTPRoute list is not authoritative (empty response)');
+  if (gateway.state === 'absent') refusals.push(`Gateway ${gatewayName} absent`);
+  if (klass.state === 'absent') refusals.push(`GatewayClass ${EDGE_GATEWAY_CLASS} absent`);
+  if (klass.state === 'present' && klass.value.spec?.controllerName !== EDGE_CONTROLLER_NAME) {
+    refusals.push('GatewayClass controller is not the pinned controller');
+  }
+  if (gateway.state === 'present') {
+    if (gateway.value.spec?.gatewayClassName !== EDGE_GATEWAY_CLASS) refusals.push(`Gateway is not of class ${EDGE_GATEWAY_CLASS}`);
+    if (!(gateway.value.spec?.listeners ?? []).some((l) => l.name === listenerName)) refusals.push(`listener ${listenerName} absent`);
+  }
+  if (routes.state === 'present') {
+    const items = listItems(routes.value);
+    if (!items) {
+      refusals.push('HTTPRoute list malformed (no items array)');
+    } else {
+      const same = items.filter((r) => r?.metadata?.name === EDGE_ROUTE_NAME && r?.metadata?.namespace === EDGE_NAMESPACE);
+      if (same.length > 1) refusals.push('multiple same-name HTTPRoute objects');
+      for (const route of same) {
+        if (!isOwnedRouteMeta(route)) refusals.push(`existing HTTPRoute ${EDGE_NAMESPACE}/${EDGE_ROUTE_NAME} is not owned by the release edge`);
+      }
+      if (docRefusals.length === 0) {
+        refusals.push(...foreignRouteRefusals({
+          routes: items, live: same[0] ?? null, want: projectRoute(routeDocument), gatewayName, listener: listenerName, allowed: allowedForeignRoutes,
+        }));
+      }
+    }
+  }
+  return refusals;
 }
 
 /**
@@ -187,6 +302,12 @@ export function observeEdgeState(run, expected) {
       'get',
       'gateways.gateway.networking.k8s.io',
       gatewayName,
+      '--ignore-not-found',
+    ]),
+    gatewayClass: readKubectlJson(run, [
+      'get',
+      'gatewayclasses.gateway.networking.k8s.io',
+      EDGE_GATEWAY_CLASS,
       '--ignore-not-found',
     ]),
     service: readKubectlJson(run, ['-n', EDGE_NAMESPACE, 'get', 'service', apiName, '--ignore-not-found']),
@@ -216,6 +337,7 @@ export function evaluateEdgeState(snapshot, expected) {
   const selector = expected.apiService?.selector;
   const controller = expected.controllerName;
   if (!controller) refusals.push('expected controllerName missing');
+  else if (controller !== EDGE_CONTROLLER_NAME) refusals.push('expected controllerName is not the pinned edge controller');
   if (!selector || Object.keys(selector).length === 0) refusals.push('expected API selector missing');
   if (!Array.isArray(expected.admittedApiPods) || expected.admittedApiPods.length === 0) {
     refusals.push('admitted API pod evidence missing');
@@ -225,6 +347,7 @@ export function evaluateEdgeState(snapshot, expected) {
   }
   if (snapshot.routes.state === 'absent') refusals.push('HTTPRoute list absent');
   if (snapshot.gateway.state === 'absent') refusals.push(`Gateway ${gatewayName} absent`);
+  if (snapshot.gatewayClass.state === 'absent') refusals.push(`GatewayClass ${EDGE_GATEWAY_CLASS} absent`);
   if (snapshot.service.state === 'absent') refusals.push(`Service ${apiName} absent`);
   if (refusals.length > 0) return refusals;
 
@@ -242,21 +365,20 @@ export function evaluateEdgeState(snapshot, expected) {
     if (live.metadata.uid !== expected.routeIdentity.uid) refusals.push('route UID changed');
     if (live.metadata.generation !== expected.routeIdentity.generation) refusals.push('route generation changed');
   }
-  const allowed = expected.allowedForeignRoutes ?? [];
-  for (const other of routes) {
-    if (other === live) continue;
-    const id = `${other?.metadata?.namespace}/${other?.metadata?.name}`;
-    if (!attachesToGateway(other, gatewayName, listener)) continue;
-    if (allowed.some((a) => a.namespace === other.metadata.namespace && a.name === other.metadata.name)) continue;
-    const otherPaths = (other.spec?.rules ?? []).flatMap((r) => (r.matches ?? []).map((m) => m.path?.value ?? '/'));
-    const mine = want.rules.flatMap((r) => r.matches.map((m) => m.value));
-    if (otherPaths.length === 0 || otherPaths.some((p) => mine.some((q) => pathsOverlap(p, q)))) {
-      refusals.push(`foreign route ${id} overlaps attached listener`);
-    }
-  }
+  if (!isOwnedRouteMeta(live)) refusals.push('live route ownership differs from the release edge');
+  refusals.push(...foreignRouteRefusals({
+    routes, live, want, gatewayName, listener, allowed: expected.allowedForeignRoutes ?? [],
+  }));
 
-  // Gateway listener and programmed state, current generation.
+  // Pinned class/controller, existing listener, programmed state at the current generation.
   const gw = snapshot.gateway.value;
+  const klass = snapshot.gatewayClass.value;
+  if (gw.spec?.gatewayClassName !== EDGE_GATEWAY_CLASS) refusals.push(`Gateway is not of class ${EDGE_GATEWAY_CLASS}`);
+  if (klass.spec?.controllerName !== EDGE_CONTROLLER_NAME) refusals.push('GatewayClass controller is not the pinned controller');
+  const classAccepted = (klass.status?.conditions ?? []).find((c) => c.type === 'Accepted');
+  if (!classAccepted || classAccepted.status !== 'True' || classAccepted.observedGeneration !== klass.metadata?.generation) {
+    refusals.push('GatewayClass not currently Accepted');
+  }
   if (!(gw.spec?.listeners ?? []).some((l) => l.name === listener)) refusals.push(`listener ${listener} absent`);
   const gwProgrammed = (gw.status?.conditions ?? []).find((c) => c.type === 'Programmed');
   if (!gwProgrammed || gwProgrammed.status !== 'True' || gwProgrammed.observedGeneration !== gw.metadata?.generation) {
@@ -278,7 +400,7 @@ export function evaluateEdgeState(snapshot, expected) {
   if (!parent) {
     refusals.push('route parent status absent');
   } else {
-    if (parent.controllerName !== controller) refusals.push('route parent controller is not the intended controller');
+    if (parent.controllerName !== EDGE_CONTROLLER_NAME || parent.controllerName !== controller) refusals.push('route parent controller is not the intended controller');
     for (const type of ['Accepted', 'ResolvedRefs']) {
       const c = (parent.conditions ?? []).find((x) => x.type === type);
       if (!c || c.status !== 'True') refusals.push(`route ${type} not True`);
@@ -318,10 +440,22 @@ export function evaluateEdgeState(snapshot, expected) {
         refusals.push(`ready endpoint pod ${ref.uid} not readable`);
         continue;
       }
-      const digests = (pod.status?.containerStatuses ?? []).map((c) => c.imageID ?? '');
-      if (!digests.some((id) => id.endsWith(adm.imageDigest) && adm.imageDigest)) {
-        refusals.push(`pod ${ref.uid} image differs from admitted digest`);
+      if (typeof pod.metadata?.deletionTimestamp === 'string') refusals.push(`pod ${ref.uid} is terminating`);
+      // Only the named main container is evidence; a sidecar carrying the digest is not proof.
+      if (typeof adm.containerName !== 'string' || adm.containerName === '') {
+        refusals.push(`admitted API pod ${ref.uid} has no main container name`);
+        continue;
       }
+      const main = (pod.status?.containerStatuses ?? []).find((c) => c.name === adm.containerName);
+      let matches = false;
+      if (main && typeof adm.imageDigest === 'string' && adm.imageDigest !== '') {
+        try {
+          matches = typeof expected.imageMatches === 'function'
+            ? expected.imageMatches({ imageID: main.imageID ?? '', digest: adm.imageDigest, node: pod.spec?.nodeName, receipt: expected.apiReceipt }) === true
+            : digestFromPodImageId(main.imageID ?? '') === adm.imageDigest;
+        } catch { matches = false; }
+      }
+      if (!matches) refusals.push(`pod ${ref.uid} image differs from admitted digest`);
     }
   }
   if (readyUids.length === 0) refusals.push('no ready API endpoint');
@@ -334,8 +468,11 @@ const lower = (headers) =>
 /**
  * @param {Function} probe
  * @param {Record<string,string>} [paths]
+ * @param {{ webControl?: 'legacy'|'release-edge'|'not-applicable', webServing?: 'edge-sign-in'|'full'|null }} [options]
+ *   `not-applicable` (verified web absence, proven by the caller from observations) skips ONLY the direct-web
+ *   probes; a probe failure is never converted into absence.
  */
-export function observeDataPlane(probe, paths = DEFAULT_PROBE_PATHS) {
+export function observeDataPlane(probe, paths = DEFAULT_PROBE_PATHS, { webControl = 'legacy', webServing = null } = {}) {
   const spoof = { [EDGE_MARKER_HEADER]: EDGE_MARKER_VALUE, [WEB_PROTOCOL_HEADER]: WEB_PROTOCOL_VALUE };
   const go = (target, path, headers = {}) => {
     try {
@@ -345,18 +482,26 @@ export function observeDataPlane(probe, paths = DEFAULT_PROBE_PATHS) {
       return { status: null, headers: {}, error: String(error?.message ?? error) };
     }
   };
-  return {
+  const skipped = { skipped: true, status: null, headers: {}, error: null };
+  const web = (path, headers) => (webControl === 'not-applicable' ? skipped : go('direct-web', path, headers));
+  const out = {
     paths,
     directApiTerminal: go('direct-api', paths.terminal),
-    directWebTerminal: go('direct-web', paths.terminal, spoof),
+    directWebTerminal: web(paths.terminal, spoof),
     edgeTerminal: go('edge', paths.terminal),
     directApiV1: go('direct-api', paths.v1),
-    directWebV1: go('direct-web', paths.v1, spoof),
+    directWebV1: web(paths.v1, spoof),
     edgeV1: go('edge', paths.v1),
     edgeUnknown: go('edge', paths.unknown, spoof),
     edgeNearTerminal: go('edge', paths.nearTerminal, spoof),
     edgeNearV1: go('edge', paths.nearV1, spoof),
   };
+  if (webServing) out.edgeSignIn = go('edge', WEB_SERVING_PATHS.signIn);
+  if (webServing === 'full') {
+    out.directWebReady = web(WEB_SERVING_PATHS.ready);
+    out.edgePrivateEntry = go('edge', WEB_SERVING_PATHS.privateEntry);
+  }
+  return out;
 }
 
 const markerOk = (r) => r.headers[EDGE_MARKER_HEADER] === EDGE_MARKER_VALUE;
@@ -364,49 +509,109 @@ const markerAbsent = (r) => !(EDGE_MARKER_HEADER in r.headers);
 const protocolOk = (r) => r.headers[WEB_PROTOCOL_HEADER] === WEB_PROTOCOL_VALUE;
 
 /** @param {ReturnType<typeof observeDataPlane>} d */
-export function evaluateDataPlane(d) {
+export function evaluateDataPlane(d, { webControl = 'legacy' } = {}) {
   const refusals = [];
   for (const [key, r] of Object.entries(d)) {
-    if (key === 'paths') continue;
+    if (key === 'paths' || r.skipped === true) continue;
     if (r.error || typeof r.status !== 'number') refusals.push(`${key} probe failed`);
   }
   if (refusals.length > 0) return refusals;
+  const notApplicable = webControl === 'not-applicable';
+  if (notApplicable && (!d.directWebTerminal.skipped || !d.directWebV1.skipped)) {
+    return ['direct-web control marked not applicable but was probed'];
+  }
+  if (!notApplicable && (d.directWebTerminal.skipped || d.directWebV1.skipped)) {
+    return ['direct-web control skipped without verified absence'];
+  }
   // Terminal consent: direct API 401, edge 401 + marker, old web carries no marker (even with spoofed request header).
   if (d.directApiTerminal.status !== 401) refusals.push('direct API terminal status is not 401');
   if (!markerAbsent(d.directApiTerminal)) refusals.push('direct API terminal already carries marker');
   if (d.edgeTerminal.status !== 401) refusals.push('edge terminal status is not 401');
   if (!markerOk(d.edgeTerminal)) refusals.push('edge terminal lacks exact marker');
   if (d.edgeTerminal.status !== d.directApiTerminal.status) refusals.push('edge terminal status differs from direct API');
-  if (!markerAbsent(d.directWebTerminal)) refusals.push('old web terminal carries marker');
+  if (!notApplicable && !markerAbsent(d.directWebTerminal)) refusals.push('old web terminal carries marker');
+  if (webControl === 'release-edge') {
+    // A selected release-edge web answers direct API controls 404 with neither header (no upstream forwarding).
+    for (const key of ['directWebTerminal', 'directWebV1']) {
+      if (d[key].status !== 404 || !markerAbsent(d[key]) || (WEB_PROTOCOL_HEADER in d[key].headers)) refusals.push(`release-edge web ${key} is not a 404 without marker or protocol`);
+    }
+  }
   // v1: protocol header only the API emits, plus marker only through the edge route.
   if (d.directApiV1.status !== 401 || !protocolOk(d.directApiV1)) refusals.push('direct API v1 is not 401 with protocol');
   if (!markerAbsent(d.directApiV1)) refusals.push('direct API v1 already carries marker');
   if (d.edgeV1.status !== 401) refusals.push('edge v1 status is not 401');
   if (!markerOk(d.edgeV1)) refusals.push('edge v1 lacks exact marker');
   if (!protocolOk(d.edgeV1)) refusals.push('edge v1 lacks protocol (not served by intended workload)');
-  if (!markerAbsent(d.directWebV1) || protocolOk(d.directWebV1)) refusals.push('old web v1 carries marker or protocol');
+  // A legacy web may legitimately proxy v1 to the API and carry its protocol header; it never carries the route marker.
+  if (!notApplicable && !markerAbsent(d.directWebV1)) refusals.push('old web v1 carries marker');
   // Unknown and near-prefix paths never carry the marker, spoofed request header notwithstanding.
   for (const key of ['edgeUnknown', 'edgeNearTerminal', 'edgeNearV1']) {
     if (!markerAbsent(d[key])) refusals.push(`${key} carries marker`);
   }
+  // Actual web serving: public sign-in, readiness, and unauthenticated private entry (redirect, never content).
+  if (d.edgeSignIn) {
+    if (d.edgeSignIn.status !== 200) refusals.push('public /sign-in is not served (status is not 200)');
+    if (!markerAbsent(d.edgeSignIn)) refusals.push('public /sign-in carries the API edge marker');
+  }
+  if (d.directWebReady && d.directWebReady.status !== 200) refusals.push('web /healthz/ready is not 200');
+  if (d.edgePrivateEntry) {
+    if (!REDIRECT_STATUSES.has(d.edgePrivateEntry.status)) refusals.push('unauthenticated private entry is not a redirect');
+    if (!markerAbsent(d.edgePrivateEntry)) refusals.push('unauthenticated private entry carries the API edge marker');
+  }
   return refusals;
+}
+
+const CONVERGENT_REFUSAL = /not True|stale generation|parent status absent|not currently (Programmed|Accepted)/;
+
+function probePathRefusals(paths) {
+  return paths === undefined || isDeepStrictEqual(paths, DEFAULT_PROBE_PATHS)
+    ? []
+    : ['probe paths differ from the fixed barrier paths'];
+}
+
+function admitOnce({ run, probe, expected, probeWhenStateRefused = true }) {
+  const snapshot = observeEdgeState(run, expected);
+  const refusals = evaluateEdgeState(snapshot, expected);
+  refusals.push(...probePathRefusals(expected.probePaths));
+  let dataPlane = null;
+  const stateRefused = refusals.length > 0;
+  if (typeof probe !== 'function') {
+    refusals.push('data-plane probe provider missing');
+  } else if (probeWhenStateRefused || !stateRefused) {
+    const control = { webControl: expected.webControl ?? 'legacy', webServing: expected.webServing ?? null };
+    dataPlane = observeDataPlane(probe, DEFAULT_PROBE_PATHS, control);
+    refusals.push(...evaluateDataPlane(dataPlane, { webControl: control.webControl }));
+  }
+  return { ok: refusals.length === 0, refusals, snapshot, dataPlane, stateRefused };
 }
 
 /**
  * Full gate: route/endpoint facts AND data-plane barrier. Any failure refuses; no status-only success.
- * @param {{run: Function, probe: Function, expected: object}} input
+ * With `convergence = { now, sleep, timeoutMs, intervalMs?, maxAttempts? }` the gate allows bounded controller
+ * convergence: every attempt is a fresh observation (never a cached status), only status/propagation refusals
+ * retry, and an absolute deadline and attempt cap end the loop with the last fresh refusals.
+ * @param {{run: Function, probe: Function, expected: object, convergence?: object|null}} input
  */
-export function admitEdgeBarrier({ run, probe, expected }) {
-  const snapshot = observeEdgeState(run, expected);
-  const refusals = evaluateEdgeState(snapshot, expected);
-  let dataPlane = null;
-  if (typeof probe !== 'function') {
-    refusals.push('data-plane probe provider missing');
-  } else {
-    dataPlane = observeDataPlane(probe, expected.probePaths ?? DEFAULT_PROBE_PATHS);
-    refusals.push(...evaluateDataPlane(dataPlane));
+export function admitEdgeBarrier({ run, probe, expected, convergence = null }) {
+  if (!convergence) {
+    const { stateRefused, ...result } = admitOnce({ run, probe, expected });
+    return result;
   }
-  return { ok: refusals.length === 0, refusals, snapshot, dataPlane };
+  const now = convergence.now ?? Date.now;
+  const deadline = now() + (convergence.timeoutMs ?? 60_000);
+  const maxAttempts = convergence.maxAttempts ?? 60;
+  let last;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    last = admitOnce({ run, probe, expected, probeWhenStateRefused: false });
+    if (last.ok) break;
+    const retriable = last.stateRefused
+      ? last.refusals.every((r) => CONVERGENT_REFUSAL.test(r))
+      : true;
+    if (!retriable || now() >= deadline || attempt === maxAttempts) break;
+    convergence.sleep(convergence.intervalMs ?? 2_000);
+  }
+  const { stateRefused, ...result } = last;
+  return result;
 }
 
 function identityOf(snapshot) {
@@ -585,7 +790,11 @@ function deploymentProjection(deployment) {
   };
 }
 
-function readyWebEndpoints(obs) {
+/**
+ * Ready web endpoints joined to their Pods by EndpointSlice target UID. With `mainName`, only the named main
+ * container's imageID is evidence (a sidecar digest is never proof).
+ */
+function readyWebEndpoints(obs, mainName = null) {
   const pods = new Map((obs.pods.value?.items ?? []).map((p) => [p?.metadata?.uid, p]));
   const out = [];
   for (const slice of obs.slices.value?.items ?? []) {
@@ -593,17 +802,21 @@ function readyWebEndpoints(obs) {
       if (ep.conditions?.ready !== true) continue;
       const uid = ep.targetRef?.kind === 'Pod' ? ep.targetRef.uid : null;
       const pod = uid ? pods.get(uid) : null;
+      const statuses = pod?.status?.containerStatuses ?? [];
       out.push({
         podUid: uid,
         podName: pod?.metadata?.name ?? null,
         node: pod?.spec?.nodeName ?? null,
-        imageIDs: (pod?.status?.containerStatuses ?? []).map((c) => c.imageID ?? ''),
-        podOwnedByDeployment: pod != null,
+        imageIDs: (mainName ? statuses.filter((c) => c.name === mainName) : statuses).map((c) => c.imageID ?? ''),
+        podOwnedByDeployment: pod != null && typeof pod.metadata?.deletionTimestamp !== 'string',
       });
     }
   }
   return out;
 }
+
+const mainAnnotationDigest = (template) => template?.metadata?.annotations?.[DEPLOYMENT_IMAGE_ID_ANNOTATION] ?? null;
+const mainContainerNameOf = (template) => template?.spec?.containers?.[0]?.name ?? null;
 
 /**
  * Capture the complete old web generation (or prove explicit cold absence) before any effect.
@@ -659,7 +872,7 @@ export function captureWebGeneration({ run, partition, inspectArtifact }) {
   if (!svcProj.selector || !Array.isArray(svcProj.ports) || svcProj.ports.length === 0 || !svcProj.clusterIP) {
     refusals.push('web Service selector/ports/allocation incomplete');
   }
-  const endpoints = readyWebEndpoints(obs);
+  const endpoints = readyWebEndpoints(obs, mainContainerNameOf(depProj.template));
   if (endpoints.length === 0 || endpoints.some((e) => !e.podUid || !e.podOwnedByDeployment)) {
     refusals.push('web is not serving: no ready endpoint with a readable Pod target');
   }
@@ -998,18 +1211,26 @@ function webCompletionRefusals(obs, replicas) {
   if (c.replicas !== replicas || c.updated !== replicas || c.ready !== replicas || c.available !== replicas) {
     out.push(`web Deployment counts not complete for ${replicas} replicas`);
   }
+  const live = (obs.pods.value?.items ?? []).filter((p) => typeof p?.metadata?.deletionTimestamp !== 'string');
+  if (live.length !== replicas) out.push(`web has ${live.length} nonterminating Pods, expected ${replicas}`);
   return out;
 }
 
-function endpointImageRefusals({ obs, digests, receipt, imageMatches }) {
+function endpointImageRefusals({ obs, digests, receipt, imageMatches, mainName }) {
   const out = [];
-  const endpoints = readyWebEndpoints(obs);
+  if (!mainName) return ['web main container name missing'];
+  const endpoints = readyWebEndpoints(obs, mainName);
   if (endpoints.length === 0) return ['no ready web endpoint'];
   for (const ep of endpoints) {
     if (!ep.podUid || !ep.podOwnedByDeployment) { out.push('ready web endpoint without readable Pod'); continue; }
+    if (ep.imageIDs.length === 0) { out.push(`web pod ${ep.podUid} has no main container status`); continue; }
     const ok = digests.some((digest) =>
-      ep.imageIDs.some((imageID) =>
-        imageMatches ? imageMatches({ imageID, digest, node: ep.node, receipt }) : imageID.endsWith(digest)));
+      ep.imageIDs.some((imageID) => {
+        if (typeof imageMatches === 'function') {
+          try { return imageMatches({ imageID, digest, node: ep.node, receipt }) === true; } catch { return false; }
+        }
+        return digestFromPodImageId(imageID) === digest;
+      }));
     if (!ok) out.push(`web pod ${ep.podUid} image is not the expected artifact`);
   }
   return out;
@@ -1034,8 +1255,18 @@ function verifyWebProjection({ deps, partition, capture, mode, changed, receipt 
   if (out.length > 0) return out;
   const replicas = obs.deployment.value.spec.replicas;
   out.push(...webCompletionRefusals(obs, replicas));
-  const digests = mode === 'prior' || !receipt ? capture.artifacts.map((a) => a.digest) : [receipt.digest];
-  out.push(...endpointImageRefusals({ obs, digests, receipt, imageMatches: deps.imageMatches }));
+  const prior = mode === 'prior' || !receipt;
+  const digests = prior ? capture.artifacts.map((a) => a.digest) : [receipt.digest];
+  const mainName = mainContainerNameOf(prior ? capture.deployment.template : partition.web.deployment.spec.template);
+  out.push(...endpointImageRefusals({ obs, digests, receipt, imageMatches: deps.imageMatches, mainName }));
+  if (out.length === 0 && typeof deps.verifyWebRollout === 'function') {
+    // Deployment/ReplicaSet/Pod ownership, main named container and runtime identity, from the native rollout verifier.
+    const digest = prior ? mainAnnotationDigest(capture.deployment.template) : receipt.digest;
+    const ref = prior ? capture.artifacts[0]?.ref : (receipt.runtimeRef ?? receipt.ref);
+    let res;
+    try { res = deps.verifyWebRollout({ digest, ref }); } catch (error) { res = { ok: false, reason: String(error?.message ?? error) }; }
+    if (res?.ok !== true) out.push(`web rollout evidence refused: ${res?.reason ?? 'failed'}`);
+  }
   return out;
 }
 
@@ -1049,6 +1280,44 @@ function coldCreatedRefusals(obs, created) {
     out.push('created web Service identity drifted');
   }
   return out;
+}
+
+/**
+ * Verified web absence from fresh observations: no web Pods and no ready endpoints; the Deployment absent (or,
+ * for a parked cold Deployment, allowed present at zero replicas) and the Service either absent or exactly the
+ * newly created owned Service. Unreadable/unknown state is never absence, and a data-plane connection failure
+ * is never consulted here.
+ * @returns {string[]} refusals (empty only when absence is proven)
+ */
+function webAbsenceRefusals(obs, { created = null, deploymentMustBeAbsent = true } = {}) {
+  const out = [];
+  for (const key of ['deployment', 'service', 'slices', 'pods']) {
+    if (obs[key].state === 'unreadable') out.push(`web ${key} unreadable: ${obs[key].reason}`);
+  }
+  if (obs.slices.state === 'absent') out.push('web EndpointSlice list is not authoritative');
+  if (obs.pods.state === 'absent') out.push('web Pod list is not authoritative');
+  if (out.length > 0) return out;
+  if (deploymentMustBeAbsent && obs.deployment.state !== 'absent') out.push('web Deployment is not absent');
+  if (created) {
+    const svc = obs.service.value;
+    if (obs.service.state !== 'present' || !ownedByRelease(svc, WEB_NAME) || svc.metadata.uid !== created.service?.uid) {
+      out.push('web Service is not the exact newly created owned Service');
+    }
+  } else if (obs.service.state !== 'absent') {
+    out.push('web Service is not absent');
+  }
+  const pods = obs.pods.value?.items;
+  if (!Array.isArray(pods)) out.push('web Pod list malformed');
+  else if (pods.length > 0) out.push('web Pods exist');
+  if (!Array.isArray(obs.slices.value?.items)) out.push('web EndpointSlice list malformed');
+  else if (readyWebEndpoints(obs).length > 0) out.push('web ready endpoints exist');
+  return out;
+}
+
+function convergenceOf(deps) {
+  return typeof deps.sleep === 'function'
+    ? { now: deps.now ?? Date.now, sleep: deps.sleep, timeoutMs: deps.convergenceTimeoutMs ?? 60_000, intervalMs: deps.convergenceIntervalMs ?? 2_000 }
+    : null;
 }
 
 function stopOutcome(deps, trace, reasons, extra = {}) {
@@ -1073,7 +1342,7 @@ function patchVia(deps, kind, live, target) {
  * Restore only a known captured or attempted projection. Re-reads under the lock and uses fresh
  * UID/resourceVersion guards; anything unknown/foreign/unreadable STOPs with recovery retained.
  */
-function restoreWebGeneration({ deps, partition, capture, created, trace, failure }) {
+function restoreWebGeneration({ deps, input, partition, capture, created, admittedRoute, trace, failure }) {
   const note = (event, extra) => trace.push({ event, ...extra });
   const obs = observeWebObjects(deps.run);
   for (const key of ['deployment', 'service', 'hpas']) {
@@ -1100,6 +1369,16 @@ function restoreWebGeneration({ deps, partition, capture, created, trace, failur
     if (after.deployment.state !== 'present' || after.deployment.value.spec?.replicas !== 0) refusals.push('web Deployment not at zero replicas');
     if (after.slices.state !== 'present' || readyWebEndpoints(after).length > 0) refusals.push('web endpoints still ready after park');
     if ((after.pods.value?.items ?? []).some((p) => p?.status?.phase === 'Running')) refusals.push('web pods still running after park');
+    if (refusals.length === 0) refusals.push(...webAbsenceRefusals(after, { created, deploymentMustBeAbsent: false }));
+    if (refusals.length === 0) {
+      // Reconstruct verified observations of the parked generation: same route/API identity inputs, absent web control.
+      const expected = {
+        ...deps.buildExpected({ partition, capture, loaderReceipts: input.loaderReceipts, routeDocument: input.routeDocument }),
+        routeIdentity: admittedRoute, webControl: 'not-applicable', webServing: null,
+      };
+      const gate = admitEdgeBarrier({ run: deps.run, probe: deps.probe, expected, convergence: convergenceOf(deps) });
+      if (!gate.ok) refusals.push(...gate.refusals.map((r) => `edge barrier after park: ${r}`));
+    }
     if (refusals.length > 0) return stopOutcome(deps, trace, [failure, ...refusals]);
     return { status: 'parked', ok: false, reasons: [failure], trace, deploymentCreated: true, serviceRetained: true };
   }
@@ -1130,8 +1409,12 @@ function restoreWebGeneration({ deps, partition, capture, created, trace, failur
   if (!waited?.ok) bad.push('restored web Deployment did not settle');
   bad.push(...verifyWebProjection({ deps, partition, capture, mode: 'prior' }));
   if (bad.length === 0) {
-    const expected = deps.buildExpected({ partition, capture });
-    const gate = admitEdgeBarrier({ run: deps.run, probe: deps.probe, expected });
+    // Same original route document and loader/expected identity inputs; the old generation's own web control.
+    const expected = {
+      ...deps.buildExpected({ partition, capture, loaderReceipts: input.loaderReceipts, routeDocument: input.routeDocument }),
+      routeIdentity: admittedRoute, webControl: 'legacy', webServing: 'edge-sign-in',
+    };
+    const gate = admitEdgeBarrier({ run: deps.run, probe: deps.probe, expected, convergence: convergenceOf(deps) });
     if (!gate.ok) bad.push(...gate.refusals.map((r) => `public/terminal serving after restore: ${r}`));
   }
   if (bad.length > 0) return stopOutcome(deps, trace, [failure, ...bad]);
@@ -1167,6 +1450,9 @@ export function runPreparedEdgeTransition(input, deps) {
     partition = partitionPreparedEdgeDocuments({
       documents: input.documents, selectedFamilies: input.selectedFamilies, loaderReceipts: input.loaderReceipts,
     });
+    // Every attached route identity and same-name ownership is validated before ANY effect (no apply-then-discover).
+    const preflight = preflightEdgeRoute({ run: deps.run, routeDocument: input.routeDocument });
+    if (preflight.length > 0) return refused(preflight.map((r) => `pre-effect route validation: ${r}`));
     const cap = captureWebGeneration({ run: deps.run, partition, inspectArtifact: deps.inspectArtifact });
     if (!cap.ok) return refused(cap.refusals);
     capture = cap.capture;
@@ -1187,7 +1473,7 @@ export function runPreparedEdgeTransition(input, deps) {
   }
 
   // ---- stage: namespace, selected API only, owned cold Service, then the additive route -------
-  let barrier; let expected;
+  let barrier; let expected; let admittedRouteIdentity = null;
   try {
     for (const op of plan.beforeBarrier) {
       if (op.op === 'create-owned-web-service') {
@@ -1219,16 +1505,40 @@ export function runPreparedEdgeTransition(input, deps) {
     if (routeRes?.ok !== true) return refused([`route apply refused: ${routeRes?.reason ?? 'failed'}`]);
 
     // ---- barrier and immediate custody/projection recheck (still zero warm web writes) ----------
-    expected = deps.buildExpected({ partition, capture, loaderReceipts: input.loaderReceipts, routeDocument: input.routeDocument });
-    barrier = admitEdgeBarrier({ run: deps.run, probe: deps.probe, expected });
+    const built = deps.buildExpected({ partition, capture, loaderReceipts: input.loaderReceipts, routeDocument: input.routeDocument });
+    const pre = webControlFor('pre');
+    if (pre.refusals.length > 0) return refused(pre.refusals.map((r) => `web control: ${r}`), { webUntouched: webUntouched() });
+    expected = { ...built, webControl: pre.webControl, webServing: pre.webServing };
+    barrier = admitEdgeBarrier({ run: deps.run, probe: deps.probe, expected, convergence: convergenceOf(deps) });
     if (!barrier.ok) return refused(barrier.refusals.map((r) => `barrier: ${r}`), { webUntouched: webUntouched() });
     const edgeRe = recheckEdgeBarrier(barrier, { run: deps.run, probe: deps.probe, expected });
     if (!edgeRe.ok) return refused(edgeRe.refusals.map((r) => `barrier recheck: ${r}`), { webUntouched: webUntouched() });
+    if (partition.api) {
+      // Immediately before the switch: the API generation is re-proved from fresh rollout evidence.
+      const apiRe = deps.verifyApi({ partition, loaderReceipts: input.loaderReceipts });
+      if (apiRe?.ok !== true) return refused([`barrier recheck: API generation not verified: ${apiRe?.reason ?? 'failed'}`], { webUntouched: webUntouched() });
+    }
+    const idRoute = identityOf(barrier.snapshot);
+    admittedRouteIdentity = { uid: idRoute.uid, generation: idRoute.generation };
     note('barrier-admitted', {});
   } catch (error) {
     return refused([`staging refusal: ${error?.message ?? error}`], { webUntouched: safe(webUntouched) });
   }
 
+  /**
+   * Which direct-web control applies. Cold pre-switch (or no web at all) marks the control NOT APPLICABLE only
+   * after fresh verified absence; a normal selected web after the switch is the release-edge web.
+   */
+  function webControlFor(phase) {
+    if (capture.mode === 'warm') {
+      return phase === 'post' && partition.web
+        ? { webControl: 'release-edge', webServing: 'full', refusals: [] }
+        : { webControl: 'legacy', webServing: 'edge-sign-in', refusals: [] };
+    }
+    if (phase === 'post' && partition.web) return { webControl: 'release-edge', webServing: 'full', refusals: [] };
+    const refusals = webAbsenceRefusals(observeWebObjects(deps.run), { created });
+    return { webControl: 'not-applicable', webServing: null, refusals };
+  }
   function webUntouched() {
     if (!capture) return false;
     if (capture.mode === 'cold') {
@@ -1242,8 +1552,9 @@ export function runPreparedEdgeTransition(input, deps) {
   let versions = null;
   try {
     if (capture.mode === 'cold' && created) {
-      const re = coldCreatedRefusals(observeWebObjects(deps.run), created);
-      if (re.length > 0) return refused(re.map((r) => `web recheck: ${r}`));
+      const obsNow = observeWebObjects(deps.run);
+      const re = [...coldCreatedRefusals(obsNow, created), ...webAbsenceRefusals(obsNow, { created })];
+      if (re.length > 0) return refused([...new Set(re)].map((r) => `web recheck: ${r}`));
     } else {
       const re = recheckWebCapture({ run: deps.run, capture });
       if (!re.ok) return refused(re.refusals.map((r) => `web recheck: ${r}`));
@@ -1316,7 +1627,14 @@ export function runPreparedEdgeTransition(input, deps) {
             ? classifyWebProjection(capture, partition.web, obs) : { deployment: 'unknown', service: 'unknown' };
           if (cls.deployment !== 'attempted' || cls.service === 'unknown') bad.push('cold web projection is not the intended owned generation');
           else bad.push(...webCompletionRefusals(obs, obs.deployment.value.spec.replicas));
-          if (bad.length === 0) bad.push(...endpointImageRefusals({ obs, digests: [receipt.digest], receipt, imageMatches: deps.imageMatches }));
+          if (bad.length === 0) {
+            bad.push(...endpointImageRefusals({ obs, digests: [receipt.digest], receipt, imageMatches: deps.imageMatches, mainName: mainContainerNameOf(partition.web.deployment.spec.template) }));
+          }
+          if (bad.length === 0 && typeof deps.verifyWebRollout === 'function') {
+            let res;
+            try { res = deps.verifyWebRollout({ digest: receipt.digest, ref: receipt.runtimeRef ?? receipt.ref }); } catch (error) { res = { ok: false, reason: String(error?.message ?? error) }; }
+            if (res?.ok !== true) bad.push(`web rollout evidence refused: ${res?.reason ?? 'failed'}`);
+          }
         }
       }
       if (bad.length === 0 && !partition.web) {
@@ -1328,8 +1646,11 @@ export function runPreparedEdgeTransition(input, deps) {
         if (api?.ok !== true) bad.push(`API generation verification failed: ${api?.reason ?? 'failed'}`);
       }
       if (bad.length === 0) {
-        const gate = admitEdgeBarrier({ run: deps.run, probe: deps.probe, expected });
-        if (!gate.ok) bad.push(...gate.refusals.map((r) => `public/terminal serving: ${r}`));
+        const post = webControlFor('post');
+        bad.push(...post.refusals);
+        const postExpected = { ...expected, routeIdentity: admittedRouteIdentity, webControl: post.webControl, webServing: post.webServing };
+        const gate = post.refusals.length > 0 ? null : admitEdgeBarrier({ run: deps.run, probe: deps.probe, expected: postExpected, convergence: convergenceOf(deps) });
+        if (gate && !gate.ok) bad.push(...gate.refusals.map((r) => `public/terminal serving: ${r}`));
       }
       if (bad.length === 0 && typeof deps.postSwitchVerify === 'function') {
         const post = deps.postSwitchVerify({ partition, capture, plan });
@@ -1351,7 +1672,7 @@ export function runPreparedEdgeTransition(input, deps) {
   }
   note('failure', { failure });
   try {
-    return restoreWebGeneration({ deps, partition, capture, created, trace, failure });
+    return restoreWebGeneration({ deps, input, partition, capture, created, admittedRoute: admittedRouteIdentity, trace, failure });
   } catch (error) {
     return stopOutcome(deps, trace, [failure, `restore threw: ${error?.message ?? error}`]);
   }
@@ -1360,6 +1681,38 @@ export function runPreparedEdgeTransition(input, deps) {
 // ---------------------------------------------------------------------------------------------
 // Native adapter (constructed only by the `run-prepared` CLI; never by unit tests).
 // ---------------------------------------------------------------------------------------------
+
+const SHA40 = /^[0-9a-f]{40}$/;
+const SHA256 = /^sha256:[0-9a-f]{64}$/;
+export const API_COMPAT_RECEIPT_SCHEMA = 'next-e1-20.api-compat-receipt.v1';
+
+/**
+ * B4 consumption seam. An owner-private compatibility receipt (from the existing qualification custody) is the
+ * ONLY way a changed API-only candidate may replace the API under a serving release-edge web. This validates exact
+ * identity against the selected loader input and issues nothing; absent/stale/mismatched evidence refuses.
+ * `selected` = { candidateSourceSha, loaderReceipt: { digest, runtimeRef?|ref } }.
+ * @returns {{ ok: boolean, refusals: string[] }}
+ */
+export function validateApiCompatibilityReceipt(receipt, selected) {
+  const out = [];
+  const loader = selected?.loaderReceipt;
+  if (!receipt || typeof receipt !== 'object') return { ok: false, refusals: ['API compatibility receipt absent'] };
+  if (!loader || !SHA256.test(loader.digest ?? '')) return { ok: false, refusals: ['selected API loader input missing'] };
+  const sha = selected?.candidateSourceSha;
+  const runtimeRef = loader.runtimeRef ?? loader.ref;
+  if (!SHA40.test(sha ?? '')) out.push('selected candidate source SHA missing');
+  if (receipt.schema !== API_COMPAT_RECEIPT_SCHEMA) out.push('receipt schema differs');
+  if (receipt.ownerApproved !== true) out.push('receipt is not owner approved');
+  if (receipt.candidate?.sourceSha !== sha) out.push('receipt candidate source SHA differs');
+  if (typeof runtimeRef !== 'string' || !runtimeRef.includes('@sha256:') || receipt.candidate?.runtimeRef !== runtimeRef) out.push('receipt immutable runtime ref differs');
+  if (receipt.candidate?.loaderDigest !== loader.digest) out.push('receipt loader digest differs');
+  const g02 = receipt.g02;
+  if (g02?.result !== 'PASS' || g02?.native !== true || !SHA256.test(g02?.evidenceDigest ?? '') || g02?.sourceSha !== sha) {
+    out.push('receipt lacks native G02 PASS evidence for the candidate');
+  }
+  if (receipt.provenance?.artifactDigest !== loader.digest || receipt.provenance?.sourceSha !== sha) out.push('receipt artifact provenance differs');
+  return { ok: out.length === 0, refusals: out };
+}
 
 function assertRecoveryDir(dir, { home, lstat }) {
   const root = join(home, ...EDGE_RECOVERY_ROOT_SEGMENTS);
@@ -1377,7 +1730,7 @@ function assertRecoveryDir(dir, { home, lstat }) {
  *   recoveryDir: string, loaderReceiptsFile: string,
  *   exec?: Function, probe?: Function, verifyFd9?: Function, home?: string,
  *   writeFile?: Function, chmod?: Function, lstat?: Function,
- *   certifiedCandidateApiDigests?: Set<string>,
+ *   apiCompatibilityReceipt?: object, candidateSourceSha?: string, sleep?: Function, verifyApiGeneration?: Function,
  *   verifyApiRollout?: Function, inspectNode?: Function, acceptedIds?: Function,
  * }} options
  */
@@ -1396,13 +1749,15 @@ export function createReleaseEdgeDependencies(options) {
     }
     return exec(command, args, extra);
   };
+  // Missing/failed native transport always refuses: the factory's probe throws, observeDataPlane records a failure.
+  const probe = options.probe ?? createNativeEdgeProbe({ run });
   const outcome = (res) => ({ ok: res?.ok === true && res.status === 0, reason: String(res?.stderr ?? '').trim().slice(0, 300) });
   const objectJson = (doc) => ({ input: JSON.stringify(doc) });
   const lockScript = join(dirname(fileURLToPath(import.meta.url)), 'edge-route-lock.sh');
 
   return {
     run,
-    probe: options.probe,
+    probe,
     assertLockHeld() {
       const verify = options.verifyFd9 ?? (() => spawnSync('bash', [lockScript, '--verify-fd9'], {
         stdio: ['ignore', 'pipe', 'pipe', 'ignore', 'ignore', 'ignore', 'ignore', 'ignore', 'ignore', 9],
@@ -1440,42 +1795,77 @@ export function createReleaseEdgeDependencies(options) {
     },
     imageMatches({ imageID, digest, node, receipt }) {
       try {
-        const accepted = (options.acceptedIds ?? ((ref) => collectAcceptedReleaseImageIds(ref, runPlatformCommand)))(receipt?.runtimeRef ?? receipt?.ref);
-        const observed = digestFromPodImageId(imageID);
-        return matchesRuntimeImageDigest({ profileId: 'release', node, observedDigest: observed, expectedDigest: digest, acceptedIds: accepted });
-      } catch { return imageID.endsWith(digest); }
+        const accepted = (options.acceptedIds ?? ((ref) => collectAcceptedReleaseImageIds(ref, exec)))(receipt?.runtimeRef ?? receipt?.ref);
+        return matchesRuntimeImageDigest({ profileId: 'release', node, observedDigest: digestFromPodImageId(imageID), expectedDigest: digest, acceptedIds: accepted });
+      } catch { return false; }
     },
-    buildExpected({ partition, routeDocument }) {
+    sleep: options.sleep ?? ((ms) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); }),
+    verifyWebRollout({ digest, ref }) {
+      try {
+        const accepted = (options.acceptedIds ?? ((r) => collectAcceptedReleaseImageIds(r, exec)))(ref);
+        if (!accepted.includes(digest)) return { ok: false, reason: 'web digest is not an accepted runtime identity' };
+        (options.verifyRollout ?? verifyDeploymentRolloutExecution)(exec, EDGE_CONTEXT, EDGE_NAMESPACE, WEB_NAME, digest, accepted);
+        return { ok: true };
+      } catch (error) { return { ok: false, reason: String(error?.message ?? error).slice(0, 300) }; }
+    },
+    /**
+     * Admitted API generation from rollout evidence (Deployment/ReplicaSet/Pod ownership, main named container,
+     * runtime identity), never from a Deployment annotation alone. A selected API uses its loader receipt; a
+     * web-only selection observes the existing API (no receipt exists; the live annotation is then verified
+     * against the running pods and accepted runtime ids, and nothing is installed).
+     */
+    verifiedApiGeneration({ receipt }) {
       const need = (obs, what) => { if (obs.state !== 'present') throw edgeRefusal(`${what} ${obs.state}`); return obs.value; };
-      const gw = need(readKubectlJson(run, ['-n', EDGE_NAMESPACE, 'get', 'gateways.gateway.networking.k8s.io', 'lab-edge', '--ignore-not-found']), 'Gateway lab-edge');
-      const cls = need(readKubectlJson(run, ['get', 'gatewayclasses.gateway.networking.k8s.io', gw.spec?.gatewayClassName ?? '-', '--ignore-not-found']), 'GatewayClass');
-      const svc = partition.api?.service ?? need(readKubectlJson(run, ['-n', EDGE_NAMESPACE, 'get', 'service', 'game-api', '--ignore-not-found']), 'API Service');
-      const selector = svc.spec?.selector;
       const dep = need(readKubectlJson(run, ['-n', EDGE_NAMESPACE, 'get', 'deployment', 'game-api', '--ignore-not-found']), 'API Deployment');
-      const digest = dep.spec?.template?.metadata?.annotations?.[DEPLOYMENT_IMAGE_ID_ANNOTATION];
-      if (!selector || !digest) throw edgeRefusal('API selector or deployment receipt annotation missing');
+      const svc = need(readKubectlJson(run, ['-n', EDGE_NAMESPACE, 'get', 'service', 'game-api', '--ignore-not-found']), 'API Service');
+      const selector = svc.spec?.selector;
+      const containerName = dep.spec?.template?.spec?.containers?.[0]?.name;
+      const digest = receipt ? receipt.digest : dep.spec?.template?.metadata?.annotations?.[DEPLOYMENT_IMAGE_ID_ANNOTATION];
+      const ref = receipt ? (receipt.runtimeRef ?? receipt.ref) : dep.spec?.template?.spec?.containers?.[0]?.image;
+      if (!selector || !containerName || !digest || !ref) throw edgeRefusal('API selector, main container or expected digest missing');
+      const accepted = (options.acceptedIds ?? ((r) => collectAcceptedReleaseImageIds(r, exec)))(ref);
+      if (!accepted.includes(digest)) throw edgeRefusal('API digest is not an accepted runtime identity');
+      (options.verifyRollout ?? verifyDeploymentRolloutExecution)(exec, EDGE_CONTEXT, EDGE_NAMESPACE, 'game-api', digest, accepted);
       const arg = Object.entries(selector).map(([k, v]) => `${k}=${v}`).join(',');
       const pods = need(readKubectlJson(run, ['-n', EDGE_NAMESPACE, 'get', 'pods', '-l', arg]), 'API pods');
       return {
-        routeDocument,
-        controllerName: cls.spec?.controllerName,
-        apiService: { name: 'game-api', port: 3001, selector },
-        admittedApiPods: (pods.items ?? []).map((p) => ({ uid: p.metadata.uid, imageDigest: digest })),
+        selector, digest, containerName, receipt: receipt ?? null,
+        pods: (pods.items ?? []).filter((p) => typeof p.metadata?.deletionTimestamp !== 'string').map((p) => ({ uid: p.metadata.uid, name: p.metadata.name })),
       };
     },
-    // Fail closed: API-only replacement under a serving web needs an explicit certified candidate digest;
-    // web-only needs an existing API that already serves the v1 protocol on a direct probe.
+    buildExpected({ partition, loaderReceipts, routeDocument }) {
+      const need = (obs, what) => { if (obs.state !== 'present') throw edgeRefusal(`${what} ${obs.state}`); return obs.value; };
+      need(readKubectlJson(run, ['-n', EDGE_NAMESPACE, 'get', 'gateways.gateway.networking.k8s.io', 'lab-edge', '--ignore-not-found']), 'Gateway lab-edge');
+      const api = this.verifiedApiGeneration({ receipt: partition.api ? loaderReceipts?.api : null });
+      const accepted = (options.acceptedIds ?? ((r) => collectAcceptedReleaseImageIds(r, exec)))(api.receipt ? (api.receipt.runtimeRef ?? api.receipt.ref) : null);
+      return {
+        routeDocument,
+        controllerName: EDGE_CONTROLLER_NAME,
+        apiService: { name: 'game-api', port: 3001, selector: api.selector },
+        apiReceipt: api.receipt,
+        admittedApiPods: api.pods.map((p) => ({ uid: p.uid, name: p.name, imageDigest: api.digest, containerName: api.containerName })),
+        imageMatches: ({ imageID, digest, node }) => matchesRuntimeImageDigest({ profileId: 'release', node, observedDigest: digestFromPodImageId(imageID), expectedDigest: digest, acceptedIds: accepted }),
+      };
+    },
+    // Fail closed. The empty-digest-set mechanism is gone: a changed API-only candidate needs a validated
+    // owner-private compatibility receipt (B4); web-only needs the existing API verified by rollout evidence and
+    // answering the direct v1 probe. A 401, an annotation or a compile result never certifies anything.
     certifyCompatibility({ partition, loaderReceipts }) {
-      const certified = options.certifiedCandidateApiDigests ?? new Set();
-      const apiDigest = loaderReceipts?.api?.digest;
+      let candidateApiCertified = false;
+      if (partition.api) {
+        candidateApiCertified = validateApiCompatibilityReceipt(options.apiCompatibilityReceipt, {
+          candidateSourceSha: options.candidateSourceSha, loaderReceipt: loaderReceipts?.api,
+        }).ok;
+      }
       let existingApiCompatible = false;
-      if (partition.web && !partition.api && typeof options.probe === 'function') {
+      if (partition.web && !partition.api && typeof probe === 'function') {
         try {
-          const r = options.probe({ target: 'direct-api', method: 'GET', path: DEFAULT_PROBE_PATHS.v1, headers: {} });
+          this.verifiedApiGeneration({ receipt: null });
+          const r = probe({ target: 'direct-api', method: 'GET', path: DEFAULT_PROBE_PATHS.v1, headers: {} });
           existingApiCompatible = r?.status === 401 && lower(r.headers)[WEB_PROTOCOL_HEADER] === WEB_PROTOCOL_VALUE;
         } catch { existingApiCompatible = false; }
       }
-      return { candidateApiCertified: apiDigest ? certified.has(apiDigest) : false, existingApiCompatible };
+      return { candidateApiCertified, existingApiCompatible };
     },
   };
 }
