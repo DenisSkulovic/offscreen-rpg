@@ -1,6 +1,6 @@
 # LIB-E1-10 | Private contract-faithful SQL fixture authority
 
-**Status:** READY (dependency-gated) per [readiness-02](../committee/readiness-02.md); not commissioned. **Baseline:** implementation `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. **Architecture:** [569841a32c7db72fb5f033e7d5916f56961b9d35](../../../../designs/open/library-and-workbench/OWNER-ACCEPTANCE.md). **Integration target:** `implementation/library-and-workbench` recorded; this Change is not commissioned; isolated `change/lib-e1-10-fixture-authority` worktree. [Group register](../README.md).
+**Status:** Source accepted and archived. Assigned fixture compile and golden-vector check passed at `42c75a3597743f7ea9573fd44b0c14ee5e7429d5`. Native allocation races, SQL rollback, and lost ACK remain NOT RUN. Readiness: [readiness-02](../../../../open/library-and-workbench/committee/readiness-02.md). **Baseline:** implementation `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. **Architecture:** [569841a32c7db72fb5f033e7d5916f56961b9d35](../../../../../designs/open/library-and-workbench/OWNER-ACCEPTANCE.md). **Integration target:** `implementation/library-and-workbench` recorded; isolated `change/lib-e1-10-fixture-authority` worktree. [Group register](../../../../open/library-and-workbench/README.md).
 
 **Outcome:** Test-only bounded authoritative tables, exact intent/invocation/consultation/body/result bindings and atomic selector caller.
 
