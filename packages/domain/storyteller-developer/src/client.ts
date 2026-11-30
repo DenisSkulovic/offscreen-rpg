@@ -12,3 +12,15 @@ export {
   isDuplicate,
   type ExactIdentity,
 } from './client-primitives.js';
+export {
+  createImmediateMissionClient,
+  type ImmediateMissionClient,
+  type ImmediateMissionClientConfig,
+  type MissionErrorCode,
+  type MissionIds,
+  type MissionNativeClient,
+  type MissionReply,
+  type MissionRequest,
+  type MissionTerminalStatus,
+  type RpcScope,
+} from './http-mission.js';
