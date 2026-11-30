@@ -5,3 +5,4 @@ Selected active or landing outcome programmes. [Lifecycle](../README.md) · [Def
 | Undertaking | Outcome target | State |
 | --- | --- | --- |
 | [First Playable Campaign · overview](first-playable-campaign/OVERVIEW.md) · [programme and Design map](first-playable-campaign/UNDERTAKING.md) | main; renewed distributed narrative campaign | Active |
+| [Player Experience · overview](player-experience/OVERVIEW.md) · [programme and Design map](player-experience/UNDERTAKING.md) | main; bounded immersive player product | Active; PX-D01 only |

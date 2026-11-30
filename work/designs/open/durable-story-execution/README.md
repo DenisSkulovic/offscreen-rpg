@@ -10,7 +10,7 @@ Turn the existing durable execution infrastructure into a consumer of real admit
 
 **Provisional posture:** evolutionary, additive and isolated. Reuse Temporal Runtime, Agent Core and Worker lifecycle, exact-run and bundle custody where suitable. Preserve existing workloads, queues, histories, legacy routes and proven mechanisms. Investigate physical composition before selecting package placement, queue/profile evolution or an additional process; no default new service or orchestration engine.
 
-**Candidate E1:** a durable operation spine with admitted intent, recoverable dispatch, exact mission and execution identity, trusted activity composition, result/observation custody and publication eligibility. Start with a provider-free, contract-faithful deterministic opening/continuation fixture; prove an independently coherent component if actual counterpart contracts are not yet available. Real domain adoption requires the applicable shared contracts and joint proof. The boundary between E1 and subsequent real typed Storyteller composition remains an investigation decision, not an accepted split.
+**Preferred E1 for defense:** independent provider-free execution spine, real PostgreSQL and native Temporal, maintained transaction-backed opening/continuation fixture; actual D04/D02/D05 and typed Core composition intentionally excluded and gated as a successor. New private custody workspace, managed outbox, exact native binding and result custody. See COMPONENT/SCHEMA/PROOF; no real product profile, API or funded binding.
 
 | In scope for investigation | Not a D06 responsibility |
 | --- | --- |
@@ -23,12 +23,20 @@ Turn the existing durable execution infrastructure into a consumer of real admit
 
 - [DIRECTION](DIRECTION.md): initial responsibility map, source observations, alternatives and seams to investigate.
 - [INVESTIGATION](INVESTIGATION.md): execution landscape, outbox/native handoff, physical composition candidates and identity/authority offers.
+- [CUSTODY](CUSTODY.md): identity conservation, exact handoff, private custody and eligibility proposals; [fault model](specimens/custody-model.py) (design-only).
+- [EMBODIMENT](EMBODIMENT.md): preferred physical profile, package/SQL boundaries and recovery composition.
+- [SEAMS](SEAMS.md): refreshed actual neighboring contracts, concrete offers and convergence checkpoints.
+- [RECOVERY](RECOVERY.md): bounded same-identity native start, permanent Run fencing, recovery and E1 scope; [updated fault model](specimens/recovery-model.py).
+- [COMPONENT](COMPONENT.md): preferred E1 boundary, exact fixture tuples, mandatory authority port and native sequence.
+- [SCHEMA](SCHEMA.md): three D06 table families, internal constraints, managed transactions and fixture authority isolation.
+- [PROOF](PROOF.md): eight component acceptance gates, actual source/deployment anchors and four successor gates.
+- [DEFENSE](DEFENSE.md): author self-defense, selected local qualification host, corrected race/authority predicates and remaining proof.
 - Canonical starting points: [execution and delivery](../../../../docs/technical/platform/execution-and-delivery.md), [Agent Core](../../../../docs/technical/platform/agent-core.md), [Agent Worker](../../../../docs/technical/platform/agent-worker.md), [generation and publication](../../../../docs/technical/storyteller/generation-and-publication.md).
 
-**Current checkpoint:** inspected actual outbox, legacy relay and custody, exact-run primitives, Worker composition and Core at `bda47276fc89eb1e097c7108b9e8f2ce2f8ed6e2`; refreshed `60f2ced5e2e9e53317c845de1e1560c4b6f95cd8`. Preferred transactional outbox + native Temporal; legacy duplicate ACK semantics insufficient for new workload. D09 embodiment reviewed. No source or runtime proof upgrade.
+**Current checkpoint:** author defense at `2ca09bb484a38b873365adb0c9dc0e7ea24c7ebd`; DEFENDED by author only for corrected isolated E1. Selected local native qualification, strict fresh dev Temporal namespace and exclusive disposable PostgreSQL; no new DER slot/image activation. Four author High findings corrected, three Medium and one Low retained. Actual A1–A8 NOT RUN.
 
-**Next decision:** settle identity conservation, execution custody/transaction fencing and exact handoff state machine (including first Activity versus start-binding race and retention). Agree provisional evidence/eligibility and status seams with D04/D05/D09, and D02/D03 as needed; then choose physical composition.
+**Next decision:** independent architecture committee on the exact persisted corrected candidate, then separate owner ratification and canonical promotion if defended. No real D04/D02/D05/Core/product deployment or funded binding selected; J1–J4 retained.
 
-**Next review trigger:** after identity/custody model and fault-sequence specimen at the next design checkpoint (2026-11-30 target, not a deadline). Refresh actual main and counterpart revisions. Verify pinned native protocol and actual package/deployment closure before freeze; no formal committee yet.
+**Next review trigger:** after custodian commits and pushes this complete candidate, resolve actual HEAD and bind exact dossier revision for independent review. Pause changes to reviewed scope; unrelated parallel designs may continue. No implementation commission.
 
 **Freeze/acceptance intent:** exact ownership and identifiers; no lost admitted handoff or duplicate logical publication; no stale, mismatched or unauthorized result accepted; no blind paid resend; truthful uncertainty; explicit recovery and cancellation semantics; selected supported host and immutable artifact identity; discriminating component and joint proofs with named owners. Native qualification and funded demonstration retain their existing separate prerequisites and permissions. No new runtime or test result is claimed here.

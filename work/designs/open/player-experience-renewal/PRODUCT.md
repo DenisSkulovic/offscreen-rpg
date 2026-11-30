@@ -1,5 +1,7 @@
 # E1 product architecture | playable stories, not an administrative dashboard
 
+**Convergence checkpoint (2026-11-30):** [TARGET](TARGET.md) owns the current designer candidate for the bounded E1 journey and route/feature composition. Earlier product alternatives and unresolved labels below are historical exploration where superseded. Canonical promotion and architecture acceptance are not implied.
+
 **Standing:** space-by-space product exploration, 2026-11-30; updated against main `089bd56b66465a35e287d88eed5c9b4e79d73c51`. Not ratified, production source, or construction authority. [Scope](SCOPE.md) and [horizon](HORIZON.md) remain the boundary. [HOME](HOME.md) is the first detailed environment candidate. The earlier [specimen](specimens/RENDER.md) is rejected as a product direction, retained only for historical evidence.
 
 ## 1. Product thesis and reader hierarchy

@@ -1,5 +1,7 @@
 # E1 surrounding outline | the product beyond this slice
 
+**Convergence checkpoint:** [TARGET](TARGET.md) owns the bounded E1 route and product composition candidate; the map below remains a surrounding conceptual horizon, not competing routes. The separate [Player Experience programme](../../../undertakings/open/player-experience/UNDERTAKING.md) owns candidate successor activation.
+
 **Standing:** candidate map and seam offers, not ratified routes, schemas, API, Change packets or successor commission. E1 realizes the bounded [scope](SCOPE.md), and leaves launchable low-resolution candidates. Do not build every row now or create one empty component per noun. On closure promote accepted meaning into the canonical owners and persist a compact successor register/backlog with real entry triggers; split/combine as design evidence warrants.
 
 ## 1. Spatial and mental map
@@ -26,6 +28,8 @@ flowchart TD
 ```
 
 Not every conceptual node is a live destination. The global Storytellers concept is distinct from contextual in-story Storyteller activity; its relationship to the creative environment is unresolved. Home is a game-like threshold candidate, not an obligatory destination; returning and choosing may share an environment or a direct switcher. See [HOME](HOME.md). Play condition and organization are orthogonal; an old story stays available without inventing fiction or progress. A story may have no body, map, mechanics, clock or overarching plot. Source identity, authority and visibility remain independent of UI grouping. Settings/account/authoring should not dominate the reading surface. Roles (player, reader, director, explorer, creator, curator, account holder) are jobs, not user-permission roles or mandatory tabs.
+
+The [Player Experience programme](../../../undertakings/open/player-experience/UNDERTAKING.md) owns the finite core outcome and launchable PX-D02–D06 candidates. The wider horizon below remains useful context; it is not a mandatory programme completion checklist. Existing Next and other backlog owners remain authoritative for their own scopes.
 
 ## 2. Successor design territory and bounded interfaces
 

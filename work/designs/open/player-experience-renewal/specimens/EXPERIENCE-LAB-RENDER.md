@@ -1,0 +1,114 @@
+# PX-D01 E1 | standalone experience specimen receipt
+
+**Date:** 2026-11-30. **Inspected repository base:** `8167fcc7c580504fe5fbc58502c711285dce654d`. **Specimen SHA-256:** `0383f217577664bd7d159e898c23b40c0f302d3c6ae78e888f63d2893c81188e`. **Environment:** Chromium 144.0.7559.96 built on Debian GNU/Linux 13 (trixie), Python Playwright headless, HTML injected with `page.set_content`; no repository web server, network, provider or real auth. The files are standalone design artifacts, not deployed/test-only app routes.
+
+**Actual executed checks:** 104 assertions passed across 320, 375, 768 and 1440 CSS pixels (900px height), keyboard selection and focus restoration, pagination focus, 320px root text enlarged to 200% plus forced colors; reduced-motion mode verified. First enlarged-text check found navigation overflow, corrected with wrapping and bounded controls, then reran. No claim of full axe/WCAG, native, React or production runtime proof. Tests can be reproduced with `python check-specimen.py` in an environment with Playwright and `/usr/bin/chromium`; this is not a new repository production dependency.
+
+**Render captures:** [collection](experience-lab-collection.jpg), [Play](experience-lab-play.jpg), [narrow](experience-lab-narrow.jpg). Screens show illustrative content. The rendered script contains a separate fixture-control panel below the viewport, deliberately not product chrome. It simulates publication, pending and retirement only; not a model call, real persisted recovery, actual browser routing or owner fence. Colors and procedural shapes are local illustrative CSS, not hardcoded product theme presets or a claim that the V1 model vocabulary can express every fixture shape. Live E1 collection does not obtain preview metadata; only fixtures have that data. No images are used by the UI. Screenshots are evidence of rendering, not evidence of human comprehension or visual approval.
+
+**Assertions:**
+
+- 320 many: arrival fits
+- 320: explicit story focus changes atmosphere
+- 320: explicit entry
+- 320: pending choices disabled
+- 320: colony without protagonist
+- 320: fixture pending preserved across switch
+- 320: scene publication changes mood
+- 320: differentiated choice on new scene
+- 320: play fits
+- 320: history is inert
+- 320: return to actual current fixture
+- 320: neutral fallback
+- 320: reduced motion
+- 320: abstract story
+- 320: retirement clears private specimen
+- 320 one: arrival fits
+- 320 empty: arrival fits
+- 320: launch uncertainty and no second submit
+- 320 draft: arrival fits
+- 320 pending: arrival fits
+- 320 error: arrival fits
+- 320 large: arrival fits
+- 320: large fixture initially bounded
+- 320: large fixture pagination fits
+- 320: no browser JS errors
+- 375 many: arrival fits
+- 375: explicit story focus changes atmosphere
+- 375: explicit entry
+- 375: pending choices disabled
+- 375: colony without protagonist
+- 375: fixture pending preserved across switch
+- 375: scene publication changes mood
+- 375: differentiated choice on new scene
+- 375: play fits
+- 375: history is inert
+- 375: return to actual current fixture
+- 375: neutral fallback
+- 375: reduced motion
+- 375: abstract story
+- 375: retirement clears private specimen
+- 375 one: arrival fits
+- 375 empty: arrival fits
+- 375: launch uncertainty and no second submit
+- 375 draft: arrival fits
+- 375 pending: arrival fits
+- 375 error: arrival fits
+- 375 large: arrival fits
+- 375: large fixture initially bounded
+- 375: large fixture pagination fits
+- 375: no browser JS errors
+- 768 many: arrival fits
+- 768: explicit story focus changes atmosphere
+- 768: explicit entry
+- 768: pending choices disabled
+- 768: colony without protagonist
+- 768: fixture pending preserved across switch
+- 768: scene publication changes mood
+- 768: differentiated choice on new scene
+- 768: play fits
+- 768: history is inert
+- 768: return to actual current fixture
+- 768: neutral fallback
+- 768: reduced motion
+- 768: abstract story
+- 768: retirement clears private specimen
+- 768 one: arrival fits
+- 768 empty: arrival fits
+- 768: launch uncertainty and no second submit
+- 768 draft: arrival fits
+- 768 pending: arrival fits
+- 768 error: arrival fits
+- 768 large: arrival fits
+- 768: large fixture initially bounded
+- 768: large fixture pagination fits
+- 768: no browser JS errors
+- 1440 many: arrival fits
+- 1440: explicit story focus changes atmosphere
+- 1440: explicit entry
+- 1440: pending choices disabled
+- 1440: colony without protagonist
+- 1440: fixture pending preserved across switch
+- 1440: scene publication changes mood
+- 1440: differentiated choice on new scene
+- 1440: play fits
+- 1440: history is inert
+- 1440: return to actual current fixture
+- 1440: neutral fallback
+- 1440: reduced motion
+- 1440: abstract story
+- 1440: retirement clears private specimen
+- 1440 one: arrival fits
+- 1440 empty: arrival fits
+- 1440: launch uncertainty and no second submit
+- 1440 draft: arrival fits
+- 1440 pending: arrival fits
+- 1440 error: arrival fits
+- 1440 large: arrival fits
+- 1440: large fixture initially bounded
+- 1440: large fixture pagination fits
+- 1440: no browser JS errors
+- keyboard selection works
+- keyboard focus remains on selection
+- 320px enlarged root 200% plus forced colors fits
+- pagination focuses first newly loaded item

@@ -63,4 +63,14 @@ Before freeze: select the bounded outcome and exact actor/session semantics, hos
 
 Target proof (not a frozen test matrix): actual supported browser and SSR requests reach renewed Nest with native session validation and a properly authorized fixture; anonymous, expired/revoked, wrong-owner, changed-session, wrong-privilege, forbidden-origin/header and wrong-route requests cannot disclose or cause unintended effect. Demonstrate backend/identity dependency loss and safe restart/unavailability, no credential/private DTO leakage, no operator-route exposure, preserved legacy behavior, and relevant native service reachability. No paid calls, deployment, runtime permission or implementation commission implied.
 
-**Next decision:** investigate the two actual Nest composition roots and Next/identity/network callers; compare the host and identity alternatives against the scope above, then select the physical E1 boundary and specimen. **Next review:** the next design workshop (2026-11-30 target, not a deadline), or after meaningful source/parallel-seam evidence; refresh main and only affected owners before freeze. Local dirty paths and active runtime unobserved; no new tests run. This activation is not a readiness packet.
+**Host workshop:** [HOST.md](HOST.md) records the source-grounded preferred composition direction and alternatives; deployment and identity realization remain open.
+
+**Identity workshop:** [IDENTITY.md](IDENTITY.md) records the proposed request actor and authorization-time semantics, developer fixture boundary and dated cross-Design seam offers; physical credential realization and counterpart agreement remain open.
+
+**Network workshop:** [NETWORK.md](NETWORK.md) refines HOST and IDENTITY: one existing physical application service with explicit renewed composition, owned dev-slot route/credential custody and candidate bounded request settlement. Exact specimen and proof remain open.
+
+**Component workshop:** [EMBODIMENT.md](EMBODIMENT.md) selects the concrete request lane, exact fixture routes/codec, custody and proof; [design specimen](specimens/application-lane.mjs) 10/10 PASS (original model) on sandbox Node 22.16.0 (not real integration). Superseded in relevant details by author defense below.
+
+**Author defense:** [DEFENSE.md](DEFENSE.md) records pinned upstream evidence, native expiry housekeeping, exact parser/shutdown and launch-scoped activation decisions, proof and cross-Design convergence. [Corrected specimen](specimens/application-lane.mjs) 12/12 PASS in sandbox; real native qualification remains NOT RUN. Not an independent verdict.
+
+**Next decision:** verify persisted author defense and corrected specimen, then submit exact bounded candidate to independent architecture committee; resolve any affected High/Critical findings and obtain owner ratification before canonical promotion or construction. **Next review:** the next design workshop (2026-11-30 target, not a deadline), or after meaningful source/parallel-seam evidence; refresh main and only affected owners before freeze. Local dirty paths and active runtime unobserved; no new tests run. This activation is not a readiness packet.
