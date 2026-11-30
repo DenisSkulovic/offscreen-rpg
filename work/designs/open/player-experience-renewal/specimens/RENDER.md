@@ -1,4 +1,6 @@
-# Surface lab | bounded render and interaction receipt
+# Surface lab | historical bounded render and interaction receipt
+
+**Superseded as product direction, 2026-11-30:** the owner rejected the POC-like composition and top navigation. Preserve the exact specimen and its observed results as historical evidence only. Do not reuse the visual conclusions or count these runs as acceptance of the new [Home direction](../HOME.md).
 
 2026-11-30; authored against main `a294e7d67555bc5e4796f77f3165c45e06264467`. This is a standalone design specimen, not an implementation or qualification receipt. No network, repository service, paid provider, player data or real operation. Use `surface-lab.html` in a browser; the top controls are deliberately a lab overlay, not product furniture. The local browser environment refused navigation to `file:` and to an intercepted test origin (ERR_BLOCKED_BY_ADMINISTRATOR). Python Playwright `page.set_content` with the exact HTML bytes in a fresh Chromium page succeeded; it proves rendered composition and local hash interactions, not actual Next routing or file URL support in this environment.
 

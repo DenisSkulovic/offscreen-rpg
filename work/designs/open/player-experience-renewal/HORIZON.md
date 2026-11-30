@@ -6,9 +6,12 @@
 
 ```mermaid
 flowchart TD
-  A[Authenticated collection] --> B[Create a life]
-  A --> C[Enter a story]
-  A -. later .-> G[Creative Library]
+  A[Authenticated Home] --> M[My Stories]
+  A --> B[Create a life]
+  A --> C[Continue into a story]
+  M --> C
+  A -. concept .-> T[Storytellers]
+  T -. relationship open .-> G[Creative environment]
   A --> H[Account / preferences]
   B --> C
   C --> N[Now]
@@ -22,12 +25,13 @@ flowchart TD
   G -. reusable experience .-> B
 ```
 
-Not every conceptual node is a live destination. The Storyteller is a cross-cutting interaction state, not automatically a top-level page. The collection is the user's main menu, not a dashboard. Play condition and organization are orthogonal; an old story stays available without inventing fiction or progress. A story may have no body, map, mechanics, clock or overarching plot. Source identity, authority and visibility remain independent of UI grouping. Settings/account/authoring should not dominate the reading surface. Roles (player, reader, director, explorer, creator, curator, account holder) are jobs, not user-permission roles or mandatory tabs.
+Not every conceptual node is a live destination. The global Storytellers concept is distinct from contextual in-story Storyteller activity; its relationship to the creative environment is unresolved. Home is the game-like main menu, separate from My Stories; see [HOME](HOME.md). Play condition and organization are orthogonal; an old story stays available without inventing fiction or progress. A story may have no body, map, mechanics, clock or overarching plot. Source identity, authority and visibility remain independent of UI grouping. Settings/account/authoring should not dominate the reading surface. Roles (player, reader, director, explorer, creator, curator, account holder) are jobs, not user-permission roles or mandatory tabs.
 
 ## 2. Successor design territory and bounded interfaces
 
 | Candidate | Owns and first plausible result | Reuses E1 boundary; trigger / explicitly not E1 |
 | --- | --- | --- |
+| Home and re-entry depth | Story-specific return atmosphere, reliable resume order and recovery | Home boundary; actual return/asset contracts before further capability. No generated art or new recency backend implied by E1. |
 | Collection and re-entry | Recognition, recent/pinned/archived organization, return preview, many stories, lineage entry | Collection route/feature and authorized read projection; actual organization/read-state contract before new mutations. Recency never means ended. |
 | Creation and discovery | Prepared experiences, prompt creation, comprehensible customization, fork entry and launch recovery | Creation surface and common operation semantics; D04/D07/D09 and actual supported catalogue/knowledge interfaces. Existing creation remains shallow. |
 | Reader and play depth | Editorial or cinematic composition, adaptable reading, choices, scene arrival, expressive worlds | Story shell, stable source/offer identity, shared visual grammar; prove actual source/offer integrity and accessibility. No compulsory book silhouette. |

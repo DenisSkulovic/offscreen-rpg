@@ -1,6 +1,6 @@
 # E1 product architecture | a collection of lives, not an administrative dashboard
 
-**Standing:** designer's proposed product direction, 2026-11-30; inspected main `a294e7d67555bc5e4796f77f3165c45e06264467`. Not ratified, production source, or construction authority. [Scope](SCOPE.md) and [horizon](HORIZON.md) remain the boundary. [Interactive specimen](specimens/surface-lab.html) compares spatial compositions using invented data, with no network or production import. It is not a new game implementation.
+**Standing:** space-by-space product exploration, 2026-11-30; updated against main `089bd56b66465a35e287d88eed5c9b4e79d73c51`. Not ratified, production source, or construction authority. [Scope](SCOPE.md) and [horizon](HORIZON.md) remain the boundary. [HOME](HOME.md) is the first detailed environment candidate. The earlier [specimen](specimens/RENDER.md) is rejected as a product direction, retained only for historical evidence.
 
 ## 1. Product thesis and reader hierarchy
 
@@ -10,7 +10,9 @@ The account holder, player, reader, director, explorer, creator and curator are 
 
 | Environment | Primary job and attention | Secondary or later | Explicit anti-pattern |
 | --- | --- | --- | --- |
-| Collection | Recognize a life; continue or create | Drafts, pending launch, organization, discovery | Status-code table; compulsory dashboard metrics |
+| Home | Return to a life, or begin the first one | A truthful, quiet indication of relevant pending state | A collection grid, dashboard, permanent header |
+| My Stories | Recognize and choose among lives | Drafts, pending launch, organization, discovery | Combining every collection-management task with Home |
+| Storytellers (candidate) | Discover and understand creative personalities | Profiles and supported selection; meaning/scope open | Worker console, private mission workspace |
 | Creation | Express a premise or select prepared experience; start | Optional supported customization, later fork and authoring entries | Mandatory preview/review/Start; required character or rules |
 | Story | Read the present, choose, see truthful consequence preparation | Journal, contextual knowledge, direction | Always-on workspace sidebar, admin concepts, fixed-height book |
 | Journal (within story) | Find and read exact past material, return to Now | Overview, search, source-linked threads, fork lineage later | Past offers actionable; fabricated chapters; current state as history |
@@ -19,11 +21,13 @@ The account holder, player, reader, director, explorer, creator and curator are 
 
 ## 2. Destination and navigation candidate
 
-Keep stable existing E1 URL entry points, not a rename campaign. The public home, demo, staff, developer and legacy draft paths retain their existing contract. Proposed new composition operates **inside** the current authorized page and hydration boundaries, not in the shared authentication layout; that layout also serves routes such as Chamber. Global private provider alone is not object authorization. No production placeholder page or dead link for a missing feature.
+Home and My Stories are distinct semantic destinations. The authenticated landing URL and routing change required for Home remain open; preserve existing useful entry points unless a justified compatible cutover is selected. The route table is a prior source-informed compatibility map, not a frozen navigation or shell specification. The public home, demo, staff, developer and legacy draft paths retain their existing contract. Proposed new composition operates **inside** the current authorized page and hydration boundaries, not in the shared authentication layout; that layout also serves routes such as Chamber. Global private provider alone is not object authorization. No production placeholder page or dead link for a missing feature.
 
 | Semantic destination | E1 actual route / view | Navigation rule |
 | --- | --- | --- |
-| Stories | `/stories` | Collection root; actual paginated stories and separate drafts. Create always reachable. |
+| Home | Landing URL unresolved | One resume or beginning invitation; see [HOME](HOME.md). No collection grid. |
+| My Stories | `/stories` (existing compatibility candidate) | Actual paginated stories and separate drafts. |
+| Storytellers | No new route selected | Global concept only; no live destination unless supported; separate from current-story activity. |
 | Create | `/stories/new` | Prompt launch; prepared section only with supplied catalogue. `/stories/launch` remains compatibility redirect. |
 | Draft | `/stories/:id`, `/stories/:id/preview` | Existing saved-draft workflow and recovery, not mandatory new story path. Keep reachable from drafts. |
 | Now | `/play/:id` (existing `#story-frame-now` alias) | Current committed snapshot only; explicit labelled Now and Journal navigation. |
@@ -43,7 +47,8 @@ An old saved life remains a life. Do not infer completion, pause, unread state, 
 
 | Journey | Entry and primary result | Interruption / boundary |
 | --- | --- | --- |
-| First return, empty account | Stories explains premise briefly and offers Create; existing demo accessible secondarily | Verified empty only; loading/denied/offline not empty |
+| First return, empty account | Home offers Begin a story; My Stories remains separate | Verified empty only; loading/denied/offline not empty |
+| Return to latest played life | Home Continue opens authorized current story, not a new generation | Last played distinct from modified; if unsupported use honest fallback per [HOME](HOME.md) |
 | Return after months | Select recognizable saved life; show current authorized scene and actual choice/status | No expiration by inactivity; no forced recap or generation |
 | New prompt | Create one verbatim prompt, supported optional fields, one launch, recover status then open ready story | Existing stable launch identity and form snapshot; no duplicate submit; do not imply catalogue exists |
 | Prepared experience | Server-supplied experience with Play and supported customization | Current `NewStoryPage` passes `presets={[]}`. E1 conditional rendering/fixture only unless an authorized existing real catalogue is separately established. |
@@ -54,21 +59,13 @@ An old saved life remains a life. Do not infer completion, pause, unread state, 
 | Missing capability | Continue actual supported use; optional contextual UI omitted | No empty navigable page merely to imply a feature exists |
 | Lost connection / uncertain operation | Keep last authorized committed text readable while allowed by owner fence; offer supported recovery | Distinguish connection failure from operation failure; if owner suspended/retired, accepted E1 fence takes precedence over readability |
 
-## 5. Storyteller as a cross-cutting interaction, not a peer page
+## 5. Distinguish Storytellers from in-story activity
 
-During active reading, keep Storyteller presence quiet. During a launch or turn awaiting a result, expose a clearly located status surface adjacent to the task. Reuse existing operation/command hooks and status projection; retain current committed prose and selected intention receipt if available. A generic truthful waiting state is better than a fictional activity. No estimated completion percentage or prescribed linear steps. Future D05/D06/D09 seam: safe owner-authorized operation observation, known activity category, optional approved public description, observation identity/order and recovery; source authority is separate from events. A reconnect obtains authoritative current state. Do not show raw tool arguments, reasoning, private consultation identities, scratch, proposed spoilers or provider charges as fiction. Rich activity in the specimen is explicitly synthetic and demonstrates placement only.
+The proposed global Storytellers environment is for creative personalities, not a live mission console or raw Library browser. Its audience, contents and E1 realization remain open. Within a story, activity is contextual and distinct from that destination. During active reading, keep Storyteller presence quiet. During a launch or turn awaiting a result, expose a clearly located status surface adjacent to the task. Reuse existing operation/command hooks and status projection; retain current committed prose and selected intention receipt if available. A generic truthful waiting state is better than a fictional activity. No estimated completion percentage or prescribed linear steps. Future D05/D06/D09 seam: safe owner-authorized operation observation, known activity category, optional approved public description, observation identity/order and recovery; source authority is separate from events. A reconnect obtains authoritative current state. Do not show raw tool arguments, reasoning, private consultation identities, scratch, proposed spoilers or provider charges as fiction. Rich activity in the specimen is explicitly synthetic and demonstrates placement only.
 
-## 6. Composition alternatives and provisional choice
+## 6. Composition deliberately reopened
 
-Compare with identical fixtures and jobs, not different art or story quality. The existing [research](../../../../research/player-experience/README.md) already explored Living Codex, Responsive Stage and Field Edition; reuse their evidence and counterexamples without importing their old geometry. This new specimen compares three simpler structural alternatives:
-
-| Candidate | Strength | Weakness / reversal condition |
-| --- | --- | --- |
-| Continuous editorial reader | Excellent long text, phone, quiet and nonhuman stories; stable measure | Less simultaneous context; optional details must remain discoverable |
-| Adaptive stage + context rail | Rich waiting or contextual information visible on wide screens; strong orientation | Can distract from prose; must collapse without losing controls or implying persistent sidebar |
-| Literal book frame | Recognizable metaphor; delightful for some reading | Fixed leaves/physical pagination impose fragile geometry; historical source not physical page; unsuitable as default |
-
-Propose **continuous editorial stage with a conditional context region**, inline on narrow widths, no permanent sidebar or mandatory book. Render status prominently when it matters, subdued otherwise. The specimen's rail alternative is a contrast, not the selected constant layout. Book alternative is fluid framing only; does not prove pagination. The initial visual thesis is calm editorial typography, warm neutral surfaces, purposeful accent, high contrast, no mandatory art. This is a baseline to test, not the final palette or expressive-world system. Collection can be more spacious and browsable than the reader. A shared small vocabulary (navigation, typography, action, notice, surface, focus, spacing) is the glue, not uniform screen chrome.
+The owner rejected the earlier lab's conventional top navigation and POC-like arrangement. Do not select editorial, rail or book compositions as the reader baseline. Each environment deserves a composition based on its job; the same navigation vocabulary need not imply identical permanent chrome. Think in layers: atmosphere, active environment, navigation, focused interaction. Home now has a concrete candidate in [HOME](HOME.md). Later spaces remain open, including where and how to summon history while reading. No mandatory right-hand scene list or permanent book; do not make those exclusions foreclose a useful contextual history affordance. No final palette, typography, art or animation selected.
 
 ## 7. Design-for-change tests and ownership
 
@@ -78,4 +75,4 @@ Propose **continuous editorial stage with a conditional context region**, inline
 - Creator and alternative continuity: independent authoring/creation features reuse shared shell vocabulary and enter through existing semantic story destination once authorized. Do not import authoring into the reader or derive fork checkpoint from URL alone.
 - D07 renewed path: replace guarded feature-specific data/command bindings when shared contracts settle; presentation consumes actual approved read and callback state. No generic fake backend or broad adapter abstraction in E1. Retain existing supported path until parity and acceptance; coordinate route joins with D07/D08/D09.
 
-**Knowledge receipt:** interface-design-craft (visual thesis, pattern choice, hierarchy, accessibility) and frontend-state-and-async (state authority, effects, cache, mutations) favor distinct environment compositions over shared dashboard, conditional stage over permanent book/rail, and existing guarded feature state over a new global store. Reverse if representative render/interaction evidence disproves hierarchy or local composition causes identity/recovery regression. Required evidence is real browser specimen + existing behavior mapping and focused affected source proof, not another design-system catalogue.
+**Knowledge receipt:** interface-design-craft (visual thesis, pattern choice, hierarchy, accessibility) and frontend-state-and-async (state authority, effects, cache, mutations) favor distinct environment compositions over shared dashboard, distinct spaces and context-dependent composition; the former visual preference is superseded, and existing guarded feature state over a new global store. Reverse if representative render/interaction evidence disproves hierarchy or local composition causes identity/recovery regression. Required evidence is real browser specimen + existing behavior mapping and focused affected source proof, not another design-system catalogue.
