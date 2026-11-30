@@ -1,6 +1,6 @@
 # LIB-E1-01 | task queue
 
-Base `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. Status: READY; commissioned. Serial T01 → T02 → T03 → T04. Predecessors: none. [Construction contract](../CONSTRUCTION.md) · [Canonical contract](../../../../../packages/domain/library/CONTRACT.md) · [Schema](../../../../../packages/domain/library/SCHEMA.md).
+Base `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. Status: READY; commissioned. Serial T01 → T02 → T03 → T04. Predecessors: none. [Construction contract](../../../../open/library-and-workbench/CONSTRUCTION.md) · [Canonical contract](../../../../../../packages/domain/library/CONTRACT.md) · [Schema](../../../../../../packages/domain/library/SCHEMA.md).
 
 ## T01 | Activate isolated package scaffold | READY
 

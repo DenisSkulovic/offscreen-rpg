@@ -1,6 +1,6 @@
 # LIB-E1-01 | Portable Library package and commitment ABI
 
-**Status:** READY per [readiness-02](../committee/readiness-02.md); commissioned for source construction. **Baseline:** implementation `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. **Architecture:** [569841a32c7db72fb5f033e7d5916f56961b9d35](../../../../designs/open/library-and-workbench/OWNER-ACCEPTANCE.md). **Integration target:** `implementation/library-and-workbench` recorded; isolated `change/lib-e1-01-package-contracts` worktree. [Group register](../README.md).
+**Status:** Source accepted and archived. Assigned offline proof 37/37 pass at `5b2bc077aa740cad6b1f654c4e6e2fb68fff8b32`. Joint LIB-A1 and native proof remain NOT RUN. Readiness: [readiness-02](../../../../open/library-and-workbench/committee/readiness-02.md). **Baseline:** implementation `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. **Architecture:** [569841a32c7db72fb5f033e7d5916f56961b9d35](../../../../../designs/open/library-and-workbench/OWNER-ACCEPTANCE.md). **Integration target:** `implementation/library-and-workbench` recorded; isolated `change/lib-e1-01-package-contracts` worktree. [Group register](../../../../open/library-and-workbench/README.md).
 
 **Outcome:** Three explicit package entry points; portable validated identity/knowledge/Workbench DTOs; exact domain commitments and golden vectors.
 
