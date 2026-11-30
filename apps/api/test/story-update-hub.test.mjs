@@ -659,6 +659,72 @@ test(
 );
 
 test(
+  'denied heartbeat authorization completes the whole subscriber, releases its allocation and leaves other streams active',
+  CASE,
+  async (t) => {
+    t.mock.timers.enable({ apis: ['setInterval'] });
+    try {
+      const h = gatedHarness();
+      await h.hub.start();
+      let revokedCalls = 0;
+      let revokedAllowed = true;
+      const revoked = collect(h.hub, {
+        stillAuthorized: async () => {
+          revokedCalls += 1;
+          return revokedAllowed;
+        },
+      });
+      let otherCalls = 0;
+      const other = collect(h.hub, {
+        stillAuthorized: async () => {
+          otherCalls += 1;
+          return true;
+        },
+      });
+      assert.equal(h.hub.activeStreamCount(), 2);
+
+      // Positive control: authorized heartbeat keeps the stream open.
+      t.mock.timers.tick(15_000);
+      await flush();
+      assert.equal(revokedCalls, 1);
+      assert.equal(
+        revoked.events.filter((e) => e.type === 'heartbeat').length,
+        1,
+      );
+      assert.equal(revoked.completed, false);
+
+      // Revocation: the entire subscriber completes, not just its subject.
+      revokedAllowed = false;
+      t.mock.timers.tick(15_000);
+      await flush();
+      assert.equal(revokedCalls, 2);
+      assert.equal(revoked.completed, true);
+      assert.equal(revoked.error, undefined);
+      assert.equal(h.hub.activeStreamCount(), 1, 'allocation released');
+
+      // No further authorization or events after revocation.
+      const eventsAfter = revoked.events.length;
+      t.mock.timers.tick(60_000);
+      await flush();
+      assert.equal(revokedCalls, 2);
+      assert.equal(revoked.events.length, eventsAfter);
+
+      // The other authorized stream is unaffected.
+      assert.equal(other.completed, false);
+      assert.ok(otherCalls >= 3, 'other stream keeps authorizing');
+      assert.ok(
+        other.events.filter((e) => e.type === 'heartbeat').length >= 3,
+        'other stream keeps emitting heartbeats',
+      );
+      await h.hub.close();
+      assert.equal(other.completed, true);
+    } finally {
+      t.mock.timers.reset();
+    }
+  },
+);
+
+test(
   'close waits for a pending heartbeat authorization and starts no further authorization',
   CASE,
   async (t) => {

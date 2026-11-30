@@ -18,8 +18,20 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { BrowserContext, Page } from 'playwright';
 import { bootstrapAdminStaff } from '@offscreen/admin';
 import type { Database } from '@offscreen/db';
+import {
+  createScriptedContinuations,
+  createScriptedOpenings,
+  scriptedOpeningPresentation,
+  scriptedTimedContinuation,
+} from '@offscreen/story-engine/generations';
 import { incrementStoryViewVersion } from '@offscreen/story-engine/stories';
 import {
+  latestOpeningSchema,
+  openingPreviewSchema,
+} from '@offscreen/story-interface/openings';
+import {
+  canonicalResolutionRequestJson,
+  resolutionOperationReceiptSchema,
   storySnapshotSchema,
   storyUpdateHintSchema,
 } from '@offscreen/story-interface/stories';
@@ -29,10 +41,6 @@ import {
   cookiesFromHeader,
   withBrowserSession,
 } from './helpers/browser-session.js';
-import {
-  createCustomDraftSetup,
-  scriptedBrowserDraft,
-} from './helpers/draft-wizard.js';
 import { requireCookie } from './helpers/require.js';
 
 /* Browser-side globals used only inside Playwright-evaluated callbacks (no DOM lib here). */
@@ -814,28 +822,83 @@ test(
 
 type LabContext = Parameters<Parameters<typeof withAppIntegration>[0]>[0];
 
-async function startScriptedStory(page: Page, label: string) {
-  await page.goto(`${WEB_ORIGIN}/stories/new`);
-  await createCustomDraftSetup(page, { title: label });
-  await page.getByRole('link', { name: 'Create the opening' }).click();
-  await page
-    .getByRole('button', { name: 'Create opening', exact: true })
-    .click();
-  await page.getByRole('button', { name: 'Start story' }).waitFor();
-  await page.getByRole('button', { name: 'Start story' }).click();
-  await page.waitForURL(/\/play\/[0-9a-f-]{36}$/);
-  await page
-    .getByText(scriptedBrowserDraft.openingTitle, { exact: true })
-    .waitFor();
-  const id = /\/play\/([0-9a-f-]{36})$/.exec(page.url())?.[1];
-  assert.ok(id, 'play URL carries the story id');
-  return id as string;
+const scriptedOpeningTitle = scriptedOpeningPresentation.content.title;
+const scriptedOpeningChoice = scriptedOpeningPresentation.interaction.options[0]
+  ?.label as string;
+
+/**
+ * Provider-free story preparation through the actual guarded v1 routes. The
+ * only fixture step is the existing scripted-opening Activity.
+ */
+async function startScriptedStory(ctx: LabContext, page: Page, label: string) {
+  const { database, cookie, apiOrigin } = ctx;
+  const api = apiOrigin as string;
+  assert.ok(scriptedOpeningChoice, 'scripted opening presents a first choice');
+  const { tag } = await bootstrapTag(api, cookie);
+  const draftId = randomUUID();
+  const openingId = randomUUID();
+  const storyId = randomUUID();
+
+  const saved = await v1(api, 'PUT', `/api/web/v1/drafts/${draftId}`, {
+    cookie,
+    tag,
+    body: draftBody(label),
+  });
+  assert.equal(saved.status, 200, 'owned draft saved');
+
+  const requested = await v1(
+    api,
+    'PUT',
+    `/api/web/v1/drafts/${draftId}/openings/${openingId}`,
+    { cookie, tag, body: { expectedRevision: 1 } },
+  );
+  assert.equal(requested.status, 202, 'scripted opening admitted');
+  const admitted = openingPreviewSchema.parse(requested.json);
+  assert.equal(admitted.id, openingId);
+  assert.equal(admitted.mode, 'scripted');
+
+  await createScriptedOpenings(database).complete(openingId);
+
+  const latest = await v1(
+    api,
+    'GET',
+    `/api/web/v1/drafts/${draftId}/openings/latest`,
+    { cookie, tag },
+  );
+  assert.equal(latest.status, 200);
+  const preview = latestOpeningSchema.parse(latest.json).preview;
+  assert.ok(preview, 'latest opening exists');
+  assert.equal(preview.id, openingId, 'exact opening identity');
+  assert.equal(preview.state, 'succeeded');
+  assert.equal(preview.isCurrent, true);
+  assert.deepEqual(preview.candidate, scriptedOpeningPresentation);
+
+  const started = await v1(api, 'PUT', `/api/web/v1/stories/${storyId}/start`, {
+    cookie,
+    tag,
+    body: { candidateId: openingId, expectedDraftRevision: 1 },
+  });
+  assert.equal(started.status, 200, 'story started from the candidate');
+  const snapshot = storySnapshotSchema.parse(started.json);
+  assert.equal(snapshot.id, storyId);
+  assert.equal(snapshot.revision, 1);
+  assert.equal(snapshot.canRespond, true);
+  assert.equal(snapshot.current.content.title, scriptedOpeningTitle);
+  assert.ok(
+    snapshot.current.interaction?.specification.kind === 'choice.v1' &&
+      snapshot.current.interaction.specification.options.some(
+        (option) => option.label === scriptedOpeningChoice,
+      ),
+    'actual generated choice is offered',
+  );
+
+  await page.goto(`${WEB_ORIGIN}/play/${storyId}`);
+  await page.getByText(scriptedOpeningTitle, { exact: true }).waitFor();
+  await page.getByRole('button', { name: scriptedOpeningChoice }).waitFor();
+  return storyId;
 }
 
-async function replaceCookie(
-  context: BrowserContext,
-  cookieHeader: string,
-) {
+async function replaceCookie(context: BrowserContext, cookieHeader: string) {
   await context.clearCookies();
   await context.addCookies(cookiesFromHeader(cookieHeader, WEB_ORIGIN));
 }
@@ -1186,7 +1249,9 @@ async function groupD(ctx: LabContext, t: TestContext) {
             const request = response.request();
             if (
               request.method() === 'PUT' &&
-              /\/api\/web\/v1\/stories\/[^/]+\/resolutions\//.test(request.url())
+              /\/api\/web\/v1\/stories\/[^/]+\/resolutions\//.test(
+                request.url(),
+              )
             ) {
               puts.push({
                 path: new URL(request.url()).pathname,
@@ -1195,6 +1260,7 @@ async function groupD(ctx: LabContext, t: TestContext) {
             }
           });
           const storyId = await startScriptedStory(
+            ctx,
             page,
             `web-e1-D-${randomUUID()}`,
           );
@@ -1205,7 +1271,7 @@ async function groupD(ctx: LabContext, t: TestContext) {
             ).__webE1Digest.armed = true;
           });
           await page
-            .getByRole('button', { name: scriptedBrowserDraft.openingChoice })
+            .getByRole('button', { name: scriptedOpeningChoice })
             .click();
           await page.waitForFunction(
             () =>
@@ -1270,22 +1336,59 @@ async function groupD(ctx: LabContext, t: TestContext) {
           }
         });
         const storyId = await startScriptedStory(
+          ctx,
           page,
           `web-e1-D2-${randomUUID()}`,
         );
-        await page
-          .getByRole('button', { name: scriptedBrowserDraft.openingChoice })
-          .click();
+        await page.getByRole('button', { name: scriptedOpeningChoice }).click();
         const put = await Promise.race([
           observed.promise,
           delay(BROWSER_WAIT).then(() => null),
         ]);
         assert.ok(put, 'browser dispatched the resolution PUT');
-        assert.ok(put.status === 202 || put.status === 200, 'admitted');
+        assert.equal(put.status, 202, 'actual admission is HTTP 202');
         const operationId = put.path.split('/').at(-1) ?? '';
         const ownerTag = (await bootstrapTag(api, cookie)).tag;
-        const receipt = await receiptFor(storyId, operationId, cookie, ownerTag);
+        const receipt = await receiptFor(
+          storyId,
+          operationId,
+          cookie,
+          ownerTag,
+        );
         assert.equal(receipt.status, 200);
+        const admittedReceipt = resolutionOperationReceiptSchema.parse(
+          receipt.json,
+        );
+        assert.equal(admittedReceipt.operationId, operationId);
+        assert.equal(admittedReceipt.storyId, storyId);
+        assert.ok(
+          admittedReceipt.state === 'admitted' ||
+            admittedReceipt.state === 'processing',
+          'resolution is pending, not settled',
+        );
+        assert.equal(
+          admittedReceipt.requestDigest,
+          sha256Hex(
+            canonicalResolutionRequestJson(
+              JSON.parse(put.body) as {
+                expectedRevision: number;
+                submission: unknown;
+              },
+            ),
+          ),
+          'receipt digest is the digest of the exact browser body',
+        );
+        const admittedRows = await rows(
+          database,
+          `SELECT r.generation_id, r.operation_id, g.state
+             FROM story_resolution r JOIN generation g ON g.id = r.generation_id
+            WHERE r.story_id = $1`,
+          [storyId],
+        );
+        assert.equal(admittedRows.length, 1, 'single persisted operation');
+        assert.equal(admittedRows[0]?.['operation_id'], operationId);
+        assert.equal(admittedRows[0]?.['state'], 'pending');
+        const generationId = String(admittedRows[0]?.['generation_id']);
         const count = await resolutionCount(storyId);
         assert.equal(count, 1);
         // Explicit same frozen retry: same UUID path, identical body.
@@ -1300,6 +1403,30 @@ async function groupD(ctx: LabContext, t: TestContext) {
           1,
           'frozen retry creates no second operation',
         );
+        const retried = resolutionOperationReceiptSchema.parse(
+          (await receiptFor(storyId, operationId, cookie, ownerTag)).json,
+        );
+        assert.equal(retried.requestDigest, admittedReceipt.requestDigest);
+
+        // Provider-free settlement of the admitted operation (no Temporal).
+        await createScriptedContinuations(database).complete(generationId);
+        const settled = resolutionOperationReceiptSchema.parse(
+          (await receiptFor(storyId, operationId, cookie, ownerTag)).json,
+        );
+        assert.equal(settled.state, 'settled');
+        assert.equal(settled.requestDigest, admittedReceipt.requestDigest);
+        const after = await v1(api, 'GET', `/api/web/v1/stories/${storyId}`, {
+          cookie,
+          tag: ownerTag,
+        });
+        assert.equal(after.status, 200);
+        const afterSnapshot = storySnapshotSchema.parse(after.json);
+        assert.equal(afterSnapshot.revision, 2);
+        assert.equal(
+          afterSnapshot.current.content.title,
+          scriptedTimedContinuation.content.title,
+        );
+        assert.equal(await resolutionCount(storyId), 1);
       });
     },
   );
@@ -1328,39 +1455,90 @@ async function groupD(ctx: LabContext, t: TestContext) {
           },
         );
         try {
-          await startScriptedStory(page, `web-e1-D3-${randomUUID()}`);
+          const storyId = await startScriptedStory(
+            ctx,
+            page,
+            `web-e1-D3-${randomUUID()}`,
+          );
           await page
-            .getByRole('button', { name: scriptedBrowserDraft.openingChoice })
+            .getByRole('button', { name: scriptedOpeningChoice })
             .click();
           const start = Date.now();
           while (!fetched && Date.now() - start < 10_000) await delay(100);
           assert.ok(fetched, 'actual API response retained behind latch');
+          const intentPrefix = 'offscreen:resolution-intent:v1:';
+          // Original valid envelope from the real viewer/story key (never logged).
+          const original = await page.evaluate(
+            ({ prefix, storyId: id }) => {
+              const key = Object.keys(sessionStorage).find(
+                (k) => k.startsWith(prefix) && k.endsWith(`:${id}`),
+              );
+              return key
+                ? { key, value: sessionStorage.getItem(key) ?? '' }
+                : null;
+            },
+            { prefix: intentPrefix, storyId },
+          );
+          assert.ok(original?.value, 'original intent envelope captured');
           await replaceCookie(context, otherCookie);
           await page.evaluate(() => {
             window.dispatchEvent(new Event('focus'));
             window.dispatchEvent(new Event('pageshow'));
           });
-          const pointers = () =>
-            page.evaluate(() =>
-              Object.keys(sessionStorage)
-                .filter((k) => k.startsWith('offscreen:resolution-intent:v1:'))
-                .sort()
-                .map((k) => `${k}=${sessionStorage.getItem(k)}`)
-                .join('\n'),
-            );
-          const seeded = `offscreen:resolution-intent:v1:web-e1-synthetic:${randomUUID()}`;
-          await page.evaluate(
-            (key) => sessionStorage.setItem(key, '{"synthetic":true}'),
-            seeded,
+          // Owner-change handling observed: the private choice control is gone.
+          await page
+            .getByRole('button', { name: scriptedOpeningChoice })
+            .waitFor({ state: 'hidden', timeout: BROWSER_WAIT });
+          // Distinct newer valid envelope at the SAME real viewer/story key.
+          const newer = await page.evaluate(
+            ({ prefix, storyId: id, originalValue }) => {
+              const key = Object.keys(sessionStorage).find(
+                (k) => k.startsWith(prefix) && k.endsWith(`:${id}`),
+              );
+              if (!key) return null;
+              const value = JSON.parse(
+                sessionStorage.getItem(key) ?? originalValue,
+              );
+              const operationId = crypto.randomUUID();
+              const replacement = JSON.stringify({
+                version: value.version,
+                kind: value.kind,
+                viewerId: value.viewerId,
+                storyId: value.storyId,
+                operationId,
+                endpoint: `/api/stories/${value.storyId}/resolutions/${operationId}`,
+                body: value.body,
+                requestDigest: value.requestDigest,
+                createdAt: value.createdAt + 1,
+              });
+              sessionStorage.setItem(key, replacement);
+              return {
+                key,
+                replacement,
+                originalOperationId: value.operationId,
+              };
+            },
+            { prefix: intentPrefix, storyId, originalValue: original.value },
           );
-          const before = await pointers();
+          assert.ok(newer, 'real viewer/story intent key exists');
+          assert.ok(newer.key === original.key, 'same storage key');
+          assert.ok(
+            JSON.parse(newer.replacement).operationId !==
+              newer.originalOperationId,
+            'newer envelope has a fresh operationId',
+          );
+          const readKey = (key: string) =>
+            page.evaluate((k) => sessionStorage.getItem(k), key);
+          assert.ok(
+            (await readKey(newer.key)) === newer.replacement,
+            'newer envelope seeded',
+          );
           released = true;
           gate.resolve();
           await delay(3000);
-          const after = await pointers();
           assert.ok(
-            before === after,
-            'intent pointer bytes unchanged by stale late completion',
+            (await readKey(newer.key)) === newer.replacement,
+            'newer exact intent pointer byte-for-byte unchanged by stale late completion',
           );
         } finally {
           released = false;
@@ -1474,10 +1652,15 @@ async function groupE(ctx: LabContext, t: TestContext) {
         !('paragraphs' in (parsed as object)),
         'hint carries no private content',
       );
-      const reconciled = await v1(api, 'GET', `/api/web/v1/stories/${storyId}`, {
-        cookie,
-        tag: tagA,
-      });
+      const reconciled = await v1(
+        api,
+        'GET',
+        `/api/web/v1/stories/${storyId}`,
+        {
+          cookie,
+          tag: tagA,
+        },
+      );
       assert.equal(reconciled.status, 200);
       assert.equal(
         storySnapshotSchema.parse(reconciled.json).viewVersion,
@@ -1509,9 +1692,26 @@ async function groupE(ctx: LabContext, t: TestContext) {
       const stream = await open(streamUrl(sessionTag), sessionCookie);
       assert.equal(stream.status, 200);
       const reading = readSseUntilEnd(stream, 30_000);
-      await (await auth.$context).internalAdapter.updateSession(login.token, {
+      await (
+        await auth.$context
+      ).internalAdapter.updateSession(login.token, {
         expiresAt: new Date(0),
       });
+      // Independent server-side proof: the original cookie is now unauthenticated.
+      const revoked = await v1(api, 'GET', '/api/web/v1/me', {
+        cookie: sessionCookie,
+      });
+      assert.equal(
+        revoked.status,
+        401,
+        'invalidated session is unauthenticated',
+      );
+      assert.equal(
+        revoked.tag,
+        null,
+        'no owner tag for an invalidated session',
+      );
+      // Existing deadline; only server-side closure counts (no cancel, no event).
       assert.equal(await reading, 'closed');
     },
   );
@@ -1520,7 +1720,8 @@ async function groupE(ctx: LabContext, t: TestContext) {
     'E3 diagnostics: captured API output has no cookie, tag or private title',
     { timeout: GROUP_TIMEOUT },
     async () => {
-      const cookieValue = cookie.slice(cookie.indexOf('=') + 1).split(';')[0] ?? '';
+      const cookieValue =
+        cookie.slice(cookie.indexOf('=') + 1).split(';')[0] ?? '';
       const secrets = [cookieValue, tagA, tagB, 'The Quiet Chamber'].filter(
         (value) => value.length > 0,
       );
