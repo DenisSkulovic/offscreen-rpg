@@ -1,6 +1,6 @@
 # D6-E1-06 | assigned proof
 
-**Status:** NOT RUN. Selected gate(s): A4/A5. [Permanent qualification matrix](../../../../../packages/domain/story-execution/QUALIFICATION.md#2-gates-for-selected-component).
+**Status:** NOT RUN. Selected gate(s): A4/A5. [Permanent qualification matrix](../../../../../../packages/domain/story-execution/QUALIFICATION.md#2-gates-for-selected-component).
 
 Source join only; actual SQL authority and mutation/replay counts at 15. No runtime composition until 14.
 
