@@ -31,6 +31,7 @@ import {
   assertJsonEncodable,
   canonicalJsonUtf8,
   checkedAddBigint,
+  checkedSubBigint,
   MAX_FACT_OR_RESULT_JSON_BYTES,
   MAX_STATIC_CODE_BYTES,
   parseCanonicalUnsignedDecimal,
@@ -491,6 +492,13 @@ function buildSettlementReceipt(input: {
     resultHash: input.resultHash,
     failureCode: input.failureCode,
   });
+}
+
+function applySignedMicrousd(current: bigint, delta: bigint, field: string): bigint {
+  if (delta < 0n) {
+    return checkedSubBigint(current, -delta, field);
+  }
+  return checkedAddBigint(current, delta, field);
 }
 
 function hasAccountingOverrun(overrun: MetricVectorBigint): boolean {
@@ -1126,7 +1134,7 @@ async function applyFinancialUpdates(
   const updatedAccount = await tx
     .update(storytellerFunding)
     .set({
-      reservedMicrousd: checkedAddBigint(
+      reservedMicrousd: applySignedMicrousd(
         input.account.reservedMicrousd,
         input.settlement.account.reservedMicrousdDelta,
         'account.reserved',
@@ -1144,7 +1152,7 @@ async function applyFinancialUpdates(
   const updatedRun = await tx
     .update(storytellerRun)
     .set({
-      reservedMicrousd: checkedAddBigint(
+      reservedMicrousd: applySignedMicrousd(
         input.run.reservedMicrousd,
         input.settlement.account.reservedMicrousdDelta,
         'run.reserved',

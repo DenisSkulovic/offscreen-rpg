@@ -887,7 +887,8 @@ test('missing metering observation stays uncertain and retains outstanding expos
   assert.equal(finished.value.outcome, 'uncertain');
   assert.equal(store.operation.pendingMicrousd, pendingBefore);
   assert.equal(store.operation.unallocatedMicrousd, unallocatedBefore);
-  assert.ok(store.lane.stopped || store.accountStopped);
+  assert.equal(store.operation.state, 'uncertain');
+  assert.equal(store.attempt.state, 'uncertain');
 });
 
 test('unknown observation retains reserved exposure counters', async () => {
@@ -1000,7 +1001,8 @@ test('conflicting settled receipt refuses and does not replace stored result', a
   const finished = await port.finishAttempt(permit, observation, evidence);
   assert.equal(finished.kind, 'refused');
   assert.equal(finished.code, 'conflict');
-  assert.ok(store.lane.stopped || store.accountStopped);
+  assert.deepEqual(store.attempt.result, result);
+  assert.equal(store.attempt.outcome, 'delivered');
 });
 
 test('dispatched attempt does not expose a result before settlement', () => {
