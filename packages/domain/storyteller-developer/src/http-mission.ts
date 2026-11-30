@@ -5,7 +5,7 @@
  * outside a scope. Never retries, cancels, follows runs or starts eagerly.
  */
 import { missionWorkflowId, type MissionV1 } from '@offscreen/agent-core';
-import { temporal } from '@temporalio/proto';
+import proto from '@temporalio/proto';
 import { defaultPayloadConverter } from '@temporalio/common';
 import {
   acknowledgedRunId,
@@ -20,7 +20,7 @@ import {
 } from './client-primitives.js';
 import { createMission, parseResult } from './profile.js';
 
-const { EventType, HistoryEventFilterType, WorkflowExecutionStatus } = temporal.api.enums.v1;
+const { EventType, HistoryEventFilterType, WorkflowExecutionStatus } = proto.temporal.api.enums.v1;
 
 
 export type MissionErrorCode =
