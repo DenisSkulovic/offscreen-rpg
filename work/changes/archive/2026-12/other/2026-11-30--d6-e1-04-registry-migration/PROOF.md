@@ -1,6 +1,6 @@
 # D6-E1-04 | assigned proof
 
-**Status:** NOT RUN. Selected gate(s): A2. [Permanent qualification matrix](../../../../../packages/domain/story-execution/QUALIFICATION.md#2-gates-for-selected-component).
+**Status:** NOT RUN. Selected gate(s): A2. [Permanent qualification matrix](../../../../../../packages/domain/story-execution/QUALIFICATION.md#2-gates-for-selected-component).
 
 Actual generated SQL/snapshot/history and no-op generation mandatory before source join. Native catalog/role/roundtrip/constraints A2/A3 at 15. No live migration.
 
