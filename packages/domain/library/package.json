@@ -23,7 +23,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "pnpm run build && node --test test/*.test.mjs"
+    "build:fixtures": "tsc -p test/tsconfig.json",
+    "test": "pnpm run build && pnpm run build:fixtures && node --test test/*.test.mjs"
   },
   "dependencies": {
     "zod": "4.6.5",
@@ -37,6 +38,8 @@
   "devDependencies": {
     "@offscreen/config": "workspace:*",
     "typescript": "5.9.3",
-    "@types/node": "22.20.3"
+    "@types/node": "22.20.3",
+    "pg": "8.23.0",
+    "@types/pg": "8.23.1"
   }
 }
