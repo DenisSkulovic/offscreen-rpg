@@ -21,8 +21,8 @@ Requires: T01 accepted source/check receipt.
 May write: src/model.ts.
 Must not write: other task owners, legacy packages/app dependencies, shared catalog/lockfile except 01 T01 parent's exact lock importer, protected/live resources.
 Read: packages/foundation/document-versioning/CONTRACT.md §§2–3; packages/config/typescript/base.json; packages/documents/src/schema.ts (legacy envelope only; do not copy domain fields). Contract: [CONSTRUCTION](../CONSTRUCTION.md) §1 model.ts; assigned [PROOF](PROOF.md).
-Ordered edit: Implement type/error/capture functions exactly. Proxy detection before reflection, descriptor-only snapshot, null prototype-safe keys, exact own fields/array shape, cycle path and bounds, ref/gen/schema/Unicode/finite checks; copy before any await. No public store API.
-Proof: Source-only gate; T04 owns full fixture proof. Negative: no getters/proxy traps invoked; invalid or oversized inputs refuse.
+Ordered edit: Implement type/error/capture functions exactly. Proxy rejection then exact intrinsic brand exclusion (CONSTRUCTION §1 H01) on every object before reflection, separate normal dense array classification, descriptor-only snapshot, null prototype-safe keys, exact own fields/array shape, cycle path and bounds, ref/gen/schema/Unicode/finite checks; copy before any await. No public store API.
+Proof: Source-only gate; T04 owns full fixture proof. Negative: no getters/proxy/tag traps invoked; prototype-laundered branded objects and invalid or oversized inputs refuse.
 Stop: actual material drift, unsafe ownership/authority or required check failure; return exact evidence to planner, no architectural improvisation.
 Receipt: actual diff/paths, exact SHA, assigned command + result or source-only gate, negative evidence where assigned, NOT RUN if applicable, unexpected drift; parent inspects before join. Permanent owner remains selected contract; update observed status only after accepted evidence.
 
@@ -45,7 +45,7 @@ Requires: T03 accepted source/check receipt.
 May write: src/index.ts; test/logical-codec.test.mjs.
 Must not write: other task owners, legacy packages/app dependencies, shared catalog/lockfile except 01 T01 parent's exact lock importer, protected/live resources.
 Read: src/model.ts; src/canonical.ts; src/logical-record.ts; package.json. Contract: [CONSTRUCTION](../CONSTRUCTION.md) §1 public export; PROOF §1; assigned [PROOF](PROOF.md).
-Ordered edit: Export public types/error only. Add manual expected bytes/digests, ref/identity, canonical order, CRLF, JSON edge and adversarial fixtures as PROOF. Link offline if required. Run pinned build then focused tests.
+Ordered edit: Export public types/error only. Add manual expected bytes/digests, ref/identity, canonical order, CRLF, JSON edge and adversarial fixtures as PROOF, including H01 prototype-laundered native brands in content and exact-field wrapper. Link offline if required. Run pinned build then focused tests.
 Proof: From package: pnpm run build && node --test test/logical-codec.test.mjs. Negative all malformed input and byte bounds; no raw storage calls in this Change.
 Stop: actual material drift, unsafe ownership/authority or required check failure; return exact evidence to planner, no architectural improvisation.
 Receipt: actual diff/paths, exact SHA, assigned command + result or source-only gate, negative evidence where assigned, NOT RUN if applicable, unexpected drift; parent inspects before join. Permanent owner remains selected contract; update observed status only after accepted evidence.
