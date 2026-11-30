@@ -13,7 +13,7 @@ import {
 } from '../domain/dev-agent-worker.mjs';
 import { readAgentWorkerRecord } from '../domain/dev-worktree-registry.mjs';
 import { AGENT_TILT_ENV } from '../rendering/dev-slot-app-graph.mjs';
-import { verifyAdmittedAgentImage } from '../../../../infra/images/distribution/kind-image-loader.mjs';
+import { resolveRuntimePlatformConfig, verifyAdmittedAgentImage } from '../../../../infra/images/distribution/kind-image-loader.mjs';
 import { AGENT_DEPLOYMENT, assessAgentCapacity } from './dev-agent-startup.mjs';
 
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
@@ -25,6 +25,13 @@ const IMAGE_ID_DIGEST = /(?:^|@)(sha256:[a-f0-9]{64})$/;
 
 /** Production fresh-proof seam (DER-E1-02): read-only loader verification. */
 export const defaultVerifyAgentImage = verifyAdmittedAgentImage;
+
+/**
+ * Production runtime-digest resolution seam: read-only, hash-verified platform
+ * configuration of an observed digest on the Pod's actual dev node, or null.
+ */
+export const defaultResolveRuntimeConfig = ({ node, digest }) =>
+  resolveRuntimePlatformConfig({ profileId: 'dev', node, digest });
 
 /** Fresh proof or null: any verifier exception is a missing proof, never a guess. */
 export function obtainAgentImageProof(verifyImage, binding) {
@@ -245,8 +252,46 @@ export function loadFrozenAgentManifest({ sessionRoot, slotId, record }) {
 
 // ---- observation ---------------------------------------------------------
 
+/**
+ * Fresh runtime-digest evidence for each exact observed named Worker container,
+ * bound to Pod UID, node, container ID, restart count and observed image digest.
+ * Identical node/digest reads are shared within this one observation only. A
+ * resolver failure or non-digest answer yields no evidence (never a guess).
+ */
+function collectRuntimeImageEvidence(pods, resolve) {
+  const reads = new Map();
+  const evidence = [];
+  for (const p of pods) {
+    const named = (p?.status?.containerStatuses ?? []).filter((c) => c?.name === AGENT_CONTAINER);
+    const c = named.length === 1 ? named[0] : null;
+    const digest = String(c?.imageID ?? '').match(IMAGE_ID_DIGEST)?.[1] ?? null;
+    const node = p?.spec?.nodeName;
+    if (
+      !c || !digest || typeof node !== 'string' || node.length === 0 || !isCanonicalUuid(p?.metadata?.uid) ||
+      typeof c.containerID !== 'string' || c.containerID.length === 0 || !Number.isInteger(c.restartCount) || c.restartCount < 0
+    ) {
+      continue;
+    }
+    const key = `${node}\0${digest}`;
+    if (!reads.has(key)) {
+      let config = null;
+      try {
+        config = resolve({ node, digest });
+      } catch {
+        config = null;
+      }
+      reads.set(key, typeof config === 'string' && DIGEST_RE.test(config) ? config : null);
+    }
+    const platformConfig = reads.get(key);
+    if (platformConfig) {
+      evidence.push({ podUid: p.metadata.uid, node, containerId: c.containerID, restartCount: c.restartCount, observedDigest: digest, platformConfig });
+    }
+  }
+  return evidence;
+}
+
 /** Read-only live observation: Deployment, ReplicaSets and Pods of the role. */
-export function collectAgentWorkerObservation({ namespace, run }) {
+export function collectAgentWorkerObservation({ namespace, run, resolveRuntimeConfig = defaultResolveRuntimeConfig }) {
   const get = (args) => {
     const r = run(['--context', 'kind-offscreen-dev', '-n', namespace, 'get', ...args, '-o', 'json']);
     if (r?.status !== 0) return null;
@@ -281,7 +326,30 @@ export function collectAgentWorkerObservation({ namespace, run }) {
     deployment: (deployments.items ?? []).find((d) => d.metadata?.name === AGENT_DEPLOYMENT) ?? null,
     replicaSets: replicaSets.items ?? [],
     pods: pods.items ?? [],
+    runtimeImageEvidence: collectRuntimeImageEvidence(pods.items ?? [], resolveRuntimeConfig),
   };
+}
+
+/**
+ * A reported digest different from the admitted tuple is acceptable only with
+ * exactly one observation evidence entry bound to this Pod, node, container,
+ * restart count and digest whose resolved platform config is the admitted node
+ * config. Anything absent, malformed, duplicated or different is not identity.
+ */
+function runtimeEvidenceEquivalent(observation, uid, node, cstat, imageSha, admitted) {
+  const list = observation?.runtimeImageEvidence;
+  if (!Array.isArray(list) || !admitted) return false;
+  const bound = list.filter((e) => e && e.podUid === uid);
+  if (bound.length !== 1) return false;
+  const e = bound[0];
+  return (
+    e.node === node &&
+    e.containerId === cstat.containerID &&
+    e.restartCount === cstat.restartCount &&
+    e.observedDigest === imageSha &&
+    DIGEST_RE.test(e.platformConfig ?? '') &&
+    e.platformConfig === admitted.configId
+  );
 }
 
 const envOf = (c, name) => (c?.env ?? []).find((e) => e.name === name)?.value;
@@ -496,7 +564,8 @@ export function classifyAgentWorker({ record, observation, namespace, session, i
         canonicalImage(cstat.image) !== binding.ref ||
         !imageSha ||
         !admitted ||
-        ![admitted.targetDigest, admitted.manifestDigest, admitted.configId].includes(imageSha)
+        (![admitted.targetDigest, admitted.manifestDigest, admitted.configId].includes(imageSha) &&
+          !runtimeEvidenceEquivalent(observation, uid, node, cstat, imageSha, admitted))
       ) {
         stale.push('image-identity');
       }
@@ -527,8 +596,8 @@ export function formatAgentWorkerStatusLine(c) {
  * reclassified. Never ready without a proof; a verifier exception is a
  * missing proof.
  */
-export function evaluateAgentReadiness({ record, namespace, run, session, manifest, verifyImage }) {
-  const observation = collectAgentWorkerObservation({ namespace, run });
+export function evaluateAgentReadiness({ record, namespace, run, session, manifest, verifyImage, resolveRuntimeConfig }) {
+  const observation = collectAgentWorkerObservation({ namespace, run, ...(resolveRuntimeConfig ? { resolveRuntimeConfig } : {}) });
   const args = { record, manifest, namespace, session, observation };
   const first = classifyAgentWorker({ ...args, imageProof: null });
   const soleProof = first.state === 'pending' && first.reasons.length === 1 && first.reasons[0] === 'image-proof-missing';

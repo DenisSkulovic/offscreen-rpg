@@ -48,7 +48,7 @@ All `.../` above expand to `tools/dev-environments/src/`. Reconciled actual sour
 
 ### Integrated custody decisions (reconciled)
 
-The [DER E1 correctness investigation](../../open/developer-environment-reliability/README.md) (blob `6b6e8b3806851be0fa4233e659a620ae4b765c32` at reconciled main) owns the shared corrections. Its prospective Change IDs are not yet frozen or implemented. API consumes the following joined postconditions, not merely a successful DER commit or a similarly named helper.
+The [DER E1 correctness investigation](../developer-environment-reliability/README.md) (blob `6b6e8b3806851be0fa4233e659a620ae4b765c32` at reconciled main) owns the shared corrections. Its prospective Change IDs are not yet frozen or implemented. API consumes the following joined postconditions, not merely a successful DER commit or a similarly named helper.
 
 | DER obligation / current anchors | Required postcondition for API |
 | --- | --- |

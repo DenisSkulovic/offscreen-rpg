@@ -4,11 +4,11 @@ DXK-FINAL cancelled and archived 2026-11-27; legacy gameplay proof retired.
 
 **No standalone Tasks selected.** [Selection](../../QUEUE.md) · [Task standard](../README.md) · [template](../TEMPLATE.md).
 
-## Worker Runtime E1 native qualification (2026-11-29)
+## Worker Runtime E1 and DER-E1 native qualification (2026-11-29, updated 2026-11-30)
 
 | Task | Outcome | State |
 | --- | --- | --- |
-| [TASK-WR-NATIVE](2026-11-29--wr-e1-native-qualification-matrix/TASK.md) | Full original WR-E1-06 native matrix on one owned `dev-N` slot | Proposed / unselected; blocked on successor source corrections |
+| [TASK-WR-NATIVE](2026-11-29--wr-e1-native-qualification-matrix/TASK.md) | Full original WR-E1-06 native matrix on one owned `dev-N` slot | Proposed / unselected; not started; source prerequisites corrected by DER-E1, remaining watcher, orchestration, duration and proof issues recorded; fresh owner authorization required |
 
 ## Local resource efficiency and observability (2026-11-29)
 

@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { admitAgentWorker, planAgentPath, sumOtherReservedMiB } from '../src/application/dev-agent-startup.mjs';
+import { admitAgentWorker, assessAgentCapacity, planAgentPath, sumOtherReservedMiB } from '../src/application/dev-agent-startup.mjs';
 import {
   acquireSlotOperationLock,
   compareAndWriteAgentWorker,
@@ -252,6 +252,17 @@ test('sumOtherReservedMiB excludes the selected slot and counts only pending pha
     d: env('active', 2, 'lean'), e: env('parked', 0, 'lean'), f: {}, self: env('prepare-pending', 2, 'fallback'),
   } };
   assert.equal(sumOtherReservedMiB(snap, 'self'), 512 + 2 * 768 + 512);
+});
+
+test('retained-profile: capacity is judged for the requested profile on host and nodes', () => {
+  const node = (memory) => ({ metadata: { name: 'n1' }, spec: {}, status: { conditions: [{ type: 'Ready', status: 'True' }], allocatable: { cpu: '4', memory, pods: '110' } } });
+  const cluster = (memory) => ({ ok: true, nodes: [node(memory)], pods: [] });
+  const base = { otherReservedMiB: 0, replicas: 1 };
+  const host = FLOOR + 700 * MIB; // fits lean (512) but not fallback (768)
+  assert.equal(assessAgentCapacity({ ...base, memAvailableKib: host, memoryProfile: 'lean', cluster: cluster('8Gi') }).ok, true);
+  assert.equal(assessAgentCapacity({ ...base, memAvailableKib: host, memoryProfile: 'fallback', cluster: cluster('8Gi') }).id, 'capacity-host');
+  assert.equal(assessAgentCapacity({ ...base, memAvailableKib: FLOOR * 4, memoryProfile: 'lean', cluster: cluster('300Mi') }).ok, true);
+  assert.equal(assessAgentCapacity({ ...base, memAvailableKib: FLOOR * 4, memoryProfile: 'fallback', cluster: cluster('300Mi') }).id, 'capacity-nodes');
 });
 
 // ---- API-E1-13 T04: competing slots with an API role, both orders (CAPACITY section 2) ----

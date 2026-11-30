@@ -2,12 +2,11 @@
 
 Private synthetic Storyteller Worker (E1). Contract owner: [agent-worker.md](../../docs/technical/platform/agent-worker.md). This README describes the source as built; it is **not** evidence of a ready deployment.
 
-**Status:** source foundation accepted by the owner at `f81341694dc7412d42facf3df28073eb7bb3eafc` (2026-11-29); **native qualification NOT established.** Offline fakes prove config, admission, lifecycle, client and qualification-driver logic. Live so far: ordinary dev-2 provisioning, Agent Worker activation and a campaign that passed admission and lean-cold-1, then failed `normal` on `agent-exec-lease` (remaining cases NOT RUN). No real data, provider call or spend: the model is the static synthetic one.
+**Status:** source foundation accepted by the owner at `f81341694dc7412d42facf3df28073eb7bb3eafc` (2026-11-29) and DER-E1 corrections at `6944cc4500f3f867f4286f5d35b0cc4b1f3d5422` (2026-11-30); **full native qualification NOT established.** Offline fakes prove config, admission, lifecycle, client and qualification-driver logic. Live: warm activation and parking on `dev-3`; lean campaign 5 PASS / 1 FAIL (`idle` p95) / 11 NOT RUN; fallback campaign 9 case PASS / 8 NOT RUN with stage evidence failed (watcher ended prematurely); later attempts were operator refusals ([evidence](../../evidence/runs/2026-11-30-der-e1-native-qualification.md)). Use `--agent-worker-memory fallback` for the next authorized qualification; the default profile is unchanged. No real data, provider call or spend: the model is the static synthetic one.
 
 **Known limitations (code-adjacent; owner: [agent-worker.md](../../docs/technical/platform/agent-worker.md#known-limitations-at-source-acceptance-not-waived)).**
-- The v2 launcher leaves the legacy registry lease null; `test/qualification*.mjs` and agent execution still require it, and process observation infers "stopped" from its absence.
-- `test/qualification.mjs` requires host-built bundle bytes to equal container-built bytes. Compare dependency pins and the plugin snapshot and record the container hash instead (successor correction).
-- Repeated image builds are expensive; the fingerprint/cache question is open.
+- The registry-lease, process-observation, bundle-identity and image-cache defects were corrected by DER-E1 at source scope.
+- The read-only qualification watcher can end itself mid-stage with no recorded cause, voiding the stage evidence gate; transport lifetime and termination diagnostics are open. Qualification stages must start only after authoritative activation readiness (see the [runbook](../../docs/runbooks/dev-worktree-stacks.md)).
 - The shutdown `draining` event is an application-observed boundary, not an independent SIGTERM measurement.
 - The full 17-case native matrix is the deferred [TASK-WR-NATIVE](../../work/tasks/open/2026-11-29--wr-e1-native-qualification-matrix/TASK.md); every original proof criterion stays required.
 
@@ -49,4 +48,4 @@ stdout: one JSON object `{classification, code?, workflowId?, runId?, outcome?}`
 - Diagnostics are static allowlisted JSON lines on stderr with a per-process generation UUID and monotonic nanosecond timestamps. No application telemetry enrollment.
 - The bundle is verified by hash and then read by the SDK from `codePath`; the image is immutable, so a swap between check and read is out of scope here.
 - Status `POLLING` begins optimistically; remote health is not asserted.
-- Everything native beyond admission and one cold start (dispatch, replay, memory, shutdown under load, second replica) is deferred to TASK-WR-NATIVE.
+- Native proof beyond admission, a partial dispatch and memory envelope (replay, replacement, shutdown, privacy, cleanup, replica transitions, second cold specimen) is deferred to TASK-WR-NATIVE.

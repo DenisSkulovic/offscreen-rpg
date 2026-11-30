@@ -44,15 +44,15 @@ function binding() {
   return { ref: `offscreen-dev-workspace:agent-${FP}`, fingerprint: FP, digest: DIGEST, bundleSha256: 'e'.repeat(64), nodes };
 }
 const goodProof = () => ({ ref: binding().ref, fingerprint: FP, digest: DIGEST, nodes: structuredClone(binding().nodes) });
-function record(phase) {
+function record(phase, memoryProfile = 'lean') {
   return {
     version: 1, namespaceUid: NS_UID, temporalNamespaceId: TEMPORAL_ID, deploymentUid: DEP_UID,
-    createAttemptId: ATTEMPT, phase, binding: binding(), desiredReplicas: 1, memoryProfile: 'lean', manifestSha256: 'f'.repeat(64),
+    createAttemptId: ATTEMPT, phase, binding: binding(), desiredReplicas: 1, memoryProfile, manifestSha256: 'f'.repeat(64),
   };
 }
-const authored = () =>
+const authored = (memoryProfile = 'lean') =>
   renderDevSlotAppGraph(SLOT, { schemaReady: true, ports: { game: 3100 } }, {
-    agentWorker: { ref: binding().ref, bundleSha256: binding().bundleSha256, namespaceId: TEMPORAL_ID, replicas: 1, memoryProfile: 'lean' },
+    agentWorker: { ref: binding().ref, bundleSha256: binding().bundleSha256, namespaceId: TEMPORAL_ID, replicas: 1, memoryProfile },
   }).documents.find((d) => d.kind === 'Deployment' && d.metadata.name === 'agent-worker');
 
 /** Add the server defaults a real API server would add to an authored pod spec. */
@@ -73,8 +73,8 @@ function defaulted(spec) {
 }
 
 /** Observation of a legitimately applied, healthy, active Deployment. */
-function observe({ generation = 2, observedGeneration = generation, mutate } = {}) {
-  const doc = authored();
+function observe({ generation = 2, observedGeneration = generation, mutate, profile = 'lean' } = {}) {
+  const doc = authored(profile);
   const templateLabels = doc.spec.template.metadata.labels;
   const deployment = {
     metadata: {
@@ -102,8 +102,8 @@ function observe({ generation = 2, observedGeneration = generation, mutate } = {
   mutate?.(obs);
   return obs;
 }
-const classify = (obs, { phase = 'active', session = { generation: 2 }, manifest = authored() } = {}) =>
-  classifyAgentWorker({ record: record(phase), observation: obs, namespace: NS, session, manifest, imageProof: goodProof() });
+const classify = (obs, { phase = 'active', session = { generation: 2 }, manifest = authored(), profile = 'lean' } = {}) =>
+  classifyAgentWorker({ record: record(phase, profile), observation: obs, namespace: NS, session, manifest, imageProof: goodProof() });
 const reasons = (c) => c.reasons.join();
 
 test('active: exact generation, observedGeneration, defaults and controller fields accepted', () => {
@@ -111,6 +111,22 @@ test('active: exact generation, observedGeneration, defaults and controller fiel
   assert.equal(c.state, 'ready');
   assert.equal(c.ok, true);
   assert.equal(c.generation, 2);
+});
+
+test('retained-profile: the matching new resource manifest is ready; stale old resource values are refused', () => {
+  for (const [now, old] of [['fallback', 'lean'], ['lean', 'fallback']]) {
+    const manifest = authored(now);
+    const ok = classify(observe({ profile: now }), { manifest, profile: now });
+    assert.equal(ok.state, 'ready', `${old}->${now}`);
+    // The re-admitted record/manifest are new, but the live Deployment, ReplicaSet and Pod still carry the old template.
+    const stale = classify(observe({ profile: old }), { manifest, profile: now });
+    assert.notEqual(stale.state, 'ready', `${old}->${now} stale`);
+    assert.equal(stale.ok, false);
+    assert.match(reasons(stale), /manifest-drift|template-drift|drift/);
+    // Pending activation likewise accepts only the new template.
+    assert.equal(classify(observe({ generation: 3, profile: now }), { manifest, profile: now, phase: 'activation-pending', session: { generation: 2 } }).state, 'ready');
+    assert.notEqual(classify(observe({ generation: 3, profile: old }), { manifest, profile: now, phase: 'activation-pending', session: { generation: 2 } }).state, 'ready');
+  }
 });
 
 test('pending: baseline is only the floor; any newer generation (incl. a jump over one) is capturable', () => {

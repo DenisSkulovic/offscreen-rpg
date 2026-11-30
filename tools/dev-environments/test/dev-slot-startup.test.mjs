@@ -51,6 +51,7 @@ import {
   prepareMigrationArtifact,
 } from '../src/application/dev-slot-startup.mjs';
 import { renderDevSlotAppGraph } from '../src/rendering/dev-slot-app-graph.mjs';
+import { planAgentPath } from '../src/application/dev-agent-startup.mjs';
 import {
   fingerprintDevImageContext,
   UNION_ROLE_FILTER,
@@ -1995,8 +1996,143 @@ test('parked reactivation refuses missing, replaced, scaled, podded and changed-
   assert.match(swappedResult.detail, /agent-artifact-changed/);
   assert.equal(swapped.log.includes('create'), false);
   assert.equal(swapped.store.record.phase, 'prepare-pending');
-  const profile = agentFake({ retained: parkedRecord() });
-  assert.match((await run(agentDeps(profile), { owner, selection: { enabled: true, replicas: 1, memoryProfile: 'fallback' } })).detail, /agent-worker-profile/);
+});
+
+// ---- retained parked profile re-admission (DER-E1 retained-profile correction) ----
+
+const FALLBACK_SELECTION = Object.freeze({ enabled: true, replicas: 1, memoryProfile: 'fallback' });
+const parkedWith = (memoryProfile) => ({ ...parkedRecord(), memoryProfile });
+const parkedOptional = () => ({ deployment: agentDeployment(), pods: [] });
+/** Real renderer-backed frozen manifest, so assertions see actual requests/limits. */
+const realRender = ({ binding, replicas, memoryProfile, namespaceId }) =>
+  renderDevSlotAppGraph(
+    'dev-3',
+    { schemaReady: true, ports: { game: 3100 } },
+    { agentWorker: { ref: binding.ref, bundleSha256: binding.bundleSha256, namespaceId, replicas, memoryProfile } },
+  ).documents.find((d) => d.kind === 'Deployment' && d.metadata.name === 'agent-worker');
+const resourcesOf = (manifestJson) => JSON.parse(manifestJson).spec.template.spec.containers[0].resources;
+
+test('parked lean to fallback re-admits through the existing route and renders 384Mi/768Mi', async () => {
+  const seen = [];
+  const fake = agentFake({ retained: parkedWith('lean'), optional: parkedOptional(), casFail: (next) => (seen.push(next), false) });
+  fake.agent.renderAgentDocument = realRender;
+  const result = await run(agentDeps(fake), { owner: { ...record, agentWorker: parkedWith('lean') }, selection: FALLBACK_SELECTION });
+  assert.equal(result.ok, true, result.detail);
+  assert.equal(fake.log.includes('create'), false);
+  assert.deepEqual(fake.log.filter((l) => l.startsWith('journal')), ['journal:prepare-pending', 'journal:activation-pending']);
+  assert.deepEqual(seen.map((r) => [r.phase, r.memoryProfile]), [['prepare-pending', 'fallback'], ['activation-pending', 'fallback']]);
+  for (const r of seen) {
+    assert.equal(r.deploymentUid, CREATED_UID);
+    assert.equal(r.createAttemptId, ATTEMPT_ID);
+    assert.deepEqual(r.binding, RECEIPT);
+    assert.equal(r.namespaceUid, NS_UID);
+  }
+  assert.equal(result.agentWorker.memoryProfile, 'fallback');
+  assert.equal(result.agentWorker.record.memoryProfile, 'fallback');
+  assert.deepEqual(resourcesOf(result.agentWorker.manifest.json), {
+    limits: { cpu: '500m', memory: '768Mi' },
+    requests: { cpu: '100m', memory: '384Mi' },
+  });
+});
+
+test('parked fallback to lean re-admits through the same route and renders 256Mi/512Mi', async () => {
+  const fake = agentFake({ retained: parkedWith('fallback'), optional: parkedOptional() });
+  fake.agent.renderAgentDocument = realRender;
+  const result = await run(agentDeps(fake), { owner: { ...record, agentWorker: parkedWith('fallback') }, selection: SELECTION });
+  assert.equal(result.ok, true, result.detail);
+  assert.equal(fake.log.includes('create'), false);
+  assert.equal(result.agentWorker.record.memoryProfile, 'lean');
+  assert.equal(result.agentWorker.record.deploymentUid, CREATED_UID);
+  assert.deepEqual(resourcesOf(result.agentWorker.manifest.json), {
+    limits: { cpu: '500m', memory: '512Mi' },
+    requests: { cpu: '100m', memory: '256Mi' },
+  });
+});
+
+test('the requested profile, not the retained one, governs host and node admission', async () => {
+  const owner = { ...record, agentWorker: parkedWith('lean') };
+  // Host: floor 4 GiB + limit. 4700 MiB fits lean (4608) but not fallback (4864).
+  const mem = 4700 * 1024;
+  const leanOk = agentFake({ retained: parkedWith('lean'), optional: parkedOptional(), mem: () => mem });
+  assert.equal((await run(agentDeps(leanOk), { owner, selection: SELECTION })).ok, true);
+  const host = agentFake({ retained: parkedWith('lean'), optional: parkedOptional(), mem: () => mem });
+  const hostResult = await run(agentDeps(host), { owner, selection: FALLBACK_SELECTION });
+  assert.equal(hostResult.ok, false);
+  assert.match(hostResult.detail, /capacity-host/);
+  assert.deepEqual(host.log.filter((l) => l.startsWith('journal') || l === 'build' || l === 'create'), []);
+  // Node placement: 300Mi free fits the lean 256Mi request but not the fallback 384Mi request.
+  const tight = () => ({
+    ok: true,
+    nodes: ['n1', 'n2'].map((n) => ({ ...nodeItem(n), status: { ...nodeItem(n).status, allocatable: { cpu: '4', memory: '300Mi', pods: '110' } } })),
+    pods: [],
+  });
+  const nodeLean = agentFake({ retained: parkedWith('lean'), optional: parkedOptional() });
+  nodeLean.agent.observeCluster = tight;
+  assert.equal((await run(agentDeps(nodeLean), { owner, selection: SELECTION })).ok, true);
+  const nodeFallback = agentFake({ retained: parkedWith('lean'), optional: parkedOptional() });
+  nodeFallback.agent.observeCluster = tight;
+  const nodeResult = await run(agentDeps(nodeFallback), { owner, selection: FALLBACK_SELECTION });
+  assert.equal(nodeResult.ok, false);
+  assert.match(nodeResult.detail, /capacity-nodes/);
+  assert.deepEqual(nodeFallback.log.filter((l) => l.startsWith('journal') || l === 'build' || l === 'create'), []);
+});
+
+test('post-reservation capacity refusal restores the exact parked predecessor; an uncertain restore keeps pending custody', async () => {
+  const owner = { ...record, agentWorker: parkedWith('lean') };
+  // Reads: pre-check, then the post-reservation recheck (the fake CAS does not run the atomic admit).
+  const failRecheck = (n) => (n >= 2 ? 1024 : 16 * 1024 * 1024);
+  const restored = agentFake({ retained: parkedWith('lean'), optional: parkedOptional(), mem: failRecheck });
+  const result = await run(agentDeps(restored), { owner, selection: FALLBACK_SELECTION });
+  assert.equal(result.ok, false);
+  assert.match(result.detail, /capacity-host/);
+  assert.deepEqual(restored.log.filter((l) => l.startsWith('journal')), ['journal:prepare-pending', 'journal:parked:rollback']);
+  assert.deepEqual(restored.store.record, parkedWith('lean'));
+  assert.equal(restored.log.includes('build') || restored.log.includes('create'), false);
+
+  const stuck = agentFake({ retained: parkedWith('lean'), optional: parkedOptional(), mem: failRecheck, casFail: (next) => next?.phase === 'parked' });
+  const stuckResult = await run(agentDeps(stuck), { owner, selection: FALLBACK_SELECTION });
+  assert.equal(stuckResult.ok, false);
+  assert.equal(stuck.store.record.phase, 'prepare-pending');
+  assert.equal(stuck.store.record.memoryProfile, 'fallback');
+  assert.equal(stuck.store.record.deploymentUid, CREATED_UID);
+});
+
+test('profile change keeps every parked-custody refusal: non-parked, foreign UID, pods, scale, namespace drift, changed artifact', async () => {
+  for (const phase of ['prepare-pending', 'create-pending', 'activation-pending', 'active', 'park-incomplete']) {
+    const retained = { ...parkedWith('lean'), phase, desiredReplicas: 1, manifestSha256: phase === 'activation-pending' || phase === 'active' ? 'f'.repeat(64) : null };
+    const fake = agentFake({ retained });
+    const result = await run(agentDeps(fake), { owner: { ...record, agentWorker: retained }, selection: FALLBACK_SELECTION });
+    assert.equal(result.ok, false, phase);
+    assert.deepEqual(fake.log.filter((l) => l.startsWith('journal') || l === 'build' || l === 'create'), [], phase);
+  }
+  const owner = { ...record, agentWorker: parkedWith('lean') };
+  const states = {
+    missing: { deployment: null, pods: [] },
+    replaced: { deployment: agentDeployment('11111111-2222-4333-8444-555555555555'), pods: [] },
+    scaled: { deployment: agentDeployment(CREATED_UID, 1), pods: [] },
+    pods: { deployment: agentDeployment(), pods: [{}] },
+  };
+  for (const [label, optional] of Object.entries(states)) {
+    const fake = agentFake({ retained: parkedWith('lean'), optional });
+    assert.equal((await run(agentDeps(fake), { owner, selection: FALLBACK_SELECTION })).ok, false, label);
+    assert.deepEqual(fake.log.filter((l) => l.startsWith('journal') || l === 'build' || l === 'create'), [], label);
+  }
+  const drift = agentFake({ retained: parkedWith('lean'), optional: parkedOptional() });
+  const driftResult = await run(agentDeps(drift, { ensureTemporal: async () => ({ ok: true, namespace: 'offscreen-dev-3', id: '11111111-2222-4333-8444-555555555555' }) }), { owner, selection: FALLBACK_SELECTION });
+  assert.match(driftResult.detail, /agent-namespace-drift/);
+  const other = { ...RECEIPT, fingerprint: 'e'.repeat(64), ref: `offscreen-dev-workspace:agent-${'e'.repeat(64)}` };
+  const swapped = agentFake({ retained: parkedWith('lean'), optional: parkedOptional(), receipt: other });
+  const swappedResult = await run(agentDeps(swapped), { owner, selection: FALLBACK_SELECTION });
+  assert.match(swappedResult.detail, /agent-artifact-changed/);
+  assert.equal(swapped.log.includes('create'), false);
+  assert.equal(swapped.store.record.deploymentUid, CREATED_UID);
+});
+
+test('an invalid selected profile and the default retained path are unchanged', () => {
+  assert.equal(planAgentPath({ enabled: true, replicas: 1, memoryProfile: 'huge' }, { agentWorker: parkedWith('lean') }).refusal.id, 'agent-worker-selection');
+  assert.equal(planAgentPath(null, { agentWorker: parkedWith('fallback') }).mode, 'default-retained');
+  assert.equal(planAgentPath(null, {}).mode, 'none');
+  assert.equal(planAgentPath(FALLBACK_SELECTION, { agentWorker: parkedWith('lean') }).mode, 'select');
 });
 
 test('retained non-parked custody refuses every start before mutation', async () => {

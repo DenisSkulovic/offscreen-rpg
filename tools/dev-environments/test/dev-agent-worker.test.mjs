@@ -311,10 +311,10 @@ const IMAGE_ID = `sha256:${'c'.repeat(64)}`;
 const goodProof = () => ({ ref: REF, fingerprint: FP, digest: DIGEST, nodes: structuredClone(binding().nodes) });
 const ownerRef = (kind, uid) => [{ kind, uid, controller: true }];
 
-function frozen(replicas = 1) {
+function frozen(replicas = 1, memoryProfile = 'lean') {
   const b = binding({ bundleSha256: 'e'.repeat(64) });
   const doc = renderDevSlotAppGraph(SLOT, { schemaReady: true, ports: { game: 3100 } }, {
-    agentWorker: { ref: b.ref, bundleSha256: b.bundleSha256, namespaceId: TEMPORAL_ID, replicas, memoryProfile: 'lean' },
+    agentWorker: { ref: b.ref, bundleSha256: b.bundleSha256, namespaceId: TEMPORAL_ID, replicas, memoryProfile },
   }).documents.find((d) => d.kind === 'Deployment' && d.metadata.name === 'agent-worker');
   const json = JSON.stringify(doc);
   return { json, sha256: sha(json), binding: b };
@@ -439,9 +439,9 @@ test('T04 observation: parked at zero is classified, not required, never Ready-g
 });
 
 // handoff
-function handoffFixture(over = {}) {
-  const m = frozen();
-  const record = rec('activation-pending', { binding: m.binding, manifestSha256: m.sha256, desiredReplicas: 1 });
+function handoffFixture(over = {}, memoryProfile = 'lean') {
+  const m = frozen(1, memoryProfile);
+  const record = rec('activation-pending', { binding: m.binding, manifestSha256: m.sha256, desiredReplicas: 1, memoryProfile });
   const log = [];
   const agent = {
     lockHeld: () => true,
@@ -474,6 +474,61 @@ test('T04 handoff: exact custody, frozen private manifest, strict refresh last',
   assert.deepEqual(f.log, ['strict']);
 });
 const record_sha = (h) => h.manifestSha256;
+
+const memOf = (doc) => doc.spec.template.spec.containers[0].resources;
+
+test('retained-profile: parked profile re-admission transitions retain the selected profile', () => {
+  const T = assertAgentWorkerTransition;
+  const known = { deploymentUid: DEP_UID, binding: binding(), manifestSha256: 'f'.repeat(64) };
+  for (const [from, to] of [['lean', 'fallback'], ['fallback', 'lean']]) {
+    const parked = rec('parked', { ...known, desiredReplicas: 0, memoryProfile: from });
+    const pending = rec('prepare-pending', { ...known, desiredReplicas: 1, memoryProfile: to });
+    T(parked, pending);
+    const ack = rec('activation-pending', { ...known, desiredReplicas: 1, memoryProfile: to });
+    T(pending, ack);
+    T(ack, rec('active', { ...known, desiredReplicas: 1, memoryProfile: to }));
+    T(rec('active', { ...known, memoryProfile: to }), rec('park-incomplete', { ...known, memoryProfile: to }));
+    // Pending/active/park-incomplete never substitute a different profile.
+    throwsId(() => T(pending, rec('activation-pending', { ...known, desiredReplicas: 1, memoryProfile: from })), 'agent-worker-transition');
+    throwsId(() => T(ack, rec('active', { ...known, desiredReplicas: 1, memoryProfile: from })), 'agent-worker-transition');
+    throwsId(() => T(ack, rec('park-incomplete', { ...known, desiredReplicas: 1, memoryProfile: from })), 'agent-worker-transition');
+    throwsId(() => T(rec('active', { ...known, memoryProfile: to }), rec('park-incomplete', { ...known, memoryProfile: from })), 'agent-worker-transition');
+    throwsId(() => T(pending, rec('park-incomplete', { ...known, desiredReplicas: 1, memoryProfile: from })), 'agent-worker-transition');
+    // Identity stays immutable under a profile change.
+    throwsId(() => T(parked, rec('prepare-pending', { ...known, deploymentUid: ATTEMPT, memoryProfile: to })), 'agent-worker-transition');
+    throwsId(() => T(parked, rec('prepare-pending', { ...known, createAttemptId: ATTEMPT.replace('4444', '4555'), memoryProfile: to })), 'agent-worker-transition');
+    throwsId(() => T(parked, rec('prepare-pending', { ...known, binding: binding({ bundleSha256: '0'.repeat(64) }), memoryProfile: to })), 'agent-worker-transition');
+    throwsId(() => T(parked, rec('active', { ...known, memoryProfile: to })), 'agent-worker-transition');
+    // Only proven no-unknown-mutation may restore the exact predecessor, old profile included.
+    throwsId(() => T(pending, parked), 'agent-worker-transition');
+    T(pending, parked, { noUnknownMutation: true });
+  }
+});
+
+test('retained-profile: handoff accepts the matching fallback manifest and refuses a stale lean one', async () => {
+  const fb = handoffFixture({}, 'fallback');
+  assert.deepEqual(memOf(JSON.parse(fb.m.json)), { limits: { cpu: '500m', memory: '768Mi' }, requests: { cpu: '100m', memory: '384Mi' } });
+  const h = await fb.run();
+  assert.equal(h.ok, true);
+  assert.equal(h.tiltBinding.memoryProfile, 'fallback');
+  assert.equal(h.session.memoryProfile, 'fallback');
+  assert.deepEqual(memOf(h.manifestDocument), { limits: { cpu: '500m', memory: '768Mi' }, requests: { cpu: '100m', memory: '384Mi' } });
+  const lean = await handoffFixture({}, 'lean').run();
+  assert.deepEqual(memOf(lean.manifestDocument), { limits: { cpu: '500m', memory: '512Mi' }, requests: { cpu: '100m', memory: '256Mi' } });
+  // Stale manifest: the record says fallback but the frozen bytes are the old lean template.
+  const stale = frozen(1, 'lean');
+  const f = handoffFixture({}, 'fallback');
+  const refused = await prepareAgentHandoff({
+    agent: { lockHeld: () => true }, slotId: SLOT, namespace: NS, registryRoot: f.root, sessionRoot: f.root,
+    result: { record: f.record, deploymentUid: DEP_UID, manifest: { json: stale.json, sha256: stale.sha256 } },
+    readRecord: () => f.record,
+  });
+  assert.equal(refused.id, 'agent-worker-custody');
+  // Fallback capacity governs the pre-handoff check: 4700 MiB clears lean but not fallback.
+  const tight = (p) => handoffFixture({ readMemAvailableKib: async () => 4700 * 1024 }, p);
+  assert.equal((await tight('lean').run()).ok, true);
+  assert.equal((await tight('fallback').run()).id, 'capacity-host');
+});
 
 test('T04 handoff refusals: strict refresh failure, drifted record, capacity, wrong UID, lost lock', async () => {
   const failing = handoffFixture({ observeNamespace: async () => ({ ok: false, reason: 'not-registered' }) });
@@ -1230,6 +1285,7 @@ const withProof = (mut, over = (o) => o, record) => {
   });
 };
 const OTHER = `sha256:${'8'.repeat(64)}`;
+const NO_RESOLVE = () => null;
 
 test('T02 classifier is a pure consumer: missing proof is never ready and never defaults to tag identity', () => {
   const w = world();
@@ -1331,20 +1387,20 @@ function kubectlFake(over = {}) {
 
 test('T02 observation reads the exact Namespace under the dev context and rejects missing or malformed', () => {
   const f = kubectlFake();
-  const obs = collectAgentWorkerObservation({ namespace: NS, run: f.run });
+  const obs = collectAgentWorkerObservation({ namespace: NS, run: f.run, resolveRuntimeConfig: NO_RESOLVE });
   assert.deepEqual(obs.namespaceObject, { name: NS, uid: NS_UID });
   assert.deepEqual(f.calls.at(-1), ['--context', 'kind-offscreen-dev', 'get', 'namespace', NS, '-o', 'json']);
   assert.ok(f.calls.every((a) => a[0] === '--context' && a[1] === 'kind-offscreen-dev' && a.includes('get')), 'read-only gets only');
   for (const bad of [{ status: 1, stdout: '' }, { status: 0, stdout: 'nope' }, { status: 0, stdout: '{}' }, { status: 0, stdout: JSON.stringify({ metadata: { name: NS } }) }, { status: 0, stdout: JSON.stringify({ metadata: { uid: NS_UID } }) }]) {
     const g = kubectlFake({ namespace: () => bad });
-    assert.equal(collectAgentWorkerObservation({ namespace: NS, run: g.run }).namespaceObject, null);
+    assert.equal(collectAgentWorkerObservation({ namespace: NS, run: g.run, resolveRuntimeConfig: NO_RESOLVE }).namespaceObject, null);
   }
 });
 
 test('T02 evaluateAgentReadiness: proof only when it is the sole missing item; exception is non-ready', () => {
   const f = kubectlFake();
   let calls = 0;
-  const base = { record: f.w.record, namespace: NS, run: f.run, session: { generation: 2 }, manifest: { ...world().observation.deployment, metadata: { ...world().observation.deployment.metadata, name: 'agent-worker' } } };
+  const base = { record: f.w.record, namespace: NS, run: f.run, resolveRuntimeConfig: NO_RESOLVE, session: { generation: 2 }, manifest: { ...world().observation.deployment, metadata: { ...world().observation.deployment.metadata, name: 'agent-worker' } } };
   const ready = evaluateAgentReadiness({ ...base, verifyImage: (b) => { calls += 1; assert.equal(b, f.w.record.binding); return goodProof(); } });
   assert.equal(ready.state, 'ready');
   assert.equal(calls, 1);
@@ -1482,6 +1538,165 @@ test('T02 exec: unknown after spawn is never success (post-close proof failure, 
       assert.equal(f.releases, 1, name);
     } finally { f.cleanup(); }
   }
+});
+
+// ---- DER-E1 native image equivalence: runtime-digest evidence through the shared observation ----
+const WRAPPER = `sha256:${'9'.repeat(64)}`;
+const wrapperImageId = `docker.io/library/import-2026-11-30@${WRAPPER}`;
+const wrapperWorld = (over = (o) => o) => world((o) => { for (const p of o.pods) p.status.containerStatuses[0].imageID = wrapperImageId; return over(o) ?? o; });
+function kubeFromObs(obs) {
+  return (args) => {
+    const ok = (o) => ({ status: 0, stdout: JSON.stringify(o) });
+    const res = args[args.indexOf('get') + 1];
+    if (res === 'namespace') return ok({ metadata: { name: NS, uid: NS_UID } });
+    if (res === 'deployments') return ok({ items: [{ ...obs.deployment, metadata: { ...obs.deployment.metadata, name: 'agent-worker' } }] });
+    if (res === 'replicasets') return ok({ items: obs.replicaSets });
+    return ok({ items: obs.pods });
+  };
+}
+const resolver = (answer = CONFIG) => {
+  const calls = [];
+  const fn = ({ node, digest }) => { calls.push({ node, digest }); if (answer instanceof Error) throw answer; return answer; };
+  fn.calls = calls;
+  return fn;
+};
+const collectWith = (w, res) => collectAgentWorkerObservation({ namespace: NS, run: kubeFromObs(w.observation), resolveRuntimeConfig: res });
+const namedManifest = () => { const d = world().observation.deployment; return { ...d, metadata: { ...d.metadata, name: 'agent-worker' } }; };
+const classifyObs = (w, observation, imageProof = goodProof()) => classifyAgentWorker({
+  record: w.record, observation, namespace: NS, session: { generation: 2 }, manifest: namedManifest(), imageProof,
+});
+
+test('native equivalence: a hash-resolved wrapper with the admitted config is ready, one read per node/digest, evidence is bound', () => {
+  const w = wrapperWorld();
+  const res = resolver();
+  const obs = collectWith(w, res);
+  assert.deepEqual(res.calls, [{ node: NODES[0], digest: WRAPPER }], 'identical node/digest read once per observation');
+  assert.equal(obs.runtimeImageEvidence.length, 2);
+  assert.deepEqual(obs.runtimeImageEvidence[0], { podUid: POD_UIDS[0], node: NODES[0], containerId: 'containerd://c0', restartCount: 0, observedDigest: WRAPPER, platformConfig: CONFIG });
+  const c = classifyObs(w, obs);
+  assert.equal(c.state, 'ready');
+  assert.deepEqual(c.reasons, []);
+  collectWith(w, res);
+  assert.equal(res.calls.length, 2, 'no cross-observation cache');
+  // the classifier alone, without evidence, never accepts the wrapper
+  assert.equal(classifyObs(w, { ...w.observation, deployment: { ...w.observation.deployment, metadata: { ...w.observation.deployment.metadata, name: 'agent-worker' } } }).state, 'stale');
+});
+
+test('native equivalence: different config, unresolved, malformed or throwing evidence stays non-ready', () => {
+  for (const answer of [OTHER, null, 'garbage', {}, new Error('content unreadable')]) {
+    const w = wrapperWorld();
+    const c = classifyObs(w, collectWith(w, resolver(answer)));
+    assert.equal(c.state, 'stale', String(answer));
+    assert.equal(c.ok, false);
+    assert.match(c.reasons.join(), /image-identity/);
+  }
+});
+
+test('native equivalence: tampered, missing, duplicated or foreign evidence is refused', () => {
+  const tamper = (mut) => {
+    const w = wrapperWorld();
+    const obs = collectWith(w, resolver());
+    mut(obs.runtimeImageEvidence);
+    return classifyObs(w, obs);
+  };
+  assert.equal(tamper(() => {}).state, 'ready');
+  assert.equal(tamper((e) => { e[0].podUid = '77777777-7777-4777-8777-777777777777'; }).state, 'stale');
+  assert.equal(tamper((e) => { e[0].node = NODES[1]; }).state, 'stale');
+  assert.equal(tamper((e) => { e[0].containerId = 'containerd://other'; }).state, 'stale');
+  assert.equal(tamper((e) => { e[1].restartCount = 1; }).state, 'stale');
+  assert.equal(tamper((e) => { e[0].observedDigest = OTHER; }).state, 'stale');
+  assert.equal(tamper((e) => { e[0].platformConfig = OTHER; }).state, 'stale');
+  assert.equal(tamper((e) => { e[0].platformConfig = 'x'; }).state, 'stale');
+  assert.equal(tamper((e) => { e.splice(1, 1); }).state, 'stale');
+  assert.equal(tamper((e) => { e.push({ ...e[0] }); }).state, 'stale');
+  assert.equal(tamper((e) => { e.length = 0; }).state, 'stale');
+  // evidence missing entirely or not an array
+  const w = wrapperWorld();
+  const obs = collectWith(w, resolver());
+  assert.equal(classifyObs(w, { ...obs, runtimeImageEvidence: 'nope' }).state, 'stale');
+  assert.equal(classifyObs(w, { ...obs, runtimeImageEvidence: undefined }).state, 'stale');
+  // a pod that moved after collection (container restarted) no longer matches
+  const moved = wrapperWorld();
+  const movedObs = collectWith(moved, resolver());
+  movedObs.pods[0].status.containerStatuses[0].restartCount = 3;
+  assert.equal(classifyObs(moved, movedObs).state, 'stale');
+});
+
+test('native equivalence: a foreign node is never admitted even with matching evidence', () => {
+  const w = wrapperWorld((o) => { o.pods[0].spec.nodeName = 'foreign-node'; });
+  const res = resolver();
+  const c = classifyObs(w, collectWith(w, res));
+  assert.equal(c.state, 'mismatch');
+  assert.match(c.reasons.join(), /node-not-admitted/);
+});
+
+test('native equivalence: readiness advances only with fresh image proof; the proof is still requested once and may refuse', () => {
+  const w = wrapperWorld();
+  const run = kubeFromObs(w.observation);
+  const manifest = namedManifest();
+  const base = { record: w.record, namespace: NS, run, session: { generation: 2 }, manifest };
+  let proofs = 0;
+  const ready = evaluateAgentReadiness({ ...base, resolveRuntimeConfig: resolver(), verifyImage: () => { proofs += 1; return goodProof(); } });
+  assert.deepEqual([ready.state, proofs], ['ready', 1]);
+  assert.equal(classifyObs(w, collectWith(w, resolver()), null).state, 'pending');
+  assert.deepEqual(classifyObs(w, collectWith(w, resolver()), null).reasons, ['image-proof-missing']);
+  const thrown = evaluateAgentReadiness({ ...base, resolveRuntimeConfig: resolver(), verifyImage: () => { throw new Error('docker'); } });
+  assert.deepEqual([thrown.state, thrown.ok], ['pending', false]);
+  const wrong = evaluateAgentReadiness({ ...base, resolveRuntimeConfig: resolver(), verifyImage: () => { const p = goodProof(); p.nodes[NODES[0]].configId = OTHER; return p; } });
+  assert.equal(wrong.state, 'mismatch');
+  // without equivalent evidence the proof is not even requested
+  proofs = 0;
+  const stale = evaluateAgentReadiness({ ...base, resolveRuntimeConfig: resolver(OTHER), verifyImage: () => { proofs += 1; return goodProof(); } });
+  assert.deepEqual([stale.state, proofs], ['stale', 0]);
+});
+
+test('native equivalence: direct target/manifest/config digests stay accepted, unrelated digests refused', () => {
+  for (const digest of [DIGEST, MANIFEST, CONFIG]) {
+    const w = world((o) => { for (const p of o.pods) p.status.containerStatuses[0].imageID = `docker.io/library/x@${digest}`; });
+    const res = resolver(null);
+    assert.equal(classifyObs(w, collectWith(w, res)).state, 'ready', digest);
+  }
+  const w = world((o) => { for (const p of o.pods) p.status.containerStatuses[0].imageID = `docker.io/library/x@${OTHER}`; });
+  assert.equal(classifyObs(w, collectWith(w, resolver(null))).state, 'stale');
+  // the exact admitted reference is still required even with equivalent evidence
+  const wrongRef = wrapperWorld((o) => { o.pods[0].status.containerStatuses[0].image = 'docker.io/library/other:tag'; });
+  assert.equal(classifyObs(wrongRef, collectWith(wrongRef, resolver())).state, 'stale');
+});
+
+test('native equivalence: the status consumer carries the evidence through the shared observation', () => {
+  const w = wrapperWorld();
+  const manifest = namedManifest();
+  const input = collectAgentWorkerStatusInput({
+    owner: { slotId: SLOT, namespace: NS }, registryRoot: '/r', sessionRoot: '/s', session: null, run: kubeFromObs(w.observation),
+    readRecord: () => w.record, loadManifest: () => manifest, verifyImage: () => goodProof(),
+    collect: (a) => collectAgentWorkerObservation({ ...a, resolveRuntimeConfig: resolver() }),
+  });
+  assert.equal(input.observation.runtimeImageEvidence.length, 2);
+  assert.equal(classifyAgentWorker({ ...input, namespace: NS, session: { generation: 2 } }).state, 'ready');
+});
+
+test('native equivalence: owned exec pre-spawn fence accepts equivalent evidence and refuses without it', async () => {
+  const build = (answer) => {
+    let fx;
+    const f = execFixture({ observe: ({ namespace }) => collectAgentWorkerObservation({ namespace, run: kubeFromObs(fx.obs), resolveRuntimeConfig: resolver(answer) }) });
+    fx = f;
+    f.deps.loadManifest = () => namedManifest();
+    for (const p of f.obs.pods) p.status.containerStatuses[0].imageID = wrapperImageId;
+    return f;
+  };
+  const good = build(CONFIG);
+  try {
+    const p = run(good, { exchange: (c) => c.stdin.end('PAYLOAD') });
+    await tick(20);
+    good.children[0].finish(OK_LINE, 0);
+    const r = await p;
+    assert.equal(r.uncertain, false, 'post-exec fence also accepted the same evidence');
+  } finally { good.cleanup(); }
+  const bad = build(OTHER);
+  try {
+    await assert.rejects(() => run(bad), refusalId('agent-exec-not-ready'));
+    assert.equal(bad.spawns.length, 0);
+  } finally { bad.cleanup(); }
 });
 
 // ---- API-E1-12 T03: exclusive API lane fencing on the owned exec route ---------
