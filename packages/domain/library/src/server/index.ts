@@ -1,5 +1,6 @@
 export { mutationCommitment } from './identity-codec.js';
 export { LibraryError } from './capture.js';
+export { createLibraryService } from './service.js';
 
 export type {
   AttachmentControlBinding,
