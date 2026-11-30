@@ -3,7 +3,8 @@
 # Does not write application routes or delete clusters, volumes, or foreign contexts.
 #
 # Cleanup: `setup.sh --cleanup` is the only documented smoke route cleanup. It holds the shared release
-# edge route lock and deletes only resources this script owns in lab-edge. Do not delete shared Gateway API
+# edge route lock and deletes only the explicitly named, ownership-verified
+# resources this script owns in lab-edge (never via manifest or namespace deletion). Do not delete shared Gateway API
 # CRDs, gateway-system/lab-gateway-traefik, or lab-edge Gateway lab-edge. Raw kubectl/kind is not an admitted
 # route writer during an edge transition.
 
@@ -42,48 +43,110 @@ if ! kubectl config get-contexts -o name 2>/dev/null | grep -qx "$CONTEXT_NAME";
   exit 1
 fi
 
-if [[ "$CLEANUP" -eq 1 ]]; then
-  "${KUBECTL[@]}" -n lab-edge delete httproute lab-edge-routes --ignore-not-found
-  "${KUBECTL[@]}" -n lab-edge delete -f "$GATEWAY_SMOKE_ROOT/backends.yaml" --ignore-not-found
-  "${KUBECTL[@]}" -n lab-edge delete configmap synthetic-backend --ignore-not-found
-  echo "Owned gateway smoke resources removed. Context: ${CONTEXT_NAME}."
-  exit 0
-fi
-
-if ! "${KUBECTL[@]}" -n lab-edge get gateway lab-edge >/dev/null 2>&1; then
+if [[ "$CLEANUP" -eq 0 ]] && ! "${KUBECTL[@]}" -n lab-edge get gateway lab-edge >/dev/null 2>&1; then
   echo "Gateway lab-edge is absent. Run infra/platform/gateway/install.sh first." >&2
   exit 1
 fi
 
-# Explicit absence (successful empty list) differs from an unreadable or malformed observation.
-if ! routes_json="$("${KUBECTL[@]}" get httproute -A --ignore-not-found -o json)"; then
-  echo "Refusing setup: HTTPRoute list is unreadable." >&2
+# Authoritative inventory: a successful, valid list with an items array. Blank, malformed or unreadable
+# output is never an empty inventory. Validation precedes every setup and cleanup effect.
+if ! routes_json="$("${KUBECTL[@]}" get httproute -A -o json)"; then
+  echo "Refusing: HTTPRoute list is unreadable. Nothing was deleted." >&2
   exit 1
 fi
-if [[ -n "${routes_json//[[:space:]]/}" ]]; then
-  if ! printf '%s' "$routes_json" | node -e '
-    let raw = "";
-    process.stdin.on("data", (c) => (raw += c));
-    process.stdin.on("end", () => {
-      let doc;
-      try { doc = JSON.parse(raw); } catch { console.error("HTTPRoute list is malformed."); process.exit(2); }
-      const items = doc && Array.isArray(doc.items) ? doc.items : null;
-      if (!items) { console.error("HTTPRoute list has no items array."); process.exit(2); }
-      const foreign = [];
-      for (const route of items) {
-        const ns = route?.metadata?.namespace, name = route?.metadata?.name;
-        if (typeof ns !== "string" || typeof name !== "string") { console.error("HTTPRoute without identity."); process.exit(2); }
-        const parents = route?.spec?.parentRefs;
-        if (!Array.isArray(parents)) { console.error("HTTPRoute " + ns + "/" + name + " has unreadable parentRefs."); process.exit(2); }
-        const attached = parents.some((p) => (p?.name === "lab-edge") && ((p?.namespace ?? ns) === "lab-edge") && (p?.kind ?? "Gateway") === "Gateway");
-        if (attached && !(ns === "lab-edge" && name === "lab-edge-routes")) foreign.push(ns + "/" + name);
-      }
-      if (foreign.length) { console.error("Overlapping attached HTTPRoute(s): " + foreign.join(", ")); process.exit(1); }
-    });
-  '; then
-    echo "Refusing setup: an HTTPRoute overlaps the synthetic lab-edge-routes or the route list is not trustworthy. Nothing was deleted." >&2
+
+OBS_DIR="$(mktemp -d)"
+trap 'rm -rf "$OBS_DIR"' EXIT
+printf '%s' "$routes_json" > "$OBS_DIR/routes.json"
+
+# Present named objects only (explicit names, namespace lab-edge). A read failure is a refusal.
+OWNED_OBJECTS=(
+  "httproute lab-edge-routes"
+  "deployment synthetic-web"
+  "deployment synthetic-api"
+  "service synthetic-web"
+  "service synthetic-api"
+  "service absent-backend"
+  "configmap synthetic-backend"
+)
+for entry in "${OWNED_OBJECTS[@]}"; do
+  read -r okind oname <<<"$entry"
+  if ! obj_json="$("${KUBECTL[@]}" -n lab-edge get "$okind" "$oname" --ignore-not-found -o json)"; then
+    echo "Refusing: ${okind}/${oname} is unreadable. Nothing was deleted." >&2
     exit 1
   fi
+  printf '%s' "$obj_json" > "$OBS_DIR/${okind}.${oname}.json"
+done
+
+if ! present="$(node -e '
+  const fs = require("fs");
+  const dir = process.argv[1];
+  const fail = (m, code = 1) => { console.error(m); process.exit(code); };
+  let doc;
+  try { doc = JSON.parse(fs.readFileSync(dir + "/routes.json", "utf8")); } catch { fail("HTTPRoute list is malformed.", 2); }
+  const items = doc && Array.isArray(doc.items) ? doc.items : null;
+  if (!items) fail("HTTPRoute list has no items array.", 2);
+  const foreign = [];
+  for (const route of items) {
+    const ns = route?.metadata?.namespace, name = route?.metadata?.name;
+    if (typeof ns !== "string" || typeof name !== "string") fail("HTTPRoute without identity.", 2);
+    const parents = route?.spec?.parentRefs;
+    if (!Array.isArray(parents)) fail("HTTPRoute " + ns + "/" + name + " has unreadable parentRefs.", 2);
+    const attached = parents.some((p) => (p?.name === "lab-edge") && ((p?.namespace ?? ns) === "lab-edge") && (p?.kind ?? "Gateway") === "Gateway");
+    if (attached && !(ns === "lab-edge" && name === "lab-edge-routes")) foreign.push(ns + "/" + name);
+  }
+  if (foreign.length) fail("Overlapping attached HTTPRoute(s): " + foreign.join(", "));
+
+  const DIGEST = "python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89";
+  const BACKENDS = new Set(["absent-backend", "synthetic-api", "synthetic-web"]);
+  const specs = [
+    ["httproute", "lab-edge-routes"], ["deployment", "synthetic-web"], ["deployment", "synthetic-api"],
+    ["service", "synthetic-web"], ["service", "synthetic-api"], ["service", "absent-backend"],
+    ["configmap", "synthetic-backend"],
+  ];
+  const projection = {
+    httproute: (o) => Array.isArray(o.spec?.parentRefs) && o.spec.parentRefs.length > 0
+      && o.spec.parentRefs.every((p) => p?.name === "lab-edge" && (p?.namespace ?? "lab-edge") === "lab-edge")
+      && Array.isArray(o.spec?.rules)
+      && o.spec.rules.every((r) => Array.isArray(r?.backendRefs) && r.backendRefs.every((b) => BACKENDS.has(b?.name))),
+    deployment: (o, name) => {
+      const role = name === "synthetic-web" ? "web" : "api";
+      const cs = o.spec?.template?.spec?.containers;
+      return o.spec?.selector?.matchLabels?.app === name && o.spec?.template?.metadata?.labels?.app === name
+        && Array.isArray(cs) && cs.length === 1 && cs[0]?.name === role && cs[0]?.image === DIGEST
+        && Array.isArray(cs[0]?.env) && cs[0].env.some((e) => e?.name === "ROLE" && e?.value === role);
+    },
+    service: (o, name) => o.spec?.selector?.app === name && Array.isArray(o.spec?.ports)
+      && o.spec.ports.length === 1 && o.spec.ports[0]?.port === 8080,
+    configmap: (o) => !!o.data && typeof o.data === "object" && Object.keys(o.data).length === 1 && "server.py" in o.data,
+  };
+  const present = [], bad = [];
+  for (const [kind, name] of specs) {
+    const raw = fs.readFileSync(dir + "/" + kind + "." + name + ".json", "utf8");
+    if (!raw.trim()) continue;
+    let o;
+    try { o = JSON.parse(raw); } catch { fail("Object " + kind + "/" + name + " is malformed. Nothing was deleted.", 2); }
+    const m = o?.metadata;
+    const owned = m && m.name === name && m.namespace === "lab-edge" && m.labels?.["offscreen.rpg/lab"] === "disposable"
+      && (!Array.isArray(m.ownerReferences) || m.ownerReferences.length === 0) && !m.deletionTimestamp
+      && projection[kind](o, name);
+    if (owned) present.push(kind + " " + name); else bad.push(kind + "/" + name);
+  }
+  if (bad.length) fail("Unverified ownership for: " + bad.join(", "));
+  console.log(present.join("\n"));
+' "$OBS_DIR")"; then
+  echo "Refusing: an HTTPRoute overlaps the synthetic lab-edge-routes, an object has unverified ownership, or an observation is not trustworthy. Nothing was deleted." >&2
+  exit 1
+fi
+
+if [[ "$CLEANUP" -eq 1 ]]; then
+  # Explicit named deletion of verified-present objects only. No manifest, namespace, Gateway or CRD deletion.
+  while read -r okind oname; do
+    [[ -n "${okind:-}" ]] || continue
+    "${KUBECTL[@]}" -n lab-edge delete "$okind" "$oname" --ignore-not-found
+  done <<<"$present"
+  echo "Owned gateway smoke resources removed. Context: ${CONTEXT_NAME}."
+  exit 0
 fi
 
 PYTHON_IMAGE="python:3.12-alpine"
@@ -106,7 +169,9 @@ require_digest "$PYTHON_IMAGE" "$PYTHON_DIGEST"
 
 "${KUBECTL[@]}" -n lab-edge create configmap synthetic-backend \
   --from-file=server.py="$GATEWAY_SMOKE_ROOT/backend.py" \
-  --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
+  --dry-run=client -o yaml \
+  | "${KUBECTL[@]}" label --local -f - offscreen.rpg/lab=disposable -o yaml \
+  | "${KUBECTL[@]}" apply -f -
 "${KUBECTL[@]}" apply -f "$GATEWAY_SMOKE_ROOT/backends.yaml"
 "${KUBECTL[@]}" apply -f "$GATEWAY_SMOKE_ROOT/routes.yaml"
 
