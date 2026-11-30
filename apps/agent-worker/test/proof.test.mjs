@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { defaultPayloadConverter } from '@temporalio/common';
 import { ENV, TASK_QUEUE, TEMPORAL_ADDRESS } from '../dist/config.js';
-import { MALFORMED_CASES, parseStrictJson, runProofSession } from '../dist/client/proof.js';
+import { MALFORMED_CASES, parseProofArgv, parseStrictJson, runProofSession } from '../dist/client/proof.js';
 import { runReplay } from '../dist/client/replay.js';
 
 const RUN_ID = '0f1e2d3c-4b5a-4968-8776-655443322110';
@@ -505,4 +505,47 @@ test('history-begin refuses extra keys, bad ids, an oversized history and an emp
   const empty = await run(undefined, { initial: [historyBegin()], over: { history: () => ({ events: [] }) } });
   assert.equal(empty.code, 1);
   assert.equal(errCode(empty), 'history-malformed');
+});
+
+// ---- historyOnly: child-enforced exact history invocation -------------------
+
+const only = (over = {}) => ({ missionId: UUIDS[0], temporalRunId: TRUNS[0], ...over });
+const runOnly = (initial, identity = only()) =>
+  run(undefined, { initial, over: { history: nativeHistory, deps: { historyOnly: identity, verifyBundle: async () => { throw new Error('verify must not run'); } } } });
+
+test('historyOnly refuses mutation and mismatched first frames with zero config, connect and start', async () => {
+  for (const [name, initial, code] of [
+    ['begin', [begin()], 'history-only-refused'],
+    ['malformed-begin', [line({ kind: 'malformed-begin', caseId: 'max-steps-2', missionId: UUIDS[0] })], 'history-only-refused'],
+    ['other mission', [historyBegin({ missionId: UUIDS[1] })], 'history-only-mismatch'],
+    ['other run', [historyBegin({ temporalRunId: TRUNS[1] })], 'history-only-mismatch'],
+    ['malformed history-begin', [historyBegin({ extra: 1 })], 'begin-invalid'],
+  ]) {
+    const r = await runOnly(initial);
+    assert.equal(r.code, 1, name);
+    assert.equal(errCode(r), code, name);
+    assert.equal(r.f.state.connects, 0, `${name}: no connect`);
+    assert.equal(r.f.state.starts.length, 0, `${name}: no start`);
+    assert.equal(r.h.frames.length, 0, name);
+    assert.deepEqual(r.h.log, [], name);
+  }
+});
+
+test('historyOnly with the exact matching history-begin returns the exact history and never starts', async () => {
+  const r = await run(undefined, { initial: [historyBegin()], over: { history: nativeHistory, deps: { historyOnly: only() } } });
+  assert.equal(r.code, 0, JSON.stringify(r.err));
+  assert.equal(r.f.state.connects, 1);
+  assert.equal(r.f.state.starts.length, 0);
+  assert.deepEqual(r.h.frames.map((f) => f.kind), ['history-result', 'end']);
+  assert.equal(r.h.frames[0].temporalRunId, TRUNS[0]);
+});
+
+test('parseProofArgv accepts only the fixed history-only grammar', () => {
+  assert.equal(parseProofArgv([]), undefined);
+  assert.deepEqual(parseProofArgv(['--history-only', UUIDS[0], TRUNS[0]]), only());
+  for (const args of [
+    ['--history-only'], ['--history-only', UUIDS[0]], ['--history-only', UUIDS[0], TRUNS[0], 'x'],
+    ['--other', UUIDS[0], TRUNS[0]], ['--history-only', 'nope', TRUNS[0]], ['--history-only', UUIDS[0], 'nope'],
+    ['--history-only', UUIDS[0].toUpperCase(), TRUNS[0]], ['--history-only', UUIDS[0].replace('-4e6f-', '-1e6f-'), TRUNS[0]], ['x'],
+  ]) assert.throws(() => parseProofArgv(args), { code: 'usage' }, args.join(' '));
 });

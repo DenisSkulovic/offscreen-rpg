@@ -273,6 +273,37 @@ export interface ProofDeps {
   readonly totalMs?: number;
   readonly firstFrameMs?: number;
   readonly closeMs?: number;
+  /**
+   * Child-enforced history-only identity (argv `--history-only <missionId> <temporalRunId>`).
+   * When set, the first frame must be the exact matching `history-begin`; anything else
+   * refuses before config, bundle verification, connection or any start.
+   */
+  readonly historyOnly?: HistoryOnlyIdentity;
+}
+
+export interface HistoryOnlyIdentity {
+  readonly missionId: string;
+  readonly temporalRunId: string;
+}
+
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+/** Fixed argv grammar: exactly `--history-only <missionId> <temporalRunId>` or no arguments. */
+export function parseProofArgv(args: readonly string[]): HistoryOnlyIdentity | undefined {
+  if (args.length === 0) return undefined;
+  const [flag, missionId, temporalRunId] = args;
+  if (
+    args.length !== 3 ||
+    flag !== '--history-only' ||
+    typeof missionId !== 'string' ||
+    !UUID_V4.test(missionId) ||
+    typeof temporalRunId !== 'string' ||
+    !UUID_V4.test(temporalRunId) ||
+    !isRunId(temporalRunId)
+  ) {
+    throw new Refusal('usage');
+  }
+  return { missionId, temporalRunId };
 }
 
 function defaultDistDir(): string {
@@ -484,6 +515,12 @@ export async function runProofSession(io: ProofIo, deps: ProofDeps): Promise<num
     else if (first.kind === 'malformed-begin') malformed = validateMalformedBegin(first);
     else if (first.kind === 'history-begin') history = validateHistoryBegin(first);
     else throw new Refusal('frame-unexpected');
+    if (deps.historyOnly !== undefined) {
+      if (history === undefined) throw new Refusal('history-only-refused');
+      if (history.missionId !== deps.historyOnly.missionId || history.temporalRunId !== deps.historyOnly.temporalRunId) {
+        throw new Refusal('history-only-mismatch');
+      }
+    }
 
     const config = parseConfig(deps.env);
     await guard(deps.verifyBundle === undefined ? verifyBundle(config, defaultDistDir()) : deps.verifyBundle(config));
@@ -631,7 +668,10 @@ export async function runProofSession(io: ProofIo, deps: ProofDeps): Promise<num
 
 const entry = process.argv[1];
 if (entry !== undefined && realpathSync(entry) === fileURLToPath(import.meta.url)) {
-  if (process.argv.length > 2) {
+  let historyOnly: HistoryOnlyIdentity | undefined;
+  try {
+    historyOnly = parseProofArgv(process.argv.slice(2));
+  } catch {
     process.stderr.write(`${JSON.stringify({ proof: 'failed', code: 'usage' })}\n`);
     process.exit(2);
   }
@@ -641,7 +681,7 @@ if (entry !== undefined && realpathSync(entry) === fileURLToPath(import.meta.url
       stdout: (text) => void process.stdout.write(text),
       stderr: (text) => void process.stderr.write(text),
     },
-    { env: process.env, connect: connectNative },
+    { env: process.env, connect: connectNative, ...(historyOnly === undefined ? {} : { historyOnly }) },
   ).then(
     (code) => {
       // Flush stdout before exiting.
