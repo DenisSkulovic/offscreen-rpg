@@ -10,7 +10,7 @@
 | [IF-E1-02](../../archive/2026-11/other/2026-11-30--if-e1-02-composite-policy/CHANGE.md) (3 cards, source Done) | Typed metric/selector/scope-snapshot and allocation-plan contract | source `768c2bd13`; SQL proof NOT RUN |
 | [IF-E1-03](../../archive/2026-11/other/2026-11-30--if-e1-03-route-envelope/CHANGE.md) (3 cards, source Done) | Node inference package, route/revision and reservation bounds | source `5e0390c5396cfbd78f1eeffb3556959c4170a938`; joint proof NOT RUN |
 | [IF-E1-04](../../archive/2026-11/other/2026-11-30--if-e1-04-wire-projection/CHANGE.md) (3 cards, source Done) | Exact SDK-call → frozen provider wire projection | source `0499e12bb`; real HTTP NOT RUN |
-| [IF-E1-05](2026-11-30--if-e1-05-provider-receipt/CHANGE.md) (4 cards, READY (dependency-gated)) | Bounded transport, exact-decimal usage and content normalization | 03/04; no real HTTP |
+| [IF-E1-05](../../archive/2026-11/other/2026-11-30--if-e1-05-provider-receipt/CHANGE.md) (4 cards, source Done) | Bounded transport, exact-decimal usage and content normalization | source `98819df80`; real HTTP NOT RUN |
 | [IF-E1-06](2026-11-30--if-e1-06-custody-schema/CHANGE.md) (4 cards, READY (dependency-gated)) | Usage-custody physical schema, registry and additive migration | 02; one migration/lockfile writer |
 | [IF-E1-07](2026-11-30--if-e1-07-scope-authority/CHANGE.md) (5 cards, READY (dependency-gated)) | Scope configuration, current authority and historical window projection | 02/06 |
 | [IF-E1-08](2026-11-30--if-e1-08-operation-envelope/CHANGE.md) (4 cards, READY (dependency-gated)) | Atomic envelope open and child reservation | 06/07 |
