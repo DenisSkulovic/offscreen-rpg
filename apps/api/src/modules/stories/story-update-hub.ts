@@ -421,7 +421,10 @@ export function createStoryUpdateHub(
                 return null;
               }
               if (!authorized) {
+                // Denial ends the whole merged observable, not only the
+                // subject: the heartbeat interval would otherwise keep it open.
                 subject.complete();
+                stop.next();
                 return null;
               }
             }
@@ -440,7 +443,7 @@ export function createStoryUpdateHub(
         subscriber.complete();
       }
       const subscription = merge(subject.asObservable(), heartbeats)
-        .pipe(takeUntil(hubShutdown))
+        .pipe(takeUntil(stop), takeUntil(hubShutdown))
         .subscribe(subscriber);
       return () => {
         stop.next();
