@@ -396,17 +396,42 @@ test(
             cookie,
           });
           assert.equal(bearer.status, 200);
-          const bearerRefused = await fetch(`${apiOrigin}/api/web/v1/me`, {
-            headers: {
-              'x-offscreen-web-protocol': '1',
-              authorization: 'Bearer web-e1-fixture-not-a-token',
-            },
-            signal: AbortSignal.timeout(FETCH_TIMEOUT),
-          });
-          assert.ok(
-            bearerRefused.status === 401,
-            'bearer without cookie is not an identity source',
-          );
+          // Authorization is rejected before identity resolution on v1
+          // (INTERFACES §A; matchWebV1): bearer-only and bearer-plus-valid-
+          // cookie refuse identically; neither is an identity source.
+          const bearerHeaders = {
+            'x-offscreen-web-protocol': '1',
+            authorization: 'Bearer web-e1-fixture-not-a-token',
+          };
+          for (const [label, headers] of [
+            ['bearer only', bearerHeaders],
+            ['bearer plus valid cookie', { ...bearerHeaders, cookie }],
+          ] as const) {
+            const refused = await fetch(`${apiOrigin}/api/web/v1/me`, {
+              headers,
+              signal: AbortSignal.timeout(FETCH_TIMEOUT),
+            });
+            const refusedText = await refused.text();
+            let refusedCode: unknown = null;
+            try {
+              const parsed = JSON.parse(refusedText) as { code?: unknown };
+              refusedCode = parsed.code;
+            } catch {
+              refusedCode = null;
+            }
+            assert.equal(refused.status, 400, label);
+            assert.equal(refusedCode, 'web_malformed', label);
+            assert.equal(
+              refused.headers.get('x-offscreen-web-protocol'),
+              '1',
+              label,
+            );
+            assert.equal(refused.headers.get('x-offscreen-owner'), null, label);
+            assert.deepEqual(refused.headers.getSetCookie(), [], label);
+          }
+          // Distinct case: no bearer and no cookie is an unauthenticated 401.
+          const unauthenticated = await v1(apiOrigin, 'GET', '/api/web/v1/me');
+          assert.equal(unauthenticated.status, 401);
 
           // Terminal pairing: create legacy; guarded approve only.
           const createPairing = await fetch(
