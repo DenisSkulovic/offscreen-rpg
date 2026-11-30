@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import {
   buildTestlabSuiteApprovalIdentity,
   ensureTestlabGrant,
+  LEGACY_FINANCIAL_ADVISORY_LOCK_KEY,
 } from './testlab-grant-store.mjs';
 import {
   LAUNCH_MIN_MICROUSD_SQL,
@@ -48,14 +49,31 @@ function disposableObservation(overrides = {}) {
 /**
  * @param {object} [options]
  */
+/**
+ * @param {Record<string, unknown> | 'missing'} laneFixture
+ */
+function defaultPristineLane(laneFixture) {
+  if (laneFixture === 'missing') {
+    return 'missing';
+  }
+  if (laneFixture && typeof laneFixture === 'object') {
+    return laneFixture;
+  }
+  return { mode: 'disabled', activation_receipt: null };
+}
+
 function createFakeStore(options = {}) {
-  /** @type {{ users: Set<string>, funding: Map<string, Record<string, unknown>>, runs: Map<string, Record<string, unknown>>, grants: Map<string, Record<string, unknown>> }} */
+  /** @type {{ users: Set<string>, funding: Map<string, Record<string, unknown>>, runs: Map<string, Record<string, unknown>>, grants: Map<string, Record<string, unknown>>, lane: Record<string, unknown> | 'missing' }} */
   const state = {
     users: new Set(options.users ?? [OWNER, OWNER_TWO]),
     funding: new Map(),
     runs: new Map(),
     grants: new Map(),
+    lane: defaultPristineLane(options.lane),
   };
+
+  /** @type {{ kind: 'bigint' | 'suite', params: unknown[] }[]} */
+  const advisoryLockCalls = [];
 
   /**
    * @param {string} sql
@@ -63,7 +81,18 @@ function createFakeStore(options = {}) {
    */
   function query(sql, params = []) {
     if (sql.includes('pg_advisory_xact_lock')) {
+      if (sql.includes('::bigint')) {
+        advisoryLockCalls.push({ kind: 'bigint', params: [...params] });
+        return Promise.resolve({ rows: [] });
+      }
+      advisoryLockCalls.push({ kind: 'suite', params: [...params] });
       return Promise.resolve({ rows: [] });
+    }
+    if (sql.includes('inference_paid_lane')) {
+      if (state.lane === 'missing') {
+        return Promise.resolve({ rows: [] });
+      }
+      return Promise.resolve({ rows: [state.lane] });
     }
     if (sql.includes('FROM "user"')) {
       const userId = String(params[0]);
@@ -160,7 +189,7 @@ function createFakeStore(options = {}) {
 
   const queryReadOnly = query;
 
-  return { state, grantStore, queryReadOnly };
+  return { state, grantStore, queryReadOnly, advisoryLockCalls };
 }
 
 function defaultEnsureFlags(overrides = {}) {
@@ -196,11 +225,35 @@ test('plan: prints contract plan JSON when inputs are valid', () => {
   assert.equal(receipt.plan.grant.requestedRoute, TESTLAB_LAUNCH_ROUTE);
 });
 
+test('negative: ensure refuses on exclusive lane without grant writes', async () => {
+  const store = createFakeStore({
+    lane: { mode: 'new-exclusive', activation_receipt: null },
+  });
+  const deps = fundingDeps(store);
+  const receipt = await runTestlabFundingEnsure(defaultEnsureFlags(), deps);
+  assert.equal(receipt.outcome, 'blocked');
+  assert.ok(receipt.refusals.some((r) => r.id === 'legacy-financial-fence'));
+  assert.equal(store.state.grants.size, 0);
+  assert.equal(store.advisoryLockCalls.length, 1);
+  assert.equal(store.advisoryLockCalls[0].kind, 'bigint');
+  assert.equal(
+    Number(store.advisoryLockCalls[0].params[0]),
+    LEGACY_FINANCIAL_ADVISORY_LOCK_KEY,
+  );
+});
+
 test('positive: ensure disposable creates then reuses with receipt', async () => {
   const store = createFakeStore();
   const deps = fundingDeps(store);
   const first = await runTestlabFundingEnsure(defaultEnsureFlags(), deps);
   const second = await runTestlabFundingEnsure(defaultEnsureFlags(), deps);
+
+  assert.ok(
+    store.advisoryLockCalls.filter((call) => call.kind === 'bigint').length >= 2,
+  );
+  const firstGrantLocks = store.advisoryLockCalls.slice(0, 2);
+  assert.equal(firstGrantLocks[0].kind, 'bigint');
+  assert.equal(firstGrantLocks[1].kind, 'suite');
 
   assert.equal(first.outcome, 'created');
   assert.equal(second.outcome, 'reused');

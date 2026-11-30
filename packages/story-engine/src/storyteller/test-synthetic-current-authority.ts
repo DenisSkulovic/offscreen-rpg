@@ -9,6 +9,7 @@ import {
 import type { ExecutionPolicy } from '@offscreen/storyteller/tasks';
 import { retainsIndependentCurrentAuthority } from './dispatch-authority';
 import { resolveIndependentAuthorityFromStore } from './current-authority';
+import { withLegacyFinancialFence } from './legacy-financial-fence';
 
 const ROUTE_DIGEST = 'ef'.repeat(32);
 
@@ -135,35 +136,50 @@ export async function insertSyntheticCurrentAuthorityForTest(
   }
 
   const platformId = randomUUID();
-  await database.db
-    .update(storytellerCurrentPlatformPolicy)
-    .set({ enabled: false })
-    .where(eq(storytellerCurrentPlatformPolicy.enabled, true));
-  await database.db.insert(storytellerCurrentPlatformPolicy).values({
-    id: platformId,
-    revision,
-    profile: platformProfile,
-    routeMap: platform.routeMap,
-    enabled: true,
-    updatedAt: sql`clock_timestamp()`,
-  });
-  await database.db.insert(storytellerCurrentOwnerGrant).values({
-    id: grantId,
-    revision: grant.revision,
-    userId: grant.userId,
-    accountId: grant.accountId,
-    runId: grant.runId,
-    entitlementProfile: grant.entitlementProfile,
-    restrictions: grant.restrictions,
-    enabled: true,
-    revokedAt: null,
-    noExpiry: true,
-    expiresAt: null,
-    requestedRoute: grant.requestedRoute,
-    requestedFundingMode: grant.requestedFundingMode,
-    operatorId: grant.operatorId,
-    approvalIdentity: grant.approvalIdentity,
-    updatedAt: sql`clock_timestamp()`,
-  });
+  await database.transaction(
+    {
+      name: 'database.transaction',
+      workload: 'admin',
+      isolation: 'read committed',
+      readOnly: false,
+      retry: 'none',
+      timeoutMs: 3_000,
+      statementTimeoutMs: 2_000,
+      lockTimeoutMs: 1_000,
+    },
+    async (tx) =>
+      withLegacyFinancialFence(tx, async () => {
+        await tx
+          .update(storytellerCurrentPlatformPolicy)
+          .set({ enabled: false })
+          .where(eq(storytellerCurrentPlatformPolicy.enabled, true));
+        await tx.insert(storytellerCurrentPlatformPolicy).values({
+          id: platformId,
+          revision,
+          profile: platformProfile,
+          routeMap: platform.routeMap,
+          enabled: true,
+          updatedAt: sql`clock_timestamp()`,
+        });
+        await tx.insert(storytellerCurrentOwnerGrant).values({
+          id: grantId,
+          revision: grant.revision,
+          userId: grant.userId,
+          accountId: grant.accountId,
+          runId: grant.runId,
+          entitlementProfile: grant.entitlementProfile,
+          restrictions: grant.restrictions,
+          enabled: true,
+          revokedAt: null,
+          noExpiry: true,
+          expiresAt: null,
+          requestedRoute: grant.requestedRoute,
+          requestedFundingMode: grant.requestedFundingMode,
+          operatorId: grant.operatorId,
+          approvalIdentity: grant.approvalIdentity,
+          updatedAt: sql`clock_timestamp()`,
+        });
+      }),
+  );
   return { grantId, platformId };
 }

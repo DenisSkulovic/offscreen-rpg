@@ -6,6 +6,7 @@ import {
 } from '@offscreen/story-persistence/storyteller';
 import { executionPolicySchema, type ExecutionPolicy } from '@offscreen/storyteller/tasks';
 import type { Transaction } from '@offscreen/db';
+import { assertLegacyFinancialWrite } from './legacy-financial-fence';
 
 type ProviderExecution = Extract<ExecutionPolicy, { mode: 'provider' }>;
 
@@ -27,7 +28,7 @@ export async function revokeCurrentOwnerGrantUnderFundingLock(
   execution: ProviderExecution,
   grantId: string,
 ): Promise<boolean> {
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(714092631)`);
+  await assertLegacyFinancialWrite(tx);
   const [account] = await tx
     .select({ id: funding.id })
     .from(funding)
@@ -50,7 +51,13 @@ export async function revokeCurrentOwnerGrantUnderFundingLock(
       revokedAt: sql`clock_timestamp()`,
       updatedAt: sql`clock_timestamp()`,
     })
-    .where(eq(storytellerCurrentOwnerGrant.id, grantId))
+    .where(
+      and(
+        eq(storytellerCurrentOwnerGrant.id, grantId),
+        eq(storytellerCurrentOwnerGrant.accountId, execution.accountId),
+        eq(storytellerCurrentOwnerGrant.runId, execution.runId),
+      ),
+    )
     .returning({ id: storytellerCurrentOwnerGrant.id });
   return Boolean(revoked);
 }

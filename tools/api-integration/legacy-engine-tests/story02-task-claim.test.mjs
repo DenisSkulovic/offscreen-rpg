@@ -12,6 +12,7 @@ import {
   insertScriptedCustodyAttempt,
   saveCustodyResultOnAttempt,
 } from '../../../packages/story-engine/dist/storyteller/execution.js';
+import { withLegacyFinancialFence } from '../../../packages/story-engine/dist/storyteller/legacy-financial-fence.js';
 
 const root = 'ab'.repeat(32);
 const otherRoot = 'cd'.repeat(32);
@@ -376,9 +377,19 @@ test('a different result hash conflicts and keeps the saved result', async () =>
   assert.equal(store.attempts.length, 1);
 });
 
-test('the claim write touches the attempt ledger and not story tables', async () => {
-  const writes = [];
-  const tx = {
+const FENCE_REFUSAL =
+  'Legacy financial mutation is not permitted under the current inference paid lane.';
+
+function mockLedgerTx(writes, laneRow) {
+  let executeCalls = 0;
+  return {
+    async execute() {
+      executeCalls += 1;
+      if (executeCalls === 1) {
+        return { rows: [] };
+      }
+      return { rows: [laneRow] };
+    },
     insert(table) {
       return {
         values() {
@@ -400,7 +411,10 @@ test('the claim write touches the attempt ledger and not story tables', async ()
       };
     },
   };
-  await insertScriptedCustodyAttempt(tx, {
+}
+
+function sampleScriptedClaimInsert() {
+  return {
     createStoppedFunding: true,
     fundingId: randomUUID(),
     runId: randomUUID(),
@@ -425,11 +439,26 @@ test('the claim write touches the attempt ledger and not story tables', async ()
       priceVersion: 'offline-rehearsal.v1',
       policy: { mode: 'scripted', version: 'offline-rehearsal.v1' },
     },
-  });
-  await saveCustodyResultOnAttempt(tx, {
+  };
+}
+
+function sampleCustodyResultUpdate() {
+  return {
     attemptId: randomUUID(),
     attribution: { custody: { version: 'storyteller.task-claim.v1' } },
     settlement: { dispatchedAt: new Date(), settledAt: new Date() },
+  };
+}
+
+test('the claim write touches the attempt ledger and not story tables', async () => {
+  const writes = [];
+  const tx = mockLedgerTx(writes, {
+    mode: 'disabled',
+    activation_receipt: null,
+  });
+  await withLegacyFinancialFence(tx, async () => {
+    await insertScriptedCustodyAttempt(tx, sampleScriptedClaimInsert());
+    await saveCustodyResultOnAttempt(tx, sampleCustodyResultUpdate());
   });
   assert.deepEqual(
     writes.map((write) => write.table),
@@ -450,5 +479,106 @@ test('the claim write touches the attempt ledger and not story tables', async ()
       writes.some((write) => write.table === forbidden),
       false,
     );
+  }
+});
+
+test('scripted custody helpers refuse without a legacy financial fence', async () => {
+  for (const helper of [
+    (tx) => insertScriptedCustodyAttempt(tx, sampleScriptedClaimInsert()),
+    (tx) => saveCustodyResultOnAttempt(tx, sampleCustodyResultUpdate()),
+  ]) {
+    const writes = [];
+    const tx = mockLedgerTx(writes, {
+      mode: 'disabled',
+      activation_receipt: null,
+    });
+    await assert.rejects(helper(tx), (error) => {
+      assert.equal(error.message, FENCE_REFUSAL);
+      return true;
+    });
+    assert.equal(writes.length, 0);
+  }
+});
+
+test('scripted custody helpers refuse on an exclusive or past-receipt lane', async () => {
+  for (const laneRow of [
+    { mode: 'new-exclusive', activation_receipt: null },
+    { mode: 'disabled', activation_receipt: 'prior-activation' },
+  ]) {
+    for (const helper of [
+      (tx) => insertScriptedCustodyAttempt(tx, sampleScriptedClaimInsert()),
+      (tx) => saveCustodyResultOnAttempt(tx, sampleCustodyResultUpdate()),
+    ]) {
+      const writes = [];
+      const tx = mockLedgerTx(writes, laneRow);
+      await assert.rejects(
+        withLegacyFinancialFence(tx, () => helper(tx)),
+        (error) => {
+          assert.equal(error.message, FENCE_REFUSAL);
+          return true;
+        },
+      );
+      assert.equal(writes.length, 0);
+    }
+  }
+});
+
+test('scripted custody helpers refuse on the wrong transaction inside a valid fence', async () => {
+  for (const helper of [
+    (tx) => insertScriptedCustodyAttempt(tx, sampleScriptedClaimInsert()),
+    (tx) => saveCustodyResultOnAttempt(tx, sampleCustodyResultUpdate()),
+  ]) {
+    const writes = [];
+    const fencedTx = mockLedgerTx(writes, {
+      mode: 'disabled',
+      activation_receipt: null,
+    });
+    const otherTx = mockLedgerTx([], {
+      mode: 'disabled',
+      activation_receipt: null,
+    });
+    await withLegacyFinancialFence(fencedTx, async () => {
+      await assert.rejects(helper(otherTx), (error) => {
+        assert.equal(error.message, FENCE_REFUSAL);
+        return true;
+      });
+    });
+    assert.equal(writes.length, 0);
+  }
+});
+
+test('scripted custody helpers refuse after the fence scope exits or throws', async () => {
+  for (const helper of [
+    (tx) => insertScriptedCustodyAttempt(tx, sampleScriptedClaimInsert()),
+    (tx) => saveCustodyResultOnAttempt(tx, sampleCustodyResultUpdate()),
+  ]) {
+    const writes = [];
+    const tx = mockLedgerTx(writes, {
+      mode: 'disabled',
+      activation_receipt: null,
+    });
+    await withLegacyFinancialFence(tx, async () => undefined);
+    await assert.rejects(helper(tx), (error) => {
+      assert.equal(error.message, FENCE_REFUSAL);
+      return true;
+    });
+    assert.equal(writes.length, 0);
+
+    const throwWrites = [];
+    const throwTx = mockLedgerTx(throwWrites, {
+      mode: 'disabled',
+      activation_receipt: null,
+    });
+    await assert.rejects(
+      withLegacyFinancialFence(throwTx, async () => {
+        throw new Error('fence body failed');
+      }),
+      /fence body failed/,
+    );
+    await assert.rejects(helper(throwTx), (error) => {
+      assert.equal(error.message, FENCE_REFUSAL);
+      return true;
+    });
+    assert.equal(throwWrites.length, 0);
   }
 });

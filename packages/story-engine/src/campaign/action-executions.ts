@@ -34,6 +34,10 @@ import { applyCampaignFollowUpIntents } from './follow-up-intents';
 import { campaignClockHeld, holdCampaignForStorytellerIntent } from './holds';
 import { requestConsequenceNarration } from './narration';
 import {
+  requireLegacyFinancialFence,
+  withLegacyFinancialFence,
+} from '../storyteller/legacy-financial-fence';
+import {
   fireWorldObligations,
   readNearestPendingWorldObligations,
   readPendingWorldObligations,
@@ -106,6 +110,7 @@ export async function settleActionExecution(
   documentStore?: DocumentStore,
   writerContinuationAdmission: WriterContinuationAdmission = WRITER_CONTINUATION_ADMISSION_SCRIPTED,
 ) {
+  requireLegacyFinancialFence(tx);
   if (isNarrativeIntentPlanValue(execution.plan)) {
     const narrative = await settleNarrativeIntentExecution(
       tx,
@@ -355,41 +360,43 @@ export function createCampaignActionExecutions(
     WRITER_CONTINUATION_ADMISSION_SCRIPTED;
   return {
     async advance(operationId: string): Promise<number | null> {
-      return database.db.transaction(async (tx) => {
-        const [reference] = await tx
-          .select()
-          .from(gameActionExecution)
-          .where(eq(gameActionExecution.operationId, operationId));
-        if (!reference || reference.state !== 'running') return null;
+      return database.db.transaction(async (tx) =>
+        withLegacyFinancialFence(tx, async () => {
+          const [reference] = await tx
+            .select()
+            .from(gameActionExecution)
+            .where(eq(gameActionExecution.operationId, operationId));
+          if (!reference || reference.state !== 'running') return null;
 
-        const current = await lockStoryById(tx, reference.storyId);
-        const [execution] = await tx
-          .select()
-          .from(gameActionExecution)
-          .where(eq(gameActionExecution.operationId, operationId));
-        if (!execution || execution.state !== 'running') return null;
-        const [stateRow] = await tx
-          .select()
-          .from(campaign)
-          .where(eq(campaign.storyId, current.id));
-        if (!stateRow) return null;
-        if (stateRow.activeActionOperationId !== operationId) return null;
-        const state = isNarrativeIntentPlanValue(execution.plan)
-          ? stateRow
-          : await requireCampaign(tx, current.id);
+          const current = await lockStoryById(tx, reference.storyId);
+          const [execution] = await tx
+            .select()
+            .from(gameActionExecution)
+            .where(eq(gameActionExecution.operationId, operationId));
+          if (!execution || execution.state !== 'running') return null;
+          const [stateRow] = await tx
+            .select()
+            .from(campaign)
+            .where(eq(campaign.storyId, current.id));
+          if (!stateRow) return null;
+          if (stateRow.activeActionOperationId !== operationId) return null;
+          const state = isNarrativeIntentPlanValue(execution.plan)
+            ? stateRow
+            : await requireCampaign(tx, current.id);
 
-        const now = await readDatabaseClockMs(tx, current.id);
-        const result = await settleActionExecution(
-          tx,
-          current,
-          state,
-          execution,
-          now,
-          documentStore,
-          writerContinuationAdmission,
-        );
-        return result.state === 'waiting' ? result.remainingRealMs : null;
-      });
+          const now = await readDatabaseClockMs(tx, current.id);
+          const result = await settleActionExecution(
+            tx,
+            current,
+            state,
+            execution,
+            now,
+            documentStore,
+            writerContinuationAdmission,
+          );
+          return result.state === 'waiting' ? result.remainingRealMs : null;
+        }),
+      );
     },
   };
 }

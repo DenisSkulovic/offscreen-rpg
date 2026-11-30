@@ -100,7 +100,7 @@ async function withDisposable(run: (database: Database) => Promise<void>) {
     () => {},
   );
   try {
-    await bootstrapLocalStoryFunding(database.db.$client, {
+    await bootstrapLocalStoryFunding(database, {
       accountId,
       defaultRunId,
       accountLimitMicrousd: 1_000_000n,

@@ -1,6 +1,12 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { sql } from 'drizzle-orm';
 import type { Database } from '@offscreen/db';
+import {
+  assertLegacyFinancialWrite,
+  chamberLegacyFinancialTransactionPolicy,
+  executeChamberSql,
+} from './legacy-financial-fence.js';
 import {
   createMemoryEvaluationManifest,
   preflightMemoryEvaluation,
@@ -30,30 +36,31 @@ export async function provisionMemoryEvaluation(input: {
   review: DispatchReviewView;
   credits: CreditSnapshot;
 }) {
-  await input.database.db.$client.query('BEGIN');
-  try {
-    await input.database.db.$client.query(
-      'INSERT INTO storyteller_funding (id, limit_microusd, stopped, verified_at) VALUES ($1, $2, true, $3)',
-      [
-        input.config.accountId,
-        input.config.recipe.maxMicrousd,
-        input.credits.verifiedAt,
-      ],
-    );
-    await input.database.db.$client.query(
-      'INSERT INTO storyteller_run (id, account_id, limit_microusd, max_attempts, enabled) VALUES ($1, $2, $3, $4, false)',
-      [
-        input.config.runId,
-        input.config.accountId,
-        input.config.recipe.maxMicrousd,
-        input.config.recipe.modelRounds,
-      ],
-    );
-    await input.database.db.$client.query('COMMIT');
-  } catch (error) {
-    await input.database.db.$client.query('ROLLBACK');
-    throw error;
-  }
+  await input.database.transaction(
+    chamberLegacyFinancialTransactionPolicy,
+    async (tx) => {
+      await assertLegacyFinancialWrite(tx);
+      await executeChamberSql(tx, sql`
+        INSERT INTO storyteller_funding (id, limit_microusd, stopped, verified_at)
+        VALUES (
+          ${input.config.accountId},
+          ${input.config.recipe.maxMicrousd},
+          true,
+          ${input.credits.verifiedAt}
+        )
+      `);
+      await executeChamberSql(tx, sql`
+        INSERT INTO storyteller_run (id, account_id, limit_microusd, max_attempts, enabled)
+        VALUES (
+          ${input.config.runId},
+          ${input.config.accountId},
+          ${input.config.recipe.maxMicrousd},
+          ${input.config.recipe.modelRounds},
+          false
+        )
+      `);
+    },
+  );
   const preflight = preflightMemoryEvaluation({
     manifest: input.manifest,
     now: new Date().toISOString(),

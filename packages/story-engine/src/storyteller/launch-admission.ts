@@ -22,6 +22,7 @@ import {
   type WriterMissionParentStepInsert,
   type WriterMissionRowInsert,
 } from './writer-mission-store';
+import { assertLegacyFinancialWrite } from './legacy-financial-fence';
 
 export const LAUNCH_WAKE_TOPIC = 'story.launch.v1';
 
@@ -186,6 +187,7 @@ export async function admitLaunchWriterMission(
   const now = new Date();
 
   return database.db.transaction(async (tx) => {
+    await assertLegacyFinancialWrite(tx);
     const launch = await selectLaunchForUpdate(
       tx,
       input.ownerId,
