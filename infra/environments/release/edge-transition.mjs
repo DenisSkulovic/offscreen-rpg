@@ -815,6 +815,13 @@ function readyWebEndpoints(obs, mainName = null) {
   return out;
 }
 
+/** Serving web generation kind from the main container's runtime profile (never from an annotation). */
+export function webServingProfile(template) {
+  const env = template?.spec?.containers?.[0]?.env;
+  const entry = Array.isArray(env) ? env.find((e) => e?.name === 'OFFSCREEN_WEB_PROFILE') : null;
+  return entry?.value === 'release-edge' ? 'release-edge' : 'legacy';
+}
+
 const mainAnnotationDigest = (template) => template?.metadata?.annotations?.[DEPLOYMENT_IMAGE_ID_ANNOTATION] ?? null;
 const mainContainerNameOf = (template) => template?.spec?.containers?.[0]?.name ?? null;
 
@@ -902,6 +909,7 @@ export function captureWebGeneration({ run, partition, inspectArtifact }) {
     capture: {
       schema: CAPTURE_SCHEMA,
       mode: 'warm',
+      profile: webServingProfile(depProj.template),
       webSelected: partition?.web != null,
       deployment: {
         uid: dep.metadata.uid,
@@ -1014,23 +1022,47 @@ export function compareWebGeneration(capture, webPartition) {
  *   compatibility?: { candidateApiCertified?: boolean, existingApiCompatible?: boolean },
  * }} input
  */
+/**
+ * The single shared API compatibility fence (engine, install preflight and qualification).
+ * A changed API replacement beneath a serving release-edge web needs a validated owner-private receipt, for API-only
+ * and joint selections alike. Unchanged generation is proved by rollout evidence, never by an annotation alone;
+ * verified cold absence and the legacy warm transition keep their own paths; an unverifiable generation refuses.
+ * @param {{apiSelected: boolean, webSelected?: boolean, webMode: string|undefined, webProfile?: string, apiGeneration?: string}} input
+ * @returns {{required: boolean, refusals: string[]}}
+ */
+export function apiCompatibilityRequirement({ apiSelected, webSelected = false, webMode, webProfile, apiGeneration }) {
+  if (!apiSelected) return { required: false, refusals: [] };
+  if (webMode === 'cold') return { required: false, refusals: [] };
+  if (webMode !== 'warm') return { required: false, refusals: ['web generation state is not verified (neither warm nor verified cold absence)'] };
+  if (webProfile === 'legacy') {
+    // Legacy warm transition: unchanged behavior. A joint selection replaces the legacy web; API-only stays gated.
+    return { required: !webSelected, refusals: [] };
+  }
+  if (apiGeneration === 'unchanged') return { required: false, refusals: [] };
+  if (apiGeneration === 'changed' || apiGeneration === 'absent') return { required: true, refusals: [] };
+  return { required: false, refusals: ['API generation under the serving release-edge web could not be verified'] };
+}
+
 export function planEdgeGeneration({ partition, capture, compatibility = {} }) {
   const refusals = [];
   if (!partition?.api && !partition?.web) return { ok: false, refusals: ['no edge family selected'] };
   if (partition.web && !capture) refusals.push('web capture missing');
   const webWarm = capture?.mode === 'warm';
   const webCold = capture?.mode === 'cold';
-  if (partition.api && !partition.web) {
-    if (webWarm && compatibility.candidateApiCertified !== true) {
-      refusals.push('API-only replacement requires a certified compatible candidate while release-edge web serves');
-    }
+  if (partition.api) {
     if (!capture) refusals.push('web capture missing');
+    else {
+      const need = apiCompatibilityRequirement({
+        apiSelected: true, webSelected: partition.web != null, webMode: capture.mode, webProfile: capture.profile, apiGeneration: compatibility.apiGeneration,
+      });
+      refusals.push(...need.refusals);
+      if (need.required && compatibility.candidateApiCertified !== true) {
+        refusals.push('API replacement requires a validated owner-private compatibility receipt while a release-edge web serves');
+      }
+    }
   }
   if (partition.web && !partition.api && compatibility.existingApiCompatible !== true) {
     refusals.push('web-only selection requires an actual compatible existing API');
-  }
-  if (partition.web && partition.api && compatibility.candidateApiCertified !== true && webWarm) {
-    // Joint selection: candidate API is verified by the native pre-barrier proof, not assumed here.
   }
   let comparison = null;
   if (partition.web && capture) {
@@ -1714,6 +1746,77 @@ export function validateApiCompatibilityReceipt(receipt, selected) {
   return { ok: out.length === 0, refusals: out };
 }
 
+export const API_COMPAT_RECEIPT_FILE = 'api-compat-receipt.json';
+const RECEIPT_MAX_BYTES = 64 * 1024;
+
+function privateDirRefusals(dir, label, { lstat }) {
+  let st;
+  try { st = lstat(dir); } catch { return [`${label} is missing or unreadable`]; }
+  const out = [];
+  if (st.isSymbolicLink()) out.push(`${label} is a symlink`);
+  else if (!st.isDirectory()) out.push(`${label} is not a directory`);
+  if (typeof process.getuid === 'function' && st.uid !== process.getuid()) out.push(`${label} has a foreign owner`);
+  if ((st.mode & 0o777) !== 0o700) out.push(`${label} mode is not 0700`);
+  return out;
+}
+
+/**
+ * Owner-private compatibility receipt custody, shared by install and qualification. Validates the fixed root, the
+ * selected directory (the root or a direct child) and the file against owner, type, mode and symlink constraints.
+ * Absent file is `{ok:true, receipt:null}` (the caller decides whether one is required). Issues nothing.
+ */
+export function loadApiCompatibilityReceipt({ dir, home = homedir(), lstat = lstatSync, readFile = readFileSync } = {}) {
+  const root = join(home, ...EDGE_RECOVERY_ROOT_SEGMENTS);
+  if (typeof dir !== 'string' || !isAbsolute(dir)) return { ok: false, receipt: null, refusals: ['receipt directory is not an absolute path'] };
+  const target = resolve(dir);
+  if (target !== root && dirname(target) !== root) return { ok: false, receipt: null, refusals: [`receipt directory must be ${root} or its direct child`] };
+  const refusals = privateDirRefusals(root, 'receipt root', { lstat });
+  if (target !== root) refusals.push(...privateDirRefusals(target, 'receipt directory', { lstat }));
+  if (refusals.length > 0) return { ok: false, receipt: null, refusals };
+  const file = join(target, API_COMPAT_RECEIPT_FILE);
+  let st;
+  try { st = lstat(file); } catch (error) {
+    if (error?.code === 'ENOENT') return { ok: true, receipt: null, refusals: [] };
+    return { ok: false, receipt: null, refusals: ['receipt file is unreadable'] };
+  }
+  if (st.isSymbolicLink() || !st.isFile()) return { ok: false, receipt: null, refusals: ['receipt file is not a regular file'] };
+  if (typeof process.getuid === 'function' && st.uid !== process.getuid()) return { ok: false, receipt: null, refusals: ['receipt file has a foreign owner'] };
+  if ((st.mode & 0o777) !== 0o600) return { ok: false, receipt: null, refusals: ['receipt file mode is not 0600'] };
+  if (st.size > RECEIPT_MAX_BYTES) return { ok: false, receipt: null, refusals: ['receipt file is too large'] };
+  try { return { ok: true, receipt: JSON.parse(readFile(file, 'utf8')), refusals: [] }; } catch {
+    return { ok: false, receipt: null, refusals: ['receipt file is not valid JSON'] };
+  }
+}
+
+/**
+ * Read-only fence used by install.sh under the edge lock before any migration, credential or deployment mutation.
+ * Uses the same requirement function and receipt validator as the engine, which revalidates before its own effects.
+ * @returns {{ok: boolean, refusals: string[], required: boolean}}
+ */
+export function preflightApiCompatibility({ deps, selectedFamilies, loaderReceipts, loadReceipt, candidateSourceSha }) {
+  if (!selectedFamilies.has('api')) return { ok: true, refusals: [], required: false };
+  const obs = observeWebObjects(deps.run);
+  const unreadable = Object.entries(obs).filter(([, o]) => o.state === 'unreadable').map(([k]) => `web ${k} unreadable`);
+  if (unreadable.length > 0) return { ok: false, refusals: unreadable, required: false };
+  const hasDep = obs.deployment.state === 'present';
+  const hasSvc = obs.service.state === 'present';
+  let webMode; let webProfile;
+  if (!hasDep && !hasSvc) webMode = 'cold';
+  else if (hasDep && hasSvc) { webMode = 'warm'; webProfile = webServingProfile(obs.deployment.value?.spec?.template); }
+  else return { ok: false, refusals: ['mixed warm state: only one of web Deployment and Service exists'], required: false };
+  const apiGeneration = deps.apiGenerationState({ loaderReceipts });
+  const need = apiCompatibilityRequirement({
+    apiSelected: true, webSelected: selectedFamilies.has('web'), webMode, webProfile, apiGeneration,
+  });
+  if (need.refusals.length > 0) return { ok: false, refusals: need.refusals, required: false };
+  if (!need.required) return { ok: true, refusals: [], required: false };
+  const loaded = loadReceipt();
+  if (!loaded.ok) return { ok: false, refusals: loaded.refusals.map((r) => `API replacement unavailable under serving web: ${r}`), required: true };
+  const res = validateApiCompatibilityReceipt(loaded.receipt, { candidateSourceSha, loaderReceipt: loaderReceipts?.api });
+  return res.ok ? { ok: true, refusals: [], required: true }
+    : { ok: false, refusals: res.refusals.map((r) => `API replacement unavailable under serving web: ${r}`), required: true };
+}
+
 function assertRecoveryDir(dir, { home, lstat }) {
   const root = join(home, ...EDGE_RECOVERY_ROOT_SEGMENTS);
   if (typeof dir !== 'string' || !isAbsolute(dir) || dirname(resolve(dir)) !== root) {
@@ -1740,7 +1843,7 @@ export function createReleaseEdgeDependencies(options) {
   const lstat = options.lstat ?? lstatSync;
   const write = options.writeFile ?? writeFileSync;
   const chmod = options.chmod ?? chmodSync;
-  assertRecoveryDir(options.recoveryDir, { home, lstat });
+  if (options.readOnly !== true) assertRecoveryDir(options.recoveryDir, { home, lstat });
   const kubectl = (args, extra = {}) => exec('kubectl', ['--context', EDGE_CONTEXT, ...args], extra);
   // The engine's reads always pass through the fixed-context wrapper.
   const run = (command, args, extra) => {
@@ -1850,7 +1953,27 @@ export function createReleaseEdgeDependencies(options) {
     // Fail closed. The empty-digest-set mechanism is gone: a changed API-only candidate needs a validated
     // owner-private compatibility receipt (B4); web-only needs the existing API verified by rollout evidence and
     // answering the direct v1 probe. A 401, an annotation or a compile result never certifies anything.
+    /**
+     * 'unchanged' only when the live game-api Deployment passes rollout evidence (ownership chain, main container,
+     * running pod identity) against the candidate loader receipt; an annotation alone never counts.
+     * 'changed' for any readable mismatch; 'absent' when no Deployment; 'unverified' when unreadable.
+     */
+    apiGenerationState({ loaderReceipts }) {
+      const live = readKubectlJson(run, ['-n', EDGE_NAMESPACE, 'get', 'deployment', 'game-api', '--ignore-not-found']);
+      if (live.state === 'absent') return 'absent';
+      if (live.state !== 'present') return 'unverified';
+      const receipt = loaderReceipts?.api;
+      const ref = receipt?.runtimeRef ?? receipt?.ref;
+      if (!receipt?.digest || !ref) return 'unverified';
+      try {
+        const accepted = (options.acceptedIds ?? ((r) => collectAcceptedReleaseImageIds(r, exec)))(ref);
+        if (!accepted.includes(receipt.digest)) return 'changed';
+        (options.verifyRollout ?? verifyDeploymentRolloutExecution)(exec, EDGE_CONTEXT, EDGE_NAMESPACE, 'game-api', receipt.digest, accepted);
+        return 'unchanged';
+      } catch { return 'changed'; }
+    },
     certifyCompatibility({ partition, loaderReceipts }) {
+      const apiGeneration = partition.api ? this.apiGenerationState({ loaderReceipts }) : null;
       let candidateApiCertified = false;
       if (partition.api) {
         candidateApiCertified = validateApiCompatibilityReceipt(options.apiCompatibilityReceipt, {
@@ -1865,7 +1988,7 @@ export function createReleaseEdgeDependencies(options) {
           existingApiCompatible = r?.status === 401 && lower(r.headers)[WEB_PROTOCOL_HEADER] === WEB_PROTOCOL_VALUE;
         } catch { existingApiCompatible = false; }
       }
-      return { candidateApiCertified, existingApiCompatible };
+      return { candidateApiCertified, existingApiCompatible, apiGeneration };
     },
   };
 }
@@ -1875,7 +1998,42 @@ function sha256File(file) {
 }
 
 /** CLI: run-prepared <edge.apply.yaml> <loader-receipts.json> <selected> <route.yaml> <recovery_dir> */
+function candidateShaFrom(env) {
+  const sha = env.OFFSCREEN_EDGE_CANDIDATE_SOURCE_SHA;
+  return SHA40.test(sha ?? '') ? sha : null;
+}
+
+function apiReceiptLoader(env, overrides) {
+  const home = overrides.home ?? homedir();
+  const dir = env.OFFSCREEN_EDGE_API_COMPAT_DIR ?? join(home, ...EDGE_RECOVERY_ROOT_SEGMENTS);
+  return () => loadApiCompatibilityReceipt({ dir, home, ...overrides.receiptIo });
+}
+
+function preflightCli(argv, env, overrides) {
+  const [, receiptsFile, selected] = argv;
+  if (argv.length !== 3 || !receiptsFile || !selected) {
+    process.stderr.write('usage: edge-transition.mjs preflight-api-compat <loader-receipts.json> <selected>\n');
+    return 2;
+  }
+  try {
+    if (env.OFFSCREEN_EDGE_CONTEXT !== EDGE_CONTEXT) throw edgeRefusal(`explicit context ${EDGE_CONTEXT} is required`);
+    if (env.OFFSCREEN_EDGE_RECEIPTS_SHA256 !== sha256File(receiptsFile)) throw edgeRefusal('OFFSCREEN_EDGE_RECEIPTS_SHA256 does not match the loader receipts');
+    const selectedFamilies = parseReleaseImageSelection(selected);
+    const loaderReceipts = parseLoaderReceiptMap(JSON.parse(readFileSync(receiptsFile, 'utf8')));
+    const deps = (overrides.createDeps ?? createReleaseEdgeDependencies)({ readOnly: true, loaderReceiptsFile: receiptsFile, ...overrides.options });
+    const result = preflightApiCompatibility({
+      deps, selectedFamilies, loaderReceipts, loadReceipt: apiReceiptLoader(env, overrides), candidateSourceSha: candidateShaFrom(env),
+    });
+    process.stdout.write(`${JSON.stringify({ status: result.ok ? 'admitted' : 'refused', receiptRequired: result.required, reasons: result.refusals })}\n`);
+    return result.ok ? 0 : 1;
+  } catch (error) {
+    process.stderr.write(`Refusing API compatibility preflight: ${error?.message ?? error}\n`);
+    return 1;
+  }
+}
+
 export function runPreparedCli(argv, env = process.env, overrides = {}) {
+  if (argv[0] === 'preflight-api-compat') return preflightCli(argv, env, overrides);
   const [command, prepared, receiptsFile, selected, routeFile, recoveryDir] = argv;
   if (command !== 'run-prepared' || !prepared || !receiptsFile || !selected || !routeFile || !recoveryDir || argv.length !== 6) {
     process.stderr.write('usage: edge-transition.mjs run-prepared <edge.apply.yaml> <loader-receipts.json> <selected> <route.yaml> <recovery_dir>\n');
@@ -1896,7 +2054,13 @@ export function runPreparedCli(argv, env = process.env, overrides = {}) {
     const documents = parseWorkloadDocuments(readFileSync(prepared, 'utf8'));
     const loaderReceipts = parseLoaderReceiptMap(JSON.parse(readFileSync(receiptsFile, 'utf8')));
     const routeDocument = parseYaml(readFileSync(routeFile, 'utf8'));
-    const deps = (overrides.createDeps ?? createReleaseEdgeDependencies)({ recoveryDir, loaderReceiptsFile: receiptsFile, ...overrides.options });
+    // The same owner-private receipt contract as qualification; absent evidence leaves the fence closed.
+    const receiptLoad = selectedFamilies.has('api') ? apiReceiptLoader(env, overrides)() : { ok: true, receipt: null };
+    if (!receiptLoad.ok) throw edgeRefusal(`API compatibility receipt custody: ${receiptLoad.refusals.join('; ')}`);
+    const deps = (overrides.createDeps ?? createReleaseEdgeDependencies)({
+      recoveryDir, loaderReceiptsFile: receiptsFile,
+      apiCompatibilityReceipt: receiptLoad.receipt ?? undefined, candidateSourceSha: candidateShaFrom(env) ?? undefined, ...overrides.options,
+    });
     deps.writeRecovery('input-hashes.json', observedHashes);
     const result = runPreparedEdgeTransition({ documents, selectedFamilies, loaderReceipts, routeDocument }, deps);
     process.stdout.write(`${JSON.stringify({ status: result.status, reasons: result.reasons ?? [], recoveryDir })}\n`);

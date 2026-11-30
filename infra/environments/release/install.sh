@@ -245,6 +245,20 @@ load_image_if_changed game-authority "$GA_IMAGE"
 load_image_if_changed worker "$WORKER_IMAGE"
 progress done images
 
+# Shared API compatibility fence (edge lock is held): a changed API beneath a serving release-edge web needs a
+# validated owner-private receipt. Refuse here, read-only, before any credential, migration or deployment mutation;
+# the transition engine revalidates the same contract before its own effects. No receipt is ever issued here.
+if image_selected api; then
+  CANDIDATE_SOURCE_SHA="$(git -C "${REPO_ROOT}" rev-parse HEAD 2>/dev/null || true)"
+  OFFSCREEN_EDGE_CONTEXT="${CONTEXT_NAME}" \
+  OFFSCREEN_EDGE_RECEIPTS_SHA256="sha256:$(sha256sum "${LOADER_RECEIPTS_FILE}" | cut -d' ' -f1)" \
+  OFFSCREEN_EDGE_CANDIDATE_SOURCE_SHA="${CANDIDATE_SOURCE_SHA}" \
+    node "${RELEASE_DIR}/edge-transition.mjs" preflight-api-compat "${LOADER_RECEIPTS_FILE}" "${SELECTED}" || {
+      echo "Refusing install: API replacement is unavailable under the serving release-edge web without a validated compatibility receipt." >&2
+      exit 1
+    }
+fi
+
 prepare_release_apply() {
   local section="$1"
   local rendered="$2"
@@ -318,6 +332,7 @@ if image_selected web || image_selected api; then
   OFFSCREEN_EDGE_PREPARED_SHA256="sha256:$(sha256sum "${RENDER_WORK}/edge.apply.yaml" | cut -d' ' -f1)" \
   OFFSCREEN_EDGE_RECEIPTS_SHA256="sha256:$(sha256sum "${LOADER_RECEIPTS_FILE}" | cut -d' ' -f1)" \
   OFFSCREEN_EDGE_ROUTE_SHA256="sha256:$(sha256sum "${EDGE_ROUTE_YAML}" | cut -d' ' -f1)" \
+  OFFSCREEN_EDGE_CANDIDATE_SOURCE_SHA="$(git -C "${REPO_ROOT}" rev-parse HEAD 2>/dev/null || true)" \
     node "${EDGE_TRANSITION_MJS}" run-prepared \
       "${RENDER_WORK}/edge.apply.yaml" "${LOADER_RECEIPTS_FILE}" "${SELECTED}" "${EDGE_ROUTE_YAML}" "${EDGE_RECOVERY_DIR}" \
     || {

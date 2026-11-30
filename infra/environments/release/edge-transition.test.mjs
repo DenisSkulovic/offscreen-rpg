@@ -22,6 +22,11 @@ import {
   deploymentPatchTarget,
   evaluateEdgeState,
   planEdgeGeneration,
+  apiCompatibilityRequirement,
+  loadApiCompatibilityReceipt,
+  preflightApiCompatibility,
+  runPreparedCli,
+  webServingProfile,
   runPreparedEdgeTransition,
   servicePatchTarget,
   observeEdgeState,
@@ -842,7 +847,7 @@ test('G1 API-only on warm web without a certified candidate is refused before an
   a.deps.certifyCompatibility = () => ({ candidateApiCertified: false });
   const apiOnly = runPreparedEdgeTransition(input(preparedDocs({ web: false }), { families: ['api'] }), a.deps);
   assert.equal(apiOnly.status, 'refused');
-  assert.ok(apiOnly.reasons.some((r) => /certified compatible candidate/.test(r)));
+  assert.ok(apiOnly.reasons.some((r) => /validated owner-private compatibility receipt/.test(r)));
   assert.ok(!a.trace.some((t) => ['apply', 'create', 'patch'].includes(t.op)));
   const b = makeWorld();
   b.deps.certifyCompatibility = () => ({ existingApiCompatible: false });
@@ -1200,4 +1205,164 @@ test('B4 compatibility receipt: exact identity accepted; absent, stale and misma
   refuses((r) => { r.provenance.artifactDigest = DIGEST2; }, null, /provenance/);
   refuses((r) => { r.ownerApproved = false; }, null, /owner approved/);
   refuses((r) => { r.schema = 'old'; }, null, /schema/);
+});
+
+/* ---- shared API compatibility fence (NEXT-E1-21 item 2) ---- */
+
+function warmCapture(profile) {
+  const { capture } = captureWebGeneration({ run: makeWorld().run, partition: { web: {} }, inspectArtifact: () => ({ ok: true }) });
+  return { ...capture, profile };
+}
+const fencePartition = (families) => partitionPreparedEdgeDocuments({
+  documents: preparedDocs({ webTpl: webTemplate({ digest: OLD }), web: families.includes('web') }), selectedFamilies: new Set(families), loaderReceipts: { api: { digest: API_D }, web: { digest: OLD } },
+});
+
+test('fence: a changed API under a serving release-edge web needs a receipt for API-only AND joint selection', () => {
+  for (const families of [['api'], ['api', 'web']]) {
+    const partition = fencePartition(families);
+    const capture = warmCapture('release-edge');
+    for (const apiGeneration of ['changed', 'absent']) {
+      const refused = planEdgeGeneration({ partition, capture, compatibility: { apiGeneration, candidateApiCertified: false, existingApiCompatible: true } });
+      assert.equal(refused.ok, false, `${families}/${apiGeneration}`);
+      assert.ok(refused.refusals.some((r) => /compatibility receipt/.test(r)));
+      const allowed = planEdgeGeneration({ partition, capture, compatibility: { apiGeneration, candidateApiCertified: true, existingApiCompatible: true } });
+      assert.equal(allowed.ok, true, JSON.stringify(allowed.refusals));
+    }
+    const unverified = planEdgeGeneration({ partition, capture, compatibility: { apiGeneration: 'unverified', candidateApiCertified: true, existingApiCompatible: true } });
+    assert.equal(unverified.ok, false);
+    assert.ok(unverified.refusals.some((r) => /could not be verified/.test(r)));
+    const missing = planEdgeGeneration({ partition, capture, compatibility: { candidateApiCertified: true, existingApiCompatible: true } });
+    assert.equal(missing.ok, false, 'no generation classification fails closed');
+    const unchanged = planEdgeGeneration({ partition, capture, compatibility: { apiGeneration: 'unchanged', candidateApiCertified: false, existingApiCompatible: true } });
+    assert.equal(unchanged.ok, true, JSON.stringify(unchanged.refusals));
+  }
+});
+
+test('fence: legacy warm transition and verified cold absence keep their paths', () => {
+  const joint = fencePartition(['api', 'web']);
+  assert.equal(planEdgeGeneration({ partition: joint, capture: warmCapture('legacy'), compatibility: { candidateApiCertified: false, existingApiCompatible: true } }).ok, true);
+  const apiOnly = planEdgeGeneration({ partition: fencePartition(['api']), capture: warmCapture('legacy'), compatibility: { candidateApiCertified: false } });
+  assert.equal(apiOnly.ok, false, 'legacy API-only stays gated exactly as before');
+  const cold = { schema: 'next-e1-19.web-capture.v1', mode: 'cold', route: null, webSelected: true };
+  assert.equal(planEdgeGeneration({ partition: joint, capture: cold, compatibility: { apiGeneration: 'changed', candidateApiCertified: false, existingApiCompatible: true } }).ok, true);
+  assert.deepEqual(apiCompatibilityRequirement({ apiSelected: false, webMode: 'warm', webProfile: 'release-edge', apiGeneration: 'changed' }), { required: false, refusals: [] });
+  assert.equal(apiCompatibilityRequirement({ apiSelected: true, webMode: undefined }).refusals.length, 1);
+});
+
+test('fence: the serving profile comes from the main container runtime env, never an annotation', () => {
+  assert.equal(webServingProfile({ spec: { containers: [{ env: [{ name: 'OFFSCREEN_WEB_PROFILE', value: 'release-edge' }] }] } }), 'release-edge');
+  assert.equal(webServingProfile({ metadata: { annotations: { profile: 'release-edge' } }, spec: { containers: [{ env: [] }] } }), 'legacy');
+});
+
+test('fence: the engine refuses a changed API under a release-edge web with zero effects and no receipt issued', () => {
+  const w = makeWorld();
+  w.dep.spec.template.spec.containers[0].env.push({ name: 'OFFSCREEN_WEB_PROFILE', value: 'release-edge' });
+  w.deps.certifyCompatibility = () => ({ apiGeneration: 'changed', candidateApiCertified: false, existingApiCompatible: true });
+  const result = runPreparedEdgeTransition(input(preparedDocs({ webTpl: NEW_TPL() })), w.deps);
+  assert.equal(result.status, 'refused');
+  assert.ok(result.reasons.some((r) => /compatibility receipt/.test(r)));
+  assert.ok(!w.trace.some((t) => ['apply', 'create', 'patch'].includes(t.op)));
+});
+
+/* receipt custody */
+
+function receiptFs({ rootMode = 0o700, dirMode = 0o700, fileMode = 0o600, uid = process.getuid(), kind = 'file', size = 10, body = '{}', missing = false } = {}) {
+  const home = '/home/u';
+  const root = `${home}/.local/state/offscreen/next-e1-edge`;
+  const stat = (mode, extra = {}) => ({ mode, uid, isDirectory: () => true, isSymbolicLink: () => false, isFile: () => false, ...extra });
+  return {
+    home,
+    root,
+    lstat: (path) => {
+      if (path === root) return stat(rootMode);
+      if (path.endsWith('api-compat-receipt.json')) {
+        if (missing) throw Object.assign(new Error('x'), { code: 'ENOENT' });
+        return { mode: fileMode, uid, size, isDirectory: () => false, isSymbolicLink: () => kind === 'symlink', isFile: () => kind === 'file' };
+      }
+      return stat(dirMode, kind === 'dirlink' ? { isSymbolicLink: () => true } : {});
+    },
+    readFile: () => body,
+  };
+}
+
+test('receipt custody: validates parent, child directory and file; absent is not an error but supplies nothing', () => {
+  const ok = receiptFs({ body: '{"schema":"x"}' });
+  assert.deepEqual(loadApiCompatibilityReceipt({ dir: ok.root, home: ok.home, lstat: ok.lstat, readFile: ok.readFile }), { ok: true, receipt: { schema: 'x' }, refusals: [] });
+  assert.equal(loadApiCompatibilityReceipt({ dir: `${ok.root}/prep`, home: ok.home, lstat: ok.lstat, readFile: ok.readFile }).ok, true);
+  const gone = receiptFs({ missing: true });
+  assert.deepEqual(loadApiCompatibilityReceipt({ dir: gone.root, home: gone.home, lstat: gone.lstat, readFile: gone.readFile }), { ok: true, receipt: null, refusals: [] });
+  const bad = {
+    parentMode: receiptFs({ rootMode: 0o755 }), childMode: receiptFs({ dirMode: 0o750 }), foreign: receiptFs({ uid: process.getuid() + 1 }),
+    fileMode: receiptFs({ fileMode: 0o644 }), symlink: receiptFs({ kind: 'symlink' }), big: receiptFs({ size: 70000 }), json: receiptFs({ body: 'nope' }),
+  };
+  for (const [name, f] of Object.entries(bad)) {
+    const dir = name === 'childMode' ? `${f.root}/prep` : f.root;
+    const r = loadApiCompatibilityReceipt({ dir, home: f.home, lstat: f.lstat, readFile: f.readFile });
+    assert.equal(r.ok, false, name);
+    assert.equal(r.receipt, null, name);
+  }
+  assert.equal(loadApiCompatibilityReceipt({ dir: '/tmp/elsewhere', home: ok.home, lstat: ok.lstat, readFile: ok.readFile }).ok, false);
+  assert.equal(loadApiCompatibilityReceipt({ dir: `${ok.root}/a/b`, home: ok.home, lstat: ok.lstat, readFile: ok.readFile }).ok, false);
+  const dirlink = receiptFs({ kind: 'dirlink' });
+  assert.equal(loadApiCompatibilityReceipt({ dir: `${dirlink.root}/prep`, home: dirlink.home, lstat: dirlink.lstat, readFile: dirlink.readFile }).ok, false);
+});
+
+/* install-time preflight shares the same predicates */
+
+function preflightWorld({ profile, apiGeneration, webPresent = true, receipt = null, receiptLoad }) {
+  const w = makeWorld();
+  if (profile === 'release-edge') w.dep.spec.template.spec.containers[0].env.push({ name: 'OFFSCREEN_WEB_PROFILE', value: 'release-edge' });
+  if (!webPresent) { w.dep = null; w.svc = null; w.pods = []; }
+  const writes = [];
+  const deps = { run: (c, a, e) => { if (a.some((x) => ['apply', 'create', 'patch', 'delete'].includes(x))) writes.push(a); return w.run(c, a, e); }, apiGenerationState: () => apiGeneration };
+  const loaderReceipts = { api: { digest: API_D, runtimeRef: `game-api@${API_D}` } };
+  const sha = 'a'.repeat(40);
+  const loadReceipt = receiptLoad ?? (() => ({ ok: true, receipt, refusals: [] }));
+  return { writes, run: (selected) => preflightApiCompatibility({ deps, selectedFamilies: new Set(selected), loaderReceipts, loadReceipt, candidateSourceSha: sha }) };
+}
+
+test('preflight: changed API under release-edge web refuses without a receipt and with an invalid one; no cluster write', () => {
+  for (const selected of [['api'], ['api', 'web']]) {
+    const a = preflightWorld({ profile: 'release-edge', apiGeneration: 'changed' });
+    const none = a.run(selected);
+    assert.equal(none.ok, false);
+    assert.equal(none.required, true);
+    assert.ok(none.refusals.some((r) => /receipt absent/.test(r)));
+    const b = preflightWorld({ profile: 'release-edge', apiGeneration: 'changed', receipt: { schema: API_COMPAT_RECEIPT_SCHEMA, ownerApproved: true } });
+    assert.equal(b.run(selected).ok, false);
+    assert.deepEqual([...a.writes, ...b.writes], []);
+    const custody = preflightWorld({ profile: 'release-edge', apiGeneration: 'changed', receiptLoad: () => ({ ok: false, refusals: ['receipt file mode is not 0600'] }) });
+    assert.equal(custody.run(selected).ok, false);
+  }
+});
+
+test('preflight: unchanged API, verified cold absence, legacy joint and web-only are admitted; unverified generation refuses', () => {
+  assert.equal(preflightWorld({ profile: 'release-edge', apiGeneration: 'unchanged' }).run(['api', 'web']).ok, true);
+  assert.equal(preflightWorld({ profile: 'release-edge', apiGeneration: 'changed', webPresent: false }).run(['api', 'web']).ok, true);
+  assert.equal(preflightWorld({ profile: 'legacy', apiGeneration: 'changed' }).run(['api', 'web']).ok, true);
+  assert.deepEqual(preflightWorld({ profile: 'release-edge', apiGeneration: 'changed' }).run(['web']), { ok: true, refusals: [], required: false });
+  assert.equal(preflightWorld({ profile: 'release-edge', apiGeneration: 'unverified' }).run(['api']).ok, false);
+});
+
+test('preflight CLI: refuses without an explicit context and with a receipt hash mismatch before touching the cluster', () => {
+  let created = 0;
+  const overrides = { createDeps: () => { created += 1; return {}; } };
+  const out = process.stderr.write; process.stderr.write = () => true;
+  try {
+    assert.equal(runPreparedCli(['preflight-api-compat', '/nonexistent', 'api'], {}, overrides), 1);
+    assert.equal(runPreparedCli(['preflight-api-compat', 'only-one'], {}, overrides), 2);
+  } finally { process.stderr.write = out; }
+  assert.equal(created, 0);
+});
+
+test('install.sh runs the API compatibility preflight under the edge lock before credential, migration and deploy mutations', async () => {
+  
+  const text = readFileSync(new URL('./install.sh', import.meta.url), 'utf8');
+  const at = (needle) => { const i = text.indexOf(needle); assert.ok(i > 0, needle); return i; };
+  const preflight = at('preflight-api-compat');
+  assert.ok(at('if ! acquire_release_edge_lock; then') < preflight, 'lock first');
+  for (const later of ['progress start credentials', 'progress start migration', 'progress start apply', 'run-prepared']) {
+    assert.ok(preflight < at(later), `preflight precedes ${later}`);
+  }
+  assert.ok(!/--skip-api-compat|OFFSCREEN_.*BYPASS|--force-api/.test(text), 'no bypass flag');
 });
