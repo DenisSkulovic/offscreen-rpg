@@ -40,6 +40,7 @@ Shared-file serial joins: 01–05 legacy API app/providers/Admin and any concurr
 | [NEXT-E1-24](../../archive/2026-11/other/2026-11-30--next-e1-24-native-race-fixture-sse-revocation/CHANGE.md) | Native command-race fixture and SSE revocation correction | 23 joined; owner assignment 2026-11-30 | JOINED source (archived; native NOT RUN) | 1 |
 | [NEXT-E1-25](../../archive/2026-11/other/2026-11-30--next-e1-25-scripted-story-heading-locator/CHANGE.md) | Scripted-story heading locator correction | 24 joined; owner assignment 2026-11-30 | JOINED source (archived; native NOT RUN) | 1 |
 | [NEXT-E1-26](../../archive/2026-11/other/2026-11-30--next-e1-26-final-qualification-closure/CHANGE.md) | Final qualification closure preparation | 25 joined; owner direction 2026-11-30 | JOINED source (archived; native 19/19 receipt preserved, new nodes NOT RUN) | 1 |
+| [NEXT-E1-27](../../archive/2026-11/other/2026-11-30--next-e1-27-deterministic-browser-qualification-sync/CHANGE.md) | Deterministic browser qualification synchronization (C2, C3, D3) | 26 joined; owner assignment 2026-11-30 | JOINED source (archived; native NOT RUN) | 1 |
 
 Total: 20 Changes, 65 task cards (20 split into five bounded fixture/acceptance construction cards; no scope expansion). All are construction/proof assignments, not implementation. Status and exact task paths may be corrected only against the actual planner preflight and independent readiness findings. The initial 63-card review is persisted. Targeted re-review only H01–H04, corrected tasks and affected dependencies/proof; reuse unaffected verdicts after drift check. No architecture committee pass 03 solely for these facts.
 
@@ -65,3 +66,7 @@ Persisted in the archived NEXT-E1-20 TASKS.md ("Corrective release-engine custod
 ## Closure preparation receipt (NEXT-E1-26, 2026-11-30)
 
 Owner-operated native `web-e1` against `50bcc446bc538cdc5d271058e7b2dfd91a3bdd15`: **19/19 passed**, 0 failed/cancelled/skipped, 112065.888977 ms, exit 0, fixture database removed, Q1 passed. Preserved in [JOINT-PROOF](JOINT-PROOF.md#native-receipt-and-remaining-obligations-next-e1-26-2026-11-30), which also lists the corrections (C2/C3, F1–F3, G04 fixture/harness) and the exact remaining G01–G07 obligations. Nothing outstanding is PASS; the next step is the owner's native rerun at the joined SHA and the separately permitted G04–G07 runs.
+
+## Native diagnostic and correction (NEXT-E1-27, 2026-11-30)
+
+Owner-operated native `web-e1` against `a812910ab448584b4d1dcfdde42820a88ab1e053`: 24 nodes, 18 passed, 6 failed including parent groups, 46162.583779 ms, owned PostgreSQL removed. Failing leaves C2 (RSC body lost to navigation), C3 (navigation count 2) and D3 (evaluation context lost) were synchronization/oracle defects in the test; [NEXT-E1-27](../../archive/2026-11/other/2026-11-30--next-e1-27-deterministic-browser-qualification-sync/CHANGE.md) corrects them source-only. The 19/19 receipt above is no longer the latest native result; nothing is PASS until the owner's rerun at the joined SHA.
