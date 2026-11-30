@@ -30,7 +30,22 @@ def main():
     mutation = ["library.mutation.v1", scope, "00000000-0000-4000-8000-000000000007",
                 "00000000-0000-4000-8000-000000000008", 0,
                 ["create-scratch", "A note", 'é 𐀀 e\u0301\n"\\\t']]
-    vectors = [root, mutation]
+    def uuid(n):
+        return f"00000000-0000-4000-8000-{n:012d}"
+    def ref(n):
+        return [uuid(n), "a" * 64]
+    r = [uuid(1), uuid(2), "b" * 64, "library.root.v1"]
+    view = [r, ref(9)]
+    handle = [view, uuid(10), uuid(11)]
+    evidence = [handle, "supports", "markdown.v1", 2, 1, uuid(12),
+                hashlib.sha256("𐀀".encode()).hexdigest()]
+    grants = [[uuid(10), uuid(13), 1, uuid(14), 1]]
+    seal = ["library.seal.v1", uuid(15), scope, view, uuid(7), 1,
+            ref(16), grants, [], [evidence]]
+    reference = ["library.reference-prepare.v1", uuid(17), "author-fixture",
+                 uuid(1), uuid(3), "world", "c" * 64, None, r, uuid(18),
+                 "World edition", []]
+    vectors = [root, mutation, seal, reference]
     # Python encoding cross-check is only for this restricted string/integer/array specimen.
     raw = json.dumps(vectors, ensure_ascii=False, separators=(",", ":")).encode()
     result = subprocess.run(["node", "-e", """const fs=require('node:fs');
@@ -49,7 +64,24 @@ return [bytes.toString('hex'),crypto.createHash('sha256').update(bytes).digest('
     changed = list(root)
     changed[0] = "library.root.v2"
     assert hashlib.sha256(json.dumps(changed, separators=(",", ":")).encode()).hexdigest() != observed[0][1]
-    print("PASS: prefix interval, UTF-8 vs UTF-16 ordering, scalar range, two independent fixed-tuple encodings")
+    # Retained-row logical upper bounds; no SQL/native/storage-size proof.
+    operation = sum([32*160, 32*64, 16*4, 64, 512, 1024, 16, 512, 9*4, 9*64, 4])
+    opening = sum([2048, 8, 512, 32*4, 32*64, 8, 4*4, 4*4, 4])
+    reference_rows = sum([2048, 8, 512, 32*4, 32*64, 4, 4])
+    assert (operation, opening, reference_rows) == (9976, 4788, 4752)
+    assert operation <= 16*1024 and max(opening, reference_rows) <= 8*1024
+    assert 12*16 + 8*8 == 256
+    assert 4*32 + 4*32 + 12*33 == 652 <= 1024
+    assert 1024*1_114_112 == 1_140_850_688
+    fixture = sum([8*16, 128*16, 20*2048, 4*64, 12*64, 12*32*4,
+                   12*64*16, 12*512, 12*32, 12*16])
+    assert fixture == 64704 <= 64*1024
+    changed_seal = json.loads(json.dumps(seal))
+    changed_seal[-1][0][4] += 1
+    assert hashlib.sha256(json.dumps(changed_seal, ensure_ascii=False,
+        separators=(",", ":")).encode()).hexdigest() != observed[2][1]
+    print(f"PASS logical accounting: operation={operation} KiB opening={opening} KiB reference={reference_rows} KiB external fixture={fixture} KiB")
+    print("PASS: prefix interval, UTF-8 vs UTF-16 ordering, scalar range, four independent fixed-tuple encodings")
 
 
 if __name__ == "__main__":

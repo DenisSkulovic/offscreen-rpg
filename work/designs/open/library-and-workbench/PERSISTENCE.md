@@ -2,6 +2,8 @@
 
 **Standing:** proposed fifth design checkpoint, 2026-11-30; recommend append-only relational membership history for the bounded linear E1 profile. Not frozen, defended, ratified, promoted or commissioned. Inspected `main` [`b6a5dd014f9bd5f580658ee6614682ea2effef08`](https://github.com/DenisSkulovic/offscreen-rpg/commit/b6a5dd014f9bd5f580658ee6614682ea2effef08). [Vision](VISION.md) · [Model](MODEL.md) · [Workbench](WORKBENCH.md) · [Authority](AUTHORITY.md). The physical document layer remains the ratified D01 contract. This decision concerns *membership metadata*, not how Markdown or JSON revision bytes are encoded. Native SQL plans, concurrency, storage, capacity and cross-owner acceptance remain unproved.
 
+**Reading status:** earlier investigation and rationale. The current component candidate is [CONTRACTS](CONTRACTS.md), [SCHEMA](SCHEMA.md) and [PROOF](PROOF.md). Their selected component scope and precise rules supersede provisional alternatives, caps, counterpart prerequisites and next-step language here; real integration offers remain in [RECONCILIATION](RECONCILIATION.md). Preserve established product meaning and accepted upstream guarantees.
+
 ## 1. Access patterns before storage mechanisms
 
 E1 has one linear admitted Story Library per campaign, a finite set of read-only exact reference editions, no committed removal/rename, no public fork/merge, and one active campaign operation. A mission may create or derive several private candidates, select a subset, and add the authoritative scene passage at adoption. A historical root remains readable under current rights. The same shared reference release can serve many campaigns without copying membership or revision bytes. There is no second mutable Story Library head.
