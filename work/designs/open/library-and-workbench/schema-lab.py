@@ -42,10 +42,16 @@ def main():
     grants = [[uuid(10), uuid(13), 1, uuid(14), 1]]
     seal = ["library.seal.v1", uuid(15), scope, view, uuid(7), 1,
             ref(16), grants, [], [evidence]]
+    namespace = ["library.namespace.v1", uuid(19), "http://storage.fixture:8333",
+                 "us-east-1", "library-fixture-a", True, ""]
+    namespace_digest = hashlib.sha256(json.dumps(namespace, ensure_ascii=False,
+        separators=(",", ":")).encode()).hexdigest()
     reference = ["library.reference-prepare.v1", uuid(17), "author-fixture",
-                 uuid(1), uuid(3), "world", "c" * 64, None, r, uuid(18),
+                 uuid(1), uuid(3), "world", "c" * 64, namespace_digest, None, r, uuid(18),
                  "World edition", []]
-    vectors = [root, mutation, seal, reference]
+    opening = ["library.opening.v1", scope[0], uuid(23), scope[1], scope[2],
+               scope[3], uuid(24), "d" * 64, namespace_digest, r, ref(9), grants]
+    vectors = [root, mutation, seal, reference, namespace, opening]
     # Python encoding cross-check is only for this restricted string/integer/array specimen.
     raw = json.dumps(vectors, ensure_ascii=False, separators=(",", ":")).encode()
     result = subprocess.run(["node", "-e", """const fs=require('node:fs');
@@ -64,6 +70,28 @@ return [bytes.toString('hex'),crypto.createHash('sha256').update(bytes).digest('
     changed = list(root)
     changed[0] = "library.root.v2"
     assert hashlib.sha256(json.dumps(changed, separators=(",", ":")).encode()).hexdigest() != observed[0][1]
+    # H01: commitment binds the complete request before first reservation.
+    def digest(value):
+        return hashlib.sha256(json.dumps(value, ensure_ascii=False,
+            separators=(",", ":")).encode()).hexdigest()
+    for index, value in [(1, ["other-owner", *scope[1:]]), (2, uuid(20)),
+                         (3, uuid(21)), (4, 1),
+                         (5, ["create-scratch", "A note", "substituted body"])]:
+        altered = list(mutation)
+        altered[index] = value
+        assert digest(altered) != observed[1][1]
+    # H03: a different valid descriptor cannot satisfy original binding identity.
+    for index, value in [(1, uuid(22)), (2, "http://other.fixture:8333"),
+                         (4, "library-fixture-b")]:
+        altered = list(namespace)
+        altered[index] = value
+        assert digest(altered) != namespace_digest
+        changed_ref = list(reference)
+        changed_ref[7] = digest(altered)
+        assert digest(changed_ref) != observed[3][1]
+        changed_opening = list(opening)
+        changed_opening[8] = digest(altered)
+        assert digest(changed_opening) != observed[5][1]
     # Retained-row logical upper bounds; no SQL/native/storage-size proof.
     operation = sum([32*160, 32*64, 16*4, 64, 512, 1024, 16, 512, 9*4, 9*64, 4])
     opening = sum([2048, 8, 512, 32*4, 32*64, 8, 4*4, 4*4, 4])
@@ -81,7 +109,7 @@ return [bytes.toString('hex'),crypto.createHash('sha256').update(bytes).digest('
     assert hashlib.sha256(json.dumps(changed_seal, ensure_ascii=False,
         separators=(",", ":")).encode()).hexdigest() != observed[2][1]
     print(f"PASS logical accounting: operation={operation} KiB opening={opening} KiB reference={reference_rows} KiB external fixture={fixture} KiB")
-    print("PASS: prefix interval, UTF-8 vs UTF-16 ordering, scalar range, four independent fixed-tuple encodings")
+    print("PASS: prefix interval, UTF-8 vs UTF-16 ordering, scalar range, six cross-encoded fixed tuples, changed mutation and namespace discriminators")
 
 
 if __name__ == "__main__":
