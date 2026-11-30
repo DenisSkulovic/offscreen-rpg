@@ -4,7 +4,7 @@ Baseline `d0e58167c0acb9873dafc3512ce0b358ee7e74e7`; actual compiled ST-A1–A9 
 
 ## 2. Component proof matrix
 
-All ST-A proofs below are **NOT RUN** against package source. Each uses actual compiled `@offscreen/storyteller/narrative-v1` functions and explicit test-only counterpart values. A refusal must be a named non-success with no candidate/eligible receipt, no raw private diagnostics and no external effect. The proof may consolidate cases into one test module; no test-only execution engine, database, network, provider or copied authority subsystem is needed.
+ST-A1–A9 **PASS** at assembled head `30d5b68ae13d27b5a14725465abf826697a2e3a3` ([acceptance receipt](../../archive/2026-11/other/2026-11-30--st-e1-06-package-acceptance/PROOF.md#acceptance-receipt--assembled-compiled-gate-2026-11-30)); ST-J1–J4 remain NOT RUN. Each proof uses actual compiled `@offscreen/storyteller/narrative-v1` functions and explicit test-only counterpart values. A refusal must be a named non-success with no candidate/eligible receipt, no raw private diagnostics and no external effect. The proof may consolidate cases into one test module; no test-only execution engine, database, network, provider or copied authority subsystem is needed.
 
 | ID | Positive discriminator | Negative discriminator / required invariant |
 | --- | --- | --- |
