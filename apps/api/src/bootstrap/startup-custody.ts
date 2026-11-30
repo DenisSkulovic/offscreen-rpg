@@ -9,6 +9,11 @@ export interface StartupCustodyOptions<C extends Closable, A extends Closable> {
   createCache: () => Promise<C>;
   createApp: (cache: C, closeCache: () => Promise<void>) => Promise<A>;
   listen: (app: A) => Promise<unknown>;
+  /**
+   * Optional guard awaited before the actual database close in the fallback
+   * path. A guard failure is a cleanup failure and the database stays open.
+   */
+  beforeDatabaseClose?: () => Promise<void>;
   reportCleanup: (resource: StartupResource, error: unknown) => void;
 }
 
@@ -57,9 +62,10 @@ export async function startApiWithCustody<
     if (closeCache) {
       await attempt('cache', closeCache);
     }
-    await attempt('database', () =>
-      Promise.resolve().then(() => options.database.close()),
-    );
+    await attempt('database', async () => {
+      await options.beforeDatabaseClose?.();
+      await options.database.close();
+    });
     throw error;
   }
 }
