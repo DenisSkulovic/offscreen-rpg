@@ -1119,14 +1119,43 @@ async function groupC(ctx: LabContext, t: TestContext) {
           );
           const page = await context.newPage();
           // The target /stories is never cached: the scenario starts directly on the
-          // owned A draft and every Next prefetch of the target is refused.
+          // owned A draft and every Next prefetch of the target is refused. The one actual
+          // non-prefetch RSC request is fetched for real (redirects disabled), its status and
+          // body are captured, and exactly that response is fulfilled to the browser.
+          const isFreshTargetRsc = (
+            url: string,
+            headers: Record<string, string>,
+          ) =>
+            new URL(url).pathname === '/stories' &&
+            headers['rsc'] === '1' &&
+            !headers['next-router-prefetch'];
           let refusedPrefetches = 0;
+          let fetchedRsc: {
+            method: string;
+            status: number;
+            body: string;
+          } | null = null;
           await page.route(
             (url) => url.pathname === '/stories',
             async (route) => {
-              if (route.request().headers()['next-router-prefetch']) {
+              const headers = route.request().headers();
+              if (headers['next-router-prefetch']) {
                 refusedPrefetches += 1;
                 await route.abort();
+                return;
+              }
+              if (isFreshTargetRsc(route.request().url(), headers)) {
+                if (fetchedRsc) {
+                  await route.continue();
+                  return;
+                }
+                const actual = await route.fetch({ maxRedirects: 0 });
+                fetchedRsc = {
+                  method: route.request().method(),
+                  status: actual.status(),
+                  body: await actual.text(),
+                };
+                await route.fulfill({ response: actual });
                 return;
               }
               await route.continue();
@@ -1145,13 +1174,6 @@ async function groupC(ctx: LabContext, t: TestContext) {
           await replaceCookie(context, otherCookie);
           await page.evaluate(() => window.__webE1Reset());
           reports.length = 0;
-          const isFreshTargetRsc = (
-            url: string,
-            headers: Record<string, string>,
-          ) =>
-            new URL(url).pathname === '/stories' &&
-            headers['rsc'] === '1' &&
-            !headers['next-router-prefetch'];
           const rscRequest = page.waitForRequest(
             (r) => isFreshTargetRsc(r.url(), r.headers()),
             { timeout: BROWSER_WAIT },
@@ -1163,16 +1185,36 @@ async function groupC(ctx: LabContext, t: TestContext) {
           await backLink.click(); // the real soft link, not page.goto
           const request = await rscRequest;
           const response = await rscResponse;
+          const captured = fetchedRsc as {
+            method: string;
+            status: number;
+            body: string;
+          } | null;
+          assert.ok(captured, 'the route handler fetched the actual RSC request');
+          assert.equal(captured.method, 'GET');
           assert.equal(request.method(), 'GET');
-          assert.equal(response.status(), 200, 'actual RSC response');
-          const payload = await response.text();
+          assert.equal(captured.status, 200, 'actual RSC response');
           assert.ok(
-            payload.includes(bTitle),
+            captured.body.includes(bTitle),
             'the actual RSC response carries the positive B canary',
           );
           assert.ok(
-            !payload.includes(aTitle),
+            !captured.body.includes(aTitle),
             'the actual RSC response carries no A canary',
+          );
+          // Successful delivery to the real browser: the browser saw the same 200, the
+          // transfer completed without failure and the delivered body is the captured body.
+          assert.equal(response.status(), 200, 'browser received HTTP 200');
+          assert.equal(
+            await response.finished(),
+            null,
+            'RSC response delivered to the browser without transport failure',
+          );
+          assert.equal(request.failure(), null, 'RSC request did not fail');
+          assert.equal(
+            await response.text(),
+            captured.body,
+            'browser received the captured body',
           );
           await delay(2000);
           // The mismatched B subtree is never admitted under the retained A shell,
@@ -1291,14 +1333,40 @@ async function groupC(ctx: LabContext, t: TestContext) {
               });
             }
           });
-          const navigations: string[] = [];
+          // Document identity, not framenavigated: a unique sentinel per document (installed
+          // before any navigation) plus every main-frame document request and load event.
+          await page.addInitScript(() => {
+            const w = window as unknown as { __c3Document?: string };
+            w.__c3Document = `${Date.now().toString(36)}-${Math.random()
+              .toString(36)
+              .slice(2)}-${Math.random().toString(36).slice(2)}`;
+          });
+          const documentRequests: string[] = [];
+          const frameNavigations: string[] = [];
           let loads = 0;
+          page.on('request', (request) => {
+            if (
+              request.isNavigationRequest() &&
+              request.frame() === page.mainFrame()
+            ) {
+              documentRequests.push(`${request.method()} ${request.url()}`);
+            }
+          });
           page.on('framenavigated', (frame) => {
-            if (frame === page.mainFrame()) navigations.push(frame.url());
+            if (frame === page.mainFrame()) frameNavigations.push(frame.url());
           });
           page.on('load', () => {
             loads += 1;
           });
+          const documentId = () =>
+            page.evaluate(
+              () =>
+                (window as unknown as { __c3Document?: string }).__c3Document ??
+                null,
+            );
+          const replacementReport = () =>
+            `main-frame document requests=${JSON.stringify(documentRequests)} loads=${loads} frame navigations=${JSON.stringify(frameNavigations)}`;
+          let initialDocument: string | null = null;
           const wake = () =>
             page.evaluate(() => {
               for (let i = 0; i < 4; i += 1) {
@@ -1309,6 +1377,10 @@ async function groupC(ctx: LabContext, t: TestContext) {
             });
           try {
             await page.goto(`${WEB_ORIGIN}/stories`);
+            initialDocument = await documentId();
+            assert.ok(initialDocument, 'initial document carries the sentinel');
+            assert.equal(documentRequests.length, 1, 'one initial document request');
+            assert.equal(loads, 1, 'one initial load');
             await waitUntil(
               () => refreshes.length === 1,
               BROWSER_WAIT,
@@ -1343,20 +1415,26 @@ async function groupC(ctx: LabContext, t: TestContext) {
             BROWSER_WAIT,
             'increased native session expiry',
           );
-          assert.equal(navigations.length, 1, 'no hard navigation after load');
-          assert.equal(loads, 1);
+          assert.equal(
+            await documentId(),
+            initialDocument,
+            `initial document replaced after renewal (${replacementReport()})`,
+          );
+          assert.equal(documentRequests.length, 1, replacementReport());
+          assert.equal(loads, 1, replacementReport());
           // Wake events after settlement observe only; they never start a second refresh.
           await wake();
           await delay(1000);
           assert.equal(refreshCount, 1, 'cooldown: wake after settlement is observation only');
-          const settledNavigations = navigations.length;
           await delay(61_000);
           assert.equal(refreshCount, 1, 'exactly one refresh over the 60s window');
           assert.equal(
-            navigations.length,
-            settledNavigations,
-            'no extra navigation after settlement',
+            await documentId(),
+            initialDocument,
+            `initial document replaced during the 60s window (${replacementReport()})`,
           );
+          assert.equal(documentRequests.length, 1, replacementReport());
+          assert.equal(loads, 1, replacementReport());
           const cookies = await context.cookies(WEB_ORIGIN);
           assert.ok(
             cookies.some((c) => /session_token/.test(c.name)),
@@ -1598,10 +1676,47 @@ async function groupD(ctx: LabContext, t: TestContext) {
     { timeout: GROUP_TIMEOUT },
     async () => {
       await withBrowserSession(WEB_ORIGIN, cookie, async ({ context }) => {
+        // Per-document sentinel and stream registry, installed before any navigation.
+        await context.addInitScript(() => {
+          const w = window as unknown as {
+            __d3Document?: string;
+            __d3Streams?: Array<{ readyState: number }>;
+          };
+          w.__d3Document = `${Date.now().toString(36)}-${Math.random()
+            .toString(36)
+            .slice(2)}-${Math.random().toString(36).slice(2)}`;
+          const streams: Array<{ readyState: number }> = [];
+          w.__d3Streams = streams;
+          const holder = window as unknown as {
+            EventSource: new (url: string | URL, init?: unknown) => { readyState: number };
+          };
+          const Native = holder.EventSource;
+          holder.EventSource = class extends Native {
+            constructor(url: string | URL, init?: unknown) {
+              super(url, init);
+              streams.push(this);
+            }
+          };
+        });
         const page = await context.newPage();
-        const gate = deferred();
-        let fetched = false;
+        const gate = deferred(); // holds the actual resolution PUT response
+        const release = deferred(); // holds the owner-change observation
+        let putFetched = false;
+        let putStatus: number | null = null;
+        let putRequest: import('playwright').Request | null = null;
+        let putFulfillError: string | null = null;
         let released = false;
+        const putOutcome = deferred<{ kind: 'finished' | 'failed'; failure: string | null }>();
+        page.on('requestfinished', (request) => {
+          if (request === putRequest) {
+            putOutcome.resolve({ kind: 'finished', failure: request.failure()?.errorText ?? null });
+          }
+        });
+        page.on('requestfailed', (request) => {
+          if (request === putRequest) {
+            putOutcome.resolve({ kind: 'failed', failure: request.failure()?.errorText ?? 'unknown' });
+          }
+        });
         await page.route(
           /\/api\/web\/v1\/stories\/[^/]+\/resolutions\/[^/]+$/,
           async (route) => {
@@ -1609,13 +1724,52 @@ async function groupD(ctx: LabContext, t: TestContext) {
               await route.continue();
               return;
             }
+            putRequest = route.request();
             const response = await route.fetch();
-            fetched = true;
+            putStatus = response.status();
+            putFetched = true;
             await gate.promise;
-            if (released) await route.fulfill({ response });
-            else await route.abort();
+            if (released) {
+              await route
+                .fulfill({ response })
+                .catch((error: unknown) => {
+                  putFulfillError = String(error);
+                });
+            } else {
+              await route.abort();
+            }
           },
         );
+        // The expected-tag observational bootstrap triggered by the owner-change wake.
+        let observationArmed = false;
+        let observationHeld = false;
+        let observationReleased = false;
+        const documentRequests: string[] = [];
+        page.on('request', (request) => {
+          if (
+            request.isNavigationRequest() &&
+            request.frame() === page.mainFrame()
+          ) {
+            documentRequests.push(`${request.method()} ${request.url()}`);
+          }
+        });
+        await page.route('**/api/web/v1/me', async (route) => {
+          if (!observationArmed) {
+            await route.continue();
+            return;
+          }
+          observationArmed = false;
+          observationHeld = true;
+          await release.promise;
+          if (observationReleased) await route.continue().catch(() => undefined);
+          else await route.abort().catch(() => undefined);
+        });
+        const documentId = () =>
+          page.evaluate(
+            () =>
+              (window as unknown as { __d3Document?: string }).__d3Document ??
+              null,
+          );
         try {
           const storyId = await startScriptedStory(
             ctx,
@@ -1625,9 +1779,14 @@ async function groupD(ctx: LabContext, t: TestContext) {
           await page
             .getByRole('button', { name: scriptedOpeningChoice })
             .click();
-          const start = Date.now();
-          while (!fetched && Date.now() - start < 10_000) await delay(100);
-          assert.ok(fetched, 'actual API response retained behind latch');
+          await waitUntil(
+            () => putFetched,
+            10_000,
+            'the actual resolution response retained behind the latch',
+          );
+          assert.equal(putStatus, 202, 'held response is the genuine admitted HTTP 202');
+          const originalDocument = await documentId();
+          assert.ok(originalDocument, 'original document carries the sentinel');
           const intentPrefix = 'offscreen:resolution-intent:v1:';
           // Original valid envelope from the real viewer/story key (never logged).
           const original = await page.evaluate(
@@ -1642,15 +1801,38 @@ async function groupD(ctx: LabContext, t: TestContext) {
             { prefix: intentPrefix, storyId },
           );
           assert.ok(original?.value, 'original intent envelope captured');
+
+          // Owner change plus wake; hold the resulting observation so the old activation
+          // is provably suspended in the original document before anything else happens.
           await replaceCookie(context, otherCookie);
+          observationArmed = true;
           await page.evaluate(() => {
             window.dispatchEvent(new Event('focus'));
             window.dispatchEvent(new Event('pageshow'));
           });
-          // Owner-change handling observed: the private choice control is gone.
-          await page
-            .getByRole('button', { name: scriptedOpeningChoice })
-            .waitFor({ state: 'hidden', timeout: BROWSER_WAIT });
+          await waitUntil(
+            () => observationHeld,
+            BROWSER_WAIT,
+            'the owner-change wake to start the held observation',
+          );
+          await waitUntil(
+            () =>
+              page.evaluate(() => {
+                const streams =
+                  (window as unknown as { __d3Streams?: Array<{ readyState: number }> })
+                    .__d3Streams ?? [];
+                return streams.length > 0 && streams.every((s) => s.readyState === 2);
+              }),
+            BROWSER_WAIT,
+            'the old activation to suspend (every EventSource closed)',
+          );
+          assert.equal(
+            await documentId(),
+            originalDocument,
+            'still the original document while the observation is held',
+          );
+          assert.equal(documentRequests.length, 1, 'no navigation before the observation resolves');
+
           // Distinct newer valid envelope at the SAME real viewer/story key.
           const newer = await page.evaluate(
             ({ prefix, storyId: id, originalValue }) => {
@@ -1695,16 +1877,80 @@ async function groupD(ctx: LabContext, t: TestContext) {
             (await readKey(newer.key)) === newer.replacement,
             'newer envelope seeded',
           );
+
+          // Release the stale 202 while the activation is suspended and the observation held.
           released = true;
           gate.resolve();
-          await delay(3000);
+          const outcome = await Promise.race([
+            putOutcome.promise,
+            delay(BROWSER_WAIT).then(() => null),
+          ]);
+          assert.ok(outcome, 'the held response reached a transport outcome');
+          assert.equal(
+            putFulfillError,
+            null,
+            'fulfilling the held response did not error (not transport-cancelled)',
+          );
+          assert.equal(
+            outcome.kind,
+            'finished',
+            `stale 202 delivered to the page; transport cancellation would be ${outcome.failure}`,
+          );
+          assert.equal(outcome.failure, null, 'delivery carried no transport failure');
+          // Flush several browser macrotasks so any stale completion handler has run.
+          await page.evaluate(
+            () =>
+              new Promise<void>((resolve) => {
+                let turns = 0;
+                const step = () => {
+                  turns += 1;
+                  if (turns >= 5) resolve();
+                  else setTimeout(step, 0);
+                };
+                setTimeout(step, 0);
+              }),
+          );
+          assert.equal(await documentId(), originalDocument, 'document unchanged after delivery');
           assert.ok(
             (await readKey(newer.key)) === newer.replacement,
-            'newer exact intent pointer byte-for-byte unchanged by stale late completion',
+            'newer exact intent pointer byte-for-byte unchanged by the delivered stale completion',
+          );
+
+          // Now release the observation: genuine owner-change handling and navigation.
+          observationReleased = true;
+          release.resolve();
+          await waitUntil(
+            () => documentRequests.length > 1,
+            BROWSER_WAIT,
+            'the replacement document request',
+          );
+          await page.waitForLoadState('load');
+          // Settle: no further main-frame document request for a quiet interval.
+          let settledCount = -1;
+          await waitUntil(
+            async () => {
+              const count = documentRequests.length;
+              await delay(1500);
+              const stable = count === documentRequests.length && count === settledCount;
+              settledCount = count;
+              return stable;
+            },
+            BROWSER_WAIT,
+            'the replacement document to settle',
+          );
+          await page.waitForLoadState('load');
+          const replacementDocument = await documentId();
+          assert.ok(replacementDocument, 'replacement document carries the sentinel');
+          assert.notEqual(replacementDocument, originalDocument, 'document was replaced');
+          assert.ok(
+            (await readKey(newer.key)) === newer.replacement,
+            'newer exact intent pointer byte-for-byte preserved in the replacement document',
           );
         } finally {
           released = false;
+          observationReleased = false;
           gate.resolve();
+          release.resolve();
         }
       });
     },
