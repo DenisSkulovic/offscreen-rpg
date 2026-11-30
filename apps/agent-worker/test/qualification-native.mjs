@@ -528,7 +528,7 @@ export async function createNativeAdapters(args, deps = {}) {
     }
     return true;
   };
-  const observe = async ({ budgetMs } = {}) => {
+  const observeBody = async ({ budgetMs } = {}) => {
     const journaled = hydrate(); // persistent identity authority before any live evidence or serving observation
     const owner = readOwner();
     const record = readRecord();
@@ -575,6 +575,7 @@ export async function createNativeAdapters(args, deps = {}) {
         const frozen = journaled.tuples.get(live.uid) ?? fresh.get(live.uid) ?? null;
         for (const [other, t] of journaled.tuples) if (other !== live.uid && t.name === live.name) throw refuse('pod-name-reused', 'A new Pod UID uses the name of a journaled Pod.');
         if (frozen !== null && ['name', 'node', 'containerId', 'restartCount'].some((k) => frozen[k] !== live[k])) throw refuse('pod-identity-drift', 'A frozen Pod UID changed container, restart count or node.');
+        if (!isInitialStage) servingWatcherRecords(live); // a serving incarnation needs its exact watch row and follower marker
         const generation = await generationOf({ ...live, admittedNodes: admitted }, deadline);
         row.generation = remember({ ...live, generation }, journaled).generation;
       }
@@ -629,6 +630,24 @@ export async function createNativeAdapters(args, deps = {}) {
     };
   };
 
+  /**
+   * Every fresh-qualification boundary after `initial` needs a live exact running watcher before and after. Initial is
+   * the only pre-watcher exemption. Missing (legacy), invalid, dead, reused or closed custody refuses.
+   */
+  const isInitialStage = args.stage === 'initial';
+  const requireLiveWatcher = () => {
+    if (isInitialStage) return;
+    const c = custodyNow();
+    if (c.legacy) throw refuse('watcher-missing', 'No watcher custody exists for this run.');
+    if (c.state !== 'running') throw refuse('watcher-not-running', `Watcher custody is ${c.state}, not a running watcher.`);
+  };
+  const observe = async (o = {}) => {
+    requireLiveWatcher();
+    const fence = await observeBody(o);
+    requireLiveWatcher();
+    return fence;
+  };
+
   // ---- normal client -------------------------------------------------------
   const client = {
     async run({ command, uuid, payload }) {
@@ -681,8 +700,10 @@ export async function createNativeAdapters(args, deps = {}) {
         let custody = 'live';
         // Identity-bracketed complete live read. A mismatch, unknown observation or failed live read refuses; the
         // retained copy is considered only when the exact Pod is positively gone (or explicitly requested).
+        if (retainedOnly !== true) requireLiveWatcher();
         const res = retainedOnly === true ? { gone: true } : await checkedLog(info, deadline);
         if (!res.gone) {
+          requireLiveWatcher();
           text = res.text;
           if (generationFromText(text) !== info.generation) throw refuse('generation-mismatch', 'Live log generation differs from the frozen tuple.');
         } else {
@@ -703,6 +724,7 @@ export async function createNativeAdapters(args, deps = {}) {
   const CG = '/sys/fs/cgroup';
   const metrics = {
     async capture({ podUid, phase, durationMs, budgetMs }) {
+      requireLiveWatcher();
       const deadline = deadlineOf(budgetMs);
       const info = await podInfo(podUid);
       // Exact frozen identity before and after every read; any change invalidates the whole capture (no retry).
@@ -734,6 +756,7 @@ export async function createNativeAdapters(args, deps = {}) {
       const after = await getPod(info.name, deadline);
       if (after === null) throw refuse('pod-identity-changed', 'The Pod vanished during the capture.');
       verifyPod(after, info);
+      requireLiveWatcher();
       const ev = parseKeyValues(eventsText);
       const cpu = parseKeyValues(cpuText);
       const memoryMax = intOf(String(max ?? '').trim());
@@ -810,6 +833,26 @@ export async function createNativeAdapters(args, deps = {}) {
     return rows;
   };
   const sameContainer = (r, info) => r.containerId === info.containerId && r.restartCount === info.restartCount && r.node === info.node;
+  /** Strict parse of one follower marker; `uid` names the file. Refuses a missing or malformed marker. */
+  const parseMeta = (uid) => {
+    const metaPath = join(runDir, metaFile(uid));
+    if (!fsx.existsSync(metaPath)) throw refuse('retained-meta-absent', 'No retained log marker for the Pod.');
+    let meta;
+    try { meta = JSON.parse(fsx.readFileSync(metaPath, 'utf8')); } catch { throw refuse('retained-meta-invalid', 'The retained log marker is malformed.'); }
+    if (!isRec(meta) || Object.keys(meta).length !== 9 || meta.format !== 1 || !META_STATES.includes(meta.state)) throw refuse('retained-meta-invalid', 'The retained log marker is malformed.');
+    return meta;
+  };
+  /**
+   * Serving admission: the watcher recorded this exact incarnation (name, node, container, restart count) and its
+   * follower marker matches and is pending or complete. An invalid marker or conflicting row refuses.
+   */
+  const servingWatcherRecords = (live) => {
+    const rows = watchRowsFor(live);
+    if (!rows.some((r) => sameContainer(r, live) && r.name === live.name)) throw refuse('watcher-row-missing', 'The watcher has no row for the serving incarnation.');
+    const meta = parseMeta(live.uid);
+    if (meta.uid !== live.uid || meta.name !== live.name || meta.node !== live.node || meta.containerId !== live.containerId || meta.restartCount !== live.restartCount) throw refuse('retained-meta-mismatch', 'The follower marker is for another identity.');
+    if (meta.state !== 'pending' && meta.state !== 'complete') throw refuse('watcher-follower-invalid', `The follower marker is ${meta.state}.`);
+  };
   /**
    * Retained stream for one frozen Pod: valid watcher custody before and after, exact complete meta, byte length and
    * hash, strictly parsed matching terminal watch rows and the unique original generation. Legacy unmarked runs are
@@ -822,11 +865,7 @@ export async function createNativeAdapters(args, deps = {}) {
       if (fsx.existsSync(join(runDir, metaFile(info.uid)))) throw refuse('retained-meta-orphan', 'A meta marker exists without watcher custody.');
       return { legacy: true, text: fsx.existsSync(file) ? strictText({ stdoutBytes: Buffer.from(fsx.readFileSync(file)) }) : '', watcherState: null };
     }
-    const metaPath = join(runDir, metaFile(info.uid));
-    if (!fsx.existsSync(metaPath)) throw refuse('retained-meta-absent', 'No retained log marker for the Pod.');
-    let meta;
-    try { meta = JSON.parse(fsx.readFileSync(metaPath, 'utf8')); } catch { throw refuse('retained-meta-invalid', 'The retained log marker is malformed.'); }
-    if (!isRec(meta) || Object.keys(meta).length !== 9 || meta.format !== 1 || !META_STATES.includes(meta.state)) throw refuse('retained-meta-invalid', 'The retained log marker is malformed.');
+    const meta = parseMeta(info.uid);
     if (meta.uid !== info.uid || meta.name !== info.name || meta.node !== info.node || meta.containerId !== info.containerId || meta.restartCount !== info.restartCount) throw refuse('retained-meta-mismatch', 'The retained log marker is for another identity.');
     if (meta.state !== 'complete') throw refuse('retained-incomplete', `The retained log is ${meta.state}.`);
     if (!fsx.existsSync(file)) throw refuse('retained-incomplete', 'The retained log file is missing.');

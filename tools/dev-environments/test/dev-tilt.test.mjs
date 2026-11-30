@@ -1,5 +1,5 @@
 import { createServer } from 'node:net';
-import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { EventEmitter } from 'node:events';
@@ -17,6 +17,11 @@ import {
   stopDevSession,
   scaleDevSlotWorkloads,
   writeDevSession,
+  classifyPortObservation,
+  collectDevLaunchPortRefusals,
+  observeOwnedLoopbackPortsSync,
+  probeLoopbackPortOccupied,
+  probeLoopbackPortOccupiedSync,
 } from '../src/application/dev-lifecycle.mjs';
 import {
   applySelectedSlotHostReadiness,
@@ -37,6 +42,7 @@ import {
 import {
   readRegistryJson,
   writeRegistry,
+  registryFilePath,
 } from '../src/domain/dev-worktree-registry.mjs';
 import {
   DEV_LOADED_RUNTIME_RECEIPT_SCHEMA,
@@ -1100,10 +1106,27 @@ test('repeated owned launches do not leak SIGINT or SIGTERM listeners', async ()
   assert.equal(process.listenerCount('SIGTERM'), beforeSigterm);
 });
 
+/** Actual matching v2 registry record: rollback requires registry custody. */
+function writeOwnedRegistry(registryRoot, worktree) {
+  writeRegistry(registryRoot, {
+    version: 2,
+    nextSequence: 3,
+    environmentsById: {
+      [FAKE_OWNER.slotId]: {
+        ...FAKE_OWNER,
+        ports: { ...FAKE_OWNER.ports },
+        worktreePath: worktree,
+      },
+    },
+    defaultEnvironmentByCheckout: { [worktree]: FAKE_OWNER.slotId },
+  });
+}
+
 function ownedLaunch(worktree, extra) {
   const sandbox = mkdtempSync(join(tmpdir(), 'offscreen-reg-'));
   const registryRoot = join(sandbox, 'registry');
   mkdirSync(registryRoot, { recursive: true });
+  writeOwnedRegistry(registryRoot, worktree);
   /** @type {string[]} */
   const lines = [];
   /** @type {{ namespace: string, role: string }[]} */
@@ -1130,6 +1153,7 @@ function ownedLaunch(worktree, extra) {
         runStackPreflight: () => okPreflight(),
         commandOnPath: () => true,
         probeLoopbackPortOccupied: alwaysFreeProbe,
+        portOccupied: () => false,
         spawnFn: fakeSpawn(),
         reconcileDevSlot: async () => ({
           ok: true,
@@ -2425,6 +2449,45 @@ test('T02 park rereads the owner from the registry: stale owner refuses with no 
   assert.ok(fx.harness.lines.some((l) => /rollback-incomplete:.*owner-mismatch/.test(l)), fx.harness.lines.join(' / '));
 });
 
+test('T01 registry removed after selection and before rollback: rollback-incomplete with zero signal/scale/session writes', async () => {
+  for (const mode of ['missing', 'unreadable']) {
+    const fx = txFixture(`registry-${mode}`);
+    const registryFile = registryFilePath(fx.harness.registryRoot);
+    assert.equal(existsSync(registryFile), true);
+    const signals = [];
+    await fx.harness.launch({
+      signal: (pid, sig) => signals.push(`${pid}:${sig}`),
+      reconcileDevSlot: async () => {
+        if (mode === 'missing') rmSync(registryFile);
+        else writeFileSync(registryFile, '{', 'utf8');
+        return {
+          ok: true,
+          readyForWorkloads: true,
+          workloadsTouched: true,
+          record: { ...FAKE_OWNER, worktreePath: fx.worktree },
+        };
+      },
+      fingerprintDevImageContext: () => ({ ok: false, reason: 'boom' }),
+    });
+    assert.deepEqual(signals, [], mode);
+    assert.equal(fx.harness.scaled.length, 0, mode);
+    assert.equal(existsSync(fx.file), false, mode);
+    assert.ok(
+      fx.harness.lines.some((l) =>
+        new RegExp(
+          `rollback-incomplete:.*${mode === 'missing' ? 'registry-missing' : 'owner-unreadable'}`,
+        ).test(l),
+      ),
+      fx.harness.lines.join(' / '),
+    );
+    assert.equal(
+      fx.harness.lines.some((l) => l.startsWith('startup-parked:')),
+      false,
+      mode,
+    );
+  }
+});
+
 async function forwardFixture(label, { fault = true, pidAlive, spawnPortForward, signal } = {}) {
   const fx = txFixture(label);
   let seam = null;
@@ -2498,4 +2561,235 @@ test('T02 forward child exiting before publication clears only its own pending',
   assert.equal(r.state, 'no-child');
   assert.equal(JSON.stringify(t.fx.state().session), before);
   await t.finish();
+});
+
+// ---- T02 port proof ------------------------------------------------------
+
+function listenOnce() {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => resolve(server));
+  });
+}
+
+async function closedPort() {
+  const server = await listenOnce();
+  const { port } = server.address();
+  await new Promise((resolve) => server.close(resolve));
+  return port;
+}
+
+test('T02 async probe: connect is occupied, ECONNREFUSED alone is free', async () => {
+  const server = await listenOnce();
+  const { port } = server.address();
+  assert.equal(await probeLoopbackPortOccupied('127.0.0.1', port), true);
+  await new Promise((resolve) => server.close(resolve));
+  assert.equal(await probeLoopbackPortOccupied('127.0.0.1', port), false);
+});
+
+test('T02 async probe: unexpected error is unknown, never free', async () => {
+  // An unresolvable host fails with ENOTFOUND/EAI_AGAIN, not ECONNREFUSED.
+  assert.equal(
+    await probeLoopbackPortOccupied('host.invalid', 9),
+    'unknown',
+  );
+});
+
+test('T02 sync probe: real occupied/free and injected subprocess outcomes', async () => {
+  const server = await listenOnce();
+  const { port } = server.address();
+  assert.equal(probeLoopbackPortOccupiedSync(port), true);
+  await new Promise((resolve) => server.close(resolve));
+  assert.equal(probeLoopbackPortOccupiedSync(port), false);
+  const run = (result) => () => result;
+  assert.equal(probeLoopbackPortOccupiedSync(1, run({ status: 0 })), true);
+  assert.equal(probeLoopbackPortOccupiedSync(1, run({ status: 10 })), false);
+  for (const outcome of [
+    { status: 1 }, // timeout or any other connect error
+    { status: 2 },
+    { status: null, signal: 'SIGKILL' },
+    { status: null, error: new Error('spawn failed') },
+    { status: 10, error: new Error('late error') },
+    {},
+    null,
+  ]) {
+    assert.equal(
+      probeLoopbackPortOccupiedSync(1, run(outcome)),
+      'unknown',
+      JSON.stringify(outcome),
+    );
+  }
+  assert.equal(
+    probeLoopbackPortOccupiedSync(1, () => {
+      throw new Error('spawn threw');
+    }),
+    'unknown',
+  );
+});
+
+test('T02 classification and two-port observation: only a strict false is free', () => {
+  assert.equal(classifyPortObservation(true), 'occupied');
+  assert.equal(classifyPortObservation(false), 'free');
+  for (const value of [undefined, null, 0, '', 'unknown', 'free']) {
+    assert.equal(classifyPortObservation(value), 'unknown', String(value));
+  }
+  const ports = { game: 13_110, tilt: 13_111 };
+  const by = (table) => (port) => table[port];
+  assert.equal(
+    observeOwnedLoopbackPortsSync(ports, by({ 13110: false, 13111: false })),
+    false,
+  );
+  assert.equal(
+    observeOwnedLoopbackPortsSync(ports, by({ 13110: false, 13111: true })),
+    true,
+  );
+  assert.equal(
+    observeOwnedLoopbackPortsSync(ports, by({ 13110: 'unknown', 13111: true })),
+    true,
+  );
+  assert.equal(
+    observeOwnedLoopbackPortsSync(ports, by({ 13110: false, 13111: 'unknown' })),
+    'unknown',
+  );
+  assert.equal(
+    observeOwnedLoopbackPortsSync(ports, () => {
+      throw new Error('boom');
+    }),
+    'unknown',
+  );
+  assert.equal(observeOwnedLoopbackPortsSync({ game: 13_110 }, () => false), 'unknown');
+});
+
+test('T02 launch admission refuses unknown, missing or throwing probes', async () => {
+  const processDeps = { pidAlive: () => false, readStartTicks: () => null };
+  const refuse = (probeOccupied) =>
+    collectDevLaunchPortRefusals({
+      gamePort: 13_110,
+      tiltPort: 13_111,
+      session: null,
+      probeOccupied,
+      processDeps,
+    }).then((refusals) => refusals.map((r) => r.id));
+  assert.deepEqual(await refuse(async () => false), []);
+  assert.deepEqual(await refuse(async () => true), [
+    'foreign-game-port',
+    'foreign-tilt-port',
+  ]);
+  const unverified = ['unverified-game-port', 'unverified-tilt-port'];
+  assert.deepEqual(await refuse(async () => 'unknown'), unverified);
+  assert.deepEqual(await refuse(async () => undefined), unverified);
+  assert.deepEqual(await refuse(undefined), unverified);
+  assert.deepEqual(
+    await refuse(async () => {
+      throw new Error('probe rejected');
+    }),
+    unverified,
+  );
+});
+
+test('T02 automatic rollback: unknown or occupied ports never release; free does', async () => {
+  const cases = [
+    ['unknown', () => 'unknown', 'port_unverified'],
+    ['throws', () => { throw new Error('probe'); }, 'port_unverified'],
+    ['occupied', () => true, 'conflicting_listener'],
+  ];
+  for (const [label, portOccupied, reason] of cases) {
+    const fx = txFixture(`port-${label}`, { prior: true });
+    const before = readFileSync(fx.file, 'utf8');
+    const signals = [];
+    await fx.harness.launch({
+      portOccupied,
+      signal: (pid, sig) => signals.push(`${pid}:${sig}`),
+      reconcileDevSlot: async () => ({
+        ok: true,
+        readyForWorkloads: true,
+        workloadsTouched: true,
+        record: { ...FAKE_OWNER, worktreePath: fx.worktree },
+      }),
+      fingerprintDevImageContext: () => ({ ok: false, reason: 'boom' }),
+    });
+    assert.deepEqual(signals, [], label);
+    assert.equal(fx.harness.scaled.length, 0, label);
+    assert.equal(readFileSync(fx.file, 'utf8'), before, label);
+    assert.ok(
+      fx.harness.lines.some((l) => new RegExp(`rollback-incomplete:.*${reason}`).test(l)),
+      `${label}: ${fx.harness.lines.join(' / ')}`,
+    );
+    assert.equal(
+      fx.harness.lines.some((l) => l.startsWith('startup-parked:')),
+      false,
+      label,
+    );
+  }
+  const ok = txFixture('port-free', { prior: true });
+  await ok.harness.launch({
+    portOccupied: () => false,
+    reconcileDevSlot: async () => ({
+      ok: true,
+      readyForWorkloads: true,
+      workloadsTouched: true,
+      record: { ...FAKE_OWNER, worktreePath: ok.worktree },
+    }),
+    fingerprintDevImageContext: () => ({ ok: false, reason: 'boom' }),
+  });
+  assert.ok(ok.harness.lines.some((l) => l.startsWith('startup-parked:')));
+});
+
+test('T02 rollback production default observes both owned loopback ports', async () => {
+  // No injected seam: the real sync probe must see a real listener on the
+  // owned game port and refuse to release.
+  let server = null;
+  try {
+    server = await new Promise((resolve, reject) => {
+      const s = createServer();
+      s.once('error', reject);
+      s.listen(FAKE_OWNER.ports.game, '127.0.0.1', () => resolve(s));
+    });
+  } catch {
+    // Already occupied by something else: equally a listener.
+  }
+  try {
+    const fx = txFixture('port-default', { prior: true });
+    await fx.harness.launch({
+      portOccupied: undefined,
+      reconcileDevSlot: async () => ({
+        ok: true,
+        readyForWorkloads: true,
+        workloadsTouched: true,
+        record: { ...FAKE_OWNER, worktreePath: fx.worktree },
+      }),
+      fingerprintDevImageContext: () => ({ ok: false, reason: 'boom' }),
+    });
+    assert.equal(fx.harness.scaled.length, 0);
+    assert.ok(
+      fx.harness.lines.some((l) => /rollback-incomplete:.*conflicting_listener/.test(l)),
+      fx.harness.lines.join(' / '),
+    );
+  } finally {
+    if (server) await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('T02 legacy web forward supervisor refuses on unverified ports', async () => {
+  for (const [seen, reason] of [
+    ['unknown', 'port_unverified'],
+    [undefined, 'port_unverified'],
+    [true, 'foreign_port'],
+  ]) {
+    let spawned = 0;
+    const result = await superviseOwnedWebPortForward({
+      sessionActive: () => true,
+      backendReady: async () => true,
+      portOccupied: async () => seen,
+      spawnForward: () => {
+        spawned += 1;
+        return { pid: null, onExit: () => {} };
+      },
+      readStartTicks: () => null,
+      recordForward: () => {},
+      sleep: async () => {},
+    });
+    assert.deepEqual([result.ok, result.reason, spawned], [false, reason, 0]);
+  }
 });

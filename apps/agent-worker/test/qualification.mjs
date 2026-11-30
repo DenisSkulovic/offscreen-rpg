@@ -809,8 +809,9 @@ export async function runStage({ args, adapters: a }) {
     evidence = { ok: false, reasons: [...new Set([...evidence.reasons, 'window-exhausted'])] };
   }
   if (stage === 'finalize' && evidence.ok !== true) {
-    // A final observation that could not be taken is never a clean finalize: durable invalidation before stage-end.
-    appendRecords(path, fsx, [{ type: 'invalidate', stage, attempt, reason: `final-observation-unavailable:${after.unobserved === true ? after.reason ?? 'error' : evidence.reasons.join('+')}` }]);
+    // Final evidence that could not be taken or is invalid (including a failed watcher) is never a clean finalize:
+    // durable invalidation before stage-end. The detailed observation failure stays in the stage-end evidence reasons.
+    appendRecords(path, fsx, [{ type: 'invalidate', stage, attempt, reason: 'final-evidence-invalid' }]);
   }
   const stageEnd = {
     type: 'stage-end', stage, runId, at: at(), attempt, fence: after, evidence, halt: halted !== null || !evidence.ok,

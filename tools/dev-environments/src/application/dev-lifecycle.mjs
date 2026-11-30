@@ -308,25 +308,26 @@ function verifiedOwnedPortHolder(session, processDeps, kind) {
 export async function collectDevLaunchPortRefusals(input) {
   /** @type {DevRefusal[]} */
   const refusals = [];
-  const gameOccupied = await input.probeOccupied(LOOPBACK, input.gamePort);
-  const tiltOccupied = await input.probeOccupied(LOOPBACK, input.tiltPort);
-  if (
-    gameOccupied &&
-    !verifiedOwnedPortHolder(input.session, input.processDeps, 'game')
-  ) {
-    refusals.push({
-      id: 'foreign-game-port',
-      message: `${LOOPBACK}:${input.gamePort} is in use by a non-owned listener.`,
-    });
-  }
-  if (
-    tiltOccupied &&
-    !verifiedOwnedPortHolder(input.session, input.processDeps, 'tilt')
-  ) {
-    refusals.push({
-      id: 'foreign-tilt-port',
-      message: `${LOOPBACK}:${input.tiltPort} is in use by a non-owned listener.`,
-    });
+  const gameSeen = await observeLoopbackPort(input.probeOccupied, input.gamePort);
+  const tiltSeen = await observeLoopbackPort(input.probeOccupied, input.tiltPort);
+  for (const [label, port, seen, holder] of [
+    ['game', input.gamePort, gameSeen, 'game'],
+    ['tilt', input.tiltPort, tiltSeen, 'tilt'],
+  ]) {
+    if (seen === 'unknown') {
+      refusals.push({
+        id: `unverified-${label}-port`,
+        message: `${LOOPBACK}:${port} could not be proven free or owned; refusing admission.`,
+      });
+    } else if (
+      seen === 'occupied' &&
+      !verifiedOwnedPortHolder(input.session, input.processDeps, holder)
+    ) {
+      refusals.push({
+        id: `foreign-${label}-port`,
+        message: `${LOOPBACK}:${port} is in use by a non-owned listener.`,
+      });
+    }
   }
   return refusals;
 }
@@ -492,6 +493,8 @@ export function rollbackFailedOwnedStartup(input) {
         ((ns, role) => scaleDevSlotWorkloads(ns, spawnSync, [role])),
       readDesiredReplicas:
         input.readDesiredReplicas ?? ((ns) => readDevSlotDesiredReplicas(ns)),
+      portOccupied:
+        input.portOccupied ?? ((ports) => observeOwnedLoopbackPortsSync(ports)),
       ...agentInputs,
     });
   } catch (error) {
@@ -600,7 +603,7 @@ export function readDevSlotDesiredReplicas(namespace, spawnFn = spawnSync) {
  * @param {{
  *   sessionActive: () => boolean,
  *   backendReady: () => Promise<boolean> | boolean,
- *   portOccupied: () => Promise<boolean> | boolean,
+ *   portOccupied: () => Promise<PortObservation> | PortObservation,
  *   spawnForward: () => { pid: number | null, onExit: (cb: (code: number | null) => void) => void },
  *   readStartTicks: (pid: number) => string | null,
  *   recordForward: (record: { pid: number, processStartTicks: string | null }) => void,
@@ -620,8 +623,20 @@ export async function superviseOwnedWebPortForward(input) {
       await sleep(Math.min(1_000, 50 * (attempt + 1)));
       continue;
     }
-    if (!input.startOwnedForward && (await input.portOccupied())) {
-      return { ok: false, reason: 'foreign_port', attempts: attempt };
+    if (!input.startOwnedForward) {
+      let seen = 'unknown';
+      try {
+        seen = classifyPortObservation(await input.portOccupied());
+      } catch {
+        seen = 'unknown';
+      }
+      if (seen !== 'free') {
+        return {
+          ok: false,
+          reason: seen === 'occupied' ? 'foreign_port' : 'port_unverified',
+          attempts: attempt,
+        };
+      }
     }
     if (input.startOwnedForward) {
       // v2: one awaited transaction (lock, reread, intent, spawn, publish).
@@ -895,40 +910,117 @@ function commandOnPath(name) {
 }
 
 /**
- * @param {string} host
- * @param {number} port
- * @returns {Promise<boolean>}
+ * Loopback port observation. `true` = a connect succeeded (occupied), `false`
+ * = ECONNREFUSED alone (positively free), `'unknown'` = timeout, any other
+ * error, subprocess failure or anything unrecognised. Only a strict `false`
+ * is proof that a port is free; every unsafe admission or release refuses on
+ * anything else, including a missing probe.
+ *
+ * @typedef {true | false | 'unknown'} PortObservation
  */
-function probeLoopbackPortOccupiedSync(port) {
-  const probe = spawnSync(
-    process.execPath,
-    [
-      '-e',
-      `
+export const PORT_OBSERVATION_UNKNOWN = 'unknown';
+const SYNC_PROBE_EXIT_FREE = 10;
+
+/** @param {unknown} value @returns {'occupied' | 'free' | 'unknown'} */
+export function classifyPortObservation(value) {
+  if (value === true) return 'occupied';
+  if (value === false) return 'free';
+  return 'unknown';
+}
+
+/**
+ * @param {number} port
+ * @param {typeof spawnSync} [run]
+ * @returns {PortObservation}
+ */
+export function probeLoopbackPortOccupiedSync(port, run = spawnSync) {
+  let probe;
+  try {
+    probe = run(
+      process.execPath,
+      [
+        '-e',
+        `
     const net = require('node:net');
     const socket = net.connect({ host: '127.0.0.1', port: ${Number(port)}, timeout: 200 });
     socket.on('connect', () => { socket.destroy(); process.exit(0); });
     socket.on('timeout', () => { socket.destroy(); process.exit(1); });
-    socket.on('error', () => process.exit(1));
+    socket.on('error', (error) => process.exit(error && error.code === 'ECONNREFUSED' ? ${SYNC_PROBE_EXIT_FREE} : 1));
   `,
-    ],
-    { stdio: 'ignore' },
-  );
-  return probe.status === 0;
+      ],
+      { stdio: 'ignore', timeout: 5_000 },
+    );
+  } catch {
+    return PORT_OBSERVATION_UNKNOWN;
+  }
+  if (!probe || probe.error || probe.signal) return PORT_OBSERVATION_UNKNOWN;
+  if (probe.status === 0) return true;
+  if (probe.status === SYNC_PROBE_EXIT_FREE) return false;
+  return PORT_OBSERVATION_UNKNOWN;
 }
 
+/**
+ * Observe both owned loopback ports. `false` only when both are positively
+ * free; `true` when either is occupied; otherwise unknown.
+ *
+ * @param {{ game: number, tilt: number }} ports
+ * @param {(port: number) => unknown} [probe]
+ * @returns {PortObservation}
+ */
+export function observeOwnedLoopbackPortsSync(
+  ports,
+  probe = probeLoopbackPortOccupiedSync,
+) {
+  let unknown = false;
+  for (const port of [ports?.game, ports?.tilt]) {
+    let seen = 'unknown';
+    try {
+      seen = Number.isInteger(port) ? classifyPortObservation(probe(port)) : 'unknown';
+    } catch {
+      seen = 'unknown';
+    }
+    if (seen === 'occupied') return true;
+    if (seen !== 'free') unknown = true;
+  }
+  return unknown ? PORT_OBSERVATION_UNKNOWN : false;
+}
+
+/**
+ * @param {string} host
+ * @param {number} port
+ * @returns {Promise<PortObservation>}
+ */
 export function probeLoopbackPortOccupied(host, port) {
   return new Promise((resolve) => {
     const socket = createConnection({ host, port, timeout: 500 }, () => {
       socket.destroy();
       resolve(true);
     });
-    socket.on('error', () => resolve(false));
+    socket.on('error', (error) => {
+      socket.destroy();
+      resolve(error?.code === 'ECONNREFUSED' ? false : PORT_OBSERVATION_UNKNOWN);
+    });
     socket.on('timeout', () => {
       socket.destroy();
-      resolve(false);
+      resolve(PORT_OBSERVATION_UNKNOWN);
     });
   });
+}
+
+/**
+ * Safe async observation: a missing, throwing or rejecting probe is unknown.
+ *
+ * @param {((host: string, port: number) => unknown) | undefined} probe
+ * @param {number} port
+ * @returns {Promise<'occupied' | 'free' | 'unknown'>}
+ */
+async function observeLoopbackPort(probe, port) {
+  if (typeof probe !== 'function') return 'unknown';
+  try {
+    return classifyPortObservation(await probe(LOOPBACK, port));
+  } catch {
+    return 'unknown';
+  }
 }
 
 function pidAlive(pid) {
@@ -1040,8 +1132,9 @@ function runOwnedEnvironmentParkOperation(input, slotLockHandle = null) {
       return incomplete('pending-spawn');
     }
     // Fresh owner under the lock (EXECUTION 3); the selection is not authority.
+    // A missing or unreadable registry is never replaced by the injected
+    // owner: the v2 rollback path requires matching registry custody.
     let registryOwner = null;
-    let registryPresent = true;
     try {
       registryOwner =
         readExistingRegistryV2(input.registryRoot).environmentsById?.[
@@ -1049,24 +1142,21 @@ function runOwnedEnvironmentParkOperation(input, slotLockHandle = null) {
         ] ?? null;
     } catch (error) {
       if (isAllocatorRefusal(error) && error.id === 'registry-missing') {
-        registryPresent = false; // injected-owner fixtures without a registry
-      } else {
-        return incomplete('owner-unreadable');
+        return incomplete('registry-missing');
       }
+      return incomplete('owner-unreadable');
     }
-    if (registryPresent) {
-      if (
-        !registryOwner ||
-        registryOwner.slotId !== input.owner.slotId ||
-        registryOwner.namespace !== input.owner.namespace ||
-        registryOwner.ports?.game !== input.owner.ports?.game ||
-        registryOwner.ports?.tilt !== input.owner.ports?.tilt ||
-        registryOwner.worktreePath !== input.worktree
-      ) {
-        return incomplete('owner-mismatch');
-      }
-      input = { ...input, owner: registryOwner };
+    if (
+      !registryOwner ||
+      registryOwner.slotId !== input.owner.slotId ||
+      registryOwner.namespace !== input.owner.namespace ||
+      registryOwner.ports?.game !== input.owner.ports?.game ||
+      registryOwner.ports?.tilt !== input.owner.ports?.tilt ||
+      registryOwner.worktreePath !== input.worktree
+    ) {
+      return incomplete('owner-mismatch');
     }
+    input = { ...input, owner: registryOwner };
     const expected = input.expectedIncarnation ?? null;
     if (expected) {
       const s = latest.state === 'present' ? latest.session : null;
@@ -1120,7 +1210,9 @@ function runOwnedEnvironmentParkOperation(input, slotLockHandle = null) {
           scaleDevSlotWorkloads(namespace, spawnSync, [role])),
       readDesiredReplicas:
         deps.readDesiredReplicas ?? ((ns) => readDevSlotDesiredReplicas(ns)),
-      portOccupied: deps.portOccupied,
+      // Production default: both owned loopback ports must be positively free.
+      portOccupied:
+        deps.portOccupied ?? ((ports) => observeOwnedLoopbackPortsSync(ports)),
       ...agentInputs,
     });
     const log = deps.log ?? ((line) => console.error(line));
@@ -1179,6 +1271,7 @@ function runOwnedEnvironmentParkOperation(input, slotLockHandle = null) {
     readAgentWorkerRecord: deps.readAgentWorkerRecord,
     agentPark: deps.agentPark,
     agentParkTimeoutMs: deps.agentParkTimeoutMs,
+    portOccupied: deps.portOccupied,
   });
 }
 
@@ -2266,8 +2359,14 @@ async function runScopedDevTiltLaunch(deps) {
         ) {
           return { state: 'refused', reason: 'forward-not-gone' };
         }
-        if (await probeOccupied(LOOPBACK, gamePort)) {
-          return { state: 'refused', reason: 'foreign_port' };
+        {
+          const seen = await observeLoopbackPort(probeOccupied, gamePort);
+          if (seen !== 'free') {
+            return {
+              state: 'refused',
+              reason: seen === 'occupied' ? 'foreign_port' : 'port_unverified',
+            };
+          }
         }
         const intent = buildPendingRecord({
           base,
@@ -2389,8 +2488,12 @@ async function runScopedDevTiltLaunch(deps) {
         }),
         { gamePort, fetch: deps.fetch },
       );
-      const gameOcc = await probeOccupied(LOOPBACK, gamePort);
-      const tiltOcc = await probeOccupied(LOOPBACK, tiltPort);
+      const gameSeen = await observeLoopbackPort(probeOccupied, gamePort);
+      const tiltSeen = await observeLoopbackPort(probeOccupied, tiltPort);
+      // An unverified port is never announced as ready or free.
+      if (gameSeen === 'unknown' || tiltSeen === 'unknown') return;
+      const gameOcc = gameSeen === 'occupied';
+      const tiltOcc = tiltSeen === 'occupied';
       const latest = latestSession();
       const gameOwned = verifiedOwnedPortHolder(
         latest,
@@ -2550,10 +2653,7 @@ export async function runDevEnvironmentStop(selection, deps = {}) {
                 ((namespace) => readDevSlotDesiredReplicas(namespace)),
               portOccupied:
                 deps.portOccupied ??
-                ((ports) =>
-                  [ports.game, ports.tilt].some((port) =>
-                    probeLoopbackPortOccupiedSync(port),
-                  )),
+                ((ports) => observeOwnedLoopbackPortsSync(ports)),
             });
           },
         ),

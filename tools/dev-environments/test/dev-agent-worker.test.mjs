@@ -568,7 +568,7 @@ function parkFixture({ phase = 'active', record, session = true, sessionExtra = 
     sleep: (ms) => { clock += ms; log.push('sleep'); },
     now: () => clock,
   };
-  const park = (extra = {}) => parkSelectedEnvironment({
+  const park = (extra = {}) => parkSelectedEnvironment({ portOccupied: () => false,
     owner,
     sessionRoot: sessions,
     processDeps: { pidAlive: (pid) => running.has(pid), readStartTicks: () => '100' },
@@ -742,7 +742,7 @@ test('T05 rollback uses the selected current record: missing session, parked ret
     worktree: mkdtempSync(join(tmpdir(), 'offscreen-wt-')), owner: f.owner, registryRoot: f.root, reason: 'test',
     signal: () => {}, pidAlive: () => false, readStartTicks: () => '100', scaleRole: () => {}, ownedProcessPoll: () => {},
     readDesiredReplicas: () => ({ ...Object.fromEntries(SIX.map((x) => [x, 0])), 'agent-worker': f.k.replicas }),
-    log: (l) => logs.push(l), slotLock: f.lock, agentPark: f.agentPark, ...extra,
+    log: (l) => logs.push(l), slotLock: f.lock, agentPark: f.agentPark, portOccupied: () => false, ...extra,
   });
   const noSession = parkFixture({ session: false });
   try {

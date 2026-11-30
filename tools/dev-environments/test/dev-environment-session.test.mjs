@@ -433,7 +433,7 @@ test('owned park scales six roles, clears the reservation, and repeats cleanly',
     pidAlive: (pid) => running.has(pid),
     readStartTicks: () => '100',
   };
-  const first = parkSelectedEnvironment({
+  const first = parkSelectedEnvironment({ portOccupied: () => false,
     owner: record,
     sessionRoot: sessions,
     processDeps: stopping,
@@ -452,7 +452,7 @@ test('owned park scales six roles, clears the reservation, and repeats cleanly',
   assert.equal(scaled.length, 6);
   assert.equal(lease, null);
   assert.equal(first.tenantIdentity.resourceUids.namespace, 'uid-dev-3');
-  const second = parkSelectedEnvironment({
+  const second = parkSelectedEnvironment({ portOccupied: () => false,
     owner: record,
     sessionRoot: sessions,
     processDeps: stopping,
@@ -479,7 +479,7 @@ test('one failed deployment keeps the reservation and session for retry', () => 
   const sessions = environmentSessionRoot(root);
   writeEnvironmentSession(sessions, sessionFor(record));
   const running = new Set([40, 41]);
-  const result = parkSelectedEnvironment({
+  const result = parkSelectedEnvironment({ portOccupied: () => false,
     owner: record,
     sessionRoot: sessions,
     processDeps: {
@@ -512,21 +512,21 @@ test('stale process, foreign lease and foreign consumer do not scale', () => {
   const sessions = environmentSessionRoot(root);
   writeEnvironmentSession(sessions, sessionFor(record));
   const scaled = [];
-  const stale = parkSelectedEnvironment({
+  const stale = parkSelectedEnvironment({ portOccupied: () => false,
     owner: { ...record, lease: { pid: 40, startTimeJiffies: '100' } },
     sessionRoot: sessions,
     processDeps: { pidAlive: () => true, readStartTicks: () => '404' },
     scaleRole: () => scaled.push('scaled'),
   });
   assert.equal(stale.reason, 'start_time_mismatch');
-  const foreign = parkSelectedEnvironment({
+  const foreign = parkSelectedEnvironment({ portOccupied: () => false,
     owner: record,
     sessionRoot: sessions,
     processDeps: alive,
     scaleRole: () => scaled.push('scaled'),
   });
   assert.equal(foreign.reason, 'foreign_lease');
-  const consumer = parkSelectedEnvironment({
+  const consumer = parkSelectedEnvironment({ portOccupied: () => false,
     owner: { ...record, lease: { pid: 40, startTimeJiffies: '100' } },
     sessionRoot: sessions,
     processDeps: alive,
@@ -544,7 +544,7 @@ test('stale process, foreign lease and foreign consumer do not scale', () => {
   };
   const noopSessions = environmentSessionRoot(noopRoot);
   writeEnvironmentSession(noopSessions, sessionFor(noopRecord));
-  const noop = parkSelectedEnvironment({
+  const noop = parkSelectedEnvironment({ portOccupied: () => false,
     owner: noopRecord,
     sessionRoot: noopSessions,
     processDeps: alive,
@@ -560,7 +560,7 @@ test('stale process, foreign lease and foreign consumer do not scale', () => {
 
   const order = [];
   const ordered = new Set([40, 41]);
-  const orderedResult = parkSelectedEnvironment({
+  const orderedResult = parkSelectedEnvironment({ portOccupied: () => false,
     owner: { ...record, lease: { pid: 40, startTimeJiffies: '100' } },
     sessionRoot: sessions,
     processDeps: {
@@ -797,7 +797,7 @@ test('park records signal-failed when SIGTERM throws and retains reservation wit
   writeEnvironmentSession(sessions, { ...sessionFor(record), pid: 50 });
   const processState = { alive: true, startTicks: '100' };
   const scaled = [];
-  const result = parkSelectedEnvironment({
+  const result = parkSelectedEnvironment({ portOccupied: () => false,
     owner: record,
     sessionRoot: sessions,
     processDeps: {
@@ -841,7 +841,7 @@ test('park records signal-failed when SIGKILL throws after the polite wait', () 
   const processState = { alive: true, startTicks: '100' };
   const scaled = [];
   const signals = [];
-  const result = parkSelectedEnvironment({
+  const result = parkSelectedEnvironment({ portOccupied: () => false,
     owner: record,
     sessionRoot: sessions,
     processDeps: {
@@ -876,7 +876,7 @@ test('park records process-stop-incomplete when owned process survives SIGKILL',
   writeEnvironmentSession(sessions, { ...sessionFor(record), pid: 50 });
   const processState = { alive: true, startTicks: '100' };
   const scaled = [];
-  const result = parkSelectedEnvironment({
+  const result = parkSelectedEnvironment({ portOccupied: () => false,
     owner: record,
     sessionRoot: sessions,
     processDeps: {
@@ -968,7 +968,7 @@ test('park signal failure leaves a foreign peer process untouched', () => {
   };
   const foreignSignals = [];
   const scaled = [];
-  const failed = parkSelectedEnvironment({
+  const failed = parkSelectedEnvironment({ portOccupied: () => false,
     owner: recordA,
     sessionRoot: sessions,
     processDeps: {
@@ -1556,7 +1556,7 @@ test('park, stop and adoption refuse a pending spawn without signal, scale or wr
       },
     };
     const live = procs(new Map([[40, '100'], [41, '100']]));
-    const parkRead = parkSelectedEnvironment({
+    const parkRead = parkSelectedEnvironment({ portOccupied: () => false,
       owner: rig.record,
       sessionRoot: rig.sessions,
       processDeps: live,
@@ -1569,7 +1569,7 @@ test('park, stop and adoption refuse a pending spawn without signal, scale or wr
     assert.equal(parkRead.ok, false, kind);
     assert.equal(parkRead.reason, 'pending_spawn', kind);
     assert.equal(parkRead.released, false);
-    const parkInjected = parkSelectedEnvironment({
+    const parkInjected = parkSelectedEnvironment({ portOccupied: () => false,
       owner: rig.record,
       sessionRoot: rig.sessions,
       session: rig.session,
@@ -1741,7 +1741,7 @@ test('park verifies the forwarder before the already-parked idempotent return', 
   };
   // Tilt gone, forwarder still live and owned: must run verified stop, not succeed idempotently.
   const live = new Map([[41, '100']]);
-  const first = parkSelectedEnvironment({
+  const first = parkSelectedEnvironment({ portOccupied: () => false,
     ...common,
     processDeps: {
       pidAlive: (pid) => live.has(pid),
@@ -1759,7 +1759,7 @@ test('park verifies the forwarder before the already-parked idempotent return', 
   const rig2 = parkRig('offscreen-idem-unknown', parkedExtra);
   const before = rig2.bytes();
   scaled.length = 0;
-  const unknown = parkSelectedEnvironment({
+  const unknown = parkSelectedEnvironment({ portOccupied: () => false,
     owner: rig2.record,
     sessionRoot: rig2.sessions,
     processDeps: {
@@ -1777,7 +1777,7 @@ test('park verifies the forwarder before the already-parked idempotent return', 
   assert.equal(signals.includes('foreign'), false);
   // Both gone: idempotent.
   const rig3 = parkRig('offscreen-idem-gone', parkedExtra);
-  const gone = parkSelectedEnvironment({
+  const gone = parkSelectedEnvironment({ portOccupied: () => false,
     owner: rig3.record,
     sessionRoot: rig3.sessions,
     processDeps: { pidAlive: () => false, readStartTicks: () => null },
@@ -1786,7 +1786,7 @@ test('park verifies the forwarder before the already-parked idempotent return', 
   assert.equal(gone.reason, 'already_parked');
   // Historical reused PIDs in a parked record are not authority to signal.
   const rig4 = parkRig('offscreen-idem-reused', parkedExtra);
-  const reused = parkSelectedEnvironment({
+  const reused = parkSelectedEnvironment({ portOccupied: () => false,
     owner: rig4.record,
     sessionRoot: rig4.sessions,
     processDeps: procs(new Map([[40, '999'], [41, '999']])),
@@ -1815,7 +1815,7 @@ test('park never treats unreadable or missing /proc ticks as gone and never sign
     const rig = parkRig('offscreen-unknown-proc');
     const before = rig.bytes();
     const events = [];
-    const result = parkSelectedEnvironment({
+    const result = parkSelectedEnvironment({ portOccupied: () => false,
       owner: rig.record,
       sessionRoot: rig.sessions,
       processDeps: deps,
@@ -1836,7 +1836,7 @@ test('park never treats unreadable or missing /proc ticks as gone and never sign
   });
   let phase = 'ok';
   const events = [];
-  const result = parkSelectedEnvironment({
+  const result = parkSelectedEnvironment({ portOccupied: () => false,
     owner: rig.record,
     sessionRoot: rig.sessions,
     processDeps: {
@@ -1863,7 +1863,7 @@ test('park never signals a reused PID before TERM or KILL, and counts changed ti
   const signals = [];
   const scaled = [];
   // Initial nonparked reused PID: fail closed, nothing signalled or scaled.
-  const refused = parkSelectedEnvironment({
+  const refused = parkSelectedEnvironment({ portOccupied: () => false,
     owner: rig.record,
     sessionRoot: rig.sessions,
     processDeps: procs(new Map([[40, '999']])),
@@ -1895,3 +1895,83 @@ test('park never signals a reused PID before TERM or KILL, and counts changed ti
   assert.deepEqual(signals, [[40, 'SIGTERM']]);
   rig.cleanup();
 });
+
+// T02 port proof: only a strict `false` from the injected probe is a positive
+// free-port observation; every other value refuses release (no scale).
+const PORT_CASES = [
+  ['missing probe', undefined, 'port_unverified'],
+  ['unknown', () => 'unknown', 'port_unverified'],
+  ['probe throws', () => { throw new Error('probe'); }, 'port_unverified'],
+  ['non-boolean', () => 0, 'port_unverified'],
+  ['occupied', () => true, 'conflicting_listener'],
+];
+
+for (const parked of [false, true]) {
+  for (const [label, probe, reason] of PORT_CASES) {
+    test(`T02 ${parked ? 'already-parked' : 'active'} park refuses release when ports are ${label}`, () => {
+      const root = mkdtempSync(join(tmpdir(), 'offscreen-park-port-'));
+      const checkout = mkdtempSync(join(tmpdir(), 'offscreen-park-port-src-'));
+      const sessions = environmentSessionRoot(root);
+      const record = {
+        ...owner('dev-6', checkout),
+        lease: parked ? null : { pid: 40, startTimeJiffies: '100' },
+      };
+      writeEnvironmentSession(
+        sessions,
+        sessionFor(record, parked ? { parked: true, released: true } : {}),
+      );
+      const alive = new Set(parked ? [] : [40, 41]);
+      const scaled = [];
+      const input = {
+        owner: record,
+        sessionRoot: sessions,
+        processDeps: {
+          pidAlive: (pid) => alive.has(pid),
+          readStartTicks: () => '100',
+          sleep: () => {},
+        },
+        signal: (pid) => alive.delete(pid),
+        scaleRole: (_namespace, role) => scaled.push(role),
+        readDesiredReplicas: () =>
+          Object.fromEntries(
+            [
+              'game-web',
+              'game-api',
+              'game-authority',
+              'game-control',
+              'game-executor',
+              'game-relay',
+            ].map((role) => [role, parked || scaled.includes(role) ? 0 : 1]),
+          ),
+        ...(probe ? { portOccupied: probe } : {}),
+      };
+      const before = readEnvironmentSession(sessions, 'dev-6');
+      const result = parkSelectedEnvironment(input);
+      assert.equal(result.ok, false);
+      assert.equal(result.released, false);
+      assert.equal(result.reason, reason);
+      assert.deepEqual(scaled, []);
+      const after = readEnvironmentSession(sessions, 'dev-6');
+      if (parked) {
+        assert.deepEqual(after, before, 'already-parked refusal mutates nothing');
+      } else {
+        assert.notEqual(
+          after.released,
+          true,
+          'a failed observation never leaves a released record',
+        );
+        assert.equal(after.parkIncomplete, true);
+      }
+      // Positive free observation releases, from the same fixture.
+      const freed = parkSelectedEnvironment({
+        ...input,
+        portOccupied: () => false,
+      });
+      assert.equal(freed.ok, true);
+      assert.equal(freed.released, true);
+      assert.equal(freed.reason, parked ? 'already_parked' : 'parked');
+      rmSync(root, { recursive: true, force: true });
+      rmSync(checkout, { recursive: true, force: true });
+    });
+  }
+}

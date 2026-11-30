@@ -116,6 +116,26 @@ export function readWatcherCustody(fsx, runDir, { runId, instance }) {
 }
 
 /**
+ * True only when the run journal is valid, every begun stage has its end, the last record is this run's non-halted
+ * finalize end with ok evidence and no finalize invalidation, and a parseable matching receipt exists. Never throws.
+ */
+export function finalizeReceiptValid(fsx, runDir, { runId, instance }) {
+  try {
+    const journal = readRunJournal(join(runDir, 'journal.jsonl'), fsx);
+    if (!journal.ok) return false;
+    const recs = journal.records;
+    const last = recs[recs.length - 1];
+    if (last?.type !== 'stage-end' || last.stage !== 'finalize' || last.runId !== runId || last.halt !== false || last.evidence?.ok !== true) return false;
+    if (recs.some((r) => r.type === 'invalidate' || r.type === 'window-exhausted')) return false;
+    if (recs.filter((r) => r.type === 'stage-begin').length !== recs.filter((r) => r.type === 'stage-end').length) return false;
+    const receiptFile = join(runDir, 'receipt.json');
+    if (!fsx.existsSync(receiptFile)) return false;
+    const receipt = JSON.parse(fsx.readFileSync(receiptFile, 'utf8'));
+    return isRec(receipt) && receipt.runId === runId && receipt.instance === instance && Array.isArray(receipt.cases) && receipt.cases.length > 0 && Array.isArray(receipt.structural);
+  } catch { return false; }
+}
+
+/**
  * @param {{ instance: string, runId: string }} args
  * @param {{ repoRoot?: string, spawn?: Function, fs?: object, now?: () => string, onRecord?: (r: object) => void, signal?: AbortSignal,
  *   readPod?: (name: string, ctx: { namespace: string }) => Promise<object | null>, processIdentity?: () => ({ pid: number, processStartTicks: string | null }),
@@ -149,6 +169,8 @@ export async function runWatcher(args, deps = {}) {
   const stateRec = (state) => ({ format: 1, runId: args.runId, instance: args.instance, state });
   let state = 'running';
   const setState = (next) => { try { writePrivateJson(fsx, join(runDir, STATE_FILE), stateRec(next)); return true; } catch { return false; } };
+  let published = true; // false when the invalid (or closed) state could not be written: the live claimant must not outlive it
+  let terminate = () => {};
   if (!setState('running')) { throw new WatchError('state-write-failed'); }
 
   const namespace = `offscreen-${args.instance}`;
@@ -170,8 +192,11 @@ export async function runWatcher(args, deps = {}) {
   const invalidateCampaign = () => {
     if (state === 'invalid') return;
     state = 'invalid';
-    setState('invalid'); // sticky in memory even if this write fails; no later row resets it
+    // Sticky in memory even if this write fails; no later row resets it. A failed publication must not leave a live
+    // claimant advertising `running`: stop the watch and every follower and end the process.
+    if (!setState('invalid')) published = false;
     for (const f of followers.values()) invalidateFollower(f);
+    if (!published) terminate();
   };
   const writeMeta = (f, st) => {
     const bytes = f.size;
@@ -257,22 +282,22 @@ export async function runWatcher(args, deps = {}) {
       if (stopped) return;
       stopped = true;
       chain = chain.then(async () => {
-        const fin = (deps.finalized ?? (() => {
-          try {
-            const r = readRunJournal(journalPath, fsx).records;
-            const last = r[r.length - 1];
-            return last?.type === 'stage-end' && last.stage === 'finalize' && last.halt === false && fsx.existsSync(join(runDir, 'receipt.json'));
-          } catch { return false; }
-        }))();
+        const fin = (deps.finalized ?? (() => finalizeReceiptValid(fsx, runDir, args)))();
         const normal = fin === true && state === 'running';
         for (const f of followers.values()) {
           if (f.child && !f.closed) { try { f.child.kill('SIGTERM'); } catch { /* gone */ } }
           if (f.meta === 'pending' && (!f.logClosed || !normal)) invalidateFollowerForce(f);
         }
-        if (normal) { if (!setState('closed-after-finalize')) state = 'invalid'; else state = 'closed-after-finalize'; } else invalidateCampaign();
-        done({ records, followers: followers.size, exit, state });
+        if (normal) {
+          if (!setState('closed-after-finalize')) { state = 'invalid'; published = setState('invalid'); } else state = 'closed-after-finalize';
+        } else {
+          invalidateCampaign();
+          if (!published && setState('invalid')) published = true; // one more attempt now that everything is stopped
+        }
+        done({ records, followers: followers.size, exit, state, published });
       });
     };
+    terminate = () => { try { watch.kill('SIGTERM'); } catch { /* gone */ } finish(null); };
     function invalidateFollowerForce(f) { f.invalid = true; f.meta = 'invalid'; try { writeMeta(f, 'invalid'); } catch { /* sticky campaign state */ } }
     const decoder = new TextDecoder('utf-8', { fatal: true });
     watch.stdout?.on('data', (d) => {
@@ -311,5 +336,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   process.on('SIGINT', () => abort.abort());
   process.on('SIGTERM', () => abort.abort());
   runWatcher(args, { signal: abort.signal, onRecord: (r) => process.stdout.write(`${JSON.stringify({ pod: r.uid, phase: r.phase, ready: r.ready, deleting: r.deletionTimestamp !== null })}\n`) })
-    .then((r) => { process.stdout.write(`${JSON.stringify({ watcher: 'stopped', ...r })}\n`); process.exit(0); }, (e) => { process.stdout.write(`${JSON.stringify({ refused: e.code ?? 'error' })}\n`); process.exit(1); });
+    .then((r) => { process.stdout.write(`${JSON.stringify({ watcher: 'stopped', ...r })}\n`); process.exit(r.state === 'closed-after-finalize' && r.published === true ? 0 : 1); }, (e) => { process.stdout.write(`${JSON.stringify({ refused: e.code ?? 'error' })}\n`); process.exit(1); });
 }

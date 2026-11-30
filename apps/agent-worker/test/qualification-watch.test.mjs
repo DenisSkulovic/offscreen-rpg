@@ -229,3 +229,93 @@ test('readWatcherCustody never reports running for missing, malformed or foreign
   fs.writeFileSync(path.join(t.runDir, W.STATE_FILE), `${JSON.stringify({ format: 1, runId: RUN, instance: 'dev-1', state: 'running', extra: 1 })}\n`);
   assert.equal(read().problem, 'watcher-state-invalid');
 });
+
+// ------------------------------------------------------------ H03: fail-closed custody
+
+/** Replace the run journal with begin/end pairs and optional extra tail records. */
+function writeJournal(t, { stages = ['initial', 'finalize'], endOver = {}, tail = [] } = {}) {
+  const recs = [];
+  for (const stage of stages) {
+    recs.push({ type: 'stage-begin', stage, runId: RUN, fence: { pods: [] } });
+    recs.push({ type: 'stage-end', stage, runId: RUN, halt: false, evidence: { ok: true, reasons: [] }, ...(stage === 'finalize' ? endOver : {}) });
+  }
+  recs.push(...tail);
+  fs.writeFileSync(path.join(t.runDir, 'journal.jsonl'), `${recs.map((r, n) => JSON.stringify({ v: 1, n, ...r })).join('\n')}\n`, { mode: 0o600 });
+}
+const writeReceipt = (t, over = {}) => fs.writeFileSync(path.join(t.runDir, 'receipt.json'), `${JSON.stringify({ schema: 'wr-e1-06-native-qualification/1', runId: RUN, instance: 'dev-1', cases: [{ caseId: 'x', outcome: 'PASS' }], structural: [], overall: 'PASS', ...over })}\n`);
+const valid = (t) => W.finalizeReceiptValid(fs, t.runDir, { runId: RUN, instance: 'dev-1' });
+
+test('H03 finalize receipt validation: closed-after-finalize needs a matching complete finalize journal and receipt', () => {
+  const t = setup();
+  writeJournal(t);
+  assert.equal(valid(t), false, 'no receipt');
+  writeReceipt(t);
+  assert.equal(valid(t), true);
+  const bad = (name, mutate) => { const u = setup(); writeJournal(u); writeReceipt(u); mutate(u); assert.equal(valid(u), false, name); };
+  bad('receipt for another run', (u) => writeReceipt(u, { runId: POD }));
+  bad('receipt for another instance', (u) => writeReceipt(u, { instance: 'dev-2' }));
+  bad('receipt not json', (u) => fs.writeFileSync(path.join(u.runDir, 'receipt.json'), '{nope'));
+  bad('receipt without cases', (u) => writeReceipt(u, { cases: [] }));
+  bad('halted finalize', (u) => writeJournal(u, { endOver: { halt: true } }));
+  bad('finalize evidence not ok', (u) => writeJournal(u, { endOver: { evidence: { ok: false, reasons: ['x'] } } }));
+  bad('finalize end for another run', (u) => writeJournal(u, { endOver: { runId: POD } }));
+  bad('durable invalidation present', (u) => writeJournal(u, { tail: [] }) || fs.appendFileSync(path.join(u.runDir, 'journal.jsonl'), `${JSON.stringify({ v: 1, n: 4, type: 'invalidate', stage: 'finalize' })}\n`));
+  bad('last record is not the finalize end', (u) => writeJournal(u, { stages: ['initial'] }));
+  bad('unreadable journal', (u) => fs.writeFileSync(path.join(u.runDir, 'journal.jsonl'), '{"v":1'));
+  bad('begin without end', (u) => {
+    const rows = [{ type: 'stage-begin', stage: 'initial', runId: RUN }, { type: 'stage-begin', stage: 'lean', runId: RUN }, { type: 'stage-begin', stage: 'finalize', runId: RUN }, { type: 'stage-end', stage: 'finalize', runId: RUN, halt: false, evidence: { ok: true, reasons: [] } }];
+    fs.writeFileSync(path.join(u.runDir, 'journal.jsonl'), `${rows.map((r, n) => JSON.stringify({ v: 1, n, ...r })).join('\n')}\n`);
+  });
+});
+
+test('H03 the default stop disposition is closed-after-finalize only for a valid receipt; an invalid one leaves invalid state', async () => {
+  const ok = setup();
+  const p = ok.start({ finalized: undefined });
+  await tick();
+  writeJournal(ok); // the journal grows after the watcher started; the stop reads the final one
+  writeReceipt(ok);
+  ok.procs[0].close(0);
+  const r = await p;
+  assert.deepEqual([r.state, r.published, ok.json(W.STATE_FILE).state], ['closed-after-finalize', true, 'closed-after-finalize']);
+  const forged = setup();
+  const q = forged.start({ finalized: undefined });
+  await tick();
+  writeJournal(forged);
+  writeReceipt(forged, { runId: POD });
+  forged.procs[0].close(0);
+  assert.equal((await q).state, 'invalid');
+  assert.equal(forged.json(W.STATE_FILE).state, 'invalid');
+  const bare = setup();
+  const s = bare.start({ finalized: undefined });
+  await tick();
+  bare.procs[0].close(0);
+  assert.equal((await s).state, 'invalid');
+});
+
+test('H03 invalid-state persistence failure stops the watch and every follower and ends the watcher; the claimant is never left running', async () => {
+  const t = setup();
+  let failState = false;
+  const fsx = { ...fs, renameSync: (a, b, ...r) => { if (failState && String(b).endsWith(W.STATE_FILE)) throw new Error('disk'); return fs.renameSync(a, b, ...r); } };
+  const pending = t.start({ fs: fsx });
+  await tick();
+  t.procs[0].emit(evt('ADDED', POD));
+  await tick();
+  const follower = t.procs.find((p) => p.argv.includes('logs'));
+  follower.emit(startup());
+  failState = true;
+  t.procs[0].emit('{broken\n'); // continuity failure; the invalid state cannot be published
+  // No watch close is delivered: the watcher itself must terminate.
+  const r = await Promise.race([pending, new Promise((res) => { setTimeout(() => res('hung'), 500); })]);
+  assert.notEqual(r, 'hung', 'the watcher ended on its own');
+  assert.deepEqual([r.state, r.published], ['invalid', false]);
+  assert.ok(t.procs[0].killed.includes('SIGTERM'), 'watch stopped');
+  assert.ok(follower.killed.includes('SIGTERM'), 'follower stopped');
+  assert.equal(t.meta().state, 'invalid');
+  // The file may still say running, but the custody reader plus a dead claimant cannot qualify.
+  assert.equal(t.json(W.STATE_FILE).state, 'running');
+});
+
+test('H03 the CLI exits nonzero for an invalid or unpublished watcher and zero only after a published valid close', () => {
+  const src = fs.readFileSync(new URL('./qualification-watch.mjs', import.meta.url), 'utf8');
+  assert.match(src, /process\.exit\(r\.state === 'closed-after-finalize' && r\.published === true \? 0 : 1\)/);
+});
