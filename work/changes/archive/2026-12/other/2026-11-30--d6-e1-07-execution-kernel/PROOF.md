@@ -1,6 +1,6 @@
 # D6-E1-07 | assigned proof
 
-**Status:** NOT RUN. Selected gate(s): A3. [Permanent qualification matrix](../../../../../packages/domain/story-execution/QUALIFICATION.md#2-gates-for-selected-component).
+**Status:** NOT RUN. Selected gate(s): A3. [Permanent qualification matrix](../../../../../../packages/domain/story-execution/QUALIFICATION.md#2-gates-for-selected-component).
 
 Source only; actual constraints, version/lock/identity and inactive park proof in 15. Compile full server at 11/13.
 
