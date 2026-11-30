@@ -1,0 +1,66 @@
+# E1 scope | a useful skeleton, not a hollow prototype
+
+**Standing:** launch candidate for investigation; not selected canonical architecture, interface freeze or construction contract. [Entry](README.md) · [Surrounding horizon](HORIZON.md).
+
+## 1. Outcome and stopping boundary
+
+A person can enter the authenticated application, recognize their stories, initiate a supported new story, enter an authorized existing story, read and choose using the supported path, understand the actual operation state, revisit a published passage and return to Now. The spaces have a coherent visual and navigational grammar and a maintainable feature composition. A developer can deepen one of the bounded spaces without reimplementing navigation, authentication, operation identity or the entire reader. The first cycle establishes these structural and interaction foundations at low resolution, not the finished visual identity, rich gameplay or renewed backend integration.
+
+E1 deliberately has two evidence lanes: (a) provider-free fixture/component/browser proof of the new composition, and (b) preservation of actual existing compatible routes, authorization and command/read behavior. A synthetic story is not native gameplay evidence. A native First Playable Campaign is not required for this independent frontend evolution; it remains separately owned. No fake production data, pretend controls, or publicly enabled test routes.
+
+## 2. What is real and what is not
+
+| Surface | E1 candidate delivery | Deferred depth / extension |
+| --- | --- | --- |
+| Authenticated shell | Actual navigation between supported destinations, stable account/return affordances, responsive composition; story context distinct from collection context | Notifications inbox, universal search, personalization, multiplayer |
+| Stories Home | Actual authorized collection, distinguish drafts/pending launches/playable stories where data permits; useful empty/loading/error/long-list states; open and create | Archive/restore mutation, favorites, groups, lineage, rich recaps and art; no inferred inactivity state or fabricated metadata |
+| Creation | Existing supported prompt and server-supplied prepared experiences, optional supported customization, honest one-launch/status/recovery behavior; preserve legacy saved-draft paths | Rich discovery, authoring, source mounting, additional customization, fork-from-creation; no mandatory new preview gate |
+| Now / Play | Recompose existing exact current passage, supported choices, receipts, pending/failure/recovery; return to collection and history; no mandatory book geometry | Deep expressive art, free intent, newly invented controls, new mechanical modes, new backend adoption |
+| Journal | Existing authorized paginated chronology, read actual selected scene, adjacent navigation when available and explicit return to Now; preserve supported legacy checkpoint/fork behavior without expanding it | Full-text search, summaries, semantic index, timeline/lineage, new D04 fork authority; no fabricated chapters |
+| Storyteller presence | Dedicated presentation placement for real supported operation state and safe generic waiting/recovery; fixture-only examples of possible richer activity | Public activity vocabulary, typed event projection, replay/reconnect, safe detail disclosure require D05/D06/D09 integration; no artificial stages, raw reasoning, private Workbench content or speculative scenes |
+| World / You | Contextual slots and fixture specimens for player-known material; preserve any currently supported details | New world/character projections, maps, relationships, inventory, commitments; absent capability omitted from live UI |
+| Creative Library | Documented independent authoring/curation boundary and representative fixture composition | Actual authoring, editing, import, publishing, mounting, permissions, marketplace; private Workbench never a player-facing editor |
+| Personal space | Accessible account entry, existing sign-out and supported settings; establish separation of personal/creative/spend controls | New settings API, billing changes, cross-story notifications, export/deletion or new account workflows |
+| Public, staff, developer | Existing behavior preserved; do not broaden or redesign | Separate visual/role-specific cycles; no player access to privileged surfaces |
+
+A stub is a bounded future feature boundary, not a required empty directory, inert control or public page. Use a typed composition slot only when a current shell or fixture actually needs it; prefer documented ownership and a test-only representative screen over speculative interfaces or production dead ends. If a link is exposed in live UI it must resolve to a useful supported destination. Existing supported functionality must remain reachable or have explicitly approved parity and cutover evidence. Never remove a supported legacy fork simply because the new domain E1 excludes forks.
+
+## 3. Product and frontend foundation decisions to resolve in E1
+
+- Product structure: user roles/jobs, outside-story versus inside-story mental map, actual route and navigation transitions, task overlays versus destinations, deep links, browser back/forward, focus/scroll and Now/history identities. Separate organizational state, play condition, recency and unread state. Do not require archival backend functionality to settle the map. Define creation vs authoring vs story direction, visible Storyteller state vs private workspace.
+- Frontend structure: actual Next route ownership, feature boundaries and composition contracts; shared shell versus story shell; explicit URL, ephemeral UI, form, remote cache and durable-operation ownership. Keep accepted Next E1 owner fences and TanStack Query, typed endpoint adapters, Zod, RHF where appropriate, test infrastructure. No blanket state library or speculative generic framework. Do not move all data hooks into a single global shell. Propose a small real consuming vertical slice for any new abstraction.
+- Visual grammar: coherent orientation, reading measure, typography, spacing, surface, controls, status and navigation; shared minimal primitives based on actual screen needs, not a component gallery for its own sake. Compare continuous reader, adaptive editorial/book and stage-like compositions on identical source. Set a viable baseline, leave final rich expressive worlds, asset production and broad primitive catalogue to later cycles. No mandatory humanoid or fantasy assumptions. User preferences override expressive styling.
+- Cutover: inspect route and component census, all affected tests, import/CSS dependencies, current POC public/demo/staff consumers. Prefer composing a real collection shell and a separate story shell with existing guarded adapters; compare thin adaptation, targeted replacement and wholesale rewrite. Decide exact file ownership and shared joins before construction, not in Cursor. Avoid global layout CSS changes that leak into demo/admin/legacy. Keep one current route owner; no shadow production backend or duplicated state.
+
+## 4. Source-grounded starting points
+
+Observed at launch baseline or immediately preceding inspected main `b059458e9dc88b34d55d9d9cad8cb9a5a8293d65`; refresh affected blobs before settling the candidate. These are investigation anchors, not task cards.
+
+| Concern | Actual source to inspect / preserve |
+| --- | --- |
+| Authenticated host | `apps/web/app/(authenticated)/layout.tsx` (`requireViewer`, `AuthenticatedQueryProvider`); private page `OwnerPageBoundary`, request-local seed and hydration; `app/(authenticated)/play/[id]/page.tsx` validates UUID and reads authorized snapshot |
+| Collection | `app/(authenticated)/stories/page.tsx`, `src/features/stories/library/live-story-list.tsx`, `draft-list.tsx`, `stories-home-actions.tsx`, `stories-library.css`; first item featured and empty copy still describes preview/Start despite selected shallow creation |
+| Launch | `app/(authenticated)/stories/new/page.tsx`, `src/features/stories/launch/story-launch-form.tsx`, `use-story-launch.ts`, `story-launch-status.tsx`; compatibility redirect, legacy draft/preview paths and captured operation recovery |
+| Story | `src/features/play/view.tsx` (`PlayScene`), `ui/story-frame.tsx`, `use-resolution-command`, `use-control-command`, `api/use-campaign-command`, `model/use-offer-path`; keep verified source and offer identities |
+| Journal | `src/features/play/history.tsx` (`StoryHistoryView` paginated read, selected scene and adjacent navigation, `ForkHistoricalScene`), `src/shared/api/story-history-query.ts`, `story-historical-query` |
+| Updates | `src/features/play/use-story-live-updates.ts` uses owner-captured SSE invalidation then scoped authoritative GET, not a Storyteller activity stream; `src/shared/api/web-owner`, transport, query keys, snapshot merge, guarded operation stores |
+| Styling / proof | `apps/web/package.json`, `apps/web/README.md`, `src/shared/ui`, current global/feature styles, Storybook/MSW, Vitest/RTL and existing browser integration under `tools/api-integration`; inspect exact configuration and affected call graph before edits |
+
+Canonical starting owners: [entry](../../../../docs/product/experience/entry-and-onboarding.md), [navigation](../../../../docs/product/experience/navigation-and-stories.md), [play](../../../../docs/product/experience/play-and-decisions.md), [journal](../../../../docs/product/experience/return-and-journal.md), [expression](../../../../docs/product/experience/design-system-and-expression.md), [settings](../../../../docs/product/experience/settings-and-accessibility.md), [client architecture](../../../../docs/technical/client/architecture.md), [state](../../../../docs/technical/client/state-and-server-boundary.md), [Next E1 receipt](../../archive/nextjs-foundation/ACCEPTANCE.md). Read affected owners and current tests, not only maps. Consult interface-design-craft and frontend-state-and-async manuals for tradeoffs, not new requirements.
+
+## 5. Proof proposal and design exit
+
+| Gate | Discriminating evidence required before E1 can be called delivered |
+| --- | --- |
+| P1 Product coherence | Render and walk through empty, one-story, many-story, pending and historical cases; every supported visible destination useful, no dead link, navigation predictable, direct return to Now and source-based history identity. Compare layouts on quiet/nonhuman, no-art, long prose and many choices. Owner visual critique against real rendered browser output. |
+| P2 Independent composition | Deterministic isolated fixtures show complete representative shell and extension points, at least one future contrast (e.g. World contextual content vs absent; second presentation without new transport). Fixture authority explicitly isolated; no public test surface. Show successor edits localized to named feature boundaries. |
+| P3 Supported behavior | Existing route/command/read/recovery behavior preserved through exact mapped consumers; legacy draft/demo/admin isolation and authorized history/fork path preserved. Use existing scoped tests and browser evidence proportionate to selected cutover, not a new whole-platform campaign. |
+| P4 Safety | Wrong owner/retired owner, stale offer, duplicate click, lost acknowledgement, stale stream/refetch, historical read cannot command; no auto-paid retry or private Workbench/spend disclosure. Preserve C2 as an open native proof obligation; if changing its boundary, establish additional required evidence before affected cutover. No public activation or funds. |
+| P5 Accessibility / resilience | Render desktop and 320/375px, enlarged text, keyboard/focus, no-art/reduced-motion, readable all paragraphs and choices; pending/empty/error/offline/uncertain are distinct; new arrival never steals focus. Use actual visual evidence plus focused automated assertions; no WCAG certification claim. |
+| P6 Handoff / closure | Typecheck, affected source tests, build/import constraints and joint browser fixture proof at exact candidate; canonical product/technical owners reconciled; compact independently launchable successor stubs with ownership, interface offers, triggers and explicit integration proof. Archive current evolution under lifecycle. |
+
+The design must freeze a narrower exact proof matrix and source postconditions before review/commission. P1-P6 are proposed discriminators, not passed checks. Full real successor integration, external hosting, large-scale performance and paid creative generation are excluded. Existing required verification and permissions are not waived.
+
+## 6. Expected construction shape (not packets)
+
+Propose a small group of independently measurable Changes: accepted canon reconciliation; minimal shell/composition and shared visual vocabulary; collection/creation adaptation; story reader/history and status composition; isolated fixture and joint experience acceptance. Split only if separate ownership/proof demands it. Freeze shared navigation/primitives before dependent parallel Changes; one custodian joins shared files. Exact tasks, paths, proof and dependency gates come after ratified design. Cursor is the preferred bounded executor, not the design decision-maker. Do not use implementation to decide unresolved architecture.

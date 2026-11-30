@@ -24,7 +24,7 @@ Neither is necessary for offline first-playable E1 construction. Neither is sele
 
 ## Other deferred investigations
 
-- [Player experience renewal](player-experience-renewal/README.md): deferred creative design; reactivate at suitable game/Storyteller/publication contract milestone or explicit independent visual study.
+Player Experience Renewal E1 has been [reactivated](../open/player-experience-renewal/README.md) as an independent bounded product-surface investigation. No successor Change is commissioned.
 
 | Dossier | Deferred reason | Reactivation trigger | Owner / provenance |
 | --- | --- | --- | --- |
