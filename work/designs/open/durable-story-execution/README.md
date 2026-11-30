@@ -22,10 +22,13 @@ Turn the existing durable execution infrastructure into a consumer of real admit
 ## Current route
 
 - [DIRECTION](DIRECTION.md): initial responsibility map, source observations, alternatives and seams to investigate.
+- [INVESTIGATION](INVESTIGATION.md): execution landscape, outbox/native handoff, physical composition candidates and identity/authority offers.
 - Canonical starting points: [execution and delivery](../../../../docs/technical/platform/execution-and-delivery.md), [Agent Core](../../../../docs/technical/platform/agent-core.md), [Agent Worker](../../../../docs/technical/platform/agent-worker.md), [generation and publication](../../../../docs/technical/storyteller/generation-and-publication.md).
 
-**Next decision:** identify the actual existing execution and custody source paths, trace an admitted operation across SQL, Temporal and terminal delivery, compare dispatch and recovery mechanisms, and select the minimal stable identity/authority boundaries. Resolve material interface offers with D04/D05/D09 and D02/D03 at their natural checkpoints; isolate unavailable counterpart paths rather than invent their semantics.
+**Current checkpoint:** inspected actual outbox, legacy relay and custody, exact-run primitives, Worker composition and Core at `bda47276fc89eb1e097c7108b9e8f2ce2f8ed6e2`; refreshed `60f2ced5e2e9e53317c845de1e1560c4b6f95cd8`. Preferred transactional outbox + native Temporal; legacy duplicate ACK semantics insufficient for new workload. D09 embodiment reviewed. No source or runtime proof upgrade.
 
-**Next review trigger:** after the execution-landscape and identity/authority investigation, at the next design checkpoint (2026-11-30 target, not a deadline). Refresh actual main and affected counterpart revisions. Reassess E1 scope and whether a separately owned generic Agent Core evolution is necessary before selecting physical architecture. No formal committee until material decisions and indispensable evidence are settled.
+**Next decision:** settle identity conservation, execution custody/transaction fencing and exact handoff state machine (including first Activity versus start-binding race and retention). Agree provisional evidence/eligibility and status seams with D04/D05/D09, and D02/D03 as needed; then choose physical composition.
+
+**Next review trigger:** after identity/custody model and fault-sequence specimen at the next design checkpoint (2026-11-30 target, not a deadline). Refresh actual main and counterpart revisions. Verify pinned native protocol and actual package/deployment closure before freeze; no formal committee yet.
 
 **Freeze/acceptance intent:** exact ownership and identifiers; no lost admitted handoff or duplicate logical publication; no stale, mismatched or unauthorized result accepted; no blind paid resend; truthful uncertainty; explicit recovery and cancellation semantics; selected supported host and immutable artifact identity; discriminating component and joint proofs with named owners. Native qualification and funded demonstration retain their existing separate prerequisites and permissions. No new runtime or test result is claimed here.
