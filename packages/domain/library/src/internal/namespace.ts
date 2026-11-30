@@ -48,7 +48,6 @@ export type OriginEvent = Readonly<{
 }>;
 
 type ScopeBinding = Readonly<{
-  scopeId: UUID;
   deploymentId: UUID;
   endpoint: string;
   region: string;
@@ -157,26 +156,25 @@ function parseDescriptor(descriptor: NamespaceDescriptorTuple): ScopeBinding {
   if (!Array.isArray(descriptor) || descriptor.length !== 7) {
     throw new LibraryError('invalid-input');
   }
-  const [tag, scopeId, endpoint, region, bucket, forcePathStyle, suffix] =
+  const [tag, deploymentId, endpoint, region, bucket, forcePathStyle, suffix] =
     descriptor;
   if (tag !== 'library.namespace.v1' || forcePathStyle !== true || suffix !== '') {
     throw new LibraryError('invalid-input');
   }
   if (
-    typeof scopeId !== 'string' ||
+    typeof deploymentId !== 'string' ||
     typeof endpoint !== 'string' ||
     typeof region !== 'string' ||
     typeof bucket !== 'string'
   ) {
     throw new LibraryError('invalid-input');
   }
-  const commitment = commitmentNamespace({ scopeId, endpoint, region, bucket });
+  const commitment = commitmentNamespace({ deploymentId, endpoint, region, bucket });
   if (commitment.canonical !== JSON.stringify(descriptor)) {
     throw new LibraryError('invalid-input');
   }
   return {
-    scopeId,
-    deploymentId: '' as UUID,
+    deploymentId,
     endpoint,
     region,
     bucket,
@@ -190,17 +188,14 @@ function trustedBinding(
   binding: ScopeBinding,
 ): ScopeBinding {
   if (
-    config.scopeId !== binding.scopeId ||
+    config.deploymentId !== binding.deploymentId ||
     config.endpoint !== binding.endpoint ||
     config.region !== binding.region ||
     config.bucket !== binding.bucket
   ) {
     throw new LibraryError('conflict');
   }
-  return {
-    ...binding,
-    deploymentId: config.deploymentId,
-  };
+  return binding;
 }
 
 function captureCredentials(config: NamespaceConfig) {
@@ -213,22 +208,36 @@ function captureCredentials(config: NamespaceConfig) {
   };
 }
 
-export function createNamespaceResolver(
-  trustedConfigs: readonly NamespaceConfig[],
-  observeOrigin?: (event: OriginEvent) => void,
-): Readonly<{
+export type NamespaceResolver = Readonly<{
   resolveNamespace: (
     ref: NamespaceRef,
     descriptor: NamespaceDescriptorTuple,
   ) => DocumentVersioning;
   close: () => void;
-}> {
+}>;
+
+export function createNamespaceResolver(
+  trustedConfigs: readonly NamespaceConfig[],
+  observeOrigin?: (event: OriginEvent) => void,
+): NamespaceResolver {
   const trustedByScope = new Map<UUID, NamespaceConfig>();
   for (const config of trustedConfigs) {
     if (trustedByScope.has(config.scopeId)) {
       throw new LibraryError('conflict');
     }
     trustedByScope.set(config.scopeId, config);
+  }
+  const ownedDeployments = new Set<string>();
+  const ownedBuckets = new Set<string>();
+  for (const config of trustedConfigs) {
+    if (
+      ownedDeployments.has(config.deploymentId) ||
+      ownedBuckets.has(config.bucket)
+    ) {
+      throw new LibraryError('conflict');
+    }
+    ownedDeployments.add(config.deploymentId);
+    ownedBuckets.add(config.bucket);
   }
 
   const runtimes = new Map<UUID, ScopeRuntime>();
@@ -242,16 +251,14 @@ export function createNamespaceResolver(
     if (ref.namespaceDigest !== parsed.digest) {
       throw new LibraryError('invalid-input');
     }
-    if (ref.storageScopeId !== parsed.scopeId) {
-      throw new LibraryError('invalid-input');
-    }
-    const config = trustedByScope.get(parsed.scopeId);
+    const config = trustedByScope.get(ref.storageScopeId);
     if (!config) {
       throw new LibraryError('conflict');
     }
     const binding = trustedBinding(config, parsed);
 
-    const existing = runtimes.get(binding.scopeId);
+    const scopeId = ref.storageScopeId;
+    const existing = runtimes.get(scopeId);
     if (existing) {
       if (existing.binding.canonical !== binding.canonical) {
         throw new LibraryError('conflict');
@@ -264,7 +271,7 @@ export function createNamespaceResolver(
     }
 
     const handler = new ObservedNodeHttpHandler(
-      binding.scopeId,
+      scopeId,
       { value: 0 },
       observeOrigin,
     );
@@ -290,7 +297,7 @@ export function createNamespaceResolver(
 
     const versioning = new DocumentVersioning(store);
     const runtime: ScopeRuntime = { binding, handler, versioning };
-    runtimes.set(binding.scopeId, runtime);
+    runtimes.set(scopeId, runtime);
     return versioning;
   };
 

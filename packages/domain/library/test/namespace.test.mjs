@@ -35,7 +35,7 @@ function config(suffix, bucket = `lib-fixture-${suffix}`) {
 
 function descriptorFromConfig(entry) {
   const commitment = commitmentNamespace({
-    scopeId: entry.scopeId,
+    deploymentId: entry.deploymentId,
     endpoint: entry.endpoint,
     region: entry.region,
     bucket: entry.bucket,
@@ -111,6 +111,70 @@ describe('namespace resolver', () => {
       () => resolveNamespace(refFor(ninth.scopeId, digest), descriptor),
       (error) => error instanceof LibraryError && error.code === 'limit-exceeded',
     );
+  });
+
+  it('binds deploymentId distinct from scopeId and refuses a mismatched deployment with zero origin activity', () => {
+    const trusted = config('07');
+    assert.notEqual(trusted.scopeId, trusted.deploymentId);
+    const good = descriptorFromConfig(trusted);
+    assert.equal(good.descriptor[1], trusted.deploymentId);
+    const other = { ...trusted, deploymentId: deploymentId('08') };
+    const changed = descriptorFromConfig(other);
+    assert.notEqual(changed.digest, good.digest);
+    const events = [];
+    const { resolveNamespace } = createNamespaceResolver([trusted], (event) => {
+      events.push(event);
+    });
+    assert.throws(
+      () => resolveNamespace(refFor(trusted.scopeId, changed.digest), changed.descriptor),
+      (error) => error instanceof LibraryError && error.code === 'conflict',
+    );
+    assert.equal(events.length, 0);
+    assert.ok(resolveNamespace(refFor(trusted.scopeId, good.digest), good.descriptor));
+  });
+
+  it('refuses a ref scope that differs from the configured scope', () => {
+    const trusted = config('09');
+    const foreign = config('12');
+    const { descriptor, digest } = descriptorFromConfig(trusted);
+    const { resolveNamespace } = createNamespaceResolver([trusted, foreign]);
+    assert.throws(
+      () => resolveNamespace(refFor(foreign.scopeId, digest), descriptor),
+      (error) => error instanceof LibraryError && error.code === 'conflict',
+    );
+  });
+
+  it('rejects duplicate deployment or bucket ownership across scopes', () => {
+    const a = config('13');
+    const dupDeployment = { ...config('14'), deploymentId: a.deploymentId };
+    const dupBucket = config('15', a.bucket);
+    for (const b of [dupDeployment, dupBucket]) {
+      assert.throws(
+        () => createNamespaceResolver([a, b]),
+        (error) => error instanceof LibraryError && error.code === 'conflict',
+      );
+    }
+  });
+
+  it('rejects non-canonical endpoints, regions and buckets', () => {
+    const base = config('16');
+    for (const patch of [
+      { endpoint: 'http://127.0.0.1' },
+      { endpoint: 'http://127.0.0.1:80' },
+      { endpoint: 'http://127.0.0.1:19000/' },
+      { endpoint: 'http://u@127.0.0.1:19000' },
+      { endpoint: 'http://127.0.0.1:19000/p' },
+      { endpoint: 'ftp://127.0.0.1:19000' },
+      { region: 'US_East' },
+      { bucket: 'AB' },
+      { bucket: 'Bad_Bucket' },
+    ]) {
+      assert.throws(
+        () => commitmentNamespace({ ...base, ...patch }),
+        (error) => error instanceof LibraryError && error.code === 'invalid-input',
+        JSON.stringify(patch),
+      );
+    }
   });
 
   it('records pinned NodeHttpHandler constructor acceptance', () => {

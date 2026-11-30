@@ -62,6 +62,44 @@ function parseNamespaceField(value: unknown): string {
   return value;
 }
 
+function parseNamespaceEndpoint(value: unknown): string {
+  const text = parseNamespaceField(value);
+  if (!/^https?:\/\/[^/?#@\s]+:[0-9]{1,5}$/.test(text)) {
+    throw new LibraryError('invalid-input');
+  }
+  let origin: string;
+  try {
+    origin = new URL(text).origin;
+  } catch {
+    throw new LibraryError('invalid-input');
+  }
+  // new URL elides default ports, so a default port is not canonical here.
+  if (origin !== text || !/^[\x21-\x7e]+$/.test(text)) {
+    throw new LibraryError('invalid-input');
+  }
+  return text;
+}
+
+function parseNamespaceRegion(value: unknown): string {
+  const text = parseNamespaceField(value);
+  if (text.length > 64 || !/^[a-z0-9][a-z0-9-]*$/.test(text)) {
+    throw new LibraryError('invalid-input');
+  }
+  return text;
+}
+
+function parseNamespaceBucket(value: unknown): string {
+  const text = parseNamespaceField(value);
+  if (
+    !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(text) ||
+    text.includes('..') ||
+    /^\d+\.\d+\.\d+\.\d+$/.test(text)
+  ) {
+    throw new LibraryError('invalid-input');
+  }
+  return text;
+}
+
 const MUTATION_REQUEST_BYTE_CAP = 128 * 1024;
 
 export type Commitment = Readonly<{ canonical: string; digest: Sha256 }>;
@@ -788,7 +826,7 @@ export function passageRequest(input: PassageRequestInput): Commitment {
 }
 
 export type NamespaceCommitmentInput = Readonly<{
-  scopeId: UUID;
+  deploymentId: UUID;
   endpoint: string;
   region: string;
   bucket: string;
@@ -797,10 +835,10 @@ export type NamespaceCommitmentInput = Readonly<{
 export function commitmentNamespace(input: NamespaceCommitmentInput): Commitment {
   return commitTuple([
     'library.namespace.v1',
-    parseUuid(input.scopeId),
-    parseNamespaceField(input.endpoint),
-    parseNamespaceField(input.region),
-    parseNamespaceField(input.bucket),
+    parseUuid(input.deploymentId),
+    parseNamespaceEndpoint(input.endpoint),
+    parseNamespaceRegion(input.region),
+    parseNamespaceBucket(input.bucket),
     true,
     '',
   ]);

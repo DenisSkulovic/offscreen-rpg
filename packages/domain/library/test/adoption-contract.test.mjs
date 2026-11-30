@@ -859,7 +859,7 @@ function buildGoldenSeed() {
   const metadata = loreMetadata();
   const sparseDelta = sparseDeltaPayload();
   const namespaceCommitment = commitmentNamespace({
-    scopeId: STORY_SCOPE_ID,
+    deploymentId: '00000000-0000-4000-8000-000000000099',
     endpoint: 'http://127.0.0.1:19000',
     region: 'us-east-1',
     bucket: 'lib-fixture-01',

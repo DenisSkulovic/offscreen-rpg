@@ -34,8 +34,8 @@ import {
   createReservedEffectSlot,
 } from '../internal/effects.js';
 import {
-  createNamespaceResolver,
   type NamespaceDescriptorTuple,
+  type NamespaceResolver,
 } from '../internal/namespace.js';
 import { libraryPolicy, useCallerTransaction } from '../internal/transaction.js';
 import {
@@ -98,6 +98,7 @@ export type ReferenceReleaseDependencies = Readonly<{
   database: Database;
   authority: AuthorityPort;
   namespaces: readonly NamespaceConfig[];
+  resolver: NamespaceResolver;
   executor: ExecutorContext;
 }>;
 
@@ -204,7 +205,7 @@ function resolveTrustedNamespace(
   }
   const config = matches[0]!;
   const descriptor = commitmentNamespace({
-    scopeId: config.scopeId,
+    deploymentId: config.deploymentId,
     endpoint: config.endpoint,
     region: config.region,
     bucket: config.bucket,
@@ -657,7 +658,7 @@ export async function reserveAuthoredReference(
 
     const namespaceConfig = resolveTrustedNamespace(binding, deps.namespaces);
     const namespaceDescriptor = commitmentNamespace({
-      scopeId: namespaceConfig.scopeId,
+      deploymentId: namespaceConfig.deploymentId,
       endpoint: namespaceConfig.endpoint,
       region: namespaceConfig.region,
       bucket: namespaceConfig.bucket,
@@ -868,7 +869,7 @@ async function loadNamespaceDescriptor(
 ): Promise<NamespaceDescriptorTuple> {
   const namespaceConfig = resolveTrustedNamespace(binding, namespaces);
   const commitment = commitmentNamespace({
-    scopeId: namespaceConfig.scopeId,
+    deploymentId: namespaceConfig.deploymentId,
     endpoint: namespaceConfig.endpoint,
     region: namespaceConfig.region,
     bucket: namespaceConfig.bucket,
@@ -882,6 +883,8 @@ async function loadNamespaceDescriptor(
   }
   if (
     scope.namespaceDescriptor !== commitment.canonical ||
+    scope.deploymentId !== namespaceConfig.deploymentId ||
+    scope.bucket !== namespaceConfig.bucket ||
     scope.namespaceDigest !== binding.namespace.namespaceDigest ||
     scope.namespaceDigest !== commitment.digest
   ) {
@@ -922,7 +925,7 @@ async function lockAndRecheckPreparation(
     deps.namespaces,
   );
   const descriptorCanonical = commitmentNamespace({
-    scopeId: binding.namespace.storageScopeId,
+    deploymentId: namespaceDescriptor[1],
     endpoint: namespaceDescriptor[2],
     region: namespaceDescriptor[3],
     bucket: namespaceDescriptor[4],
@@ -1823,7 +1826,7 @@ async function loadPreparationNamespaceDescriptor(
     }
     const namespaceConfig = matches[0]!;
     const commitment = commitmentNamespace({
-      scopeId: namespaceConfig.scopeId,
+      deploymentId: namespaceConfig.deploymentId,
       endpoint: namespaceConfig.endpoint,
       region: namespaceConfig.region,
       bucket: namespaceConfig.bucket,
@@ -1838,6 +1841,8 @@ async function loadPreparationNamespaceDescriptor(
     if (
       scope === undefined ||
       scope.namespaceDescriptor !== commitment.canonical ||
+      scope.deploymentId !== namespaceConfig.deploymentId ||
+      scope.bucket !== namespaceConfig.bucket ||
       scope.namespaceDigest !== namespaceRef.namespaceDigest
     ) {
       throw new LibraryError('conflict');
@@ -1883,59 +1888,53 @@ async function runReferencePreparation(
     return verified;
   }
 
-  let closeResolver: (() => void) | null = null;
   let versioning: DocumentVersioning | null = null;
 
-  try {
-    const initial = await loadBindingEntryCount(deps, intentId, remainingMs);
+  const initial = await loadBindingEntryCount(deps, intentId, remainingMs);
 
-    for (let index = 0; index < initial.binding.entries.length; index += 1) {
-      const current = await loadBindingEntryCount(deps, intentId, remainingMs);
-      const entry = current.binding.entries[index]!;
-      const slot = current.slots[index]!;
-      if (isEntryVerified(slot, entry.documentId)) {
-        continue;
-      }
-
-      if (recover) {
-        assertSlotEligibleForRecover(slot);
-      } else {
-        assertSlotEligibleForExecute(slot);
-      }
-
-      const confirmed = await issueConfirmedPermit(
-        deps,
-        intentId,
-        index,
-        remainingMs,
-        recover,
-      );
-
-      if (versioning === null) {
-        const { descriptor, namespaceRef } = await loadPreparationNamespaceDescriptor(
-          deps,
-          intentId,
-          remainingMs,
-        );
-        const resolver = createNamespaceResolver(deps.namespaces);
-        closeResolver = resolver.close;
-        versioning = resolver.resolveNamespace(namespaceRef, descriptor);
-      }
-
-      await invokeDocumentOrigin(
-        deps,
-        intentId,
-        index,
-        versioning,
-        confirmed,
-        remainingMs,
-      );
+  for (let index = 0; index < initial.binding.entries.length; index += 1) {
+    const current = await loadBindingEntryCount(deps, intentId, remainingMs);
+    const entry = current.binding.entries[index]!;
+    const slot = current.slots[index]!;
+    if (isEntryVerified(slot, entry.documentId)) {
+      continue;
     }
 
-    return await commitVerifiedPreparation(deps, intentId, remainingMs);
-  } finally {
-    closeResolver?.();
+    if (recover) {
+      assertSlotEligibleForRecover(slot);
+    } else {
+      assertSlotEligibleForExecute(slot);
+    }
+
+    const confirmed = await issueConfirmedPermit(
+      deps,
+      intentId,
+      index,
+      remainingMs,
+      recover,
+    );
+
+    if (versioning === null) {
+      const { descriptor, namespaceRef } = await loadPreparationNamespaceDescriptor(
+        deps,
+        intentId,
+        remainingMs,
+      );
+      const resolver = deps.resolver;
+      versioning = resolver.resolveNamespace(namespaceRef, descriptor);
+    }
+
+    await invokeDocumentOrigin(
+      deps,
+      intentId,
+      index,
+      versioning,
+      confirmed,
+      remainingMs,
+    );
   }
+
+  return await commitVerifiedPreparation(deps, intentId, remainingMs);
 }
 
 export async function executeReferencePreparation(
