@@ -1,8 +1,8 @@
 # D6-E1-03 | task queue
 
-Planning baseline `c8820f03cc2f787932faf0f8cec1ee6c07b41427`; status PROPOSED, no dispatch. Predecessors: D6-E1-01. Serial T01 → T02. Parent selects exactly one eligible card. [CONTRACT](../../../../../packages/domain/story-execution/CONTRACT.md) · [SCHEMA](../../../../../packages/domain/story-execution/SCHEMA.md) · [RECOVERY](../../../../../packages/domain/story-execution/RECOVERY.md) · [QUALIFICATION](../../../../../packages/domain/story-execution/QUALIFICATION.md) · [CONSTRUCTION](../CONSTRUCTION.md)
+Planning baseline `c8820f03cc2f787932faf0f8cec1ee6c07b41427`; status READY (dependency-gated) per pass 01; commission separate. Predecessors: D6-E1-01. Serial T01 → T02. Parent selects exactly one eligible card. [CONTRACT](../../../../../packages/domain/story-execution/CONTRACT.md) · [SCHEMA](../../../../../packages/domain/story-execution/SCHEMA.md) · [RECOVERY](../../../../../packages/domain/story-execution/RECOVERY.md) · [QUALIFICATION](../../../../../packages/domain/story-execution/QUALIFICATION.md) · [CONSTRUCTION](../CONSTRUCTION.md)
 
-## T01 | Column codecs and execution table | PROPOSED
+## T01 | Column codecs and execution table | READY (dependency-gated)
 
 DEPTH=PATCH
 
@@ -22,7 +22,7 @@ Stop: material source/contract drift, unsafe scope or permission, unexpected req
 
 Receipt: exact source SHA, changed paths and postcondition, assigned check and actual result/NOT RUN, negative evidence where assigned, unresolved mismatch. Parent owns lifecycle and join.
 
-## T02 | Scoped invocation and delivery tables | PROPOSED
+## T02 | Scoped invocation and delivery tables | READY (dependency-gated)
 
 DEPTH=PATCH
 

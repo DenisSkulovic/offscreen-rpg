@@ -5,7 +5,7 @@ Inspected main `c8820f03cc2f787932faf0f8cec1ee6c07b41427`. Actual source observa
 | Role | Path / selected ownership |
 |---|---|
 | New/changed source | `apps/agent-worker/package.json`; `pnpm-lock.yaml`; `apps/agent-worker/test/story-execution-fixture/schema.mjs`; `apps/agent-worker/test/story-execution-fixture/fixture-schema.sql`; `apps/agent-worker/test/story-execution-fixture/admission.mjs` |
-| Applicable actual or predecessor anchors | apps/agent-worker/package.json; packages/db/src/transaction/types.ts; SCHEMA §1 fixture-only table paragraph; CONSTRUCTION §§2,5 fixture dependencies/DDL and §8; packages/outbox/src/enqueue.ts::enqueue; SCHEMA §1 fixture-only admission; CONTRACT §2 Capture; CONSTRUCTION §2 fixture paragraph and §8 |
+| Applicable actual or predecessor anchors | apps/agent-worker/package.json; packages/db/src/transaction/types.ts; SCHEMA §1 fixture-only table paragraph; CONSTRUCTION §§2,5 fixture dependencies/DDL and §8; packages/outbox/src/enqueue.ts::enqueue; SCHEMA §1 fixture-only admission; CONTRACT §2 Capture; CONSTRUCTION §2 fixture paragraph and §8; CONTRACT §3 retained mark evidence; SCHEMA §1 fixture-only paired columns; CONSTRUCTION §8. |
 | Shared writer/compatibility | Agent-worker manifest and lockfile, serialize. Fixture DDL test-only. |
 | Outcome | Isolated fixture tables and transactional opening/choice admission. |
 

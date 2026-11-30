@@ -1,28 +1,28 @@
 # D6-E1-06 | task queue
 
-Planning baseline `c8820f03cc2f787932faf0f8cec1ee6c07b41427`; status PROPOSED, no dispatch. Predecessors: D6-E1-05. Serial T01 → T02 → T03. Parent selects exactly one eligible card. [CONTRACT](../../../../../packages/domain/story-execution/CONTRACT.md) · [SCHEMA](../../../../../packages/domain/story-execution/SCHEMA.md) · [RECOVERY](../../../../../packages/domain/story-execution/RECOVERY.md) · [QUALIFICATION](../../../../../packages/domain/story-execution/QUALIFICATION.md) · [CONSTRUCTION](../CONSTRUCTION.md)
+Planning baseline `c8820f03cc2f787932faf0f8cec1ee6c07b41427`; status CORRECTED (focused re-review pending), no dispatch. Predecessors: D6-E1-05, D6-E1-07. Serial T01 → T02 → T03. Parent selects exactly one eligible card. [CONTRACT](../../../../../packages/domain/story-execution/CONTRACT.md) · [SCHEMA](../../../../../packages/domain/story-execution/SCHEMA.md) · [RECOVERY](../../../../../packages/domain/story-execution/RECOVERY.md) · [QUALIFICATION](../../../../../packages/domain/story-execution/QUALIFICATION.md) · [CONSTRUCTION](../CONSTRUCTION.md)
 
-## T01 | Implement authority locks and monotonic status | PROPOSED
+## T01 | Implement authority locks and monotonic status | CORRECTED (re-review pending)
 
 DEPTH=PATCH
 
-Requires: D6-E1-05; actual verified integration reference and assigned commission.
+Requires: D6-E1-05, D6-E1-07; actual verified integration reference and assigned commission.
 
 May write: `apps/agent-worker/test/story-execution-fixture/authority.mjs` .
 
-Must not write: unassigned paths, other Changes, default/legacy activation, live resources or unrelated files. Read: CONTRACT §3 FixtureAuthorityPort + StatusEvidence; SCHEMA §2 lock order; CONSTRUCTION §2 active and fixture authority paragraphs; apps/agent-worker/test/story-execution-fixture/schema.mjs.
+Must not write: unassigned paths, other Changes, default/legacy activation, live resources or unrelated files. Read: CONTRACT §3 StatusEvidence/Binding matrix; CONSTRUCTION §2.1 authority and §2.2 lock; predecessor schema.mjs; packages/domain/story-execution/src/server/errors.ts::CustodyRefusal.
 
-Algorithm: Lock owner/campaign/operation in fixed order; verify exact capture/binding and distinguish missing from retained inactive. Return current active predicate; mark expected version CAS and exact replay; parked maps held; preserve absorbing publication/rejection. Implement checkPublicationDisclosure using current owner and captured epoch, not frontier.
+Algorithm: Lock actual owner/campaign/op and validate immutable capture; active exact predicate and separate current disclosure; implement canonical mark tuple from locked scope/capture, persisted pair and exact replay before version CAS. Enforce legal matrix, same-phase crossed tag/run/reason conflicts, no absorbing regression. Import exact shared 07 CustodyRefusal class; no duplicate.
 
 Test / source gate: Source gate only; downstream proof as assigned in PROOF.md.
 
-Negative discriminator: Revoked or wrong owner cannot authorize work or disclosure; retained inactive remains diagnosable, unknown/corrupt not ACKable.
+Negative discriminator: Same evidence unchanged version, wrong native Run/same-phase reason conflicts, no phase reactivation or revoked disclosure.
 
 Stop: material source/contract drift, unsafe scope or permission, unexpected required failure after bounded diagnosis; no architecture invention. Preserve original work.
 
 Receipt: exact source SHA, changed paths and postcondition, assigned check and actual result/NOT RUN, negative evidence where assigned, unresolved mismatch. Parent owns lifecycle and join.
 
-## T02 | Implement exact fixture reserve/settle/read/seal | PROPOSED
+## T02 | Implement exact fixture reserve/settle/read/seal | CORRECTED (re-review pending)
 
 DEPTH=PATCH
 
@@ -30,19 +30,19 @@ Requires: T01 exact source postcondition; actual verified integration reference 
 
 May write: `apps/agent-worker/test/story-execution-fixture/owner-effects.mjs`; `apps/agent-worker/test/story-execution-fixture/authority.mjs` .
 
-Must not write: unassigned paths, other Changes, default/legacy activation, live resources or unrelated files. Read: CONTRACT §3 port and §4 fixed fixture values; SCHEMA §1 fixture effect/stage; SCHEMA §3 step5; apps/agent-worker/test/story-execution-fixture/schema.mjs.
+Must not write: unassigned paths, other Changes, default/legacy activation, live resources or unrelated files. Read: CONTRACT §3 PriorRead and port; CONTRACT §4 fixed values; SCHEMA §1 fixture_effect/stage; CONSTRUCTION §8.
 
-Algorithm: Reserve exact owner receipt once under locked authority; settle fixed read or stage, require exact prior presented read binding, increment fence once, compare original request and receipt. Read exact bytes; seal requires stage fence1 and exact body, immutable replay. Compose methods into mandatory authority port.
+Algorithm: Implement reserveEffect/settleEffect with explicit priorRead:null for ordinal1 and exact PriorRead for ordinal2. Independently reconstruct original read request from locked capture/preparation, compare exact owner receipt/value and presentation tuple with settled unique ordinal1 owner row under ascending owner-effect locks. Never acquire D06 invocation locks. Reserve owner receipt once, settle stage fence once, read exact bytes and seal under fence1. Compose mandatory port.
 
 Test / source gate: Source gate only; downstream proof as assigned in PROOF.md.
 
-Negative discriminator: Overlapping exact invocation settles once, crossed request/value/owner and pending effect seal fail; grant change refuses.
+Negative discriminator: Crossed prior read request/owner receipt/value or malformed priorRead refuses; stage never interprets settled owner read alone as D06 presentation.
 
 Stop: material source/contract drift, unsafe scope or permission, unexpected required failure after bounded diagnosis; no architecture invention. Preserve original work.
 
 Receipt: exact source SHA, changed paths and postcondition, assigned check and actual result/NOT RUN, negative evidence where assigned, unresolved mismatch. Parent owns lifecycle and join.
 
-## T03 | Implement authoritative publication and historical receipt | PROPOSED
+## T03 | Implement authoritative publication and historical receipt | CORRECTED (re-review pending)
 
 DEPTH=PATCH
 
@@ -50,13 +50,13 @@ Requires: T02 exact source postcondition; actual verified integration reference 
 
 May write: `apps/agent-worker/test/story-execution-fixture/owner-publication.mjs`; `apps/agent-worker/test/story-execution-fixture/authority.mjs` .
 
-Must not write: unassigned paths, other Changes, default/legacy activation, live resources or unrelated files. Read: CONTRACT §3 publication ordering; SCHEMA §3 step6; SCHEMA §1 fixture scene/operation; CONSTRUCTION §2 fixture paragraph and §8.
+Must not write: unassigned paths, other Changes, default/legacy activation, live resources or unrelated files. Read: CONTRACT §3 publication ordering; SCHEMA §3 step6 and fixture scene; CONSTRUCTION §5.2 first paragraph; predecessor owner-effects.mjs.
 
-Algorithm: Owner verifies complete body/seal/result chain and current base/view/epoch/offer/stage, inserts one scene, stores choice key/label and original result/receipt, advances head clears active and updates status/version in same tx. Read exact owner receipt only via caller after provenance/disclosure; never reconstruct from current head.
+Algorithm: Implement createOwnerPublication({afterSceneInsert}) and wire mandatory callable through createFixtureAuthority. Verify complete exact chain and current base/view/epoch/offer/stage; await real scene INSERT then invoke synchronous hook with exact op/scene/resultSha before selector/owner/D06 changes. Hook must return undefined or throw, no wait/IO under locks. Store original receipt/version and retain accepted status evidence. readPublished returns exact original bytes, only trusted caller after disclosure.
 
 Test / source gate: Source gate only; downstream proof as assigned in PROOF.md.
 
-Negative discriminator: Rollback after scene insert restores head/receipt; wrong result/base/choice/grant refuses; old receipt remains original after later head.
+Negative discriminator: Actual hook throw rolls back scene/selector/owner/D06 tx; no later test rewrites owner implementation.
 
 Stop: material source/contract drift, unsafe scope or permission, unexpected required failure after bounded diagnosis; no architecture invention. Preserve original work.
 

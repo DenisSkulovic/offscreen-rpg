@@ -5,7 +5,7 @@ Inspected main `c8820f03cc2f787932faf0f8cec1ee6c07b41427`. Actual source observa
 | Role | Path / selected ownership |
 |---|---|
 | New/changed source | `packages/domain/story-execution/src/server/delivery.ts` |
-| Applicable actual or predecessor anchors | CONTRACT §2 Terminal/Observations/Delivery; CONTRACT §4 actual returned observation refs; SCHEMA §3 step5 terminal; CONSTRUCTION §3 DeliveryRef; CONTRACT §2 Body/Seal/Result; SCHEMA §3 step5 last sentences; CONSTRUCTION §3 BodyRef/SealRef/ResultRef; CONTRACT §3 seal port |
+| Applicable actual or predecessor anchors | CONTRACT §2 Terminal/Observations/Delivery; CONTRACT §4 actual returned observation refs; SCHEMA §3 step5 terminal; CONSTRUCTION §3 DeliveryRef; CONTRACT §2 Body/Seal/Result; SCHEMA §3 step5 last sentences; CONSTRUCTION §3 BodyRef/SealRef/ResultRef; CONTRACT §3 seal port; CONSTRUCTION §§2.1–2.2 terminal classification and exact phase replay; 09 invocation custody. |
 | Shared writer/compatibility | Delivery writer; no publication side effect. |
 | Outcome | Freeze actual observed delivery and build immutable body/seal/result chain. |
 

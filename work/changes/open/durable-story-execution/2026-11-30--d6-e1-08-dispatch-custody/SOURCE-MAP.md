@@ -5,7 +5,7 @@ Inspected main `c8820f03cc2f787932faf0f8cec1ee6c07b41427`. Actual source observa
 | Role | Path / selected ownership |
 |---|---|
 | New/changed source | `packages/domain/story-execution/src/server/dispatch.ts`; `packages/domain/story-execution/src/server/gate.ts` |
-| Applicable actual or predecessor anchors | SCHEMA §3 step3 negative/reserve paragraph; RECOVERY §2 steps2–3; CONSTRUCTION §3 dispatch.reserveStart; packages/outbox/src/managed-relay.ts::current (02 predecessor); SCHEMA §3 step3 positive/park paragraph; RECOVERY §2 step2; CONSTRUCTION §3 recordObservation; SCHEMA §1 bound constraint; SCHEMA §3 step4; RECOVERY §2 steps4–5; CONTRACT §4 gate; CONSTRUCTION §3 dispatch/gate ABI |
+| Applicable actual or predecessor anchors | SCHEMA §3 step3 negative/reserve paragraph; RECOVERY §2 steps2–3; CONSTRUCTION §3 dispatch.reserveStart; packages/outbox/src/managed-relay.ts::current (02 predecessor); SCHEMA §3 step3 positive/park paragraph; RECOVERY §2 step2; CONSTRUCTION §3 recordObservation; SCHEMA §1 bound constraint; SCHEMA §3 step4; RECOVERY §2 steps4–5; CONTRACT §4 gate; CONSTRUCTION §3 dispatch/gate ABI; 07 dispatch-types.ts SnapshotBook, initialize.ts; CONSTRUCTION §3.1 observation/negative/permit and handoff ABI. |
 | Shared writer/compatibility | Execution row write owner; no RPC under locks. |
 | Outcome | Durable reservation, sticky observation, exact binding and first gate. |
 

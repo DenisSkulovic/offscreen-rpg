@@ -1,10 +1,10 @@
 # D6-E1-06 | Actual row-backed authority port with exact effect, seal and owner publication receipts.
 
-**Status:** PROPOSED; independent readiness pending, not commissioned. **Planning source baseline:** `c8820f03cc2f787932faf0f8cec1ee6c07b41427` main; architecture [ratified](../../../../designs/open/durable-story-execution/OWNER-ACCEPTANCE.md) at `46ced04f1a68f4238a55e8223a0a68fdb48d0e38`. **Target:** `implementation/durable-story-execution` only after explicit later commission; separate branch `change/d6-e1-06-fixture-authority` and linked worktree. [Group register](../README.md).
+**Status:** corrected H01–H09 batch; focused independent re-review pending, not commissioned. **Planning source baseline:** `c8820f03cc2f787932faf0f8cec1ee6c07b41427` main; architecture [ratified](../../../../designs/open/durable-story-execution/OWNER-ACCEPTANCE.md) at `46ced04f1a68f4238a55e8223a0a68fdb48d0e38`. **Target:** `implementation/durable-story-execution` only after explicit later commission; separate branch `change/d6-e1-06-fixture-authority` and linked worktree. [Group register](../README.md).
 
 **Outcome:** Actual row-backed authority port with exact effect, seal and owner publication receipts.
 
-**Predecessors:** D6-E1-05. Verify actual source postconditions and joined receipts before dispatch. **Shared ownership:** Fixture adapter only. Parent serializes children and joins; no broad re-resolution or scope widening.
+**Predecessors:** D6-E1-05, D6-E1-07. Verify actual source postconditions and joined receipts before dispatch. **Shared ownership:** Fixture adapter only. Parent serializes children and joins; no broad re-resolution or scope widening.
 
 **Permitted lasting writes (only on later commission):**
 - `apps/agent-worker/test/story-execution-fixture/authority.mjs`

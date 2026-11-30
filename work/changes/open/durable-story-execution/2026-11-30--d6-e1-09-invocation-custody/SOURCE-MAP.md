@@ -5,7 +5,7 @@ Inspected main `c8820f03cc2f787932faf0f8cec1ee6c07b41427`. Actual source observa
 | Role | Path / selected ownership |
 |---|---|
 | New/changed source | `packages/domain/story-execution/src/server/invocations.ts` |
-| Applicable actual or predecessor anchors | CONTRACT §2 Preparation/Invocation request; CONTRACT §3 reserveEffect; SCHEMA §3 step5 first four sentences; CONSTRUCTION §3 activities ABI; CONTRACT §4 fixture value/presentation; SCHEMA §3 step5 settlement/presentation; CONSTRUCTION §3 read/stage ABI; apps/agent-worker/test/story-execution-fixture/owner-effects.mjs |
+| Applicable actual or predecessor anchors | CONTRACT §2 Preparation/Invocation request; CONTRACT §3 reserveEffect; SCHEMA §3 step5 first four sentences; CONSTRUCTION §3 activities ABI; CONTRACT §4 fixture value/presentation; SCHEMA §3 step5 settlement/presentation; CONSTRUCTION §3 read/stage ABI; apps/agent-worker/test/story-execution-fixture/owner-effects.mjs; CONTRACT §3 PriorRead; CONSTRUCTION §2.2 ordinary replay; 06 owner-effects.mjs and 07 locks. |
 | Shared writer/compatibility | Invocation/prepare writer, fixed ordinal. |
 | Outcome | Prepare and retain logical read/stage invocations and presented receipts. |
 

@@ -1,6 +1,6 @@
 # D6-E1-16 | Maintained actual Temporal transport, recovery, integrated fixture and compatibility acceptance suite.
 
-**Status:** PROPOSED; independent readiness pending, not commissioned. **Planning source baseline:** `c8820f03cc2f787932faf0f8cec1ee6c07b41427` main; architecture [ratified](../../../../designs/open/durable-story-execution/OWNER-ACCEPTANCE.md) at `46ced04f1a68f4238a55e8223a0a68fdb48d0e38`. **Target:** `implementation/durable-story-execution` only after explicit later commission; separate branch `change/d6-e1-16-native-joint-proof` and linked worktree. [Group register](../README.md).
+**Status:** corrected H01–H09 batch; focused independent re-review pending, not commissioned. **Planning source baseline:** `c8820f03cc2f787932faf0f8cec1ee6c07b41427` main; architecture [ratified](../../../../designs/open/durable-story-execution/OWNER-ACCEPTANCE.md) at `46ced04f1a68f4238a55e8223a0a68fdb48d0e38`. **Target:** `implementation/durable-story-execution` only after explicit later commission; separate branch `change/d6-e1-16-native-joint-proof` and linked worktree. [Group register](../README.md).
 
 **Outcome:** Maintained actual Temporal transport, recovery, integrated fixture and compatibility acceptance suite.
 

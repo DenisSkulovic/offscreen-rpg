@@ -1,8 +1,8 @@
 # D6-E1-13 | task queue
 
-Planning baseline `c8820f03cc2f787932faf0f8cec1ee6c07b41427`; status PROPOSED, no dispatch. Predecessors: D6-E1-11, D6-E1-12, D6-E1-05. Serial T01 → T02 → T03. Parent selects exactly one eligible card. [CONTRACT](../../../../../packages/domain/story-execution/CONTRACT.md) · [SCHEMA](../../../../../packages/domain/story-execution/SCHEMA.md) · [RECOVERY](../../../../../packages/domain/story-execution/RECOVERY.md) · [QUALIFICATION](../../../../../packages/domain/story-execution/QUALIFICATION.md) · [CONSTRUCTION](../CONSTRUCTION.md)
+Planning baseline `c8820f03cc2f787932faf0f8cec1ee6c07b41427`; status CORRECTED (focused re-review pending), no dispatch. Predecessors: D6-E1-11, D6-E1-12, D6-E1-05. Serial T01 → T02 → T03. Parent selects exactly one eligible card. [CONTRACT](../../../../../packages/domain/story-execution/CONTRACT.md) · [SCHEMA](../../../../../packages/domain/story-execution/SCHEMA.md) · [RECOVERY](../../../../../packages/domain/story-execution/RECOVERY.md) · [QUALIFICATION](../../../../../packages/domain/story-execution/QUALIFICATION.md) · [CONSTRUCTION](../CONSTRUCTION.md)
 
-## T01 | Implement pure fixed Workflow and bounded Activity calls | PROPOSED
+## T01 | Implement pure fixed Workflow and bounded Activity calls | CORRECTED (re-review pending)
 
 DEPTH=PATCH
 
@@ -10,19 +10,19 @@ Requires: D6-E1-11, D6-E1-12, D6-E1-05; actual verified integration reference an
 
 May write: `apps/agent-worker/src/workloads/narrative/workflow.ts`; `apps/agent-worker/src/workloads/narrative/activity-contract.ts` .
 
-Must not write: unassigned paths, other Changes, default/legacy activation, live resources or unrelated files. Read: CONTRACT §4 Workflow sequence; RECOVERY §2 gate retry; CONSTRUCTION §3 activities ABI; apps/agent-worker/src/workloads/storyteller/workflow.ts (structural precedent).
+Must not write: unassigned paths, other Changes, default/legacy activation, live resources or unrelated files. Read: CONSTRUCTION §§2.1 failure mapping,3 activities ABI; CONTRACT §4; pinned SDK common failure.ts ActivityFailure/ApplicationFailure; predecessor server type exports.
 
-Algorithm: Schedule named remote gate/prepare/read/stage/freezeTerminal/buildBody/seal/saveResult/publish with fixed IDs and exact refs; one start tuple, no Node imports, no dynamic tool registry. Gate 5s/120s/30 attempts, remaining activities 10s/45s/3 attempts, retry 1–5s. Carry actual returned read/stage refs and only classified non-success prefix, no synthetic success on uncertainty.
+Algorithm: Workflow-safe exact Activity types via erased imports; fixed sequence and IDs, actual returned refs only, gate/other bounded retry. Only exact current ActivityFailure with known nonretryable classified read/stage refusal may freeze prefix, then safe status; propagate cancellation/unknown/refusal elsewhere, no invented result. No Node imports.
 
 Test / source gate: Source gate only; downstream proof as assigned in PROOF.md.
 
-Negative discriminator: No arbitrary Activity ID/type or caller provenance, no new model/tool after failed/terminal chain; no plugin or provider import.
+Negative discriminator: Unknown/timeout/authority failure cannot produce classified terminal or new body/seal; exact phase-changing retry uses actual Activity ref.
 
 Stop: material source/contract drift, unsafe scope or permission, unexpected required failure after bounded diagnosis; no architecture invention. Preserve original work.
 
 Receipt: exact source SHA, changed paths and postcondition, assigned check and actual result/NOT RUN, negative evidence where assigned, unresolved mismatch. Parent owns lifecycle and join.
 
-## T02 | Implement actual Activity wrappers and fixed profile | PROPOSED
+## T02 | Implement actual Activity wrappers and fixed profile | CORRECTED (re-review pending)
 
 DEPTH=PATCH
 
@@ -30,19 +30,19 @@ Requires: T01 exact source postcondition; actual verified integration reference 
 
 May write: `apps/agent-worker/src/workloads/narrative/activities.ts`; `apps/agent-worker/src/workloads/narrative/profile.ts` .
 
-Must not write: unassigned paths, other Changes, default/legacy activation, live resources or unrelated files. Read: CONSTRUCTION §3 NativeOrigin and activity ABI; CONTRACT §3–4 actual provenance; apps/agent-worker/src/workloads/storyteller/profile.ts (structural precedent); packages/platform/temporal-runtime/src/host.ts::TemporalHost.
+Must not write: unassigned paths, other Changes, default/legacy activation, live resources or unrelated files. Read: CONSTRUCTION §§2.1 classification,3 NativeOrigin/activity ABI; CONTRACT §3 provenance; pinned SDK activity Context.current().info and common failure.ts.
 
-Algorithm: Register fixed remote Activities wrapping trusted custody factory; synchronous Context.current().info detached actual native context + trusted namespace UUID from admitted host; reject nonworkflow/local/missing fields, compare exact types and IDs even historical. Map finite typed refusal to SDK ApplicationFailure with nonRetryable flag, only allowed transient/pending retry. No caller-supplied mode or public fixture endpoint.
+Algorithm: Register exact remote Activity map from mandatory custody, capture actual native context each command, no caller origin. Translate actual local/wrapped trusted refusals with safe ApplicationFailure and bounded retry classification. Export actual publish adapter through map so test proof-only composition picks only that member, no general profile switch.
 
 Test / source gate: Source gate only; downstream proof as assigned in PROOF.md.
 
-Negative discriminator: Actual wrong context/refused authority cannot get historical result; no raw error/private bytes in Workflow; test origin only via isolated injected adapter.
+Negative discriminator: Wrong context even historical fails, wrapped application cause recognized; forged failure name/code cannot become classified success.
 
 Stop: material source/contract drift, unsafe scope or permission, unexpected required failure after bounded diagnosis; no architecture invention. Preserve original work.
 
 Receipt: exact source SHA, changed paths and postcondition, assigned check and actual result/NOT RUN, negative evidence where assigned, unresolved mismatch. Parent owns lifecycle and join.
 
-## T03 | Build isolated fixture bundle and verify closure | PROPOSED
+## T03 | Build isolated fixture bundle and verify closure | CORRECTED (re-review pending)
 
 DEPTH=PATCH
 
@@ -50,13 +50,13 @@ Requires: T02 exact source postcondition; actual verified integration reference 
 
 May write: `apps/agent-worker/src/workloads/narrative/build-bundle.ts`; `apps/agent-worker/package.json`; `apps/agent-worker/test/story-execution-bundle.test.mjs` .
 
-Must not write: unassigned paths, other Changes, default/legacy activation, live resources or unrelated files. Read: apps/agent-worker/src/build-bundle.ts::locatePackage,assertBundleResources,assertLockfileComposition; apps/agent-worker/package.json; CONSTRUCTION §5 artifact paragraph; QUALIFICATION §1 compiled artifact.
+Must not write: unassigned paths, other Changes, default/legacy activation, live resources or unrelated files. Read: CONSTRUCTION §7.2 artifact format/verifiers; apps/agent-worker/src/build-bundle.ts::locatePackage,collectResources; SDK v1.24.0 workflow/bundler.ts::genEntrypoint; app package.json.
 
-Algorithm: Use separate artifact builder with actual bundleWorkflowCode and captured webpack resources; record exact compile source/lockfile/entry paths/dependency pins and bytes SHA. Assert pure contracts/workflow and SDK closure; no server/persistence/DB/outbox/AI/provider/test module from ordinary workflow. Preserve existing build script and synthetic receipt; new explicit fixture build script. Add actual negative resource/receipt tampering tests.
+Algorithm: Build fixed normal artifact + fixed proof-only builder/verifier interface (proof entry absent until 16; do not evaluate on normal path), capture exact physical/SDK virtual resources and pinned closure. Fixed receipt/hash/clean gates, separate verified bundle identity; normal-only explicit build script. Offline tests wrong/tampered profile, resource, source/pins; no live invocation.
 
 Test / source gate: pnpm exec turbo run build --filter=@offscreen/agent-worker... --force && pnpm --filter @offscreen/agent-worker build:story-execution-fixture && pnpm --filter @offscreen/agent-worker exec node --test test/story-execution-bundle.test.mjs
 
-Negative discriminator: Wrong artifact hash, unexpected package or fixture import from default workflow, swapped pin fail; original default behavior unchanged.
+Negative discriminator: No dirty artifact admission, arbitrary proof entry or test/server/provider reachability in normal/default bundle.
 
 Stop: material source/contract drift, unsafe scope or permission, unexpected required failure after bounded diagnosis; no architecture invention. Preserve original work.
 

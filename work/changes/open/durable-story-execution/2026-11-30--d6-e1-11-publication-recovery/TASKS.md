@@ -1,8 +1,8 @@
 # D6-E1-11 | task queue
 
-Planning baseline `c8820f03cc2f787932faf0f8cec1ee6c07b41427`; status PROPOSED, no dispatch. Predecessors: D6-E1-10, D6-E1-08, D6-E1-06. Serial T01 → T02 → T03. Parent selects exactly one eligible card. [CONTRACT](../../../../../packages/domain/story-execution/CONTRACT.md) · [SCHEMA](../../../../../packages/domain/story-execution/SCHEMA.md) · [RECOVERY](../../../../../packages/domain/story-execution/RECOVERY.md) · [QUALIFICATION](../../../../../packages/domain/story-execution/QUALIFICATION.md) · [CONSTRUCTION](../CONSTRUCTION.md)
+Planning baseline `c8820f03cc2f787932faf0f8cec1ee6c07b41427`; status CORRECTED (focused re-review pending), no dispatch. Predecessors: D6-E1-10, D6-E1-08, D6-E1-06. Serial T01 → T02 → T03. Parent selects exactly one eligible card. [CONTRACT](../../../../../packages/domain/story-execution/CONTRACT.md) · [SCHEMA](../../../../../packages/domain/story-execution/SCHEMA.md) · [RECOVERY](../../../../../packages/domain/story-execution/RECOVERY.md) · [QUALIFICATION](../../../../../packages/domain/story-execution/QUALIFICATION.md) · [CONSTRUCTION](../CONSTRUCTION.md)
 
-## T01 | Implement publication provenance and exact historical receipt | PROPOSED
+## T01 | Implement publication provenance and exact historical receipt | CORRECTED (re-review pending)
 
 DEPTH=PATCH
 
@@ -10,19 +10,19 @@ Requires: D6-E1-10, D6-E1-08, D6-E1-06; actual verified integration reference an
 
 May write: `packages/domain/story-execution/src/server/publication.ts` .
 
-Must not write: unassigned paths, other Changes, default/legacy activation, live resources or unrelated files. Read: CONTRACT §3 authoritative publication ordering; SCHEMA §3 step6 first half; CONSTRUCTION §4 first half; CONSTRUCTION §3 NativeOrigin/ResultRef.
+Must not write: unassigned paths, other Changes, default/legacy activation, live resources or unrelated files. Read: CONTRACT §3 authoritative publication ordering; CONSTRUCTION §§2.1,4 historical branch; SCHEMA §3 step6; predecessor delivery.ts.
 
-Algorithm: Private common routine accepts only internally selected authenticated origin. Verify actual bound remote publish Activity even historical; lock exact chain, prior reservation and current disclosure before owner receipt. Historical returns unchanged original tuple/version, no frontier or fresh permit check; receipt-only absent never mutates; crossed/claimed missing conflicts.
+Algorithm: Private publication routine verifies authentic actual native or trusted recovery/receipt-only origin, exact scope/Run/reservation/result chain, current disclosure before owner historical lookup. Historical exact tuple/version can bypass fresh eligibility only; absent receipt-only returns null, crossed/claimed missing conflicts. Use shared typed refusals.
 
 Test / source gate: Source gate only; downstream proof as assigned in PROOF.md.
 
-Negative discriminator: Exact R from wrong actual Run, revoked epoch/owner or wrong Activity refuses historical success; receipt-only absent never mutates.
+Negative discriminator: Exact R wrong Run/Activity or revoked owner refuses historical success; no raw exception bytes.
 
 Stop: material source/contract drift, unsafe scope or permission, unexpected required failure after bounded diagnosis; no architecture invention. Preserve original work.
 
 Receipt: exact source SHA, changed paths and postcondition, assigned check and actual result/NOT RUN, negative evidence where assigned, unresolved mismatch. Parent owns lifecycle and join.
 
-## T02 | Implement fresh publication reservation and atomic owner write | PROPOSED
+## T02 | Implement fresh publication reservation and atomic owner write | CORRECTED (re-review pending)
 
 DEPTH=PATCH
 
@@ -30,19 +30,19 @@ Requires: T01 exact source postcondition; actual verified integration reference 
 
 May write: `packages/domain/story-execution/src/server/publication.ts` .
 
-Must not write: unassigned paths, other Changes, default/legacy activation, live resources or unrelated files. Read: SCHEMA §3 step6 mode-specific mutation; CONTRACT §3 publish/recovery; CONSTRUCTION §4 recovery permit paragraph; apps/agent-worker/test/story-execution-fixture/owner-publication.mjs.
+Must not write: unassigned paths, other Changes, default/legacy activation, live resources or unrelated files. Read: CONTRACT §3 normal/recovery mutation; CONSTRUCTION §4.1 publication permit; SCHEMA §3 step6; predecessor owner-publication.mjs.
 
-Algorithm: Unpublished exact eligible chain requires active authority, no pending effect, stage/frontier and mode-specific normal or recovery checks. Reserve exact result+current pub token only under bounded window; fresh confirmed commit returns closure; consume once before new mutation. Owner publication and D06 phase same tx; unknown re-read original receipt through authentic path. Re-read same locked owner operation for exact committed version after mutation.
+Algorithm: Implement private shared publication and recovery closure, consume WeakMap exact result-bound permit only for fresh mutation, current token/window/frontier/phase and stage/pending guards. Owner INSERT/selector/receipt + D06 published/due null one tx. Read exact primary history after commit unknown; no restored permit. Expose trusted receipt-only null if absent.
 
 Test / source gate: Source gate only; downstream proof as assigned in PROOF.md.
 
-Negative discriminator: Unknown/stale/consumed token cannot mutate; wrong origin never success; rollback leaves no partial scene; current historical reader can replay after frontier advance.
+Negative discriminator: Unknown/stale/consumed permit never mutates; actual owner rollback leaves chain/selector unchanged; historical same result exact version.
 
 Stop: material source/contract drift, unsafe scope or permission, unexpected required failure after bounded diagnosis; no architecture invention. Preserve original work.
 
 Receipt: exact source SHA, changed paths and postcondition, assigned check and actual result/NOT RUN, negative evidence where assigned, unresolved mismatch. Parent owns lifecycle and join.
 
-## T03 | Implement bounded observation and publication-only scheduling | PROPOSED
+## T03 | Implement bounded observation and publication-only scheduling | CORRECTED (re-review pending)
 
 DEPTH=PATCH
 
@@ -50,13 +50,13 @@ Requires: T02 exact source postcondition; actual verified integration reference 
 
 May write: `packages/domain/story-execution/src/server/reconcile.ts`; `packages/domain/story-execution/src/server/index.ts` .
 
-Must not write: unassigned paths, other Changes, default/legacy activation, live resources or unrelated files. Read: RECOVERY §3 final paragraph; SCHEMA §3 step6 reconciler tail; CONSTRUCTION §4 due observation paragraph; CONSTRUCTION §3 factory ABI.
+Must not write: unassigned paths, other Changes, default/legacy activation, live resources or unrelated files. Read: CONSTRUCTION §4.2 DueAction table and exact ABI; RECOVERY §3; SCHEMA §3 step6; CONSTRUCTION §3 factory types.
 
-Algorithm: Due select limit1 without execution lock; lock authority then execution and CAS exact due/version, reserve count before external observation, next cadence/horizon; stale running never clears terminal, incomplete result hold, complete exact eligible result schedules once-only 60s publication window/3 attempts. Factory assembles private dispatch/activities/recovery closures with mandatory port and actual origin capture; no raw write escape.
+Algorithm: nextDue lock order, exact validated result selection and durable action reservation. Independent observation and publication horizons, one due row and one action; applyBoundObservation sticky terminal, exact CAS; finishPublication same token, unknown retains due, third/exhausted closes held, published absorbing. Factory shares SnapshotBook and all closures, export exact types.
 
 Test / source gate: pnpm exec turbo run build --filter=@offscreen/story-execution... && pnpm --filter @offscreen/story-execution test; real SQL and native proof later.
 
-Negative discriminator: No rearm, new Run, new tool/body/seal after terminal/horizon; published absorbing; missing authority no ACK.
+Negative discriminator: Observation expiry cannot clear eligible pub lane, count3/expired no rearm; unknown commit never restores permit, no effects after terminal.
 
 Stop: material source/contract drift, unsafe scope or permission, unexpected required failure after bounded diagnosis; no architecture invention. Preserve original work.
 

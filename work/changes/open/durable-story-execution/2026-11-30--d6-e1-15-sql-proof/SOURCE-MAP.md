@@ -5,7 +5,7 @@ Inspected main `c8820f03cc2f787932faf0f8cec1ee6c07b41427`. Actual source observa
 | Role | Path / selected ownership |
 |---|---|
 | New/changed source | `apps/agent-worker/test/story-execution-fixture/sql-schema-outbox.mjs`; `apps/agent-worker/test/story-execution-fixture/sql-dispatch.mjs`; `apps/agent-worker/test/story-execution-fixture/sql-custody.mjs`; `apps/agent-worker/test/story-execution-fixture/sql-publication.mjs`; `apps/agent-worker/test/story-execution-fixture/sql-suite.mjs` |
-| Applicable actual or predecessor anchors | QUALIFICATION §2 A2/A3 constraint row; SCHEMA §1 constraints and §3 step1; packages/db/test/database.integration.ts (precedent); tools/db-migrations/scripts/check-schema.mjs; QUALIFICATION §2 A3; RECOVERY §2; SCHEMA §3 steps2–4; CONSTRUCTION §5 fault controller; QUALIFICATION §2 A4/A5; SCHEMA §3 steps5–6; CONTRACT §3 publication ordering |
+| Applicable actual or predecessor anchors | QUALIFICATION §2 A2/A3 constraint row; SCHEMA §1 constraints and §3 step1; packages/db/test/database.integration.ts (precedent); tools/db-migrations/scripts/check-schema.mjs; QUALIFICATION §2 A3; RECOVERY §2; SCHEMA §3 steps2–4; CONSTRUCTION §5 fault controller; QUALIFICATION §2 A4/A5; SCHEMA §3 steps5–6; CONTRACT §3 publication ordering; 06 actual owner hook and 14 composition/faults; CONSTRUCTION §§2.1–2.2,3.1,4.2,5.2 exact proof routes. |
 | Shared writer/compatibility | Exclusive disposable database/lease; author construction only; owner executes actual SQL qualification separately. |
 | Outcome | Maintained actual PostgreSQL custody, concurrency and publication acceptance suite (A2–A5). |
 
