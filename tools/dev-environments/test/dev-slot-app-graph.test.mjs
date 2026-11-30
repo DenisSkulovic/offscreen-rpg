@@ -260,3 +260,267 @@ test('slot ownership compares the explicit optional UID only when the record ret
   assert.throws(() => assertSlotOwnership(withAgent, { ...seen, workloads: ['agent-worker'], agentWorkerUid: 'x' }), /UID mismatch/);
   assert.throws(() => assertSlotOwnership(withAgent, { ...seen, workloads: ['game-web'] }), /missing/);
 });
+
+// ---------------------------------------------------------------------------
+// API-E1-11 T03: optional api-foundation role (offline render, no cluster)
+// ---------------------------------------------------------------------------
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { AGENT_TILT_ENV, API_FOUNDATION_TILT_ENV, readFrozenApiFoundationManifest } from '../src/rendering/dev-slot-app-graph.mjs';
+
+const API_REF = `offscreen-dev-workspace:api-foundation-${'d'.repeat(64)}`;
+const NSID = AGENT_WORKER.namespaceId;
+const API_BINDING = { ref: API_REF, namespaceId: NSID, replicas: 1 };
+const rendered = (opts, ex = {}) => renderDevSlotAppGraph('dev-1', { schemaReady: true, ports }, opts ?? ex);
+const withApi = (api = API_BINDING, agent = AGENT_WORKER) => rendered({ agentWorker: agent, apiFoundation: api });
+const apiDeployment = (g) => g.documents.find((d) => d.kind === 'Deployment' && d.metadata.name === 'api-foundation');
+
+test('API-E1-11 default graph keeps 6 Deployments and 3 Services; Worker-only graph is unchanged', () => {
+  const plain = graph('dev-1');
+  assert.equal(plain.documents.filter((d) => d.kind === 'Deployment').length, 6);
+  assert.equal(plain.documents.filter((d) => d.kind === 'Service').length, 3);
+  assert.equal(JSON.stringify(plain.documents).includes('api-foundation'), false);
+  const explicitUndefined = rendered({ agentWorker: undefined, apiFoundation: undefined });
+  assert.deepEqual(explicitUndefined.documents, plain.documents);
+  const worker = rendered({ agentWorker: AGENT_WORKER });
+  assert.equal(worker.documents.filter((d) => d.kind === 'Deployment').length, 7);
+  assert.equal(JSON.stringify(worker.documents).includes('api-foundation'), false);
+  const both = withApi();
+  assert.deepEqual(both.documents.filter((d) => d.metadata.name !== 'api-foundation'), worker.documents);
+});
+
+test('API-E1-11 api role replicas 0/1/3 render; ordered after agent-worker with no Service', () => {
+  for (const replicas of [0, 1, 3]) {
+    const g = withApi({ ...API_BINDING, replicas });
+    assert.equal(apiDeployment(g).spec.replicas, replicas);
+    assert.equal(g.documents.at(-1).metadata.name, 'api-foundation');
+    assert.equal(g.documents.filter((d) => d.kind === 'Service').length, 3);
+    assert.equal(g.documents.some((d) => d.kind === 'Service' && d.metadata.name === 'api-foundation'), false);
+    assert.equal(assertRenderedGraph(g.documents, 'dev-1', { agentWorker: AGENT_WORKER, apiFoundation: { ...API_BINDING, replicas } }), true);
+  }
+});
+
+test('API-E1-11 role shape: private, exec-only probes, exact seven env keys, no credentials or RBAC', () => {
+  const g = withApi();
+  const dep = apiDeployment(g);
+  const pod = dep.spec.template.spec;
+  const c = pod.containers[0];
+  assert.equal(pod.containers.length, 1);
+  assert.equal(dep.spec.strategy.type, 'Recreate');
+  assert.equal(c.image, API_REF);
+  assert.equal(c.imagePullPolicy, 'Never');
+  assert.equal(pod.automountServiceAccountToken, false);
+  assert.equal(pod.enableServiceLinks, false);
+  assert.equal(c.ports, undefined);
+  assert.equal(c.envFrom, undefined);
+  const text = JSON.stringify(dep);
+  for (const forbidden of ['secretKeyRef', 'hostPort', 'hostNetwork', 'configMapKeyRef', 'serviceAccountName']) {
+    assert.equal(text.includes(forbidden), false, forbidden);
+  }
+  assert.deepEqual(c.env.map((e) => e.name).sort(), [
+    'OFFSCREEN_API_FOUNDATION_ADDRESS',
+    'OFFSCREEN_API_FOUNDATION_NAMESPACE',
+    'OFFSCREEN_API_FOUNDATION_NAMESPACE_ID',
+    'OFFSCREEN_API_FOUNDATION_POD_NAME',
+    'OFFSCREEN_API_FOUNDATION_POD_UID',
+    'OFFSCREEN_API_FOUNDATION_PROFILE',
+    'OFFSCREEN_API_FOUNDATION_QUEUE',
+  ]);
+  for (const kind of ['startupProbe', 'readinessProbe', 'livenessProbe']) {
+    const probe = c[kind];
+    assert.ok(probe.exec, kind);
+    assert.equal(probe.httpGet, undefined);
+    assert.equal(probe.tcpSocket, undefined);
+    assert.equal(probe.grpc, undefined);
+    assert.equal(probe.timeoutSeconds, 2, kind);
+  }
+  assert.deepEqual(g.documents.map((d) => d.kind).filter((k) => !['Namespace', 'Service', 'Deployment'].includes(k)), []);
+});
+
+test('API-E1-11 render refuses API without Worker, namespaceId mismatch, bad ref, replicas 2 and extra fields', () => {
+  const refuse = (api, agent = AGENT_WORKER) => assert.throws(() => rendered({ ...(agent ? { agentWorker: agent } : {}), apiFoundation: api }), /api-foundation/);
+  refuse(API_BINDING, null);
+  refuse({ ...API_BINDING, namespaceId: '99999999-2222-4333-8444-555555555555' });
+  refuse({ ...API_BINDING, ref: 'offscreen-dev-workspace:api-foundation-short' });
+  refuse({ ...API_BINDING, ref: AGENT_WORKER.ref });
+  refuse({ ...API_BINDING, replicas: 2 });
+  refuse({ ...API_BINDING, extra: 1 });
+  refuse({ ref: API_REF, namespaceId: NSID });
+});
+
+test('API-E1-11 unselected API role is refused by the rendered-graph assertion', () => {
+  const g = withApi();
+  assert.throws(() => assertRenderedGraph(g.documents, 'dev-1', { agentWorker: AGENT_WORKER }), { code: 'workloads' });
+  const tampered = structuredClone(g.documents);
+  tampered.at(-1).spec.template.spec.containers[0].ports = [{ containerPort: 1 }];
+  assert.throws(() => assertRenderedGraph(tampered, 'dev-1', { agentWorker: AGENT_WORKER, apiFoundation: API_BINDING }), { code: 'image' });
+});
+
+// frozen manifest fixtures
+const SLOT_ID = 'dev-1';
+const NS = 'offscreen-dev-1';
+const NS_UID = '11111111-1111-4111-8111-111111111111';
+const API_UID = '33333333-3333-4333-8333-333333333333';
+const sha = (t) => createHash('sha256').update(t).digest('hex');
+
+function frozenRole(name, opts) {
+  const doc = renderDevSlotAppGraph(SLOT_ID, { schemaReady: true, ports: { game: 3100 } }, opts)
+    .documents.find((d) => d.kind === 'Deployment' && d.metadata.name === name);
+  const json = JSON.stringify(doc);
+  return { doc, json, sha256: sha(json) };
+}
+function tiltEnv({ replicas = 1, agentReplicas = 1, mutateApiJson = (j) => j, apiBindingExtra = {} } = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'api-e1-11-'));
+  const opts = { agentWorker: { ...AGENT_WORKER, replicas: agentReplicas }, apiFoundation: { ...API_BINDING, replicas } };
+  const agent = frozenRole('agent-worker', opts);
+  const api = frozenRole('api-foundation', opts);
+  mkdirSync(join(root, 'agent-worker'), { recursive: true });
+  mkdirSync(join(root, 'api-foundation'), { recursive: true });
+  const agentPath = join(root, 'agent-worker', `${SLOT_ID}.json`);
+  const apiPath = join(root, 'api-foundation', `${SLOT_ID}.json`);
+  const apiJson = mutateApiJson(api.json);
+  writeFileSync(agentPath, agent.json, { mode: 0o600 });
+  writeFileSync(apiPath, apiJson, { mode: 0o600 });
+  return {
+    root, api, agent, apiPath,
+    env: {
+      OFFSCREEN_DEV_SLOT: SLOT_ID, OFFSCREEN_DEV_NAMESPACE: NS, OFFSCREEN_DEV_GAME_PORT: '3100',
+      [AGENT_TILT_ENV.binding]: JSON.stringify({
+        bundleSha256: AGENT_WORKER.bundleSha256, deploymentUid: AGENT_UID, memoryProfile: 'lean', namespace: NS,
+        namespaceId: NSID, namespaceUid: NS_UID, ref: AGENT_WORKER.ref, replicas: agentReplicas, slotId: SLOT_ID,
+      }),
+      [AGENT_TILT_ENV.manifest]: agentPath,
+      [AGENT_TILT_ENV.manifestSha256]: agent.sha256,
+      [API_FOUNDATION_TILT_ENV.binding]: JSON.stringify({
+        deploymentUid: API_UID, namespace: NS, namespaceId: NSID, namespaceUid: NS_UID, ref: API_REF, replicas, slotId: SLOT_ID, ...apiBindingExtra,
+      }),
+      [API_FOUNDATION_TILT_ENV.manifest]: apiPath,
+      [API_FOUNDATION_TILT_ENV.manifestSha256]: sha(apiJson),
+    },
+  };
+}
+
+test('API-E1-11 frozen bytes round-trip exactly and add only the API role after the agent', () => {
+  for (const replicas of [0, 1, 3]) {
+    const f = tiltEnv({ replicas });
+    const docs = renderTiltDeploymentDocuments(f.env);
+    assert.deepEqual(docs.map((d) => d.metadata.name), ['game-web', 'game-api', 'game-authority', 'game-control', 'game-executor', 'game-relay', 'agent-worker', 'api-foundation']);
+    assert.equal(JSON.stringify(docs.at(-1)), f.api.json);
+    assert.deepEqual(docs.at(-1), f.api.doc);
+    assert.equal(docs.at(-1).spec.replicas, replicas);
+  }
+  const base = { OFFSCREEN_DEV_SLOT: SLOT_ID, OFFSCREEN_DEV_NAMESPACE: NS, OFFSCREEN_DEV_GAME_PORT: '3100' };
+  assert.equal(renderTiltDeploymentDocuments(base).length, 6);
+  assert.equal(readFrozenApiFoundationManifest(base, SLOT_ID, NS), null);
+});
+
+test('API-E1-11 malformed or foreign owner env refuses before render', () => {
+  const f = tiltEnv();
+  const refuses = (env) => assert.throws(() => renderTiltDeploymentDocuments(env), /api-foundation|binding/i);
+  const bindingOf = (extra) => JSON.stringify({ ...JSON.parse(f.env[API_FOUNDATION_TILT_ENV.binding]), ...extra });
+  // partial env triple
+  for (const key of Object.values(API_FOUNDATION_TILT_ENV)) refuses({ ...f.env, [key]: undefined });
+  refuses({ ...f.env, [API_FOUNDATION_TILT_ENV.manifest]: '' });
+  // wrong hash
+  refuses({ ...f.env, [API_FOUNDATION_TILT_ENV.manifestSha256]: 'a'.repeat(64) });
+  refuses({ ...f.env, [API_FOUNDATION_TILT_ENV.manifestSha256]: 'nothex' });
+  // invalid binding
+  refuses({ ...f.env, [API_FOUNDATION_TILT_ENV.binding]: '{' });
+  refuses({ ...f.env, [API_FOUNDATION_TILT_ENV.binding]: bindingOf({ ref: 'offscreen-dev-workspace:api-foundation-x' }) });
+  refuses({ ...f.env, [API_FOUNDATION_TILT_ENV.binding]: bindingOf({ replicas: 2 }) });
+  refuses({ ...f.env, [API_FOUNDATION_TILT_ENV.binding]: bindingOf({ slotId: 'dev-2' }) });
+  refuses({ ...f.env, [API_FOUNDATION_TILT_ENV.binding]: bindingOf({ namespace: 'offscreen-dev-2' }) });
+  refuses({ ...f.env, [API_FOUNDATION_TILT_ENV.binding]: bindingOf({ extra: 1 }) });
+  refuses({ ...f.env, [API_FOUNDATION_TILT_ENV.binding]: bindingOf({ deploymentUid: 'not-a-uuid' }) });
+  // namespaceId differs from the verified Worker
+  refuses({ ...f.env, [API_FOUNDATION_TILT_ENV.binding]: bindingOf({ namespaceId: '99999999-2222-4333-8444-555555555555' }) });
+  // API without the Worker env
+  const noAgent = { ...f.env };
+  for (const key of Object.values(AGENT_TILT_ENV)) delete noAgent[key];
+  refuses(noAgent);
+  // wrong path
+  const other = join(f.root, 'api-foundation', 'dev-2.json');
+  writeFileSync(other, f.api.json, { mode: 0o600 });
+  refuses({ ...f.env, [API_FOUNDATION_TILT_ENV.manifest]: other });
+  const elsewhere = join(f.root, 'dev-1.json');
+  writeFileSync(elsewhere, f.api.json, { mode: 0o600 });
+  refuses({ ...f.env, [API_FOUNDATION_TILT_ENV.manifest]: elsewhere });
+});
+
+test('API-E1-11 manifest file must be an owner-private regular file', () => {
+  const f = tiltEnv();
+  chmodSync(f.apiPath, 0o644);
+  assert.throws(() => renderTiltDeploymentDocuments(f.env), /owner-private/);
+  chmodSync(f.apiPath, 0o640);
+  assert.throws(() => renderTiltDeploymentDocuments(f.env), /owner-private/);
+  chmodSync(f.apiPath, 0o600);
+  assert.ok(renderTiltDeploymentDocuments(f.env));
+  rmSync(f.apiPath);
+  mkdirSync(f.apiPath, { mode: 0o700 });
+  assert.throws(() => renderTiltDeploymentDocuments(f.env), /owner-private|unreadable/);
+  rmSync(f.apiPath, { recursive: true });
+  // injected non-regular stat
+  const f2 = tiltEnv();
+  assert.throws(
+    () => readFrozenApiFoundationManifest(f2.env, SLOT_ID, NS, { stat: () => ({ isFile: () => false, mode: 0o100600 }) }),
+    /owner-private/,
+  );
+});
+
+test('API-E1-11 hand-edited manifest that differs from the chart render refuses even with a matching hash', () => {
+  const edits = [
+    (j) => j.replace('"imagePullPolicy":"Never"', '"imagePullPolicy":"Always"'),
+    (j) => j.replace('"timeoutSeconds":2', '"timeoutSeconds":30'),
+    (j) => j.replace('"automountServiceAccountToken":false', '"automountServiceAccountToken":true'),
+    (j) => j.replace('"env":[', '"envFrom":[{"secretRef":{"name":"x"}}],"env":['),
+    (j) => j.replace('"replicas":1', '"replicas":2'),
+  ];
+  for (const edit of edits) {
+    const f = tiltEnv({ mutateApiJson: edit });
+    assert.notEqual(edit(f.api.json), f.api.json);
+    assert.throws(() => renderTiltDeploymentDocuments(f.env), /api-foundation|binding|manifest/i);
+  }
+  // reformatting (key order/whitespace) of the identical document is equal after canonicalisation
+  const f = tiltEnv({ mutateApiJson: (j) => JSON.stringify(JSON.parse(j), null, 2) });
+  assert.equal(renderTiltDeploymentDocuments(f.env).at(-1).metadata.name, 'api-foundation');
+});
+
+test('API-E1-11 cold start never bulk-creates the optional API Deployment', () => {
+  const docs = withApi().documents;
+  const selected = selectColdStartDocuments(docs, []);
+  assert.equal(selected.some((d) => d.metadata?.name === 'api-foundation'), false);
+  assert.equal(selected.filter((d) => d.kind === 'Deployment').length, 7);
+  assert.equal(selectColdStartDocuments(docs, ['game-web']).filter((d) => d.kind === 'Deployment').length, 6);
+});
+
+const API_DEP_UID = API_UID;
+const apiExp = { apiFoundation: { deploymentUid: API_DEP_UID, requireZero: true } };
+
+test('API-E1-11 inventory: retained zero-replica API accepted; nonzero, missing, foreign and mismatched refused', () => {
+  const retained = dep('api-foundation', { metadata: { uid: API_DEP_UID } });
+  assert.deepEqual(validateOwnedSlotInventory(inv(retained), 'dev-1', apiExp), { ok: true });
+  const id = (r) => r.id;
+  assert.equal(id(validateOwnedSlotInventory(inv(dep('api-foundation', { metadata: { uid: API_DEP_UID }, spec: { replicas: 1 } })), 'dev-1', apiExp)), 'api-foundation-replicas');
+  assert.deepEqual(validateOwnedSlotInventory(inv(dep('api-foundation', { metadata: { uid: API_DEP_UID }, spec: { replicas: 3 } })), 'dev-1', { apiFoundation: { deploymentUid: API_DEP_UID, requireZero: false } }), { ok: true });
+  assert.equal(id(validateOwnedSlotInventory(inv(), 'dev-1', apiExp)), 'api-foundation-missing');
+  assert.equal(id(validateOwnedSlotInventory(inv(dep('api-foundation', { metadata: { uid: AGENT_UID } })), 'dev-1', apiExp)), 'api-foundation-uid');
+  assert.equal(id(validateOwnedSlotInventory(inv(dep('api-foundation', { metadata: { uid: API_DEP_UID, labels: {} } })), 'dev-1', apiExp)), 'workload-inventory');
+  assert.equal(id(validateOwnedSlotInventory(inv(retained), 'dev-1')), 'api-foundation-foreign');
+  assert.equal(id(validateOwnedSlotInventory(inv(retained), 'dev-1', exp)), 'api-foundation-foreign');
+  assert.equal(id(validateOwnedSlotInventory(inv(retained), 'dev-1', { apiFoundation: { deploymentUid: null } })), 'api-foundation-uid');
+  // Worker and API retained together
+  const both = inv(dep('agent-worker', { metadata: { uid: AGENT_UID } }), retained);
+  assert.deepEqual(validateOwnedSlotInventory(both, 'dev-1', { ...exp, ...apiExp }), { ok: true });
+});
+
+test('API-E1-11 slot ownership: foreign API refused without a record; retained UID compared', () => {
+  const rec = { slotId: 'dev-1', namespace: 'offscreen-dev-1', cluster: 'kind-offscreen-dev' };
+  const seen = { context: 'kind-offscreen-dev', namespace: 'offscreen-dev-1', schemaReady: true, cookiePrefix: 'dev-1' };
+  assert.throws(() => assertSlotOwnership(rec, { ...seen, workloads: ['api-foundation'] }), /api-foundation/);
+  const withApiRec = { ...rec, apiFoundation: { deploymentUid: API_DEP_UID } };
+  assert.ok(assertSlotOwnership(withApiRec, { ...seen, workloads: ['game-web', 'api-foundation'], apiFoundationUid: API_DEP_UID }));
+  assert.throws(() => assertSlotOwnership(withApiRec, { ...seen, workloads: ['api-foundation'], apiFoundationUid: 'x' }), /UID mismatch/);
+  assert.throws(() => assertSlotOwnership(withApiRec, { ...seen, workloads: ['game-web'] }), /missing/);
+});

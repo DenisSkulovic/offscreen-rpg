@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
 import { isCanonicalUuid } from '../domain/dev-agent-worker.mjs';
+import { parseApiFoundationRef } from '../domain/dev-api-foundation.mjs';
 import { DEV_CLUSTER_NAME } from '../domain/dev-worktree-allocator.mjs';
 import { deriveDevNamespace } from '../domain/dev-worktree-registry.mjs';
 import { DEV_CNPG_NAMESPACE } from '../../../../infra/platform/postgres/config.mjs';
@@ -109,12 +110,24 @@ export function renderDevSlotAppGraph(slotId, input, options = {}) {
     bindings.agentWorker = agentWorker;
   }
 
+  // Dormant optional api-foundation Deployment: dev-only, requires the explicit
+  // Worker binding; no caller supplies it by default.
+  const apiFoundation = options.apiFoundation;
+  if (apiFoundation !== undefined) {
+    if (agentWorker === undefined)
+      throw refusal('api-foundation-binding', 'api-foundation requires the agent-worker binding');
+    validateApiFoundationRenderBinding(apiFoundation);
+    if (apiFoundation.namespaceId !== agentWorker.namespaceId)
+      throw refusal('api-foundation-binding', 'api-foundation namespaceId differs from the Worker');
+    bindings.apiFoundation = apiFoundation;
+  }
+
   const documents = renderWorkloadDocuments({
     profile: 'development',
     section: 'all',
     bindings,
   });
-  assertRenderedGraph(documents, sql.slotId, { agentWorker });
+  assertRenderedGraph(documents, sql.slotId, { agentWorker, apiFoundation });
   return {
     slotId: sql.slotId,
     namespace,
@@ -153,9 +166,12 @@ export function assertRenderedGraph(documents, slotId, options = {}) {
   const names = documents
     .filter((item) => item.kind === 'Deployment')
     .map((item) => item.metadata.name);
-  const expectedWorkloads = agentWorker
-    ? [...WORKLOADS, 'agent-worker']
-    : WORKLOADS;
+  const apiFoundation = options.apiFoundation;
+  const expectedWorkloads = [
+    ...WORKLOADS,
+    ...(agentWorker ? ['agent-worker'] : []),
+    ...(apiFoundation ? ['api-foundation'] : []),
+  ];
   if (names.join() !== expectedWorkloads.join())
     throw refusal('workloads', names.join());
   const services = documents
@@ -178,6 +194,28 @@ export function assertRenderedGraph(documents, slotId, options = {}) {
       }
       continue;
     }
+    if (item.kind === 'Deployment' && item.metadata.name === 'api-foundation') {
+      const pod = item.spec.template.spec;
+      const podText = JSON.stringify(pod);
+      if (
+        !apiFoundation ||
+        item.spec.replicas !== apiFoundation.replicas ||
+        item.spec.strategy?.type !== 'Recreate' ||
+        pod.containers.length !== 1 ||
+        pod.containers[0].name !== 'api-foundation' ||
+        pod.containers[0].image !== apiFoundation.ref ||
+        pod.containers[0].imagePullPolicy !== 'Never' ||
+        pod.automountServiceAccountToken !== false ||
+        pod.enableServiceLinks !== false ||
+        pod.containers[0].ports !== undefined ||
+        pod.containers[0].envFrom !== undefined ||
+        podText.includes('secretKeyRef') ||
+        podText.includes('hostPort')
+      ) {
+        throw refusal('image', item.metadata.name);
+      }
+      continue;
+    }
     if (
       item.kind === 'Deployment' &&
       !String(item.spec.template.spec.containers[0].image).startsWith(
@@ -188,6 +226,25 @@ export function assertRenderedGraph(documents, slotId, options = {}) {
     }
   }
   return true;
+}
+
+const API_RENDER_KEYS = ['namespaceId', 'ref', 'replicas'];
+
+/** Exact {ref,namespaceId,replicas}: full API ref, lowercase UUID, 0/1/3. */
+function validateApiFoundationRenderBinding(value) {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    Object.keys(value).sort().join() !== API_RENDER_KEYS.join()
+  )
+    throw refusal('api-foundation-binding', 'api-foundation binding must contain exactly its three fields');
+  if (parseApiFoundationRef(value.ref) === null)
+    throw refusal('api-foundation-binding', 'api-foundation ref must be an exact artifact ref');
+  if (!isCanonicalUuid(value.namespaceId))
+    throw refusal('api-foundation-binding', 'api-foundation namespaceId invalid');
+  if (![0, 1, 3].includes(value.replicas))
+    throw refusal('api-foundation-binding', 'api-foundation replicas must be 0, 1 or 3');
 }
 
 const CLUSTER_METADATA = [
@@ -204,6 +261,21 @@ export const AGENT_TILT_ENV = Object.freeze({
   manifest: 'OFFSCREEN_DEV_AGENT_MANIFEST',
   manifestSha256: 'OFFSCREEN_DEV_AGENT_MANIFEST_SHA256',
 });
+/** Owner-only internal env for the optional api-foundation Tilt render. */
+export const API_FOUNDATION_TILT_ENV = Object.freeze({
+  binding: 'OFFSCREEN_DEV_API_FOUNDATION_BINDING',
+  manifest: 'OFFSCREEN_DEV_API_FOUNDATION_MANIFEST',
+  manifestSha256: 'OFFSCREEN_DEV_API_FOUNDATION_MANIFEST_SHA256',
+});
+const API_TILT_BINDING_KEYS = [
+  'deploymentUid',
+  'namespace',
+  'namespaceId',
+  'namespaceUid',
+  'ref',
+  'replicas',
+  'slotId',
+];
 const AGENT_TILT_BINDING_KEYS = [
   'bundleSha256',
   'deploymentUid',
@@ -310,6 +382,101 @@ export function readFrozenAgentManifest(env, slotId, namespace, io = {}) {
   return { binding, document: doc };
 }
 
+function canonicalJson(v) {
+  if (Array.isArray(v)) return v.map(canonicalJson);
+  if (v && typeof v === 'object')
+    return Object.fromEntries(
+      Object.keys(v)
+        .sort()
+        .map((k) => [k, canonicalJson(v[k])]),
+    );
+  return v;
+}
+
+/**
+ * Verify the owner-produced optional api-foundation binding and frozen
+ * manifest bytes. Null when no env is present; partial, malformed, foreign,
+ * hash-mismatched or non-chart-equal input refuses.
+ *
+ * @param {NodeJS.ProcessEnv} env
+ * @param {string} slotId
+ * @param {string} namespace
+ * @param {{ readFile?: typeof readFileSync, stat?: typeof statSync }} [io]
+ */
+export function readFrozenApiFoundationManifest(env, slotId, namespace, io = {}) {
+  const raw = Object.values(API_FOUNDATION_TILT_ENV).map((k) => env[k] ?? '');
+  if (raw.every((v) => v === '')) return null;
+  const bad = (detail) => refusal('api-foundation-binding', detail);
+  if (raw.some((v) => v === ''))
+    throw bad('incomplete api-foundation Tilt environment');
+  let binding;
+  try {
+    binding = JSON.parse(env[API_FOUNDATION_TILT_ENV.binding]);
+  } catch {
+    throw bad('api-foundation binding is not JSON');
+  }
+  if (
+    !binding ||
+    typeof binding !== 'object' ||
+    Array.isArray(binding) ||
+    Object.keys(binding).sort().join() !== API_TILT_BINDING_KEYS.join()
+  )
+    throw bad('api-foundation binding must contain exactly its seven fields');
+  if (binding.slotId !== slotId || binding.namespace !== namespace)
+    throw bad('api-foundation binding belongs to another slot');
+  if (!isCanonicalUuid(binding.namespaceUid) || !isCanonicalUuid(binding.deploymentUid))
+    throw bad('api-foundation binding identity is invalid');
+  try {
+    validateApiFoundationRenderBinding({
+      ref: binding.ref,
+      namespaceId: binding.namespaceId,
+      replicas: binding.replicas,
+    });
+  } catch (error) {
+    throw bad(error.message);
+  }
+  const expectedSha = env[API_FOUNDATION_TILT_ENV.manifestSha256];
+  if (!/^[0-9a-f]{64}$/.test(expectedSha))
+    throw bad('api-foundation manifest hash is invalid');
+  const path = env[API_FOUNDATION_TILT_ENV.manifest];
+  if (
+    basename(path) !== `${slotId}.json` ||
+    basename(dirname(path)) !== 'api-foundation'
+  )
+    throw bad('api-foundation manifest path is not the owner-private slot file');
+  let text;
+  try {
+    const st = (io.stat ?? statSync)(path);
+    if (!st.isFile() || (st.mode & 0o077) !== 0) throw new Error('mode');
+    text = (io.readFile ?? readFileSync)(path, 'utf8');
+  } catch {
+    throw bad('api-foundation manifest is unreadable or not owner-private');
+  }
+  if (createHash('sha256').update(text).digest('hex') !== expectedSha)
+    throw bad('api-foundation manifest bytes do not match the frozen hash');
+  let doc;
+  try {
+    doc = JSON.parse(text);
+  } catch {
+    throw bad('api-foundation manifest is not JSON');
+  }
+  const labels = doc?.metadata?.labels ?? {};
+  if (
+    doc?.kind !== 'Deployment' ||
+    doc.apiVersion !== 'apps/v1' ||
+    doc.metadata?.name !== 'api-foundation' ||
+    doc.metadata.namespace !== namespace ||
+    labels['offscreen.dev/slot'] !== slotId ||
+    labels['offscreen.dev/owner'] !== 'offscreen-dev' ||
+    doc.metadata.uid !== undefined ||
+    doc.spec?.replicas !== binding.replicas ||
+    doc.spec?.template?.spec?.containers?.length !== 1 ||
+    doc.spec.template.spec.containers[0].image !== binding.ref
+  )
+    throw bad('api-foundation manifest does not match its binding or slot');
+  return { binding, document: doc };
+}
+
 /**
  * Declarative Deployments for a slot Tilt session. Read-only: no tenants, secrets, or kubectl.
  * The optional agent-worker joins only through the owner-verified frozen manifest.
@@ -336,9 +503,54 @@ export function renderTiltDeploymentDocuments(env = process.env, io = {}) {
   if (graph.namespace !== namespace)
     throw refusal('namespace-mismatch', graph.namespace);
   const agent = readFrozenAgentManifest(env, slotId, namespace, io);
+  const api = readFrozenApiFoundationManifest(env, slotId, namespace, io);
+  if (api) {
+    // The frozen role must be the exact chart render for this binding, never a
+    // hand-edited template, and never without the verified compatible Worker.
+    if (!agent || agent.binding.namespaceId !== api.binding.namespaceId)
+      throw refusal(
+        'api-foundation-binding',
+        'api-foundation requires the verified agent-worker with the same namespaceId',
+      );
+    const rendered = renderDevSlotAppGraph(
+      slotId,
+      { schemaReady: true, ports: { game: gamePort } },
+      {
+        agentWorker: {
+          ref: agent.binding.ref,
+          bundleSha256: agent.binding.bundleSha256,
+          namespaceId: agent.binding.namespaceId,
+          replicas: agent.binding.replicas,
+          memoryProfile: agent.binding.memoryProfile,
+        },
+        apiFoundation: {
+          ref: api.binding.ref,
+          namespaceId: api.binding.namespaceId,
+          replicas: api.binding.replicas,
+        },
+      },
+    );
+    const expectedApi = rendered.documents.find(
+      (item) => item.kind === 'Deployment' && item.metadata.name === 'api-foundation',
+    );
+    if (
+      !expectedApi ||
+      rendered.documents.some(
+        (item) =>
+          item.kind === 'Service' && item.metadata?.name === 'api-foundation',
+      ) ||
+      JSON.stringify(canonicalJson(expectedApi)) !==
+        JSON.stringify(canonicalJson(api.document))
+    )
+      throw refusal(
+        'api-foundation-binding',
+        'api-foundation manifest differs from the rendered role template',
+      );
+  }
   return [
     ...graph.documents.filter((item) => item.kind === 'Deployment'),
     ...(agent ? [agent.document] : []),
+    ...(api ? [api.document] : []),
   ];
 }
 
@@ -365,6 +577,8 @@ export function selectColdStartDocuments(
   return documents.filter((document) => {
     if (document.kind === 'Namespace') return false;
     if (document.kind === 'Deployment') {
+      // The optional api-foundation role is never part of the bulk create.
+      if (document.metadata?.name === 'api-foundation') return false;
       return !existing.has(document.metadata?.name ?? '');
     }
     return true;
@@ -377,7 +591,9 @@ export function selectColdStartDocuments(
  */
 export function validateOwnedSlotInventory(inventory, slotId, options = {}) {
   const optional = options.agentWorker ?? null;
+  const optionalApi = options.apiFoundation ?? null;
   let optionalSeen = false;
+  let optionalApiSeen = false;
   const items = inventory?.items;
   if (!Array.isArray(items)) {
     return {
@@ -421,6 +637,44 @@ export function validateOwnedSlotInventory(inventory, slotId, options = {}) {
         };
       }
       optionalSeen = true;
+      continue;
+    }
+    if (kind === 'Deployment' && name === 'api-foundation') {
+      if (!optionalApi) {
+        return {
+          ok: false,
+          id: 'api-foundation-foreign',
+          detail: 'api-foundation Deployment exists without a retained record',
+        };
+      }
+      if (
+        labels['offscreen.dev/slot'] !== slotId ||
+        labels['offscreen.dev/owner'] !== 'offscreen-dev'
+      ) {
+        return {
+          ok: false,
+          id: 'workload-inventory',
+          detail: `managed-name collision ${name}`,
+        };
+      }
+      if (
+        typeof optionalApi.deploymentUid !== 'string' ||
+        item.metadata?.uid !== optionalApi.deploymentUid
+      ) {
+        return {
+          ok: false,
+          id: 'api-foundation-uid',
+          detail: 'api-foundation Deployment UID does not match the retained record',
+        };
+      }
+      if (optionalApi.requireZero !== false && item.spec?.replicas !== 0) {
+        return {
+          ok: false,
+          id: 'api-foundation-replicas',
+          detail: 'retained api-foundation Deployment is not at zero replicas',
+        };
+      }
+      optionalApiSeen = true;
       continue;
     }
     if (kind === 'Deployment') {
@@ -470,6 +724,13 @@ export function validateOwnedSlotInventory(inventory, slotId, options = {}) {
       detail: 'retained agent-worker Deployment is missing or was replaced',
     };
   }
+  if (optionalApi && !optionalApiSeen) {
+    return {
+      ok: false,
+      id: 'api-foundation-missing',
+      detail: 'retained api-foundation Deployment is missing or was replaced',
+    };
+  }
   return { ok: true };
 }
 
@@ -513,7 +774,15 @@ export function assertSlotOwnership(record, observed) {
       `foreign-namespace ${observed?.namespace ?? 'missing'}`,
     );
   const retainedUid = record.agentWorker?.deploymentUid ?? null;
+  const retainedApiUid = record.apiFoundation?.deploymentUid ?? null;
   for (const name of observed.workloads ?? []) {
+    if (name === 'api-foundation') {
+      if (!record.apiFoundation)
+        throw refusal('api-foundation-foreign', 'api-foundation has no retained record');
+      if (retainedApiUid === null || observed.apiFoundationUid !== retainedApiUid)
+        throw refusal('api-foundation-uid', 'api-foundation UID mismatch');
+      continue;
+    }
     if (name === 'agent-worker' && record.agentWorker) {
       if (retainedUid === null || observed.agentWorkerUid !== retainedUid)
         throw refusal('agent-worker-uid', 'agent-worker UID mismatch');
@@ -527,6 +796,13 @@ export function assertSlotOwnership(record, observed) {
     !observed.workloads.includes('agent-worker')
   ) {
     throw refusal('agent-worker-missing', 'retained agent-worker is missing');
+  }
+  if (
+    retainedApiUid !== null &&
+    observed.workloads &&
+    !observed.workloads.includes('api-foundation')
+  ) {
+    throw refusal('api-foundation-missing', 'retained api-foundation is missing');
   }
   for (const [name, uid] of Object.entries(record.resourceUids ?? {})) {
     if (observed.secretUids?.[name] && observed.secretUids[name] !== uid)
