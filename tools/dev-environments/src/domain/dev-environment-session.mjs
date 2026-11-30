@@ -1313,15 +1313,30 @@ export function parkSelectedEnvironment(input) {
       tenantIdentity,
     };
   }
-  if (session?.parked === true && input.portOccupied?.(input.owner.ports)) {
-    return {
-      ok: false,
-      released: false,
-      signalled: false,
-      scaled: false,
-      reason: 'conflicting_listener',
-      tenantIdentity,
-    };
+  // Only a strict `false` from the probe is a positive free-port observation.
+  // A missing probe, a throw, `'unknown'` or anything else is unverified and
+  // never releases, including the already-parked idempotent path.
+  const observePorts = () => {
+    if (typeof input.portOccupied !== 'function') return 'unknown';
+    try {
+      const seen = input.portOccupied(input.owner.ports);
+      return seen === false ? 'free' : seen === true ? 'occupied' : 'unknown';
+    } catch {
+      return 'unknown';
+    }
+  };
+  if (session?.parked === true) {
+    const seen = observePorts();
+    if (seen !== 'free') {
+      return {
+        ok: false,
+        released: false,
+        signalled: false,
+        scaled: false,
+        reason: seen === 'occupied' ? 'conflicting_listener' : 'port_unverified',
+        tenantIdentity,
+      };
+    }
   }
   // Both original incarnations are observed before any idempotent return.
   const parkedClaim = session.parked === true;
@@ -1506,7 +1521,8 @@ export function parkSelectedEnvironment(input) {
       };
     }
   }
-  if (input.portOccupied?.(input.owner.ports)) {
+  const portsSeen = observePorts();
+  if (portsSeen !== 'free') {
     writeEnvironmentSession(input.sessionRoot, {
       ...session,
       processesStopped: true,
@@ -1519,7 +1535,7 @@ export function parkSelectedEnvironment(input) {
       released: false,
       signalled,
       scaled: false,
-      reason: 'conflicting_listener',
+      reason: portsSeen === 'occupied' ? 'conflicting_listener' : 'port_unverified',
       tenantIdentity,
     };
   }
