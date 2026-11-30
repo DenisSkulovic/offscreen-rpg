@@ -488,6 +488,25 @@ export function readinessFromRemoteObservation(
   }
 }
 
+const EXACT_POD_NAME = /^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?$/;
+const EXACT_CONTAINER_NAME = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/;
+
+/**
+ * @param {unknown} pair
+ * @returns {pair is { name: string, container: string }}
+ */
+function isExactPodPair(pair) {
+  const p = /** @type {Record<string, unknown> | null} */ (pair);
+  return (
+    !!p &&
+    typeof p === 'object' &&
+    typeof p.name === 'string' &&
+    EXACT_POD_NAME.test(p.name) &&
+    typeof p.container === 'string' &&
+    EXACT_CONTAINER_NAME.test(p.container)
+  );
+}
+
 /**
  * One kubectl exec per role runs the pod status helper; no host receipt cache.
  * @param {{
@@ -496,6 +515,7 @@ export function readinessFromRemoteObservation(
  *   environmentId?: string,
  *   receiptDir?: string,
  *   context?: string,
+ *   pods?: Record<string, { name: string, container: string }>,
  *   run: (args: string[]) => { status?: number | null, stdout?: string, stderr?: string },
  * }} input
  */
@@ -505,7 +525,22 @@ export function observeSelectedSlotRuntimeRoles(input) {
   /** @type {Record<string, ReturnType<typeof parseRemoteRuntimeObservation>>} */
   const observations = {};
   for (const roleSpec of input.roles) {
-    const deploy = `deploy/game-${roleSpec.role}`;
+    let target = `deploy/game-${roleSpec.role}`;
+    /** @type {string[]} */
+    let containerArgs = [];
+    if (input.pods) {
+      // Exact Pod/container pair only; never fall back to a Deployment pick.
+      const pair = input.pods[roleSpec.role];
+      if (!isExactPodPair(pair)) {
+        observations[roleSpec.role] = {
+          ok: false,
+          reason: 'exact_pod_required',
+        };
+        continue;
+      }
+      target = `pod/${pair.name}`;
+      containerArgs = ['-c', pair.container];
+    }
     const podEntry = POD_COMPILED_ENTRY[roleSpec.role];
     const args = [
       '--context',
@@ -513,7 +548,8 @@ export function observeSelectedSlotRuntimeRoles(input) {
       '-n',
       input.namespace,
       'exec',
-      deploy,
+      target,
+      ...containerArgs,
       '--',
       'node',
       DEV_POD_RUNTIME_STATUS_SCRIPT,
@@ -537,23 +573,55 @@ export function observeSelectedSlotRuntimeRoles(input) {
 /**
  * Read the selected slot's game-web pod image and one HTTP status from inside
  * the cluster. A missing pod or a failed request stays unsuccessful.
- * @param {{ namespace: string, run?: Function, httpStatus?: number | null }} input
+ * @param {{ namespace: string, run?: Function, httpStatus?: number | null,
+ *   readyHttpStatus?: number | null, expectedConfigId?: string,
+ *   expectedConfigIds?: string[], resolveImageIds?: (image: string) => string[],
+ *   pod?: { name: string, container: string } }} input
  */
 export function collectWebDevServerReadiness(input) {
   const run =
     input.run ?? ((args) => spawnSync('kubectl', args, { encoding: 'utf8' }));
-  const pod = run([
-    '--context',
-    'kind-offscreen-dev',
-    '-n',
-    input.namespace,
-    'get',
-    'pod',
-    '-l',
-    'app=game-web',
-    '-o',
-    'jsonpath={.items[0].metadata.namespace}{" "}{.items[0].status.containerStatuses[0].ready}{" "}{.items[0].status.containerStatuses[0].image}{" "}{.items[0].status.containerStatuses[0].imageID}',
-  ]);
+  // Optional exact Pod/container pair (D08 serving observation). Absent keeps
+  // the Deployment-selected behaviour; a malformed pair is never ready.
+  const exact = input.pod ?? null;
+  if (exact !== null && !isExactPodPair(exact)) {
+    return {
+      namespace: input.namespace,
+      expectedImage: null,
+      expectedConfigIds: null,
+      pod: null,
+      httpStatus: null,
+      readyHttpStatus: null,
+    };
+  }
+  const execTarget = exact
+    ? ['exec', `pod/${exact.name}`, '-c', exact.container, '--']
+    : ['exec', 'deploy/game-web', '--'];
+  const pod = exact
+    ? run([
+        '--context',
+        'kind-offscreen-dev',
+        '--request-timeout=5s',
+        '-n',
+        input.namespace,
+        'get',
+        'pod',
+        exact.name,
+        '-o',
+        `jsonpath={.metadata.namespace}{" "}{.status.containerStatuses[?(@.name=="${exact.container}")].ready}{" "}{.status.containerStatuses[?(@.name=="${exact.container}")].image}{" "}{.status.containerStatuses[?(@.name=="${exact.container}")].imageID}`,
+      ])
+    : run([
+        '--context',
+        'kind-offscreen-dev',
+        '-n',
+        input.namespace,
+        'get',
+        'pod',
+        '-l',
+        'app=game-web',
+        '-o',
+        'jsonpath={.items[0].metadata.namespace}{" "}{.items[0].status.containerStatuses[0].ready}{" "}{.items[0].status.containerStatuses[0].image}{" "}{.items[0].status.containerStatuses[0].imageID}',
+      ]);
   const [namespace, ready, image, imageId] = String(pod.stdout ?? '')
     .trim()
     .split(/\s+/);
@@ -564,9 +632,7 @@ export function collectWebDevServerReadiness(input) {
       'kind-offscreen-dev',
       '-n',
       input.namespace,
-      'exec',
-      'deploy/game-web',
-      '--',
+      ...execTarget,
       'node',
       '-e',
       'fetch("http://127.0.0.1:3000/sign-in").then((r)=>process.stdout.write(String(r.status))).catch(()=>process.exit(1))',
@@ -580,9 +646,7 @@ export function collectWebDevServerReadiness(input) {
       'kind-offscreen-dev',
       '-n',
       input.namespace,
-      'exec',
-      'deploy/game-web',
-      '--',
+      ...execTarget,
       'node',
       '-e',
       'fetch("http://127.0.0.1:3000/healthz/ready").then((r)=>process.stdout.write(String(r.status))).catch(()=>process.exit(1))',

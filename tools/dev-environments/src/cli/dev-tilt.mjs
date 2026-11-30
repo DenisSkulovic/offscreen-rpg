@@ -21,6 +21,11 @@ import { verifyAdmittedApiImage } from '../../../../infra/images/distribution/ki
 import { collectAgentWorkerStatusInput } from '../application/dev-agent-status.mjs';
 import { readProcessStartTicks } from '../domain/dev-process-identity.mjs';
 import {
+  readD08Handoff,
+  validateD08SessionFixture,
+} from '../domain/d08-fixture.mjs';
+import { observeD08Ready } from '../application/d08-ready.mjs';
+import {
   AGENT_COMMANDS,
   API_COMMANDS,
   environmentSessionRoot,
@@ -309,6 +314,51 @@ export function runDevSelectedStatusCli(selection, options = {}) {
       `Status not ready: ${owner.slotId} ${observed.state} (${observed.reason}).`,
     );
     return 2;
+  }
+  // D08 same-launch proof: pending/park-incomplete is never ready; active
+  // only when the exact current launch observation also succeeds.
+  if (session && session.d08Fixture !== undefined) {
+    let fixture = null;
+    try {
+      fixture = validateD08SessionFixture(session, owner);
+    } catch {
+      log(`Status not ready: ${owner.slotId} D08 fixture metadata invalid.`);
+      return 2;
+    }
+    if (fixture && fixture.phase !== 'disabled') {
+      if (fixture.phase !== 'active' || observed.state !== 'active') {
+        log(
+          `Status not ready: ${owner.slotId} D08 fixture ${fixture.phase} (${observed.state}).`,
+        );
+        return 2;
+      }
+      let ready;
+      try {
+        const handoff = (options.readD08Handoff ?? readD08Handoff)(
+          sessionRoot,
+          session,
+          owner,
+          fixture.namespaceUid,
+        );
+        ready = (options.observeD08Ready ?? observeD08Ready)({
+          owner,
+          session,
+          handoff,
+          run,
+          ...(options.resolveImageIds
+            ? { resolveImageIds: options.resolveImageIds }
+            : {}),
+        });
+      } catch {
+        ready = { ok: false, reason: 'handoff-unreadable' };
+      }
+      if (!ready.ok) {
+        log(
+          `Status not ready: ${owner.slotId} D08 launch not proven (${ready.reason}).`,
+        );
+        return 2;
+      }
+    }
   }
   const agentWorker = collectAgentWorkerStatusInput({
     owner,
