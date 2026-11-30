@@ -1604,6 +1604,11 @@ export function desiredLeftoverRoles(
   return leftover;
 }
 
+/** Alias so park can shadow the writer without a temporal-dead-zone read. */
+function rawWriteEnvironmentSession(root, record) {
+  return writeEnvironmentSession(root, record);
+}
+
 function desiredAreZero(desired, agentRecord = null, apiRecord = undefined) {
   return desiredLeftoverRoles(desired, agentRecord, apiRecord).length === 0;
 }
@@ -1637,6 +1642,68 @@ export function parkSelectedEnvironment(input) {
   const session =
     input.session ??
     readEnvironmentSession(input.sessionRoot, input.owner.slotId);
+  // Any incomplete park write on a D08 record also marks the fixture phase
+  // park-incomplete (never promoted to disabled without barrier proof).
+  const writeEnvironmentSession = (root, record) =>
+    rawWriteEnvironmentSession(
+      root,
+      record?.parkIncomplete === true &&
+        record.d08Fixture &&
+        record.d08Fixture.phase !== 'disabled'
+        ? {
+            ...record,
+            d08Fixture: { ...record.d08Fixture, phase: 'park-incomplete' },
+          }
+        : record,
+    );
+  const d08Held = session?.d08Fixture !== undefined;
+  const barrierFn =
+    typeof input.d08Barrier === 'function' ? input.d08Barrier : null;
+  /** Positive S2 barrier: exactly ok with a disabled/absent state. */
+  const runD08Barrier = () => {
+    if (!barrierFn) return { ok: false, reason: 'd08-barrier-missing' };
+    try {
+      const r = barrierFn({ owner: input.owner, session });
+      return r?.ok === true && (r.state === 'disabled' || r.state === 'absent')
+        ? r
+        : { ok: false, reason: r?.reason ?? 'd08-barrier-failed', partial: r?.partial };
+    } catch {
+      return { ok: false, reason: 'd08-barrier-fault' };
+    }
+  };
+  /** Barrier refusal: keep lease/record/handoff, persist park-incomplete via a verified write. */
+  const d08BarrierFailure = (fenced, scaledNow, extra = {}) => {
+    let persisted = false;
+    try {
+      persisted =
+        writeEnvironmentSessionVerified(input.sessionRoot, {
+          ...session,
+          ...extra,
+          parkIncomplete: true,
+          released: false,
+          parked: false,
+          ...(d08Held && session.d08Fixture.phase !== 'disabled'
+            ? { d08Fixture: { ...session.d08Fixture, phase: 'park-incomplete' } }
+            : {}),
+        }).ok === true;
+    } catch {
+      persisted = false;
+    }
+    return {
+      ok: false,
+      released: false,
+      signalled: false,
+      scaled: scaledNow,
+      reason: `d08_barrier:${fenced.reason}`,
+      tenantIdentity: {
+        namespace: input.owner.namespace,
+        resourceUids: input.owner.resourceUids ?? null,
+        ports: input.owner.ports,
+      },
+      incompletePersisted: persisted,
+      ...(fenced.partial ? { partial: fenced.partial } : {}),
+    };
+  };
   const readDesired =
     input.readDesiredReplicas ??
     (() =>
@@ -1667,6 +1734,8 @@ export function parkSelectedEnvironment(input) {
     // write or idempotent success is allowed from the park route.
     return agentGate('pending_spawn');
   }
+  // D08 metadata without the production barrier is never parked or released.
+  if (d08Held && !barrierFn) return agentGate('d08_barrier_missing');
   if (input.agentWorkerReadError) {
     return agentGate('agent_worker_record_unreadable');
   }
@@ -1877,12 +1946,18 @@ export function parkSelectedEnvironment(input) {
     !tiltOwned &&
     !forwardOwned &&
     !input.owner.lease &&
+    !(d08Held && session.d08Fixture.phase !== 'disabled') &&
     desiredAreZero(
       readDesired(input.owner.namespace),
       agentRecord,
       apiPresent ? apiRecord : undefined,
     )
   ) {
+    // S2 barrier before the already-parked early success (even at zero).
+    if (barrierFn) {
+      const fenced = runD08Barrier();
+      if (!fenced.ok) return d08BarrierFailure(fenced, false);
+    }
     // Same evidence again: every known retained role must still verify (API
     // first, then the Worker); a retained unselected API at zero verifies and
     // is never removed.
@@ -2168,23 +2243,120 @@ export function parkSelectedEnvironment(input) {
       ...apiReport(apiOutcome),
     };
   }
-  if (input.clearReservation) input.clearReservation(input.owner);
+  // S2 barrier after process stop and scale, before any release.
+  let releaseBase = session;
+  if (barrierFn) {
+    const fenced = runD08Barrier();
+    if (!fenced.ok)
+      return d08BarrierFailure(fenced, true, {
+        processesStopped: signalled || session.processesStopped === true,
+        scaledRoles: scaled,
+      });
+    if (d08Held) {
+      // Disabled metadata with the proven final generations, still unreleased.
+      const disabled = {
+        ...session,
+        d08Fixture: {
+          ...session.d08Fixture,
+          phase: 'disabled',
+          roles: {
+            api: { ...fenced.roles.api },
+            web: { ...fenced.roles.web },
+          },
+        },
+        stopped: true,
+        processesStopped: true,
+        parked: false,
+        released: false,
+        parkIncomplete: true,
+      };
+      let persisted = false;
+      try {
+        persisted =
+          writeEnvironmentSessionVerified(input.sessionRoot, disabled).ok ===
+          true;
+      } catch {
+        persisted = false;
+      }
+      if (!persisted) {
+        return {
+          ok: false,
+          released: false,
+          signalled,
+          scaled: true,
+          reason: 'd08_disabled_not_persisted',
+          tenantIdentity,
+          scaledRoles: scaled,
+        };
+      }
+      releaseBase = disabled;
+    }
+  }
+  if (input.clearReservation) {
+    try {
+      input.clearReservation(input.owner);
+    } catch (error) {
+      if (!d08Held) throw error;
+      return {
+        ok: false,
+        released: false,
+        signalled,
+        scaled: true,
+        reason: 'd08_reservation_not_cleared',
+        tenantIdentity,
+        scaledRoles: scaled,
+      };
+    }
+  }
   // The retained optional record stays in the registry; the session selection
   // belongs only to an active launch and is dropped on a verified park.
   const {
     agentWorker: _released,
     apiFoundation: _apiReleased,
     ...releasedSession
-  } = session;
-  writeEnvironmentSession(input.sessionRoot, {
+  } = releaseBase;
+  const finalSession = {
     ...releasedSession,
     stopped: true,
     parked: true,
     released: true,
     parkIncomplete: false,
     stoppedAt: new Date().toISOString(),
-  });
+  };
+  let d08HandoffRemoved;
+  if (d08Held) {
+    let finalOk = false;
+    try {
+      finalOk =
+        writeEnvironmentSessionVerified(input.sessionRoot, finalSession).ok ===
+        true;
+    } catch {
+      finalOk = false;
+    }
+    if (!finalOk) {
+      // Disabled metadata is inert; no success, no handoff deletion.
+      return {
+        ok: false,
+        released: false,
+        signalled,
+        scaled: true,
+        reason: 'd08_release_not_persisted',
+        tenantIdentity,
+        scaledRoles: scaled,
+      };
+    }
+    try {
+      d08HandoffRemoved =
+        typeof input.d08Cleanup === 'function' &&
+        input.d08Cleanup({ owner: input.owner, session: finalSession }) === true;
+    } catch {
+      d08HandoffRemoved = false;
+    }
+  } else {
+    writeEnvironmentSession(input.sessionRoot, finalSession);
+  }
   return {
+    ...(d08Held ? { d08HandoffRemoved } : {}),
     ok: true,
     idempotent: false,
     released: true,
