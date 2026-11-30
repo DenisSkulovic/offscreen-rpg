@@ -15,6 +15,14 @@ import type {
   ReferenceBinding,
 } from '@offscreen/library/server';
 import { LibraryError } from '@offscreen/library/server';
+import { parseGrantTuple, parseMissionScope, parseUuid } from '@offscreen/library/contracts';
+import {
+  assertFixturePermissionShape,
+  assertStoredTextDigest,
+  canonicalKnowledgeViewText,
+  fixtureSha256Hex,
+  readStoredKnowledgeView,
+} from './canonical.js';
 import {
   FIXTURE_MAX_CAMPAIGNS,
   FIXTURE_MAX_CONSULTATIONS_PER_OPERATION,
@@ -59,6 +67,7 @@ export type FixtureIntentRow = Readonly<{
   requestDigest: Sha256;
   reservedOperationId: UUID | null;
   reservedCampaignId: UUID | null;
+  reservedReferenceReleaseId: UUID | null;
   sourceCapture: string;
   issuerCapture: string;
   originalOperationGroupBytes: bigint | null;
@@ -69,8 +78,13 @@ export type FixtureOperationRow = Readonly<{
   campaignId: UUID;
   ownerId: AccountId;
   sceneId: UUID;
-  baseView: string;
+  reservedMissionId: UUID;
+  /** Actual immutable KnowledgeView, strictly parsed; never OperationReservation JSON. */
+  baseView: KnowledgeView;
+  baseViewCanonical: string;
+  baseViewDigest: Sha256;
   grantVector: string;
+  grantVectorDigest: Sha256;
   budgetId: UUID;
   phase: 'admitting' | 'running' | 'result-ready' | 'published' | 'terminated';
   resultBindingDigest: Sha256 | null;
@@ -125,42 +139,68 @@ export async function lockFixtureAllocationGate(tx: Transaction): Promise<Alloca
   };
 }
 
-async function applyAllocationCharge(
-  tx: Transaction,
-  prospectiveBytes: number,
-  deltas: Readonly<{
-    owner?: number;
-    opening?: number;
-    reference?: number;
-    operation?: number;
-    campaign?: number;
-  }>,
-): Promise<void> {
+export type AllocationDeltas = Readonly<{
+  owner?: number;
+  opening?: number;
+  reference?: number;
+  operation?: number;
+  campaign?: number;
+}>;
+
+export type AllocationCharge = Readonly<{ bytes: number; deltas: AllocationDeltas }>;
+
+/** Exact prospective charge per allocating kind (PROOF 1.1). Fixed 1776 KiB operation group; no caller size. */
+export const FIXTURE_ALLOCATION_CHARGES = {
+  owner: { bytes: FIXTURE_RESERVE_OWNER_BYTES, deltas: { owner: 1 } },
+  permission: { bytes: FIXTURE_RESERVE_PERMISSION_BYTES, deltas: {} },
+  opening: {
+    bytes: FIXTURE_RESERVE_INTENT_BYTES + FIXTURE_RESERVE_CAMPAIGN_BYTES + FIXTURE_RESERVE_OPERATION_GROUP_BYTES,
+    deltas: { opening: 1, campaign: 1, operation: 1 },
+  },
+  continuation: {
+    bytes: FIXTURE_RESERVE_INTENT_BYTES + FIXTURE_RESERVE_OPERATION_GROUP_BYTES,
+    deltas: { operation: 1 },
+  },
+  reference: { bytes: FIXTURE_RESERVE_INTENT_BYTES, deltas: { reference: 1 } },
+} as const satisfies Record<string, AllocationCharge>;
+
+/**
+ * Pure monotonic accounting: returns the next counters or throws limit-exceeded. There is no refund
+ * path; a failed or losing key keeps its retained charge.
+ */
+export function chargeAllocation(gate: AllocationCounters, charge: AllocationCharge): AllocationCounters {
+  const d = charge.deltas;
+  const next: AllocationCounters = {
+    ownerReservedCount: gate.ownerReservedCount + (d.owner ?? 0),
+    openingReservedCount: gate.openingReservedCount + (d.opening ?? 0),
+    referenceReservedCount: gate.referenceReservedCount + (d.reference ?? 0),
+    operationReservedCount: gate.operationReservedCount + (d.operation ?? 0),
+    campaignReservedCount: gate.campaignReservedCount + (d.campaign ?? 0),
+    usedBytes: gate.usedBytes + BigInt(charge.bytes),
+    maxBytes: gate.maxBytes,
+  };
+  if (
+    next.usedBytes > next.maxBytes ||
+    next.ownerReservedCount > FIXTURE_MAX_OWNERS ||
+    next.openingReservedCount > FIXTURE_MAX_OPENINGS ||
+    next.referenceReservedCount > FIXTURE_MAX_REFERENCES ||
+    next.operationReservedCount > FIXTURE_MAX_OPERATIONS ||
+    next.campaignReservedCount > FIXTURE_MAX_CAMPAIGNS
+  ) {
+    fail('limit-exceeded');
+  }
+  return next;
+}
+
+async function applyAllocationCharge(tx: Transaction, charge: AllocationCharge): Promise<void> {
   const gate = await lockFixtureAllocationGate(tx);
-  const nextUsed = gate.usedBytes + BigInt(prospectiveBytes);
-  if (nextUsed > gate.maxBytes) {
-    fail('limit-exceeded');
-  }
-  const owner = gate.ownerReservedCount + (deltas.owner ?? 0);
-  const opening = gate.openingReservedCount + (deltas.opening ?? 0);
-  const reference = gate.referenceReservedCount + (deltas.reference ?? 0);
-  const operation = gate.operationReservedCount + (deltas.operation ?? 0);
-  const campaign = gate.campaignReservedCount + (deltas.campaign ?? 0);
-  if (owner > FIXTURE_MAX_OWNERS) {
-    fail('limit-exceeded');
-  }
-  if (opening > FIXTURE_MAX_OPENINGS) {
-    fail('limit-exceeded');
-  }
-  if (reference > FIXTURE_MAX_REFERENCES) {
-    fail('limit-exceeded');
-  }
-  if (operation > FIXTURE_MAX_OPERATIONS) {
-    fail('limit-exceeded');
-  }
-  if (campaign > FIXTURE_MAX_CAMPAIGNS) {
-    fail('limit-exceeded');
-  }
+  const next = chargeAllocation(gate, charge);
+  const nextUsed = next.usedBytes;
+  const owner = next.ownerReservedCount;
+  const opening = next.openingReservedCount;
+  const reference = next.referenceReservedCount;
+  const operation = next.operationReservedCount;
+  const campaign = next.campaignReservedCount;
   await exec(tx, sql`
     UPDATE fixture_allocation
     SET used_bytes = ${nextUsed.toString()}::bigint,
@@ -219,7 +259,7 @@ export async function createFixtureOwner(tx: Transaction, ownerId: AccountId): P
       epoch: Number(existing.epoch),
     };
   }
-  await applyAllocationCharge(tx, FIXTURE_RESERVE_OWNER_BYTES, { owner: 1 });
+  await applyAllocationCharge(tx, FIXTURE_ALLOCATION_CHARGES.owner);
   await exec(tx, sql`
     INSERT INTO fixture_owner (id, enabled, epoch) VALUES (${ownerId}, true, 0)
   `);
@@ -229,19 +269,63 @@ export async function createFixtureOwner(tx: Transaction, ownerId: AccountId): P
 export type CreatePublisherPermissionInput = Readonly<{
   permissionId: UUID;
   ownerId: AccountId;
+  /** Exact permission operation. */
+  permissionKind: 'author' | 'attach';
+  /** Reference purpose, separate from the operation. */
+  purpose: 'world' | 'rules';
+  /** Exact source collection ID. */
   collectionId: UUID;
+  /** Attach only. */
+  releaseId?: UUID;
+  /** Attach only: exact reserved Story collection ID. */
   reservedCollectionId?: UUID;
-  purpose: 'author' | 'attach';
+  /** Positive; defaults to 1. */
   epoch?: number;
 }>;
+
+/** Pure replay comparison of every immutable permission field (epoch/enabled are mutable lifecycle). */
+export function assertPermissionReplay(
+  row: SqlRow,
+  input: CreatePublisherPermissionInput,
+  _epoch: number,
+): ReferenceBinding['permission'] {
+  if (
+    row.owner_id !== input.ownerId ||
+    row.permission_kind !== input.permissionKind ||
+    row.purpose !== input.purpose ||
+    row.collection_id !== input.collectionId ||
+    (row.release_id ?? null) !== (input.releaseId ?? null) ||
+    (row.reserved_collection_id ?? null) !== (input.reservedCollectionId ?? null)
+  ) {
+    fail('conflict');
+  }
+  return {
+    permissionId: input.permissionId,
+    epoch: Number(row.epoch),
+    ownerId: input.ownerId,
+    libraryId: input.collectionId,
+    purpose: input.purpose,
+  };
+}
 
 export async function createFixturePublisherPermission(
   tx: Transaction,
   input: CreatePublisherPermissionInput,
 ): Promise<ReferenceBinding['permission']> {
+  assertFixturePermissionShape(input);
+  const epoch = input.epoch ?? 1;
   await lockFixtureAllocationGate(tx);
   const owner = await lockFixtureOwnerForShare(tx, input.ownerId);
   assertOwnerEnabled(owner);
+  const prior = await queryOne(
+    tx,
+    sql`SELECT id, owner_id, permission_kind, purpose, collection_id, release_id, reserved_collection_id, epoch
+        FROM fixture_publisher_permission WHERE id = ${input.permissionId}`,
+  );
+  if (prior !== null) {
+    // Exact-key replay precedes count and charge; no increment.
+    return assertPermissionReplay(prior, input, epoch);
+  }
   const countRow = await queryOne(
     tx,
     sql`SELECT count(*)::int AS count FROM fixture_publisher_permission WHERE owner_id = ${input.ownerId}`,
@@ -250,25 +334,55 @@ export async function createFixturePublisherPermission(
   if (count >= FIXTURE_MAX_PERMISSIONS_PER_OWNER) {
     fail('limit-exceeded');
   }
-  await applyAllocationCharge(tx, FIXTURE_RESERVE_PERMISSION_BYTES, {});
+  await applyAllocationCharge(tx, FIXTURE_ALLOCATION_CHARGES.permission);
   await exec(tx, sql`
-    INSERT INTO fixture_publisher_permission (id, owner_id, collection_id, reserved_collection_id, purpose, epoch)
-    VALUES (
+    INSERT INTO fixture_publisher_permission (
+      id, owner_id, permission_kind, purpose, collection_id, release_id,
+      reserved_collection_id, enabled, epoch
+    ) VALUES (
       ${input.permissionId},
       ${input.ownerId},
-      ${input.collectionId},
-      ${input.reservedCollectionId ?? null},
+      ${input.permissionKind},
       ${input.purpose},
-      ${input.epoch ?? 0}
+      ${input.collectionId},
+      ${input.releaseId ?? null},
+      ${input.reservedCollectionId ?? null},
+      true,
+      ${epoch}
     )
   `);
   return {
     permissionId: input.permissionId,
-    epoch: input.epoch ?? 0,
+    epoch,
     ownerId: input.ownerId,
     libraryId: input.collectionId,
-    purpose: 'world',
+    purpose: input.purpose,
   };
+}
+
+/**
+ * Advance one permission epoch by exactly one under that permission row's own lock.
+ * Callers must already hold earlier-ranked locks (allocation gate/owner) per the fixture order.
+ */
+export async function advanceFixturePermissionEpoch(
+  tx: Transaction,
+  permissionId: UUID,
+  expectedEpoch: number,
+): Promise<{ permissionId: UUID; epoch: number }> {
+  const row = await queryOne(
+    tx,
+    sql`SELECT id, epoch FROM fixture_publisher_permission WHERE id = ${permissionId} FOR UPDATE`,
+  );
+  if (row === null) {
+    fail('not-found');
+  }
+  if (Number(row.epoch) !== expectedEpoch) {
+    fail('conflict');
+  }
+  await exec(tx, sql`
+    UPDATE fixture_publisher_permission SET epoch = ${expectedEpoch + 1} WHERE id = ${permissionId}
+  `);
+  return { permissionId, epoch: expectedEpoch + 1 };
 }
 
 export async function disableFixtureOwner(
@@ -294,8 +408,8 @@ async function loadIntentByOwnerKey(
   const row = await queryOne(
     tx,
     sql`SELECT id, owner_id, client_key, kind, state, original_request, request_digest,
-               reserved_operation_id, reserved_campaign_id, source_capture, issuer_capture,
-               original_operation_group_bytes
+               reserved_operation_id, reserved_campaign_id, reserved_reference_release_id,
+               source_capture, issuer_capture, original_operation_group_bytes
         FROM fixture_intent
         WHERE owner_id = ${ownerId} AND client_key = ${clientKey}
         FOR UPDATE`,
@@ -306,7 +420,7 @@ async function loadIntentByOwnerKey(
   return mapIntentRow(row);
 }
 
-function mapIntentRow(row: SqlRow): FixtureIntentRow {
+export function mapIntentRow(row: SqlRow): FixtureIntentRow {
   return {
     id: row.id as UUID,
     ownerId: row.owner_id as AccountId,
@@ -317,6 +431,7 @@ function mapIntentRow(row: SqlRow): FixtureIntentRow {
     requestDigest: row.request_digest as Sha256,
     reservedOperationId: (row.reserved_operation_id as UUID | null) ?? null,
     reservedCampaignId: (row.reserved_campaign_id as UUID | null) ?? null,
+    reservedReferenceReleaseId: (row.reserved_reference_release_id as UUID | null) ?? null,
     sourceCapture: String(row.source_capture),
     issuerCapture: String(row.issuer_capture),
     originalOperationGroupBytes:
@@ -326,10 +441,54 @@ function mapIntentRow(row: SqlRow): FixtureIntentRow {
   };
 }
 
-function assertIntentReplay(existing: FixtureIntentRow, requestCanonical: string, requestDigest: Sha256): void {
-  if (existing.originalRequest !== requestCanonical || existing.requestDigest !== requestDigest) {
+/** Compares every immutable original intent field; any changed input conflicts. */
+export function assertIntentReplay(existing: FixtureIntentRow, expected: FixtureIntentRow): void {
+  if (
+    existing.id !== expected.id ||
+    existing.ownerId !== expected.ownerId ||
+    existing.clientKey !== expected.clientKey ||
+    existing.kind !== expected.kind ||
+    existing.originalRequest !== expected.originalRequest ||
+    existing.requestDigest !== expected.requestDigest ||
+    existing.reservedOperationId !== expected.reservedOperationId ||
+    existing.reservedCampaignId !== expected.reservedCampaignId ||
+    existing.reservedReferenceReleaseId !== expected.reservedReferenceReleaseId ||
+    existing.sourceCapture !== expected.sourceCapture ||
+    existing.issuerCapture !== expected.issuerCapture ||
+    existing.originalOperationGroupBytes !== expected.originalOperationGroupBytes
+  ) {
     fail('conflict');
   }
+}
+
+const FIXED_GROUP_BYTES = BigInt(FIXTURE_RESERVE_OPERATION_GROUP_BYTES);
+
+function expectedIntent(
+  input: IntentReserveCommon,
+  kind: 'opening' | 'reference' | 'continuation',
+  extra: Partial<FixtureIntentRow>,
+): FixtureIntentRow {
+  return {
+    id: input.intentId,
+    ownerId: input.ownerId,
+    clientKey: input.clientKey,
+    kind,
+    state: 'reserved',
+    originalRequest: input.requestCanonical,
+    requestDigest: input.requestDigest,
+    reservedOperationId: null,
+    reservedCampaignId: null,
+    reservedReferenceReleaseId: null,
+    sourceCapture: input.sourceCapture,
+    issuerCapture: input.issuerCapture,
+    originalOperationGroupBytes: null,
+    ...extra,
+  };
+}
+
+function replayExisting(existing: FixtureIntentRow, expected: FixtureIntentRow): FixtureIntentRow {
+  assertIntentReplay(existing, expected);
+  return existing;
 }
 
 type IntentReserveCommon = Readonly<{
@@ -346,7 +505,6 @@ export type ReserveOpeningIntentInput = IntentReserveCommon &
   Readonly<{
     reservedCampaignId: UUID;
     reservedOperationId: UUID;
-    operationGroupBytes?: bigint;
   }>;
 
 export async function reserveOpeningIntent(
@@ -357,18 +515,16 @@ export async function reserveOpeningIntent(
   const owner = await lockFixtureOwnerForShare(tx, input.ownerId);
   assertOwnerEnabled(owner);
   const existing = await loadIntentByOwnerKey(tx, input.ownerId, input.clientKey);
-  if (existing !== null) {
-    assertIntentReplay(existing, input.requestCanonical, input.requestDigest);
-    return existing;
-  }
-  const groupBytes = input.operationGroupBytes ?? BigInt(FIXTURE_RESERVE_OPERATION_GROUP_BYTES);
-  const prospective =
-    FIXTURE_RESERVE_INTENT_BYTES + FIXTURE_RESERVE_CAMPAIGN_BYTES + FIXTURE_RESERVE_OPERATION_GROUP_BYTES;
-  await applyAllocationCharge(tx, prospective, {
-    opening: 1,
-    campaign: 1,
-    operation: 1,
+  const expected = expectedIntent(input, 'opening', {
+    reservedOperationId: input.reservedOperationId,
+    reservedCampaignId: input.reservedCampaignId,
+    originalOperationGroupBytes: FIXED_GROUP_BYTES,
   });
+  if (existing !== null) {
+    return replayExisting(existing, expected);
+  }
+  const groupBytes = FIXED_GROUP_BYTES;
+  await applyAllocationCharge(tx, FIXTURE_ALLOCATION_CHARGES.opening);
   await exec(tx, sql`
     INSERT INTO fixture_intent (
       id, owner_id, client_key, kind, state, original_request, request_digest,
@@ -399,6 +555,7 @@ export async function reserveOpeningIntent(
     requestDigest: input.requestDigest,
     reservedOperationId: input.reservedOperationId,
     reservedCampaignId: input.reservedCampaignId,
+    reservedReferenceReleaseId: null,
     sourceCapture: input.sourceCapture,
     issuerCapture: input.issuerCapture,
     originalOperationGroupBytes: groupBytes,
@@ -407,6 +564,8 @@ export async function reserveOpeningIntent(
 
 export type ReserveReferenceIntentInput = IntentReserveCommon &
   Readonly<{
+    /** Exact reserved reference release ID for later release-control lookup. */
+    reservedReferenceReleaseId: UUID;
     authorClientKey?: ClientKey;
     expectedPredecessorDigest?: Sha256 | null;
   }>;
@@ -419,16 +578,17 @@ export async function reserveReferenceIntent(
   const owner = await lockFixtureOwnerForShare(tx, input.ownerId);
   assertOwnerEnabled(owner);
   const existing = await loadIntentByOwnerKey(tx, input.ownerId, input.clientKey);
-  if (existing !== null) {
-    assertIntentReplay(existing, input.requestCanonical, input.requestDigest);
-    return existing;
-  }
-  await applyAllocationCharge(tx, FIXTURE_RESERVE_INTENT_BYTES, {
-    reference: 1,
+  const expected = expectedIntent(input, 'reference', {
+    reservedReferenceReleaseId: input.reservedReferenceReleaseId,
   });
+  if (existing !== null) {
+    return replayExisting(existing, expected);
+  }
+  await applyAllocationCharge(tx, FIXTURE_ALLOCATION_CHARGES.reference);
   await exec(tx, sql`
     INSERT INTO fixture_intent (
       id, owner_id, client_key, kind, state, original_request, request_digest,
+      reserved_reference_release_id,
       source_capture, issuer_capture, author_client_key, expected_predecessor_digest
     ) VALUES (
       ${input.intentId},
@@ -438,6 +598,7 @@ export async function reserveReferenceIntent(
       'reserved',
       ${input.requestCanonical},
       ${input.requestDigest},
+      ${input.reservedReferenceReleaseId},
       ${input.sourceCapture},
       ${input.issuerCapture},
       ${input.authorClientKey ?? null},
@@ -454,6 +615,7 @@ export async function reserveReferenceIntent(
     requestDigest: input.requestDigest,
     reservedOperationId: null,
     reservedCampaignId: null,
+    reservedReferenceReleaseId: input.reservedReferenceReleaseId,
     sourceCapture: input.sourceCapture,
     issuerCapture: input.issuerCapture,
     originalOperationGroupBytes: null,
@@ -463,7 +625,6 @@ export async function reserveReferenceIntent(
 export type ReserveContinuationIntentInput = IntentReserveCommon &
   Readonly<{
     reservedOperationId: UUID;
-    operationGroupBytes?: bigint;
   }>;
 
 export async function reserveContinuationIntent(
@@ -474,12 +635,15 @@ export async function reserveContinuationIntent(
   const owner = await lockFixtureOwnerForShare(tx, input.ownerId);
   assertOwnerEnabled(owner);
   const existing = await loadIntentByOwnerKey(tx, input.ownerId, input.clientKey);
+  const expected = expectedIntent(input, 'continuation', {
+    reservedOperationId: input.reservedOperationId,
+    originalOperationGroupBytes: FIXED_GROUP_BYTES,
+  });
   if (existing !== null) {
-    assertIntentReplay(existing, input.requestCanonical, input.requestDigest);
-    return existing;
+    return replayExisting(existing, expected);
   }
-  const groupBytes = input.operationGroupBytes ?? BigInt(FIXTURE_RESERVE_OPERATION_GROUP_BYTES);
-  await applyAllocationCharge(tx, FIXTURE_RESERVE_OPERATION_GROUP_BYTES, { operation: 1 });
+  const groupBytes = FIXED_GROUP_BYTES;
+  await applyAllocationCharge(tx, FIXTURE_ALLOCATION_CHARGES.continuation);
   await exec(tx, sql`
     INSERT INTO fixture_intent (
       id, owner_id, client_key, kind, state, original_request, request_digest,
@@ -508,99 +672,127 @@ export async function reserveContinuationIntent(
     requestDigest: input.requestDigest,
     reservedOperationId: input.reservedOperationId,
     reservedCampaignId: null,
+    reservedReferenceReleaseId: null,
     sourceCapture: input.sourceCapture,
     issuerCapture: input.issuerCapture,
     originalOperationGroupBytes: groupBytes,
   };
 }
 
-export type AdmitOpeningOperationInput = Readonly<{
-  ownerId: AccountId;
-  intentId: UUID;
-  campaignId: UUID;
-  operationId: UUID;
-  sceneId: UUID;
-  missionId: UUID;
-  budgetId: UUID;
-  operationReservationCanonical: string;
-  grantVectorCanonical: string;
-  genesisViewCanonical: string;
-  currentViewCanonical: string;
-}>;
+export const OPERATION_COLUMNS_SQL = sql`id, campaign_id, owner_id, scene_id, reserved_mission_id, base_view,
+               base_view_digest, grant_vector, grant_vector_digest, budget_id, phase,
+               result_binding_digest, intent_id`;
 
-export async function admitOpeningOperation(
-  tx: Transaction,
-  input: AdmitOpeningOperationInput,
-): Promise<FixtureOperationRow> {
-  await lockFixtureAllocationGate(tx);
-  const owner = await lockFixtureOwnerForShare(tx, input.ownerId);
-  assertOwnerEnabled(owner);
-  const intent = await queryOne(
-    tx,
-    sql`SELECT id, owner_id, reserved_campaign_id, original_operation_group_bytes, state
-        FROM fixture_intent WHERE id = ${input.intentId} FOR UPDATE`,
-  );
-  if (intent === null || intent.owner_id !== input.ownerId) {
-    fail('not-found');
+/**
+ * Compare a stored operation row against the original reserved identities captured in the
+ * exact intent source capture. Throws corrupt on any divergence.
+ */
+export function assertOperationBoundToIntent(
+  operation: FixtureOperationRow,
+  intent: FixtureIntentRow,
+): void {
+  if (intent.id !== operation.intentId || intent.ownerId !== operation.ownerId) {
+    fail('corrupt');
   }
-  if (String(intent.state) !== 'reserved' && String(intent.state) !== 'admitted') {
-    fail('not-eligible');
+  if (intent.reservedOperationId !== operation.id) {
+    fail('corrupt');
   }
-  const existingOp = await queryOne(
-    tx,
-    sql`SELECT id, phase, base_view, grant_vector, budget_id, scene_id, campaign_id, owner_id,
-               intent_id, result_binding_digest
-        FROM fixture_operation WHERE id = ${input.operationId} FOR UPDATE`,
-  );
-  if (existingOp !== null) {
+  // Materialization is never charged; it must belong to the original retained fixed reservation.
+  if (
+    (intent.kind === 'opening' || intent.kind === 'continuation') &&
+    intent.originalOperationGroupBytes !== BigInt(FIXTURE_RESERVE_OPERATION_GROUP_BYTES)
+  ) {
+    fail('corrupt');
+  }
+  if (intent.kind === 'opening' && intent.reservedCampaignId !== operation.campaignId) {
+    fail('corrupt');
+  }
+  let capture: unknown;
+  try {
+    capture = JSON.parse(intent.sourceCapture);
+  } catch {
+    return fail('corrupt');
+  }
+  const reservation = (capture as { reservation?: Record<string, unknown> } | null)?.reservation;
+  if (reservation === undefined || reservation === null || typeof reservation !== 'object') {
+    fail('corrupt');
+  }
+  try {
+    const scope = parseMissionScope(reservation.scope);
     if (
-      String(existingOp.base_view) !== input.operationReservationCanonical ||
-      String(existingOp.grant_vector) !== input.grantVectorCanonical
+      scope.ownerId !== operation.ownerId ||
+      scope.campaignId !== operation.campaignId ||
+      scope.operationId !== operation.id ||
+      scope.missionId !== operation.reservedMissionId ||
+      parseUuid(reservation.sceneId) !== operation.sceneId ||
+      parseUuid(reservation.budgetId) !== operation.budgetId
     ) {
-      fail('conflict');
+      fail('corrupt');
     }
-    return mapOperationRow(existingOp);
+    const grants = (capture as { grants?: unknown }).grants;
+    if (grants !== undefined) {
+      if (!Array.isArray(grants)) {
+        fail('corrupt');
+      }
+      grants.forEach((grant) => parseGrantTuple(grant));
+      if (JSON.stringify(grants) !== operation.grantVector) {
+        fail('corrupt');
+      }
+    }
+  } catch (error) {
+    if (error instanceof LibraryError) {
+      throw error;
+    }
+    fail('corrupt');
   }
-  await exec(tx, sql`
-    INSERT INTO fixture_campaign (id, owner_id, genesis_view, current_view, active_operation_id)
-    VALUES (
-      ${input.campaignId},
-      ${input.ownerId},
-      ${input.genesisViewCanonical},
-      ${input.currentViewCanonical},
-      ${input.operationId}
-    )
-    ON CONFLICT (id) DO NOTHING
-  `);
+}
+
+export async function insertAdmittingOperation(
+  tx: Transaction,
+  input: Readonly<{
+    operationId: UUID;
+    campaignId: UUID;
+    ownerId: AccountId;
+    sceneId: UUID;
+    missionId: UUID;
+    baseViewCanonical: string;
+    grantVectorCanonical: string;
+    budgetId: UUID;
+    intentId: UUID;
+  }>,
+): Promise<FixtureOperationRow> {
+  const baseViewDigest = fixtureSha256Hex(input.baseViewCanonical);
+  const grantVectorDigest = fixtureSha256Hex(input.grantVectorCanonical);
   await exec(tx, sql`
     INSERT INTO fixture_operation (
-      id, campaign_id, owner_id, scene_id, base_view, grant_vector, budget_id, phase, intent_id
+      id, campaign_id, owner_id, scene_id, reserved_mission_id, base_view, base_view_digest,
+      grant_vector, grant_vector_digest, budget_id, phase, intent_id
     ) VALUES (
       ${input.operationId},
       ${input.campaignId},
       ${input.ownerId},
       ${input.sceneId},
-      ${input.operationReservationCanonical},
+      ${input.missionId},
+      ${input.baseViewCanonical},
+      ${baseViewDigest},
       ${input.grantVectorCanonical},
+      ${grantVectorDigest},
       ${input.budgetId},
       'admitting',
       ${input.intentId}
     )
-  `);
-  await exec(tx, sql`
-    UPDATE fixture_intent SET state = 'admitted' WHERE id = ${input.intentId}
-  `);
-  await exec(tx, sql`
-    UPDATE fixture_campaign SET active_operation_id = ${input.operationId}
-    WHERE id = ${input.campaignId} AND owner_id = ${input.ownerId}
   `);
   return {
     id: input.operationId,
     campaignId: input.campaignId,
     ownerId: input.ownerId,
     sceneId: input.sceneId,
-    baseView: input.operationReservationCanonical,
+    reservedMissionId: input.missionId,
+    baseView: readStoredKnowledgeView(input.baseViewCanonical, baseViewDigest),
+    baseViewCanonical: input.baseViewCanonical,
+    baseViewDigest,
     grantVector: input.grantVectorCanonical,
+    grantVectorDigest,
     budgetId: input.budgetId,
     phase: 'admitting',
     resultBindingDigest: null,
@@ -608,102 +800,110 @@ export async function admitOpeningOperation(
   };
 }
 
-export type AdmitContinuationOperationInput = Readonly<{
-  ownerId: AccountId;
-  campaignId: UUID;
-  intentId: UUID;
-  operationId: UUID;
-  sceneId: UUID;
-  budgetId: UUID;
-  operationReservationCanonical: string;
-  grantVectorCanonical: string;
-  baseViewCanonical: string;
-}>;
-
-export async function admitContinuationOperation(
-  tx: Transaction,
-  input: AdmitContinuationOperationInput,
-): Promise<FixtureOperationRow> {
-  await lockFixtureAllocationGate(tx);
-  const owner = await lockFixtureOwnerForShare(tx, input.ownerId);
-  assertOwnerEnabled(owner);
-  await queryOne(
-    tx,
-    sql`SELECT id FROM fixture_campaign WHERE id = ${input.campaignId} AND owner_id = ${input.ownerId} FOR UPDATE`,
-  ) ?? fail('not-found');
-  const intent = await queryOne(
-    tx,
-    sql`SELECT id, owner_id, kind, original_operation_group_bytes, state FROM fixture_intent
-        WHERE id = ${input.intentId} FOR UPDATE`,
-  );
-  if (intent === null || intent.owner_id !== input.ownerId || String(intent.kind) !== 'continuation') {
-    fail('not-found');
-  }
-  const existingOp = await queryOne(
-    tx,
-    sql`SELECT id, phase, base_view, grant_vector, budget_id, scene_id, campaign_id, owner_id,
-               result_binding_digest, intent_id
-        FROM fixture_operation WHERE id = ${input.operationId} FOR UPDATE`,
-  );
-  if (existingOp !== null) {
-    if (
-      String(existingOp.base_view) !== input.operationReservationCanonical ||
-      String(existingOp.grant_vector) !== input.grantVectorCanonical
-    ) {
-      fail('conflict');
-    }
-    return mapOperationRow(existingOp);
-  }
-  await exec(tx, sql`
-    INSERT INTO fixture_operation (
-      id, campaign_id, owner_id, scene_id, base_view, grant_vector, budget_id, phase, intent_id
-    ) VALUES (
-      ${input.operationId},
-      ${input.campaignId},
-      ${input.ownerId},
-      ${input.sceneId},
-      ${input.operationReservationCanonical},
-      ${input.grantVectorCanonical},
-      ${input.budgetId},
-      'admitting',
-      ${input.intentId}
-    )
-  `);
-  await exec(tx, sql`
-    UPDATE fixture_campaign
-    SET active_operation_id = ${input.operationId}, current_view = ${input.baseViewCanonical}
-    WHERE id = ${input.campaignId} AND owner_id = ${input.ownerId}
-  `);
-  await exec(tx, sql`
-    UPDATE fixture_intent SET state = 'admitted' WHERE id = ${input.intentId}
-  `);
+/** Strict operation reader: validates stored base view bytes+digest and grant vector digest. */
+export function mapOperationRow(row: SqlRow): FixtureOperationRow {
+  const baseViewCanonical = String(row.base_view);
+  const baseViewDigest = String(row.base_view_digest);
+  const grantVector = String(row.grant_vector);
+  const grantVectorDigest = String(row.grant_vector_digest);
+  const baseView = readStoredKnowledgeView(baseViewCanonical, baseViewDigest);
+  assertStoredTextDigest(grantVector, grantVectorDigest);
   return {
-    id: input.operationId,
-    campaignId: input.campaignId,
-    ownerId: input.ownerId,
-    sceneId: input.sceneId,
-    baseView: input.operationReservationCanonical,
-    grantVector: input.grantVectorCanonical,
-    budgetId: input.budgetId,
-    phase: 'admitting',
-    resultBindingDigest: null,
-    intentId: input.intentId,
-  };
-}
-
-function mapOperationRow(row: SqlRow): FixtureOperationRow {
-  return {
-    id: row.id as UUID,
-    campaignId: row.campaign_id as UUID,
+    id: parseUuid(row.id),
+    campaignId: parseUuid(row.campaign_id),
     ownerId: row.owner_id as AccountId,
-    sceneId: row.scene_id as UUID,
-    baseView: String(row.base_view),
-    grantVector: String(row.grant_vector),
-    budgetId: row.budget_id as UUID,
+    sceneId: parseUuid(row.scene_id),
+    reservedMissionId: parseUuid(row.reserved_mission_id),
+    baseView,
+    baseViewCanonical,
+    baseViewDigest: baseViewDigest as Sha256,
+    grantVector,
+    grantVectorDigest: grantVectorDigest as Sha256,
+    budgetId: parseUuid(row.budget_id),
     phase: row.phase as FixtureOperationRow['phase'],
     resultBindingDigest: (row.result_binding_digest as Sha256 | null) ?? null,
-    intentId: row.intent_id as UUID,
+    intentId: parseUuid(row.intent_id),
   };
+}
+
+const INTENT_COLUMNS_SQL = sql`id, owner_id, client_key, kind, state, original_request, request_digest,
+               reserved_operation_id, reserved_campaign_id, reserved_reference_release_id,
+               source_capture, issuer_capture, original_operation_group_bytes`;
+
+/** Ordinary SELECT (no row lock): immutable original intent capture or read-only snapshot use. */
+export async function loadFixtureIntentPlain(tx: Transaction, intentId: UUID): Promise<FixtureIntentRow> {
+  const row = await queryOne(tx, sql`SELECT ${INTENT_COLUMNS_SQL} FROM fixture_intent WHERE id = ${intentId}`);
+  if (row === null) {
+    fail('not-found');
+  }
+  return mapIntentRow(row);
+}
+
+/** Ordinary SELECT (no row lock). Returns null when absent. */
+export async function loadFixtureIntentPlainOrNull(
+  tx: Transaction,
+  intentId: UUID,
+): Promise<FixtureIntentRow | null> {
+  const row = await queryOne(tx, sql`SELECT ${INTENT_COLUMNS_SQL} FROM fixture_intent WHERE id = ${intentId}`);
+  return row === null ? null : mapIntentRow(row);
+}
+
+/** Lock a known intent row after its owner is already locked. */
+export async function lockFixtureIntentRow(tx: Transaction, intentId: UUID): Promise<FixtureIntentRow> {
+  const row = await queryOne(
+    tx,
+    sql`SELECT ${INTENT_COLUMNS_SQL} FROM fixture_intent WHERE id = ${intentId} FOR UPDATE`,
+  );
+  if (row === null) {
+    fail('not-found');
+  }
+  return mapIntentRow(row);
+}
+
+/** Ordinary SELECT (no row lock). */
+export async function loadFixtureOperationPlain(tx: Transaction, operationId: UUID): Promise<FixtureOperationRow> {
+  const row = await queryOne(tx, sql`SELECT ${OPERATION_COLUMNS_SQL} FROM fixture_operation WHERE id = ${operationId}`);
+  if (row === null) {
+    fail('not-found');
+  }
+  return mapOperationRow(row);
+}
+
+function mapCampaignRow(row: SqlRow): FixtureCampaignRow {
+  return {
+    id: row.id as UUID,
+    ownerId: row.owner_id as AccountId,
+    genesisView: String(row.genesis_view),
+    currentView: String(row.current_view),
+    publishedSceneId: (row.published_scene_id as UUID | null) ?? null,
+    activeOperationId: (row.active_operation_id as UUID | null) ?? null,
+  };
+}
+
+/** Ordinary SELECT (no row lock). */
+export async function loadFixtureCampaignPlain(
+  tx: Transaction,
+  campaignId: UUID,
+  ownerId: AccountId,
+): Promise<FixtureCampaignRow> {
+  const row = await queryOne(
+    tx,
+    sql`SELECT id, owner_id, genesis_view, current_view, published_scene_id, active_operation_id
+        FROM fixture_campaign WHERE id = ${campaignId} AND owner_id = ${ownerId}`,
+  );
+  if (row === null) {
+    fail('not-found');
+  }
+  return mapCampaignRow(row);
+}
+
+/** Ordinary SELECT (no row lock). */
+export async function loadFixtureOwnerPlain(tx: Transaction, ownerId: AccountId): Promise<FixtureOwnerRow> {
+  const row = await queryOne(tx, sql`SELECT id, enabled, epoch FROM fixture_owner WHERE id = ${ownerId}`);
+  if (row === null) {
+    fail('not-found');
+  }
+  return { id: row.id as AccountId, enabled: Boolean(row.enabled), epoch: Number(row.epoch) };
 }
 
 export async function loadFixtureIntentForUpdate(
@@ -713,8 +913,8 @@ export async function loadFixtureIntentForUpdate(
   const row = await queryOne(
     tx,
     sql`SELECT id, owner_id, client_key, kind, state, original_request, request_digest,
-               reserved_operation_id, reserved_campaign_id, source_capture, issuer_capture,
-               original_operation_group_bytes
+               reserved_operation_id, reserved_campaign_id, reserved_reference_release_id,
+               source_capture, issuer_capture, original_operation_group_bytes
         FROM fixture_intent WHERE id = ${intentId} FOR UPDATE`,
   );
   if (row === null) {
@@ -729,9 +929,7 @@ export async function loadFixtureOperationForUpdate(
 ): Promise<FixtureOperationRow> {
   const row = await queryOne(
     tx,
-    sql`SELECT id, campaign_id, owner_id, scene_id, base_view, grant_vector, budget_id, phase,
-               result_binding_digest, intent_id
-        FROM fixture_operation WHERE id = ${operationId} FOR UPDATE`,
+    sql`SELECT ${OPERATION_COLUMNS_SQL} FROM fixture_operation WHERE id = ${operationId} FOR UPDATE`,
   );
   if (row === null) {
     fail('not-found');

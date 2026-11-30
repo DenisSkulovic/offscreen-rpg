@@ -1755,23 +1755,21 @@ function assertVerifyOpeningStatus(
 }
 
 async function assertOpeningAttachmentIssuersCurrent(
-  deps: OpeningPublicationDependencies,
+  _deps: OpeningPublicationDependencies,
   tx: Transaction,
   binding: OpeningBinding,
 ): Promise<void> {
+  // The ATTACH permissions were verified current (exact row, epoch, release, reserved
+  // collection) by authority.lockOpening before the sorted release locks. Release control
+  // (author permission) is not an opening authority. Here check the exact selected
+  // Library release/root/purpose and the captured epoch under those release locks.
   for (const attachment of binding.attachments) {
-    const control = await deps.authority.lockReleaseControl(tx, attachment.releaseId);
     const issuer = attachment.issuer;
-    const permission = control.permission;
     if (
-      control.releaseId !== attachment.releaseId ||
-      control.libraryId !== issuer.libraryId ||
-      control.purpose !== attachment.purpose ||
-      permission.permissionId !== issuer.permissionId ||
-      permission.epoch !== issuer.epoch ||
-      permission.ownerId !== issuer.ownerId ||
-      permission.libraryId !== issuer.libraryId ||
-      permission.purpose !== issuer.purpose
+      issuer.releaseId !== attachment.releaseId ||
+      issuer.libraryId !== attachment.root.libraryId ||
+      issuer.ownerId !== binding.ownerId ||
+      issuer.purpose !== attachment.purpose
     ) {
       throw new LibraryError('not-eligible');
     }
@@ -1782,8 +1780,22 @@ async function assertOpeningAttachmentIssuersCurrent(
     if (release === undefined) {
       throw new LibraryError('not-eligible');
     }
+    if (
+      release.libraryId !== attachment.root.libraryId ||
+      release.rootId !== attachment.root.rootId ||
+      release.eligibility !== 'active'
+    ) {
+      throw new LibraryError('not-eligible');
+    }
     if (release.epoch !== attachment.releaseEpoch) {
       throw new LibraryError('conflict');
+    }
+    const [collection] = await libraryQuery(tx)
+      .select()
+      .from(libraryCollection)
+      .where(eq(libraryCollection.id, release.libraryId));
+    if (collection === undefined || collection.referencePurpose !== attachment.purpose) {
+      throw new LibraryError('not-eligible');
     }
   }
 }

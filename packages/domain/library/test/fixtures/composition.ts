@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Database, Transaction, TransactionPolicy } from '@offscreen/db';
-import type { UUID } from '@offscreen/library/contracts';
+import type { AccountId, UUID } from '@offscreen/library/contracts';
 import type { ExecutorContext, NamespaceConfig } from '@offscreen/library/server';
 import { createLibraryService } from '@offscreen/library/server';
 import { createFixtureAuthority } from './authority.js';
@@ -29,14 +29,33 @@ export function runFixtureInvocation<T>(scenarioId: string, run: () => Promise<T
   return invocationState.run({ scenarioId, ordinal: 0 }, run);
 }
 
+export type FixtureObservations = {
+  /** Origin events observed while a database transaction was active (a violation). */
+  originUnderTransaction: OriginEvent[];
+  /** All origin events seen, in order. */
+  origin: OriginEvent[];
+  /** Retained observer exceptions; never swallowed as success. */
+  observerErrors: unknown[];
+};
+
+export function createFixtureObservations(): FixtureObservations {
+  return { originUnderTransaction: [], origin: [], observerErrors: [] };
+}
+
 export function createPassthroughOriginObserver(
   delegate?: (event: OriginEvent) => void,
+  observations: FixtureObservations = createFixtureObservations(),
 ): (event: OriginEvent) => void {
   return (event) => {
+    observations.origin.push(event);
+    if (isFixtureDatabaseTransactionActive()) {
+      observations.originUnderTransaction.push(event);
+    }
     try {
       delegate?.(event);
-    } catch {
-      // Contract: observer failures are non-routing and swallowed by the factory.
+    } catch (error) {
+      // The factory contract keeps routing unaffected, but the failure is retained for assertion.
+      observations.observerErrors.push(error);
     }
   };
 }
@@ -84,6 +103,8 @@ export function wrapDatabase(
 }
 
 export type ComposeFixtureInput = Readonly<{
+  /** Trusted synthetic actor identity; never derived from operation arguments. */
+  actor: AccountId;
   database: Database;
   namespaces: readonly NamespaceConfig[];
   executor: ExecutorContext;
@@ -95,15 +116,18 @@ export type ComposeFixtureResult = Readonly<{
   service: ReturnType<typeof createLibraryService>;
   authority: ReturnType<typeof createFixtureAuthority>;
   database: Database;
+  /** Retained test observations; assert originUnderTransaction and observerErrors are empty. */
+  observations: FixtureObservations;
+  /** The exact observer handed to the service factory (records into observations). */
+  observeOrigin: (event: OriginEvent) => void;
 }>;
 
 export function composeFixture(input: ComposeFixtureInput): ComposeFixtureResult {
-  const authority = createFixtureAuthority();
-  const database =
-    input.barrierController === undefined
-      ? input.database
-      : wrapDatabase(input.database, input.barrierController ?? null);
-  const observeOrigin = input.observeOrigin ?? createPassthroughOriginObserver();
+  const authority = createFixtureAuthority(input.actor);
+  // Always install the transaction observation wrapper, with or without a configured barrier.
+  const database = wrapDatabase(input.database, input.barrierController ?? null);
+  const observations = createFixtureObservations();
+  const observeOrigin = createPassthroughOriginObserver(input.observeOrigin, observations);
   const service = createLibraryService({
     database,
     authority,
@@ -111,5 +135,5 @@ export function composeFixture(input: ComposeFixtureInput): ComposeFixtureResult
     executor: input.executor,
     observeOrigin,
   });
-  return { service, authority, database };
+  return { service, authority, database, observations, observeOrigin };
 }

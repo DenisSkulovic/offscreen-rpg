@@ -13,6 +13,7 @@ import type {
   MemberMetadata,
   MissionScope,
   MutationRequest,
+  ReadResult,
   ProjectionId,
   ResultRef,
   Sha256,
@@ -45,9 +46,25 @@ import {
 import {
   assertFixtureConsultationCapacity,
   assertFixtureInvocationCapacity,
+  loadFixtureCampaignForShare,
   loadFixtureOperationForUpdate,
   lockFixtureAllocationGate,
+  lockFixtureOwnerForShare,
 } from './admission.js';
+import { readRetainedStage } from './lifecycle.js';
+import {
+  assertConsultationRowExact,
+  assertInvocationAgainstStage,
+  assertInvocationRecordExact,
+  assertPhaseTransition,
+  assertPositiveLogicalPosition,
+  assertResultSealEvidence,
+  assertRetainedStageForScope,
+  consultationFromReadOutput,
+  type ConsultationRowFields,
+  type InvocationRecord,
+  type RetainedStage,
+} from './lifecycle-checks.js';
 
 const textEncoder = new TextEncoder();
 
@@ -329,58 +346,91 @@ export function assertFixtureGoldenVectors(): void {
   }
 }
 
+/** Ordered locks for mission writes: allocation gate, owner (share), campaign (share), operation (update). */
+async function lockRunningOperation(
+  tx: Transaction,
+  scope: MissionScope,
+): Promise<Awaited<ReturnType<typeof loadFixtureOperationForUpdate>>> {
+  await lockFixtureAllocationGate(tx);
+  const owner = await lockFixtureOwnerForShare(tx, scope.ownerId);
+  if (!owner.enabled) {
+    fail('not-eligible');
+  }
+  const campaign = await loadFixtureCampaignForShare(tx, scope.campaignId, scope.ownerId);
+  const operation = await loadFixtureOperationForUpdate(tx, scope.operationId);
+  assertScopeOnOperation(scope, operation);
+  if (operation.reservedMissionId !== scope.missionId) {
+    fail('not-found');
+  }
+  if (campaign.activeOperationId !== operation.id) {
+    fail('not-eligible');
+  }
+  return operation;
+}
+
+async function retainedStageFor(tx: Transaction, scope: MissionScope): Promise<RetainedStage> {
+  return assertRetainedStageForScope(await readRetainedStage(tx, scope.operationId), scope);
+}
+
 export type IssueFixtureInvocationInput = Readonly<{
   scope: MissionScope;
-  stageSnapshot: StageSnapshot;
   invocationId: InvocationId;
   logicalPosition: number;
   request: MutationRequest;
 }>;
 
+/**
+ * Issue (or replay) an invocation. Requires a running operation and the real retained stage;
+ * stage ID and fence come from that stage, never from the caller. Runs in its own transaction
+ * AFTER the admission transaction committed.
+ */
 export async function issueFixtureInvocation(
   tx: Transaction,
   input: IssueFixtureInvocationInput,
 ): Promise<InvocationBinding> {
-  await lockFixtureAllocationGate(tx);
-  const operation = await loadFixtureOperationForUpdate(tx, input.scope.operationId);
-  assertScopeOnOperation(input.scope, operation);
-  if (input.request.expectedFence !== input.stageSnapshot.fence) {
-    fail('conflict');
+  assertPositiveLogicalPosition(input.logicalPosition);
+  const operation = await lockRunningOperation(tx, input.scope);
+  if (operation.phase !== 'running') {
+    fail('not-eligible');
   }
-  const commitment = mutationCommitment(input.scope, input.stageSnapshot.stageId, input.request);
-  const scopeCanonical = JSON.stringify(input.scope);
+  const stage = await retainedStageFor(tx, input.scope);
+  assertInvocationAgainstStage(stage, input.invocationId, input.request);
+  const commitment = mutationCommitment(input.scope, stage.id as UUID, input.request);
+  const expected: InvocationRecord = {
+    missionId: input.scope.missionId,
+    logicalPosition: input.logicalPosition,
+    stageId: stage.id,
+    expectedFence: stage.fence,
+    mutationDigest: commitment.digest,
+    scopeCanonical: JSON.stringify(input.scope),
+  };
+  const binding: InvocationBinding = {
+    scope: input.scope,
+    invocationId: input.invocationId,
+    stageId: stage.id as UUID,
+    expectedFence: stage.fence,
+    requestDigest: commitment.digest,
+  };
   const existing = await queryOne(
     tx,
-    sql`SELECT invocation_id, mission_id, stage_id, expected_fence, mutation_digest, scope_canonical
+    sql`SELECT mission_id, logical_position, stage_id, expected_fence, mutation_digest, scope_canonical
         FROM fixture_invocation
         WHERE operation_id = ${input.scope.operationId} AND invocation_id = ${input.invocationId}
         FOR UPDATE`,
   );
   if (existing !== null) {
-    if (
-      String(existing.mission_id) !== input.scope.missionId ||
-      String(existing.stage_id) !== input.stageSnapshot.stageId ||
-      Number(existing.expected_fence) !== input.stageSnapshot.fence ||
-      String(existing.mutation_digest) !== commitment.digest ||
-      String(existing.scope_canonical) !== scopeCanonical
-    ) {
-      fail('conflict');
-    }
-    return {
-      scope: input.scope,
-      invocationId: input.invocationId,
-      stageId: input.stageSnapshot.stageId,
-      expectedFence: input.stageSnapshot.fence,
-      requestDigest: commitment.digest,
-    };
-  }
-  const countRow = await queryOne(
-    tx,
-    sql`SELECT count(*)::int AS count FROM fixture_invocation WHERE operation_id = ${input.scope.operationId}`,
-  );
-  const count = Number(countRow?.count ?? 0);
-  if (count >= FIXTURE_MAX_INVOCATIONS_PER_OPERATION) {
-    fail('limit-exceeded');
+    assertInvocationRecordExact(
+      {
+        missionId: String(existing.mission_id),
+        logicalPosition: Number(existing.logical_position),
+        stageId: String(existing.stage_id),
+        expectedFence: Number(existing.expected_fence),
+        mutationDigest: String(existing.mutation_digest),
+        scopeCanonical: String(existing.scope_canonical),
+      },
+      expected,
+    );
+    return binding;
   }
   await assertFixtureInvocationCapacity(tx, input.scope.operationId);
   await exec(tx, sql`
@@ -388,80 +438,60 @@ export async function issueFixtureInvocation(
       operation_id, invocation_id, mission_id, logical_position,
       stage_id, expected_fence, mutation_digest, scope_canonical
     ) VALUES (
-      ${input.scope.operationId},
-      ${input.invocationId},
-      ${input.scope.missionId},
-      ${input.logicalPosition},
-      ${input.stageSnapshot.stageId},
-      ${input.stageSnapshot.fence},
-      ${commitment.digest},
-      ${scopeCanonical}
+      ${input.scope.operationId}, ${input.invocationId}, ${expected.missionId}, ${expected.logicalPosition},
+      ${expected.stageId}, ${expected.expectedFence}, ${expected.mutationDigest}, ${expected.scopeCanonical}
     )
   `);
-  return {
-    scope: input.scope,
-    invocationId: input.invocationId,
-    stageId: input.stageSnapshot.stageId,
-    expectedFence: input.stageSnapshot.fence,
-    requestDigest: commitment.digest,
-  };
+  return binding;
 }
 
 export type RecordFixtureConsultationInput = Readonly<{
   scope: MissionScope;
-  record: ConsultationRecord;
+  consultationId: UUID;
+  /** Actual public read output (service mission read); the record is derived, never supplied. */
+  read: ReadResult;
 }>;
 
 export async function recordFixtureConsultation(
   tx: Transaction,
   input: RecordFixtureConsultationInput,
 ): Promise<ConsultationRecord> {
-  await lockFixtureAllocationGate(tx);
-  const operation = await loadFixtureOperationForUpdate(tx, input.scope.operationId);
-  assertScopeOnOperation(input.scope, operation);
-  if (input.record.actualLength <= 0) {
-    fail('limit-exceeded');
+  const operation = await lockRunningOperation(tx, input.scope);
+  if (operation.phase !== 'running') {
+    fail('not-eligible');
   }
-  if (
-    input.record.scope.ownerId !== input.scope.ownerId ||
-    input.record.scope.campaignId !== input.scope.campaignId ||
-    input.record.scope.operationId !== input.scope.operationId ||
-    input.record.scope.missionId !== input.scope.missionId
-  ) {
-    fail('conflict');
-  }
-  const scopeCanonical = JSON.stringify(input.record.scope);
-  const handleCanonical = JSON.stringify(input.record.handle);
-  const grantsCanonical = JSON.stringify(input.record.capturedGrantTuples);
+  const record = consultationFromReadOutput(input.scope, input.consultationId, input.read);
+  const fields: ConsultationRowFields = {
+    scopeCanonical: JSON.stringify(record.scope),
+    handleCanonical: JSON.stringify(record.handle),
+    projectionId: record.projectionId,
+    offset: record.offset,
+    actualLength: record.actualLength,
+    sliceSha256: record.sliceSha256,
+    grantsCanonical: JSON.stringify(record.capturedGrantTuples),
+  };
   const existing = await queryOne(
     tx,
-    sql`SELECT consultation_id, scope_canonical, handle_canonical, projection_id,
-               byte_offset, actual_length, slice_sha256, grants_canonical
+    sql`SELECT scope_canonical, handle_canonical, projection_id, byte_offset, actual_length,
+               slice_sha256, grants_canonical
         FROM fixture_consultation
-        WHERE operation_id = ${input.scope.operationId} AND consultation_id = ${input.record.consultationId}
+        WHERE operation_id = ${input.scope.operationId} AND consultation_id = ${record.consultationId}
         FOR UPDATE`,
   );
   if (existing !== null) {
-    if (
-      String(existing.scope_canonical) !== scopeCanonical ||
-      String(existing.handle_canonical) !== handleCanonical ||
-      String(existing.projection_id) !== input.record.projectionId ||
-      Number(existing.byte_offset) !== input.record.offset ||
-      Number(existing.actual_length) !== input.record.actualLength ||
-      String(existing.slice_sha256) !== input.record.sliceSha256 ||
-      String(existing.grants_canonical) !== grantsCanonical
-    ) {
-      fail('conflict');
-    }
-    return input.record;
-  }
-  const countRow = await queryOne(
-    tx,
-    sql`SELECT count(*)::int AS count FROM fixture_consultation WHERE operation_id = ${input.scope.operationId}`,
-  );
-  const count = Number(countRow?.count ?? 0);
-  if (count >= FIXTURE_MAX_CONSULTATIONS_PER_OPERATION) {
-    fail('limit-exceeded');
+    assertConsultationRowExact(
+      {
+        scopeCanonical: String(existing.scope_canonical),
+        handleCanonical: String(existing.handle_canonical),
+        projectionId: String(existing.projection_id),
+        offset: Number(existing.byte_offset),
+        actualLength: Number(existing.actual_length),
+        sliceSha256: String(existing.slice_sha256),
+        grantsCanonical: String(existing.grants_canonical),
+      },
+      fields,
+    );
+    return record;
   }
   await assertFixtureConsultationCapacity(tx, input.scope.operationId);
   await exec(tx, sql`
@@ -469,18 +499,12 @@ export async function recordFixtureConsultation(
       operation_id, consultation_id, scope_canonical, handle_canonical,
       projection_id, byte_offset, actual_length, slice_sha256, grants_canonical
     ) VALUES (
-      ${input.scope.operationId},
-      ${input.record.consultationId},
-      ${scopeCanonical},
-      ${handleCanonical},
-      ${input.record.projectionId},
-      ${input.record.offset},
-      ${input.record.actualLength},
-      ${input.record.sliceSha256},
-      ${grantsCanonical}
+      ${input.scope.operationId}, ${record.consultationId}, ${fields.scopeCanonical}, ${fields.handleCanonical},
+      ${fields.projectionId}, ${fields.offset}, ${fields.actualLength}, ${fields.sliceSha256},
+      ${fields.grantsCanonical}
     )
   `);
-  return input.record;
+  return record;
 }
 
 export type StoreFixtureBodyInput = Readonly<{
@@ -488,26 +512,36 @@ export type StoreFixtureBodyInput = Readonly<{
   binding: ValidatedBodyBinding;
 }>;
 
-export async function storeFixtureBody(
-  tx: Transaction,
-  input: StoreFixtureBodyInput,
-): Promise<BodyRef> {
-  await lockFixtureAllocationGate(tx);
-  const operation = await loadFixtureOperationForUpdate(tx, input.scope.operationId);
-  assertScopeOnOperation(input.scope, operation);
+export async function storeFixtureBody(tx: Transaction, input: StoreFixtureBodyInput): Promise<BodyRef> {
+  const operation = await lockRunningOperation(tx, input.scope);
+  if (operation.phase !== 'running') {
+    fail('not-eligible');
+  }
+  const stage = await retainedStageFor(tx, input.scope);
+  const b = input.binding;
+  if (
+    b.stageId !== stage.id ||
+    b.fence !== stage.fence ||
+    b.sceneId !== operation.sceneId ||
+    JSON.stringify(b.view) !== operation.baseViewCanonical ||
+    b.scope.operationId !== input.scope.operationId ||
+    b.scope.missionId !== input.scope.missionId
+  ) {
+    fail('conflict');
+  }
   const commitment = commitmentFixtureBody({
-    bodyId: input.binding.body.id,
-    scope: input.binding.scope,
-    view: input.binding.view,
-    stageId: input.binding.stageId,
-    fence: input.binding.fence,
-    selected: input.binding.selected,
-    evidence: input.binding.evidence,
-    sceneId: input.binding.sceneId,
-    title: input.binding.title,
-    paragraphs: input.binding.paragraphs,
+    bodyId: b.body.id,
+    scope: b.scope,
+    view: b.view,
+    stageId: b.stageId,
+    fence: b.fence,
+    selected: b.selected,
+    evidence: b.evidence,
+    sceneId: b.sceneId,
+    title: b.title,
+    paragraphs: b.paragraphs,
   });
-  if (commitment.digest !== input.binding.body.digest) {
+  if (commitment.digest !== b.body.digest) {
     fail('conflict');
   }
   const existing = await queryOne(
@@ -515,11 +549,8 @@ export async function storeFixtureBody(
     sql`SELECT body_digest, canonical_original FROM fixture_body WHERE operation_id = ${input.scope.operationId} FOR UPDATE`,
   );
   if (existing !== null) {
-    if (
-      String(existing.body_digest) === commitment.digest &&
-      String(existing.canonical_original) === commitment.canonical
-    ) {
-      return input.binding.body;
+    if (String(existing.body_digest) === commitment.digest && String(existing.canonical_original) === commitment.canonical) {
+      return b.body;
     }
     fail('conflict');
   }
@@ -527,7 +558,7 @@ export async function storeFixtureBody(
     INSERT INTO fixture_body (operation_id, body_digest, canonical_original)
     VALUES (${input.scope.operationId}, ${commitment.digest}, ${commitment.canonical})
   `);
-  return input.binding.body;
+  return b.body;
 }
 
 export type StoreFixtureResultInput = Readonly<{
@@ -535,25 +566,29 @@ export type StoreFixtureResultInput = Readonly<{
   binding: ValidatedResultBinding;
 }>;
 
-export async function storeFixtureResult(
-  tx: Transaction,
-  input: StoreFixtureResultInput,
-): Promise<ResultRef> {
-  await lockFixtureAllocationGate(tx);
-  const operation = await loadFixtureOperationForUpdate(tx, input.scope.operationId);
-  assertScopeOnOperation(input.scope, operation);
-  if (input.binding.outcome !== 'fixture-success') {
+/**
+ * Store the result ONLY after the real public seal exists: the persisted library_seal row for the
+ * operation's stage must carry the exact seal ID/digest and bind the retained body. Persists the
+ * immutable result and resultBindingDigest and moves running -> result-ready atomically.
+ */
+export async function storeFixtureResult(tx: Transaction, input: StoreFixtureResultInput): Promise<ResultRef> {
+  const operation = await lockRunningOperation(tx, input.scope);
+  const b = input.binding;
+  if (b.outcome !== 'fixture-success') {
     fail('not-eligible');
   }
+  if (b.sceneId !== operation.sceneId || JSON.stringify(b.view) !== operation.baseViewCanonical) {
+    fail('conflict');
+  }
   const commitment = commitmentFixtureResult({
-    resultId: input.binding.result.id,
-    scope: input.binding.scope,
-    view: input.binding.view,
-    body: input.binding.body,
-    seal: input.binding.seal,
-    sceneId: input.binding.sceneId,
+    resultId: b.result.id,
+    scope: b.scope,
+    view: b.view,
+    body: b.body,
+    seal: b.seal,
+    sceneId: b.sceneId,
   });
-  if (commitment.digest !== input.binding.result.digest) {
+  if (commitment.digest !== b.result.digest) {
     fail('conflict');
   }
   const existing = await queryOne(
@@ -563,17 +598,65 @@ export async function storeFixtureResult(
   if (existing !== null) {
     if (
       String(existing.result_digest) === commitment.digest &&
-      String(existing.canonical_original) === commitment.canonical
+      String(existing.canonical_original) === commitment.canonical &&
+      operation.resultBindingDigest === commitment.digest
     ) {
-      return input.binding.result;
+      return b.result;
     }
     fail('conflict');
   }
+  if (operation.phase !== 'running') {
+    fail('not-eligible');
+  }
+  const stage = await retainedStageFor(tx, input.scope);
+  const bodyRow = await queryOne(
+    tx,
+    sql`SELECT body_digest, canonical_original FROM fixture_body WHERE operation_id = ${input.scope.operationId}`,
+  );
+  if (bodyRow === null) {
+    fail('not-found');
+  }
+  const storedBody = parseStoredFixtureBodyCanonical(
+    String(bodyRow.canonical_original),
+    parseSha256(String(bodyRow.body_digest)),
+  );
+  if (storedBody.bodyId !== b.body.id || storedBody.digest !== b.body.digest) {
+    fail('conflict');
+  }
+  const sealRow = await queryOne(
+    tx,
+    sql`SELECT stage_id, id, digest, fence, body_ref_id, body_digest FROM library_seal WHERE stage_id = ${stage.id}`,
+  );
+  assertResultSealEvidence(
+    sealRow === null
+      ? null
+      : {
+          stageId: String(sealRow.stage_id),
+          id: String(sealRow.id),
+          digest: String(sealRow.digest),
+          fence: Number(sealRow.fence),
+          bodyRefId: String(sealRow.body_ref_id),
+          bodyDigest: String(sealRow.body_digest),
+        },
+    {
+      stageId: stage.id,
+      fence: storedBody.fence,
+      sealId: b.seal.id,
+      sealDigest: b.seal.digest,
+      bodyId: storedBody.bodyId,
+      bodyDigest: storedBody.digest,
+    },
+  );
+  assertPhaseTransition('running', 'result-ready');
   await exec(tx, sql`
     INSERT INTO fixture_result (operation_id, result_digest, canonical_original)
     VALUES (${input.scope.operationId}, ${commitment.digest}, ${commitment.canonical})
   `);
-  return input.binding.result;
+  await exec(tx, sql`
+    UPDATE fixture_operation SET phase = 'result-ready', result_binding_digest = ${commitment.digest}
+    WHERE id = ${input.scope.operationId} AND phase = 'running'
+  `);
+  return b.result;
 }
 
 type ParsedFixtureBody = Readonly<{

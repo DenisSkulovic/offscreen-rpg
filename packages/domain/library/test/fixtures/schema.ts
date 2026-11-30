@@ -131,26 +131,44 @@ export const fixturePublisherPermission = pgTable(
   {
     id: uuid('id').primaryKey(),
     ownerId: text('owner_id').notNull(),
-    collectionId: uuid('collection_id').notNull(),
-    reservedCollectionId: uuid('reserved_collection_id'),
+    /** Exact permission operation: author (reference authoring) or attach (opening attachment). */
+    permissionKind: text('permission_kind').notNull(),
+    /** Reference purpose, separate from the operation kind. */
     purpose: text('purpose').notNull(),
-    epoch: integer('epoch').notNull().default(0),
+    /** Exact source collection ID. */
+    collectionId: uuid('collection_id').notNull(),
+    /** Attach only: exact release ID. NULL for author. */
+    releaseId: uuid('release_id'),
+    /** Attach only: exact reserved Story collection ID. NULL for author. */
+    reservedCollectionId: uuid('reserved_collection_id'),
+    enabled: boolean('enabled').notNull().default(true),
+    /** Starts at 1; advances monotonically under this row's own lock. */
+    epoch: integer('epoch').notNull().default(1),
   },
   (t) => [
-    unique('fixture_publisher_permission_owner_collection_purpose').on(
-      t.ownerId,
-      t.collectionId,
-      t.purpose,
+    unique('fixture_publisher_permission_identity')
+      .on(
+        t.ownerId,
+        t.permissionKind,
+        t.purpose,
+        t.collectionId,
+        t.releaseId,
+        t.reservedCollectionId,
+      )
+      .nullsNotDistinct(),
+    check(
+      'fixture_publisher_permission_kind',
+      sql`${t.permissionKind} IN ('author', 'attach')`,
     ),
     check(
       'fixture_publisher_permission_purpose',
-      sql`${t.purpose} IN ('author', 'attach')`,
+      sql`${t.purpose} IN ('world', 'rules')`,
     ),
     check(
-      'fixture_publisher_permission_attach_purpose',
-      sql`(${t.purpose} = 'author' AND ${t.reservedCollectionId} IS NULL) OR (${t.purpose} = 'attach' AND ${t.reservedCollectionId} IS NOT NULL)`,
+      'fixture_publisher_permission_kind_shape',
+      sql`(${t.permissionKind} = 'author' AND ${t.releaseId} IS NULL AND ${t.reservedCollectionId} IS NULL) OR (${t.permissionKind} = 'attach' AND ${t.releaseId} IS NOT NULL AND ${t.reservedCollectionId} IS NOT NULL)`,
     ),
-    check('fixture_publisher_permission_epoch_nonneg', sql`${t.epoch} >= 0`),
+    check('fixture_publisher_permission_epoch_positive', sql`${t.epoch} >= 1`),
     foreignKey({
       name: 'fixture_publisher_permission_owner_id_fk',
       columns: [t.ownerId],
@@ -171,6 +189,8 @@ export const fixtureIntent = pgTable(
     requestDigest: text('request_digest').notNull(),
     reservedOperationId: uuid('reserved_operation_id'),
     reservedCampaignId: uuid('reserved_campaign_id'),
+    /** Reference intents: exact reserved release ID for release-control lookup; NULL otherwise. */
+    reservedReferenceReleaseId: uuid('reserved_reference_release_id'),
     sourceCapture: text('source_capture').notNull(),
     issuerCapture: text('issuer_capture').notNull(),
     authorClientKey: text('author_client_key'),
@@ -188,6 +208,10 @@ export const fixtureIntent = pgTable(
     check(
       'fixture_intent_state',
       sql`${t.state} IN ('reserved', 'admitted', 'terminated')`,
+    ),
+    check(
+      'fixture_intent_reference_release_by_kind',
+      sql`(${t.kind} = 'reference' AND ${t.reservedReferenceReleaseId} IS NOT NULL) OR (${t.kind} <> 'reference' AND ${t.reservedReferenceReleaseId} IS NULL)`,
     ),
     check(
       'fixture_intent_request_digest_hex',
@@ -252,8 +276,13 @@ export const fixtureOperation = pgTable(
     campaignId: uuid('campaign_id').notNull(),
     ownerId: text('owner_id').notNull(),
     sceneId: uuid('scene_id').notNull(),
+    /** Exact reserved mission identity (unique). */
+    reservedMissionId: uuid('reserved_mission_id').notNull(),
+    /** Canonical immutable KnowledgeView (not OperationReservation JSON). */
     baseView: text('base_view').notNull(),
+    baseViewDigest: text('base_view_digest').notNull(),
     grantVector: text('grant_vector').notNull(),
+    grantVectorDigest: text('grant_vector_digest').notNull(),
     budgetId: uuid('budget_id').notNull(),
     phase: text('phase').notNull(),
     resultBindingDigest: text('result_binding_digest'),
@@ -261,6 +290,15 @@ export const fixtureOperation = pgTable(
   },
   (t) => [
     unique('fixture_operation_scene_id').on(t.sceneId),
+    unique('fixture_operation_reserved_mission_id').on(t.reservedMissionId),
+    check(
+      'fixture_operation_base_view_digest_hex',
+      sql`${t.baseViewDigest} ~ '^[0-9a-f]{64}$'`,
+    ),
+    check(
+      'fixture_operation_grant_vector_digest_hex',
+      sql`${t.grantVectorDigest} ~ '^[0-9a-f]{64}$'`,
+    ),
     check(
       'fixture_operation_phase',
       sql`${t.phase} IN ('admitting', 'running', 'result-ready', 'published', 'terminated')`,
@@ -430,7 +468,9 @@ export const fixtureScene = pgTable(
     sequence: integer('sequence').notNull(),
     postView: text('post_view').notNull(),
     resultRef: uuid('result_ref').notNull(),
+    resultDigest: text('result_digest').notNull(),
     preparedRef: uuid('prepared_ref').notNull(),
+    preparedDigest: text('prepared_digest').notNull(),
     passageHandle: text('passage_handle').notNull(),
     adoptionRefs: text('adoption_refs').notNull(),
   },
@@ -438,6 +478,14 @@ export const fixtureScene = pgTable(
     unique('fixture_scene_campaign_sequence').on(t.campaignId, t.sequence),
     unique('fixture_scene_operation_id').on(t.operationId),
     check('fixture_scene_sequence_nonneg', sql`${t.sequence} >= 0`),
+    check(
+      'fixture_scene_result_digest_hex',
+      sql`${t.resultDigest} ~ '^[0-9a-f]{64}$'`,
+    ),
+    check(
+      'fixture_scene_prepared_digest_hex',
+      sql`${t.preparedDigest} ~ '^[0-9a-f]{64}$'`,
+    ),
     check(
       'fixture_scene_post_view_cap',
       sql`octet_length(${t.postView}) <= ${FIXTURE_SCENE_ROW_CAP}`,
@@ -499,14 +547,18 @@ export function fixtureSchemaCreateStatements(): readonly string[] {
     `CREATE TABLE IF NOT EXISTS fixture_publisher_permission (
       id uuid PRIMARY KEY,
       owner_id text NOT NULL,
-      collection_id uuid NOT NULL,
-      reserved_collection_id uuid,
+      permission_kind text NOT NULL,
       purpose text NOT NULL,
-      epoch integer NOT NULL DEFAULT 0,
-      CONSTRAINT fixture_publisher_permission_owner_collection_purpose UNIQUE (owner_id, collection_id, purpose),
-      CONSTRAINT fixture_publisher_permission_purpose CHECK (purpose IN ('author', 'attach')),
-      CONSTRAINT fixture_publisher_permission_attach_purpose CHECK ((purpose = 'author' AND reserved_collection_id IS NULL) OR (purpose = 'attach' AND reserved_collection_id IS NOT NULL)),
-      CONSTRAINT fixture_publisher_permission_epoch_nonneg CHECK (epoch >= 0),
+      collection_id uuid NOT NULL,
+      release_id uuid,
+      reserved_collection_id uuid,
+      enabled boolean NOT NULL DEFAULT true,
+      epoch integer NOT NULL DEFAULT 1,
+      CONSTRAINT fixture_publisher_permission_identity UNIQUE NULLS NOT DISTINCT (owner_id, permission_kind, purpose, collection_id, release_id, reserved_collection_id),
+      CONSTRAINT fixture_publisher_permission_kind CHECK (permission_kind IN ('author', 'attach')),
+      CONSTRAINT fixture_publisher_permission_purpose CHECK (purpose IN ('world', 'rules')),
+      CONSTRAINT fixture_publisher_permission_kind_shape CHECK ((permission_kind = 'author' AND release_id IS NULL AND reserved_collection_id IS NULL) OR (permission_kind = 'attach' AND release_id IS NOT NULL AND reserved_collection_id IS NOT NULL)),
+      CONSTRAINT fixture_publisher_permission_epoch_positive CHECK (epoch >= 1),
       CONSTRAINT fixture_publisher_permission_owner_id_fk FOREIGN KEY (owner_id) REFERENCES fixture_owner(id) ON DELETE RESTRICT
     )`,
     `CREATE TABLE IF NOT EXISTS fixture_intent (
@@ -519,6 +571,7 @@ export function fixtureSchemaCreateStatements(): readonly string[] {
       request_digest text NOT NULL,
       reserved_operation_id uuid,
       reserved_campaign_id uuid,
+      reserved_reference_release_id uuid,
       source_capture text NOT NULL,
       issuer_capture text NOT NULL,
       author_client_key text,
@@ -527,6 +580,7 @@ export function fixtureSchemaCreateStatements(): readonly string[] {
       CONSTRAINT fixture_intent_owner_client_key UNIQUE (owner_id, client_key),
       CONSTRAINT fixture_intent_kind CHECK (kind IN ('opening', 'reference', 'author', 'continuation')),
       CONSTRAINT fixture_intent_state CHECK (state IN ('reserved', 'admitted', 'terminated')),
+      CONSTRAINT fixture_intent_reference_release_by_kind CHECK ((kind = 'reference' AND reserved_reference_release_id IS NOT NULL) OR (kind <> 'reference' AND reserved_reference_release_id IS NULL)),
       CONSTRAINT fixture_intent_request_digest_hex CHECK (request_digest ~ '^[0-9a-f]{64}$'),
       CONSTRAINT fixture_intent_original_request_cap CHECK (octet_length(original_request) <= ${FIXTURE_INTENT_ROW_CAP}),
       CONSTRAINT fixture_intent_row_logical_cap CHECK (octet_length(original_request) + octet_length(source_capture) + octet_length(issuer_capture) <= ${FIXTURE_INTENT_ROW_CAP}),
@@ -551,13 +605,19 @@ export function fixtureSchemaCreateStatements(): readonly string[] {
       campaign_id uuid NOT NULL,
       owner_id text NOT NULL,
       scene_id uuid NOT NULL,
+      reserved_mission_id uuid NOT NULL,
       base_view text NOT NULL,
+      base_view_digest text NOT NULL,
       grant_vector text NOT NULL,
+      grant_vector_digest text NOT NULL,
       budget_id uuid NOT NULL,
       phase text NOT NULL,
       result_binding_digest text,
       intent_id uuid NOT NULL,
       CONSTRAINT fixture_operation_scene_id UNIQUE (scene_id),
+      CONSTRAINT fixture_operation_reserved_mission_id UNIQUE (reserved_mission_id),
+      CONSTRAINT fixture_operation_base_view_digest_hex CHECK (base_view_digest ~ '^[0-9a-f]{64}$'),
+      CONSTRAINT fixture_operation_grant_vector_digest_hex CHECK (grant_vector_digest ~ '^[0-9a-f]{64}$'),
       CONSTRAINT fixture_operation_phase CHECK (phase IN ('admitting', 'running', 'result-ready', 'published', 'terminated')),
       CONSTRAINT fixture_operation_result_binding_hex CHECK (result_binding_digest IS NULL OR result_binding_digest ~ '^[0-9a-f]{64}$'),
       CONSTRAINT fixture_operation_base_view_cap CHECK (octet_length(base_view) <= ${FIXTURE_OPERATION_ROW_CAP}),
@@ -623,12 +683,16 @@ export function fixtureSchemaCreateStatements(): readonly string[] {
       sequence integer NOT NULL,
       post_view text NOT NULL,
       result_ref uuid NOT NULL,
+      result_digest text NOT NULL,
       prepared_ref uuid NOT NULL,
+      prepared_digest text NOT NULL,
       passage_handle text NOT NULL,
       adoption_refs text NOT NULL,
       CONSTRAINT fixture_scene_campaign_sequence UNIQUE (campaign_id, sequence),
       CONSTRAINT fixture_scene_operation_id UNIQUE (operation_id),
       CONSTRAINT fixture_scene_sequence_nonneg CHECK (sequence >= 0),
+      CONSTRAINT fixture_scene_result_digest_hex CHECK (result_digest ~ '^[0-9a-f]{64}$'),
+      CONSTRAINT fixture_scene_prepared_digest_hex CHECK (prepared_digest ~ '^[0-9a-f]{64}$'),
       CONSTRAINT fixture_scene_post_view_cap CHECK (octet_length(post_view) <= ${FIXTURE_SCENE_ROW_CAP}),
       CONSTRAINT fixture_scene_row_logical_cap CHECK (octet_length(post_view) + octet_length(passage_handle) + octet_length(adoption_refs) <= ${FIXTURE_SCENE_ROW_CAP}),
       CONSTRAINT fixture_scene_campaign_owner_fk FOREIGN KEY (campaign_id, owner_id) REFERENCES fixture_campaign(id, owner_id) ON DELETE RESTRICT,
