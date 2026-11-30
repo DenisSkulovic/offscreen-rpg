@@ -23,6 +23,9 @@ export type TerminalEvidence = Readonly<{
   evidenceDigest: string;
 }>;
 
+/** Selected per-RPC contract: namespace and Run description each bounded. */
+const NATIVE_RPC_TIMEOUT_MS = 5_000;
+
 const TERMINAL_STATUSES = new Map<string, TerminalStatus>([
   ['COMPLETED', 'completed'],
   ['FAILED', 'failed'],
@@ -110,9 +113,13 @@ export async function verifyNativeTerminal(
   }
 
   try {
-    const namespace = await client.workflowService.describeNamespace({
-      namespace: binding.namespaceName,
-    });
+    const namespace = await withDescribeTimeout(
+      () =>
+        client.workflowService.describeNamespace({
+          namespace: binding.namespaceName,
+        }),
+      AbortSignal.timeout(NATIVE_RPC_TIMEOUT_MS),
+    );
     const info = namespace.namespaceInfo;
     if (
       info?.name !== binding.namespaceName ||
@@ -128,7 +135,7 @@ export async function verifyNativeTerminal(
     );
     const description = await withDescribeTimeout(
       () => handle.describe(),
-      AbortSignal.timeout(5_000),
+      AbortSignal.timeout(NATIVE_RPC_TIMEOUT_MS),
     );
 
     if (

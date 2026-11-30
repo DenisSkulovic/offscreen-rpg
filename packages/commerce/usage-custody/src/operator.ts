@@ -1,11 +1,16 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { expectOneAffected, type Database, type Transaction } from '@offscreen/db';
+import {
+  storytellerFunding,
+  storytellerRun,
+} from '@offscreen/story-persistence/storyteller';
 import type { ProviderObservation, Result, TrustedAuthority } from './contracts.js';
 import {
   approvalIdentityFromHash,
   buildGrantApprovalTuple,
   computeGrantApprovalHash,
-  loadCurrentOwnerGrant,
+  readScopePointerVector,
+  resolveCurrentAuthority,
   type GrantBindingRecord,
   verifyIssuedGrantApproval,
 } from './authority.js';
@@ -148,18 +153,53 @@ export async function bindGrantInTransaction(
     return refused('db-unavailable');
   }
 
-  const grantResult = await loadCurrentOwnerGrant(
-    tx,
-    request.grantId,
-    request.ownerId,
-    request.accountId,
-    request.runId,
+  // Same current-authority path as admission: registered platform route,
+  // grant availability, and exact owner/payer/run relationship.
+  const authorityResult = await resolveCurrentAuthority(tx, {
+    grantId: request.grantId,
+    ownerId: request.ownerId,
+    accountId: request.accountId,
+    runId: request.runId,
+    route: authority.route,
     dbNow,
-  );
-  if (grantResult.kind !== 'ok') {
-    return grantResult;
+  });
+  if (authorityResult.kind !== 'ok') {
+    return authorityResult;
   }
-  const grant = grantResult.value;
+  const grant = authorityResult.value.grant;
+
+  const [account] = await tx
+    .select({ id: storytellerFunding.id, stopped: storytellerFunding.stopped })
+    .from(storytellerFunding)
+    .where(eq(storytellerFunding.id, request.accountId))
+    .limit(1);
+  if (!account || account.stopped) {
+    return refused('stopped');
+  }
+  const [run] = await tx
+    .select({ id: storytellerRun.id, enabled: storytellerRun.enabled })
+    .from(storytellerRun)
+    .where(
+      and(
+        eq(storytellerRun.id, request.runId),
+        eq(storytellerRun.accountId, request.accountId),
+      ),
+    )
+    .limit(1);
+  if (!run || !run.enabled) {
+    return refused('stopped');
+  }
+
+  // Required platform and account scope snapshots must be published and valid.
+  const scopeVector = await readScopePointerVector(
+    tx,
+    request.accountId,
+    request.storyId,
+  );
+  if (scopeVector.kind !== 'ok') {
+    return scopeVector;
+  }
+
   if (grant.noExpiry || grant.expiresAt === null) {
     return refused('not-authorized');
   }

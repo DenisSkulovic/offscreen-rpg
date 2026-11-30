@@ -13,6 +13,10 @@ import { createUsageCustodyOperator } from '@offscreen/usage-custody';
 import { z } from 'zod';
 
 import {
+  verifyNativeTerminal,
+  type NativeTemporalClient,
+} from './native-evidence.js';
+import {
   TargetParseError,
   createOperatorDatabaseFactory,
   parseProtectedTargetFile,
@@ -97,22 +101,24 @@ type CustodyResult<T> =
   | Readonly<{ kind: 'refused'; code: string }>
   | Readonly<{ kind: 'unknown'; code: string }>;
 
-type CliOutput =
+export type CommandOutcome =
   | Readonly<{ kind: 'ok'; value: unknown }>
   | Readonly<{ kind: 'refused'; code: string }>;
 
-function writeOutput(output: CliOutput): void {
+class CliRefusal extends Error {
+  readonly code: string;
+  constructor(code: string) {
+    super(code);
+    this.code = code;
+  }
+}
+
+function writeOutput(output: CommandOutcome): void {
   process.stdout.write(`${JSON.stringify(output)}\n`);
 }
 
 function refuse(code: string): never {
-  writeOutput({ kind: 'refused', code });
-  process.exit(1);
-}
-
-function succeed(value: unknown): never {
-  writeOutput({ kind: 'ok', value: sanitizeOutput(value) });
-  process.exit(0);
+  throw new CliRefusal(code);
 }
 
 function sanitizeOutput(value: unknown): unknown {
@@ -272,8 +278,39 @@ function parseCli(argv: readonly string[]): Readonly<{
   return { command, targetPath, requestPath };
 }
 
+type OperatorDatabase = ReturnType<ReturnType<typeof createOperatorDatabaseFactory>>;
+type OperatorPort = ReturnType<typeof createUsageCustodyOperator>;
+
+export type NativeClientHandle = Readonly<{
+  client: NativeTemporalClient;
+  close: () => Promise<void>;
+}>;
+
+/**
+ * Injected dependencies. The shipped entrypoint passes none: provider lookup is
+ * disabled and no native client exists, so only DB-deadline closure is possible.
+ */
+export type CliDependencies = Readonly<{
+  env?: Record<string, string | undefined>;
+  createDatabase?: (
+    target: ReturnType<typeof parseProtectedTargetFile>,
+  ) => OperatorDatabase;
+  createOperator?: (
+    database: OperatorDatabase,
+    authority: OperatorAuthority,
+    lookupClaimed: Parameters<typeof createUsageCustodyOperator>[2],
+  ) => OperatorPort;
+  openNativeClient?: () => Promise<NativeClientHandle>;
+  lookupClaimed?: Parameters<typeof createUsageCustodyOperator>[2];
+}>;
+
+function lookupClaimedDisabled(): never {
+  throw new Error('lookup-disabled');
+}
+
 function operatorAuthority(
   target: ReturnType<typeof parseProtectedTargetFile>,
+  verifyTerminal: OperatorAuthority['verifyTerminal'],
 ): OperatorAuthority {
   return Object.freeze({
     role: 'operator',
@@ -283,144 +320,178 @@ function operatorAuthority(
     verifyAdmission: async () => {
       throw new Error('admission-refused');
     },
-    verifyTerminal: async () => null,
+    verifyTerminal,
     verifyLegacyFact: async () => ({ kind: 'unproved' as const }),
   });
 }
 
-function lookupClaimedDisabled(): never {
-  throw new Error('lookup-disabled');
-}
-
-function emitCustodyResult(result: CustodyResult<unknown>): never {
+function outcomeFromCustody(result: CustodyResult<unknown>): CommandOutcome {
   if (result.kind === 'ok') {
-    succeed(result.value);
+    return { kind: 'ok', value: sanitizeOutput(result.value) };
   }
   if (result.kind === 'refused' || result.kind === 'unknown') {
-    refuse(result.code);
+    return { kind: 'refused', code: result.code };
   }
-  refuse('command-failed');
+  return { kind: 'refused', code: 'command-failed' };
+}
+
+function parseRequest(command: string, requestJson: unknown) {
+  switch (command) {
+    case 'inspect':
+      return { command, request: inspectRequestSchema.parse(requestJson) } as const;
+    case 'publish-scope':
+      return {
+        command,
+        request: publishScopeRequestSchema.parse(requestJson),
+      } as const;
+    case 'bind-grant':
+      return { command, request: bindGrantRequestSchema.parse(requestJson) } as const;
+    case 'close-abandoned':
+      return {
+        command,
+        request: closeAbandonedRequestSchema.parse(requestJson),
+      } as const;
+    case 'reconcile-claimed':
+      return {
+        command,
+        request: reconcileClaimedRequestSchema.parse(requestJson),
+      } as const;
+    default:
+      return refuse('invalid-cli');
+  }
+}
+
+async function dispatchCommand(
+  operator: OperatorPort,
+  parsed: ReturnType<typeof parseRequest>,
+): Promise<CommandOutcome> {
+  switch (parsed.command) {
+    case 'inspect':
+      return outcomeFromCustody(
+        await operator.inspectOperation(parsed.request.operationId),
+      );
+    case 'publish-scope':
+      return outcomeFromCustody(
+        await operator.publishScopeSnapshot({
+          scope: parsed.request.scope,
+          scopeKey: parsed.request.scopeKey,
+          expectedRevision: parsed.request.expectedRevision,
+          snapshot: parsed.request.snapshot,
+        }),
+      );
+    case 'bind-grant':
+      return outcomeFromCustody(await operator.bindGrant(parsed.request));
+    case 'close-abandoned':
+      return outcomeFromCustody(
+        await operator.closeAbandonedOperation(parsed.request),
+      );
+    case 'reconcile-claimed':
+      return outcomeFromCustody(
+        await operator.reconcileClaimedAttempt(
+          parsed.request.operationId,
+          parsed.request.attemptId,
+        ),
+      );
+  }
 }
 
 async function runCommand(
   command: string,
   targetPath: string,
   requestPath: string,
-): Promise<void> {
+  deps: CliDependencies,
+): Promise<CommandOutcome> {
   const uid = process.getuid?.();
   const target = parseProtectedTargetFile(
     targetPath,
-    process.env,
+    deps.env ?? process.env,
     uid === undefined ? {} : { uid },
   );
   const requestText = readPrivateRequestFile(requestPath, uid);
-  const requestJson = parseRequestJson(requestText);
+  const parsed = parseRequest(command, parseRequestJson(requestText));
 
-  const parsedRequest = (() => {
-    switch (command) {
-      case 'inspect':
-        return { command, request: inspectRequestSchema.parse(requestJson) };
-      case 'publish-scope':
-        return {
-          command,
-          request: publishScopeRequestSchema.parse(requestJson),
-        };
-      case 'bind-grant':
-        return { command, request: bindGrantRequestSchema.parse(requestJson) };
-      case 'close-abandoned':
-        return {
-          command,
-          request: closeAbandonedRequestSchema.parse(requestJson),
-        };
-      case 'reconcile-claimed':
-        return {
-          command,
-          request: reconcileClaimedRequestSchema.parse(requestJson),
-        };
-      default:
-        refuse('invalid-cli');
+  // Native client is opened lazily, only when terminal evidence is needed.
+  let nativeHandle: NativeClientHandle | null = null;
+  const verifyTerminal: OperatorAuthority['verifyTerminal'] = async (binding) => {
+    if (deps.openNativeClient === undefined) {
+      return null;
     }
-  })();
+    try {
+      nativeHandle ??= await deps.openNativeClient();
+    } catch {
+      return null;
+    }
+    return verifyNativeTerminal(nativeHandle.client, binding);
+  };
 
-  const authority = operatorAuthority(target);
-  const factory = createOperatorDatabaseFactory(target, () => {});
-  const database = factory();
+  const authority = operatorAuthority(target, verifyTerminal);
+  const database: OperatorDatabase = (
+    deps.createDatabase ??
+    ((parsedTarget) => createOperatorDatabaseFactory(parsedTarget, () => {})())
+  )(target);
 
   try {
-    const operator = createUsageCustodyOperator(
+    const operator = (deps.createOperator ?? createUsageCustodyOperator)(
       database,
       authority,
-      lookupClaimedDisabled,
+      deps.lookupClaimed ?? lookupClaimedDisabled,
     );
-
-    switch (parsedRequest.command) {
-      case 'inspect':
-        emitCustodyResult(
-          await operator.inspectOperation(parsedRequest.request.operationId),
-        );
-        return;
-      case 'publish-scope':
-        emitCustodyResult(
-          await operator.publishScopeSnapshot({
-            scope: parsedRequest.request.scope,
-            scopeKey: parsedRequest.request.scopeKey,
-            expectedRevision: parsedRequest.request.expectedRevision,
-            snapshot: parsedRequest.request.snapshot,
-          }),
-        );
-        return;
-      case 'bind-grant':
-        emitCustodyResult(await operator.bindGrant(parsedRequest.request));
-        return;
-      case 'close-abandoned':
-        emitCustodyResult(
-          await operator.closeAbandonedOperation(parsedRequest.request),
-        );
-        return;
-      case 'reconcile-claimed':
-        emitCustodyResult(
-          await operator.reconcileClaimedAttempt(
-            parsedRequest.request.operationId,
-            parsedRequest.request.attemptId,
-          ),
-        );
-        return;
-      default:
-        refuse('invalid-cli');
-    }
+    return await dispatchCommand(operator, parsed);
   } finally {
     try {
       await database.close();
     } catch {
       // Suppress shutdown errors from reaching stdout.
     }
+    if (nativeHandle !== null) {
+      try {
+        await (nativeHandle as NativeClientHandle).close();
+      } catch {
+        // Suppress shutdown errors from reaching stdout.
+      }
+    }
   }
 }
 
-export async function main(argv: readonly string[]): Promise<void> {
-  const command = argv[0];
-  if (
-    typeof command !== 'string' ||
-    command.length === 0 ||
-    FORBIDDEN_COMMANDS.has(command) ||
-    !ALLOWED_COMMANDS.has(command)
-  ) {
-    refuse('invalid-cli');
-  }
-
-  const { targetPath, requestPath } = parseCli(argv);
-
+/** Runs one command and returns a structured outcome; never exits or prints. */
+export async function runCliCommand(
+  argv: readonly string[],
+  deps: CliDependencies = {},
+): Promise<CommandOutcome> {
   try {
-    await runCommand(command, targetPath, requestPath);
+    const command = argv[0];
+    if (
+      typeof command !== 'string' ||
+      command.length === 0 ||
+      FORBIDDEN_COMMANDS.has(command) ||
+      !ALLOWED_COMMANDS.has(command)
+    ) {
+      return refuse('invalid-cli');
+    }
+    const { targetPath, requestPath } = parseCli(argv);
+    return await runCommand(command, targetPath, requestPath, deps);
   } catch (error) {
+    if (error instanceof CliRefusal) {
+      return { kind: 'refused', code: error.code };
+    }
     if (error instanceof TargetParseError) {
-      refuse('invalid-target');
+      return { kind: 'refused', code: 'invalid-target' };
     }
     if (error instanceof z.ZodError) {
-      refuse('invalid-request');
+      return { kind: 'refused', code: 'invalid-request' };
     }
-    refuse('command-failed');
+    return { kind: 'refused', code: 'command-failed' };
   }
+}
+
+/** Entrypoint: all resources are closed before the result is emitted. */
+export async function main(
+  argv: readonly string[],
+  deps: CliDependencies = {},
+): Promise<void> {
+  const outcome = await runCliCommand(argv, deps);
+  writeOutput(outcome);
+  process.exitCode = outcome.kind === 'ok' ? 0 : 1;
 }
 
 const isDirectExecution =

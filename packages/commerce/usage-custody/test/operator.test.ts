@@ -4,7 +4,18 @@ import test from 'node:test';
 import type { Transaction } from '@offscreen/db';
 import { getTableName } from 'drizzle-orm';
 import { parseStorytellerCurrentOwnerGrantRow } from '@offscreen/usage-policy/dispatch-authority-policy';
-import { storytellerCurrentOwnerGrant } from '@offscreen/story-persistence/storyteller';
+import {
+  storytellerCurrentOwnerGrant,
+  storytellerCurrentPlatformPolicy,
+  storytellerFunding,
+  storytellerRun,
+} from '@offscreen/story-persistence/storyteller';
+import { sha256CanonicalJson } from '../src/encoding.js';
+import {
+  usageBudgetScopeCurrent,
+  usageBudgetScopeRevision,
+} from '../src/schema/authority.js';
+import { platformProfile, snapshotsForAccount } from './fixture/settlement-harness.js';
 import {
   bindGrantInTransaction,
   createUsageCustodyOperator,
@@ -267,7 +278,63 @@ type FakeTxPlan = Readonly<{
   operationRows?: readonly unknown[];
   bindingByOperation?: readonly unknown[];
   bindingByGrant?: readonly unknown[];
+  platformRows?: readonly unknown[];
+  fundingRows?: readonly unknown[];
+  runRows?: readonly unknown[];
+  /** Consumed in call order: platform pointer, account pointer. */
+  scopeCurrentRows?: readonly (readonly unknown[])[];
+  /** Consumed in call order: platform revision, account revision. */
+  scopeRevisionRows?: readonly (readonly unknown[])[];
 }>;
+
+function healthyPlatformRows() {
+  const route = routeAuthority();
+  return [
+    {
+      id: '22222222-3333-4444-8555-666666666601',
+      revision: 1,
+      profile: platformProfile(),
+      routeMap: {
+        schemaVersion: 1 as const,
+        revision: 1,
+        routes: [
+          {
+            route: ROUTE_ID,
+            provider: PROVIDER,
+            model: MODEL,
+            priceVersion: route.priceVersion,
+            fundingModes: ['prepaid'] as const,
+            executionPolicyDigest: route.executionPolicyDigest,
+            sourceDigest: E1_SOURCE_DIGEST,
+          },
+        ],
+      },
+      enabled: true,
+    },
+  ];
+}
+
+function healthyScopeRows() {
+  const [platform, account] = snapshotsForAccount(ACCOUNT_A);
+  const pairs = [platform, account].map((snapshot) => ({
+    current: [
+      { scope: snapshot!.scope, scopeKey: snapshot!.scopeKey, revision: 1 },
+    ],
+    revision: [
+      {
+        scope: snapshot!.scope,
+        scopeKey: snapshot!.scopeKey,
+        revision: 1,
+        snapshot,
+        snapshotHash: sha256CanonicalJson(snapshot),
+      },
+    ],
+  }));
+  return {
+    current: pairs.map((pair) => pair.current),
+    revision: pairs.map((pair) => pair.revision),
+  };
+}
 
 type FakeTxTrace = {
   insertCalls: Array<{ table: string; values: unknown }>;
@@ -282,6 +349,34 @@ function chainableSelect(
   if (name === getTableName(storytellerCurrentOwnerGrant)) {
     const limited = plan.grantRows;
     return Promise.resolve([...limited]);
+  }
+  if (name === getTableName(storytellerCurrentPlatformPolicy)) {
+    return Promise.resolve([...(plan.platformRows ?? healthyPlatformRows())]);
+  }
+  if (name === getTableName(storytellerFunding)) {
+    return Promise.resolve([
+      ...(plan.fundingRows ?? [{ id: ACCOUNT_A, stopped: false }]),
+    ]);
+  }
+  if (name === getTableName(storytellerRun)) {
+    return Promise.resolve([
+      ...(plan.runRows ?? [{ id: 'run', enabled: true }]),
+    ]);
+  }
+  if (
+    name === getTableName(usageBudgetScopeCurrent) ||
+    name === getTableName(usageBudgetScopeRevision)
+  ) {
+    const healthy = healthyScopeRows();
+    const isCurrent = name === getTableName(usageBudgetScopeCurrent);
+    const state = trace as FakeTxTrace & { scopePass: [number, number] };
+    const index = isCurrent ? 0 : 1;
+    const pass = state.scopePass[index]!;
+    state.scopePass[index] = pass + 1;
+    const rows = isCurrent
+      ? (plan.scopeCurrentRows ?? healthy.current)
+      : (plan.scopeRevisionRows ?? healthy.revision);
+    return Promise.resolve([...(rows[pass] ?? [])]);
   }
   if (name === getTableName(inferenceOperation)) {
     return Promise.resolve([...(plan.operationRows ?? [])]);
@@ -302,7 +397,7 @@ function createFakeTransaction(
   plan: FakeTxPlan,
   trace: FakeTxTrace = { insertCalls: [] },
 ): Transaction {
-  const bindingState = { bindingPass: 0 };
+  const bindingState = { bindingPass: 0, scopePass: [0, 0] as [number, number] };
   const mergedTrace = Object.assign(trace, bindingState);
 
   const selectChain = () => {
@@ -638,6 +733,137 @@ test('bindGrantInTransaction happy path inserts one binding row only', async () 
   for (const call of trace.insertCalls) {
     assert.notEqual(call.table, 'storyteller_current_owner_grant');
     assert.notEqual(call.table, 'inference_paid_lane');
+  }
+});
+
+test('bindGrantInTransaction refuses incomplete current authority without insertion', async () => {
+  const dbNow = new Date('2030-01-01T00:00:00.000Z');
+  const expiresAt = new Date('2030-06-01T00:00:00.000Z');
+  const route = routeAuthority();
+  const request = baseBindRequest();
+  const grantInput = {
+    grantId: request.grantId,
+    grantRevision: 1,
+    ownerId: request.ownerId,
+    accountId: request.accountId,
+    runId: request.runId,
+    operationId: request.operationId,
+    purpose: request.purpose,
+    expiresAt,
+    route,
+  };
+  const healthyGrant = dbGrantRow(grantInput);
+  const healthyScopes = healthyScopeRows();
+
+  const cases: ReadonlyArray<
+    Readonly<{ name: string; plan: Partial<FakeTxPlan>; code: string }>
+  > = [
+    {
+      name: 'missing registered platform route',
+      plan: { platformRows: [] },
+      code: 'not-authorized',
+    },
+    {
+      name: 'platform route map drifted from trusted route',
+      plan: {
+        platformRows: healthyPlatformRows().map((row) => ({
+          ...row,
+          routeMap: {
+            ...row.routeMap,
+            routes: row.routeMap.routes.map((entry) => ({
+              ...entry,
+              model: 'other-model',
+            })),
+          },
+        })),
+      },
+      code: 'authority-drift',
+    },
+    {
+      name: 'grant belongs to a different run',
+      plan: {
+        grantRows: [
+          dbGrantRow({ ...grantInput, runId: '99999999-2222-4333-8444-555555555555' }),
+        ],
+      },
+      code: 'not-authorized',
+    },
+    {
+      name: 'grant belongs to a different payer account',
+      plan: {
+        grantRows: [
+          dbGrantRow({
+            ...grantInput,
+            accountId: '99999999-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+          }),
+        ],
+      },
+      code: 'not-authorized',
+    },
+    {
+      name: 'run is not the payer run',
+      plan: { runRows: [] },
+      code: 'stopped',
+    },
+    {
+      name: 'payer account stopped',
+      plan: { fundingRows: [{ id: ACCOUNT_A, stopped: true }] },
+      code: 'stopped',
+    },
+    {
+      name: 'required platform scope snapshot missing',
+      plan: {
+        scopeCurrentRows: [[], healthyScopes.current[1]!],
+        // A missing pointer issues no revision query, so only account's is read.
+        scopeRevisionRows: [healthyScopes.revision[1]!],
+      },
+      code: 'invalid-history',
+    },
+    {
+      name: 'required account scope snapshot missing',
+      plan: {
+        scopeCurrentRows: [healthyScopes.current[0]!, []],
+        scopeRevisionRows: [healthyScopes.revision[0]!, []],
+      },
+      code: 'invalid-history',
+    },
+    {
+      name: 'altered grant approval identity',
+      plan: {
+        grantRows: [
+          dbGrantRow({
+            ...grantInput,
+            overrides: { approvalIdentity: 'inference-e1:' + 'f'.repeat(64) },
+          }),
+        ],
+      },
+      code: 'not-authorized',
+    },
+  ];
+
+  for (const entry of cases) {
+    const trace: FakeTxTrace = { insertCalls: [] };
+    const tx = createFakeTransaction(
+      {
+        dbNow,
+        grantRows: [healthyGrant],
+        operationRows: [],
+        bindingByOperation: [],
+        bindingByGrant: [],
+        ...entry.plan,
+      },
+      trace,
+    );
+    const result = await bindGrantInTransaction(
+      tx,
+      request,
+      trustedAuthority('operator'),
+    );
+    assert.equal(result.kind, 'refused', entry.name);
+    if (result.kind === 'refused') {
+      assert.equal(result.code, entry.code, entry.name);
+    }
+    assert.equal(trace.insertCalls.length, 0, entry.name);
   }
 });
 
