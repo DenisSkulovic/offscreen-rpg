@@ -1,6 +1,6 @@
 # LIB-E1-07 | Durable mission-private mutation and discard
 
-**Status:** READY (dependency-gated) per [readiness-02](../committee/readiness-02.md); not commissioned. **Baseline:** implementation `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. **Architecture:** [569841a32c7db72fb5f033e7d5916f56961b9d35](../../../../designs/open/library-and-workbench/OWNER-ACCEPTANCE.md). **Integration target:** `implementation/library-and-workbench` recorded; this Change is not commissioned; isolated `change/lib-e1-07-workbench-mutation` worktree. [Group register](../README.md).
+**Status:** Source accepted and archived. Assigned offline tests passed at `8e3a8e25ecd2c66017d697fb9061326836dbb613`. Native SQL, origin races, lost permit ACK, and concurrent reservation remain NOT RUN. Readiness: [readiness-02](../../../../open/library-and-workbench/committee/readiness-02.md). **Baseline:** implementation `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. **Architecture:** [569841a32c7db72fb5f033e7d5916f56961b9d35](../../../../../designs/open/library-and-workbench/OWNER-ACCEPTANCE.md). **Integration target:** `implementation/library-and-workbench` recorded; isolated `change/lib-e1-07-workbench-mutation` worktree. [Group register](../../../../open/library-and-workbench/README.md).
 
 **Outcome:** Exact issued invocation, original pending custody, private versions/pointers and monotonic fencing.
 
