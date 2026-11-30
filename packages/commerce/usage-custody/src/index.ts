@@ -4,3 +4,4 @@ export {
   usageBudgetScopeCurrent,
   inferenceGrantBinding,
 } from './schema/authority.js';
+export { createUsageCustody } from './runtime-factory.js';
