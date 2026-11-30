@@ -40,6 +40,18 @@
 {{- if not (and (not (kindIs "string" $a.replicas)) (has (toString $a.replicas) (list "0" "1" "2"))) -}}{{- fail "bindings.agentWorker.replicas must be 0, 1 or 2" -}}{{- end -}}
 {{- if not (has (toString $a.memoryProfile) (list "lean" "fallback")) -}}{{- fail "bindings.agentWorker.memoryProfile invalid" -}}{{- end -}}
 {{- end -}}
+{{- if hasKey $b "apiFoundation" -}}
+{{- $f := $b.apiFoundation -}}
+{{- if not (kindIs "map" $f) -}}{{- fail "bindings.apiFoundation must be an object" -}}{{- end -}}
+{{- if not (hasKey $b "agentWorker") -}}{{- fail "bindings.apiFoundation requires bindings.agentWorker" -}}{{- end -}}
+{{- range $k, $_ := $f -}}
+{{- if not (has $k (list "ref" "namespaceId" "replicas")) -}}{{- fail (printf "bindings.apiFoundation unknown field %s" $k) -}}{{- end -}}
+{{- end -}}
+{{- if not (regexMatch "^offscreen-dev-workspace:api-foundation-[0-9a-f]{64}$" (toString $f.ref)) -}}{{- fail "bindings.apiFoundation.ref must be an exact api-foundation artifact ref" -}}{{- end -}}
+{{- if not (regexMatch "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" (toString $f.namespaceId)) -}}{{- fail "bindings.apiFoundation.namespaceId invalid" -}}{{- end -}}
+{{- if ne (toString $f.namespaceId) (toString $b.agentWorker.namespaceId) -}}{{- fail "bindings.apiFoundation.namespaceId must equal bindings.agentWorker.namespaceId" -}}{{- end -}}
+{{- if not (and (not (kindIs "string" $f.replicas)) (has (toString $f.replicas) (list "0" "1" "3"))) -}}{{- fail "bindings.apiFoundation.replicas must be 0, 1 or 3" -}}{{- end -}}
+{{- end -}}
 {{- if ne (int .Values.replicas) 1 -}}{{- fail "development requires replicas=1" -}}{{- end -}}
 {{- if .Values.replicasByRole -}}
 {{- range $role, $count := .Values.replicasByRole -}}
@@ -1393,4 +1405,102 @@ spec:
           limits:
             cpu: "500m"
             memory: {{ ternary "768Mi" "512Mi" $fallback | quote }}
+{{- end -}}
+
+{{- define "offscreen-app.dev.env.api-foundation" -}}
+- name: OFFSCREEN_API_FOUNDATION_PROFILE
+  value: "synthetic-e1"
+- name: OFFSCREEN_API_FOUNDATION_NAMESPACE
+  value: {{ .Values.bindings.namespace | quote }}
+- name: OFFSCREEN_API_FOUNDATION_NAMESPACE_ID
+  value: {{ .Values.bindings.apiFoundation.namespaceId | quote }}
+- name: OFFSCREEN_API_FOUNDATION_ADDRESS
+  value: "temporal-frontend.offscreen-dev-temporal.svc.cluster.local:7233"
+- name: OFFSCREEN_API_FOUNDATION_QUEUE
+  value: "agent-worker-e1-v1"
+- name: OFFSCREEN_API_FOUNDATION_POD_UID
+  valueFrom:
+    fieldRef:
+      fieldPath: metadata.uid
+- name: OFFSCREEN_API_FOUNDATION_POD_NAME
+  valueFrom:
+    fieldRef:
+      fieldPath: metadata.name
+{{- end -}}
+
+{{- define "offscreen-app.dev.probe.api-foundation" -}}
+exec:
+  command:
+  - node
+  - /app/apps/api/dist/src/foundation/health/probe.js
+  - {{ .kind }}
+{{- end -}}
+
+{{- define "offscreen-app.doc.deployment.api-foundation.dev" -}}
+{{- $f := .Values.bindings.apiFoundation -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-foundation
+  namespace: {{ .Values.bindings.namespace }}
+  labels:
+    app: api-foundation
+    offscreen.dev/slot: {{ .Values.bindings.slotId | quote }}
+    offscreen.dev/owner: offscreen-dev
+    offscreen.rpg/profile: dev-slot
+spec:
+  replicas: {{ int $f.replicas }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: api-foundation
+      offscreen.dev/slot: {{ .Values.bindings.slotId | quote }}
+  template:
+    metadata:
+      labels:
+        app: api-foundation
+        offscreen.dev/slot: {{ .Values.bindings.slotId | quote }}
+        offscreen.dev/owner: offscreen-dev
+        offscreen.rpg/profile: dev-slot
+    spec:
+      {{- include "offscreen-app.podSpecFlags" . | nindent 6 }}
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        {{- include "offscreen-app.dev.security.pod" . | nindent 8 }}
+      containers:
+      - name: api-foundation
+        image: {{ $f.ref | quote }}
+        imagePullPolicy: Never
+        workingDir: "/app/apps/api"
+        command:
+        - node
+        - --max-http-header-size=16384
+        - /app/apps/api/dist/src/foundation/main.js
+        env:
+          {{- include "offscreen-app.dev.env.api-foundation" . | nindent 10 }}
+        securityContext:
+          {{- include "offscreen-app.dev.security.container" . | nindent 10 }}
+        startupProbe:
+          {{- include "offscreen-app.dev.probe.api-foundation" (dict "kind" "startup") | nindent 10 }}
+          periodSeconds: 2
+          timeoutSeconds: 2
+          failureThreshold: 10
+        readinessProbe:
+          {{- include "offscreen-app.dev.probe.api-foundation" (dict "kind" "ready") | nindent 10 }}
+          periodSeconds: 2
+          timeoutSeconds: 2
+          failureThreshold: 1
+        livenessProbe:
+          {{- include "offscreen-app.dev.probe.api-foundation" (dict "kind" "live") | nindent 10 }}
+          periodSeconds: 10
+          timeoutSeconds: 2
+          failureThreshold: 3
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "128Mi"
+          limits:
+            cpu: "500m"
+            memory: "256Mi"
 {{- end -}}

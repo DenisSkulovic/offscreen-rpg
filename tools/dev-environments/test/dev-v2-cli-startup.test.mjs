@@ -652,3 +652,53 @@ test('session-selected binding must match the durable record', () => {
   }
   rmSync(root, { recursive: true, force: true });
 });
+
+test('T03 selected status: non-ready exit 2 for absent/pending/read-error, parked and active continue, read-only', async () => {
+  const { runDevSelectedStatusCli } = await import('../src/cli/dev-tilt.mjs');
+  const checkout = '/canonical/status-checkout';
+  const rec = owner('dev-1', checkout);
+  const base = {
+    slotId: 'dev-1', namespace: rec.namespace, checkoutPath: checkout,
+    gamePort: rec.ports.game, tiltPort: rec.ports.tilt, pid: 40,
+    processStartTicks: '100', forwardPid: null, forwardStartTicks: null,
+    startedAt: '2026-11-29T00:00:00.000Z', parked: false, released: false,
+  };
+  const run = (readSession, processDeps) => {
+    let printed = 0;
+    const logs = [];
+    const code = runDevSelectedStatusCli({ record: rec }, {
+      registryRoot: mkdtempSync(join(tmpdir(), 'offscreen-t03-status-')),
+      readSession, processDeps, log: (l) => logs.push(l),
+      run: () => ({ status: 1, stdout: '', stderr: '' }),
+      print: () => { printed += 1; return 0; },
+    });
+    return { code, printed, logs };
+  };
+  const live = { pidAlive: () => true, readStartTicks: () => '100' };
+  const gone = { pidAlive: () => false, readStartTicks: () => null };
+  assert.deepEqual(run(() => null, gone).code, 2); // absent
+  assert.equal(run(() => null, gone).printed, 0);
+  const err = run(() => { throw new Error('EIO'); }, gone);
+  assert.equal(err.code, 2);
+  assert.match(err.logs.join('\n'), /read error/);
+  assert.equal(err.printed, 0);
+  // pending spawn on a parked base is never ready.
+  const pend = run(() => ({ ...base, parked: true, released: true, pid: null, processStartTicks: null, pendingSpawn: {} }), gone);
+  assert.equal(pend.code, 2);
+  assert.equal(pend.printed, 0);
+  // conflict: legacy lease contradicts the session.
+  const conflictRec = { ...rec, lease: { pid: 77, startTimeJiffies: 100 } };
+  const conflict = runDevSelectedStatusCli({ record: conflictRec }, {
+    registryRoot: mkdtempSync(join(tmpdir(), 'offscreen-t03-status-')),
+    readSession: () => base, processDeps: live, log: () => {}, print: () => assert.fail('no print'),
+  });
+  assert.equal(conflict, 2);
+  // active continues to the existing printer; parked likewise.
+  const active = run(() => base, live);
+  assert.equal(active.printed, 1);
+  assert.equal(active.code, 0);
+  const parked = run(() => ({ ...base, parked: true, released: true, stopped: true }), gone);
+  assert.equal(parked.printed, 1);
+  // inactive (Tilt gone, not parked) is non-ready.
+  assert.equal(run(() => base, gone).code, 2);
+});

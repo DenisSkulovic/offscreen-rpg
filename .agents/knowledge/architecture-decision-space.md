@@ -95,6 +95,24 @@ HTTP controllers map external requests and auth context; application operations 
 
 Choose by present and forecast change cost, not a style rule. A refactor must not silently alter behavior or become a side quest during harness work.
 
+### Change-oriented design and SOLID
+
+Use scenarios to test **where change lands**, not to demonstrate familiarity with acronyms. First ask what should stay true even if the product evolves, then vary a credible independent requirement and follow it through the actual boundary. These principles are diagnostic lenses for useful modularity:
+
+| Principle | Concrete challenge | Failure signal |
+| --- | --- | --- |
+| Single responsibility | Which actors or independently changing policies can cause this module to change? | A new commercial tier changes a provider adapter or transaction protocol. |
+| Open/closed | Can a new supported variant be added through the owning contract or a narrow extension without rewriting unrelated stable behavior? | Every new provider, format or rule requires coordinated core edits, data reinterpretation or bypassing guards. |
+| Liskov substitution | Can an alternative implementation honor the same preconditions, postconditions, errors and lifecycle guarantees? | An async job adapter pretends to be a synchronous completed result, or a cache substitutes stale data for authoritative reads. |
+| Interface segregation | Does this consumer need every capability it is required to depend on? | A read-only consumer must accept mutation, provider credentials or unrelated lifecycle interfaces. |
+| Dependency inversion | Is stable domain policy coupled to volatile provider, framework, storage or delivery details? | Switching a replaceable mechanism requires rewriting the authoritative rules. |
+
+Prefer explicit, typed, cohesive contracts, composition, encapsulated state and a narrow stable owner. Apply YAGNI/KISS alongside SOLID: an interface per class, generalized plugin registry, event bus or configurable interpreter can add more change cost than it removes. Avoid premature unification of different lifecycle/consistency guarantees. Small local duplication can be cheaper than a wrong shared abstraction; preserve a single source of truth for actual invariants. Neither extensibility nor brevity excuses weaker authorization, atomicity, compatibility or failure handling.
+
+**Example changed requirements, not product commitments:** a second provider meters a different unit; a subscription adds overlapping model and modality quotas; a new document representation must coexist with historical revisions; a previously immediate operation becomes asynchronous; another client needs a narrower read surface. Follow the concrete scenario: what can be configuration or an added adapter, what requires a local change, what changes persisted authority or requires migration, and what would force unrelated consumers to change? Compare those impacts against the cost of introducing an extension seam now. A new modality may need a distinct job lifecycle while still sharing a financial ledger; shared responsibility does not imply identical transport or result types. Conversely, an unlikely new use case with cheap future adaptation does not warrant a framework today.
+
+See the normative [design-for-change rule](../rules/target-driven-renewal.md#design-for-change-not-just-the-first-use-case) for designer and committee obligations. Use this lens with the relevant data, trust, operations and product contracts; it is not a separate review phase.
+
 ## 4. Data, communication and deployment choices
 
 ### Source-of-truth first

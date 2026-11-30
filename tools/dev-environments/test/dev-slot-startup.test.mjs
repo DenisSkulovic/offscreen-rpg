@@ -4,6 +4,9 @@ import {
   writeFileSync,
   chmodSync,
   readFileSync,
+  existsSync,
+  readdirSync,
+  rmSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -27,6 +30,10 @@ process.stdout.write(result.fingerprint);`,
   assert.equal(result.status, 0, result.stderr);
   return result.stdout.trim();
 }
+import {
+  beginStartupTiming,
+  finishStartupTiming,
+} from '../src/application/dev-startup-timing.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -57,112 +64,205 @@ function verifiedDevImageFingerprint() {
   return result.fingerprint;
 }
 
-function installSlotImageFakes(root, { cachedFingerprint = null } = {}) {
-  const bin = join(root, 'bin');
-  mkdirSync(bin);
-  const mark = join(root, 'fingerprint.mark');
-  const counter = join(root, 'build.count');
-  const canonicalRef = join(root, 'canonical.ref');
-  if (cachedFingerprint) {
-    writeFileSync(mark, cachedFingerprint);
-    writeFileSync(
-      canonicalRef,
-      `offscreen-dev-workspace:union-${cachedFingerprint.slice(0, 16)}`,
-    );
-  }
-  writeFileSync(
-    join(bin, 'node'),
-    `#!/bin/bash
+const FAKE_ID_A = `sha256:${'a'.repeat(64)}`;
+const FAKE_NODES = ['offscreen-dev-control-plane', 'offscreen-dev-worker'];
+
+// Fake node: the Kind loader is a stateful stand-in (failure modes, per-node
+// reuse/load accounting); the fingerprint compute call can be overridden by
+// FAKE_UNION_FP (with optional drift after N calls). Everything else is real.
+const FAKE_NODE_SCRIPT = String.raw`#!/bin/bash
+STATE="__STATE__"
 if [[ "\${1:-}" == *kind-image-loader.mjs ]]; then
-  if [[ "\$2" == "inspect" ]]; then
-    echo '{"configId":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","manifestDigest":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","targetDigest":"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}'
+  if [[ "$2" == "inspect" ]]; then
+    echo '{"configId":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'
     exit 0
   fi
   if [[ "$IMG_MODE" == "control-fail" ]]; then echo "control load failed" >&2; exit 8; fi
   if [[ "$IMG_MODE" == "worker-fail" ]]; then echo "worker load failed" >&2; exit 9; fi
-  ref="\$3"
-  echo "{\\"ref\\":\\"\$ref\\",\\"digest\\":\\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\",\\"loadedNodes\\":[],\\"reusedNodes\\":[\\"cp\\",\\"worker\\"]}"
+  echo "$*" >> "$STATE/loader.log"
+  if [[ "$2" == "agent-artifact" ]]; then
+    echo "{\"ref\":\"$3\",\"digest\":\"$5\"}"
+    exit 0
+  fi
+  ref="$3"; digest="$4"
+  loaded=""; reused=""
+  for node in offscreen-dev-control-plane offscreen-dev-worker; do
+    row="docker.io/library/$ref"
+    if grep -qF "$row $digest" "$STATE/nodes/$node" 2>/dev/null; then
+      reused="$reused\"$node\","
+    else
+      grep -vF "$row " "$STATE/nodes/$node" > "$STATE/nodes/$node.tmp" 2>/dev/null || true
+      mv -f "$STATE/nodes/$node.tmp" "$STATE/nodes/$node" 2>/dev/null || true
+      echo "$row $digest" >> "$STATE/nodes/$node"
+      echo "$node $ref" >> "$STATE/loads.log"
+      loaded="$loaded\"$node\","
+    fi
+  done
+  echo "{\"ref\":\"$ref\",\"digest\":\"$digest\",\"loadedNodes\":[\${loaded%,}],\"reusedNodes\":[\${reused%,}]}"
+  exit 0
+fi
+if [[ -n "\${FAKE_UNION_FP:-}" && "$*" == *UNION_ROLE_FILTER* ]]; then
+  n=$(( $(cat "$STATE/fp.calls" 2>/dev/null || echo 0) + 1 ))
+  echo "$n" > "$STATE/fp.calls"
+  if [[ -n "\${FAKE_UNION_FP_DRIFT:-}" && $n -gt \${FAKE_UNION_FP_DRIFT_AFTER:-0} ]]; then
+    printf '%s' "$FAKE_UNION_FP_DRIFT"
+  else
+    printf '%s' "$FAKE_UNION_FP"
+  fi
   exit 0
 fi
 exec "\${OFFSCREEN_REAL_NODE}" "$@"
-`,
-  );
-  writeFileSync(
-    join(bin, 'docker'),
-    `#!/bin/bash
-if [[ "$1" == "image" && "$2" == "inspect" ]]; then
-  ref=""
-  for arg in "$@"; do
-    if [[ "\$arg" == offscreen-dev-workspace:* ]]; then ref="\$arg"; fi
-  done
-  if [[ "$*" == *offscreen.fingerprint* ]]; then
-    if [[ "$IMG_MODE" == "build-fail" ]]; then
-      exit 0
+`;
+
+// Fake docker: a small stateful image store (one file per tag holding Id and
+// label), per-node containerd rows, and the exact argument shapes the dev
+// image factory, kind-image-loader and verify-warm-aliases issue.
+const FAKE_DOCKER_SCRIPT = String.raw`#!/bin/bash
+STATE="__STATE__"
+imgfile() { printf '%s/images/%s' "$STATE" "\${1//:/+}"; }
+case "$1 $2" in
+  "image inspect")
+    shift 2
+    fmt=""; refs=()
+    while [[ $# -gt 0 ]]; do
+      if [[ "$1" == "--format" ]]; then fmt="$2"; shift 2; else refs+=("$1"); shift; fi
+    done
+    for ref in "\${refs[@]}"; do
+      f="$(imgfile "$ref")"
+      [[ -f "$f" ]] || { echo "Error: No such image: $ref" >&2; exit 1; }
+      if [[ "$fmt" == *Labels* ]]; then
+        [[ "\${INSPECT_MODE:-}" == "label-unreadable" ]] && exit 1
+        label="$(sed -n 2p "$f")"; printf '%s\n' "\${label:-<no value>}"
+      else
+        [[ "\${INSPECT_MODE:-}" == "bad-id" ]] && { echo "sha256:short"; continue; }
+        sed -n 1p "$f"
+      fi
+    done
+    exit 0 ;;
+  "image ls")
+    [[ "\${LS_MODE:-}" == "unreadable" ]] && { echo "Cannot connect to the Docker daemon" >&2; exit 1; }
+    for a in "$@"; do [[ "$a" == reference=* ]] && want="\${a#reference=}"; done
+    [[ -f "$(imgfile "$want")" ]] && echo "$want"
+    [[ -n "\${LS_EXTRA:-}" ]] && echo "$LS_EXTRA"
+    exit 0 ;;
+  "image save") touch "\${4:-/dev/null}"; exit 0 ;;
+esac
+case "$1" in
+  build)
+    if [[ "$IMG_MODE" == "build-fail" ]]; then echo "build exploded password=hidden-secret" >&2; exit 7; fi
+    echo 1 >> "$STATE/build.count"
+    label=""; tag=""
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --label) label="\${2#offscreen.fingerprint=}"; shift ;;
+        -t) tag="$2"; shift ;;
+      esac
+      shift
+    done
+    if [[ -n "\${BUILD_BARRIER:-}" ]]; then
+      touch "$BUILD_BARRIER/entered-$$"
+      # Bounded so a failed assertion cannot leave an orphaned fake build.
+      for _ in {1..400}; do [[ -f "$BUILD_BARRIER/release" ]] && break; sleep 0.05; done
+      [[ -f "$BUILD_BARRIER/release" ]] || exit 1
     fi
-    if [[ -f "${mark}" && "\$ref" == offscreen-dev-workspace:union-* && "\$ref" != offscreen-dev-workspace:union-build-* ]]; then
-      cat "${mark}"
+    if [[ -n "\${BUILD_PUBLISH_CANONICAL:-}" ]]; then
+      printf 'sha256:%s\nforeign\n' "$(printf 'x%.0s' {1..64} | tr x b)" > "$(imgfile "$BUILD_PUBLISH_CANONICAL")"
     fi
-    exit 0
-  fi
-  echo sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-  exit 0
-fi
-if [[ "$1" == "build" ]]; then
-  if [[ "$IMG_MODE" == "build-fail" ]]; then echo "build exploded password=hidden-secret" >&2; exit 7; fi
-  echo 1 >> "${counter}"
-  label=""
-  tag=""
-  args=("$@")
-  i=0
-  while [[ $i -lt \${#args[@]} ]]; do
-    case "\${args[$i]}" in
-      --label)
-        i=$((i + 1))
-        label="\${args[$i]}"
-        ;;
-      -t)
-        i=$((i + 1))
-        tag="\${args[$i]}"
-        ;;
+    id="sha256:$(printf '%s' "$tag$label$RANDOM$(wc -l < "$STATE/build.count")" | sha256sum | cut -c1-64)"
+    printf '%s\n%s\n' "$id" "$label" > "$(imgfile "$tag")"
+    exit 0 ;;
+  tag)
+    f="$(imgfile "$2")"
+    [[ -f "$f" ]] || exit 1
+    cp "$f" "$(imgfile "$3")"
+    echo "$2 $3" >> "$STATE/tag.log"
+    exit 0 ;;
+  rmi)
+    rm -f "$(imgfile "$2")"; echo "$2" >> "$STATE/rmi.log"; exit 0 ;;
+  inspect)
+    case "$*" in
+      *io.x-k8s.kind.cluster*) echo offscreen-dev ;;
+      *platform.os*) echo linux ;;
+      *platform.architecture*) echo amd64 ;;
     esac
-    i=$((i + 1))
-  done
-  if [[ "\$label" == offscreen.fingerprint=* ]]; then
-    printf '%s' "\${label#offscreen.fingerprint=}" > "${mark}"
-  fi
-  if [[ "\$tag" == offscreen-dev-workspace:union-build-* ]]; then
-    printf '%s' "\$tag" > "${canonicalRef}"
-  fi
-  exit 0
-fi
-if [[ "$1" == "tag" ]]; then
-  printf '%s' "$4" > "${canonicalRef}"
-  exit 0
-fi
-if [[ "$1" == "rmi" ]]; then exit 0; fi
-if [[ "$1" == "exec" && "$*" == *"images ls"* ]]; then
-  for r in \\
-    offscreen-dev-workspace:dev-3-authority \\
-    offscreen-dev-workspace:dev-3-web \\
-    offscreen-dev-workspace:dev-3-api \\
-    offscreen-dev-workspace:dev-3-worker \\
-    offscreen-dev-workspace:dev-4-web; do
-    printf 'docker.io/library/%s application/vnd.oci.image.index.v1+json sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\\n' "$r"
-  done
-  if [[ -f "${canonicalRef}" ]]; then
-    canon="\$(cat "${canonicalRef}")"
-    printf 'docker.io/library/%s application/vnd.oci.image.index.v1+json sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\n' "\$canon"
-  fi
-  exit 0
+    exit 0 ;;
+  exec)
+    node="$2"; shift 6
+    nodefile="$STATE/nodes/$node"
+    case "$1" in
+      ls) [[ -f "$nodefile" ]] && awk '{print $1, "application/vnd.oci.image.manifest.v1+json", $2}' "$nodefile"; exit 0 ;;
+      rm) grep -vF "$2 " "$nodefile" > "$nodefile.tmp"; mv -f "$nodefile.tmp" "$nodefile"; exit 0 ;;
+      tag) d="$(grep -F "$2 " "$nodefile" | head -1 | cut -d' ' -f2)"; echo "$3 $d" >> "$nodefile"; exit 0 ;;
+      get)
+        echo '{"mediaType":"application/vnd.oci.image.manifest.v1+json","config":{"digest":"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"}}'
+        exit 0 ;;
+    esac
+    exit 0 ;;
+esac
+exit 0
+`;
+
+const FAKE_KIND_SCRIPT = String.raw`#!/bin/bash
+if [[ "$1 $2" == "get nodes" ]]; then
+  [[ "\${KIND_MODE:-}" == "empty" ]] && exit 0
+  printf '%s\n' offscreen-dev-control-plane offscreen-dev-worker
 fi
 exit 0
-`,
-  );
-  writeFileSync(join(bin, 'kind'), '#!/bin/bash\nexit 0\n');
-  chmodSync(join(bin, 'node'), 0o755);
-  chmodSync(join(bin, 'docker'), 0o755);
-  chmodSync(join(bin, 'kind'), 0o755);
-  return { bin, counter, mark };
+`;
+
+function installSlotImageFakes(root, { cachedFingerprint = null } = {}) {
+  const bin = join(root, 'bin');
+  const state = join(root, 'fake-state');
+  mkdirSync(bin);
+  mkdirSync(join(state, 'images'), { recursive: true });
+  mkdirSync(join(state, 'nodes'));
+  const counter = join(state, 'build.count');
+  const render = (script) => script.replaceAll('__STATE__', state).replaceAll('\\$', '$');
+  writeFileSync(join(bin, 'node'), render(FAKE_NODE_SCRIPT));
+  writeFileSync(join(bin, 'docker'), render(FAKE_DOCKER_SCRIPT));
+  writeFileSync(join(bin, 'kind'), render(FAKE_KIND_SCRIPT));
+  for (const name of ['node', 'docker', 'kind']) chmodSync(join(bin, name), 0o755);
+  const fakes = {
+    bin,
+    state,
+    counter,
+    count: (file) => {
+      try {
+        return readFileSync(join(state, file), 'utf8').split('\n').filter(Boolean).length;
+      } catch {
+        return 0;
+      }
+    },
+    lines: (file) => {
+      try {
+        return readFileSync(join(state, file), 'utf8').split('\n').filter(Boolean);
+      } catch {
+        return [];
+      }
+    },
+    seedImage: (ref, label, id = FAKE_ID_A) =>
+      writeFileSync(join(state, 'images', ref.replaceAll(':', '+')), `${id}\n${label}\n`),
+    hasImage: (ref) => existsSync(join(state, 'images', ref.replaceAll(':', '+'))),
+    imageLabel: (ref) =>
+      readFileSync(join(state, 'images', ref.replaceAll(':', '+')), 'utf8').split('\n')[1],
+    seedNode: (node, ref, digest = FAKE_ID_A) =>
+      writeFileSync(
+        join(state, 'nodes', node),
+        `${readNodeFile(state, node)}docker.io/library/${ref} ${digest}\n`,
+      ),
+  };
+  if (cachedFingerprint) {
+    fakes.seedImage(`offscreen-dev-workspace:union-${cachedFingerprint.slice(0, 16)}`, cachedFingerprint);
+  }
+  return fakes;
+}
+
+function readNodeFile(state, node) {
+  try {
+    return readFileSync(join(state, 'nodes', node), 'utf8');
+  } catch {
+    return '';
+  }
 }
 
 test('migration artifact build includes workspace dependencies', () => {
@@ -503,15 +603,17 @@ test('image load failure names role, phase, node, exit and redacts secrets', () 
 });
 
 test('slot image script reports build, control-plane and worker failures', () => {
-  const root = mkdtempSync(join(tmpdir(), 'img-load-'));
   const fingerprint = verifiedDevImageFingerprint();
-  const { bin } = installSlotImageFakes(root);
   const script = join(
     repoRoot,
     'infra/images/development/load-dev-slot-image.sh',
   );
-  const run = (mode) =>
-    spawnSync('bash', [script, 'dev-3', 'authority'], {
+  // Each mode starts from an empty Docker/Kind store: a previous success would
+  // otherwise publish the canonical image and turn the failing build into a hit.
+  const run = (mode) => {
+    const root = mkdtempSync(join(tmpdir(), 'img-load-'));
+    const { bin } = installSlotImageFakes(root);
+    return spawnSync('bash', [script, 'dev-3', 'authority'], {
       cwd: repoRoot,
       encoding: 'utf8',
       env: {
@@ -523,6 +625,7 @@ test('slot image script reports build, control-plane and worker failures', () =>
         TMPDIR: root,
       },
     });
+  };
   const ok = run('ok');
   assert.equal(ok.status, 0, ok.stderr);
   const build = describeImageLoadFailure(
@@ -582,6 +685,453 @@ test('concurrent slot loads of one fingerprint build once', async () => {
   assert.equal(builds.length, 1);
   assert.match(left.stdout + right.stdout, /builds=0/);
   assert.equal(readFileSync(counter, 'utf8').trim().split('\n').length, 1);
+});
+
+// ---- Immutable union factory fixtures (DER-E1-04 T01) ----
+
+const FACTORY_SCRIPT = join(
+  repoRoot,
+  'infra/images/development/load-dev-slot-image.sh',
+);
+const FP_A = `${'a'.repeat(16)}${'1'.repeat(48)}`;
+const FP_A_COLLIDING = `${'a'.repeat(16)}${'2'.repeat(48)}`;
+const FP_B = `${'b'.repeat(16)}${'3'.repeat(48)}`;
+const canonicalOf = (fingerprint) =>
+  `offscreen-dev-workspace:union-${fingerprint.slice(0, 16)}`;
+const TILT_RECEIPT = join(repoRoot, '.offscreen/tilt-image-refs/dev-3/web.ref');
+
+function newFactoryFixture() {
+  const root = mkdtempSync(join(tmpdir(), 'img-factory-'));
+  const fakes = installSlotImageFakes(root);
+  const locks = join(root, 'offscreen-dev-image-locks');
+  const listLocks = () => {
+    try {
+      return readdirSync(locks).sort();
+    } catch {
+      return [];
+    }
+  };
+  return { root, fakes, locks, listLocks };
+}
+
+/** Starts the real factory script against the fixture's fake Docker/Kind/node. */
+function startFactory(fixture, args, env = {}) {
+  const child = spawn('bash', [FACTORY_SCRIPT, ...args], {
+    cwd: repoRoot,
+    env: {
+      ...process.env,
+      PATH: `${fixture.fakes.bin}:${process.env.PATH}`,
+      OFFSCREEN_REAL_NODE: execPath,
+      OFFSCREEN_IMAGE_FINGERPRINT: '',
+      OFFSCREEN_DEV_PROGRESS: 'quiet',
+      TMPDIR: fixture.root,
+      ...env,
+    },
+  });
+  let stdout = '';
+  let stderr = '';
+  child.stdout.on('data', (chunk) => (stdout += chunk));
+  child.stderr.on('data', (chunk) => (stderr += chunk));
+  const done = new Promise((resolve) =>
+    child.on('close', (status) => resolve({ status, stdout, stderr })),
+  );
+  return { child, done };
+}
+
+const runFactory = (fixture, args, env) => startFactory(fixture, args, env).done;
+const hintEnv = (fingerprint, extra = {}) => ({
+  OFFSCREEN_IMAGE_FINGERPRINT: fingerprint,
+  FAKE_UNION_FP: fingerprint,
+  ...extra,
+});
+const noHintEnv = (fingerprint, extra = {}) => ({
+  FAKE_UNION_FP: fingerprint,
+  ...extra,
+});
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function waitFor(predicate, what) {
+  for (let i = 0; i < 200; i += 1) {
+    if (predicate()) return;
+    await sleep(25);
+  }
+  assert.fail(`timed out waiting for ${what}`);
+}
+
+/** Makes canonical, aliases and both Kind nodes agree on one image Id. */
+function seedWarmArtifact(fakes, fingerprint, slot = 'dev-3', role = 'authority') {
+  const canonical = canonicalOf(fingerprint);
+  const refs = [canonical, `offscreen-dev-workspace:${slot}-${role}`];
+  fakes.seedImage(canonical, fingerprint);
+  fakes.seedImage(refs[1], fingerprint);
+  for (const node of FAKE_NODES) for (const ref of refs) fakes.seedNode(node, ref);
+}
+
+function assertNoFactoryMutation(fakes) {
+  assert.equal(fakes.count('build.count'), 0, 'no build');
+  assert.equal(fakes.count('tag.log'), 0, 'no tag');
+  assert.equal(fakes.count('rmi.log'), 0, 'no delete');
+  assert.equal(fakes.count('loads.log'), 0, 'no distribution');
+  assert.equal(fakes.count('loader.log'), 0, 'no loader call');
+}
+
+test('factory: empty inventory builds once; unreadable inventory refuses without build', async () => {
+  const empty = newFactoryFixture();
+  const built = await runFactory(empty, ['dev-3', 'authority'], noHintEnv(FP_A));
+  assert.equal(built.status, 0, built.stderr);
+  assert.match(built.stdout, /builds=1 kindLoads=2 /);
+  assert.equal(empty.fakes.count('build.count'), 1);
+  assert.equal(empty.fakes.imageLabel(canonicalOf(FP_A)), FP_A);
+  assert.equal(empty.fakes.count('tag.log') > 0, true);
+  assert.equal(
+    empty.fakes.hasImage('offscreen-dev-workspace:dev-3-authority'),
+    true,
+  );
+
+  const unreadable = newFactoryFixture();
+  const refused = await runFactory(
+    unreadable,
+    ['dev-3', 'authority'],
+    noHintEnv(FP_A, { LS_MODE: 'unreadable' }),
+  );
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /host image inventory unreadable/);
+  assertNoFactoryMutation(unreadable.fakes);
+});
+
+test('factory: wrong or missing label and short-tag collision refuse without build, tag or delete', async () => {
+  const cases = [
+    ['wrong label', FP_A_COLLIDING, /different fingerprint label/],
+    ['missing label', '', /different fingerprint label/],
+  ];
+  for (const [name, label, pattern] of cases) {
+    const fixture = newFactoryFixture();
+    fixture.fakes.seedImage(canonicalOf(FP_A), label);
+    const result = await runFactory(
+      fixture,
+      ['dev-3', 'authority'],
+      hintEnv(FP_A),
+    );
+    assert.equal(result.status, 1, name);
+    assert.match(result.stderr, pattern, name);
+    assertNoFactoryMutation(fixture.fakes);
+    assert.equal(fixture.fakes.imageLabel(canonicalOf(FP_A)), label, name);
+  }
+  // Same 16-hex tag, different full fingerprint: the existing image survives.
+  const collision = newFactoryFixture();
+  collision.fakes.seedImage(canonicalOf(FP_A), FP_A_COLLIDING);
+  const result = await runFactory(
+    collision,
+    ['dev-3', 'authority'],
+    noHintEnv(FP_A),
+  );
+  assert.equal(result.status, 1);
+  assertNoFactoryMutation(collision.fakes);
+  assert.equal(collision.fakes.imageLabel(canonicalOf(FP_A)), FP_A_COLLIDING);
+});
+
+test('factory: unreadable label, ambiguous inventory and invalid digest refuse', async () => {
+  const label = newFactoryFixture();
+  label.fakes.seedImage(canonicalOf(FP_A), FP_A);
+  const unreadable = await runFactory(
+    label,
+    ['dev-3', 'authority'],
+    hintEnv(FP_A, { INSPECT_MODE: 'label-unreadable' }),
+  );
+  assert.equal(unreadable.status, 1);
+  assert.match(unreadable.stderr, /label unreadable/);
+  assertNoFactoryMutation(label.fakes);
+
+  const ambiguous = newFactoryFixture();
+  ambiguous.fakes.seedImage(canonicalOf(FP_A), FP_A);
+  const extra = await runFactory(
+    ambiguous,
+    ['dev-3', 'authority'],
+    hintEnv(FP_A, { LS_EXTRA: 'offscreen-dev-workspace:union-other' }),
+  );
+  assert.equal(extra.status, 1);
+  assert.match(extra.stderr, /ambiguous host inventory/);
+  assertNoFactoryMutation(ambiguous.fakes);
+
+  const digest = newFactoryFixture();
+  digest.fakes.seedImage(canonicalOf(FP_A), FP_A);
+  const invalid = await runFactory(
+    digest,
+    ['dev-3', 'authority'],
+    hintEnv(FP_A, { INSPECT_MODE: 'bad-id' }),
+  );
+  assert.equal(invalid.status, 1);
+  assert.match(invalid.stderr, /invalid host digest/);
+  assertNoFactoryMutation(digest.fakes);
+});
+
+test('factory: canonical ref appearing during the build is never overwritten', async () => {
+  const fixture = newFactoryFixture();
+  const result = await runFactory(
+    fixture,
+    ['dev-3', 'authority'],
+    hintEnv(FP_A, { BUILD_PUBLISH_CANONICAL: canonicalOf(FP_A) }),
+  );
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /appeared or became unreadable during build/);
+  assert.equal(fixture.fakes.count('build.count'), 1);
+  assert.equal(fixture.fakes.count('tag.log'), 0);
+  assert.equal(fixture.fakes.count('loads.log'), 0);
+  assert.equal(fixture.fakes.imageLabel(canonicalOf(FP_A)), 'foreign');
+  // Only the factory's own temp tag may be removed.
+  for (const line of fixture.fakes.lines('rmi.log')) {
+    assert.match(line, /^offscreen-dev-workspace:union-build-/);
+  }
+  assert.equal(
+    fixture.fakes.hasImage('offscreen-dev-workspace:dev-3-authority'),
+    false,
+  );
+});
+
+test('factory: unchanged artifact is a zero-build, zero-load hit with both-node alias proof', async () => {
+  const fixture = newFactoryFixture();
+  seedWarmArtifact(fixture.fakes, FP_A);
+  const result = await runFactory(
+    fixture,
+    ['dev-3', 'authority'],
+    hintEnv(FP_A),
+  );
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(
+    result.stdout,
+    new RegExp(
+      `builds=0 kindLoads=0 digest=${FAKE_ID_A} ref=${canonicalOf(FP_A)} warmAliasProof=hit\\n$`,
+    ),
+  );
+  assertNoFactoryMutation(fixture.fakes);
+  // A missing alias on one node defeats the warm proof and falls back to load.
+  const partial = newFactoryFixture();
+  seedWarmArtifact(partial.fakes, FP_A);
+  writeFileSync(
+    join(partial.fakes.state, 'nodes', FAKE_NODES[1]),
+    `docker.io/library/${canonicalOf(FP_A)} ${FAKE_ID_A}\n`,
+  );
+  const reconciled = await runFactory(
+    partial,
+    ['dev-3', 'authority'],
+    hintEnv(FP_A),
+  );
+  assert.equal(reconciled.status, 0, reconciled.stderr);
+  assert.doesNotMatch(reconciled.stdout, /warmAliasProof/);
+  assert.equal(partial.fakes.count('build.count'), 0);
+});
+
+test('factory: source drift on a hit, while waiting, or after distribution publishes nothing', async () => {
+  const tilt = ['--tilt-ref', 'offscreen-dev-workspace:dev-3-web'];
+  const tiltEnv = { OFFSCREEN_DEV_SLOT: 'dev-3' };
+  const drifted = `${'c'.repeat(64)}`;
+  const scenarios = [
+    // [name, seed warm artifact, drift after N fingerprint computations]
+    ['hit revalidation', true, 2, /source fingerprint changed/],
+    ['wait recompute', true, 1, /recomputed context differs/],
+    ['after distribution', false, 3, /source fingerprint changed/],
+  ];
+  try {
+    for (const [name, warm, after, pattern] of scenarios) {
+      const fixture = newFactoryFixture();
+      fixture.fakes.seedImage(canonicalOf(FP_A), FP_A);
+      if (warm) seedWarmArtifact(fixture.fakes, FP_A, 'dev-3', 'web');
+      const result = await runFactory(
+        fixture,
+        tilt,
+        noHintEnv(FP_A, {
+          ...tiltEnv,
+          FAKE_UNION_FP_DRIFT: drifted,
+          FAKE_UNION_FP_DRIFT_AFTER: String(after),
+        }),
+      );
+      assert.equal(result.status, 1, `${name}: ${result.stderr}`);
+      assert.match(result.stderr, pattern, name);
+      assert.equal(existsSync(TILT_RECEIPT), false, `${name}: no receipt`);
+      assert.doesNotMatch(result.stdout, /builds=/, name);
+      assert.equal(fixture.fakes.count('build.count'), 0, name);
+      assert.equal(fixture.fakes.count('rmi.log'), 0, name);
+      if (name !== 'after distribution') {
+        assert.equal(fixture.fakes.count('tag.log'), 0, `${name}: no alias`);
+        assert.equal(fixture.fakes.count('loads.log'), 0, name);
+      }
+    }
+  } finally {
+    rmSync(TILT_RECEIPT, { force: true });
+  }
+});
+
+test('factory: a tilt receipt is written for an unchanged source', async () => {
+  const fixture = newFactoryFixture();
+  seedWarmArtifact(fixture.fakes, FP_A, 'dev-3', 'web');
+  try {
+    const result = await runFactory(
+      fixture,
+      ['--tilt-ref', 'offscreen-dev-workspace:dev-3-web'],
+      noHintEnv(FP_A, { OFFSCREEN_DEV_SLOT: 'dev-3' }),
+    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(readFileSync(TILT_RECEIPT, 'utf8').trim(), canonicalOf(FP_A));
+  } finally {
+    rmSync(TILT_RECEIPT, { force: true });
+  }
+});
+
+test('factory: invalid hint is rejected before any lock path is opened', async () => {
+  for (const hint of ['abc', 'A'.repeat(64), `${'a'.repeat(63)}/`, '../x']) {
+    const fixture = newFactoryFixture();
+    const result = await runFactory(fixture, ['dev-3', 'authority'], {
+      OFFSCREEN_IMAGE_FINGERPRINT: hint,
+      FAKE_UNION_FP: FP_A,
+    });
+    assert.equal(result.status, 1, hint);
+    assert.match(result.stderr, /malformed fingerprint hint/);
+    assert.deepEqual(fixture.listLocks(), [], `no lock file for ${hint}`);
+    assertNoFactoryMutation(fixture.fakes);
+  }
+});
+
+test('factory H04: colliding 16-hex prefixes serialize on one union lock and only one publishes', async () => {
+  const fixture = newFactoryFixture();
+  const barrier = join(fixture.root, 'barrier');
+  mkdirSync(barrier);
+  const first = startFactory(
+    fixture,
+    ['dev-3', 'authority'],
+    hintEnv(FP_A, { BUILD_BARRIER: barrier }),
+  );
+  await waitFor(
+    () => readdirSync(barrier).some((name) => name.startsWith('entered-')),
+    'first publisher inside its lock',
+  );
+  // The second cooperating invocation is a no-hint run whose full hash differs.
+  const second = startFactory(
+    fixture,
+    ['dev-4', 'web'],
+    noHintEnv(FP_A_COLLIDING, { BUILD_BARRIER: barrier }),
+  );
+  await sleep(600);
+  // Held out by the shared lock: no second build began, nothing finished.
+  assert.equal(fixture.fakes.count('build.count'), 1);
+  assert.deepEqual(
+    fixture.listLocks().filter((name) => name.endsWith('.lock')),
+    ['.recompute.lock', `union-${'a'.repeat(16)}.lock`],
+  );
+  writeFileSync(join(barrier, 'release'), '');
+  const [left, right] = await Promise.all([first.done, second.done]);
+  assert.equal(left.status, 0, left.stderr);
+  assert.match(left.stdout, /builds=1 /);
+  assert.equal(right.status, 1, right.stdout);
+  assert.match(right.stderr, /different fingerprint label/);
+  assert.equal(fixture.fakes.count('build.count'), 1);
+  assert.equal(fixture.fakes.imageLabel(canonicalOf(FP_A)), FP_A);
+  assert.equal(
+    fixture.fakes.hasImage('offscreen-dev-workspace:dev-4-web'),
+    false,
+  );
+  // Distribution happened only for the winner's slot role.
+  assert.equal(
+    fixture.fakes.lines('tag.log').some((line) => line.includes('dev-4')),
+    false,
+  );
+  assert.equal(
+    fixture.fakes.lines('loader.log').every((line) => line.includes(canonicalOf(FP_A))),
+    true,
+  );
+  // One lock file only; nothing deleted or renamed.
+  assert.deepEqual(fixture.listLocks(), [
+    '.recompute.lock',
+    `union-${'a'.repeat(16)}.lock`,
+  ]);
+});
+
+test('factory H04: hint and no-hint runs of one fingerprint build once on the shared lock', async () => {
+  const fixture = newFactoryFixture();
+  const barrier = join(fixture.root, 'barrier');
+  mkdirSync(barrier);
+  const first = startFactory(
+    fixture,
+    ['dev-3', 'authority'],
+    hintEnv(FP_A, { BUILD_BARRIER: barrier }),
+  );
+  await waitFor(
+    () => readdirSync(barrier).some((name) => name.startsWith('entered-')),
+    'first publisher inside its lock',
+  );
+  const second = startFactory(fixture, ['dev-4', 'web'], noHintEnv(FP_A));
+  await sleep(400);
+  writeFileSync(join(barrier, 'release'), '');
+  const [left, right] = await Promise.all([first.done, second.done]);
+  assert.equal(left.status, 0, left.stderr);
+  assert.equal(right.status, 0, right.stderr);
+  assert.equal(fixture.fakes.count('build.count'), 1);
+  assert.match(left.stdout + right.stdout, /builds=1/);
+  assert.match(left.stdout + right.stdout, /builds=0/);
+});
+
+test('factory: different union prefixes and the agent key do not serialize', async () => {
+  const fixture = newFactoryFixture();
+  const barrier = join(fixture.root, 'barrier');
+  mkdirSync(barrier);
+  const first = startFactory(
+    fixture,
+    ['dev-3', 'authority'],
+    hintEnv(FP_A, { BUILD_BARRIER: barrier }),
+  );
+  const second = startFactory(
+    fixture,
+    ['dev-4', 'web'],
+    hintEnv(FP_B, { BUILD_BARRIER: barrier }),
+  );
+  await waitFor(
+    () =>
+      readdirSync(barrier).filter((name) => name.startsWith('entered-'))
+        .length === 2,
+    'both different-prefix builders inside their own locks',
+  );
+  // The agent factory completes while both union locks are held.
+  const agent = await runFactory(fixture, ['--agent-artifact', 'dev-3']);
+  assert.equal(agent.status, 0, agent.stderr);
+  const names = fixture.listLocks();
+  assert.equal(names.includes(`union-${'a'.repeat(16)}.lock`), true);
+  assert.equal(names.includes(`union-${'b'.repeat(16)}.lock`), true);
+  assert.equal(
+    names.some((name) => /^[a-f0-9]{64}\.lock$/.test(name)),
+    true,
+    'agent lock keeps the full fingerprint key',
+  );
+  writeFileSync(join(barrier, 'release'), '');
+  const [left, right] = await Promise.all([first.done, second.done]);
+  assert.equal(left.status, 0, left.stderr);
+  assert.equal(right.status, 0, right.stderr);
+});
+
+test('factory: agent artifact keeps full key, builds once, reuses an exact hit and creates no alias', async () => {
+  const fixture = newFactoryFixture();
+  const first = await runFactory(fixture, ['--agent-artifact', 'dev-3']);
+  assert.equal(first.status, 0, first.stderr);
+  const binding = JSON.parse(first.stdout);
+  assert.match(binding.ref, /^offscreen-dev-workspace:agent-[a-f0-9]{64}$/);
+  assert.match(binding.digest, /^sha256:[a-f0-9]{64}$/);
+  assert.equal(fixture.fakes.count('build.count'), 1);
+  assert.equal(fixture.fakes.imageLabel(binding.ref), binding.ref.split('agent-')[1]);
+  const second = await runFactory(fixture, ['--agent-artifact', 'dev-3']);
+  assert.equal(second.status, 0, second.stderr);
+  assert.deepEqual(JSON.parse(second.stdout), binding);
+  assert.equal(fixture.fakes.count('build.count'), 1);
+  // Only the published agent tag was created; no slot alias or union tag.
+  for (const line of fixture.fakes.lines('tag.log')) {
+    assert.match(line, / offscreen-dev-workspace:agent-[a-f0-9]{64}$/);
+  }
+  assert.equal(
+    fixture.listLocks().includes(`${binding.ref.split('agent-')[1]}.lock`),
+    true,
+  );
+  // A conflicting existing agent label is never overwritten.
+  fixture.fakes.seedImage(binding.ref, 'f'.repeat(64));
+  const conflict = await runFactory(fixture, ['--agent-artifact', 'dev-3']);
+  assert.equal(conflict.status, 1);
+  assert.match(conflict.stderr, /different fingerprint label/);
+  assert.equal(fixture.fakes.count('build.count'), 1);
 });
 
 test('shared core readiness failure refuses before sql without tenant mutations', async () => {
@@ -1524,4 +2074,192 @@ test('workload apply validates the retained optional and never bulk-creates it',
   const foreign = await applyOwnedSlotWorkloads(plain, { run: runner, helmRun: runner });
   assert.equal(foreign.ok, false);
   assert.match(foreign.refusals[0].detail, /unexpected workload agent-worker/);
+});
+
+// ---- DER-E1-04 T02: independent timing rows and cache counts ----
+function timingEnv(fixture) {
+  return join(fixture.root, 'timing.jsonl');
+}
+function readTimingRows(file) {
+  try {
+    return readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  } catch {
+    return [];
+  }
+}
+const rowNames = (rows) => rows.map((row) => row.name);
+const rowOf = (rows, name) => rows.find((row) => row.name === name);
+function assertCleanRows(rows) {
+  const text = JSON.stringify(rows);
+  assert.doesNotMatch(text, /secret|password|token|credential/i);
+  for (const row of rows) {
+    assert.deepEqual(
+      Object.keys(row).filter(
+        (key) => !['name', 'parent', 'ms', 'cache', 'startedAt', 'finishedAt', 'phaseId', 'parentHintApproximate', 'operationId', 'parentPhaseId'].includes(key),
+      ),
+      [],
+    );
+    assert.equal(row.parent, 'images');
+  }
+}
+
+test('timing: ordinary cold build records docker miss, lock wait, distribution and alias rows', async () => {
+  const fixture = newFactoryFixture();
+  const file = timingEnv(fixture);
+  const result = await runFactory(fixture, ['dev-3', 'authority'], noHintEnv(FP_A, { OFFSCREEN_STARTUP_TIMING: file }));
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout.trimEnd().split('\n').at(-1), /^builds=1 kindLoads=2 digest=sha256:[a-f0-9]{64} ref=offscreen-dev-workspace:union-a{16}$/);
+  const rows = readTimingRows(file);
+  for (const name of ['fingerprint', 'image-lock-wait', 'docker-build', 'kind-distribution', 'alias-reconciliation']) {
+    assert.ok(rowOf(rows, name), `row ${name} in ${rowNames(rows)}`);
+  }
+  assert.equal(rowOf(rows, 'docker-build').cache, 'miss');
+  assert.equal(rowOf(rows, 'warm-alias-verification'), undefined);
+  assertCleanRows(rows);
+});
+
+test('timing: ordinary warm hit records docker hit and warm alias hit without distribution', async () => {
+  const fixture = newFactoryFixture();
+  seedWarmArtifact(fixture.fakes, FP_A);
+  const file = timingEnv(fixture);
+  const result = await runFactory(fixture, ['dev-3', 'authority'], hintEnv(FP_A, { OFFSCREEN_STARTUP_TIMING: file }));
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.trimEnd().split('\n').at(-1), `builds=0 kindLoads=0 digest=${FAKE_ID_A} ref=${canonicalOf(FP_A)} warmAliasProof=hit`);
+  const rows = readTimingRows(file);
+  assert.equal(rowOf(rows, 'docker-build').cache, 'hit');
+  assert.equal(rowOf(rows, 'warm-alias-verification').cache, 'hit');
+  assert.ok(rowOf(rows, 'image-lock-wait'));
+  assert.equal(rowOf(rows, 'kind-distribution'), undefined);
+  assert.equal(rowOf(rows, 'alias-reconciliation'), undefined);
+  assertCleanRows(rows);
+});
+
+test('timing: image hit with stale node alias records warm alias miss then reconciles', async () => {
+  const fixture = newFactoryFixture();
+  fixture.fakes.seedImage(canonicalOf(FP_A), FP_A);
+  const file = timingEnv(fixture);
+  const result = await runFactory(fixture, ['dev-3', 'authority'], noHintEnv(FP_A, { OFFSCREEN_STARTUP_TIMING: file }));
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout.trimEnd().split('\n').at(-1), /^builds=0 kindLoads=2 /);
+  const rows = readTimingRows(file);
+  assert.equal(rowOf(rows, 'docker-build').cache, 'hit');
+  assert.equal(rowOf(rows, 'warm-alias-verification').cache, 'miss');
+  assert.ok(rowOf(rows, 'kind-distribution'));
+});
+
+test('timing: lock wait is measured separately from fingerprint computation', async () => {
+  const fixture = newFactoryFixture();
+  seedWarmArtifact(fixture.fakes, FP_A);
+  mkdirSync(fixture.locks, { recursive: true });
+  const lockFile = join(fixture.locks, `union-${FP_A.slice(0, 16)}.lock`);
+  const holder = spawn('bash', ['-c', `exec 9>"${lockFile}"; flock 9; echo held; sleep 0.7`]);
+  const holderClosed = new Promise((resolve) => holder.on('close', resolve));
+  await new Promise((resolve) => holder.stdout.once('data', resolve));
+  const file = timingEnv(fixture);
+  const result = await runFactory(fixture, ['dev-3', 'authority'], hintEnv(FP_A, { OFFSCREEN_STARTUP_TIMING: file }));
+  assert.equal(result.status, 0, result.stderr);
+  const rows = readTimingRows(file);
+  const wait = rowOf(rows, 'image-lock-wait');
+  const fingerprint = rowOf(rows, 'fingerprint');
+  assert.ok(wait.ms >= 300, `lock wait ${wait.ms}ms`);
+  assert.ok(fingerprint.ms < wait.ms, `fingerprint ${fingerprint.ms}ms excludes the wait`);
+  await holderClosed;
+});
+
+test('timing: agent artifact records artifact hit and miss with one JSON binding and no alias', async () => {
+  const fixture = newFactoryFixture();
+  const file = timingEnv(fixture);
+  const env = { OFFSCREEN_STARTUP_TIMING: file };
+  const first = await runFactory(fixture, ['--agent-artifact', 'dev-3'], env);
+  assert.equal(first.status, 0, first.stderr);
+  const binding = JSON.parse(first.stdout);
+  assert.deepEqual(Object.keys(binding).sort(), ['digest', 'ref']);
+  assert.equal(first.stdout.trim().split('\n').length, 1);
+  let rows = readTimingRows(file);
+  for (const name of ['agent-fingerprint', 'agent-image-lock-wait', 'agent-docker-build', 'agent-artifact-distribution']) {
+    assert.ok(rowOf(rows, name), `row ${name} in ${rowNames(rows)}`);
+  }
+  assert.equal(rowOf(rows, 'agent-docker-build').cache, 'miss');
+  assert.equal(rowOf(rows, 'docker-build'), undefined);
+  assert.equal(rowOf(rows, 'alias-reconciliation'), undefined);
+  assertCleanRows(rows);
+
+  rmSync(file);
+  const second = await runFactory(fixture, ['--agent-artifact', 'dev-3'], env);
+  assert.equal(second.status, 0, second.stderr);
+  assert.deepEqual(JSON.parse(second.stdout), binding);
+  rows = readTimingRows(file);
+  assert.equal(rowOf(rows, 'agent-docker-build').cache, 'hit');
+  assert.ok(rowOf(rows, 'agent-artifact-distribution'));
+  assert.equal(fixture.fakes.count('build.count'), 1);
+});
+
+test('timing: refused agent artifact records no hit, build or distribution row', async () => {
+  const fixture = newFactoryFixture();
+  const file = timingEnv(fixture);
+  const first = await runFactory(fixture, ['--agent-artifact', 'dev-3']);
+  const binding = JSON.parse(first.stdout);
+  fixture.fakes.seedImage(binding.ref, 'f'.repeat(64));
+  const refused = await runFactory(fixture, ['--agent-artifact', 'dev-3'], { OFFSCREEN_STARTUP_TIMING: file });
+  assert.equal(refused.status, 1);
+  const rows = readTimingRows(file);
+  assert.equal(rowOf(rows, 'agent-docker-build'), undefined);
+  assert.equal(rowOf(rows, 'agent-artifact-distribution'), undefined);
+});
+
+test('timing: agent-admission phase exists only when an agent selection exists', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'agent-admission-timing-'));
+  const withSelection = agentFake();
+  beginStartupTiming(join(root, 'a.json'), { skipGit: true });
+  const selected = await reconcileDevSlot(
+    { worktree: '/tmp/new', registryRoot: '/tmp/reg', owner: { ...record }, agentWorkerSelection: SELECTION },
+    agentDeps(withSelection),
+  );
+  const selectedReceipt = finishStartupTiming('ok');
+  assert.equal(selected.ok, true, selected.detail);
+  const phase = selectedReceipt.phases.find((p) => p.name === 'agent-admission');
+  assert.ok(phase);
+  assert.equal(phase.parent, 'reconcile');
+
+  beginStartupTiming(join(root, 'b.json'), { skipGit: true });
+  const none = await reconcileDevSlot({ worktree: '/tmp/new', registryRoot: '/tmp/reg' }, deps());
+  const noneReceipt = finishStartupTiming('ok');
+  assert.equal(none.ok, true);
+  assert.equal(noneReceipt.phases.some((p) => p.name === 'agent-admission'), false);
+});
+
+// ---- API-E1-13 T04: neither optional role is ever bulk-created ----
+test('API-E1-13: workload apply never bulk-creates agent-worker or api-foundation, retained inventory honored', async () => {
+  const labels = { 'offscreen.dev/owner': 'offscreen-dev', 'offscreen.dev/slot': 'dev-4' };
+  const optionalDoc = (name) => ({ kind: 'Deployment', apiVersion: 'apps/v1', metadata: { name, namespace: 'offscreen-dev-4', labels }, spec: { replicas: 0 } });
+  for (const [name, id] of [['api-foundation', 'api-foundation-bulk'], ['agent-worker', 'agent-worker-bulk']]) {
+    const projected = workloadProjected('dev-4');
+    projected.documents = [...projected.documents, optionalDoc(name)];
+    const calls = [];
+    const runner = mockWorkloadKubectl(projected, calls, {
+      inventory: () => ({ status: 0, stdout: JSON.stringify({ items: [] }), stderr: '', error: undefined, signal: null }),
+    });
+    const result = await applyOwnedSlotWorkloads(projected, { run: runner, helmRun: runner });
+    // The cold-start selector already filters the optional role out of the bulk set, so the
+    // api-foundation-bulk / agent-worker-bulk refusal is an unreachable defense-in-depth guard here.
+    if (name === 'agent-worker') {
+      assert.equal(result.ok, false);
+      assert.equal(result.refusals[0].id, id);
+      assert.equal(result.workloadsTouched, false);
+    } else {
+      assert.equal(result.ok, true, JSON.stringify(result));
+    }
+    assert.equal(calls.some((line) => new RegExp(`${name}`).test(line) && /create|apply|scale|patch/.test(line)), false);
+  }
+  // Retained API record: an unrelated inventory without its exact UID refuses; no create/scale/apply of it.
+  const projected = workloadProjected('dev-4');
+  projected.record = { ...projected.record, apiFoundation: { deploymentUid: CREATED_UID } };
+  const calls = [];
+  const runner = mockWorkloadKubectl(projected, calls, {
+    inventory: () => ({ status: 0, stdout: JSON.stringify({ items: [] }), stderr: '', error: undefined, signal: null }),
+  });
+  const missing = await applyOwnedSlotWorkloads(projected, { run: runner, helmRun: runner });
+  assert.equal(missing.ok, false);
+  assert.equal(missing.workloadsTouched, false);
+  assert.equal(calls.some((line) => line.includes(' create ') || line.includes(' apply ')), false);
 });

@@ -99,6 +99,16 @@
             "memoryProfile": { "type": "string", "enum": ["lean", "fallback"] }
           }
         },
+        "apiFoundation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["ref", "namespaceId", "replicas"],
+          "properties": {
+            "ref": { "type": "string", "pattern": "^offscreen-dev-workspace:api-foundation-[0-9a-f]{64}$" },
+            "namespaceId": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+            "replicas": { "type": "integer", "enum": [0, 1, 3] }
+          }
+        },
         "schemaReady": { "type": "boolean" },
         "authorityOrigin": { "type": "string" },
         "apiOrigin": { "type": "string" }

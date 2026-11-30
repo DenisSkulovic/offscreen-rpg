@@ -4,7 +4,7 @@
 
 Current work: none
 
-**Reconciliation 2026-11-25:** INF49 composition source Done/archived (live install NOT-RUN); INF50 residual regression source Done/archived; INF47 historical CLI source Done/archived (live query NOT-RUN); INF52 lifecycle programmes source Done/archived (live NOT-RUN; capability catalog); INF38 deferred; no current commission. INF51 archived, INF29 superseded. [Consolidation](undertakings/storyteller-workshop/CONSOLIDATION.md). No change to selection pointer or live permission.
+**Reconciliation 2026-11-25:** INF49 composition source Done/archived (live install NOT-RUN); INF50 residual regression source Done/archived; INF47 historical CLI source Done/archived (live query NOT-RUN); INF52 lifecycle programmes source Done/archived (live NOT-RUN; capability catalog); INF38 deferred; no current commission. INF51 archived, INF29 superseded. [Consolidation](undertakings/archive/storyteller-workshop/CONSOLIDATION.md). No change to selection pointer or live permission.
 
 The [open Changes](changes/open/README.md) are the current sprint, including all current proposed, blocked and dependency-gated packets, not just the next dispatch. The [domain backlog](changes/backlog/README.md) holds genuinely deferred work outside that sprint (potentially weeks or months later). Neither location selects work or confers commission, spend or deploy permission. `Current work:` remains the one default selector.
 

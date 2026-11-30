@@ -10,6 +10,10 @@ E1 is not public-production certification: owner-controlled disposable browsers 
 
 **Two statuses are kept apart.** The sections below the [Implementation status](#implementation-status-w-program) table state the selected target. That table is a *dated realization record* (W-program, reconciled 2026-11-15). A landed W slice is a delivery fact and never the F1–F15 acceptance. Selected does not mean "code not implemented", and implemented does not mean "accepted".
 
+**Reader route.** Start at [Who owns the client guarantee](#who-owns-the-client-guarantee), then the heading that owns the question. F1–F15 stay in [§7](#7-required-f1f15-acceptance-contract). Dated delivery facts stay in [Implementation status](#implementation-status-w-program).
+
+**X1 silhouette.** E3 X1 may change the permanent visual silhouette only. It does not replace F1–F15, TanStack Query, SSR hydration, frozen intent, or privacy. The [Living Book client target](living-book-poc.md) may replace `StoryFrame` visual markup and in-book navigation while those contracts remain.
+
 ## Who owns the client guarantee
 
 | Guarantee | Owner |

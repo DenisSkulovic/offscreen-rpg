@@ -1,5 +1,30 @@
 # 2. One turn: from player click to a committed second scene
 
+## Selected logical turn: admission is not publication
+
+```mermaid
+sequenceDiagram
+    participant P as Player
+    participant A as Game Authority
+    participant W as Storyteller
+    participant S as Committed history
+    P->>A: Choose an offered intention
+    A->>A: Admit exact command and eligible effects
+    A->>W: Captured scene, roots and mission scope
+    W-->>A: Structured proposal
+    A->>A: Recheck identity, roots, authorization and effects
+    alt Valid publication
+        A->>S: Select coherent scene, choices and state
+        S-->>P: Authorized committed view
+    else Stale or invalid
+        A-->>P: Truthful hold or refusal
+    end
+```
+
+This is a responsibility sequence from the [selected engine](../technical/engine/selected-architecture.md), [writer controller](../technical/storyteller/operation-and-controller.md) and [publication fence](../technical/storyteller/generation-and-publication.md#scene-publication-fence), not a new API, SQL transaction recipe or native Workflow wiring. When configured mechanics or time apply, admitted outcomes follow their own boundary; inference latency itself does not move fiction. A saved result does not bypass current-root validation. An uncertain paid send is not a free retry. First Playable integration is still owned by the [programme](../../work/undertakings/open/first-playable-campaign/OVERVIEW.md).
+
+## Dated combined and distributed source specimens
+
 > **Reading order (2026-11-27):** this chapter separates three things that older versions blended. (1) The *default combined path* at baseline `584b594`: one Activity that executes and publishes. (2) The *distributed path* now present in source at inspected `e2c0e751`: separate control and executor Activities, a private Game Authority launch/start/fork/publish seam, a provider-free real-route tracer and fake-only adapters. (3) The *selected target* sequence. Only the second has partial local evidence, and none has a cold-Kind, cross-Pod scene 2 or independent-fork acceptance. For a newcomer, begin with [Playing and forking](13-playing-and-forking.md) before the deep coordination diagrams.
 
 **Storyteller evolution turn:** the target sequence is captured scene/root → adaptive writer mission (Library/skills/Workdesk/optional assistants) → structured proposal → Game Authority validation → coherent post-publication scene boundary. Old one-shot or preview/Start paths are current/legacy realization, not the target sequence.

@@ -1,6 +1,6 @@
 # INF34 | Reliable compiler and startup readiness
 
-**Status: Done (2026-11-24). Kind: implementation. Profile: CONTRACT.** Integrated on undertaking/storyteller-workshop from change/inf34-runtime-readiness. Baseline 54f9261d; worktree start 73ab5504. Dependency INF30, INF31 Done. Source-only. Live cluster NOT-RUN. Goal: Reliable compiler and startup readiness. [Program](../../../../../undertakings/storyteller-workshop/INF-MEDIUM.md).
+**Status: Done (2026-11-24). Kind: implementation. Profile: CONTRACT.** Integrated on undertaking/storyteller-workshop from change/inf34-runtime-readiness. Baseline 54f9261d; worktree start 73ab5504. Dependency INF30, INF31 Done. Source-only. Live cluster NOT-RUN. Goal: Reliable compiler and startup readiness. [Program](../../../../../undertakings/archive/storyteller-workshop/INF-MEDIUM.md).
 
 ## Reconciliation ledger
 

@@ -16,6 +16,10 @@ import { createSyntheticPlugin } from './models/synthetic.js';
 export const RECEIPT_FORMAT = 1;
 export const PLUGIN_NAME = '@temporalio/vercel-ai-sdk';
 export const CORE_NAME = '@offscreen/agent-core';
+export const DEVELOPER_NAME = '@offscreen/storyteller-developer';
+export const DEVELOPER_PROFILE_SPECIFIER = `${DEVELOPER_NAME}/profile`;
+/** Node-only modules of the developer package; never admitted to a Workflow bundle. */
+export const DEVELOPER_NODE_ONLY: readonly string[] = Object.freeze(['client', 'client-primitives', 'http-mission']);
 
 /** Exact app pins (package.json). */
 export const APP_PINS: Readonly<Record<string, string>> = Object.freeze({
@@ -66,6 +70,8 @@ export interface Composition {
   readonly plugin: IdentityMap;
   readonly coreRoot: string;
   readonly workspaceRoot: string;
+  /** Real path of the resolved pure `@offscreen/storyteller-developer/profile` entry. */
+  readonly profileEntry: string;
 }
 
 export interface BundleResource {
@@ -156,7 +162,8 @@ export function resolveComposition(appAnchorFile: string): Composition {
     ...Object.keys(PLUGIN_DEPENDENCY_PINS),
   ].filter((name) => declared.has(name));
   const plugin = identityMap(pluginAnchor, pluginNames);
-  return { app, core, plugin, coreRoot, workspaceRoot };
+  const profileEntry = realpathSync(createRequire(appAnchor).resolve(DEVELOPER_PROFILE_SPECIFIER));
+  return { app, core, plugin, coreRoot, workspaceRoot, profileEntry };
 }
 
 /** Throws on a wrong pin or on any distinct resolved instance. Pure. */
@@ -297,6 +304,15 @@ export function assertBundleResources(
   ) {
     throw new Error('plugin-bundler-hook-not-applied');
   }
+  const developerRoot = rootFromEntry(composition.profileEntry, DEVELOPER_NAME);
+  if (developerRoot === null) throw new Error('bundle-missing:developer-root');
+  for (const { path: resource } of resources) {
+    const relative = path.relative(developerRoot, resource).split(path.sep).join('/');
+    if (/^(?:dist|src)\/(?:client|client-primitives|http-mission)\.(?:js|ts|d\.ts)$/.test(relative)) {
+      throw new Error('bundle-forbidden:developer-node-only');
+    }
+  }
+  if (!resources.some((r) => r.path === composition.profileEntry)) throw new Error('bundle-missing:developer-profile');
   const generate = path.join(composition.coreRoot, 'dist', 'loop', 'generate.js');
   if (!resources.some((r) => r.path === generate)) throw new Error('bundle-missing:core-generate');
   if (!resources.some((r) => r.path === path.join(pluginRoot, 'lib', 'workflow.js'))) {

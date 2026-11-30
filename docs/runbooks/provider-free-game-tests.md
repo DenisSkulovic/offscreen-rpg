@@ -185,7 +185,7 @@ The integration test provisions disposable Postgres, ensures a grant via injecte
 
 ## TURN03 handoff (separate approval; not PASS here)
 
-Cold-kind gameplay proof **[TURN03](../../work/changes/open/2026-11-19--turn03-full-distributed-forkable-turn-proof/CHANGE.md)** is independent. **TURN03 is not claimed as passing** in TESTLAB01.
+Historical cold-kind gameplay proof **[TURN03](../../work/changes/archive/2026-11/distributed/2026-11-19--turn03-full-distributed-forkable-turn-proof/CHANGE.md)** was independent of TESTLAB01 and was cancelled on 2026-11-27, not passed. The renewed integration proof belongs to the [First Playable programme](../../work/undertakings/open/first-playable-campaign/UNDERTAKING.md).
 
 Later, with **separate operator approval** (not granted by TESTLAB01), an operator may:
 

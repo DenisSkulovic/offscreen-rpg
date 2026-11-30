@@ -34,7 +34,7 @@ DXK09 superseded; remaining acceptance is in the permanent capability catalog.
 
 - LIB05 generic object-storage boundary is Done in [archive](../../archive/2026-11/platform-operations/2026-11-23--lib05-generic-object-storage-boundary/CHANGE.md).
 
-INF01–INF05 promoted to [open Changes](../../open/README.md); [selected execution plan](../../../undertakings/storyteller-workshop/INF-PARALLEL.md).
+INF01–INF05 promoted to [open Changes](../../open/README.md); [selected execution plan](../../../undertakings/archive/storyteller-workshop/INF-PARALLEL.md).
 
 - [INF38 selective application profiles](2026-11-24--inf38-selective-dev-profiles/CHANGE.md): deferred, selected design retained; no current commission. Refresh when selective activation is needed.
 

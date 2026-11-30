@@ -2,7 +2,7 @@
 
 **State: Superseded (source harness preserved, live acceptance transferred).** Reconciled 816b9e6e447041e119b2208cca7d62a66827de0c on main 2026-11-25. Harness files exist; prior source receipt 76/76 package, 19/19 harness, no live PASS. Existing CLI unsafe: process.exit before finally, incomplete ownership, unbounded RPC, false-positive recovery/pressure and eviction. Do not run legacy command; VER06 owns safe migration, VER07 owns distributed acceptance. CACHE08 owns identified production defects. No production readiness inferred.
 
-[Historical tasks](TASKS.md) · [Current verification programme](../../../../../undertakings/storyteller-workshop/VERIFICATION-PROGRAMME.md). No new execution from this archive. Historical details below retained for provenance, not dispatch.
+[Historical tasks](TASKS.md) · [Current verification programme](../../../../../undertakings/archive/storyteller-workshop/VERIFICATION-PROGRAMME.md). No new execution from this archive. Historical details below retained for provenance, not dispatch.
 
 ---
 

@@ -1,6 +1,6 @@
 # INF36 | Thin developer CLI
 
-**Status: Done (2026-11-24). Kind: implementation. Profile: CONTRACT.** Integrated on undertaking/storyteller-workshop from change/inf36-dev-cli-simplification. Baseline 54f9261d; worktree start 5d83601a. Dependency INF30, INF34 Done. Source-only. Live cluster NOT-RUN. Goal: Thin developer CLI. [Program](../../../../../undertakings/storyteller-workshop/INF-MEDIUM.md).
+**Status: Done (2026-11-24). Kind: implementation. Profile: CONTRACT.** Integrated on undertaking/storyteller-workshop from change/inf36-dev-cli-simplification. Baseline 54f9261d; worktree start 5d83601a. Dependency INF30, INF34 Done. Source-only. Live cluster NOT-RUN. Goal: Thin developer CLI. [Program](../../../../../undertakings/archive/storyteller-workshop/INF-MEDIUM.md).
 
 ## Reconciliation ledger
 

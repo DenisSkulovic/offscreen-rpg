@@ -2,7 +2,7 @@
 
 **State: Done (source implementation only).** Reconciled 816b9e6e447041e119b2208cca7d62a66827de0c on main 2026-11-25. Implementation joined 83746d67; current reads.ts and read-cache-options.ts retain owner preflight and observed build identity. SQL acceptance NOT-RUN; transferred to VER08 dedicated SQL-origin/actual story consumer suite.
 
-[Historical tasks](TASKS.md) · [Current verification programme](../../../../../undertakings/storyteller-workshop/VERIFICATION-PROGRAMME.md). No new execution from this archive. Historical details below retained for provenance, not dispatch.
+[Historical tasks](TASKS.md) · [Current verification programme](../../../../../undertakings/archive/storyteller-workshop/VERIFICATION-PROGRAMME.md). No new execution from this archive. Historical details below retained for provenance, not dispatch.
 
 ---
 

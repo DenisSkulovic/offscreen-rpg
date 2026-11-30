@@ -23,7 +23,7 @@ Do not overwrite unrelated work, switch the primary checkout for a Change, force
 | Qualification | Assigned proof, exact revision and [verification](.agents/rules/verification.md); target runbook and applicable authority before operations; Git lifecycle before joins. |
 | Settled focused edit | Affected contract/source, [review depth](.agents/rules/review-policy.md#investigation-depth) when uncertain; code quality, authority, Git and proof sections for actual edits/closure. No manufactured Design. |
 | Standalone operational Task | [QUEUE](work/QUEUE.md), selected TASK.md, [Task procedure](.agents/skills/task-workflow/SKILL.md), exact environment/permission. No implied source mutation. |
-| Undertaking supervisor | Mandatory `work/undertakings/<slug>/OVERVIEW.md` and UNDERTAKING.md; [catalog](work/undertakings/README.md) and [overview method](WORKFLOW.md#3-undertaking-group-a-real-transformation). Reconcile actual milestone and rough overall/major-track completion/remaining estimates with uncertainty. |
+| Undertaking supervisor | Mandatory `work/undertakings/open/<slug>/OVERVIEW.md` and UNDERTAKING.md; [catalog](work/undertakings/README.md) and [overview method](WORKFLOW.md#3-undertaking-group-a-real-transformation). Reconcile actual milestone and rough overall/major-track completion/remaining estimates with uncertainty. |
 | Bootstrap or infrastructure | [Fresh-clone runbook](docs/runbooks/fresh-clone-bootstrap.md), [resource authority](.agents/rules/work-authority.md#resource-authority-and-live-operations) and [owned dev stacks](docs/runbooks/dev-worktree-stacks.md) before actions. |
 | Harness | [Harness](.agents/HARNESS.md), [file index](.agents/README.md). |
 

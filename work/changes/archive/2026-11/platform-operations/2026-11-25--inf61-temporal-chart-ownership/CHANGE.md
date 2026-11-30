@@ -3,7 +3,7 @@
 **State: Done (source implementation; live Kubernetes NOT-RUN).** Closed 2026-11-25 on Change branch `change/inf61-temporal-chart-ownership` from main `039801bc47cae0fd68f65e7e32d1b8b09a80119b`. Joined main at `f1d4a69516820967c71411d4114d5926e4e49232`. Kind: implementation. Owner commissioned source-only 2026-11-25. No live Kubernetes/Docker/SQL mutations, provider calls, tenant deletion or data migration. Exclusive source writes were chart templates (and optional render tests); render contracts unchanged. INF63 already joined on main before this squash; INF62 remains the Wave A custodian. Live tests NOT-RUN, source evidence only.
 
 ## Outcome and ownership
-Helm chart decomposition. Dependencies: None. Exclusive source writes: `infra/platform/temporal/chart/templates` (and focused render fixtures). [Tasks](TASKS.md) · [Programme](../../../../../undertakings/storyteller-workshop/TEMPORAL-INFRASTRUCTURE.md).
+Helm chart decomposition. Dependencies: None. Exclusive source writes: `infra/platform/temporal/chart/templates` (and focused render fixtures). [Tasks](TASKS.md) · [Programme](../../../../../undertakings/archive/storyteller-workshop/TEMPORAL-INFRASTRUCTURE.md).
 
 Touched implementation paths: `infra/platform/temporal/chart/templates/_helpers.tpl`, `infra/platform/temporal/chart/templates/_namespace.tpl`, `infra/platform/temporal/chart/templates/_postgres.tpl`, `infra/platform/temporal/chart/templates/_schema.tpl`, `infra/platform/temporal/chart/templates/_server.tpl`, `infra/platform/temporal/chart/templates/_admin.tpl`, `infra/platform/temporal/chart/templates/_namespace-job.tpl`.
 

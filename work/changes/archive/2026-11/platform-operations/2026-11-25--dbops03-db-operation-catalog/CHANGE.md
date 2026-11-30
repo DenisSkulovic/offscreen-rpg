@@ -3,7 +3,7 @@
 **State: Done / source-only.** Kind: implementation. Profile: STANDARD. Baseline main 182efaf9563307636f993a66fb4e0bd158d14fcb; execution from main `3eaf941cfff9749f1e54a52bd176ccaaeb62c5d5`. T01–T03 accepted. Live PostgreSQL NOT RUN. No outcome credit beyond catalog/CLI/target-guard tooling.
 
 ## Outcome
-Database operations catalog and local target guard. Selected authority: [database operations](../../../../../../docs/technical/platform/database-operations.md). [Programme](../../../../../undertakings/storyteller-workshop/DB-OPERATIONS.md) · [Tasks](TASKS.md).
+Database operations catalog and local target guard. Selected authority: [database operations](../../../../../../docs/technical/platform/database-operations.md). [Programme](../../../../../undertakings/archive/storyteller-workshop/DB-OPERATIONS.md) · [Tasks](TASKS.md).
 
 ## Execution
 Dedicated change branch and linked worktree; run `node scripts/repo-tools/change-branch-guard.mjs --change DBOPS03 --target main` before edits. Composer Standard, one bounded T-ID at a time. Parent owns final proof, code-craft review, changed-file Prettier/quality lint, typecheck, archive/ledger/STATUS reconciliation and squash join. No live DB, Docker, Kubernetes, providers, protected resources or destructive Git. No global queue change.

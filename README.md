@@ -1,10 +1,18 @@
 # Offscreen RPG
 
-**A configurable persistent storytelling RPG, with optional mechanics and precise time, and a repository-native engineering system for developing complex software with AI agents.** Both are first-class parts of this project.
+A persistent, configurable fictional life, and the engineering system that makes it possible to build one. The player reads a scene, chooses an intention and returns to a world that remembers what was actually admitted. Rules and precise time are optional; durable history and honest authority are not.
 
-The **game** explores what happens when a fictional world keeps coherent state and history beyond a single conversation. Mechanics and a precise clock are optional. When a story enables them, consequences, durations and history stay exact. The **engineering system** explores how humans, ChatGPT, Cursor and other coding agents can design, implement, test and maintain that world without losing decisions, handing off unresolved architecture or mistaking generated text for working software.
+The Storyteller investigates and writes. Game Authority decides what becomes true. The development system applies a similar distinction: product and technical contracts own intent; code and evidence show realization.
 
-> **Project status:** An evolving local engineering portfolio and experimental game platform, **not a publicly hosted or production-ready RPG**. Read maturity on three separate axes: what is *selected* (product and technical documentation), what *exists* (an engineering foundation, an exploratory proof-of-concept, or nothing) and what has been *proved* (source inspected, focused test, integrated or live). [STATUS.md](STATUS.md) records the current maturity baseline and the dated evidence behind it. Selection never implies existence, and existence never implies proof.
+**Where the project stands:** a local engineering platform with bounded native foundations and an exploratory game application, not a hosted or production-ready RPG. The [First Playable Campaign](work/undertakings/open/first-playable-campaign/OVERVIEW.md) brings those foundations toward an authenticated, continuing narrative-only campaign. It is a target, not a delivered game.
+
+| Start here | What you will learn |
+| --- | --- |
+| [The game](docs/product/README.md) | Player experience, world rules and the Storyteller |
+| [Architecture Atlas](docs/architecture/README.md) | Intended system, existing foundations and legacy source |
+| [Current status](STATUS.md) | What is selected, exists and has been proved |
+| [Engineering tour](ENGINEERING.md) | How the repository turns decisions into maintainable software |
+| [Documentation](docs/README.md) | Exact owners, source maps and evidence |
 
 ## Local setup
 
@@ -91,7 +99,7 @@ flowchart LR
 What the repository actually contains is best read in three layers, none of which is a finished game:
 
 - **Local engineering foundation.** Native local infrastructure, developer-environment and delivery tooling (PostgreSQL, Temporal, object storage and optional native Redis, RabbitMQ and observability), with component-specific qualification. This is the most established layer; see [technical platform contracts](docs/technical/README.md) and [platform verification](docs/technical/platform/verification-programmes.md).
-- **Agent Core foundation.** A selected, independently reviewed contract (`docs/technical/platform/agent-core.md`) for a reusable mission-execution package. Treat it as selected design plus isolated SDK experiments. Do not assume a consumer, a route or an activation from this README; its own page owns what is landed on a given branch.
+- **Durable execution foundations.** [Agent Core](docs/technical/platform/agent-core.md) is an accepted generic mission-execution source foundation. [Native Temporal host E1](docs/technical/platform/execution-and-delivery.md#native-temporal-host-foundation-durable-execution-e1) has bounded dev proof: plain probe 5/5 and Agent Core 29/29 at the recorded revision, not release or real campaign adoption. [Agent Worker E1](docs/technical/platform/agent-worker.md) has accepted source; native `normal` failed and the remaining matrix was not run. Ratified Next/API E1 hosts are separate from the existing product application. Follow [STATUS](STATUS.md) for actual realization rather than inferring adoption from these components.
 - **Legacy exploratory proof-of-concept application.** A Next.js player frontend and staff console, a NestJS API, a Game Authority process, a Temporal worker and domain packages under [packages/](packages/README.md) (rules in `packages/game`, Story Engine, Storyteller, documents, persistence, identity and spending). These show what was tried. They contain narrow, evidenced mechanisms (for example transactional commit and publication fences) worth retaining, but they are not a general game engine or an accepted product. The former monolithic Application package no longer exists; use the package map, not an old path.
 
 The [architecture atlas](docs/architecture/README.md) distinguishes **current source**, **selected targets** and **gaps**, including crash/replay and persistence boundaries. [Product](docs/product/README.md) and [technical contracts](docs/technical/README.md) provide the governing details.

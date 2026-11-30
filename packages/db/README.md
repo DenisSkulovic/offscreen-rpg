@@ -1,6 +1,6 @@
 # Database: connection, runtime and historical migrations
 
-`@offscreen/db` owns generic PostgreSQL connection configuration, pools, bounded admission, managed `withClient` / `transaction` execution, redacted telemetry helpers, controlled migration running, and the historical ordered SQL assets under [migrations/](migrations). It does **not** declare domain business tables. For durable-record semantics start with [data and consistency](../../docs/technical/platform/data-and-persistence.md); for application command boundaries use [application operations](../application/README.md).
+`@offscreen/db` owns generic PostgreSQL connection configuration, pools, bounded admission, managed `withClient` / `transaction` execution, redacted telemetry helpers, controlled migration running, and the historical ordered SQL assets under [migrations/](migrations). It does **not** declare domain business tables. For durable-record semantics start with [data and consistency](../../docs/technical/platform/data-and-persistence.md); for application command boundaries use [Story Engine operations](../story-engine/README.md).
 
 ## Package navigation map
 
@@ -24,7 +24,7 @@ Stale checked-in generator metadata (journal through idx 24 vs newest snapshot i
 | `pnpm --filter @offscreen/db test` | Source/fixture only (fake pool, journal and runner units); no running PostgreSQL |
 | `pnpm --filter @offscreen/db test:integration` | **Destructive**: requires disposable `offscreen_db_test`, drops fixture schema; never point at a real account or tenant |
 
-Live transaction, migration recovery, telemetry workload, and replicated-topology proof belong to **[VER04](../../work/changes/open/2026-11-25--ver04-db-transaction-migration-recovery-programme/CHANGE.md)** and **[VER05](../../work/changes/open/2026-11-25--ver05-db-replicated-topology-programme/CHANGE.md)** (`pnpm verify package @offscreen/db` sections); see [verification programmes](../../docs/technical/platform/verification-programmes.md) and [database infrastructure](../../docs/technical/platform/database-infrastructure.md).
+Deferred live transaction, migration recovery, telemetry workload, and replicated-topology proof belong to **[VER04](../../work/changes/backlog/platform-operations/2026-11-25--ver04-db-transaction-migration-recovery-programme/CHANGE.md)** and **[VER05](../../work/changes/backlog/platform-operations/2026-11-25--ver05-db-replicated-topology-programme/CHANGE.md)** (`pnpm verify package @offscreen/db` sections); see [verification programmes](../../docs/technical/platform/verification-programmes.md) and [database infrastructure](../../docs/technical/platform/database-infrastructure.md).
 
 ## Find the persisted record
 

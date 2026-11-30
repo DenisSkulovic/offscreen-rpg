@@ -118,7 +118,7 @@ Existence of these modules is source evidence only; it does not qualify any appl
 - **Superseded harness.** CACHE07 is superseded; its distributed harness under `packages/cache/test/distributed/` no longer owns Docker lifecycle. VER06 source Done moved owned Redis create/fault/cleanup to `tools/verification/resources/redis/` and registered the `pnpm verify package cache` source profile; the legacy harness `--live` refuses before Docker or worker start. Harness unit tests cover refusal, runner-owned handle faults, bounded IPC and scenario verdicts without starting Docker.
 - **Native Redis.** Installation, lifecycle and its evidence belong to [redis-native-infrastructure](redis-native-infrastructure.md); this page adds no live proof for it. Prior statements here about the local Kind implementation are dated realization (see Redis boundary), not current installation proof.
 
-See [verification programmes](verification-programmes.md#cache-programme-selected-2026-11-25). The [parallel implementation contract](../../../work/undertakings/storyteller-workshop/CACHE-PARALLEL.md) freezes those interfaces.
+See [verification programmes](verification-programmes.md#cache-programme-selected-2026-11-25). The [parallel implementation contract](../../../work/undertakings/archive/storyteller-workshop/CACHE-PARALLEL.md) freezes those interfaces.
 
 ## Engineering references
 

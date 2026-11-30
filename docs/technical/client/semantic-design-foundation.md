@@ -1,8 +1,16 @@
 # Semantic design foundation and reusable UI ownership
 
-**Authority (selected, 2026-11-17):** a **bounded implementation architecture** for the frontend: the role-based token split, ownership and CSS architecture, shared-component criteria, motion and dependency policy, and evidence gates below. It is not final art direction and no code is authorized by a target without a selected Change.
+**Owns (selected architecture, 2026-11-17):** the **bounded implementation architecture** for player-facing UI—role-based token layers, CSS ownership boundaries, shared-component criteria, native-control accessibility defaults, motion and dependency policy, and the regression evidence gates below. This is **not** final art direction, and **no code is authorized** by a target without a selected Change.
 
-**Dated realization (labeled per heading):** the audited starting facts, the implemented token registry, the UI01 to UI08 component records and the UI07 evidence are source-observed deliveries, not a palette or visual approval. Reading order: [Product roles](../../product/experience/design-system-and-expression.md) → this owner → [existing Play source map](../../../apps/web/src/features/play/README.md), [presentation V1](presentation-runtime.md), [Living Book POC](living-book-poc.md). [Phase 3 design dossier](https://github.com/DenisSkulovic/offscreen-rpg/blob/7694d4124e6227e7b6b5092ada4067a63df4b4fb/work/designs/open/player-experience-refoundation/phase-3/01-DESIGN-FOUNDATION-AND-COMPONENT-CONTRACTS.md) retains unapproved aesthetics and library alternatives.
+**X1 (E3) and presentation:** Ratified **X1** permits **varied reader layout and visual composition** (including surfaces beyond the legacy feed or the bounded [Living Book POC](living-book-poc.md)) **without** a new token format, a wholesale reskin mandate, or **visual certification** from this page. Semantic platform, reader, and scene **roles** and the cascade rules stay binding; swapping shell geometry or chrome does not retire them.
+
+**Selected vs dated records:** The **architecture sections** below are the **current selected contract**. Blocks labeled **dated realization** or **dated starting facts** are **source-observed deliveries or inspections**—implemented registry, UI01–UI08 component records, UI07/UI08 fixtures—not a palette approval or fresh HEAD proof. Re-verify anchors before code edits.
+
+**Reading order:** [Product roles](../../product/experience/design-system-and-expression.md) → this owner → [Play source map](../../../apps/web/src/features/play/README.md), [presentation V1](presentation-runtime.md), [Living Book POC](living-book-poc.md). [Phase 3 design dossier](https://github.com/DenisSkulovic/offscreen-rpg/blob/7694d4124e6227e7b6b5092ada4067a63df4b4fb/work/designs/open/player-experience-refoundation/phase-3/01-DESIGN-FOUNDATION-AND-COMPONENT-CONTRACTS.md) retains **unapproved** aesthetics and library alternatives.
+
+**Immutable original (full recipe):** [docs/technical/client/semantic-design-foundation.md](https://github.com/DenisSkulovic/offscreen-rpg/blob/c7854dda213f5fd65fe2feb0378cabaa6a4e4a90/docs/technical/client/semantic-design-foundation.md) at snapshot `c7854dda213f5fd65fe2feb0378cabaa6a4e4a90` (frozen blob `e95d8ecd94ebcfe0d51e225c179547a4641d5668`).
+
+**Observed token and inventory anchors (re-verify HEAD):** `apps/web/src/shared/design/tokens.css`, `apps/web/src/shared/design/tokens.test.ts`, `apps/web/src/stories/design-system-inventory.md`.
 
 ## Ownership and CSS architecture
 
@@ -22,6 +30,8 @@ apps/web/src/features/play/
 ~~~
 
 **Do not replace** TanStack Query, story snapshots, React Hook Form, or current action mutation hooks. Shared UI components receive **presentation and already-authorized event handlers**, not story IDs or server mutation ownership. Native semantic HTML is default; a low-level accessible primitive library can be adopted only for one demonstrated complex need, as a narrow dependency decision with tests. Scene decoration cannot recolor system status or commands. [Visual hierarchy and ownership](../../product/experience/design-system-and-expression.md#visual-hierarchy-and-ownership) keeps the reader and the system UI separate from scene-driven decoration.
+
+A **genre-specific skin** must **not** replace semantic roles. **Unsafe CSS or HTML** must **not** cross the presentation/model boundary (no Storyteller-injected selectors, image URLs, or arbitrary custom properties). A **shared component is not created** merely by naming a candidate—it must meet the [component criteria](#component-criteria) below.
 
 ### Contract dependencies
 
@@ -47,7 +57,7 @@ These are **illustrative role names approved as architecture direction**, not a 
 
 ### Component criteria
 
-**Selected criterion.** A component becomes shared only if it has a stable semantic responsibility and either two real consumers or avoids reimplementing a difficult accessible behavior. No giant `Box`/`Card`/polymorphic-API museum.
+**Selected criterion.** A component becomes shared only if it has a stable semantic responsibility and either two real consumers or avoids reimplementing a difficult accessible behavior. No giant `Box`/`Card`/polymorphic-API museum. Naming alone does not promote a one-off into `shared/ui`.
 
 1. **Action control (UI02, implemented):** `apps/web/src/shared/ui/action.tsx` is `kind="link"` or `kind="button"`. Variants are primary, secondary, quiet, and critical. `pending` disables the button and sets `aria-busy`. There is no spinner. A `data-surface` value cannot clear `disabled`.
 2. **System notice (UI02, implemented):** `apps/web/src/shared/ui/system-notice.tsx` is always text. `error` uses `role="alert"`. `attention` and `success` use `role="status"`. `neutral` has no live role. The caller supplies any retry. Intention choice, frozen retry, and resolution submit stay outside this control.
@@ -78,6 +88,6 @@ Source/markup, current command handlers, one history infinite query, and V1 appe
 
 ## Audited starting facts (source `main@4e42bd76028ebf13458b799016446cc3f9dae38f`)
 
-**Dated starting facts, not current authority.** These record what the audit saw before UI01 to UI08, so the selected roles above can be read against the problem they answer. The dated realization records above record what was delivered. Recheck HEAD before code edits.
+**Dated starting facts, not current authority or certification.** These record what the **initial audit** saw **before** UI01 to UI08, so the selected roles above can be read against the problem they answer. The **dated realization** records above record what was later delivered. They do **not** substitute for re-checking HEAD, human visual review, or the evidence tiers in [accessibility and performance](accessibility-and-performance.md).
 
-`apps/web/app/style.css` owns global selectors (including bare `main`, `p`, `h1`, `button`) and hardcoded colors; `src/features/stories/stories-library.css` owns distinct `--sl-*` roles; Play's `story-frame.css` owns `--sf-*` roles and page overrides. `StoryFrame`, `NarrativePassage`, `IntentionChoice`, `SceneMedia`, `StoryHistoryView`, and Storybook are useful real components/fixtures but not a shared design-system catalogue. React 19/Next 16/Storybook 10 are installed; no common `src/shared/ui` or `packages/ui` directory existed at source inspection. The later UI01 and UI02 deliveries added `apps/web/src/shared/design` and `apps/web/src/shared/ui` (see the registry and component records below).
+`apps/web/app/style.css` owns global selectors (including bare `main`, `p`, `h1`, `button`) and hardcoded colors; `src/features/stories/stories-library.css` owns distinct `--sl-*` roles; Play's `story-frame.css` owns `--sf-*` roles and page overrides. `StoryFrame`, `NarrativePassage`, `IntentionChoice`, `SceneMedia`, `StoryHistoryView`, and Storybook are useful real components/fixtures but not a shared design-system catalogue. React 19/Next 16/Storybook 10 are installed; no common `src/shared/ui` or `packages/ui` directory existed at source inspection. The later UI01 and UI02 deliveries added `apps/web/src/shared/design` and `apps/web/src/shared/ui` (see the registry and component records above).

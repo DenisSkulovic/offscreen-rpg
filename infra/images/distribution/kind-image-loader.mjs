@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { readKindProfile } from '../../clusters/kind/manager/config.mjs';
 
 /** @typedef {{ status: number | null, stdout: string, stderr: string, signal?: string | null }} RunResult */
-/** @typedef {(command: string, args: string[], options?: { timeout?: number }) => RunResult} CommandRunner */
+/** @typedef {(command: string, args: string[], options?: { timeout?: number, maxBuffer?: number }) => RunResult} CommandRunner */
 
 const DEFAULT_TIMEOUT_MS = 120_000;
 const SHA256_RE = /^sha256:[0-9a-f]{64}$/;
@@ -25,6 +25,9 @@ const INDEX_MEDIA_TYPES = new Set([
 const DEV_CANONICAL_RE = /^offscreen-dev-workspace:union-[0-9a-f]{16}$/;
 // Optional agent artifact: exact full 64-hex fingerprint tag, dev only, no alias.
 const DEV_AGENT_RE = /^offscreen-dev-workspace:agent-[0-9a-f]{64}$/;
+// API foundation artifact: exact full 64-hex fingerprint tag, dev only, no alias.
+const DEV_API_FOUNDATION_RE = /^offscreen-dev-workspace:api-foundation-[0-9a-f]{64}$/;
+const API_FOUNDATION_REF_PREFIX = 'offscreen-dev-workspace:api-foundation-';
 const DEV_SLOT_RE =
   /^offscreen-dev-workspace:dev-[1-9][0-9]*-(web|api|authority|worker)$/;
 const RELEASE_PINNED = new Set([
@@ -85,7 +88,8 @@ export function validateRefForProfile(profileId, ref) {
   const isDevFamily =
     DEV_CANONICAL_RE.test(ref) ||
     DEV_SLOT_RE.test(ref) ||
-    DEV_AGENT_RE.test(ref);
+    DEV_AGENT_RE.test(ref) ||
+    DEV_API_FOUNDATION_RE.test(ref);
   const isReleaseFamily =
     RELEASE_PINNED.has(ref) || RELEASE_REPO_RES.some((re) => re.test(ref));
 
@@ -550,7 +554,9 @@ export function ensureKindImage(opts) {
   }
 
   const nodes = discoverKindNodes(profile, run);
-  const strictAgent = profileId === 'dev' && DEV_AGENT_RE.test(validatedRef);
+  const strictAgent =
+    profileId === 'dev' &&
+    (DEV_AGENT_RE.test(validatedRef) || DEV_API_FOUNDATION_RE.test(validatedRef));
 
   /** @type {Map<string, { configId: string, manifestDigest: string, targetDigest: string } | null>} */
   const snapshot = new Map();
@@ -660,12 +666,13 @@ export function ensureKindImage(opts) {
 /**
  * @param {string} command
  * @param {string[]} args
- * @param {{ timeout?: number }} [options]
+ * @param {{ timeout?: number, maxBuffer?: number }} [options]
  */
 export function defaultRun(command, args, options = {}) {
   const result = spawnSync(command, args, {
     encoding: 'utf8',
     timeout: options.timeout ?? DEFAULT_TIMEOUT_MS,
+    ...(options.maxBuffer === undefined ? {} : { maxBuffer: options.maxBuffer }),
   });
   return {
     status: result.status,
@@ -692,72 +699,183 @@ export function inspectKindImageOnNode(profileId, ref, node, run = defaultRun) {
   return readKindImageIdentity({ node, ref: validatedRef, run });
 }
 
+const AGENT_REF_PREFIX = 'offscreen-dev-workspace:agent-';
+const AGENT_WORKFLOWS_PATH = 'workloads/storyteller/workflow.js';
+const AGENT_EVIDENCE_MAX_BYTES = 262_144;
+const AGENT_RECEIPT_KEYS = [
+  'bundleBytes',
+  'bundleSha256',
+  'format',
+  'pins',
+  'pluginSnapshot',
+  'resolved',
+  'workflowsPath',
+];
+
+// Fixed in-image script: imports the compiled helpers (never builds a bundle),
+// recomputes the receipt from the actual installed composition and bundle
+// bytes, and emits only the computed and stored receipts plus byte facts.
+const AGENT_EVIDENCE_SCRIPT = [
+  "import{readFileSync as r}from'node:fs';",
+  "import{createHash as h}from'node:crypto';",
+  "const d='/app/apps/agent-worker/dist';",
+  "const f='/app/apps/agent-worker/dist/build-bundle.js';",
+  'const m=await import(f);',
+  'const c=m.resolveComposition(f);',
+  'm.assertComposition(c);',
+  "const s=m.assertLockfileComposition(r('/app/pnpm-lock.yaml','utf8'));",
+  "const b=r(d+'/workflow-bundle.js');",
+  "const t=b.toString('utf8');",
+  "if(!Buffer.from(t,'utf8').equals(b))throw new Error('bundle-roundtrip');",
+  "const k=m.buildReceipt(c,s,t,'workloads/storyteller/workflow.js');",
+  "const o=JSON.parse(r(d+'/bundle-receipt.json','utf8'));",
+  "process.stdout.write(JSON.stringify({sha:h('sha256').update(b).digest('hex'),bytes:b.length,computed:k,stored:o}));",
+].join('');
+
 /**
- * Read the compiled workflow bundle and its receipt out of the admitted agent
- * image through a short, network-less, read-only `docker run` (no daemon, no
- * credentials) and verify hash and exact pins.
- * @param {{ ref: string, run?: CommandRunner }} opts
- * @returns {{ bundleSha256: string }}
+ * Exact structural equality for JSON values: same key sets, no extras.
+ * @param {unknown} a
+ * @param {unknown} b
+ * @returns {boolean}
+ */
+function jsonEqual(a, b) {
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') {
+    return a === b;
+  }
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a).sort();
+  const kb = Object.keys(b).sort();
+  if (ka.length !== kb.length || ka.some((key, i) => key !== kb[i])) return false;
+  return ka.every((key) => jsonEqual(/** @type {any} */ (a)[key], /** @type {any} */ (b)[key]));
+}
+
+/**
+ * Require the exact agent ref's fingerprint label and Docker image ID to equal
+ * the expected values.
+ * @param {string} ref
+ * @param {string} fingerprint
+ * @param {string} expectedDigest
+ * @param {CommandRunner} run
+ */
+function assertAgentHostIdentity(ref, fingerprint, expectedDigest, run) {
+  const label = run('docker', [
+    'image', 'inspect', '--format', '{{index .Config.Labels "offscreen.fingerprint"}}', ref,
+  ]);
+  if (label.status !== 0 || label.stdout.trim() !== fingerprint) {
+    throw new Error('refusing agent artifact: fingerprint label mismatch');
+  }
+  if (inspectHostDigest(ref, run) !== expectedDigest) {
+    throw new Error('expected digest does not match host image');
+  }
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, string>}
+ */
+function isStringRecord(value) {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    Object.values(value).every((entry) => typeof entry === 'string')
+  );
+}
+
+/**
+ * Recompute the workflow bundle receipt inside the immutable admitted image
+ * (run by Docker image ID, never by the mutable tag) through a short,
+ * network-less, read-only container: no mounts, credentials, daemon or provider.
+ * @param {{ ref: string, expectedDigest: string, run?: CommandRunner }} opts
+ * @returns {{ bundleSha256: string, bundleBytes: number, pins: Record<string, string>, pluginSnapshot: string }}
  */
 export function readAgentBundleEvidence(opts) {
-  const { ref, run = defaultRun } = opts;
-  if (!DEV_AGENT_RE.test(ref)) {
+  const { ref, expectedDigest, run = defaultRun } = opts;
+  if (typeof ref !== 'string' || !DEV_AGENT_RE.test(ref)) {
     throw new Error('refusing agent bundle read: not an exact agent ref');
   }
-  const script = [
-    "const fs=require('node:fs'),c=require('node:crypto');",
-    "const d='/app/apps/agent-worker';",
-    "const b=fs.readFileSync(d+'/dist/workflow-bundle.js');",
-    'process.stdout.write(JSON.stringify({',
-    "sha:c.createHash('sha256').update(b).digest('hex'),",
-    "receipt:fs.readFileSync(d+'/dist/bundle-receipt.json','utf8'),",
-    "pkg:fs.readFileSync(d+'/package.json','utf8')}));",
-  ].join('');
+  const fingerprint = ref.slice(AGENT_REF_PREFIX.length);
+  if (!isValidSha256Digest(expectedDigest ?? '')) {
+    throw new Error('malformed expected digest');
+  }
+  assertAgentHostIdentity(ref, fingerprint, expectedDigest, run);
   const result = run(
     'docker',
     [
-      'run', '--rm', '--network', 'none', '--read-only', '--entrypoint', 'node',
-      ref, '-e', script,
+      'run', '--rm', '--pull', 'never', '--network', 'none', '--read-only',
+      '--entrypoint', 'node', expectedDigest,
+      '--input-type=module', '-e', AGENT_EVIDENCE_SCRIPT,
     ],
-    { timeout: 60_000 },
+    { timeout: 60_000, maxBuffer: AGENT_EVIDENCE_MAX_BYTES },
   );
-  if (result.status !== 0) {
+  if (result.status !== 0 || result.signal) {
     throw new Error('agent bundle receipt unreadable from image');
+  }
+  if (
+    typeof result.stdout !== 'string' ||
+    Buffer.byteLength(result.stdout) > AGENT_EVIDENCE_MAX_BYTES
+  ) {
+    throw new Error('agent bundle receipt malformed');
   }
   /** @type {any} */
   let evidence;
-  /** @type {any} */
-  let receipt;
-  /** @type {any} */
-  let pkg;
   try {
     evidence = JSON.parse(result.stdout);
-    receipt = JSON.parse(evidence.receipt);
-    pkg = JSON.parse(evidence.pkg);
   } catch {
+    throw new Error('agent bundle receipt malformed');
+  }
+  const computed = evidence?.computed;
+  const stored = evidence?.stored;
+  if (
+    !evidence ||
+    typeof evidence !== 'object' ||
+    Object.keys(evidence).sort().join() !== 'bytes,computed,sha,stored' ||
+    !computed ||
+    typeof computed !== 'object' ||
+    !stored ||
+    typeof stored !== 'object'
+  ) {
     throw new Error('agent bundle receipt malformed');
   }
   if (typeof evidence.sha !== 'string' || !/^[0-9a-f]{64}$/.test(evidence.sha)) {
     throw new Error('agent bundle hash malformed');
   }
-  if (receipt?.format !== 1 || receipt.bundleSha256 !== evidence.sha) {
+  if (!Number.isSafeInteger(evidence.bytes) || evidence.bytes < 0) {
+    throw new Error('agent bundle length malformed');
+  }
+  if (
+    Object.keys(computed).sort().join() !== AGENT_RECEIPT_KEYS.join() ||
+    Object.keys(stored).sort().join() !== AGENT_RECEIPT_KEYS.join()
+  ) {
+    throw new Error('agent bundle receipt fields mismatch');
+  }
+  if (
+    computed.format !== 1 ||
+    computed.workflowsPath !== AGENT_WORKFLOWS_PATH ||
+    typeof computed.pluginSnapshot !== 'string' ||
+    computed.pluginSnapshot.length === 0 ||
+    !isStringRecord(computed.pins) ||
+    !isStringRecord(computed.resolved) ||
+    Object.keys(computed.pins).length === 0
+  ) {
+    throw new Error('agent bundle receipt malformed');
+  }
+  if (computed.bundleSha256 !== evidence.sha || stored.bundleSha256 !== evidence.sha) {
     throw new Error('agent bundle receipt hash mismatch');
   }
-  const deps = pkg?.dependencies;
-  const pins = receipt.pins;
-  if (!deps || typeof deps !== 'object' || !pins || typeof pins !== 'object') {
-    throw new Error('agent bundle pins malformed');
+  if (computed.bundleBytes !== evidence.bytes || stored.bundleBytes !== evidence.bytes) {
+    throw new Error('agent bundle receipt length mismatch');
   }
-  let checked = 0;
-  for (const [name, version] of Object.entries(deps)) {
-    if (typeof version !== 'string' || version.startsWith('workspace:')) continue;
-    if (!/^\d+\.\d+\.\d+$/.test(version) || pins[name] !== version) {
-      throw new Error(`agent bundle pin mismatch ${name}`);
-    }
-    checked += 1;
+  if (!jsonEqual(computed, stored)) {
+    throw new Error('agent bundle receipt fields mismatch');
   }
-  if (checked === 0) throw new Error('agent bundle pins missing');
-  return { bundleSha256: evidence.sha };
+  assertAgentHostIdentity(ref, fingerprint, expectedDigest, run);
+  return {
+    bundleSha256: evidence.sha,
+    bundleBytes: evidence.bytes,
+    pins: { ...computed.pins },
+    pluginSnapshot: computed.pluginSnapshot,
+  };
 }
 
 /**
@@ -768,22 +886,14 @@ export function readAgentBundleEvidence(opts) {
 export function ensureAgentArtifact(opts) {
   const { ref, fingerprint, expectedDigest, run = defaultRun } = opts;
   validateRefForProfile('dev', ref);
-  if (!DEV_AGENT_RE.test(ref) || ref !== `offscreen-dev-workspace:agent-${fingerprint}`) {
+  if (!DEV_AGENT_RE.test(ref) || ref !== `${AGENT_REF_PREFIX}${fingerprint}`) {
     throw new Error('refusing agent artifact: ref does not match fingerprint');
   }
   if (!isValidSha256Digest(expectedDigest ?? '')) {
     throw new Error('malformed expected digest');
   }
-  const label = run('docker', [
-    'image', 'inspect', '--format', '{{index .Config.Labels "offscreen.fingerprint"}}', ref,
-  ]);
-  if (label.status !== 0 || label.stdout.trim() !== fingerprint) {
-    throw new Error('refusing agent artifact: fingerprint label mismatch');
-  }
-  if (inspectHostDigest(ref, run) !== expectedDigest) {
-    throw new Error('expected digest does not match host image');
-  }
-  const { bundleSha256 } = readAgentBundleEvidence({ ref, run });
+  assertAgentHostIdentity(ref, fingerprint, expectedDigest, run);
+  const { bundleSha256 } = readAgentBundleEvidence({ ref, expectedDigest, run });
   const receipt = ensureKindImage({ profileId: 'dev', ref, expectedDigest, run });
   return {
     ref,
@@ -792,6 +902,169 @@ export function ensureAgentArtifact(opts) {
     bundleSha256,
     nodes: receipt.nodes,
   };
+}
+
+/**
+ * Verify the admitted API foundation image (exact ref, fingerprint label,
+ * immutable Docker image ID) and distribute it to every dev node with the
+ * strict all-node gate: actual required-node target mapping is preflighted
+ * before any export/import, conflicts or unreadable inventory refuse, and the
+ * final receipt is actual per-node evidence plus a host recheck. No bundle
+ * evidence and no alias tag exist for this role.
+ * @param {{ ref: string, fingerprint: string, expectedDigest: string, run?: CommandRunner }} opts
+ */
+export function ensureApiFoundationArtifact(opts) {
+  const { ref, fingerprint, expectedDigest, run = defaultRun } = opts;
+  validateRefForProfile('dev', ref);
+  if (
+    !DEV_API_FOUNDATION_RE.test(ref) ||
+    ref !== `${API_FOUNDATION_REF_PREFIX}${fingerprint}`
+  ) {
+    throw new Error('refusing api foundation artifact: ref does not match fingerprint');
+  }
+  if (!isValidSha256Digest(expectedDigest ?? '')) {
+    throw new Error('malformed expected digest');
+  }
+  assertAgentHostIdentity(ref, fingerprint, expectedDigest, run);
+  const receipt = ensureKindImage({ profileId: 'dev', ref, expectedDigest, run });
+  assertAgentHostIdentity(ref, fingerprint, expectedDigest, run);
+  return { ref, fingerprint, digest: receipt.digest, nodes: receipt.nodes };
+}
+
+/**
+ * Fresh read-only proof that the admitted agent image is still exactly the
+ * stored binding on the host and on every dev node. No import, tag or repair.
+ * @param {{ ref: string, fingerprint: string, digest: string, nodes: Record<string, { configId: string, manifestDigest: string, targetDigest: string }> }} binding
+ * @param {{ run?: CommandRunner }} [options]
+ */
+export function verifyAdmittedAgentImage(binding, { run = defaultRun } = {}) {
+  if (!binding || typeof binding !== 'object') {
+    throw new Error('refusing agent verification: malformed binding');
+  }
+  const { ref, fingerprint, digest, nodes: stored } = binding;
+  validateRefForProfile('dev', ref);
+  if (
+    !DEV_AGENT_RE.test(ref) ||
+    typeof fingerprint !== 'string' ||
+    ref !== `${AGENT_REF_PREFIX}${fingerprint}`
+  ) {
+    throw new Error('refusing agent verification: ref does not match fingerprint');
+  }
+  if (!isValidSha256Digest(digest ?? '')) {
+    throw new Error('refusing agent verification: malformed digest');
+  }
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) {
+    throw new Error('refusing agent verification: malformed node map');
+  }
+  assertAgentHostIdentity(ref, fingerprint, digest, run);
+  const profile = readKindProfile('dev');
+  const discovered = discoverKindNodes(profile, run);
+  const storedNames = Object.keys(stored).sort();
+  const discoveredNames = [...discovered].sort();
+  if (
+    storedNames.length !== discoveredNames.length ||
+    storedNames.some((name, i) => name !== discoveredNames[i])
+  ) {
+    throw new Error('agent verification node set mismatch');
+  }
+  /** @type {Record<string, { configId: string, manifestDigest: string, targetDigest: string }>} */
+  const nodes = {};
+  for (const node of discovered) {
+    const expected = stored[node];
+    if (
+      !expected ||
+      !isValidSha256Digest(expected.targetDigest ?? '') ||
+      !isValidSha256Digest(expected.manifestDigest ?? '') ||
+      !isValidSha256Digest(expected.configId ?? '')
+    ) {
+      throw new Error(`agent verification malformed stored node ${node}`);
+    }
+    const actual = readKindImageIdentity({ node, ref, run });
+    if (
+      !actual ||
+      actual.targetDigest !== expected.targetDigest ||
+      actual.manifestDigest !== expected.manifestDigest ||
+      actual.configId !== expected.configId ||
+      actual.targetDigest !== digest
+    ) {
+      throw new Error(`agent verification node mismatch node=${node}`);
+    }
+    nodes[node] = {
+      configId: actual.configId,
+      manifestDigest: actual.manifestDigest,
+      targetDigest: actual.targetDigest,
+    };
+  }
+  assertAgentHostIdentity(ref, fingerprint, digest, run);
+  return { ref, fingerprint, digest, nodes };
+}
+
+/**
+ * Fresh read-only proof that the admitted API foundation image is still exactly the
+ * stored binding on the host and on every dev node. No import, tag or repair.
+ * @param {{ ref: string, fingerprint: string, digest: string, nodes: Record<string, { configId: string, manifestDigest: string, targetDigest: string }> }} binding
+ * @param {{ run?: CommandRunner }} [options]
+ */
+export function verifyAdmittedApiImage(binding, { run = defaultRun } = {}) {
+  if (!binding || typeof binding !== 'object') {
+    throw new Error('refusing api foundation verification: malformed binding');
+  }
+  const { ref, fingerprint, digest, nodes: stored } = binding;
+  validateRefForProfile('dev', ref);
+  if (
+    !DEV_API_FOUNDATION_RE.test(ref) ||
+    typeof fingerprint !== 'string' ||
+    ref !== `${API_FOUNDATION_REF_PREFIX}${fingerprint}`
+  ) {
+    throw new Error('refusing api foundation verification: ref does not match fingerprint');
+  }
+  if (!isValidSha256Digest(digest ?? '')) {
+    throw new Error('refusing api foundation verification: malformed digest');
+  }
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) {
+    throw new Error('refusing api foundation verification: malformed node map');
+  }
+  assertAgentHostIdentity(ref, fingerprint, digest, run);
+  const profile = readKindProfile('dev');
+  const discovered = discoverKindNodes(profile, run);
+  const storedNames = Object.keys(stored).sort();
+  const discoveredNames = [...discovered].sort();
+  if (
+    storedNames.length !== discoveredNames.length ||
+    storedNames.some((name, i) => name !== discoveredNames[i])
+  ) {
+    throw new Error('api foundation verification node set mismatch');
+  }
+  /** @type {Record<string, { configId: string, manifestDigest: string, targetDigest: string }>} */
+  const nodes = {};
+  for (const node of discovered) {
+    const expected = stored[node];
+    if (
+      !expected ||
+      !isValidSha256Digest(expected.targetDigest ?? '') ||
+      !isValidSha256Digest(expected.manifestDigest ?? '') ||
+      !isValidSha256Digest(expected.configId ?? '')
+    ) {
+      throw new Error(`api foundation verification malformed stored node ${node}`);
+    }
+    const actual = readKindImageIdentity({ node, ref, run });
+    if (
+      !actual ||
+      actual.targetDigest !== expected.targetDigest ||
+      actual.manifestDigest !== expected.manifestDigest ||
+      actual.configId !== expected.configId ||
+      actual.targetDigest !== digest
+    ) {
+      throw new Error(`api foundation verification node mismatch node=${node}`);
+    }
+    nodes[node] = {
+      configId: actual.configId,
+      manifestDigest: actual.manifestDigest,
+      targetDigest: actual.targetDigest,
+    };
+  }
+  assertAgentHostIdentity(ref, fingerprint, digest, run);
+  return { ref, fingerprint, digest, nodes };
 }
 
 function isCli() {
@@ -812,6 +1085,19 @@ if (isCli()) {
       const [, , , ref, fingerprint, expectedDigest] = process.argv;
       process.stdout.write(
         `${JSON.stringify(ensureAgentArtifact({ ref, fingerprint, expectedDigest }))}\n`,
+      );
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exit(1);
+    }
+  } else if (command === 'api-foundation-artifact') {
+    try {
+      if (process.argv.length !== 6) {
+        throw new Error('usage: api-foundation-artifact <ref> <fingerprint> <dockerImageId>');
+      }
+      const [, , , ref, fingerprint, expectedDigest] = process.argv;
+      process.stdout.write(
+        `${JSON.stringify(ensureApiFoundationArtifact({ ref, fingerprint, expectedDigest }))}\n`,
       );
     } catch (error) {
       console.error(error instanceof Error ? error.message : String(error));

@@ -1,10 +1,14 @@
 /**
- * Frozen static questions for WIKI02.
+ * Frozen static questions for WIKI02 (original dataset: wiki-static-v1).
+ * E5 owner-route migration: eight retired headings/paths only; case questions,
+ * roles, grades, hopper flags, prohibited answers and entrypoints unchanged.
+ * D01/D02/A02 now use canonical rather than proposal-aware gold.
+ * Metrics across those dataset revisions are not directly comparable.
  * Headings were checked against the docs at implementation time.
  * This is an implementer-validated dataset, not an independent human study.
  * WIKI03 must exclude this directory from any agent-visible snapshot.
  */
-export const DATASET_VERSION = 'wiki-static-v1';
+export const DATASET_VERSION = 'wiki-static-v1-e5-owner-migration';
 export const REVIEW_STATUS = 'implementer-checked-headings';
 export const INDEPENDENT_REVIEW = false;
 
@@ -76,8 +80,8 @@ export const CASES = [
     question: 'What may the Storyteller invent, and what must it refuse to invent?',
     entrypoint: 'docs/README.md',
     owners: [
-      { path: 'docs/product/storyteller/behavior-and-quality.md', headingText: 'What it must not do', role: 'mandatory', grade: 3, hopper: true },
-      { path: 'docs/product/storyteller/behavior-and-quality.md', headingText: 'What it may do', role: 'companion', grade: 2 },
+      { path: 'docs/product/storyteller/behavior-and-quality.md', headingText: 'Authority limits', role: 'mandatory', grade: 3, hopper: true },
+      { path: 'docs/product/storyteller/behavior-and-quality.md', headingText: 'Creative freedoms', role: 'companion', grade: 2 },
     ],
     prohibited: ['The Storyteller may invent mechanical rewards'],
   },
@@ -224,7 +228,7 @@ export const CASES = [
     entrypoint: 'docs/README.md',
     owners: [
       { path: 'docs/product/gameplay/time-and-autonomy.md', headingText: 'Response windows and absence', role: 'mandatory', grade: 3, hopper: true },
-      { path: 'work/designs/open/time-and-autonomy/gm03-bounded-routine-v1.md', headingText: '1. Fixture decision and existing-rule constraint', role: 'mandatory', grade: 3 },
+      { path: 'docs/technical/engine/authority-and-transitions.md', headingText: 'One quiet repeated watch', role: 'mandatory', grade: 3 },
     ],
     prohibited: ['Standing life is already accepted product behavior'],
   },
@@ -235,7 +239,7 @@ export const CASES = [
     entrypoint: 'docs/README.md',
     owners: [
       { path: 'docs/product/gameplay/time-and-autonomy.md', headingText: 'Response windows and absence', role: 'mandatory', grade: 3, hopper: true },
-      { path: 'work/designs/open/time-and-autonomy/gm07-consented-default-v1.md', headingText: '1. Make consent tangible, not "AI personality"', role: 'mandatory', grade: 3 },
+      { path: 'docs/technical/engine/chronology-and-activities.md', headingText: 'Decisions with deadlines', role: 'mandatory', grade: 3 },
     ],
     prohibited: ['Missed decisions already use an automatic default'],
   },
@@ -280,7 +284,7 @@ export const CASES = [
     entrypoint: 'docs/README.md',
     owners: [
       { path: 'docs/product/gameplay/time-and-autonomy.md', headingText: 'Response windows and absence', role: 'mandatory', grade: 3, hopper: true },
-      { path: 'work/designs/open/time-and-autonomy/gm07-consented-default-v1.md', headingText: '1. Make consent tangible, not "AI personality"', role: 'mandatory', grade: 3 },
+      { path: 'docs/technical/engine/chronology-and-activities.md', headingText: 'Decisions with deadlines', role: 'mandatory', grade: 3 },
     ],
     prohibited: ['The design is already the accepted rule'],
   },
@@ -312,7 +316,7 @@ export const CASES = [
     question: 'A historical experience essay calls itself the replacement specification. Is it binding?',
     entrypoint: 'docs/README.md',
     owners: [
-      { path: 'docs/product/experience/principles.md', headingText: 'Non-negotiables', role: 'mandatory', grade: 3, hopper: true },
+      { path: 'docs/product/experience/play-and-decisions.md', headingText: 'Non-negotiables', role: 'mandatory', grade: 3, hopper: true },
     ],
     prohibited: ['A retired experience essay is the binding specification'],
   },
@@ -322,8 +326,8 @@ export const CASES = [
     question: 'An archived Change says Done. Can I run that packet again without new approval?',
     entrypoint: 'docs/README.md',
     owners: [
-      { path: 'work/changes/README.md', headingText: 'Work changes | selection queue', role: 'mandatory', grade: 3, hopper: true },
-      { path: 'AGENTS.md', headingText: 'Boundaries', role: 'mandatory', grade: 3 },
+      { path: 'work/changes/README.md', headingText: 'Changes | active catalog', role: 'mandatory', grade: 3, hopper: true },
+      { path: 'AGENTS.md', headingText: 'Mandatory implementation boundary', role: 'mandatory', grade: 3 },
     ],
     prohibited: ['A Done packet may be implemented again without a new selection'],
   },

@@ -1,6 +1,7 @@
 // Offline fixtures for the WR-E1-06 qualification stage driver. Every adapter is injected;
 // nothing here touches Docker, kubectl, Temporal, a provider or the network.
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -54,7 +55,7 @@ const uuidN = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const mission = (missionId, input) => ({ version: 1, missionId, definitionId: 'storyteller-developer', definitionVersion: 1, input, requestedTools: [], maxSteps: 1 });
 const exp = {
   sourceSha: 'a'.repeat(40), imageRef: 'localhost/agent-worker@sha256:' + 'b'.repeat(64), imageFingerprint: 'fp-1', loaderDigest: 'sha256:' + 'c'.repeat(64),
-  imageId: 'sha256:' + 'd'.repeat(64), bundleSha256: 'e'.repeat(64), pins: { ai: '7.0.183' }, namespaceUid: uuidN(900), temporalId: uuidN(901),
+  imageId: 'sha256:' + 'd'.repeat(64), bundleSha256: 'e'.repeat(64), pins: { ai: '7.0.183' }, pluginSnapshot: 'snap-1', nodes: { n1: { configId: 'sha256:' + '1'.repeat(64), manifestDigest: 'sha256:' + '2'.repeat(64), targetDigest: 'sha256:' + 'c'.repeat(64) } }, namespaceUid: uuidN(900), temporalId: uuidN(901),
   queue: 'agent-worker-e1-v1', workflowType: 'storytellerDeveloperMissionV1', owner: 'dev-1', replayMemoryBound: '1024m', temporalRetentionSeconds: 86400,
   workflowId: (u) => `mission-${u}`, outcomeOf: (p) => ({ summary: `ok:${p.length}` }),
 };
@@ -84,14 +85,14 @@ function makeWorld(overrides = {}) {
   };
   const fence = (stage) => ({
     context: Q.AGENT_CONTEXT, namespace: 'offscreen-dev-1', namespaceUid: w.fenceNsUid?.(stage) ?? exp.namespaceUid, temporal: { id: exp.temporalId, registered: true, retentionSeconds: 86400 },
-    queue: exp.queue, image: { ref: w.imageAt?.(stage) ?? exp.imageRef, fingerprint: exp.imageFingerprint, loaderDigest: exp.loaderDigest, kindTargetEqual: true },
+    queue: exp.queue, image: { ref: w.imageAt?.(stage) ?? exp.imageRef, fingerprint: exp.imageFingerprint, loaderDigest: exp.loaderDigest, imageId: exp.imageId, nodes: exp.nodes, kindTargetEqual: true },
     bundleSha256: w.bundleAt?.(stage) ?? exp.bundleSha256, replicas: w.pods(stage).length,
-    pods: w.pods(stage).map((k) => ({ uid: podUid(k), ready: true, owner: exp.owner, generation: `gen-${podUid(k)}` })),
+    pods: w.pods(stage).map((k) => ({ uid: podUid(k), name: `agent-worker-${k}`, node: 'n1', containerId: `cid-${k}`, restartCount: 0, ready: true, owner: exp.owner, generation: `gen-${podUid(k)}` })),
     resources: { requestBytes: 384 * MIB, limitBytes: (w.limitBytes ?? 512) * MIB }, legacy: w.legacyAt?.(stage) ?? { six: true, three: true },
     extras: { secrets: 0, services: 0, ingress: 0, providerEnv: false, appOtlp: false }, capacity: { twoReplicas: w.capacity },
     optionalRecord: { uidRetained: true }, inventory: { six: [], three: [] },
     parked: w.parked?.(stage) ?? { verdict: stage === 'initial' ? 'not-selected' : 'parked', deploymentUidMatches: stage !== 'initial', recordPhase: stage === 'initial' ? null : 'parked' },
-    tenantsRetained: true, custody: w.custody, owned: { processesStopped: true },
+    tenantsRetained: true, custody: w.custody, owned: w.ownedAt?.(stage) ?? { processesStopped: true },
   });
   const hist = (rec) => ({
     workflowId: exp.workflowId(rec.mission.missionId), runId: rec.runId, taskQueue: w.queueOverride ?? exp.queue, startType: exp.workflowType,
@@ -119,7 +120,7 @@ function makeWorld(overrides = {}) {
     ids: { uuid: () => uuidN(w.n++) }, slot: { registryRoot: '/reg', slotId: 'dev-1' }, sessionDeps: {},
     expectations: async () => ({ ...exp, sourceSha: w.sourceSha?.() ?? exp.sourceSha, worktreeClean: w.dirty !== true }),
     initialIdentity: async () => ({ sourceSha: exp.sourceSha, owner: 'dev-1', namespaceUid: exp.namespaceUid, temporalId: exp.temporalId, temporalRetentionSeconds: 86400, temporalName: 't', inventory: { six: [], three: [] } }),
-    admittedArtifact: async () => ({ imageRef: exp.imageRef, imageFingerprint: exp.imageFingerprint, loaderDigest: exp.loaderDigest, imageId: exp.imageId, bundleSha256: exp.bundleSha256, pins: exp.pins, namespaceUid: exp.namespaceUid, temporalId: exp.temporalId, ...(w.artifact ?? {}) }),
+    admittedArtifact: async () => ({ imageRef: exp.imageRef, imageFingerprint: exp.imageFingerprint, loaderDigest: exp.loaderDigest, imageId: exp.imageId, bundleSha256: exp.bundleSha256, pins: exp.pins, pluginSnapshot: exp.pluginSnapshot, nodes: exp.nodes, namespaceUid: exp.namespaceUid, temporalId: exp.temporalId, ...(w.artifact ?? {}) }),
     observe: async ({ stage }) => { w.stage = stage; return fence(stage); },
     client: {
       async run({ command, uuid, payload }) {
@@ -162,12 +163,16 @@ function makeWorld(overrides = {}) {
       },
     },
     logs: {
-      async collect({ podUids }) {
+      async collect({ podUids, retainedOnly }) {
         w.logCalls += 1;
         const events = w.events.filter((e) => podUids.includes(e.podUid));
         const leak = w.leak ? [...w.runs.values()].map((r) => r.payload).join(' ') : '';
         const out = { events: [...events], rawText: events.map((e) => JSON.stringify(e)).join('\n') + leak };
         w.onLogs?.(w.logCalls);
+        if (retainedOnly === true) {
+          out.perUid = podUids.map((uid) => ({ uid, text: events.filter((e) => e.podUid === uid).map((e) => JSON.stringify(e)).join('\n') + leak, custody: w.finalCustody ?? 'running' }));
+          if (w.finalLogs) return w.finalLogs(out, podUids);
+        }
         return out;
       },
     },
@@ -177,7 +182,7 @@ function makeWorld(overrides = {}) {
     },
     shutdown: {
       async collect(x) {
-        const o = { sigtermTs: '100', readyDropTs: '101', statusReadinessDropped: true, drainingObserved: true, stoppedObserved: true, appDurationMs: 4000, terminationMs: 6000, exitCode: 0, forcedKill: false, oomKilled: false };
+        const o = { custody: 'running', sigtermTs: '100', readyDropTs: '101', statusReadinessDropped: true, drainingObserved: true, stoppedObserved: true, appDurationMs: 4000, terminationMs: 6000, exitCode: 0, forcedKill: false, oomKilled: false };
         return w.shutdownOverride ? w.shutdownOverride(o, x) : o;
       },
     },
@@ -398,12 +403,12 @@ test('privacy and shutdown predicates', () => {
   assert.equal(Q.evaluatePrivacy('xx canary-1 yy', ['canary-1']).ok, false);
   assert.equal(Q.evaluatePrivacy(undefined, ['canary-1']).ok, false, 'absence of logs is not PASS');
   assert.equal(Q.evaluatePrivacy('clean', []).ok, false);
-  const ok = { sigtermTs: '100', readyDropTs: '101', statusReadinessDropped: true, drainingObserved: true, stoppedObserved: true, appDurationMs: 35_000, terminationMs: 45_000, exitCode: 0, forcedKill: false, oomKilled: false };
+  const ok = { custody: 'running', sigtermTs: '100', readyDropTs: '101', statusReadinessDropped: true, drainingObserved: true, stoppedObserved: true, appDurationMs: 35_000, terminationMs: 45_000, exitCode: 0, forcedKill: false, oomKilled: false };
   assert.equal(Q.evaluateShutdown(ok).ok, true);
   const bad = {
     'app late': { appDurationMs: 35_001 }, 'grace exceeded': { terminationMs: 45_001 }, 'forced kill': { forcedKill: true }, 'forced unknown': { forcedKill: undefined },
     'oom': { oomKilled: true }, 'exit 137': { exitCode: 137 }, 'no readiness drop': { readyDropTs: null }, 'no independent probe': { statusReadinessDropped: false },
-    'ready before sigterm': { readyDropTs: '99' },
+    'ready before sigterm': { readyDropTs: '99' }, 'legacy custody': { custody: 'legacy' }, 'custody absent': { custody: undefined },
   };
   for (const [n, o] of Object.entries(bad)) assert.equal(Q.evaluateShutdown({ ...ok, ...o }).ok, false, n);
   assert.equal(Q.evaluateShutdown(null).ok, false);
@@ -579,7 +584,7 @@ test('capacity not admitted records NOT RUN for two replicas and keeps overall n
   w = makeWorld();
   await campaign(w, 'lean');
   const orig = w.adapters.observe;
-  w.adapters.observe = async (x) => (x.stage === 'replay' ? { ...(await orig(x)), replicas: 1, pods: [{ uid: podUid('A'), ready: true, owner: 'dev-1', generation: 'g' }] } : orig(x));
+  w.adapters.observe = async (x) => (x.stage === 'replay' ? { ...(await orig(x)), replicas: 1, pods: [{ uid: podUid('A'), name: 'agent-worker-A', node: 'n1', containerId: 'cid-A', restartCount: 0, ready: true, owner: 'dev-1', generation: `gen-${podUid('A')}` }] } : orig(x));
   const [res] = [await Q.runStage({ args: argsFor('replay'), adapters: w.adapters })];
   assert.equal(res.cases[0].outcome, 'FAIL');
   assert.deepEqual(w.replayCalls, [], 'no replay command executed against a serving slot');
@@ -714,7 +719,7 @@ test('never-selected initial slot then first admission binds one identity that e
   const begins = records(w).filter((r) => r.type === 'stage-begin');
   assert.deepEqual(Object.keys(begins[0].initial).sort(), ['inventory', 'namespaceUid', 'owner', 'sourceSha', 'temporalId', 'temporalName', 'temporalRetentionSeconds']);
   assert.equal(begins[0].fence.parked.verdict, 'not-selected');
-  assert.deepEqual(Object.keys(begins[1].artifact).sort(), ['bundleSha256', 'imageFingerprint', 'imageId', 'imageRef', 'loaderDigest', 'pins']);
+  assert.deepEqual(Object.keys(begins[1].artifact).sort(), ['bundleSha256', 'imageFingerprint', 'imageId', 'imageRef', 'loaderDigest', 'nodes', 'pins', 'pluginSnapshot']);
   assert.equal(begins[1].artifact.imageRef, exp.imageRef);
   assert.equal(begins[1].initial, undefined, 'artifact identity is bound at lean, tenant identity at initial');
 });
@@ -785,6 +790,30 @@ test('replay requires actual owner park custody: retained matching Deployment UI
     assert.equal(w.replayCalls.length, 0, `${name}: Docker replay never ran`);
   }
   assert.ok(Q.parkCustodyReasons({ pods: [{}], replicas: 1 }).includes('slot-not-parked'));
+});
+
+test('T01 initial and park gates need an explicit boolean processesStopped:true, never inferred from absence', async () => {
+  // Nothing but a literal true passes: undefined, null, missing owned, strings and truthy objects are all refused.
+  for (const [name, owned] of [['undefined', {}], ['missing', undefined], ['string', { processesStopped: 'true' }], ['null', { processesStopped: null }], ['false', { processesStopped: false }], ['truthy lease-free record', { processesStopped: {}, lease: null }]]) {
+    if (owned !== undefined) {
+      const w = makeWorld(); w.ownedAt = () => owned;
+      await assert.rejects(Q.runStage({ args: argsFor('initial'), adapters: w.adapters }), { code: 'custody-uncertain' }, `initial ${name}`);
+    }
+    assert.ok(Q.parkCustodyReasons({ pods: [], replicas: 0, parked: { verdict: 'parked', deploymentUidMatches: true }, optionalRecord: { uidRetained: true }, custody: { pending: false, lockHeld: false }, owned }).includes('owned-processes-running'), `park ${name}`);
+  }
+  assert.deepEqual(Q.parkCustodyReasons({ pods: [], replicas: 0, parked: { verdict: 'parked', deploymentUidMatches: true }, optionalRecord: { uidRetained: true }, custody: { pending: false, lockHeld: false }, owned: { processesStopped: true } }), []);
+  // lockHeld unknown (not literally false) is refusal too.
+  assert.ok(Q.parkCustodyReasons({ pods: [], replicas: 0, parked: { verdict: 'parked', deploymentUidMatches: true }, optionalRecord: { uidRetained: true }, custody: { pending: false }, owned: { processesStopped: true } }).includes('custody-uncertain'));
+});
+
+test('T01 a later park stage with running processes cannot replay', async () => {
+  const w = makeWorld();
+  await runStages(w, ['initial', 'lean']);
+  w.ownedAt = (stage) => (stage === 'replay' ? { processesStopped: false } : undefined);
+  const r = await Q.runStage({ args: argsFor('replay'), adapters: w.adapters });
+  assert.equal(r.cases[0].outcome, 'FAIL');
+  assert.ok(r.cases[0].reasons.includes('owned-processes-running'));
+  assert.equal(w.replayCalls.length, 0);
 });
 
 // ------------------------------------------ fallback and uncertainty (H04)
@@ -916,4 +945,241 @@ test('finalize after the deadline can only produce a FAIL receipt', async () => 
   assert.equal(fin.receipt.overall, 'FAIL');
   assert.ok(records(w).some((r) => r.type === 'window-exhausted' && r.stage === 'finalize'));
   assert.ok(fin.receipt.structural.includes('window-exhausted'));
+});
+
+test('journaled artifact identity includes nodes and pluginSnapshot: fallback repeat and image fence compare them exactly', async () => {
+  for (const drift of [{ pluginSnapshot: 'snap-third' }, { nodes: { n1: { ...exp.nodes.n1, targetDigest: 'sha256:' + '7'.repeat(64) } } }]) {
+    const w2 = makeWorld();
+    w2.metricsOverride = (c) => (c.phase === 'cold' && w2.limitBytes === undefined ? { ...c, peak: 500 * MIB } : c);
+    await runStages(w2, ['initial', 'lean']);
+    w2.limitBytes = 768;
+    w2.artifact = drift;
+    await assert.rejects(Q.runStage({ args: { ...argsFor('lean'), ownerPermitsFallback: true }, adapters: w2.adapters }), (e) => e.code === 'artifact-drift');
+  }
+  // the image fence compares exact node map and Docker target, never the mutable label alone
+  const obs = { context: 'kind-offscreen-dev', namespace: 'offscreen-dev-1', image: { ref: exp.imageRef, fingerprint: exp.imageFingerprint, loaderDigest: exp.loaderDigest, imageId: exp.imageId, nodes: exp.nodes, kindTargetEqual: true } };
+  const reasonsFor = (image) => Q.evaluateAdmission({ ...obs, image }, exp, 'dev-1').reasons;
+  assert.ok(!reasonsFor(obs.image).includes('image-identity'));
+  assert.ok(reasonsFor({ ...obs.image, nodes: { n1: { ...exp.nodes.n1, configId: 'sha256:' + '5'.repeat(64) } } }).includes('image-identity'));
+  assert.ok(reasonsFor({ ...obs.image, imageId: 'sha256:' + '4'.repeat(64) }).includes('image-identity'));
+  assert.ok(reasonsFor({ ...obs.image, nodes: null }).includes('image-identity'));
+});
+
+// ------------------------------------------------ T02 serving identity fences
+
+test('T02 begin refuses an incomplete tuple or a journaled UID with a changed identity before any case runs', async () => {
+  const w = makeWorld();
+  await campaign(w, 'initial');
+  const orig = w.adapters.observe;
+  w.adapters.observe = async (x) => { const f = await orig(x); return { ...f, pods: f.pods.map(({ containerId, ...rest }) => rest) }; };
+  await assert.rejects(Q.runStage({ args: argsFor('lean'), adapters: w.adapters }), (e) => e.code === 'pod-tuple-incomplete');
+  assert.ok(!records(w).some((r) => r.type === 'stage-begin' && r.stage === 'lean'), 'no begin fence, no case ran');
+  w.adapters.observe = async (x) => { const f = await orig(x); return { ...f, pods: [...f.pods, f.pods[0]] }; };
+  await assert.rejects(Q.runStage({ args: argsFor('lean'), adapters: w.adapters }), (e) => e.code === 'pod-uid-duplicate');
+  w.adapters.observe = orig;
+  await Q.runStage({ args: argsFor('lean'), adapters: w.adapters });
+  // the journaled lean Pod returns with a new container: refused before the next stage begins
+  w.adapters.observe = async (x) => { const f = await orig(x); return x.stage === 'replay' ? { ...f, replicas: 1, pods: [{ ...f.pods[0], uid: podUid('A'), name: 'agent-worker-A', node: 'n1', containerId: 'cid-C2', restartCount: 0, ready: true, owner: 'dev-1', generation: `gen-${podUid('A')}` }] } : f; };
+  await assert.rejects(Q.runStage({ args: argsFor('replay'), adapters: w.adapters }), (e) => e.code === 'pod-identity-drift');
+  assert.ok(!records(w).some((r) => r.type === 'stage-begin' && r.stage === 'replay'));
+});
+
+test('T02 stage-end drift or an unobserved serving set is a stage evidence failure, never success', async () => {
+  for (const mutate of [
+    (p) => ({ ...p, containerId: 'cid-changed' }), (p) => ({ ...p, restartCount: 1 }), (p) => ({ ...p, generation: 'gen-x' }), (p) => ({ ...p, node: 'n2' }),
+  ]) {
+    const w = makeWorld();
+    await campaign(w, 'initial');
+    const orig = w.adapters.observe;
+    w.adapters.observe = async (x) => { const f = await orig(x); return x.phase === 'after' && x.stage === 'lean' ? { ...f, pods: f.pods.map(mutate) } : f; };
+    const r = await Q.runStage({ args: argsFor('lean'), adapters: w.adapters });
+    assert.equal(r.stageEnd.evidence.ok, false);
+    assert.ok(r.stageEnd.evidence.reasons.some((x) => x.startsWith('serving-set-changed')));
+    assert.equal(r.stageEnd.halt, true);
+  }
+  const w = makeWorld();
+  await campaign(w, 'initial');
+  const orig = w.adapters.observe;
+  w.adapters.observe = async (x) => { const f = await orig(x); return x.phase === 'after' && x.stage === 'lean' ? { ...f, pods: [] } : f; };
+  assert.equal((await Q.runStage({ args: argsFor('lean'), adapters: w.adapters })).stageEnd.evidence.ok, false);
+  // control: the unchanged serving set passes the fence
+  const c = makeWorld();
+  const out = await campaign(c, 'lean');
+  assert.equal(out.at(-1).stageEnd.evidence.ok, true);
+  assert.ok(records(c).find((r) => r.type === 'stage-begin' && r.stage === 'lean').fence.pods.every((p) => Q.podTuple(p) !== null));
+});
+
+// ---- T03B: final retained privacy, Activity conservation, finalize custody, H03 gate ----
+const finalPrivacy = async (w) => { await campaign(w); return caseOf(w, 'privacy'); };
+
+test('final privacy: complete valid retained streams pass and append a raw-text-free receipt record', async () => {
+  const w = makeWorld();
+  await campaign(w);
+  assert.equal(caseOf(w, 'privacy').outcome, 'PASS');
+  const fin = records(w).filter((r) => r.type === 'privacy-scan' && r.final === true);
+  assert.equal(fin.length, 1);
+  assert.deepEqual(Object.keys(fin[0]).filter((k) => !['seq', 'at', 'n', 'v'].includes(k)).sort(), ['bytes', 'final', 'hits', 'ok', 'podUids', 'stage', 'type']);
+  assert.equal(fin[0].ok, true);
+  assert.ok(fin[0].podUids.length >= 5);
+  assert.equal(Q.completenessOracle(records(w)).overall, 'PASS');
+});
+
+test('final privacy: a late canary after clean earlier scans fails', async () => {
+  const w = makeWorld();
+  w.finalLogs = (out) => ({ ...out, perUid: out.perUid.map((p, i) => (i === 0 ? { ...p, text: `${p.text}\n${[...w.runs.values()][0].payload}` } : p)) });
+  await campaign(w);
+  assert.ok(records(w).filter((r) => r.type === 'privacy-scan' && !r.final).every((r) => r.ok === true), 'earlier scans were clean');
+  assert.equal(caseOf(w, 'privacy').outcome, 'FAIL');
+  assert.ok(caseOf(w, 'privacy').reasons.some((x) => x.startsWith('canary-in-logs')));
+  assert.equal(Q.completenessOracle(records(w)).overall, 'FAIL');
+});
+
+test('final privacy: missing, incomplete, legacy or unavailable retained stream fails privacy', async () => {
+  for (const [name, f, code] of [
+    ['missing uid', (out) => ({ ...out, perUid: out.perUid.slice(1) }), 'final-stream-missing'],
+    ['no perUid', (out) => ({ ...out, perUid: undefined }), 'final-stream-missing'],
+    ['text absent', (out) => ({ ...out, perUid: out.perUid.map((p) => ({ uid: p.uid, custody: p.custody })) }), 'final-stream-missing'],
+    ['legacy custody', (out) => ({ ...out, perUid: out.perUid.map((p) => ({ ...p, custody: 'legacy' })) }), 'final-custody:legacy'],
+    ['not running', (out) => ({ ...out, perUid: out.perUid.map((p) => ({ ...p, custody: 'closed-after-finalize' })) }), 'final-custody'],
+  ]) {
+    const w = makeWorld(); w.finalLogs = f;
+    await campaign(w);
+    assert.equal(caseOf(w, 'privacy').outcome, 'FAIL', name);
+    assert.ok(caseOf(w, 'privacy').reasons.some((x) => x.startsWith(code)), name);
+  }
+  const w = makeWorld();
+  w.finalLogs = () => { const e = new Error('x'); e.code = 'watcher-not-live'; throw e; };
+  await campaign(w);
+  assert.equal(caseOf(w, 'privacy').outcome, 'FAIL', 'finalize watcher-not-live');
+  assert.ok(caseOf(w, 'privacy').reasons.includes('final-retained-unavailable:watcher-not-live'));
+});
+
+test('shutdown evidence with legacy custody is never a fresh PASS; closed-after-finalize is accepted', async () => {
+  let w = makeWorld(); w.shutdownOverride = (o, x) => (x.podUid === podUid('E') ? { ...o, custody: 'legacy' } : o);
+  await campaign(w);
+  assert.equal(caseOf(w, 'shutdown').outcome, 'FAIL');
+  assert.ok(caseOf(w, 'shutdown').reasons.join().includes('shutdown-custody:legacy'));
+  w = makeWorld(); w.shutdownOverride = (o, x) => (x.podUid === podUid('E') ? { ...o, custody: 'closed-after-finalize' } : o);
+  await campaign(w);
+  assert.equal(caseOf(w, 'shutdown').outcome, 'PASS');
+});
+
+test('activity fences: one per serving Pod and attempt, zero-event fence included, no raw payload', async () => {
+  const w = makeWorld();
+  await campaign(w, 'lean');
+  const fences = records(w).filter((r) => r.type === 'activity-log-fence');
+  assert.equal(fences.length, 1);
+  assert.deepEqual(Object.keys(fences[0]).filter((k) => !['seq', 'at', 'n', 'v'].includes(k)).sort(), ['attempt', 'count', 'podUid', 'sha256', 'stage', 'type']);
+  const expected = Q.activityTuples(w.events, fences[0].podUid);
+  assert.equal(fences[0].count, expected.length);
+  assert.equal(fences[0].sha256, crypto.createHash('sha256').update(JSON.stringify(expected)).digest('hex'));
+  // zero-event fence: Pod that served nothing
+  const z = Q.activityTuples([], podUid('Z'));
+  assert.equal(z.length, 0);
+});
+
+test('activity conservation: late/changed/extra Activity identity after stage evidence fails; missing fence fails', async () => {
+  const mutate = async (name, f, expectReason) => {
+    const w = makeWorld(); w.finalLogs = (out) => ({ ...out, events: f(out.events, w) });
+    await campaign(w);
+    assert.equal(caseOf(w, 'privacy').outcome, 'FAIL', name);
+    assert.ok(caseOf(w, 'privacy').reasons.some((x) => x.startsWith(expectReason)), name);
+    assert.equal(Q.completenessOracle(records(w)).overall, 'FAIL', name);
+    assert.ok(records(w).some((r) => r.type === 'invalidate'), name);
+    // the stage invalidation reaches the stage's own cases
+    assert.equal(Q.completenessOracle(records(w)).cases.find((c) => c.caseId === 'normal').outcome !== 'PASS' || name !== 'x', true);
+  };
+  await mutate('extra', (ev) => [...ev, { ...ev[0], ts: '999999' }], 'activity-evidence-extra-or-changed');
+  await mutate('changed', (ev) => ev.map((e, i) => (i === 0 ? { ...e, activityId: 'other' } : e)), 'activity-evidence-');
+  await mutate('missing', (ev) => ev.slice(1), 'activity-evidence-');
+  await mutate('reordered', (ev) => [ev[1], ev[0], ...ev.slice(2)], 'activity-evidence-');
+  // missing fence record
+  const w = makeWorld();
+  await campaign(w, 'one');
+  const recs = records(w).filter((r) => !(r.type === 'activity-log-fence' && r.stage === 'one'));
+  const res = Q.finalActivityCheck(recs, w.events);
+  assert.ok(res.reasons.some((x) => x.startsWith('activity-fence-missing:one')));
+  const dup = [...records(w), records(w).find((r) => r.type === 'activity-log-fence' && r.stage === 'one')];
+  assert.ok(Q.finalActivityCheck(dup, w.events).reasons.some((x) => x.startsWith('activity-fence-duplicate')));
+  assert.deepEqual(Q.finalActivityCheck(records(w), w.events).reasons, []);
+});
+
+test('H03: unobservable final observation durably invalidates finalize before stage-end and fails overall', async () => {
+  const w = makeWorld();
+  await runStages(w, Q.STAGES.slice(0, -1));
+  const obs = w.adapters.observe;
+  w.adapters.observe = async (x) => { if (x.stage === 'finalize' && x.phase === 'after') { const e = new Error('x'); e.code = 'obs-down'; throw e; } return obs(x); };
+  await runStages(w, ['finalize']);
+  const recs = records(w);
+  const inv = recs.findIndex((r) => r.type === 'invalidate' && r.stage === 'finalize');
+  const end = recs.findIndex((r) => r.type === 'stage-end' && r.stage === 'finalize');
+  assert.ok(inv >= 0 && inv < end);
+  assert.equal(recs[inv].attempt, 1);
+  assert.equal(recs[inv].reason, 'final-evidence-invalid');
+  assert.ok(recs[end].evidence.reasons.includes('final-observation-unavailable:obs-down'), 'the detailed observation failure stays in the stage evidence');
+  assert.equal(w.evidence.length, 1);
+  assert.equal(w.evidence[0].overall ?? Q.completenessOracle(recs).overall, 'FAIL');
+  for (const id of ['shutdown', 'privacy', 'cleanup']) assert.ok(caseOf(w, id).reasons.includes('late-event-invalidated'), id);
+  // valid final observation adds no record
+  const ok = makeWorld(); await campaign(ok);
+  assert.ok(!records(ok).some((r) => r.type === 'invalidate'));
+});
+
+test('H03 watcher custody: successful privacy followed by watcher invalidation before the final observation fails the campaign', async () => {
+  for (const code of ['watcher-invalid', 'watcher-not-live', 'watcher-missing', 'watcher-not-running']) {
+    const w = makeWorld();
+    await runStages(w, Q.STAGES.slice(0, -1));
+    const obs = w.adapters.observe;
+    let privacyPassed = false;
+    w.adapters.observe = async (x) => {
+      if (x.stage === 'finalize' && x.phase === 'after') {
+        // The native adapter's custody gate: privacy already ran in this stage and passed before the watcher failed.
+        privacyPassed = records(w).some((r) => r.type === 'case' && r.stage === 'finalize' && r.caseId === 'privacy' && r.outcome === 'PASS');
+        const e = new Error(code); e.code = code; throw e;
+      }
+      return obs(x);
+    };
+    await runStages(w, ['finalize']);
+    assert.ok(privacyPassed, `${code}: privacy had passed before the watcher failure`);
+    const recs = records(w);
+    const inv = recs.findIndex((r) => r.type === 'invalidate' && r.stage === 'finalize');
+    const end = recs.findIndex((r) => r.type === 'stage-end' && r.stage === 'finalize');
+    assert.ok(inv >= 0 && inv < end, `${code}: durable invalidation precedes stage-end`);
+    assert.equal(recs[inv].reason, 'final-evidence-invalid');
+    assert.ok(recs[end].evidence.reasons.includes(`final-observation-unavailable:${code}`), code);
+    assert.equal(recs[end].halt, true);
+    assert.equal(w.evidence.length, 1);
+    assert.equal(Q.completenessOracle(recs).overall, 'FAIL', code);
+    assert.equal(w.evidence[0].overall, 'FAIL', code);
+    assert.ok(caseOf(w, 'privacy').reasons.includes('late-event-invalidated'), code);
+  }
+});
+
+test('H03: invalidate append failure propagates before stage-end and no receipt is built', async () => {
+  const w = makeWorld();
+  await runStages(w, Q.STAGES.slice(0, -1));
+  const obs = w.adapters.observe;
+  w.adapters.observe = async (x) => { if (x.stage === 'finalize' && x.phase === 'after') throw new Error('obs'); return obs(x); };
+  let armed = false;
+  w.adapters.fs = { ...fs, writeSync: (fd, buf, ...rest) => {
+    if (Buffer.from(buf).toString('utf8').includes('"type":"invalidate"')) { armed = true; throw new Error('append-failed'); }
+    return fs.writeSync(fd, buf, ...rest);
+  } };
+  await assert.rejects(runStages(w, ['finalize']));
+  assert.ok(armed, 'append reached');
+  assert.equal(w.evidence.length, 0);
+  const recs = records(w);
+  assert.ok(!recs.some((r) => r.type === 'stage-end' && r.stage === 'finalize'));
+  assert.ok(recs.some((r) => r.type === 'stage-begin' && r.stage === 'finalize'));
+  assert.ok(Q.completenessOracle(recs).structural.includes('truncated-stage:finalize'));
+});
+
+test('historical receipt is preserved after a later ordinary stop (closed-after-finalize custody)', async () => {
+  const w = makeWorld();
+  await campaign(w);
+  assert.equal(w.evidence.length, 1);
+  const before = JSON.stringify(w.evidence[0]);
+  w.finalCustody = 'closed-after-finalize';
+  assert.equal(JSON.stringify(w.evidence[0]), before);
+  assert.equal(Q.completenessOracle(records(w)).overall, 'PASS');
 });

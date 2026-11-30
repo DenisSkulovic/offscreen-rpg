@@ -1,5 +1,5 @@
 import { createServer } from 'node:net';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { EventEmitter } from 'node:events';
@@ -13,9 +13,15 @@ import {
   maybeAnnounce,
   readDevSession,
   runDevTiltLaunch,
+  superviseOwnedWebPortForward,
   stopDevSession,
   scaleDevSlotWorkloads,
   writeDevSession,
+  classifyPortObservation,
+  collectDevLaunchPortRefusals,
+  observeOwnedLoopbackPortsSync,
+  probeLoopbackPortOccupied,
+  probeLoopbackPortOccupiedSync,
 } from '../src/application/dev-lifecycle.mjs';
 import {
   applySelectedSlotHostReadiness,
@@ -36,6 +42,7 @@ import {
 import {
   readRegistryJson,
   writeRegistry,
+  registryFilePath,
 } from '../src/domain/dev-worktree-registry.mjs';
 import {
   DEV_LOADED_RUNTIME_RECEIPT_SCHEMA,
@@ -1099,10 +1106,27 @@ test('repeated owned launches do not leak SIGINT or SIGTERM listeners', async ()
   assert.equal(process.listenerCount('SIGTERM'), beforeSigterm);
 });
 
+/** Actual matching v2 registry record: rollback requires registry custody. */
+function writeOwnedRegistry(registryRoot, worktree) {
+  writeRegistry(registryRoot, {
+    version: 2,
+    nextSequence: 3,
+    environmentsById: {
+      [FAKE_OWNER.slotId]: {
+        ...FAKE_OWNER,
+        ports: { ...FAKE_OWNER.ports },
+        worktreePath: worktree,
+      },
+    },
+    defaultEnvironmentByCheckout: { [worktree]: FAKE_OWNER.slotId },
+  });
+}
+
 function ownedLaunch(worktree, extra) {
   const sandbox = mkdtempSync(join(tmpdir(), 'offscreen-reg-'));
   const registryRoot = join(sandbox, 'registry');
   mkdirSync(registryRoot, { recursive: true });
+  writeOwnedRegistry(registryRoot, worktree);
   /** @type {string[]} */
   const lines = [];
   /** @type {{ namespace: string, role: string }[]} */
@@ -1129,6 +1153,7 @@ function ownedLaunch(worktree, extra) {
         runStackPreflight: () => okPreflight(),
         commandOnPath: () => true,
         probeLoopbackPortOccupied: alwaysFreeProbe,
+        portOccupied: () => false,
         spawnFn: fakeSpawn(),
         reconcileDevSlot: async () => ({
           ok: true,
@@ -1179,25 +1204,6 @@ test('injected tilt spawn failure parks without signalling foreign pids', async 
   assert.equal(spawn.called(), true);
   assert.deepEqual(signals, []);
   assert.equal(harness.scaled.length, 6);
-  assert.equal(
-    harness.lines.some((line) => line.startsWith('startup-parked:')),
-    true,
-  );
-});
-
-test('missing tilt start ticks parks and signals only the spawned child', async () => {
-  const worktree = mkdtempSync(join(tmpdir(), 'offscreen-wt-unknown-ticks-'));
-  const harness = ownedLaunch(worktree);
-  /** @type {string[]} */
-  const signals = [];
-  await harness.launch({
-    readStartTicks: () => null,
-    signal: (pid, sig) => signals.push(`${pid}:${sig}`),
-    exitAfterSession: true,
-  });
-  assert.deepEqual(signals, ['42001:SIGTERM']);
-  assert.equal(harness.scaled.length, 6);
-  assert.equal(readDevSession(worktree), null);
   assert.equal(
     harness.lines.some((line) => line.startsWith('startup-parked:')),
     true,
@@ -2159,4 +2165,752 @@ test('agent startup: record becomes active only after exact readiness', async ()
   assert.deepEqual(f.calls, ['strict', 'cas:active']);
   // the verified active generation (not the baseline 1) is persisted before activation
   assert.equal(readEnvironmentSession(environmentSessionRoot(harness.registryRoot), 'dev-2').agentWorker.generation, 2);
+});
+
+// ---- DER-E1-01 T02: launch/rollback transaction ----
+import {
+  environmentSessionPath,
+  readEnvironmentSessionState,
+  writeEnvironmentSession,
+} from '../src/domain/dev-environment-session.mjs';
+import { acquireSlotOperationLock } from '../src/domain/dev-worktree-registry.mjs';
+
+function txFixture(label, { prior = false } = {}) {
+  const worktree = mkdtempSync(join(tmpdir(), `offscreen-wt-tx-${label}-`));
+  const harness = ownedLaunch(worktree);
+  const root = environmentSessionRoot(harness.registryRoot);
+  mkdirSync(root, { recursive: true });
+  const file = environmentSessionPath(root, FAKE_OWNER.slotId);
+  const base = {
+    pid: 99,
+    processStartTicks: '5',
+    forwardPid: null,
+    forwardStartTicks: null,
+    slotId: FAKE_OWNER.slotId,
+    namespace: FAKE_OWNER.namespace,
+    gamePort: FAKE_OWNER.ports.game,
+    tiltPort: FAKE_OWNER.ports.tilt,
+    startedAt: '2026-01-01T00:00:00.000Z',
+    checkoutPath: worktree,
+    parked: true,
+    released: true,
+  };
+  if (prior) writeEnvironmentSession(root, base);
+  const state = () => readEnvironmentSessionState(root, FAKE_OWNER.slotId);
+  /** Fresh independent launcher on the same files: must refuse before work. */
+  const freshLauncher = async () => {
+    let reconciled = 0;
+    const spawn = fakeSpawn();
+    const before = harness.lines.length;
+    await harness.launch({
+      spawnFn: spawn,
+      reconcileDevSlot: async () => {
+        reconciled += 1;
+        return { ok: false, phase: 'x' };
+      },
+      signal: () => assert.fail('fresh launcher must not signal'),
+    });
+    return { reconciled, spawned: spawn.called(), lines: harness.lines.slice(before) };
+  };
+  return { worktree, harness, root, file, base, state, freshLauncher };
+}
+
+test('T02 missing ticks keeps durable pending, no signal/scale; fresh launcher refuses before reconcile/spawn', async () => {
+  for (const prior of [false, true]) {
+    const fx = txFixture('ticks', { prior });
+    const events = [];
+    const signals = [];
+    await fx.harness.launch({
+      readStartTicks: () => null,
+      signal: (pid, sig) => signals.push(`${pid}:${sig}`),
+      pidAlive: () => true,
+      spawnFn: () => {
+        const st = fx.state();
+        events.push(`intent:${st.pending}:${st.session.pendingSpawn.kind}:${st.session.pendingSpawn.prior}`);
+        events.push('spawn');
+        return fakeSpawn()();
+      },
+    });
+    assert.deepEqual(events, [`intent:true:tilt:${prior ? 'existing' : 'absent'}`, 'spawn']);
+    assert.deepEqual(signals, []);
+    assert.equal(fx.harness.scaled.length, 0);
+    assert.ok(fx.harness.lines.some((l) => l.startsWith('rollback-incomplete:')));
+    const st = fx.state();
+    assert.equal(st.pending, true);
+    assert.equal(st.session.pendingSpawn.child, null);
+    const fresh = await fx.freshLauncher();
+    assert.equal(fresh.reconciled, 0);
+    assert.equal(fresh.spawned, false);
+    assert.ok(fresh.lines.some((l) => /pending/.test(l)) || fresh.lines.includes('exit:1'));
+    assert.equal(fx.state().pending, true);
+  }
+});
+
+test('T02 intent write failure means zero spawns', async () => {
+  const fx = txFixture('nowrite');
+  chmodSync(fx.root, 0o555);
+  const spawn = fakeSpawn();
+  try {
+    await fx.harness.launch({ spawnFn: spawn });
+  } finally {
+    chmodSync(fx.root, 0o755);
+  }
+  assert.equal(spawn.called(), false);
+  assert.equal(existsSync(fx.file), false);
+});
+
+test('T02 publication failure with verified own child restores scoped base (absent and prior parked)', async () => {
+  for (const prior of [false, true]) {
+    const fx = txFixture('settle', { prior });
+    const signals = [];
+    let alive = true;
+    await fx.harness.launch({
+      pidAlive: () => alive,
+      signal: (pid, sig) => {
+        signals.push(`${pid}:${sig}`);
+        alive = false;
+        chmodSync(fx.root, 0o755);
+      },
+      spawnFn: () => {
+        chmodSync(fx.root, 0o555); // pending already persisted; publication fails
+        return fakeSpawn()();
+      },
+    });
+    chmodSync(fx.root, 0o755);
+    assert.deepEqual(signals, ['42001:SIGTERM']);
+    const st = fx.state();
+    if (prior) {
+      assert.equal(st.state, 'present');
+      assert.equal(st.pending, false);
+      assert.equal(st.session.pid, 99);
+    } else {
+      assert.equal(st.state, 'missing');
+    }
+    assert.equal(fx.harness.lines.some((l) => l.startsWith('startup-')), true);
+  }
+});
+
+test('T02 publication failure with unverifiable settlement retains pending; fresh launcher and reconcile refuse', async () => {
+  for (const prior of [false, true]) {
+    const fx = txFixture('unverifiable', { prior });
+    const signals = [];
+    await fx.harness.launch({
+      pidAlive: () => null,
+      signal: (pid, sig) => signals.push(`${pid}:${sig}`),
+      spawnFn: () => {
+        chmodSync(fx.root, 0o555);
+        return fakeSpawn()();
+      },
+    });
+    chmodSync(fx.root, 0o755);
+    assert.deepEqual(signals, []);
+    assert.equal(fx.harness.scaled.length, 0);
+    assert.equal(fx.state().pending, true);
+    assert.equal(fx.state().session.pendingSpawn.child, null); // best-effort child record also blocked
+    const fresh = await fx.freshLauncher();
+    assert.equal(fresh.reconciled, 0);
+    assert.equal(fresh.spawned, false);
+    assert.equal(fx.state().pending, true);
+  }
+});
+
+test('T02 conflicting/corrupt record after spawn refuses with no replacement write, signal or scale; fresh launcher refuses', async () => {
+  const fx = txFixture('conflict');
+  const signals = [];
+  await fx.harness.launch({
+    signal: (pid, sig) => signals.push(`${pid}:${sig}`),
+    spawnFn: () => {
+      writeFileSync(fx.file, '{not json');
+      return fakeSpawn()();
+    },
+  });
+  assert.deepEqual(signals, []);
+  assert.equal(fx.harness.scaled.length, 0);
+  assert.equal(readFileSync(fx.file, 'utf8'), '{not json');
+  const fresh = await fx.freshLauncher();
+  assert.equal(fresh.reconciled, 0);
+  assert.equal(fresh.spawned, false);
+});
+
+test('T02 cancellation during reconcile cannot park/release before reconcile completes', async () => {
+  const fx = txFixture('cancel');
+  let cancel = null;
+  let scaledAtReconcileEnd = -1;
+  await fx.harness.launch({
+    exposeLaunchCancellation: (h) => {
+      cancel = h;
+    },
+    reconcileDevSlot: async () => {
+      cancel('SIGINT');
+      await new Promise((r) => setTimeout(r, 5));
+      scaledAtReconcileEnd = fx.harness.scaled.length;
+      return { ok: true, readyForWorkloads: true, workloadsTouched: true, record: { ...FAKE_OWNER, worktreePath: fx.worktree } };
+    },
+  });
+  assert.equal(scaledAtReconcileEnd, 0);
+  assert.equal(fx.harness.scaled.length, 6);
+  assert.equal(fx.harness.lines.filter((l) => l.startsWith('startup-parked:')).length, 1);
+});
+
+test('T02 forward transaction: intent before spawn, publish merges forward fields; stop-wins and busy do not spawn', async () => {
+  const fx = txFixture('forward');
+  let seam = null;
+  const spawnChild = fakeSpawn();
+  const tilt = spawnChild;
+  const events = [];
+  const fwdChild = new EventEmitter();
+  await fx.harness.launch({
+    exitAfterReady: false,
+    collectStartupReadiness: async () => fullReadiness(),
+    spawnFn: tilt,
+    supervisePortForward: async (input) => {
+      seam = input.startOwnedForward;
+    },
+    spawnPortForward: () => {
+      const st = fx.state();
+      events.push(`intent:${st.session.pendingSpawn?.kind}`);
+      events.push('spawn');
+      return { pid: 42_002, onExit: (cb) => fwdChild.on('exit', cb) };
+    },
+  });
+  assert.equal(typeof seam, 'function');
+  // busy: another holder owns the slot lock -> bounded refusal, no child
+  const held = acquireSlotOperationLock({ registryRoot: fx.harness.registryRoot, slotId: FAKE_OWNER.slotId, lockTimeoutMs: 0, tryOnly: true });
+  assert.equal((await seam()).state, 'busy');
+  held.release();
+  assert.deepEqual(events, []);
+  const started = await seam();
+  assert.equal(started.state, 'started');
+  assert.deepEqual(events, ['intent:forward', 'spawn']);
+  const st = fx.state();
+  assert.equal(st.pending, false);
+  assert.equal(st.session.forwardPid, 42_002);
+  assert.equal(st.session.pid, 42_001);
+  // stop wins: parked record -> cancelled, no spawn
+  writeEnvironmentSession(fx.root, { ...st.session, parked: true, released: true, forwardPid: null, forwardStartTicks: null });
+  assert.equal((await seam()).state, 'cancelled');
+  assert.deepEqual(events, ['intent:forward', 'spawn']);
+  tilt.child.emit('exit', 0);
+  await new Promise((r) => setTimeout(r, 5));
+});
+
+test('T02 superviseOwnedWebPortForward uses the awaited transaction seam', async () => {
+  const results = [{ state: 'no-child' }, { state: 'started', child: { pid: 1, onExit: (cb) => cb(0) } }];
+  let active = true;
+  const r = await superviseOwnedWebPortForward({
+    sessionActive: () => active,
+    backendReady: () => true,
+    portOccupied: () => assert.fail('legacy path'),
+    spawnForward: () => assert.fail('legacy path'),
+    readStartTicks: () => null,
+    recordForward: () => assert.fail('legacy path'),
+    sleep: async () => {},
+    maxAttempts: 3,
+    startOwnedForward: async () => {
+      const next = results.shift();
+      if (!next) active = false;
+      return next ?? { state: 'cancelled' };
+    },
+  });
+  assert.equal(r.ok, true);
+  const busy = await superviseOwnedWebPortForward({
+    sessionActive: () => true,
+    backendReady: () => true,
+    sleep: async () => {},
+    startOwnedForward: async () => ({ state: 'busy' }),
+  });
+  assert.deepEqual([busy.ok, busy.reason], [false, 'slot_busy']);
+});
+
+import { writeEnvironmentSessionVerified } from '../src/domain/dev-environment-session.mjs';
+
+test('T02 park rereads the owner from the registry: stale owner refuses with no signal/scale/write', async () => {
+  const fx = txFixture('stale-owner');
+  const stale = {
+    slotId: 'dev-2', worktreePath: fx.worktree, cluster: 'kind-offscreen-dev', namespace: 'offscreen-dev-2',
+    ports: { game: 13108, control: 13109, tilt: 13110, spare: 13111 },
+    processIdentity: null, resourceUids: { namespace: 'uid-2' }, lease: null,
+  }; // registry ports differ from the selected owner
+  writeRegistry(fx.harness.registryRoot, {
+    version: 2,
+    nextSequence: 4,
+    environmentsById: { [FAKE_OWNER.slotId]: stale },
+    defaultEnvironmentByCheckout: { [fx.worktree]: FAKE_OWNER.slotId },
+  });
+  const signals = [];
+  await fx.harness.launch({
+    signal: (pid, sig) => signals.push(`${pid}:${sig}`),
+    reconcileDevSlot: async () => ({ ok: true, readyForWorkloads: true, workloadsTouched: true, record: { ...FAKE_OWNER, worktreePath: fx.worktree } }),
+    fingerprintDevImageContext: () => ({ ok: false, reason: 'boom' }),
+  });
+  assert.deepEqual(signals, []);
+  assert.equal(fx.harness.scaled.length, 0);
+  assert.equal(existsSync(fx.file), false);
+  assert.ok(fx.harness.lines.some((l) => /rollback-incomplete:.*owner-mismatch/.test(l)), fx.harness.lines.join(' / '));
+});
+
+test('T01 registry removed after selection and before rollback: rollback-incomplete with zero signal/scale/session writes', async () => {
+  for (const mode of ['missing', 'unreadable']) {
+    const fx = txFixture(`registry-${mode}`);
+    const registryFile = registryFilePath(fx.harness.registryRoot);
+    assert.equal(existsSync(registryFile), true);
+    const signals = [];
+    await fx.harness.launch({
+      signal: (pid, sig) => signals.push(`${pid}:${sig}`),
+      reconcileDevSlot: async () => {
+        if (mode === 'missing') rmSync(registryFile);
+        else writeFileSync(registryFile, '{', 'utf8');
+        return {
+          ok: true,
+          readyForWorkloads: true,
+          workloadsTouched: true,
+          record: { ...FAKE_OWNER, worktreePath: fx.worktree },
+        };
+      },
+      fingerprintDevImageContext: () => ({ ok: false, reason: 'boom' }),
+    });
+    assert.deepEqual(signals, [], mode);
+    assert.equal(fx.harness.scaled.length, 0, mode);
+    assert.equal(existsSync(fx.file), false, mode);
+    assert.ok(
+      fx.harness.lines.some((l) =>
+        new RegExp(
+          `rollback-incomplete:.*${mode === 'missing' ? 'registry-missing' : 'owner-unreadable'}`,
+        ).test(l),
+      ),
+      fx.harness.lines.join(' / '),
+    );
+    assert.equal(
+      fx.harness.lines.some((l) => l.startsWith('startup-parked:')),
+      false,
+      mode,
+    );
+  }
+});
+
+async function forwardFixture(label, { fault = true, pidAlive, spawnPortForward, signal } = {}) {
+  const fx = txFixture(label);
+  let seam = null;
+  const tilt = fakeSpawn();
+  await fx.harness.launch({
+    exitAfterReady: false,
+    collectStartupReadiness: async () => fullReadiness(),
+    spawnFn: tilt,
+    supervisePortForward: async (input) => {
+      seam = input.startOwnedForward;
+    },
+    writeSessionVerified: (root, rec, opt) =>
+      fault && !rec.pendingSpawn && rec.forwardPid
+        ? { ok: false, reason: 'injected-fault' }
+        : writeEnvironmentSessionVerified(root, rec, opt),
+    ...(pidAlive ? { pidAlive } : {}),
+    ...(signal ? { signal } : {}),
+    spawnPortForward,
+  });
+  const finish = async () => {
+    tilt.child.emit('exit', 0);
+    await new Promise((r) => setTimeout(r, 5));
+  };
+  return { fx, seam, finish };
+}
+
+test('T02 forward publication fault: positive settlement restores base; unverifiable keeps pending and refuses', async () => {
+  // positive settlement
+  let alive = true;
+  const signals = [];
+  const fwd = new EventEmitter();
+  let t = await forwardFixture('fwd-settle', {
+    pidAlive: (pid) => (pid === 42_002 ? alive : true),
+    signal: (pid, sig) => {
+      signals.push(`${pid}:${sig}`);
+      if (pid === 42_002) alive = false;
+    },
+    spawnPortForward: () => ({ pid: 42_002, onExit: (cb) => fwd.on('exit', cb) }),
+  });
+  let r = await t.seam();
+  assert.equal(r.state, 'no-child');
+  assert.deepEqual(signals, ['42002:SIGTERM']);
+  let st = t.fx.state();
+  assert.equal(st.pending, false);
+  assert.equal(st.session.forwardPid, null);
+  assert.equal(st.session.pid, 42_001);
+  await t.finish();
+  // unverifiable settlement
+  t = await forwardFixture('fwd-unverifiable', {
+    pidAlive: (pid) => (pid === 42_002 ? null : true),
+    signal: () => assert.fail('no signal on unverifiable'),
+    spawnPortForward: () => ({ pid: 42_002, onExit: () => {} }),
+  });
+  r = await t.seam();
+  assert.deepEqual([r.state, r.reason], ['refused', 'rollback-incomplete']);
+  st = t.fx.state();
+  assert.equal(st.pending, true);
+  assert.equal(st.session.pendingSpawn.kind, 'forward');
+  assert.equal(st.session.pendingSpawn.child.pid, 42_002);
+  assert.equal((await t.seam()).reason, 'pending-spawn');
+  await t.finish();
+});
+
+test('T02 forward child exiting before publication clears only its own pending', async () => {
+  const t = await forwardFixture('fwd-early-exit', {
+    fault: false,
+    spawnPortForward: () => ({ pid: 42_002, onExit: (cb) => cb(1) }),
+  });
+  const before = JSON.stringify(t.fx.state().session);
+  const r = await t.seam();
+  assert.equal(r.state, 'no-child');
+  assert.equal(JSON.stringify(t.fx.state().session), before);
+  await t.finish();
+});
+
+// ---- T02 port proof ------------------------------------------------------
+
+function listenOnce() {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => resolve(server));
+  });
+}
+
+async function closedPort() {
+  const server = await listenOnce();
+  const { port } = server.address();
+  await new Promise((resolve) => server.close(resolve));
+  return port;
+}
+
+test('T02 async probe: connect is occupied, ECONNREFUSED alone is free', async () => {
+  const server = await listenOnce();
+  const { port } = server.address();
+  assert.equal(await probeLoopbackPortOccupied('127.0.0.1', port), true);
+  await new Promise((resolve) => server.close(resolve));
+  assert.equal(await probeLoopbackPortOccupied('127.0.0.1', port), false);
+});
+
+test('T02 async probe: unexpected error is unknown, never free', async () => {
+  // An unresolvable host fails with ENOTFOUND/EAI_AGAIN, not ECONNREFUSED.
+  assert.equal(
+    await probeLoopbackPortOccupied('host.invalid', 9),
+    'unknown',
+  );
+});
+
+test('T02 sync probe: real occupied/free and injected subprocess outcomes', async () => {
+  const server = await listenOnce();
+  const { port } = server.address();
+  assert.equal(probeLoopbackPortOccupiedSync(port), true);
+  await new Promise((resolve) => server.close(resolve));
+  assert.equal(probeLoopbackPortOccupiedSync(port), false);
+  const run = (result) => () => result;
+  assert.equal(probeLoopbackPortOccupiedSync(1, run({ status: 0 })), true);
+  assert.equal(probeLoopbackPortOccupiedSync(1, run({ status: 10 })), false);
+  for (const outcome of [
+    { status: 1 }, // timeout or any other connect error
+    { status: 2 },
+    { status: null, signal: 'SIGKILL' },
+    { status: null, error: new Error('spawn failed') },
+    { status: 10, error: new Error('late error') },
+    {},
+    null,
+  ]) {
+    assert.equal(
+      probeLoopbackPortOccupiedSync(1, run(outcome)),
+      'unknown',
+      JSON.stringify(outcome),
+    );
+  }
+  assert.equal(
+    probeLoopbackPortOccupiedSync(1, () => {
+      throw new Error('spawn threw');
+    }),
+    'unknown',
+  );
+});
+
+test('T02 classification and two-port observation: only a strict false is free', () => {
+  assert.equal(classifyPortObservation(true), 'occupied');
+  assert.equal(classifyPortObservation(false), 'free');
+  for (const value of [undefined, null, 0, '', 'unknown', 'free']) {
+    assert.equal(classifyPortObservation(value), 'unknown', String(value));
+  }
+  const ports = { game: 13_110, tilt: 13_111 };
+  const by = (table) => (port) => table[port];
+  assert.equal(
+    observeOwnedLoopbackPortsSync(ports, by({ 13110: false, 13111: false })),
+    false,
+  );
+  assert.equal(
+    observeOwnedLoopbackPortsSync(ports, by({ 13110: false, 13111: true })),
+    true,
+  );
+  assert.equal(
+    observeOwnedLoopbackPortsSync(ports, by({ 13110: 'unknown', 13111: true })),
+    true,
+  );
+  assert.equal(
+    observeOwnedLoopbackPortsSync(ports, by({ 13110: false, 13111: 'unknown' })),
+    'unknown',
+  );
+  assert.equal(
+    observeOwnedLoopbackPortsSync(ports, () => {
+      throw new Error('boom');
+    }),
+    'unknown',
+  );
+  assert.equal(observeOwnedLoopbackPortsSync({ game: 13_110 }, () => false), 'unknown');
+});
+
+test('T02 launch admission refuses unknown, missing or throwing probes', async () => {
+  const processDeps = { pidAlive: () => false, readStartTicks: () => null };
+  const refuse = (probeOccupied) =>
+    collectDevLaunchPortRefusals({
+      gamePort: 13_110,
+      tiltPort: 13_111,
+      session: null,
+      probeOccupied,
+      processDeps,
+    }).then((refusals) => refusals.map((r) => r.id));
+  assert.deepEqual(await refuse(async () => false), []);
+  assert.deepEqual(await refuse(async () => true), [
+    'foreign-game-port',
+    'foreign-tilt-port',
+  ]);
+  const unverified = ['unverified-game-port', 'unverified-tilt-port'];
+  assert.deepEqual(await refuse(async () => 'unknown'), unverified);
+  assert.deepEqual(await refuse(async () => undefined), unverified);
+  assert.deepEqual(await refuse(undefined), unverified);
+  assert.deepEqual(
+    await refuse(async () => {
+      throw new Error('probe rejected');
+    }),
+    unverified,
+  );
+});
+
+test('T02 automatic rollback: unknown or occupied ports never release; free does', async () => {
+  const cases = [
+    ['unknown', () => 'unknown', 'port_unverified'],
+    ['throws', () => { throw new Error('probe'); }, 'port_unverified'],
+    ['occupied', () => true, 'conflicting_listener'],
+  ];
+  for (const [label, portOccupied, reason] of cases) {
+    const fx = txFixture(`port-${label}`, { prior: true });
+    const before = readFileSync(fx.file, 'utf8');
+    const signals = [];
+    await fx.harness.launch({
+      portOccupied,
+      signal: (pid, sig) => signals.push(`${pid}:${sig}`),
+      reconcileDevSlot: async () => ({
+        ok: true,
+        readyForWorkloads: true,
+        workloadsTouched: true,
+        record: { ...FAKE_OWNER, worktreePath: fx.worktree },
+      }),
+      fingerprintDevImageContext: () => ({ ok: false, reason: 'boom' }),
+    });
+    assert.deepEqual(signals, [], label);
+    assert.equal(fx.harness.scaled.length, 0, label);
+    assert.equal(readFileSync(fx.file, 'utf8'), before, label);
+    assert.ok(
+      fx.harness.lines.some((l) => new RegExp(`rollback-incomplete:.*${reason}`).test(l)),
+      `${label}: ${fx.harness.lines.join(' / ')}`,
+    );
+    assert.equal(
+      fx.harness.lines.some((l) => l.startsWith('startup-parked:')),
+      false,
+      label,
+    );
+  }
+  const ok = txFixture('port-free', { prior: true });
+  await ok.harness.launch({
+    portOccupied: () => false,
+    reconcileDevSlot: async () => ({
+      ok: true,
+      readyForWorkloads: true,
+      workloadsTouched: true,
+      record: { ...FAKE_OWNER, worktreePath: ok.worktree },
+    }),
+    fingerprintDevImageContext: () => ({ ok: false, reason: 'boom' }),
+  });
+  assert.ok(ok.harness.lines.some((l) => l.startsWith('startup-parked:')));
+});
+
+test('T02 rollback production default observes both owned loopback ports', async () => {
+  // No injected seam: the real sync probe must see a real listener on the
+  // owned game port and refuse to release.
+  let server = null;
+  try {
+    server = await new Promise((resolve, reject) => {
+      const s = createServer();
+      s.once('error', reject);
+      s.listen(FAKE_OWNER.ports.game, '127.0.0.1', () => resolve(s));
+    });
+  } catch {
+    // Already occupied by something else: equally a listener.
+  }
+  try {
+    const fx = txFixture('port-default', { prior: true });
+    await fx.harness.launch({
+      portOccupied: undefined,
+      reconcileDevSlot: async () => ({
+        ok: true,
+        readyForWorkloads: true,
+        workloadsTouched: true,
+        record: { ...FAKE_OWNER, worktreePath: fx.worktree },
+      }),
+      fingerprintDevImageContext: () => ({ ok: false, reason: 'boom' }),
+    });
+    assert.equal(fx.harness.scaled.length, 0);
+    assert.ok(
+      fx.harness.lines.some((l) => /rollback-incomplete:.*conflicting_listener/.test(l)),
+      fx.harness.lines.join(' / '),
+    );
+  } finally {
+    if (server) await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('T02 legacy web forward supervisor refuses on unverified ports', async () => {
+  for (const [seen, reason] of [
+    ['unknown', 'port_unverified'],
+    [undefined, 'port_unverified'],
+    [true, 'foreign_port'],
+  ]) {
+    let spawned = 0;
+    const result = await superviseOwnedWebPortForward({
+      sessionActive: () => true,
+      backendReady: async () => true,
+      portOccupied: async () => seen,
+      spawnForward: () => {
+        spawned += 1;
+        return { pid: null, onExit: () => {} };
+      },
+      readStartTicks: () => null,
+      recordForward: () => {},
+      sleep: async () => {},
+    });
+    assert.deepEqual([result.ok, result.reason, spawned], [false, reason, 0]);
+  }
+});
+
+// ---- API-E1-14 T04: default graph unchanged / ambient API env scrubbed ----
+test('API-E1-14: default launch scrubs ambient API-foundation env and selects no API role', async () => {
+  const plain = ownedLaunch(mkdtempSync(join(tmpdir(), 'offscreen-wt-api-none-')));
+  let plainEnv = null;
+  const keys = ['OFFSCREEN_DEV_API_FOUNDATION_BINDING', 'OFFSCREEN_DEV_API_FOUNDATION_MANIFEST', 'OFFSCREEN_DEV_API_FOUNDATION_MANIFEST_SHA256'];
+  for (const k of keys) process.env[k] = 'ambient';
+  try {
+    await plain.launch({
+      spawnFn: (_c, _a, opts) => { plainEnv = opts.env; return fakeSpawn().child; },
+      exitAfterSession: true,
+    });
+  } finally {
+    for (const k of keys) delete process.env[k];
+  }
+  for (const k of keys) assert.equal(plainEnv[k], undefined, k);
+  const session = readEnvironmentSession(environmentSessionRoot(plain.registryRoot), 'dev-2');
+  assert.equal(session.apiFoundation, undefined);
+  assert.equal(session.agentWorker, undefined);
+});
+
+// ---- API-E1-14 T04 part 2: launch-level API handoff ----
+function apiLaunchFixture(apiOver = {}, agentOver = {}) {
+  const NODES2 = ['offscreen-dev-control-plane', 'offscreen-dev-worker'];
+  const f = agentLaunchFixture({
+    observeCluster: async () => ({
+      ok: true,
+      nodes: NODES2.map((name) => ({ metadata: { name }, spec: {}, status: { conditions: [{ type: 'Ready', status: 'True' }], allocatable: { cpu: '16', memory: '32Gi', pods: '110' } } })),
+      pods: [],
+    }),
+    ...agentOver,
+  });
+  const FP = 'f'.repeat(64);
+  const DIGEST = `sha256:${'b'.repeat(64)}`;
+  const API_UID = '99999999-9999-4999-8999-999999999991';
+  const nodes = Object.fromEntries(NODES2.map((n) => [n, { configId: `sha256:${'c'.repeat(64)}`, manifestDigest: `sha256:${'d'.repeat(64)}`, targetDigest: DIGEST }]));
+  const binding = { ref: `offscreen-dev-workspace:api-foundation-${FP}`, fingerprint: FP, digest: DIGEST, nodes };
+  const TID = f.record.temporalNamespaceId;
+  const doc = renderDevSlotAppGraph('dev-2', { schemaReady: true, ports: { game: 13_110 } }, {
+    agentWorker: { ref: f.record.binding.ref, bundleSha256: f.record.binding.bundleSha256, namespaceId: TID, replicas: 1, memoryProfile: 'lean' },
+    apiFoundation: { ref: binding.ref, namespaceId: TID, replicas: 1 },
+  }).documents.find((d) => d.kind === 'Deployment' && d.metadata.name === 'api-foundation');
+  const json = JSON.stringify(doc);
+  const sha256 = createHash('sha256').update(json).digest('hex');
+  const record = {
+    version: 1, phase: 'activation-pending', namespaceUid: f.record.namespaceUid, temporalNamespaceId: TID, deploymentUid: API_UID,
+    createAttemptId: '44444444-4444-4444-8444-444444444445', desiredReplicas: 1, binding,
+    workerBinding: { deploymentUid: f.UID, ref: f.record.binding.ref, digest: f.record.binding.digest, bundleSha256: f.record.binding.bundleSha256, temporalNamespaceId: TID },
+    manifestSha256: sha256,
+    journal: { device: '1', inode: '2', records: 1, bytes: 10, sha256: '0'.repeat(64) },
+  };
+  const tiltBinding = JSON.stringify({ deploymentUid: API_UID, namespace: 'offscreen-dev-2', namespaceId: TID, namespaceUid: record.namespaceUid, ref: binding.ref, replicas: 1, slotId: 'dev-2' });
+  const trace = [];
+  const apiStartup = {
+    readRoleRecords: () => ({ agentWorker: f.record, apiFoundation: record }),
+    observeNamespaceObject: async (n) => ({ name: n, uid: record.namespaceUid }),
+    verifyImage: () => structuredClone(binding),
+    verifyJournal: () => ({ checkpoint: record.journal }),
+    observeApiOptional: async () => ({ ok: true, deployment: { metadata: { name: 'api-foundation', uid: API_UID, namespace: 'offscreen-dev-2', generation: 1, labels: { app: 'api-foundation', 'offscreen.dev/slot': 'dev-2', 'offscreen.dev/owner': 'offscreen-dev' } }, spec: { replicas: 0 } }, pods: [] }),
+    casApi: ({ next }) => trace.push(`api-cas:${next.phase}`),
+    ...apiOver,
+  };
+  const reconcile = (worktree) => async () => ({
+    ok: true, readyForWorkloads: true, workloadsTouched: true,
+    record: { ...FAKE_OWNER, worktreePath: worktree },
+    agentWorker: { record: f.record, deploymentUid: f.UID, manifest: { json: f.json, sha256: f.sha256 } },
+    apiFoundation: { record, manifest: { json, sha256 }, deploymentUid: API_UID, replicas: 1, tiltEnv: { OFFSCREEN_DEV_API_FOUNDATION_BINDING: tiltBinding } },
+  });
+  return { f, record, json, sha256, API_UID, apiStartup, reconcile, trace, binding };
+}
+
+// TODO(src defect, API-E1-14): prepareApiHandoff().session omits workerBinding, so
+// validateSessionApiFoundation (SESSION_API_KEYS) rejects the launch session publication.
+test('api handoff: env triple reaches Tilt and the published session carries apiFoundation', async () => {
+  const worktree = mkdtempSync(join(tmpdir(), 'offscreen-wt-api-ok-'));
+  const harness = ownedLaunch(worktree);
+  const a = apiLaunchFixture();
+  let seenEnv = null;
+  await harness.launch({
+    spawnFn: (_c, _a, opts) => { seenEnv = opts.env; return fakeSpawn().child; },
+    agentStartup: a.f.agent,
+    apiFoundationStartup: { ...a.apiStartup, registryRoot: harness.registryRoot },
+    readAgentWorkerRecord: () => a.f.record,
+    exitAfterSession: true,
+    reconcileDevSlot: a.reconcile(worktree),
+  });
+  assert.ok(seenEnv, harness.lines.join('|'));
+  assert.equal(seenEnv.OFFSCREEN_DEV_API_FOUNDATION_MANIFEST_SHA256, a.sha256);
+  assert.equal(JSON.parse(seenEnv.OFFSCREEN_DEV_API_FOUNDATION_BINDING).deploymentUid, a.API_UID);
+  assert.equal(readFileSync(seenEnv.OFFSCREEN_DEV_API_FOUNDATION_MANIFEST, 'utf8'), a.json);
+  const session = readEnvironmentSession(environmentSessionRoot(harness.registryRoot), 'dev-2');
+  assert.ok(session, harness.lines.join('|'));
+  assert.equal(session.apiFoundation.deploymentUid, a.API_UID);
+  assert.equal(session.apiFoundation.generation, 1);
+  assert.equal(session.agentWorker.deploymentUid, a.f.UID, 'Worker selection preserved next to API');
+  assert.deepEqual(a.trace, [], 'no record write before readiness');
+});
+
+test('api handoff: failed second handoff refuses, Tilt is never spawned, nothing activates', async () => {
+  for (const [label, over] of [
+    ['image', { verifyImage: () => { throw new Error('no proof'); } }],
+    ['namespace', { observeNamespaceObject: async (n) => ({ name: n, uid: '99999999-9999-4999-8999-999999999990' }) }],
+    ['retained', { observeApiOptional: async () => ({ ok: false }) }],
+  ]) {
+    const worktree = mkdtempSync(join(tmpdir(), `offscreen-wt-api-refuse-${label}-`));
+    const harness = ownedLaunch(worktree);
+    const a = apiLaunchFixture(over);
+    const spawn = fakeSpawn();
+    await harness.launch({
+      spawnFn: spawn,
+      agentStartup: a.f.agent,
+      apiFoundationStartup: a.apiStartup,
+      readAgentWorkerRecord: () => a.f.record,
+      reconcileDevSlot: a.reconcile(worktree),
+    });
+    assert.equal(spawn.called(), false, label);
+    assert.deepEqual(a.trace, [], `${label}: no API activation CAS`);
+    assert.equal(a.f.calls.includes('cas:active'), false, label);
+    assert.equal(harness.lines.includes('exit:1'), true, label);
+  }
 });

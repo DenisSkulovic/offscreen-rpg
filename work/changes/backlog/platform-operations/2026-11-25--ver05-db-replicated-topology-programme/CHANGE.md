@@ -2,7 +2,7 @@
 
 **State:** Proposed / deferred; owner withdrew implementation commission on 2026-11-26. Platform-operations backlog. Preserve replication, failover, reconnection, WAL replay, independent-cluster isolation and owned cleanup oracles; live NOT RUN. VER04 source prerequisite remains unsatisfied. Revalidate provisioning against native PostgreSQL and current resource custody before owner-selected promotion. No dispatch or live authorization.
 
-[Normative verification programme](../../../../../docs/technical/platform/verification-programmes.md) · [Program and ownership](../../../../undertakings/storyteller-workshop/VERIFICATION-PROGRAMME.md) · [TASKS](TASKS.md)
+[Normative verification programme](../../../../../docs/technical/platform/verification-programmes.md) · [Program and ownership](../../../../undertakings/archive/storyteller-workshop/VERIFICATION-PROGRAMME.md) · [TASKS](TASKS.md)
 
 ## Outcome
 Same DB package scenarios with one replicated and two independently replicated PostgreSQL clusters; fault/failover evidence without implying shard routing.

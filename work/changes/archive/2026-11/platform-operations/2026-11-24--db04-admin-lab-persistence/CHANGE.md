@@ -2,7 +2,7 @@
 
 **Status: Done / source-only. Kind: implementation. Profile: CONTRACT.** Baseline d08e36d809bb53c48fef3351224994bae92b6e7c; target main. DB03 joined; DB05 not concurrent. T01–T02 accepted. Joined main at `15dcca19487387e34010565cfa462ce433a5bacc`. Live PostgreSQL remains separately gated and is not part of this Change's accepted proof.
 
-[Selected architecture](../../../../../../docs/technical/platform/database-infrastructure.md) · [Parallel program and frozen interfaces](../../../../../undertakings/storyteller-workshop/DB-PARALLEL.md) · [TASKS](TASKS.md)
+[Selected architecture](../../../../../../docs/technical/platform/database-infrastructure.md) · [Parallel program and frozen interfaces](../../../../../undertakings/archive/storyteller-workshop/DB-PARALLEL.md) · [TASKS](TASKS.md)
 
 ## Outcome and scope
 

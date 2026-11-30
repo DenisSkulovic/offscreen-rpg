@@ -2,7 +2,7 @@
 
 **Status: Done / source joined; live disposable resource acceptance NOT-RUN. Kind: implementation. Profile: CONTRACT.** Baseline 0c45ae7318295398d706511b9d702720a55c8a92; integrated from main `a3445c11ea39ea8a0bbe0965e8b9b9fb786ff5a4`; Change branch HEAD `8d22ed75a8456fc388e93d2f7e40fd43fcf175b0`. None; coordinate shared root package.json / pnpm-lock.yaml joins with active DB/infra parents.
 
-[Normative verification programme](../../../../../../docs/technical/platform/verification-programmes.md) · [Program and ownership](../../../../../undertakings/storyteller-workshop/VERIFICATION-PROGRAMME.md) · [TASKS](TASKS.md)
+[Normative verification programme](../../../../../../docs/technical/platform/verification-programmes.md) · [Program and ownership](../../../../../undertakings/archive/storyteller-workshop/VERIFICATION-PROGRAMME.md) · [TASKS](TASKS.md)
 
 ## Outcome
 A common CLI, explicit catalog, dependency/resource plan, evidence and existing infra adapter; no live DB provisioner in this Change.
