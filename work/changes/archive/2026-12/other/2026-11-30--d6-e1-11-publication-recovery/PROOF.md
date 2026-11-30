@@ -1,6 +1,6 @@
 # D6-E1-11 | assigned proof
 
-**Status:** NOT RUN. Selected gate(s): A5/A7. [Permanent qualification matrix](../../../../../packages/domain/story-execution/QUALIFICATION.md#2-gates-for-selected-component).
+**Status:** NOT RUN. Selected gate(s): A5/A7. [Permanent qualification matrix](../../../../../../packages/domain/story-execution/QUALIFICATION.md#2-gates-for-selected-component).
 
 Compile full package and pure tests at T03. Actual A5 provenance, current disclosure, rollback/lost commit, recovery and due counters at 15/16.
 
