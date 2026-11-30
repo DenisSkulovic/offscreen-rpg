@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { spawnSync } from 'node:child_process';
 import {
   ensureAgentArtifact,
+  ensureApiFoundationArtifact,
   readAgentBundleEvidence,
   ensureKindImage,
   manifestConfigDigestFromObject,
@@ -900,4 +902,157 @@ test('default dev union ref semantics are unchanged by the agent gate', () => {
   // A union ref with a conflicting node target keeps the existing reload behavior.
   assert.equal(validateRefForProfile('dev', 'offscreen-dev-workspace:union-0123456789abcdef'), 'offscreen-dev-workspace:union-0123456789abcdef');
   assert.equal(validateRefForProfile('dev', 'offscreen-dev-workspace:dev-2-web'), 'offscreen-dev-workspace:dev-2-web');
+});
+
+// ---- API foundation artifact (same strict all-node gate, no bundle evidence) ----
+const API_FP = 'c3'.repeat(32);
+const API_REF = `offscreen-dev-workspace:api-foundation-${API_FP}`;
+const API_CTR = `docker.io/library/${API_REF}`;
+
+/** agentRunner variant whose image/ctr identity is the API ref and fingerprint. */
+function apiRunner(initial, hooks = {}) {
+  const inner = agentRunner({ ...initial, label: initial.label ?? API_FP }, hooks);
+  const run = (command, args) => {
+    const result = inner.run(command, args);
+    if (command === 'docker' && args[0] === 'exec' && typeof result.stdout === 'string') {
+      return { ...result, stdout: result.stdout.replaceAll(AGENT_CTR, API_CTR) };
+    }
+    return result;
+  };
+  return { ...inner, run };
+}
+const apiArgs = (run, extra = {}) => ({ ref: API_REF, fingerprint: API_FP, expectedDigest: TARGET_T, run, ...extra });
+
+test('api ref is dev-only, exact, full hex and not an alias', () => {
+  assert.equal(validateRefForProfile('dev', API_REF), API_REF);
+  assert.throws(() => validateRefForProfile('release', API_REF), /cross-profile/);
+  for (const bad of [
+    'offscreen-dev-workspace:api-foundation-' + 'c'.repeat(16),
+    'offscreen-dev-workspace:api-foundation-' + 'C'.repeat(64),
+    API_REF + '0',
+    'offscreen-dev-workspace:api-foundation-dev-1',
+    'offscreen-dev-workspace:dev-1-api-foundation',
+    'evil/' + API_REF,
+  ]) {
+    assert.throws(() => validateRefForProfile('dev', bad), /refusing ref/);
+  }
+});
+
+test('api artifact: absent on both nodes loads both, returns exactly ref/fingerprint/digest/nodes', () => {
+  const { run, calls, mapping } = apiRunner({});
+  const result = ensureApiFoundationArtifact(apiArgs(run));
+  assert.deepEqual(Object.keys(result).sort(), ['digest', 'fingerprint', 'nodes', 'ref']);
+  assert.equal('bundleSha256' in result, false);
+  assert.equal(result.ref, API_REF);
+  assert.equal(result.nodes[DEV_WORKER].targetDigest, TARGET_T);
+  assert.notEqual(result.nodes[DEV_WORKER].configId, result.digest);
+  assert.equal(mapping[DEV_CP], TARGET_T);
+  assert.equal(mapping[DEV_WORKER], TARGET_T);
+  assert.equal(mutating(calls).filter((c) => c.args[0] === 'load').length, 2);
+  assert.equal(calls.some((c) => c.args[0] === 'run'), false, 'no bundle container run');
+  assert.equal(calls.some((c) => c.args[0] === 'image' && c.args[1] === 'tag'), false, 'no alias');
+});
+
+test('api artifact: repeated hit performs zero exports, loads or tags', () => {
+  const { run, calls } = apiRunner({ cp: TARGET_T, worker: TARGET_T });
+  const first = ensureApiFoundationArtifact(apiArgs(run));
+  const second = ensureApiFoundationArtifact(apiArgs(run));
+  assert.deepEqual(second, first);
+  assert.equal(mutating(calls).length, 0);
+});
+
+test('api artifact: conflict on the second node refuses before the first node is loaded', () => {
+  const { run, calls, mapping } = apiRunner({ cp: null, worker: TARGET_U });
+  assert.throws(() => ensureApiFoundationArtifact(apiArgs(run)), /agent-node-target-conflict node=offscreen-dev-worker/);
+  assert.equal(mutating(calls).length, 0);
+  assert.equal(mapping[DEV_CP], null);
+  assert.equal(mapping[DEV_WORKER], TARGET_U);
+});
+
+for (const bad of ['unreadable', 'duplicate', 'malformed']) {
+  test(`api artifact: ${bad} node mapping refuses before any import`, () => {
+    const { run, calls } = apiRunner({ cp: null, worker: bad });
+    assert.throws(() => ensureApiFoundationArtifact(apiArgs(run)));
+    assert.equal(mutating(calls).length, 0);
+  });
+}
+
+test('api artifact: actual target mismatch on a node refuses without overwrite', () => {
+  const { run, calls, mapping } = apiRunner({ cp: TARGET_U, worker: TARGET_T });
+  assert.throws(() => ensureApiFoundationArtifact(apiArgs(run)), /agent-node-target-conflict node=offscreen-dev-control-plane/);
+  assert.equal(mutating(calls).length, 0);
+  assert.equal(mapping[DEV_CP], TARGET_U);
+});
+
+test('api artifact: host image retargeted during export/load refuses before import', () => {
+  let saved = false;
+  const { run, calls, mapping } = apiRunner({}, {
+    before(command, args) {
+      if (command === 'docker' && args[0] === 'image' && args[1] === 'save') saved = true;
+    },
+  });
+  const retargeting = (command, args) => {
+    const out = run(command, args);
+    if (saved && command === 'docker' && args[0] === 'image' && args[1] === 'inspect' && !args[3]?.includes('offscreen')) {
+      return { status: 0, stdout: `${TARGET_U}\n`, stderr: '' };
+    }
+    return out;
+  };
+  assert.throws(() => ensureApiFoundationArtifact(apiArgs(retargeting)), /host image digest changed before load/);
+  assert.equal(calls.filter((c) => c.command === 'kind' && c.args[0] === 'load').length, 0);
+  assert.equal(mapping[DEV_CP], null);
+});
+
+test('api artifact: host retarget after the last load is caught by the final host recheck', () => {
+  let loads = 0;
+  const { run } = apiRunner({});
+  const wrapped = (command, args) => {
+    if (command === 'kind' && args[0] === 'load') loads += 1;
+    if (loads === 2 && command === 'docker' && args[0] === 'image' && args[1] === 'inspect' && !args[3]?.includes('offscreen')) {
+      return { status: 0, stdout: `${TARGET_U}\n`, stderr: '' };
+    }
+    return run(command, args);
+  };
+  assert.throws(() => ensureApiFoundationArtifact(apiArgs(wrapped)), /host image digest changed/);
+});
+
+test('api artifact: label, digest and fingerprint mismatches refuse before distribution', () => {
+  for (const [initial, pattern] of [
+    [{ label: 'b'.repeat(64) }, /label mismatch/],
+    [{ host: TARGET_U }, /expected digest does not match/],
+  ]) {
+    const { run, calls } = apiRunner(initial);
+    assert.throws(() => ensureApiFoundationArtifact(apiArgs(run)), pattern);
+    assert.equal(mutating(calls).length, 0);
+  }
+  const { run, calls } = apiRunner({});
+  assert.throws(() => ensureApiFoundationArtifact(apiArgs(run, { expectedDigest: 'abc' })), /malformed expected digest/);
+  assert.equal(mutating(calls).length, 0);
+});
+
+test('api artifact: release, agent, union and fingerprint-mismatched refs refuse with no command', () => {
+  for (const ref of [
+    RELEASE_REF,
+    AGENT_REF,
+    'offscreen-dev-workspace:union-0123456789abcdef',
+    'offscreen-dev-workspace:dev-2-api',
+    `offscreen-dev-workspace:api-foundation-${'b'.repeat(64)}`,
+  ]) {
+    const { run, calls } = apiRunner({});
+    assert.throws(() => ensureApiFoundationArtifact(apiArgs(run, { ref })));
+    assert.equal(calls.length, 0);
+  }
+  const { run, calls } = apiRunner({});
+  assert.throws(() => ensureApiFoundationArtifact(apiArgs(run, { fingerprint: 'b'.repeat(64) })), /does not match fingerprint/);
+  assert.equal(calls.length, 0);
+});
+
+test('api CLI requires exact arity and refuses before any docker command', () => {
+  const loader = new URL('./kind-image-loader.mjs', import.meta.url).pathname;
+  for (const extra of [[], [API_REF], [API_REF, API_FP], [API_REF, API_FP, TARGET_T, 'extra']]) {
+    const result = spawnSync(process.execPath, [loader, 'api-foundation-artifact', ...extra], { encoding: 'utf8', env: { ...process.env, PATH: '/nonexistent' } });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /usage: api-foundation-artifact/);
+    assert.equal(result.stdout, '');
+  }
 });
