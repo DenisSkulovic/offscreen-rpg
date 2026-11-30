@@ -99,6 +99,7 @@ describe('LIB-E1-11 joint offline contract', () => {
     const database = createOfflineDatabase();
     try {
       const { service, authority } = composeFixture({
+        actor: 'fixture-actor',
         database,
         namespaces: syntheticNamespaceConfig(),
         executor: executorContext(),
@@ -131,6 +132,7 @@ describe('LIB-E1-11 joint offline contract', () => {
       },
     };
     const { service } = composeFixture({
+      actor: 'fixture-actor',
       database: instrumented,
       namespaces: syntheticNamespaceConfig(),
       executor: executorContext(),
@@ -187,6 +189,7 @@ describe('LIB-E1-11 joint offline contract', () => {
     assert.throws(
       () =>
         composeFixture({
+          actor: 'fixture-actor',
           database,
           namespaces: [...duplicateScope, { ...duplicateScope[0] }],
           executor: executorContext(),
@@ -197,6 +200,7 @@ describe('LIB-E1-11 joint offline contract', () => {
     assert.throws(
       () =>
         composeFixture({
+          actor: 'fixture-actor',
           database,
           namespaces: syntheticNamespaceConfig(),
           executor: {

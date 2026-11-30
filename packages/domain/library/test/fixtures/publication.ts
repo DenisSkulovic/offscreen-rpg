@@ -10,14 +10,15 @@ import type {
   SourceHandle,
   UUID,
 } from '@offscreen/library/contracts';
-import type { EligibleBinding } from '@offscreen/library/server';
+import type { AuthorityPort, EligibleBinding } from '@offscreen/library/server';
 import { LibraryError, type createLibraryService } from '@offscreen/library/server';
 import {
   loadFixtureOperationForUpdate,
   lockFixtureAllocationGate,
   lockFixtureOwnerForShare,
 } from './admission.js';
-import { createFixtureAuthority } from './authority.js';
+import { canonicalKnowledgeViewText } from './canonical.js';
+import { assertSceneReplayExact } from './lifecycle-checks.js';
 
 type SqlRow = Record<string, unknown>;
 type FixtureLibraryService = ReturnType<typeof createLibraryService>;
@@ -48,6 +49,8 @@ export type PublishFixtureCallerInput = Readonly<{
   scope: MissionScope;
   result: ResultRef;
   prepared: PreparedRef;
+  /** Composed authority (carries the trusted actor); never constructed from scope. */
+  authority: AuthorityPort;
 }>;
 
 export type PublishFixtureCallerHooks = Readonly<{
@@ -64,7 +67,7 @@ export async function publishFixtureCaller(
   input: PublishFixtureCallerInput,
   hooks?: PublishFixtureCallerHooks,
 ): Promise<AdoptionResult> {
-  const authority = createFixtureAuthority();
+  const authority = input.authority;
   await lockFixtureAllocationGate(tx);
   await lockFixtureOwnerForShare(tx, input.scope.ownerId);
   const campaign = await queryOne(
@@ -84,6 +87,36 @@ export async function publishFixtureCaller(
     operation.id !== input.scope.operationId
   ) {
     fail('not-found');
+  }
+  if (operation.phase === 'published') {
+    // Exact committed retry: historical receipt path only; never a second adoption.
+    const scene = await queryOne(
+      tx,
+      sql`SELECT result_ref, result_digest, prepared_ref, prepared_digest FROM fixture_scene
+          WHERE operation_id = ${operation.id} AND id = ${operation.sceneId}`,
+    );
+    if (scene === null) {
+      fail('corrupt');
+    }
+    assertSceneReplayExact(
+      {
+        resultRef: String(scene.result_ref),
+        resultDigest: String(scene.result_digest),
+        preparedRef: String(scene.prepared_ref),
+        preparedDigest: String(scene.prepared_digest),
+      },
+      {
+        resultId: input.result.id,
+        resultDigest: input.result.digest,
+        preparedId: input.prepared.id,
+        preparedDigest: input.prepared.digest,
+      },
+    );
+    return readFixtureHistoricalAdoption(service, {
+      scope: input.scope,
+      result: input.result,
+      prepared: input.prepared,
+    });
   }
   if (campaign.active_operation_id !== operation.id) {
     fail('not-eligible');
@@ -136,12 +169,12 @@ export async function publishFixtureCaller(
     passage: adoption.passage,
   });
   const adoptionRefsCanonical = JSON.stringify(adoption.receipt);
-  const postViewCanonical = JSON.stringify(adoption.view);
+  const postViewCanonical = canonicalKnowledgeViewText(adoption.view);
 
   await tx.execute(
     sql`INSERT INTO fixture_scene (
           id, campaign_id, owner_id, operation_id, sequence,
-          post_view, result_ref, prepared_ref, passage_handle, adoption_refs
+          post_view, result_ref, result_digest, prepared_ref, prepared_digest, passage_handle, adoption_refs
         ) VALUES (
           ${operation.sceneId},
           ${operation.campaignId},
@@ -150,7 +183,9 @@ export async function publishFixtureCaller(
           ${sequence},
           ${postViewCanonical},
           ${input.result.id},
+          ${input.result.digest},
           ${input.prepared.id},
+          ${input.prepared.digest},
           ${passageHandleCanonical},
           ${adoptionRefsCanonical}
         )` as never,
@@ -159,14 +194,15 @@ export async function publishFixtureCaller(
   await tx.execute(
     sql`UPDATE fixture_campaign
         SET current_view = ${postViewCanonical},
-            published_scene_id = ${operation.sceneId}
+            published_scene_id = ${operation.sceneId},
+            active_operation_id = NULL
         WHERE id = ${operation.campaignId} AND owner_id = ${operation.ownerId}` as never,
   );
 
   await tx.execute(
     sql`UPDATE fixture_operation
         SET phase = 'published'
-        WHERE id = ${operation.id}` as never,
+        WHERE id = ${operation.id} AND phase = 'result-ready'` as never,
   );
 
   return adoption;
