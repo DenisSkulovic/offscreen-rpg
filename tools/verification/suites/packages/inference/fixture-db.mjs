@@ -1,0 +1,933 @@
+// IF-E1-16 T02: disposable SQL fixture (construction only; inert on import).
+// No dependency is loaded, connected or spawned at module evaluation.
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import {
+  closeSync,
+  copyFileSync,
+  fstatSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  writeFileSync,
+  writeSync,
+} from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const require_ = createRequire(import.meta.url);
+const cjs = (rel) => require_(fileURLToPath(new URL(rel, import.meta.url)));
+const lazy = (rel) => {
+  let m;
+  return () => (m ??= cjs(rel));
+};
+const managedClient = lazy(
+  '../../../../../packages/db/dist/src/connection/managed-client.js',
+);
+const executeMod = lazy(
+  '../../../../../packages/db/dist/src/transaction/execute.js',
+);
+const legacyCutover = lazy(
+  '../../../../../packages/commerce/usage-custody/dist/src/legacy-cutover.js',
+);
+const dockerPlan = () =>
+  import(new URL('../../../resources/postgres/docker-plan.mjs', import.meta.url).href);
+const docker = () =>
+  import(new URL('../../../resources/postgres/docker.mjs', import.meta.url).href);
+
+export const LEGACY_ADVISORY_LOCK_KEY = 714092631;
+export const RUNTIME_ROLE = 'if_e1_runtime';
+export const OPERATOR_ROLE = 'if_e1_operator';
+const MIGRATION_TAG = 'inference_foundation_e1';
+
+const ADMIN_POLICY = Object.freeze({
+  name: 'database.transaction',
+  workload: 'worker',
+  isolation: 'read committed',
+  readOnly: false,
+  retry: 'none',
+  timeoutMs: 10_000,
+  statementTimeoutMs: 5_000,
+  lockTimeoutMs: 2_000,
+});
+
+const fail = (code) => Object.assign(new Error(code), { code });
+
+// ---- role grants (OPERATOR-QUALIFICATION-CONSTRUCTION 1.1) ----
+const E1_TABLES = [
+  'inference_paid_lane',
+  'inference_operation',
+  'inference_attempt',
+  'inference_operation_window',
+  'inference_usage_allocation',
+  'inference_generation_claim',
+  'inference_grant_binding',
+  'usage_budget_scope_current',
+  'usage_budget_scope_revision',
+];
+const LEGACY_READ = [
+  'storyteller_funding',
+  'storyteller_run',
+  'storyteller_operation',
+  'storyteller_attempt',
+  'storyteller_usage_allocation',
+  'storyteller_current_platform_policy',
+  'storyteller_current_owner_grant',
+  'generation',
+  'story',
+  'user',
+];
+const METRICS = ['requests', 'input_tokens', 'generated_tokens', 'background_jobs', 'microusd'];
+const per = (p) => METRICS.map((m) => `${p}_${m}`);
+const MUTABLE = {
+  storyteller_funding: ['reserved_microusd', 'settled_microusd', 'stopped'],
+  storyteller_run: ['reserved_microusd', 'settled_microusd', 'admitted_attempts'],
+  inference_paid_lane: ['stopped', 'revision', 'updated_at'],
+  inference_operation: [
+    'state', 'revision', 'updated_at', 'admitted_attempts', 'dispatched_rounds',
+    ...per('unallocated'), ...per('pending'), ...per('actual'),
+    'close_receipt', 'close_hash', 'closed_at',
+  ],
+  inference_attempt: [
+    'state', 'revision', 'updated_at', ...per('actual'), 'dispatch_at', 'settled_at',
+    'dispatch_receipt', 'dispatch_hash', 'receipt', 'receipt_hash', 'result',
+    'result_hash', 'partial_evidence', 'conflict_evidence', 'outcome', 'failure_code',
+  ],
+  inference_operation_window: [
+    'unallocated_quantity', 'pending_quantity', 'actual_quantity', 'released_quantity', 'revision',
+  ],
+  inference_usage_allocation: ['actual_quantity', 'state', 'dispatch_at', 'settled_at'],
+};
+const RUNTIME_INSERT = [
+  'storyteller_operation', 'storyteller_attempt', 'inference_operation', 'inference_attempt',
+  'inference_operation_window', 'inference_usage_allocation', 'inference_generation_claim',
+].filter((t) => !t.startsWith('storyteller_'));
+const OPERATOR_INSERT = ['usage_budget_scope_revision', 'usage_budget_scope_current', 'inference_grant_binding'];
+
+const qi = (n) => `"${String(n).replace(/"/g, '""')}"`;
+const ql = (v) => `'${String(v).replace(/'/g, "''")}'`;
+
+export function buildRoleGrantStatements({ database, runtimePassword, operatorPassword }) {
+  const out = [];
+  for (const [role, pw] of [[RUNTIME_ROLE, runtimePassword], [OPERATOR_ROLE, operatorPassword]]) {
+    out.push(
+      `CREATE ROLE ${qi(role)} LOGIN PASSWORD ${ql(pw)} NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT`,
+    );
+  }
+  out.push(`REVOKE ALL ON DATABASE ${qi(database)} FROM PUBLIC`);
+  out.push('REVOKE CREATE ON SCHEMA public FROM PUBLIC');
+  out.push('REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC');
+  for (const role of [RUNTIME_ROLE, OPERATOR_ROLE]) {
+    out.push(`GRANT CONNECT ON DATABASE ${qi(database)} TO ${qi(role)}`);
+    out.push(`GRANT USAGE ON SCHEMA public TO ${qi(role)}`);
+    for (const t of [...E1_TABLES, ...LEGACY_READ]) out.push(`GRANT SELECT ON ${qi(t)} TO ${qi(role)}`);
+    for (const t of ['storyteller_funding', 'storyteller_run', 'inference_paid_lane', 'inference_operation',
+      'inference_attempt', 'inference_operation_window', 'inference_usage_allocation']) {
+      out.push(`GRANT UPDATE (${MUTABLE[t].map(qi).join(', ')}) ON ${qi(t)} TO ${qi(role)}`);
+    }
+  }
+  for (const t of RUNTIME_INSERT) out.push(`GRANT INSERT ON ${qi(t)} TO ${qi(RUNTIME_ROLE)}`);
+  for (const t of OPERATOR_INSERT) out.push(`GRANT INSERT ON ${qi(t)} TO ${qi(OPERATOR_ROLE)}`);
+  out.push(`GRANT UPDATE (${qi('revision')}) ON ${qi('usage_budget_scope_current')} TO ${qi(OPERATOR_ROLE)}`);
+  return out;
+}
+
+// ---- 0600 append journal (sanitized public facts only) ----
+export function openResourceJournal(custodyDir, name = 'sql-resource-journal.ndjson', fsx = {}) {
+  const open = fsx.openSync ?? openSync;
+  const fd = open(join(custodyDir, name), 'a', 0o600);
+  const st = (fsx.fstatSync ?? fstatSync)(fd);
+  if ((st.mode & 0o077) !== 0) {
+    (fsx.closeSync ?? closeSync)(fd);
+    throw fail('journal-mode-refused');
+  }
+  return Object.freeze({
+    append(event) {
+      const line = JSON.stringify({ at: Date.now(), ...event });
+      if (/password|secret|credential|connection/i.test(line)) throw fail('journal-secret-refused');
+      (fsx.writeSync ?? writeSync)(fd, `${line}\n`);
+    },
+    close: () => (fsx.closeSync ?? closeSync)(fd),
+  });
+}
+
+// ---- migrations: copied historical prefix ----
+export function copyHistoricalPrefix(migrationsDir, tmpRoot = tmpdir()) {
+  const journal = JSON.parse(readFileSync(join(migrationsDir, 'meta', '_journal.json'), 'utf8'));
+  const idx = journal.entries.findIndex((e) => String(e.tag).includes(MIGRATION_TAG));
+  if (idx <= 0 || journal.entries.filter((e) => String(e.tag).includes(MIGRATION_TAG)).length !== 1) {
+    throw fail('migration-journal-invalid');
+  }
+  const dest = mkdtempSync(join(tmpRoot, 'if-e1-prefix-'));
+  mkdirSync(join(dest, 'meta'), { recursive: true });
+  const prefix = journal.entries.slice(0, idx);
+  for (const e of prefix) copyFileSync(join(migrationsDir, `${e.tag}.sql`), join(dest, `${e.tag}.sql`));
+  writeFileSync(join(dest, 'meta', '_journal.json'), JSON.stringify({ ...journal, entries: prefix }), { mode: 0o600 });
+  return { dir: dest, prefixTags: prefix.map((e) => e.tag), nextTag: journal.entries[idx].tag };
+}
+
+// ---- owned-object registry for admin-only transitions ----
+const OWNED = new WeakSet();
+export const isOwnedFixture = (o) => typeof o === 'object' && o !== null && OWNED.has(o);
+
+/**
+ * Acquire resource only after admission. deps:
+ * {run, Client, Pool, custodyDir, sourceSha, runId?, migrationsDir, createDatabase, applyMigrations,
+ *  seedHistorical(adminQuery, ctx), env?}
+ */
+export async function createFixtureDb(admission, deps) {
+  if (admission?.ok !== true || admission.live !== true) throw fail('admission-required');
+  for (const k of ['run', 'Client', 'Pool', 'custodyDir', 'sourceSha', 'migrationsDir', 'createDatabase', 'applyMigrations']) {
+    if (deps?.[k] === undefined) throw fail('adapter-missing');
+  }
+  const { planPostgresDockerResource } = await dockerPlan();
+  const { createPostgresDockerResource, releasePostgresDockerResource, cleanupPartialPostgresDockerResource } = await docker();
+  const runId = deps.runId ?? randomBytes(8).toString('hex');
+  const base = { profile: 'single', runId, env: deps.env ?? {}, run: deps.run };
+  const planned = planPostgresDockerResource({ ...base, live: false });
+  if (!planned.ok) throw fail('plan-refused');
+  const plan = planned.plan;
+  const journal = openResourceJournal(deps.custodyDir, undefined, deps.fs);
+  journal.append({ event: 'plan', runId, containerName: plan.containerName });
+  const created = await createPostgresDockerResource({ ...base, live: true, plan, Client: deps.Client });
+  if (!created.ok) {
+    journal.append({ event: 'create-failed', reason: created.reason, receipt: created.ownerReceipt ?? null });
+    if (created.containerId) {
+      const c = await cleanupPartialPostgresDockerResource({ containerId: created.containerId, plan, run: deps.run });
+      journal.append({ event: c.ok ? 'partial-cleaned' : 'unresolved', containerId: created.containerId });
+    } else journal.append({ event: 'unresolved-unknown-create' });
+    journal.close();
+    throw fail('resource-create-failed');
+  }
+  journal.append({ event: 'owned', receipt: created.ownerReceipt });
+  const res = created.resource;
+  const release = async () => {
+    const r = await releasePostgresDockerResource({ resource: res, plan, run: deps.run });
+    journal.append({ event: r.ok ? 'released' : 'unresolved', containerId: res.containerId, reason: r.reason ?? null });
+    journal.close();
+    return r.ok;
+  };
+  try {
+    const rp = randomBytes(18).toString('hex');
+    const op = randomBytes(18).toString('hex');
+    const admin = await res.adminObserver.connectClient();
+    let dbOid;
+    try {
+      const idr = await admin.query('SELECT oid::int AS oid FROM pg_database WHERE datname=current_database()');
+      dbOid = idr.rows[0].oid;
+    } finally { await admin.end().catch(() => {}); }
+    const conn = (user, password) => ({ host: res.host, port: res.port, database: res.database, user, password });
+    const migOwner = conn(res.runtimeRole, plan.credentials.runtimePassword);
+    const migCfg = toDatabaseConfig(migOwner, { statement_timeout: 60_000, connectionTimeoutMillis: 5_000 });
+    const prefix = copyHistoricalPrefix(deps.migrationsDir);
+    await deps.applyMigrations(migCfg, prefix.dir);
+    journal.append({ event: 'prefix-applied', tags: prefix.prefixTags.length });
+    const adminClient = await res.adminObserver.connectClient();
+    const q = async (text, params) => (await adminClient.query(text, params)).rows;
+    const seeded = await (deps.seedHistorical ?? seedHistoricalFixture)(q, { runId });
+    const before = await snapshotLegacy(q);
+    await deps.applyMigrations(migCfg, deps.migrationsDir);
+    journal.append({ event: 'full-applied' });
+    // verify prefix identities preserved after append
+    if (JSON.stringify(before) !== JSON.stringify(await snapshotLegacy(q))) throw fail('historical-rows-changed');
+    for (const stmt of buildRoleGrantStatements({ database: res.database, runtimePassword: rp, operatorPassword: op })) await adminClient.query(stmt);
+    journal.append({ event: 'roles-created' });
+    const owned = Object.freeze({
+      kind: 'owned-fixture-db', runId, sourceSha: deps.sourceSha, containerId: res.containerId,
+      database: res.database, databaseOid: dbOid, host: res.host, port: res.port,
+      migrationAdminRole: res.runtimeRole, adminRole: res.adminRole,
+    });
+    OWNED.add(owned);
+    const adminConn = conn(res.adminRole, plan.credentials.adminPassword);
+    const roleConn = {
+      runtime: conn(RUNTIME_ROLE, rp),
+      operator: conn(OPERATOR_ROLE, op),
+    };
+    return Object.freeze({
+      owned, seeded, historicalBefore: before, prefix: { tags: prefix.prefixTags, next: prefix.nextTag },
+      q, adminClient,
+      adminDatabase: deps.createDatabase(toDatabaseConfig(adminConn), () => {}),
+      database: (role, opts = {}) => deps.createDatabase(toDatabaseConfig(roleConn[role], opts), () => {}),
+      roleConn: (role) => Object.freeze({ ...roleConn[role] }),
+      pool: (role) => new deps.Pool({ ...roleConn[role], max: 1 }),
+      journal,
+      release: async () => { await adminClient.end().catch(() => {}); return release(); },
+    });
+  } catch (error) {
+    journal.append({ event: 'setup-failed', code: error?.code ?? 'setup-failed' });
+    const c = await cleanupPartialPostgresDockerResource({ containerId: res.containerId, plan, run: deps.run, partialResource: res });
+    journal.append({ event: c.ok ? 'partial-cleaned' : 'unresolved', containerId: res.containerId });
+    journal.close();
+    throw fail(error?.code ?? 'fixture-setup-failed');
+  }
+}
+
+const LEGACY_SNAPSHOT_TABLES = ['"user"', 'generation', 'storyteller_funding', 'storyteller_run', 'storyteller_operation', 'storyteller_attempt'];
+async function snapshotLegacy(q) {
+  const out = {};
+  for (const t of LEGACY_SNAPSHOT_TABLES) {
+    out[t] = await q(`SELECT to_jsonb(x) AS r FROM ${t} x ORDER BY 1`).catch(() => null);
+  }
+  out.ledger = await q('SELECT hash, created_at FROM drizzle.__drizzle_migrations ORDER BY id').catch(() => null);
+  return out;
+}
+export const snapshotLegacyRows = snapshotLegacy;
+
+function canon(v) {
+  if (v === null || typeof v !== 'object') return JSON.stringify(v);
+  if (Array.isArray(v)) return `[${v.map(canon).join(',')}]`;
+  return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canon(v[k])}`).join(',')}}`;
+}
+export const canonicalPlanBytes = (plan) => canon(plan);
+
+/** Atomic fixture-only historical import (5.1). */
+export async function activateHistoricalFixture({ owned, adminDatabase, verifyLegacyFact, expectedPlan, failAfterClaims = false, deps = {} }) {
+  if (!isOwnedFixture(owned)) throw fail('not-owned-fixture');
+  if (typeof adminDatabase?.transaction !== 'function' || typeof verifyLegacyFact !== 'function' || !expectedPlan) throw fail('adapter-missing');
+  const { sql } = await import('drizzle-orm');
+  const db = await import('@offscreen/db');
+  const { planLegacyCutover } = legacyCutover();
+  const rows = (r) => (Array.isArray(r?.rows) ? r.rows : []);
+  let receiptOut;
+  try {
+    receiptOut = await adminDatabase.transaction(ADMIN_POLICY, async (tx) => {
+      await db.acquireTransactionAdvisoryLock(tx, LEGACY_ADVISORY_LOCK_KEY);
+      const id = rows(await tx.execute(sql`SELECT current_database() AS db, (SELECT oid::int FROM pg_database WHERE datname=current_database()) AS oid, current_user AS usr`))[0];
+      if (id?.db !== owned.database || id?.oid !== owned.databaseOid || id?.usr !== owned.adminRole) throw fail('target-mismatch');
+      const lane = rows(await tx.execute(sql`SELECT mode, stopped, activation_receipt, revision FROM inference_paid_lane WHERE id='primary'`));
+      if (lane.length !== 1 || lane[0].mode !== 'disabled' || lane[0].stopped !== true || lane[0].activation_receipt !== null) throw fail('lane-not-pristine');
+      const before = await snapshotTx(tx, sql, rows);
+      const plan = await planLegacyCutover(tx, verifyLegacyFact);
+      if (plan.kind !== 'ok') throw fail('plan-refused');
+      const p = plan.value;
+      if (canon(p) !== canon(expectedPlan) || p.planHash !== expectedPlan.planHash || p.laneRevision !== expectedPlan.laneRevision || p.historyDigest !== expectedPlan.historyDigest) throw fail('stale-plan');
+      const existing = Number(rows(await tx.execute(sql`SELECT count(*)::int AS n FROM inference_generation_claim`))[0].n);
+      for (const c of p.claimAdditions) {
+        const ins = rows(await tx.execute(sql`INSERT INTO inference_generation_claim (issuer_namespace, external_generation_id, legacy_attempt_id, attempt_id, observed_at, provenance, correlation_hash)
+          VALUES (${c.issuerNamespace}, ${Buffer.from(c.externalGenerationId, 'utf8')}, ${c.legacyAttemptId}, NULL, clock_timestamp(), ${JSON.stringify(c.provenance)}::jsonb, ${c.correlationHash}) RETURNING legacy_attempt_id`));
+        if (ins.length !== 1) throw fail('claim-insert-count');
+      }
+      const after = Number(rows(await tx.execute(sql`SELECT count(*)::int AS n FROM inference_generation_claim`))[0].n);
+      if (after !== existing + p.claimAdditions.length) throw fail('claim-axis-mismatch');
+      const replan = await planLegacyCutover(tx, verifyLegacyFact);
+      if (replan.kind !== 'ok' || replan.value.claimAdditions.length !== 0) throw fail('claim-axis-mismatch');
+      if (failAfterClaims) throw fail('injected-after-claims');
+      const receipt = { schemaVersion: 1, fixture: true, runId: owned.runId, sourceSha: owned.sourceSha, verifiedEvidenceDigest: p.planHash };
+      const cas = rows(await tx.execute(sql`UPDATE inference_paid_lane SET mode='new-exclusive', stopped=false, revision=revision+1, updated_at=clock_timestamp(), activation_receipt=${JSON.stringify(receipt)}::jsonb
+        WHERE id='primary' AND mode='disabled' AND stopped AND activation_receipt IS NULL AND revision=${p.laneRevision} RETURNING revision`));
+      if (cas.length !== 1) throw fail('lane-cas-failed');
+      return { before, claims: p.claimAdditions.length, receipt };
+    });
+  } catch (error) {
+    if (error?.category === 'commit-unknown') {
+      const rd = await inspectOwned(adminDatabase, sql, rows, owned);
+      throw fail(rd ? 'ambiguous-commit-inspected' : 'ambiguous-commit');
+    }
+    throw error instanceof Error && error.code ? error : fail('activation-failed');
+  }
+  if (!receiptOut) throw fail('activation-failed');
+  const post = await adminDatabase.transaction({ ...ADMIN_POLICY, readOnly: true }, async (tx) => ({
+    snap: await snapshotTx(tx, sql, rows),
+    lane: rows(await tx.execute(sql`SELECT mode, stopped, revision, activation_receipt FROM inference_paid_lane WHERE id='primary'`))[0],
+    claims: Number(rows(await tx.execute(sql`SELECT count(*)::int AS n FROM inference_generation_claim WHERE legacy_attempt_id IS NOT NULL AND attempt_id IS NULL`))[0].n),
+  }));
+  if (canon(post.snap) !== canon(receiptOut.before)) throw fail('history-changed');
+  if (post.lane.mode !== 'new-exclusive' || post.lane.stopped !== false || post.claims < receiptOut.claims) throw fail('postcondition-failed');
+  return Object.freeze({ claimsImported: receiptOut.claims, receipt: receiptOut.receipt, laneRevision: post.lane.revision });
+}
+
+async function snapshotTx(tx, sql, rows) {
+  const out = {};
+  for (const t of ['generation', 'storyteller_funding', 'storyteller_run', 'storyteller_operation', 'storyteller_attempt']) {
+    out[t] = rows(await tx.execute(sql.raw(`SELECT to_jsonb(x) AS r FROM ${t} x ORDER BY 1::text`))).map((r) => r.r);
+  }
+  return out;
+}
+async function inspectOwned(adminDatabase, sql, rows, owned) {
+  try {
+    return await adminDatabase.transaction({ ...ADMIN_POLICY, readOnly: true }, async (tx) => {
+      const r = rows(await tx.execute(sql`SELECT activation_receipt AS a FROM inference_paid_lane WHERE id='primary'`))[0];
+      return r?.a?.runId === owned.runId;
+    });
+  } catch { return false; }
+}
+
+/** Lost COMMIT-ACK seam (5.2). Real COMMIT first; afterCommit throws once. */
+export function createFaultDatabase({ pool, afterCommit }) {
+  const { createManagedClientRuntime } = managedClient();
+  const { executeManagedTransaction } = executeMod();
+  let fired = false;
+  const runtime = createManagedClientRuntime({
+    maxActive: 1, maxQueued: 0, acquireTimeoutMs: 1000,
+    connect: async () => {
+      const target = await pool.connect();
+      return new Proxy(target, {
+        get(_t, prop) {
+          const value = Reflect.get(target, prop, target);
+          if (prop === 'query') {
+            return (...args) => {
+              const query = target.query;
+              if (args.length === 1 && args[0] === 'COMMIT') {
+                return (async () => {
+                  const result = await Reflect.apply(query, target, args);
+                  if (!fired) { try { await afterCommit(); } catch (e) { fired = true; throw e; } }
+                  return result;
+                })();
+              }
+              return Reflect.apply(query, target, args);
+            };
+          }
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+    },
+    end: async () => { await pool.end(); },
+  });
+  return Object.freeze({
+    transaction: (policy, run) =>
+      executeManagedTransaction({ withTransactionClient: runtime.withTransactionClient.bind(runtime), onBackgroundError: () => {} }, policy, run),
+    close: () => runtime.close(),
+    get fired() { return fired; },
+  });
+}
+
+// ---- DatabaseConfig (packages/db/src/config.ts shape: connectionString-based) ----
+export function toDatabaseConfig(conn, extra = {}) {
+  const cs = `postgresql://${encodeURIComponent(conn.user)}:${encodeURIComponent(conn.password)}@${conn.host}:${conn.port}/${encodeURIComponent(conn.database)}`;
+  return {
+    connectionString: cs, max: 2, connectionTimeoutMillis: 1000, statement_timeout: 5000,
+    idle_in_transaction_session_timeout: 5000, idleTimeoutMillis: 5000,
+    managed: { queueLimit: 1, acquireTimeoutMs: 1000 }, ...extra,
+  };
+}
+
+// ---- historical seed (columns from wr03-writer-mission-custody.integration.test.mjs and 0000/0017 DDL) ----
+export const HISTORICAL_FACT = Object.freeze({
+  chargedMicrousd: 400, promptTokens: 2000, completionTokens: 166, totalTokens: 2166,
+  issuer: 'openrouter:production', routeId: 'fake:economy', model: 'fixture-model-v1', provider: 'fixture-provider',
+});
+export async function seedHistoricalFixture(q) {
+  const userId = randomUUID(); const generationId = randomUUID(); const accountId = randomUUID();
+  const runId = randomUUID(); const attemptId = randomUUID();
+  const externalId = `gen-hist-${attemptId.slice(0, 8)}`;
+  const F = HISTORICAL_FACT;
+  await q(`INSERT INTO "user" (id, name, email, email_verified, created_at, updated_at) VALUES ($1,'IF-E1',$2,true,now(),now())`, [userId, `${userId}@example.test`]);
+  await q(`INSERT INTO generation (id, owner_id, kind, status_revision, input, state) VALUES ($1,$2,'writer-mission.v1',0,'{}'::jsonb,'pending')`, [generationId, userId]);
+  await q(`INSERT INTO storyteller_funding (id, limit_microusd, stopped, verified_at) VALUES ($1,250000,false,now())`, [accountId]);
+  await q(`INSERT INTO storyteller_run (id, account_id, limit_microusd, max_attempts, enabled) VALUES ($1,$2,250000,6,true)`, [runId, accountId]);
+  await q(`INSERT INTO storyteller_operation (generation_id, account_id, run_id, owner_id, purpose, resources, max_model_rounds, max_input_tokens, max_generated_tokens, max_reasoning_tokens, max_microusd)
+    VALUES ($1,$2,$3,$4,'writer-mission','{}'::jsonb,6,12288,4096,0,250000)`, [generationId, accountId, runId, userId]);
+  await q(`INSERT INTO storyteller_attempt (id, generation_id, account_id, run_id, owner_id, story_id, purpose, storyteller_profile_id, storyteller_profile_revision, task_input_version,
+      prompt_version, recipe_version, resource_policy_version, requested_model, requested_provider, price_version, attribution, state, reserved_microusd, reserved_input_tokens,
+      reserved_generated_tokens, reserved_reasoning_tokens, estimated_microusd, estimated_input_tokens, estimation_method, charged_microusd, calculated_microusd, reconciliation,
+      request_bytes, prompt_tokens, completion_tokens, total_tokens, policy, provider_id, reported_model, dispatched_at, settled_at)
+    VALUES ($1,$2,$3,$4,$5,NULL,'writer-mission.v1','writer-mission.v1',1,1,'writer-mission.v1','writer-mission.v1','writer-mission.v1',$6,$7,'fixture.v1','{"kind":"writer-mission.v1"}'::jsonb,
+      'settled',0,0,0,0,400,2000,'fixture',400,400,'matched',128,2000,166,2166,$8::jsonb,$9,$6,now()-interval '2 days',now()-interval '2 days')`,
+    [attemptId, generationId, accountId, runId, userId, F.model, F.provider, JSON.stringify({ routeId: F.routeId, version: 'fixture-legacy.v1' }), externalId]);
+  await q('UPDATE storyteller_funding SET settled_microusd = 400 WHERE id=$1', [accountId]);
+  await q('UPDATE storyteller_run SET settled_microusd = 400, admitted_attempts = 1 WHERE id=$1', [runId]);
+  return { userId, generationId, accountId, runId, attemptId, externalId };
+}
+
+// ---- SQL harness: real public custody factories over managed databases ----
+const usageCustodyAuthority = lazy('../../../../../packages/commerce/usage-custody/dist/src/authority.js');
+const usageCustodyRuntime = lazy('../../../../../packages/commerce/usage-custody/dist/src/runtime-factory.js');
+const usageCustodyOperator = lazy('../../../../../packages/commerce/usage-custody/dist/src/operator.js');
+const usageCustodyEncoding = lazy('../../../../../packages/commerce/usage-custody/dist/src/encoding.js');
+const sha = (s) => createHash('sha256').update(String(s)).digest('hex');
+const NS_ID = '11111111-2222-4333-8444-555555555555';
+const FIXTURE_ROUTE_ID = 'fake:economy';
+const ENVELOPE_VECTOR = { requests: '2', input_tokens: '160000', generated_tokens: '2000', microusd: '39630', background_jobs: '0' };
+const ATTEMPT_VECTOR = { requests: '1', input_tokens: '80000', generated_tokens: '1000', microusd: '19815', background_jobs: '0' };
+const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+const LIMITS = {
+  maxInputTokensPerRequest: 100_000, maxSerializedBytesPerRequest: 50_000, maxGeneratedTokensPerRequest: 4_000,
+  maxReasoningTokensPerRequest: 2_000, maxInputTokensPerOperation: 200_000, maxGeneratedTokensPerOperation: 8_000,
+  maxModelRoundsPerOperation: 5, maxReadsPerOperation: 10, maxRetainedReadBytes: 100_000,
+  maxMicrousdPerOperation: '100000', maxInFlightDispatches: 20, maxBackgroundJobsPerWindow: 100,
+};
+const profileBase = (id) => ({ schemaVersion: 1, id, revision: 1, enabled: true, allowedRoutes: [FIXTURE_ROUTE_ID], defaultRoute: FIXTURE_ROUTE_ID, fundingModes: ['prepaid'], recovery: 'auto-resume', limits: LIMITS });
+const rolling = { kind: 'rolling', durationSeconds: 86_400 };
+const def = (id, scope, metric, limit, version = 1, window = rolling) => ({ id, version, scope, metric, limit: String(limit), window });
+
+/** deps: { fetchCounter:{post():Promise<void>,count():number}, sourceSha?, sleep? } */
+export function createSqlHarness(deps) {
+  if (typeof deps?.fetchCounter?.post !== 'function' || typeof deps.fetchCounter.count !== 'function') throw fail('adapter-missing');
+  const cache = new WeakMap();
+  const harness = (ctx) => { let p = cache.get(ctx); if (!p) { p = build(ctx); cache.set(ctx, p); } return p; };
+  async function build(ctx) {
+    const { createUsageCustody } = usageCustodyRuntime();
+    const { createUsageCustodyOperator } = usageCustodyOperator();
+    const A = usageCustodyAuthority();
+    const { sha256CanonicalJson } = usageCustodyEncoding();
+    const { sql } = await import('drizzle-orm');
+    const db = await import('@offscreen/db');
+    const sleep = deps.sleep ?? sleepMs;
+    const rows = (r) => (Array.isArray(r?.rows) ? r.rows : []);
+    const dbNow = async () => Number(new Date((await ctx.q('SELECT clock_timestamp() AS t'))[0].t));
+    const target = {
+      databaseName: ctx.owned.database, databaseOid: ctx.owned.databaseOid, runtimeRole: RUNTIME_ROLE, operatorRole: OPERATOR_ROLE,
+      grantIssuerId: 'fixture-issuer', namespaceName: 'fixture-ns', namespaceId: NS_ID,
+    };
+    const baseRoute = {
+      routeId: FIXTURE_ROUTE_ID, routeRevision: 1, priceVersion: 'fixture.v1', routeHash: sha('fixture-route'), executionPolicyDigest: '',
+      sourceDigest: A.E1_SOURCE_DIGEST, model: HISTORICAL_FACT.model, provider: HISTORICAL_FACT.provider, issuer: HISTORICAL_FACT.issuer,
+      perAttempt: ATTEMPT_VECTOR, recipeEnvelopes: { 'direct.v1': ATTEMPT_VECTOR, 'read-then-result.v1': ENVELOPE_VECTOR },
+      maxWireBytes: 16_384, validUntilMs: (await dbNow()) + 86_400_000,
+    };
+    const route = { ...baseRoute, executionPolicyDigest: A.computeExecutionPolicyDigest(baseRoute) };
+    const lane = async () => (await ctx.q(`SELECT mode, stopped, revision, activation_receipt a FROM inference_paid_lane WHERE id='primary'`))[0];
+    const authorityFor = async (role) => {
+      const l = await lane();
+      return {
+        target, role, route,
+        fixtureActivation: l.a ? { runId: l.a.runId, sourceSha: l.a.sourceSha, verifiedEvidenceDigest: l.a.verifiedEvidenceDigest } : null,
+        verifyAdmission: async (intent) => {
+          const b = (await ctx.q('SELECT grant_revision, approval_hash FROM inference_grant_binding WHERE operation_id=$1', [intent.operationId]))[0];
+          if (!b) throw fail('binding-missing');
+          return { native: intent.native, operationId: intent.operationId, ownerId: intent.ownerId, accountId: intent.accountId, runId: intent.runId, storyId: intent.storyId,
+            purpose: intent.purpose, recipeId: intent.recipeId, grantId: intent.grantId, grantRevision: b.grant_revision, approvalHash: b.approval_hash,
+            admissionHash: intent.admissionHash, dispatchMode: 'unheld-guarded-fixture' };
+        },
+        verifyTerminal: async () => null,
+        verifyLegacyFact: async () => ({ kind: 'unproved' }),
+      };
+    };
+    const closers = [];
+    let runtimeCustody; let operatorCustody; let verifyLegacyFact = (() => ({ kind: 'unproved' }));
+    const getRuntime = async (database) => {
+      if (database) return createUsageCustody(database, await authorityFor('runtime'));
+      if (!runtimeCustody) { const d = ctx.database('runtime'); closers.push(() => d.close?.()); runtimeCustody = createUsageCustody(d, await authorityFor('runtime')); }
+      return runtimeCustody;
+    };
+    const getOperator = async () => {
+      if (!operatorCustody) { const d = ctx.database('operator'); closers.push(() => d.close?.()); operatorCustody = createUsageCustodyOperator(d, await authorityFor('operator'), async () => { throw fail('lookup-not-enabled'); }); }
+      return operatorCustody;
+    };
+    const must = (r, code) => { if (r?.kind !== 'ok') throw fail(r?.code ? `${code}:${r.code}` : code); return r.value; };
+    const adminTx = (fn) => ctx.adminDatabase.transaction(ADMIN_POLICY, async (tx) => { await db.acquireTransactionAdvisoryLock(tx, LEGACY_ADVISORY_LOCK_KEY); return fn(tx); });
+    const adminExec = async (stmt) => adminTx((tx) => tx.execute(stmt));
+
+    // ----- activation -----
+    const planLegacy = async () => {
+      const { planLegacyCutover, createLegacyFactVerifier, digestLegacyRow } = legacyCutover();
+      const captured = [];
+      await ctx.adminDatabase.transaction(ADMIN_POLICY, (tx) => planLegacyCutover(tx, (input) => { captured.push(input); return { kind: 'unproved' }; }));
+      const entries = captured.map((c) => {
+        const a = c.row.attempt;
+        return {
+          legacyAttemptId: c.legacyAttemptId, originalRowDigest: digestLegacyRow(c.row),
+          classification: { capability: 'text.generate', route: a.policy.routeId, model: a.requestedModel, provider: a.requestedProvider, purpose: a.purpose, accountId: a.accountId, storyId: a.storyId },
+          dispatchAtMs: a.dispatchedAt.getTime(),
+          actual: { requests: '1', input_tokens: String(a.promptTokens), generated_tokens: String(a.completionTokens), microusd: String(a.chargedMicrousd), background_jobs: '0' },
+          provenanceDigest: sha(`witness:${c.legacyAttemptId}`), issuer: HISTORICAL_FACT.issuer, externalGenerationId: a.providerId,
+        };
+      });
+      verifyLegacyFact = createLegacyFactVerifier(entries);
+      const plan = await ctx.adminDatabase.transaction(ADMIN_POLICY, (tx) => planLegacyCutover(tx, verifyLegacyFact));
+      if (plan.kind !== 'ok') throw fail(`plan-refused:${plan.code}`);
+      return plan.value;
+    };
+    const ensureActive = async () => {
+      if ((await lane()).mode === 'new-exclusive') return;
+      const expectedPlan = await planLegacy();
+      await activateHistoricalFixture({ owned: ctx.owned, adminDatabase: ctx.adminDatabase, verifyLegacyFact, expectedPlan });
+    };
+
+    // ----- platform policy and scope snapshots -----
+    let platformReady = false; const scopeRevisions = new Map(); const scopeDefs = new Map();
+    const snapshotOf = (scope, scopeKey, revision, definitions) => ({ schemaVersion: 1, scope, scopeKey, revision, definitions, retired: [] });
+    const publish = async (scope, scopeKey, definitions) => {
+      const op = await getOperator();
+      const key = `${scope}\u0000${scopeKey}`;
+      const prev = scopeRevisions.get(key) ?? null;
+      const revision = (prev ?? 0) + 1;
+      const r = await op.publishScopeSnapshot({ scope, scopeKey, expectedRevision: prev, snapshot: snapshotOf(scope, scopeKey, revision, definitions) });
+      must(r, 'publish-scope');
+      scopeRevisions.set(key, revision); scopeDefs.set(key, definitions);
+    };
+    const platformDefs = (cap, suffix = '') => [def(`plat-money${suffix}`, 'platform', 'microusd', cap), def(`plat-req${suffix}`, 'platform', 'requests', 1000), def(`plat-input${suffix}`, 'platform', 'input_tokens', 50_000_000), def(`plat-gen${suffix}`, 'platform', 'generated_tokens', 50_000_000)];
+    const ensurePlatform = async (cap = 100_000) => {
+      if (platformReady) return;
+      const id = randomUUID();
+      const profile = { ...profileBase('fixture-platform.v1'), windows: platformDefs(cap) };
+      const routeMap = { schemaVersion: 1, revision: 1, routes: [{ route: FIXTURE_ROUTE_ID, provider: route.provider, model: route.model, priceVersion: route.priceVersion, fundingModes: ['prepaid'], executionPolicyDigest: route.executionPolicyDigest, sourceDigest: route.sourceDigest }] };
+      await ctx.q('INSERT INTO storyteller_current_platform_policy (id, revision, profile, route_map, enabled) VALUES ($1,1,$2::jsonb,$3::jsonb,true)', [id, JSON.stringify(profile), JSON.stringify(routeMap)]);
+      await publish('platform', 'platform', platformDefs(cap));
+      platformReady = true;
+    };
+
+    // ----- scenarios -----
+    const scenarios = [];
+    const newScenario = async (opts = {}) => {
+      await ensureActive();
+      await ensurePlatform(opts.platformCap ?? 100_000);
+      if (opts.platformCap && platformReady && scopeDefs.get('platform\u0000platform')?.[0]?.limit !== String(opts.platformCap)) await publishCap(null, { scope: 'platform', cap: opts.platformCap, fresh: opts.freshPlatform });
+      const base = opts.share ?? null;
+      const userId = base?.userId ?? randomUUID(); const accountId = base?.accountId ?? randomUUID(); const runId = base?.runId ?? randomUUID();
+      if (!base) {
+        await ctx.q(`INSERT INTO "user" (id, name, email, email_verified, created_at, updated_at) VALUES ($1,'IF-E1',$2,true,now(),now())`, [userId, `${userId}@example.test`]);
+        await ctx.q('INSERT INTO storyteller_funding (id, limit_microusd, stopped, verified_at) VALUES ($1,$2,false,now())', [accountId, opts.exhaustOneEntry ? 1000 : (opts.accountLimit ?? 200000)]);
+        await ctx.q('INSERT INTO storyteller_run (id, account_id, limit_microusd, max_attempts, enabled) VALUES ($1,$2,$3,20,true)', [runId, accountId, opts.runLimit ?? 200000]);
+        const variant = opts.scopeVariant ?? 'normal';
+        if (variant !== 'missing') {
+          const window = opts.window?.kind === 'rolling' ? { kind: 'rolling', durationSeconds: opts.window.durationSeconds ?? 1 } : opts.window?.kind === 'fixed' ? { kind: 'fixed', anchorUtc: '2020-01-01T00:00:00.000Z', durationSeconds: 5 } : rolling;
+          await publish('account', accountId, variant === 'empty' ? [] : [def('acct-money', 'account', 'microusd', opts.accountCap ?? 50_000, 1, window)]);
+        }
+      }
+      const recipeId = opts.recipeId ?? 'read-then-result.v1';
+      if (recipeId !== 'direct.v1' && recipeId !== 'read-then-result.v1') throw fail('recipe-invalid');
+      const grantId = randomUUID(); const operationId = randomUUID();
+      if (opts.replaceGrant && base) await ctx.q('UPDATE storyteller_current_owner_grant SET enabled=false, revoked_at=now() WHERE run_id=$1 AND revoked_at IS NULL', [runId]);
+      const expiresAtMs = (await dbNow()) + 600_000;
+      const grantRow = { id: grantId, revision: 1, userId, accountId, runId, requestedRoute: FIXTURE_ROUTE_ID, requestedFundingMode: 'prepaid', operatorId: target.grantIssuerId, noExpiry: false, expiresAt: new Date(expiresAtMs).toISOString(), enabled: true, revokedAt: null };
+      const binding = { operationId, grantId, grantRevision: 1, ownerId: userId, accountId, runId, purpose: 'fixture-purpose', routeId: FIXTURE_ROUTE_ID, recipeId, storyId: null, expiresAt: new Date(expiresAtMs), approvalHash: '', approvalIdentity: '' };
+      const hash = A.computeGrantApprovalHash(A.buildGrantApprovalTuple({ binding, grant: grantRow, route }));
+      await ctx.q(`INSERT INTO storyteller_current_owner_grant (id, revision, user_id, account_id, run_id, entitlement_profile, enabled, no_expiry, expires_at, requested_route, requested_funding_mode, operator_id, approval_identity)
+        VALUES ($1,1,$2,$3,$4,$5::jsonb,true,false,$6,$7,'prepaid',$8,$9)`, [grantId, userId, accountId, runId, JSON.stringify({ ...profileBase('fixture-entitlement.v1'), windows: [] }), new Date(expiresAtMs), FIXTURE_ROUTE_ID, target.grantIssuerId, A.approvalIdentityFromHash(hash)]);
+      const s = { operationId, grantId, userId, accountId, runId, ownerId: userId, recipeId, expiresAtMs, deadlineMs: null, deadlineOffsetMs: opts.deadlineMs ?? 150_000, native: null, attempts: new Map() };
+      s.native = { namespaceId: NS_ID, namespaceName: 'fixture-ns', workflowId: `wf-${operationId}`, runNativeId: `run-${operationId}`, workflowType: 'typedInferenceMission', taskQueue: 'if-e1-typed-fixture' };
+      scenarios.push(s);
+      return s;
+    };
+    const publishCap = async (s, { scope, cap, fresh = false }) => {
+      const scopeKey = scope === 'platform' ? 'platform' : s.accountId;
+      if (scope === 'platform') await publish('platform', 'platform', platformDefs(cap, fresh ? `-${scopeRevisions.get('platform\u0000platform') + 1}` : ''));
+      else await publish('account', scopeKey, [def('acct-money', 'account', 'microusd', cap)]);
+    };
+
+    const opOf = (s, o) => o.custody ?? null;
+    const custodyFor = async (o = {}) => o.custody ?? (await getRuntime());
+    const open = async (s, o = {}) => {
+      if (o.recipeId !== undefined && o.recipeId !== s.recipeId) throw fail('recipe-mismatch');
+      const op = await getOperator();
+      const bound = await op.bindGrant({ operationId: s.operationId, grantId: s.grantId, ownerId: s.ownerId, accountId: s.accountId, runId: s.runId, purpose: 'fixture-purpose', recipeId: s.recipeId, storyId: null, routeId: FIXTURE_ROUTE_ID });
+      if (!o.second) must(bound, 'bind-grant');
+      s.deadlineMs ??= (await dbNow()) + s.deadlineOffsetMs;
+      const intent = { operationId: s.operationId, grantId: s.grantId, ownerId: s.ownerId, accountId: s.accountId, runId: s.runId, storyId: null, purpose: 'fixture-purpose', recipeId: s.recipeId, routeId: FIXTURE_ROUTE_ID, deadlineMs: s.deadlineMs, native: s.native, admissionHash: sha(`admission:${s.operationId}`) };
+      const evidence = await (await authorityFor('runtime')).verifyAdmission(intent);
+      const c = await custodyFor(o);
+      o.arm?.();
+      return c.openOperation(intent, evidence);
+    };
+    const nativeFor = (s, ordinal) => ({ ...s.native, activityId: `act-${ordinal}`, nativeAttempt: 1, activityType: 'invokeModel', isLocal: false, inWorkflow: true });
+    const wireFor = (s, ordinal, mismatch = false) => ({ wireHash: sha(`wire-${s.operationId}-${ordinal}${mismatch ? '-x' : ''}`), wireBytes: 512, phase: (s.recipeId === 'direct.v1' || ordinal === 2) ? 'terminal' : 'tool', routeHash: route.routeHash });
+    const reserveRequest = (s, ordinal, o = {}) => ({ native: nativeFor(s, o.distinctActivity ? ordinal + 100 : ordinal), wire: wireFor(s, ordinal, o.wireMismatch) });
+    const reserve = async (s, ordinal, o = {}) => {
+      const c = await custodyFor(o);
+      const req = reserveRequest(s, ordinal, o);
+      const inv = must(await c.resolveInvocation(req.native), 'resolve');
+      o.arm?.();
+      const out = must(await c.reserveAttempt(req.native, req.wire, inv.revision), 'reserve');
+      if (out.kind !== 'reserved') return { attemptId: out.attemptId ?? s.attempts.get(ordinal)?.attemptId, terminal: out };
+      const a = { attemptId: out.reservation.attemptId, reservation: out.reservation, handle: out.liveHandle, ordinal, wire: req.wire, native: req.native, custody: c, permit: null, receipt: null };
+      s.attempts.set(ordinal, a);
+      return a;
+    };
+    const dispatch = async (s, a, o = {}) => {
+      const c = o.custody ?? a.custody;
+      const budget = { activityDeadlineMs: (await dbNow()) + 60_000, monotonicRemainingMs: 60_000, signal: new AbortController().signal };
+      o.arm?.();
+      a.permit = must(await c.authorizeDispatch(a.handle, budget), 'dispatch');
+      return a;
+    };
+    const post = async (s, a, o = {}) => {
+      const permit = a.permit ?? o.permit; if (!permit) throw fail('no-permit');
+      a.receipt = must(await a.custody.consumePermit(permit, a.wire), 'consume-permit');
+      await deps.fetchCounter.post();
+      return a.receipt;
+    };
+    const observation = (a, o) => {
+      if (o.partial || o.missingMetering) return { kind: 'unknown', issuer: HISTORICAL_FACT.issuer, externalGenerationId: null, code: 'metering-incomplete', partial: { issuer: HISTORICAL_FACT.issuer, externalGenerationId: o.missingMetering ? null : (o.externalId ?? null), reportedModel: null, reportedProvider: null, inputTokens: null, generatedTokens: null, totalTokens: null, reasoningTokens: null, cachedRead: null, cachedWrite: null, costLexeme: null, chargedMicrousd: null, calculatedMicrousd: null } };
+      const usage = { inputTokens: o.input ?? 78000, generatedTokens: o.output ?? 500, totalTokens: (o.input ?? 78000) + (o.output ?? 500), reasoningTokens: null, cachedRead: null, cachedWrite: null, costLexeme: '0.012', chargedMicrousd: String(o.charge ?? 12000), calculatedMicrousd: null };
+      const facts = { ...usage, issuer: o.issuer ?? HISTORICAL_FACT.issuer, externalGenerationId: o.externalId ?? `gen-${randomUUID()}`, reportedModel: route.model, reportedProvider: route.provider };
+      if (o.invalidContent) return { kind: 'known-invalid', facts, code: 'invalid-content' };
+      const content = a.wire.phase === 'tool' ? [{ type: 'tool-call', toolCallId: 'tc-1', toolName: 'read_source', input: '{}' }] : [{ type: 'text', text: 'ok' }];
+      return { kind: 'known-valid', facts, result: { phase: a.wire.phase, content, finishReason: a.wire.phase === 'tool' ? 'tool-calls' : 'stop', usage } };
+    };
+    const settle = async (s, a, o = {}) => {
+      if (!a.receipt) await post(s, a, o);
+      const ob = observation(a, o);
+      const evidence = { transport: 'completion', wireHash: a.wire.wireHash, attemptId: a.attemptId, observationDigest: sha256CanonicalJson(ob) };
+      const c = o.custody ?? a.custody;
+      o.arm?.();
+      return c.finishAttempt(a.receipt, ob, evidence);
+    };
+    const close = async (s, o = {}) => {
+      const c = await custodyFor(o);
+      const op = (await ctx.q('SELECT revision FROM inference_operation WHERE id=$1', [s.operationId]))[0];
+      o.arm?.();
+      return c.closeOperation({ operationId: s.operationId, native: s.native, accountId: s.accountId, runId: s.runId, expectedRevision: op.revision, reason: o.reason ?? 'terminal' });
+    };
+    const withLostCommit = async (s, fn) => {
+      let armed = false; let threw = false; let result; let code = null;
+      const pool = ctx.pool('runtime');
+      const fault = createFaultDatabase({ pool, afterCommit: () => { if (armed) { armed = false; throw new Error('lost-commit-ack'); } } });
+      try {
+        const custody = createUsageCustody(fault, await authorityFor('runtime'));
+        result = await fn({ custody, arm: () => { armed = true; } });
+      } catch (e) { threw = true; code = e?.code ?? 'error'; } finally { await fault.close().catch(() => {}); }
+      return { threw, code, fired: fault.fired, result };
+    };
+    const mutateAuthorityUnderLock = async (s, kind) => {
+      if (kind === 'stop') return adminExec(sql`UPDATE storyteller_funding SET stopped=true WHERE id=${s.accountId}`);
+      if (kind === 'grant-revoke') return adminExec(sql`UPDATE storyteller_current_owner_grant SET enabled=false, revoked_at=now() WHERE id=${s.grantId}`);
+      if (kind === 'scope-revoke') return publish('account', s.accountId, []);
+      throw fail('unknown-mutation');
+    };
+    const raceCloseDispatch = async (s, a, order) => {
+      let dispatchRefused = false;
+      const doDispatch = async () => { try { await dispatch(s, a); await post(s, a); } catch { dispatchRefused = true; } };
+      if (order === 'close-first') { await close(s, { reason: 'terminal' }); await doDispatch(); }
+      else { await doDispatch(); await close(s, { reason: 'terminal' }); }
+      const r = (await ctx.q(`SELECT o.state ostate, at.state astate, COALESCE(sum(w.released_quantity),0)::text rel FROM inference_operation o JOIN inference_attempt at ON at.operation_id=o.id
+        LEFT JOIN inference_operation_window w ON w.operation_id=o.id AND w.metric='microusd' WHERE o.id=$1 GROUP BY o.state, at.state`, [s.operationId]))[0];
+      return { dispatchRefused, releasedUnsafe: r.ostate === 'closed' && ['dispatched', 'uncertain'].includes(r.astate) && Number(r.rel) > 0 };
+    };
+    const pollDbClockPast = async (s, ms, maxMs) => {
+      const t0 = await dbNow();
+      while ((await dbNow()) - t0 < maxMs) { if ((await dbNow()) - t0 >= ms) return true; await sleep(250); }
+      return false;
+    };
+
+    // ----- historical-import plants (explicit admin fixture mutations) -----
+    const legacyRow = async () => (await ctx.q(`SELECT id, generation_id, account_id, run_id, owner_id FROM storyteller_attempt WHERE state='settled' AND provider_id IS NOT NULL ORDER BY id LIMIT 1`))[0];
+    const plantAlteredOriginal = async () => { const r = await legacyRow(); await ctx.q('UPDATE storyteller_attempt SET request_bytes = request_bytes + 1 WHERE id=$1', [r.id]); return r.id; };
+    const restoreOriginal = async (id) => { await ctx.q('UPDATE storyteller_attempt SET request_bytes = request_bytes - 1 WHERE id=$1', [id]); };
+    const plantConflictingClaim = async () => {
+      const r = await legacyRow(); const other = randomUUID();
+      const ext = (await ctx.q('SELECT provider_id FROM storyteller_attempt WHERE id=$1', [r.id]))[0].provider_id;
+      await ctx.q(`INSERT INTO storyteller_attempt (id, generation_id, account_id, run_id, owner_id, purpose, storyteller_profile_id, storyteller_profile_revision, task_input_version, prompt_version, recipe_version, resource_policy_version,
+        requested_model, requested_provider, price_version, attribution, state, reserved_microusd, reserved_input_tokens, reserved_generated_tokens, reserved_reasoning_tokens, estimated_microusd, estimated_input_tokens,
+        estimation_method, charged_microusd, reconciliation, request_bytes, policy, settled_at)
+        VALUES ($1,$2,$3,$4,$5,'writer-mission.v1','writer-mission.v1',1,1,'writer-mission.v1','writer-mission.v1','writer-mission.v1','m','p','fixture.v1','{}'::jsonb,'unsent',0,0,0,0,0,0,'fixture',0,'unavailable',1,'{}'::jsonb,now())`, [other, r.generation_id, r.account_id, r.run_id, r.owner_id]);
+      await ctx.q(`INSERT INTO inference_generation_claim (issuer_namespace, external_generation_id, legacy_attempt_id, attempt_id, observed_at, provenance, correlation_hash) VALUES ($1,$2,$3,NULL,clock_timestamp(),'{}'::jsonb,$4)`, [HISTORICAL_FACT.issuer, Buffer.from(ext, 'utf8'), other, sha('conflict')]);
+      return other;
+    };
+    const removePlantedClaim = async (other) => { await ctx.q('DELETE FROM inference_generation_claim WHERE legacy_attempt_id=$1', [other]); await ctx.q('DELETE FROM storyteller_attempt WHERE id=$1', [other]); };
+    const settleCollidingCandidate = async (addition) => {
+      const s = await newScenario({}); await open(s); const a = await reserve(s, 1); await dispatch(s, a);
+      const before = Number((await ctx.q('SELECT settled_microusd::text x FROM storyteller_funding WHERE id=$1', [s.accountId]))[0].x);
+      const r = await settle(s, a, { externalId: addition.externalGenerationId, issuer: addition.issuerNamespace });
+      const after = Number((await ctx.q('SELECT settled_microusd::text x FROM storyteller_funding WHERE id=$1', [s.accountId]))[0].x);
+      const claims = Number((await ctx.q('SELECT count(*)::int c FROM inference_generation_claim WHERE legacy_attempt_id=$1', [addition.legacyAttemptId]))[0].c);
+      return { claimPreserved: claims === 1, held: r.kind !== 'ok' || r.value?.held === true || (await ctx.q(`SELECT state FROM inference_attempt WHERE id=$1`, [a.attemptId]))[0].state !== 'settled', newDebitMicrousd: after - before };
+    };
+
+    // ----- legacy cutover negatives on a temporarily disabled lane (journal-worthy fixture mutation) -----
+    const withDisabledLane = async (fn) => {
+      const prev = await lane();
+      await ctx.q(`UPDATE inference_paid_lane SET mode='disabled', stopped=true, activation_receipt=NULL WHERE id='primary'`);
+      try { return await fn(); } finally {
+        await ctx.q(`UPDATE inference_paid_lane SET mode=$1, stopped=$2, activation_receipt=$3::jsonb, revision=$4 WHERE id='primary'`, [prev.mode, prev.stopped, JSON.stringify(prev.a), prev.revision]);
+      }
+    };
+    const planOutcome = async (verifier) => {
+      const { planLegacyCutover } = legacyCutover();
+      const r = await ctx.adminDatabase.transaction(ADMIN_POLICY, (tx) => planLegacyCutover(tx, verifier));
+      return { refused: r.kind !== 'ok', code: r.code ?? null, lane: await lane() };
+    };
+    const cutoverWithUnresolvedLegacy = () => withDisabledLane(async () => {
+      const r = await legacyRow(); const id = randomUUID();
+      await ctx.q(`INSERT INTO storyteller_attempt (id, generation_id, account_id, run_id, owner_id, purpose, storyteller_profile_id, storyteller_profile_revision, task_input_version, prompt_version, recipe_version, resource_policy_version,
+        requested_model, requested_provider, price_version, attribution, state, reserved_microusd, reserved_input_tokens, reserved_generated_tokens, reserved_reasoning_tokens, estimated_microusd, estimated_input_tokens,
+        estimation_method, reconciliation, request_bytes, policy, dispatched_at)
+        VALUES ($1,$2,$3,$4,$5,'writer-mission.v1','writer-mission.v1',1,1,'writer-mission.v1','writer-mission.v1','writer-mission.v1','m','p','fixture.v1','{}'::jsonb,'uncertain',0,0,0,0,0,0,'fixture','unknown',1,'{}'::jsonb,now())`, [id, r.generation_id, r.account_id, r.run_id, r.owner_id]);
+      try { const o = await planOutcome(verifyLegacyFact); return { ...o, refused: o.refused && o.code === 'unresolved-liability' }; }
+      finally { await ctx.q('DELETE FROM storyteller_attempt WHERE id=$1', [id]); }
+    });
+    const cutoverWithUnknownProvenance = () => withDisabledLane(async () => {
+      const { createLegacyFactVerifier } = legacyCutover();
+      const o = await planOutcome(createLegacyFactVerifier([]));
+      return { refused: o.refused && o.code === 'invalid-history', treatedAsNoUsage: !o.refused };
+    });
+    const cutoverWithMarkerOnlyOrContradictory = () => withDisabledLane(async () => {
+      const r = await legacyRow();
+      await ctx.q(`UPDATE storyteller_attempt SET policy = policy || '{"compatMarker":"writer-mission-custody.v1"}'::jsonb WHERE id=$1`, [r.id]);
+      try { const o = await planOutcome(verifyLegacyFact); return { ...o, refused: o.refused && o.code === 'invalid-history' }; }
+      finally { await ctx.q(`UPDATE storyteller_attempt SET policy = policy - 'compatMarker' WHERE id=$1`, [r.id]); }
+    });
+    const knownHistoryQuotaCount = async () => Number((await ctx.q(`SELECT count(*)::int c FROM inference_generation_claim c JOIN storyteller_attempt a ON a.id=c.legacy_attempt_id WHERE a.charged_microusd=400`))[0].c);
+
+    // ----- crash / cancel / stop -----
+    const runToPointAndReplace = async (s, point) => {
+      await open(s);
+      const stages = { 'after-open': 0, 'reserved-child': 1, 'dispatch-before-post': 2, 'dispatch-after-post': 3, 'response-before-settle': 3, 'settlement-before-close': 4, 'lost-commit-close': 5 };
+      const stage = stages[point]; if (stage === undefined) throw fail('unknown-crash-point');
+      let a = null;
+      if (stage >= 1) a = await reserve(s, 1);
+      if (stage >= 2) await dispatch(s, a);
+      if (stage >= 3) await post(s, a);
+      if (stage >= 4) await settle(s, a, {});
+      if (stage === 5) await close(s, { reason: 'terminal' }).catch(() => {});
+      const before = deps.fetchCounter.count();
+      const fresh = await getRuntime(ctx.database('runtime')); // replacement worker: new custody instance, no in-memory permit
+      try {
+        const again = await reserve(s, 1, { custody: fresh });
+        if (again.handle) { await dispatch(s, again, { custody: fresh }); await post(s, again); }
+      } catch { /* refused: replacement cannot send */ }
+      return { replacementSends: deps.fetchCounter.count() - before };
+    };
+    const cancelDuringTransport = async ({ known }) => {
+      const s = await newScenario({}); await open(s); const a = await reserve(s, 1); await dispatch(s, a); await post(s, a);
+      const ac = new AbortController(); ac.abort();
+      if (known) { const r = await settle(s, a, { charge: 12000 }); return { settled: r.kind === 'ok' && (await ctx.q('SELECT state FROM inference_attempt WHERE id=$1', [a.attemptId]))[0].state === 'settled' }; }
+      const r = await settle(s, a, { partial: true });
+      const st = (await ctx.q('SELECT state FROM inference_attempt WHERE id=$1', [a.attemptId]))[0].state;
+      const pend = Number((await ctx.q(`SELECT COALESCE(sum(pending_quantity),0)::text p FROM inference_operation_window WHERE operation_id=$1 AND metric='microusd'`, [s.operationId]))[0].p);
+      return { success: st === 'settled' && r.kind === 'ok' && r.value?.held !== true, unresolvedRetained: st !== 'settled' && pend > 0 };
+    };
+    const stopAndDrain = async () => {
+      await ctx.q(`UPDATE inference_paid_lane SET stopped=true, revision=revision+1 WHERE id='primary'`);
+      for (const c of closers.splice(0)) await c?.();
+    };
+    const asRole = async (role, text) => {
+      const client = await ctx.pool(role === RUNTIME_ROLE ? 'runtime' : 'operator').connect();
+      try { await client.query(text); } finally { client.release(); }
+    };
+    const wrongRoleOrDatabase = async () => {
+      const { Client } = await import('pg');
+      const c = new Client({ ...ctx.roleConn('runtime'), database: 'postgres' });
+      await c.connect().then(() => c.end());
+    };
+    const reconcile = async (s, { attemptId }) => (await getOperator()).reconcileClaimedAttempt(s.operationId, attemptId);
+
+    return Object.freeze({
+      newScenario, open, reserve, dispatch, post, settle, close, reserveRequest, withLostCommit, mutateAuthorityUnderLock, raceCloseDispatch,
+      publishCap, pollDbClockPast, dbNow, planLegacy, get verifyLegacyFact() { return verifyLegacyFact; },
+      plantAlteredOriginal, restoreOriginal, plantConflictingClaim, removePlantedClaim, settleCollidingCandidate,
+      cutoverWithUnresolvedLegacy, cutoverWithUnknownProvenance, cutoverWithMarkerOnlyOrContradictory, knownHistoryQuotaCount,
+      runToPointAndReplace, cancelDuringTransport, stopAndDrain, asRole, wrongRoleOrDatabase, reconcile,
+      fetchCount: () => deps.fetchCounter.count(),
+      legacyMutators: deps.legacyMutators ?? legacyMutatorMap(ctx, ensureActive),
+      chamberAggregateZeroReserve: () => (deps.chamberAggregateZeroReserve ? deps.chamberAggregateZeroReserve(ctx) : chamberAggregateZeroReserve(ctx, ensureActive)),
+      crossFixedBoundaryWithDbClock: async (s) => { await pollDbClockPast(s, 6000, 20_000); },
+      canary: deps.canary ?? null,
+      attemptCounts: async (operationId) => {
+        const r = (await ctx.q(`SELECT count(*)::int AS attempts, count(*) FILTER (WHERE state = 'settled')::int AS settled FROM inference_attempt WHERE operation_id = $1`, [operationId]))[0];
+        return { attempts: r.attempts, settled: r.settled };
+      },
+      operationNative: async (operationId) => {
+        const r = (await ctx.q(`SELECT namespace_id::text AS namespace_id, convert_from(namespace_name,'UTF8') AS namespace_name, convert_from(workflow_id,'UTF8') AS workflow_id, convert_from(run_native_id,'UTF8') AS run_native_id, convert_from(workflow_type,'UTF8') AS workflow_type, convert_from(task_queue,'UTF8') AS task_queue FROM inference_operation WHERE id = $1`, [operationId]))[0];
+        return r ? { namespaceId: r.namespace_id, namespaceName: r.namespace_name, workflowId: r.workflow_id, runNativeId: r.run_native_id, workflowType: r.workflow_type, taskQueue: r.task_queue } : null;
+      },
+      ports: async () => ({ runtime: await getRuntime(), operator: await getOperator() }),
+      close: async () => { for (const c of closers.splice(0)) await c?.(); },
+    });
+  }
+  return harness;
+}
+
+// ---- IF-E1-12 legacy financial fence map (compiled owners resolved lazily) ----
+const FENCE_REFUSAL = 'Legacy financial mutation is not permitted under the current inference paid lane.';
+const REPO_ROOT = new URL('../../../../../', import.meta.url);
+const SOURCE_TEST = 'packages/story-engine/test/legacy-financial-fence.test.mjs';
+const STORY02_TEST = 'tools/api-integration/legacy-engine-tests/story02-task-claim.test.mjs';
+const importFixed = (rel) => import(new URL(rel, import.meta.url).href);
+const storyEngineFence = () => importFixed('../../../../../packages/story-engine/dist/storyteller/legacy-financial-fence.js');
+const chamberFence = () => importFixed('../../../../../tools/chamber/dist/src/legacy-financial-fence.js');
+const messageChain = (e) => { const out = []; for (let c = e, i = 0; c && i < 5; c = c.cause, i += 1) out.push(String(c.message ?? '')); return out; };
+const isFenceRefusal = (e) => messageChain(e).some((m) => m === FENCE_REFUSAL);
+
+async function legacyMoney(ctx) {
+  return ctx.q(`SELECT 'f' k, id::text, reserved_microusd::text r, settled_microusd::text s FROM storyteller_funding UNION ALL SELECT 'r', id::text, reserved_microusd::text, settled_microusd::text FROM storyteller_run ORDER BY 1, 2`);
+}
+/** Run a legacy write attempt on a real admin-migrated tx; must throw the exact fence refusal and leave money rows unchanged. */
+async function attemptLegacyWrite(ctx, ensureActive, body) {
+  await ensureActive();
+  const before = await legacyMoney(ctx);
+  let refused = false;
+  try { await ctx.adminDatabase.transaction(ADMIN_POLICY, body); } catch (e) {
+    if (!isFenceRefusal(e)) throw fail('wrong-refusal');
+    refused = true;
+  }
+  if (JSON.stringify(await legacyMoney(ctx)) !== JSON.stringify(before)) throw fail('legacy-write-leaked');
+  return refused ? { kind: 'refused', code: 'fence-refusal' } : { kind: 'ok' };
+}
+const SITE = (id, sourceFile, fenceCall, reason, testFile = SOURCE_TEST) => ({
+  id, kind: 'source-fence-only', reason, sourceFile, fenceCall, testFile,
+  async verifySource() {
+    const src = readFileSync(new URL(sourceFile, REPO_ROOT), 'utf8');
+    const test = readFileSync(new URL(testFile, REPO_ROOT), 'utf8');
+    return src.includes(fenceCall) && test.includes('assertLegacyFinancialWrite');
+  },
+});
+
+/** Default mapped-mutator list. DB-executed entries run real fence functions on the disposable migrated schema in exclusive/receipt mode. */
+export function legacyMutatorMap(ctx, ensureActive) {
+  const { sql: sqlTag } = { sql: null };
+  void sqlTag;
+  const dbEntry = (id, callers, run) => ({ id, kind: 'db-executed', callers, call: () => attemptLegacyWrite(ctx, ensureActive, run) });
+  return Object.freeze([
+    dbEntry('story-engine.assertLegacyFinancialWrite', 'budget.ts:135,989; launch-admission.ts:190; writer-mission-custody.ts:863,1038,1101; test-revoke-current-owner-grant.ts:31', async (tx) => {
+      const f = await storyEngineFence(); await f.assertLegacyFinancialWrite(tx);
+      await tx.execute((await import('drizzle-orm')).sql`UPDATE storyteller_funding SET reserved_microusd = reserved_microusd + 1`);
+    }),
+    dbEntry('story-engine.withLegacyFinancialFence', 'execution.ts:468; action-executions.ts:364; action-execution-controls.ts:38; test-synthetic-current-authority.ts:151', async (tx) => {
+      const f = await storyEngineFence(); const { sql } = await import('drizzle-orm');
+      await f.withLegacyFinancialFence(tx, async () => { await tx.execute(sql`UPDATE storyteller_run SET reserved_microusd = reserved_microusd + 1`); });
+    }),
+    dbEntry('story-engine.requireLegacyFinancialFence-unscoped', 'execution.ts:383,446; writer-continuation.ts:256; narrative-intent-settlement.ts:44; action-executions.ts:113', async (tx) => {
+      const f = await storyEngineFence(); const { sql } = await import('drizzle-orm');
+      f.requireLegacyFinancialFence(tx);
+      await tx.execute(sql`UPDATE storyteller_funding SET settled_microusd = settled_microusd + 1`);
+    }),
+    dbEntry('chamber.assertLegacyFinancialWrite', 'tools/chamber/src/story-funding.ts, live-evaluation-run.ts, memory-evaluation-run.ts', async (tx) => {
+      const f = await chamberFence(); const { sql } = await import('drizzle-orm');
+      await f.assertLegacyFinancialWrite(tx);
+      await tx.execute(sql`UPDATE storyteller_funding SET reserved_microusd = 0`);
+    }),
+    SITE('budget.lockAllowance', 'packages/story-engine/src/storyteller/budget.ts', 'assertLegacyFinancialWrite(tx)', 'needs ProviderExecution/task context (service-level), fenced as first statement'),
+    SITE('launch-admission.admitLaunchWriterMission', 'packages/story-engine/src/storyteller/launch-admission.ts', 'assertLegacyFinancialWrite(tx)', 'needs launch/story service context'),
+    SITE('writer-mission-custody.planWriterProviderStepInTransaction', 'packages/story-engine/src/storyteller/writer-mission-custody.ts', 'assertLegacyFinancialWrite(tx)', 'needs Writer mission/Temporal context'),
+    SITE('test-revoke-current-owner-grant', 'packages/story-engine/src/storyteller/test-revoke-current-owner-grant.ts', 'assertLegacyFinancialWrite(tx)', 'needs ProviderExecution context'),
+    SITE('execution.ts', 'packages/story-engine/src/storyteller/execution.ts', 'withLegacyFinancialFence', 'needs Storyteller execution service'),
+    SITE('action-executions', 'packages/story-engine/src/campaign/action-executions.ts', 'withLegacyFinancialFence', 'needs campaign service context'),
+    SITE('action-execution-controls', 'packages/story-engine/src/campaign/action-execution-controls.ts', 'withLegacyFinancialFence', 'needs campaign service context'),
+    SITE('narrative-intent-settlement', 'packages/story-engine/src/campaign/narrative-intent-settlement.ts', 'requireLegacyFinancialFence(tx)', 'needs campaign service context'),
+    SITE('writer-continuation', 'packages/story-engine/src/storyteller/writer-continuation.ts', 'requireLegacyFinancialFence(tx)', 'needs Writer continuation/Temporal context'),
+    SITE('test-synthetic-current-authority', 'packages/story-engine/src/storyteller/test-synthetic-current-authority.ts', 'withLegacyFinancialFence', 'test-only synthetic authority helper'),
+  ]);
+}
+
+/** Chamber aggregate recompute (story-funding.ts bootstrap) must not zero the generic reserve under exclusive mode. */
+export async function chamberAggregateZeroReserve(ctx, ensureActive) {
+  await ensureActive();
+  const { sql } = await import('drizzle-orm');
+  const f = await chamberFence();
+  const id = randomUUID();
+  await ctx.q('INSERT INTO storyteller_funding (id, limit_microusd, stopped, verified_at, reserved_microusd) VALUES ($1,250000,false,now(),5000)', [id]);
+  let refused = false;
+  try {
+    await ctx.adminDatabase.transaction(ADMIN_POLICY, async (tx) => {
+      await f.assertLegacyFinancialWrite(tx);
+      await tx.execute(sql`UPDATE storyteller_funding SET reserved_microusd = COALESCE((SELECT sum(a.reserved_microusd) FROM storyteller_attempt a WHERE a.account_id = ${id} AND a.state IN ('reserved','dispatched','uncertain')), 0) WHERE id = ${id}`);
+    });
+  } catch (e) { if (!isFenceRefusal(e)) throw fail('wrong-refusal'); refused = true; }
+  const after = Number((await ctx.q('SELECT reserved_microusd::text r FROM storyteller_funding WHERE id=$1', [id]))[0].r);
+  return { reserveZeroed: after !== 5000, refused };
+}
+
+/** Composition: returns closures; no dependency invoked here. */
+export function composeSqlFixture(deps) {
+  if (typeof deps?.admit !== 'function' || typeof deps?.cases?.length !== 'number' || typeof deps?.acquire !== 'function') throw fail('adapter-missing');
+  let fixture = null;
+  let released = false;
+  return Object.freeze({
+    async runCase(id) {
+      const c = deps.cases.find((x) => x.id === id);
+      if (!c) throw fail('unknown-case');
+      if (released) throw fail('fixture-closed');
+      const admission = await deps.admit();
+      fixture ??= await deps.acquire(admission);
+      return c.run(fixture);
+    },
+    async close() {
+      if (!fixture || released) return { ok: true, acquired: false };
+      released = true;
+      return { ok: await fixture.release(), acquired: true };
+    },
+  });
+}

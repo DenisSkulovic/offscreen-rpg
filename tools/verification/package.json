@@ -4,8 +4,14 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@offscreen/agent-core": "workspace:*",
     "@offscreen/cache": "workspace:*",
     "@offscreen/db": "workspace:*",
+    "@offscreen/inference": "workspace:*",
+    "@offscreen/temporal-runtime": "workspace:*",
+    "@offscreen/usage-custody": "workspace:*",
+    "@temporalio/client": "1.24.0",
+    "@temporalio/worker": "1.24.0",
     "drizzle-orm": "0.45.2",
     "pg": "8.23.0",
     "redis": "5.8.2"
