@@ -1,6 +1,6 @@
 # ST-E1-01 | assigned proof
 
-**Current:** NOT RUN. Proposed, corrective readiness pending, not commissioned. [Group proof matrix](../PROOF.md).
+**Current:** NOT RUN. READY at packet scope per [readiness 02](../committee/readiness-02.md); not commissioned. [Group proof matrix](../PROOF.md).
 
 **Assigned join gate:** Source-only construction; source postcondition and test artifacts verified; all actual behavior assigned to ST-E1-06.
 

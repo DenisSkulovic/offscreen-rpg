@@ -1,8 +1,8 @@
 # ST-E1-04 | task queue
 
-Base `d0e58167c0acb9873dafc3512ce0b358ee7e74e7`. Proposed; M01 pre-freeze census reconciled; H01–H03 corrective candidate; focused independent readiness pending, no dispatch. Selected task: none. Serial T01 → T02 → T03. Predecessors: ST-E1-01, ST-E1-03. [Group](../README.md) · [Construction](../CONSTRUCTION.md) · [Proof](../PROOF.md). Shared worktree: parent serializes cards, no child Git writes or tests on other worktrees.
+Base `d0e58167c0acb9873dafc3512ce0b358ee7e74e7`. READY (dependency-gated) per [independent readiness 02](../committee/readiness-02.md) at `5c8ff7ebd294d6894ddede4636bef8dda9bfc47a`; not commissioned; M01 reconciled; H01–H03 closed; no dispatch. Selected task: none. Serial T01 → T02 → T03. Predecessors: ST-E1-01, ST-E1-03. [Group](../README.md) · [Construction](../CONSTRUCTION.md) · [Proof](../PROOF.md). Shared worktree: parent serializes cards, no child Git writes or tests on other worktrees.
 
-## T01 | Validate exact delivery header and candidate shape | Proposed (not commissioned)
+## T01 | Validate exact delivery header and candidate shape | PLANNER-READY (not commissioned)
 
 DEPTH=PATCH
 
@@ -24,7 +24,7 @@ Stop: missing named prerequisite, changed material contract, unsafe ownership/pe
 
 Receipt: source SHA, changed paths, exact postcondition, assigned command/exit or source-only NOT RUN, actual failure if any. Parent alone owns staging, commit, lifecycle and join.
 
-## T02 | Bind observations and resolve exact presented evidence | Proposed (not commissioned)
+## T02 | Bind observations and resolve exact presented evidence | PLANNER-READY (not commissioned)
 
 DEPTH=PATCH
 
@@ -46,7 +46,7 @@ Stop: missing named prerequisite, changed material contract, unsafe ownership/pe
 
 Receipt: source SHA, changed paths, exact postcondition, assigned command/exit or source-only NOT RUN, actual failure if any. Parent alone owns staging, commit, lifecycle and join.
 
-## T03 | Author terminal and evidence discriminator tests | Proposed (not commissioned)
+## T03 | Author terminal and evidence discriminator tests | PLANNER-READY (not commissioned)
 
 DEPTH=PATCH
 

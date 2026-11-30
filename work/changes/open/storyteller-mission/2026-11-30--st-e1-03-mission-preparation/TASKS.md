@@ -1,8 +1,8 @@
 # ST-E1-03 | task queue
 
-Base `d0e58167c0acb9873dafc3512ce0b358ee7e74e7`. Proposed; M01 pre-freeze census reconciled; H01–H03 corrective candidate; focused independent readiness pending, no dispatch. Selected task: none. Serial T01 → T02 → T03. Predecessors: ST-E1-01, ST-E1-02. [Group](../README.md) · [Construction](../CONSTRUCTION.md) · [Proof](../PROOF.md). Shared worktree: parent serializes cards, no child Git writes or tests on other worktrees.
+Base `d0e58167c0acb9873dafc3512ce0b358ee7e74e7`. READY (dependency-gated) per [independent readiness 02](../committee/readiness-02.md) at `5c8ff7ebd294d6894ddede4636bef8dda9bfc47a`; not commissioned; M01 reconciled; H01–H03 closed; no dispatch. Selected task: none. Serial T01 → T02 → T03. Predecessors: ST-E1-01, ST-E1-02. [Group](../README.md) · [Construction](../CONSTRUCTION.md) · [Proof](../PROOF.md). Shared worktree: parent serializes cards, no child Git writes or tests on other worktrees.
 
-## T01 | Validate exact source projections and conservation registry | Proposed (not commissioned)
+## T01 | Validate exact source projections and conservation registry | PLANNER-READY (not commissioned)
 
 DEPTH=PATCH
 
@@ -24,7 +24,7 @@ Stop: missing named prerequisite, changed material contract, unsafe ownership/pe
 
 Receipt: source SHA, changed paths, exact postcondition, assigned command/exit or source-only NOT RUN, actual failure if any. Parent alone owns staging, commit, lifecycle and join.
 
-## T02 | Compose purpose, policy, content, capabilities and pack | Proposed (not commissioned)
+## T02 | Compose purpose, policy, content, capabilities and pack | PLANNER-READY (not commissioned)
 
 DEPTH=PATCH
 
@@ -46,7 +46,7 @@ Stop: missing named prerequisite, changed material contract, unsafe ownership/pe
 
 Receipt: source SHA, changed paths, exact postcondition, assigned command/exit or source-only NOT RUN, actual failure if any. Parent alone owns staging, commit, lifecycle and join.
 
-## T03 | Author preparation fixture and tests | Proposed (not commissioned)
+## T03 | Author preparation fixture and tests | PLANNER-READY (not commissioned)
 
 DEPTH=PATCH
 

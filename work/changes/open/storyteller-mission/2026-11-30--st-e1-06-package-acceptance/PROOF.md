@@ -1,6 +1,6 @@
 # ST-E1-06 | assigned proof
 
-**Current:** NOT RUN. Proposed, corrective readiness pending, not commissioned. [Group proof matrix](../PROOF.md).
+**Current:** NOT RUN. READY (dependency-gated) at packet scope per [readiness 02](../committee/readiness-02.md); not commissioned. [Group proof matrix](../PROOF.md).
 
 **Assigned join gate:** Actual package source and compiled ST-A1–A9 final gate, acceptance lead as specified in group PROOF. No source-only main join.
 

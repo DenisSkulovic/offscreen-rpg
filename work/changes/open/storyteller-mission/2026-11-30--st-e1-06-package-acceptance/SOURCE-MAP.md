@@ -1,6 +1,6 @@
 # ST-E1-06 | source map
 
-Verified remote main `d0e58167c0acb9873dafc3512ce0b358ee7e74e7`. [Shared actual source inventory](../SOURCE-MAP.md) · [Exact construction contract](../CONSTRUCTION.md). Existing source anchors are actual; new names below are selected destinations. No caller/legacy source edits, DB/migration, runtime resource or package dependency changes. M01 exact full-checkout source census remains planner-held before freeze.
+Verified remote main `d0e58167c0acb9873dafc3512ce0b358ee7e74e7`. [Shared actual source inventory](../SOURCE-MAP.md) · [Exact construction contract](../CONSTRUCTION.md). Existing source anchors are actual; new names below are selected destinations. No caller/legacy source edits, DB/migration, runtime resource or package dependency changes. M01 source census reconciled in [shared source map](../SOURCE-MAP.md#m01--pre-freeze-census-reconciled); actual compiled compatibility remains ST-A9 NOT RUN.
 
 | Card | Required source/contract anchors | Exact write owner |
 | --- | --- | --- |
