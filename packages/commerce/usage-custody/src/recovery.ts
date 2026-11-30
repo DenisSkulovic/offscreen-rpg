@@ -37,9 +37,11 @@ import {
   checkedSubBigint,
   sha256CanonicalJson,
 } from './encoding.js';
+import { dispatchPermitIdentityMatches } from './dispatch-identity.js';
 import {
   emptyPartialFacts,
   externalGenerationIdFromRow,
+  mergeCompatiblePartialFacts,
   parseStoredPartialFacts,
 } from './generation-claims.js';
 import type { DispatchReceipt } from './permits.js';
@@ -945,15 +947,44 @@ function nativeAttemptFromRow(
   }
 }
 
-function partialFromClaimProvenance(provenance: unknown): PartialFacts | null {
-  if (typeof provenance !== 'object' || provenance === null) {
-    return null;
+type StoredPartialRead =
+  | Readonly<{ kind: 'absent' }>
+  | Readonly<{ kind: 'malformed' }>
+  | Readonly<{ kind: 'present'; partial: PartialFacts }>;
+
+const ABSENT_PARTIAL: StoredPartialRead = Object.freeze({ kind: 'absent' });
+const MALFORMED_PARTIAL: StoredPartialRead = Object.freeze({ kind: 'malformed' });
+
+function partialFromClaimProvenance(provenance: unknown): StoredPartialRead {
+  if (provenance === null || provenance === undefined) {
+    return ABSENT_PARTIAL;
+  }
+  if (typeof provenance !== 'object' || Array.isArray(provenance)) {
+    return MALFORMED_PARTIAL;
   }
   const row = provenance as Record<string, unknown>;
   if (row.schemaVersion !== 1) {
-    return null;
+    return MALFORMED_PARTIAL;
   }
-  return parseStoredPartialFacts(row.partial);
+  const partial = parseStoredPartialFacts(row.partial);
+  return partial === null
+    ? MALFORMED_PARTIAL
+    : Object.freeze({ kind: 'present' as const, partial });
+}
+
+function partialFromAttemptEvidence(value: unknown): StoredPartialRead {
+  if (value === null || value === undefined) {
+    return ABSENT_PARTIAL;
+  }
+  const partial = parseStoredPartialFacts(value);
+  return partial === null
+    ? MALFORMED_PARTIAL
+    : Object.freeze({ kind: 'present' as const, partial });
+}
+
+/** Registered route provider -> provider string returned by the gateway. */
+function returnedProviderForRoute(routeProvider: string): string {
+  return routeProvider === 'openai' ? 'OpenAI' : routeProvider;
 }
 
 function loadDispatchReceiptFromAttempt(
@@ -1060,26 +1091,60 @@ async function prepareReconcileClaimedAttemptLocked(
     return refused('unresolved-liability');
   }
 
-  const dispatchReceipt = loadDispatchReceiptFromAttempt(operation, attempt);
-  if (dispatchReceipt === null) {
+  if (attempt.state !== 'dispatched' && attempt.state !== 'uncertain') {
+    return refused('unresolved-liability');
+  }
+  if (
+    claim.issuerNamespace !== authority.route.issuer ||
+    attempt.routeHash !== authority.route.routeHash ||
+    operation.routeHash !== authority.route.routeHash
+  ) {
     return refused('unresolved-liability');
   }
 
-  let partial =
-    partialFromClaimProvenance(claim.provenance) ??
-    parseStoredPartialFacts(attempt.partialEvidence);
-  if (partial === null) {
-    partial = emptyPartialFacts();
+  const dispatchReceipt = loadDispatchReceiptFromAttempt(operation, attempt);
+  if (
+    dispatchReceipt === null ||
+    !dispatchPermitIdentityMatches(dispatchReceipt, attempt, operation)
+  ) {
+    return refused('unresolved-liability');
   }
 
   const externalGenerationId = externalGenerationIdFromRow(claim);
+  const expectedProvider = returnedProviderForRoute(authority.route.provider);
+
+  const fromClaim = partialFromClaimProvenance(claim.provenance);
+  const fromAttempt = partialFromAttemptEvidence(attempt.partialEvidence);
+  if (fromClaim.kind === 'malformed' || fromAttempt.kind === 'malformed') {
+    return refused('unresolved-liability');
+  }
+  const merged = mergeCompatiblePartialFacts(
+    fromClaim.kind === 'present' ? fromClaim.partial : null,
+    fromAttempt.kind === 'present' ? fromAttempt.partial : emptyPartialFacts(),
+  );
+  if (merged.kind !== 'ok') {
+    return refused('unresolved-liability');
+  }
+  const partial = merged.merged;
+  if (
+    (partial.issuer !== null && partial.issuer !== claim.issuerNamespace) ||
+    (partial.externalGenerationId !== null &&
+      partial.externalGenerationId !== externalGenerationId) ||
+    (partial.reportedModel !== null &&
+      partial.reportedModel !== authority.route.model) ||
+    (partial.reportedProvider !== null &&
+      partial.reportedProvider !== expectedProvider)
+  ) {
+    return refused('unresolved-liability');
+  }
+
   const lookupRequest: ClaimedLookupRequest = Object.freeze({
     operationId,
     attemptId,
     issuer: claim.issuerNamespace,
     externalGenerationId,
     expectedModel: authority.route.model,
-    expectedProvider: authority.route.provider,
+    expectedProvider,
     wireHash: attempt.wireHash,
     partial,
   });

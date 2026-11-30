@@ -28,6 +28,14 @@ import {
   settlementStore,
   trustedAuthority,
 } from './fixture/settlement-harness.js';
+import {
+  operatorAuthority,
+  operatorClaimedStore,
+  OR_ISSUER,
+  openAiOperator,
+  orPartial,
+  orClaimedStore,
+} from './fixture/recovery-harness.js';
 
 function extendWhereChain(chain: Record<string, unknown>): Record<string, unknown> {
   if (typeof chain.orderBy !== 'function') {
@@ -128,16 +136,6 @@ function runtimeWithTerminal(
   };
 }
 
-function operatorAuthority(
-  terminal: TerminalEvidence | null = null,
-): TrustedAuthority {
-  return {
-    ...dispatchTrustedAuthority(),
-    role: 'operator',
-    verifyTerminal: async () => terminal,
-  };
-}
-
 function recoveryReservedStore() {
   const store = dispatchAuthorizeStore();
   store.operation = {
@@ -150,45 +148,6 @@ function recoveryReservedStore() {
   };
   store.account = { ...store.account, stopped: true };
   store.lane = { ...store.lane, stopped: true };
-  return store;
-}
-
-function operatorClaimedStore() {
-  const store = settlementStore();
-  store.attempt = {
-    ...store.attempt,
-    state: 'uncertain',
-    partialEvidence: {
-      ...emptyPartialFields(),
-      issuer: 'openai',
-      externalGenerationId: 'fixture-generation-id',
-      reportedModel: 'fixture-model-v1',
-      reportedProvider: 'fixture-provider',
-      inputTokens: null,
-      generatedTokens: null,
-      totalTokens: null,
-    },
-  };
-  store.operation = {
-    ...store.operation,
-    state: 'uncertain',
-    pendingRequests: 0n,
-    pendingInputTokens: store.attempt.reservationInputTokens as bigint,
-    pendingGeneratedTokens: store.attempt.reservationGeneratedTokens as bigint,
-    pendingMicrousd: store.attempt.reservationMicrousd as bigint,
-    pendingBackgroundJobs: 0n,
-  };
-  store.allocations = store.allocations.map((row) => ({
-    ...row,
-    state: 'uncertain',
-  }));
-  store.claims.push({
-    issuerNamespace: 'openai',
-    externalGenerationId: Buffer.from('fixture-generation-id', 'utf8'),
-    legacyAttemptId: null,
-    attemptId: ATTEMPT_ID,
-    correlationHash: 'e'.repeat(64),
-  });
   return store;
 }
 
@@ -555,4 +514,82 @@ test('closeOperation without terminal evidence refuses before writes', async () 
     assert.equal(refused.code, 'not-terminal');
   }
   assert.equal(store.writes, writesBefore);
+});
+
+test('reconcileClaimedAttempt never invokes lookup for ineligible or contradictory evidence', async () => {
+  const goodProvenance = {
+    schemaVersion: 1,
+    transport: 'completion',
+    wireHash: 'b'.repeat(64),
+    attemptId: ATTEMPT_ID,
+    observationDigest: 'd'.repeat(64),
+    partial: orPartial({ inputTokens: 100 }),
+  };
+  const cases: ReadonlyArray<
+    Readonly<{ name: string; options: Parameters<typeof orClaimedStore>[0] }>
+  > = [
+    { name: 'terminal attempt', options: { attemptState: 'settled' } },
+    { name: 'wrong issuer', options: { claimIssuer: 'other:issuer' } },
+    {
+      name: 'wrong generation in stored partial',
+      options: { attemptPartial: orPartial({ externalGenerationId: 'gen-other' }) },
+    },
+    {
+      name: 'wrong stored model',
+      options: { attemptPartial: orPartial({ reportedModel: 'other/model' }) },
+    },
+    {
+      name: 'wrong stored provider',
+      options: { attemptPartial: orPartial({ reportedProvider: 'openai' }) },
+    },
+    {
+      name: 'claim and attempt partials contradict',
+      options: {
+        provenance: goodProvenance,
+        attemptPartial: orPartial({ inputTokens: 101 }),
+      },
+    },
+    {
+      name: 'malformed attempt partial is not replaced by empty facts',
+      options: { attemptPartial: { issuer: OR_ISSUER } },
+    },
+    {
+      name: 'malformed claim provenance is not replaced by empty facts',
+      options: { provenance: { schemaVersion: 1, partial: { bogus: true } } },
+    },
+    {
+      name: 'unknown provenance schema',
+      options: { provenance: { ...goodProvenance, schemaVersion: 2 } },
+    },
+    {
+      name: 'altered original dispatch commitment',
+      options: { dispatchHash: 'f'.repeat(64) },
+    },
+  ];
+  for (const entry of cases) {
+    const store = orClaimedStore(entry.options);
+    const writes = store.writes;
+    let lookups = 0;
+    const result = await createRecoveryPort(
+      custodyStore(createSettlementTx(store), openAiOperator()),
+    ).reconcileClaimedAttempt(OPERATION_ID, ATTEMPT_ID, async () => {
+      lookups += 1;
+      throw new Error('lookup must not run');
+    });
+    assert.equal(lookups, 0, entry.name);
+    assert.equal(result.kind, 'refused', entry.name);
+    assert.equal(store.writes, writes, entry.name);
+  }
+
+  // Absent evidence is eligible and distinct from malformed evidence.
+  const absent = orClaimedStore({ attemptPartial: null });
+  let absentLookups = 0;
+  await createRecoveryPort(
+    custodyStore(createSettlementTx(absent), openAiOperator()),
+  ).reconcileClaimedAttempt(OPERATION_ID, ATTEMPT_ID, async (input) => {
+    absentLookups += 1;
+    assert.equal(input.partial.inputTokens, null);
+    throw new Error('stop');
+  });
+  assert.equal(absentLookups, 1);
 });

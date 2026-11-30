@@ -7,6 +7,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./operator-lookup": {
+      "types": "./dist/operator-lookup.d.ts",
+      "default": "./dist/operator-lookup.js"
     }
   },
   "scripts": {
