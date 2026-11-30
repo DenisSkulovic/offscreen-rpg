@@ -43,6 +43,7 @@ import {
   resolveWriterStepContext,
   type ResolvedWriterStepContext,
 } from './writer-child-custody';
+import { assertLegacyFinancialWrite } from './legacy-financial-fence';
 
 export const WRITER_MISSION_ATTEMPT_PURPOSE = 'writer-mission.v1';
 
@@ -338,7 +339,7 @@ export async function holdWriterStep(
   };
 }
 
-export async function reserveWriterMissionProviderAttempt(
+async function reserveWriterMissionProviderAttempt(
   tx: Transaction,
   input: {
     attemptId: string;
@@ -594,7 +595,7 @@ export async function reserveWriterMissionProviderAttempt(
   return 'reserved';
 }
 
-export async function markWriterMissionDispatched(tx: Transaction, attemptId: string) {
+async function markWriterMissionDispatched(tx: Transaction, attemptId: string) {
   const [record] = await tx
     .select()
     .from(storytellerAttempt)
@@ -852,12 +853,14 @@ function writerProviderPreflightReason(
 
 /**
  * Shared reserve/dispatch SQL used by scripted and strict provider custody.
- * Does not acquire the global budget advisory lock; strict callers must do that first.
+ * Acquires the legacy financial fence before domain locks; strict callers may
+ * reacquire the same transaction advisory lock before calling.
  */
 export async function planWriterProviderStepInTransaction(
   tx: Transaction,
   input: PlanWriterProviderStepInput,
 ): Promise<PlanWriterProviderStepResult> {
+  await assertLegacyFinancialWrite(tx);
   const { step, context } = await lockWriterContextStep(
     tx,
     input.missionId,
@@ -1032,7 +1035,7 @@ export async function finalizeDurableWriterDeliveryInTransaction(
   tx: Transaction,
   input: FinalizeDurableDeliveryInput,
 ) {
-  await acquireGlobalBudgetAdvisoryLock(tx);
+  await assertLegacyFinancialWrite(tx);
   await settleStorytellerAttemptInTransaction(tx, {
     id: input.attemptId,
     execution: input.execution,
@@ -1095,7 +1098,7 @@ export async function finalizeDurableWriterSentFailureInTransaction(
   tx: Transaction,
   input: FinalizeDurableSentFailureInput,
 ) {
-  await acquireGlobalBudgetAdvisoryLock(tx);
+  await assertLegacyFinancialWrite(tx);
   await settleStorytellerAttemptInTransaction(tx, {
     id: input.attemptId,
     execution: input.execution,

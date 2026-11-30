@@ -8,14 +8,14 @@
  * only decides whether the local launcher may start provider-capable Story mode.
  */
 
+import { sql } from 'drizzle-orm';
+import type { Database, Transaction } from '@offscreen/db';
 import type { EffectiveUsagePolicy } from '@offscreen/usage-policy/usage-policy';
-
-export type SqlClient = {
-  query(
-    text: string,
-    values?: unknown[],
-  ): Promise<{ rows: Array<Record<string, unknown>>; rowCount: number | null }>;
-};
+import {
+  assertLegacyFinancialWrite,
+  chamberLegacyFinancialTransactionPolicy,
+  executeChamberSql,
+} from './legacy-financial-fence.js';
 
 export type StoryFundingDenial =
   | 'account-stopped'
@@ -108,67 +108,74 @@ function big(value: unknown) {
   return BigInt(String(value));
 }
 
-export async function bootstrapLocalStoryFunding(
-  client: SqlClient,
+function queryRows(result: { rows: unknown }): Array<Record<string, unknown>> {
+  if (!Array.isArray(result.rows)) {
+    return [];
+  }
+  return result.rows.filter(
+    (row): row is Record<string, unknown> =>
+      typeof row === 'object' && row !== null,
+  );
+}
+
+async function bootstrapInTransaction(
+  tx: Transaction,
   input: StoryFundingBootstrapInput,
 ): Promise<StoryFundingBootstrapResult> {
   const runId = input.trial?.runId ?? input.defaultRunId;
   // New rows only. Existing `stopped`, `enabled`, caps and counters are left as saved.
-  await client.query(
-    `INSERT INTO storyteller_funding (id, limit_microusd, stopped, verified_at)
-     VALUES ($1, $2, false, $3)
-     ON CONFLICT (id) DO UPDATE SET verified_at = EXCLUDED.verified_at`,
-    [input.accountId, input.accountLimitMicrousd.toString(), input.verifiedAt],
-  );
-  await client.query(
-    `INSERT INTO storyteller_run (id, account_id, limit_microusd, max_attempts, enabled)
-     VALUES ($1, $2, $3, $4, true)
-     ON CONFLICT (id) DO NOTHING`,
-    [
-      runId,
-      input.accountId,
-      (input.trial?.maxMicrousd ?? input.defaultRunLimitMicrousd).toString(),
-      input.trial?.maxAttempts ?? input.defaultRunMaxAttempts,
-    ],
-  );
+  await executeChamberSql(tx, sql`
+    INSERT INTO storyteller_funding (id, limit_microusd, stopped, verified_at)
+    VALUES (${input.accountId}, ${input.accountLimitMicrousd.toString()}, false, ${input.verifiedAt})
+    ON CONFLICT (id) DO UPDATE SET verified_at = EXCLUDED.verified_at
+  `);
+  await executeChamberSql(tx, sql`
+    INSERT INTO storyteller_run (id, account_id, limit_microusd, max_attempts, enabled)
+    VALUES (
+      ${runId},
+      ${input.accountId},
+      ${(input.trial?.maxMicrousd ?? input.defaultRunLimitMicrousd).toString()},
+      ${input.trial?.maxAttempts ?? input.defaultRunMaxAttempts},
+      true
+    )
+    ON CONFLICT (id) DO NOTHING
+  `);
   // The disposable Story-mode ledger can outlive a development process. Keep
   // aggregate reservations equal to actual unresolved transport liability
   // (reserved, dispatched and uncertain attempts all stay counted).
-  await client.query(
-    `UPDATE storyteller_funding
-     SET reserved_microusd = COALESCE((
-       SELECT sum(a.reserved_microusd)
-       FROM storyteller_attempt a
-       WHERE a.account_id = $1
-         AND a.state IN ('reserved', 'dispatched', 'uncertain')
-     ), 0)
-     WHERE id = $1`,
-    [input.accountId],
-  );
-  await client.query(
-    `UPDATE storyteller_run
-     SET reserved_microusd = COALESCE((
-       SELECT sum(a.reserved_microusd)
-       FROM storyteller_attempt a
-       WHERE a.run_id = $1
-         AND a.state IN ('reserved', 'dispatched', 'uncertain')
-     ), 0)
-     WHERE id = $1`,
-    [runId],
-  );
-  const read = await client.query(
-    `SELECT f.stopped AS account_stopped, f.limit_microusd AS account_limit,
-            f.settled_microusd AS account_settled, f.reserved_microusd AS account_reserved,
-            r.account_id AS run_account_id, r.enabled AS run_enabled,
-            r.limit_microusd AS run_limit, r.settled_microusd AS run_settled,
-            r.reserved_microusd AS run_reserved, r.max_attempts AS run_max_attempts,
-            r.admitted_attempts AS run_admitted_attempts,
-            EXISTS (SELECT 1 FROM storyteller_attempt WHERE state = 'uncertain') AS has_uncertain
-     FROM storyteller_funding f, storyteller_run r
-     WHERE f.id = $1 AND r.id = $2`,
-    [input.accountId, runId],
-  );
-  const row = read.rows[0];
+  await executeChamberSql(tx, sql`
+    UPDATE storyteller_funding
+    SET reserved_microusd = COALESCE((
+      SELECT sum(a.reserved_microusd)
+      FROM storyteller_attempt a
+      WHERE a.account_id = ${input.accountId}
+        AND a.state IN ('reserved', 'dispatched', 'uncertain')
+    ), 0)
+    WHERE id = ${input.accountId}
+  `);
+  await executeChamberSql(tx, sql`
+    UPDATE storyteller_run
+    SET reserved_microusd = COALESCE((
+      SELECT sum(a.reserved_microusd)
+      FROM storyteller_attempt a
+      WHERE a.run_id = ${runId}
+        AND a.state IN ('reserved', 'dispatched', 'uncertain')
+    ), 0)
+    WHERE id = ${runId}
+  `);
+  const read = await executeChamberSql(tx, sql`
+    SELECT f.stopped AS account_stopped, f.limit_microusd AS account_limit,
+           f.settled_microusd AS account_settled, f.reserved_microusd AS account_reserved,
+           r.account_id AS run_account_id, r.enabled AS run_enabled,
+           r.limit_microusd AS run_limit, r.settled_microusd AS run_settled,
+           r.reserved_microusd AS run_reserved, r.max_attempts AS run_max_attempts,
+           r.admitted_attempts AS run_admitted_attempts,
+           EXISTS (SELECT 1 FROM storyteller_attempt WHERE state = 'uncertain') AS has_uncertain
+    FROM storyteller_funding f, storyteller_run r
+    WHERE f.id = ${input.accountId} AND r.id = ${runId}
+  `);
+  const rows = queryRows(read);
+  const row = rows[0];
   if (!row) {
     return {
       state: 'denied',
@@ -221,4 +228,17 @@ export async function bootstrapLocalStoryFunding(
   return reasons.length
     ? { state: 'denied', runId, reasons, snapshot }
     : { state: 'ready', runId, snapshot };
+}
+
+export async function bootstrapLocalStoryFunding(
+  database: Database,
+  input: StoryFundingBootstrapInput,
+): Promise<StoryFundingBootstrapResult> {
+  return database.transaction(
+    chamberLegacyFinancialTransactionPolicy,
+    async (tx) => {
+      await assertLegacyFinancialWrite(tx);
+      return bootstrapInTransaction(tx, input);
+    },
+  );
 }

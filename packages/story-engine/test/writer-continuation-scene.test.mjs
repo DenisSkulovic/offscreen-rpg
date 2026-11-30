@@ -34,6 +34,7 @@ import {
   publishAcceptedWriterScene,
   scheduleWriterContinuation,
 } from '../dist/storyteller/index.js';
+import { withLegacyFinancialFence } from '../dist/storyteller/legacy-financial-fence.js';
 import {
   destroyDisposableSandboxDatabase,
   provisionDisposableSandboxDatabase,
@@ -324,21 +325,23 @@ async function missionCaptureBaseRootHash(database, missionId) {
 }
 
 async function settleExecution(database, storyId, operationId, admission) {
-  await database.db.transaction(async (tx) => {
-    const current = await lockStoryById(tx, storyId);
-    const [execution] = await tx
-      .select()
-      .from(gameActionExecution)
-      .where(eq(gameActionExecution.operationId, operationId));
-    assert.ok(execution);
-    const [state] = await tx
-      .select()
-      .from(campaign)
-      .where(eq(campaign.storyId, storyId));
-    assert.ok(state);
-    const now = Date.now() + 60_000;
-    await settleActionExecution(tx, current, state, execution, now, undefined, admission);
-  });
+  await database.db.transaction(async (tx) =>
+    withLegacyFinancialFence(tx, async () => {
+      const current = await lockStoryById(tx, storyId);
+      const [execution] = await tx
+        .select()
+        .from(gameActionExecution)
+        .where(eq(gameActionExecution.operationId, operationId));
+      assert.ok(execution);
+      const [state] = await tx
+        .select()
+        .from(campaign)
+        .where(eq(campaign.storyId, storyId));
+      assert.ok(state);
+      const now = Date.now() + 60_000;
+      await settleActionExecution(tx, current, state, execution, now, undefined, admission);
+    }),
+  );
 }
 
 async function advanceExecution(database, operationId, admission) {
@@ -441,36 +444,38 @@ test('writer continuation schedules once and publishes scenes 2 and 3', async ()
       [1, 2, 3],
     );
 
-    await database.db.transaction(async (tx) => {
-      const currentStory = await lockStoryById(tx, storyId);
-      const [state] = await tx
-        .select()
-        .from(campaign)
-        .where(eq(campaign.storyId, storyId));
-      const [checkpoint] = await tx
-        .select()
-        .from(storySceneCheckpoint)
-        .where(
-          and(
-            eq(storySceneCheckpoint.storyId, storyId),
-            eq(storySceneCheckpoint.sceneSequence, currentStory.revision),
-          ),
-        );
-      const second = await scheduleWriterContinuation(tx, {
-        storyId,
-        operationId: operationA,
-        ownerId,
-        basePassageId: checkpoint.passageId,
-        baseSceneSequence: checkpoint.sceneSequence,
-        baseCheckpointHash: checkpoint.checkpointHash,
-        baseRootHash: currentStory.documentRootHash,
-        baseRootRevision: currentStory.documentRootRevision,
-        baseNarrativeRevision: currentStory.revision,
-        baseCampaignStateRevision: state.settingsRevision,
-        controllingIntentOrReceiptId: operationA,
-      });
-      assert.equal(second.replayed, true);
-    });
+    await database.db.transaction(async (tx) =>
+      withLegacyFinancialFence(tx, async () => {
+        const currentStory = await lockStoryById(tx, storyId);
+        const [state] = await tx
+          .select()
+          .from(campaign)
+          .where(eq(campaign.storyId, storyId));
+        const [checkpoint] = await tx
+          .select()
+          .from(storySceneCheckpoint)
+          .where(
+            and(
+              eq(storySceneCheckpoint.storyId, storyId),
+              eq(storySceneCheckpoint.sceneSequence, currentStory.revision),
+            ),
+          );
+        const second = await scheduleWriterContinuation(tx, {
+          storyId,
+          operationId: operationA,
+          ownerId,
+          basePassageId: checkpoint.passageId,
+          baseSceneSequence: checkpoint.sceneSequence,
+          baseCheckpointHash: checkpoint.checkpointHash,
+          baseRootHash: currentStory.documentRootHash,
+          baseRootRevision: currentStory.documentRootRevision,
+          baseNarrativeRevision: currentStory.revision,
+          baseCampaignStateRevision: state.settingsRevision,
+          controllingIntentOrReceiptId: operationA,
+        });
+        assert.equal(second.replayed, true);
+      }),
+    );
 
     const missionCount = await database.db
       .select()
@@ -706,42 +711,44 @@ test('writer continuation replay keeps persisted capture after admission change'
       .where(eq(generation.id, mission.generationId));
     const originalCapture = generationBefore?.input?.writerMissionCapture;
 
-    await database.db.transaction(async (tx) => {
-      const currentStory = await lockStoryById(tx, storyId);
-      const [state] = await tx
-        .select()
-        .from(campaign)
-        .where(eq(campaign.storyId, storyId));
-      const [checkpoint] = await tx
-        .select()
-        .from(storySceneCheckpoint)
-        .where(
-          and(
-            eq(storySceneCheckpoint.storyId, storyId),
-            eq(storySceneCheckpoint.sceneSequence, currentStory.revision),
-          ),
-        );
-      const replayed = await scheduleWriterContinuation(tx, {
-        storyId,
-        operationId: operationA,
-        ownerId,
-        basePassageId: checkpoint.passageId,
-        baseSceneSequence: checkpoint.sceneSequence,
-        baseCheckpointHash: checkpoint.checkpointHash,
-        baseRootHash: currentStory.documentRootHash,
-        baseRootRevision: currentStory.documentRootRevision,
-        baseNarrativeRevision: currentStory.revision,
-        baseCampaignStateRevision: state.settingsRevision,
-        controllingIntentOrReceiptId: operationA,
-        admission: {
-          mode: 'provider',
-          model: 'test/wr11-replacement',
-          policyVersion: 'writer-round-lab.v99',
-        },
-      });
-      assert.equal(replayed.replayed, true);
-      assert.equal(replayed.generationId, mission.generationId);
-    });
+    await database.db.transaction(async (tx) =>
+      withLegacyFinancialFence(tx, async () => {
+        const currentStory = await lockStoryById(tx, storyId);
+        const [state] = await tx
+          .select()
+          .from(campaign)
+          .where(eq(campaign.storyId, storyId));
+        const [checkpoint] = await tx
+          .select()
+          .from(storySceneCheckpoint)
+          .where(
+            and(
+              eq(storySceneCheckpoint.storyId, storyId),
+              eq(storySceneCheckpoint.sceneSequence, currentStory.revision),
+            ),
+          );
+        const replayed = await scheduleWriterContinuation(tx, {
+          storyId,
+          operationId: operationA,
+          ownerId,
+          basePassageId: checkpoint.passageId,
+          baseSceneSequence: checkpoint.sceneSequence,
+          baseCheckpointHash: checkpoint.checkpointHash,
+          baseRootHash: currentStory.documentRootHash,
+          baseRootRevision: currentStory.documentRootRevision,
+          baseNarrativeRevision: currentStory.revision,
+          baseCampaignStateRevision: state.settingsRevision,
+          controllingIntentOrReceiptId: operationA,
+          admission: {
+            mode: 'provider',
+            model: 'test/wr11-replacement',
+            policyVersion: 'writer-round-lab.v99',
+          },
+        });
+        assert.equal(replayed.replayed, true);
+        assert.equal(replayed.generationId, mission.generationId);
+      }),
+    );
 
     const [generationAfter] = await database.db
       .select()
