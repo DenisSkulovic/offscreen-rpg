@@ -1,5 +1,7 @@
 # D06 | Physical embodiment and persistence
 
+**Selected E1 host clarification (author defense):** [DEFENSE §2](DEFENSE.md#2-selected-qualification-host-ad-h01-corrected) supersedes exploratory dev-slot/profile/image activation proposals for E1 only. Use local native qualification with strict fresh dev Temporal namespace and exclusive disposable PostgreSQL; no new Pod, Tilt or DER activation. Product deployment and actual D04/D02/D05/Core integration retain their joint gates. COMPONENT/SCHEMA/PROOF own corrected fixture predicates.
+
 **Standing:** preferred architecture candidate for E1, not ratified, ready or commissioned. Inspected and refreshed main [`b19dd938175de165d2183b370f7246a925742625`](https://github.com/DenisSkulovic/offscreen-rpg/commit/b19dd938175de165d2183b370f7246a925742625), 2026-11-30. [Custody](CUSTODY.md) owns the preceding identity proposal. [Seams](SEAMS.md) records the current neighboring obligations and unresolved decisions. Local dirty paths, private worktrees and in-flight implementation branches are unobserved. No deployed or native evidence established here.
 
 **Scope refinement:** [COMPONENT](COMPONENT.md), [SCHEMA](SCHEMA.md) and [PROOF](PROOF.md) supersede earlier conditional real integration and candidate physical fixture names for E1. Choose independent fixture profile only, not a real narrative deployment; real authority FK/adapter and actual Storyteller recipe are successor gates. Existing physical alternatives and source observations remain rationale.

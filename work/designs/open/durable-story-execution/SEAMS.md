@@ -1,5 +1,7 @@
 # D06 | Cross-Design seam convergence
 
+**Selected E1 host clarification (author defense):** [DEFENSE §2](DEFENSE.md#2-selected-qualification-host-ad-h01-corrected) supersedes exploratory dev-slot/profile/image activation proposals for E1 only. Use local native qualification with strict fresh dev Temporal namespace and exclusive disposable PostgreSQL; no new Pod, Tilt or DER activation. Product deployment and actual D04/D02/D05/Core integration retain their joint gates. COMPONENT/SCHEMA/PROOF own corrected fixture predicates.
+
 **Standing:** current designer offer, not counterpart acceptance. Reviewed exact main [`b19dd938175de165d2183b370f7246a925742625`](https://github.com/DenisSkulovic/offscreen-rpg/commit/b19dd938175de165d2183b370f7246a925742625), 2026-11-30. [Physical embodiment](EMBODIMENT.md) and [custody](CUSTODY.md) are D06 proposals. Follow [parallel evolution policy](../../../../.agents/rules/target-driven-renewal.md#parallel-design-evolution-and-seam-convergence-owner-direction-2026-11-30): settle indispensable selected shared semantics before affected freeze, keep compatible independent work moving. These are concrete offers for owners, not new commissions or a global approval queue. Main catalogs can lag actual dossiers; read canonical contract and current construction register; branch work and local dirty paths are unobserved.
 
 ## 1. Current programme map and ownership

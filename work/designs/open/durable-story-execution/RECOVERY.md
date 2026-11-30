@@ -1,5 +1,7 @@
 # D06 | Bounded start, interruption and recovery protocol
 
+**Selected E1 host clarification (author defense):** [DEFENSE §2](DEFENSE.md#2-selected-qualification-host-ad-h01-corrected) supersedes exploratory dev-slot/profile/image activation proposals for E1 only. Use local native qualification with strict fresh dev Temporal namespace and exclusive disposable PostgreSQL; no new Pod, Tilt or DER activation. Product deployment and actual D04/D02/D05/Core integration retain their joint gates. COMPONENT/SCHEMA/PROOF own corrected fixture predicates.
+
 **Standing:** candidate decision, not frozen or ratified. Source checkpoint `3dc02f16bc969c6762dfe977df8300607c71f9ff`, refreshed `c640a74a74a2d5879a713ae02db263fa95eac732` (D09 convergence and minutes only). [Entry](README.md), [custody](CUSTODY.md), [embodiment](EMBODIMENT.md), [seams](SEAMS.md). This document supersedes the one-shot arm policy in the earlier exploration; one bound Run remains invariant. E1 is provider-free and test-only until actual domain contracts and profile gates are accepted. No construction, native activation or spend permission.
 
 ## 1. Decision: bounded same-identity starts, permanently fenced effects
