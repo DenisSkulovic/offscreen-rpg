@@ -16,6 +16,7 @@ const STATUS: Readonly<Record<TransportErrorCode, number>> = Object.freeze({
 
 /** Headers every mission/health response carries from the first transport touch. */
 export function applyStaticHeaders(res: ServerResponse): void {
+  res.removeHeader('X-Powered-By');
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Connection', 'close');
   res.setHeader('X-Content-Type-Options', 'nosniff');

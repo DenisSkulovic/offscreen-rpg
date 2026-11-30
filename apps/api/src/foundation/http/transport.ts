@@ -163,7 +163,7 @@ function targetIssue(url: string): boolean {
   if (!url.startsWith('/') || url.startsWith('//')) return true; // absolute / authority / asterisk forms
   if (url.includes('?')) return true;
   // percent-encoding, backslash, semicolon params, dot segments, empty segments, non-ASCII/control
-  return /[%\;#]|\/\.\.?(?:\/|$)|\/\/|[^\x21-\x7e]/.test(url);
+  return /[%\\;#]|\/\.\.?(?:\/|$)|\/\/|[^\x21-\x7e]/.test(url);
 }
 
 function hasHeader(req: Request, name: string): boolean {
