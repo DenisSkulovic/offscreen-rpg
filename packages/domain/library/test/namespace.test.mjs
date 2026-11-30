@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 import { describe, it } from 'node:test';
 import { commitmentNamespace } from '../dist/server/identity-codec.js';
 import { LibraryError } from '../dist/server/capture.js';
@@ -144,15 +145,77 @@ describe('namespace resolver', () => {
     );
   });
 
-  it('rejects duplicate deployment or bucket ownership across scopes', () => {
+  it('accepts three scopes on one deployment with three buckets', () => {
+    const base = config('13');
+    const three = [
+      base,
+      { ...config('14'), deploymentId: base.deploymentId, bucket: 'lib-fixture-b' },
+      { ...config('15'), deploymentId: base.deploymentId, bucket: 'lib-fixture-c' },
+    ];
+    const { resolveNamespace } = createNamespaceResolver(three);
+    for (const entry of three) {
+      const { descriptor, digest } = descriptorFromConfig(entry);
+      assert.ok(resolveNamespace(refFor(entry.scopeId, digest), descriptor));
+    }
+  });
+
+  it('refuses a duplicate (deploymentId,bucket) pair and duplicate scope ids', () => {
     const a = config('13');
-    const dupDeployment = { ...config('14'), deploymentId: a.deploymentId };
-    const dupBucket = config('15', a.bucket);
-    for (const b of [dupDeployment, dupBucket]) {
+    const dupPair = { ...config('14'), deploymentId: a.deploymentId, bucket: a.bucket };
+    assert.throws(
+      () => createNamespaceResolver([a, dupPair]),
+      (error) => error instanceof LibraryError && error.code === 'conflict',
+    );
+    assert.throws(
+      () => createNamespaceResolver([a, { ...config('14'), scopeId: a.scopeId }]),
+      (error) => error instanceof LibraryError && error.code === 'conflict',
+    );
+  });
+
+  it('validates every configured descriptor at construction with zero origin activity', () => {
+    const events = [];
+    for (const patch of [{ endpoint: 'http://127.0.0.1' }, { bucket: 'Bad_Bucket' }, { region: 'US_East' }]) {
       assert.throws(
-        () => createNamespaceResolver([a, b]),
-        (error) => error instanceof LibraryError && error.code === 'conflict',
+        () => createNamespaceResolver([config('13'), { ...config('14'), ...patch }], (e) => events.push(e)),
+        (error) => error instanceof LibraryError && error.code === 'invalid-input',
+        JSON.stringify(patch),
       );
+    }
+    assert.equal(events.length, 0);
+  });
+
+  it('detaches configuration: post-construction credential and field mutation changes nothing', async () => {
+    const seen = [];
+    const server = createServer((req, res) => {
+      seen.push(String(req.headers.authorization));
+      res.writeHead(404);
+      res.end();
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const endpoint = `http://127.0.0.1:${server.address().port}`;
+    const trusted = { ...config('13'), endpoint, credentials: { ...CREDS, sessionToken: 'tok' } };
+    const { descriptor, digest } = descriptorFromConfig(trusted);
+    const resolver = createNamespaceResolver([trusted]);
+    trusted.credentials.accessKeyId = 'AKIAMUTATEDMUTATED00';
+    trusted.credentials.secretAccessKey = 'mutated';
+    trusted.bucket = 'mutated-bucket';
+    try {
+      const versioning = resolver.resolveNamespace(refFor(trusted.scopeId, digest), descriptor);
+      await versioning
+        .read({
+          documentId: '00000000-0000-4000-8000-0000000000b1',
+          revisionId: '5ebe7cb4a6b2669eb866bb53790fde396022ea5d1725d8b8b612f80ddbbb6824',
+          generation: 1,
+        })
+        .catch(() => undefined);
+      assert.ok(seen.length > 0, 'origin reached');
+      for (const auth of seen) {
+        assert.match(auth, /Credential=AKIA0000000000000000\//);
+        assert.doesNotMatch(auth, /MUTATED/);
+      }
+    } finally {
+      resolver.close();
+      await new Promise((resolve) => server.close(resolve));
     }
   });
 
