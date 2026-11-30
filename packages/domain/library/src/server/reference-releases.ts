@@ -24,6 +24,8 @@ import {
   authorizeOriginPermit,
   issuePermit,
   markEffectReturned,
+  assertCurrentAttempt,
+  type ExpectedAttempt,
   quarantineEffectSlot,
   recoverIssuePermit,
   retireHolderForRecovery,
@@ -1053,11 +1055,23 @@ async function issueConfirmedPermit(
   }
 }
 
+function currentExpected(
+  confirmed: ConfirmedPermit,
+  deps: ReferenceReleaseDependencies,
+): ExpectedAttempt {
+  return {
+    permitId: confirmed.permitId,
+    attemptNumber: confirmed.attemptNumber,
+    executorId: deps.executor.executorId,
+  };
+}
+
 async function persistReturnedPermit(
   deps: ReferenceReleaseDependencies,
   intentId: UUID,
   slotIndex: number,
   permitId: UUID,
+  attemptNumber: 1 | 2,
   outcomeCode: string,
   remainingMs: number,
 ): Promise<void> {
@@ -1065,13 +1079,12 @@ async function persistReturnedPermit(
     await deps.database.transaction(libraryPolicy('reference', remainingMs), async (tx) => {
       const locked = await lockAndRecheckPreparation(tx, deps, intentId);
       const slots = parsePermitState(locked.row.permitState, locked.binding);
-      const current = latestAttempt(slots[slotIndex]!);
-      if (
-        current === undefined ||
-        current.state !== 'issued' ||
-        current.permitId !== permitId ||
-        current.executorId !== deps.executor.executorId
-      ) {
+      const current = assertCurrentAttempt(slots[slotIndex]!, {
+        permitId,
+        attemptNumber,
+        executorId: deps.executor.executorId,
+      });
+      if (current.state !== 'issued') {
         throw new LibraryError('conflict');
       }
       const nextSlots = [...slots];
@@ -1091,6 +1104,7 @@ async function quarantinePreparationSlot(
   deps: ReferenceReleaseDependencies,
   intentId: UUID,
   slotIndex: number,
+  expected: ExpectedAttempt,
   remainingMs: number,
 ): Promise<void> {
   try {
@@ -1098,7 +1112,7 @@ async function quarantinePreparationSlot(
       const locked = await lockAndRecheckPreparation(tx, deps, intentId);
       const slots = parsePermitState(locked.row.permitState, locked.binding);
       const nextSlots = [...slots];
-      nextSlots[slotIndex] = quarantineEffectSlot(slots[slotIndex]!);
+      nextSlots[slotIndex] = quarantineEffectSlot(slots[slotIndex]!, expected);
       await libraryQuery(tx)
         .update(libraryReferencePreparation)
         .set({
@@ -1137,6 +1151,11 @@ async function settleVerifiedPermit(
       if (!Number.isSafeInteger(confirmedRef.generation) || confirmedRef.generation < 1) {
         throw new LibraryError('corrupt');
       }
+      assertCurrentAttempt(slots[slotIndex]!, {
+        permitId,
+        attemptNumber,
+        executorId: deps.executor.executorId,
+      });
       const nextSlots = [...slots];
       let slot = markEffectReturned(slots[slotIndex]!, {
         permitId,
@@ -1766,16 +1785,17 @@ async function invokeDocumentOrigin(
           intentId,
           slotIndex,
           confirmed.permitId,
+          confirmed.attemptNumber,
           code,
           remainingMs,
         );
         throw new LibraryError('uncertain');
       }
       if (QUARANTINE_DOCUMENT_VERSIONING_CODES.has(code)) {
-        await quarantinePreparationSlot(deps, intentId, slotIndex, remainingMs);
+        await quarantinePreparationSlot(deps, intentId, slotIndex, currentExpected(confirmed, deps), remainingMs);
         throw new LibraryError('conflict');
       }
-      await quarantinePreparationSlot(deps, intentId, slotIndex, remainingMs);
+      await quarantinePreparationSlot(deps, intentId, slotIndex, currentExpected(confirmed, deps), remainingMs);
       throw new LibraryError('conflict');
     }
     throw error;

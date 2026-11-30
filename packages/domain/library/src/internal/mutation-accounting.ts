@@ -104,3 +104,42 @@ export function assertNoUnresolvedCustody(
     }
   }
 }
+
+export type AbandonEligibilityInput = Readonly<{
+  receiptStatus: string;
+  operationPhase: string;
+  stageState: string;
+  stagePendingInvocationId: string | null;
+  originalId: string;
+  keyDigest: string;
+  storedDigest: string;
+  /** sha256 hex recomputed from the stored canonical request bytes. */
+  canonicalDigest: string;
+}>;
+
+/**
+ * LIB-E1-R03R T02. Pure abandonment eligibility. Only an exact retained
+ * unresolved receipt (pending or quarantined) under a terminated operation may
+ * be abandoned. Abandonment does not prove the remote effect was cancelled or
+ * that an earlier holder process stopped.
+ */
+export function decideAbandonEligibility(
+  input: AbandonEligibilityInput,
+): 'allow' | 'conflict' | 'not-eligible' {
+  if (
+    input.keyDigest !== input.storedDigest ||
+    input.canonicalDigest !== input.storedDigest
+  ) {
+    return 'conflict';
+  }
+  if (input.receiptStatus !== 'pending' && input.receiptStatus !== 'quarantined') {
+    return 'not-eligible';
+  }
+  if (input.operationPhase !== 'terminated' || input.stageState !== 'open') {
+    return 'not-eligible';
+  }
+  if (input.stagePendingInvocationId !== input.originalId) {
+    return 'not-eligible';
+  }
+  return 'allow';
+}
