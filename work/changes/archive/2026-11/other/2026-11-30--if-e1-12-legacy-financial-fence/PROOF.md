@@ -1,6 +1,6 @@
 # IF-E1-12 | assigned proof boundaries
 
-All checks NOT RUN. No executable source yet. [LEGACY-CONSTRUCTION.md](../LEGACY-CONSTRUCTION.md) owns detailed discriminators; preserve actual SQL/native/funded gates. Source-only assigned checks by card:
+Source commit `f85e9ced2`. Turbo build of story-engine, usage-custody, and chamber: 32/32. Fence tests 6/6. usage-custody 147/147. story02 direct mock 10/10. Lab grant tests 25/25. Live Chamber tests NOT RUN. SQL lock and rollback NOT RUN and transferred to IF-E1-16. [LEGACY-CONSTRUCTION.md](../../../../open/inference-foundation/LEGACY-CONSTRUCTION.md) owns detailed discriminators; preserve actual SQL/native/funded gates. Source-only assigned checks by card:
 
 - T01: none — T07 and 16. Negative: Missing/unknown mode or old activation receipt refuses before funding lock; old stop does not reopen.
 - T02: none — T07 and 16. Negative: Exclusive lane cannot produce a transport plan or private ready result, even with synthetic marker.

@@ -17,7 +17,7 @@
 | [IF-E1-09](../../archive/2026-11/other/2026-11-30--if-e1-09-dispatch-permit/CHANGE.md) (3 cards, source Done) | Exact dispatch CAS, phase and one-use permit | source `2eebe65f6`; SQL race NOT RUN |
 | [IF-E1-10](../../archive/2026-11/other/2026-11-30--if-e1-10-settlement-claims/CHANGE.md) (3 cards, source Done) | Exclusive generation claims and known/unknown settlement | source `b3b15add6`; native SQL NOT RUN |
 | [IF-E1-11](../../archive/2026-11/other/2026-11-30--if-e1-11-custody-recovery/CHANGE.md) (3 cards, source Done) | Explicit reconciliation and abandoned-envelope closure | source `f246677c4`; SQL race NOT RUN |
-| [IF-E1-12](2026-11-30--if-e1-12-legacy-financial-fence/CHANGE.md) (7 cards, READY (dependency-gated)) | Legacy paid entry and administrative writer fencing/cutover | 06/07/10; shared finance paths |
+| [IF-E1-12](../../archive/2026-11/other/2026-11-30--if-e1-12-legacy-financial-fence/CHANGE.md) (7 cards, source Done) | Legacy paid entry and administrative writer fencing/cutover | source `f85e9ced2`; SQL lock NOT RUN |
 | [IF-E1-13](../../archive/2026-11/other/2026-11-30--if-e1-13-typed-core/CHANGE.md) (3 cards, source Done) | Versioned Workflow-safe typed recipe and preserved MissionV1 | source `92868bca5`; joint native proof NOT RUN |
 | [IF-E1-14](2026-11-30--if-e1-14-guarded-model/CHANGE.md) (4 cards, READY (dependency-gated)) | Guarded V4 composition with exact binding, deadlines and safe telemetry | 04/05/09/10/11/13; fixture only; no app Worker changes |
 | [IF-E1-15](2026-11-30--if-e1-15-operator-custody/CHANGE.md) (4 cards, READY (dependency-gated)) | Protected operator inspection/configuration/recovery composition | 07/11/12/14; no paid activation |
