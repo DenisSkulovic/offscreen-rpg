@@ -12,11 +12,18 @@ The owner explicitly reactivates the deferred player-experience investigation wi
 | --- | --- |
 | [SCOPE](SCOPE.md) | Proposed E1 outcome, physical realization boundary, exclusions, source anchors and exit proof |
 | [HORIZON](HORIZON.md) | Low-resolution surrounding product map, future design slices, ownership and seams |
+| [PRODUCT](PRODUCT.md) | Proposed spatial architecture, routes, journey semantics and comparison |
+| [EMBODIMENT](EMBODIMENT.md) | Focused source map and proposed frontend composition boundaries |
+| [Surface lab](specimens/surface-lab.html) · [render receipt](specimens/RENDER.md) | Standalone interactive fixture, comparison and limited browser evidence |
 | [Retained research](../../../../research/player-experience/README.md) | Prior specimens and evidence, not mandatory geometry |
 | [Product experience](../../../../docs/product/experience/README.md) | Current selected product meaning |
 | [Client architecture](../../../../docs/technical/client/architecture.md) | Existing technical constraints |
 
-## Next design work
+## Current workshop checkpoint
+
+Inspected main `a294e7d67555bc5e4796f77f3165c45e06264467`; initial dossier persisted unchanged. Propose separate collection and story composition inside existing owner-guarded pages, preserve routes and Now/Journal hash, select continuous editorial stage with conditional context region as the baseline for further critique. The current creation route supplies no prepared presets. No production feature or visual acceptance inferred. Next: critique specimen with owner, complete affected source/consumer and test census, settle exact component boundaries and proof, then defend the bounded evolution. No additional kickoff or uncommissioned successor.
+
+## Remaining design work
 
 Compare competing compositions on fixed realistic fixtures, settle navigation/URL and feature ownership, define the minimum visual system and reusable shell, census actual source and tests, determine exact compatibility paths and proposed component boundaries. Produce rendered interactive specimens (including narrow/long/empty/error cases), a concrete source migration and proof plan, and a defense of the selected bounded evolution. Review against current repository design/quality rules; obtain independent review and owner ratification before canonical promotion and construction planning. Scope selection is not a request for repeated routine approvals, nor a commission to build the unselected successor features.
 
