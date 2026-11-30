@@ -176,6 +176,13 @@
       "when": 1794824800000,
       "tag": "0024_terminal_player_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796077178767,
+      "tag": "0025_polite_eternity",
+      "breakpoints": true
     }
   ]
 }
