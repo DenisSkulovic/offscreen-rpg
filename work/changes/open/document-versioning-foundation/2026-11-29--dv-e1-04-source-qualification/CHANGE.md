@@ -1,6 +1,6 @@
 # DV-E1-04 | Joint offline qualification
 
-**State:** Proposed, planner-prepared for independent readiness; not Ready or commissioned. **Kind:** implementation. **Planning baseline:** `6f0bca8dc70c32e8d223758c53a680573491463f` (`main`); **authority:** owner ratification `47fed995d1675d039b637aa99e9c4f26d63b614c`, [DEFENDED pass 01](../../../../designs/open/document-versioning-foundation/committee/pass-01.md). **Target:** `implementation/document-versioning-foundation`, branch `change/dv-e1-04-source-qualification` in separate linked worktree only on explicit commission. [Group register](../README.md).
+**State:** READY (dependency-gated); [independent pass 02](../committee/readiness-02.md) at `c60bda03ee87c5ad208dfdf6a519f77f71e53171`. Not commissioned. **Kind:** implementation. **Planning baseline:** `6f0bca8dc70c32e8d223758c53a680573491463f` (`main`); **authority:** owner ratification `47fed995d1675d039b637aa99e9c4f26d63b614c`, [DEFENDED pass 01](../../../../designs/open/document-versioning-foundation/committee/pass-01.md). **Target:** `implementation/document-versioning-foundation`, branch `change/dv-e1-04-source-qualification` in separate linked worktree only on explicit commission. [Group register](../README.md).
 
 **Outcome:** Pinned long-history/storage/CPU/portability/workspace and legacy source qualification.
 

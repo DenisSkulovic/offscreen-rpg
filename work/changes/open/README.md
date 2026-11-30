@@ -1,8 +1,10 @@
 # Open Changes | current sprint / execution horizon
 
+**Inference Foundation E1:** [construction planning checkpoint](inference-foundation/README.md); owner-ratified at `54718c9bf7fd12dec1b4ce768d927915d4f03d19`, DEFENDED pass 02 persisted. Provisional decomposition only; no Change READY, commission, live operation or queue change.
+
 **Whole-wiki integration E5:** [PWR-E5-01–03](whole-wiki-integration/README.md); ratified D1–D4; proposed realization, readiness and commission pending. No queue change.
 
-**Document Versioning Foundation E1:** [DV-E1-01–04](document-versioning-foundation/README.md); owner-ratified `47fed995d1675d039b637aa99e9c4f26d63b614c`, DEFENDED pass 01 persisted. Proposed construction/fixture packets, independent readiness pending; separate DV-A6 native proof planner-held. No commission, live mutation or queue change.
+**Document Versioning Foundation E1:** [DV-E1-01–04](document-versioning-foundation/README.md); owner-ratified `47fed995d1675d039b637aa99e9c4f26d63b614c`, DEFENDED pass 01 persisted. All four READY (13 tasks) at `c60bda03ee87c5ad208dfdf6a519f77f71e53171`, independent pass 02 persisted; 01 first, 02–04 dependency-gated; separate DV-A6 native proof planner-held. No commission, live mutation or queue change.
 
 **API Foundation E1:** [API-E1-01–18](api-foundation/README.md); owner-ratified at `52fafa61558bc6b85077da0c174498f07ce59ace`, DEFENDED pass 02 persisted. All 18 READY (56 tasks) at `91c269948179acb7f0932783bd9ca1c4741ff10b`, independent pass 03; DER and native proof gates as recorded. No commission, live mutation or queue change.
 
@@ -46,7 +48,7 @@
 | [DO04 Authority protocol](../archive/2026-11/platform-operations/2026-11-24--do04-authority-protocol/CHANGE.md) | DO03 | Done, source-only |
 | [DO05 Storyteller / engine](../archive/2026-11/platform-operations/2026-11-24--do05-storyteller-engine-ownership/CHANGE.md) | DO02 + DO03 | Done, source-only |
 | [DO06 Lab ownership](../archive/2026-11/platform-operations/2026-11-24--do06-lab-ownership/CHANGE.md) | DO03 + DO05 | Done / source-only |
-[Retirement program](../../designs/open/code-architecture-health/DOMAIN-OWNERSHIP-RETIREMENT.md) · [Parallel execution rules](../../designs/open/code-architecture-health/DO-PARALLEL-EXECUTION.md).
+Historical, superseded coordination: [Retirement program](https://github.com/DenisSkulovic/offscreen-rpg/blob/e1e7dd68862a2e282894f395726a97b8bebc7ce3/work/designs/open/code-architecture-health/DOMAIN-OWNERSHIP-RETIREMENT.md) · [Parallel execution rules](https://github.com/DenisSkulovic/offscreen-rpg/blob/e1e7dd68862a2e282894f395726a97b8bebc7ce3/work/designs/open/code-architecture-health/DO-PARALLEL-EXECUTION.md). No current dispatch authority.
 
 **Purpose:** All Changes intended for the current sprint belong here, including Proposed, planner-blocked, dependency-gated, Ready, commissioned, in-progress and acceptance-pending Changes. There is no arbitrary cap on the number of current Changes; keep each Change bounded. A folder in open is not necessarily Ready or automatically commissioned. The one global default selector is [work/QUEUE.md](../../QUEUE.md); explicit owner commissions can exist separately.
 

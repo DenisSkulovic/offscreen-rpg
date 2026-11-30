@@ -1,6 +1,6 @@
 # DV-E1-02 | task queue
 
-Baseline `6f0bca8dc70c32e8d223758c53a680573491463f`, latest target recheck. 3 tasks, Proposed; no selected task/commission. [CHANGE](CHANGE.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md) · [construction contract](../CONSTRUCTION.md). Sequential T01 → T02 → T03; parent owns one writer and all join/lock custody. Each card reads exact sections/anchors, not the whole corpus. Paths in May write and short src/test anchors relative to `packages/foundation/document-versioning`, otherwise root-relative. All source-only, no live or provider permissions.
+Baseline `6f0bca8dc70c32e8d223758c53a680573491463f`, latest target recheck. 3 tasks, parent Change READY (dependency-gated); no selected task/commission. [CHANGE](CHANGE.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md) · [construction contract](../CONSTRUCTION.md). Sequential T01 → T02 → T03; parent owns one writer and all join/lock custody. Each card reads exact sections/anchors, not the whole corpus. Paths in May write and short src/test anchors relative to `packages/foundation/document-versioning`, otherwise root-relative. All source-only, no live or provider permissions.
 
 ## T01 | Implement bounded binary delta | PLANNER-PREPARED
 
@@ -33,7 +33,7 @@ Requires: T02 accepted source/check receipt.
 May write: src/adaptive.ts; test/adaptive.test.mjs.
 Must not write: other task owners, legacy packages/app dependencies, shared catalog/lockfile except 01 T01 parent's exact lock importer, protected/live resources.
 Read: src/delta.ts; src/physical.ts; src/logical-record.ts; packages/foundation/document-versioning/CONTRACT.md §4.2. Contract: [CONSTRUCTION](../CONSTRUCTION.md) §2 adaptive.ts; assigned [PROOF](PROOF.md).
-Ordered edit: Implement deterministic snapshot baseline, distance/threshold and patch-cap fallback, verified exact apply, no silent fallback on internal mismatch. Exercise threshold helper and fixed large increment/rewrite, parent anchors and boundary gen 31/32.
-Proof: pnpm run build && node --test test/adaptive.test.mjs. Negative no delta when cap/distance fail, corrupt candidate refuses, immutable logical SHA.
+Ordered edit: Implement the single private selection body and unchanged production wrapper exactly as CONSTRUCTION §2 H02; inject only encodeCandidate through private compiled import in tests. Verify non-null candidate before size decision with real applyDelta and complete byte equality; malformed or mismatching candidate rejects corrupt, never snapshot. Exercise threshold helper and fixed large increment/rewrite, parent anchors and boundary gen 31/32; execute independent eligible wrong-byte fixture in PROOF.
+Proof: pnpm run build && node --test test/adaptive.test.mjs. Negative no delta when cap/distance fail, well-formed same-length wrong candidate independently size-eligible and called once, actual shared selector rejects corrupt; correct production encoder selects delta, injected null selects snapshot; immutable logical SHA.
 Stop: actual material drift, unsafe ownership/authority or required check failure; return exact evidence to planner, no architectural improvisation.
 Receipt: actual diff/paths, exact SHA, assigned command + result or source-only gate, negative evidence where assigned, NOT RUN if applicable, unexpected drift; parent inspects before join. Permanent owner remains selected contract; update observed status only after accepted evidence.

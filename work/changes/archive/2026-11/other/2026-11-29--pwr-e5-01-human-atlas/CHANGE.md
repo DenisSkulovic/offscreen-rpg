@@ -15,7 +15,7 @@
 
 No canonical guarantee promotion is necessary because D1–D4 concern explanation and navigation. No rewrite quota. Keep legacy chapters 11–14 and unique historical record; no deletion before disposition and inbound proof. Construction and individual verification complete at the candidate recorded below. Final joint review remains separate.
 
-## Closure receipt
+## Reconciliation ledger (required before Done)
 
 - Construction: `d72a560dd905bbb59f55a1d811384ce2cfa0eef2`.
 - Clean comparison baseline: `21e133837603bc44cffe87eb5d40b3c9aaeca157`.
