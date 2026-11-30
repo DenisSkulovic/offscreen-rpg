@@ -52,6 +52,8 @@ export type IssuePermitInput = Readonly<{
   attemptId: UUID;
   permitId: UUID;
   recoveryKey?: RecoveryKey;
+  /** ordinary (default) permits only the initial attempt; recovery is reachable solely via recoverIssuePermit. */
+  mode?: 'ordinary' | 'recovery';
 }>;
 
 export type ReturnEffectInput = Readonly<{
@@ -150,6 +152,9 @@ export function issuePermit(slot: EffectSlot, input: IssuePermitInput): EffectSl
   }
 
   const current = latestAttempt(slot);
+  if ((input.mode ?? 'ordinary') === 'ordinary' && (current !== undefined || slot.attemptCount > 0)) {
+    throw new LibraryError('not-eligible');
+  }
   if (current !== undefined && current.state === 'verified') {
     throw new LibraryError('not-eligible');
   }
@@ -362,12 +367,23 @@ export function recoverIssuePermit(
 ): EffectSlot {
   assertRecoveryDigest(slot, key);
   assertRecoveryEligible(slot, executor);
-  return issuePermit(slot, { ...input, recoveryKey: key });
+  return issuePermit(slot, { ...input, recoveryKey: key, mode: 'recovery' });
 }
 
-export function quarantineEffectSlot(slot: EffectSlot): EffectSlot {
+export function quarantineEffectSlot(
+  slot: EffectSlot,
+  expected?: Readonly<{ permitId: UUID; attemptNumber: 1 | 2 }>,
+): EffectSlot {
   assertActiveDisposition(slot);
   const current = latestAttempt(slot);
+  if (
+    expected !== undefined &&
+    (current === undefined ||
+      current.permitId !== expected.permitId ||
+      current.attemptNumber !== expected.attemptNumber)
+  ) {
+    throw new LibraryError('conflict');
+  }
   if (current === undefined || current.state === 'verified') {
     return {
       ...withoutPendingIssue(slot),
