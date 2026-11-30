@@ -1021,6 +1021,69 @@ if (isCli()) {
 }
 
 /**
+ * Resolve a runtime image root to its platform configuration digest through the
+ * node's content-addressed store. Every descriptor is hash-verified against the
+ * digest it was fetched by; traversal is bounded (depth, size, cycles) and accepts
+ * only single-child import wrappers or a unique node-platform manifest. Any
+ * unverified, malformed, ambiguous or missing content throws. With `stopAtDigest`
+ * the walk returns `{ exact: true }` on reaching that digest. Node membership is
+ * the caller's responsibility (see resolveRuntimePlatformConfig).
+ * @returns {{ exact: true } | { config: string }}
+ */
+function resolveRuntimeImageGraph({ node, rootDigest, stopAtDigest = null, run }) {
+  let digest = rootDigest;
+  const visited = new Set();
+  for (let depth = 0; depth < 8; depth++) {
+    if (stopAtDigest !== null && digest === stopAtDigest) return { exact: true };
+    if (visited.has(digest)) throw new Error('cyclic image graph');
+    visited.add(digest);
+    const result = run('docker', ['exec', node, 'ctr', '-n', 'k8s.io', 'content', 'get', digest]);
+    if (result.status !== 0 || typeof result.stdout !== 'string' || result.stdout.length > 1024 * 1024 ||
+        'sha256:' + createHash('sha256').update(result.stdout).digest('hex') !== digest) throw new Error('unverified image content');
+    const body = JSON.parse(result.stdout);
+    if (body.schemaVersion !== 2 || body.artifactType) throw new Error('invalid image descriptor');
+    if (MANIFEST_MEDIA_TYPES.has(body.mediaType)) {
+      return { config: manifestConfigDigestFromObject(body) };
+    }
+    if (!INDEX_MEDIA_TYPES.has(body.mediaType) || !Array.isArray(body.manifests)) throw new Error('invalid image index');
+    const child = body.manifests[0];
+    if (body.manifests.length === 1 && !child?.platform &&
+        !child?.artifactType && (INDEX_MEDIA_TYPES.has(child?.mediaType) || MANIFEST_MEDIA_TYPES.has(child?.mediaType))) {
+      if (!isValidSha256Digest(child.digest)) throw new Error('invalid wrapper digest');
+      digest = child.digest;
+    } else {
+      const platform = inspectNodePlatform(node, run);
+      digest = resolveManifestDigestFromIndex(result.stdout, platform.os, platform.architecture);
+    }
+  }
+  throw new Error('image graph depth exceeded');
+}
+
+/** True only for a node of the profile's cluster that the loader currently discovers. Throws on discovery failure. */
+function isProfileNode(profile, node, run) {
+  if (!profile.roles.some(role => node === profile.clusterName + '-' + role)) return false;
+  return discoverKindNodes(profile, run).includes(node);
+}
+
+/**
+ * Read-only: the hash-verified platform configuration digest that `digest`
+ * resolves to on a named node of the profile. Returns null for a foreign or
+ * undiscoverable node, a malformed digest, or any unverifiable/ambiguous graph.
+ * @returns {string | null}
+ */
+export function resolveRuntimePlatformConfig({ profileId, node, digest, run = defaultRun }) {
+  if (!isValidSha256Digest(digest)) return null;
+  try {
+    const profile = readKindProfile(profileId);
+    if (!isProfileNode(profile, node, run)) return null;
+    const resolved = resolveRuntimeImageGraph({ node, rootDigest: digest, run });
+    return isValidSha256Digest(resolved.config) ? resolved.config : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * A containerd import may report a synthetic OCI index wrapping the loaded
  * target. Accept only a content-hash-verified, single-child index chain ending
  * at the expected target, or prove identical platform configuration through
@@ -1032,41 +1095,13 @@ export function matchesRuntimeImageDigest({ profileId, node, observedDigest, exp
   const profile = readKindProfile(profileId);
   if (!profile.roles.some(role => node === profile.clusterName + '-' + role)) return false;
   try {
-    if (!discoverKindNodes(profile, run).includes(node)) return false;
+    if (!isProfileNode(profile, node, run)) return false;
     // An import wrapper can point to an older packaging index whose platform
     // manifest still commits to the very same executable configuration.
     // Resolve both graphs from the scheduled node's content-addressed store.
-    const resolveConfig = (root, stopAtExpected = false) => {
-      let digest = root;
-      const visited = new Set();
-      for (let depth = 0; depth < 8; depth++) {
-        if (stopAtExpected && digest === expectedDigest) return { exact: true };
-        if (visited.has(digest)) throw new Error('cyclic image graph');
-        visited.add(digest);
-        const result = run('docker', ['exec', node, 'ctr', '-n', 'k8s.io', 'content', 'get', digest]);
-        if (result.status !== 0 || typeof result.stdout !== 'string' || result.stdout.length > 1024 * 1024 ||
-            'sha256:' + createHash('sha256').update(result.stdout).digest('hex') !== digest) throw new Error('unverified image content');
-        const body = JSON.parse(result.stdout);
-        if (body.schemaVersion !== 2 || body.artifactType) throw new Error('invalid image descriptor');
-        if (MANIFEST_MEDIA_TYPES.has(body.mediaType)) {
-          return { config: manifestConfigDigestFromObject(body) };
-        }
-        if (!INDEX_MEDIA_TYPES.has(body.mediaType) || !Array.isArray(body.manifests)) throw new Error('invalid image index');
-        const child = body.manifests[0];
-        if (body.manifests.length === 1 && !child?.platform &&
-            !child?.artifactType && (INDEX_MEDIA_TYPES.has(child?.mediaType) || MANIFEST_MEDIA_TYPES.has(child?.mediaType))) {
-          if (!isValidSha256Digest(child.digest)) throw new Error('invalid wrapper digest');
-          digest = child.digest;
-        } else {
-          const platform = inspectNodePlatform(node, run);
-          digest = resolveManifestDigestFromIndex(result.stdout, platform.os, platform.architecture);
-        }
-      }
-      throw new Error('image graph depth exceeded');
-    };
-    const observed = resolveConfig(observedDigest, true);
+    const observed = resolveRuntimeImageGraph({ node, rootDigest: observedDigest, stopAtDigest: expectedDigest, run });
     if (observed.exact) return true;
-    const expected = resolveConfig(expectedDigest);
+    const expected = resolveRuntimeImageGraph({ node, rootDigest: expectedDigest, run });
     return isValidSha256Digest(observed.config) && observed.config === expected.config;
   } catch {
     return false;
