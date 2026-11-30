@@ -1,6 +1,6 @@
 # ST-E1-02 | task queue
 
-Base `d0e58167c0acb9873dafc3512ce0b358ee7e74e7`. READY (dependency-gated) per [independent readiness 02](../committee/readiness-02.md) at `5c8ff7ebd294d6894ddede4636bef8dda9bfc47a`; not commissioned; M01 reconciled; H01–H03 closed; no dispatch. Selected task: none. Serial T01 → T02. Predecessors: ST-E1-01. [Group](../README.md) · [Construction](../CONSTRUCTION.md) · [Proof](../PROOF.md). Shared worktree: parent serializes cards, no child Git writes or tests on other worktrees.
+Base `d0e58167c0acb9873dafc3512ce0b358ee7e74e7`. READY (dependency-gated) per [independent readiness 02](../../../../open/storyteller-mission/committee/readiness-02.md) at `5c8ff7ebd294d6894ddede4636bef8dda9bfc47a`; not commissioned; M01 reconciled; H01–H03 closed; no dispatch. Selected task: none. Serial T01 → T02. Predecessors: ST-E1-01. [Group](../../../../open/storyteller-mission/README.md) · [Construction](../../../../open/storyteller-mission/CONSTRUCTION.md) · [Proof](../../../../open/storyteller-mission/PROOF.md). Shared worktree: parent serializes cards, no child Git writes or tests on other worktrees.
 
 ## T01 | Compile exact reviewed profession assets | PLANNER-READY (not commissioned)
 
@@ -12,7 +12,7 @@ May write: `packages/storyteller/src/narrative-v1/content.ts`.
 
 Must not write: anything else, shared catalogs, other Changes, legacy source/tests, lockfile, app activation or runtime configuration.
 
-Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §§1.2.1–1.2.2 L1,2; [packages/storyteller/NARRATIVE-CONTENT.md](../../../../../packages/storyteller/NARRATIVE-CONTENT.md) §§2–4; [packages/storyteller/NARRATIVE-MISSIONS.md](../../../../../packages/storyteller/NARRATIVE-MISSIONS.md) §1; `packages/storyteller/src/narrative-v1/capture.ts`; [packages/storyteller/NARRATIVE-V1.md](../../../../../packages/storyteller/NARRATIVE-V1.md) §3.
+Read: [../CONSTRUCTION.md](../../../../open/storyteller-mission/CONSTRUCTION.md) §§1.2.1–1.2.2 L1,2; [packages/storyteller/NARRATIVE-CONTENT.md](../../../../../../packages/storyteller/NARRATIVE-CONTENT.md) §§2–4; [packages/storyteller/NARRATIVE-MISSIONS.md](../../../../../../packages/storyteller/NARRATIVE-MISSIONS.md) §1; `packages/storyteller/src/narrative-v1/capture.ts`; [packages/storyteller/NARRATIVE-V1.md](../../../../../../packages/storyteller/NARRATIVE-V1.md) §3.
 
 Algorithm: Create six exact static TS literals and fixed manifest; verify independent pins, scalar/CR/BOM, raw UTF-8 SHA. Implement resolveRelease and guarded getNarrativeRelease L1 (512 B raw, exact shape vs unknown well-formed pin), no raw Zod or latest. Return detached content; instructionRows fixed purpose order. No runtime file loader or registry.
 
@@ -34,7 +34,7 @@ May write: `packages/storyteller/test/narrative-v1-content.test.ts`.
 
 Must not write: anything else, shared catalogs, other Changes, legacy source/tests, lockfile, app activation or runtime configuration.
 
-Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §§1.2.2 L1,2; [../PROOF.md](../PROOF.md) §3 (02 T02); `packages/storyteller/src/narrative-v1/content.ts`; `packages/storyteller/test/storyteller.test.ts`.
+Read: [../CONSTRUCTION.md](../../../../open/storyteller-mission/CONSTRUCTION.md) §§1.2.2 L1,2; [../PROOF.md](../../../../open/storyteller-mission/PROOF.md) §3 (02 T02); `packages/storyteller/src/narrative-v1/content.ts`; `packages/storyteller/test/storyteller.test.ts`.
 
 Algorithm: Use actual relative compiled getNarrativeRelease wrapper. Preserve six IDs/revisions, independent raw asset/manifest hashes, purpose guidance order, exact release and detached-copy proof. Add exact L1 single/hostile raw negatives in group PROOF §3 (02 T02), counters zero and exact sanitized code. Unknown valid family/revision/digest differs from malformed/oversize pin. No helper-only substitute.
 
