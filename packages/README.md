@@ -39,7 +39,7 @@ Selected workspace activations are described above; other candidate names and sp
 | domain | admin | Candidate | Staff workflows and explicitly scoped administration | Implicit omnipotent access |
 | domain | content-packages | Candidate | Authored world/rule content import and provenance | Generic revision engine |
 | domain | game | Candidate | Deterministic game rules and mechanics | Inference, account billing |
-| domain | library | Candidate strongly supported by owner | Governed collections, paths, roots, visibility, mounts, document revision references | Generic revision algorithms, game authority |
+| domain | library | E1 architecture owner-ratified; README-only, construction pending | Governed collections, paths, roots, visibility, mounts, document revision references | Generic revision algorithms, game authority |
 | domain | story-engine / story-authority | Candidate, boundary open | Campaign lifecycle, scene/clock/history/fork/publication authority | Generic AI execution |
 | domain | storyteller | Candidate | Creative behavior, domain prompts, skills, mission definitions, domain tools | Generic loop, authoritative world mutation |
 | ai | agent-core | Initial foundation, owner-accepted (E1); further capability remains a candidate | Generic mission execution, context, tool lifecycle, loop, delegation, bounded execution semantics | Story fiction, storage adapters, billing, concrete provider wire protocols |
