@@ -81,3 +81,5 @@ The initial inventory above remains discovery evidence, not an implementation mi
 ## Preliminary upstream research
 
 Retrieved 2026-11-29: [Nest lifecycle](https://docs.nestjs.com/fundamentals/lifecycle-events), [Nest SSE](https://docs.nestjs.com/techniques/server-sent-events), [PostgreSQL LISTEN](https://www.postgresql.org/docs/15/sql-listen.html), [Temporal Activity](https://docs.temporal.io/activities), [Temporal retry policy](https://docs.temporal.io/encyclopedia/retry-policies). These support native module/lifecycle, notification-hint and durable effect distinctions; they do not establish installed-pin behavior. Check actual SDK and framework versions against installed source and run discriminating specimens before relying on precise semantics.
+
+**E1 construction complete, native obligations retained (2026-11-30):** all 18 Changes constructed; [18 receipt](../../../changes/archive/2026-11/other/2026-11-29--api-e1-18-native-qualification/PROOF.md#t01t03-construction-receipt--2026-11-30) lists the exact NOT RUN native obligations. This Design stays open until owner/ChatGPT-operated native qualification and final acceptance; it is not integrated into main.
