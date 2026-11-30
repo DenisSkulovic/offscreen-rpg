@@ -1,6 +1,6 @@
 # D6-E1-12 | assigned proof
 
-**Status:** NOT RUN. Selected gate(s): A6/A7. [Permanent qualification matrix](../../../../../packages/domain/story-execution/QUALIFICATION.md#2-gates-for-selected-component).
+**Status:** NOT RUN. Selected gate(s): A6/A7. [Permanent qualification matrix](../../../../../../packages/domain/story-execution/QUALIFICATION.md#2-gates-for-selected-component).
 
 Source only until 13/14 compilation; real actual RPC count/raw bytes/start/ACK/native horizon A6/A7 assigned 16. No native run here.
 
