@@ -43,6 +43,10 @@
 
 [**SCHEMA.md**](SCHEMA.md) proposes concrete D02 relations, scoped constraints, canonical commitment tuples, selected-version SQL, bounded path/range semantics, reservation and adoption algorithms and fixture capacity accounting at inspected main `b8c06572a3a183d8c97e37ec356f9914eae98497`. Native PostgreSQL plans and locks are NOT RUN; cross-owner durable opening, scope/FK, evidence/result, execution settlement and quota binding remain unresolved. No runtime implementation or canonical promotion.
 
+## Cross-Design reconciliation checkpoint (2026-11-30; offers, not agreement)
+
+[**RECONCILIATION.md**](RECONCILIATION.md) refreshes the exact D01/D03/D04/D05/D06 authorities at `91735187cc082f2e5a52965d0f813fa6bd6aff33`, preserves compatible seams and raises five material joint issues: funded recipe scope, durable opening and grant bootstrap, execution/settlement/disclosure, evidence and bounds, and cumulative resource custody. D03 is ratified and narrower than the envisioned writer; owner decision on funded profile and D06 selection is requested. D04/D05 counterpart acknowledgement and precise affected-contract correction remain pending. No change to their dossiers or accepted upstream contract.
+
 ## Investigation routes
 
 - Product and technical owners: [library-and-workbench](../../../../docs/product/storyteller/library-and-workbench.md) · [canonical-documents-and-packages](../../../../docs/technical/storyteller/canonical-documents-and-packages.md) · [prompts-and-tools](../../../../docs/technical/storyteller/prompts-and-tools.md) · [generation-and-publication](../../../../docs/technical/storyteller/generation-and-publication.md).
