@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { parse } from 'yaml';
 import {
+  DEFAULT_PROBE_PATHS,
   EDGE_MARKER_HEADER,
   EDGE_MARKER_VALUE,
   WEB_PROTOCOL_HEADER,
@@ -115,12 +116,12 @@ function validProbe(overrides = {}) {
   const marker = { [EDGE_MARKER_HEADER]: EDGE_MARKER_VALUE };
   const protocol = { [WEB_PROTOCOL_HEADER]: WEB_PROTOCOL_VALUE };
   const table = {
-    'direct-api /api/terminal-auth/consent': { status: 401, headers: {} },
-    'direct-web /api/terminal-auth/consent': { status: 401, headers: {} },
-    'edge /api/terminal-auth/consent': { status: 401, headers: marker },
-    'direct-api /api/web/v1/session': { status: 401, headers: protocol },
-    'direct-web /api/web/v1/session': { status: 404, headers: {} },
-    'edge /api/web/v1/session': { status: 401, headers: { ...marker, ...protocol } },
+    'direct-api /api/terminal-auth/pairings/00000000-0000-4000-8000-000000000001/consent': { status: 401, headers: {} },
+    'direct-web /api/terminal-auth/pairings/00000000-0000-4000-8000-000000000001/consent': { status: 401, headers: {} },
+    'edge /api/terminal-auth/pairings/00000000-0000-4000-8000-000000000001/consent': { status: 401, headers: marker },
+    'direct-api /api/web/v1/me': { status: 401, headers: protocol },
+    'direct-web /api/web/v1/me': { status: 404, headers: {} },
+    'edge /api/web/v1/me': { status: 401, headers: { ...marker, ...protocol } },
     'edge /api/edge-barrier-unknown': { status: 404, headers: {} },
     'edge /api/terminal-authx': { status: 404, headers: {} },
     'edge /api/web/v1x': { status: 404, headers: {} },
@@ -171,8 +172,8 @@ test('positive control: the exact state is accepted and only reads are issued', 
 
 test('same 401 via fallback without the marker refuses; status-only success is impossible', () => {
   const statusOnly = validProbe({
-    'edge /api/terminal-auth/consent': { status: 401, headers: {} },
-    'edge /api/web/v1/session': { status: 401, headers: {} },
+    'edge /api/terminal-auth/pairings/00000000-0000-4000-8000-000000000001/consent': { status: 401, headers: {} },
+    'edge /api/web/v1/me': { status: 401, headers: {} },
   });
   const result = admit({ probe: statusOnly });
   assertRefuses(result, /edge terminal lacks exact marker/);
@@ -183,7 +184,7 @@ test('same 401 via fallback without the marker refuses; status-only success is i
 test('fallback to the old web (marker present but protocol absent) refuses distinctly', () => {
   const result = admit({
     probe: validProbe({
-      'edge /api/web/v1/session': { status: 401, headers: { [EDGE_MARKER_HEADER]: EDGE_MARKER_VALUE } },
+      'edge /api/web/v1/me': { status: 401, headers: { [EDGE_MARKER_HEADER]: EDGE_MARKER_VALUE } },
     }),
   });
   assertRefuses(result, /edge v1 lacks protocol/);
@@ -192,7 +193,7 @@ test('fallback to the old web (marker present but protocol absent) refuses disti
 
 test('spoofed request header echoed by old web or unknown/near paths refuses', () => {
   const echoed = { status: 401, headers: { [EDGE_MARKER_HEADER]: EDGE_MARKER_VALUE } };
-  assertRefuses(admit({ probe: validProbe({ 'direct-web /api/terminal-auth/consent': echoed }) }), /old web terminal carries marker/);
+  assertRefuses(admit({ probe: validProbe({ 'direct-web /api/terminal-auth/pairings/00000000-0000-4000-8000-000000000001/consent': echoed }) }), /old web terminal carries marker/);
   assertRefuses(admit({ probe: validProbe({ 'edge /api/edge-barrier-unknown': echoed }) }), /edgeUnknown carries marker/);
   assertRefuses(admit({ probe: validProbe({ 'edge /api/terminal-authx': echoed }) }), /edgeNearTerminal carries marker/);
   assertRefuses(admit({ probe: validProbe({ 'edge /api/web/v1x': echoed }) }), /edgeNearV1 carries marker/);
@@ -200,11 +201,11 @@ test('spoofed request header echoed by old web or unknown/near paths refuses', (
 
 test('wrong marker value or already-marked direct API refuses', () => {
   assertRefuses(
-    admit({ probe: validProbe({ 'edge /api/terminal-auth/consent': { status: 401, headers: { [EDGE_MARKER_HEADER]: 'other' } } }) }),
+    admit({ probe: validProbe({ 'edge /api/terminal-auth/pairings/00000000-0000-4000-8000-000000000001/consent': { status: 401, headers: { [EDGE_MARKER_HEADER]: 'other' } } }) }),
     /edge terminal lacks exact marker/,
   );
   assertRefuses(
-    admit({ probe: validProbe({ 'direct-api /api/terminal-auth/consent': { status: 401, headers: { [EDGE_MARKER_HEADER]: EDGE_MARKER_VALUE } } }) }),
+    admit({ probe: validProbe({ 'direct-api /api/terminal-auth/pairings/00000000-0000-4000-8000-000000000001/consent': { status: 401, headers: { [EDGE_MARKER_HEADER]: EDGE_MARKER_VALUE } } }) }),
     /direct API terminal already carries marker/,
   );
 });
@@ -608,7 +609,7 @@ const tooCoverage = (w) => w.trace.map((t) => t.op);
 
 test('G1 warm: failed barrier with changed Service+template+replicas makes zero web writes and leaves old state byte-identical', () => {
   const w = makeWorld();
-  w.probeOk = ({ target, path }) => !(target === 'edge' && path === '/api/terminal-auth/consent' && w.trace.some((t) => t.op === 'apply' && t.kind === 'HTTPRoute'));
+  w.probeOk = ({ target, path }) => !(target === 'edge' && path === '/api/terminal-auth/pairings/00000000-0000-4000-8000-000000000001/consent' && w.trace.some((t) => t.op === 'apply' && t.kind === 'HTTPRoute'));
   const docs = preparedDocs({ webSvc: webServiceSpec({ targetPort: 3001 }), webTpl: NEW_TPL(), webReplicas: 3 });
   const result = runPreparedEdgeTransition(input(docs), w.deps);
   assert.equal(result.status, 'refused');
@@ -784,7 +785,7 @@ test('G1 cold with explicit absence: only the owned Service is created before th
 
 test('G1 cold barrier failure leaves the owned Service unserved and never creates the Deployment', () => {
   const w = makeWorld({ mode: 'cold' });
-  w.probeOk = ({ target, path }) => !(target === 'edge' && path === '/api/web/v1/session' && w.trace.some((t) => t.kind === 'HTTPRoute'));
+  w.probeOk = ({ target, path }) => !(target === 'edge' && path === '/api/web/v1/me' && w.trace.some((t) => t.kind === 'HTTPRoute'));
   const result = runPreparedEdgeTransition(input(preparedDocs({ webTpl: NEW_TPL() })), w.deps);
   assert.equal(result.status, 'refused');
   assert.equal(result.webUntouched, true);
@@ -913,4 +914,21 @@ test('buildMutablePatch starts with uid and resourceVersion tests and never touc
   const mixed = buildMutablePatch({ live: { metadata: { uid: 'u', resourceVersion: '1' }, spec: { template: {} } }, target: { replicas: 3, template: undefined, other: undefined } });
   assert.deepEqual(mixed.slice(2), [{ op: 'add', path: '/spec/replicas', value: 3 }, { op: 'remove', path: '/spec/template' }]);
   assert.throws(() => buildMutablePatch({ live: { metadata: {} }, target: {} }), (e) => e.edgeRefusal === true);
+});
+
+test('T07 web direct controls: legacy web may carry the protocol header but never the marker; release-edge web is 404 with neither', () => {
+  const legacyV1 = { status: 401, headers: { [WEB_PROTOCOL_HEADER]: WEB_PROTOCOL_VALUE } };
+  const k = (suffix) => `direct-web /api/web/v1/me${suffix}`.trim();
+  assert.equal(admit({ probe: validProbe({ [k('')]: legacyV1 }) }).refusals.length, 0);
+  assertRefuses(admit({ probe: validProbe({ [k('')]: { status: 401, headers: { [EDGE_MARKER_HEADER]: EDGE_MARKER_VALUE } } }) }), /old web v1 carries marker/);
+  const re = { ...expected(), webControl: 'release-edge' };
+  const t404 = { 'direct-web /api/terminal-auth/pairings/00000000-0000-4000-8000-000000000001/consent': { status: 404, headers: {} } };
+  assert.equal(admit({ exp: re, probe: validProbe(t404) }).refusals.length, 0);
+  assertRefuses(admit({ exp: re, probe: validProbe({ ...t404, [k('')]: legacyV1 }) }), /release-edge web directWebV1/);
+  assertRefuses(admit({ exp: re }), /release-edge web directWebTerminal/);
+});
+
+test('T07 DEFAULT_PROBE_PATHS are the corrected exact paths', () => {
+  assert.equal(DEFAULT_PROBE_PATHS.terminal, '/api/terminal-auth/pairings/00000000-0000-4000-8000-000000000001/consent');
+  assert.equal(DEFAULT_PROBE_PATHS.v1, '/api/web/v1/me');
 });

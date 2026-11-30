@@ -57,6 +57,7 @@ import { parse as parseYaml } from 'yaml';
 import { inspectKindImageOnNode, matchesRuntimeImageDigest } from '../../images/distribution/kind-image-loader.mjs';
 import { runPlatformCommand } from '../../platform/common/commands.mjs';
 import { parseWorkloadDocuments } from '../../workloads/render.mjs';
+import { createNativeEdgeProbe } from './edge-probe.mjs';
 import { digestFromPodImageId } from './migration.mjs';
 import {
   DEPLOYMENT_IMAGE_ID_ANNOTATION,
@@ -76,8 +77,8 @@ export const WEB_PROTOCOL_HEADER = 'x-offscreen-web-protocol';
 export const WEB_PROTOCOL_VALUE = '1';
 
 export const DEFAULT_PROBE_PATHS = Object.freeze({
-  terminal: '/api/terminal-auth/consent',
-  v1: '/api/web/v1/session',
+  terminal: '/api/terminal-auth/pairings/00000000-0000-4000-8000-000000000001/consent',
+  v1: '/api/web/v1/me',
   unknown: '/api/edge-barrier-unknown',
   nearTerminal: '/api/terminal-authx',
   nearV1: '/api/web/v1x',
@@ -364,7 +365,7 @@ const markerAbsent = (r) => !(EDGE_MARKER_HEADER in r.headers);
 const protocolOk = (r) => r.headers[WEB_PROTOCOL_HEADER] === WEB_PROTOCOL_VALUE;
 
 /** @param {ReturnType<typeof observeDataPlane>} d */
-export function evaluateDataPlane(d) {
+export function evaluateDataPlane(d, { webControl = 'legacy' } = {}) {
   const refusals = [];
   for (const [key, r] of Object.entries(d)) {
     if (key === 'paths') continue;
@@ -378,13 +379,20 @@ export function evaluateDataPlane(d) {
   if (!markerOk(d.edgeTerminal)) refusals.push('edge terminal lacks exact marker');
   if (d.edgeTerminal.status !== d.directApiTerminal.status) refusals.push('edge terminal status differs from direct API');
   if (!markerAbsent(d.directWebTerminal)) refusals.push('old web terminal carries marker');
+  if (webControl === 'release-edge') {
+    // A selected release-edge web answers direct API controls 404 with neither header (no upstream forwarding).
+    for (const key of ['directWebTerminal', 'directWebV1']) {
+      if (d[key].status !== 404 || !markerAbsent(d[key]) || (WEB_PROTOCOL_HEADER in d[key].headers)) refusals.push(`release-edge web ${key} is not a 404 without marker or protocol`);
+    }
+  }
   // v1: protocol header only the API emits, plus marker only through the edge route.
   if (d.directApiV1.status !== 401 || !protocolOk(d.directApiV1)) refusals.push('direct API v1 is not 401 with protocol');
   if (!markerAbsent(d.directApiV1)) refusals.push('direct API v1 already carries marker');
   if (d.edgeV1.status !== 401) refusals.push('edge v1 status is not 401');
   if (!markerOk(d.edgeV1)) refusals.push('edge v1 lacks exact marker');
   if (!protocolOk(d.edgeV1)) refusals.push('edge v1 lacks protocol (not served by intended workload)');
-  if (!markerAbsent(d.directWebV1) || protocolOk(d.directWebV1)) refusals.push('old web v1 carries marker or protocol');
+  // A legacy web may legitimately proxy v1 to the API and carry its protocol header; it never carries the route marker.
+  if (!markerAbsent(d.directWebV1)) refusals.push('old web v1 carries marker');
   // Unknown and near-prefix paths never carry the marker, spoofed request header notwithstanding.
   for (const key of ['edgeUnknown', 'edgeNearTerminal', 'edgeNearV1']) {
     if (!markerAbsent(d[key])) refusals.push(`${key} carries marker`);
@@ -404,7 +412,7 @@ export function admitEdgeBarrier({ run, probe, expected }) {
     refusals.push('data-plane probe provider missing');
   } else {
     dataPlane = observeDataPlane(probe, expected.probePaths ?? DEFAULT_PROBE_PATHS);
-    refusals.push(...evaluateDataPlane(dataPlane));
+    refusals.push(...evaluateDataPlane(dataPlane, { webControl: expected.webControl }));
   }
   return { ok: refusals.length === 0, refusals, snapshot, dataPlane };
 }
@@ -1396,13 +1404,15 @@ export function createReleaseEdgeDependencies(options) {
     }
     return exec(command, args, extra);
   };
+  // Missing/failed native transport always refuses: the factory's probe throws, observeDataPlane records a failure.
+  const probe = options.probe ?? createNativeEdgeProbe({ run });
   const outcome = (res) => ({ ok: res?.ok === true && res.status === 0, reason: String(res?.stderr ?? '').trim().slice(0, 300) });
   const objectJson = (doc) => ({ input: JSON.stringify(doc) });
   const lockScript = join(dirname(fileURLToPath(import.meta.url)), 'edge-route-lock.sh');
 
   return {
     run,
-    probe: options.probe,
+    probe,
     assertLockHeld() {
       const verify = options.verifyFd9 ?? (() => spawnSync('bash', [lockScript, '--verify-fd9'], {
         stdio: ['ignore', 'pipe', 'pipe', 'ignore', 'ignore', 'ignore', 'ignore', 'ignore', 'ignore', 9],
@@ -1469,9 +1479,9 @@ export function createReleaseEdgeDependencies(options) {
       const certified = options.certifiedCandidateApiDigests ?? new Set();
       const apiDigest = loaderReceipts?.api?.digest;
       let existingApiCompatible = false;
-      if (partition.web && !partition.api && typeof options.probe === 'function') {
+      if (partition.web && !partition.api && typeof probe === 'function') {
         try {
-          const r = options.probe({ target: 'direct-api', method: 'GET', path: DEFAULT_PROBE_PATHS.v1, headers: {} });
+          const r = probe({ target: 'direct-api', method: 'GET', path: DEFAULT_PROBE_PATHS.v1, headers: {} });
           existingApiCompatible = r?.status === 401 && lower(r.headers)[WEB_PROTOCOL_HEADER] === WEB_PROTOCOL_VALUE;
         } catch { existingApiCompatible = false; }
       }
