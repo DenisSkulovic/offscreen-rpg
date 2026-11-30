@@ -28,6 +28,7 @@ Existing classifications below are historical starting points, not fresh disposi
 
 | Item | Status |
 | --- | --- |
+| [FPC-D09 API Operation Admission and Delivery](open/api-operation-admission-delivery/README.md) | OPEN, owner-selected 2026-11-30; initial transport direction, source investigation and D08/D04/D06 seam offers; no ratification or commission. |
 | [Player Experience Renewal E1](open/player-experience-renewal/README.md) | OPEN, owner-selected 2026-11-30; bounded product-surface foundation, scope/specimens and feature seams next. No ratification or construction commission. |
 | [FPC-D05 Storyteller Mission](open/storyteller-mission/README.md) | OPEN, owner-selected 2026-11-30; E1 direction discussion and cross-Design interface investigation next. No ratification, implementation or live operations. |
 | [FPC-D02 Library and Workbench](open/library-and-workbench/README.md) | OPEN, owner-selected E1 2026-11-30; high-level direction discussion, then source investigation and D01/D04/D05 boundary reconciliation. Not ratified, no implementation or live permission. |
