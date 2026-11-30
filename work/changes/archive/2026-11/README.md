@@ -396,3 +396,4 @@ Done and Cancelled packets from November 2026. Hot queue: [work/changes/README.m
 - [PWR-E4-09](other/2026-11-29--pwr-e4-09-chamber-and-experiments/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
 - [PWR-E4-10](other/2026-11-29--pwr-e4-10-platform-boundaries/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
 - [PWR-E4-11](other/2026-11-29--pwr-e4-11-canonical-cutover/CHANGE.md) — Done; joint editorial acceptance at `14461bef299bcfb4f374754a9a24a8a9f63372a0`.
+- [DV-E1-01](other/2026-11-29--dv-e1-01-logical-codec/CHANGE.md) — Done source construction; DV-A1/H01 focused PASS 26/26; joint A5/A7 transferred to DV-E1-04, A6 NOT RUN. Source `f92a9fed3`.
