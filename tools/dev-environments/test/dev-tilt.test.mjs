@@ -2793,3 +2793,23 @@ test('T02 legacy web forward supervisor refuses on unverified ports', async () =
     assert.deepEqual([result.ok, result.reason, spawned], [false, reason, 0]);
   }
 });
+
+// ---- API-E1-14 T04: default graph unchanged / ambient API env scrubbed ----
+test('API-E1-14: default launch scrubs ambient API-foundation env and selects no API role', async () => {
+  const plain = ownedLaunch(mkdtempSync(join(tmpdir(), 'offscreen-wt-api-none-')));
+  let plainEnv = null;
+  const keys = ['OFFSCREEN_DEV_API_FOUNDATION_BINDING', 'OFFSCREEN_DEV_API_FOUNDATION_MANIFEST', 'OFFSCREEN_DEV_API_FOUNDATION_MANIFEST_SHA256'];
+  for (const k of keys) process.env[k] = 'ambient';
+  try {
+    await plain.launch({
+      spawnFn: (_c, _a, opts) => { plainEnv = opts.env; return fakeSpawn().child; },
+      exitAfterSession: true,
+    });
+  } finally {
+    for (const k of keys) delete process.env[k];
+  }
+  for (const k of keys) assert.equal(plainEnv[k], undefined, k);
+  const session = readEnvironmentSession(environmentSessionRoot(plain.registryRoot), 'dev-2');
+  assert.equal(session.apiFoundation, undefined);
+  assert.equal(session.agentWorker, undefined);
+});

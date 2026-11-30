@@ -13,6 +13,7 @@ import {
   resolveManifestDigestFromIndex,
   sortKindNodes,
   validateRefForProfile,
+  verifyAdmittedApiImage,
 } from './kind-image-loader.mjs';
 
 const CONFIG_A =
@@ -1055,4 +1056,102 @@ test('api CLI requires exact arity and refuses before any docker command', () =>
     assert.match(result.stderr, /usage: api-foundation-artifact/);
     assert.equal(result.stdout, '');
   }
+});
+
+// ---- API-E1-14: verifyAdmittedApiImage (fresh read-only per-node proof) ----
+const VA_API_FP = 'b2'.repeat(32);
+const VA_API_REF = `offscreen-dev-workspace:api-foundation-${VA_API_FP}`;
+const VA_API_CTR = `docker.io/library/${VA_API_REF}`;
+
+/** agentRunner re-skinned for the api ref (same node/host fake). */
+function vaRunner(initial = {}) {
+  const base = agentRunner({ cp: TARGET_T, worker: TARGET_T, label: VA_API_FP, ...initial });
+  const run = (command, args) => {
+    const r = base.run(command, args);
+    return typeof r.stdout === 'string' ? { ...r, stdout: r.stdout.split(AGENT_CTR).join(VA_API_CTR) } : r;
+  };
+  return { ...base, run };
+}
+const vaStored = (over = {}) => {
+  const node = { configId: CONFIG_A, manifestDigest: undefined, targetDigest: TARGET_T, ...over };
+  return node;
+};
+function vaBinding(run, over = {}) {
+  // learn the exact per-node identity the fake reports
+  const nodes = {};
+  for (const n of [DEV_CP, DEV_WORKER]) {
+    const id = readKindImageIdentity({ node: n, ref: VA_API_REF, run });
+    nodes[n] = { configId: id.configId, manifestDigest: id.manifestDigest, targetDigest: id.targetDigest };
+  }
+  return { ref: VA_API_REF, fingerprint: VA_API_FP, digest: TARGET_T, nodes, ...over };
+}
+
+test('verifyAdmittedApiImage: exact match returns {ref,fingerprint,digest,nodes} and mutates nothing', () => {
+  const { run, calls } = vaRunner();
+  const binding = vaBinding(run);
+  const out = verifyAdmittedApiImage(binding, { run });
+  assert.deepEqual(Object.keys(out).sort(), ['digest', 'fingerprint', 'nodes', 'ref']);
+  assert.equal(out.ref, VA_API_REF);
+  assert.equal(out.digest, TARGET_T);
+  assert.deepEqual(Object.keys(out.nodes).sort(), [DEV_CP, DEV_WORKER].sort());
+  assert.equal(out.nodes[DEV_WORKER].targetDigest, TARGET_T);
+  assert.deepEqual(out.nodes, binding.nodes);
+  assert.equal(mutating(calls).length, 0);
+});
+
+test('verifyAdmittedApiImage: fingerprint/ref mismatch and malformed binding refuse before any docker call', () => {
+  const { run, calls } = vaRunner();
+  const good = vaBinding(run);
+  const before = calls.length;
+  assert.throws(() => verifyAdmittedApiImage(null, { run }), /malformed binding/);
+  assert.throws(() => verifyAdmittedApiImage({ ...good, fingerprint: 'c3'.repeat(32) }, { run }), /does not match fingerprint/);
+  assert.throws(() => verifyAdmittedApiImage({ ...good, ref: `offscreen-dev-workspace:api-foundation-${'d4'.repeat(32)}` }, { run }), /does not match fingerprint/);
+  assert.throws(() => verifyAdmittedApiImage({ ...good, digest: 'sha256:short' }, { run }), /malformed digest/);
+  assert.throws(() => verifyAdmittedApiImage({ ...good, nodes: null }, { run }), /malformed node map/);
+  assert.throws(() => verifyAdmittedApiImage({ ...good, nodes: [] }, { run }), /malformed node map/);
+  assert.equal(calls.length, before);
+});
+
+test('verifyAdmittedApiImage: agent and release refs are refused', () => {
+  const { run } = vaRunner();
+  const good = vaBinding(run);
+  assert.throws(() => verifyAdmittedApiImage({ ...good, ref: AGENT_REF, fingerprint: AGENT_FP }, { run }));
+  assert.throws(() => verifyAdmittedApiImage({ ...good, ref: `offscreen-workspace:api-foundation-${VA_API_FP}` }, { run }));
+});
+
+test('verifyAdmittedApiImage: node set mismatch refuses (missing and extra stored node)', () => {
+  const { run } = vaRunner();
+  const good = vaBinding(run);
+  const missing = { ...good, nodes: { [DEV_CP]: good.nodes[DEV_CP] } };
+  assert.throws(() => verifyAdmittedApiImage(missing, { run }), /node set mismatch/);
+  const extra = { ...good, nodes: { ...good.nodes, 'offscreen-dev-worker2': good.nodes[DEV_WORKER] } };
+  assert.throws(() => verifyAdmittedApiImage(extra, { run }), /node set mismatch/);
+});
+
+test('verifyAdmittedApiImage: per-node identity mismatch or malformed stored node refuses', () => {
+  const { run } = vaRunner();
+  const good = vaBinding(run);
+  for (const field of ['configId', 'manifestDigest', 'targetDigest']) {
+    const nodes = structuredClone(good.nodes);
+    nodes[DEV_WORKER][field] = `sha256:${'0'.repeat(64)}`;
+    assert.throws(() => verifyAdmittedApiImage({ ...good, nodes }, { run }), /node mismatch node=offscreen-dev-worker/, field);
+  }
+  const bad = structuredClone(good.nodes);
+  bad[DEV_CP].configId = 'nope';
+  assert.throws(() => verifyAdmittedApiImage({ ...good, nodes: bad }, { run }), /malformed stored node/);
+  // node image drifted to another target
+  const drift = vaRunner({ cp: TARGET_T, worker: TARGET_U });
+  assert.throws(() => verifyAdmittedApiImage(good, { run: drift.run }), /node mismatch/);
+  // node image absent
+  const absent = vaRunner({ cp: TARGET_T, worker: null });
+  assert.throws(() => verifyAdmittedApiImage(good, { run: absent.run }), /node mismatch/);
+});
+
+test('verifyAdmittedApiImage: host digest or label mismatch refuses', () => {
+  const { run } = vaRunner();
+  const good = vaBinding(run);
+  const hostDrift = vaRunner({ host: TARGET_U });
+  assert.throws(() => verifyAdmittedApiImage(good, { run: hostDrift.run }));
+  const labelDrift = vaRunner({ label: 'c3'.repeat(32) });
+  assert.throws(() => verifyAdmittedApiImage(good, { run: labelDrift.run }));
 });
