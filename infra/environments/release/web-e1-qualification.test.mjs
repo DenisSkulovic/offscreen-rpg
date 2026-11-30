@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { API_COMPAT_RECEIPT_SCHEMA } from './edge-transition.mjs';
 import {
-  apiCompatibilityGate, observeRelease, parseQualificationArgs, runQualification, validatePreparedSelection,
+  SYNTHETIC_CANARIES, apiCompatibilityGate, canaryVariants, detectCanaries, detectorControl, observeAdverseMarkers,
+  observeRelease, scanLogCanaries, sendSyntheticCredentials, parseQualificationArgs, runQualification, validatePreparedSelection,
 } from './web-e1-qualification.mjs';
 
 const CTX = 'kind-offscreen-release';
@@ -36,13 +37,15 @@ function files({ families = ['web', 'api'], mutate = (x) => x, extra = {}, mode 
   const f = { 'selection.json': Buffer.from(JSON.stringify(selection)), 'edge.apply.yaml': apply, 'loader-receipts.json': rbytes, ...extra };
   return { f, mode };
 }
-function fakeFs({ f, mode }, { dirMode = 0o700, uid = 1000, symlink = null } = {}) {
+const MY_UID = typeof process.getuid === 'function' ? process.getuid() : 1000;
+function fakeFs({ f, mode }, { dirMode = 0o700, uid = MY_UID, symlink = null, rootMode = 0o700, rootUid = uid, rootSymlink = false } = {}) {
   const made = [];
   return {
     uid, made,
     lstat: (p) => {
+      if (p === ROOT) return { isSymbolicLink: () => rootSymlink, isDirectory: () => true, isFile: () => false, uid: rootUid, mode: rootMode };
       const isDir = p === DIR;
-      return { isSymbolicLink: () => p === symlink, isDirectory: () => isDir, isFile: () => !isDir, uid, mode: isDir ? dirMode : mode };
+      return { isSymbolicLink: () => p === symlink, isDirectory: () => isDir, isFile: () => !isDir, uid, mode: isDir ? dirMode : mode, size: 100 };
     },
     readdir: () => Object.keys(f),
     readFile: (p) => f[p.slice(DIR.length + 1)],
@@ -88,7 +91,7 @@ test('stale, foreign, tampered or loosely-held selection refuses', () => {
   refuses(() => validate(files(), {}, SHA, `${ROOT}/../prep1`), /direct child/);
   refuses(() => validate(files(), { dirMode: 0o755 }), /mode/);
   refuses(() => validate(files({ mode: 0o644 })), /mode/);
-  refuses(() => validate(files(), { uid: 1000, symlink: DIR }), /symlink/);
+  refuses(() => validate(files(), { symlink: DIR }), /symlink/);
   refuses(() => validate(files({ extra: { 'stray.txt': Buffer.from('x') } })), /unexpected entries/);
   refuses(() => validate(files({ mutate: (s) => ({ ...s, selectedFamilies: ['api', 'web'] }) })), /selectedFamilies/);
   refuses(() => validate(files({ mutate: (s) => ({ ...s, selectedFamilies: ['api'] }) })), /selectedFamilies/);
@@ -97,6 +100,20 @@ test('stale, foreign, tampered or loosely-held selection refuses', () => {
   refuses(() => validate(files({ mutate: (s) => ({ ...s, images: { ...s.images, web: { ref: 'registry/web:latest', digest: WEB_D } } }) })), /not bound/);
   refuses(() => validate(files({ mutate: (s) => ({ ...s, images: { ...s.images, api: { ref: API_REF, digest: D('9') } } }) })), /not bound/);
   refuses(() => validate(files({ mutate: (s) => ({ ...s, extra: 1 }) })), /unexpected fields/);
+});
+
+test('prepared parent root is validated like the child: wrong mode, foreign owner, symlink refuse; symlinked child refuses', () => {
+  refuses(() => validate(files(), { rootMode: 0o755 }), /prepared root mode is not 0700/);
+  refuses(() => validate(files(), { rootUid: MY_UID + 1 }), /prepared root has a foreign owner/);
+  refuses(() => validate(files(), { rootSymlink: true }), /prepared root is a symlink/);
+  refuses(() => validate(files(), { symlink: DIR }), /symlink/);
+  assert.ok(validate(files(), { rootMode: 0o700 }).selection);
+});
+test('api receipt is read through the shared owner-private loader (mode, owner, symlink, JSON)', () => {
+  const withReceipt = (extra) => files({ extra: { 'api-compat-receipt.json': Buffer.from(extra) } });
+  assert.equal(validate(withReceipt(JSON.stringify({ schema: 'x' }))).apiReceipt.schema, 'x');
+  refuses(() => validate(withReceipt('not json')), /api-compat-receipt\.json refused: receipt file is not valid JSON/);
+  refuses(() => validate(files({ mode: 0o644, extra: { 'api-compat-receipt.json': Buffer.from('{}') } })), /mode/);
 });
 
 const receipt = (over = {}) => ({
@@ -225,7 +242,7 @@ test('observe is read-only: only get is permitted, writes refuse, no prepared di
   const exec = (cmd, args) => { seen.push(args); return { ok: true, status: 0, stdout: JSON.stringify({ items: [] }), stderr: '' }; };
   const out = runQualification(['--context', CTX, '--scenario', 'observe'], { exec, probe: () => ({ status: 401, headers: {} }) });
   assert.equal(out.report.status, 'observed'); assert.equal(out.report.pass, false);
-  assert.ok(seen.length > 0 && seen.every((a) => a[0] === '--context' && a[1] === CTX && a.includes('get')));
+  assert.ok(seen.length > 0 && seen.every((a) => a[0] === '--context' && a[1] === CTX && (a.includes('get') || a.includes('logs'))));
   assert.ok(!seen.flat().some((x) => ['apply', 'create', 'patch', 'delete'].includes(x)));
   assert.equal(runQualification(['--context', 'other', '--scenario', 'observe'], { exec }).code, 2);
   assert.equal(observeRelease({ run: () => ({ ok: false, status: 1, stdout: '', stderr: 'x' }), probe: () => { throw new Error('down'); } }).readable, false);
@@ -236,4 +253,107 @@ test('stale selection refuses through the CLI before any dependency is built; no
     home: HOME, fs: fakeFs(files()), headSha: () => 'b'.repeat(40), createDeps: () => { calls.push('deps'); return {}; },
   });
   assert.equal(out.code, 1); assert.deepEqual(calls, []); assert.equal(out.report.pass, false);
+});
+
+// ---- item 4: adverse markers and log canaries ------------------------------------------------------------
+const MARK = { 'x-offscreen-edge-route': 'game-api-e1' };
+const PROTO = { 'x-offscreen-web-protocol': '1' };
+// Healthy fake data plane for a legacy old web: direct API 401 (v1 with protocol), edge 401 with marker.
+const goodProbe = (over = {}) => ({ target, path, headers }) => {
+  const key = `${target}${path}`;
+  if (key in over) return over[key];
+  const v1 = path === '/api/web/v1/me'; const term = path.startsWith('/api/terminal-auth/');
+  if (target === 'edge' && (v1 || term)) return { status: 401, headers: { ...MARK, ...(v1 ? PROTO : {}) } };
+  if (target === 'direct-api' && (v1 || term)) return { status: 401, headers: v1 ? PROTO : {} };
+  if (target === 'direct-web' && v1) return { status: 401, headers: {} };
+  return { status: target === 'direct-web' && term ? 401 : 404, headers: {} };
+};
+test('adverse markers: healthy plane passes; wrong target, stale status and missing marker refuse through existing predicates (injected only)', () => {
+  assert.deepEqual(observeAdverseMarkers({ probe: goodProbe() }), { pass: true, refusalCount: 0 });
+  assert.equal(observeAdverseMarkers({ probe: goodProbe({ '/api/web/v1/me': undefined, 'edge/api/web/v1/me': { status: 401, headers: PROTO } }) }).pass, false, 'missing marker');
+  assert.equal(observeAdverseMarkers({ probe: goodProbe({ 'edge/api/web/v1/me': { status: 200, headers: { ...MARK, ...PROTO } } }) }).pass, false, 'stale status');
+  assert.equal(observeAdverseMarkers({ probe: goodProbe({ 'edge/api/edge-barrier-unknown': { status: 404, headers: MARK } }) }).pass, false, 'wrong target carries marker');
+  assert.equal(observeAdverseMarkers({ probe: goodProbe({ 'direct-web/api/web/v1/me': { status: 401, headers: MARK } }) }).pass, false, 'old web carries marker');
+  assert.deepEqual(observeAdverseMarkers({ probe: () => { throw new Error('down'); } }).pass, false);
+});
+
+test('synthetic canaries are nonsecret; credential sends use only the fixed synthetic values and require client refusals', () => {
+  assert.match(SYNTHETIC_CANARIES.tag, /^v1\.player\.synthetic/);
+  assert.match(SYNTHETIC_CANARIES.cookie, /synthetic-invalid/);
+  const seen = [];
+  const ok = sendSyntheticCredentials({ probe: (req) => { seen.push(req); return { status: 401, headers: {} }; } });
+  assert.deepEqual(ok, { status: 'PASS', sends: 4, refused: 4 });
+  assert.ok(seen.every((r) => r.headers.cookie === SYNTHETIC_CANARIES.cookie && r.headers['x-offscreen-owner'] === SYNTHETIC_CANARIES.tag && r.method === 'GET'));
+  assert.ok(seen.some((r) => r.path.includes('/updates?ownerTag=')), 'SSE URL is covered');
+  assert.equal(sendSyntheticCredentials({ probe: () => ({ status: 200, headers: {} }) }).status, 'FAIL', 'authorized response is a failure');
+  assert.equal(sendSyntheticCredentials({ probe: () => { throw new Error('down'); } }).status, 'FAIL', 'transport failure is not a refusal');
+  assert.equal(sendSyntheticCredentials({}).status, 'FAIL');
+  assert.ok(!JSON.stringify(ok).includes(SYNTHETIC_CANARIES.tag), 'sanitized result retains no canary');
+});
+test('detector control: injected canary raw/encoded/base64 detected, clean buffer not, broken detector FAILs', () => {
+  assert.equal(detectorControl(), 'PASS');
+  for (const v of Object.values(SYNTHETIC_CANARIES)) {
+    assert.ok(detectCanaries(`x ${v} y`)); assert.ok(detectCanaries(encodeURIComponent(v))); assert.ok(detectCanaries(Buffer.from(v).toString('base64')));
+  }
+  assert.equal(detectCanaries('clean'), false);
+  assert.ok(canaryVariants().length >= 4);
+  assert.equal(detectorControl(() => false), 'FAIL');
+  assert.equal(detectorControl(() => true), 'FAIL');
+});
+
+const deployJson = { spec: { selector: { matchLabels: { app: 'x' } } } };
+const podsJson = (n, cs = ['c']) => ({ items: Array.from({ length: n }, (_, i) => ({ metadata: { name: `p${i}` }, spec: { containers: cs.map((name) => ({ name })) } })) });
+function logRun({ logs = () => 'clean', pods = podsJson(1), seen = [] } = {}) {
+  return (cmd, a) => {
+    seen.push(a);
+    if (a.includes('logs')) { const out = logs(a); return out === null ? { ok: false, status: 1, stdout: '', stderr: 'boom' } : { ok: true, status: 0, stdout: out, stderr: '' }; }
+    return { ok: true, status: 0, stdout: JSON.stringify(a.includes('deployment') ? deployJson : pods), stderr: '' };
+  };
+}
+const SINCE = '2026-11-30T10:00:00Z';
+test('log scan: clean logs PASS with exact deployment commands; sanitized output holds no canary or log text', () => {
+  const seen = [];
+  const r = scanLogCanaries({ run: logRun({ seen, logs: () => 'SECRET-LOG-LINE-TEXT' }), sinceUtc: SINCE });
+  assert.deepEqual({ ...r }, { podCount: 2, containerCount: 2, bytesScanned: 40, detectorControl: 'PASS', leaked: false, readable: true, pass: true });
+  const logCmds = seen.filter((a) => a.includes('logs'));
+  assert.deepEqual(logCmds[0], ['--context', CTX, '-n', 'lab-edge', 'logs', 'deployment/game-api', `--since-time=${SINCE}`, '--limit-bytes=1048576']);
+  assert.equal(logCmds[1][3], 'gateway-system'); assert.equal(logCmds[1][5], 'deployment/lab-gateway-traefik');
+  const text = JSON.stringify(r);
+  assert.ok(!text.includes('SECRET-LOG-LINE') && !detectCanaries(text));
+});
+test('log scan: multiple pods/containers iterate each; leaked raw, encoded and base64 canaries are detected', () => {
+  const seen = [];
+  const ok = scanLogCanaries({ run: logRun({ seen, pods: podsJson(2, ['a', 'b']) }), sinceUtc: SINCE });
+  assert.equal(ok.podCount, 4); assert.equal(ok.containerCount, 8);
+  assert.equal(seen.filter((a) => a.includes('logs') && a.includes('-c')).length, 8);
+  const v = SYNTHETIC_CANARIES.tag;
+  for (const leak of [`a ${v} b`, `GET /?t=${encodeURIComponent(v)}`, Buffer.from(SYNTHETIC_CANARIES.cookie).toString('base64')]) {
+    const r = scanLogCanaries({ run: logRun({ logs: () => leak }), sinceUtc: SINCE });
+    assert.equal(r.leaked, true); assert.equal(r.pass, false);
+    assert.ok(!JSON.stringify(r).includes(v));
+  }
+});
+test('log scan: unreadable, missing pods, bad timestamp or failed control is never PASS', () => {
+  assert.equal(scanLogCanaries({ run: logRun({ logs: () => null }), sinceUtc: SINCE }).pass, false);
+  assert.equal(scanLogCanaries({ run: logRun({ pods: { items: [] } }), sinceUtc: SINCE }).pass, false);
+  assert.equal(scanLogCanaries({ run: () => { throw new Error('x'); }, sinceUtc: SINCE }).pass, false);
+  assert.equal(scanLogCanaries({ run: logRun(), sinceUtc: 'yesterday' }).pass, false);
+  const r = scanLogCanaries({ run: logRun(), sinceUtc: SINCE, detector: () => false });
+  assert.equal(r.detectorControl, 'FAIL'); assert.equal(r.pass, false);
+});
+test('observe issues only get/logs, with the recorded UTC, and reports sanitized log canary results', () => {
+  const seen = [];
+  const exec = (cmd, a) => {
+    seen.push(a);
+    if (a.includes('logs')) return { ok: true, status: 0, stdout: 'plain', stderr: '' };
+    return { ok: true, status: 0, stdout: JSON.stringify(a.includes('deployment') && a.includes('-n') ? deployJson : podsJson(1)), stderr: '' };
+  };
+  const out = runQualification(['--context', CTX, '--scenario', 'observe'], { exec, probe: goodProbe(), sinceUtc: () => SINCE });
+  assert.equal(out.report.logCanary.detectorControl, 'PASS'); assert.equal(out.report.logCanary.leaked, false);
+  assert.deepEqual(out.report.syntheticCredentialSends, { status: 'PASS', sends: 4, refused: 4 });
+  assert.equal(out.report.pass, false);
+  const verbs = seen.map((a) => { const r = a.slice(2); while (r[0] === '-n') r.splice(0, 2); return r[0]; });
+  assert.ok(verbs.every((v) => v === 'get' || v === 'logs')); assert.ok(verbs.includes('logs'));
+  assert.ok(seen.filter((a) => a.includes('logs')).every((a) => a.includes(`--since-time=${SINCE}`)));
+  assert.ok(!JSON.stringify(out.report).includes('plain'));
 });

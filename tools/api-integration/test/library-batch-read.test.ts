@@ -230,9 +230,11 @@ describe('readLibraryDocumentsBatch', () => {
       entry(2, 'lore/two.md'),
       entry(3, 'lore/three.md'),
     ];
+    const third = entries[2];
+    assert.ok(third, 'the known third entry exists');
     const corrupt = harness({
       entries,
-      corruptHash: entries[2]?.objectHash,
+      corruptHash: third.objectHash,
     });
     await assert.rejects(
       () =>

@@ -22,6 +22,13 @@ export const PROBE_MARKER_VALUE = 'game-api-e1';
 export const PROBE_PROTOCOL_HEADER = 'x-offscreen-web-protocol';
 export const PROBE_PROTOCOL_VALUE = '1';
 
+/**
+ * The ONLY credentials the probe may ever send: fixed, nonsecret, deliberately invalid synthetic values used to prove
+ * that invalid credentials neither authorize nor leak. No real cookie, bearer token or caller-supplied value exists.
+ */
+export const SYNTHETIC_PROBE_COOKIE = 'offscreen-synthetic-invalid-cookie-0000';
+export const SYNTHETIC_PROBE_TAG = 'v1.player.synthetic0nsecret0000';
+export const SYNTHETIC_SSE_PATH = `/api/web/v1/stories/00000000-0000-4000-8000-000000000002/updates?ownerTag=${encodeURIComponent(SYNTHETIC_PROBE_TAG)}`;
 /** Exact fixed paths; anything else is refused before any process starts. */
 export const PROBE_PATHS = Object.freeze([
   '/api/terminal-auth/pairings/00000000-0000-4000-8000-000000000001/consent',
@@ -33,6 +40,8 @@ export const PROBE_PATHS = Object.freeze([
   '/sign-in',
   '/healthz/ready',
   '/stories',
+  // Fixed synthetic SSE URL (invalid synthetic owner tag only).
+  SYNTHETIC_SSE_PATH,
 ]);
 
 const POD_NAME = /^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/;
@@ -41,7 +50,12 @@ const TARGETS = Object.freeze({
   'direct-api': { namespace: 'lab-edge', service: 'game-api', port: 3001 },
   'direct-web': { namespace: 'lab-edge', service: 'game-web', port: 3000 },
 });
-const REQUEST_HEADERS = Object.freeze({ [PROBE_MARKER_HEADER]: PROBE_MARKER_VALUE, [PROBE_PROTOCOL_HEADER]: PROBE_PROTOCOL_VALUE });
+const REQUEST_HEADERS = Object.freeze({
+  [PROBE_MARKER_HEADER]: PROBE_MARKER_VALUE,
+  [PROBE_PROTOCOL_HEADER]: PROBE_PROTOCOL_VALUE,
+  cookie: SYNTHETIC_PROBE_COOKIE,
+  'x-offscreen-owner': SYNTHETIC_PROBE_TAG,
+});
 const RELEVANT_RESPONSE_HEADERS = Object.freeze([PROBE_MARKER_HEADER, PROBE_PROTOCOL_HEADER]);
 
 export const DEFAULT_DEADLINE_MS = 15_000;

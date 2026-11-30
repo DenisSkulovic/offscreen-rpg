@@ -23,10 +23,11 @@ import { parse as parseYaml } from 'yaml';
 import { spawnSync } from 'node:child_process';
 import { runPlatformCommand } from '../../platform/common/commands.mjs';
 import { parseWorkloadDocuments } from '../../workloads/render.mjs';
-import { createNativeEdgeProbe } from './edge-probe.mjs';
+import { createNativeEdgeProbe, SYNTHETIC_PROBE_COOKIE, SYNTHETIC_PROBE_TAG, SYNTHETIC_SSE_PATH } from './edge-probe.mjs';
 import {
-  EDGE_CONTEXT, EDGE_RECOVERY_ROOT_SEGMENTS, WEB_NAME, createReleaseEdgeDependencies, edgeRefusal,
-  observeDataPlane, observeWebObjects, runPreparedEdgeTransition, validateApiCompatibilityReceipt,
+  DEFAULT_PROBE_PATHS, EDGE_CONTEXT, EDGE_RECOVERY_ROOT_SEGMENTS, WEB_NAME, createReleaseEdgeDependencies, edgeRefusal,
+  evaluateDataPlane, loadApiCompatibilityReceipt, observeDataPlane, observeWebObjects, privateDirRefusals, readKubectlJson,
+  runPreparedEdgeTransition, validateApiCompatibilityReceipt,
 } from './edge-transition.mjs';
 import {
   DEPLOYMENT_IMAGE_ID_ANNOTATION, parseLoaderReceiptMap, partitionPreparedEdgeDocuments,
@@ -95,6 +96,8 @@ export function validatePreparedSelection({ dir, home, headSha, fs = realFs() })
   if (typeof dir !== 'string' || !isAbsolute(dir) || resolve(dir) !== dir || dirname(dir) !== root) {
     throw refuse(`prepared dir must be a direct child of ${root}`);
   }
+  const parentRefusals = privateDirRefusals(root, 'prepared root', { lstat: fs.lstat });
+  if (parentRefusals.length > 0) throw refuse(parentRefusals.join('; '));
   checkEntry(fs, dir, { dir: true, mode: 0o700 });
   const names = fs.readdir(dir);
   const foreign = names.filter((n) => !ALLOWED_FILES.has(n));
@@ -132,7 +135,10 @@ export function validatePreparedSelection({ dir, home, headSha, fs = realFs() })
   }
   let apiReceipt = null;
   if (names.includes(API_RECEIPT_FILE)) {
-    try { apiReceipt = JSON.parse(bytes[API_RECEIPT_FILE].toString('utf8')); } catch { throw refuse('api-compat-receipt.json is not JSON'); }
+    // Same owner-private receipt contract as install: shared loader, not a bespoke reader.
+    const loaded = loadApiCompatibilityReceipt({ dir, home, lstat: fs.lstat, readFile: (p) => Buffer.from(fs.readFile(p)).toString('utf8') });
+    if (!loaded.ok) throw refuse(`api-compat-receipt.json refused: ${loaded.refusals.join('; ')}`);
+    apiReceipt = loaded.receipt;
   }
   let documents;
   try { documents = parseWorkloadDocuments(bytes[APPLY_FILE].toString('utf8')); } catch (error) { throw refuse(`edge.apply.yaml invalid: ${String(error?.message ?? error).slice(0, 200)}`); }
@@ -172,15 +178,108 @@ const summarize = (obs) => ({
 });
 const readable = (obs) => Object.values(obs).every((o) => o.state !== 'unreadable');
 
+// ---- NEXT-E1-21 item 4: native read-only adverse markers and log-canary scan -----------------------------------
+/** Nonsecret synthetic canaries. They are never real credentials and are never retained in any report. */
+export const SYNTHETIC_CANARIES = Object.freeze({
+  cookie: SYNTHETIC_PROBE_COOKIE,
+  tag: SYNTHETIC_PROBE_TAG,
+});
+export const LOG_TARGETS = Object.freeze([
+  Object.freeze({ namespace: 'lab-edge', name: 'game-api' }),
+  Object.freeze({ namespace: 'gateway-system', name: 'lab-gateway-traefik' }),
+]);
+export const LOG_LIMIT_BYTES = 1_048_576;
+const SINCE_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
+
+/**
+ * Read-only native sends of the fixed synthetic INVALID cookie and `v1.player.` tag on a guarded GET and the SSE URL,
+ * against the actual owned Gateway and direct API through the existing native probe (whose allowlist admits only these
+ * exact nonsecret values). Every response must be a client refusal (4xx); anything else, or a transport failure, is
+ * FAIL (never PASS). Only sanitized {sends, refused, status} is retained: no header, body or status line text.
+ */
+export const SYNTHETIC_SEND_TARGETS = Object.freeze([
+  ['edge', '/api/web/v1/me'], ['edge', SYNTHETIC_SSE_PATH], ['direct-api', '/api/web/v1/me'], ['direct-api', SYNTHETIC_SSE_PATH],
+]);
+export function sendSyntheticCredentials({ probe } = {}) {
+  if (typeof probe !== 'function') return { status: 'FAIL', sends: 0, refused: 0, reason: 'probe transport missing' };
+  const headers = { cookie: SYNTHETIC_PROBE_COOKIE, 'x-offscreen-owner': SYNTHETIC_PROBE_TAG };
+  let refused = 0;
+  for (const [target, path] of SYNTHETIC_SEND_TARGETS) {
+    try {
+      const r = probe({ target, method: 'GET', path, headers });
+      if (Number.isInteger(r?.status) && r.status >= 400 && r.status < 500) refused += 1;
+    } catch { /* a transport failure is not a refusal */ }
+  }
+  const sends = SYNTHETIC_SEND_TARGETS.length;
+  return { status: refused === sends ? 'PASS' : 'FAIL', sends, refused };
+}
+
+export function canaryVariants(canaries = SYNTHETIC_CANARIES) {
+  const out = [];
+  for (const v of Object.values(canaries)) {
+    out.push(v, encodeURIComponent(v), Buffer.from(v).toString('base64'), Buffer.from(v).toString('base64url'));
+  }
+  return [...new Set(out)];
+}
+export const detectCanaries = (text, canaries = SYNTHETIC_CANARIES) => canaryVariants(canaries).some((x) => String(text).includes(x));
+
+/** Positive detector control, executed before any negative is trusted: injected canaries found, clean buffer not. */
+export function detectorControl(detector = detectCanaries, canaries = SYNTHETIC_CANARIES) {
+  const injected = Object.values(canaries).flatMap((v) => [`l ${v} x`, `q=${encodeURIComponent(v)}&`, `b ${Buffer.from(v).toString('base64')} z`]);
+  const ok = injected.every((t) => detector(t, canaries) === true) && detector('clean line without any secret material', canaries) === false;
+  return ok ? 'PASS' : 'FAIL';
+}
+
+/** Read-only log scan (get/logs through the fixed-context run seam). Retains only sanitized counts and booleans. */
+export function scanLogCanaries({ run, sinceUtc, canaries = SYNTHETIC_CANARIES, detector = detectCanaries, limitBytes = LOG_LIMIT_BYTES }) {
+  const result = { podCount: 0, containerCount: 0, bytesScanned: 0, detectorControl: detectorControl(detector, canaries), leaked: false, readable: true };
+  const finish = () => ({ ...result, pass: result.readable && result.detectorControl === 'PASS' && !result.leaked && result.containerCount > 0 });
+  if (typeof sinceUtc !== 'string' || !SINCE_UTC.test(sinceUtc)) return { ...finish(), readable: false, pass: false };
+  const read = (ns, target, extra = []) => {
+    let res;
+    try { res = run('kubectl', ['--context', EDGE_CONTEXT, '-n', ns, 'logs', target, ...extra, `--since-time=${sinceUtc}`, `--limit-bytes=${limitBytes}`]); } catch { res = null; }
+    if (!res || res.ok !== true || res.status !== 0 || typeof res.stdout !== 'string') { result.readable = false; return; }
+    result.bytesScanned += Buffer.byteLength(res.stdout);
+    if (detector(res.stdout, canaries)) result.leaked = true;
+  };
+  for (const { namespace, name } of LOG_TARGETS) {
+    const dep = readKubectlJson(run, ['-n', namespace, 'get', 'deployment', name]);
+    const sel = dep.state === 'present' ? dep.value?.spec?.selector?.matchLabels : null;
+    if (!sel || Object.keys(sel).length === 0) { result.readable = false; continue; }
+    const pods = readKubectlJson(run, ['-n', namespace, 'get', 'pods', '-l', Object.entries(sel).map(([k, v]) => `${k}=${v}`).join(',')]);
+    const items = pods.state === 'present' ? (pods.value?.items ?? []) : null;
+    if (!items || items.length === 0) { result.readable = false; continue; }
+    const perPod = items.map((p) => ({ name: p.metadata?.name, containers: (p.spec?.containers ?? []).map((c) => c.name) }));
+    result.podCount += perPod.length;
+    result.containerCount += perPod.reduce((n, p) => n + p.containers.length, 0);
+    if (perPod.length === 1 && perPod[0].containers.length === 1) read(namespace, `deployment/${name}`);
+    else for (const p of perPod) for (const c of p.containers) read(namespace, `pod/${p.name}`, ['-c', c]);
+  }
+  return finish();
+}
+
+/**
+ * Native adverse-marker negatives through the existing probe and the existing predicate: spoofed marker/protocol
+ * request headers, the fixed near-prefix and unknown controls. Retains only a boolean and a refusal count.
+ */
+export function observeAdverseMarkers({ probe, webControl = 'legacy' }) {
+  try {
+    const refusals = evaluateDataPlane(observeDataPlane(probe, DEFAULT_PROBE_PATHS, { webControl }), { webControl });
+    return { pass: refusals.length === 0, refusalCount: refusals.length };
+  } catch { return { pass: false, refusalCount: -1 }; }
+}
+
 /** Read-only joined observation: objects plus data-plane markers. No write call is ever made. */
-export function observeRelease({ run, probe }) {
+export function observeRelease({ run, probe, sinceUtc }) {
   const obs = observeWebObjects(run);
   let dataPlane;
   try {
     const d = observeDataPlane(probe);
     dataPlane = Object.fromEntries(Object.entries(d).filter(([k]) => k !== 'paths').map(([k, v]) => [k, { status: v.status, error: v.error ? 'failed' : null }]));
   } catch { dataPlane = { error: 'data-plane observation failed' }; }
-  return { objects: summarize(obs), readable: readable(obs), dataPlane };
+  const adverse = observeAdverseMarkers({ probe, webControl: obs.deployment.state === 'present' ? 'legacy' : 'not-applicable' });
+  const logCanary = scanLogCanaries({ run, sinceUtc });
+  return { objects: summarize(obs), readable: readable(obs) && logCanary.readable, dataPlane, adverse, logCanary, syntheticCredentialSends: sendSyntheticCredentials({ probe }) };
 }
 
 function gitHead(cwd) {
@@ -204,11 +303,14 @@ export function runQualification(argv, seams = {}) {
     if (args.scenario === 'observe') {
       const run = (command, a, extra) => {
         if (command !== 'kubectl' || a[0] !== '--context' || a[1] !== EDGE_CONTEXT) throw refuse('only kubectl on the fixed release context is allowed');
-        if (!a.some((x) => x === 'get')) throw refuse('observe permits only get');
+        const rest = a.slice(2);
+        while (rest[0] === '-n') rest.splice(0, 2);
+        if (rest[0] !== 'get' && rest[0] !== 'logs') throw refuse('observe permits only get and logs');
         return exec(command, a, extra);
       };
       const probe = seams.probe ?? createNativeEdgeProbe({ run });
-      const report = observeRelease({ run, probe });
+      const sinceUtc = (seams.sinceUtc ?? (() => new Date(Date.now() - 15 * 60_000).toISOString()))();
+      const report = observeRelease({ run, probe, sinceUtc });
       return { code: report.readable ? 0 : 1, report: { status: 'observed', pass: false, scenario: 'observe', ...report } };
     }
     const fs = seams.fs ?? realFs();
