@@ -10,7 +10,7 @@
 | [D6-E1-02](../../archive/2026-12/other/2026-11-30--d6-e1-02-managed-outbox/CHANGE.md) (Done, source-only; archived) | Add a managed exact-topic claim/ACK/defer path without changing legacy delivery. | none | 1 | A2 | READY |
 | [D6-E1-03](../../archive/2026-12/other/2026-11-30--d6-e1-03-custody-schema/CHANGE.md) (Done, source-only; archived) | Declare the three exact internal custody relations and constraints. | D6-E1-01 | 2 | A2/A3 | READY (dependency-gated) |
 | [D6-E1-04](2026-11-30--d6-e1-04-registry-migration/CHANGE.md) | Register D06-only declarations and generate the next additive migration. | D6-E1-03 | 2 | A2 | READY (dependency-gated) |
-| [D6-E1-05](2026-11-30--d6-e1-05-fixture-admission/CHANGE.md) | Isolated fixture tables and transactional opening/choice admission. | D6-E1-01, D6-E1-02 | 2 | A2/A4/A8 | READY (dependency-gated) |
+| [D6-E1-05](../../archive/2026-12/other/2026-11-30--d6-e1-05-fixture-admission/CHANGE.md) (Done, source-only; archived) | Isolated fixture tables and transactional opening/choice admission. | D6-E1-01, D6-E1-02 | 2 | A2/A4/A8 | READY (dependency-gated) |
 | [D6-E1-06](2026-11-30--d6-e1-06-fixture-authority/CHANGE.md) | Actual row-backed authority port with exact effect, seal and owner publication receipts. | D6-E1-05, D6-E1-07 | 3 | A4/A5 | READY (dependency-gated) |
 | [D6-E1-07](2026-11-30--d6-e1-07-execution-kernel/CHANGE.md) | Shared managed authority/locking and immutable execution initialization. | D6-E1-01, D6-E1-02, D6-E1-03 | 3 | A3 | READY (dependency-gated) |
 | [D6-E1-08](2026-11-30--d6-e1-08-dispatch-custody/CHANGE.md) | Durable reservation, sticky observation, exact binding and first gate. | D6-E1-07, D6-E1-02 | 3 | A3/A6 | READY (dependency-gated) |
