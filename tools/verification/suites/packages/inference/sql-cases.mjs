@@ -1,7 +1,7 @@
 // IF-E1-16 T02: SQL case groups. Inert on import; run(ctx) is callable only with an
 // admitted fixture (ctx = createFixtureDb result). All custody/fetch/clock access goes
 // through deps.harness(ctx), an injected adapter (contract documented in the T02 receipt).
-import { createFaultDatabase, activateHistoricalFixture, snapshotLegacyRows, syntheticIssuerHarness, RUNTIME_ROLE, OPERATOR_ROLE } from './fixture-db.mjs';
+import { createFaultDatabase, activateHistoricalFixture, snapshotLegacyRows, syntheticIssuerHarness, synthesizeLookupBody, RUNTIME_ROLE, OPERATOR_ROLE } from './fixture-db.mjs';
 
 const fail = (code) => Object.assign(new Error(code), { code });
 const eq = (a, b, code) => {
@@ -65,6 +65,45 @@ const twoRounds = async (h, s, opts = {}) => {
     await h.settle(s, a, { charge: CHARGE, input: 78000, output: 500, ...opts });
   }
   return closeTerminal(h, s, opts);
+};
+
+
+// ---- T03: lost-COMMIT-ACK pairs (armed vs disarmed) and byte-level budget snapshots ----
+const durable = async (ctx, s) => ({
+  op: (await ctx.q('SELECT state, revision::text rev, admitted_attempts::text aa, dispatched_rounds::text dr, pending_microusd::text p, unallocated_microusd::text u, actual_microusd::text a FROM inference_operation WHERE id=$1', [s.operationId]))[0],
+  attempts: await ctx.q('SELECT state, revision::text rev, (dispatch_hash IS NOT NULL) d, (receipt_hash IS NOT NULL) r FROM inference_attempt WHERE operation_id=$1 ORDER BY state, revision', [s.operationId]),
+  money: await money(ctx, s),
+  claims: n((await ctx.q('SELECT count(*)::int c FROM inference_generation_claim c JOIN inference_attempt a ON a.id=c.attempt_id WHERE a.operation_id=$1', [s.operationId]))[0].c),
+});
+const budgetRows = async (ctx, s) => ({
+  funding: (await ctx.q('SELECT to_jsonb(x) r FROM storyteller_funding x WHERE id=$1', [s.accountId]))[0].r,
+  run: (await ctx.q('SELECT to_jsonb(x) r FROM storyteller_run x WHERE id=$1', [s.runId]))[0].r,
+  scopes: await ctx.q('SELECT to_jsonb(x)::text r FROM usage_budget_scope_current x ORDER BY scope, scope_key'),
+  tables: await Promise.all(['inference_operation_window', 'inference_usage_allocation', 'inference_operation', 'inference_attempt'].map(async (t) => (await ctx.q(`SELECT count(*)::int c, md5(COALESCE(string_agg(j, ',' ORDER BY j), '')) h FROM (SELECT to_jsonb(x)::text j FROM ${t} x) q`))[0])),
+});
+const refusalOf = async (p) => { try { return { threw: false, value: await p }; } catch (e) { return { threw: true, code: e?.code ?? null, custody: e?.custody ?? null }; } };
+/** Armed: fault fired and the caller saw commit-unknown. Disarmed twin (same operation): no fault, outcome ok. Durable rows equal the twin's
+ * committed state. A fresh custody instance then replays with no POST, no handle/permit and no durable or counter change. */
+const lostAckPair = async (ctx, h, { name, act, replay, expectHandleless = true }) => {
+  const run = async (disarmed) => {
+    const s = await h.newScenario({});
+    const st = {};
+    const out = await h.withLostCommit(s, (o) => act(s, st, o), { disarmed });
+    return { s, st, out, d: await durable(ctx, s) };
+  };
+  const armed = await run(false);
+  const twin = await run(true);
+  eq(armed.out.fired, true, `${name}-fault-not-fired`);
+  eq(armed.out.outcome?.kind, 'unknown', `${name}-armed-outcome`);
+  eq([twin.out.fired, twin.out.threw, twin.out.outcome?.kind === 'unknown'], [false, false, false], `${name}-disarmed-outcome`);
+  eq(armed.d, twin.d, `${name}-durable-differs-from-committed`);
+  const f1 = h.fetchCount(); const d1 = await durable(ctx, armed.s);
+  const fresh = await h.freshCustody();
+  const r = await refusalOf(replay(armed.s, armed.st, fresh));
+  if (expectHandleless) ok(r.threw || (!r.value?.handle && !r.value?.permit), `${name}-replay-minted`);
+  eq(h.fetchCount(), f1, `${name}-replay-post`);
+  eq(await durable(ctx, armed.s), d1, `${name}-replay-changed-rows`);
+  return { armed, twin, replay: r };
 };
 
 // ---- groups ----
@@ -224,9 +263,9 @@ async function compositeBudgets(ctx, h) {
   ok(rolled.w.some((x) => n(x.u) > 0 || n(x.p) > 0), 'rolling-unresolved-released');
   // rollback on one exhausted entry leaves every budget untouched
   const ex = await h.newScenario({ exhaustOneEntry: true });
-  const snap = await ctx.q(`SELECT 'f' k, reserved_microusd::text r, settled_microusd::text s FROM storyteller_funding WHERE id=$1 UNION ALL SELECT 'r', reserved_microusd::text, settled_microusd::text FROM storyteller_run WHERE id=$2`, [ex.accountId, ex.runId]);
+  const snap = await budgetRows(ctx, ex);
   await expectRefusal(h.open(ex), { code: 'insufficient-allowance' });
-  eq(await ctx.q(`SELECT 'f' k, reserved_microusd::text r, settled_microusd::text s FROM storyteller_funding WHERE id=$1 UNION ALL SELECT 'r', reserved_microusd::text, settled_microusd::text FROM storyteller_run WHERE id=$2`, [ex.accountId, ex.runId]), snap, 'rollback-money');
+  eq(await budgetRows(ctx, ex), snap, 'rollback-budget-rows-changed');
   eq(n((await ctx.q('SELECT count(*)::int c FROM inference_operation_window WHERE operation_id=$1', [ex.operationId]))[0].c), 0, 'rollback-windows');
 }
 async function twoRoundsOpened(h, s) {
@@ -257,21 +296,22 @@ async function reservationDispatch(ctx, h) {
   eq(await money(ctx, s), head1, 'headroom-changed');
   // exact mismatch
   await expectRefusal(h.reserve(s, 2, { wireMismatch: true }), { code: ['invalid-binding', 'conflict', 'insufficient-allowance'] });
-  // lost reserve COMMIT ACK: durable row but no permit and no POST
-  const sr = await h.newScenario({});
-  await h.open(sr);
+  // lost reserve COMMIT ACK: durable row but no permit and no POST; disarmed twin commits normally
   const f0 = h.fetchCount();
-  const reserveLost = await h.withLostCommit(sr, (o) => h.reserve(sr, 1, o));
-  eq(reserveLost.fired, true, 'reserve-ack-not-lost');
-  eq(h.fetchCount(), f0, 'fetch-after-lost-reserve');
-  eq(n((await ctx.q(`SELECT count(*)::int c FROM inference_attempt WHERE operation_id=$1 AND state='reserved'`, [sr.operationId]))[0].c), 1, 'reserve-not-durable');
-  // lost dispatch COMMIT ACK: durable dispatched observed, still no permit and no POST
-  const dispLost = await h.withLostCommit(sr, async (o) => {
-    const a2 = await h.reserve(sr, 1, { custody: o.custody });
-    return h.dispatch(sr, a2, o);
+  const lr = await lostAckPair(ctx, h, {
+    name: 'reserve-lost',
+    act: async (s, st, o) => { await h.open(s, { custody: o.custody }); return h.reserve(s, 1, { custody: o.custody, arm: o.arm }); },
+    replay: (s, st, fresh) => h.reserve(s, 1, { custody: fresh }),
   });
-  eq(dispLost.fired, true, 'dispatch-ack-not-lost');
-  eq((await ctx.q('SELECT state FROM inference_attempt WHERE operation_id=$1', [sr.operationId]))[0].state, 'dispatched', 'dispatch-not-durable');
+  eq(h.fetchCount(), f0, 'fetch-after-lost-reserve');
+  eq(lr.armed.d.attempts.map((x) => x.state), ['reserved'], 'reserve-not-durable');
+  // lost dispatch COMMIT ACK: durable dispatched observed, still no permit and no POST
+  const ld = await lostAckPair(ctx, h, {
+    name: 'dispatch-lost',
+    act: async (s, st, o) => { await h.open(s, { custody: o.custody }); const a2 = await h.reserve(s, 1, { custody: o.custody }); return h.dispatch(s, a2, o); },
+    replay: (s, st, fresh) => h.reserve(s, 1, { custody: fresh }),
+  });
+  eq(ld.armed.d.attempts.map((x) => [x.state, x.d]), [['dispatched', true]], 'dispatch-not-durable');
   eq(h.fetchCount(), f0, 'fetch-after-lost-dispatch');
   // confirmed permit then exactly one POST
   const sp = await h.newScenario({});
@@ -294,24 +334,44 @@ async function reservationDispatch(ctx, h) {
     await expectRefusal(h.dispatch(sx, ax), { code: { stop: ['stopped'], 'grant-revoke': ['not-authorized', 'authority-drift'], 'scope-revoke': ['authority-drift', 'not-authorized'] }[kind] });
     eq(h.fetchCount(), before, `${kind}-fetch`);
   }
-  // close/dispatch both winner orders with exact versions
+  // close/dispatch both winner orders: observed contention (holder paused on the real lock, loser seen ungranted in pg_locks)
+  const raceReceipts = [];
   for (const order of ['close-first', 'dispatch-first']) {
     const sc = await h.newScenario({});
+    const baseline = await money(ctx, sc); // pre-open, pre-reserve account/run reserve
     await h.open(sc);
-    const ac = await h.reserve(sc, 1);
-    const f = h.fetchCount();
-    const race = await h.raceCloseDispatch(sc, ac, order);
-    const op = (await ctx.q('SELECT state, revision FROM inference_operation WHERE id=$1', [sc.operationId]))[0];
-    const at = (await ctx.q('SELECT state, revision FROM inference_attempt WHERE id=$1', [ac.attemptId]))[0];
+    const r = await h.raceCloseDispatch(sc, order);
+    eq([r.race.waiterObserved, r.race.winnerPid !== r.race.loserPid, r.race.grantEvents.length >= 2], [true, true, true], `${order}-contention-not-observed`);
+    eq(r.closeRequest.expectedRevision, n(r.pre.op.rev), `${order}-close-request-not-pre-captured`);
+    ok(r.race.grantEvents.filter((e) => e.pid === r.race.loserPid).every((e) => e.seq > r.race.gateSeq), `${order}-loser-granted-before-winner-gate`);
+    ok(n(r.post.op.rev) > n(r.pre.op.rev), `${order}-no-committed-revision`);
     if (order === 'close-first') {
-      eq([race.dispatchRefused, h.fetchCount() - f], [true, 0], 'close-first-send');
-      eq(op.state === 'closed', true, 'close-first-state');
+      eq(r.close.kind, 'ok', 'close-first-close');
+      eq([r.dispatch.kind, r.dispatch.code], ['refused', 'already-closed'], 'close-first-dispatch'); // dispatch.ts:789
+      eq([r.post.op.state, r.post.at.state, r.post.at.dispatched], ['closed', 'unsent', false], 'close-first-state');
+      eq([r.fetches, r.permitsMinted], [0, 0], 'close-first-send');
+      eq([r.post.f.r, r.post.r.r], [baseline.f.r, baseline.r.r], 'close-first-reserve-not-released');
+      const m = await money(ctx, sc);
+      ok(m.w.length > 0 && m.w.every((x) => n(x.p) === 0 && n(x.u) === 0 && n(x.a) === 0) && m.w.some((x) => n(x.rel) > 0), 'close-first-windows-not-released');
     } else {
-      ok(at.state === 'dispatched' || at.state === 'uncertain', 'dispatch-first-state');
-      eq(race.releasedUnsafe, false, 'unsafe-release');
+      eq([r.dispatch.kind], ['ok'], 'dispatch-first-dispatch');
+      eq(r.permitsMinted, 1, 'dispatch-first-permit');
+      eq([r.close.kind, r.close.code], ['refused', 'conflict'], 'dispatch-first-stale-close'); // recovery.ts:695
+      eq([r.post.op.state, r.post.at.state, r.post.at.dispatched], ['open', 'dispatched', true], 'dispatch-first-state');
+      // separate current-revision close with valid fixture terminal evidence: liability retained, nothing released
+      await expectRefusal(h.closeOperation(sc, { reason: 'terminal' }), { code: 'unresolved-liability' }); // recovery.ts:711
+      const after = await h.raceState(sc, r.attempt);
+      eq(after, r.post, 'dispatch-first-retention-changed');
+      ok(after.op.state !== 'closed' && n(after.op.p) > 0, 'dispatch-first-unsafe-release');
     }
+    // retry after either outcome mints no second permit (handle already consumed by its own custody instance)
+    await expectRefusal(h.dispatch(sc, r.attempt), { code: 'invalid-binding' });
+    eq((await durable(ctx, sc)).attempts.filter((x) => x.d).length, order === 'close-first' ? 0 : 1, `${order}-permit-count`);
+    eq(r.fetches, 0, `${order}-fetch`);
+    raceReceipts.push({ order, winnerPid: r.race.winnerPid, waiterObserved: r.race.waiterObserved, grantEvents: r.race.grantEvents });
   }
   eq(n((await ctx.q('SELECT count(*)::int c FROM inference_attempt a JOIN inference_operation o ON o.id=a.operation_id WHERE o.state=\'closed\' AND a.state IN (\'dispatched\',\'uncertain\') AND o.pending_microusd=0')) [0].c), 0, 'closed-with-unresolved-attempt-released');
+  return { contention: raceReceipts };
 }
 
 async function settlementClaims(ctx, h) {
@@ -367,25 +427,49 @@ async function settlementClaims(ctx, h) {
   const heldMoney = await money(ctx, inc.s);
   ok(heldMoney.w.every((x) => n(x.a) === 0 && (n(x.p) > 0 || n(x.u) > 0)), 'partial-released');
   eq((await h.settle(inc.s, inc.a, { charge: CHARGE, input: 78000, output: 500, externalId: 'gen-inc-3' })).kind, 'ok', 'compatible-after-incomplete');
-  // wrong-attempt lookup
+  // positive reconcile + negatives through real operator recovery -> createStoredClaimLookup -> fixture transport -> normalizeGenerationLookup
+  const rc = await one();
+  const rcExt = 'gen-rec-1';
+  const heldRc = await h.settle(rc.s, rc.a, { partial: true, externalId: rcExt });
+  ok(heldRc.kind !== 'ok' || heldRc.value?.held === true, 'reconcile-setup-not-held');
+  const rcState = async () => ({ at: (await ctx.q('SELECT state, revision::text rev FROM inference_attempt WHERE id=$1', [rc.a.attemptId]))[0], m: await money(ctx, rc.s) });
+  const rcBefore = await rcState();
+  const refuseRc = async (name, scenario, input, requests) => {
+    const out = await h.reconcileViaLookup(scenario, { attemptId: rc.a.attemptId, externalId: rcExt, ...input });
+    eq([out.result.kind, out.result.code], ['refused', 'unresolved-liability'], `reconcile-${name}`); // recovery.ts:1069/1177-1190 and lookup-refused catch
+    eq(out.requests.length, requests, `reconcile-${name}-transport`);
+    eq(await rcState(), rcBefore, `reconcile-${name}-settled`);
+  };
   const wa = await one();
-  await expectRefusal(h.reconcile(wa.s, { attemptId: a.attemptId }), { code: ['invalid-binding', 'not-authorized', 'invalid-state'] });
-  // lost settlement ACK: durable settlement, replay is idempotent
-  const ls = await h.newScenario({});
-  let la;
-  const lost = await h.withLostCommit(ls, async (o) => {
-    await h.open(ls, { custody: o.custody });
-    la = await h.reserve(ls, 1, { custody: o.custody });
-    await h.dispatch(ls, la);
-    await h.post(ls, la);
-    return h.settle(ls, la, { charge: CHARGE, input: 78000, output: 500, externalId: 'gen-lost-4', arm: o.arm });
+  await refuseRc('wrong-attempt', wa.s, {}, 0); // attempt not under this operation: refused before any lookup
+  await refuseRc('wrong-generation', rc.s, { response: { status: 200, text: synthesizeLookupBody({ id: 'gen-other-1' }) } }, 1);
+  await refuseRc('wrong-model', rc.s, { response: { status: 200, text: synthesizeLookupBody({ id: rcExt, model: 'openai/other-model' }) } }, 1);
+  await refuseRc('wrong-provider', rc.s, { response: { status: 200, text: synthesizeLookupBody({ id: rcExt, provider: 'OtherProvider' }) } }, 1);
+  await refuseRc('oversize', rc.s, { response: { status: 200, text: 'x'.repeat(70_000) } }, 1);
+  await refuseRc('non-200', rc.s, { response: { status: 503, text: '{}' } }, 1);
+  const good = await h.reconcileViaLookup(rc.s, { attemptId: rc.a.attemptId, externalId: rcExt, charge: CHARGE });
+  eq(good.result.kind, 'ok', 'reconcile-positive');
+  eq(good.requests.length, 1, 'reconcile-positive-transport');
+  ok(good.requests[0].includes(`id=${rcExt}`), 'reconcile-positive-url');
+  const rcAfter = await rcState();
+  eq([rcAfter.at.state, n(rcAfter.m.f.s), n(rcAfter.m.r.s)], ['settled', CHARGE, CHARGE], 'reconcile-positive-settlement');
+  const again = await h.reconcileViaLookup(rc.s, { attemptId: rc.a.attemptId, externalId: rcExt, charge: CHARGE });
+  eq([again.result.kind, again.result.code], ['refused', 'unresolved-liability'], 'reconcile-duplicate');
+  eq(n((await money(ctx, rc.s)).f.s), CHARGE, 'reconcile-duplicate-debit');
+  // lost settlement ACK: durable settlement, disarmed twin settles normally, fresh-custody replay is inert
+  const lsx = await lostAckPair(ctx, h, {
+    name: 'settle-lost',
+    act: async (s, st, o) => {
+      await h.open(s, { custody: o.custody });
+      const la = await h.reserve(s, 1, { custody: o.custody });
+      await h.dispatch(s, la); await h.post(s, la);
+      st.a = la; st.ext = `gen-lost-${s.operationId.slice(0, 8)}`;
+      return h.settle(s, la, { charge: CHARGE, input: 78000, output: 500, externalId: st.ext, arm: o.arm });
+    },
+    replay: (s, st, fresh) => h.settle(s, st.a, { custody: fresh, charge: CHARGE, input: 78000, output: 500, externalId: st.ext }),
   });
-  eq(lost.fired, true, 'settle-ack-not-lost');
-  eq((await ctx.q('SELECT state FROM inference_attempt WHERE id=$1', [la.attemptId]))[0].state, 'settled', 'settle-not-durable');
-  eq(n((await money(ctx, ls)).f.s), CHARGE, 'settle-durable-debit');
-  const replay = await h.settle(ls, la, { charge: CHARGE, input: 78000, output: 500, externalId: 'gen-lost-4' }).catch(() => ({ kind: 'refused' }));
-  eq(n((await money(ctx, ls)).f.s), CHARGE, 'settle-replay-debit');
-  void replay;
+  eq(lsx.armed.d.attempts.map((x) => x.state), ['settled'], 'settle-not-durable');
+  eq(n(lsx.armed.d.money.f.s), CHARGE, 'settle-durable-debit');
   // invalid content with known charge settles the charge only
   const inv = await one();
   await h.settle(inv.s, inv.a, { charge: CHARGE, input: 78000, output: 500, externalId: 'gen-inv-5', invalidContent: true });
@@ -460,14 +544,14 @@ async function sqlCrashDeadline(ctx, h) {
       ok(n(op.p) > 0 || op.state !== 'closed', `${point}-released-unresolved`);
     }
   }
-  // lost close COMMIT ACK: durable close, idempotent reread
-  const sc = await h.newScenario({});
-  await twoRoundsNoClose(h, sc);
-  await h.declareSyntheticTerminal(sc);
-  const lost = await h.withLostCommit(sc, (o) => h.closeOperation(sc, { ...o, reason: 'terminal' }));
-  eq(lost.fired, true, 'close-ack-not-lost');
-  eq((await ctx.q('SELECT state FROM inference_operation WHERE id=$1', [sc.operationId]))[0].state, 'closed', 'close-not-durable');
-  await assertSettledOnce(ctx, sc);
+  // lost close COMMIT ACK: durable close, disarmed twin closes normally, fresh-custody idempotent reread
+  const lcx = await lostAckPair(ctx, h, {
+    name: 'close-lost',
+    act: async (s, st, o) => { await twoRoundsNoClose(h, s); await h.declareSyntheticTerminal(s); return h.closeOperation(s, { custody: o.custody, arm: o.arm, reason: 'terminal' }); },
+    replay: (s, st, fresh) => h.closeOperation(s, { custody: fresh, reason: 'terminal', repeat: true }),
+  });
+  eq(lcx.armed.d.op.state, 'closed', 'close-not-durable');
+  await assertSettledOnce(ctx, lcx.armed.s);
   // deadline close: releases only proven-unused; unresolved retains liability across deadline/terminal
   const sd = await h.newScenario({ deadlineMs: 2000 });
   await h.open(sd);

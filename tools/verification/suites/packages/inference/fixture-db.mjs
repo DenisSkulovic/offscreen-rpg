@@ -393,6 +393,110 @@ export function createFaultDatabase({ pool, afterCommit }) {
   });
 }
 
+// ---- observed contention (IF-E1-17 T03): recording client proxy + gate ----
+// The custody lock is issued by acquireTransactionAdvisoryLock as drizzle `sql\`SELECT pg_advisory_xact_lock(${key}::bigint)\``,
+// i.e. text `SELECT pg_advisory_xact_lock($1::bigint)` with the key as a bound parameter (packages/db concurrency.ts). The
+// recognition rule therefore accepts both an inline literal and a bound first parameter, on a string or a {text, values} config.
+export function lockStatement(args) {
+  const first = args[0];
+  const text = typeof first === 'string' ? first : first?.text;
+  if (typeof text !== 'string' || !/pg_advisory_xact_lock\s*\(/i.test(text)) return null;
+  const values = Array.isArray(first?.values) ? first.values : Array.isArray(args[1]) ? args[1] : [];
+  const inline = /pg_advisory_xact_lock\s*\(\s*(\d+)/i.exec(text)?.[1];
+  const key = inline ?? (values.length > 0 ? String(values[0]) : null);
+  return { text, key };
+}
+export function createContentionLog() {
+  const events = []; let seq = 0;
+  return Object.freeze({ push: (e) => { const r = { seq: ++seq, ...e }; events.push(r); return r; }, list: () => events.slice() });
+}
+/** Per-actor gate: arm(n) pauses the actor after its n-th custody-lock grant (counted from arm time) until open(). */
+export function createActorControl() {
+  let locks = 0; let armedAt = null; let release = null; let gate = null; let paused = false;
+  return {
+    arm(nth = 1) { armedAt = locks + nth; gate = new Promise((r) => { release = r; }); return armedAt; },
+    open() { release?.(); },
+    noteLock() { locks += 1; return locks; },
+    shouldPause(n) { return armedAt !== null && n === armedAt; },
+    async hold() { paused = true; try { await gate; } finally { paused = false; armedAt = null; } },
+    get paused() { return paused; },
+    get locks() { return locks; },
+  };
+}
+/** Recording proxy over a pg client: logs {actor,pid,event}; after the REAL custody-lock query returns, pauses on the gate. */
+export function recordingClient(target, { actor, log, control, key = LEGACY_ADVISORY_LOCK_KEY }) {
+  const pid = target.processID ?? null;
+  log.push({ actor, pid, event: 'connected' });
+  return new Proxy(target, {
+    get(_t, prop) {
+      const value = Reflect.get(target, prop, target);
+      if (prop !== 'query') return typeof value === 'function' ? value.bind(target) : value;
+      return (...args) => (async () => {
+        const lock = lockStatement(args);
+        if (lock === null || lock.key !== String(key)) {
+          const text = typeof args[0] === 'string' ? args[0] : args[0]?.text;
+          log.push({ actor, pid, event: 'query', gated: control.paused, ctl: text === 'COMMIT' || text === 'ROLLBACK' ? text : undefined });
+          return Reflect.apply(target.query, target, args);
+        }
+        log.push({ actor, pid, event: 'lock-issued' });
+        const result = await Reflect.apply(target.query, target, args);
+        const n = control.noteLock();
+        log.push({ actor, pid, event: 'lock-granted', n });
+        if (control.shouldPause(n)) { log.push({ actor, pid, event: 'gate-paused', n }); await control.hold(); log.push({ actor, pid, event: 'gate-opened', n }); }
+        return result;
+      })();
+    },
+  });
+}
+export function createRecordingDatabase({ pool, actor, log }) {
+  const { createManagedClientRuntime } = managedClient();
+  const { executeManagedTransaction } = executeMod();
+  const control = createActorControl();
+  let closed = false;
+  const runtime = createManagedClientRuntime({
+    maxActive: 1, maxQueued: 0, acquireTimeoutMs: 1000,
+    connect: async () => recordingClient(await pool.connect(), { actor, log, control }),
+    end: async () => { await pool.end(); },
+  });
+  return Object.freeze({
+    actor, control,
+    transaction: (policy, run) => executeManagedTransaction({ withTransactionClient: runtime.withTransactionClient.bind(runtime), onBackgroundError: () => {} }, policy, run),
+    close: async () => { if (closed) return; closed = true; await runtime.close(); },
+    pid: () => log.list().filter((e) => e.actor === actor && e.pid !== null).map((e) => e.pid).at(-1) ?? null,
+  });
+}
+const settledOutcome = (r) => (r.status === 'fulfilled' ? { status: 'fulfilled', value: r.value } : { status: 'rejected', code: r.reason?.code ?? null, custody: r.reason?.custody ?? null });
+/**
+ * Observed contention. Order is established only from observed state: winner paused holding the lock, loser's pid shown
+ * ungranted in pg_locks, grant events and committed revisions. No COMMIT-ack ordering, no FIFO, no loser timestamp.
+ * probes: {holderGranted(pid)->bool, waiterWaiting(pid)->bool}.
+ */
+export async function runObservedContention({ order, winner, loser, winnerNth, startWinner, startLoser, probes, log, timeoutMs = 5000, sleep = sleepMs }) {
+  const until = async (pred, code) => {
+    const t0 = Date.now();
+    for (;;) { if (await pred()) return; if (Date.now() - t0 > timeoutMs) throw fail(code); await sleep(20); }
+  };
+  const armSeq = log.list().at(-1)?.seq ?? 0;
+  winner.control.arm(winnerNth);
+  const wp = Promise.resolve().then(startWinner).then((v) => ({ status: 'fulfilled', value: v }), (e) => ({ status: 'rejected', reason: e }));
+  let lp = null;
+  const abort = async (code) => { winner.control.open(); await wp; if (lp) await lp; throw fail(code); };
+  const paused = () => log.list().find((e) => e.actor === winner.actor && e.event === 'gate-paused');
+  try { await until(() => paused() !== undefined, 'contention-setup-failed'); } catch (e) { return abort(e.code); }
+  const pausedEvent = paused();
+  const winnerPid = pausedEvent.pid;
+  if (!(await probes.holderGranted(winnerPid))) return abort('contention-holder-not-observed');
+  lp = Promise.resolve().then(startLoser).then((v) => ({ status: 'fulfilled', value: v }), (e) => ({ status: 'rejected', reason: e }));
+  try { await until(async () => { const p = loser.pid(); return p !== null && p !== winnerPid && (await probes.waiterWaiting(p)); }, 'contention-setup-failed'); } catch (e) { return abort(e.code); }
+  const loserPid = loser.pid();
+  const issuedWhileHeld = log.list().filter((e) => e.actor === winner.actor && e.seq > pausedEvent.seq && e.event === 'query');
+  if (issuedWhileHeld.length > 0) return abort('winner-issued-beyond-gate');
+  winner.control.open();
+  const [w, l] = await Promise.all([wp, lp]);
+  const grantEvents = log.list().filter((e) => e.event === 'lock-granted' && e.seq > armSeq).map(({ seq, actor, pid, n }) => ({ seq, actor, pid, n }));
+  return { order, gateSeq: pausedEvent.seq, winnerPid, loserPid, waiterObserved: true, grantEvents, winner: settledOutcome(w), loser: settledOutcome(l) };
+}
+
 // ---- DatabaseConfig (packages/db/src/config.ts shape: connectionString-based) ----
 export function toDatabaseConfig(conn, extra = {}) {
   const cs = `postgresql://${encodeURIComponent(conn.user)}:${encodeURIComponent(conn.password)}@${conn.host}:${conn.port}/${encodeURIComponent(conn.database)}`;
@@ -784,14 +888,18 @@ function makeSqlHarness(deps, synthetic) {
       return { synthetic: true, tuple, evidenceDigest: entry.evidenceDigest };
     };
     // terminal -> runtime closeOperation (fixture-synthetic terminal registry); deadline -> operator closeAbandonedOperation.
-    const closeOperation = async (s, o = {}) => {
+    const buildCloseRequest = async (s, o = {}) => {
       const reason = o.reason ?? 'terminal';
       if (reason !== 'terminal' && reason !== 'deadline') throw fail('close-reason-invalid');
       const expectedRevision = o.repeat && s.lastClose ? s.lastClose.expectedRevision : o.expectedRevision ?? Number((await ctx.q('SELECT revision FROM inference_operation WHERE id=$1', [s.operationId]))[0].revision);
-      const request = { operationId: s.operationId, native: s.native, accountId: s.accountId, runId: s.runId, expectedRevision, reason };
+      return Object.freeze({ operationId: s.operationId, native: s.native, accountId: s.accountId, runId: s.runId, expectedRevision, reason });
+    };
+    // o.request: send a request captured earlier verbatim (stale or current).
+    const closeOperation = async (s, o = {}) => {
+      const request = o.request ?? await buildCloseRequest(s, o);
       s.lastClose = request;
       o.arm?.();
-      if (reason === 'deadline') return (await getOperator()).closeAbandonedOperation(request);
+      if (request.reason === 'deadline') return (await getOperator()).closeAbandonedOperation(request);
       return (await custodyFor(o)).closeOperation(request);
     };
     const dispose = async () => {
@@ -801,30 +909,69 @@ function makeSqlHarness(deps, synthetic) {
       runtimeCustody = null; operatorCustody = null; lookupResponder = null;
       for (const c of pending) await c?.();
     };
-    const withLostCommit = async (s, fn) => {
-      let armed = false; let threw = false; let result; let code = null;
+    // disarmed: identical operation with the fault never armed (comparison control).
+    const withLostCommit = async (s, fn, { disarmed = false } = {}) => {
+      let armed = false; let threw = false; let result; let code = null; let outcome = null;
       const pool = ctx.pool('runtime');
       const fault = createFaultDatabase({ pool, afterCommit: () => { if (armed) { armed = false; throw new Error('lost-commit-ack'); } } });
       try {
         const custody = createUsageCustody(fault, await authorityFor('runtime'));
-        result = await fn({ custody, arm: () => { armed = true; } });
-      } catch (e) { threw = true; code = e?.code ?? 'error'; } finally { await fault.close().catch(() => {}); }
-      return { threw, code, fired: fault.fired, result };
+        result = await fn({ custody, arm: () => { if (!disarmed) armed = true; } });
+        if (result && typeof result.kind === 'string') outcome = { kind: result.kind, code: result.code ?? null };
+      } catch (e) { threw = true; code = e?.code ?? 'error'; outcome = e?.custody ?? null; } finally { await fault.close().catch(() => {}); }
+      return { threw, code, outcome, fired: fault.fired, disarmed, result };
     };
+    const freshCustody = async () => { const d = ctx.database('runtime'); closers.push(() => d.close?.()); return createUsageCustody(d, await authorityFor('runtime')); };
     const mutateAuthorityUnderLock = async (s, kind) => {
       if (kind === 'stop') return adminExec(sql`UPDATE storyteller_funding SET stopped=true WHERE id=${s.accountId}`);
       if (kind === 'grant-revoke') return adminExec(sql`UPDATE storyteller_current_owner_grant SET enabled=false, revoked_at=now() WHERE id=${s.grantId}`);
       if (kind === 'scope-revoke') return publish('account', s.accountId, []);
       throw fail('unknown-mutation');
     };
-    const raceCloseDispatch = async (s, a, order) => {
-      let dispatchRefused = false;
-      const doDispatch = async () => { try { await dispatch(s, a); await post(s, a); } catch { dispatchRefused = true; } };
-      if (order === 'close-first') { await closeOperation(s, { reason: 'terminal' }); await doDispatch(); }
-      else { await doDispatch(); await closeOperation(s, { reason: 'terminal' }); }
-      const r = (await ctx.q(`SELECT o.state ostate, at.state astate, COALESCE(sum(w.released_quantity),0)::text rel FROM inference_operation o JOIN inference_attempt at ON at.operation_id=o.id
-        LEFT JOIN inference_operation_window w ON w.operation_id=o.id AND w.metric='microusd' WHERE o.id=$1 GROUP BY o.state, at.state`, [s.operationId]))[0];
-      return { dispatchRefused, releasedUnsafe: r.ostate === 'closed' && ['dispatched', 'uncertain'].includes(r.astate) && Number(r.rel) > 0 };
+    const advisoryWaiting = async (pid, granted) => {
+      const r = await ctx.q(`SELECT granted FROM pg_locks WHERE locktype='advisory' AND pid=$1 AND classid::bigint=0 AND objid::bigint=$2 AND objsubid=1`, [pid, LEGACY_ADVISORY_LOCK_KEY]);
+      return r.some((x) => x.granted === granted);
+    };
+    const raceState = async (s, a) => {
+      const op = (await ctx.q('SELECT state, revision::text rev, pending_microusd::text p, unallocated_microusd::text u FROM inference_operation WHERE id=$1', [s.operationId]))[0];
+      const at = (await ctx.q('SELECT state, revision::text rev, (dispatch_hash IS NOT NULL) dispatched FROM inference_attempt WHERE id=$1', [a.attemptId]))[0];
+      const w = await ctx.q(`SELECT scope, budget_id, actual_quantity::text a, pending_quantity::text p, unallocated_quantity::text u, released_quantity::text rel FROM inference_operation_window WHERE operation_id=$1 AND metric='microusd' ORDER BY scope, budget_id`, [s.operationId]);
+      const f = (await ctx.q('SELECT reserved_microusd::text r, settled_microusd::text s FROM storyteller_funding WHERE id=$1', [s.accountId]))[0];
+      const r = (await ctx.q('SELECT reserved_microusd::text r, settled_microusd::text s FROM storyteller_run WHERE id=$1', [s.runId]))[0];
+      return { op, at, w, f, r };
+    };
+    // Observed close/dispatch race over two actor sessions (own recording DB and own custody instance each). The reserve
+    // handle is minted by the dispatch actor's own custody instance and consumed only by it. The close request, its
+    // expectedRevision and the dispatch budget are captured from the settled pre-race state before either transaction starts.
+    const raceCloseDispatch = async (s, order) => {
+      if (order !== 'close-first' && order !== 'dispatch-first') throw fail('race-order-invalid');
+      await declareSyntheticTerminal(s);
+      const log = createContentionLog();
+      const make = async (actor) => {
+        const rec = createRecordingDatabase({ pool: ctx.pool('runtime'), actor, log });
+        return { ...rec, custody: createUsageCustody(rec, await authorityFor('runtime')) };
+      };
+      const closer = await make('close'); const dispatcher = await make('dispatch');
+      try {
+        const a = await reserve(s, 1, { custody: dispatcher.custody });
+        if (!a.handle) throw fail('race-reserve-failed');
+        const closeRequest = await buildCloseRequest(s, { reason: 'terminal' });
+        const budget = { activityDeadlineMs: (await dbNow()) + 60_000, monotonicRemainingMs: 60_000, signal: new AbortController().signal };
+        const pre = await raceState(s, a);
+        const fetchBefore = deps.fetchCounter.count();
+        const winner = order === 'close-first' ? closer : dispatcher; const loser = order === 'close-first' ? dispatcher : closer;
+        // close takes the custody lock twice (peek, then the mutating transaction): gate the 2nd; dispatch takes it once.
+        const race = await runObservedContention({
+          order, winner, loser, winnerNth: order === 'close-first' ? 2 : 1, log,
+          startWinner: () => (order === 'close-first' ? closer.custody.closeOperation(closeRequest) : dispatcher.custody.authorizeDispatch(a.handle, budget)),
+          startLoser: () => (order === 'close-first' ? dispatcher.custody.authorizeDispatch(a.handle, budget) : closer.custody.closeOperation(closeRequest)),
+          probes: { holderGranted: (pid) => advisoryWaiting(pid, true), waiterWaiting: (pid) => advisoryWaiting(pid, false) },
+        });
+        const pick = (who) => { const o = (who === 'close') === (order === 'close-first') ? race.winner : race.loser; return o.status === 'fulfilled' ? { kind: o.value.kind, code: o.value.code ?? null } : { kind: 'threw', code: o.code }; };
+        const dispatch = pick('dispatch'); const close = pick('close');
+        const post = await raceState(s, a);
+        return { order, race, closeRequest, pre, post, dispatch, close, permitsMinted: dispatch.kind === 'ok' ? 1 : 0, fetches: deps.fetchCounter.count() - fetchBefore, attempt: a };
+      } finally { await closer.close().catch(() => {}); await dispatcher.close().catch(() => {}); }
     };
     const pollDbClockPast = async (s, ms, maxMs) => {
       const t0 = await dbNow();
@@ -953,7 +1100,7 @@ function makeSqlHarness(deps, synthetic) {
     };
 
     const api = {
-      newScenario, open, reserve, dispatch, post, settle, closeOperation, declareSyntheticTerminal, dispose, reserveRequest, withLostCommit, mutateAuthorityUnderLock, raceCloseDispatch,
+      newScenario, open, reserve, dispatch, post, settle, closeOperation, buildCloseRequest, raceState, freshCustody, declareSyntheticTerminal, dispose, reserveRequest, withLostCommit, mutateAuthorityUnderLock, raceCloseDispatch,
       publishCap, publishIncompatibleRevision, pollDbClockPast, dbNow, planLegacy, get verifyLegacyFact() { return verifyLegacyFact; },
       plantAlteredOriginal, restoreOriginal, plantConflictingClaim, removePlantedClaim, settleCollidingCandidate,
       cutoverWithUnresolvedLegacy, cutoverWithUnknownProvenance, cutoverWithMarkerOnlyOrContradictory, knownHistoryQuotaCount,
