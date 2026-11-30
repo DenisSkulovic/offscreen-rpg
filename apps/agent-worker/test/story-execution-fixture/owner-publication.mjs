@@ -4,6 +4,7 @@
 // managed transaction `tx`. Lock order: owner/campaign/operation (lockScope), then effects by
 // ascending ordinal, then stage. Never touches D06 invocation/execution rows or locks and never
 // performs wait/IO other than SQL on `tx`.
+import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import {

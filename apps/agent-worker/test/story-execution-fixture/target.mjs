@@ -3,6 +3,9 @@
 // evidence and an explicit kubeconfig, claims the exclusive per-database identity lease and creates the journal, all
 // BEFORE any mutation. Every process, filesystem, kubectl and database seam is injected; this module never starts,
 // stops or adopts a forward, never connects to a database or network, and refuses on any ambiguity.
+import { Buffer } from 'node:buffer';
+import { URL } from 'node:url';
+import process from 'node:process';
 import { createHash } from 'node:crypto';
 import * as nodeFs from 'node:fs';
 import * as os from 'node:os';

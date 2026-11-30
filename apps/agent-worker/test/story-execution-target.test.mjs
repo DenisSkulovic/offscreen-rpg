@@ -1,5 +1,7 @@
 // Offline proof for the D06 E1 qualification target admission (14 T01). Every process, /proc, kubectl and database
 // seam is an in-memory fake or a temp directory; nothing here touches a database, Kubernetes, Temporal or the network.
+import { Buffer } from 'node:buffer';
+import process from 'node:process';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';

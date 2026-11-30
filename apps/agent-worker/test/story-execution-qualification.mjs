@@ -2,6 +2,7 @@
 // the ordinary test glob never matches it. The runner accepts an injected scenario function (offline harness
 // tests); a real CLI would dynamically import only the fixed suite module after strict authorization, which is not
 // implemented here (15/16 own those modules, absent until landed). No module path is accepted from the CLI.
+import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
 import * as nodeFs from 'node:fs';
 import * as path from 'node:path';
@@ -145,15 +146,89 @@ const STATUS = Object.freeze({
   CONTINUED_AS_NEW: 'continued-as-new',
 });
 
+const FIRST_TYPE = 'EVENT_TYPE_WORKFLOW_EXECUTION_STARTED';
+const toNum = (v) => Number(v?.toString?.() ?? v);
+const text = (b) => (b ? Buffer.from(b).toString('utf8') : null);
+
+/** Default raw start encoding: the SDK default data converter's single json/plain argument. */
+export const encodeStartBytes = (args) =>
+  Buffer.from(JSON.stringify(args), 'utf8');
+
+/** Detached safe view of the first history event (no headers, no payload other than the raw start bytes). */
+export function readFirstEvent(history) {
+  const ev = history?.events?.[0];
+  const a = ev?.workflowExecutionStartedEventAttributes;
+  if (ev === undefined || a === undefined || a === null) return null;
+  const payloads = a.input?.payloads ?? [];
+  return Object.freeze({
+    eventId: toNum(ev.eventId),
+    started:
+      ev.eventType === 1 ||
+      ev.eventType === FIRST_TYPE ||
+      ev.eventType === 'WorkflowExecutionStarted',
+    workflowType: a.workflowType?.name ?? null,
+    taskQueue: a.taskQueue?.name ?? null,
+    firstExecutionRunId: a.firstExecutionRunId ?? null,
+    originalExecutionRunId: a.originalExecutionRunId ?? null,
+    continuedExecutionRunId: a.continuedExecutionRunId || null,
+    payloadCount: payloads.length,
+    encoding: text(payloads[0]?.metadata?.encoding),
+    rawStartBytes:
+      payloads.length === 1 && payloads[0]?.data
+        ? Buffer.from(payloads[0].data)
+        : null,
+  });
+}
+
+/**
+ * Verify an exact Run against its ORIGINAL journaled intent (CONSTRUCTION 5.3): descriptor type/queue, first-event
+ * chain (event 1 STARTED, first and original Run equal the candidate, no continued/retry successor) and raw start
+ * bytes equal to the journaled bytes. A known accepted Run ID must also match. Pure; returns a boolean.
+ */
+export function verifyAgainstIntent({ intent, workflowId, runId, first }) {
+  if (!intent || intent.descriptor.workflowId !== workflowId) return false;
+  if (intent.runId !== null && intent.runId !== runId) return false;
+  if (first === null || first === undefined) return false;
+  const d = intent.descriptor;
+  return (
+    first.eventId === 1 &&
+    first.started === true &&
+    first.workflowType === d.type &&
+    first.taskQueue === d.queue &&
+    first.firstExecutionRunId === runId &&
+    first.originalExecutionRunId === runId &&
+    first.continuedExecutionRunId === null &&
+    first.payloadCount === 1 &&
+    first.encoding === 'json/plain' &&
+    first.rawStartBytes !== null &&
+    Buffer.compare(first.rawStartBytes, intent.startBytes) === 0
+  );
+}
+
 /**
  * Real Temporal client adapter over an INJECTED @temporalio/client Client (opened only by the authorized runner).
  * Exact handles only: followRuns false, no latest-Run lookup, no namespace-wide operation. Nothing connects here.
+ * Every start records its original intent (descriptor + raw start bytes) privately BEFORE the send; describe and
+ * history only verify Runs against that intent (a foreign Run, or a Run of an unknown workflowId, is refused).
  */
-export function createTemporalClientAdapter({ client }) {
+export function createTemporalClientAdapter({
+  client,
+  namespace = null,
+  encode = encodeStartBytes,
+}) {
+  const intents = new Map(); // workflowId -> { descriptor, startBytes, runId }
   const handle = (workflowId, runId) =>
     client.workflow.getHandle(workflowId, runId, { followRuns: false });
+  async function firstEventOf(workflowId, runId) {
+    return readFirstEvent(await handle(workflowId, runId).fetchHistory());
+  }
   return Object.freeze({
     async start({ descriptor, args }) {
+      intents.set(descriptor.workflowId, {
+        descriptor: Object.freeze({ ...descriptor }),
+        startBytes: encode([...args]),
+        runId: null,
+      });
       try {
         const h = await client.workflow.start(descriptor.type, {
           workflowId: descriptor.workflowId,
@@ -164,6 +239,7 @@ export function createTemporalClientAdapter({ client }) {
           workflowExecutionTimeout: '600s',
           retry: { maximumAttempts: 1 },
         });
+        intents.get(descriptor.workflowId).runId = h.firstExecutionRunId;
         return { kind: 'accepted', runId: h.firstExecutionRunId };
       } catch (error) {
         if (error?.name === 'WorkflowExecutionAlreadyStartedError')
@@ -172,19 +248,74 @@ export function createTemporalClientAdapter({ client }) {
       }
     },
     async describe(workflowId, runId) {
+      const intent = intents.get(workflowId);
+      if (intent === undefined) return { verified: false, status: 'unknown' };
       const d = await handle(workflowId, runId).describe();
+      const first = await firstEventOf(workflowId, runId);
       const verified =
         d?.workflowId === workflowId &&
         d?.runId === runId &&
-        d?.type !== undefined;
+        d?.type === intent.descriptor.type &&
+        verifyAgainstIntent({ intent, workflowId, runId, first });
       return {
         verified,
         status: STATUS[d?.status?.name] ?? 'unknown',
       };
     },
+    /** Owned exact Run's first event and raw start bytes; refuses a Run that does not verify against its intent. */
+    async history(workflowId, runId, supplied = null) {
+      // Own start: stored intent. Relay start (made by the actual transport): the caller supplies the ORIGINAL
+      // journaled descriptor + start bytes; verification is identical and grants no ownership.
+      let intent = intents.get(workflowId);
+      if (
+        intent === undefined &&
+        supplied?.descriptor?.workflowId === workflowId
+      )
+        intent = {
+          descriptor: Object.freeze({ ...supplied.descriptor }),
+          startBytes: Buffer.from(supplied.startBytes),
+          runId: null,
+        };
+      if (intent === undefined) throw new Error('adapter: Run not owned');
+      const first = await firstEventOf(workflowId, runId);
+      if (!verifyAgainstIntent({ intent, workflowId, runId, first }))
+        throw new Error('adapter: Run does not match its original intent');
+      return Object.freeze({
+        first,
+        startBytes: Buffer.from(intent.startBytes),
+      });
+    },
+    /** Known DescribeNamespace control RPC through the same counted channel. */
+    async describeNamespace() {
+      if (typeof namespace !== 'string')
+        throw new Error('adapter: namespace not configured');
+      const res = await client.workflowService.describeNamespace({
+        namespace,
+      });
+      return Object.freeze({ namespaceId: res?.namespaceInfo?.id ?? null });
+    },
     terminate: (workflowId, runId) =>
       handle(workflowId, runId).terminate('fixture-qualification-cleanup'),
     cancel: (workflowId, runId) => handle(workflowId, runId).cancel(),
+  });
+}
+
+/**
+ * Native-only scenario ctx members missing from createScenarioContext (kept out of composition.mjs): the control
+ * DescribeNamespace, exact owned-Run history, repoRoot and sourceSha. All injected; nothing connects here.
+ */
+export function createNativeCtxExtras({ adapter, repoRoot, sourceSha }) {
+  if (
+    !path.isAbsolute(repoRoot ?? '') ||
+    !/^[0-9a-f]{40}$/.test(sourceSha ?? '')
+  )
+    throw new TypeError('ctx extras: absolute repoRoot and source SHA');
+  return Object.freeze({
+    describeNamespace: () => adapter.describeNamespace(),
+    nativeHistory: (workflowId, runId, supplied) =>
+      adapter.history(workflowId, runId, supplied),
+    repoRoot,
+    sourceSha,
   });
 }
 
@@ -233,12 +364,25 @@ export async function runAuthorized({
   buildScenario,
 }) {
   assertAuthorizedRun({ suite, authorizeDisposable, admission });
-  const { ctx, controller, shutdown } = await buildScenario({
+  const built = await buildScenario({
     suite,
     admission,
     createTemporalClientAdapter,
     createLeaseAdapter,
   });
+  const { controller, shutdown } = built;
+  let ctx = built.ctx;
+  if (built.extras !== undefined && built.extras !== null) {
+    if (suite === 'sql') throw new Error('runner: native extras on sql suite');
+    ctx = Object.freeze({
+      ...ctx,
+      ...createNativeCtxExtras({
+        adapter: built.extras.adapter,
+        repoRoot: built.extras.repoRoot,
+        sourceSha: admission.manifest.sourceSha,
+      }),
+    });
+  }
   let failure = null;
   try {
     await runScenario({ run, ctx, controller });

@@ -3,6 +3,8 @@
 // separate publication disclosure predicate, and monotonic status `mark` (CONTRACT section 3).
 // 06 T02: effect reserve/settle/read and seal are composed from owner-effects.mjs; 06 T03: publish/readPublished from owner-publication.mjs.
 // Every method runs inside the caller-owned managed transaction `tx`; it never opens one.
+import { Buffer } from 'node:buffer';
+import { TextDecoder } from 'node:util';
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import {

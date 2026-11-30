@@ -1,6 +1,6 @@
 # D6-E1-16 | assigned proof
 
-**Status:** NOT RUN. Selected gate(s): A1/A6/A7/A8. [Permanent qualification matrix](../../../../../packages/domain/story-execution/QUALIFICATION.md#2-gates-for-selected-component).
+**Status:** NOT RUN. Selected gate(s): A1/A6/A7/A8. [Permanent qualification matrix](../../../../../../packages/domain/story-execution/QUALIFICATION.md#2-gates-for-selected-component).
 
 Source integration only after assigned offline checks and actual diff review. Owner-authorized native commands as 15 with --suite transport, recovery, joint separately on fresh explicitly admitted targets/run IDs; collect actual A6/A7/A8 counts/identities/negative results and quiescence. A1 compiled/export/negative closure, A2–A5 15 real SQL receipts; final design acceptance requires all A1–A8, no unresolved Critical/High and owner receipt. Do not claim real D04/D02/D05 or M1. If installed source/pins or actual roles/lease unavailable, gate native proof, not architecture or offline construction.
 

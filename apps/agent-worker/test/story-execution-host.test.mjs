@@ -1,7 +1,11 @@
 // Offline harness unit checks for D06 E1 14 T03: in-memory fakes only, no database, Kubernetes, Temporal or network.
 // Not SQL or native evidence.
+import { TextEncoder } from 'node:util';
+import process from 'node:process';
+import { setTimeout } from 'node:timers';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { Buffer } from 'node:buffer';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -59,7 +63,10 @@ const snap = (over = {}) => ({
   scope: { operationId: OP, missionId: MISSION },
   route: ['n', 'nm', WF, 't', 'q', 'b'],
   runId: RUN,
-  start: new Uint8Array([1, 2]),
+  start: {
+    bytes: new TextEncoder().encode(JSON.stringify(['s', 1, 2])),
+    sha256: 'a'.repeat(64),
+  },
   version: 3,
   ...over,
 });
@@ -408,6 +415,7 @@ test('replaceWorker stops, awaits, rechecks and restarts the same normal profile
 });
 
 const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- method kept for call-site readability
 const SQL_SNAP = (method = 'gate', over = {}) => ({
   scope: { operationId: OP, missionId: MISSION },
   route: [
@@ -664,6 +672,7 @@ test('host.ts: provider credentials, wrong keys, non-normal bundle and overlappi
   });
   await assert.rejects(hostMod.startNormalGeneration(base), /already live/);
   await ok.stop();
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- publish is deliberately omitted
   const { publish, ...fewer } = acts;
   await assert.rejects(
     hostMod.startNormalGeneration({ ...base, activities: fewer }),
@@ -763,8 +772,30 @@ test('adapters: client adapter uses exact handles; lease adapter writes quiescen
         describe: async () => ({
           workflowId: w,
           runId: r,
-          type: 't',
+          type: 'T',
           status: { name: 'TERMINATED' },
+        }),
+        fetchHistory: async () => ({
+          events: [
+            {
+              eventId: 1,
+              eventType: 1,
+              workflowExecutionStartedEventAttributes: {
+                workflowType: { name: 'T' },
+                taskQueue: { name: 'q' },
+                firstExecutionRunId: RUN,
+                originalExecutionRunId: RUN,
+                input: {
+                  payloads: [
+                    {
+                      metadata: { encoding: Buffer.from('json/plain') },
+                      data: Buffer.from('[1,2]'),
+                    },
+                  ],
+                },
+              },
+            },
+          ],
         }),
         terminate: async (reason) =>
           calls.push(['terminate', w, r, o.followRuns, reason]),
@@ -785,7 +816,7 @@ test('adapters: client adapter uses exact handles; lease adapter writes quiescen
     verified: true,
     status: 'terminated',
   });
-  assert.equal((await a.describe('w2', RUN)).verified, true); // handle echo; exactness is by id arguments
+  assert.equal((await a.describe('w2', RUN)).verified, false); // unstarted workflow: no original intent
   await a.terminate('w', RUN);
   assert.deepEqual(calls.at(-1), [
     'terminate',
