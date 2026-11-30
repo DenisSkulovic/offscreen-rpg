@@ -1,6 +1,6 @@
 # E1 scope | a useful skeleton, not a hollow prototype
 
-**Standing:** launch candidate for investigation; not selected canonical architecture, interface freeze or construction contract. [Entry](README.md) · [Surrounding horizon](HORIZON.md).
+**Standing:** selected E1 candidate under independent correction; REVISE AND RE-DEFEND, not ratified or commissioned. [Entry](README.md) · [Surrounding horizon](HORIZON.md).
 
 ## 1. Outcome and stopping boundary
 
@@ -14,7 +14,7 @@ E1 deliberately has two evidence lanes: (a) provider-free fixture/component/brow
 
 ### Delivery register and stopping rule
 
-**Checkpoint:** 2026-11-30, inspected main `c8820f03cc2f787932faf0f8cec1ee6c07b41427`. [TARGET](TARGET.md) and [PHYSICAL](PHYSICAL.md) select the author-defended candidate; [DEFENSE](DEFENSE.md) closes the inspected [SOURCE-CENSUS](SOURCE-CENSUS.md) gate. Owner authorizes progression, not ratification. Freeze only persisted exact SHA. This is the delivery register, not a second selector or percentage estimate; update in place.
+**Checkpoint:** 2026-11-30, inspected main `c8820f03cc2f787932faf0f8cec1ee6c07b41427`. [TARGET](TARGET.md) and [PHYSICAL](PHYSICAL.md) select the author-defended candidate; [DEFENSE](DEFENSE.md) closes the inspected [SOURCE-CENSUS](SOURCE-CENSUS.md) gate. Owner authorizes progression, not ratification. Frozen candidate `67bd0236c134a76669433e56ec33cf6f9c845b43` received [committee pass 01](committee/pass-01.md): REVISE AND RE-DEFEND, H01/H02 open. This is the delivery register, not a second selector or percentage estimate; update in place.
 
 | Work | Current state | Remaining result before the next applicable gate |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ E1 deliberately has two evidence lanes: (a) provider-free fixture/component/brow
 | Personal and surrounding environments | CANDIDATE SELECTED: existing account disclosure outside fiction, compact contextual story navigation; unsupported destinations absent | Owner critique and actual keyboard/touch/accessibility proof; no deep studio/settings redesign |
 | Whole-experience synthesis and visual grammar | CANDIDATE SELECTED: independent consultation and bounded [107-assertion refinement](specimens/REFINEMENT-RENDER.md); integrated reader with safe opaque fallback, owner go-ahead | Actual component, composited contrast and human visual/keyboard proof P1/P2/P5; no further broad workshop |
 | Physical frontend embodiment | AUTHOR DEFENDED: exact source/route/CSS/command/receipt lifetime mapped in [PHYSICAL](PHYSICAL.md); consumer census reconciled in [DEFENSE](DEFENSE.md) | Actual source/browser proof assigned, not passed |
-| Design defense and formal review | AUTHOR DEFENDED for delivered design, [DEFENSE](DEFENSE.md); H01–H05 closed at design level | Persist and verify exact candidate, independent architecture committee, owner ratification; no construction yet |
+| Design defense and formal review | [Independent pass 01](committee/pass-01.md): REVISE AND RE-DEFEND; author corrections substantially supported, AC-H01/AC-H02 open | Owner launch-policy decision, targeted corrections, focused re-defense; no ratification or construction yet |
 | Construction readiness | TODO, not commissioned | Ratified canonical promotion as applicable; bounded source-grounded Changes with dependency/negative proofs and independent readiness review; separate owner commission |
 | Construction, joint proof and closure | TODO, not commissioned | Implement supported path, verify P1–P6 at selected boundaries, archive/transfer remaining obligations and successor entries; no live/spend permission implied |
 

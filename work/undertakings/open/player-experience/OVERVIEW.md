@@ -26,7 +26,7 @@ Estimates measure remaining effort and integration risk toward this bounded prog
 | --- | --- |
 | Story-centric product direction | Owner-confirmed, canonical documentation present |
 | Guarded legacy UI and presentation primitives | Existing bounded source and older evidence; not new product acceptance |
-| E1 coherent immersive shell | Active creative design; prior prototype rejected |
+| E1 coherent immersive shell | Selected architecture retained by committee; two High corrections open |
 | Real renewed player path | FPC dependency, not demonstrated here |
 | Rich Storyteller appearance production | Backlog; not present in selected D05 E1 output |
 
@@ -34,6 +34,6 @@ Estimates measure remaining effort and integration risk toward this bounded prog
 
 ## Right now
 
-Review the [converged PX-D01 target](../../../designs/open/player-experience-renewal/TARGET.md) and [standalone browser specimen receipt](../../../designs/open/player-experience-renewal/specimens/EXPERIENCE-LAB-RENDER.md). Owner visual critique and independent creative consultation, final affected source/caller/style/test census and self-defense remain before architecture committee and ratification. No new implementation acceptance; rough effort estimates retained. No need to solve advanced authoring or gameplay now. Next observable milestone: provider-free representative browser journey with truthful supported behavior and no-image scene transitions. Owner decisions: select the final E1 composition, ratify exact design, separately commission construction; later select successor candidates and authorize any funded/native proof. Risks: shared route drift, false resume/appearance metadata, scope creep and unproven model visual output. Preserve Next C2 and FPC independence.
+[PX-D01 independent pass 01](../../../designs/open/player-experience-renewal/committee/pass-01.md) at `67bd0236c134a76669433e56ec33cf6f9c845b43` retains the selected E1 architecture with two High corrections: legacy launch input capability and authoritative resource refusal over cached presentation. Owner input on the launch compatibility policy, targeted author correction and focused independent re-defense precede ratification. No new implementation acceptance; previous effort estimates retained pending a meaningful implementation join. Preserve Next C2 and FPC independence.
 
 Reconcile this estimate and [technical map](UNDERTAKING.md) at meaningful joins, scope changes and before closure; do not infer parallel worktree progress. [STATUS](../../../../STATUS.md) · [Queue](../../../QUEUE.md).

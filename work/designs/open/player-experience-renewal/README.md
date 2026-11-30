@@ -1,6 +1,6 @@
 # Player Experience Renewal | E1 Product Surface Foundation
 
-**Standing:** OPEN, author DEFENDED for selected E1 design, independent committee and owner ratification pending; not implementation-ready or commissioned. **Owner:** product owner; designer/planner: owner-assigned ChatGPT; future implementation client preference: Cursor. **Inspected main:** `c8820f03cc2f787932faf0f8cec1ee6c07b41427`. Read-only GitHub; local dirty paths and rendered app unobserved. **Next decision:** freeze persisted exact SHA, launch independent architecture committee.
+**Standing:** OPEN, independent committee REVISE AND RE-DEFEND at `67bd0236c134a76669433e56ec33cf6f9c845b43`; two High findings open. Not ratified, implementation-ready or commissioned. **Owner:** product owner; designer/planner: owner-assigned ChatGPT; future implementation client preference: Cursor. **Inspected main:** `c8820f03cc2f787932faf0f8cec1ee6c07b41427`. Read-only GitHub; local dirty paths and rendered app unobserved. **Next decision:** owner selects launch compatibility policy for H01; correct H01/H02 and submit focused re-defense. [Complete pass 01](committee/pass-01.md).
 
 ## Why now
 
@@ -33,6 +33,6 @@ Verified main `c8820f03cc2f787932faf0f8cec1ee6c07b41427` and previous physical d
 
 ## Remaining design work
 
-Persist and verify the exact author-defended dossier candidate, then freeze reviewed scope and launch independent architecture committee. Owner ratification and canonical promotion precede construction readiness/commission. P1–P6 remain unexecuted. No routine creative exploration, new backend or unselected successor scope.
+Independent [pass 01](committee/pass-01.md) reviews the frozen author-defended candidate; 0 Critical, 2 High, 7 Medium, 2 Low. Retain the selected architecture. Resolve launch capability (H01, owner decision pending) and cached resource refusal (H02); record nonblocking dispositions and return for impact-based review. Owner ratification and canonical promotion precede construction readiness/commission. P1–P6 remain unexecuted. No routine creative exploration, new backend or unselected successor scope.
 
 No further canonical promotion, source, Change packet, live activation or provider call is authorized by this dossier alone. The [original deferred record](https://github.com/DenisSkulovic/offscreen-rpg/blob/0de76fc3ac46471cca3ef160228429b3450009e3/work/designs/backlog/player-experience-renewal/README.md) and [earlier creative dossier](https://github.com/DenisSkulovic/offscreen-rpg/tree/7694d4124e6227e7b6b5092ada4067a63df4b4fb/work/designs/open/player-experience-refoundation) preserve provenance. Do not restart historical dispatch.
