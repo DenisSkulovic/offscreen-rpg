@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { PATHNAME_HEADER } from '@/src/features/session/safe-entry-destination';
+import { matchesD08Api, readD08WebBinding } from '@/src/server/d08-profile';
 import { resolveRuntimeBinding } from '@/src/server/web-profile';
 
 /** Segment-bounded API families admitted for local/dev forwarding (deployment contract). */
@@ -56,14 +57,51 @@ function rawPathname(request: NextRequest): string {
   return url.slice(start, end < 0 ? undefined : end);
 }
 
+/** Effective target as received: path plus visible query, from the request URL (not nextUrl.pathname). */
+function effectiveTarget(request: NextRequest): string {
+  const url = request.url;
+  const start = url.indexOf('/', url.indexOf('//') + 2);
+  return start < 0 ? '' : url.slice(start);
+}
+
+/** Recognition only: fold case, backslash and repeated percent-decoding so variants never reach legacy. */
+function inD08Namespace(rawPath: string): boolean {
+  let value = rawPath;
+  for (let i = 0; i < 4; i += 1) {
+    value = value.replace(/\\/g, '/');
+    try {
+      const decoded = decodeURIComponent(value);
+      if (decoded === value) break;
+      value = decoded;
+    } catch {
+      break;
+    }
+  }
+  value = value
+    .replace(/\\/g, '/')
+    .replace(/\/{2,}/g, '/')
+    .toLowerCase();
+  return value === '/api/application' || value.startsWith('/api/application/');
+}
+
 function refuse(status: 404 | 503): NextResponse {
-  return new NextResponse(null, { status, headers: { 'cache-control': 'no-store' } });
+  return new NextResponse(null, {
+    status,
+    headers: { 'cache-control': 'no-store' },
+  });
 }
 
 function admitApi(request: NextRequest): NextResponse {
   const artifact = process.env.OFFSCREEN_WEB_ARTIFACT_PROFILE;
   // Release serves no direct /api; never reaches an upstream.
   if (artifact === 'release-edge') return refuse(404);
+  // D08 namespace: never through legacy families; exact selected binding, method and target only.
+  if (inD08Namespace(rawPathname(request))) {
+    if (readD08WebBinding(artifact, process.env) === null) return refuse(404);
+    return matchesD08Api(request.method, effectiveTarget(request))
+      ? NextResponse.next()
+      : refuse(404);
+  }
   const binding = resolveRuntimeBinding(artifact, process.env);
   if (!binding.ok) return refuse(503);
   if (!binding.browserRewrite) return refuse(404);
@@ -78,7 +116,8 @@ function admitApi(request: NextRequest): NextResponse {
  */
 export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-  if (pathname === '/api' || pathname.startsWith('/api/')) return admitApi(request);
+  if (pathname === '/api' || pathname.startsWith('/api/'))
+    return admitApi(request);
   const headers = new Headers(request.headers);
   headers.set(PATHNAME_HEADER, `${pathname}${request.nextUrl.search}`);
   return NextResponse.next({

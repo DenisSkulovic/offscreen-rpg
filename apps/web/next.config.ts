@@ -1,7 +1,11 @@
 import type { NextConfig } from 'next';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseBuildProfile, resolveRuntimeBinding } from './src/server/web-profile';
+import { D08_API_PATHS, readD08WebBinding } from './src/server/d08-profile';
+import {
+  parseBuildProfile,
+  resolveRuntimeBinding,
+} from './src/server/web-profile';
 
 const repoRoot = join(fileURLToPath(new URL('.', import.meta.url)), '../..');
 
@@ -41,10 +45,26 @@ export default function nextConfig(phase: string): NextConfig {
   config.rewrites = async () => {
     const binding = resolveRuntimeBinding(profile, process.env);
     if (!binding.ok) throw new Error(`Invalid web profile: ${binding.code}`);
-    return LEGACY_FAMILIES.flatMap((family) => [
-      { source: `/api/${family}`, destination: `${binding.origin}/api/${family}` },
-      { source: `/api/${family}/:path*`, destination: `${binding.origin}/api/${family}/:path*` },
+    const legacy = LEGACY_FAMILIES.flatMap((family) => [
+      {
+        source: `/api/${family}`,
+        destination: `${binding.origin}/api/${family}`,
+      },
+      {
+        source: `/api/${family}/:path*`,
+        destination: `${binding.origin}/api/${family}/:path*`,
+      },
     ]);
+    // D08: three literal rows (no wildcard) only on a selected valid dev-slot binding; proxy enforces methods.
+    const d08 = readD08WebBinding(profile, process.env);
+    if (d08 === null) return legacy;
+    return [
+      ...legacy,
+      ...D08_API_PATHS.map((path) => ({
+        source: path,
+        destination: `${d08.origin}${path}`,
+      })),
+    ];
   };
   return config;
 }
