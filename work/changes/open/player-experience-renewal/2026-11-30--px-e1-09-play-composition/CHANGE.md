@@ -1,6 +1,6 @@
 # PX-E1-09 | Actual story route composition and stable ownership
 
-**Standing:** PROPOSED construction candidate; independent readiness and separate explicit commission pending. Base `008f39122f0be8e8f1452cb9727ab26e1698cfd6`; ratified `202af89fe0efb0678ec48c106405ab8e10bf4ae1`. [Group and dependency graph](../README.md). [Task cards](TASKS.md), [source map](SOURCE-MAP.md), [proof](PROOF.md). PHYSICAL §3.1 + 3.3 + 3.4 selected; canonical product/client owners promoted. Predecessors: PX-E1-02, PX-E1-06, PX-E1-07, PX-E1-08. 3 ordered checkpoints; no parallel writers within this Change.
+**Standing:** corrected construction candidate; pass-01 blocked affected scope, focused independent pass-02 and separate explicit commission pending. Base `008f39122f0be8e8f1452cb9727ab26e1698cfd6`; ratified `202af89fe0efb0678ec48c106405ab8e10bf4ae1`. [Group and dependency graph](../README.md). [Task cards](TASKS.md), [source map](SOURCE-MAP.md), [proof](PROOF.md). PHYSICAL §3.1 + 3.3 + 3.4 selected; canonical product/client owners promoted. Predecessors: PX-E1-02, PX-E1-06, PX-E1-07, PX-E1-08. 3 ordered checkpoints; no parallel writers within this Change.
 
 **Outcome:** Actual authenticated PlayScene integrates all resource and command fences, reader and journal; story identity owns lifetimes.
 

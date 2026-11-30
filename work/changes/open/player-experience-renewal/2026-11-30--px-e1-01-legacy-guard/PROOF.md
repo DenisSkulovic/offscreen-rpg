@@ -7,3 +7,5 @@
 - T03: Build existing game-authority and api packages, then `node --test apps/api/test/game-authority-seam.test.mjs apps/api/test/game-authority-client.test.mjs` (provider-free loopback fixture).
 
 Focused receipts are source evidence, not owner acceptance. 10 owns joint P1–P6 and actual built/disposable proof; authorization separate. Do not run broad joint suites in each child. Report exact SHA, command, status and any skipped prerequisite. No false PASS.
+
+Actual public HTTP status/marker/owner/reason is JOINT-PROOF A2 (10/T01); direct seam fixture does not establish public response. Source join may precede actual joint execution, no main cutover until P3/P4 pass.

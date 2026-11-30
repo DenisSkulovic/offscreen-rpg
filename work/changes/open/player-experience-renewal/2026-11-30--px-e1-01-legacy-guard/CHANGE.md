@@ -1,6 +1,6 @@
 # PX-E1-01 | Scripted opening refusal before admission
 
-**Standing:** PROPOSED construction candidate; independent readiness and separate explicit commission pending. Base `008f39122f0be8e8f1452cb9727ab26e1698cfd6`; ratified `202af89fe0efb0678ec48c106405ab8e10bf4ae1`. [Group and dependency graph](../README.md). [Task cards](TASKS.md), [source map](SOURCE-MAP.md), [proof](PROOF.md). PHYSICAL §3.2 selected; canonical product/client owners promoted. Predecessors: none. 3 ordered checkpoints; no parallel writers within this Change.
+**Standing:** corrected construction candidate; pass-01 blocked affected scope, focused independent pass-02 and separate explicit commission pending. Base `008f39122f0be8e8f1452cb9727ab26e1698cfd6`; ratified `202af89fe0efb0678ec48c106405ab8e10bf4ae1`. [Group and dependency graph](../README.md). [Task cards](TASKS.md), [source map](SOURCE-MAP.md), [proof](PROOF.md). PHYSICAL §3.2 selected; canonical product/client owners promoted. Predecessors: none. 3 ordered checkpoints; no parallel writers within this Change.
 
 **Outcome:** Actual legacy service refuses unsupported one-paragraph content before any durable effect; unchanged public input and existing GET.
 
@@ -12,4 +12,4 @@
 | T02 | Discriminate durable side effects | T01 |
 | T03 | Verify exact error crosses real route boundary | T02 |
 
-**Acceptance:** P3/P4: actual service durable-negative and guarded HTTP reason; full-range successful publication deferred to D07.
+**Acceptance:** Marked public HTTP proof is assigned to 10/T01 in JOINT-PROOF A; direct seam checks are not public HTTP. 01 source join does not claim that proof passed.  P3/P4: actual service durable-negative and guarded HTTP reason; full-range successful publication deferred to D07.

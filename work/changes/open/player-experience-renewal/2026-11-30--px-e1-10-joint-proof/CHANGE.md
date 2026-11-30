@@ -1,6 +1,6 @@
 # PX-E1-10 | Joint source and built-browser evidence
 
-**Standing:** PROPOSED construction candidate; independent readiness and separate explicit commission pending. Base `008f39122f0be8e8f1452cb9727ab26e1698cfd6`; ratified `202af89fe0efb0678ec48c106405ab8e10bf4ae1`. [Group and dependency graph](../README.md). [Task cards](TASKS.md), [source map](SOURCE-MAP.md), [proof](PROOF.md). PHYSICAL §3.1–3.5 selected; canonical product/client owners promoted. Predecessors: PX-E1-01, PX-E1-02, PX-E1-03, PX-E1-04, PX-E1-05, PX-E1-06, PX-E1-07, PX-E1-08, PX-E1-09. 3 ordered checkpoints; no parallel writers within this Change.
+**Standing:** corrected construction candidate; pass-01 blocked affected scope, focused independent pass-02 and separate explicit commission pending. Base `008f39122f0be8e8f1452cb9727ab26e1698cfd6`; ratified `202af89fe0efb0678ec48c106405ab8e10bf4ae1`. [Group and dependency graph](../README.md). [Task cards](TASKS.md), [source map](SOURCE-MAP.md), [proof](PROOF.md). PHYSICAL §3.1–3.5 selected; canonical product/client owners promoted. Predecessors: PX-E1-01, PX-E1-02, PX-E1-03, PX-E1-04, PX-E1-05, PX-E1-06, PX-E1-07, PX-E1-08, PX-E1-09. 3 ordered checkpoints; no parallel writers within this Change.
 
 **Outcome:** Maintained focused browser harness and exact evidence handoff; actual verification runs under separate resource authority.
 
@@ -12,4 +12,4 @@
 | T02 | Construct actual rendered frame/accessibility proof | T01 |
 | T03 | Collect integrated source and evidence receipts | T02 |
 
-**Acceptance:** P1–P6 evidence owner. T01/T02 are maintained test construction, T03 coordinator evidence checkpoint; native C2 and paid/live proof excluded.
+**Acceptance:** Actual marked public 400 (01/H01), real ready launch and both server/browser fanout discriminators in JOINT-PROOF A are mandatory; no source-only substitute.  P1–P6 evidence owner. T01/T02 are maintained test construction, T03 coordinator evidence checkpoint; native C2 and paid/live proof excluded.

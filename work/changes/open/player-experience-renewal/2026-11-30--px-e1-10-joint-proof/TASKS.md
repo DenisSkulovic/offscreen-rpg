@@ -6,15 +6,17 @@ Read [CHANGE](CHANGE.md) first. Shared contract paths are relative to the group;
 
 **After:** Change predecessors. **Writes:**
 - `tools/api-integration/test/px-e1-player-browser.integration.ts`
+- `tools/api-integration/test/helpers/px-e1-host.ts`
 
 **Initial anchors:**
-- `tools/api-integration/test/helpers/app-integration.ts::withAppIntegration`
-- `tools/api-integration/test/helpers/browser-session.ts::withBrowserSession`
+- `tools/api-integration/test/helpers/app-integration.ts::withAppIntegration` (auth/Next recipe only)
+- `packages/lab-support/src/lab/sandbox-postgres.ts::provisionDisposableSandboxDatabase,destroyDisposableSandboxDatabase` and `sandbox-guard.ts`
+- `apps/game-authority/test/wr07b-launch-put.integration.test.mjs::entitlementProfile,seedLaunchGrant`
 - `tools/api-integration/test/web-e1-qualification.integration.ts::v1,bootstrapTag,startScriptedStory`
-- `packages/story-persistence/src/stories.ts::story,storyPassage`
+- `tools/api-lab/src/create-lab-app.ts::createLabApp`
 - ../JOINT-PROOF.md §A
 
-**Selected edit / algorithm:** Implement §A as maintained test only. Use existing withAppIntegration for real authenticated built app. Seed 150 exact owned list fixtures with inline passage content and cleanup; exercise actual 8-page list, scroll/hover/focus all visible rows, assert no private detail/RSC before explicit navigation, positive deliberate Open. Separate actual scripted story positive and A error→B, legacy draft/preview/public demo route checks. Record request path/method counts only, no secrets. No provider/worker start, no changes to native C2 suite. If real fixture ready launch or route case requires additional authority or an unverified fixture API, stop affected test and report exact missing prerequisite; do not substitute a fake production receipt. Build/typecheck test source only here; real execution owner-operated.
+**Selected edit / algorithm:** Implement JOINT-PROOF A1–A3 as maintained test only. New exact owned disposable host helper with guarded fresh database, real embedded Lab API and LocalDocumentStore, actual auth sessions and grant recipe, built Next, no worker/provider; exact cleanup after partial failure. Actual guarded public rejection and unchanged receipt; real B launch via browser ready PUT/GET and pointer/modifier/same-tab behavior. A owns 149 inline list rows + 1 real scripted playable story, exact 8 pages; actual Node server request observer plus browser observer, zero detail before Open and positive actual navigation control. Preserve A error→B and legacy routes. No mock success, no shared DB cleanup, no new production instrumentation or native C2 changes. Build source only; owner-operated actual execution per §C. If actual source/fixture contradicts selected mechanism, stop exact affected proof rather than design another fixture.
 
 **Focused proof:** `pnpm --filter @offscreen/api-integration build`; actual browser command in §C only after authorized disposable target.
 
