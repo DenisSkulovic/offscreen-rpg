@@ -11,7 +11,7 @@
 | Agent Core E1 | `packages/ai/agent-core/src/missions/contracts.ts`, `workflow.ts`: string input, text outcome, static capability bindings | No arbitrary typed domain recipes, dynamic capability bundles, skill loader or generic context lifecycle inferred |
 | D03 Inference | [Ratified contract](../../../../docs/technical/platform/inference.md), [typed Core construction](../../../changes/open/inference-foundation/CORE-CONSTRUCTION.md), IF-E1-13/14/16; corrected packet planning observed, not implementation | Exact fixture direct typed result or one required static read then typed result; not a general Storyteller runtime |
 | D04 authority | [Mission/result offer](../campaign-scene-authority/BOUNDARIES.md#d05-captured-mission-and-complete-terminal-proposal), still proposed | D05 must reconcile with current exact knowledge view and shared proposal/custody semantics before integrated activation |
-| D06 durable execution | [Backlog candidate](../../backlog/durable-story-execution/README.md) | Trusted host, Activity bindings, invocation identity, durable result and eligibility; no duplicate D05 execution state machine |
+| D06 durable execution | [Backlog candidate](https://github.com/DenisSkulovic/offscreen-rpg/blob/06fa5655c05ff1639fea0c4a521226f014e451c0/work/designs/backlog/durable-story-execution/README.md) | Trusted host, Activity bindings, invocation identity, durable result and eligibility; no duplicate D05 execution state machine |
 
 ## 2. D02 boundary: capability provider, not agent framework
 
