@@ -54,6 +54,11 @@ export const AGENT_COMMANDS = Object.freeze([
   'agent-get',
 ]);
 
+/** Explicit API-foundation operator verbs (API-E1-16 T03); no flags, Pod or URL selection. */
+export const API_COMMANDS = Object.freeze(['api-submit', 'api-reconcile', 'api-get']);
+const isOperatorCommand = (value) =>
+  AGENT_COMMANDS.includes(value) || API_COMMANDS.includes(value);
+
 /**
  * Parse the optional agent-worker selection flags into the inert selection
  * value T03-T06 consume:
@@ -251,9 +256,9 @@ export function parseDevCliArgs(argv) {
       arg !== 'new' &&
       arg !== 'reserve' &&
       arg !== 'attach' &&
-      !AGENT_COMMANDS.includes(arg)
+      !isOperatorCommand(arg)
     ) {
-      if (sawCommand && AGENT_COMMANDS.includes(command)) {
+      if (sawCommand && isOperatorCommand(command)) {
         positionals.push(arg);
         continue;
       }
@@ -317,7 +322,33 @@ export function parseDevCliArgs(argv) {
       runUuid: positionals[1] ?? null,
     });
   }
-  return /** @type {{ command: string, instance: string | null, agentWorker?: ReturnType<typeof buildAgentWorkerSelection>, apiFoundation?: ReturnType<typeof buildApiFoundationSelection>, agentArgs?: { uuid: string, runUuid: string | null } }} */ (
+  if (API_COMMANDS.includes(command)) {
+    if (!instance) {
+      throw refusal('invalid-arguments', `${command} requires --instance.`);
+    }
+    const wantsRun = command === 'api-get';
+    if (positionals.length !== (wantsRun ? 2 : 1)) {
+      throw refusal(
+        'invalid-arguments',
+        wantsRun
+          ? `${command} requires exactly MISSION_UUID and RUN_UUID.`
+          : `${command} requires exactly MISSION_UUID.`,
+      );
+    }
+    for (const value of positionals) {
+      if (!isCanonicalUuid(value)) {
+        throw refusal(
+          'invalid-arguments',
+          `${command} arguments must be canonical UUIDs.`,
+        );
+      }
+    }
+    parsed.apiArgs = Object.freeze({
+      uuid: positionals[0],
+      runUuid: positionals[1] ?? null,
+    });
+  }
+  return /** @type {{ command: string, instance: string | null, agentWorker?: ReturnType<typeof buildAgentWorkerSelection>, apiFoundation?: ReturnType<typeof buildApiFoundationSelection>, agentArgs?: { uuid: string, runUuid: string | null }, apiArgs?: { uuid: string, runUuid: string | null } }} */ (
     parsed
   );
 }

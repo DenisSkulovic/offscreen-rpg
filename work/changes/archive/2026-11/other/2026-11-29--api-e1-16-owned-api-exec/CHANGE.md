@@ -1,6 +1,6 @@
 # API-E1-16 | Fixed pod HTTP helper and exclusive owner CLI
 
-**Status:** READY (dependency-gated); [independent pass 03](../committee/readiness-03.md) at `91c269948179acb7f0932783bd9ca1c4741ff10b`. Not commissioned. **Baseline:** `579aa750333be3df2b7ca23b5c1328962d74a27a` (`main`). **Authority:** owner ratification `52fafa61558bc6b85077da0c174498f07ce59ace`, [DEFENDED pass 02](../../../../designs/open/api-foundation/committee/pass-02.md). **Target:** `implementation/api-foundation`, only create on explicit commission; own `change/api-e1-16-owned-api-exec` linked worktree. [Group register](../README.md).
+**Status:** IMPLEMENTED; source gate passed on implementation/api-foundation (T01–T04 committed; helper fixture execution and joint proof owned by API-E1-17/18); readiness [independent pass 03](../../../../open/api-foundation/committee/readiness-03.md) at `91c269948179acb7f0932783bd9ca1c4741ff10b`.  **Baseline:** `579aa750333be3df2b7ca23b5c1328962d74a27a` (`main`). **Authority:** owner ratification `52fafa61558bc6b85077da0c174498f07ce59ace`, [DEFENDED pass 02](../../../../../designs/open/api-foundation/committee/pass-02.md). **Target:** `implementation/api-foundation`, only create on explicit commission; own `change/api-e1-16-owned-api-exec` linked worktree. [Group register](../../../../open/api-foundation/README.md).
 
 **Outcome:** Real loopback HTTP from exact verified Pod, one outer async slot lock with journal through settlement.
 
