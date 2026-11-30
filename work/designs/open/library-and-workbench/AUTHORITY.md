@@ -2,6 +2,8 @@
 
 **Standing:** proposed fourth design checkpoint, 2026-11-30; owner requested continued design and persistence, not architecture ratification or construction. Inspected `main` [`e235897fd13649201c5a9a7b26f36571c2b6c914`](https://github.com/DenisSkulovic/offscreen-rpg/commit/e235897fd13649201c5a9a7b26f36571c2b6c914). [Vision](VISION.md) · [Collection model](MODEL.md) · [Creative operations](WORKBENCH.md). This proposes concrete correctness boundaries to negotiate before freeze. Canonical owners remain authoritative; no new public API, role grants, native qualification, paid work, or implementation commission. Exact DTO encoding, schema, capacity and error mapping remain to be frozen against source and counterpart agreements.
 
+**Reading status:** earlier investigation and rationale. The current component candidate is [CONTRACTS](CONTRACTS.md), [SCHEMA](SCHEMA.md) and [PROOF](PROOF.md). Their selected component scope and precise rules supersede provisional alternatives, caps, counterpart prerequisites and next-step language here; real integration offers remain in [RECONCILIATION](RECONCILIATION.md). Preserve established product meaning and accepted upstream guarantees.
+
 ## 1. The security model: distinct facts, distinct authorities
 
 A Library is not an account, a shelf is not permission, a revision is not a bearer credential, and a Workbench is not a workflow. Avoid conflating who owns a resource, who controls the campaign now, what is selected, what a consumer can see and what the consumer may change. E1 is solo and deliberately narrow; its authority model must still be correct without assuming that UUIDs are secret, an authenticated caller owns every root, or a privileged worker is entitled to everything it can technically fetch.

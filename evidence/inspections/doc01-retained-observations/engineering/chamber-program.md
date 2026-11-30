@@ -55,7 +55,7 @@ Authoritative inspection + causal events + semantic diff + assertions
 
 ## Supersession and history
 
-The earlier [W12 React Chamber/QA isolation](../../../../work/changes/archive/2026-11/web/2026-11-12--web-chamber-qa-isolation/CHANGE.md) is a **planning packet only**. **Do not run it independently**: it would renovate the old UI before its architecture is replaced. Its genuine guarantees survive as CH10–CH11 acceptance: viewer-partitioned Query, auth/owner safeguards, lab inspector isolation, correct polling, safe no-leak caches and existing Nest `developerTools` conditional controller registration. W12 is retained as a historical cross-reference, not removed.
+The earlier [W12 React Chamber/QA isolation](https://github.com/DenisSkulovic/offscreen-rpg/blob/5f9238109043683c0e02a40e8280cd1b09f0e91c/work/changes/archive/2026-11/web/2026-11-12--web-chamber-qa-isolation/CHANGE.md) is a **planning packet only**. **Do not run it independently**: it would renovate the old UI before its architecture is replaced. Its genuine guarantees survive as CH10–CH11 acceptance: viewer-partitioned Query, auth/owner safeguards, lab inspector isolation, correct polling, safe no-leak caches and existing Nest `developerTools` conditional controller registration. W12 is retained as a historical cross-reference, not removed.
 
 Historical source constructs to preserve during migration:
 - `chamber.v1–v5` scene identities and existing stored stories.
