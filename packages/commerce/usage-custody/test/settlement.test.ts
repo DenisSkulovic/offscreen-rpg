@@ -3,6 +3,7 @@ import test from 'node:test';
 import { AffectedRowConflictError, type Transaction } from '@offscreen/db';
 import type { ProviderObservation, PartialFacts } from '../src/contracts.js';
 import { parseStoredPartialFacts } from '../src/generation-claims.js';
+import { storytellerFunding } from '@offscreen/story-persistence/storyteller';
 import { parseStoredPartialFactsStrict } from '../src/observation-validation.js';
 import {
   applyCommittedDispatch,
@@ -292,6 +293,70 @@ test('overrun rejects delivery and stops funding', async () => {
   assert.equal(finished.value.outcome, 'failed-known-usage');
   assert.equal(store.attempt.actualMicrousd, 20_000n);
   assert.ok(store.lane.stopped || store.account.stopped);
+});
+
+test('overrun finishAttempt throws when funding stop matches zero rows', async () => {
+  const store = settlementStore();
+  const facts = baseFacts({ chargedMicrousd: '20000' });
+  const result = deliveryToolResult({
+    ...facts,
+    inputTokens: 10,
+    generatedTokens: 5,
+    totalTokens: 15,
+  });
+  const observation: ProviderObservation = {
+    kind: 'known-valid',
+    facts,
+    result,
+  };
+  const baseTx = createSettlementTx(store);
+  const tx = {
+    ...baseTx,
+    update: ((table: unknown) => ({
+      set: (fields: Record<string, unknown>) => ({
+        where: (whereSql: unknown) => {
+          const inner = (baseTx.update as (t: unknown) => ReturnType<Transaction['update']>)(table)
+            .set(fields)
+            .where(whereSql as never);
+          return {
+            returning: async () => {
+              if (table === storytellerFunding && fields.stopped === true) {
+                return [];
+              }
+              return inner.returning();
+            },
+          };
+        },
+      }),
+    })) as Transaction['update'],
+  } as Transaction;
+  const port = createSettlementPort(custodyStore(tx));
+  await assert.rejects(
+    () => port.finishAttempt(fixtureDispatchReceipt(), observation, buildEvidence(observation)),
+    AffectedRowConflictError,
+  );
+});
+
+test('overrun finishAttempt throws when lane stop matches zero rows', async () => {
+  const store = settlementStore();
+  store.lane = { ...store.lane, id: 'not-primary', stopped: false };
+  const facts = baseFacts({ chargedMicrousd: '20000' });
+  const result = deliveryToolResult({
+    ...facts,
+    inputTokens: 10,
+    generatedTokens: 5,
+    totalTokens: 15,
+  });
+  const observation: ProviderObservation = {
+    kind: 'known-valid',
+    facts,
+    result,
+  };
+  const port = createSettlementPort(custodyStore(createSettlementTx(store)));
+  await assert.rejects(
+    () => port.finishAttempt(fixtureDispatchReceipt(), observation, buildEvidence(observation)),
+    AffectedRowConflictError,
+  );
 });
 
 test('duplicate failure finishAttempt is idempotent', async () => {
@@ -701,10 +766,26 @@ test('wrong issuer refuses before claim insertion without funding stop', async (
   assert.equal(store.lane.stopped, false);
 });
 
-test('malformed persisted partial fails closed rather than behaving as empty', () => {
+test('malformed persisted partial fails closed rather than behaving as empty', async () => {
   assert.equal(parseStoredPartialFactsStrict({ inputTokens: 1 }), null);
   assert.equal(parseStoredPartialFactsStrict({ ...emptyPartialFields(), extra: 1 }), null);
   assert.equal(parseStoredPartialFacts(null), null);
+
+  const store = settlementStore({
+    partialEvidence: { inputTokens: 1 },
+  });
+  const { observation, evidence } = knownValidObservation();
+  const port = createSettlementPort(custodyStore(createSettlementTx(store)));
+  const writesBefore = store.writes;
+  const claimsBefore = store.claims.length;
+  const partialBefore = store.attempt.partialEvidence;
+  await assert.rejects(
+    () => port.finishAttempt(fixtureDispatchReceipt(), observation, evidence),
+    /malformed_partial_evidence/,
+  );
+  assert.equal(store.writes, writesBefore);
+  assert.equal(store.claims.length, claimsBefore);
+  assert.deepEqual(store.attempt.partialEvidence, partialBefore);
 });
 
 test('finishAttempt refuses jointly corrupted allocation and window pending before any write', async () => {
@@ -1001,9 +1082,22 @@ test('finishClaimedAttemptLocked without an existing claim refuses unresolved-li
   assert.equal(store.claims.length, 0);
 });
 
-test('finishClaimedAttemptLocked with operator lookup and claim settles known-invalid charge', async () => {
+function operatorClaimedSettlementStore() {
   const store = settlementStore();
-  store.attempt = { ...store.attempt, state: 'uncertain' };
+  store.attempt = {
+    ...store.attempt,
+    state: 'uncertain',
+    partialEvidence: {
+      ...emptyPartialFields(),
+      issuer: 'openai',
+      externalGenerationId: 'fixture-generation-id',
+      reportedModel: 'fixture-model-v1',
+      reportedProvider: 'fixture-provider',
+      inputTokens: null,
+      generatedTokens: null,
+      totalTokens: null,
+    },
+  };
   store.operation = {
     ...store.operation,
     state: 'uncertain',
@@ -1026,6 +1120,11 @@ test('finishClaimedAttemptLocked with operator lookup and claim settles known-in
     attemptId: ATTEMPT_ID,
     correlationHash: 'e'.repeat(64),
   });
+  return store;
+}
+
+test('finishClaimedAttemptLocked with operator lookup and claim settles known-invalid charge', async () => {
+  const store = operatorClaimedSettlementStore();
   const facts = baseFacts();
   const observation: ProviderObservation = {
     kind: 'known-invalid',
@@ -1053,6 +1152,106 @@ test('finishClaimedAttemptLocked with operator lookup and claim settles known-in
   assert.equal(store.lane.stopped, true);
   assert.equal(store.account.stopped, true);
   assert.equal(store.claims.length, 1);
+  assert.equal(
+    parseStoredPartialFacts(store.attempt.partialEvidence)?.inputTokens,
+    facts.inputTokens,
+  );
+});
+
+test('finishClaimedAttemptLocked refuses wrong generation id before writes', async () => {
+  const store = operatorClaimedSettlementStore();
+  store.claims[0] = {
+    ...store.claims[0]!,
+    externalGenerationId: Buffer.from('other-generation-id', 'utf8'),
+  };
+  const facts = baseFacts();
+  const observation: ProviderObservation = {
+    kind: 'known-invalid',
+    facts,
+    code: 'invalid-content',
+  };
+  const evidence = buildEvidence(observation, 'lookup');
+  const writesBefore = store.writes;
+  const finished = await finishClaimedAttemptLocked(
+    createSettlementTx(store),
+    fixtureDispatchReceipt(),
+    observation,
+    evidence,
+    { ...dispatchTrustedAuthority(), role: 'operator' as const },
+    DB_NOW_MS,
+  );
+  assert.equal(finished.kind, 'refused');
+  if (finished.kind === 'refused') {
+    assert.equal(finished.code, 'unresolved-liability');
+  }
+  assert.equal(store.writes, writesBefore);
+  assert.equal(store.attempt.state, 'uncertain');
+});
+
+test('finishClaimedAttemptLocked refuses wrong issuer before writes', async () => {
+  const store = operatorClaimedSettlementStore();
+  store.claims[0] = { ...store.claims[0]!, issuerNamespace: 'anthropic' };
+  const facts = baseFacts();
+  const observation: ProviderObservation = {
+    kind: 'known-invalid',
+    facts,
+    code: 'invalid-content',
+  };
+  const evidence = buildEvidence(observation, 'lookup');
+  const writesBefore = store.writes;
+  const finished = await finishClaimedAttemptLocked(
+    createSettlementTx(store),
+    fixtureDispatchReceipt(),
+    observation,
+    evidence,
+    { ...dispatchTrustedAuthority(), role: 'operator' as const },
+    DB_NOW_MS,
+  );
+  assert.equal(finished.kind, 'refused');
+  if (finished.kind === 'refused') {
+    assert.equal(finished.code, 'unresolved-liability');
+  }
+  assert.equal(store.writes, writesBefore);
+  assert.equal(store.attempt.state, 'uncertain');
+});
+
+test('finishClaimedAttemptLocked refuses incompatible stored metering before writes', async () => {
+  const store = operatorClaimedSettlementStore();
+  store.attempt = {
+    ...store.attempt,
+    partialEvidence: {
+      ...emptyPartialFields(),
+      issuer: 'openai',
+      externalGenerationId: 'fixture-generation-id',
+      reportedModel: 'fixture-model-v1',
+      reportedProvider: 'fixture-provider',
+      inputTokens: 999,
+      generatedTokens: null,
+      totalTokens: null,
+    },
+  };
+  const facts = baseFacts();
+  const observation: ProviderObservation = {
+    kind: 'known-invalid',
+    facts,
+    code: 'invalid-content',
+  };
+  const evidence = buildEvidence(observation, 'lookup');
+  const writesBefore = store.writes;
+  const finished = await finishClaimedAttemptLocked(
+    createSettlementTx(store),
+    fixtureDispatchReceipt(),
+    observation,
+    evidence,
+    { ...dispatchTrustedAuthority(), role: 'operator' as const },
+    DB_NOW_MS,
+  );
+  assert.equal(finished.kind, 'refused');
+  if (finished.kind === 'refused') {
+    assert.equal(finished.code, 'unresolved-liability');
+  }
+  assert.equal(store.writes, writesBefore);
+  assert.equal(store.attempt.state, 'uncertain');
 });
 
 test('overrun known-valid settles as failed and duplicate finishAttempt returns stored failure', async () => {

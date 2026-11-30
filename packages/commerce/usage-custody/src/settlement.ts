@@ -46,6 +46,7 @@ import {
 } from './encoding.js';
 import {
   establishGenerationClaimInTransaction,
+  externalGenerationIdFromRow,
   mergeAndPersistAttemptPartialInTransaction,
   verifyExclusiveClaimForSettledReplay,
   type ClaimAttemptMutation,
@@ -1038,14 +1039,7 @@ async function applyKnownChargeFailure(
   });
 
   if (input.stopAfter) {
-    await tx
-      .update(storytellerFunding)
-      .set({ stopped: true })
-      .where(eq(storytellerFunding.id, input.account.id));
-    await tx
-      .update(inferencePaidLane)
-      .set({ stopped: true, updatedAt: sql`clock_timestamp()` })
-      .where(eq(inferencePaidLane.id, 'primary'));
+    await stopFundingAndLaneWithCas(tx, input.account.id);
   }
 
   return ok({ outcome: 'failed-known-usage', code: input.failureCode });
@@ -1476,6 +1470,35 @@ export async function finishClaimedAttemptLocked(
         ? detached.observation.code
         : 'invalid-receipt',
     ) ?? 'invalid-receipt';
+
+  if (
+    existingClaim.legacyAttemptId !== null ||
+    existingClaim.attemptId !== attempt.id
+  ) {
+    return refused('unresolved-liability');
+  }
+  if (detached.partial.issuer === null || detached.partial.externalGenerationId === null) {
+    return refused('unresolved-liability');
+  }
+  if (
+    existingClaim.issuerNamespace !== detached.partial.issuer ||
+    externalGenerationIdFromRow(existingClaim) !== detached.partial.externalGenerationId
+  ) {
+    return refused('unresolved-liability');
+  }
+
+  const attemptMutation: ClaimAttemptMutation = {
+    attemptId: attempt.id,
+    expectedRevision: attempt.revision,
+  };
+  const mergedPartial = await mergeAndPersistAttemptPartialInTransaction(
+    tx,
+    attemptMutation,
+    detached.partial,
+  );
+  if (mergedPartial.kind !== 'ok') {
+    return refused('unresolved-liability');
+  }
 
   return await applyKnownChargeFailure(tx, {
     operation,

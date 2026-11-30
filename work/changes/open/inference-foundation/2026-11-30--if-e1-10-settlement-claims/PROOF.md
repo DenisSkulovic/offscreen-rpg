@@ -1,8 +1,8 @@
 # IF-E1-10 | assigned proof
 
-Checkpoint, not accepted. The independent review `review-01.md` is REVISE and is unchanged. This Change is not joined.
+Checkpoint, not accepted. `review-01.md` and `review-02.md` are unchanged and both say REVISE. This Change is not joined.
 
-Second corrective commission for H01–H06 on `change/if-e1-10-settlement-claims`.
+Final localized corrections R04–R06 on `change/if-e1-10-settlement-claims`.
 
 Commands, run from this worktree:
 
@@ -13,7 +13,13 @@ pnpm --filter @offscreen/usage-custody test
 node --test packages/commerce/usage-custody/dist/test/cross/openrouter-settlement.test.js
 ```
 
-Results: turbo 15/15 successful (cache hit). Inference 79 pass / 0 fail. Usage-custody 123 pass / 0 fail. Cross-package OpenRouter settlement 2 pass / 0 fail. The custody package script does not import the inference package. The cross-package test loads `normalize.js`, `settlement.js`, and the compiled custody fixture, and does not rewrite provider identity or partial fields.
+Results after R04–R06: turbo 15/15 successful (cache hit). Usage-custody 128 pass / 0 fail. Cross-package OpenRouter settlement 2 pass / 0 fail. The inference suite was not re-run; no inference source changed in this correction. The earlier inference result on the parent commit was 79 pass / 0 fail. The custody package script does not import the inference package. The cross-package test loads `normalize.js`, `settlement.js`, and the compiled custody fixture, and does not rewrite provider identity or partial fields.
+
+## R04–R06
+
+- R04: A dispatched attempt with malformed non-null `partialEvidence` makes `finishAttempt` throw `malformed_partial_evidence`. Claim count, financial writes, and the original partial stay unchanged. Absent partial evidence can still become known.
+- R05: `finishClaimedAttemptLocked` settles one compatible known-invalid lookup when the stored claim issuer, generation id, and attempt owner match, and merges only absent partial fields. Wrong generation id, wrong issuer, and incompatible stored metering return `unresolved-liability` with zero writes.
+- R06: Representable overrun still returns `failed-known-usage` and stops funding and the lane through `stopFundingAndLaneWithCas`. A zero-row funding stop and a zero-row lane stop on that path each throw. PostgreSQL rollback remains IF-E1-16 and NOT RUN.
 
 ## H01–H06 discriminators
 

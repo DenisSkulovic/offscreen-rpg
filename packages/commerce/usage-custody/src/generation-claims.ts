@@ -200,6 +200,9 @@ type MutablePartialFacts = {
   -readonly [Key in keyof PartialFacts]: PartialFacts[Key];
 };
 
+const MALFORMED_PARTIAL_EVIDENCE = 'malformed_partial_evidence';
+const ATTEMPT_ROW_MISSING = 'attempt_row_missing';
+
 export function parseStoredPartialFacts(value: unknown): PartialFacts | null {
   if (value === null || value === undefined) {
     return null;
@@ -244,6 +247,24 @@ export function parseStoredPartialFacts(value: unknown): PartialFacts | null {
     output[key] = field as number | null;
   }
   return freezePartial(output);
+}
+
+function readStoredPartialEvidence(value: unknown): PartialFacts | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  const parsed = parseStoredPartialFacts(value);
+  if (parsed === null) {
+    throw new Error(MALFORMED_PARTIAL_EVIDENCE);
+  }
+  return parsed;
+}
+
+function readOptionalProvenancePartial(value: unknown | undefined): PartialFacts | null {
+  if (value === undefined) {
+    return null;
+  }
+  return readStoredPartialEvidence(value);
 }
 
 export function mergeCompatiblePartialFacts(
@@ -444,9 +465,9 @@ async function readAttemptPartial(
     .where(eq(inferenceAttempt.id, attemptId))
     .limit(1);
   if (!row) {
-    return null;
+    throw new Error(ATTEMPT_ROW_MISSING);
   }
-  return parseStoredPartialFacts(row.partialEvidence);
+  return readStoredPartialEvidence(row.partialEvidence);
 }
 
 export async function establishGenerationClaimInTransaction(
@@ -537,7 +558,7 @@ export async function establishGenerationClaimInTransaction(
     const storedPartial =
       owner.axis === 'attempt'
         ? await readAttemptPartial(tx, owner.attemptId)
-        : parseStoredPartialFacts(
+        : readOptionalProvenancePartial(
             (receiptClaim.provenance as { partial?: unknown } | null)?.partial,
           );
     const merged = mergeCompatiblePartialFacts(storedPartial, input.partial);
