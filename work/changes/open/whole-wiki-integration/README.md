@@ -4,7 +4,7 @@
 
 | Change | Outcome and writer | Construction order | Acceptance |
 | --- | --- | --- | --- |
-| [PWR-E5-01](2026-11-29--pwr-e5-01-human-atlas/CHANGE.md) | Human orientation and Atlas; direct ChatGPT editorial authoring | Independent | Human/source/target clarity, semantic and link conservation |
+| [PWR-E5-01](../../archive/2026-11/other/2026-11-29--pwr-e5-01-human-atlas/CHANGE.md) (Done) | Human orientation and Atlas; direct ChatGPT editorial authoring | Independent | Human/source/target clarity, semantic and link conservation |
 | [PWR-E5-02](2026-11-29--pwr-e5-02-operational-truth/CHANGE.md) | Current standing and operator procedures; direct ChatGPT editorial authoring | Independent | Exact source and receipt custody, executable procedure safety |
 | [PWR-E5-03](2026-11-29--pwr-e5-03-retrieval-reconciliation/CHANGE.md) | Benchmark recovery and integrated retrieval/navigation; bounded tooling work and direct editorial reconciliation | Benchmark task independent; final task consumes 01+02 joined results | Existing benchmark restored, affected graph and semantic journeys, joint review |
 
@@ -15,3 +15,10 @@ One integration custodian serializes joins. One Change branch/worktree per Chang
 Use current clean main, then exact clean target/candidate. Capture all six commands and the three E2 queries from Design BASELINE. Preserve generated `out/wiki-health/<full-sha>/` artifacts including graph.json and issues (verify actual filenames emitted by current wiki-health source), not only stdout. Capture normalized error identity/multiplicity and typed edges incident to each changed/retired path/heading before edits; match after or record explicit same-meaning destinations. Run scoped docs checks, diff checks, compare affected claims and negative reader interpretations. All source/test/evidence checks are read-only/offline. Actual graph and issue JSON are not in the supplied archive; do not invent baselines from summary counts. At each proposed direct patch inspect exact current contents and source before writing, then produce complete scoped diff. Record Product/Technical/Code/Related impact and retrospective ledger in each Change. Stop on material ambiguity, incompatible owner drift, broken safety/authority or missing indispensable evidence. Out-of-scope link findings go to exact owner, no scanner suppression.
 
 After 01/02 join, 03 reconciles and assembles the eight journeys from Design joint acceptance. Fresh independent reviewer reads actual candidate, not intentions; only Critical/High block, Medium/Low durable owner/trigger. Owner accepts exact SHA before Design closure and coherent main integration. Preserve historical receipts and worktree custody. No live qualification. No separate ceremonial cutover Change.
+
+## E5-01 closure
+
+Individual editorial and graph-conservation checks passed at
+`d72a560dd905bbb59f55a1d811384ce2cfa0eef2`.
+Joint Design acceptance remains pending. E5-03 retains all joint
+verification and reconciliation obligations.
