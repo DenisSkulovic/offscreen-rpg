@@ -2813,3 +2813,104 @@ test('API-E1-14: default launch scrubs ambient API-foundation env and selects no
   assert.equal(session.apiFoundation, undefined);
   assert.equal(session.agentWorker, undefined);
 });
+
+// ---- API-E1-14 T04 part 2: launch-level API handoff ----
+function apiLaunchFixture(apiOver = {}, agentOver = {}) {
+  const NODES2 = ['offscreen-dev-control-plane', 'offscreen-dev-worker'];
+  const f = agentLaunchFixture({
+    observeCluster: async () => ({
+      ok: true,
+      nodes: NODES2.map((name) => ({ metadata: { name }, spec: {}, status: { conditions: [{ type: 'Ready', status: 'True' }], allocatable: { cpu: '16', memory: '32Gi', pods: '110' } } })),
+      pods: [],
+    }),
+    ...agentOver,
+  });
+  const FP = 'f'.repeat(64);
+  const DIGEST = `sha256:${'b'.repeat(64)}`;
+  const API_UID = '99999999-9999-4999-8999-999999999991';
+  const nodes = Object.fromEntries(NODES2.map((n) => [n, { configId: `sha256:${'c'.repeat(64)}`, manifestDigest: `sha256:${'d'.repeat(64)}`, targetDigest: DIGEST }]));
+  const binding = { ref: `offscreen-dev-workspace:api-foundation-${FP}`, fingerprint: FP, digest: DIGEST, nodes };
+  const TID = f.record.temporalNamespaceId;
+  const doc = renderDevSlotAppGraph('dev-2', { schemaReady: true, ports: { game: 13_110 } }, {
+    agentWorker: { ref: f.record.binding.ref, bundleSha256: f.record.binding.bundleSha256, namespaceId: TID, replicas: 1, memoryProfile: 'lean' },
+    apiFoundation: { ref: binding.ref, namespaceId: TID, replicas: 1 },
+  }).documents.find((d) => d.kind === 'Deployment' && d.metadata.name === 'api-foundation');
+  const json = JSON.stringify(doc);
+  const sha256 = createHash('sha256').update(json).digest('hex');
+  const record = {
+    version: 1, phase: 'activation-pending', namespaceUid: f.record.namespaceUid, temporalNamespaceId: TID, deploymentUid: API_UID,
+    createAttemptId: '44444444-4444-4444-8444-444444444445', desiredReplicas: 1, binding,
+    workerBinding: { deploymentUid: f.UID, ref: f.record.binding.ref, digest: f.record.binding.digest, bundleSha256: f.record.binding.bundleSha256, temporalNamespaceId: TID },
+    manifestSha256: sha256,
+    journal: { device: '1', inode: '2', records: 1, bytes: 10, sha256: '0'.repeat(64) },
+  };
+  const tiltBinding = JSON.stringify({ deploymentUid: API_UID, namespace: 'offscreen-dev-2', namespaceId: TID, namespaceUid: record.namespaceUid, ref: binding.ref, replicas: 1, slotId: 'dev-2' });
+  const trace = [];
+  const apiStartup = {
+    readRoleRecords: () => ({ agentWorker: f.record, apiFoundation: record }),
+    observeNamespaceObject: async (n) => ({ name: n, uid: record.namespaceUid }),
+    verifyImage: () => structuredClone(binding),
+    verifyJournal: () => ({ checkpoint: record.journal }),
+    observeApiOptional: async () => ({ ok: true, deployment: { metadata: { name: 'api-foundation', uid: API_UID, namespace: 'offscreen-dev-2', generation: 1, labels: { app: 'api-foundation', 'offscreen.dev/slot': 'dev-2', 'offscreen.dev/owner': 'offscreen-dev' } }, spec: { replicas: 0 } }, pods: [] }),
+    casApi: ({ next }) => trace.push(`api-cas:${next.phase}`),
+    ...apiOver,
+  };
+  const reconcile = (worktree) => async () => ({
+    ok: true, readyForWorkloads: true, workloadsTouched: true,
+    record: { ...FAKE_OWNER, worktreePath: worktree },
+    agentWorker: { record: f.record, deploymentUid: f.UID, manifest: { json: f.json, sha256: f.sha256 } },
+    apiFoundation: { record, manifest: { json, sha256 }, deploymentUid: API_UID, replicas: 1, tiltEnv: { OFFSCREEN_DEV_API_FOUNDATION_BINDING: tiltBinding } },
+  });
+  return { f, record, json, sha256, API_UID, apiStartup, reconcile, trace, binding };
+}
+
+// TODO(src defect, API-E1-14): prepareApiHandoff().session omits workerBinding, so
+// validateSessionApiFoundation (SESSION_API_KEYS) rejects the launch session publication.
+test('api handoff: env triple reaches Tilt and the published session carries apiFoundation', async () => {
+  const worktree = mkdtempSync(join(tmpdir(), 'offscreen-wt-api-ok-'));
+  const harness = ownedLaunch(worktree);
+  const a = apiLaunchFixture();
+  let seenEnv = null;
+  await harness.launch({
+    spawnFn: (_c, _a, opts) => { seenEnv = opts.env; return fakeSpawn().child; },
+    agentStartup: a.f.agent,
+    apiFoundationStartup: { ...a.apiStartup, registryRoot: harness.registryRoot },
+    readAgentWorkerRecord: () => a.f.record,
+    exitAfterSession: true,
+    reconcileDevSlot: a.reconcile(worktree),
+  });
+  assert.ok(seenEnv, harness.lines.join('|'));
+  assert.equal(seenEnv.OFFSCREEN_DEV_API_FOUNDATION_MANIFEST_SHA256, a.sha256);
+  assert.equal(JSON.parse(seenEnv.OFFSCREEN_DEV_API_FOUNDATION_BINDING).deploymentUid, a.API_UID);
+  assert.equal(readFileSync(seenEnv.OFFSCREEN_DEV_API_FOUNDATION_MANIFEST, 'utf8'), a.json);
+  const session = readEnvironmentSession(environmentSessionRoot(harness.registryRoot), 'dev-2');
+  assert.ok(session, harness.lines.join('|'));
+  assert.equal(session.apiFoundation.deploymentUid, a.API_UID);
+  assert.equal(session.apiFoundation.generation, 1);
+  assert.equal(session.agentWorker.deploymentUid, a.f.UID, 'Worker selection preserved next to API');
+  assert.deepEqual(a.trace, [], 'no record write before readiness');
+});
+
+test('api handoff: failed second handoff refuses, Tilt is never spawned, nothing activates', async () => {
+  for (const [label, over] of [
+    ['image', { verifyImage: () => { throw new Error('no proof'); } }],
+    ['namespace', { observeNamespaceObject: async (n) => ({ name: n, uid: '99999999-9999-4999-8999-999999999990' }) }],
+    ['retained', { observeApiOptional: async () => ({ ok: false }) }],
+  ]) {
+    const worktree = mkdtempSync(join(tmpdir(), `offscreen-wt-api-refuse-${label}-`));
+    const harness = ownedLaunch(worktree);
+    const a = apiLaunchFixture(over);
+    const spawn = fakeSpawn();
+    await harness.launch({
+      spawnFn: spawn,
+      agentStartup: a.f.agent,
+      apiFoundationStartup: a.apiStartup,
+      readAgentWorkerRecord: () => a.f.record,
+      reconcileDevSlot: a.reconcile(worktree),
+    });
+    assert.equal(spawn.called(), false, label);
+    assert.deepEqual(a.trace, [], `${label}: no API activation CAS`);
+    assert.equal(a.f.calls.includes('cas:active'), false, label);
+    assert.equal(harness.lines.includes('exit:1'), true, label);
+  }
+});

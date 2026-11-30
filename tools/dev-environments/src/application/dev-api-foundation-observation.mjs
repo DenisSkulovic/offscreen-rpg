@@ -356,6 +356,7 @@ export async function prepareApiHandoff(input) {
         deploymentUid: record.deploymentUid,
         desiredReplicas: record.desiredReplicas,
         generation,
+        workerBinding: record.workerBinding,
       },
     };
   } catch {
