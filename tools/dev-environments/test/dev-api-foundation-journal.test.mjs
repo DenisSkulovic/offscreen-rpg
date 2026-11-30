@@ -31,7 +31,6 @@ import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { pathToFileURL } from 'node:url';
 import {
   API_JOURNAL_COMPLETED_TEXT,
   API_JOURNAL_MAX_BYTES,
@@ -865,14 +864,15 @@ test('crash after journal fsync before CAS (disk ahead of checkpoint): fresh pro
     // A genuinely separate process (new Node) sees the same refusal.
     ctx.releaseLock();
     const script = `
-      import { acquireSlotOperationLock } from ${JSON.stringify(pathToFileURL(join(process.cwd(), 'src/domain/dev-worktree-registry.mjs')).href)};
-      import { openApiJournal } from ${JSON.stringify(pathToFileURL(join(process.cwd(), 'src/application/dev-api-foundation-journal.mjs')).href)};
+      import { acquireSlotOperationLock } from ${JSON.stringify(new URL('../src/domain/dev-worktree-registry.mjs', import.meta.url).href)};
+      import { openApiJournal } from ${JSON.stringify(new URL('../src/application/dev-api-foundation-journal.mjs', import.meta.url).href)};
       const lock = acquireSlotOperationLock({ registryRoot: process.argv[1], slotId: 'dev-1', tryOnly: true });
       try { openApiJournal({ registryRoot: process.argv[1], slotId: 'dev-1', slotLock: lock }); console.log('OPENED'); }
       catch (e) { console.log('REFUSED:' + e.id); }
       finally { lock.release(); }
     `;
     const out = spawnSync(process.execPath, ['--input-type=module', '-e', script, ctx.root], { cwd: process.cwd(), encoding: 'utf8' });
+    assert.equal(out.status, 0, out.stderr || String(out.error ?? 'child did not exit cleanly'));
     assert.equal(out.stdout.trim(), 'REFUSED:api-journal-continuity', out.stderr);
     ctx.acquire();
     assert.ok(ctx.fileBytes().equals(onDisk), 'no repair');
@@ -982,14 +982,15 @@ test('matrix: header conflict (different createAttemptId / namespace / slot) ref
       // fresh process
       ctx.releaseLock();
       const script = `
-        import { acquireSlotOperationLock } from ${JSON.stringify(pathToFileURL(join(process.cwd(), 'src/domain/dev-worktree-registry.mjs')).href)};
-        import { verifyApiJournal } from ${JSON.stringify(pathToFileURL(join(process.cwd(), 'src/application/dev-api-foundation-journal.mjs')).href)};
+        import { acquireSlotOperationLock } from ${JSON.stringify(new URL('../src/domain/dev-worktree-registry.mjs', import.meta.url).href)};
+        import { verifyApiJournal } from ${JSON.stringify(new URL('../src/application/dev-api-foundation-journal.mjs', import.meta.url).href)};
         const lock = acquireSlotOperationLock({ registryRoot: process.argv[1], slotId: 'dev-1', tryOnly: true });
         try { verifyApiJournal({ registryRoot: process.argv[1], slotId: 'dev-1', slotLock: lock }); console.log('OPENED'); }
         catch (e) { console.log('REFUSED:' + e.id); }
         finally { lock.release(); }
       `;
       const out = spawnSync(process.execPath, ['--input-type=module', '-e', script, ctx.root], { cwd: process.cwd(), encoding: 'utf8' });
+      assert.equal(out.status, 0, out.stderr || String(out.error ?? 'child did not exit cleanly'));
       assert.equal(out.stdout.trim(), 'REFUSED:api-journal-header', `${name}: ${out.stderr}`);
       ctx.acquire();
       assert.ok(ctx.fileBytes().equals(tampered), `${name}: not repaired`);

@@ -640,8 +640,7 @@ test('failed child close retains the slot lock and journal until exit: no ack, S
     assert.equal(r.outcome, 'refused');
     assert.equal(r.code, 'api-exec-unsettled');
     assert.equal(r.ok, false);
-    assert.deepEqual(w.calls[0].kills.slice(0, 2), ['SIGTERM', 'SIGKILL']);
-    assert.ok(w.calls[0].kills.every((k) => k === 'SIGTERM' || k === 'SIGKILL'), 'only local-child signals, never a remote cancel');
+    assert.deepEqual(w.calls[0].kills, ['SIGTERM', 'SIGKILL'], 'exactly one local termination ladder');
     assert.equal(w.acquired[0].releases, 0, 'lock is NOT released while the child may live');
     assert.throws(() => acquireSlotOperationLock({ registryRoot: w.root, slotId: SLOT, tryOnly: true }), (e) => e.id === 'slot-operation-busy');
     assert.deepEqual(w.types(), ['intent'], 'no settlement without a closed child');
@@ -1147,5 +1146,34 @@ test('timeout attempt window is the card value; a closed child past the deadline
     assert.deepEqual(w.calls[0].kills, ['SIGTERM']);
     assert.deepEqual(w.types(), ['intent', 'unknown']);
     assert.equal(w.acquired[0].releases, 1, 'a settled child releases the lock');
+  });
+});
+
+test('valid reply without close by the attempt deadline remains unknown; exact reconcile recovers', async () => {
+  await withWorld(async (w) => {
+    // Default fake output is a valid 202; withhold the close event until TERM.
+    w.script = () => ({ hang: true });
+    const realSpawn = w.spawn;
+    const r = await w.op('submit', mid(1), { input: INPUT }, {
+      timeouts: { attemptMs: 30, termGraceMs: 200, settleMs: 50 },
+      spawn: (cmd, args, opts) => {
+        const child = realSpawn(cmd, args, opts);
+        const kill = child.kill;
+        child.kill = (sig) => { kill(sig); if (sig === 'SIGTERM') setImmediate(() => child.emit('close', null, 'SIGTERM')); };
+        return child;
+      },
+    });
+    assert.equal(r.outcome, 'unknown');
+    assert.equal(r.code, 'deadline');
+    assert.equal(w.calls.length, 1);
+    assert.deepEqual(w.calls[0].kills, ['SIGTERM']);
+    assert.deepEqual(w.types(), ['intent', 'unknown']);
+    assert.equal(w.acquired[0].releases, 1);
+    w.script = undefined;
+    const recovered = await w.op('reconcile', mid(1), { input: INPUT });
+    assert.equal(recovered.ok, true);
+    assert.equal(w.calls.length, 2);
+    assert.equal(w.calls[1].frame.items[0].verb, 'reconcile');
+    assert.equal(w.types().filter((t) => t === 'intent').length, 1);
   });
 });
