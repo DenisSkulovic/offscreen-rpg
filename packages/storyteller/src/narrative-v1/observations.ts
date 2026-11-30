@@ -166,7 +166,7 @@ export function bindObservations(
     grants: base.grants,
     stageId: base.stageId,
     stage,
-    laterSources,
+    laterSources: lateSources,
     artifactAliases,
   }) as TerminalObservations;
 

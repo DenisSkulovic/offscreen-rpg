@@ -53,6 +53,8 @@ function context(input: Input = openingInput()): PreparedContext {
 }
 
 const DELIVERY_A = uuid(41);
+// Valid v4 shape except an uppercase hex digit (the fixture IDs are digit-only, so toUpperCase() alone would not change them).
+const UPPER_ID = 'A0000000-0000-4000-8000-000000000041';
 const DELIVERY_B = uuid(42);
 
 function commitmentOf(c: PreparedContext): { canonical: string; digest: string } {
@@ -263,7 +265,7 @@ test('delivery header: wrong digest, ID, status, shape -> delivery-mismatch', ()
     ['digest upper-case', delivery(c, { prepareDigest: c.prepared.commitment.digest.toUpperCase() }), o],
     ['ID not v4', delivery(c, { deliveryId: '00000000-0000-1000-8000-000000000041' }), observations(c, { deliveryId: '00000000-0000-1000-8000-000000000041' })],
     ['ID number', delivery(c, { deliveryId: 41 }), o],
-    ['ID upper-case', delivery(c, { deliveryId: DELIVERY_A.toUpperCase() }), observations(c, { deliveryId: DELIVERY_A.toUpperCase() })],
+    ['ID upper-case', delivery(c, { deliveryId: UPPER_ID }), observations(c, { deliveryId: UPPER_ID })],
     ['extra delivery key', delivery(c, { mechanics: [] }), o],
     ['extra observation key', delivery(c), observations(c, { extra: 1 })],
     ['delivery not a record', [], o],
@@ -752,7 +754,8 @@ test('combined registry covers omitted initial projections and the 32 record cap
   const small = context();
   const rows = (n: number) => Array.from({ length: n }, (_, i) => lateRow(`s${i + 2}`, late(100 + i, `Fact ${i}.`)));
   run(small, delivery(small), observations(small, { laterSources: rows(31) })); // 1 + 31 = 32
-  fault(() => run(small, delivery(small), observations(small, { laterSources: rows(32) })), 'limit-exceeded'); // 33rd record
+  // 32 late rows need alias s33, outside the s1..s32 alias syntax: the row shape fails first (evidence-mismatch).
+  fault(() => run(small, delivery(small), observations(small, { laterSources: rows(32) })), 'evidence-mismatch');
   fault(() => run(small, delivery(small), observations(small, { laterSources: rows(33) })), 'limit-exceeded'); // > 32 rows
 });
 

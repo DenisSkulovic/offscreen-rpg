@@ -70,6 +70,10 @@
     "./fixtures": {
       "types": "./dist/src/fixtures/index.d.ts",
       "default": "./dist/src/fixtures/index.js"
+    },
+    "./narrative-v1": {
+      "types": "./dist/src/narrative-v1/index.d.ts",
+      "default": "./dist/src/narrative-v1/index.js"
     }
   },
   "scripts": {
