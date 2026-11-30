@@ -1,6 +1,6 @@
 # PX-E1-01 | Scripted opening refusal before admission
 
-**Standing:** corrected construction candidate; pass-01 blocked affected scope, focused independent pass-02 and separate explicit commission pending. Base `008f39122f0be8e8f1452cb9727ab26e1698cfd6`; ratified `202af89fe0efb0678ec48c106405ab8e10bf4ae1`. [Group and dependency graph](../README.md). [Task cards](TASKS.md), [source map](SOURCE-MAP.md), [proof](PROOF.md). PHYSICAL §3.2 selected; canonical product/client owners promoted. Predecessors: none. 3 ordered checkpoints; no parallel writers within this Change.
+**Standing:** READY per independent [readiness pass 02](../readiness/pass-02.md) at `0642e4c594fa60837a090f70c0416e91551996b2`; separate explicit commission pending. Base `008f39122f0be8e8f1452cb9727ab26e1698cfd6`; ratified `202af89fe0efb0678ec48c106405ab8e10bf4ae1`. [Group and dependency graph](../README.md). [Task cards](TASKS.md), [source map](SOURCE-MAP.md), [proof](PROOF.md). PHYSICAL §3.2 selected; canonical product/client owners promoted. Predecessors: none. 3 ordered checkpoints; no parallel writers within this Change.
 
 **Outcome:** Actual legacy service refuses unsupported one-paragraph content before any durable effect; unchanged public input and existing GET.
 

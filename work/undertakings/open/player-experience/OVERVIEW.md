@@ -26,7 +26,7 @@ Estimates measure remaining effort and integration risk toward this bounded prog
 | --- | --- |
 | Story-centric product direction | Owner-confirmed, canonical documentation present |
 | Guarded legacy UI and presentation primitives | Existing bounded source and older evidence; not new product acceptance |
-| E1 coherent immersive shell | Independently DEFENDED and owner-ratified; canonical target promoted, construction candidate awaiting independent readiness |
+| E1 coherent immersive shell | Independently DEFENDED and owner-ratified; canonical target promoted, construction READY 10/10 ([pass 02](../../../changes/open/player-experience-renewal/readiness/pass-02.md)), separate commission pending |
 | Real renewed player path | FPC dependency, not demonstrated here |
 | Rich Storyteller appearance production | Backlog; not present in selected D05 E1 output |
 
@@ -34,6 +34,6 @@ Estimates measure remaining effort and integration risk toward this bounded prog
 
 ## Right now
 
-[PX-D01 independent pass 02](../../../designs/open/player-experience-renewal/committee/pass-02.md) DEFENDED at `202af89fe0efb0678ec48c106405ab8e10bf4ae1`: both original blockers closed, no new blockers. Owner ratification and bounded canonical promotion recorded; construction candidate delivered; independent readiness remains pending. No new implementation acceptance; previous effort estimates retained pending meaningful implementation join. Preserve Next C2 and FPC independence.
+[PX-D01 independent pass 02](../../../designs/open/player-experience-renewal/committee/pass-02.md) DEFENDED at `202af89fe0efb0678ec48c106405ab8e10bf4ae1`: both original blockers closed, no new blockers. Owner ratification and bounded canonical promotion recorded; construction [independent readiness pass 02](../../../changes/open/player-experience-renewal/readiness/pass-02.md) READY at `0642e4c594fa60837a090f70c0416e91551996b2` (10/10, 31 checkpoints, 0 Critical/High); separate commission pending. No new implementation acceptance; previous effort estimates retained pending meaningful implementation join. Preserve Next C2 and FPC independence.
 
 Reconcile this estimate and [technical map](UNDERTAKING.md) at meaningful joins, scope changes and before closure; do not infer parallel worktree progress. [STATUS](../../../../STATUS.md) · [Queue](../../../QUEUE.md).

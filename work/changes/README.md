@@ -1,6 +1,6 @@
 # Changes | active catalog
 
-**Player Experience Renewal E1 (PX-D01):** [proposed 10-Change batch](open/player-experience-renewal/README.md), 31 checkpoints; independent readiness and separate commission pending. No source/native execution.
+**Player Experience Renewal E1 (PX-D01):** [10-Change batch](open/player-experience-renewal/README.md), 31 checkpoints; [independent readiness pass 02](open/player-experience-renewal/readiness/pass-02.md) READY at `0642e4c594fa60837a090f70c0416e91551996b2` (5 roots, 5 gated; 0 Critical/High). Separate explicit commission pending. No source/native execution.
 
 **Authenticated API & Web Integration E1 (D08):** [12-Change batch](open/authenticated-api-web-integration/README.md), owner-ratified `eaa59a7a5f9b4115a1289283255fab1fb45142a5`; [independent pass 02](open/authenticated-api-web-integration/readiness/pass-02.md) READY at `a434291a1b3e6870c8a17fef4b99f43b1de0c78b` (37 cards; 4 initial, 8 dependency-gated). No commission, native action or queue change.
 

@@ -1,5 +1,7 @@
 # Planner construction checkpoint
 
+**Current disposition:** independent [pass 02](readiness/pass-02.md) READY at `0642e4c594fa60837a090f70c0416e91551996b2` (10/10, H01–H08 closed, 0 Critical/High, 3 Medium/1 Low retained). The planner checkpoints below are historical preparation evidence; the independent receipt and current group index own readiness. No commission or executable proof.
+
 Base `008f39122f0be8e8f1452cb9727ab26e1698cfd6` main; ratified `202af89fe0efb0678ec48c106405ab8e10bf4ae1` ancestor (four commits ahead, zero behind); no affected executable delta in comparison, frozen TARGET/PHYSICAL/DEFENSE unchanged. Read current AGENTS/CHATGPT and planner, artifact, task, readiness, lifecycle, verification rules. Retained actual source census and direct current paths/symbols inspected. GitHub code search returned no matches even for known symbols; retained source census and direct file reads used instead, not a fresh local grep claim. Local worktrees and installed Query internals unobserved. Independent readiness still required.
 
 - 10 Changes, 31 checkpoints; max 4 per Change. One coordinator-only evidence checkpoint. 10 is a maintained test Change, not a no-diff proof Change. Parent reads group/Change and one task at a time. No broad discovery delegation. Construction contract names are proposed exports, not current source facts.
