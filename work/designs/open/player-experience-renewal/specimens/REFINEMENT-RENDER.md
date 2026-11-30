@@ -1,0 +1,117 @@
+# PX-D01 E1 | bounded post-consultation comparison
+
+**Date:** 2026-11-30. **Inspected base:** `2ca09bb484a38b873365adb0c9dc0e7ea24c7ebd`. **Consultation candidate:** `8b6528d48e3cb516fb00d9c7e6096285bec64d26`. **Specimen SHA-256:** `56197bae4438b9c5fcb9587b2ff5da9e45dcfde5935339c62a1e22f8e3187602`. Chromium 144.0.7559.96 on Debian 13, Python Playwright, `page.set_content`, no app server or provider. Reproduce with `python check-refinement.py` in this environment or equivalent Chromium/Playwright. The script writes JPEGs and `checks.json` in its own directory; no production dependency.
+
+**Actual executed checks: 107 passed.** Desktop captures: [collection](collection.jpg), [integrated](integrated.jpg), [contained](contained.jpg). Identical colony prose/choices in both reader captures; no appearance directive. Integrated comparison preferred by designer: no enclosing reading card, stable editorial measure and quiet choice rules. Contained fallback remains available for contrast. This is a subjective design preference, not user validation. First assertion run failed because CSS uppercase text was checked through `inner_text`; fixed the assertion to inspect source text. Refined the integrated plate into a true open field and reran all checks. No independent reviewer rerun or actual React/component/route tests.
+
+**Evidence boundary:** the specimen uses only presentation fields available from the real list/snapshot/history in its baseline (synthetic values, not schema roundtrip or production DTO fixture). It uses no premise/current scene/art/recency in collection; no stable story title is invented in Play. The subset example uses manually chosen solid hex and lighting to illustrate attainable composition, not the exact actual resolver colors, stage values or accepted server publication. The rich mode demonstrates illustrative accents only; the original richer [lab](experience-lab.html) and its [receipt](EXPERIENCE-LAB-RENDER.md) remain unchanged. Actual renderer identity, exact target treatment, contrast, operation custody, authorization, hash routing, focus lifetimes, retirement, draft/fork/campaign controls, and real launch recovery still need existing P1–P6 proof. The specimen's simplified operation states and ready opening are explicitly scripted; no generated story or durable mutation. Same-passage refresh control is a no-op illustrating the desired unchanged presentation, not a network refresh test. The prototype notice uses explicit jump rather than forced scroll; actual component proof must test new-publication scroll/focus, notice accessibility and placement. Browser assertions measure bounded DOM/layout/interaction examples, not human usability or WCAG compliance.
+
+## Executed assertions
+
+- 320: actual-list collection fits
+- 320: direct opening from every loaded row
+- 320: no preview or story-specific style in baseline
+- 320: characterless current scene and neutral identity
+- 320: integrated default fits
+- 320: contained comparison fits
+- 320: long prose and six choices fit
+- 320: long content retained
+- 320: same-passage refresh retains scroll
+- 320: sending distinct from admitted
+- 320: acknowledged
+- 320: uncertain preserves passage
+- 320: subset new scene and lighting
+- 320: bright scene fits
+- 320: discreet new-passage notice
+- 320: explicit reading-position jump
+- 320: newest first
+- 320: historical selection inert
+- 320: new publication retains history
+- 320: return to verified current
+- 320: same-story selection retained
+- 320: launch pending
+- 320: ready to explicit open
+- 320: paginated long title fits
+- 320: bounded pages
+- 320: no JS errors
+- 375: actual-list collection fits
+- 375: direct opening from every loaded row
+- 375: no preview or story-specific style in baseline
+- 375: characterless current scene and neutral identity
+- 375: integrated default fits
+- 375: contained comparison fits
+- 375: long prose and six choices fit
+- 375: long content retained
+- 375: same-passage refresh retains scroll
+- 375: sending distinct from admitted
+- 375: acknowledged
+- 375: uncertain preserves passage
+- 375: subset new scene and lighting
+- 375: bright scene fits
+- 375: discreet new-passage notice
+- 375: explicit reading-position jump
+- 375: newest first
+- 375: historical selection inert
+- 375: new publication retains history
+- 375: return to verified current
+- 375: same-story selection retained
+- 375: launch pending
+- 375: ready to explicit open
+- 375: paginated long title fits
+- 375: bounded pages
+- 375: no JS errors
+- 768: actual-list collection fits
+- 768: direct opening from every loaded row
+- 768: no preview or story-specific style in baseline
+- 768: characterless current scene and neutral identity
+- 768: integrated default fits
+- 768: contained comparison fits
+- 768: long prose and six choices fit
+- 768: long content retained
+- 768: same-passage refresh retains scroll
+- 768: sending distinct from admitted
+- 768: acknowledged
+- 768: uncertain preserves passage
+- 768: subset new scene and lighting
+- 768: bright scene fits
+- 768: discreet new-passage notice
+- 768: explicit reading-position jump
+- 768: newest first
+- 768: historical selection inert
+- 768: new publication retains history
+- 768: return to verified current
+- 768: same-story selection retained
+- 768: launch pending
+- 768: ready to explicit open
+- 768: paginated long title fits
+- 768: bounded pages
+- 768: no JS errors
+- 1440: actual-list collection fits
+- 1440: direct opening from every loaded row
+- 1440: no preview or story-specific style in baseline
+- 1440: characterless current scene and neutral identity
+- 1440: integrated default fits
+- 1440: contained comparison fits
+- 1440: long prose and six choices fit
+- 1440: long content retained
+- 1440: same-passage refresh retains scroll
+- 1440: sending distinct from admitted
+- 1440: acknowledged
+- 1440: uncertain preserves passage
+- 1440: subset new scene and lighting
+- 1440: bright scene fits
+- 1440: discreet new-passage notice
+- 1440: explicit reading-position jump
+- 1440: newest first
+- 1440: historical selection inert
+- 1440: new publication retains history
+- 1440: return to verified current
+- 1440: same-story selection retained
+- 1440: launch pending
+- 1440: ready to explicit open
+- 1440: paginated long title fits
+- 1440: bounded pages
+- 1440: no JS errors
+- 320 forced colors and enlarged text collection fits
+- keyboard direct opening
+- 320 forced colors and enlarged text reader fits
