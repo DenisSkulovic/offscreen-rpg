@@ -47,7 +47,9 @@ import {
   obtainApiImageProof,
 } from './dev-api-foundation-observation.mjs';
 import {
+  API_JOURNAL_DUPLICATE_OK_CODE,
   API_JOURNAL_REFUSED_CODES,
+  apiJournalFreeze,
   appendCommitted,
   canStartNewApiMission,
   closeApiJournal,
@@ -758,5 +760,348 @@ async function runItem(ctx, input) {
     ...(reply.outcome ? { outcomeBody: reply.outcome } : {}),
     ...(reply.code ? { code: reply.code } : {}),
     podUid: frame.identity.podUid,
+  });
+}
+
+// ---- proof-only owner functions (API-E1-16 T03) ----------------------------------------
+//
+// Exported ONLY for the qualification driver (API-E1-18). They are never imported by the CLI,
+// accept no Pod/URL/flag selection, and every one requires explicit campaign/slot/artifact
+// authorization before any lock is taken. Each runs under ONE outer slot lock via
+// `withOwnedApiExec` and never locks recursively.
+
+const SHA40 = /^[0-9a-f]{40}$/;
+
+/**
+ * Validate the explicit proof authority. `deps.authorizeProof` is REQUIRED and must return
+ * exactly true for {qualificationRunId, candidateSha, slotId}; format-only claims never suffice.
+ */
+function assertProofAuthority(input, deps) {
+  const { registryRoot, slotId, qualificationRunId, candidateSha } = input ?? {};
+  if (typeof registryRoot !== 'string' || registryRoot.length === 0 || typeof slotId !== 'string' || slotId.length === 0) {
+    throw refusal('api-proof-args', 'Proof requires an explicit registry root and slot.');
+  }
+  if (typeof qualificationRunId !== 'string' || !RUN_ID.test(qualificationRunId)) {
+    throw refusal('api-proof-args', 'Proof requires a canonical qualification run id.');
+  }
+  if (typeof candidateSha !== 'string' || !SHA40.test(candidateSha)) {
+    throw refusal('api-proof-args', 'Proof requires an exact 40-hex candidate SHA.');
+  }
+  if (typeof deps?.authorizeProof !== 'function' || deps.authorizeProof({ qualificationRunId, candidateSha, slotId }) !== true) {
+    throw refusal('api-proof-unauthorized', 'Proof is not authorized for this campaign, slot and artifact.');
+  }
+}
+
+async function runProof(input, deps, journal, fn) {
+  assertProofAuthority(input, deps);
+  const { registryRoot, slotId } = input;
+  try {
+    return await withOwnedApiExec({ registryRoot, slotId, journal }, fn, deps);
+  } catch (error) {
+    if (error?.id === 'api-exec-unsettled') return refusedResult('proof', 'api-exec-unsettled');
+    if (error?.refusal === true && typeof error.id === 'string') return refusedResult('proof', error.id);
+    throw error;
+  }
+}
+
+const cleanJournal = (ctx) => !apiJournalFreeze(ctx.journal.fold.state).frozen;
+
+/**
+ * Bounded burst: exactly three current ready pods, five distinct fresh missions, groups
+ * 2/2/1 (one helper per pod). All five intents are fsynced (first declares reserveIntents:5)
+ * BEFORE any dispatch. After uncertainty no further group is dispatched and the truly
+ * undispatched intents are recorded `not-dispatched`. Every dispatched child is settled and
+ * its ack/unknown committed before any outcome GET (single read-only pass, `observe: true`).
+ *
+ * @param {{ registryRoot: string, slotId: string, qualificationRunId: string, candidateSha: string,
+ *   missions: Array<{ missionId: string, input: string }>, observe?: boolean }} input
+ */
+export async function runApiProofBurst(input, deps = {}) {
+  const missions = input?.missions;
+  if (
+    !Array.isArray(missions) || missions.length !== 5 ||
+    missions.some((m) => !exactKeys(m, ['missionId', 'input']) || !UUID_V4.test(m.missionId) || !isCanonicalSyntheticInput(m.input)) ||
+    new Set(missions.map((m) => m.missionId)).size !== 5
+  ) {
+    throw refusal('api-proof-args', 'Burst requires five distinct canonical missions.');
+  }
+  return runProof(input, deps, 'rw', async (ctx) => {
+    const base = verifyApiIdentity(ctx);
+    if (base.readyPodUids.length !== 3) throw refusal('api-exec-pod', 'Burst requires exactly three current ready pods.');
+    if (!cleanJournal(ctx)) return refusedResult('burst', 'api-journal-frozen');
+    const identities = base.readyPodUids.map((uid) => verifyApiIdentity(ctx, { podUid: uid }));
+    const groups = [[0, 1], [2, 3], [4]].map((idxs, g) => ({ identity: identities[g], idxs }));
+    const slots = missions.map((m, i) => {
+      const opId = (ctx.deps.randomUUID ?? randomUUID)();
+      if (!UUID_V4.test(opId)) throw refusal('api-exec-opid', 'Operation id must be a UUIDv4.');
+      const group = groups.findIndex((gr) => gr.idxs.includes(i));
+      return { ...m, opId, group, podUid: identities[group].podUid, result: null };
+    });
+    if (new Set(slots.map((x) => x.opId)).size !== 5) throw refusal('api-exec-opid', 'Operation ids must be distinct.');
+
+    // 1. prewrite + fsync all five intents; nothing is dispatched until all are committed.
+    let written = 0;
+    try {
+      for (const slot of slots) {
+        appendApiRecord(
+          ctx,
+          buildApiIntentFields({ opId: slot.opId, missionId: slot.missionId, input: slot.input, identity: identities[slot.group] }),
+          written === 0 ? { reserveIntents: 5 } : undefined,
+        );
+        written += 1;
+      }
+    } catch (error) {
+      // No child exists: committed intents get positive not-dispatched evidence when still possible.
+      for (const slot of slots.slice(0, written)) {
+        try {
+          appendApiRecord(ctx, { type: 'not-dispatched', opId: slot.opId, code: 'burst-prewrite-failed' });
+        } catch { /* stays unsettled and frozen */ }
+      }
+      return refusedResult('burst', error?.id ?? 'api-journal-failed');
+    }
+
+    // 2. dispatch groups in order, one helper per pod; stop after any observed uncertainty.
+    const launched = [];
+    let uncertain = false;
+    for (const group of groups) {
+      const items = group.idxs.map((i) => ({ opId: slots[i].opId, verb: 'submit', missionId: slots[i].missionId, input: slots[i].input }));
+      const entry = { group, state: 'running', frame: null, error: null };
+      entry.promise = runApiHelperFrame(ctx, group.identity, items).then(
+        (frame) => {
+          entry.state = 'done';
+          entry.frame = frame;
+          if (!frame.finalOk || frame.replies.some((r) => r.kind !== 'accepted')) uncertain = true;
+        },
+        (error) => {
+          entry.state = 'failed';
+          entry.error = error;
+          uncertain = true;
+        },
+      );
+      launched.push(entry);
+      await new Promise((r) => setImmediate(r)); // let a synchronous pre-spawn refusal surface
+      if (uncertain) break;
+    }
+    await Promise.all(launched.map((e) => e.promise));
+
+    // 3. settle every dispatched child, committing each ack/unknown before any GET.
+    const launchedGroups = new Set(launched.map((e) => e.group));
+    let unsettledChild = false;
+    for (const entry of launched) {
+      const { idxs, identity } = entry.group;
+      for (const [k, i] of idxs.entries()) {
+        const slot = slots[i];
+        try {
+          if (entry.state === 'done') {
+            slot.result = settleSubmit(ctx, slot.opId, slot.missionId, { replies: [entry.frame.replies[k]], identity });
+          } else if (entry.error?.id === 'api-exec-unsettled') {
+            unsettledChild = true;
+            slot.result = staticResult('submit', 'unknown', { missionId: slot.missionId, opId: slot.opId, code: 'child-unsettled', durable: false, podUid: slot.podUid });
+          } else if (entry.error?.preSpawn) {
+            appendApiRecord(ctx, { type: 'not-dispatched', opId: slot.opId, code: 'identity-changed' });
+            slot.result = staticResult('submit', 'not-dispatched', { missionId: slot.missionId, opId: slot.opId, code: 'identity-changed', podUid: slot.podUid });
+          } else {
+            slot.result = staticResult('submit', 'unknown', { missionId: slot.missionId, opId: slot.opId, code: 'exec-failed', durable: false, podUid: slot.podUid });
+          }
+        } catch {
+          slot.result = staticResult('submit', 'unknown', { missionId: slot.missionId, opId: slot.opId, code: 'journal-failure', durable: false, podUid: slot.podUid });
+        }
+      }
+    }
+    for (const slot of slots) {
+      if (launchedGroups.has(groups[slot.group])) continue;
+      try {
+        appendApiRecord(ctx, { type: 'not-dispatched', opId: slot.opId, code: 'burst-stopped' });
+        slot.result = staticResult('submit', 'not-dispatched', { missionId: slot.missionId, opId: slot.opId, code: 'burst-stopped', podUid: slot.podUid });
+      } catch {
+        slot.result = staticResult('submit', 'unknown', { missionId: slot.missionId, opId: slot.opId, code: 'journal-failure', durable: false, podUid: slot.podUid });
+      }
+    }
+
+    // 4. optional single read-only observation pass, only after ALL settlements and no uncertainty.
+    const items = slots.map((s2) => s2.result);
+    const allAcked = items.every((r) => r.outcome === 'acknowledged');
+    if (input.observe === true && allAcked && !unsettledChild) {
+      for (const slot of slots) {
+        const identity = identities[slot.group];
+        try {
+          const frame = await runApiHelperFrame(ctx, identity, [{ opId: (ctx.deps.randomUUID ?? randomUUID)(), verb: 'get', missionId: slot.missionId, runId: slot.result.runId }]);
+          const reply = frame.replies[0];
+          if (reply.kind !== 'observed' || reply.runId !== slot.result.runId) {
+            slot.observed = { state: 'unknown', code: reply.kind === 'observed' ? 'api-run-mismatch' : (reply.code ?? 'response-invalid') };
+            continue;
+          }
+          if (reply.state !== 'running') appendApiRecord(ctx, terminalFields(slot.opId, reply));
+          slot.observed = { state: reply.state, ...(reply.outcome ? { outcomeBody: reply.outcome } : {}), ...(reply.code ? { code: reply.code } : {}) };
+        } catch (error) {
+          if (error?.id === 'api-exec-unsettled') break;
+          slot.observed = { state: 'unknown', code: error?.preSpawn ? 'identity-changed' : 'exec-failed' };
+        }
+      }
+    }
+    return staticResult('burst', allAcked ? 'acknowledged' : 'unknown', {
+      durable: items.every((r) => r.durable !== false),
+      ok: allAcked && !unsettledChild,
+      exitCode: allAcked && !unsettledChild ? 0 : 1,
+      items: slots.map((s2) => ({ ...s2.result, group: s2.group, ...(s2.observed ? { observed: s2.observed } : {}) })),
+    });
+  });
+}
+
+function requireAckedOp(ctx, missionId, input) {
+  if (typeof missionId !== 'string' || !UUID_V4.test(missionId)) throw refusal('api-proof-args', 'missionId must be a canonical UUIDv4.');
+  if (!isCanonicalSyntheticInput(input)) throw refusal('api-proof-args', 'Proof requires canonical synthetic input.');
+  const found = findOp(ctx, missionId);
+  if (!found) throw refusal('api-mission-unknown', 'No such mission in the journal.');
+  if (found.op.status !== 'ack' || found.op.intent.input !== input) {
+    throw refusal('api-op-not-reconcilable', 'Proof requires a previously acknowledged intent with the exact input.');
+  }
+  return found;
+}
+
+/**
+ * Duplicate proof: same UUID and exact input as a prior acknowledged intent. A durable
+ * duplicate-proof record precedes the exact helper submit; only native 409 already-started is
+ * accepted (recorded as duplicate-result), then the exact original Run is reconciled read-only.
+ * Any other result is recorded as its static code (journal stays frozen) and the proof fails.
+ */
+export async function runApiDuplicateProof(input, deps = {}) {
+  return runProof(input, deps, 'rw', async (ctx) => {
+    const { missionId } = input;
+    const identity = verifyApiIdentity(ctx);
+    if (apiJournalFreeze(ctx.journal.fold.state).frozen) return refusedResult('duplicate-proof', 'api-journal-frozen', { missionId });
+    const { opId: originalOpId, op } = requireAckedOp(ctx, missionId, input.input);
+    const proofOpId = (ctx.deps.randomUUID ?? randomUUID)();
+    if (!UUID_V4.test(proofOpId)) throw refusal('api-exec-opid', 'Operation id must be a UUIDv4.');
+    try {
+      appendApiRecord(ctx, { type: 'duplicate-proof', opId: proofOpId, originalOpId, podUid: identity.podUid });
+    } catch (error) {
+      return refusedResult('duplicate-proof', error?.id ?? 'api-journal-failed', { missionId });
+    }
+    const fail2 = (code, extra = {}) => staticResult('duplicate-proof', 'unknown', { missionId, opId: proofOpId, originalOpId, code, durable: false, ...extra });
+    let frame;
+    try {
+      frame = await runApiHelperFrame(ctx, identity, [{ opId: proofOpId, verb: 'submit', missionId, input: input.input }]);
+    } catch (error) {
+      if (error?.id === 'api-exec-unsettled') throw error;
+      return fail2(error?.preSpawn ? 'identity-changed' : 'exec-failed'); // proof stays pending (frozen)
+    }
+    const reply = frame.replies[0];
+    const code = reply.kind === 'error' && reply.status === 409 ? reply.code : reply.kind === 'uncertain' ? reply.code : reply.kind === 'accepted' ? 'unexpected-accepted' : reply.kind === 'error' ? reply.code : 'response-invalid';
+    try {
+      appendApiRecord(ctx, { type: 'duplicate-result', opId: proofOpId, code });
+    } catch {
+      return fail2('journal-failure');
+    }
+    if (code !== API_JOURNAL_DUPLICATE_OK_CODE) return fail2(code);
+    // Exact original Run, read-only reconcile of the original input.
+    let again;
+    try {
+      again = await runApiHelperFrame(ctx, identity, [{ opId: (ctx.deps.randomUUID ?? randomUUID)(), verb: 'reconcile', missionId, input: op.intent.input }]);
+    } catch (error) {
+      if (error?.id === 'api-exec-unsettled') throw error;
+      return fail2('reconcile-failed', { duplicateRecorded: true });
+    }
+    const observed = again.replies[0];
+    if (observed.kind !== 'observed' || observed.runId !== op.runId) {
+      return fail2(observed.kind === 'observed' ? 'api-run-mismatch' : (observed.code ?? 'response-invalid'), { duplicateRecorded: true });
+    }
+    try {
+      if (observed.state !== 'running') appendApiRecord(ctx, terminalFields(originalOpId, observed));
+    } catch {
+      return fail2('journal-failure', { duplicateRecorded: true });
+    }
+    return staticResult('duplicate-proof', 'observed', {
+      missionId, opId: proofOpId, originalOpId, runId: op.runId, state: observed.state, code: API_JOURNAL_DUPLICATE_OK_CODE, podUid: identity.podUid,
+    });
+  });
+}
+
+/**
+ * Withheld-response proof: ONE real submit dispatch whose reply is deliberately discarded. The
+ * intent is settled `unknown` (code `response-withheld`) and NO ack is consumed, so a later
+ * exact `reconcile` recovers the original Run (unknown -> ack). Fresh mission only.
+ */
+export async function runApiWithheldResponseProof(input, deps = {}) {
+  const { missionId } = input ?? {};
+  if (typeof missionId !== 'string' || !UUID_V4.test(missionId) || !isCanonicalSyntheticInput(input.input)) {
+    throw refusal('api-proof-args', 'Withheld proof requires a fresh canonical mission and input.');
+  }
+  return runProof(input, deps, 'rw', async (ctx) => {
+    const identity = verifyApiIdentity(ctx);
+    if (findOp(ctx, missionId)) return refusedResult('withheld-proof', 'api-mission-known', { missionId });
+    if (!canStartNewApiMission(ctx.journal.fold)) return refusedResult('withheld-proof', 'api-journal-frozen', { missionId });
+    const opId = (ctx.deps.randomUUID ?? randomUUID)();
+    if (!UUID_V4.test(opId)) throw refusal('api-exec-opid', 'Operation id must be a UUIDv4.');
+    try {
+      appendApiRecord(ctx, buildApiIntentFields({ opId, missionId, input: input.input, identity }));
+    } catch (error) {
+      return refusedResult('withheld-proof', error?.id ?? 'api-journal-failed', { missionId });
+    }
+    try {
+      await runApiHelperFrame(ctx, identity, [{ opId, verb: 'submit', missionId, input: input.input }]);
+    } catch (error) {
+      if (error?.id === 'api-exec-unsettled') throw error;
+      if (error?.preSpawn) {
+        try {
+          appendApiRecord(ctx, { type: 'not-dispatched', opId, code: 'identity-changed' });
+          return staticResult('withheld-proof', 'not-dispatched', { missionId, opId, code: 'identity-changed', podUid: identity.podUid });
+        } catch { /* stays unsettled */ }
+      }
+      return staticResult('withheld-proof', 'unknown', { missionId, opId, code: 'exec-failed', durable: false });
+    }
+    try {
+      appendApiRecord(ctx, { type: 'unknown', opId, code: 'response-withheld' });
+    } catch {
+      return staticResult('withheld-proof', 'unknown', { missionId, opId, code: 'journal-failure', durable: false });
+    }
+    return staticResult('withheld-proof', 'unknown', { missionId, opId, code: 'response-withheld', podUid: identity.podUid });
+  });
+}
+
+/**
+ * Changed-input reconcile proof for API-E1-18 only. Under the same verified slot lock and the
+ * bound journal (read-only: NOTHING is appended), require an acknowledged TERMINAL exact
+ * mission/Run with no uncertainty and an exact current owned Pod, send ONE helper `reconcile`
+ * frame with the deterministic different input, and require a validated HTTP 409
+ * `{code:'execution-mismatch'}` with unchanged final identity and checkpoint. No retry, no submit.
+ */
+export async function proveChangedInputReconcile(input, deps = {}) {
+  const { missionId, runId } = input ?? {};
+  if (typeof missionId !== 'string' || !UUID_V4.test(missionId) || typeof runId !== 'string' || !RUN_ID.test(runId)) {
+    throw refusal('api-proof-args', 'Mismatch proof requires an exact mission UUIDv4 and Run id.');
+  }
+  return runProof(input, deps, 'ro', async (ctx) => {
+    const identity = verifyApiIdentity(ctx);
+    const found = findOp(ctx, missionId);
+    if (!found) return refusedResult('mismatch-proof', 'api-mission-unknown', { missionId });
+    const { op } = found;
+    if (op.status !== 'ack' || op.runId !== runId || op.terminal === null || apiJournalFreeze(ctx.journal.fold.state).frozen) {
+      return refusedResult('mismatch-proof', 'api-op-not-reconcilable', { missionId });
+    }
+    const original = op.intent.input;
+    const changed = original === 'api-e1-mismatch-a' ? 'api-e1-mismatch-b' : 'api-e1-mismatch-a';
+    if (!isCanonicalSyntheticInput(changed) || changed === original) return refusedResult('mismatch-proof', 'api-input-mismatch', { missionId });
+    const before = { ...ctx.journal.checkpoint };
+    let frame;
+    try {
+      frame = await runApiHelperFrame(ctx, identity, [{ opId: (ctx.deps.randomUUID ?? randomUUID)(), verb: 'reconcile', missionId, input: changed }]);
+    } catch (error) {
+      if (error?.id === 'api-exec-unsettled') throw error;
+      return refusedResult('mismatch-proof', error?.preSpawn ? 'api-exec-identity' : 'exec-failed', { missionId });
+    }
+    const reply = frame.replies[0];
+    const checkpointAfter = { ...ctx.journal.checkpoint };
+    if (
+      !frame.finalOk || reply.kind !== 'error' || reply.status !== 409 || reply.code !== 'execution-mismatch' ||
+      !isDeepStrictEqual(before, checkpointAfter)
+    ) {
+      return staticResult('mismatch-proof', 'unexpected', {
+        missionId, runId, code: reply.kind === 'uncertain' || reply.kind === 'error' ? reply.code : 'response-invalid', durable: false,
+      });
+    }
+    return staticResult('mismatch-proof', 'mismatch-observed', {
+      ok: true, exitCode: 0, durable: false, status: 409, code: 'execution-mismatch', missionId, runId, podUid: frame.identity.podUid, checkpoint: before,
+    });
   });
 }

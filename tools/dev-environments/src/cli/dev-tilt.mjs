@@ -14,6 +14,7 @@ import {
   readBoundedStdin,
   runAgentCommand,
 } from '../application/dev-agent-client.mjs';
+import { runApiOperatorCommand } from '../application/dev-api-foundation-client.mjs';
 import { printDevStatus } from '../application/dev-status.mjs';
 import { collectApiFoundationStatusInput } from '../application/dev-status.mjs';
 import { verifyAdmittedApiImage } from '../../../../infra/images/distribution/kind-image-loader.mjs';
@@ -21,6 +22,7 @@ import { collectAgentWorkerStatusInput } from '../application/dev-agent-status.m
 import { readProcessStartTicks } from '../domain/dev-process-identity.mjs';
 import {
   AGENT_COMMANDS,
+  API_COMMANDS,
   environmentSessionRoot,
   isAllocatorRefusal as isSelectionRefusal,
   parseDevCliArgs,
@@ -208,6 +210,36 @@ export async function runDevAgentCommandCli(parsed, options = {}) {
 }
 
 /**
+ * api-submit | api-reconcile | api-get through the owned API exec route.
+ * stdin (submit/reconcile only) is read bounded before any lock is taken. No proof,
+ * mismatch or burst path exists here; different-input reconcile is refused by the
+ * owner function with zero HTTP calls. Prints one static JSON line; never input.
+ *
+ * @param {{ command: string, instance: string, apiArgs: { uuid: string, runUuid: string | null } }} parsed
+ * @param {{ registryRoot?: string, checkout?: string, stdin?: AsyncIterable<Uint8Array | string>, log?: (line: string) => void, deps?: object }} [options]
+ */
+export async function runDevApiCommandCli(parsed, options = {}) {
+  if (!parsed.instance || !parsed.apiArgs || !API_COMMANDS.includes(parsed.command)) {
+    throw refusal('invalid-arguments', `${parsed.command} requires --instance and UUID arguments.`);
+  }
+  const verb = parsed.command.slice('api-'.length);
+  const input =
+    verb === 'get' ? undefined : await readBoundedStdin(options.stdin ?? process.stdin);
+  const result = await runApiOperatorCommand(
+    {
+      registryRoot: options.registryRoot ?? devWorktreeRegistryRoot(),
+      slotId: parsed.instance,
+      verb,
+      missionId: parsed.apiArgs.uuid,
+      ...(verb === 'get' ? { runId: parsed.apiArgs.runUuid } : { input }),
+    },
+    { checkout: options.checkout ?? REPO_ROOT, ...(options.deps ?? {}) },
+  );
+  (options.log ?? ((line) => console.log(line)))(JSON.stringify(result));
+  return result.exitCode;
+}
+
+/**
  * Selected v2 status: read-only. Supplies the real optional-worker input
  * (durable record, current session, frozen manifest, live observation) to
  * printDevStatus; classification stays in classifyAgentWorker.
@@ -314,6 +346,22 @@ if (invokedAsScript) {
         );
       }
       process.exitCode = await runDevAgentCommandCli(parsed);
+    } catch (error) {
+      if (isSelectionRefusal(error)) {
+        console.error(`${error.id}: ${error.message}`);
+        process.exit(1);
+      }
+      throw error;
+    }
+  } else if (API_COMMANDS.includes(parsed.command)) {
+    try {
+      if (readRegistryJson(devWorktreeRegistryRoot())?.version !== 2) {
+        throw refusal(
+          'api-foundation-registry-version',
+          `${parsed.command} requires registry v2.`,
+        );
+      }
+      process.exitCode = await runDevApiCommandCli(parsed);
     } catch (error) {
       if (isSelectionRefusal(error)) {
         console.error(`${error.id}: ${error.message}`);
