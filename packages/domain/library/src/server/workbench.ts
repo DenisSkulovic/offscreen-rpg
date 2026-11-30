@@ -1,0 +1,3275 @@
+import { createHash, randomUUID } from 'node:crypto';
+import type { ExtractTablesWithRelations } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
+import type { NodePgTransaction } from 'drizzle-orm/node-postgres';
+import { DatabaseTransactionError, type Database, type Transaction } from '@offscreen/db';
+import type {
+  ArtifactRef,
+  ArtifactSummary,
+  EvidenceRef,
+  GrantTuple,
+  InvocationId,
+  KnowledgeView,
+  MissionScope,
+  MemberMetadata,
+  MutationReceipt,
+  RevisionRef,
+  Role,
+  Sha256,
+  SourceHandle,
+  UUID,
+} from '../contracts/index.js';
+import {
+  parseEvidenceRef,
+  parseKnowledgeView,
+  parseMemberMetadata,
+  parseMemberPath,
+  parseMissionScope,
+  parseRevisionRef,
+  parseSourceHandle,
+  parseTitle,
+  parseUuid,
+} from '../contracts/identity.js';
+import { parseArtifactRef } from '../contracts/knowledge.js';
+import {
+  type Mutation,
+  type MutationCandidateRole,
+  type MutationRequest,
+  parseMutation,
+  parseMutationRequest,
+} from '../contracts/workbench.js';
+import {
+  buildOpeningOperationCharge,
+  createBudgetPartition,
+  verifyOpeningAdmissionOperationCharge,
+  type BudgetPartition,
+  type StoredCharge,
+} from '../internal/capacity.js';
+import {
+  DocumentVersioningError,
+  type DocumentVersioning,
+} from '@offscreen/document-versioning';
+import {
+  acknowledgePermitIssue,
+  abandonEffectSlot,
+  authorizeOriginPermit,
+  issuePermit,
+  markEffectReturned,
+  quarantineEffectSlot,
+  recoverIssuePermit,
+  replayEffectPermit,
+  retireHolderForRecovery,
+  settleEffectVerified,
+  type ConfirmedRevisionRef,
+  type EffectAttempt,
+  type EffectSlot,
+  type RecoveryKey,
+  createReservedEffectSlot,
+} from '../internal/effects.js';
+import {
+  assertConsultationSourceRole,
+  isConsultationEvidence,
+  projectDocumentContent,
+  verifyConsultationEvidenceBytes,
+} from '../internal/evidence.js';
+import {
+  createNamespaceResolver,
+  type NamespaceDescriptorTuple,
+} from '../internal/namespace.js';
+import { libraryPolicy } from '../internal/transaction.js';
+import {
+  libraryActiveArtifact,
+  libraryArtifactVersion,
+  libraryAttachmentSet,
+  libraryBudgetCharge,
+  libraryMemberSlot,
+  libraryMemberVersion,
+  libraryMutation,
+  libraryRoot,
+  libraryScope,
+  libraryStage,
+} from '../persistence/schema.js';
+import type { ConsultationRecord } from '../contracts/knowledge.js';
+import type {
+  AuthorityPort,
+  EligibleBinding,
+  ExecutorContext,
+  InvocationBinding,
+  NamespaceConfig,
+  NamespaceRef,
+} from './access.js';
+import { captureLibraryValue, LibraryError } from './capture.js';
+import { commitmentNamespace, mutationCommitment } from './identity-codec.js';
+
+const MUTATION_REQUEST_BYTE_CAP = 128 * 1024;
+const MAX_STAGE_ARTIFACTS = 16;
+const MAX_STAGE_MUTATIONS = 32;
+const GENERATION_MAX = 9_007_199_254_740_991n;
+
+type WorkbenchPersistenceSchema = {
+  libraryActiveArtifact: typeof libraryActiveArtifact;
+  libraryArtifactVersion: typeof libraryArtifactVersion;
+  libraryAttachmentSet: typeof libraryAttachmentSet;
+  libraryBudgetCharge: typeof libraryBudgetCharge;
+  libraryMemberSlot: typeof libraryMemberSlot;
+  libraryMemberVersion: typeof libraryMemberVersion;
+  libraryMutation: typeof libraryMutation;
+  libraryScope: typeof libraryScope;
+  libraryStage: typeof libraryStage;
+};
+
+type LibraryQueryTx = NodePgTransaction<
+  WorkbenchPersistenceSchema,
+  ExtractTablesWithRelations<WorkbenchPersistenceSchema>
+>;
+
+function libraryQuery(tx: Transaction): LibraryQueryTx {
+  return tx as unknown as LibraryQueryTx;
+}
+
+export type WorkbenchDependencies = Readonly<{
+  database: Database;
+  authority: AuthorityPort;
+  namespaces: readonly NamespaceConfig[];
+  executor: ExecutorContext;
+}>;
+
+export type MutationDispatchResult = Readonly<{
+  invocationId: InvocationId;
+  requestDigest: Sha256;
+  permitId: UUID;
+  attemptNumber: 1 | 2;
+  confirmedRevision: ConfirmedRevisionRef;
+}>;
+
+const QUARANTINE_DOCUMENT_VERSIONING_CODES = new Set([
+  'invalid-input',
+  'conflict',
+  'parent-mismatch',
+  'incompatible-content',
+  'identity-conflict',
+  'corrupt',
+  'too-large',
+]);
+
+export type WorkbenchBoundMission = Readonly<{
+  scope: MissionScope;
+  view: KnowledgeView;
+}>;
+
+export type MutationReserveResult =
+  | MutationReceipt
+  | Readonly<{
+      disposition: 'pending';
+      invocationId: InvocationId;
+      requestDigest: Sha256;
+    }>;
+
+function digestUtf8Canonical(canonical: string): Sha256 {
+  return createHash('sha256').update(canonical).digest('hex') as Sha256;
+}
+
+function propagateTransactionError(error: unknown): never {
+  if (error instanceof LibraryError) {
+    throw error;
+  }
+  if (error instanceof DatabaseTransactionError && error.category === 'commit-unknown') {
+    throw new LibraryError('uncertain');
+  }
+  throw error;
+}
+
+function missionScopeEqual(left: MissionScope, right: MissionScope): boolean {
+  return (
+    left.ownerId === right.ownerId &&
+    left.campaignId === right.campaignId &&
+    left.operationId === right.operationId &&
+    left.missionId === right.missionId
+  );
+}
+
+function viewsMatch(expected: KnowledgeView, actual: KnowledgeView): boolean {
+  return (
+    expected.storyRoot.libraryId === actual.storyRoot.libraryId &&
+    expected.storyRoot.rootId === actual.storyRoot.rootId &&
+    expected.storyRoot.digest === actual.storyRoot.digest &&
+    expected.storyRoot.format === actual.storyRoot.format &&
+    expected.attachments.id === actual.attachments.id &&
+    expected.attachments.digest === actual.attachments.digest
+  );
+}
+
+function grantsEqual(
+  left: readonly GrantTuple[],
+  right: readonly GrantTuple[],
+): boolean {
+  if (left.length !== right.length) {
+    return false;
+  }
+  for (let index = 0; index < left.length; index += 1) {
+    const a = left[index]!;
+    const b = right[index]!;
+    for (let field = 0; field < 5; field += 1) {
+      if (a[field] !== b[field]) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+function grantTuplesFromStageRow(
+  row: typeof libraryStage.$inferSelect,
+): GrantTuple[] {
+  const stored = row.capturedGrantTuples;
+  if (!Array.isArray(stored)) {
+    throw new LibraryError('corrupt');
+  }
+  return stored as GrantTuple[];
+}
+
+function generationFromSql(value: bigint): number {
+  if (value < 1n || value > GENERATION_MAX) {
+    throw new LibraryError('corrupt');
+  }
+  const asNumber = Number(value);
+  if (!Number.isSafeInteger(asNumber)) {
+    throw new LibraryError('corrupt');
+  }
+  return asNumber;
+}
+
+function revisionsMatch(
+  left: RevisionRef,
+  documentId: UUID,
+  revisionId: string,
+  generation: bigint,
+): boolean {
+  return (
+    left.documentId === documentId &&
+    left.revisionId === revisionId &&
+    left.generation === generationFromSql(generation)
+  );
+}
+
+function assertHandleView(handle: SourceHandle, view: KnowledgeView): void {
+  if (!viewsMatch(view, handle.view)) {
+    throw new LibraryError('invalid-input');
+  }
+}
+
+type CapturedMissionMutationInput = Readonly<{
+  scope: MissionScope;
+  view: KnowledgeView;
+  request: MutationRequest;
+}>;
+
+function captureMissionMutationInput(
+  bound: WorkbenchBoundMission,
+  rawRequest: MutationRequest,
+): CapturedMissionMutationInput {
+  const capturedScope = captureLibraryValue(bound.scope, MUTATION_REQUEST_BYTE_CAP);
+  const capturedView = captureLibraryValue(bound.view, MUTATION_REQUEST_BYTE_CAP);
+  const capturedRequest = captureLibraryValue(rawRequest, MUTATION_REQUEST_BYTE_CAP);
+  return {
+    scope: parseMissionScope(capturedScope),
+    view: parseKnowledgeView(capturedView),
+    request: parseMutationRequest(capturedRequest),
+  };
+}
+
+function mutationRequestCommitment(
+  scope: MissionScope,
+  stageId: UUID,
+  request: MutationRequest,
+): Readonly<{ canonical: string; digest: Sha256 }> {
+  const commitment = mutationCommitment(scope, stageId, request);
+  return { canonical: commitment.canonical, digest: commitment.digest };
+}
+
+function assertInvocationBinding(
+  binding: InvocationBinding,
+  scope: MissionScope,
+  stageId: UUID,
+  canonical: string,
+  digest: Sha256,
+  request: MutationRequest,
+): void {
+  if (!missionScopeEqual(binding.scope, scope)) {
+    throw new LibraryError('not-eligible');
+  }
+  if (binding.stageId !== stageId) {
+    throw new LibraryError('not-eligible');
+  }
+  if (binding.invocationId !== request.invocationId) {
+    throw new LibraryError('not-eligible');
+  }
+  if (binding.requestDigest !== digest) {
+    throw new LibraryError('not-eligible');
+  }
+  if (binding.expectedFence !== request.expectedFence) {
+    throw new LibraryError('not-eligible');
+  }
+}
+
+function assertEligibleRunning(binding: EligibleBinding, scope: MissionScope, view: KnowledgeView): void {
+  if (binding.phase !== 'running') {
+    throw new LibraryError('not-eligible');
+  }
+  if (!missionScopeEqual(binding.reservation.scope, scope)) {
+    throw new LibraryError('conflict');
+  }
+  if (!viewsMatch(binding.view, view)) {
+    throw new LibraryError('conflict');
+  }
+  if (!grantsEqual(binding.grants, binding.reservation.base.grants)) {
+    throw new LibraryError('conflict');
+  }
+}
+
+function consultationIds(provenance: readonly EvidenceRef[]): UUID[] {
+  const ids: UUID[] = [];
+  for (const entry of provenance) {
+    if (!isConsultationEvidence(entry)) {
+      continue;
+    }
+    ids.push(entry.consultationId);
+  }
+  return ids;
+}
+
+function mutationProvenance(mutation: Mutation): readonly EvidenceRef[] {
+  if (
+    mutation.kind === 'create-scratch' ||
+    mutation.kind === 'revise-scratch' ||
+    mutation.kind === 'discard'
+  ) {
+    return [];
+  }
+  return mutation.provenance;
+}
+
+function validateProvenanceRules(
+  mutation: Mutation,
+  creative: boolean,
+  reservedSceneId: UUID,
+): void {
+  if (
+    mutation.kind === 'create-scratch' ||
+    mutation.kind === 'revise-scratch' ||
+    mutation.kind === 'discard'
+  ) {
+    return;
+  }
+  if (!creative) {
+    throw new LibraryError('not-eligible');
+  }
+  const provenance = mutation.provenance;
+  if (provenance.length < 1) {
+    throw new LibraryError('not-eligible');
+  }
+  let hasConsultation = false;
+  let hasReservedScene = false;
+  for (const entry of provenance) {
+    if ('kind' in entry && entry.kind === 'reserved-scene') {
+      if (entry.sceneId !== reservedSceneId) {
+        throw new LibraryError('not-eligible');
+      }
+      hasReservedScene = true;
+      continue;
+    }
+    if (!isConsultationEvidence(entry)) {
+      throw new LibraryError('not-eligible');
+    }
+    hasConsultation = true;
+    if (
+      mutation.kind === 'create-candidate' &&
+      mutation.role === 'private-possibility' &&
+      entry.relation === 'supports'
+    ) {
+      throw new LibraryError('not-eligible');
+    }
+    if (
+      entry.relation === 'attributed-report' &&
+      mutation.kind === 'create-candidate' &&
+      mutation.role !== 'attributed-lore'
+    ) {
+      throw new LibraryError('not-eligible');
+    }
+  }
+  if (!hasConsultation && !hasReservedScene) {
+    throw new LibraryError('not-eligible');
+  }
+}
+
+function requiresCreativePermission(mutation: Mutation): boolean {
+  return (
+    mutation.kind === 'create-candidate' ||
+    mutation.kind === 'revise-candidate' ||
+    mutation.kind === 'revise-member'
+  );
+}
+
+async function verifyOperationCharge(
+  tx: Transaction,
+  binding: EligibleBinding,
+  operationId: UUID,
+): Promise<void> {
+  const budgetId = binding.reservation.budgetId;
+  const rows = await libraryQuery(tx)
+    .select()
+    .from(libraryBudgetCharge)
+    .where(eq(libraryBudgetCharge.budgetId, budgetId));
+  let partition = createBudgetPartition(budgetId);
+  for (const row of rows) {
+    const stored: StoredCharge = {
+      budgetId: row.budgetId,
+      kind: row.chargeKind as StoredCharge['kind'],
+      logicalKey: row.logicalKey,
+      canonical: row.bindingCanonical,
+      digest: row.bindingDigest,
+      units: row.units,
+      chargedBytes: row.chargedBytes.toString(),
+    };
+    if (digestUtf8Canonical(row.bindingCanonical) !== row.bindingDigest) {
+      throw new LibraryError('corrupt');
+    }
+    const key = `${stored.kind}:${stored.logicalKey}`;
+    if (partition.charges.has(key)) {
+      throw new LibraryError('corrupt');
+    }
+    partition = {
+      ...partition,
+      charges: new Map(partition.charges).set(key, stored),
+    };
+  }
+  const operationCharge = buildOpeningOperationCharge(
+    {
+      ...binding.reservation,
+      namespace: {
+        scopeId: binding.reservation.namespace.storageScopeId,
+        namespaceDigest: binding.reservation.namespace.namespaceDigest,
+      },
+    },
+    operationId,
+  );
+  verifyOpeningAdmissionOperationCharge(partition, operationCharge);
+}
+
+async function assertNamespaceBinding(
+  tx: Transaction,
+  stageScopeId: UUID,
+  namespaceDigest: Sha256,
+): Promise<void> {
+  const [scope] = await libraryQuery(tx)
+    .select()
+    .from(libraryScope)
+    .where(eq(libraryScope.id, stageScopeId));
+  if (scope === undefined) {
+    throw new LibraryError('corrupt');
+  }
+  if (scope.namespaceDigest !== namespaceDigest) {
+    throw new LibraryError('conflict');
+  }
+}
+
+function artifactSummaryFromVersionRow(
+  ref: ArtifactRef,
+  row: typeof libraryArtifactVersion.$inferSelect,
+): ArtifactSummary {
+  const revision = {
+    documentId: String(row.documentId),
+    revisionId: String(row.revisionId),
+    generation: generationFromSql(row.generation),
+  };
+  if (row.kind === 'scratch') {
+    const stored = row.metadata;
+    if (typeof stored !== 'object' || stored === null) {
+      throw new LibraryError('corrupt');
+    }
+    const titleValue = (stored as { title?: unknown }).title;
+    if (titleValue === undefined) {
+      throw new LibraryError('corrupt');
+    }
+    return {
+      kind: 'scratch',
+      artifact: ref,
+      title: parseTitle(titleValue),
+      revision,
+    };
+  }
+  if (row.kind !== 'candidate') {
+    throw new LibraryError('corrupt');
+  }
+  if (row.targetPath === null) {
+    throw new LibraryError('corrupt');
+  }
+  return {
+    kind: 'candidate',
+    artifact: ref,
+    targetPath: row.targetPath,
+    baseVersionId:
+      row.targetBaseVersionId === null
+        ? null
+        : (String(row.targetBaseVersionId) as UUID),
+    metadata: parseMemberMetadata(row.metadata),
+    revision,
+  };
+}
+
+async function projectMutationReceipt(
+  tx: Transaction,
+  stageId: UUID,
+  mutationRow: typeof libraryMutation.$inferSelect,
+): Promise<MutationReceipt> {
+  const invocationId = mutationRow.invocationId as InvocationId;
+
+  if (mutationRow.status === 'discarded') {
+    return { disposition: 'discarded', invocationId };
+  }
+
+  if (mutationRow.status === 'pending') {
+    throw new LibraryError('not-eligible');
+  }
+
+  if (
+    mutationRow.status === 'refused' ||
+    mutationRow.status === 'quarantined'
+  ) {
+    throw new LibraryError('not-eligible');
+  }
+
+  if (mutationRow.status !== 'applied') {
+    throw new LibraryError('corrupt');
+  }
+
+  if (
+    mutationRow.settledFence === null ||
+    mutationRow.reservedArtifactId === null ||
+    mutationRow.reservedArtifactVersionId === null
+  ) {
+    throw new LibraryError('corrupt');
+  }
+
+  const artifactId = mutationRow.reservedArtifactId as UUID;
+  const versionId = mutationRow.reservedArtifactVersionId as UUID;
+  const artifactRef: ArtifactRef = { stageId, artifactId, versionId };
+
+  const [pointer] = await libraryQuery(tx)
+    .select()
+    .from(libraryActiveArtifact)
+    .where(
+      and(
+        eq(libraryActiveArtifact.stageId, stageId),
+        eq(libraryActiveArtifact.artifactId, artifactId),
+      ),
+    );
+  if (pointer === undefined || String(pointer.versionId) !== versionId) {
+    return { disposition: 'superseded', invocationId };
+  }
+
+  const [versionRow] = await libraryQuery(tx)
+    .select()
+    .from(libraryArtifactVersion)
+    .where(
+      and(
+        eq(libraryArtifactVersion.stageId, stageId),
+        eq(libraryArtifactVersion.artifactId, artifactId),
+        eq(libraryArtifactVersion.versionId, versionId),
+      ),
+    );
+  if (versionRow === undefined) {
+    throw new LibraryError('corrupt');
+  }
+
+  return {
+    disposition: 'applied',
+    invocationId,
+    requestDigest: mutationRow.requestDigest as Sha256,
+    settledFence: mutationRow.settledFence,
+    artifact: artifactSummaryFromVersionRow(artifactRef, versionRow),
+  };
+}
+
+async function loadStoryAttachmentId(
+  tx: Transaction,
+  attachmentSetId: UUID,
+  storyLibraryId: UUID,
+): Promise<UUID> {
+  const [setRow] = await libraryQuery(tx)
+    .select()
+    .from(libraryAttachmentSet)
+    .where(eq(libraryAttachmentSet.id, attachmentSetId));
+  if (
+    setRow === undefined ||
+    setRow.storyLibraryId !== storyLibraryId
+  ) {
+    throw new LibraryError('corrupt');
+  }
+  return setRow.storyAttachmentId as UUID;
+}
+
+async function assertStoryMemberForRevision(
+  tx: Transaction,
+  stageRow: typeof libraryStage.$inferSelect,
+  view: KnowledgeView,
+  handle: SourceHandle,
+  storyAttachmentId: UUID,
+): Promise<
+  Readonly<{ slotId: UUID; memberVersionId: UUID; libraryId: UUID; documentId: UUID }>
+> {
+  assertHandleView(handle, view);
+  if (handle.attachmentId !== storyAttachmentId) {
+    throw new LibraryError('not-eligible');
+  }
+  const libraryId = view.storyRoot.libraryId;
+  const supplied = await libraryQuery(tx).execute(sql`
+    SELECT s.id AS slot_id, v.id AS version_id, v.document_id AS document_id
+    FROM library_member_version v
+    INNER JOIN library_member_slot s
+      ON s.library_id = v.library_id
+      AND s.id = v.slot_id
+      AND s.scope_id = v.scope_id
+      AND s.document_id = v.document_id
+    WHERE v.library_id = ${libraryId}
+      AND v.id = ${handle.memberVersionId}
+  `);
+  const suppliedRows = supplied.rows as Array<Record<string, unknown>>;
+  if (suppliedRows.length !== 1 || suppliedRows[0] === undefined) {
+    throw new LibraryError('not-found');
+  }
+  const newest = await libraryQuery(tx).execute(sql`
+    SELECT v.id AS version_id
+    FROM library_member_slot s
+    LEFT JOIN LATERAL (
+      SELECT id
+      FROM library_member_version v
+      WHERE v.library_id = s.library_id
+        AND v.slot_id = s.id
+        AND v.ordinal <= ${stageRow.storyOrdinal}
+      ORDER BY v.ordinal DESC
+      LIMIT 1
+    ) v ON true
+    WHERE s.library_id = ${libraryId}
+      AND s.id = ${suppliedRows[0].slot_id}
+      AND s.born_ordinal <= ${stageRow.storyOrdinal}
+  `);
+  const newestRows = newest.rows as Array<Record<string, unknown>>;
+  if (
+    newestRows.length !== 1 ||
+    newestRows[0] === undefined ||
+    String(newestRows[0].version_id) !== String(suppliedRows[0].version_id)
+  ) {
+    throw new LibraryError('not-found');
+  }
+  return {
+    slotId: String(suppliedRows[0].slot_id) as UUID,
+    memberVersionId: String(suppliedRows[0].version_id) as UUID,
+    libraryId,
+    documentId: String(suppliedRows[0].document_id) as UUID,
+  };
+}
+
+async function loadActiveArtifactVersion(
+  tx: Transaction,
+  stageId: UUID,
+  ref: ArtifactRef,
+  expectedKind?: 'scratch' | 'candidate',
+): Promise<typeof libraryArtifactVersion.$inferSelect> {
+  if (ref.stageId !== stageId) {
+    throw new LibraryError('not-found');
+  }
+  const [pointer] = await libraryQuery(tx)
+    .select()
+    .from(libraryActiveArtifact)
+    .where(
+      and(
+        eq(libraryActiveArtifact.stageId, stageId),
+        eq(libraryActiveArtifact.artifactId, ref.artifactId),
+      ),
+    );
+  if (pointer === undefined || String(pointer.versionId) !== ref.versionId) {
+    throw new LibraryError('not-found');
+  }
+  const [versionRow] = await libraryQuery(tx)
+    .select()
+    .from(libraryArtifactVersion)
+    .where(
+      and(
+        eq(libraryArtifactVersion.stageId, stageId),
+        eq(libraryArtifactVersion.artifactId, ref.artifactId),
+        eq(libraryArtifactVersion.versionId, ref.versionId),
+      ),
+    );
+  if (versionRow === undefined) {
+    throw new LibraryError('not-found');
+  }
+  if (expectedKind !== undefined && versionRow.kind !== expectedKind) {
+    throw new LibraryError('not-eligible');
+  }
+  return versionRow;
+}
+
+async function assertNoPathPrefixCollision(
+  tx: Transaction,
+  stageId: UUID,
+  path: string,
+): Promise<void> {
+  const pointers = await libraryQuery(tx)
+    .select()
+    .from(libraryActiveArtifact)
+    .where(eq(libraryActiveArtifact.stageId, stageId));
+  for (const pointer of pointers) {
+    if (pointer.targetPath === null) {
+      continue;
+    }
+    const existing = pointer.targetPath;
+    if (
+      existing === path ||
+      existing.startsWith(`${path}/`) ||
+      path.startsWith(`${existing}/`)
+    ) {
+      throw new LibraryError('conflict');
+    }
+  }
+}
+
+async function assertNewCandidatePath(
+  tx: Transaction,
+  stageId: UUID,
+  libraryId: UUID,
+  path: string,
+): Promise<void> {
+  const [slotCollision] = await libraryQuery(tx)
+    .select({ id: libraryMemberSlot.id })
+    .from(libraryMemberSlot)
+    .where(and(eq(libraryMemberSlot.libraryId, libraryId), eq(libraryMemberSlot.path, path)));
+  if (slotCollision !== undefined) {
+    throw new LibraryError('conflict');
+  }
+  const [activeCollision] = await libraryQuery(tx)
+    .select({ artifactId: libraryActiveArtifact.artifactId })
+    .from(libraryActiveArtifact)
+    .where(
+      and(
+        eq(libraryActiveArtifact.stageId, stageId),
+        eq(libraryActiveArtifact.targetPath, path),
+      ),
+    );
+  if (activeCollision !== undefined) {
+    throw new LibraryError('conflict');
+  }
+  await assertNoPathPrefixCollision(tx, stageId, path);
+}
+
+async function assertMutationCapacity(
+  tx: Transaction,
+  stageId: UUID,
+  createsArtifact: boolean,
+): Promise<void> {
+  if (createsArtifact) {
+    const pointers = await libraryQuery(tx)
+      .select({ artifactId: libraryActiveArtifact.artifactId })
+      .from(libraryActiveArtifact)
+      .where(eq(libraryActiveArtifact.stageId, stageId));
+    if (pointers.length >= MAX_STAGE_ARTIFACTS) {
+      throw new LibraryError('limit-exceeded');
+    }
+  }
+  const receipts = await libraryQuery(tx)
+    .select({ invocationId: libraryMutation.invocationId })
+    .from(libraryMutation)
+    .where(
+      and(
+        eq(libraryMutation.stageId, stageId),
+        ne(libraryMutation.status, 'refused'),
+      ),
+    );
+  if (receipts.length >= MAX_STAGE_MUTATIONS) {
+    throw new LibraryError('limit-exceeded');
+  }
+}
+
+function effectSlotFromCommitment(
+  invocationId: InvocationId,
+  canonical: string,
+  digest: Sha256,
+): ReturnType<typeof createReservedEffectSlot> {
+  return createReservedEffectSlot({
+    originalItemId: parseUuid(String(invocationId)),
+    originalCanonical: canonical,
+    originalDigest: digest,
+  });
+}
+
+type ReservedMutationIds = Readonly<{
+  artifactId: UUID;
+  documentId: UUID;
+  versionId: UUID;
+  baseArtifactId: UUID | null;
+  baseArtifactVersionId: UUID | null;
+  baseLibraryId: UUID | null;
+  baseSlotId: UUID | null;
+  baseMemberVersionId: UUID | null;
+}>;
+
+async function resolveReservedIds(
+  tx: Transaction,
+  stageRow: typeof libraryStage.$inferSelect,
+  view: KnowledgeView,
+  request: MutationRequest,
+  storyAttachmentId: UUID,
+): Promise<ReservedMutationIds> {
+  const stageId = stageRow.id as UUID;
+  const mutation = request.mutation;
+  const artifactId = parseUuid(randomUUID());
+  const versionId = parseUuid(randomUUID());
+
+  switch (mutation.kind) {
+    case 'create-scratch': {
+      return {
+        artifactId,
+        documentId: parseUuid(randomUUID()),
+        versionId,
+        baseArtifactId: null,
+        baseArtifactVersionId: null,
+        baseLibraryId: null,
+        baseSlotId: null,
+        baseMemberVersionId: null,
+      };
+    }
+    case 'create-candidate': {
+      return {
+        artifactId,
+        documentId: parseUuid(randomUUID()),
+        versionId,
+        baseArtifactId: null,
+        baseArtifactVersionId: null,
+        baseLibraryId: null,
+        baseSlotId: null,
+        baseMemberVersionId: null,
+      };
+    }
+    case 'revise-scratch': {
+      const versionRow = await loadActiveArtifactVersion(
+        tx,
+        stageId,
+        mutation.artifact,
+        'scratch',
+      );
+      if (
+        !revisionsMatch(
+          mutation.expectedRevision,
+          versionRow.documentId as UUID,
+          String(versionRow.revisionId),
+          versionRow.generation,
+        )
+      ) {
+        throw new LibraryError('conflict');
+      }
+      return {
+        artifactId: mutation.artifact.artifactId,
+        documentId: versionRow.documentId as UUID,
+        versionId: parseUuid(randomUUID()),
+        baseArtifactId: mutation.artifact.artifactId,
+        baseArtifactVersionId: mutation.artifact.versionId,
+        baseLibraryId: null,
+        baseSlotId: null,
+        baseMemberVersionId: null,
+      };
+    }
+    case 'revise-candidate': {
+      const versionRow = await loadActiveArtifactVersion(
+        tx,
+        stageId,
+        mutation.artifact,
+        'candidate',
+      );
+      if (
+        !revisionsMatch(
+          mutation.expectedRevision,
+          versionRow.documentId as UUID,
+          String(versionRow.revisionId),
+          versionRow.generation,
+        )
+      ) {
+        throw new LibraryError('conflict');
+      }
+      return {
+        artifactId: mutation.artifact.artifactId,
+        documentId: versionRow.documentId as UUID,
+        versionId: parseUuid(randomUUID()),
+        baseArtifactId: mutation.artifact.artifactId,
+        baseArtifactVersionId: mutation.artifact.versionId,
+        baseLibraryId: null,
+        baseSlotId: null,
+        baseMemberVersionId: null,
+      };
+    }
+    case 'revise-member': {
+      const member = await assertStoryMemberForRevision(
+        tx,
+        stageRow,
+        view,
+        mutation.source,
+        storyAttachmentId,
+      );
+      return {
+        artifactId,
+        documentId: member.documentId,
+        versionId,
+        baseArtifactId: null,
+        baseArtifactVersionId: null,
+        baseLibraryId: member.libraryId,
+        baseSlotId: member.slotId,
+        baseMemberVersionId: member.memberVersionId,
+      };
+    }
+    case 'discard': {
+      await loadActiveArtifactVersion(tx, stageId, mutation.artifact);
+      return {
+        artifactId: mutation.artifact.artifactId,
+        documentId: parseUuid(randomUUID()),
+        versionId: mutation.artifact.versionId,
+        baseArtifactId: null,
+        baseArtifactVersionId: null,
+        baseLibraryId: null,
+        baseSlotId: null,
+        baseMemberVersionId: null,
+      };
+    }
+    default: {
+      const _exhaustive: never = mutation;
+      return _exhaustive;
+    }
+  }
+}
+
+async function validateMutationTargets(
+  tx: Transaction,
+  stageRow: typeof libraryStage.$inferSelect,
+  view: KnowledgeView,
+  request: MutationRequest,
+  binding: EligibleBinding,
+  storyAttachmentId: UUID,
+): Promise<void> {
+  const mutation = request.mutation;
+  const stageId = stageRow.id as UUID;
+  const creative = binding.creativePermission === 'descriptive';
+
+  if (requiresCreativePermission(mutation) && !creative) {
+    throw new LibraryError('not-eligible');
+  }
+
+  if (mutation.kind === 'create-candidate') {
+    await assertNewCandidatePath(tx, stageId, view.storyRoot.libraryId, mutation.path);
+    validateProvenanceRules(mutation, creative, binding.reservation.sceneId);
+  }
+
+  if (mutation.kind === 'revise-member') {
+    await assertStoryMemberForRevision(
+      tx,
+      stageRow,
+      view,
+      mutation.source,
+      storyAttachmentId,
+    );
+    validateProvenanceRules(mutation, creative, binding.reservation.sceneId);
+  }
+
+  if (mutation.kind === 'revise-candidate') {
+    validateProvenanceRules(mutation, creative, binding.reservation.sceneId);
+  }
+
+  if (mutation.kind === 'create-scratch' || mutation.kind === 'create-candidate') {
+    await assertMutationCapacity(tx, stageId, true);
+    return;
+  }
+
+  if (mutation.kind === 'revise-scratch') {
+    await loadActiveArtifactVersion(tx, stageId, mutation.artifact, 'scratch');
+    await assertMutationCapacity(tx, stageId, false);
+    return;
+  }
+
+  if (mutation.kind === 'revise-candidate') {
+    await loadActiveArtifactVersion(tx, stageId, mutation.artifact, 'candidate');
+    await assertMutationCapacity(tx, stageId, false);
+    return;
+  }
+
+  if (mutation.kind === 'revise-member') {
+    await assertMutationCapacity(tx, stageId, true);
+    return;
+  }
+}
+
+async function verifyConsultations(
+  tx: Transaction,
+  authority: AuthorityPort,
+  scope: MissionScope,
+  mutation: Mutation,
+): Promise<void> {
+  if (
+    mutation.kind === 'create-scratch' ||
+    mutation.kind === 'revise-scratch' ||
+    mutation.kind === 'discard'
+  ) {
+    return;
+  }
+  const ids = consultationIds(mutation.provenance);
+  if (ids.length === 0) {
+    return;
+  }
+  const records = await authority.checkConsultations(tx, scope, ids);
+  if (records.length !== ids.length) {
+    throw new LibraryError('not-eligible');
+  }
+  const seen = new Set(records.map((record) => record.consultationId));
+  for (const id of ids) {
+    if (!seen.has(id)) {
+      throw new LibraryError('not-eligible');
+    }
+  }
+}
+
+async function assertNoOtherPending(
+  tx: Transaction,
+  stageId: UUID,
+  invocationId: UUID,
+): Promise<void> {
+  const [pending] = await libraryQuery(tx)
+    .select()
+    .from(libraryMutation)
+    .where(
+      and(eq(libraryMutation.stageId, stageId), eq(libraryMutation.status, 'pending')),
+    );
+  if (pending === undefined) {
+    return;
+  }
+  if (pending.invocationId !== invocationId) {
+    throw new LibraryError('busy');
+  }
+}
+
+type MutationTransactionInput = CapturedMissionMutationInput &
+  Readonly<{
+    remainingMs: number;
+    discardOnly: boolean;
+  }>;
+
+async function runMutationReserveTransaction(
+  deps: WorkbenchDependencies,
+  input: MutationTransactionInput,
+): Promise<MutationReserveResult | MutationReceipt> {
+  const { scope, view, request } = input;
+
+  return deps.database.transaction(
+    libraryPolicy('mutation', input.remainingMs),
+    async (tx) => {
+      const binding = await deps.authority.lockEligible(tx, {
+        scope,
+        expectedView: view,
+        action: 'reserve',
+        invocationId: request.invocationId,
+      });
+
+      assertEligibleRunning(binding, scope, view);
+      if (binding.invocation === null) {
+        throw new LibraryError('not-eligible');
+      }
+
+      const [stageRow] = await libraryQuery(tx)
+        .select()
+        .from(libraryStage)
+        .where(eq(libraryStage.missionId, scope.missionId))
+        .for('update');
+      if (stageRow === undefined) {
+        throw new LibraryError('corrupt');
+      }
+      if (stageRow.state !== 'open') {
+        throw new LibraryError('not-eligible');
+      }
+      if (stageRow.id !== binding.invocation.stageId) {
+        throw new LibraryError('not-eligible');
+      }
+      if (stageRow.storyScopeId !== binding.reservation.namespace.storageScopeId) {
+        throw new LibraryError('conflict');
+      }
+      if (
+        stageRow.storyLibraryId !== view.storyRoot.libraryId ||
+        stageRow.storyRootId !== view.storyRoot.rootId ||
+        stageRow.attachmentSetId !== view.attachments.id
+      ) {
+        throw new LibraryError('not-eligible');
+      }
+      const stageGrants = grantTuplesFromStageRow(stageRow);
+      if (!grantsEqual(stageGrants, binding.grants)) {
+        throw new LibraryError('not-eligible');
+      }
+
+      const commitment = mutationRequestCommitment(
+        scope,
+        stageRow.id as UUID,
+        request,
+      );
+      assertInvocationBinding(
+        binding.invocation,
+        scope,
+        stageRow.id as UUID,
+        commitment.canonical,
+        commitment.digest,
+        request,
+      );
+
+      const [existing] = await libraryQuery(tx)
+        .select()
+        .from(libraryMutation)
+        .where(
+          and(
+            eq(libraryMutation.stageId, stageRow.id),
+            eq(libraryMutation.invocationId, request.invocationId),
+          ),
+        );
+
+      if (existing !== undefined) {
+        if (
+          existing.requestCanonical !== commitment.canonical ||
+          existing.requestDigest !== commitment.digest
+        ) {
+          throw new LibraryError('conflict');
+        }
+        if (existing.status === 'pending') {
+          return {
+            disposition: 'pending',
+            invocationId: request.invocationId,
+            requestDigest: commitment.digest,
+          };
+        }
+        return projectMutationReceipt(tx, stageRow.id as UUID, existing);
+      }
+
+      await assertNamespaceBinding(
+        tx,
+        parseUuid(String(stageRow.storyScopeId)),
+        binding.reservation.namespace.namespaceDigest,
+      );
+
+      await verifyOperationCharge(tx, binding, scope.operationId);
+
+      if (input.discardOnly) {
+        if (request.mutation.kind !== 'discard') {
+          throw new LibraryError('invalid-input');
+        }
+        if (request.expectedFence !== stageRow.fence) {
+          throw new LibraryError('conflict');
+        }
+        await assertNoOtherPending(
+          tx,
+          parseUuid(String(stageRow.id)),
+          parseUuid(String(request.invocationId)),
+        );
+        await verifyConsultations(tx, deps.authority, scope, request.mutation);
+        const storyAttachmentId = await loadStoryAttachmentId(
+          tx,
+          parseUuid(String(stageRow.attachmentSetId)),
+          parseUuid(String(stageRow.storyLibraryId)),
+        );
+        await validateMutationTargets(tx, stageRow, view, request, binding, storyAttachmentId);
+        const reserved = await resolveReservedIds(
+          tx,
+          stageRow,
+          view,
+          request,
+          storyAttachmentId,
+        );
+        const newFence = stageRow.fence + 1;
+        await libraryQuery(tx)
+          .delete(libraryActiveArtifact)
+          .where(
+            and(
+              eq(libraryActiveArtifact.stageId, stageRow.id),
+              eq(libraryActiveArtifact.artifactId, reserved.artifactId),
+            ),
+          );
+        const pendingPointer =
+          stageRow.pendingInvocationId === request.invocationId
+            ? null
+            : stageRow.pendingInvocationId;
+        await libraryQuery(tx)
+          .update(libraryStage)
+          .set({
+            fence: newFence,
+            pendingInvocationId: pendingPointer,
+          })
+          .where(eq(libraryStage.id, stageRow.id));
+        await libraryQuery(tx).insert(libraryMutation).values({
+          stageId: stageRow.id,
+          invocationId: request.invocationId,
+          requestDigest: commitment.digest,
+          requestCanonical: commitment.canonical,
+          scopeId: stageRow.storyScopeId,
+          namespaceDigest: binding.reservation.namespace.namespaceDigest,
+          expectedFence: request.expectedFence,
+          reservedArtifactId: reserved.artifactId,
+          reservedDocumentId: null,
+          reservedArtifactVersionId: reserved.versionId,
+          baseArtifactId: null,
+          baseArtifactVersionId: null,
+          baseLibraryId: null,
+          baseSlotId: null,
+          baseMemberVersionId: null,
+          status: 'discarded',
+          settledFence: newFence,
+          settledDigest: null,
+          outcomeCode: null,
+          attemptCount: 0,
+          permitState: [],
+        });
+        return {
+          disposition: 'discarded',
+          invocationId: request.invocationId,
+        };
+      }
+
+      if (request.mutation.kind === 'discard') {
+        throw new LibraryError('invalid-input');
+      }
+
+      if (request.expectedFence !== stageRow.fence) {
+        throw new LibraryError('conflict');
+      }
+
+      await assertNoOtherPending(
+        tx,
+        parseUuid(String(stageRow.id)),
+        parseUuid(String(request.invocationId)),
+      );
+
+      const storyAttachmentId = await loadStoryAttachmentId(
+        tx,
+        parseUuid(String(stageRow.attachmentSetId)),
+        parseUuid(String(stageRow.storyLibraryId)),
+      );
+
+      await verifyConsultations(tx, deps.authority, scope, request.mutation);
+      await validateMutationTargets(
+        tx,
+        stageRow,
+        view,
+        request,
+        binding,
+        storyAttachmentId,
+      );
+
+      const reserved = await resolveReservedIds(
+        tx,
+        stageRow,
+        view,
+        request,
+        storyAttachmentId,
+      );
+
+      await libraryQuery(tx).insert(libraryMutation).values({
+        stageId: stageRow.id,
+        invocationId: request.invocationId,
+        requestDigest: commitment.digest,
+        requestCanonical: commitment.canonical,
+        scopeId: stageRow.storyScopeId,
+        namespaceDigest: binding.reservation.namespace.namespaceDigest,
+        expectedFence: request.expectedFence,
+        reservedArtifactId: reserved.artifactId,
+        reservedDocumentId: reserved.documentId,
+        reservedArtifactVersionId: reserved.versionId,
+        baseArtifactId: reserved.baseArtifactId,
+        baseArtifactVersionId: reserved.baseArtifactVersionId,
+        baseLibraryId: reserved.baseLibraryId,
+        baseSlotId: reserved.baseSlotId,
+        baseMemberVersionId: reserved.baseMemberVersionId,
+        status: 'pending',
+        settledFence: null,
+        settledDigest: null,
+        outcomeCode: null,
+        attemptCount: 0,
+        permitState: [
+          effectSlotFromCommitment(
+            request.invocationId,
+            commitment.canonical,
+            commitment.digest,
+          ),
+        ],
+      });
+
+      await libraryQuery(tx)
+        .update(libraryStage)
+        .set({ pendingInvocationId: request.invocationId })
+        .where(eq(libraryStage.id, stageRow.id));
+
+      return {
+        disposition: 'pending',
+        invocationId: request.invocationId,
+        requestDigest: commitment.digest,
+      };
+    },
+  );
+}
+
+export async function reserveMutation(
+  deps: WorkbenchDependencies,
+  bound: WorkbenchBoundMission,
+  request: MutationRequest,
+  remainingMs: number,
+): Promise<MutationReserveResult> {
+  try {
+    const captured = captureMissionMutationInput(bound, request);
+    if (captured.request.mutation.kind === 'discard') {
+      throw new LibraryError('invalid-input');
+    }
+    const result = await runMutationReserveTransaction(deps, {
+      ...captured,
+      remainingMs,
+      discardOnly: false,
+    });
+    if ('disposition' in result && result.disposition === 'pending') {
+      return result;
+    }
+    return result as MutationReceipt;
+  } catch (error) {
+    propagateTransactionError(error);
+  }
+}
+
+export async function discardArtifact(
+  deps: WorkbenchDependencies,
+  bound: WorkbenchBoundMission,
+  request: MutationRequest,
+  remainingMs: number,
+): Promise<MutationReceipt> {
+  try {
+    const captured = captureMissionMutationInput(bound, request);
+    if (captured.request.mutation.kind !== 'discard') {
+      throw new LibraryError('invalid-input');
+    }
+    const result = await runMutationReserveTransaction(deps, {
+      ...captured,
+      remainingMs,
+      discardOnly: true,
+    });
+    if ('disposition' in result && result.disposition !== 'discarded') {
+      throw new LibraryError('corrupt');
+    }
+    return result as MutationReceipt;
+  } catch (error) {
+    propagateTransactionError(error);
+  }
+}
+
+function latestEffectAttempt(slot: EffectSlot): EffectAttempt | undefined {
+  return slot.attempts.length === 0 ? undefined : slot.attempts[slot.attempts.length - 1];
+}
+
+function parseMutationPermitState(
+  raw: unknown,
+  row: typeof libraryMutation.$inferSelect,
+): EffectSlot {
+  if (!Array.isArray(raw) || raw.length !== 1) {
+    throw new LibraryError('corrupt');
+  }
+  const slot = raw[0] as EffectSlot;
+  if (String(slot.originalItemId) !== String(row.invocationId)) {
+    throw new LibraryError('corrupt');
+  }
+  if (slot.originalCanonical !== row.requestCanonical || slot.originalDigest !== row.requestDigest) {
+    throw new LibraryError('corrupt');
+  }
+  return slot;
+}
+
+function maxMutationAttemptCount(slot: EffectSlot): number {
+  return slot.attemptCount;
+}
+
+type ConsultationSourceRef = Readonly<{
+  namespaceRef: NamespaceRef;
+  descriptor: NamespaceDescriptorTuple;
+  d01Ref: RevisionRef;
+  role: Role;
+}>;
+
+async function resolveConsultationSource(
+  tx: Transaction,
+  view: KnowledgeView,
+  stageRow: typeof libraryStage.$inferSelect,
+  handle: SourceHandle,
+  namespaces: readonly NamespaceConfig[],
+): Promise<ConsultationSourceRef> {
+  assertHandleView(handle, view);
+  const storyAttachmentId = await loadStoryAttachmentId(
+    tx,
+    parseUuid(String(stageRow.attachmentSetId)),
+    parseUuid(String(stageRow.storyLibraryId)),
+  );
+  if (handle.attachmentId !== storyAttachmentId) {
+    throw new LibraryError('not-eligible');
+  }
+  const libraryId = view.storyRoot.libraryId;
+  const supplied = await libraryQuery(tx).execute(sql`
+    SELECT
+      s.scope_id,
+      v.document_id,
+      v.revision_id,
+      v.generation,
+      v.role
+    FROM library_member_version v
+    INNER JOIN library_member_slot s
+      ON s.library_id = v.library_id
+      AND s.id = v.slot_id
+      AND s.scope_id = v.scope_id
+      AND s.document_id = v.document_id
+    WHERE v.library_id = ${libraryId}
+      AND v.id = ${handle.memberVersionId}
+  `);
+  const suppliedRows = supplied.rows as Array<Record<string, unknown>>;
+  if (suppliedRows.length !== 1 || suppliedRows[0] === undefined) {
+    throw new LibraryError('not-found');
+  }
+  const suppliedRow = suppliedRows[0]!;
+  const scopeId = String(suppliedRow.scope_id) as UUID;
+  const matches = namespaces.filter((entry) => entry.scopeId === scopeId);
+  if (matches.length !== 1) {
+    throw new LibraryError('conflict');
+  }
+  const namespaceConfig = matches[0]!;
+  const commitment = commitmentNamespace({
+    scopeId: namespaceConfig.scopeId,
+    endpoint: namespaceConfig.endpoint,
+    region: namespaceConfig.region,
+    bucket: namespaceConfig.bucket,
+  });
+  const [scope] = await libraryQuery(tx)
+    .select()
+    .from(libraryScope)
+    .where(eq(libraryScope.id, scopeId));
+  if (
+    scope === undefined ||
+    scope.namespaceDescriptor !== commitment.canonical ||
+    scope.namespaceDigest !== commitment.digest
+  ) {
+    throw new LibraryError('conflict');
+  }
+  return {
+    namespaceRef: {
+      storageScopeId: scopeId,
+      namespaceDigest: commitment.digest,
+    },
+    descriptor: JSON.parse(scope.namespaceDescriptor) as NamespaceDescriptorTuple,
+    d01Ref: {
+      documentId: String(suppliedRow.document_id),
+      revisionId: String(suppliedRow.revision_id),
+      generation: generationFromSql(BigInt(String(suppliedRow.generation))),
+    },
+    role: String(suppliedRow.role) as Role,
+  };
+}
+
+async function loadPendingMutationContext(
+  deps: WorkbenchDependencies,
+  scope: MissionScope,
+  view: KnowledgeView,
+  request: MutationRequest,
+  remainingMs: number,
+): Promise<
+  Readonly<{
+    stageId: UUID;
+    mutationRow: typeof libraryMutation.$inferSelect;
+    consultations: readonly ConsultationRecord[];
+    consultationSources: ReadonlyMap<UUID, ConsultationSourceRef>;
+  }>
+> {
+  return deps.database.transaction(libraryPolicy('read', remainingMs), async (tx) => {
+    const [stageRow] = await libraryQuery(tx)
+      .select()
+      .from(libraryStage)
+      .where(eq(libraryStage.missionId, scope.missionId));
+    if (stageRow === undefined) {
+      throw new LibraryError('not-found');
+    }
+    if (stageRow.state !== 'open') {
+      throw new LibraryError('not-eligible');
+    }
+    const [mutationRow] = await libraryQuery(tx)
+      .select()
+      .from(libraryMutation)
+      .where(
+        and(
+          eq(libraryMutation.stageId, stageRow.id),
+          eq(libraryMutation.invocationId, request.invocationId),
+        ),
+      );
+    if (mutationRow === undefined) {
+      throw new LibraryError('not-eligible');
+    }
+    if (mutationRow.status !== 'pending') {
+      throw new LibraryError('not-eligible');
+    }
+    if (mutationRow.scopeId !== stageRow.storyScopeId) {
+      throw new LibraryError('conflict');
+    }
+
+    const provenance = mutationProvenance(request.mutation);
+    const ids = consultationIds(provenance);
+    let consultations: readonly ConsultationRecord[] = [];
+    const consultationSources = new Map<UUID, ConsultationSourceRef>();
+    if (ids.length > 0) {
+      consultations = await deps.authority.checkConsultations(tx, scope, ids);
+      if (consultations.length !== ids.length) {
+        throw new LibraryError('not-eligible');
+      }
+      const seen = new Set(consultations.map((record) => record.consultationId));
+      for (const id of ids) {
+        if (!seen.has(id as UUID)) {
+          throw new LibraryError('not-eligible');
+        }
+      }
+      for (const entry of provenance) {
+        if (!isConsultationEvidence(entry)) {
+          continue;
+        }
+        consultationSources.set(
+          entry.consultationId,
+          await resolveConsultationSource(tx, view, stageRow, entry.handle, deps.namespaces),
+        );
+      }
+    }
+
+    return {
+      stageId: stageRow.id as UUID,
+      mutationRow,
+      consultations,
+      consultationSources,
+    };
+  });
+}
+
+async function verifyMutationConsultationsOffLock(
+  deps: WorkbenchDependencies,
+  scope: MissionScope,
+  mutation: Mutation,
+  consultations: readonly ConsultationRecord[],
+  consultationSources: ReadonlyMap<UUID, ConsultationSourceRef>,
+  namespaceDigest: Sha256,
+): Promise<void> {
+  if (
+    mutation.kind === 'create-scratch' ||
+    mutation.kind === 'revise-scratch' ||
+    mutation.kind === 'discard'
+  ) {
+    return;
+  }
+  if (consultations.length === 0) {
+    return;
+  }
+
+  const recordById = new Map(consultations.map((record) => [record.consultationId, record]));
+  const resolver = createNamespaceResolver(deps.namespaces);
+  try {
+    for (const entry of mutationProvenance(mutation)) {
+      if (!isConsultationEvidence(entry)) {
+        continue;
+      }
+      const record = recordById.get(entry.consultationId);
+      if (record === undefined) {
+        throw new LibraryError('not-eligible');
+      }
+      if (!missionScopeEqual(record.scope, scope)) {
+        throw new LibraryError('not-eligible');
+      }
+      const source = consultationSources.get(entry.consultationId);
+      if (source === undefined) {
+        throw new LibraryError('not-eligible');
+      }
+      if (source.namespaceRef.namespaceDigest !== namespaceDigest) {
+        throw new LibraryError('conflict');
+      }
+      assertConsultationSourceRole(mutation, entry, source.role);
+      const versioning = resolver.resolveNamespace(
+        source.namespaceRef,
+        source.descriptor,
+      );
+      try {
+        const readResult = await versioning.read(source.d01Ref);
+        const projected = projectDocumentContent(readResult.record.content);
+        verifyConsultationEvidenceBytes(entry, record, projected);
+      } catch (error) {
+        if (error instanceof DocumentVersioningError) {
+          throw new LibraryError('unavailable');
+        }
+        if (error instanceof LibraryError) {
+          throw error;
+        }
+        throw new LibraryError('unavailable');
+      }
+    }
+  } finally {
+    resolver.close();
+  }
+}
+
+type ConfirmedMutationPermit = Readonly<{
+  stageId: UUID;
+  slot: EffectSlot;
+  permitId: UUID;
+  attemptNumber: 1 | 2;
+  replayedPermit: boolean;
+  requestDigest: Sha256;
+}>;
+
+async function issueConfirmedMutationPermit(
+  deps: WorkbenchDependencies,
+  input: CapturedMissionMutationInput,
+  stageId: UUID,
+  mutationRow: typeof libraryMutation.$inferSelect,
+  consultations: readonly ConsultationRecord[],
+  remainingMs: number,
+): Promise<ConfirmedMutationPermit> {
+  const { scope, view, request } = input;
+  const commitment = mutationRequestCommitment(scope, stageId, request);
+
+  try {
+    return await deps.database.transaction(
+      libraryPolicy('mutation', remainingMs),
+      async (tx) => {
+        const binding = await deps.authority.lockEligible(tx, {
+          scope,
+          expectedView: view,
+          action: 'dispatch',
+          invocationId: request.invocationId,
+        });
+        assertEligibleRunning(binding, scope, view);
+        if (binding.invocation === null) {
+          throw new LibraryError('not-eligible');
+        }
+        assertInvocationBinding(
+          binding.invocation,
+          scope,
+          stageId,
+          commitment.canonical,
+          commitment.digest,
+          request,
+        );
+
+        const [stageRow] = await libraryQuery(tx)
+          .select()
+          .from(libraryStage)
+          .where(eq(libraryStage.id, stageId))
+          .for('update');
+        if (stageRow === undefined) {
+          throw new LibraryError('corrupt');
+        }
+        if (stageRow.state !== 'open') {
+          throw new LibraryError('not-eligible');
+        }
+        if (stageRow.fence !== mutationRow.expectedFence) {
+          throw new LibraryError('conflict');
+        }
+        if (stageRow.storyScopeId !== mutationRow.scopeId) {
+          throw new LibraryError('conflict');
+        }
+        const stageGrants = grantTuplesFromStageRow(stageRow);
+        if (!grantsEqual(stageGrants, binding.grants)) {
+          throw new LibraryError('not-eligible');
+        }
+        await assertNamespaceBinding(
+          tx,
+          parseUuid(String(stageRow.storyScopeId)),
+          binding.reservation.namespace.namespaceDigest,
+        );
+        if (mutationRow.namespaceDigest !== binding.reservation.namespace.namespaceDigest) {
+          throw new LibraryError('conflict');
+        }
+
+        const [currentRow] = await libraryQuery(tx)
+          .select()
+          .from(libraryMutation)
+          .where(
+            and(
+              eq(libraryMutation.stageId, stageId),
+              eq(libraryMutation.invocationId, request.invocationId),
+            ),
+          )
+          .for('update');
+        if (currentRow === undefined || currentRow.status !== 'pending') {
+          throw new LibraryError('not-eligible');
+        }
+        if (
+          currentRow.requestCanonical !== commitment.canonical ||
+          currentRow.requestDigest !== commitment.digest
+        ) {
+          throw new LibraryError('conflict');
+        }
+
+        for (const record of consultations) {
+          if (!grantsEqual(record.capturedGrantTuples, binding.grants)) {
+            throw new LibraryError('not-eligible');
+          }
+        }
+
+        let slot = parseMutationPermitState(currentRow.permitState, currentRow);
+        const existingAttempt = latestEffectAttempt(slot);
+        let replayedPermit = false;
+        let permitId: UUID;
+        let attemptNumber: 1 | 2;
+
+        if (existingAttempt !== undefined && existingAttempt.state === 'issued') {
+          const replayed = replayEffectPermit(slot);
+          replayedPermit = true;
+          permitId = replayed.permitId;
+          attemptNumber = replayed.attemptNumber;
+        } else {
+          if (existingAttempt !== undefined && existingAttempt.state === 'verified') {
+            throw new LibraryError('not-eligible');
+          }
+          const issued = issuePermit(slot, {
+            executorId: deps.executor.executorId,
+            attemptId: parseUuid(randomUUID()),
+            permitId: parseUuid(randomUUID()),
+          });
+          slot = acknowledgePermitIssue(issued, 'confirmed');
+          const attempt = latestEffectAttempt(slot);
+          if (attempt === undefined || attempt.state !== 'issued') {
+            throw new LibraryError('corrupt');
+          }
+          permitId = attempt.permitId;
+          attemptNumber = attempt.attemptNumber;
+          await libraryQuery(tx)
+            .update(libraryMutation)
+            .set({
+              permitState: [slot],
+              attemptCount: maxMutationAttemptCount(slot),
+            })
+            .where(
+              and(
+                eq(libraryMutation.stageId, stageId),
+                eq(libraryMutation.invocationId, request.invocationId),
+              ),
+            );
+        }
+
+        return {
+          stageId,
+          slot,
+          permitId,
+          attemptNumber,
+          replayedPermit,
+          requestDigest: commitment.digest,
+        };
+      },
+    );
+  } catch (error) {
+    propagateTransactionError(error);
+  }
+}
+
+async function loadMutationNamespace(
+  deps: WorkbenchDependencies,
+  scopeId: UUID,
+  namespaceDigest: Sha256,
+  remainingMs: number,
+): Promise<
+  Readonly<{ descriptor: NamespaceDescriptorTuple; namespaceRef: NamespaceRef }>
+> {
+  return deps.database.transaction(libraryPolicy('read', remainingMs), async (tx) => {
+    const matches = deps.namespaces.filter((config) => config.scopeId === scopeId);
+    if (matches.length !== 1) {
+      throw new LibraryError('conflict');
+    }
+    const namespaceConfig = matches[0]!;
+    const commitment = commitmentNamespace({
+      scopeId: namespaceConfig.scopeId,
+      endpoint: namespaceConfig.endpoint,
+      region: namespaceConfig.region,
+      bucket: namespaceConfig.bucket,
+    });
+    if (commitment.digest !== namespaceDigest) {
+      throw new LibraryError('conflict');
+    }
+    const [scope] = await libraryQuery(tx)
+      .select()
+      .from(libraryScope)
+      .where(eq(libraryScope.id, scopeId));
+    if (
+      scope === undefined ||
+      scope.namespaceDescriptor !== commitment.canonical ||
+      scope.namespaceDigest !== namespaceDigest
+    ) {
+      throw new LibraryError('conflict');
+    }
+    return {
+      descriptor: JSON.parse(scope.namespaceDescriptor) as NamespaceDescriptorTuple,
+      namespaceRef: {
+        storageScopeId: scopeId,
+        namespaceDigest,
+      },
+    };
+  });
+}
+
+async function persistReturnedMutationPermit(
+  deps: WorkbenchDependencies,
+  stageId: UUID,
+  invocationId: UUID,
+  permitId: UUID,
+  outcomeCode: string,
+  remainingMs: number,
+): Promise<void> {
+  try {
+    await deps.database.transaction(libraryPolicy('mutation', remainingMs), async (tx) => {
+      const [row] = await libraryQuery(tx)
+        .select()
+        .from(libraryMutation)
+        .where(
+          and(
+            eq(libraryMutation.stageId, stageId),
+            eq(libraryMutation.invocationId, invocationId),
+          ),
+        )
+        .for('update');
+      if (row === undefined) {
+        throw new LibraryError('not-found');
+      }
+      const slot = parseMutationPermitState(row.permitState, row);
+      const current = latestEffectAttempt(slot);
+      if (
+        current === undefined ||
+        current.state !== 'issued' ||
+        current.permitId !== permitId ||
+        current.executorId !== deps.executor.executorId
+      ) {
+        throw new LibraryError('conflict');
+      }
+      const nextSlot = markEffectReturned(slot, {
+        permitId,
+        executorId: deps.executor.executorId,
+        outcomeCode,
+      });
+      await libraryQuery(tx)
+        .update(libraryMutation)
+        .set({
+          permitState: [nextSlot],
+          attemptCount: maxMutationAttemptCount(nextSlot),
+        })
+        .where(
+          and(
+            eq(libraryMutation.stageId, stageId),
+            eq(libraryMutation.invocationId, invocationId),
+          ),
+        );
+    });
+  } catch (error) {
+    propagateTransactionError(error);
+  }
+}
+
+async function quarantineMutationPermit(
+  deps: WorkbenchDependencies,
+  stageId: UUID,
+  invocationId: UUID,
+  remainingMs: number,
+): Promise<void> {
+  try {
+    await deps.database.transaction(libraryPolicy('mutation', remainingMs), async (tx) => {
+      const [row] = await libraryQuery(tx)
+        .select()
+        .from(libraryMutation)
+        .where(
+          and(
+            eq(libraryMutation.stageId, stageId),
+            eq(libraryMutation.invocationId, invocationId),
+          ),
+        )
+        .for('update');
+      if (row === undefined) {
+        throw new LibraryError('not-found');
+      }
+      const slot = parseMutationPermitState(row.permitState, row);
+      const nextSlot = quarantineEffectSlot(slot);
+      await libraryQuery(tx)
+        .update(libraryMutation)
+        .set({
+          status: 'quarantined',
+          permitState: [nextSlot],
+          attemptCount: maxMutationAttemptCount(nextSlot),
+        })
+        .where(
+          and(
+            eq(libraryMutation.stageId, stageId),
+            eq(libraryMutation.invocationId, invocationId),
+          ),
+        );
+    });
+  } catch (error) {
+    propagateTransactionError(error);
+  }
+}
+
+function confirmedRefFromD01(ref: {
+  documentId: string;
+  revisionId: string;
+  generation: number;
+}): ConfirmedRevisionRef {
+  return {
+    documentId: parseUuid(ref.documentId),
+    revisionId: parseUuid(ref.revisionId),
+    generation: ref.generation,
+  };
+}
+
+async function loadMemberParentRevision(
+  deps: WorkbenchDependencies,
+  mutationRow: typeof libraryMutation.$inferSelect,
+  remainingMs: number,
+): Promise<RevisionRef> {
+  if (
+    mutationRow.baseMemberVersionId === null ||
+    mutationRow.baseLibraryId === null
+  ) {
+    throw new LibraryError('corrupt');
+  }
+  return deps.database.transaction(libraryPolicy('read', remainingMs), async (tx) => {
+    const loaded = await libraryQuery(tx).execute(sql`
+      SELECT document_id, revision_id, generation
+      FROM library_member_version
+      WHERE library_id = ${mutationRow.baseLibraryId}
+        AND id = ${mutationRow.baseMemberVersionId}
+    `);
+    const rows = loaded.rows as Array<Record<string, unknown>>;
+    if (rows.length !== 1 || rows[0] === undefined) {
+      throw new LibraryError('not-found');
+    }
+    const row = rows[0]!;
+    return {
+      documentId: String(row.document_id),
+      revisionId: String(row.revision_id),
+      generation: generationFromSql(BigInt(String(row.generation))),
+    };
+  });
+}
+
+async function invokeMutationDocumentOrigin(
+  deps: WorkbenchDependencies,
+  confirmed: ConfirmedMutationPermit,
+  mutationRow: typeof libraryMutation.$inferSelect,
+  request: MutationRequest,
+  versioning: DocumentVersioning,
+  remainingMs: number,
+): Promise<ConfirmedRevisionRef> {
+  authorizeOriginPermit(confirmed.slot, confirmed.permitId, deps.executor.executorId);
+  const mutation = request.mutation;
+
+  if (confirmed.replayedPermit) {
+    const attempt = latestEffectAttempt(confirmed.slot);
+    if (attempt?.confirmedRef !== undefined) {
+      return attempt.confirmedRef;
+    }
+    throw new LibraryError('uncertain');
+  }
+
+  const documentId = mutationRow.reservedDocumentId as UUID;
+  if (documentId === null) {
+    throw new LibraryError('corrupt');
+  }
+  const body =
+    mutation.kind === 'discard' ? '' : mutation.body;
+  const content = { kind: 'markdown' as const, body };
+
+  let revisionRef;
+  try {
+    if (mutation.kind === 'create-scratch' || mutation.kind === 'create-candidate') {
+      revisionRef = await versioning.create({ documentId, content });
+    } else if (mutation.kind === 'revise-scratch' || mutation.kind === 'revise-candidate') {
+      revisionRef = await versioning.revise({
+        documentId,
+        expectedParent: mutation.expectedRevision,
+        content,
+      });
+    } else if (mutation.kind === 'revise-member') {
+      const expectedParent = await loadMemberParentRevision(deps, mutationRow, remainingMs);
+      revisionRef = await versioning.revise({
+        documentId,
+        expectedParent,
+        content,
+      });
+    } else {
+      throw new LibraryError('invalid-input');
+    }
+  } catch (error) {
+    if (error instanceof DocumentVersioningError) {
+      const code = error.code;
+      if (code === 'unavailable') {
+        await persistReturnedMutationPermit(
+          deps,
+          confirmed.stageId,
+          parseUuid(String(request.invocationId)),
+          confirmed.permitId,
+          code,
+          remainingMs,
+        );
+        throw new LibraryError('uncertain');
+      }
+      if (QUARANTINE_DOCUMENT_VERSIONING_CODES.has(code)) {
+        await quarantineMutationPermit(
+          deps,
+          confirmed.stageId,
+          parseUuid(String(request.invocationId)),
+          remainingMs,
+        );
+        throw new LibraryError('conflict');
+      }
+      await quarantineMutationPermit(
+        deps,
+        confirmed.stageId,
+        parseUuid(String(request.invocationId)),
+        remainingMs,
+      );
+      throw new LibraryError('conflict');
+    }
+    throw error;
+  }
+
+  return confirmedRefFromD01(revisionRef);
+}
+
+export async function dispatchMutation(
+  deps: WorkbenchDependencies,
+  bound: WorkbenchBoundMission,
+  request: MutationRequest,
+  remainingMs: number,
+): Promise<MutationDispatchResult> {
+  const capturedScope = captureLibraryValue(bound.scope, MUTATION_REQUEST_BYTE_CAP);
+  const capturedView = captureLibraryValue(bound.view, MUTATION_REQUEST_BYTE_CAP);
+  const capturedRequest = captureLibraryValue(request, MUTATION_REQUEST_BYTE_CAP);
+  const scope = parseMissionScope(capturedScope);
+  const view = parseKnowledgeView(capturedView);
+  const parsedRequest = parseMutationRequest(capturedRequest);
+  if (parsedRequest.mutation.kind === 'discard') {
+    throw new LibraryError('invalid-input');
+  }
+
+  const input: CapturedMissionMutationInput = { scope, view, request: parsedRequest };
+
+  const pending = await loadPendingMutationContext(
+    deps,
+    scope,
+    view,
+    parsedRequest,
+    remainingMs,
+  );
+  const commitment = mutationRequestCommitment(scope, pending.stageId, parsedRequest);
+  if (
+    pending.mutationRow.requestCanonical !== commitment.canonical ||
+    pending.mutationRow.requestDigest !== commitment.digest
+  ) {
+    throw new LibraryError('conflict');
+  }
+
+  await verifyMutationConsultationsOffLock(
+    deps,
+    scope,
+    parsedRequest.mutation,
+    pending.consultations,
+    pending.consultationSources,
+    pending.mutationRow.namespaceDigest as Sha256,
+  );
+
+  const confirmed = await issueConfirmedMutationPermit(
+    deps,
+    input,
+    pending.stageId,
+    pending.mutationRow,
+    pending.consultations,
+    remainingMs,
+  );
+
+  const namespace = await loadMutationNamespace(
+    deps,
+    pending.mutationRow.scopeId as UUID,
+    pending.mutationRow.namespaceDigest as Sha256,
+    remainingMs,
+  );
+
+  const resolver = createNamespaceResolver(deps.namespaces);
+  let confirmedRevision: ConfirmedRevisionRef;
+  try {
+    const versioning = resolver.resolveNamespace(
+      namespace.namespaceRef,
+      namespace.descriptor,
+    );
+    confirmedRevision = await invokeMutationDocumentOrigin(
+      deps,
+      confirmed,
+      pending.mutationRow,
+      parsedRequest,
+      versioning,
+      remainingMs,
+    );
+  } finally {
+    resolver.close();
+  }
+
+  return {
+    invocationId: parsedRequest.invocationId,
+    requestDigest: confirmed.requestDigest,
+    permitId: confirmed.permitId,
+    attemptNumber: confirmed.attemptNumber,
+    confirmedRevision,
+  };
+}
+
+export type HeldReceipt = Readonly<{
+  originalId: UUID;
+  disposition: 'held' | 'quarantined' | 'abandoned';
+}>;
+
+function slotRecoveryKey(slot: EffectSlot): RecoveryKey {
+  return {
+    originalId: slot.originalItemId,
+    expectedRequestDigest: slot.originalDigest,
+  };
+}
+
+function decodeRevisionTuple(value: unknown): RevisionRef {
+  if (!Array.isArray(value) || value.length !== 3) {
+    throw new LibraryError('corrupt');
+  }
+  return parseRevisionRef({
+    documentId: String(value[0]),
+    revisionId: String(value[1]),
+    generation: Number(value[2]),
+  });
+}
+
+function decodeArtifactTuple(value: unknown): ArtifactRef {
+  if (!Array.isArray(value) || value.length !== 3) {
+    throw new LibraryError('corrupt');
+  }
+  return parseArtifactRef({
+    stageId: String(value[0]) as UUID,
+    artifactId: String(value[1]) as UUID,
+    versionId: String(value[2]) as UUID,
+  });
+}
+
+function decodeViewTuple(value: unknown): KnowledgeView {
+  if (!Array.isArray(value) || value.length !== 2) {
+    throw new LibraryError('corrupt');
+  }
+  const storyTuple = value[0];
+  const attachmentsTuple = value[1];
+  if (!Array.isArray(storyTuple) || storyTuple.length !== 4) {
+    throw new LibraryError('corrupt');
+  }
+  if (!Array.isArray(attachmentsTuple) || attachmentsTuple.length !== 2) {
+    throw new LibraryError('corrupt');
+  }
+  return parseKnowledgeView({
+    storyRoot: {
+      libraryId: String(storyTuple[0]) as UUID,
+      rootId: String(storyTuple[1]) as UUID,
+      digest: String(storyTuple[2]) as Sha256,
+      format: storyTuple[3],
+    },
+    attachments: {
+      id: String(attachmentsTuple[0]) as UUID,
+      digest: String(attachmentsTuple[1]) as Sha256,
+    },
+  });
+}
+
+function decodeHandleTuple(value: unknown): SourceHandle {
+  if (!Array.isArray(value) || value.length !== 3) {
+    throw new LibraryError('corrupt');
+  }
+  return parseSourceHandle({
+    view: decodeViewTuple(value[0]),
+    attachmentId: String(value[1]) as UUID,
+    memberVersionId: String(value[2]) as UUID,
+  });
+}
+
+function decodeStoredProvenance(entries: unknown): readonly EvidenceRef[] {
+  if (!Array.isArray(entries)) {
+    throw new LibraryError('corrupt');
+  }
+  return entries.map((entry) => parseEvidenceRef(entry));
+}
+
+function decodeStoredMutationOperation(value: unknown): Mutation {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new LibraryError('corrupt');
+  }
+  const kind = value[0];
+  switch (kind) {
+    case 'create-scratch':
+      if (value.length !== 3) {
+        throw new LibraryError('corrupt');
+      }
+      return {
+        kind: 'create-scratch',
+        title: parseTitle(value[1]),
+        body: String(value[2]),
+      };
+    case 'revise-scratch':
+      if (value.length !== 4) {
+        throw new LibraryError('corrupt');
+      }
+      return {
+        kind: 'revise-scratch',
+        artifact: decodeArtifactTuple(value[1]),
+        expectedRevision: decodeRevisionTuple(value[2]),
+        body: String(value[3]),
+      };
+    case 'create-candidate':
+      if (value.length !== 6) {
+        throw new LibraryError('corrupt');
+      }
+      return parseMutation({
+        kind: 'create-candidate',
+        path: value[1],
+        role: value[2],
+        title: value[3],
+        provenance: value[4],
+        body: value[5],
+      }) as Extract<Mutation, { kind: 'create-candidate' }>;
+    case 'revise-member':
+      if (value.length !== 5) {
+        throw new LibraryError('corrupt');
+      }
+      return parseMutation({
+        kind: 'revise-member',
+        source: decodeHandleTuple(value[1]),
+        title: value[2],
+        provenance: value[3],
+        body: value[4],
+      });
+    case 'revise-candidate':
+      if (value.length !== 6) {
+        throw new LibraryError('corrupt');
+      }
+      return {
+        kind: 'revise-candidate',
+        artifact: decodeArtifactTuple(value[1]),
+        expectedRevision: decodeRevisionTuple(value[2]),
+        title: parseTitle(value[3]),
+        provenance: decodeStoredProvenance(value[4]),
+        body: String(value[5]),
+      };
+    case 'discard':
+      if (value.length !== 2) {
+        throw new LibraryError('corrupt');
+      }
+      return {
+        kind: 'discard',
+        artifact: decodeArtifactTuple(value[1]),
+      };
+    default:
+      throw new LibraryError('corrupt');
+  }
+}
+
+function mutationRequestFromStoredCanonical(
+  canonical: string,
+  expectedDigest: Sha256,
+): MutationRequest {
+  if (digestUtf8Canonical(canonical) !== expectedDigest) {
+    throw new LibraryError('conflict');
+  }
+  const tuple = JSON.parse(canonical) as unknown;
+  if (!Array.isArray(tuple) || tuple.length !== 6 || tuple[0] !== 'library.mutation.v1') {
+    throw new LibraryError('corrupt');
+  }
+  return parseMutationRequest({
+    invocationId: tuple[3],
+    expectedFence: tuple[4],
+    mutation: decodeStoredMutationOperation(tuple[5]),
+  });
+}
+
+function candidateRoleAuthority(
+  role: MutationCandidateRole,
+): Readonly<{ role: Role; authority: MemberMetadata['authority'] }> {
+  if (role === 'private-possibility') {
+    return { role: 'private-possibility', authority: 'noncanonical' };
+  }
+  if (role === 'attributed-lore') {
+    return { role: 'lore', authority: 'attributed' };
+  }
+  return { role: role as Role, authority: 'canon' };
+}
+
+function scratchMetadata(title: string): unknown {
+  return { title: parseTitle(title) };
+}
+
+function candidateMetadataFromMutation(mutation: Mutation): MemberMetadata {
+  if (mutation.kind === 'create-candidate') {
+    const mapped = candidateRoleAuthority(mutation.role);
+    return {
+      role: mapped.role,
+      authority: mapped.authority,
+      visibility: 'storyteller-private',
+      title: parseTitle(mutation.title),
+      provenance: mutation.provenance,
+    };
+  }
+  if (
+    mutation.kind === 'revise-candidate' ||
+    mutation.kind === 'revise-member'
+  ) {
+    return {
+      role: 'lore',
+      authority: 'canon',
+      visibility: 'storyteller-private',
+      title: parseTitle(mutation.title),
+      provenance: mutation.provenance,
+    };
+  }
+  throw new LibraryError('invalid-input');
+}
+
+async function loadMemberSlotPath(
+  tx: Transaction,
+  libraryId: UUID,
+  slotId: UUID,
+): Promise<string> {
+  const [slot] = await libraryQuery(tx)
+    .select({ path: libraryMemberSlot.path })
+    .from(libraryMemberSlot)
+    .where(
+      and(eq(libraryMemberSlot.libraryId, libraryId), eq(libraryMemberSlot.id, slotId)),
+    );
+  if (slot === undefined) {
+    throw new LibraryError('not-found');
+  }
+  return parseMemberPath(slot.path);
+}
+
+type ResolvedArtifactVersionWrite = Readonly<{
+  kind: 'scratch' | 'candidate';
+  targetPath: string | null;
+  targetSlotId: UUID | null;
+  targetBaseLibraryId: UUID | null;
+  targetBaseSlotId: UUID | null;
+  targetBaseVersionId: UUID | null;
+  metadata: unknown;
+}>;
+
+async function resolveArtifactVersionWrite(
+  tx: Transaction,
+  stageId: UUID,
+  mutationRow: typeof libraryMutation.$inferSelect,
+  mutation: Mutation,
+): Promise<ResolvedArtifactVersionWrite> {
+  switch (mutation.kind) {
+    case 'create-scratch':
+      return {
+        kind: 'scratch',
+        targetPath: null,
+        targetSlotId: null,
+        targetBaseLibraryId: null,
+        targetBaseSlotId: null,
+        targetBaseVersionId: null,
+        metadata: scratchMetadata(mutation.title),
+      };
+    case 'revise-scratch': {
+      const prior = await loadActiveArtifactVersion(
+        tx,
+        stageId,
+        mutation.artifact,
+        'scratch',
+      );
+      const stored = prior.metadata;
+      if (typeof stored !== 'object' || stored === null) {
+        throw new LibraryError('corrupt');
+      }
+      const titleValue = (stored as { title?: unknown }).title;
+      if (titleValue === undefined) {
+        throw new LibraryError('corrupt');
+      }
+      return {
+        kind: 'scratch',
+        targetPath: null,
+        targetSlotId: null,
+        targetBaseLibraryId: null,
+        targetBaseSlotId: null,
+        targetBaseVersionId: null,
+        metadata: scratchMetadata(String(titleValue)),
+      };
+    }
+    case 'create-candidate':
+      return {
+        kind: 'candidate',
+        targetPath: parseMemberPath(mutation.path),
+        targetSlotId: null,
+        targetBaseLibraryId: null,
+        targetBaseSlotId: null,
+        targetBaseVersionId: null,
+        metadata: candidateMetadataFromMutation(mutation),
+      };
+    case 'revise-member': {
+      if (
+        mutationRow.baseLibraryId === null ||
+        mutationRow.baseSlotId === null ||
+        mutationRow.baseMemberVersionId === null
+      ) {
+        throw new LibraryError('corrupt');
+      }
+      const path = await loadMemberSlotPath(
+        tx,
+        mutationRow.baseLibraryId as UUID,
+        mutationRow.baseSlotId as UUID,
+      );
+      const priorVersion = await libraryQuery(tx).execute(sql`
+        SELECT metadata
+        FROM library_member_version
+        WHERE library_id = ${mutationRow.baseLibraryId}
+          AND id = ${mutationRow.baseMemberVersionId}
+      `);
+      const priorRows = priorVersion.rows as Array<Record<string, unknown>>;
+      if (priorRows.length !== 1 || priorRows[0] === undefined) {
+        throw new LibraryError('not-found');
+      }
+      const priorMeta = parseMemberMetadata(priorRows[0].metadata);
+      return {
+        kind: 'candidate',
+        targetPath: path,
+        targetSlotId: mutationRow.baseSlotId as UUID,
+        targetBaseLibraryId: mutationRow.baseLibraryId as UUID,
+        targetBaseSlotId: mutationRow.baseSlotId as UUID,
+        targetBaseVersionId: mutationRow.baseMemberVersionId as UUID,
+        metadata: {
+          role: priorMeta.role,
+          authority: priorMeta.authority,
+          visibility: priorMeta.visibility,
+          title: parseTitle(mutation.title),
+          provenance: mutation.provenance,
+        },
+      };
+    }
+    case 'revise-candidate': {
+      const prior = await loadActiveArtifactVersion(
+        tx,
+        stageId,
+        mutation.artifact,
+        'candidate',
+      );
+      const priorMeta = parseMemberMetadata(prior.metadata);
+      return {
+        kind: 'candidate',
+        targetPath: prior.targetPath === null ? null : parseMemberPath(prior.targetPath),
+        targetSlotId:
+          prior.targetSlotId === null ? null : (String(prior.targetSlotId) as UUID),
+        targetBaseLibraryId:
+          prior.targetBaseLibraryId === null
+            ? null
+            : (String(prior.targetBaseLibraryId) as UUID),
+        targetBaseSlotId:
+          prior.targetBaseSlotId === null
+            ? null
+            : (String(prior.targetBaseSlotId) as UUID),
+        targetBaseVersionId:
+          prior.targetBaseVersionId === null
+            ? null
+            : (String(prior.targetBaseVersionId) as UUID),
+        metadata: {
+          role: priorMeta.role,
+          authority: priorMeta.authority,
+          visibility: priorMeta.visibility,
+          title: parseTitle(mutation.title),
+          provenance: mutation.provenance,
+        },
+      };
+    }
+    default:
+      throw new LibraryError('invalid-input');
+  }
+}
+
+function assertMutationEligibleForRecover(slot: EffectSlot): void {
+  if (slot.disposition === 'quarantined') {
+    throw new LibraryError('conflict');
+  }
+  const current = latestEffectAttempt(slot);
+  if (current === undefined) {
+    return;
+  }
+  if (current.state === 'issued') {
+    return;
+  }
+  if (current.state === 'quarantined') {
+    throw new LibraryError('conflict');
+  }
+  if (current.state === 'verified') {
+    return;
+  }
+  if (current.state !== 'returned' && current.state !== 'retired-unknown') {
+    throw new LibraryError('not-eligible');
+  }
+}
+
+async function loadKnowledgeViewForStage(
+  tx: Transaction,
+  stageRow: typeof libraryStage.$inferSelect,
+): Promise<KnowledgeView> {
+  const [root] = await libraryQuery(tx)
+    .select()
+    .from(libraryRoot)
+    .where(
+      and(
+        eq(libraryRoot.libraryId, stageRow.storyLibraryId),
+        eq(libraryRoot.id, stageRow.storyRootId),
+      ),
+    );
+  const [setRow] = await libraryQuery(tx)
+    .select()
+    .from(libraryAttachmentSet)
+    .where(eq(libraryAttachmentSet.id, stageRow.attachmentSetId));
+  if (root === undefined || setRow === undefined) {
+    throw new LibraryError('corrupt');
+  }
+  if (setRow.storyLibraryId !== stageRow.storyLibraryId) {
+    throw new LibraryError('corrupt');
+  }
+  return parseKnowledgeView({
+    storyRoot: {
+      libraryId: stageRow.storyLibraryId as UUID,
+      rootId: stageRow.storyRootId as UUID,
+      digest: root.digest as Sha256,
+      format: 'library.root.v1',
+    },
+    attachments: {
+      id: stageRow.attachmentSetId as UUID,
+      digest: setRow.digest as Sha256,
+    },
+  });
+}
+
+type SettleMutationTransactionInput = Readonly<{
+  scope: MissionScope;
+  view: KnowledgeView;
+  request: MutationRequest;
+  dispatchResult: MutationDispatchResult;
+  remainingMs: number;
+}>;
+
+async function runMutationSettleTransaction(
+  deps: WorkbenchDependencies,
+  input: SettleMutationTransactionInput,
+): Promise<MutationReceipt> {
+  const capturedScope = captureLibraryValue(input.scope, MUTATION_REQUEST_BYTE_CAP);
+  const capturedView = captureLibraryValue(input.view, MUTATION_REQUEST_BYTE_CAP);
+  const capturedRequest = captureLibraryValue(input.request, MUTATION_REQUEST_BYTE_CAP);
+  const capturedDispatch = captureLibraryValue(input.dispatchResult, MUTATION_REQUEST_BYTE_CAP);
+  const scope = parseMissionScope(capturedScope);
+  const view = parseKnowledgeView(capturedView);
+  const request = parseMutationRequest(capturedRequest);
+  const dispatchResult = capturedDispatch as MutationDispatchResult;
+  const remainingMs = input.remainingMs;
+
+  if (request.invocationId !== dispatchResult.invocationId) {
+    throw new LibraryError('invalid-input');
+  }
+
+  try {
+    return await deps.database.transaction(
+      libraryPolicy('mutation', remainingMs),
+      async (tx) => {
+        const binding = await deps.authority.lockEligible(tx, {
+          scope,
+          expectedView: view,
+          action: 'settle',
+          invocationId: request.invocationId,
+        });
+        assertEligibleRunning(binding, scope, view);
+        if (binding.invocation === null) {
+          throw new LibraryError('not-eligible');
+        }
+
+        const [stageRow] = await libraryQuery(tx)
+          .select()
+          .from(libraryStage)
+          .where(eq(libraryStage.missionId, scope.missionId))
+          .for('update');
+        if (stageRow === undefined) {
+          throw new LibraryError('not-found');
+        }
+        if (stageRow.id !== binding.invocation.stageId) {
+          throw new LibraryError('not-eligible');
+        }
+
+        const commitment = mutationRequestCommitment(
+          scope,
+          stageRow.id as UUID,
+          request,
+        );
+        assertInvocationBinding(
+          binding.invocation,
+          scope,
+          stageRow.id as UUID,
+          commitment.canonical,
+          commitment.digest,
+          request,
+        );
+        if (commitment.digest !== dispatchResult.requestDigest) {
+          throw new LibraryError('conflict');
+        }
+
+        const [mutationRow] = await libraryQuery(tx)
+          .select()
+          .from(libraryMutation)
+          .where(
+            and(
+              eq(libraryMutation.stageId, stageRow.id),
+              eq(libraryMutation.invocationId, request.invocationId),
+            ),
+          )
+          .for('update');
+
+        if (mutationRow === undefined) {
+          throw new LibraryError('not-found');
+        }
+        if (
+          mutationRow.requestCanonical !== commitment.canonical ||
+          mutationRow.requestDigest !== commitment.digest
+        ) {
+          throw new LibraryError('conflict');
+        }
+        if (mutationRow.namespaceDigest !== binding.reservation.namespace.namespaceDigest) {
+          throw new LibraryError('conflict');
+        }
+        if (stageRow.storyScopeId !== mutationRow.scopeId) {
+          throw new LibraryError('conflict');
+        }
+
+        if (mutationRow.status === 'discarded') {
+          return { disposition: 'discarded', invocationId: request.invocationId };
+        }
+        if (mutationRow.status === 'applied') {
+          return projectMutationReceipt(tx, stageRow.id as UUID, mutationRow);
+        }
+        if (mutationRow.status !== 'pending') {
+          throw new LibraryError('not-eligible');
+        }
+
+        let slot = parseMutationPermitState(mutationRow.permitState, mutationRow);
+
+        if (stageRow.state !== 'open') {
+          const quarantinedSlot = quarantineEffectSlot(slot);
+          await libraryQuery(tx)
+            .update(libraryMutation)
+            .set({
+              status: 'quarantined',
+              permitState: [quarantinedSlot],
+              attemptCount: maxMutationAttemptCount(quarantinedSlot),
+            })
+            .where(
+              and(
+                eq(libraryMutation.stageId, stageRow.id),
+                eq(libraryMutation.invocationId, request.invocationId),
+              ),
+            );
+          throw new LibraryError('not-eligible');
+        }
+
+        const stageGrants = grantTuplesFromStageRow(stageRow);
+        if (!grantsEqual(stageGrants, binding.grants)) {
+          throw new LibraryError('not-eligible');
+        }
+        await assertNamespaceBinding(
+          tx,
+          parseUuid(String(stageRow.storyScopeId)),
+          binding.reservation.namespace.namespaceDigest,
+        );
+        const current = latestEffectAttempt(slot);
+        if (slot.attemptCount >= 2 && current !== undefined) {
+          const replayVerified =
+            current.state === 'verified' &&
+            current.attemptNumber === dispatchResult.attemptNumber &&
+            current.permitId === dispatchResult.permitId &&
+            current.confirmedRef !== undefined &&
+            current.confirmedRef.documentId === dispatchResult.confirmedRevision.documentId &&
+            current.confirmedRef.revisionId === dispatchResult.confirmedRevision.revisionId &&
+            current.confirmedRef.generation === dispatchResult.confirmedRevision.generation;
+          if (!replayVerified) {
+            throw new LibraryError('not-eligible');
+          }
+        }
+
+        if (current === undefined) {
+          throw new LibraryError('not-eligible');
+        }
+
+        if (current.state === 'verified') {
+          if (
+            current.permitId !== dispatchResult.permitId ||
+            current.attemptNumber !== dispatchResult.attemptNumber ||
+            current.confirmedRef === undefined ||
+            current.confirmedRef.documentId !== dispatchResult.confirmedRevision.documentId ||
+            current.confirmedRef.revisionId !== dispatchResult.confirmedRevision.revisionId ||
+            current.confirmedRef.generation !== dispatchResult.confirmedRevision.generation
+          ) {
+            throw new LibraryError('conflict');
+          }
+        } else if (current.state === 'issued') {
+          if (
+            current.permitId !== dispatchResult.permitId ||
+            current.attemptNumber !== dispatchResult.attemptNumber ||
+            current.executorId !== deps.executor.executorId
+          ) {
+            throw new LibraryError('conflict');
+          }
+          slot = markEffectReturned(slot, {
+            permitId: dispatchResult.permitId,
+            executorId: deps.executor.executorId,
+            outcomeCode: 'verified',
+          });
+          slot = settleEffectVerified(slot, {
+            permitId: dispatchResult.permitId,
+            executorId: deps.executor.executorId,
+            attemptNumber: dispatchResult.attemptNumber,
+            confirmedRef: dispatchResult.confirmedRevision,
+          });
+        } else {
+          throw new LibraryError('not-eligible');
+        }
+
+        if (stageRow.fence !== mutationRow.expectedFence) {
+          throw new LibraryError('conflict');
+        }
+
+        const reservedDocumentId = mutationRow.reservedDocumentId;
+        if (
+          reservedDocumentId === null ||
+          dispatchResult.confirmedRevision.documentId !== reservedDocumentId
+        ) {
+          throw new LibraryError('corrupt');
+        }
+
+        const artifactId = mutationRow.reservedArtifactId as UUID;
+        const versionId = mutationRow.reservedArtifactVersionId as UUID;
+        const versionWrite = await resolveArtifactVersionWrite(
+          tx,
+          stageRow.id as UUID,
+          mutationRow,
+          request.mutation,
+        );
+        const newFence = stageRow.fence + 1;
+
+        await libraryQuery(tx).insert(libraryArtifactVersion).values({
+          stageId: stageRow.id,
+          artifactId,
+          versionId,
+          kind: versionWrite.kind,
+          scopeId: mutationRow.scopeId,
+          documentId: dispatchResult.confirmedRevision.documentId,
+          revisionId: dispatchResult.confirmedRevision.revisionId,
+          generation: BigInt(dispatchResult.confirmedRevision.generation),
+          targetPath: versionWrite.targetPath,
+          targetSlotId: versionWrite.targetSlotId,
+          targetBaseLibraryId: versionWrite.targetBaseLibraryId,
+          targetBaseSlotId: versionWrite.targetBaseSlotId,
+          targetBaseVersionId: versionWrite.targetBaseVersionId,
+          baseRootLibraryId: null,
+          baseRootOrdinal: null,
+          baseRootId: null,
+          metadata: versionWrite.metadata,
+          creatingInvocationId: request.invocationId,
+        });
+
+        const [existingPointer] = await libraryQuery(tx)
+          .select()
+          .from(libraryActiveArtifact)
+          .where(
+            and(
+              eq(libraryActiveArtifact.stageId, stageRow.id),
+              eq(libraryActiveArtifact.artifactId, artifactId),
+            ),
+          );
+        if (existingPointer === undefined) {
+          await libraryQuery(tx).insert(libraryActiveArtifact).values({
+            stageId: stageRow.id,
+            artifactId,
+            versionId,
+            targetPath: versionWrite.targetPath,
+            targetSlotId: versionWrite.targetSlotId,
+          });
+        } else {
+          await libraryQuery(tx)
+            .update(libraryActiveArtifact)
+            .set({
+              versionId,
+              targetPath: versionWrite.targetPath,
+              targetSlotId: versionWrite.targetSlotId,
+            })
+            .where(
+              and(
+                eq(libraryActiveArtifact.stageId, stageRow.id),
+                eq(libraryActiveArtifact.artifactId, artifactId),
+              ),
+            );
+        }
+
+        const pendingPointer =
+          stageRow.pendingInvocationId === request.invocationId
+            ? null
+            : stageRow.pendingInvocationId;
+        await libraryQuery(tx)
+          .update(libraryStage)
+          .set({
+            fence: newFence,
+            pendingInvocationId: pendingPointer,
+          })
+          .where(eq(libraryStage.id, stageRow.id));
+
+        await libraryQuery(tx)
+          .update(libraryMutation)
+          .set({
+            status: 'applied',
+            settledFence: newFence,
+            settledDigest: commitment.digest,
+            permitState: [slot],
+            attemptCount: maxMutationAttemptCount(slot),
+          })
+          .where(
+            and(
+              eq(libraryMutation.stageId, stageRow.id),
+              eq(libraryMutation.invocationId, request.invocationId),
+            ),
+          );
+
+        const [pointerAfter] = await libraryQuery(tx)
+          .select()
+          .from(libraryActiveArtifact)
+          .where(
+            and(
+              eq(libraryActiveArtifact.stageId, stageRow.id),
+              eq(libraryActiveArtifact.artifactId, artifactId),
+            ),
+          );
+        if (pointerAfter === undefined || String(pointerAfter.versionId) !== versionId) {
+          return { disposition: 'superseded', invocationId: request.invocationId };
+        }
+
+        const [settledRow] = await libraryQuery(tx)
+          .select()
+          .from(libraryMutation)
+          .where(
+            and(
+              eq(libraryMutation.stageId, stageRow.id),
+              eq(libraryMutation.invocationId, request.invocationId),
+            ),
+          );
+        if (settledRow === undefined) {
+          throw new LibraryError('corrupt');
+        }
+        return projectMutationReceipt(tx, stageRow.id as UUID, settledRow);
+      },
+    );
+  } catch (error) {
+    propagateTransactionError(error);
+  }
+}
+
+export async function settleMutation(
+  deps: WorkbenchDependencies,
+  bound: WorkbenchBoundMission,
+  request: MutationRequest,
+  dispatchResult: MutationDispatchResult,
+  remainingMs: number,
+): Promise<MutationReceipt> {
+  return runMutationSettleTransaction(deps, {
+    scope: bound.scope,
+    view: bound.view,
+    request,
+    dispatchResult,
+    remainingMs,
+  });
+}
+
+type RecoverPermitIssue = Readonly<{
+  view: KnowledgeView;
+  stageId: UUID;
+  mutationRow: typeof libraryMutation.$inferSelect;
+  request: MutationRequest;
+  permitId: UUID;
+  attemptNumber: 1 | 2;
+  slot: EffectSlot;
+  confirmedRevision?: ConfirmedRevisionRef;
+}>;
+
+async function issueRecoveredMutationPermit(
+  deps: WorkbenchDependencies,
+  scope: MissionScope,
+  key: RecoveryKey,
+  remainingMs: number,
+): Promise<RecoverPermitIssue> {
+  const preview = await deps.database.transaction(
+    libraryPolicy('read', remainingMs),
+    async (tx) => {
+      const [stageRow] = await libraryQuery(tx)
+        .select()
+        .from(libraryStage)
+        .where(eq(libraryStage.missionId, scope.missionId));
+      if (stageRow === undefined) {
+        return undefined;
+      }
+      const [mutationRow] = await libraryQuery(tx)
+        .select()
+        .from(libraryMutation)
+        .where(
+          and(
+            eq(libraryMutation.stageId, stageRow.id),
+            eq(libraryMutation.invocationId, key.originalId),
+          ),
+        );
+      if (mutationRow === undefined) {
+        return undefined;
+      }
+      return { stageRow, mutationRow };
+    },
+  );
+  if (preview === undefined) {
+    throw new LibraryError('not-found');
+  }
+  if (preview.mutationRow.requestDigest !== key.expectedRequestDigest) {
+    throw new LibraryError('conflict');
+  }
+  if (preview.mutationRow.status !== 'pending') {
+    throw new LibraryError('not-eligible');
+  }
+
+  const request = mutationRequestFromStoredCanonical(
+    preview.mutationRow.requestCanonical,
+    key.expectedRequestDigest,
+  );
+  if (String(request.invocationId) !== String(key.originalId)) {
+    throw new LibraryError('conflict');
+  }
+
+  try {
+    return await deps.database.transaction(
+      libraryPolicy('mutation', remainingMs),
+      async (tx) => {
+        const expectedView = await loadKnowledgeViewForStage(tx, preview.stageRow);
+        const binding = await deps.authority.lockEligible(tx, {
+          scope,
+          expectedView,
+          action: 'dispatch',
+          invocationId: request.invocationId,
+        });
+        assertEligibleRunning(binding, scope, binding.view);
+
+        const [stageRow] = await libraryQuery(tx)
+          .select()
+          .from(libraryStage)
+          .where(eq(libraryStage.id, preview.stageRow.id))
+          .for('update');
+        if (stageRow === undefined) {
+          throw new LibraryError('not-found');
+        }
+        if (stageRow.state !== 'open') {
+          throw new LibraryError('not-eligible');
+        }
+
+        const [mutationRow] = await libraryQuery(tx)
+          .select()
+          .from(libraryMutation)
+          .where(
+            and(
+              eq(libraryMutation.stageId, stageRow.id),
+              eq(libraryMutation.invocationId, request.invocationId),
+            ),
+          )
+          .for('update');
+        if (mutationRow === undefined || mutationRow.status !== 'pending') {
+          throw new LibraryError('not-eligible');
+        }
+        if (mutationRow.requestDigest !== key.expectedRequestDigest) {
+          throw new LibraryError('conflict');
+        }
+
+        let slot = parseMutationPermitState(mutationRow.permitState, mutationRow);
+        assertMutationEligibleForRecover(slot);
+        const current = latestEffectAttempt(slot);
+        if (current === undefined) {
+          throw new LibraryError('not-eligible');
+        }
+
+        if (current.state === 'verified' && current.confirmedRef !== undefined) {
+          return {
+            view: binding.view,
+            stageId: stageRow.id as UUID,
+            mutationRow,
+            request,
+            permitId: current.permitId,
+            attemptNumber: current.attemptNumber,
+            slot,
+            confirmedRevision: current.confirmedRef,
+          };
+        }
+
+        if (current.state === 'issued') {
+          if (current.executorId === deps.executor.executorId) {
+            throw new LibraryError('not-eligible');
+          }
+          const stopped = deps.executor.stoppedExecutors.find(
+            (entry) =>
+              entry.executorId === current.executorId &&
+              entry.exitReceiptId.length > 0,
+          );
+          if (stopped === undefined) {
+            throw new LibraryError('not-eligible');
+          }
+          slot = retireHolderForRecovery(
+            slot,
+            {
+              priorExecutorId: current.executorId,
+              exitReceiptId: stopped.exitReceiptId,
+            },
+            deps.executor,
+          );
+        }
+
+        const permitId = parseUuid(randomUUID());
+        const attemptId = parseUuid(randomUUID());
+        const issued = recoverIssuePermit(slot, slotRecoveryKey(slot), deps.executor, {
+          executorId: deps.executor.executorId,
+          attemptId,
+          permitId,
+        });
+        const confirmed = acknowledgePermitIssue(issued, 'confirmed');
+        const attempt = latestEffectAttempt(confirmed);
+        if (attempt === undefined || attempt.state !== 'issued') {
+          throw new LibraryError('corrupt');
+        }
+
+        await libraryQuery(tx)
+          .update(libraryMutation)
+          .set({
+            permitState: [confirmed],
+            attemptCount: maxMutationAttemptCount(confirmed),
+          })
+          .where(
+            and(
+              eq(libraryMutation.stageId, stageRow.id),
+              eq(libraryMutation.invocationId, request.invocationId),
+            ),
+          );
+
+        return {
+          view: binding.view,
+          stageId: stageRow.id as UUID,
+          mutationRow,
+          request,
+          permitId: attempt.permitId,
+          attemptNumber: attempt.attemptNumber,
+          slot: confirmed,
+        };
+      },
+    );
+  } catch (error) {
+    propagateTransactionError(error);
+  }
+}
+
+export async function recoverMutation(
+  deps: WorkbenchDependencies,
+  scope: MissionScope,
+  key: RecoveryKey,
+  remainingMs: number,
+): Promise<MutationReceipt> {
+  const capturedScope = captureLibraryValue(scope, MUTATION_REQUEST_BYTE_CAP);
+  const capturedKey = captureLibraryValue(key, MUTATION_REQUEST_BYTE_CAP);
+  const parsedScope = parseMissionScope(capturedScope);
+  const parsedKey = capturedKey as RecoveryKey;
+
+  const recovered = await issueRecoveredMutationPermit(
+    deps,
+    parsedScope,
+    parsedKey,
+    remainingMs,
+  );
+
+  let confirmedRevision = recovered.confirmedRevision;
+  let permitId = recovered.permitId;
+  let attemptNumber = recovered.attemptNumber;
+
+  if (confirmedRevision === undefined) {
+    const namespace = await loadMutationNamespace(
+      deps,
+      recovered.mutationRow.scopeId as UUID,
+      recovered.mutationRow.namespaceDigest as Sha256,
+      remainingMs,
+    );
+    const resolver = createNamespaceResolver(deps.namespaces);
+    try {
+      const versioning = resolver.resolveNamespace(
+        namespace.namespaceRef,
+        namespace.descriptor,
+      );
+      const confirmed: ConfirmedMutationPermit = {
+        stageId: recovered.stageId,
+        slot: recovered.slot,
+        permitId: recovered.permitId,
+        attemptNumber: recovered.attemptNumber,
+        replayedPermit: false,
+        requestDigest: parsedKey.expectedRequestDigest,
+      };
+      confirmedRevision = await invokeMutationDocumentOrigin(
+        deps,
+        confirmed,
+        recovered.mutationRow,
+        recovered.request,
+        versioning,
+        remainingMs,
+      );
+      permitId = recovered.permitId;
+      attemptNumber = recovered.attemptNumber;
+    } finally {
+      resolver.close();
+    }
+  }
+
+  return settleMutation(
+    deps,
+    { scope: parsedScope, view: recovered.view },
+    recovered.request,
+    {
+      invocationId: recovered.request.invocationId,
+      requestDigest: parsedKey.expectedRequestDigest,
+      permitId,
+      attemptNumber,
+      confirmedRevision,
+    },
+    remainingMs,
+  );
+}
+
+export async function abandonMutation(
+  deps: WorkbenchDependencies,
+  scope: MissionScope,
+  key: RecoveryKey,
+  remainingMs: number,
+): Promise<HeldReceipt> {
+  const capturedScope = captureLibraryValue(scope, MUTATION_REQUEST_BYTE_CAP);
+  const capturedKey = captureLibraryValue(key, MUTATION_REQUEST_BYTE_CAP);
+  const parsedScope = parseMissionScope(capturedScope);
+  const parsedKey = capturedKey as RecoveryKey;
+
+  const preview = await deps.database.transaction(
+    libraryPolicy('read', remainingMs),
+    async (tx) => {
+      const [stageRow] = await libraryQuery(tx)
+        .select()
+        .from(libraryStage)
+        .where(eq(libraryStage.missionId, parsedScope.missionId));
+      if (stageRow === undefined) {
+        return undefined;
+      }
+      const [mutationRow] = await libraryQuery(tx)
+        .select()
+        .from(libraryMutation)
+        .where(
+          and(
+            eq(libraryMutation.stageId, stageRow.id),
+            eq(libraryMutation.invocationId, parsedKey.originalId),
+          ),
+        );
+      if (mutationRow === undefined) {
+        return undefined;
+      }
+      return { stageRow, mutationRow };
+    },
+  );
+  if (preview === undefined) {
+    throw new LibraryError('not-found');
+  }
+  if (preview.mutationRow.requestDigest !== parsedKey.expectedRequestDigest) {
+    throw new LibraryError('conflict');
+  }
+  if (preview.mutationRow.status !== 'pending') {
+    throw new LibraryError('not-eligible');
+  }
+
+  try {
+    return await deps.database.transaction(
+      libraryPolicy('mutation', remainingMs),
+      async (tx) => {
+        await deps.authority.lockCustody(tx, parsedScope);
+
+        const [stageRow] = await libraryQuery(tx)
+          .select()
+          .from(libraryStage)
+          .where(eq(libraryStage.id, preview.stageRow.id))
+          .for('update');
+        if (stageRow === undefined) {
+          throw new LibraryError('not-found');
+        }
+        if (stageRow.missionId !== parsedScope.missionId) {
+          throw new LibraryError('not-found');
+        }
+
+        const [mutationRow] = await libraryQuery(tx)
+          .select()
+          .from(libraryMutation)
+          .where(
+            and(
+              eq(libraryMutation.stageId, stageRow.id),
+              eq(libraryMutation.invocationId, parsedKey.originalId),
+            ),
+          )
+          .for('update');
+        if (mutationRow === undefined || mutationRow.status !== 'pending') {
+          throw new LibraryError('not-eligible');
+        }
+        if (mutationRow.requestDigest !== parsedKey.expectedRequestDigest) {
+          throw new LibraryError('conflict');
+        }
+
+        const slot = parseMutationPermitState(mutationRow.permitState, mutationRow);
+        const { slot: abandonedSlot, held } = abandonEffectSlot(slot, parsedKey);
+
+        const pendingPointer =
+          stageRow.pendingInvocationId === parsedKey.originalId
+            ? null
+            : stageRow.pendingInvocationId;
+        await libraryQuery(tx)
+          .update(libraryStage)
+          .set({
+            state: 'abandoned',
+            pendingInvocationId: pendingPointer,
+          })
+          .where(eq(libraryStage.id, stageRow.id));
+
+        await libraryQuery(tx)
+          .update(libraryMutation)
+          .set({
+            permitState: [abandonedSlot],
+            attemptCount: maxMutationAttemptCount(abandonedSlot),
+          })
+          .where(
+            and(
+              eq(libraryMutation.stageId, stageRow.id),
+              eq(libraryMutation.invocationId, parsedKey.originalId),
+            ),
+          );
+
+        return {
+          originalId: held.originalItemId,
+          disposition: held.disposition,
+        };
+      },
+    );
+  } catch (error) {
+    propagateTransactionError(error);
+  }
+}
