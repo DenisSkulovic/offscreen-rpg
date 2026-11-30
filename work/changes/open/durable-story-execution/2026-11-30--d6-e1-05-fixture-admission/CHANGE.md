@@ -1,6 +1,6 @@
 # D6-E1-05 | Isolated fixture tables and transactional opening/choice admission.
 
-**Status:** corrected H01–H09 batch; focused independent re-review pending, not commissioned. **Planning source baseline:** `c8820f03cc2f787932faf0f8cec1ee6c07b41427` main; architecture [ratified](../../../../designs/open/durable-story-execution/OWNER-ACCEPTANCE.md) at `46ced04f1a68f4238a55e8223a0a68fdb48d0e38`. **Target:** `implementation/durable-story-execution` only after explicit later commission; separate branch `change/d6-e1-05-fixture-admission` and linked worktree. [Group register](../README.md).
+**Status:** READY (dependency-gated) per [independent pass 03](../committee/readiness-03.md) at `410edccc8b91853f9cc0c6ca9bf1a350bc57abae` (earlier affirmative dispositions retained); not commissioned. **Planning source baseline:** `c8820f03cc2f787932faf0f8cec1ee6c07b41427` main; architecture [ratified](../../../../designs/open/durable-story-execution/OWNER-ACCEPTANCE.md) at `46ced04f1a68f4238a55e8223a0a68fdb48d0e38`. **Target:** `implementation/durable-story-execution` only after explicit later commission; separate branch `change/d6-e1-05-fixture-admission` and linked worktree. [Group register](../README.md).
 
 **Outcome:** Isolated fixture tables and transactional opening/choice admission.
 

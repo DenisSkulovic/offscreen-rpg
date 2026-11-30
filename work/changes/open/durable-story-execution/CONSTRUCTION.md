@@ -1,6 +1,6 @@
 # D06 E1 | construction contract
 
-Baseline `c8820f03cc2f787932faf0f8cec1ee6c07b41427`; ratified `46ced04f1a68f4238a55e8223a0a68fdb48d0e38`. Permanent [CONTRACT](../../../../packages/domain/story-execution/CONTRACT.md), [SCHEMA](../../../../packages/domain/story-execution/SCHEMA.md), [RECOVERY](../../../../packages/domain/story-execution/RECOVERY.md), [QUALIFICATION](../../../../packages/domain/story-execution/QUALIFICATION.md) own semantics and proofs. This file owns planned source names and ABI refinement, not a second architecture. Pass 02 at `e60f85461c9ea03aec4d31137ada6fc98594a12d` independently closed eight of nine High findings; 01–13 Ready, 14–16 blocked pending focused residual H06 re-review. No source/live commission.
+Baseline `c8820f03cc2f787932faf0f8cec1ee6c07b41427`; ratified `46ced04f1a68f4238a55e8223a0a68fdb48d0e38`. Permanent [CONTRACT](../../../../packages/domain/story-execution/CONTRACT.md), [SCHEMA](../../../../packages/domain/story-execution/SCHEMA.md), [RECOVERY](../../../../packages/domain/story-execution/RECOVERY.md), [QUALIFICATION](../../../../packages/domain/story-execution/QUALIFICATION.md) own semantics and proofs. This file owns planned source names and ABI refinement, not a second architecture. Independent [pass 03](committee/readiness-03.md) at `410edccc8b91853f9cc0c6ca9bf1a350bc57abae` closed residual H06; all nine High findings closed and 16 Changes Ready (01/02 roots, 03–16 dependency-gated). Pass 02 evidence retained. No source/live commission.
 
 ## 1. Package and data boundaries (01–04)
 

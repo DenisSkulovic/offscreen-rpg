@@ -29,7 +29,7 @@ Existing classifications below are historical starting points, not fresh disposi
 | Item | Status |
 | --- | --- |
 | [FPC-D08 Authenticated API and Web Integration](open/authenticated-api-web-integration/README.md) | OPEN, independently DEFENDED and owner-ratified 2026-11-30; canonical selected contracts; [12 Changes / 37 cards READY](../changes/open/authenticated-api-web-integration/readiness/pass-02.md) at `a434291a1b3e6870c8a17fef4b99f43b1de0c78b`. Source/native NOT RUN; no commission. |
-| [FPC-D06 Durable Story Execution](open/durable-story-execution/README.md) | OPEN; architecture ratified `46ced04f1a68f4238a55e8223a0a68fdb48d0e38`; construction pass 02: 01–13 READY, 14–16 residual H06 focused re-review pending. No commission. |
+| [FPC-D06 Durable Story Execution](open/durable-story-execution/README.md) | OPEN; architecture ratified `46ced04f1a68f4238a55e8223a0a68fdb48d0e38`; construction pass 03: 16/16 READY (01/02 roots, 03–16 dependency-gated) at `410edccc8b91853f9cc0c6ca9bf1a350bc57abae`. No commission. |
 | [FPC-D09 API Operation Admission and Delivery](open/api-operation-admission-delivery/README.md) | OPEN, owner-selected 2026-11-30; initial transport direction, source investigation and D08/D04/D06 seam offers; no ratification or commission. |
 | [Player Experience Renewal E1](open/player-experience-renewal/README.md) | OPEN, owner-selected 2026-11-30; bounded product-surface foundation, scope/specimens and feature seams next. No ratification or construction commission. |
 | [FPC-D05 Storyteller Mission](archive/storyteller-mission/README.md) | Owner-accepted qualified isolated component 2026-11-30 at `7763ad3e6185810e7ad457daa917828b6b09405e`. ST-A1–A9 satisfied. ST-J1–J4 held. Archived, not active dispatch. |
