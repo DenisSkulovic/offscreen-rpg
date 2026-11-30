@@ -1,5 +1,7 @@
 # 9. Chaos Lab | play the game while the system breaks
 
+**Standing (2026-11-30):** retained proposed experiment, not a current execution commission. The deferred K8S10 packet owns its historical design; the [First Playable Campaign](../../work/undertakings/open/first-playable-campaign/OVERVIEW.md) has a separate finish line. Do not infer a green real-game fault campaign from generic execution-host proof. Preserve the following negative examples, oracle design and original evidence as dated rationale.
+
 **Question:** can an authenticated player continue a real scripted campaign while selected Kubernetes processes disappear, recover and sometimes come back in the wrong order? **Status:** **DESIGN** (2026-11-19), not an implemented campaign-chaos runner. One earlier Rabbit-consumer-loss test **did** run under [K8S10](../../work/changes/backlog/platform-operations/2026-11-19--k8s10-distributed-fault-and-load-harness/CHANGE.md), but it exercised a toy broker client, not a real Storyteller turn. Source inspection baseline: `584b594`. Canonical [lab experiment protocol](../technical/lab/experiment-protocol.md), [execution](../technical/platform/execution-and-delivery.md), [resilience](04-failure-and-recovery.md), [failure runbook](../runbooks/kubernetes-fault.md).
 
 **What is real here, what is planned, and what is excluded.**

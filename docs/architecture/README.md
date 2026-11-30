@@ -1,12 +1,16 @@
 # Architecture atlas | see the game, the system and its failure boundaries
 
-**Storyteller evolution reading rule:** this atlas explains the target selected in product/technical owners. Where an older diagram still shows preview/Start, flat manifests, quiescent-only forks or a universal character/D&D shape, follow the linked permanent owner instead. The target flow is **Play/Story Prompt → writer mission over rooted Library → Game Authority → coherent published scene → review/fork from that exact boundary**.
+Three complementary views, not one diagram pretending everything is deployed. Start with the selected game, then the actual engineering foundations, then the work needed to make a continuing campaign playable.
 
-**For humans first.** This is the visually navigable front door to the architecture, not an alternative source of truth. Product behavior remains under [product](../product/README.md), technical contracts under [technical](../technical/README.md), concrete capabilities under [STATUS](../../STATUS.md), and future implementation work under [Changes](../../work/changes/README.md). The diagrams describe connections, not authority to add mechanics or deploy services. A diagram or a cited historical decision never becomes binding architecture by being drawn here: when a picture and a technical owner disagree, the owner controls.
+| View | Question | Route |
+| --- | --- | --- |
+| Selected logical system | Who may admit a choice, write a proposal and publish a scene? | [One turn](02-one-turn.md) · [Game Authority](../technical/engine/selected-architecture.md#ownership-lines) |
+| Actual foundation and legacy source | Which parts exist and what proof is recorded? | [Human tour](00-human-tour.md) · [system ownership](01-system-and-ownership.md) · [runtime](06-runtime-and-deployment.md) |
+| First Playable convergence | What must still come together to play a real continuing campaign? | [Programme overview](../../work/undertakings/open/first-playable-campaign/OVERVIEW.md) |
 
-**Scope of the atlas.** It maps the legacy exploratory application as inspected, plus the selected targets that application is being measured against. It does not draw the [Agent Core foundation](../technical/platform/agent-core.md) (a separate selected contract with its own qualification boundary) or the native infrastructure platform; use their owners.
+Product and technical owners govern; [STATUS](../../STATUS.md) and [evidence](../../evidence/README.md) describe realization. Pictures explain rather than select contracts or authorize operations. The accepted game does not require a universal character sheet, a mechanical clock, preview/Start or a flat Library manifest.
 
-**Two reading layers and dates:** The human-first [Start Here tour](00-human-tour.md) and journeys 11–14 were source-inspected at `e2c0e751` (2026-11-23). Deeper chapters 01–10 originated at snapshot `584b594` (2026-11-19) and can contain historical observations; their specific dates and CURRENT/TARGET labels control. Where an old chapter contradicts the newer inspected route map, follow the newer source-grounded journey and actual code. Neither source inspection is a live release test. **Diagrams are intentionally labeled:**
+**Reading dates:** the renewed orientation is based on main `cde39d3cc087d7ebfa07c37c99386198a4b47d78` and recorded owner receipts; no new runtime proof. Legacy journeys 11–14 and the old source tour use `e2c0e751` (2026-11-23); chapters 01–10 retain dated `584b594` (2026-11-19) observations. Read their historical examples at those revisions, not as a current inventory. **Diagrams are intentionally labeled:**
 - **CURRENT SOURCE:** a path or constraint present in inspected code; not necessarily exercised end-to-end or deployed on Kubernetes.
 - **SELECTED TARGET:** an architectural behavior/design accepted as the direction, but not necessarily implemented.
 - **GAP / PROPOSED:** a known missing link or unresolved choice. No code or deployment is implied.
@@ -14,7 +18,7 @@
 
 ## New to the repository? Read this first
 
-**[Start Here: the human tour](00-human-tour.md)** is a five-minute map of the apps, packages, responsibilities, evidence levels and a simple method for following a user click into the backend. Then choose a real user journey:
+**[Start Here: the human tour](00-human-tour.md)** explains the selected game and actual engineering layers. Then choose a *dated legacy* user journey if you want to follow concrete source rather than the selected successor:
 
 | Journey | What you will understand | Starting source |
 | --- | --- | --- |
@@ -23,9 +27,11 @@
 | [13. Playing and forking](13-playing-and-forking.md) | HTTP 202 versus scene 2, outbox/Temporal/Worker, recovery and historical forks | `use-resolution-command.ts` |
 | [14. Admin tour](14-admin-tour.md) | Separate staff session, permissions, Player 360, support cases | `AdminActorService` |
 
-**Recommended learning order:** 00 → 11 → 12 → 13, then 14 or the deeper chapters below. These pages are **descriptive, dated source maps**. `docs/product` and `docs/technical` remain the owners of accepted behavior and correctness requirements; `STATUS.md` owns proof.
+**Recommended learning order:** 00 → 01 → 02 → 06, then a specific ownership/failure question or a legacy source journey (11–14). The latter are descriptive dated source maps, not the First Playable implementation. Product and technical pages own accepted requirements; STATUS owns demonstrated standing.
 
 ## The game in one picture
+
+**Selected logical target, not a deployed HTTP or Workflow sequence.**
 
 ```mermaid
 flowchart LR
@@ -72,8 +78,8 @@ Do not infer CURRENT from a SELECTED design or PROOF from passing a fake fixture
 | What actually runs in Kubernetes and what is still fake? | [6. Runtime and deployment](06-runtime-and-deployment.md) | [Topology](../technical/platform/topology.md), [runbooks](../runbooks/README.md) |
 | How can three Cursor agents work independently on one machine? | [10. Developer environments, illustrated](10-developer-environments.md) | [Developer environment contract](../technical/platform/developer-environments.md), [operating commands](../runbooks/dev-worktree-stacks.md) |
 | How do sessions, browser state and SSE preserve truth? | [7. Client and trust](07-client-and-trust.md) | [Client](../technical/client/state-and-server-boundary.md), [identity](../technical/platform/identities-and-access.md) |
-| Can we play a campaign while randomly killing Pods without any LLM calls? | [9. Chaos Lab and zero-token play](09-chaos-and-zero-token-play.md) | [K8S10](../../work/changes/open/2026-11-19--k8s10-distributed-fault-and-load-harness/CHANGE.md), [lab protocol](../technical/lab/experiment-protocol.md) |
-| Where do our diagrams expose unanswered design questions? | [8. Assumptions and gaps](08-gaps-and-decisions.md) | [POC source audit](../../work/designs/open/distributed-turn-poc/POC-READINESS-AUDIT-2026-11-19.md) |
+| Historical experiment: can a zero-provider scripted campaign survive faults? | [9. Proposed chaos experiment](09-chaos-and-zero-token-play.md) | [Deferred K8S10](../../work/changes/backlog/platform-operations/2026-11-19--k8s10-distributed-fault-and-load-harness/CHANGE.md), [lab protocol](../technical/lab/experiment-protocol.md) |
+| Historical investigation: what gaps did the original drawings expose? | [8. Dated gap ledger](08-gaps-and-decisions.md) | [Original POC audit](https://github.com/DenisSkulovic/offscreen-rpg/blob/76e28a45dbddbbc551c7a3efb35691e7ba23c379/work/designs/archive/distributed-turn-poc/POC-READINESS-AUDIT-2026-11-19.md); current gaps in [STATUS](../../STATUS.md) |
 
 **Jump into the actual source:** [Web](../../apps/web/README.md), [API](../../apps/api/README.md), [Game Authority](../../apps/game-authority/README.md), [Worker](../../apps/worker/README.md), [Story Engine](../../packages/story-engine/README.md), [Storyteller](../../packages/storyteller/README.md), [workflows](../../packages/workflows/README.md), [DB](../../packages/db/README.md). The source links explain who *currently* implements a concept; the diagrams use short actor names, not invented packages. There is no `packages/application` directory: any reference to it in an older chapter or evidence note is a historical path, so follow the [package map](../../packages/README.md) and the linked package READMEs for the current owner.
 

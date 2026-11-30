@@ -1,5 +1,7 @@
 # 13. Playing, waiting for scene 2, and forking a past scene
 
+**Dated legacy source journey.** The source labels and paths below refer to the inspected baseline, not the selected API/Next E1 or a demonstrated First Playable campaign. For current standing start at the [human tour](00-human-tour.md) and [STATUS](../../STATUS.md).
+
 **Question:** I clicked an option. Which parts run, when does it become true, and how can I fork a past scene? **Baseline:** source inspected at `e2c0e751`, 2026-11-23. Source is implemented and lower-tier tests exist; a complete real cold-kind story/fork is **NOT PROVEN** and its planned TURN03 proof is cancelled (2026-11-27). [Engine authority](../technical/engine/authority-and-transitions.md), [publication fence](../technical/storyteller/generation-and-publication.md). [Start with the human tour](00-human-tour.md).
 
 ## The single most important sentence
