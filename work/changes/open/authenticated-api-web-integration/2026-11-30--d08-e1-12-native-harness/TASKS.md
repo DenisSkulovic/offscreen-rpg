@@ -1,8 +1,8 @@
 # D08-E1-12 | task queue (planner candidate)
 
-Base `2fe07fa06fdfd49fb887622329429d2e6867107b`. Planner candidate; no dispatch. Serial T01 → T02 → T03 → T04. Predecessors: D08-E1-11. [Construction](../CONSTRUCTION.md); canonical proof programme and applicable canonical owners sections. No shared generated output or runtime collision permitted.
+Base `2fe07fa06fdfd49fb887622329429d2e6867107b`. Independent pass 02 READY within dependency gates; not commissioned. Serial T01 → T02 → T03 → T04. Predecessors: D08-E1-11. [Construction](../CONSTRUCTION.md); canonical proof programme and applicable canonical owners sections. No shared generated output or runtime collision permitted.
 
-## T01 | Native scope and fixture receipt owner | Corrective candidate; PLANNER-BLOCKED pending independent pass 02
+## T01 | Native scope and fixture receipt owner | READY (dependency-gated; not commissioned)
 
 DEPTH=PATCH
 
@@ -20,7 +20,7 @@ Stop: material contract, actual source/ABI, ownership or test-route mismatch goe
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 
-## T02 | Native test-only session and fault helper | Corrective candidate; PLANNER-BLOCKED pending independent pass 02
+## T02 | Native test-only session and fault helper | READY (dependency-gated; not commissioned)
 
 DEPTH=PATCH
 
@@ -38,7 +38,7 @@ Stop: material contract, actual source/ABI, ownership or test-route mismatch goe
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 
-## T03 | Real browser and HTTP proof driver | Corrective candidate; PLANNER-BLOCKED pending independent pass 02
+## T03 | Real browser and HTTP proof driver | READY (dependency-gated; not commissioned)
 
 DEPTH=PATCH
 
@@ -56,7 +56,7 @@ Stop: material contract, actual source/ABI, ownership or test-route mismatch goe
 
 Receipt: exact source SHA/diff/paths, postcondition, assigned command and actual result or NOT RUN, negative outcome if assigned, unresolved mismatch. Parent owns commit/join.
 
-## T04 | Owned native qualification orchestration | Corrective candidate; PLANNER-BLOCKED pending independent pass 02
+## T04 | Owned native qualification orchestration | READY (dependency-gated; not commissioned)
 
 DEPTH=PATCH
 
