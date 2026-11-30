@@ -296,7 +296,9 @@ export function assertAgentWorkerTransition(current, next, options = {}) {
       return;
     case 'prepare-pending>activation-pending':
       if (c.deploymentUid === null) refuse('activation requires an acknowledged deployment UID.');
-      if (c.desiredReplicas !== n.desiredReplicas) refuse('activation retains the prepared replica count.');
+      if (c.desiredReplicas !== n.desiredReplicas || c.memoryProfile !== n.memoryProfile) {
+        refuse('activation retains the prepared replica count and memory profile.');
+      }
       return;
     case 'prepare-pending>parked':
       if (options.noUnknownMutation !== true || c.deploymentUid === null) {
@@ -306,7 +308,9 @@ export function assertAgentWorkerTransition(current, next, options = {}) {
       return;
     case 'prepare-pending>park-incomplete':
       if (c.deploymentUid === null) refuse('park-incomplete from an unprepared create is not representable.');
-      if (c.desiredReplicas !== n.desiredReplicas) refuse('park-incomplete retains the last desired count.');
+      if (c.desiredReplicas !== n.desiredReplicas || c.memoryProfile !== n.memoryProfile) {
+        refuse('park-incomplete retains the last desired count and memory profile.');
+      }
       return;
     case 'create-pending>activation-pending':
       if (n.deploymentUid === null) refuse('acknowledgment requires the exact created UID.');
@@ -318,14 +322,14 @@ export function assertAgentWorkerTransition(current, next, options = {}) {
       return;
     case 'create-pending>park-incomplete':
       if (n.deploymentUid !== null && n.deploymentUid !== c.deploymentUid && c.deploymentUid !== null) refuse('UID is immutable.');
-      if (!same('desiredReplicas')) refuse('park-incomplete retains the last desired count.');
+      if (!same('desiredReplicas') || !same('memoryProfile')) refuse('park-incomplete retains the last desired count and memory profile.');
       return;
     case 'activation-pending>active':
-      if (!same('desiredReplicas') || !same('manifestSha256')) refuse('active retains the activation intent.');
+      if (!same('desiredReplicas') || !same('memoryProfile') || !same('manifestSha256')) refuse('active retains the activation intent.');
       return;
     case 'activation-pending>park-incomplete':
     case 'active>park-incomplete':
-      if (!same('desiredReplicas') || !same('manifestSha256')) refuse('park-incomplete retains last desired count and manifest.');
+      if (!same('desiredReplicas') || !same('memoryProfile') || !same('manifestSha256')) refuse('park-incomplete retains last desired count, memory profile and manifest.');
       return;
     case 'park-incomplete>parked':
       if (n.deploymentUid === null) refuse('parked requires a known UID.');

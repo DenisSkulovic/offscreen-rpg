@@ -311,10 +311,10 @@ const IMAGE_ID = `sha256:${'c'.repeat(64)}`;
 const goodProof = () => ({ ref: REF, fingerprint: FP, digest: DIGEST, nodes: structuredClone(binding().nodes) });
 const ownerRef = (kind, uid) => [{ kind, uid, controller: true }];
 
-function frozen(replicas = 1) {
+function frozen(replicas = 1, memoryProfile = 'lean') {
   const b = binding({ bundleSha256: 'e'.repeat(64) });
   const doc = renderDevSlotAppGraph(SLOT, { schemaReady: true, ports: { game: 3100 } }, {
-    agentWorker: { ref: b.ref, bundleSha256: b.bundleSha256, namespaceId: TEMPORAL_ID, replicas, memoryProfile: 'lean' },
+    agentWorker: { ref: b.ref, bundleSha256: b.bundleSha256, namespaceId: TEMPORAL_ID, replicas, memoryProfile },
   }).documents.find((d) => d.kind === 'Deployment' && d.metadata.name === 'agent-worker');
   const json = JSON.stringify(doc);
   return { json, sha256: sha(json), binding: b };
@@ -439,9 +439,9 @@ test('T04 observation: parked at zero is classified, not required, never Ready-g
 });
 
 // handoff
-function handoffFixture(over = {}) {
-  const m = frozen();
-  const record = rec('activation-pending', { binding: m.binding, manifestSha256: m.sha256, desiredReplicas: 1 });
+function handoffFixture(over = {}, memoryProfile = 'lean') {
+  const m = frozen(1, memoryProfile);
+  const record = rec('activation-pending', { binding: m.binding, manifestSha256: m.sha256, desiredReplicas: 1, memoryProfile });
   const log = [];
   const agent = {
     lockHeld: () => true,
@@ -474,6 +474,61 @@ test('T04 handoff: exact custody, frozen private manifest, strict refresh last',
   assert.deepEqual(f.log, ['strict']);
 });
 const record_sha = (h) => h.manifestSha256;
+
+const memOf = (doc) => doc.spec.template.spec.containers[0].resources;
+
+test('retained-profile: parked profile re-admission transitions retain the selected profile', () => {
+  const T = assertAgentWorkerTransition;
+  const known = { deploymentUid: DEP_UID, binding: binding(), manifestSha256: 'f'.repeat(64) };
+  for (const [from, to] of [['lean', 'fallback'], ['fallback', 'lean']]) {
+    const parked = rec('parked', { ...known, desiredReplicas: 0, memoryProfile: from });
+    const pending = rec('prepare-pending', { ...known, desiredReplicas: 1, memoryProfile: to });
+    T(parked, pending);
+    const ack = rec('activation-pending', { ...known, desiredReplicas: 1, memoryProfile: to });
+    T(pending, ack);
+    T(ack, rec('active', { ...known, desiredReplicas: 1, memoryProfile: to }));
+    T(rec('active', { ...known, memoryProfile: to }), rec('park-incomplete', { ...known, memoryProfile: to }));
+    // Pending/active/park-incomplete never substitute a different profile.
+    throwsId(() => T(pending, rec('activation-pending', { ...known, desiredReplicas: 1, memoryProfile: from })), 'agent-worker-transition');
+    throwsId(() => T(ack, rec('active', { ...known, desiredReplicas: 1, memoryProfile: from })), 'agent-worker-transition');
+    throwsId(() => T(ack, rec('park-incomplete', { ...known, desiredReplicas: 1, memoryProfile: from })), 'agent-worker-transition');
+    throwsId(() => T(rec('active', { ...known, memoryProfile: to }), rec('park-incomplete', { ...known, memoryProfile: from })), 'agent-worker-transition');
+    throwsId(() => T(pending, rec('park-incomplete', { ...known, desiredReplicas: 1, memoryProfile: from })), 'agent-worker-transition');
+    // Identity stays immutable under a profile change.
+    throwsId(() => T(parked, rec('prepare-pending', { ...known, deploymentUid: ATTEMPT, memoryProfile: to })), 'agent-worker-transition');
+    throwsId(() => T(parked, rec('prepare-pending', { ...known, createAttemptId: ATTEMPT.replace('4444', '4555'), memoryProfile: to })), 'agent-worker-transition');
+    throwsId(() => T(parked, rec('prepare-pending', { ...known, binding: binding({ bundleSha256: '0'.repeat(64) }), memoryProfile: to })), 'agent-worker-transition');
+    throwsId(() => T(parked, rec('active', { ...known, memoryProfile: to })), 'agent-worker-transition');
+    // Only proven no-unknown-mutation may restore the exact predecessor, old profile included.
+    throwsId(() => T(pending, parked), 'agent-worker-transition');
+    T(pending, parked, { noUnknownMutation: true });
+  }
+});
+
+test('retained-profile: handoff accepts the matching fallback manifest and refuses a stale lean one', async () => {
+  const fb = handoffFixture({}, 'fallback');
+  assert.deepEqual(memOf(JSON.parse(fb.m.json)), { limits: { cpu: '500m', memory: '768Mi' }, requests: { cpu: '100m', memory: '384Mi' } });
+  const h = await fb.run();
+  assert.equal(h.ok, true);
+  assert.equal(h.tiltBinding.memoryProfile, 'fallback');
+  assert.equal(h.session.memoryProfile, 'fallback');
+  assert.deepEqual(memOf(h.manifestDocument), { limits: { cpu: '500m', memory: '768Mi' }, requests: { cpu: '100m', memory: '384Mi' } });
+  const lean = await handoffFixture({}, 'lean').run();
+  assert.deepEqual(memOf(lean.manifestDocument), { limits: { cpu: '500m', memory: '512Mi' }, requests: { cpu: '100m', memory: '256Mi' } });
+  // Stale manifest: the record says fallback but the frozen bytes are the old lean template.
+  const stale = frozen(1, 'lean');
+  const f = handoffFixture({}, 'fallback');
+  const refused = await prepareAgentHandoff({
+    agent: { lockHeld: () => true }, slotId: SLOT, namespace: NS, registryRoot: f.root, sessionRoot: f.root,
+    result: { record: f.record, deploymentUid: DEP_UID, manifest: { json: stale.json, sha256: stale.sha256 } },
+    readRecord: () => f.record,
+  });
+  assert.equal(refused.id, 'agent-worker-custody');
+  // Fallback capacity governs the pre-handoff check: 4700 MiB clears lean but not fallback.
+  const tight = (p) => handoffFixture({ readMemAvailableKib: async () => 4700 * 1024 }, p);
+  assert.equal((await tight('lean').run()).ok, true);
+  assert.equal((await tight('fallback').run()).id, 'capacity-host');
+});
 
 test('T04 handoff refusals: strict refresh failure, drifted record, capacity, wrong UID, lost lock', async () => {
   const failing = handoffFixture({ observeNamespace: async () => ({ ok: false, reason: 'not-registered' }) });

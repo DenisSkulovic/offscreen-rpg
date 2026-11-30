@@ -61,9 +61,8 @@ export function planAgentPath(selection, owner) {
     if (retained.phase !== 'parked') {
       return bad('agent-worker-custody', `retained agent-worker phase ${retained.phase} requires operator recovery`);
     }
-    if (retained.memoryProfile !== sel.memoryProfile) {
-      return bad('agent-worker-profile', 'changing the memory profile of a retained agent-worker is not supported');
-    }
+    // Memory profile and replica count are reconfigurable capacity properties of a
+    // positively parked worker: the selected profile becomes the prepared intent.
   }
   return { mode: 'select', selection: sel, retained };
   function bad(id, detail) {
