@@ -253,3 +253,70 @@ test('sumOtherReservedMiB excludes the selected slot and counts only pending pha
   } };
   assert.equal(sumOtherReservedMiB(snap, 'self'), 512 + 2 * 768 + 512);
 });
+
+// ---- API-E1-13 T04: competing slots with an API role, both orders (CAPACITY section 2) ----
+import { buildCombinedAdmit, checkCapacity } from '../src/application/dev-agent-startup.mjs';
+
+const API_JOURNAL = { device: '1', inode: '2', records: 1, bytes: 100, sha256: 'a'.repeat(64) };
+const apiPending = (replicas, phase = 'prepare-pending') => ({
+  version: 1, namespaceUid: NS_UID, temporalNamespaceId: TEMPORAL_ID, deploymentUid: null, createAttemptId: ATTEMPT,
+  phase, binding: null, workerBinding: null, desiredReplicas: replicas, manifestSha256: null, journal: { ...API_JOURNAL },
+});
+function seedPaired(root, slot, apiReplicas) {
+  const snap = readExistingRegistryV2(root);
+  snap.environmentsById[slot].agentWorker = pendingRec();
+  snap.environmentsById[slot].apiFoundation = apiPending(apiReplicas);
+  writeRegistry(root, snap);
+}
+const roomFor1400 = FLOOR + 1400 * MIB;
+
+test('order A: paired (Worker 512 + 3 API 768) holds first; Worker-only loser refused, no build, registry bytes identical', async () => {
+  await withRegistry(async (root) => {
+    seedPaired(root, 'dev-2', 3);
+    const loser = makeAgent(root, 'dev-1', { mem: roomFor1400 });
+    const before = readBytes(root);
+    try {
+      const r = await admitAgentWorker(loser.plan, loser.ctx, loser.agent);
+      assert.equal(r.refusals[0].id, 'agent-worker-capacity');
+      assert.equal(loser.calls.builds, 0);
+      assert.equal(readBytes(root), before);
+      assert.equal(sumOtherReservedMiB(readExistingRegistryV2(root), 'dev-1'), 512 + 768);
+      // Worker-only sums alone (512+512=1024) would have admitted: the API amount is decisive.
+    } finally { loser.release(); }
+  });
+});
+
+test('order B: Worker-only holds first; the paired admission closure refuses on the same locked snapshot, registry unchanged', async () => {
+  await withRegistry(async (root) => {
+    const sibLock = acquireSlotOperationLock({ registryRoot: root, slotId: 'dev-2', tryOnly: true });
+    compareAndWriteAgentWorker({ registryRoot: root, slotId: 'dev-2', slotLock: sibLock, expected: null, next: pendingRec() });
+    sibLock.release();
+    const before = readBytes(root);
+    const snap = readExistingRegistryV2(root);
+    const agent = { readMemAvailableKibSync: () => roomFor1400 };
+    const paired = buildCombinedAdmit(agent, 'dev-1', { replicas: 1, memoryProfile: 'lean' }, { apiReplicas: 3 });
+    assert.equal(paired(snap).ok, false); // 512 + 1280 > 1400
+    const workerOnly = buildCombinedAdmit(agent, 'dev-1', { replicas: 1, memoryProfile: 'lean' });
+    assert.equal(workerOnly(snap).ok, true); // 512 + 512 fits: Worker-only external shape unchanged
+    const ample = buildCombinedAdmit({ readMemAvailableKibSync: () => FLOOR + 1792 * MIB }, 'dev-1', { replicas: 1, memoryProfile: 'lean' }, { apiReplicas: 3 });
+    assert.equal(ample(snap).ok, true);
+    assert.equal(readBytes(root), before);
+  });
+});
+
+test('sumOtherReservedMiB counts API pending phases only, excludes self, malformed API is unknown', () => {
+  const env = (phase, replicas) => ({ apiFoundation: { phase, desiredReplicas: replicas } });
+  const snap = { environmentsById: { a: env('prepare-pending', 3), b: env('create-pending', 1), c: env('activation-pending', 1), d: env('active', 3), e: env('parked', 0), self: env('prepare-pending', 3) } };
+  assert.equal(sumOtherReservedMiB(snap, 'self'), 768 + 256 + 256);
+  assert.ok(Number.isNaN(sumOtherReservedMiB({ environmentsById: { a: { apiFoundation: { phase: 'prepare-pending', desiredReplicas: -1 } } } }, 'x')));
+  assert.ok(Number.isNaN(sumOtherReservedMiB({ environmentsById: { a: { apiFoundation: 'x' } } }, 'x')));
+});
+
+test('checkCapacity: Worker-only default shape unchanged; API replicas add 256MiB each and refuse when unreadable', async () => {
+  const mk = (mem) => ({ readMemAvailableKib: async () => mem, readOtherReservedMiB: async () => 0, observeCluster: async () => ({ ok: true, nodes: [node], pods: [] }) });
+  const sel = { replicas: 1, memoryProfile: 'lean' };
+  assert.equal((await checkCapacity(mk(FLOOR + 600 * MIB), sel)).ok, true);
+  assert.equal((await checkCapacity(mk(FLOOR + 600 * MIB), sel, { apiReplicas: 3 })).ok, false);
+  assert.equal((await checkCapacity(mk(FLOOR + 1300 * MIB), sel, { apiReplicas: 3 })).ok, true);
+  assert.equal((await checkCapacity(mk(FLOOR + 5000 * MIB), sel, { apiReplicas: 2 })).ok, false);
+});

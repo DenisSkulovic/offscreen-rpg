@@ -2227,3 +2227,39 @@ test('timing: agent-admission phase exists only when an agent selection exists',
   assert.equal(none.ok, true);
   assert.equal(noneReceipt.phases.some((p) => p.name === 'agent-admission'), false);
 });
+
+// ---- API-E1-13 T04: neither optional role is ever bulk-created ----
+test('API-E1-13: workload apply never bulk-creates agent-worker or api-foundation, retained inventory honored', async () => {
+  const labels = { 'offscreen.dev/owner': 'offscreen-dev', 'offscreen.dev/slot': 'dev-4' };
+  const optionalDoc = (name) => ({ kind: 'Deployment', apiVersion: 'apps/v1', metadata: { name, namespace: 'offscreen-dev-4', labels }, spec: { replicas: 0 } });
+  for (const [name, id] of [['api-foundation', 'api-foundation-bulk'], ['agent-worker', 'agent-worker-bulk']]) {
+    const projected = workloadProjected('dev-4');
+    projected.documents = [...projected.documents, optionalDoc(name)];
+    const calls = [];
+    const runner = mockWorkloadKubectl(projected, calls, {
+      inventory: () => ({ status: 0, stdout: JSON.stringify({ items: [] }), stderr: '', error: undefined, signal: null }),
+    });
+    const result = await applyOwnedSlotWorkloads(projected, { run: runner, helmRun: runner });
+    // The cold-start selector already filters the optional role out of the bulk set, so the
+    // api-foundation-bulk / agent-worker-bulk refusal is an unreachable defense-in-depth guard here.
+    if (name === 'agent-worker') {
+      assert.equal(result.ok, false);
+      assert.equal(result.refusals[0].id, id);
+      assert.equal(result.workloadsTouched, false);
+    } else {
+      assert.equal(result.ok, true, JSON.stringify(result));
+    }
+    assert.equal(calls.some((line) => new RegExp(`${name}`).test(line) && /create|apply|scale|patch/.test(line)), false);
+  }
+  // Retained API record: an unrelated inventory without its exact UID refuses; no create/scale/apply of it.
+  const projected = workloadProjected('dev-4');
+  projected.record = { ...projected.record, apiFoundation: { deploymentUid: CREATED_UID } };
+  const calls = [];
+  const runner = mockWorkloadKubectl(projected, calls, {
+    inventory: () => ({ status: 0, stdout: JSON.stringify({ items: [] }), stderr: '', error: undefined, signal: null }),
+  });
+  const missing = await applyOwnedSlotWorkloads(projected, { run: runner, helmRun: runner });
+  assert.equal(missing.ok, false);
+  assert.equal(missing.workloadsTouched, false);
+  assert.equal(calls.some((line) => line.includes(' create ') || line.includes(' apply ')), false);
+});
