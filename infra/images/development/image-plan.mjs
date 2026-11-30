@@ -14,7 +14,12 @@ export const UNION_ROLE_FILTER =
 /** Distinct optional agent artifact (dev only). Not a slot alias role. */
 export const AGENT_ROLE_FILTER = '@offscreen/agent-worker...';
 export const AGENT_BUILD_TARGET = 'agent-runtime';
+/** Distinct optional API foundation artifact (dev only). Not a slot alias role. */
+export const API_FOUNDATION_ROLE_FILTER = '@offscreen/api...';
+export const API_FOUNDATION_BUILD_TARGET = 'api-foundation-runtime';
 const AGENT_ARTIFACT_REF = /^offscreen-dev-workspace:agent-([a-f0-9]{64})$/;
+const API_FOUNDATION_ARTIFACT_REF =
+  /^offscreen-dev-workspace:api-foundation-([a-f0-9]{64})$/;
 const FULL_FINGERPRINT = /^[a-f0-9]{64}$/;
 
 /**
@@ -33,6 +38,25 @@ export function agentArtifactRef(fingerprint) {
 export function parseAgentArtifactRef(ref) {
   if (typeof ref !== 'string') return null;
   const match = AGENT_ARTIFACT_REF.exec(ref);
+  return match ? match[1] : null;
+}
+
+/**
+ * Exact immutable API foundation artifact ref. Full 64-hex fingerprint, no short alias.
+ * @param {string} fingerprint
+ * @returns {string}
+ */
+export function apiFoundationArtifactRef(fingerprint) {
+  if (typeof fingerprint !== 'string' || !FULL_FINGERPRINT.test(fingerprint)) {
+    throw new Error('invalid-api-foundation-fingerprint');
+  }
+  return `offscreen-dev-workspace:api-foundation-${fingerprint}`;
+}
+
+/** @param {unknown} ref @returns {string | null} the full fingerprint or null */
+export function parseApiFoundationArtifactRef(ref) {
+  if (typeof ref !== 'string') return null;
+  const match = API_FOUNDATION_ARTIFACT_REF.exec(ref);
   return match ? match[1] : null;
 }
 
@@ -173,7 +197,7 @@ export function fingerprintDevImageContext(root, input) {
   hash.update(`toolchain ${sha256(toolchain.pinBytes)}\n`);
   hash.update(`base ${baseImage}\n`);
   hash.update(`turbo-filter ${input.roleFilter}\n`);
-  // Only the optional agent artifact names a build target; the default union
+  // Only optional artifacts (agent, API foundation) name a build target; the default union
   // fingerprint input sequence stays unchanged by this line.
   if (input.target) hash.update(`target ${input.target}\n`);
   const ordered = [...files].sort((left, right) =>
