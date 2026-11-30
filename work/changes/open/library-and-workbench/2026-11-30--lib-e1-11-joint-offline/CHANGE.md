@@ -1,6 +1,6 @@
 # LIB-E1-11 | Joined offline source qualification
 
-**Status:** READY (dependency-gated) per [readiness-01](../committee/readiness-01.md); consume corrected predecessor interfaces; not commissioned. **Baseline:** `20d9adcc20c2c0755ff39b57a5ced09b4a6280b4` (`main`). **Architecture:** [569841a32c7db72fb5f033e7d5916f56961b9d35](../../../../designs/open/library-and-workbench/OWNER-ACCEPTANCE.md). **Integration target:** `implementation/library-and-workbench` only on explicit later commission; isolated `change/lib-e1-11-joint-offline` worktree. [Group register](../README.md).
+**Status:** READY (dependency-gated), preserved by [readiness-02](../committee/readiness-02.md); not commissioned. **Baseline:** implementation `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. **Architecture:** [569841a32c7db72fb5f033e7d5916f56961b9d35](../../../../designs/open/library-and-workbench/OWNER-ACCEPTANCE.md). **Integration target:** `implementation/library-and-workbench` recorded; this Change is not commissioned; isolated `change/lib-e1-11-joint-offline` worktree. [Group register](../README.md).
 
 **Outcome:** Maintained offline tests on exact joined source with package graph, migration and pure invariant proof.
 

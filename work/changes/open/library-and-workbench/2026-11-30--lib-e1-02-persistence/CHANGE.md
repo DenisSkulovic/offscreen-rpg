@@ -1,6 +1,6 @@
 # LIB-E1-02 | Canonical schema and additive migration
 
-**Status:** Corrected H01–H07 candidate; focused independent readiness pending; not commissioned. **Baseline:** `20d9adcc20c2c0755ff39b57a5ced09b4a6280b4` (`main`). **Architecture:** [569841a32c7db72fb5f033e7d5916f56961b9d35](../../../../designs/open/library-and-workbench/OWNER-ACCEPTANCE.md). **Integration target:** `implementation/library-and-workbench` only on explicit later commission; isolated `change/lib-e1-02-persistence` worktree. [Group register](../README.md).
+**Status:** READY (dependency-gated) per [readiness-02](../committee/readiness-02.md); commissioned; release only after LIB-E1-01 source postconditions. **Baseline:** implementation `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. **Architecture:** [569841a32c7db72fb5f033e7d5916f56961b9d35](../../../../designs/open/library-and-workbench/OWNER-ACCEPTANCE.md). **Integration target:** `implementation/library-and-workbench` recorded; isolated `change/lib-e1-02-persistence` worktree. [Group register](../README.md).
 
 **Outcome:** Exact 20-table D02 schema, explicit registry identity, additive reviewed migration/journal/snapshot.
 

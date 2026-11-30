@@ -1,8 +1,8 @@
 # LIB-E1-11 | task queue
 
-Base `20d9adcc20c2c0755ff39b57a5ced09b4a6280b4`. Status: PLANNER-READY (dependency-gated; readiness-01, corrected predecessor required); no dispatch. Serial T01 → T02. Predecessors: LIB-E1-01, LIB-E1-02, LIB-E1-03, LIB-E1-04, LIB-E1-05, LIB-E1-06, LIB-E1-07, LIB-E1-08, LIB-E1-09, LIB-E1-10. [Construction contract](../CONSTRUCTION.md) · [Canonical contract](../../../../../packages/domain/library/CONTRACT.md) · [Schema](../../../../../packages/domain/library/SCHEMA.md).
+Base `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. Status: READY (dependency-gated); not commissioned. Serial T01 → T02. Predecessors: LIB-E1-01, LIB-E1-02, LIB-E1-03, LIB-E1-04, LIB-E1-05, LIB-E1-06, LIB-E1-07, LIB-E1-08, LIB-E1-09, LIB-E1-10. [Construction contract](../CONSTRUCTION.md) · [Canonical contract](../../../../../packages/domain/library/CONTRACT.md) · [Schema](../../../../../packages/domain/library/SCHEMA.md).
 
-## T01 | Complete compiled package/import and migration boundary tests | PLANNER-READY (dependency-gated; readiness-01, corrected predecessor required)
+## T01 | Complete compiled package/import and migration boundary tests | READY (dependency-gated)
 
 DEPTH=PATCH
 
@@ -22,7 +22,7 @@ Stop: material contract contradiction, unexpected pin/source/ownership, unsafe i
 
 Receipt: exact source SHA, changed paths, postcondition, actual assigned command/exit or NOT RUN, negative result where assigned, unresolved mismatch. Parent owns lifecycle and join.
 
-## T02 | Complete independent offline discriminators and record limits | PLANNER-READY (dependency-gated; readiness-01, corrected predecessor required)
+## T02 | Complete independent offline discriminators and record limits | READY (dependency-gated)
 
 DEPTH=PATCH
 

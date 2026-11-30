@@ -1,8 +1,8 @@
 # LIB-E1-12 | task queue
 
-Base `20d9adcc20c2c0755ff39b57a5ced09b4a6280b4`. Status: CORRECTED (independent re-review pending); no dispatch. Serial T01 → T02 → T03 → T04. Predecessors: LIB-E1-10, LIB-E1-11. [Construction contract](../CONSTRUCTION.md) · [Canonical contract](../../../../../packages/domain/library/CONTRACT.md) · [Schema](../../../../../packages/domain/library/SCHEMA.md).
+Base `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. Status: READY (dependency-gated); not commissioned. Serial T01 → T02 → T03 → T04. Predecessors: LIB-E1-10, LIB-E1-11. [Construction contract](../CONSTRUCTION.md) · [Canonical contract](../../../../../packages/domain/library/CONTRACT.md) · [Schema](../../../../../packages/domain/library/SCHEMA.md).
 
-## T01 | Build disposable target/identity and native runner guards | CORRECTED (independent re-review pending)
+## T01 | Build disposable target/identity and native runner guards | READY (dependency-gated)
 
 DEPTH=PATCH
 
@@ -22,7 +22,7 @@ Stop: material contract contradiction, unexpected pin/source/ownership, unsafe i
 
 Receipt: exact source SHA, changed paths, postcondition, actual assigned command/exit or NOT RUN, negative result where assigned, unresolved mismatch. Parent owns lifecycle and join.
 
-## T02 | Build maintained historical, opening and mutation native cases | CORRECTED (independent re-review pending)
+## T02 | Build maintained historical, opening and mutation native cases | READY (dependency-gated)
 
 DEPTH=PATCH
 
@@ -42,7 +42,7 @@ Stop: material contract contradiction, unexpected pin/source/ownership, unsafe i
 
 Receipt: exact source SHA, changed paths, postcondition, actual assigned command/exit or NOT RUN, negative result where assigned, unresolved mismatch. Parent owns lifecycle and join.
 
-## T03 | Build maintained atomic adoption/capacity/stress native cases | CORRECTED (independent re-review pending)
+## T03 | Build maintained atomic adoption/capacity/stress native cases | READY (dependency-gated)
 
 DEPTH=PATCH
 
@@ -62,7 +62,7 @@ Stop: material contract contradiction, unexpected pin/source/ownership, unsafe i
 
 Receipt: exact source SHA, changed paths, postcondition, actual assigned command/exit or NOT RUN, negative result where assigned, unresolved mismatch. Parent owns lifecycle and join.
 
-## T04 | Build exact joint journey and acceptance receipt route | CORRECTED (independent re-review pending)
+## T04 | Build exact joint journey and acceptance receipt route | READY (dependency-gated)
 
 DEPTH=PATCH
 

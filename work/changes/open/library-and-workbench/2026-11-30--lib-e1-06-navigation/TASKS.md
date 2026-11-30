@@ -1,8 +1,8 @@
 # LIB-E1-06 | task queue
 
-Base `20d9adcc20c2c0755ff39b57a5ced09b4a6280b4`. Status: PLANNER-READY (dependency-gated; readiness-01, corrected predecessor required); no dispatch. Serial T01 → T02 → T03 → T04. Predecessors: LIB-E1-03, LIB-E1-05. [Construction contract](../CONSTRUCTION.md) · [Canonical contract](../../../../../packages/domain/library/CONTRACT.md) · [Schema](../../../../../packages/domain/library/SCHEMA.md).
+Base `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. Status: READY (dependency-gated); not commissioned. Serial T01 → T02 → T03 → T04. Predecessors: LIB-E1-03, LIB-E1-05. [Construction contract](../CONSTRUCTION.md) · [Canonical contract](../../../../../packages/domain/library/CONTRACT.md) · [Schema](../../../../../packages/domain/library/SCHEMA.md).
 
-## T01 | Implement exact historical selection and pagination | PLANNER-READY (dependency-gated; readiness-01, corrected predecessor required)
+## T01 | Implement exact historical selection and pagination | READY (dependency-gated)
 
 DEPTH=PATCH
 
@@ -22,7 +22,7 @@ Stop: material contract contradiction, unexpected pin/source/ownership, unsafe i
 
 Receipt: exact source SHA, changed paths, postcondition, actual assigned command/exit or NOT RUN, negative result where assigned, unresolved mismatch. Parent owns lifecycle and join.
 
-## T02 | Implement scoped read and compare with final snapshot | PLANNER-READY (dependency-gated; readiness-01, corrected predecessor required)
+## T02 | Implement scoped read and compare with final snapshot | READY (dependency-gated)
 
 DEPTH=PATCH
 
@@ -42,7 +42,7 @@ Stop: material contract contradiction, unexpected pin/source/ownership, unsafe i
 
 Receipt: exact source SHA, changed paths, postcondition, actual assigned command/exit or NOT RUN, negative result where assigned, unresolved mismatch. Parent owns lifecycle and join.
 
-## T03 | Implement exact private inspection and selection predicate | PLANNER-READY (dependency-gated; readiness-01, corrected predecessor required)
+## T03 | Implement exact private inspection and selection predicate | READY (dependency-gated)
 
 DEPTH=PATCH
 
@@ -62,7 +62,7 @@ Stop: material contract contradiction, unexpected pin/source/ownership, unsafe i
 
 Receipt: exact source SHA, changed paths, postcondition, actual assigned command/exit or NOT RUN, negative result where assigned, unresolved mismatch. Parent owns lifecycle and join.
 
-## T04 | Prove deterministic navigation projections | PLANNER-READY (dependency-gated; readiness-01, corrected predecessor required)
+## T04 | Prove deterministic navigation projections | READY (dependency-gated)
 
 DEPTH=PATCH
 

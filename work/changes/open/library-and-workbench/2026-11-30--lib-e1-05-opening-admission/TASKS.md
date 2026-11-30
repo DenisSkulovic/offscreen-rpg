@@ -1,8 +1,8 @@
 # LIB-E1-05 | task queue
 
-Base `20d9adcc20c2c0755ff39b57a5ced09b4a6280b4`. Status: CORRECTED (independent re-review pending); no dispatch. Serial T01 → T02 → T03 → T04. Predecessors: LIB-E1-03, LIB-E1-04. [Construction contract](../CONSTRUCTION.md) · [Canonical contract](../../../../../packages/domain/library/CONTRACT.md) · [Schema](../../../../../packages/domain/library/SCHEMA.md).
+Base `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. Status: READY (dependency-gated); not commissioned. Serial T01 → T02 → T03 → T04. Predecessors: LIB-E1-03, LIB-E1-04. [Construction contract](../CONSTRUCTION.md) · [Canonical contract](../../../../../packages/domain/library/CONTRACT.md) · [Schema](../../../../../packages/domain/library/SCHEMA.md).
 
-## T01 | Reserve exact opening intent, namespace and capacity | CORRECTED (independent re-review pending)
+## T01 | Reserve exact opening intent, namespace and capacity | READY (dependency-gated)
 
 DEPTH=PATCH
 
@@ -22,7 +22,7 @@ Stop: material contract contradiction, unexpected pin/source/ownership, unsafe i
 
 Receipt: exact source SHA, changed paths, postcondition, actual assigned command/exit or NOT RUN, negative result where assigned, unresolved mismatch. Parent owns lifecycle and join.
 
-## T02 | Recover genesis and verify opening in caller transaction | CORRECTED (independent re-review pending)
+## T02 | Recover genesis and verify opening in caller transaction | READY (dependency-gated)
 
 DEPTH=PATCH
 
@@ -42,7 +42,7 @@ Stop: material contract contradiction, unexpected pin/source/ownership, unsafe i
 
 Receipt: exact source SHA, changed paths, postcondition, actual assigned command/exit or NOT RUN, negative result where assigned, unresolved mismatch. Parent owns lifecycle and join.
 
-## T03 | Initialize stage in reserveCapacity exactly once | CORRECTED (independent re-review pending)
+## T03 | Initialize stage in reserveCapacity exactly once | READY (dependency-gated)
 
 DEPTH=PATCH
 
@@ -62,7 +62,7 @@ Stop: material contract contradiction, unexpected pin/source/ownership, unsafe i
 
 Receipt: exact source SHA, changed paths, postcondition, actual assigned command/exit or NOT RUN, negative result where assigned, unresolved mismatch. Parent owns lifecycle and join.
 
-## T04 | Test opening/admission contract boundary | CORRECTED (independent re-review pending)
+## T04 | Test opening/admission contract boundary | READY (dependency-gated)
 
 DEPTH=PATCH
 

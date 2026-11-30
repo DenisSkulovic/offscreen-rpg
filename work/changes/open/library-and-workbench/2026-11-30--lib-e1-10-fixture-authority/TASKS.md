@@ -1,8 +1,8 @@
 # LIB-E1-10 | task queue
 
-Base `20d9adcc20c2c0755ff39b57a5ced09b4a6280b4`. Status: CORRECTED (independent re-review pending); no dispatch. Serial T01 → T02 → T03 → T04. Predecessors: LIB-E1-03, LIB-E1-05, LIB-E1-06, LIB-E1-07, LIB-E1-08, LIB-E1-09. [Construction contract](../CONSTRUCTION.md) · [Canonical contract](../../../../../packages/domain/library/CONTRACT.md) · [Schema](../../../../../packages/domain/library/SCHEMA.md).
+Base `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. Status: READY (dependency-gated); not commissioned. Serial T01 → T02 → T03 → T04. Predecessors: LIB-E1-03, LIB-E1-05, LIB-E1-06, LIB-E1-07, LIB-E1-08, LIB-E1-09. [Construction contract](../CONSTRUCTION.md) · [Canonical contract](../../../../../packages/domain/library/CONTRACT.md) · [Schema](../../../../../packages/domain/library/SCHEMA.md).
 
-## T01 | Create isolated fixture schema and private compiled test route | CORRECTED (independent re-review pending)
+## T01 | Create isolated fixture schema and private compiled test route | READY (dependency-gated)
 
 DEPTH=PATCH
 
@@ -22,7 +22,7 @@ Stop: material contract contradiction, unexpected pin/source/ownership, unsafe i
 
 Receipt: exact source SHA, changed paths, postcondition, actual assigned command/exit or NOT RUN, negative result where assigned, unresolved mismatch. Parent owns lifecycle and join.
 
-## T02 | Implement exact intent/admission/owner/release fixture port | CORRECTED (independent re-review pending)
+## T02 | Implement exact intent/admission/owner/release fixture port | READY (dependency-gated)
 
 DEPTH=PATCH
 
@@ -42,7 +42,7 @@ Stop: material contract contradiction, unexpected pin/source/ownership, unsafe i
 
 Receipt: exact source SHA, changed paths, postcondition, actual assigned command/exit or NOT RUN, negative result where assigned, unresolved mismatch. Parent owns lifecycle and join.
 
-## T03 | Implement exact invocation, consultation and body/result custody | CORRECTED (independent re-review pending)
+## T03 | Implement exact invocation, consultation and body/result custody | READY (dependency-gated)
 
 DEPTH=PATCH
 
@@ -62,7 +62,7 @@ Stop: material contract contradiction, unexpected pin/source/ownership, unsafe i
 
 Receipt: exact source SHA, changed paths, postcondition, actual assigned command/exit or NOT RUN, negative result where assigned, unresolved mismatch. Parent owns lifecycle and join.
 
-## T04 | Implement atomic fixture selector publication and compose ports | CORRECTED (independent re-review pending)
+## T04 | Implement atomic fixture selector publication and compose ports | READY (dependency-gated)
 
 DEPTH=PATCH
 

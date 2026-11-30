@@ -1,6 +1,6 @@
 # LIB-E1 | construction contract
 
-**Status:** Corrected construction candidate for focused independent readiness H01–H07; owner architecture ratified `569841a32c7db72fb5f033e7d5916f56961b9d35`; corrective source baseline `20d9adcc20c2c0755ff39b57a5ced09b4a6280b4`, original candidate `772659577d5bba58292066afa5f55b396643cf31`. [Original verdict](committee/readiness-01.md). No task commissioned. [Contract](../../../../packages/domain/library/CONTRACT.md) · [Schema](../../../../packages/domain/library/SCHEMA.md) · [Proof](PROOF.md).
+**Status:** Construction contract reconciled to [readiness-02](committee/readiness-02.md): 01 READY, 02–12 READY (dependency-gated). Owner architecture ratified `569841a32c7db72fb5f033e7d5916f56961b9d35`. Reviewed candidate `2d7886884dd07a0ce4da53d718d4e4934b8538b7`; implementation baseline main `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. [Original verdict](committee/readiness-01.md). Owner commissioned source construction of LIB-E1-01, LIB-E1-02 and LIB-E1-03 only. [Contract](../../../../packages/domain/library/CONTRACT.md) · [Schema](../../../../packages/domain/library/SCHEMA.md) · [Proof](PROOF.md).
 
 ## 1. Package and bounded interfaces
 

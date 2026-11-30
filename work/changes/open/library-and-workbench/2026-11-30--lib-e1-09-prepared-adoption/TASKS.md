@@ -1,8 +1,8 @@
 # LIB-E1-09 | task queue
 
-Base `20d9adcc20c2c0755ff39b57a5ced09b4a6280b4`. Status: CORRECTED (independent re-review pending); no dispatch. Serial T01 → T02 → T03. Predecessors: LIB-E1-05, LIB-E1-07, LIB-E1-08. [Construction contract](../CONSTRUCTION.md) · [Canonical contract](../../../../../packages/domain/library/CONTRACT.md) · [Schema](../../../../../packages/domain/library/SCHEMA.md).
+Base `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. Status: READY (dependency-gated); not commissioned. Serial T01 → T02 → T03. Predecessors: LIB-E1-05, LIB-E1-07, LIB-E1-08. [Construction contract](../CONSTRUCTION.md) · [Canonical contract](../../../../../packages/domain/library/CONTRACT.md) · [Schema](../../../../../packages/domain/library/SCHEMA.md).
 
-## T01 | Reserve and verify exact terminal preparation | CORRECTED (independent re-review pending)
+## T01 | Reserve and verify exact terminal preparation | READY (dependency-gated)
 
 DEPTH=PATCH
 
@@ -22,7 +22,7 @@ Stop: material contract contradiction, unexpected pin/source/ownership, unsafe i
 
 Receipt: exact source SHA, changed paths, postcondition, actual assigned command/exit or NOT RUN, negative result where assigned, unresolved mismatch. Parent owns lifecycle and join.
 
-## T02 | Implement SQL-only adoptPrepared and historical replay | CORRECTED (independent re-review pending)
+## T02 | Implement SQL-only adoptPrepared and historical replay | READY (dependency-gated)
 
 DEPTH=PATCH
 
@@ -42,7 +42,7 @@ Stop: material contract contradiction, unexpected pin/source/ownership, unsafe i
 
 Receipt: exact source SHA, changed paths, postcondition, actual assigned command/exit or NOT RUN, negative result where assigned, unresolved mismatch. Parent owns lifecycle and join.
 
-## T03 | Bind adoption discriminators | CORRECTED (independent re-review pending)
+## T03 | Bind adoption discriminators | READY (dependency-gated)
 
 DEPTH=PATCH
 
