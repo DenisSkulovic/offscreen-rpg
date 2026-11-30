@@ -1,0 +1,118 @@
+# Independent implementation-readiness review | FPC-D03 Inference Foundation E1
+
+Date: 2026-11-30 (Europe/Vilnius). Repository `DenisSkulovic/offscreen-rpg`. Planning branch `main`. Candidate `a51d73052eecac7adf0f23fa97ed95079b6295fc`. Integration target on commission: `implementation/inference-foundation`. Owner-ratified architecture `54718c9bf7fd12dec1b4ce768d927915d4f03d19`; architecture remains DEFENDED. Executable source baseline `f0f842241e1787b22faf89bf257f5e42325e9d83`. Patch 04 persisted. Remote comparison shows no affected executable-source drift from that baseline. Local worktrees unobserved. Review read-only; no construction, role/database/namespace mutation, deployment, provider expenditure, or production activation commissioned.
+
+**Disposition: PLANNER-BLOCKED in affected scope; preserve independently ready work. 0 Critical, 5 High.** Two READY, six READY (dependency-gated), eight PLANNER-BLOCKED. This is a construction-planning verdict, not source acceptance or qualification. All 16 packet front doors, task queues (59 cards), source maps and proof assignments were retrieved; the shared construction contracts and relevant existing source anchors were examined. The installed pinned dependency archive and complete direct legacy caller census were not independently inspected in this review. Source-interface conclusions are bounded by the retrieved repository source, not a claim of independent execution of the owner SDK specimen. Affected source and unresolved import/caller checks remain explicit in the findings. No executable proof run.
+
+## Individual Change dispositions
+
+| Change | Tasks | Verdict | Gate |
+|---|---:|---|---|
+| IF-E1-01 | 2 | READY | Commission |
+| IF-E1-02 | 3 | READY (dependency-gated) | 01 |
+| IF-E1-03 | 3 | READY | Commission |
+| IF-E1-04 | 3 | PLANNER-BLOCKED | H02 |
+| IF-E1-05 | 4 | PLANNER-BLOCKED | H02 |
+| IF-E1-06 | 4 | READY (dependency-gated) | 02; migration serialization |
+| IF-E1-07 | 5 | PLANNER-BLOCKED | H01/H02 |
+| IF-E1-08 | 4 | READY (dependency-gated) | 06/07; 12 verifier before historical funded exposure |
+| IF-E1-09 | 3 | READY (dependency-gated) | 08 |
+| IF-E1-10 | 3 | READY (dependency-gated) | 09; corrected frozen normalized receipt ABI |
+| IF-E1-11 | 3 | READY (dependency-gated) | 10; protected use gated by 15 |
+| IF-E1-12 | 7 | PLANNER-BLOCKED | H03 |
+| IF-E1-13 | 3 | PLANNER-BLOCKED | H02 |
+| IF-E1-14 | 4 | PLANNER-BLOCKED | H02 |
+| IF-E1-15 | 4 | PLANNER-BLOCKED | H01 |
+| IF-E1-16 | 4 | PLANNER-BLOCKED | H04/H05 and preceding joins |
+
+Dependency-gated readiness is limited to the supported construction algorithm. It does not certify absent successor code, actual compiled predecessor ABI or release of any execution gate. Preserve every graph edge in the register, including frozen-contract edges. No blocked card may be dispatched; independent READY Changes require explicit commission.
+
+## Review evidence and dimensions
+
+All paths below refer to the exact candidate unless explicitly identified as future construction paths. The review used AGENTS.md, CHATGPT.md and repository packet-readiness, planner-investigation, task-execution, planning artifact and review severity standards. See [candidate group register](https://github.com/DenisSkulovic/offscreen-rpg/blob/a51d73052eecac7adf0f23fa97ed95079b6295fc/work/changes/open/inference-foundation/README.md), [source comparison](https://github.com/DenisSkulovic/offscreen-rpg/compare/f0f842241e1787b22faf89bf257f5e42325e9d83...a51d73052eecac7adf0f23fa97ed95079b6295fc) and [owner ratification](https://github.com/DenisSkulovic/offscreen-rpg/blob/a51d73052eecac7adf0f23fa97ed95079b6295fc/work/designs/open/inference-foundation/OWNER-ACCEPTANCE.md).
+
+| Dimension | Result | Evidence |
+|---|---|---|
+| G0 Repository, branch, authority | PASS | Remote pinned candidate, patch persisted, owner ratification and source-only commission distinguished. |
+| G1 Source/caller/test truth | FAIL in affected scope; otherwise bounded PASS | Actual policy, legacy persistence, managed transaction, Writer, Core, resource and native owner anchors support selected seams. H03 caller closure and H05 private import closure unresolved. Installed dependency archive unverified. |
+| G2 Frozen design and compatibility | FAIL in affected scope | H01 transaction-entry role ABI and H02 exact recipe/receipt identity. No architecture reopening. |
+| G3 Affected child dry-runs | FAIL in affected scope | Static task walks expose unassigned privilege enforcement and conditional export decisions; H04/H05 proof construction omissions. No tasks executed. |
+| G4 Parent first dispatch | PASS for READY scope | Commission/branch guard then 01 T01 or 03 T01 with serialized shared writes. |
+| G5 Dependency/isolation | PASS with affected gates held | Declared DAG acyclic; one child at a time; manifests/lockfile/migrations/joins serialized. H01/H03 must correct cross-owner scope. |
+| G6 Proof boundary | FAIL in affected scope | H04 historical claim transition and H05 final executable harness import composition. SQL/native/funded execution correctly deferred. |
+| G7 Economics/closure | PASS with affected gates held | Serial bounded cards, focused checks, receipts, parent join and archive. No broad rediscovery or provider spending. |
+
+## Findings
+
+### IF-E1-IR-H01 | HIGH | Protected role enforcement is not fully assigned to its implementation owner
+
+Affected 07 T02/T03/T05, 15 T01/T02/T04 and consuming 16 SQL proof. OPERATOR-QUALIFICATION-CONSTRUCTION §1.1 correctly requires DB name/OID, session/current role, no privileged role attributes, unexpected role memberships/ownership, or excessive effective financial rights including PUBLIC and column grants. It explicitly assigns verification at every locked transaction entry in storage.ts. CUSTODY-CONSTRUCTION §1 and 07 T02's mandatory read set specify a more general role/target predicate, while 15 owns target.ts/operator.ts/CLI and not storage.ts. Thus a child can meet its bounded task without implementing the full later matrix. This is a construction ownership gap, not evidence that an existing new runtime is insecure.
+
+Correction: assign the full target/role/effective privilege matrix and trusted configuration ABI (including OID and role-specific identity) to 07 T02, link the exact governing section, and update CHANGE/SOURCE-MAP/TASKS/PROOF as needed. 15 consumes the same ABI and composes independently authenticated operator methods. Preserve issued grant authority: recompute and compare the exact approval tuple at bind/open/dispatch; no self-issued approval, no grant mutation through operator CLI. Discriminators: correct role/wrong DB OID, excess column grant, PUBLIC grant, membership/ownership, wrong runtime/operator method, altered approved payer/purpose. Actual role setup remains qualification-only.
+
+### IF-E1-IR-H02 | HIGH | Recipe approval identity does not close over actual guarded execution
+
+Affected 04 T01–T03, 05 T02/T04, 07 T03/T05, 13 T01–T03, 14 T01–T04, 16 joint closure. CUSTODY-CONSTRUCTION §2 defines sourceDigest over both approved recipes, schemas, tool and instruction identities. CORE-CONSTRUCTION §1 accepts trusted nonblank instructions bounded by length; WIRE-CONSTRUCTION §2 selects exact system/user/tool shape but does not freeze equality between actual system instructions and the approved recipe instruction identity. The registry digest preimage and actual guarded request may therefore diverge. Also WIRE-CONSTRUCTION §2 requires prior tool-call ID <=128 UTF8 bytes and no control characters, whereas the known-valid completion contract must explicitly apply that same predicate before durable delivery to the SDK. Otherwise a malformed ID can reach tool execution and only fail the following wire preparation.
+
+Correction: freeze one exact data-only E1 specimen with instruction identity and canonical digest preimage, and exact comparison of actual system content to the approved fixture recipe. Retain Node-free Core and independent canonical equality proof; no general prompt registry. Ensure the normalized tool ID predicate equals the consuming prior-call predicate; reject invalid tool args/terminal content before delivery, while settling uniquely attributable known metering as failed-known-usage. Negative: same recipe/schema/tool but changed instructions; changed registry digest; mismatched tool identity; oversized/control-character ID; invalid schema/args/content. No unauthorized subsequent tool/model effect. 10 consumes the corrected frozen receipt shape, not the provider package.
+
+### IF-E1-IR-H03 | HIGH | Legacy financial mutation ownership retains an unresolved export/caller decision
+
+Affected 12 T02/T04/T07 and 16 legacy proof. Actual packages/story-engine/src/storyteller/writer-mission-custody.ts exports reserveWriterMissionProviderAttempt and markWriterMissionDispatched. planWriterProviderStepInTransaction enters domain locking; strict/private callers already acquire the shared lock, compatibility caller does not. execution.ts exports insertScriptedCustodyAttempt and saveCustodyResultOnAttempt; createDrizzleClaimStore.transaction is the proposed outer fence. LEGACY-CONSTRUCTION §2 delegates whether low-level Writer exports become private or retain an explicitly fenced wrapper, conditional on discovered consumers. The story-engine manifest exposes wildcard storyteller subpaths. Final caller census and direct test ownership remain unresolved. This is not a finding of a demonstrated deployed bypass; it is an unresolved choice with financial integrity and compatibility consequences.
+
+Correction: planner completes the exact direct caller/test census and chooses final visibility, fence enforcement and owned consumer edits. Retained cross-module mutators require enforceable already-fenced transaction prerequisite; do not acquire global lock after domain locks. Preserve first-statement shared lock across ordinary, strict, compatibility and private paths. Chamber T05's pinned managed transaction correction and direct drizzle-orm 0.45.2 dependency are supported; no independent pooled BEGIN/COMMIT and no provider I/O in transaction. Negatives: every retained direct helper refuses exclusive mode without mutation; no compatibility send plan; nested helpers preserve ordering; Chamber rollback and generic reserve conservation. Actual historical provenance and old binary/key/role/egress inventory remain activation gates, not executor research.
+
+### IF-E1-IR-H04 | HIGH | Disposable historical qualification lacks exact claim-import transition
+
+Affected 16 T02/T04 consuming 12 cutover planner. LEGACY-CONSTRUCTION §§4–5 deliberately returns planned immutable legacy generation claims after locked validation, no source activation writer. OPERATOR-QUALIFICATION-CONSTRUCTION §4 seeds original historical rows and positive provenance then establishes a fixture-only new-exclusive activation receipt, but does not specify the atomic consumption of the actual cutover plan and corresponding legacy claim insertions. Historical quota conservation can pass while historical exclusive supplier identity is absent. Seeding an unrelated collision row is not equivalent to validating the cutover candidate.
+
+Correction: in independently owned disposable DB only, revalidate the exact historical plan under the shared lock, insert exactly planned immutable legacy claims and establish fixture-only activation receipt in one transaction. Assert original history/counters unchanged and later same issuer/ID cannot be newly claimed. Stale digest, conflict or injected failure between claim insertion and mode transition must refuse/rollback without enabled fixture. No production enablement API, live activation or actual migration/SQL execution commissioned.
+
+### IF-E1-IR-H05 | HIGH | Joint proof construction does not completely verify executable import closure
+
+Affected 16 T02–T04. Verified existing tools/verification/resources/postgres/docker-plan.mjs CommandResult is {ok,stdout,stderr?}; docker.mjs runBounded, resource creation/release and private runtime/admin handles exist; infra/platform/temporal/namespaces.mjs qualification name/admission matches selected name; packages/platform/temporal-runtime/test/qualification.mjs exports verifyEndpointNamespace/createCustody. packages/db/test/database.integration.ts createSettlementRuntime is a test-local precedent for real COMMIT then lost acknowledgement, not a public factory. DB package exports only root and ./migrate. T01 checks closure before later fixtures exist; T02 syntax-only; T03 builds/bundles Workflow but not necessarily SQL/native runner import closure; T04 syntax and parser admission tests. node --check does not validate named exports/import resolution. Fixture-only verifier/guard and private compiled DB fault seams require exact path/signature/dependency closure, not public production bypass exports.
+
+Correction: freeze exact compiled private paths and signatures, build prerequisites, package deps, fixture-only composition ownership. After T02/T03/T04 source exists, run an offline import/composition test with injected inert adapters asserting no resource/Temporal/provider/credential access on import; verify callable interfaces and discriminating configuration. Maintain separate offline Workflow bundle proof. No SQL/native invocation needed to correct planning. Exact installed SDK interface archive remains unverified independently; bind the relevant pin declarations/specimen evidence in the correction where it affects the fixture composition.
+
+## Task-level static dispatch review
+
+All cards are serial within their packet (T01 onward). The named packet's CHANGE/SOURCE-MAP/TASKS/PROOF files control precise write paths and commands. No independent child may choose a new architecture or mutate unassigned paths. These are static source/task walks, not executed tests or a comprehensive independently rerun source build. No count-driven repartition is required.
+
+| Change | Individual card review and terminal check |
+|---|---|
+| 01 | T01 move exact resolver/type, relative import and compiled forwarding export; T02 new fixture and legacy pure authority cases. Preserve legacy entrypoints and V1 schema. |
+| 02 | T01 finite metric/scope/selector contracts; T02 complete vector, stable key, min compatibility, exact clock/window and canonical plan; T03 empty/missing, overlap, integer and rollover pure tests. |
+| 03 | T01 ESM leaf/pins/route; T02 exact integer envelope and strictly parsed observation; T03 19815/39630 microUSD, lower policy/missing flags/private variant refusal and no real fetch. |
+| 04 | T01 recipe/schema canonical bytes; T02 actual SDK shape and phase-aware body, hash once; T03 exact wire/negative tests. H02 freezes approved instruction equality and tool identity. |
+| 05 | T01 duplicate-aware lexical parser and exact decimal; T02 required metering versus content classification and lookup normalization; T03 private bounded transport; T04 fake fetch/reader/error/privacy and exact normalized receipt cases. H02 closes consuming tool predicate. |
+| 06 | T01 authority schema and export; T02 exact operation/attempt/native tuple and state constraints; T03 budget projections/composite FK/claim XOR; T04 additive generator, disabled singleton, source registry/history/schema checks. No prior migrations edited. |
+| 07 | T01 unchanged pure parser extraction; T02 managed storage/encoding and role ABI (H01); T03 current authority, approval/registry, scope CAS (H01/H02); T04 complete historical projection, absent verifier refuses; T05 pure authority/history tests, actual SQL later. |
+| 08 | T01 bigint E/A/U/P arithmetic; T02 open all-or-none with grant and current plan; T03 exact Activity selection, child reservation and private brand only after known commit; T04 headroom, duplicate and >2^53 proofs. |
+| 09 | T01 store-local one-use reservation/permit brand; T02 atomic dispatch CAS and DB-clock windows; T03 consume-once, wrong wire, competing local call and commit-unknown negatives. |
+| 10 | T01 exclusive identity on both claim axes; T02 atomic receipt/funding/window settlement or retained unknown; T03 collision/rotation/overrun/partial/duplicate/lost-ACK tests. Corrected 05 ABI must be frozen before release. |
+| 11 | T01 exact inspection/terminal or deadline close; T02 protected existing-claim reconciliation outside lock and narrow factories; T03 no unresolved release, wrong Run and replay/race predicate cases. |
+| 12 | T01 ordinary budget and stop fence; T02 Writer strict/compatibility/private entry (H03); T03 outer launch/campaign transaction lock; T04 scripted and fixture grant writers (H03); T05 managed Chamber transaction; T06 testlab transaction and mocks; T07 read-only cutover planner and gate tests (H03). Full direct caller/consumer closure not certified. |
+| 13 | T01 separate typed mission and ID; T02 deterministic Workflow-safe loop/read and cancellation; T03 pure phase/terminal checks and preserved V1. H02 fixes exact approved instructions. |
+| 14 | T01 exact custody/observation port and dependencies; T02 Activity identity/clock budget; T03 permit-before-POST, settlement-before-delivery, private fake composition; T04 ordering/cancel/unknown/canary negatives. H02 and exact pinned interface closure remain gates. |
+| 15 | T01 private file/target/role setup; T02 immutable issued-grant binding; T03 exact claimed lookup/native terminal evidence and narrow CLI; T04 role/approval/target/resource tests. H01 ensures same locked role authority. |
+| 16 | T01 actual joined source closure; T02 disposable SQL/role/receipt tests (H04/H05); T03 isolated native binding/replay and Workflow bundle (H05); T04 owned runner admission, journal/cleanup and final offline import proof (H04/H05). |
+
+## Supported construction invariants and deferred dispositions
+
+- Exact pure policy separation: existing V1 entitlement intersection remains in force. Mandatory complete independent platform/account/real story vector, empty versus missing, stable budget key across limit revisions, no grant-controlled scope retirement, immutable original dispatch facts. Each matching budget measures the same event, not an extra payer debit. Nonmatching history must be positively attributable; absence denies. No selector/unit/period change that erases history.
+- Physical schema: nine additive tables, existing funding/run ledger and composite run/account FK, exact bytea identity, partial single active operation and outstanding attempt, one exclusive issuer+generation claim with XOR owner; no fabricated legacy generation. Overrun representable, no clipping. Generator uses actual joined journal under exclusive migration/lockfile ownership. No SQL apply.
+- Atomicity: use actual Database.transaction and shared advisory lock 714092631; lane/funding/run/op/attempt/windows followed by current authority and claims; no domain lock or HTTP in generic financial transaction. Runtime immutable authority reads avoid requiring UPDATE solely for row locks; operator pointer publication uses its authorized lock. H01/H03 govern physical enforcement. Normal envelope E=A+U+P, request consumed once at dispatch, account/run reserve transfers not repeated, each pinned window projected independently, unknown retains liability. Known charge invalid or overrun settles full representable charge, holds/stops where selected; exact receipt replay never debits twice. Close releases only proven unused quantity; never releases dispatched/uncertain on expiry. Recovery cannot mint a permit or reopen stopped authority.
+- SDK/transport: existing Agent Core pins ai 7.0.183, provider 4.0.39 and Temporal plugin 2.0.0, activity/client/worker/workflow closure 1.24.0; actual synthetic provider uses V4 and explicit download refusal; current generateMission retains its own behavior/history. No Node imports in Workflow. Exact native tuple, Activity type/attempt and conservative time budgets, guard permit only from confirmed commit and one application POST, no fallback or credentials in Workflow. SDK archive not independently revalidated in this review. No upstream endpoint, internal retry, region or live availability guarantee.
+- Recovery: exact existing exclusively claimed generation only; no arbitrary lookup ID, 404 refund, missing usage as zero or successful content fabricated by lookup. Grant expiry does not remove independent settlement custody. Separate operator/issuer/migration principals remain selected, no mode-enable path. H01 owns completion of the role/column gate.
+- Native qualification: existing process-local namespace admission and exact Run, dedicated queue, release after admission, provider-free fake transport through real guard, real SQL, owned receipt/cleanup, replacement and replay discrimination. Graceful restart is not forced native-kill proof. Production history, account/route observations, key/role/egress inventory and external spending guard remain held.
+- Medium M01: 03 T02 leaves preflight validator export internal or validation-only. Prefer explicit internal path until a consumer exists; no activation authority; does not block current route/envelope construction. Medium M02: test-local positive historical evidence producer and compiled private seam must stay out of public production capability; H05 owns the blocking fixture import part. Low L01: preserve exact graph and 59-card count unless a correction requires bounded scope adjustment; no formatting/count-driven new Change. Nested JSON strings representing arguments/results should use explicitly selected strict duplicate handling; carry with H02 correction without new architecture. No additional blocking finding inferred solely from missing live proof.
+
+## First implementation action and correction disposition
+
+After explicit commission only, verify current main, clean intended worktree, actual source drift and branch authority; create/verify the selected implementation target under current lifecycle rules. First eligible task 01 T01 (or 03 T01 on its own branch when serialized shared writes permit). No independent architecture preflight by coding agents. Parent dispatch one bounded child at a time, retain exact joined receipts, lockfile/migration serialization across concurrent Designs, no unassigned writes or provider calls, perform only focused assigned checks. Do not start downstream Change on proposed source alone. Do not merge this review into source implementation or confuse readiness with qualification.
+
+Planner correction batch: H01 role ABI and enforcement owner; H02 exact registry/instruction/receipt predicates; H03 exact legacy caller and fence ownership; H04 disposable historical claim import; H05 exact private harness import/closure. Update only affected shared contracts, task/source/proof cards and register. Return one SHA-bound corrective re-review, preserving independent READY and dependency-gated dispositions and all ratified architecture. Re-review changed areas, dependent consumption, proof discriminators and affected drift only. No broad architecture restart or actual native/paid execution required.
+
+## Evidence status
+
+Remote source/planning inspection performed. Local dirty status, installed pinned package archive and exhaustive legacy caller census not independently verified. Source builds/tests, generation of migration, application of migration, real SQL, disposable role/claim proof, native Workflow execution/replay, live provider/account eligibility, provider expense and funded activation: NOT RUN. No remote write performed. Verdict prepared for custodian persistence at `work/changes/open/inference-foundation/committee/readiness-01.md`; persistence not verified.
