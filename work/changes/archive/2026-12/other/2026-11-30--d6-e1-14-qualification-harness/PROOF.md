@@ -1,6 +1,6 @@
 # D6-E1-14 | assigned proof
 
-**Status:** NOT RUN. Selected gate(s): A2/A6/A8. [Permanent qualification matrix](../../../../../packages/domain/story-execution/QUALIFICATION.md#2-gates-for-selected-component).
+**Status:** NOT RUN. Selected gate(s): A2/A6/A8. [Permanent qualification matrix](../../../../../../packages/domain/story-execution/QUALIFICATION.md#2-gates-for-selected-component).
 
 Source/offline setup refusal and lifecycle tests; actual disposable PG and native admission at 15/16 after separate permission. No real local resource asserted available.
 

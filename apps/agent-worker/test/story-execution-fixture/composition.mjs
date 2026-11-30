@@ -1,0 +1,692 @@
+// D06 E1 qualification composition (14 T03; CONSTRUCTION 5.2, 5.2.1, 7.2). Test-only: constructs exactly one
+// custody per admitted suite over the wrapped managed database and the real fixture authority. No origin switch,
+// hook or route lives in host.ts, activities.ts, server or Workflow code. Nothing here connects on import.
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import {
+  CustodyRefusal,
+  createExecutionCustody,
+  diagnosticPolicy,
+  storyExecutionPolicies,
+} from '@offscreen/story-execution/server';
+import { admit as admitFixture } from './admission.mjs';
+import { createFixtureAuthority } from './authority.mjs';
+import {
+  CLEANUP_DEADLINE_MS,
+  createInventory,
+  trackedShutdown,
+} from '../story-execution-qualification.mjs';
+
+export const SQL_ROUTE = Object.freeze({
+  namespaceId: '00000000-0000-4000-8000-000000000001',
+  namespaceName: 'offscreen-agent-poc-00000000000040008000000000000001',
+  bundleSha: 'e007a70298efb87bbf91c57a6ab927809b4658019406db419b9b485cf2b8bb1a',
+});
+
+export const CROSS_FIELDS = Object.freeze([
+  'namespaceId',
+  'namespaceName',
+  'workflowId',
+  'runId',
+  'workflowType',
+  'activityId',
+  'activityType',
+  'isLocal',
+]);
+export const ACTIVITY_METHODS = Object.freeze([
+  'gate',
+  'prepare',
+  'read',
+  'stage',
+  'freezeTerminal',
+  'buildBody',
+  'seal',
+  'saveResult',
+  'publish',
+]);
+const ARITY = Object.freeze({
+  gate: 1,
+  prepare: 1,
+  read: 1,
+  stage: 2,
+  freezeTerminal: 3,
+  buildBody: 1,
+  seal: 1,
+  saveResult: 1,
+  publish: 1,
+});
+const NS_ALT = '00000000-0000-4000-8000-000000000002';
+const NS_ALT3 = '00000000-0000-4000-8000-000000000003';
+const NAME_ALT = 'offscreen-agent-poc-00000000000040008000000000000002';
+const WF_ALT = `story-execution-fixture-e1-${NS_ALT}`;
+const WF_ALT3 = `story-execution-fixture-e1-${NS_ALT3}`;
+const OPTION_KEYS = ['snapshot', 'runId', 'method', 'cross'];
+const FIXTURE_TYPE = 'storyExecutionFixtureV1';
+const WRONG_TYPE = 'storyExecutionFixtureWrongTypeV1';
+
+export function baseOrigin(snapshot, runId, method) {
+  return {
+    namespaceId: SQL_ROUTE.namespaceId,
+    namespaceName: SQL_ROUTE.namespaceName,
+    workflowId: snapshot.route[2],
+    runId,
+    workflowType: FIXTURE_TYPE,
+    activityId: `fixture.${method}.v1`,
+    activityType: method,
+    isLocal: false,
+  };
+}
+
+/** Replace exactly one selected field (5.2.1); no validation of the crossed origin here. */
+export function crossOrigin(base, cross) {
+  if (cross === null) return Object.freeze({ ...base });
+  if (!CROSS_FIELDS.includes(cross)) throw new TypeError('cross invalid');
+  const o = { ...base };
+  switch (cross) {
+    case 'namespaceId':
+      o.namespaceId = base.namespaceId === NS_ALT ? NS_ALT3 : NS_ALT;
+      break;
+    case 'runId':
+      o.runId = base.runId === NS_ALT ? NS_ALT3 : NS_ALT;
+      break;
+    case 'namespaceName':
+      o.namespaceName = NAME_ALT;
+      break;
+    case 'workflowId':
+      o.workflowId = base.workflowId === WF_ALT ? WF_ALT3 : WF_ALT;
+      break;
+    case 'workflowType':
+      o.workflowType = WRONG_TYPE;
+      break;
+    case 'activityId':
+      o.activityId =
+        base.activityId === 'fixture.gate.v1'
+          ? 'fixture.prepare.v1'
+          : 'fixture.gate.v1';
+      break;
+    case 'activityType':
+      o.activityType = base.activityType === 'gate' ? 'prepare' : 'gate';
+      break;
+    case 'isLocal':
+      o.isLocal = true;
+      break;
+  }
+  return Object.freeze(o);
+}
+
+/** Wrap only `transaction`; every other public Database member is forwarded unchanged. */
+export function wrapDatabase(db, controller) {
+  const wrapped = Object.create(db);
+  wrapped.transaction = async function transaction(policy, run) {
+    const scope = controller.currentScope();
+    if (scope === null) return db.transaction(policy, run); // unknown op: no fault, no match
+    const ordinal = controller.nextOrdinal();
+    const at = { operationId: scope.operationId, ordinal };
+    await controller.beforeTx(policy.name, at);
+    const result = await db.transaction(policy, run);
+    controller.afterCommit(policy.name, at);
+    return result;
+  };
+  return wrapped;
+}
+
+export function sqlActivityFor({ custody, controller, scenarioId, sqlRoute }) {
+  const originStorage = new AsyncLocalStorage();
+  const readActivityOrigin = () => {
+    const cell = originStorage.getStore();
+    if (cell === undefined || cell.active !== true)
+      throw new CustodyRefusal('provenance');
+    return Object.freeze({ ...cell.origin });
+  };
+  const sqlActivity = async (opts, ...args) => {
+    if (
+      typeof opts !== 'object' ||
+      opts === null ||
+      Object.keys(opts).some((k) => !OPTION_KEYS.includes(k)) ||
+      !OPTION_KEYS.every((k) => k in opts)
+    )
+      throw new TypeError('sqlActivity options invalid');
+    const { snapshot, runId, method, cross } = opts;
+    if (!ACTIVITY_METHODS.includes(method))
+      throw new TypeError('method invalid');
+    if (cross !== null && !CROSS_FIELDS.includes(cross))
+      throw new TypeError('cross invalid');
+    if (args.length !== ARITY[method]) throw new TypeError('arity invalid');
+    if (originStorage.getStore()?.active === true)
+      throw new TypeError('nested origin scope');
+    const first = args[0];
+    if (
+      first?.operationId !== snapshot?.scope?.operationId ||
+      first?.missionId !== snapshot?.scope?.missionId
+    )
+      throw new TypeError('argument scope mismatch');
+    const route = snapshot.route;
+    if (
+      route[0] !== sqlRoute.namespaceId ||
+      route[1] !== sqlRoute.namespaceName ||
+      route[5] !== sqlRoute.bundleSha ||
+      route[3] !== FIXTURE_TYPE ||
+      route[2] !== `story-execution-fixture-e1-${snapshot.scope.missionId}`
+    )
+      throw new TypeError('snapshot route mismatch');
+    const expected = snapshot.runId ?? snapshot.candidateRunId;
+    if (expected !== null && expected !== runId)
+      throw new TypeError('runId mismatch');
+    const cell = {
+      origin: crossOrigin(baseOrigin(snapshot, runId, method), cross),
+      active: true,
+    };
+    return controller.withScenarioOperation(
+      { scenarioId, operationId: snapshot.scope.operationId, method },
+      () =>
+        originStorage.run(cell, async () => {
+          try {
+            return await custody.activities[method](...args);
+          } finally {
+            cell.active = false;
+          }
+        }),
+    );
+  };
+  return { sqlActivity, readActivityOrigin };
+}
+
+/** Native registration wrapper: actual SDK context; attempt hooks around the real Activity. */
+function wrapNativeActivities({
+  inner,
+  controller,
+  translateFailure,
+  Context,
+}) {
+  const out = {};
+  for (const name of ACTIVITY_METHODS) {
+    out[name] = async (...args) => {
+      const i = Context.current().info;
+      const info = {
+        operationId: args[0]?.operationId,
+        workflowId: i.workflowExecution?.workflowId,
+        runId: i.workflowExecution?.runId,
+        activityId: i.activityId,
+        activityType: i.activityType,
+        attempt: i.attempt,
+      };
+      await controller.beforeActivity(info);
+      let result;
+      try {
+        result = await inner[name](...args);
+      } catch (error) {
+        throw translateFailure(error, name);
+      }
+      controller.afterActivity(info);
+      return result;
+    };
+  }
+  return Object.freeze(out);
+}
+
+export async function composeFixture({
+  admission,
+  db,
+  namespaceAdmission = null,
+  bundleReceipt = null,
+  journal,
+  controller,
+  scenarioId = 'composition',
+  runDeps = null,
+}) {
+  const suite = admission?.manifest?.suite;
+  if (!['sql', 'transport', 'recovery', 'joint'].includes(suite))
+    throw new TypeError('unrecognized admission');
+  const native = suite !== 'sql';
+  if (
+    native !== (namespaceAdmission !== null) ||
+    native !== (bundleReceipt !== null)
+  )
+    throw new TypeError('mixed or missing native inputs');
+  if (db === null || typeof db !== 'object') throw new TypeError('db required');
+
+  const database = wrapDatabase(db, controller);
+  const authority = createFixtureAuthority({
+    afterSceneInsert: controller.afterSceneInsert,
+  });
+
+  let route;
+  let readActivityOrigin;
+  let sqlActivity = null;
+  let nativeParts = null;
+  let custodyRef = null;
+  if (!native) {
+    route = SQL_ROUTE;
+    const lazyCustody = {
+      get activities() {
+        return custodyRef.activities;
+      },
+    };
+    const s = sqlActivityFor({
+      custody: lazyCustody,
+      controller,
+      scenarioId,
+      sqlRoute: SQL_ROUTE,
+    });
+    sqlActivity = s.sqlActivity;
+    readActivityOrigin = s.readActivityOrigin;
+  } else {
+    const dist = new URL('../../dist/workloads/narrative/', import.meta.url);
+    const act = await import(new URL('activities.js', dist));
+    const tr = await import(new URL('transport.js', dist));
+    const { Context } = await import('@temporalio/activity');
+    route = Object.freeze({
+      namespaceId: namespaceAdmission.id,
+      namespaceName: namespaceAdmission.name,
+      bundleSha: bundleReceipt.bundleSha256,
+    });
+    readActivityOrigin = () => act.readNativeOrigin(route);
+    nativeParts = { act, tr, Context };
+  }
+
+  const custody = createExecutionCustody({
+    database,
+    authority,
+    route,
+    readActivityOrigin,
+  });
+  custodyRef = custody;
+
+  let transport = null;
+  let registration = null;
+  if (native) {
+    const { act, tr, Context } = nativeParts;
+    const actual = tr.createNativeTransport(namespaceAdmission.owner, {
+      name: namespaceAdmission.name,
+      id: namespaceAdmission.id,
+    });
+    transport = Object.freeze({
+      discover: (s, b) => actual.discover(s, b),
+      verify: (s, b) => actual.verify(s, b),
+      submit: async (s, b) => {
+        const observation = await actual.submit(s, b);
+        return controller.afterAcceptedStart(s, observation);
+      },
+      observeBound: (s, b) =>
+        controller.observeBound(s, b, (x, y) => actual.observeBound(x, y)),
+      drain: () => actual.drain(),
+    });
+    registration = wrapNativeActivities({
+      inner: custody.activities,
+      controller,
+      translateFailure: act.translateFailure,
+      Context,
+    });
+  }
+
+  const relay = native
+    ? await import('../../dist/workloads/narrative/relay.js')
+    : null;
+  const reconcile = native
+    ? await import('../../dist/workloads/narrative/reconcile.js')
+    : null;
+
+  async function admit(capture) {
+    return db.transaction(storyExecutionPolicies.init, (tx) =>
+      admitFixture(tx, capture),
+    );
+  }
+
+  async function inspect(operationId) {
+    return db.transaction(diagnosticPolicy, async (tx) => {
+      const out = {};
+      for (const table of [
+        'fixture_operation',
+        'story_execution',
+        'story_execution_invocation',
+        'story_execution_delivery',
+      ]) {
+        const res = await tx.execute(
+          sql`SELECT * FROM ${sql.identifier(table)} WHERE operation_id = ${operationId}`,
+        );
+        out[table] = (res.rows ?? res).map((r) => ({ ...r }));
+      }
+      return Object.freeze(out);
+    });
+  }
+
+  const composition = {
+    database,
+    authority,
+    custody,
+    admit,
+    relayOnce: native
+      ? () => relay.runRelayOnce(custody.dispatch, transport)
+      : null,
+    reconcileOnce: native
+      ? () => reconcile.runReconcileOnce(custody.recovery, transport)
+      : null,
+    host: native ? (namespaceAdmission.host ?? null) : null,
+    transport,
+    registration,
+    controller,
+    inspect,
+    close: async () => {
+      controller.abort();
+      await controller.drain();
+      if (transport !== null) await transport.drain();
+    },
+    sqlRoute: native ? null : SQL_ROUTE,
+    sqlActivity,
+    ...(native && runDeps !== null
+      ? createRunCustody({
+          ...runDeps,
+          journal,
+          scenarioId,
+          namespace: namespaceAdmission,
+          registration,
+          bundleSha: bundleReceipt.bundleSha256,
+          host: namespaceAdmission.host,
+        })
+      : {}),
+  };
+  return Object.freeze(composition);
+}
+
+const PROOF_TYPES = [FIXTURE_TYPE, WRONG_TYPE];
+const PROOF_COORDS = ['exact', 'wrong-id'];
+const PROOF_QUEUE = 'story-execution-fixture-proof-e1-v1';
+const NORMAL_QUEUE = 'story-execution-fixture-e1-v1';
+const TERMINAL = new Set([
+  'completed',
+  'failed',
+  'cancelled',
+  'terminated',
+  'timed-out',
+]);
+
+/**
+ * Owned native Run custody and generations (5.3, 7.2). Every dependency is injected (fakes offline):
+ * hostApi.startNormalGeneration (host.ts), verifyProof(token) / startProofWorker(token) (proof-only, test
+ * composition), client.{start,describe,terminate,cancel}, lease.{markQuiescent,markUnresolved}, recheck().
+ * Every actual start journals its exact intent BEFORE the client call; no caller selects a profile.
+ */
+export function createRunCustody({
+  journal,
+  scenarioId,
+  namespace,
+  registration,
+  bundleSha,
+  host,
+  normalBundle,
+  hostApi,
+  verifyProof,
+  startProofWorker,
+  client,
+  lease,
+  recheck = () => {},
+  now = Date.now,
+  pause = null,
+  canTerminate = false,
+}) {
+  const inventory = createInventory(journal);
+  const borrowers = new Set();
+  let generation = null; // { profile, stop }
+  let latched = false;
+  let busy = null; // serialises generation transitions
+
+  const borrow = (p) => {
+    const t = p.then(
+      () => undefined,
+      () => undefined,
+    );
+    borrowers.add(t);
+    void t.then(() => borrowers.delete(t));
+    return p;
+  };
+  const guard = () => {
+    if (latched) throw new Error('custody: no new work (latched)');
+  };
+  const transition = async (fn) => {
+    if (busy !== null)
+      throw new Error('custody: generation transition in progress');
+    busy = fn();
+    try {
+      return await busy;
+    } finally {
+      busy = null;
+    }
+  };
+
+  async function startNormalGeneration() {
+    guard();
+    return transition(async () => {
+      if (generation !== null) throw new Error('custody: generation overlap');
+      recheck();
+      const g = await hostApi.startNormalGeneration({
+        host,
+        bundle: normalBundle,
+        activities: registration,
+      });
+      generation = { profile: 'normal', stop: () => g.stop() };
+    });
+  }
+
+  async function stopGeneration() {
+    return transition(async () => {
+      if (generation === null) return;
+      const g = generation;
+      await borrow(g.stop()); // actual termination awaited before the slot frees
+      generation = null;
+    });
+  }
+
+  async function startProofGeneration(verifiedProof) {
+    guard();
+    return transition(async () => {
+      if (generation !== null)
+        throw new Error('custody: old generation not stopped (overlap)');
+      verifyProof(verifiedProof); // throws on wrong/tampered/unissued artifact
+      recheck();
+      const g = await startProofWorker(verifiedProof);
+      generation = { profile: 'proof', stop: () => g.stop() };
+    });
+  }
+
+  async function replaceWorker() {
+    guard();
+    if (generation !== null && generation.profile !== 'normal')
+      throw new Error('custody: only a normal generation is replaced');
+    await stopGeneration();
+    await startNormalGeneration();
+  }
+
+  async function startRun(kind, descriptor, args) {
+    guard();
+    const entry = inventory.recordIntent({ scenarioId, kind, ...descriptor }); // before send
+    let result;
+    try {
+      result = await borrow(client.start({ kind, descriptor, args }));
+    } catch {
+      inventory.settle(entry, 'unknown');
+      throw new Error('custody: start outcome unknown');
+    }
+    if (result?.kind === 'accepted' && typeof result.runId === 'string') {
+      inventory.settle(entry, 'accepted', result.runId);
+      return Object.freeze({
+        workflowId: descriptor.workflowId,
+        runId: result.runId,
+      });
+    }
+    inventory.settle(
+      entry,
+      result?.kind === 'not-sent' ? 'not-sent' : 'duplicate',
+    );
+    throw new Error('custody: start not accepted');
+  }
+
+  function startDirectTestRun({ snapshot }) {
+    if (snapshot?.count !== 0 || snapshot?.runId !== null)
+      throw new TypeError('direct run needs an initialized unbound snapshot');
+    const r = snapshot.route;
+    return startRun(
+      'direct',
+      {
+        operationId: snapshot.scope.operationId,
+        namespaceId: namespace.id,
+        workflowId: r[2],
+        type: r[3],
+        queue: r[4],
+        bundleSha,
+        reservationId: null,
+      },
+      [...snapshot.start],
+    );
+  }
+
+  function startProofRun({ result, workflowType, activityCoordinate }) {
+    if (
+      !PROOF_TYPES.includes(workflowType) ||
+      !PROOF_COORDS.includes(activityCoordinate)
+    )
+      throw new TypeError('proof selector invalid');
+    if (generation?.profile !== 'proof')
+      throw new Error('custody: proof generation not live');
+    const workflowId = `story-execution-proof-e1-${randomUUID()}`;
+    const args = [
+      result.operationId,
+      result.missionId,
+      result.prepareSha,
+      result.deliveryId,
+      result.deliverySha,
+      result.bodySha,
+      result.sealSha,
+      result.resultSha,
+      activityCoordinate,
+    ];
+    return startRun(
+      'proof',
+      {
+        operationId: result.operationId,
+        namespaceId: namespace.id,
+        workflowId,
+        type: workflowType,
+        queue: PROOF_QUEUE,
+        bundleSha,
+        reservationId: null,
+      },
+      args,
+    );
+  }
+
+  const owned = (workflowId, runId) =>
+    inventory.entries.some(
+      (e) => e.runId === runId && e.desc.workflowId === workflowId,
+    );
+
+  async function awaitExactTerminal(
+    workflowId,
+    runId,
+    { timeoutMs = 60_000 } = {},
+  ) {
+    if (!owned(workflowId, runId)) throw new Error('custody: Run not owned');
+    const end = now() + timeoutMs;
+    for (;;) {
+      const s = await borrow(client.describe(workflowId, runId, 5000));
+      if (s?.verified === true && TERMINAL.has(s.status)) return s.status;
+      if (now() >= end) throw new Error('custody: terminal wait deadline');
+      await pause?.(250);
+    }
+  }
+
+  async function interruptOwnedRun(workflowId, runId, kind) {
+    guard();
+    if (!['cancel', 'terminate'].includes(kind))
+      throw new TypeError('kind invalid');
+    if (!owned(workflowId, runId)) throw new Error('custody: Run not owned');
+    const seq = journal.intent('interrupt', { workflowId, runId, kind });
+    await borrow(
+      kind === 'cancel'
+        ? client.cancel(workflowId, runId)
+        : client.terminate(workflowId, runId),
+    );
+    journal.outcome(seq, 'interrupt', {});
+    return awaitExactTerminal(workflowId, runId);
+  }
+
+  async function shutdown() {
+    latched = true;
+    return trackedShutdown({
+      inventory,
+      journal,
+      now,
+      canTerminate,
+      lease,
+      deadlineMs: CLEANUP_DEADLINE_MS,
+      ops: {
+        latchNoNewWork: async () => {},
+        awaitBorrowers: async () => {
+          while (borrowers.size > 0) await Promise.all([...borrowers]);
+        },
+        pause,
+        describe: (w, r, ms) => borrow(client.describe(w, r, ms)),
+        terminate: (w, r) => borrow(client.terminate(w, r)),
+        stopLocal: async () => {
+          while (borrowers.size > 0) await Promise.all([...borrowers]); // actual borrowers, not timers
+          if (generation !== null) {
+            await generation.stop();
+            generation = null;
+          }
+        },
+        closeLocal: async () => {},
+      },
+    });
+  }
+
+  return {
+    startNormalGeneration,
+    startProofGeneration,
+    stopGeneration,
+    replaceWorker,
+    startDirectTestRun,
+    startProofRun,
+    awaitExactTerminal,
+    interruptOwnedRun,
+    shutdown,
+    inventory,
+  };
+}
+
+/** Scenario ctx (5.2): admitted composition plus the specified members; native members null on the SQL suite. */
+export function createScenarioContext({
+  composition,
+  suite,
+  scenarioId,
+  deadlineMs,
+  signal,
+  custody = null,
+}) {
+  const native = suite !== 'sql';
+  const c = composition;
+  const own = native && custody !== null ? custody : null;
+  const nativeOnly = (fn) => (own === null ? null : fn);
+  return Object.freeze({
+    ...c,
+    suite,
+    scenarioId,
+    deadlineMs,
+    signal,
+    check(label, condition) {
+      if (condition !== true)
+        throw new Error(`scenario check failed: ${String(label)}`);
+    },
+    withOperation: (opId, method, fn) =>
+      c.controller.withScenarioOperation(
+        { scenarioId, operationId: opId, method },
+        fn,
+      ),
+    startProofGeneration: nativeOnly((p) => own.startProofGeneration(p)),
+    stopProofGeneration: nativeOnly(() => own.stopGeneration()),
+    startProofRun: nativeOnly((spec) => own.startProofRun(spec)),
+    startDirectTestRun: nativeOnly((spec) => own.startDirectTestRun(spec)),
+    awaitExactTerminal: nativeOnly((w, r) => own.awaitExactTerminal(w, r)),
+    interruptOwnedRun: nativeOnly((w, r, k) => own.interruptOwnedRun(w, r, k)),
+    replaceWorker: nativeOnly(() => own.replaceWorker()),
+  });
+}
