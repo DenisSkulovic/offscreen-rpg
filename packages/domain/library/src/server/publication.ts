@@ -63,9 +63,18 @@ import {
   isConsultationEvidence,
   projectDocumentContent,
   assertEvidenceListShape,
+  assertEvidenceSourcePolicy,
+  buildEvidenceSnapshot,
+  type EvidenceSnapshotEntry,
   verifyConsultationEvidenceBytes,
   verifyConsultationEvidenceBytesAgainstRecord,
 } from '../internal/evidence.js';
+import {
+  assertRetainedPassageEvidenceDigest,
+  decidePassageEvidenceDigestBeforePermit,
+  parsePassageSparseDelta,
+  type PassageReservedSparseDelta,
+} from '../internal/passage-evidence.js';
 import {
   acknowledgePermitIssue,
   authorizeOriginPermit,
@@ -2479,16 +2488,6 @@ type PassageCandidateCapture = Readonly<{
   reservedVersionId: UUID;
 }>;
 
-type PassageReservedSparseDelta = Readonly<{
-  candidates: readonly Readonly<{
-    artifactId: UUID;
-    memberId: UUID;
-    versionId: UUID;
-  }>[];
-  parentOrdinal: number;
-  parentMemberCount: number;
-}>;
-
 type PassagePreparationContext = Readonly<{
   prepId: UUID;
   stageId: UUID;
@@ -2687,39 +2686,7 @@ async function verifyOperationChargeOnly(
   await verifyOpeningOperationCharge(tx, binding.reservation, binding.reservation.scope.operationId);
 }
 
-function parseSparseDelta(raw: unknown): PassageReservedSparseDelta {
-  if (typeof raw !== 'object' || raw === null) {
-    throw new LibraryError('corrupt');
-  }
-  const record = raw as {
-    candidates?: unknown;
-    parentOrdinal?: unknown;
-    parentMemberCount?: unknown;
-  };
-  if (
-    !Array.isArray(record.candidates) ||
-    typeof record.parentOrdinal !== 'number' ||
-    typeof record.parentMemberCount !== 'number'
-  ) {
-    throw new LibraryError('corrupt');
-  }
-  const candidates = record.candidates.map((entry) => {
-    if (typeof entry !== 'object' || entry === null) {
-      throw new LibraryError('corrupt');
-    }
-    const row = entry as { artifactId?: unknown; memberId?: unknown; versionId?: unknown };
-    return {
-      artifactId: parseUuid(row.artifactId),
-      memberId: parseUuid(row.memberId),
-      versionId: parseUuid(row.versionId),
-    };
-  });
-  return {
-    candidates,
-    parentOrdinal: record.parentOrdinal,
-    parentMemberCount: record.parentMemberCount,
-  };
-}
+const parseSparseDelta = parsePassageSparseDelta;
 
 function preparationMatchesPassageRequest(
   row: typeof libraryPreparation.$inferSelect,
@@ -2984,6 +2951,8 @@ async function assemblePassageRequestContext(
     candidates: sparseCandidates,
     parentOrdinal: parentRoot.ordinal,
     parentMemberCount: parentRoot.memberCount,
+    // Initially null: persisted only once evidence bytes were verified (before permit issuance).
+    evidenceSnapshotDigest: existingPrep === undefined ? null : (storedSparse?.evidenceSnapshotDigest ?? null),
   };
 
   const reservedRootId =
@@ -3217,13 +3186,93 @@ async function verifyPassageArtifactsOffLock(
   }
 }
 
+/**
+ * Recompute the exact passage evidence snapshot (body evidence and selected candidate
+ * provenance) under current authority, SQL-only: reload consultation records, reselect each
+ * consulted source and apply the source policy. The same codec as seal/workbench evidence.
+ */
+async function computePassageEvidenceSnapshotDigest(
+  deps: OpeningPublicationDependencies,
+  tx: Transaction,
+  scope: MissionScope,
+  view: KnowledgeView,
+  grants: readonly GrantTuple[],
+  evidenceLists: readonly (readonly EvidenceRef[])[],
+): Promise<Sha256> {
+  const ids = distinctConsultationIds(evidenceLists);
+  if (ids.length === 0) {
+    return buildEvidenceSnapshot([]).digest;
+  }
+  const records = await deps.authority.checkConsultations(tx, scope, ids);
+  if (records.length !== ids.length) {
+    throw new LibraryError('not-eligible');
+  }
+  const recordById = new Map(records.map((record) => [record.consultationId, record]));
+  const entries: EvidenceSnapshotEntry[] = [];
+  for (const list of evidenceLists) {
+    for (const entry of list) {
+      if (!isConsultationEvidence(entry)) {
+        continue;
+      }
+      const record = recordById.get(entry.consultationId);
+      if (record === undefined || !missionScopeEqual(record.scope, scope)) {
+        throw new LibraryError('not-eligible');
+      }
+      verifyConsultationEvidenceBytesAgainstRecord(entry, record);
+      const selected = await selectEvidenceMember(tx, {
+        view,
+        grants,
+        handle: entry.handle,
+        namespaces: deps.namespaces,
+      });
+      const { member } = selected;
+      assertEvidenceSourcePolicy(entry.relation, {
+        role: member.row.role,
+        authority: member.row.authority,
+        purpose: selected.purpose,
+      });
+      entries.push({
+        consultationId: entry.consultationId,
+        scope: record.scope,
+        handle: entry.handle,
+        projectionId: entry.projectionId,
+        offset: entry.offset,
+        actualLength: entry.length,
+        sliceSha256: entry.sliceSha256,
+        capturedGrantTuples: record.capturedGrantTuples,
+        libraryId: member.libraryId,
+        root: selected.root,
+        attachmentId: member.attachmentId,
+        slotId: member.row.slotId,
+        memberVersionId: member.row.versionId,
+        document: {
+          documentId: member.d01Ref.documentId,
+          revisionId: member.d01Ref.revisionId,
+          generation: member.d01Ref.generation,
+        },
+        namespace: {
+          storageScopeId: member.namespaceRef.storageScopeId,
+          namespaceDigest: member.namespaceRef.namespaceDigest,
+          descriptor: member.descriptor,
+        },
+        role: member.row.role,
+        authority: member.row.authority,
+        visibility: member.row.visibility,
+        shelfKind: selected.shelfKind,
+        purpose: selected.purpose,
+      });
+    }
+  }
+  return buildEvidenceSnapshot(entries).digest;
+}
+
 async function verifyPassageSealEvidenceOffLock(
   deps: OpeningPublicationDependencies,
   scope: MissionScope,
   context: PassagePreparationContext,
   bodyBinding: ValidatedBodyBinding,
   remainingMs: number,
-): Promise<void> {
+): Promise<Sha256> {
   const evidenceLists: (readonly EvidenceRef[])[] = [
     bodyBinding.evidence,
     ...context.selectedInputs.map((entry) => entry.metadata.provenance),
@@ -3233,7 +3282,7 @@ async function verifyPassageSealEvidenceOffLock(
     throw new LibraryError('limit-exceeded');
   }
   if (consultationIds.length === 0) {
-    return;
+    return buildEvidenceSnapshot([]).digest;
   }
 
   const consultations = await deps.database.transaction(
@@ -3256,6 +3305,19 @@ async function verifyPassageSealEvidenceOffLock(
     }
     return resolved;
   });
+  // Exact digest of the evidence about to be byte-verified (SQL-only, same reselection).
+  const evidenceSnapshotDigest = await deps.database.transaction(
+    libraryPolicy('read', remainingMs),
+    async (tx) =>
+      computePassageEvidenceSnapshotDigest(
+        deps,
+        tx,
+        scope,
+        context.view,
+        context.grants,
+        evidenceLists,
+      ),
+  );
 
   const resolver = deps.resolver;
   const verifiedReads = new Set<UUID>();
@@ -3298,6 +3360,7 @@ async function verifyPassageSealEvidenceOffLock(
       }
     }
   }
+  return evidenceSnapshotDigest;
 }
 
 type PassageConsultationSource = Readonly<{
@@ -3335,6 +3398,10 @@ type LockedPassageContext = Readonly<{
   row: typeof libraryPreparation.$inferSelect;
   context: PassagePreparationContext;
   slot: EffectSlot;
+  /** Recompute the digest from current selected sources in this transaction (lazy; SQL-only). */
+  currentEvidenceDigest: () => Promise<Sha256>;
+  /** Digest retained in the private sparseDelta (null until evidence bytes were verified). */
+  retainedEvidenceDigest: Sha256 | null;
 }>;
 
 async function lockAndRecheckPassagePreparation(
@@ -3377,10 +3444,11 @@ async function lockAndRecheckPassagePreparation(
 
   await loadStoryScopeNamespace(tx, context.storyScopeId, deps.namespaces);
   const bodyForGrants = await deps.authority.checkBody(tx, input.scope, context.body);
-  const consultationIds = distinctConsultationIds([
+  const lockedEvidenceLists = [
     bodyForGrants.evidence,
     ...context.selectedInputs.map((entry) => entry.metadata.provenance),
-  ]);
+  ];
+  const consultationIds = distinctConsultationIds(lockedEvidenceLists);
   if (consultationIds.length > 0) {
     const consultations = await deps.authority.checkConsultations(
       tx,
@@ -3396,9 +3464,19 @@ async function lockAndRecheckPassagePreparation(
       }
     }
   }
+  const currentEvidenceDigest = (): Promise<Sha256> =>
+    computePassageEvidenceSnapshotDigest(
+      deps,
+      tx,
+      input.scope,
+      binding.view,
+      binding.grants,
+      lockedEvidenceLists,
+    );
+  const retainedEvidenceDigest = parseSparseDelta(row.sparseDelta).evidenceSnapshotDigest;
   const slot = parsePassagePermitState(row.permitState, context.prepId);
 
-  return { row, context, slot };
+  return { row, context, slot, currentEvidenceDigest, retainedEvidenceDigest };
 }
 
 async function persistPassagePermitState(
@@ -3428,12 +3506,30 @@ async function issueConfirmedPassagePermit(
   prepId: UUID,
   remainingMs: number,
   recover: boolean,
+  verifiedEvidenceDigest: Sha256,
 ): Promise<ConfirmedPassagePermit> {
   try {
     return await deps.database.transaction(libraryPolicy('prepare', remainingMs), async (tx) => {
       const locked = await lockAndRecheckPassagePreparation(tx, deps, prepId, input);
       if (locked.row.status === 'refused') {
         throw new LibraryError('conflict');
+      }
+      // Persist (or match on recovery) the exact verified evidence digest BEFORE permit issuance.
+      const decision = decidePassageEvidenceDigestBeforePermit(
+        locked.retainedEvidenceDigest,
+        verifiedEvidenceDigest,
+        await locked.currentEvidenceDigest(),
+      );
+      if (decision === 'persist') {
+        await libraryQuery(tx)
+          .update(libraryPreparation)
+          .set({
+            sparseDelta: {
+              ...parseSparseDelta(locked.row.sparseDelta),
+              evidenceSnapshotDigest: verifiedEvidenceDigest,
+            },
+          })
+          .where(eq(libraryPreparation.id, prepId));
       }
       let slot = locked.slot;
       if (recover) {
@@ -3572,6 +3668,10 @@ async function settleVerifiedPassagePermit(
   try {
     await deps.database.transaction(libraryPolicy('prepare', remainingMs), async (tx) => {
       const locked = await lockAndRecheckPassagePreparation(tx, deps, prepId, input);
+      assertRetainedPassageEvidenceDigest(
+        locked.retainedEvidenceDigest,
+        await locked.currentEvidenceDigest(),
+      );
       if (confirmedRef.documentId !== locked.context.sceneId) {
         throw new LibraryError('corrupt');
       }
@@ -3599,24 +3699,99 @@ async function settleVerifiedPassagePermit(
   }
 }
 
-function buildVerifiedPassagePreparation(
+const MAX_STORY_SUCCESSOR_ROOTS = 2048;
+const MAX_STORY_MEMBER_SLOTS = 4096;
+const MAX_ROOT_COMMITMENT_CANONICAL_BYTES = 500 * 1024;
+
+type CompletePassageRootDelta = Readonly<{
+  members: readonly RootMemberDeltaInput[];
+  nextOrdinal: number;
+  resultingMemberCount: number;
+  rootCommitment: Commitment;
+}>;
+
+/**
+ * The single builder of the complete next-root delta: every descriptive candidate delta plus the
+ * mandatory passage delta. Preparation, next-root, adoption verification, the inserted root row
+ * and capacity checks must all consume this result and never reassemble a member list.
+ */
+export function buildCompletePassageRootDelta(
   context: PassagePreparationContext,
   captures: readonly PassageCandidateCapture[],
   passageRevision: RevisionRef,
-): Commitment {
+): CompletePassageRootDelta {
   const newSlots = captures.filter((entry) => entry.commitmentInput.baseVersionId === null).length;
-  const resultingMemberCount = context.sparseDelta.parentMemberCount + newSlots;
-  const members = captures.map((capture) => buildMemberDeltaFromCapture(capture));
-  const nextRootCommitment = commitmentRoot({
+  const resultingMemberCount = context.sparseDelta.parentMemberCount + newSlots + 1;
+  const nextOrdinal = context.sparseDelta.parentOrdinal + 1;
+  const passageDelta: RootMemberDeltaInput = {
+    memberId: context.passageSlotId,
+    versionId: context.passageVersionId,
+    path: passagePathForScene(context.sceneId),
+    scopeId: context.storyScopeId,
+    revision: passageRevision,
+    metadata: buildPassageMemberMetadata(context.sceneId, context.title),
+    baseVersionId: null,
+  };
+  const members = [
+    ...captures.map((capture) => buildMemberDeltaFromCapture(capture)),
+    passageDelta,
+  ].sort((left, right) =>
+    left.memberId < right.memberId ? -1 : left.memberId > right.memberId ? 1 : 0,
+  );
+  const rootCommitment = commitmentRoot({
     libraryId: context.view.storyRoot.libraryId,
     rootId: context.reservedRootId,
-    ordinal: context.sparseDelta.parentOrdinal + 1,
+    ordinal: nextOrdinal,
     parent: context.view.storyRoot,
     kind: 'story',
     scopeId: context.storyScopeId,
     resultingMemberCount,
     members,
   });
+  return { members, nextOrdinal, resultingMemberCount, rootCommitment };
+}
+
+export function assertPassageRootCapacity(delta: CompletePassageRootDelta): void {
+  if (delta.nextOrdinal > MAX_STORY_SUCCESSOR_ROOTS) {
+    throw new LibraryError('limit-exceeded');
+  }
+  if (delta.resultingMemberCount > MAX_STORY_MEMBER_SLOTS) {
+    throw new LibraryError('limit-exceeded');
+  }
+  if (
+    Buffer.byteLength(delta.rootCommitment.canonical, 'utf8') > MAX_ROOT_COMMITMENT_CANONICAL_BYTES
+  ) {
+    throw new LibraryError('limit-exceeded');
+  }
+}
+
+/** Worst-case-shape precheck run before any origin effect (placeholder fixed-size passage revision). */
+export function precheckPassageRootCapacity(
+  context: PassagePreparationContext,
+  captures: readonly PassageCandidateCapture[],
+): void {
+  assertPassageRootCapacity(
+    buildCompletePassageRootDelta(context, captures, {
+      documentId: context.sceneId,
+      revisionId: parseSha256('f'.repeat(64)),
+      generation: Number.MAX_SAFE_INTEGER,
+    }),
+  );
+  const passagePath = passagePathForScene(context.sceneId);
+  if (captures.some((capture) => capture.commitmentInput.targetPath === passagePath)) {
+    throw new LibraryError('conflict');
+  }
+}
+
+function buildVerifiedPassagePreparation(
+  context: PassagePreparationContext,
+  captures: readonly PassageCandidateCapture[],
+  passageRevision: RevisionRef,
+): Commitment {
+  const delta = buildCompletePassageRootDelta(context, captures, passageRevision);
+  assertPassageRootCapacity(delta);
+  const members = delta.members;
+  const nextRootCommitment = delta.rootCommitment;
   return commitmentPreparation({
     prepId: context.prepId,
     scope: context.scope,
@@ -3651,6 +3826,11 @@ async function commitVerifiedPassagePreparation(
   try {
     return await deps.database.transaction(libraryPolicy('prepare', remainingMs), async (tx) => {
       const locked = await lockAndRecheckPassagePreparation(tx, deps, prepId, input);
+      // A verified preparation must retain a nonnull digest equal to the current recompute.
+      assertRetainedPassageEvidenceDigest(
+        locked.retainedEvidenceDigest,
+        await locked.currentEvidenceDigest(),
+      );
       const slot = parsePassagePermitState(locked.row.permitState, locked.context.prepId);
       const verified = latestAttempt(slot);
       if (verified === undefined || verified.state !== 'verified' || verified.confirmedRef === undefined) {
@@ -3698,6 +3878,10 @@ async function tryReturnVerifiedPassageWithoutOrigin(
         return null;
       }
       const locked = await lockAndRecheckPassagePreparation(tx, deps, prepId, input);
+      assertRetainedPassageEvidenceDigest(
+        locked.retainedEvidenceDigest,
+        await locked.currentEvidenceDigest(),
+      );
       if (row.verifiedReceiptDigest === null) {
         throw new LibraryError('corrupt');
       }
@@ -3825,7 +4009,13 @@ async function runPassagePreparation(
   );
 
   await verifyPassageArtifactsOffLock(deps, captures, reserved.namespaceDigest);
-  await verifyPassageSealEvidenceOffLock(deps, input.scope, reserved, bodyBinding, remainingMs);
+  const verifiedEvidenceDigest = await verifyPassageSealEvidenceOffLock(
+    deps,
+    input.scope,
+    reserved,
+    bodyBinding,
+    remainingMs,
+  );
 
   const currentSlotState = await deps.database.transaction(
     libraryPolicy('read', remainingMs),
@@ -3848,12 +4038,22 @@ async function runPassagePreparation(
       assertSlotEligibleForExecute(currentSlotState);
     }
 
+    precheckPassageRootCapacity(reserved, captures);
+    await deps.database.transaction(libraryPolicy('read', remainingMs), (tx) =>
+      assertAdoptNewMemberPath(
+        tx,
+        reserved.stageId,
+        reserved.view.storyRoot.libraryId,
+        passagePathForScene(reserved.sceneId),
+      ),
+    );
     const confirmed = await issueConfirmedPassagePermit(
       deps,
       input,
       prepId,
       remainingMs,
       recover,
+      verifiedEvidenceDigest,
     );
 
     const { descriptor, namespaceRef } = await loadPassageNamespaceForPreparation(
@@ -3961,8 +4161,6 @@ export async function recoverPassage(
   return runPassagePreparation(deps, input, remainingMs, true, key.originalId);
 }
 
-const MAX_STORY_SUCCESSOR_ROOTS = 2048;
-const MAX_STORY_MEMBER_SLOTS = 4096;
 const EXECUTOR_BUDGET_MS = 45 * 60 * 1000;
 
 export type AdoptionResult = Readonly<{
@@ -4066,6 +4264,7 @@ type VerifiedPassageAdoption = Readonly<{
   preparationCommitment: Commitment;
   captures: readonly PassageCandidateCapture[];
   passageRevision: RevisionRef;
+  delta: CompletePassageRootDelta;
   nextRootCommitment: Commitment;
   nextRoot: RootRef;
 }>;
@@ -4085,6 +4284,22 @@ async function verifyPassageAdoptionInputs(
   assertAdoptEligible(binding, input, provisional);
   await validateCurrentGrants(workTx, { view: binding.view, grants: binding.grants, mode: 'write' });
 
+  // Lock order: nonlocking preparation lookup -> exact stage lock -> preparation lock + identity recheck.
+  const [lookupRow] = await libraryQuery(workTx)
+    .select()
+    .from(libraryPreparation)
+    .where(eq(libraryPreparation.id, prepared.id));
+  if (lookupRow === undefined) {
+    throw new LibraryError('not-found');
+  }
+  const [stageRow] = await libraryQuery(workTx)
+    .select()
+    .from(libraryStage)
+    .where(eq(libraryStage.id, lookupRow.stageId))
+    .for('update');
+  if (stageRow === undefined) {
+    throw new LibraryError('not-found');
+  }
   const [prepRow] = await libraryQuery(workTx)
     .select()
     .from(libraryPreparation)
@@ -4093,18 +4308,12 @@ async function verifyPassageAdoptionInputs(
   if (prepRow === undefined) {
     throw new LibraryError('not-found');
   }
+  if (prepRow.id !== lookupRow.id || prepRow.stageId !== lookupRow.stageId) {
+    throw new LibraryError('conflict');
+  }
   assertVerifiedPreparationRow(prepRow, prepared);
   if (prepRow.id !== prepared.id) {
     throw new LibraryError('conflict');
-  }
-
-  const [stageRow] = await libraryQuery(workTx)
-    .select()
-    .from(libraryStage)
-    .where(eq(libraryStage.id, prepRow.stageId))
-    .for('update');
-  if (stageRow === undefined) {
-    throw new LibraryError('not-found');
   }
   assertAdoptStageEligible(stageRow);
 
@@ -4121,6 +4330,20 @@ async function verifyPassageAdoptionInputs(
   if (prepared.id !== context.prepId) {
     throw new LibraryError('conflict');
   }
+
+  // Evidence recheck (SQL-only, no origin read) BEFORE any root/member/receipt write.
+  const adoptionBody = await deps.authority.checkBody(workTx, input.scope, context.body);
+  assertRetainedPassageEvidenceDigest(
+    parseSparseDelta(prepRow.sparseDelta).evidenceSnapshotDigest,
+    await computePassageEvidenceSnapshotDigest(
+      deps,
+      workTx,
+      input.scope,
+      binding.view,
+      binding.grants,
+      [adoptionBody.evidence, ...context.selectedInputs.map((entry) => entry.metadata.provenance)],
+    ),
+  );
 
   const slot = parsePassagePermitState(prepRow.permitState, context.prepId);
   if (!passageSlotVerified(slot, context.sceneId)) {
@@ -4146,29 +4369,9 @@ async function verifyPassageAdoptionInputs(
     throw new LibraryError('conflict');
   }
 
-  const newSlots = captures.filter(
-    (entry) => entry.commitmentInput.baseVersionId === null,
-  ).length;
-  const nextOrdinal = context.sparseDelta.parentOrdinal + 1;
-  if (nextOrdinal > MAX_STORY_SUCCESSOR_ROOTS) {
-    throw new LibraryError('limit-exceeded');
-  }
-  const resultingMemberCount = context.sparseDelta.parentMemberCount + newSlots;
-  if (resultingMemberCount > MAX_STORY_MEMBER_SLOTS) {
-    throw new LibraryError('limit-exceeded');
-  }
-
-  const members = captures.map((capture) => buildMemberDeltaFromCapture(capture));
-  const nextRootCommitment = commitmentRoot({
-    libraryId: context.view.storyRoot.libraryId,
-    rootId: context.reservedRootId,
-    ordinal: nextOrdinal,
-    parent: context.view.storyRoot,
-    kind: 'story',
-    scopeId: context.storyScopeId,
-    resultingMemberCount,
-    members,
-  });
+  const delta = buildCompletePassageRootDelta(context, captures, passageRevision);
+  assertPassageRootCapacity(delta);
+  const nextRootCommitment = delta.rootCommitment;
   const nextRoot: RootRef = {
     libraryId: context.view.storyRoot.libraryId,
     rootId: context.reservedRootId,
@@ -4182,6 +4385,7 @@ async function verifyPassageAdoptionInputs(
     preparationCommitment,
     captures,
     passageRevision,
+    delta,
     nextRootCommitment,
     nextRoot,
   };
@@ -4400,9 +4604,7 @@ async function insertAdoptedSparseMembers(
     format: 'library.root.v1',
     parentOrdinal: parentRoot.ordinal,
     parentId: parentRoot.id,
-    memberCount: verified.context.sparseDelta.parentMemberCount + captures.filter(
-      (entry) => entry.commitmentInput.baseVersionId === null,
-    ).length,
+    memberCount: verified.delta.resultingMemberCount,
     deltaMetadata,
   });
 
@@ -4465,26 +4667,33 @@ async function insertAdoptedSparseMembers(
     });
   }
 
-  const passagePath = passagePathForScene(context.sceneId);
+  const passageDelta = verified.delta.members.find(
+    (member) => member.memberId === context.passageSlotId,
+  );
+  if (passageDelta === undefined || passageDelta.versionId !== context.passageVersionId) {
+    throw new LibraryError('corrupt');
+  }
+  const passagePath = passageDelta.path;
   await assertAdoptNewMemberPath(workTx, context.stageId, libraryId, passagePath);
-  const passageMetadata = buildPassageMemberMetadata(context.sceneId, context.title);
+  const passageMetadata = parseMemberMetadata(passageDelta.metadata);
+  const passageRevision = parseRevisionRef(passageDelta.revision);
   await libraryQuery(workTx).insert(libraryMemberSlot).values({
     libraryId,
-    id: context.passageSlotId,
-    scopeId,
+    id: passageDelta.memberId,
+    scopeId: passageDelta.scopeId,
     documentId: context.sceneId,
     path: passagePath,
     bornOrdinal: nextOrdinal,
   });
   await libraryQuery(workTx).insert(libraryMemberVersion).values({
     libraryId,
-    slotId: context.passageSlotId,
+    slotId: passageDelta.memberId,
     ordinal: nextOrdinal,
-    id: context.passageVersionId,
-    scopeId,
-    documentId: verified.passageRevision.documentId,
-    revisionId: verified.passageRevision.revisionId,
-    generation: BigInt(verified.passageRevision.generation),
+    id: passageDelta.versionId,
+    scopeId: passageDelta.scopeId,
+    documentId: passageRevision.documentId,
+    revisionId: passageRevision.revisionId,
+    generation: BigInt(passageRevision.generation),
     title: passageMetadata.title,
     role: passageMetadata.role,
     authority: passageMetadata.authority,

@@ -408,6 +408,8 @@ export async function selectMemberAtOrdinal(
 export type SelectedEvidenceMember = Readonly<{
   member: SelectedMember;
   shelfKind: 'story' | 'reference';
+  /** Selected shelf root identity (library, root id, digest, format). */
+  root: RootRef;
   /** Attachment purpose for reference shelves; null for the Story shelf. */
   purpose: Purpose | null;
 }>;
@@ -484,6 +486,7 @@ export async function selectEvidenceMember(
   return {
     member,
     shelfKind: shelf.kind,
+    root: shelf.root,
     purpose: shelf.kind === 'reference' ? shelf.purpose : null,
   };
 }

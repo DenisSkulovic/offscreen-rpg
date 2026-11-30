@@ -20,15 +20,15 @@ const good = () => ({
     { setId: SET, id: 'a2', purpose: 'rules', releaseId: 'r2' },
   ],
   releases: [
-    { id: 'r1', epoch: 2, eligibility: 'active' },
-    { id: 'r2', epoch: 1, eligibility: 'active' },
+    { id: 'r1', epoch: 2, eligibility: 'active', collectionPurpose: 'world' },
+    { id: 'r2', epoch: 1, eligibility: 'active', collectionPurpose: 'rules' },
   ],
   grants: [
     { setId: SET, attachmentId: 'a1', grantId: 'g1', epoch: 3, state: 'active' },
     { setId: SET, attachmentId: 'a2', grantId: 'g2', epoch: 1, state: 'active' },
   ],
 });
-const purposes = new Map([['a1', 'world'], ['a2', 'rules']]);
+const purposes = undefined;
 
 describe('LIB-E1-R04 T02 complete grant vector (pure)', () => {
   it('exact match passes', () => {
@@ -42,6 +42,10 @@ describe('LIB-E1-R04 T02 complete grant vector (pure)', () => {
     'extra attachment': (r) => { r.attachments.push({ setId: SET, id: 'a3', purpose: 'world', releaseId: 'r1' }); },
     'extra release': (r) => { r.releases.push({ id: 'r9', epoch: 1, eligibility: 'active' }); },
     'wrong release for attachment': (r) => { r.attachments[0] = { ...r.attachments[0], releaseId: 'r2' }; },
+    'extra grant row (unexpected, unsupplied id)': (r) => { r.grants.push({ setId: SET, attachmentId: 'a3', grantId: 'g3', epoch: 1, state: 'active' }); },
+    'purpose differs from release collection purpose': (r) => { r.releases[0] = { ...r.releases[0], collectionPurpose: 'rules' }; },
+    'absent collection purpose': (r) => { r.releases[1] = { id: 'r2', epoch: 1, eligibility: 'active' }; },
+    'story-like null collection purpose': (r) => { r.releases[1] = { ...r.releases[1], collectionPurpose: null }; },
     'wrong purpose': (r) => { r.attachments[0] = { ...r.attachments[0], purpose: 'rules' }; },
     'wrong release epoch': (r) => { r.releases[0] = { ...r.releases[0], epoch: 9 }; },
     'wrong grant id': (r) => { r.grants[0] = { ...r.grants[0], grantId: 'gX' }; },
@@ -108,7 +112,7 @@ describe('LIB-E1-R04 T02 source order (not runtime-proven)', () => {
   });
   it('navigation read/compare take read-mode validation only (no FOR SHARE/UPDATE)', () => {
     const text = src('navigation.ts');
-    assert.equal((text.match(/validateCurrentGrants\(/g) ?? []).length, 4);
+    assert.equal((text.match(/validateCurrentGrants\(/g) ?? []).length, 1);
     assert.ok(!/validateCurrentGrants\(tx, \{[^}]*mode: 'write'/s.test(text));
     const readPassage = text.slice(text.indexOf('export async function readPassage'));
     assert.ok(!readPassage.includes('validateCurrentGrants('));
@@ -117,5 +121,47 @@ describe('LIB-E1-R04 T02 source order (not runtime-proven)', () => {
     const text = src('reference-releases.ts');
     const body = text.slice(text.indexOf('async function revokeAttachmentInCallerTx'));
     assert.ok(body.indexOf('.from(libraryRelease)') < body.indexOf('.from(libraryAttachmentGrant)'));
+  });
+});
+
+// SOURCE-STRUCTURE tests only (not runtime SQL proof).
+describe('LIB-E1-R04R T01 mission read authorization (source structure)', () => {
+  const nav = readFileSync(new URL('../src/server/navigation.ts', import.meta.url), 'utf8');
+  const grantsSrc = readFileSync(new URL('../src/internal/grants.ts', import.meta.url), 'utf8');
+  const missionFns = ['listShelves', 'browse', 'find', 'read', 'compare', 'inspectStage', 'readArtifact', 'discloseMutationReceipt'];
+  const body = (name) => {
+    const start = nav.indexOf(`export async function ${name}(`);
+    assert.ok(start >= 0, name);
+    const next = nav.indexOf('\nexport ', start + 10);
+    return nav.slice(start, next < 0 ? undefined : next);
+  };
+  it('helper validates grants in read mode with exact scope/phase/view', () => {
+    const h = nav.slice(nav.indexOf('async function authorizeMissionRead('), nav.indexOf('async function withMissionReadBinding'));
+    for (const t of ["phase !== 'running'", 'activeOperationId', 'viewsMatch(bound.view, binding.view)', 'missionId', "mode: 'read'", 'validateCurrentGrants']) {
+      assert.ok(h.includes(t), t);
+    }
+  });
+  it('no mission read calls checkRead directly or bypasses the helper', () => {
+    for (const f of missionFns) {
+      const b = body(f);
+      assert.ok(!/authority\.checkRead\(/.test(b), `${f} must not call checkRead directly`);
+      const uses = (b.match(/authorizeMissionRead\(|withMissionReadBinding\(/g) ?? []).length;
+      const expected = ['read', 'compare', 'readArtifact'].includes(f) ? 2 : 1;
+      assert.equal(uses, expected, `${f} snapshots`);
+    }
+  });
+  it('history reads stay independent of grant validation', () => {
+    const b = body('readPassage');
+    assert.ok(!b.includes('validateCurrentGrants') && !b.includes('authorizeMissionRead'));
+  });
+  it('no silent shelf omission remains', () => {
+    assert.ok(!nav.includes('tryResolveReferenceShelf'));
+    const b = body('listShelves');
+    assert.ok(!/\bcontinue;/.test(b) && !b.includes('!== null'));
+  });
+  it('grants.ts queries by set and derives purpose from collection', () => {
+    assert.ok(grantsSrc.includes('eq(libraryAttachmentGrant.setId, setRow.id)'));
+    assert.ok(grantsSrc.includes('referencePurpose'));
+    assert.ok(!/inArray\(libraryAttachmentGrant\.grantId/.test(grantsSrc));
   });
 });
