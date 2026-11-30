@@ -1,6 +1,6 @@
 # ST-E1-03 | task queue
 
-Base `d0e58167c0acb9873dafc3512ce0b358ee7e74e7`. Proposed; M01 pre-freeze census reconciled; independent readiness pending, no dispatch. Selected task: none. Serial T01 → T02 → T03. Predecessors: ST-E1-01, ST-E1-02. [Group](../README.md) · [Construction](../CONSTRUCTION.md) · [Proof](../PROOF.md). Shared worktree: parent serializes cards, no child Git writes or tests on other worktrees.
+Base `d0e58167c0acb9873dafc3512ce0b358ee7e74e7`. Proposed; M01 pre-freeze census reconciled; H01–H03 corrective candidate; focused independent readiness pending, no dispatch. Selected task: none. Serial T01 → T02 → T03. Predecessors: ST-E1-01, ST-E1-02. [Group](../README.md) · [Construction](../CONSTRUCTION.md) · [Proof](../PROOF.md). Shared worktree: parent serializes cards, no child Git writes or tests on other worktrees.
 
 ## T01 | Validate exact source projections and conservation registry | Proposed (not commissioned)
 
@@ -12,9 +12,9 @@ May write: `packages/storyteller/src/narrative-v1/projections.ts`.
 
 Must not write: anything else, shared catalogs, other Changes, legacy source/tests, lockfile, app activation or runtime configuration.
 
-Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §3 (projection paragraph); [packages/storyteller/NARRATIVE-V1.md](../../../../../packages/storyteller/NARRATIVE-V1.md) §3; `packages/storyteller/src/narrative-v1/contracts.ts`; `packages/storyteller/src/narrative-v1/commitments.ts`.
+Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §§1.2.1 projection row,3 projection paragraph; [packages/storyteller/NARRATIVE-V1.md](../../../../../packages/storyteller/NARRATIVE-V1.md) §3; `packages/storyteller/src/narrative-v1/contracts.ts`; `packages/storyteller/src/narrative-v1/commitments.ts`.
 
-Algorithm: Implement initial/late exact projection validation against S/V/G, role/authority/purpose, projection ID, scalar count, range and text hash; unique consultation IDs and consistent exact H/range metadata even when skipped. Registry private maps only; allow fresh actual read IDs of consistent bytes. Preserve validation phase codes. No storage, authorization or retrieval.
+Algorithm: Implement exact typed projection validation and registry signatures in §3. Only detached Projection values, compare S/V/G and role/range/scalar length/SHA. Preserve phase-specific invalid-capture/evidence-mismatch and limit-exceeded, globally unique IDs and consistent exact source/range metadata even when skipped. No storage or authorization.
 
 Test / source gate: Source-only gate; parent inspects permitted diff and exact task postcondition. Behavioral tests assigned to ST-E1-06; no build/typecheck/test command now.
 
@@ -34,9 +34,9 @@ May write: `packages/storyteller/src/narrative-v1/prepare.ts`.
 
 Must not write: anything else, shared catalogs, other Changes, legacy source/tests, lockfile, app activation or runtime configuration.
 
-Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §3; [packages/storyteller/NARRATIVE-V1.md](../../../../../packages/storyteller/NARRATIVE-V1.md) §§2–3; `packages/storyteller/src/narrative-v1/content.ts`; `packages/storyteller/src/narrative-v1/projections.ts`; `packages/storyteller/src/narrative-v1/capture.ts`.
+Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §§1.2.2 P0–P4,3; [packages/storyteller/NARRATIVE-V1.md](../../../../../packages/storyteller/NARRATIVE-V1.md) §§2–3; `packages/storyteller/src/narrative-v1/content.ts`; `packages/storyteller/src/narrative-v1/projections.ts`; `packages/storyteller/src/narrative-v1/capture.ts`.
 
-Algorithm: Implement strict PrepareInput, profile/policy independent; exact settings and world/start subset, effective minimum consistency, no fallback. Build exact fixed visible pack and private prepare tuple; descriptor shape/digest/name uniqueness and fixed selected order. Validate all projections; required-first stable order; mandatory overflow refuses, optional whole-row greedy skip, immutable alias registry. Return public PreparedNarrative detached and private prepared context for interpretation. No tool dispatcher or actual provider.
+Algorithm: Implement prepareValidated/prepareNarrative using P0–P4 exact shells, field capture budget and detached parsers. Base/P/direction/purpose/projections/release before missing material and descriptors; no aggregate PrepareInput safeParse. Validate P minimum and exact pins, all projections even skipped; descriptor strict intersection then required-first whole-row packing. Exact guide/visible/private caps and fixed preparation tuple; return detached public result, private registry. Propagate exact phase faults.
 
 Test / source gate: Source-only gate; parent inspects permitted diff and exact task postcondition. Behavioral tests assigned to ST-E1-06; no build/typecheck/test command now.
 
@@ -56,9 +56,9 @@ May write: `packages/storyteller/test/narrative-v1-fixtures.ts`, `packages/story
 
 Must not write: anything else, shared catalogs, other Changes, legacy source/tests, lockfile, app activation or runtime configuration.
 
-Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §§1.1,3; [../PROOF.md](../PROOF.md) A1–A4/A8; `packages/storyteller/src/narrative-v1/prepare.ts`; [frozen specimen](https://github.com/DenisSkulovic/offscreen-rpg/blob/37eb5d7a5dc8170a297913686c510122262cee92/work/designs/open/storyteller-mission/component-specimen.mjs) lines 40–106,161–179,203–216.
+Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §§1.1,1.2.2 P0–P4,3; [../PROOF.md](../PROOF.md) §3 (03 T03), A1–A4/A8; `packages/storyteller/src/narrative-v1/prepare.ts`; [frozen specimen](https://github.com/DenisSkulovic/offscreen-rpg/blob/37eb5d7a5dc8170a297913686c510122262cee92/work/designs/open/storyteller-mission/component-specimen.mjs) lines 40–106,156–179,203–216,228–230.
 
-Algorithm: Create shared test-only detached fixture constructors for opening, continuation, capture refs, explicit policy/descriptor/projection data using exact frozen values (wrap records; do not import specimen). Assert independent golden canonical tuples and digests, exact 3402/3567/31916-byte packs, required/optional cap and Unicode. Test custom world, multiple identical ceilings vs unsupported differing, prepared start and retained start, settings/root/pin mismatch, all 13 descriptors, duplicates, zero selection, unknown valid omitted, hostile prose cannot expand policy or capabilities. Include all initial registry contradictions and 8/9 count.
+Algorithm: Retain shared detached fixture constructors and all existing A1–A4 goldens, custom/mounted/start/descriptor/registry/pack cases. Exercise actual relative prepareNarrative wrapper with raw hostile, over-cap, missing vs malformed material, typed policy/descriptor and mixed-fault negatives exactly group PROOF §3 (03 T03). Test zero caller effects and exact codes, unchanged successful vectors; no specimen imports. No new test framework.
 
 Test / source gate: Source-only gate; parent inspects permitted diff and exact task postcondition. Behavioral tests assigned to ST-E1-06; no build/typecheck/test command now.
 

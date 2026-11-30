@@ -1,12 +1,12 @@
 # ST-E1-06 | task queue
 
-Base `d0e58167c0acb9873dafc3512ce0b358ee7e74e7`. Proposed; M01 pre-freeze census reconciled; independent readiness pending, no dispatch. Selected task: none. Serial T01 → T02. Predecessors: ST-E1-01, ST-E1-02, ST-E1-03, ST-E1-04, ST-E1-05. [Group](../README.md) · [Construction](../CONSTRUCTION.md) · [Proof](../PROOF.md). Shared worktree: parent serializes cards, no child Git writes or tests on other worktrees.
+Base `d0e58167c0acb9873dafc3512ce0b358ee7e74e7`. Proposed; M01 pre-freeze census reconciled; H01–H03 corrective candidate; focused independent readiness pending, no dispatch. Selected task: none. Serial T01 → T02. Predecessors: ST-E1-01, ST-E1-02, ST-E1-03, ST-E1-04, ST-E1-05. [Group](../README.md) · [Construction](../CONSTRUCTION.md) · [Proof](../PROOF.md). Shared worktree: parent serializes cards, no child Git writes or tests on other worktrees.
 
 ## T01 | Expose one additive package entrypoint | Proposed (not commissioned)
 
 DEPTH=PATCH
 
-Requires: Pre-freeze M01 census complete, independent readiness verdict and explicit commission; actual target and predecessor postconditions verified. 01–05: all exact new modules and test sources joined; no public export yet; previous source-only receipts intact.
+Requires: Pre-freeze M01 census complete, independent readiness verdict and explicit commission; actual target and 01–05 exact joined source/test receipts verified. Change entry only: no ./narrative-v1 manifest export or new index yet; previous source-only receipts intact.
 
 May write: `packages/storyteller/src/narrative-v1/index.ts`, `packages/storyteller/package.json`.
 
@@ -28,17 +28,17 @@ Receipt: source SHA, changed paths, exact postcondition, assigned command/exit o
 
 DEPTH=PATCH
 
-Requires: T01 source receipt and exact previous postcondition; Pre-freeze M01 census complete, independent readiness verdict and explicit commission; actual target and predecessor postconditions verified. 01–05: all exact new modules and test sources joined; no public export yet; previous source-only receipts intact.
+Requires: T01 source receipt complete in this same Change worktree (not a Change join); 01–05 exact joined source/test receipts intact; accepted readiness and explicit commission remain. Exactly one new ./narrative-v1 manifest subpath and matching index with three named runtime exports now present, all 17 legacy exports and every other manifest field/dependency/lock obligation unchanged. No self-join required.
 
 May write: `packages/storyteller/test/narrative-v1-export.test.ts`.
 
 Must not write: anything else, shared catalogs, other Changes, legacy source/tests, lockfile, app activation or runtime configuration.
 
-Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §6; [../PROOF.md](../PROOF.md) §4; `packages/storyteller/package.json`; `packages/storyteller/src/narrative-v1/index.ts`; `packages/storyteller/test/storyteller.test.ts`.
+Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §6; [../PROOF.md](../PROOF.md) §§3 (06 T02),4; `packages/storyteller/package.json`; `packages/storyteller/src/narrative-v1/index.ts`; `packages/storyteller/test/storyteller.test.ts`.
 
-Algorithm: Use actual compiled package self-resolution from test via require.resolve/createRequire and import new subpath; assert exactly named runtime exports, all existing manifest export definitions equal pinned baseline (list from actual package manifest), same dependencies and no root/wildcard. Traverse compiled new entry import/require closure (TS emitted literal requires or static imports, fail any dynamic require/import or unresolved relative edge); allow only local narrative-v1 files plus node:crypto/node:util, node builtins required by these or Zod external root (treat pinned third-party as leaf); no legacy/game/DB/Core/Temporal/provider/fs/network. Verify direct old subpaths resolve without executing live transport. Use actual package and no fake consumer. Parent/acceptance lead executes assigned group PROOF §4 once after source assembly, records test counts and exits, no worker broad suite.
+Algorithm: Author export test using createRequire(__filename) to resolve/load exact self-subpath, compare enumerable runtime keys and strict function identity with direct relative content/prepare/interpret imports, execute three supplemental routing negatives. Verify all pinned legacy export definitions and resolution without invoking providers; unchanged manifest fields/deps/lock. Traverse new compiled literal import/require closure per §6, only local files and exact node:crypto/node:util/zod leaves, reject nonliteral/unresolved/other edges. Acceptance lead executes all six new and legacy tests once on exact assembled 06 head before join.
 
-Test / source gate: Author assigned test source. Parent/acceptance lead (not child) runs the three exact commands in [group PROOF §4](../PROOF.md#4-construction-allocation-and-commands) against assembled target, per explicit later commission. Each exit 0 and all new/legacy suites execute. No native/funded proof.
+Test / source gate: Author test source only. Parent/acceptance lead (not child) runs three exact commands in [../PROOF.md](../PROOF.md) §4 at exact committed assembled 06 Change head, all exits 0 and six new plus legacy suites execute; identity check binds public-boundary tests to exported functions. No self-join, native or funded proof.
 
 Negative / downstream discriminator: Actual A1–A9 compiled gate before 06 acceptance; no main join or owner acceptance inferred. Stop on any failure, unexpected import, absent dependency or changed consumer mapping.
 

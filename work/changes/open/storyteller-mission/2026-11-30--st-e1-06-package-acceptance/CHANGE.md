@@ -8,7 +8,7 @@
 
 > **Source:** [ST-E1-06 canonical contract](../../../../../packages/storyteller/NARRATIVE-V1.md), verified existing manifest/tsconfig and selected actual caller anchors in group source map. New code only; no existing consumer rewrite.
 > **Trap:** a validated local observation or digest is neither authorization nor a successful operation receipt. No model execution, new package, provider calls, actual Library/Workbench effects or public publication.
-> **Target criterion:** One narrow export and assembled package compatibility. 01–05: all exact new modules and test sources joined; no public export yet; previous source-only receipts intact.
+> **Target criterion:** One narrow export and assembled package compatibility. Change entry/T01: 01–05 exact modules/tests joined, no public export or index yet, receipts intact. T02: T01 complete in same worktree, exactly the selected new subpath/index now present, all old exports/deps/lock unchanged; no self-join.
 > **Route:** parent selects one eligible T-ID from TASKS only after readiness, explicit commission, actual named predecessors and path ownership. Actual package source and compiled ST-A1–A9 final gate, acceptance lead as specified in group PROOF. No source-only main join.
 
 ## Exact scope and exclusions
@@ -19,7 +19,7 @@ Permitted lasting writes (only after commission):
 - `packages/storyteller/test/narrative-v1-export.test.ts`
 - `packages/storyteller/package.json`
 
-Predecessors: 01–05: all exact new modules and test sources joined; no public export yet; previous source-only receipts intact. Shared writes: one Change worktree; no other Change may write these paths. 06 serializes manifest/export edits; no lockfile changes. Generated dist/test output isolated in owned worktree. No external resources, app/Worker wiring, legacy migration/cutover, provider/SQL/Temporal, live calls, credentials, deployment, queue edit or successor commission. No selected product/technical policy changes; canonical promotion is already in this planning handoff.
+Predecessors: Change entry/T01: 01–05 exact modules/tests joined, no public export or index yet, receipts intact. T02: T01 complete in same worktree, exactly the selected new subpath/index now present, all old exports/deps/lock unchanged; no self-join. Shared writes: one Change worktree; no other Change may write these paths. 06 serializes manifest/export edits; no lockfile changes. Generated dist/test output isolated in owned worktree. No external resources, app/Worker wiring, legacy migration/cutover, provider/SQL/Temporal, live calls, credentials, deployment, queue edit or successor commission. No selected product/technical policy changes; canonical promotion is already in this planning handoff.
 
 ## Acceptance and assigned proof
 

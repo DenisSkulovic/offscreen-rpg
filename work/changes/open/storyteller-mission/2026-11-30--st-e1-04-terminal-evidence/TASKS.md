@@ -1,6 +1,6 @@
 # ST-E1-04 | task queue
 
-Base `d0e58167c0acb9873dafc3512ce0b358ee7e74e7`. Proposed; M01 pre-freeze census reconciled; independent readiness pending, no dispatch. Selected task: none. Serial T01 → T02 → T03. Predecessors: ST-E1-01, ST-E1-03. [Group](../README.md) · [Construction](../CONSTRUCTION.md) · [Proof](../PROOF.md). Shared worktree: parent serializes cards, no child Git writes or tests on other worktrees.
+Base `d0e58167c0acb9873dafc3512ce0b358ee7e74e7`. Proposed; M01 pre-freeze census reconciled; H01–H03 corrective candidate; focused independent readiness pending, no dispatch. Selected task: none. Serial T01 → T02 → T03. Predecessors: ST-E1-01, ST-E1-03. [Group](../README.md) · [Construction](../CONSTRUCTION.md) · [Proof](../PROOF.md). Shared worktree: parent serializes cards, no child Git writes or tests on other worktrees.
 
 ## T01 | Validate exact delivery header and candidate shape | Proposed (not commissioned)
 
@@ -12,9 +12,9 @@ May write: `packages/storyteller/src/narrative-v1/terminal.ts`.
 
 Must not write: anything else, shared catalogs, other Changes, legacy source/tests, lockfile, app activation or runtime configuration.
 
-Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §4 (terminal paragraph); [../CONSTRUCTION.md](../CONSTRUCTION.md) §1.2; [packages/storyteller/NARRATIVE-MISSIONS.md](../../../../../packages/storyteller/NARRATIVE-MISSIONS.md) §5; `packages/storyteller/src/narrative-v1/contracts.ts`.
+Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §§1.2.1–1.2.2 I1–I2,4 terminal paragraph; [packages/storyteller/NARRATIVE-MISSIONS.md](../../../../../packages/storyteller/NARRATIVE-MISSIONS.md) §5; `packages/storyteller/src/narrative-v1/contracts.ts`; `packages/storyteller/src/narrative-v1/capture.ts`.
 
-Algorithm: Implement header comparison of both delivery IDs and prepareDigest plus exact commitment equality before candidate deep parse; non-success strict header -> non-success only with valid IDs. Strict candidate scene/choice/evidence/selection shape and explicit lists, scalar/byte bounds, normalized duplicate labels/intents, no unsupported fields. Preserve original text and optional description. No semantic prose oracle.
+Algorithm: Implement BoundDelivery, validateDeliveryBinding and parseWriterCandidate signatures exactly §4. I1 safe commitment and shallow envelope/header-only binding (1 KiB scalar header each); completed requires candidate key, non-success forbids it and returns without deep reads. I2 snapshot only candidate and strict detached parse with exact duplicate/bound faults. Never deep-walk observation/candidate before binding.
 
 Test / source gate: Source-only gate; parent inspects permitted diff and exact task postcondition. Behavioral tests assigned to ST-E1-06; no build/typecheck/test command now.
 
@@ -34,9 +34,9 @@ May write: `packages/storyteller/src/narrative-v1/observations.ts`.
 
 Must not write: anything else, shared catalogs, other Changes, legacy source/tests, lockfile, app activation or runtime configuration.
 
-Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §4 (observations paragraph); `packages/storyteller/src/narrative-v1/projections.ts`; `packages/storyteller/src/narrative-v1/prepare.ts`; [packages/storyteller/NARRATIVE-V1.md](../../../../../packages/storyteller/NARRATIVE-V1.md) §4.
+Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §§1.2.2 I3–I5,4 observations paragraph; `packages/storyteller/src/narrative-v1/projections.ts`; `packages/storyteller/src/narrative-v1/prepare.ts`; [packages/storyteller/NARRATIVE-V1.md](../../../../../packages/storyteller/NARRATIVE-V1.md) §4; `packages/storyteller/src/narrative-v1/terminal.ts`.
 
-Algorithm: Capture bounded observation envelope and exact aggregate tuple; validate scope/view/grants and preparation/delivery. Rebuild registry including omitted initial records, add late sources in consecutive alias order, exact selected library.read descriptor, new consultation UUID; refuse contradictory bytes/metadata and wrong range/role even unused. Resolve only presented aliases to exact E with permitted relations, preserve order. Keep stage for 05; no receipt authentication, read or storage.
+Algorithm: Implement bindObservations(context,bound,candidate) and resolveEvidence. Charge one raw 128 KiB observation budget incl. checked header; bind scope/view/grants/stageId, capture late rows, verify combined registry, map E before stage/alias capture. Then capture/parse stage and artifact aliases, measure full exact 64 KiB framing; return detached BoundObservations with ordered evidence. Never eager whole-observation safeParse. No live authority.
 
 Test / source gate: Source-only gate; parent inspects permitted diff and exact task postcondition. Behavioral tests assigned to ST-E1-06; no build/typecheck/test command now.
 
@@ -56,9 +56,9 @@ May write: `packages/storyteller/test/narrative-v1-terminal.test.ts`.
 
 Must not write: anything else, shared catalogs, other Changes, legacy source/tests, lockfile, app activation or runtime configuration.
 
-Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §§1.2,4; [../PROOF.md](../PROOF.md) A5/A6/A8; `packages/storyteller/src/narrative-v1/terminal.ts`; `packages/storyteller/src/narrative-v1/observations.ts`; `packages/storyteller/test/narrative-v1-fixtures.ts`.
+Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §§1.2.2 I1–I5,4; [../PROOF.md](../PROOF.md) §3 (04 T03), A5/A6/A8; `packages/storyteller/src/narrative-v1/terminal.ts`; `packages/storyteller/src/narrative-v1/observations.ts`; `packages/storyteller/test/narrative-v1-fixtures.ts`.
 
-Algorithm: Test actual internal terminal/observation functions with prepared fixture, strict whole candidate and exact refusal codes. Both correctly bound same-prep histories with same candidate alias but distinct late source map, crossed pairs refused in both directions. Test malformed/missing deliveryId on non-success; valid non-success refuses without interpreting. Include skipped consultation ID reuse, exact source metadata collision, late alias sequence, all relation categories, exact ranges and serialized bounds, no invented source.
+Algorithm: Retain all existing terminal/evidence cases, correct and crossed same-prep source mappings, non-success, registry/relation/range/alias/serialized bounds. Add mixed-invalid I1–I5 discriminators in group PROOF §3 (04 T03), exact fault and no deep access. Use actual internal phase functions with their exact typed outputs; public interpretation proof owned by 05 T03. No helper test as substitute for public route.
 
 Test / source gate: Source-only gate; parent inspects permitted diff and exact task postcondition. Behavioral tests assigned to ST-E1-06; no build/typecheck/test command now.
 

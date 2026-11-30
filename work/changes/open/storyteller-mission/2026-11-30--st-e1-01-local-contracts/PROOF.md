@@ -1,6 +1,6 @@
 # ST-E1-01 | assigned proof
 
-**Current:** NOT RUN. Proposed, not commissioned. [Group proof matrix](../PROOF.md).
+**Current:** NOT RUN. Proposed, corrective readiness pending, not commissioned. [Group proof matrix](../PROOF.md).
 
 **Assigned join gate:** Source-only construction; source postcondition and test artifacts verified; all actual behavior assigned to ST-E1-06.
 
@@ -9,5 +9,7 @@
 **Negative / behavioral obligations:** A1/A8 foundational contracts. Each task records discriminating cases; source-only receipts cannot claim compiled or behavior PASS. Actual compiled tests executed by acceptance lead in ST-E1-06 with exact commands in group proof, not repeatedly on each cheap child.
 
 **Predecessors:** None; ratified canonical contract and pre-freeze census required.
+
+**IR-H01–H03 correction:** [CONSTRUCTION](../CONSTRUCTION.md) §1.2.1 exact phase schema/capture ABI; T03 primitive guards retained; public wrapper proofs 02/03/05 and assembled 06.
 
 **Failure:** missing source/pin/receipt, unsafe drift or failed required check stops affected join; return exact evidence. No protected/native/paid operations; no publication, authority or custody verification implied. [Durable joint holds](../../../../../packages/storyteller/NARRATIVE-INTEGRATION.md) remain ST-J1–J4 NOT RUN.

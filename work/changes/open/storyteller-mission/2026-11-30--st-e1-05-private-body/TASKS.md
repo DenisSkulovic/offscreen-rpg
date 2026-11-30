@@ -1,6 +1,6 @@
 # ST-E1-05 | task queue
 
-Base `d0e58167c0acb9873dafc3512ce0b358ee7e74e7`. Proposed; M01 pre-freeze census reconciled; independent readiness pending, no dispatch. Selected task: none. Serial T01 → T02 → T03. Predecessors: ST-E1-03, ST-E1-04. [Group](../README.md) · [Construction](../CONSTRUCTION.md) · [Proof](../PROOF.md). Shared worktree: parent serializes cards, no child Git writes or tests on other worktrees.
+Base `d0e58167c0acb9873dafc3512ce0b358ee7e74e7`. Proposed; M01 pre-freeze census reconciled; H01–H03 corrective candidate; focused independent readiness pending, no dispatch. Selected task: none. Serial T01 → T02 → T03. Predecessors: ST-E1-03, ST-E1-04. [Group](../README.md) · [Construction](../CONSTRUCTION.md) · [Proof](../PROOF.md). Shared worktree: parent serializes cards, no child Git writes or tests on other worktrees.
 
 ## T01 | Validate exact active artifact selection and provenance | Proposed (not commissioned)
 
@@ -12,9 +12,9 @@ May write: `packages/storyteller/src/narrative-v1/selection.ts`.
 
 Must not write: anything else, shared catalogs, other Changes, legacy source/tests, lockfile, app activation or runtime configuration.
 
-Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §5 (selection paragraph); [packages/storyteller/NARRATIVE-V1.md](../../../../../packages/storyteller/NARRATIVE-V1.md) §4; `packages/domain/library/CONTRACT.md §2`; `packages/domain/library/SCHEMA.md §§3–4`; `packages/storyteller/src/narrative-v1/observations.ts`.
+Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §§1.2.2 I5–I6,5 selection paragraph; [packages/storyteller/NARRATIVE-V1.md](../../../../../packages/storyteller/NARRATIVE-V1.md) §4; `packages/domain/library/CONTRACT.md` §2; `packages/domain/library/SCHEMA.md` §§3–4; `packages/storyteller/src/narrative-v1/observations.ts`.
 
-Algorithm: Implement strict active row/alias history and stage/fence constraints; valid open/no-pending even empty, exact A version and candidate capability, role/target path/provenance rules, no scratch/reference/reserved targets, stale/superseded aliases or duplicates. Preserve all non-scene evidence exact, scene tag exact reserved ID. Sort A by ASCII artifact UUID. No actual D02 current authority or mutation.
+Algorithm: Implement resolveSelection over I5 detached parsed observations and ordered evidence only. Exact active rows, nested stageId, open/no-pending even empty, fence/capabilities, A version/alias/path/role/provenance. Selection semantics selection-mismatch; caps limit-exceeded. No eager stage parse before evidence or actual D02 authority. ASCII artifact UUID sort.
 
 Test / source gate: Source-only gate; parent inspects permitted diff and exact task postcondition. Behavioral tests assigned to ST-E1-06; no build/typecheck/test command now.
 
@@ -34,9 +34,9 @@ May write: `packages/storyteller/src/narrative-v1/interpret.ts`.
 
 Must not write: anything else, shared catalogs, other Changes, legacy source/tests, lockfile, app activation or runtime configuration.
 
-Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §§1.2,5 (interpret paragraph); `packages/storyteller/src/narrative-v1/prepare.ts`; `packages/storyteller/src/narrative-v1/terminal.ts`; `packages/storyteller/src/narrative-v1/observations.ts`; `packages/storyteller/src/narrative-v1/selection.ts`.
+Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §§1.2.2 I0–I6,5 interpret paragraph; `packages/storyteller/src/narrative-v1/prepare.ts`; `packages/storyteller/src/narrative-v1/terminal.ts`; `packages/storyteller/src/narrative-v1/observations.ts`; `packages/storyteller/src/narrative-v1/selection.ts`.
 
-Algorithm: Rerun preparation from exact original input, compare canonical commitment bytes and digest, verify delivery before candidate/observations, map E and A with correct phase refusal order. Construct fresh exact body tuple incl. deliveryId and sceneTuple, cap at 64 KiB, return detached ValidatedNarrativeBody and commitment. No seal/result ID, grant issuance, effects, fallback or logging.
+Algorithm: Orchestrate the precise I0–I6 chain in §5 using only named phase outputs. No raw prewalk. Propagate known sanitized faults and unexpected invalid-content; reprepare and compare exact commitment before shallow association, then candidate, binding/evidence, stage/selection, body. Fresh exact body tuple incl. deliveryId and sceneTuple, 64 KiB cap and detached result. No seal/result ID, grant, effects, fallback or logging.
 
 Test / source gate: Source-only gate; parent inspects permitted diff and exact task postcondition. Behavioral tests assigned to ST-E1-06; no build/typecheck/test command now.
 
@@ -56,9 +56,9 @@ May write: `packages/storyteller/test/narrative-v1-interpret.test.ts`.
 
 Must not write: anything else, shared catalogs, other Changes, legacy source/tests, lockfile, app activation or runtime configuration.
 
-Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §5; [../PROOF.md](../PROOF.md) A5–A8; `packages/storyteller/src/narrative-v1/interpret.ts`; `packages/storyteller/test/narrative-v1-fixtures.ts`.
+Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §§1.2.2 I0–I6,5; [../PROOF.md](../PROOF.md) §3 (05 T03), A5–A8; `packages/storyteller/src/narrative-v1/interpret.ts`; `packages/storyteller/test/narrative-v1-fixtures.ts`; `packages/storyteller/src/narrative-v1/prepare.ts`.
 
-Algorithm: Use actual prepare/interpret, independent exact body tuples and expected digests for opening and continuation. Correct matched and both crossed same-prep distinct artifact history with same stage/fence; stale/scratch, pending/terminal stage, missing provenance/scene mismatch, exact lower and one-over limits, unselected alias/descriptor and duplicate target. Empty selection still validates stage. Replay same pair equal canonical, other valid delivery changes digest; mutate returned values and reprepare/interpret. Wrong original commitment refuses. Tests use actual code, no simulated runtime.
+Algorithm: Use actual relative prepareNarrative/interpretNarrative wrappers. Retain all original positive/negative artifact cases, independent body goldens, exact same-prep correct and both crossed source/artifact pairs, deterministic replay and detachment. Add public I0–I6 single/mixed-invalid, hostile deferred subtree and raw-cap tests in group PROOF §3 (05 T03): assert exact sanitized refusal and zero deep-access counters, no candidate/body on every refusal. Use shared fixture; no simulated runtime.
 
 Test / source gate: Source-only gate; parent inspects permitted diff and exact task postcondition. Behavioral tests assigned to ST-E1-06; no build/typecheck/test command now.
 

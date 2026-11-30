@@ -1,6 +1,6 @@
 # ST-E1-02 | task queue
 
-Base `d0e58167c0acb9873dafc3512ce0b358ee7e74e7`. Proposed; M01 pre-freeze census reconciled; independent readiness pending, no dispatch. Selected task: none. Serial T01 → T02. Predecessors: ST-E1-01. [Group](../README.md) · [Construction](../CONSTRUCTION.md) · [Proof](../PROOF.md). Shared worktree: parent serializes cards, no child Git writes or tests on other worktrees.
+Base `d0e58167c0acb9873dafc3512ce0b358ee7e74e7`. Proposed; M01 pre-freeze census reconciled; H01–H03 corrective candidate; focused independent readiness pending, no dispatch. Selected task: none. Serial T01 → T02. Predecessors: ST-E1-01. [Group](../README.md) · [Construction](../CONSTRUCTION.md) · [Proof](../PROOF.md). Shared worktree: parent serializes cards, no child Git writes or tests on other worktrees.
 
 ## T01 | Compile exact reviewed profession assets | Proposed (not commissioned)
 
@@ -12,9 +12,9 @@ May write: `packages/storyteller/src/narrative-v1/content.ts`.
 
 Must not write: anything else, shared catalogs, other Changes, legacy source/tests, lockfile, app activation or runtime configuration.
 
-Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §2; [packages/storyteller/NARRATIVE-CONTENT.md](../../../../../packages/storyteller/NARRATIVE-CONTENT.md) §§2–4; [packages/storyteller/NARRATIVE-MISSIONS.md](../../../../../packages/storyteller/NARRATIVE-MISSIONS.md) §1; `packages/storyteller/src/narrative-v1/commitments.ts`.
+Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §§1.2.1–1.2.2 L1,2; [packages/storyteller/NARRATIVE-CONTENT.md](../../../../../packages/storyteller/NARRATIVE-CONTENT.md) §§2–4; [packages/storyteller/NARRATIVE-MISSIONS.md](../../../../../packages/storyteller/NARRATIVE-MISSIONS.md) §1; `packages/storyteller/src/narrative-v1/capture.ts`; [packages/storyteller/NARRATIVE-V1.md](../../../../../packages/storyteller/NARRATIVE-V1.md) §3.
 
-Algorithm: Create six exact static TS strings in reviewed order, raw UTF-8 SHA per asset, fixed manifest tuple/pin. Validate initial expected digest, no CR/BOM/invalid scalar; exact pin resolution and typed refusal, no latest. `instructionRows` selects fixed purpose plus constitution and three craft skills. Return detached content. No asset file loader, profile lookup or generic registry.
+Algorithm: Create six exact static TS literals and fixed manifest; verify independent pins, scalar/CR/BOM, raw UTF-8 SHA. Implement resolveRelease and guarded getNarrativeRelease L1 (512 B raw, exact shape vs unknown well-formed pin), no raw Zod or latest. Return detached content; instructionRows fixed purpose order. No runtime file loader or registry.
 
 Test / source gate: Source-only gate; parent inspects permitted diff and exact task postcondition. Behavioral tests assigned to ST-E1-06; no build/typecheck/test command now.
 
@@ -34,9 +34,9 @@ May write: `packages/storyteller/test/narrative-v1-content.test.ts`.
 
 Must not write: anything else, shared catalogs, other Changes, legacy source/tests, lockfile, app activation or runtime configuration.
 
-Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §2; [packages/storyteller/NARRATIVE-V1.md](../../../../../packages/storyteller/NARRATIVE-V1.md) §3; `packages/storyteller/src/narrative-v1/content.ts`; `packages/storyteller/test/storyteller.test.ts`.
+Read: [../CONSTRUCTION.md](../CONSTRUCTION.md) §§1.2.2 L1,2; [../PROOF.md](../PROOF.md) §3 (02 T02); `packages/storyteller/src/narrative-v1/content.ts`; `packages/storyteller/test/storyteller.test.ts`.
 
-Algorithm: Construct expected six IDs/revisions and independent expected raw asset digests from reviewed text; pin manifest golden; check opening vs continuation guidance order, unknown and mismatching release pin, detached copies and mutation of returned data cannot alter subsequent lookup. Test wrong family/digest and invalid content identities, no fallback.
+Algorithm: Use actual relative compiled getNarrativeRelease wrapper. Preserve six IDs/revisions, independent raw asset/manifest hashes, purpose guidance order, exact release and detached-copy proof. Add exact L1 single/hostile raw negatives in group PROOF §3 (02 T02), counters zero and exact sanitized code. Unknown valid family/revision/digest differs from malformed/oversize pin. No helper-only substitute.
 
 Test / source gate: Source-only gate; parent inspects permitted diff and exact task postcondition. Behavioral tests assigned to ST-E1-06; no build/typecheck/test command now.
 
