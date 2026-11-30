@@ -10,6 +10,10 @@ Presentation supplies optional atmosphere and must **never block** reading or ch
 
 Each currently valid option appears **exactly once** in a **coherent, reachable group**—no hidden options behind decorative chrome, no nested scroll trap, and no fixed-height leaf that clips meaningful prose or choices. If a long passage or enlarged type makes a fixed composition unsafe, the page may grow, scroll naturally, or switch to a continuous reader.
 
+### Selected PX-D01 E1 reader
+
+The authenticated Now surface uses an integrated flowing narrative field with exact current published paragraphs and supported choices beneath, quiet or opaque reading surfaces when needed for contrast, natural document scroll, contextual navigation and no compulsory book silhouette. The public demo retains its existing composition. Keep the last authorized committed passage readable during admitted/uncertain work, except when authoritative resource refusal removes eligibility. New accepted passage identity updates prose, choices and appearance together; same-identity refresh does not steal focus or scroll. Offer a discreet once-only **Read new passage** action with explicit heading focus, not forced scroll or auto-navigation. Journal retains its historical selection and focus while Now changes. No fabricated actor, option, progress or mechanical effect.
+
 ## Choosing
 
 At a meaningful decision, offer a small set of **meaningful, distinct supported intentions**. Cautious, direct, strange, or deliberately inactive responses are allowed when they make sense. There is **no required universal count** of choices.

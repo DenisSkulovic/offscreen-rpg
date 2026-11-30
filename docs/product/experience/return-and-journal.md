@@ -25,6 +25,10 @@ A month of ordinary life should stay enjoyable to revisit without exploding into
 
 The **target** is focused recap plus **searchable, linked** history tied to people, places, commitments, and **original passages**. Future subject-linked retrieval may also follow institutions, factions, eras or narrative threads where admitted sources support them. Preserve published order and source identity even when a later story tells events out of fictional time order; a historical reading is not a rewind of live state. That retrieval surface is **not delivered** as a universal present API; later relevance may change what a recap emphasizes **without rewriting what happened**. A generated recap or synopsis **does not replace** saved original text. Do not discard ordinary entries because they once seemed unimportant, and do not require every mechanical update to become prose.
 
+### Selected PX-D01 E1 Journal
+
+Same-story Journal is a separate quiet, read-only view with newest-first loaded source entries, source-derived excerpts, exact selected original passage, adjacent loaded navigation and explicit Back to Now. Preserve selection across Now/Journal and current publication; clear on actual story/owner change or complete authorized exclusion, not an incomplete/error page. No historical scene styling inferred from current appearance; no active historic offers. Preserve existing exact checkpoint fork only where supported and authorized; renewed Journal offers an explicit Open fork link after verified success (no automatic navigation). The standalone Chamber behavior is unchanged. Checkpoint-only refusal hides checkpoint-derived facts and fork, not independently authorized chronology prose; chronology refusal hides its dependent historical reader, and story refusal hides both Now and Journal. Rich recap, search, memory, lineage and historical style are future work, not E1 delivery.
+
 ## Scene checkpoints, review and forks | long-term target
 
 ### Selected eventual experience (2026-11-19)

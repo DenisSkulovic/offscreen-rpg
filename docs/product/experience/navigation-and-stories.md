@@ -10,7 +10,7 @@ Navigation must stay **accessible and discoverable**: explicit return to **Now**
 
 Each context answers a reader job; none is a description of current route wiring. **Now** reads the current passage under [Reader jobs and non-negotiable outcomes](play-and-decisions.md#reader-jobs-and-non-negotiable-outcomes). **Journal** reads saved history in [Reading a long life](return-and-journal.md#reading-a-long-life). Commands and choice honesty stay in [Choice honesty](play-and-decisions.md#choice-honesty). This page owns the map of spaces.
 
-1. **Choosing a story (outside a story):** Welcome / Try demo / Your stories / Create story / Account.
+1. **Choosing a story (outside a story):** Home / My Stories / New story / Account, with Try demo reachable; public Welcome remains unchanged.
 2. **Experiencing a story (inside a story):** **Now** and **Journal** are the primary labelled navigation in the selected current map. **World** and **You** are contextual detail destinations when meaningful content exists; neither is universal, and `You` denotes relevant self only in experiences where that concept applies. A story with a changing cast or no protagonist may need different contextual subject detail in a later evolution. **Story settings** live in an out-of-fiction menu aligned with [Player settings](settings-and-accessibility.md#player-settings-product). These are spaces, not six permanent peer tabs. The [broader vision](../foundations/vision.md#storytelling-form-and-participation) does not itself select new navigation or layout.
 3. **Finishing one short task:** one focused layer for selecting intent, inspecting a result, changing course or completing creation. Return to the previous situation **without losing the current scene**.
 
@@ -18,13 +18,17 @@ A story is never an administrator workspace with peer tabs for Campaign, Activit
 
 The **legacy staged creator** (foundation, role, direction, review, Start) remains **only for saved drafts**. **Public demo** content is **authored**, not improvised as live play.
 
+### Selected PX-D01 E1 surface map
+
+Home and My Stories share `/stories` (default Home; `#my-stories` selects collection). Explicit Open enters the actual story; no compulsory inspection, fake preview or first-row ranking. Now and Journal share the same story route; direct My Stories from either bypasses Home. Inside story, use contextual labelled navigation and a supported Details disclosure, not a global rail or right-hand history panel. Outside story, compact labelled navigation adapts to narrow/touch layouts. Account uses existing supported controls. Unsupported World/You, Storytellers, Creative Library and deeper authoring remain absent as live destinations. Native back/forward and explicit heading focus support these modes; navigation never submits a command or spends fictional time. The wider map below is a horizon, not an E1 screen checklist.
+
 ## Surfaces and primary jobs
 
 | Surface | Why someone opens it | Primary behavior | Not |
 | --- | --- | --- | --- |
 | Welcome | Understand the promise | Try a moment, or continue to stories | Marketing feature grid |
-| Stories | Choose which story to return to | Featured story with **current state**; **drafts** kept **distinct**; **empty** libraries led toward creation | Table of status codes |
-| Create | Imagine a story and how to participate | Play a prepared experience, or write one Story Prompt; Customize optional ([creation paths](entry-and-onboarding.md#creation-information-architecture)). The legacy staged creator remains only for saved drafts | Gigantic configuration form; mandatory preview |
+| Stories | Choose which story to return to | Compact real title list and optional named Storyteller; explicit Open; **drafts** distinct; verified empty led to creation (rich previews deferred to PX-D02) | Table of status codes |
+| Create | Imagine a story and how to participate | Write one Story Prompt, or play a prepared experience only when actually supplied; Customize optional ([creation paths](entry-and-onboarding.md#creation-information-architecture)). The legacy staged creator remains only for saved drafts | Gigantic configuration form; mandatory preview |
 | Now: scene | Experience the current story and participate | Read passage; choose supported intention when offered | Chat log / command console |
 | Now: ongoing | Understand earned action | Accepted ongoing progress, safe controls, quiet expectation | Tick dashboard |
 | Now: return | Catch up after absence | Compact digest or recap; continue at present | Infinite activity ledger |

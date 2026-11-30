@@ -1,6 +1,6 @@
 # E1 scope | a useful skeleton, not a hollow prototype
 
-**Standing:** selected E1 independently DEFENDED; owner ratification pending, not commissioned. [Entry](README.md) · [Surrounding horizon](HORIZON.md).
+**Standing:** selected E1 independently DEFENDED; owner-ratified; canonical target promoted; construction planning in progress, not commissioned. [Entry](README.md) · [Surrounding horizon](HORIZON.md).
 
 ## 1. Outcome and stopping boundary
 
@@ -14,7 +14,7 @@ E1 deliberately has two evidence lanes: (a) provider-free fixture/component/brow
 
 ### Delivery register and stopping rule
 
-**Checkpoint:** 2026-11-30, inspected main `f8857d5a47268f68a270de10c5d5e8bd702c0d14`. [Committee pass 02](committee/pass-02.md) DEFENDED exact corrected candidate `202af89fe0efb0678ec48c106405ab8e10bf4ae1`, AC-H01/H02 closed, no new blockers; [pass 01](committee/pass-01.md) retained unchanged. Frozen TARGET, PHYSICAL and DEFENSE are the reviewed author contracts; owner ratification pending. This is the delivery register, not a second selector or percentage estimate; update in place.
+**Checkpoint:** 2026-11-30, inspected main `f8857d5a47268f68a270de10c5d5e8bd702c0d14`. [Committee pass 02](committee/pass-02.md) DEFENDED exact corrected candidate `202af89fe0efb0678ec48c106405ab8e10bf4ae1`, AC-H01/H02 closed, no new blockers; [pass 01](committee/pass-01.md) retained unchanged. Frozen TARGET, PHYSICAL and DEFENSE are the reviewed author contracts; owner ratification recorded in [OWNER-RATIFICATION](OWNER-RATIFICATION.md). This is the delivery register, not a second selector or percentage estimate; update in place.
 
 | Work | Current state | Remaining result before the next applicable gate |
 | --- | --- | --- |
@@ -26,8 +26,8 @@ E1 deliberately has two evidence lanes: (a) provider-free fixture/component/brow
 | Personal and surrounding environments | CANDIDATE SELECTED: existing account disclosure outside fiction, compact contextual story navigation; unsupported destinations absent | Owner critique and actual keyboard/touch/accessibility proof; no deep studio/settings redesign |
 | Whole-experience synthesis and visual grammar | CANDIDATE SELECTED: independent consultation and bounded [107-assertion refinement](specimens/REFINEMENT-RENDER.md); integrated reader with safe opaque fallback, owner go-ahead | Actual component, composited contrast and human visual/keyboard proof P1/P2/P5; no further broad workshop |
 | Physical frontend embodiment | AUTHOR DEFENDED: exact source/route/CSS/command/receipt lifetime mapped in [PHYSICAL](PHYSICAL.md); consumer census reconciled in [DEFENSE](DEFENSE.md) | Actual source/browser proof assigned, not passed |
-| Design defense and formal review | Independent [pass 02](committee/pass-02.md) DEFENDED; 0 Critical / 0 High / 7 Medium / 2 Low | Verify receipt persistence, owner ratification, canonical promotion; no construction yet |
-| Construction readiness | TODO, not commissioned | Ratified canonical promotion as applicable; bounded source-grounded Changes with dependency/negative proofs and independent readiness review; separate owner commission |
+| Design defense and formal review | Independent [pass 02](committee/pass-02.md) DEFENDED; 0 Critical / 0 High / 7 Medium / 2 Low | Ratification recorded and canonical target promoted; construction packets and independent readiness pending |
+| Construction readiness | PLANNING, not READY or commissioned | Ratified canonical promotion as applicable; bounded source-grounded Changes with dependency/negative proofs and independent readiness review; separate owner commission |
 | Construction, joint proof and closure | TODO, not commissioned | Implement supported path, verify P1–P6 at selected boundaries, archive/transfer remaining obligations and successor entries; no live/spend permission implied |
 
 **Stop creative exploration** once the principal supported journeys are coherent from arrival through creation/play/history/return, the chosen topology is justified against genuine alternatives, representative browser specimens demonstrate the intended experience and its no-art/accessibility/failure variants, and each other environment has either a meaningful supported responsibility or an explicit deferred owner. A future space needs enough definition to avoid a wrong shared boundary, not a complete screen design. Do not iterate for final brand polish, every imaginable story form, or consultant unanimity. Reopen only when a consequential product contradiction, design-for-change counterexample or missing indispensable evidence warrants it.
@@ -40,7 +40,7 @@ E1 deliberately has two evidence lanes: (a) provider-free fixture/component/brow
 
 The [Player Experience programme](../../../undertakings/open/player-experience/UNDERTAKING.md) keeps this E1 as PX-D01 and names selectable successor outcomes. E1 is the smallest coherent real player path, not a purely visual demo: existing authorized collection, shallow creation, Now, Journal, truthful status and account/return navigation; scoped expressive renderer composition using existing authorized appearance where available and no-art defaults otherwise; browser fixtures demonstrate varied story/scene and exact-choice styling without claiming new backend capability. Do not require reliable new resume persistence, collection-level scene projection, live model art direction, rich effects or a new image pipeline to close E1. Reuse existing V1 semantics; no new provider schema or paid calls.
 
-Owner-confirmed product direction is preserved in [VISION](VISION.md) and [HOME](HOME.md): story as continuity, immersive collection, platform defaults plus story identity and scene overrides, optional art and differentiated choice styling. [TARGET](TARGET.md) chooses landing, inspection/entry, reader composition, contextual navigation and provisional physical ownership; owner critique and final formal defense remain separate. At ratification reconcile accepted navigation/arrival/creation/history into canonical experience owners and expression into existing presentation/design-system owners; preserve technical production limitations and link the PX-D03 successor rather than pretending model authoring is already supported. No canonical promotion by this checkpoint alone.
+Owner-confirmed product direction is preserved in [VISION](VISION.md) and [HOME](HOME.md): story as continuity, immersive collection, platform defaults plus story identity and scene overrides, optional art and differentiated choice styling. [TARGET](TARGET.md) chooses landing, inspection/entry, reader composition, contextual navigation and provisional physical ownership; owner critique and final formal defense remain separate. At ratification reconcile accepted navigation/arrival/creation/history into canonical experience owners and expression into existing presentation/design-system owners; preserve technical production limitations and link the PX-D03 successor rather than pretending model authoring is already supported. The exact selected E1 is now owner-ratified; promotion does not select successors or certify realized behavior.
 
 ## 2. What is real and what is not
 

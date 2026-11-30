@@ -4,11 +4,13 @@
 
 ## The product experience we are building
 
-Offscreen RPG is a **stable semantic reading and interaction surface** whose composition may change with fiction. Whether the player is in Greywater, a cave, a ship or a nonhuman abstract frame, they should recognize reader roles, source identity, reliable controls and accessible navigation. Expression may evoke genre without inventing genre-specific commands or model-authored layout. A recognizably book-like composition was the **first POC candidate**; it is not a permanent product mandate. Final skin and composition remain unselected. Story remains published source text, not a disguised chat transcript.
+Offscreen RPG is a **stable semantic reading and interaction surface** whose composition may change with fiction. Whether the player is in Greywater, a cave, a ship or a nonhuman abstract frame, they should recognize reader roles, source identity, reliable controls and accessible navigation. Expression may evoke genre without inventing genre-specific commands or model-authored layout. A recognizably book-like composition was the **first POC candidate**; it is not a permanent product mandate. Final skin remains unselected; PX-D01 E1 selects the authenticated integrated narrative field, compact atmospheric collection and separate neutral Journal as the first coherent composition. Story remains published source text, not a disguised chat transcript.
 
 **Design the foundation once:** typography, spacing, focus, disabled and pending controls, panels, menus, notifications, motion and no-art fallbacks share deliberate identity across Welcome, Stories, Create, Now and Journal. A clever one-off that contradicts the rest of the platform is a design failure.
 
 **Keep expression bounded and subordinate to truth:** a validated Storyteller *suggestion* may influence scene palette, backdrop, lighting, ambience, approved illustration slots, sparse typography accents and a choice's expressive treatment. It cannot change commands, order, availability, story facts, permissions, focus, system status or original text.
+
+PX-D01 E1 adopts stable platform-owned reading/interaction semantics with existing authorized scene appearance, no-art defaults, natural scroll and a simple event-aware arrival fade. Fiction cannot dictate layout or system controls. Use the same exact prose and choice targets across fixture variants; rich producer and collection-preview capabilities remain PX-D03/PX-D02. Final art direction and human visual/keyboard acceptance are not implied by ratification.
 
 ## Visual hierarchy and ownership
 

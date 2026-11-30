@@ -5,6 +5,8 @@
 
 Owner-ratified **X1** keeps **stable reader semantics** while **composition may vary** with fiction: a quiet ship, a dark cave, or a no-art life should feel different without changing what choices mean, what is current, or who owns commands. This page does not accept a final palette, illustration style, or art direction.
 
+PX-D01 E1 selects an open narrative field only where actual composited contrast is demonstrably safe, with a coherent opaque/quiet surface otherwise. The current authorized passage owns its appearance; Journal is neutral, and collection has platform-default composition until an authorized preview projection exists. No new V1 vocabulary, generated art pipeline or live appearance producer is selected.
+
 ## Product promises
 
 Scene expression serves the reader and never outranks the truth of the situation.

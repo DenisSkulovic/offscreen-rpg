@@ -17,11 +17,7 @@ A new visitor should grasp the promise quickly from a **representative living sc
 
 ## Stories home
 
-Returning players land in a **Stories** space that lists their lives and makes creating another obvious.
-
-Each story should be recognizable by **premise and current situation**, with an indication of whether it needs attention, is actively progressing, is paused, or has ended. Those labels are **useful descriptions for players**, not a prescribed database status enum on this page.
-
-An **empty account** should be led straight toward creation. Do not strand someone on a blank dashboard with no next step.
+Returning players land in the **Home** mode of Stories. PX-D01 E1 selects one dominant honest next action: Continue when the complete authorized collection has exactly one story; My Stories when multiple or more pages exist; resume the sole known draft or create when there are no playable stories; Begin when both collections are verified empty. Pending/error/partial reads do not prove emptiness. No automatic story entry, tracked-last-played claim or new resume persistence. My Stories uses a compact list of actual titles, optional named Storyteller identities, explicit Open and distinct drafts. Rich recognition by premise/current situation, attention and real recency remains the PX-D02 horizon and requires an authorized projection.
 
 ## Creation information architecture
 
@@ -52,11 +48,13 @@ The player is **not** required to supply a title, humanoid character sheet, prof
 
 Submitting **Play** or a **Story Prompt** creates **one durable launch operation**.
 
-The UI must show **truthful** queued, running, uncertain, and failed states and must **reconnect** after reload or a lost response by reading status for that same operation—not by assuming failure. A successful opening **admits publication** and moves the player **directly into the first playable scene**. There is no mandatory generated preview followed by a separate **Start** approval in the target flow.
+The UI must show **truthful** queued, running, uncertain, and failed states and must **reconnect** after reload or a lost response by reading status for that same operation—not by assuming failure. A successful opening **admits publication** and exposes an explicit **Open first scene** link (or Create another). Opening is navigation, not a second launch or approval; no automatic navigation or extra Start ceremony. There is no mandatory generated preview followed by a separate **Start** approval in the target flow.
 
 A saved prompt draft may exist for convenience, but opening generation is not a five-step ceremony.
 
 **Provider and model latency does not advance fictional time.** If the client loses acknowledgement after submit, recovery **reuses the existing launch identity**: one status read, no second submit, no duplicate story, and no duplicate spend. A lost acknowledgement is never healed by submitting another launch.
+
+The selected freeform/customized prompt accepts the verbatim 24,000-character contract. A temporary scripted backend may explicitly reject a known unsupported opening before durable admission; do not lower the form limit or claim full-range scripted generation. Preserve the prompt locally and unresolved pointer; show explicit Check status without automatic resend. The renewed backend owns full-range successful publication. An expired or cleared local pointer is not proof of no earlier admission. Existing 24-hour recovery retention and cross-tab limitations remain.
 
 ### Current POC honesty
 
@@ -84,7 +82,7 @@ Three states must stay explicit:
 | **Pending launch** | Queued, running, or uncertain operation—**neither** a disposable draft **nor** a playable story |
 | **Playable story** | First scene **admitted and published** |
 
-The Stories home should represent pending launch honestly and permit recovery **without duplicate generation**.
+The Stories home must not fabricate a pending-launch row when the collection does not project it. Creation entry checks the existing exact recovery pointer and permits recovery **without duplicate generation**. A missing status (including guarded 404) for an unexpired pointer does not prove non-admission.
 
 ## Premise, stale previews, and captured openings
 
