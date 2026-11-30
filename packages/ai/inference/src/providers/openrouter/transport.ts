@@ -15,6 +15,8 @@ const TRANSPORT_DEADLINE_MS = 20_000;
 const ISSUER_ATTRIBUTABLE = 'openrouter:production' as const;
 
 const EMPTY_PARTIAL: PartialFacts = {
+  issuer: null,
+  externalGenerationId: null,
   reportedModel: null,
   reportedProvider: null,
   inputTokens: null,

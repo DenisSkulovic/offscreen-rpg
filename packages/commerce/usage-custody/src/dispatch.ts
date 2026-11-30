@@ -42,6 +42,13 @@ import type {
   TrustedAuthority,
   WireBinding,
 } from './contracts.js';
+import {
+  correspondenceAttemptReservation,
+  correspondenceOperationPending,
+  validateAllocationCorrespondence,
+  type CorrespondenceAllocationRow,
+  type CorrespondenceWindowRow,
+} from './allocation-correspondence.js';
 import { definitionStableBudgetKey } from './history.js';
 import { sha256CanonicalJson, checkedAddBigint, parseCanonicalUnsignedDecimal } from './encoding.js';
 import { inferencePaidLane } from './schema/authority.js';
@@ -964,6 +971,27 @@ async function authorizeDispatchLocked(
     return headroom;
   }
 
+  const allocationRows = await tx
+    .select()
+    .from(inferenceUsageAllocation)
+    .where(eq(inferenceUsageAllocation.attemptId, attempt.id))
+    .orderBy(asc(inferenceUsageAllocation.scope));
+
+  const correspondence = validateAllocationCorrespondence({
+    mode: 'dispatch',
+    plan: storedPlan.value,
+    operationId: operation.id,
+    attemptId: attempt.id,
+    attemptDispatchAt: null,
+    attemptReservation: correspondenceAttemptReservation(attempt),
+    operationPending: correspondenceOperationPending(operation),
+    windows: windows as CorrespondenceWindowRow[],
+    allocations: allocationRows as CorrespondenceAllocationRow[],
+  });
+  if (correspondence.kind !== 'ok') {
+    return correspondence;
+  }
+
   let accounting: OperationAccountingState;
   try {
     accounting = applyCommittedDispatch(accountingFromOperation(operation));
@@ -1032,16 +1060,7 @@ async function authorizeDispatchLocked(
     .returning({ id: inferenceAttempt.id });
   expectOneAffected(updatedAttempt.length);
 
-  const allocationRows = await tx
-    .select()
-    .from(inferenceUsageAllocation)
-    .where(eq(inferenceUsageAllocation.attemptId, attempt.id))
-    .orderBy(asc(inferenceUsageAllocation.scope));
-
   for (const allocation of allocationRows) {
-    if (allocation.state !== 'reserved') {
-      return refused('invalid-state');
-    }
     const updatedAllocation = await tx
       .update(inferenceUsageAllocation)
       .set({

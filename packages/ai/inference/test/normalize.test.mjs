@@ -66,16 +66,31 @@ function assertNoKnownValid(observation) {
 }
 
 function lookupPrior(overrides = {}) {
+  const {
+    prior: priorOverrides,
+    ...topOverrides
+  } = overrides;
   return {
     externalGenerationId: GEN_ID,
     reportedModel: MODEL,
     reportedProvider: PROVIDER,
-    inputTokens: 100,
-    generatedTokens: 50,
-    totalTokens: 150,
-    costLexeme: '0.001',
-    chargedMicrousd: '1000',
-    ...overrides,
+    prior: {
+      issuer: 'openrouter:production',
+      externalGenerationId: GEN_ID,
+      reportedModel: MODEL,
+      reportedProvider: PROVIDER,
+      inputTokens: 100,
+      generatedTokens: 50,
+      totalTokens: 150,
+      reasoningTokens: null,
+      cachedRead: null,
+      cachedWrite: null,
+      costLexeme: '0.001',
+      chargedMicrousd: '1000',
+      calculatedMicrousd: null,
+      ...priorOverrides,
+    },
+    ...topOverrides,
   };
 }
 
@@ -103,6 +118,9 @@ test('malformed usage yields unknown partial facts', () => {
   const obs = normalizeCompletion(raw, null, 'terminal', 'direct.v1');
   assert.equal(obs.kind, 'unknown');
   assert.equal(obs.code, 'provider-unknown');
+  assert.equal(obs.partial.inputTokens, null);
+  assert.equal(obs.partial.generatedTokens, null);
+  assert.equal(obs.partial.totalTokens, null);
   assert.equal(obs.partial.costLexeme, null);
   assert.equal(obs.partial.chargedMicrousd, null);
 });
@@ -283,4 +301,64 @@ test('generation lookup matching prior returns known-invalid not known-valid', (
   assert.equal(obs.kind, 'known-invalid');
   assert.equal(obs.code, 'provider-invalid');
   assert.equal(obs.facts.externalGenerationId, GEN_ID);
+});
+
+test('wire provider OpenAI accepted for registered openai route', () => {
+  const raw = completionJson({ provider: 'OpenAI' });
+  const obs = normalizeCompletion(raw, null, 'terminal', 'direct.v1');
+  assert.equal(obs.kind, 'known-valid');
+  assert.equal(obs.facts.reportedProvider, 'OpenAI');
+});
+
+test('lowercase openai returned provider is not accepted as known-valid', () => {
+  const raw = completionJson({ provider: 'openai' });
+  const obs = normalizeCompletion(raw, null, 'terminal', 'direct.v1');
+  assert.notEqual(obs.kind, 'known-valid');
+});
+
+test('uppercase OPENAI returned provider is not accepted as known-valid', () => {
+  const raw = completionJson({ provider: 'OPENAI' });
+  const obs = normalizeCompletion(raw, null, 'terminal', 'direct.v1');
+  assert.notEqual(obs.kind, 'known-valid');
+});
+
+test('unresolved identity includes explicit null issuer and externalGenerationId in partial', () => {
+  const raw = completionJson({ id: 'gen-\u0001-bad' });
+  const obs = normalizeCompletion(raw, null, 'terminal', 'direct.v1');
+  assert.equal(obs.kind, 'unknown');
+  assert.equal(obs.partial.issuer, 'openrouter:production');
+  assert.equal(obs.partial.externalGenerationId, null);
+});
+
+test('contradictory generation id does not populate externalGenerationId', () => {
+  const raw = completionJson();
+  const obs = normalizeCompletion(raw, 'gen-header-other', 'terminal', 'direct.v1');
+  assert.equal(obs.externalGenerationId, null);
+  assert.equal(obs.partial.externalGenerationId, null);
+});
+
+test('lookup prior with absent metering can become known-invalid when returned metering is complete', () => {
+  const raw = lookupJson();
+  const obs = normalizeGenerationLookup(
+    raw,
+    lookupPrior({
+      prior: {
+        issuer: 'openrouter:production',
+        externalGenerationId: GEN_ID,
+        reportedModel: MODEL,
+        reportedProvider: PROVIDER,
+        inputTokens: null,
+        generatedTokens: null,
+        totalTokens: null,
+        reasoningTokens: null,
+        cachedRead: null,
+        cachedWrite: null,
+        costLexeme: null,
+        chargedMicrousd: null,
+        calculatedMicrousd: null,
+      },
+    }),
+  );
+  assert.equal(obs.kind, 'known-invalid');
+  assert.notEqual(obs.kind, 'known-valid');
 });

@@ -49,6 +49,8 @@ export type KnownFacts = KnownUsage &
   }>;
 
 export type PartialFacts = Readonly<{
+  issuer: string | null;
+  externalGenerationId: string | null;
   reportedModel: string | null;
   reportedProvider: string | null;
   inputTokens: number | null;
@@ -96,14 +98,12 @@ export type GenerationLookupPriorEvidence = Readonly<{
   externalGenerationId: string;
   reportedModel: string;
   reportedProvider: string;
-  inputTokens: number;
-  generatedTokens: number;
-  totalTokens: number;
-  costLexeme: string;
-  chargedMicrousd: string;
+  prior: PartialFacts;
 }>;
 
 type MutablePartialFacts = {
+  issuer: string | null;
+  externalGenerationId: string | null;
   reportedModel: string | null;
   reportedProvider: string | null;
   inputTokens: number | null;
@@ -118,6 +118,8 @@ type MutablePartialFacts = {
 };
 
 const EMPTY_PARTIAL: MutablePartialFacts = {
+  issuer: null,
+  externalGenerationId: null,
   reportedModel: null,
   reportedProvider: null,
   inputTokens: null,
@@ -216,12 +218,21 @@ function freezePartial(partial: MutablePartialFacts): PartialFacts {
 function partialFromMetering(
   root: Record<string, unknown>,
   metering: MeteringParseResult,
+  identity: Readonly<{
+    externalGenerationId: string | null;
+  }>,
 ): PartialFacts {
+  const issuer = ISSUER_ATTRIBUTABLE;
   if (metering.kind === 'partial') {
-    return freezePartial(metering.partial);
+  const merged = { ...metering.partial };
+    merged.issuer = issuer;
+    merged.externalGenerationId = identity.externalGenerationId;
+    return freezePartial(merged);
   }
   const usage = metering.usage;
   return freezePartial({
+    issuer,
+    externalGenerationId: identity.externalGenerationId,
     reportedModel: typeof root.model === 'string' ? root.model : null,
     reportedProvider: typeof root.provider === 'string' ? root.provider : null,
     inputTokens: usage.inputTokens,
@@ -240,11 +251,16 @@ function unknownObservation(
   externalGenerationId: string | null,
   partial: PartialFacts,
 ): ProviderObservation {
+  const boundPartial = freezePartial({
+    ...partial,
+    issuer: ISSUER_ATTRIBUTABLE,
+    externalGenerationId,
+  });
   return {
     kind: 'unknown',
     issuer: ISSUER_ATTRIBUTABLE,
     externalGenerationId,
-    partial,
+    partial: boundPartial,
     code: 'provider-unknown',
   };
 }
@@ -322,21 +338,32 @@ function parseCompletionMetering(
   const completionTokens = usageRecord.completion_tokens;
   const totalTokens = usageRecord.total_tokens;
 
-  if (
-    !isSafeNonnegativeInteger(promptTokens) ||
-    !isSafeNonnegativeInteger(completionTokens) ||
-    !isSafeNonnegativeInteger(totalTokens)
-  ) {
+  partial.inputTokens = isSafeNonnegativeInteger(promptTokens) ? promptTokens : null;
+  partial.generatedTokens = isSafeNonnegativeInteger(completionTokens)
+    ? completionTokens
+    : null;
+  partial.totalTokens = isSafeNonnegativeInteger(totalTokens) ? totalTokens : null;
+
+  const hasInput = isSafeNonnegativeInteger(promptTokens);
+  const hasGenerated = isSafeNonnegativeInteger(completionTokens);
+  const hasTotal = isSafeNonnegativeInteger(totalTokens);
+
+  if (hasInput && hasGenerated && hasTotal) {
+    if (promptTokens + completionTokens !== totalTokens) {
+      partial.inputTokens = null;
+      partial.generatedTokens = null;
+      partial.totalTokens = null;
+      return { kind: 'partial', partial };
+    }
+  }
+
+  if (!hasInput || !hasGenerated || !hasTotal) {
     return { kind: 'partial', partial };
   }
 
-  partial.inputTokens = promptTokens;
-  partial.generatedTokens = completionTokens;
-  partial.totalTokens = totalTokens;
-
-  if (promptTokens + completionTokens !== totalTokens) {
-    return { kind: 'partial', partial };
-  }
+  const resolvedPrompt = promptTokens as number;
+  const resolvedCompletion = completionTokens as number;
+  const resolvedTotal = totalTokens as number;
 
   let reasoningTokens: number | null = null;
   if (Object.hasOwn(usageRecord, 'completion_tokens_details')) {
@@ -359,7 +386,7 @@ function parseCompletionMetering(
   }
   partial.reasoningTokens = reasoningTokens;
 
-  if (reasoningTokens !== null && reasoningTokens > completionTokens) {
+  if (reasoningTokens !== null && reasoningTokens > resolvedCompletion) {
     return { kind: 'partial', partial };
   }
 
@@ -395,7 +422,7 @@ function parseCompletionMetering(
   }
 
   if (cachedRead !== null && cachedWrite !== null) {
-    if (cachedRead + cachedWrite > promptTokens) {
+    if (cachedRead + cachedWrite > resolvedPrompt) {
       return { kind: 'partial', partial };
     }
   }
@@ -417,18 +444,18 @@ function parseCompletionMetering(
   partial.chargedMicrousd = costResult.chargedMicrousd.toString(10);
 
   const usage: KnownUsage = {
-    inputTokens: promptTokens,
-    generatedTokens: completionTokens,
-    totalTokens,
+    inputTokens: resolvedPrompt,
+    generatedTokens: resolvedCompletion,
+    totalTokens: resolvedTotal,
     reasoningTokens,
     cachedRead,
     cachedWrite,
     costLexeme,
     chargedMicrousd: costResult.chargedMicrousd.toString(10),
     calculatedMicrousd: calculatedMicrousdFromUsage({
-      inputTokens: promptTokens,
-      generatedTokens: completionTokens,
-      totalTokens,
+      inputTokens: resolvedPrompt,
+      generatedTokens: resolvedCompletion,
+      totalTokens: resolvedTotal,
       reasoningTokens,
       cachedRead,
       cachedWrite,
@@ -665,12 +692,18 @@ export function normalizeCompletion(
   );
   if (identity.conflict || identity.id === null) {
     const metering = parseCompletionMetering(parsedRoot, numericLexemes);
-    return unknownObservation(null, partialFromMetering(parsedRoot, metering));
+    return unknownObservation(
+      null,
+      partialFromMetering(parsedRoot, metering, { externalGenerationId: null }),
+    );
   }
 
   const metering = parseCompletionMetering(parsedRoot, numericLexemes);
   if (metering.kind === 'partial') {
-    return unknownObservation(identity.id, freezePartial(metering.partial));
+    const merged = { ...metering.partial };
+    merged.issuer = ISSUER_ATTRIBUTABLE;
+    merged.externalGenerationId = identity.id;
+    return unknownObservation(identity.id, freezePartial(merged));
   }
 
   const reportedModel = parsedRoot.model;
@@ -681,7 +714,9 @@ export function normalizeCompletion(
   ) {
     return unknownObservation(
       identity.id,
-      partialFromMetering(parsedRoot, metering),
+      partialFromMetering(parsedRoot, metering, {
+        externalGenerationId: identity.id,
+      }),
     );
   }
 
@@ -772,30 +807,39 @@ function parseLookupMetering(
   ]);
   const totalTokens = readLookupCount(root, ['total_tokens', 'native_tokens_total']);
 
-  if (
-    promptTokens === null ||
-    completionTokens === null
-  ) {
+  if (promptTokens !== null) {
+    partial.inputTokens = promptTokens;
+  }
+  if (completionTokens !== null) {
+    partial.generatedTokens = completionTokens;
+  }
+  if (totalTokens !== null) {
+    partial.totalTokens = totalTokens;
+  }
+
+  if (promptTokens !== null && completionTokens !== null && totalTokens !== null) {
+    if (promptTokens + completionTokens !== totalTokens) {
+      partial.inputTokens = null;
+      partial.generatedTokens = null;
+      partial.totalTokens = null;
+      return { kind: 'partial', partial };
+    }
+  }
+
+  if (promptTokens === null || completionTokens === null) {
     return { kind: 'partial', partial };
   }
 
-  partial.inputTokens = promptTokens;
-  partial.generatedTokens = completionTokens;
-  if (totalTokens !== null) {
-    partial.totalTokens = totalTokens;
-    if (promptTokens + completionTokens !== totalTokens) {
-      return { kind: 'partial', partial };
-    }
-  } else {
-    partial.totalTokens = promptTokens + completionTokens;
+  const resolvedPrompt = promptTokens;
+  const resolvedCompletion = completionTokens;
+  const resolvedTotal = totalTokens ?? promptTokens + completionTokens;
+  if (totalTokens === null) {
+    partial.totalTokens = resolvedTotal;
   }
 
   const reasoningTokens = readOptionalCount(root, 'native_tokens_reasoning');
   partial.reasoningTokens = reasoningTokens;
-  if (
-    reasoningTokens !== null &&
-    reasoningTokens > completionTokens
-  ) {
+  if (reasoningTokens !== null && reasoningTokens > resolvedCompletion) {
     return { kind: 'partial', partial };
   }
 
@@ -819,20 +863,19 @@ function parseLookupMetering(
   partial.costLexeme = costLexeme;
   partial.chargedMicrousd = costResult.chargedMicrousd.toString(10);
 
-  const totalTokenCount = partial.totalTokens ?? promptTokens + completionTokens;
   const usage: KnownUsage = {
-    inputTokens: promptTokens,
-    generatedTokens: completionTokens,
-    totalTokens: totalTokenCount,
+    inputTokens: resolvedPrompt,
+    generatedTokens: resolvedCompletion,
+    totalTokens: resolvedTotal,
     reasoningTokens,
     cachedRead,
     cachedWrite: null,
     costLexeme,
     chargedMicrousd: costResult.chargedMicrousd.toString(10),
     calculatedMicrousd: calculatedMicrousdFromUsage({
-      inputTokens: promptTokens,
-      generatedTokens: completionTokens,
-      totalTokens: totalTokenCount,
+      inputTokens: resolvedPrompt,
+      generatedTokens: resolvedCompletion,
+      totalTokens: resolvedTotal,
       reasoningTokens,
       cachedRead,
       cachedWrite: null,
@@ -853,11 +896,43 @@ function parseLookupMetering(
   return { kind: 'complete', usage };
 }
 
+const PARTIAL_COMPARE_KEYS = [
+  'issuer',
+  'externalGenerationId',
+  'reportedModel',
+  'reportedProvider',
+  'inputTokens',
+  'generatedTokens',
+  'totalTokens',
+  'reasoningTokens',
+  'cachedRead',
+  'cachedWrite',
+  'costLexeme',
+  'chargedMicrousd',
+  'calculatedMicrousd',
+] as const satisfies ReadonlyArray<keyof PartialFacts>;
+
+function priorFieldsCompatible(
+  prior: PartialFacts,
+  returned: PartialFacts,
+): boolean {
+  for (const key of PARTIAL_COMPARE_KEYS) {
+    const expected = prior[key];
+    if (expected === null) {
+      continue;
+    }
+    if (returned[key] !== expected) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function normalizeGenerationLookup(
   rawText: string,
-  prior: GenerationLookupPriorEvidence,
+  priorEvidence: GenerationLookupPriorEvidence,
 ): ProviderObservation {
-  if (!isValidGenerationId(prior.externalGenerationId)) {
+  if (!isValidGenerationId(priorEvidence.externalGenerationId)) {
     return unknownObservation(null, emptyPartial());
   }
 
@@ -877,16 +952,23 @@ export function normalizeGenerationLookup(
   }
 
   const identity = resolveExternalGenerationId(parsedRoot.id, null);
+  const metering = parseLookupMetering(parsedRoot, numericLexemes);
   if (
     identity.id === null ||
-    identity.id !== prior.externalGenerationId
+    identity.id !== priorEvidence.externalGenerationId
   ) {
-    return unknownObservation(null, emptyPartial());
+    return unknownObservation(
+      null,
+      partialFromMetering(parsedRoot, metering, { externalGenerationId: null }),
+    );
   }
 
-  const metering = parseLookupMetering(parsedRoot, numericLexemes);
+  const returnedPartial = partialFromMetering(parsedRoot, metering, {
+    externalGenerationId: identity.id,
+  });
+
   if (metering.kind === 'partial') {
-    return unknownObservation(identity.id, freezePartial(metering.partial));
+    return unknownObservation(identity.id, returnedPartial);
   }
 
   const reportedModel = parsedRoot.model;
@@ -894,30 +976,37 @@ export function normalizeGenerationLookup(
   if (
     typeof reportedModel !== 'string' ||
     typeof reportedProvider !== 'string' ||
-    reportedModel !== prior.reportedModel ||
-    reportedProvider !== prior.reportedProvider
+    reportedModel !== priorEvidence.reportedModel ||
+    reportedProvider !== priorEvidence.reportedProvider
   ) {
-    return unknownObservation(identity.id, emptyPartial());
+    return unknownObservation(identity.id, returnedPartial);
   }
 
   if (metering.kind !== 'complete' && metering.kind !== 'reasoning-unexpected') {
-    return unknownObservation(identity.id, emptyPartial());
+    return unknownObservation(identity.id, returnedPartial);
   }
 
-  const usage = metering.usage;
-  if (
-    usage.inputTokens !== prior.inputTokens ||
-    usage.generatedTokens !== prior.generatedTokens ||
-    usage.totalTokens !== prior.totalTokens ||
-    usage.costLexeme !== prior.costLexeme ||
-    usage.chargedMicrousd !== prior.chargedMicrousd
-  ) {
-    return unknownObservation(identity.id, emptyPartial());
+  if (!priorFieldsCompatible(priorEvidence.prior, returnedPartial)) {
+    return unknownObservation(identity.id, returnedPartial);
+  }
+
+  if (metering.kind === 'reasoning-unexpected') {
+    const facts = buildKnownFacts(
+      identity.id,
+      metering.usage,
+      reportedModel,
+      reportedProvider,
+    );
+    return knownInvalidObservation(facts);
+  }
+
+  if (metering.kind !== 'complete') {
+    return unknownObservation(identity.id, returnedPartial);
   }
 
   const facts = buildKnownFacts(
     identity.id,
-    usage,
+    metering.usage,
     reportedModel,
     reportedProvider,
   );
