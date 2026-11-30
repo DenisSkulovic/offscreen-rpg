@@ -3,9 +3,13 @@ import type { Content } from '@offscreen/document-versioning';
 import type {
   Authority,
   EvidenceRef,
+  GrantTuple,
+  MissionScope,
+  Visibility,
   ProjectionId,
   Purpose,
   Role,
+  RootRef,
   Sha256,
   Slice,
   SourceHandle,
@@ -340,5 +344,136 @@ export function assertCandidateProvenance(
   assertEvidenceListShape(provenance);
   if (!hasConsultation && !hasReservedScene) {
     throw new LibraryError('not-eligible');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Bounded evidence-snapshot codec (private; domain-separated, plain data only).
+// ---------------------------------------------------------------------------
+
+export const EVIDENCE_SNAPSHOT_TAG = 'library.evidence-snapshot.v1';
+
+export type EvidenceSnapshotEntry = Readonly<{
+  consultationId: UUID;
+  scope: MissionScope;
+  handle: SourceHandle;
+  projectionId: ProjectionId;
+  offset: number;
+  actualLength: number;
+  sliceSha256: Sha256;
+  capturedGrantTuples: readonly GrantTuple[];
+  /** Selected member identity. */
+  libraryId: UUID;
+  root: RootRef;
+  attachmentId: UUID;
+  slotId: UUID;
+  memberVersionId: UUID;
+  /** Exact scoped D01 document / revision / generation. */
+  document: Readonly<{ documentId: string; revisionId: string; generation: number }>;
+  /** Exact namespace identity. */
+  namespace: Readonly<{
+    storageScopeId: UUID;
+    namespaceDigest: Sha256;
+    descriptor: readonly unknown[];
+  }>;
+  role: Role;
+  authority: Authority;
+  visibility: Visibility;
+  shelfKind: 'story' | 'reference';
+  purpose: Purpose | null;
+}>;
+
+export type EvidenceSnapshot = Readonly<{
+  tuple: readonly [typeof EVIDENCE_SNAPSHOT_TAG, readonly (readonly unknown[])[]];
+  digest: Sha256;
+}>;
+
+function snapshotEntryTuple(entry: EvidenceSnapshotEntry): readonly unknown[] {
+  const handle = entry.handle;
+  return [
+    entry.consultationId,
+    [
+      entry.scope.ownerId,
+      entry.scope.campaignId,
+      entry.scope.operationId,
+      entry.scope.missionId,
+    ],
+    [
+      handle.view.storyRoot.libraryId,
+      handle.view.storyRoot.rootId,
+      handle.view.storyRoot.digest,
+      handle.view.storyRoot.format,
+      handle.view.attachments.id,
+      handle.view.attachments.digest,
+      handle.attachmentId,
+      handle.memberVersionId,
+    ],
+    entry.projectionId,
+    entry.offset,
+    entry.actualLength,
+    entry.sliceSha256,
+    entry.capturedGrantTuples.map((grant) => [
+      grant[0],
+      grant[1],
+      grant[2],
+      grant[3],
+      grant[4],
+    ]),
+    entry.libraryId,
+    [entry.root.libraryId, entry.root.rootId, entry.root.digest, entry.root.format],
+    entry.attachmentId,
+    entry.slotId,
+    entry.memberVersionId,
+    [entry.document.documentId, entry.document.revisionId, entry.document.generation],
+    [
+      entry.namespace.storageScopeId,
+      entry.namespace.namespaceDigest,
+      [...entry.namespace.descriptor],
+    ],
+    entry.role,
+    entry.authority,
+    entry.visibility,
+    entry.shelfKind,
+    entry.purpose,
+  ];
+}
+
+/**
+ * Deterministic snapshot of the exact evidence a mutation or seal relied on. Entries are sorted
+ * by consultation UUID. A repeated consultation ID must be FULL record equal (any difference
+ * refuses); it is then represented once. The empty evidence list has a stable digest.
+ */
+export function buildEvidenceSnapshot(
+  entries: readonly EvidenceSnapshotEntry[],
+): EvidenceSnapshot {
+  const byId = new Map<string, string>();
+  const tuples = new Map<string, readonly unknown[]>();
+  for (const entry of entries) {
+    const tuple = snapshotEntryTuple(entry);
+    const json = JSON.stringify(tuple);
+    const prior = byId.get(entry.consultationId);
+    if (prior !== undefined) {
+      if (prior !== json) {
+        throw new LibraryError('not-eligible');
+      }
+      continue;
+    }
+    byId.set(entry.consultationId, json);
+    tuples.set(entry.consultationId, tuple);
+  }
+  const sortedIds = [...tuples.keys()].sort((left, right) =>
+    left < right ? -1 : left > right ? 1 : 0,
+  );
+  const list = sortedIds.map((id) => tuples.get(id)!);
+  const tuple = [EVIDENCE_SNAPSHOT_TAG, list] as const;
+  const digest = createHash('sha256')
+    .update(UTF8_ENCODER.encode(JSON.stringify(tuple)))
+    .digest('hex') as Sha256;
+  return { tuple, digest };
+}
+
+export function assertEvidenceSnapshotDigest(expected: Sha256, actual: Sha256): void {
+  if (typeof expected !== 'string' || typeof actual !== 'string' || expected !== actual) {
+    throw new LibraryError('conflict');
   }
 }

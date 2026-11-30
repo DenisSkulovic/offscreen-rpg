@@ -669,41 +669,28 @@ async function selectHistoryPassageMember(
 }
 
 
-async function tryResolveReferenceShelf(
+/**
+ * Resolve one granted reference shelf. A stale, revoked, missing or
+ * non-reference grant refuses the whole mission read (never omitted).
+ */
+async function resolveReferenceShelf(
   tx: Transaction,
   view: KnowledgeView,
   grant: GrantTuple,
-): Promise<Shelf | null> {
+): Promise<Shelf> {
   const attachmentId = grant[0];
-  try {
-    const setRow = await loadAttachmentSet(tx, view);
-    if (attachmentId === setRow.storyAttachmentId) {
-      return null;
-    }
-    const shelf = await resolveShelf(tx, view, [grant], attachmentId);
-    if (shelf.kind !== 'reference') {
-      return null;
-    }
-    return parseShelf({
-      attachmentId: shelf.attachmentId,
-      alias: shelf.alias,
-      purpose: shelf.purpose,
-      root: shelf.root,
-      releaseId: shelf.releaseId,
-      label: shelf.label,
-    });
-  } catch (error) {
-    if (error instanceof LibraryError) {
-      if (
-        error.code === 'not-found' ||
-        error.code === 'not-eligible' ||
-        error.code === 'conflict'
-      ) {
-        return null;
-      }
-    }
-    throw error;
+  const shelf = await resolveShelf(tx, view, [grant], attachmentId);
+  if (shelf.kind !== 'reference') {
+    throw new LibraryError('not-eligible');
   }
+  return parseShelf({
+    attachmentId: shelf.attachmentId,
+    alias: shelf.alias,
+    purpose: shelf.purpose,
+    root: shelf.root,
+    releaseId: shelf.releaseId,
+    label: shelf.label,
+  });
 }
 
 async function queryMembership(
@@ -973,6 +960,42 @@ function parseInputOrInvalid<T>(parse: (value: unknown) => T, value: unknown): T
   }
 }
 
+/**
+ * Single complete mission-read authorization (LIB-E1-R04R T01): exact bound
+ * scope, running phase, active operation, complete captured view, and the
+ * COMPLETE current grant vector (read mode, ordinary SELECTs).
+ */
+async function authorizeMissionRead(
+  deps: NavigationDependencies,
+  tx: Transaction,
+  bound: BoundMissionReadScope,
+): Promise<ReadBinding & { kind: 'mission' }> {
+  const trusted: TrustedReadScope = {
+    kind: 'mission',
+    scope: bound.scope,
+    view: bound.view,
+  };
+  const binding = await deps.authority.checkRead(tx, trusted);
+  if (
+    binding.kind !== 'mission' ||
+    binding.phase !== 'running' ||
+    binding.scope.ownerId !== bound.scope.ownerId ||
+    binding.scope.campaignId !== bound.scope.campaignId ||
+    binding.scope.operationId !== bound.scope.operationId ||
+    binding.scope.missionId !== bound.scope.missionId ||
+    binding.activeOperationId !== bound.scope.operationId ||
+    !viewsMatch(bound.view, binding.view)
+  ) {
+    throw new LibraryError('not-eligible');
+  }
+  await validateCurrentGrants(tx, {
+    view: bound.view,
+    grants: binding.grants,
+    mode: 'read',
+  });
+  return binding;
+}
+
 async function withMissionReadBinding<T>(
   deps: NavigationDependencies,
   bound: BoundMissionReadScope,
@@ -980,16 +1003,8 @@ async function withMissionReadBinding<T>(
   run: (tx: Transaction, binding: ReadBinding & { kind: 'mission' }) => Promise<T>,
 ): Promise<T> {
   return deps.database.transaction(libraryPolicy('read', remainingMs), async (tx) => {
-    const trusted: TrustedReadScope = {
-      kind: 'mission',
-      scope: bound.scope,
-      view: bound.view,
-    };
-    const binding = await deps.authority.checkRead(tx, trusted);
-    if (binding.kind !== 'mission') {
-      throw new LibraryError('not-eligible');
-    }
-  return run(tx, binding);
+    const binding = await authorizeMissionRead(deps, tx, bound);
+    return run(tx, binding);
   });
 }
 
@@ -1016,12 +1031,9 @@ export async function listShelves(
     for (const attachmentId of sortGrantAttachmentIds(binding.grants)) {
       const grant = binding.grants.find((entry) => entry[0] === attachmentId);
       if (grant === undefined) {
-        continue;
+        throw new LibraryError('not-eligible');
       }
-      const reference = await tryResolveReferenceShelf(tx, bound.view, grant);
-      if (reference !== null) {
-        shelves.push(reference);
-      }
+      shelves.push(await resolveReferenceShelf(tx, bound.view, grant));
     }
 
     return shelves;
@@ -1096,19 +1108,7 @@ export async function read(
   const capture = await deps.database.transaction(
     libraryPolicy('read', remainingMs),
     async (tx) => {
-      const binding = await deps.authority.checkRead(tx, {
-        kind: 'mission',
-        scope: bound.scope,
-        view: bound.view,
-      });
-      if (binding.kind !== 'mission') {
-        throw new LibraryError('not-eligible');
-      }
-      await validateCurrentGrants(tx, {
-        view: bound.view,
-        grants: binding.grants,
-        mode: 'read',
-      });
+      const binding = await authorizeMissionRead(deps, tx, bound);
       const member = await selectMissionMember(
         tx,
         bound.view,
@@ -1141,19 +1141,7 @@ export async function read(
   }
 
   await deps.database.transaction(libraryPolicy('read', remainingMs), async (tx) => {
-    const binding = await deps.authority.checkRead(tx, {
-      kind: 'mission',
-      scope: bound.scope,
-      view: bound.view,
-    });
-    if (binding.kind !== 'mission') {
-      throw new LibraryError('not-eligible');
-    }
-    await validateCurrentGrants(tx, {
-      view: bound.view,
-      grants: binding.grants,
-      mode: 'read',
-    });
+    const binding = await authorizeMissionRead(deps, tx, bound);
     const member = await selectMissionMember(
       tx,
       bound.view,
@@ -1270,19 +1258,7 @@ export async function compare(
   const capture = await deps.database.transaction(
     libraryPolicy('read', remainingMs),
     async (tx) => {
-      const binding = await deps.authority.checkRead(tx, {
-        kind: 'mission',
-        scope: bound.scope,
-        view: bound.view,
-      });
-      if (binding.kind !== 'mission') {
-        throw new LibraryError('not-eligible');
-      }
-      await validateCurrentGrants(tx, {
-        view: bound.view,
-        grants: binding.grants,
-        mode: 'read',
-      });
+      const binding = await authorizeMissionRead(deps, tx, bound);
       const left = await resolveCompareOperand(
         tx,
         bound,
@@ -1338,19 +1314,7 @@ export async function compare(
   }
 
   await deps.database.transaction(libraryPolicy('read', remainingMs), async (tx) => {
-    const binding = await deps.authority.checkRead(tx, {
-      kind: 'mission',
-      scope: bound.scope,
-      view: bound.view,
-    });
-    if (binding.kind !== 'mission') {
-      throw new LibraryError('not-eligible');
-    }
-    await validateCurrentGrants(tx, {
-      view: bound.view,
-      grants: binding.grants,
-      mode: 'read',
-    });
+    const binding = await authorizeMissionRead(deps, tx, bound);
     const left = await resolveCompareOperand(
       tx,
       bound,
@@ -1453,14 +1417,7 @@ export async function readArtifact(
   const capture = await deps.database.transaction(
     libraryPolicy('read', remainingMs),
     async (tx) => {
-      const binding = await deps.authority.checkRead(tx, {
-        kind: 'mission',
-        scope: bound.scope,
-        view: bound.view,
-      });
-      if (binding.kind !== 'mission') {
-        throw new LibraryError('not-eligible');
-      }
+      const binding = await authorizeMissionRead(deps, tx, bound);
       const artifact = await selectMissionArtifact(
         tx,
         binding,
@@ -1493,14 +1450,7 @@ export async function readArtifact(
   }
 
   await deps.database.transaction(libraryPolicy('read', remainingMs), async (tx) => {
-    const binding = await deps.authority.checkRead(tx, {
-      kind: 'mission',
-      scope: bound.scope,
-      view: bound.view,
-    });
-    if (binding.kind !== 'mission') {
-      throw new LibraryError('not-eligible');
-    }
+    const binding = await authorizeMissionRead(deps, tx, bound);
     const artifact = await selectMissionArtifact(
       tx,
       binding,

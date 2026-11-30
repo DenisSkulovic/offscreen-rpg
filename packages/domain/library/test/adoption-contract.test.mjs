@@ -15,6 +15,7 @@ import {
   settleEffectVerified,
 } from '../dist/internal/effects.js';
 import { LibraryError } from '../dist/server/capture.js';
+import { buildEvidenceSnapshot } from '../dist/internal/evidence.js';
 import {
   commitmentAdoption,
   commitmentNamespace,
@@ -67,7 +68,7 @@ const PREPARED_DIGEST_GOLDEN =
 
 function runtimeVerifiedPreparationDigest() {
   const view = storyView();
-  const metadata = loreMetadata(view);
+  const metadata = runtimeLoreMetadata(view);
   const members = [
     {
       memberId: '00000000-0000-4000-8000-00000000000f',
@@ -82,6 +83,25 @@ function runtimeVerifiedPreparationDigest() {
       metadata,
       baseVersionId: null,
     },
+    {
+      memberId: '00000000-0000-4000-8000-000000000032',
+      versionId: '00000000-0000-4000-8000-00000000001e',
+      path: 'scenes/00000000-0000-4000-8000-000000000018.json',
+      scopeId: STORY_SCOPE_ID,
+      revision: {
+        documentId: '00000000-0000-4000-8000-000000000018',
+        revisionId: '0000000000000000000000000000000000000000000000000000000000000009',
+        generation: 1,
+      },
+      metadata: {
+        role: 'source-passage',
+        authority: 'canon',
+        visibility: 'player-known',
+        title: 'Scene',
+        provenance: [{ kind: 'reserved-scene', sceneId: '00000000-0000-4000-8000-000000000018' }],
+      },
+      baseVersionId: null,
+    },
   ];
   const nextRootCommitment = commitmentRoot({
     libraryId: view.storyRoot.libraryId,
@@ -90,7 +110,7 @@ function runtimeVerifiedPreparationDigest() {
     parent: view.storyRoot,
     kind: 'story',
     scopeId: STORY_SCOPE_ID,
-    resultingMemberCount: 2,
+    resultingMemberCount: 3,
     members,
   });
   return commitmentPreparation({
@@ -178,6 +198,12 @@ function loreEvidence(view = storyView()) {
     consultationId: '00000000-0000-4000-8000-00000000000d',
     sliceSha256: '0000000000000000000000000000000000000000000000000000000000000003',
   };
+}
+
+// Runtime recording-store variant: no seeded evidence shelf, so no consultation evidence; the
+// retained digest is the deterministic empty-evidence digest (runtime evidence not proven here).
+function runtimeLoreMetadata(view = storyView()) {
+  return { ...loreMetadata(view), provenance: [] };
 }
 
 function loreMetadata(view = storyView()) {
@@ -281,10 +307,12 @@ function sparseDeltaPayload() {
         versionId: '00000000-0000-4000-8000-000000000010',
       },
     ],
+    // Verified preparation: nonnull retained evidence digest (deterministic empty-evidence digest).
+    evidenceSnapshotDigest: buildEvidenceSnapshot([]).digest,
   };
 }
 
-function passageCommitmentInput(view = storyView()) {
+function passageCommitmentInput(view = storyView(), metadataOf = loreMetadata) {
   return {
     prepId: PREP_ID,
     scope: missionScope,
@@ -326,7 +354,7 @@ function passageCommitmentInput(view = storyView()) {
           revisionId: '0000000000000000000000000000000000000000000000000000000000000004',
           generation: 1,
         },
-        metadata: loreMetadata(view),
+        metadata: metadataOf(view),
       },
     ],
   };
@@ -856,8 +884,11 @@ function createRecordingDatabase(store) {
 }
 
 function buildGoldenSeed() {
-  const metadata = loreMetadata();
+  const metadata = runtimeLoreMetadata();
   const sparseDelta = sparseDeltaPayload();
+  const runtimePassageRequest = passageRequest(
+    passageCommitmentInput(storyView(), runtimeLoreMetadata),
+  );
   const namespaceCommitment = commitmentNamespace({
     deploymentId: '00000000-0000-4000-8000-000000000099',
     endpoint: 'http://127.0.0.1:19000',
@@ -884,6 +915,14 @@ function buildGoldenSeed() {
         campaign_id: '00000000-0000-4000-8000-000000000001',
         owner_id: null,
         reference_purpose: null,
+      },
+      {
+        id: '00000000-0000-4000-8000-0000000000c1',
+        scope_id: '00000000-0000-4000-8000-0000000000c3',
+        kind: 'reference',
+        campaign_id: null,
+        owner_id: 'owner',
+        reference_purpose: 'world',
       },
     ],
     library_attachment_set: [
@@ -1015,8 +1054,8 @@ function buildGoldenSeed() {
         seal_id: '00000000-0000-4000-8000-000000000015',
         scope_id: STORY_SCOPE_ID,
         namespace_digest: DIGEST.namespace,
-        request_canonical: CANONICAL.passageRequest,
-        request_digest: DIGEST.passageRequest,
+        request_canonical: runtimePassageRequest.canonical,
+        request_digest: runtimePassageRequest.digest,
         result_ref_id: RESULT_REF.id,
         result_digest: RESULT_REF.digest,
         body_ref_id: '00000000-0000-4000-8000-000000000014',
@@ -1082,7 +1121,7 @@ function buildMissionAuthority(overrides = {}) {
       title: 'Scene',
       paragraphs: ['a\u0000b'],
       selected,
-      evidence: [loreEvidence(view)],
+      evidence: [],
     }),
     checkHistoricalAdoption: async () => {
       throw new LibraryError('not-found');
@@ -1431,6 +1470,26 @@ describe('adoptPrepared through public publication (recording store)', () => {
       second = await service.publication.adoptPrepared(tx, input, PREPARED_REF_RUNTIME);
     });
     assert.equal(first.receipt.id, second.receipt.id);
+    const adopted = store.committed.library_root.find(
+      (row) => row.id === '00000000-0000-4000-8000-000000000019',
+    );
+    assert.equal(adopted.member_count, 3);
+    for (const [slot, version] of [
+      ['00000000-0000-4000-8000-000000000032', '00000000-0000-4000-8000-00000000001e'],
+    ]) {
+      assert.ok(
+        store.committed.library_member_version.some(
+          (row) => row.slot_id === slot && row.id === version && row.ordinal === 2,
+        ),
+      );
+    }
+    assert.ok(
+      store.committed.library_member_slot.some(
+        (row) =>
+          row.id === '00000000-0000-4000-8000-000000000032' &&
+          row.path === 'scenes/00000000-0000-4000-8000-000000000018.json',
+      ),
+    );
     assert.equal(first.receipt.digest, second.receipt.digest);
     assert.equal(
       store.committed.library_root.filter(

@@ -83,9 +83,12 @@ import {
   assertConsultationSourceRole,
   assertCandidateProvenance,
   assertEvidenceListShape,
+  assertEvidenceSnapshotDigest,
   assertEvidenceSourcePolicy,
   assertEvidenceTargetPolicy,
   assertSealConsultationSourceRole,
+  buildEvidenceSnapshot,
+  type EvidenceSnapshotEntry,
   isConsultationEvidence,
   projectDocumentContent,
   verifyConsultationEvidenceBytes,
@@ -175,6 +178,8 @@ export type MutationDispatchResult = Readonly<{
   permitId: UUID;
   attemptNumber: 1 | 2;
   confirmedRevision: ConfirmedRevisionRef;
+  /** Verified evidence-snapshot digest (empty-evidence digest when no consultations). */
+  evidenceSnapshotDigest: Sha256;
 }>;
 
 const QUARANTINE_DOCUMENT_VERSIONING_CODES = new Set([
@@ -1527,37 +1532,109 @@ type ConsultationSourceRef = Readonly<{
 }>;
 
 /**
- * Final-transaction recheck: re-select every consulted source under current grants
- * and re-apply the source policy; when a captured identity exists it must be identical.
+ * Recompute the exact evidence snapshot under current authority: reload consultation records,
+ * re-select every consulted source (exact member, revision, namespace), re-apply the source
+ * policy for every relationship and return the snapshot digest. Only the entry read is
+ * deduplicated by consultation ID; repeated IDs must be fully record-equal.
  */
-async function recheckSelectedSources(
+async function computeEvidenceSnapshotDigest(
+  deps: WorkbenchDependencies,
   tx: Transaction,
+  scope: MissionScope,
   view: KnowledgeView,
   grants: readonly GrantTuple[],
-  evidence: readonly EvidenceRef[],
-  captured: ReadonlyMap<UUID, ConsultationSourceRef> | null,
-  namespaces: readonly NamespaceConfig[],
-): Promise<void> {
-  for (const entry of evidence) {
-    if (!isConsultationEvidence(entry)) {
-      continue;
-    }
-    const current = await resolveConsultationSource(tx, view, grants, entry.handle, namespaces);
-    assertEvidenceSourcePolicy(entry.relation, current);
-    const before = captured?.get(entry.consultationId);
-    if (
-      before !== undefined &&
-      (before.d01Ref.documentId !== current.d01Ref.documentId ||
-        before.d01Ref.generation !== current.d01Ref.generation ||
-        before.role !== current.role ||
-        before.authority !== current.authority ||
-        before.visibility !== current.visibility ||
-        before.shelfKind !== current.shelfKind ||
-        before.purpose !== current.purpose)
-    ) {
-      throw new LibraryError('conflict');
+  evidenceLists: readonly (readonly EvidenceRef[])[],
+): Promise<Sha256> {
+  const ids = distinctConsultationIdsFromEvidence(evidenceLists);
+  if (ids.length === 0) {
+    return buildEvidenceSnapshot([]).digest;
+  }
+  const records = await deps.authority.checkConsultations(tx, scope, ids);
+  if (records.length !== ids.length) {
+    throw new LibraryError('not-eligible');
+  }
+  const recordById = new Map(records.map((record) => [record.consultationId, record]));
+  const entries: EvidenceSnapshotEntry[] = [];
+  for (const list of evidenceLists) {
+    for (const entry of list) {
+      if (!isConsultationEvidence(entry)) {
+        continue;
+      }
+      const record = recordById.get(entry.consultationId);
+      if (record === undefined || !missionScopeEqual(record.scope, scope)) {
+        throw new LibraryError('not-eligible');
+      }
+      verifyConsultationEvidenceBytesAgainstRecord(entry, record);
+      const selected = await selectEvidenceMember(tx, {
+        view,
+        grants,
+        handle: entry.handle,
+        namespaces: deps.namespaces,
+      });
+      const { member } = selected;
+      assertEvidenceSourcePolicy(entry.relation, {
+        role: member.row.role,
+        authority: member.row.authority,
+        purpose: selected.purpose,
+      });
+      entries.push({
+        consultationId: entry.consultationId,
+        scope: record.scope,
+        handle: entry.handle,
+        projectionId: entry.projectionId,
+        offset: entry.offset,
+        actualLength: entry.length,
+        sliceSha256: entry.sliceSha256,
+        capturedGrantTuples: record.capturedGrantTuples,
+        libraryId: member.libraryId,
+        root: selected.root,
+        attachmentId: member.attachmentId,
+        slotId: member.row.slotId,
+        memberVersionId: member.row.versionId,
+        document: {
+          documentId: member.d01Ref.documentId,
+          revisionId: member.d01Ref.revisionId,
+          generation: member.d01Ref.generation,
+        },
+        namespace: {
+          storageScopeId: member.namespaceRef.storageScopeId,
+          namespaceDigest: member.namespaceRef.namespaceDigest,
+          descriptor: member.descriptor,
+        },
+        role: member.row.role,
+        authority: member.row.authority,
+        visibility: member.row.visibility,
+        shelfKind: selected.shelfKind,
+        purpose: selected.purpose,
+      });
     }
   }
+  return buildEvidenceSnapshot(entries).digest;
+}
+
+/** Recompute and require equality with the verified digest; never accepts an absent digest. */
+async function recheckEvidenceSnapshot(
+  deps: WorkbenchDependencies,
+  tx: Transaction,
+  scope: MissionScope,
+  view: KnowledgeView,
+  grants: readonly GrantTuple[],
+  evidenceLists: readonly (readonly EvidenceRef[])[],
+  expected: Sha256 | undefined,
+): Promise<void> {
+  if (expected === undefined) {
+    throw new LibraryError('invalid-input');
+  }
+  const verified = parseSha256(expected);
+  const actual = await computeEvidenceSnapshotDigest(
+    deps,
+    tx,
+    scope,
+    view,
+    grants,
+    evidenceLists,
+  );
+  assertEvidenceSnapshotDigest(verified, actual);
 }
 
 async function resolveConsultationSource(
@@ -1594,6 +1671,7 @@ async function loadPendingMutationContext(
     consultations: readonly ConsultationRecord[];
     consultationSources: ReadonlyMap<UUID, ConsultationSourceRef>;
     target: EvidenceTargetFacts | null;
+    evidenceSnapshotDigest: Sha256;
   }>
 > {
   return deps.database.transaction(libraryPolicy('read', remainingMs), async (tx) => {
@@ -1664,6 +1742,14 @@ async function loadPendingMutationContext(
       mutationRow,
       request.mutation,
     );
+    const evidenceSnapshotDigest = await computeEvidenceSnapshotDigest(
+      deps,
+      tx,
+      scope,
+      view,
+      grantTuplesFromStageRow(stageRow),
+      [provenance],
+    );
 
     return {
       stageId: stageRow.id as UUID,
@@ -1671,6 +1757,7 @@ async function loadPendingMutationContext(
       consultations,
       consultationSources,
       target,
+      evidenceSnapshotDigest,
     };
   });
 }
@@ -1759,6 +1846,7 @@ async function issueConfirmedMutationPermit(
   mutationRow: typeof libraryMutation.$inferSelect,
   consultations: readonly ConsultationRecord[],
   consultationSources: ReadonlyMap<UUID, ConsultationSourceRef>,
+  evidenceSnapshotDigest: Sha256,
   remainingMs: number,
 ): Promise<ConfirmedMutationPermit> {
   const { scope, view, request } = input;
@@ -1794,18 +1882,15 @@ async function issueConfirmedMutationPermit(
           mode: 'write',
         });
 
-        if (request.mutation.kind !== 'create-scratch' &&
-          request.mutation.kind !== 'revise-scratch' &&
-          request.mutation.kind !== 'discard') {
-          await recheckSelectedSources(
-            tx,
-            view,
-            binding.grants,
-            request.mutation.provenance,
-            consultationSources,
-            deps.namespaces,
-          );
-        }
+        await recheckEvidenceSnapshot(
+          deps,
+          tx,
+          scope,
+          view,
+          binding.grants,
+          [mutationProvenance(request.mutation)],
+          evidenceSnapshotDigest,
+        );
 
         const [stageRow] = await libraryQuery(tx)
           .select()
@@ -2264,6 +2349,7 @@ export async function dispatchMutation(
     pending.mutationRow,
     pending.consultations,
     pending.consultationSources,
+    pending.evidenceSnapshotDigest,
     remainingMs,
   );
 
@@ -2282,6 +2368,7 @@ export async function dispatchMutation(
     permitId: confirmed.permitId,
     attemptNumber: confirmed.attemptNumber,
     confirmedRevision,
+    evidenceSnapshotDigest: pending.evidenceSnapshotDigest,
   };
 }
 
@@ -2763,21 +2850,16 @@ async function runMutationSettleTransaction(
           grants: binding.grants,
           mode: 'write',
         });
-        if (
-          request.mutation.kind !== 'create-scratch' &&
-          request.mutation.kind !== 'revise-scratch' &&
-          request.mutation.kind !== 'discard'
-        ) {
-          // re-select exact current source identity and re-apply source policy
-          await recheckSelectedSources(
-            tx,
-            view,
-            binding.grants,
-            request.mutation.provenance,
-            null,
-            deps.namespaces,
-          );
-        }
+        // Evidence snapshot is recomputed and compared BEFORE any pointer or artifact write.
+        await recheckEvidenceSnapshot(
+          deps,
+          tx,
+          scope,
+          view,
+          binding.grants,
+          [mutationProvenance(request.mutation)],
+          dispatchResult.evidenceSnapshotDigest,
+        );
 
         const [stageRow] = await libraryQuery(tx)
           .select()
@@ -3104,6 +3186,7 @@ type RecoverPermitIssue = Readonly<{
   attemptNumber: 1 | 2;
   slot: EffectSlot;
   confirmedRevision?: ConfirmedRevisionRef;
+  evidenceSnapshotDigest: Sha256;
 }>;
 
 async function issueRecoveredMutationPermit(
@@ -3221,6 +3304,15 @@ async function issueRecoveredMutationPermit(
           grants: binding.grants,
           mode: 'write',
         });
+        await recheckEvidenceSnapshot(
+          deps,
+          tx,
+          scope,
+          binding.view,
+          binding.grants,
+          [mutationProvenance(request.mutation)],
+          pending.evidenceSnapshotDigest,
+        );
 
         const [stageRow] = await libraryQuery(tx)
           .select()
@@ -3299,6 +3391,7 @@ async function issueRecoveredMutationPermit(
             attemptNumber: current.attemptNumber,
             slot,
             confirmedRevision: current.confirmedRef,
+            evidenceSnapshotDigest: pending.evidenceSnapshotDigest,
           };
         }
 
@@ -3358,6 +3451,7 @@ async function issueRecoveredMutationPermit(
           permitId: attempt.permitId,
           attemptNumber: attempt.attemptNumber,
           slot: confirmed,
+          evidenceSnapshotDigest: pending.evidenceSnapshotDigest,
         };
       },
     );
@@ -3430,6 +3524,7 @@ export async function recoverMutation(
       permitId,
       attemptNumber,
       confirmedRevision,
+      evidenceSnapshotDigest: recovered.evidenceSnapshotDigest,
     },
     remainingMs,
   );
@@ -3596,6 +3691,8 @@ export type SealBodyVerifiedSnapshot = Readonly<{
   capturedGrantTuples: readonly GrantTuple[];
   sealCommitment: Commitment;
   reservedSealId: UUID;
+  /** Verified evidence-snapshot digest over body and selected-artifact evidence. */
+  evidenceSnapshotDigest: Sha256;
 }>;
 
 function sortArtifactRefsById(refs: readonly ArtifactRef[]): ArtifactRef[] {
@@ -3703,6 +3800,7 @@ type SealBodyTransactionCapture = Readonly<{
   consultationSources: ReadonlyMap<UUID, ConsultationSourceRef>;
   evidenceLists: readonly (readonly EvidenceRef[])[];
   evidenceTargets: readonly (EvidenceTargetFacts | null)[];
+  evidenceSnapshotDigest: Sha256;
 }>;
 
 async function verifySealBodyTransaction(
@@ -3918,7 +4016,16 @@ async function verifySealBodyTransaction(
       }
     }
 
-  return {
+    const evidenceSnapshotDigest = await computeEvidenceSnapshotDigest(
+      deps,
+      tx,
+      scope,
+      view,
+      binding.grants,
+      evidenceLists,
+    );
+
+    return {
       validated: {
         ...validated,
         selected: sortedBodySelected,
@@ -3930,6 +4037,7 @@ async function verifySealBodyTransaction(
       consultationSources,
       evidenceLists,
       evidenceTargets,
+      evidenceSnapshotDigest,
     };
   });
 }
@@ -4091,6 +4199,7 @@ export async function verifySealBody(
     capturedGrantTuples: capture.grants,
     sealCommitment,
     reservedSealId,
+    evidenceSnapshotDigest: capture.evidenceSnapshotDigest,
   };
 }
 
@@ -4115,6 +4224,7 @@ type CapturedSealCommitInput = Readonly<{
   capturedGrantTuples: readonly GrantTuple[];
   reservedSealId: UUID;
   sealCommitment: Commitment;
+  evidenceSnapshotDigest: Sha256;
 }>;
 
 async function runCommitSealTransaction(
@@ -4161,15 +4271,10 @@ async function runCommitSealTransaction(
       mode: 'write',
     });
 
-    await recheckSelectedSources(
-      tx,
-      captured.view,
-      binding.grants,
-      validated.evidence,
-      null,
-      deps.namespaces,
-    );
-    // artifact-provenance lists: read from the exact selected candidate versions in this transaction
+    // Reconstruct exact selected artifact evidence from the selected candidate versions in this
+    // transaction, reload consultation records, reselect sources and compare the snapshot digest
+    // BEFORE any seal write.
+    const sealEvidenceLists: (readonly EvidenceRef[])[] = [validated.evidence];
     for (const ref of sortArtifactRefsById(validated.selected)) {
       const versionRow = await loadActiveArtifactVersion(
         tx,
@@ -4179,14 +4284,6 @@ async function runCommitSealTransaction(
       );
       const meta = parseMemberMetadata(versionRow.metadata);
       assertEvidenceListShape(meta.provenance);
-      await recheckSelectedSources(
-        tx,
-        captured.view,
-        binding.grants,
-        meta.provenance,
-        null,
-        deps.namespaces,
-      );
       for (const entry of meta.provenance) {
         if (isConsultationEvidence(entry)) {
           assertEvidenceTargetPolicy(entry.relation, {
@@ -4195,7 +4292,17 @@ async function runCommitSealTransaction(
           });
         }
       }
+      sealEvidenceLists.push(meta.provenance);
     }
+    await recheckEvidenceSnapshot(
+      deps,
+      tx,
+      captured.scope,
+      captured.view,
+      binding.grants,
+      sealEvidenceLists,
+      captured.evidenceSnapshotDigest,
+    );
 
     const [stageRow] = await libraryQuery(tx)
       .select()
@@ -4403,6 +4510,7 @@ export async function commitSeal(
     capturedGrantTuples: parsed.capturedGrantTuples,
     reservedSealId: parseUuid(parsed.reservedSealId),
     sealCommitment: parsed.sealCommitment,
+    evidenceSnapshotDigest: parseSha256(parsed.evidenceSnapshotDigest),
   };
 
   if (!missionScopeEqual(captured.scope, boundScope)) {

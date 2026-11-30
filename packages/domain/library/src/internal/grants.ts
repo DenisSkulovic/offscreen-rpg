@@ -6,6 +6,7 @@ import type { GrantTuple, KnowledgeView, Purpose } from '../contracts/index.js';
 import {
   libraryAttachment,
   libraryAttachmentGrant,
+  libraryCollection,
   libraryRelease,
 } from '../persistence/schema.js';
 import { LibraryError } from '../server/capture.js';
@@ -27,7 +28,13 @@ export type AttachmentRowFacts = Readonly<{
   purpose: string;
   releaseId: string;
 }>;
-export type ReleaseRowFacts = Readonly<{ id: string; epoch: number; eligibility: string }>;
+export type ReleaseRowFacts = Readonly<{
+  id: string;
+  epoch: number;
+  eligibility: string;
+  /** Actual reference collection purpose of the admitted release's library. */
+  collectionPurpose?: string | null;
+}>;
 export type GrantRowFacts = Readonly<{
   setId: string;
   attachmentId: string;
@@ -52,7 +59,10 @@ function refuse(): never {
 /**
  * Pure decision: the rows read for the exact attachment set must correspond
  * one-to-one with the COMPLETE expected reference grant vector.
- * `purposes`, when given, maps attachment id to the required purpose.
+ * The required purpose is the ACTUAL reference collection purpose of the
+ * admitted release (`ReleaseRowFacts.collectionPurpose`); a missing
+ * collection purpose refuses. The optional `purposes` map may only add a
+ * further constraint, never replace the collection check.
  */
 export function assertCompleteGrantVector(
   expected: readonly GrantTuple[],
@@ -109,6 +119,13 @@ export function assertCompleteGrantVector(
     if (attachment.releaseId !== tuple[1] || release === undefined) {
       refuse();
     }
+    if (
+      release.collectionPurpose === undefined ||
+      release.collectionPurpose === null ||
+      attachment.purpose !== release.collectionPurpose
+    ) {
+      refuse();
+    }
     if (release.epoch !== tuple[2] || release.eligibility !== 'active') {
       refuse();
     }
@@ -133,11 +150,13 @@ type GrantQueryTx = NodePgTransaction<
   {
     libraryAttachment: typeof libraryAttachment;
     libraryAttachmentGrant: typeof libraryAttachmentGrant;
+    libraryCollection: typeof libraryCollection;
     libraryRelease: typeof libraryRelease;
   },
   ExtractTablesWithRelations<{
     libraryAttachment: typeof libraryAttachment;
     libraryAttachmentGrant: typeof libraryAttachmentGrant;
+    libraryCollection: typeof libraryCollection;
     libraryRelease: typeof libraryRelease;
   }>
 >;
@@ -158,30 +177,51 @@ export async function validateCurrentGrants(
 ): Promise<void> {
   const db = tx as unknown as GrantQueryTx;
   const setRow = await loadAttachmentSet(tx, input.view);
+  // Query by the exact attachment SET (not by supplied grant IDs) so unexpected
+  // attachment/grant rows are visible to the pure check and refuse.
   const attachments = await db
     .select()
     .from(libraryAttachment)
     .where(eq(libraryAttachment.setId, setRow.id));
-  // Lock targets come from the captured vector so a foreign row cannot widen them;
-  // the pure check then refuses any row-count/membership divergence.
-  const releaseIds = sortedLockOrder(input.grants.map((tuple) => tuple[1]));
-  const grantIds = sortedLockOrder(input.grants.map((tuple) => tuple[3]));
+  const releaseIds = sortedLockOrder([
+    ...input.grants.map((tuple) => tuple[1]),
+    ...attachments.map((row) => row.releaseId),
+  ]);
   let releases: ReleaseRowFacts[] = [];
-  let grants: GrantRowFacts[] = [];
   if (releaseIds.length > 0) {
     const releaseQuery = db
       .select()
       .from(libraryRelease)
       .where(inArray(libraryRelease.id, releaseIds))
       .orderBy(asc(libraryRelease.id));
-    releases = await (input.mode === 'write' ? releaseQuery.for('share') : releaseQuery);
-    const grantQuery = db
-      .select()
-      .from(libraryAttachmentGrant)
-      .where(inArray(libraryAttachmentGrant.grantId, grantIds))
-      .orderBy(asc(libraryAttachmentGrant.grantId));
-    grants = await (input.mode === 'write' ? grantQuery.for('share') : grantQuery);
+    // Write mode: release rows FOR SHARE first (ascending UUID), then grants.
+    const releaseRows = await (input.mode === 'write' ? releaseQuery.for('share') : releaseQuery);
+    // Purpose is derived from the admitted release's actual collection
+    // (plain SELECT; collection purpose is immutable).
+    const libraryIds = [...new Set(releaseRows.map((row) => row.libraryId))];
+    const collections =
+      libraryIds.length === 0
+        ? []
+        : await db
+            .select()
+            .from(libraryCollection)
+            .where(inArray(libraryCollection.id, libraryIds));
+    const purposeByLibrary = new Map(collections.map((row) => [row.id, row.referencePurpose]));
+    releases = releaseRows.map((row) => ({
+      id: row.id,
+      epoch: row.epoch,
+      eligibility: row.eligibility,
+      collectionPurpose: purposeByLibrary.get(row.libraryId) ?? null,
+    }));
   }
+  const grantQuery = db
+    .select()
+    .from(libraryAttachmentGrant)
+    .where(eq(libraryAttachmentGrant.setId, setRow.id))
+    .orderBy(asc(libraryAttachmentGrant.grantId));
+  const grants: GrantRowFacts[] = await (input.mode === 'write'
+    ? grantQuery.for('share')
+    : grantQuery);
   assertCompleteGrantVector(input.grants, {
     setId: setRow.id,
     attachments,
