@@ -14,6 +14,7 @@ import * as auth from '../src/registry/auth.js';
 import * as outbox from '../src/registry/outbox.js';
 import * as qa from '../src/registry/qa.js';
 import * as story from '../src/registry/story.js';
+import * as storyExecution from '../src/registry/story-execution.js';
 import * as registry from '../src/registry/index.js';
 import {
   accountRelations as sourceAccountRelations,
@@ -79,7 +80,7 @@ function assertRegistry(
   assert.deepEqual([...names].sort(), [...expectedNames].sort(), 'terminal/registry table inventory mismatch');
 }
 
-const partitions = [auth, story, admin, qa, outbox];
+const partitions = [auth, story, storyExecution, admin, qa, outbox];
 
 test('actual explicit registry and root exports match rolling terminal identity', () => {
   assertRegistry(partitions, registry, terminalNames());
@@ -92,8 +93,8 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
   assert.equal(omitted, auth.user);
   const { user: omittedRoot, ...withoutRootUser } = registry;
   assert.equal(omittedRoot, auth.user);
-  assert.throws(() => assertRegistry([withoutUser, story, admin, qa, outbox], registry, expected), /root\/partition/);
-  assert.throws(() => assertRegistry([withoutUser, story, admin, qa, outbox], withoutRootUser, expected), /terminal\/registry/);
+  assert.throws(() => assertRegistry([withoutUser, story, storyExecution, admin, qa, outbox], registry, expected), /root\/partition/);
+  assert.throws(() => assertRegistry([withoutUser, story, storyExecution, admin, qa, outbox], withoutRootUser, expected), /terminal\/registry/);
   const extra = pgTable('dbf_guard_unexpected', { id: integer('id').primaryKey() });
   assert.throws(() => assertRegistry([...partitions, { extra }], { ...registry, extra }, expected), /terminal\/registry/);
   assert.throws(() => assertRegistry(partitions, { ...registry, user: extra }, expected), /root export object identity/);

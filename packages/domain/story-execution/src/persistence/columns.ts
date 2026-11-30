@@ -46,9 +46,17 @@ export const textBound = (c: Col, max: number): SQL =>
 export const bytesBound = (c: Col, max: number): SQL =>
   sql`octet_length(${c}) BETWEEN 1 AND ${sql.raw(String(max))}`;
 
-/** Finite string domain. */
+/**
+ * Finite string domain. DDL cannot carry bind parameters, so the fixed constant
+ * values are emitted as quoted literals after a strict shape check.
+ */
 export const oneOf = (c: Col, values: readonly string[]): SQL =>
   sql`${c} IN (${sql.join(
-    values.map((v) => sql`${v}`),
+    values.map((v) => {
+      if (!/^[a-z0-9][a-z0-9.-]*$/.test(v)) {
+        throw new Error(`Unsafe finite-set literal: ${v}`);
+      }
+      return sql.raw(`'${v}'`);
+    }),
     sql`, `,
   )})`;
