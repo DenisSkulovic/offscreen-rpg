@@ -15,7 +15,7 @@ These are **judgment estimates of completed versus remaining engineering effort 
 | Platform & durable runtime | ~70% | ~30% | `■■■■■■■■■■■■■■□□□□□□` substantial local infrastructure and native Temporal host; DER planning READY, Worker recovery and exact consumer proof outstanding |
 | API, identity & web host | ~45% | ~55% | `■■■■■■■■■□□□□□□□□□□□` API E1 source accepted; native and Next integration remain separate; authenticated integration and durable product API delivery (D08/D09) still missing |
 | Versioned knowledge & Workbench | ~35% | ~65% | `■■■■■■■□□□□□□□□□□□□□` D01 E1 implemented and native component qualified; D02 Library/Workbench and joint application integration still outstanding |
-| Storyteller & guarded inference | ~20% | ~80% | `■■■■□□□□□□□□□□□□□□□□` D03 architecture ratified, all 16 Changes independently construction-ready; source commission separate; real guarded domain mission not established |
+| Storyteller & guarded inference | ~25% | ~75% | `■■■■■□□□□□□□□□□□□□□□` isolated narrative-v1 component accepted and fixture-proven; D03 source still uncommissioned; real guarded execution and ST-J1–J4 not established |
 | Campaign authority & joint play | ~10% | ~90% | `■■□□□□□□□□□□□□□□□□□□` campaign authority Design selected; narrative-only successor and end-to-end result not demonstrated |
 | **Overall** | **~35%** | **~65%** | `■■■■■■■□□□□□□□□□□□□□` provisional effort/risk weighting, not gameplay completeness |
 
@@ -25,9 +25,9 @@ Rough weights: platform/runtime 20%, edge 15%, knowledge 20%, Storyteller/infere
 
 | State | Human-readable outcome |
 | --- | --- |
-| Established, bounded | Local distributed infrastructure, observability, Temporal host, initial generic agent foundation and qualified D01 revision engine |
+| Established, bounded | Local distributed infrastructure, observability, Temporal host, initial generic agent foundation, qualified D01 revision engine, and the isolated Storyteller narrative-v1 component |
 | In flight | Reliable developer activation/Worker qualification, database remaining gates, API E1 source accepted, Next E1 separate; native adoption deferred; D03 independently construction-ready; Library/Workbench and campaign authority in flight; E4 and harness accepted |
-| Missing | Authenticated Next-to-Nest integration, real durable application operations, domain-governed Library/Workbench, guarded model execution, new campaign authority, Storyteller mission and actual integrated player path |
+| Missing | Authenticated Next-to-Nest integration, real durable application operations, domain-governed Library/Workbench, guarded model execution, new campaign authority, Storyteller joint integration (ST-J1–J4) and actual integrated player path |
 | Finish line | A real authenticated campaign advances through at least five model-authored scenes (aim for ten), retaining choices and facts after reload |
 
 ```mermaid

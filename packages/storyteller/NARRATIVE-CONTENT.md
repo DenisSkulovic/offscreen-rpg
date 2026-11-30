@@ -1,6 +1,6 @@
 # Narrative Storyteller E1 | profession and content
 
-**Selected, not implemented:** Owner-ratified isolated D05 E1 at `37eb5d7a5dc8170a297913686c510122262cee92` on 2026-11-30; [independent pass 02](https://github.com/DenisSkulovic/offscreen-rpg/blob/d0e58167c0acb9873dafc3512ce0b358ee7e74e7/work/designs/open/storyteller-mission/committee/pass-02.md) DEFENDED (0 Critical/High). No runtime activation, joint ABI, implementation commission or qualification is implied. Existing legacy route remains unchanged.
+**Implemented isolated component, not activated:** Owner accepted the qualified isolated component at `7763ad3e6185810e7ad457daa917828b6b09405e` on 2026-11-30. The profession release in this contract is the content pinned by the implemented `narrative-v1` package. [Pass 02](../../work/designs/archive/storyteller-mission/committee/pass-02.md) remains DEFENDED. ST-J1–J4 stay held. This is not real Storyteller execution, native qualification, provider eligibility, or production activation. The legacy route is unchanged.
 
 ## 1. Identity is not an execution instance
 
