@@ -6,8 +6,8 @@
 
 ```mermaid
 flowchart TD
-  A[Authenticated Home] --> M[My Stories]
-  A --> B[Create a life]
+  A[Authenticated arrival: policy open] --> M[My Stories]
+  A --> B[Create a story]
   A --> C[Continue into a story]
   M --> C
   A -. concept .-> T[Storytellers]
@@ -25,7 +25,7 @@ flowchart TD
   G -. reusable experience .-> B
 ```
 
-Not every conceptual node is a live destination. The global Storytellers concept is distinct from contextual in-story Storyteller activity; its relationship to the creative environment is unresolved. Home is the game-like main menu, separate from My Stories; see [HOME](HOME.md). Play condition and organization are orthogonal; an old story stays available without inventing fiction or progress. A story may have no body, map, mechanics, clock or overarching plot. Source identity, authority and visibility remain independent of UI grouping. Settings/account/authoring should not dominate the reading surface. Roles (player, reader, director, explorer, creator, curator, account holder) are jobs, not user-permission roles or mandatory tabs.
+Not every conceptual node is a live destination. The global Storytellers concept is distinct from contextual in-story Storyteller activity; its relationship to the creative environment is unresolved. Home is a game-like threshold candidate, not an obligatory destination; returning and choosing may share an environment or a direct switcher. See [HOME](HOME.md). Play condition and organization are orthogonal; an old story stays available without inventing fiction or progress. A story may have no body, map, mechanics, clock or overarching plot. Source identity, authority and visibility remain independent of UI grouping. Settings/account/authoring should not dominate the reading surface. Roles (player, reader, director, explorer, creator, curator, account holder) are jobs, not user-permission roles or mandatory tabs.
 
 ## 2. Successor design territory and bounded interfaces
 

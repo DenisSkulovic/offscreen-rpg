@@ -10,8 +10,8 @@ The account holder, player, reader, director, explorer, creator and curator are 
 
 | Environment | Primary job and attention | Secondary or later | Explicit anti-pattern |
 | --- | --- | --- | --- |
-| Home | Return to a life, or begin the first one | A truthful, quiet indication of relevant pending state | A collection grid, dashboard, permanent header |
-| My Stories | Recognize and choose among lives | Drafts, pending launch, organization, discovery | Combining every collection-management task with Home |
+| Arrival / Home candidate | Return to a story, or begin the first one | A truthful, quiet indication of relevant pending state | A collection grid, dashboard, permanent header |
+| My Stories | Recognize and choose among stories | Drafts, pending launch, organization, discovery | Forcing collection management into simple resume; mandatory Home detour |
 | Storytellers (candidate) | Discover and understand creative personalities | Profiles and supported selection; meaning/scope open | Worker console, private mission workspace |
 | Creation | Express a premise or select prepared experience; start | Optional supported customization, later fork and authoring entries | Mandatory preview/review/Start; required character or rules |
 | Story | Read the present, choose, see truthful consequence preparation | Journal, contextual knowledge, direction | Always-on workspace sidebar, admin concepts, fixed-height book |
@@ -21,7 +21,7 @@ The account holder, player, reader, director, explorer, creator and curator are 
 
 ## 2. Destination and navigation candidate
 
-Home and My Stories are distinct semantic destinations. The authenticated landing URL and routing change required for Home remain open; preserve existing useful entry points unless a justified compatible cutover is selected. The route table is a prior source-informed compatibility map, not a frozen navigation or shell specification. The public home, demo, staff, developer and legacy draft paths retain their existing contract. Proposed new composition operates **inside** the current authorized page and hydration boundaries, not in the shared authentication layout; that layout also serves routes such as Chamber. Global private provider alone is not object authorization. No production placeholder page or dead link for a missing feature.
+Returning and choosing are distinct semantic jobs; whether Home and My Stories are separate destinations remains open under the [arrival comparison](HOME.md#2-arrival-switching-and-re-entry-comparison). The authenticated landing URL and any routing change remain open; preserve existing useful entry points unless a justified compatible cutover is selected. The route table is a prior source-informed compatibility map, not a frozen navigation or shell specification. The public home, demo, staff, developer and legacy draft paths retain their existing contract. Proposed new composition operates **inside** the current authorized page and hydration boundaries, not in the shared authentication layout; that layout also serves routes such as Chamber. Global private provider alone is not object authorization. No production placeholder page or dead link for a missing feature.
 
 | Semantic destination | E1 actual route / view | Navigation rule |
 | --- | --- | --- |
@@ -47,8 +47,8 @@ An old saved life remains a life. Do not infer completion, pause, unread state, 
 
 | Journey | Entry and primary result | Interruption / boundary |
 | --- | --- | --- |
-| First return, empty account | Home offers Begin a story; My Stories remains separate | Verified empty only; loading/denied/offline not empty |
-| Return to latest played life | Home Continue opens authorized current story, not a new generation | Last played distinct from modified; if unsupported use honest fallback per [HOME](HOME.md) |
+| First return, empty account | Selected arrival offers Begin a story; collection role remains distinct | Verified empty only; loading/denied/offline not empty |
+| Return to latest played story | Selected arrival opens authorized current story, not a new generation | Last played distinct from modified; if unsupported use honest fallback per [HOME](HOME.md) |
 | Return after months | Select recognizable saved life; show current authorized scene and actual choice/status | No expiration by inactivity; no forced recap or generation |
 | New prompt | Create one verbatim prompt, supported optional fields, one launch, recover status then open ready story | Existing stable launch identity and form snapshot; no duplicate submit; do not imply catalogue exists |
 | Prepared experience | Server-supplied experience with Play and supported customization | Current `NewStoryPage` passes `presets={[]}`. E1 conditional rendering/fixture only unless an authorized existing real catalogue is separately established. |
@@ -65,7 +65,7 @@ The proposed global Storytellers environment is for creative personalities, not 
 
 ## 6. Composition deliberately reopened
 
-The owner rejected the earlier lab's conventional top navigation and POC-like arrangement. Do not select editorial, rail or book compositions as the reader baseline. Each environment deserves a composition based on its job; the same navigation vocabulary need not imply identical permanent chrome. Think in layers: atmosphere, active environment, navigation, focused interaction. Home now has a concrete candidate in [HOME](HOME.md). Later spaces remain open, including where and how to summon history while reading. No mandatory right-hand scene list or permanent book; do not make those exclusions foreclose a useful contextual history affordance. No final palette, typography, art or animation selected.
+The owner rejected the earlier lab's conventional top navigation and POC-like arrangement. Do not select editorial, rail or book compositions as the reader baseline. Each environment deserves a composition based on its job; the same navigation vocabulary need not imply identical permanent chrome. Think in layers: atmosphere, active environment, navigation, focused interaction. Home has a concrete threshold candidate and two arrival challengers in [HOME](HOME.md); no mandatory landing or global furniture selected. Later spaces remain open, including where and how to summon history while reading. No mandatory right-hand scene list or permanent book; do not make those exclusions foreclose a useful contextual history affordance. No final palette, typography, art or animation selected.
 
 ## 7. Design-for-change tests and ownership
 

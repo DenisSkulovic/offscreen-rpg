@@ -11,7 +11,7 @@ The owner explicitly reactivates the deferred player-experience investigation wi
 | Read | Responsibility |
 | --- | --- |
 | [VISION](VISION.md) | Owner-corrected playable-story premise, consultation synthesis and future design discriminators; read first |
-| [SCOPE](SCOPE.md) | Proposed E1 outcome, physical realization boundary, exclusions, source anchors and exit proof |
+| [SCOPE](SCOPE.md#delivery-register-and-stopping-rule) | E1 outcome, live delivery register, stopping rule, exclusions, source anchors and exit proof |
 | [HORIZON](HORIZON.md) | Low-resolution surrounding product map, future design slices, ownership and seams |
 | [PRODUCT](PRODUCT.md) | Product-wide map, journey semantics and decision status |
 | [HOME](HOME.md) | Current Home and global navigation direction; contents, states, flows, E1 boundary and open questions |
@@ -23,10 +23,10 @@ The owner explicitly reactivates the deferred player-experience investigation wi
 
 ## Current workshop checkpoint
 
-Verified main `9eb719e7f873c15cf6e44bb7de65d0269458fbb8`. The owner corrects the fundamental premise: the persistent unit is a playable story, not one fictional life; cast, participation, viewpoint and scale can change. [VISION](VISION.md) records that direction and dispositions of all eight consultation recommendations. Home, collection, navigation and the in-story spaces remain design hypotheses. The prior lab remains rejected as a product direction, retained as historical engineering evidence. No final visual or architectural decision is ratified; E1 remains bounded.
+Verified main `510f5bd3fe038b8ceba0c0152357ec59a0586b59`. Canonical playable-story vision is persisted; owner confirms E1 owns product documentation, experience and frontend scaffolding. [SCOPE](SCOPE.md#delivery-register-and-stopping-rule) records done, in-progress, todo and excluded work, with creative and formal design stopping conditions. [HOME](HOME.md) compares threshold, direct return and collection-led arrival at paper level; no landing model or navigation layout selected. Next work is the choosing/switching journey and representative interactive comparisons, then story interaction and memory. Original consultancy receipt not present at inspected HEAD; synthesis exists in VISION. Prior lab remains rejected. No formal defense, construction readiness or implementation yet.
 
 ## Remaining design work
 
 Compare complete arrival, switching and re-entry journeys, then current-story interaction and memory, creation and creative direction, and visual language against genuinely different story forms. Use the consultation as creative challenge, not an acceptance gate. Design the spaces in depth only when their jobs and relationships justify them. Then settle route and feature ownership, minimal visual system, source/test census, exact compatibility paths and component boundaries; produce representative rendered interactive specimens and scoped proof. Obtain independent defense/review and owner ratification before canonical promotion and construction. Parallel Designs continue at their own boundaries. No new implementation or unselected successor scope.
 
-No product canon, source, Change packet, live activation or provider call is authorized by this launch artifact. The [original deferred record](https://github.com/DenisSkulovic/offscreen-rpg/blob/0de76fc3ac46471cca3ef160228429b3450009e3/work/designs/backlog/player-experience-renewal/README.md) and [earlier creative dossier](https://github.com/DenisSkulovic/offscreen-rpg/tree/7694d4124e6227e7b6b5092ada4067a63df4b4fb/work/designs/open/player-experience-refoundation) preserve provenance. Do not restart historical dispatch.
+No further canonical promotion, source, Change packet, live activation or provider call is authorized by this dossier alone. The [original deferred record](https://github.com/DenisSkulovic/offscreen-rpg/blob/0de76fc3ac46471cca3ef160228429b3450009e3/work/designs/backlog/player-experience-renewal/README.md) and [earlier creative dossier](https://github.com/DenisSkulovic/offscreen-rpg/tree/7694d4124e6227e7b6b5092ada4067a63df4b4fb/work/designs/open/player-experience-refoundation) preserve provenance. Do not restart historical dispatch.
