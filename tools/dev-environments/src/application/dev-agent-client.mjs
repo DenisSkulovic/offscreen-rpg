@@ -22,6 +22,7 @@ import {
 import {
   assertSessionAgentWorkerMatchesRecord,
   environmentSessionRoot,
+  observeV2SessionOwnership,
   readEnvironmentSession,
 } from '../domain/dev-environment-session.mjs';
 import { readProcessStartTicks } from '../domain/dev-process-identity.mjs';
@@ -30,11 +31,11 @@ import {
   readExistingRegistryV2,
   refusal,
 } from '../domain/dev-worktree-registry.mjs';
-import { resolveDevImageConfigIds } from './dev-status.mjs';
 import {
   classifyAgentWorker,
   loadFrozenAgentManifest,
   collectAgentWorkerObservation,
+  obtainAgentImageProof,
 } from './dev-agent-observation.mjs';
 
 export const AGENT_EXEC_CONTEXT = 'kind-offscreen-dev';
@@ -145,21 +146,23 @@ function verifyIdentity(input, deps) {
   }
   const procs = deps.processDeps ?? defaultProcessDeps();
   const lease = owner.lease;
-  if (
-    !lease ||
-    lease.pid !== Number(session.pid) ||
-    String(lease.startTimeJiffies) !== String(session.processStartTicks) ||
-    session.namespace !== owner.namespace ||
-    !procs.pidAlive(lease.pid) ||
-    String(procs.readStartTicks(lease.pid)) !== String(lease.startTimeJiffies)
-  ) {
+  const ticksText = (v) => (v === null || v === undefined ? null : String(v));
+  const contradictory =
+    (lease && (lease.pid !== Number(session.pid) || ticksText(lease.startTimeJiffies) !== ticksText(session.processStartTicks))) ||
+    (owner.processIdentity && (owner.processIdentity.pid !== Number(session.pid) || ticksText(owner.processIdentity.startTimeJiffies) !== ticksText(session.processStartTicks)));
+  if (contradictory) {
     throw refusal('agent-exec-lease', 'Slot lease or process identity does not match the active session.');
   }
+  const authority = observeV2SessionOwnership({ owner, session, processDeps: procs, checkout: deps.checkout });
+  if (authority.state !== 'active' || !authority.incarnation) {
+    throw refusal('agent-exec-session', `Session ownership is ${authority.state}: ${authority.reason}.`);
+  }
   const observation = deps.observe({ namespace: owner.namespace });
-  const resolveImageIds = deps.resolveImageIds ?? ((image) => resolveDevImageConfigIds(image, spawnSync));
   const manifest = (deps.loadManifest ?? loadFrozenAgentManifest)({ sessionRoot, slotId, record });
+  // Fresh read-only proof on every verification (before hook, before spawn, after close).
+  const imageProof = obtainAgentImageProof(deps.verifyImage, record.binding);
   const verdict = classifyAgentWorker({
-    record, observation, namespace: owner.namespace, session: session.agentWorker, resolveImageIds, manifest,
+    record, observation, namespace: owner.namespace, session: session.agentWorker, imageProof, manifest,
   });
   if (verdict.state !== 'ready' || verdict.ok !== true) {
     throw refusal('agent-exec-not-ready', `agent-worker is ${verdict.state}: ${verdict.reasons.join(',')}`);
@@ -169,6 +172,10 @@ function verifyIdentity(input, deps) {
   );
   if (live.length !== verdict.podUids.length || live.length < 1) throw refusal('agent-exec-pod', 'Verified pod set is incomplete.');
   const pod = [...live].sort((a, b) => (a.metadata.name < b.metadata.name ? -1 : a.metadata.name > b.metadata.name ? 1 : 0))[0];
+  const container = (verdict.podIdentities ?? []).find((c) => c.uid === pod.metadata.uid);
+  if (!container || container.node !== (pod.spec?.nodeName ?? null)) {
+    throw refusal('agent-exec-pod', 'Selected pod has no verified container identity.');
+  }
   return Object.freeze({
     slotId,
     namespace: owner.namespace,
@@ -178,14 +185,34 @@ function verifyIdentity(input, deps) {
     desiredReplicas: record.desiredReplicas,
     sessionGeneration: session.agentWorker.generation,
     deploymentGeneration: verdict.generation,
-    leasePid: lease.pid,
+    bindingDigest: record.binding.digest,
+    bindingFingerprint: record.binding.fingerprint,
+    bindingNodes: canonicalNodes(record.binding.nodes),
+    namespaceUid: record.namespaceUid,
+    selectedNode: container.node,
+    containerId: container.containerId,
+    restartCount: container.restartCount,
+    incarnation: Object.freeze({ ...authority.incarnation }),
   });
 }
 
-const sameIdentity = (a, b) =>
+const INCARNATION_KEYS = ['slotId', 'namespace', 'checkoutPath', 'gamePort', 'tiltPort', 'pid', 'processStartTicks', 'startedAt'];
+const sameIncarnation = (a, b) =>
+  Boolean(a && b) && INCARNATION_KEYS.every((k) => a[k] === b[k] && a[k] !== undefined && a[k] !== null);
+
+const canonicalNodes = (nodes) =>
+  JSON.stringify(
+    Object.keys(nodes).sort().map((k) => [k, nodes[k].targetDigest, nodes[k].manifestDigest, nodes[k].configId]),
+  );
+
+/** Exact 01 tuple plus the 02 artifact/container tuple. */
+export const sameIdentity = (a, b) =>
+  a.bindingDigest === b.bindingDigest && a.bindingFingerprint === b.bindingFingerprint &&
+  a.bindingNodes === b.bindingNodes && a.namespaceUid === b.namespaceUid && a.selectedNode === b.selectedNode &&
+  a.containerId === b.containerId && a.restartCount === b.restartCount &&
   a.slotId === b.slotId && a.namespace === b.namespace && a.podName === b.podName && a.podUid === b.podUid &&
   a.deploymentUid === b.deploymentUid && a.sessionGeneration === b.sessionGeneration &&
-  a.deploymentGeneration === b.deploymentGeneration && a.leasePid === b.leasePid;
+  a.deploymentGeneration === b.deploymentGeneration && sameIncarnation(a.incarnation, b.incarnation);
 
 /** Fixed argv for kubectl. No TTY, no shell. */
 export function buildAgentExecArgs(identity, mode, clientArgs) {

@@ -22,7 +22,9 @@ import {
   environmentSessionRoot,
   isAllocatorRefusal as isSelectionRefusal,
   parseDevCliArgs,
+  observeV2SessionOwnership,
   readEnvironmentSession,
+  readEnvironmentSessionState,
   readLegacyDevSession,
   resolveDevEnvironmentSelection,
 } from '../domain/dev-environment-session.mjs';
@@ -223,14 +225,32 @@ export function runDevSelectedStatusCli(selection, options = {}) {
   const owner = selection.record;
   const run =
     options.run ?? ((args) => spawnSync('kubectl', args, { encoding: 'utf8' }));
+  const log = options.log ?? ((line) => console.log(line));
   let session = null;
-  try {
-    session = (options.readSession ?? readEnvironmentSession)(
-      sessionRoot,
-      owner.slotId,
-    );
-  } catch {
-    session = null;
+  if (options.readSession) {
+    try {
+      session = options.readSession(sessionRoot, owner.slotId);
+    } catch {
+      log(`Status not ready: ${owner.slotId} session unreadable (read error, not absent).`);
+      return 2;
+    }
+  } else {
+    const read = readEnvironmentSessionState(sessionRoot, owner.slotId);
+    if (read.state === 'unreadable' || read.state === 'corrupt') {
+      log(`Status not ready: ${owner.slotId} session ${read.state} (${read.reason}).`);
+      return 2;
+    }
+    session = read.state === 'present' ? read.session : null;
+  }
+  // Shared read-only authority; any pending spawn is unknown, never ready.
+  const observed = observeV2SessionOwnership({
+    owner,
+    session,
+    processDeps: options.processDeps,
+  });
+  if (observed.state !== 'active' && observed.state !== 'parked') {
+    log(`Status not ready: ${owner.slotId} ${observed.state} (${observed.reason}).`);
+    return 2;
   }
   const agentWorker = collectAgentWorkerStatusInput({
     owner,
@@ -238,6 +258,7 @@ export function runDevSelectedStatusCli(selection, options = {}) {
     sessionRoot,
     session,
     run,
+    ...(options.verifyImage ? { verifyImage: options.verifyImage } : {}),
   });
   return (options.print ?? printDevStatus)(owner.worktreePath, {
     session,

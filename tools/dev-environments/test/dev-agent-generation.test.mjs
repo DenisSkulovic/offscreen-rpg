@@ -34,7 +34,7 @@ const ATTEMPT = '44444444-4444-4444-8444-444444444444';
 const RS_UID = '55555555-5555-4555-8555-555555555555';
 const POD_UID = '66666666-6666-4666-8666-666666666661';
 const NODES = ['offscreen-dev-control-plane', 'offscreen-dev-worker'];
-const IMAGE_ID = `sha256:${'9'.repeat(64)}`;
+const IMAGE_ID = CONFIG;
 const U4 = '99999999-9999-4999-8999-999999999999';
 const CHECKOUT = '/canonical/checkout-1';
 
@@ -43,6 +43,7 @@ function binding() {
   for (const n of NODES) nodes[n] = { configId: CONFIG, manifestDigest: MANIFEST_DIGEST, targetDigest: DIGEST };
   return { ref: `offscreen-dev-workspace:agent-${FP}`, fingerprint: FP, digest: DIGEST, bundleSha256: 'e'.repeat(64), nodes };
 }
+const goodProof = () => ({ ref: binding().ref, fingerprint: FP, digest: DIGEST, nodes: structuredClone(binding().nodes) });
 function record(phase) {
   return {
     version: 1, namespaceUid: NS_UID, temporalNamespaceId: TEMPORAL_ID, deploymentUid: DEP_UID,
@@ -95,14 +96,14 @@ function observe({ generation = 2, observedGeneration = generation, mutate } = {
   const pod = {
     metadata: { name: 'agent-worker-abc-x', uid: POD_UID, labels: { ...templateLabels, 'pod-template-hash': 'abc' }, ownerReferences: [{ kind: 'ReplicaSet', uid: RS_UID, controller: true }] },
     spec: { ...defaulted(doc.spec.template.spec), nodeName: NODES[0], priority: 0, preemptionPolicy: 'PreemptLowerPriority', tolerations: [{ key: 'node.kubernetes.io/not-ready', operator: 'Exists', effect: 'NoExecute', tolerationSeconds: 300 }] },
-    status: { phase: 'Running', conditions: [{ type: 'Ready', status: 'True' }], containerStatuses: [{ ready: true, image: container.image, imageID: `docker.io/library/x@${IMAGE_ID}` }] },
+    status: { phase: 'Running', conditions: [{ type: 'Ready', status: 'True' }], containerStatuses: [{ name: 'agent-worker', containerID: 'containerd://c0', restartCount: 0, ready: true, image: container.image, imageID: `docker.io/library/x@${IMAGE_ID}` }] },
   };
-  const obs = { ok: true, deployment, replicaSets: [rs], pods: [pod] };
+  const obs = { ok: true, namespaceObject: { name: NS, uid: NS_UID }, deployment, replicaSets: [rs], pods: [pod] };
   mutate?.(obs);
   return obs;
 }
 const classify = (obs, { phase = 'active', session = { generation: 2 }, manifest = authored() } = {}) =>
-  classifyAgentWorker({ record: record(phase), observation: obs, namespace: NS, session, manifest, resolveImageIds: () => [IMAGE_ID] });
+  classifyAgentWorker({ record: record(phase), observation: obs, namespace: NS, session, manifest, imageProof: goodProof() });
 const reasons = (c) => c.reasons.join();
 
 test('active: exact generation, observedGeneration, defaults and controller fields accepted', () => {
@@ -150,7 +151,7 @@ test('missing or invalid session generation and missing manifest refuse', () => 
     assert.equal(c.state, 'mismatch');
     assert.match(reasons(c), /session-generation-invalid/);
   }
-  const noManifest = classifyAgentWorker({ record: record('active'), observation: observe(), namespace: NS, session: { generation: 2 }, resolveImageIds: () => [IMAGE_ID] });
+  const noManifest = classifyAgentWorker({ record: record('active'), observation: observe(), namespace: NS, session: { generation: 2 }, imageProof: goodProof() });
   assert.deepEqual([noManifest.state, noManifest.ok], ['unknown', false]);
 });
 
@@ -269,7 +270,7 @@ function execFixture({ sessionGeneration = 2, observeSeq } = {}) {
   lock.release();
   writeEnvironmentSession(environmentSessionRoot(root), {
     slotId: SLOT, namespace: NS, checkoutPath: CHECKOUT, gamePort: 13104, tiltPort: 13106,
-    pid: 40, processStartTicks: '100', forwardPid: 41, forwardStartTicks: '100', consumerId: 'c',
+    pid: 40, processStartTicks: '100', forwardPid: 41, forwardStartTicks: '100', consumerId: 'c', startedAt: '2026-11-29T00:00:00.000Z',
     agentWorker: { binding: binding(), deploymentUid: DEP_UID, desiredReplicas: 1, generation: sessionGeneration, memoryProfile: 'lean' },
   });
   let calls = 0;
@@ -278,7 +279,7 @@ function execFixture({ sessionGeneration = 2, observeSeq } = {}) {
     checkout: CHECKOUT,
     observe: () => { const g = observeSeq ? observeSeq[Math.min(calls, observeSeq.length - 1)] : 2; calls += 1; return observe({ generation: g }); },
     loadManifest: () => authored(),
-    resolveImageIds: () => [IMAGE_ID],
+    verifyImage: () => goodProof(),
     processDeps: { pidAlive: () => true, readStartTicks: () => '100' },
     timeouts: { normalMs: 2000, proofMs: 2000, settleMs: 30, killGraceMs: 30 },
     acquireLock: (o) => { const h = acquireSlotOperationLock(o); f.real = h; return h; },
