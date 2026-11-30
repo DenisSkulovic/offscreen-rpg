@@ -1,0 +1,7 @@
+# D6-E1-16 | assigned proof
+
+**Status:** NOT RUN. Selected gate(s): A1/A6/A7/A8. [Permanent qualification matrix](../../../../../packages/domain/story-execution/QUALIFICATION.md#2-gates-for-selected-component).
+
+Source integration only after assigned offline checks and actual diff review. Owner-authorized native commands as 15 with --suite transport, recovery, joint separately on fresh explicitly admitted targets/run IDs; collect actual A6/A7/A8 counts/identities/negative results and quiescence. A1 compiled/export/negative closure, A2–A5 15 real SQL receipts; final design acceptance requires all A1–A8, no unresolved Critical/High and owner receipt. Do not claim real D04/D02/D05 or M1. If installed source/pins or actual roles/lease unavailable, gate native proof, not architecture or offline construction.
+
+Assigned checks only, run from owned Change root with verified lockfile and prerequisites. Source gate: review exact diff, permitted paths, correct dependency/branch custody, task source postconditions and assigned cheap test; archive source receipt honestly on isolated Design target. No default exposure, no live or paid permission. If an assigned command fails, record exact exit and minimal diagnosis; downstream unrun evidence not claimed. Final acceptance cannot waive any A1–A8. Exact source SHA, actual command/result, negative counters and environment for any executed proof; record limitation and next proof owner.

@@ -1,5 +1,7 @@
 # Open Changes | current sprint / execution horizon
 
+**Durable Story Execution E1:** [proposed construction batch](durable-story-execution/README.md), owner-ratified architecture `46ced04f1a68f4238a55e8223a0a68fdb48d0e38`. Independent readiness/commission pending, no queue change or live authorization; A1–A8 NOT RUN.
+
 **Authenticated API & Web Integration E1 (D08):** [proposed 12-Change batch](authenticated-api-web-integration/README.md), owner-ratified `eaa59a7a5f9b4115a1289283255fab1fb45142a5`; 34 draft cards, planner audit and independent readiness pending. No commission, native action or queue change.
 
 **Inference Foundation E1:** [IF-E1-01–16](inference-foundation/README.md); owner-ratified at `54718c9bf7fd12dec1b4ce768d927915d4f03d19`, DEFENDED pass 02. All 16 READY (59 tasks; 01/03/13 immediately eligible, 13 dependency-gated) per [readiness-02](inference-foundation/committee/readiness-02.md) at `0501353425e163d59eb8ccdb72a12ced68870c49`. Explicit commission separate; no live operation or queue change.

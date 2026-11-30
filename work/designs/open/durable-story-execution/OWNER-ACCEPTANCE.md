@@ -1,0 +1,11 @@
+# FPC-D06 E1 | owner architecture acceptance
+
+**Owner-ratified 2026-11-30**, exact independently defended candidate `46ced04f1a68f4238a55e8223a0a68fdb48d0e38` on `main`. [Pass 01](committee/pass-01.md) recorded three High blockers; [pass 02](committee/pass-02.md) closed all three (0 Critical/0 High, 6 retained Medium/1 Low). Uploaded pass 02 blob `187d81db92fbb79f6db688a4f58a0dc634425548` matches persisted receipt. Current inspected main `c8820f03cc2f787932faf0f8cec1ee6c07b41427` is three commits ahead, with no affected D06 or governing-rule drift other than the pass-02 receipt.
+
+Explicit owner direction in ChatGPT, 2026-11-30:
+
+> I ratify the independently defended FPC-D06 Durable Story Execution E1 architecture at 46ced04f1a68f4238a55e8223a0a68fdb48d0e38. Proceed with canonical promotion and implementation planning within the selected scope.
+
+Accepted scope: private provider-free execution custody, three tables, existing managed DB/outbox, fixed SQL-backed authority fixture, actual native Temporal local qualification with strict fresh namespace and exclusive disposable PG, one permanently bound authorized Run and one domain publication per admitted operation. Corrected local/native identity domains, prior durable start reservation and historical provenance/disclosure ordering are binding. No new product runtime, ordinary Worker/DER deployment, real D04/D02/D05/Core, public route or funded execution. J1–J4 held; A1–A8 NOT RUN. All nonblocking dispositions preserved in the permanent qualification owner.
+
+Promotion: [permanent code-adjacent contract](../../../../packages/domain/story-execution/README.md) with SCHEMA, RECOVERY and QUALIFICATION; frozen dossier and independent receipts retain historical provenance. [Construction register](../../../changes/open/durable-story-execution/README.md) is proposed; independent readiness and explicit subsequent commission separate. Target on commission `implementation/durable-story-execution` from verified main holding ratification and reviewed packets. No implementation branch created, no runtime source or migration yet, no deployment, live operation or spend authorized. Local dirty paths/installed versions unobserved by ChatGPT; local custodian verifies and commits scoped delivery.
