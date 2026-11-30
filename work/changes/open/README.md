@@ -46,7 +46,7 @@
 | [DO04 Authority protocol](../archive/2026-11/platform-operations/2026-11-24--do04-authority-protocol/CHANGE.md) | DO03 | Done, source-only |
 | [DO05 Storyteller / engine](../archive/2026-11/platform-operations/2026-11-24--do05-storyteller-engine-ownership/CHANGE.md) | DO02 + DO03 | Done, source-only |
 | [DO06 Lab ownership](../archive/2026-11/platform-operations/2026-11-24--do06-lab-ownership/CHANGE.md) | DO03 + DO05 | Done / source-only |
-[Retirement program](../../designs/open/code-architecture-health/DOMAIN-OWNERSHIP-RETIREMENT.md) · [Parallel execution rules](../../designs/open/code-architecture-health/DO-PARALLEL-EXECUTION.md).
+Historical, superseded coordination: [Retirement program](https://github.com/DenisSkulovic/offscreen-rpg/blob/e1e7dd68862a2e282894f395726a97b8bebc7ce3/work/designs/open/code-architecture-health/DOMAIN-OWNERSHIP-RETIREMENT.md) · [Parallel execution rules](https://github.com/DenisSkulovic/offscreen-rpg/blob/e1e7dd68862a2e282894f395726a97b8bebc7ce3/work/designs/open/code-architecture-health/DO-PARALLEL-EXECUTION.md). No current dispatch authority.
 
 **Purpose:** All Changes intended for the current sprint belong here, including Proposed, planner-blocked, dependency-gated, Ready, commissioned, in-progress and acceptance-pending Changes. There is no arbitrary cap on the number of current Changes; keep each Change bounded. A folder in open is not necessarily Ready or automatically commissioned. The one global default selector is [work/QUEUE.md](../../QUEUE.md); explicit owner commissions can exist separately.
 

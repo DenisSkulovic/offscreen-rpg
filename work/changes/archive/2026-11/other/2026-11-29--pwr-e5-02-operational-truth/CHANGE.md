@@ -15,7 +15,7 @@
 
 Direct editorial construction and individual verification completed at the recorded candidate. Final joint review owned by 03.
 
-## Closure receipt
+## Reconciliation ledger (required before Done)
 
 - Construction: `795d053a520e43a93c794a8e486afe1e16dd59a5`.
 - Comparison baseline: `1b589dcb0ff661f9ef6420c94587b2d9195f0bfd`.

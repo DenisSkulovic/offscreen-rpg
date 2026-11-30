@@ -76,7 +76,7 @@ Owner-selected near-term parallel program after Documents and DO01–DO07. [Froz
 
 
 
-**2026-11-24 domain ownership:** Wave A through DO07 are integrated source-only. The contracts workspace is removed. [Open execution table](open/README.md#near-term-domain-ownership-sequence-2026-11-24) · [Parallel coordination](../designs/open/code-architecture-health/DO-PARALLEL-EXECUTION.md). No global queue change.
+**2026-11-24 domain ownership:** Wave A through DO07 are integrated source-only. The contracts workspace is removed. [Open execution table](open/README.md#near-term-domain-ownership-sequence-2026-11-24) · [Historical parallel coordination](https://github.com/DenisSkulovic/offscreen-rpg/blob/e1e7dd68862a2e282894f395726a97b8bebc7ce3/work/designs/open/code-architecture-health/DO-PARALLEL-EXECUTION.md) (superseded). No global queue change.
 
 **2026-11-24 Library navigation:** [LIB06 bounded Story Library navigation](archive/2026-11/storyteller/2026-11-24--lib06-story-library-navigation-correctness/CHANGE.md) is Done as a source-only scan correction. [LIB07 bounded batch reads](archive/2026-11/storyteller/2026-11-24--lib07-bounded-library-batch-read/CHANGE.md) is Done as a source-only helper over the existing navigator. [LIB09 Library-index node integrity](archive/2026-11/storyteller/2026-11-24--lib09-library-index-node-integrity/CHANGE.md) is Done as a source-only content-hash check on `loadLibraryIndex`. [LIB05 byte storage](archive/2026-11/platform-operations/2026-11-23--lib05-generic-object-storage-boundary/CHANGE.md) is Done as a source-only transport under Documents. Neither Change adds a Writer grant, SQL change, or storage change.
 
@@ -275,7 +275,7 @@ No Change has an authorized T-ID; do not dispatch these shallow packets to an im
 
 ## Code craftsmanship implementation packets
 
-The **unresolved architectural questions** live in the [Code Architecture Design](../designs/open/code-architecture-health/README.md); code implementation is owned by the individual packets here, not an extra dated program roadmap.
+The old Code Architecture Design was retired on 2026-11-27. Its [concluded research](../../research/agent-practice/CODE-ARCHITECTURE-HEALTH-2026-11.md) retains the unresolved seam hypotheses and original source locators. Current engineering authority remains in the [code-quality standard](../../.agents/rules/code-quality.md); individual packets own selected implementation, not the superseded schedule.
 
 | Change | Scope / dependency |
 | --- | --- |
@@ -287,7 +287,7 @@ The **unresolved architectural questions** live in the [Code Architecture Design
 
 ## Modular Monolith architecture program
 
-[Domain ownership Design](../designs/open/code-architecture-health/MONOREPO-MODULE-OWNERSHIP.md) · [Program schedule](../undertakings/archive/modular-monolith/UNDERTAKING.md). A separate `undertaking/modular-monolith` branch would be the cleaner long-term home. Owner decision 2026-11-21: MA01–MA06 integrate on the active `undertaking/storyteller-workshop` branch, each from its own linked Change worktree. They stay off `main`. Listing a packet here does not commission it.
+[Historical domain ownership Design](https://github.com/DenisSkulovic/offscreen-rpg/blob/e1e7dd68862a2e282894f395726a97b8bebc7ce3/work/designs/open/code-architecture-health/MONOREPO-MODULE-OWNERSHIP.md) · [Archived program schedule](../undertakings/archive/modular-monolith/UNDERTAKING.md). The 2026-11-21 Workshop-branch decision below this historical programme is superseded by current [Git lifecycle](../../.agents/rules/git-lifecycle.md). Old branch and packet references are provenance, not current integration targets or commissions.
 
 | Change | Architectural result | Readiness |
 | --- | --- | --- |
