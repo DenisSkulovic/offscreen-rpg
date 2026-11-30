@@ -1,6 +1,6 @@
 # ST-E1-05 | Exact artifact selection and interpreted body commitment
 
-**State:** Proposed (planner source census pending; independent readiness pending). **Kind:** implementation. **Baseline:** `d0e58167c0acb9873dafc3512ce0b358ee7e74e7` (`main`). **Owner authority:** [ratification at 37eb5d7a5dc8170a297913686c510122262cee92](../../../../../work/designs/open/storyteller-mission/OWNER-ACCEPTANCE.md), no implementation commission. **Integration target:** `implementation/storyteller-mission` (create only under later explicit commission); `change/st-e1-05-private-body` isolated linked worktree. [Group register](../README.md).
+**State:** Proposed (pre-freeze source census reconciled; independent readiness pending). **Kind:** implementation. **Baseline:** `d0e58167c0acb9873dafc3512ce0b358ee7e74e7` (`main`). **Owner authority:** [ratification at 37eb5d7a5dc8170a297913686c510122262cee92](../../../../../work/designs/open/storyteller-mission/OWNER-ACCEPTANCE.md), no implementation commission. **Integration target:** `implementation/storyteller-mission` (create only under later explicit commission); `change/st-e1-05-private-body` isolated linked worktree. [Group register](../README.md).
 
 ## Implementation first-screen brief
 

@@ -1,6 +1,6 @@
 # Changes | active catalog
 
-**Storyteller Mission E1:** [ST-E1-01–06](open/storyteller-mission/README.md); owner-ratified at `37eb5d7a5dc8170a297913686c510122262cee92`, DEFENDED pass 02; proposed construction batch, pre-freeze source census and independent readiness pending. No implementation commission or queue change.
+**Storyteller Mission E1:** [ST-E1-01–06](open/storyteller-mission/README.md); owner-ratified at `37eb5d7a5dc8170a297913686c510122262cee92`, DEFENDED pass 02; proposed construction batch, pre-freeze source census reconciled, independent readiness pending. No implementation commission or queue change.
 
 **Inference Foundation E1:** [IF-E1-01–16](open/inference-foundation/README.md); owner-ratified at `54718c9bf7fd12dec1b4ce768d927915d4f03d19`, DEFENDED pass 02. All 16 READY (59 tasks; 01/03/13 immediately eligible, 13 dependency-gated) per [readiness-02](open/inference-foundation/committee/readiness-02.md) at `0501353425e163d59eb8ccdb72a12ced68870c49`. Explicit commission separate; no live operation or queue change.
 

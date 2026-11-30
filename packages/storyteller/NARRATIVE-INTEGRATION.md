@@ -72,7 +72,7 @@ The full evidence, nuance and durable destinations in [pass 01 §9](https://gith
 
 | ID | Severity | Preserved disposition and owner |
 | --- | --- | --- |
-| ST-E1-AC-M01 | MEDIUM | Actual source/import census and graph before packet freeze; compiled old/new export and lock/build compatibility before acceptance. COMPONENT §1/ST-A9, packages/storyteller/README.md or code-adjacent owner and package map; stop affected construction if collision/closure change found. |
+| ST-E1-AC-M01 | MEDIUM | Pre-freeze source/import and declared dependency graph census reconciled at `225156314d87f14da76ec3c414ed7a469922b9b1` ([receipt](../../work/changes/open/storyteller-mission/SOURCE-MAP.md#m01--pre-freeze-census-reconciled)); compiled old/new export and lock/build compatibility before acceptance remain NOT RUN. COMPONENT §1/ST-A9, packages/storyteller/README.md or code-adjacent owner and package map; stop affected construction if collision/closure change found. |
 | ST-E1-AC-M02 | MEDIUM local; affected activation gate | Independent maxima need supported consecutive-turn envelope or honest hold. Policy block consumes pack budget too. COMPONENT/PROOF ST-J1–J4, docs/technical/storyteller/context-selection-and-recall.md, actual D04/Core/D03/D06 admission and recipe owners. No truncation/paid resend. |
 | ST-E1-AC-M03 | MEDIUM | Exact lower bounds, nonempty ordinary candidate provenance and aggregate observation framing; planner derives from owner contract; ST-A5/A7/A8. COMPONENT and code-adjacent local contract. |
 | ST-E1-AC-M04 | MEDIUM | Subject-identifying context for exact presented excerpts, not a new index or blind pack expansion. docs/technical/storyteller/context-selection-and-recall.md, actual domain adapter and ST-J1/J4. |
