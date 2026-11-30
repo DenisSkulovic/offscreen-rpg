@@ -15,6 +15,8 @@ import {
   runAgentCommand,
 } from '../application/dev-agent-client.mjs';
 import { printDevStatus } from '../application/dev-status.mjs';
+import { collectApiFoundationStatusInput } from '../application/dev-status.mjs';
+import { verifyAdmittedApiImage } from '../../../../infra/images/distribution/kind-image-loader.mjs';
 import { collectAgentWorkerStatusInput } from '../application/dev-agent-status.mjs';
 import { readProcessStartTicks } from '../domain/dev-process-identity.mjs';
 import {
@@ -155,7 +157,7 @@ export function runDevAttachCli(instance, deps = {}) {
  * Inert launch input: the validated optional selection rides to
  * runDevTiltLaunch, which ignores it until T03/T04 wire the receiving side.
  *
- * @param {{ record: unknown, agentWorker?: unknown }} selection
+ * @param {{ record: unknown, agentWorker?: unknown, apiFoundation?: unknown }} selection
  * @param {{ worktree: string, registryRoot: string }} base
  */
 export function buildTiltLaunchInput(selection, base) {
@@ -164,9 +166,12 @@ export function buildTiltLaunchInput(selection, base) {
     worktree: base.worktree,
     registryRoot: base.registryRoot,
   };
-  return selection.agentWorker
+  const withAgent = selection.agentWorker
     ? { ...input, agentWorkerSelection: selection.agentWorker }
     : input;
+  return selection.apiFoundation
+    ? { ...withAgent, apiFoundationSelection: selection.apiFoundation }
+    : withAgent;
 }
 
 /**
@@ -260,6 +265,15 @@ export function runDevSelectedStatusCli(selection, options = {}) {
     run,
     ...(options.verifyImage ? { verifyImage: options.verifyImage } : {}),
   });
+  const apiFoundation = (options.collectApiStatus ?? collectApiFoundationStatusInput)({
+    owner,
+    registryRoot,
+    session,
+    run,
+    ownership: observed,
+    verifyImage: options.verifyApiImage ?? verifyAdmittedApiImage,
+    ...(options.apiSlotLock ? { slotLock: options.apiSlotLock } : {}),
+  });
   return (options.print ?? printDevStatus)(owner.worktreePath, {
     session,
     pullSlotReceipts: true,
@@ -268,6 +282,7 @@ export function runDevSelectedStatusCli(selection, options = {}) {
     ...(options.resolveImageIds ? { resolveImageIds: options.resolveImageIds } : {}),
     ...(options.log ? { log: options.log } : {}),
     ...(agentWorker ? { agentWorker } : {}),
+    ...(apiFoundation ? { apiFoundation } : {}),
     ...options.statusDeps,
   });
 }
@@ -314,6 +329,12 @@ if (invokedAsScript) {
     const registryRoot = devWorktreeRegistryRoot();
     const registry = readRegistryJson(registryRoot);
     const registryV2 = registry?.version === 2;
+    if (parsed.apiFoundation && !registryV2) {
+      console.error(
+        'api-foundation-registry-version: --api-foundation requires registry v2; v1 slots are not migrated.',
+      );
+      process.exit(1);
+    }
     if (parsed.agentWorker && !registryV2) {
       console.error(
         'agent-worker-registry-version: --agent-worker requires registry v2; v1 slots are not migrated.',
@@ -333,6 +354,7 @@ if (invokedAsScript) {
           command: parsed.command,
           instance: parsed.instance,
           agentWorker: parsed.agentWorker ?? null,
+          apiFoundation: parsed.apiFoundation ?? null,
           worktree: REPO_ROOT,
           registryRoot,
           processDeps: {
