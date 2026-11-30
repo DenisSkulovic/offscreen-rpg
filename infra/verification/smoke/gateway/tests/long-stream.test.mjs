@@ -76,10 +76,19 @@ test('smoke.sh default mode is quick and long-stream is optional', () => {
   assert.doesNotMatch(text, /time\.sleep\(45/);
 });
 
-test('setup.sh documents owned fixture cleanup without cluster delete', () => {
+test('setup.sh --cleanup is the locked owned-fixture cleanup without cluster delete', () => {
   const text = readFileSync(setupPath, 'utf8');
-  assert.match(text, /delete httproute lab-edge-routes/);
-  assert.match(text, /delete configmap synthetic-backend/);
-  assert.match(text, /Do not delete:.*Gateway API CRDs/);
+  assert.match(text, /setup\.sh --cleanup/);
+  assert.match(text, /delete httproute lab-edge-routes --ignore-not-found/);
+  assert.match(text, /delete -f "\$GATEWAY_SMOKE_ROOT\/backends\.yaml" --ignore-not-found/);
+  assert.match(text, /delete configmap synthetic-backend --ignore-not-found/);
+  assert.equal((text.match(/\bdelete\b(?= (httproute|-f|configmap))/g) ?? []).length, 3);
+  assert.match(text, /Do not delete shared Gateway API\s+#\s*CRDs/);
   assert.doesNotMatch(text, /kind delete/);
+  assert.doesNotMatch(text, /delete (namespace|crd|gateway|httproute game-edge)/i);
+  // Lock precedes the first cluster observation and every delete.
+  const lock = text.indexOf('acquire_release_edge_lock || exit 1');
+  assert.ok(lock > 0);
+  assert.ok(lock < text.indexOf('kind get clusters'));
+  assert.ok(lock < text.indexOf('delete httproute lab-edge-routes'));
 });

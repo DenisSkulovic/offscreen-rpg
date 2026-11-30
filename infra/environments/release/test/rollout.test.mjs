@@ -12,6 +12,7 @@ import {
   deploymentRolloutRequired,
   familyForWorkloadName,
   parseReleaseImageSelection,
+  partitionPreparedEdgeDocuments,
   prepareReleaseApplyManifest,
   verifyDeploymentRolloutExecution,
   verifySelectedReleaseRollouts,
@@ -593,4 +594,67 @@ test('install.sh passes bash -n after rollout wiring', () => {
   const installSh = join(fileURLToPath(new URL('..', import.meta.url)), 'install.sh');
   const result = spawnSync('bash', ['-n', installSh], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
+});
+
+// NEXT-E1-19 T03 | exact partition of the prepared edge documents (G1).
+const EDGE_ANNOTATION = 'offscreen.rpg/deployment-image-id';
+const WEB_DIGEST = 'sha256:' + '5'.repeat(64);
+const API_DIGEST = 'sha256:' + '6'.repeat(64);
+
+function t03EdgeDocs({ api = true, web = true, replicas = 1 } = {}) {
+  const docs = renderWorkloadDocuments({ profile: 'release', section: 'edge' }).filter((d) => {
+    if (d.kind === 'Namespace') return true;
+    if (d.metadata.name === 'game-api') return api;
+    if (d.metadata.name === 'game-web') return web;
+    return true;
+  });
+  for (const d of docs) {
+    if (d.kind !== 'Deployment') continue;
+    const digest = d.metadata.name === 'game-web' ? WEB_DIGEST : API_DIGEST;
+    d.spec.replicas = replicas;
+    d.spec.template.metadata = { ...(d.spec.template.metadata ?? {}), annotations: { [EDGE_ANNOTATION]: digest } };
+  }
+  return docs;
+}
+const edgeReceipts = { web: { digest: WEB_DIGEST }, api: { digest: API_DIGEST } };
+const partitionOf = (documents, families, receipts = edgeReceipts) =>
+  partitionPreparedEdgeDocuments({ documents, selectedFamilies: new Set(families), loaderReceipts: receipts });
+
+test('edge partition splits the real rendered edge section into namespace, API pair and web pair', () => {
+  const parts = partitionOf(t03EdgeDocs(), ['api', 'web']);
+  assert.equal(parts.namespace.metadata.name, 'lab-edge');
+  assert.deepEqual([parts.api.service.metadata.name, parts.api.deployment.metadata.name], ['game-api', 'game-api']);
+  assert.deepEqual([parts.web.service.kind, parts.web.deployment.kind], ['Service', 'Deployment']);
+  const apiOnly = partitionOf(t03EdgeDocs({ web: false }), ['api']);
+  assert.equal(apiOnly.web, null);
+  assert.equal(partitionOf(t03EdgeDocs({ api: false }), ['web']).api, null);
+});
+
+test('edge partition refuses duplicates, unselected families, unexpected documents and missing documents', () => {
+  const dupe = t03EdgeDocs();
+  dupe.push(structuredClone(dupe.find((d) => d.kind === 'Service' && d.metadata.name === 'game-web')));
+  assert.throws(() => partitionOf(dupe, ['api', 'web']), /duplicate prepared edge Service game-web/);
+  const dupeNs = [...t03EdgeDocs(), { kind: 'Namespace', metadata: { name: 'lab-edge' } }];
+  assert.throws(() => partitionOf(dupeNs, ['api', 'web']), /duplicate prepared edge Namespace/);
+  assert.throws(() => partitionOf(t03EdgeDocs(), ['api']), /belongs to an unselected family/);
+  assert.throws(() => partitionOf(t03EdgeDocs(), ['web']), /belongs to an unselected family/);
+  assert.throws(() => partitionOf([...t03EdgeDocs(), { kind: 'ConfigMap', metadata: { name: 'x' } }], ['api', 'web']), /unexpected prepared edge document kind/);
+  assert.throws(() => partitionOf([...t03EdgeDocs(), { kind: 'Service', metadata: { name: 'other', namespace: 'lab-edge' } }], ['api', 'web']), /unexpected prepared edge Service other/);
+  const wrongNs = t03EdgeDocs();
+  wrongNs.find((d) => d.metadata.name === 'game-web' && d.kind === 'Service').metadata.namespace = 'elsewhere';
+  assert.throws(() => partitionOf(wrongNs, ['api', 'web']), /is not in lab-edge/);
+  assert.throws(() => partitionOf(t03EdgeDocs().filter((d) => !(d.kind === 'Deployment' && d.metadata.name === 'game-web')), ['api', 'web']), /selected family web is missing/);
+  assert.throws(() => partitionOf(t03EdgeDocs(), []), /no edge family/);
+  assert.throws(() => partitionOf(undefined, ['api']), /missing/);
+});
+
+test('edge partition refuses missing or mismatched receipts and non-integer replicas', () => {
+  assert.throws(() => partitionOf(t03EdgeDocs(), ['api', 'web'], { api: { digest: API_DIGEST } }), /loader receipt is missing for selected family web/);
+  assert.throws(() => partitionOf(t03EdgeDocs(), ['api', 'web'], { ...edgeReceipts, web: { digest: FOREIGN_DIGEST } }), /lacks the receipt annotation for web/);
+  for (const bad of [1.5, '2', null, -1, undefined]) {
+    const docs = t03EdgeDocs();
+    docs.find((d) => d.kind === 'Deployment' && d.metadata.name === 'game-web').spec.replicas = bad;
+    assert.throws(() => partitionOf(docs, ['api', 'web']), /no explicit replicas/, String(bad));
+  }
+  assert.doesNotThrow(() => partitionOf(t03EdgeDocs({ replicas: 0 }), ['api', 'web']));
 });

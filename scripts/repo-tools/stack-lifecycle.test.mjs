@@ -18,6 +18,7 @@ import {
 import { assertReleaseDownAllowlist, buildStackPlan } from './stack-lifecycle.mjs';
 import { EXPECTED_IMPORT_ROOTS } from '../../infra/verification/release-acceptance/turn03/fixture-import-roots.mjs';
 import { readFileSync } from 'node:fs';
+import { runStackCliArgv } from './stack.mjs';
 
 const PRESERVE_NAMESPACES = ['lab-postgres', 'lab-objects', 'lab-temporal', 'lab-content-bootstrap'];
 
@@ -248,4 +249,102 @@ test('assertReleaseDownAllowlist refuses extra resources and forbidden kinds', (
     index === 0 ? { ...entry, kind: 'Namespace' } : entry,
   );
   assert.throws(() => assertReleaseDownAllowlist(forbiddenKind), /forbids kind/);
+});
+const EDGE_LOCK_SCRIPT = join(REPO_ROOT, 'infra/environments/release/edge-route-lock.sh');
+const STACK_MJS = join(REPO_ROOT, 'scripts/repo-tools/stack.mjs');
+
+/** Fake spawnSync recorder; no process is started. */
+function fakeSpawn(results) {
+  const calls = [];
+  const fn = (command, args, options) => {
+    calls.push({ command, args, options });
+    return results.shift() ?? { status: 0 };
+  };
+  return { fn, calls };
+}
+
+test('real stack down re-executes itself under the shared edge lock (fake spawn, nothing runs)', async () => {
+  const spawn = fakeSpawn([{ status: 0 }]);
+  const result = await runStackCliArgv(['down'], { spawnSync: spawn.fn });
+  assert.equal(result.exitCode, 0);
+  assert.equal(spawn.calls.length, 1);
+  assert.equal(spawn.calls[0].command, 'bash');
+  assert.deepEqual(spawn.calls[0].args, [EDGE_LOCK_SCRIPT, '--', execPath, STACK_MJS, 'down-under-lock']);
+  assert.equal(spawn.calls[0].options.stdio, 'inherit');
+});
+
+test('stack down fails closed when the lock wrapper refuses, errors or is signalled', async () => {
+  const busy = await runStackCliArgv(['down'], { spawnSync: fakeSpawn([{ status: 1 }]).fn });
+  assert.equal(busy.exitCode, 1);
+  const errored = await runStackCliArgv(['down'], { spawnSync: fakeSpawn([{ error: new Error('ENOENT'), status: null }]).fn });
+  assert.equal(errored.exitCode, 1);
+  const signalled = await runStackCliArgv(['down'], { spawnSync: fakeSpawn([{ status: null }]).fn });
+  assert.equal(signalled.exitCode, 1);
+});
+
+test('down-under-lock refuses when verify-fd9 fails and never reaches the runner or probes', async () => {
+  for (const failing of [{ status: 1 }, { status: null, error: new Error('spawn failed') }]) {
+    const spawn = fakeSpawn([failing]);
+    let runnerCalls = 0;
+    let probeCalls = 0;
+    const errors = [];
+    const original = console.error;
+    console.error = (...a) => errors.push(a.join(' '));
+    try {
+      const result = await runStackCliArgv(['down-under-lock'], {
+        spawnSync: spawn.fn,
+        runner: () => { runnerCalls += 1; return { ok: true, status: 0, stdout: '', stderr: '' }; },
+        collectProbes: () => { probeCalls += 1; return healthyProbes(); },
+      });
+      assert.equal(result.exitCode, 1);
+    } finally {
+      console.error = original;
+    }
+    assert.equal(runnerCalls, 0);
+    assert.equal(probeCalls, 0);
+    assert.equal(spawn.calls.length, 1);
+    assert.deepEqual(spawn.calls[0].args, [EDGE_LOCK_SCRIPT, '--verify-fd9']);
+    assert.equal(spawn.calls[0].options.stdio[9], 9, 'verify inherits FD 9');
+    assert.ok(errors.some((m) => /release edge lock is not held/.test(m)));
+  }
+});
+
+test('injected-runner down skips the wrapper; plan commands stay the unchanged allowlist deletes', async () => {
+  const spawn = fakeSpawn([]);
+  const ran = [];
+  const errors = [];
+  const original = console.error;
+  console.error = (...a) => errors.push(a.join(' '));
+  try {
+    await runStackCliArgv(['down'], {
+      spawnSync: spawn.fn,
+      runner: (argv) => { ran.push(argv); return { ok: true, status: 0, stdout: '', stderr: '' }; },
+      collectProbes: () => healthyProbes({ currentContext: 'minikube' }),
+      operationDeps: { runId: 'test', now: () => 0 },
+    });
+  } catch {
+    // tracked-entrypoint plumbing is not under test; only the absence of the wrapper is.
+  } finally {
+    console.error = original;
+  }
+  assert.equal(spawn.calls.length, 0);
+  assert.ok(ran.every((c) => c[0] === 'kubectl' && c.includes('delete')) || ran.length === 0);
+});
+
+test('reset reaches destroy.sh, which takes the shared lock before the first cluster read', () => {
+  const plan = buildStackPlan({
+    command: 'reset',
+    probes: healthyProbes({ currentContext: null }),
+    confirmation: 'kind-offscreen-release',
+    observation: defaultObservation(),
+  });
+  assert.deepEqual(plan.commands, [['bash', 'infra/clusters/kind/release/destroy.sh', 'kind-offscreen-release']]);
+  const text = readFileSync(join(REPO_ROOT, 'infra/clusters/kind/release/destroy.sh'), 'utf8');
+  const lock = text.indexOf('acquire_release_edge_lock || exit 1');
+  assert.ok(lock > 0);
+  assert.match(text, /source .*environments\/release\/edge-route-lock\.sh/);
+  const code = text.slice(lock + 1).split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
+  assert.match(code, /kubectl|kind|docker/);
+  const before = text.slice(0, lock).split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
+  assert.doesNotMatch(before, /\b(kubectl|docker)\b|\bkind (get|delete)/);
 });

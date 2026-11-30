@@ -178,6 +178,21 @@ export function assertRenderedGraph(documents, slotId, options = {}) {
       }
       continue;
     }
+    if (item.kind === 'Deployment' && item.metadata.name === 'game-web') {
+      // Web binds only the explicit profile + derived namespace keys; no origin.
+      const env = new Map(
+        item.spec.template.spec.containers[0].env.map((e) => [e.name, e.value]),
+      );
+      if (
+        env.get('OFFSCREEN_WEB_PROFILE') !== 'dev-slot' ||
+        env.get('OFFSCREEN_DEV_SLOT') !== slotId ||
+        env.get('OFFSCREEN_WEB_API_NAMESPACE') !== namespace ||
+        env.has('API_PROXY_ORIGIN') ||
+        env.has('API_INTERNAL_ORIGIN')
+      ) {
+        throw refusal('web-binding', slotId);
+      }
+    }
     if (
       item.kind === 'Deployment' &&
       !String(item.spec.template.spec.containers[0].image).startsWith(
