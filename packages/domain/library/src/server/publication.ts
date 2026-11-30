@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { ExtractTablesWithRelations } from 'drizzle-orm';
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import type { NodePgTransaction } from 'drizzle-orm/node-postgres';
 import { DatabaseTransactionError, type Database, type Transaction } from '@offscreen/db';
 import {
@@ -8,23 +8,45 @@ import {
   type DocumentVersioning,
 } from '@offscreen/document-versioning';
 import type {
+  AdoptionRef,
+  ArtifactRef,
+  BodyRef,
+  ConsultationRecord,
+  EvidenceRef,
   GrantTuple,
   KnowledgeView,
+  MemberMetadata,
   MissionScope,
   OpeningPreparationRef,
+  PreparedRef,
+  ResultRef,
+  RevisionRef,
+  Role,
   RootRef,
+  ScopedRevision,
   Sha256,
+  SourceHandle,
+  StageSealRef,
   UUID,
 } from '../contracts/index.js';
 import {
+  parseAdoptionRef,
   parseAttachmentSetRef,
+  parseBodyRef,
+  parseMemberMetadata,
+  parseMemberPath,
   parseOpeningPreparationRef,
+  parsePreparedRef,
+  parseRevisionRef,
+  parseTitle,
   parseUuid,
 } from '../contracts/identity.js';
+import { parseArtifactRef } from '../contracts/knowledge.js';
 import {
   CHARGE_BYTES,
   CHARGE_UNITS,
   assertOpeningReferenceOriginalAggregateUtf8Bound,
+  assertPassagePreparationCanonicalUtf8Bound,
   buildOpeningOperationCharge,
   createBudgetPartition,
   reserveContinuationOperationCharge,
@@ -34,6 +56,12 @@ import {
   type BudgetPartition,
   type StoredCharge,
 } from '../internal/capacity.js';
+import {
+  assertSealConsultationSourceRole,
+  isConsultationEvidence,
+  projectDocumentContent,
+  verifyConsultationEvidenceBytes,
+} from '../internal/evidence.js';
 import {
   acknowledgePermitIssue,
   authorizeOriginPermit,
@@ -63,35 +91,52 @@ import {
   libraryMemberVersion,
   libraryOpeningPreparation,
   libraryAttachmentSet,
+  libraryActiveArtifact,
+  libraryAdoption,
+  libraryArtifactVersion,
+  libraryPreparation,
   libraryRelease,
   libraryRoot,
   libraryScope,
+  librarySeal,
   libraryStage,
 } from '../persistence/schema.js';
 import type {
   AuthorityPort,
+  EligibleBinding,
   ExecutorContext,
   GenesisEntry,
+  HistoricalAdoptionBinding,
   NamespaceConfig,
+  NamespaceRef,
   OpeningAttachment,
   OpeningBinding,
   OperationReservation,
+  ValidatedBodyBinding,
+  ValidatedResultBinding,
 } from './access.js';
 import { LibraryError } from './capture.js';
 import {
+  commitmentAdoption,
   commitmentAttachments,
   commitmentNamespace,
   commitmentOpening,
+  commitmentPreparation,
   commitmentRoot,
   originalContinuation,
   originalOpening,
+  passageRequest,
   type Commitment,
   type GenesisEntryInput,
   type OpeningAttachmentInput,
   type RootMemberDeltaInput,
+  type SelectedArtifactCommitmentInput,
 } from './identity-codec.js';
+import { makeWorkbench } from './workbench.js';
 
 type LibraryPersistenceSchema = {
+  libraryActiveArtifact: typeof libraryActiveArtifact;
+  libraryArtifactVersion: typeof libraryArtifactVersion;
   libraryAttachment: typeof libraryAttachment;
   libraryAttachmentGrant: typeof libraryAttachmentGrant;
   libraryAttachmentSet: typeof libraryAttachmentSet;
@@ -101,9 +146,12 @@ type LibraryPersistenceSchema = {
   libraryMemberSlot: typeof libraryMemberSlot;
   libraryMemberVersion: typeof libraryMemberVersion;
   libraryOpeningPreparation: typeof libraryOpeningPreparation;
+  libraryAdoption: typeof libraryAdoption;
+  libraryPreparation: typeof libraryPreparation;
   libraryRelease: typeof libraryRelease;
   libraryRoot: typeof libraryRoot;
   libraryScope: typeof libraryScope;
+  librarySeal: typeof librarySeal;
   libraryStage: typeof libraryStage;
 };
 
@@ -2371,4 +2419,2272 @@ export async function reserveCapacity(
     storyScopeId,
     storyOrdinal,
   );
+}
+
+const MAX_PASSAGE_SELECTED_ARTIFACTS = 8;
+const MAX_PASSAGE_DISTINCT_CONSULTATIONS = 32;
+const INT31_MAX = 2_147_483_647;
+
+export type PrepareAdoptionInput = Readonly<{
+  scope: MissionScope;
+  result: ResultRef;
+}>;
+
+type PassageCandidateCapture = Readonly<{
+  ref: ArtifactRef;
+  commitmentInput: SelectedArtifactCommitmentInput;
+  namespaceRef: NamespaceRef;
+  descriptor: NamespaceDescriptorTuple;
+  d01Ref: RevisionRef;
+  targetSlotId: UUID | null;
+  reservedMemberId: UUID;
+  reservedVersionId: UUID;
+}>;
+
+type PassageReservedSparseDelta = Readonly<{
+  candidates: readonly Readonly<{
+    artifactId: UUID;
+    memberId: UUID;
+    versionId: UUID;
+  }>[];
+  parentOrdinal: number;
+  parentMemberCount: number;
+}>;
+
+type PassagePreparationContext = Readonly<{
+  prepId: UUID;
+  stageId: UUID;
+  scope: MissionScope;
+  view: KnowledgeView;
+  body: BodyRef;
+  result: ResultRef;
+  seal: StageSealRef;
+  sceneId: UUID;
+  title: string;
+  paragraphs: readonly string[];
+  grants: readonly GrantTuple[];
+  namespaceDigest: Sha256;
+  storyScopeId: UUID;
+  reservedRootId: UUID;
+  passageSlotId: UUID;
+  passageVersionId: UUID;
+  requestCanonical: string;
+  requestDigest: Sha256;
+  selectedInputs: readonly SelectedArtifactCommitmentInput[];
+  sparseDelta: PassageReservedSparseDelta;
+}>;
+
+type ConsultationSourceRef = Readonly<{
+  namespaceRef: NamespaceRef;
+  descriptor: NamespaceDescriptorTuple;
+  d01Ref: RevisionRef;
+  role: MemberMetadata['role'];
+}>;
+
+function generationFromSql(value: bigint): number {
+  if (value < 1n || value > BigInt(INT31_MAX)) {
+    throw new LibraryError('corrupt');
+  }
+  const asNumber = Number(value);
+  if (!Number.isSafeInteger(asNumber)) {
+    throw new LibraryError('corrupt');
+  }
+  return asNumber;
+}
+
+function sortArtifactRefsById(refs: readonly ArtifactRef[]): ArtifactRef[] {
+  return [...refs].sort((left, right) => left.artifactId.localeCompare(right.artifactId));
+}
+
+function distinctConsultationIds(evidenceLists: readonly (readonly EvidenceRef[])[]): UUID[] {
+  const seen = new Set<string>();
+  const ids: UUID[] = [];
+  for (const list of evidenceLists) {
+    for (const entry of list) {
+      if (!isConsultationEvidence(entry)) {
+        continue;
+      }
+      const key = entry.consultationId;
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      ids.push(key);
+    }
+  }
+  return ids;
+}
+
+function passagePathForScene(sceneId: UUID): string {
+  return parseMemberPath(`scenes/${sceneId}.json`);
+}
+
+function buildPassageD01Content(
+  title: string,
+  paragraphs: readonly string[],
+): Readonly<{ kind: 'json'; schemaId: 'offscreen.narrative-passage.v1'; data: { title: string; paragraphs: string[] } }> {
+  return {
+    kind: 'json',
+    schemaId: 'offscreen.narrative-passage.v1',
+    data: { title, paragraphs: [...paragraphs] },
+  };
+}
+
+function buildPassagePermitSlot(
+  prepId: UUID,
+  requestCanonical: string,
+  requestDigest: Sha256,
+): EffectSlot {
+  return createReservedEffectSlot({
+    originalItemId: prepId,
+    originalCanonical: requestCanonical,
+    originalDigest: requestDigest,
+  });
+}
+
+function parsePassagePermitState(raw: unknown, prepId: UUID): EffectSlot {
+  if (!Array.isArray(raw) || raw.length !== 1) {
+    throw new LibraryError('corrupt');
+  }
+  const slot = raw[0] as EffectSlot;
+  if (slot.originalItemId !== prepId || slot.originalDigest.length !== 64) {
+    throw new LibraryError('corrupt');
+  }
+  return slot;
+}
+
+function assertPrepareEligible(binding: EligibleBinding, scope: MissionScope, view: KnowledgeView): void {
+  if (binding.phase !== 'result-ready') {
+    throw new LibraryError('not-eligible');
+  }
+  if (binding.result === null) {
+    throw new LibraryError('not-eligible');
+  }
+  if (!missionScopeEqual(binding.reservation.scope, scope)) {
+    throw new LibraryError('conflict');
+  }
+  if (!knowledgeViewEqual(binding.view, view)) {
+    throw new LibraryError('conflict');
+  }
+}
+
+async function loadStoryScopeNamespace(
+  tx: Transaction,
+  storyScopeId: UUID,
+  namespaces: readonly NamespaceConfig[],
+): Promise<Readonly<{ namespaceRef: NamespaceRef; descriptor: NamespaceDescriptorTuple }>> {
+  const matches = namespaces.filter((entry) => entry.scopeId === storyScopeId);
+  if (matches.length !== 1) {
+    throw new LibraryError('conflict');
+  }
+  const namespaceConfig = matches[0]!;
+  const commitment = commitmentNamespace({
+    scopeId: namespaceConfig.scopeId,
+    endpoint: namespaceConfig.endpoint,
+    region: namespaceConfig.region,
+    bucket: namespaceConfig.bucket,
+  });
+  const [scope] = await libraryQuery(tx)
+    .select()
+    .from(libraryScope)
+    .where(eq(libraryScope.id, storyScopeId));
+  if (
+    scope === undefined ||
+    scope.namespaceDescriptor !== commitment.canonical ||
+    scope.namespaceDigest !== commitment.digest
+  ) {
+    throw new LibraryError('conflict');
+  }
+  return {
+    namespaceRef: {
+      storageScopeId: storyScopeId,
+      namespaceDigest: commitment.digest,
+    },
+    descriptor: JSON.parse(scope.namespaceDescriptor) as NamespaceDescriptorTuple,
+  };
+}
+
+async function loadActiveCandidateVersion(
+  tx: Transaction,
+  stageId: UUID,
+  ref: ArtifactRef,
+): Promise<typeof libraryArtifactVersion.$inferSelect> {
+  if (ref.stageId !== stageId) {
+    throw new LibraryError('not-found');
+  }
+  const [pointer] = await libraryQuery(tx)
+    .select()
+    .from(libraryActiveArtifact)
+    .where(
+      and(
+        eq(libraryActiveArtifact.stageId, stageId),
+        eq(libraryActiveArtifact.artifactId, ref.artifactId),
+      ),
+    );
+  if (pointer === undefined || String(pointer.versionId) !== ref.versionId) {
+    throw new LibraryError('not-found');
+  }
+  const [versionRow] = await libraryQuery(tx)
+    .select()
+    .from(libraryArtifactVersion)
+    .where(
+      and(
+        eq(libraryArtifactVersion.stageId, stageId),
+        eq(libraryArtifactVersion.artifactId, ref.artifactId),
+        eq(libraryArtifactVersion.versionId, ref.versionId),
+      ),
+    );
+  if (versionRow === undefined || versionRow.kind !== 'candidate') {
+    throw new LibraryError('not-eligible');
+  }
+  return versionRow;
+}
+
+async function verifyOperationChargeOnly(
+  tx: Transaction,
+  binding: EligibleBinding,
+): Promise<void> {
+  await verifyOpeningOperationCharge(tx, binding.reservation, binding.reservation.scope.operationId);
+}
+
+function parseSparseDelta(raw: unknown): PassageReservedSparseDelta {
+  if (typeof raw !== 'object' || raw === null) {
+    throw new LibraryError('corrupt');
+  }
+  const record = raw as {
+    candidates?: unknown;
+    parentOrdinal?: unknown;
+    parentMemberCount?: unknown;
+  };
+  if (
+    !Array.isArray(record.candidates) ||
+    typeof record.parentOrdinal !== 'number' ||
+    typeof record.parentMemberCount !== 'number'
+  ) {
+    throw new LibraryError('corrupt');
+  }
+  const candidates = record.candidates.map((entry) => {
+    if (typeof entry !== 'object' || entry === null) {
+      throw new LibraryError('corrupt');
+    }
+    const row = entry as { artifactId?: unknown; memberId?: unknown; versionId?: unknown };
+    return {
+      artifactId: parseUuid(row.artifactId),
+      memberId: parseUuid(row.memberId),
+      versionId: parseUuid(row.versionId),
+    };
+  });
+  return {
+    candidates,
+    parentOrdinal: record.parentOrdinal,
+    parentMemberCount: record.parentMemberCount,
+  };
+}
+
+function preparationMatchesPassageRequest(
+  row: typeof libraryPreparation.$inferSelect,
+  context: PassagePreparationContext,
+): boolean {
+  return (
+    row.id === context.prepId &&
+    row.requestCanonical === context.requestCanonical &&
+    row.requestDigest === context.requestDigest &&
+    row.resultRefId === context.result.id &&
+    row.resultDigest === context.result.digest &&
+    row.bodyRefId === context.body.id &&
+    row.bodyDigest === context.body.digest &&
+    row.sealId !== undefined &&
+    row.reservedRootId === context.reservedRootId &&
+    row.reservedPassageSlotId === context.passageSlotId &&
+    row.reservedPassageMemberVersionId === context.passageVersionId &&
+    row.scopeId === context.storyScopeId &&
+    row.namespaceDigest === context.namespaceDigest
+  );
+}
+
+function parseStageSealRefFromRow(sealRow: typeof librarySeal.$inferSelect): StageSealRef {
+  return { id: String(sealRow.id), digest: sealRow.digest as Sha256 } as StageSealRef;
+}
+
+function parseSealSelectedArtifacts(raw: unknown, stageId: UUID): ArtifactRef[] {
+  if (!Array.isArray(raw)) {
+    throw new LibraryError('corrupt');
+  }
+  return sortArtifactRefsById(
+    raw.map((entry) => {
+      const ref = parseArtifactRef(entry);
+      if (ref.stageId !== stageId) {
+        throw new LibraryError('corrupt');
+      }
+      return ref;
+    }),
+  );
+}
+
+function buildMemberDeltaFromCapture(
+  capture: PassageCandidateCapture,
+): RootMemberDeltaInput {
+  return {
+    memberId: capture.reservedMemberId,
+    versionId: capture.reservedVersionId,
+    path: capture.commitmentInput.targetPath,
+    scopeId: capture.commitmentInput.scopeId,
+    revision: capture.commitmentInput.revision,
+    metadata: capture.commitmentInput.metadata,
+    baseVersionId: capture.commitmentInput.baseVersionId,
+  };
+}
+
+function buildPassageMemberMetadata(sceneId: UUID, title: string): MemberMetadata {
+  return {
+    role: 'source-passage',
+    authority: 'canon',
+    visibility: 'player-known',
+    title: parseTitle(title),
+    provenance: [{ kind: 'reserved-scene', sceneId }],
+  };
+}
+
+async function assemblePassageRequestContext(
+  deps: OpeningPublicationDependencies,
+  tx: Transaction,
+  binding: EligibleBinding,
+  input: PrepareAdoptionInput,
+  forcedPrepId: UUID | null,
+): Promise<PassagePreparationContext> {
+  const view = binding.view;
+  const resultBinding = await deps.authority.checkResult(tx, input.scope, input.result);
+  const bodyBinding = await deps.authority.checkBody(tx, input.scope, resultBinding.body);
+  if (
+    bodyBinding.body.id !== resultBinding.body.id ||
+    bodyBinding.body.digest !== resultBinding.body.digest
+  ) {
+    throw new LibraryError('conflict');
+  }
+  if (!missionScopeEqual(bodyBinding.scope, input.scope) || !missionScopeEqual(resultBinding.scope, input.scope)) {
+    throw new LibraryError('conflict');
+  }
+  if (!knowledgeViewEqual(bodyBinding.view, view) || !knowledgeViewEqual(resultBinding.view, view)) {
+    throw new LibraryError('conflict');
+  }
+  if (resultBinding.outcome !== 'fixture-success') {
+    throw new LibraryError('not-eligible');
+  }
+  parseTitle(bodyBinding.title);
+
+  const [stageRow] = await libraryQuery(tx)
+    .select()
+    .from(libraryStage)
+    .where(eq(libraryStage.missionId, input.scope.missionId))
+    .for('update');
+  if (stageRow === undefined) {
+    throw new LibraryError('not-found');
+  }
+  if (stageRow.state !== 'sealed') {
+    throw new LibraryError('not-eligible');
+  }
+  if ((stageRow.id as UUID) !== bodyBinding.stageId) {
+    throw new LibraryError('conflict');
+  }
+  const stageGrants = grantTuplesFromStageRow(stageRow);
+  if (!grantsEqual(stageGrants, binding.grants)) {
+    throw new LibraryError('conflict');
+  }
+
+  const storyScopeId = parseUuid(String(stageRow.storyScopeId));
+  const namespaceDigest = binding.reservation.namespace.namespaceDigest;
+  if (binding.reservation.namespace.storageScopeId !== storyScopeId) {
+    throw new LibraryError('conflict');
+  }
+  await loadStoryScopeNamespace(tx, storyScopeId, deps.namespaces);
+
+  const [sealRow] = await libraryQuery(tx)
+    .select()
+    .from(librarySeal)
+    .where(eq(librarySeal.stageId, stageRow.id));
+  if (sealRow === undefined) {
+    throw new LibraryError('corrupt');
+  }
+  const seal = parseStageSealRefFromRow(sealRow);
+  if (seal.id !== resultBinding.seal.id || seal.digest !== resultBinding.seal.digest) {
+    throw new LibraryError('conflict');
+  }
+  if (
+    sealRow.bodyRefId !== bodyBinding.body.id ||
+    sealRow.bodyDigest !== bodyBinding.body.digest
+  ) {
+    throw new LibraryError('conflict');
+  }
+
+  const selectedRefs = parseSealSelectedArtifacts(sealRow.selectedArtifactVersions, stageRow.id as UUID);
+  const sortedBodySelected = sortArtifactRefsById(bodyBinding.selected);
+  if (selectedRefs.length !== sortedBodySelected.length) {
+    throw new LibraryError('not-eligible');
+  }
+  for (let index = 0; index < selectedRefs.length; index += 1) {
+    const a = selectedRefs[index]!;
+    const b = sortedBodySelected[index]!;
+    if (
+      a.stageId !== b.stageId ||
+      a.artifactId !== b.artifactId ||
+      a.versionId !== b.versionId
+    ) {
+      throw new LibraryError('conflict');
+    }
+  }
+  if (selectedRefs.length > MAX_PASSAGE_SELECTED_ARTIFACTS) {
+    throw new LibraryError('limit-exceeded');
+  }
+
+  const [parentRoot] = await libraryQuery(tx)
+    .select()
+    .from(libraryRoot)
+    .where(
+      and(
+        eq(libraryRoot.libraryId, view.storyRoot.libraryId),
+        eq(libraryRoot.id, view.storyRoot.rootId),
+      ),
+    )
+    .for('update');
+  if (parentRoot === undefined) {
+    throw new LibraryError('not-found');
+  }
+  if (parentRoot.digest !== view.storyRoot.digest || parentRoot.format !== view.storyRoot.format) {
+    throw new LibraryError('conflict');
+  }
+
+  const [existingPrep] = await libraryQuery(tx)
+    .select()
+    .from(libraryPreparation)
+    .where(eq(libraryPreparation.stageId, stageRow.id));
+
+  const prepId = forcedPrepId ?? parseUuid(randomUUID());
+  if (existingPrep !== undefined && forcedPrepId !== null && existingPrep.id !== forcedPrepId) {
+    throw new LibraryError('conflict');
+  }
+  if (existingPrep !== undefined && existingPrep.id !== prepId) {
+    throw new LibraryError('conflict');
+  }
+
+  const storedSparse =
+    existingPrep === undefined ? null : parseSparseDelta(existingPrep.sparseDelta);
+  const storedByArtifact =
+    storedSparse === null
+      ? null
+      : new Map(storedSparse.candidates.map((entry) => [entry.artifactId, entry]));
+
+  const sparseCandidates: PassageReservedSparseDelta['candidates'][number][] = [];
+  const selectedInputs: SelectedArtifactCommitmentInput[] = [];
+  const seenTargets = new Set<string>();
+
+  for (const ref of selectedRefs) {
+    const versionRow = await loadActiveCandidateVersion(tx, stageRow.id as UUID, ref);
+    if (versionRow.targetPath === null) {
+      throw new LibraryError('corrupt');
+    }
+    const targetPath = parseMemberPath(versionRow.targetPath);
+    if (seenTargets.has(targetPath)) {
+      throw new LibraryError('conflict');
+    }
+    seenTargets.add(targetPath);
+    const [pointer] = await libraryQuery(tx)
+      .select()
+      .from(libraryActiveArtifact)
+      .where(
+        and(
+          eq(libraryActiveArtifact.stageId, stageRow.id),
+          eq(libraryActiveArtifact.artifactId, ref.artifactId),
+        ),
+      );
+    const targetSlotId =
+      pointer?.targetSlotId === null || pointer?.targetSlotId === undefined
+        ? null
+        : parseUuid(String(pointer.targetSlotId));
+
+    const reserved = storedByArtifact?.get(ref.artifactId);
+    const memberId = reserved?.memberId ?? targetSlotId ?? parseUuid(randomUUID());
+    const versionId = reserved?.versionId ?? parseUuid(randomUUID());
+    sparseCandidates.push({ artifactId: ref.artifactId, memberId, versionId });
+
+    const revision = parseRevisionRef({
+      documentId: String(versionRow.documentId),
+      revisionId: String(versionRow.revisionId),
+      generation: generationFromSql(versionRow.generation),
+    });
+    const metadata = parseMemberMetadata(versionRow.metadata);
+    let baseVersionId: UUID | null = null;
+    if (pointer?.targetSlotId !== null && pointer?.targetSlotId !== undefined) {
+      const [baseRow] = await libraryQuery(tx)
+        .select({ versionId: libraryMemberVersion.id })
+        .from(libraryMemberVersion)
+        .where(
+          and(
+            eq(libraryMemberVersion.libraryId, view.storyRoot.libraryId),
+            eq(libraryMemberVersion.slotId, pointer.targetSlotId),
+            eq(libraryMemberVersion.ordinal, parentRoot.ordinal),
+          ),
+        );
+      if (baseRow === undefined) {
+        throw new LibraryError('corrupt');
+      }
+      baseVersionId = parseUuid(String(baseRow.versionId));
+    }
+
+    selectedInputs.push({
+      artifact: ref,
+      targetPath,
+      baseVersionId,
+      scopeId: parseUuid(String(versionRow.scopeId)),
+      revision,
+      metadata,
+    });
+  }
+
+  const sparseDelta: PassageReservedSparseDelta = {
+    candidates: sparseCandidates,
+    parentOrdinal: parentRoot.ordinal,
+    parentMemberCount: parentRoot.memberCount,
+  };
+
+  const reservedRootId =
+    existingPrep === undefined
+      ? parseUuid(randomUUID())
+      : (existingPrep.reservedRootId as UUID);
+  const passageSlotId =
+    existingPrep === undefined
+      ? parseUuid(randomUUID())
+      : (existingPrep.reservedPassageSlotId as UUID);
+  const passageVersionId =
+    existingPrep === undefined
+      ? parseUuid(randomUUID())
+      : (existingPrep.reservedPassageMemberVersionId as UUID);
+
+  const prCommitment = passageRequest({
+    prepId,
+    scope: input.scope,
+    view,
+    result: resultBinding.result,
+    body: bodyBinding.body,
+    seal,
+    namespace: {
+      scopeId: storyScopeId,
+      namespaceDigest,
+    },
+    sceneId: bodyBinding.sceneId,
+    title: bodyBinding.title,
+    paragraphs: bodyBinding.paragraphs,
+    reservedRootId,
+    passageSlotId,
+    passageVersionId,
+    selected: selectedInputs,
+  });
+  assertPassagePreparationCanonicalUtf8Bound(prCommitment.canonical);
+
+  if (existingPrep !== undefined) {
+    if (existingPrep.status === 'quarantined') {
+      throw new LibraryError('conflict');
+    }
+    const context: PassagePreparationContext = {
+      prepId: existingPrep.id as UUID,
+      stageId: stageRow.id as UUID,
+      scope: input.scope,
+      view,
+      body: bodyBinding.body,
+      result: resultBinding.result,
+      seal,
+      sceneId: bodyBinding.sceneId,
+      title: bodyBinding.title,
+      paragraphs: bodyBinding.paragraphs,
+      grants: stageGrants,
+      namespaceDigest,
+      storyScopeId,
+      reservedRootId: existingPrep.reservedRootId as UUID,
+      passageSlotId: existingPrep.reservedPassageSlotId as UUID,
+      passageVersionId: existingPrep.reservedPassageMemberVersionId as UUID,
+      requestCanonical: existingPrep.requestCanonical,
+      requestDigest: existingPrep.requestDigest as Sha256,
+      selectedInputs,
+      sparseDelta: parseSparseDelta(existingPrep.sparseDelta),
+    };
+    if (!preparationMatchesPassageRequest(existingPrep, context)) {
+      throw new LibraryError('conflict');
+    }
+    if (
+      existingPrep.requestCanonical !== prCommitment.canonical ||
+      existingPrep.requestDigest !== prCommitment.digest
+    ) {
+      throw new LibraryError('conflict');
+    }
+    return context;
+  }
+
+  await verifyOperationChargeOnly(tx, binding);
+
+  const permitSlot = buildPassagePermitSlot(
+    prepId,
+    prCommitment.canonical,
+    prCommitment.digest,
+  );
+
+  await libraryQuery(tx).insert(libraryPreparation).values({
+    stageId: stageRow.id,
+    id: prepId,
+    sealId: seal.id,
+    scopeId: storyScopeId,
+    namespaceDigest,
+    requestCanonical: prCommitment.canonical,
+    requestDigest: prCommitment.digest,
+    resultRefId: resultBinding.result.id,
+    resultDigest: resultBinding.result.digest,
+    bodyRefId: bodyBinding.body.id,
+    bodyDigest: bodyBinding.body.digest,
+    reservedRootId,
+    reservedPassageSlotId: passageSlotId,
+    reservedPassageMemberVersionId: passageVersionId,
+    sparseDelta,
+    status: 'reserved',
+    verifiedReceiptDigest: null,
+    attemptCount: 0,
+    permitState: [permitSlot],
+  });
+
+  return {
+    prepId,
+    stageId: stageRow.id as UUID,
+    scope: input.scope,
+    view,
+    body: bodyBinding.body,
+    result: resultBinding.result,
+    seal,
+    sceneId: bodyBinding.sceneId,
+    title: bodyBinding.title,
+    paragraphs: bodyBinding.paragraphs,
+    grants: stageGrants,
+    namespaceDigest,
+    storyScopeId,
+    reservedRootId,
+    passageSlotId,
+    passageVersionId,
+    requestCanonical: prCommitment.canonical,
+    requestDigest: prCommitment.digest,
+    selectedInputs,
+    sparseDelta,
+  };
+}
+
+async function reservePassagePreparationRow(
+  deps: OpeningPublicationDependencies,
+  input: PrepareAdoptionInput,
+  remainingMs: number,
+  forcedPrepId: UUID | null,
+): Promise<PassagePreparationContext> {
+  try {
+    return await deps.database.transaction(libraryPolicy('prepare', remainingMs), async (tx) => {
+      const provisional = await deps.authority.checkResult(
+        tx,
+        input.scope,
+        input.result,
+      );
+      const binding = await deps.authority.lockEligible(tx, {
+        scope: input.scope,
+        expectedView: provisional.view,
+        action: 'prepare',
+      });
+      assertPrepareEligible(binding, input.scope, binding.view);
+      if (
+        binding.result === null ||
+        binding.result.id !== input.result.id ||
+        binding.result.digest !== input.result.digest
+      ) {
+        throw new LibraryError('not-eligible');
+      }
+      return assemblePassageRequestContext(deps, tx, binding, input, forcedPrepId);
+    });
+  } catch (error) {
+    propagateTransactionError(error);
+  }
+}
+
+async function resolvePassageCandidateCaptures(
+  tx: Transaction,
+  deps: OpeningPublicationDependencies,
+  context: PassagePreparationContext,
+): Promise<PassageCandidateCapture[]> {
+  const reservationByArtifact = new Map(
+    context.sparseDelta.candidates.map((entry) => [entry.artifactId, entry]),
+  );
+  const captures: PassageCandidateCapture[] = [];
+  for (const input of context.selectedInputs) {
+    const ref = input.artifact;
+    const reservation = reservationByArtifact.get(ref.artifactId);
+    if (reservation === undefined) {
+      throw new LibraryError('corrupt');
+    }
+    const versionRow = await loadActiveCandidateVersion(tx, context.stageId, ref);
+    const namespace = await loadStoryScopeNamespace(tx, context.storyScopeId, deps.namespaces);
+    const d01Ref = input.revision;
+    const [pointer] = await libraryQuery(tx)
+      .select()
+      .from(libraryActiveArtifact)
+      .where(
+        and(
+          eq(libraryActiveArtifact.stageId, context.stageId),
+          eq(libraryActiveArtifact.artifactId, ref.artifactId),
+        ),
+      );
+    captures.push({
+      ref,
+      commitmentInput: input,
+      namespaceRef: namespace.namespaceRef,
+      descriptor: namespace.descriptor,
+      d01Ref,
+      targetSlotId:
+        pointer?.targetSlotId === null || pointer?.targetSlotId === undefined
+          ? null
+          : parseUuid(String(pointer.targetSlotId)),
+      reservedMemberId: reservation.memberId,
+      reservedVersionId: reservation.versionId,
+    });
+    void versionRow;
+  }
+  return captures;
+}
+
+async function verifyPassageArtifactsOffLock(
+  deps: OpeningPublicationDependencies,
+  captures: readonly PassageCandidateCapture[],
+  namespaceDigest: Sha256,
+): Promise<void> {
+  const resolver = createNamespaceResolver(deps.namespaces);
+  try {
+    for (const capture of captures) {
+      if (capture.namespaceRef.namespaceDigest !== namespaceDigest) {
+        throw new LibraryError('conflict');
+      }
+      const versioning = resolver.resolveNamespace(capture.namespaceRef, capture.descriptor);
+      try {
+        const readResult = await versioning.read(capture.d01Ref);
+        projectDocumentContent(readResult.record.content);
+      } catch (error) {
+        if (error instanceof DocumentVersioningError) {
+          throw new LibraryError('unavailable');
+        }
+        if (error instanceof LibraryError) {
+          throw error;
+        }
+        throw new LibraryError('unavailable');
+      }
+    }
+  } finally {
+    resolver.close();
+  }
+}
+
+async function verifyPassageSealEvidenceOffLock(
+  deps: OpeningPublicationDependencies,
+  scope: MissionScope,
+  context: PassagePreparationContext,
+  bodyBinding: ValidatedBodyBinding,
+  remainingMs: number,
+): Promise<void> {
+  const evidenceLists: (readonly EvidenceRef[])[] = [
+    bodyBinding.evidence,
+    ...context.selectedInputs.map((entry) => entry.metadata.provenance),
+  ];
+  const consultationIds = distinctConsultationIds(evidenceLists);
+  if (consultationIds.length > MAX_PASSAGE_DISTINCT_CONSULTATIONS) {
+    throw new LibraryError('limit-exceeded');
+  }
+  if (consultationIds.length === 0) {
+    return;
+  }
+
+  const consultations = await deps.database.transaction(
+    libraryPolicy('read', remainingMs),
+    async (tx) => deps.authority.checkConsultations(tx, scope, consultationIds),
+  );
+  const recordById = new Map(consultations.map((record) => [record.consultationId, record]));
+  const sources = await deps.database.transaction(libraryPolicy('read', remainingMs), async (tx) => {
+    const resolved = new Map<UUID, PassageConsultationSource>();
+    for (const list of evidenceLists) {
+      for (const entry of list) {
+        if (!isConsultationEvidence(entry) || resolved.has(entry.consultationId)) {
+          continue;
+        }
+        resolved.set(
+          entry.consultationId,
+          await resolvePassageConsultationSource(tx, context, entry.handle, deps.namespaces),
+        );
+      }
+    }
+    return resolved;
+  });
+
+  const resolver = createNamespaceResolver(deps.namespaces);
+  try {
+    for (const list of evidenceLists) {
+      for (const entry of list) {
+        if (!isConsultationEvidence(entry)) {
+          continue;
+        }
+        const record = recordById.get(entry.consultationId);
+        if (record === undefined || !missionScopeEqual(record.scope, scope)) {
+          throw new LibraryError('not-eligible');
+        }
+        if (!grantsEqual(record.capturedGrantTuples, context.grants)) {
+          throw new LibraryError('not-eligible');
+        }
+        const source = sources.get(entry.consultationId);
+        if (source === undefined) {
+          throw new LibraryError('not-eligible');
+        }
+        if (source.namespaceDigest !== context.namespaceDigest) {
+          throw new LibraryError('conflict');
+        }
+        assertSealConsultationSourceRole(entry, source.role);
+        const versioning = resolver.resolveNamespace(source.namespaceRef, source.descriptor);
+        try {
+          const readResult = await versioning.read(source.d01Ref);
+          const projected = projectDocumentContent(readResult.record.content);
+          verifyConsultationEvidenceBytes(entry, record, projected);
+        } catch (error) {
+          if (error instanceof DocumentVersioningError) {
+            throw new LibraryError('unavailable');
+          }
+          if (error instanceof LibraryError) {
+            throw error;
+          }
+          throw new LibraryError('unavailable');
+        }
+      }
+    }
+  } finally {
+    resolver.close();
+  }
+}
+
+type PassageConsultationSource = Readonly<{
+  namespaceRef: NamespaceRef;
+  descriptor: NamespaceDescriptorTuple;
+  namespaceDigest: Sha256;
+  d01Ref: RevisionRef;
+  role: Role;
+}>;
+
+async function resolvePassageConsultationSource(
+  tx: Transaction,
+  context: PassagePreparationContext,
+  handle: SourceHandle,
+  namespaces: readonly NamespaceConfig[],
+): Promise<PassageConsultationSource> {
+  if (!knowledgeViewEqual(context.view, handle.view)) {
+    throw new LibraryError('invalid-input');
+  }
+  const [stageRow] = await libraryQuery(tx)
+    .select()
+    .from(libraryStage)
+    .where(eq(libraryStage.id, context.stageId));
+  if (stageRow === undefined) {
+    throw new LibraryError('not-found');
+  }
+  const [setRow] = await libraryQuery(tx)
+    .select()
+    .from(libraryAttachmentSet)
+    .where(eq(libraryAttachmentSet.id, stageRow.attachmentSetId));
+  if (
+    setRow === undefined ||
+    setRow.storyLibraryId !== context.view.storyRoot.libraryId ||
+    handle.attachmentId !== setRow.storyAttachmentId
+  ) {
+    throw new LibraryError('not-eligible');
+  }
+  const supplied = await libraryQuery(tx).execute(sql`
+    SELECT
+      s.scope_id,
+      v.document_id,
+      v.revision_id,
+      v.generation,
+      v.role
+    FROM library_member_version v
+    INNER JOIN library_member_slot s
+      ON s.library_id = v.library_id
+      AND s.id = v.slot_id
+      AND s.scope_id = v.scope_id
+      AND s.document_id = v.document_id
+    WHERE v.library_id = ${context.view.storyRoot.libraryId}
+      AND v.id = ${handle.memberVersionId}
+  `);
+  const suppliedRows = supplied.rows as Array<Record<string, unknown>>;
+  if (suppliedRows.length !== 1 || suppliedRows[0] === undefined) {
+    throw new LibraryError('not-found');
+  }
+  const suppliedRow = suppliedRows[0]!;
+  const scopeId = parseUuid(String(suppliedRow.scope_id));
+  const matches = namespaces.filter((entry) => entry.scopeId === scopeId);
+  if (matches.length !== 1) {
+    throw new LibraryError('conflict');
+  }
+  const namespaceConfig = matches[0]!;
+  const commitment = commitmentNamespace({
+    scopeId: namespaceConfig.scopeId,
+    endpoint: namespaceConfig.endpoint,
+    region: namespaceConfig.region,
+    bucket: namespaceConfig.bucket,
+  });
+  if (commitment.digest !== context.namespaceDigest) {
+    throw new LibraryError('conflict');
+  }
+  const [scopeRow] = await libraryQuery(tx)
+    .select()
+    .from(libraryScope)
+    .where(eq(libraryScope.id, scopeId));
+  if (
+    scopeRow === undefined ||
+    scopeRow.namespaceDescriptor !== commitment.canonical ||
+    scopeRow.namespaceDigest !== commitment.digest
+  ) {
+    throw new LibraryError('conflict');
+  }
+  return {
+    namespaceRef: { storageScopeId: scopeId, namespaceDigest: commitment.digest },
+    descriptor: JSON.parse(scopeRow.namespaceDescriptor) as NamespaceDescriptorTuple,
+    namespaceDigest: commitment.digest,
+    d01Ref: {
+      documentId: String(suppliedRow.document_id),
+      revisionId: String(suppliedRow.revision_id),
+      generation: generationFromSql(BigInt(String(suppliedRow.generation))),
+    },
+    role: String(suppliedRow.role) as Role,
+  };
+}
+
+type LockedPassageContext = Readonly<{
+  row: typeof libraryPreparation.$inferSelect;
+  context: PassagePreparationContext;
+  slot: EffectSlot;
+}>;
+
+async function lockAndRecheckPassagePreparation(
+  tx: Transaction,
+  deps: OpeningPublicationDependencies,
+  prepId: UUID,
+  input: PrepareAdoptionInput,
+): Promise<LockedPassageContext> {
+  const provisional = await deps.authority.checkResult(tx, input.scope, input.result);
+  const binding = await deps.authority.lockEligible(tx, {
+    scope: input.scope,
+    expectedView: provisional.view,
+    action: 'prepare',
+  });
+  assertPrepareEligible(binding, input.scope, binding.view);
+
+  const [row] = await libraryQuery(tx)
+    .select()
+    .from(libraryPreparation)
+    .where(eq(libraryPreparation.id, prepId))
+    .for('update');
+  if (row === undefined) {
+    throw new LibraryError('not-found');
+  }
+  if (row.status === 'quarantined') {
+    throw new LibraryError('conflict');
+  }
+
+  const context = await assemblePassageRequestContext(deps, tx, binding, input, prepId);
+  if (row.id !== prepId || row.stageId !== context.stageId) {
+    throw new LibraryError('conflict');
+  }
+  if (
+    row.requestCanonical !== context.requestCanonical ||
+    row.requestDigest !== context.requestDigest
+  ) {
+    throw new LibraryError('conflict');
+  }
+
+  await loadStoryScopeNamespace(tx, context.storyScopeId, deps.namespaces);
+  const bodyForGrants = await deps.authority.checkBody(tx, input.scope, context.body);
+  const consultationIds = distinctConsultationIds([
+    bodyForGrants.evidence,
+    ...context.selectedInputs.map((entry) => entry.metadata.provenance),
+  ]);
+  if (consultationIds.length > 0) {
+    const consultations = await deps.authority.checkConsultations(
+      tx,
+      input.scope,
+      consultationIds,
+    );
+    for (const record of consultations) {
+      if (!missionScopeEqual(record.scope, input.scope)) {
+        throw new LibraryError('not-eligible');
+      }
+      if (!grantsEqual(record.capturedGrantTuples, binding.grants)) {
+        throw new LibraryError('not-eligible');
+      }
+    }
+  }
+  const slot = parsePassagePermitState(row.permitState, context.prepId);
+
+  return { row, context, slot };
+}
+
+async function persistPassagePermitState(
+  tx: Transaction,
+  stageId: UUID,
+  slot: EffectSlot,
+): Promise<void> {
+  await libraryQuery(tx)
+    .update(libraryPreparation)
+    .set({
+      permitState: [slot],
+      attemptCount: slot.attemptCount,
+    })
+    .where(eq(libraryPreparation.stageId, stageId));
+}
+
+type ConfirmedPassagePermit = Readonly<{
+  context: PassagePreparationContext;
+  slot: EffectSlot;
+  permitId: UUID;
+  attemptNumber: 1 | 2;
+}>;
+
+async function issueConfirmedPassagePermit(
+  deps: OpeningPublicationDependencies,
+  input: PrepareAdoptionInput,
+  prepId: UUID,
+  remainingMs: number,
+  recover: boolean,
+): Promise<ConfirmedPassagePermit> {
+  try {
+    return await deps.database.transaction(libraryPolicy('prepare', remainingMs), async (tx) => {
+      const locked = await lockAndRecheckPassagePreparation(tx, deps, prepId, input);
+      if (locked.row.status === 'refused') {
+        throw new LibraryError('conflict');
+      }
+      let slot = locked.slot;
+      if (recover) {
+        assertSlotEligibleForRecover(slot);
+      } else {
+        assertSlotEligibleForExecute(slot);
+      }
+
+      const current = latestAttempt(slot);
+      if (current !== undefined && current.state === 'issued') {
+        if (recover) {
+          const stopped = deps.executor.stoppedExecutors.find(
+            (entry) =>
+              entry.executorId === current.executorId && entry.exitReceiptId.length > 0,
+          );
+          if (stopped === undefined) {
+            throw new LibraryError('not-eligible');
+          }
+          slot = retireHolderForRecovery(
+            slot,
+            {
+              priorExecutorId: current.executorId,
+              exitReceiptId: stopped.exitReceiptId,
+            },
+            deps.executor,
+          );
+        } else {
+          throw new LibraryError('uncertain');
+        }
+      }
+
+      const attemptId = parseUuid(randomUUID());
+      const permitId = parseUuid(randomUUID());
+      const issued = recover
+        ? recoverIssuePermit(
+            slot,
+            { originalId: prepId, expectedRequestDigest: locked.context.requestDigest },
+            deps.executor,
+            { executorId: deps.executor.executorId, attemptId, permitId },
+          )
+        : issuePermit(slot, {
+            executorId: deps.executor.executorId,
+            attemptId,
+            permitId,
+          });
+      const confirmed = acknowledgePermitIssue(issued, 'confirmed');
+      await persistPassagePermitState(tx, locked.context.stageId, confirmed);
+
+      const attempt = latestAttempt(confirmed);
+      if (attempt === undefined || attempt.state !== 'issued') {
+        throw new LibraryError('corrupt');
+      }
+
+      return {
+        context: locked.context,
+        slot: confirmed,
+        permitId: attempt.permitId,
+        attemptNumber: attempt.attemptNumber,
+      };
+    });
+  } catch (error) {
+    propagateTransactionError(error);
+  }
+}
+
+async function persistReturnedPassagePermit(
+  deps: OpeningPublicationDependencies,
+  input: PrepareAdoptionInput,
+  prepId: UUID,
+  permitId: UUID,
+  outcomeCode: string,
+  remainingMs: number,
+): Promise<void> {
+  try {
+    await deps.database.transaction(libraryPolicy('prepare', remainingMs), async (tx) => {
+      const locked = await lockAndRecheckPassagePreparation(tx, deps, prepId, input);
+      const slot = parsePassagePermitState(locked.row.permitState, locked.context.prepId);
+      const current = latestAttempt(slot);
+      if (
+        current === undefined ||
+        current.state !== 'issued' ||
+        current.permitId !== permitId ||
+        current.executorId !== deps.executor.executorId
+      ) {
+        throw new LibraryError('conflict');
+      }
+      const next = markEffectReturned(slot, {
+        permitId,
+        executorId: deps.executor.executorId,
+        outcomeCode,
+      });
+      await persistPassagePermitState(tx, locked.context.stageId, next);
+    });
+  } catch (error) {
+    propagateTransactionError(error);
+  }
+}
+
+async function quarantinePassagePreparation(
+  deps: OpeningPublicationDependencies,
+  input: PrepareAdoptionInput,
+  prepId: UUID,
+  remainingMs: number,
+): Promise<void> {
+  try {
+    await deps.database.transaction(libraryPolicy('prepare', remainingMs), async (tx) => {
+      const locked = await lockAndRecheckPassagePreparation(tx, deps, prepId, input);
+      const slot = quarantineEffectSlot(parsePassagePermitState(locked.row.permitState, locked.context.prepId));
+      await libraryQuery(tx)
+        .update(libraryPreparation)
+        .set({
+          status: 'quarantined',
+          permitState: [slot],
+          attemptCount: slot.attemptCount,
+        })
+        .where(eq(libraryPreparation.id, prepId));
+    });
+  } catch (error) {
+    propagateTransactionError(error);
+  }
+}
+
+async function settleVerifiedPassagePermit(
+  deps: OpeningPublicationDependencies,
+  input: PrepareAdoptionInput,
+  prepId: UUID,
+  permitId: UUID,
+  attemptNumber: 1 | 2,
+  confirmedRef: Readonly<{ documentId: UUID; revisionId: UUID; generation: number }>,
+  remainingMs: number,
+): Promise<void> {
+  try {
+    await deps.database.transaction(libraryPolicy('prepare', remainingMs), async (tx) => {
+      const locked = await lockAndRecheckPassagePreparation(tx, deps, prepId, input);
+      if (confirmedRef.documentId !== locked.context.sceneId) {
+        throw new LibraryError('corrupt');
+      }
+      const slot = parsePassagePermitState(locked.row.permitState, locked.context.prepId);
+      let next = markEffectReturned(slot, {
+        permitId,
+        executorId: deps.executor.executorId,
+        outcomeCode: 'verified',
+      });
+      next = settleEffectVerified(next, {
+        permitId,
+        executorId: deps.executor.executorId,
+        attemptNumber,
+        confirmedRef,
+      });
+      await persistPassagePermitState(tx, locked.context.stageId, next);
+    });
+  } catch (error) {
+    propagateTransactionError(error);
+  }
+}
+
+function buildVerifiedPassagePreparation(
+  context: PassagePreparationContext,
+  captures: readonly PassageCandidateCapture[],
+  passageRevision: RevisionRef,
+): Commitment {
+  const newSlots = captures.filter((entry) => entry.commitmentInput.baseVersionId === null).length;
+  const resultingMemberCount = context.sparseDelta.parentMemberCount + newSlots;
+  const members = captures.map((capture) => buildMemberDeltaFromCapture(capture));
+  const nextRootCommitment = commitmentRoot({
+    libraryId: context.view.storyRoot.libraryId,
+    rootId: context.reservedRootId,
+    ordinal: context.sparseDelta.parentOrdinal + 1,
+    parent: context.view.storyRoot,
+    kind: 'story',
+    scopeId: context.storyScopeId,
+    resultingMemberCount,
+    members,
+  });
+  return commitmentPreparation({
+    prepId: context.prepId,
+    scope: context.scope,
+    view: context.view,
+    seal: context.seal,
+    body: context.body,
+    result: context.result,
+    capturedGrantTuples: context.grants,
+    namespaceDigest: context.namespaceDigest,
+    nextRoot: {
+      libraryId: context.view.storyRoot.libraryId,
+      rootId: context.reservedRootId,
+      digest: nextRootCommitment.digest,
+      format: 'library.root.v1',
+    },
+    passageRevision: {
+      scopeId: context.storyScopeId,
+      revision: passageRevision,
+    },
+    passageMemberVersionId: context.passageVersionId,
+    members,
+  });
+}
+
+async function commitVerifiedPassagePreparation(
+  deps: OpeningPublicationDependencies,
+  input: PrepareAdoptionInput,
+  prepId: UUID,
+  preparationCommitment: Commitment,
+  remainingMs: number,
+): Promise<PreparedRef> {
+  try {
+    return await deps.database.transaction(libraryPolicy('prepare', remainingMs), async (tx) => {
+      const locked = await lockAndRecheckPassagePreparation(tx, deps, prepId, input);
+      const slot = parsePassagePermitState(locked.row.permitState, locked.context.prepId);
+      const verified = latestAttempt(slot);
+      if (verified === undefined || verified.state !== 'verified' || verified.confirmedRef === undefined) {
+        throw new LibraryError('not-eligible');
+      }
+
+      if (locked.row.status === 'verified') {
+        if (locked.row.verifiedReceiptDigest !== preparationCommitment.digest) {
+          throw new LibraryError('corrupt');
+        }
+        return parsePreparedRef({ id: prepId, digest: preparationCommitment.digest });
+      }
+      if (locked.row.status !== 'reserved') {
+        throw new LibraryError('conflict');
+      }
+
+      await libraryQuery(tx)
+        .update(libraryPreparation)
+        .set({
+          status: 'verified',
+          verifiedReceiptDigest: preparationCommitment.digest,
+        })
+        .where(eq(libraryPreparation.id, prepId));
+
+      return parsePreparedRef({ id: prepId, digest: preparationCommitment.digest });
+    });
+  } catch (error) {
+    propagateTransactionError(error);
+  }
+}
+
+async function tryReturnVerifiedPassageWithoutOrigin(
+  deps: OpeningPublicationDependencies,
+  input: PrepareAdoptionInput,
+  prepId: UUID,
+  remainingMs: number,
+): Promise<PreparedRef | null> {
+  try {
+    return await deps.database.transaction(libraryPolicy('prepare', remainingMs), async (tx) => {
+      const [row] = await libraryQuery(tx)
+        .select()
+        .from(libraryPreparation)
+        .where(eq(libraryPreparation.id, prepId));
+      if (row === undefined || row.status !== 'verified') {
+        return null;
+      }
+      const locked = await lockAndRecheckPassagePreparation(tx, deps, prepId, input);
+      if (row.verifiedReceiptDigest === null) {
+        throw new LibraryError('corrupt');
+      }
+      return parsePreparedRef({ id: prepId, digest: row.verifiedReceiptDigest as Sha256 });
+    });
+  } catch (error) {
+    propagateTransactionError(error);
+  }
+}
+
+async function loadPassageNamespaceForPreparation(
+  deps: OpeningPublicationDependencies,
+  context: PassagePreparationContext,
+  remainingMs: number,
+): Promise<Readonly<{ descriptor: NamespaceDescriptorTuple; namespaceRef: NamespaceRef }>> {
+  return deps.database.transaction(libraryPolicy('read', remainingMs), async (tx) => {
+  return loadStoryScopeNamespace(tx, context.storyScopeId, deps.namespaces);
+  });
+}
+
+async function invokePassageDocumentOrigin(
+  deps: OpeningPublicationDependencies,
+  input: PrepareAdoptionInput,
+  prepId: UUID,
+  versioning: DocumentVersioning,
+  confirmed: ConfirmedPassagePermit,
+  remainingMs: number,
+): Promise<RevisionRef> {
+  const context = confirmed.context;
+  authorizeOriginPermit(confirmed.slot, confirmed.permitId, deps.executor.executorId);
+  const content = buildPassageD01Content(context.title, context.paragraphs);
+
+  let revisionRef;
+  try {
+    revisionRef = await versioning.create({
+      documentId: context.sceneId,
+      content,
+    });
+  } catch (error) {
+    if (error instanceof DocumentVersioningError) {
+      const code = error.code;
+      if (code === 'unavailable') {
+        await persistReturnedPassagePermit(
+          deps,
+          input,
+          prepId,
+          confirmed.permitId,
+          code,
+          remainingMs,
+        );
+        throw new LibraryError('uncertain');
+      }
+      if (QUARANTINE_DOCUMENT_VERSIONING_CODES.has(code)) {
+        await quarantinePassagePreparation(deps, input, prepId, remainingMs);
+        throw new LibraryError('conflict');
+      }
+      await quarantinePassagePreparation(deps, input, prepId, remainingMs);
+      throw new LibraryError('conflict');
+    }
+    throw error;
+  }
+
+  await settleVerifiedPassagePermit(
+    deps,
+    input,
+    prepId,
+    confirmed.permitId,
+    confirmed.attemptNumber,
+    {
+      documentId: parseUuid(revisionRef.documentId),
+      revisionId: parseUuid(revisionRef.revisionId),
+      generation: revisionRef.generation,
+    },
+    remainingMs,
+  );
+  return {
+    documentId: revisionRef.documentId,
+    revisionId: revisionRef.revisionId,
+    generation: revisionRef.generation,
+  };
+}
+
+function passageSlotVerified(slot: EffectSlot, sceneId: UUID): boolean {
+  const current = latestAttempt(slot);
+  return (
+    current !== undefined &&
+    current.state === 'verified' &&
+    current.confirmedRef !== undefined &&
+    current.confirmedRef.documentId === sceneId
+  );
+}
+
+async function runPassagePreparation(
+  deps: OpeningPublicationDependencies,
+  input: PrepareAdoptionInput,
+  remainingMs: number,
+  recover: boolean,
+  forcedPrepId: UUID | null,
+): Promise<PreparedRef> {
+  assertExecutorDeadline(deps);
+
+  const reserved = await reservePassagePreparationRow(deps, input, remainingMs, forcedPrepId);
+  const prepId = reserved.prepId;
+
+  const verifiedEarly = await tryReturnVerifiedPassageWithoutOrigin(deps, input, prepId, remainingMs);
+  if (verifiedEarly !== null) {
+    return verifiedEarly;
+  }
+
+  const bodyBinding = await deps.database.transaction(libraryPolicy('read', remainingMs), (tx) =>
+    deps.authority.checkBody(tx, input.scope, reserved.body),
+  );
+
+  const captures = await deps.database.transaction(libraryPolicy('read', remainingMs), (tx) =>
+    resolvePassageCandidateCaptures(tx, deps, reserved),
+  );
+
+  await verifyPassageArtifactsOffLock(deps, captures, reserved.namespaceDigest);
+  await verifyPassageSealEvidenceOffLock(deps, input.scope, reserved, bodyBinding, remainingMs);
+
+  const currentSlotState = await deps.database.transaction(
+    libraryPolicy('read', remainingMs),
+    async (tx) => {
+      const [row] = await libraryQuery(tx)
+        .select()
+        .from(libraryPreparation)
+        .where(eq(libraryPreparation.id, prepId));
+      if (row === undefined) {
+        throw new LibraryError('not-found');
+      }
+      return parsePassagePermitState(row.permitState, reserved.prepId);
+    },
+  );
+
+  if (!passageSlotVerified(currentSlotState, reserved.sceneId)) {
+    if (recover) {
+      assertSlotEligibleForRecover(currentSlotState);
+    } else {
+      assertSlotEligibleForExecute(currentSlotState);
+    }
+
+    const confirmed = await issueConfirmedPassagePermit(
+      deps,
+      input,
+      prepId,
+      remainingMs,
+      recover,
+    );
+
+    const { descriptor, namespaceRef } = await loadPassageNamespaceForPreparation(
+      deps,
+      reserved,
+      remainingMs,
+    );
+    const resolver = createNamespaceResolver(deps.namespaces);
+    let passageRevision: RevisionRef;
+    try {
+      const versioning = resolver.resolveNamespace(namespaceRef, descriptor);
+      passageRevision = await invokePassageDocumentOrigin(
+        deps,
+        input,
+        prepId,
+        versioning,
+        confirmed,
+        remainingMs,
+      );
+    } finally {
+      resolver.close();
+    }
+
+    const preparationCommitment = buildVerifiedPassagePreparation(
+      reserved,
+      captures,
+      passageRevision,
+    );
+    return commitVerifiedPassagePreparation(
+      deps,
+      input,
+      prepId,
+      preparationCommitment,
+      remainingMs,
+    );
+  }
+
+  const verified = latestAttempt(currentSlotState)!;
+  const passageRevision: RevisionRef = {
+    documentId: verified.confirmedRef!.documentId,
+    revisionId: verified.confirmedRef!.revisionId,
+    generation: verified.confirmedRef!.generation,
+  };
+  const preparationCommitment = buildVerifiedPassagePreparation(
+    reserved,
+    captures,
+    passageRevision,
+  );
+  return commitVerifiedPassagePreparation(
+    deps,
+    input,
+    prepId,
+    preparationCommitment,
+    remainingMs,
+  );
+}
+
+export async function prepareAdoption(
+  deps: OpeningPublicationDependencies,
+  input: PrepareAdoptionInput,
+  remainingMs: number,
+): Promise<PreparedRef> {
+  return runPassagePreparation(deps, input, remainingMs, false, null);
+}
+
+export async function recoverPassage(
+  deps: OpeningPublicationDependencies,
+  scope: MissionScope,
+  key: RecoveryKey,
+  remainingMs: number,
+): Promise<PreparedRef> {
+  const row = await deps.database.transaction(libraryPolicy('read', remainingMs), async (tx) => {
+    const [matched] = await libraryQuery(tx)
+      .select({
+        id: libraryPreparation.id,
+        requestDigest: libraryPreparation.requestDigest,
+        resultRefId: libraryPreparation.resultRefId,
+        resultDigest: libraryPreparation.resultDigest,
+        stageId: libraryPreparation.stageId,
+      })
+      .from(libraryPreparation)
+      .where(eq(libraryPreparation.id, key.originalId));
+    return matched;
+  });
+  if (row === undefined) {
+    throw new LibraryError('not-found');
+  }
+  if (key.expectedRequestDigest !== row.requestDigest) {
+    throw new LibraryError('conflict');
+  }
+  const stageRow = await deps.database.transaction(
+    libraryPolicy('read', remainingMs),
+    async (tx) => {
+      const [stage] = await libraryQuery(tx)
+        .select({ missionId: libraryStage.missionId })
+        .from(libraryStage)
+        .where(eq(libraryStage.id, row.stageId));
+      return stage;
+    },
+  );
+  if (stageRow === undefined || (stageRow.missionId as UUID) !== scope.missionId) {
+    throw new LibraryError('not-found');
+  }
+
+  const input: PrepareAdoptionInput = {
+    scope,
+    result: { id: String(row.resultRefId), digest: row.resultDigest as Sha256 } as ResultRef,
+  };
+  return runPassagePreparation(deps, input, remainingMs, true, key.originalId);
+}
+
+const MAX_STORY_SUCCESSOR_ROOTS = 2048;
+const MAX_STORY_MEMBER_SLOTS = 4096;
+const EXECUTOR_BUDGET_MS = 45 * 60 * 1000;
+
+export type AdoptionResult = Readonly<{
+  view: KnowledgeView;
+  passage: ScopedRevision;
+  receipt: AdoptionRef;
+}>;
+
+function computeRemainingMs(deps: OpeningPublicationDependencies): number {
+  const remainingMs = deps.executor.deadlineEpochMs - Date.now();
+  if (!Number.isInteger(remainingMs) || remainingMs <= 0) {
+    throw new LibraryError('not-eligible');
+  }
+  return remainingMs;
+}
+
+function assertAdoptEligible(
+  binding: EligibleBinding,
+  input: PrepareAdoptionInput,
+  resultBinding: ValidatedResultBinding,
+): void {
+  if (binding.phase !== 'result-ready') {
+    throw new LibraryError('not-eligible');
+  }
+  if (binding.result === null) {
+    throw new LibraryError('not-eligible');
+  }
+  if (
+    binding.result.id !== input.result.id ||
+    binding.result.digest !== input.result.digest
+  ) {
+    throw new LibraryError('not-eligible');
+  }
+  if (!missionScopeEqual(binding.reservation.scope, input.scope)) {
+    throw new LibraryError('conflict');
+  }
+  if (!knowledgeViewEqual(binding.view, resultBinding.view)) {
+    throw new LibraryError('conflict');
+  }
+}
+
+function assertAdoptStageEligible(stageRow: typeof libraryStage.$inferSelect): void {
+  if (stageRow.state !== 'sealed') {
+    throw new LibraryError('not-eligible');
+  }
+  if (stageRow.pendingInvocationId !== null) {
+    throw new LibraryError('busy');
+  }
+}
+
+function assertVerifiedPreparationRow(
+  row: typeof libraryPreparation.$inferSelect,
+  prepared: PreparedRef,
+): void {
+  if (row.status === 'reserved' || row.status === 'quarantined') {
+    throw new LibraryError('conflict');
+  }
+  if (row.status !== 'verified') {
+    throw new LibraryError('corrupt');
+  }
+  if (row.verifiedReceiptDigest !== prepared.digest) {
+    throw new LibraryError('conflict');
+  }
+}
+
+async function assertAdoptNewMemberPath(
+  tx: Transaction,
+  stageId: UUID,
+  libraryId: UUID,
+  path: string,
+): Promise<void> {
+  const [slotCollision] = await libraryQuery(tx)
+    .select({ id: libraryMemberSlot.id })
+    .from(libraryMemberSlot)
+    .where(and(eq(libraryMemberSlot.libraryId, libraryId), eq(libraryMemberSlot.path, path)));
+  if (slotCollision !== undefined) {
+    throw new LibraryError('conflict');
+  }
+  const pointers = await libraryQuery(tx)
+    .select()
+    .from(libraryActiveArtifact)
+    .where(eq(libraryActiveArtifact.stageId, stageId));
+  for (const pointer of pointers) {
+    if (pointer.targetPath === null) {
+      continue;
+    }
+    const existing = pointer.targetPath;
+    if (
+      existing === path ||
+      existing.startsWith(`${path}/`) ||
+      path.startsWith(`${existing}/`)
+    ) {
+      throw new LibraryError('conflict');
+    }
+  }
+}
+
+type VerifiedPassageAdoption = Readonly<{
+  context: PassagePreparationContext;
+  binding: EligibleBinding;
+  preparationCommitment: Commitment;
+  captures: readonly PassageCandidateCapture[];
+  passageRevision: RevisionRef;
+  nextRootCommitment: Commitment;
+  nextRoot: RootRef;
+}>;
+
+async function verifyPassageAdoptionInputs(
+  workTx: Transaction,
+  deps: OpeningPublicationDependencies,
+  input: PrepareAdoptionInput,
+  prepared: PreparedRef,
+): Promise<VerifiedPassageAdoption> {
+  const provisional = await deps.authority.checkResult(workTx, input.scope, input.result);
+  const binding = await deps.authority.lockEligible(workTx, {
+    scope: input.scope,
+    expectedView: provisional.view,
+    action: 'adopt',
+  });
+  assertAdoptEligible(binding, input, provisional);
+
+  const [prepRow] = await libraryQuery(workTx)
+    .select()
+    .from(libraryPreparation)
+    .where(eq(libraryPreparation.id, prepared.id))
+    .for('update');
+  if (prepRow === undefined) {
+    throw new LibraryError('not-found');
+  }
+  assertVerifiedPreparationRow(prepRow, prepared);
+  if (prepRow.id !== prepared.id) {
+    throw new LibraryError('conflict');
+  }
+
+  const [stageRow] = await libraryQuery(workTx)
+    .select()
+    .from(libraryStage)
+    .where(eq(libraryStage.id, prepRow.stageId))
+    .for('update');
+  if (stageRow === undefined) {
+    throw new LibraryError('not-found');
+  }
+  assertAdoptStageEligible(stageRow);
+
+  const context = await assemblePassageRequestContext(
+    deps,
+    workTx,
+    binding,
+    input,
+    prepared.id,
+  );
+  if (!preparationMatchesPassageRequest(prepRow, context)) {
+    throw new LibraryError('conflict');
+  }
+  if (prepared.id !== context.prepId) {
+    throw new LibraryError('conflict');
+  }
+
+  const slot = parsePassagePermitState(prepRow.permitState, context.prepId);
+  if (!passageSlotVerified(slot, context.sceneId)) {
+    throw new LibraryError('not-eligible');
+  }
+  const verified = latestAttempt(slot)!;
+  if (verified.confirmedRef === undefined) {
+    throw new LibraryError('corrupt');
+  }
+
+  const captures = await resolvePassageCandidateCaptures(workTx, deps, context);
+  const passageRevision: RevisionRef = {
+    documentId: verified.confirmedRef.documentId,
+    revisionId: verified.confirmedRef.revisionId,
+    generation: verified.confirmedRef.generation,
+  };
+  const preparationCommitment = buildVerifiedPassagePreparation(
+    context,
+    captures,
+    passageRevision,
+  );
+  if (preparationCommitment.digest !== prepared.digest) {
+    throw new LibraryError('conflict');
+  }
+
+  const newSlots = captures.filter(
+    (entry) => entry.commitmentInput.baseVersionId === null,
+  ).length;
+  const nextOrdinal = context.sparseDelta.parentOrdinal + 1;
+  if (nextOrdinal > MAX_STORY_SUCCESSOR_ROOTS) {
+    throw new LibraryError('limit-exceeded');
+  }
+  const resultingMemberCount = context.sparseDelta.parentMemberCount + newSlots;
+  if (resultingMemberCount > MAX_STORY_MEMBER_SLOTS) {
+    throw new LibraryError('limit-exceeded');
+  }
+
+  const members = captures.map((capture) => buildMemberDeltaFromCapture(capture));
+  const nextRootCommitment = commitmentRoot({
+    libraryId: context.view.storyRoot.libraryId,
+    rootId: context.reservedRootId,
+    ordinal: nextOrdinal,
+    parent: context.view.storyRoot,
+    kind: 'story',
+    scopeId: context.storyScopeId,
+    resultingMemberCount,
+    members,
+  });
+  const nextRoot: RootRef = {
+    libraryId: context.view.storyRoot.libraryId,
+    rootId: context.reservedRootId,
+    digest: nextRootCommitment.digest,
+    format: 'library.root.v1',
+  };
+
+  return {
+    context,
+    binding,
+    preparationCommitment,
+    captures,
+    passageRevision,
+    nextRootCommitment,
+    nextRoot,
+  };
+}
+
+async function verifyHistoricalAdoptionRows(
+  tx: Transaction,
+  binding: HistoricalAdoptionBinding,
+  adoption: typeof libraryAdoption.$inferSelect,
+): Promise<void> {
+  if (binding.prepared.id !== adoption.preparationId) {
+    throw new LibraryError('conflict');
+  }
+  if (
+    adoption.admittedLibraryId !== binding.view.storyRoot.libraryId ||
+    adoption.admittedRootId !== binding.view.storyRoot.rootId
+  ) {
+    throw new LibraryError('conflict');
+  }
+
+  const [root] = await libraryQuery(tx)
+    .select()
+    .from(libraryRoot)
+    .where(
+      and(
+        eq(libraryRoot.libraryId, adoption.admittedLibraryId),
+        eq(libraryRoot.ordinal, adoption.admittedOrdinal),
+        eq(libraryRoot.id, adoption.admittedRootId),
+      ),
+    );
+  if (root === undefined) {
+    throw new LibraryError('not-found');
+  }
+  if (
+    root.digest !== binding.view.storyRoot.digest ||
+    root.format !== binding.view.storyRoot.format
+  ) {
+    throw new LibraryError('conflict');
+  }
+
+  const [passageVersion] = await libraryQuery(tx)
+    .select()
+    .from(libraryMemberVersion)
+    .where(
+      and(
+        eq(libraryMemberVersion.libraryId, adoption.passageLibraryId),
+        eq(libraryMemberVersion.slotId, adoption.passageSlotId),
+        eq(libraryMemberVersion.id, adoption.passageMemberVersionId),
+      ),
+    );
+  if (passageVersion === undefined) {
+    throw new LibraryError('not-found');
+  }
+  if (passageVersion.ordinal !== adoption.admittedOrdinal) {
+    throw new LibraryError('conflict');
+  }
+  if (binding.passage.storageScopeId !== passageVersion.scopeId) {
+    throw new LibraryError('conflict');
+  }
+  if (binding.passage.revision.documentId !== passageVersion.documentId) {
+    throw new LibraryError('conflict');
+  }
+  if (
+    binding.passage.revision.revisionId !==
+    parseRevisionRef({
+      documentId: passageVersion.documentId,
+      revisionId: String(passageVersion.revisionId),
+      generation: generationFromSql(passageVersion.generation),
+    }).revisionId
+  ) {
+    throw new LibraryError('conflict');
+  }
+  if (
+    binding.passage.revision.generation !==
+    generationFromSql(passageVersion.generation)
+  ) {
+    throw new LibraryError('conflict');
+  }
+  if (binding.passageHandle.memberVersionId !== adoption.passageMemberVersionId) {
+    throw new LibraryError('conflict');
+  }
+  if (binding.passageHandle.view.storyRoot.libraryId !== adoption.passageLibraryId) {
+    throw new LibraryError('conflict');
+  }
+
+  const adoptionCommitment = commitmentAdoption({
+    receiptId: adoption.receiptId as UUID,
+    scope: binding.scope,
+    prepared: binding.prepared,
+    nextRoot: binding.view.storyRoot,
+    passageRevision: {
+      scopeId: binding.passage.storageScopeId,
+      revision: binding.passage.revision,
+    },
+    passageMemberVersionId: adoption.passageMemberVersionId as UUID,
+  });
+  if (adoption.receiptDigest !== adoptionCommitment.digest) {
+    throw new LibraryError('conflict');
+  }
+  if (
+    binding.receipt.id !== adoption.receiptId ||
+    binding.receipt.digest !== adoption.receiptDigest
+  ) {
+    throw new LibraryError('conflict');
+  }
+}
+
+function adoptionResultFromVerified(
+  verified: VerifiedPassageAdoption,
+  receipt: AdoptionRef,
+): AdoptionResult {
+  const view: KnowledgeView = {
+    ...verified.binding.view,
+    storyRoot: verified.nextRoot,
+  };
+  const passage: ScopedRevision = {
+    storageScopeId: verified.context.storyScopeId,
+    revision: verified.passageRevision,
+  };
+  return { view, passage, receipt };
+}
+
+async function tryReturnExistingAdoption(
+  workTx: Transaction,
+  verified: VerifiedPassageAdoption,
+  prepared: PreparedRef,
+): Promise<AdoptionResult | null> {
+  const { context, nextRoot } = verified;
+  const [adoption] = await libraryQuery(workTx)
+    .select()
+    .from(libraryAdoption)
+    .where(eq(libraryAdoption.stageId, context.stageId));
+  if (adoption === undefined) {
+    const [stageRow] = await libraryQuery(workTx)
+      .select()
+      .from(libraryStage)
+      .where(eq(libraryStage.id, context.stageId));
+    if (stageRow?.state === 'adopted') {
+      throw new LibraryError('conflict');
+    }
+    return null;
+  }
+  if (adoption.preparationId !== prepared.id) {
+    throw new LibraryError('conflict');
+  }
+
+  const receipt = parseAdoptionRef({
+    id: adoption.receiptId,
+    digest: adoption.receiptDigest as Sha256,
+  });
+  const adoptionCommitment = commitmentAdoption({
+    receiptId: adoption.receiptId as UUID,
+    scope: context.scope,
+    prepared,
+    nextRoot,
+    passageRevision: {
+      scopeId: context.storyScopeId,
+      revision: verified.passageRevision,
+    },
+    passageMemberVersionId: context.passageVersionId,
+  });
+  if (adoption.receiptDigest !== adoptionCommitment.digest) {
+    throw new LibraryError('conflict');
+  }
+  if (
+    adoption.admittedRootId !== context.reservedRootId ||
+    adoption.admittedOrdinal !== context.sparseDelta.parentOrdinal + 1 ||
+    adoption.admittedLibraryId !== context.view.storyRoot.libraryId ||
+    adoption.passageSlotId !== context.passageSlotId ||
+    adoption.passageMemberVersionId !== context.passageVersionId
+  ) {
+    throw new LibraryError('conflict');
+  }
+
+  const [root] = await libraryQuery(workTx)
+    .select()
+    .from(libraryRoot)
+    .where(
+      and(
+        eq(libraryRoot.libraryId, adoption.admittedLibraryId),
+        eq(libraryRoot.ordinal, adoption.admittedOrdinal),
+        eq(libraryRoot.id, adoption.admittedRootId),
+      ),
+    );
+  if (root === undefined || root.digest !== nextRoot.digest) {
+    throw new LibraryError('conflict');
+  }
+
+  return adoptionResultFromVerified(verified, receipt);
+}
+
+async function insertAdoptedSparseMembers(
+  workTx: Transaction,
+  verified: VerifiedPassageAdoption,
+  parentRoot: typeof libraryRoot.$inferSelect,
+): Promise<void> {
+  const { context, captures, nextRootCommitment } = verified;
+  const libraryId = context.view.storyRoot.libraryId;
+  const scopeId = context.storyScopeId;
+  const nextOrdinal = context.sparseDelta.parentOrdinal + 1;
+
+  const [conflictingRoot] = await libraryQuery(workTx)
+    .select({ id: libraryRoot.id })
+    .from(libraryRoot)
+    .where(eq(libraryRoot.id, context.reservedRootId));
+  if (conflictingRoot !== undefined) {
+    throw new LibraryError('conflict');
+  }
+
+  const deltaMetadata = JSON.parse(nextRootCommitment.canonical) as unknown;
+  await libraryQuery(workTx).insert(libraryRoot).values({
+    libraryId,
+    ordinal: nextOrdinal,
+    id: context.reservedRootId,
+    digest: nextRootCommitment.digest,
+    format: 'library.root.v1',
+    parentOrdinal: parentRoot.ordinal,
+    parentId: parentRoot.id,
+    memberCount: verified.context.sparseDelta.parentMemberCount + captures.filter(
+      (entry) => entry.commitmentInput.baseVersionId === null,
+    ).length,
+    deltaMetadata,
+  });
+
+  for (const capture of captures) {
+    const input = capture.commitmentInput;
+    const metadata = parseMemberMetadata(input.metadata);
+    const revision = parseRevisionRef(input.revision);
+
+    if (input.baseVersionId === null) {
+      await assertAdoptNewMemberPath(
+        workTx,
+        context.stageId,
+        libraryId,
+        input.targetPath,
+      );
+      await libraryQuery(workTx).insert(libraryMemberSlot).values({
+        libraryId,
+        id: capture.reservedMemberId,
+        scopeId,
+        documentId: revision.documentId,
+        path: input.targetPath,
+        bornOrdinal: nextOrdinal,
+      });
+    } else {
+      const [existingSlot] = await libraryQuery(workTx)
+        .select()
+        .from(libraryMemberSlot)
+        .where(
+          and(
+            eq(libraryMemberSlot.libraryId, libraryId),
+            eq(libraryMemberSlot.id, capture.reservedMemberId),
+          ),
+        );
+      if (existingSlot === undefined) {
+        throw new LibraryError('conflict');
+      }
+      if (
+        existingSlot.path !== input.targetPath ||
+        existingSlot.documentId !== revision.documentId ||
+        existingSlot.scopeId !== scopeId
+      ) {
+        throw new LibraryError('conflict');
+      }
+    }
+
+    await libraryQuery(workTx).insert(libraryMemberVersion).values({
+      libraryId,
+      slotId: capture.reservedMemberId,
+      ordinal: nextOrdinal,
+      id: capture.reservedVersionId,
+      scopeId,
+      documentId: revision.documentId,
+      revisionId: revision.revisionId,
+      generation: BigInt(revision.generation),
+      title: metadata.title,
+      role: metadata.role,
+      authority: metadata.authority,
+      visibility: metadata.visibility,
+      provenance: metadata.provenance,
+    });
+  }
+
+  const passagePath = passagePathForScene(context.sceneId);
+  await assertAdoptNewMemberPath(workTx, context.stageId, libraryId, passagePath);
+  const passageMetadata = buildPassageMemberMetadata(context.sceneId, context.title);
+  await libraryQuery(workTx).insert(libraryMemberSlot).values({
+    libraryId,
+    id: context.passageSlotId,
+    scopeId,
+    documentId: context.sceneId,
+    path: passagePath,
+    bornOrdinal: nextOrdinal,
+  });
+  await libraryQuery(workTx).insert(libraryMemberVersion).values({
+    libraryId,
+    slotId: context.passageSlotId,
+    ordinal: nextOrdinal,
+    id: context.passageVersionId,
+    scopeId,
+    documentId: verified.passageRevision.documentId,
+    revisionId: verified.passageRevision.revisionId,
+    generation: BigInt(verified.passageRevision.generation),
+    title: passageMetadata.title,
+    role: passageMetadata.role,
+    authority: passageMetadata.authority,
+    visibility: passageMetadata.visibility,
+    provenance: passageMetadata.provenance,
+  });
+}
+
+export async function adoptPrepared(
+  deps: OpeningPublicationDependencies,
+  tx: Transaction,
+  input: PrepareAdoptionInput,
+  prepared: PreparedRef,
+): Promise<AdoptionResult> {
+  const workTx = useCallerTransaction(tx);
+  const verified = await verifyPassageAdoptionInputs(workTx, deps, input, prepared);
+
+  const replay = await tryReturnExistingAdoption(workTx, verified, prepared);
+  if (replay !== null) {
+    return replay;
+  }
+
+  const [parentRoot] = await libraryQuery(workTx)
+    .select()
+    .from(libraryRoot)
+    .where(
+      and(
+        eq(libraryRoot.libraryId, verified.context.view.storyRoot.libraryId),
+        eq(libraryRoot.id, verified.context.view.storyRoot.rootId),
+      ),
+    )
+    .for('update');
+  if (parentRoot === undefined) {
+    throw new LibraryError('not-found');
+  }
+  if (
+    parentRoot.digest !== verified.context.view.storyRoot.digest ||
+    parentRoot.ordinal !== verified.context.sparseDelta.parentOrdinal
+  ) {
+    throw new LibraryError('conflict');
+  }
+
+  await insertAdoptedSparseMembers(workTx, verified, parentRoot);
+
+  const receiptId = parseUuid(randomUUID());
+  const receiptCommitment = commitmentAdoption({
+    receiptId,
+    scope: verified.context.scope,
+    prepared,
+    nextRoot: verified.nextRoot,
+    passageRevision: {
+      scopeId: verified.context.storyScopeId,
+      revision: verified.passageRevision,
+    },
+    passageMemberVersionId: verified.context.passageVersionId,
+  });
+  const receipt = parseAdoptionRef({
+    id: receiptId,
+    digest: receiptCommitment.digest,
+  });
+
+  await libraryQuery(workTx).insert(libraryAdoption).values({
+    stageId: verified.context.stageId,
+    receiptId,
+    receiptDigest: receiptCommitment.digest,
+    preparationId: prepared.id,
+    admittedLibraryId: verified.context.view.storyRoot.libraryId,
+    admittedOrdinal: verified.context.sparseDelta.parentOrdinal + 1,
+    admittedRootId: verified.context.reservedRootId,
+    passageLibraryId: verified.context.view.storyRoot.libraryId,
+    passageSlotId: verified.context.passageSlotId,
+    passageMemberVersionId: verified.context.passageVersionId,
+  });
+
+  await libraryQuery(workTx)
+    .update(libraryStage)
+    .set({ state: 'adopted' })
+    .where(eq(libraryStage.id, verified.context.stageId));
+
+  return adoptionResultFromVerified(verified, receipt);
+}
+
+export async function readAdoption(
+  deps: OpeningPublicationDependencies,
+  input: PrepareAdoptionInput,
+  prepared: PreparedRef,
+  remainingMs: number,
+): Promise<AdoptionResult> {
+  try {
+    return await deps.database.transaction(
+      libraryPolicy('read', remainingMs),
+      async (tx) => {
+        const binding = await deps.authority.checkHistoricalAdoption(tx, {
+          scope: input.scope,
+          result: input.result,
+          prepared,
+        });
+        if (
+          binding.result.id !== input.result.id ||
+          binding.result.digest !== input.result.digest
+        ) {
+          throw new LibraryError('conflict');
+        }
+        if (
+          binding.prepared.id !== prepared.id ||
+          binding.prepared.digest !== prepared.digest
+        ) {
+          throw new LibraryError('conflict');
+        }
+
+        const [adoption] = await libraryQuery(tx)
+          .select()
+          .from(libraryAdoption)
+          .where(
+            and(
+              eq(libraryAdoption.receiptId, binding.receipt.id),
+              eq(libraryAdoption.receiptDigest, binding.receipt.digest),
+            ),
+          );
+        if (adoption === undefined) {
+          throw new LibraryError('not-found');
+        }
+
+        await verifyHistoricalAdoptionRows(tx, binding, adoption);
+
+        return {
+          view: binding.view,
+          passage: binding.passage,
+          receipt: binding.receipt,
+        };
+      },
+    );
+  } catch (error) {
+    propagateTransactionError(error);
+  }
+}
+
+export function makePublication(deps: OpeningPublicationDependencies): Readonly<{
+  reserveCapacity(
+    tx: Transaction,
+    scope: MissionScope,
+    view: KnowledgeView,
+  ): Promise<void>;
+  prepareOpening(intentId: UUID): Promise<OpeningPreparationRef>;
+  verifyOpening(
+    tx: Transaction,
+    intentId: UUID,
+    prepared: OpeningPreparationRef,
+  ): Promise<KnowledgeView>;
+  prepareAdoption(input: PrepareAdoptionInput): Promise<PreparedRef>;
+  adoptPrepared(
+    tx: Transaction,
+    input: PrepareAdoptionInput,
+    prepared: PreparedRef,
+  ): Promise<AdoptionResult>;
+  seal(input: Readonly<{ scope: MissionScope; body: BodyRef }>): Promise<StageSealRef>;
+}> {
+  const workbench = makeWorkbench(deps);
+  const impl = {
+    reserveCapacity,
+    verifyOpening,
+    prepareAdoption,
+    adoptPrepared,
+  };
+  return {
+    reserveCapacity: (tx, scope, view) => impl.reserveCapacity(deps, tx, scope, view),
+    prepareOpening: async (intentId: UUID) => {
+      const remainingMs = computeRemainingMs(deps);
+      await reserveOpeningPreparation(deps, intentId, remainingMs);
+      return executeOpeningPreparation(deps, intentId, computeRemainingMs(deps));
+    },
+    verifyOpening: (tx, intentId, prepared) =>
+      impl.verifyOpening(deps, tx, intentId, prepared),
+    prepareAdoption: (input) =>
+      impl.prepareAdoption(deps, input, computeRemainingMs(deps)),
+    adoptPrepared: (tx, input, prepared) =>
+      impl.adoptPrepared(deps, tx, input, prepared),
+    seal: async (input) => {
+      const bodyBinding = await deps.database.transaction(
+        libraryPolicy('read', computeRemainingMs(deps)),
+        (tx) => deps.authority.checkBody(tx, input.scope, input.body),
+      );
+      const bound = { scope: input.scope, view: bodyBinding.view };
+      const snapshot = await workbench.verifySealBody(
+        bound,
+        input.body,
+        computeRemainingMs(deps),
+      );
+      return workbench.commitSeal(bound, snapshot, computeRemainingMs(deps));
+    },
+  };
 }
