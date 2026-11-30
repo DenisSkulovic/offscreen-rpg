@@ -2,6 +2,8 @@
 
 **Standing:** preferred architecture candidate for E1, not ratified, ready or commissioned. Inspected and refreshed main [`b19dd938175de165d2183b370f7246a925742625`](https://github.com/DenisSkulovic/offscreen-rpg/commit/b19dd938175de165d2183b370f7246a925742625), 2026-11-30. [Custody](CUSTODY.md) owns the preceding identity proposal. [Seams](SEAMS.md) records the current neighboring obligations and unresolved decisions. Local dirty paths, private worktrees and in-flight implementation branches are unobserved. No deployed or native evidence established here.
 
+**Scope refinement:** [COMPONENT](COMPONENT.md), [SCHEMA](SCHEMA.md) and [PROOF](PROOF.md) supersede earlier conditional real integration and candidate physical fixture names for E1. Choose independent fixture profile only, not a real narrative deployment; real authority FK/adapter and actual Storyteller recipe are successor gates. Existing physical alternatives and source observations remain rationale.
+
 ## 1. Select the topology, not a new platform
 
 Preferred E1: a **provider-free durable story execution spine** with a single explicitly selected narrative Worker profile, one admitted operation/mission/Run, recoverable relay and immutable result custody. The normal native fixture proves execution, not real Storyteller composition. Use actual D04/D02/D05 integration where their accepted source and shared contracts become available; otherwise keep it absent, prove against bounded test-only authority, and retain M1 as a separately gated joint obligation. A successful fixture must not be a second product story engine. No funded binding, public operation route, arbitrary Workflow runner, player cancellation, replacement Run or implicit legacy cutover in this scope.
