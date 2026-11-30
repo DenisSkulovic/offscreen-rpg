@@ -1,6 +1,6 @@
 # D6-E1-05 | assigned proof
 
-**Status:** NOT RUN. Selected gate(s): A2/A4/A8. [Permanent qualification matrix](../../../../../packages/domain/story-execution/QUALIFICATION.md#2-gates-for-selected-component).
+**Status:** NOT RUN. Selected gate(s): A2/A4/A8. [Permanent qualification matrix](../../../../../../packages/domain/story-execution/QUALIFICATION.md#2-gates-for-selected-component).
 
 Source-only admission; actual DB rollback, repeat/crossed choices and scene continuity assigned 15/16.
 
