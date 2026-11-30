@@ -100,3 +100,17 @@ test('prebuilt worker and replay options keep codePath without workflowsPath', (
     assert.equal(out.workflowsPath, undefined);
   }
 });
+
+test('bundle requires the pure developer profile and rejects Node-only developer modules', async () => {
+  const good = await compileBundle({ workflowsPath, plugins: [createSyntheticPlugin()] });
+  assert.equal(composition.profileEntry.endsWith(path.join('dist', 'profile.js')), true);
+  assert.equal(good.resources.some((r) => r.path === composition.profileEntry), true);
+  assertBundleResources(composition, good.resources);
+  const dir = path.dirname(composition.profileEntry);
+  for (const name of ['client', 'client-primitives', 'http-mission']) {
+    const withNodeOnly = good.resources.concat([{ path: path.join(dir, `${name}.js`) }]);
+    assert.throws(() => assertBundleResources(composition, withNodeOnly), /bundle-forbidden:developer-node-only/, name);
+  }
+  const withoutProfile = good.resources.filter((r) => r.path !== composition.profileEntry);
+  assert.throws(() => assertBundleResources(composition, withoutProfile), /bundle-missing:developer-profile/);
+});
