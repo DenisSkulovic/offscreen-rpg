@@ -1,6 +1,6 @@
 # LIB-E1-03 | Shared bounded transaction, authority and effect primitives
 
-**Status:** READY (dependency-gated) per [readiness-02](../committee/readiness-02.md); commissioned; release only after LIB-E1-01 and LIB-E1-02 source postconditions. **Baseline:** implementation `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. **Architecture:** [569841a32c7db72fb5f033e7d5916f56961b9d35](../../../../designs/open/library-and-workbench/OWNER-ACCEPTANCE.md). **Integration target:** `implementation/library-and-workbench` recorded; isolated `change/lib-e1-03-transaction-custody` worktree. [Group register](../README.md).
+**Status:** Source accepted and archived. Assigned offline gates passed at `a42b4eb93c5cfa048f90bedafb3374257a25197d`. Joint and native proof remain NOT RUN. Readiness: [readiness-02](../../../../open/library-and-workbench/committee/readiness-02.md). **Baseline:** implementation `5da8aa5effbf6300b89d554a13b5303d9b5aa82b`. **Architecture:** [569841a32c7db72fb5f033e7d5916f56961b9d35](../../../../../designs/open/library-and-workbench/OWNER-ACCEPTANCE.md). **Integration target:** `implementation/library-and-workbench` recorded; isolated `change/lib-e1-03-transaction-custody` worktree. [Group register](../../../../open/library-and-workbench/README.md).
 
 **Outcome:** Mandatory authority ABI, registered managed policies, exact budget and scope binding, bounded permit/recovery transitions.
 
