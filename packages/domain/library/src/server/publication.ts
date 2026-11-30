@@ -21,6 +21,7 @@ import type {
   PreparedRef,
   ResultRef,
   RevisionRef,
+  Purpose,
   Role,
   RootRef,
   ScopedRevision,
@@ -61,7 +62,9 @@ import {
   assertSealConsultationSourceRole,
   isConsultationEvidence,
   projectDocumentContent,
+  assertEvidenceListShape,
   verifyConsultationEvidenceBytes,
+  verifyConsultationEvidenceBytesAgainstRecord,
 } from '../internal/evidence.js';
 import {
   acknowledgePermitIssue,
@@ -83,6 +86,8 @@ import {
   type NamespaceDescriptorTuple,
   type NamespaceResolver,
 } from '../internal/namespace.js';
+import { lockSelectedReleasesForOpening, validateCurrentGrants } from '../internal/grants.js';
+import { selectEvidenceMember } from '../internal/selection.js';
 import { libraryPolicy, useCallerTransaction } from '../internal/transaction.js';
 import {
   libraryAttachment,
@@ -777,6 +782,11 @@ export async function reserveOpeningPreparation(
 
     const grantSelection = grantsFromAttachments(binding.attachments);
     assertPositiveIssuers(binding, grantSelection);
+    // Lock rank (SCHEMA 5.1): current selected releases FOR SHARE (sorted) after issuer authorization, before preparation/receipt rows.
+    await lockSelectedReleasesForOpening(
+      tx,
+      binding.attachments.map((attachment) => attachment.releaseId),
+    );
     assertGenesisEntryShape(binding.entries);
 
     const namespaceConfig = resolveTrustedNamespace(binding, deps.namespaces);
@@ -1013,6 +1023,11 @@ async function lockAndRecheckOpeningPreparation(
   const commitment = verifyOpeningCommitment(binding);
   const requestCanonical = commitment.canonical;
   const requestDigest = commitment.digest;
+  assertPositiveIssuers(binding, grantsFromAttachments(binding.attachments));
+  await lockSelectedReleasesForOpening(
+    tx,
+    binding.attachments.map((attachment) => attachment.releaseId),
+  );
 
   const [row] = await libraryQuery(tx)
     .select()
@@ -1754,8 +1769,7 @@ async function assertOpeningAttachmentIssuersCurrent(
     const [release] = await libraryQuery(tx)
       .select()
       .from(libraryRelease)
-      .where(eq(libraryRelease.id, attachment.releaseId))
-      .for('update');
+      .where(eq(libraryRelease.id, attachment.releaseId)); // validation only; row already locked FOR SHARE (sorted) by lockSelectedReleasesForOpening
     if (release === undefined) {
       throw new LibraryError('not-eligible');
     }
@@ -1844,6 +1858,11 @@ export async function verifyOpening(
   const commitment = verifyOpeningCommitment(binding);
   const requestCanonical = commitment.canonical;
   const requestDigest = commitment.digest;
+  assertPositiveIssuers(binding, grantsFromAttachments(binding.attachments));
+  await lockSelectedReleasesForOpening(
+    workTx,
+    binding.attachments.map((attachment) => attachment.releaseId),
+  );
 
   const [row] = await libraryQuery(workTx)
     .select()
@@ -2367,6 +2386,8 @@ export async function reserveCapacity(
   if (!grantsEqual(binding.grants, binding.reservation.base.grants)) {
     throw new LibraryError('conflict');
   }
+
+  await validateCurrentGrants(workTx, { view, grants: binding.grants, mode: 'write' });
 
   const storyScopeId = binding.reservation.namespace.storageScopeId;
 
@@ -3117,6 +3138,7 @@ async function reservePassagePreparationRow(
       ) {
         throw new LibraryError('not-eligible');
       }
+      await validateCurrentGrants(tx, { view: binding.view, grants: binding.grants, mode: 'write' });
       return assemblePassageRequestContext(deps, tx, binding, input, forcedPrepId);
     });
   } catch (error) {
@@ -3236,7 +3258,9 @@ async function verifyPassageSealEvidenceOffLock(
   });
 
   const resolver = deps.resolver;
+  const verifiedReads = new Set<UUID>();
   for (const list of evidenceLists) {
+    assertEvidenceListShape(list);
     for (const entry of list) {
       if (!isConsultationEvidence(entry)) {
         continue;
@@ -3252,10 +3276,12 @@ async function verifyPassageSealEvidenceOffLock(
       if (source === undefined) {
         throw new LibraryError('not-eligible');
       }
-      if (source.namespaceDigest !== context.namespaceDigest) {
-        throw new LibraryError('conflict');
+      assertSealConsultationSourceRole(entry, source);
+      if (verifiedReads.has(entry.consultationId)) {
+        verifyConsultationEvidenceBytesAgainstRecord(entry, record);
+        continue;
       }
-      assertSealConsultationSourceRole(entry, source.role);
+      verifiedReads.add(entry.consultationId);
       const versioning = resolver.resolveNamespace(source.namespaceRef, source.descriptor);
       try {
         const readResult = await versioning.read(source.d01Ref);
@@ -3277,9 +3303,10 @@ async function verifyPassageSealEvidenceOffLock(
 type PassageConsultationSource = Readonly<{
   namespaceRef: NamespaceRef;
   descriptor: NamespaceDescriptorTuple;
-  namespaceDigest: Sha256;
   d01Ref: RevisionRef;
   role: Role;
+  authority: MemberMetadata['authority'];
+  purpose: Purpose | null;
 }>;
 
 async function resolvePassageConsultationSource(
@@ -3288,84 +3315,19 @@ async function resolvePassageConsultationSource(
   handle: SourceHandle,
   namespaces: readonly NamespaceConfig[],
 ): Promise<PassageConsultationSource> {
-  if (!knowledgeViewEqual(context.view, handle.view)) {
-    throw new LibraryError('invalid-input');
-  }
-  const [stageRow] = await libraryQuery(tx)
-    .select()
-    .from(libraryStage)
-    .where(eq(libraryStage.id, context.stageId));
-  if (stageRow === undefined) {
-    throw new LibraryError('not-found');
-  }
-  const [setRow] = await libraryQuery(tx)
-    .select()
-    .from(libraryAttachmentSet)
-    .where(eq(libraryAttachmentSet.id, stageRow.attachmentSetId));
-  if (
-    setRow === undefined ||
-    setRow.storyLibraryId !== context.view.storyRoot.libraryId ||
-    handle.attachmentId !== setRow.storyAttachmentId
-  ) {
-    throw new LibraryError('not-eligible');
-  }
-  const supplied = await libraryQuery(tx).execute(sql`
-    SELECT
-      s.scope_id,
-      v.document_id,
-      v.revision_id,
-      v.generation,
-      v.role
-    FROM library_member_version v
-    INNER JOIN library_member_slot s
-      ON s.library_id = v.library_id
-      AND s.id = v.slot_id
-      AND s.scope_id = v.scope_id
-      AND s.document_id = v.document_id
-    WHERE v.library_id = ${context.view.storyRoot.libraryId}
-      AND v.id = ${handle.memberVersionId}
-  `);
-  const suppliedRows = supplied.rows as Array<Record<string, unknown>>;
-  if (suppliedRows.length !== 1 || suppliedRows[0] === undefined) {
-    throw new LibraryError('not-found');
-  }
-  const suppliedRow = suppliedRows[0]!;
-  const scopeId = parseUuid(String(suppliedRow.scope_id));
-  const matches = namespaces.filter((entry) => entry.scopeId === scopeId);
-  if (matches.length !== 1) {
-    throw new LibraryError('conflict');
-  }
-  const namespaceConfig = matches[0]!;
-  const commitment = commitmentNamespace({
-    deploymentId: namespaceConfig.deploymentId,
-    endpoint: namespaceConfig.endpoint,
-    region: namespaceConfig.region,
-    bucket: namespaceConfig.bucket,
+  const { member, purpose } = await selectEvidenceMember(tx, {
+    view: context.view,
+    grants: context.grants,
+    handle,
+    namespaces,
   });
-  if (commitment.digest !== context.namespaceDigest) {
-    throw new LibraryError('conflict');
-  }
-  const [scopeRow] = await libraryQuery(tx)
-    .select()
-    .from(libraryScope)
-    .where(eq(libraryScope.id, scopeId));
-  if (
-    scopeRow === undefined ||
-    scopeRow.namespaceDescriptor !== commitment.canonical ||
-    scopeRow.namespaceDigest !== commitment.digest
-  ) {
-    throw new LibraryError('conflict');
-  }
   return {
-    namespaceRef: { storageScopeId: scopeId, namespaceDigest: commitment.digest },
-    descriptor: JSON.parse(scopeRow.namespaceDescriptor) as NamespaceDescriptorTuple,
-    namespaceDigest: commitment.digest,
-    d01Ref: {
-      documentId: String(suppliedRow.document_id),
-      revisionId: String(suppliedRow.revision_id),
-      generation: generationFromSql(BigInt(String(suppliedRow.generation))),
-    },
-    role: String(suppliedRow.role) as Role,
+    namespaceRef: member.namespaceRef,
+    descriptor: member.descriptor,
+    d01Ref: member.d01Ref,
+    role: member.row.role,
+    authority: member.row.authority,
+    purpose,
   };
 }
 
@@ -3388,6 +3350,7 @@ async function lockAndRecheckPassagePreparation(
     action: 'prepare',
   });
   assertPrepareEligible(binding, input.scope, binding.view);
+  await validateCurrentGrants(tx, { view: binding.view, grants: binding.grants, mode: 'write' });
 
   const [row] = await libraryQuery(tx)
     .select()
@@ -4120,6 +4083,7 @@ async function verifyPassageAdoptionInputs(
     action: 'adopt',
   });
   assertAdoptEligible(binding, input, provisional);
+  await validateCurrentGrants(workTx, { view: binding.view, grants: binding.grants, mode: 'write' });
 
   const [prepRow] = await libraryQuery(workTx)
     .select()

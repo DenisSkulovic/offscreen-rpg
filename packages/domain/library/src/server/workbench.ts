@@ -16,6 +16,9 @@ import type {
   MutationReceipt,
   RevisionRef,
   Role,
+  Authority,
+  Purpose,
+  Visibility,
   Sha256,
   SourceHandle,
   StageSealRef,
@@ -50,6 +53,8 @@ import {
   type BudgetPartition,
   type StoredCharge,
 } from '../internal/capacity.js';
+import { validateCurrentGrants } from '../internal/grants.js';
+import { selectEvidenceMember } from '../internal/selection.js';
 import {
   DocumentVersioningError,
   type DocumentVersioning,
@@ -74,11 +79,17 @@ import {
   createReservedEffectSlot,
 } from '../internal/effects.js';
 import {
+  type EvidenceTargetFacts,
   assertConsultationSourceRole,
+  assertCandidateProvenance,
+  assertEvidenceListShape,
+  assertEvidenceSourcePolicy,
+  assertEvidenceTargetPolicy,
   assertSealConsultationSourceRole,
   isConsultationEvidence,
   projectDocumentContent,
   verifyConsultationEvidenceBytes,
+  verifyConsultationEvidenceBytesAgainstRecord,
 } from '../internal/evidence.js';
 import {
   type NamespaceDescriptorTuple,
@@ -377,6 +388,7 @@ function validateProvenanceRules(
   mutation: Mutation,
   creative: boolean,
   reservedSceneId: UUID,
+  target: EvidenceTargetFacts,
 ): void {
   if (
     mutation.kind === 'create-scratch' ||
@@ -392,38 +404,7 @@ function validateProvenanceRules(
   if (provenance.length < 1) {
     throw new LibraryError('not-eligible');
   }
-  let hasConsultation = false;
-  let hasReservedScene = false;
-  for (const entry of provenance) {
-    if ('kind' in entry && entry.kind === 'reserved-scene') {
-      if (entry.sceneId !== reservedSceneId) {
-        throw new LibraryError('not-eligible');
-      }
-      hasReservedScene = true;
-      continue;
-    }
-    if (!isConsultationEvidence(entry)) {
-      throw new LibraryError('not-eligible');
-    }
-    hasConsultation = true;
-    if (
-      mutation.kind === 'create-candidate' &&
-      mutation.role === 'private-possibility' &&
-      entry.relation === 'supports'
-    ) {
-      throw new LibraryError('not-eligible');
-    }
-    if (
-      entry.relation === 'attributed-report' &&
-      mutation.kind === 'create-candidate' &&
-      mutation.role !== 'attributed-lore'
-    ) {
-      throw new LibraryError('not-eligible');
-    }
-  }
-  if (!hasConsultation && !hasReservedScene) {
-    throw new LibraryError('not-eligible');
-  }
+  assertCandidateProvenance(provenance, reservedSceneId, target);
 }
 
 function requiresCreativePermission(mutation: Mutation): boolean {
@@ -992,7 +973,12 @@ async function validateMutationTargets(
 
   if (mutation.kind === 'create-candidate') {
     await assertNewCandidatePath(tx, stageId, view.storyRoot.libraryId, mutation.path);
-    validateProvenanceRules(mutation, creative, binding.reservation.sceneId);
+    validateProvenanceRules(
+      mutation,
+      creative,
+      binding.reservation.sceneId,
+      candidateRoleAuthority(mutation.role),
+    );
   }
 
   if (mutation.kind === 'revise-member') {
@@ -1003,11 +989,27 @@ async function validateMutationTargets(
       mutation.source,
       storyAttachmentId,
     );
-    validateProvenanceRules(mutation, creative, binding.reservation.sceneId);
+    validateProvenanceRules(
+      mutation,
+      creative,
+      binding.reservation.sceneId,
+      await loadMemberBaseTargetFacts(tx, stageRow.id as UUID, view, mutation.source),
+    );
   }
 
   if (mutation.kind === 'revise-candidate') {
-    validateProvenanceRules(mutation, creative, binding.reservation.sceneId);
+    const priorVersion = await loadActiveArtifactVersion(
+      tx,
+      stageId,
+      mutation.artifact,
+      'candidate',
+    );
+    validateProvenanceRules(
+      mutation,
+      creative,
+      binding.reservation.sceneId,
+      factsFromStoredMetadata(priorVersion.metadata),
+    );
   }
 
   if (mutation.kind === 'create-scratch' || mutation.kind === 'create-candidate') {
@@ -1031,6 +1033,78 @@ async function validateMutationTargets(
     await assertMutationCapacity(tx, stageId, true);
     return;
   }
+}
+
+function factsFromStoredMetadata(metadata: unknown): EvidenceTargetFacts {
+  const meta = parseMemberMetadata(metadata);
+  return { role: meta.role, authority: meta.authority };
+}
+
+async function loadMemberBaseTargetFacts(
+  tx: Transaction,
+  _stageId: UUID,
+  view: KnowledgeView,
+  handle: SourceHandle,
+): Promise<EvidenceTargetFacts> {
+  const result = await libraryQuery(tx).execute(sql`
+    SELECT metadata
+    FROM library_member_version
+    WHERE library_id = ${view.storyRoot.libraryId}
+      AND id = ${handle.memberVersionId}
+  `);
+  const rows = result.rows as Array<Record<string, unknown>>;
+  if (rows.length !== 1 || rows[0] === undefined) {
+    throw new LibraryError('not-found');
+  }
+  return factsFromStoredMetadata(rows[0].metadata);
+}
+
+/** Resolve target facts from the pending mutation's exact immutable base binding. */
+async function resolvePendingTargetFacts(
+  tx: Transaction,
+  stageId: UUID,
+  mutationRow: typeof libraryMutation.$inferSelect,
+  mutation: Mutation,
+): Promise<EvidenceTargetFacts | null> {
+  if (mutation.kind === 'create-candidate') {
+    return candidateRoleAuthority(mutation.role);
+  }
+  if (mutation.kind === 'revise-member') {
+    if (mutationRow.baseLibraryId === null || mutationRow.baseMemberVersionId === null) {
+      throw new LibraryError('corrupt');
+    }
+    const result = await libraryQuery(tx).execute(sql`
+      SELECT metadata
+      FROM library_member_version
+      WHERE library_id = ${mutationRow.baseLibraryId}
+        AND id = ${mutationRow.baseMemberVersionId}
+    `);
+    const rows = result.rows as Array<Record<string, unknown>>;
+    if (rows.length !== 1 || rows[0] === undefined) {
+      throw new LibraryError('not-found');
+    }
+    return factsFromStoredMetadata(rows[0].metadata);
+  }
+  if (mutation.kind === 'revise-candidate') {
+    if (mutationRow.baseArtifactId === null || mutationRow.baseArtifactVersionId === null) {
+      throw new LibraryError('corrupt');
+    }
+    const [row] = await libraryQuery(tx)
+      .select()
+      .from(libraryArtifactVersion)
+      .where(
+        and(
+          eq(libraryArtifactVersion.stageId, stageId),
+          eq(libraryArtifactVersion.artifactId, mutationRow.baseArtifactId),
+          eq(libraryArtifactVersion.versionId, mutationRow.baseArtifactVersionId),
+        ),
+      );
+    if (row === undefined || row.kind !== 'candidate') {
+      throw new LibraryError('not-found');
+    }
+    return factsFromStoredMetadata(row.metadata);
+  }
+  return null;
 }
 
 async function verifyConsultations(
@@ -1105,6 +1179,13 @@ async function runMutationReserveTransaction(
       if (binding.invocation === null) {
         throw new LibraryError('not-eligible');
       }
+
+      // Lock rank (SCHEMA 5.1): release/grant rows before stage, receipt and budget rows.
+      await validateCurrentGrants(tx, {
+        view: view,
+        grants: binding.grants,
+        mode: 'write',
+      });
 
       const [stageRow] = await libraryQuery(tx)
         .select()
@@ -1439,83 +1520,64 @@ type ConsultationSourceRef = Readonly<{
   descriptor: NamespaceDescriptorTuple;
   d01Ref: RevisionRef;
   role: Role;
+  authority: Authority;
+  visibility: Visibility;
+  shelfKind: 'story' | 'reference';
+  purpose: Purpose | null;
 }>;
+
+/**
+ * Final-transaction recheck: re-select every consulted source under current grants
+ * and re-apply the source policy; when a captured identity exists it must be identical.
+ */
+async function recheckSelectedSources(
+  tx: Transaction,
+  view: KnowledgeView,
+  grants: readonly GrantTuple[],
+  evidence: readonly EvidenceRef[],
+  captured: ReadonlyMap<UUID, ConsultationSourceRef> | null,
+  namespaces: readonly NamespaceConfig[],
+): Promise<void> {
+  for (const entry of evidence) {
+    if (!isConsultationEvidence(entry)) {
+      continue;
+    }
+    const current = await resolveConsultationSource(tx, view, grants, entry.handle, namespaces);
+    assertEvidenceSourcePolicy(entry.relation, current);
+    const before = captured?.get(entry.consultationId);
+    if (
+      before !== undefined &&
+      (before.d01Ref.documentId !== current.d01Ref.documentId ||
+        before.d01Ref.generation !== current.d01Ref.generation ||
+        before.role !== current.role ||
+        before.authority !== current.authority ||
+        before.visibility !== current.visibility ||
+        before.shelfKind !== current.shelfKind ||
+        before.purpose !== current.purpose)
+    ) {
+      throw new LibraryError('conflict');
+    }
+  }
+}
 
 async function resolveConsultationSource(
   tx: Transaction,
   view: KnowledgeView,
-  stageRow: typeof libraryStage.$inferSelect,
+  grants: readonly GrantTuple[],
   handle: SourceHandle,
   namespaces: readonly NamespaceConfig[],
 ): Promise<ConsultationSourceRef> {
-  assertHandleView(handle, view);
-  const storyAttachmentId = await loadStoryAttachmentId(
-    tx,
-    parseUuid(String(stageRow.attachmentSetId)),
-    parseUuid(String(stageRow.storyLibraryId)),
-  );
-  if (handle.attachmentId !== storyAttachmentId) {
-    throw new LibraryError('not-eligible');
-  }
-  const libraryId = view.storyRoot.libraryId;
-  const supplied = await libraryQuery(tx).execute(sql`
-    SELECT
-      s.scope_id,
-      v.document_id,
-      v.revision_id,
-      v.generation,
-      v.role
-    FROM library_member_version v
-    INNER JOIN library_member_slot s
-      ON s.library_id = v.library_id
-      AND s.id = v.slot_id
-      AND s.scope_id = v.scope_id
-      AND s.document_id = v.document_id
-    WHERE v.library_id = ${libraryId}
-      AND v.id = ${handle.memberVersionId}
-  `);
-  const suppliedRows = supplied.rows as Array<Record<string, unknown>>;
-  if (suppliedRows.length !== 1 || suppliedRows[0] === undefined) {
-    throw new LibraryError('not-found');
-  }
-  const suppliedRow = suppliedRows[0]!;
-  const scopeId = String(suppliedRow.scope_id) as UUID;
-  const matches = namespaces.filter((entry) => entry.scopeId === scopeId);
-  if (matches.length !== 1) {
-    throw new LibraryError('conflict');
-  }
-  const namespaceConfig = matches[0]!;
-  const commitment = commitmentNamespace({
-    deploymentId: namespaceConfig.deploymentId,
-    endpoint: namespaceConfig.endpoint,
-    region: namespaceConfig.region,
-    bucket: namespaceConfig.bucket,
-  });
-  const [scope] = await libraryQuery(tx)
-    .select()
-    .from(libraryScope)
-    .where(eq(libraryScope.id, scopeId));
-  if (
-    scope === undefined ||
-    scope.namespaceDescriptor !== commitment.canonical ||
-    scope.deploymentId !== namespaceConfig.deploymentId ||
-    scope.bucket !== namespaceConfig.bucket ||
-    scope.namespaceDigest !== commitment.digest
-  ) {
-    throw new LibraryError('conflict');
-  }
+  const selected = await selectEvidenceMember(tx, { view, grants, handle, namespaces });
+  const { member } = selected;
   return {
-    namespaceRef: {
-      storageScopeId: scopeId,
-      namespaceDigest: commitment.digest,
-    },
-    descriptor: JSON.parse(scope.namespaceDescriptor) as NamespaceDescriptorTuple,
-    d01Ref: {
-      documentId: String(suppliedRow.document_id),
-      revisionId: String(suppliedRow.revision_id),
-      generation: generationFromSql(BigInt(String(suppliedRow.generation))),
-    },
-    role: String(suppliedRow.role) as Role,
+    namespaceRef: member.namespaceRef,
+    descriptor: member.descriptor,
+    d01Ref: member.d01Ref,
+    role: member.row.role,
+    authority: member.row.authority,
+    visibility: member.row.visibility,
+    shelfKind: selected.shelfKind,
+    purpose: selected.purpose,
   };
 }
 
@@ -1531,6 +1593,7 @@ async function loadPendingMutationContext(
     mutationRow: typeof libraryMutation.$inferSelect;
     consultations: readonly ConsultationRecord[];
     consultationSources: ReadonlyMap<UUID, ConsultationSourceRef>;
+    target: EvidenceTargetFacts | null;
   }>
 > {
   return deps.database.transaction(libraryPolicy('read', remainingMs), async (tx) => {
@@ -1584,16 +1647,30 @@ async function loadPendingMutationContext(
         }
         consultationSources.set(
           entry.consultationId,
-          await resolveConsultationSource(tx, view, stageRow, entry.handle, deps.namespaces),
+          await resolveConsultationSource(
+            tx,
+            view,
+            grantTuplesFromStageRow(stageRow),
+            entry.handle,
+            deps.namespaces,
+          ),
         );
       }
     }
+
+    const target = await resolvePendingTargetFacts(
+      tx,
+      stageRow.id as UUID,
+      mutationRow,
+      request.mutation,
+    );
 
     return {
       stageId: stageRow.id as UUID,
       mutationRow,
       consultations,
       consultationSources,
+      target,
     };
   });
 }
@@ -1604,7 +1681,7 @@ async function verifyMutationConsultationsOffLock(
   mutation: Mutation,
   consultations: readonly ConsultationRecord[],
   consultationSources: ReadonlyMap<UUID, ConsultationSourceRef>,
-  namespaceDigest: Sha256,
+  target: EvidenceTargetFacts | null,
 ): Promise<void> {
   if (
     mutation.kind === 'create-scratch' ||
@@ -1613,9 +1690,15 @@ async function verifyMutationConsultationsOffLock(
   ) {
     return;
   }
+  assertEvidenceListShape(mutation.provenance);
   if (consultations.length === 0) {
     return;
   }
+  if (target === null) {
+    throw new LibraryError('corrupt');
+  }
+  // Origin reads are deduplicated by exact consultation ID; every relationship is still validated.
+  const verifiedReads = new Set<UUID>();
 
   const recordById = new Map(consultations.map((record) => [record.consultationId, record]));
   const resolver = deps.resolver;
@@ -1634,10 +1717,12 @@ async function verifyMutationConsultationsOffLock(
     if (source === undefined) {
       throw new LibraryError('not-eligible');
     }
-    if (source.namespaceRef.namespaceDigest !== namespaceDigest) {
-      throw new LibraryError('conflict');
+    assertConsultationSourceRole(target, entry, source);
+    if (verifiedReads.has(entry.consultationId)) {
+      verifyConsultationEvidenceBytesAgainstRecord(entry, record);
+      continue;
     }
-    assertConsultationSourceRole(mutation, entry, source.role);
+    verifiedReads.add(entry.consultationId);
     const versioning = resolver.resolveNamespace(
       source.namespaceRef,
       source.descriptor,
@@ -1673,6 +1758,7 @@ async function issueConfirmedMutationPermit(
   stageId: UUID,
   mutationRow: typeof libraryMutation.$inferSelect,
   consultations: readonly ConsultationRecord[],
+  consultationSources: ReadonlyMap<UUID, ConsultationSourceRef>,
   remainingMs: number,
 ): Promise<ConfirmedMutationPermit> {
   const { scope, view, request } = input;
@@ -1700,6 +1786,26 @@ async function issueConfirmedMutationPermit(
           commitment.digest,
           request,
         );
+
+        // Lock rank (SCHEMA 5.1): release/grant rows before stage, receipt and budget rows.
+        await validateCurrentGrants(tx, {
+          view: view,
+          grants: binding.grants,
+          mode: 'write',
+        });
+
+        if (request.mutation.kind !== 'create-scratch' &&
+          request.mutation.kind !== 'revise-scratch' &&
+          request.mutation.kind !== 'discard') {
+          await recheckSelectedSources(
+            tx,
+            view,
+            binding.grants,
+            request.mutation.provenance,
+            consultationSources,
+            deps.namespaces,
+          );
+        }
 
         const [stageRow] = await libraryQuery(tx)
           .select()
@@ -2135,7 +2241,7 @@ export async function dispatchMutation(
     parsedRequest.mutation,
     pending.consultations,
     pending.consultationSources,
-    pending.mutationRow.namespaceDigest as Sha256,
+    pending.target,
   );
 
   // Validate the durable namespace against the captured trusted configuration
@@ -2157,6 +2263,7 @@ export async function dispatchMutation(
     pending.stageId,
     pending.mutationRow,
     pending.consultations,
+    pending.consultationSources,
     remainingMs,
   );
 
@@ -2650,6 +2757,28 @@ async function runMutationSettleTransaction(
           throw new LibraryError('not-eligible');
         }
 
+        // Lock rank (SCHEMA 5.1): release/grant rows before stage, receipt and budget rows.
+        await validateCurrentGrants(tx, {
+          view: view,
+          grants: binding.grants,
+          mode: 'write',
+        });
+        if (
+          request.mutation.kind !== 'create-scratch' &&
+          request.mutation.kind !== 'revise-scratch' &&
+          request.mutation.kind !== 'discard'
+        ) {
+          // re-select exact current source identity and re-apply source policy
+          await recheckSelectedSources(
+            tx,
+            view,
+            binding.grants,
+            request.mutation.provenance,
+            null,
+            deps.namespaces,
+          );
+        }
+
         const [stageRow] = await libraryQuery(tx)
           .select()
           .from(libraryStage)
@@ -3052,7 +3181,7 @@ async function issueRecoveredMutationPermit(
     request.mutation,
     pending.consultations,
     pending.consultationSources,
-    pending.mutationRow.namespaceDigest as Sha256,
+    pending.target,
   );
   const recoveryNamespace = await loadMutationNamespace(
     deps,
@@ -3085,6 +3214,13 @@ async function issueRecoveredMutationPermit(
           recoveryCommitment.digest,
           request,
         );
+
+        // Lock rank (SCHEMA 5.1): release/grant rows before stage, receipt and budget rows.
+        await validateCurrentGrants(tx, {
+          view: binding.view,
+          grants: binding.grants,
+          mode: 'write',
+        });
 
         const [stageRow] = await libraryQuery(tx)
           .select()
@@ -3566,6 +3702,7 @@ type SealBodyTransactionCapture = Readonly<{
   consultations: readonly ConsultationRecord[];
   consultationSources: ReadonlyMap<UUID, ConsultationSourceRef>;
   evidenceLists: readonly (readonly EvidenceRef[])[];
+  evidenceTargets: readonly (EvidenceTargetFacts | null)[];
 }>;
 
 async function verifySealBodyTransaction(
@@ -3593,6 +3730,13 @@ async function verifySealBodyTransaction(
     if (!viewsMatch(validated.view, view)) {
       throw new LibraryError('conflict');
     }
+
+    // Lock rank (SCHEMA 5.1): release/grant rows before stage, receipt and budget rows.
+    await validateCurrentGrants(tx, {
+      view: view,
+      grants: binding.grants,
+      mode: 'write',
+    });
 
     const [stageRow] = await libraryQuery(tx)
       .select()
@@ -3719,6 +3863,16 @@ async function verifySealBodyTransaction(
       validated.evidence,
       ...artifacts.map((entry) => entry.commitmentInput.metadata.provenance),
     ];
+    const evidenceTargets: (EvidenceTargetFacts | null)[] = [
+      null,
+      ...artifacts.map((entry) => ({
+        role: entry.commitmentInput.metadata.role,
+        authority: entry.commitmentInput.metadata.authority,
+      })),
+    ];
+    for (const list of evidenceLists) {
+      assertEvidenceListShape(list);
+    }
     const consultationIds = distinctConsultationIdsFromEvidence(evidenceLists);
     if (consultationIds.length > MAX_SEAL_DISTINCT_CONSULTATIONS) {
       throw new LibraryError('limit-exceeded');
@@ -3750,7 +3904,7 @@ async function verifySealBodyTransaction(
             await resolveConsultationSource(
               tx,
               view,
-              stageRow,
+              binding.grants,
               entry.handle,
               deps.namespaces,
             ),
@@ -3775,6 +3929,7 @@ async function verifySealBodyTransaction(
       consultations,
       consultationSources,
       evidenceLists,
+      evidenceTargets,
     };
   });
 }
@@ -3783,13 +3938,15 @@ async function verifySealConsultationsOffLock(
   deps: WorkbenchDependencies,
   scope: MissionScope,
   evidenceLists: readonly (readonly EvidenceRef[])[],
+  evidenceTargets: readonly (EvidenceTargetFacts | null)[],
   consultations: readonly ConsultationRecord[],
   consultationSources: ReadonlyMap<UUID, ConsultationSourceRef>,
-  namespaceDigest: Sha256,
 ): Promise<void> {
   const recordById = new Map(consultations.map((record) => [record.consultationId, record]));
   const resolver = deps.resolver;
-  for (const list of evidenceLists) {
+  const verifiedReads = new Set<UUID>();
+  for (const [listIndex, list] of evidenceLists.entries()) {
+    const listTarget = evidenceTargets[listIndex] ?? null;
     for (const entry of list) {
       if (!isConsultationEvidence(entry)) {
         continue;
@@ -3805,10 +3962,15 @@ async function verifySealConsultationsOffLock(
       if (source === undefined) {
         throw new LibraryError('not-eligible');
       }
-      if (source.namespaceRef.namespaceDigest !== namespaceDigest) {
-        throw new LibraryError('conflict');
+      assertSealConsultationSourceRole(entry, source);
+      if (listTarget !== null) {
+        assertEvidenceTargetPolicy(entry.relation, listTarget);
       }
-      assertSealConsultationSourceRole(entry, source.role);
+      if (verifiedReads.has(entry.consultationId)) {
+        verifyConsultationEvidenceBytesAgainstRecord(entry, record);
+        continue;
+      }
+      verifiedReads.add(entry.consultationId);
       const versioning = resolver.resolveNamespace(
         source.namespaceRef,
         source.descriptor,
@@ -3893,9 +4055,9 @@ export async function verifySealBody(
     deps,
     scope,
     capture.evidenceLists,
+    capture.evidenceTargets,
     capture.consultations,
     capture.consultationSources,
-    capture.namespaceDigest,
   );
 
   const reservedSealId = parseUuid(randomUUID());
@@ -3990,6 +4152,49 @@ async function runCommitSealTransaction(
     }
     if (!evidenceRefsEqual(validated.evidence, captured.evidence)) {
       throw new LibraryError('conflict');
+    }
+
+    // Lock rank (SCHEMA 5.1): release/grant rows before stage, receipt and budget rows.
+    await validateCurrentGrants(tx, {
+      view: captured.view,
+      grants: binding.grants,
+      mode: 'write',
+    });
+
+    await recheckSelectedSources(
+      tx,
+      captured.view,
+      binding.grants,
+      validated.evidence,
+      null,
+      deps.namespaces,
+    );
+    // artifact-provenance lists: read from the exact selected candidate versions in this transaction
+    for (const ref of sortArtifactRefsById(validated.selected)) {
+      const versionRow = await loadActiveArtifactVersion(
+        tx,
+        ref.stageId,
+        ref,
+        'candidate',
+      );
+      const meta = parseMemberMetadata(versionRow.metadata);
+      assertEvidenceListShape(meta.provenance);
+      await recheckSelectedSources(
+        tx,
+        captured.view,
+        binding.grants,
+        meta.provenance,
+        null,
+        deps.namespaces,
+      );
+      for (const entry of meta.provenance) {
+        if (isConsultationEvidence(entry)) {
+          assertEvidenceTargetPolicy(entry.relation, {
+            role: meta.role,
+            authority: meta.authority,
+          });
+        }
+      }
     }
 
     const [stageRow] = await libraryQuery(tx)

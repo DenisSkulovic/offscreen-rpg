@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
 import type { Content } from '@offscreen/document-versioning';
 import type {
+  Authority,
   EvidenceRef,
   ProjectionId,
+  Purpose,
   Role,
   Sha256,
   Slice,
@@ -11,7 +13,6 @@ import type {
 } from '../contracts/index.js';
 import type { ConsultationRecord, Passage } from '../contracts/knowledge.js';
 import { parsePassage } from '../contracts/knowledge.js';
-import type { Mutation } from '../contracts/workbench.js';
 import { LibraryError } from '../server/capture.js';
 
 export type ConsultationEvidence = Readonly<{
@@ -140,37 +141,121 @@ function handlesEqual(left: SourceHandle, right: SourceHandle): boolean {
   );
 }
 
-export function assertSealConsultationSourceRole(
-  evidence: ConsultationEvidence,
-  sourceRole: Role,
+export type EvidenceRelation = ConsultationEvidence['relation'];
+export type EvidenceSourceFacts = Readonly<{
+  role: Role;
+  authority: Authority;
+  purpose: Purpose | null;
+}>;
+export type EvidenceTargetFacts = Readonly<{ role: Role; authority: Authority }>;
+
+const DESCRIPTIVE_CANON_ROLES: ReadonlySet<Role> = new Set([
+  'lore',
+  'identity',
+  'relationship',
+  'narrative-thread',
+  'source-passage',
+]);
+
+/**
+ * Single provenance policy (CONTRACT section 2). Source-side rules; independent of target.
+ * - reference roles (world/rule) must carry source authority and their own labelled purpose
+ *   for every relation, because the selected purpose is part of the source identity.
+ * - supports: descriptive canon / canonical source passage, or labelled world/rule reference.
+ * - attributed-report: lore with attributed authority only.
+ * - inspiration: any otherwise permitted selected source; never factual proof.
+ */
+export function assertEvidenceSourcePolicy(
+  relation: EvidenceRelation,
+  source: EvidenceSourceFacts,
 ): void {
-  if (sourceRole === 'private-possibility' && evidence.relation === 'supports') {
+  if (source.role === 'world-reference' || source.role === 'rule-reference') {
+    const expected: Purpose = source.role === 'world-reference' ? 'world' : 'rules';
+    if (source.authority !== 'source' || source.purpose !== expected) {
+      throw new LibraryError('not-eligible');
+    }
+    if (relation === 'attributed-report') {
+      throw new LibraryError('not-eligible');
+    }
+    return;
+  }
+  if (relation === 'inspiration') {
+    return;
+  }
+  if (relation === 'attributed-report') {
+    if (source.role !== 'lore' || source.authority !== 'attributed') {
+      throw new LibraryError('not-eligible');
+    }
+    return;
+  }
+  // supports
+  if (!DESCRIPTIVE_CANON_ROLES.has(source.role) || source.authority !== 'canon') {
     throw new LibraryError('not-eligible');
   }
 }
 
-export function assertConsultationSourceRole(
-  mutation: Mutation,
+/** Target-side restrictions; applies identically to creation and revision (resolved metadata). */
+export function assertEvidenceTargetPolicy(
+  relation: EvidenceRelation,
+  target: EvidenceTargetFacts,
+): void {
+  if (relation === 'supports' && target.role === 'private-possibility') {
+    throw new LibraryError('not-eligible');
+  }
+  if (
+    relation === 'attributed-report' &&
+    (target.role !== 'lore' || target.authority !== 'attributed')
+  ) {
+    throw new LibraryError('not-eligible');
+  }
+}
+
+export function assertSealConsultationSourceRole(
   evidence: ConsultationEvidence,
-  sourceRole: Role,
+  source: EvidenceSourceFacts,
+): void {
+  assertEvidenceSourcePolicy(evidence.relation, source);
+}
+
+export function assertConsultationSourceRole(
+  target: EvidenceTargetFacts,
+  evidence: ConsultationEvidence,
+  source: EvidenceSourceFacts,
+): void {
+  assertEvidenceSourcePolicy(evidence.relation, source);
+  assertEvidenceTargetPolicy(evidence.relation, target);
+}
+
+/** Positive nonempty range; rejects duplicate exact (consultationId, relation) tuples. */
+export function assertEvidenceListShape(list: readonly EvidenceRef[]): void {
+  const seen = new Set<string>();
+  for (const entry of list) {
+    if (!isConsultationEvidence(entry)) {
+      continue;
+    }
+    if (!Number.isSafeInteger(entry.length) || entry.length < 1 || entry.offset < 0) {
+      throw new LibraryError('not-eligible');
+    }
+    const key = `${entry.consultationId}\u0000${entry.relation}`;
+    if (seen.has(key)) {
+      throw new LibraryError('not-eligible');
+    }
+    seen.add(key);
+  }
+}
+
+/** Record-only identity check (no source read); used for repeat entries of an already byte-verified consultation. */
+export function verifyConsultationEvidenceBytesAgainstRecord(
+  evidence: ConsultationEvidence,
+  record: ConsultationRecord,
 ): void {
   if (
-    sourceRole === 'private-possibility' &&
-    evidence.relation === 'supports'
-  ) {
-    throw new LibraryError('not-eligible');
-  }
-  if (
-    mutation.kind === 'create-candidate' &&
-    mutation.role === 'private-possibility' &&
-    evidence.relation === 'supports'
-  ) {
-    throw new LibraryError('not-eligible');
-  }
-  if (
-    evidence.relation === 'attributed-report' &&
-    mutation.kind === 'create-candidate' &&
-    mutation.role !== 'attributed-lore'
+    !handlesEqual(evidence.handle, record.handle) ||
+    record.projectionId !== evidence.projectionId ||
+    record.offset !== evidence.offset ||
+    record.actualLength !== evidence.length ||
+    evidence.length < 1 ||
+    evidence.sliceSha256 !== record.sliceSha256
   ) {
     throw new LibraryError('not-eligible');
   }
@@ -201,10 +286,7 @@ export function verifyConsultationEvidenceBytes(
   if (evidence.offset > totalLength) {
     throw new LibraryError('not-eligible');
   }
-  if (evidence.offset === totalLength && evidence.length !== 0) {
-    throw new LibraryError('not-eligible');
-  }
-  if (evidence.offset < totalLength && (evidence.length < 1 || evidence.length > 4096)) {
+  if (evidence.offset >= totalLength || evidence.length < 1 || evidence.length > 4096) {
     throw new LibraryError('not-eligible');
   }
 
@@ -222,6 +304,41 @@ export function verifyConsultationEvidenceBytes(
     throw new LibraryError('not-eligible');
   }
   if (slice.offset !== record.offset || slice.actualLength !== record.actualLength) {
+    throw new LibraryError('not-eligible');
+  }
+}
+/**
+ * Candidate provenance decision. A reserved-scene development entry (exact scene) is valid
+ * candidate provenance but is not a consultation: it is never read evidence nor factual
+ * support. A consultation entry is subject to target policy and list shape. Inspiration is a valid
+ * consultation relation but is never factual proof (source policy refuses it as supports).
+ */
+export function assertCandidateProvenance(
+  provenance: readonly EvidenceRef[],
+  reservedSceneId: UUID,
+  target: EvidenceTargetFacts,
+): void {
+  if (provenance.length < 1) {
+    throw new LibraryError('not-eligible');
+  }
+  let hasConsultation = false;
+  let hasReservedScene = false;
+  for (const entry of provenance) {
+    if ('kind' in entry && entry.kind === 'reserved-scene') {
+      if (entry.sceneId !== reservedSceneId) {
+        throw new LibraryError('not-eligible');
+      }
+      hasReservedScene = true;
+      continue;
+    }
+    if (!isConsultationEvidence(entry)) {
+      throw new LibraryError('not-eligible');
+    }
+    hasConsultation = true;
+    assertEvidenceTargetPolicy(entry.relation, target);
+  }
+  assertEvidenceListShape(provenance);
+  if (!hasConsultation && !hasReservedScene) {
     throw new LibraryError('not-eligible');
   }
 }

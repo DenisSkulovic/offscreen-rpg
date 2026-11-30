@@ -34,6 +34,7 @@ Compact corrective Changes under this group; historical receipts for LIB-E1-01..
 | [LIB-E1-R03](../../archive/2026-11/other/2026-11-30--lib-e1-r03-mutation-custody/CHANGE.md) | Mutation replay/discard, exact permit issuance and recovery, retained accounting and terminal custody (H03, H04, H06, H08) | Source accepted; workbench SQL runtime and native NOT RUN |
 | [LIB-E1-R02R](../../archive/2026-11/other/2026-11-30--lib-e1-r02r-namespace-composition/CHANGE.md) | (deploymentId,bucket) pair ownership, detached composition, authority validation | Source accepted; native NOT RUN |
 | [LIB-E1-R03R](../../archive/2026-11/other/2026-11-30--lib-e1-r03r-effect-fencing/CHANGE.md) | Exact callback fencing across preparation types; terminal abandonment of retained quarantine | Source accepted; SQL/native NOT RUN |
+| [LIB-E1-R04](../../archive/2026-12/other/2026-12-01--lib-e1-r04-knowledge-evidence/CHANGE.md) | Shared exact selected-membership selector, current-grant validator and lock order, complete provenance policy | Source accepted with open gap (passage-adopt source recheck); SQL/native NOT RUN |
 
 ## Proof schedule
 

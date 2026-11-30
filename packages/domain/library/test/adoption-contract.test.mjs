@@ -886,6 +886,44 @@ function buildGoldenSeed() {
         reference_purpose: null,
       },
     ],
+    library_attachment_set: [
+      {
+        id: '00000000-0000-4000-8000-000000000008',
+        story_library_id: '00000000-0000-4000-8000-000000000006',
+        digest: '0000000000000000000000000000000000000000000000000000000000000002',
+        format: 'library.attachment-set.v1',
+        story_attachment_id: '00000000-0000-4000-8000-0000000000c0',
+      },
+    ],
+    library_attachment: [
+      {
+        set_id: '00000000-0000-4000-8000-000000000008',
+        id: '00000000-0000-4000-8000-000000000009',
+        alias: 'world',
+        purpose: 'world',
+        release_id: '00000000-0000-4000-8000-00000000000a',
+      },
+    ],
+    library_release: [
+      {
+        id: '00000000-0000-4000-8000-00000000000a',
+        library_id: '00000000-0000-4000-8000-0000000000c1',
+        ordinal: 0,
+        root_id: '00000000-0000-4000-8000-0000000000c2',
+        label: 'r1',
+        eligibility: 'active',
+        epoch: 1,
+      },
+    ],
+    library_attachment_grant: [
+      {
+        set_id: '00000000-0000-4000-8000-000000000008',
+        attachment_id: '00000000-0000-4000-8000-000000000009',
+        grant_id: '00000000-0000-4000-8000-00000000000b',
+        state: 'active',
+        epoch: 1,
+      },
+    ],
     library_stage: [
       {
         id: STAGE_ID,

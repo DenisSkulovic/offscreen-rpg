@@ -61,12 +61,28 @@ import {
   type NamespaceDescriptorTuple,
   type NamespaceResolver,
 } from '../internal/namespace.js';
+import { validateCurrentGrants } from '../internal/grants.js';
 import {
   cursorMatchesBrowseRequest,
   cursorMatchesFindRequest,
   fitPageToSerializedByteCap,
+  generationFromSql,
+  loadAttachmentSet,
+  loadRootOrdinal,
+  membersMatch,
   prefixDescendantRange,
+  resolveShelf,
+  revisionIdFromSql,
+  rootRefFromRow,
+  selectMemberAtOrdinal,
+  selectMissionMember,
   sortGrantAttachmentIds,
+  viewsMatch,
+  assertHandleView,
+  loadScopeNamespace,
+  type MembershipRow,
+  type ResolvedShelf,
+  type SelectedMember,
 } from '../internal/selection.js';
 import { libraryPolicy } from '../internal/transaction.js';
 import {
@@ -138,39 +154,6 @@ export type BoundHistoryReadScope = Readonly<{
 
 const GENERATION_MAX = 9_007_199_254_740_991n;
 
-type ResolvedShelf =
-  | Readonly<{
-      kind: 'story';
-      attachmentId: UUID;
-      libraryId: UUID;
-      root: RootRef;
-      ordinal: number;
-    }>
-  | Readonly<{
-      kind: 'reference';
-      attachmentId: UUID;
-      alias: string;
-      purpose: Purpose;
-      libraryId: UUID;
-      root: RootRef;
-      ordinal: number;
-      releaseId: UUID;
-      label: string;
-    }>;
-
-type MembershipRow = Readonly<{
-  path: string;
-  slotId: UUID;
-  scopeId: UUID;
-  documentId: UUID;
-  versionId: UUID;
-  revisionId: string;
-  generation: bigint;
-  title: string;
-  role: Role;
-  authority: Authority;
-  visibility: Visibility;
-}>;
 
 function assertBoundMission(
   bound: BoundMissionReadScope,
@@ -200,22 +183,6 @@ function sha256Utf8(text: string): Sha256 {
   return createHash('sha256').update(UTF8_ENCODER.encode(text)).digest('hex') as Sha256;
 }
 
-function viewsMatch(expected: KnowledgeView, actual: KnowledgeView): boolean {
-  return (
-    expected.storyRoot.libraryId === actual.storyRoot.libraryId &&
-    expected.storyRoot.rootId === actual.storyRoot.rootId &&
-    expected.storyRoot.digest === actual.storyRoot.digest &&
-    expected.storyRoot.format === actual.storyRoot.format &&
-    expected.attachments.id === actual.attachments.id &&
-    expected.attachments.digest === actual.attachments.digest
-  );
-}
-
-function assertHandleView(handle: SourceHandle, view: KnowledgeView): void {
-  if (!viewsMatch(view, handle.view)) {
-    throw new LibraryError('invalid-input');
-  }
-}
 
 function invokeDocumentVersioning(error: unknown): never {
   if (error instanceof DocumentVersioningError) {
@@ -581,15 +548,6 @@ async function listActiveArtifactSummaries(
   return summaries;
 }
 
-type SelectedMember = Readonly<{
-  row: MembershipRow;
-  libraryId: UUID;
-  ordinal: number;
-  attachmentId: UUID;
-  namespaceRef: NamespaceRef;
-  descriptor: NamespaceDescriptorTuple;
-  d01Ref: D01RevisionRef;
-}>;
 
 function takeScalarSlice(
   body: string,
@@ -644,163 +602,6 @@ function takeScalarSlice(
   };
 }
 
-async function loadScopeNamespace(
-  tx: Transaction,
-  scopeId: UUID,
-  namespaces: readonly NamespaceConfig[],
-): Promise<Readonly<{ namespaceRef: NamespaceRef; descriptor: NamespaceDescriptorTuple }>> {
-  const matches = namespaces.filter((entry) => entry.scopeId === scopeId);
-  if (matches.length !== 1) {
-    throw new LibraryError('conflict');
-  }
-  const config = matches[0]!;
-  const commitment = commitmentNamespace({
-    deploymentId: config.deploymentId,
-    endpoint: config.endpoint,
-    region: config.region,
-    bucket: config.bucket,
-  });
-  const [scope] = await libraryQuery(tx)
-    .select()
-    .from(libraryScope)
-    .where(eq(libraryScope.id, scopeId));
-  if (
-    scope === undefined ||
-    scope.namespaceDescriptor !== commitment.canonical ||
-    scope.deploymentId !== config.deploymentId ||
-    scope.bucket !== config.bucket ||
-    scope.namespaceDigest !== commitment.digest
-  ) {
-    throw new LibraryError('conflict');
-  }
-  return {
-    namespaceRef: {
-      storageScopeId: scopeId,
-      namespaceDigest: commitment.digest,
-    },
-    descriptor: JSON.parse(scope.namespaceDescriptor) as NamespaceDescriptorTuple,
-  };
-}
-
-async function selectMemberAtOrdinal(
-  tx: Transaction,
-  libraryId: UUID,
-  ordinal: number,
-  memberVersionId: UUID,
-  attachmentId: UUID,
-  namespaces: readonly NamespaceConfig[],
-): Promise<SelectedMember> {
-  const supplied = await libraryQuery(tx).execute(sql`
-    SELECT
-      s.path,
-      s.id AS slot_id,
-      s.scope_id,
-      s.document_id,
-      s.born_ordinal,
-      v.id AS version_id,
-      v.revision_id,
-      v.generation,
-      v.title,
-      v.role,
-      v.authority,
-      v.visibility
-    FROM library_member_version v
-    INNER JOIN library_member_slot s
-      ON s.library_id = v.library_id
-      AND s.id = v.slot_id
-      AND s.scope_id = v.scope_id
-      AND s.document_id = v.document_id
-    WHERE v.library_id = ${libraryId}
-      AND v.id = ${memberVersionId}
-  `);
-  const suppliedRows = supplied.rows as Array<Record<string, unknown>>;
-  if (suppliedRows.length !== 1 || suppliedRows[0] === undefined) {
-    throw new LibraryError('not-found');
-  }
-  const suppliedRow = suppliedRows[0]!;
-
-  const newest = await libraryQuery(tx).execute(sql`
-  SELECT v.id AS version_id
-  FROM library_member_slot s
-  LEFT JOIN LATERAL (
-    SELECT id
-    FROM library_member_version v
-    WHERE v.library_id = s.library_id
-      AND v.slot_id = s.id
-      AND v.ordinal <= ${ordinal}
-    ORDER BY v.ordinal DESC
-    LIMIT 1
-  ) v ON true
-  WHERE s.library_id = ${libraryId}
-    AND s.id = ${suppliedRow.slot_id}
-    AND s.born_ordinal <= ${ordinal}
-  `);
-  const newestRows = newest.rows as Array<Record<string, unknown>>;
-  if (newestRows.length !== 1 || newestRows[0] === undefined) {
-    throw new LibraryError('corrupt');
-  }
-  const newestId = newestRows[0].version_id;
-  if (newestId === undefined || newestId === null) {
-    throw new LibraryError('corrupt');
-  }
-  if (String(newestId) !== String(suppliedRow.version_id)) {
-    throw new LibraryError('not-found');
-  }
-
-  const row: MembershipRow = {
-    path: String(suppliedRow.path),
-    slotId: String(suppliedRow.slot_id) as UUID,
-    scopeId: String(suppliedRow.scope_id) as UUID,
-    documentId: String(suppliedRow.document_id) as UUID,
-    versionId: String(suppliedRow.version_id) as UUID,
-    revisionId: String(suppliedRow.revision_id),
-    generation: BigInt(String(suppliedRow.generation)),
-    title: String(suppliedRow.title),
-    role: String(suppliedRow.role) as Role,
-    authority: String(suppliedRow.authority) as Authority,
-    visibility: String(suppliedRow.visibility) as Visibility,
-  };
-
-  if (!isAllowedMetadataTriple(row.role, row.authority, row.visibility)) {
-    throw new LibraryError('not-eligible');
-  }
-
-  const namespace = await loadScopeNamespace(tx, row.scopeId, namespaces);
-  const d01Ref: D01RevisionRef = {
-    documentId: row.documentId,
-    revisionId: revisionIdFromSql(row.revisionId),
-    generation: generationFromSql(row.generation),
-  };
-
-  return {
-    row,
-    libraryId,
-    ordinal,
-    attachmentId,
-    namespaceRef: namespace.namespaceRef,
-    descriptor: namespace.descriptor,
-    d01Ref,
-  };
-}
-
-async function selectMissionMember(
-  tx: Transaction,
-  view: KnowledgeView,
-  grants: readonly GrantTuple[],
-  handle: SourceHandle,
-  namespaces: readonly NamespaceConfig[],
-): Promise<SelectedMember> {
-  assertHandleView(handle, view);
-  const shelf = await resolveShelf(tx, view, grants, handle.attachmentId);
-  return selectMemberAtOrdinal(
-    tx,
-    shelf.libraryId,
-    shelf.ordinal,
-    handle.memberVersionId,
-    handle.attachmentId,
-    namespaces,
-  );
-}
 
 async function selectHistoryPassageMember(
   tx: Transaction,
@@ -867,202 +668,6 @@ async function selectHistoryPassageMember(
   return member;
 }
 
-function membersMatch(left: SelectedMember, right: SelectedMember): boolean {
-  return (
-    left.libraryId === right.libraryId &&
-    left.ordinal === right.ordinal &&
-    left.attachmentId === right.attachmentId &&
-    left.row.versionId === right.row.versionId &&
-    left.row.slotId === right.row.slotId &&
-    left.row.documentId === right.row.documentId &&
-    left.row.revisionId === right.row.revisionId &&
-    left.row.generation === right.row.generation &&
-    left.namespaceRef.storageScopeId === right.namespaceRef.storageScopeId &&
-    left.namespaceRef.namespaceDigest === right.namespaceRef.namespaceDigest
-  );
-}
-
-function revisionIdFromSql(value: string): Sha256 {
-  try {
-    return parseSha256(value);
-  } catch {
-    throw new LibraryError('corrupt');
-  }
-}
-
-function generationFromSql(value: bigint): number {
-  if (value < 1n || value > GENERATION_MAX) {
-    throw new LibraryError('corrupt');
-  }
-  if (value > BigInt(Number.MAX_SAFE_INTEGER)) {
-    throw new LibraryError('corrupt');
-  }
-  return Number(value);
-}
-
-function rootRefFromRow(
-  libraryId: UUID,
-  row: typeof libraryRoot.$inferSelect,
-): RootRef {
-  if (row.format !== 'library.root.v1') {
-    throw new LibraryError('corrupt');
-  }
-  return {
-    libraryId,
-    rootId: row.id as UUID,
-    digest: row.digest as Sha256,
-    format: 'library.root.v1',
-  };
-}
-
-async function loadAttachmentSet(
-  tx: Transaction,
-  view: KnowledgeView,
-): Promise<typeof libraryAttachmentSet.$inferSelect> {
-  const [setRow] = await libraryQuery(tx)
-    .select()
-    .from(libraryAttachmentSet)
-    .where(
-      and(
-        eq(libraryAttachmentSet.id, view.attachments.id),
-        eq(libraryAttachmentSet.digest, view.attachments.digest),
-      ),
-    );
-  if (setRow === undefined) {
-    throw new LibraryError('not-found');
-  }
-  if (setRow.storyLibraryId !== view.storyRoot.libraryId) {
-    throw new LibraryError('conflict');
-  }
-  return setRow;
-}
-
-async function loadRootOrdinal(
-  tx: Transaction,
-  libraryId: UUID,
-  root: RootRef,
-): Promise<{ row: typeof libraryRoot.$inferSelect; ordinal: number }> {
-  const [row] = await libraryQuery(tx)
-    .select()
-    .from(libraryRoot)
-    .where(
-      and(
-        eq(libraryRoot.libraryId, libraryId),
-        eq(libraryRoot.id, root.rootId),
-        eq(libraryRoot.digest, root.digest),
-        eq(libraryRoot.format, 'library.root.v1'),
-      ),
-    );
-  if (row === undefined) {
-    throw new LibraryError('not-found');
-  }
-  return { row, ordinal: row.ordinal };
-}
-
-async function resolveShelf(
-  tx: Transaction,
-  view: KnowledgeView,
-  grants: readonly GrantTuple[],
-  attachmentId: UUID,
-): Promise<ResolvedShelf> {
-  const setRow = await loadAttachmentSet(tx, view);
-
-  if (attachmentId === setRow.storyAttachmentId) {
-    if (
-      view.storyRoot.libraryId !== setRow.storyLibraryId ||
-      view.storyRoot.format !== 'library.root.v1'
-    ) {
-      throw new LibraryError('conflict');
-    }
-    const { row, ordinal } = await loadRootOrdinal(tx, view.storyRoot.libraryId, view.storyRoot);
-    return {
-      kind: 'story',
-      attachmentId: setRow.storyAttachmentId as UUID,
-      libraryId: view.storyRoot.libraryId,
-      root: rootRefFromRow(view.storyRoot.libraryId, row),
-      ordinal,
-    };
-  }
-
-  const [attachmentRow] = await libraryQuery(tx)
-    .select()
-    .from(libraryAttachment)
-    .where(
-      and(eq(libraryAttachment.setId, setRow.id), eq(libraryAttachment.id, attachmentId)),
-    );
-  if (attachmentRow === undefined) {
-    throw new LibraryError('not-found');
-  }
-  if (attachmentRow.setId !== setRow.id) {
-    throw new LibraryError('not-found');
-  }
-
-  const grantTuple = grants.find((grant) => grant[0] === attachmentId);
-  if (grantTuple === undefined) {
-    throw new LibraryError('not-eligible');
-  }
-
-  const [releaseRow] = await libraryQuery(tx)
-    .select()
-    .from(libraryRelease)
-    .where(eq(libraryRelease.id, attachmentRow.releaseId));
-  if (releaseRow === undefined) {
-    throw new LibraryError('not-found');
-  }
-  if (releaseRow.id !== grantTuple[1] || releaseRow.epoch !== grantTuple[2]) {
-    throw new LibraryError('not-eligible');
-  }
-  if (releaseRow.eligibility === 'withdrawn') {
-    throw new LibraryError('not-eligible');
-  }
-
-  const [rootRow] = await libraryQuery(tx)
-    .select()
-    .from(libraryRoot)
-    .where(
-      and(
-        eq(libraryRoot.libraryId, releaseRow.libraryId),
-        eq(libraryRoot.ordinal, releaseRow.ordinal),
-        eq(libraryRoot.id, releaseRow.rootId),
-      ),
-    );
-  if (rootRow === undefined) {
-    throw new LibraryError('corrupt');
-  }
-
-  const [grantRow] = await libraryQuery(tx)
-    .select()
-    .from(libraryAttachmentGrant)
-    .where(
-      and(
-        eq(libraryAttachmentGrant.setId, setRow.id),
-        eq(libraryAttachmentGrant.attachmentId, attachmentId),
-      ),
-    );
-  if (grantRow === undefined) {
-    throw new LibraryError('not-found');
-  }
-  if (
-    grantRow.grantId !== grantTuple[3] ||
-    grantRow.epoch !== grantTuple[4] ||
-    grantRow.state !== 'active'
-  ) {
-    throw new LibraryError('not-eligible');
-  }
-
-  const root = rootRefFromRow(releaseRow.libraryId as UUID, rootRow);
-  return {
-    kind: 'reference',
-    attachmentId: attachmentId,
-    alias: attachmentRow.alias,
-    purpose: attachmentRow.purpose as Purpose,
-    libraryId: releaseRow.libraryId as UUID,
-    root,
-    ordinal: releaseRow.ordinal,
-    releaseId: releaseRow.id as UUID,
-    label: releaseRow.label,
-  };
-}
 
 async function tryResolveReferenceShelf(
   tx: Transaction,
@@ -1499,6 +1104,11 @@ export async function read(
       if (binding.kind !== 'mission') {
         throw new LibraryError('not-eligible');
       }
+      await validateCurrentGrants(tx, {
+        view: bound.view,
+        grants: binding.grants,
+        mode: 'read',
+      });
       const member = await selectMissionMember(
         tx,
         bound.view,
@@ -1539,6 +1149,11 @@ export async function read(
     if (binding.kind !== 'mission') {
       throw new LibraryError('not-eligible');
     }
+    await validateCurrentGrants(tx, {
+      view: bound.view,
+      grants: binding.grants,
+      mode: 'read',
+    });
     const member = await selectMissionMember(
       tx,
       bound.view,
@@ -1663,6 +1278,11 @@ export async function compare(
       if (binding.kind !== 'mission') {
         throw new LibraryError('not-eligible');
       }
+      await validateCurrentGrants(tx, {
+        view: bound.view,
+        grants: binding.grants,
+        mode: 'read',
+      });
       const left = await resolveCompareOperand(
         tx,
         bound,
@@ -1726,6 +1346,11 @@ export async function compare(
     if (binding.kind !== 'mission') {
       throw new LibraryError('not-eligible');
     }
+    await validateCurrentGrants(tx, {
+      view: bound.view,
+      grants: binding.grants,
+      mode: 'read',
+    });
     const left = await resolveCompareOperand(
       tx,
       bound,
