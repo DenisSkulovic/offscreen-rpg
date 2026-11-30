@@ -140,6 +140,15 @@ function handlesEqual(left: SourceHandle, right: SourceHandle): boolean {
   );
 }
 
+export function assertSealConsultationSourceRole(
+  evidence: ConsultationEvidence,
+  sourceRole: Role,
+): void {
+  if (sourceRole === 'private-possibility' && evidence.relation === 'supports') {
+    throw new LibraryError('not-eligible');
+  }
+}
+
 export function assertConsultationSourceRole(
   mutation: Mutation,
   evidence: ConsultationEvidence,
