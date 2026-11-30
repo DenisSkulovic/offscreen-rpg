@@ -999,6 +999,74 @@ export function verifyAdmittedAgentImage(binding, { run = defaultRun } = {}) {
   return { ref, fingerprint, digest, nodes };
 }
 
+/**
+ * Fresh read-only proof that the admitted API foundation image is still exactly the
+ * stored binding on the host and on every dev node. No import, tag or repair.
+ * @param {{ ref: string, fingerprint: string, digest: string, nodes: Record<string, { configId: string, manifestDigest: string, targetDigest: string }> }} binding
+ * @param {{ run?: CommandRunner }} [options]
+ */
+export function verifyAdmittedApiImage(binding, { run = defaultRun } = {}) {
+  if (!binding || typeof binding !== 'object') {
+    throw new Error('refusing api foundation verification: malformed binding');
+  }
+  const { ref, fingerprint, digest, nodes: stored } = binding;
+  validateRefForProfile('dev', ref);
+  if (
+    !DEV_API_FOUNDATION_RE.test(ref) ||
+    typeof fingerprint !== 'string' ||
+    ref !== `${API_FOUNDATION_REF_PREFIX}${fingerprint}`
+  ) {
+    throw new Error('refusing api foundation verification: ref does not match fingerprint');
+  }
+  if (!isValidSha256Digest(digest ?? '')) {
+    throw new Error('refusing api foundation verification: malformed digest');
+  }
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) {
+    throw new Error('refusing api foundation verification: malformed node map');
+  }
+  assertAgentHostIdentity(ref, fingerprint, digest, run);
+  const profile = readKindProfile('dev');
+  const discovered = discoverKindNodes(profile, run);
+  const storedNames = Object.keys(stored).sort();
+  const discoveredNames = [...discovered].sort();
+  if (
+    storedNames.length !== discoveredNames.length ||
+    storedNames.some((name, i) => name !== discoveredNames[i])
+  ) {
+    throw new Error('api foundation verification node set mismatch');
+  }
+  /** @type {Record<string, { configId: string, manifestDigest: string, targetDigest: string }>} */
+  const nodes = {};
+  for (const node of discovered) {
+    const expected = stored[node];
+    if (
+      !expected ||
+      !isValidSha256Digest(expected.targetDigest ?? '') ||
+      !isValidSha256Digest(expected.manifestDigest ?? '') ||
+      !isValidSha256Digest(expected.configId ?? '')
+    ) {
+      throw new Error(`api foundation verification malformed stored node ${node}`);
+    }
+    const actual = readKindImageIdentity({ node, ref, run });
+    if (
+      !actual ||
+      actual.targetDigest !== expected.targetDigest ||
+      actual.manifestDigest !== expected.manifestDigest ||
+      actual.configId !== expected.configId ||
+      actual.targetDigest !== digest
+    ) {
+      throw new Error(`api foundation verification node mismatch node=${node}`);
+    }
+    nodes[node] = {
+      configId: actual.configId,
+      manifestDigest: actual.manifestDigest,
+      targetDigest: actual.targetDigest,
+    };
+  }
+  assertAgentHostIdentity(ref, fingerprint, digest, run);
+  return { ref, fingerprint, digest, nodes };
+}
+
 function isCli() {
   return Boolean(process.argv[1]?.endsWith('kind-image-loader.mjs'));
 }
