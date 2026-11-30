@@ -1,0 +1,11 @@
+# ST-E1-04 | source map
+
+Verified remote main `d0e58167c0acb9873dafc3512ce0b358ee7e74e7`. [Shared actual source inventory](../SOURCE-MAP.md) · [Exact construction contract](../CONSTRUCTION.md). Existing source anchors are actual; new names below are selected destinations. No caller/legacy source edits, DB/migration, runtime resource or package dependency changes. M01 exact full-checkout source census remains planner-held before freeze.
+
+| Card | Required source/contract anchors | Exact write owner |
+| --- | --- | --- |
+| T01 | [../CONSTRUCTION.md](../CONSTRUCTION.md) §4 (terminal paragraph); [../CONSTRUCTION.md](../CONSTRUCTION.md) §1.2; [packages/storyteller/NARRATIVE-MISSIONS.md](../../../../../packages/storyteller/NARRATIVE-MISSIONS.md) §5; `packages/storyteller/src/narrative-v1/contracts.ts` | `packages/storyteller/src/narrative-v1/terminal.ts` |
+| T02 | [../CONSTRUCTION.md](../CONSTRUCTION.md) §4 (observations paragraph); `packages/storyteller/src/narrative-v1/projections.ts`; `packages/storyteller/src/narrative-v1/prepare.ts`; [packages/storyteller/NARRATIVE-V1.md](../../../../../packages/storyteller/NARRATIVE-V1.md) §4 | `packages/storyteller/src/narrative-v1/observations.ts` |
+| T03 | [../CONSTRUCTION.md](../CONSTRUCTION.md) §§1.2,4; [../PROOF.md](../PROOF.md) A5/A6/A8; `packages/storyteller/src/narrative-v1/terminal.ts`; `packages/storyteller/src/narrative-v1/observations.ts`; `packages/storyteller/test/narrative-v1-fixtures.ts` | `packages/storyteller/test/narrative-v1-terminal.test.ts` |
+
+Predecessors: 01/03: exact schemas, original preparation/registry helper and shared test fixture joined. No source dependency on unbuilt D02, D03, D04 or D06. Preserve all earlier public exports.

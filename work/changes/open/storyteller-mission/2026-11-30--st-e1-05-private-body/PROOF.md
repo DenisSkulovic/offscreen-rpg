@@ -1,0 +1,13 @@
+# ST-E1-05 | assigned proof
+
+**Current:** NOT RUN. Proposed, not commissioned. [Group proof matrix](../PROOF.md).
+
+**Assigned join gate:** Source-only construction; source postcondition and test artifacts verified; all actual behavior assigned to ST-E1-06.
+
+**Positive source postcondition:** Exact artifact selection and interpreted body commitment. Exact paths and symbols per TASKS and SOURCE-MAP; parent compares actual diff to intended local boundary and authored tests. No changes outside permitted source/test paths.
+
+**Negative / behavioral obligations:** A5–A8 body and selection. Each task records discriminating cases; source-only receipts cannot claim compiled or behavior PASS. Actual compiled tests executed by acceptance lead in ST-E1-06 with exact commands in group proof, not repeatedly on each cheap child.
+
+**Predecessors:** 03/04: prepared context, terminal binding and evidence resolution functions plus fixtures joined.
+
+**Failure:** missing source/pin/receipt, unsafe drift or failed required check stops affected join; return exact evidence. No protected/native/paid operations; no publication, authority or custody verification implied. [Durable joint holds](../../../../../packages/storyteller/NARRATIVE-INTEGRATION.md) remain ST-J1–J4 NOT RUN.

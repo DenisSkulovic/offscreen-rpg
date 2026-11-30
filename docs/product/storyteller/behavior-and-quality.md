@@ -1,5 +1,7 @@
 # Storyteller behavior and quality
 
+**First Playable Campaign, D05 E1 (selected, not implemented):** an opening and admitted-choice continuation writer specialization with captured creative direction, mandatory typed canon-invention permission, exact knowledge provenance and private proposal interpretation. It does not implement tool execution, publish scenes, or change legacy gameplay. See [mission semantics](../../../packages/storyteller/NARRATIVE-MISSIONS.md) and [integration holds](../../../packages/storyteller/NARRATIVE-INTEGRATION.md). Existing longer-term creative freedoms and quality goals remain unchanged.
+
 The Storyteller writes. Game Authority decides what becomes true. Players are owed a writer who can invent freely inside that split—and who may research, revise, load versioned writing skills, and hand a separable question to a bounded assistant when a turn needs it. Those capabilities are available, not mandatory: no fixed number of rounds, no standing cast of NPC agents, and no claim that sustained multi-turn creative quality has already been proved. [STATUS](../../../STATUS.md) still lists that longer proof as open; targets beyond shipped capability stay targets.
 
 The technical controller contract is [Storyteller operation](../../technical/storyteller/operation-and-controller.md). How an admitted result becomes playable is [generation and publication](../../technical/storyteller/generation-and-publication.md).

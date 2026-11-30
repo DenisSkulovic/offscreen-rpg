@@ -1,5 +1,7 @@
 # Storyteller contracts and adapters
 
+**Selected renewal (D05 E1, 2026-11-30):** [narrative-v1 component contract](NARRATIVE-V1.md), [profession content](NARRATIVE-CONTENT.md), [mission semantics](NARRATIVE-MISSIONS.md), [integration holds](NARRATIVE-INTEGRATION.md). Owner-ratified isolated additive subpath, not yet implemented or qualified. The existing realization described below remains the legacy route; no caller changes or production activation are selected.
+
 This package prepares bounded tasks, projects provider requests and validates results. It does not own story transactions, dice, publication or durable retry; those belong to the [Story Engine package](../story-engine/README.md). The former application package is deleted; do not look for it. A creative profile is data, not a running agent.
 
 [Concepts](../../docs/product/foundations/concepts.md) distinguishes a Storyteller turn, model round, published passage and contextual scene. The field `result.scene` is an output envelope, not a scene lifecycle. Historical reports do not open decisions or advance time. The technical realization record for these storage names is [Execution and storage concepts](../../docs/technical/storyteller/operation-and-controller.md#execution-and-storage-concepts-dated-realization-of-the-vocabulary).

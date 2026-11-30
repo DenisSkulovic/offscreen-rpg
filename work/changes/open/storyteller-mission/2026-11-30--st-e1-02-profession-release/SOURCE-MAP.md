@@ -1,0 +1,10 @@
+# ST-E1-02 | source map
+
+Verified remote main `d0e58167c0acb9873dafc3512ce0b358ee7e74e7`. [Shared actual source inventory](../SOURCE-MAP.md) · [Exact construction contract](../CONSTRUCTION.md). Existing source anchors are actual; new names below are selected destinations. No caller/legacy source edits, DB/migration, runtime resource or package dependency changes. M01 exact full-checkout source census remains planner-held before freeze.
+
+| Card | Required source/contract anchors | Exact write owner |
+| --- | --- | --- |
+| T01 | [../CONSTRUCTION.md](../CONSTRUCTION.md) §2; [packages/storyteller/NARRATIVE-CONTENT.md](../../../../../packages/storyteller/NARRATIVE-CONTENT.md) §§2–4; [packages/storyteller/NARRATIVE-MISSIONS.md](../../../../../packages/storyteller/NARRATIVE-MISSIONS.md) §1; `packages/storyteller/src/narrative-v1/commitments.ts` | `packages/storyteller/src/narrative-v1/content.ts` |
+| T02 | [../CONSTRUCTION.md](../CONSTRUCTION.md) §2; [packages/storyteller/NARRATIVE-V1.md](../../../../../packages/storyteller/NARRATIVE-V1.md) §3; `packages/storyteller/src/narrative-v1/content.ts`; `packages/storyteller/test/storyteller.test.ts` | `packages/storyteller/test/narrative-v1-content.test.ts` |
+
+Predecessors: 01: strict ReleasePin/Asset DTOs and scalar/codec helpers joined. No source dependency on unbuilt D02, D03, D04 or D06. Preserve all earlier public exports.
