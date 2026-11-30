@@ -143,9 +143,10 @@ The ladder is binding. A green Pod is not the current process generation, DXK09/
 
 ## Contract dependencies
 
-| Relation | Governing owner |
-| --- | --- |
-| constrained-by | [Documentation and status distinctions](../../../.agents/rules/documentation.md#documentation-is-the-product-bible--non-negotiable) |
-| constrained-by | [DXK09 scope and real proof](../../../work/changes/archive/2026-11/infrastructure/2026-11-22--dxk09-isolated-parallel-development-stacks/CHANGE.md) |
-| informative implementation proposal (not authority over this selected contract) | [DXK10 reserved/active/retained lifecycle packet](../../../work/changes/archive/2026-11/platform-operations/2026-11-23--dxk10-demand-driven-dev-lifecycle/CHANGE.md) |
-| co-change | [Operator runbook](../../runbooks/dev-worktree-stacks.md) and [human diagram](../../architecture/10-developer-environments.md) |
+| This claim | Relation | Governing claim | Why a change triggers review |
+| --- | --- | --- | --- |
+| [Readiness and evidence ladder](#readiness-and-evidence-ladder) | constrained-by | [Documentation and status distinctions](../../../.agents/rules/documentation.md#documentation-is-the-product-bible--non-negotiable) | Selected intent, current source and observed proof must remain distinct; an implementation receipt cannot rewrite an accepted guarantee. |
+| [Distinct lifecycle operations](#distinct-lifecycle-operations) | co-change | [Operator commands](../../runbooks/dev-worktree-stacks.md#what-works-on-the-integrated-branch) | A changed lifecycle operation must reconcile its operator procedure, supported commands, ownership and refusal boundaries. |
+| [Distinct lifecycle operations](#distinct-lifecycle-operations) | co-change | [Human diagram](../../architecture/10-developer-environments.md#what-is-running-and-when) | The illustration must distinguish source custody, resource identity, process activation and actual supported commands; it is not independent authority. |
+
+**Historical evidence and proposal context (not binding dependencies):** [DXK09 scope and real proof](../../../work/changes/archive/2026-11/infrastructure/2026-11-22--dxk09-isolated-parallel-development-stacks/CHANGE.md) retains the scope and residual acceptance, now tracked in the [permanent capability catalog](../../../infra/verification/CAPABILITIES.md). The [DXK10 reserved/active/retained lifecycle packet](../../../work/changes/archive/2026-11/platform-operations/2026-11-23--dxk10-demand-driven-dev-lifecycle/CHANGE.md) is a historical implementation proposal, not authority over this selected contract. Neither archived packet grants execution permission or broad proof.
