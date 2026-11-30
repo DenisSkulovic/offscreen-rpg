@@ -1,15 +1,15 @@
-# Offscreen RPG: a continuing fictional life
+# Offscreen RPG: playable stories
 
-Offscreen RPG is a persistent, configurable fictional life. You inhabit a perspective that can accumulate history between visits. That perspective may be a person, a creature, a community, an organism, a place, a system, an observer, a distributed consciousness, or something stranger. Ordinary stretches and dramatic ones both belong. The story may be quiet, funny, strange, dangerous, or tragic.
+Offscreen RPG is a medium for playing and collaboratively developing persistent stories with a Storyteller. The continuing unit is the story, not a player character. A first-person RPG is one legitimate expression of that medium, not its definition. A story may follow an individual, an ensemble, a colony, successive rulers, competing factions, a family across generations, an observer, a place, an abstract phenomenon, or an evolving mixture. It need not retain any one protagonist or even contain conventional characters. Ordinary stretches and dramatic ones both belong.
 
-The promise is a historically exact continuing life, not a chat window wearing a character sheet. The Storyteller investigates and writes from durable sources. The game admits consequences only under explicit authority. Each published scene is a faithful point in that history: reviewable as it was, and, as a selected future capability, a place from which an independent continuation can begin. [STATUS](../../../STATUS.md) records what has actually been demonstrated. The sentences on this page select the product. They do not certify a build.
+The promise is historically exact, playable narrative continuity, not a chat window wearing a character sheet. The Storyteller investigates and writes from durable sources. Game Authority admits consequences only under explicit authority. Each published scene is a faithful point in that history: reviewable as it was, and, as a selected future capability, a place from which an independent continuation can begin. [STATUS](../../../STATUS.md) records what has actually been demonstrated. The sentences on this page select product intent, not a build or a new runtime contract.
 
 ## The product promise
 
 These commitments are independent. Selecting one does not force the others.
 
-- A life can be narrative only, can opt into supported mechanics, or can aim at a fuller rules family later. Full coverage of any one family is an aspiration until that coverage is admitted and shown.
-- Time participation is its own choice. Immediate resolution, accelerated or hybrid pace, and a life that runs in parallel with the player's time are intended configurations. They are not a single ladder, and a story does not need a clock merely to narrate events.
+- A story can be narrative only, can opt into supported mechanics, or can aim at a fuller rules family later. Full coverage of any one family is an aspiration until that coverage is admitted and shown.
+- Time participation is its own choice. Immediate resolution, accelerated or hybrid pace, and a story that progresses in parallel with the player's time are intended configurations. They are not a single ladder, and a story does not need a clock merely to narrate events.
 - Where a campaign does select real-time-dependent play, accepted effort has admitted consequences, and risk the campaign allows can destroy accumulated progress. Leaving the page does not authorize a new player decision. Unattended work proceeds only under rules the player already accepted. A personality that acts overnight without that consent is outside the selected agency contract.
 - The Storyteller is investigative and the knowledge it uses is persistent and rooted. See [The Storyteller](#the-storyteller).
 - Exact scene history, and forks from committed scenes, are a future experience. See [Scene history and alternate continuities](#scene-history-and-alternate-continuities).
@@ -17,6 +17,17 @@ These commitments are independent. Selecting one does not force the others.
 - Optional authoritative mechanics are available when a world enables them. See [Optional mechanical foundations](#optional-mechanical-foundations).
 
 Writer-side delegation and player autonomy are different permissions. An assistant the Storyteller uses for research does not accept a decision on the player's behalf. Commercial and provider-spend limits stay with their existing owners. This page does not authorize spend and does not name a price.
+
+## Storytelling form and participation
+
+**Owner direction, 2026-11-30:** the player and Storyteller develop the story together. The player can express the intended style, scope, viewpoint, dynamics and participation in the Story Prompt, or leave these to the Storyteller's creative interpretation within admitted bounds. A prepared experience can also constrain the telling. The user may prefer an intimate fixed perspective or permit shifts as the fiction evolves. Where supported and permitted, the player can request a change, or the Storyteller can propose or direct a narrative transition in service of that vision. Do not impose a permanent RPG/strategy/co-writing mode or mandatory setup taxonomy.
+
+- **Narrative form:** first or third person, one focal subject, alternating viewpoints, broader narration, flashbacks or different eras are storytelling instruments. Narrative focus and scale may change from a conversation to a fellowship, a war or a dynasty.
+- **Participation and agency:** the player may act through an individual, several actors, a group or institution, or participate as a director of developments; the admitted experience determines actual available interventions. A player can identify with a character without controlling them, and seeing another viewpoint does not grant that viewpoint's decision authority or transfer knowledge between actors.
+- **Continuity:** actors may join, leave, die, change allegiance, or later return. Losing the initial cast is not, by itself, the end of the story. A change of narration, focus or permitted participation does not require a separate continuity, and is not permission to rewrite established facts. Order of publication is distinct from the era or fictional time a passage depicts; a retrospective telling does not rewind the current authority or move the clock by itself.
+- **Creative discretion:** a rigidly embodied RPG can remain rigid where the user wants it. An ensemble, serial or director-led experience can allow broader shifts. The Storyteller must honor the user's vision, admitted permissions and rules rather than impose a universal style. Co-authorship is not unrestricted control of canon, actor actions, mechanical outcomes or spend.
+
+Changes in narrative voice, focal emphasis, scale and temporal framing that stay within admitted knowledge and authority are writing craft, not new game modes. Telling a legend or narrating a flashback does not necessarily require executable historical gameplay. Richer multi-viewpoint disclosure, changing decision subjects, director-like interventions, executable historical semantics and changes to participation policy require later selected design and proof. The current solo first-playable scope remains narrow; no new API, DTO, storage schema, autonomous simulation, multiplayer, remote cutaway or free-intent capability is selected by this clarification. See [concepts](concepts.md), [knowledge and perspective](../gameplay/knowledge-and-perspective.md), [Storyteller behavior](../storyteller/behavior-and-quality.md) and [space and movement](../gameplay/space-and-movement.md#places-scenes-and-cinematic-presentation).
 
 ## Optional mechanical foundations
 
@@ -50,7 +61,7 @@ Settings and characters stay flexible: fantasy, space, everyday life, unusual cr
 
 ## The experience on screen
 
-The browser is a visual, atmospheric place for the current scene. It shows what the perspective is doing, what it perceives, and what it can do next. A quiet moment does not need invented activity to fill the screen. Relevant possessions, people, and places are available when they are useful. A focused chronology supports memory and return after a long break. The screen is not a spreadsheet of world systems.
+The browser is a visual, atmospheric place for experiencing and participating in a story. Center the current published passage, its relevant situation and the participation actually authorized now. A restricted first-person scene, an ensemble exchange and a broad narrative development should not require the same character furniture. A quiet moment does not need invented activity to fill the screen. Relevant people, places, possessions, factions, relationships and narrative threads can be available when useful and permitted. Source-faithful history supports memory and return after a long break. The screen is not a spreadsheet of world systems. The experience foundation must remain useful without a protagonist, party, character sheet, map or clock; richer contextual surfaces depend on actual supported capabilities.
 
 Presentation detail belongs to the experience pages, starting with the [Experience hub](../experience/README.md) and [play and decisions](../experience/play-and-decisions.md). Contact outside the session — a notification, a brief prompt to choose — is a separate concern from Storyteller intensity and from character autonomy. No messaging-channel integration is selected. How contact and quiet hours behave is owned by [time and autonomy](../gameplay/time-and-autonomy.md).
 
@@ -61,11 +72,11 @@ A story begins through one of two simple entrances.
 - **Prepared experience.** Choose an authored experience and press Play. Optional Customize changes only the dimensions that experience exposes.
 - **Custom story.** Provide one freeform Story Prompt. A title, a humanoid role, a class, a rules package, a profile picker, and a review wizard are not prerequisites.
 
-The prompt is verbatim player intent. It is not world canon. Where policy permits, the Storyteller may invent an original world. Game Authority then admits the opening as one coherent first scene. The player does not approve a generated preview before play. A recoverable saved draft is useful. "Draft" is not a second lifecycle between prompt and play.
+The prompt is verbatim player intent. It is not world canon. It can describe how the story should be told and how the player wants to participate, not just its initial setting or protagonist. Where policy permits, the Storyteller may invent an original world and interpret the requested storytelling form within the supported configuration. Game Authority then admits the opening as one coherent first scene. The player does not approve a generated preview before play. A recoverable saved draft is useful. "Draft" is not a second lifecycle between prompt and play.
 
 The first scene appears without fictitious background time. Provider latency, retries, and browser navigation do not advance the world. A prepared experience may need no setup model call before the opening mission when its authored Library already holds the orientation.
 
-The first tested playability milestone is solo. The journeys that define that texture are the [acceptance scenarios](../gameplay/acceptance-scenarios.md). The shared ambition is stated separately below. This entrance does not add a free-text gameplay action. An arbitrary premise is not a promise that the premise can be played.
+The first tested playability milestone is solo, with the restricted narrative view, supported offered intentions and authority already selected for that milestone. Solo means one human participant, not a permanent one-character product ontology. The journeys that define that texture are the [acceptance scenarios](../gameplay/acceptance-scenarios.md). The shared ambition is stated separately below. This entrance does not add a free-text gameplay action. An arbitrary premise is not a promise that the premise can be played.
 
 ## Larger shared worlds
 

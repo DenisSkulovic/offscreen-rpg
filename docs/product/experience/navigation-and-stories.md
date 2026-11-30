@@ -10,8 +10,8 @@ Navigation must stay **accessible and discoverable**: explicit return to **Now**
 
 Each context answers a reader job; none is a description of current route wiring. **Now** reads the current passage under [Reader jobs and non-negotiable outcomes](play-and-decisions.md#reader-jobs-and-non-negotiable-outcomes). **Journal** reads saved history in [Reading a long life](return-and-journal.md#reading-a-long-life). Commands and choice honesty stay in [Choice honesty](play-and-decisions.md#choice-honesty). This page owns the map of spaces.
 
-1. **Choosing a life (outside a story):** Welcome / Try demo / Your stories / Create story / Account.
-2. **Living a life (inside a story):** **Now** and **Journal** are the primary labelled navigation. **World** and **You** are contextual detail destinations when meaningful content exists; **Story settings** live in an out-of-fiction menu aligned with [Player settings](settings-and-accessibility.md#player-settings-product). These are spaces, not six permanent peer tabs.
+1. **Choosing a story (outside a story):** Welcome / Try demo / Your stories / Create story / Account.
+2. **Experiencing a story (inside a story):** **Now** and **Journal** are the primary labelled navigation in the selected current map. **World** and **You** are contextual detail destinations when meaningful content exists; neither is universal, and `You` denotes relevant self only in experiences where that concept applies. A story with a changing cast or no protagonist may need different contextual subject detail in a later evolution. **Story settings** live in an out-of-fiction menu aligned with [Player settings](settings-and-accessibility.md#player-settings-product). These are spaces, not six permanent peer tabs. The [broader vision](../foundations/vision.md#storytelling-form-and-participation) does not itself select new navigation or layout.
 3. **Finishing one short task:** one focused layer for selecting intent, inspecting a result, changing course or completing creation. Return to the previous situation **without losing the current scene**.
 
 A story is never an administrator workspace with peer tabs for Campaign, Activities, Reports, Openings, Presets and Storyteller tasks. Those concepts may exist internally without appearing in player space.
@@ -23,9 +23,9 @@ The **legacy staged creator** (foundation, role, direction, review, Start) remai
 | Surface | Why someone opens it | Primary behavior | Not |
 | --- | --- | --- | --- |
 | Welcome | Understand the promise | Try a moment, or continue to stories | Marketing feature grid |
-| Stories | Choose which life to return to | Featured story with **current state**; **drafts** kept **distinct**; **empty** libraries led toward creation | Table of status codes |
-| Create | Decide who/where/what | Play a prepared experience, or write one Story Prompt; Customize optional ([creation paths](entry-and-onboarding.md#creation-information-architecture)). The legacy staged creator remains only for saved drafts | Gigantic configuration form; mandatory preview |
-| Now: scene | Perceive and decide | Read passage; choose intention | Chat log / command console |
+| Stories | Choose which story to return to | Featured story with **current state**; **drafts** kept **distinct**; **empty** libraries led toward creation | Table of status codes |
+| Create | Imagine a story and how to participate | Play a prepared experience, or write one Story Prompt; Customize optional ([creation paths](entry-and-onboarding.md#creation-information-architecture)). The legacy staged creator remains only for saved drafts | Gigantic configuration form; mandatory preview |
+| Now: scene | Experience the current story and participate | Read passage; choose supported intention when offered | Chat log / command console |
 | Now: ongoing | Understand earned action | Accepted ongoing progress, safe controls, quiet expectation | Tick dashboard |
 | Now: return | Catch up after absence | Compact digest or recap; continue at present | Infinite activity ledger |
 | Journal | Revisit continuity | Overview → passages with source links | “Chapters” |

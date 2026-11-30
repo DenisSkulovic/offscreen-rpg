@@ -4,9 +4,9 @@
 
 ## Main view
 
-Center on the **actual current published situation**: the authorized title and **all source paragraphs in order**, the character’s situation, and the interaction currently available. During a journey the UI may show **estimates**, not promised arrival; estimates change when circumstances change.
+Center on the **actual current published situation**: the authorized title and **all source paragraphs in order**, relevant narrative circumstances, and the interaction currently available. A character's situation is a particular case, not the necessary center of every story. During a journey the UI may show **estimates**, not promised arrival; estimates change when circumstances change.
 
-Presentation supplies optional atmosphere and must **never block** reading or choosing ([Product promises](presentation.md#product-promises)). Possessions, character details, and earlier passages stay **accessible** without competing with the scene. **No mandatory map** is required to understand every setting.
+Presentation supplies optional atmosphere and must **never block** reading or choosing ([Product promises](presentation.md#product-promises)). Relevant supported subject details and earlier passages stay **accessible** without competing with the scene. **No mandatory map, character sheet, party or protagonist** is required to understand every setting. The interface must not invent a player-controlled actor merely because one is absent. The broader product horizon does not add new command kinds, actor selection or viewpoint controls to the first-playable contract.
 
 Each currently valid option appears **exactly once** in a **coherent, reachable group**—no hidden options behind decorative chrome, no nested scroll trap, and no fixed-height leaf that clips meaningful prose or choices. If a long passage or enlarged type makes a fixed composition unsafe, the page may grow, scroll naturally, or switch to a continuous reader.
 

@@ -6,7 +6,7 @@
 
 **Companions:** [concepts](../foundations/concepts.md); historical first-POC journal limits in [POC Journal: intentionally modest](#poc-journal-intentionally-modest) and the [Living Book POC record](../../../research/player-experience/README.md#living-book-poc-record); client integration evidence in [Living Book POC](../../technical/client/living-book-poc.md).
 
-Return and journal answer two reader jobs: **catch up** after interruption without surrendering an already-valid choice, and **revisit** a long life without turning history into live commands. The selected eventual experience is **not** a compulsory book; it is source-faithful reading, honest recap, and—where checkpoints exist—inert inspection plus an explicit fork.
+Return and journal answer two reader jobs: **catch up** after interruption without surrendering an already-valid choice, and **revisit** a continuing story without turning history into live commands. The selected eventual experience is **not** a compulsory book or a single character's diary; it is source-faithful reading, honest recap, and—where checkpoints exist—inert inspection plus an explicit fork.
 
 ## After absence
 
@@ -21,9 +21,9 @@ The recap explains how someone reached the present; **original published passage
 
 ## Reading a long life
 
-A month of ordinary life should stay enjoyable to revisit without exploding into hundreds of equally prominent cards. Offer a **shorter narrative overview** over a **detailed chronology**. Quiet accomplishments, relationships, and routines can matter as much as dramatic danger—**significance is not a measure of violence or surprise**.
+A month of ordinary life should stay enjoyable to revisit without exploding into hundreds of equally prominent cards. So should a multi-generational saga or a story whose original cast no longer exists. Offer a **shorter narrative overview** over a **detailed chronology**. Quiet accomplishments, relationships, and routines can matter as much as dramatic danger—**significance is not a measure of violence or surprise**. The subject here is story history, not a permanent protagonist.
 
-The **target** is focused recap plus **searchable, linked** history tied to people, places, commitments, and **original passages**. That retrieval surface is **not delivered** as a universal present API; later relevance may change what a recap emphasizes **without rewriting what happened**. A generated recap or synopsis **does not replace** saved original text. Do not discard ordinary entries because they once seemed unimportant, and do not require every mechanical update to become prose.
+The **target** is focused recap plus **searchable, linked** history tied to people, places, commitments, and **original passages**. Future subject-linked retrieval may also follow institutions, factions, eras or narrative threads where admitted sources support them. Preserve published order and source identity even when a later story tells events out of fictional time order; a historical reading is not a rewind of live state. That retrieval surface is **not delivered** as a universal present API; later relevance may change what a recap emphasizes **without rewriting what happened**. A generated recap or synopsis **does not replace** saved original text. Do not discard ordinary entries because they once seemed unimportant, and do not require every mechanical update to become prose.
 
 ## Scene checkpoints, review and forks | long-term target
 

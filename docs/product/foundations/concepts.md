@@ -26,7 +26,9 @@ The Storyteller is a product identity. The selected design realizes it through p
 | Workbench | The player-facing name of the Workdesk: the reconstructable research and draft workspace for one mission | Durable across mission retries; provisional, not canon |
 | Writing skill | Versioned craft guidance the Storyteller may load when useful | Cannot grant runtime permissions, money, clock authority, or tools |
 | Research assistant | An independent bounded context commissioned for a separable question | Returns evidence or proposals; does not publish canon |
-| Campaign | The continuing experience, with its history, rules, and settings | Does not need a planned plot or a compulsory ending |
+| Story / campaign | The continuing playable narrative, with its history, rules, and settings | Story is the player-facing subject; campaign is the existing authority concept. No permanent protagonist, planned plot or compulsory ending is required. |
+| Narrative viewpoint | The subject or voice through which material is told; can be intimate, broad or changing in the product horizon | Not actor knowledge, player identity or permission to decide |
+| Player participation | The relationship of the human player to the story, including role-play and, in later supported experiences, broader or changing agency | Not a grant of control over every presented actor or an independent state authority |
 | Narrative direction | Campaign-owned Storyteller intent for pressures, themes, or developments, when settings permit one | May be absent; a revisable private strategy, not a promised sequence and not authority over the player's choices |
 | Situation | The relevant present circumstances, plus the possibilities currently authorized | Changes through committed actions, events, and work; prose alone cannot fabricate mechanical progress |
 | Scene | The local dramatic or perceptual context: this conversation, confrontation, visit, or stretch of experience | Can span several Storyteller turns and activities; no mandatory start and end machine, and no required clock duration |
@@ -50,7 +52,7 @@ Four distinctions keep these words from collapsing into each other.
 - **Activity** is a commitment extended over eligible game time. Immediate dialogue choices and single attempts are actions, even when they share mechanical policies with activities.
 - **Authority** decides what becomes true. Narration, reports, and Storyteller proposals present or suggest. Only committed actions, events, and work change the situation.
 
-Multiple perspectives and multiple eras remain a future capability. This vocabulary does not add a scene lifecycle, and it does not create chapters.
+The [storytelling-form vision](vision.md#storytelling-form-and-participation) selects the broader product horizon, not a new executable contract. Multiple perspectives and eras, changing participation and director-level interventions remain future capabilities. Publication order need not be the same as the fictional era being narrated; retrospective reading or narration does not itself mutate current authority. These terms do not require new tables, a new scene lifecycle, or chapters.
 
 ## Execution and storage concepts
 

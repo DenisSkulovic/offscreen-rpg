@@ -1,6 +1,6 @@
 # Offscreen RPG
 
-A persistent, configurable fictional life, and the engineering system that makes it possible to build one. The player reads a scene, chooses an intention and returns to a world that remembers what was actually admitted. Rules and precise time are optional; durable history and honest authority are not.
+A medium for playing and collaboratively developing persistent stories, and the engineering system that makes it possible. A story may be an individual RPG, an ensemble, a saga or another form of interactive fiction; it is not defined by one permanent player character. In the first playable slice, the player reads a scene, chooses an intention and returns to a world that remembers what was actually admitted. Rules and precise time are optional; durable history and honest authority are not. See the [product vision](docs/product/foundations/vision.md).
 
 The Storyteller investigates and writes. Game Authority decides what becomes true. The development system applies a similar distinction: product and technical contracts own intent; code and evidence show realization.
 

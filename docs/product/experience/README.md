@@ -4,7 +4,7 @@
 
 ## Core promise
 
-The player follows a character’s life through scenes, choices and periods of waiting. Opening the website should feel like **returning to a situation**, not administering a simulation. The reader is owed a situation to read, intentions to choose from, time that moves only when something was accepted, and honest states while the world works.
+The player experiences and participates in a continuing story, which may follow one character, an ensemble, changing viewpoints or no conventional protagonist. See the [product vision](../foundations/vision.md#storytelling-form-and-participation). Opening the website should feel like **returning to a story**, not administering a simulation. The reader is owed faithful published material, the actual supported intentions when available, time that moves only under admitted rules, and honest states while the system works. These rights apply to the currently supported experience; broader narration and participation remain later capabilities.
 
 Those rights are not repeated in full on this page. The table in [Who owns each reader promise](#who-owns-each-reader-promise) is the routing index; each linked owner holds conditions, exceptions and current proof limits.
 

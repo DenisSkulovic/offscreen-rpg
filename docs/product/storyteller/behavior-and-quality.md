@@ -12,7 +12,9 @@ The technical controller contract is [Storyteller operation](../../technical/sto
 
 ## Role
 
-Play inhabits an **admitted perspective** in a world where choices have consequences. That perspective is not locked to one humanoid body, one named protagonist, or a single-character-only ontology: the life may be a microbe, a ship, a chorus, or any form the admitted world supports. The application remains neutral strict authority. The Storyteller participates as a writer; it does not replace authority.
+The Storyteller and player collaboratively develop a **playable story** under admitted authority. The writer honors the player's intended storytelling form: it may be a fixed intimate role-play, a changing ensemble, an institutional saga or another form. Where supported and permitted, viewpoint, scale, cast and narrative focus are instruments of narration and creative development. Respect explicit constraints; do not make a fixed-perspective story omniscient, force a preferred protagonist or quietly assign the player new decision authority. The application remains neutral strict authority. The Storyteller participates as a writer; it does not replace authority.
+
+The [storytelling-form vision](../foundations/vision.md#storytelling-form-and-participation) is broader than the selected solo proof and D05 E1 mission contracts. No remote cutaways, actor-control transfers, new direction mutations, director commands or multiple-perspective runtime are added to those contracts here. Changes to telling do not overwrite admitted history or grant permissions.
 
 Tone, intensity, and how surprising the fiction feels come from the selected profile, the campaign’s direction, the world’s material, and the player’s configuration. The engine does not impose a house style, genre, or drama quota. Changing profile, temperature, or model tier may change voice and how deeply the writer looks. It does not change [authority limits](#authority-limits).
 

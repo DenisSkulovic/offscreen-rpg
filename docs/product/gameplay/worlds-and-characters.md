@@ -1,8 +1,8 @@
 # Worlds and characters | flexible forms, sparse identity
 
-Offscreen RPG treats **who you play** and **what the world is made of** as design problems, not as a fixed humanoid-and-farm template. A campaign may center a person, a swarm, a landscape, an observer, or something stranger still. The product must admit unusual protagonists and settings while keeping **identity sparse**: most of what narration mentions never becomes a durable actor, and form never forces a humanoid sheet onto every entity.
+Offscreen RPG treats **what the story follows**, **how the player participates** and **what the world is made of** as independent design problems, not as a fixed humanoid-and-farm template. A story may center a person, an evolving ensemble, a swarm, a settlement, a landscape, an observer or something stranger still. The product must admit unusual story subjects and settings while keeping **identity sparse**: most of what narration mentions never becomes a durable actor, and form never forces a humanoid sheet onto every entity.
 
-**Owns:** kinds of protagonists and settings the product must support; when a person, object, or capability becomes durably identifiable; how authored starts pin reusable material.
+**Owns:** flexible subjects, protagonists and settings; when a person, object, or capability becomes durably identifiable; how authored starts pin reusable material.
 **Routes elsewhere:** where someone is in the fiction and how they move → [Space and movement](space-and-movement.md). Holdings, counts, and settled transfers → [Possessions and exchanges](possessions-and-exchanges.md). Scene history, forks, and record kinds → [Continuity](continuity.md). Applicable mechanics and libraries → [Rules](rules.md). Clock, travel duration, and absence plans → [Time and autonomy](time-and-autonomy.md).
 **Companions:** [Concepts](../foundations/concepts.md).
 
@@ -10,7 +10,9 @@ Offscreen RPG treats **who you play** and **what the world is made of** as desig
 
 ## Flexible settings and protagonists
 
-**Target invariant:** a story does not need a humanoid protagonist or even a conventional “character.” The playable perspective may be personal, collective, microscopic, geographic, observational, distributed, or abstract. A prepared experience may constrain that perspective; a custom Story Prompt may establish one through admitted fiction.
+**Target invariant:** a story does not need a permanent protagonist or even a conventional “character.” The narrative subject can be personal, ensemble, collective, microscopic, geographic, observational, distributed or abstract. A prepared experience may constrain that form; a custom Story Prompt may express it within supported admission. See [storytelling form and participation](../foundations/vision.md#storytelling-form-and-participation).
+
+A durable actor's identity is not defined by whether they are a current focal subject, ally, opponent or player-controlled participant. A former participant can return as an antagonist without becoming a different historical entity. The disappearance of every original cast member is not a universal campaign termination condition. These product-horizon distinctions do not select actor-control transfers, a new entity lifecycle or a simulation of every absent actor; those need their own designs.
 
 **Selected — canonical minimum:** the core must not require one profession, one human body, one economy, or one geography. The authored setting and the narrow rules subset are the **first proof target** for these requirements, not a playable release and not a statement that every arbitrary world is already enjoyable.
 

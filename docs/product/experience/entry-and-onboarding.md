@@ -1,6 +1,6 @@
 # Entry and onboarding
 
-**Owns:** arriving, signing in, and creating a life.
+**Owns:** arriving, signing in, and beginning a story.
 
 **Does not own:** a platform-ecosystem umbrella—that remains **proposed**; do not treat it as silently accepted.
 
@@ -44,9 +44,9 @@ A prepared experience is already a **coherent authored package**: [Library](../s
 
 ### Custom experience: one Story Prompt
 
-A custom life begins with a single freeform **Story Prompt**. It may be a paragraph, a sentence, or one word such as `BAH`. The prompt is retained **verbatim** as player intent. The Storyteller may establish an original setting and perspective under the effective invention policy.
+A custom story begins with a single freeform **Story Prompt**. It may be a paragraph, a sentence, or one word such as `BAH`. The prompt is retained **verbatim** as player intent. It may specify the initial situation, narrative viewpoint, cast, scope, desired participation and discretion for the Storyteller, or leave those creative decisions open. The Storyteller interprets within effective invention policy and supported authority, not as automatic canon or a grant of new permissions. See [storytelling form and participation](../foundations/vision.md#storytelling-form-and-participation).
 
-The player is **not** required to supply a title, humanoid character sheet, profession, D&D rules, profile, or structured lore before the first scene.
+The player is **not** required to supply a title, humanoid character sheet, profession, D&D rules, profile, structured lore or mandatory storytelling-mode selection before the first scene. The wider range of participation and viewpoint changes is a product horizon, not a promise that the current launch supports every requested form.
 
 ### Launch and first arrival
 
