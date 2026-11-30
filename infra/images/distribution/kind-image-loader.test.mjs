@@ -604,7 +604,7 @@ test('foreign docker label refuses before load', () => {
 });
 
 import { createHash } from 'node:crypto';
-import { matchesRuntimeImageDigest } from './kind-image-loader.mjs';
+import { matchesRuntimeImageDigest, resolveRuntimePlatformConfig } from './kind-image-loader.mjs';
 
 test('runtime import wrapper proves exact target by content hash, not alias name', () => {
   const expected = 'sha256:' + 'b'.repeat(64);
@@ -900,4 +900,65 @@ test('default dev union ref semantics are unchanged by the agent gate', () => {
   // A union ref with a conflicting node target keeps the existing reload behavior.
   assert.equal(validateRefForProfile('dev', 'offscreen-dev-workspace:union-0123456789abcdef'), 'offscreen-dev-workspace:union-0123456789abcdef');
   assert.equal(validateRefForProfile('dev', 'offscreen-dev-workspace:dev-2-web'), 'offscreen-dev-workspace:dev-2-web');
+});
+
+// ---- shared runtime platform-config resolver (DER-E1 native image equivalence) ----
+function devImageWorld() {
+  const blobs = new Map();
+  const blob = body => {
+    const raw = JSON.stringify(body);
+    const digest = 'sha256:' + createHash('sha256').update(raw).digest('hex');
+    blobs.set(digest, raw);
+    return digest;
+  };
+  const index = 'application/vnd.oci.image.index.v1+json';
+  const manifest = 'application/vnd.oci.image.manifest.v1+json';
+  const platform = { os: 'linux', architecture: 'amd64' };
+  const makeManifest = config => blob({ schemaVersion: 2, mediaType: manifest, config: { digest: config }, layers: [] });
+  const makeIndex = (annotation, ...manifests) => blob({ schemaVersion: 2, mediaType: index, annotations: { g: annotation },
+    manifests: manifests.map(digest => ({ mediaType: manifest, digest, platform })) });
+  const wrap = digest => blob({ schemaVersion: 2, mediaType: index, manifests: [{ mediaType: index, digest }] });
+  const run = (command, args) => {
+    if (command === 'kind') return { status: 0, stdout: 'offscreen-dev-control-plane\noffscreen-dev-worker\n' };
+    if (args[0] === 'inspect') return { status: 0, stdout: args[2].includes('architecture') ? 'amd64' : args[2].includes('.os') ? 'linux' : 'offscreen-dev' };
+    const raw = blobs.get(args.at(-1));
+    return { status: raw === undefined ? 1 : 0, stdout: raw ?? '' };
+  };
+  return { blobs, makeManifest, makeIndex, wrap, run };
+}
+
+test('resolveRuntimePlatformConfig resolves an import wrapper over a different packaging index to the same platform config', () => {
+  const w = devImageWorld();
+  const config = 'sha256:' + 'f'.repeat(64);
+  const manifest = w.makeManifest(config);
+  const admittedTarget = w.makeIndex('admitted', manifest);
+  const wrapper = w.wrap(w.makeIndex('previous', manifest));
+  const resolve = (digest, node = 'offscreen-dev-worker') => resolveRuntimePlatformConfig({ profileId: 'dev', node, digest, run: w.run });
+  assert.equal(resolve(wrapper), config);
+  assert.equal(resolve(admittedTarget), config);
+  assert.equal(resolve(manifest), config);
+  // a different executable config never resolves to the admitted one
+  const other = w.wrap(w.makeIndex('other', w.makeManifest('sha256:' + 'e'.repeat(64))));
+  assert.notEqual(resolve(other), config);
+  assert.equal(resolve(other), 'sha256:' + 'e'.repeat(64));
+  // foreign/unknown node, malformed digest, missing content
+  assert.equal(resolve(wrapper, 'offscreen-release-worker'), null);
+  assert.equal(resolve(wrapper, 'other-node'), null);
+  assert.equal(resolve('sha256:bad'), null);
+  assert.equal(resolve('sha256:' + '1'.repeat(64)), null);
+  // corrupted bytes fail the hash check
+  w.blobs.set(wrapper, w.blobs.get(wrapper) + ' ');
+  assert.equal(resolve(wrapper), null);
+});
+
+test('resolveRuntimePlatformConfig refuses an ambiguous platform and an artifact descriptor', () => {
+  const w = devImageWorld();
+  const m1 = w.makeManifest('sha256:' + 'a'.repeat(64));
+  const m2 = w.makeManifest('sha256:' + 'b'.repeat(64));
+  const ambiguous = w.makeIndex('ambiguous', m1, m2);
+  const resolve = digest => resolveRuntimePlatformConfig({ profileId: 'dev', node: 'offscreen-dev-worker', digest, run: w.run });
+  assert.equal(resolve(ambiguous), null);
+  const artifact = 'sha256:' + createHash('sha256').update('{"schemaVersion":2,"artifactType":"x"}').digest('hex');
+  w.blobs.set(artifact, '{"schemaVersion":2,"artifactType":"x"}');
+  assert.equal(resolve(artifact), null);
 });
