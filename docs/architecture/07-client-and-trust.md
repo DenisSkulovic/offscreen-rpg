@@ -1,5 +1,7 @@
 # 7. The browser, session and trust perimeter
 
+**Reading boundary (2026-11-30):** the selected [Next E1](../technical/client/architecture.md) and [private API E1](../technical/platform/http-api-and-client-contracts.md#private-developer-api-foundation-e1) foundations are not an authenticated product edge or a new public game-command path. The earlier browser/session/cache diagrams explain selected invariants and dated legacy source. They do not establish new host realization, staff authorization or end-to-end browser qualification.
+
 **Storyteller evolution client boundary:** the browser submits one durable Play/Story Prompt launch or a scene-specific fork command and renders server truth. It does not own generation authority, fictional time, Library roots or fork completion. Reload/GET must recover the same operation.
 
 **Reader question:** when does a player actually see a committed scene, and which actors can access private data? **Baseline:** 584b594, with the sections below marked SELECTED, TARGET or source-observed. A cached or optimistic client value is a projection that a GET can replace; an accepted 202 is never the committed scene; and a private story is reachable only through the owner-scoped Nest API. Canonical [client state/server boundary](../technical/client/state-and-server-boundary.md), [authentication](../technical/platform/identities-and-access.md), [platform trust](../technical/platform/security-and-trust-boundaries.md).
