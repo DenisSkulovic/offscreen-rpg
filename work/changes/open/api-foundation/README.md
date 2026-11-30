@@ -6,23 +6,23 @@
 
 | Change | Outcome | Source prerequisites / external gates | Tasks |
 | --- | --- | --- | ---: |
-| [API-E1-01](2026-11-29--api-e1-01-shared-profile/CHANGE.md) | Pure workload profile and workspace wiring | None; manifest/lock custody | 2 |
-| [API-E1-02](2026-11-29--api-e1-02-client-owner/CHANGE.md) | Owned client-only Temporal export | None; serialize manifest joins as needed | 3 |
-| [API-E1-03](2026-11-29--api-e1-03-mission-primitives/CHANGE.md) | Shared exact-start and identity primitives | 01 + 02 | 3 |
-| [API-E1-04](2026-11-29--api-e1-04-exact-http-mission/CHANGE.md) | Immediate native mission read/start adapter | 03 | 3 |
-| [API-E1-05](2026-11-29--api-e1-05-operation-custody/CHANGE.md) | Finite RPC permits, deadlines and readiness state | None; new isolated API files | 3 |
-| [API-E1-06](2026-11-29--api-e1-06-nest-transport/CHANGE.md) | Private Nest routes, config and HTTP transport | 04 + 05 | 3 |
-| [API-E1-07](2026-11-29--api-e1-07-process-lifecycle/CHANGE.md) | One process owner, readiness probes and loopback listener | 06 + 02 | 3 |
-| [API-E1-08](2026-11-29--api-e1-08-offline-http-proof/CHANGE.md) | Joined HTTP/client and compatibility source qualification | 01–07 | 3 |
-| [API-E1-09](2026-11-29--api-e1-09-immutable-api-image/CHANGE.md) | Distinct immutable API artifact factory | 08 for artifact build proof; DER02 loader and DER04 shared shell reconciliation before edits | 3 |
-| [API-E1-10](2026-11-29--api-e1-10-api-role-record/CHANGE.md) | Strict API role custody and inert selection schema | DER01–03 accepted joined source; 09 ref contract frozen | 4 |
-| [API-E1-11](2026-11-29--api-e1-11-api-role-render/CHANGE.md) | Private deployment and frozen Tilt rendering | 09 ref contract + 10; NEXT chart overlap reconciliation | 3 |
-| [API-E1-12](2026-11-29--api-e1-12-exclusive-worker-lane/CHANGE.md) | Worker mutation fence and child-enforced history-only proof | 03 + 10; DER01–03 joined | 3 |
-| [API-E1-13](2026-11-29--api-e1-13-combined-admission/CHANGE.md) | Combined optional capacity and exact zero-create admission | 09 + 10 + 11 + 12 + 15; DER01–03; reconcile DER04 startup overlap | 4 |
-| [API-E1-14](2026-11-29--api-e1-14-api-role-lifecycle/CHANGE.md) | Frozen handoff, activation observation and owned park | 13 + 11 + 12; DER01–03 joined; NEXT status overlap reconcile | 4 |
-| [API-E1-15](2026-11-29--api-e1-15-operator-journal/CHANGE.md) | Durable bounded operator intent and acknowledgement journal | 10 record contract; independent of lifecycle implementation | 3 |
-| [API-E1-16](2026-11-29--api-e1-16-owned-api-exec/CHANGE.md) | Fixed pod HTTP helper and exclusive owner CLI | 07 + 12 + 14 + 15 | 4 |
-| [API-E1-17](2026-11-29--api-e1-17-joint-offline-proof/CHANGE.md) | Joined source, image-role and operator regression gate | 08–16; actual DER01–03 joins and DER04 overlap reconciled | 2 |
+| [API-E1-01](../../archive/2026-11/other/2026-11-29--api-e1-01-shared-profile/CHANGE.md) | Pure workload profile and workspace wiring | None; manifest/lock custody | 2 |
+| [API-E1-02](../../archive/2026-11/other/2026-11-29--api-e1-02-client-owner/CHANGE.md) | Owned client-only Temporal export | None; serialize manifest joins as needed | 3 |
+| [API-E1-03](../../archive/2026-11/other/2026-11-29--api-e1-03-mission-primitives/CHANGE.md) | Shared exact-start and identity primitives | 01 + 02 | 3 |
+| [API-E1-04](../../archive/2026-11/other/2026-11-29--api-e1-04-exact-http-mission/CHANGE.md) | Immediate native mission read/start adapter | 03 | 3 |
+| [API-E1-05](../../archive/2026-11/other/2026-11-29--api-e1-05-operation-custody/CHANGE.md) | Finite RPC permits, deadlines and readiness state | None; new isolated API files | 3 |
+| [API-E1-06](../../archive/2026-11/other/2026-11-29--api-e1-06-nest-transport/CHANGE.md) | Private Nest routes, config and HTTP transport | 04 + 05 | 3 |
+| [API-E1-07](../../archive/2026-11/other/2026-11-29--api-e1-07-process-lifecycle/CHANGE.md) | One process owner, readiness probes and loopback listener | 06 + 02 | 3 |
+| [API-E1-08](../../archive/2026-11/other/2026-11-29--api-e1-08-offline-http-proof/CHANGE.md) | Joined HTTP/client and compatibility source qualification | 01–07 | 3 |
+| [API-E1-09](../../archive/2026-11/other/2026-11-29--api-e1-09-immutable-api-image/CHANGE.md) | Distinct immutable API artifact factory | 08 for artifact build proof; DER02 loader and DER04 shared shell reconciliation before edits | 3 |
+| [API-E1-10](../../archive/2026-11/other/2026-11-29--api-e1-10-api-role-record/CHANGE.md) | Strict API role custody and inert selection schema | DER01–03 accepted joined source; 09 ref contract frozen | 4 |
+| [API-E1-11](../../archive/2026-11/other/2026-11-29--api-e1-11-api-role-render/CHANGE.md) | Private deployment and frozen Tilt rendering | 09 ref contract + 10; NEXT chart overlap reconciliation | 3 |
+| [API-E1-12](../../archive/2026-11/other/2026-11-29--api-e1-12-exclusive-worker-lane/CHANGE.md) | Worker mutation fence and child-enforced history-only proof | 03 + 10; DER01–03 joined | 3 |
+| [API-E1-13](../../archive/2026-11/other/2026-11-29--api-e1-13-combined-admission/CHANGE.md) | Combined optional capacity and exact zero-create admission | 09 + 10 + 11 + 12 + 15; DER01–03; reconcile DER04 startup overlap | 4 |
+| [API-E1-14](../../archive/2026-11/other/2026-11-29--api-e1-14-api-role-lifecycle/CHANGE.md) | Frozen handoff, activation observation and owned park | 13 + 11 + 12; DER01–03 joined; NEXT status overlap reconcile | 4 |
+| [API-E1-15](../../archive/2026-11/other/2026-11-29--api-e1-15-operator-journal/CHANGE.md) | Durable bounded operator intent and acknowledgement journal | 10 record contract; independent of lifecycle implementation | 3 |
+| [API-E1-16](../../archive/2026-11/other/2026-11-29--api-e1-16-owned-api-exec/CHANGE.md) | Fixed pod HTTP helper and exclusive owner CLI | 07 + 12 + 14 + 15 | 4 |
+| [API-E1-17](../../archive/2026-11/other/2026-11-29--api-e1-17-joint-offline-proof/CHANGE.md) | Joined source, image-role and operator regression gate | 08–16; actual DER01–03 joins and DER04 overlap reconciled | 2 |
 | [API-E1-18](2026-11-29--api-e1-18-native-qualification/CHANGE.md) | Maintained joint API qualification and owner-operated acceptance | 17 for offline construction; native execution separately gated by original Worker matrix PASS, retained history, compatible replay and explicit live commission | 3 |
 
 **Integration:** on explicit commission create `implementation/api-foundation` from verified main containing accepted promotion/reviewed batch. Each Change uses own linked `change/api-e1-NN-slug` worktree, branch guard and serialized join per repository rules. No direct constituent main joins; preserve other worktrees. One bounded task at a time; parent selects first T01 only after actual predecessor and commission. Source-gated partial code remains isolated/inactive; no claim of deployability. Final main integration requires 17 source gate and 18 required native acceptance plus owner authorization. Archive completed Changes with exact receipts and reconcile canonical/evidence/ledger; no extra global queue selection.
@@ -42,3 +42,6 @@
 **Implementation commission (2026-11-29):** owner explicitly commissioned API-E1-01..18 (56 tasks), source construction and offline checks only; no live qualification, Docker image build/load, protected mutation or provider spend. Target `implementation/api-foundation` created from verified main `6f0bca8dc70c32e8d223758c53a680573491463f`; integration checkout `/home/dskul/projects/offscreen-rpg-api-foundation`. Change worktrees `/home/dskul/projects/offscreen-rpg-api-e1-NN` on `change/api-e1-NN-<slug>`.
 
 **Batch progress (2026-11-29):** joined to `implementation/api-foundation`: API-E1-02 (merge `ecd2d84aa`), API-E1-05 (merge `edb8ed51c`), both archived under `work/changes/archive/2026-11/other/`. API-E1-01 T01 constructed in `/home/dskul/projects/offscreen-rpg-api-e1-01` (uncommitted); **T02 BLOCKED (planner):** `pnpm install --lockfile-only --offline --ignore-scripts` with the card's manifest edits also moves transitive pins `zod 4.6.5->4.6.7` (better-auth core snapshot) and `protobufjs 8.8.0->8.7.1` (`@temporalio/proto`), contradicting the card's no-transitive-drift negative. Main's lockfile alone is stable; the zod change reproduces with any new workspace importer, the protobufjs change with the leaf's direct `@temporalio/proto` dependency. Blocks 03 and everything downstream.
+
+
+**API-E1-17 offline acceptance (2026-11-30):** 17/18 Changes joined after the accepted corrected fixture revision `b48ce8336770de742da3b2e2997489eda367c31c`. See [17 receipt](../../archive/2026-11/other/2026-11-29--api-e1-17-joint-offline-proof/PROOF.md). Six inherited test failures and identical graph diagnostics retained; all API-specific fixture failures corrected. API-E1-18 offline construction released under existing commission; native campaign, original Worker gate/replay, NEXT seam reconciliation and final main integration remain separately gated.
