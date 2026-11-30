@@ -1,6 +1,6 @@
 # D6-E1-13 | assigned proof
 
-**Status:** NOT RUN. Selected gate(s): A1/A6/A7. [Permanent qualification matrix](../../../../../packages/domain/story-execution/QUALIFICATION.md#2-gates-for-selected-component).
+**Status:** NOT RUN. Selected gate(s): A1/A6/A7. [Permanent qualification matrix](../../../../../../packages/domain/story-execution/QUALIFICATION.md#2-gates-for-selected-component).
 
 Compiled actual package/bundle and focused offline tests; native context, artifact identity and replacement A6/A7 at 16; no default activation.
 

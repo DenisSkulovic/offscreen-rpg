@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc && node dist/build-bundle.js",
+    "build:story-execution-fixture": "node dist/workloads/narrative/build-bundle.js",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.mjs"
   },
