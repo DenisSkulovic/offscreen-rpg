@@ -1,6 +1,6 @@
 # D6-E1-09 | source and dependency map
 
-Inspected main `c8820f03cc2f787932faf0f8cec1ee6c07b41427`. Actual source observations and pinned dependencies: [shared source map](../SOURCE-MAP.md). Ratified architecture `46ced04f1a68f4238a55e8223a0a68fdb48d0e38`. New files named below are planned, not asserted present at baseline. Dependencies: D6-E1-07, D6-E1-06, D6-E1-08; verify joined source before dispatch. No direct source dependency on real D04/D02/D05/D03.
+Inspected main `c8820f03cc2f787932faf0f8cec1ee6c07b41427`. Actual source observations and pinned dependencies: [shared source map](../../../../open/durable-story-execution/SOURCE-MAP.md). Ratified architecture `46ced04f1a68f4238a55e8223a0a68fdb48d0e38`. New files named below are planned, not asserted present at baseline. Dependencies: D6-E1-07, D6-E1-06, D6-E1-08; verify joined source before dispatch. No direct source dependency on real D04/D02/D05/D03.
 
 | Role | Path / selected ownership |
 |---|---|
