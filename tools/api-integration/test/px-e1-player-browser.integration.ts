@@ -4,14 +4,18 @@
  */
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, type BrowserContext, type Page } from 'playwright';
 import { createScriptedOpenings } from '@offscreen/story-engine/generations';
 import { scriptedOpeningPresentation } from '@offscreen/story-engine/generations';
 import { latestOpeningSchema } from '@offscreen/story-interface/openings';
 import { storySnapshotSchema } from '@offscreen/story-interface/stories';
-import { storyLaunchStatusSchema } from '@offscreen/story-interface/story-launch';
+import {
+  canonicalStoryLaunchRequestJson,
+  storyLaunchRequestSchema,
+  storyLaunchStatusSchema,
+} from '@offscreen/story-interface/story-launch';
 import { withBrowserSession } from './helpers/browser-session.js';
 import {
   classifyApiRequest,
@@ -45,8 +49,12 @@ function observeBrowser(context: BrowserContext) {
     let cls = classifyApiRequest(method, request.url());
     if (cls === null) {
       if (new RegExp(`^/play/${UUID}$`, 'i').test(url.pathname)) cls = 'play';
-      else if (new RegExp(`^/stories/${UUID}`, 'i').test(url.pathname))
+      else if (/^\/play(\/|$)/.test(url.pathname)) cls = 'unexpected_play';
+      else if (new RegExp(`^/stories/${UUID}(/|$)`, 'i').test(url.pathname))
         cls = 'story_route';
+      else if (/^\/stories\/(new|launch)$/.test(url.pathname)) cls = 'route_known';
+      else if (/^\/(stories|drafts)\//.test(url.pathname))
+        cls = 'unexpected_story_route';
       else return;
       if (method !== 'GET') cls = `write:${method}:${cls}`;
     }
@@ -65,6 +73,26 @@ function observeBrowser(context: BrowserContext) {
 
 const isDetail = (c: string) =>
   /detail_|^play|^story_route|^write:/.test(c) || c.includes(':write:');
+
+/** Known list/account/session/catalogue/launch classes; anything else fails closed. */
+const KNOWN_WINDOW_CLASS =
+  /^(v1|legacy):(background|list_(stories|drafts)_(initial|cursor)|catalogue|launch)$/;
+
+/** Fail closed: every observed class must be known or explicitly extra-allowed. */
+function assertClosedWindow(
+  who: string,
+  snapshot: Record<string, number>,
+  extra?: RegExp,
+) {
+  const unknown = Object.keys(snapshot).filter(
+    (c) => !KNOWN_WINDOW_CLASS.test(c) && !(extra?.test(c) ?? false),
+  );
+  assert.deepEqual(
+    unknown,
+    [],
+    `${who} observed unexpected request classes: ${unknown.join(', ')}`,
+  );
+}
 
 function launchBody(operationId: string, prompt: string) {
   return { operationId, source: { kind: 'prompt', prompt } };
@@ -133,6 +161,7 @@ async function proveA1(host: PxHost) {
     host.b.cookie,
     async ({ context }) => {
       const browserPuts: string[] = [];
+      let putBody: string | null = null;
       context.on('request', (request) => {
         const url = new URL(request.url());
         if (
@@ -140,6 +169,7 @@ async function proveA1(host: PxHost) {
           /^\/api\/web\/v1\/stories\/launch\/[^/]+$/.test(url.pathname)
         ) {
           browserPuts.push(url.pathname);
+          putBody = request.postData();
         }
       });
       const page = await context.newPage();
@@ -153,6 +183,12 @@ async function proveA1(host: PxHost) {
       );
       await page.getByRole('button', { name: 'Create story' }).click();
       const response = await putResponse;
+      assert.equal(response.status(), 200, 'real launch PUT status');
+      assert.equal(
+        response.headers()['x-offscreen-web-protocol'],
+        '1',
+        'real launch PUT carries the protocol marker',
+      );
       const operationId =
         new URL(response.url()).pathname.split('/').pop() ?? '';
       const status = storyLaunchStatusSchema.parse(await response.json());
@@ -163,6 +199,28 @@ async function proveA1(host: PxHost) {
       await link.waitFor({ timeout: 30_000 });
       out.operationId = operationId;
       out.storyId = status.storyId;
+
+      // Exact canonical request digest over the real PUT body (same canonical
+      // JSON + SHA-256 as hashStoryLaunchRequest in the web intent store).
+      assert.ok(putBody, 'launch PUT body captured');
+      const sentRequest = storyLaunchRequestSchema.parse(
+        JSON.parse(putBody as string),
+      );
+      assert.equal(sentRequest.operationId, operationId);
+      assert.equal(
+        sentRequest.source.kind === 'prompt' &&
+          sentRequest.source.prompt === prompt,
+        true,
+        'PUT body carries the entered prompt',
+      );
+      const expectedHash = createHash('sha256')
+        .update(canonicalStoryLaunchRequestJson(sentRequest))
+        .digest('hex');
+      assert.equal(
+        status.requestHash === expectedHash,
+        true,
+        'status requestHash is the canonical request digest',
+      );
 
       // Real guarded GET returns the same status.
       const got = await v1('GET', `/api/web/v1/stories/launch/${operationId}`, {
@@ -210,9 +268,11 @@ async function proveA1(host: PxHost) {
       const pointer = JSON.parse(raw) as Record<string, unknown>;
       assert.equal(pointer['operationId'], operationId);
       assert.equal(pointer['viewerId'], host.b.id);
-      assert.ok(
-        pointer['requestHash'] === undefined ||
-          pointer['requestHash'] === status.requestHash,
+      assert.equal(pointer['version'], 1);
+      assert.equal(
+        pointer['requestHash'] === expectedHash,
+        true,
+        'sessionStorage pointer carries the exact canonical request hash',
       );
 
       // Modifier click opens a new tab and does not consume the pointer.
@@ -220,6 +280,12 @@ async function proveA1(host: PxHost) {
         context.waitForEvent('page', { timeout: 15_000 }),
         link.click({ modifiers: ['Control'] }),
       ]);
+      await popup.waitForURL(`**/play/${status.storyId}`, { timeout: 30_000 });
+      assert.equal(
+        new URL(popup.url()).pathname,
+        `/play/${status.storyId}`,
+        'modifier click destination is the story route',
+      );
       await popup.close();
       assert.equal(
         await readPointer(page),
@@ -228,6 +294,11 @@ async function proveA1(host: PxHost) {
       );
       assert.ok(new URL(page.url()).pathname.endsWith('/stories/new'));
 
+      assert.equal(
+        await link.getAttribute('href'),
+        `/play/${status.storyId}`,
+        'ready link href is the exact story route',
+      );
       // Ordinary same-tab Open navigates and removes the pointer only there.
       await Promise.all([
         page.waitForURL(`**/play/${status.storyId}`, { timeout: 30_000 }),
@@ -319,15 +390,19 @@ async function proveA2(host: PxHost, ready: { operationId: string }) {
   });
   assert.equal(parser.status, 409);
   assert.ok(!parser.text.includes(GUARD_REASON));
-  const mismatch = await v1(
-    'PUT',
-    `/api/web/v1/stories/launch/${randomUUID()}`,
-    {
-      ...base,
-      body: launchBody(randomUUID(), 'short'),
-    },
-  );
+  const urlId = randomUUID();
+  const bodyId = randomUUID();
+  freshIds.push(urlId, bodyId);
+  const mismatch = await v1('PUT', `/api/web/v1/stories/launch/${urlId}`, {
+    ...base,
+    body: launchBody(bodyId, 'short'),
+  });
   assert.equal(mismatch.status, 409);
+  for (const r of [parser, mismatch]) {
+    assert.ok(r.marked, 'protocol marker 1');
+    assert.equal(r.tag, b.tag, 'same owner tag');
+    assert.deepEqual(r.json, { code: 'conflict' });
+  }
 
   // Wrong owner never observes B's receipt.
   const aBase = { cookie: a.cookie, tag: a.tag };
@@ -356,7 +431,7 @@ async function proveA2(host: PxHost, ready: { operationId: string }) {
 }
 
 /** A3: zero-detail fanout over 150 rows plus positive control. */
-async function proveA3(host: PxHost) {
+async function proveA3(host: PxHost, t: TestContext) {
   const titles = await host.seedInlineListRowsForA();
   assert.equal(titles.length, 149);
   const scripted = await startScriptedStory(host, 'PX real scripted story');
@@ -384,6 +459,16 @@ async function proveA3(host: PxHost) {
       host.observer.reset();
       browser.reset();
       await page.goto(`${PX_WEB_ORIGIN}/stories`);
+      // /stories renders Home; observers stay running across the Home visit.
+      await page
+        .getByRole('heading', { name: 'Home', level: 1 })
+        .waitFor({ timeout: 30_000 });
+      const choose = page.getByRole('link', { name: 'Choose', exact: true });
+      assert.equal(await choose.getAttribute('href'), '#my-stories');
+      await choose.click();
+      await page
+        .getByRole('heading', { name: 'My stories', level: 1 })
+        .waitFor({ timeout: 30_000 });
       await playLinks.first().waitFor({ timeout: 30_000 });
       const expected = [20, 40, 60, 80, 100, 120, 140, 150];
       assert.equal(await uniqueHrefs(), expected[0]);
@@ -433,6 +518,8 @@ async function proveA3(host: PxHost) {
         await link.focus();
       }
       await delay(2_000);
+      assertClosedWindow('server observer', host.observer.snapshot());
+      assertClosedWindow('browser observer', browser.snapshot());
       const serverDetail = host.observer.count(isDetail);
       const browserDetail = browser.count(isDetail);
       assert.equal(
@@ -450,7 +537,7 @@ async function proveA3(host: PxHost) {
       host.observer.reset();
       browser.reset();
       const open = page
-        .getByRole('link', { name: 'Enter story' })
+        .getByRole('link', { name: `Open ${scriptedTitle}` })
         .and(page.locator(`a[href="/play/${scripted.storyId}"]`));
       await open.first().scrollIntoViewIfNeeded();
       await Promise.all([
@@ -469,6 +556,9 @@ async function proveA3(host: PxHost) {
         'server observer saw story detail after deliberate Open',
       );
 
+      const openExtra = /^(v1|legacy):detail_stories$|^play$/;
+      assertClosedWindow('server observer (Open)', host.observer.snapshot(), openExtra);
+      assertClosedWindow('browser observer (Open)', browser.snapshot(), openExtra);
       // Direct API control (additional only).
       const mark = host.observer.count((c) => c.includes('detail_stories'));
       const direct = await v1(
@@ -486,13 +576,42 @@ async function proveA3(host: PxHost) {
       );
 
       // A error -> B: missing owned UUID, then valid story under the same owner.
-      await page.goto(`${PX_WEB_ORIGIN}/play/${randomUUID()}`);
+      const missingId = randomUUID();
+      const missingNav = await page.goto(`${PX_WEB_ORIGIN}/play/${missingId}`);
+      assert.ok(missingNav, 'missing-story navigation returned a response');
+      // notFound() may stream 200 or return 404; record the actual status.
+      t.diagnostic(`missing-story /play route HTTP status ${missingNav.status()}`);
+      assert.ok(missingNav.status() < 500, 'missing story is not a server error');
+      await page
+        .getByRole('heading', { name: 'This story is unavailable', level: 1 })
+        .waitFor({ timeout: 30_000 });
+      assert.equal(
+        await page.getByRole('alert').filter({
+          hasText:
+            'It may not exist, or you may not have access. This is not a temporary outage.',
+        }).count(),
+        1,
+        'not-found recovery alert text',
+      );
+      assert.equal(
+        await page
+          .getByRole('link', { name: 'Back to stories' })
+          .getAttribute('href'),
+        '/stories',
+      );
       assert.equal(
         await page
           .getByRole('heading', { name: scriptedTitle, level: 1 })
           .count(),
         0,
       );
+      const missingApi = await v1(
+        'GET',
+        `/api/web/v1/stories/${missingId}`,
+        { cookie: host.a.cookie, tag: host.a.tag },
+      );
+      assert.equal(missingApi.status, 404, 'guarded API 404 for missing story');
+      assert.ok(missingApi.marked, 'guarded 404 carries the protocol marker');
       await page.goto(`${PX_WEB_ORIGIN}/play/${scripted.storyId}`);
       await page
         .getByRole('heading', { name: scriptedTitle, level: 1 })
@@ -535,6 +654,7 @@ async function proveA3(host: PxHost) {
         'Journal inert',
       );
       await page.goBack();
+      await page.waitForURL('**#story-journal');
       await journalPanel.waitFor({ state: 'visible' });
       assert.notEqual(
         await activeId(),
@@ -542,6 +662,7 @@ async function proveA3(host: PxHost) {
         'back does not steal focus',
       );
       await page.goForward();
+      await page.waitForURL('**#story-frame-now');
       await nowPanel.waitFor({ state: 'visible' });
 
       // Direct My Stories hash: library renders without detail reads.
@@ -561,24 +682,40 @@ async function proveA3(host: PxHost) {
       await page.getByRole('link', { name: 'My Stories' }).click();
       await page.waitForURL('**/stories#my-stories');
 
-      // Back/forward preservation.
-      await page.goto(`${PX_WEB_ORIGIN}/stories`);
+      // Back/forward over the recorded entries: [/stories#my-stories (direct),
+      // /play/<id>, /stories#my-stories (link click)].
+      const historyPaths = (): string => {
+        const u = new URL(page.url());
+        return `${u.pathname}${u.hash}`;
+      };
+      assert.equal(historyPaths(), '/stories#my-stories');
       await page.goBack();
       await page.waitForURL(`**/play/${scripted.storyId}`);
+      assert.equal(historyPaths(), `/play/${scripted.storyId}`);
       await page.goForward();
-      await page.waitForURL('**/stories');
+      await page.waitForURL('**/stories#my-stories');
+      assert.equal(historyPaths(), '/stories#my-stories');
 
       // Legacy routes reachable (draft detail, story preview).
       const draft = await page.goto(
         `${PX_WEB_ORIGIN}/stories/${scripted.draftId}`,
       );
-      assert.ok(draft && draft.status() < 500, 'legacy draft route reachable');
+      assert.equal(draft?.status(), 200, 'legacy draft route renders');
+      await page
+        .getByRole('heading', { name: 'Imagine a life worth entering.', level: 1 })
+        .waitFor({ timeout: 30_000 });
+      // Legacy preview is keyed by the draft id, not the story id.
       const preview = await page.goto(
-        `${PX_WEB_ORIGIN}/stories/${scripted.storyId}/preview`,
+        `${PX_WEB_ORIGIN}/stories/${scripted.draftId}/preview`,
       );
-      assert.ok(
-        preview && preview.status() < 500,
-        'legacy preview route reachable',
+      assert.equal(preview?.status(), 200, 'owned draft preview renders');
+      await page
+        .getByRole('heading', { name: 'PX real scripted story', level: 1 })
+        .waitFor({ timeout: 30_000 });
+      assert.equal(
+        await page.getByText('Offscreen RPG · Your opening').count(),
+        1,
+        'preview brand text',
       );
 
       // Public demo unchanged and without private chrome (cookie-less context).
@@ -606,11 +743,11 @@ test(
       ? false
       : 'NOT RUN: OFFSCREEN_PX_E1_DISPOSABLE=1 not set (owner-operated disposable proof; skip is not PASS)',
   },
-  async () => {
+  async (t) => {
     await withPxHost(async (host) => {
       const ready = await proveA1(host);
       await proveA2(host, ready);
-      await proveA3(host);
+      await proveA3(host, t);
     });
   },
 );
