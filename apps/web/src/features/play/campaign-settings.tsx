@@ -9,6 +9,7 @@ import type { CampaignView } from '@offscreen/story-interface/campaign';
 import type { SnapshotCompletion } from '@/src/shared/api/story-snapshot-write';
 import { useWebOwner } from '@/src/shared/api/web-owner';
 import { useCampaignCommand } from './api/use-campaign-command';
+import type { PlayAdmission } from '@/src/shared/api/resource-read-authority';
 import {
   creativeToFormValues,
   formValuesToCreative,
@@ -40,23 +41,77 @@ const suggestedTags = [
   },
 ];
 
+/**
+ * Command and preset custody (separate owners, no global lock). Real Play calls
+ * this above the neutral refusal return and passes the exact rendered admission.
+ */
+export function useCampaignSettingsCustody(
+  viewerId: string,
+  storyId: string,
+  onSnapshot: (completion: SnapshotCompletion) => void,
+  admission?: PlayAdmission,
+) {
+  const command = useCampaignCommand(
+    storyId,
+    onSnapshot,
+    admission ? { viewerId, gate: admission } : undefined,
+  );
+  const presetSave = usePresetSave(viewerId, admission);
+  return { command, presetSave };
+}
+
+export type CampaignSettingsCustody = ReturnType<
+  typeof useCampaignSettingsCustody
+>;
+
+/** Compatibility wrapper owning its own custody (authorized story passes its root admission). */
 export function CampaignSettingsEditor({
   viewerId,
   story,
   campaign,
   onSnapshot,
+  admission,
 }: {
   viewerId: string;
   story: StorySnapshot;
   campaign: CampaignView;
   onSnapshot: (completion: SnapshotCompletion) => void;
+  admission?: PlayAdmission;
+}) {
+  const custody = useCampaignSettingsCustody(
+    viewerId,
+    story.id,
+    onSnapshot,
+    admission,
+  );
+  return (
+    <CampaignSettingsContent
+      viewerId={viewerId}
+      story={story}
+      campaign={campaign}
+      onSnapshot={onSnapshot}
+      custody={custody}
+    />
+  );
+}
+
+export function CampaignSettingsContent({
+  viewerId,
+  story,
+  campaign,
+  custody,
+}: {
+  viewerId: string;
+  story: StorySnapshot;
+  campaign: CampaignView;
+  onSnapshot: (completion: SnapshotCompletion) => void;
+  custody: CampaignSettingsCustody;
 }) {
   const formId = useId();
   const queryClient = useQueryClient();
   const owner = useWebOwner();
   const capture = owner.renderCapture;
-  const command = useCampaignCommand(story.id, onSnapshot);
-  const presetSave = usePresetSave(viewerId);
+  const { command, presetSave } = custody;
   const [presetId, setPresetId] = useState<string | null>(null);
   const [localMessage, setLocalMessage] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
