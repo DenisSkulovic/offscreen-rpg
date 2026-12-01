@@ -119,6 +119,10 @@ export function classifyApiRequest(
   }
   const head = rest[0];
   const write = method !== 'GET' && method !== 'HEAD';
+  // Ordinary owner session renewal is authentication keepalive, not a story write.
+  if (method === 'POST' && head === 'session' && rest[1] === 'refresh') {
+    return `${surface}:session_renew`;
+  }
   let cls: string;
   if (head === 'me' || head === 'auth' || head === 'session') {
     cls = 'background';

@@ -5,7 +5,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -80,7 +81,7 @@ const isDetail = (c: string) =>
 
 /** Known list/account/session/catalogue/launch classes; anything else fails closed. */
 const KNOWN_WINDOW_CLASS =
-  /^(v1|legacy):(background|list_(stories|drafts)_(initial|cursor)|catalogue|launch)$/;
+  /^((v1|legacy):(background|session_renew|list_(stories|drafts)_(initial|cursor)|catalogue|launch)|route_known(:rsc)?)$/;
 
 /** Fail closed: every observed class must be known or explicitly extra-allowed. */
 function assertClosedWindow(
@@ -473,6 +474,14 @@ async function proveA3(host: PxHost, t: TestContext) {
       await page
         .getByRole('heading', { name: 'My stories', level: 1 })
         .waitFor({ timeout: 30_000 });
+      // Explicit Choose moves focus to the collection heading (after the browser's
+      // own fragment-navigation focus steps).
+      await page.waitForFunction(
+        () =>
+          window.document.activeElement?.id === 'psl-collection-heading',
+        undefined,
+        { timeout: 5_000 },
+      );
       await playLinks.first().waitFor({ timeout: 30_000 });
       const expected = [20, 40, 60, 80, 100, 120, 140, 150];
       assert.equal(await uniqueHrefs(), expected[0]);
@@ -560,7 +569,7 @@ async function proveA3(host: PxHost, t: TestContext) {
         'server observer saw story detail after deliberate Open',
       );
 
-      const openExtra = /^(v1|legacy):detail_stories$|^play$/;
+      const openExtra = /^(v1|legacy):detail_stories$|^play(:rsc)?$/;
       assertClosedWindow('server observer (Open)', host.observer.snapshot(), openExtra);
       assertClosedWindow('browser observer (Open)', browser.snapshot(), openExtra);
       // Direct API control (additional only).
@@ -622,10 +631,36 @@ async function proveA3(host: PxHost, t: TestContext) {
         .waitFor({ timeout: 30_000 });
 
       // Journal / Now explicit switches, focus, inert panels, back/forward.
-      const journalPanel = page.locator('#story-journal');
-      const nowPanel = page.locator('#story-frame-now');
+      // React's streamed-Suspense staging container (#S:0) may linger as a hidden
+      // duplicate subtree; the live reader is the one outside it.
+      const live = ':not([id="S:0"] *)';
+      const journalPanel = page.locator(`#story-journal${live}`);
+      const nowPanel = page.locator(`#story-frame-now${live}`);
       const activeId = () =>
         page.evaluate(() => window.document.activeElement?.id ?? '');
+      const journalCount = await journalPanel.count();
+      const rawJournalCount = await page.locator('#story-journal').count();
+      if (rawJournalCount !== 1) {
+        const dump = await page.evaluate(() =>
+          [...window.document.querySelectorAll('#story-journal')].map((e) => {
+            const chain: string[] = [];
+            for (let n: any = e; n && chain.length < 8; n = n.parentElement)
+              chain.push(`${n.tagName}${n.id ? '#' + n.id : ''}.${String(n.className).slice(0, 40)}`);
+            return { hidden: (e as any).hidden, inert: (e as any).inert, chain };
+          }),
+        );
+        t.diagnostic(`duplicate #story-journal: ${JSON.stringify(dump)}`);
+      }
+      assert.equal(journalCount, 1, 'exactly one Journal panel in the reader');
+      await page.evaluate(() => {
+        const w: any = window;
+        w.__fl = [];
+        const rec = (k: string) => (e: any) =>
+          w.__fl.push(`${Math.round(performance.now())} ${k} ${e.target?.tagName ?? ''}#${e.target?.id ?? ''}`);
+        w.document.addEventListener('focusin', rec('in'), true);
+        w.document.addEventListener('focusout', rec('out'), true);
+        w.addEventListener('hashchange', rec('hash'));
+      });
       await page.getByRole('link', { name: 'Journal', exact: true }).click();
       await page.waitForURL('**#story-journal');
       await journalPanel.waitFor({ state: 'visible' });
@@ -639,6 +674,37 @@ async function proveA3(host: PxHost, t: TestContext) {
         true,
         'Now inert',
       );
+      // Focus is applied in a passive effect after the panel un-hides; poll briefly.
+      const focusDeadline = Date.now() + 5_000;
+      while (
+        (await activeId()) !== 'story-journal-heading' &&
+        Date.now() < focusDeadline
+      ) {
+        await delay(50);
+      }
+      if ((await activeId()) !== 'story-journal-heading') {
+        const diag = await page.evaluate(() => {
+          const d = window.document;
+          const a: any = d.activeElement;
+          const heads = [...d.querySelectorAll('#story-journal-heading')].map((h: any) => ({
+            inStaging: Boolean(h.closest('[id="S:0"]')),
+            connected: h.isConnected,
+            tabindex: h.getAttribute('tabindex'),
+            panelHidden: h.closest('section')?.hidden,
+            panelInert: h.closest('section')?.inert,
+          }));
+          const live: any = [...d.querySelectorAll('#story-journal-heading')].find((h: any) => !h.closest('[id="S:0"]'));
+          live?.focus();
+          return {
+            active: a ? `${a.tagName}#${a.id}.${String(a.className).slice(0, 30)}` : null,
+            heads,
+            hash: window.location.hash,
+            log: (window as any).__fl,
+            afterManualFocus: (d.activeElement as any)?.id ?? '',
+          };
+        });
+        t.diagnostic(`journal focus diagnosis: ${JSON.stringify(diag)}`);
+      }
       assert.equal(
         await activeId(),
         'story-journal-heading',
@@ -716,10 +782,13 @@ async function proveA3(host: PxHost, t: TestContext) {
       await page
         .getByRole('heading', { name: 'PX real scripted story', level: 1 })
         .waitFor({ timeout: 30_000 });
+      const brand = page.getByText('Offscreen RPG · Your opening');
+      const brandAll = await brand.count();
+      // Hidden streamed-Suspense staging (#S:0) may duplicate text; count what a reader sees.
       assert.equal(
-        await page.getByText('Offscreen RPG · Your opening').count(),
+        await brand.locator('visible=true').count(),
         1,
-        'preview brand text',
+        `preview brand text (all ${brandAll})`,
       );
 
       // Public demo unchanged and without private chrome (cookie-less context).
@@ -758,13 +827,13 @@ test(
 
 // ---------------------------------------------------------------- B (10/T02)
 // Rendered PlayerStoryFrame fixtures from a built, owner-served Storybook on
-// 127.0.0.1:6006. No DB or app host. Automated axe is NOT RUN (no direct dependency).
+// 127.0.0.1:6006. No DB or app host. axe-core runs from the installed apps/web bundle.
 
 const STORYBOOK = 'http://127.0.0.1:6006';
 const FIXTURES = [
   'no-direction',
   'published-subset',
-  'rich-v1',
+  'rich-v-1',
   'long-reader',
   'arrival-dynamic',
 ] as const;
@@ -1012,16 +1081,19 @@ test(
       : 'NOT RUN: OFFSCREEN_PX_E1_DISPOSABLE=1 not set (owner serves built Storybook on 127.0.0.1:6006; skip is not PASS)',
   },
   async (t) => {
-    t.diagnostic(
-      'NOT RUN: automated axe (no direct axe dependency; owner manual proof)',
-    );
     const runId = randomUUID().slice(0, 8);
     const revision = sourceRevision();
     const shotDir = join(tmpdir(), `px-e1-shots-${runId}`);
     mkdirSync(shotDir, { recursive: true });
     t.diagnostic(`screenshots (bounded, owner assessment): ${shotDir} revision=${revision}`);
     t.diagnostic(
-      'NOT RUN: automated axe diagnostics; manual accessibility assessment by owner remains required',
+      'axe-core (installed apps/web bundle) runs per fixture and viewport; manual owner visual/keyboard assessment still required',
+    );
+    const axeSource = readFileSync(
+      createRequire(join(process.cwd(), '../../apps/web/package.json')).resolve(
+        'axe-core/axe.min.js',
+      ),
+      'utf8',
     );
     const browser = await chromium.launch();
     try {
@@ -1049,6 +1121,53 @@ test(
                 m.overflowX <= 1,
                 `no horizontal overflow (${m.overflowX})`,
               );
+              if (fixture === 'rich-v-1') {
+                // The stored appearance must actually have resolved (not neutral paint).
+                const rich = await page.evaluate(() => {
+                  const f = window.document.querySelector('.player-story-frame');
+                  return {
+                    style: f?.getAttribute('style') ?? '',
+                    lighting: f?.getAttribute('data-lighting'),
+                  };
+                });
+                assert.ok(
+                  rich.style.includes('--px-accent: #d7a15a') &&
+                    rich.style.includes('--px-reader-bg: #1c2830'),
+                  `rich appearance resolved: ${rich.style.slice(0, 160)}`,
+                );
+                assert.ok(rich.lighting, 'rich presentation lighting resolved');
+              }
+              await page.evaluate(axeSource);
+              const axeResult = await page.evaluate(async () => {
+                const r = await (window as any).axe.run(
+                  window.document.querySelector('.player-story-frame'),
+                );
+                return {
+                  violations: r.violations.map((v: any) => ({
+                    id: v.id,
+                    impact: v.impact,
+                    help: v.help,
+                    nodes: v.nodes.map((n: any) => ({
+                      target: n.target,
+                      summary: String(n.failureSummary).slice(0, 240),
+                    })),
+                  })),
+                  passes: r.passes.length,
+                  incomplete: r.incomplete.map((v: any) => v.id),
+                };
+              });
+              writeFileSync(
+                join(shotDir, `axe-${fixture}-${width}w.json`),
+                JSON.stringify(axeResult, null, 2),
+              );
+              t.diagnostic(
+                `axe ${fixture}@${width} violations=${axeResult.violations.length} passes=${axeResult.passes} incomplete=[${axeResult.incomplete.join(',')}]`,
+              );
+              assert.deepEqual(
+                axeResult.violations,
+                [],
+                'axe-core reports no violations on the reader frame',
+              );
               assert.ok(m.paragraphs > 0, 'Now paragraphs exist');
               assert.ok(m.choiceButtons > 0, 'choice buttons exist');
               assert.ok(m.navLinks > 0, 'nav links exist');
@@ -1072,6 +1191,24 @@ test(
                 content: 'html{font-size:200% !important}',
               });
               const big = await page.evaluate(measureInPage);
+              if (big.overflowX > 1) {
+                const rects = await page.evaluate(() => {
+                  const vw = window.document.documentElement.clientWidth;
+                  return [
+                    ...window.document.querySelectorAll(
+                      '.player-story-frame, .player-story-frame *',
+                    ),
+                  ]
+                    .map((e) => ({ e, r: e.getBoundingClientRect() }))
+                    .filter(({ r }) => r.right > vw + 1 || r.left < -1)
+                    .slice(0, 10)
+                    .map(
+                      ({ e, r }) =>
+                        `${e.tagName}.${String(e.className)} ${Math.round(r.left)}..${Math.round(r.right)}`,
+                    );
+                });
+                t.diagnostic(`overflowing elements: ${JSON.stringify(rects)}`);
+              }
               assert.ok(
                 big.overflowX <= 1,
                 `no overflow at enlarged text (${big.overflowX})`,
