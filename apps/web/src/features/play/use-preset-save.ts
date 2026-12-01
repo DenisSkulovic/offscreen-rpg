@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { CreativeSettings } from '@offscreen/story-interface/campaign';
 import { queryKeys } from '@/src/shared/api/query-keys';
@@ -31,6 +31,8 @@ type PresetAttempt = {
   capture: OwnerCapture;
   /** Exact initiating admission; absent for the account-only (owner-only) path. */
   admission: PlayAdmission | undefined;
+  /** Mount generation that created the attempt; cleanup invalidates it. */
+  mount: object;
 };
 
 export type PresetSaveResult =
@@ -67,11 +69,27 @@ export function usePresetSave(viewerId: string, admission?: PlayAdmission) {
   const frozenRef = useRef<FrozenPresetSave | null>(null);
   /** Synchronous exclusion authority, held through every async continuation. */
   const attemptRef = useRef<PresetAttempt | null>(null);
+  /** Mounted-controller lifetime generation; null while unmounted. */
+  const mountRef = useRef<object | null>(null);
+  useEffect(() => {
+    const generation = {};
+    mountRef.current = generation;
+    return () => {
+      if (mountRef.current === generation) {
+        mountRef.current = null;
+      }
+      attemptRef.current = null;
+      frozenRef.current = null;
+    };
+  }, [viewerId]);
   const [needsRetry, setNeedsRetry] = useState(false);
   const [message, setMessage] = useState('');
 
   const mine = (attempt: PresetAttempt) =>
-    attemptRef.current === attempt && fence.isCurrent(attempt.capture);
+    mountRef.current === attempt.mount &&
+    attemptRef.current === attempt &&
+    frozenRef.current === attempt.frozen &&
+    fence.isCurrent(attempt.capture);
   const admitted = (gate: PlayAdmission | undefined) => {
     if (!gate) return true;
     try {
@@ -98,7 +116,7 @@ export function usePresetSave(viewerId: string, admission?: PlayAdmission) {
     retry: 0,
     mutationFn: (attempt: PresetAttempt) => {
       // Immediately before the actual transport.
-      if (!admitted(attempt.admission)) {
+      if (!mine(attempt) || !admitted(attempt.admission)) {
         throw new WebOwnerInactive('Preset admission is closed');
       }
       return putPresetFrozen(attempt.frozen, attempt.capture);
@@ -153,8 +171,12 @@ export function usePresetSave(viewerId: string, admission?: PlayAdmission) {
     },
   });
 
-  function dispatch(frozen: FrozenPresetSave, capture: OwnerCapture) {
-    const attempt: PresetAttempt = { frozen, capture, admission };
+  function dispatch(
+    frozen: FrozenPresetSave,
+    capture: OwnerCapture,
+    mount: object,
+  ) {
+    const attempt: PresetAttempt = { frozen, capture, admission, mount };
     attemptRef.current = attempt;
     setNeedsRetry(false);
     setMessage('');
@@ -168,7 +190,8 @@ export function usePresetSave(viewerId: string, admission?: PlayAdmission) {
   }
 
   function save(args: { name: string; creative: CreativeSettings }) {
-    if (attemptRef.current || !admitted(admission)) {
+    const mount = mountRef.current;
+    if (!mount || attemptRef.current || !admitted(admission)) {
       return;
     }
     // Captured synchronously before any await; bound to this attempt.
@@ -183,11 +206,12 @@ export function usePresetSave(viewerId: string, admission?: PlayAdmission) {
       id: crypto.randomUUID(),
       body: { name: args.name, creative: args.creative },
     };
-    dispatch(frozenRef.current, capture);
+    dispatch(frozenRef.current, capture, mount);
   }
 
   function retry() {
-    if (!frozenRef.current || attemptRef.current || !admitted(admission)) {
+    const mount = mountRef.current;
+    if (!mount || !frozenRef.current || attemptRef.current || !admitted(admission)) {
       return;
     }
     let capture: OwnerCapture;
@@ -196,7 +220,7 @@ export function usePresetSave(viewerId: string, admission?: PlayAdmission) {
     } catch {
       return;
     }
-    dispatch(frozenRef.current, capture);
+    dispatch(frozenRef.current, capture, mount);
   }
 
   return {
