@@ -60,18 +60,10 @@ A ZIP is a **frozen source view**, not a live Git mirror. Local text searches ca
 
 ### Local patch round trip
 
-For read-only design sessions, [CHATGPT.md](../../CHATGPT.md) describes patch delivery under the existing artifact-handoff procedure. The agent supplies a Git patch and identifies its inspected revision and scope. Download it locally and, from the intended repository root, set `PATCH` to its actual path (on WSL, Windows downloads are normally under `/mnt/c/Users/<user>/Downloads/`).
+For read-only design sessions, [CHATGPT.md](../../CHATGPT.md#local-git-patch-delivery) owns the Python-first local change delivery procedure. The agent supplies a downloadable `.py` helper, its inspected base and intended branch/scope, and **two complete Bash commands**, both runnable from the usual repository checkout. Download the helper, run command 1 to verify and apply the scoped edits, inspect its diff/status and checks, then run command 2 to stage only the intended paths, commit with the agent-authored message and push to the named branch. The helper/commands resolve the existing target worktree; the owner need not navigate to it or generate a commit message. Application alone never commits or pushes.
 
-```bash
-git branch --show-current
-git rev-parse HEAD
-git status --short
-git apply --stat "$PATCH"
-git apply --check "$PATCH" && git apply "$PATCH"
-git diff --stat
-git diff --check
-```
+Parallel chats can publish unrelated changes between preparation and application. A newer descendant HEAD or a nonoverlapping edit in the same file is not grounds to reject the artifact: use exact guarded anchors or three-way reconciliation of base/current/intended text, preserving unrelated work. Stop on real conflicts, ambiguous anchors, incompatible source/dependency drift, dirty affected paths not matching the exact verified result, or unknown custody. Never force-apply a stale patch or rebind a SHA-specific verdict. The two commands independently verify branch/worktree, intended paths and actual content under the applicable existing integration lock. Normal push may refuse if the remote advanced; preserve local commits and reconcile rather than force-pushing. No manual stash/reset/rebase is part of the default workflow.
 
-Confirm the repository, branch, base and affected-file drift before applying. If the applicability check fails, stop and reconcile with the author; do not force it. Inspect the full diff and any new untracked files, run applicable checks, and stage only the authorized paths for a policy-compliant commit. A patch check establishes applicability, not behavioral correctness. An optional personal `applypatch` helper may wrap these commands without auto-commit or auto-push; it is not a repository prerequisite. Share the resulting SHA and relevant dirty diffs with the agent before subsequent edits. Push only when authorized; a new snapshot contains committed HEAD only.
+An application check is not behavioral correctness or acceptance. Run assigned checks, report the resulting SHA and any remaining proof obligations. A new snapshot includes committed HEAD only. Raw `.patch` delivery is an explicit exception, not the default; if used, retain checked application and the same two-command handoff. No new service or paid implementation agent is needed for routine document edits.
 
 **Related:** [developer-agent harness](../../.agents/HARNESS.md) and [repository workbench design](../../work/designs/open/repository-agent-workbench/README.md).
