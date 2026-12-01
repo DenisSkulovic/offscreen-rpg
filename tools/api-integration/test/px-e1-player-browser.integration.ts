@@ -693,14 +693,11 @@ async function proveA3(host: PxHost, t: TestContext) {
             panelHidden: h.closest('section')?.hidden,
             panelInert: h.closest('section')?.inert,
           }));
-          const live: any = [...d.querySelectorAll('#story-journal-heading')].find((h: any) => !h.closest('[id="S:0"]'));
-          live?.focus();
           return {
             active: a ? `${a.tagName}#${a.id}.${String(a.className).slice(0, 30)}` : null,
             heads,
             hash: window.location.hash,
             log: (window as any).__fl,
-            afterManualFocus: (d.activeElement as any)?.id ?? '',
           };
         });
         t.diagnostic(`journal focus diagnosis: ${JSON.stringify(diag)}`);
@@ -713,6 +710,17 @@ async function proveA3(host: PxHost, t: TestContext) {
       await page.getByRole('link', { name: 'Now', exact: true }).click();
       await page.waitForURL('**#story-frame-now');
       await nowPanel.waitFor({ state: 'visible' });
+      await page.waitForFunction(
+        () => {
+          const active = window.document.activeElement;
+          return Boolean(
+            active?.matches('#story-frame-now h1') &&
+              !active.closest('[id="S:0"]'),
+          );
+        },
+        undefined,
+        { timeout: 5_000 },
+      );
       assert.equal(
         await journalPanel.isHidden(),
         true,
