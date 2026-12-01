@@ -735,13 +735,29 @@ export function createQualificationRunner(deps) {
 // ---------------------------------------------------------------------------------------------------------
 const ROOT = fileURLToPath(new URL('../../../../../', import.meta.url));
 
-/** Sanitized bounded command adapter; arguments are never echoed. */
+/**
+ * Bounded command adapter; arguments are never echoed. Default shape is sanitized. Internal opts `{timeoutMs,input,rich}`: the timeout is
+ * clamped to <=60000 (never 0/unbounded; a non-positive request is skipped, no spawn); rich returns the platform-owner result
+ * `{ok,status,stdout,stderr,timedOut,missing}` for owned command adapters only (raw stderr is never journaled).
+ */
 export function createCommandAdapter(spawn = spawnSync) {
-  return (command, args = []) => {
+  return (command, args = [], opts = {}) => {
+    const rich = opts?.rich === true;
+    let timeout = COMMAND_TIMEOUT_MS;
+    if (opts?.timeoutMs !== undefined) {
+      if (typeof opts.timeoutMs !== 'number' || !Number.isFinite(opts.timeoutMs) || !(opts.timeoutMs >= 1)) {
+        return rich ? { ok: false, status: null, stdout: '', stderr: 'command-skipped', timedOut: true, missing: false, skipped: true } : { ok: false, stdout: '', stderr: 'command-failed' };
+      }
+      timeout = Math.min(COMMAND_TIMEOUT_MS, Math.floor(opts.timeoutMs));
+    }
     try {
-      const r = spawn(command, args, { encoding: 'utf8', timeout: COMMAND_TIMEOUT_MS, maxBuffer: COMMAND_MAX_BUFFER, shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
-      return { ok: r.status === 0 && !r.error, stdout: String(r.stdout ?? ''), stderr: r.status === 0 ? '' : 'command-failed' };
-    } catch { return { ok: false, stdout: '', stderr: 'command-failed' }; }
+      const r = spawn(command, args, { encoding: 'utf8', timeout, killSignal: 'SIGKILL', maxBuffer: COMMAND_MAX_BUFFER, shell: false, stdio: [opts?.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'], ...(opts?.input === undefined ? {} : { input: opts.input }) });
+      if (!rich) return { ok: r.status === 0 && !r.error, stdout: String(r.stdout ?? ''), stderr: r.status === 0 ? '' : 'command-failed' };
+      const timedOut = r.error?.code === 'ETIMEDOUT' || r.signal === 'SIGTERM' || r.signal === 'SIGKILL';
+      const missing = r.error?.code === 'ENOENT';
+      const status = typeof r.status === 'number' ? r.status : null;
+      return { ok: !timedOut && !missing && !r.error && status === 0, status, stdout: String(r.stdout ?? ''), stderr: String(r.stderr ?? ''), timedOut, missing };
+    } catch { return rich ? { ok: false, status: null, stdout: '', stderr: 'command-failed', timedOut: false, missing: false, error: true } : { ok: false, stdout: '', stderr: 'command-failed' }; }
   };
 }
 
@@ -767,6 +783,7 @@ export function liveDeps(args, env, seams = {}) {
       run: cmd, Client, Pool, custodyDir: admission.custodyDir, sourceSha: admission.sourceSha,
       migrationsDir: join(ROOT, 'packages/db/migrations'), createDatabase: db.createDatabase, applyMigrations: migrate.applyMigrations, env,
       signal: ctl.signal ?? null, deadlineMs: ctl.deadlineMs ?? null,
+      now: ctl.now ?? null, cleanupDeadlineMs: ctl.cleanupDeadlineMs ?? null, owns: ctl.owns ?? null,
       journal: ctl.journal?.child ? ctl.journal.child('postgres') : ctl.journal, registry: shared.registry,
     });
   };

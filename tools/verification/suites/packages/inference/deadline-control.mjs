@@ -86,3 +86,55 @@ export function deriveCleanupControl(parent, ms) {
   const control = Object.freeze({ signal: ac.signal, deadlineMs: Math.min(now + ms, grace), now: parent.now, cleanupDeadlineMs: grace, owns: parent.owns });
   return Object.freeze({ control, abort: (reason) => { try { ac.abort(reason); } catch { /* listener errors never escape */ } } });
 }
+
+// ---- IF-E1-22 T02: phase command adapter helpers (synchronous; no spawn here) ----
+export const COMMAND_CEILING_MS = 60_000;
+export const FIXTURE_CLEANUP_MS = 30_000;
+/** Static, secret-free structured failure for a refused/skipped/ambiguous command (never absence evidence). */
+export const skippedCommandResult = () => ({ ok: false, status: null, stdout: '', stderr: 'command-skipped', timedOut: true, missing: false, skipped: true });
+const failedCommandResult = () => ({ ok: false, status: null, stdout: '', stderr: 'command-failed', timedOut: false, missing: false, error: true });
+
+/** floor(min(ceiling, requested positive, remaining)); throws `group-timeout` (no command) when nothing remains. Never 0/unbounded. */
+export function commandTimeoutMs(control, requested, ceiling = COMMAND_CEILING_MS) {
+  const left = remainingDeadlineMs(control);
+  const req = typeof requested === 'number' && Number.isFinite(requested) && requested > 0 ? requested : ceiling;
+  return Math.max(1, Math.floor(Math.min(ceiling, req, left)));
+}
+
+/**
+ * Phase-aware command seam over a base rich adapter `(command,args,{timeoutMs,rich:true})`. A null/no-deadline control passes the call
+ * through unchanged (isolated fixtures only). Otherwise checks the control before spawn, clamps the timeout, and returns the ACTUAL
+ * base result (a late success is never dropped); refusal/throw/malformed results are structured not-ok.
+ */
+export function createPhaseCommand(base, getControl, { defaultTimeoutMs = COMMAND_CEILING_MS } = {}) {
+  return (command, args = [], opts = {}) => {
+    const control = getControl();
+    const bounded = control !== null && control !== undefined && (control.deadlineMs != null || typeof control.owns === 'function');
+    if (!bounded) return base(command, args, opts);
+    let timeoutMs;
+    try { timeoutMs = commandTimeoutMs(control, opts.timeoutMs ?? defaultTimeoutMs); } catch { return skippedCommandResult(); }
+    let r;
+    try { r = base(command, args, { ...opts, timeoutMs, rich: true }); } catch { return failedCommandResult(); }
+    if (r === null || typeof r !== 'object' || typeof r.ok !== 'boolean' || typeof r.then === 'function') return failedCommandResult();
+    return r;
+  };
+}
+
+/**
+ * Strict cleanup command seam: expired/skipped/timed-out/missing/malformed commands THROW a static error, so the shared owner's
+ * generic `!ok` => absent reading can never treat a deadline failure as absence. A bare `docker inspect <exact id>` may be nonzero only
+ * when Docker's missing-object diagnostic names exactly that id.
+ */
+export function createStrictCleanupCommand(phase) {
+  return (command, args = [], opts = {}) => {
+    const r = phase(command, args, opts);
+    if (r.skipped === true || r.error === true || r.timedOut === true || r.missing === true) throw timingError('cleanup-ambiguous');
+    if (command === 'docker' && args.length === 2 && args[0] === 'inspect' && r.ok !== true) {
+      const id = String(args[1]);
+      const text = String(r.stderr ?? '');
+      const named = text.split(/\r?\n/).some((l) => new RegExp(`no such (container|object): ${id.replace(/[^A-Za-z0-9]/g, '')}\\s*$`, 'i').test(l.trim()));
+      if (!(typeof r.status === 'number' && r.status !== 0 && named)) throw timingError('cleanup-ambiguous');
+    }
+    return r;
+  };
+}

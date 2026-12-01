@@ -2259,3 +2259,383 @@ test('IF-E1-22 control ABI: deadline-control checkDeadline/remaining/derive/cloc
   assert.equal(rd.sample(), null, 'latched: a later good sample does not repair it');
   assert.equal(code(() => rd.now()), 'clock-invalid');
 });
+
+// ---------------------------------------------------------------- IF-E1-22 T02: command adapter, strict cleanup, real createFixtureDb over the REAL shared Docker owner
+test('IF-E1-22 T02 command adapter: timeout clamped <=60000, SIGKILL local child, no spawn without positive time, rich platform shape, no secret', () => {
+  const seen = [];
+  const mk = (r) => qualify.createCommandAdapter((c, a, o) => { seen.push(o); if (r instanceof Error) throw r; return r; });
+  const okr = { status: 0, stdout: 'out', stderr: 'postgres://secret' };
+  assert.equal(mk(okr)('x', [], { timeoutMs: 90_000, rich: true }).ok, true);
+  assert.equal(seen.at(-1).timeout, 60_000); assert.equal(seen.at(-1).killSignal, 'SIGKILL');
+  mk(okr)('x', [], { timeoutMs: 1234.9 }); assert.equal(seen.at(-1).timeout, 1234);
+  mk(okr)('x'); assert.equal(seen.at(-1).timeout, 60_000); assert.equal(seen.at(-1).killSignal, 'SIGKILL');
+  const n = seen.length;
+  for (const bad of [0, -5, 0.5, NaN, '3', Infinity]) {
+    const r = mk(okr)('x', [], { timeoutMs: bad, rich: true });
+    assert.deepEqual([r.ok, r.status, r.timedOut, r.skipped], [false, null, true, true]);
+  }
+  assert.equal(seen.length, n, 'no child is spawned without a positive bound (zero never means unbounded)');
+  const to = mk({ status: null, error: { code: 'ETIMEDOUT' }, signal: 'SIGTERM', stdout: '', stderr: '' })('x', [], { rich: true });
+  assert.deepEqual([to.ok, to.status, to.timedOut, to.missing], [false, null, true, false]);
+  assert.equal(mk({ status: null, error: { code: 'ENOENT' } })('x', [], { rich: true }).missing, true);
+  assert.deepEqual(mk(okr)('x', ['--password=hunter2']), { ok: true, stdout: 'out', stderr: '' });
+  const thrown = mk(new Error('secret-argv'))('x', ['p'], { rich: true });
+  assert.ok(!JSON.stringify(thrown).includes('secret'));
+});
+
+test('IF-E1-22 T02 phase command: min(remaining, requested, 60000); native default 15000 vs explicit 30000; no command at zero; late success retained', () => {
+  const clock = { t: 0 }; const calls = [];
+  const ctl = (D) => ({ signal: new AbortController().signal, deadlineMs: D, now: () => clock.t, cleanupDeadlineMs: D + 10_000, owns: () => true });
+  let c = ctl(100_000);
+  const base = (cmd, args, o) => { calls.push(o); if (cmd === 'late') clock.t = 100_001; return { ok: true, status: 0, stdout: 'x', stderr: '', timedOut: false, missing: false }; };
+  const p = dc.createPhaseCommand(base, () => c, { defaultTimeoutMs: 15_000 });
+  p('a', []); assert.equal(calls.at(-1).timeoutMs, 15_000);
+  p('a', [], { timeoutMs: 30_000 }); assert.equal(calls.at(-1).timeoutMs, 30_000);
+  p('a', [], { timeoutMs: 500_000 }); assert.equal(calls.at(-1).timeoutMs, 60_000);
+  clock.t = 99_000; p('a', [], { timeoutMs: 30_000 }); assert.equal(calls.at(-1).timeoutMs, 1000, 'smaller remaining wins');
+  assert.equal(calls.at(-1).rich, true);
+  clock.t = 99_500.9; p('a', []); assert.equal(calls.at(-1).timeoutMs, 499);
+  c = ctl(100_000); clock.t = 90_000;
+  const n = calls.length;
+  const r = p('late', []); assert.equal(r.ok, true, 'a success observed late is the actual result (ownership ack not lost)');
+  const z = p('a', []); assert.equal(calls.length, n + 1, 'no spawn at/after the deadline');
+  assert.deepEqual([z.ok, z.status, z.timedOut], [false, null, true]);
+  assert.equal(dc.createPhaseCommand(() => { throw new Error('boom'); }, () => ctl(10 ** 9))('a').ok, false);
+  assert.equal(dc.createPhaseCommand(() => 5, () => ctl(10 ** 9))('a').ok, false, 'malformed result is not ok');
+});
+
+test('IF-E1-22 T02 strict cleanup command: timeout/skip/missing/malformed throw; absence only from the exact Docker missing-object diagnostic', () => {
+  const ID = 'abcabcabcabc123456789abc';
+  const mk = (result) => dc.createStrictCleanupCommand(() => result);
+  const rich = (o) => ({ ok: false, status: 1, stdout: '', stderr: '', timedOut: false, missing: false, ...o });
+  for (const bad of [rich({ timedOut: true, status: null }), rich({ skipped: true, timedOut: true }), rich({ missing: true }), rich({ error: true })]) {
+    assert.throws(() => mk(bad)('docker', ['inspect', ID]), (e) => e.code === 'cleanup-ambiguous');
+  }
+  assert.equal(mk(rich({ stderr: `Error response from daemon: No such container: ${ID}` }))('docker', ['inspect', ID]).ok, false);
+  assert.equal(mk(rich({ stderr: `Error: No such object: ${ID}` }))('docker', ['inspect', ID]).ok, false);
+  for (const stderr of ['Cannot connect to the Docker daemon', `No such container: ${ID.slice(1)}x`, 'No such container: ffffffffffff']) {
+    assert.throws(() => mk(rich({ stderr }))('docker', ['inspect', ID]), (e) => e.code === 'cleanup-ambiguous', stderr);
+  }
+  assert.equal(mk(rich({ ok: true, status: 0 }))('docker', ['inspect', ID]).ok, true, 'present stays present');
+  assert.equal(mk(rich({ stderr: 'denied' }))('docker', ['rm', '-f', ID]).ok, false, 'other commands keep their ordinary not-ok result');
+});
+
+const T02_ID = 'abcabcabcabc123456789abc';
+const T02_MIGRATIONS = join(dirname(fileURLToPath(import.meta.url)), '../../../../../packages/db/migrations');
+/** Real createFixtureDb + the REAL shared docker.mjs owner; only the plan, the docker command and the raw pg Client are functional fakes. */
+async function ownerEnv(over = {}) {
+  const real = await esm('../../../resources/postgres/docker.mjs');
+  const planMod = await esm('../../../resources/postgres/docker-plan.mjs');
+  const clock = over.clock ?? { t: 0 };
+  const D = over.D ?? 60_000; const G = D + 10_000;
+  const log = []; const cmds = []; const pg = { ctors: [], queries: [], ends: 0, connects: 0 };
+  const st = { removed: false, inspects: 0, status: 'created' };
+  const rich = (o) => ({ ok: true, status: 0, stdout: '', stderr: '', timedOut: false, missing: false, ...o });
+  const plan = {
+    schemaVersion: 1, kind: 'postgres', profile: 'single', live: false, runId: 'run-abc123', dockerContext: 'default', image: 'docker.io/library/postgres:17.11-bookworm',
+    imageId: '665dc7b37ac52a17e298511414c21d23ffa4e6a6ef6225b3e5d59c7afb35e994', imagePulled: false, containerName: 'offscreen-verify-pg-deadbeef',
+    labels: { [planMod.VERIFY_RUN_LABEL]: 'run-abc123' }, database: 'offscreen_db_test', adminRole: 'verify_admin', runtimeRole: planMod.VERIFY_RUNTIME_ROLE,
+    limits: { memoryMiB: 768, cpus: 1, maxConnections: 100, tmpfsDataMiB: 256 }, credentials: { adminPassword: 'a'.repeat(64), runtimePassword: 'b'.repeat(64) },
+  };
+  const info = () => ({
+    Id: T02_ID, Image: `sha256:${plan.imageId}`, State: { Status: st.status }, Config: { Labels: { [planMod.VERIFY_RUN_LABEL]: over.wrongLabel ? 'foreign' : 'run-abc123' } },
+    NetworkSettings: { Ports: { '5432/tcp': [{ HostIp: '127.0.0.1', HostPort: '55432' }] } }, HostConfig: { Tmpfs: { '/var/lib/postgresql/data': 'rw,size=268435456' } }, Mounts: [],
+  });
+  const run = (command, args) => {
+    cmds.push(`${command} ${args.join(' ')}`); log.push(`cmd:${args[0]}`);
+    over.onCmd?.(args, clock);
+    if (args[0] === 'create') return over.create ? over.create() : rich({ stdout: `${T02_ID}\n` });
+    if (args[0] === 'start') { st.status = 'running'; return rich({ stdout: T02_ID }); }
+    if (args[0] === 'rm') { st.removed = true; return rich(); }
+    if (args[0] === 'exec') return rich({ stdout: '/var/run/postgresql:5432 - accepting connections\n' });
+    if (args[0] === 'inspect' && args.length === 2) return st.removed ? rich({ ok: false, status: 1, stderr: `Error response from daemon: No such container: ${T02_ID}` }) : rich({ stdout: JSON.stringify([info()]) });
+    if (args[0] === 'inspect') {
+      st.inspects += 1;
+      if (over.unreadableOnce && st.inspects === 1) return rich({ ok: false, status: 1, stderr: 'x' });
+      return rich({ stdout: JSON.stringify([info()]) });
+    }
+    return rich({ ok: false, status: 1, stderr: `unexpected ${args[0]}` });
+  };
+  class FakePg {
+    constructor(cfg) { this.cfg = cfg; pg.ctors.push(cfg); log.push('pg:ctor'); }
+    async connect() { pg.connects += 1; log.push('pg:connect'); await over.onConnect?.(clock, pg); if (over.connectRejects) throw new Error('connect-failed'); }
+    async query(sql) {
+      pg.queries.push(sql); log.push(`pg:q:${sql.slice(0, 14)}`);
+      await over.onQuery?.(sql, clock, pg);
+      let rows = [];
+      if (/current_database\(\) AS database/i.test(sql)) rows = [{ database: 'offscreen_db_test', role: this.cfg.user, version: 'PostgreSQL 17.11 on x86_64' }];
+      else if (/rolsuper/i.test(sql)) rows = [{ rolsuper: false }];
+      else if (/pg_database/i.test(sql)) rows = [{ oid: 7 }];
+      over.afterQuery?.(sql, clock, pg);
+      return { rows };
+    }
+    async end() { pg.ends += 1; log.push('pg:end'); if (over.endRejects) throw new Error('end-failed'); }
+  }
+  const journal = { events: [], append(e) { journal.events.push(e); log.push(`j:${e.event}`); if (over.failOn?.includes(e.event)) throw new Error('disk'); } };
+  const control = over.control === null ? {} : { signal: new AbortController().signal, deadlineMs: D, now: () => clock.t, cleanupDeadlineMs: G, owns: () => clock.t < G };
+  const deps = {
+    run, Client: FakePg, Pool: class {}, custodyDir: privateDir(), sourceSha: SHA, migrationsDir: T02_MIGRATIONS, createDatabase: () => ({ close: async () => {} }),
+    applyMigrations: over.applyMigrations ?? (async () => { throw Object.assign(new Error('stop'), { code: 'stop-here' }); }), seedHistorical: async () => ({}), journal, sleep: async () => {},
+    resource: { ...real, ...(over.owner ?? {}), planPostgresDockerResource: () => ({ ok: true, plan }) }, ...control, ...(over.deps ?? {}),
+  };
+  const rms = () => cmds.filter((c) => c.startsWith('docker rm'));
+  const acks = () => journal.events.filter((e) => e.event === 'resource-acquired');
+  return { deps, log, cmds, pg, st, journal, clock, D, G, rms, acks, real, plan, plain: { run, FakePg } };
+}
+const sanitized = (e) => e.code;
+
+test('IF-E1-22 T02 real owner: positive reaches bootstrap + runtime auth under bounded raw options; exact create ID acknowledged once BEFORE any raw Client; confirmed cleanup', async () => {
+  const env = await ownerEnv({ clock: { t: 10 } });
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, env.deps), (e) => e.code === 'stop-here');
+  for (const q of ['BEGIN', 'COMMIT']) assert.ok(env.pg.queries.includes(q));
+  assert.ok(env.pg.queries.some((q) => /CREATE ROLE/.test(q)) && env.pg.queries.some((q) => /rolsuper/.test(q)), 'bootstrap and runtime-auth reached through the real owner');
+  assert.equal(env.acks().length, 1); assert.equal(env.acks()[0].ownerReceiptId, T02_ID); assert.equal(env.acks()[0].partial, true);
+  assert.ok(env.log.indexOf('j:resource-acquired') < env.log.indexOf('cmd:start') && env.log.indexOf('j:resource-acquired') < env.log.indexOf('pg:ctor'), 'acknowledged synchronously before the owner continues');
+  for (const cfg of env.pg.ctors) { assert.ok(cfg.connectionTimeoutMillis <= 5000 && cfg.connectionTimeoutMillis >= 1); assert.ok(cfg.statement_timeout <= 60_000 && cfg.statement_timeout >= 1); assert.ok(cfg.connectionTimeoutMillis <= env.D - 10); }
+  assert.equal(env.rms().length, 1); assert.ok(env.rms()[0].endsWith(T02_ID));
+  assert.equal(env.pg.ends, env.pg.connects, 'every raw handle ended before rm');
+  assert.ok(env.log.lastIndexOf('pg:end') < env.log.indexOf('cmd:rm'));
+  assert.ok(env.journal.events.some((e) => e.event === 'resource-released' && e.containerId === T02_ID));
+  assert.ok(!JSON.stringify(env.journal.events).includes('bbbbbbbb'), 'no credential reaches the journal');
+});
+
+test('IF-E1-22 T02 real owner: acknowledgment survives an owner failure with no ID; owner receipt later conflicts => original ID kept, no rm', async () => {
+  const env = await ownerEnv({ clock: { t: 10 }, unreadableOnce: true });
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, env.deps), (e) => e.code === 'resource-create-failed');
+  assert.equal(env.acks().length, 1); assert.equal(env.acks()[0].ownerReceiptId, T02_ID);
+  assert.equal(env.rms().length, 1, 'exact acknowledged ID cleaned although the owner returned none');
+  const c = await ownerEnv({ clock: { t: 10 }, owner: {} });
+  const realCreate = c.real.createPostgresDockerResource;
+  c.deps.resource.createPostgresDockerResource = async (o) => { const r = await realCreate(o); return { ...r, ownerReceipt: { ...r.ownerReceipt, containerId: 'deadbeefdeadbeef' } }; };
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, c.deps), (e) => e.code === 'cleanup-ambiguous');
+  assert.equal(c.rms().length, 0); assert.equal(c.acks().length, 1); assert.equal(c.acks()[0].ownerReceiptId, T02_ID);
+  assert.ok(c.journal.events.some((e) => e.event === 'resource-unresolved' && e.containerId === T02_ID && e.via === 'receipt-conflict'));
+  const cr = await ownerEnv({ clock: { t: 10 }, create: () => ({ ok: true, status: 0, stdout: 'not-an-id', stderr: '', timedOut: false, missing: false }) });
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, cr.deps));
+  assert.equal(cr.acks().length, 0); assert.equal(cr.rms().length, 0, 'no acknowledgment => no destructive cleanup (never by planned name)');
+  const cf = await ownerEnv({ clock: { t: 10 }, create: () => ({ ok: false, status: null, stdout: '', stderr: 'x', timedOut: true, missing: false }) });
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, cf.deps), (e) => e.code === 'resource-create-failed');
+  assert.equal(cf.acks().length, 0); assert.equal(cf.rms().length, 0); assert.ok(cf.journal.events.some((e) => e.event === 'create-unacknowledged'));
+});
+
+test('IF-E1-22 T02 real owner: acknowledgment journal failure retains the local ID, stops ordinary effects, authorized cleanup of that exact ID', async () => {
+  const env = await ownerEnv({ clock: { t: 10 }, failOn: ['resource-acquired'] });
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, env.deps), (e) => e.code === 'journal-write-failed');
+  assert.ok(!env.cmds.some((c) => c.startsWith('docker start')), 'no ordinary setup command after the lost acknowledgment');
+  assert.equal(env.pg.ctors.length, 0);
+  assert.equal(env.rms().length, 1); assert.ok(env.rms()[0].endsWith(T02_ID));
+  const x = await ownerEnv({ clock: { t: 10 }, failOn: ['resource-acquired'], control: null, deps: { deadlineMs: null } });
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, x.deps), (e) => e.code === 'journal-write-failed');
+  assert.equal(x.rms().length, 1, 'isolated no-deadline fixture keeps its previous cleanup');
+  const fenced = await ownerEnv({ clock: { t: 10 }, failOn: ['resource-acquired'], onCmd: (a, clk) => { if (a[0] === 'create') clk.t = 80_000; } });
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, fenced.deps));
+  assert.equal(fenced.rms().length, 0, 'at/after G no cleanup even with the local ID');
+});
+
+test('IF-E1-22 T02 real owner: deadline crossed after readiness / connect ack / BEGIN => the next raw connect, query or DDL never starts; cleanup only inside G', async () => {
+  // after readiness (inside [D,G)): no raw client at all; fresh bounded owner cleanup
+  const a = await ownerEnv({ clock: { t: 10 }, onCmd: (args, clk) => { if (args[0] === 'exec') clk.t = 60_500; } });
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, a.deps));
+  assert.equal(a.pg.ctors.length, 0); assert.equal(a.rms().length, 1); assert.ok(a.rms()[0].endsWith(T02_ID));
+  // after the admin connect acknowledgment: no identity query; the swallowed end goes through the cleanup path
+  const b = await ownerEnv({ clock: { t: 10 }, onConnect: (clk) => { clk.t = 60_500; } });
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, b.deps));
+  assert.deepEqual(b.pg.queries, [], 'no statement admitted after the deadline'); assert.equal(b.pg.ends, 1); assert.equal(b.rms().length, 1);
+  assert.equal(b.pg.ctors.length, 1, 'no second raw client');
+  // after BEGIN: no CREATE ROLE/ALTER/GRANT/COMMIT; literal ROLLBACK runs under cleanup authority, then end, then rm
+  const c = await ownerEnv({ clock: { t: 10 }, afterQuery: (sql, clk) => { if (sql === 'BEGIN') clk.t = 60_500; } });
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, c.deps));
+  assert.ok(c.pg.queries.includes('BEGIN') && c.pg.queries.includes('ROLLBACK'));
+  assert.ok(!c.pg.queries.some((q) => /CREATE ROLE|ALTER|GRANT|COMMIT/.test(q)), 'no forbidden DDL');
+  assert.ok(c.log.indexOf('pg:q:ROLLBACK') < c.log.indexOf('pg:end') && c.log.indexOf('pg:end') < c.log.indexOf('cmd:rm'));
+  assert.equal(c.rms().length, 1);
+  // crossing G with every timer starved: no rollback/end/rm at all
+  const g = await ownerEnv({ clock: { t: 10 }, afterQuery: (sql, clk) => { if (sql === 'BEGIN') clk.t = 70_000; } });
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, g.deps));
+  assert.ok(!g.pg.queries.includes('ROLLBACK') && !g.pg.queries.some((q) => /CREATE ROLE/.test(q)));
+  assert.equal(g.pg.ends, 0); assert.equal(g.rms().length, 0);
+  assert.ok(g.journal.events.some((e) => e.event === 'resource-unresolved' && e.containerId === T02_ID));
+  const g2 = await ownerEnv({ clock: { t: 10 }, onCmd: (args, clk) => { if (args[0] === 'exec') clk.t = 70_000; } });
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, g2.deps));
+  assert.equal(g2.pg.ctors.length, 0); assert.equal(g2.rms().length, 0);
+});
+
+test('IF-E1-22 T02 real owner: connect failure outside finally and end failure leave disposal unresolved and withhold rm; a clean end allows it', async () => {
+  const ok = await ownerEnv({ clock: { t: 10 }, connectRejects: true });
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, ok.deps));
+  assert.equal(ok.pg.ends, 1, 'the attempted raw handle registered before connect is ended by the registry'); assert.equal(ok.rms().length, 1);
+  const bad = await ownerEnv({ clock: { t: 10 }, connectRejects: true, endRejects: true });
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, bad.deps));
+  assert.equal(bad.rms().length, 0, 'failed end: no destructive deletion'); assert.ok(bad.journal.events.some((e) => e.event === 'resource-unresolved' && e.containerId === T02_ID));
+  const sw = await ownerEnv({ clock: { t: 10 }, endRejects: true });
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, sw.deps));
+  assert.equal(sw.rms().length, 0, 'an owner-swallowed end error does not permit rm'); assert.equal(sw.pg.ends, sw.pg.connects, 'each raw handle is ended exactly once (memoized, never duplicated)');
+});
+
+test('IF-E1-22 T02 createFixtureDb seam: control forwarded; deadline prevents the next migration/grant/effect; release uses the fresh control and withholds rm while disposal is unsettled', async () => {
+  const calls = []; const clock = { t: 0 };
+  const mk = (over = {}) => {
+    const c = { release: 0, cleanup: 0 }; const j = failingJournal([]);
+    return { c, j, deps: { ...fixtureDeps(c, j, over), signal: new AbortController().signal, deadlineMs: 100, now: () => clock.t, cleanupDeadlineMs: 110, owns: () => clock.t < 110 } };
+  };
+  // second migration never starts after the deadline
+  const a = mk({ applyMigrations: async () => { calls.push('mig'); clock.t = 105; } });
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, a.deps), (e) => e.code === 'group-timeout');
+  assert.equal(calls.length, 1); assert.equal(a.c.cleanup, 1, 'authorized fresh cleanup inside grace');
+  clock.t = 0;
+  // expired beyond G: no cleanup
+  const b = mk({ applyMigrations: async () => { clock.t = 500; } });
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, b.deps));
+  assert.equal(b.c.cleanup, 0); assert.ok(b.j.log.includes('resource-unresolved'));
+  clock.t = 0;
+  // success then release: unsettled registered disposal => no owner release
+  // release semantics over unsettled/expired disposal are exercised through the registry (the fake owner has no real ledger)
+  const reg = fixtureDb.createDisposalRegistry({ journal: null });
+  let ranFirst = false;
+  reg.register('x', 'late', async () => { ranFirst = true; });
+  reg.register('x', 'hang', () => new Promise(() => {}));
+  const never = reg.disposeAll({ signal: null, deadlineMs: 100, now: () => 0, owns: () => true });
+  await flush();
+  assert.equal(ranFirst, false, 'a hung disposal blocks the next one; nothing destructive proceeds');
+  assert.equal(reg.disposeAll(), never, 'overlapping disposal shares the in-flight promise');
+  const r2 = fixtureDb.createDisposalRegistry({ journal: null });
+  r2.register('x', 'a', async () => {}); r2.register('x', 'b', async () => {});
+  clock.t = 200;
+  await r2.disposeAll({ signal: null, deadlineMs: 100, now: () => clock.t, owns: () => true });
+  assert.equal(r2.pending, 2, 'expired authority retains undisposed entries'); assert.equal(r2.incomplete, true); assert.equal(r2.failed, true);
+  const r3 = fixtureDb.createDisposalRegistry({ journal: { append() { throw new Error('disk'); } } });
+  r3.register('x', 'a', async () => {}); await r3.disposeAll();
+  assert.equal(r3.failed, true); assert.equal(r3.incomplete, false, 'a journal-only failure is not an actual disposal failure');
+});
+
+test('IF-E1-22 T02 real runner + createFixtureDb + real owner: exact create ID emitted once before a hanging raw connect/query; final FAIL with the ID unresolved; zero rm/rollback/end; late callback inert', async () => {
+  for (const hang of ['connect', 'query']) {
+    const tm = makeTimers();
+    let release; const gate = new Promise((res) => { release = res; });
+    const reached = [];
+    const e2 = await ownerEnv({
+      clock: tm.clock,
+      onConnect: hang === 'connect' ? async () => { reached.push('connect'); await gate; } : undefined,
+      onQuery: hang === 'query' ? async (sql) => { if (/current_database\(\) AS database/i.test(sql)) { reached.push('query'); await gate; } } : undefined,
+    });
+    const fd = fakeDeps({ tm, acquireSql: async (adm, ctl) => fixtureDb.createFixtureDb(adm, { ...e2.deps, signal: ctl.signal, deadlineMs: ctl.deadlineMs, now: ctl.now, cleanupDeadlineMs: ctl.cleanupDeadlineMs, owns: ctl.owns, journal: ctl.journal.child('postgres') }) });
+    const dir = privateDir();
+    const r = await drive(qualify.createQualificationRunner(fd.deps).run({ live: true, sourceSha: SHA, custodyDir: dir, scope: 'sql' }), tm, 80);
+    assert.equal(r.verdict, 'FAIL'); assert.equal(reached.length >= 1, true);
+    const rid = 'sql/migrations-roles/roles/postgres';
+    for (const list of [r.owned, r.custody]) {
+      const row = list.find((x) => x.resourceId === rid);
+      assert.ok(row, `${hang}: row present`); assert.equal(row.state, 'unresolved'); assert.equal(row.ownerReceiptId, T02_ID);
+    }
+    const recs = readJournal(r.journal.path);
+    const acked = recs.filter((x) => x.event === 'resource-acquired' && x.resourceId === rid);
+    assert.equal(acked.length, 1); assert.equal(acked[0].ownerReceiptId, T02_ID);
+    assert.ok(recs.some((x) => x.event === 'resource-unresolved' && x.resourceId === rid));
+    assert.equal(e2.rms().length, 0); assert.ok(!e2.pg.queries.includes('ROLLBACK')); assert.equal(e2.pg.ends, 0);
+    assert.equal(fd.calls.acquireSql, 1, 'no new acquisition');
+    const before = [e2.pg.queries.length, e2.pg.ctors.length, e2.cmds.length, readJournal(r.journal.path).length];
+    release(); await flush(); await flush();
+    assert.equal(e2.rms().length, 0, 'late callback cannot remove'); assert.equal(e2.pg.ends, 0, 'late callback cannot end/rollback'); assert.ok(!e2.pg.queries.includes('ROLLBACK'));
+    assert.equal(readJournal(r.journal.path).length, before[3], 'late callback cannot mutate the journal');
+    assert.equal(e2.pg.ctors.length, before[1], 'no new raw client');
+  }
+});
+
+test('IF-E1-22 T02 real runner + createFixtureDb + real owner: setup expiring inside grace keeps ONE acknowledgment and one exact owner cleanup', async () => {
+  const tm = makeTimers();
+  const e = await ownerEnv({ clock: tm.clock, applyMigrations: async () => { tm.clock.t += 61_000; } });
+  const fd = fakeDeps({ tm, acquireSql: async (adm, ctl) => fixtureDb.createFixtureDb(adm, { ...e.deps, signal: ctl.signal, deadlineMs: ctl.deadlineMs, now: ctl.now, cleanupDeadlineMs: ctl.cleanupDeadlineMs, owns: ctl.owns, journal: ctl.journal.child('postgres') }) });
+  const r = await drive(qualify.createQualificationRunner(fd.deps).run({ live: true, sourceSha: SHA, custodyDir: privateDir(), scope: 'sql' }), tm, 80);
+  assert.equal(r.verdict, 'FAIL');
+  const recs = readJournal(r.journal.path);
+  assert.equal(recs.filter((x) => x.event === 'resource-acquired').length, 1, 'same-ID results never duplicate the acknowledgment');
+  assert.equal(e.rms().length, 1); assert.ok(e.rms()[0].endsWith(T02_ID));
+  assert.ok(r.owned.every((x) => x.ownerReceiptId === T02_ID || x.ownerReceiptId === null) );
+});
+
+// ---------------------------------------------------------------- IF-E1-22 T02: createSqlHarness port gate, liveDeps.acquireSql control, fresh-control release
+test('IF-E1-22 T02 guardFixturePort: refused BEFORE invocation at/after the deadline; a call started earlier keeps its permit/receipt and sync return', async () => {
+  const clock = { t: 0 }; const calls = [];
+  const ctx = { checkpoint: () => { if (clock.t >= 100) throw Object.assign(new Error('group-timeout'), { code: 'group-timeout' }); } };
+  const port = {
+    consumePermit(p) { calls.push('consume'); clock.t = 150; return { kind: 'ok', value: p }; }, // time crosses DURING the call
+    async inspectOperation() { calls.push('inspect'); clock.t = 150; return { kind: 'refused', code: 'not-authorized' }; },
+    marker: 7,
+  };
+  const g = fixtureDb.guardFixturePort(ctx, port);
+  assert.equal(g.marker, 7);
+  const r = g.consumePermit('permit');
+  assert.deepEqual(r, { kind: 'ok', value: 'permit' }, 'sync return preserved and never thrown away after the call returned');
+  assert.throws(() => g.consumePermit('p2'), (e) => e.code === 'group-timeout'); assert.deepEqual(calls, ['consume'], 'refused before invocation');
+  assert.equal(typeof r.then, 'undefined');
+  clock.t = 0;
+  const pending = g.inspectOperation();
+  assert.ok(pending instanceof Promise);
+  assert.deepEqual(await pending, { kind: 'refused', code: 'not-authorized' }, 'an in-flight async call keeps its actual result (oracle unchanged)');
+  await assert.rejects(() => g.inspectOperation(), (e) => e.code === 'group-timeout');
+  assert.deepEqual(calls, ['consume', 'inspect']);
+  assert.equal(fixtureDb.guardFixturePort(ctx, null), null);
+  // source gate: every fixture-initiated port constructor is wrapped, post/lookup/synthetic/adminTx check first, teardown does not use the gate
+  const src = srcText('./fixture-db.mjs');
+  assert.ok(/const createUsageCustody = \(\.\.\.a\) => guardFixturePort\(ctx, rawCreateUsageCustody/.test(src) && /const createUsageCustodyOperator = \(\.\.\.a\) => guardFixturePort\(ctx, rawCreateUsageCustodyOperator/.test(src));
+  assert.equal(src.match(/rawCreateUsageCustody\(/g).length, 1, 'the only raw port construction is the guarded constructor; wrongRoleOrDatabase uses the guarded name');
+  assert.equal(src.match(/rawCreateUsageCustodyOperator\(/g).length, 1);
+});
+
+test('IF-E1-22 T02 liveDeps.acquireSql forwards signal/deadline/now/cleanupDeadline/owns to createFixtureDb', async () => {
+  const captured = [];
+  const seams = {
+    cmd: () => ({ ok: true, stdout: '', stderr: '' }),
+    lazy: async (rel) => (rel === './fixture-db.mjs' ? { createFixtureDb: async (adm, d) => { captured.push(d); return Object.freeze({}); } } : esm(rel)),
+    pkg: async (n) => ({ pg: { default: { Client: class {}, Pool: class {} } }, '@offscreen/db': { createDatabase() {} }, '@offscreen/db/migrate': { applyMigrations() {} } })[n],
+  };
+  const dir = privateDir();
+  const live = qualify.liveDeps({ live: true, sourceSha: SHA, custodyDir: dir }, OK_ENV, seams);
+  const ctl = { signal: new AbortController().signal, deadlineMs: 5, now: () => 1, cleanupDeadlineMs: 9, owns: () => true, journal: { child: () => ({ append() {} }) } };
+  await live.fixtures.acquireSql({ ok: true, live: true, custodyDir: dir, sourceSha: SHA }, ctl);
+  const d = captured[0];
+  assert.equal(d.signal, ctl.signal); assert.equal(d.deadlineMs, 5); assert.equal(d.now, ctl.now); assert.equal(d.cleanupDeadlineMs, 9); assert.equal(d.owns, ctl.owns);
+});
+
+test('IF-E1-22 T02 createFixtureDb seam: no next grant after time crosses; release after an aborted case uses the fresh control; an unresolved registry withholds rm', async () => {
+  const clock = { t: 0 };
+  const setup = async () => {
+    const b = await T05.build();
+    const owner = b.deps.resource; const stats = { rel: 0, qs: [] };
+    const origRel = owner.releasePostgresDockerResource;
+    owner.releasePostgresDockerResource = async (x) => { stats.rel += 1; return origRel(x); };
+    const created = await owner.createPostgresDockerResource();
+    const obs = created.resource.adminObserver; const origConnect = obs.connectClient;
+    obs.connectClient = async () => { const c = await origConnect(); const q = c.query; c.query = async (t, p) => { stats.qs.push(t); return q(t, p); }; return c; };
+    return { b, stats };
+  };
+  const control = (D, G) => ({ signal: new AbortController().signal, deadlineMs: D, now: () => clock.t, cleanupDeadlineMs: G, owns: () => clock.t < G });
+  // 1) deadline crossed by the second migration: no grant statement is ever sent
+  clock.t = 0;
+  const a = await setup(); let migs = 0;
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, { ...a.b.deps, ...control(100, 110), applyMigrations: async () => { migs += 1; if (migs === 2) clock.t = 105; } }), (e) => e.code === 'group-timeout');
+  assert.ok(!a.stats.qs.some((t) => /CREATE ROLE|GRANT /.test(t)), 'no next grant after the deadline');
+  assert.equal(a.stats.rel, 0); // partial cleanup path (not release) removed the fixture
+  // 2) release after an aborted/expired case runs under the runner's fresh control
+  clock.t = 0;
+  const r = await setup();
+  const ctx = await fixtureDb.createFixtureDb(ADM, { ...r.b.deps, ...control(100, 110) });
+  const ac = new AbortController();
+  ctx.attach({ signal: ac.signal, deadlineMs: 200, now: () => clock.t, cleanupDeadlineMs: 210, owns: () => false }); ac.abort(); clock.t = 300;
+  assert.throws(() => ctx.checkpoint(), (e) => e.code === 'aborted');
+  assert.equal(await ctx.release({ signal: new AbortController().signal, deadlineMs: 330, now: () => clock.t, cleanupDeadlineMs: 340, owns: () => true }), true);
+  assert.equal(r.stats.rel, 1);
+  // a release with no cleanup authority removes nothing and is not memoized
+  clock.t = 0;
+  const n = await setup();
+  const c3 = await fixtureDb.createFixtureDb(ADM, { ...n.b.deps, ...control(100, 110) });
+  clock.t = 500;
+  assert.equal(await c3.release(), false); assert.equal(n.stats.rel, 0);
+  // 3) an unresolved (failed) registry disposal withholds rm
+  clock.t = 0;
+  const u = await setup();
+  const c4 = await fixtureDb.createFixtureDb(ADM, { ...u.b.deps, ...control(100, 110) });
+  c4.registry.register('x', 'bad', async () => { throw new Error('dispose'); });
+  assert.equal(await c4.release({ signal: new AbortController().signal, deadlineMs: 50, now: () => clock.t, cleanupDeadlineMs: 60, owns: () => true }), false);
+  assert.equal(u.stats.rel, 0, 'no owner removal while a handle disposal failed');
+});
