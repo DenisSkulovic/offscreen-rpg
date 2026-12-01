@@ -107,6 +107,58 @@ function buildExpectedPersistedDispatchReceipt(
   };
 }
 
+/**
+ * Validates persisted dispatch identity from the original operation and attempt rows only.
+ * Revisions come from the operation, not from the stored receipt. Does not build a permit.
+ */
+export function validateStoredDispatchIdentity(
+  operation: typeof inferenceOperation.$inferSelect,
+  attempt: typeof inferenceAttempt.$inferSelect,
+): boolean {
+  if (
+    attempt.operationId !== operation.id ||
+    attempt.routeHash !== operation.routeHash ||
+    attempt.dispatchAt === null ||
+    !Number.isSafeInteger(attempt.dispatchAt.getTime()) ||
+    attempt.dispatchHash === null ||
+    typeof attempt.dispatchReceipt !== 'object' ||
+    attempt.dispatchReceipt === null ||
+    Array.isArray(attempt.dispatchReceipt)
+  ) {
+    return false;
+  }
+  let activityId: string;
+  try {
+    activityId = bufferToUtf8(attempt.activityId);
+    if (!bufferEquals(attempt.activityId, encodeOpaqueUtf8(activityId))) {
+      return false;
+    }
+  } catch {
+    return false;
+  }
+  const expected = buildExpectedPersistedDispatchReceipt(
+    operation,
+    attempt,
+    activityId,
+    {
+      platformRevision: operation.platformRevision,
+      grantRevision: operation.grantRevision,
+    },
+  );
+  if (expected === null) {
+    return false;
+  }
+  try {
+    const storedCanonical = sha256CanonicalJson(attempt.dispatchReceipt);
+    return (
+      storedCanonical === sha256CanonicalJson(expected) &&
+      storedCanonical === attempt.dispatchHash
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function dispatchPermitIdentityMatches(
   permitReceipt: DispatchReceipt,
   attempt: typeof inferenceAttempt.$inferSelect,

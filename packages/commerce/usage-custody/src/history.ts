@@ -20,11 +20,18 @@ import {
 } from '@offscreen/usage-policy/budget-policy';
 import type {
   CustodyCode,
-  LegacyFactEvidence,
-  LegacyFactVerification,
   Result,
 } from './contracts.js';
 import { sha256CanonicalJson } from './encoding.js';
+import type { VerifyLegacyFact } from './legacy-cutover.js';
+import {
+  CANDIDATE_FETCH_LIMIT,
+  legacyScopePredicate,
+  MAX_HISTORY_CANDIDATES,
+  safeInstantMs,
+  selectorMatches,
+} from './legacy-history.js';
+import { classificationFromOperationPlan } from './new-history.js';
 import {
   inferenceAttempt,
   inferenceOperation,
@@ -39,12 +46,7 @@ import type {
   ScopePublicationHistoryVerifier,
 } from './scope-policies.js';
 
-export type LegacyHistoricalFactVerifier = (
-  evidence: LegacyFactEvidence,
-) => Promise<LegacyFactVerification>;
-
-const MAX_HISTORY_CANDIDATES = 10_000;
-const CANDIDATE_FETCH_LIMIT = MAX_HISTORY_CANDIDATES + 1;
+export type LegacyHistoricalFactVerifier = VerifyLegacyFact;
 
 const UNRESOLVED_ATTEMPT_STATES = new Set([
   'reserved',
@@ -87,40 +89,6 @@ export function definitionStableBudgetKey(
   ].join('\u0000');
 }
 
-function selectorMatches(
-  selector: BudgetSelectorV1 | undefined,
-  classification: UsageClassificationV1,
-): boolean {
-  if (!selector) {
-    return true;
-  }
-  if (
-    selector.capability !== undefined &&
-    selector.capability !== classification.capability
-  ) {
-    return false;
-  }
-  if (selector.route !== undefined && selector.route !== classification.route) {
-    return false;
-  }
-  if (selector.model !== undefined && selector.model !== classification.model) {
-    return false;
-  }
-  if (
-    selector.provider !== undefined &&
-    selector.provider !== classification.provider
-  ) {
-    return false;
-  }
-  if (
-    selector.purpose !== undefined &&
-    selector.purpose !== classification.purpose
-  ) {
-    return false;
-  }
-  return true;
-}
-
 function definitionAppliesToScope(
   definition: UsageBudgetPolicyV1,
   scope: BudgetScopeV1,
@@ -133,17 +101,6 @@ function definitionAppliesToScope(
     return scopeKey === 'platform';
   }
   return true;
-}
-
-function safeInstantMs(value: Date | null | undefined): number | null {
-  if (value === null || value === undefined) {
-    return null;
-  }
-  const ms = value.getTime();
-  if (!Number.isSafeInteger(ms)) {
-    return null;
-  }
-  return ms;
 }
 
 function checkedAdd(
@@ -241,39 +198,6 @@ function legacyClassificationFromAttempt(
   };
 }
 
-function classificationFromOperationPlan(
-  operation: typeof inferenceOperation.$inferSelect,
-): UsageClassificationV1 | null {
-  if (typeof operation.plan !== 'object' || operation.plan === null) {
-    return null;
-  }
-  const plan = operation.plan as {
-    classification?: UsageClassificationV1;
-  };
-  if (!plan.classification) {
-    return null;
-  }
-  const c = plan.classification;
-  if (c.accountId !== operation.accountId) {
-    return null;
-  }
-  if (c.storyId !== operation.storyId) {
-    return null;
-  }
-  if (c.purpose !== operation.purpose) {
-    return null;
-  }
-  return {
-    capability: c.capability,
-    route: c.route,
-    model: c.model,
-    provider: c.provider,
-    purpose: c.purpose,
-    accountId: c.accountId,
-    storyId: c.storyId,
-  };
-}
-
 async function readDbNowMs(tx: Transaction): Promise<number | null> {
   const [clock] = await tx
     .select({ now: sql<Date>`clock_timestamp()` })
@@ -290,22 +214,6 @@ async function readDbNowMs(tx: Transaction): Promise<number | null> {
     return safeInstantMs(legacyClock.now);
   }
   return safeInstantMs(clock.now);
-}
-
-function legacyScopePredicate(
-  scope: BudgetScopeV1,
-  scopeKey: BudgetScopeKeyV1,
-) {
-  if (scope === 'platform') {
-    return sql`true`;
-  }
-  if (scope === 'account') {
-    return eq(storytellerAttempt.accountId, scopeKey);
-  }
-  return or(
-    eq(storytellerAttempt.storyId, scopeKey),
-    isNull(storytellerAttempt.storyId),
-  );
 }
 
 function newOperationScopePredicate(
