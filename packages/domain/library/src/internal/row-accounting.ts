@@ -4,6 +4,12 @@
 // EVERY persisted column's logical value (null for SQL null). A declared column
 // missing from the supplied row is corruption, never silently omitted.
 import { LibraryError } from '../server/capture.js';
+import {
+  BUDGET_BINDING_CANONICAL_UTF8_CAP,
+  MUTATION_CANONICAL_UTF8_CAP,
+  OPENING_REFERENCE_ORIGINAL_AGGREGATE_UTF8_CAP,
+  PASSAGE_PREPARATION_CANONICAL_UTF8_CAP,
+} from './capacity.js';
 
 export type ColumnKind = 'uuid' | 'text' | 'int' | 'bigint' | 'jsonb' | 'timestamp' | 'canonical';
 
@@ -303,16 +309,17 @@ export const ROW_CAPS: Readonly<Record<string, number>> = {
 };
 
 /**
- * Physical UTF-8 byte cap of each canonical-text payload column. Separate from
- * the complete-row cap; a canonical text can never exceed its row cap, and the
- * binding text is a small tuple. Narrowed per owner by later tasks if needed.
+ * Physical UTF-8 byte cap of each canonical-text payload column. Separate from,
+ * and tighter than, the complete-row cap; values come from capacity.ts. The
+ * opening/reference constant is applied by publication.ts to the same canonical
+ * request text that is stored in request_canonical.
  */
 export const CANONICAL_TEXT_CAPS: Readonly<Record<string, number>> = {
-  'library_mutation.request_canonical': 160 * KIB,
-  'library_preparation.request_canonical': 1024 * KIB,
-  'library_opening_preparation.request_canonical': 2048 * KIB,
-  'library_reference_preparation.request_canonical': 2048 * KIB,
-  'library_budget_charge.binding_canonical': 4 * KIB,
+  'library_mutation.request_canonical': MUTATION_CANONICAL_UTF8_CAP,
+  'library_preparation.request_canonical': PASSAGE_PREPARATION_CANONICAL_UTF8_CAP,
+  'library_opening_preparation.request_canonical': OPENING_REFERENCE_ORIGINAL_AGGREGATE_UTF8_CAP,
+  'library_reference_preparation.request_canonical': OPENING_REFERENCE_ORIGINAL_AGGREGATE_UTF8_CAP,
+  'library_budget_charge.binding_canonical': BUDGET_BINDING_CANONICAL_UTF8_CAP,
 };
 
 const MAX_DEPTH = 64;

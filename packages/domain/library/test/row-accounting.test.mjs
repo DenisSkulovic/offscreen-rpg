@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { describe, it } from 'node:test';
 import { LibraryError } from '../dist/server/capture.js';
+import * as capacity from '../dist/internal/capacity.js';
 import * as schema from '../dist/persistence/schema.js';
 import {
+  CANONICAL_TEXT_CAPS,
   ROW_CAPS,
   ROW_COLUMNS,
   assertProspectiveRowFits,
@@ -151,8 +153,8 @@ describe('LIB-E1-R06 T01 row accounting (pure)', () => {
     refuses(() => measureRowBytes('library_mutation', mutation('[1, 2]')), 'corrupt'); // not exact re-encoding
     refuses(() => measureRowBytes('library_mutation', mutation('{"a":1}')), 'corrupt'); // not a tuple
     refuses(() => measureRowBytes('library_mutation', mutation('not json')), 'corrupt');
-    // physical canonical text cap enforced separately (text > 160 KiB)
-    refuses(() => measureRowBytes('library_mutation', mutation(JSON.stringify(['a'.repeat(161 * KIB)]))), 'limit-exceeded');
+    // physical canonical text cap enforced separately (text > 128 KiB)
+    refuses(() => measureRowBytes('library_mutation', mutation(JSON.stringify(['a'.repeat(129 * KIB)]))), 'limit-exceeded');
     // binding text is a canonical column too
     refuses(() => measureRowBytes('library_budget_charge', charge({ bindingCanonical: '[ ]' })), 'corrupt');
   });
@@ -167,3 +169,65 @@ describe('LIB-E1-R06 T01 row accounting (pure)', () => {
     refuses(() => assertProspectiveRowFits('library_scope', cur, { bucket: undefined }), 'corrupt');
   });
 });
+
+describe('physical canonical text caps (LIB-E1-R06 correction 4)', () => {
+  it('CANONICAL_TEXT_CAPS is pinned to capacity.ts constants', () => {
+    assert.deepEqual({ ...CANONICAL_TEXT_CAPS }, {
+      'library_mutation.request_canonical': capacity.MUTATION_CANONICAL_UTF8_CAP,
+      'library_preparation.request_canonical': capacity.PASSAGE_PREPARATION_CANONICAL_UTF8_CAP,
+      'library_opening_preparation.request_canonical': capacity.OPENING_REFERENCE_ORIGINAL_AGGREGATE_UTF8_CAP,
+      'library_reference_preparation.request_canonical': capacity.OPENING_REFERENCE_ORIGINAL_AGGREGATE_UTF8_CAP,
+      'library_budget_charge.binding_canonical': capacity.BUDGET_BINDING_CANONICAL_UTF8_CAP,
+    });
+    assert.equal(CANONICAL_TEXT_CAPS['library_mutation.request_canonical'], 128 * KIB);
+    assert.equal(CANONICAL_TEXT_CAPS['library_preparation.request_canonical'], 512 * KIB);
+    assert.equal(CANONICAL_TEXT_CAPS['library_opening_preparation.request_canonical'], 1536 * KIB);
+    assert.equal(CANONICAL_TEXT_CAPS['library_budget_charge.binding_canonical'], 3 * KIB);
+  });
+
+  const textOfBytes = (n) => JSON.stringify(['a'.repeat(n - 4)]); // ["..."] = n bytes
+  const cases = [
+    ['library_mutation', 'requestCanonical', 'request_canonical'],
+    ['library_preparation', 'requestCanonical', 'request_canonical'],
+    ['library_opening_preparation', 'requestCanonical', 'request_canonical'],
+    ['library_reference_preparation', 'requestCanonical', 'request_canonical'],
+    ['library_budget_charge', 'bindingCanonical', 'binding_canonical'],
+  ];
+  for (const [table, key, sql] of cases) {
+    it(`${table}.${sql}: cap passes physical check, cap+1 refused independent of row cap`, () => {
+      const cap = CANONICAL_TEXT_CAPS[`${table}.${sql}`];
+      assert.ok(cap < ROW_CAPS[table], 'physical cap tighter than row cap');
+      const base = Object.fromEntries(ROW_COLUMNS[table].map(([k, , kind]) => [k, kind === 'uuid' ? id(1) : kind === 'text' ? 't' : kind === 'int' ? 1 : kind === 'bigint' ? 1n : kind === 'canonical' ? '[]' : {}]));
+      const ok = { ...base, [key]: textOfBytes(cap) };
+      assert.equal(Buffer.byteLength(ok[key]), cap);
+      // at the cap: no physical refusal (row-level refusal is allowed only for the 4 KiB-row budget table)
+      try {
+        measureRowBytes(table, ok);
+      } catch (e) {
+        assert.fail(`physical refusal at cap: ${e}`);
+      }
+      const over = { ...base, [key]: textOfBytes(cap + 1) };
+      assert.equal(Buffer.byteLength(over[key]), cap + 1);
+      // refused by measure (physical check), not by the row cap
+      refuses(() => measureRowBytes(table, over), 'limit-exceeded');
+      // a row cap alone would admit it for every table except budget_charge (row cap 4 KiB, text cap+1 = 3 KiB+1 fits)
+      assert.ok(cap + 1 + 4 * KIB < ROW_CAPS[table] + 1 || table === 'library_budget_charge');
+    });
+  }
+
+  it('physical check precedes parse: oversize non-JSON is limit-exceeded, not corrupt', () => {
+    for (const [table, key, sql] of cases) {
+      const cap = CANONICAL_TEXT_CAPS[`${table}.${sql}`];
+      const base = Object.fromEntries(ROW_COLUMNS[table].map(([k, , kind]) => [k, kind === 'uuid' ? id(1) : kind === 'text' ? 't' : kind === 'int' ? 1 : kind === 'bigint' ? 1n : kind === 'canonical' ? '[]' : {}]));
+      refuses(() => measureRowBytes(table, { ...base, [key]: 'x'.repeat(cap + 1) }), 'limit-exceeded');
+      refuses(() => measureRowBytes(table, { ...base, [key]: 'x'.repeat(10) }), 'corrupt');
+    }
+  });
+
+  it('text above the old wider mutation cap but within row cap is no longer admitted', () => {
+    const between = textOfBytes(130 * KIB); // > 128 KiB physical, < 160 KiB row cap
+    const row = mutation(between);
+    refuses(() => assertRowFits('library_mutation', row), 'limit-exceeded');
+  });
+});
+
