@@ -424,4 +424,76 @@ describe('resolution command root gate (PX-E1-06 T01)', () => {
     expect(puts()).toHaveLength(2);
     unsub();
   });
+
+  it('marked receipt 503 suspends the owner fence only: resource gate, frozen operation and PUT count are unchanged; same-owner resume then explicit retry resends once', async () => {
+    snapshotVersion = 1;
+    const hold = deferred<Reply>();
+    let putCount = 0;
+    let receiptStatus = 404;
+    route = (c) => {
+      if (c.method === 'PUT') {
+        putCount += 1;
+        return putCount === 1 ? hold.promise : { status: 429 };
+      }
+      return c.path.endsWith('/receipt') ? { status: receiptStatus, body: {} } : snapshotReply();
+    };
+    const { obs, unsub } = await openObserver();
+    const { result, rerender } = mount();
+    await act(async () => result.current.submitChoice(choice));
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    closeGate();
+    await act(async () => {
+      hold.resolve({ status: 200, body: makeStorySnapshot({ viewVersion: 99 }) });
+    });
+    await waitFor(() => expect(result.current.intentStatus).toBe('awaiting_ack'));
+    const first = puts()[0]!;
+    const rawBefore = sessionStorage.getItem(storageKey);
+    expect(rawBefore).not.toBeNull();
+    await recoverRoot(obs);
+    const recovered = getResourceGate(owner.queryClient, ref);
+    expect(recovered.refused).toBe(false);
+    const staleCapture = owner.capture;
+
+    // The recovery-triggered receipt check now meets a MARKED 503.
+    receiptStatus = 503;
+    const receiptsBefore = receiptCalls().length;
+    rerender({ admission: admission() });
+    await waitFor(() => expect(receiptCalls().length).toBe(receiptsBefore + 1));
+    await waitFor(() => expect(owner.fence.state).toBe('suspended'));
+    expect(owner.fence.isCurrent(staleCapture)).toBe(false);
+    // Resource authority is independent: identical gate, no new refusal watermark.
+    expect(getResourceGate(owner.queryClient, ref)).toEqual(recovered);
+    expect(sessionStorage.getItem(storageKey)).toBe(rawBefore);
+    expect(puts()).toHaveLength(1);
+
+    // Authoritative same-owner revalidation keeps resource custody as recovery left it.
+    expect(owner.fence.resumeSame(owner.capture.ref.tag)).toBe(true);
+    expect(owner.fence.state).toBe('active');
+    expect(getResourceGate(owner.queryClient, ref)).toEqual(recovered);
+    expect(sessionStorage.getItem(storageKey)).toBe(rawBefore);
+    expect(puts()).toHaveLength(1);
+
+    // Only an explicit same-ID retry sends, exactly once, with the original body.
+    const resumed = owner.fence.capture();
+    expect(resumed).not.toBe(staleCapture);
+    const root = captureResourceGate(owner.queryClient, ref, resumed);
+    expect(root).not.toBeNull();
+    rerender({ admission: { root, isCurrentMode: () => modeOpen } });
+    await act(async () => new Promise((r) => setTimeout(r, 20)));
+    expect(puts()).toHaveLength(1);
+    // The 503 neither settled nor authorized anything: the operation is still awaiting ack.
+    expect(result.current.intentStatus).toBe('awaiting_ack');
+    const fresh = result.current.retryFrozen;
+    act(() => {
+      fresh();
+      fresh();
+    });
+    await waitFor(() => expect(puts()).toHaveLength(2));
+    expect(puts()[1]!.path).toBe(first.path);
+    expect(puts()[1]!.body).toEqual(first.body);
+    await act(async () => new Promise((r) => setTimeout(r, 20)));
+    expect(puts()).toHaveLength(2);
+    expect(getResourceGate(owner.queryClient, ref)).toEqual(recovered);
+    unsub();
+  });
 });
