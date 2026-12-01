@@ -6,7 +6,17 @@ import {
 import { queryKeys } from './query-keys';
 import { STALE } from './query-defaults';
 import { webFetch } from './web-transport';
-import { assertCurrentOwner, type OwnerCapture } from './web-owner';
+import {
+  assertCurrentOwner,
+  WebOwnerInactive,
+  type OwnerCapture,
+} from './web-owner';
+import {
+  assertResourceRead,
+  issueResourceRead,
+  observeResourceRefusal,
+  recordResourceRead,
+} from './resource-read-authority';
 
 /** `undefined` = latest page; positive int = older-than sequence cursor. */
 export type StoryHistoryPageParam = number | undefined;
@@ -16,6 +26,8 @@ export async function readStoryHistoryPage(
   storyId: string,
   before: StoryHistoryPageParam,
   signal?: AbortSignal,
+  /** Trusted returned domain 404 only; invoked synchronously before the read error. */
+  onRefusal?: () => void,
 ): Promise<StoryHistory> {
   const query = before === undefined ? '' : `?before=${before}`;
   const response = await webFetch(
@@ -24,6 +36,7 @@ export async function readStoryHistoryPage(
     signal === undefined ? {} : { signal },
   );
   if (!response.ok) {
+    if (response.status === 404) onRefusal?.();
     const error = new Error('Unavailable') as Error & { status: number };
     error.status = response.status;
     throw error;
@@ -41,8 +54,31 @@ export function storyHistoryInfiniteOptions(
 ) {
   return infiniteQueryOptions({
     queryKey: queryKeys.storyHistory(viewerId, storyId),
-    queryFn: ({ pageParam, signal }) =>
-      readStoryHistoryPage(capture, storyId, pageParam, signal),
+    queryFn: async ({ client, pageParam, signal }) => {
+      const ticket = issueResourceRead(
+        client,
+        { viewerId, storyId, kind: 'history' },
+        capture,
+        signal,
+      );
+      const page = await readStoryHistoryPage(
+        capture,
+        storyId,
+        pageParam,
+        signal,
+        () => {
+          observeResourceRefusal(client, ticket, signal);
+        },
+      );
+      if (!assertResourceRead(client, ticket, signal)) {
+        throw new WebOwnerInactive('History read predates the refusal barrier');
+      }
+      recordResourceRead(client, ticket, {
+        input: pageParam ?? null,
+        next: page.nextBefore,
+      });
+      return page;
+    },
     initialPageParam: undefined as StoryHistoryPageParam,
     getNextPageParam: (last) => last.nextBefore ?? undefined,
     staleTime: STALE.historyOrSettingsMs,

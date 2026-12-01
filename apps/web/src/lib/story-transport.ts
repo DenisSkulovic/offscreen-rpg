@@ -47,6 +47,8 @@ export async function readStorySnapshot(
   capture: OwnerCapture,
   storyId: string,
   signal?: AbortSignal,
+  /** Trusted returned domain 404 only; invoked synchronously before the read error. */
+  onRefusal?: () => void,
 ) {
   let response: Response;
   try {
@@ -70,6 +72,7 @@ export async function readStorySnapshot(
     throw error;
   }
   if (!response.ok) {
+    if (response.status === 404) onRefusal?.();
     throw new StorySnapshotReadError(response.status);
   }
   const parsed = storySnapshotSchema.parse(await response.json());
