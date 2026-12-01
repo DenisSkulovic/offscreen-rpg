@@ -137,7 +137,7 @@ test('open seed members still refuse explicitly (NOT implemented, never faked)',
     assert.match(src, new RegExp(`${m}: unimplemented\\('${m}'\\)`));
   }
   // R12-05 part a: these members are now wired to the real scenario seeds (no longer seed-unimplemented).
-  for (const m of ['seedHistory', 'seedMixedSuccessor', 'seedSubstitution', 'seedNamespaceSwap']) {
+  for (const m of ['seedHistory', 'seedMixedSuccessor', 'seedSubstitution', 'seedNamespaceSwap', 'seedOpeningNamespaceSwap']) {
     assert.doesNotMatch(src, new RegExp(`${m}: unimplemented`));
   }
   assert.match(src, /seedHistoryScenario\(caseId\)/);

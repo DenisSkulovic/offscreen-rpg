@@ -16,7 +16,7 @@ import { composeFixture } from './composition.js';
 import type { OriginLedger } from './native-observations.js';
 import {
   createSeedLifecycle, JourneySeedError, type AdmittedReference, type ContinuedMission, type MissionCtx, type OpenedMission, type PublishedScene,
-  type SeedLifecycle, type HistoryScenario, type MixedSuccessorScenario, type SubstitutionScenario, type NamespaceSwapScenario,
+  type SeedLifecycle, type HistoryScenario, type MixedSuccessorScenario, type SubstitutionScenario, type NamespaceSwapScenario, type OpeningNamespaceSwapScenario,
 } from './native-seeds.js';
 import type {
   NativeCaseHost, NativeHistorySeed, NativeIntentSeed, NativeMixedSuccessorSeed, NativeOriginCounts, NativeSeedPort, NativeSql,
@@ -215,6 +215,7 @@ export type NativeSeedMissionMembers = Readonly<{
   /** R12-05 part a: typed scenario seeds for part c (decorator/namespace cases); no case logic here. */
   seedSubstitution: (caseId?: string) => Promise<SubstitutionScenario>;
   seedNamespaceSwap: (caseId?: string) => Promise<NamespaceSwapScenario>;
+  seedOpeningNamespaceSwap: (caseId?: string) => Promise<OpeningNamespaceSwapScenario>;
   /** Richer typed history scenario (the NativeHistorySeed fields are a projection of it). */
   seedHistory: (caseId?: string) => Promise<NativeHistorySeed & Readonly<{ scenario: HistoryScenario }>>;
   seedMixedSuccessor: (caseId: string) => Promise<NativeMixedSuccessorSeed & Readonly<{ scenario: MixedSuccessorScenario }>>;
@@ -259,6 +260,7 @@ function createSeedPort(deps: NativeJourneyHostDeps, compose: NativeCaseHost['co
     },
     seedSubstitution: (caseId = 'a3-substitution') => lifecycle.seedSubstitutionScenario(caseId),
     seedNamespaceSwap: (caseId = 'a3-namespace-swap') => lifecycle.seedNamespaceSwapScenario(caseId),
+    seedOpeningNamespaceSwap: (caseId = 'a3-opening-namespace-swap') => lifecycle.seedOpeningNamespaceSwapScenario(caseId),
   };
 }
 

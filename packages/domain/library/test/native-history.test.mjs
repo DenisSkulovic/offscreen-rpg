@@ -580,3 +580,34 @@ for (const [kind, id] of [['opening', 'a3-opening-partial-restart'], ['reference
     });
   });
 }
+
+// ---- R12-05 group B: opening swapped-mapping executor against a RECORDING host (NOT native).
+function openingSwapHost({ identical = true, descChange = false, leak = false, code = 'conflict', rowChange = false } = {}) {
+  const counts = { S: { get: 0, head: 0, put: 0, other: 0 }, W: { get: 0, head: 0, put: 0, other: 0 } };
+  let desc = 0; let rows = 0;
+  const composeFn = ({ variant }) => ({ observations: { origin: [], originUnderTransaction: [], observerErrors: [] }, database: {},
+    service: { publication: { prepareOpening: async () => {
+      if (variant === 'swapped') { if (leak) counts.W.get += 1; if (descChange) desc += 1; if (rowChange) rows += 1; if (code === 'none') return 'p'; throw new LibraryError(code); }
+      return 'prep';
+    } } } });
+  const mk = (id) => ({ ownerId: 'o', intentId: id, key: {}, scope: { scopeId: id } });
+  const sc = { story: { reserved: mk('S') }, world: { reserved: mk('W') }, scopesDistinct: true, identicalDocument: true, identicalRevision: identical, scopes: { story: { scopeId: 'S' }, world: { scopeId: 'W' } } };
+  const host = { target: authorizedTarget(), compose: composeFn, originCounts: async () => ({ S: { ...counts.S }, W: { ...counts.W } }), seed: { seedOpeningNamespaceSwap: async () => sc },
+    openSession: async () => ({ query: async (t, v) => (/library_scope/.test(t) ? { rows: [{ namespace_digest: `${v[0]}${desc}`, namespace_descriptor: `${v[0]}-d${desc}` }] } : { rows: [{ n: rows }] }), close: async () => {} }) };
+  return host;
+}
+describe('opening namespace swap executor (recording host, NOT native)', () => {
+  const run = (o) => runNativeHistoryCase(def('a3-opening-swapped-mapping'), openingSwapHost(o));
+  it('identical revision in two distinct scopes, conflict, nothing changed, zero origin: PASS', async () => {
+    const r = await run({}); assert.equal(r.status, 'PASS', JSON.stringify(r));
+  });
+  it('non-identical revision is never PASS', async () => { assert.notEqual((await run({ identical: false })).status, 'PASS'); });
+  it('descriptor changed after refusal: FAIL', async () => { assert.equal((await run({ descChange: true })).status, 'FAIL'); });
+  it('origin send during refused replay: FAIL', async () => { assert.equal((await run({ leak: true })).status, 'FAIL'); });
+  it('refusal code not conflict: FAIL', async () => { assert.equal((await run({ code: 'not-found' })).status, 'FAIL'); });
+  it('no refusal at all: FAIL', async () => { assert.equal((await run({ code: 'none' })).status, 'FAIL'); });
+  it('missing seed accessor: HOLD', async () => {
+    const h = openingSwapHost(); delete h.seed.seedOpeningNamespaceSwap;
+    assert.equal((await runNativeHistoryCase(def('a3-opening-swapped-mapping'), h)).status, 'HOLD');
+  });
+});

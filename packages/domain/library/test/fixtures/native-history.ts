@@ -15,7 +15,7 @@ import { nativeWritePolicy } from './native-policy.js';
 import type { KnowledgeView, MissionScope, UUID } from '@offscreen/library/contracts';
 import { LibraryError } from '@offscreen/library/server';
 import type { ComposeFixtureInput, ComposeFixtureResult } from './composition.js';
-import type { MixedSuccessorScenario, NamespaceSwapScenario, SubstitutionScenario } from './native-seeds.js';
+import type { MixedSuccessorScenario, NamespaceSwapScenario, OpeningNamespaceSwapScenario, SubstitutionScenario } from './native-seeds.js';
 import type { BodyTerminalComparison, OriginLedger } from './native-observations.js';
 import type { HistoryScenario, RevokeReceipt, AdmittedMember, AdmittedReference, OpenedMission } from './native-seeds.js';
 import { runFixtureInvocation } from './composition.js';
@@ -158,6 +158,8 @@ export type NativeSeedPort = Readonly<{
   /** Absent => the A3 substitution / namespace cases HOLD (missing observation). */
   seedSubstitution?: (caseId?: string) => Promise<SubstitutionScenario>;
   seedNamespaceSwap?: (caseId?: string) => Promise<NamespaceSwapScenario>;
+  /** Absent => a3-opening-swapped-mapping HOLDs (missing observation). */
+  seedOpeningNamespaceSwap?: (caseId?: string) => Promise<OpeningNamespaceSwapScenario>;
 }>;
 
 export type NativeCaseHost = Readonly<{
@@ -872,21 +874,7 @@ function swappedMapping(kind: 'opening' | 'reference', caseId: string) {
   return (host: NativeCaseHost) =>
     withSessions(host, async (control) => {
       if (kind === 'reference') return swappedReference(host, control, caseId);
-      // Opening: a fresh reserved opening on its admitted world; the swapped composition exchanges the complete descriptors.
-      const seed = await host.seed.seedOpening(caseId);
-      const rowsBefore = await countRows(control);
-      const originBefore = await host.originCounts();
-      const swapped = host.compose({ scenarioId: caseId, barrier: null, variant: 'swapped' });
-      const d = await refusalDetail(() => runFixtureInvocation(caseId, () => prepareOf(kind)(swapped, seed)));
-      const originD = originDeltas(originBefore, await host.originCounts());
-      return {
-        refusalIsLibraryError: libraryRefused(d),
-        refusalCodeActual: d.code,
-        foreignOriginProbes: originD.total,
-        originDeltaByScope: JSON.stringify(originD.byScope),
-        rowDelta: sumAbs(rowDeltas(rowsBefore, await countRows(control))),
-        originUnderTransaction: noTxOrigin(swapped),
-      };
+      return swappedOpening(host, control, caseId);
     });
 }
 
@@ -895,24 +883,34 @@ async function descriptorRow(control: NativeSql, scopeId: string): Promise<strin
   return rows.length === 1 ? JSON.stringify(rows[0]) : 'missing';
 }
 
+type SwapTarget = Readonly<{
+  kind: 'opening' | 'reference';
+  /** The intent replayed under the swapped composition; its scope is `idA`. */
+  seed: NativeIntentSeed;
+  idA: string;
+  idB: string;
+  scopesDistinct: boolean;
+  identicalDocument: boolean;
+  identicalRevision: boolean;
+}>;
+
 /** Two authorized scopes, same legitimate immutable revision; the owned SWAPPED namespace must refuse before ANY origin. */
-async function swappedReference(host: NativeCaseHost, control: NativeSql, caseId: string): Promise<NativeObservations> {
-  if (host.seed.seedNamespaceSwap === undefined) return {};
-  const sc = await host.seed.seedNamespaceSwap(caseId);
-  const idA = sc.a.reserved.scope.scopeId;
-  const idB = sc.b.reserved.scope.scopeId;
-  const recA = await descriptorRow(control, idA);
-  const recB = await descriptorRow(control, idB);
+async function swappedReplay(host: NativeCaseHost, control: NativeSql, caseId: string, t: SwapTarget): Promise<NativeObservations> {
+  const sameRevision = t.scopesDistinct && t.identicalDocument && t.identicalRevision;
+  // A non-identical revision is never the discriminator target: report the false observation and stop (no replay).
+  if (!sameRevision) return { scopesDistinctWithSameRevision: false };
+  const recA = await descriptorRow(control, t.idA);
+  const recB = await descriptorRow(control, t.idB);
   // Positive first: the ORIGINAL composition replays A's retained admitted preparation exactly.
   const original = host.compose({ scenarioId: `${caseId}-original`, barrier: null, variant: 'original' });
-  const positive = await refusalDetail(() => runFixtureInvocation(`${caseId}-original`, () => prepareOf('reference')(original, keyOf(sc.a.reserved))));
+  const positive = await refusalDetail(() => runFixtureInvocation(`${caseId}-original`, () => prepareOf(t.kind)(original, t.seed)));
   const rowsBefore = await countRows(control);
   const originBefore = await host.originCounts();
   const swapped = host.compose({ scenarioId: caseId, barrier: null, variant: 'swapped' });
-  const d = await refusalDetail(() => runFixtureInvocation(caseId, () => prepareOf('reference')(swapped, keyOf(sc.a.reserved))));
+  const d = await refusalDetail(() => runFixtureInvocation(caseId, () => prepareOf(t.kind)(swapped, t.seed)));
   const originD = originDeltas(originBefore, await host.originCounts());
   const out: Record<string, NativeObservation> = {
-    scopesDistinctWithSameRevision: sc.scopesDistinct && sc.identicalDocument && sc.identicalRevision,
+    scopesDistinctWithSameRevision: sameRevision,
     recordedDescriptorsDiffer: recA !== 'missing' && recB !== 'missing' && recA !== recB,
     originalReplayAuthorized: positive.code === 'no-refusal',
     refusalIsLibraryError: libraryRefused(d),
@@ -920,14 +918,33 @@ async function swappedReference(host: NativeCaseHost, control: NativeSql, caseId
     foreignOriginProbes: originD.total,
     originDeltaByScope: JSON.stringify(originD.byScope),
     rowDelta: sumAbs(rowDeltas(rowsBefore, await countRows(control))),
-    recordedDescriptorsUnchanged: recA === (await descriptorRow(control, idA)) && recB === (await descriptorRow(control, idB)),
+    recordedDescriptorsUnchanged: recA === (await descriptorRow(control, t.idA)) && recB === (await descriptorRow(control, t.idB)),
     originUnderTransaction: noTxOrigin(swapped),
   };
-  const dA = originD.byScope[idA];
-  const dB = originD.byScope[idB];
+  const dA = originD.byScope[t.idA];
+  const dB = originD.byScope[t.idB];
   if (dA !== undefined) out.originDeltaOwnedScope = dA;
   if (dB !== undefined) out.originDeltaForeignScope = dB;
   return out;
+}
+
+async function swappedReference(host: NativeCaseHost, control: NativeSql, caseId: string): Promise<NativeObservations> {
+  if (host.seed.seedNamespaceSwap === undefined) return {};
+  const sc = await host.seed.seedNamespaceSwap(caseId);
+  return swappedReplay(host, control, caseId, {
+    kind: 'reference', seed: keyOf(sc.a.reserved), idA: sc.a.reserved.scope.scopeId, idB: sc.b.reserved.scope.scopeId,
+    scopesDistinct: sc.scopesDistinct, identicalDocument: sc.identicalDocument, identicalRevision: sc.identicalRevision,
+  });
+}
+
+/** Opening: the premise document is a W1 reference member AND the Story's STORY_PROMPT.md; Story intent replayed swapped. */
+async function swappedOpening(host: NativeCaseHost, control: NativeSql, caseId: string): Promise<NativeObservations> {
+  if (host.seed.seedOpeningNamespaceSwap === undefined) return {};
+  const sc = await host.seed.seedOpeningNamespaceSwap(caseId);
+  return swappedReplay(host, control, caseId, {
+    kind: 'opening', seed: keyOf(sc.story.reserved), idA: sc.scopes.story.scopeId, idB: sc.scopes.world.scopeId,
+    scopesDistinct: sc.scopesDistinct, identicalDocument: sc.identicalDocument, identicalRevision: sc.identicalRevision,
+  });
 }
 
 async function executeAuthorizationSubstitution(host: NativeCaseHost): Promise<NativeObservations> {
@@ -1182,9 +1199,14 @@ export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
     title: 'Swapped valid mappings refuse before any foreign origin probe',
     routes: [], budget: BUDGET('a3-opening-swap'), execute: swappedMapping('opening', 'a3-opening-swapped-mapping'),
     discriminators: [
+      D('scopesDistinctWithSameRevision', 'W1 reference member and Story premise are the same immutable revision in two distinct scopes (SQL-observed)', true),
+      D('recordedDescriptorsDiffer', 'recorded complete descriptors of the two scopes differ', true),
+      D('originalReplayAuthorized', 'original composition replays the retained Story preparation first', true),
       D('refusalIsLibraryError', 'refused by a typed LibraryError', true), D('refusalCodeActual', 'namespace mismatch refuses with conflict', 'conflict'),
-      zero('foreignOriginProbes', 'zero GET/HEAD/PUT any scope (scoped delta)'),
-      zero('rowDelta', 'no changed scope or charge'), zero('originUnderTransaction', 'no origin in tx'),
+      zero('foreignOriginProbes', 'zero GET/HEAD/PUT any scope (scoped delta)'), zero('originDeltaOwnedScope', 'zero in the owned scope'),
+      zero('originDeltaForeignScope', 'zero in the foreign scope'),
+      zero('rowDelta', 'no changed scope or charge'), D('recordedDescriptorsUnchanged', 'recorded descriptors unchanged', true),
+      zero('originUnderTransaction', 'no origin in tx'),
     ],
   },
   {

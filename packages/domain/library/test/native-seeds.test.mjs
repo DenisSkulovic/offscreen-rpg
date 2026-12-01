@@ -730,3 +730,54 @@ test('seedNamespaceSwap: same document identity/content in two separately owned 
   await assert.rejects(() => one.lc.seedNamespaceSwapScenario('case-1'), { code: 'scope-pool-exhausted' });
   assert.ok(!one.log.some((l) => /^(tx-begin|createOwner|sql:INSERT)/.test(l)));
 });
+
+// ---- R12-05 group B: opening namespace swap seed (RECORDING adapters, NOT native).
+function openingSwapRig({ storyRevision = 'ab'.repeat(32), scopes = 2 } = {}) {
+  const o = scenarioRig({ scopes });
+  const q = o.env.openSql;
+  o.env.openSql = async (label) => {
+    const s = await q(label); const query = s.query;
+    return { ...s, query: async (text, v) => {
+      if (text.includes('FROM library_member_version v JOIN library_member_slot sl')) {
+        o.log.push(`premise-observe:${v[0]}`);
+        const worldLib = o.state.refData.libraryId;
+        const isWorld = v[0] === worldLib;
+        const scopeId = isWorld ? o.state.refData.namespace.scopeId : Object.values(o.state.opens)[0].namespace.scopeId;
+        return { rows: [{ scope_id: scopeId, document_id: v[1], revision_id: isWorld ? 'ab'.repeat(32) : storyRevision, generation: '1', namespace_digest: `${scopeId}-digest`, namespace_descriptor: `${scopeId}-descriptor` }] };
+      }
+      return query(text, v);
+    } };
+  };
+  o.lc = createSeedLifecycle(o.env);
+  return o;
+}
+
+test('seedOpeningNamespaceSwap: premise document id is the real deterministic derivation; W1 member body identical; two lifecycles in exactly two scopes (recording adapters, not native)', async () => {
+  const { openingPremiseDocumentId, STORY_PROMPT_BODY } = await import('../test-dist/fixtures/native-seeds.js');
+  const o = openingSwapRig();
+  const s = await o.lc.seedOpeningNamespaceSwapScenario('case-1');
+  assert.equal(s.documentId, openingPremiseDocumentId(o.env.nonce, 'case-1', 'story'));
+  assert.equal(s.documentId, seedUuid(o.env.nonce, 'case-1', 'story:story:doc1'));
+  const story = Object.values(o.state.opens)[0];
+  const premise = story.entries.find((e) => e.path === 'STORY_PROMPT.md');
+  assert.equal(premise.documentId, s.documentId);
+  const w = o.state.refData.entries[0];
+  assert.equal(w.documentId, s.documentId);
+  assert.equal(Buffer.compare(Buffer.from(w.body), Buffer.from(premise.body)), 0);
+  assert.equal(premise.body, STORY_PROMPT_BODY);
+  assert.equal(o.log.filter((l) => l === 'reserveReference').length, 1);
+  assert.ok(o.log.some((l) => l.startsWith('prepareReference:')) && o.log.some((l) => l.startsWith('prepareOpening:')) && o.log.includes('admitOpening') || o.log.some((l) => l.startsWith('admitOpening')));
+  assert.equal(s.scopesDistinct, true); assert.equal(s.identicalDocument, true); assert.equal(s.identicalRevision, true);
+  assert.notEqual(s.scopes.world.scopeId, s.scopes.story.scopeId);
+  assert.equal(s.revisions.world, s.revisions.story);
+  assert.equal(o.log.filter((l) => l.startsWith('premise-observe:')).length, 2);
+});
+
+test('seedOpeningNamespaceSwap: revisions are SQL-observed, so a differing revision is reported false; one scope refuses before effects', async () => {
+  const d = openingSwapRig({ storyRevision: 'cd'.repeat(32) });
+  const s = await d.lc.seedOpeningNamespaceSwapScenario('case-1');
+  assert.equal(s.identicalRevision, false);
+  const one = openingSwapRig({ scopes: 1 });
+  await assert.rejects(() => one.lc.seedOpeningNamespaceSwapScenario('case-1'), { code: 'scope-pool-exhausted' });
+  assert.ok(!one.log.some((l) => /^(tx-begin|createOwner|sql:INSERT)/.test(l)));
+});

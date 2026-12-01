@@ -476,6 +476,23 @@ export type SubstitutionScenario = Readonly<{
   aIssuerPermissionId: UUID;
   bIssuerPermissionId: UUID;
 }>;
+/** SQL-observed namespace record of one owned scope (library_scope descriptor + digest). */
+export type ObservedScopeRecord = Readonly<{ scopeId: string; namespaceDigest: string; namespaceDescriptor: string }>;
+/** Story opening premise: the SAME immutable document is also a legitimate W1 reference member, in two owned scopes. */
+export type OpeningNamespaceSwapScenario = Readonly<{
+  caseId: string;
+  world: AdmittedReference;
+  story: AdmittedOpening;
+  /** Deterministic premise document id (openingPremiseDocumentId), mirrored as the W1 member's document id. */
+  documentId: UUID;
+  /** All below are OBSERVED from SQL (library_member_version/slot joined to library_scope), not asserted. */
+  scopesDistinct: boolean;
+  identicalDocument: boolean;
+  identicalRevision: boolean;
+  revisions: Readonly<{ world: string; story: string }>;
+  generations: Readonly<{ world: string; story: string }>;
+  scopes: Readonly<{ world: ObservedScopeRecord; story: ObservedScopeRecord }>;
+}>;
 export type NamespaceSwapScenario = Readonly<{
   caseId: string;
   a: AdmittedReference;
@@ -494,6 +511,14 @@ export type NamespaceSwapScenario = Readonly<{
 
 const META = (role: 'world-reference' | 'premise' | 'creative-guidance', title: string): EntryMetadata =>
   ({ role, authority: 'source', visibility: 'storyteller-private', title, provenance: [] }) as unknown as EntryMetadata;
+/** Genesis STORY_PROMPT.md premise body of every seeded Story opening. */
+export const STORY_PROMPT_BODY = 'story prompt';
+/**
+ * The deterministic premise (STORY_PROMPT.md) document id of the Story opening seeded for `collection`
+ * (the exact id reserveOpening gives genesis entry slot1). Shared so a W1 member can mirror it exactly.
+ */
+export const openingPremiseDocumentId = (nonce: string, caseId: string, collection = 'story'): UUID =>
+  seedUuid(nonce, caseId, `story:${collection}:doc1`);
 const SEED_POLICY = nativeWritePolicy('library.fixture-seed');
 const ADMIT_POLICY = nativeWritePolicy('library.fixture-admit');
 const GRANT_EPOCH = 1;
@@ -781,7 +806,7 @@ export function createSeedLifecycle(env: SeedEnv) {
       scope: missionScope, sceneId: S('scene'), libraryId: storyLibraryId, namespace: scope as OpeningData['namespace'],
       genesisRootId: S('genesis-root'), attachmentSetId: S('attachment-set'), storyAttachmentId: S('story-attachment'),
       entries: [
-        { slotId: S('slot1'), versionId: S('version1'), documentId: S('doc1'), path: 'STORY_PROMPT.md', metadata: META('premise', 'Prompt'), body: 'story prompt' },
+        { slotId: S('slot1'), versionId: S('version1'), documentId: openingPremiseDocumentId(env.nonce, caseId, collection), path: 'STORY_PROMPT.md', metadata: META('premise', 'Prompt'), body: STORY_PROMPT_BODY },
         { slotId: S('slot2'), versionId: S('version2'), documentId: S('doc2'), path: 'STORYTELLER_PROFILE.md', metadata: META('creative-guidance', 'Profile'), body: 'story profile' },
       ],
       attachments: [{
@@ -1258,8 +1283,39 @@ export function createSeedLifecycle(env: SeedEnv) {
     };
   }
 
+  /**
+   * ONE immutable premise document as BOTH a legitimate W1 reference member and the Story opening's STORY_PROMPT.md
+   * member, in exactly the two scopes the lifecycle already allocates (W1 collection scope + Story scope).
+   * Equality (distinct scopes / same document / same revision) is READ from SQL after normal admission.
+   */
+  async function seedOpeningNamespaceSwapScenario(caseId: string): Promise<OpeningNamespaceSwapScenario> {
+    await preflightOpening(caseId);
+    const documentId = openingPremiseDocumentId(env.nonce, caseId, 'story');
+    const world = await admitReference(await reserveReference(caseId, {
+      entries: [{ path: 'world/PREMISE.md', title: 'Premise', body: STORY_PROMPT_BODY, documentId }],
+    }));
+    const story = await admitOpening(await reserveOpening(world, { collection: 'story' }));
+    const observe = (libraryId: UUID): Promise<SqlRow> => withSession(`${caseId}-premise-observe`, async (s) => one((await s.query(
+      `SELECT v.scope_id, v.document_id, v.revision_id, v.generation, sc.namespace_digest, sc.namespace_descriptor
+         FROM library_member_version v JOIN library_member_slot sl ON sl.library_id = v.library_id AND sl.id = v.slot_id
+         JOIN library_scope sc ON sc.id = v.scope_id
+        WHERE v.library_id = $1 AND sl.document_id = $2`, [libraryId, documentId])).rows, 'premise-member-not-unique'));
+    const w = await observe(world.libraryId);
+    const st = await observe(story.reserved.storyLibraryId);
+    const rec = (r: SqlRow): ObservedScopeRecord => ({ scopeId: String(r.scope_id), namespaceDigest: String(r.namespace_digest), namespaceDescriptor: String(r.namespace_descriptor) });
+    return {
+      caseId, world, story, documentId,
+      scopesDistinct: String(w.scope_id) !== String(st.scope_id),
+      identicalDocument: String(w.document_id) === documentId && String(st.document_id) === documentId,
+      identicalRevision: String(w.revision_id) === String(st.revision_id) && String(w.generation) === String(st.generation),
+      revisions: { world: String(w.revision_id), story: String(st.revision_id) },
+      generations: { world: String(w.generation), story: String(st.generation) },
+      scopes: { world: rec(w), story: rec(st) },
+    };
+  }
+
   return {
-    seedHistoryScenario, seedMixedSuccessorScenario, seedSubstitutionScenario, seedNamespaceSwapScenario, preflightCollections,
+    seedHistoryScenario, seedMixedSuccessorScenario, seedSubstitutionScenario, seedNamespaceSwapScenario, seedOpeningNamespaceSwapScenario, preflightCollections,
     reserveReference, admitReference, preflightOpening, reserveOpening, admitOpening, openMission, ensureBudget, budgetIdOf, allocator,
     invoke, consult, prepareScene, publishPrepared, publish, continueMission,
   };
