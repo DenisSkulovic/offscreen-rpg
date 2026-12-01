@@ -4,3 +4,4 @@ Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.m
 
 - [IF-E1-17](other/2026-12-01--if-e1-17-qualification-harness-correction/CHANGE.md) — qualification harness correction; source Done, live SQL/native NOT RUN.
 - [IF-E1-18](other/2026-12-01--if-e1-18-historical-projection-correction/CHANGE.md) — exact historical projection and dispatch commitment correction; source Done, live SQL/native NOT RUN.
+- [IF-E1-19](other/2026-12-01--if-e1-19-retirement-integrity-correction/CHANGE.md) — permanent budget retirement identity; source Done, live SQL/native NOT RUN.

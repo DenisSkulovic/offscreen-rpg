@@ -1365,27 +1365,21 @@ test('native case that stays unsettled: the composed fixture is NOT destructivel
   await runWith(g); assert.equal(g.calls.closed, 1);
 });
 
-test('P01 blocker: segment is NOT RUN with a stable reason, fixture released, sanitized proof facts journaled, everything after stops', async () => {
-  const f = fakeDeps({ runResult: (id, ctl, calls, seg) => (id === 'composite-budgets' && seg === 'scope-and-rollback' ? { blocker: 'P01-blocked', passed: true, count: 3, token: 'abc-1', text: 'raw response {with} spaces', nested: { sql: 'SELECT secret' } } : { fact: seg }) });
-  const r = await runWith(f);
-  assert.equal(r.verdict, 'NOT RUN'); assert.equal(r.code, 'P01-blocked');
-  assert.deepEqual(r.cases.find((c) => c.id === 'composite-budgets'), { id: 'composite-budgets', status: 'NOT RUN', code: 'P01-blocked' });
-  assert.equal(f.calls.acquireSql, 1 + 2 + 3); assert.equal(f.calls.released, f.calls.acquireSql, 'blocked fixture released safely');
-  assert.equal(f.calls.acquireNative, 0);
-  assert.ok(r.unrun.includes('reservation-dispatch') && r.unrun.includes('composite-budgets'));
-  const recs = readJournal(r.journal.path);
-  const sr = recs.find((x) => x.event === 'segment-result' && x.id === 'scope-and-rollback');
-  assert.deepEqual([sr.status, sr.code], ['NOT RUN', 'P01-blocked']);
-  assert.deepEqual(sr.facts, { blocker: 'P01-blocked', passed: true, count: 3, token: 'abc-1' }, 'only sanitized primitive facts are persisted');
-  assert.match(sr.evidenceDigest, /^[0-9a-f]{64}$/);
-  assert.equal(JSON.stringify(recs).includes('SELECT secret') || JSON.stringify(recs).includes('raw response'), false);
-  assert.equal(qualify.verifyJournalCorrespondence(r, r.journal.path).ok, true);
-  const bad = qualify.verifyJournalCorrespondence(r, rewriteJournal(r.journal.path, (rs) => { const i = rs.findIndex((x) => x.event === 'segment-result' && x.id === 'scope-and-rollback'); rs[i] = { ...rs[i], code: 'other' }; return rs; }));
-  assert.ok(bad.reasons.includes('segment-notrun-code-invalid'));
-  // there is no generic override: any other blocker value is a FAIL
-  const g = fakeDeps({ runResult: (id, ctl, calls, seg) => (seg === 'roles' ? { blocker: 'anything' } : undefined) });
+test('IF-E1-19: no segment blocker remains; an old blocker value is a non-evidence primitive and a NOT RUN segment row is journal-invalid', async () => {
+  assert.equal('SEGMENT_BLOCKERS' in qualify, false);
+  assert.equal(qualify.FAILURE_CODES.includes('P01-blocked'), false);
+  const q = srcText('./qualify.mjs'); const s = srcText('./sql-cases.mjs'); const f = srcText('./fixture-db.mjs');
+  for (const t of [q, s, f]) assert.equal(/P01/.test(t), false, 'no P01 blocker text in runner, cases or fixtures');
+  // a stale 'blocker' return key is no longer interpreted: the segment PASSes or FAILs on its own evidence only
+  const g = fakeDeps({ runResult: (id, ctl, calls, seg) => (seg === 'roles' ? { blocker: 'P01-blocked' } : undefined) });
   const rg = await runWith(g);
-  assert.equal(rg.verdict, 'FAIL'); assert.equal(rg.cases[0].code, 'blocker-invalid');
+  assert.notEqual(rg.cases[0].code, 'P01-blocked');
+  assert.notEqual(rg.cases[0].code, 'blocker-invalid');
+  assert.equal(rg.cases[0].status, 'PASS', 'the segment no longer becomes NOT RUN through a returned blocker');
+  const r = await runWith(fakeDeps({ runResult: (id, ctl, calls, seg) => ({ fact: seg }) }));
+  assert.equal(r.verdict, 'PASS');
+  const bad = qualify.verifyJournalCorrespondence(r, rewriteJournal(r.journal.path, (rs) => { const i = rs.findIndex((x) => x.event === 'segment-result' && x.id === 'scope-and-rollback'); rs[i] = { ...rs[i], status: 'NOT RUN', code: 'P01-blocked' }; return rs; }));
+  assert.ok(bad.reasons.includes('segment-notrun-code-invalid'), 'a NOT RUN segment row has no legal code');
 });
 
 test('canary: unique per harness, present in the exact invalid source response before real normalization, valid metering preserved', async () => {
@@ -1546,10 +1540,10 @@ test('T05 harness hands the exact frozen verifier to authority after activation;
 });
 
 // ---- IF-E1-18 T06: 25th segment (registry, arithmetic, structure and fake-backed case shape; NOT SQL proof) ----
-test('IF-E1-18 registry: historical-import has two ordered segments, 25 in total, P01 stays the only blocker', () => {
+test('IF-E1-18 registry (IF-E1-19: blocker removed): historical-import has two ordered segments, 25 in total, no segment blocker', () => {
   assert.deepEqual([...qualify.SQL_SEGMENT_IDS['historical-import']], ['historical-import', 'history-projection']);
   assert.equal(Object.values(qualify.SQL_SEGMENT_IDS).reduce((n, v) => n + v.length, 0), 25);
-  assert.deepEqual([...qualify.SEGMENT_BLOCKERS], ['P01-blocked']);
+  assert.equal(qualify.SEGMENT_BLOCKERS, undefined);
   const cases = sqlCases.createSqlCases({});
   assert.deepEqual(cases.find((c) => c.id === 'historical-import').segments.map((x) => x.id), ['historical-import', 'history-projection']);
 });
@@ -1638,4 +1632,172 @@ test('IF-E1-18 fake-backed negatives: v2 admission (zero-counted history), v3 re
   const open = f.h.open;
   f.h.open = async () => { const r = await open(); if (f.st.cap === 40029) f.st.rows = 'changed'; return r; };
   await assert.rejects(() => runHistory(f), (e) => e.code === 'history-v2-refusal-rows-changed');
+});
+
+// ---- IF-E1-19 T03: retirement discriminator (registry, structure, arithmetic and fake-backed case shape; NOT SQL proof) ----
+test('IF-E1-19 structure: the case is inside scope-and-rollback, 25 segments kept, absolute cutoff helper beside the unchanged elapsed helper', () => {
+  const s = srcText('./sql-cases.mjs'); const f = srcText('./fixture-db.mjs');
+  assert.equal(Object.values(qualify.SQL_SEGMENT_IDS).reduce((n, v) => n + v.length, 0), 25);
+  assert.deepEqual([...qualify.SQL_SEGMENT_IDS['composite-budgets']], ['account-evolution', 'shared-platform', 'scope-and-rollback', 'rolling-retention']);
+  const body = s.slice(s.indexOf('async function compositeScopeAndRollback'), s.indexOf('// ---- IF-E1-19 T03'));
+  assert.ok(body.indexOf('retirementIntegrity(ctx, h)') > body.indexOf("rollback-windows") && body.indexOf('retirementIntegrity(ctx, h)') < body.indexOf("window: { kind: 'fixed' }"), 'before the fixed-window retention scenario, after rollback');
+  assert.ok(body.includes('...retirement') && !body.includes('blocker'));
+  assert.ok(f.includes('pollDbClockAtOrAfter') && f.includes('const pollDbClockPast = async (s, ms, maxMs) => {'));
+  assert.ok(f.includes("maxWaitMs > 20_000") && f.includes('perfNow() - t0 >= maxWaitMs') && f.includes('await sleep(250)'));
+  assert.ok(s.includes('dispatchAtMs + RETIRE_MS') && s.includes('pollDbClockAtOrAfter(cutoffMs, 20_000)') && s.includes('(await h.dbNow()) >= cutoffMs'));
+  assert.ok(f.includes('scopeRetired.get(key)'), 'prior markers are maintained by every fixture publication');
+});
+
+test('IF-E1-19 arithmetic: 15s rolling window, equality excludes, cutoff is original dispatch plus duration (not elapsed since a poll start)', () => {
+  const d = 1_700_000_000_123; const cutoff = d + 15_000;
+  const containsDispatch = (now) => d > now - 15_000; // window-semantics.ts rolling: cutoffMs = now - duration, strictly after
+  assert.equal(containsDispatch(cutoff - 1), true); assert.equal(containsDispatch(cutoff), false); assert.equal(containsDispatch(cutoff + 1), false);
+  assert.ok(Number.isSafeInteger(cutoff));
+});
+
+test('IF-E1-19 pollDbClockAtOrAfter: absolute DB cutoff, equality counts, bounded by monotonic elapsed budget, invalid input rejected', async () => {
+  const mk = async (nowSeq, perf) => {
+    let i = 0; const sleeps = [];
+    const ctx = { q: async (t) => (/clock_timestamp/.test(t) ? [{ t: new Date(nowSeq[Math.min(i++, nowSeq.length - 1)]) }] : /inference_paid_lane/.test(t) ? [{ mode: 'closed', stopped: false, revision: 1, a: null }] : []), owned: { database: 'd', databaseOid: 1 }, checkpoint() {}, adminDatabase: {}, registry: fixtureDb.createDisposalRegistry(), database: () => ({ close: async () => {} }) };
+    const h = await fixtureDb.createSqlHarness({ fetchCounter: { post: async () => {}, count: () => 0 }, sleep: async (ms) => { sleeps.push(ms); }, performanceNow: perf })(ctx);
+    i = 0; // harness construction may read the clock; the sequence starts at the first poll
+    return { h, sleeps };
+  };
+  assert.equal(await (await mk([1000], () => 0)).h.pollDbClockAtOrAfter(1000, 20_000), true, 'equality at the cutoff is reached');
+  const a = await mk([990, 999, 1000], () => 0);
+  assert.equal(await a.h.pollDbClockAtOrAfter(1000, 20_000), true); assert.deepEqual(a.sleeps, [250, 250]);
+  let t = 0; const b = await mk([1], () => (t += 10_000));
+  assert.equal(await b.h.pollDbClockAtOrAfter(1_000_000, 20_000), false, 'budget exhausted -> false, the case fails');
+  const c = await mk([1], () => 0);
+  for (const bad of [[1.5, 100], [-1, 100], [Number.MAX_SAFE_INTEGER + 2, 100], [5, 20_001], [5, -1], [5, 1.5]]) await assert.rejects(() => c.h.pollDbClockAtOrAfter(...bad), (e) => /^db-cutoff/.test(e.code), String(bad));
+});
+
+// In-memory operator model: the production rules the case relies on (T01 transition rules, T02 lane-wide gate, per-definition expiry). A case that
+// merely survives a lenient model proves nothing, so each `mode` weakens exactly one rule and the case must then FAIL with a specific code.
+function retireFake(mode = '') {
+  const st = { clock: 1_700_000_000_000, scopes: new Map(), ops: new Map(), settled: new Map(), mode, n: 0, accountOf: new Map() };
+  const J = (x) => JSON.stringify(sortKeys(x));
+  const sortKeys = (v) => (Array.isArray(v) ? v.map(sortKeys) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v);
+  const tick = () => { st.clock += 1; return st.clock; };
+  const put = (scope, key, definitions, retired, stamp) => { const k = `${scope}|${key}`; const cur = st.scopes.get(k); const revision = (cur?.revision ?? 0) + 1; const snapshot = { schemaVersion: 1, scope, scopeKey: key, revision, definitions, retired }; const rows = [...(cur?.revisions ?? []), JSON.stringify({ revision, snapshot, effective_at: tick() })]; st.scopes.set(k, { revision, revisions: rows, snapshot, effectiveAtMs: stamp ?? st.clock }); };
+  put('platform', 'platform', ['plat-money', 'plat-req'].map((id) => ({ id, version: 1, scope: 'platform', metric: id === 'plat-money' ? 'microusd' : 'requests', limit: '1000000', window: { kind: 'rolling', durationSeconds: 86400 } })), []);
+  const sem = (d) => J({ scope: d.scope, metric: d.metric, window: d.window });
+  const openAnywhere = (acct) => [...st.ops.values()].some((o) => o.state === 'open' && (acct === undefined || o.account === acct));
+  const operator = (scope, key, { definitions, retired = [], expectedRevision, revision }) => {
+    const ih = { kind: 'refused', code: 'invalid-history' }; const ul = { kind: 'refused', code: 'unresolved-liability' };
+    const cur = st.scopes.get(`${scope}|${key}`) ?? null;
+    if ((cur?.revision ?? null) !== expectedRevision || revision !== (expectedRevision ?? 0) + 1) return { kind: 'refused', code: 'conflict' };
+    if (!cur && retired.length) return ih;
+    const pd = cur?.snapshot.definitions ?? []; const pr = cur?.snapshot.retired ?? [];
+    for (const p of pr) { const c = retired.find((r) => r.definition.id === p.definition.id); if (!c || definitions.some((d) => d.id === p.definition.id) || c.retiredAt !== p.retiredAt || J(c.definition) !== J(p.definition)) return ih; }
+    const fresh = [];
+    for (const p of pd) {
+      const n = definitions.find((d) => d.id === p.id);
+      if (n) {
+        if (retired.some((r) => r.definition.id === p.id)) return ih;
+        if (n.version === p.version) { if (J(n) !== J(p)) return ih; continue; }
+        if (n.version !== p.version + 1 || n.limit === p.limit || J({ ...p, version: 0, limit: '' }) !== J({ ...n, version: 0, limit: '' })) return ih;
+        continue;
+      }
+      const m = retired.find((r) => r.definition.id === p.id);
+      if (!m || pr.some((x) => x.definition.id === p.id) || J(m.definition) !== J(p)) return ih;
+      if (scope === 'platform' && mode !== 'allowPlatform') return ih;
+      fresh.push(p);
+    }
+    for (const r of retired) if (!pr.some((x) => x.definition.id === r.definition.id) && !pd.some((d) => d.id === r.definition.id)) return ih;
+    const cands = [...fresh];
+    for (const d of definitions.filter((x) => !pd.some((p) => p.id === x.id))) {
+      if (pr.some((p) => p.definition.id === d.id)) return ih;
+      if (mode !== 'noAliasGuard' && fresh.some((x) => sem(x) === sem(d))) return ih;
+      for (const p of pr) if (sem(p.definition) === sem(d)) cands.push(p.definition);
+    }
+    if (cands.length) {
+      if (mode === 'scopeLocalGuard' ? openAnywhere(key) : openAnywhere()) return ul;
+      if (mode !== 'noExpiry') for (const [, o] of st.ops) if (o.account === key && o.dispatchAt !== undefined && st.clock < o.dispatchAt + 15_000) return ul;
+    }
+    const stamped = fresh.map((d) => ({ definition: d, retiredAt: mode === 'keepClient' ? retired.find((r) => r.definition.id === d.id).retiredAt : new Date(tick()).toISOString() }));
+    const next = [...pr, ...stamped];
+    put(scope, key, definitions, next, st.clock);
+    if (mode === 'writeOnRefusal') { /* unused */ }
+    return { kind: 'ok', value: { revision: revision, ...(stamped.length ? { retired: stamped } : {}) } };
+  };
+  const q = async (text, p = []) => {
+    const t = String(text);
+    let m;
+    if (/to_jsonb\(x\) r FROM storyteller_(funding|run)/.test(t)) return [{ r: { id: p[0], settled: st.settled.get(st.accountOf.get(p[0]) ?? p[0]) ?? 0 } }];
+    if (/FROM usage_budget_scope_current x ORDER/.test(t)) return [...st.scopes].map(([k, v]) => ({ r: `${k}:${v.revision}` }));
+    if (/FROM usage_budget_scope_revision x\) q/.test(t)) return [{ c: [...st.scopes.values()].reduce((a, v) => a + v.revisions.length, 0), h: [...st.scopes.values()].map((v) => v.revisions.join(',')).join('|') }];
+    if (m = /FROM (inference_\w+) x\) q/.exec(t)) return [{ c: st.ops.size, h: JSON.stringify([...st.ops]) + st.settled.size + [...st.settled.values()].join() }];
+    if (/FROM inference_operation WHERE account_id=\$1/.test(t)) return [{ c: [...st.ops.values()].filter((o) => o.account === p[0]).length }];
+    if (/reserved_microusd::text r, settled_microusd::text s FROM storyteller_(funding|run)/.test(t)) return [{ r: '0', s: String(st.settled.get(st.accountOf.get(p[0]) ?? p[0]) ?? 0) }];
+    if (/metric='microusd' ORDER BY scope, budget_id/.test(t)) { const o = st.ops.get(p[0]); return o?.settled ? [{ scope: 'account', budget_id: 'acct-money', a: '12000', p: '0', u: '0', rel: '0' }, { scope: 'platform', budget_id: 'plat-money', a: '12000', p: '0', u: '0', rel: '0' }] : []; }
+    if (/state IN \('open','held','uncertain'\)/.test(t)) return [{ c: [...st.ops.values()].filter((o) => o.state === 'open').length }];
+    if (/sum\(pending_quantity\)/.test(t)) return [{ p: '0', u: '0' }];
+    if (/SELECT state FROM inference_operation WHERE id/.test(t)) return [{ state: st.ops.get(p[0])?.state }];
+    if (/extract\(epoch from dispatch_at\)/.test(t)) { const o = st.ops.get(p[0]); return o?.dispatchAt === undefined ? [] : [{ ms: String(o.dispatchAt) }]; }
+    if (/budget_id='acct-money-r'/.test(t)) return [{ c: st.ops.get(p[0])?.ids.includes('acct-money-r') ? 1 : 0 }];
+    throw new Error(`unexpected query ${t.slice(0, 90)}`);
+  };
+  const ctx = { q, checkpoint() {} };
+  const h = {
+    async releaseLane() { for (const o of st.ops.values()) if (o.state === 'open') o.state = 'closed'; },
+    async newScenario(o = {}) {
+      const base = o.share; const account = base?.accountId ?? `acct-${++st.n}`; const s = { accountId: account, runId: `run-${account}`, operationId: `op-${++st.n}` };
+      st.accountOf.set(s.runId, account);
+      if (!base) put('account', account, [{ id: 'acct-money', version: 1, scope: 'account', metric: 'microusd', limit: String(o.accountCap ?? 50000), window: o.window ?? { kind: 'rolling', durationSeconds: 86400 } }], []);
+      return s;
+    },
+    async scopeState(scope, key) { const c = st.scopes.get(`${scope}|${key}`); return c ? { revision: c.revision, revisions: [...c.revisions], snapshot: structuredClone(c.snapshot), effectiveAtMs: c.effectiveAtMs } : { revision: null, revisions: [], snapshot: null, effectiveAtMs: null }; },
+    async submitScope(scope, key, o) { const c = st.scopes.get(`${scope}|${key}`); const exp = o.expectedRevision === undefined ? (c?.revision ?? null) : o.expectedRevision; return operator(scope, key, { ...o, expectedRevision: exp, revision: o.revision ?? (exp ?? 0) + 1 }); },
+    async open(s) { st.ops.set(s.operationId, { account: s.accountId, state: 'open', ids: st.scopes.get(`account|${s.accountId}`).snapshot.definitions.map((d) => d.id) }); return { kind: 'ok' }; },
+    async reserve(s) { return { s }; }, async dispatch(s) { st.ops.get(s.operationId).dispatchAt = tick(); },
+    async settle(s) { st.ops.get(s.operationId).settled = true; st.settled.set(s.accountId, (st.settled.get(s.accountId) ?? 0) + 12000); },
+    async declareSyntheticTerminal() {}, async closeOperation(s) { st.ops.get(s.operationId).state = 'closed'; return { kind: 'ok' }; },
+    async dbNow() { return tick(); },
+    async pollDbClockAtOrAfter(cutoff) { if (mode === 'pollFalse') return false; st.clock = Math.max(st.clock, cutoff + 3); return true; },
+  };
+  return { ctx, h, st };
+}
+const runRetire = (f) => sqlCases.retirementIntegrity(f.ctx, f.h);
+
+test('IF-E1-19 fake-backed case shape: the full retirement sequence passes the model and returns only primitive facts without any blocker', async () => {
+  const f = retireFake();
+  const out = await runRetire(f);
+  assert.deepEqual(out, { retiredIdProof: 'database-proven', foreignOpenRefused: true, platformRetirementRefused: true, settledCurrentRefused: true, absoluteExpiryRetired: true, oldChargeMicrousd: 12000, priorMarkerPermanent: true, equivalentGlobalRefused: true, replacementPublished: true, limitOnlyWhileActive: true });
+  assert.equal('blocker' in out, false);
+  assert.ok(Object.values(qualify.plainEvidence(out)).every((v) => ['string', 'number', 'boolean'].includes(typeof v)));
+  assert.deepEqual(Object.keys(qualify.sanitizeFacts(out)), Object.keys(out));
+  const a = [...f.st.scopes].find(([k]) => k.startsWith('account|acct-1'))[1];
+  assert.equal(a.snapshot.retired.length, 1, 'exactly one permanent marker survives replacement and limit-only revision');
+  assert.deepEqual(a.snapshot.definitions.map((d) => [d.id, d.version, d.limit]), [['acct-money-r', 2, '140000']]);
+  assert.notEqual(a.snapshot.retired[0].retiredAt, '2000-01-01T00:00:00.000Z');
+});
+
+test('IF-E1-19 fake-backed discriminators: each weakened rule fails the case with its own precise code', async () => {
+  const expect = {
+    scopeLocalGuard: 'retire-foreign-open-refusal',
+    allowPlatform: 'retire-platform-refusal',
+    noExpiry: 'retire-in-window-refusal',
+    noAliasGuard: 'retire-same-revision-equivalent',
+    keepClient: 'retire-client-timestamp-kept',
+    pollFalse: 'retire-cutoff-not-reached',
+  };
+  for (const [mode, code] of Object.entries(expect)) {
+    await assert.rejects(() => runRetire(retireFake(mode)), (e) => e.code === code || (mode === 'scopeLocalGuard' && e.code === code), `${mode} -> ${code}`);
+  }
+});
+
+test('IF-E1-19 fake-backed negatives: a refusal that also writes (pointer or revision row moved) fails the unchanged-state assertion', async () => {
+  const f = retireFake();
+  const submit = f.h.submitScope;
+  f.h.submitScope = async (scope, key, o) => { const r = await submit(scope, key, o); if (r.kind === 'refused' && r.code === 'unresolved-liability') f.st.scopes.get(`${scope}|${key}`).revisions.push('extra'); return r; };
+  await assert.rejects(() => runRetire(f), (e) => e.code === 'retire-foreign-open-refusal-changed-state');
+});
+
+test('IF-E1-19 fake-backed timing: a refusal observed after the real clock crossed the cutoff is a timing failure, never a PASS', async () => {
+  const f = retireFake();
+  const submit = f.h.submitScope; let late = false;
+  f.h.submitScope = async (scope, key, o) => { const r = await submit(scope, key, o); if (r.code === 'unresolved-liability' && [...f.st.ops.values()].some((x) => x.settled)) { late = true; f.st.clock += 20_000; } return r; };
+  await assert.rejects(() => runRetire(f), (e) => e.code === 'retire-timing-window-crossed-after');
+  assert.ok(late);
 });

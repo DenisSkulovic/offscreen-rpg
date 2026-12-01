@@ -57,8 +57,6 @@ export function plainEvidence(v, depth = 0) {
   }
   throw fail('evidence-invalid');
 }
-/** The ONLY explicit segment blockers the runner consumes (never a generic override): a blocked segment is NOT RUN, never PASS. */
-export const SEGMENT_BLOCKERS = Object.freeze(['P01-blocked']);
 /** Sanitized proof facts: primitive top-level values only (booleans, finite numbers, short plain tokens); nested data is reduced to its digest. */
 export function sanitizeFacts(plain) {
   const facts = {};
@@ -78,7 +76,7 @@ export const FAILURE_CODES = Object.freeze([
   'custody-symlink', 'custody-not-directory', 'custody-not-owned', 'custody-mode', 'custody-unverifiable',
   'native-endpoint-refused', 'dev-target-refused', 'case-set-mismatch', 'journal-unavailable',
   'ceiling-insufficient', 'group-timeout', 'case-failed', 'setup-failed', 'cleanup-ambiguous',
-  'receipt-missing', 'prior-group-unresolved', 'aborted', 'journal-write-failed', 'journal-correspondence-failed', 'P01-blocked',
+  'receipt-missing', 'prior-group-unresolved', 'aborted', 'journal-write-failed', 'journal-correspondence-failed',
 ]);
 
 const HEX40 = /^[0-9a-f]{40}$/;
@@ -198,7 +196,7 @@ export function verifyJournalCorrespondence(result, journalPath, receipt = null)
       if (segResults.filter((r) => r.group === g).some((r) => r.status !== 'PASS')) bad('group-pass-incomplete-segment');
       if (Array.isArray(gr?.segments) && JSON.stringify(gr.segments) !== JSON.stringify(registry)) bad('group-segments-mismatch');
     }
-    for (const r of segResults.filter((x) => x.group === g && x.status === 'NOT RUN')) if (!SEGMENT_BLOCKERS.includes(r.code)) bad('segment-notrun-code-invalid');
+    if (segResults.some((x) => x.group === g && x.status === 'NOT RUN')) bad('segment-notrun-code-invalid'); // a segment result is only PASS or FAIL: partial/time-budget NOT RUN is group-level, never a segment row
     for (const r of segResults.filter((x) => x.group === g && x.status === 'PASS')) {
       const rid = segmentRid(g, r.id);
       if (!recs.some((x) => (x.event === 'resource-acquired' || x.event === 'late-acquired') && (x.resourceId === rid || String(x.resourceId).startsWith(`${rid}/`)))) bad('segment-resource-unacknowledged');
@@ -451,7 +449,7 @@ export function createQualificationRunner(deps) {
         if (remaining() < segmentWorstMs(execLeft)) { halt = 'ceiling-insufficient'; groupStatus = 'NOT RUN'; groupCode = 'ceiling-insufficient'; break; }
         const rid = segmentRid(c.id, seg.id);
         if (!note('segment-start', { group: c.id, id: seg.id })) { groupStatus = 'NOT RUN'; groupCode = 'journal-write-failed'; break; }
-        let fx = null; let status = 'PASS'; let code = null; let caseSettled = true; let facts = null; let evidenceDigest = null; let blocker = null;
+        let fx = null; let status = 'PASS'; let code = null; let caseSettled = true; let facts = null; let evidenceDigest = null;
         try {
           fx = await bounded((ctl) => deps.fixtures.acquireSql(admission, { ...ctl, journal: facade(rid, 'sql-fixture', c.id), segment: { group: c.id, id: seg.id } }), SQL_SETUP_MS, lateCleanup(rid, 'sql-fixture', c.id, SQL_RELEASE_MS, 'release'));
         } catch (e) {
@@ -470,10 +468,6 @@ export function createQualificationRunner(deps) {
               evidence = plainEvidence({ ...evidence, [seg.id]: plain });
               facts = sanitizeFacts(plain);
               evidenceDigest = createHash('sha256').update(JSON.stringify(plain)).digest('hex');
-              if (plain !== null && typeof plain === 'object' && 'blocker' in plain) {
-                if (!SEGMENT_BLOCKERS.includes(plain.blocker)) throw fail('blocker-invalid');
-                blocker = plain.blocker;
-              }
             }
           } catch (e) { status = 'FAIL'; code = staticCode(e); if (isUnsettled(e)) { unsettled = true; caseSettled = false; } }
           execLeft = Math.max(0, execLeft - (deps.clock.now() - t0));
@@ -489,10 +483,8 @@ export function createQualificationRunner(deps) {
           if (status === 'FAIL') sqlStopped = true;
           if (unsettled || ambiguous) halt = 'prior-group-unresolved';
         }
-        if (blocker !== null && status === 'PASS') { status = 'NOT RUN'; code = blocker; } // explicit blocker: never segment/group PASS
         segs.push({ id: seg.id, status, code });
         note('segment-result', { group: c.id, id: seg.id, status, code, ...(facts !== null ? { facts, evidenceDigest } : {}) });
-        if (status === 'NOT RUN') { halt ??= code; groupStatus = 'NOT RUN'; groupCode = code; break; } // stop all subsequent qualification
         if (status !== 'PASS') { groupStatus = 'FAIL'; groupCode = code; break; }
       }
       if (groupStatus === 'NOT RUN') {
