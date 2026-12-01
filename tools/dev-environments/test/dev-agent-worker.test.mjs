@@ -929,6 +929,7 @@ function execFixture({ spawnImpl, observe, lease = true, session = true, timeout
     verifyImage: () => goodProof(),
     loadManifest: () => structuredClone(w.observation.deployment),
     processDeps: { pidAlive: () => true, readStartTicks: () => '100' },
+    readD08Inventory: ordinaryD08Inventory(NS_UID),
     timeouts: { normalMs: 2000, proofMs: 2000, settleMs: 30, killGraceMs: 30, ...(timeouts ?? {}) },
     acquireLock: (o) => {
       const h = acquireSlotOperationLock(o);
@@ -1113,6 +1114,44 @@ test('T06 identity lost or replaced after exec, unknown output, finalize failure
     assert.equal(r.classification.code, 'agent-exec-finalize-failed');
     assert.equal(g.releases, 1);
   } finally { g.cleanup(); }
+});
+
+const BAD_D08_INVENTORIES = {
+  unknown: () => ({ kind: 'unknown', reason: 'read-fault' }),
+  'orphan pod': (o) => {
+    const i = ordinaryD08Inventory(NS_UID)(o);
+    i.items = [{ kind: 'Pod', metadata: { name: 'game-api-orphan', namespace: o.namespace, uid: '00000000-0000-4000-8000-0000000000e1', labels: { app: 'game-api' } } }];
+    return i;
+  },
+  'marked enabled deployment': (o) => {
+    const i = ordinaryD08Inventory(NS_UID)(o);
+    i.items = [{
+      kind: 'Deployment',
+      metadata: { name: 'game-api', namespace: o.namespace, uid: '00000000-0000-4000-8000-0000000000a1', generation: 3, labels: { app: 'game-api', 'offscreen.dev/slot': o.slotId, 'offscreen.dev/owner': 'offscreen-dev', 'offscreen.rpg/profile': 'dev-slot' } },
+      spec: { replicas: 1, selector: { matchLabels: { app: 'game-api' } }, template: { metadata: { annotations: { 'offscreen.dev/d08-launch': 'x' } }, spec: { containers: [{ name: 'api', env: [{ name: 'D08_FIXTURE', value: 'x' }] }] } } },
+      status: { observedGeneration: 3 },
+    }];
+    return i;
+  },
+};
+
+test('D08 exec fence: unknown, orphan or enabled-marked inventory with absent D08 metadata refuses agent-exec-d08, no spawn', async () => {
+  for (const [key, inv] of Object.entries(BAD_D08_INVENTORIES)) {
+    const f = execFixture();
+    try {
+      f.deps.readD08Inventory = inv;
+      await assert.rejects(run(f, { beforeSpawn: () => assert.fail('journal must not run') }), (e) => e.id === 'agent-exec-d08', key);
+      assert.equal(f.spawns.length, 0, key);
+    } finally { f.cleanup(); }
+  }
+  const ok = execFixture();
+  try {
+    const r = run(ok);
+    ok.children.length || await new Promise((res) => setTimeout(res, 15));
+    ok.children[0]?.finish?.(OK_LINE, 0);
+    await r;
+    assert.equal(ok.spawns.length, 1, 'ordinary valid optional role still allowed');
+  } finally { ok.cleanup(); }
 });
 
 test('T06 refusals before any exec: wrong lease, missing session, unready, stale, foreign pod, foreign checkout, busy lock', async () => {
@@ -1980,3 +2019,12 @@ test('API-E1-12 T03 non-v4 history mission is refused before beforeSpawn/intent'
     assert.equal(hooks, 0, 'beforeSpawn must not run for a non-v4 mission');
   } finally { f.cleanup(); }
 });
+
+/** Complete raw D08 inventory for an ordinary owner: namespace present, no D08 role objects. */
+function ordinaryD08Inventory(uid) {
+  return (owner) => ({
+    kind: 'present',
+    namespace: { kind: 'Namespace', metadata: { name: owner.namespace, uid, labels: { 'offscreen.dev/slot': owner.slotId } } },
+    items: [],
+  });
+}

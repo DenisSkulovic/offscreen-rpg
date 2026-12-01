@@ -110,7 +110,7 @@ function fixture({ phase = null, session = 'active', manifest = true, sessionGen
     : null;
   const owner = {
     slotId: SLOT, worktreePath: worktree, cluster: 'kind-offscreen-dev', namespace: NS,
-    ports: { game: 13104, control: 13105, tilt: 13106, spare: 13107 }, processIdentity: null, resourceUids: { namespace: 'uid-1' },
+    ports: { game: 13104, control: 13105, tilt: 13106, spare: 13107 }, processIdentity: null, resourceUids: { namespace: NS_UID },
     lease: null, ...(record ? { agentWorker: record } : {}),
   };
   writeRegistry(root, { version: 2, nextSequence: 4, environmentsById: { [SLOT]: owner }, defaultEnvironmentByCheckout: { [worktree]: SLOT } });
@@ -144,6 +144,7 @@ function fixture({ phase = null, session = 'active', manifest = true, sessionGen
     runDevSelectedStatusCli({ record: owner }, {
       registryRoot: root, run, verifyImage: () => goodProof(), log: (l) => lines.push(l),
       processDeps: { pidAlive: () => true, readStartTicks: () => '100' },
+      readD08Inventory: ordinaryD08Inventory(NS_UID),
     });
   return { status, lines, calls, base, record, root, owner, agentLine: () => lines.find((l) => l.startsWith('agent-worker')) };
 }
@@ -302,3 +303,32 @@ test('API-E1-14: no API record and no API Deployment keeps default output with n
     assert.ok(f.lines.some((l) => l.startsWith('web ')));
   } finally { rmSync(f.base, { recursive: true, force: true }); }
 });
+
+test('D08 negative: unknown or orphan-residue inventory is never ready without D08 metadata', () => {
+  const orphanPod = { kind: 'Pod', metadata: { name: 'game-api-orphan', namespace: NS, uid: '00000000-0000-4000-8000-0000000000e1', labels: { app: 'game-api' } } };
+  const cases = [
+    () => ({ kind: 'unknown', reason: 'read-fault' }),
+    (o) => { const i = ordinaryD08Inventory(NS_UID)(o); i.items = [orphanPod]; return i; },
+  ];
+  for (const inv of cases) {
+    const f = fixture({ session: 'plain' });
+    try {
+      const lines = [];
+      const code = runDevSelectedStatusCli({ record: f.owner }, {
+        registryRoot: f.root, run: () => ({ status: 1, stdout: '' }), log: (l) => lines.push(l), print: () => 0,
+        processDeps: { pidAlive: () => true, readStartTicks: () => '100' }, readD08Inventory: inv,
+      });
+      assert.equal(code, 2);
+      assert.ok(lines.some((l) => l.includes('D08 layout') || l.includes('residue')), lines.join('|'));
+    } finally { rmSync(f.base, { recursive: true, force: true }); }
+  }
+});
+
+/** Complete raw D08 inventory for an ordinary owner: namespace present, no D08 role objects. */
+function ordinaryD08Inventory(uid) {
+  return (owner) => ({
+    kind: 'present',
+    namespace: { kind: 'Namespace', metadata: { name: owner.namespace, uid, labels: { 'offscreen.dev/slot': owner.slotId } } },
+    items: [],
+  });
+}

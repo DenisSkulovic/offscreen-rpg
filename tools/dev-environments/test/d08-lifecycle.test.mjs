@@ -384,6 +384,50 @@ test('launch: unreadable inventory (unknown) is never absence; no reconcile, no 
   }
 });
 
+
+/** Raw owned graph for status: zero (disabled) chain, or desired-one selected chain. */
+function rawStatusGraph({ selected = false, dropApiLaunch = false } = {}) {
+  const items = [];
+  for (const role of ['api', 'web']) {
+    const app = APPS[role];
+    const dep = deployment(role, { replicas: selected ? 1 : 0 });
+    const rsUid = `00000000-0000-4000-8000-0000000000c${role === 'api' ? 1 : 2}`;
+    const podUid = `00000000-0000-4000-8000-0000000000${role === 'api' ? 'a' : 'b'}3`;
+    const sv = svc(role);
+    const sl = slice(role);
+    if (selected) {
+      const c = dep.spec.template.spec.containers[0];
+      if (!(dropApiLaunch && role === 'api')) dep.spec.template.metadata.annotations[D08_LAUNCH_ANNOTATION] = 'launch-1';
+      if (role === 'api') c.env.push({ name: D08_API_ENV, value: 'x' }, { name: D08_NAMESPACE_ENV, value: NS }, { name: D08_PORT_ENV, value: '1' });
+      else c.env.push({ name: D08_WEB_ENV, value: 'y' });
+      dep.status = { observedGeneration: 3, replicas: 1, updatedReplicas: 1, readyReplicas: 1, availableReplicas: 1 };
+    }
+    const rs = {
+      kind: 'ReplicaSet',
+      metadata: { name: `${app}-rs`, namespace: NS, uid: rsUid, generation: 1, labels: lbl(app), ownerReferences: [{ kind: 'Deployment', name: app, uid: UIDS[role], controller: true }] },
+      spec: { replicas: selected ? 1 : 0 },
+      status: { observedGeneration: 1, ...(selected ? { replicas: 1 } : {}) },
+    };
+    items.push(dep, sv, rs, sl);
+    if (selected) {
+      items.push({
+        kind: 'Pod',
+        metadata: { name: `${app}-pod`, namespace: NS, uid: podUid, labels: lbl(app), ownerReferences: [{ kind: 'ReplicaSet', name: `${app}-rs`, uid: rsUid, controller: true }] },
+        spec: { containers: [{ name: role }] },
+        status: { phase: 'Running', conditions: [{ type: 'Ready', status: 'True' }] },
+      });
+      sl.endpoints = [{ conditions: { ready: true }, targetRef: { kind: 'Pod', name: `${app}-pod` } }];
+    }
+  }
+  return {
+    kind: 'present',
+    namespace: { kind: 'Namespace', metadata: { name: NS, uid: NS_UID, labels: { 'offscreen.dev/slot': SLOT } } },
+    items,
+  };
+}
+const rawStatusInventory = (session) =>
+  rawStatusGraph({ selected: session?.d08Fixture?.phase === 'active' });
+
 // ---- (6) status CLI ---------------------------------------------------------
 
 function statusFor(e, session, options = {}) {
@@ -395,6 +439,7 @@ function statusFor(e, session, options = {}) {
       readSession: () => session,
       processDeps: { pidAlive: () => true, readStartTicks: () => '5' },
       run: () => ({ status: 1, stdout: '' }),
+      readD08Inventory: () => rawStatusInventory(session),
       print: () => {},
       log: (l) => lines.push(l),
       ...options,
@@ -451,6 +496,38 @@ test('status CLI: active needs exact observation; unobserved or failed active is
     });
     assert.equal(observed, 1);
     assert.ok(!good.lines.some((l) => /D08/.test(l)), good.lines.join('|'));
+  } finally {
+    e.cleanup();
+  }
+});
+
+
+test('status CLI raw graph: partial, selected-residue and parked-with-selected are not ready; active selected continues', () => {
+  const e = env('status-raw');
+  try {
+    const active = sessionFor(e.worktree, { parked: false, released: false, d08Fixture: fixture('active') });
+    const noObserve = { readD08Handoff: () => ({}), observeD08Ready: () => assert.fail('must not observe') };
+    // partial: api launch annotation missing on a selected graph
+    const partial = statusFor(e, active, { ...noObserve, readD08Inventory: () => rawStatusGraph({ selected: true, dropApiLaunch: true }) });
+    assert.equal(partial.code, 2);
+    assert.ok(partial.lines.some((l) => /D08 layout/.test(l)), partial.lines.join('|'));
+    // selected residue with no D08 metadata (ordinary session)
+    const ordinary = sessionFor(e.worktree, { parked: false, released: false });
+    const orphan = statusFor(e, ordinary, { ...noObserve, readD08Inventory: () => rawStatusGraph({ selected: true }) });
+    assert.equal(orphan.code, 2);
+    assert.ok(orphan.lines.some((l) => /residue without active metadata/.test(l)), orphan.lines.join('|'));
+    // disabled metadata (parked) over a selected graph: not zero, not ready
+    const parked = sessionFor(e.worktree, { stopped: true, d08Fixture: fixture('disabled') });
+    const bad = statusFor(e, parked, { ...noObserve, readD08Inventory: () => rawStatusGraph({ selected: true }) });
+    assert.equal(bad.code, 2);
+    // parked disabled over the true zero graph continues; active over selected graph continues to S4a
+    const gone = { pidAlive: () => false, readStartTicks: () => null };
+    const ok = statusFor(e, parked, { ...noObserve, processDeps: gone });
+    assert.notEqual(ok.code, 2, ok.lines.join('|'));
+    let observed = 0;
+    const good = statusFor(e, active, { readD08Handoff: () => ({}), observeD08Ready: () => (observed += 1, { ok: true }) });
+    assert.equal(observed, 1);
+    assert.notEqual(good.code, 2, good.lines.join('|'));
   } finally {
     e.cleanup();
   }
