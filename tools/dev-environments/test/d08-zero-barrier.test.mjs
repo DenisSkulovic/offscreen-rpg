@@ -5,6 +5,7 @@ import {
   buildD08DisablePatch,
   classifyD08Inventory,
   ensureD08DisabledZero,
+  inspectD08Layout,
   readD08Inventory,
 } from '../src/application/d08-zero-barrier.mjs';
 import {
@@ -79,7 +80,7 @@ function deployment(
             ? { [D08_LAUNCH_ANNOTATION]: 'id', other: 'keep' }
             : { other: 'keep' },
         },
-        spec: { containers: [{ name: 'main', image: 'img', env }] },
+        spec: { containers: [{ name: role === 'api' ? 'api' : 'web', image: 'img', env }] },
       },
     },
     status: { observedGeneration: generation },
@@ -472,7 +473,7 @@ test('patch: tests CAS fields, removes env descending and annotation, preserves 
     {
       op: 'test',
       path: '/spec/template/spec/containers/0/name',
-      value: 'main',
+      value: 'api',
     },
   ]);
   const removes = p.filter((o) => o.op === 'remove');
@@ -1070,4 +1071,257 @@ test('read adapter: every doubt is unknown, never absent or present', () => {
     }).kind,
     'unknown',
   );
+});
+
+// --- C1 layout discriminator (inspectD08Layout) --------------------------------
+const POD_UID = (role) =>
+  role === 'api'
+    ? '00000000-0000-4000-8000-0000000000a3'
+    : '00000000-0000-4000-8000-0000000000b3';
+
+/** Raw owned graph: desired-one selected chain, or zero disabled chain. */
+function layoutGraph({ selected, historicalMarkedRs = false } = {}) {
+  const items = [];
+  for (const role of ['api', 'web']) {
+    const app = APP[role];
+    const dep = deployment(role, { enabled: false, replicas: selected ? 1 : 0 });
+    if (selected) {
+      const c = dep.spec.template.spec.containers[0];
+      dep.spec.template.metadata.annotations[D08_LAUNCH_ANNOTATION] = 'launch-1';
+      if (role === 'api') {
+        c.env.push(
+          { name: D08_API_ENV, value: 'x' },
+          { name: D08_NAMESPACE_ENV, value: NS },
+          { name: D08_PORT_ENV, value: '1' },
+        );
+      } else c.env.push({ name: D08_WEB_ENV, value: 'y' });
+      dep.status = {
+        observedGeneration: 3,
+        replicas: 1,
+        updatedReplicas: 1,
+        readyReplicas: 1,
+        availableReplicas: 1,
+      };
+    }
+    const svc = service(role);
+    const rs = replicaSet(role, { replicas: selected ? 1 : 0 });
+    const rsUid = `00000000-0000-4000-8000-0000000000c${role === 'api' ? 1 : 2}`;
+    rs.metadata.uid = rsUid;
+    if (selected) rs.status = { observedGeneration: 1, replicas: 1 };
+    const sl = slice(role, []);
+    sl.metadata.ownerReferences = [
+      { kind: 'Service', name: app, uid: SVC_UID[role], controller: true },
+    ];
+    items.push(dep, svc, rs, sl);
+    if (selected) {
+      items.push({
+        kind: 'Pod',
+        metadata: {
+          name: `${app}-pod`,
+          namespace: NS,
+          uid: POD_UID(role),
+          labels: labels(app),
+          ownerReferences: [
+            {
+              kind: 'ReplicaSet',
+              name: `${app}-rs`,
+              uid: rsUid,
+              controller: true,
+            },
+          ],
+        },
+        spec: { containers: [{ name: role }] },
+        status: { phase: 'Running', conditions: [{ type: 'Ready', status: 'True' }] },
+      });
+      sl.endpoints = [
+        {
+          conditions: { ready: true },
+          targetRef: { kind: 'Pod', name: `${app}-pod` },
+        },
+      ];
+    }
+    if (historicalMarkedRs) {
+      const old = replicaSet(role, {});
+      old.metadata.name = `${app}-old`;
+      old.metadata.uid = '00000000-0000-4000-8000-0000000000c9';
+      old.spec.template = {
+        metadata: { annotations: { [D08_LAUNCH_ANNOTATION]: 'old' } },
+        spec: { containers: [{ name: role, env: [{ name: D08_WEB_ENV, value: 'z' }] }] },
+      };
+      items.push(old);
+    }
+  }
+  const inv = present();
+  inv.items = items;
+  return inv;
+}
+const layoutOf = (inv, uid = null) => inspectD08Layout(OWNER, inv, uid);
+const find = (inv, kind, name) =>
+  inv.items.find((o) => o.kind === kind && o.metadata.name === name);
+
+test('layout: raw desired-one selected graph is selected+ready yet S2 rejects it', () => {
+  const inv = layoutGraph({ selected: true });
+  const r = layoutOf(inv, NS_UID);
+  assert.equal(r.ok, true);
+  assert.equal(r.state, 'selected');
+  assert.equal(r.roles.api.ready, true);
+  assert.equal(r.roles.web.desired, 1);
+  assert.equal(r.roles.api.launchId, 'launch-1');
+  assert.equal(r.namespaceUid, NS_UID);
+  const s2 = classifyD08Inventory(OWNER, inv, null);
+  assert.equal(s2.ok, false, 'serving can never satisfy S2');
+});
+
+test('layout: raw zero graph is disabled and S2 accepts it', () => {
+  const inv = layoutGraph({ selected: false });
+  const r = layoutOf(inv);
+  assert.equal(r.state, 'disabled');
+  assert.equal(r.roles.api.desired, 0);
+  assert.equal(r.roles.api.ready, false);
+  assert.equal(classifyD08Inventory(OWNER, inv, null).ok, true);
+});
+
+test('layout: absent namespace only without prior UID', () => {
+  const absent = { kind: 'absent', namespaceUid: null };
+  assert.equal(inspectD08Layout(OWNER, absent).state, 'absent');
+  assert.equal(inspectD08Layout(OWNER, absent, NS_UID).ok, false);
+  assert.equal(inspectD08Layout(OWNER, { kind: 'unknown' }).ok, false);
+  assert.equal(layoutOf(layoutGraph({}), '00000000-0000-4000-8000-0000000000ff').ok, false);
+});
+
+test('layout: known historical zero RS with markers is inert; live one is partial', () => {
+  const inv = layoutGraph({ selected: false, historicalMarkedRs: true });
+  assert.equal(layoutOf(inv).state, 'disabled');
+  const live = layoutGraph({ selected: false, historicalMarkedRs: true });
+  find(live, 'ReplicaSet', 'game-api-old').status.replicas = 1;
+  const r = layoutOf(live);
+  assert.equal(r.ok, true);
+  assert.equal(r.state, 'partial');
+});
+
+test('layout: incomplete selected markers and lag are partial, never disabled', () => {
+  const inv = layoutGraph({ selected: true });
+  const c = find(inv, 'Deployment', 'game-web').spec.template.spec.containers[0];
+  c.env = c.env.filter((e) => e.name !== D08_WEB_ENV);
+  assert.equal(layoutOf(inv).state, 'partial');
+  const lag = layoutGraph({ selected: true });
+  find(lag, 'Deployment', 'game-api').status.readyReplicas = 0;
+  const r = layoutOf(lag);
+  assert.equal(r.state, 'selected');
+  assert.equal(r.roles.api.ready, false);
+  const mixed = layoutGraph({ selected: false });
+  find(mixed, 'Deployment', 'game-api').spec.template.metadata.annotations[
+    D08_LAUNCH_ANNOTATION
+  ] = 'x';
+  assert.equal(layoutOf(mixed).state, 'partial');
+  const oneRole = layoutGraph({ selected: false });
+  oneRole.items = oneRole.items.filter((o) => !o.metadata.name.startsWith('game-web'));
+  assert.equal(layoutOf(oneRole).state, 'partial');
+});
+
+test('layout: foreign, missing, marker, UID and name contrasts refuse', () => {
+  const mutate = (fn) => {
+    const inv = layoutGraph({ selected: true });
+    fn(inv);
+    return layoutOf(inv, NS_UID);
+  };
+  assert.equal(
+    mutate((i) => delete find(i, 'Service', 'game-api').spec.selector.app).ok,
+    false,
+  );
+  assert.equal(mutate((i) => (i.items = i.items.filter((o) => o.kind !== 'Service'))).ok, false);
+  assert.equal(
+    mutate((i) => (find(i, 'Deployment', 'game-api').metadata.labels.app = 'x')).ok,
+    false,
+  );
+  // orphan descendants and foreign controller
+  assert.equal(
+    mutate((i) => (find(i, 'Pod', 'game-api-pod').metadata.ownerReferences = [])).ok,
+    false,
+  );
+  assert.equal(
+    mutate((i) => (find(i, 'ReplicaSet', 'game-api-rs').metadata.ownerReferences[0].uid = UID.web)).ok,
+    false,
+  );
+  assert.equal(
+    mutate((i) => (find(i, 'EndpointSlice', 'game-api-x').metadata.ownerReferences[0].uid = SVC_UID.web)).ok,
+    false,
+  );
+  assert.equal(
+    mutate((i) => (find(i, 'EndpointSlice', 'game-api-x').metadata.ownerReferences = [])).ok,
+    false,
+  );
+  // noncanonical container name
+  assert.equal(
+    mutate((i) => (find(i, 'Deployment', 'game-api').spec.template.spec.containers[0].name = 'main')).ok,
+    false,
+  );
+  assert.equal(
+    mutate((i) => find(i, 'Deployment', 'game-api').spec.template.spec.containers.push({ name: 'x' })).ok,
+    false,
+  );
+  // selected marker in an unrelated role / foreign workload / init container
+  const foreign = (obj) =>
+    mutate((i) => {
+      i.items.push(obj);
+    });
+  assert.equal(
+    foreign({
+      kind: 'Deployment',
+      metadata: { name: 'other', namespace: NS },
+      spec: {
+        template: {
+          metadata: { annotations: { [D08_LAUNCH_ANNOTATION]: 'z' } },
+          spec: { containers: [] },
+        },
+      },
+    }).reason,
+    'reserved-marker-foreign',
+  );
+  assert.equal(
+    foreign({
+      kind: 'Pod',
+      metadata: { name: 'stray', namespace: NS, annotations: { [D08_LAUNCH_ANNOTATION]: 'z' } },
+    }).reason,
+    'reserved-marker-foreign',
+  );
+  assert.equal(
+    mutate((i) =>
+      (find(i, 'Deployment', 'game-web').spec.template.spec.initContainers = [
+        { name: 'i', env: [{ name: D08_WEB_ENV, value: 'v' }] },
+      ]),
+    ).reason,
+    'reserved-marker-foreign',
+  );
+  // Disabled graph with a marker in a stray RS of an unrelated name refuses.
+  const dis = layoutGraph({ selected: false });
+  const stray = replicaSet('api');
+  stray.metadata.name = 'unrelated-rs';
+  stray.metadata.labels = { app: 'other' };
+  stray.metadata.ownerReferences = [];
+  stray.spec.template = { metadata: { annotations: { [D08_LAUNCH_ANNOTATION]: 'q' } } };
+  dis.items.push(stray);
+  assert.equal(layoutOf(dis).reason, 'reserved-marker-foreign');
+});
+
+test('layout: terminating pod or foreign endpoint is not ready; layout is read-only', () => {
+  const inv = layoutGraph({ selected: true });
+  const before = structuredClone(inv);
+  find(inv, 'Pod', 'game-web-pod').metadata.deletionTimestamp = 't';
+  const r = layoutOf(inv, NS_UID);
+  assert.equal(r.roles.web.ready, false);
+  const inv2 = layoutGraph({ selected: true });
+  find(inv2, 'EndpointSlice', 'game-api-x').endpoints[0].targetRef.name = 'other';
+  assert.equal(layoutOf(inv2).roles.api.ready, false);
+  layoutOf(before);
+  assert.deepEqual(before, layoutGraph({ selected: true }));
+});
+
+test('S2 hardening: wrong canonical container name is never patched or classified', () => {
+  const inv = present();
+  find(inv, 'Deployment', 'game-api').spec.template.spec.containers[0].name = 'main';
+  assert.equal(classifyD08Inventory(OWNER, inv, null).reason, 'container-noncanonical');
+  const dep = deployment('api');
+  dep.spec.template.spec.containers[0].name = 'web';
+  assert.equal(buildD08DisablePatch(dep).reason, 'container-noncanonical');
 });

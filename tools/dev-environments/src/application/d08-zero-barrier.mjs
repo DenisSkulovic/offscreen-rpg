@@ -19,6 +19,11 @@ import {
 } from '../domain/d08-fixture.mjs';
 
 const ROLES = Object.freeze({ api: 'game-api', web: 'game-web' });
+/** Canonical single regular container per Deployment (d08-fixture-render locate). */
+const CANONICAL_CONTAINER = Object.freeze({
+  'game-api': 'api',
+  'game-web': 'web',
+});
 const RESERVED_ENV = Object.freeze(
   new Set([
     D08_API_ENV,
@@ -165,6 +170,15 @@ function requireObservedCurrent(o, reason) {
 function containersOf(deployment) {
   const c = deployment.spec?.template?.spec?.containers;
   if (!Array.isArray(c) || c.length === 0) return refuse('inventory-malformed');
+  const want = CANONICAL_CONTAINER[deployment.metadata.name];
+  if (
+    want === undefined ||
+    c.length !== 1 ||
+    !isObject(c[0]) ||
+    c[0].name !== want
+  ) {
+    return refuse('container-noncanonical');
+  }
   return c;
 }
 
@@ -192,6 +206,39 @@ function hasD08Marker(o) {
       for (const e of env) {
         if (!isObject(e)) refuse('inventory-malformed');
         if (RESERVED_ENV.has(e.name)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Marker scan over an arbitrary pod-spec-bearing shape: object annotations,
+ * template annotations, and every container/init container env.
+ *
+ * @param {Record<string, any>} o
+ * @returns {boolean}
+ */
+function markerOnObject(o) {
+  const ann = o.metadata?.annotations;
+  if (ann !== undefined && !isObject(ann)) return refuse('inventory-malformed');
+  if (isObject(ann) && D08_LAUNCH_ANNOTATION in ann) return true;
+  if (hasD08Marker(o)) return true;
+  // Pod: spec carries containers directly.
+  const spec = o.spec;
+  if (isObject(spec) && o.kind === 'Pod') {
+    for (const key of ['containers', 'initContainers']) {
+      const list = spec[key];
+      if (list === undefined) continue;
+      if (!Array.isArray(list)) return refuse('inventory-malformed');
+      for (const c of list) {
+        if (!isObject(c)) return refuse('inventory-malformed');
+        if (c.env === undefined) continue;
+        if (!Array.isArray(c.env)) return refuse('inventory-malformed');
+        for (const e of c.env) {
+          if (!isObject(e)) return refuse('inventory-malformed');
+          if (RESERVED_ENV.has(e.name)) return true;
+        }
       }
     }
   }
@@ -276,6 +323,24 @@ function classify(owner, inventory, expected) {
   for (const d of ofKind('Deployment')) {
     if (!roleNames.has(d.metadata.name) && hasD08Marker(d))
       foreignMarker = true;
+  }
+  for (const o of objs) {
+    if (o.kind !== 'Deployment' && markerOnObject(o)) {
+      const l = labelsOf(o);
+      const roleScoped =
+        roleNames.has(l.app) ||
+        roleNames.has(l['kubernetes.io/service-name']) ||
+        roleNames.has(o.metadata.name);
+      if (!roleScoped) foreignMarker = true;
+    }
+    if (
+      o.kind === 'Deployment' &&
+      isObject(o.metadata.annotations) &&
+      D08_LAUNCH_ANNOTATION in o.metadata.annotations &&
+      !roleNames.has(o.metadata.name)
+    ) {
+      foreignMarker = true;
+    }
   }
 
   /** @type {Record<string, any>} */
@@ -460,6 +525,350 @@ export function classifyD08Inventory(owner, inventory, expected = null) {
   } catch (error) {
     if (error instanceof Refusal) return { ok: false, reason: error.reason };
     return { ok: false, reason: 'classifier-fault' };
+  }
+}
+
+/* ------------------------------------------------------------------------ *
+ * C1: read-only layout observation. Separate from the strict zero-only S2
+ * classifier; never authority to patch, release or declare serving ready.
+ * ------------------------------------------------------------------------ */
+
+/** @param {Record<string, any>} o @param {string} reason */
+function onlyController(o, reason) {
+  const c = ownersOf(o).filter((x) => isObject(x) && x.controller === true);
+  if (c.length !== 1 || ownersOf(o).length !== 1) return refuse(reason);
+  return c[0];
+}
+
+/**
+ * Marker placement of a selected-or-disabled Deployment template.
+ * Returns 'none' | 'complete' | 'incomplete'; refuses markers in unknown
+ * (init) containers or on the Deployment object itself.
+ *
+ * @param {Record<string, any>} d
+ * @param {string} app
+ */
+function templateMarker(d, app) {
+  const ann = d.metadata.annotations;
+  if (ann !== undefined && !isObject(ann)) return refuse('inventory-malformed');
+  if (isObject(ann) && D08_LAUNCH_ANNOTATION in ann)
+    return refuse('reserved-marker-foreign');
+  const tpl = d.spec.template;
+  const tann = tpl.metadata?.annotations;
+  if (tann !== undefined && !isObject(tann)) return refuse('inventory-malformed');
+  const launch = isObject(tann) ? tann[D08_LAUNCH_ANNOTATION] : undefined;
+  for (const ic of tpl.spec.initContainers ?? []) {
+    if (!isObject(ic)) return refuse('inventory-malformed');
+    if (ic.env !== undefined && !Array.isArray(ic.env))
+      return refuse('inventory-malformed');
+    for (const e of ic.env ?? []) {
+      if (!isObject(e)) return refuse('inventory-malformed');
+      if (RESERVED_ENV.has(e.name)) return refuse('reserved-marker-foreign');
+    }
+  }
+  const c = tpl.spec.containers[0];
+  if (c.env !== undefined && !Array.isArray(c.env))
+    return refuse('inventory-malformed');
+  /** @type {Record<string, number>} */
+  const count = {};
+  for (const e of c.env ?? []) {
+    if (!isObject(e)) return refuse('inventory-malformed');
+    if (RESERVED_ENV.has(e.name)) count[e.name] = (count[e.name] ?? 0) + 1;
+  }
+  const any = launch !== undefined || Object.keys(count).length > 0;
+  if (!any) return { kind: 'none', launchId: null };
+  const want =
+    app === 'game-api'
+      ? [D08_API_ENV, D08_NAMESPACE_ENV, D08_PORT_ENV]
+      : [D08_WEB_ENV];
+  const exact =
+    typeof launch === 'string' &&
+    launch !== '' &&
+    Object.keys(count).length === want.length &&
+    want.every((n) => count[n] === 1);
+  return {
+    kind: exact ? 'complete' : 'incomplete',
+    launchId: typeof launch === 'string' && launch !== '' ? launch : null,
+  };
+}
+
+/**
+ * @param {Record<string, any>} owner
+ * @param {Record<string, any>} inventory
+ * @param {string | null} expectedNamespaceUid
+ */
+function layout(owner, inventory, expectedNamespaceUid) {
+  if (
+    !isObject(owner) ||
+    typeof owner.slotId !== 'string' ||
+    typeof owner.namespace !== 'string'
+  ) {
+    return refuse('owner-invalid');
+  }
+  if (expectedNamespaceUid !== null && !UUID.test(String(expectedNamespaceUid)))
+    return refuse('expected-invalid');
+  if (!isObject(inventory)) return refuse('inventory-unknown');
+  if (inventory.kind === 'absent') {
+    if (inventory.namespaceUid !== null) return refuse('inventory-malformed');
+    // Positive missing namespace is acceptable only without a prior identity.
+    if (expectedNamespaceUid !== null) return refuse('expected-namespace-missing');
+    return {
+      ok: true,
+      state: 'absent',
+      namespaceUid: null,
+      roles: { api: null, web: null },
+    };
+  }
+  if (inventory.kind !== 'present') return refuse('inventory-unknown');
+  const slotId = owner.slotId;
+  const namespace = owner.namespace;
+  const ns = inventory.namespace;
+  if (
+    !isObject(ns) ||
+    !isObject(ns.metadata) ||
+    ns.metadata.name !== namespace ||
+    !UUID.test(String(ns.metadata.uid))
+  ) {
+    return refuse('namespace-invalid');
+  }
+  if (ns.metadata.deletionTimestamp !== undefined)
+    return refuse('namespace-deleting');
+  const nsLabels = ns.metadata.labels;
+  if (nsLabels !== undefined && !isObject(nsLabels))
+    return refuse('inventory-malformed');
+  if (nsLabels?.['offscreen.dev/slot'] !== slotId)
+    return refuse('namespace-foreign');
+  const namespaceUid = /** @type {string} */ (ns.metadata.uid);
+  if (expectedNamespaceUid !== null && expectedNamespaceUid !== namespaceUid)
+    return refuse('namespace-uid-drift');
+  if (!Array.isArray(inventory.items)) return refuse('inventory-incomplete');
+  const objs = inventory.items.map((/** @type {unknown} */ raw) => {
+    const o = metaOf(raw, namespace);
+    if (!KINDS.has(o.kind)) refuse('inventory-unexpected-kind');
+    return o;
+  });
+  const ofKind = (/** @type {string} */ k) => objs.filter((o) => o.kind === k);
+  const roleApps = new Set(Object.values(ROLES));
+  const claimed = new Set();
+
+  // Markers outside the two role chains refuse (never classified partial).
+  for (const d of ofKind('Deployment')) {
+    if (!roleApps.has(d.metadata.name) && markerOnObject(d))
+      return refuse('reserved-marker-foreign');
+  }
+
+  /** @type {Record<string, any>} */
+  const roles = { api: null, web: null };
+  let present = 0;
+  let selectedRoles = 0;
+  let disabledRoles = 0;
+  let partial = false;
+
+  for (const [key, app] of Object.entries(ROLES)) {
+    const deployments = ofKind('Deployment').filter(
+      (d) => d.metadata.name === app,
+    );
+    const services = ofKind('Service').filter((s) => s.metadata.name === app);
+    if (deployments.length > 1 || services.length > 1)
+      return refuse('role-ambiguous');
+    const dep = deployments[0] ?? null;
+    const svc = services[0] ?? null;
+    const ownsApp = (/** @type {Record<string, any>} */ o) =>
+      labelsOf(o).app === app ||
+      ownersOf(o).some(
+        (x) => isObject(x) && x.kind === 'Deployment' && x.name === app,
+      );
+    const rsAll = ofKind('ReplicaSet').filter(ownsApp);
+    const podRel = ofKind('Pod').filter(
+      (p) =>
+        labelsOf(p).app === app ||
+        ownersOf(p).some(
+          (x) =>
+            isObject(x) &&
+            (rsAll.some(
+              (r) => r.metadata.uid === x.uid || r.metadata.name === x.name,
+            ) ||
+              (x.kind === 'ReplicaSet' && String(x.name).startsWith(app))),
+        ),
+    );
+    const sliceAll = ofKind('EndpointSlice').filter(
+      (e) =>
+        labelsOf(e)['kubernetes.io/service-name'] === app ||
+        ownersOf(e).some(
+          (x) => isObject(x) && x.kind === 'Service' && x.name === app,
+        ),
+    );
+    if (dep === null) {
+      if (svc !== null || rsAll.length > 0 || podRel.length > 0 || sliceAll.length > 0)
+        return refuse('role-orphan');
+      continue;
+    }
+    present += 1;
+    if (svc === null) return refuse('role-service-missing');
+    const dm = dep.metadata;
+    if (!UUID.test(String(dm.uid)) || !isPositive(dm.generation))
+      return refuse('inventory-malformed');
+    if (dm.deletionTimestamp !== undefined) return refuse('role-deleting');
+    if (!ownedLabels(dep, app, slotId)) return refuse('role-foreign');
+    if (
+      !exactSelector(dep.spec?.selector?.matchLabels, app, slotId) ||
+      dep.spec.selector.matchExpressions !== undefined
+    ) {
+      return refuse('role-selector-mismatch');
+    }
+    if (!isObject(dep.spec.template?.spec)) return refuse('inventory-malformed');
+    containersOf(dep);
+    if (svc.metadata.deletionTimestamp !== undefined)
+      return refuse('role-deleting');
+    if (
+      !ownedLabels(svc, app, slotId) ||
+      !UUID.test(String(svc.metadata.uid)) ||
+      !exactSelector(svc.spec?.selector, app, slotId)
+    ) {
+      return refuse('service-foreign');
+    }
+    const desired = dep.spec.replicas;
+    if (desired !== 0 && desired !== 1) return refuse('role-desired-invalid');
+    const marker = templateMarker(dep, app);
+
+    // Exact controller chains.
+    for (const rs of rsAll) {
+      const c = onlyController(rs, 'replicaset-foreign');
+      if (
+        c.kind !== 'Deployment' ||
+        c.name !== app ||
+        c.uid !== dm.uid ||
+        !ownedLabels(rs, app, slotId) ||
+        !UUID.test(String(rs.metadata.uid))
+      ) {
+        return refuse('replicaset-foreign');
+      }
+      claimed.add(rs);
+    }
+    for (const p of podRel) {
+      const c = onlyController(p, 'pod-orphan');
+      const parent = rsAll.find(
+        (r) => r.metadata.uid === c.uid && r.metadata.name === c.name,
+      );
+      if (c.kind !== 'ReplicaSet' || parent === undefined || !ownedLabels(p, app, slotId))
+        return refuse('pod-orphan');
+      claimed.add(p);
+    }
+    for (const sl of sliceAll) {
+      const c = onlyController(sl, 'endpoint-foreign');
+      if (
+        c.kind !== 'Service' ||
+        c.name !== app ||
+        c.uid !== svc.metadata.uid ||
+        labelsOf(sl)['kubernetes.io/service-name'] !== app ||
+        !Array.isArray(sl.endpoints)
+      ) {
+        return refuse('endpoint-foreign');
+      }
+      claimed.add(sl);
+    }
+    // Descendant markers: inert historical RS (zero, observed, no Pod) may
+    // retain them; anything live or unknown that carries one marks partial.
+    let descMarker = false;
+    for (const rs of rsAll) {
+      if (!markerOnObject(rs)) continue;
+      const rGen = rs.metadata.generation;
+      const st = rs.status;
+      const inert =
+        rs.spec?.replicas === 0 &&
+        isPositive(rGen) &&
+        isObject(st) &&
+        isCount(st.observedGeneration) &&
+        st.observedGeneration >= rGen &&
+        REPLICASET_COUNTS.every((n) => st[n] === undefined || st[n] === 0) &&
+        !podRel.some((p) => ownersOf(p)[0].uid === rs.metadata.uid);
+      if (!inert) descMarker = true;
+    }
+    for (const p of podRel) if (markerOnObject(p)) descMarker = true;
+
+    // Readiness: observed current desired-one Deployment, exactly one owned
+    // ready current Pod and a ready non-terminating endpoint for it.
+    let ready = false;
+    if (desired === 1) {
+      const st = dep.status;
+      const live = podRel.filter((p) => p.metadata.deletionTimestamp === undefined);
+      const readyPod = (/** @type {Record<string, any>} */ p) =>
+        p.status?.phase === 'Running' &&
+        Array.isArray(p.status?.conditions) &&
+        p.status.conditions.some(
+          (/** @type {any}*/ c) => isObject(c) && c.type === 'Ready' && c.status === 'True',
+        );
+      const only = live[0];
+      const endpoints = sliceAll.flatMap((sl) => sl.endpoints);
+      const parentRs = only
+        ? rsAll.find((r) => r.metadata.uid === ownersOf(only)[0].uid)
+        : undefined;
+      ready =
+        isObject(st) &&
+        isCount(st.observedGeneration) &&
+        st.observedGeneration >= dm.generation &&
+        st.replicas === 1 &&
+        st.updatedReplicas === 1 &&
+        st.readyReplicas === 1 &&
+        st.availableReplicas === 1 &&
+        (st.unavailableReplicas ?? 0) === 0 &&
+        (st.terminatingReplicas ?? 0) === 0 &&
+        live.length === 1 &&
+        podRel.length === 1 &&
+        readyPod(only) &&
+        parentRs !== undefined &&
+        parentRs.spec?.replicas === 1 &&
+        endpoints.length === 1 &&
+        isObject(endpoints[0]) &&
+        endpoints[0].conditions?.ready === true &&
+        endpoints[0].conditions?.terminating !== true &&
+        endpoints[0].targetRef?.kind === 'Pod' &&
+        endpoints[0].targetRef?.name === only.metadata.name;
+    }
+    const hasLive = podRel.length > 0 || sliceAll.some((e) => e.endpoints.length > 0);
+    roles[key] = {
+      uid: dm.uid,
+      generation: dm.generation,
+      launchId: marker.launchId,
+      desired,
+      ready,
+    };
+    if (desired === 1 && marker.kind === 'complete') selectedRoles += 1;
+    else if (desired === 0 && marker.kind === 'none' && !descMarker && !hasLive)
+      disabledRoles += 1;
+    else partial = true;
+  }
+
+  // Role-unrelated objects that carry any reserved marker refuse.
+  for (const o of objs) {
+    if (o.kind === 'Deployment' || claimed.has(o)) continue;
+    if (markerOnObject(o)) return refuse('reserved-marker-foreign');
+  }
+
+  /** @type {'absent'|'disabled'|'selected'|'partial'} */
+  let state = 'partial';
+  if (present === 0) state = 'absent';
+  else if (!partial && present === 2 && selectedRoles === 2) state = 'selected';
+  else if (!partial && present === 2 && disabledRoles === 2) state = 'disabled';
+  return { ok: true, state, namespaceUid, roles };
+}
+
+/**
+ * Read-only layout evidence, distinct from the strict zero-only S2 classifier.
+ * Never throws; returns `{ok:true,state:'absent'|'disabled'|'selected'|'partial',
+ * namespaceUid,roles:{api,web}}` or `{ok:false,reason}`. Never authority to
+ * patch, release or declare serving ready.
+ *
+ * @param {Record<string, any>} owner `{slotId,namespace}`
+ * @param {Record<string, any>} inventory raw inventory from readD08Inventory
+ * @param {string | null} [expectedNamespaceUid]
+ */
+export function inspectD08Layout(owner, inventory, expectedNamespaceUid = null) {
+  try {
+    return layout(owner, inventory, expectedNamespaceUid ?? null);
+  } catch (error) {
+    if (error instanceof Refusal) return { ok: false, reason: error.reason };
+    return { ok: false, reason: 'layout-fault' };
   }
 }
 
@@ -653,6 +1062,8 @@ function planDisable(deployment) {
   const c = containers[0];
   if (!isObject(c) || typeof c.name !== 'string' || c.name === '')
     return refuse('container-malformed');
+  if (c.name !== CANONICAL_CONTAINER[String(m.name)])
+    return refuse('container-noncanonical');
   const init = tpl.spec.initContainers;
   if (init !== undefined) {
     if (!Array.isArray(init)) return refuse('inventory-malformed');
