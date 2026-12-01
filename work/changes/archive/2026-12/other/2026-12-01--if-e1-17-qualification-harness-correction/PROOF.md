@@ -76,3 +76,24 @@ Unverified live assumptions (exact codes taken from reading production source, n
 Also fixed: `settleCollidingCandidate` asserted a nonexistent `value.held` (historical-import collision) and now asserts the structured uncertain outcome, durable state and retained liability.
 
 Held production obligations unchanged: P01 (the composite group reports `NOT RUN P01-blocked`), P02. No production source edited.
+
+## Final closure battery (offline source proof only, 2026-12-01)
+Worktree `offscreen-rpg-if-e1-17`, clean tree at `c70bd897e` (source identical to accepted `e92b180f0`; later commits are IF-E1-18/19 planning records only). Observed model: Sonnet 5.5. Production source unchanged.
+
+| Command | Exit | Result |
+|---|---|---|
+| `turbo run build` (db, temporal-runtime, agent-core, inference, inference-custody-cli, story-engine, chamber, usage-custody, usage-policy, agent-worker, db-migrations, with dependencies) | 0 | 36/36 successful (cache) |
+| `turbo run build --filter=@offscreen/agent-worker --force` (stale bundle-receipt cache guard) | 0 | 4/4 rebuilt |
+| `node --test --test-timeout=60000 .../inference/qualify.test.mjs` | 0 | 101 tests, 101 pass, 0 fail, 0 cancelled, 0 skipped |
+| `pnpm --filter @offscreen/usage-policy test` | 0 | 35/35 |
+| `pnpm --filter @offscreen/usage-custody test` | 0 | 155/155 |
+| `pnpm --filter @offscreen/inference test` | 0 | 99/99 |
+| `pnpm --filter @offscreen/agent-core test` | 0 | 43/43 |
+| `pnpm --filter @offscreen/inference-custody-cli test` | 0 | 10/10 |
+| `pnpm --filter @offscreen/agent-worker test` | 0 | 172/172 |
+| `node --test` openrouter-settlement + recovery-lookup (usage-custody dist cross tests) | 0 | 3/3 |
+| `db-migrations check:history`, `check:schema` | 0 | PASS (0025 snapshot, 80 tables; schema no-op) |
+| `node --check` fixture-db, native-cases, qualify, qualify.test, sql-cases | 0 each | |
+| `git diff --check` | 0 | |
+
+NOT RUN (unchanged, not passed): all 24 SQL segments and 5 native groups against real Docker/PostgreSQL/Temporal; funded/provider runs. Held: P01 (IF-E1-19), P02 (IF-E1-18), retired-id reuse discriminator, unverified live assumptions listed above. The archived packet is a source-scope closure, not qualification.

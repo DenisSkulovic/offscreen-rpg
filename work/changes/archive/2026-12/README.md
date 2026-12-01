@@ -1,0 +1,5 @@
+# Change archive | 2026-12
+
+Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.md](../../../../work/changes/README.md). Ledger: [2026-12](../../ledger/2026-12.md).
+
+- [IF-E1-17](other/2026-12-01--if-e1-17-qualification-harness-correction/CHANGE.md) — qualification harness correction; source Done, live SQL/native NOT RUN.
