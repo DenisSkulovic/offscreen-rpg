@@ -486,7 +486,7 @@ function cliHarness(over = {}) {
       e.id = 'slot-operation-busy';
       throw e;
     }
-    if (over.alwaysBusy) {
+    if (over.alwaysBusy || state.alwaysBusy) {
       const e = new Error('slot-operation-busy');
       throw e;
     }
@@ -499,6 +499,7 @@ function cliHarness(over = {}) {
         held = false;
       },
     };
+    over.onLock?.(lock, o);
     return lock;
   };
   const fns = {
@@ -520,7 +521,7 @@ function cliHarness(over = {}) {
     classifyD08Inventory: () => state.cls,
     observeOwnedLoopbackPortsSync: () => state.ports,
     probeLoopbackPortOccupiedSync: () => false,
-    defaultReceiptFs: () => ({
+    defaultReceiptFs: over.receiptFs ? () => over.receiptFs : () => ({
       readText: () => {
         if (state.receipt === null) {
           const e = new Error('missing');
@@ -1144,4 +1145,238 @@ test('T03 ordinaryChecks: all actual checks required', async () => {
   assert.equal((await h.io.ordinaryChecks(ord, { cookie: 'c=1', serviceHttp: svc() })).ok, false);
   h = mkh({ legacy: 500 }); await h.io.acquireA2Tag('c=1');
   assert.equal((await h.io.ordinaryChecks(ord, { cookie: 'c=1', serviceHttp: svc() })).ok, false);
+});
+
+/* ---- R03 T04: composed runNative -> execNativeFixture -> receipt writer -> real io shutdown ---- */
+import { runNative } from './d08-native.mjs';
+
+const CAP = Object.freeze({ clusterUid: 'c', podUid: 'p', podIncarnation: 'i', catalog: 'k' });
+const HELPER_BYTES = Buffer.from('export async function runFixtureCommand(){}\n');
+const C_TARGET = Object.freeze(
+  Object.fromEntries(
+    ['namespace','namespaceUid','deploymentUid','deploymentGeneration','rsUid','rsGeneration','serviceUid','podName','podUid','containerName','containerId','imageId','restartCount','runtimeGeneration','mode','launchId','tiltPid','tiltStartTicks','forwardPid','forwardStartTicks'].map((k) => [k, `v-${k}`]),
+  ),
+);
+const SHUT_TARGET = Object.freeze({ ...C_TARGET, namespace: 'offscreen-dev-7', podName: 'api-0', podUid: 'puid', restartCount: 0 });
+
+async function composedRun({ afterExit = [L_SETTLED, L_CLOSE], exitCode = 0, busyAfterStop = false, tamperAtExit = null, drainStart = true } = {}) {
+  const files = new Map();
+  const writes = [];
+  const phaseOf = (t) => JSON.parse(t).phase;
+  const receiptFs = {
+    mkdirPrivate() {},
+    createExclusive(path, t) { if (files.has(path)) throw new Error('exists'); files.set(path, t); writes.push(phaseOf(t)); },
+    readText(path) {
+      if (!files.has(path)) { const e = new Error('missing'); e.reason = 'receipt-missing'; throw e; }
+      return files.get(path);
+    },
+    replaceAtomic(path, t) { files.set(path, t); writes.push(phaseOf(t)); },
+  };
+  const em = nativeEmails(RUN);
+  const frames = [];
+  const ops = [];
+  const trace = [];
+  let corr = null;
+  let req = null;
+  const receiptNow = () => JSON.parse([...files.values()][0]);
+  const resultFor = (r) => {
+    if (r.op === 'preflight') return { absent: true };
+    if (r.op === 'seed')
+      return {
+        users: { A: { id: 'user-a', ...em.A }, B: { id: 'user-b', ...em.B } },
+        sessions: {
+          A1: { id: 's-a1', userId: 'user-a', cookie: 'a1=v' },
+          A2: { id: 's-a2', userId: 'user-a', cookie: 'a2=v' },
+          B1: { id: 's-b1', userId: 'user-b', cookie: 'b1=v' },
+        },
+      };
+    if (r.op === 'verify') return r.verifyMode === 'clean' ? { clean: true } : { sessions: receiptNow().sessions };
+    if (r.op === 'expire') return { sessionKey: 'A1', state: 'expired', expiredAt: '2026-12-01T00:00:00.000Z' };
+    if (r.op === 'revoke') return { sessionKey: 'B1', state: 'revoked' };
+    if (r.op === 'cleanup') return { cleaned: true, verified: true };
+    throw new Error(`unscripted ${r.op}`);
+  };
+  const session = {
+    async write(text) {
+      const f = JSON.parse(text);
+      if (f.request) {
+        req = f.request;
+        corr = { operationId: req.operationId, sha256: f.sha256 };
+        ops.push(req.op);
+        frames.push({ type: 'opened', backendPid: 4242, backendStartUs: '1700000000123456' });
+      } else if (f.type === 'proceed') {
+        frames.push(req.op === 'fault' ? { type: 'locked' } : { type: 'result', result: resultFor(req) });
+      } else if (f.type === 'command') {
+        trace.push(`frame:${f.cmd}`);
+        frames.push({ type: { observe: 'blocked', terminate: 'terminated', release: 'released' }[f.cmd] });
+      }
+      return true;
+    },
+    async read() { const n = frames.shift(); return n === undefined ? null : JSON.stringify({ ...corr, ...n }); },
+    async finish() { trace.push('finish'); return frames.length === 0; },
+    close() {},
+  };
+  const locks = [];
+  let relOrig;
+  const origReq = new Promise((r) => { relOrig = r; });
+  let phase = 'normal';
+  let stopAt = Infinity;
+  let h;
+  h = cliHarness({
+    realEvidence: true,
+    sleepAdvance: 50,
+    receiptFs,
+    own: () => ({ state: 'parked', processesStopped: true }),
+    fixture: { phase: 'disabled', launchId: LAUNCH },
+    spawnSync: () => ({ status: 0, signal: null, stdout: 'puid 0', stderr: '' }),
+    onLock: (lock) => {
+      const rel = lock.release;
+      lock.release = () => { trace.push(`release:${locks.indexOf(lock)}`); rel(); };
+      locks.push(lock);
+      trace.push(`lock:${locks.length - 1}@${h?.clock.t}`);
+    },
+    onSpawn: (c) => {
+      if (c.rec.file === '/node') {
+        trace.push('spawn-stop');
+        stopAt = h.clock.t + 3000;
+        if (busyAfterStop) h.state.alwaysBusy = true;
+        const log = h.children.find((x) => x.rec.file === 'kubectl');
+        if (drainStart) log?.stdout.emit('data', `${L_START}\n`);
+      }
+    },
+    onSleep: () => {
+      const cli = h.children.find((c) => c.rec.file === '/node');
+      if (cli && cli.exitCode === null && h.clock.t >= stopAt) {
+        tamperAtExit?.(files);
+        h.exit(cli, exitCode);
+        const log = h.children.find((c) => c.rec.file === 'kubectl');
+        for (const l of afterExit) log?.stdout.emit('data', `${l}\n`);
+        trace.push(`stop-exit@${h.clock.t}`);
+      }
+    },
+    deps: {
+      fetch: async (url) => {
+        if (url.endsWith('/v1/me')) return mk(200, { id: 'user-a', name: 'n', email: 'e' }, TAG);
+        if (phase === 'shutdown') {
+          if (!h.origSent) { h.origSent = true; return origReq; }
+          return R429();
+        }
+        return mk(200, ALPHA_BODY, TAG);
+      },
+    },
+  });
+  let mode = 'ordinary-disabled';
+  const cli = [];
+  const real = h.io;
+  const io = {
+    ...real,
+    observeScope: () => ({
+      ok: true,
+      mode,
+      owner: OWNER,
+      session: { d08Fixture: { launchId: LAUNCH } },
+      namespaceUid: PLAN.namespaceUid,
+      apiTarget: SHUT_TARGET,
+    }),
+    fixtureIo: { ...real.fixtureIo, helper: () => ({ bytes: HELPER_BYTES }), capacity: () => ({ ok: true, identity: CAP }), openExec: () => session },
+    runCli: async (a) => {
+      cli.push({ ...a, lockHeld: locks.map((l) => l.isHeld()) });
+      mode = a.action === 'up' && a.selected === true ? 'selected-enabled' : 'ordinary-disabled';
+      return { ok: true, observed: a.partialRollout ? 'partial' : undefined };
+    },
+    observeParked: async () => ({ ok: true }),
+    writeSelection: async () => ({ ok: true }),
+    prove: async (_s, _f, pio) => {
+      await pio.verifySessions(); await pio.expireA1(); await pio.revokeB1(); await pio.verifySessions();
+      return { ok: true };
+    },
+    faults: {
+      borrower: async (handle) => { await handle.observe(); await handle.terminate(); await handle.release(); return { kind: 'released' }; },
+      shutdown: (handle, c) => {
+        phase = 'shutdown';
+        return real.faults.shutdown(
+          { ...handle, terminate: async () => { const r = await handle.terminate(); relOrig(R503()); return r; } },
+          c,
+        );
+      },
+    },
+    partialRollout: async () => ({ observedPartial: true, parkedDisabled: true }),
+    ordinaryChecks: async () => ({ ok: true }),
+  };
+  const out = await runNative(PLAN, io);
+  return { out, h, files, writes, ops, trace, locks, cli, receipt: () => receiptNow() };
+}
+
+test('R03 T04 composed shutdown success: real runNative/execNativeFixture/receipt writer/io; replacement lock adopted, witnessed CAS, honest PASS', async () => {
+  const c = await composedRun();
+  assert.equal(c.out.reason, null, JSON.stringify(c.out));
+  assert.equal(c.out.status, 'PASS');
+  assert.equal(c.out.ok, true);
+  // original lock A (#0) released only by the owner-stop initiation after the
+  // fault frames, before the stop CLI is spawned; replacement B (#1) only after
+  // the CLI exited; frames terminate/release/finish precede the park wait.
+  const t = c.trace;
+  const iSpawn = t.indexOf('spawn-stop');
+  const iExit = t.findIndex((x) => x.startsWith('stop-exit'));
+  const iRelA = t.map((x, i) => (x.startsWith('release:') && i < iSpawn ? i : -1)).filter((i) => i >= 0).at(-1);
+  const idA = Number(t[iRelA].split(':')[1]);
+  assert.ok(iRelA < iSpawn, 'A released before stop CLI spawn');
+  assert.ok(t.lastIndexOf('frame:observe') < iRelA, 'A held while the borrower was observed');
+  assert.ok(iRelA < t.lastIndexOf('frame:terminate'), 'stop initiated before terminate');
+  const iFin = t.indexOf('finish', t.lastIndexOf('frame:release'));
+  assert.ok(iFin > t.lastIndexOf('frame:release'));
+  assert.ok(iFin < iExit, 'transport finished before the stop CLI exited / park wait');
+  assert.equal(t.slice(iRelA, iExit).some((x) => x.startsWith('lock:')), false, 'no reacquire before CLI exit');
+  const iLockB = t.findIndex((x, i) => i > iExit && x.startsWith('lock:'));
+  assert.ok(iLockB > iExit, 'replacement lock only after stop CLI exit');
+  const idB = Number(t[iLockB].split(':')[1].split('@')[0]);
+  assert.notEqual(idA, idB);
+  assert.equal(c.locks[idA].isHeld(), false);
+  // runner adopted B: the next withoutLock CLI step released that very handle
+  assert.ok(t.indexOf(`release:${idB}`) > iLockB, 'adopted replacement lock was released by the runner');
+  // receipt: one fault-uncertain -> disabled CAS, no redundant transition
+  const tail = c.writes.slice(c.writes.lastIndexOf('fault-uncertain'));
+  assert.deepEqual(tail, ['fault-uncertain', 'disabled', 'cleanup-uncertain', 'complete']);
+  assert.equal(c.receipt().phase, 'complete');
+  assert.ok(c.receipt().proofCodes.includes('owner-stopped'));
+  assert.deepEqual(c.ops.filter((o) => o === 'fault').length, 2);
+  assert.deepEqual(c.h.kills.filter((k) => c.h.children.find((x) => x.pid === k.pid)?.rec.file === '/node'), []);
+});
+
+async function composedFailure(opts, reasonOk = 'shutdown-incomplete') {
+  const c = await composedRun(opts);
+  assert.equal(c.out.status, 'STOPPED', JSON.stringify(c.out));
+  assert.equal(c.out.reason, reasonOk);
+  assert.equal(c.out.uncertain, true);
+  assert.equal(c.out.ok, false);
+  assert.equal(c.ops.includes('cleanup'), false, 'no cleanup');
+  assert.equal(c.cli.some((x) => x.partialRollout), false, 'no partial rollout');
+  assert.equal(c.writes.includes('disabled'), false, 'no settlement write');
+  assert.equal(c.ops.filter((o) => o === 'fault').length, 2, 'no retry');
+  assert.deepEqual(c.h.kills.filter((k) => c.h.children.find((x) => x.pid === k.pid)?.rec.file === '/node'), [], 'owner CLI never killed');
+  assert.ok(c.locks.every((l) => !l.isHeld()), 'every lock released at the end');
+  return c;
+}
+
+test('R03 T04 composed shutdown failures leave fault-uncertain with no cleanup, retry or settlement', async () => {
+  let c = await composedFailure({ afterExit: [L_CLOSE] }); // missing drain_settled
+  assert.equal(c.receipt().phase, 'fault-uncertain');
+  c = await composedFailure({ afterExit: [L_CLOSE, L_SETTLED] }); // wrong order
+  assert.equal(c.receipt().phase, 'fault-uncertain');
+  c = await composedFailure({ afterExit: [] }); // exit alone is no evidence
+  assert.equal(c.receipt().phase, 'fault-uncertain');
+  c = await composedFailure({ exitCode: 1 }); // stop CLI nonzero
+  assert.equal(c.receipt().phase, 'fault-uncertain');
+  c = await composedFailure({ busyAfterStop: true }); // replacement unacquirable
+  assert.equal(c.receipt().phase, 'fault-uncertain');
+  assert.equal(c.trace.some((x, i) => i > c.trace.indexOf('spawn-stop') && x.startsWith('lock:')), false);
+  // receipt bytes changed while the stop ran: not overwritten, no settlement
+  const changed = (files) => {
+    const k = [...files.keys()][0];
+    const r = JSON.parse(files.get(k));
+    files.set(k, serializeReceipt({ ...r, phase: 'disabled', pendingOperation: null }));
+  };
+  c = await composedFailure({ tamperAtExit: changed });
+  assert.equal(c.receipt().phase, 'disabled');
+  assert.equal(c.receipt().proofCodes.includes('owner-stopped'), false);
 });
