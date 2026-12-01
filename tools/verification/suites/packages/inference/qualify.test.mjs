@@ -1570,7 +1570,7 @@ test('IF-E1-18 structure: special initialization, v1->v2->v3 sequence, distinct 
 });
 
 function historyFake(mode = {}) {
-  const st = { cap: 40030, opened: false, rows: 'a' };
+  const st = { cap: 40030, opened: false, rows: 'a', pointer: 1, unprovedCalls: [] };
   const ctx = {
     owned: Object.freeze({}), checkpoint() {},
     async q(text, params = []) {
@@ -1598,6 +1598,13 @@ function historyFake(mode = {}) {
   const entry = (budgetId, limit, definitionRevision) => ({ scope: 'platform', budgetId, metric: 'microusd', limit, definitionRevision, reservedQuantity: '39630' });
   const h = {
     async newScenario(o) { st.opts = o; return { operationId: 'op', accountId: 'acct', runId: 'run', deadlineMs: 5 }; },
+    async scopeState() { return { revision: st.pointer, revisions: ['r1'], snapshot: { definitions: [{ id: 'plat-money', version: 1, limit: '100000' }, { id: 'plat-history-money', version: 1, limit: '40030' }], retired: [] }, effectiveAtMs: 1 }; },
+    async submitScopeUnproved(scope, key, args) {
+      st.unprovedCalls.push({ scope, key, args, capAtCall: st.cap });
+      if (mode.unprovedOk) return { kind: 'ok' };
+      if (mode.unprovedWrite) { st.pointer = 2; st.rows = 'changed'; }
+      return { kind: 'refused', code: 'invalid-history' };
+    },
     async publishHistoryProjectionCap(c) { st.cap = c; return { revision: c === 40029 ? 2 : 3, version: c === 40029 ? 2 : 3, limit: c }; },
     async open() {
       if (st.cap === 40029 && !mode.admitV2) return { kind: 'refused', code: 'insufficient-allowance' };
@@ -1623,6 +1630,24 @@ test('IF-E1-18 fake-backed case shape: positive path uses the exact special scen
   assert.deepEqual(out, { historyV2Limit: 40029, historyV3Limit: 40030, refusedAtV2: true, admittedAtV3: true, plannedEnvelope: 39630, settledTotal: 24000, legacyChargeMicrousd: 400 });
   assert.ok(Object.values(qualify.plainEvidence(out)).every((v) => ['number', 'boolean'].includes(typeof v)));
   assert.deepEqual(Object.keys(qualify.sanitizeFacts(out)), Object.keys(out));
+});
+
+test('IF-E1-20 fake-backed protected publication crossing: unproved operator refusal precedes the 40029 publication; missing refusal and post-refusal writes fail', async () => {
+  const f = historyFake();
+  await runHistory(f);
+  assert.equal(f.st.unprovedCalls.length, 1);
+  const call = f.st.unprovedCalls[0];
+  assert.deepEqual([call.scope, call.key, call.capAtCall], ['platform', 'platform', 40030]);
+  assert.deepEqual(call.args.definitions.map((d) => [d.id, d.version, d.limit]), [['plat-money', 1, '100000'], ['plat-history-money', 2, '40029']]);
+  assert.deepEqual([call.args.expectedRevision, call.args.revision], [1, 2]);
+  await assert.rejects(() => runHistory(historyFake({ unprovedOk: true })), (e) => e.code === 'history-unproved-not-refused');
+  await assert.rejects(() => runHistory(historyFake({ unprovedWrite: true })), (e) => e.code === 'history-unproved-scope-changed');
+  const g = historyFake();
+  const sub = g.h.submitScopeUnproved;
+  g.h.submitScopeUnproved = async (...a) => { const r = await sub(...a); g.st.rows = 'changed'; return r; };
+  await assert.rejects(() => runHistory(g), (e) => e.code === 'history-unproved-financial-changed');
+  const m = srcText('./fixture-db.mjs');
+  assert.ok(m.includes("verifyLegacyFact: () => ({ kind: 'unproved' })") && m.includes('submitScopeUnproved'));
 });
 
 test('IF-E1-18 fake-backed negatives: v2 admission (zero-counted history), v3 refusal and a changed row on refusal fail the case', async () => {

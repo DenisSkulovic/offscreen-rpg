@@ -819,6 +819,34 @@ test('actual dispatch retains unresolved foreign liability and refuses invalid p
   expectRefusal(await runDispatch(badMetering), badMetering.store, 'invalid-history');
 });
 
+test('actual dispatch refuses a distinct foreign ACTIVE operation through the global guard and ignores a closed one', async () => {
+  const foreign = (state: string) => ({
+    ...dispatchScenario({ cap: '50000' }).store.operation,
+    id: OTHER_OP_ID,
+    state,
+  });
+  // Sanity: the foreign op is only reachable through the active-state IN-list predicate.
+  const active = dispatchScenario({ cap: '50000' });
+  active.store.extraOperations = [foreign('open')];
+  expectRefusal(await runDispatch(active), active.store, 'conflict');
+
+  for (const state of ['held', 'uncertain']) {
+    const other = dispatchScenario({ cap: '50000' });
+    other.store.extraOperations = [foreign(state)];
+    expectRefusal(await runDispatch(other), other.store, 'conflict');
+  }
+
+  const closed = dispatchScenario({ cap: '50000' });
+  closed.store.extraOperations = [foreign('closed')];
+  const admitted = await runDispatch(closed);
+  assert.equal(admitted.result.kind, 'ok', JSON.stringify(admitted.result));
+  assert.equal(admitted.minted, 1);
+
+  const control = dispatchScenario({ cap: '50000' });
+  const base = await runDispatch(control);
+  assert.equal(base.result.kind, 'ok', JSON.stringify(base.result));
+});
+
 test('actual dispatch refuses when the final clock crosses a fixed window boundary', async () => {
   const anchor = new Date(DB_NOW_MS + 20_000 - DAY_MS).toISOString();
   const fixed = {

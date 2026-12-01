@@ -492,6 +492,8 @@ export type SettlementStore = {
   clockStrict?: boolean;
   clockReads?: number;
   operationAbsent?: boolean;
+  /** Additional inference_operation rows (e.g. a foreign active operation). Single-operation behavior is unchanged when absent/empty. */
+  extraOperations?: Array<Record<string, unknown>>;
   newAttempts?: Array<{ attempt: Record<string, unknown>; operation: Record<string, unknown> }>;
   legacyGenerations?: Array<Record<string, unknown>>;
   legacyOperations?: Array<Record<string, unknown>>;
@@ -736,7 +738,25 @@ export function selectRows(
     return [store.lane];
   }
   if (table === inferenceOperation) {
-    return store.operationAbsent === true ? [] : [store.operation];
+    if (store.operationAbsent === true) {
+      return [];
+    }
+    const extras = store.extraOperations ?? [];
+    if (extras.length === 0) {
+      return [store.operation];
+    }
+    // Predicate-aware: an id equality bound filters by id, a state IN-list filters by state.
+    const { columns, params } = whereColumnsAndParams(whereSql);
+    const flat = params.flat();
+    return [store.operation, ...extras].filter((row) => {
+      if (columns.has('id') && !flat.includes(row.id)) {
+        return false;
+      }
+      if (columns.has('state') && !flat.includes(row.state)) {
+        return false;
+      }
+      return true;
+    });
   }
   if (table === storytellerFunding) {
     return [store.account];
