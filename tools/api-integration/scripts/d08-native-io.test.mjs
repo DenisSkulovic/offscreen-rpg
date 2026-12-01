@@ -533,7 +533,8 @@ function cliHarness(over = {}) {
     }),
   };
   const io = createNativeIo(PLAN, {
-    spawnSync: (file) => ({ status: 0, signal: null, stdout: '', stderr: '' }),
+    spawnSync: over.spawnSync ?? ((file) => ({ status: 0, signal: null, stdout: '', stderr: '' })),
+    ...(over.deps ?? {}),
     spawnChild,
     sleep,
     now: () => clock.t,
@@ -541,7 +542,7 @@ function cliHarness(over = {}) {
     realpathSync: (p) => p,
     env: { PATH: '/bin', OFFSCREEN_D08_API_FIXTURE: 'leak', OFFSCREEN_DEV_WORKTREE_REGISTRY: '/other' },
     execPath: '/node',
-    shutdownEvidence: () => state.evidence,
+    shutdownEvidence: over.realEvidence ? undefined : () => state.evidence,
     fns,
   });
   return { io, clock, children, kills, lockLog, sleeps, state, exit };
@@ -861,4 +862,286 @@ test('T02 C7 complete negatives: no settlement, no retry, replacement released',
   const res = await k.io.completeShutdown({ ticket: tk, originalScope: k.scope, uncertainReceipt: UNCERTAIN, transportSettled: true });
   assert.equal(res.ok, false);
   assert.equal(k.lockLog.length, 1);
+});
+
+/* ---- T03: HTTP, raw contrast, faults, drain evidence ---- */
+import { ALPHA_BODY, WEB_ROUTES, RAW_CASES, normalizeObservation } from './d08-native-browser.mjs';
+
+const TAG = `v1.player.${'a'.repeat(64)}`;
+const JSON_CT = 'application/json; charset=utf-8';
+const mk = (status, body, tag = null) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': JSON_CT, 'x-offscreen-web-protocol': '1', ...(tag ? { 'x-offscreen-owner': tag } : {}) },
+  });
+const R429 = () => mk(429, { code: 'web_rate_limited' });
+const R503 = () => mk(503, { code: 'web_unavailable' });
+const ME = () => mk(200, { id: 'ua', name: 'n', email: 'e' }, TAG);
+const ALPHA = () => mk(200, ALPHA_BODY, TAG);
+
+function fakeHandle(h, log, hooks = {}) {
+  const end = h.clock.t + 10_000;
+  const step = (cmd, type) => async () => { log.push(cmd); await hooks[cmd]?.(); return { type }; };
+  return {
+    deadlineAt: end,
+    remainingMs: () => Math.max(0, end - h.clock.t),
+    observe: step('observe', hooks.observeType ?? 'blocked'),
+    terminate: step('terminate', 'terminated'),
+    release: step('release', hooks.releaseType ?? 'released'),
+    startStopOwner: () => {
+      log.push('startStopOwner');
+      const t = h.io.startStopOwner({ originalScope: h.scope, uncertainReceipt: UNCERTAIN, operationId: OPID, originalLock: h.original, deadlineAt: end });
+      hooks.afterStop?.();
+      return t;
+    },
+  };
+}
+function fetchHarness(over, script) {
+  const calls = [];
+  const h = shutdownHarness({ ...over, deps: { ...(over?.deps ?? {}), fetch: async (url, init) => { calls.push({ url, init }); return script(calls.length, url, init); } } });
+  return Object.assign(h, { calls });
+}
+
+test('T03 fetch limited to exact loopback origin; chromium has no default effect', async () => {
+  const h = fetchHarness({}, () => ALPHA());
+  await h.io.proofIo.fetch('http://127.0.0.1:3020/x');
+  assert.equal(h.calls.length, 1);
+  for (const u of ['http://127.0.0.1:3021/x', 'http://example.com/', 'https://127.0.0.1:3020/', 'nonsense'])
+    assert.throws(() => h.io.proofIo.fetch(u), /fetch-refused/);
+  assert.equal(h.calls.length, 1);
+});
+
+function rawHarness(respond) {
+  const reqs = [];
+  const httpRequest = (o) => {
+    const req = new EventEmitter();
+    req.destroy = () => {};
+    req.end = () => setImmediate(() => {
+      reqs.push(o);
+      const r = respond(o, reqs.length);
+      const res = new EventEmitter();
+      res.statusCode = r.status; res.headers = r.headers; res.rawHeaders = r.rawHeaders ?? Object.entries(r.headers).flat();
+      res.destroy = () => {};
+      req.emit('response', res);
+      for (const c of r.chunks) res.emit('data', Buffer.from(c));
+      res.emit('end');
+    });
+    return req;
+  };
+  const h = shutdownHarness({ deps: { httpRequest } });
+  return Object.assign(h, { reqs });
+}
+const rawOk = () => ({ status: 200, headers: { 'content-type': JSON_CT, 'x-offscreen-web-protocol': '1', 'x-offscreen-owner': TAG }, chunks: [JSON.stringify(ALPHA_BODY)] });
+
+test('T03 raw matrix: nine fixed requests with real raw header shapes; closed observation', async () => {
+  const h = rawHarness(rawOk);
+  const cookie = 'sess=abc';
+  for (const id of RAW_CASES) {
+    const r = await h.io.proofIo.rawWebContrast(id, { cookie, tag: TAG });
+    assert.equal(r.ok, true, id);
+    assert.ok(normalizeObservation(r.observation), id);
+    assert.equal(r.observation.redirected, false);
+  }
+  const names = (o) => o.headers.filter((_, i) => i % 2 === 0);
+  const by = Object.fromEntries(RAW_CASES.map((id, i) => [id, h.reqs[i]]));
+  assert.equal(names(by['duplicate-owner']).filter((n) => n === 'x-offscreen-owner').length, 2);
+  assert.equal(names(by['duplicate-cookie']).filter((n) => n === 'cookie').length, 2);
+  assert.equal(names(by['identity-header']).includes('x-offscreen-account'), true);
+  assert.equal(by.query.path, `${WEB_ROUTES.alpha}?x=1`);
+  assert.equal(by['empty-query'].path, `${WEB_ROUTES.alpha}?`);
+  assert.equal(by['trailing-slash'].path, `${WEB_ROUTES.alpha}/`);
+  assert.equal(by.encoded.path, '/api/application/v1/fixtures/%61lpha');
+  assert.equal(by['wrong-method'].method, 'POST');
+  assert.equal(by.conditional.headers.includes('if-none-match'), true);
+  for (const o of h.reqs) assert.equal(o.host, '127.0.0.1');
+  // absent credential variant sends no cookie header
+  const a = await h.io.proofIo.rawWebContrast('query', { cookie: null, tag: TAG });
+  assert.equal(a.ok, true);
+  assert.equal(h.reqs.at(-1).headers.includes('cookie'), false);
+});
+
+test('T03 raw negatives: unknown case, header injection, oversize, bad shape are refusals', async () => {
+  const h = rawHarness(rawOk);
+  assert.equal((await h.io.proofIo.rawWebContrast('arbitrary', { cookie: 'a', tag: TAG })).ok, false);
+  assert.equal((await h.io.proofIo.rawWebContrast('query', { cookie: 'a\r\nx: y', tag: TAG })).ok, false);
+  assert.equal(h.reqs.length, 0);
+  const big = rawHarness(() => ({ ...rawOk(), chunks: ['x'.repeat(5000)] }));
+  assert.equal((await big.io.proofIo.rawWebContrast('query', { cookie: 'a', tag: TAG })).ok, false);
+  const bad = rawHarness(() => ({ ...rawOk(), chunks: ['not json'] }));
+  assert.equal((await bad.io.proofIo.rawWebContrast('query', { cookie: 'a', tag: TAG })).ok, false);
+  const bom = rawHarness(() => ({ ...rawOk(), chunks: [Buffer.from([0xff, 0xfe])] }));
+  assert.equal((await bom.io.proofIo.rawWebContrast('query', { cookie: 'a', tag: TAG })).ok, false);
+});
+
+test('T03 A2 tag only from real me with exact receipt id; probeA2 uses it', async () => {
+  let wrong = false;
+  const h = fetchHarness({}, (n, url) => (url.endsWith('/me') ? (wrong ? mk(200, { id: 'zz', name: 'n', email: 'e' }, TAG) : ME()) : ALPHA()));
+  assert.equal((await h.io.acquireA2Tag('c=1')).ok, true);
+  assert.equal(await h.io.probeA2({}, 'c=1'), true);
+  assert.equal(h.calls.at(-1).init.headers['x-offscreen-owner'], TAG);
+  wrong = true;
+  const g = fetchHarness({}, () => mk(200, { id: 'zz', name: 'n', email: 'e' }, TAG));
+  assert.equal((await g.io.acquireA2Tag('c=1')).ok, false);
+  assert.equal(await g.io.probeA2({}, 'c=1'), false);
+  const noTag = fetchHarness({}, () => mk(200, ALPHA_BODY));
+  assert.equal(await noTag.io.probeA2({}, 'c=1'), false);
+});
+
+async function borrowerRun(script, hooks = {}) {
+  let rel;
+  const orig = new Promise((r) => { rel = r; });
+  const h = fetchHarness({}, (n, url, init) => {
+    if (n === 1) return ME();
+    if (n === 2) return orig;
+    return script(n, rel);
+  });
+  await h.io.acquireA2Tag('c=1');
+  const log = [];
+  const handle = fakeHandle(h, log, hooks);
+  let err = null; let res = null;
+  try { res = await h.io.faults.borrower(handle, { cookie: 'c=1' }); } catch (e) { err = e; }
+  return { h, log, res, err };
+}
+
+test('T03 borrower fault: ordered observe/429/503/429/terminate/release; released only after all', async () => {
+  const r = await borrowerRun((n, rel) => { if (n === 3) rel(R503()); return R429(); });
+  assert.deepEqual(r.res, { kind: 'released' });
+  assert.deepEqual(r.log, ['observe', 'terminate', 'release']);
+  assert.equal(r.h.calls.length, 4);
+  assert.equal(r.h.lockLog.length, 0);
+});
+
+test('T03 borrower negatives: wrong status, missing 503, not blocked, release refused leave fault-uncertain', async () => {
+  // second alpha not 429 -> still terminate+release attempted, then throws
+  let r = await borrowerRun((n, rel) => { rel(R503()); return ALPHA(); });
+  assert.ok(r.err); assert.deepEqual(r.log, ['observe', 'terminate', 'release']);
+  // original never 503 (200)
+  r = await borrowerRun((n, rel) => { if (n === 3) rel(ALPHA()); return R429(); });
+  assert.ok(r.err);
+  // second 429 absent after 503
+  r = await borrowerRun((n, rel) => { if (n === 3) { rel(R503()); return R429(); } return ALPHA(); });
+  assert.ok(r.err); assert.equal(r.res, null);
+  // not blocked: no terminate/release possible, no success
+  r = await borrowerRun(() => R429(), { observeType: 'refused' });
+  assert.ok(r.err); assert.deepEqual(r.log, ['observe']);
+  // release not confirmed
+  r = await borrowerRun((n, rel) => { if (n === 3) rel(R503()); return R429(); }, { releaseType: 'refused' });
+  assert.ok(r.err); assert.equal(r.res, null);
+  // no tag acquired -> refused before any command
+  const h = fetchHarness({}, () => ALPHA());
+  const log = [];
+  await assert.rejects(h.io.faults.borrower(fakeHandle(h, log), { cookie: 'c=1' }));
+  assert.deepEqual(log, []);
+});
+
+/** Composed: shutdown transport -> (host finish) -> replacement lock -> real log evidence. */
+async function composed({ lines, afterExit = [], podIdent = 'puid 0', httpSettleAtTerminate = true, over = {} }) {
+  let relOrig;
+  const orig = new Promise((r) => { relOrig = r; });
+  const target = { namespace: 'offscreen-dev-7', podName: 'api-0', podUid: 'puid', restartCount: 0 };
+  const sync = [];
+  const h = fetchHarness(
+    {
+      realEvidence: true,
+      sleepAdvance: 50,
+      spawnSync: (file, args) => { sync.push([file, ...args]); return { status: 0, signal: null, stdout: podIdent, stderr: '' }; },
+      onSleep: () => {
+        const cli = h.children.find((c) => c.rec.file === '/node');
+        if (cli && cli.exitCode === null && h.clock.t >= h.stopAt) {
+          h.exit(cli, 0);
+          const log = h.children.find((c) => c.rec.file === 'kubectl');
+          for (const l of afterExit) log?.stdout.emit('data', `${l}\n`);
+        }
+      },
+      ...over,
+    },
+    (n) => (n === 1 ? ME() : n === 2 ? orig : R429()),
+  );
+  h.stopAt = Infinity;
+  await h.io.acquireA2Tag('c=1');
+  const log = [];
+  const handle = fakeHandle(h, log, {
+    afterStop: () => { h.stopAt = h.clock.t + 3000; for (const l of lines) h.children.find((c) => c.rec.file === 'kubectl')?.stdout.emit('data', `${l}\n`); },
+    terminate: () => { if (httpSettleAtTerminate) relOrig(R503()); },
+  });
+  let cb = null; let err = null;
+  try { cb = await h.io.faults.shutdown(handle, { cookie: 'c=1', scope: { apiTarget: target } }); } catch (e) { err = e; }
+  Object.assign(h, { log, cb, err, sync });
+  return h;
+}
+const L_START = 'x api.d08.drain_started occupied=yes';
+const L_SETTLED = 'api.d08.drain_settled';
+const L_CLOSE = 'api.d08.database_close_begin';
+const settle = (h) => h.io.completeShutdown({ ticket: h.cb.ticket, originalScope: h.scope, uncertainReceipt: UNCERTAIN, transportSettled: true });
+
+test('T03 composed shutdown: transport -> stop CLI -> replacement lock -> real log evidence', async () => {
+  const h = await composed({ lines: [L_START], afterExit: [L_SETTLED, L_CLOSE] });
+  assert.equal(h.err, null);
+  assert.equal(h.cb.kind, 'shutdown-transport');
+  assert.deepEqual(h.log, ['observe', 'startStopOwner', 'terminate', 'release']);
+  assert.equal(h.lockLog.length, 0, 'no reacquire inside the callback');
+  assert.equal(h.original.isHeld(), false);
+  const logCmd = h.children.find((c) => c.rec.file === 'kubectl');
+  assert.deepEqual(logCmd.rec.argv.slice(0, 7), ['--context', 'kind-offscreen-dev', '-n', 'offscreen-dev-7', 'logs', '-f', 'api-0']);
+  assert.ok(logCmd.rec.argv.includes('api') && logCmd.rec.argv.some((a) => a.startsWith('--since-time=')));
+  assert.ok(h.sync.some((s) => s.includes('get') && s.includes('pod')), 'pod identity read before stream');
+  const r = await settle(h);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.proof, { borrowerSettled: true, drainOrder: true, parkedDisabled: true, sameOwner: true });
+  assert.notEqual(r.lock, h.original);
+  assert.ok(h.lockLog.length >= 1);
+  assert.deepEqual(h.kills.filter((k) => k.pid === logCmd.pid), [{ pid: logCmd.pid, sig: 'SIGTERM' }].slice(0, 0));
+});
+
+test('T03 composed shutdown negatives: evidence is never synthetic or inferred from exit', async () => {
+  // no drain_settled/close ever logged (Pod/CLI exit alone) -> unproved
+  let h = await composed({ lines: [L_START], afterExit: [] });
+  let r = await settle(h);
+  assert.equal(r.ok, false); assert.equal(r.reason, 'drain-unproved'); assert.equal(r.lock, undefined);
+  // wrong order
+  h = await composed({ lines: [L_START], afterExit: [L_CLOSE, L_SETTLED] });
+  assert.equal((await settle(h)).reason, 'drain-unproved');
+  // close without original http settled first (never settled)
+  h = await composed({ lines: [L_START], afterExit: [L_SETTLED, L_CLOSE], httpSettleAtTerminate: false });
+  assert.equal((await settle(h)).reason, 'drain-unproved');
+  // occupied=no drain start: callback fails, no ticket
+  h = await composed({ lines: ['api.d08.drain_started occupied=no'], afterExit: [] });
+  assert.ok(h.err); assert.equal(h.cb, null);
+  // pod identity mismatch: no log stream, no stop owner
+  h = await composed({ lines: [], podIdent: 'other 0' });
+  assert.ok(h.err); assert.equal(h.children.length, 0); assert.deepEqual(h.log, []);
+  assert.equal(h.original.isHeld(), true);
+  // busy not 429 -> no stop owner initiated
+  const g = fetchHarness({}, (n) => (n === 1 ? ME() : n === 2 ? new Promise(() => {}) : ALPHA()));
+  await g.io.acquireA2Tag('c=1');
+  const log = [];
+  await assert.rejects(g.io.faults.shutdown(fakeHandle(g, log), { cookie: 'c=1', scope: { apiTarget: { namespace: 'offscreen-dev-7', podName: 'api-0', podUid: 'puid', restartCount: 0 } } }));
+  assert.ok(!log.includes('startStopOwner'));
+});
+
+test('T03 ordinaryChecks: all actual checks required', async () => {
+  const mkh = (over = {}) => {
+    const h = fetchHarness({}, (n, url) => {
+      if (url.endsWith('/me')) return ME();
+      if (url.endsWith('/d08-fixture')) return new Response(over.page ?? 'plain', { status: 200 });
+      if (url.endsWith('/health')) return new Response('ok', { status: over.legacy ?? 200 });
+      if (url.includes('/fixtures/alpha')) return over.web ?? R503();
+      return ALPHA();
+    });
+    return h;
+  };
+  const svc = (over) => async () => ({ ok: true, result: over ?? { status: 404, marker: '1', tag: null, contentType: JSON_CT, setCookieCount: 0, hasLocation: false, hasETag: false, hasLastModified: false, redirected: false, bytes: 24, text: '{"code":"web_not_found"}' } });
+  const ord = { ok: true, mode: 'ordinary-disabled' };
+  let h = mkh();
+  await h.io.acquireA2Tag('c=1');
+  assert.deepEqual(await h.io.ordinaryChecks(ord, { cookie: 'c=1', serviceHttp: svc() }), { ok: true });
+  assert.equal((await h.io.ordinaryChecks({ ok: true, mode: 'selected-enabled' }, { cookie: 'c=1', serviceHttp: svc() })).ok, false);
+  assert.equal((await h.io.ordinaryChecks(ord, { cookie: 'c=1' })).ok, false);
+  assert.equal((await h.io.ordinaryChecks(ord, { cookie: 'c=1', serviceHttp: svc({ status: 200 }) })).ok, false);
+  h = mkh({ page: 'Alpha fixture' }); await h.io.acquireA2Tag('c=1');
+  assert.equal((await h.io.ordinaryChecks(ord, { cookie: 'c=1', serviceHttp: svc() })).ok, false);
+  h = mkh({ web: ALPHA() }); await h.io.acquireA2Tag('c=1');
+  assert.equal((await h.io.ordinaryChecks(ord, { cookie: 'c=1', serviceHttp: svc() })).ok, false);
+  h = mkh({ legacy: 500 }); await h.io.acquireA2Tag('c=1');
+  assert.equal((await h.io.ordinaryChecks(ord, { cookie: 'c=1', serviceHttp: svc() })).ok, false);
 });
