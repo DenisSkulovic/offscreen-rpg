@@ -133,7 +133,8 @@ export type NativeMixedSuccessorSeed = Readonly<{
 
 /** Fixed synthetic seeding, owned by the journey; this file declares only the surface it needs. */
 export type NativeSeedPort = Readonly<{
-  seedHistory: () => Promise<NativeHistorySeed>;
+  /** `caseId` (optional) names the seed identities; part b passes its case id. */
+  seedHistory: (caseId?: string) => Promise<NativeHistorySeed>;
   seedOpening: (caseId: string) => Promise<NativeIntentSeed>;
   seedReference: (caseId: string) => Promise<NativeIntentSeed>;
   seedMixedSuccessor: (caseId: string) => Promise<NativeMixedSuccessorSeed>;

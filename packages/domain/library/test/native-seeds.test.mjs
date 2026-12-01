@@ -58,10 +58,16 @@ function rig({ scopes = 2, retained = {}, extra = {} } = {}) {
     if (text.includes('SELECT state FROM fixture_intent')) return { rows: [{ state: state.intents[values[0]].state }] };
     if (text.includes('FROM library_release')) {
       const d = state.refData;
-      return { rows: [{ release_id: d.releaseId, library_id: d.libraryId, ordinal: 0, root_id: d.rootId, label: d.label, eligibility: 'active', epoch: 1, ro_id: d.rootId, digest: 'ab'.repeat(32), format: 'library.root.v1', member_count: d.entries.length }] };
+      const prior = (state.admittedRoots ??= {})[d.libraryId];
+      const ordinal = d.parent === null ? 0 : (prior?.ordinal ?? 0) + 1;
+      const memberCount = d.parent === null ? d.entries.length : (prior?.memberCount ?? 0) + d.entries.filter((e) => e.base === null).length;
+      state.admittedRoots[d.libraryId] = { ordinal, memberCount };
+      state.lastOrdinal = ordinal;
+      return { rows: [{ release_id: d.releaseId, library_id: d.libraryId, ordinal, root_id: d.rootId, label: d.label, eligibility: 'active', epoch: 1, ro_id: d.rootId, digest: ordinal === 0 ? 'ab'.repeat(32) : `${ordinal}c`.repeat(32), format: 'library.root.v1', member_count: extra.memberCount ?? memberCount }] };
     }
     if (text.includes('FROM library_member_slot')) {
-      return { rows: state.refData.entries.map((e, i) => ({ slot_id: e.slotId, path: e.path, document_id: e.documentId, scope_id: state.refData.namespace.scopeId, version_scope_id: state.refData.namespace.scopeId, version_id: e.versionId, revision_id: `${i}`.repeat(64), generation: '1', ordinal: 0, ...(extra.memberOver ?? {}) })) };
+      const ord = state.lastOrdinal ?? 0;
+      return { rows: state.refData.entries.map((e, i) => ({ slot_id: e.slotId, path: e.path, document_id: e.documentId, scope_id: state.refData.namespace.scopeId, version_scope_id: state.refData.namespace.scopeId, version_id: e.versionId, revision_id: ((ord * 2 + i) % 16).toString(16).repeat(64), generation: e.base === null ? '1' : String(Number(e.base.revision.generation) + 1), ordinal: ord, born_ordinal: e.base === null ? ord : 0, ...(extra.memberOver ?? {}) })) };
     }
     if (extra.query) { const r = await extra.query(text, values, state); if (r) return r; }
     throw new Error(`unexpected sql ${text.slice(0, 40)}`);
@@ -470,4 +476,216 @@ test('preflightOpening: one-scope pool refuses before any write; retained intent
   const alien = rig({ scopes: 2, retained: first.state.intents });
   alien.env.namespaces = [cfg(5), cfg(6)];
   await assert.rejects(() => createSeedLifecycle(alien.env).preflightOpening('case-1'), { code: 'retained-scope-not-owned' });
+});
+
+// ====================================================================================================
+// R12-05 part a. RECORDING-ADAPTER PROOF ONLY (call order, values, codec linkage). Not storage, SQL or DB proof.
+// ====================================================================================================
+function scenarioRig({ scopes = 3, orig = {} } = {}) {
+  const hooks = worldHooks();
+  const base = hooks.extra.service;
+  hooks.extra.service = (state, log) => {
+    const b = base(state, log);
+    return {
+      ...b,
+      mission: (a) => ({
+        ...b.mission(a),
+        browse: async (input) => {
+          assert.equal(state.txOpen, 0, 'origin outside tx');
+          log.push(`browse:${input.prefix}`);
+          const open = Object.values(state.opens).find((d) => d.attachments[0].attachmentId === input.attachmentId);
+          const paths = state.releasePaths[open.attachments[0].releaseId];
+          return { entries: [...paths].sort().map((path) => ({ path, handle: { view: a.view, attachmentId: input.attachmentId, path } })), continuation: null };
+        },
+      }),
+    };
+  };
+  const o = openedRig(hooks, { scopes });
+  o.state.opens = {}; o.state.releasePaths = {}; o.state.owner = { epoch: 0 };
+  const e = o.env.ops;
+  const resOpen = e.reserveOpening;
+  e.reserveOpening = async (tx, d) => { const r = await resOpen(tx, d); o.state.opens[d.intentId] = d; return r; };
+  const adm = e.admitReference;
+  e.admitReference = async (tx, svc, input) => {
+    const d = o.state.refData;
+    const parent = d.parent === null ? [] : o.state.releasePaths[Object.keys(o.state.releasePaths).at(-1)];
+    o.state.releasePaths[d.releaseId] = [...new Set([...parent, ...d.entries.map((x) => x.path)])];
+    return adm(tx, svc, input);
+  };
+  const oc = o.env.compose;
+  o.env.compose = (id) => {
+    const c = oc(id);
+    c.authority = { tag: 'authority', lockOpening: async (tx, intentId) => {
+      o.log.push(`lockOpening:${intentId}`); assert.equal(o.state.txOpen, 1, 'authority read in a managed tx');
+      const d = o.state.opens[intentId];
+      return { attachments: d.attachments.map((x) => ({ ...x, issuer: x.issuer })) };
+    } };
+    return c;
+  };
+  const q = o.env.openSql;
+  o.env.openSql = async (label) => { const s = await q(label); const query = s.query; return { ...s, query: async (text, v) => (text.includes('SELECT epoch FROM fixture_owner') ? { rows: [{ epoch: 0 }] } : query(text, v)) }; };
+  Object.assign(o.env.ops, orig);
+  o.lc = createSeedLifecycle(o.env); // ops are captured at creation: build after wrapping
+  return o;
+}
+
+test('seedHistory: W1 + Story A (W1) + W2 on the exact W1 predecessor (SQL delta 1 revised + 1 new) + Story B (W2); typed handles, derived pages', async () => {
+  const o = scenarioRig();
+  const h = await o.lc.seedHistoryScenario('case-1');
+  const { log, state } = o;
+  // shared budget: one insert; 2 references (W1, W2), 2 openings
+  assert.equal(log.filter((l) => l === 'sql:INSERT library_fixture_budget').length, 1);
+  assert.equal(log.filter((l) => l === 'reserveReference').length, 2);
+  // exact W1 predecessor linkage for W2, same collection and scope
+  const w2d = h.w2.reserved.data;
+  assert.deepEqual(w2d.parent, h.w1.root);
+  assert.equal(w2d.libraryId, h.w1.libraryId);
+  assert.equal(w2d.namespace.scopeId, h.w1.reserved.scope.scopeId);
+  assert.equal(w2d.purpose, 'world');
+  const revised = w2d.entries.find((e) => e.base !== null);
+  const added = w2d.entries.find((e) => e.base === null);
+  const readme = h.w1.members.find((m) => m.path === 'world/README.md');
+  assert.deepEqual(revised.base, { versionId: readme.versionId, revision: { documentId: readme.documentId, revisionId: readme.revisionId, generation: 1 } });
+  assert.equal(revised.slotId, readme.slotId); assert.equal(revised.documentId, readme.documentId); assert.notEqual(revised.versionId, readme.versionId);
+  assert.equal(added.base, null);
+  for (const e of w2d.entries) assert.deepEqual([e.metadata.role, e.metadata.authority, e.metadata.visibility], ['world-reference', 'source', 'storyteller-private']);
+  assert.equal(originalReference(w2d).digest, h.w2.key.expectedRequestDigest);
+  // same exact author permission replays (no second permission tuple)
+  assert.deepEqual(h.w2.reserved.data.permission, h.w1.reserved.data.permission);
+  // delta comes from rows
+  assert.equal(h.delta.revised.length, 1); assert.equal(h.delta.added.length, 1);
+  assert.equal(h.delta.revised[0].generation, '2'); assert.equal(h.delta.added[0].generation, '1');
+  assert.equal(h.w2.ordinal, 1); assert.equal(h.w2.memberCount, 3);
+  // A pinned W1, B bound W2; distinct campaigns/scopes
+  assert.equal(state.opens[h.a.admitted.reserved.intentId].attachments[0].releaseId, h.w1.releaseId);
+  assert.equal(state.opens[h.b.admitted.reserved.intentId].attachments[0].releaseId, h.w2.releaseId);
+  assert.notEqual(h.a.scope.campaignId, h.b.scope.campaignId);
+  // A's pages derive from the actual W1 root members (ordered, limit 1), not W2
+  assert.deepEqual(h.expectedFilteredPages, [['world/README.md'], ['world/places.md']]);
+  // handles from real listings; crossed handle belongs to B's attachment
+  assert.equal(h.readHandle.attachmentId, h.attachmentId); assert.equal(h.readHandle.path, 'world/README.md');
+  assert.equal(h.foreignHandle.attachmentId, h.w2AttachmentId); assert.equal(h.foreignHandle.path, 'world/rivers.md');
+  assert.notEqual(h.attachmentId, h.w2AttachmentId);
+  // order: A admitted before W2 reserved; W2 admitted before B reserved; every origin outside tx; never nested
+  const i = (s, from = 0) => log.indexOf(s, from);
+  const reserves = log.map((l, n) => [l, n]).filter(([l]) => l === 'reserveReference' || l === 'reserveOpening').map(([l]) => l);
+  assert.deepEqual(reserves, ['reserveReference', 'reserveOpening', 'reserveReference', 'reserveOpening']);
+  assert.equal(state.maxTx, 1);
+  assert.equal(log.filter((l) => l.startsWith('prepareReference')).length, 2);
+  for (const p of state.txPolicies) assert.deepEqual(p, nativeWritePolicy(p.name));
+  assert.ok(i('browse:world/') > i('admitOpening'));
+});
+
+test('seedHistory control: revocation is the REAL fixture owner-disable in its own managed tx (gate then owner; no raw state rewrite)', async () => {
+  const o = scenarioRig();
+  const h = await o.lc.seedHistoryScenario('case-1');
+  const n = o.log.length;
+  await h.revokeReadAuthority();
+  const tail = o.log.slice(n);
+  const sqlTail = tail.filter((l) => /^(tx-|sql:)/.test(l));
+  assert.equal(sqlTail[0], 'tx-begin:library.fixture-control');
+  assert.equal(sqlTail.at(-1), 'tx-end');
+  assert.ok(sqlTail.indexOf('sql:SELECT fixture_allocation') < sqlTail.indexOf('sql:UPDATE fixture_owner'), 'gate before owner update');
+  assert.equal(sqlTail.filter((l) => l.startsWith('sql:UPDATE')).length, 1);
+  assert.ok(!sqlTail.some((l) => /fixture_publisher_permission|library_/.test(l)));
+});
+
+test('seedHistory refuses before any effect when the scope pool cannot cover world + A + B', async () => {
+  const o = scenarioRig({ scopes: 2 });
+  await assert.rejects(() => o.lc.seedHistoryScenario('case-1'), { code: 'scope-pool-exhausted' });
+  assert.ok(!o.log.some((l) => /^(tx-begin|createOwner|sql:INSERT|prepare|reserve)/.test(l)));
+});
+
+test('seedHistory refuses when SQL does not show a revised member advancing from its exact base (rows, not constants)', async () => {
+  // revised slot reports an unchanged revision id => refused; delta counts are never taken from declarations
+  const o = scenarioRig();
+  const qBase = o.env.openSql;
+  o.env.openSql = async (l) => { const s = await qBase(l); const q = s.query; return { ...s, query: async (t, v) => { const r = await q(t, v); if (t.includes('FROM library_member_slot') && o.state.refData.parent !== null) r.rows = r.rows.map((x) => ({ ...x, revision_id: o.state.refData.entries.find((e) => e.base).base.revision.revisionId })); return r; } }; };
+  await assert.rejects(() => o.lc.seedHistoryScenario('case-1'), { code: 'admitted-member-revision-invalid' });
+});
+
+test('seedMixedSuccessor: counts from SQL rows, W3 over the W2 root, retained W2 preparation/admission, old paths through O2', async () => {
+  const o = scenarioRig({ scopes: 2 });
+  const m = await o.lc.seedMixedSuccessorScenario('case-1');
+  const { log } = o;
+  assert.equal(m.revisedSlots, m.w2.delta.revised.length); assert.equal(m.newSlots, m.w2.delta.added.length);
+  assert.deepEqual([m.revisedSlots, m.newSlots], [1, 1]);
+  assert.deepEqual(m.w2.reserved.data.parent, m.w1.root);
+  assert.equal(m.w2Preparation, m.w2.preparation); assert.deepEqual(m.w2Preparation, { id: m.w2.intentId, digest: 'd' });
+  assert.ok(m.w2Admission !== undefined);
+  assert.equal(m.head(), null);
+  // O1 published pinned W1 BEFORE W2 reserved; O2 continued from the actual post-view AFTER
+  const pos = (s) => log.indexOf(s);
+  const rr = log.map((l, n) => [l, n]).filter(([l]) => l === 'reserveReference').map(([, n]) => n);
+  assert.ok(pos('publishCaller') < rr[1] && rr[1] < pos('reserveContinuation'));
+  assert.deepEqual(m.o2.ctx.view, m.o1.currentView);
+  assert.deepEqual(m.expectedOldPinnedPaths, ['world/README.md', 'world/places.md']);
+  assert.deepEqual(m.oldPinnedBind, { campaign: { ownerId: 'owner-1', campaignId: m.o1.ctx.scope.campaignId }, sceneId: m.o1.ctx.sceneId });
+  assert.deepEqual(m.expectedOldPassage, { title: 'O1 passage', paragraphs: ['old pinned passage'] });
+  assert.ok(log.some((l) => l === 'browse:world/'));
+  // W3: legitimate later head over the W2 root (revises the W2-added member), only after the call
+  const w3 = await m.newerHead();
+  assert.deepEqual(w3.reserved.data.parent, m.w2.root);
+  assert.equal(w3.reserved.data.entries.length, 1);
+  assert.equal(w3.reserved.data.entries[0].base.versionId, m.w2.delta.added[0].versionId);
+  assert.equal(m.head(), w3);
+  await assert.rejects(() => m.newerHead(), { code: 'newer-head-already-published' });
+  assert.equal(o.state.maxTx, 1);
+  assert.equal(log.filter((l) => l === 'sql:INSERT library_fixture_budget').length, 1);
+});
+
+test('seedMixedSuccessor: old-pinned path oracle mismatch through O2 is refused', async () => {
+  const o = scenarioRig({ scopes: 2 });
+  const svc = o.env.compose;
+  o.env.compose = (id) => { const c = svc(id); const mission = c.service.mission; c.service.mission = (a) => { const m = mission(a); const b = m.browse; m.browse = async (i) => { const p = await b(i); return { ...p, entries: p.entries.slice(1) }; }; return m; }; return c; };
+  await assert.rejects(() => o.lc.seedMixedSuccessorScenario('case-1'), { code: 'old-pinned-paths-mismatch' });
+});
+
+test('seedSubstitution: A/B same W1, distinct attach permissions, both prepared via service, B positively authorized in its own tx, A never locked', async () => {
+  const o = scenarioRig();
+  const sub = await o.lc.seedSubstitutionScenario('case-1');
+  const { log } = o;
+  assert.notEqual(sub.a.intentId, sub.b.intentId);
+  assert.equal(sub.a.data.attachments[0].releaseId, sub.world.releaseId);
+  assert.equal(sub.b.data.attachments[0].releaseId, sub.world.releaseId);
+  assert.notEqual(sub.aIssuerPermissionId, sub.bIssuerPermissionId);
+  assert.notEqual(sub.a.storyLibraryId, sub.b.storyLibraryId);
+  const perms = log.filter((l) => l === 'createPermission:attach');
+  assert.equal(perms.length, 2, 'exactly two attach permissions, none invented for a shared tuple');
+  assert.deepEqual(sub.aPrepared, { id: sub.a.intentId, digest: 'd' });
+  assert.deepEqual(sub.bPrepared, { id: sub.b.intentId, digest: 'd' });
+  assert.equal(sub.bIssuer.permissionId, sub.bIssuerPermissionId);
+  assert.deepEqual(sub.bIssuer, sub.b.data.attachments[0].issuer);
+  const li = log.filter((l) => l.startsWith('lockOpening:'));
+  assert.deepEqual(li, [`lockOpening:${sub.b.intentId}`], 'only B authorized; no owner/intent lock for A in the seed');
+  const bLock = log.indexOf(li[0]);
+  assert.equal(log[bLock - 1], 'tx-begin:library.fixture-authority-probe');
+  assert.equal(log[bLock + 1], 'tx-end');
+  assert.ok(log.indexOf(`prepareOpening:${sub.a.intentId}`) < bLock && log.indexOf(`prepareOpening:${sub.b.intentId}`) < bLock);
+  assert.ok(!log.includes('admitOpening') , 'nothing admitted: part c admits');
+});
+
+test('seedSubstitution refuses a B issuer that authority did not actually return for B', async () => {
+  const o = scenarioRig();
+  const oc = o.env.compose;
+  o.env.compose = (id) => { const c = oc(id); const lock = c.authority.lockOpening; c.authority.lockOpening = async (tx, i) => { const b = await lock(tx, i); return { attachments: [{ ...b.attachments[0], issuer: { ...b.attachments[0].issuer, permissionId: U(999) } }] }; }; return c; };
+  await assert.rejects(() => o.lc.seedSubstitutionScenario('case-1'), { code: 'substitution-b-issuer-mismatch' });
+});
+
+test('seedNamespaceSwap: same document identity/content in two separately owned scopes through the real reference lifecycle', async () => {
+  const o = scenarioRig({ scopes: 2 });
+  const s = await o.lc.seedNamespaceSwapScenario('case-1');
+  assert.equal(s.scopesDistinct, true); assert.equal(s.identicalDocument, true);
+  assert.equal(s.a.members[0].documentId, s.b.members[0].documentId);
+  assert.notEqual(s.a.libraryId, s.b.libraryId);
+  assert.notEqual(s.a.reserved.scope.scopeId, s.b.reserved.scope.scopeId);
+  assert.deepEqual(s.a.reserved.data.entries.map((e) => [e.path, e.body]), s.b.reserved.data.entries.map((e) => [e.path, e.body]));
+  assert.equal(typeof s.identicalRevision, 'boolean');
+  assert.match(s.constraint, /^none:/);
+  assert.equal(o.log.filter((l) => l === 'reserveReference').length, 2);
+  assert.equal(o.log.filter((l) => l.startsWith('prepareReference')).length, 2);
+  // one scope is not enough for two separate authorized scopes: refused before effects
+  const one = scenarioRig({ scopes: 1 });
+  await assert.rejects(() => one.lc.seedNamespaceSwapScenario('case-1'), { code: 'scope-pool-exhausted' });
+  assert.ok(!one.log.some((l) => /^(tx-begin|createOwner|sql:INSERT)/.test(l)));
 });

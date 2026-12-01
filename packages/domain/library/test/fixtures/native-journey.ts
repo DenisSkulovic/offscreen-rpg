@@ -16,10 +16,10 @@ import { composeFixture } from './composition.js';
 import type { OriginLedger } from './native-observations.js';
 import {
   createSeedLifecycle, JourneySeedError, type AdmittedReference, type ContinuedMission, type MissionCtx, type OpenedMission, type PublishedScene,
-  type SeedLifecycle,
+  type SeedLifecycle, type HistoryScenario, type MixedSuccessorScenario, type SubstitutionScenario, type NamespaceSwapScenario,
 } from './native-seeds.js';
 import type {
-  NativeCaseHost, NativeIntentSeed, NativeOriginCounts, NativeSeedPort, NativeSql,
+  NativeCaseHost, NativeHistorySeed, NativeIntentSeed, NativeMixedSuccessorSeed, NativeOriginCounts, NativeSeedPort, NativeSql,
 } from './native-history.js';
 import { countRows, NATIVE_HISTORY_CASES, runNativeHistoryCase } from './native-history.js';
 import type { NativeMutationHost, NativeMutationSeedPort } from './native-mutations.js';
@@ -212,6 +212,12 @@ export type NativeSeedMissionMembers = Readonly<{
   publishPrepared: (p: Awaited<ReturnType<SeedLifecycle['prepareScene']>>) => Promise<PublishedScene>;
   publish: SeedLifecycle['publish'];
   continueMission: (from: PublishedScene) => Promise<ContinuedMission>;
+  /** R12-05 part a: typed scenario seeds for part c (decorator/namespace cases); no case logic here. */
+  seedSubstitution: (caseId?: string) => Promise<SubstitutionScenario>;
+  seedNamespaceSwap: (caseId?: string) => Promise<NamespaceSwapScenario>;
+  /** Richer typed history scenario (the NativeHistorySeed fields are a projection of it). */
+  seedHistory: (caseId?: string) => Promise<NativeHistorySeed & Readonly<{ scenario: HistoryScenario }>>;
+  seedMixedSuccessor: (caseId: string) => Promise<NativeMixedSuccessorSeed & Readonly<{ scenario: MixedSuccessorScenario }>>;
 }>;
 export type { MissionCtx };
 
@@ -233,9 +239,27 @@ function createSeedPort(deps: NativeJourneyHostDeps, compose: NativeCaseHost['co
     },
     invoke: lifecycle.invoke, consult: lifecycle.consult, prepareScene: lifecycle.prepareScene,
     publishPrepared: lifecycle.publishPrepared, publish: lifecycle.publish, continueMission: lifecycle.continueMission,
-    seedHistory: unimplemented('seedHistory'),
+    seedHistory: async (caseId = 'a2-history') => {
+      const h = await lifecycle.seedHistoryScenario(caseId);
+      return {
+        scope: h.a.scope, oldView: h.oldView, attachmentId: h.attachmentId, expectedFilteredPages: h.expectedFilteredPages,
+        filterPrefix: h.filterPrefix, limit: h.limit, readHandle: h.readHandle, foreignHandle: h.foreignHandle,
+        revokeReadAuthority: h.revokeReadAuthority, scenario: h,
+      };
+    },
     seedOpening, seedReference,
-    seedMixedSuccessor: unimplemented('seedMixedSuccessor'),
+    seedMixedSuccessor: async (caseId) => {
+      const m = await lifecycle.seedMixedSuccessorScenario(caseId);
+      const key = (r: AdmittedReference): NativeIntentSeed => ({ ownerId: r.reserved.ownerId, intentId: r.intentId, key: r.key });
+      return {
+        predecessor: key(m.w1), successor: key(m.w2), newerHead: async () => { await m.newerHead(); },
+        oldPinnedView: m.oldPinnedView, oldPinnedAttachmentId: m.oldPinnedAttachmentId, expectedOldPinnedPaths: m.expectedOldPinnedPaths,
+        oldPinnedBind: m.oldPinnedBind, expectedOldPassage: m.expectedOldPassage, revisedSlots: m.revisedSlots, newSlots: m.newSlots, scenario: m,
+      };
+    },
+    seedSubstitution: (caseId = 'a3-substitution') => lifecycle.seedSubstitutionScenario(caseId),
+    seedNamespaceSwap: (caseId = 'a3-namespace-swap') => lifecycle.seedNamespaceSwapScenario(caseId),
+    // Sync (intent, prepared) form cannot carry the scenario or the test-only lockOpening decorator: wired by part c via seedSubstitution.
     substituteAuthorization: unimplemented('substituteAuthorization'),
   };
 }

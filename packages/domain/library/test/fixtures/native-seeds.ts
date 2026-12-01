@@ -22,7 +22,7 @@ import {
 import type { AuthorityPort, InvocationBinding, NamespaceConfig, ValidatedBodyBinding, ValidatedResultBinding } from '@offscreen/library/server';
 import { LibraryError } from '@offscreen/library/server';
 import {
-  createFixtureOwner, createFixturePublisherPermission, mapOperationRow, reserveContinuationIntent, reserveOpeningIntent,
+  createFixtureOwner, createFixturePublisherPermission, disableFixtureOwner, lockFixtureAllocationGate, mapOperationRow, reserveContinuationIntent, reserveOpeningIntent,
   reserveReferenceIntent, type FixtureIntentRow, type FixtureOperationRow,
 } from './admission.js';
 import { canonicalKnowledgeViewText, fixtureSha256Hex } from './canonical.js';
@@ -154,6 +154,8 @@ export type SeedOps = Readonly<{
   publishCaller: typeof publishFixtureCaller;
   reserveContinuation: typeof reserveContinuationIntent;
   admitContinuation: typeof admitFixtureContinuation;
+  /** Real fixture grant control (owner disable) under the allocation gate; one managed tx, never raw state rewrites. */
+  revokeOwner: (tx: Transaction, ownerId: AccountId, expectedEpoch: number) => Promise<unknown>;
 }>;
 const REAL_OPS: SeedOps = {
   createOwner: createFixtureOwner, createPermission: createFixturePublisherPermission,
@@ -162,6 +164,7 @@ const REAL_OPS: SeedOps = {
   issueInvocation: issueFixtureInvocation, recordConsultation: recordFixtureConsultation,
   storeBody: storeFixtureBody, storeResult: storeFixtureResult, publishCaller: publishFixtureCaller,
   reserveContinuation: reserveContinuationIntent, admitContinuation: admitFixtureContinuation,
+  revokeOwner: async (tx, ownerId, expectedEpoch) => { await lockFixtureAllocationGate(tx); return disableFixtureOwner(tx, ownerId, expectedEpoch); },
 };
 
 export type SeedEnv = Readonly<{
@@ -226,11 +229,21 @@ export class ScopeAllocator {
 // ------------------------------------------------------------------ typed data
 
 export type SeedKey = Readonly<{ originalId: UUID; expectedRequestDigest: string }>;
+export type ReferenceSuccessor = Readonly<{
+  /** The exact admitted predecessor (its root is the successor's parent); same collection and scope. */
+  predecessor: AdmittedReference;
+  /** Existing slots revised from their exact retained version/revision (actual SQL values of the predecessor delta). */
+  revise: readonly Readonly<{ member: AdmittedMember; title: string; body: string }>[];
+  /** Fresh null-base members. */
+  add: readonly Readonly<{ path: string; title: string; body: string }>[];
+}>;
 export type ReferenceSeedOptions = Readonly<{
   /** Collection label (scope owner); a successor release of the same collection reuses its scope. */
   collection?: string;
   release?: string;
-  entries?: readonly Readonly<{ path: string; title: string; body: string }>[];
+  /** Genesis entries; `documentId` pins an exact document identity (namespace-swap seeds only). */
+  entries?: readonly Readonly<{ path: string; title: string; body: string; documentId?: UUID }>[];
+  successor?: ReferenceSuccessor;
 }>;
 export type ReservedReference = Readonly<{
   caseId: string;
@@ -244,9 +257,13 @@ export type ReservedReference = Readonly<{
   composed: SeedComposed;
   /** True when the intent already existed with this exact canonical capture (retry/resume). */
   retained: boolean;
+  /** Exact admitted predecessor (successor releases only). */
+  predecessor?: AdmittedReference;
 }>;
 export type AdmittedMember = Readonly<{
   path: string; slotId: UUID; versionId: UUID; documentId: UUID; scopeId: UUID; revisionId: string; generation: string; ordinal: number;
+  /** Actual `library_member_slot.born_ordinal`. */
+  bornOrdinal: number;
 }>;
 export type AdmittedReference = Readonly<{
   reserved: ReservedReference;
@@ -261,8 +278,16 @@ export type AdmittedReference = Readonly<{
   digest: string;
   format: string;
   root: RootRef;
+  /** The member DELTA of this root's ordinal as read from SQL (genesis: every member). */
   members: readonly AdmittedMember[];
+  /** Actual SQL delta split: slots born before this ordinal (revised) and slots born at it (new). */
+  delta: Readonly<{ revised: readonly AdmittedMember[]; added: readonly AdmittedMember[] }>;
+  /** Actual `library_root.member_count` (resulting full member count). */
+  memberCount: number;
   key: SeedKey;
+  /** The exact public preparation (retained for replay) and the fixture admission receipt. */
+  preparation?: unknown;
+  admission?: unknown;
 }>;
 export type OpeningSeedOptions = Readonly<{ collection?: string }>;
 export type ReservedOpening = Readonly<{
@@ -374,6 +399,83 @@ export type ContinuedMission = Readonly<{
   ctx: MissionCtx;
 }>;
 export type BudgetState = Readonly<{ id: UUID; initializedNow: boolean; counters: Readonly<Record<string, number>> }>;
+
+
+// ------------------------------------------------------------------ scenario types (R12-05 part a)
+
+export type OpeningBindingOf = Awaited<ReturnType<AuthorityPort['lockOpening']>>;
+export type PagedPaths = readonly (readonly string[])[];
+export type HistoryScenario = Readonly<{
+  caseId: string;
+  w1: AdmittedReference;
+  w2: AdmittedReference;
+  /** Story A: eligible mission pinned to W1. Story B: bound to W2. */
+  a: OpenedMission;
+  b: OpenedMission;
+  /** Actual W1->W2 SQL delta (1 revised + 1 new), read from rows. */
+  delta: AdmittedReference['delta'];
+  oldView: KnowledgeView;
+  w2View: KnowledgeView;
+  attachmentId: UUID;
+  w2AttachmentId: UUID;
+  filterPrefix: string;
+  limit: number;
+  /** Derived from the ACTUAL W1 root members (ordered, prefix-filtered, chunked by limit). */
+  expectedFilteredPages: PagedPaths;
+  /** A real listing handle from A's W1-pinned view / a real listing handle of B (foreign to A). */
+  readHandle: SourceHandle;
+  foreignHandle: SourceHandle;
+  /** Real fixture control (owner disable) in its own managed tx. */
+  revokeReadAuthority: () => Promise<void>;
+}>;
+export type MixedSuccessorScenario = Readonly<{
+  caseId: string;
+  w1: AdmittedReference;
+  w2: AdmittedReference;
+  o1: PublishedScene;
+  o2: ContinuedMission;
+  /** Real SQL-derived counts of the W2 delta. */
+  revisedSlots: number;
+  newSlots: number;
+  w2Preparation: unknown;
+  w2Admission: unknown;
+  /** Publishes W3 (legitimate later head) over the W2 root. */
+  newerHead: () => Promise<AdmittedReference>;
+  head: () => AdmittedReference | null;
+  oldPinnedBind: Readonly<{ campaign: Readonly<{ ownerId: AccountId; campaignId: UUID }>; sceneId: UUID }>;
+  oldPinnedView: KnowledgeView;
+  oldPinnedAttachmentId: UUID;
+  expectedOldPinnedPaths: readonly string[];
+  expectedOldPassage: Readonly<{ title: string; paragraphs: readonly string[] }>;
+}>;
+export type SubstitutionScenario = Readonly<{
+  caseId: string;
+  world: AdmittedReference;
+  /** Same genuine W1 release, distinct reserved Story collections, two distinct attach permissions. */
+  a: ReservedOpening;
+  b: ReservedOpening;
+  /** A's original prepared receipt and B's exact prepared ref (both via the public service). */
+  aPrepared: unknown;
+  bPrepared: unknown;
+  /** B's issuer as positively authorized in B's own managed tx (captured, never locked for A). */
+  bBinding: OpeningBindingOf;
+  bIssuer: OpeningBindingOf['attachments'][number]['issuer'];
+  aIssuerPermissionId: UUID;
+  bIssuerPermissionId: UUID;
+}>;
+export type NamespaceSwapScenario = Readonly<{
+  caseId: string;
+  a: AdmittedReference;
+  b: AdmittedReference;
+  documentId: UUID;
+  scopesDistinct: boolean;
+  identicalDocument: boolean;
+  /** Observed from SQL: whether the two scopes retained the same immutable revision id/generation. */
+  identicalRevision: boolean;
+  revisions: Readonly<{ a: string; b: string }>;
+  /** Library imposes no cross-scope document-id constraint (schema uniqueness is per library+scope+document). */
+  constraint: string;
+}>;
 
 // ------------------------------------------------------------------ lifecycle
 
@@ -495,14 +597,30 @@ export function createSeedLifecycle(env: SeedEnv) {
     }
     const budget = await ensureBudget(caseId);
     const permission = { permissionId: L('author-permission'), epoch: PERMISSION_EPOCH, ownerId, libraryId: L('library'), purpose: 'world' as const };
+    const succ = options.successor;
+    if (succ !== undefined && (succ.predecessor.libraryId !== L('library') || succ.predecessor.reserved.scope.scopeId !== scope.scopeId)) {
+      throw new JourneySeedError('successor-collection-mismatch');
+    }
+    const entries: ReferenceData['entries'] = succ === undefined
+      ? entriesIn.map((e, i) => ({
+        slotId: R(`slot${i + 1}`), versionId: R(`version${i + 1}`), documentId: (e as { documentId?: UUID }).documentId ?? R(`doc${i + 1}`), path: e.path,
+        metadata: META('world-reference', e.title), body: e.body, base: null,
+      }))
+      : [
+        ...succ.revise.map((x, i) => ({
+          slotId: x.member.slotId, versionId: R(`rev${i + 1}-version`), documentId: x.member.documentId, path: x.member.path,
+          metadata: META('world-reference', x.title), body: x.body,
+          base: { versionId: x.member.versionId, revision: { documentId: x.member.documentId, revisionId: x.member.revisionId, generation: Number(x.member.generation) } },
+        })),
+        ...succ.add.map((x, i) => ({
+          slotId: R(`add${i + 1}-slot`), versionId: R(`add${i + 1}-version`), documentId: R(`add${i + 1}-doc`), path: x.path,
+          metadata: META('world-reference', x.title), body: x.body, base: null,
+        })),
+      ] as ReferenceData['entries'];
     const data: ReferenceData = {
       intentId, authorId: ownerId, clientKey: `ref-${intentId.slice(0, 8)}` as ReferenceData['clientKey'], budgetId: budget.id,
-      libraryId: L('library'), namespace: scope as ReferenceData['namespace'], purpose: 'world', parent: null, rootId: R('root'),
-      releaseId: R('release'), label: release, permission,
-      entries: entriesIn.map((e, i) => ({
-        slotId: R(`slot${i + 1}`), versionId: R(`version${i + 1}`), documentId: R(`doc${i + 1}`), path: e.path,
-        metadata: META('world-reference', e.title), body: e.body, base: null,
-      })),
+      libraryId: L('library'), namespace: scope as ReferenceData['namespace'], purpose: 'world', parent: succ === undefined ? null : succ.predecessor.root,
+      rootId: R('root'), releaseId: R('release'), label: release, permission, entries,
     };
     const composed = env.compose(`${caseId}-${collection}-reserve`);
     // Fixture allocation lock order: owner and publisher permission PRECEDE the reference intent.
@@ -522,7 +640,7 @@ export function createSeedLifecycle(env: SeedEnv) {
     }
     return {
       caseId, ownerId, intentId, key: { originalId: intentId, expectedRequestDigest: expected.digest }, data, intent: out.intent,
-      scope, collection, composed, retained: retainedIntent !== null,
+      scope, collection, composed, retained: retainedIntent !== null, ...(succ === undefined ? {} : { predecessor: succ.predecessor }),
     };
   }
 
@@ -540,9 +658,13 @@ export function createSeedLifecycle(env: SeedEnv) {
     const digest = String(rel.digest);
     if (!/^[0-9a-f]{64}$/.test(digest)) throw new JourneySeedError('admitted-root-digest-invalid');
     const ordinal = Number(rel.ordinal);
-    if (ordinal !== 0 || Number(rel.member_count) !== d.entries.length) throw new JourneySeedError('admitted-root-shape-mismatch');
+    const pred = r.predecessor;
+    const fresh = d.entries.filter((e) => e.base === null).length;
+    const expectedOrdinal = pred === undefined ? 0 : pred.ordinal + 1;
+    const expectedCount = pred === undefined ? d.entries.length : pred.memberCount + fresh;
+    if (ordinal !== expectedOrdinal || Number(rel.member_count) !== expectedCount) throw new JourneySeedError('admitted-root-shape-mismatch');
     const rows = (await s.query(
-      `SELECT s.id AS slot_id, s.path, s.document_id, s.scope_id, v.scope_id AS version_scope_id, v.id AS version_id, v.revision_id, v.generation, v.ordinal
+      `SELECT s.id AS slot_id, s.path, s.document_id, s.scope_id, s.born_ordinal, v.scope_id AS version_scope_id, v.id AS version_id, v.revision_id, v.generation, v.ordinal
          FROM library_member_slot s JOIN library_member_version v ON v.library_id = s.library_id AND v.slot_id = s.id
         WHERE s.library_id = $1 AND v.ordinal = $2 ORDER BY s.path`, [d.libraryId, ordinal])).rows;
     if (rows.length !== d.entries.length) throw new JourneySeedError('admitted-member-count-mismatch');
@@ -552,14 +674,20 @@ export function createSeedLifecycle(env: SeedEnv) {
       if (String(x.slot_id) !== e.slotId || String(x.version_id) !== e.versionId || String(x.document_id) !== e.documentId) {
         throw new JourneySeedError('admitted-member-identity-mismatch');
       }
-      // Genesis members are generation exactly 1 (document-versioning D01) and live in exactly the reserved scope.
+      // New members (and every genesis member) are generation exactly 1 (document-versioning D01); a revised member
+      // advances beyond its exact base generation. All live in exactly the reserved scope.
       const generation = BigInt(String(x.generation));
-      if (generation !== 1n) throw new JourneySeedError('admitted-member-generation-invalid');
+      const born = Number(x.born_ordinal);
+      if (e.base === null) {
+        if (generation !== 1n || born !== ordinal) throw new JourneySeedError('admitted-member-generation-invalid');
+      } else if (generation <= BigInt(e.base.revision.generation) || born >= ordinal || String(x.revision_id) === e.base.revision.revisionId) {
+        throw new JourneySeedError('admitted-member-revision-invalid');
+      }
       if (String(x.scope_id) !== r.scope.scopeId || String(x.version_scope_id) !== r.scope.scopeId) throw new JourneySeedError('admitted-member-scope-mismatch');
       if (!/^[0-9a-f]{64}$/.test(String(x.revision_id))) throw new JourneySeedError('admitted-member-revision-invalid');
       return {
         path: e.path, slotId: e.slotId, versionId: e.versionId, documentId: e.documentId, scopeId: String(x.scope_id) as UUID,
-        revisionId: String(x.revision_id), generation: generation.toString(), ordinal: Number(x.ordinal),
+        revisionId: String(x.revision_id), generation: generation.toString(), ordinal: Number(x.ordinal), bornOrdinal: born,
       };
     });
     const intentRow = one((await s.query(`SELECT state FROM fixture_intent WHERE id = $1`, [r.intentId])).rows, 'admitted-intent-not-found');
@@ -568,15 +696,18 @@ export function createSeedLifecycle(env: SeedEnv) {
       reserved: r, intentId: r.intentId, libraryId: d.libraryId, releaseId: d.releaseId, releaseEpoch: Number(rel.epoch),
       label: String(rel.label), eligibility: String(rel.eligibility), ordinal, rootId: d.rootId, digest, format: String(rel.format),
       root: { libraryId: d.libraryId, rootId: d.rootId, digest, format: String(rel.format) } as RootRef, members, key: r.key,
+      delta: { revised: members.filter((m) => m.bornOrdinal < ordinal), added: members.filter((m) => m.bornOrdinal === ordinal) },
+      memberCount: Number(rel.member_count),
     };
   }
 
   /** prepareReference OUTSIDE any caller transaction; admitFixtureReference INSIDE one managed transaction. */
   async function admitReference(r: ReservedReference): Promise<AdmittedReference> {
     const prepared = await origin(`${r.caseId}-${r.collection}-prepare`, () => r.composed.service.reference.prepareReference(r.intentId));
-    await managed(r.composed, ADMIT_POLICY, (tx) =>
+    const admission = await managed(r.composed, ADMIT_POLICY, (tx) =>
       ops.admitReference(tx, r.composed.service, { ownerId: r.ownerId, intentId: r.intentId, prepared: prepared as never }));
-    return withSession(`${r.caseId}-${r.collection}-admitted`, (s) => readAdmittedReference(s, r));
+    const admitted = await withSession(`${r.caseId}-${r.collection}-admitted`, (s) => readAdmittedReference(s, r));
+    return { ...admitted, preparation: prepared, admission };
   }
 
   /**
@@ -584,11 +715,16 @@ export function createSeedLifecycle(env: SeedEnv) {
    * (successor) needs none; a retained intent capture must adopt an owned, unclaimed scope. Refuses before any write.
    */
   async function preflightOpening(caseId: string, collection = 'world', storyCollection = 'story'): Promise<void> {
-    const worldIntent = seedUuid(env.nonce, caseId, `ref:${collection}:W1:intent`);
-    const storyIntent = seedUuid(env.nonce, caseId, `story:${storyCollection}:intent`);
+    await preflightCollections([
+      [collection, seedUuid(env.nonce, caseId, `ref:${collection}:W1:intent`)],
+      [storyCollection, seedUuid(env.nonce, caseId, `story:${storyCollection}:intent`)],
+    ]);
+  }
+  /** Read-only: every collection not yet bound needs one owned scope (retained captures adopt theirs). Refuses before any write. */
+  async function preflightCollections(pairs: readonly (readonly [string, UUID])[]): Promise<void> {
     const claimed = new Set<string>();
     let fresh = 0;
-    for (const [coll, intentId] of [[collection, worldIntent], [storyCollection, storyIntent]] as const) {
+    for (const [coll, intentId] of pairs) {
       if (allocator.has(coll)) continue;
       const retained = await readRetainedIntent(intentId);
       if (retained !== null) {
@@ -959,7 +1095,144 @@ export function createSeedLifecycle(env: SeedEnv) {
     };
   }
 
+
+  // ---------------------------------------------------------------- R12-05 part a: scenario seeds
+  const CONTROL_POLICY = nativeWritePolicy('library.fixture-control');
+  const PROBE_POLICY = nativeWritePolicy('library.fixture-authority-probe');
+  const W_PATHS = { readme: 'world/README.md', rivers: 'world/rivers.md' } as const;
+  const byPath = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+  const worldIntent = (caseId: string, collection: string, release = 'W1'): UUID => seedUuid(env.nonce, caseId, `ref:${collection}:${release}:intent`);
+  const storyIntent = (caseId: string, collection: string): UUID => seedUuid(env.nonce, caseId, `story:${collection}:intent`);
+  const successorOf = (pred: AdmittedReference, member: AdmittedMember, release: string, title: string, body: string, add: readonly Readonly<{ path: string; title: string; body: string }>[]) =>
+    ({ release, successor: { predecessor: pred, revise: [{ member, title, body }], add } }) as const;
+  type ListedEntry = Readonly<{ path: string; handle: SourceHandle }>;
+  /** Real service browse (origin outside any tx); entries with path and handle only. */
+  async function listing(ctx: MissionCtx, attachmentId: UUID, prefix: string): Promise<readonly ListedEntry[]> {
+    const page = await origin(`${ctx.caseId}-browse`, () =>
+      ctx.composed.service.mission({ scope: ctx.scope, view: ctx.view }).browse({ attachmentId, prefix, limit: 32 } as never));
+    return (page.entries as readonly unknown[]).map((e) => {
+      const d = e as { path?: unknown; handle?: unknown };
+      if (typeof d.path !== 'string' || d.handle === undefined) throw new JourneySeedError('listing-entry-shape');
+      return { path: d.path, handle: d.handle as SourceHandle };
+    });
+  }
+  const memberAt = (ref: AdmittedReference, path: string): AdmittedMember => {
+    const m = ref.members.find((x) => x.path === path);
+    if (m === undefined) throw new JourneySeedError('seed-member-not-found');
+    return m;
+  };
+  const attachmentOf = (o: OpenedMission): UUID => o.admitted.reserved.data.attachments[0]!.attachmentId;
+  const pagesOf = (paths: readonly string[], limit: number): PagedPaths => {
+    const out: string[][] = [];
+    for (let i = 0; i < paths.length; i += limit) out.push(paths.slice(i, i + limit));
+    return out;
+  };
+  async function ownerEpoch(ownerId: AccountId): Promise<number> {
+    return withSession('owner-epoch', async (s) => Number(one((await s.query(`SELECT epoch FROM fixture_owner WHERE id = $1`, [ownerId])).rows, 'owner-row-not-found').epoch));
+  }
+  const publishW2 = (w1: AdmittedReference, caseId: string): Promise<AdmittedReference> =>
+    reserveReference(caseId, successorOf(w1, memberAt(w1, W_PATHS.readme), 'W2', 'World', 'world two', [{ path: W_PATHS.rivers, title: 'Rivers', body: 'rivers two' }]))
+      .then((r) => admitReference(r))
+      .then((w2) => {
+        if (w2.delta.revised.length !== 1 || w2.delta.added.length !== 1) throw new JourneySeedError('successor-delta-shape');
+        if (w2.reserved.data.parent === null) throw new JourneySeedError('successor-without-parent');
+        return w2;
+      });
+
+  /** W1 + Story A (pinned W1) + W2 (exact W1 predecessor) + Story B (bound W2); typed handles from real listings. */
+  async function seedHistoryScenario(caseId: string): Promise<HistoryScenario> {
+    await preflightCollections([['world', worldIntent(caseId, 'world')], ['storyA', storyIntent(caseId, 'storyA')], ['storyB', storyIntent(caseId, 'storyB')]]);
+    const w1 = await admitReference(await reserveReference(caseId));
+    const a = await openMission(await reserveOpening(w1, { collection: 'storyA' }));
+    const w2 = await publishW2(w1, caseId);
+    const b = await openMission(await reserveOpening(w2, { collection: 'storyB' }));
+    const attachmentId = attachmentOf(a);
+    const w2AttachmentId = attachmentOf(b);
+    const filterPrefix = 'world/';
+    const limit = 1;
+    const expectedFilteredPages = pagesOf(w1.members.map((m) => m.path).filter((p) => p.startsWith(filterPrefix)).sort(byPath), limit);
+    const aList = await listing(a.ctx, attachmentId, filterPrefix);
+    const bList = await listing(b.ctx, w2AttachmentId, filterPrefix);
+    const readHandle = aList.find((e) => e.path === W_PATHS.readme)?.handle;
+    const foreignHandle = bList.find((e) => e.path === W_PATHS.rivers)?.handle;
+    if (readHandle === undefined || foreignHandle === undefined) throw new JourneySeedError('listing-handle-not-found');
+    return {
+      caseId, w1, w2, a, b, delta: w2.delta, oldView: a.view, w2View: b.view, attachmentId, w2AttachmentId, filterPrefix, limit,
+      expectedFilteredPages, readHandle, foreignHandle,
+      revokeReadAuthority: async () => {
+        const epoch = await ownerEpoch(a.ctx.ownerId);
+        await managed(a.ctx.composed, CONTROL_POLICY, (tx) => ops.revokeOwner(tx, a.ctx.ownerId, epoch));
+      },
+    };
+  }
+
+  /** W1, O1 published pinned to W1, W2 admitted (1 revised + 1 new, counts from SQL), O2 from the actual post-view. */
+  async function seedMixedSuccessorScenario(caseId: string): Promise<MixedSuccessorScenario> {
+    await preflightCollections([['world', worldIntent(caseId, 'world')], ['storyO', storyIntent(caseId, 'storyO')]]);
+    const w1 = await admitReference(await reserveReference(caseId));
+    const opened = await openMission(await reserveOpening(w1, { collection: 'storyO' }));
+    const expectedOldPassage = { title: 'O1 passage', paragraphs: ['old pinned passage'] } as const;
+    const o1 = await publish(opened.ctx, { title: expectedOldPassage.title, paragraphs: expectedOldPassage.paragraphs });
+    const w2 = await publishW2(w1, caseId);
+    const o2 = await continueMission(o1);
+    const attachmentId = attachmentOf(opened);
+    const expectedOldPinnedPaths = w1.members.map((m) => m.path).sort(byPath);
+    const seen = (await listing(o2.ctx, attachmentId, 'world/')).map((e) => e.path).sort(byPath);
+    if (!sameJson(seen, expectedOldPinnedPaths)) throw new JourneySeedError('old-pinned-paths-mismatch');
+    let head: AdmittedReference | null = null;
+    return {
+      caseId, w1, w2, o1, o2, revisedSlots: w2.delta.revised.length, newSlots: w2.delta.added.length,
+      w2Preparation: w2.preparation, w2Admission: w2.admission,
+      newerHead: async () => {
+        if (head !== null) throw new JourneySeedError('newer-head-already-published');
+        const added = w2.delta.added[0];
+        if (added === undefined) throw new JourneySeedError('seed-member-not-found');
+        head = await admitReference(await reserveReference(caseId, successorOf(w2, added, 'W3', 'Rivers', 'rivers three', [])));
+        return head;
+      },
+      head: () => head,
+      oldPinnedBind: { campaign: { ownerId: o1.ctx.ownerId, campaignId: o1.ctx.scope.campaignId }, sceneId: o1.scene.id },
+      oldPinnedView: o1.currentView, oldPinnedAttachmentId: attachmentId, expectedOldPinnedPaths, expectedOldPassage,
+    };
+  }
+
+  /** A and B against the same genuine W1, two distinct attach permissions; B's issuer positively authorized in its own tx. */
+  async function seedSubstitutionScenario(caseId: string): Promise<SubstitutionScenario> {
+    await preflightCollections([['world', worldIntent(caseId, 'world')], ['storyA', storyIntent(caseId, 'storyA')], ['storyB', storyIntent(caseId, 'storyB')]]);
+    const world = await admitReference(await reserveReference(caseId));
+    const a = await reserveOpening(world, { collection: 'storyA' });
+    const b = await reserveOpening(world, { collection: 'storyB' });
+    const aIssuer = a.data.attachments[0]!.issuer.permissionId;
+    const bIssuerId = b.data.attachments[0]!.issuer.permissionId;
+    if (aIssuer === bIssuerId || a.data.attachments[0]!.releaseId !== b.data.attachments[0]!.releaseId) throw new JourneySeedError('substitution-permissions-not-distinct');
+    const aPrepared = await origin(`${caseId}-prepare-A`, () => a.composed.service.publication.prepareOpening(a.intentId));
+    const bPrepared = await origin(`${caseId}-prepare-B`, () => b.composed.service.publication.prepareOpening(b.intentId));
+    // Positive authority for B only, in its own managed tx; A's intent/owner is NOT locked here (part c locks A afterwards).
+    const bBinding = await managed(b.composed, PROBE_POLICY, (tx) => b.composed.authority.lockOpening(tx, b.intentId));
+    const bIssuer = bBinding.attachments[0]?.issuer;
+    if (bIssuer === undefined || bIssuer.permissionId !== bIssuerId || bBinding.attachments.length !== 1) throw new JourneySeedError('substitution-b-issuer-mismatch');
+    return { caseId, world, a, b, aPrepared, bPrepared, bBinding, bIssuer, aIssuerPermissionId: aIssuer, bIssuerPermissionId: bIssuerId };
+  }
+
+  /** Same document identity and content through the real reference lifecycle in two separately owned scopes. */
+  async function seedNamespaceSwapScenario(caseId: string): Promise<NamespaceSwapScenario> {
+    await preflightCollections([['swapA', worldIntent(caseId, 'swapA')], ['swapB', worldIntent(caseId, 'swapB')]]);
+    const documentId = seedUuid(env.nonce, caseId, 'swap:document');
+    const entries = [{ path: 'shared/NOTE.md', title: 'Note', body: 'identical note', documentId }] as const;
+    const a = await admitReference(await reserveReference(caseId, { collection: 'swapA', entries }));
+    const b = await admitReference(await reserveReference(caseId, { collection: 'swapB', entries }));
+    const ma = a.members[0]!; const mb = b.members[0]!;
+    return {
+      caseId, a, b, documentId, scopesDistinct: a.reserved.scope.scopeId !== b.reserved.scope.scopeId,
+      identicalDocument: ma.documentId === documentId && mb.documentId === documentId,
+      identicalRevision: ma.revisionId === mb.revisionId && ma.generation === mb.generation,
+      revisions: { a: ma.revisionId, b: mb.revisionId },
+      constraint: 'none: library_member_slot uniqueness is (library_id, scope_id, document_id); no cross-library/scope document-id constraint in src/persistence/schema.ts or reference-releases.ts',
+    };
+  }
+
   return {
+    seedHistoryScenario, seedMixedSuccessorScenario, seedSubstitutionScenario, seedNamespaceSwapScenario, preflightCollections,
     reserveReference, admitReference, preflightOpening, reserveOpening, admitOpening, openMission, ensureBudget, budgetIdOf, allocator,
     invoke, consult, prepareScene, publishPrepared, publish, continueMission,
   };
