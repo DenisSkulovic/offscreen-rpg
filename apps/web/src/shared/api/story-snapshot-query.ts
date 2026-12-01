@@ -15,6 +15,7 @@ import { writeStorySnapshot } from './story-snapshot-write';
 import {
   assertResourceRead,
   getResourceGate,
+  isRecoveryFlightTicket,
   issueResourceRead,
   observeResourceRefusal,
   recordResourceRead,
@@ -77,6 +78,13 @@ async function guardedSnapshotQuery(
     storyId,
     signal,
   );
+  // A latched resource admits only the active recovery flight's own reads.
+  if (
+    getResourceGate(client, read.ticket.ref).refused &&
+    !isRecoveryFlightTicket(client, read.ticket)
+  ) {
+    throw new WebOwnerInactive('Snapshot resource is refused');
+  }
   const accepted = writeStorySnapshot(
     client,
     {
@@ -89,7 +97,10 @@ async function guardedSnapshotQuery(
     read.snapshot,
   );
   if (accepted) recordResourceRead(client, read.ticket);
-  if (getResourceGate(client, read.ticket.ref).refused) {
+  if (
+    getResourceGate(client, read.ticket.ref).refused &&
+    !(accepted && isRecoveryFlightTicket(client, read.ticket))
+  ) {
     throw new WebOwnerInactive('Snapshot resource is refused');
   }
   return (

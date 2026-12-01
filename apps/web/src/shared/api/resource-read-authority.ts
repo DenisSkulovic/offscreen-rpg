@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import { queryKeys } from './query-keys';
+import type { CheckpointSelection } from './story-historical-query';
 import {
   assertClientCapture,
   fenceForClient,
@@ -24,7 +25,15 @@ export type ResourceRef =
       sequence: number;
     }>;
 
-type RecoveryFlight = { id: number };
+type RecoveryFlight = {
+  id: number;
+  /** First epoch eligible as flight evidence; null until fresh issue after cancellation. */
+  startEpoch: number | null;
+  selection: CheckpointSelection | undefined;
+  records: Array<{ epoch: number; input: unknown; next: unknown }>;
+  /** Set when a recorded read was observed under a non-current selection. */
+  broken: boolean;
+};
 
 type ResourceEntry = {
   /** Highest issued epoch at the latest refusal (0 = never refused). */
@@ -152,8 +161,8 @@ function ensureEntry(state: ClientState, ref: ResourceRef): ResourceEntry {
 }
 
 function selfRefused(state: ClientState, ref: ResourceRef): boolean {
-  const e = entryOf(state, ref);
-  return !!e && e.watermark > e.restored;
+  // Effective barrier (local or inherited) not yet restored for this exact ref.
+  return barrierOf(state, ref) > (entryOf(state, ref)?.restored ?? 0);
 }
 
 function barrierOf(state: ClientState, ref: ResourceRef): number {
@@ -276,12 +285,33 @@ export function recordResourceRead(
   if (ticket.epoch <= barrierOf(state, ticket.ref)) return false;
   const entry = ensureEntry(state, ticket.ref);
   entry.accepted = Math.max(entry.accepted, ticket.epoch);
+  const flight = entry.flight;
+  if (flight && flight.startEpoch !== null && ticket.epoch >= flight.startEpoch) {
+    if (flight.selection && !flight.selection.isCurrent()) flight.broken = true;
+    else
+      flight.records.push({
+        epoch: ticket.epoch,
+        input: page ? (page.input ?? null) : null,
+        next: page ? (page.next ?? null) : null,
+      });
+  }
   if (page)
     entry.pages.set(JSON.stringify(page.input ?? null), {
       input: page.input,
       next: page.next,
     });
   return true;
+}
+
+/** True when the ticket was issued after cancellation inside the exact key's active recovery flight. */
+export function isRecoveryFlightTicket(
+  queryClient: QueryClient,
+  ticket: ResourceReadTicket,
+): boolean {
+  const flight = entryOf(stateFor(queryClient), ticket.ref)?.flight;
+  return (
+    !!flight && flight.startEpoch !== null && ticket.epoch >= flight.startEpoch
+  );
 }
 
 /* ---- Gate (external store) ---- */
@@ -377,4 +407,158 @@ export function snapshotWriteAllowed(
   if (epoch <= barrierOf(state, ref)) return false;
   if (source === 'mutation' && refusedOf(state, ref)) return false;
   return true;
+}
+
+/* ---- Explicit committed recovery (READ-AUTHORITY C) ---- */
+
+type RecoveryResult = Readonly<{ status: string; data: unknown }>;
+export type RecoveryRefetch = (options: {
+  cancelRefetch: true;
+  throwOnError: true;
+}) => Promise<RecoveryResult>;
+
+let flightSequence = 0;
+const HASH = /^[0-9a-f]{64}$/;
+
+/**
+ * One flight per exact key. Opens the latch only after an actual observer
+ * refetch settles with a successful, eligible, exact, committed result.
+ * Returns true only on commit; every other outcome leaves the latch closed.
+ */
+export async function recoverResource(
+  queryClient: QueryClient,
+  ref: ResourceRef,
+  capture: OwnerCapture,
+  refetch: RecoveryRefetch,
+  selection?: CheckpointSelection,
+): Promise<boolean> {
+  try {
+    assertClientCapture(queryClient, capture);
+  } catch {
+    return false;
+  }
+  const state = stateFor(queryClient);
+  if (!selfRefused(state, ref)) return false;
+  if (ancestors(ref).some((a) => selfRefused(state, a))) return false;
+  if (ref.kind === 'checkpoint' && (!selection || !selection.isCurrent())) {
+    return false;
+  }
+  const entry = ensureEntry(state, ref);
+  if (entry.flight) return false;
+  const barrier = barrierOf(state, ref);
+  const selected = ref.kind === 'checkpoint' ? selection : undefined;
+  const generation = selected?.generation;
+  const flight: RecoveryFlight = {
+    id: (flightSequence += 1),
+    startEpoch: null,
+    selection: selected,
+    records: [],
+    broken: false,
+  };
+  entry.flight = flight;
+  const key = resourceKey(ref);
+  const valid = () => {
+    try {
+      assertClientCapture(queryClient, capture);
+    } catch {
+      return false;
+    }
+    return (
+      stateFor(queryClient) === state &&
+      state.entries.get(refId(ref)) === entry &&
+      entry.flight === flight &&
+      !flight.broken &&
+      barrierOf(state, ref) === barrier &&
+      selfRefused(state, ref) &&
+      !ancestors(ref).some((a) => selfRefused(state, a)) &&
+      (!selected ||
+        (selected.generation === generation && selected.isCurrent()))
+    );
+  };
+  try {
+    await queryClient.cancelQueries({ queryKey: key, exact: true });
+    if (!valid()) return false;
+    const query = queryClient.getQueryCache().find({ queryKey: key, exact: true });
+    const priorData = query?.state.data as { pages?: unknown[] } | undefined;
+    const priorPages = priorData?.pages?.length;
+    const updatesBefore = query?.state.dataUpdateCount ?? 0;
+    flight.startEpoch = state.nextEpoch;
+    const result = await refetch({ cancelRefetch: true, throwOnError: true });
+    if (!valid() || result.status !== 'success' || result.data === undefined) {
+      return false;
+    }
+    const after = queryClient.getQueryCache().find({ queryKey: key, exact: true });
+    if (
+      !after ||
+      after.state.status !== 'success' ||
+      after.state.fetchStatus !== 'idle' ||
+      after.state.dataUpdateCount <= updatesBefore ||
+      after.state.data !== result.data
+    ) {
+      return false;
+    }
+    if (flight.records.length === 0) return false;
+    if (flight.records.some((r) => r.epoch <= barrier)) return false;
+    if (!exactResult(ref, result.data, flight, selected, priorPages)) {
+      return false;
+    }
+    if (!valid()) return false;
+    entry.restored = Math.max(...flight.records.map((r) => r.epoch));
+    entry.flight = null;
+    notify(state);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    if (entry.flight === flight) entry.flight = null;
+  }
+}
+
+function exactResult(
+  ref: ResourceRef,
+  data: unknown,
+  flight: RecoveryFlight,
+  selection: CheckpointSelection | undefined,
+  priorPages: number | undefined,
+): boolean {
+  if (typeof data !== 'object' || data === null) return false;
+  if (ref.kind === 'snapshot') {
+    return (data as { id?: unknown }).id === ref.storyId;
+  }
+  if (ref.kind === 'checkpoint') {
+    const scene = data as {
+      id?: unknown;
+      asOfSequence?: unknown;
+      canRespond?: unknown;
+      checkpointHash?: unknown;
+      current?: { id?: unknown };
+    };
+    return (
+      !!selection &&
+      scene.id === ref.storyId &&
+      scene.asOfSequence === ref.sequence &&
+      scene.canRespond === false &&
+      typeof scene.checkpointHash === 'string' &&
+      HASH.test(scene.checkpointHash) &&
+      scene.current?.id === selection.passageId
+    );
+  }
+  const infinite = data as {
+    pages?: Array<{ nextBefore?: number | null }>;
+    pageParams?: unknown[];
+  };
+  const { pages, pageParams } = infinite;
+  if (!pages || !pageParams || pages.length === 0) return false;
+  if (pages.length !== pageParams.length) return false;
+  // Every previously displayed page must be read anew, first through last.
+  if (priorPages !== undefined && pages.length !== priorPages) return false;
+  if (flight.records.length !== pages.length) return false;
+  return pages.every((page, i) => {
+    const rec = flight.records[i]!;
+    return (
+      rec.input === (pageParams[i] ?? null) &&
+      rec.next === (page.nextBefore ?? null) &&
+      (i === 0 ? rec.input === null : pageParams[i] === pages[i - 1]!.nextBefore)
+    );
+  });
 }
