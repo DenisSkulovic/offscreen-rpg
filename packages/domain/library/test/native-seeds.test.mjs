@@ -61,7 +61,7 @@ function rig({ scopes = 2, retained = {}, extra = {} } = {}) {
       return { rows: [{ release_id: d.releaseId, library_id: d.libraryId, ordinal: 0, root_id: d.rootId, label: d.label, eligibility: 'active', epoch: 1, ro_id: d.rootId, digest: 'ab'.repeat(32), format: 'library.root.v1', member_count: d.entries.length }] };
     }
     if (text.includes('FROM library_member_slot')) {
-      return { rows: state.refData.entries.map((e, i) => ({ slot_id: e.slotId, path: e.path, document_id: e.documentId, scope_id: U(900), version_id: e.versionId, revision_id: `${i}`.repeat(64), generation: '1', ordinal: 0 })) };
+      return { rows: state.refData.entries.map((e, i) => ({ slot_id: e.slotId, path: e.path, document_id: e.documentId, scope_id: state.refData.namespace.scopeId, version_scope_id: state.refData.namespace.scopeId, version_id: e.versionId, revision_id: `${i}`.repeat(64), generation: '1', ordinal: 0, ...(extra.memberOver ?? {}) })) };
     }
     if (extra.query) { const r = await extra.query(text, values, state); if (r) return r; }
     throw new Error(`unexpected sql ${text.slice(0, 40)}`);
@@ -438,4 +438,36 @@ test('publishPrepared refuses when the selector already advanced; no publishCall
   o.hooks.w.campaign.scene = m.ctx.sceneId;
   await assert.rejects(() => o.lc.publishPrepared(prepared), { code: 'selector-advanced-before-adoption' });
   assert.ok(!o.log.includes('publishCaller'));
+});
+
+test('genesis readback requires generation exactly 1 and the exact reserved scope on member slot and version rows', async () => {
+  for (const [name, memberOver] of [['generation 0', { generation: '0' }], ['generation 2', { generation: '2' }], ['wrong slot scope', { scope_id: U(900) }], ['wrong version scope', { version_scope_id: U(900) }]]) {
+    const { env } = rig({ extra: { memberOver } });
+    const lc = createSeedLifecycle(env);
+    await assert.rejects(async () => lc.admitReference(await lc.reserveReference('case-1')), (e) => /^admitted-member-(generation-invalid|scope-mismatch)$/.test(e.code), name);
+  }
+  const ok = rig();
+  const lc = createSeedLifecycle(ok.env);
+  const admitted = await lc.admitReference(await lc.reserveReference('case-1'));
+  assert.ok(admitted.members.every((m) => m.generation === '1' && m.scopeId === U(1)));
+});
+
+test('preflightOpening: one-scope pool refuses before any write; retained intent captures are accounted for', async () => {
+  const one = rig({ scopes: 1 });
+  const lc1 = createSeedLifecycle(one.env);
+  await assert.rejects(() => lc1.preflightOpening('case-1'), { code: 'scope-pool-exhausted' });
+  assert.ok(!one.log.some((l) => /^(tx-begin|createOwner|sql:INSERT|prepare)/.test(l)));
+  // two scopes: passes; a retained world+story capture (resume) still preflights on a fresh lifecycle
+  const two = rig({ scopes: 2 });
+  await createSeedLifecycle(two.env).preflightOpening('case-1');
+  const first = rig({ scopes: 2 });
+  const a = createSeedLifecycle(first.env);
+  const world = await a.admitReference(await a.reserveReference('case-1'));
+  await a.reserveOpening(world);
+  const resumed = rig({ scopes: 2, retained: first.state.intents });
+  await createSeedLifecycle(resumed.env).preflightOpening('case-1');
+  // retained capture in a pool that does not own its scope is refused
+  const alien = rig({ scopes: 2, retained: first.state.intents });
+  alien.env.namespaces = [cfg(5), cfg(6)];
+  await assert.rejects(() => createSeedLifecycle(alien.env).preflightOpening('case-1'), { code: 'retained-scope-not-owned' });
 });

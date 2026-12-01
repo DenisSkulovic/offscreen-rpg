@@ -182,8 +182,8 @@ export type NativeJourneyHostDeps = Readonly<{
   executor: ExecutorContext;
   namespaces: Readonly<{ original: readonly NamespaceConfig[]; swapped: readonly NamespaceConfig[] }>;
   /** Real origin ledger (one per authorized worker host); preferred over `originCounts`. */
-  /** Selection (fresh DB) id for the single budget; defaults to the first seeded caseId. */
-  selectionId?: string;
+  /** Selection (fresh DB) id for the single budget: REQUIRED, identical across the supervisor's workers of one selection. */
+  selectionId: string;
   originLedger?: OriginLedger;
   /** Injected counts (offline tests only). Required when no ledger is given. */
   originCounts?: () => Promise<Readonly<Record<string, NativeOriginCounts>>>;
@@ -194,7 +194,7 @@ export { JourneySeedError, seedUuid, insertFixtureBudget, reserveOpeningFromData
 function createHostLifecycle(deps: NativeJourneyHostDeps, compose: NativeCaseHost['compose']): SeedLifecycle {
   return createSeedLifecycle({
     nonce: deps.target.manifest.nonce,
-    ...(deps.selectionId !== undefined ? { selectionId: deps.selectionId } : {}),
+    selectionId: deps.selectionId,
     ownerId: deps.actor,
     namespaces: deps.namespaces.original,
     compose: (scenarioId) => compose({ scenarioId, barrier: null, variant: 'original' }),
@@ -221,12 +221,16 @@ function createSeedPort(deps: NativeJourneyHostDeps, compose: NativeCaseHost['co
     return { ownerId: r.ownerId, intentId: r.intentId, key: r.key };
   }
   async function seedOpening(caseId: string): Promise<NativeIntentSeed & Readonly<{ world: AdmittedReference }>> {
+    await lifecycle.preflightOpening(caseId);
     const world = await lifecycle.admitReference(await lifecycle.reserveReference(caseId));
     const o = await lifecycle.reserveOpening(world);
     return { ownerId: o.ownerId, intentId: o.intentId, key: o.key, world };
   }
   return {
-    openMission: async (caseId) => lifecycle.openMission(await lifecycle.reserveOpening(await lifecycle.admitReference(await lifecycle.reserveReference(caseId)))),
+    openMission: async (caseId) => {
+      await lifecycle.preflightOpening(caseId);
+      return lifecycle.openMission(await lifecycle.reserveOpening(await lifecycle.admitReference(await lifecycle.reserveReference(caseId))));
+    },
     invoke: lifecycle.invoke, consult: lifecycle.consult, prepareScene: lifecycle.prepareScene,
     publishPrepared: lifecycle.publishPrepared, publish: lifecycle.publish, continueMission: lifecycle.continueMission,
     seedHistory: unimplemented('seedHistory'),
@@ -240,6 +244,7 @@ function createSeedPort(deps: NativeJourneyHostDeps, compose: NativeCaseHost['co
 export type NativeJourneyHost = NativeMutationHost & NativeAdoptionHost & NativeCapacityHost & Readonly<{ seedLifecycle: SeedLifecycle }>;
 export function createNativeJourneyHost(deps: NativeJourneyHostDeps): NativeJourneyHost {
   assertAuthorized(deps.target);
+  if (typeof deps.selectionId !== 'string' || deps.selectionId.length === 0) throw new JourneySeedError('selection-id-required');
   const ledger = deps.originLedger;
   if (ledger === undefined && deps.originCounts === undefined) throw new JourneySeedError('origin-ledger-required');
   const compose: NativeCaseHost['compose'] = ({ barrier, variant }) => {

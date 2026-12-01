@@ -607,6 +607,7 @@ export async function assembleWorkerHost(c) {
       openSql: (label) => d.openSql(target, label),
       database,
       actor: j.seedUuid(manifest.nonce, 'actor', 'owner'),
+      selectionId: selection.id,
       executor: { executorId, deadlineEpochMs, stoppedExecutors: journal.executors.map((e) => ({ executorId: e.executorId, exitReceiptId: e.exitReceiptId })) },
       namespaces: { original, swapped },
       originLedger: ledger,
@@ -794,7 +795,9 @@ export async function executeSelection(c) {
     result.workers.push({ exitReceipt, ok: out.result.ok, reason: out.result.reason, uncertainRemote: out.result.uncertainRemote, close: closeMsg?.outcome ?? null });
     // Worker exit EXIT.hold with an ok:false worker-close outcome is an incomplete shutdown: HOLD, not FAIL.
     const closeHold = out.result.exitCode === EXIT.hold && closeMsg?.outcome?.ok === false;
-    return { holdUnknown: false, messages: acceptMessages(out.messages), out, exitReceipt, closeHold };
+    // Exit 13 with no close evidence at all: the shutdown is unproven, HOLD unless a discriminator already established FAIL.
+    const closeMissing = out.result.exitCode === EXIT.hold && closeMsg === undefined;
+    return { holdUnknown: false, messages: acceptMessages(out.messages), out, exitReceipt, closeHold, closeMissing };
   };
   const doRestart = async (labelPhase) => {
     journal = { ...journal, pendingRestart: true };
@@ -843,6 +846,7 @@ export async function executeSelection(c) {
       if (first.holdUnknown) return { exitCode: EXIT.hold, output: { ...result, status: 'HOLD', reason: 'worker-exit-not-observed' } };
       const seg = first.messages.find((m) => m.type === 'journey-segment' && m.segment === 'pre-restart');
       if (first.closeHold) return finalize('HOLD', 'worker-close-incomplete', { journey: j.assembleJourney(seg ? [...seg.steps] : [], ctxOf()) });
+      if (first.closeMissing && !(seg && seg.steps.some((p) => p.status === 'FAIL'))) return finalize('HOLD', 'worker-close-evidence-missing', { journey: j.assembleJourney(seg ? [...seg.steps] : [], ctxOf()) });
       if (!first.out.result.ok || !seg) {
         return finalize('FAIL', first.out.result.ok ? 'worker-no-segment-receipt' : `worker-${first.out.result.reason}`, { journey: j.assembleJourney([], ctxOf()) });
       }
@@ -859,7 +863,8 @@ export async function executeSelection(c) {
     if (second.holdUnknown) return { exitCode: EXIT.hold, output: { ...result, status: 'HOLD', reason: 'worker-exit-not-observed' } };
     const post = second.messages.find((m) => m.type === 'journey-segment' && m.segment === 'post-restart');
     const journey = j.assembleJourney([...parts, restartReceipt, ...(post ? post.steps : [])], ctxOf());
-    const bad = journey.steps.some((s) => s.status === 'FAIL') || (!second.out.result.ok && !second.closeHold);
+    const bad = journey.steps.some((s) => s.status === 'FAIL') || (!second.out.result.ok && !second.closeHold && !second.closeMissing);
+    if (second.closeMissing && !bad) return finalize('HOLD', 'worker-close-evidence-missing', { journey });
     if (second.closeHold && !bad) return finalize('HOLD', 'worker-close-incomplete', { journey });
     return finalize(journey.status === 'PASS' && !bad ? 'PASS' : bad ? 'FAIL' : 'HOLD', journey.status === 'PASS' ? 'journey-complete' : 'journey-not-pass', { journey });
   }
@@ -872,6 +877,7 @@ export async function executeSelection(c) {
   if (one.holdUnknown) return { exitCode: EXIT.hold, output: { ...result, status: 'HOLD', reason: 'worker-exit-not-observed' } };
   const msg = one.messages.find((m) => m.type === 'selection-receipt');
   if (one.closeHold) return finalize(msg?.receipt?.status === 'FAIL' ? 'FAIL' : 'HOLD', 'worker-close-incomplete', { receipt: msg?.receipt ?? null });
+  if (one.closeMissing) return finalize(msg?.receipt?.status === 'FAIL' ? 'FAIL' : 'HOLD', 'worker-close-evidence-missing', { receipt: msg?.receipt ?? null });
   if (!one.out.result.ok) return finalize('FAIL', `worker-${one.out.result.reason}`, { receipt: msg?.receipt ?? null });
   if (!msg) return finalize('HOLD', 'worker-no-receipt', {});
   return finalize(msg.receipt.status, `selection-${msg.receipt.status.toLowerCase()}`, { receipt: msg.receipt });

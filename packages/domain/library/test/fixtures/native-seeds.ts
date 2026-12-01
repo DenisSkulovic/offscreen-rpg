@@ -542,7 +542,7 @@ export function createSeedLifecycle(env: SeedEnv) {
     const ordinal = Number(rel.ordinal);
     if (ordinal !== 0 || Number(rel.member_count) !== d.entries.length) throw new JourneySeedError('admitted-root-shape-mismatch');
     const rows = (await s.query(
-      `SELECT s.id AS slot_id, s.path, s.document_id, s.scope_id, v.id AS version_id, v.revision_id, v.generation, v.ordinal
+      `SELECT s.id AS slot_id, s.path, s.document_id, s.scope_id, v.scope_id AS version_scope_id, v.id AS version_id, v.revision_id, v.generation, v.ordinal
          FROM library_member_slot s JOIN library_member_version v ON v.library_id = s.library_id AND v.slot_id = s.id
         WHERE s.library_id = $1 AND v.ordinal = $2 ORDER BY s.path`, [d.libraryId, ordinal])).rows;
     if (rows.length !== d.entries.length) throw new JourneySeedError('admitted-member-count-mismatch');
@@ -552,8 +552,10 @@ export function createSeedLifecycle(env: SeedEnv) {
       if (String(x.slot_id) !== e.slotId || String(x.version_id) !== e.versionId || String(x.document_id) !== e.documentId) {
         throw new JourneySeedError('admitted-member-identity-mismatch');
       }
+      // Genesis members are generation exactly 1 (document-versioning D01) and live in exactly the reserved scope.
       const generation = BigInt(String(x.generation));
-      if (generation < 1n) throw new JourneySeedError('admitted-member-generation-invalid');
+      if (generation !== 1n) throw new JourneySeedError('admitted-member-generation-invalid');
+      if (String(x.scope_id) !== r.scope.scopeId || String(x.version_scope_id) !== r.scope.scopeId) throw new JourneySeedError('admitted-member-scope-mismatch');
       if (!/^[0-9a-f]{64}$/.test(String(x.revision_id))) throw new JourneySeedError('admitted-member-revision-invalid');
       return {
         path: e.path, slotId: e.slotId, versionId: e.versionId, documentId: e.documentId, scopeId: String(x.scope_id) as UUID,
@@ -575,6 +577,27 @@ export function createSeedLifecycle(env: SeedEnv) {
     await managed(r.composed, ADMIT_POLICY, (tx) =>
       ops.admitReference(tx, r.composed.service, { ownerId: r.ownerId, intentId: r.intentId, prepared: prepared as never }));
     return withSession(`${r.caseId}-${r.collection}-admitted`, (s) => readAdmittedReference(s, r));
+  }
+
+  /**
+   * Combined W1 -> Story preflight (read-only): every NEW collection needs one owned scope; a collection already bound
+   * (successor) needs none; a retained intent capture must adopt an owned, unclaimed scope. Refuses before any write.
+   */
+  async function preflightOpening(caseId: string, collection = 'world', storyCollection = 'story'): Promise<void> {
+    const worldIntent = seedUuid(env.nonce, caseId, `ref:${collection}:W1:intent`);
+    const storyIntent = seedUuid(env.nonce, caseId, `story:${storyCollection}:intent`);
+    const claimed = new Set<string>();
+    let fresh = 0;
+    for (const [coll, intentId] of [[collection, worldIntent], [storyCollection, storyIntent]] as const) {
+      if (allocator.has(coll)) continue;
+      const retained = await readRetainedIntent(intentId);
+      if (retained !== null) {
+        const sid = captureScopeId(retained.capture);
+        if (!env.namespaces.some((n) => n.scopeId === sid)) throw new JourneySeedError('retained-scope-not-owned');
+        claimed.add(sid);
+      } else fresh += 1;
+    }
+    allocator.assertAvailable(claimed.size + fresh);
   }
 
   // ---------------------------------------------------------------- opening
@@ -937,7 +960,7 @@ export function createSeedLifecycle(env: SeedEnv) {
   }
 
   return {
-    reserveReference, admitReference, reserveOpening, admitOpening, openMission, ensureBudget, budgetIdOf, allocator,
+    reserveReference, admitReference, preflightOpening, reserveOpening, admitOpening, openMission, ensureBudget, budgetIdOf, allocator,
     invoke, consult, prepareScene, publishPrepared, publish, continueMission,
   };
 }

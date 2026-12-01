@@ -130,7 +130,7 @@ describe('native-runner case/group selection (refused before any subprocess)', (
 describe('unimplemented seeds surface as HOLD, never PASS', () => {
   const hostOf = (target, originCounts) => J.createNativeJourneyHost({
     target, database: {}, actor: U(1), executor: { executorId: U(2), deadlineEpochMs: 0, stoppedExecutors: [] },
-    namespaces: { original: [], swapped: [] }, originCounts,
+    namespaces: { original: [], swapped: [] }, originCounts, selectionId: 'sel-1',
     openSql: async () => ({ query: async () => ({ rows: [] }), close: async () => {} }),
   });
 
@@ -637,6 +637,16 @@ describe('assembleWorkerHost (ordering and refusal; fake effects)', () => {
     assert.ok(!JSON.stringify(ctx.namespaces).includes('"sk"') && !JSON.stringify(ctx.namespaces).includes('"ak"'));
   });
 
+  it('budget identity is the selection id: same across workers of one selection, different for another selection', async () => {
+    const a = setup(); const b = setup();
+    const c = setup({ selection: { case: 'a3-opening-reserve-before-origin' } });
+    const idOf = async (x) => (await R.assembleWorkerHost(x.input())).host.seedLifecycle.budgetIdOf('whatever-case');
+    const first = await idOf(a); const second = await idOf(b);
+    assert.equal(first, second);
+    assert.equal(first, J.seedUuid(a.manifest.nonce, a.sel.id, 'budget'));
+    assert.notEqual(await idOf(c), first);
+  });
+
   it('single owned scope: original works, swapped composition is refused, nothing is mutated', async () => {
     const { input } = setup({ scopes: 1 });
     const ctx = await R.assembleWorkerHost(input());
@@ -775,7 +785,13 @@ describe('executeSelection forward and worker-close semantics (fake deps)', () =
     assert.equal(failed.out.output.status, 'FAIL');
     assert.equal(failed.out.exitCode, 16);
     const noClose = await driveWith(sel, exit(13), []);
-    assert.equal(noClose.out.output.status, 'FAIL');
+    assert.equal(noClose.out.output.status, 'HOLD');
+    assert.equal(noClose.out.output.reason, 'worker-close-evidence-missing');
+    assert.equal(noClose.out.exitCode, 15);
+    // an established discriminator FAIL stands even without close evidence
+    const failRcpt = await driveWith(sel, exit(13), [receiptMsg('FAIL')]);
+    assert.equal(failRcpt.out.output.status, 'FAIL');
+    assert.equal(failRcpt.out.exitCode, 16);
   });
 });
 

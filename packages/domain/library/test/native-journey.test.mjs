@@ -187,7 +187,7 @@ test('authorized ledger-backed host: origin counts come from the ledger; invalid
   const ledger = createOriginLedger({ scopeIds: [UU(1)] });
   const host = createNativeJourneyHost({
     target: authorizedTarget(), database: { db: {}, withClient() {}, checkConnection() {}, telemetrySnapshot() {}, close: async () => {}, transaction: throwing }, actor: UU(5), executor: { executorId: UU(2), deadlineEpochMs: Date.now() + 60000, stoppedExecutors: [] },
-    namespaces: { original: [], swapped: [] }, originLedger: ledger,
+    namespaces: { original: [], swapped: [] }, originLedger: ledger, selectionId: 'sel-1',
     openSql: async () => ({ query: async () => ({ rows: [] }), close: async () => {} }),
   });
   assert.deepEqual(await host.originCounts(), { [UU(1)]: { get: 0, head: 0, put: 0, other: 0 } });
@@ -208,7 +208,7 @@ test('swapped composition is refused unless two owned scopes were mapped (never 
   const mk = (swapped) => createNativeJourneyHost({
     target: authorizedTarget(), database: { db: {}, withClient() {}, checkConnection() {}, telemetrySnapshot() {}, close: async () => {}, transaction: throwing }, actor: UU(5),
     executor: { executorId: UU(2), deadlineEpochMs: Date.now() + 60000, stoppedExecutors: [] },
-    namespaces: { original: [], swapped }, originLedger: createOriginLedger({ scopeIds: [UU(1)] }),
+    namespaces: { original: [], swapped }, originLedger: createOriginLedger({ scopeIds: [UU(1)] }), selectionId: 'sel-1',
     openSql: async () => ({ query: async () => ({ rows: [] }), close: async () => {} }),
   });
   assert.throws(() => mk([]).compose({ barrier: null, variant: 'swapped' }), { code: 'swapped-namespace-unavailable' });
@@ -221,7 +221,7 @@ test('unavailable SQL counts are never PASS: undefined, partial/NaN and throwing
   const mk = (query) => createNativeJourneyHost({
     target: authorizedTarget(), database: { db: {}, withClient() {}, checkConnection() {}, telemetrySnapshot() {}, close: async () => {}, transaction: throwing }, actor: UU(5),
     executor: { executorId: UU(2), deadlineEpochMs: Date.now() + 60000, stoppedExecutors: [] },
-    namespaces: { original: [], swapped: [] }, originLedger: createOriginLedger({ scopeIds: [UU(1)] }),
+    namespaces: { original: [], swapped: [] }, originLedger: createOriginLedger({ scopeIds: [UU(1)] }), selectionId: 'sel-1',
     openSql: async () => ({ query, close: async () => {} }),
   });
   const run = (query) => runNativeSelection(sel, { host: mk(query), sourceSha: 'a'.repeat(40), now: () => 1 });
@@ -240,5 +240,35 @@ test('unavailable SQL counts are never PASS: undefined, partial/NaN and throwing
   assert.equal(thrown.cases[0].resourceObservations.sqlCountsUnavailable, 'Error');
   for (const r of [undef, empty, partial, thrown]) {
     if (r.cases[0].status === 'HOLD') assert.match(r.cases[0].reason, /^hold:/);
+  }
+});
+
+const NSCFG = (n) => ({ scopeId: UU(n), deploymentId: UU(n), endpoint: 'http://127.0.0.1:19000', region: 'us-east-1', bucket: `lib-${NONCE}-0${n}`, credentials: { accessKeyId: 'a', secretAccessKey: 's' } });
+
+test('host without selectionId is refused (no silent default budget identity)', () => {
+  assert.throws(() => createNativeJourneyHost({
+    target: authorizedTarget(), database: {}, actor: UU(5), executor: { executorId: UU(2), deadlineEpochMs: 1, stoppedExecutors: [] },
+    namespaces: { original: [], swapped: [] }, originLedger: createOriginLedger({ scopeIds: [UU(1)] }),
+    openSql: async () => ({ query: async () => ({ rows: [] }), close: async () => {} }),
+  }), { code: 'selection-id-required' });
+});
+
+test('COMBINED W1->Story entrypoints with a one-scope pool refuse scope-pool-exhausted before any write, transaction or origin call', async () => {
+  for (const entry of ['openMission', 'seedOpening']) {
+    const sql = []; let tx = 0; let composed = 0;
+    const host = createNativeJourneyHost({
+      target: authorizedTarget(), selectionId: 'sel-1', actor: UU(5), executor: { executorId: UU(2), deadlineEpochMs: Date.now() + 60000, stoppedExecutors: [] },
+      database: { db: {}, withClient() {}, checkConnection() {}, telemetrySnapshot() {}, close: async () => {}, transaction: async () => { tx += 1; throw new Error('tx'); } },
+      namespaces: { original: [NSCFG(1)], swapped: [] }, originLedger: createOriginLedger({ scopeIds: [UU(1)] }),
+      openSql: async () => ({ query: async (text) => { sql.push(text.trim().split(/\s+/)[0].toUpperCase()); return { rows: [] }; }, close: async () => {} }),
+    });
+    const origCompose = host.compose;
+    host.seedLifecycle.allocator; // pool owned by the lifecycle
+    await assert.rejects(() => host.seed[entry]('case-1'), { code: 'scope-pool-exhausted' });
+    assert.equal(tx, 0, `${entry}: zero transactions`);
+    assert.ok(sql.every((k) => k === 'SELECT'), `${entry}: zero SQL writes (${sql.join(',')})`);
+    assert.equal(host.seedLifecycle.allocator.remaining(), 1, `${entry}: no scope consumed`);
+    assert.deepEqual(await host.originCounts(), { [UU(1)]: { get: 0, head: 0, put: 0, other: 0 } }, `${entry}: zero origin calls`);
+    void origCompose; void composed;
   }
 });
