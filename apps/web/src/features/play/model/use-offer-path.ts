@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 /**
  * Local offer-tree navigation only. Resets when the offer identity changes.
@@ -10,16 +10,14 @@ export function useOfferPath(offerId: string | null | undefined) {
   const [path, setPath] = useState<string[]>([]);
   const [successorPaths, setSuccessorPaths] = useState<string[][]>([]);
   const [planHorizonGameSeconds, setPlanHorizonGameSeconds] = useState(60);
-  const seenOfferId = useRef(offerId);
+  const [seenOfferId, setSeenOfferId] = useState(offerId);
 
-  useEffect(() => {
-    if (seenOfferId.current === offerId) {
-      return;
-    }
-    seenOfferId.current = offerId;
+  // Synchronous reset during render: no committed frame shows the previous offer's path.
+  if (seenOfferId !== offerId) {
+    setSeenOfferId(offerId);
     setPath([]);
     setSuccessorPaths([]);
-  }, [offerId]);
+  }
 
   return {
     path,
