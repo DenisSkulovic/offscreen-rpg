@@ -6,8 +6,9 @@ import { chmodSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { LibraryError } from '@offscreen/library/server';
+import { readFileSync } from 'node:fs';
 import {
-  NATIVE_MUTATION_CASES, NATIVE_MUTATION_ORDINALS, evaluateNativeMutationCase, runNativeMutationCase,
+  NATIVE_MUTATION_CASES, NATIVE_MUTATION_ORDINALS, NativeMutationCustodyHold, evaluateNativeMutationCase, mutationCustodyPortsOf, runNativeMutationCase,
 } from '../test-dist/fixtures/native-mutations.js';
 
 describe('native-mutations registry (offline, no connection)', () => {
@@ -249,5 +250,199 @@ describe('R12-06 part b executors against a recording host (recording-adapter pr
     assert.equal(evaluateNativeMutationCase(def, all).status, 'PASS');
     const { competingRefusalCode, ...rest } = all; void competingRefusalCode;
     assert.equal(evaluateNativeMutationCase(def, rest).status, 'HOLD');
+  });
+});
+
+
+// ---------------------------------------------------------------- R12-06 part c: recovery custody ports (recording-adapter proof, NOT native)
+const INV = '00000000-0000-4000-8000-0000000000a1';
+const STG = '00000000-0000-4000-8000-0000000000b1';
+const RDIG = 'a'.repeat(64);
+const NDIG = 'b'.repeat(64);
+function custWorld(k = {}) {
+  const st = { origin: 0, exists: false, status: 'pending', attempts: [], stopped: new Set(), originFails: false, recoverOrigins: 0 };
+  const slotText = () => JSON.stringify([{ originalItemId: INV, attemptCount: st.attempts.length, attempts: st.attempts }]);
+  const sql = { close: async () => {}, query: async (text) => {
+    if (/FROM library_mutation m JOIN library_stage s/.test(text)) {
+      if (!st.exists) return { rows: [] };
+      return { rows: [{ stage_id: STG, invocation_id: INV, status: st.status, request_digest: RDIG, namespace_digest: NDIG, attempt_count: st.attempts.length,
+        permit_state_text: slotText(), m_json: JSON.stringify({ status: st.status, attempts: st.attempts }), s_json: '{}', owner_id: 'o', campaign_id: UU(1), operation_id: UU(2), mission_id: UU(3) }] };
+    }
+    if (/FROM library_stage WHERE id/.test(text)) return { rows: [{ fence: 0, state: 'open', pending_invocation_id: st.status === 'pending' && st.exists ? INV : null }] };
+    if (/FROM library_mutation WHERE stage_id/.test(text)) return { rows: st.exists ? [{ status: st.status, attempt_count: st.attempts.length, expected_fence: 0, settled_fence: null }] : [] };
+    if (/FROM library_active_artifact a JOIN/.test(text)) return { rows: st.status === 'applied' ? [{ artifact_id: 'A', version_id: 'v', kind: 'scratch', revision_id: 'r', document_id: 'd', generation: 1 }] : [] };
+    if (/SELECT id FROM library_budget_charge/.test(text)) return { rows: [] };
+    const m = /FROM (\w+)/.exec(text);
+    return { rows: [{ n: m?.[1] === 'library_mutation' && st.exists ? 1 : 0 }] };
+  } };
+  const compose = ({ scenarioId, barrier }) => {
+    const database = D.wrapDatabase({ db: {}, withClient: () => {}, checkConnection: () => {}, telemetrySnapshot: () => {}, close: async () => {}, transaction: async (_p, run) => run({}) }, barrier);
+    const tx = async (name, effect) => {
+      try { await database.transaction({ name }, async () => { if (effect) effect(); }); } catch (e) {
+        if (!k.rawDb && e?.category === 'commit-unknown') throw new LibraryError('uncertain');
+        throw e;
+      }
+    };
+    const self = scenarioId;
+    const last = () => st.attempts[st.attempts.length - 1];
+    const finish = async () => { await tx('library.mutation', () => { st.status = 'applied'; last().state = 'verified'; }); return { disposition: 'applied' }; };
+    const service = {
+      mission: () => ({
+        mutate: async () => {
+          await tx('library.mutation', () => { st.exists = true; });
+          if (st.status === 'applied') return { disposition: 'applied', replay: true };
+          await tx('library.read'); await tx('library.read');
+          await tx('library.mutation', () => { if (st.attempts.length === 0) st.attempts.push({ attemptNumber: 1, attemptId: 'at1', permitId: 'p1', executorId: self, state: 'issued' }); });
+          if (st.originFails) {
+            if (!k.noReturnedPersist) await tx('library.mutation', () => { last().state = 'returned'; last().outcomeCode = 'unavailable'; });
+            throw new LibraryError('uncertain');
+          }
+          st.origin += 1;
+          return finish();
+        },
+      }),
+      recovery: { recoverMutation: async () => {
+        await tx('library.read'); await tx('library.read'); await tx('library.read'); await tx('library.read');
+        if (st.status !== 'pending' && !k.recoverSettled) throw new LibraryError('not-eligible');
+        await tx('library.mutation', () => {
+          const next = st.attempts.map((a) => ({ ...a }));
+          const cur = next[next.length - 1];
+          if (cur.state === 'issued') {
+            if (cur.executorId === self) throw new LibraryError('not-eligible');
+            if (!(st.stopped.has(cur.executorId) || (k.aliveIgnoresHolder && cur.executorId !== self))) throw new LibraryError('not-eligible');
+            cur.state = 'retired-unknown';
+          }
+          if (next.length >= 2 && !k.capIgnored) throw new LibraryError(k.refusalCode ?? 'not-eligible');
+          if (k.rewriteHistory) next[0].executorId = 'forged';
+          next.push({ attemptNumber: next.length + 1, attemptId: `at${next.length + 1}`, permitId: `p${next.length + 1}`, executorId: self, state: 'issued' });
+          st.attempts = next;
+        });
+        st.origin += 1; st.recoverOrigins += 1;
+        return finish();
+      } },
+    };
+    return { database, service, observations: { origin: [], originUnderTransaction: [], observerErrors: [] } };
+  };
+  const host = {
+    target: authorizedTarget(), openSession: async () => sql, compose,
+    originCounts: async () => ({ s1: { get: st.origin, head: 0, put: 0, other: 0 } }),
+    mutationSeed: { seedMutationStage: async (id) => ({ kind: 'createScratch', caseId: id, scope: { s: 1 }, view: { v: 1 }, stageId: STG, invocationId: INV, requests: { createScratch: { orig: true } }, control: {} }) },
+  };
+  return { host, st };
+}
+const cpOf = (id, draft, executorId, phase = 'run') => ({
+  format: T.CHECKPOINT_FORMAT, selection: { kind: 'case', id }, phase, key: draft.key, namespace: draft.namespace,
+  sqlStateDigest: draft.sqlStateDigest, executorId, originDelta: draft.originDelta, ...(draft.holderState ? { holderState: draft.holderState } : {}),
+  ...(draft.attemptNumber ? { attemptNumber: draft.attemptNumber } : {}),
+});
+const E1 = UU(7);
+const E2 = UU(8);
+
+describe('R12-06 part c recovery custody ports (recording-adapter proof, NOT native)', () => {
+  it('stopped holder: real first worker to the permit, SQL checkpoint, exact recovery after the observed exit -> PASS', async () => {
+    const w = custWorld(); const id = 'a4-recovery-stopped-holder'; const ports = mutationCustodyPortsOf(id);
+    const draft = await ports.first(w.host);
+    assert.equal(draft.key, `${INV}:${RDIG}`); assert.equal(draft.namespace, `${STG}:${NDIG}`);
+    assert.equal(draft.holderState, 'stopped'); assert.equal(draft.attemptNumber, 1); assert.equal(draft.originDelta, 0);
+    assert.equal(w.st.attempts[0].state, 'issued', 'production-recorded holder state, read not written');
+    w.st.stopped.add(id);
+    const r = await ports.recover(w.host, cpOf(id, draft, E1));
+    assert.equal(r.receipt.status, 'PASS', JSON.stringify(r.receipt));
+    assert.deepEqual(r.ledger, { originDelta: 1, permitDelta: 1 });
+    assert.equal(r.receipt.observed.originalAttemptStateAfter, 'retired-unknown');
+  });
+  it('checkpoint/digest mismatch HOLDs before any effect; no exit receipt means the recovery is refused (FAIL, zero origin)', async () => {
+    const id = 'a4-recovery-stopped-holder'; const ports = mutationCustodyPortsOf(id);
+    const w = custWorld(); const draft = await ports.first(w.host); w.st.stopped.add(id);
+    for (const [field, code] of [['sqlStateDigest', 'checkpoint-state-mismatch'], ['namespace', 'checkpoint-namespace-mismatch'], ['key', 'checkpoint-key-mismatch']]) {
+      const bad = { ...draft, [field]: field === 'sqlStateDigest' ? 'c'.repeat(64) : field === 'key' ? `${INV}:${'d'.repeat(64)}` : `${STG}:${'e'.repeat(64)}` };
+      await assert.rejects(ports.recover(w.host, cpOf(id, bad, E1)), (e) => e instanceof NativeMutationCustodyHold && e.code === code);
+    }
+    assert.equal(w.st.origin, 0); assert.equal(w.st.attempts.length, 1, 'no effect before verification');
+    await assert.rejects(ports.recover(w.host, { ...cpOf(id, draft, E1), selection: { kind: 'case', id: 'other' } }), { code: 'checkpoint-selection-mismatch' });
+    const n = custWorld(); const d2 = await ports.first(n.host);
+    const r = await ports.recover(n.host, cpOf(id, d2, E1));
+    assert.equal(r.receipt.status, 'FAIL'); assert.equal(r.receipt.reason, 'mismatch:recoveryCode'); assert.equal(r.receipt.observed.recoveryCode, 'not-eligible'); assert.equal(n.st.origin, 0);
+  });
+  it('recovery that rewrites the original attempt history FAILS', async () => {
+    const id = 'a4-recovery-stopped-holder'; const ports = mutationCustodyPortsOf(id);
+    const w = custWorld({ rewriteHistory: true }); const draft = await ports.first(w.host); w.st.stopped.add(id);
+    const r = await ports.recover(w.host, cpOf(id, draft, E1));
+    assert.equal(r.receipt.status, 'FAIL'); assert.equal(r.receipt.reason, 'mismatch:originalAttemptIdentityUnchanged');
+  });
+  it('returned holder: gate pause, real origin failure persists RETURNED, exact recovery -> PASS; unrecorded returned state HOLDs', async () => {
+    const id = 'a4-recovery-returned-holder'; const ports = mutationCustodyPortsOf(id);
+    await assert.rejects(ports.first(custWorld().host), { code: 'custody-gate-missing' });
+    const w = custWorld(); const seen = [];
+    const gate = { pause: async (point) => { seen.push(point); w.st.originFails = true; } };
+    const draft = await ports.first(w.host, gate);
+    assert.deepEqual(seen, ['permit-confirmed-before-origin']); assert.equal(draft.holderState, 'returned'); assert.equal(w.st.attempts[0].state, 'returned');
+    w.st.originFails = false;
+    const r = await ports.recover(w.host, cpOf(id, draft, E1));
+    assert.equal(r.receipt.status, 'PASS', JSON.stringify(r.receipt)); assert.equal(r.receipt.observed.originalAttemptStateAfter, 'returned');
+    const n = custWorld({ noReturnedPersist: true });
+    await assert.rejects(ports.first(n.host, { pause: async () => { n.st.originFails = true; } }), { code: 'returned-state-not-recorded' });
+  });
+  it('attempt cap: two real confirmed permits, third recovery refuses before any origin -> PASS; third sending origin/adding an attempt FAILS; wrong category FAILS', async () => {
+    const id = 'a4-recovery-attempt-cap'; const ports = mutationCustodyPortsOf(id);
+    const run = async (k) => {
+      const w = custWorld(k);
+      const d1 = await ports.first(w.host); w.st.stopped.add(id);
+      assert.equal(d1.attemptNumber, 1);
+      const d2 = await ports.second(w.host, cpOf(id, d1, E1)); w.st.stopped.add(`${id}-second`);
+      assert.equal(d2.attemptNumber, 2); assert.equal(w.st.attempts.length, 2); assert.equal(w.st.attempts[0].state, 'retired-unknown'); assert.equal(w.st.origin, 0);
+      return { w, r: await ports.recover(w.host, cpOf(id, d2, E2, 'resume')) };
+    };
+    const ok = await run({});
+    assert.equal(ok.r.receipt.status, 'PASS', JSON.stringify(ok.r.receipt)); assert.deepEqual(ok.r.ledger, { originDelta: 0, permitDelta: 0 }); assert.equal(ok.w.st.origin, 0);
+    const bad = await run({ capIgnored: true });
+    assert.equal(bad.r.receipt.status, 'FAIL'); assert.equal(bad.r.ledger.originDelta, 1); assert.equal(bad.r.ledger.permitDelta, 1);
+    const wrong = await run({ refusalCode: 'conflict' });
+    assert.equal(wrong.r.receipt.reason, 'mismatch:recoveryRefusalCode');
+    await assert.rejects(ports.second(custWorld().host, { ...cpOf(id, { key: `${INV}:${RDIG}`, namespace: `${STG}:${NDIG}`, sqlStateDigest: 'f'.repeat(64), originDelta: 0, holderState: 'stopped', attemptNumber: 1 }, E1) }), (e) => e instanceof NativeMutationCustodyHold);
+  });
+  it('live holder: probe without a stopped receipt is refused with zero origin/permit; the original is then released normally; probe that succeeds FAILS', async () => {
+    const id = 'a4-recovery-holder-alive'; const ports = mutationCustodyPortsOf(id);
+    const run = async (k) => {
+      const w = custWorld(k); let probe;
+      const gate = { pause: async (_p, draft) => { probe = await ports.recover(w.host, cpOf(id, draft, E1)); } };
+      const holder = await ports.holder(w.host, gate);
+      return { w, probe, holder };
+    };
+    const ok = await run({});
+    assert.equal(ok.probe.receipt.status, 'PASS', JSON.stringify(ok.probe.receipt)); assert.deepEqual(ok.probe.ledger, { originDelta: 0, permitDelta: 0 });
+    assert.equal(ok.holder.status, 'PASS', JSON.stringify(ok.holder)); assert.equal(ok.w.st.origin, 1);
+    const bad = await run({ aliveIgnoresHolder: true });
+    assert.equal(bad.probe.receipt.status, 'FAIL'); assert.ok(bad.probe.ledger.originDelta > 0 || bad.probe.ledger.permitDelta > 0);
+  });
+  it('unknown settle ACK: public uncertain, recovery refuses the applied row, replay returns the receipt; recovery succeeding FAILS', async () => {
+    const def = NATIVE_MUTATION_CASES.find((c) => c.id === 'a4-recovery-unknown-ack');
+    const ok = await runNativeMutationCase(def, custWorld().host);
+    assert.equal(ok.status, 'PASS', JSON.stringify(ok));
+    const bad = await runNativeMutationCase(def, custWorld({ recoverSettled: true }).host);
+    assert.equal(bad.status, 'FAIL');
+  });
+  it('ACK-loss cases: public category uncertain (typed DB category a separate discriminator); a raw typed DB escape FAILS', async () => {
+    for (const id of ['a4-lost-reserve-ack', 'a4-lost-permit-ack', 'a4-unknown-settle-ack']) {
+      const def = NATIVE_MUTATION_CASES.find((c) => c.id === id);
+      assert.ok(def.discriminators.some((d) => d.id === 'ackLossCode' && d.expected === 'uncertain'));
+      assert.ok(def.discriminators.some((d) => d.id === 'ackLossIsTypedDb' && d.expected === false));
+      const ok = await runNativeMutationCase(def, custWorld().host);
+      assert.equal(ok.observed.ackLossCode, 'uncertain', `${id} ${JSON.stringify(ok)}`);
+      assert.equal(ok.observed.ackLossIsTypedDb, false);
+      const raw = await runNativeMutationCase(def, custWorld({ rawDb: true }).host);
+      assert.equal(raw.status, 'FAIL'); assert.equal(raw.observed.ackLossCode, 'db:commit-unknown');
+    }
+  });
+  it('custody cases run directly prove nothing (HOLD); registry has the four custody cases; raw controls appear nowhere', async () => {
+    for (const id of ['a4-recovery-holder-alive', 'a4-recovery-stopped-holder', 'a4-recovery-returned-holder', 'a4-recovery-attempt-cap']) {
+      assert.equal((await runNativeMutationCase(NATIVE_MUTATION_CASES.find((c) => c.id === id), custWorld().host)).status, 'HOLD', id);
+      assert.ok(mutationCustodyPortsOf(id));
+    }
+    assert.equal(mutationCustodyPortsOf('a4-recovery-unknown-ack'), undefined);
+    const here = new URL('./', import.meta.url).pathname;
+    for (const f of ['fixtures/native-mutations.ts', 'fixtures/native-seeds.ts', 'fixtures/native-journey.ts', 'native-runner.mjs']) {
+      assert.ok(!/markHolderStopped|markHolderReturned|exhaustAttempts/.test(readFileSync(here + f, 'utf8')), f);
+    }
   });
 });

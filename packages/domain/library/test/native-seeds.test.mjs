@@ -826,7 +826,8 @@ test('R12-06 createScratch: ONE stage, issued at the exact current fence, not ru
   assert.equal(stage.dataAtSeed.mutation, 'absent');
   assert.equal(stage.dataAtSeed.pendingInvocationId, null);
   assert.equal(stage.dataAtSeed.fence, 0);
-  for (const c of ['markHolderStopped', 'markHolderReturned', 'exhaustAttempts', 'revokeOperandA']) {
+  for (const c of ['markHolderStopped', 'markHolderReturned', 'exhaustAttempts']) assert.equal(c in stage.control, false, `${c} removed`);
+  for (const c of ['revokeOperandA']) {
     await assert.rejects(stage.control[c](), { code: `seed-unimplemented-control:${c}` });
   }
   assert.equal(count(o.log, 'mutate:'), 0, 'raw controls mutate nothing');

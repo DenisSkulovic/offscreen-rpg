@@ -23,7 +23,7 @@ import type {
 } from './native-history.js';
 import { countRows, NATIVE_HISTORY_CASES, nativeRestartPortsOf, NativeRestartHold, NativeRowCountHold, runNativeHistoryCase } from './native-history.js';
 import type { NativeMutationHost, NativeMutationSeedPort } from './native-mutations.js';
-import { NATIVE_MUTATION_CASES, createMutationSeedPort, runNativeMutationCase } from './native-mutations.js';
+import { NATIVE_MUTATION_CASES, NativeMutationCustodyHold, createMutationSeedPort, mutationCustodyPortsOf, runNativeMutationCase } from './native-mutations.js';
 import type { NativeAdoptionHost, NativeAdoptionSeedPort } from './native-adoption.js';
 import { NATIVE_ADOPTION_CASES, runNativeAdoptionCase } from './native-adoption.js';
 import type { NativeCapacityHost, NativeCapacitySeedPort } from './native-capacity.js';
@@ -367,26 +367,55 @@ export function custodyKindOf(caseId: string): NativeCustodyKind | undefined {
  */
 export function custodyPortsOf(caseId: string): NativeCustodyPorts | undefined {
   const p = nativeRestartPortsOf(caseId);
-  if (p === undefined) return undefined;
+  const mp = p === undefined ? mutationCustodyPortsOf(caseId) : undefined;
+  if (p === undefined && mp === undefined) return undefined;
   const guard = async <T>(run: () => Promise<T>): Promise<T> => {
-    try { return await run(); } catch (e) { throw e instanceof NativeRestartHold || e instanceof NativeRowCountHold ? new NativeCustodyHold(e.code) : e; }
+    try { return await run(); } catch (e) {
+      throw e instanceof NativeRestartHold || e instanceof NativeRowCountHold || e instanceof NativeMutationCustodyHold ? new NativeCustodyHold(e.code) : e;
+    }
   };
+  const outcomeOf = async (
+    host: NativeJourneyHost, startedAtMs: number, receipt: Readonly<{ caseId: string; proof: string; status: 'PASS' | 'FAIL' | 'HOLD'; reason: string; observed: NativeCaseOutcome['observed'] }>,
+    ledger?: NativeSelectionReceipt['ledger'],
+  ): Promise<NativeSelectionReceipt> => {
+    const m = host.target.manifest;
+    let sqlCounts: Readonly<Record<string, number>> = {};
+    const session = await host.openSession(`${caseId}-receipt`);
+    try { sqlCounts = await countRows(session); } finally { await session.close(); }
+    const originCounts = await host.originCounts();
+    const outcome: NativeCaseOutcome = {
+      ...receipt, sourceSha: m.sourceSha, targetIds: { nonce: m.nonce, manifestDigest: m.manifestDigest, authorizationId: m.authorizationId },
+      commands: [], startedAtMs, endedAtMs: Date.now(), sqlCounts, originCounts, negativeResults: {}, resourceObservations: {},
+    };
+    return { selection: { kind: 'case', id: caseId }, status: receipt.status, cases: [outcome], ...(ledger !== undefined ? { ledger } : {}) };
+  };
+  if (mp !== undefined) {
+    return {
+      first: (host, gate) => guard(() => mp.first(host, gate)),
+      ...(mp.second === undefined ? {} : { second: (host: NativeJourneyHost, cp: NativeCheckpoint) => guard(() => mp.second!(host, cp)) }),
+      ...(mp.holder === undefined ? {} : {
+        holder: (host: NativeJourneyHost, gate: NativeCustodyGate) => guard(async () => {
+          assertAuthorized(host.target);
+          const startedAtMs = Date.now();
+          return outcomeOf(host, startedAtMs, await mp.holder!(host, gate));
+        }),
+      }),
+      recover: (host, checkpoint) => guard(async () => {
+        assertAuthorized(host.target);
+        const startedAtMs = Date.now();
+        const { receipt, ledger } = await mp.recover(host, checkpoint);
+        return outcomeOf(host, startedAtMs, receipt, ledger);
+      }),
+    };
+  }
+  const rp = p!;
   return {
-    first: (host) => guard(() => p.first(host)),
+    first: (host) => guard(() => rp.first(host)),
     recover: (host, checkpoint) => guard(async () => {
       assertAuthorized(host.target);
       const startedAtMs = Date.now();
-      const { receipt, ledger } = await p.recover(host, checkpoint);
-      const m = host.target.manifest;
-      let sqlCounts: Readonly<Record<string, number>> = {};
-      const session = await host.openSession(`${caseId}-receipt`);
-      try { sqlCounts = await countRows(session); } finally { await session.close(); }
-      const originCounts = await host.originCounts();
-      const outcome: NativeCaseOutcome = {
-        ...receipt, sourceSha: m.sourceSha, targetIds: { nonce: m.nonce, manifestDigest: m.manifestDigest, authorizationId: m.authorizationId },
-        commands: [], startedAtMs, endedAtMs: Date.now(), sqlCounts, originCounts, negativeResults: {}, resourceObservations: {},
-      };
-      return { selection: { kind: 'case', id: caseId }, status: receipt.status, cases: [outcome], ledger };
+      const { receipt, ledger } = await rp.recover(host, checkpoint);
+      return outcomeOf(host, startedAtMs, receipt, ledger);
     }),
   };
 }

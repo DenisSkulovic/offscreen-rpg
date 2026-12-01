@@ -290,5 +290,14 @@ test('R12-05: both A3 partial-restart ids are stopped-holder custody and own rea
     assert.equal(typeof ports.first, 'function');
     assert.equal(typeof ports.recover, 'function');
   }
-  for (const id of ['a4-recovery-stopped-holder', 'a3-opening-lost-reserve-ack', 'a3-reference-mixed-successor-replay']) assert.equal(J.custodyPortsOf(id), undefined, id);
+  for (const id of ['a4-recovery-unknown-ack', 'a3-opening-lost-reserve-ack', 'a3-reference-mixed-successor-replay']) assert.equal(J.custodyPortsOf(id), undefined, id);
+  const kinds = { 'a4-recovery-stopped-holder': 'stopped-holder', 'a4-recovery-returned-holder': 'returned-holder', 'a4-recovery-attempt-cap': 'attempt-cap', 'a4-recovery-holder-alive': 'live-holder' };
+  for (const [id, kind] of Object.entries(kinds)) {
+    assert.equal(J.custodyKindOf(id), kind, id);
+    assert.equal(resolveNativeSelection({ case: id }).custody, kind, id);
+    const ports = J.custodyPortsOf(id);
+    assert.equal(typeof ports.first, 'function'); assert.equal(typeof ports.recover, 'function');
+    assert.equal(typeof ports.second, kind === 'attempt-cap' ? 'function' : 'undefined', `${id} second`);
+    assert.equal(typeof ports.holder, kind === 'live-holder' ? 'function' : 'undefined', `${id} holder`);
+  }
 });

@@ -9,18 +9,21 @@
  * read tx and consultation D01 reads run off-lock, so the wrapped-tx ordinals are unchanged but
  * the evidence case keeps its own exact route and discriminators.
  */
+import { createHash } from 'node:crypto';
 import { DatabaseTransactionError } from '@offscreen/db';
 import { LibraryError } from '@offscreen/library/server';
 import type { ComposeFixtureResult } from './composition.js';
 import { runFixtureInvocation } from './composition.js';
 import { createFiniteBarrierController } from './fault-controller.js';
 import type { FiniteBarrierController, FixtureBarrierEdge } from './fault-controller.js';
-import { NATIVE_HISTORY_POLICIES, countRows, originTotal } from './native-history.js';
+import { NATIVE_HISTORY_POLICIES, countRows, originTotal, parsePermitSlots } from './native-history.js';
+import type { PermitSlotView } from './native-history.js';
 import type {
   NativeBarrierRoute, NativeCaseBudget, NativeCaseHost, NativeCaseStatus, NativeDiscriminator,
   NativeObservation, NativeObservations, NativeSql,
 } from './native-history.js';
 import { assertAuthorized } from './native-target.js';
+import type { NativeCheckpoint } from './native-target.js';
 import { JourneySeedError } from './native-seeds.js';
 import type { InvokeResult, IssuedInvocation, ListedEntry, MissionCtx, SeedLifecycle, SeedSql } from './native-seeds.js';
 import type { ArtifactRef, ConsultationRecord, EvidenceRef, Mutation, SourceHandle } from '@offscreen/library/contracts';
@@ -82,7 +85,6 @@ export type NativeMutationStage = Readonly<{
   unrelated: ArtifactRef | null;
   /** Part b: pre-issued competing LEGITIMATE request (issued at the same fence before the original went pending). */
   competing: Readonly<{ kind: CompetingKind; request: unknown; body: unknown }> | null;
-  recoveryKey: unknown;
   dataAtSeed: NativeStageData;
   /** Independent control-session actions, each its own committed transaction. */
   control: Readonly<{
@@ -92,9 +94,6 @@ export type NativeMutationStage = Readonly<{
     terminate: () => Promise<void>;
     revokeOperandA: () => Promise<void>;
     revokeOperandB: () => Promise<void>;
-    markHolderStopped: () => Promise<void>;
-    markHolderReturned: () => Promise<void>;
-    exhaustAttempts: () => Promise<void>;
   }>;
 }>;
 /** Seeding owned by the journey. Recording-adapter proof offline only. */
@@ -514,6 +513,7 @@ function ackLoss(id: string, kind: RequestKey, ordinal: number, expectOrigin: nu
     const afterRetry = await mutationRows(control);
     return {
       ackLossCode: code,
+      ackLossIsTypedDb: code.startsWith('db:'),
       originAfterLoss: originAfterLoss,
       originExpectedAfterLoss: originAfterLoss === expectOrigin,
       mutationRowsAfterLoss: afterLoss.library_mutation ?? -1,
@@ -525,8 +525,15 @@ function ackLoss(id: string, kind: RequestKey, ordinal: number, expectOrigin: nu
     };
   });
 }
+/**
+ * Verified from src/server/workbench.ts: reserveMutation, issueConfirmedMutationPermit and runMutationSettleTransaction all
+ * catch the managed-transaction failure in `propagateTransactionError`, which maps DatabaseTransactionError(commit-unknown)
+ * to LibraryError('uncertain'). The PUBLIC category is therefore 'uncertain' for all three; the typed DB category is a
+ * SEPARATE discriminator (ackLossIsTypedDb, expected false because the typed error never escapes mutate()).
+ */
 const ackDisc = (): NativeDiscriminator[] => [
-  D('ackLossCode', 'simulated caller ACK loss after REAL commit (not driver failure)', 'db:commit-unknown'),
+  D('ackLossCode', 'public category of the caller ACK loss after REAL commit (propagateTransactionError)', 'uncertain'),
+  D('ackLossIsTypedDb', 'typed DB category (db:commit-unknown) does not escape the public mutate path', false),
   D('originExpectedAfterLoss', 'origin count matches the committed phase', true),
   D('mutationRowsAfterLoss', 'one mutation row committed', 1),
   D('mutationRowsAfterRetry', 'retry reuses the row', 1),
@@ -534,43 +541,6 @@ const ackDisc = (): NativeDiscriminator[] => [
   D('noDuplicateEffect', 'at most one artifact version', true),
   zero('originUnderTransaction', 'no I/O under tx'),
 ];
-
-function recoveryCase(id: string, mode: 'alive' | 'stopped' | 'returned' | 'cap' | 'unknown-ack') {
-  return (host: NativeMutationHost) => sessions(host, async (control) => {
-    const stage = await host.mutationSeed.seedMutationStage(id);
-    const originBefore = await originTotal(host);
-    const recover = (c: ComposeFixtureResult) =>
-      (c.service.recovery.recoverMutation as (s: never, k: never) => Promise<unknown>)(stage.scope as never, need(stage.recoveryKey, 'recoveryKey') as never);
-    let first = 'n/a';
-    let recoveredCode = 'none';
-    let originAtRecovery = 0;
-    const second = (): ComposeFixtureResult => host.compose({ scenarioId: `${id}-recover`, barrier: null, variant: 'original' });
-    if (mode === 'alive') {
-      await paused(id, route(P.mutation, O.scratch.settle, 'before'), host, (c) => mutate(c, stage, 'createScratch'), async () => {
-        const rc = second();
-        recoveredCode = await refusalOf(() => runFixtureInvocation(`${id}-recover`, () => recover(rc)));
-        originAtRecovery = (await originTotal(host)) - originBefore;
-      });
-    } else {
-      first = await suppressed(id, route(P.mutation, mode === 'unknown-ack' ? O.scratch.settle : O.scratch.permit, 'after-commit', 'suppress-ack'), host, (c) => mutate(c, stage, 'createScratch'));
-      if (mode === 'stopped') await stage.control.markHolderStopped();
-      if (mode === 'returned') await stage.control.markHolderReturned();
-      if (mode === 'cap') { await stage.control.markHolderStopped(); await stage.control.exhaustAttempts(); }
-      const rc = second();
-      recoveredCode = await refusalOf(() => runFixtureInvocation(`${id}-recover`, () => recover(rc)));
-      originAtRecovery = (await originTotal(host)) - originBefore;
-    }
-    const rows = await mutationRows(control);
-    const eligible = mode === 'stopped' || mode === 'returned' || mode === 'unknown-ack';
-    return {
-      firstRunCode: mode === 'alive' ? 'n/a' : first,
-      recoveryRefused: recoveredCode !== 'no-refusal',
-      recoveryEligibleAndExact: eligible ? recoveredCode === 'no-refusal' : recoveredCode !== 'no-refusal',
-      originDuringRefusedRecovery: eligible ? 0 : originAtRecovery,
-      mutationRows: rows.library_mutation ?? -1,
-    };
-  });
-}
 
 function revisionCase(id: string, kind: RequestKey, settleOrdinal: number, evidence: boolean) {
   return (host: NativeMutationHost) => sessions(host, async (control) => {
@@ -635,6 +605,334 @@ async function executeNoIoUnderTx(host: NativeMutationHost): Promise<NativeObser
 }
 
 const SC = O.scratch;
+// ------------------------------------------------------------------ R12-06 part c: real recovery custody ports
+/**
+ * Recovery custody of the A4 mutation cases. No raw state control exists: holder state is only ever READ from the
+ * production-written `library_mutation.permit_state`. Recovery ordinals are derived from src/server/workbench.ts
+ * issueRecoveredMutationPermit (preview read 0, view read 1, loadPending read 2, namespace read 3, permit tx 4).
+ */
+export const NATIVE_RECOVERY_ORDINALS = { preview: 0, view: 1, readPending: 2, readNamespace: 3, permit: 4 } as const;
+export const MUTATION_CUSTODY_PAUSE_POINT = 'permit-confirmed-before-origin' as const;
+
+export class NativeMutationCustodyHold extends Error {
+  readonly code: string;
+  constructor(code: string) { super(code); this.name = 'NativeMutationCustodyHold'; this.code = code; }
+}
+const hold = (code: string): NativeMutationCustodyHold => new NativeMutationCustodyHold(code);
+
+export type MutationCheckpointDraft = Readonly<{
+  key: string; namespace: string; sqlStateDigest: string; originDelta: number;
+  holderState?: 'stopped' | 'returned'; attemptNumber?: 1 | 2;
+}>;
+export type MutationCustodyGate = Readonly<{ pause: (point: typeof MUTATION_CUSTODY_PAUSE_POINT, draft?: MutationCheckpointDraft) => Promise<void> }>;
+export type MutationRecovery = Readonly<{ receipt: NativeMutationReceipt; ledger: Readonly<{ originDelta: number; permitDelta: number }> }>;
+export type MutationCustodyPorts = Readonly<{
+  first: (host: NativeMutationHost, gate?: MutationCustodyGate) => Promise<MutationCheckpointDraft>;
+  second?: (host: NativeMutationHost, checkpoint: NativeCheckpoint) => Promise<MutationCheckpointDraft>;
+  holder?: (host: NativeMutationHost, gate: MutationCustodyGate) => Promise<NativeMutationReceipt>;
+  recover: (host: NativeMutationHost, checkpoint: NativeCheckpoint) => Promise<MutationRecovery>;
+}>;
+
+type Att = Readonly<Record<string, unknown>>;
+export type MutationCapture = Readonly<{
+  stageId: string; invocationId: string; requestDigest: string; key: string; namespace: string; sqlStateDigest: string;
+  status: string; attemptCount: number; attempts: readonly Att[];
+  scope: Readonly<{ ownerId: string; campaignId: string; operationId: string; missionId: string }>;
+}>;
+const HEX64_RE = /^[0-9a-f]{64}$/;
+const KEY_RE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):([0-9a-f]{64})$/;
+const latest = (c: MutationCapture): Att | undefined => c.attempts[c.attempts.length - 1];
+
+/** Retained SQL of the EXACT invocation: key, namespace and state digest are row values, never labels. */
+export async function readMutationCapture(control: NativeSql, invocationId: string): Promise<MutationCapture> {
+  const rows = (await control.query(
+    `SELECT m.stage_id::text AS stage_id, m.invocation_id::text AS invocation_id, m.status AS status, m.request_digest AS request_digest,
+            m.namespace_digest AS namespace_digest, m.attempt_count AS attempt_count, m.permit_state::text AS permit_state_text,
+            to_jsonb(m)::text AS m_json, to_jsonb(s)::text AS s_json, s.owner_id AS owner_id, s.campaign_id::text AS campaign_id,
+            s.operation_id::text AS operation_id, s.mission_id::text AS mission_id
+       FROM library_mutation m JOIN library_stage s ON s.id = m.stage_id WHERE m.invocation_id = $1::uuid`, [invocationId])).rows;
+  if (rows.length === 0) throw hold('retained-mutation-absent');
+  if (rows.length > 1 || rows[0] === undefined) throw hold('retained-mutation-ambiguous');
+  const r = rows[0];
+  const digest = String(r.request_digest);
+  const nsDigest = String(r.namespace_digest);
+  if (!HEX64_RE.test(digest) || !HEX64_RE.test(nsDigest)) throw hold('capture-digest-malformed');
+  let slots: readonly PermitSlotView[];
+  try { slots = parsePermitSlots(r.permit_state_text); } catch { throw hold('permit-state-malformed'); }
+  if (slots.length !== 1 || slots[0] === undefined) throw hold('permit-state-not-single-slot');
+  const counts = await mutationRows(control);
+  return {
+    stageId: String(r.stage_id), invocationId: String(r.invocation_id), requestDigest: digest,
+    key: `${String(r.invocation_id)}:${digest}`, namespace: `${String(r.stage_id)}:${nsDigest}`,
+    sqlStateDigest: createHash('sha256').update(JSON.stringify({ mutation: String(r.m_json), stage: String(r.s_json), counts })).digest('hex'),
+    status: String(r.status), attemptCount: Number(r.attempt_count), attempts: slots[0].attempts as readonly Att[],
+    scope: { ownerId: String(r.owner_id), campaignId: String(r.campaign_id), operationId: String(r.operation_id), missionId: String(r.mission_id) },
+  };
+}
+const draftOf = (c: MutationCapture, originDelta: number, holderState?: 'stopped' | 'returned', attemptNumber?: 1 | 2): MutationCheckpointDraft => ({
+  key: c.key, namespace: c.namespace, sqlStateDigest: c.sqlStateDigest, originDelta,
+  ...(holderState !== undefined ? { holderState } : {}), ...(attemptNumber !== undefined ? { attemptNumber } : {}),
+});
+/** Verification BEFORE any effect (reads only): the SQL rows, not the checkpoint, define key/namespace/state. */
+async function verifyCheckpoint(control: NativeSql, caseId: string, checkpoint: NativeCheckpoint): Promise<MutationCapture> {
+  if (checkpoint.selection.id !== caseId) throw hold('checkpoint-selection-mismatch');
+  const m = KEY_RE.exec(checkpoint.key);
+  if (m === null) throw hold('checkpoint-key-malformed');
+  const cap = await readMutationCapture(control, m[1] as string);
+  if (cap.key !== checkpoint.key) throw hold('checkpoint-key-mismatch');
+  if (cap.namespace !== checkpoint.namespace) throw hold('checkpoint-namespace-mismatch');
+  if (cap.sqlStateDigest !== checkpoint.sqlStateDigest) throw hold('checkpoint-state-mismatch');
+  return cap;
+}
+const recoverOf = (c: ComposeFixtureResult, cap: MutationCapture): Promise<unknown> =>
+  (c.service.recovery.recoverMutation as (s: never, k: never) => Promise<unknown>)(
+    cap.scope as never, { originalId: cap.invocationId, expectedRequestDigest: cap.requestDigest } as never);
+const sameIdentity = (a: Att | undefined, b: Att | undefined): boolean =>
+  a !== undefined && b !== undefined && a.attemptId === b.attemptId && a.permitId === b.permitId && a.executorId === b.executorId && a.attemptNumber === b.attemptNumber;
+const withoutState = (a: Att | undefined): string => JSON.stringify(a === undefined ? null : { ...a, state: null });
+
+/** First worker of stopped/returned/cap: the real mutate to the confirmed permit; the holder state is READ afterwards. */
+async function firstHolder(id: string, host: NativeMutationHost, gate: MutationCustodyGate | undefined, mode: 'stopped' | 'returned'): Promise<MutationCheckpointDraft> {
+  return sessions(host, async (control) => {
+    const stage = await host.mutationSeed.seedMutationStage(id);
+    const before = await originTotal(host);
+    if (mode === 'stopped') {
+      let code: string;
+      try { code = await suppressed(id, route(P.mutation, SC.permit, 'after-commit', 'suppress-ack'), host, (c) => mutate(c, stage, 'createScratch')); } catch { throw hold('first-barrier-not-triggered'); }
+      if (code !== 'uncertain') throw hold(`first-ack-not-suppressed:${code}`);
+    } else {
+      if (gate === undefined) throw hold('custody-gate-missing');
+      const run = await paused(id, route(P.mutation, SC.permit, 'after-commit', 'pause'), host, (c) => mutate(c, stage, 'createScratch'),
+        async () => { await gate.pause(MUTATION_CUSTODY_PAUSE_POINT); });
+      const code = run.error === undefined ? 'none' : errorCode(run.error);
+      if (code !== 'uncertain') throw hold(`origin-failure-not-observed:${code}`);
+    }
+    const cap = await readMutationCapture(control, stage.invocationId);
+    const a = latest(cap);
+    if (cap.invocationId !== stage.invocationId || cap.status !== 'pending' || cap.attempts.length !== 1 || a?.attemptNumber !== 1) throw hold('first-attempt-not-recorded');
+    if (mode === 'stopped' && a.state !== 'issued') throw hold('issued-holder-not-recorded');
+    if (mode === 'returned' && (a.state !== 'returned' || typeof a.outcomeCode !== 'string')) throw hold('returned-state-not-recorded');
+    return draftOf(cap, (await originTotal(host)) - before, mode, 1);
+  });
+}
+
+/** Exact recovery of the SQL-reconstructed key by a fresh executor; the original attempt history must survive. */
+function recoverSucceeds(id: string, prior: 'stopped' | 'returned') {
+  return (host: NativeMutationHost, checkpoint: NativeCheckpoint): Promise<MutationRecovery> => sessions(host, async (control) => {
+    const cap = await verifyCheckpoint(control, id, checkpoint);
+    const a0 = latest(cap);
+    if (cap.status !== 'pending' || cap.attempts.length !== 1 || a0?.state !== (prior === 'stopped' ? 'issued' : 'returned')) throw hold('prior-holder-state-mismatch');
+    const dataBefore = await readStageData(control, cap.stageId, cap.invocationId);
+    const rowsBefore = await mutationRows(control);
+    const originBefore = await originTotal(host);
+    const c = host.compose({ scenarioId: `${id}-recover`, barrier: null, variant: 'original' });
+    const code = await refusalOf(() => runFixtureInvocation(`${id}-recover`, () => recoverOf(c, cap)));
+    const after = await readMutationCapture(control, cap.invocationId);
+    const dataAfter = await readStageData(control, cap.stageId, cap.invocationId);
+    const rowsAfter = await mutationRows(control);
+    const originDelta = (await originTotal(host)) - originBefore;
+    const first = after.attempts[0];
+    const second = after.attempts[1];
+    const observed: NativeObservations = {
+      checkpointMatchesSql: true, recoveryCode: code === 'no-refusal' ? 'none' : code, recoveryIsTypedDb: code.startsWith('db:'),
+      recoveryOriginDelta: originDelta,
+      originalAttemptIdentityUnchanged: sameIdentity(a0, first),
+      originalAttemptStateAfter: String(first?.state),
+      originalAttemptOtherFieldsUnchanged: withoutState(a0) === withoutState(first),
+      attemptsAfter: after.attempts.length, attemptCountAfter: after.attemptCount,
+      newAttemptNumber: Number(second?.attemptNumber ?? -1), newAttemptState: String(second?.state),
+      newAttemptExecutorDiffers: second !== undefined && second.executorId !== a0?.executorId,
+      statusAfter: after.status,
+      mutationRowDelta: (rowsAfter.library_mutation ?? 0) - (rowsBefore.library_mutation ?? 0),
+      newActiveVersions: stageDelta(dataBefore, dataAfter).newActiveVersions,
+      originUnderTransaction: noTx(c),
+    };
+    return { receipt: evaluateNativeMutationCase(caseDef(id), observed), ledger: { originDelta, permitDelta: Math.max(0, after.attempts.length - cap.attempts.length) } };
+  });
+}
+const caseDef = (id: string): NativeMutationCaseDefinition => NATIVE_MUTATION_CASES.find((x) => x.id === id) as NativeMutationCaseDefinition;
+const recoverSucceedsDisc = (prior: 'stopped' | 'returned'): NativeDiscriminator[] => [
+  D('checkpointMatchesSql', 'retained SQL key/namespace/state digest equal the checkpoint BEFORE any effect', true),
+  D('recoveryCode', 'exact recovery of the retained key succeeds', 'none'),
+  D('recoveryIsTypedDb', 'no typed DB failure', false),
+  D('recoveryOriginDelta', 'recovery worker sent exactly one origin write', 1),
+  D('originalAttemptIdentityUnchanged', 'original attempt id/permit/executor/number unchanged', true),
+  D('originalAttemptStateAfter', 'original attempt keeps its production state', prior === 'stopped' ? 'retired-unknown' : 'returned'),
+  D('originalAttemptOtherFieldsUnchanged', 'original attempt history unchanged apart from the retirement', true),
+  D('attemptsAfter', 'exactly one new attempt', 2), D('attemptCountAfter', 'attempt_count equals actual attempts', 2),
+  D('newAttemptNumber', 'second attempt', 2), D('newAttemptState', 'second attempt verified', 'verified'),
+  D('newAttemptExecutorDiffers', 'fresh executor', true), D('statusAfter', 'mutation settles', 'applied'),
+  zero('mutationRowDelta', 'no new mutation row (never reseeded)'), D('newActiveVersions', 'exactly one new active version', 1),
+  zero('originUnderTransaction', 'no I/O under tx'),
+];
+
+/** Recovery that must be REFUSED before any origin (attempt cap, live holder): history and row unchanged. */
+function recoverRefused(id: string, expectBefore: number, requireIssuedAttempt: number) {
+  return (host: NativeMutationHost, checkpoint: NativeCheckpoint): Promise<MutationRecovery> => sessions(host, async (control) => {
+    const cap = await verifyCheckpoint(control, id, checkpoint);
+    const a = latest(cap);
+    if (cap.status !== 'pending' || cap.attempts.length !== expectBefore || a?.state !== 'issued' || a.attemptNumber !== requireIssuedAttempt) throw hold('prior-holder-state-mismatch');
+    const rowsBefore = await mutationRows(control);
+    const originBefore = await originTotal(host);
+    const c = host.compose({ scenarioId: `${id}-recover`, barrier: null, variant: 'original' });
+    const code = await refusalOf(() => runFixtureInvocation(`${id}-recover`, () => recoverOf(c, cap)));
+    const after = await readMutationCapture(control, cap.invocationId);
+    const rowsAfter = await mutationRows(control);
+    const originDelta = (await originTotal(host)) - originBefore;
+    const observed: NativeObservations = {
+      checkpointMatchesSql: true, attemptsBefore: cap.attempts.length,
+      recoveryRefusalCode: code, recoveryRefusalIsTypedDb: code.startsWith('db:'),
+      recoveryOriginDelta: originDelta,
+      attemptHistoryUnchanged: JSON.stringify(after.attempts) === JSON.stringify(cap.attempts),
+      attemptCountAfter: after.attemptCount, statusAfter: after.status,
+      mutationRowDelta: (rowsAfter.library_mutation ?? 0) - (rowsBefore.library_mutation ?? 0),
+      originUnderTransaction: noTx(c),
+    };
+    return { receipt: evaluateNativeMutationCase(caseDef(id), observed), ledger: { originDelta, permitDelta: Math.max(0, after.attempts.length - cap.attempts.length) } };
+  });
+}
+const recoverRefusedDisc = (attempts: number): NativeDiscriminator[] => [
+  D('checkpointMatchesSql', 'retained SQL equals the checkpoint BEFORE any effect', true),
+  D('attemptsBefore', 'actual attempts retained before the refused recovery', attempts),
+  D('recoveryRefusalCode', 'production refusal (issuePermit/recovery eligibility: not-eligible)', 'not-eligible'),
+  D('recoveryRefusalIsTypedDb', 'public LibraryError, not a typed DB failure', false),
+  zero('recoveryOriginDelta', 'per-worker ledger: no origin'),
+  D('attemptHistoryUnchanged', 'no new attempt, original history unchanged', true),
+  D('attemptCountAfter', 'permit_state attempt count unchanged', attempts),
+  D('statusAfter', 'mutation stays pending', 'pending'), zero('mutationRowDelta', 'no row change'), zero('originUnderTransaction', 'no I/O under tx'),
+];
+
+/** a4-recovery-attempt-cap second worker: recovers attempt 1 to a SECOND confirmed permit, ACK suppressed, then stops. */
+async function secondHolder(id: string, host: NativeMutationHost, checkpoint: NativeCheckpoint): Promise<MutationCheckpointDraft> {
+  return sessions(host, async (control) => {
+    const cap = await verifyCheckpoint(control, id, checkpoint);
+    const a0 = latest(cap);
+    if (checkpoint.holderState !== 'stopped' || checkpoint.attemptNumber !== 1) throw hold('attempt-1-holder-not-recorded');
+    if (cap.status !== 'pending' || cap.attempts.length !== 1 || a0?.state !== 'issued' || a0.attemptNumber !== 1) throw hold('prior-holder-state-mismatch');
+    const before = await originTotal(host);
+    const controller = ctl(`${id}-second`, route(P.mutation, NATIVE_RECOVERY_ORDINALS.permit, 'after-commit', 'suppress-ack'));
+    const c = host.compose({ scenarioId: `${id}-second`, barrier: controller, variant: 'original' });
+    let code = 'no-error';
+    try { await runFixtureInvocation(`${id}-second`, () => recoverOf(c, cap)); } catch (e) { code = errorCode(e); }
+    try { controller.assertTriggered(); } catch { throw hold('second-barrier-not-triggered'); }
+    if (code !== 'uncertain') throw hold(`second-ack-not-suppressed:${code}`);
+    const after = await readMutationCapture(control, cap.invocationId);
+    const a1 = latest(after);
+    if (after.status !== 'pending' || after.attempts.length !== 2 || a1?.attemptNumber !== 2 || a1.state !== 'issued') throw hold('second-attempt-not-recorded');
+    if (after.attempts[0]?.state !== 'retired-unknown' || !sameIdentity(a0, after.attempts[0])) throw hold('first-attempt-history-changed');
+    const originDelta = (await originTotal(host)) - before;
+    if (originDelta !== 0) throw hold('second-origin-unexpected');
+    return draftOf(after, originDelta, 'stopped', 2);
+  });
+}
+
+/** a4-recovery-holder-alive holder: pauses after the confirmed permit with NO stopped receipt, then finishes normally. */
+async function aliveHolder(id: string, host: NativeMutationHost, gate: MutationCustodyGate): Promise<NativeMutationReceipt> {
+  return sessions(host, async (control) => {
+    const stage = await host.mutationSeed.seedMutationStage(id);
+    const before = await originTotal(host);
+    let atPause: MutationCapture | undefined;
+    let originAtPause = -1;
+    const run = await paused(id, route(P.mutation, SC.permit, 'after-commit', 'pause'), host, (c) => mutate(c, stage, 'createScratch'), async () => {
+      atPause = await readMutationCapture(control, stage.invocationId);
+      originAtPause = (await originTotal(host)) - before;
+      await gate.pause(MUTATION_CUSTODY_PAUSE_POINT, draftOf(atPause, originAtPause));
+    });
+    const after = await readMutationCapture(control, stage.invocationId);
+    const heldAttempt = atPause === undefined ? undefined : latest(atPause);
+    const observed: NativeObservations = {
+      holderIssuedAtPause: atPause !== undefined && atPause.status === 'pending' && atPause.attempts.length === 1 && heldAttempt?.state === 'issued',
+      holderOriginAtPause: originAtPause,
+      holderCode: run.error === undefined ? 'none' : errorCode(run.error),
+      holderStatusAfter: after.status, holderAttemptsAfter: after.attempts.length, holderAttemptStateAfter: String(latest(after)?.state),
+      holderOriginDeltaAfterRelease: (await originTotal(host)) - before - originAtPause,
+      originUnderTransaction: noTx(run.composed),
+    };
+    return evaluateNativeMutationCase({ ...caseDef(id), discriminators: HOLDER_ALIVE_HOLDER_DISCRIMINATORS }, observed);
+  });
+}
+export const HOLDER_ALIVE_HOLDER_DISCRIMINATORS: readonly NativeDiscriminator[] = [
+  D('holderIssuedAtPause', 'confirmed permit issued and pending at the pause', true),
+  zero('holderOriginAtPause', 'no origin before the release'),
+  D('holderCode', 'original is released normally', 'none'),
+  D('holderStatusAfter', 'original settles', 'applied'),
+  D('holderAttemptsAfter', 'no second attempt created by the probe', 1),
+  D('holderAttemptStateAfter', 'original attempt verified', 'verified'),
+  D('holderOriginDeltaAfterRelease', 'original sends exactly its one origin', 1),
+  zero('originUnderTransaction', 'no I/O under tx'),
+];
+
+/** Real ports for the four A4 custody cases; undefined for every other id (no pretence). */
+export function mutationCustodyPortsOf(caseId: string): MutationCustodyPorts | undefined {
+  switch (caseId) {
+    case 'a4-recovery-stopped-holder':
+      return { first: (host) => firstHolder(caseId, host, undefined, 'stopped'), recover: recoverSucceeds(caseId, 'stopped') };
+    case 'a4-recovery-returned-holder':
+      return { first: (host, gate) => firstHolder(caseId, host, gate, 'returned'), recover: recoverSucceeds(caseId, 'returned') };
+    case 'a4-recovery-attempt-cap':
+      return {
+        first: (host) => firstHolder(caseId, host, undefined, 'stopped'),
+        second: (host, checkpoint) => secondHolder(caseId, host, checkpoint),
+        recover: recoverRefused(caseId, 2, 2),
+      };
+    case 'a4-recovery-holder-alive':
+      return {
+        first: () => Promise.reject(hold('live-holder-uses-holder-port')),
+        holder: (host, gate) => aliveHolder(caseId, host, gate),
+        recover: recoverRefused(caseId, 1, 1),
+      };
+    default: return undefined;
+  }
+}
+/** Direct (single-process) execution of a custody case proves nothing: no observations => HOLD, never PASS. */
+const custodyDirect = (_host: NativeMutationHost): Promise<NativeObservations> => Promise.resolve({});
+
+/** Settle ACK lost after the REAL commit: the row is already applied, so recoverMutation refuses; exact replay returns the receipt. */
+async function executeUnknownAck(host: NativeMutationHost): Promise<NativeObservations> {
+  return sessions(host, async (control) => {
+    const id = 'a4-recovery-unknown-ack';
+    const stage = await host.mutationSeed.seedMutationStage(id);
+    const originBefore = await originTotal(host);
+    const lost = await suppressed(id, route(P.mutation, SC.settle, 'after-commit', 'suppress-ack'), host, (c) => mutate(c, stage, 'createScratch'));
+    const afterLoss = await readMutationCapture(control, stage.invocationId);
+    const originAfterLoss = (await originTotal(host)) - originBefore;
+    const rc = host.compose({ scenarioId: `${id}-recover`, barrier: null, variant: 'original' });
+    const recoveryCode = await refusalOf(() => runFixtureInvocation(`${id}-recover`, () => recoverOf(rc, afterLoss)));
+    const afterRecover = await readMutationCapture(control, stage.invocationId);
+    const originAfterRecover = (await originTotal(host)) - originBefore;
+    const replay = host.compose({ scenarioId: `${id}-replay`, barrier: null, variant: 'original' });
+    let replayReturned = false;
+    const replayCode = await refusalOf(async () => { replayReturned = (await runFixtureInvocation(`${id}-replay`, () => mutate(replay, stage, 'createScratch'))) !== undefined; });
+    const finalCap = await readMutationCapture(control, stage.invocationId);
+    return {
+      ackLossCode: lost, ackLossIsTypedDb: lost.startsWith('db:'),
+      statusAfterLoss: afterLoss.status, originAfterLoss,
+      recoveryRefusalCode: recoveryCode, recoveryRefusalIsTypedDb: recoveryCode.startsWith('db:'),
+      recoveryOriginDelta: originAfterRecover - originAfterLoss,
+      attemptHistoryUnchangedByRecovery: JSON.stringify(afterRecover.attempts) === JSON.stringify(afterLoss.attempts),
+      replayCode, replayReturnedReceipt: replayReturned,
+      replayOriginDelta: (await originTotal(host)) - originBefore - originAfterRecover,
+      attemptsFinal: finalCap.attempts.length, statusFinal: finalCap.status,
+      originUnderTransaction: noTx(replay) + noTx(rc),
+    };
+  });
+}
+const unknownAckDisc = (): NativeDiscriminator[] => [
+  D('ackLossCode', 'settle ACK loss: public category (propagateTransactionError)', 'uncertain'),
+  D('ackLossIsTypedDb', 'typed DB category does not escape', false),
+  D('statusAfterLoss', 'the settle really committed', 'applied'),
+  D('originAfterLoss', 'one origin before the loss', 1),
+  D('recoveryRefusalCode', 'recoverMutation refuses a settled row (status not pending)', 'not-eligible'),
+  D('recoveryRefusalIsTypedDb', 'public LibraryError', false),
+  zero('recoveryOriginDelta', 'refused recovery sends nothing'),
+  D('attemptHistoryUnchangedByRecovery', 'attempt history unchanged', true),
+  D('replayCode', 'exact replay accepted', 'no-refusal'),
+  D('replayReturnedReceipt', 'replay returns the original receipt', true),
+  zero('replayOriginDelta', 'replay sends nothing'),
+  D('attemptsFinal', 'no new attempt', 1), D('statusFinal', 'still exactly applied', 'applied'),
+  zero('originUnderTransaction', 'no I/O under tx'),
+];
+
 export const NATIVE_MUTATION_CASES: readonly NativeMutationCaseDefinition[] = [
   { id: 'a4-create-scratch-after-io-discard', proof: 'LIB-A4', title: 'Pending exclusion: competing discard of the other active artifact refuses while create is pending',
     routes: [route(P.mutation, SC.settle, 'before')], budget: BUDGET('a4-scratch-discard'),
@@ -702,26 +1000,21 @@ export const NATIVE_MUTATION_CASES: readonly NativeMutationCaseDefinition[] = [
   { id: 'a4-unknown-settle-ack', proof: 'LIB-A4', title: 'Settle ACK suppressed after real commit; exact replay, no second effect',
     routes: [route(P.mutation, SC.settle, 'after-commit', 'suppress-ack')], budget: BUDGET('a4-settle-ack'),
     execute: ackLoss('a4-unknown-settle-ack', 'createScratch', SC.settle, 1), discriminators: ackDisc() },
-  { id: 'a4-recovery-holder-alive', proof: 'LIB-A4', title: 'Live attempt holder blocks recovery; zero extra origin',
-    routes: [route(P.mutation, SC.settle, 'before')], budget: BUDGET('a4-holder-alive'),
-    execute: recoveryCase('a4-recovery-holder-alive', 'alive'),
-    discriminators: [D('recoveryEligibleAndExact', 'recovery refused', true), D('recoveryRefused', 'refused', true), zero('originDuringRefusedRecovery', 'no origin'), D('mutationRows', 'one row', 1)] },
-  { id: 'a4-recovery-stopped-holder', proof: 'LIB-A4', title: 'Verified stopped holder: exact recovery only',
+  { id: 'a4-recovery-holder-alive', proof: 'LIB-A4', title: 'Live attempt holder blocks recovery by a separate executor; zero extra origin, no new permit',
+    routes: [route(P.mutation, SC.permit, 'after-commit', 'pause')], budget: BUDGET('a4-holder-alive'),
+    execute: custodyDirect, discriminators: recoverRefusedDisc(1) },
+  { id: 'a4-recovery-stopped-holder', proof: 'LIB-A4', title: 'Observed-exit stopped holder: exact recovery of the retained key by a fresh executor',
     routes: [route(P.mutation, SC.permit, 'after-commit', 'suppress-ack')], budget: BUDGET('a4-holder-stopped'),
-    execute: recoveryCase('a4-recovery-stopped-holder', 'stopped'),
-    discriminators: [D('firstRunCode', 'ACK loss', 'db:commit-unknown'), D('recoveryEligibleAndExact', 'recovered', true), zero('originDuringRefusedRecovery', 'n/a eligible'), D('mutationRows', 'one row', 1)] },
-  { id: 'a4-recovery-returned-holder', proof: 'LIB-A4', title: 'Returned holder: exact retry only',
-    routes: [route(P.mutation, SC.permit, 'after-commit', 'suppress-ack')], budget: BUDGET('a4-holder-returned'),
-    execute: recoveryCase('a4-recovery-returned-holder', 'returned'),
-    discriminators: [D('firstRunCode', 'ACK loss', 'db:commit-unknown'), D('recoveryEligibleAndExact', 'retried', true), zero('originDuringRefusedRecovery', 'n/a eligible'), D('mutationRows', 'one row', 1)] },
-  { id: 'a4-recovery-attempt-cap', proof: 'LIB-A4', title: 'Attempt cap exhausted refuses recovery with no origin',
+    execute: custodyDirect, discriminators: recoverSucceedsDisc('stopped') },
+  { id: 'a4-recovery-returned-holder', proof: 'LIB-A4', title: 'Production-recorded returned holder (origin failure): exact recovery by a fresh executor',
+    routes: [route(P.mutation, SC.permit, 'after-commit', 'pause')], budget: BUDGET('a4-holder-returned'),
+    execute: custodyDirect, discriminators: recoverSucceedsDisc('returned') },
+  { id: 'a4-recovery-attempt-cap', proof: 'LIB-A4', title: 'Two real confirmed attempts, then the third recovery refuses before any origin',
     routes: [route(P.mutation, SC.permit, 'after-commit', 'suppress-ack')], budget: BUDGET('a4-attempt-cap'),
-    execute: recoveryCase('a4-recovery-attempt-cap', 'cap'),
-    discriminators: [D('firstRunCode', 'ACK loss', 'db:commit-unknown'), D('recoveryRefused', 'refused at cap', true), zero('originDuringRefusedRecovery', 'no origin'), D('mutationRows', 'one row', 1)] },
-  { id: 'a4-recovery-unknown-ack', proof: 'LIB-A4', title: 'Unknown settle ACK recovers exactly with original receipt',
+    execute: custodyDirect, discriminators: recoverRefusedDisc(2) },
+  { id: 'a4-recovery-unknown-ack', proof: 'LIB-A4', title: 'Settle ACK lost after the real commit: recovery refuses a settled row; exact replay returns the receipt',
     routes: [route(P.mutation, SC.settle, 'after-commit', 'suppress-ack')], budget: BUDGET('a4-unknown-ack'),
-    execute: recoveryCase('a4-recovery-unknown-ack', 'unknown-ack'),
-    discriminators: [D('firstRunCode', 'ACK loss', 'db:commit-unknown'), D('recoveryEligibleAndExact', 'recovered', true), zero('originDuringRefusedRecovery', 'n/a eligible'), D('mutationRows', 'one row', 1)] },
+    execute: executeUnknownAck, discriminators: unknownAckDisc() },
   { id: 'a4-revise-scratch-retained-metadata', proof: 'LIB-A4', title: 'Revise scratch from retained revision metadata',
     routes: [], budget: BUDGET('a4-revise-scratch'), execute: revisionCase('a4-revise-scratch-retained-metadata', 'reviseScratch', SC.settle, false), discriminators: revDisc(SC.settle, false) },
   { id: 'a4-revise-candidate-retained-metadata', proof: 'LIB-A4', title: 'Revise candidate from retained revision metadata',
@@ -837,9 +1130,6 @@ export function createMutationSeedPort(lifecycle: SeedLifecycle): NativeMutation
       terminate: () => lifecycle.terminate(ctx),
       revokeOperandA: unimplementedControl('revokeOperandA'),
       revokeOperandB: unimplementedControl('revokeOperandB'),
-      markHolderStopped: unimplementedControl('markHolderStopped'),
-      markHolderReturned: unimplementedControl('markHolderReturned'),
-      exhaustAttempts: unimplementedControl('exhaustAttempts'),
     };
   }
   const sceneOf = (a: ArtifactRef, ev: EvidenceRef, rec: ConsultationRecord) =>
@@ -872,7 +1162,7 @@ export function createMutationSeedPort(lifecycle: SeedLifecycle): NativeMutation
     return {
       kind: 'createScratch', caseId, scope: ctx.scope, view: ctx.view, ctx, stageId, invocationId, requests: { createScratch: issued.request },
       issued, seededArtifact: A, expectedRevision, evidence: c1.evidence, compareInput: null, crossedCompareInput: null, sealBody, unrelated: null,
-      competing, recoveryKey: null, dataAtSeed: seedData, control: buildControl(ctx, stageId, A, c1.evidence, sealBody, c1.record),
+      competing, dataAtSeed: seedData, control: buildControl(ctx, stageId, A, c1.evidence, sealBody, c1.record),
     };
   }
 
@@ -922,7 +1212,7 @@ export function createMutationSeedPort(lifecycle: SeedLifecycle): NativeMutation
     return {
       kind, caseId, scope: ctx.scope, view: ctx.view, ctx, stageId, invocationId, requests, issued, seededArtifact: A,
       expectedRevision: await revisionOf(stageId, A), evidence: c1.evidence, compareInput, crossedCompareInput, sealBody, unrelated,
-      competing: null, recoveryKey: null, dataAtSeed: seedData, control: buildControl(ctx, stageId, A, c1.evidence, sealBody, c1.record),
+      competing: null, dataAtSeed: seedData, control: buildControl(ctx, stageId, A, c1.evidence, sealBody, c1.record),
     };
   }
 
@@ -986,7 +1276,7 @@ export function createMutationSeedPort(lifecycle: SeedLifecycle): NativeMutation
     const seed = seededArtifact;
     return {
       kind, caseId, scope: ctx.scope, view: ctx.view, ctx, stageId, invocationId, requests: { [kind]: issued.request } as NativeMutationStage['requests'],
-      issued, seededArtifact, expectedRevision, evidence, compareInput: null, crossedCompareInput: null, sealBody: null, unrelated: null, competing: null, recoveryKey: null,
+      issued, seededArtifact, expectedRevision, evidence, compareInput: null, crossedCompareInput: null, sealBody: null, unrelated: null, competing: null,
       dataAtSeed: seedData,
       control: buildControl(ctx, stageId, seed, evidence, null, null),
     };
