@@ -56,7 +56,6 @@ import {
 import { validateCurrentGrants } from '../internal/grants.js';
 import { assertProspectiveRowFits, assertRowFits } from '../internal/row-accounting.js';
 import {
-  PLACEHOLDER_UUID,
   assertBoundedExecutorId,
   assertBoundedOutcomeCode,
   assertMutationUpdate,
@@ -1244,51 +1243,49 @@ type MutationTransactionInput = CapturedMissionMutationInput &
  * prove the MAXIMUM retained shape of the mutation row (both attempts, max confirmed ref, max
  * executor/outcome), the eventual artifact version, active pointer and stage rows fit their caps.
  */
-function precheckMutationReservation(
+export async function precheckMutationReservation(
+  tx: Transaction,
   stageRow: typeof libraryStage.$inferSelect,
   mutationValues: Readonly<Record<string, unknown>>,
   mutation: Mutation,
   reserved: ReservedMutationIds,
   executorId: string,
-): void {
+): Promise<void> {
   assertBoundedExecutorId(executorId);
   precheckMaxShape('library_mutation', maxMutationRow(mutationValues));
   precheckMaxShape('library_stage', maxStageRow(stageRow));
   if (mutation.kind === 'discard') {
     return;
   }
-  const scratch = mutation.kind === 'create-scratch' || mutation.kind === 'revise-scratch';
-  const metadata = scratch
-    ? scratchMetadata(mutation.kind === 'create-scratch' ? mutation.title : 'x'.repeat(1024))
-    : {
-        ...candidateMetadataFromMutation(mutation),
-        role: 'private-possibility',
-        authority: 'noncanonical',
-        visibility: 'storyteller-private',
-      };
-  const targetPath = scratch
-    ? null
-    : mutation.kind === 'create-candidate'
-      ? parseMemberPath(mutation.path)
-      : 'a'.repeat(1024); // revise paths come from retained slots; bounded placeholder
+  // The SAME exact algorithm settlement runs, over the ACTUAL retained base rows (metadata, path,
+  // bindings) under the already-held stage lock. Only not-yet-issued identities are placeholders
+  // (maxArtifactVersionRow: revisionId/generation); no role/title/path value is fabricated.
+  const write = await resolveArtifactVersionWrite(
+    tx,
+    stageRow.id as UUID,
+    mutationValues as unknown as typeof libraryMutation.$inferSelect,
+    mutation,
+  );
+  const targetPath = write.targetPath;
+  const targetSlotId = write.targetSlotId;
   const version = {
     stageId: stageRow.id,
     artifactId: reserved.artifactId,
     versionId: reserved.versionId,
-    kind: scratch ? 'scratch' : 'candidate',
+    kind: write.kind,
     scopeId: stageRow.storyScopeId,
     documentId: reserved.documentId,
     revisionId: '',
     generation: 0n,
     targetPath,
-    targetSlotId: scratch ? null : PLACEHOLDER_UUID,
-    targetBaseLibraryId: scratch ? null : PLACEHOLDER_UUID,
-    targetBaseSlotId: scratch ? null : PLACEHOLDER_UUID,
-    targetBaseVersionId: scratch ? null : PLACEHOLDER_UUID,
+    targetSlotId,
+    targetBaseLibraryId: write.targetBaseLibraryId,
+    targetBaseSlotId: write.targetBaseSlotId,
+    targetBaseVersionId: write.targetBaseVersionId,
     baseRootLibraryId: null,
     baseRootOrdinal: null,
     baseRootId: null,
-    metadata,
+    metadata: write.metadata,
     creatingInvocationId: mutationValues.invocationId,
   };
   precheckMaxShape('library_artifact_version', maxArtifactVersionRow(version));
@@ -1299,7 +1296,7 @@ function precheckMutationReservation(
       artifactId: reserved.artifactId,
       versionId: reserved.versionId,
       targetPath,
-      targetSlotId: scratch ? null : PLACEHOLDER_UUID,
+      targetSlotId,
     }),
   );
 }
@@ -1575,7 +1572,8 @@ async function runMutationReserveTransaction(
           ),
         ],
       };
-      precheckMutationReservation(
+      await precheckMutationReservation(
+        tx,
         stageRow,
         reserveValues,
         request.mutation,
