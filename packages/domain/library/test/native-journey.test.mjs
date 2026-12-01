@@ -148,11 +148,12 @@ test('nativeWritePolicy carries every managed write-policy field (recording)', (
 });
 
 test('fixture seed, admit and publish entries pass the full policy to the managed transaction', () => {
-  for (const [file, name] of [['native-journey', 'library.fixture-seed'], ['native-history', 'library.fixture-admit'], ['native-adoption', 'ADOPTION_CALLER_POLICY']]) {
+  for (const [file, name] of [['native-seeds', 'library.fixture-seed'], ['native-history', 'library.fixture-admit'], ['native-adoption', 'ADOPTION_CALLER_POLICY']]) {
     const src = readFileSync(new URL(`./fixtures/${file}.ts`, import.meta.url), 'utf8');
     assert.ok(src.includes(`nativeWritePolicy(${name.startsWith('library') ? `'${name}'` : name})`), file);
     assert.ok(!/transaction\(\{ name:/.test(src), `${file}: name-only transaction policy`);
   }
+  assert.ok(!/transaction\(\{ name:/.test(readFileSync(new URL('./fixtures/native-journey.ts', import.meta.url), 'utf8')));
 });
 
 test('ledger-backed host: forged target refused first; real host has no origin-probe-unimplemented', async () => {

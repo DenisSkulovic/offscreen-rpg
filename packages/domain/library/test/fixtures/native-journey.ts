@@ -9,18 +9,12 @@
  * data and live-run decisions; here they refuse with seed-unimplemented rather than fake data.
  * `reserveOpeningFromData` / `reserveReferenceFromData` are the real, tested builders they will call.
  */
-import { createHash } from 'node:crypto';
-import { sql } from 'drizzle-orm';
-import type { Database, Transaction } from '@offscreen/db';
+import type { Database } from '@offscreen/db';
 import type { AccountId, UUID } from '@offscreen/library/contracts';
 import type { ExecutorContext, NamespaceConfig } from '@offscreen/library/server';
-import {
-  createFixtureOwner, createFixturePublisherPermission, reserveOpeningIntent, reserveReferenceIntent,
-} from './admission.js';
-import { composeFixture, runFixtureInvocation } from './composition.js';
+import { composeFixture } from './composition.js';
 import type { OriginLedger } from './native-observations.js';
-import { admitFixtureReference } from './lifecycle.js';
-import { nativeWritePolicy } from './native-policy.js';
+import { createSeedLifecycle, JourneySeedError, type AdmittedReference, type SeedLifecycle } from './native-seeds.js';
 import type {
   NativeCaseHost, NativeIntentSeed, NativeOriginCounts, NativeSeedPort, NativeSql,
 } from './native-history.js';
@@ -35,12 +29,6 @@ import type { NativePlanHost } from './native-plans.js';
 import { NATIVE_PLAN_CASES, runNativePlanStress } from './native-plans.js';
 import type { AuthorizedTarget } from './native-target.js';
 import { assertAuthorized } from './native-target.js';
-import {
-  commitmentNamespace,
-  originalOpening,
-  originalOperationReservation,
-  originalReference,
-} from '../../dist/server/identity-codec.js';
 
 export type JourneyStepId =
   | 'w1-w2-q1-authoring' | 'two-campaigns-pinned' | 'private-stage-mission-o1' | 'seal-prepare-adopt'
@@ -180,10 +168,6 @@ export function assembleJourney(
 
 // ------------------------------------------------------------------ host (injected owned seams)
 
-export class JourneySeedError extends Error {
-  readonly code: string;
-  constructor(code: string) { super(code); this.name = 'JourneySeedError'; this.code = code; }
-}
 const unimplemented = (member: string) => (): never => { throw new JourneySeedError(`seed-unimplemented:${member}`); };
 
 export type NativeJourneyHostDeps = Readonly<{
@@ -195,135 +179,37 @@ export type NativeJourneyHostDeps = Readonly<{
   executor: ExecutorContext;
   namespaces: Readonly<{ original: readonly NamespaceConfig[]; swapped: readonly NamespaceConfig[] }>;
   /** Real origin ledger (one per authorized worker host); preferred over `originCounts`. */
+  /** Selection (fresh DB) id for the single budget; defaults to the first seeded caseId. */
+  selectionId?: string;
   originLedger?: OriginLedger;
   /** Injected counts (offline tests only). Required when no ledger is given. */
   originCounts?: () => Promise<Readonly<Record<string, NativeOriginCounts>>>;
 }>;
 
-/** Deterministic UUID (fixed seed): sha256(nonce|caseId|label) formatted as a v4-shaped id. */
-export function seedUuid(nonce: string, caseId: string, label: string): UUID {
-  const h = createHash('sha256').update(`${nonce}|${caseId}|${label}`).digest('hex');
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}` as UUID;
+export { JourneySeedError, seedUuid, insertFixtureBudget, reserveOpeningFromData, reserveReferenceFromData } from './native-seeds.js';
+
+function createHostLifecycle(deps: NativeJourneyHostDeps, compose: NativeCaseHost['compose']): SeedLifecycle {
+  return createSeedLifecycle({
+    nonce: deps.target.manifest.nonce,
+    ...(deps.selectionId !== undefined ? { selectionId: deps.selectionId } : {}),
+    ownerId: deps.actor,
+    namespaces: deps.namespaces.original,
+    compose: (scenarioId) => compose({ scenarioId, barrier: null, variant: 'original' }),
+    openSql: (label) => deps.openSql(label, deps.target),
+  });
 }
 
-/** Contract caps of the fixture budget (CAPACITY_CONTRACT in native-capacity.ts); zero counters. */
-export async function insertFixtureBudget(tx: Transaction, budgetId: UUID): Promise<void> {
-  await tx.execute(sql`
-    INSERT INTO library_fixture_budget (id, max_opening_intents, max_operation_keys, max_reference_intents,
-      max_write_units, max_logical_bytes, opening_count, operation_count, reference_count,
-      write_units_charged, logical_bytes_charged)
-    VALUES (${budgetId}, 4, 12, 4, 1024, 268435456, 0, 0, 0, 0, 0)
-    ON CONFLICT (id) DO NOTHING
-  ` as never);
-}
-
-const META = (role: string, title: string) => ({ role, authority: 'source', visibility: 'storyteller-private', title, provenance: [] }) as never;
-
-function createSeedPort(deps: NativeJourneyHostDeps, compose: NativeCaseHost['compose']): NativeSeedPort {
-  const nonce = deps.target.manifest.nonce;
-  let scopesUsed = 0;
-  /** Scopes come only from the owned manifest scopes; exhaustion refuses (no reuse, no invention). */
-  const nextScope = (): Readonly<{ scopeId: UUID; namespaceDigest: string }> => {
-    const cfg = deps.namespaces.original[scopesUsed];
-    if (cfg === undefined) throw new JourneySeedError('scope-pool-exhausted');
-    scopesUsed += 1;
-    const digest = commitmentNamespace({ deploymentId: cfg.deploymentId, endpoint: cfg.endpoint, region: cfg.region, bucket: cfg.bucket }).digest;
-    return { scopeId: cfg.scopeId, namespaceDigest: digest };
-  };
-  const ownerId = deps.actor;
-  const seedTx = <T>(c: ReturnType<typeof compose>, run: (tx: Transaction) => Promise<T>): Promise<T> =>
-    c.database.transaction(nativeWritePolicy('library.fixture-seed'), run);
-
-  type World = Readonly<{ libraryId: UUID; releaseId: UUID; releaseEpoch: number; root: Readonly<{ libraryId: UUID; rootId: UUID; digest: string; format: string }>; permission: Awaited<ReturnType<typeof reserveReferenceFromData>>['intent'] }>;
-
-  async function reserveWorld(caseId: string) {
-    const id = (l: string) => seedUuid(nonce, caseId, `world:${l}`);
-    const ns = nextScope();
-    const permission = { permissionId: id('author-permission'), epoch: 1, ownerId, libraryId: id('library'), purpose: 'world' as const };
-    const data = {
-      intentId: id('intent'), authorId: ownerId, clientKey: `ref-${id('intent').slice(0, 8)}` as never, budgetId: id('budget'),
-      libraryId: id('library'), namespace: ns as never, purpose: 'world' as const, parent: null, rootId: id('root'),
-      releaseId: id('release'), label: 'W1', permission: permission as never,
-      entries: [
-        { slotId: id('slot1'), versionId: id('version1'), documentId: id('doc1'), path: 'world/README.md', metadata: META('world-reference', 'World'), body: 'world one', base: null },
-        { slotId: id('slot2'), versionId: id('version2'), documentId: id('doc2'), path: 'world/places.md', metadata: META('world-reference', 'Places'), body: 'places one', base: null },
-      ],
-    } as const;
-    const c = compose({ scenarioId: `${caseId}-seed`, barrier: null, variant: 'original' });
-    const out = await seedTx(c, async (tx) => {
-      await insertFixtureBudget(tx, data.budgetId);
-      await createFixtureOwner(tx, ownerId);
-      await createFixturePublisherPermission(tx, {
-        permissionId: permission.permissionId, ownerId, permissionKind: 'author', purpose: 'world', collectionId: data.libraryId,
-      });
-      return reserveReferenceFromData(tx, data as never);
-    });
-    return { c, data, ...out };
-  }
-
+/** Seed port: seedReference returns the RESERVATION only; seedOpening returns a reserved opening WITH an admitted world. */
+function createSeedPort(deps: NativeJourneyHostDeps, compose: NativeCaseHost['compose'], lifecycle: SeedLifecycle = createHostLifecycle(deps, compose)): NativeSeedPort {
   async function seedReference(caseId: string): Promise<NativeIntentSeed> {
-    const w = await reserveWorld(caseId);
-    return { ownerId, intentId: w.data.intentId, key: { originalId: w.data.intentId, expectedRequestDigest: w.request.digest } };
+    const r = await lifecycle.reserveReference(caseId);
+    return { ownerId: r.ownerId, intentId: r.intentId, key: r.key };
   }
-
-  /** Real chain: reserve -> prepareReference (actual D01 writes) -> admitFixtureReference -> read admitted root. */
-  async function admitWorld(caseId: string, session: NativeSql) {
-    const w = await reserveWorld(caseId);
-    const scenario = `${caseId}-world`;
-    const prepared = await runFixtureInvocation(scenario, () => w.c.service.reference.prepareReference(w.data.intentId));
-    await seedTx(w.c, (tx) => admitFixtureReference(tx, w.c.service, { ownerId, intentId: w.data.intentId, prepared: prepared as never }));
-    const r = await session.query(
-      `SELECT r.epoch AS epoch, ro.id AS root_id, ro.digest AS digest, ro.format AS format
-         FROM library_release r JOIN library_root ro ON ro.library_id = r.library_id AND ro.ordinal = r.ordinal WHERE r.id = $1`,
-      [w.data.releaseId],
-    );
-    const row = r.rows[0];
-    if (r.rows.length !== 1 || row === undefined) throw new JourneySeedError('admitted-release-not-found');
-    return { w, root: { libraryId: w.data.libraryId, rootId: String(row.root_id) as UUID, digest: String(row.digest), format: String(row.format) }, releaseEpoch: Number(row.epoch) };
+  async function seedOpening(caseId: string): Promise<NativeIntentSeed & Readonly<{ world: AdmittedReference }>> {
+    const world = await lifecycle.admitReference(await lifecycle.reserveReference(caseId));
+    const o = await lifecycle.reserveOpening(world);
+    return { ownerId: o.ownerId, intentId: o.intentId, key: o.key, world };
   }
-
-  async function seedOpening(caseId: string): Promise<NativeIntentSeed> {
-    const session = await deps.openSql(`${caseId}-seed`, deps.target);
-    try {
-      const { w, root, releaseEpoch } = await admitWorld(caseId, session);
-      const id = (l: string) => seedUuid(nonce, caseId, `story:${l}`);
-      const ns = nextScope();
-      const attachmentId = id('attachment');
-      const storyLibraryId = id('library');
-      const attachPermission = { permissionId: id('attach-permission'), epoch: 1 };
-      const issuer = { ...attachPermission, ownerId, libraryId: w.data.libraryId, purpose: 'world' as const, releaseId: w.data.releaseId };
-      const grantId = id('grant');
-      const data = {
-        intentId: id('intent'), ownerId, clientKey: `open-${id('intent').slice(0, 8)}` as never, budgetId: id('budget'),
-        scope: { ownerId, campaignId: id('campaign'), operationId: id('operation'), missionId: id('mission') } as never,
-        sceneId: id('scene'), libraryId: storyLibraryId, namespace: ns as never, genesisRootId: id('genesis-root'),
-        attachmentSetId: id('attachment-set'), storyAttachmentId: id('story-attachment'),
-        entries: [
-          { slotId: id('slot1'), versionId: id('version1'), documentId: id('doc1'), path: 'STORY_PROMPT.md', metadata: META('premise', 'Prompt'), body: 'story prompt' },
-          { slotId: id('slot2'), versionId: id('version2'), documentId: id('doc2'), path: 'STORYTELLER_PROFILE.md', metadata: META('creative-guidance', 'Profile'), body: 'story profile' },
-        ],
-        attachments: [{
-          attachmentId, alias: 'world', purpose: 'world' as const, releaseId: w.data.releaseId, root, label: 'W1',
-          releaseEpoch, grantId, issuer,
-        }],
-        grants: [[attachmentId, w.data.releaseId, releaseEpoch, grantId, 1]],
-      } as const;
-      const c = compose({ scenarioId: `${caseId}-open-seed`, barrier: null, variant: 'original' });
-      const out = await seedTx(c, async (tx) => {
-        await insertFixtureBudget(tx, data.budgetId);
-        await createFixtureOwner(tx, ownerId);
-        await createFixturePublisherPermission(tx, {
-          permissionId: attachPermission.permissionId, ownerId, permissionKind: 'attach', purpose: 'world',
-          collectionId: w.data.libraryId, releaseId: w.data.releaseId, reservedCollectionId: storyLibraryId,
-        });
-        return reserveOpeningFromData(tx, data as never);
-      });
-      return { ownerId, intentId: data.intentId, key: { originalId: data.intentId, expectedRequestDigest: out.request.digest } };
-    } finally {
-      await session.close();
-    }
-  }
-
   return {
     seedHistory: unimplemented('seedHistory'),
     seedOpening, seedReference,
@@ -333,7 +219,7 @@ function createSeedPort(deps: NativeJourneyHostDeps, compose: NativeCaseHost['co
 }
 
 /** Authorization is checked before any injected factory is touched. */
-export type NativeJourneyHost = NativeMutationHost & NativeAdoptionHost & NativeCapacityHost;
+export type NativeJourneyHost = NativeMutationHost & NativeAdoptionHost & NativeCapacityHost & Readonly<{ seedLifecycle: SeedLifecycle }>;
 export function createNativeJourneyHost(deps: NativeJourneyHostDeps): NativeJourneyHost {
   assertAuthorized(deps.target);
   const ledger = deps.originLedger;
@@ -355,6 +241,7 @@ export function createNativeJourneyHost(deps: NativeJourneyHostDeps): NativeJour
     if (!snap.valid) throw new JourneySeedError(`origin-evidence-invalid:${snap.reasons.join(',')}`);
     return snap.scopes;
   };
+  const lifecycle = createHostLifecycle(deps, compose);
   const mutationSeed: NativeMutationSeedPort = { seedMutationStage: unimplemented('seedMutationStage') };
   const adoptionSeed: NativeAdoptionSeedPort = { seedAdoptionStage: unimplemented('seedAdoptionStage') };
   const capacitySeed: NativeCapacitySeedPort = { seedCapacityStage: unimplemented('seedCapacityStage') };
@@ -364,7 +251,7 @@ export function createNativeJourneyHost(deps: NativeJourneyHostDeps): NativeJour
     openSession: async (label) => { assertAuthorized(deps.target); return deps.openSql(label, deps.target); },
     compose,
     originCounts,
-    seed: createSeedPort(deps, compose), mutationSeed,
+    seed: createSeedPort(deps, compose, lifecycle), mutationSeed, seedLifecycle: lifecycle,
   };
 }
 
@@ -601,57 +488,4 @@ export async function runNativeWorker(input: NativeWorkerInput): Promise<void> {
   input.send({ type: 'journey-segment', segment, steps, restartRequired });
 }
 
-// ------------------------------------------------------------------ real reservation builders
-
-type OpeningData = Parameters<typeof originalOpening>[0];
-type ReferenceData = Parameters<typeof originalReference>[0];
-
-/** Canonical commitments + fixture reservation in lock order (allocation gate/owner inside helpers). */
-export async function reserveOpeningFromData(tx: Transaction, data: OpeningData & Readonly<{ grants: OpeningGrants }>) {
-  const { grants, ...input } = data;
-  const request = originalOpening(input);
-  const reservation = originalOperationReservation({
-    budgetId: input.budgetId, scope: input.scope, sceneId: input.sceneId, libraryId: input.libraryId,
-    namespace: input.namespace, intentId: input.intentId, clientKey: input.clientKey, requestDigest: request.digest,
-    base: { kind: 'opening', genesisRootId: input.genesisRootId, attachmentSetId: input.attachmentSetId, storyAttachmentId: input.storyAttachmentId, grants },
-  });
-  await createFixtureOwner(tx, input.ownerId);
-  const intent = await reserveOpeningIntent(tx, {
-    ownerId: input.ownerId, clientKey: input.clientKey, intentId: input.intentId,
-    requestCanonical: request.canonical, requestDigest: request.digest,
-    sourceCapture: JSON.stringify({
-      reservation: {
-        budgetId: input.budgetId, scope: input.scope, sceneId: input.sceneId, libraryId: input.libraryId,
-        namespace: { storageScopeId: input.namespace.scopeId, namespaceDigest: input.namespace.namespaceDigest },
-        intentId: input.intentId, clientKey: input.clientKey, requestDigest: request.digest,
-        base: { kind: 'opening', genesisRootId: input.genesisRootId, attachmentSetId: input.attachmentSetId, storyAttachmentId: input.storyAttachmentId, grants },
-      },
-      entries: input.entries, attachments: input.attachments,
-    }),
-    issuerCapture: '[]', reservedCampaignId: input.scope.campaignId, reservedOperationId: input.scope.operationId,
-  });
-  return { intent, request, reservation };
-}
-type OpeningGrants = Parameters<typeof originalOperationReservation>[0]['base'] extends infer B
-  ? B extends { kind: 'opening'; grants: infer G } ? G : never : never;
-
-export async function reserveReferenceFromData(tx: Transaction, data: ReferenceData) {
-  const request = originalReference(data);
-  await createFixtureOwner(tx, data.authorId);
-  const intent = await reserveReferenceIntent(tx, {
-    ownerId: data.authorId, clientKey: data.clientKey, intentId: data.intentId,
-    requestCanonical: request.canonical, requestDigest: request.digest,
-    sourceCapture: JSON.stringify({
-      reservation: {
-        budgetId: data.budgetId, libraryId: data.libraryId,
-        namespace: { storageScopeId: data.namespace.scopeId, namespaceDigest: data.namespace.namespaceDigest },
-        purpose: data.purpose, predecessor: data.parent, rootId: data.rootId, releaseId: data.releaseId,
-        label: data.label, permission: data.permission,
-      },
-      entries: data.entries,
-    }),
-    issuerCapture: '[]', reservedReferenceReleaseId: data.releaseId,
-  });
-  return { intent, request };
-}
 export type { UUID };
