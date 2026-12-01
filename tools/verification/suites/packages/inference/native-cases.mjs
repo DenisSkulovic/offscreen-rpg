@@ -480,6 +480,16 @@ async function cancelCase(ctx, known) {
   must(ctx.fake.count() - before === 1, 'cancel-duplicate-fetch');
   if (known) {
     must(rows.length === 1 && rows[0].state === 'settled' && db.fundingSettled === 12000, 'known-not-settled');
+    // The Run is verified terminal and its attempt settled: close through the ACTUAL native terminal verification path so no
+    // reservation or open operation remains before the unknown-cancellation Run starts.
+    await ctx.native.stopWorker().catch(() => {});
+    const closed = await ctx.harness.closeOperation(s, { reason: 'terminal' });
+    must(closed?.kind === 'ok', 'known-close-refused');
+    const after = await dbReceipts(ctx, s);
+    must(after.fundingSettled === 12000 && after.runSettled === 12000, 'known-close-changed-settlement');
+    must(after.fundingReserved === 0 && after.runReserved === 0, 'known-reserve-not-released');
+    const opState = await ctx.sql.q('SELECT state FROM inference_operation WHERE id=$1', [s.operationId]);
+    must(opState.length === 1 && opState[0].state === 'closed', 'known-operation-not-closed');
   } else {
     must(rows.length === 1 && rows[0].state !== 'settled', 'unknown-settled');
     must(db.fundingSettled === 0 && db.fundingReserved > 0, 'unknown-liability-released');

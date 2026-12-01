@@ -84,7 +84,11 @@ test('exact case ids from the real factories (inert)', async () => {
   assert.deepEqual(sql.map((c) => c.id), SQL_IDS);
   assert.deepEqual(nativeCases.createNativeCases({}).map((c) => c.id), NATIVE_IDS);
   assert.ok(Object.isFrozen(sql));
-  for (const c of sql) await assert.rejects(() => c.run(undefined), (e) => e.code === 'adapter-missing');
+  for (const c of sql) {
+    assert.deepEqual(c.segments.map((x) => x.id), [...qualify.SQL_SEGMENT_IDS[c.id]], 'frozen segment registry');
+    for (const seg of c.segments) await assert.rejects(() => seg.run(undefined), (e) => e.code === 'adapter-missing');
+  }
+  assert.equal(sql.reduce((n, c) => n + c.segments.length, 0), 23);
   assert.deepEqual([...qualify.SQL_CASE_IDS], SQL_IDS);
   assert.deepEqual([...qualify.NATIVE_GROUP_IDS], NATIVE_IDS);
   assert.deepEqual([...nativeCases.NATIVE_CASE_IDS], NATIVE_IDS);
@@ -282,10 +286,17 @@ async function drive(promise, tm, maxSteps = 60) {
 function fakeDeps(over = {}) {
   const tm = over.tm ?? makeTimers();
   const dir = privateDir();
-  const calls = { acquireSql: 0, acquireNative: 0, runs: [], journalOpen: 0, createSql: 0, createNative: 0, released: 0, closed: 0, order: [], destructive: [], journals: [], aborts: [] };
+  const calls = { acquireSql: 0, acquireNative: 0, runs: [], journalOpen: 0, createSql: 0, createNative: 0, released: 0, closed: 0, order: [], destructive: [], journals: [], aborts: [], segRuns: [], priors: [], active: 0, overlap: 0 };
   let jn = 0;
   const mkCase = (id, advance) => Object.freeze({ id, run: async (fx, ctl) => { calls.runs.push(id); calls.order.push(`run:${id}`); tm.clock.t += advance; return over.runResult?.(id, ctl, calls); } });
-  const sqlList = SQL_IDS.map((id) => mkCase(id, over.sqlAdvance ?? 1));
+  // SQL groups are ordered collections of named fixture segments; the first segment carries the group's calls.runs/order entry.
+  const mkSqlCase = (id, advance) => Object.freeze({ id, segments: qualify.SQL_SEGMENT_IDS[id].map((segId, i) => Object.freeze({ id: segId, run: async (fx, ctl, prior) => {
+    calls.segRuns.push(`${id}/${segId}`); calls.priors.push(prior); calls.overlap = Math.max(calls.overlap, calls.active);
+    if (i === 0) { calls.runs.push(id); calls.order.push(`run:${id}`); }
+    tm.clock.t += i === qualify.SQL_SEGMENT_IDS[id].length - 1 ? advance : (over.segAdvance ?? 0);
+    return over.runResult?.(id, ctl, calls, segId);
+  } })) });
+  const sqlList = SQL_IDS.map((id) => mkSqlCase(id, over.sqlAdvance ?? 1));
   const natList = NATIVE_IDS.map((id) => mkCase(id, over.nativeAdvance ?? 0));
   const deps = {
     git: { head: () => SHA, clean: () => true },
@@ -306,7 +317,8 @@ function fakeDeps(over = {}) {
         if (over.acquireSql) return over.acquireSql(adm, ctl, calls);
         ctl.journal.append({ event: 'resource-intent', kind: 'postgres-docker' });
         ctl.journal.append({ event: 'resource-acquired', ownerReceiptId: `c${calls.acquireSql}` });
-        return { q() {}, release: async () => { calls.released += 1; calls.order.push('release'); return over.releaseResult ?? true; } };
+        calls.active += 1;
+        return { q() {}, release: async () => { calls.active -= 1; calls.released += 1; calls.order.push('release'); return over.releaseResult ?? true; } };
       },
       acquireNative: async (adm, ctl) => {
         calls.acquireNative += 1; calls.order.push('acquireNative');
@@ -386,7 +398,8 @@ test('all groups pass with fakes and a real journal: order, release per group, c
   assert.equal(r.verdict, 'PASS');
   assert.equal(r.scope, 'all');
   assert.deepEqual(f.calls.runs, [...SQL_IDS, ...NATIVE_IDS]);
-  assert.deepEqual([f.calls.acquireSql, f.calls.released, f.calls.acquireNative, f.calls.closed], [7, 7, 1, 1]);
+  assert.deepEqual([f.calls.acquireSql, f.calls.released, f.calls.acquireNative, f.calls.closed], [23, 23, 1, 1]);
+  assert.equal(f.calls.overlap, 1, 'one active PostgreSQL fixture at a time');
   assert.ok(r.cases.every((c) => c.status === 'PASS'));
   assert.deepEqual(r.unrun, []);
   assert.deepEqual(r.owned, []);
@@ -430,7 +443,7 @@ test('ceiling: stops launching SQL groups when remaining ceiling is insufficient
   const f = fakeDeps({ sqlAdvance: 600_000 });
   const r = await runWith(f);
   assert.deepEqual(f.calls.runs, SQL_IDS.slice(0, 3));
-  assert.equal(f.calls.acquireSql, 3);
+  assert.equal(f.calls.acquireSql, 1 + 1 + 4);
   assert.equal(f.calls.acquireNative, 0);
   assert.deepEqual(r.unrun, [...SQL_IDS.slice(3), ...NATIVE_IDS]);
   assert.equal(r.verdict, 'NOT RUN');
@@ -504,7 +517,10 @@ test('SQL case that ignores abort: grace expires, later groups never start (prio
   const r = await runWith(f);
   assert.equal(r.cases.find((c) => c.id === 'historical-import').code, 'group-timeout');
   assert.equal(r.verdict, 'FAIL');
-  assert.equal(r.code, 'prior-group-unresolved');
+  // the case may still perform effects: NO destructive disposal; the exact owner receipt stays unresolved and the run stops
+  assert.equal(r.code, 'cleanup-ambiguous');
+  assert.equal(f.calls.released, 1, 'only the settled first group was released; the unsettled segment fixture was not disposed');
+  assert.deepEqual(r.owned.map((o) => [o.resourceId, o.ownerReceiptId, o.state]), [['sql/historical-import/historical-import', 'c2', 'unresolved']]);
   assert.equal(f.calls.acquireNative, 0);
   assert.ok(f.tm.timers.some((t) => t.ms === 10_000 && t.fired), 'grace timer fired');
   const before = f.calls.runs.length;
@@ -541,7 +557,7 @@ test('ambiguous SQL cleanup is never PASS, stops later groups, records the owned
   assert.equal(r.verdict, 'FAIL');
   assert.equal(r.code, 'cleanup-ambiguous');
   assert.deepEqual(f.calls.runs, ['migrations-roles']);
-  assert.deepEqual(r.owned, [{ resourceId: 'sql/migrations-roles', kind: 'postgres-docker', group: 'migrations-roles', state: 'unresolved', ownerReceiptId: 'c1' }]);
+  assert.deepEqual(r.owned, [{ resourceId: 'sql/migrations-roles/roles', kind: 'postgres-docker', group: 'migrations-roles', state: 'unresolved', ownerReceiptId: 'c1' }]);
   assert.equal(f.calls.acquireNative, 0);
   assert.ok(readJournal(r.journal.path).some((x) => x.event === 'resource-unresolved'));
 });
@@ -841,12 +857,13 @@ async function composed(over = {}) {
   };
   const live = qualify.liveDeps({ live: true, sourceSha: SHA, custodyDir: dir }, OK_ENV, seams);
   const mk = (id, bucket) => Object.freeze({ id, run: async (fx, ctl) => { log.push(`run:${id}`); bucket.push({ id, fx, ctl }); return over.runResult?.(id, fx, ctl); } });
+  const mkSql = (id) => Object.freeze({ id, segments: qualify.SQL_SEGMENT_IDS[id].map((seg) => Object.freeze({ id: seg, run: async (fx, ctl) => { log.push(`run:${id}`); probes.sql.push({ id, seg, fx, ctl }); return over.runResult?.(id, fx, ctl); } })) });
   const deps = {
     ...live,
     git: { head: () => SHA, clean: () => true },
     target: { nativeAddress: live.target.nativeAddress, devTarget: async () => ({ profile: 'dev' }) },
     clock: tm.clock, timer: tm.timer,
-    createSqlCases: () => SQL_IDS.map((id) => mk(id, probes.sql)),
+    createSqlCases: () => SQL_IDS.map((id) => mkSql(id)),
     createNativeCases: () => NATIVE_IDS.map((id) => mk(id, probes.native)),
   };
   const run = (scope = 'all') => drive(qualify.createQualificationRunner(deps).run({ live: true, sourceSha: SHA, custodyDir: dir, scope }), tm, 80);
@@ -866,7 +883,7 @@ test('liveDeps composition: real runner over functional fakes PASSes with exact 
   const r = await c.run('all');
   assert.equal(r.verdict, 'PASS', JSON.stringify({ code: r.code, cases: r.cases.filter((x) => x.status !== 'PASS'), owned: r.owned }));
   assert.equal(r.scope, 'all');
-  assert.equal(c.probes.sql.length, 7); assert.equal(c.probes.native.length, 5);
+  assert.equal(c.probes.sql.length, 23); assert.equal(c.probes.native.length, 5);
   assert.ok(c.probes.sql.every((p) => p.ctl.signal instanceof AbortSignal && Number.isFinite(p.ctl.deadlineMs)));
 
   // --- context keys the cases read, enumerated from source text ---
@@ -900,7 +917,7 @@ test('liveDeps composition: real runner over functional fakes PASSes with exact 
   assert.ok(idx('db.close:admin', nStart) > seqNative[2]);
   const recs = readJournal(r.journal.path);
   const disposed = recs.filter((x) => x.event === 'resource-disposed');
-  assert.ok(disposed.length >= 3 + 7 * 2, 'every registered disposal journaled');
+  assert.ok(disposed.length >= 3 + 23 * 2, 'every registered disposal journaled');
   assert.ok(disposed.every((x) => x.ok === true));
   const custody = recs.find((x) => x.event === 'native-custody');
   assert.ok(custody && /^native-custody-/.test(custody.file) && /^[0-9a-f]{64}$/.test(custody.finalHash));
@@ -908,10 +925,10 @@ test('liveDeps composition: real runner over functional fakes PASSes with exact 
   // --- owner-receipt-only cleanup: every destructive command targets a journaled acknowledged id; none otherwise ---
   const acks = acknowledged(r.journal.path);
   const rms = c.docker.filter((d) => d[1] === 'rm');
-  assert.equal(rms.length, 8, '7 SQL groups + the native-scope SQL ledger fixture');
+  assert.equal(rms.length, 24, '23 SQL fixture segments + the native-scope SQL ledger fixture');
   assert.ok(rms.every((d) => acks.has(d[3])), 'rm only on acknowledged owner receipts');
-  assert.equal(new Set(rms.map((d) => d[3])).size, 8);
-  assert.equal(c.docker.filter((d) => d[1] === 'create').length, 8);
+  assert.equal(new Set(rms.map((d) => d[3])).size, 24);
+  assert.equal(c.docker.filter((d) => d[1] === 'create').length, 24);
   assert.equal(qualify.verifyJournalCorrespondence(r, r.journal.path).ok, true);
 });
 
@@ -929,11 +946,11 @@ test('liveDeps composition: unacknowledged acquisition that never returns is unr
   const c = await composed({ hangAcquire: true });
   const r = await c.run('all');
   assert.equal(r.verdict, 'FAIL'); assert.equal(r.cases[0].code, 'group-timeout');
-  assert.deepEqual(r.owned.map((o) => [o.resourceId, o.state, o.ownerReceiptId]), [['sql/migrations-roles/postgres', 'unresolved-intent', null]]);
+  assert.deepEqual(r.owned.map((o) => [o.resourceId, o.state, o.ownerReceiptId]), [['sql/migrations-roles/roles/postgres', 'unresolved-intent', null]]);
   assert.equal(c.docker.filter((d) => d[1] === 'rm' || d[1] === 'kill' || d[1] === 'stop').length, 0, 'no destructive command for an unacknowledged intent');
   assert.equal(c.docker.some((d) => d[0] !== 'docker' || d[1] !== 'create'), false, 'only the create attempt ran');
   assert.equal(c.probes.sql.length, 0); assert.equal(c.probes.native.length, 0);
-  assert.ok(readJournal(r.journal.path).some((x) => x.event === 'unresolved-intent' && x.resourceId === 'sql/migrations-roles/postgres'));
+  assert.ok(readJournal(r.journal.path).some((x) => x.event === 'unresolved-intent' && x.resourceId === 'sql/migrations-roles/roles/postgres'));
   assert.ok(c.tm.timers.some((t) => t.ms === 60_000 && t.fired) && c.tm.timers.some((t) => t.ms === 10_000 && t.fired), 'setup bound then settle grace, in order');
   assert.equal(qualify.verifyJournalCorrespondence(r, r.journal.path).ok, true, 'explicitly unresolved and reflected in owned[]');
   const hidden = qualify.verifyJournalCorrespondence({ ...r, owned: [] }, r.journal.path);
@@ -1132,11 +1149,14 @@ test('legacy exclusion runs both lane modes; the retained historical receipt is 
   const ctx = {
     q: async (t, p = []) => {
       if (/clock_timestamp/.test(t)) return [{ t: new Date() }];
+      if (/^BEGIN|^COMMIT|^ROLLBACK|pg_advisory_xact_lock/.test(t)) { writes.push(t.replace(/\s+/g, ' ').slice(0, 40)); return []; }
+      if (/FOR UPDATE/.test(t)) return [{ mode: lane.mode, stopped: lane.stopped, revision: lane.revision }];
       if (/SELECT mode, stopped, revision, activation_receipt/.test(t)) return [{ mode: lane.mode, stopped: lane.stopped, revision: lane.revision, a: lane.a }];
       if (/UPDATE inference_paid_lane/.test(t)) {
         writes.push(t.replace(/\s+/g, ' '));
-        if (/mode='disabled', stopped=true WHERE/.test(t)) { lane.mode = 'disabled'; lane.stopped = true; } else if (/SET mode=\$1, stopped=\$2, revision=\$3 WHERE/.test(t)) { [lane.mode, lane.stopped, lane.revision] = p; }
-        return [];
+        assert.equal(p[3], lane.revision, 'exact expected revision'); assert.equal(p[2], lane.revision + 1, 'strictly monotonic revision');
+        [lane.mode, lane.stopped, lane.revision] = p;
+        return [{ revision: lane.revision }];
       }
       return [];
     },
@@ -1149,8 +1169,137 @@ test('legacy exclusion runs both lane modes; the retained historical receipt is 
   assert.deepEqual(observed.map((o) => [o.pass, o.mode]), [['new-exclusive', 'new-exclusive'], ['disabled-retained-receipt', 'disabled']]);
   assert.ok(observed.every((o) => o.receipt?.runId === 'r'), 'activation receipt present in both modes');
   assert.equal(writes.some((w) => /activation_receipt/.test(w)), false, 'no write ever touches the activation receipt in either pass');
-  assert.deepEqual([lane.mode, lane.stopped, lane.revision, lane.a.runId], ['new-exclusive', false, 7, 'r'], 'lane restored, receipt intact');
+  assert.deepEqual([lane.mode, lane.stopped, lane.revision, lane.a.runId], ['new-exclusive', false, 9, 'r'], 'lane restored forward-only (7 -> 8 -> 9), receipt intact');
   assert.throws(() => h.legacyExclusionEntries('bogus'), (e) => e.code === 'legacy-exclusion-pass-invalid');
   lane.a = null;
   await assert.rejects(async () => { for await (const r of h.legacyExclusionEntries('disabled-retained-receipt')) void r; }, (e) => e.code === 'activation-receipt-missing' || e.code === 'retained-receipt-lane-invalid');
+});
+
+// ---------------------------------------------------------------- IF-E1-17 T06 focused: sequential owned fixture segments
+const SEGS = (g) => [...qualify.SQL_SEGMENT_IDS[g]];
+
+test('multi-segment group: sequential fixtures, unique resource identities beneath sql/<group>/<segment>, one public group record, evidence handed forward as plain data', async () => {
+  const f = fakeDeps({ runResult: (id, ctl, calls, seg) => ({ seen: `${id}/${seg}` }) });
+  const r = await runWith(f);
+  assert.equal(r.verdict, 'PASS');
+  assert.equal(f.calls.overlap, 1, 'never two active PostgreSQL fixtures');
+  assert.deepEqual(f.calls.segRuns.filter((x) => x.startsWith('composite-budgets/')), SEGS('composite-budgets').map((x) => `composite-budgets/${x}`));
+  const lastPrior = f.calls.priors[f.calls.segRuns.indexOf('composite-budgets/rolling-retention')];
+  assert.deepEqual(Object.keys(lastPrior), ['account-evolution', 'shared-platform', 'scope-and-rollback'].map((x) => x), 'only earlier segments of the SAME group');
+  assert.ok(Object.isFrozen(lastPrior), 'evidence is immutable');
+  const recs = readJournal(r.journal.path);
+  assert.equal(recs.filter((x) => x.event === 'group-start' && x.id === 'composite-budgets').length, 1);
+  assert.equal(recs.filter((x) => x.event === 'group-result' && x.id === 'composite-budgets').length, 1);
+  assert.deepEqual(recs.filter((x) => x.event === 'segment-result' && x.group === 'composite-budgets').map((x) => x.id), SEGS('composite-budgets'));
+  const ids = recs.filter((x) => x.event === 'resource-intent' && /^sql\//.test(x.resourceId)).map((x) => x.resourceId);
+  assert.equal(new Set(ids).size, 23);
+  assert.ok(ids.every((id) => /^sql\/[a-z-]+\/[a-z-]+$/.test(id)));
+  assert.deepEqual(qualify.verifyJournalCorrespondence(r, r.journal.path, { records: r.journal.records, lastHash: r.journal.lastHash }), { ok: true, reasons: [] });
+});
+
+test('evidence that is not plain immutable data (functions, handles, class instances) is refused by the runner', () => {
+  assert.throws(() => qualify.plainEvidence({ custody: () => 1 }), (e) => e.code === 'evidence-invalid');
+  assert.throws(() => qualify.plainEvidence({ client: new (class Client {})() }), (e) => e.code === 'evidence-invalid');
+  assert.throws(() => qualify.plainEvidence({ n: Number.NaN }), (e) => e.code === 'evidence-invalid');
+  assert.deepEqual(qualify.plainEvidence({ a: [1, 'x', null, { b: true }] }), { a: [1, 'x', null, { b: true }] });
+});
+
+test('middle-segment failure: no later segment, group or native acquisition; failed segment is released through its owner receipt', async () => {
+  const f = fakeDeps({ runResult: (id, ctl, calls, seg) => { if (id === 'composite-budgets' && seg === 'shared-platform') throw Object.assign(new Error('x'), { code: 'money-not-settled-once' }); } });
+  const r = await runWith(f);
+  assert.equal(r.verdict, 'FAIL');
+  assert.deepEqual(r.cases.find((c) => c.id === 'composite-budgets'), { id: 'composite-budgets', status: 'FAIL', code: 'money-not-settled-once' });
+  assert.deepEqual(f.calls.segRuns.filter((x) => x.startsWith('composite-budgets/')), ['composite-budgets/account-evolution', 'composite-budgets/shared-platform']);
+  assert.equal(f.calls.acquireSql, 1 + 1 + 2);
+  assert.equal(f.calls.released, f.calls.acquireSql, 'every acquired fixture released');
+  assert.equal(f.calls.acquireNative, 0);
+  assert.equal(qualify.verifyJournalCorrespondence(r, r.journal.path).ok, true);
+});
+
+test('cleanup failure of a middle segment is never PASS, records the owned resource and stops', async () => {
+  let n = 0;
+  const f = fakeDeps({ acquireSql: async (adm, ctl, calls) => {
+    calls.acquireSql += 0; n += 1; const id = n;
+    ctl.journal.append({ event: 'resource-intent', kind: 'postgres-docker' }); ctl.journal.append({ event: 'resource-acquired', ownerReceiptId: `c${id}` });
+    return { release: async () => id !== 4 };
+  } });
+  const r = await runWith(f);
+  assert.equal(r.verdict, 'FAIL'); assert.equal(r.code, 'cleanup-ambiguous');
+  assert.deepEqual(r.owned.map((o) => [o.resourceId, o.ownerReceiptId, o.state]), [['sql/composite-budgets/shared-platform', 'c4', 'unresolved']]);
+  assert.equal(n, 4);
+  assert.equal(r.cases.find((c) => c.id === 'composite-budgets').status, 'FAIL');
+});
+
+test('insufficient remaining time between segments: the partially executed group is journaled NOT RUN, never PASS, no later acquisition', async () => {
+  const f = fakeDeps({ sqlAdvance: 0, segAdvance: 0, runResult: (id, ctl, calls, seg) => { if (id === 'composite-budgets' && seg === 'account-evolution') f.tm.clock.t += 1_700_000; } });
+  const r = await runWith(f);
+  assert.equal(r.verdict, 'NOT RUN'); assert.equal(r.code, 'ceiling-insufficient');
+  const row = r.cases.find((c) => c.id === 'composite-budgets');
+  assert.deepEqual(row, { id: 'composite-budgets', status: 'NOT RUN', code: 'ceiling-insufficient' });
+  const recs = readJournal(r.journal.path);
+  const gr = recs.find((x) => x.event === 'group-result' && x.id === 'composite-budgets');
+  assert.deepEqual([gr.status, gr.code, gr.segments], ['NOT RUN', 'ceiling-insufficient', ['account-evolution']]);
+  assert.equal(f.calls.segRuns.filter((x) => x.startsWith('composite-budgets/')).length, 1);
+  assert.equal(f.calls.acquireNative, 0);
+  assert.equal(qualify.verifyJournalCorrespondence(r, r.journal.path).ok, true, 'explicit partial NOT RUN group is corresponded, not rejected');
+  assert.equal(qualify.verifyJournalCorrespondence({ ...r, cases: r.cases.map((c) => (c.id === 'composite-budgets' ? { ...c, status: 'PASS', code: undefined } : c)) }, r.journal.path).ok, false, 'cannot be promoted to PASS');
+});
+
+test('segment journal failures: before segment-start nothing is acquired; after acknowledgment the owner receipt still cleans up', async () => {
+  const f = fakeDeps({ deps: { openJournal: async () => ({ path: '/nonexistent/j', append: (e) => { if (e.event === 'segment-start') throw new Error('disk'); }, close: () => ({ ok: true, records: 1, lastHash: '0'.repeat(64) }) }) } });
+  const r = await runWith(f);
+  assert.equal(r.verdict, 'FAIL'); assert.equal(r.code, 'journal-write-failed');
+  assert.equal(f.calls.acquireSql, 0);
+  const g = fakeDeps({ deps: { openJournal: async () => { let acked = 0; return { path: '/nonexistent/j', append: (e) => { if (acked > 0) throw new Error('disk'); if (e.event === 'resource-acquired') acked += 1; }, close: () => ({ ok: false, records: 3, lastHash: '0'.repeat(64) }) }; } } });
+  const rg = await runWith(g);
+  assert.equal(rg.verdict, 'FAIL'); assert.equal(rg.code, 'journal-write-failed');
+  assert.equal(g.calls.acquireSql, 1); assert.equal(g.calls.released, 1, 'cleanup owned by the acknowledged receipt still ran');
+  assert.equal(g.calls.runs.length, 1, 'no further group after the failure');
+});
+
+test('a registry mismatch in the case set refuses before any acquisition', async () => {
+  const f = fakeDeps({ deps: { createSqlCases: () => SQL_IDS.map((id) => ({ id, segments: [{ id: 'only', run: async () => {} }] })) } });
+  const r = await runWith(f);
+  assert.equal(r.verdict, 'REFUSED'); assert.equal(r.code, 'case-set-mismatch'); assert.equal(f.calls.acquireSql, 0);
+});
+
+test('correspondence rejects omitted, repeated, out-of-order and substituted segments, missing acknowledgment, receipt mismatch, duplicate identity and incomplete PASS', async () => {
+  const f = fakeDeps(); const r = await runWith(f);
+  assert.equal(r.verdict, 'PASS');
+  const rc = { records: r.journal.records, lastHash: r.journal.lastHash };
+  const reasons = (mutate, res = r) => qualify.verifyJournalCorrespondence(res, rewriteJournal(r.journal.path, mutate)).reasons;
+  const idx = (recs, ev, pred) => recs.findIndex((x) => x.event === ev && pred(x));
+  const seg = (id) => (x) => x.group === 'composite-budgets' && x.id === id;
+  // omitted: remove a whole middle segment
+  assert.ok(reasons((recs) => recs.filter((x) => !((x.event === 'segment-start' || x.event === 'segment-result') && seg('shared-platform')(x)))).includes('segment-order-invalid'));
+  // repeated
+  assert.ok(reasons((recs) => { const i = idx(recs, 'segment-start', seg('account-evolution')); return [...recs.slice(0, i + 1), recs[i], ...recs.slice(i + 1)]; }).includes('segment-repeated'));
+  // out of order: swap two segment-start records
+  assert.ok(reasons((recs) => { const a = idx(recs, 'segment-start', seg('account-evolution')); const b = idx(recs, 'segment-start', seg('shared-platform')); [recs[a], recs[b]] = [recs[b], recs[a]]; return recs; }).includes('segment-order-invalid'));
+  // substituted id
+  assert.ok(reasons((recs) => { const a = idx(recs, 'segment-start', seg('scope-and-rollback')); recs[a] = { ...recs[a], id: 'rolling-retention' }; return recs; }).includes('segment-order-invalid'));
+  // missing resource acknowledgment for a PASS segment
+  assert.ok(reasons((recs) => recs.filter((x) => !(x.event === 'resource-acquired' && x.resourceId === 'sql/composite-budgets/shared-platform'))).includes('segment-resource-unacknowledged'));
+  // duplicate acquisition identity
+  assert.ok(reasons((recs) => { const i = recs.findIndex((x) => x.event === 'resource-intent' && x.resourceId === 'sql/migrations-roles/roles'); return [...recs.slice(0, i + 1), recs[i], ...recs.slice(i + 1)]; }).includes('duplicate-acquisition-identity'));
+  // group PASS with an incomplete segment
+  assert.ok(reasons((recs) => { const i = idx(recs, 'segment-result', seg('rolling-retention')); recs[i] = { ...recs[i], status: 'FAIL' }; return recs; }).includes('group-pass-incomplete-segment'));
+  // owner receipt mismatch
+  assert.ok(qualify.verifyJournalCorrespondence({ ...r, custody: r.custody.map((c) => (c.resourceId === 'sql/composite-budgets/shared-platform' ? { ...c, ownerReceiptId: 'other' } : c)) }, r.journal.path, rc).reasons.includes('acknowledged-resource-mismatch'));
+  // overlapping fixtures: a segment starting while the previous fixture is still unreleased
+  assert.ok(reasons((recs) => recs.filter((x) => !(x.event === 'resource-released' && x.resourceId === 'sql/composite-budgets/account-evolution'))).includes('segment-overlap'));
+});
+
+test('native-cancel: the known Run is closed through the native terminal path before the unknown Run starts; unknown stays last and retains exposure', () => {
+  const src = srcText('./native-cases.mjs');
+  const known = src.indexOf("known-close-refused"); const unknownBranch = src.indexOf("'unknown-settled'");
+  assert.ok(known > 0 && unknownBranch > known, 'known closure precedes the unknown branch');
+  assert.ok(/known-reserve-not-released/.test(src) && /known-close-changed-settlement/.test(src) && /known-operation-not-closed/.test(src));
+  assert.ok(src.indexOf('known: await cancelCase(ctx, true)') < src.indexOf('unknown: await cancelCase(ctx, false)'), 'unknown cancellation is last');
+  assert.ok(/closeOperation\(s, \{ reason: 'terminal' \}\)/.test(src.slice(known - 600, known)), 'the real harness terminal path (no synthetic registry)');
+});
+
+test('the historical snapshot census is defined (a missing constant would fail every live fixture at setup)', () => {
+  const fx = srcText('./fixture-db.mjs');
+  assert.ok(/const LEGACY_SNAPSHOT_TABLES = \[[^\]]*'storyteller_attempt'[^\]]*\];/.test(fx));
 });

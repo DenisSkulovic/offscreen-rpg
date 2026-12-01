@@ -33,6 +33,30 @@ export const SQL_CASE_IDS = Object.freeze([
   'migrations-roles', 'historical-import', 'composite-budgets', 'reservation-dispatch',
   'settlement-claims', 'legacy-exclusion', 'sql-crash-deadline',
 ]);
+/** Frozen ordered fixture-segment registry: each SQL group runs these named segments sequentially, one owned PostgreSQL fixture each. */
+export const SQL_SEGMENT_IDS = Object.freeze({
+  'migrations-roles': Object.freeze(['roles']),
+  'historical-import': Object.freeze(['historical-import']),
+  'composite-budgets': Object.freeze(['account-evolution', 'shared-platform', 'scope-and-rollback', 'rolling-retention']),
+  'reservation-dispatch': Object.freeze(['reservation-replay', 'dispatch-lost-armed', 'dispatch-lost-control', 'dispatch-authority-races']),
+  'settlement-claims': Object.freeze(['same-issuer', 'legacy-collision', 'issuer-namespaces', 'reconciliation', 'overrun']),
+  'legacy-exclusion': Object.freeze(['retained-receipt-modes', 'pristine-cutover-negatives']),
+  'sql-crash-deadline': Object.freeze(['safe-recovery', 'dispatch-before-post', 'dispatch-after-post', 'response-before-settle', 'deadline-held', 'cancel-unknown']),
+});
+/** Worst case of one segment: setup + remaining group execution + release, each followed by a settle grace. */
+export const segmentWorstMs = (execLeftMs) => SQL_SETUP_MS + execLeftMs + SQL_RELEASE_MS + 3 * SETTLE_GRACE_MS;
+const segmentRid = (group, segment) => `sql/${group}/${segment}`;
+/** Only plain immutable data may cross a segment boundary: never handles, clients, permits, functions or fixture contexts. */
+export function plainEvidence(v, depth = 0) {
+  if (depth > 12) throw fail('evidence-invalid');
+  if (v === null || ['string', 'boolean'].includes(typeof v)) return v;
+  if (typeof v === 'number') { if (!Number.isFinite(v)) throw fail('evidence-invalid'); return v; }
+  if (Array.isArray(v)) return Object.freeze(v.map((x) => plainEvidence(x, depth + 1)));
+  if (typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) {
+    return Object.freeze(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plainEvidence(x, depth + 1)])));
+  }
+  throw fail('evidence-invalid');
+}
 export const NATIVE_GROUP_IDS = Object.freeze([
   'native-direct', 'native-read', 'native-unbound', 'native-replacement-replay', 'native-cancel',
 ]);
@@ -135,13 +159,54 @@ export function verifyJournalCorrespondence(result, journalPath, receipt = null)
   for (const r of terminal) if (!started.includes(r.id)) bad('group-result-unlaunched');
   for (const row of result?.cases ?? []) {
     const t = terminal.find((r) => r.id === row.id);
-    if (row.status === 'NOT RUN') { if (t || started.includes(row.id)) bad('unrun-group-launched'); continue; }
+    if (row.status === 'NOT RUN') {
+      // A group that was never started has no records. A partially executed NOT RUN group is explicitly journaled as NOT RUN.
+      if (!started.includes(row.id)) { if (t) bad('unrun-group-launched'); continue; }
+      if (!t || t.status !== 'NOT RUN' || (t.code ?? null) !== (row.code ?? null)) bad('unrun-group-launched');
+      continue;
+    }
     if (!t || t.status !== row.status || (t.code ?? null) !== (row.code ?? null)) bad('group-result-mismatch');
   }
+  // ---- SQL fixture segments: exact ordered registry per started group, one start and one result each, evidence per PASS ----
+  const segStarts = recs.filter((r) => r.event === 'segment-start');
+  const segResults = recs.filter((r) => r.event === 'segment-result');
+  const sqlGroups = started.filter((id) => SQL_CASE_IDS.includes(id));
+  for (const g of new Set([...sqlGroups, ...segStarts.map((r) => r.group), ...segResults.map((r) => r.group)])) {
+    const registry = SQL_SEGMENT_IDS[g];
+    if (!registry || !started.includes(g)) { bad('segment-unregistered'); continue; }
+    const st = segStarts.filter((r) => r.group === g).map((r) => r.id);
+    const rs = segResults.filter((r) => r.group === g).map((r) => r.id);
+    if (st.some((id, i) => id !== registry[i]) || st.length > registry.length) bad('segment-order-invalid'); // omitted-in-the-middle, repeated, out-of-order, substituted
+    if (new Set(st).size !== st.length || new Set(rs).size !== rs.length) bad('segment-repeated');
+    if (JSON.stringify(rs) !== JSON.stringify(st.slice(0, rs.length)) || rs.length > st.length) bad('segment-result-mismatch');
+    const gr = terminal.find((r) => r.id === g);
+    const rowStatus = (result?.cases ?? []).find((c) => c.id === g)?.status;
+    if (gr?.status === 'PASS' || rowStatus === 'PASS') {
+      if (JSON.stringify(st) !== JSON.stringify(registry) || JSON.stringify(rs) !== JSON.stringify(registry)) bad('group-pass-incomplete-segment');
+      if (segResults.filter((r) => r.group === g).some((r) => r.status !== 'PASS')) bad('group-pass-incomplete-segment');
+      if (Array.isArray(gr?.segments) && JSON.stringify(gr.segments) !== JSON.stringify(registry)) bad('group-segments-mismatch');
+    }
+    for (const r of segResults.filter((x) => x.group === g && x.status === 'PASS')) {
+      const rid = segmentRid(g, r.id);
+      if (!recs.some((x) => (x.event === 'resource-acquired' || x.event === 'late-acquired') && (x.resourceId === rid || String(x.resourceId).startsWith(`${rid}/`)))) bad('segment-resource-unacknowledged');
+    }
+  }
+  const intentIds = recs.filter((r) => r.event === 'resource-intent').map((r) => r.resourceId);
+  if (new Set(intentIds).size !== intentIds.length) bad('duplicate-acquisition-identity');
+  for (const id of intentIds) {
+    if (typeof id !== 'string' || !id.startsWith('sql/')) continue;
+    const [, g, sg] = id.split('/');
+    if (!SQL_SEGMENT_IDS[g]?.includes(sg)) bad('resource-identity-invalid');
+  }
   const life = new Map(); // resourceId -> state
+  const segOf = (id) => { const m = /^(sql\/[^/]+\/[^/]+)(\/|$)/.exec(String(id)); return m ? m[1] : null; };
   const step = (id, from, to) => { const cur = life.get(id) ?? 'none'; if (!from.includes(cur)) bad('resource-lifecycle-invalid'); life.set(id, to); };
   for (const r of recs) {
     const id = r.resourceId;
+    if (r.event === 'segment-start') {
+      // sequential isolation: every earlier SQL fixture must be released or explicitly unresolved before the next segment starts
+      for (const [rid, st] of life) if (segOf(rid) !== null && (st === 'intent' || st === 'acquired' || st === 'late-acquired')) bad('segment-overlap');
+    }
     switch (r.event) {
       case 'resource-intent': step(id, ['none', 'released', 'unresolved-intent', 'unresolved'], 'intent'); break;
       case 'resource-acquired': step(id, ['none', 'intent'], 'acquired'); break;
@@ -249,7 +314,8 @@ export function createQualificationRunner(deps) {
     } catch { return refuse('adapter-missing'); }
     const ids = (cs) => (Array.isArray(cs) ? cs.map((c) => c?.id) : null);
     const callable = (cs) => Array.isArray(cs) && cs.every((c) => typeof c?.run === 'function');
-    if ((wantSql && (JSON.stringify(ids(sqlCases)) !== JSON.stringify(SQL_CASE_IDS) || !callable(sqlCases)))
+    const segmentsOk = (cs) => Array.isArray(cs) && cs.every((c) => Array.isArray(c?.segments) && JSON.stringify(c.segments.map((x) => x?.id)) === JSON.stringify(SQL_SEGMENT_IDS[c.id]) && c.segments.every((x) => typeof x?.run === 'function'));
+    if ((wantSql && (JSON.stringify(ids(sqlCases)) !== JSON.stringify(SQL_CASE_IDS) || !segmentsOk(sqlCases)))
       || (wantNative && (JSON.stringify(ids(nativeCases)) !== JSON.stringify(NATIVE_GROUP_IDS) || !callable(nativeCases)))) return refuse('case-set-mismatch');
 
     const admission = Object.freeze({ ok: true, live: true, sourceSha: input.sourceSha, custodyDir: input.custodyDir, address: NATIVE_ADDRESS, scope });
@@ -358,37 +424,61 @@ export function createQualificationRunner(deps) {
     note('admitted', { sourceSha: input.sourceSha, scope });
     const deferred = []; // native group results are journaled after close so a cleanup failure cannot contradict them
 
-    // ---------------------------------------------------------------- SQL groups
+    // ---------------------------------------------------------------- SQL groups (sequential owned fixture segments)
+    // The runner owns acquisition, deadlines, disposal and journaling. One PostgreSQL fixture is active at a time. A segment may
+    // hand only plain immutable comparison evidence to a later segment of the same group.
     for (const c of sqlCases) {
       if (halt || sqlStopped || journalFailed) break;
-      if (remaining() < SQL_GROUP_WORST_MS) { halt = 'ceiling-insufficient'; break; }
-      const rid = `sql/${c.id}`;
+      let execLeft = SQL_RUN_MS; // cumulative execution allowance per public group (setup/release excluded)
+      if (remaining() < segmentWorstMs(execLeft)) { halt = 'ceiling-insufficient'; break; }
       if (!note('group-start', { id: c.id })) break; // no journal record, no acquisition
-      let fx = null; let status = 'PASS'; let code = null;
-      try {
-        fx = await bounded((ctl) => deps.fixtures.acquireSql(admission, { ...ctl, journal: facade(rid, 'sql-fixture', c.id) }), SQL_SETUP_MS, lateCleanup(rid, 'sql-fixture', c.id, SQL_RELEASE_MS, 'release'));
-      } catch (e) {
-        status = 'FAIL'; code = e?.code === 'group-timeout' ? 'group-timeout' : 'setup-failed';
-        if (isUnsettled(e)) { unsettled = true; ambiguous = true; }
-        settleUnresolved(rid);
-        if (under(rid).some((r) => r.state === 'unresolved' || r.state === 'unresolved-intent')) ambiguous = true;
-        sqlStopped = true; halt = ambiguous || unsettled ? 'prior-group-unresolved' : 'setup-failed';
-      }
-      if (fx) {
+      const segs = []; let groupStatus = 'PASS'; let groupCode = null; let evidence = Object.freeze({});
+      for (const seg of c.segments) {
+        if (halt || journalFailed) { if (groupStatus === 'PASS') { groupStatus = 'NOT RUN'; groupCode = halt ?? 'journal-write-failed'; } break; }
+        if (remaining() < segmentWorstMs(execLeft)) { halt = 'ceiling-insufficient'; groupStatus = 'NOT RUN'; groupCode = 'ceiling-insufficient'; break; }
+        const rid = segmentRid(c.id, seg.id);
+        if (!note('segment-start', { group: c.id, id: seg.id })) { groupStatus = 'NOT RUN'; groupCode = 'journal-write-failed'; break; }
+        let fx = null; let status = 'PASS'; let code = null; let caseSettled = true;
         try {
-          await bounded((ctl) => { fx.attach?.(ctl); return c.run(fx, ctl); }, SQL_RUN_MS);
-        } catch (e) { status = 'FAIL'; code = staticCode(e); if (isUnsettled(e)) unsettled = true; }
-        let released = false;
-        if (typeof fx.release === 'function') {
-          try { released = (await bounded((ctl) => fx.release(ctl), SQL_RELEASE_MS)) === true; } catch (e) { released = false; if (isUnsettled(e)) unsettled = true; }
+          fx = await bounded((ctl) => deps.fixtures.acquireSql(admission, { ...ctl, journal: facade(rid, 'sql-fixture', c.id), segment: { group: c.id, id: seg.id } }), SQL_SETUP_MS, lateCleanup(rid, 'sql-fixture', c.id, SQL_RELEASE_MS, 'release'));
+        } catch (e) {
+          status = 'FAIL'; code = e?.code === 'group-timeout' ? 'group-timeout' : 'setup-failed';
+          if (isUnsettled(e)) { unsettled = true; ambiguous = true; }
+          settleUnresolved(rid);
+          if (under(rid).some((r) => r.state === 'unresolved' || r.state === 'unresolved-intent')) ambiguous = true;
+          sqlStopped = true; halt = ambiguous || unsettled ? 'prior-group-unresolved' : 'setup-failed';
         }
-        finishRows(rid, released, 'owner-receipt-release');
-        if (!released) { status = 'FAIL'; code = 'cleanup-ambiguous'; ambiguous = true; }
-        if (status === 'FAIL') sqlStopped = true;
-        if (unsettled || ambiguous) halt = 'prior-group-unresolved';
+        if (fx) {
+          const t0 = deps.clock.now();
+          try {
+            const out = await bounded((ctl) => { fx.attach?.(ctl); return seg.run(fx, ctl, evidence); }, Math.max(1, execLeft));
+            if (out !== undefined) evidence = plainEvidence({ ...evidence, [seg.id]: out });
+          } catch (e) { status = 'FAIL'; code = staticCode(e); if (isUnsettled(e)) { unsettled = true; caseSettled = false; } }
+          execLeft = Math.max(0, execLeft - (deps.clock.now() - t0));
+          let released = false;
+          if (!caseSettled) {
+            // The case may still perform effects: no destructive disposal. The exact owner receipt stays unresolved and we stop.
+            released = false;
+          } else if (typeof fx.release === 'function') {
+            try { released = (await bounded((ctl) => fx.release(ctl), SQL_RELEASE_MS)) === true; } catch (e) { released = false; if (isUnsettled(e)) unsettled = true; }
+          }
+          finishRows(rid, released, caseSettled ? 'owner-receipt-release' : 'release-withheld-unsettled');
+          if (!released) { status = 'FAIL'; code = caseSettled ? 'cleanup-ambiguous' : code; ambiguous = true; }
+          if (status === 'FAIL') sqlStopped = true;
+          if (unsettled || ambiguous) halt = 'prior-group-unresolved';
+        }
+        segs.push({ id: seg.id, status, code });
+        note('segment-result', { group: c.id, id: seg.id, status, code });
+        if (status !== 'PASS') { groupStatus = 'FAIL'; groupCode = code; break; }
       }
-      mark(c.id, status, code);
-      note('group-result', { id: c.id, status, code });
+      if (groupStatus === 'NOT RUN') {
+        // Explicitly journaled partially (or not) executed group: never PASS.
+        mark(c.id, 'NOT RUN', groupCode);
+        note('group-result', { id: c.id, status: 'NOT RUN', code: groupCode, segments: segs.map((x) => x.id) });
+      } else {
+        mark(c.id, groupStatus, groupCode);
+        note('group-result', { id: c.id, status: groupStatus, code: groupCode, segments: segs.map((x) => x.id) });
+      }
     }
 
     // ---------------------------------------------------------------- native groups (own composed fixture)

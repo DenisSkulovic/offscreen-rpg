@@ -31,7 +31,7 @@ All SQL groups (7), all native groups (5), funded/provider runs, real Docker/Pos
 - Retired-id reuse discriminator has no production rule: planner decision.
 - Unverified live assumptions reported by workers: accepted-code lists; pg lock statement form; claim row keyed by attempt for `reconcileViaLookup`; probe needs at least one `storyteller_attempt` row; category-B placeholder argument assumption.
 - The "again after historical receipt" second pass was not added.
-- A SQL FAIL does not stop native groups in `all` (tested as current behavior).
+- (Superseded by the continuation below: a SQL FAIL now stops every later group including native; native remains available through `--scope native`.)
 
 ## Coordinator closure battery (independent single run)
 
@@ -40,3 +40,26 @@ Declared closure at the candidate tree: build (usage-policy, usage-custody, infe
 One unexpected result and its diagnosis: the first agent-worker run in this worktree failed 1 test (`bundle.test.mjs` "real compile with plugin … bytes match receipt", 171/172) because the turbo cache restored an `apps/agent-worker/dist` bundle receipt produced in another worktree whose hash differed from the in-test compile. After `turbo run build --filter=@offscreen/agent-worker --force` the suite passed 172/172. No production source changed; this is a stale build-cache artifact, not a source defect. Operators running the closure in a fresh worktree should expect to force that one build if the receipt test fails.
 
 Still NOT RUN: all seven SQL groups, all five native groups, real Docker/Postgres/Temporal, funded activation. Held for planner: retired-id reuse discriminator (no production rule rejects reuse; production enforces retirement via admission quiescence); the unverified live assumptions listed above.
+
+## Continuation T06–T08 (focused checkpoint, offline source proof only)
+Baseline published `855089a0d`; this candidate adds sequential owned fixture segments. Observed model: Sonnet 5.5.
+
+| Command | Exit | Result |
+|---|---|---|
+| `node --test --test-timeout=60000 tools/verification/suites/packages/inference/qualify.test.mjs` | 0 | 96 tests, 96 pass, 0 fail |
+| `node --check` fixture-db, qualify, qualify.test, sql-cases, native-cases | 0 each | |
+| `git diff --check` | 0 | |
+
+Additional defect found by a no-undef scan and fixed: `fixture-db.mjs::snapshotLegacy` referenced an undefined `LEGACY_SNAPSHOT_TABLES` (present since IF-E1-16), which would have failed every live fixture at setup; the census constant is now defined. (`no-undef` otherwise clean; the `performance` hit is a Node global.)
+
+The full package battery was not repeated (final closure obligation remains pending after this checkpoint).
+
+**Proved offline (fakes only):** runner segment sequencing (23 segments, one active fixture), unique `sql/<group>/<segment>` identities, plain immutable evidence only, no acquisition after failure/cleanup ambiguity/journal failure, no destructive disposal while a case is unsettled (owner receipt retained), cumulative 120 s allowance with per-segment time reconciliation and journaled partial NOT RUN, correspondence rejection of omitted/repeated/out-of-order/substituted segments, missing acknowledgment, owner-receipt mismatch, duplicate identity, overlap and incomplete group PASS; native custody checks retained; two-mode legacy exclusion with the receipt never written and forward-only monotonic lane transitions under the shared lock; stable definition ids; native cancel closure ordering (source-level).
+
+**NOT RUN (unchanged):** all 23 SQL segments and 5 native groups against real Docker/PostgreSQL/Temporal; `createFixtureDb` against a Docker transcript (the acknowledgment hardening is source-reviewed, not driven); every new harness path that touches SQL (`releaseLane`, `transitionLane`, `withPristineLane`, persisted-snapshot load, `runToPointAndReplace`, lane-held semantics).
+
+**Unverified live assumptions introduced or retained:** the DB accepts the `new-exclusive -> disabled (receipt retained) -> new-exclusive` admin transitions with revision+1 (a real trigger/restriction contradicting them is a HELD proof issue, never a bypass); closing a settled/unused operation on a stopped account; terminal close of an operation with a single settled round; `dispatch-lost-control` durable snapshot equality across fixtures (revision numbers); `known-valid` observation kind label; `reserve()` on an existing attempt returns no handle.
+
+**Held production obligations (not implemented, no production change):**
+- **P01** retired-ID tombstones: `scope-policies.ts::validateStableDefinitionEvolution` rejects legitimate retirement while allowing omitted tombstones/reuse. `composite-budgets/scope-and-rollback` records `retiredIdProof: 'P01-blocked'`; the composite group is NOT qualified without the mandatory discriminator.
+- **P02** `operator.ts` publishes scopes through the null-verifier `verifyScopePublicationHistory`; `history.ts`/`admission.ts` pass incomplete `LegacyFactEvidence`; fixture `authorityFor` still returns `unproved`. Historical rows are not removed, the verifier is not weakened, evidence is not fabricated.
