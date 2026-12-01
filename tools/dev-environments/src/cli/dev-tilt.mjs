@@ -26,6 +26,11 @@ import {
 } from '../domain/d08-fixture.mjs';
 import { observeD08Ready } from '../application/d08-ready.mjs';
 import {
+  classifyD08Inventory,
+  inspectD08Layout,
+  readD08Inventory,
+} from '../application/d08-zero-barrier.mjs';
+import {
   AGENT_COMMANDS,
   API_COMMANDS,
   environmentSessionRoot,
@@ -315,16 +320,56 @@ export function runDevSelectedStatusCli(selection, options = {}) {
     );
     return 2;
   }
-  // D08 same-launch proof: pending/park-incomplete is never ready; active
-  // only when the exact current launch observation also succeeds.
+  // Fresh read-only layout under existing ownership, even without metadata.
+  let fixture = null;
   if (session && session.d08Fixture !== undefined) {
-    let fixture = null;
     try {
       fixture = validateD08SessionFixture(session, owner);
     } catch {
       log(`Status not ready: ${owner.slotId} D08 fixture metadata invalid.`);
       return 2;
     }
+  }
+  let layoutState;
+  let inventory;
+  try {
+    inventory = (options.readD08Inventory ?? readD08Inventory)(owner, {
+      run: options.d08Run ?? run,
+    });
+    const lay = inspectD08Layout(
+      owner,
+      inventory,
+      fixture?.namespaceUid ?? owner.resourceUids?.namespace ?? null,
+    );
+    if (!lay.ok) {
+      log(`Status not ready: ${owner.slotId} D08 layout ${lay.reason}.`);
+      return 2;
+    }
+    layoutState = lay.state;
+  } catch {
+    log(`Status not ready: ${owner.slotId} D08 layout unobservable.`);
+    return 2;
+  }
+  const ordinary = !fixture || fixture.phase === 'disabled';
+  if (ordinary) {
+    if (layoutState !== 'absent' && layoutState !== 'disabled') {
+      log(`Status not ready: ${owner.slotId} D08 ${layoutState} residue without active metadata.`);
+      return 2;
+    }
+    if (observed.state === 'parked') {
+      const zero = classifyD08Inventory(owner, inventory);
+      if (!zero.ok || (zero.state !== 'absent' && zero.state !== 'disabled')) {
+        log(`Status not ready: ${owner.slotId} parked without S2 zero.`);
+        return 2;
+      }
+    }
+  } else if (layoutState !== 'selected') {
+    log(`Status not ready: ${owner.slotId} D08 layout ${layoutState} for ${fixture.phase} metadata.`);
+    return 2;
+  }
+  // D08 same-launch proof: pending/park-incomplete is never ready; active
+  // only when the exact current launch observation also succeeds.
+  if (fixture) {
     if (fixture && fixture.phase !== 'disabled') {
       if (fixture.phase !== 'active' || observed.state !== 'active') {
         log(

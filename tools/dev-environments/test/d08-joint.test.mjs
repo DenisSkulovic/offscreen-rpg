@@ -2,16 +2,28 @@
 // Actual source with injected IO only. No cluster, kubectl, Tilt or Docker.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 import {
   buildD08DisablePatch,
   classifyD08Inventory,
   ensureD08DisabledZero,
 } from '../src/application/d08-zero-barrier.mjs';
-import { LAB_RESOURCES } from '../src/application/dev-status.mjs';
+import { observeD08PodReadiness, observeD08Ready } from '../src/application/d08-ready.mjs';
+import {
+  DEV_RUNTIME_FRESHNESS_ROLES,
+  LAB_RESOURCES,
+  resolveDevImageConfigIds,
+} from '../src/application/dev-status.mjs';
+import { observeDevRuntimeRoleInPod } from '../runtime/status.mjs';
+import {
+  DEV_LOADED_RUNTIME_RECEIPT_SCHEMA,
+  fingerprintCompiledTree,
+  markDevWatchedCompilation,
+  resolveCompiledDistRoot,
+} from '../runtime/generation.mjs';
 import {
   D08_API_ENV,
   D08_LAUNCH_ANNOTATION,
@@ -292,7 +304,7 @@ function deployment(
             ? { [D08_LAUNCH_ANNOTATION]: 'id', other: 'keep' }
             : { other: 'keep' },
         },
-        spec: { containers: [{ name: 'main', image: 'img', env }] },
+        spec: { containers: [{ name: role, image: 'img', env }] },
       },
     },
     status: { observedGeneration: generation },
@@ -867,4 +879,324 @@ test('no new role, Service, pool or secret: enabled delta is exactly the reserve
   const web = out.find((d) => d.metadata.name === 'game-web');
   assert.equal(JSON.stringify(web).includes(ALPHA), false);
   assert.equal(JSON.stringify(web).includes(BETA), false);
+});
+
+// ============================ D. actual S4a selected readiness ===============
+const API_ROLE = DEV_RUNTIME_FRESHNESS_ROLES.find((r) => r.role === 'api');
+const CFG = `sha256:${'c'.repeat(64)}`;
+const MAN = `sha256:${'d'.repeat(64)}`;
+const OTHER = `sha256:${'e'.repeat(64)}`;
+const CID = `containerd://${'f'.repeat(64)}`;
+
+function apiObservation(staleLoaded = false) {
+  const worktree = mkdtempSync(join(tmpdir(), 'd08-s4a-'));
+  const entryRel = API_ROLE.compiledEntryPath;
+  const entryAbs = join(worktree, entryRel);
+  mkdirSync(dirname(entryAbs), { recursive: true });
+  writeFileSync(entryAbs, 'export async function main() {}\n');
+  const receiptRoot = join(worktree, '.offscreen-dev-runtime', RSLOT);
+  const prev = process.env.OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR;
+  process.env.OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR = receiptRoot;
+  try {
+    markDevWatchedCompilation({
+      phase: 'success',
+      role: API_ROLE.receiptRole,
+      compiledEntryPath: entryRel,
+      cwd: worktree,
+      environmentId: RSLOT,
+    });
+    const desired = JSON.parse(
+      readFileSync(join(receiptRoot, `${API_ROLE.receiptRole}.desired.json`), 'utf8'),
+    );
+    writeFileSync(
+      join(receiptRoot, `${API_ROLE.receiptRole}.loaded.json`),
+      JSON.stringify({
+        schema: DEV_LOADED_RUNTIME_RECEIPT_SCHEMA,
+        role: API_ROLE.receiptRole,
+        pid: process.pid,
+        startedAt: new Date().toISOString(),
+        generationId: staleLoaded
+          ? '99999999-9999-4999-8999-999999999999'
+          : desired.generationId,
+        compiledModulePath: entryAbs,
+        compiledModuleIdentity: staleLoaded
+          ? 'stale-generation-identity'
+          : fingerprintCompiledTree(resolveCompiledDistRoot(worktree, entryRel)),
+        environmentId: RSLOT,
+      }),
+    );
+    return observeDevRuntimeRoleInPod({
+      receiptRole: API_ROLE.receiptRole,
+      compiledEntryPath: entryAbs,
+      receiptDir: receiptRoot,
+      environmentId: RSLOT,
+    });
+  } finally {
+    if (prev === undefined) delete process.env.OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR;
+    else process.env.OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR = prev;
+  }
+}
+
+const S4_UID = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+function s4aGraph() {
+  const r = rig();
+  const docs = renderTiltDeploymentDocuments(
+    tiltEnv({ [D08_LAUNCH_ENV]: LAUNCH }),
+    ioFor(r),
+  );
+  const items = [];
+  let n = 100;
+  for (const [role, app] of [['api', 'game-api'], ['web', 'game-web']]) {
+    const dep = clone(docs.find((d) => d.metadata.name === app));
+    const uid = role === 'api' ? API_UID : WEB_UID;
+    const slotLabels = {
+      app,
+      'offscreen.dev/slot': RSLOT,
+      'offscreen.dev/owner': 'offscreen-dev',
+      'offscreen.rpg/profile': 'dev-slot',
+    };
+    dep.metadata = {
+      ...dep.metadata,
+      namespace: RNS,
+      uid,
+      generation: 2,
+      labels: { ...(dep.metadata.labels ?? {}), ...slotLabels },
+      annotations: { 'deployment.kubernetes.io/revision': '1' },
+    };
+    dep.spec.replicas = 1;
+    dep.spec.selector = { matchLabels: { app, 'offscreen.dev/slot': RSLOT } };
+    dep.status = {
+      observedGeneration: 2,
+      replicas: 1,
+      updatedReplicas: 1,
+      readyReplicas: 1,
+      availableReplicas: 1,
+    };
+    const rsUid = S4_UID(n++);
+    const podUid = S4_UID(n++);
+    const svcUid = S4_UID(n++);
+    const image = dep.spec.template.spec.containers[0].image;
+    const container = dep.spec.template.spec.containers[0].name;
+    items.push(
+      { kind: 'Deployment', ...dep },
+      {
+        kind: 'ReplicaSet',
+        metadata: {
+          name: `${app}-abc`,
+          namespace: RNS,
+          uid: rsUid,
+          generation: 1,
+          labels: slotLabels,
+          annotations: { 'deployment.kubernetes.io/revision': '1' },
+          ownerReferences: [
+            { kind: 'Deployment', name: app, uid, controller: true },
+          ],
+        },
+        spec: { replicas: 1, template: clone(dep.spec.template) },
+        status: {
+          observedGeneration: 1,
+          replicas: 1,
+          readyReplicas: 1,
+          availableReplicas: 1,
+        },
+      },
+      {
+        kind: 'Pod',
+        metadata: {
+          name: `${app}-abc-1`,
+          namespace: RNS,
+          uid: podUid,
+          labels: slotLabels,
+          annotations: clone(dep.spec.template.metadata.annotations),
+          ownerReferences: [
+            { kind: 'ReplicaSet', name: `${app}-abc`, uid: rsUid, controller: true },
+          ],
+        },
+        spec: clone(dep.spec.template.spec),
+        status: {
+          phase: 'Running',
+          conditions: [{ type: 'Ready', status: 'True' }],
+          containerStatuses: [
+            {
+              name: container,
+              ready: true,
+              restartCount: 0,
+              image,
+              imageID: `docker.io/library/${image}@${MAN}`,
+              containerID: CID,
+              state: { running: { startedAt: '2026-12-01T00:00:00Z' } },
+            },
+          ],
+        },
+      },
+      {
+        kind: 'Service',
+        metadata: { name: app, namespace: RNS, uid: svcUid, labels: slotLabels },
+        spec: { selector: { app, 'offscreen.dev/slot': RSLOT } },
+      },
+      {
+        kind: 'EndpointSlice',
+        metadata: {
+          name: `${app}-x`,
+          namespace: RNS,
+          uid: S4_UID(n++),
+          labels: { 'kubernetes.io/service-name': app },
+          ownerReferences: [{ kind: 'Service', name: app, uid: svcUid }],
+        },
+        endpoints: [
+          {
+            conditions: { ready: true, serving: true, terminating: false },
+            targetRef: { kind: 'Pod', namespace: RNS, name: `${app}-abc-1`, uid: podUid },
+          },
+        ],
+      },
+    );
+  }
+  return {
+    kind: 'present',
+    namespace: { kind: 'Namespace', metadata: { name: RNS, uid: NS_UID } },
+    items,
+  };
+}
+
+const MARKED = {
+  status: 428,
+  marker: '1',
+  contentType: 'application/json; charset=utf-8',
+  owner: false,
+  cookies: 0,
+  location: false,
+  cache: 'no-store',
+  redirected: false,
+  bytes: 29,
+  text: '{"code":"web_owner_required"}',
+};
+function s4aRun(over = {}) {
+  const realImage = s4aGraph().items.find((o) => o.kind === 'Pod' && o.metadata.name === 'game-web-abc-1').spec.containers[0].image;
+  over = { webImage: realImage, ...over };
+  const obs = over.apiObs ?? apiObservation(over.staleLoaded === true);
+  const calls = [];
+  const run = (args) => {
+    calls.push(args);
+    const j = args.join(' ');
+    const ok = (stdout) => ({ status: 0, stdout });
+    if (args.includes('get') && args.includes('pod') && j.includes('containerStatuses'))
+      return ok(`${RNS} true ${over.webImage} docker.io/library/${over.webImage}@${over.webImageId ?? MAN}`);
+    if (args.includes('get') && args.includes('deploy'))
+      return ok(over.webImage);
+    if (args.includes('exec')) {
+      const script = args[args.length - 1];
+      if (script.includes('/healthz/ready') || script.includes('/sign-in'))
+        return ok('200');
+      if (script.includes('OFFSCREEN_D08_WEB_FIXTURE'))
+        return ok(JSON.stringify(over.flags ?? { profile: 'dev-slot', version: 1, slotId: RSLOT }));
+      if (script.includes('fixtures/alpha')) {
+        const port = script.includes(':3001/') ? 'api' : 'web';
+        return ok(JSON.stringify(over[`probe_${port}`] ?? MARKED));
+      }
+      return ok(JSON.stringify(typeof over.apiObs === 'function' ? over.apiObs() : obs));
+    }
+    return { status: 1, stdout: '' };
+  };
+  run.calls = calls;
+  return run;
+}
+const spawnShaped = (cfg = CFG, man = MAN) => () => ({
+  status: 0,
+  stdout: JSON.stringify({ status: { id: cfg, repoDigests: [`x@${man}`] } }),
+});
+function s4aObserve(over = {}) {
+  const r = rig();
+  const graph = over.graph ?? s4aGraph();
+  const run = over.run ?? s4aRun(over);
+  const out = observeD08Ready({
+    owner: r.owner,
+    session: r.session,
+    handoff: handoffRecord,
+    run,
+    readInventory: () => clone(over.second && run.__n++ ? over.second : graph),
+    resolveImageIds: (img) => resolveDevImageConfigIds(img, spawnShaped(CFG, over.man ?? MAN)),
+    observeProcess: () => ({ state: 'owned' }),
+  });
+  return { out, run };
+}
+
+test('S4a actual graph + default readiness + exact marked 428 probes passes with roles-only result', () => {
+  const { out, run } = s4aObserve();
+  assert.equal(out.ok, true, JSON.stringify(out));
+  assert.deepEqual(Object.keys(out.roles).sort(), ['api', 'web']);
+  assert.deepEqual(out.roles.api, { uid: API_UID, generation: 2 });
+  const probes = run.calls.filter((a) => a[a.length - 1].includes('fixtures/alpha'));
+  assert.equal(probes.length, 2);
+  assert.ok(probes.some((a) => a[a.length - 1].includes('127.0.0.1:3001/')));
+  assert.ok(probes.some((a) => a[a.length - 1].includes('127.0.0.1:3000/')));
+});
+
+test('S4a negatives: wrong digest, UID, stale compile generation, unmarked/wrong-route, flags refuse', () => {
+  const notOk = (o, label) => {
+    const { out } = s4aObserve(o);
+    assert.equal(out.ok, false, label);
+    return out.reason;
+  };
+  // Config digest: resolver does not contain the running token.
+  notOk({ man: OTHER }, 'wrong config id');
+  // Tag/substring-only match is not identity.
+  assert.equal(
+    observeD08PodReadiness({
+      namespace: RNS,
+      slotId: RSLOT,
+      run: s4aRun(),
+      resolveImageIds: () => [`${MAN}0`, 'offscreen-dev:gen'],
+      pods: {
+        api: { name: 'a', container: 'api', image: 'i', imageId: `i@${MAN}` },
+        web: { name: 'w', container: 'web', image: 'i', imageId: `i@${MAN}` },
+      },
+    }).api.ready,
+    false,
+  );
+  // Wrong UID (Deployment uid drift from the recorded baseline).
+  const g = s4aGraph();
+  g.items.find((o) => o.kind === 'Deployment' && o.metadata.name === 'game-api').metadata.uid = FOREIGN;
+  assert.equal(notOk({ graph: g }, 'uid'), 'role-uid-drift');
+  // Stale compile generation.
+  assert.equal(notOk({ staleLoaded: true }), 'runtime-not-ready');
+  // Marked-response variants.
+  for (const [k, v] of [
+    ['status', 200],
+    ['marker', null],
+    ['contentType', 'text/html'],
+    ['owner', true],
+    ['cookies', 1],
+    ['location', true],
+    ['text', '{"code":"web_not_found"}'],
+    ['cache', null],
+  ]) {
+    assert.equal(notOk({ probe_web: { ...MARKED, [k]: v } }, `web ${k}`), 'runtime-not-ready');
+    assert.equal(notOk({ probe_api: { ...MARKED, [k]: v } }, `api ${k}`), 'runtime-not-ready');
+  }
+  // Refused/failed probe and wrong slot/profile flags.
+  notOk({ probe_web: { status: 0 } });
+  assert.equal(notOk({ flags: { profile: 'dev-slot', version: 1, slotId: 'dev-9' } }), 'runtime-not-ready');
+  assert.equal(notOk({ flags: { profile: 'release-edge', version: 1, slotId: RSLOT } }), 'runtime-not-ready');
+  // Pod evidence: noncanonical container id, no running state, restart drift between reads.
+  const g2 = s4aGraph();
+  g2.items.find((o) => o.kind === 'Pod').status.containerStatuses[0].containerID = 'x';
+  assert.equal(notOk({ graph: g2 }), 'pod-container-mismatch');
+  const g3 = s4aGraph();
+  delete g3.items.find((o) => o.kind === 'Pod').status.containerStatuses[0].state.running;
+  assert.equal(notOk({ graph: g3 }), 'pod-container-mismatch');
+  const g4 = s4aGraph();
+  g4.items.find((o) => o.kind === 'Pod').status.containerStatuses[0].restartCount = 1;
+  const r = rig();
+  let n = 0;
+  const drift = observeD08Ready({
+    owner: r.owner,
+    session: r.session,
+    handoff: handoffRecord,
+    run: s4aRun(),
+    readInventory: () => clone(n++ === 0 ? s4aGraph() : g4),
+    resolveImageIds: () => [CFG, MAN],
+    observeProcess: () => ({ state: 'owned' }),
+  });
+  assert.deepEqual([drift.ok, drift.reason], [false, 'fence-drift']);
 });

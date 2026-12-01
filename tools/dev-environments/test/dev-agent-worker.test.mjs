@@ -62,7 +62,7 @@ function ownerRecord(n, extra = {}) {
   return {
     slotId: `dev-${n}`, worktreePath: `/canonical/checkout-${n}`, cluster: 'kind-offscreen-dev', namespace: `offscreen-dev-${n}`,
     ports: { game: 13100 + n * 4, control: 13101 + n * 4, tilt: 13102 + n * 4, spare: 13103 + n * 4 },
-    processIdentity: null, resourceUids: { namespace: `uid-${n}` }, lease: null, ...extra,
+    processIdentity: null, resourceUids: { namespace: `0000000${n}-0000-4000-8000-000000000000` }, lease: null, ...extra,
   };
 }
 
@@ -185,7 +185,7 @@ test('registry validation: absent allowed, strict record required, unattached/v1
     snap.environmentsById['dev-1'].agentWorker = null;
     throwsId(() => validateRegistryV2(snap), 'agent-worker-invalid');
     snap.environmentsById['dev-1'].agentWorker = rec('active');
-    snap.environmentsById['dev-1'].resourceUids = { namespace: 'uid-1', deployment: DEP_UID };
+    snap.environmentsById['dev-1'].resourceUids = { namespace: '00000001-0000-4000-8000-000000000000', deployment: DEP_UID };
     throwsId(() => validateRegistryV2(snap), 'agent-worker-invalid');
     snap.environmentsById['dev-1'].resourceUids = { 'agent-worker': 'x' };
     throwsId(() => validateRegistryV2(snap), 'agent-worker-invalid');
@@ -214,7 +214,7 @@ test('compare-and-write persists pending before create and exact acknowledgment 
       write(rec('park-incomplete'), rec('parked'));
       assert.equal(readAgentWorkerRecord(root, 'dev-1').phase, 'parked');
       const snap = readExistingRegistryV2(root);
-      assert.deepEqual(snap.environmentsById['dev-1'].resourceUids, { namespace: 'uid-1' });
+      assert.deepEqual(snap.environmentsById['dev-1'].resourceUids, { namespace: '00000001-0000-4000-8000-000000000000' });
       assert.equal(Object.hasOwn(snap.environmentsById['dev-2'], 'agentWorker'), false);
     });
   });
@@ -564,6 +564,21 @@ import {
   scaleDevSlotWorkloads,
 } from '../src/application/dev-lifecycle.mjs';
 
+
+/** Raw inventory seam: the recorded namespace exists and holds no D08 object. */
+function emptyNamespaceRun(args) {
+  const n = args.includes('namespace') ? args[args.indexOf('namespace') + 1] : null;
+  if (n === null) return { status: 0, stdout: JSON.stringify({ kind: 'List', items: [] }) };
+  const d = n.replace('offscreen-dev-', '');
+  return {
+    status: 0,
+    stdout: JSON.stringify({
+      kind: 'Namespace',
+      metadata: { name: n, uid: `0000000${d}-0000-4000-8000-000000000000`, labels: { 'offscreen.dev/slot': `dev-${d}` } },
+    }),
+  };
+}
+
 const SIX = ['game-web', 'game-api', 'game-authority', 'game-control', 'game-executor', 'game-relay'];
 
 function parkFixture({ phase = 'active', record, session = true, sessionExtra = {}, kube = {}, drainAfter = 2, patchStatus = 0, patchApplies = true } = {}) {
@@ -797,7 +812,7 @@ test('T05 rollback uses the selected current record: missing session, parked ret
     worktree: mkdtempSync(join(tmpdir(), 'offscreen-wt-')), owner: f.owner, registryRoot: f.root, reason: 'test',
     signal: () => {}, pidAlive: () => false, readStartTicks: () => '100', scaleRole: () => {}, ownedProcessPoll: () => {},
     readDesiredReplicas: () => ({ ...Object.fromEntries(SIX.map((x) => [x, 0])), 'agent-worker': f.k.replicas }),
-    log: (l) => logs.push(l), slotLock: f.lock, agentPark: f.agentPark, portOccupied: () => false, ...extra,
+    log: (l) => logs.push(l), slotLock: f.lock, agentPark: f.agentPark, portOccupied: () => false, d08Run: emptyNamespaceRun, ...extra,
   });
   const noSession = parkFixture({ session: false });
   try {
@@ -840,7 +855,7 @@ test('T05 stop path parks under the slot lock handle and refuses unconfirmed cus
     try {
       await runDevEnvironmentStop({ record: f.owner }, {
         registryRoot: f.root, signal: (pid) => { f.running.delete(pid); }, pidAlive: (pid) => f.running.has(pid), readStartTicks: () => '100',
-        scaleRole: () => {}, ownedProcessPoll: () => {}, portOccupied: () => false,
+        scaleRole: () => {}, ownedProcessPoll: () => {}, portOccupied: () => false, d08Run: emptyNamespaceRun,
         readDesiredReplicas: () => ({ ...Object.fromEntries(SIX.map((x) => [x, 0])), 'agent-worker': f.k.replicas }),
         agentPark: f.agentPark, logError: (m) => errors.push(m), exit: (c) => { exitCode ??= c; },
       });
@@ -914,6 +929,7 @@ function execFixture({ spawnImpl, observe, lease = true, session = true, timeout
     verifyImage: () => goodProof(),
     loadManifest: () => structuredClone(w.observation.deployment),
     processDeps: { pidAlive: () => true, readStartTicks: () => '100' },
+    readD08Inventory: ordinaryD08Inventory(NS_UID),
     timeouts: { normalMs: 2000, proofMs: 2000, settleMs: 30, killGraceMs: 30, ...(timeouts ?? {}) },
     acquireLock: (o) => {
       const h = acquireSlotOperationLock(o);
@@ -1098,6 +1114,44 @@ test('T06 identity lost or replaced after exec, unknown output, finalize failure
     assert.equal(r.classification.code, 'agent-exec-finalize-failed');
     assert.equal(g.releases, 1);
   } finally { g.cleanup(); }
+});
+
+const BAD_D08_INVENTORIES = {
+  unknown: () => ({ kind: 'unknown', reason: 'read-fault' }),
+  'orphan pod': (o) => {
+    const i = ordinaryD08Inventory(NS_UID)(o);
+    i.items = [{ kind: 'Pod', metadata: { name: 'game-api-orphan', namespace: o.namespace, uid: '00000000-0000-4000-8000-0000000000e1', labels: { app: 'game-api' } } }];
+    return i;
+  },
+  'marked enabled deployment': (o) => {
+    const i = ordinaryD08Inventory(NS_UID)(o);
+    i.items = [{
+      kind: 'Deployment',
+      metadata: { name: 'game-api', namespace: o.namespace, uid: '00000000-0000-4000-8000-0000000000a1', generation: 3, labels: { app: 'game-api', 'offscreen.dev/slot': o.slotId, 'offscreen.dev/owner': 'offscreen-dev', 'offscreen.rpg/profile': 'dev-slot' } },
+      spec: { replicas: 1, selector: { matchLabels: { app: 'game-api' } }, template: { metadata: { annotations: { 'offscreen.dev/d08-launch': 'x' } }, spec: { containers: [{ name: 'api', env: [{ name: 'D08_FIXTURE', value: 'x' }] }] } } },
+      status: { observedGeneration: 3 },
+    }];
+    return i;
+  },
+};
+
+test('D08 exec fence: unknown, orphan or enabled-marked inventory with absent D08 metadata refuses agent-exec-d08, no spawn', async () => {
+  for (const [key, inv] of Object.entries(BAD_D08_INVENTORIES)) {
+    const f = execFixture();
+    try {
+      f.deps.readD08Inventory = inv;
+      await assert.rejects(run(f, { beforeSpawn: () => assert.fail('journal must not run') }), (e) => e.id === 'agent-exec-d08', key);
+      assert.equal(f.spawns.length, 0, key);
+    } finally { f.cleanup(); }
+  }
+  const ok = execFixture();
+  try {
+    const r = run(ok);
+    ok.children.length || await new Promise((res) => setTimeout(res, 15));
+    ok.children[0]?.finish?.(OK_LINE, 0);
+    await r;
+    assert.equal(ok.spawns.length, 1, 'ordinary valid optional role still allowed');
+  } finally { ok.cleanup(); }
 });
 
 test('T06 refusals before any exec: wrong lease, missing session, unready, stale, foreign pod, foreign checkout, busy lock', async () => {
@@ -1965,3 +2019,12 @@ test('API-E1-12 T03 non-v4 history mission is refused before beforeSpawn/intent'
     assert.equal(hooks, 0, 'beforeSpawn must not run for a non-v4 mission');
   } finally { f.cleanup(); }
 });
+
+/** Complete raw D08 inventory for an ordinary owner: namespace present, no D08 role objects. */
+function ordinaryD08Inventory(uid) {
+  return (owner) => ({
+    kind: 'present',
+    namespace: { kind: 'Namespace', metadata: { name: owner.namespace, uid, labels: { 'offscreen.dev/slot': owner.slotId } } },
+    items: [],
+  });
+}

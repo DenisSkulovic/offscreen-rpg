@@ -29,6 +29,7 @@ import {
   DEV_RUNTIME_FRESHNESS_ROLES,
   observeSelectedSlotRuntimeRoles,
   readinessFromRemoteObservation,
+  resolveDevImageConfigIds,
 } from './dev-status.mjs';
 import { evaluateDevLoadedRuntimeReadiness } from '../../runtime/generation.mjs';
 
@@ -46,6 +47,8 @@ const RESERVED = Object.freeze(
   ]),
 );
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const IMAGE_ID = /(^|@)sha256:[a-f0-9]{64}$/;
+const CONTAINER_ID = /^[a-z0-9]+:\/\/[a-f0-9]{64}$/;
 const REVISION = 'deployment.kubernetes.io/revision';
 const PROBE_TIMEOUT_MS = 5000;
 const PROBE_MAX_BUFFER = 1024 * 1024;
@@ -466,7 +469,21 @@ function judge(ctx, inventory) {
       statuses[0].ready !== true ||
       !isCount(statuses[0].restartCount) ||
       typeof statuses[0].imageID !== 'string' ||
-      statuses[0].imageID === ''
+      !IMAGE_ID.test(statuses[0].imageID) ||
+      typeof statuses[0].containerID !== 'string' ||
+      !CONTAINER_ID.test(statuses[0].containerID) ||
+      typeof statuses[0].image !== 'string' ||
+      statuses[0].image === '' ||
+      !isObject(statuses[0].state) ||
+      !isObject(statuses[0].state.running) ||
+      typeof statuses[0].state.running.startedAt !== 'string'
+    )
+      return refuse('pod-container-mismatch');
+    const specContainer = pod.spec.containers[0];
+    if (
+      !isObject(specContainer) ||
+      typeof specContainer.image !== 'string' ||
+      specContainer.image === ''
     )
       return refuse('pod-container-mismatch');
 
@@ -520,15 +537,133 @@ function judge(ctx, inventory) {
       container,
       restartCount: statuses[0].restartCount,
       imageId: statuses[0].imageID,
+      containerId: statuses[0].containerID,
+      image: specContainer.image,
+      startedAt: statuses[0].state.running.startedAt,
     };
     evidence[key] = {
       service: svc.metadata.uid,
-      replicaSet: rsCur.metadata.uid,
+      replicaSet: {
+        uid: rsCur.metadata.uid,
+        name: rsCur.metadata.name,
+        generation: rsCur.metadata.generation,
+        observedGeneration: rsCur.status.observedGeneration,
+        revision,
+      },
+      deployment: {
+        generation: dm.generation,
+        observedGeneration: dep.status.observedGeneration,
+      },
       slices: slices.map((s) => s.metadata.uid).sort(),
+      endpoints: slices.flatMap((s) =>
+        s.endpoints.map((e) => e.targetRef.uid),
+      ),
     };
   }
   if (roles.api.uid === roles.web.uid) return refuse('role-uid-collision');
   return { roles, pods, evidence };
+}
+
+const PROBE_PATH = '/api/application/v1/fixtures/alpha';
+const PROBE_BODY = '{"code":"web_owner_required"}';
+const CONTENT_TYPE = 'application/json; charset=utf-8';
+const KUBE = ['--context', 'kind-offscreen-dev', '--request-timeout=5s'];
+
+/**
+ * Fixed in-Pod loopback probe script: literal alpha GET, no cookie/owner,
+ * manual redirects, no-store, <=5s, <=4096 bytes; prints one JSON line.
+ *
+ * @param {number} port
+ */
+function probeScript(port) {
+  return (
+    `(async()=>{const r=await fetch("http://127.0.0.1:${port}${PROBE_PATH}",` +
+    `{method:"GET",redirect:"manual",cache:"no-store",signal:AbortSignal.timeout(5000)});` +
+    `const c=[];let n=0;if(r.body){const d=r.body.getReader();for(;;){const x=await d.read();if(x.done)break;` +
+    `n+=x.value.byteLength;if(n>4096){await d.cancel();process.exit(1)}c.push(Buffer.from(x.value))}}` +
+    `const t=new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(c));` +
+    `process.stdout.write(JSON.stringify({status:r.status,marker:r.headers.get("x-offscreen-web-protocol"),` +
+    `contentType:r.headers.get("content-type"),owner:r.headers.has("x-offscreen-owner"),` +
+    `cookies:r.headers.getSetCookie().length,location:r.headers.has("location"),` +
+    `cache:r.headers.get("cache-control"),redirected:r.redirected,bytes:n,text:t}))})().catch(()=>process.exit(1))`
+  );
+}
+/** Fixed nonsecret slot/profile flag observation (web only). */
+const FLAG_SCRIPT =
+  'try{const f=JSON.parse(process.env.OFFSCREEN_D08_WEB_FIXTURE);' +
+  'process.stdout.write(JSON.stringify({profile:process.env.OFFSCREEN_WEB_PROFILE??null,' +
+  'version:f.version,slotId:f.slotId}))}catch{process.exit(1)}';
+
+/** @param {{status?: number|null, stdout?: unknown}} r */
+function parseJsonLine(r) {
+  if (!isObject(r) || r.status !== 0 || typeof r.stdout !== 'string') return null;
+  if (r.stdout.length > 8192) return null;
+  try {
+    const v = JSON.parse(r.stdout.trim());
+    return isObject(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Exact marked 428 web_owner_required through one loopback port in one Pod.
+ *
+ * @param {(args: string[]) => any} run
+ * @param {string} namespace
+ * @param {{name: string, container: string}} pod
+ * @param {number} port
+ */
+function probeMarked428(run, namespace, pod, port) {
+  const v = parseJsonLine(
+    run([
+      ...KUBE,
+      '-n',
+      namespace,
+      'exec',
+      `pod/${pod.name}`,
+      '-c',
+      pod.container,
+      '--',
+      'node',
+      '-e',
+      probeScript(port),
+    ]),
+  );
+  return (
+    v !== null &&
+    v.status === 428 &&
+    v.marker === '1' &&
+    v.contentType === CONTENT_TYPE &&
+    v.owner === false &&
+    v.cookies === 0 &&
+    v.location === false &&
+    v.redirected === false &&
+    typeof v.cache === 'string' &&
+    v.cache.includes('no-store') &&
+    v.text === PROBE_BODY &&
+    v.bytes === Buffer.byteLength(PROBE_BODY)
+  );
+}
+
+/**
+ * Exact config digest: the Pod's running imageID digest token must be one of
+ * the resolved accepted ids for the Pod spec image (no substring/tag match).
+ *
+ * @param {string} image @param {string} imageId @param {Function} resolve
+ * @returns {string | null} config/manifest digest token or null
+ */
+function exactConfigId(image, imageId, resolve) {
+  const token = String(imageId).match(/sha256:[a-f0-9]{64}$/)?.[0];
+  if (!token) return null;
+  let ids;
+  try {
+    ids = resolve(image);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(ids) || ids.length === 0) return null;
+  return ids.some((id) => id === token) ? token : null;
 }
 
 /**
@@ -537,7 +672,7 @@ function judge(ctx, inventory) {
  *
  * @param {{namespace: string, slotId: string, run: Function,
  *   resolveImageIds?: Function,
- *   pods: Record<string, {name: string, container: string}>}} input
+ *   pods: Record<string, {name: string, container: string, image?: string, imageId?: string}>}} input
  */
 export function observeD08PodReadiness(input) {
   const run = (/** @type {string[]} */ args) =>
@@ -547,30 +682,100 @@ export function observeD08PodReadiness(input) {
       timeoutMs: PROBE_TIMEOUT_MS,
       maxBuffer: PROBE_MAX_BUFFER,
     });
+  const resolve =
+    input.resolveImageIds ?? ((/** @type {string} */ i) => resolveDevImageConfigIds(i));
+  const notReady = { api: { ready: false }, web: { ready: false } };
   const apiRole = DEV_RUNTIME_FRESHNESS_ROLES.find((r) => r.role === 'api');
   if (!apiRole) return refuse('api-role-missing');
-  const observed = observeSelectedSlotRuntimeRoles({
-    namespace: input.namespace,
-    roles: [apiRole],
-    environmentId: input.slotId,
-    pods: { api: input.pods.api },
-    run,
-  });
-  const api = readinessFromRemoteObservation(
+  const { api: apiPod, web: webPod } = input.pods;
+
+  // Same actual resolved config digest for both exact Pods.
+  const configIds = {
+    api: exactConfigId(String(apiPod.image), String(apiPod.imageId), resolve),
+    web: exactConfigId(String(webPod.image), String(webPod.imageId), resolve),
+  };
+  if (configIds.api === null || configIds.web === null) return notReady;
+
+  const observeApi = () =>
+    observeSelectedSlotRuntimeRoles({
+      namespace: input.namespace,
+      roles: [apiRole],
+      environmentId: input.slotId,
+      pods: { api: { name: apiPod.name, container: apiPod.container } },
+      run,
+    }).api;
+  const apiBefore = observeApi();
+  const apiReady = readinessFromRemoteObservation(
     apiRole,
-    observed.api,
+    apiBefore,
     evaluateDevLoadedRuntimeReadiness,
     input.slotId,
   );
+  const webPair = { name: webPod.name, container: webPod.container };
   const webInput = collectWebDevServerReadiness({
     namespace: input.namespace,
     run,
-    resolveImageIds: input.resolveImageIds,
-    pod: input.pods.web,
+    resolveImageIds: resolve,
+    pod: webPair,
   });
-  const web = assessWebDevServerReadiness(webInput);
-  return { api: { ready: api.ready === true }, web: { ready: web.ready === true } };
+  const webReady = assessWebDevServerReadiness(webInput);
+  // Web must itself carry a resolved digest identical to the judged Pod's.
+  const webConfigOk =
+    Array.isArray(webInput.expectedConfigIds) &&
+    webInput.expectedConfigIds.includes(configIds.web) &&
+    webInput.pod?.imageId === webPod.imageId;
+
+  // Fixed nonsecret slot/profile flags of the loaded web artifact.
+  const flags = parseJsonLine(
+    run([
+      ...KUBE,
+      '-n',
+      input.namespace,
+      'exec',
+      `pod/${webPair.name}`,
+      '-c',
+      webPair.container,
+      '--',
+      'node',
+      '-e',
+      FLAG_SCRIPT,
+    ]),
+  );
+  const flagsOk =
+    flags !== null &&
+    flags.profile === 'dev-slot' &&
+    flags.version === 1 &&
+    flags.slotId === input.slotId;
+
+  const apiMarked =
+    apiReady.ready === true &&
+    probeMarked428(run, input.namespace, apiPod, 3001);
+  const webMarked =
+    webReady.ready === true &&
+    webConfigOk &&
+    flagsOk &&
+    probeMarked428(run, input.namespace, webPod, 3000);
+
+  // Receipt identity recheck around the probe: same loaded/desired evidence.
+  const apiAfter = observeApi();
+  const stable = same(apiBefore, apiAfter);
+  return {
+    api: { ready: apiMarked && stable },
+    web: { ready: webMarked },
+    evidence: {
+      api: { imageId: apiPod.imageId, configId: configIds.api },
+      web: { imageId: webPod.imageId, configId: configIds.web },
+    },
+  };
 }
+
+/** @param {any} p */
+const podInput = (p) => ({
+  name: p.name,
+  container: p.container,
+  image: p.image,
+  imageId: p.imageId,
+});
 
 /**
  * @param {{
@@ -594,7 +799,7 @@ export function observeD08Ready(args) {
       run,
       readInventory = readD08Inventory,
       readiness = observeD08PodReadiness,
-      resolveImageIds,
+      resolveImageIds = (/** @type {string} */ i) => resolveDevImageConfigIds(i),
       observeProcess = observeProcessIncarnation,
     } = args ?? {};
     if (
@@ -660,12 +865,19 @@ export function observeD08Ready(args) {
       run,
       resolveImageIds,
       pods: {
-        api: { name: first.pods.api.name, container: first.pods.api.container },
-        web: { name: first.pods.web.name, container: first.pods.web.container },
+        api: podInput(first.pods.api),
+        web: podInput(first.pods.web),
       },
     });
     if (!isObject(probe) || probe.api?.ready !== true || probe.web?.ready !== true)
       return refuse('runtime-not-ready');
+    for (const k of ['api', 'web']) {
+      if (
+        probe.evidence !== undefined &&
+        probe.evidence?.[k]?.imageId !== first.pods[k].imageId
+      )
+        return refuse('fence-drift');
+    }
 
     // Fence: the same exact objects after the probes, process still owned.
     const second = judge(ctx, readInventory(owner, { run }));

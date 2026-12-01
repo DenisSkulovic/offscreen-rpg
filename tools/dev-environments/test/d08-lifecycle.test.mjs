@@ -22,7 +22,8 @@ import {
   D08_PORT_ENV,
   D08_WEB_ENV,
 } from '../src/domain/d08-fixture.mjs';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { inspectD08Layout, readD08Inventory } from '../src/application/d08-zero-barrier.mjs';
 import { writeRegistry } from '../src/domain/dev-worktree-registry.mjs';
 
 const LAUNCH = '11111111-1111-4111-8111-111111111111';
@@ -383,6 +384,50 @@ test('launch: unreadable inventory (unknown) is never absence; no reconcile, no 
   }
 });
 
+
+/** Raw owned graph for status: zero (disabled) chain, or desired-one selected chain. */
+function rawStatusGraph({ selected = false, dropApiLaunch = false } = {}) {
+  const items = [];
+  for (const role of ['api', 'web']) {
+    const app = APPS[role];
+    const dep = deployment(role, { replicas: selected ? 1 : 0 });
+    const rsUid = `00000000-0000-4000-8000-0000000000c${role === 'api' ? 1 : 2}`;
+    const podUid = `00000000-0000-4000-8000-0000000000${role === 'api' ? 'a' : 'b'}3`;
+    const sv = svc(role);
+    const sl = slice(role);
+    if (selected) {
+      const c = dep.spec.template.spec.containers[0];
+      if (!(dropApiLaunch && role === 'api')) dep.spec.template.metadata.annotations[D08_LAUNCH_ANNOTATION] = 'launch-1';
+      if (role === 'api') c.env.push({ name: D08_API_ENV, value: 'x' }, { name: D08_NAMESPACE_ENV, value: NS }, { name: D08_PORT_ENV, value: '1' });
+      else c.env.push({ name: D08_WEB_ENV, value: 'y' });
+      dep.status = { observedGeneration: 3, replicas: 1, updatedReplicas: 1, readyReplicas: 1, availableReplicas: 1 };
+    }
+    const rs = {
+      kind: 'ReplicaSet',
+      metadata: { name: `${app}-rs`, namespace: NS, uid: rsUid, generation: 1, labels: lbl(app), ownerReferences: [{ kind: 'Deployment', name: app, uid: UIDS[role], controller: true }] },
+      spec: { replicas: selected ? 1 : 0 },
+      status: { observedGeneration: 1, ...(selected ? { replicas: 1 } : {}) },
+    };
+    items.push(dep, sv, rs, sl);
+    if (selected) {
+      items.push({
+        kind: 'Pod',
+        metadata: { name: `${app}-pod`, namespace: NS, uid: podUid, labels: lbl(app), ownerReferences: [{ kind: 'ReplicaSet', name: `${app}-rs`, uid: rsUid, controller: true }] },
+        spec: { containers: [{ name: role }] },
+        status: { phase: 'Running', conditions: [{ type: 'Ready', status: 'True' }] },
+      });
+      sl.endpoints = [{ conditions: { ready: true }, targetRef: { kind: 'Pod', name: `${app}-pod` } }];
+    }
+  }
+  return {
+    kind: 'present',
+    namespace: { kind: 'Namespace', metadata: { name: NS, uid: NS_UID, labels: { 'offscreen.dev/slot': SLOT } } },
+    items,
+  };
+}
+const rawStatusInventory = (session) =>
+  rawStatusGraph({ selected: session?.d08Fixture?.phase === 'active' });
+
 // ---- (6) status CLI ---------------------------------------------------------
 
 function statusFor(e, session, options = {}) {
@@ -394,6 +439,7 @@ function statusFor(e, session, options = {}) {
       readSession: () => session,
       processDeps: { pidAlive: () => true, readStartTicks: () => '5' },
       run: () => ({ status: 1, stdout: '' }),
+      readD08Inventory: () => rawStatusInventory(session),
       print: () => {},
       log: (l) => lines.push(l),
       ...options,
@@ -450,6 +496,38 @@ test('status CLI: active needs exact observation; unobserved or failed active is
     });
     assert.equal(observed, 1);
     assert.ok(!good.lines.some((l) => /D08/.test(l)), good.lines.join('|'));
+  } finally {
+    e.cleanup();
+  }
+});
+
+
+test('status CLI raw graph: partial, selected-residue and parked-with-selected are not ready; active selected continues', () => {
+  const e = env('status-raw');
+  try {
+    const active = sessionFor(e.worktree, { parked: false, released: false, d08Fixture: fixture('active') });
+    const noObserve = { readD08Handoff: () => ({}), observeD08Ready: () => assert.fail('must not observe') };
+    // partial: api launch annotation missing on a selected graph
+    const partial = statusFor(e, active, { ...noObserve, readD08Inventory: () => rawStatusGraph({ selected: true, dropApiLaunch: true }) });
+    assert.equal(partial.code, 2);
+    assert.ok(partial.lines.some((l) => /D08 layout/.test(l)), partial.lines.join('|'));
+    // selected residue with no D08 metadata (ordinary session)
+    const ordinary = sessionFor(e.worktree, { parked: false, released: false });
+    const orphan = statusFor(e, ordinary, { ...noObserve, readD08Inventory: () => rawStatusGraph({ selected: true }) });
+    assert.equal(orphan.code, 2);
+    assert.ok(orphan.lines.some((l) => /residue without active metadata/.test(l)), orphan.lines.join('|'));
+    // disabled metadata (parked) over a selected graph: not zero, not ready
+    const parked = sessionFor(e.worktree, { stopped: true, d08Fixture: fixture('disabled') });
+    const bad = statusFor(e, parked, { ...noObserve, readD08Inventory: () => rawStatusGraph({ selected: true }) });
+    assert.equal(bad.code, 2);
+    // parked disabled over the true zero graph continues; active over selected graph continues to S4a
+    const gone = { pidAlive: () => false, readStartTicks: () => null };
+    const ok = statusFor(e, parked, { ...noObserve, processDeps: gone });
+    assert.notEqual(ok.code, 2, ok.lines.join('|'));
+    let observed = 0;
+    const good = statusFor(e, active, { readD08Handoff: () => ({}), observeD08Ready: () => (observed += 1, { ok: true }) });
+    assert.equal(observed, 1);
+    assert.notEqual(good.code, 2, good.lines.join('|'));
   } finally {
     e.cleanup();
   }
@@ -574,7 +652,7 @@ function deployment(role, { enabled = false, generation = 3, replicas = 0 } = {}
         metadata: {
           annotations: enabled ? { [D08_LAUNCH_ANNOTATION]: 'id', other: 'keep' } : { other: 'keep' },
         },
-        spec: { containers: [{ name: 'main', image: 'img', env: envv }] },
+        spec: { containers: [{ name: role, image: 'img', env: envv }] },
       },
     },
     status: { observedGeneration: generation },
@@ -596,6 +674,14 @@ const slice = (role) => ({
     name: `${APPS[role]}-x`,
     namespace: NS,
     labels: { 'kubernetes.io/service-name': APPS[role] },
+    ownerReferences: [
+      {
+        kind: 'Service',
+        name: APPS[role],
+        uid: role === 'api' ? '00000000-0000-4000-8000-0000000000a2' : '00000000-0000-4000-8000-0000000000b2',
+        controller: true,
+      },
+    ],
   },
   endpoints: [],
 });
@@ -820,6 +906,57 @@ test('launch: failed observation or changed UID is never active; startup fails a
   }
 });
 
+test('launch: graph drift or session change between observation and active write never persists active', async () => {
+  const drifts = {
+    'role uid drift': (n) => okObs(4, n === 1 ? undefined : '66666666-6666-4666-8666-666666666666'),
+    'generation drift': (n) => okObs(n === 1 ? 4 : 5),
+    'pod drift': (n) => ({ ...okObs(4), pods: { api: { uid: `pod-${n}` } } }),
+    'unobservable second read': (n) => (n === 1 ? okObs(4) : { ok: false, reason: 'fence-drift' }),
+  };
+  for (const [name, make] of Object.entries(drifts)) {
+    const e = env(`reobs-${name.replace(/ /g, '-')}`);
+    try {
+      let n = 0;
+      const l = fullLaunch(e, fakeCluster(), {
+        exitAfterSession: false,
+        exitAfterReady: true,
+        observeD08Ready: () => make((n += 1)),
+      });
+      await l.p;
+      assert.ok(n >= 2, `${name}: reobserved ${n}`);
+      assert.notEqual(readSess(e)?.d08Fixture?.phase, 'active', name);
+      assert.ok(l.lines.includes('exit:1'), `${name}: ${l.lines.join('|')}`);
+    } finally {
+      e.cleanup();
+    }
+  }
+  // Session bytes changed after observation: refused, changed bytes untouched.
+  const e = env('reobs-session');
+  try {
+    let n = 0;
+    let changed = null;
+    const l = fullLaunch(e, fakeCluster(), {
+      exitAfterSession: false,
+      exitAfterReady: true,
+      observeD08Ready: ({ session }) => {
+        n += 1;
+        if (n === 1) {
+          changed = { ...readSess(e), marker: 'foreign-change' };
+          writeEnvironmentSession(e.sessionRoot, changed);
+        }
+        return okObs(4);
+      },
+    });
+    await l.p;
+    const s = readSess(e);
+    assert.notEqual(s?.d08Fixture?.phase, 'active');
+    assert.equal(n, 1, 'no second observation after session drift');
+    assert.ok(l.lines.includes('exit:1'), l.lines.join('|'));
+  } finally {
+    e.cleanup();
+  }
+});
+
 // ---- (D) pending abort never restores old clean parked ----------------------
 
 test('launch: pre-publication abort of a D08 attempt never restores the old clean parked session', async () => {
@@ -839,6 +976,368 @@ test('launch: pre-publication abort of a D08 attempt never restores the old clea
     assert.ok(!s.pendingSpawn);
     if (s.released === true) assert.equal(s.d08Fixture.phase, 'disabled');
     else assert.equal(s.d08Fixture.phase, 'park-incomplete');
+  } finally {
+    e.cleanup();
+  }
+});
+
+// ---- R01 T02: exact-prior custody (real files, real park/writer, no CAS fake) ----
+import { readFileSync as r01ReadFile, writeFileSync as r01WriteFile } from 'node:fs';
+import {
+  readEnvironmentSessionState as r01ReadState,
+  writeEnvironmentSessionVerified as r01WriteVerified,
+} from '../src/domain/dev-environment-session.mjs';
+
+function r01Fixture(label) {
+  const worktree = mkdtempSync(join(tmpdir(), `r01-${label}-`));
+  const root = environmentSessionRoot(join(worktree, 'registry'));
+  mkdirSync(root, { recursive: true });
+  const owner = { ...ownerFor(worktree), lease: null, resourceUids: {} };
+  const base = {
+    pid: 99,
+    processStartTicks: '5',
+    forwardPid: null,
+    forwardStartTicks: null,
+    slotId: SLOT,
+    namespace: owner.namespace,
+    gamePort: owner.ports.game,
+    tiltPort: owner.ports.tilt,
+    startedAt: '2026-01-01T00:00:00.000Z',
+    checkoutPath: worktree,
+    parked: false,
+    released: false,
+  };
+  writeEnvironmentSession(root, base);
+  const file = environmentSessionPath(root, SLOT);
+  const lock = { slotId: SLOT, isHeld: () => true };
+  const drift = () =>
+    r01WriteFile(file, JSON.stringify({ ...base, forwardPid: 4242, forwardStartTicks: '9' }));
+  const park = (extra = {}) => {
+    const calls = { signal: 0, scale: 0 };
+    const result = parkSelectedEnvironment({
+      owner,
+      sessionRoot: root,
+      session: r01ReadState(root, SLOT).session,
+      slotLock: lock,
+      processDeps: { pidAlive: () => false, readStartTicks: () => null },
+      signal: () => { calls.signal += 1; },
+      scaleRole: () => { calls.scale += 1; },
+      portOccupied: () => false,
+      ...extra,
+      ...(extra.scaleRole
+        ? { scaleRole: (...a) => { calls.scale += 1; return extra.scaleRole(...a); } }
+        : {}),
+    });
+    return { result, calls };
+  };
+  return { root, file, base, owner, lock, drift, park };
+}
+
+test('R01 T02 verified writer: exact-prior bytes or nothing is written', () => {
+  const fx = r01Fixture('cas');
+  const prior = r01ReadState(fx.root, SLOT);
+  assert.equal(typeof prior.rawText, 'string');
+  const expectedPrior = { state: 'present', rawText: prior.rawText };
+  fx.drift();
+  const bytesB = r01ReadFile(fx.file, 'utf8');
+  const refused = r01WriteVerified(fx.root, { ...fx.base, parkIncomplete: true }, { expectedPrior, slotLock: fx.lock });
+  assert.deepEqual(refused, { ok: false, reason: 'prior-mismatch' });
+  assert.equal(r01ReadFile(fx.file, 'utf8'), bytesB);
+  const noLock = r01WriteVerified(fx.root, fx.base, { expectedPrior: { state: 'present', rawText: bytesB } });
+  assert.equal(noLock.ok, false);
+  const ok = r01WriteVerified(fx.root, { ...fx.base, parkIncomplete: true }, { expectedPrior: { state: 'present', rawText: bytesB }, slotLock: fx.lock });
+  assert.equal(ok.ok, true);
+  assert.equal(r01ReadState(fx.root, SLOT).session.parkIncomplete, true);
+  const wrongMissing = r01WriteVerified(fx.root, fx.base, { expectedPrior: { state: 'missing' }, slotLock: fx.lock });
+  assert.equal(wrongMissing.ok, false);
+});
+
+test('R01 T02 invalid UTF-8 session is corrupt, not missing', () => {
+  const fx = r01Fixture('utf8');
+  r01WriteFile(fx.file, Buffer.from([0x7b, 0xff, 0xfe, 0x7d]));
+  assert.equal(r01ReadState(fx.root, SLOT).state, 'corrupt');
+});
+
+test('R01 T02 park: same-launch B before preflight leaves B untouched and effect-free', () => {
+  const fx = r01Fixture('pre');
+  const session = r01ReadState(fx.root, SLOT).session;
+  fx.drift();
+  const bytesB = r01ReadFile(fx.file, 'utf8');
+  const { result, calls } = fx.park({ session });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'custody_session_changed');
+  assert.deepEqual(calls, { signal: 0, scale: 0 });
+  assert.equal(r01ReadFile(fx.file, 'utf8'), bytesB);
+});
+
+test('R01 T02 park: B appearing during scale stops further scale, no stale write', () => {
+  const fx = r01Fixture('mid');
+  let n = 0;
+  const { result, calls } = fx.park({ scaleRole: () => { n += 1; if (n === 1) fx.drift(); } });
+  const bytesB = JSON.stringify({ ...fx.base, forwardPid: 4242, forwardStartTicks: '9' });
+  assert.equal(result.ok, false);
+  assert.equal(result.released, false);
+  assert.equal(calls.scale, 1);
+  assert.equal(r01ReadFile(fx.file, 'utf8'), bytesB);
+});
+
+test('R01 T02 park: B between failed scale and failure write is not overwritten', () => {
+  const fx = r01Fixture('fail');
+  const { result } = fx.park({ scaleRole: () => { fx.drift(); throw new Error('scale boom'); } });
+  const bytesB = JSON.stringify({ ...fx.base, forwardPid: 4242, forwardStartTicks: '9' });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'scale_incomplete');
+  assert.equal(r01ReadFile(fx.file, 'utf8'), bytesB);
+});
+
+test('R01 T02 park: positively owned scale failure persists incomplete under the lock', () => {
+  const fx = r01Fixture('own');
+  const { result } = fx.park({ scaleRole: () => { throw new Error('scale boom'); } });
+  assert.equal(result.reason, 'scale_incomplete');
+  const s = r01ReadState(fx.root, SLOT).session;
+  assert.equal(s.parkIncomplete, true);
+  assert.equal(s.released, false);
+});
+
+test('R01 T02 park: lost lock refuses before any effect', () => {
+  const fx = r01Fixture('lock');
+  const { result, calls } = fx.park({ slotLock: { slotId: SLOT, isHeld: () => false } });
+  assert.equal(result.ok, false);
+  assert.deepEqual(calls, { signal: 0, scale: 0 });
+});
+
+// ---- R01 T02: ordinary no-metadata launch/park with enabled or unknown inventory ----
+
+test('R01 T02 ordinary launch, no metadata, enabled inventory: no patch, reconcile, spawn or scale', async () => {
+  const e = env('noMeta-enabled');
+  try {
+    writeEnvironmentSession(e.sessionRoot, CLEAN_PARKED(e));
+    const cluster = fakeCluster({ enabled: true });
+    const scaled = [];
+    const l = fullLaunch(e, cluster, {
+      d08FixtureSelection: undefined,
+      scaleRole: (...a) => scaled.push(a),
+      exit: () => {},
+    });
+    await l.p.catch(() => {});
+    assert.deepEqual(cluster.log.filter((x) => x.startsWith('patch:')), []);
+    assert.equal(l.state.spawned, 0);
+    assert.equal(l.state.reconciled, 0);
+    assert.deepEqual(scaled, []);
+  } finally {
+    e.cleanup();
+  }
+});
+
+test('R01 T02 ordinary launch, no metadata, unknown inventory: no reconcile, spawn or scale', async () => {
+  const e = env('noMeta-unknown');
+  try {
+    writeEnvironmentSession(e.sessionRoot, CLEAN_PARKED(e));
+    const scaled = [];
+    const l = launch(e, {
+      d08FixtureSelection: undefined,
+      d08Run: () => ({ status: 1, stdout: '', stderr: 'no cluster' }),
+      scaleRole: (...a) => scaled.push(a),
+      exit: () => {},
+    });
+    await l.p.catch(() => {});
+    assert.equal(l.state.spawned, 0);
+    assert.equal(l.state.reconciled, 0);
+    assert.deepEqual(scaled, []);
+  } finally {
+    e.cleanup();
+  }
+});
+
+test('R01 T02 park preflight: ordinary no-metadata enabled inventory refuses before signal, scale or write', () => {
+  const e = env('park-enabled');
+  try {
+    const session = sessionFor(e.worktree, { parked: false, released: false });
+    writeEnvironmentSession(e.sessionRoot, session);
+    const before = readFileSync(environmentSessionPath(e.sessionRoot, SLOT), 'utf8');
+    const cluster = fakeCluster({ enabled: true });
+    let scaled = 0;
+    const result = parkSelectedEnvironment(
+      parkInput(e, session, {
+        scaleRole: () => {
+          scaled += 1;
+        },
+        d08Preflight: ({ owner }) => {
+          const lay = inspectD08Layout(owner, readD08Inventory(owner, { run: (a) => cluster.run(a) }), null);
+          return lay.ok && (lay.state === 'absent' || lay.state === 'disabled')
+            ? { ok: true }
+            : { ok: false, reason: lay.ok ? `${lay.state}-without-metadata` : lay.reason };
+        },
+      }),
+    );
+    assert.equal(result.ok, false);
+    assert.match(result.reason, /^d08_preflight:/);
+    assert.equal(scaled, 0);
+    assert.deepEqual(cluster.log.filter((x) => x.startsWith('patch:')), []);
+    assert.equal(readFileSync(environmentSessionPath(e.sessionRoot, SLOT), 'utf8'), before);
+  } finally {
+    e.cleanup();
+  }
+});
+
+test('R01 T02 rollback (production wiring): corrupt session and no-session enabled inventory never signal, scale or write', async () => {
+  const { rollbackFailedOwnedStartup } = await import('../src/application/dev-lifecycle.mjs');
+  const mk = (e, run) => ({
+    worktree: e.worktree,
+    owner: e.owner,
+    registryRoot: e.registryRoot,
+    reason: 'test',
+    v2: true,
+    workloadsTouched: true,
+    signal: () => assert.fail('no signal'),
+    pidAlive: () => false,
+    readStartTicks: () => null,
+    scaleRole: () => assert.fail('no scale'),
+    readDesiredReplicas: () => Object.fromEntries(LAB_RESOURCES.map((r) => [r, 0])),
+    portOccupied: () => false,
+    log: () => {},
+    slotLock: { slotId: SLOT, isHeld: () => true },
+    d08Run: run,
+  });
+  const e = env('rb-neg');
+  try {
+    // corrupt session is not absence
+    writeFileSync(environmentSessionPath(e.sessionRoot, SLOT), '{not json');
+    const corrupt = rollbackFailedOwnedStartup(mk(e, () => ({ status: 0, stdout: '' })));
+    assert.equal(corrupt.ok, false);
+    assert.match(corrupt.reason, /session-corrupt/);
+    // positive absent session + enabled residue refuses before scale
+    rmSync(environmentSessionPath(e.sessionRoot, SLOT));
+    const cluster = fakeCluster({ enabled: true });
+    const r = rollbackFailedOwnedStartup(mk(e, (a) => cluster.run(a)));
+    assert.equal(r.ok, false);
+    assert.match(r.reason, /d08_preflight/);
+    assert.deepEqual(cluster.log.filter((x) => x.startsWith('patch:')), []);
+  } finally {
+    e.cleanup();
+  }
+});
+
+test('R01 T02 launch: namespace UID replaced between the first and cold re-read refuses before spawn', async () => {
+  const e = env('uid-replaced');
+  try {
+    const cluster = fakeCluster();
+    let nsReads = 0;
+    const l = fullLaunch(e, cluster, {
+      exit: () => {},
+      d08Run: (a) => {
+        if (a.includes('namespace') && !a.includes('patch')) {
+          nsReads += 1;
+          if (nsReads > 1) {
+            const r = cluster.run(a);
+            return { ...r, stdout: r.stdout.replace(NS_UID, '77777777-7777-4777-8777-777777777777') };
+          }
+        }
+        return cluster.run(a);
+      },
+    });
+    await l.p.catch(() => {});
+    assert.ok(nsReads >= 2, `namespace reads ${nsReads}`);
+    assert.equal(l.state.spawned, 0);
+  } finally {
+    e.cleanup();
+  }
+});
+
+test('R01 T02 launch: same-launch B written between launch writes is never overwritten', async () => {
+  const e = env('launch-B');
+  try {
+    const cluster = fakeCluster();
+    const file = environmentSessionPath(e.sessionRoot, SLOT);
+    let bBytes = null;
+    const l = fullLaunch(e, cluster, {
+      exit: () => {},
+      // B lands after the pending intent write and before publication.
+      spawnFn: () => {
+        const cur = JSON.parse(readFileSync(file, 'utf8'));
+        bBytes = JSON.stringify({ ...cur, startedAt: '2030-01-01T00:00:00.000Z' });
+        writeFileSync(file, bBytes);
+        return fakeChild();
+      },
+    });
+    await l.p.catch(() => {});
+    assert.ok(bBytes !== null, l.lines.join('|'));
+    assert.equal(readFileSync(file, 'utf8'), bBytes);
+  } finally {
+    e.cleanup();
+  }
+});
+
+test('R01 T02 park: B appearing after a controlled own transition is untouched, no release or unlink', () => {
+  const e = env('park-after-own');
+  try {
+    const session = sessionFor(e.worktree, {
+      parked: false,
+      released: false,
+      d08Fixture: fixture('disabled'),
+    });
+    writeEnvironmentSession(e.sessionRoot, session);
+    const file = environmentSessionPath(e.sessionRoot, SLOT);
+    let bBytes = null;
+    let cleaned = 0;
+    let cleared = 0;
+    const result = parkSelectedEnvironment(
+      parkInput(e, session, {
+        slotLock: { slotId: SLOT, isHeld: () => true },
+        processDeps: { pidAlive: () => false, readStartTicks: () => null },
+        d08Barrier: () => ({ ok: true, state: 'disabled', roles: fixture('disabled').roles }),
+        clearReservation: () => {
+          cleared += 1;
+          // The own disabled write already succeeded; now B lands.
+          const own = JSON.parse(readFileSync(file, 'utf8'));
+          assert.equal(own.d08Fixture.phase, 'disabled');
+          bBytes = JSON.stringify({ ...own, startedAt: '2031-01-01T00:00:00.000Z' });
+          writeFileSync(file, bBytes);
+        },
+        d08Cleanup: () => {
+          cleaned += 1;
+          return true;
+        },
+      }),
+    );
+    assert.equal(cleared, 1);
+    assert.equal(result.ok, false);
+    assert.equal(result.released, false);
+    assert.equal(cleaned, 0);
+    assert.equal(readFileSync(file, 'utf8'), bBytes);
+  } finally {
+    e.cleanup();
+  }
+});
+
+test('R01 T02 rollback (production wiring): namespace UID replaced against the launch-bound UID never signals, scales or releases', async () => {
+  const { rollbackFailedOwnedStartup } = await import('../src/application/dev-lifecycle.mjs');
+  const e = env('rb-uid');
+  try {
+    const cluster = fakeCluster(); // namespace carries NS_UID
+    const logs = [];
+    const r = rollbackFailedOwnedStartup({
+      worktree: e.worktree,
+      owner: e.owner,
+      registryRoot: e.registryRoot,
+      reason: 'test',
+      v2: true,
+      workloadsTouched: true,
+      boundNamespaceUid: '77777777-7777-4777-8777-777777777777',
+      signal: () => assert.fail('no signal'),
+      pidAlive: () => false,
+      readStartTicks: () => null,
+      scaleRole: () => assert.fail('no scale'),
+      readDesiredReplicas: () => Object.fromEntries(LAB_RESOURCES.map((x) => [x, 0])),
+      portOccupied: () => false,
+      log: (l) => logs.push(l),
+      slotLock: { slotId: SLOT, isHeld: () => true },
+      d08Run: (a) => cluster.run(a),
+    });
+    assert.equal(r.ok, false);
+    assert.equal(r.parked, false);
+    assert.match(r.reason, /d08_preflight/);
+    assert.deepEqual(cluster.log.filter((x) => x.startsWith('patch:')), []);
   } finally {
     e.cleanup();
   }

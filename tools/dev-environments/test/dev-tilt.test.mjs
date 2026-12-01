@@ -1154,6 +1154,8 @@ function ownedLaunch(worktree, extra) {
         commandOnPath: () => true,
         probeLoopbackPortOccupied: alwaysFreeProbe,
         portOccupied: () => false,
+        // Raw inventory seam: namespace not found (positively absent).
+        d08Run: () => ({ status: 0, stdout: '' }),
         spawnFn: fakeSpawn(),
         reconcileDevSlot: async () => ({
           ok: true,
@@ -1477,7 +1479,7 @@ test('a fully ready startup stays up and does not scale', async () => {
   await harness.launch({
     collectStartupReadiness: async () => fullReadiness(),
   });
-  assert.deepEqual(harness.scaled, []);
+  assert.deepEqual(harness.scaled, [], harness.lines.join(' / '));
   assert.equal(
     harness.lines.some((line) => line.startsWith('startup-parked:')),
     false,
@@ -2286,7 +2288,7 @@ test('T02 publication failure with verified own child restores scoped base (abse
     } else {
       assert.equal(st.state, 'missing');
     }
-    assert.equal(fx.harness.lines.some((l) => l.startsWith('startup-')), true);
+    assert.equal(fx.harness.lines.some((l) => l.startsWith('startup-')), true, fx.harness.lines.join(' / '));
   }
 });
 
@@ -2733,7 +2735,7 @@ test('T02 automatic rollback: unknown or occupied ports never release; free does
     }),
     fingerprintDevImageContext: () => ({ ok: false, reason: 'boom' }),
   });
-  assert.ok(ok.harness.lines.some((l) => l.startsWith('startup-parked:')));
+  assert.ok(ok.harness.lines.some((l) => l.startsWith('startup-parked:')), ok.harness.lines.join(' / '));
 });
 
 test('T02 rollback production default observes both owned loopback ports', async () => {
