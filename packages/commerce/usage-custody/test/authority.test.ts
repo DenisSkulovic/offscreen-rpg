@@ -28,7 +28,10 @@ import {
   computeScopeSnapshotHash,
   isExplicitEmptySnapshot,
   parseScopeSnapshotInput,
+  publishScopeSnapshot,
+  semanticDefinitionKey,
 } from '../src/scope-policies.js';
+import { usageBudgetScopeCurrent, usageBudgetScopeRevision } from '../src/schema/authority.js';
 import type {
   ProtectedTargetIdentity,
   RouteAuthority,
@@ -1084,4 +1087,410 @@ test('platform policy parser accepts enabled fixture row', () => {
     enabled: true,
   });
   assert.equal(row.enabled, true);
+});
+
+// ---- IF-E1-19 T01: permanent tombstone transition (mocked publish) ----
+
+const RETIRE_ACCOUNT = '99999999-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+const DB_NOW = new Date('2026-12-01T10:00:00.123Z');
+const OLD_RETIRED_AT = '2026-06-01T00:00:00.000Z';
+
+function acctDef(id: string, over: Record<string, unknown> = {}) {
+  return {
+    id,
+    version: 1,
+    scope: 'account' as const,
+    metric: 'requests' as const,
+    limit: '100',
+    window: { kind: 'rolling' as const, durationSeconds: 3600 },
+    ...over,
+  } as BudgetScopeSnapshotV1['definitions'][number];
+}
+
+function acctSnap(
+  revision: number,
+  definitions: BudgetScopeSnapshotV1['definitions'],
+  retired: BudgetScopeSnapshotV1['retired'] = [],
+): BudgetScopeSnapshotV1 {
+  return {
+    schemaVersion: 1,
+    scope: 'account',
+    scopeKey: RETIRE_ACCOUNT,
+    revision,
+    definitions,
+    retired,
+  };
+}
+
+function platSnap(
+  revision: number,
+  definitions: BudgetScopeSnapshotV1['definitions'],
+  retired: BudgetScopeSnapshotV1['retired'] = [],
+): BudgetScopeSnapshotV1 {
+  return {
+    schemaVersion: 1,
+    scope: 'platform',
+    scopeKey: 'platform',
+    revision,
+    definitions: definitions.map((d) => ({ ...d, scope: 'platform' as const })),
+    retired: retired.map((r) => ({
+      ...r,
+      definition: { ...r.definition, scope: 'platform' as const },
+    })),
+  };
+}
+
+function publishMock(current: BudgetScopeSnapshotV1 | null) {
+  const inserts: Array<{ table: unknown; values: any }> = [];
+  const updates: unknown[] = [];
+  const chain = (rows: unknown[]) => {
+    const q: any = {
+      from(table: unknown) {
+        q.table = table;
+        return q;
+      },
+      where: () => q,
+      limit: () => q,
+      for: () => q,
+      then: (res: (v: unknown[]) => unknown, rej?: (e: unknown) => unknown) => {
+        const out =
+          q.table === usageBudgetScopeCurrent
+            ? current
+              ? [{ revision: current.revision }]
+              : []
+            : current
+              ? [
+                  {
+                    snapshot: current,
+                    snapshotHash: computeScopeSnapshotHash(current),
+                  },
+                ]
+              : [];
+        void rows;
+        return Promise.resolve(out).then(res, rej);
+      },
+    };
+    return q;
+  };
+  const tx: any = {
+    select: () => chain([]),
+    insert: (table: unknown) => ({
+      values: (values: any) => {
+        inserts.push({ table, values });
+        return { returning: async () => [{ revision: values.revision }] };
+      },
+    }),
+    update: () => ({
+      set: () => ({
+        where: () => ({
+          returning: async () => {
+            updates.push(1);
+            return [{ revision: 1 }];
+          },
+        }),
+      }),
+    }),
+  };
+  return { tx, inserts, updates };
+}
+
+async function publish(
+  current: BudgetScopeSnapshotV1 | null,
+  next: unknown,
+  expectedRevision: number | null,
+  scope: 'account' | 'platform' = 'account',
+) {
+  const mock = publishMock(current);
+  let historyCalls = 0;
+  let historyRequest: any = null;
+  const result = await publishScopeSnapshot(
+    mock.tx,
+    {
+      scope,
+      scopeKey: scope === 'platform' ? 'platform' : RETIRE_ACCOUNT,
+      expectedRevision,
+      snapshot: next,
+      operatorRole: 'if_e1_operator',
+      verifyHistory: async (_tx, request) => {
+        historyCalls += 1;
+        historyRequest = request;
+        return { kind: 'ok', value: undefined };
+      },
+    },
+    DB_NOW,
+  );
+  return { result, ...mock, historyCalls, historyRequest };
+}
+
+function assertNoWrite(r: Awaited<ReturnType<typeof publish>>) {
+  assert.equal(r.inserts.length, 0);
+  assert.equal(r.updates.length, 0);
+}
+
+test('account retirement: explicit marker is DB-stamped, prior markers byte-exact, receipt carries retired', async () => {
+  const prior = { definition: acctDef('old-one'), retiredAt: OLD_RETIRED_AT };
+  const current = acctSnap(2, [acctDef('keep'), acctDef('gone')], [prior]);
+  const next = acctSnap(
+    3,
+    [acctDef('keep')],
+    [
+      prior,
+      { definition: acctDef('gone'), retiredAt: '2000-01-01T00:00:00.000Z' },
+    ],
+  );
+  const r = await publish(current, next, 2);
+  assert.equal(r.result.kind, 'ok');
+  if (r.result.kind !== 'ok') return;
+  const stamped = {
+    definition: acctDef('gone'),
+    retiredAt: DB_NOW.toISOString(),
+  };
+  assert.deepEqual(r.result.value.retired, [stamped]);
+  const normalized = acctSnap(3, [acctDef('keep')], [prior, stamped]);
+  assert.equal(r.result.value.snapshotHash, computeScopeSnapshotHash(normalized));
+  assert.equal(r.inserts.length >= 1, true);
+  assert.equal(r.inserts[0]!.table, usageBudgetScopeRevision);
+  assert.equal(
+    JSON.stringify(r.inserts[0]!.values.snapshot),
+    JSON.stringify(normalized),
+  );
+  assert.equal(r.inserts[0]!.values.snapshotHash, r.result.value.snapshotHash);
+  assert.equal(r.historyCalls, 1);
+  assert.equal(r.historyRequest.dbNowMs, DB_NOW.getTime());
+  assert.equal(
+    JSON.stringify(r.historyRequest.nextSnapshot),
+    JSON.stringify(normalized),
+  );
+  assert.equal(r.result.value.publicationReceipt.snapshotHash, r.result.value.snapshotHash);
+});
+
+test('no retirement keeps the receipt shape without a retired field', async () => {
+  const current = acctSnap(1, [acctDef('keep')]);
+  const next = acctSnap(2, [acctDef('keep', { version: 2, limit: '200' })]);
+  const r = await publish(current, next, 1);
+  assert.equal(r.result.kind, 'ok');
+  if (r.result.kind !== 'ok') return;
+  assert.equal('retired' in r.result.value, false);
+});
+
+test('platform retirement is invalid-history before history and writes', async () => {
+  const current = platSnap(1, [acctDef('cap')]);
+  const next = platSnap(
+    2,
+    [],
+    [{ definition: acctDef('cap'), retiredAt: DB_NOW.toISOString() }],
+  );
+  const r = await publish(current, next, 1, 'platform');
+  assert.deepEqual(r.result, { kind: 'refused', code: 'invalid-history' });
+  assert.equal(r.historyCalls, 0);
+  assertNoWrite(r);
+});
+
+test('existing platform tombstone is carried unchanged without restamp', async () => {
+  const prior = { definition: acctDef('old'), retiredAt: OLD_RETIRED_AT };
+  const current = platSnap(1, [acctDef('cap')], [prior]);
+  const next = platSnap(2, [acctDef('cap')], [prior]);
+  const r = await publish(current, next, 1, 'platform');
+  assert.equal(r.result.kind, 'ok');
+  if (r.result.kind !== 'ok') return;
+  assert.equal('retired' in r.result.value, false);
+  assert.equal(r.inserts[0]!.values.snapshot.retired[0].retiredAt, OLD_RETIRED_AT);
+});
+
+const negatives: Array<[string, () => { current: BudgetScopeSnapshotV1; next: unknown; expected: number }]> = [
+  [
+    'omitted prior tombstone',
+    () => {
+      const prior = { definition: acctDef('old'), retiredAt: OLD_RETIRED_AT };
+      return {
+        current: acctSnap(1, [acctDef('keep')], [prior]),
+        next: acctSnap(2, [acctDef('keep')]),
+        expected: 1,
+      };
+    },
+  ],
+  [
+    'changed prior marker timestamp',
+    () => {
+      const prior = { definition: acctDef('old'), retiredAt: OLD_RETIRED_AT };
+      return {
+        current: acctSnap(1, [acctDef('keep')], [prior]),
+        next: acctSnap(2, [acctDef('keep')], [
+          { ...prior, retiredAt: '2026-06-02T00:00:00.000Z' },
+        ]),
+        expected: 1,
+      };
+    },
+  ],
+  [
+    'changed prior marker definition',
+    () => {
+      const prior = { definition: acctDef('old'), retiredAt: OLD_RETIRED_AT };
+      return {
+        current: acctSnap(1, [acctDef('keep')], [prior]),
+        next: acctSnap(2, [acctDef('keep')], [
+          { ...prior, definition: acctDef('old', { limit: '101' }) },
+        ]),
+        expected: 1,
+      };
+    },
+  ],
+  [
+    'same-ID reuse as active after retirement',
+    () => {
+      const prior = { definition: acctDef('old'), retiredAt: OLD_RETIRED_AT };
+      return {
+        current: acctSnap(1, [acctDef('keep')], [prior]),
+        next: acctSnap(2, [acctDef('keep'), acctDef('old', { version: 2 })], [prior]),
+        expected: 1,
+      };
+    },
+  ],
+  [
+    'same-ID reuse with marker dropped',
+    () => {
+      const prior = { definition: acctDef('old'), retiredAt: OLD_RETIRED_AT };
+      return {
+        current: acctSnap(1, [acctDef('keep')], [prior]),
+        next: acctSnap(2, [acctDef('keep'), acctDef('old')]),
+        expected: 1,
+      };
+    },
+  ],
+  [
+    'omission of active without tombstone',
+    () => ({
+      current: acctSnap(1, [acctDef('keep'), acctDef('gone')]),
+      next: acctSnap(2, [acctDef('keep')]),
+      expected: 1,
+    }),
+  ],
+  [
+    'invented tombstone for never-active ID',
+    () => ({
+      current: acctSnap(1, [acctDef('keep')]),
+      next: acctSnap(2, [acctDef('keep')], [
+        { definition: acctDef('ghost'), retiredAt: DB_NOW.toISOString() },
+      ]),
+      expected: 1,
+    }),
+  ],
+  [
+    'tombstone whose definition differs from previous active',
+    () => ({
+      current: acctSnap(1, [acctDef('keep'), acctDef('gone')]),
+      next: acctSnap(2, [acctDef('keep')], [
+        { definition: acctDef('gone', { limit: '5' }), retiredAt: DB_NOW.toISOString() },
+      ]),
+      expected: 1,
+    }),
+  ],
+  [
+    'initial publication inventing a retired marker',
+    () => ({
+      current: null as unknown as BudgetScopeSnapshotV1,
+      next: acctSnap(1, [acctDef('keep')], [
+        { definition: acctDef('ghost'), retiredAt: OLD_RETIRED_AT },
+      ]),
+      expected: null as unknown as number,
+    }),
+  ],
+  [
+    'same-revision alias of a retired definition under a new ID',
+    () => ({
+      current: acctSnap(1, [acctDef('keep'), acctDef('gone')]),
+      next: acctSnap(
+        2,
+        [acctDef('keep'), acctDef('fresh', { limit: '999' })],
+        [{ definition: acctDef('gone'), retiredAt: DB_NOW.toISOString() }],
+      ),
+      expected: 1,
+    }),
+  ],
+  [
+    'revision number mismatch',
+    () => ({
+      current: acctSnap(1, [acctDef('keep')]),
+      next: acctSnap(3, [acctDef('keep')]),
+      expected: 1,
+    }),
+  ],
+  [
+    'same-limit version bump',
+    () => ({
+      current: acctSnap(1, [acctDef('keep')]),
+      next: acctSnap(2, [acctDef('keep', { version: 2 })]),
+      expected: 1,
+    }),
+  ],
+  [
+    'limit change without version bump',
+    () => ({
+      current: acctSnap(1, [acctDef('keep')]),
+      next: acctSnap(2, [acctDef('keep', { limit: '5' })]),
+      expected: 1,
+    }),
+  ],
+];
+
+for (const [name, build] of negatives) {
+  test(`retirement integrity refuses invalid-history: ${name}`, async () => {
+    const { current, next, expected } = build();
+    const r = await publish(current, next, expected);
+    assert.deepEqual(r.result, { kind: 'refused', code: 'invalid-history' });
+    assert.equal(r.historyCalls, 0);
+    assertNoWrite(r);
+  });
+}
+
+test('stale expectedRevision is a conflict with no insert and no history call', async () => {
+  const current = acctSnap(2, [acctDef('keep'), acctDef('gone')]);
+  const next = acctSnap(
+    3,
+    [acctDef('keep')],
+    [{ definition: acctDef('gone'), retiredAt: DB_NOW.toISOString() }],
+  );
+  const r = await publish(current, next, 1);
+  assert.deepEqual(r.result, { kind: 'refused', code: 'conflict' });
+  assert.equal(r.historyCalls, 0);
+  assertNoWrite(r);
+});
+
+test('history refusal leaves no write and exact refusal code', async () => {
+  const mock = publishMock(acctSnap(1, [acctDef('keep'), acctDef('gone')]));
+  const result = await publishScopeSnapshot(
+    mock.tx,
+    {
+      scope: 'account',
+      scopeKey: RETIRE_ACCOUNT,
+      expectedRevision: 1,
+      snapshot: acctSnap(
+        2,
+        [acctDef('keep')],
+        [{ definition: acctDef('gone'), retiredAt: DB_NOW.toISOString() }],
+      ),
+      operatorRole: 'if_e1_operator',
+      verifyHistory: async () => ({ kind: 'refused', code: 'unresolved-liability' }),
+    },
+    DB_NOW,
+  );
+  assert.deepEqual(result, { kind: 'refused', code: 'unresolved-liability' });
+  assert.equal(mock.inserts.length, 0);
+});
+
+test('semanticDefinitionKey ignores ID, version and limit but not metric, selector or period', () => {
+  const a = acctDef('a');
+  assert.equal(
+    semanticDefinitionKey(a),
+    semanticDefinitionKey(acctDef('b', { version: 9, limit: '1' })),
+  );
+  assert.notEqual(semanticDefinitionKey(a), semanticDefinitionKey(acctDef('a', { metric: 'microusd' })));
+  assert.notEqual(
+    semanticDefinitionKey(a),
+    semanticDefinitionKey(acctDef('a', { selector: { route: 'r1' } })),
+  );
+  assert.notEqual(
+    semanticDefinitionKey(a),
+    semanticDefinitionKey(acctDef('a', { window: { kind: 'rolling', durationSeconds: 60 } })),
+  );
 });

@@ -24,6 +24,8 @@ export type ScopePublicationHistoryRequest = Readonly<{
   scopeKey: BudgetScopeKeyV1;
   nextSnapshot: BudgetScopeSnapshotV1;
   previousSnapshot: BudgetScopeSnapshotV1 | null;
+  /** DB instant captured once under the lock; set by publication. */
+  dbNowMs?: number;
 }>;
 
 export type ScopePublicationHistoryVerifier = (
@@ -53,6 +55,8 @@ export type PublishScopeSnapshotReceipt = Readonly<{
     snapshotHash: string;
     operatorRole: string;
   }>;
+  /** Newly committed canonical tombstones; present only when nonempty. */
+  retired?: readonly UsageBudgetRetirementV1[];
 }>;
 
 function refused<T = never>(code: CustodyCode): Result<T> {
@@ -77,9 +81,15 @@ function periodKey(window: UsageBudgetPolicyV1['window']): string {
   return `rolling:${window.durationSeconds}`;
 }
 
-function definitionStableKey(definition: UsageBudgetPolicyV1): string {
+/**
+ * Semantic identity of a definition independent of ID, version and limit:
+ * scope, metric (unit is implied by metric), normalized selector and
+ * normalized period. Exported for the history verifier only; it is not the
+ * accounting stable key.
+ */
+export function semanticDefinitionKey(definition: UsageBudgetPolicyV1): string {
   return [
-    definition.id,
+    definition.scope,
     definition.metric,
     selectorKey(definition.selector),
     periodKey(definition.window),
@@ -92,11 +102,12 @@ function definitionsCompatible(
 ): boolean {
   return (
     previous.id === next.id &&
-    previous.scope === next.scope &&
-    previous.metric === next.metric &&
-    selectorKey(previous.selector) === selectorKey(next.selector) &&
-    periodKey(previous.window) === periodKey(next.window)
+    semanticDefinitionKey(previous) === semanticDefinitionKey(next)
   );
+}
+
+function canonicalEqual(a: unknown, b: unknown): boolean {
+  return sha256CanonicalJson(a) === sha256CanonicalJson(b);
 }
 
 function validateRevisionTransition(input: {
@@ -131,70 +142,135 @@ function validateRevisionTransition(input: {
   return ok(nextRevision);
 }
 
-function validateStableDefinitionEvolution(input: {
+type EvolvedSnapshot = Readonly<{
+  snapshot: BudgetScopeSnapshotV1;
+  newlyRetired: readonly UsageBudgetRetirementV1[];
+}>;
+
+/**
+ * Private evolution validation. Returns the normalized next snapshot (newly
+ * retired markers stamped with the database instant, prior markers preserved
+ * exactly) or a refusal. Pure; performs no writes.
+ */
+function evolveScopeSnapshot(input: {
   previous: BudgetScopeSnapshotV1 | null;
   next: BudgetScopeSnapshotV1;
-}): Result<void> {
-  if (input.previous === null) {
-    return ok(undefined);
+  dbNow: Date;
+}): Result<EvolvedSnapshot> {
+  const { previous, next } = input;
+  if (previous === null) {
+    if (next.retired.length !== 0) {
+      return refused('invalid-history');
+    }
+    return ok({ snapshot: next, newlyRetired: [] });
   }
-  const previousById = new Map(
-    input.previous.definitions.map((definition) => [
-      definition.id,
-      definition,
-    ]),
+  const previousById = new Map(previous.definitions.map((d) => [d.id, d]));
+  const previousRetiredById = new Map(
+    previous.retired.map((entry) => [entry.definition.id, entry]),
   );
-  const nextById = new Map(
-    input.next.definitions.map((definition) => [definition.id, definition]),
+  const nextById = new Map(next.definitions.map((d) => [d.id, d]));
+  const nextRetiredById = new Map(
+    next.retired.map((entry) => [entry.definition.id, entry]),
   );
 
-  for (const [id, previousDefinition] of previousById) {
-    const nextDefinition = nextById.get(id);
-    if (!nextDefinition) {
-      return refused('invalid-history');
-    }
-    if (!definitionsCompatible(previousDefinition, nextDefinition)) {
-      return refused('invalid-history');
-    }
-    if (previousDefinition.version === nextDefinition.version) {
-      if (
-        previousDefinition.limit !== nextDefinition.limit ||
-        JSON.stringify(previousDefinition) !== JSON.stringify(nextDefinition)
-      ) {
-        return refused('invalid-history');
-      }
-      continue;
-    }
-    if (nextDefinition.version !== previousDefinition.version + 1) {
-      return refused('invalid-history');
-    }
-  }
-
-  const previousRetired = new Map(
-    input.previous.retired.map((entry) => [entry.definition.id, entry]),
-  );
-  for (const entry of input.next.retired) {
-    const existing = previousRetired.get(entry.definition.id);
+  // Permanent tombstones: every prior marker survives exactly.
+  for (const [id, prior] of previousRetiredById) {
+    const carried = nextRetiredById.get(id);
     if (
-      existing &&
-      (existing.retiredAt !== entry.retiredAt ||
-        JSON.stringify(existing.definition) !== JSON.stringify(entry.definition))
+      !carried ||
+      nextById.has(id) ||
+      carried.retiredAt !== prior.retiredAt ||
+      !canonicalEqual(carried.definition, prior.definition)
     ) {
       return refused('invalid-history');
     }
   }
 
-  const previousKeys = new Set(
-    input.previous.definitions.map((definition) => definitionStableKey(definition)),
-  );
-  for (const definition of input.next.definitions) {
-    const key = definitionStableKey(definition);
-    if (previousKeys.has(key) && !previousById.has(definition.id)) {
+  // Active definitions: retained immutably, or retired by explicit marker.
+  for (const [id, previousDefinition] of previousById) {
+    const nextDefinition = nextById.get(id);
+    if (nextDefinition) {
+      if (nextRetiredById.has(id)) {
+        return refused('invalid-history');
+      }
+      if (!definitionsCompatible(previousDefinition, nextDefinition)) {
+        return refused('invalid-history');
+      }
+      if (previousDefinition.version === nextDefinition.version) {
+        if (!canonicalEqual(previousDefinition, nextDefinition)) {
+          return refused('invalid-history');
+        }
+        continue;
+      }
+      if (
+        nextDefinition.version !== previousDefinition.version + 1 ||
+        previousDefinition.limit === nextDefinition.limit ||
+        !canonicalEqual(
+          { ...previousDefinition, version: 0, limit: '' },
+          { ...nextDefinition, version: 0, limit: '' },
+        )
+      ) {
+        return refused('invalid-history');
+      }
+      continue;
+    }
+    // Removed: needs a new explicit tombstone with the exact prior definition.
+    const marker = nextRetiredById.get(id);
+    if (
+      !marker ||
+      previousRetiredById.has(id) ||
+      !canonicalEqual(marker.definition, previousDefinition)
+    ) {
+      return refused('invalid-history');
+    }
+    // E1 conservatively forbids every new platform retirement at this seam.
+    if (previous.scope === 'platform') {
       return refused('invalid-history');
     }
   }
 
-  return ok(undefined);
+  // No tombstone without a previous active definition.
+  const stampedAt = input.dbNow.toISOString();
+  const newlyRetired: UsageBudgetRetirementV1[] = [];
+  const normalizedRetired: UsageBudgetRetirementV1[] = [];
+  for (const entry of next.retired) {
+    const prior = previousRetiredById.get(entry.definition.id);
+    if (prior) {
+      normalizedRetired.push(prior);
+      continue;
+    }
+    if (!previousById.has(entry.definition.id)) {
+      return refused('invalid-history');
+    }
+    const stamped: UsageBudgetRetirementV1 = {
+      definition: entry.definition,
+      retiredAt: stampedAt,
+    };
+    newlyRetired.push(stamped);
+    normalizedRetired.push(stamped);
+  }
+
+  // New active IDs: never a retired ID, never an immediate alias of a
+  // definition retired in this same revision.
+  const newlyRetiredKeys = new Set(
+    newlyRetired.map((entry) => semanticDefinitionKey(entry.definition)),
+  );
+  for (const definition of next.definitions) {
+    if (previousById.has(definition.id)) {
+      continue;
+    }
+    if (
+      previousRetiredById.has(definition.id) ||
+      newlyRetiredKeys.has(semanticDefinitionKey(definition))
+    ) {
+      return refused('invalid-history');
+    }
+  }
+
+  return ok({
+    snapshot: { ...next, retired: normalizedRetired },
+    newlyRetired,
+  });
 }
 
 function validateRetirementMarkers(
@@ -248,8 +324,8 @@ export async function publishScopeSnapshot(
   if (parsed.kind !== 'ok') {
     return parsed;
   }
-  const nextSnapshot = parsed.value;
-  const retirementCheck = validateRetirementMarkers(nextSnapshot);
+  const proposedSnapshot = parsed.value;
+  const retirementCheck = validateRetirementMarkers(proposedSnapshot);
   if (retirementCheck.kind !== 'ok') {
     return retirementCheck;
   }
@@ -271,26 +347,30 @@ export async function publishScopeSnapshot(
     scope: request.scope,
     scopeKey: request.scopeKey,
     expectedRevision: request.expectedRevision,
-    nextSnapshot,
+    nextSnapshot: proposedSnapshot,
     previous: previousSnapshot,
   });
   if (revisionResult.kind !== 'ok') {
     return revisionResult;
   }
 
-  const evolution = validateStableDefinitionEvolution({
+  const evolution = evolveScopeSnapshot({
     previous: previousSnapshot,
-    next: nextSnapshot,
+    next: proposedSnapshot,
+    dbNow,
   });
   if (evolution.kind !== 'ok') {
     return evolution;
   }
+  const nextSnapshot = evolution.value.snapshot;
+  const newlyRetired = evolution.value.newlyRetired;
 
   const historyResult = await request.verifyHistory(tx, {
     scope: request.scope,
     scopeKey: request.scopeKey,
     nextSnapshot,
     previousSnapshot,
+    dbNowMs: dbNow.getTime(),
   });
   if (historyResult.kind !== 'ok') {
     return historyResult;
@@ -356,6 +436,7 @@ export async function publishScopeSnapshot(
     revision: revisionResult.value,
     snapshotHash,
     publicationReceipt,
+    ...(newlyRetired.length > 0 ? { retired: newlyRetired } : {}),
   });
 }
 

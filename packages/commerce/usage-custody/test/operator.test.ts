@@ -1056,3 +1056,14 @@ test('operator publication wires the frozen authority verifier, not the null def
   assert.doesNotMatch(source, /verifyHistory:\s*verifyScopePublicationHistory/);
   assert.doesNotMatch(source, /verifyScopePublicationHistory/);
 });
+
+test('operator publication captures one DB instant and passes it to publication (source-only gate)', () => {
+  const source = readFileSync(path.resolve(__dirname, '../../src/operator.ts'), 'utf8');
+  assert.equal((source.match(/readDbNow\(tx\)/g) ?? []).length >= 1, true);
+  assert.match(
+    source,
+    /return publishScopeSnapshot\(\s*tx,[\s\S]*?verifyHistory,\s*\},\s*dbNow,\s*\);/,
+  );
+  const publishBlock = source.slice(source.indexOf('publishScopeSnapshot: async'), source.indexOf('bindGrant: async'));
+  assert.doesNotMatch(publishBlock, /Date\.now|new Date\(\)/);
+});
