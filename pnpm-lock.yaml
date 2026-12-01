@@ -263,6 +263,9 @@ importers:
       '@offscreen/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@offscreen/lab-support':
+        specifier: workspace:*
+        version: link:../../packages/lab-support
       '@types/node':
         specifier: 22.20.3
         version: 22.20.3
