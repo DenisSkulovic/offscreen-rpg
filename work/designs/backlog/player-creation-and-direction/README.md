@@ -1,6 +1,6 @@
 # PX-D05 | Creation and creative direction
 
-**Standing:** deferred Design candidate, not selected, investigated, ratified, ready or commissioned. **Owner:** product owner with affected feature/authority owners; design/planning owner-assigned. **Origin:** [Player Experience E1 workshop, main `b19dd938175de165d2183b370f7246a925742625`](https://github.com/DenisSkulovic/offscreen-rpg/commit/b19dd938175de165d2183b370f7246a925742625), 2026-11-30; [active dossier](../../open/player-experience-renewal/README.md) and [programme](../../../undertakings/open/player-experience/UNDERTAKING.md).
+**Standing:** deferred Design candidate, not selected, investigated, ratified, ready or commissioned. **Owner:** product owner with affected feature/authority owners; design/planning owner-assigned. **Origin:** [Player Experience E1 workshop, main `b19dd938175de165d2183b370f7246a925742625`](https://github.com/DenisSkulovic/offscreen-rpg/commit/b19dd938175de165d2183b370f7246a925742625), 2026-11-30; [active dossier](../../archive/player-experience-renewal/README.md) and [programme](../../../undertakings/open/player-experience/UNDERTAKING.md).
 
 **Candidate bounded outcome:** Deepen the supported one-prompt creation path, real prepared experience discovery where admitted, optional creative configuration and Storyteller selection/direction where supported. Preserve user prompt and exact launch identity; distinguish creative preferences from authority. Do not build an author marketplace or a private Workbench browser.
 

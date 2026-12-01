@@ -31,7 +31,7 @@ Neither is necessary for offline first-playable E1 construction. Neither is sele
 
 ## Other deferred investigations
 
-Player Experience Renewal E1 has been [reactivated](../open/player-experience-renewal/README.md) as an independent bounded product-surface investigation. No successor Change is commissioned.
+Player Experience Renewal E1 has been [reactivated](../archive/player-experience-renewal/README.md) as an independent bounded product-surface investigation. No successor Change is commissioned.
 
 | Dossier | Deferred reason | Reactivation trigger | Owner / provenance |
 | --- | --- | --- | --- |

@@ -23,7 +23,15 @@ export function StoryLaunchForm({
   viewerId: string;
   presets?: StoryLaunchPreset[];
 }) {
-  const { phase, beginLaunch, refreshStatus } = useStoryLaunch(viewerId);
+  const {
+    phase,
+    checking,
+    canSubmit,
+    beginLaunch,
+    refreshStatus,
+    acknowledgeReady,
+    createAnother,
+  } = useStoryLaunch(viewerId);
   const baseId = useId();
   const [prompt, setPrompt] = useState('');
   const [world, setWorld] = useState<'original' | 'source-bound' | ''>('');
@@ -34,9 +42,20 @@ export function StoryLaunchForm({
     Record<string, 'original' | 'source-bound' | ''>
   >({});
 
-  const pending = phase.kind === 'submitting' || phase.kind === 'polling';
-  const locked =
-    pending || phase.kind === 'attention' || phase.kind === 'ready';
+  const pending =
+    phase.kind === 'submitting' || phase.kind === 'polling' || checking;
+  const locked = !canSubmit;
+
+  function onCreateAnother() {
+    // Local input is cleared only after the exact pointer removal succeeded.
+    if (!createAnother()) {
+      return;
+    }
+    setPrompt('');
+    setWorld('');
+    setPresetPrompts({});
+    setCustomizeWorld({});
+  }
 
   async function launchCustom() {
     if (locked) {
@@ -249,7 +268,10 @@ export function StoryLaunchForm({
 
       <StoryLaunchStatus
         phase={phase}
+        checking={checking}
         onCheckStatus={() => void refreshStatus()}
+        onAcknowledgeReady={acknowledgeReady}
+        onCreateAnother={onCreateAnother}
       />
     </div>
   );

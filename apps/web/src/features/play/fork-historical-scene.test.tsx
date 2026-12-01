@@ -15,11 +15,16 @@ import {
 } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { captureResourceGate } from '@/src/shared/api/resource-read-authority';
 import { historicalSceneSchema } from '@offscreen/story-interface/stories';
 import { makeCampaign } from '@/src/test/campaign-fixtures';
 import { fixtureIds } from '@/src/test/story-fixtures';
-import { StoryHistoryView } from './history';
+import {
+  StoryHistoryContent,
+  StoryHistoryView,
+  useStoryHistoryCustody,
+} from './history';
 import { createHash } from 'node:crypto';
 import { historicalForkStoryId } from './historical-fork-story-id';
 
@@ -406,11 +411,13 @@ describe('historical scene fork panel', () => {
     renderHistory();
     await user.click(screen.getByRole('button', { name: 'Read saved passages' }));
     await user.click(screen.getByRole('button', { name: /37\. Quay at dusk/ }));
+    // A domain 404 is a checkpoint refusal: exact Check, no checkpoint actions.
     await waitFor(() => {
       expect(
-        screen.getByText(/not an independent fork point/i),
+        screen.getByRole('button', { name: 'Check saved scene' }),
       ).toBeInTheDocument();
     });
+    expect(screen.getByText('You stand on the quay at dusk.')).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Fork from this scene' }),
     ).not.toBeInTheDocument();
@@ -468,5 +475,165 @@ describe('historical fork owner race (NEXT-E1-11)', () => {
     await new Promise((r) => setTimeout(r, 250));
     expect(push).not.toHaveBeenCalled();
     expect(puts).toBe(1);
+  });
+});
+
+/* ---- renewed explicit handoff (PX-E1-07 T02/T03) ---- */
+
+const modeNow = { current: true };
+
+function ExplicitJournal({ selectOther }: { selectOther: boolean }) {
+  const queryClient = useQueryClient();
+  const owner = useWebOwner();
+  const custody = useStoryHistoryCustody(viewerId, storyId);
+  const root = captureResourceGate(
+    queryClient,
+    { viewerId, storyId, kind: 'snapshot' },
+    owner.renderCapture,
+  );
+  return (
+    <>
+      {selectOther ? (
+        <button
+          type="button"
+          onClick={() => custody.select({ id: passage80, sequence: 80 })}
+        >
+          switch selection
+        </button>
+      ) : null}
+      <StoryHistoryContent
+        viewerId={viewerId}
+        storyId={storyId}
+        custody={custody}
+        admission={{ root, isCurrentMode: () => modeNow.current }}
+      />
+    </>
+  );
+}
+
+function renderExplicit() {
+  modeNow.current = true;
+  const queryClient = newOwner().queryClient;
+  return render(
+    <OwnerShell>
+      <QueryClientProvider client={queryClient}>
+        <ExplicitJournal selectOther />
+      </QueryClientProvider>
+    </OwnerShell>,
+  );
+}
+
+function childSnapshot(id: string) {
+  return {
+    id,
+    revision: 1,
+    viewVersion: 1,
+    canRespond: true,
+    items: [],
+    decision: null,
+    waiting: null,
+    lineage: { sourceStoryId: storyId, sourcePassageId: passage37, sourceSequence: 37 },
+    current: {
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      content: { version: 1, title: 'Child opening', paragraphs: ['The fork begins.'] },
+      interaction: null,
+    },
+    resolution: null,
+  };
+}
+
+function useExplicitFixtures(putReply: () => Promise<ShimReply> | ShimReply) {
+  const stableId = historicalForkStoryIdSync(storyId, 37);
+  const puts = { count: 0 };
+  server.use(
+    http.get(`/api/stories/${storyId}/history`, () =>
+      HttpResponse.json({
+        items: [
+          {
+            id: passage80,
+            sequence: 80,
+            content: { version: 1, title: 'Later bell', paragraphs: ['Later.'] },
+          },
+          {
+            id: passage37,
+            sequence: 37,
+            content: { version: 1, title: 'Quay at dusk', paragraphs: ['You stand on the quay.'] },
+          },
+        ],
+        nextBefore: null,
+      }),
+    ),
+    http.get(`/api/stories/${storyId}/scenes/37`, () => HttpResponse.json(makeScene37Historical())),
+    http.put(`/api/stories/${storyId}/forks/${stableId}`, async () => {
+      puts.count += 1;
+      return putReply();
+    }),
+  );
+  return { stableId, puts };
+}
+
+async function openScene37(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Read saved passages' }));
+  await user.click(await screen.findByRole('button', { name: /37\. Quay at dusk/ }));
+  const fork = await screen.findByRole('button', { name: 'Fork from this scene' });
+  await waitFor(() => expect(fork).toBeEnabled());
+  return fork;
+}
+
+describe('explicit Journal fork handoff', () => {
+  it('settles to an explicit Open link without navigating, and double click sends one PUT', async () => {
+    const user = userEvent.setup();
+    const fx = useExplicitFixtures(async () => {
+      await delay(20);
+      return HttpResponse.json(childSnapshot(historicalForkStoryIdSync(storyId, 37)));
+    });
+    renderExplicit();
+    const fork = await openScene37(user);
+    fork.click();
+    fork.click();
+    const link = await screen.findByRole('link', { name: 'Open the new story' });
+    expect(link).toHaveAttribute('href', `/play/${fx.stableId}`);
+    expect(fx.puts.count).toBe(1);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('a wrong returned story id is not accepted (negative)', async () => {
+    const user = userEvent.setup();
+    const fx = useExplicitFixtures(() =>
+      HttpResponse.json(childSnapshot('11111111-1111-4111-8111-111111111111')),
+    );
+    renderExplicit();
+    await user.click(await openScene37(user));
+    await waitFor(() => expect(fx.puts.count).toBe(1));
+    await new Promise((r) => setTimeout(r, 80));
+    expect(screen.queryByRole('link', { name: 'Open the new story' })).not.toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('a selection change while the ACK is pending yields no Open link or navigation (negative)', async () => {
+    const user = userEvent.setup();
+    const fx = useExplicitFixtures(async () => {
+      await delay(60);
+      return HttpResponse.json(childSnapshot(historicalForkStoryIdSync(storyId, 37)));
+    });
+    renderExplicit();
+    await user.click(await openScene37(user));
+    await waitFor(() => expect(fx.puts.count).toBe(1));
+    await user.click(screen.getByRole('button', { name: 'switch selection' }));
+    await new Promise((r) => setTimeout(r, 200));
+    expect(screen.queryByRole('link', { name: 'Open the new story' })).not.toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('a closed mode before click sends no PUT (negative)', async () => {
+    const user = userEvent.setup();
+    const fx = useExplicitFixtures(() => HttpResponse.json(childSnapshot(historicalForkStoryIdSync(storyId, 37))));
+    renderExplicit();
+    const fork = await openScene37(user);
+    modeNow.current = false; // stale rendered admission now fails isCurrentMode
+    await user.click(fork);
+    await new Promise((r) => setTimeout(r, 60));
+    expect(fx.puts.count).toBe(0);
+    expect(push).not.toHaveBeenCalled();
   });
 });

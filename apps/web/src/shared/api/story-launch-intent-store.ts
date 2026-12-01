@@ -25,93 +25,172 @@ function storageKey(viewerId: string) {
   return `${storagePrefix}:${viewerId}`;
 }
 
-function readRaw(viewerId: string): unknown {
-  if (typeof sessionStorage === 'undefined') {
-    return null;
-  }
+export type LaunchSlot =
+  | { kind: 'absent' }
+  | { kind: 'present'; pointer: LaunchPointer }
+  | { kind: 'expired'; raw: string }
+  | { kind: 'invalid'; raw: string }
+  | { kind: 'unavailable' };
+
+type RawRead = { ok: true; raw: string | null } | { ok: false };
+
+function readStored(viewerId: string): RawRead {
   try {
-    const raw = sessionStorage.getItem(storageKey(viewerId));
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Unconditional removal for this viewer's own expired/corrupt entry only. */
-function removeLaunchKey(viewerId: string) {
-  if (typeof sessionStorage === 'undefined') {
-    return;
-  }
-  sessionStorage.removeItem(storageKey(viewerId));
-}
-
-export async function loadLaunchPointer(
-  capture: OwnerCapture,
-  viewerId: string,
-  request?: StoryLaunchRequest,
-): Promise<LaunchPointer | null> {
-  assertCurrentOwner(capture);
-  const raw = readRaw(viewerId);
-  const parsed = launchPointerSchema.safeParse(raw);
-  if (!parsed.success) {
-    if (raw !== null) {
-      removeLaunchKey(viewerId);
+    if (typeof sessionStorage === 'undefined') {
+      return { ok: false };
     }
-    return null;
+    return { ok: true, raw: sessionStorage.getItem(storageKey(viewerId)) };
+  } catch {
+    return { ok: false };
+  }
+}
+
+function classify(raw: string, viewerId: string): LaunchSlot {
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return { kind: 'invalid', raw };
+  }
+  const parsed = launchPointerSchema.safeParse(json);
+  if (!parsed.success || parsed.data.viewerId !== viewerId) {
+    return { kind: 'invalid', raw };
   }
   if (Date.now() - parsed.data.createdAt > TTL_MS) {
-    removeLaunchKey(viewerId);
-    return null;
+    return { kind: 'expired', raw };
   }
-  if (parsed.data.viewerId !== viewerId) {
-    removeLaunchKey(viewerId);
-    return null;
-  }
-  if (request && parsed.data.requestHash !== undefined) {
-    const digest = await hashStoryLaunchRequest(request);
-    // The hash is async: a delayed digest must not touch storage for a stale owner.
-    assertCurrentOwner(capture);
-    if (parsed.data.requestHash !== digest) {
-      clearLaunchPointer(capture, parsed.data);
-      return null;
-    }
-  }
-  return parsed.data;
+  return { kind: 'present', pointer: parsed.data };
 }
 
-export function saveLaunchPointer(capture: OwnerCapture, pointer: LaunchPointer) {
+/** Read-only discriminated view of the slot; never mutates storage. */
+export function readLaunchSlot(capture: OwnerCapture, viewerId: string): LaunchSlot {
   assertCurrentOwner(capture);
-  if (typeof sessionStorage === 'undefined') {
-    return;
+  const read = readStored(viewerId);
+  if (!read.ok) {
+    return { kind: 'unavailable' };
   }
-  sessionStorage.setItem(storageKey(pointer.viewerId), JSON.stringify(pointer));
+  if (read.raw === null) {
+    return { kind: 'absent' };
+  }
+  return classify(read.raw, viewerId);
 }
 
 /**
- * Exact compare-remove: active capture and the stored pointer must serialize
- * identically to the caller's pointer (operationId/hash/createdAt). Another
- * incarnation's pointer is never deleted. Returns whether removed.
+ * Remove the key only while it still holds exactly `raw`, then require
+ * absence on re-read. A replacement written meanwhile is never erased.
+ */
+function compareRemoveRaw(viewerId: string, raw: string): boolean {
+  try {
+    const before = readStored(viewerId);
+    if (!before.ok || before.raw !== raw) {
+      return false;
+    }
+    sessionStorage.removeItem(storageKey(viewerId));
+    const after = readStored(viewerId);
+    return after.ok && after.raw === null;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Synchronous conditional reservation: only verified absence (an expired or
+ * invalid entry is compare-removed and re-read absent first). Succeeds only
+ * when the exact serialized bytes read back. No cross-tab atomicity claim.
+ */
+export function reserveLaunchPointer(
+  capture: OwnerCapture,
+  viewerId: string,
+  pointer: LaunchPointer,
+): boolean {
+  assertCurrentOwner(capture);
+  const mine = launchPointerSchema.safeParse(pointer);
+  if (
+    !mine.success ||
+    mine.data.viewerId !== viewerId ||
+    Date.now() - mine.data.createdAt > TTL_MS
+  ) {
+    return false;
+  }
+  const slot = readLaunchSlot(capture, viewerId);
+  if (slot.kind === 'expired' || slot.kind === 'invalid') {
+    if (!compareRemoveRaw(viewerId, slot.raw)) {
+      return false;
+    }
+  } else if (slot.kind !== 'absent') {
+    return false;
+  }
+  const recheck = readStored(viewerId);
+  if (!recheck.ok || recheck.raw !== null) {
+    return false;
+  }
+  const serialized = JSON.stringify(mine.data);
+  try {
+    sessionStorage.setItem(storageKey(viewerId), serialized);
+  } catch {
+    return false;
+  }
+  const back = readStored(viewerId);
+  return back.ok && back.raw === serialized;
+}
+
+/**
+ * Transitional wrapper: returns the valid pointer only. Expired/invalid
+ * entries are compare-removed; a differing request digest never clears.
+ * Callers compare status instead (04 migrates to readLaunchSlot).
+ */
+export async function loadLaunchPointer(
+  capture: OwnerCapture,
+  viewerId: string,
+  _request?: StoryLaunchRequest,
+): Promise<LaunchPointer | null> {
+  const slot = readLaunchSlot(capture, viewerId);
+  if (slot.kind === 'present') {
+    return slot.pointer;
+  }
+  if (slot.kind === 'expired' || slot.kind === 'invalid') {
+    compareRemoveRaw(viewerId, slot.raw);
+  }
+  return null;
+}
+
+/**
+ * Transitional wrapper over reserveLaunchPointer: never overwrites an
+ * occupied slot and throws when the pointer is not verified, so a caller
+ * cannot proceed to dispatch on an unconfirmed pointer.
+ */
+export function saveLaunchPointer(capture: OwnerCapture, pointer: LaunchPointer) {
+  if (!reserveLaunchPointer(capture, pointer.viewerId, pointer)) {
+    throw new Error('launch pointer reservation failed');
+  }
+}
+
+/**
+ * Exact compare-remove: the stored raw value must decode to the caller's
+ * pointer identity. Returns true only when removed and re-read absent.
+ * Another pointer is never deleted.
  */
 export function clearLaunchPointer(
   capture: OwnerCapture,
   pointer: LaunchPointer,
 ): boolean {
   assertCurrentOwner(capture);
-  if (typeof sessionStorage === 'undefined') {
+  const mine = launchPointerSchema.safeParse(pointer);
+  if (!mine.success) {
     return false;
   }
-  const key = storageKey(pointer.viewerId);
-  const stored = launchPointerSchema.safeParse(readRaw(pointer.viewerId));
-  const mine = launchPointerSchema.safeParse(pointer);
+  const read = readStored(pointer.viewerId);
+  if (!read.ok || read.raw === null) {
+    return false;
+  }
+  const slot = classify(read.raw, pointer.viewerId);
   if (
-    !stored.success ||
-    !mine.success ||
-    JSON.stringify(stored.data) !== JSON.stringify(mine.data)
+    slot.kind !== 'present' ||
+    JSON.stringify(slot.pointer) !== JSON.stringify(mine.data)
   ) {
     return false;
   }
-  sessionStorage.removeItem(key);
-  return true;
+  return compareRemoveRaw(pointer.viewerId, read.raw);
 }
 
 export function parseLaunchPointer(raw: unknown): LaunchPointer | null {

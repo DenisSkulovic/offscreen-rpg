@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -246,5 +246,168 @@ test('WR07B T05: launch negatives for owner, conflict, and id mismatch', async (
       () => seam.putLaunch({ ownerId, operationId, body: conflicting }),
       (error) => error instanceof StoryError && error.code === 'conflict',
     );
+  });
+});
+const GUARD_TABLES = [
+  'story',
+  'story_launch',
+  'storyteller_writer_mission',
+  'storyteller_operation',
+  'storyteller_usage_allocation',
+  'storyteller_publication',
+];
+
+async function snapshotDurable(database, storageRoot) {
+  const client = database.db.$client;
+  const counts = {};
+  for (const table of GUARD_TABLES) {
+    const result = await client.query(
+      `SELECT count(*)::int AS n FROM "${table}"`,
+    );
+    counts[table] = result.rows[0].n;
+  }
+  const objects = (await readdir(storageRoot, { recursive: true })).sort();
+  return { counts, objects };
+}
+
+test('PX-E1-01 T02: legacy opening guard rejects oversize openings with no durable side effects', async () => {
+  await withDisposable(async (database) => {
+    const storageRoot = await mkdtemp(join(tmpdir(), 'px-e1-01-t02-'));
+    const storage = new LocalDocumentStore(storageRoot);
+    const seam = createGameAuthoritySeam(database, { documentStore: storage });
+    const ownerId = `user_${randomUUID()}`;
+    await insertUser(database, ownerId);
+    await seedLaunchGrant(database, ownerId);
+
+    const admittedId = randomUUID();
+    const admittedRequest = storyLaunchRequestSchema.parse({
+      operationId: admittedId,
+      source: { kind: 'prompt', prompt: 'a'.repeat(6000) },
+    });
+    const admitted = await seam.putLaunch({
+      ownerId,
+      operationId: admittedId,
+      body: admittedRequest,
+    });
+    assert.equal(admitted.state, 'ready');
+    const admittedBefore = await seam.getLaunch({
+      ownerId,
+      operationId: admittedId,
+    });
+
+    const rejectedRequests = [
+      { kind: 'prompt', prompt: 'a'.repeat(6001) },
+      { kind: 'prompt', prompt: 'a'.repeat(15000) },
+      { kind: 'prompt', prompt: 'a'.repeat(24000) },
+      {
+        kind: 'preset',
+        presetId: 'px-e1-01-preset',
+        presetRootHash: 'a'.repeat(64),
+        customPrompt: 'b'.repeat(6001),
+      },
+    ];
+    for (const source of rejectedRequests) {
+      const operationId = randomUUID();
+      const body = storyLaunchRequestSchema.parse({ operationId, source });
+      const before = await snapshotDurable(database, storageRoot);
+      await assert.rejects(
+        () => seam.putLaunch({ ownerId, operationId, body }),
+        (error) =>
+          error instanceof StoryError &&
+          error.code === 'invalid' &&
+          error.reason === 'legacy_opening_prompt_unsupported',
+      );
+      const after = await snapshotDurable(database, storageRoot);
+      assert.deepEqual(after, before);
+      const rows = await database.db
+        .select()
+        .from(storyLaunch)
+        .where(eq(storyLaunch.operationId, operationId));
+      assert.equal(rows.length, 0);
+      await assert.rejects(
+        () => seam.getLaunch({ ownerId, operationId }),
+        (error) => error instanceof StoryError && error.code === 'not_found',
+      );
+    }
+
+    const admittedAfter = await seam.getLaunch({
+      ownerId,
+      operationId: admittedId,
+    });
+    assert.deepEqual(admittedAfter, admittedBefore);
+    assert.equal(await countStories(database, ownerId), 1);
+
+    // 24001 fails input parsing before the guard.
+    assert.equal(
+      storyLaunchRequestSchema.safeParse({
+        operationId: randomUUID(),
+        source: { kind: 'prompt', prompt: 'a'.repeat(24001) },
+      }).success,
+      false,
+    );
+    const parseId = randomUUID();
+    await assert.rejects(
+      () =>
+        seam.putLaunch({
+          ownerId,
+          operationId: parseId,
+          body: {
+            operationId: parseId,
+            source: { kind: 'prompt', prompt: 'a'.repeat(24001) },
+          },
+        }),
+      (error) =>
+        error instanceof StoryError &&
+        error.code === 'invalid' &&
+        error.reason === undefined,
+    );
+
+    // Precedence retained: owner scope and id mismatch precede the guard.
+    const otherId = `user_${randomUUID()}`;
+    await insertUser(database, otherId);
+    await assert.rejects(
+      () =>
+        seam.putLaunch({
+          ownerId: otherId,
+          operationId: admittedId,
+          body: admittedRequest,
+        }),
+      (error) => error instanceof StoryError && error.code === 'not_found',
+    );
+    const oversize = storyLaunchRequestSchema.parse({
+      operationId: randomUUID(),
+      source: { kind: 'prompt', prompt: 'a'.repeat(6001) },
+    });
+    await assert.rejects(
+      () =>
+        seam.putLaunch({
+          ownerId,
+          operationId: randomUUID(),
+          body: oversize,
+        }),
+      (error) => error instanceof StoryError && error.code === 'conflict',
+    );
+
+    // Uncustomized preset keeps its fallback opening: the guard must not fire.
+    const presetId = randomUUID();
+    const preset = storyLaunchRequestSchema.parse({
+      operationId: presetId,
+      source: {
+        kind: 'preset',
+        presetId: 'px-e1-01-preset',
+        presetRootHash: 'a'.repeat(64),
+      },
+    });
+    try {
+      await seam.putLaunch({ ownerId, operationId: presetId, body: preset });
+    } catch (error) {
+      assert.ok(
+        !(
+          error instanceof StoryError &&
+          error.reason === 'legacy_opening_prompt_unsupported'
+        ),
+        'uncustomized preset must not hit the legacy opening guard',
+      );
+    }
   });
 });

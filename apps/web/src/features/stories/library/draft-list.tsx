@@ -1,5 +1,6 @@
 'use client';
 
+import { useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { draftsListInfiniteOptions } from '@/src/shared/api/drafts-list-query';
@@ -9,18 +10,32 @@ import { Action } from '@/src/shared/ui/action';
 import { SystemNotice } from '@/src/shared/ui/system-notice';
 import '../stories-library.css';
 
-export function DraftList({ viewerId }: { viewerId: string }) {
+/**
+ * Single list query owner. Each mount owns its own flight guard so a rapid
+ * second explicit request cannot start a second page fetch.
+ */
+export function useDraftList(viewerId: string) {
   const owner = useWebOwner();
   const capture = owner.renderCapture;
-  const {
-    data,
-    error,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-    isPending,
-  } = useInfiniteQuery(draftsListInfiniteOptions(capture, viewerId));
-  const items = flattenUniqueById(data?.pages);
+  const query = useInfiniteQuery(draftsListInfiniteOptions(capture, viewerId));
+  const items = flattenUniqueById(query.data?.pages);
+  const flight = useRef(false);
+  const { fetchNextPage } = query;
+  const loadNext = useCallback(async () => {
+    if (flight.current) return;
+    flight.current = true;
+    try {
+      await fetchNextPage();
+    } finally {
+      flight.current = false;
+    }
+  }, [fetchNextPage]);
+  return { query, items, loadNext };
+}
+
+export function DraftList({ viewerId }: { viewerId: string }) {
+  const { query, items, loadNext } = useDraftList(viewerId);
+  const { error, hasNextPage, isFetchingNextPage, isPending } = query;
   const pending = isPending || isFetchingNextPage;
   const verifiedEmpty = !isPending && !error && items.length === 0;
 
@@ -70,7 +85,7 @@ export function DraftList({ viewerId }: { viewerId: string }) {
             if (isFetchingNextPage) {
               return;
             }
-            void fetchNextPage();
+            void loadNext();
           }}
         >
           {isFetchingNextPage ? 'Loading…' : 'More drafts'}

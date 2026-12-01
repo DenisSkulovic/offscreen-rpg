@@ -42,7 +42,7 @@ const config: StorybookConfig = {
     viteConfig.build ??= {};
     viteConfig.build.commonjsOptions = {
       ...viteConfig.build.commonjsOptions,
-      include: [/node_modules/, /packages[\\/](contracts|game|documents)/],
+      include: [/node_modules/, /packages[\\/](contracts|game|documents|story-interface)/],
       transformMixedEsModules: true,
     };
     return viteConfig;

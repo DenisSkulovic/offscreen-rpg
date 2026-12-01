@@ -1,18 +1,40 @@
 'use client';
 
 import type { HistoricalScene } from '@offscreen/story-interface/stories';
-import { useForkHistoricalScene } from './use-fork-historical-scene';
+import Link from 'next/link';
+import {
+  useForkHistoricalScene,
+  type ForkHandoff,
+} from './use-fork-historical-scene';
 
-export function ForkHistoricalScene({
+/** Mount identity is exact story, sequence, passage and checkpoint hash. */
+export function ForkHistoricalScene(props: {
+  sourceStoryId: string;
+  scene: HistoricalScene;
+  handoff?: ForkHandoff | undefined;
+}) {
+  const { sourceStoryId, scene } = props;
+  return (
+    <ForkHistoricalSceneBody
+      key={`${sourceStoryId}:${scene.asOfSequence}:${scene.current.id}:${scene.checkpointHash}`}
+      {...props}
+    />
+  );
+}
+
+function ForkHistoricalSceneBody({
   sourceStoryId,
   scene,
+  handoff,
 }: {
   sourceStoryId: string;
   scene: HistoricalScene;
+  handoff?: ForkHandoff | undefined;
 }) {
-  const { fork, pending, forked, ready } = useForkHistoricalScene({
+  const { fork, pending, forked, ready, openStoryId } = useForkHistoricalScene({
     sourceStoryId,
     scene,
+    handoff,
   });
   const options =
     scene.current.interaction?.specification.kind === 'choice.v1'
@@ -72,6 +94,11 @@ export function ForkHistoricalScene({
       >
         Fork from this scene
       </button>
+      {handoff && openStoryId ? (
+        <Link href={`/play/${openStoryId}`} prefetch={false}>
+          Open the new story
+        </Link>
+      ) : null}
     </section>
   );
 }

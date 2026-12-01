@@ -1,6 +1,6 @@
 # PX-D04 | Reader and narrative memory
 
-**Standing:** deferred Design candidate, not selected, investigated, ratified, ready or commissioned. **Owner:** product owner with affected feature/authority owners; design/planning owner-assigned. **Origin:** [Player Experience E1 workshop, main `b19dd938175de165d2183b370f7246a925742625`](https://github.com/DenisSkulovic/offscreen-rpg/commit/b19dd938175de165d2183b370f7246a925742625), 2026-11-30; [active dossier](../../open/player-experience-renewal/README.md) and [programme](../../../undertakings/open/player-experience/UNDERTAKING.md).
+**Standing:** deferred Design candidate, not selected, investigated, ratified, ready or commissioned. **Owner:** product owner with affected feature/authority owners; design/planning owner-assigned. **Origin:** [Player Experience E1 workshop, main `b19dd938175de165d2183b370f7246a925742625`](https://github.com/DenisSkulovic/offscreen-rpg/commit/b19dd938175de165d2183b370f7246a925742625), 2026-11-30; [active dossier](../../archive/player-experience-renewal/README.md) and [programme](../../../undertakings/open/player-experience/UNDERTAKING.md).
 
 **Candidate bounded outcome:** Deepen the actual story reader and source-faithful historical navigation: comfortable long prose, responsive choices, return orientation and useful history access. Add compact recall/overview or contextual lenses only where authorized evidence exists. No mandatory character, book, chapters, map or arbitrary fork expansion.
 

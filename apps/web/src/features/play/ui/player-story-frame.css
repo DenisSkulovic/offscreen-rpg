@@ -1,0 +1,235 @@
+/* PX-E1-08: new reader root only. No global or legacy story-frame changes. */
+.player-story-frame {
+  --px-reader-bg: #ffffff;
+  --px-reader-ink: #111111;
+  --px-reader-muted: #444444;
+  --px-reader-quiet: #555555;
+  --px-accent: #1d4e89;
+  --px-action-ink: #ffffff;
+  --px-focus: #1d4e89;
+  --px-chrome-focus: #1d4e89;
+  --px-status: #7a3b00;
+  --px-chrome-bg: #ffffff;
+  --px-chrome-ink: #111111;
+  --px-chrome-muted: #444444;
+  --px-option-bg: #ffffff;
+  --px-option-ink: #111111;
+  --px-option-muted: #444444;
+  --px-option-edge: #555555;
+
+  /* Legacy leaf aliases */
+  --sf-bg: var(--px-reader-bg);
+  --sf-stage: var(--px-reader-bg);
+  --sf-stage-edge: var(--px-option-edge);
+  --sf-ink: var(--px-reader-ink);
+  --sf-ink-muted: var(--px-reader-muted);
+  --sf-ink-quiet: var(--px-reader-quiet);
+  --sf-action: var(--px-accent);
+  --sf-action-ink: var(--px-action-ink);
+  --sf-focus: var(--px-focus);
+  --sf-status-attention: var(--px-status);
+  --sf-separator: var(--px-option-edge);
+  --sf-font-narrative: var(--reader-serif, Georgia, serif);
+  --sf-font-ui: 'Segoe UI', 'Helvetica Neue', sans-serif;
+  --sf-measure: var(--reader-measure, 40rem);
+  --sf-gap: var(--space-stack, 1rem);
+  --sf-pad: var(--space-pad, 1rem);
+  --sf-paper-ink: var(--px-reader-ink);
+  --sf-paper-muted: var(--px-reader-muted);
+  --sf-paper-quiet: var(--px-reader-quiet);
+  --sf-option-bg: var(--px-option-bg);
+  --sf-option-ink: var(--px-option-ink);
+  --sf-option-edge: var(--px-option-edge);
+  --sf-option-muted: var(--px-option-muted);
+  --sf-choice-muted: var(--px-option-muted);
+  --sf-choice-accent: var(--px-accent);
+  --sf-choice-ink: var(--px-option-ink);
+  --sf-choice-emphasis: 0;
+  --sf-vignette: 0;
+  --sf-texture: 0;
+
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: var(--sf-pad);
+  color: var(--px-reader-ink);
+  background: var(--px-reader-bg);
+  font-family: var(--sf-font-ui);
+}
+
+.player-story-frame *,
+.player-story-frame *::before,
+.player-story-frame *::after {
+  box-sizing: border-box;
+}
+
+.player-story-frame a,
+.player-story-frame button,
+.player-story-frame summary,
+.player-story-frame [tabindex] {
+  outline-color: var(--px-focus);
+}
+
+.player-story-frame :focus-visible {
+  outline: 3px solid var(--px-focus);
+  outline-offset: 2px;
+}
+
+/* Beats the global non-Action rule (0,2,1) in app/style.css. */
+.player-story-frame.player-story-frame a:focus-visible,
+.player-story-frame.player-story-frame button:focus-visible,
+.player-story-frame.player-story-frame summary:focus-visible {
+  outline: 3px solid var(--px-focus);
+  outline-offset: 2px;
+}
+
+/* Header chrome can sit on a different surface than the reader plates. */
+.player-story-frame.player-story-frame .player-story-frame__head a:focus-visible,
+.player-story-frame.player-story-frame .player-story-frame__head button:focus-visible,
+.player-story-frame.player-story-frame .player-story-frame__head summary:focus-visible {
+  outline-color: var(--px-chrome-focus);
+}
+
+/* Reader choices: the global button:not(.action) rule (0,1,1) in app/style.css
+   outranks the legacy .story-frame__intention base (0,1,0). Re-assert the
+   reader's own option tokens at (0,2,0); filled/quiet variants follow at (0,3,0). */
+.player-story-frame .story-frame__intention {
+  display: block;
+  width: 100%;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--px-option-edge);
+  border-radius: 0.2rem;
+  background: var(--px-option-bg);
+  color: var(--px-option-ink);
+  font: 600 1rem / 1.35 var(--sf-font-ui);
+}
+
+.player-story-frame .story-frame__intention[data-surface='quiet'] {
+  background: transparent;
+}
+
+.player-story-frame .story-frame__intention[data-surface='filled'] {
+  background: var(--sf-choice-accent, var(--sf-action));
+  color: var(--sf-choice-ink, var(--sf-action-ink));
+  border-color: var(--sf-choice-accent, var(--sf-action));
+}
+
+.player-story-frame .story-frame__intention[data-surface='luminous'],
+.player-story-frame .story-frame__intention[data-surface='outline'] {
+  border-color: var(--sf-choice-accent, var(--sf-action));
+}
+
+.player-story-frame__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--px-chrome-ink);
+  background: var(--px-chrome-bg);
+}
+
+.player-story-frame__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin: 0;
+  color: var(--px-chrome-muted);
+}
+
+.player-story-frame__nav {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.player-story-frame__nav a {
+  overflow-wrap: anywhere;
+  color: var(--px-chrome-ink);
+}
+
+.player-story-frame__nav a[aria-current='page'] {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.player-story-frame__situation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  justify-content: space-between;
+}
+
+.player-story-frame__status {
+  color: var(--px-status);
+}
+
+.player-story-frame__arrival button {
+  color: var(--px-action-ink);
+  background: var(--px-accent);
+  border: 1px solid var(--px-accent);
+  padding: 0.35rem 0.75rem;
+  font: inherit;
+}
+
+.player-story-frame__panel {
+  max-width: var(--sf-measure);
+  margin: 0 auto;
+  color: var(--px-reader-ink);
+  background: var(--px-reader-bg);
+}
+
+.player-story-frame__panel[hidden],
+.player-story-frame__panel[inert] {
+  display: none;
+}
+
+.player-story-frame__panel:focus {
+  outline: none;
+}
+
+.player-story-frame__passage[data-fade='true'] {
+  animation: player-story-frame-fade 240ms ease-out 1;
+}
+
+.player-story-frame__memory {
+  color: var(--px-reader-muted);
+}
+
+.player-story-frame__details {
+  margin-top: 1.5rem;
+  color: var(--px-reader-muted);
+}
+
+@keyframes player-story-frame-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-story-frame__passage[data-fade='true'] {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .player-story-frame :focus-visible,
+  .player-story-frame.player-story-frame a:focus-visible,
+  .player-story-frame.player-story-frame button:focus-visible,
+  .player-story-frame.player-story-frame summary:focus-visible,
+  .player-story-frame.player-story-frame .player-story-frame__head a:focus-visible,
+  .player-story-frame.player-story-frame .player-story-frame__head button:focus-visible,
+  .player-story-frame.player-story-frame .player-story-frame__head summary:focus-visible {
+    outline-color: Highlight;
+  }
+
+  .player-story-frame__arrival button {
+    border-color: ButtonText;
+  }
+}

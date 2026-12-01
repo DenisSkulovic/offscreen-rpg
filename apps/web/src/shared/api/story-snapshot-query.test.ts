@@ -2,14 +2,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { queryKeys } from './query-keys';
 import {
   playStorySnapshotQueryOptions,
+  readPlayStorySnapshot,
   storySnapshotQueryOptions,
 } from './story-snapshot-query';
 import { shouldRetryQuery } from './query-defaults';
 import {
   allocateStorySnapshotEpoch,
+  peekStorySnapshotEpoch,
   writeStorySnapshot,
 } from './story-snapshot-write';
 import { WebOwnerInactive } from './web-owner';
+import {
+  getResourceGate,
+  recordResourceRead,
+  type ResourceRef,
+} from './resource-read-authority';
 import { makeStorySnapshot, fixtureIds } from '@/src/test/story-fixtures';
 import {
   deferred,
@@ -222,5 +229,117 @@ describe('query retry policy', () => {
     expect(shouldRetryQuery(0, new WebOwnerInactive())).toBe(false);
     expect(shouldRetryQuery(0, Object.assign(new Error('x'), { status: 503 }))).toBe(true);
     expect(shouldRetryQuery(1, Object.assign(new Error('x'), { status: 503 }))).toBe(false);
+  });
+});
+
+describe('guarded snapshot read authority', () => {
+  const ref: ResourceRef = {
+    viewerId,
+    storyId: fixtureIds.storyId,
+    kind: 'snapshot',
+  };
+  const refused = (o: ReturnType<typeof makeBoundOwner>) =>
+    getResourceGate(o.queryClient, ref).refused;
+
+  it('fresh hydration through both options accepts and stays open', async () => {
+    const owner = makeBoundOwner();
+    install(() => markedResponse(owner.capture.ref.tag, { body: pendingStory(3, 'Fresh') }));
+    const a = await owner.queryClient.fetchQuery(
+      storySnapshotQueryOptions(owner.capture, viewerId, fixtureIds.storyId),
+    );
+    expect(a.viewVersion).toBe(3);
+    expect(refused(owner)).toBe(false);
+    expect(peekEpoch(owner)).toBeGreaterThan(0);
+  });
+
+  function peekEpoch(o: ReturnType<typeof makeBoundOwner>) {
+    return peekStorySnapshotEpoch(o.queryClient, viewerId, fixtureIds.storyId);
+  }
+
+  it('a returned domain 404 latches refusal and the read still errors', async () => {
+    const owner = makeBoundOwner();
+    install(() => markedResponse(owner.capture.ref.tag, { status: 404 }));
+    await expect(
+      owner.queryClient.fetchQuery({
+        ...playStorySnapshotQueryOptions(owner.capture, viewerId, fixtureIds.storyId),
+        staleTime: 0,
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(refused(owner)).toBe(true);
+  });
+
+  it('503 and abort do not create a refusal (negative)', async () => {
+    const owner = makeBoundOwner();
+    install(() => markedResponse(owner.capture.ref.tag, { status: 503 }));
+    await expect(
+      readPlayStorySnapshot(owner.queryClient, owner.capture, viewerId, fixtureIds.storyId),
+    ).rejects.toMatchObject({ status: 0 });
+    expect(refused(owner)).toBe(false);
+    const ac = new AbortController();
+    ac.abort();
+    await expect(
+      readPlayStorySnapshot(owner.queryClient, owner.capture, viewerId, fixtureIds.storyId, ac.signal),
+    ).rejects.toBeInstanceOf(WebOwnerInactive);
+    expect(refused(owner)).toBe(false);
+  });
+
+  it('a stale 404 older than an accepted read does not refuse (negative)', async () => {
+    const owner = makeBoundOwner();
+    const gate = deferred<Response>();
+    let n = 0;
+    install(() =>
+      n++ === 0
+        ? (gate.promise as unknown as Response)
+        : markedResponse(owner.capture.ref.tag, { body: pendingStory(4, 'Newer') }),
+    );
+    const older = readPlayStorySnapshot(owner.queryClient, owner.capture, viewerId, fixtureIds.storyId);
+    await flush();
+    const newer = await readPlayStorySnapshot(owner.queryClient, owner.capture, viewerId, fixtureIds.storyId);
+    expect(recordResourceRead(owner.queryClient, newer.ticket)).toBe(true);
+    const outcome = expect(older).rejects.toMatchObject({ status: 404 });
+    gate.resolve(markedResponse(owner.capture.ref.tag, { status: 404 }));
+    await outcome;
+    expect(refused(owner)).toBe(false);
+  });
+
+  it('an old higher-viewVersion GET completing after a refusal is discarded (negative)', async () => {
+    const owner = makeBoundOwner();
+    const gate = deferred<Response>();
+    let n = 0;
+    install(() =>
+      n++ === 0
+        ? (gate.promise as unknown as Response)
+        : markedResponse(owner.capture.ref.tag, { status: 404 }),
+    );
+    const old = owner.queryClient.fetchQuery({
+      ...playStorySnapshotQueryOptions(owner.capture, viewerId, fixtureIds.storyId),
+      staleTime: 0,
+    });
+    const outcome = expect(old).rejects.toBeInstanceOf(WebOwnerInactive);
+    await flush();
+    await expect(
+      readPlayStorySnapshot(owner.queryClient, owner.capture, viewerId, fixtureIds.storyId),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(refused(owner)).toBe(true);
+    gate.resolve(markedResponse(owner.capture.ref.tag, { body: pendingStory(99, 'Old higher') }));
+    await outcome;
+    expect(owner.queryClient.getQueryData(key)).toBeUndefined();
+  });
+
+  it('a foreign story id in the body is rejected and not cached (negative)', async () => {
+    const owner = makeBoundOwner();
+    install(() =>
+      markedResponse(owner.capture.ref.tag, {
+        body: { ...pendingStory(3, 'Foreign'), id: 'other-story' },
+      }),
+    );
+    await expect(
+      owner.queryClient.fetchQuery({
+        ...playStorySnapshotQueryOptions(owner.capture, viewerId, fixtureIds.storyId),
+        staleTime: 0,
+      }),
+    ).rejects.toBeDefined();
+    expect(owner.queryClient.getQueryData(key)).toBeUndefined();
+    expect(refused(owner)).toBe(false);
   });
 });
