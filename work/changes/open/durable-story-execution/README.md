@@ -43,3 +43,7 @@ Source join: exact assigned checks, source/postconditions and honest receipt; mi
 ## Readiness boundary
 
 Independent [pass 03](committee/readiness-03.md) closes residual H06 on the exact corrected candidate `410edccc8b91853f9cc0c6ca9bf1a350bc57abae`. Pass 02's eight High closures and affirmative verdicts for 01–13 are retained; 14–16 now READY (dependency-gated). All 16 Changes / 40 ordered task cards are construction-ready. No new architecture review or comprehensive readiness cycle required for identified findings. Three Medium and one Low readiness dispositions retained; six Medium and one Low architectural dispositions retained separately. This status-only promotion preserves the reviewed construction algorithms, source maps, proof assignments and graph. A1–A8 NOT RUN; J1–J4 held. Owner commission remains separate. Only 01/02 may dispatch on actual verified target after explicit commission, 03–16 release on verified predecessor source postconditions and writer custody. Actual disposable native/DB resources and qualification permission remain separate gates. No queue change or live authorization.
+
+## Corrections
+
+[CORRECTIONS.md](CORRECTIONS.md) records post-join review corrections. D6-AC-H01 (SQL qualification CLI, H01–H05) is joined and independently reviewed PASS; M01/M02 and native CLI composition remain open; A1–A8 NOT RUN.
