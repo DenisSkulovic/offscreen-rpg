@@ -452,12 +452,22 @@ export async function recoverResource(
   capture: OwnerCapture,
   refetch: RecoveryRefetch,
   selection?: CheckpointSelection,
+  isCallerCurrent?: () => boolean,
 ): Promise<boolean> {
   try {
     assertClientCapture(queryClient, capture);
   } catch {
     return false;
   }
+  const callerCurrent = () => {
+    if (!isCallerCurrent) return true;
+    try {
+      return isCallerCurrent();
+    } catch {
+      return false;
+    }
+  };
+  if (!callerCurrent()) return false;
   const state = stateFor(queryClient);
   if (!selfRefused(state, ref)) return false;
   if (ancestors(ref).some((a) => selfRefused(state, a))) return false;
@@ -489,6 +499,7 @@ export async function recoverResource(
       state.entries.get(refId(ref)) === entry &&
       entry.flight === flight &&
       !flight.broken &&
+      callerCurrent() &&
       barrierOf(state, ref) === barrier &&
       selfRefused(state, ref) &&
       !ancestors(ref).some((a) => selfRefused(state, a)) &&

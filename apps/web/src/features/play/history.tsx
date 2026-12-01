@@ -17,7 +17,10 @@ import {
   type CheckpointSelection,
 } from '@/src/shared/api/story-historical-query';
 import {
+  assertAdmission,
+  assertResourceGate,
   captureResourceGate,
+  getResourceGate,
   recoverResource,
   type PlayAdmission,
   useResourceGate,
@@ -337,23 +340,83 @@ export function StoryHistoryContent({
     select(null, true);
   }, [complete, missing, select]);
 
+  // Render-captured custody: callbacks (including an old captured click) check
+  // the exact rendered tokens, never a fresh capture (READ-AUTHORITY C/D).
+  const scopeKey = `${viewerId}\u0000${storyId}`;
+  const liveScopeRef = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    liveScopeRef.current = scopeKey;
+    return () => {
+      liveScopeRef.current = null;
+    };
+  }, [scopeKey]);
+  const historyRef = { viewerId, storyId, kind: 'history' } as const;
+  const historyToken = captureResourceGate(queryClient, historyRef, capture);
+  const renderedHistoryBarrier = historyGate.barrier;
+  const renderedCheckpointBarrier = checkpointGate.barrier;
+  const checkpointSequence = selection?.sequence ?? null;
+
+  const admitted = () => {
+    if (liveScopeRef.current !== scopeKey) return false;
+    try {
+      if (admission) assertAdmission(queryClient, admission);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  /** Normal reads: original admission plus the exact open history token. */
+  const readsAdmitted = () => {
+    if (!admitted() || !historyToken) return false;
+    try {
+      assertResourceGate(queryClient, historyToken);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  /** Explicit chronology Check: refused latch, same rendered barrier. */
+  const chronologyCheckAllowed = () => {
+    if (!capture || !admitted()) return false;
+    const now = getResourceGate(queryClient, historyRef);
+    return now.refused && now.barrier === renderedHistoryBarrier;
+  };
   const checkHistory = () => {
-    if (!capture) return;
+    if (!capture || !chronologyCheckAllowed()) return;
     void recoverResource(
       queryClient,
-      { viewerId, storyId, kind: 'history' },
+      historyRef,
       capture,
       (options) => refetchHistory(options),
+      undefined,
+      chronologyCheckAllowed,
+    );
+  };
+  const checkpointCheckAllowed = () => {
+    if (!capture || !selection || !checkpointSelection) return false;
+    if (!readsAdmitted() || !checkpointSelection.isCurrent()) return false;
+    const now = getResourceGate(queryClient, {
+      viewerId,
+      storyId,
+      kind: 'checkpoint',
+      sequence: selection.sequence,
+    });
+    return (
+      checkpointSequence === selection.sequence &&
+      now.refused &&
+      now.barrier === renderedCheckpointBarrier
     );
   };
   const checkCheckpoint = () => {
     if (!capture || !selection || !checkpointSelection) return;
+    if (!checkpointCheckAllowed()) return;
     void recoverResource(
       queryClient,
       { viewerId, storyId, kind: 'checkpoint', sequence: selection.sequence },
       capture,
       (options) => historicalQuery.refetch(options),
       checkpointSelection,
+      checkpointCheckAllowed,
     );
   };
 
@@ -396,6 +459,7 @@ export function StoryHistoryContent({
             setOpened(true);
             return;
           }
+          if (!readsAdmitted()) return;
           custody.select(null);
           void queryClient.resetQueries({
             queryKey: queryKeys.storyHistory(viewerId, storyId),
@@ -449,6 +513,7 @@ export function StoryHistoryContent({
               disabled={pending}
               onClick={() => {
                 if (isFetchingNextPage || !hasNextPage) return;
+                if (!readsAdmitted()) return;
                 void fetchNextPage();
               }}
             >
@@ -566,6 +631,7 @@ export function StoryHistoryContent({
               disabled={pending}
               onClick={() => {
                 if (isFetchingNextPage || !hasNextPage) return;
+                if (!readsAdmitted()) return;
                 void fetchNextPage();
               }}
             >
