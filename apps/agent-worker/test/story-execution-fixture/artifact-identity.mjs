@@ -36,6 +36,7 @@ export const SQL_HARNESS_FILES = Object.freeze([
     'sql-publication',
     'sql-schema-outbox',
     'sql-proof',
+    'catalog-proof',
     'target',
     'database',
     'cli-adapters',
