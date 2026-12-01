@@ -10,7 +10,7 @@ Requires: verified Change predecessor postconditions and explicit commission.
 
 May write: tools/api-integration/scripts/d08-native-owner.mjs; tools/api-integration/scripts/d08-native-owner.test.mjs.
 
-Read: d08-native-owner.mjs::deriveRoleGraph, selectNativeApiTarget, observeNativeScope; d08-zero-barrier.mjs::classifyD08Inventory; d08-fixture-render.mjs::renderD08FixtureDocuments; [CORRECTIVE-CONSTRUCTION.md](../CORRECTIVE-CONSTRUCTION.md) C4 (serving selection) only.
+Read: d08-native-owner.mjs::deriveRoleGraph, selectNativeApiTarget, observeNativeScope; d08-zero-barrier.mjs::classifyD08Inventory; d08-fixture-render.mjs::renderD08FixtureDocuments; [CORRECTIVE-CONSTRUCTION.md](../../../../open/authenticated-api-web-integration/CORRECTIVE-CONSTRUCTION.md) C4 (serving selection) only.
 
 Algorithm: Remove impossible zero classifier and nonexistent launch env assumptions, compare both serving role graphs and fresh owner/session; optional phases and actual image/compile/process identity. Use real renderer graph and actual selected readiness observer with probe injection.
 
@@ -30,7 +30,7 @@ Requires: same Change T01 receipt.
 
 May write: tools/api-integration/scripts/d08-native-owner.mjs; tools/api-integration/scripts/d08-native-owner.test.mjs.
 
-Read: d08-native-owner.mjs::readNativePlan, serializeReceipt, validateTransition, defaultReceiptFs, NATIVE_BOOTSTRAP; [CORRECTIVE-CONSTRUCTION.md](../CORRECTIVE-CONSTRUCTION.md) C4 (file and bootstrap) only.
+Read: d08-native-owner.mjs::readNativePlan, serializeReceipt, validateTransition, defaultReceiptFs, NATIVE_BOOTSTRAP; [CORRECTIVE-CONSTRUCTION.md](../../../../open/authenticated-api-web-integration/CORRECTIVE-CONSTRUCTION.md) C4 (file and bootstrap) only.
 
 Algorithm: Strict token parser, descriptor private read, exact receipt CAS/transition/proof-code guards; fixed writable /tmp ESM module path with private symlink to existing workspace modules, digest/byte limits. Test exact bootstrap using benign module and temp filesystem, no live tool.
 
@@ -55,7 +55,7 @@ Requires: same Change T02 receipt.
 
 May write: tools/api-integration/scripts/d08-native-owner.mjs; tools/api-integration/test/helpers/d08-native-fixture.ts; tools/api-integration/scripts/d08-native-owner.test.mjs.
 
-Read: d08-native-owner.mjs::readCapacity, defaultOpenExec, execNativeFixture; d08-native-fixture.ts::runFixtureCommand, runFault; [CORRECTIVE-CONSTRUCTION.md](../CORRECTIVE-CONSTRUCTION.md) C4 (wire and capacity) only.
+Read: d08-native-owner.mjs::readCapacity, defaultOpenExec, execNativeFixture; d08-native-fixture.ts::runFixtureCommand, runFault; [CORRECTIVE-CONSTRUCTION.md](../../../../open/authenticated-api-web-integration/CORRECTIVE-CONSTRUCTION.md) C4 (wire and capacity) only.
 
 Additional exact anchor: d08-native-fixture.ts::runHttp; d08-native-owner.mjs::validateResult, validateTransition
 
@@ -82,7 +82,7 @@ Requires: same Change T03 receipt.
 
 May write: tools/api-integration/scripts/d08-native-browser.mjs; tools/api-integration/scripts/d08-native-browser.test.mjs.
 
-Read: d08-native-browser.mjs::observeResponse, classifyMe, retainedReplacement, proveHttpAndBrowser; apps/api/src/modules/auth/identity.ts::IdentityController.me; apps/api/src/application/http/response.ts::statusForRefusal; [CORRECTIVE-CONSTRUCTION.md](../CORRECTIVE-CONSTRUCTION.md) C5 only.
+Read: d08-native-browser.mjs::observeResponse, classifyMe, retainedReplacement, proveHttpAndBrowser; apps/api/src/modules/auth/identity.ts::IdentityController.me; apps/api/src/application/http/response.ts::statusForRefusal; [CORRECTIVE-CONSTRUCTION.md](../../../../open/authenticated-api-web-integration/CORRECTIVE-CONSTRUCTION.md) C5 only.
 
 Additional exact anchor: d08-native-fixture.ts::runHttp (read-only producer, T03 owns changes)
 

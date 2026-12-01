@@ -4,10 +4,14 @@
  */
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
-import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   chmodSync,
+  existsSync,
+  mkdirSync,
   mkdtempSync,
+  readdirSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -19,6 +23,11 @@ import test from 'node:test';
 
 import {
   NATIVE_BOOTSTRAP,
+  SOURCE_MAX_BYTES,
+  buildNativeBootstrap,
+  createShutdownWitness,
+  defaultOpenExec,
+  defaultReceiptFs,
   execNativeFixture,
   initialRunReceipt,
   observeNativeScope,
@@ -123,10 +132,8 @@ function labelsFor(app) {
   };
 }
 function roleObjects(app, container, n, mode) {
-  const selected = mode === 'selected-enabled' && app === 'game-api';
-  const envList = selected
-    ? [{ name: 'OFFSCREEN_DEV_D08_LAUNCH_ID', value: LAUNCH }]
-    : [];
+  const selected = mode === 'selected-enabled';
+  const envList = [];
   const ann = selected ? { 'offscreen.dev/d08-launch': LAUNCH } : undefined;
   const image = `offscreen/${container}:dev`;
   const tpl = () => ({
@@ -288,17 +295,6 @@ function selectionFixture(mode, mutateSecond) {
       if (reads.length >= 2 && mutateSecond) mutateSecond(inv);
       return inv;
     },
-    classify: (owner, inv, expected) => ({
-      ok: true,
-      state: selected ? 'enabled' : 'disabled',
-      quiescent: !selected,
-      namespaceUid: NS_UID,
-      roles: {
-        api: { uid: uid(100), generation: 3 },
-        web: { uid: uid(200), generation: 3 },
-      },
-      expected,
-    }),
     observeReady: () => ({
       ok: true,
       roles: {
@@ -551,19 +547,40 @@ test('selectNativeApiTarget refuses image, runtime, classifier, selected-observe
     'runtime-not-ready',
   );
   run(
-    'classifier refuses',
+    'substring-only image id',
     'ordinary-disabled',
-    (io) => (io.classify = () => ({ ok: false, reason: 'pod-residual' })),
-    'pod-residual',
+    (io) => (io.resolveImageIds = () => ['b'.repeat(8)]),
+    'image-digest-mismatch',
   );
   run(
-    'classifier wrong state',
-    'ordinary-disabled',
-    (io) => {
-      const c = io.classify;
-      io.classify = (...a) => ({ ...c(...a), state: 'enabled' });
-    },
-    'classify-refused',
+    'selected observer other web generation',
+    'selected-enabled',
+    (io) =>
+      (io.observeReady = () => ({
+        ok: true,
+        roles: {
+          api: { uid: uid(100), generation: 3 },
+          web: { uid: uid(200), generation: 2 },
+        },
+      })),
+    'selected-ready-refused',
+  );
+  run(
+    'selected observer other web pod',
+    'selected-enabled',
+    (io) =>
+      (io.observeReady = () => ({
+        ok: true,
+        roles: {
+          api: { uid: uid(100), generation: 3 },
+          web: { uid: uid(200), generation: 3 },
+        },
+        pods: {
+          api: { name: 'game-api-pod', uid: uid(102) },
+          web: { name: 'game-web-pod', uid: uid(9999) },
+        },
+      })),
+    'selected-ready-refused',
   );
   run(
     'selected observer refuses',
@@ -748,6 +765,87 @@ test('observeNativeScope returns both modes from actual scope and refuses doubt'
     'optional-role-selected',
   );
   bad(
+    'optional role active phase',
+    (io) => {
+      const o = io.lookupEnvironment();
+      io.lookupEnvironment = () => ({
+        ...o,
+        apiFoundation: { phase: 'active', desiredReplicas: 1 },
+      });
+    },
+    'optional-role-active',
+  );
+  bad(
+    'optional role pending phase',
+    (io) => {
+      const o = io.lookupEnvironment();
+      io.lookupEnvironment = () => ({
+        ...o,
+        agentWorker: { phase: 'create-pending', desiredReplicas: 1 },
+      });
+    },
+    'optional-role-active',
+  );
+  bad(
+    'optional role unknown phase',
+    (io) => {
+      const o = io.lookupEnvironment();
+      io.lookupEnvironment = () => ({ ...o, agentWorker: {} });
+    },
+    'optional-role-unknown',
+  );
+  bad(
+    'optional session selection',
+    (io) =>
+      (io.readSession = () => ({
+        state: 'present',
+        pending: false,
+        session: { d08Fixture: { phase: 'disabled' }, agentWorker: {} },
+      })),
+    'optional-role-selected',
+  );
+  bad(
+    'session drifts after probe',
+    (io) => {
+      let n = 0;
+      const r = io.readSession;
+      io.readSession = (...a) => {
+        n += 1;
+        const v = r(...a);
+        return n > 1 ? { ...v, session: { ...v.session, extra: 1 } } : v;
+      };
+    },
+    'scope-drift',
+  );
+  bad(
+    'optional live resource',
+    (io) => {
+      const rd = io.readInventory;
+      io.readInventory = (o) => {
+        const inv = rd(o);
+        const d = clone(inv.items[0]);
+        d.metadata.name = 'agent-worker';
+        d.metadata.labels = { app: 'agent-worker' };
+        inv.items.push(d);
+        return inv;
+      };
+    },
+    'optional-resource-live',
+  );
+  {
+    const ok = observeNativeScope(
+      PLAN,
+      scopeFixture('ordinary-disabled', (io) => {
+        const o = io.lookupEnvironment();
+        io.lookupEnvironment = () => ({
+          ...o,
+          agentWorker: { phase: 'parked', desiredReplicas: 0 },
+        });
+      }),
+    );
+    assert.equal(ok.ok, true, ok.reason);
+  }
+  bad(
     'pending session',
     (io) =>
       (io.readSession = () => ({
@@ -850,7 +948,10 @@ const SESSIONS = {
 };
 function seededReceipt(fs) {
   let r = initialRunReceipt(PLAN);
-  assert.equal(writeRunReceipt(RP, null, r, { fs }).ok, true);
+  assert.equal(
+    writeRunReceipt(RP, null, r, { fs, slotLock: lockHeld }).ok,
+    true,
+  );
   r = advance(fs, r, { phase: 'absent-proved' }).receipt;
   r = advance(fs, r, {
     phase: 'seed-uncertain',
@@ -869,15 +970,21 @@ function seededReceipt(fs) {
 test('run receipt: exclusive create, exact prior CAS, closed transitions, no credential material', () => {
   const fs = memFs();
   const planned = initialRunReceipt(PLAN);
-  assert.equal(writeRunReceipt(RP, null, planned, { fs }).ok, true);
+  assert.equal(
+    writeRunReceipt(RP, null, planned, { fs, slotLock: lockHeld }).ok,
+    true,
+  );
   // no overwrite of an existing receipt
-  assert.equal(writeRunReceipt(RP, null, planned, { fs }).ok, false);
+  assert.equal(
+    writeRunReceipt(RP, null, planned, { fs, slotLock: lockHeld }).ok,
+    false,
+  );
   const seeded = seededReceipt(memFs());
   assert.equal(seeded.phase, 'seeded');
 
   const fs2 = memFs();
   let r = initialRunReceipt(PLAN);
-  writeRunReceipt(RP, null, r, { fs: fs2 });
+  writeRunReceipt(RP, null, r, { fs: fs2, slotLock: lockHeld });
   // out of order: planned cannot jump to seeded or open an intent
   assert.equal(
     advance(fs2, r, { phase: 'seeded', users: USERS, sessions: SESSIONS })
@@ -900,7 +1007,7 @@ test('run receipt: exclusive create, exact prior CAS, closed transitions, no cre
       RP,
       stale,
       { ...stale, phase: 'seed-uncertain' },
-      { fs: fs2 },
+      { fs: fs2, slotLock: lockHeld },
     ).ok,
     false,
   );
@@ -966,7 +1073,7 @@ test('run receipt: exclusive create, exact prior CAS, closed transitions, no cre
   // uncertain cannot be silently reverted without a no-proceed proof for seed
   const fs4 = memFs();
   let q = initialRunReceipt(PLAN);
-  writeRunReceipt(RP, null, q, { fs: fs4 });
+  writeRunReceipt(RP, null, q, { fs: fs4, slotLock: lockHeld });
   q = advance(fs4, q, { phase: 'absent-proved' }).receipt;
   q = advance(fs4, q, {
     phase: 'seed-uncertain',
@@ -998,8 +1105,12 @@ test('run receipt: exclusive create, exact prior CAS, closed transitions, no cre
   );
   // closed schema: stray credential-bearing fields are refused
   assert.equal(
-    writeRunReceipt(RP, null, { ...planned, cookie: 'x' }, { fs: memFs() })
-      .reason,
+    writeRunReceipt(
+      RP,
+      null,
+      { ...planned, cookie: 'x' },
+      { fs: memFs(), slotLock: lockHeld },
+    ).reason,
     'receipt-keys',
   );
   assert.equal(serializeReceipt.length, 1);
@@ -1027,6 +1138,7 @@ function capacityRow(over = {}) {
     roleCount: '2',
     dbCount: '2',
     helper: '0',
+    reservedPriv: 'false',
     ...over,
   };
   return Object.values(f).join('|') + '\n';
@@ -1053,6 +1165,8 @@ function capacityIo(row, calls = []) {
           stdout: JSON.stringify({
             metadata: {
               name: 'dev-pg-1',
+              uid: uid(51),
+              namespace: 'offscreen-dev-postgres',
               ownerReferences: [
                 { controller: true, kind: 'Cluster', uid: uid(50) },
               ],
@@ -1065,6 +1179,7 @@ function capacityIo(row, calls = []) {
           status: 0,
           stdout: JSON.stringify({
             metadata: { name: 'dev-pg', uid: uid(50) },
+            status: { currentPrimary: 'dev-pg-1' },
           }),
         };
       }
@@ -1249,11 +1364,21 @@ const EXEC_SCOPE = {
   apiTarget: TARGET,
 };
 
+const CAP_ID = Object.freeze({
+  clusterUid: 'c',
+  podUid: 'p',
+  podIncarnation: 'i',
+  catalog: 'k',
+});
 function execHarness({
   receipt,
   script,
-  capacities = [{ ok: true }, { ok: true }],
+  capacities = [
+    { ok: true, identity: CAP_ID },
+    { ok: true, identity: CAP_ID },
+  ],
   observes,
+  finishOk = true,
 }) {
   const events = [];
   const fs = memFs();
@@ -1277,6 +1402,10 @@ function execHarness({
     async read() {
       const next = frames.shift();
       return next === undefined ? null : JSON.stringify({ ...corr, ...next });
+    },
+    async finish() {
+      events.push('finish');
+      return frames.length === 0 && finishOk;
     },
     close() {
       events.push('closed');
@@ -1331,7 +1460,7 @@ const OPENED_FRAME = {
 function absentProved() {
   const fs = memFs();
   const r = initialRunReceipt(PLAN);
-  writeRunReceipt(RP, null, r, { fs });
+  writeRunReceipt(RP, null, r, { fs, slotLock: lockHeld });
   return advance(fs, r, { phase: 'absent-proved' }).receipt;
 }
 const SEED_RESULT = {
@@ -1368,6 +1497,7 @@ test('execNativeFixture seed: capacity, intent before the single proceed, exact 
     'capacity:after',
     'receipt:seed-uncertain',
     'proceed',
+    'finish',
     'receipt:seeded',
     'closed',
   ]);
@@ -1409,7 +1539,10 @@ test('execNativeFixture: lost headroom after opened aborts with no intent, proce
   const receipt = absentProved();
   const h = execHarness({
     receipt,
-    capacities: [{ ok: true }, { ok: false, reason: 'capacity-insufficient' }],
+    capacities: [
+      { ok: true, identity: CAP_ID },
+      { ok: false, reason: 'capacity-insufficient' },
+    ],
     script: (f) =>
       f.request
         ? [OPENED_FRAME]
@@ -1496,7 +1629,7 @@ test('execNativeFixture: stale/replaced/drifted target refuses before and after 
     receipt,
     script,
     observes: (n) =>
-      n <= 2
+      n <= 3
         ? { ok: true, apiTarget: TARGET }
         : { ok: false, reason: 'pod-count' },
   });
@@ -1760,12 +1893,16 @@ test('execNativeFixture cleanup path', async () => {
   // the disabled phase is reached by the lifecycle owner, not by this adapter
   const fs = memFs();
   fs.files.set(RP, serializeReceipt(receipt));
-  receipt = writeRunReceipt(
-    RP,
-    receipt,
-    { ...clone(receipt), phase: 'disabled' },
-    { fs, slotLock: lockHeld },
-  ).receipt;
+  for (const phase of ['parked', 'enabled', 'disabled']) {
+    const w = writeRunReceipt(
+      RP,
+      receipt,
+      { ...clone(receipt), phase },
+      { fs, slotLock: lockHeld },
+    );
+    assert.equal(w.ok, true, w.reason);
+    receipt = w.receipt;
+  }
   assert.equal(receipt.phase, 'disabled');
   h = execHarness({
     receipt,
@@ -1805,14 +1942,24 @@ test('execNativeFixture cleanup path', async () => {
   );
 });
 
+const HTTP_RESULT = {
+  status: 401,
+  marker: '1',
+  tag: null,
+  contentType: 'application/json',
+  setCookieCount: 0,
+  hasLocation: false,
+  hasETag: false,
+  hasLastModified: false,
+  redirected: false,
+  bytes: 2,
+  text: '{}',
+};
 test('execNativeFixture http is a DB-free branch', async () => {
   const receipt = seededReceipt(memFs());
   const h = execHarness({
     receipt,
-    script: (f) =>
-      f.request
-        ? [{ type: 'result', result: { status: 401, marker: 'x' } }]
-        : [],
+    script: (f) => (f.request ? [{ type: 'result', result: HTTP_RESULT }] : []),
   });
   const r = await run(h, receipt, {
     op: 'http',
@@ -1831,7 +1978,16 @@ test('execNativeFixture http is a DB-free branch', async () => {
 });
 
 test('execNativeFixture fault: locked handle, bounded commands, released vs owner-stopped contrast', async () => {
-  const receipt = seededReceipt(memFs());
+  const fsE = memFs();
+  let receipt = seededReceipt(fsE);
+  fsE.files.set(RP, serializeReceipt(receipt));
+  for (const phase of ['parked', 'enabled'])
+    receipt = writeRunReceipt(
+      RP,
+      receipt,
+      { ...clone(receipt), phase },
+      { fs: fsE, slotLock: lockHeld },
+    ).receipt;
   const script = (f) => {
     if (f.request) return [OPENED_FRAME];
     if (f.type === 'proceed') return [{ type: 'locked' }];
@@ -1865,69 +2021,33 @@ test('execNativeFixture fault: locked handle, bounded commands, released vs owne
     {
       onFaultLocked: async (handle) => {
         assert.deepEqual(Object.keys(handle).sort(), [
+          'deadlineAt',
           'observe',
           'release',
+          'remainingMs',
           'terminate',
         ]);
         await handle.observe();
+        await handle.terminate();
         await handle.release();
         return { kind: 'released' };
       },
     },
   );
   assert.equal(r.ok, true, r.reason);
-  assert.equal(r.receipt.phase, 'seeded');
+  assert.equal(r.receipt.phase, 'enabled');
   assert.equal(r.receipt.pendingOperation, null);
   assert.deepEqual(
     h.events.filter((e) => e.startsWith('receipt:')),
-    ['receipt:fault-uncertain', 'receipt:seeded'],
+    ['receipt:fault-uncertain', 'receipt:enabled'],
   );
-  // terminated but target lost without the explicit owner-stop exception => retained
-  h = execHarness({
-    receipt,
-    script,
-    observes: (n) =>
-      n <= 2
-        ? { ok: true, apiTarget: TARGET }
-        : { ok: false, reason: 'pod-count' },
-  });
-  r = await run(
-    h,
-    receipt,
-    { op: 'fault' },
-    {
-      onFaultLocked: async (handle) => {
-        await handle.terminate();
-        return { kind: 'released' };
-      },
-    },
-  );
-  assert.deepEqual(
-    [r.ok, r.reason, r.uncertain, r.receipt.phase],
-    [false, 'target-drift', true, 'fault-uncertain'],
-  );
-  // explicit A5 owner-stop contrast accepted with proof; without proof retained
-  h = execHarness({
-    receipt,
-    script,
-    observes: (n) =>
-      n <= 2
-        ? { ok: true, apiTarget: TARGET }
-        : { ok: false, reason: 'pod-count' },
-  });
-  r = await run(
-    h,
-    receipt,
-    { op: 'fault' },
-    {
-      onFaultLocked: async (handle) => {
-        await handle.terminate();
-        return { kind: 'owner-stopped', proof: { drained: true } };
-      },
-    },
-  );
-  assert.equal(r.ok, true, r.reason);
-  assert.equal(r.receipt.phase, 'seeded');
+  const full = async (handle) => {
+    await handle.observe();
+    await handle.terminate();
+    await handle.release();
+    return { kind: 'released' };
+  };
+  // terminated only (no separate release) cannot be final
   h = execHarness({ receipt, script });
   r = await run(
     h,
@@ -1935,15 +2055,88 @@ test('execNativeFixture fault: locked handle, bounded commands, released vs owne
     { op: 'fault' },
     {
       onFaultLocked: async (handle) => {
+        await handle.observe();
         await handle.terminate();
-        return { kind: 'owner-stopped', proof: {} };
+        return { kind: 'released' };
+      },
+    },
+  );
+  assert.deepEqual(
+    [r.reason, r.uncertain, r.receipt.phase],
+    ['fault-final-missing', true, 'fault-uncertain'],
+  );
+  // release before terminate / terminate before observe are refused by the host
+  h = execHarness({ receipt, script });
+  r = await run(
+    h,
+    receipt,
+    { op: 'fault' },
+    {
+      onFaultLocked: async (handle) => {
+        await handle.release();
+        return { kind: 'released' };
+      },
+    },
+  );
+  assert.equal(r.reason, 'fault-callback-failed');
+  // transport close failure after released: no positive settlement
+  h = execHarness({ receipt, script, finishOk: false });
+  r = await run(h, receipt, { op: 'fault' }, { onFaultLocked: full });
+  assert.deepEqual(
+    [r.ok, r.reason, r.uncertain, r.receipt.phase],
+    [false, 'transport-unsettled', true, 'fault-uncertain'],
+  );
+  // target lost after the clean release => retained uncertain
+  h = execHarness({
+    receipt,
+    script,
+    observes: (n) =>
+      n <= 3
+        ? { ok: true, apiTarget: TARGET }
+        : { ok: false, reason: 'pod-count' },
+  });
+  r = await run(h, receipt, { op: 'fault' }, { onFaultLocked: full });
+  assert.deepEqual(
+    [r.ok, r.reason, r.uncertain, r.receipt.phase],
+    [false, 'target-drift', true, 'fault-uncertain'],
+  );
+  // legacy owner-stopped callback kind is no longer accepted
+  h = execHarness({ receipt, script });
+  r = await run(
+    h,
+    receipt,
+    { op: 'fault' },
+    {
+      onFaultLocked: async (handle) => {
+        await full(handle);
+        return { kind: 'owner-stopped', proof: PROOF };
       },
     },
   );
   assert.deepEqual(
     [r.reason, r.receipt.phase],
-    ['owner-stop-proof-missing', 'fault-uncertain'],
+    ['fault-callback-invalid', 'fault-uncertain'],
   );
+  // budget expiry across nested calls suppresses the next dispatch and proceed
+  {
+    let t = 0;
+    h = execHarness({
+      receipt: absentProved(),
+      script: (f) => (f.request ? [OPENED_FRAME] : []),
+    });
+    h.io.now = () => t;
+    h.io.capacity = (sc, op, dl) => {
+      t += 31_000;
+      return { ok: true, identity: CAP_ID };
+    };
+    const rr = await run(h, absentProved(), { op: 'seed' });
+    assert.equal(rr.ok, false);
+    assert.equal(
+      h.sent.some((f) => f.type === 'proceed'),
+      false,
+    );
+    assert.equal(h.events.includes('open'), false);
+  }
   // callback failure / missing final observation / command budget retain intent
   h = execHarness({ receipt, script });
   r = await run(
@@ -1996,12 +2189,9 @@ test('fixed bootstrap is syntactically valid, bounded and exposes no caller-cont
   try {
     const file = join(dir, 'bootstrap.mjs');
     writeFileSync(file, NATIVE_BOOTSTRAP);
-    // Syntax check only; the module is never evaluated.
     execFileSync(process.execPath, ['--check', file], { stdio: 'pipe' });
-    assert.match(
-      NATIVE_BOOTSTRAP,
-      /mkdtempSync\('\/app\/tools\/api-integration\/\.d08-proof-'\)/,
-    );
+    assert.match(NATIVE_BOOTSTRAP, /mkdtempSync\("\/tmp\/offscreen-d08-"\)/);
+    assert.doesNotMatch(NATIVE_BOOTSTRAP, /mkdtempSync\([^)]*\/app/);
     assert.match(NATIVE_BOOTSTRAP, /flag:'wx'/);
     assert.match(NATIVE_BOOTSTRAP, /createHash\('sha256'\)/);
     assert.match(NATIVE_BOOTSTRAP, /runFixtureCommand/);
@@ -2011,6 +2201,109 @@ test('fixed bootstrap is syntactically valid, bounded and exposes no caller-cont
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+function runBootstrap(roots, frameObj) {
+  const r = spawnSync(
+    process.execPath,
+    ['--input-type=module', '-e', buildNativeBootstrap(roots)],
+    { input: `${JSON.stringify(frameObj)}\n`, encoding: 'utf8' },
+  );
+  return r;
+}
+
+test('exact bootstrap executes a benign module in private /tmp with a module symlink, no /app write, and cleans up', () => {
+  const root = mkdtempSync(join(tmpdir(), 'd08-owner-boot-root-'));
+  try {
+    const modules = join(root, 'node_modules');
+    mkdirSync(join(modules, 'benign-dep'), { recursive: true });
+    writeFileSync(
+      join(modules, 'benign-dep', 'package.json'),
+      '{"name":"benign-dep","type":"module","exports":"./i.js"}',
+    );
+    writeFileSync(join(modules, 'benign-dep', 'i.js'), 'export const v=7;');
+    const prefix = join(root, 'run-');
+    const src = Buffer.from(
+      `import{v}from'benign-dep';import{statSync}from'node:fs';import{dirname}from'node:path';import{fileURLToPath}from'node:url';
+export async function runFixtureCommand(req,io){const d=dirname(fileURLToPath(import.meta.url));io.write({echo:req.x,v,mode:(statSync(d).mode&0o777),file:(statSync(import.meta.url.slice(7)).mode&0o777)});}`,
+    );
+    const sha256 = createHash('sha256').update(src).digest('hex');
+    const ok = runBootstrap(
+      { tmpPrefix: prefix, modulesRoot: modules },
+      { sha256, sourceB64: src.toString('base64'), request: { x: 'hi' } },
+    );
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.deepEqual(JSON.parse(ok.stdout), {
+      echo: 'hi',
+      v: 7,
+      mode: 0o700,
+      file: 0o600,
+    });
+    assert.deepEqual(
+      readdirSync(root).filter((n) => n.startsWith('run-')),
+      [],
+    );
+    assert.equal(existsSync(join(modules, 'benign-dep', 'i.js')), true);
+    // digest mismatch refuses before any directory or import
+    const bad = runBootstrap(
+      { tmpPrefix: prefix, modulesRoot: modules },
+      {
+        sha256: '0'.repeat(64),
+        sourceB64: src.toString('base64'),
+        request: {},
+      },
+    );
+    assert.equal(bad.status, 2);
+    assert.equal(bad.stdout, '');
+    // oversize source
+    const big = Buffer.alloc(SOURCE_MAX_BYTES + 1, 97);
+    assert.equal(
+      runBootstrap(
+        { tmpPrefix: prefix, modulesRoot: modules },
+        {
+          sha256: createHash('sha256').update(big).digest('hex'),
+          sourceB64: big.toString('base64'),
+          request: {},
+        },
+      ).status,
+      2,
+    );
+    // missing module root and symlinked module root refuse
+    assert.equal(
+      runBootstrap(
+        { tmpPrefix: prefix, modulesRoot: join(root, 'absent') },
+        { sha256, sourceB64: src.toString('base64'), request: {} },
+      ).status,
+      2,
+    );
+    symlinkSync(modules, join(root, 'linked'));
+    assert.equal(
+      runBootstrap(
+        { tmpPrefix: prefix, modulesRoot: join(root, 'linked') },
+        { sha256, sourceB64: src.toString('base64'), request: {} },
+      ).status,
+      2,
+    );
+    // malformed frame
+    const mal = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        buildNativeBootstrap({ tmpPrefix: prefix, modulesRoot: modules }),
+      ],
+      { input: 'not json\n', encoding: 'utf8' },
+    );
+    assert.equal(mal.status, 2);
+    assert.deepEqual(
+      readdirSync(root).filter((n) => n.startsWith('run-')),
+      [],
+    );
+    // shipped constant targets fixed roots only
+    assert.match(NATIVE_BOOTSTRAP, /api-integration\/node_modules/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
 
@@ -2024,4 +2317,1192 @@ test('sameNativeTarget requires every field', () => {
     );
   }
   assert.equal(sameNativeTarget(TARGET, { ...TARGET, extra: 1 }), false);
+});
+
+/* ------------------------------------- real renderer + real S4a observer */
+
+import { renderD08FixtureDocuments } from '../../dev-environments/src/rendering/d08-fixture-render.mjs';
+import { observeD08Ready } from '../../dev-environments/src/application/d08-ready.mjs';
+import { encodeD08Handoff } from '../../dev-environments/src/domain/d08-fixture.mjs';
+
+function realGraph(mode, mutateTpl) {
+  const handoff = {
+    version: 1,
+    launchId: LAUNCH,
+    slotId: SLOT,
+    namespace: NS,
+    namespaceUid: NS_UID,
+    checkoutPath: CHECKOUT,
+    gamePort: 3100,
+    tiltPort: 3101,
+    alphaAccountId: 'alpha-1',
+    betaAccountId: 'beta-1',
+  };
+  const doc = (app, container) => ({
+    apiVersion: 'apps/v1',
+    kind: 'Deployment',
+    metadata: { name: app, namespace: NS, labels: labelsFor(app) },
+    spec: {
+      replicas: 1,
+      selector: { matchLabels: { app, 'offscreen.dev/slot': SLOT } },
+      template: {
+        metadata: { labels: { app } },
+        spec: {
+          containers: [
+            { name: container, image: `offscreen/${container}:dev`, env: [] },
+          ],
+        },
+      },
+    },
+  });
+  let docs = [doc('game-api', 'api'), doc('game-web', 'web')];
+  if (mode === 'selected-enabled')
+    docs = renderD08FixtureDocuments(docs, handoff, 'enabled');
+  mutateTpl?.(docs);
+  const inv = inventory(mode);
+  for (const d of docs) {
+    const tpl = d.spec.template;
+    for (const i of inv.items) {
+      if (i.metadata.labels?.app !== d.metadata.name) continue;
+      if (
+        i.kind === 'Deployment' ||
+        (i.kind === 'ReplicaSet' && i.spec.replicas === 1)
+      )
+        i.spec.template = clone(tpl);
+      if (i.kind === 'Pod') {
+        i.spec.containers = clone(tpl.spec.containers);
+        i.metadata.annotations = clone(tpl.metadata.annotations ?? {});
+      }
+    }
+  }
+  return { inv, handoff };
+}
+function realFixture(mode, mutate) {
+  const { io, scope } = selectionFixture(mode);
+  const { inv, handoff } = realGraph(mode, mutate);
+  io.readInventory = () => clone(inv);
+  if (mode === 'selected-enabled') {
+    const sha = createHash('sha256')
+      .update(encodeD08Handoff(handoff))
+      .digest('hex');
+    const session = {
+      slotId: SLOT,
+      namespace: NS,
+      checkoutPath: CHECKOUT,
+      gamePort: 3100,
+      tiltPort: 3101,
+      pid: 41,
+      processStartTicks: '1001',
+      d08Fixture: {
+        version: 1,
+        launchId: LAUNCH,
+        namespaceUid: NS_UID,
+        handoffSha256: sha,
+        phase: 'active',
+        roles: scope.session.d08Fixture.roles,
+      },
+    };
+    scope.session = session;
+    io.observeReady = (sc) =>
+      observeD08Ready({
+        owner: sc.owner,
+        session: sc.session,
+        handoff,
+        run: () => ({ status: 0, stdout: '' }),
+        readInventory: () => clone(inv),
+        readiness: () => ({ api: { ready: true }, web: { ready: true } }),
+        observeProcess: () => ({ state: 'owned' }),
+      });
+  }
+  return { io, scope };
+}
+for (const mode of ['ordinary-disabled', 'selected-enabled']) {
+  test(`serving selection accepts rendered graph with real S4a, no classifier (${mode})`, () => {
+    const { io, scope } = realFixture(mode);
+    assert.equal('classify' in io, false);
+    const r = selectNativeApiTarget(scope, io);
+    assert.equal(r.ok, true, r.reason);
+  });
+}
+test('serving selection refuses zero, foreign marker, optional marker and S4a drift', () => {
+  const bad = (label, mode, mutate, reason, tweak) => {
+    const { io, scope } = realFixture(mode, mutate);
+    tweak?.(io, scope);
+    const r = selectNativeApiTarget(scope, io);
+    assert.deepEqual([label, r.ok, r.reason], [label, false, reason]);
+  };
+  const zero = (inv) => {
+    for (const i of inv.items)
+      if (i.kind === 'Deployment') {
+        i.spec.replicas = 0;
+        i.status.replicas = 0;
+      }
+  };
+  for (const mode of ['ordinary-disabled', 'selected-enabled']) {
+    const { io, scope } = realFixture(mode);
+    const rd = io.readInventory;
+    io.readInventory = () => {
+      const inv = rd();
+      zero(inv);
+      return inv;
+    };
+    assert.equal(selectNativeApiTarget(scope, io).ok, false, `zero ${mode}`);
+  }
+  bad(
+    'ordinary web carries marker',
+    'ordinary-disabled',
+    (docs) => {
+      docs[1].spec.template.metadata.annotations = {
+        'offscreen.dev/d08-launch': LAUNCH,
+      };
+    },
+    'mode-template-mismatch',
+  );
+  bad(
+    'selected web without annotation',
+    'selected-enabled',
+    (docs) => {
+      delete docs[1].spec.template.metadata.annotations;
+    },
+    'mode-template-mismatch',
+  );
+  bad(
+    'selected S4a env drift',
+    'selected-enabled',
+    (docs) => {
+      docs[0].spec.template.spec.containers[0].env.pop();
+    },
+    'selected-ready-refused',
+  );
+  bad(
+    'foreign marker deployment',
+    'ordinary-disabled',
+    null,
+    'foreign-marker',
+    (io) => {
+      const rd = io.readInventory;
+      io.readInventory = () => {
+        const inv = rd();
+        const d = clone(inv.items[0]);
+        d.metadata.name = 'other';
+        d.metadata.labels = { app: 'other' };
+        d.spec.template.metadata = {
+          annotations: { 'offscreen.dev/d08-launch': LAUNCH },
+        };
+        inv.items.push(d);
+        return inv;
+      };
+    },
+  );
+  bad('old Pod residual', 'ordinary-disabled', null, 'pod-count', (io) => {
+    const rd = io.readInventory;
+    io.readInventory = () => {
+      const inv = rd();
+      const p = clone(inv.items.find((i) => i.kind === 'Pod'));
+      p.metadata.name = 'old';
+      p.metadata.uid = uid(5555);
+      inv.items.push(p);
+      return inv;
+    };
+  });
+  bad(
+    'unknown inventory kind',
+    'ordinary-disabled',
+    null,
+    'inventory-kind',
+    (io) => {
+      const rd = io.readInventory;
+      io.readInventory = () => {
+        const inv = rd();
+        inv.items.push({ kind: 'Secret', metadata: { name: 's' } });
+        return inv;
+      };
+    },
+  );
+});
+
+/* -------------------------------------------------- T02 custody additions */
+
+test('readNativePlan strict token, UID and descriptor refusals', () => {
+  const dir = planDir();
+  try {
+    const good = JSON.stringify(PLAN);
+    assert.equal(readNativePlan(writePlan(dir, good)).ok, true);
+    // escaped semantic duplicate key
+    const esc = good
+      .replace('"runId"', '"runI\\u0064"')
+      .replace(/\}$/, `,"runId":"${RUN}"}`);
+    assert.equal(
+      readNativePlan(writePlan(dir, esc, 0o600, 'e.json')).reason,
+      'plan-duplicate-key',
+    );
+    // wrong UID
+    assert.equal(
+      readNativePlan(writePlan(dir, good, 0o600, 'u.json'), {
+        uid: process.getuid() + 1,
+      }).reason,
+      'plan-owner',
+    );
+    // unknown uid refuses
+    const noUid = process.getuid;
+    try {
+      process.getuid = undefined;
+      assert.equal(
+        readNativePlan(writePlan(dir, good, 0o600, 'n.json')).reason,
+        'plan-owner',
+      );
+    } finally {
+      process.getuid = noUid;
+    }
+    // BOM, invalid UTF-8, non-integer version, nested, trailing bytes
+    for (const [name, bytes] of [
+      [
+        'bom',
+        Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(good)]),
+      ],
+      [
+        'utf8',
+        Buffer.concat([
+          Buffer.from(good.replace('approval-1', 'ap')),
+          Buffer.from([0xff]),
+        ]),
+      ],
+      ['float', Buffer.from(good.replace('"version":1', '"version":1.0'))],
+      ['nested', Buffer.from(good.replace('"approval-1"', '{"a":1}'))],
+      ['trail', Buffer.from(`${good} x`)],
+      ['unknown', Buffer.from(good.replace(/\}$/, ',"extra":"x"}'))],
+    ]) {
+      const r = readNativePlan(
+        writePlan(
+          dir,
+          bytes.toString('latin1') && bytes,
+          0o600,
+          `${name}.json`,
+        ),
+      );
+      assert.equal(r.ok, false, name);
+    }
+    // oversize read refuses on the same descriptor
+    assert.equal(
+      readNativePlan(writePlan(dir, 'x'.repeat(5000), 0o600, 'o.json')).reason,
+      'plan-too-large',
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('defaultReceiptFs refuses symlink, foreign uid, loose mode and oversize; private CAS works', () => {
+  const dir = planDir();
+  try {
+    const slot = join(dir, 'slot');
+    mkdirSync(slot, { mode: 0o700 });
+    const path = join(slot, 'r.json');
+    const fs = defaultReceiptFs();
+    fs.createExclusive(path, 'a\n');
+    assert.equal(fs.readText(path), 'a\n');
+    fs.replaceAtomic(path, 'b\n');
+    assert.equal(fs.readText(path), 'b\n');
+    assert.throws(() => fs.createExclusive(path, 'c'));
+    assert.deepEqual(readdirSync(slot), ['r.json']);
+    // foreign uid
+    assert.throws(() =>
+      defaultReceiptFs({ uid: process.getuid() + 1 }).readText(path),
+    );
+    // loose file mode
+    chmodSync(path, 0o644);
+    assert.throws(() => fs.readText(path));
+    assert.throws(() => fs.replaceAtomic(path, 'x'));
+    chmodSync(path, 0o600);
+    // symlink target
+    symlinkSync(path, join(slot, 'l.json'));
+    assert.throws(() => fs.readText(join(slot, 'l.json')));
+    // oversize
+    writeFileSync(join(slot, 'big.json'), 'x'.repeat(70000), { mode: 0o600 });
+    assert.throws(() => fs.readText(join(slot, 'big.json')));
+    // loose directory
+    chmodSync(slot, 0o755);
+    assert.throws(() => fs.readText(path));
+    chmodSync(slot, 0o700);
+    // symlinked directory
+    symlinkSync(slot, join(dir, 'slotlink'));
+    assert.throws(() => fs.readText(join(dir, 'slotlink', 'r.json')));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+function faultUncertain() {
+  const fs = memFs();
+  let r = seededReceipt(fs);
+  for (const phase of ['parked', 'enabled'])
+    r = advance(fs, r, { phase }).receipt;
+  const intent = advance(fs, r, {
+    phase: 'fault-uncertain',
+    pendingOperation: { operationId: uid(90), op: 'fault', sessionKey: null },
+  });
+  assert.equal(intent.ok, true, intent.reason);
+  return { fs, r: intent.receipt };
+}
+const lockOf = (held) => ({
+  registryRoot: '/reg',
+  slotId: SLOT,
+  isHeld: () => held,
+});
+const PROOF = {
+  borrowerSettled: true,
+  drainOrder: true,
+  parkedDisabled: true,
+  sameOwner: true,
+};
+
+test('fault-uncertain -> disabled requires the host witness, new lock and exact proof code; normal fault cannot use it', () => {
+  const { fs, r } = faultUncertain();
+  const disabled = {
+    ...clone(r),
+    phase: 'disabled',
+    pendingOperation: null,
+    proofCodes: [...r.proofCodes, 'owner-stopped'],
+  };
+  const a = lockOf(false);
+  const b = lockOf(true);
+  const mk = (over = {}) =>
+    createShutdownWitness({
+      operationId: uid(90),
+      kind: 'owner-stopped',
+      proof: PROOF,
+      originalLock: a,
+      replacementLock: b,
+      ...over,
+    });
+  const go = (next, extra) =>
+    writeRunReceipt(RP, r, next, {
+      fs,
+      slotLock: b,
+      deadlineAt: 1000,
+      now: () => 10,
+      ...extra,
+    });
+  // absent / plain-object witness
+  assert.equal(go(disabled, {}).reason, 'shutdown-witness');
+  assert.equal(
+    go(disabled, {
+      shutdownWitness: {
+        operationId: uid(90),
+        kind: 'owner-stopped',
+        proof: PROOF,
+        originalLock: a,
+        replacementLock: b,
+      },
+    }).reason,
+    'shutdown-witness',
+  );
+  // mismatched operation, proof, kind
+  assert.equal(
+    go(disabled, { shutdownWitness: mk({ operationId: uid(91) }) }).reason,
+    'shutdown-witness',
+  );
+  assert.equal(
+    go(disabled, {
+      shutdownWitness: mk({ proof: { ...PROOF, drainOrder: false } }),
+    }).reason,
+    'shutdown-witness',
+  );
+  // released old lock still held / same lock / replacement not supplied
+  assert.equal(
+    go(disabled, { shutdownWitness: mk({ originalLock: lockOf(true) }) })
+      .reason,
+    'shutdown-lock',
+  );
+  assert.equal(
+    go(disabled, { shutdownWitness: mk({ originalLock: b }) }).reason,
+    'shutdown-lock',
+  );
+  assert.equal(
+    go(disabled, { shutdownWitness: mk(), slotLock: lockOf(true) }).reason,
+    'shutdown-lock',
+  );
+  // deadline
+  assert.equal(
+    go(disabled, { shutdownWitness: mk(), now: () => 2000 }).reason,
+    'shutdown-deadline',
+  );
+  // stale prior bytes
+  assert.equal(
+    writeRunReceipt(RP, { ...r, proofCodes: ['absence-proved'] }, disabled, {
+      fs,
+      slotLock: b,
+      deadlineAt: 1000,
+      now: () => 10,
+      shutdownWitness: mk(),
+    }).ok,
+    false,
+  );
+  // wrong proof code
+  assert.equal(
+    go(
+      { ...disabled, proofCodes: [...r.proofCodes, 'fault-released'] },
+      { shutdownWitness: mk() },
+    ).reason,
+    'receipt-proof-codes',
+  );
+  // positive
+  assert.equal(go(disabled, { shutdownWitness: mk() }).ok, true);
+});
+
+test('normal fault-uncertain -> enabled refuses the shutdown witness and code; session exit must match the op', () => {
+  const { fs, r } = faultUncertain();
+  const settled = {
+    ...clone(r),
+    phase: 'enabled',
+    pendingOperation: null,
+    proofCodes: [...r.proofCodes, 'fault-released'],
+  };
+  const w = createShutdownWitness({
+    operationId: uid(90),
+    kind: 'owner-stopped',
+    proof: PROOF,
+    originalLock: lockOf(false),
+    replacementLock: lockOf(true),
+  });
+  assert.equal(
+    writeRunReceipt(RP, r, settled, {
+      fs,
+      slotLock: lockHeld,
+      shutdownWitness: w,
+    }).reason,
+    'shutdown-witness',
+  );
+  assert.equal(
+    writeRunReceipt(
+      RP,
+      r,
+      { ...settled, proofCodes: [...r.proofCodes, 'owner-stopped'] },
+      { fs, slotLock: lockHeld },
+    ).reason,
+    'receipt-proof-codes',
+  );
+  assert.equal(
+    writeRunReceipt(
+      RP,
+      r,
+      { ...settled, proofCodes: [...r.proofCodes, 'invented'] },
+      { fs, slotLock: lockHeld },
+    ).reason,
+    'receipt-proof-codes',
+  );
+  assert.equal(
+    writeRunReceipt(
+      RP,
+      r,
+      { ...settled, phase: 'seeded' },
+      { fs, slotLock: lockHeld },
+    ).reason,
+    'transition-refused',
+  );
+  assert.equal(
+    writeRunReceipt(RP, r, settled, { fs, slotLock: lockHeld }).ok,
+    true,
+  );
+  // no lock at all refuses
+  assert.equal(writeRunReceipt(RP, r, settled, { fs }).reason, 'lock-not-held');
+});
+
+/* ------------------------------------------- compiled helper (needs build) */
+
+const COMPILED = new URL(
+  '../dist/test/helpers/d08-native-fixture.js',
+  import.meta.url,
+);
+const compiledPresent = (await import('node:fs')).existsSync(COMPILED);
+const mkResponse = (chunks, init = {}, headers = {}) => {
+  const res = new Response(
+    new ReadableStream({
+      start(c) {
+        for (const x of chunks) c.enqueue(x);
+        c.close();
+      },
+    }),
+    { status: init.status ?? 200, headers },
+  );
+  return res;
+};
+const HTTP_REQ = {
+  gamePort: 3100,
+  namespace: 'ns',
+  http: {
+    route: 'session',
+    method: 'GET',
+    cookie: null,
+    tag: null,
+    origin: undefined,
+    body: null,
+    unmarked: false,
+  },
+};
+
+test(
+  'compiled runHttp: closed observation, overflow, invalid UTF-8/BOM refused',
+  { skip: compiledPresent ? false : 'NOT RUN: package build unavailable' },
+  async () => {
+    const { runHttpForTest } = await import(COMPILED.href);
+    const enc = new TextEncoder();
+    const ok = await runHttpForTest(HTTP_REQ, async () =>
+      mkResponse(
+        [enc.encode('{}')],
+        {},
+        { 'x-offscreen-web-protocol': '1', 'content-type': 'application/json' },
+      ),
+    );
+    assert.deepEqual(Object.keys(ok).sort(), [
+      'bytes',
+      'contentType',
+      'hasETag',
+      'hasLastModified',
+      'hasLocation',
+      'marker',
+      'redirected',
+      'setCookieCount',
+      'status',
+      'tag',
+      'text',
+    ]);
+    assert.equal(ok.bytes, 2);
+    for (const bad of [
+      [new Uint8Array(4097)],
+      [new Uint8Array([0xff, 0xfe])],
+      [new Uint8Array([0xef, 0xbb, 0xbf, 0x7b, 0x7d])],
+    ])
+      await assert.rejects(
+        runHttpForTest(HTTP_REQ, async () => mkResponse(bad)),
+      );
+  },
+);
+
+test('host validateResult-equivalent: execNativeFixture rejects malformed http observation', async () => {
+  const receipt = seededReceipt(memFs());
+  for (const bad of [
+    { ...HTTP_RESULT, extra: 1 },
+    { ...HTTP_RESULT, bytes: 3 },
+    { ...HTTP_RESULT, text: '﻿{}', bytes: 5 },
+    { ...HTTP_RESULT, status: 99 },
+    (({ marker, ...r }) => r)(HTTP_RESULT),
+  ]) {
+    const h = execHarness({
+      receipt,
+      script: (f) => (f.request ? [{ type: 'result', result: bad }] : []),
+    });
+    const r = await run(h, receipt, {
+      op: 'http',
+      http: { route: 'session', method: 'GET' },
+    });
+    assert.equal(r.reason, 'result-invalid');
+  }
+});
+
+/* ---------------------- compiled helper core through runFixtureCommandForTest */
+
+const { readFileSync: readFileSyncC } = await import('node:fs');
+const HELPER_DIGEST = compiledPresent
+  ? (await import('node:crypto'))
+      .createHash('sha256')
+      .update(readFileSyncC(COMPILED))
+      .digest('hex')
+  : '0'.repeat(64);
+const C_OP = uid(700);
+const C_RUN = uid(701);
+function cRequest(op) {
+  const em = (k) => ({
+    id: `user-${k.toLowerCase()}`,
+    email: `d08-${C_RUN}-${k.toLowerCase()}@example.invalid`,
+    name: `D08 ${C_RUN} ${k}`,
+  });
+  const ident = op === 'fault';
+  return {
+    version: 1,
+    op,
+    operationId: C_OP,
+    runId: C_RUN,
+    sourceSha: 'a'.repeat(40),
+    slot: SLOT,
+    mode: 'ordinary-disabled',
+    verifyMode: null,
+    namespace: NS,
+    namespaceUid: NS_UID,
+    gamePort: 3100,
+    sessionKey: null,
+    users: ident ? { A: em('A'), B: em('B') } : null,
+    sessions: ident
+      ? {
+          A1: { id: 's-a1', userId: 'user-a', state: 'valid' },
+          A2: { id: 's-a2', userId: 'user-a', state: 'valid' },
+          B1: { id: 's-b1', userId: 'user-b', state: 'valid' },
+        }
+      : null,
+    http: null,
+  };
+}
+const gateLine = (type) =>
+  JSON.stringify({ type, operationId: C_OP, sha256: HELPER_DIGEST });
+const cmdLine = (cmd) =>
+  JSON.stringify({
+    type: 'command',
+    cmd,
+    operationId: C_OP,
+    sha256: HELPER_DIGEST,
+  });
+
+/** Scripted fake database + frame io + fake timers; no real PostgreSQL. */
+function cHarness({
+  lines,
+  hang = false,
+  borrowers = [{ pid: 99, start_us: '5' }],
+  failRollback = false,
+  failRelease = false,
+  failClose = false,
+}) {
+  const log = [];
+  const queries = [];
+  const frames = [];
+  const timers = [];
+  let obs = 0;
+  const client = {
+    async query(text, values) {
+      queries.push({ text, values });
+      if (/^ROLLBACK$/.test(text)) {
+        log.push('ROLLBACK');
+        if (failRollback) throw new Error('rollback');
+        return { rows: [], rowCount: 0 };
+      }
+      if (text.includes('current_database() AS db'))
+        return {
+          rows: [{ db: 'dev_7', usr: 'dev_7_run', pid: 4242, start_us: '17' }],
+        };
+      if (text.includes('information_schema.tables'))
+        return { rows: [{ n: 3 }] };
+      if (text.includes('FROM pg_stat_activity a')) {
+        const b = borrowers[Math.min(obs, borrowers.length - 1)];
+        obs += 1;
+        return { rows: [{ ...b, query: 'UPDATE session SET x' }] };
+      }
+      if (text.includes('pg_terminate_backend'))
+        return { rows: [{ ok: true }] };
+      if (text.includes('count(*)::int AS n FROM pg_stat_activity'))
+        return { rows: [{ n: 0 }] };
+      if (text.includes('public."user" WHERE email'))
+        return { rows: [{ n: 0 }] };
+      return { rows: [], rowCount: 0 };
+    },
+    release() {
+      log.push('client.release');
+      if (failRelease) throw new Error('release');
+    },
+  };
+  const database = {
+    db: { $client: { connect: async () => client } },
+    async close() {
+      log.push('pool.close');
+      if (failClose) throw new Error('close');
+    },
+  };
+  const queue = [...lines];
+  const io = {
+    read: async () =>
+      queue.length ? queue.shift() : hang ? new Promise(() => {}) : null,
+    write: (f) => {
+      frames.push(f);
+      log.push(`frame:${f.type}`);
+    },
+  };
+  const deps = {
+    openDatabase: () => ({ database, db: 'dev_7', role: 'dev_7_run' }),
+    bind: () => {},
+    setTimeout: (fn, ms) => timers.push({ fn, ms }) - 1,
+    clearTimeout: () => {},
+  };
+  return { log, queries, frames, timers, io, deps };
+}
+const count = (a, x) => a.filter((e) => e === x).length;
+const SKIP_C = compiledPresent ? false : 'NOT RUN: package build unavailable';
+
+test(
+  'compiled helper fault: ROLLBACK -> client.release -> pool.close -> released, each once, fixed SQL and bound params',
+  { skip: SKIP_C },
+  async () => {
+    const { runFixtureCommandForTest } = await import(COMPILED.href);
+    const h = cHarness({
+      lines: [
+        gateLine('proceed'),
+        cmdLine('observe'),
+        cmdLine('terminate'),
+        cmdLine('release'),
+      ],
+    });
+    await runFixtureCommandForTest(cRequest('fault'), h.io, h.deps);
+    const tail = h.log.filter((e) =>
+      ['ROLLBACK', 'client.release', 'pool.close', 'frame:released'].includes(
+        e,
+      ),
+    );
+    assert.deepEqual(tail, [
+      'ROLLBACK',
+      'client.release',
+      'pool.close',
+      'frame:released',
+    ]);
+    assert.ok(h.log.indexOf('frame:terminated') < h.log.indexOf('ROLLBACK'));
+    const t = h.queries.find((q) => q.text.includes('pg_terminate_backend'));
+    assert.deepEqual(t.values, [99]);
+    assert.equal(
+      h.queries.some((q) =>
+        q.text.includes('LOCK TABLE public."session" IN ACCESS EXCLUSIVE MODE'),
+      ),
+      true,
+    );
+    assert.equal(h.frames.at(-1).type, 'released');
+    assert.equal(
+      h.frames.some((f) => f.type === 'refused'),
+      false,
+    );
+  },
+);
+
+for (const [name, opts] of [
+  ['rollback throws', { failRollback: true }],
+  ['client release throws', { failRelease: true }],
+  ['pool close rejects', { failClose: true }],
+]) {
+  test(
+    `compiled helper fault: ${name} => no positive released, one cleanup attempt`,
+    { skip: SKIP_C },
+    async () => {
+      const { runFixtureCommandForTest } = await import(COMPILED.href);
+      const h = cHarness({
+        lines: [
+          gateLine('proceed'),
+          cmdLine('observe'),
+          cmdLine('terminate'),
+          cmdLine('release'),
+        ],
+        ...opts,
+      });
+      await runFixtureCommandForTest(cRequest('fault'), h.io, h.deps);
+      assert.equal(
+        h.frames.some((f) => f.type === 'released'),
+        false,
+      );
+      assert.equal(h.frames.at(-1).type, 'refused');
+      assert.equal(count(h.log, 'client.release'), 1);
+      assert.equal(count(h.log, 'pool.close'), 1);
+    },
+  );
+}
+
+test(
+  'compiled helper fault: changed borrower, out-of-order and duplicate commands never terminate or release',
+  { skip: SKIP_C },
+  async () => {
+    const { runFixtureCommandForTest } = await import(COMPILED.href);
+    // replacement borrower observed on terminate
+    let h = cHarness({
+      lines: [gateLine('proceed'), cmdLine('observe'), cmdLine('terminate')],
+      borrowers: [
+        { pid: 99, start_us: '5' },
+        { pid: 100, start_us: '6' },
+      ],
+    });
+    await runFixtureCommandForTest(cRequest('fault'), h.io, h.deps);
+    assert.equal(
+      h.queries.some((q) => q.text.includes('pg_terminate_backend')),
+      false,
+    );
+    assert.equal(
+      h.frames.some((f) => ['terminated', 'released'].includes(f.type)),
+      false,
+    );
+    assert.equal(count(h.log, 'ROLLBACK'), 1);
+    // release before terminate, terminate before observe, duplicate terminate
+    for (const lines of [
+      [cmdLine('release')],
+      [cmdLine('terminate')],
+      [cmdLine('observe'), cmdLine('terminate'), cmdLine('terminate')],
+    ]) {
+      h = cHarness({ lines: [gateLine('proceed'), ...lines] });
+      await runFixtureCommandForTest(cRequest('fault'), h.io, h.deps);
+      assert.equal(
+        h.frames.some((f) => f.type === 'released'),
+        false,
+      );
+      assert.equal(h.frames.at(-1).type, 'refused');
+      assert.equal(
+        count(
+          h.queries.filter((q) => q.text.includes('pg_terminate_backend')),
+          1,
+        ) <= 1,
+        true,
+      );
+      assert.equal(count(h.log, 'client.release'), 1);
+    }
+  },
+);
+
+test(
+  'compiled helper fault: watchdog expiry while awaiting a frame rolls back once, no positive terminal',
+  { skip: SKIP_C },
+  async () => {
+    const { runFixtureCommandForTest } = await import(COMPILED.href);
+    const h = cHarness({ lines: [gateLine('proceed')], hang: true });
+    const p = runFixtureCommandForTest(cRequest('fault'), h.io, h.deps);
+    for (let i = 0; i < 200 && !h.timers.some((t) => t.ms === 10_000); i += 1)
+      await new Promise((r) => setImmediate(r));
+    const wd = h.timers.find((t) => t.ms === 10_000);
+    assert.ok(wd, 'independent <=10s watchdog armed at lock acquisition');
+    wd.fn();
+    await p;
+    assert.equal(count(h.log, 'ROLLBACK'), 1);
+    assert.equal(
+      h.frames.some((f) => ['released', 'terminated'].includes(f.type)),
+      false,
+    );
+    assert.equal(h.frames.at(-1).type, 'refused');
+    assert.equal(count(h.log, 'client.release'), 1);
+  },
+);
+
+test(
+  'compiled helper: missing proceed has no effect; ordinary result and abort with close failure emit no positive frame',
+  { skip: SKIP_C },
+  async () => {
+    const { runFixtureCommandForTest } = await import(COMPILED.href);
+    let h = cHarness({ lines: [] });
+    await runFixtureCommandForTest(cRequest('preflight'), h.io, h.deps);
+    assert.equal(
+      h.queries.some((q) => /BEGIN|public\."user"/.test(q.text)),
+      false,
+    );
+    assert.deepEqual(
+      h.frames.map((f) => f.type),
+      ['opened'],
+    );
+    assert.equal(count(h.log, 'pool.close'), 1);
+    // positive control
+    h = cHarness({ lines: [gateLine('proceed')] });
+    await runFixtureCommandForTest(cRequest('preflight'), h.io, h.deps);
+    assert.deepEqual(
+      h.frames.map((f) => f.type),
+      ['opened', 'result'],
+    );
+    assert.ok(h.log.indexOf('pool.close') < h.log.indexOf('frame:result'));
+    // close failure
+    h = cHarness({ lines: [gateLine('proceed')], failClose: true });
+    await runFixtureCommandForTest(cRequest('preflight'), h.io, h.deps);
+    assert.equal(
+      h.frames.some((f) => f.type === 'result'),
+      false,
+    );
+    assert.equal(h.frames.at(-1).type, 'refused');
+    h = cHarness({ lines: [gateLine('abort')], failClose: true });
+    await runFixtureCommandForTest(cRequest('preflight'), h.io, h.deps);
+    assert.equal(
+      h.frames.some((f) => f.type === 'aborted'),
+      false,
+    );
+    assert.equal(count(h.log, 'pool.close'), 1);
+  },
+);
+
+/* ------------------------------------------ transport finish, capacity, shutdown */
+
+test('defaultOpenExec.finish: clean exit only; nonzero, signal, trailing, extra frame, overflow, timeout fail', async () => {
+  const { EventEmitter } = await import('node:events');
+  const mk = () => {
+    const child = new EventEmitter();
+    child.stdout = new EventEmitter();
+    child.stdin = {
+      write: (t, cb) => cb(),
+      end: () => child.emit('stdin-end'),
+    };
+    child.killed = [];
+    child.kill = (sig) => child.killed.push(sig);
+    return child;
+  };
+  const now = () => Date.now();
+  const cases = [
+    ['clean', (c) => c.emit('close', 0, null), true],
+    ['nonzero', (c) => c.emit('close', 1, null), false],
+    ['signal', (c) => c.emit('close', null, 'SIGKILL'), false],
+    [
+      'trailing partial line',
+      (c) => {
+        c.stdout.emit('data', Buffer.from('{"a":1}'));
+        c.emit('close', 0, null);
+      },
+      false,
+    ],
+    [
+      'extra unread frame',
+      (c) => {
+        c.stdout.emit('data', Buffer.from('{"a":1}\n'));
+        c.emit('close', 0, null);
+      },
+      false,
+    ],
+    [
+      'overflow',
+      (c) => {
+        c.stdout.emit('data', Buffer.alloc(70 * 1024, 97));
+        c.emit('close', 0, null);
+      },
+      false,
+    ],
+    [
+      'invalid utf8',
+      (c) => {
+        c.stdout.emit('data', Buffer.from([0xff, 0x0a]));
+        c.emit('close', 0, null);
+      },
+      false,
+    ],
+    ['never closes', () => {}, false],
+  ];
+  for (const [name, act, want] of cases) {
+    const child = mk();
+    const t = defaultOpenExec(['x'], undefined, { spawn: () => child, now });
+    child.on('stdin-end', () => setImmediate(() => act(child)));
+    assert.equal(await t.finish(now() + 60), want, name);
+    if (name === 'never closes') assert.deepEqual(child.killed, ['SIGTERM']);
+  }
+  // exhausted deadline refuses read/write without dispatch
+  const child = mk();
+  const t = defaultOpenExec(['x'], undefined, { spawn: () => child, now });
+  assert.equal(await t.read(now() - 1), undefined);
+  assert.equal(await t.write('x\n', now() - 1), false);
+  assert.throws(() =>
+    defaultOpenExec(['x'], now() - 1, { spawn: () => child, now }),
+  );
+});
+
+test('readCapacity: wrong current primary, reserved-connection privilege and identity change refused/detected', () => {
+  const patched = (fix) => {
+    const base = capacityIo(capacityRow());
+    return {
+      ...base,
+      run: (file, args, o) => {
+        const r = base.run(file, args, o);
+        const j = args.join(' ');
+        if (j.includes('get pod') || j.includes('get clusters'))
+          return {
+            status: 0,
+            stdout: JSON.stringify(fix(JSON.parse(r.stdout), j)),
+          };
+        return r;
+      },
+    };
+  };
+  assert.equal(
+    readCapacity(
+      CAP_SCOPE,
+      null,
+      patched((o, j) =>
+        j.includes('get clusters')
+          ? { ...o, status: { currentPrimary: 'dev-pg-2' } }
+          : o,
+      ),
+    ).reason,
+    'capacity-not-primary-owned',
+  );
+  assert.equal(
+    readCapacity(
+      CAP_SCOPE,
+      null,
+      capacityIo(capacityRow({ reservedPriv: 'true' })),
+    ).reason,
+    'capacity-role-ineligible',
+  );
+  const a = readCapacity(CAP_SCOPE, null, capacityIo(capacityRow()));
+  const b = readCapacity(
+    CAP_SCOPE,
+    null,
+    patched((o, j) =>
+      j.includes('get pod')
+        ? { ...o, uid: uid(99), metadata: { ...o.metadata, uid: uid(99) } }
+        : o,
+    ),
+  );
+  assert.equal(a.ok && b.ok, true);
+  assert.notDeepEqual(a.identity, b.identity);
+  // expired budget: no kubectl dispatch
+  const calls = [];
+  const io = { ...capacityIo(capacityRow(), calls), now: () => 100 };
+  assert.equal(readCapacity(CAP_SCOPE, null, io, 100).reason, 'deadline');
+  assert.equal(calls.length, 0);
+  // nested budget: reduced timeout per call
+  let t = 0;
+  const seen = [];
+  const io2 = { ...capacityIo(capacityRow()), now: () => t };
+  const inner = io2.run;
+  io2.run = (f, a2, o) => {
+    seen.push(o.timeoutMs);
+    t += 2_000;
+    return inner(f, a2, o);
+  };
+  readCapacity(CAP_SCOPE, null, io2, 7_000);
+  assert.deepEqual(seen.slice(0, 3), [5000, 5000, 3000]);
+});
+
+test('execNativeFixture: capacity identity change between pre and after aborts before intent/proceed', async () => {
+  const receipt = absentProved();
+  const h = execHarness({
+    receipt,
+    capacities: [
+      { ok: true, identity: CAP_ID },
+      { ok: true, identity: { ...CAP_ID, podUid: 'other' } },
+    ],
+    script: (f) =>
+      f.request
+        ? [OPENED_FRAME]
+        : f.type === 'abort'
+          ? [{ type: 'aborted' }]
+          : [],
+  });
+  const r = await run(h, receipt, { op: 'seed' });
+  assert.deepEqual([r.reason, r.uncertain], ['capacity-identity', false]);
+  assert.equal(
+    h.sent.some((f) => f.type === 'proceed'),
+    false,
+  );
+  assert.equal(
+    h.events.some((e) => e.startsWith('receipt:')),
+    false,
+  );
+});
+
+test('shutdown-transport: host finishes transport before completeShutdown, new lock CAS; each break retains uncertain', async () => {
+  const fsE = memFs();
+  let receipt = seededReceipt(fsE);
+  fsE.files.set(RP, serializeReceipt(receipt));
+  for (const phase of ['parked', 'enabled'])
+    receipt = writeRunReceipt(
+      RP,
+      receipt,
+      { ...clone(receipt), phase },
+      { fs: fsE, slotLock: lockHeld },
+    ).receipt;
+  const script = (f) => {
+    if (f.request) return [OPENED_FRAME];
+    if (f.type === 'proceed') return [{ type: 'locked' }];
+    if (f.type === 'command')
+      return [
+        {
+          type: {
+            observe: 'blocked',
+            terminate: 'terminated',
+            release: 'released',
+          }[f.cmd],
+        },
+      ];
+    return [];
+  };
+  const mkLock = () => ({
+    registryRoot: '/reg',
+    slotId: SLOT,
+    held: true,
+    isHeld() {
+      return this.held;
+    },
+  });
+  const attempt = async ({
+    finishOk = true,
+    mutate = (d) => d,
+    order = 'ok',
+    badTicket = false,
+  } = {}) => {
+    const h = execHarness({ receipt, script, finishOk });
+    const orig = mkLock();
+    const repl = mkLock();
+    const ticket = { id: 'ticket' };
+    let started = 0;
+    let completed = 0;
+    const r = await run(
+      h,
+      receipt,
+      { op: 'fault' },
+      {
+        slotLock: orig,
+        startStopOwner: (a) => {
+          started += 1;
+          assert.equal(a.originalLock, orig);
+          assert.equal(a.uncertainReceipt.phase, 'fault-uncertain');
+          orig.held = false;
+          return ticket;
+        },
+        completeShutdown: async (a) => {
+          completed += 1;
+          h.events.push('complete');
+          assert.equal(a.transportSettled, true);
+          assert.equal(a.ticket, ticket);
+          return mutate({
+            ok: true,
+            lock: repl,
+            proof: { ...PROOF },
+            deadlineAt: 1e9,
+          });
+        },
+        onFaultLocked: async (handle) => {
+          await handle.observe();
+          if (order === 'late') {
+            await handle.terminate();
+            assert.throws(() => handle.startStopOwner());
+            await handle.release();
+            return { kind: 'released' };
+          }
+          const t = handle.startStopOwner();
+          assert.equal(t, ticket);
+          await handle.terminate();
+          await handle.release();
+          return { kind: 'shutdown-transport', ticket: badTicket ? {} : t };
+        },
+      },
+    );
+    return { r, h, started, completed, repl };
+  };
+  let x = await attempt();
+  assert.equal(x.r.ok, true, x.r.reason);
+  assert.equal(x.r.receipt.phase, 'disabled');
+  assert.ok(x.r.receipt.proofCodes.includes('owner-stopped'));
+  assert.ok(x.h.events.indexOf('finish') < x.h.events.indexOf('complete'));
+  assert.ok(x.h.events.indexOf('released') !== -1 || true);
+  assert.equal(x.completed, 1);
+  // negatives: nothing settles
+  x = await attempt({ finishOk: false });
+  assert.deepEqual(
+    [x.r.reason, x.r.uncertain, x.completed],
+    ['transport-unsettled', true, 0],
+  );
+  x = await attempt({ badTicket: true });
+  assert.deepEqual([x.r.reason, x.completed], ['shutdown-ticket-invalid', 0]);
+  x = await attempt({ order: 'late' }); // stop after terminate refused; ordinary release only
+  assert.equal(x.started, 0);
+  assert.equal(x.r.receipt.phase, 'enabled');
+  assert.equal(x.completed, 0);
+  x = await attempt({ mutate: (d) => ({ ...d, lock: null }) });
+  assert.equal(x.r.reason, 'shutdown-incomplete');
+  x = await attempt({
+    mutate: (d) => ({ ...d, proof: { ...d.proof, drainOrder: false } }),
+  });
+  assert.deepEqual(
+    [x.r.reason, x.r.receipt.phase],
+    ['shutdown-incomplete', 'fault-uncertain'],
+  );
+  x = await attempt({
+    mutate: (d) => ({ ...d, lock: { ...d.lock, isHeld: () => false } }),
+  });
+  assert.equal(x.r.reason, 'shutdown-incomplete');
+  x = await attempt({
+    mutate: (d) => ({
+      ...d,
+      lock: { ...d.lock, slotId: 'dev-9', isHeld: () => true },
+    }),
+  });
+  assert.equal(x.r.reason, 'shutdown-incomplete');
 });

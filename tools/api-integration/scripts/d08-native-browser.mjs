@@ -28,6 +28,17 @@ export const DEFAULT_CANARY = Object.freeze({
 export const SESSION_KEYS = Object.freeze(['A1', 'A2', 'B1']);
 export const PLAYER_TAG = /^v1\.player\.[0-9a-f]{64}$/;
 export const STAFF_TAG_SHAPE = /^v1\.staff\.[0-9a-f]{64}$/;
+export const RAW_CASES = Object.freeze([
+  'duplicate-owner',
+  'duplicate-cookie',
+  'identity-header',
+  'query',
+  'empty-query',
+  'trailing-slash',
+  'encoded',
+  'wrong-method',
+  'conditional',
+]);
 const WAIT_MS = 15_000;
 const SETTLE_MS = 2_000;
 const FETCH_MS = 10_000;
@@ -67,58 +78,240 @@ export function cookiesFromHeader(cookieHeader, origin) {
   });
 }
 
-/** Normalise any Response-like (real or fake) into a closed observation. */
-export async function observeResponse(response) {
-  const text = await response.text();
-  let code = null;
-  let json = null; // eslint-disable-line no-useless-assignment -- kept for catch-free readers
-  try {
-    json = text ? JSON.parse(text) : null;
-    if (isObj(json) && typeof json.code === 'string')
-      code = json.code.slice(0, 64);
-  } catch {
-    json = null;
+export const BODY_CAP = 4096;
+export const CONTENT_TYPE = 'application/json; charset=utf-8';
+/** Actual response.ts statusForRefusal map (403 has two codes). */
+export const REFUSAL_CODES = Object.freeze({
+  400: ['web_malformed'],
+  401: ['unauthenticated'],
+  403: ['invalid_origin', 'web_forbidden'],
+  404: ['web_not_found'],
+  409: ['web_owner_changed'],
+  413: ['web_body_too_large'],
+  428: ['web_owner_required'],
+  429: ['web_rate_limited'],
+  503: ['web_unavailable'],
+});
+export const ALPHA_BODY = Object.freeze({
+  fixtureId: 'alpha',
+  label: 'Alpha fixture',
+});
+export const BETA_BODY = Object.freeze({
+  fixtureId: 'beta',
+  label: 'Beta fixture',
+});
+export const COMPUTE_BODY = Object.freeze({ sum: 13 });
+export const SESSION_META = Object.freeze([
+  'id',
+  'createdAt',
+  'updatedAt',
+  'expiresAt',
+]);
+const ENVELOPE_KEYS = [
+  'status',
+  'marker',
+  'tag',
+  'contentType',
+  'setCookieCount',
+  'hasLocation',
+  'hasETag',
+  'hasLastModified',
+  'redirected',
+  'bytes',
+  'text',
+];
+const nullableStr = (v) => v === null || typeof v === 'string';
+
+/**
+ * Validate the closed observation envelope (the C4 direct-Service Frame shape,
+ * also used for browser fetch and rawWebContrast). Missing, mistyped or extra
+ * fields, oversize, non-UTF-8-length-consistent or invalid JSON text, and a
+ * marker other than null/'1' yield null (refusal). `marked`, `json` and `code`
+ * derive only from the observed marker and text.
+ */
+export function normalizeObservation(raw) {
+  if (!isObj(raw)) return null;
+  const keys = Object.keys(raw);
+  if (
+    keys.length !== ENVELOPE_KEYS.length ||
+    !ENVELOPE_KEYS.every((k) => keys.includes(k))
+  )
+    return null;
+  if (!Number.isInteger(raw.status) || raw.status < 100 || raw.status > 599)
+    return null;
+  if (!nullableStr(raw.marker) || (raw.marker !== null && raw.marker !== '1'))
+    return null;
+  if (!nullableStr(raw.tag) || !nullableStr(raw.contentType)) return null;
+  if (!Number.isSafeInteger(raw.setCookieCount) || raw.setCookieCount < 0)
+    return null;
+  for (const k of ['hasLocation', 'hasETag', 'hasLastModified', 'redirected'])
+    if (typeof raw[k] !== 'boolean') return null;
+  if (typeof raw.text !== 'string' || raw.text.startsWith('\uFEFF'))
+    return null;
+  const bytes = Buffer.byteLength(raw.text, 'utf8');
+  if (raw.bytes !== bytes || bytes > BODY_CAP) return null;
+  let json = null;
+  if (raw.text !== '') {
+    try {
+      json = JSON.parse(raw.text);
+    } catch {
+      return null;
+    }
   }
+  const code =
+    isObj(json) && typeof json.code === 'string'
+      ? json.code.slice(0, 64)
+      : null;
   return {
-    status: response.status,
-    marked: response.headers.get('x-offscreen-web-protocol') === '1',
-    tag: response.headers.get('x-offscreen-owner'),
+    status: raw.status,
+    marked: raw.marker === '1',
+    tag: raw.tag,
+    contentType: raw.contentType,
+    setCookieCount: raw.setCookieCount,
+    hasLocation: raw.hasLocation,
+    hasETag: raw.hasETag,
+    hasLastModified: raw.hasLastModified,
+    redirected: raw.redirected,
+    bytes,
     code,
-    bytes: Buffer.byteLength(text, 'utf8'),
     json,
-    text,
+    text: raw.text,
   };
 }
 
-/** Status 200 with marker and exact tag (when one is expected). */
-export function classifyOk(obs, tag = null) {
+/** Bounded Response-like read (4096 bytes, fatal UTF-8) into the closed envelope, or null. */
+export async function observeResponse(response) {
+  try {
+    const hs = response.headers;
+    if (typeof hs?.get !== 'function') return null;
+    if (typeof hs.has !== 'function' || typeof hs.getSetCookie !== 'function')
+      return null;
+    let buf;
+    const reader = response.body?.getReader?.();
+    if (reader) {
+      const chunks = [];
+      let total = 0;
+      for (;;) {
+        const next = await reader.read();
+        if (next.done) break;
+        total += next.value.byteLength;
+        if (total > BODY_CAP) {
+          await reader.cancel();
+          return null;
+        }
+        chunks.push(Buffer.from(next.value));
+      }
+      buf = Buffer.concat(chunks);
+    } else {
+      buf = Buffer.from(await response.text(), 'utf8');
+      if (buf.byteLength > BODY_CAP) return null;
+    }
+    const text = new TextDecoder('utf-8', {
+      fatal: true,
+      ignoreBOM: true,
+    }).decode(buf);
+    return normalizeObservation({
+      status: response.status,
+      marker: hs.get('x-offscreen-web-protocol'),
+      tag: hs.get('x-offscreen-owner'),
+      contentType: hs.get('content-type'),
+      setCookieCount: hs.getSetCookie().length,
+      hasLocation: hs.has('location'),
+      hasETag: hs.has('etag'),
+      hasLastModified: hs.has('last-modified'),
+      redirected: response.redirected,
+      bytes: buf.byteLength,
+      text,
+    });
+  } catch {
+    return null;
+  }
+}
+
+const canonical = (v) => JSON.stringify(v);
+const cleanHeaders = (o) =>
+  o.contentType === CONTENT_TYPE &&
+  o.setCookieCount === 0 &&
+  !o.hasLocation &&
+  !o.hasETag &&
+  !o.hasLastModified &&
+  o.redirected === false;
+const isObs = (o) => isObj(o) && typeof o.text === 'string' && 'json' in o;
+
+/** Marked 200 with exact tag; when `body` is given the text must be its canonical JSON. */
+export function classifyOk(obs, tag = null, body = undefined) {
   return (
-    isObj(obs) &&
+    isObs(obs) &&
     obs.status === 200 &&
     obs.marked === true &&
-    (tag === null || obs.tag === tag)
+    cleanHeaders(obs) &&
+    (tag === null || obs.tag === tag) &&
+    (body === undefined || obs.text === canonical(body))
   );
 }
 
-/** Marked refusal with exact status; refusals never carry an owner tag. */
-export function classifyRefusal(obs, status) {
-  return isObj(obs) && obs.status === status && obs.marked === true && !obs.tag;
+/**
+ * Marked tagless refusal with exact status, exact code (required for 403, which
+ * has two) and the canonical `{code}` body.
+ */
+export function classifyRefusal(obs, status, code) {
+  const allowed = REFUSAL_CODES[status];
+  if (!allowed) return false;
+  const want = code ?? (allowed.length === 1 ? allowed[0] : undefined);
+  if (!want || !allowed.includes(want)) return false;
+  return (
+    isObs(obs) &&
+    obs.status === status &&
+    obs.marked === true &&
+    obs.tag === null &&
+    cleanHeaders(obs) &&
+    obs.text === canonical({ code: want })
+  );
 }
 
-/** A real, marked player owner tag plus positive safe viewer ID that equals the receipt value. */
-export function classifyMe(obs, expectedViewerId) {
+/** Any actual canonical marked refusal (host contrast: status/code pair from the real map). */
+export function classifyAnyRefusal(obs) {
+  return (
+    isObs(obs) &&
+    (REFUSAL_CODES[obs.status] ?? []).some((c) =>
+      classifyRefusal(obs, obs.status, c),
+    )
+  );
+}
+
+/**
+ * Real, marked player owner tag plus exact `{id,name,email}` DTO whose `id` is
+ * the receipt user's opaque text ID. No coercion and no alternate viewerId.
+ */
+export function classifyMe(obs, expectedUserId) {
   if (!classifyOk(obs) || typeof obs.tag !== 'string') return false;
   if (!PLAYER_TAG.test(obs.tag)) return false;
-  const raw = isObj(obs.json) ? (obs.json.viewerId ?? obs.json.id) : undefined;
-  if (typeof raw !== 'string' && typeof raw !== 'number') return false;
-  const viewer = Number(raw);
-  return (
-    Number.isSafeInteger(viewer) &&
-    viewer > 0 &&
-    expectedViewerId !== undefined &&
-    expectedViewerId !== null &&
-    String(raw) === String(expectedViewerId)
-  );
+  if (typeof expectedUserId !== 'string' || expectedUserId === '') return false;
+  const j = obs.json;
+  if (!isObj(j)) return false;
+  const k = Object.keys(j);
+  if (k.length !== 3 || !['id', 'name', 'email'].every((x) => k.includes(x)))
+    return false;
+  if (typeof j.id !== 'string' || j.id === '' || j.id !== expectedUserId)
+    return false;
+  return typeof j.name === 'string' && typeof j.email === 'string';
+}
+
+/** All three sessions: complete metadata, distinct IDs, identical before/after. */
+export function classifyNoRenewal(before, after) {
+  if (!isObj(before?.sessions) || !isObj(after?.sessions)) return false;
+  const ids = new Set();
+  for (const k of SESSION_KEYS) {
+    const b = before.sessions[k];
+    const a = after.sessions[k];
+    if (!isObj(a) || !isObj(b)) return false;
+    for (const f of SESSION_META) {
+      if (typeof b[f] !== 'string' || b[f] === '' || a[f] !== b[f])
+        return false;
+    }
+    ids.add(b.id);
+  }
+  return ids.size === SESSION_KEYS.length;
 }
 
 /** Canary booleans over a body, never the body itself. */
@@ -394,9 +587,9 @@ async function retainedReplacement(chromium, origin, o) {
  *
  * @param {any} scope observed native scope (`owner.ports.game`)
  * @param {{sessions:{A1:{cookie:string},A2:{cookie:string},B1:{cookie:string}},
- *   users?:any, viewerIds?:{A?:any,B?:any}, canary?:{A:string,B:string}}} fixture private, in memory
+ *   userIds:{A:string,B:string}, users?:any, canary?:{A:string,B:string}}} fixture private, in memory
  * @param {{fetch:Function, chromium:any, verifySessions:Function, expireA1:Function,
- *   revokeB1:Function, serviceHttp?:Function}} io
+ *   revokeB1:Function, serviceHttp:Function, rawWebContrast?:Function}} io
  */
 export async function proveHttpAndBrowser(scope, fixture, io) {
   const cases = {};
@@ -442,134 +635,130 @@ export async function proveHttpAndBrowser(scope, fixture, io) {
       'sessions-valid-before',
       classifySessionStates(before, { A1: 'valid', A2: 'valid', B1: 'valid' }),
     );
-    const meta = (k, f) => before.sessions[k]?.[f];
 
-    // Actual owner tags via real GET me.
+    // Actual owner tags via real GET me; id is the receipt user's opaque text ID.
     const tags = {};
     for (const k of SESSION_KEYS) {
       const me = await call('me', { cookie: cookies[k] });
-      const viewerId = fixture.viewerIds?.[viewerOf[k]] ?? meta(k, 'viewerId');
-      record(`tag-${k}`, classifyMe(me, viewerId));
+      record(`tag-${k}`, classifyMe(me, fixture.userIds?.[viewerOf[k]]));
       tags[k] = me.tag;
     }
     record('tag-a1-a2-differ', tags.A1 !== tags.A2);
     record('tag-a-b-differ', tags.A1 !== tags.B1);
 
     order.enter('valid-proof');
-    const beforeRows = meta('A1', 'updatedAt') ?? null;
 
+    const ref = (obs, status, code) => classifyRefusal(obs, status, code);
     const alphaA = await call('alpha', { cookie: cookies.A1, tag: tags.A1 });
-    record('a1-alpha-200', classifyOk(alphaA, tags.A1));
+    record('a1-alpha-200', classifyOk(alphaA, tags.A1, ALPHA_BODY));
     const betaB = await call('beta', { cookie: cookies.B1, tag: tags.B1 });
-    record('b1-beta-200', classifyOk(betaB, tags.B1));
+    record('b1-beta-200', classifyOk(betaB, tags.B1, BETA_BODY));
     record(
       'a1-beta-404',
-      classifyRefusal(
-        await call('beta', { cookie: cookies.A1, tag: tags.A1 }),
-        404,
-      ),
+      ref(await call('beta', { cookie: cookies.A1, tag: tags.A1 }), 404),
     );
     record(
       'b1-alpha-404',
-      classifyRefusal(
-        await call('alpha', { cookie: cookies.B1, tag: tags.B1 }),
-        404,
-      ),
+      ref(await call('alpha', { cookie: cookies.B1, tag: tags.B1 }), 404),
     );
-    const compute = (k) =>
+    const compute = (k, headers) =>
       call('compute', {
         method: 'POST',
         cookie: cookies[k],
         tag: tags[k],
+        headers,
         body: JSON.stringify({ left: 4, right: 9 }),
       });
-    const computeA = await compute('A1');
     record(
       'a-compute-13',
-      classifyOk(computeA, tags.A1) &&
-        isObj(computeA.json) &&
-        computeA.json.sum === 13,
+      classifyOk(await compute('A1'), tags.A1, COMPUTE_BODY),
     );
-    record('b-compute-403', classifyRefusal(await compute('B1'), 403));
+    record('b-compute-403', ref(await compute('B1'), 403, 'web_forbidden'));
+    // GET foreign Origin is not a D08 denial; POST compute with foreign Origin is.
+    record(
+      'post-foreign-origin-403',
+      ref(
+        await compute('A1', { origin: 'http://127.0.0.1:1' }),
+        403,
+        'invalid_origin',
+      ),
+    );
     record(
       'missing-session-401',
-      classifyRefusal(await call('alpha', { tag: tags.A1 }), 401),
+      ref(await call('alpha', { tag: tags.A1 }), 401),
     );
     record(
       'a1-tag-a2-cookie-409',
-      classifyRefusal(
-        await call('alpha', { cookie: cookies.A2, tag: tags.A1 }),
-        409,
-      ),
+      ref(await call('alpha', { cookie: cookies.A2, tag: tags.A1 }), 409),
     );
     record(
       'a-tag-b-cookie-409',
-      classifyRefusal(
-        await call('alpha', { cookie: cookies.B1, tag: tags.A1 }),
-        409,
-      ),
+      ref(await call('alpha', { cookie: cookies.B1, tag: tags.A1 }), 409),
     );
     // Syntactically valid staff-shaped tag only; no staff session claim.
     const staffShaped = `v1.staff.${'0'.repeat(64)}`;
     record(
       'wrong-purpose-409',
       STAFF_TAG_SHAPE.test(staffShaped) &&
-        classifyRefusal(
-          await call('alpha', { cookie: cookies.A1, tag: staffShaped }),
-          409,
-        ),
+        ref(await call('alpha', { cookie: cookies.A1, tag: staffShaped }), 409),
     );
-    record(
-      'duplicate-cookie-or-bearer-refused',
-      !classifyOk(
-        await call('alpha', {
-          cookie: cookies.A1,
-          tag: tags.A1,
-          headers: { authorization: 'Bearer forged' },
-        }),
-        tags.A1,
-      ),
-    );
-    record(
-      'foreign-origin-refused',
-      !classifyOk(
-        await call('alpha', {
-          cookie: cookies.A1,
-          tag: tags.A1,
-          headers: { origin: 'http://127.0.0.1:1' },
-        }),
-        tags.A1,
-      ),
-    );
-    record(
-      'unmarked-fails-in-real-client',
-      !classifyOk(
-        await call('alpha', {
-          cookie: cookies.A1,
-          tag: tags.A1,
-          headers: { 'x-offscreen-web-protocol': '0' },
-        }),
-        tags.A1,
-      ),
-    );
-    if (typeof io.serviceHttp === 'function') {
-      const direct = await io.serviceHttp({
+    // Direct Service contrasts are mandatory; same valid credential+tag may authorize.
+    if (typeof io.serviceHttp !== 'function') fail('service-contrast');
+    const direct = async (cookie, tag) => {
+      const r = await io.serviceHttp({
         route: 'alpha',
         method: 'GET',
-        cookie: cookies.A1,
-        tag: tags.A1,
+        cookie,
+        tag,
+        origin: null,
+        body: null,
+        unmarked: false,
       });
-      record(
-        'direct-service-bypass-denied',
-        isObj(direct) && direct.ok === true && direct.result?.status !== 200,
-      );
+      return isObj(r) && r.ok === true ? normalizeObservation(r.result) : null;
+    };
+    record(
+      'direct-service-no-tag-428',
+      ref(await direct(cookies.A1, null), 428, 'web_owner_required'),
+    );
+    record(
+      'direct-service-no-cookie-401',
+      ref(await direct(null, tags.A1), 401, 'unauthenticated'),
+    );
+    record(
+      'direct-service-crossed-409',
+      ref(await direct(cookies.A2, tags.A1), 409, 'web_owner_changed'),
+    );
+    // Closed raw host contrast ABI (R03 supplies it); fixed matrix, no arbitrary request.
+    if (typeof io.rawWebContrast === 'function') {
+      const raw = async (id, cookie, tag) => {
+        const r = await io.rawWebContrast(id, { cookie, tag });
+        return isObj(r) && r.ok === true
+          ? normalizeObservation(r.observation)
+          : null;
+      };
+      for (const id of RAW_CASES) {
+        const own = await raw(id, cookies.A1, tags.A1);
+        record(
+          `raw-${id}`,
+          id === 'conditional'
+            ? classifyOk(own, tags.A1, ALPHA_BODY)
+            : classifyAnyRefusal(own) || classifyOk(own, tags.A1, ALPHA_BODY),
+        );
+        if (id === 'conditional') continue;
+        const crossed = await raw(id, cookies.A2, tags.A1);
+        const absent = await raw(id, null, tags.A1);
+        record(
+          `raw-${id}-no-cross-authority`,
+          classifyAnyRefusal(crossed) && classifyAnyRefusal(absent),
+        );
+      }
     }
-    // Valid reads never renew or rotate.
+    // Valid reads never renew or rotate: all three sessions' metadata unchanged.
     const after = await io.verifySessions();
     record(
       'valid-read-no-renewal',
       classifySessionStates(after, { A1: 'valid', A2: 'valid', B1: 'valid' }) &&
-        (beforeRows === null || after.sessions.A1?.updatedAt === beforeRows),
+        classifyNoRenewal(before, after),
     );
 
     // Both actual retained-shell C2 replacements while all three sessions are valid.
@@ -609,10 +798,7 @@ export async function proveHttpAndBrowser(scope, fixture, io) {
     );
     record(
       'a1-tag-a2-cookie-409-again',
-      classifyRefusal(
-        await call('alpha', { cookie: cookies.A2, tag: tags.A1 }),
-        409,
-      ),
+      ref(await call('alpha', { cookie: cookies.A2, tag: tags.A1 }), 409),
     );
 
     // Orchestrator-admitted expiry and revocation, actual captured sessions only.
@@ -624,10 +810,7 @@ export async function proveHttpAndBrowser(scope, fixture, io) {
     order.enter('a1-401');
     record(
       'a1-expired-401',
-      classifyRefusal(
-        await call('alpha', { cookie: cookies.A1, tag: tags.A1 }),
-        401,
-      ),
+      ref(await call('alpha', { cookie: cookies.A1, tag: tags.A1 }), 401),
     );
     order.enter('revoke-b1');
     record(
@@ -637,10 +820,7 @@ export async function proveHttpAndBrowser(scope, fixture, io) {
     order.enter('b1-401');
     record(
       'b1-revoked-401',
-      classifyRefusal(
-        await call('beta', { cookie: cookies.B1, tag: tags.B1 }),
-        401,
-      ),
+      ref(await call('beta', { cookie: cookies.B1, tag: tags.B1 }), 401),
     );
     order.enter('verify');
     record(
@@ -657,6 +837,7 @@ export async function proveHttpAndBrowser(scope, fixture, io) {
       classifyOk(
         await call('alpha', { cookie: cookies.A2, tag: tags.A2 }),
         tags.A2,
+        ALPHA_BODY,
       ),
     );
     if (!order.done()) fail('order');

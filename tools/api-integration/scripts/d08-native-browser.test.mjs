@@ -6,7 +6,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  ALPHA_BODY,
+  BETA_BODY,
+  CONTENT_TYPE,
   DEFAULT_CANARY,
+  RAW_CASES,
+  classifyAnyRefusal,
+  classifyNoRenewal,
+  normalizeObservation,
   canaryFlags,
   classifyMe,
   classifyMutation,
@@ -32,20 +39,60 @@ const COOKIES = {
   B1: 'p.session_token=cookieB1secret',
 };
 const SCOPE = { owner: { ports: { game: 4321 } } };
-const fakeResponse = (status, { tag, json, marked = true, text } = {}) => ({
+const REF_CODE = {
+  400: 'web_malformed',
+  401: 'unauthenticated',
+  403: 'web_forbidden',
+  404: 'web_not_found',
+  409: 'web_owner_changed',
+  428: 'web_owner_required',
+};
+/** Real-Response-shaped fake; refusals default to the canonical `{code}` body. */
+const fakeResponse = (
   status,
-  headers: {
-    get: (n) =>
-      n === 'x-offscreen-web-protocol'
-        ? marked
-          ? '1'
-          : null
-        : n === 'x-offscreen-owner'
-          ? (tag ?? null)
-          : null,
-  },
-  text: async () => text ?? (json === undefined ? '' : JSON.stringify(json)),
-});
+  { tag, json, marked = true, text, headers = {}, setCookies = [] } = {},
+) => {
+  const body =
+    text ??
+    (json !== undefined
+      ? JSON.stringify(json)
+      : status >= 400 && REF_CODE[status]
+        ? JSON.stringify({ code: REF_CODE[status] })
+        : '');
+  const h = {
+    'x-offscreen-web-protocol': marked ? '1' : null,
+    'x-offscreen-owner': tag ?? null,
+    'content-type': CONTENT_TYPE,
+    ...headers,
+  };
+  return {
+    status,
+    redirected: false,
+    headers: {
+      get: (n) => h[n] ?? null,
+      has: (n) => ['location', 'etag', 'last-modified'].includes(n) && !!h[n],
+      getSetCookie: () => setCookies,
+    },
+    text: async () => body,
+  };
+};
+const envelope = (o = {}) => {
+  const text = o.text ?? JSON.stringify(ALPHA_BODY);
+  return {
+    status: 200,
+    marker: '1',
+    tag: TAGS.A1,
+    contentType: CONTENT_TYPE,
+    setCookieCount: 0,
+    hasLocation: false,
+    hasETag: false,
+    hasLastModified: false,
+    redirected: false,
+    bytes: Buffer.byteLength(text),
+    text,
+    ...o,
+  };
+};
 
 const goodRsc = () => ({
   requestObserved: true,
@@ -74,14 +121,16 @@ test('pure origin, cookie and response classifiers', async () => {
     ['a', 'b=c', true, 'Lax'],
   );
   const obs = await observeResponse(
-    fakeResponse(200, { tag: TAGS.A1, json: { id: '7', code: 'x' } }),
+    fakeResponse(200, {
+      tag: TAGS.A1,
+      json: { id: '7', name: 'n', email: 'e', code: 'x' },
+    }),
   );
   assert.equal(obs.marked, true);
   assert.equal(obs.code, 'x');
   assert.ok(classifyOk(obs, TAGS.A1));
   assert.ok(!classifyOk(obs, TAGS.B1));
-  assert.ok(classifyMe(obs, 7));
-  assert.ok(!classifyMe(obs, 8));
+  assert.ok(!classifyMe(obs, '7'), 'extra key code is not the DTO');
   const unmarked = await observeResponse(fakeResponse(200, { marked: false }));
   assert.ok(!classifyOk(unmarked));
   assert.ok(
@@ -103,9 +152,12 @@ test('pure origin, cookie and response classifiers', async () => {
   assert.ok(
     !classifyMe(
       await observeResponse(
-        fakeResponse(200, { tag: 'v1.staff.x', json: { id: 1 } }),
+        fakeResponse(200, {
+          tag: 'v1.staff.x',
+          json: { id: '1', name: 'n', email: 'e' },
+        }),
       ),
-      1,
+      '1',
     ),
   );
   assert.deepEqual(canaryFlags(`x ${DEFAULT_CANARY.A}`), { a: true, b: false });
@@ -233,13 +285,17 @@ function fakeWorld({ rsc = 'good', expire, revoke } = {}) {
     const key = keyOf(h.cookie);
     const marked = h['x-offscreen-web-protocol'] === '1';
     if (!marked) return fakeResponse(400, { marked: false });
-    if (h.authorization || h.origin !== 'http://127.0.0.1:4321')
-      return fakeResponse(403, { marked: false });
+    if (h.origin !== 'http://127.0.0.1:4321')
+      return fakeResponse(403, { json: { code: 'invalid_origin' } });
     if (!key || state[key] !== 'valid') return fakeResponse(401);
     if (path === '/api/web/v1/me')
       return fakeResponse(200, {
         tag: TAGS[key],
-        json: { id: key === 'B1' ? 2 : 1 },
+        json: {
+          id: key === 'B1' ? 'user-b' : 'user-a',
+          name: 'n',
+          email: 'e@x',
+        },
       });
     if (h['x-offscreen-owner'] !== TAGS[key]) return fakeResponse(409);
     const mine = key === 'B1' ? 'beta' : 'alpha';
@@ -248,18 +304,52 @@ function fakeWorld({ rsc = 'good', expire, revoke } = {}) {
         ? fakeResponse(403)
         : fakeResponse(200, { tag: TAGS[key], json: { sum: 13 } });
     if (path.endsWith(`/${mine}`))
-      return fakeResponse(200, { tag: TAGS[key], json: { label: mine } });
+      return fakeResponse(200, {
+        tag: TAGS[key],
+        json: mine === 'beta' ? BETA_BODY : ALPHA_BODY,
+      });
     return fakeResponse(404);
   };
   const events = [];
+  const meta = (n) => ({
+    id: `sid-${n}`,
+    createdAt: `c${n}`,
+    updatedAt: `u${n}`,
+    expiresAt: `e${n}`,
+  });
   const verifySessions = async () => ({
     ok: true,
     sessions: {
-      A1: { state: state.A1, viewerId: 1, updatedAt: 't' },
-      A2: { state: state.A2, viewerId: 1 },
-      B1: { state: state.B1, viewerId: 2 },
+      A1: { state: state.A1, ...meta(1) },
+      A2: { state: state.A2, ...meta(2) },
+      B1: { state: state.B1, ...meta(3) },
     },
   });
+  const serviceHttp = async (req) => {
+    const k = Object.keys(COOKIES).find((x) => COOKIES[x] === req.cookie);
+    let r;
+    if (req.tag === null) r = fakeResponse(428);
+    else if (!k) r = fakeResponse(401);
+    else if (req.tag !== TAGS[k]) r = fakeResponse(409);
+    else r = fakeResponse(200, { tag: TAGS[k], json: ALPHA_BODY });
+    const o = await observeResponse(r);
+    return {
+      ok: true,
+      result: {
+        status: o.status,
+        marker: o.marked ? '1' : null,
+        tag: o.tag,
+        contentType: o.contentType,
+        setCookieCount: 0,
+        hasLocation: false,
+        hasETag: false,
+        hasLastModified: false,
+        redirected: false,
+        bytes: o.bytes,
+        text: o.text,
+      },
+    };
+  };
   const expireA1 = async () => {
     events.push('expire');
     if (expire) return expire;
@@ -285,6 +375,7 @@ function fakeWorld({ rsc = 'good', expire, revoke } = {}) {
     verifySessions,
     expireA1,
     revokeB1,
+    serviceHttp,
     chromium,
     events,
     calls,
@@ -370,7 +461,7 @@ const FIXTURE = {
     A2: { cookie: COOKIES.A2 },
     B1: { cookie: COOKIES.B1 },
   },
-  viewerIds: { A: 1, B: 2 },
+  userIds: { A: 'user-a', B: 'user-b' },
 };
 
 test('driver: unobserved RSC cannot PASS and expiry is never admitted', async () => {
@@ -429,8 +520,312 @@ test('driver: bad scope, missing session and unverified sessions fail closed bef
   assert.equal(w.calls.length, 0);
   const wrongViewer = await proveHttpAndBrowser(
     SCOPE,
-    { ...FIXTURE, viewerIds: { A: 9, B: 2 } },
+    { ...FIXTURE, userIds: { A: 'other', B: 'user-b' } },
     fakeWorld(),
   );
   assert.equal(wrongViewer.reason, 'tag-A1');
+});
+
+/* ------------------------------------------------------- C5 discriminators -- */
+
+const me = (id, o = {}) =>
+  normalizeObservation(
+    envelope({
+      text: JSON.stringify({ id, name: 'n', email: 'e@x' }),
+      ...o,
+    }),
+  );
+
+test('C5 identity: text ID passes; numeric, coerced, alternate and extra keys fail', () => {
+  assert.ok(classifyMe(me('user-a'), 'user-a'));
+  assert.ok(!classifyMe(me('user-a'), 'user-b'));
+  assert.ok(!classifyMe(me('7'), 7), 'numeric expected is not coerced');
+  const num = normalizeObservation(
+    envelope({ text: JSON.stringify({ id: 7, name: 'n', email: 'e' }) }),
+  );
+  assert.ok(!classifyMe(num, '7'), 'numeric actual ID fails');
+  assert.ok(!classifyMe(num, 7));
+  const viewer = normalizeObservation(
+    envelope({
+      text: JSON.stringify({ viewerId: 'user-a', name: 'n', email: 'e' }),
+    }),
+  );
+  assert.ok(!classifyMe(viewer, 'user-a'), 'viewerId alternate rejected');
+  assert.ok(!classifyMe(me(''), ''), 'empty id');
+  assert.ok(!classifyMe(null, 'user-a'));
+  assert.ok(!classifyMe(me('user-a', { setCookieCount: 1 }), 'user-a'));
+  assert.ok(
+    !classifyMe(
+      me('user-a', { tag: TAGS.A1.replace('v1.player', 'v1.staff') }),
+      'user-a',
+    ),
+  );
+});
+
+test('C5 canonical bodies, codes and headers', () => {
+  const ok = normalizeObservation(envelope());
+  assert.ok(classifyOk(ok, TAGS.A1, ALPHA_BODY));
+  assert.ok(!classifyOk(ok, TAGS.A1, BETA_BODY), 'wrong fixture body');
+  for (const patch of [
+    { contentType: 'text/html' },
+    { contentType: null },
+    { setCookieCount: 1 },
+    { hasLocation: true },
+    { hasETag: true },
+    { hasLastModified: true },
+    { redirected: true },
+    { marker: null },
+  ]) {
+    assert.ok(
+      !classifyOk(normalizeObservation(envelope(patch)), TAGS.A1, ALPHA_BODY),
+      JSON.stringify(patch),
+    );
+  }
+  const refusal = (status, code, patch = {}) =>
+    normalizeObservation(
+      envelope({
+        status,
+        tag: null,
+        text: JSON.stringify({ code }),
+        ...patch,
+      }),
+    );
+  assert.ok(classifyRefusal(refusal(428, 'web_owner_required'), 428));
+  assert.ok(
+    classifyRefusal(refusal(403, 'invalid_origin'), 403, 'invalid_origin'),
+  );
+  assert.ok(
+    !classifyRefusal(refusal(403, 'invalid_origin'), 403),
+    '403 needs explicit code',
+  );
+  assert.ok(
+    !classifyRefusal(refusal(403, 'web_forbidden'), 403, 'invalid_origin'),
+  );
+  assert.ok(
+    !classifyRefusal(refusal(401, 'web_owner_required'), 401),
+    'code/status mismatch',
+  );
+  assert.ok(
+    !classifyRefusal(refusal(404, 'web_not_found', { tag: TAGS.A1 }), 404),
+    'tagged refusal',
+  );
+  assert.ok(
+    !classifyRefusal(
+      refusal(404, 'web_not_found', {
+        text: '{"code":"web_not_found","x":1}',
+        bytes: 29,
+      }),
+      404,
+    ),
+    'non-canonical body',
+  );
+  assert.ok(
+    !classifyRefusal(refusal(404, 'web_not_found', { marker: null }), 404),
+  );
+  assert.ok(classifyAnyRefusal(refusal(409, 'web_owner_changed')));
+  assert.ok(!classifyAnyRefusal(normalizeObservation(envelope())));
+});
+
+test('C5 envelope: missing observation, forbidden header, oversize, invalid body, malformed marker refuse', async () => {
+  assert.ok(normalizeObservation(envelope()));
+  assert.equal(normalizeObservation(null), null);
+  for (const k of Object.keys(envelope())) {
+    const e = envelope();
+    delete e[k];
+    assert.equal(normalizeObservation(e), null, `missing ${k}`);
+  }
+  assert.equal(normalizeObservation({ ...envelope(), extra: 1 }), null);
+  assert.equal(
+    normalizeObservation(envelope({ marker: '0' })),
+    null,
+    'malformed marker',
+  );
+  assert.equal(normalizeObservation(envelope({ marker: 1 })), null);
+  assert.equal(
+    normalizeObservation(envelope({ tag: 5 })),
+    null,
+    'malformed tag',
+  );
+  assert.equal(normalizeObservation(envelope({ hasETag: 'no' })), null);
+  assert.equal(
+    normalizeObservation(envelope({ setCookieCount: undefined })),
+    null,
+  );
+  assert.equal(
+    normalizeObservation(envelope({ text: 'not json' })),
+    null,
+    'invalid body',
+  );
+  const big = JSON.stringify({ a: 'x'.repeat(5000) });
+  assert.equal(normalizeObservation(envelope({ text: big })), null, 'oversize');
+  assert.equal(
+    normalizeObservation(envelope({ bytes: 3 })),
+    null,
+    'byte mismatch',
+  );
+  assert.equal(await observeResponse(fakeResponse(200, { text: big })), null);
+  assert.equal(
+    await observeResponse(fakeResponse(200, { text: '<html>' })),
+    null,
+  );
+  const noHeaders = fakeResponse(200, { json: {} });
+  delete noHeaders.headers.getSetCookie;
+  assert.equal(
+    await observeResponse(noHeaders),
+    null,
+    'missing observation not defaulted',
+  );
+  assert.equal(await observeResponse({ status: 200 }), null);
+  const d = normalizeObservation(envelope());
+  assert.deepEqual([d.marked, d.code, d.json], [true, null, ALPHA_BODY]);
+});
+
+test('C5 no-renewal needs complete metadata for all three sessions', () => {
+  const mk = (over = {}) => {
+    const s = {};
+    SESSIONS.forEach((k, i) => {
+      s[k] = { id: `s${i}`, createdAt: 'c', updatedAt: 'u', expiresAt: 'e' };
+    });
+    return { sessions: { ...s, ...over } };
+  };
+  const SESSIONS = ['A1', 'A2', 'B1'];
+  assert.ok(classifyNoRenewal(mk(), mk()));
+  assert.ok(
+    !classifyNoRenewal(
+      mk(),
+      mk({ A2: { id: 's1', createdAt: 'c', updatedAt: 'u2', expiresAt: 'e' } }),
+    ),
+  );
+  assert.ok(
+    !classifyNoRenewal(
+      mk(),
+      mk({ B1: { id: 's2', createdAt: 'c', updatedAt: 'u', expiresAt: 'e2' } }),
+    ),
+  );
+  const missing = mk({
+    A1: { id: 's0', createdAt: 'c', updatedAt: null, expiresAt: 'e' },
+  });
+  assert.ok(
+    !classifyNoRenewal(missing, missing),
+    'missing metadata fails even when equal',
+  );
+  assert.ok(
+    !classifyNoRenewal(
+      mk({ A2: { id: 's0', createdAt: 'c', updatedAt: 'u', expiresAt: 'e' } }),
+      mk({ A2: { id: 's0', createdAt: 'c', updatedAt: 'u', expiresAt: 'e' } }),
+    ),
+    'duplicate IDs',
+  );
+  assert.ok(!classifyNoRenewal(null, mk()));
+});
+
+test('driver C5: missing service contrast, wrong direct result and raw contrast fail closed', async () => {
+  const noSvc = fakeWorld();
+  delete noSvc.serviceHttp;
+  assert.equal(
+    (await proveHttpAndBrowser(SCOPE, FIXTURE, noSvc)).reason,
+    'service-contrast',
+  );
+  assert.equal(noSvc.launches(), 0, 'no C2 before contrast');
+  const w = fakeWorld();
+  const bad = {
+    ...w,
+    serviceHttp: async (req) => {
+      const r = await w.serviceHttp(req);
+      return req.tag === null
+        ? { ok: true, result: { ...r.result, status: 401 } }
+        : r;
+    },
+  };
+  assert.equal(
+    (await proveHttpAndBrowser(SCOPE, FIXTURE, bad)).reason,
+    'direct-service-no-tag-428',
+  );
+  const missingField = {
+    ...w,
+    serviceHttp: async (req) => {
+      const r = await w.serviceHttp(req);
+      delete r.result.redirected;
+      return r;
+    },
+  };
+  assert.equal(
+    (await proveHttpAndBrowser(SCOPE, FIXTURE, missingField)).reason,
+    'direct-service-no-tag-428',
+  );
+  // Raw host contrast: refusal or canonical A1 accepted; cross-authority success rejected.
+  const refuse = (obs) => ({ ok: true, observation: obs });
+  const refusalObs = envelope({
+    status: 400,
+    tag: null,
+    text: '{"code":"web_malformed"}',
+    bytes: 24,
+  });
+  const good = fakeWorld();
+  good.rawWebContrast = async (id) =>
+    id === 'conditional' ? refuse(envelope()) : refuse(refusalObs);
+  const okRun = await proveHttpAndBrowser(SCOPE, FIXTURE, good);
+  assert.equal(okRun.ok, true, okRun.reason);
+  for (const id of RAW_CASES) assert.equal(okRun.cases[`raw-${id}`], true);
+  const leaky = fakeWorld();
+  leaky.rawWebContrast = async (id, { cookie }) =>
+    id === 'query' && cookie !== COOKIES.A1
+      ? refuse(envelope())
+      : refuse(id === 'conditional' ? envelope() : refusalObs);
+  assert.equal(
+    (await proveHttpAndBrowser(SCOPE, FIXTURE, leaky)).reason,
+    'raw-query-no-cross-authority',
+  );
+  const cond = fakeWorld();
+  cond.rawWebContrast = async () => refuse(refusalObs);
+  assert.equal(
+    (await proveHttpAndBrowser(SCOPE, FIXTURE, cond)).reason,
+    'raw-duplicate-owner'.replace('duplicate-owner', 'conditional'),
+  );
+});
+
+test('driver C5: POST foreign Origin must be marked 403 invalid_origin; renewal fails', async () => {
+  const w = fakeWorld();
+  const noOrigin = {
+    ...w,
+    fetch: async (u, i) =>
+      i.method === 'POST' && i.headers.origin !== 'http://127.0.0.1:4321'
+        ? fakeResponse(403, { json: { code: 'web_forbidden' } })
+        : w.fetch(u, i),
+  };
+  assert.equal(
+    (await proveHttpAndBrowser(SCOPE, FIXTURE, noOrigin)).reason,
+    'post-foreign-origin-403',
+  );
+  let n = 0;
+  const w2 = fakeWorld();
+  const renew = {
+    ...w2,
+    verifySessions: async () => {
+      const v = await w2.verifySessions();
+      if (++n === 2) v.sessions.A2.updatedAt = 'renewed';
+      return v;
+    },
+  };
+  assert.equal(
+    (await proveHttpAndBrowser(SCOPE, FIXTURE, renew)).reason,
+    'valid-read-no-renewal',
+  );
+  const cookieRenew = {
+    ...w2,
+    fetch: async (u, i) => {
+      const r = await w2.fetch(u, i);
+      return i.method === 'GET' &&
+        u.endsWith('/alpha') &&
+        i.headers.cookie === COOKIES.A1
+        ? Object.assign(r, {
+            headers: { ...r.headers, getSetCookie: () => ['x=1'] },
+          })
+        : r;
+    },
+  };
+  assert.equal(
+    (await proveHttpAndBrowser(SCOPE, FIXTURE, cookieRenew)).reason,
+    'a1-alpha-200',
+  );
 });
