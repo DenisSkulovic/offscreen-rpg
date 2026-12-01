@@ -6,7 +6,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { lstatSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { basename, isAbsolute, join } from 'node:path';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const SUITE_CEILING_MS = 1_800_000;
@@ -96,7 +96,7 @@ export function parseQualificationArgs(argv, env) {
  * launched group matching the result row, and every resource lifecycle resolved (intent -> acquired -> released, or explicit
  * unresolved-intent / resource-unresolved reflected in owned[]). Returns {ok, reasons[]}; never PASS-capable on any mismatch.
  */
-export function verifyJournalCorrespondence(result, journalPath) {
+export function verifyJournalCorrespondence(result, journalPath, receipt = null) {
   const reasons = [];
   const bad = (r) => { if (!reasons.includes(r)) reasons.push(r); };
   let text;
@@ -112,6 +112,10 @@ export function verifyJournalCorrespondence(result, journalPath) {
     prev = createHash('sha256').update(lines[i]).digest('hex');
     recs.push(r);
   }
+  if (receipt !== null) {
+    if (receipt?.records !== recs.length) bad('receipt-records-mismatch');
+    if (receipt?.lastHash !== prev) bad('receipt-hash-mismatch');
+  }
   const first = recs[0]; const last = recs[recs.length - 1];
   if (first?.event !== 'admitted') bad('first-not-admitted');
   if (first?.sourceSha !== result?.sourceSha) bad('source-sha-mismatch');
@@ -125,6 +129,7 @@ export function verifyJournalCorrespondence(result, journalPath) {
     if (ids(last.owned) !== ids(result.owned)) bad('final-owned-mismatch');
   }
   const started = recs.filter((r) => r.event === 'group-start').map((r) => r.id);
+  for (const id of started) if (started.filter((x) => x === id).length !== 1) bad('group-start-duplicate');
   const terminal = recs.filter((r) => r.event === 'group-result');
   for (const id of started) if (terminal.filter((r) => r.id === id).length !== 1) bad('group-result-missing');
   for (const r of terminal) if (!started.includes(r.id)) bad('group-result-unlaunched');
@@ -145,6 +150,30 @@ export function verifyJournalCorrespondence(result, journalPath) {
       case 'resource-unresolved': step(id, ['acquired', 'late-acquired', 'intent'], 'unresolved'); break;
       case 'unresolved-intent': step(id, ['intent'], 'unresolved-intent'); break;
       default: break;
+    }
+  }
+  if (Array.isArray(result?.custody)) {
+    // Acknowledged resource identity: every acknowledgment record names a custody row with the same owner receipt, and every
+    // released row was acknowledged exactly once.
+    const rows = new Map(result.custody.map((r) => [r.resourceId, r]));
+    const acked = new Map();
+    for (const r of recs) {
+      if (r.event !== 'resource-acquired' && r.event !== 'late-acquired') continue;
+      const c = rows.get(r.resourceId);
+      if (!c || (r.ownerReceiptId ?? null) !== (c.ownerReceiptId ?? null)) bad('acknowledged-resource-mismatch');
+      acked.set(r.resourceId, (acked.get(r.resourceId) ?? 0) + 1);
+    }
+    for (const c of result.custody) if (c.state === 'released' && !acked.has(c.resourceId)) bad('released-without-acknowledgment');
+  }
+  // A passing native group requires its custody file: recorded, present, hash-equal, and the native fixture closed.
+  if ((result?.cases ?? []).some((c) => NATIVE_GROUP_IDS.includes(c.id) && c.status === 'PASS')) {
+    const cs = recs.filter((r) => r.event === 'native-custody');
+    const nc = cs[0];
+    if (cs.length !== 1 || typeof nc.file !== 'string' || nc.file === '' || nc.file !== basename(nc.file) || !HEX64.test(String(nc.finalHash ?? '')) || nc.closed !== true) bad('native-custody-missing');
+    else {
+      let h = null;
+      try { h = createHash('sha256').update(readFileSync(join(dirname(journalPath), nc.file))).digest('hex'); } catch { h = null; }
+      if (h !== nc.finalHash) bad('native-custody-hash-mismatch');
     }
   }
   const owned = new Set((result?.owned ?? []).map((o) => o?.resourceId));
@@ -243,12 +272,16 @@ export function createQualificationRunner(deps) {
       append(rec) {
         const id = typeof rec?.resourceId === 'string' ? rec.resourceId : rid;
         const r = row(id, rec?.kind ?? kind, group);
+        const acknowledged = r.state === 'acquired' || r.state === 'late-acquired';
         if (rec?.event === 'resource-intent') r.state = 'intent';
         else if (rec?.event === 'resource-acquired') { r.state = 'acquired'; r.ownerReceiptId = rec.ownerReceiptId ?? null; }
         else if (rec?.event === 'resource-released') r.state = 'released';
         else if (rec?.event === 'resource-unresolved') r.state = 'unresolved';
         else if (rec?.event === 'resource-disposed' && rec.ok === false) disposalFailed = true;
         const { event, ...rest } = rec;
+        // After an acknowledged acquisition a journal failure must not abort the owner's cleanup: the custody table still
+        // records the outcome and journalFailed already makes the run FAIL.
+        if (acknowledged && (event === 'resource-released' || event === 'resource-unresolved' || event === 'resource-disposed')) { note(event, { ...rest, resourceId: id, group }); return; }
         emit(event, { ...rest, resourceId: id, group });
       },
       child: (name) => facade(`${rid}/${name}`, name, group),
@@ -330,7 +363,7 @@ export function createQualificationRunner(deps) {
       if (halt || sqlStopped || journalFailed) break;
       if (remaining() < SQL_GROUP_WORST_MS) { halt = 'ceiling-insufficient'; break; }
       const rid = `sql/${c.id}`;
-      note('group-start', { id: c.id });
+      if (!note('group-start', { id: c.id })) break; // no journal record, no acquisition
       let fx = null; let status = 'PASS'; let code = null;
       try {
         fx = await bounded((ctl) => deps.fixtures.acquireSql(admission, { ...ctl, journal: facade(rid, 'sql-fixture', c.id) }), SQL_SETUP_MS, lateCleanup(rid, 'sql-fixture', c.id, SQL_RELEASE_MS, 'release'));
@@ -359,10 +392,10 @@ export function createQualificationRunner(deps) {
     }
 
     // ---------------------------------------------------------------- native groups (own composed fixture)
-    if (wantNative && !halt && !journalFailed) {
+    if (wantNative && !halt && !sqlStopped && !journalFailed) { // a failed SQL group stops every later group; native stays available via --scope native
       const rid = 'native';
       if (remaining() < NATIVE_SETUP_MS + SETTLE_GRACE_MS + NATIVE_RUN_MS + SETTLE_GRACE_MS) halt = 'ceiling-insufficient';
-      else {
+      else if (note('native-acquire', { id: rid })) { // journaled before acquisition; a failed append prevents acquisition
         let fx = null;
         try {
           fx = await bounded((ctl) => deps.fixtures.acquireNative(admission, { ...ctl, journal: facade(rid, 'native-fixture', 'native') }), NATIVE_SETUP_MS, lateCleanup(rid, 'native-fixture', 'native', NATIVE_CLOSE_MS, 'close'));
@@ -394,7 +427,7 @@ export function createQualificationRunner(deps) {
             try { await bounded((ctl) => fx.close(ctl), NATIVE_CLOSE_MS); closed = true; } catch (e) { if (isUnsettled(e)) unsettled = true; }
           }
           finishRows(rid, closed, 'native-close');
-          if (typeof fx.nativeCustody === 'function') { try { const nc = fx.nativeCustody(); if (nc) note('native-custody', { file: nc.file ?? null, finalHash: nc.finalHash ?? null }); } catch { /* custody file facts are best effort */ } }
+          if (typeof fx.nativeCustody === 'function') { let nc = null; try { nc = fx.nativeCustody(); } catch { nc = null; } if (nc) note('native-custody', { file: nc.file ?? null, finalHash: nc.finalHash ?? null, closed }); } // absence/mismatch is caught by the PASS-path correspondence
           if (!closed) {
             ambiguous = true;
             for (const d of deferred) if (result.cases.find((r) => r.id === d.id).status === 'PASS') mark(d.id, 'FAIL', 'cleanup-ambiguous');
@@ -431,7 +464,7 @@ export function createQualificationRunner(deps) {
     else if (!receiptOk) { result.verdict = 'FAIL'; result.code = 'receipt-missing'; }
     else {
       let ok = false;
-      try { ok = typeof result.journal.path === 'string' && (await verifyCorrespondence(result, result.journal.path))?.ok === true; } catch { ok = false; }
+      try { ok = typeof result.journal.path === 'string' && (await verifyCorrespondence(result, result.journal.path, receipt))?.ok === true; } catch { ok = false; }
       if (!ok) { result.verdict = 'FAIL'; result.code = 'journal-correspondence-failed'; }
       else result.verdict = scope === 'all' ? 'PASS' : 'PARTIAL';
     }

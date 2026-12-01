@@ -136,6 +136,24 @@ export function buildRoleGrantStatements({ database, runtimePassword, operatorPa
   return out;
 }
 
+/**
+ * Stable definition ids across publications: a changed definition's version is incremented exactly once over the previously
+ * published one; an unchanged definition is returned byte-identical (same object, same version). Pure.
+ */
+export function evolveScopeDefinitions(previous, definitions) {
+  return definitions.map((d) => {
+    const prior = (previous ?? []).find((p) => p.id === d.id);
+    if (!prior) return d;
+    const { version: _pv, ...priorBody } = prior; const { version: _dv, ...nextBody } = d;
+    return JSON.stringify(priorBody) === JSON.stringify(nextBody) ? prior : { ...d, version: prior.version + 1 };
+  });
+}
+
+/** Lane discipline: only proven-unused (reserved/unsent) or fully settled attempts may be closed to free the single paid lane. Pure. */
+export function laneDisposition(attemptStates) {
+  return attemptStates.every((st) => st === 'reserved' || st === 'unsent' || st === 'settled') ? 'release' : 'unresolved';
+}
+
 // ---- hardened 0600 exclusive append journal (sanitized public facts only; IF-E1-17 T05) ----
 export const JOURNAL_GENESIS = '0'.repeat(64);
 /**
@@ -820,16 +838,19 @@ function makeSqlHarness(deps, synthetic) {
     // ----- platform policy and scope snapshots -----
     let platformReady = false; const scopeRevisions = new Map(); const scopeDefs = new Map();
     const snapshotOf = (scope, scopeKey, revision, definitions) => ({ schemaVersion: 1, scope, scopeKey, revision, definitions, retired: [] });
+    // Stable definition ids: a changed definition's version is incremented exactly once over the previously
+    // published one; an unchanged definition is republished byte-identical (same version).
     const publish = async (scope, scopeKey, definitions) => {
       const op = await getOperator();
       const key = `${scope}\u0000${scopeKey}`;
       const prev = scopeRevisions.get(key) ?? null;
       const revision = (prev ?? 0) + 1;
-      const r = await op.publishScopeSnapshot({ scope, scopeKey, expectedRevision: prev, snapshot: snapshotOf(scope, scopeKey, revision, definitions) });
+      const evolved = evolveScopeDefinitions(scopeDefs.get(key), definitions);
+      const r = await op.publishScopeSnapshot({ scope, scopeKey, expectedRevision: prev, snapshot: snapshotOf(scope, scopeKey, revision, evolved) });
       must(r, 'publish-scope');
-      scopeRevisions.set(key, revision); scopeDefs.set(key, definitions);
+      scopeRevisions.set(key, revision); scopeDefs.set(key, evolved);
     };
-    const platformDefs = (cap, suffix = '') => [def(`plat-money${suffix}`, 'platform', 'microusd', cap), def(`plat-req${suffix}`, 'platform', 'requests', 1000), def(`plat-input${suffix}`, 'platform', 'input_tokens', 50_000_000), def(`plat-gen${suffix}`, 'platform', 'generated_tokens', 50_000_000)];
+    const platformDefs = (cap) => [def('plat-money', 'platform', 'microusd', cap), def('plat-req', 'platform', 'requests', 1000), def('plat-input', 'platform', 'input_tokens', 50_000_000), def('plat-gen', 'platform', 'generated_tokens', 50_000_000)];
     const ensurePlatform = async (cap = 100_000) => {
       if (platformReady) return;
       const existing = Number((await ctx.q('SELECT count(*)::int c FROM storyteller_current_platform_policy WHERE enabled'))[0].c);
@@ -852,7 +873,7 @@ function makeSqlHarness(deps, synthetic) {
     const newScenario = async (opts = {}) => {
       await ensureActive();
       await ensurePlatform(opts.platformCap ?? 100_000);
-      if (opts.platformCap && platformReady && scopeDefs.get('platform\u0000platform')?.[0]?.limit !== String(opts.platformCap)) await publishCap(null, { scope: 'platform', cap: opts.platformCap, fresh: opts.freshPlatform });
+      if (opts.platformCap && platformReady && scopeDefs.get('platform\u0000platform')?.[0]?.limit !== String(opts.platformCap)) await publishCap(null, { scope: 'platform', cap: opts.platformCap });
       const base = opts.share ?? null;
       const userId = base?.userId ?? randomUUID(); const accountId = base?.accountId ?? randomUUID(); const runId = base?.runId ?? randomUUID();
       if (!base) {
@@ -893,16 +914,35 @@ function makeSqlHarness(deps, synthetic) {
       const result = await (await getOperator()).publishScopeSnapshot({ scope: 'account', scopeKey: s.accountId, expectedRevision: prev, snapshot: snapshotOf('account', s.accountId, prev + 1, changed) });
       return { result, before, after: await pointer(), knownRevision: prev };
     };
-    const publishCap = async (s, { scope, cap, fresh = false }) => {
+    const publishCap = async (s, { scope, cap }) => {
       const scopeKey = scope === 'platform' ? 'platform' : s.accountId;
-      if (scope === 'platform') await publish('platform', 'platform', platformDefs(cap, fresh ? `-${scopeRevisions.get('platform\u0000platform') + 1}` : ''));
+      if (scope === 'platform') await publish('platform', 'platform', platformDefs(cap));
       else await publish('account', scopeKey, [def('acct-money', 'account', 'microusd', cap)]);
     };
 
     const opOf = (s, o) => o.custody ?? null;
     const custodyFor = async (o = {}) => o.custody ?? (await getRuntime());
+    // Lane discipline: the production lane admits one active operation (inference_operation_lane_active). Before an unrelated
+    // admission, an operation that is proven unused (attempts only reserved/unsent) or fully settled is closed through the real
+    // closure port. An operation retaining unresolved exposure is NEVER closed, released, reset or stopped-cleared here: the case
+    // sequence is wrong (such a scenario must be terminal in its fixture or use a separate owned fixture) and the run says so.
+    const releaseLane = async (except = null) => {
+      if (nativeDeps) return;
+      const active = await ctx.q(`SELECT id FROM inference_operation WHERE state IN ('open','held','uncertain') ORDER BY id`);
+      for (const row of active) {
+        if (except && row.id === except.operationId) continue;
+        const held = scenarios.find((x) => x.operationId === row.id);
+        if (!held) throw fail('lane-held-foreign');
+        const states = (await ctx.q('SELECT state FROM inference_attempt WHERE operation_id=$1', [row.id])).map((r) => r.state);
+        if (laneDisposition(states) !== 'release') throw Object.assign(fail('lane-held-unresolved'), { operationId: row.id });
+        await declareSyntheticTerminal(held);
+        const closed = await closeOperation(held, { reason: 'terminal' });
+        if (closed?.kind !== 'ok') throw Object.assign(fail('lane-close-refused'), { operationId: row.id });
+      }
+    };
     const open = async (s, o = {}) => {
       if (o.recipeId !== undefined && o.recipeId !== s.recipeId) throw fail('recipe-mismatch');
+      if (!o.second) await releaseLane(s);
       if (nativeDeps) {
         const r = o.nativeRun;
         if (typeof r?.workflowId !== 'string' || typeof r?.runId !== 'string' || r.workflowId === '' || r.runId === '') throw fail('native-run-required');
@@ -1095,12 +1135,40 @@ function makeSqlHarness(deps, synthetic) {
     };
 
     // ----- legacy cutover negatives on a temporarily disabled lane (journal-worthy fixture mutation) -----
+    // Raw cutover fault plants need an allowed pristine lane, so the lane receipt is taken into explicit separate custody here and
+    // must come back byte-identical: the historical activation receipt is never lost, rewritten or substituted by a plant.
     const withDisabledLane = async (fn) => {
       const prev = await lane();
+      if (!prev?.a) throw fail('activation-receipt-missing');
+      const custodyOfReceipt = JSON.stringify(prev.a);
       await ctx.q(`UPDATE inference_paid_lane SET mode='disabled', stopped=true, activation_receipt=NULL WHERE id='primary'`);
       try { return await fn(); } finally {
-        await ctx.q(`UPDATE inference_paid_lane SET mode=$1, stopped=$2, activation_receipt=$3::jsonb, revision=$4 WHERE id='primary'`, [prev.mode, prev.stopped, JSON.stringify(prev.a), prev.revision]);
+        await ctx.q(`UPDATE inference_paid_lane SET mode=$1, stopped=$2, activation_receipt=$3::jsonb, revision=$4 WHERE id='primary'`, [prev.mode, prev.stopped, custodyOfReceipt, prev.revision]);
+        const back = await lane();
+        if (JSON.stringify(back.a) !== custodyOfReceipt || back.mode !== prev.mode) throw fail('activation-receipt-not-restored');
       }
+    };
+    const legacyExclusionPass = (pass) => {
+      if (pass === 'new-exclusive') return deps.legacyExclusionEntries ? deps.legacyExclusionEntries(ctx, pass) : legacyExclusionEntries(ctx, ensureActive, deps)();
+      if (pass !== 'disabled-retained-receipt') throw fail('legacy-exclusion-pass-invalid');
+      // Never re-activates: the lane must already carry the retained historical receipt.
+      const requireRetained = async () => { const l = await lane(); if (l.mode === 'new-exclusive' || !l.a) throw fail('retained-receipt-lane-invalid'); };
+      return (async function* retained() {
+        await ensureActive();
+        const entries = deps.legacyExclusionEntries ? deps.legacyExclusionEntries(ctx, pass) : legacyExclusionEntries(ctx, requireRetained, deps)();
+        const prev = await lane(); const receipt = JSON.stringify(prev.a);
+        if (!prev.a) throw fail('activation-receipt-missing');
+        await ctx.q(`UPDATE inference_paid_lane SET mode='disabled', stopped=true WHERE id='primary'`);
+        try {
+          const cur = await lane();
+          if (cur.mode !== 'disabled' || JSON.stringify(cur.a) !== receipt) throw fail('retained-receipt-lane-invalid');
+          yield* entries;
+        } finally {
+          await ctx.q(`UPDATE inference_paid_lane SET mode=$1, stopped=$2, revision=$3 WHERE id='primary'`, [prev.mode, prev.stopped, prev.revision]);
+          const back = await lane();
+          if (JSON.stringify(back.a) !== receipt || back.mode !== prev.mode) throw fail('activation-receipt-not-restored');
+        }
+      }());
     };
     const planOutcome = async (verifier) => {
       const { planLegacyCutover } = legacyCutover();
@@ -1192,13 +1260,13 @@ function makeSqlHarness(deps, synthetic) {
 
     const api = {
       newScenario, open, reserve, dispatch, post, settle, closeOperation, buildCloseRequest, raceState, freshCustody, declareSyntheticTerminal, dispose, reserveRequest, withLostCommit, mutateAuthorityUnderLock, raceCloseDispatch,
-      publishCap, publishIncompatibleRevision, pollDbClockPast, dbNow, planLegacy, get verifyLegacyFact() { return verifyLegacyFact; },
+      releaseLane, publishCap, publishIncompatibleRevision, pollDbClockPast, dbNow, planLegacy, get verifyLegacyFact() { return verifyLegacyFact; },
       plantAlteredOriginal, restoreOriginal, plantConflictingClaim, removePlantedClaim, settleCollidingCandidate,
       cutoverWithUnresolvedLegacy, cutoverWithUnknownProvenance, cutoverWithMarkerOnlyOrContradictory, knownHistoryQuotaCount,
       runToPointAndReplace, cancelDuringTransport, stopAndDrain, asRole, wrongRoleOrDatabase, reconcile, reconcileViaLookup,
       lookupRequests: () => lookupLog.map((x) => x.url), native: nativeDeps !== null,
       fetchCount: () => deps.fetchCounter.count(),
-      legacyExclusionEntries: () => (deps.legacyExclusionEntries ? deps.legacyExclusionEntries(ctx) : legacyExclusionEntries(ctx, ensureActive, deps)()),
+      legacyExclusionEntries: (pass = 'new-exclusive') => legacyExclusionPass(pass),
       crossFixedBoundaryWithDbClock: async (s) => { await pollDbClockPast(s, 6000, 20_000); },
       canary: deps.canary ?? null,
       attemptCounts: async (operationId) => {

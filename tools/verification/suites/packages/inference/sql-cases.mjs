@@ -91,18 +91,21 @@ const lostAckPair = async (ctx, h, { name, act, replay, expectHandleless = true 
     const out = await h.withLostCommit(s, (o) => act(s, st, o), { disarmed });
     return { s, st, out, d: await durable(ctx, s) };
   };
+  // The lane admits one active operation: the armed operation is replayed while it is still the active one, then the disarmed
+  // twin runs (its admission closes a proven-unused armed operation through the real closure port; an unresolved armed
+  // operation refuses with lane-held-unresolved and is reported, never reset).
   const armed = await run(false);
-  const twin = await run(true);
   eq(armed.out.fired, true, `${name}-fault-not-fired`);
   eq(armed.out.outcome?.kind, 'unknown', `${name}-armed-outcome`);
-  eq([twin.out.fired, twin.out.threw, twin.out.outcome?.kind === 'unknown'], [false, false, false], `${name}-disarmed-outcome`);
-  eq(armed.d, twin.d, `${name}-durable-differs-from-committed`);
   const f1 = h.fetchCount(); const d1 = await durable(ctx, armed.s);
   const fresh = await h.freshCustody();
   const r = await refusalOf(replay(armed.s, armed.st, fresh));
   if (expectHandleless) ok(r.threw || (!r.value?.handle && !r.value?.permit), `${name}-replay-minted`);
   eq(h.fetchCount(), f1, `${name}-replay-post`);
   eq(await durable(ctx, armed.s), d1, `${name}-replay-changed-rows`);
+  const twin = await run(true);
+  eq([twin.out.fired, twin.out.threw, twin.out.outcome?.kind === 'unknown'], [false, false, false], `${name}-disarmed-outcome`);
+  eq(armed.d, twin.d, `${name}-durable-differs-from-committed`);
   return { armed, twin, replay: r };
 };
 
@@ -231,7 +234,7 @@ async function compositeBudgets(ctx, h) {
   const act = n((await ctx.q(`SELECT sum(actual_quantity)::text a FROM inference_operation_window WHERE operation_id=$1 AND metric='microusd' AND scope='account'`, [s.operationId]))[0].a);
   ok(act >= SETTLED, 'actual-not-preserved');
   // separate fresh platform cap 60000; second account denied after first consumes 24000
-  const pa = await h.newScenario({ freshPlatform: true, platformCap: 60000 });
+  const pa = await h.newScenario({ platformCap: 60000 }); // stable platform ids: same definitions, versions incremented once by the real publisher
   await twoRoundsOpened(h, pa);
   await assertSettledOnce(ctx, pa);
   const pb = await h.newScenario({ platformFrom: pa, secondAccount: true });
@@ -263,6 +266,7 @@ async function compositeBudgets(ctx, h) {
   ok(rolled.w.some((x) => n(x.u) > 0 || n(x.p) > 0), 'rolling-unresolved-released');
   // rollback on one exhausted entry leaves every budget untouched
   const ex = await h.newScenario({ exhaustOneEntry: true });
+  await h.releaseLane(); // close proven-unused/settled operations BEFORE the snapshot so the refusal comparison is byte-exact
   const snap = await budgetRows(ctx, ex);
   await expectRefusal(h.open(ex), { code: 'insufficient-allowance' });
   eq(await budgetRows(ctx, ex), snap, 'rollback-budget-rows-changed');
@@ -324,6 +328,7 @@ async function reservationDispatch(ctx, h) {
   eq(h.fetchCount(), fp + 1, 'post-count');
   await expectRefusal(h.post(sp, permit), { code: ['invalid-state', 'already-pending', 'conflict'] });
   eq(h.fetchCount(), fp + 1, 'second-post');
+  eq((await h.settle(sp, ap, { charge: CHARGE, input: 78000, output: 500 })).kind, 'ok', 'confirmed-permit-settle'); // settled: closable before the next admission
   // stop / grant / scope revocation races with expected prior version
   for (const kind of ['stop', 'grant-revoke', 'scope-revoke']) {
     const sx = await h.newScenario({});
@@ -494,17 +499,25 @@ async function settlementClaims(ctx, h) {
 
 async function legacyExclusion(ctx, h) {
   // IF-E1-17 T04: every frozen-mapping entry runs its real compiled entrypoint under the statement recorder.
-  const receipts = [];
-  for await (const r of h.legacyExclusionEntries()) {
-    const f = h.fetchCount();
-    ok(r.refusalOk === true, `entry-${r.id}-refusal`);
-    ok(r.probesOk === true, `entry-${r.id}-probes`);
-    eq(h.fetchCount(), f, `entry-${r.id}-fetch`);
-    receipts.push({ id: r.id, row: r.row, category: r.category, statements: r.statements, refusalOk: r.refusalOk, probesOk: r.probesOk });
+  // Two lane modes, same frozen mapping: new-exclusive, and disabled with the historical activation receipt RETAINED (never erased).
+  const receipts = []; const passes = {};
+  for (const pass of ['new-exclusive', 'disabled-retained-receipt']) {
+    const seen = [];
+    for await (const r of h.legacyExclusionEntries(pass)) {
+      const f = h.fetchCount();
+      ok(r.refusalOk === true, `entry-${r.id}-refusal-${pass}`);
+      ok(r.probesOk === true, `entry-${r.id}-probes-${pass}`);
+      eq(h.fetchCount(), f, `entry-${r.id}-fetch-${pass}`);
+      seen.push({ id: r.id, row: r.row, category: r.category, statements: r.statements, refusalOk: r.refusalOk, probesOk: r.probesOk, pass });
+    }
+    const covered = (c) => seen.filter((r) => r.category === c).length;
+    eq([covered('A'), covered('B'), covered('covered')], [18, 5, 1], `entry-category-counts-${pass}`);
+    passes[pass] = seen.length;
+    receipts.push(...seen);
   }
-  const covered = (c) => receipts.filter((r) => r.category === c).length;
-  eq([covered('A'), covered('B'), covered('covered')], [18, 5, 1], 'entry-category-counts');
+  eq(passes['new-exclusive'], passes['disabled-retained-receipt'], 'pass-entry-parity');
   eq((await ctx.q('SELECT reserved_microusd::text r FROM storyteller_funding WHERE reserved_microusd = 5000')).length >= 1, true, 'chamber-reserve-5000');
+  eq((await ctx.q(`SELECT activation_receipt IS NOT NULL a FROM inference_paid_lane WHERE id='primary'`))[0].a, true, 'activation-receipt-erased');
   // actual old paid/uncertain attempt blocks cutover; unknown provenance never no-usage; no mode on partial evidence
   const blocked = await h.cutoverWithUnresolvedLegacy();
   eq([blocked.refused, blocked.lane.mode], [true, 'disabled'], 'unresolved-legacy-cutover');
