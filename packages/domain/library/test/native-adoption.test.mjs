@@ -395,3 +395,141 @@ describe('R12-07 part b two-order concurrency (recording adapter, NOT native)', 
     assert.equal(evaluateNativeAdoptionCase(def, rest).status, 'HOLD');
   });
 });
+
+// ---------------- R12-07 part c: atomic rollback + lost-ACK historical receipt (recording adapter, NOT native) ----------------
+import { createFiniteBarrierController } from '../test-dist/fixtures/fault-controller.js';
+function partC(k = {}) {
+  const r = recordingHost({});
+  const W = { calls: 0, roots: 0, adopt: 0, scenes: 0, pub: 0, committed: false };
+  const st0 = () => Object.values(r.stages)[0];
+  const doCommit = () => {
+    const st = st0(); st.sceneId = st.sceneId ?? UU(15);
+    const out = commit(r.stages);
+    W.roots += 1; W.adopt += 1; W.scenes += 1; W.pub += 1; W.committed = true;
+    return out;
+  };
+  const publishCaller = async (tx, service, input, hooks) => {
+    void tx; void service; void input;
+    W.calls += 1;
+    const st = st0(); st.sceneId = st.sceneId ?? UU(15);
+    if (hooks !== undefined && hooks.afterAdoptPrepared) {
+      st.roots = 'r0,r1'; st.receipt = { id: 'rcpt-x', digest: HEX('7') }; W.roots += 1; W.adopt += 1; // uncommitted in-tx writes
+      await hooks.afterAdoptPrepared();
+    }
+    if (W.committed) {
+      if (k.dupOnReplay) { W.scenes += 1; st0().scenes += ',dup'; }
+      if (k.replayMoveSelector) st0().view = canonicalKnowledgeViewText(VIEW0);
+      const rc = k.replayReceipt ?? st0().receipt;
+      return { receipt: rc, view: k.replayView ?? VIEW1 };
+    }
+    const out = doCommit();
+    if (k.retryTwice && hooks === undefined) { W.roots += 1; W.adopt += 1; }
+    return out;
+  };
+  const compose = ({ scenarioId, barrier }) => ({
+    service: {}, authority: {}, observations: { originUnderTransaction: [], observerErrors: [] },
+    database: { transaction: async (policy, run) => {
+      if (barrier) await barrier.awaitGate({ scenarioId, policyName: policy.name, ordinal: 0, edge: 'before' });
+      const saved = JSON.stringify([r.stages, W]);
+      let out;
+      try { out = await run({ execute: async () => ({ rows: [{ pid: 100 }] }) }); } catch (e) {
+        const [s0, w0] = JSON.parse(saved);
+        for (const key of Object.keys(s0)) Object.assign(r.stages[key], s0[key]);
+        Object.assign(W, w0);
+        if (k.afterRollback) k.afterRollback(st0(), W);
+        throw new DatabaseTransactionError('application', 'application error', e);
+      }
+      if (barrier && !k.swallowAck) await barrier.awaitGate({ scenarioId, policyName: policy.name, ordinal: 0, edge: 'after-commit' });
+      return out;
+    } },
+  });
+  const override = (text) => {
+    let m;
+    if ((m = /FROM (library_root|library_adoption|fixture_scene)$/.exec(text))) return [{ n: { library_root: W.roots, library_adoption: W.adopt, fixture_scene: W.scenes }[m[1]] }];
+    if (/phase = 'published'$/.test(text)) return [{ n: W.pub }];
+    if (/count\(\*\)::int AS n FROM library_adoption WHERE stage_id/.test(text)) return [{ n: W.adopt }];
+    if (/FROM library_adoption WHERE stage_id = \$1 LIMIT 1/.test(text)) { const s = st0(); return s.receipt ? [{ receipt_id: s.receipt.id, receipt_digest: s.receipt.digest, admitted_root_id: VIEW1.storyRoot.rootId }] : []; }
+    if (/FROM library_root WHERE id = \$1/.test(text)) return [{ ordinal: '1' }];
+    if (/FROM fixture_scene WHERE campaign_id = \$1 AND operation_id/.test(text)) { const s = st0(); return W.scenes > 0 ? [{ id: s.sceneId, post_view: s.view }] : []; }
+    return null;
+  };
+  const seed = { seedAdoptionStage: async (id, o) => {
+    const st = await r.host.adoptionSeed.seedAdoptionStage(id, o);
+    return { ...st, controlCompositions: () => [{ observations: { originUnderTransaction: [], observerErrors: [] } }] };
+  } };
+  const host = { ...r.host, adoptionSeed: seed, compose, publishCaller,
+    openSession: async (l) => { const s = await r.host.openSession(l); return { close: s.close, query: async (t, pr) => { const o = override(t); return o ? { rows: o } : s.query(t, pr); } }; } };
+  return { host, W, r };
+}
+const runC = async (id, k) => { const h = partC(k); return { ...h, receipt: await runNativeAdoptionCase(defOf(id), h.host) }; };
+const LATE = 'a5-late-scene-failure-rollback';
+const LOST = 'a5-lost-ack-exact-receipt';
+const st0of = (h) => Object.values(h.stages)[0];
+
+describe('R12-07 part c late failure atomic rollback (recording adapter, NOT native)', () => {
+  it('real fault inside caller tx rolls back every write; exact retry adopts once => PASS', async () => {
+    const { receipt, W } = await runC(LATE, {});
+    assert.equal(receipt.status, 'PASS', `${receipt.reason} ${JSON.stringify(receipt.observed)}`);
+    assert.equal(receipt.observed.faultDbCategory, 'application');
+    assert.equal(W.adopt, 1);
+  });
+  it('partial rollback (scene row present after failure) => FAIL', async () => {
+    const { receipt } = await runC(LATE, { afterRollback: (s, W) => { W.scenes = 1; s.scenes = 'leak:h'; } });
+    assert.equal(receipt.status, 'FAIL'); assert.match(receipt.reason, /mismatch:(sceneRowDeltaAfterFault|snapshotEqualAfterFault)/);
+  });
+  it('prepared hash changed => FAIL', async () => {
+    const { receipt } = await runC(LATE, { afterRollback: (s) => { s.prep = 'p1:verified:CHANGED'; } });
+    assert.equal(receipt.status, 'FAIL'); assert.match(receipt.reason, /mismatch:(snapshotEqualAfterFault|preparedRowsRetained)/);
+  });
+  it('selector advanced after failed adoption => FAIL', async () => {
+    const { receipt } = await runC(LATE, { afterRollback: (s) => { s.view = canonicalKnowledgeViewText(VIEW1); } });
+    assert.equal(receipt.status, 'FAIL'); assert.match(receipt.reason, /mismatch:(headAdvanceDeltaAfterFault|snapshotEqualAfterFault)/);
+  });
+  it('retry adopting twice => FAIL', async () => {
+    const { receipt } = await runC(LATE, { retryTwice: true });
+    assert.equal(receipt.status, 'FAIL'); assert.match(receipt.reason, /mismatch:(retryRootRowDelta|adoptionRowsAfterRetry)/);
+  });
+  it('missing observation => HOLD', () => {
+    const def = defOf(LATE);
+    const all = Object.fromEntries(def.discriminators.map((d) => [d.id, d.expected]));
+    const { preparedHashUnchangedAfterFault, ...rest } = all; void preparedHashUnchangedAfterFault;
+    assert.equal(evaluateNativeAdoptionCase(def, all).status, 'PASS');
+    assert.equal(evaluateNativeAdoptionCase(def, rest).status, 'HOLD');
+  });
+});
+
+describe('R12-07 part c lost-ACK historical receipt (recording adapter, NOT native)', () => {
+  it('ack lost after real commit; fresh exact retry returns the SQL receipt, nothing duplicated => PASS', async () => {
+    const { receipt, W } = await runC(LOST, {});
+    assert.equal(receipt.status, 'PASS', `${receipt.reason} ${JSON.stringify(receipt.observed)}`);
+    assert.equal(receipt.observed.ackLossDbCategory, 'commit-unknown');
+    assert.equal(W.adopt, 1); assert.equal(W.scenes, 1);
+  });
+  it('retry returning a different receipt => FAIL', async () => {
+    const { receipt } = await runC(LOST, { replayReceipt: { id: 'other', digest: HEX('8') } });
+    assert.equal(receipt.status, 'FAIL'); assert.match(receipt.reason, /mismatch:replayReceipt(Id|Digest)EqualsSql/);
+  });
+  it('retry duplicating scene => FAIL', async () => {
+    const { receipt } = await runC(LOST, { dupOnReplay: true });
+    assert.equal(receipt.status, 'FAIL'); assert.match(receipt.reason, /mismatch:(noDuplicateScene|snapshotEqualOnReplay|rowDeltaOnReplay)/);
+  });
+  it('retry moving the selector => FAIL', async () => {
+    const { receipt } = await runC(LOST, { replayMoveSelector: true });
+    assert.equal(receipt.status, 'FAIL'); assert.match(receipt.reason, /mismatch:(selectorUnchangedOnReplay|snapshotEqualOnReplay|selectorPostViewEqualsSql)/);
+  });
+  it('retry post view different from SQL => FAIL', async () => {
+    const { receipt } = await runC(LOST, { replayView: VIEW0 });
+    assert.equal(receipt.status, 'FAIL'); assert.match(receipt.reason, /mismatch:replayRootIdEqualsSql/);
+  });
+  it('ACK not actually lost (caller returned) => executor error FAIL, never PASS', async () => {
+    const { receipt } = await runC(LOST, { swallowAck: true });
+    assert.notEqual(receipt.status, 'PASS');
+  });
+  it('SQL receipt missing/malformed => replay-vs-SQL observations omitted => HOLD', () => {
+    const def = defOf(LOST);
+    const all = Object.fromEntries(def.discriminators.map((d) => [d.id, d.expected]));
+    const { replayReceiptIdEqualsSql, ...rest } = all; void replayReceiptIdEqualsSql;
+    assert.equal(evaluateNativeAdoptionCase(def, rest).status, 'HOLD');
+    assert.equal(evaluateNativeAdoptionCase(def, { ...all, replayReceiptIdEqualsSql: false }).status, 'FAIL');
+  });
+});

@@ -11,6 +11,7 @@
  * root/receipt (hooks.afterAdoptPrepared), the control action is started in its own session and must be
  * observed BLOCKED in pg_stat_activity (no timing guess), the caller commits, then the control commits.
  */
+import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { DatabaseTransactionError } from '@offscreen/db';
 import type { Transaction } from '@offscreen/db';
@@ -111,11 +112,34 @@ const zero = (id: string, d: string) => D(id, d, 0);
 const route = (action: 'pause' | 'suppress-ack', edge: 'before' | 'after-commit'): NativeBarrierRoute =>
   ({ policyName: ADOPTION_CALLER_POLICY, ordinal: ADOPTION_CALLER_ORDINAL, edge, action });
 
+/** Cause chain of an error (bounded, cycle-safe). */
+function causeChain(e: unknown): unknown[] {
+  const out: unknown[] = []; let cur: unknown = e;
+  for (let i = 0; i < 8 && cur !== undefined && cur !== null && !out.includes(cur); i += 1) {
+    out.push(cur);
+    cur = typeof cur === 'object' && 'cause' in (cur as object) ? (cur as { cause?: unknown }).cause : undefined;
+  }
+  return out;
+}
+/** The managed transaction (@offscreen/db classifyDatabaseError) wraps any NON-database callback error as
+ *  DatabaseTransactionError('application', cause = original); a LibraryError thrown inside the caller therefore reaches the
+ *  test as `db:application` whose cause chain carries it. The public library code is recovered from that chain. */
 function errorCode(e: unknown): string {
   if (e instanceof LibraryError) return e.code;
-  if (e instanceof DatabaseTransactionError) return `db:${String(e.category)}`;
+  if (e instanceof DatabaseTransactionError) {
+    if (e.category === 'application') {
+      const inner = causeChain(e).find((x) => x instanceof LibraryError);
+      if (inner instanceof LibraryError) return inner.code;
+    }
+    return `db:${String(e.category)}`;
+  }
   return e instanceof Error ? e.name : 'unknown';
 }
+/** Typed database category of the error as thrown by the managed transaction ('none' when it is not a DatabaseTransactionError). */
+const dbCategory = (e: unknown): string => (e instanceof DatabaseTransactionError ? String(e.category) : 'none');
+const isFixtureFault = (x: unknown): boolean =>
+  x === FIXTURE_PUBLICATION_ROLLBACK_FAULT || (x instanceof Error && x.message === FIXTURE_PUBLICATION_ROLLBACK_FAULT.message);
+const sha = (v: unknown): string => createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const noTx = (c: ComposeFixtureResult): number => c.observations.originUnderTransaction.length + c.observations.observerErrors.length;
 
 async function sessions<T>(host: NativeAdoptionHost, run: (c: NativeSql) => Promise<T>): Promise<T> {
@@ -204,6 +228,7 @@ function publish(c: ComposeFixtureResult, s: PublishInput, hooks?: PublishFixtur
   }) as unknown as Promise<Readonly<{ receipt: Readonly<{ id: string; digest: string }>; view?: unknown }>>;
 }
 
+const hp = (host: NativeAdoptionHost): PublishOptions => (host.publishCaller ? { caller: host.publishCaller } : {});
 type Control = keyof NativeAdoptionStage['control'];
 export const LOCK_TIMEOUT_CODE = 'db:lock-timeout';
 /** Production refusal of every control-first case (see report): revoke -> validateCurrentGrants/assertCompleteGrantVector,
@@ -293,7 +318,7 @@ function controlFirst(id: string, action: Control) {
     const originBefore = await originTotal(host);
     const barrier = ctl(id, route('pause', 'before'));
     const composed = host.compose({ scenarioId: id, barrier, variant: 'original' });
-    const running = runFixtureInvocation(id, () => publish(composed, stage, undefined, host.publishCaller ? { caller: host.publishCaller } : {})).then(
+    const running = runFixtureInvocation(id, () => publish(composed, stage, undefined, host.publishCaller ? hp(host) : {})).then(
       (r) => ({ ok: r as unknown, error: undefined as unknown }), (error: unknown) => ({ ok: undefined as unknown, error }));
     await barrier.arrived;
     let heldFailure: unknown;
@@ -367,7 +392,7 @@ function adoptFirst(id: string, action: Control) {
     };
     let returned: Readonly<{ receipt: Readonly<{ id: string; digest: string }>; view?: unknown }> | undefined;
     let error: unknown;
-    try { returned = await runFixtureInvocation(id, () => publish(composed, stage, hooks, { pidSink, ...(host.publishCaller ? { caller: host.publishCaller } : {}) })); } catch (e) { error = e; }
+    try { returned = await runFixtureInvocation(id, () => publish(composed, stage, hooks, { pidSink, ...(host.publishCaller ? hp(host) : {}) })); } catch (e) { error = e; }
     // Original transaction released (committed/rolled back); now OBSERVE the control outcome.
     const first = controlRun === undefined ? 'never-started' : await controlRun;
     const effectMid = (await effectProbe(control, stage.ids, action)) - effect0;
@@ -427,6 +452,12 @@ const adoptFirstDisc = (action: Control): NativeDiscriminator[] => [
   zero('originUnderTransaction', 'no I/O under tx (original and control compositions)'),
 ];
 
+/**
+ * R12-07 part c ATOMIC ROLLBACK. The fault is the real FIXTURE_PUBLICATION_ROLLBACK_FAULT thrown from hooks.afterAdoptPrepared INSIDE the
+ * caller transaction AFTER adoptPrepared wrote root/receipt/stage (no raw patch). Production category: the managed transaction wraps the
+ * non-library callback error as DatabaseTransactionError('application') with the fault on its cause chain (db/transaction/errors.ts
+ * classifyDatabaseError); never a LibraryError and never commit-unknown.
+ */
 async function executeLateSceneFailure(host: NativeAdoptionHost): Promise<NativeObservations> {
   return sessions(host, async (control) => {
     const id = 'a5-late-scene-failure-rollback';
@@ -435,31 +466,54 @@ async function executeLateSceneFailure(host: NativeAdoptionHost): Promise<Native
     const snap0 = await snapshotAdoption(control, stage.ids);
     const originBefore = await originTotal(host);
     const failing = host.compose({ scenarioId: id, barrier: null, variant: 'original' });
-    let error: unknown;
+    let error: unknown; let returned = false;
     try {
       await runFixtureInvocation(id, () => publish(failing, stage, {
         afterAdoptPrepared: () => { throw FIXTURE_PUBLICATION_ROLLBACK_FAULT; },
-      }));
+      }, hp(host)));
+      returned = true;
     } catch (e) { error = e; }
     const after = await adoptionRowCounts(control);
     const snapAfter = await snapshotAdoption(control, stage.ids);
+    const originAfterFault = (await originTotal(host)) - originBefore;
     const retry = host.compose({ scenarioId: `${id}-retry`, barrier: null, variant: 'original' });
-    let retried = false;
-    try { await runFixtureInvocation(`${id}-retry`, () => publish(retry, stage)); retried = true; } catch { retried = false; }
+    let retried: Receipt | undefined; let retryError = 'none';
+    try { retried = await runFixtureInvocation(`${id}-retry`, () => publish(retry, stage, undefined, hp(host))) as Receipt; } catch (e) { retryError = errorCode(e); }
     const final = await adoptionRowCounts(control);
+    const snapFinal = await snapshotAdoption(control, stage.ids);
+    const postView = retried?.view === undefined ? '' : canonicalKnowledgeViewText(retried.view as never);
     return {
-      faultIsFixtureRollback: error === FIXTURE_PUBLICATION_ROLLBACK_FAULT
-        || (error instanceof Error && error.message === FIXTURE_PUBLICATION_ROLLBACK_FAULT.message),
+      refusedByFault: !returned && error !== undefined,
+      faultIsFixtureRollback: causeChain(error).some(isFixtureFault),
+      faultDbCategory: dbCategory(error),
+      faultIsNotLibraryError: !(error instanceof LibraryError) && !causeChain(error).some((x) => x instanceof LibraryError),
       rootRowDeltaAfterFault: delta(base, after, 'library_root'),
       adoptionRowDeltaAfterFault: delta(base, after, 'library_adoption'),
       sceneRowDeltaAfterFault: delta(base, after, 'fixture_scene'),
       headAdvanceDeltaAfterFault: headAdvanceDelta(snap0, snapAfter),
       publishedOperationDeltaAfterFault: delta(base, after, 'publishedOperations'),
+      snapshotEqualAfterFault: snapshotsEqual(snap0, snapAfter),
+      snapshotHashEqualAfterFault: sha(snap0) === sha(snapAfter),
+      rootsUnchangedAfterFault: snap0.roots === snapAfter.roots && snap0.members === snapAfter.members,
+      receiptAbsentAfterFault: snap0.receipt === null && snapAfter.receipt === null,
+      sceneRowsUnchangedAfterFault: snap0.scenes === snapAfter.scenes,
+      selectorUnchangedAfterFault: JSON.stringify(snap0.selector) === JSON.stringify(snapAfter.selector) && snap0.selector !== null,
+      stageStateUnchangedAfterFault: JSON.stringify(snap0.stage) === JSON.stringify(snapAfter.stage) && snap0.stage !== null,
+      operationPhaseUnchangedAfterFault: snap0.operationPhase !== null && snap0.operationPhase === snapAfter.operationPhase,
       preparedRowsRetained: after.library_preparation === base.library_preparation && preparedRetained(snap0, snapAfter),
-      originDeltaAfterFault: (await originTotal(host)) - originBefore,
-      retryAfterRollbackSucceeds: retried,
+      preparedHashUnchangedAfterFault: sha(snap0.preparation) === sha(snapAfter.preparation) && snap0.preparation !== '',
+      originDeltaAfterFault: originAfterFault,
+      retryAfterRollbackSucceeds: retried !== undefined && retryError === 'none',
+      retryRootRowDelta: delta(base, final, 'library_root'),
       adoptionRowsAfterRetry: delta(base, final, 'library_adoption'),
-      originUnderTransaction: noTx(failing),
+      retrySceneRowDelta: delta(base, final, 'fixture_scene'),
+      retryPublishedOperationDelta: delta(base, final, 'publishedOperations'),
+      retryHeadAdvanceDelta: headAdvanceDelta(snapAfter, snapFinal),
+      retrySelectorAtNewView: snapFinal.selector?.currentView === postView && postView !== '' && snapFinal.selector?.publishedSceneId === stage.ids.sceneId
+        && snapFinal.selector?.activeOperationId === null,
+      retryReceiptEqualsRow: retried !== undefined && snapFinal.receipt?.receiptId === retried.receipt.id && snapFinal.receipt?.receiptDigest === retried.receipt.digest,
+      originDeltaTotal: (await originTotal(host)) - originBefore,
+      originUnderTransaction: noTx(failing) + noTx(retry) + controlTx(stage),
     };
   });
 }
@@ -618,37 +672,83 @@ const negativeDisc = (kind: NegativeKind): NativeDiscriminator[] => [
   D('exactOriginalPublishesAfterRefusal', 'exact original then publishes (refusal was the binding, not a missing body/permission)', true),
 ];
 
+/** Committed receipt EXACTLY as SQL holds it (never the lost return): receipt id/digest, admitted root id+ordinal, scene id, post view. */
+export type SqlReceipt = Readonly<{ receiptId: string; receiptDigest: string; rootId: string; rootOrdinal: string; sceneId: string; postView: string }>;
+export async function readCommittedReceipt(c: NativeSql, ids: NativeAdoptionIds): Promise<Readonly<{ rows: number; receipt: SqlReceipt | null }>> {
+  const count = await n(c, 'SELECT count(*)::int AS n FROM library_adoption WHERE stage_id = $1', [ids.stageId]);
+  const ad = (await c.query('SELECT receipt_id, receipt_digest, admitted_root_id FROM library_adoption WHERE stage_id = $1 LIMIT 1', [ids.stageId])).rows[0];
+  if (ad === undefined || ad.receipt_id == null || ad.receipt_digest == null || ad.admitted_root_id == null) return { rows: count, receipt: null };
+  const root = (await c.query('SELECT ordinal::text AS ordinal FROM library_root WHERE id = $1', [str(ad.admitted_root_id)])).rows[0];
+  const scenes = (await c.query('SELECT id, post_view FROM fixture_scene WHERE campaign_id = $1 AND operation_id = $2 ORDER BY sequence', [ids.campaignId, ids.operationId])).rows;
+  const sc = scenes[0];
+  if (root === undefined || root.ordinal == null || scenes.length !== 1 || sc === undefined || sc.id == null || sc.post_view == null) return { rows: count, receipt: null };
+  return { rows: count, receipt: { receiptId: str(ad.receipt_id), receiptDigest: str(ad.receipt_digest), rootId: str(ad.admitted_root_id), rootOrdinal: str(root.ordinal), sceneId: str(sc.id), postView: str(sc.post_view) } };
+}
+
+/**
+ * R12-07 part c LOST ACK. Production facts (src/server/publication.ts + fixtures/publication.ts): the ACK is lost AFTER the real COMMIT (barrier throws
+ * DatabaseTransactionError('commit-unknown')); publishFixtureCaller has no propagateTransactionError catch, so the caller observes the RAW typed DB
+ * category (no LibraryError('uncertain') mapping on this path). A fresh exact retry sees operation.phase === 'published' and returns
+ * readFixtureHistoricalAdoption -> service.publication.readAdoption: the ORIGINAL historical AdoptionResult (receipt, post-view whose storyRoot is the
+ * admitted root); it never re-adopts and does not require the selector to be at the pre-adoption head.
+ */
 async function executeLostAck(host: NativeAdoptionHost): Promise<NativeObservations> {
   return sessions(host, async (control) => {
     const id = 'a5-lost-ack-exact-receipt';
     const stage = await host.adoptionSeed.seedAdoptionStage(id);
     const base = await adoptionRowCounts(control);
+    const snap0 = await snapshotAdoption(control, stage.ids);
     const originBefore = await originTotal(host);
     const barrier = ctl(id, route('suppress-ack', 'after-commit'));
     const first = host.compose({ scenarioId: id, barrier, variant: 'original' });
-    let code = 'no-error';
-    try { await runFixtureInvocation(id, () => publish(first, stage)); } catch (e) { code = errorCode(e); }
+    let lost: unknown; let firstReturned = false;
+    try { await runFixtureInvocation(id, () => publish(first, stage, undefined, hp(host))); firstReturned = true; } catch (e) { lost = e; }
     barrier.assertTriggered();
     const afterLoss = await adoptionRowCounts(control);
-    const committed = (await control.query('SELECT receipt_id, receipt_digest FROM library_adoption LIMIT 2')).rows;
+    const snapLoss = await snapshotAdoption(control, stage.ids);
+    const sql0 = await readCommittedReceipt(control, stage.ids); // captured from SQL after the lost ACK
+    const originBeforeRetry = await originTotal(host);
     const retry = host.compose({ scenarioId: `${id}-retry`, barrier: null, variant: 'original' });
-    let replay: Readonly<{ receipt: Readonly<{ id: string; digest: string }> }> | undefined;
-    let replayError = 'none';
-    try { replay = await runFixtureInvocation(`${id}-retry`, () => publish(retry, stage)); } catch (e) { replayError = errorCode(e); }
+    let replay: Receipt | undefined; let replayError = 'none';
+    try { replay = await runFixtureInvocation(`${id}-retry`, () => publish(retry, stage, undefined, hp(host))) as Receipt; } catch (e) { replayError = errorCode(e); }
     const afterReplay = await adoptionRowCounts(control);
-    return {
-      ackLossCode: code,
-      committedAdoptionRows: committed.length,
+    const snapReplay = await snapshotAdoption(control, stage.ids);
+    const sql1 = await readCommittedReceipt(control, stage.ids);
+    const committed = sql0.receipt;
+    const replayPostView = replay?.view === undefined ? '' : canonicalKnowledgeViewText(replay.view as never);
+    const replayRootId = replay?.view === undefined ? '' : String((replay.view as { storyRoot?: { rootId?: unknown } }).storyRoot?.rootId ?? '');
+    const obs: Record<string, NativeObservation> = {
+      ackLossCode: firstReturned ? 'no-error' : errorCode(lost),
+      ackLossDbCategory: dbCategory(lost),
+      ackLossNotPublicLibraryError: !firstReturned && !(lost instanceof LibraryError),
+      committedAdoptionRows: sql0.rows,
       adoptionRowDeltaAfterLoss: delta(base, afterLoss, 'library_adoption'),
       rootRowDeltaAfterLoss: delta(base, afterLoss, 'library_root'),
       sceneRowDeltaAfterLoss: delta(base, afterLoss, 'fixture_scene'),
+      selectorAdvancedByCommit: headAdvanceDelta(snap0, snapLoss),
       replayRefusal: replayError,
-      replayReceiptIdEqualsCommitted: replay !== undefined && String(committed[0]?.receipt_id) === replay.receipt.id,
-      replayReceiptDigestEqualsCommitted: replay !== undefined && String(committed[0]?.receipt_digest) === replay.receipt.digest,
+      noDuplicateAdoption: delta(afterLoss, afterReplay, 'library_adoption'),
+      noDuplicateRoot: delta(afterLoss, afterReplay, 'library_root'),
+      noDuplicateScene: delta(afterLoss, afterReplay, 'fixture_scene'),
+      selectorUnchangedOnReplay: headAdvanceDelta(snapLoss, snapReplay),
+      snapshotEqualOnReplay: snapshotsEqual(snapLoss, snapReplay),
       rowDeltaOnReplay: Object.keys(afterLoss).reduce((a, k) => a + Math.abs((afterReplay[k] ?? 0) - (afterLoss[k] ?? 0)), 0),
+      replayStartedAtPostAdoptionSelector: snapLoss.selector !== null && snapLoss.selector.publishedSceneId === stage.ids.sceneId && snapLoss.selector.activeOperationId === null,
+      sqlReceiptStableAcrossReplay: sql1.receipt !== null && committed !== null && JSON.stringify(sql1.receipt) === JSON.stringify(committed),
+      originDeltaOnReplay: (await originTotal(host)) - originBeforeRetry,
       originDeltaTotal: (await originTotal(host)) - originBefore,
-      originUnderTransaction: noTx(retry),
+      originUnderTransaction: noTx(first) + noTx(retry) + controlTx(stage),
     };
+    // Observations that need the SQL receipt are OMITTED (=> HOLD) when it is absent or malformed; never defaulted to success.
+    if (committed !== null && replay !== undefined) {
+      obs.replayReceiptIdEqualsSql = replay.receipt.id === committed.receiptId;
+      obs.replayReceiptDigestEqualsSql = replay.receipt.digest === committed.receiptDigest;
+      obs.replayRootIdEqualsSql = replayRootId !== '' && replayRootId === committed.rootId;
+      obs.replayPostViewEqualsSql = replayPostView !== '' && replayPostView === committed.postView;
+      obs.sqlSceneIsStageScene = committed.sceneId === stage.ids.sceneId;
+      obs.selectorPostViewEqualsSql = snapReplay.selector?.currentView === committed.postView;
+    }
+    return obs;
   });
 }
 
@@ -685,25 +785,57 @@ export const NATIVE_ADOPTION_CASES: readonly NativeAdoptionCaseDefinition[] = [
     [], adoptFirst('a5-cancel-after-adopt', 'cancelOperation'), adoptFirstDisc('cancelOperation')),
   A('a5-owner-disable-after-adopt', 'Adoption first holds in-tx; owner disable blocked by the exact original PID, then commits; published receipt preserved', 'a5-disable-after',
     [], adoptFirst('a5-owner-disable-after-adopt', 'disableOwner'), adoptFirstDisc('disableOwner')),
-  A('a5-late-scene-failure-rollback', 'Forced failure after adoptPrepared before scene/selector: full rollback', 'a5-late-failure',
+  A('a5-late-scene-failure-rollback', 'Forced failure after adoptPrepared inside the caller tx: atomic rollback of every write, prepared retained, exact retry adopts once', 'a5-late-failure',
     [], executeLateSceneFailure, [
-      D('faultIsFixtureRollback', 'the fixed caller fault, not another error', true),
+      D('refusedByFault', 'the caller did not return a receipt', true),
+      D('faultIsFixtureRollback', 'the fixed caller fault is on the thrown error cause chain, not another error', true),
+      D('faultDbCategory', 'production category: managed transaction wraps the non-library callback error as application', 'application'),
+      D('faultIsNotLibraryError', 'not a LibraryError (not a refusal) and not commit-unknown', true),
       zero('rootRowDeltaAfterFault', 'no adopted root'), zero('adoptionRowDeltaAfterFault', 'no receipt'),
       zero('sceneRowDeltaAfterFault', 'no scene'), zero('headAdvanceDeltaAfterFault', 'head not advanced'),
       zero('publishedOperationDeltaAfterFault', 'operation not published'),
-      D('preparedRowsRetained', 'private prepared bytes retained', true), zero('originDeltaAfterFault', 'no origin effect'),
-      D('retryAfterRollbackSucceeds', 'exact retry adopts after rollback', true),
-      D('adoptionRowsAfterRetry', 'exactly one receipt after retry', 1), zero('originUnderTransaction', 'no I/O under tx'),
+      D('snapshotEqualAfterFault', 'whole targeted snapshot (root, members, receipt, scene, selector, stage, phase, preparation) equal before/after', true),
+      D('snapshotHashEqualAfterFault', 'snapshot hash equal before/after', true),
+      D('rootsUnchangedAfterFault', 'roots and member versions unchanged', true),
+      D('receiptAbsentAfterFault', 'no adoption/receipt row before or after', true),
+      D('sceneRowsUnchangedAfterFault', 'scene rows unchanged', true),
+      D('selectorUnchangedAfterFault', 'current_view, published_scene_id, active_operation_id unchanged', true),
+      D('stageStateUnchangedAfterFault', 'stage state and pending invocation unchanged', true),
+      D('operationPhaseUnchangedAfterFault', 'operation phase unchanged', true),
+      D('preparedRowsRetained', 'private prepared bytes retained', true),
+      D('preparedHashUnchangedAfterFault', 'retained preparation row hash unchanged', true),
+      zero('originDeltaAfterFault', 'no origin effect'),
+      D('retryAfterRollbackSucceeds', 'exact fresh retry adopts after rollback', true),
+      D('retryRootRowDelta', 'exactly one root after retry', 1), D('adoptionRowsAfterRetry', 'exactly one receipt after retry', 1),
+      D('retrySceneRowDelta', 'exactly one scene after retry', 1), D('retryPublishedOperationDelta', 'operation published once', 1),
+      D('retryHeadAdvanceDelta', 'selector advanced once by the retry', 1),
+      D('retrySelectorAtNewView', 'selector at the returned post-view, stage scene, active operation cleared', true),
+      D('retryReceiptEqualsRow', 'returned AdoptionResult digest/id equals the committed row', true),
+      zero('originDeltaTotal', 'no origin effect over the whole case'), zero('originUnderTransaction', 'no I/O under tx (original, retry and control compositions)'),
     ]),
-  A('a5-lost-ack-exact-receipt', 'Caller ACK lost after real commit: replay returns the exact committed receipt', 'a5-lost-ack',
+  A('a5-lost-ack-exact-receipt', 'Caller ACK lost after real commit: fresh exact retry returns the original SQL receipt, no duplicate adoption/scene/selector', 'a5-lost-ack',
     [route('suppress-ack', 'after-commit')], executeLostAck, [
-      D('ackLossCode', 'simulated caller ACK loss after REAL commit', 'db:commit-unknown'),
-      D('committedAdoptionRows', 'one committed receipt row', 1), D('adoptionRowDeltaAfterLoss', 'one receipt', 1),
+      D('ackLossCode', 'caller observes the raw typed database category after the REAL commit', 'db:commit-unknown'),
+      D('ackLossDbCategory', 'typed DB category is commit-unknown', 'commit-unknown'),
+      D('ackLossNotPublicLibraryError', 'fixture caller does not map to a public LibraryError on this path', true),
+      D('committedAdoptionRows', 'one committed receipt row (SQL)', 1), D('adoptionRowDeltaAfterLoss', 'one receipt', 1),
       D('rootRowDeltaAfterLoss', 'one root', 1), D('sceneRowDeltaAfterLoss', 'one scene', 1),
-      D('replayRefusal', 'replay accepted via historical receipt path', 'none'),
-      D('replayReceiptIdEqualsCommitted', 'exact receipt id', true), D('replayReceiptDigestEqualsCommitted', 'exact receipt digest', true),
-      zero('rowDeltaOnReplay', 'duplicate publication writes nothing'), zero('originDeltaTotal', 'no origin effect'),
-      zero('originUnderTransaction', 'no I/O under tx'),
+      D('selectorAdvancedByCommit', 'selector advanced once by the committed adoption', 1),
+      D('replayRefusal', 'fresh exact retry accepted via the historical receipt path (production returns the original receipt)', 'none'),
+      D('replayReceiptIdEqualsSql', 'replayed receipt id equals the SQL receipt id', true),
+      D('replayReceiptDigestEqualsSql', 'replayed receipt digest equals the SQL receipt digest', true),
+      D('replayRootIdEqualsSql', 'replayed post-view root id equals the SQL admitted root id', true),
+      D('replayPostViewEqualsSql', 'replayed post view equals the SQL scene post view', true),
+      D('sqlSceneIsStageScene', 'SQL scene is the reserved stage scene', true),
+      D('selectorPostViewEqualsSql', 'selector current view equals the SQL scene post view', true),
+      D('sqlReceiptStableAcrossReplay', 'SQL receipt (id, digest, root id/ordinal, scene, post view) identical before and after the retry', true),
+      D('replayStartedAtPostAdoptionSelector', 'retry ran with the selector already at the post-adoption scene (no pre-adoption head required)', true),
+      zero('noDuplicateAdoption', 'retry adds no adoption'), zero('noDuplicateRoot', 'retry adds no root'), zero('noDuplicateScene', 'retry adds no scene'),
+      zero('selectorUnchangedOnReplay', 'retry does not move the selector'),
+      D('snapshotEqualOnReplay', 'whole snapshot equal before/after the retry', true),
+      zero('rowDeltaOnReplay', 'duplicate publication writes nothing'),
+      zero('originDeltaOnReplay', 'retry causes no origin effect'), zero('originDeltaTotal', 'no origin effect'),
+      zero('originUnderTransaction', 'no I/O under tx (original, retry and control compositions)'),
     ]),
 ];
 
