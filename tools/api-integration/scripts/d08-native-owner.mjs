@@ -65,7 +65,6 @@ const D08_ENV_NAMES = Object.freeze([
   'OFFSCREEN_DEV_D08_LAUNCH_ID',
 ]);
 const D08_ANNOTATION = 'offscreen.dev/d08-launch';
-const D08_LAUNCH_ENV = 'OFFSCREEN_DEV_D08_LAUNCH_ID';
 const REVISION = 'deployment.kubernetes.io/revision';
 
 /** Fixed remote bootstrap; sole thing sent after `node --input-type=module -e`. */
@@ -248,11 +247,9 @@ function templateHasD08(tpl) {
 }
 /** @param {any} tpl @param {string} launchId */
 function templateMatchesLaunch(tpl, launchId) {
-  if (annotationsOf({ metadata: tpl?.metadata })[D08_ANNOTATION] !== launchId)
-    return false;
-  const env = containersOf(tpl)[0]?.env ?? [];
-  const hit = env.filter((e) => e?.name === D08_LAUNCH_ENV);
-  return hit.length === 1 && hit[0].value === launchId;
+  // The launch id lives only in the annotation; exact reserved env values are
+  // judged by the S4a observer, and no launch env exists in rendered Pods.
+  return annotationsOf({ metadata: tpl?.metadata })[D08_ANNOTATION] === launchId;
 }
 /** @param {any} o @param {string} app @param {string} slotId */
 const ownedBy = (o, app, slotId) =>
@@ -326,7 +323,7 @@ function deriveRoleGraph(inv, spec) {
     refuse('service-foreign');
 
   const tplOk = (tpl) =>
-    mode === 'selected-enabled' && app === 'game-api'
+    mode === 'selected-enabled'
       ? templateMatchesLaunch(tpl, /** @type {string} */ (launchId))
       : mode === 'ordinary-disabled'
         ? !templateHasD08(tpl)
@@ -407,11 +404,8 @@ function deriveRoleGraph(inv, spec) {
   )
     refuse('pod-foreign');
   if (
-    mode === 'selected-enabled' && app === 'game-api'
-      ? annotationsOf(pod)[D08_ANNOTATION] !== launchId ||
-        !(pod.spec?.containers?.[0]?.env ?? []).some(
-          (e) => e?.name === D08_LAUNCH_ENV && e.value === launchId,
-        )
+    mode === 'selected-enabled'
+      ? annotationsOf(pod)[D08_ANNOTATION] !== launchId
       : mode === 'ordinary-disabled' &&
         templateHasD08({ metadata: pod.metadata, spec: pod.spec })
   )
@@ -550,31 +544,51 @@ export function selectNativeApiTarget(scope, io) {
     if (mode === 'selected-enabled' && !UUID.test(String(launchId)))
       refuse('launch-missing');
 
+    if (!UUID.test(String(namespaceUid))) refuse('namespace-uid-mismatch');
+    const roleApps = ['game-api', 'game-web'];
+    const KINDS = [
+      'Deployment',
+      'ReplicaSet',
+      'Pod',
+      'Service',
+      'EndpointSlice',
+    ];
     const readOnce = () => {
       const inv = io.readInventory(owner);
-      if (!isObj(inv) || inv.kind !== 'present')
+      if (!isObj(inv) || inv.kind !== 'present' || !Array.isArray(inv.items))
         refuse('inventory-unavailable');
-      if (inv.namespace?.metadata?.uid !== namespaceUid)
-        refuse('namespace-uid-mismatch');
-      const expected =
-        mode === 'selected-enabled'
-          ? {
-              namespaceUid,
-              roles: session.d08Fixture.roles,
-            }
-          : null;
-      const cls = io.classify(owner, inv, expected);
       if (
-        !isObj(cls) ||
-        cls.ok !== true ||
-        cls.namespaceUid !== namespaceUid ||
-        cls.state !== (mode === 'selected-enabled' ? 'enabled' : 'disabled')
+        inv.namespace?.metadata?.uid !== namespaceUid ||
+        inv.namespace?.metadata?.name !== owner.namespace ||
+        inv.namespace?.metadata?.deletionTimestamp !== undefined
       )
-        refuse(
-          isObj(cls) && typeof cls.reason === 'string'
-            ? cls.reason
-            : 'classify-refused',
-        );
+        refuse('namespace-uid-mismatch');
+      for (const i of inv.items)
+        if (!isObj(i) || !KINDS.includes(i.kind)) refuse('inventory-kind');
+      // Foreign D08 marker or optional-role resource anywhere refuses.
+      for (const d of ofKind(inv, 'Deployment')) {
+        const n = d.metadata?.name;
+        if (n === 'agent-worker' || n === 'api-foundation')
+          refuse('optional-resource-live');
+        if (!roleApps.includes(n) && templateHasD08(d.spec?.template))
+          refuse('foreign-marker');
+      }
+      for (const i of inv.items) {
+        const app = labels(i).app;
+        if (
+          app === 'agent-worker' ||
+          app === 'api-foundation' ||
+          i.metadata?.name === 'agent-worker' ||
+          i.metadata?.name === 'api-foundation'
+        )
+          refuse('optional-resource-live');
+        if (
+          (i.kind === 'Pod' || i.kind === 'ReplicaSet') &&
+          !roleApps.includes(app) &&
+          templateHasD08(i.kind === 'Pod' ? i : i.spec?.template)
+        )
+          refuse('foreign-marker');
+      }
       const base = {
         slotId: owner.slotId,
         namespace: owner.namespace,
@@ -586,48 +600,53 @@ export function selectNativeApiTarget(scope, io) {
         app: 'game-api',
         container: 'api',
       });
-      // Ordinary also needs the positive owned web graph (no selected fields).
       const web = deriveRoleGraph(inv, {
         ...base,
         app: 'game-web',
         container: 'web',
-        mode: mode === 'ordinary-disabled' ? 'web-ordinary' : 'web-selected',
       });
       if (mode === 'selected-enabled') {
         const roles = session.d08Fixture.roles;
         if (
           roles.api.uid !== api.deploymentUid ||
           roles.web.uid !== web.deploymentUid ||
-          cls.roles?.api?.generation !== api.deploymentGeneration ||
-          cls.roles?.web?.generation !== web.deploymentGeneration ||
-          roles.api.generation > api.deploymentGeneration
+          !(roles.api.generation <= api.deploymentGeneration) ||
+          !(roles.web.generation <= web.deploymentGeneration)
         )
           refuse('role-record-mismatch');
       }
-      return api;
+      return { api, web };
     };
 
-    const first = readOnce();
+    const firstBoth = readOnce();
+    const first = firstBoth.api;
     const accepted = io.resolveImageIds(first.image);
+    const digest = /(?:^|@)(sha256:[a-f0-9]{64})$/.exec(first.imageId)?.[1];
     if (
+      digest === undefined ||
       !Array.isArray(accepted) ||
-      accepted.length === 0 ||
-      !accepted.some(
-        (id) => typeof id === 'string' && first.imageId.includes(id),
-      )
+      !accepted.some((id) => id === digest)
     )
       refuse('image-digest-mismatch');
     if (mode === 'selected-enabled') {
-      const ready = io.observeReady();
+      const ready = io.observeReady(scope);
+      const pods = ready?.pods;
       if (
         !isObj(ready) ||
         ready.ok !== true ||
         ready.roles?.api?.uid !== first.deploymentUid ||
-        ready.roles?.api?.generation !== first.deploymentGeneration
+        ready.roles?.api?.generation !== first.deploymentGeneration ||
+        ready.roles?.web?.uid !== firstBoth.web.deploymentUid ||
+        ready.roles?.web?.generation !== firstBoth.web.deploymentGeneration ||
+        (pods !== undefined &&
+          (pods?.api?.name !== first.podName ||
+            pods.api.uid !== first.podUid ||
+            pods.web?.name !== firstBoth.web.podName ||
+            pods.web.uid !== firstBoth.web.podUid))
       )
         refuse('selected-ready-refused');
     }
-    const procs = io.observeProcesses();
+    const procs = io.observeProcesses(scope);
     if (
       !isObj(procs) ||
       procs.tilt?.state !== 'owned' ||
@@ -672,8 +691,8 @@ export function selectNativeApiTarget(scope, io) {
       refuse('runtime-not-ready');
 
     const second = readOnce();
-    if (!deepEqual(first, second)) refuse('target-drift');
-    const after = io.observeProcesses();
+    if (!deepEqual(firstBoth, second)) refuse('target-drift');
+    const after = io.observeProcesses(scope);
     if (
       !deepEqual(
         [
@@ -750,12 +769,20 @@ export function observeNativeScope(plan, io) {
       owner.namespace !== `offscreen-dev-${plan.slotId.slice(4)}`
     )
       refuse('owner-mismatch');
-    // Reject any optional active/selected role.
-    if (
-      (owner.agentWorker?.selected ?? false) === true ||
-      (owner.apiFoundation?.selected ?? false) === true
-    )
-      refuse('optional-role-selected');
+    // Optional roles: only an absent record or a verified parked record with
+    // no session selection (live resources are refused by the target probe).
+    for (const k of ['agentWorker', 'apiFoundation']) {
+      const rec = owner[k];
+      if (rec === undefined || rec === null) continue;
+      if (!isObj(rec) || rec.selected === true)
+        refuse('optional-role-selected');
+      if (rec.phase !== 'parked' || rec.desiredReplicas !== 0)
+        refuse(
+          typeof rec.phase === 'string'
+            ? 'optional-role-active'
+            : 'optional-role-unknown',
+        );
+    }
     const tenant = io.deriveTenant(plan.slotId);
     if (tenant?.database !== `dev_${plan.slotId.slice(4)}`)
       refuse('tenant-mismatch');
@@ -763,6 +790,8 @@ export function observeNativeScope(plan, io) {
     if (!isObj(read) || read.state !== 'present' || read.pending === true)
       refuse('session-unavailable');
     const session = read.session;
+    if (session.agentWorker !== undefined || session.apiFoundation !== undefined)
+      refuse('optional-role-selected');
     const own = io.observeOwnership({ owner, session });
     if (!isObj(own) || own.state !== 'active') refuse('ownership-not-active');
     for (const f of ['parked', 'released', 'stopped', 'parkIncomplete'])
@@ -790,6 +819,23 @@ export function observeNativeScope(plan, io) {
     }
     const sel = selectNativeApiTarget(scope, io);
     if (!sel.ok) return sel;
+    // Final fresh reread of Git, owner and session from the same root.
+    const git2 = io.git();
+    const owner2 = io.lookupEnvironment(
+      io.readRegistry(io.registryRoot),
+      plan.slotId,
+    );
+    const read2 = io.readSession(io.sessionRoot, plan.slotId);
+    if (
+      !isObj(git2) ||
+      !deepEqual(git2, git) ||
+      !deepEqual(owner2, owner) ||
+      !isObj(read2) ||
+      read2.state !== 'present' ||
+      read2.pending === true ||
+      !deepEqual(read2.session, session)
+    )
+      refuse('scope-drift');
     return {
       ok: true,
       owner,

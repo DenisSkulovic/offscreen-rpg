@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import {
   chmodSync,
@@ -123,10 +124,8 @@ function labelsFor(app) {
   };
 }
 function roleObjects(app, container, n, mode) {
-  const selected = mode === 'selected-enabled' && app === 'game-api';
-  const envList = selected
-    ? [{ name: 'OFFSCREEN_DEV_D08_LAUNCH_ID', value: LAUNCH }]
-    : [];
+  const selected = mode === 'selected-enabled';
+  const envList = [];
   const ann = selected ? { 'offscreen.dev/d08-launch': LAUNCH } : undefined;
   const image = `offscreen/${container}:dev`;
   const tpl = () => ({
@@ -288,17 +287,6 @@ function selectionFixture(mode, mutateSecond) {
       if (reads.length >= 2 && mutateSecond) mutateSecond(inv);
       return inv;
     },
-    classify: (owner, inv, expected) => ({
-      ok: true,
-      state: selected ? 'enabled' : 'disabled',
-      quiescent: !selected,
-      namespaceUid: NS_UID,
-      roles: {
-        api: { uid: uid(100), generation: 3 },
-        web: { uid: uid(200), generation: 3 },
-      },
-      expected,
-    }),
     observeReady: () => ({
       ok: true,
       roles: {
@@ -551,19 +539,40 @@ test('selectNativeApiTarget refuses image, runtime, classifier, selected-observe
     'runtime-not-ready',
   );
   run(
-    'classifier refuses',
+    'substring-only image id',
     'ordinary-disabled',
-    (io) => (io.classify = () => ({ ok: false, reason: 'pod-residual' })),
-    'pod-residual',
+    (io) => (io.resolveImageIds = () => ['b'.repeat(8)]),
+    'image-digest-mismatch',
   );
   run(
-    'classifier wrong state',
-    'ordinary-disabled',
-    (io) => {
-      const c = io.classify;
-      io.classify = (...a) => ({ ...c(...a), state: 'enabled' });
-    },
-    'classify-refused',
+    'selected observer other web generation',
+    'selected-enabled',
+    (io) =>
+      (io.observeReady = () => ({
+        ok: true,
+        roles: {
+          api: { uid: uid(100), generation: 3 },
+          web: { uid: uid(200), generation: 2 },
+        },
+      })),
+    'selected-ready-refused',
+  );
+  run(
+    'selected observer other web pod',
+    'selected-enabled',
+    (io) =>
+      (io.observeReady = () => ({
+        ok: true,
+        roles: {
+          api: { uid: uid(100), generation: 3 },
+          web: { uid: uid(200), generation: 3 },
+        },
+        pods: {
+          api: { name: 'game-api-pod', uid: uid(102) },
+          web: { name: 'game-web-pod', uid: uid(9999) },
+        },
+      })),
+    'selected-ready-refused',
   );
   run(
     'selected observer refuses',
@@ -747,6 +756,86 @@ test('observeNativeScope returns both modes from actual scope and refuses doubt'
     },
     'optional-role-selected',
   );
+  bad(
+    'optional role active phase',
+    (io) => {
+      const o = io.lookupEnvironment();
+      io.lookupEnvironment = () => ({
+        ...o,
+        apiFoundation: { phase: 'active', desiredReplicas: 1 },
+      });
+    },
+    'optional-role-active',
+  );
+  bad(
+    'optional role pending phase',
+    (io) => {
+      const o = io.lookupEnvironment();
+      io.lookupEnvironment = () => ({
+        ...o,
+        agentWorker: { phase: 'create-pending', desiredReplicas: 1 },
+      });
+    },
+    'optional-role-active',
+  );
+  bad(
+    'optional role unknown phase',
+    (io) => {
+      const o = io.lookupEnvironment();
+      io.lookupEnvironment = () => ({ ...o, agentWorker: {} });
+    },
+    'optional-role-unknown',
+  );
+  bad(
+    'optional session selection',
+    (io) =>
+      (io.readSession = () => ({
+        state: 'present',
+        pending: false,
+        session: { d08Fixture: { phase: 'disabled' }, agentWorker: {} },
+      })),
+    'optional-role-selected',
+  );
+  bad(
+    'session drifts after probe',
+    (io) => {
+      let n = 0;
+      const r = io.readSession;
+      io.readSession = (...a) => {
+        n += 1;
+        const v = r(...a);
+        return n > 1
+          ? { ...v, session: { ...v.session, extra: 1 } }
+          : v;
+      };
+    },
+    'scope-drift',
+  );
+  bad(
+    'optional live resource',
+    (io) => {
+      const rd = io.readInventory;
+      io.readInventory = (o) => {
+        const inv = rd(o);
+        const d = clone(inv.items[0]);
+        d.metadata.name = 'agent-worker';
+        d.metadata.labels = { app: 'agent-worker' };
+        inv.items.push(d);
+        return inv;
+      };
+    },
+    'optional-resource-live',
+  );
+  {
+    const ok = observeNativeScope(PLAN, scopeFixture('ordinary-disabled', (io) => {
+      const o = io.lookupEnvironment();
+      io.lookupEnvironment = () => ({
+        ...o,
+        agentWorker: { phase: 'parked', desiredReplicas: 0 },
+      });
+    }));
+    assert.equal(ok.ok, true, ok.reason);
+  }
   bad(
     'pending session',
     (io) =>
@@ -2024,4 +2113,168 @@ test('sameNativeTarget requires every field', () => {
     );
   }
   assert.equal(sameNativeTarget(TARGET, { ...TARGET, extra: 1 }), false);
+});
+
+/* ------------------------------------- real renderer + real S4a observer */
+
+import { renderD08FixtureDocuments } from '../../dev-environments/src/rendering/d08-fixture-render.mjs';
+import { observeD08Ready } from '../../dev-environments/src/application/d08-ready.mjs';
+import { encodeD08Handoff } from '../../dev-environments/src/domain/d08-fixture.mjs';
+
+function realGraph(mode, mutateTpl) {
+  const handoff = {
+    version: 1,
+    launchId: LAUNCH,
+    slotId: SLOT,
+    namespace: NS,
+    namespaceUid: NS_UID,
+    checkoutPath: CHECKOUT,
+    gamePort: 3100,
+    tiltPort: 3101,
+    alphaAccountId: 'alpha-1',
+    betaAccountId: 'beta-1',
+  };
+  const doc = (app, container) => ({
+    apiVersion: 'apps/v1',
+    kind: 'Deployment',
+    metadata: { name: app, namespace: NS, labels: labelsFor(app) },
+    spec: {
+      replicas: 1,
+      selector: { matchLabels: { app, 'offscreen.dev/slot': SLOT } },
+      template: {
+        metadata: { labels: { app } },
+        spec: { containers: [{ name: container, image: `offscreen/${container}:dev`, env: [] }] },
+      },
+    },
+  });
+  let docs = [doc('game-api', 'api'), doc('game-web', 'web')];
+  if (mode === 'selected-enabled')
+    docs = renderD08FixtureDocuments(docs, handoff, 'enabled');
+  mutateTpl?.(docs);
+  const inv = inventory(mode);
+  for (const d of docs) {
+    const tpl = d.spec.template;
+    for (const i of inv.items) {
+      if (i.metadata.labels?.app !== d.metadata.name) continue;
+      if (i.kind === 'Deployment' || (i.kind === 'ReplicaSet' && i.spec.replicas === 1))
+        i.spec.template = clone(tpl);
+      if (i.kind === 'Pod') {
+        i.spec.containers = clone(tpl.spec.containers);
+        i.metadata.annotations = clone(tpl.metadata.annotations ?? {});
+      }
+    }
+  }
+  return { inv, handoff };
+}
+function realFixture(mode, mutate) {
+  const { io, scope } = selectionFixture(mode);
+  const { inv, handoff } = realGraph(mode, mutate);
+  io.readInventory = () => clone(inv);
+  if (mode === 'selected-enabled') {
+    const sha = createHash('sha256').update(encodeD08Handoff(handoff)).digest('hex');
+    const session = {
+      slotId: SLOT,
+      namespace: NS,
+      checkoutPath: CHECKOUT,
+      gamePort: 3100,
+      tiltPort: 3101,
+      pid: 41,
+      processStartTicks: '1001',
+      d08Fixture: {
+        version: 1,
+        launchId: LAUNCH,
+        namespaceUid: NS_UID,
+        handoffSha256: sha,
+        phase: 'active',
+        roles: scope.session.d08Fixture.roles,
+      },
+    };
+    scope.session = session;
+    io.observeReady = (sc) =>
+      observeD08Ready({
+        owner: sc.owner,
+        session: sc.session,
+        handoff,
+        run: () => ({ status: 0, stdout: '' }),
+        readInventory: () => clone(inv),
+        readiness: () => ({ api: { ready: true }, web: { ready: true } }),
+        observeProcess: () => ({ state: 'owned' }),
+      });
+  }
+  return { io, scope };
+}
+for (const mode of ['ordinary-disabled', 'selected-enabled']) {
+  test(`serving selection accepts rendered graph with real S4a, no classifier (${mode})`, () => {
+    const { io, scope } = realFixture(mode);
+    assert.equal('classify' in io, false);
+    const r = selectNativeApiTarget(scope, io);
+    assert.equal(r.ok, true, r.reason);
+  });
+}
+test('serving selection refuses zero, foreign marker, optional marker and S4a drift', () => {
+  const bad = (label, mode, mutate, reason, tweak) => {
+    const { io, scope } = realFixture(mode, mutate);
+    tweak?.(io, scope);
+    const r = selectNativeApiTarget(scope, io);
+    assert.deepEqual([label, r.ok, r.reason], [label, false, reason]);
+  };
+  const zero = (inv) => {
+    for (const i of inv.items)
+      if (i.kind === 'Deployment') {
+        i.spec.replicas = 0;
+        i.status.replicas = 0;
+      }
+  };
+  for (const mode of ['ordinary-disabled', 'selected-enabled']) {
+    const { io, scope } = realFixture(mode);
+    const rd = io.readInventory;
+    io.readInventory = () => {
+      const inv = rd();
+      zero(inv);
+      return inv;
+    };
+    assert.equal(selectNativeApiTarget(scope, io).ok, false, `zero ${mode}`);
+  }
+  bad('ordinary web carries marker', 'ordinary-disabled', (docs) => {
+    docs[1].spec.template.metadata.annotations = {
+      'offscreen.dev/d08-launch': LAUNCH,
+    };
+  }, 'mode-template-mismatch');
+  bad('selected web without annotation', 'selected-enabled', (docs) => {
+    delete docs[1].spec.template.metadata.annotations;
+  }, 'mode-template-mismatch');
+  bad('selected S4a env drift', 'selected-enabled', (docs) => {
+    docs[0].spec.template.spec.containers[0].env.pop();
+  }, 'selected-ready-refused');
+  bad('foreign marker deployment', 'ordinary-disabled', null, 'foreign-marker', (io) => {
+    const rd = io.readInventory;
+    io.readInventory = () => {
+      const inv = rd();
+      const d = clone(inv.items[0]);
+      d.metadata.name = 'other';
+      d.metadata.labels = { app: 'other' };
+      d.spec.template.metadata = { annotations: { 'offscreen.dev/d08-launch': LAUNCH } };
+      inv.items.push(d);
+      return inv;
+    };
+  });
+  bad('old Pod residual', 'ordinary-disabled', null, 'pod-count', (io) => {
+    const rd = io.readInventory;
+    io.readInventory = () => {
+      const inv = rd();
+      const p = clone(inv.items.find((i) => i.kind === 'Pod'));
+      p.metadata.name = 'old';
+      p.metadata.uid = uid(5555);
+      inv.items.push(p);
+      return inv;
+    };
+  });
+  bad('unknown inventory kind', 'ordinary-disabled', null, 'inventory-kind', (io) => {
+    const rd = io.readInventory;
+    io.readInventory = () => {
+      const inv = rd();
+      inv.items.push({ kind: 'Secret', metadata: { name: 's' } });
+      return inv;
+    };
+  });
 });
