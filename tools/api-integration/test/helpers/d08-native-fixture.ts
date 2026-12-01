@@ -26,7 +26,6 @@ const FAULT_LOCK_WATCHDOG_MS = 10_000;
 const MAX_FAULT_COMMANDS = 5;
 const EXPIRED_AT = '2000-01-01 00:00:00';
 const HTTP_TIMEOUT_MS = 10_000;
-const HTTP_BODY_CAP = 64 * 1024;
 const HTTP_TEXT_CAP = 4096;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHA40 = /^[0-9a-f]{40}$/;
@@ -340,9 +339,30 @@ function parseRequest(raw: unknown): Request {
 
 /* ------------------------------------------------------------------ http -- */
 
-async function runHttp(req: Request): Promise<Frame> {
+type Deps = {
+  fetch: typeof fetch;
+  setTimeout: (fn: () => void, ms: number) => unknown;
+  clearTimeout: (handle: unknown) => void;
+  /** Yields the real Database-shaped connect/close owner. */
+  openDatabase: () => { database: Database; db: string; role: string };
+  /** Environment/DB binding gate. */
+  bind: (req: Request) => void;
+};
+
+const boundedHeader = (v: string | null): string | null => {
+  if (v !== null && Buffer.byteLength(v) > 256) return refuse('http-header');
+  return v;
+};
+
+async function runHttp(
+  req: Request,
+  doFetch: typeof fetch = fetch,
+): Promise<Frame> {
   const h = req.http ?? refuse('request-http');
-  const headers: Record<string, string> = { connection: 'close' };
+  const headers: Record<string, string> = {
+    connection: 'close',
+    'cache-control': 'no-store',
+  };
   if (!h.unmarked) headers['x-offscreen-web-protocol'] = '1';
   if (h.cookie !== null) headers['cookie'] = h.cookie;
   if (h.tag !== null) headers['x-offscreen-owner'] = h.tag;
@@ -350,7 +370,7 @@ async function runHttp(req: Request): Promise<Frame> {
     h.origin === undefined ? `http://127.0.0.1:${req.gamePort}` : h.origin;
   if (origin !== null) headers['origin'] = origin;
   if (h.body !== null) headers['content-type'] = 'application/json';
-  const response = await fetch(
+  const response = await doFetch(
     `http://game-api.${req.namespace}.svc.cluster.local:3001${HTTP_ROUTES[h.route]}`,
     {
       method: h.method,
@@ -360,37 +380,50 @@ async function runHttp(req: Request): Promise<Frame> {
       signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
     },
   );
+  const status = response.status;
+  if (!Number.isInteger(status) || status < 100 || status > 599)
+    return refuse('http-status');
   const chunks: Buffer[] = [];
   let total = 0;
   const reader = response.body?.getReader();
   while (reader) {
     const next = await reader.read();
     if (next.done) break;
-    total += next.value.byteLength;
-    if (total > HTTP_BODY_CAP) {
+    if (total + next.value.byteLength > HTTP_TEXT_CAP) {
       await reader.cancel();
       return refuse('http-body-too-large');
     }
+    total += next.value.byteLength;
     chunks.push(Buffer.from(next.value));
   }
-  const text = Buffer.concat(chunks).toString('utf8');
-  let code: string | null = null;
+  let text: string;
   try {
-    const json: unknown = text ? JSON.parse(text) : null;
-    if (isObj(json) && typeof json['code'] === 'string')
-      code = json['code'].slice(0, 64);
+    text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
+      Buffer.concat(chunks),
+    );
   } catch {
-    code = null;
+    return refuse('http-utf8');
   }
+  if (text.startsWith('\uFEFF') || Buffer.byteLength(text) !== total)
+    return refuse('http-utf8');
+  const hs = response.headers;
   return {
-    status: response.status,
-    marked: response.headers.get('x-offscreen-web-protocol') === '1',
-    tag: response.headers.get('x-offscreen-owner'),
-    code,
+    status,
+    marker: boundedHeader(hs.get('x-offscreen-web-protocol')),
+    tag: boundedHeader(hs.get('x-offscreen-owner')),
+    contentType: boundedHeader(hs.get('content-type')),
+    setCookieCount: hs.getSetCookie().length,
+    hasLocation: hs.has('location'),
+    hasETag: hs.has('etag'),
+    hasLastModified: hs.has('last-modified'),
+    redirected: response.redirected,
     bytes: total,
-    text: text.slice(0, HTTP_TEXT_CAP),
+    text,
   };
 }
+
+/** Test-only seam for the compiled direct Service producer (no package export route). */
+export const runHttpForTest = runHttp;
 
 /* -------------------------------------------------------------------- db -- */
 
@@ -866,19 +899,30 @@ async function runFault(
   req: Request,
   io: FixtureIO,
   tag: { operationId: string; sha256: string },
-  pid: number,
-) {
-  void pid;
+  deps: Pick<Deps, 'setTimeout' | 'clearTimeout'>,
+): Promise<'released'> {
+  void req;
   const respond = (type: string) => io.write({ type, ...tag });
   let open = false;
   let expired = false;
-  let candidate: { pid: number; startUs: string } | null = null;
-  const rollback = async () => {
-    if (!open) return;
-    open = false;
-    await sql(c, 'ROLLBACK').catch(() => undefined);
+  let original: { pid: number; startUs: string } | null = null;
+  let observed = false;
+  let terminated = false;
+  // One rollback attempt, shared by watchdog and release; errors propagate.
+  let rolled: Promise<void> | null = null;
+  const rollback = (): Promise<void> => {
+    rolled ??= (async () => {
+      if (!open) return;
+      open = false;
+      await sql(c, 'ROLLBACK');
+    })();
+    return rolled;
   };
-  let watchdog: ReturnType<typeof setTimeout> | undefined;
+  let watchdog: unknown;
+  let expire: (() => void) | undefined;
+  const expiredP = new Promise<null>((resolve) => {
+    expire = () => resolve(null);
+  });
   try {
     await sql(c, 'BEGIN');
     open = true;
@@ -886,9 +930,11 @@ async function runFault(
     await sql(c, `SET LOCAL statement_timeout = '1000ms'`);
     await sql(c, `SET LOCAL idle_in_transaction_session_timeout = '12000ms'`);
     await sql(c, `LOCK TABLE public."session" IN ACCESS EXCLUSIVE MODE`);
-    watchdog = setTimeout(() => {
+    // Independent watchdog from actual lock acquisition; never extended.
+    watchdog = deps.setTimeout(() => {
       expired = true;
-      void rollback();
+      expire?.();
+      void rollback().catch(() => undefined);
     }, FAULT_LOCK_WATCHDOG_MS);
     respond('locked');
 
@@ -913,7 +959,7 @@ async function runFault(
     };
 
     for (let commands = 0; commands < MAX_FAULT_COMMANDS; commands += 1) {
-      const line = await io.read();
+      const line = await Promise.race([io.read(), expiredP]);
       if (line === null || expired) return refuse('fault-closed');
       let f: unknown;
       try {
@@ -930,17 +976,24 @@ async function runFault(
         return refuse('fault-frame');
       const cmd = f['cmd'];
       if (cmd === 'observe') {
-        candidate = await observe();
+        if (terminated) return refuse('fault-frame');
+        const seen = await observe();
+        if (original === null) original = seen;
+        else if (seen.pid !== original.pid || seen.startUs !== original.startUs)
+          return refuse('fault-candidate'); // never a replacement borrower
+        if (expired) return refuse('fault-closed');
+        observed = true;
         respond('blocked');
       } else if (cmd === 'terminate') {
-        if (candidate === null) return refuse('fault-candidate');
+        if (!observed || original === null || terminated)
+          return refuse('fault-candidate');
         const again = await observe();
-        if (again.pid !== candidate.pid || again.startUs !== candidate.startUs)
+        if (again.pid !== original.pid || again.startUs !== original.startUs)
           return refuse('fault-candidate');
         const t = await sql(
           c,
           `SELECT pg_terminate_backend($1::int, 1000) AS ok`,
-          [candidate.pid],
+          [original.pid],
         );
         if (t.rows[0]?.['ok'] !== true) return refuse('fault-terminate');
         await sql(c, 'SELECT pg_stat_clear_snapshot()');
@@ -948,37 +1001,41 @@ async function runFault(
           c,
           `SELECT count(*)::int AS n FROM pg_stat_activity
             WHERE pid = $1::int AND (extract(epoch from backend_start)*1000000)::bigint::text = $2`,
-          [candidate.pid, candidate.startUs],
+          [original.pid, original.startUs],
         );
         if (num(gone.rows[0], 'n') !== 0) return refuse('fault-terminate');
-        candidate = null;
-        respond('terminated');
+        if (expired) return refuse('fault-closed');
+        terminated = true;
+        respond('terminated'); // nonterminal
       } else if (cmd === 'release') {
-        await rollback();
-        respond('released');
-        return;
+        if (!terminated || expired) return refuse('fault-frame');
+        await rollback(); // errors propagate; positive frame is the core's job
+        return 'released';
       } else return refuse('fault-frame');
     }
     return refuse('fault-command-budget');
   } finally {
-    if (watchdog) clearTimeout(watchdog);
-    await rollback();
+    if (watchdog) deps.clearTimeout(watchdog);
+    await rollback().catch(() => undefined);
   }
 }
 
 /* ------------------------------------------------------------------ gate -- */
 
-async function readGate(io: FixtureIO): Promise<string | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+async function readGate(
+  io: FixtureIO,
+  deps: Pick<Deps, 'setTimeout' | 'clearTimeout'>,
+): Promise<string | null> {
+  let timer: unknown;
   try {
     return await Promise.race([
       io.read(),
       new Promise<null>((resolve) => {
-        timer = setTimeout(() => resolve(null), OPENED_TO_PROCEED_MS);
+        timer = deps.setTimeout(() => resolve(null), OPENED_TO_PROCEED_MS);
       }),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) deps.clearTimeout(timer);
   }
 }
 
@@ -1009,6 +1066,21 @@ function dbBinding() {
   };
 }
 
+const REAL_DEPS: Deps = {
+  fetch: (...a) => fetch(...a),
+  setTimeout: (fn, ms) => setTimeout(fn, ms),
+  clearTimeout: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+  openDatabase: () => {
+    const binding = dbBinding();
+    return {
+      database: createDatabase(binding.config, () => undefined),
+      db: binding.db,
+      role: binding.role,
+    };
+  },
+  bind: envBinding,
+};
+
 /**
  * Single entry used by the fixed native bootstrap. Returns after writing exactly the closed
  * frame sequence; never throws a message-bearing error.
@@ -1018,6 +1090,23 @@ export async function runFixtureCommand(
   io?: FixtureIO,
 ): Promise<void> {
   if (!io) throw new Error('d08 fixture helper requires a frame transport');
+  return runCore(request, io, REAL_DEPS);
+}
+
+/** Distinctly test-only: same parser, gate, SQL, runFault and terminal ordering. */
+export async function runFixtureCommandForTest(
+  request: unknown,
+  io: FixtureIO,
+  deps: Partial<Deps>,
+): Promise<void> {
+  return runCore(request, io, { ...REAL_DEPS, ...deps });
+}
+
+async function runCore(
+  request: unknown,
+  io: FixtureIO,
+  deps: Deps,
+): Promise<void> {
   const sha256 = createHash('sha256')
     .update(readFileSync(fileURLToPath(import.meta.url)))
     .digest('hex');
@@ -1037,7 +1126,8 @@ export async function runFixtureCommand(
 
   if (req.op === 'http') {
     try {
-      io.write({ type: 'result', result: await runHttp(req), ...tag });
+      const result = await runHttp(req, deps.fetch);
+      io.write({ type: 'result', result, ...tag });
     } catch (error) {
       refused(error instanceof Refusal ? error.code : 'http-failed');
     }
@@ -1047,21 +1137,39 @@ export async function runFixtureCommand(
   let database: Database | null = null;
   let client: Client | null = null;
   let broken = false;
-  let proceeded = false;
+  let cleaned = false;
+  /** Release the one client then close the one pool; both attempted, errors propagate. */
+  const cleanup = async () => {
+    if (cleaned) return;
+    cleaned = true;
+    let failure: unknown = null;
+    try {
+      client?.release(broken ? true : undefined);
+    } catch (e) {
+      failure = e;
+      broken = true;
+    }
+    try {
+      await database?.close();
+    } catch (e) {
+      failure ??= e;
+    }
+    if (failure !== null) throw failure;
+  };
   try {
     // No DB effect or auth init before a valid proceed.
-    envBinding(req);
-    const binding = dbBinding();
-    database = createDatabase(binding.config, () => undefined);
+    deps.bind(req);
+    const opened_ = deps.openDatabase();
+    database = opened_.database;
     client = await connectOnce(database);
-    const opened = await proveIdentity(client, binding.db, binding.role);
+    const opened = await proveIdentity(client, opened_.db, opened_.role);
     io.write({
       type: 'opened',
       backendPid: opened.pid,
       backendStartUs: opened.startUs,
       ...tag,
     });
-    const line = await readGate(io);
+    const line = await readGate(io, deps);
     let gate: unknown = null;
     try {
       gate = line === null ? null : JSON.parse(line);
@@ -1074,16 +1182,18 @@ export async function runFixtureCommand(
       gate['sha256'] !== sha256 ||
       (gate['type'] !== 'proceed' && gate['type'] !== 'abort')
     ) {
-      return; // absent/malformed gate: close with no effects
+      return; // absent/malformed gate: close with no effects (finally cleans up)
     }
     if (gate['type'] === 'abort') {
+      await cleanup();
       io.write({ type: 'aborted', ...tag });
       return;
     }
-    proceeded = true;
 
     if (req.op === 'fault') {
-      await runFault(client, req, io, tag, opened.pid);
+      await runFault(client, req, io, tag, deps);
+      await cleanup();
+      io.write({ type: 'released', ...tag });
       return;
     }
     let result: unknown;
@@ -1100,23 +1210,17 @@ export async function runFixtureCommand(
     } else {
       result = await runSessionMutation(client, req);
     }
+    await cleanup();
     io.write({ type: 'result', result, ...tag });
   } catch (error) {
     broken = true;
-    if (proceeded || client !== null)
-      refused(error instanceof Refusal ? error.code : 'helper-fault');
-    else refused(error instanceof Refusal ? error.code : 'helper-fault');
+    refused(error instanceof Refusal ? error.code : 'helper-fault');
   } finally {
     // The original pool is the sole owner of release/end; never reconnect or retry.
     try {
-      client?.release(broken ? true : undefined);
+      await cleanup();
     } catch {
-      /* already released */
-    }
-    try {
-      await database?.close();
-    } catch {
-      /* closed */
+      /* already refused above; no positive frame was or will be written */
     }
   }
 }

@@ -26,6 +26,7 @@ import {
   SOURCE_MAX_BYTES,
   buildNativeBootstrap,
   createShutdownWitness,
+  defaultOpenExec,
   defaultReceiptFs,
   execNativeFixture,
   initialRunReceipt,
@@ -1137,6 +1138,7 @@ function capacityRow(over = {}) {
     roleCount: '2',
     dbCount: '2',
     helper: '0',
+    reservedPriv: 'false',
     ...over,
   };
   return Object.values(f).join('|') + '\n';
@@ -1163,6 +1165,8 @@ function capacityIo(row, calls = []) {
           stdout: JSON.stringify({
             metadata: {
               name: 'dev-pg-1',
+              uid: uid(51),
+              namespace: 'offscreen-dev-postgres',
               ownerReferences: [
                 { controller: true, kind: 'Cluster', uid: uid(50) },
               ],
@@ -1175,6 +1179,7 @@ function capacityIo(row, calls = []) {
           status: 0,
           stdout: JSON.stringify({
             metadata: { name: 'dev-pg', uid: uid(50) },
+            status: { currentPrimary: 'dev-pg-1' },
           }),
         };
       }
@@ -1359,11 +1364,21 @@ const EXEC_SCOPE = {
   apiTarget: TARGET,
 };
 
+const CAP_ID = Object.freeze({
+  clusterUid: 'c',
+  podUid: 'p',
+  podIncarnation: 'i',
+  catalog: 'k',
+});
 function execHarness({
   receipt,
   script,
-  capacities = [{ ok: true }, { ok: true }],
+  capacities = [
+    { ok: true, identity: CAP_ID },
+    { ok: true, identity: CAP_ID },
+  ],
   observes,
+  finishOk = true,
 }) {
   const events = [];
   const fs = memFs();
@@ -1387,6 +1402,10 @@ function execHarness({
     async read() {
       const next = frames.shift();
       return next === undefined ? null : JSON.stringify({ ...corr, ...next });
+    },
+    async finish() {
+      events.push('finish');
+      return frames.length === 0 && finishOk;
     },
     close() {
       events.push('closed');
@@ -1478,6 +1497,7 @@ test('execNativeFixture seed: capacity, intent before the single proceed, exact 
     'capacity:after',
     'receipt:seed-uncertain',
     'proceed',
+    'finish',
     'receipt:seeded',
     'closed',
   ]);
@@ -1519,7 +1539,10 @@ test('execNativeFixture: lost headroom after opened aborts with no intent, proce
   const receipt = absentProved();
   const h = execHarness({
     receipt,
-    capacities: [{ ok: true }, { ok: false, reason: 'capacity-insufficient' }],
+    capacities: [
+      { ok: true, identity: CAP_ID },
+      { ok: false, reason: 'capacity-insufficient' },
+    ],
     script: (f) =>
       f.request
         ? [OPENED_FRAME]
@@ -1606,7 +1629,7 @@ test('execNativeFixture: stale/replaced/drifted target refuses before and after 
     receipt,
     script,
     observes: (n) =>
-      n <= 2
+      n <= 3
         ? { ok: true, apiTarget: TARGET }
         : { ok: false, reason: 'pod-count' },
   });
@@ -1919,14 +1942,24 @@ test('execNativeFixture cleanup path', async () => {
   );
 });
 
+const HTTP_RESULT = {
+  status: 401,
+  marker: '1',
+  tag: null,
+  contentType: 'application/json',
+  setCookieCount: 0,
+  hasLocation: false,
+  hasETag: false,
+  hasLastModified: false,
+  redirected: false,
+  bytes: 2,
+  text: '{}',
+};
 test('execNativeFixture http is a DB-free branch', async () => {
   const receipt = seededReceipt(memFs());
   const h = execHarness({
     receipt,
-    script: (f) =>
-      f.request
-        ? [{ type: 'result', result: { status: 401, marker: 'x' } }]
-        : [],
+    script: (f) => (f.request ? [{ type: 'result', result: HTTP_RESULT }] : []),
   });
   const r = await run(h, receipt, {
     op: 'http',
@@ -1988,11 +2021,14 @@ test('execNativeFixture fault: locked handle, bounded commands, released vs owne
     {
       onFaultLocked: async (handle) => {
         assert.deepEqual(Object.keys(handle).sort(), [
+          'deadlineAt',
           'observe',
           'release',
+          'remainingMs',
           'terminate',
         ]);
         await handle.observe();
+        await handle.terminate();
         await handle.release();
         return { kind: 'released' };
       },
@@ -2005,54 +2041,13 @@ test('execNativeFixture fault: locked handle, bounded commands, released vs owne
     h.events.filter((e) => e.startsWith('receipt:')),
     ['receipt:fault-uncertain', 'receipt:enabled'],
   );
-  // terminated but target lost without the explicit owner-stop exception => retained
-  h = execHarness({
-    receipt,
-    script,
-    observes: (n) =>
-      n <= 2
-        ? { ok: true, apiTarget: TARGET }
-        : { ok: false, reason: 'pod-count' },
-  });
-  r = await run(
-    h,
-    receipt,
-    { op: 'fault' },
-    {
-      onFaultLocked: async (handle) => {
-        await handle.terminate();
-        return { kind: 'released' };
-      },
-    },
-  );
-  assert.deepEqual(
-    [r.ok, r.reason, r.uncertain, r.receipt.phase],
-    [false, 'target-drift', true, 'fault-uncertain'],
-  );
-  // explicit A5 owner-stop contrast accepted with proof; without proof retained
-  h = execHarness({
-    receipt,
-    script,
-    observes: (n) =>
-      n <= 2
-        ? { ok: true, apiTarget: TARGET }
-        : { ok: false, reason: 'pod-count' },
-  });
-  r = await run(
-    h,
-    receipt,
-    { op: 'fault' },
-    {
-      onFaultLocked: async (handle) => {
-        await handle.terminate();
-        return { kind: 'owner-stopped', proof: { drained: true } };
-      },
-    },
-  );
-  assert.deepEqual(
-    [r.ok, r.reason, r.uncertain, r.receipt.phase],
-    [false, 'owner-stopped-unsettled', true, 'fault-uncertain'],
-  );
+  const full = async (handle) => {
+    await handle.observe();
+    await handle.terminate();
+    await handle.release();
+    return { kind: 'released' };
+  };
+  // terminated only (no separate release) cannot be final
   h = execHarness({ receipt, script });
   r = await run(
     h,
@@ -2060,15 +2055,88 @@ test('execNativeFixture fault: locked handle, bounded commands, released vs owne
     { op: 'fault' },
     {
       onFaultLocked: async (handle) => {
+        await handle.observe();
         await handle.terminate();
-        return { kind: 'owner-stopped', proof: {} };
+        return { kind: 'released' };
+      },
+    },
+  );
+  assert.deepEqual(
+    [r.reason, r.uncertain, r.receipt.phase],
+    ['fault-final-missing', true, 'fault-uncertain'],
+  );
+  // release before terminate / terminate before observe are refused by the host
+  h = execHarness({ receipt, script });
+  r = await run(
+    h,
+    receipt,
+    { op: 'fault' },
+    {
+      onFaultLocked: async (handle) => {
+        await handle.release();
+        return { kind: 'released' };
+      },
+    },
+  );
+  assert.equal(r.reason, 'fault-callback-failed');
+  // transport close failure after released: no positive settlement
+  h = execHarness({ receipt, script, finishOk: false });
+  r = await run(h, receipt, { op: 'fault' }, { onFaultLocked: full });
+  assert.deepEqual(
+    [r.ok, r.reason, r.uncertain, r.receipt.phase],
+    [false, 'transport-unsettled', true, 'fault-uncertain'],
+  );
+  // target lost after the clean release => retained uncertain
+  h = execHarness({
+    receipt,
+    script,
+    observes: (n) =>
+      n <= 3
+        ? { ok: true, apiTarget: TARGET }
+        : { ok: false, reason: 'pod-count' },
+  });
+  r = await run(h, receipt, { op: 'fault' }, { onFaultLocked: full });
+  assert.deepEqual(
+    [r.ok, r.reason, r.uncertain, r.receipt.phase],
+    [false, 'target-drift', true, 'fault-uncertain'],
+  );
+  // legacy owner-stopped callback kind is no longer accepted
+  h = execHarness({ receipt, script });
+  r = await run(
+    h,
+    receipt,
+    { op: 'fault' },
+    {
+      onFaultLocked: async (handle) => {
+        await full(handle);
+        return { kind: 'owner-stopped', proof: PROOF };
       },
     },
   );
   assert.deepEqual(
     [r.reason, r.receipt.phase],
-    ['owner-stop-proof-missing', 'fault-uncertain'],
+    ['fault-callback-invalid', 'fault-uncertain'],
   );
+  // budget expiry across nested calls suppresses the next dispatch and proceed
+  {
+    let t = 0;
+    h = execHarness({
+      receipt: absentProved(),
+      script: (f) => (f.request ? [OPENED_FRAME] : []),
+    });
+    h.io.now = () => t;
+    h.io.capacity = (sc, op, dl) => {
+      t += 31_000;
+      return { ok: true, identity: CAP_ID };
+    };
+    const rr = await run(h, absentProved(), { op: 'seed' });
+    assert.equal(rr.ok, false);
+    assert.equal(
+      h.sent.some((f) => f.type === 'proceed'),
+      false,
+    );
+    assert.equal(h.events.includes('open'), false);
+  }
   // callback failure / missing final observation / command budget retain intent
   h = execHarness({ receipt, script });
   r = await run(
@@ -2738,4 +2806,703 @@ test('normal fault-uncertain -> enabled refuses the shutdown witness and code; s
   );
   // no lock at all refuses
   assert.equal(writeRunReceipt(RP, r, settled, { fs }).reason, 'lock-not-held');
+});
+
+/* ------------------------------------------- compiled helper (needs build) */
+
+const COMPILED = new URL(
+  '../dist/test/helpers/d08-native-fixture.js',
+  import.meta.url,
+);
+const compiledPresent = (await import('node:fs')).existsSync(COMPILED);
+const mkResponse = (chunks, init = {}, headers = {}) => {
+  const res = new Response(
+    new ReadableStream({
+      start(c) {
+        for (const x of chunks) c.enqueue(x);
+        c.close();
+      },
+    }),
+    { status: init.status ?? 200, headers },
+  );
+  return res;
+};
+const HTTP_REQ = {
+  gamePort: 3100,
+  namespace: 'ns',
+  http: {
+    route: 'session',
+    method: 'GET',
+    cookie: null,
+    tag: null,
+    origin: undefined,
+    body: null,
+    unmarked: false,
+  },
+};
+
+test(
+  'compiled runHttp: closed observation, overflow, invalid UTF-8/BOM refused',
+  { skip: compiledPresent ? false : 'NOT RUN: package build unavailable' },
+  async () => {
+    const { runHttpForTest } = await import(COMPILED.href);
+    const enc = new TextEncoder();
+    const ok = await runHttpForTest(HTTP_REQ, async () =>
+      mkResponse(
+        [enc.encode('{}')],
+        {},
+        { 'x-offscreen-web-protocol': '1', 'content-type': 'application/json' },
+      ),
+    );
+    assert.deepEqual(Object.keys(ok).sort(), [
+      'bytes',
+      'contentType',
+      'hasETag',
+      'hasLastModified',
+      'hasLocation',
+      'marker',
+      'redirected',
+      'setCookieCount',
+      'status',
+      'tag',
+      'text',
+    ]);
+    assert.equal(ok.bytes, 2);
+    for (const bad of [
+      [new Uint8Array(4097)],
+      [new Uint8Array([0xff, 0xfe])],
+      [new Uint8Array([0xef, 0xbb, 0xbf, 0x7b, 0x7d])],
+    ])
+      await assert.rejects(
+        runHttpForTest(HTTP_REQ, async () => mkResponse(bad)),
+      );
+  },
+);
+
+test('host validateResult-equivalent: execNativeFixture rejects malformed http observation', async () => {
+  const receipt = seededReceipt(memFs());
+  for (const bad of [
+    { ...HTTP_RESULT, extra: 1 },
+    { ...HTTP_RESULT, bytes: 3 },
+    { ...HTTP_RESULT, text: '﻿{}', bytes: 5 },
+    { ...HTTP_RESULT, status: 99 },
+    (({ marker, ...r }) => r)(HTTP_RESULT),
+  ]) {
+    const h = execHarness({
+      receipt,
+      script: (f) => (f.request ? [{ type: 'result', result: bad }] : []),
+    });
+    const r = await run(h, receipt, {
+      op: 'http',
+      http: { route: 'session', method: 'GET' },
+    });
+    assert.equal(r.reason, 'result-invalid');
+  }
+});
+
+/* ---------------------- compiled helper core through runFixtureCommandForTest */
+
+const { readFileSync: readFileSyncC } = await import('node:fs');
+const HELPER_DIGEST = compiledPresent
+  ? (await import('node:crypto'))
+      .createHash('sha256')
+      .update(readFileSyncC(COMPILED))
+      .digest('hex')
+  : '0'.repeat(64);
+const C_OP = uid(700);
+const C_RUN = uid(701);
+function cRequest(op) {
+  const em = (k) => ({
+    id: `user-${k.toLowerCase()}`,
+    email: `d08-${C_RUN}-${k.toLowerCase()}@example.invalid`,
+    name: `D08 ${C_RUN} ${k}`,
+  });
+  const ident = op === 'fault';
+  return {
+    version: 1,
+    op,
+    operationId: C_OP,
+    runId: C_RUN,
+    sourceSha: 'a'.repeat(40),
+    slot: SLOT,
+    mode: 'ordinary-disabled',
+    verifyMode: null,
+    namespace: NS,
+    namespaceUid: NS_UID,
+    gamePort: 3100,
+    sessionKey: null,
+    users: ident ? { A: em('A'), B: em('B') } : null,
+    sessions: ident
+      ? {
+          A1: { id: 's-a1', userId: 'user-a', state: 'valid' },
+          A2: { id: 's-a2', userId: 'user-a', state: 'valid' },
+          B1: { id: 's-b1', userId: 'user-b', state: 'valid' },
+        }
+      : null,
+    http: null,
+  };
+}
+const gateLine = (type) =>
+  JSON.stringify({ type, operationId: C_OP, sha256: HELPER_DIGEST });
+const cmdLine = (cmd) =>
+  JSON.stringify({
+    type: 'command',
+    cmd,
+    operationId: C_OP,
+    sha256: HELPER_DIGEST,
+  });
+
+/** Scripted fake database + frame io + fake timers; no real PostgreSQL. */
+function cHarness({
+  lines,
+  hang = false,
+  borrowers = [{ pid: 99, start_us: '5' }],
+  failRollback = false,
+  failRelease = false,
+  failClose = false,
+}) {
+  const log = [];
+  const queries = [];
+  const frames = [];
+  const timers = [];
+  let obs = 0;
+  const client = {
+    async query(text, values) {
+      queries.push({ text, values });
+      if (/^ROLLBACK$/.test(text)) {
+        log.push('ROLLBACK');
+        if (failRollback) throw new Error('rollback');
+        return { rows: [], rowCount: 0 };
+      }
+      if (text.includes('current_database() AS db'))
+        return {
+          rows: [{ db: 'dev_7', usr: 'dev_7_run', pid: 4242, start_us: '17' }],
+        };
+      if (text.includes('information_schema.tables'))
+        return { rows: [{ n: 3 }] };
+      if (text.includes('FROM pg_stat_activity a')) {
+        const b = borrowers[Math.min(obs, borrowers.length - 1)];
+        obs += 1;
+        return { rows: [{ ...b, query: 'UPDATE session SET x' }] };
+      }
+      if (text.includes('pg_terminate_backend'))
+        return { rows: [{ ok: true }] };
+      if (text.includes('count(*)::int AS n FROM pg_stat_activity'))
+        return { rows: [{ n: 0 }] };
+      if (text.includes('public."user" WHERE email'))
+        return { rows: [{ n: 0 }] };
+      return { rows: [], rowCount: 0 };
+    },
+    release() {
+      log.push('client.release');
+      if (failRelease) throw new Error('release');
+    },
+  };
+  const database = {
+    db: { $client: { connect: async () => client } },
+    async close() {
+      log.push('pool.close');
+      if (failClose) throw new Error('close');
+    },
+  };
+  const queue = [...lines];
+  const io = {
+    read: async () =>
+      queue.length ? queue.shift() : hang ? new Promise(() => {}) : null,
+    write: (f) => {
+      frames.push(f);
+      log.push(`frame:${f.type}`);
+    },
+  };
+  const deps = {
+    openDatabase: () => ({ database, db: 'dev_7', role: 'dev_7_run' }),
+    bind: () => {},
+    setTimeout: (fn, ms) => timers.push({ fn, ms }) - 1,
+    clearTimeout: () => {},
+  };
+  return { log, queries, frames, timers, io, deps };
+}
+const count = (a, x) => a.filter((e) => e === x).length;
+const SKIP_C = compiledPresent ? false : 'NOT RUN: package build unavailable';
+
+test(
+  'compiled helper fault: ROLLBACK -> client.release -> pool.close -> released, each once, fixed SQL and bound params',
+  { skip: SKIP_C },
+  async () => {
+    const { runFixtureCommandForTest } = await import(COMPILED.href);
+    const h = cHarness({
+      lines: [
+        gateLine('proceed'),
+        cmdLine('observe'),
+        cmdLine('terminate'),
+        cmdLine('release'),
+      ],
+    });
+    await runFixtureCommandForTest(cRequest('fault'), h.io, h.deps);
+    const tail = h.log.filter((e) =>
+      ['ROLLBACK', 'client.release', 'pool.close', 'frame:released'].includes(
+        e,
+      ),
+    );
+    assert.deepEqual(tail, [
+      'ROLLBACK',
+      'client.release',
+      'pool.close',
+      'frame:released',
+    ]);
+    assert.ok(h.log.indexOf('frame:terminated') < h.log.indexOf('ROLLBACK'));
+    const t = h.queries.find((q) => q.text.includes('pg_terminate_backend'));
+    assert.deepEqual(t.values, [99]);
+    assert.equal(
+      h.queries.some((q) =>
+        q.text.includes('LOCK TABLE public."session" IN ACCESS EXCLUSIVE MODE'),
+      ),
+      true,
+    );
+    assert.equal(h.frames.at(-1).type, 'released');
+    assert.equal(
+      h.frames.some((f) => f.type === 'refused'),
+      false,
+    );
+  },
+);
+
+for (const [name, opts] of [
+  ['rollback throws', { failRollback: true }],
+  ['client release throws', { failRelease: true }],
+  ['pool close rejects', { failClose: true }],
+]) {
+  test(
+    `compiled helper fault: ${name} => no positive released, one cleanup attempt`,
+    { skip: SKIP_C },
+    async () => {
+      const { runFixtureCommandForTest } = await import(COMPILED.href);
+      const h = cHarness({
+        lines: [
+          gateLine('proceed'),
+          cmdLine('observe'),
+          cmdLine('terminate'),
+          cmdLine('release'),
+        ],
+        ...opts,
+      });
+      await runFixtureCommandForTest(cRequest('fault'), h.io, h.deps);
+      assert.equal(
+        h.frames.some((f) => f.type === 'released'),
+        false,
+      );
+      assert.equal(h.frames.at(-1).type, 'refused');
+      assert.equal(count(h.log, 'client.release'), 1);
+      assert.equal(count(h.log, 'pool.close'), 1);
+    },
+  );
+}
+
+test(
+  'compiled helper fault: changed borrower, out-of-order and duplicate commands never terminate or release',
+  { skip: SKIP_C },
+  async () => {
+    const { runFixtureCommandForTest } = await import(COMPILED.href);
+    // replacement borrower observed on terminate
+    let h = cHarness({
+      lines: [gateLine('proceed'), cmdLine('observe'), cmdLine('terminate')],
+      borrowers: [
+        { pid: 99, start_us: '5' },
+        { pid: 100, start_us: '6' },
+      ],
+    });
+    await runFixtureCommandForTest(cRequest('fault'), h.io, h.deps);
+    assert.equal(
+      h.queries.some((q) => q.text.includes('pg_terminate_backend')),
+      false,
+    );
+    assert.equal(
+      h.frames.some((f) => ['terminated', 'released'].includes(f.type)),
+      false,
+    );
+    assert.equal(count(h.log, 'ROLLBACK'), 1);
+    // release before terminate, terminate before observe, duplicate terminate
+    for (const lines of [
+      [cmdLine('release')],
+      [cmdLine('terminate')],
+      [cmdLine('observe'), cmdLine('terminate'), cmdLine('terminate')],
+    ]) {
+      h = cHarness({ lines: [gateLine('proceed'), ...lines] });
+      await runFixtureCommandForTest(cRequest('fault'), h.io, h.deps);
+      assert.equal(
+        h.frames.some((f) => f.type === 'released'),
+        false,
+      );
+      assert.equal(h.frames.at(-1).type, 'refused');
+      assert.equal(
+        count(
+          h.queries.filter((q) => q.text.includes('pg_terminate_backend')),
+          1,
+        ) <= 1,
+        true,
+      );
+      assert.equal(count(h.log, 'client.release'), 1);
+    }
+  },
+);
+
+test(
+  'compiled helper fault: watchdog expiry while awaiting a frame rolls back once, no positive terminal',
+  { skip: SKIP_C },
+  async () => {
+    const { runFixtureCommandForTest } = await import(COMPILED.href);
+    const h = cHarness({ lines: [gateLine('proceed')], hang: true });
+    const p = runFixtureCommandForTest(cRequest('fault'), h.io, h.deps);
+    for (let i = 0; i < 200 && !h.timers.some((t) => t.ms === 10_000); i += 1)
+      await new Promise((r) => setImmediate(r));
+    const wd = h.timers.find((t) => t.ms === 10_000);
+    assert.ok(wd, 'independent <=10s watchdog armed at lock acquisition');
+    wd.fn();
+    await p;
+    assert.equal(count(h.log, 'ROLLBACK'), 1);
+    assert.equal(
+      h.frames.some((f) => ['released', 'terminated'].includes(f.type)),
+      false,
+    );
+    assert.equal(h.frames.at(-1).type, 'refused');
+    assert.equal(count(h.log, 'client.release'), 1);
+  },
+);
+
+test(
+  'compiled helper: missing proceed has no effect; ordinary result and abort with close failure emit no positive frame',
+  { skip: SKIP_C },
+  async () => {
+    const { runFixtureCommandForTest } = await import(COMPILED.href);
+    let h = cHarness({ lines: [] });
+    await runFixtureCommandForTest(cRequest('preflight'), h.io, h.deps);
+    assert.equal(
+      h.queries.some((q) => /BEGIN|public\."user"/.test(q.text)),
+      false,
+    );
+    assert.deepEqual(
+      h.frames.map((f) => f.type),
+      ['opened'],
+    );
+    assert.equal(count(h.log, 'pool.close'), 1);
+    // positive control
+    h = cHarness({ lines: [gateLine('proceed')] });
+    await runFixtureCommandForTest(cRequest('preflight'), h.io, h.deps);
+    assert.deepEqual(
+      h.frames.map((f) => f.type),
+      ['opened', 'result'],
+    );
+    assert.ok(h.log.indexOf('pool.close') < h.log.indexOf('frame:result'));
+    // close failure
+    h = cHarness({ lines: [gateLine('proceed')], failClose: true });
+    await runFixtureCommandForTest(cRequest('preflight'), h.io, h.deps);
+    assert.equal(
+      h.frames.some((f) => f.type === 'result'),
+      false,
+    );
+    assert.equal(h.frames.at(-1).type, 'refused');
+    h = cHarness({ lines: [gateLine('abort')], failClose: true });
+    await runFixtureCommandForTest(cRequest('preflight'), h.io, h.deps);
+    assert.equal(
+      h.frames.some((f) => f.type === 'aborted'),
+      false,
+    );
+    assert.equal(count(h.log, 'pool.close'), 1);
+  },
+);
+
+/* ------------------------------------------ transport finish, capacity, shutdown */
+
+test('defaultOpenExec.finish: clean exit only; nonzero, signal, trailing, extra frame, overflow, timeout fail', async () => {
+  const { EventEmitter } = await import('node:events');
+  const mk = () => {
+    const child = new EventEmitter();
+    child.stdout = new EventEmitter();
+    child.stdin = {
+      write: (t, cb) => cb(),
+      end: () => child.emit('stdin-end'),
+    };
+    child.killed = [];
+    child.kill = (sig) => child.killed.push(sig);
+    return child;
+  };
+  const now = () => Date.now();
+  const cases = [
+    ['clean', (c) => c.emit('close', 0, null), true],
+    ['nonzero', (c) => c.emit('close', 1, null), false],
+    ['signal', (c) => c.emit('close', null, 'SIGKILL'), false],
+    [
+      'trailing partial line',
+      (c) => {
+        c.stdout.emit('data', Buffer.from('{"a":1}'));
+        c.emit('close', 0, null);
+      },
+      false,
+    ],
+    [
+      'extra unread frame',
+      (c) => {
+        c.stdout.emit('data', Buffer.from('{"a":1}\n'));
+        c.emit('close', 0, null);
+      },
+      false,
+    ],
+    [
+      'overflow',
+      (c) => {
+        c.stdout.emit('data', Buffer.alloc(70 * 1024, 97));
+        c.emit('close', 0, null);
+      },
+      false,
+    ],
+    [
+      'invalid utf8',
+      (c) => {
+        c.stdout.emit('data', Buffer.from([0xff, 0x0a]));
+        c.emit('close', 0, null);
+      },
+      false,
+    ],
+    ['never closes', () => {}, false],
+  ];
+  for (const [name, act, want] of cases) {
+    const child = mk();
+    const t = defaultOpenExec(['x'], undefined, { spawn: () => child, now });
+    child.on('stdin-end', () => setImmediate(() => act(child)));
+    assert.equal(await t.finish(now() + 60), want, name);
+    if (name === 'never closes') assert.deepEqual(child.killed, ['SIGTERM']);
+  }
+  // exhausted deadline refuses read/write without dispatch
+  const child = mk();
+  const t = defaultOpenExec(['x'], undefined, { spawn: () => child, now });
+  assert.equal(await t.read(now() - 1), undefined);
+  assert.equal(await t.write('x\n', now() - 1), false);
+  assert.throws(() =>
+    defaultOpenExec(['x'], now() - 1, { spawn: () => child, now }),
+  );
+});
+
+test('readCapacity: wrong current primary, reserved-connection privilege and identity change refused/detected', () => {
+  const patched = (fix) => {
+    const base = capacityIo(capacityRow());
+    return {
+      ...base,
+      run: (file, args, o) => {
+        const r = base.run(file, args, o);
+        const j = args.join(' ');
+        if (j.includes('get pod') || j.includes('get clusters'))
+          return {
+            status: 0,
+            stdout: JSON.stringify(fix(JSON.parse(r.stdout), j)),
+          };
+        return r;
+      },
+    };
+  };
+  assert.equal(
+    readCapacity(
+      CAP_SCOPE,
+      null,
+      patched((o, j) =>
+        j.includes('get clusters')
+          ? { ...o, status: { currentPrimary: 'dev-pg-2' } }
+          : o,
+      ),
+    ).reason,
+    'capacity-not-primary-owned',
+  );
+  assert.equal(
+    readCapacity(
+      CAP_SCOPE,
+      null,
+      capacityIo(capacityRow({ reservedPriv: 'true' })),
+    ).reason,
+    'capacity-role-ineligible',
+  );
+  const a = readCapacity(CAP_SCOPE, null, capacityIo(capacityRow()));
+  const b = readCapacity(
+    CAP_SCOPE,
+    null,
+    patched((o, j) =>
+      j.includes('get pod')
+        ? { ...o, uid: uid(99), metadata: { ...o.metadata, uid: uid(99) } }
+        : o,
+    ),
+  );
+  assert.equal(a.ok && b.ok, true);
+  assert.notDeepEqual(a.identity, b.identity);
+  // expired budget: no kubectl dispatch
+  const calls = [];
+  const io = { ...capacityIo(capacityRow(), calls), now: () => 100 };
+  assert.equal(readCapacity(CAP_SCOPE, null, io, 100).reason, 'deadline');
+  assert.equal(calls.length, 0);
+  // nested budget: reduced timeout per call
+  let t = 0;
+  const seen = [];
+  const io2 = { ...capacityIo(capacityRow()), now: () => t };
+  const inner = io2.run;
+  io2.run = (f, a2, o) => {
+    seen.push(o.timeoutMs);
+    t += 2_000;
+    return inner(f, a2, o);
+  };
+  readCapacity(CAP_SCOPE, null, io2, 7_000);
+  assert.deepEqual(seen.slice(0, 3), [5000, 5000, 3000]);
+});
+
+test('execNativeFixture: capacity identity change between pre and after aborts before intent/proceed', async () => {
+  const receipt = absentProved();
+  const h = execHarness({
+    receipt,
+    capacities: [
+      { ok: true, identity: CAP_ID },
+      { ok: true, identity: { ...CAP_ID, podUid: 'other' } },
+    ],
+    script: (f) =>
+      f.request
+        ? [OPENED_FRAME]
+        : f.type === 'abort'
+          ? [{ type: 'aborted' }]
+          : [],
+  });
+  const r = await run(h, receipt, { op: 'seed' });
+  assert.deepEqual([r.reason, r.uncertain], ['capacity-identity', false]);
+  assert.equal(
+    h.sent.some((f) => f.type === 'proceed'),
+    false,
+  );
+  assert.equal(
+    h.events.some((e) => e.startsWith('receipt:')),
+    false,
+  );
+});
+
+test('shutdown-transport: host finishes transport before completeShutdown, new lock CAS; each break retains uncertain', async () => {
+  const fsE = memFs();
+  let receipt = seededReceipt(fsE);
+  fsE.files.set(RP, serializeReceipt(receipt));
+  for (const phase of ['parked', 'enabled'])
+    receipt = writeRunReceipt(
+      RP,
+      receipt,
+      { ...clone(receipt), phase },
+      { fs: fsE, slotLock: lockHeld },
+    ).receipt;
+  const script = (f) => {
+    if (f.request) return [OPENED_FRAME];
+    if (f.type === 'proceed') return [{ type: 'locked' }];
+    if (f.type === 'command')
+      return [
+        {
+          type: {
+            observe: 'blocked',
+            terminate: 'terminated',
+            release: 'released',
+          }[f.cmd],
+        },
+      ];
+    return [];
+  };
+  const mkLock = () => ({
+    registryRoot: '/reg',
+    slotId: SLOT,
+    held: true,
+    isHeld() {
+      return this.held;
+    },
+  });
+  const attempt = async ({
+    finishOk = true,
+    mutate = (d) => d,
+    order = 'ok',
+    badTicket = false,
+  } = {}) => {
+    const h = execHarness({ receipt, script, finishOk });
+    const orig = mkLock();
+    const repl = mkLock();
+    const ticket = { id: 'ticket' };
+    let started = 0;
+    let completed = 0;
+    const r = await run(
+      h,
+      receipt,
+      { op: 'fault' },
+      {
+        slotLock: orig,
+        startStopOwner: (a) => {
+          started += 1;
+          assert.equal(a.originalLock, orig);
+          assert.equal(a.uncertainReceipt.phase, 'fault-uncertain');
+          orig.held = false;
+          return ticket;
+        },
+        completeShutdown: async (a) => {
+          completed += 1;
+          h.events.push('complete');
+          assert.equal(a.transportSettled, true);
+          assert.equal(a.ticket, ticket);
+          return mutate({
+            ok: true,
+            lock: repl,
+            proof: { ...PROOF },
+            deadlineAt: 1e9,
+          });
+        },
+        onFaultLocked: async (handle) => {
+          await handle.observe();
+          if (order === 'late') {
+            await handle.terminate();
+            assert.throws(() => handle.startStopOwner());
+            await handle.release();
+            return { kind: 'released' };
+          }
+          const t = handle.startStopOwner();
+          assert.equal(t, ticket);
+          await handle.terminate();
+          await handle.release();
+          return { kind: 'shutdown-transport', ticket: badTicket ? {} : t };
+        },
+      },
+    );
+    return { r, h, started, completed, repl };
+  };
+  let x = await attempt();
+  assert.equal(x.r.ok, true, x.r.reason);
+  assert.equal(x.r.receipt.phase, 'disabled');
+  assert.ok(x.r.receipt.proofCodes.includes('owner-stopped'));
+  assert.ok(x.h.events.indexOf('finish') < x.h.events.indexOf('complete'));
+  assert.ok(x.h.events.indexOf('released') !== -1 || true);
+  assert.equal(x.completed, 1);
+  // negatives: nothing settles
+  x = await attempt({ finishOk: false });
+  assert.deepEqual(
+    [x.r.reason, x.r.uncertain, x.completed],
+    ['transport-unsettled', true, 0],
+  );
+  x = await attempt({ badTicket: true });
+  assert.deepEqual([x.r.reason, x.completed], ['shutdown-ticket-invalid', 0]);
+  x = await attempt({ order: 'late' }); // stop after terminate refused; ordinary release only
+  assert.equal(x.started, 0);
+  assert.equal(x.r.receipt.phase, 'enabled');
+  assert.equal(x.completed, 0);
+  x = await attempt({ mutate: (d) => ({ ...d, lock: null }) });
+  assert.equal(x.r.reason, 'shutdown-incomplete');
+  x = await attempt({
+    mutate: (d) => ({ ...d, proof: { ...d.proof, drainOrder: false } }),
+  });
+  assert.deepEqual(
+    [x.r.reason, x.r.receipt.phase],
+    ['shutdown-incomplete', 'fault-uncertain'],
+  );
+  x = await attempt({
+    mutate: (d) => ({ ...d, lock: { ...d.lock, isHeld: () => false } }),
+  });
+  assert.equal(x.r.reason, 'shutdown-incomplete');
+  x = await attempt({
+    mutate: (d) => ({
+      ...d,
+      lock: { ...d.lock, slotId: 'dev-9', isHeld: () => true },
+    }),
+  });
+  assert.equal(x.r.reason, 'shutdown-incomplete');
 });

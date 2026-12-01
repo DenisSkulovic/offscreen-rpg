@@ -26,6 +26,7 @@ import {
 } from 'node:fs';
 import process from 'node:process';
 import { spawn } from 'node:child_process';
+import { performance } from 'node:perf_hooks';
 import { dirname, isAbsolute, join } from 'node:path';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -50,6 +51,20 @@ export const FAULT_LOCK_WATCHDOG_MS = 10_000;
 export const MAX_FAULT_COMMANDS = 5;
 export const HEADROOM_PRE = 3;
 export const HEADROOM_OPENED = 2;
+const HTTP_TEXT_MAX_BYTES = 4096;
+const HTTP_RESULT_KEYS = Object.freeze([
+  'status',
+  'marker',
+  'tag',
+  'contentType',
+  'setCookieCount',
+  'hasLocation',
+  'hasETag',
+  'hasLastModified',
+  'redirected',
+  'bytes',
+  'text',
+]);
 export const OPS = Object.freeze([
   'preflight',
   'seed',
@@ -173,6 +188,40 @@ function guarded(fn) {
       reason: error instanceof Refusal ? error.reason : 'owner-fault',
     };
   }
+}
+
+/* -------------------------------------------------------------- deadline -- */
+
+/** Real monotonic clock; composition and tests inject the same function. */
+const monotonicNow = () => performance.now();
+
+/**
+ * One immutable absolute monotonic deadline (C4). Direct source callers get
+ * one created at entry when omitted; a supplied value must be finite and no
+ * later than now + OVERALL_DEADLINE_MS.
+ * @param {any} deadlineAt @param {() => number} now
+ */
+function resolveDeadline(deadlineAt, now) {
+  const limit = now() + OVERALL_DEADLINE_MS;
+  if (deadlineAt === undefined) return limit;
+  if (!Number.isFinite(deadlineAt) || deadlineAt > limit)
+    refuse('deadline-invalid');
+  return deadlineAt;
+}
+
+/** Refuses when the absolute deadline is exhausted (no dispatch/late effect). */
+function checkDeadline(deadlineAt, now) {
+  if (!(deadlineAt - now() > 0)) refuse('deadline');
+}
+
+/**
+ * `floor(min(localCap, deadlineAt - now))` computed immediately before a
+ * dispatch; <= 0 refuses with no dispatch and no late `Math.max(1, ...)`.
+ */
+function budgetMs(deadlineAt, now, cap) {
+  const ms = Math.floor(Math.min(cap, deadlineAt - now()));
+  if (!(ms > 0)) refuse('deadline');
+  return ms;
 }
 
 /* ------------------------------------------------------------------ plan -- */
@@ -1562,7 +1611,7 @@ function capacitySql(tenant, opened) {
   const helper = opened
     ? `(SELECT count(*) FROM pg_stat_activity WHERE pid=${opened.backendPid} AND (extract(epoch from backend_start)*1000000)::bigint=${opened.backendStartUs} AND datname='${db}' AND usename='${role}' AND backend_type='client backend')`
     : `0`;
-  return `SELECT current_setting('server_version_num'), current_setting('max_connections'), current_setting('superuser_reserved_connections'), COALESCE(current_setting('reserved_connections', true), ''), pg_is_in_recovery()::text, r.rolconnlimit, r.rolcanlogin::text, r.rolsuper::text, d.datconnlimit, d.datallowconn::text, (SELECT count(*) FROM pg_stat_activity WHERE backend_type IN ('client backend','walsender')), (SELECT count(*) FROM pg_stat_activity WHERE usename='${role}' AND backend_type='client backend'), (SELECT count(*) FROM pg_stat_activity WHERE datname='${db}' AND backend_type='client backend'), ${helper} FROM pg_roles r, pg_database d WHERE r.rolname='${role}' AND d.datname='${db}'`;
+  return `SELECT current_setting('server_version_num'), current_setting('max_connections'), current_setting('superuser_reserved_connections'), COALESCE(current_setting('reserved_connections', true), ''), pg_is_in_recovery()::text, r.rolconnlimit, r.rolcanlogin::text, r.rolsuper::text, d.datconnlimit, d.datallowconn::text, (SELECT count(*) FROM pg_stat_activity WHERE backend_type IN ('client backend','walsender')), (SELECT count(*) FROM pg_stat_activity WHERE usename='${role}' AND backend_type='client backend'), (SELECT count(*) FROM pg_stat_activity WHERE datname='${db}' AND backend_type='client backend'), ${helper} CASE WHEN to_regrole('pg_use_reserved_connections') IS NULL THEN false ELSE pg_has_role(r.oid,to_regrole('pg_use_reserved_connections'),'MEMBER') END::text FROM pg_roles r, pg_database d WHERE r.rolname='${role}' AND d.datname='${db}'`;
 }
 
 /**
@@ -1577,8 +1626,11 @@ function capacitySql(tenant, opened) {
  * @param {null | {backendPid: number, backendStartUs: string}} opened
  * @param {Record<string, any>} io
  */
-export function readCapacity(scope, opened, io) {
+export function readCapacity(scope, opened, io, deadlineAt) {
   return guarded(() => {
+    const now = io.now ?? monotonicNow;
+    const bound = resolveDeadline(deadlineAt, now);
+    checkDeadline(bound, now);
     if (opened !== null) {
       if (
         !isObj(opened) ||
@@ -1592,13 +1644,17 @@ export function readCapacity(scope, opened, io) {
     const tenant = io.deriveTenant(scope.owner.slotId);
     const sql = capacitySql(tenant, opened);
     io.assertReadOnly([sql]);
-    const opts = { timeoutMs: 5_000, maxBuffer: 64 * 1024 };
     const kubectl = (args) => {
       const r = io.run(
         'kubectl',
         ['--context', PG_CONTEXT, '-n', PG_NAMESPACE, ...args],
-        opts,
+        {
+          timeoutMs: budgetMs(bound, now, 5_000),
+          maxBuffer: 64 * 1024,
+          deadlineAt: bound,
+        },
       );
+      checkDeadline(bound, now);
       if (
         !isObj(r) ||
         r.error ||
@@ -1633,10 +1689,18 @@ export function readCapacity(scope, opened, io) {
       pod?.metadata?.name !== PG_POD ||
       cluster?.metadata?.name !== PG_CLUSTER ||
       !UUID.test(String(cluster.metadata.uid)) ||
+      !UUID.test(String(pod?.metadata?.uid)) ||
       ctl.length !== 1 ||
-      ctl[0].uid !== cluster.metadata.uid
+      ctl[0].uid !== cluster.metadata.uid ||
+      pod.metadata.namespace !== PG_NAMESPACE ||
+      cluster.status?.currentPrimary !== PG_POD
     )
       refuse('capacity-not-primary-owned');
+    const podIncarnation = JSON.stringify([
+      pod.metadata.uid,
+      pod.status?.startTime ?? null,
+      (pod.status?.containerStatuses ?? []).map((c) => c?.containerID ?? null),
+    ]);
     const out = kubectl([
       'exec',
       PG_POD,
@@ -1660,7 +1724,7 @@ export function readCapacity(scope, opened, io) {
     const rows = out.split('\n').filter((l) => l.trim() !== '');
     if (rows.length !== 1) refuse('capacity-malformed');
     const f = rows[0].split('|');
-    if (f.length !== 14) refuse('capacity-malformed');
+    if (f.length !== 15) refuse('capacity-malformed');
     const int = (s) => {
       if (!/^-?[0-9]{1,12}$/.test(s)) refuse('capacity-malformed');
       return Number(s);
@@ -1676,6 +1740,7 @@ export function readCapacity(scope, opened, io) {
     const roleLimit = int(f[5]);
     if (f[6] !== 'true' || f[7] !== 'false' || f[9] !== 'true')
       refuse('capacity-role-ineligible');
+    if (f[14] !== 'false') refuse('capacity-role-ineligible');
     const dbLimit = int(f[8]);
     const globalCount = int(f[10]);
     const roleCount = int(f[11]);
@@ -1706,6 +1771,12 @@ export function readCapacity(scope, opened, io) {
       ok: true,
       headroom: head,
       helperMatched: opened !== null,
+      identity: Object.freeze({
+        clusterUid: cluster.metadata.uid,
+        podUid: pod.metadata.uid,
+        podIncarnation,
+        catalog: f.slice(0, 10).concat(f[14]).join('|'),
+      }),
     };
   });
 }
@@ -1717,17 +1788,32 @@ const encodeFrame = (frame) => `${JSON.stringify(frame)}\n`;
 
 /**
  * Real bounded kubectl transport. Used only by the separately authorized
- * native runner; never constructed in source tests.
+ * native runner. Every operation takes the one absolute monotonic deadline;
+ * remaining time is computed immediately before IO and a late completion is
+ * refused. `finish` is the only clean terminal: stdin ended, child closed with
+ * exit 0, no signal, no overflow, no error, no partial/trailing/extra line.
  *
  * @param {string[]} argv kubectl arguments (without the binary)
+ * @param {number} [openDeadlineAt] absolute deadline for the spawn itself
+ * @param {{spawn?: Function, now?: () => number}} [deps] test-only seam
  */
-export function defaultOpenExec(argv) {
-  const child = spawn('kubectl', argv, { stdio: ['pipe', 'pipe', 'ignore'] });
+export function defaultOpenExec(argv, openDeadlineAt, deps = {}) {
+  const now = deps.now ?? monotonicNow;
+  if (openDeadlineAt !== undefined) checkDeadline(openDeadlineAt, now);
+  const child = (deps.spawn ?? spawn)('kubectl', argv, {
+    stdio: ['pipe', 'pipe', 'ignore'],
+  });
   const lines = [];
   const waiters = [];
   let buf = '';
   let total = 0;
   let ended = false;
+  let closed = false;
+  let overflow = false;
+  let broken = false;
+  let exit = null;
+  const closers = [];
+  const decoder = new TextDecoder('utf-8', { fatal: true });
   const flush = () => {
     while (waiters.length && (lines.length || ended)) {
       const w = waiters.shift();
@@ -1735,17 +1821,35 @@ export function defaultOpenExec(argv) {
       w.resolve(lines.length ? lines.shift() : null);
     }
   };
-  child.stdout.setEncoding('utf8');
-  child.stdout.on('data', (c) => {
-    total += Buffer.byteLength(c);
+  const settleClose = () => {
+    while (closers.length) {
+      const c = closers.shift();
+      clearTimeout(c.timer);
+      c.resolve();
+    }
+  };
+  child.stdout.on('data', (chunk) => {
+    const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    total += bytes.length;
     if (total > STDOUT_MAX_BYTES) {
+      overflow = true;
       child.kill('SIGKILL');
       ended = true;
       lines.length = 0;
       flush();
       return;
     }
-    buf += c;
+    let text;
+    try {
+      text = decoder.decode(bytes, { stream: true });
+    } catch {
+      broken = true;
+      child.kill('SIGKILL');
+      ended = true;
+      flush();
+      return;
+    }
+    buf += text;
     let i;
     while ((i = buf.indexOf('\n')) >= 0) {
       lines.push(buf.slice(0, i));
@@ -1753,36 +1857,96 @@ export function defaultOpenExec(argv) {
     }
     flush();
   });
-  child.on('close', () => {
+  child.on('close', (code, signal) => {
+    exit = { code, signal };
+    closed = true;
     ended = true;
     flush();
+    settleClose();
   });
   child.on('error', () => {
+    broken = true;
     ended = true;
     flush();
   });
+  const remaining = (deadlineAt) => Math.floor(deadlineAt - now());
   return {
-    write(text) {
+    write(text, deadlineAt) {
       return new Promise((resolve) => {
-        child.stdin.write(text, (err) => resolve(!err));
+        const ms = remaining(deadlineAt);
+        if (!(ms > 0) || ended) {
+          resolve(false);
+          return;
+        }
+        let done = false;
+        const timer = setTimeout(() => {
+          if (!done) {
+            done = true;
+            resolve(false);
+          }
+        }, ms);
+        try {
+          child.stdin.write(text, (err) => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            resolve(!err && remaining(deadlineAt) > 0);
+          });
+        } catch {
+          done = true;
+          clearTimeout(timer);
+          resolve(false);
+        }
       });
     },
-    read(timeoutMs) {
+    read(deadlineAt) {
       return new Promise((resolve) => {
+        const ms = remaining(deadlineAt);
+        if (!(ms > 0)) {
+          resolve(undefined);
+          return;
+        }
         const w = {
-          resolve,
-          timer: setTimeout(
-            () => {
-              const i = waiters.indexOf(w);
-              if (i >= 0) waiters.splice(i, 1);
-              resolve(undefined);
-            },
-            Math.max(1, timeoutMs),
-          ),
+          resolve: (v) => resolve(remaining(deadlineAt) > 0 ? v : undefined),
+          timer: setTimeout(() => {
+            const i = waiters.indexOf(w);
+            if (i >= 0) waiters.splice(i, 1);
+            resolve(undefined);
+          }, ms),
         };
         waiters.push(w);
         flush();
       });
+    },
+    async finish(deadlineAt) {
+      try {
+        child.stdin.end();
+      } catch {
+        broken = true;
+      }
+      if (!closed) {
+        const ms = remaining(deadlineAt);
+        if (!(ms > 0)) {
+          child.kill('SIGTERM');
+          return false;
+        }
+        await new Promise((resolve) => {
+          const c = { resolve, timer: setTimeout(resolve, ms) };
+          closers.push(c);
+        });
+      }
+      if (!closed || remaining(deadlineAt) <= 0) {
+        child.kill('SIGTERM');
+        return false;
+      }
+      return (
+        exit?.code === 0 &&
+        exit.signal === null &&
+        !overflow &&
+        !broken &&
+        buf === '' &&
+        lines.length === 0
+      );
     },
     close() {
       try {
@@ -1813,6 +1977,41 @@ const OP_PRECONDITION = Object.freeze({
   cleanup: ['disabled'],
   fault: ['enabled'],
   http: ['seeded', 'parked', 'enabled', 'disabled'],
+});
+
+const FRAME_KEYS = Object.freeze({
+  opened: {
+    required: ['type', 'backendPid', 'backendStartUs', 'operationId', 'sha256'],
+    allowed: ['type', 'backendPid', 'backendStartUs', 'operationId', 'sha256'],
+  },
+  locked: {
+    required: ['type', 'operationId', 'sha256'],
+    allowed: ['type', 'operationId', 'sha256'],
+  },
+  blocked: {
+    required: ['type', 'operationId', 'sha256'],
+    allowed: ['type', 'operationId', 'sha256'],
+  },
+  terminated: {
+    required: ['type', 'operationId', 'sha256'],
+    allowed: ['type', 'operationId', 'sha256'],
+  },
+  released: {
+    required: ['type', 'operationId', 'sha256'],
+    allowed: ['type', 'operationId', 'sha256'],
+  },
+  aborted: {
+    required: ['type', 'operationId', 'sha256'],
+    allowed: ['type', 'operationId', 'sha256'],
+  },
+  result: {
+    required: ['type', 'result', 'operationId', 'sha256'],
+    allowed: ['type', 'result', 'operationId', 'sha256'],
+  },
+  refused: {
+    required: ['type', 'operationId', 'sha256'],
+    allowed: ['type', 'code', 'operationId', 'sha256'],
+  },
 });
 
 /** @param {any} frame @param {string} operationId @param {string} sha */
@@ -1890,7 +2089,31 @@ function validateResult(op, request, result, prior) {
   }
   if (op === 'fault') return;
   if (op === 'http') {
-    if (JSON.stringify(result).length > REQUEST_MAX_BYTES)
+    if (!exactKeys(result, HTTP_RESULT_KEYS)) refuse('result-invalid');
+    const bounded = (v) =>
+      v === null || (typeof v === 'string' && Buffer.byteLength(v) <= 256);
+    if (
+      !Number.isInteger(result.status) ||
+      result.status < 100 ||
+      result.status > 599 ||
+      !bounded(result.marker) ||
+      !bounded(result.tag) ||
+      !bounded(result.contentType) ||
+      !Number.isSafeInteger(result.setCookieCount) ||
+      result.setCookieCount < 0 ||
+      result.setCookieCount > 64 ||
+      typeof result.hasLocation !== 'boolean' ||
+      typeof result.hasETag !== 'boolean' ||
+      typeof result.hasLastModified !== 'boolean' ||
+      typeof result.redirected !== 'boolean' ||
+      !Number.isSafeInteger(result.bytes) ||
+      result.bytes < 0 ||
+      result.bytes > HTTP_TEXT_MAX_BYTES ||
+      typeof result.text !== 'string' ||
+      result.text.startsWith('\uFEFF') ||
+      !result.text.isWellFormed() ||
+      Buffer.byteLength(result.text) !== result.bytes
+    )
       refuse('result-invalid');
     return;
   }
@@ -2009,21 +2232,30 @@ export async function execNativeFixture(scope, request, options) {
       return fail('fault-callback-missing');
     if (op === 'http' && !isObj(request.http)) return fail('request-invalid');
 
-    const startedAt = io.now();
-    const remaining = () => OVERALL_DEADLINE_MS - (io.now() - startedAt);
+    const now = io.now;
+    const deadlineAt = resolveDeadline(options.deadlineAt, now);
     const isDb = op !== 'http';
     const mutating = MUTATING.has(op);
+    const until = (cap) => Math.min(deadlineAt, now() + cap);
 
     // Fresh same-target fence before any exec.
-    const pre = io.observe();
+    checkDeadline(deadlineAt, now);
+    const pre = io.observe(deadlineAt);
+    checkDeadline(deadlineAt, now);
     if (!pre.ok || !sameNativeTarget(pre.apiTarget, scope.apiTarget))
       return fail('target-drift');
+    let capPre = null;
     if (isDb) {
-      const cap = io.capacity(scope, null);
+      checkDeadline(deadlineAt, now);
+      const cap = io.capacity(scope, null, deadlineAt);
+      checkDeadline(deadlineAt, now);
       if (!cap.ok) return fail(cap.reason);
+      capPre = cap;
     }
 
-    const helper = io.helper();
+    checkDeadline(deadlineAt, now);
+    const helper = io.helper(deadlineAt);
+    checkDeadline(deadlineAt, now);
     const bytes = Buffer.from(helper.bytes);
     if (bytes.length === 0 || bytes.length > SOURCE_MAX_BYTES)
       return fail('helper-size');
@@ -2059,49 +2291,88 @@ export async function execNativeFixture(scope, request, options) {
       return fail('frame-too-large');
 
     const target = scope.apiTarget;
-    session = io.openExec([
-      '--context',
-      KUBE_CONTEXT,
-      '-n',
-      target.namespace,
-      'exec',
-      '-i',
-      target.podName,
-      '-c',
-      'api',
-      '--',
-      'node',
-      '--input-type=module',
-      '-e',
-      NATIVE_BOOTSTRAP,
-    ]);
-    const send = async (frame) =>
-      (await session.write(encodeFrame(frame))) === true;
-    const recv = async (limitMs) => {
-      const raw = await session.read(
-        Math.max(1, Math.min(limitMs, remaining())),
-      );
-      if (raw === undefined || raw === null) return null;
+    checkDeadline(deadlineAt, now);
+    session = io.openExec(
+      [
+        '--context',
+        KUBE_CONTEXT,
+        '-n',
+        target.namespace,
+        'exec',
+        '-i',
+        target.podName,
+        '-c',
+        'api',
+        '--',
+        'node',
+        '--input-type=module',
+        '-e',
+        NATIVE_BOOTSTRAP,
+      ],
+      deadlineAt,
+    );
+    const send = async (frame, bound) => {
+      checkDeadline(bound, now);
+      return (await session.write(encodeFrame(frame), bound)) === true;
+    };
+    /** One bounded read: exact frame keys, correlation, never late. */
+    const recv = async (bound) => {
+      if (!(bound - now() > 0)) return null;
+      const raw = await session.read(bound);
+      if (raw === undefined || raw === null || !(bound - now() > 0))
+        return null;
       try {
         const f = JSON.parse(raw);
-        return correlated(f, operationId, sha256) ? f : null;
+        if (!correlated(f, operationId, sha256)) return null;
+        const keys = FRAME_KEYS[f.type];
+        if (!keys) return null;
+        const got = Object.keys(f);
+        if (
+          !got.every((k) => keys.allowed.includes(k)) ||
+          !keys.required.every((k) => got.includes(k))
+        )
+          return null;
+        return f;
       } catch {
         return null;
       }
     };
+    /** Terminal EOF/exit proof; only ever a single call per transport. */
+    let finished = false;
+    const finish = async (bound) => {
+      if (finished) return false;
+      finished = true;
+      if (typeof session.finish !== 'function') return false;
+      if (!(bound - now() > 0)) return false;
+      return (await session.finish(bound)) === true;
+    };
+    const targetFresh = (bound) => {
+      checkDeadline(bound, now);
+      const end = io.observe(deadlineAt);
+      checkDeadline(bound, now);
+      return end.ok === true && sameNativeTarget(end.apiTarget, target);
+    };
 
-    if (!(await session.write(first))) return fail('transport-failed');
+    checkDeadline(deadlineAt, now);
+    if ((await session.write(first, deadlineAt)) !== true)
+      return fail('transport-failed');
 
     if (!isDb) {
-      const frame = await recv(remaining());
+      const frame = await recv(deadlineAt);
       if (!frame) return fail('transport-failed');
       if (frame.type === 'refused') return fail('helper-refused');
       if (frame.type !== 'result') return fail('frame-invalid');
-      validateResult('http', full, frame.result, receipt);
+      try {
+        validateResult('http', full, frame.result, receipt);
+      } catch {
+        return fail('result-invalid');
+      }
+      if (!(await finish(deadlineAt))) return fail('transport-unsettled');
+      if (!targetFresh(deadlineAt)) return fail('target-drift');
       return { ok: true, result: frame.result, receipt };
     }
 
-    const opened = await recv(Math.min(OPENED_TO_PROCEED_MS, remaining()));
+    const opened = await recv(until(OPENED_TO_PROCEED_MS));
     if (!opened) return fail('transport-failed');
     if (opened.type === 'refused') return fail('helper-refused');
     if (
@@ -2112,56 +2383,132 @@ export async function execNativeFixture(scope, request, options) {
       !/^[1-9][0-9]{0,24}$/.test(opened.backendStartUs)
     )
       return fail('frame-invalid');
-    const openedAt = io.now();
+    const openedReceivedAt = now();
+    const admitUntil = Math.min(
+      deadlineAt,
+      openedReceivedAt + OPENED_TO_PROCEED_MS,
+    );
     const abort = async (reason) => {
-      await send({ type: 'abort', operationId, sha256 });
-      await recv(2_000);
+      const bound = admitUntil - now() > 0 ? admitUntil : until(2_000);
+      try {
+        if (await send({ type: 'abort', operationId, sha256 }, bound)) {
+          const a = await recv(bound);
+          if (a?.type === 'aborted') await finish(bound);
+        }
+      } catch {
+        /* abort is best effort; no proceed was sent */
+      }
       return fail(reason);
     };
-    const post = io.observe();
-    if (!post.ok || !sameNativeTarget(post.apiTarget, target))
-      return abort('target-drift');
-    const cap = io.capacity(scope, {
-      backendPid: opened.backendPid,
-      backendStartUs: opened.backendStartUs,
-    });
-    if (!cap.ok) return abort(cap.reason);
-    if (io.now() - openedAt > OPENED_TO_PROCEED_MS || remaining() <= 0)
-      return abort('deadline');
+    try {
+      checkDeadline(admitUntil, now);
+      const post = io.observe(admitUntil);
+      checkDeadline(admitUntil, now);
+      if (!post.ok || !sameNativeTarget(post.apiTarget, target))
+        return await abort('target-drift');
+      const cap = io.capacity(
+        scope,
+        {
+          backendPid: opened.backendPid,
+          backendStartUs: opened.backendStartUs,
+        },
+        admitUntil,
+      );
+      checkDeadline(admitUntil, now);
+      if (!cap.ok) return await abort(cap.reason);
+      if (
+        !isObj(capPre?.identity) ||
+        !isObj(cap.identity) ||
+        !deepEqual(capPre.identity, cap.identity)
+      )
+        return await abort('capacity-identity');
+    } catch (error) {
+      return await abort(error instanceof Refusal ? error.reason : 'deadline');
+    }
 
     // Durable intent before the single proceed.
     const intentPhase = NEEDS_INTENT_PHASE[op];
     const priorKnown = receipt;
-    if (intentPhase) {
-      const intent = clone(receipt);
-      intent.phase = intentPhase;
-      intent.pendingOperation = {
-        operationId,
-        op,
-        sessionKey: op === 'expire' ? 'A1' : op === 'revoke' ? 'B1' : null,
-      };
-      if (op === 'seed') intent.seedSha256 = sha256;
-      const w = io.writeReceipt(receipt, intent, {});
-      if (!w.ok) return abort('intent-unpersisted');
-      receipt = w.receipt;
+    /** No proceed was sent: restore the exact prior known receipt or stay uncertain. */
+    const noProceed = async (reason) => {
+      await abort(reason);
+      if (!intentPhase) return fail(reason);
+      try {
+        const w = io.writeReceipt(receipt, priorKnown, {
+          noProceed: true,
+          deadlineAt,
+          now,
+        });
+        if (w.ok) {
+          receipt = w.receipt;
+          return fail(reason);
+        }
+      } catch {
+        /* retained below */
+      }
+      return fail(reason, true);
+    };
+    try {
+      checkDeadline(admitUntil, now);
+      if (intentPhase) {
+        const intent = clone(receipt);
+        intent.phase = intentPhase;
+        intent.pendingOperation = {
+          operationId,
+          op,
+          sessionKey: op === 'expire' ? 'A1' : op === 'revoke' ? 'B1' : null,
+        };
+        if (op === 'seed') intent.seedSha256 = sha256;
+        const w = io.writeReceipt(receipt, intent, { deadlineAt, now });
+        if (!w.ok) return await abort('intent-unpersisted');
+        receipt = w.receipt;
+      }
+      // Immediately fresh held lock + target, then proceed within the window.
+      checkDeadline(admitUntil, now);
+      if (slotLock.isHeld?.() !== true) refuse('lock-not-held');
+      const fence = io.observe(admitUntil);
+      checkDeadline(admitUntil, now);
+      if (!fence.ok || !sameNativeTarget(fence.apiTarget, target))
+        refuse('target-drift');
+      checkDeadline(admitUntil, now);
+    } catch (error) {
+      return await noProceed(
+        error instanceof Refusal ? error.reason : 'deadline',
+      );
     }
-    if (!(await send({ type: 'proceed', operationId, sha256 }))) {
+    if (!(await send({ type: 'proceed', operationId, sha256 }, admitUntil))) {
       return fail('ack-lost', mutating);
     }
 
     let outcome;
     if (op === 'fault') {
-      const locked = await recv(Math.min(FAULT_LOCK_WATCHDOG_MS, remaining()));
+      const lockedAt = until(FAULT_LOCK_WATCHDOG_MS);
+      const locked = await recv(lockedAt);
       if (!locked || locked.type !== 'locked')
         return fail('fault-not-locked', true);
+      const faultUntil = Math.min(deadlineAt, now() + FAULT_LOCK_WATCHDOG_MS);
       let commands = 0;
       let finalKind = null;
+      const state = { observed: false, terminated: false, released: false };
+      let ticket = null;
+      let stopStarted = false;
       const command = async (cmd) => {
         commands += 1;
         if (commands > MAX_FAULT_COMMANDS) refuse('fault-command-budget');
-        if (!(await send({ type: 'command', cmd, operationId, sha256 })))
+        checkDeadline(faultUntil, now);
+        if (cmd === 'terminate' && (!state.observed || state.terminated))
+          refuse('fault-order');
+        if (cmd === 'release' && (!state.terminated || state.released))
+          refuse('fault-order');
+        if (cmd === 'observe' && state.terminated) refuse('fault-order');
+        if (
+          !(await send(
+            { type: 'command', cmd, operationId, sha256 },
+            faultUntil,
+          ))
+        )
           refuse('ack-lost');
-        const r = await recv(Math.min(FAULT_LOCK_WATCHDOG_MS, remaining()));
+        const r = await recv(faultUntil);
         const okType =
           cmd === 'observe'
             ? ['blocked', 'refused']
@@ -2170,42 +2517,123 @@ export async function execNativeFixture(scope, request, options) {
               : ['released', 'refused'];
         if (!r || !okType.includes(r.type)) refuse('ack-lost');
         if (r.type === 'refused') refuse('fault-refused');
-        if (cmd !== 'observe') finalKind = r.type;
+        if (cmd === 'observe') state.observed = true;
+        if (cmd === 'terminate') state.terminated = true;
+        if (cmd === 'release') state.released = true;
+        finalKind = r.type;
         return { type: r.type };
       };
-      const handle = Object.freeze({
+      const shutdownAvailable =
+        typeof options.startStopOwner === 'function' &&
+        typeof options.completeShutdown === 'function';
+      const handleMembers = {
+        deadlineAt: faultUntil,
+        remainingMs: () => Math.max(0, Math.floor(faultUntil - now())),
         observe: () => command('observe'),
         terminate: () => command('terminate'),
         release: () => command('release'),
-      });
+      };
+      if (shutdownAvailable)
+        handleMembers.startStopOwner = () => {
+          checkDeadline(faultUntil, now);
+          if (
+            stopStarted ||
+            !state.observed ||
+            state.terminated ||
+            slotLock.isHeld?.() !== true
+          )
+            refuse('shutdown-order');
+          stopStarted = true;
+          ticket = options.startStopOwner({
+            originalScope: scope,
+            uncertainReceipt: receipt,
+            operationId,
+            originalLock: slotLock,
+            deadlineAt: faultUntil,
+          });
+          if (!isObj(ticket) && typeof ticket !== 'function')
+            refuse('shutdown-ticket');
+          return ticket;
+        };
+      const handle = Object.freeze(handleMembers);
       let cb;
       try {
         cb = await options.onFaultLocked(handle);
       } catch {
         return fail('fault-callback-failed', true);
       }
-      if (!isObj(cb) || (cb.kind !== 'released' && cb.kind !== 'owner-stopped'))
-        return fail('fault-callback-invalid', true);
-      if (finalKind !== 'released' && finalKind !== 'terminated')
-        return fail('fault-final-missing', true);
       if (
-        cb.kind === 'owner-stopped' &&
-        (!isObj(cb.proof) || Object.keys(cb.proof).length === 0)
+        !isObj(cb) ||
+        (cb.kind !== 'released' && cb.kind !== 'shutdown-transport')
       )
-        return fail('owner-stop-proof-missing', true);
-      outcome = {
-        result: { kind: cb.kind },
-        ownerStopped: cb.kind === 'owner-stopped',
-      };
+        return fail('fault-callback-invalid', true);
+      if (!state.terminated || !state.released || finalKind !== 'released')
+        return fail('fault-final-missing', true);
+      if (cb.kind === 'shutdown-transport') {
+        if (!shutdownAvailable || !stopStarted || cb.ticket !== ticket)
+          return fail('shutdown-ticket-invalid', true);
+        if (!(await finish(faultUntil)))
+          return fail('transport-unsettled', true);
+        let done;
+        try {
+          done = await options.completeShutdown({
+            ticket,
+            originalScope: scope,
+            uncertainReceipt: receipt,
+            transportSettled: true,
+          });
+        } catch {
+          return fail('shutdown-incomplete', true);
+        }
+        const lock = done?.lock;
+        if (
+          !isObj(done) ||
+          done.ok !== true ||
+          !isObj(done.proof) ||
+          !exactKeys(done.proof, SHUTDOWN_PROOF) ||
+          !SHUTDOWN_PROOF.every((k) => done.proof[k] === true) ||
+          !Number.isFinite(done.deadlineAt) ||
+          !lock ||
+          lock === slotLock ||
+          lock.isHeld?.() !== true ||
+          lock.slotId !== slotLock.slotId ||
+          lock.registryRoot !== slotLock.registryRoot
+        )
+          return fail('shutdown-incomplete', true);
+        const witness = createShutdownWitness({
+          operationId,
+          kind: 'owner-stopped',
+          proof: done.proof,
+          originalLock: slotLock,
+          replacementLock: lock,
+        });
+        const next = clone(receipt);
+        next.phase = 'disabled';
+        next.pendingOperation = null;
+        next.proofCodes = [...receipt.proofCodes, 'owner-stopped'];
+        const w = io.writeReceipt(receipt, next, {
+          slotLock: lock,
+          deadlineAt: done.deadlineAt,
+          now,
+          shutdownWitness: witness,
+        });
+        if (!w.ok) return fail('receipt-unpersisted', true);
+        receipt = w.receipt;
+        return { ok: true, result: { kind: 'owner-stopped' }, receipt };
+      }
+      if (!(await finish(faultUntil))) return fail('transport-unsettled', true);
+      outcome = { result: { kind: cb.kind } };
     } else {
-      const frame = await recv(Math.min(OVERALL_DEADLINE_MS, remaining()));
+      const frame = await recv(deadlineAt);
       if (!frame) return fail('ack-lost', mutating);
       if (frame.type === 'refused') {
         // Refusal after a proceed was sent cannot prove no effect for mutations.
         return fail('helper-refused', mutating);
       }
       if (frame.type !== 'result') return fail('frame-invalid', mutating);
-      outcome = { result: frame.result, ownerStopped: false };
+      outcome = { result: frame.result };
+      if (!(await finish(deadlineAt)))
+        return fail('transport-unsettled', mutating);
     }
 
     try {
@@ -2213,11 +2641,7 @@ export async function execNativeFixture(scope, request, options) {
     } catch {
       return fail('result-invalid', mutating);
     }
-    if (!outcome.ownerStopped) {
-      const end = io.observe();
-      if (!end.ok || !sameNativeTarget(end.apiTarget, target))
-        return fail('target-drift', mutating);
-    }
+    if (!targetFresh(deadlineAt)) return fail('target-drift', mutating);
     if (op === 'verify') {
       return { ok: true, result: outcome.result, receipt };
     }
@@ -2225,16 +2649,11 @@ export async function execNativeFixture(scope, request, options) {
     if (op === 'seed') resolved = 'seeded';
     else if (op === 'cleanup') resolved = 'complete';
     else if (op === 'preflight') resolved = 'absent-proved';
-    else if (op === 'verify') resolved = receipt.phase;
     else resolved = priorKnown.phase;
-    // An owner stop settles only through the witnessed shutdown transition
-    // owned by the host; this ordinary path never writes it.
-    if (op === 'fault' && outcome.ownerStopped)
-      return fail('owner-stopped-unsettled', true);
     const next = advanceReceipt(receipt, op, full, outcome.result, resolved);
     if (op === 'fault')
       next.proofCodes = [...receipt.proofCodes, 'fault-released'];
-    const w = io.writeReceipt(receipt, next, {});
+    const w = io.writeReceipt(receipt, next, { deadlineAt, now });
     if (!w.ok) return fail('receipt-unpersisted', mutating);
     receipt = w.receipt;
     return { ok: true, result: outcome.result, receipt };
