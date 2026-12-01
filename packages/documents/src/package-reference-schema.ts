@@ -23,3 +23,7 @@ export const startPackageReferenceSchema = z.strictObject({
   rootHash: contentHashSchema,
   revision: z.number().int().positive(),
 });
+
+export type WorldPackageReference = z.infer<typeof worldPackageReferenceSchema>;
+export type RulePackageReference = z.infer<typeof rulePackageReferenceSchema>;
+export type StartPackageReference = z.infer<typeof startPackageReferenceSchema>;
