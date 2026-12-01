@@ -6,7 +6,6 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import type { IncomingMessage } from 'node:http';
 import net from 'node:net';
@@ -288,21 +287,6 @@ async function portFree(port: number) {
   });
 }
 
-async function release(steps: Array<() => void | Promise<void>>) {
-  const failures: unknown[] = [];
-  for (const step of steps) {
-    try {
-      await step();
-    } catch (error) {
-      failures.push(error);
-    }
-  }
-  if (failures.length === 1) throw failures[0];
-  if (failures.length > 1) {
-    throw new AggregateError(failures, 'PX host cleanup failed');
-  }
-}
-
 const ENV_ALLOWLIST = [
   'PATH',
   'HOME',
@@ -315,6 +299,83 @@ const ENV_ALLOWLIST = [
   'TMP',
   'TEMP',
 ] as const;
+
+const READY_PROBE_TIMEOUT = 2_000;
+const READY_DEADLINE = 30_000;
+const CHILD_EXIT_TIMEOUT = 10_000;
+
+type ChildState = {
+  child: ChildProcess;
+  /** Resolves when exit or spawn error is acknowledged. */
+  settled: Promise<void>;
+  done: () => boolean;
+  failure: () => Error | undefined;
+};
+
+function spawnOwnedChild(
+  command: string,
+  args: string[],
+  options: Parameters<typeof spawn>[2],
+): ChildState {
+  const child = spawn(command, args, options);
+  let finished = false;
+  let failure: Error | undefined;
+  const settled = new Promise<void>((resolve) => {
+    child.once('error', () => {
+      // No credentials or paths in the diagnostic.
+      failure = new Error('Web server process error (spawn or signal)');
+      // A spawn failure never produces an exit event.
+      if (child.pid === undefined) {
+        finished = true;
+        resolve();
+      }
+    });
+    child.once('exit', () => {
+      finished = true;
+      resolve();
+    });
+  });
+  return { child, settled, done: () => finished, failure: () => failure };
+}
+
+async function waitSettled(state: ChildState, ms: number) {
+  await Promise.race([state.settled, delay(ms)]);
+  return state.done();
+}
+
+/** Stop only the exact owned child; success means acknowledged exit. */
+async function stopOwnedChild(state: ChildState) {
+  if (state.done()) return;
+  state.child.kill('SIGTERM');
+  if (await waitSettled(state, CHILD_EXIT_TIMEOUT)) return;
+  state.child.kill('SIGKILL');
+  if (await waitSettled(state, CHILD_EXIT_TIMEOUT)) return;
+  throw new Error('Owned Web server exit was not acknowledged after SIGKILL');
+}
+
+async function awaitWebReady(state: ChildState) {
+  const deadline = Date.now() + READY_DEADLINE;
+  while (Date.now() < deadline) {
+    if (state.done()) {
+      throw (
+        state.failure() ??
+        new Error('Web server exited during readiness (no output captured)')
+      );
+    }
+    try {
+      const response = await fetch(`${PX_WEB_ORIGIN}/sign-in`, {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(READY_PROBE_TIMEOUT),
+      });
+      await response.body?.cancel().catch(() => {});
+      if (response.ok) return;
+    } catch {
+      /* starting or probe timed out */
+    }
+    await delay(200);
+  }
+  throw new Error('Web server not ready within bounded readiness window');
+}
 
 export async function withPxHost(
   run: (host: PxHost) => Promise<void>,
@@ -334,13 +395,20 @@ export async function withPxHost(
   await portFree(PX_API_PORT);
   await portFree(PX_WEB_PORT);
 
+  // Custody state. `created` is set only after acknowledged CREATE.
   let created = false;
+  // Closure of every owned DB user must be confirmed before destroy.
+  let adminClosed = true;
+  let appClosed = true;
+  let databaseClosed = true;
+  let childStopped = true;
   let database: Database | undefined;
   let tempRoot: string | undefined;
   let app: Awaited<ReturnType<typeof createLabApp>> | undefined;
-  let web: ChildProcess | undefined;
-  let exited: Promise<unknown> | undefined;
+  let web: ChildState | undefined;
   let detach: (() => void) | undefined;
+  let primary: unknown;
+  let failed = false;
   try {
     // Admin connection recipe from sandbox-postgres.ts; identifier validated by the guard.
     const admin = createDatabase(
@@ -350,6 +418,7 @@ export async function withPxHost(
       }),
       () => {},
     );
+    adminClosed = false;
     try {
       const existing = await admin.db.$client.query(
         'SELECT 1 FROM pg_database WHERE datname = $1',
@@ -368,6 +437,7 @@ export async function withPxHost(
       created = true;
     } finally {
       await admin.close();
+      adminClosed = true;
     }
 
     const config = readDatabaseConfig({ DATABASE_URL: connectionString });
@@ -377,6 +447,7 @@ export async function withPxHost(
         new URL('../../../../../packages/db/migrations', import.meta.url),
       ),
     );
+    databaseClosed = false;
     database = createDatabase(config, () => {});
     tempRoot = await mkdtemp(join(tmpdir(), 'px-e1-'));
     const storage = new LocalDocumentStore(tempRoot);
@@ -398,6 +469,9 @@ export async function withPxHost(
       }),
       plugins: [strictUtilities],
     });
+    // The app may open its own pools from databaseConfig; until it is
+    // returned and closed, its closure is unconfirmed.
+    appClosed = false;
     app = await createLabApp(database, auth, PX_WEB_ORIGIN, {
       databaseConfig: config,
       documentStore: storage,
@@ -428,7 +502,8 @@ export async function withPxHost(
       const value = process.env[key];
       if (value !== undefined) env[key] = value;
     }
-    web = spawn(
+    childStopped = false;
+    web = spawnOwnedChild(
       process.execPath,
       [
         'node_modules/next/dist/bin/next',
@@ -445,21 +520,7 @@ export async function withPxHost(
         windowsHide: true,
       },
     );
-    exited = once(web, 'exit');
-    let ready = false;
-    for (let attempt = 0; attempt < 150; attempt++) {
-      try {
-        if ((await fetch(`${PX_WEB_ORIGIN}/sign-in`)).ok) {
-          ready = true;
-          break;
-        }
-      } catch {
-        /* starting */
-      }
-      if (web.exitCode !== null) throw new Error('Web server exited at start');
-      await delay(200);
-    }
-    assert.ok(ready, 'Web server started');
+    await awaitWebReady(web);
 
     const cookieA = requireCookie(
       (await helpers.login({ userId: userA.id })).headers,
@@ -478,36 +539,70 @@ export async function withPxHost(
       seedLaunchGrantForB: () => seedLaunchGrant(db, userB.id),
       seedInlineListRowsForA: () => seedInlineListRows(db, userA.id),
     });
-  } finally {
-    const owned = { database, app, web, tempRoot };
-    await release([
-      () => detach?.(),
-      async () => {
-        if (owned.web) {
-          owned.web.kill();
-          await Promise.race([exited, delay(10_000)]);
-          if (owned.web.exitCode === null) owned.web.kill('SIGKILL');
-        }
-      },
-      async () => {
-        await owned.app?.close();
-      },
-      async () => {
-        await owned.database?.close();
-      },
-      async () => {
-        if (owned.tempRoot) {
-          await rm(owned.tempRoot, { recursive: true, force: true });
-        }
-      },
-      async () => {
-        if (created) {
-          await destroyDisposableSandboxDatabase({
-            runId,
-            confirmDisposableProvision: true,
-          });
-        }
-      },
-    ]);
+  } catch (error) {
+    failed = true;
+    primary = error;
+  }
+
+  // Cleanup: every closure is attempted independently; failures aggregate.
+  const cleanupFailures: unknown[] = [];
+  const attempt = async (step: () => void | Promise<void>) => {
+    try {
+      await step();
+    } catch (error) {
+      cleanupFailures.push(error);
+    }
+  };
+  const owned = { database, app, web, tempRoot };
+  await attempt(() => detach?.());
+  await attempt(async () => {
+    if (owned.web) await stopOwnedChild(owned.web);
+    childStopped = true;
+  });
+  await attempt(async () => {
+    if (owned.app) await owned.app.close();
+    appClosed = true;
+  });
+  await attempt(async () => {
+    if (owned.database) await owned.database.close();
+    databaseClosed = true;
+  });
+  await attempt(async () => {
+    if (owned.tempRoot) {
+      await rm(owned.tempRoot, { recursive: true, force: true });
+    }
+  });
+  const closureConfirmed =
+    adminClosed && appClosed && databaseClosed && childStopped;
+  if (created && closureConfirmed) {
+    await attempt(async () => {
+      await destroyDisposableSandboxDatabase({
+        runId,
+        confirmDisposableProvision: true,
+      });
+    });
+  } else if (created) {
+    cleanupFailures.push(
+      new Error(
+        `PX database RETAINED; unresolved custody (runId ${runId}): ` +
+          `owned closure unconfirmed (admin=${adminClosed}, app=${appClosed}, ` +
+          `database=${databaseClosed}, child=${childStopped}); ` +
+          'owner must verify no users remain and drop that exact database',
+      ),
+    );
+  }
+
+  if (failed && cleanupFailures.length > 0) {
+    throw new AggregateError(
+      [primary, ...cleanupFailures],
+      `PX host failed and cleanup also failed (runId ${runId})`,
+    );
+  }
+  if (failed) throw primary;
+  if (cleanupFailures.length > 0) {
+    throw new AggregateError(
+      cleanupFailures,
+      `PX host cleanup failed (runId ${runId})`,
+    );
   }
 }
