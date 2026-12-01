@@ -7,7 +7,7 @@
 // each family also has a matching valid control, and the synthetic rows are verified absent afterwards.
 import { Buffer } from 'node:buffer';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 import { sql } from 'drizzle-orm';
 import { createManagedOutbox } from '@offscreen/outbox/managed-relay';
@@ -17,6 +17,12 @@ import {
   storyExecutionPolicies,
 } from '@offscreen/story-execution/server';
 import { CANONICAL_D06_RELATIONS, FIXTURE_RELATIONS } from './schema.mjs';
+import {
+  CATALOG_QUERIES,
+  compareCatalog,
+  decodeSnapshot,
+  expectedFromMigration,
+} from './catalog-proof.mjs';
 import {
   CONSTRAINT_PROOFS,
   OUTBOX_REFUSALS,
@@ -125,151 +131,35 @@ function deliveryRow(exec, over = {}) {
   };
 }
 
-async function readCatalog(ctx) {
-  return ctx.database.transaction(diagnosticPolicy, async (tx) => {
-    const relations = rowsOf(
-      await tx.execute(sql`
-        SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-        WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname LIKE 'story\_execution%'
-        ORDER BY c.relname`),
-    );
-    const constraints = rowsOf(
-      await tx.execute(sql`
-        SELECT c.conname AS name, c.contype AS type, r.relname AS rel, c.convalidated AS validated,
-               pg_get_constraintdef(c.oid) AS def
-        FROM pg_constraint c JOIN pg_class r ON r.oid = c.conrelid JOIN pg_namespace n ON n.oid = r.relnamespace
-        WHERE n.nspname = 'public' AND r.relname LIKE 'story\_execution%'
-        ORDER BY c.conname`),
-    );
-    const indexes = rowsOf(
-      await tx.execute(sql`
-        SELECT indexname AS name, indexdef AS def FROM pg_indexes
-        WHERE schemaname = 'public' AND tablename LIKE 'story\_execution%' ORDER BY indexname`),
-    );
-    const fixtureChecks = rowsOf(
-      await tx.execute(sql`
-        SELECT c.conname AS name, pg_get_constraintdef(c.oid) AS def
-        FROM pg_constraint c JOIN pg_class r ON r.oid = c.conrelid JOIN pg_namespace n ON n.oid = r.relnamespace
-        WHERE n.nspname = 'public' AND r.relname = 'fixture_operation' AND c.contype = 'c'
-        ORDER BY c.conname`),
-    );
-    const fixtureRelations = rowsOf(
-      await tx.execute(sql`
-        SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-        WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname LIKE 'fixture\_%' ORDER BY c.relname`),
-    );
-    const history = rowsOf(
-      await tx.execute(sql`
-        SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-        WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname = 'outbox'`),
-    );
-    return {
-      relations,
-      constraints,
-      indexes,
-      fixtureChecks,
-      fixtureRelations,
-      history,
-    };
+/** One read-only managed transaction; every catalog query returns scalar rows (see catalog-proof.mjs). */
+export async function readCatalog(database) {
+  return database.transaction(diagnosticPolicy, async (tx) => {
+    const raw = {};
+    for (const [key, text] of Object.entries(CATALOG_QUERIES))
+      raw[key] = rowsOf(await tx.execute(sql.raw(text)));
+    return raw;
   });
 }
 
-/** Expected names are read from the generated migration actually registered, not hand-listed. */
-function expectedFromMigration() {
-  const files = readdirSync(MIGRATIONS_URL).filter((f) =>
-    /^0025_.*\.sql$/.test(f),
+/** The registered migration (journal idx 25), read from disk; expectations are derived from it, not hand-listed. */
+export function readRegisteredMigration(read = readFileSync) {
+  const journal = JSON.parse(
+    read(new URL('meta/_journal.json', MIGRATIONS_URL), 'utf8'),
   );
-  if (files.length !== 1)
-    throw new Error('scenario check failed: one 0025 migration');
-  const text = readFileSync(new URL(files[0], MIGRATIONS_URL), 'utf8');
-  const tables = [...text.matchAll(/CREATE TABLE "([^"]+)"/g)]
-    .map((m) => m[1])
-    .sort();
-  const names = [...text.matchAll(/CONSTRAINT "([^"]+)"/g)]
-    .map((m) => m[1])
-    .sort();
-  const indexes = [...text.matchAll(/CREATE (?:UNIQUE )?INDEX "([^"]+)"/g)]
-    .map((m) => m[1])
-    .sort();
-  const fks = names.filter((n) => n.endsWith('_fk'));
-  return { tables, names, indexes, fks };
+  const entries = (journal.entries ?? []).filter((e) => e.idx === 25);
+  if (entries.length !== 1 || !/^0025_[a-z_]+$/.test(entries[0].tag))
+    throw new Error('scenario check failed: one registered 0025 migration');
+  return read(new URL(`${entries[0].tag}.sql`, MIGRATIONS_URL), 'utf8');
 }
 
-async function catalogScenario(ctx) {
-  const exp = expectedFromMigration();
-  const cat = await readCatalog(ctx);
-  const rels = cat.relations.map((r) => r.name).sort();
-  ctx.check(
-    'catalog: exactly the three canonical D06 relations',
-    rels.length === 3,
-  );
-  ctx.check(
-    'catalog: relation names equal migration and registry declaration',
-    JSON.stringify(rels) === JSON.stringify(exp.tables) &&
-      JSON.stringify(rels) ===
-        JSON.stringify([...CANONICAL_D06_RELATIONS].sort()),
-  );
-  const named = cat.constraints
-    .filter((c) => c.type !== 'p')
-    .map((c) => c.name)
-    .sort();
-  ctx.check(
-    'catalog: named constraints exactly equal the migration (none missing, none extra)',
-    JSON.stringify(named) === JSON.stringify(exp.names),
-  );
-  ctx.check(
-    'catalog: one primary key per relation',
-    cat.constraints.filter((c) => c.type === 'p').length === 3,
-  );
-  ctx.check(
-    'catalog: all constraints validated',
-    cat.constraints.every((c) => c.validated === true),
-  );
-  const fks = cat.constraints.filter((c) => c.type === 'f');
-  ctx.check(
-    'catalog: exactly the two scope foreign keys, no-action to story_execution scope',
-    JSON.stringify(fks.map((c) => c.name).sort()) === JSON.stringify(exp.fks) &&
-      fks.length === 2 &&
-      fks.every(
-        (c) =>
-          c.def.includes(
-            'REFERENCES story_execution(operation_id, mission_id, run_id)',
-          ) && !/ON DELETE (CASCADE|SET)/.test(c.def),
-      ),
-  );
-  const idx = cat.indexes.filter(
-    (i) => !i.name.endsWith('_pkey') && !/_uq$/.test(i.name),
-  );
-  ctx.check(
-    'catalog: partial due index declared, no unnamed extra index',
-    idx.length === exp.indexes.length &&
-      idx.every((i) => exp.indexes.includes(i.name)) &&
-      idx.some(
-        (i) =>
-          i.name === 'story_execution_due' &&
-          /WHERE \(?due_at IS NOT NULL\)?/.test(i.def),
-      ),
-  );
-  const fixtureNames = cat.fixtureRelations.map((r) => r.name).sort();
-  ctx.check(
-    'catalog: fixture relations are the declared set, distinct from D06 relations',
-    JSON.stringify(fixtureNames) ===
-      JSON.stringify([...FIXTURE_RELATIONS].sort()) &&
-      fixtureNames.every((n) => !CANONICAL_D06_RELATIONS.includes(n)),
-  );
-  const fx = Object.fromEntries(cat.fixtureChecks.map((c) => [c.name, c.def]));
-  ctx.check(
-    'catalog: fixture status pair checks present (evidence pair, phase, publication pair)',
-    typeof fx.fixture_operation_evidence_pair_ck === 'string' &&
-      typeof fx.fixture_operation_evidence_phase_ck === 'string' &&
-      typeof fx.fixture_operation_publication_pair_ck === 'string',
-  );
-  ctx.check('catalog: managed outbox table present', cat.history[0].n === 1);
-  // No fake D04: no foreign key from any D06 or fixture relation to an unrelated table.
-  ctx.check(
-    'catalog: no foreign key leaves the D06 relation set',
-    fks.every((c) => c.def.includes('REFERENCES story_execution(')),
-  );
+export async function catalogScenario(ctx) {
+  const expected = expectedFromMigration(readRegisteredMigration());
+  const snapshot = decodeSnapshot(await readCatalog(ctx.database));
+  for (const { label, ok } of compareCatalog(expected, snapshot, {
+    canonicalRelations: [...CANONICAL_D06_RELATIONS],
+    fixtureRelations: [...FIXTURE_RELATIONS],
+  }))
+    ctx.check(label, ok);
 }
 
 /** Count rows by exact key through the admitted database (identifiers come from the fixed case table only). */
