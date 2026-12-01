@@ -103,6 +103,8 @@ export type NativeMutationSeedPort = Readonly<{
   seedMutationStage: (caseId: string) => Promise<NativeMutationStage>;
   /** Issue at the current fence, then advance via a LEGITIMATE other mutation: the first request is genuinely stale. */
   seedStaleRequest: (caseId: string) => Promise<Readonly<{ stale: IssuedInvocation; advancedBy: InvokeResult; ctx: MissionCtx }>>;
+  /** Same invocation id + fence, CHANGED content, never issued (pure request builder; the refusal is production's). */
+  changedRequestOf: (issued: IssuedInvocation, mutation?: Mutation) => IssuedInvocation['request'];
 }>;
 export type NativeMutationHost = NativeCaseHost & Readonly<{ mutationSeed: NativeMutationSeedPort }>;
 
@@ -259,7 +261,7 @@ type Control = keyof NativeMutationStage['control'];
 
 const readRoute = () => route(P.read, O.read.finalRead, 'before', 'pause', true);
 const sealRoute = () => route(SEAL_POLICY, O.seal.commit, 'before');
-const mutateRequest = (c: ComposeFixtureResult, s: NativeMutationStage, request: unknown): Promise<unknown> =>
+const mutateRequest = (c: ComposeFixtureResult, s: Pick<NativeMutationStage, 'scope' | 'view'>, request: unknown): Promise<unknown> =>
   (c.service.mission({ scope: s.scope as never, view: s.view as never }).mutate as (r: never) => Promise<unknown>)(request as never);
 const sealCall = (c: ComposeFixtureResult, s: NativeMutationStage, body: unknown): Promise<unknown> =>
   (c.service.publication.seal as (i: never) => Promise<unknown>)({ scope: s.scope, body } as never);
@@ -521,45 +523,138 @@ async function executeSealedThenMutation(host: NativeMutationHost): Promise<Nati
   });
 }
 
-function ackLoss(id: string, kind: RequestKey, ordinal: number, expectOrigin: number) {
+// ------------------------------------------------------------------ R12-06 group 2: retained-receipt oracle + phase ACK oracles
+const sortKeys = (v: unknown): unknown => Array.isArray(v) ? v.map(sortKeys)
+  : v !== null && typeof v === 'object'
+    ? Object.fromEntries(Object.keys(v as object).sort().map((k) => [k, sortKeys((v as Record<string, unknown>)[k])])) : v;
+const canon = (v: unknown): string => JSON.stringify(sortKeys(v) ?? null);
+
+/** Exact retained library_mutation row of one stage + invocation, fields a receipt is projected from (never labels). */
+export type SqlReceiptRow = Readonly<{
+  stageId: string; invocationId: string; status: string; requestDigest: string; settledFence: number | null;
+  artifactId: string | null; versionId: string | null; attemptCount: number; permitStateText: string;
+}>;
+export async function readReceiptRow(control: NativeSql | SeedSql, stageId: string, invocationId: string): Promise<SqlReceiptRow> {
+  const rows = (await control.query(
+    `SELECT m.status AS status, m.request_digest AS receipt_digest, m.settled_fence AS settled_fence, m.reserved_artifact_id::text AS artifact_id,
+            m.reserved_artifact_version_id::text AS version_id, m.attempt_count AS attempt_count, m.permit_state::text AS permit_state_text
+       FROM library_mutation m WHERE m.stage_id = $1::uuid AND m.invocation_id = $2::uuid`, [stageId, invocationId])).rows;
+  if (rows.length === 0) throw hold('retained-mutation-absent');
+  const r = rows[0];
+  if (rows.length > 1 || r === undefined) throw hold('retained-mutation-ambiguous');
+  return {
+    stageId, invocationId, status: String(r.status), requestDigest: String(r.receipt_digest),
+    settledFence: r.settled_fence === null || r.settled_fence === undefined ? null : Number(r.settled_fence),
+    artifactId: r.artifact_id === null || r.artifact_id === undefined ? null : String(r.artifact_id),
+    versionId: r.version_id === null || r.version_id === undefined ? null : String(r.version_id),
+    attemptCount: Number(r.attempt_count), permitStateText: String(r.permit_state_text),
+  };
+}
+/** The applied receipt equals the retained SQL: invocation id, request digest, settled fence and the exact version ref. */
+export function receiptMatchesSql(receipt: unknown, row: SqlReceiptRow): boolean {
+  if (row.status !== 'applied' || row.settledFence === null || row.artifactId === null || row.versionId === null) return false;
+  if (typeof receipt !== 'object' || receipt === null) return false;
+  const r = receipt as { disposition?: unknown; invocationId?: unknown; requestDigest?: unknown; settledFence?: unknown; artifact?: { artifact?: unknown } };
+  return r.disposition === 'applied' && r.invocationId === row.invocationId && r.requestDigest === row.requestDigest && r.settledFence === row.settledFence
+    && canon(r.artifact?.artifact) === canon({ stageId: row.stageId, artifactId: row.artifactId, versionId: row.versionId });
+}
+const issuedAttempts = (text: string): number => { try { return parsePermitSlots(text)[0]?.attempts.filter((a) => (a as { state?: unknown }).state === 'issued').length ?? -1; } catch { return -1; } };
+const permitUnchanged = (a: SqlReceiptRow, b: SqlReceiptRow): boolean => a.permitStateText === b.permitStateText && a.attemptCount === b.attemptCount;
+
+/**
+ * Verified from src/server/workbench.ts: reserveMutation, issueConfirmedMutationPermit and runMutationSettleTransaction all catch the
+ * managed-transaction failure in `propagateTransactionError`, which maps DatabaseTransactionError(commit-unknown) to LibraryError('uncertain').
+ * The PUBLIC category is therefore 'uncertain' for all three phases; the typed DB category is a SEPARATE discriminator.
+ * Ordinary retry behaviour per phase (workbench.ts):
+ *  - RESERVE lost: row pending (attempt_count 0); retry's reserve returns {disposition:'pending'} (existing pending row) and the mutation then runs ONCE.
+ *  - PERMIT lost: issued attempt retained; retry's issueConfirmedMutationPermit replays it (replayEffectPermit, replayedPermit=true) and
+ *    invokeMutationDocumentOrigin throws LibraryError('uncertain') when the replayed attempt has no confirmedRef, BEFORE any origin.
+ *  - SETTLE lost: row applied; retry's reserve finds the applied row and returns projectMutationReceipt (no origin, no new rows).
+ */
+type AckPhase = 'reserve' | 'permit' | 'settle';
+function ackPhase(id: string, phase: AckPhase, ordinal: number) {
   return (host: NativeMutationHost) => sessions(host, async (control) => {
     const stage = await host.mutationSeed.seedMutationStage(id);
+    const baseRows = await mutationRows(control);
+    const baseData = await readStageData(control, stage.stageId, stage.invocationId);
     const originBefore = await originTotal(host);
-    const code = await suppressed(id, route(P.mutation, ordinal, 'after-commit', 'suppress-ack'), host, (c) => mutate(c, stage, kind));
-    const afterLoss = await mutationRows(control);
-    const originAfterLoss = (await originTotal(host)) - originBefore;
+    const lost = await suppressed(id, route(P.mutation, ordinal, 'after-commit', 'suppress-ack'), host, (c) => mutate(c, stage, 'createScratch'));
+    const rowLoss = await readReceiptRow(control, stage.stageId, stage.invocationId);
+    const dataLoss = await readStageData(control, stage.stageId, stage.invocationId);
+    const rowsLoss = await mutationRows(control);
+    const originLoss = (await originTotal(host)) - originBefore;
     const retry = host.compose({ scenarioId: `${id}-retry`, barrier: null, variant: 'original' });
-    const retried = await refusalOf(() => runFixtureInvocation(`${id}-retry`, () => mutate(retry, stage, kind)));
-    const afterRetry = await mutationRows(control);
-    return {
-      ackLossCode: code,
-      ackLossIsTypedDb: code.startsWith('db:'),
-      originAfterLoss: originAfterLoss,
-      originExpectedAfterLoss: originAfterLoss === expectOrigin,
-      mutationRowsAfterLoss: afterLoss.library_mutation ?? -1,
-      mutationRowsAfterRetry: afterRetry.library_mutation ?? -1,
-      chargeRowsStableOnRetry: afterRetry.library_budget_charge === afterLoss.library_budget_charge,
-      noDuplicateEffect: (afterRetry.library_artifact_version ?? 0) - (afterLoss.library_artifact_version ?? 0) <= 1,
-      retryOutcomeRecorded: retried.length > 0,
+    let retryReceipt: unknown;
+    const rc = await refusalOf(async () => { retryReceipt = await runFixtureInvocation(`${id}-retry`, () => mutate(retry, stage, 'createScratch')); });
+    const rowRetry = await readReceiptRow(control, stage.stageId, stage.invocationId);
+    const dataRetry = await readStageData(control, stage.stageId, stage.invocationId);
+    const rowsRetry = await mutationRows(control);
+    const retryOrigin = (await originTotal(host)) - originBefore - originLoss;
+    const committedAtLoss = phase === 'reserve'
+      ? rowLoss.status === 'pending' && rowLoss.attemptCount === 0 && dataLoss.pendingInvocationId === stage.invocationId
+      : phase === 'permit'
+        ? rowLoss.status === 'pending' && rowLoss.attemptCount === 1 && issuedAttempts(rowLoss.permitStateText) === 1 && dataLoss.pendingInvocationId === stage.invocationId
+        : rowLoss.status === 'applied' && dataLoss.pendingInvocationId === null;
+    const common: NativeObservations = {
+      ackLossCode: lost, ackLossIsTypedDb: lost.startsWith('db:'),
+      committedAtLoss,
+      originAfterLoss: originLoss,
+      mutationRowsAfterLoss: (rowsLoss.library_mutation ?? -1) - (baseRows.library_mutation ?? 0),
+      mutationRowsAfterRetry: (rowsRetry.library_mutation ?? -1) - (baseRows.library_mutation ?? 0),
+      retryCode: rc === 'no-refusal' ? 'none' : rc, retryIsTypedDb: rc.startsWith('db:'),
+      retryOriginDelta: retryOrigin,
+      versionDeltaAfterRetry: (rowsRetry.library_artifact_version ?? 0) - (baseRows.library_artifact_version ?? 0),
+      fenceDeltaAfterRetry: dataRetry.fence - baseData.fence,
+      attemptCountAfterRetry: rowRetry.attemptCount,
+      statusAfterRetry: rowRetry.status,
       originUnderTransaction: noTx(retry),
+    };
+    if (phase === 'reserve') return { ...common, retryReceiptEqualsSql: receiptMatchesSql(retryReceipt, rowRetry) };
+    if (phase === 'permit') {
+      return { ...common, permitUnchangedByRetry: permitUnchanged(rowLoss, rowRetry), issuedPermitRetained: issuedAttempts(rowRetry.permitStateText) === 1, retryReturnedNothing: retryReceipt === undefined };
+    }
+    return {
+      ...common, retryReceiptEqualsSql: receiptMatchesSql(retryReceipt, rowRetry),
+      retryAddedNothing: sumDiff(rowsLoss, rowsRetry) === 0 && dataLoss.fence === dataRetry.fence && permitUnchanged(rowLoss, rowRetry),
     };
   });
 }
-/**
- * Verified from src/server/workbench.ts: reserveMutation, issueConfirmedMutationPermit and runMutationSettleTransaction all
- * catch the managed-transaction failure in `propagateTransactionError`, which maps DatabaseTransactionError(commit-unknown)
- * to LibraryError('uncertain'). The PUBLIC category is therefore 'uncertain' for all three; the typed DB category is a
- * SEPARATE discriminator (ackLossIsTypedDb, expected false because the typed error never escapes mutate()).
- */
-const ackDisc = (): NativeDiscriminator[] => [
+const ackCommon = (committedWhy: string, originAtLoss: number): NativeDiscriminator[] => [
   D('ackLossCode', 'public category of the caller ACK loss after REAL commit (propagateTransactionError)', 'uncertain'),
   D('ackLossIsTypedDb', 'typed DB category (db:commit-unknown) does not escape the public mutate path', false),
-  D('originExpectedAfterLoss', 'origin count matches the committed phase', true),
+  D('committedAtLoss', committedWhy, true),
+  D('originAfterLoss', 'origin count matches the committed phase', originAtLoss),
   D('mutationRowsAfterLoss', 'one mutation row committed', 1),
-  D('mutationRowsAfterRetry', 'retry reuses the row', 1),
-  D('chargeRowsStableOnRetry', 'no new charge', true),
-  D('noDuplicateEffect', 'at most one artifact version', true),
+  D('mutationRowsAfterRetry', 'retry never adds a mutation row', 1),
   zero('originUnderTransaction', 'no I/O under tx'),
+];
+/** RESERVE ACK loss: public uncertain; the exact ordinary retry then applies the ORIGINAL effect exactly once. */
+const ackReserveDisc = (): NativeDiscriminator[] => [
+  ...ackCommon('reserve committed: pending row, zero attempts, pending pointer held', 0),
+  D('retryCode', 'ordinary retry succeeds', 'none'), D('retryIsTypedDb', 'no typed DB failure', false),
+  D('retryOriginDelta', 'the retry sends the one origin write exactly once', 1),
+  D('versionDeltaAfterRetry', 'exactly one version', 1), D('fenceDeltaAfterRetry', 'fence advanced once', 1),
+  D('attemptCountAfterRetry', 'exactly one attempt', 1), D('statusAfterRetry', 'original effect applied', 'applied'),
+  D('retryReceiptEqualsSql', 'retry receipt equals the retained SQL row', true),
+];
+/** PERMIT ACK loss: public uncertain; the ordinary retry REMAINS uncertain, no origin, the issued permit unchanged. */
+const ackPermitDisc = (): NativeDiscriminator[] => [
+  ...ackCommon('permit committed: pending row with exactly one ISSUED attempt', 0),
+  D('retryCode', 'ordinary retry stays uncertain (replayed permit has no confirmed ref)', 'uncertain'), D('retryIsTypedDb', 'public LibraryError', false),
+  zero('retryOriginDelta', 'retry sent no origin'), zero('versionDeltaAfterRetry', 'no artifact version'), zero('fenceDeltaAfterRetry', 'no fence advance'),
+  D('attemptCountAfterRetry', 'attempt count unchanged', 1), D('statusAfterRetry', 'mutation stays pending', 'pending'),
+  D('permitUnchangedByRetry', 'permit_state text and attempt count unchanged by the retry', true),
+  D('issuedPermitRetained', 'the exact issued permit is still the one issued attempt', true),
+  D('retryReturnedNothing', 'retry returned no receipt', true),
+];
+/** SETTLEMENT ACK loss: public uncertain; the exact ordinary retry returns the COMMITTED receipt with nothing added. */
+const ackSettleDisc = (): NativeDiscriminator[] => [
+  ...ackCommon('settlement committed: applied row, pending pointer released', 1),
+  D('retryCode', 'ordinary retry returns the committed receipt', 'none'), D('retryIsTypedDb', 'no typed DB failure', false),
+  zero('retryOriginDelta', 'no additional origin'), D('versionDeltaAfterRetry', 'one version in total', 1), D('fenceDeltaAfterRetry', 'fence advanced once in total', 1),
+  D('attemptCountAfterRetry', 'no new attempt', 1), D('statusAfterRetry', 'still applied', 'applied'),
+  D('retryReceiptEqualsSql', 'retry receipt deep-equals the retained SQL receipt data', true),
+  D('retryAddedNothing', 'retry added no rows, fence advance or permit change versus the post-loss state', true),
 ];
 
 function revisionCase(id: string, kind: RequestKey, settleOrdinal: number, evidence: boolean) {
@@ -594,19 +689,125 @@ async function executeStageReplay(host: NativeMutationHost): Promise<NativeObser
     const id = 'a4-exact-stage-replay';
     const stage = await host.mutationSeed.seedMutationStage(id);
     const c1 = host.compose({ scenarioId: id, barrier: null, variant: 'original' });
-    await runFixtureInvocation(id, () => mutate(c1, stage, 'createScratch'));
+    let original: unknown;
+    const code1 = await refusalOf(async () => { original = await runFixtureInvocation(id, () => mutate(c1, stage, 'createScratch')); });
+    const row1 = await readReceiptRow(control, stage.stageId, stage.invocationId);
+    const data1 = await readStageData(control, stage.stageId, stage.invocationId);
     const rows = await mutationRows(control);
     const origin = await originTotal(host);
     const c2 = host.compose({ scenarioId: `${id}-replay`, barrier: null, variant: 'original' });
-    await runFixtureInvocation(`${id}-replay`, () => mutate(c2, stage, 'createScratch'));
+    let replayed: unknown;
+    const code2 = await refusalOf(async () => { replayed = await runFixtureInvocation(`${id}-replay`, () => mutate(c2, stage, 'createScratch')); });
+    const row2 = await readReceiptRow(control, stage.stageId, stage.invocationId);
+    const data2 = await readStageData(control, stage.stageId, stage.invocationId);
     return {
+      originalCode: code1 === 'no-refusal' ? 'none' : code1,
+      originalReceiptEqualsSql: receiptMatchesSql(original, row1),
+      replayCode: code2 === 'no-refusal' ? 'none' : code2,
+      replayRefusalNone: code2 === 'no-refusal',
+      replayReceiptEqualsOriginal: original !== undefined && replayed !== undefined && canon(replayed) === canon(original),
+      replayReceiptEqualsSql: receiptMatchesSql(replayed, row2),
+      replayReceiptInvocationIsOriginal: (replayed as { invocationId?: unknown } | undefined)?.invocationId === stage.invocationId,
       rowDeltaOnReplay: sumDiff(rows, await mutationRows(control)),
       originDeltaOnReplay: (await originTotal(host)) - origin,
-      replayRefusalNone: true,
+      replayFenceDelta: data2.fence - data1.fence,
+      replayRetainedStateUnchanged: canon(data1) === canon(data2) && permitUnchanged(row1, row2) && row1.settledFence === row2.settledFence,
       originUnderTransaction: noTx(c2),
     };
   });
 }
+const stageReplayDisc = (): NativeDiscriminator[] => [
+  D('originalCode', 'original applied', 'none'),
+  D('originalReceiptEqualsSql', 'original receipt equals the retained SQL row', true),
+  D('replayCode', 'exact replay accepted', 'none'),
+  D('replayRefusalNone', 'replay accepted', true),
+  D('replayReceiptEqualsOriginal', 'replay returns a receipt deep-equal to the ORIGINAL receipt (invocation, digest, fence, version ref)', true),
+  D('replayReceiptEqualsSql', 'replay receipt equals the retained SQL row', true),
+  D('replayReceiptInvocationIsOriginal', 'replay receipt carries the original invocation id', true),
+  zero('rowDeltaOnReplay', 'no rows'), zero('originDeltaOnReplay', 'no additional origin'),
+  zero('replayFenceDelta', 'no fence advance'),
+  D('replayRetainedStateUnchanged', 'no new attempt/version/active change; settled fence unchanged', true),
+  zero('originUnderTransaction', 'no I/O under tx'),
+];
+
+/**
+ * Stale request (production: workbench runMutationReserveTransaction `request.expectedFence !== stageRow.fence` -> LibraryError('conflict')).
+ * The stale request WAS issued (binding digest/fence match) at the then-current fence; a legitimate mutation then advanced the fence.
+ */
+async function executeStaleRequest(host: NativeMutationHost): Promise<NativeObservations> {
+  return sessions(host, async (control) => {
+    const id = 'a4-stale-request-refused';
+    const { stale, ctx } = await host.mutationSeed.seedStaleRequest(id);
+    const stageId = String(stale.binding.stageId);
+    const inv = String(stale.request.invocationId);
+    const before = await readStageData(control, stageId, inv);
+    const rowsBefore = await mutationRows(control);
+    const originBefore = await originTotal(host);
+    const c = host.compose({ scenarioId: id, barrier: null, variant: 'original' });
+    const code = await refusalOf(() => runFixtureInvocation(id, () => mutateRequest(c, ctx, stale.request)));
+    const after = await readStageData(control, stageId, inv);
+    const rowsAfter = await mutationRows(control);
+    return {
+      requestIssuedAtStaleFence: stale.request.expectedFence < before.fence && stale.binding.expectedFence === stale.request.expectedFence,
+      refusalCode: code, refusalIsTypedDb: code.startsWith('db:'),
+      originDelta: (await originTotal(host)) - originBefore, ownOriginStarts: ownStarts(c),
+      staleMutationRow: typeof after.mutation === 'string' ? after.mutation : 'present',
+      retainedStateUnchanged: canon(before) === canon(after),
+      fenceDelta: after.fence - before.fence,
+      rowDelta: sumDiff(rowsBefore, rowsAfter),
+      originUnderTransaction: noTx(c),
+    };
+  });
+}
+const staleDisc = (): NativeDiscriminator[] => [
+  D('requestIssuedAtStaleFence', 'the request was issued at a fence strictly older than the stage fence (real legitimate advance)', true),
+  D('refusalCode', 'production reserve fence check: expectedFence != stage fence', 'conflict'),
+  D('refusalIsTypedDb', 'public LibraryError', false),
+  zero('originDelta', 'zero origin (scoped delta of the stale call only)'), zero('ownOriginStarts', 'the stale composition sent nothing'),
+  D('staleMutationRow', 'no mutation row for the stale invocation', 'absent'),
+  D('retainedStateUnchanged', 'stage fence, pending pointer, active refs, mutation row and charges exactly unchanged', true),
+  zero('fenceDelta', 'no fence advance'), zero('rowDelta', 'no row change'), zero('originUnderTransaction', 'no I/O under tx'),
+];
+
+/**
+ * Changed original: same invocation id + fence, different content. Production: the retained invocation binding digest no longer equals
+ * the request digest -> assertInvocationBinding throws LibraryError('not-eligible') BEFORE the existing-row compare
+ * (the `existing.requestDigest !== digest -> conflict` branch is unreachable through an issued binding).
+ */
+async function executeChangedOriginal(host: NativeMutationHost): Promise<NativeObservations> {
+  return sessions(host, async (control) => {
+    const id = 'a4-changed-original-refused';
+    const stage = await host.mutationSeed.seedMutationStage(id);
+    const changed = host.mutationSeed.changedRequestOf(stage.issued) as { invocationId: unknown; expectedFence: number; mutation: unknown };
+    const before = await readStageData(control, stage.stageId, stage.invocationId);
+    const rowsBefore = await mutationRows(control);
+    const originBefore = await originTotal(host);
+    const c = host.compose({ scenarioId: id, barrier: null, variant: 'original' });
+    const code = await refusalOf(() => runFixtureInvocation(id, () => mutateRequest(c, stage, changed)));
+    const after = await readStageData(control, stage.stageId, stage.invocationId);
+    const rowsAfter = await mutationRows(control);
+    return {
+      sameIdAndFenceDifferentContent: String(changed.invocationId) === stage.invocationId && changed.expectedFence === stage.issued.request.expectedFence
+        && canon(changed.mutation) !== canon(stage.issued.request.mutation),
+      refusalCode: code, refusalIsTypedDb: code.startsWith('db:'),
+      originDelta: (await originTotal(host)) - originBefore, ownOriginStarts: ownStarts(c),
+      mutationRow: typeof after.mutation === 'string' ? after.mutation : 'present',
+      retainedStateUnchanged: canon(before) === canon(after),
+      fenceDelta: after.fence - before.fence,
+      rowDelta: sumDiff(rowsBefore, rowsAfter),
+      originUnderTransaction: noTx(c),
+    };
+  });
+}
+const changedDisc = (): NativeDiscriminator[] => [
+  D('sameIdAndFenceDifferentContent', 'same invocation id and fence, different mutation content', true),
+  D('refusalCode', 'production assertInvocationBinding: request digest differs from the issued binding', 'not-eligible'),
+  D('refusalIsTypedDb', 'public LibraryError', false),
+  zero('originDelta', 'zero origin'), zero('ownOriginStarts', 'the refused composition sent nothing'),
+  D('mutationRow', 'no mutation row created', 'absent'),
+  D('retainedStateUnchanged', 'stage fence, pending pointer, active refs, mutation row and charges exactly unchanged', true),
+  zero('fenceDelta', 'no fence advance'), zero('rowDelta', 'no row change'), zero('originUnderTransaction', 'no I/O under tx'),
+];
 
 async function executeNoIoUnderTx(host: NativeMutationHost): Promise<NativeObservations> {
   return sessions(host, async () => {
@@ -656,7 +857,7 @@ export type MutationCustodyPorts = Readonly<{
 type Att = Readonly<Record<string, unknown>>;
 export type MutationCapture = Readonly<{
   stageId: string; invocationId: string; requestDigest: string; key: string; namespace: string; sqlStateDigest: string;
-  status: string; attemptCount: number; attempts: readonly Att[];
+  status: string; attemptCount: number; attempts: readonly Att[]; scopeId: string;
   scope: Readonly<{ ownerId: string; campaignId: string; operationId: string; missionId: string }>;
 }>;
 const HEX64_RE = /^[0-9a-f]{64}$/;
@@ -667,7 +868,7 @@ const latest = (c: MutationCapture): Att | undefined => c.attempts[c.attempts.le
 export async function readMutationCapture(control: NativeSql, invocationId: string): Promise<MutationCapture> {
   const rows = (await control.query(
     `SELECT m.stage_id::text AS stage_id, m.invocation_id::text AS invocation_id, m.status AS status, m.request_digest AS request_digest,
-            m.namespace_digest AS namespace_digest, m.attempt_count AS attempt_count, m.permit_state::text AS permit_state_text,
+            m.namespace_digest AS namespace_digest, m.scope_id::text AS mutation_scope_id, s.story_scope_id::text AS story_scope_id, m.attempt_count AS attempt_count, m.permit_state::text AS permit_state_text,
             to_jsonb(m)::text AS m_json, to_jsonb(s)::text AS s_json, s.owner_id AS owner_id, s.campaign_id::text AS campaign_id,
             s.operation_id::text AS operation_id, s.mission_id::text AS mission_id
        FROM library_mutation m JOIN library_stage s ON s.id = m.stage_id WHERE m.invocation_id = $1::uuid`, [invocationId])).rows;
@@ -677,13 +878,16 @@ export async function readMutationCapture(control: NativeSql, invocationId: stri
   const digest = String(r.request_digest);
   const nsDigest = String(r.namespace_digest);
   if (!HEX64_RE.test(digest) || !HEX64_RE.test(nsDigest)) throw hold('capture-digest-malformed');
+  // The namespace identity is the ACTUAL storage scope (library_stage.story_scope_id == library_mutation.scope_id), never the stage id.
+  const scopeId = String(r.story_scope_id);
+  if (scopeId === '' || scopeId === 'undefined' || scopeId === 'null' || scopeId !== String(r.mutation_scope_id)) throw hold('scope-column-mismatch');
   let slots: readonly PermitSlotView[];
   try { slots = parsePermitSlots(r.permit_state_text); } catch { throw hold('permit-state-malformed'); }
   if (slots.length !== 1 || slots[0] === undefined) throw hold('permit-state-not-single-slot');
   const counts = await mutationRows(control);
   return {
     stageId: String(r.stage_id), invocationId: String(r.invocation_id), requestDigest: digest,
-    key: `${String(r.invocation_id)}:${digest}`, namespace: `${String(r.stage_id)}:${nsDigest}`,
+    key: `${String(r.invocation_id)}:${digest}`, namespace: `${scopeId}:${nsDigest}`, scopeId,
     sqlStateDigest: createHash('sha256').update(JSON.stringify({ mutation: String(r.m_json), stage: String(r.s_json), counts })).digest('hex'),
     status: String(r.status), attemptCount: Number(r.attempt_count), attempts: slots[0].attempts as readonly Att[],
     scope: { ownerId: String(r.owner_id), campaignId: String(r.campaign_id), operationId: String(r.operation_id), missionId: String(r.mission_id) },
@@ -922,15 +1126,17 @@ async function executeUnknownAck(host: NativeMutationHost): Promise<NativeObserv
     const originAfterRecover = (await originTotal(host)) - originBefore;
     const replay = host.compose({ scenarioId: `${id}-replay`, barrier: null, variant: 'original' });
     let replayReturned = false;
-    const replayCode = await refusalOf(async () => { replayReturned = (await runFixtureInvocation(`${id}-replay`, () => mutate(replay, stage, 'createScratch'))) !== undefined; });
+    let replayValue: unknown;
+    const replayCode = await refusalOf(async () => { replayValue = await runFixtureInvocation(`${id}-replay`, () => mutate(replay, stage, 'createScratch')); replayReturned = replayValue !== undefined; });
     const finalCap = await readMutationCapture(control, stage.invocationId);
+    const finalRow = await readReceiptRow(control, stage.stageId, stage.invocationId);
     return {
       ackLossCode: lost, ackLossIsTypedDb: lost.startsWith('db:'),
       statusAfterLoss: afterLoss.status, originAfterLoss,
       recoveryRefusalCode: recoveryCode, recoveryRefusalIsTypedDb: recoveryCode.startsWith('db:'),
       recoveryOriginDelta: originAfterRecover - originAfterLoss,
       attemptHistoryUnchangedByRecovery: JSON.stringify(afterRecover.attempts) === JSON.stringify(afterLoss.attempts),
-      replayCode, replayReturnedReceipt: replayReturned,
+      replayCode, replayReturnedReceipt: replayReturned, replayReceiptEqualsSql: receiptMatchesSql(replayValue, finalRow),
       replayOriginDelta: (await originTotal(host)) - originBefore - originAfterRecover,
       attemptsFinal: finalCap.attempts.length, statusFinal: finalCap.status,
       originUnderTransaction: noTx(replay) + noTx(rc),
@@ -947,7 +1153,8 @@ const unknownAckDisc = (): NativeDiscriminator[] => [
   zero('recoveryOriginDelta', 'refused recovery sends nothing'),
   D('attemptHistoryUnchangedByRecovery', 'attempt history unchanged', true),
   D('replayCode', 'exact replay accepted', 'no-refusal'),
-  D('replayReturnedReceipt', 'replay returns the original receipt', true),
+  D('replayReturnedReceipt', 'replay returns a receipt', true),
+  D('replayReceiptEqualsSql', 'replayed receipt equals the retained SQL row (invocation, digest, settled fence, exact version ref)', true),
   zero('replayOriginDelta', 'replay sends nothing'),
   D('attemptsFinal', 'no new attempt', 1), D('statusFinal', 'still exactly applied', 'applied'),
   zero('originUnderTransaction', 'no I/O under tx'),
@@ -1008,18 +1215,21 @@ export const NATIVE_MUTATION_CASES: readonly NativeMutationCaseDefinition[] = [
     routes: [], budget: BUDGET('a4-sealed-mutation'), execute: executeSealedThenMutation,
     discriminators: [D('sealRowCount', 'one real seal row', 1), D('refusalCode', 'reserve tx: stage not open', 'not-eligible'), zero('originDelta', 'zero origin'),
       D('mutationStatus', 'no mutation row created', 'absent'), D('stageState', 'stage sealed', 'sealed'), zero('originUnderTransaction', 'no I/O under tx')] },
-  { id: 'a4-exact-stage-replay', proof: 'LIB-A4', title: 'Exact replay of a settled invocation: no rows, no origin',
-    routes: [], budget: BUDGET('a4-stage-replay'), execute: executeStageReplay,
-    discriminators: [zero('rowDeltaOnReplay', 'no rows'), zero('originDeltaOnReplay', 'no origin'), D('replayRefusalNone', 'replay accepted', true), zero('originUnderTransaction', 'no I/O under tx')] },
-  { id: 'a4-lost-reserve-ack', proof: 'LIB-A4', title: 'Caller ACK loss after real reserve commit: zero origin, retry reuses row',
+  { id: 'a4-exact-stage-replay', proof: 'LIB-A4', title: 'Exact replay of a settled invocation: the ORIGINAL receipt is returned, no rows, no origin',
+    routes: [], budget: BUDGET('a4-stage-replay'), execute: executeStageReplay, discriminators: stageReplayDisc() },
+  { id: 'a4-stale-request-refused', proof: 'LIB-A4', title: 'Stale request (fence advanced by a legitimate mutation) refuses conflict with exact unchanged state and zero origin',
+    routes: [], budget: BUDGET('a4-stale-request'), execute: executeStaleRequest, discriminators: staleDisc() },
+  { id: 'a4-changed-original-refused', proof: 'LIB-A4', title: 'Same invocation id and fence with changed content refuses with exact unchanged state and zero origin',
+    routes: [], budget: BUDGET('a4-changed-original'), execute: executeChangedOriginal, discriminators: changedDisc() },
+  { id: 'a4-lost-reserve-ack', proof: 'LIB-A4', title: 'RESERVE ACK loss: public uncertain; the ordinary retry applies the original effect exactly once',
     routes: [route(P.mutation, SC.reserve, 'after-commit', 'suppress-ack')], budget: BUDGET('a4-reserve-ack'),
-    execute: ackLoss('a4-lost-reserve-ack', 'createScratch', SC.reserve, 0), discriminators: ackDisc() },
-  { id: 'a4-lost-permit-ack', proof: 'LIB-A4', title: 'Permit lost ACK after real commit: zero origin, no duplicate permit',
+    execute: ackPhase('a4-lost-reserve-ack', 'reserve', SC.reserve), discriminators: ackReserveDisc() },
+  { id: 'a4-lost-permit-ack', proof: 'LIB-A4', title: 'PERMIT ACK loss: public uncertain; the ordinary retry stays uncertain, zero origin, issued permit unchanged',
     routes: [route(P.mutation, SC.permit, 'after-commit', 'suppress-ack')], budget: BUDGET('a4-permit-ack'),
-    execute: ackLoss('a4-lost-permit-ack', 'createScratch', SC.permit, 0), discriminators: ackDisc() },
-  { id: 'a4-unknown-settle-ack', proof: 'LIB-A4', title: 'Settle ACK suppressed after real commit; exact replay, no second effect',
+    execute: ackPhase('a4-lost-permit-ack', 'permit', SC.permit), discriminators: ackPermitDisc() },
+  { id: 'a4-unknown-settle-ack', proof: 'LIB-A4', title: 'SETTLEMENT ACK loss: public uncertain; the ordinary retry returns the committed receipt, zero additional origin',
     routes: [route(P.mutation, SC.settle, 'after-commit', 'suppress-ack')], budget: BUDGET('a4-settle-ack'),
-    execute: ackLoss('a4-unknown-settle-ack', 'createScratch', SC.settle, 1), discriminators: ackDisc() },
+    execute: ackPhase('a4-unknown-settle-ack', 'settle', SC.settle), discriminators: ackSettleDisc() },
   { id: 'a4-recovery-holder-alive', proof: 'LIB-A4', title: 'Live attempt holder blocks recovery by a separate executor; zero extra origin, no new permit',
     routes: [route(P.mutation, SC.permit, 'after-commit', 'pause')], budget: BUDGET('a4-holder-alive'),
     execute: custodyDirect, discriminators: recoverRefusedDisc(1) },
@@ -1341,5 +1551,5 @@ export function createMutationSeedPort(lifecycle: SeedLifecycle): NativeMutation
     applied(advancedBy, 'advance');
     return { stale, advancedBy, ctx };
   }
-  return { seedMutationStage, seedStaleRequest };
+  return { seedMutationStage, seedStaleRequest, changedRequestOf: lifecycle.changedRequestOf };
 }

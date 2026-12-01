@@ -1030,13 +1030,17 @@ export function createSeedLifecycle(env: SeedEnv) {
     if (issued.ctx.scope.operationId !== ctx.scope.operationId) throw new JourneySeedError('replay-foreign-invocation');
     return runRequest(ctx, 'replay', issued.request, issued.binding.requestDigest);
   };
-  /** Same invocation id and fence, CHANGED mutation content; never issued, so the refusal is production's. */
-  async function changedOriginal(ctx: MissionCtx, issued: IssuedInvocation, mutation?: Mutation): Promise<RunOutcome> {
+  /** Same invocation id and fence, CHANGED mutation content; never issued. Accessor: builds the request only. */
+  function changedRequestOf(issued: IssuedInvocation, mutation?: Mutation): MutationRequest {
     const m = issued.request.mutation;
     const changed = mutation ?? ({ ...m, ...('body' in m ? { body: `${m.body}-changed` } : { title: 'changed' }) } as Mutation);
     const request = parseMutationRequest({ invocationId: issued.request.invocationId, expectedFence: issued.request.expectedFence, mutation: changed });
     if (JSON.stringify(request) === JSON.stringify(issued.request)) throw new JourneySeedError('changed-original-not-changed');
-    return runRequest(ctx, 'changed-original', request, null);
+    return request;
+  }
+  /** Same invocation id and fence, CHANGED mutation content; never issued, so the refusal is production's. */
+  async function changedOriginal(ctx: MissionCtx, issued: IssuedInvocation, mutation?: Mutation): Promise<RunOutcome> {
+    return runRequest(ctx, 'changed-original', changedRequestOf(issued, mutation), null);
   }
   /** Real browse (origin outside tx) of one attachment; path and handle only. */
   const list = (ctx: MissionCtx, attachmentId: UUID, prefix = ''): Promise<readonly ListedEntry[]> => listing(ctx, attachmentId, prefix);
@@ -1398,6 +1402,6 @@ export function createSeedLifecycle(env: SeedEnv) {
     seedHistoryScenario, seedMixedSuccessorScenario, seedSubstitutionScenario, seedNamespaceSwapScenario, seedOpeningNamespaceSwapScenario, preflightCollections,
     reserveReference, admitReference, preflightOpening, reserveOpening, admitOpening, openMission, ensureBudget, budgetIdOf, allocator,
     invoke, consult, prepareScene, publishPrepared, publish, continueMission,
-    issue, runIssued, replayInvocation, changedOriginal, list, terminate, withSession, storeSceneBody, sealOnly,
+    issue, runIssued, replayInvocation, changedOriginal, changedRequestOf, list, terminate, withSession, storeSceneBody, sealOnly,
   };
 }
