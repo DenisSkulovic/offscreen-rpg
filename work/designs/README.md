@@ -1,5 +1,7 @@
 # Designs | lifecycle catalog
 
+**Navigation and placement:** exact current standing is in the linked dossier and its SHA-bound receipts. Update links and material disposition through the [target custodian](../../.agents/rules/git-lifecycle.md#shared-work-management-file-custody), not every task/review progress event. Existing summaries are checkpoint observations, not live status or commission.
+
 **Programme horizon:** [First Playable Campaign](../undertakings/open/first-playable-campaign/UNDERTAKING.md) coordinates the next outcomes. Its [launchable Design stubs](backlog/README.md#first-playable-campaign--near-term-launch-candidates) remain unratified backlog candidates until owner selection and context refresh; no extra selector or commission.
 
 **Developer environment reliability E1:** archived 2026-11-30. [Design](archive/developer-environment-reliability/README.md) · [acceptance receipt](archive/developer-environment-reliability/implementation-record/ACCEPTANCE-RECEIPT.md); owner accepted the bounded source foundation at `6944cc4500f3f867f4286f5d35b0cc4b1f3d5422`; native certification deferred, not passed.

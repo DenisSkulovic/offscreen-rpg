@@ -44,6 +44,12 @@ work/sessions/*
 !work/sessions/README.md
 !work/sessions/legacy-minutes/
 !work/sessions/legacy-minutes/**
+# Track partitioned session entries; keep legacy daily scratch and other payloads ignored.
+!/work/sessions/entries/
+/work/sessions/entries/*
+!/work/sessions/entries/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/
+/work/sessions/entries/*/*
+!/work/sessions/entries/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/[a-z0-9]*--*--*.md
 data/
 saves/
 *.log

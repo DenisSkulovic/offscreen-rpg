@@ -2,6 +2,16 @@
 
 Repository-level maintenance and architecture checks live here. `module-graph.mjs` discovers workspace packages and inspects their source imports; workspace discovery and source scanning must agree.
 
+## Parallel workspace handoffs
+
+`python3 scripts/repo-tools/session-notes.py list` or `read [--date YYYY-MM-DD] [--scope slug] [--ref HEAD]` reads a single committed tree's legacy daily notes and independent episode files. No writes or generated tracked index. See [session policy](../../.agents/rules/session-minutes.md).
+
+`chatgpt-handoff.py` is the maintained ordinary text handoff engine, Linux/WSL with Python 3.9+, Git and the existing Node commit-message validator. Prepare a reviewed JSON object with fields: `version: 1`, `base` (full inspected SHA), `branch` (main, implementation/slug or change/slug), `ancestors` (additional full SHA prerequisites), `additions` (path → complete UTF-8 text), `edits` (path → ordered array of exact nonempty `[old,new]` text anchors), `base_blobs` (edited path → inspected Git blob SHA), `strict` (edited governing paths requiring exact base or complete intended result), `dependencies` (read-only path → inspected blob SHA, including `scripts/repo-tools/check-commit-message.mjs`), `message` (complete authored commit message). Keep scope minimal; no overlapping dependency/write paths. Use unique anchors verified against the inspected base; this engine does not infer replacements. No removal/rename/binary or executable-mode changes. Complex operations use their existing specialized handoff.
+
+`python3 scripts/repo-tools/chatgpt-handoff.py --pack payload.json delivered.py` writes one standalone helper to a new output file. ChatGPT may produce the same bundle from the exact inspected source and payload without needing a local repository. The usual `--apply` and `--publish -- git commit -m "$message" --then git push origin HEAD:refs/heads/<branch>` are separate; verify origin, attached worktree, ancestor, scoped index/disk and exact dependencies under the existing target join lock. Publish only verified owned changes and verify remote readback. A changed semantic dependency, overlapping edit or dirty owned path stops; unrelated edits are preserved. No destructive recovery or auto-merge. Existing no-final-newline text is normalized only on its owned edit. The engine does not make an arbitrary task ready or provide behavioral proof; author and custodian retain assigned validation obligations. Source/format checks are generic; do not claim more.
+
+Focused tests: `python3 scripts/repo-tools/parallel-workspace-test.py` uses temporary Git repositories only. No cluster or provider. These tests complement existing maintenance/retirement/selection checks; the catalog and ledger formats are unchanged.
+
 ## Repository Observatory
 
 `pnpm repo:observatory` creates an offline HTML report in ignored `out/repo-observatory/` with a unique timestamp and commit identity. Use `pnpm repo:observatory --days 90 --ref main` for a longer history, or `--timezone UTC` for UTC day boundaries. Requires Git and Python 3.9+ with timezone data; no service, installation, or network access is needed. Open the printed HTML path in a browser. The default is 30 calendar days (today partial) on committed HEAD, independent of the working tree.

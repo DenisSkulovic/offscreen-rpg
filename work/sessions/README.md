@@ -2,11 +2,21 @@
 
 Short-lived continuity for coding-agent handoffs. Promote durable decisions to product/technical/ADR owners; do not accumulate chat transcripts as permanent docs.
 
-**Write here:** `work/sessions/YYYY-MM-DD.md` (see [.agents/rules/session-minutes.md](../../.agents/rules/session-minutes.md)).
+**Write here:** new immutable episode files under [`entries/`](entries/) (see [session policy](../../.agents/rules/session-minutes.md)). Do not update this guide to list each new day or episode. Legacy daily files remain valid historical input, not a shared writer target for new work.
+
+```bash
+python3 scripts/repo-tools/session-notes.py list
+python3 scripts/repo-tools/session-notes.py read
+python3 scripts/repo-tools/session-notes.py read --date 2026-12-01 --scope d04
+```
+
+The reader resolves one committed Git revision (default HEAD) and lists/reads matching entries without changing the checkout. `read` without a date selects the latest matching day. `--ref` selects a branch or commit. Legacy and partitioned entries coexist; deterministic path order is not a chronology. Uncommitted work and other branches are not implied. For GitHub-only access, list `work/sessions/entries/` and the relevant day, and check a same-date legacy file separately.
+
+## Historical date index (not maintained for new episodes)
 
 | Date | Focus |
 | --- | --- |
-| [2026-12-01](2026-12-01.md) | D08 E1 final construction readiness; explicit commission separate |
+| 2026-12-01 | Previous index recorded D08 E1 final construction readiness; explicit commission separate. Legacy daily path was not present at the cutover baseline; preserve any independently retained notes. |
 | [2026-11-30](2026-11-30.md) | NEXT-E1 bounded source acceptance and archive (native incomplete, C2 open); FPC-D01 E1 final readiness persisted; source commission separate; API Foundation E1: all 18 Changes joined, source acceptance; native qualification deferred; DER-E1 native activation recovery, warm reuse and bounded owner acceptance (native certification deferred) |
 | [2026-11-29](2026-11-29.md) | API Foundation E1 final independent packet readiness, commission still pending |
 | [2026-11-22](2026-11-22.md) | Retrospective Storyteller Workshop gym brainstorming: current/future waves, human code ownership, agent/Temporal inspection, centwise evaluations, typed policies, Chamber and Admin governance; owner ideas vs proposed packets distinguished |
