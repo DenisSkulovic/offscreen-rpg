@@ -459,7 +459,7 @@ describe('resolution command root gate (PX-E1-06 T01)', () => {
     const receiptsBefore = receiptCalls().length;
     rerender({ admission: admission() });
     await waitFor(() => expect(receiptCalls().length).toBe(receiptsBefore + 1));
-    await waitFor(() => expect(owner.fence.state).toBe('suspended'));
+    await waitFor(() => expect(owner.fence.getState()).toBe('suspended'));
     expect(owner.fence.isCurrent(staleCapture)).toBe(false);
     // Resource authority is independent: identical gate, no new refusal watermark.
     expect(getResourceGate(owner.queryClient, ref)).toEqual(recovered);
@@ -468,7 +468,7 @@ describe('resolution command root gate (PX-E1-06 T01)', () => {
 
     // Authoritative same-owner revalidation keeps resource custody as recovery left it.
     expect(owner.fence.resumeSame(owner.capture.ref.tag)).toBe(true);
-    expect(owner.fence.state).toBe('active');
+    expect(owner.fence.getState()).toBe('active');
     expect(getResourceGate(owner.queryClient, ref)).toEqual(recovered);
     expect(sessionStorage.getItem(storageKey)).toBe(rawBefore);
     expect(puts()).toHaveLength(1);
