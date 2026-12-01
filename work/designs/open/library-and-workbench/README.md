@@ -55,6 +55,10 @@ The owner chooses parallel progress of independently useful subsystem evolutions
 
 The ratified [CONTRACT](../../../../packages/domain/library/CONTRACT.md), [SCHEMA](../../../../packages/domain/library/SCHEMA.md) and [construction proof](../../../changes/open/library-and-workbench/PROOF.md) own selected behavior. Local CONTRACTS, SCHEMA, PROOF and DEFENSE preserve the reviewed candidate and author reasoning as provenance. VISION, MODEL, WORKBENCH, AUTHORITY and PERSISTENCE preserve the investigation/rationale and deferred trajectory, not additional gates. Actual D01 source dependency and native D01/DB proof stay mandatory; D04/D05/D06 real integration remains disabled and is a later owner obligation. This candidate completes local design resolution on inspected main `3945379c1c1417bf952847a0ed9e707dd5498cb5`: explicit role/purpose and provenance rules, durable reference/opening/effect reservations, bounded explicit recovery, exact fixture authority phases, full-row capacity accounting and component proof. No counterpart agreement inferred. No actual production composition or implementation.
 
+## Trusted opening premise successor (2026-12-01; proposed seam, not ratification)
+
+[**TRUSTED-PREMISE-SEAM.md**](TRUSTED-PREMISE-SEAM.md) resolves the D04/D07/D09 full-range prompt convergence request against D02 source `5c2c0ec161551d29fe3f1b8d258f11defe8c2fd4`: a narrow trusted premise exception, unchanged Writer and reference limits, actual encoded/custody bounds, full exact readback for D05, and joint proof. Existing E1 construction/qualification continues unchanged. No source promotion, implementation commission, native execution or spend implied.
+
 ## Investigation routes
 
 - Product and technical owners: [library-and-workbench](../../../../docs/product/storyteller/library-and-workbench.md) · [canonical-documents-and-packages](../../../../docs/technical/storyteller/canonical-documents-and-packages.md) · [prompts-and-tools](../../../../docs/technical/storyteller/prompts-and-tools.md) · [generation-and-publication](../../../../docs/technical/storyteller/generation-and-publication.md).

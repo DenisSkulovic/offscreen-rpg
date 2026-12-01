@@ -6,9 +6,7 @@ Deferred worthwhile investigations, not selected designs or implementation commi
 
 The remaining stubs are the flexible horizon in the [active Undertaking](../../undertakings/open/first-playable-campaign/UNDERTAKING.md#candidate-design-horizon), not mandatory active Designs. Select, refresh, split/combine or retire as dependencies and actual source warrant. Backlog entries have owner direction to plan the programme, not individual commission or ratification.
 
-| Dossier | Investigation entry trigger |
-| --- | --- |
-| [FPC-D07 Playable Campaign Integration](playable-campaign-integration/README.md) | Owner selects as D08/D09 edge and campaign contracts settle; joint native/funded proof gated |
+D07 is now an [active investigation](../open/playable-campaign-integration/README.md) alongside D09 (owner direction 2026-12-01); no remaining near-term launch stub in this section. Native/funded proof and implementation remain separately gated.
 
 ## Document storage successor evolutions
 
