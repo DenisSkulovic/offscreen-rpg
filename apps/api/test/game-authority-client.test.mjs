@@ -308,3 +308,35 @@ test('distributed startFromCandidate fails closed without calling the local writ
     }
   }
 });
+test('GA legacy opening refusal maps to StoryError invalid with its exact reason', async () => {
+  const restore = withFetch(
+    async () =>
+      new Response(
+        JSON.stringify({
+          code: 'invalid',
+          reason: 'legacy_opening_prompt_unsupported',
+        }),
+        { status: 400 },
+      ),
+  );
+  try {
+    const seam = createRemoteStorySeam(authority);
+    await assert.rejects(
+      () =>
+        seam.putLaunch({
+          ownerId,
+          operationId: candidateId,
+          body: {
+            operationId: candidateId,
+            source: { kind: 'prompt', prompt: 'a'.repeat(6001) },
+          },
+        }),
+      (error) =>
+        error instanceof StoryError &&
+        error.code === 'invalid' &&
+        error.reason === 'legacy_opening_prompt_unsupported',
+    );
+  } finally {
+    restore();
+  }
+});
