@@ -12,6 +12,7 @@
  * observed BLOCKED in pg_stat_activity (no timing guess), the caller commits, then the control commits.
  */
 import { DatabaseTransactionError } from '@offscreen/db';
+import { nativeWritePolicy } from './native-policy.js';
 import type { MissionScope, PreparedRef, ResultRef } from '@offscreen/library/contracts';
 import { LibraryError } from '@offscreen/library/server';
 import type { ComposeFixtureResult } from './composition.js';
@@ -99,7 +100,7 @@ const ctl = (id: string, r: NativeBarrierRoute): FiniteBarrierController =>
 
 /** The fixture publication caller inside ONE real managed transaction (no second authority). */
 function publish(c: ComposeFixtureResult, s: NativeAdoptionStage, hooks?: PublishFixtureCallerHooks) {
-  return c.database.transaction({ name: ADOPTION_CALLER_POLICY } as never, (tx) =>
+  return c.database.transaction(nativeWritePolicy(ADOPTION_CALLER_POLICY), (tx) =>
     publishFixtureCaller(tx, c.service, { scope: s.scope, result: s.result, prepared: s.prepared, authority: c.authority }, hooks),
   ) as Promise<Readonly<{ receipt: Readonly<{ id: string; digest: string }> }>>;
 }

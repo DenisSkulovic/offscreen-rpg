@@ -14,6 +14,7 @@ import * as J from '../test-dist/fixtures/native-journey.js';
 import * as R from './native-runner.mjs';
 
 const RUNNER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'native-runner.mjs');
+const A5ID = 'a5-late-scene-failure-rollback';
 const NONCE = '0123456789abcdef';
 const SHA = 'a'.repeat(40);
 const SCOPE = '11111111-1111-4111-8111-111111111111';
@@ -74,22 +75,52 @@ describe('native-runner case/group selection (refused before any subprocess)', (
     });
   }
 
-  it('resolves exactly one case or group, including the stress and journey modes', () => {
+  it('resolves exactly one case, journey or stress; multiple/missing refused', () => {
     assert.throws(() => J.resolveNativeSelection({}), { code: 'selection-missing' });
     assert.throws(() => J.resolveNativeSelection({ case: 'a', group: 'A2' }), { code: 'selection-multiple' });
-    for (const g of ['A2', 'A3', 'A4', 'A5', 'A6', 'A7']) {
-      const s = J.resolveNativeSelection({ group: g });
-      assert.ok(s.cases.length > 0 && s.mode === 'cases', g);
-      assert.ok(s.cases.every((c) => c.proof === `LIB-${g}`), g);
-    }
+    assert.throws(() => J.resolveNativeSelection({ case: 'no-such-case' }), { code: 'selection-unknown' });
     assert.equal(J.resolveNativeSelection({ group: 'journey' }).mode, 'journey');
     const stress = J.resolveNativeSelection({ group: 'stress' });
     assert.equal(stress.mode, 'stress');
     assert.ok(stress.cases.length > 0 && stress.cases.every((c) => c.tier === 'plan'));
-    const one = J.resolveNativeSelection({ case: stress.cases[0].id });
-    assert.deepEqual([one.kind, one.mode, one.cases.length], ['case', 'stress', 1]);
-    const ids = new Set();
-    for (const g of ['A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'stress']) for (const c of J.resolveNativeSelection({ group: g }).cases) { assert.ok(!ids.has(c.id), `duplicate ${c.id}`); ids.add(c.id); }
+    const one = J.resolveNativeSelection({ case: 'a2-historical-asof-filter-cursor' });
+    assert.deepEqual([one.kind, one.mode, one.cases.length, one.id], ['case', 'cases', 1, 'a2-historical-asof-filter-cursor']);
+  });
+
+  it('independent A2-A7 groups are refused with no I/O, unknown groups stay unknown, plan cases need the stress group', () => {
+    for (const g of ['A2', 'A3', 'A4', 'A5', 'A6', 'A7']) {
+      assert.throws(() => J.resolveNativeSelection({ group: g }), { name: 'NativeSelectionError', code: 'independent-case-target-required' }, g);
+    }
+    for (const g of ['A9', 'a2', 'constructor', '__proto__', 'toString', '']) {
+      assert.throws(() => J.resolveNativeSelection({ group: g }), { code: 'selection-unknown' }, g);
+    }
+    const plan = J.resolveNativeSelection({ group: 'stress' }).cases[0];
+    assert.throws(() => J.resolveNativeSelection({ case: plan.id }), { code: 'stress-group-required' });
+  });
+
+  it('stdout/stderr refusal of an independent group leaves no journal, receipt, spawn or file read (exit 2)', () => {
+    const dir = tmp();
+    const m = path.join(dir, 'absent-manifest.json'); // never created: any manifest read would be a different failure
+    for (const g of ['A2', 'A3', 'A4', 'A5', 'A6', 'A7']) {
+      const r = spawnSync(process.execPath, [RUNNER, '--manifest', m, '--phase', 'run', '--group', g], { encoding: 'utf8' });
+      assert.equal(r.status, 2, `${g}: ${r.stderr}`);
+      assert.match(r.stderr, /independent-case-target-required|worker-case-module-absent/, g);
+      assert.ok(!existsSync(`${m}.journal.json`) && !existsSync(`${m}.receipt.json`), g);
+    }
+  });
+
+  it('forged direct runNativeSelection with several cases or a group kind is refused before any host use', async () => {
+    const cases = J.resolveNativeSelection({ group: 'stress' }).cases;
+    const hostThrows = new Proxy({}, { get() { throw new Error('host-touched'); } });
+    const bad = [
+      { kind: 'group', id: 'A2', mode: 'cases', cases: [cases[0], cases[1]] },
+      { kind: 'case', id: 'x', mode: 'cases', cases: [cases[0], cases[1]] },
+      { kind: 'group', id: 'A2', mode: 'cases', cases: [cases[0]] },
+      { kind: 'case', id: 'x', mode: 'cases', cases: [] },
+    ];
+    for (const selection of bad) {
+      await assert.rejects(J.runNativeSelection(selection, { host: hostThrows, sourceSha: SHA, now: () => 1 }), { code: 'independent-case-target-required' });
+    }
   });
 });
 
@@ -113,13 +144,14 @@ describe('unimplemented seeds surface as HOLD, never PASS', () => {
     assert.equal(c.targetIds.nonce, NONCE);
   });
 
-  it('a missing origin probe is HOLD too, and a whole group is never PASS while any member is held', async () => {
+  it('a missing origin probe is HOLD for each single case, never PASS', async () => {
     const { target } = fixtureTarget();
     const probe = async () => { throw new J.JourneySeedError('origin-probe-unimplemented'); };
-    for (const group of ['A2', 'A4', 'A5', 'A6']) {
-      const receipt = await J.runNativeSelection(J.resolveNativeSelection({ group }), { host: hostOf(target, probe), sourceSha: SHA, now: () => 1 });
-      assert.notEqual(receipt.status, 'PASS', group);
-      assert.ok(receipt.cases.length > 0 && receipt.cases.every((c) => c.status !== 'PASS'), group);
+    for (const id of ['a2-historical-asof-filter-cursor', 'a3-opening-reserve-before-origin', 'a4-create-scratch-after-io-discard', A5ID, 'a6-max-group-accounting']) {
+      const receipt = await J.runNativeSelection(J.resolveNativeSelection({ case: id }), { host: hostOf(target, probe), sourceSha: SHA, now: () => 1 });
+      assert.notEqual(receipt.status, 'PASS', id);
+      assert.equal(receipt.cases.length, 1, id);
+      assert.notEqual(receipt.cases[0].status, 'PASS', id);
     }
     const one = await J.runNativeSelection(J.resolveNativeSelection({ case: 'a2-historical-asof-filter-cursor' }), { host: hostOf(target, probe), sourceSha: SHA, now: () => 1 });
     assert.match(one.cases[0].reason, /^hold:/);
@@ -218,14 +250,14 @@ describe('executeSelection ordering (fake deps)', () => {
     assert.equal(out.output.journey.status, 'NOT PASS');
   });
 
-  it('a missing worker receipt is HOLD, never PASS; held case group exits nonzero', async () => {
-    const sel = J.resolveNativeSelection({ group: 'A2' });
+  it('a missing worker receipt is HOLD, never PASS; held single case exits nonzero', async () => {
+    const sel = J.resolveNativeSelection({ case: 'a2-historical-asof-filter-cursor' });
     const none = await drive(sel, 'run', {});
     assert.equal(none.out.output.status, 'HOLD');
     assert.equal(none.out.exitCode, 15);
-    const held = await drive(sel, 'run', { run: [{ type: 'selection-receipt', receipt: { selection: { kind: 'group', id: 'A2' }, status: 'HOLD', cases: [] } }] });
+    const held = await drive(sel, 'run', { run: [{ type: 'selection-receipt', receipt: { selection: { kind: 'case', id: 'a2-historical-asof-filter-cursor' }, status: 'HOLD', cases: [] } }] });
     assert.equal(held.out.exitCode, 15);
-    const pass = await drive(sel, 'run', { run: [{ type: 'selection-receipt', receipt: { selection: { kind: 'group', id: 'A2' }, status: 'PASS', cases: [] } }] });
+    const pass = await drive(sel, 'run', { run: [{ type: 'selection-receipt', receipt: { selection: { kind: 'case', id: 'a2-historical-asof-filter-cursor' }, status: 'PASS', cases: [] } }] });
     assert.equal(pass.out.exitCode, 0, 'exit mapping only; PASS is the case registry verdict');
     assert.deepEqual(none.log, ['preflight:manifest', 'migrate', 'forward-start', 'worker:run', 'forward-stop']);
   });

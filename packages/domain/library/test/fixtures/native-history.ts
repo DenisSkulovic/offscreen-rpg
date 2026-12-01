@@ -10,6 +10,7 @@
  * one runFixtureInvocation (TASKS T02), not the policy-local count of CONSTRUCTION 5.2.
  */
 import { DatabaseTransactionError } from '@offscreen/db';
+import { nativeWritePolicy } from './native-policy.js';
 import type { MissionScope, UUID } from '@offscreen/library/contracts';
 import { LibraryError } from '@offscreen/library/server';
 import type { ComposeFixtureResult } from './composition.js';
@@ -395,7 +396,7 @@ function prepareOf(kind: 'opening' | 'reference') {
 type Admitted = Readonly<{ replay?: boolean; stage: Readonly<{ id: unknown; fence: unknown }> }>;
 
 async function admitKind(kind: 'opening' | 'reference', composed: ComposeFixtureResult, seed: NativeIntentSeed, prepared: unknown): Promise<Admitted> {
-  return composed.database.transaction({ name: 'library.fixture-admit' } as never, (tx): Promise<unknown> =>
+  return composed.database.transaction(nativeWritePolicy('library.fixture-admit'), (tx): Promise<unknown> =>
     kind === 'opening'
       ? admitFixtureOpening(tx, composed.service, { ownerId: seed.ownerId as never, intentId: seed.intentId, prepared: prepared as never })
       : admitFixtureReference(tx, composed.service, { ownerId: seed.ownerId as never, intentId: seed.intentId, prepared: prepared as never }),

@@ -56,7 +56,9 @@ Manifest `library.native-target.v1` (strict, no unknown fields, no secrets): `{f
 | stress | LIB-A7 | 5 tiers (`a7-plan-*`), SQL only | separate manifest, `--journey-manifest`, free-disk observation |
 | journey | A8 | 9 pinned steps (PROOF 2) | step executors, restart permission, origin counts |
 
-`--case` accepts any single case id from the table (including one stress tier). Case ids are listed by `resolveNativeSelection` in `test/fixtures/native-journey.ts`.
+`--case` accepts any single non-plan case id from the table. The independent groups A2-A7 are listing/reporting labels only: `--group A2`..`--group A7` is refused (`independent-case-target-required`, exit 2) before any manifest read, connection, migration or subprocess; run each case separately. An individual `a7-plan-*` tier is refused with `stress-group-required`; the five tiers run only through `--group stress`. Valid groups are exactly `journey` and `stress`. `runNativeSelection` also refuses a `cases` selection that is not exactly one case.
+
+Isolation: every case gets a fresh database and manifest. A retained allocation is never reset or reused for another case. Group-level status is reported from the independent per-case receipts only, never from one shared run. Fixture writes use test-only `nativeWritePolicy` (`test/fixtures/native-policy.ts`) through managed transactions.
 
 ## Status semantics
 

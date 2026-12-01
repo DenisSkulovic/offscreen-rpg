@@ -5,6 +5,7 @@ import { originalOpening, originalOperationReservation, originalReference } from
 import {
   JOURNEY_STEPS, createNativeJourneyHost, evaluateJourney, reserveOpeningFromData, reserveReferenceFromData, runJourney, seedUuid,
 } from '../test-dist/fixtures/native-journey.js';
+import { nativeWritePolicy } from '../test-dist/fixtures/native-policy.js';
 
 const forged = Object.freeze({ manifest: {}, credentials: {}, phase: 'run' });
 const throwing = () => { throw new Error('connection-attempted'); };
@@ -129,5 +130,22 @@ test('open seed members still refuse explicitly (NOT implemented, never faked)',
   const src = readFileSync(new URL('./fixtures/native-journey.ts', import.meta.url), 'utf8');
   for (const m of ['seedHistory', 'seedMixedSuccessor', 'substituteAuthorization', 'seedMutationStage']) {
     assert.match(src, new RegExp(`${m}: unimplemented\\('${m}'\\)`));
+  }
+});
+
+test('nativeWritePolicy carries every managed write-policy field (recording)', () => {
+  const policy = nativeWritePolicy('library.fixture-seed');
+  assert.deepEqual(policy, {
+    name: 'library.fixture-seed', workload: 'worker', isolation: 'read committed', readOnly: false,
+    retry: 'none', timeoutMs: 5000, statementTimeoutMs: 2000, lockTimeoutMs: 1000,
+  });
+  assert.equal(nativeWritePolicy('x').name, 'x');
+});
+
+test('fixture seed, admit and publish entries pass the full policy to the managed transaction', () => {
+  for (const [file, name] of [['native-journey', 'library.fixture-seed'], ['native-history', 'library.fixture-admit'], ['native-adoption', 'ADOPTION_CALLER_POLICY']]) {
+    const src = readFileSync(new URL(`./fixtures/${file}.ts`, import.meta.url), 'utf8');
+    assert.ok(src.includes(`nativeWritePolicy(${name.startsWith('library') ? `'${name}'` : name})`), file);
+    assert.ok(!/transaction\(\{ name:/.test(src), `${file}: name-only transaction policy`);
   }
 });

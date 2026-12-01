@@ -19,6 +19,7 @@ import {
 } from './admission.js';
 import { composeFixture, runFixtureInvocation } from './composition.js';
 import { admitFixtureReference } from './lifecycle.js';
+import { nativeWritePolicy } from './native-policy.js';
 import type {
   NativeCaseHost, NativeIntentSeed, NativeOriginCounts, NativeSeedPort, NativeSql,
 } from './native-history.js';
@@ -228,7 +229,7 @@ function createSeedPort(deps: NativeJourneyHostDeps, compose: NativeCaseHost['co
   };
   const ownerId = deps.actor;
   const seedTx = <T>(c: ReturnType<typeof compose>, run: (tx: Transaction) => Promise<T>): Promise<T> =>
-    c.database.transaction({ name: 'library.fixture-seed' } as never, run as never) as Promise<T>;
+    c.database.transaction(nativeWritePolicy('library.fixture-seed'), run);
 
   type World = Readonly<{ libraryId: UUID; releaseId: UUID; releaseEpoch: number; root: Readonly<{ libraryId: UUID; rootId: UUID; digest: string; format: string }>; permission: Awaited<ReturnType<typeof reserveReferenceFromData>>['intent'] }>;
 
@@ -387,15 +388,15 @@ export function resolveNativeSelection(input: Readonly<{ case?: string | undefin
     const g = input.group as string;
     if (g === 'journey') return { kind: 'group', id: g, mode: 'journey', cases: [] };
     if (g === 'stress') return { kind: 'group', id: g, mode: 'stress', cases: CASE_TABLE.filter((c) => c.tier === 'plan') };
-    const proof = GROUP_PROOF[g];
-    if (proof === undefined || !Object.prototype.hasOwnProperty.call(GROUP_PROOF, g)) throw new NativeSelectionError('selection-unknown');
-    const cases = CASE_TABLE.filter((c) => c.tier !== 'plan' && c.proof === proof);
-    if (cases.length === 0) throw new NativeSelectionError('selection-unknown');
-    return { kind: 'group', id: g, mode: 'cases', cases };
+    // Independent A2-A7 groups are never run as one allocation: each case needs its own fresh DB/manifest.
+    if (Object.prototype.hasOwnProperty.call(GROUP_PROOF, g)) throw new NativeSelectionError('independent-case-target-required');
+    throw new NativeSelectionError('selection-unknown');
   }
   const one = CASE_TABLE.find((c) => c.id === input.case);
   if (one === undefined) throw new NativeSelectionError('selection-unknown');
-  return { kind: 'case', id: one.id, mode: one.tier === 'plan' ? 'stress' : 'cases', cases: [one] };
+  // A plan tier cannot be built as an isolated noninitial tier (prefix dataset); only the stress group runs them.
+  if (one.tier === 'plan') throw new NativeSelectionError('stress-group-required');
+  return { kind: 'case', id: one.id, mode: 'cases', cases: [one] };
 }
 
 export type NativeCaseOutcome = Readonly<{
@@ -459,6 +460,9 @@ export type NativeSelectionDeps = Readonly<{
  */
 export async function runNativeSelection(selection: NativeSelection, deps: NativeSelectionDeps): Promise<NativeSelectionReceipt> {
   const sel = { kind: selection.kind, id: selection.id } as const;
+  if (selection.mode === 'cases' && (selection.cases.length !== 1 || selection.kind !== 'case')) {
+    throw new NativeSelectionError('independent-case-target-required');
+  }
   if (selection.mode === 'journey') throw new NativeSelectionError('journey-runs-by-segment');
   if (selection.mode === 'stress') {
     const ph = deps.planHost;
