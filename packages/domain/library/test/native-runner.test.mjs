@@ -104,7 +104,9 @@ describe('native-runner case/group selection (refused before any subprocess)', (
     for (const g of ['A2', 'A3', 'A4', 'A5', 'A6', 'A7']) {
       const r = spawnSync(process.execPath, [RUNNER, '--manifest', m, '--phase', 'run', '--group', g], { encoding: 'utf8' });
       assert.equal(r.status, 2, `${g}: ${r.stderr}`);
-      assert.match(r.stderr, /independent-case-target-required|worker-case-module-absent/, g);
+      // J (the compiled journey module) is loaded above, so fixtures are compiled: require the EXACT refusal code.
+      assert.match(r.stderr, /independent-case-target-required/, g);
+      assert.doesNotMatch(r.stderr, /worker-case-module-absent/, g);
       assert.ok(!existsSync(`${m}.journal.json`) && !existsSync(`${m}.receipt.json`), g);
     }
   });

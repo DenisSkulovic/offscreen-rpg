@@ -16,7 +16,7 @@ All commands run from the repo root. The manifest path must be absolute.
 
 ```
 pnpm --filter @offscreen/library exec node test/native-runner.mjs --manifest <absolute-authorized-manifest> --phase preflight
-pnpm --filter @offscreen/library exec node test/native-runner.mjs --manifest <absolute-authorized-manifest> --phase run --group <A2|A3|A4|A5|A6|A7|journey|stress>
+pnpm --filter @offscreen/library exec node test/native-runner.mjs --manifest <absolute-authorized-manifest> --phase run --group <journey|stress>
 pnpm --filter @offscreen/library exec node test/native-runner.mjs --manifest <absolute-authorized-manifest> --phase run --case <case-id>
 pnpm --filter @offscreen/library exec node test/native-runner.mjs --manifest <absolute-authorized-manifest> --phase resume --group journey
 ```
