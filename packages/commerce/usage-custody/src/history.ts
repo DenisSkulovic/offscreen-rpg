@@ -2,6 +2,9 @@ import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { Transaction } from '@offscreen/db';
 import {
   storytellerAttempt,
+  storytellerFunding,
+  storytellerOperation,
+  storytellerRun,
   storytellerUsageAllocation,
 } from '@offscreen/story-persistence/storyteller';
 import type {
@@ -10,6 +13,7 @@ import type {
   BudgetScopeSnapshotV1,
   BudgetSelectorV1,
   UsageBudgetPolicyV1,
+  UsageBudgetRetirementV1,
   UsageClassificationV1,
   UsageMetricNameV1,
 } from '@offscreen/usage-policy/budget-policy';
@@ -26,7 +30,6 @@ import { sha256CanonicalJson } from './encoding.js';
 import type { VerifyLegacyFact } from './legacy-cutover.js';
 import {
   CANDIDATE_FETCH_LIMIT,
-  legacyScopePredicate,
   MAX_HISTORY_CANDIDATES,
   projectLegacyUsageLocked,
   safeInstantMs,
@@ -47,6 +50,7 @@ import {
   inferenceOperationWindow,
   inferenceUsageAllocation,
 } from './schema/allocations.js';
+import { semanticDefinitionKey } from './scope-policies.js';
 import type {
   ScopePublicationHistoryRequest,
   ScopePublicationHistoryVerifier,
@@ -380,130 +384,160 @@ function projectionAccumulator() {
   };
 }
 
-async function verifyRetirementQuiescence(
-  tx: Transaction,
-  scope: BudgetScopeV1,
-  scopeKey: BudgetScopeKeyV1,
-  snapshot: BudgetScopeSnapshotV1,
-  nowMs: number,
-): Promise<Result<void>> {
-  if (snapshot.retired.length === 0) {
-    return ok();
-  }
+const UNRESOLVED_ATTEMPT_STATE_LIST = ['reserved', 'dispatched', 'uncertain'] as const;
+const ACTIVE_INFERENCE_STATE_LIST = ['open', 'held', 'uncertain'] as const;
+const NONTERMINAL_PAYABLE_STATE_LIST = ['open', 'uncertain'] as const;
 
-  const openOps = await tx
-    .select({ id: inferenceOperation.id })
-    .from(inferenceOperation)
-  .where(
-      and(
-        newOperationScopePredicate(scope, scopeKey),
-        inArray(
-          inferenceOperation.state,
-          Array.from(OPEN_OPERATION_STATES) as Array<
-            'open' | 'held' | 'uncertain'
-          >,
-        ),
-      ),
-    )
-    .limit(CANDIDATE_FETCH_LIMIT);
-  if (openOps.length > MAX_HISTORY_CANDIDATES) {
-    return refused('invalid-history');
-  }
-  if (openOps.length > 0) {
+/**
+ * Lane-wide retirement quiescence under the caller's financial lock. Bounded
+ * existence probes only; any hit is an unresolved liability. No scope, account,
+ * story, selector or age filter applies. Mirrors legacy-cutover.ts::verifyQuiescence
+ * (private there) and adds the inference window pending/unallocated probe.
+ * Probe selects use the `probeId` alias.
+ */
+async function verifyLaneQuiescence(tx: Transaction): Promise<Result<void>> {
+  const legacyAttempts = await tx
+    .select({ probeId: storytellerAttempt.id })
+    .from(storytellerAttempt)
+    .where(inArray(storytellerAttempt.state, [...UNRESOLVED_ATTEMPT_STATE_LIST]))
+    .limit(2);
+  if (legacyAttempts.length > 0) {
     return refused('unresolved-liability');
   }
+  const newAttempts = await tx
+    .select({ probeId: inferenceAttempt.id })
+    .from(inferenceAttempt)
+    .where(inArray(inferenceAttempt.state, [...UNRESOLVED_ATTEMPT_STATE_LIST]))
+    .limit(2);
+  if (newAttempts.length > 0) {
+    return refused('unresolved-liability');
+  }
+  const payable = await tx
+    .select({ probeId: storytellerOperation.generationId })
+    .from(storytellerOperation)
+    .where(inArray(storytellerOperation.state, [...NONTERMINAL_PAYABLE_STATE_LIST]))
+    .limit(2);
+  if (payable.length > 0) {
+    return refused('unresolved-liability');
+  }
+  const active = await tx
+    .select({ probeId: inferenceOperation.id })
+    .from(inferenceOperation)
+    .where(inArray(inferenceOperation.state, [...ACTIVE_INFERENCE_STATE_LIST]))
+    .limit(2);
+  if (active.length > 0) {
+    return refused('unresolved-liability');
+  }
+  const windows = await tx
+    .select({ probeId: inferenceOperationWindow.operationId })
+    .from(inferenceOperationWindow)
+    .where(
+      or(
+        sql`${inferenceOperationWindow.pendingQuantity} > 0`,
+        sql`${inferenceOperationWindow.unallocatedQuantity} > 0`,
+      ),
+    )
+    .limit(2);
+  if (windows.length > 0) {
+    return refused('unresolved-liability');
+  }
+  const funding = await tx
+    .select({ probeId: storytellerFunding.id })
+    .from(storytellerFunding)
+    .where(sql`${storytellerFunding.reservedMicrousd} > 0`)
+    .limit(2);
+  if (funding.length > 0) {
+    return refused('unresolved-liability');
+  }
+  const runs = await tx
+    .select({ probeId: storytellerRun.id })
+    .from(storytellerRun)
+    .where(sql`${storytellerRun.reservedMicrousd} > 0`)
+    .limit(2);
+  if (runs.length > 0) {
+    return refused('unresolved-liability');
+  }
+  return ok();
+}
 
-  for (const retirement of snapshot.retired) {
-    const definition = retirement.definition;
-    if (!definitionAppliesToScope(definition, scope, scopeKey)) {
-      continue;
-    }
-    const period = periodAt(definition.window, nowMs);
-
-    const legacyRows = await tx
-      .select({
-        id: storytellerAttempt.id,
-        state: storytellerAttempt.state,
-        dispatchedAt: storytellerAttempt.dispatchedAt,
-        chargedMicrousd: storytellerAttempt.chargedMicrousd,
-      })
-      .from(storytellerAttempt)
-      .where(
-        and(
-          legacyScopePredicate(scope, scopeKey),
-          inArray(storytellerAttempt.state, [
-            'reserved',
-            'dispatched',
-            'uncertain',
-            'settled',
-          ]),
-        ),
-      )
-      .limit(CANDIDATE_FETCH_LIMIT);
-    if (legacyRows.length > MAX_HISTORY_CANDIDATES) {
-      return refused('invalid-history');
-    }
-
-    for (const row of legacyRows) {
-      if (UNRESOLVED_ATTEMPT_STATES.has(row.state)) {
-        return refused('unresolved-liability');
-      }
-      const dispatchAtMs = safeInstantMs(row.dispatchedAt);
-      if (dispatchAtMs === null) {
-        return refused('invalid-history');
-      }
-      if (
-        containsDispatch(definition.window, period, dispatchAtMs, nowMs)
-      ) {
-        return refused('unresolved-liability');
-      }
-    }
-
-    const newRows = await tx
-      .select({
-        state: inferenceAttempt.state,
-        dispatchAt: inferenceAttempt.dispatchAt,
-      })
-      .from(inferenceAttempt)
-      .innerJoin(
-        inferenceOperation,
-        eq(inferenceAttempt.operationId, inferenceOperation.id),
-      )
-      .where(
-        and(
-          newOperationScopePredicate(scope, scopeKey),
-          inArray(inferenceAttempt.state, [
-            'reserved',
-            'dispatched',
-            'uncertain',
-            'settled',
-          ]),
-        ),
-      )
-      .limit(CANDIDATE_FETCH_LIMIT);
-    if (newRows.length > MAX_HISTORY_CANDIDATES) {
-      return refused('invalid-history');
-    }
-
-    for (const row of newRows) {
-      if (UNRESOLVED_ATTEMPT_STATES.has(row.state)) {
-        return refused('unresolved-liability');
-      }
-      if (row.state !== 'settled') {
-        continue;
-      }
-      const dispatchAtMs = safeInstantMs(row.dispatchAt);
-      if (dispatchAtMs === null) {
-        return refused('invalid-history');
-      }
-      if (
-        containsDispatch(definition.window, period, dispatchAtMs, nowMs)
-      ) {
-        return refused('unresolved-liability');
-      }
+/**
+ * Transition candidates: newly added markers, plus retained markers whose semantic
+ * key matches a newly introduced active ID. Deduplicated by retired ID. Retained
+ * markers alone never create a candidate.
+ */
+export function retirementCandidates(
+  previous: BudgetScopeSnapshotV1 | null,
+  next: BudgetScopeSnapshotV1,
+): readonly UsageBudgetRetirementV1[] {
+  const previousRetiredIds = new Set(
+    (previous?.retired ?? []).map((entry) => entry.definition.id),
+  );
+  const previousActiveIds = new Set(
+    (previous?.definitions ?? []).map((definition) => definition.id),
+  );
+  const newActiveKeys = new Set(
+    next.definitions
+      .filter((definition) => !previousActiveIds.has(definition.id))
+      .map((definition) => semanticDefinitionKey(definition)),
+  );
+  const byId = new Map<string, UsageBudgetRetirementV1>();
+  for (const entry of next.retired) {
+    const id = entry.definition.id;
+    const isNew = !previousRetiredIds.has(id);
+    if (isNew || newActiveKeys.has(semanticDefinitionKey(entry.definition))) {
+      byId.set(id, entry);
     }
   }
+  return [...byId.values()];
+}
 
+/**
+ * Scope-specific expiry for each candidate after lane quiescence: every original
+ * fact is verified by the shared IF18 projections (legacy verifier / new settled
+ * validator) before selector or period filtering; any attributable fact in the
+ * candidate's current window, even zero-charge, refuses. Unknown attribution or
+ * malformed rows refuse invalid-history via the shared projection.
+ */
+async function verifyRetirementExpiry(
+  tx: Transaction,
+  request: ScopePublicationHistoryRequest,
+  candidates: readonly UsageBudgetRetirementV1[],
+  nowMs: number,
+  verifyLegacyFact: LegacyHistoricalFactVerifier | null,
+): Promise<Result<void>> {
+  for (const entry of candidates) {
+    const definition = entry.definition;
+    if (!definitionAppliesToScope(definition, request.scope, request.scopeKey)) {
+      continue;
+    }
+    const input = {
+      scope: request.scope,
+      scopeKey: request.scopeKey,
+      definition,
+      dbNowMs: nowMs,
+    };
+    const legacy = await projectLegacyUsageLocked(
+      tx,
+      input,
+      verifyLegacyFact ?? UNPROVED_LEGACY_FACT,
+    );
+    if (legacy.kind !== 'ok') {
+      return legacy;
+    }
+    if (legacy.value.some((fact) => fact.inPeriod)) {
+      return refused('unresolved-liability');
+    }
+    const generic = await projectNewUsageLocked(tx, input);
+    if (generic.kind !== 'ok') {
+      return generic;
+    }
+    if (
+      generic.value.unresolved.length > 0 ||
+      generic.value.settled.some((fact) => fact.inPeriod)
+    ) {
+      return refused('unresolved-liability');
+    }
+  }
   return ok();
 }
 
@@ -512,8 +546,8 @@ async function verifyBoundedHistory(
   request: ScopePublicationHistoryRequest,
   verifyLegacyFact: LegacyHistoricalFactVerifier | null,
 ): Promise<Result<void>> {
-  const nowMs = await readDatabaseClockMs(tx);
-  if (nowMs === null) {
+  const nowMs = request.dbNowMs ?? (await readDatabaseClockMs(tx));
+  if (nowMs === null || !Number.isSafeInteger(nowMs) || nowMs < 0) {
     return refused('invalid-history');
   }
 
@@ -521,15 +555,25 @@ async function verifyBoundedHistory(
     definitionAppliesToScope(definition, request.scope, request.scopeKey),
   );
 
-  const retirementCheck = await verifyRetirementQuiescence(
-    tx,
-    request.scope,
-    request.scopeKey,
+  const candidates = retirementCandidates(
+    request.previousSnapshot,
     request.nextSnapshot,
-    nowMs,
   );
-  if (retirementCheck.kind !== 'ok') {
-    return retirementCheck;
+  if (candidates.length > 0) {
+    const lane = await verifyLaneQuiescence(tx);
+    if (lane.kind !== 'ok') {
+      return lane;
+    }
+    const expiry = await verifyRetirementExpiry(
+      tx,
+      request,
+      candidates,
+      nowMs,
+      verifyLegacyFact,
+    );
+    if (expiry.kind !== 'ok') {
+      return expiry;
+    }
   }
 
   const projector = projectionAccumulator();
