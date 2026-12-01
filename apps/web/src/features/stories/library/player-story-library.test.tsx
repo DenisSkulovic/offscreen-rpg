@@ -204,6 +204,37 @@ describe('PlayerStoryLibrary collection', () => {
     ).not.toHaveFocus();
   });
 
+  it('Choose is a native same-document anchor that opens My stories with heading focus', async () => {
+    const user = userEvent.setup();
+    const owner = makeBoundOwner();
+    seed(
+      owner,
+      {
+        items: [story(fixtureIds.storyId, 'One'), story(olderId, 'Two')],
+      },
+      { items: [] },
+    );
+    mount(owner);
+    const choose = screen.getByRole('link', { name: 'Choose' });
+    expect(choose).toHaveClass('action');
+    expect(choose).toHaveAttribute('data-variant', 'primary');
+    // Next Link would preventDefault and route client-side, never changing the
+    // document hash; a native anchor performs the real fragment navigation.
+    const prevented = vi.fn();
+    choose.addEventListener('click', (e) => {
+      if (e.defaultPrevented) prevented();
+    });
+    await user.click(choose);
+    expect(prevented).not.toHaveBeenCalled();
+    expect(window.location.hash).toBe('#my-stories');
+    // jsdom does not dispatch hashchange for fragment navigation.
+    await act(async () => {
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    const heading = await screen.findByRole('heading', { name: 'My stories' });
+    await waitFor(() => expect(heading).toHaveFocus());
+  });
+
   it('shows one Open per row without prefetch and makes no detail request', () => {
     const owner = makeBoundOwner();
     window.location.hash = '#my-stories';

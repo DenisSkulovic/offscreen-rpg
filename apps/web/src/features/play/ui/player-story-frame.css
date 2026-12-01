@@ -7,6 +7,7 @@
   --px-accent: #1d4e89;
   --px-action-ink: #ffffff;
   --px-focus: #1d4e89;
+  --px-chrome-focus: #1d4e89;
   --px-status: #7a3b00;
   --px-chrome-bg: #ffffff;
   --px-chrome-ink: #111111;
@@ -76,6 +77,50 @@
   outline-offset: 2px;
 }
 
+/* Beats the global non-Action rule (0,2,1) in app/style.css. */
+.player-story-frame.player-story-frame a:focus-visible,
+.player-story-frame.player-story-frame button:focus-visible,
+.player-story-frame.player-story-frame summary:focus-visible {
+  outline: 3px solid var(--px-focus);
+  outline-offset: 2px;
+}
+
+/* Header chrome can sit on a different surface than the reader plates. */
+.player-story-frame.player-story-frame .player-story-frame__head a:focus-visible,
+.player-story-frame.player-story-frame .player-story-frame__head button:focus-visible,
+.player-story-frame.player-story-frame .player-story-frame__head summary:focus-visible {
+  outline-color: var(--px-chrome-focus);
+}
+
+/* Reader choices: the global button:not(.action) rule (0,1,1) in app/style.css
+   outranks the legacy .story-frame__intention base (0,1,0). Re-assert the
+   reader's own option tokens at (0,2,0); filled/quiet variants follow at (0,3,0). */
+.player-story-frame .story-frame__intention {
+  display: block;
+  width: 100%;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--px-option-edge);
+  border-radius: 0.2rem;
+  background: var(--px-option-bg);
+  color: var(--px-option-ink);
+  font: 600 1rem / 1.35 var(--sf-font-ui);
+}
+
+.player-story-frame .story-frame__intention[data-surface='quiet'] {
+  background: transparent;
+}
+
+.player-story-frame .story-frame__intention[data-surface='filled'] {
+  background: var(--sf-choice-accent, var(--sf-action));
+  color: var(--sf-choice-ink, var(--sf-action-ink));
+  border-color: var(--sf-choice-accent, var(--sf-action));
+}
+
+.player-story-frame .story-frame__intention[data-surface='luminous'],
+.player-story-frame .story-frame__intention[data-surface='outline'] {
+  border-color: var(--sf-choice-accent, var(--sf-action));
+}
+
 .player-story-frame__head {
   display: flex;
   flex-wrap: wrap;
@@ -87,17 +132,21 @@
 }
 
 .player-story-frame__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin: 0;
   color: var(--px-chrome-muted);
 }
 
 .player-story-frame__nav {
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 1rem;
 }
 
 .player-story-frame__nav a {
+  overflow-wrap: anywhere;
   color: var(--px-chrome-ink);
 }
 
@@ -170,7 +219,13 @@
 }
 
 @media (forced-colors: active) {
-  .player-story-frame :focus-visible {
+  .player-story-frame :focus-visible,
+  .player-story-frame.player-story-frame a:focus-visible,
+  .player-story-frame.player-story-frame button:focus-visible,
+  .player-story-frame.player-story-frame summary:focus-visible,
+  .player-story-frame.player-story-frame .player-story-frame__head a:focus-visible,
+  .player-story-frame.player-story-frame .player-story-frame__head button:focus-visible,
+  .player-story-frame.player-story-frame .player-story-frame__head summary:focus-visible {
     outline-color: Highlight;
   }
 
