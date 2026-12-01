@@ -23,6 +23,12 @@ import { queryKeys } from '@/src/shared/api/query-keys';
 import { makeCampaign } from '@/src/test/campaign-fixtures';
 import { makeStorySnapshot, fixtureIds } from '@/src/test/story-fixtures';
 import { CampaignSettingsEditor } from './campaign-settings';
+import {
+  captureResourceGate,
+  issueResourceRead,
+  observeResourceRefusal,
+  type PlayAdmission,
+} from '@/src/shared/api/resource-read-authority';
 
 /* ---- guarded-v1 test shim: explicit owner, one file-local fetch stub (NEXT-E1-11 T04) ---- */
 type ShimReply = { status: number; body: unknown };
@@ -370,8 +376,8 @@ describe('CampaignSettingsEditor owner races (NEXT-E1-11)', () => {
     await user.type(screen.getByLabelText(/Private preset name/i), 'First name');
     await user.click(screen.getByRole('button', { name: 'Save as a private preset' }));
   }
-  const presetBody = () => ({
-    id: 'preset-1',
+  const presetBody = (id = 'preset-1') => ({
+    id,
     name: 'First name',
     creative: makeCampaign().settings.creative,
   });
@@ -382,7 +388,7 @@ describe('CampaignSettingsEditor owner races (NEXT-E1-11)', () => {
     const user = userEvent.setup();
     const { queryClient } = renderSettings();
     server.use(
-      http.put('/api/stories/presets/:id', async () => HttpResponse.json(presetBody())),
+      http.put('/api/stories/presets/:id', async ({ params }) => HttpResponse.json(presetBody(params.id))),
     );
     await saveFirstPreset(user);
     await waitFor(() => {
@@ -402,9 +408,9 @@ describe('CampaignSettingsEditor owner races (NEXT-E1-11)', () => {
         presetListGets += 1;
         return HttpResponse.json([]);
       }),
-      http.put('/api/stories/presets/:id', async () => {
+      http.put('/api/stories/presets/:id', async ({ params }) => {
         await delay(60);
-        return HttpResponse.json(presetBody());
+        return HttpResponse.json(presetBody(params.id));
       }),
     );
     await saveFirstPreset(user);
@@ -496,5 +502,61 @@ describe('Campaign command domain-409 epoch custody (NEXT-E1-15 D2)', () => {
     expect(queryClient.getQueryData(queryKeys.storySnapshot(viewerId, fixtureIds.storyId))).toBeUndefined();
     // Only the PUT (1) and GET (2) were issued; the late completion allocated nothing.
     expect(allocateStorySnapshotEpoch(queryClient, ownerNow.fence.capture())).toBe(3);
+  });
+});
+
+describe('CampaignSettingsEditor admission custody (PX-E1-06 T03)', () => {
+  const ref = { viewerId, storyId: fixtureIds.storyId, kind: 'snapshot' } as const;
+  function renderGated() {
+    const { queryClient, capture } = newOwner();
+    server.use(
+      http.get('/api/stories/presets/catalogue', () => HttpResponse.json([])),
+      http.get('/api/stories/presets', () => HttpResponse.json([])),
+    );
+    const campaign = makeCampaign();
+    const admission: PlayAdmission = {
+      root: captureResourceGate(queryClient, ref, capture),
+      isCurrentMode: () => true,
+    };
+    const view = render(
+      <OwnerShell><QueryClientProvider client={queryClient}>
+        <CampaignSettingsEditor
+          viewerId={viewerId}
+          story={{ ...makeStorySnapshot(), campaign }}
+          campaign={campaign}
+          onSnapshot={vi.fn()}
+          admission={admission}
+        />
+      </QueryClientProvider></OwnerShell>,
+    );
+    const details = screen.getByText(/Storyteller settings/i).closest('details');
+    if (details) details.open = true;
+    return { queryClient, capture, ...view };
+  }
+
+  it('open gate: one settings PUT per submit with duplicate click guarded', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.put(/\/api\/stories\/[^/]+\/settings\/[^/]+$/, async () => {
+        await delay(30);
+        return HttpResponse.json(makeStorySnapshot());
+      }),
+    );
+    renderGated();
+    const save = screen.getByRole('button', { name: 'Save these settings for the next action' });
+    await user.click(save);
+    await user.click(save);
+    await waitFor(() => expect(sent.filter((r) => r.method === 'PUT').length).toBeGreaterThanOrEqual(1));
+    expect(sent.filter((r) => r.method === 'PUT')).toHaveLength(1);
+  });
+
+  it('refused gate: neither settings save nor preset save reaches transport (negative)', async () => {
+    const user = userEvent.setup();
+    const { queryClient, capture } = renderGated();
+    observeResourceRefusal(queryClient, issueResourceRead(queryClient, ref, capture));
+    await user.click(screen.getByRole('button', { name: 'Save these settings for the next action' }));
+    await user.type(screen.getByLabelText(/Private preset name/i), 'Name');
+    await user.click(screen.getByRole('button', { name: 'Save as a private preset' }));
+    expect(sent.filter((r) => r.method === 'PUT')).toHaveLength(0);
   });
 });

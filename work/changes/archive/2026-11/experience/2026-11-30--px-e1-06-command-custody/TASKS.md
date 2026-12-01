@@ -1,6 +1,6 @@
 # PX-E1-06 | ordered task cards
 
-Read [CHANGE](CHANGE.md) first. Shared contract paths are relative to the group; all source paths repository-relative. Only named writes; no broad audit or redesign. Predecessors must be joined before dispatch.
+Read [CHANGE](../../../../open/player-experience-renewal/2026-11-30--px-e1-06-command-custody/CHANGE.md) first. Shared contract paths are relative to the group; all source paths repository-relative. Only named writes; no broad audit or redesign. Predecessors must be joined before dispatch.
 
 ## T01 | Fence resolution submit, retry and settlement
 

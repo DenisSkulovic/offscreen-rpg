@@ -10,8 +10,15 @@ import {
 import {
   assertCurrentOwner,
   useWebOwnerFence,
+  WebOwnerInactive,
   type OwnerCapture,
 } from '@/src/shared/api/web-owner';
+import {
+  assertAdmission,
+  assertResourceGate,
+  type PlayAdmission,
+} from '@/src/shared/api/resource-read-authority';
+import { readPlayStorySnapshot } from '@/src/shared/api/story-snapshot-query';
 import {
   readSnapshotFromResponse,
   readStorySnapshot,
@@ -29,14 +36,27 @@ type FrozenControlEnvelope = {
   capture: OwnerCapture;
 };
 
+/** One live attempt: the frozen operation plus the exact admission it started under. */
+type Attempt = {
+  envelope: FrozenControlEnvelope;
+  admission: PlayAdmission | undefined;
+};
+
 const unconfirmedMessage =
   'Could not confirm the control. Retry the same request or reload to check saved progress.';
 
-export function useControlCommand(args: { viewerId: string; storyId: string }) {
-  const { viewerId, storyId } = args;
+export function useControlCommand(args: {
+  viewerId: string;
+  storyId: string;
+  /** Exact rendered admission; absent only for legacy standalone owners. */
+  admission?: PlayAdmission;
+}) {
+  const { viewerId, storyId, admission } = args;
   const queryClient = useQueryClient();
   const fence = useWebOwnerFence();
   const envelope = useRef<FrozenControlEnvelope | null>(null);
+  /** Synchronous exclusion authority held through every async continuation. */
+  const attemptRef = useRef<Attempt | null>(null);
   const [error, setError] = useState('');
   const [retryVisible, setRetryVisible] = useState(false);
   const [hasFrozen, setHasFrozen] = useState(false);
@@ -51,6 +71,7 @@ export function useControlCommand(args: { viewerId: string; storyId: string }) {
           storyId,
           capture: completion.capture,
           requestEpoch: completion.requestEpoch,
+          ...(completion.source ? { source: completion.source } : {}),
         },
         completion.snapshot,
       );
@@ -58,33 +79,85 @@ export function useControlCommand(args: { viewerId: string; storyId: string }) {
     [queryClient, viewerId, storyId],
   );
 
-  /** Every continuation is fenced by the operation's own capture. */
-  const isActive = (capture: OwnerCapture) => fence.isCurrent(capture);
+  /** Every continuation is fenced by the operation's own capture and attempt. */
+  const mine = (attempt: Attempt) =>
+    attemptRef.current === attempt &&
+    envelope.current === attempt.envelope &&
+    fence.isCurrent(attempt.envelope.capture);
+  const admitted = (gate: PlayAdmission | undefined) => {
+    if (!gate) return true;
+    try {
+      assertAdmission(queryClient, gate);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const originalOpen = (gate: PlayAdmission | undefined) => {
+    if (!gate) return true;
+    if (!gate.root) return false;
+    try {
+      assertResourceGate(queryClient, gate.root);
+      return true;
+    } catch {
+      return false;
+    }
+  };
 
-  const mutation = useMutation({
+  const { mutateAsync, isPending } = useMutation({
     mutationKey: ['viewer', viewerId, 'story', storyId, 'control-command'],
     networkMode: 'always',
     retry: 0,
-    mutationFn: async (current: FrozenControlEnvelope) => {
-      const { capture } = current;
+    mutationFn: async (attempt: Attempt) => {
+      const { capture } = attempt.envelope;
+      // Immediately before the actual guarded transport.
+      if (!admitted(attempt.admission)) {
+        throw new WebOwnerInactive('Control admission is closed');
+      }
       const epoch = allocateStorySnapshotEpoch(queryClient, capture);
       const response = await submitStoryJson(capture, {
-        url: `/stories/${storyId}/controls/${current.id}`,
-        body: current.body,
+        url: `/stories/${storyId}/controls/${attempt.envelope.id}`,
+        body: attempt.envelope.body,
       });
       assertCurrentOwner(capture);
-      return { response, epoch, capture };
+      return { response, epoch, attempt };
     },
-    onSuccess: async ({ response, epoch, capture }) => {
-      if (!isActive(capture)) {
+    onSuccess: async ({ response, epoch, attempt }) => {
+      const { capture } = attempt.envelope;
+      if (!mine(attempt)) {
+        return;
+      }
+      if (!originalOpen(attempt.admission)) {
+        // Refused completion: keep the frozen operation, no write, clear or feedback.
+        setRetryVisible(true);
         return;
       }
       if (response.status === 409) {
-        // Domain conflict: own epoch allocated before this GET, same capture.
-        const conflictEpoch = allocateStorySnapshotEpoch(queryClient, capture);
-        const snapshot = await readStorySnapshot(capture, storyId);
+        let completion: SnapshotCompletion;
+        if (attempt.admission) {
+          const read = await readPlayStorySnapshot(
+            queryClient,
+            capture,
+            viewerId,
+            storyId,
+          );
+          completion = {
+            capture,
+            requestEpoch: read.requestEpoch,
+            snapshot: read.snapshot,
+            source: read.source,
+          };
+        } else {
+          const conflictEpoch = allocateStorySnapshotEpoch(queryClient, capture);
+          const snapshot = await readStorySnapshot(capture, storyId);
+          completion = { capture, requestEpoch: conflictEpoch, snapshot };
+        }
         assertCurrentOwner(capture);
-        acceptSnapshot({ capture, requestEpoch: conflictEpoch, snapshot });
+        if (!mine(attempt) || !originalOpen(attempt.admission)) {
+          setRetryVisible(true);
+          return;
+        }
+        acceptSnapshot(completion);
         envelope.current = null;
         setHasFrozen(false);
         setRetryVisible(false);
@@ -100,28 +173,51 @@ export function useControlCommand(args: { viewerId: string; storyId: string }) {
       }
       const snapshot = await readSnapshotFromResponse(response);
       assertCurrentOwner(capture);
+      if (!mine(attempt) || !originalOpen(attempt.admission)) {
+        setRetryVisible(true);
+        return;
+      }
       acceptSnapshot({ capture, requestEpoch: epoch, snapshot });
       envelope.current = null;
       setHasFrozen(false);
       setRetryVisible(false);
       setError('');
     },
-    onError: (_error, current) => {
+    onError: (_error, attempt) => {
       // Stale/inactive owner failures (incl. owner-changed 409) produce no effect.
-      if (!isActive(current.capture)) {
+      if (!mine(attempt)) {
         return;
       }
       setRetryVisible(true);
-      setError(unconfirmedMessage);
+      if (originalOpen(attempt.admission) && admitted(attempt.admission)) {
+        setError(unconfirmedMessage);
+      }
     },
   });
+
+  function dispatch(attempt: Attempt) {
+    attemptRef.current = attempt;
+    envelope.current = attempt.envelope;
+    setError('');
+    setRetryVisible(false);
+    void mutateAsync(attempt)
+      .catch(() => {})
+      .finally(() => {
+        if (attemptRef.current === attempt) {
+          attemptRef.current = null;
+        }
+      });
+  }
 
   function submit(input: {
     intervalId: string;
     expectedControlRevision: number;
     action: 'pause' | 'resume';
   }) {
-    if (mutation.isPending || envelope.current) {
+    if (attemptRef.current || envelope.current) {
+      return;
+    }
+    if (!admitted(admission)) {
       return;
     }
     // Captured synchronously before any await; frozen with this operation.
@@ -131,19 +227,19 @@ export function useControlCommand(args: { viewerId: string; storyId: string }) {
     } catch {
       return;
     }
-    envelope.current = {
-      id: crypto.randomUUID(),
-      body: input,
-      capture,
-    };
     setHasFrozen(true);
-    setError('');
-    setRetryVisible(false);
-    mutation.mutate(envelope.current);
+    dispatch({
+      envelope: { id: crypto.randomUUID(), body: input, capture },
+      admission,
+    });
   }
 
   function retryFrozen() {
-    if (!envelope.current || mutation.isPending) {
+    if (!envelope.current || attemptRef.current) {
+      return;
+    }
+    // Deliberate retry under this render's admission; a stale closure is refused.
+    if (!admitted(admission)) {
       return;
     }
     // Explicit user retry of the same frozen operation: keep its capture while
@@ -155,14 +251,12 @@ export function useControlCommand(args: { viewerId: string; storyId: string }) {
       } catch {
         return;
       }
-      envelope.current = frozen;
     }
-    setError('');
-    mutation.mutate(frozen);
+    dispatch({ envelope: frozen, admission });
   }
 
   return {
-    pending: mutation.isPending,
+    pending: isPending,
     error,
     canRetrySame: retryVisible && hasFrozen,
     submit,

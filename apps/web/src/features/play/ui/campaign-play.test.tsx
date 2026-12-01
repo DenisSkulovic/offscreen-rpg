@@ -7,7 +7,11 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { createBrowserQueryClient } from '@/src/shared/api/query-client';
 import { fixtureOfferIds, makeCampaign } from '@/src/test/campaign-fixtures';
 import { makeStorySnapshot } from '@/src/test/story-fixtures';
-import { CampaignPlay } from './campaign-play';
+import {
+  CampaignCommandFeedback,
+  CampaignPlay,
+  CampaignPlayContent,
+} from './campaign-play';
 
 const command = {
   send: vi.fn(),
@@ -177,3 +181,68 @@ describe('CampaignPlay composition', () => {
     expect(previewSource).not.toMatch(/play\/ui\/campaign-play/);
   });
 });
+
+describe('CampaignPlayContent custody split (PX-E1-06 T04)', () => {
+  const story = () => makeStorySnapshot({ resolution: null });
+
+  it('resets the offer-local path on offer change while the command owner is untouched', async () => {
+    const user = userEvent.setup();
+    const view = render(
+      <CampaignPlayContent
+        story={story()}
+        campaign={makeCampaign({ offerId: fixtureOfferIds.offerA })}
+        command={command}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: /Look around/i }));
+    expect(
+      screen.getByRole('button', { name: /Approach the gate/i }),
+    ).toBeInTheDocument();
+    view.rerender(
+      <CampaignPlayContent
+        story={story()}
+        campaign={makeCampaign({ offerId: fixtureOfferIds.offerB })}
+        command={command}
+      />,
+    );
+    expect(
+      screen.queryByRole('button', { name: /Approach the gate/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Look around/i })).toBeInTheDocument();
+    expect(command.send).not.toHaveBeenCalled();
+  });
+
+  it('keeps the offer path when the offer id is unchanged (negative)', async () => {
+    const user = userEvent.setup();
+    const campaign = makeCampaign({ offerId: fixtureOfferIds.offerA });
+    const view = render(
+      <CampaignPlayContent story={story()} campaign={campaign} command={command} />,
+    );
+    await user.click(screen.getByRole('button', { name: /Look around/i }));
+    view.rerender(
+      <CampaignPlayContent story={story()} campaign={campaign} command={command} />,
+    );
+    expect(
+      screen.getByRole('button', { name: /Approach the gate/i }),
+    ).toBeInTheDocument();
+  });
+
+  it('feedback and the frozen retry persist without a campaign offer and call send() with no route', async () => {
+    const user = userEvent.setup();
+    command.retry = true;
+    command.message = 'Could not confirm the result.';
+    render(<CampaignCommandFeedback command={command} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Could not confirm');
+    await user.click(screen.getByRole('button', { name: 'Retry the same request' }));
+    expect(command.send).toHaveBeenCalledTimes(1);
+    expect(command.send).toHaveBeenCalledWith();
+  });
+
+  it('disables retry while the command is busy (negative)', () => {
+    command.retry = true;
+    command.busy = true;
+    render(<CampaignCommandFeedback command={command} />);
+    expect(screen.getByRole('button', { name: 'Retry the same request' })).toBeDisabled();
+  });
+});
+
