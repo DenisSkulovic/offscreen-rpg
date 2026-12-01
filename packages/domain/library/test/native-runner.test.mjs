@@ -21,10 +21,11 @@ const SCOPE = '11111111-1111-4111-8111-111111111111';
 const U = (n) => `${String(n).repeat(8)}-${String(n).repeat(4)}-4${String(n).repeat(3)}-8${String(n).repeat(3)}-${String(n).repeat(12)}`;
 const tmp = () => realpathSync(mkdtempSync(path.join(os.tmpdir(), 'lib-native-runner-')));
 
-function fixtureTarget(phase = 'run') {
+const SCOPE2 = '22222222-2222-4222-8222-222222222222';
+function fixtureTarget(phase = 'run', scopeCount = 1) {
   const dir = tmp();
   const credsPath = path.join(dir, 'creds.json');
-  writeFileSync(credsPath, JSON.stringify({ postgresPassword: 'pw', storage: [{ scopeId: SCOPE, accessKeyId: 'ak', secretAccessKey: 'sk' }] }), { mode: 0o600 });
+  writeFileSync(credsPath, JSON.stringify({ postgresPassword: 'pw', storage: [{ scopeId: SCOPE, accessKeyId: 'ak', secretAccessKey: 'sk' }, ...(scopeCount > 1 ? [{ scopeId: SCOPE2, accessKeyId: 'ak2', secretAccessKey: 'sk2' }] : [])] }), { mode: 0o600 });
   chmodSync(credsPath, 0o600);
   const body = {
     format: T.NATIVE_MANIFEST_FORMAT, sourceSha: SHA, nonce: NONCE, authorizationId: 'auth-1', repoRoot: dir,
@@ -38,14 +39,14 @@ function fixtureTarget(phase = 'run') {
       containerName: 'seaweed', imageId: `registry.local/seaweed@sha256:${'e'.repeat(64)}`, serviceName: 'seaweed', serviceUid: U(6),
       podUid: U(7), replicaSetUid: U(8), servicePort: 8333, localPort: 19000,
       retainedVolumes: [{ pvcName: 'data', pvcUid: U(9), pvName: 'pv-data', pvUid: U(1) }], deploymentId: U(2),
-      scopes: [{ scopeId: SCOPE, bucket: `lib-${NONCE}-00`, region: 'us-east-1', endpoint: 'http://127.0.0.1:19000', namespaceDigest: 'c'.repeat(64) }],
+      scopes: [{ scopeId: SCOPE, bucket: `lib-${NONCE}-00`, region: 'us-east-1', endpoint: 'http://127.0.0.1:19000', namespaceDigest: 'c'.repeat(64) }, ...(scopeCount > 1 ? [{ scopeId: SCOPE2, bucket: `lib-${NONCE}-01`, region: 'us-east-2', endpoint: 'http://127.0.0.1:19000', namespaceDigest: 'b'.repeat(64) }] : [])],
     },
     credentialsFile: credsPath,
     resource: { postgresMemoryBytes: 2 * 1024 ** 3, postgresDiskBytes: 8 * 1024 ** 3, storageMemoryBytes: 768 * 1024 ** 2, storageDiskBytes: 2 * 1024 ** 3 },
     permissions: { preflight: true, migrate: true, run: true, restart: true },
   };
   const manifest = { ...body, manifestDigest: T.computeManifestDigest(body) };
-  return { dir, manifest, target: T.authorizeTarget(manifest, phase, { hasJournal: phase === 'resume' }) };
+  return { dir, manifest, credsPath, target: T.authorizeTarget(manifest, phase, { hasJournal: phase === 'resume' }) };
 }
 
 const run = (argv) => spawnSync(process.execPath, [RUNNER, ...argv], { encoding: 'utf8', env: { PATH: '' } });
@@ -325,5 +326,414 @@ describe('orchestrateRestart (fake kubectl)', () => {
     const exec = (command, argv) => { calls.push([...argv]); return argv.includes('patch') ? { status: 1, stdout: '', stderr: 'conflict' } : { status: 0, stdout: JSON.stringify(dep), stderr: '' }; };
     assert.throws(() => R.orchestrateRestart(T, manifest, exec, 'run'), { code: 'exec-failed' });
     assert.ok(!calls.some((a) => a.includes('rollout')));
+  });
+});
+
+
+// ------------------------------------------------------------------ R12-02 part 2: host wiring (fake owned SQL/runner)
+
+const S = await import('../test-dist/fixtures/schema.js');
+const P = await import('../test-dist/fixtures/native-policy.js');
+const O = await import('../test-dist/fixtures/native-observations.js');
+const MODS = { t: T, j: J, schema: S, policy: P, obs: O };
+const EXECUTOR = U(2);
+const identityRow = (m) => [m.postgres.dbName, m.postgres.role, T.POSTGRES_SERVER_VERSION_NUM, 'UTF8', m.postgres.dataDir, m.postgres.systemIdentifier, m.postgres.databaseOid];
+
+/** Fake owned SQL session: answers the catalog/allocation probes from a state object, records every statement. */
+function fakeSql(log, o = {}) {
+  const state = { present: [...(o.present ?? [])], library: o.library ?? ['library_release', 'library_root'], libraryRows: o.libraryRows ?? [], alloc: o.alloc ?? null };
+  const sql = {
+    state,
+    async query(text) {
+      log.push(text.replace(/\s+/g, ' ').slice(0, 70));
+      if (o.failOn && o.failOn.test(text)) throw Object.assign(new Error('boom'), { code: '42P07' });
+      if (/FROM pg_class/.test(text) && /fixture\\_%/.test(text)) return { rows: state.present.map((name) => ({ name })), rowCount: state.present.length };
+      if (/FROM pg_class/.test(text) && /library\\_%/.test(text)) return { rows: state.library.map((name) => ({ name })), rowCount: state.library.length };
+      const ex = /EXISTS \(SELECT 1 FROM "([a-z_]+)"\)/.exec(text);
+      if (ex) return { rows: [{ present: state.libraryRows.includes(ex[1]) }], rowCount: 1 };
+      if (/FROM fixture_allocation/.test(text)) return { rows: state.alloc ? [state.alloc] : [], rowCount: state.alloc ? 1 : 0 };
+      if (/^\s*INSERT INTO fixture_allocation/.test(text)) {
+        state.alloc = o.initialAlloc ?? { id: 1, max_bytes: S.FIXTURE_MAX_BYTES.toString(), used_bytes: '4096', owner_reserved_count: 0, opening_reserved_count: 0, reference_reserved_count: 0, operation_reserved_count: 0, campaign_reserved_count: 0 };
+        state.present = S.fixtureSchemaCreateStatements().map((x) => /CREATE TABLE IF NOT EXISTS ([a-z_]+)/.exec(x)?.[1]).filter(Boolean);
+      }
+      return { rows: [], rowCount: 1 };
+    },
+    close: async () => { log.push('sql-close'); },
+  };
+  return sql;
+}
+const mutating = (log) => log.filter((x) => /^(BEGIN|COMMIT|ROLLBACK|CREATE|INSERT|SET LOCAL)/.test(x));
+const deadlineFor = (ms = 60_000) => R.createMonotonicDeadline(ms);
+const boot = (sql, over = {}) => R.bootstrapFixtureSchema({ mode: 'cases', phase: 'run', openSql: async () => sql, schema: S, policy: P, deadline: deadlineFor(), ...over });
+const FRESH_ALLOC = { id: 1, max_bytes: '67108864', used_bytes: '4096', owner_reserved_count: 0, opening_reserved_count: 0, reference_reserved_count: 0, operation_reserved_count: 0, campaign_reserved_count: 0 };
+
+describe('fixture schema bootstrap (fake owned SQL)', () => {
+  it('fresh run: one transaction with the full policy, setupFixtureSchema DDL, verified singleton (4096 / schema max), then COMMIT', async () => {
+    const log = [];
+    const sql = fakeSql(log);
+    const r = await boot(sql);
+    assert.deepEqual(r, { action: 'initialized', usedBytes: '4096', maxBytes: '67108864' });
+    const m = mutating(log);
+    assert.equal(m[0], 'BEGIN ISOLATION LEVEL READ COMMITTED READ WRITE');
+    assert.deepEqual(m.slice(1, 4), ['SET LOCAL statement_timeout = 10000', 'SET LOCAL lock_timeout = 1000', 'SET LOCAL idle_in_transaction_session_timeout = 15000']);
+    assert.ok(m.filter((x) => x.startsWith('CREATE')).length >= 11);
+    assert.ok(m.some((x) => x.startsWith('INSERT INTO fixture_allocation')));
+    assert.equal(m.at(-1), 'COMMIT');
+    assert.ok(!m.includes('ROLLBACK'));
+    assert.equal(log.at(-1), 'sql-close');
+    // every probe precedes the BEGIN: nothing was initialized before the preexisting checks
+    assert.ok(log.indexOf('BEGIN ISOLATION LEVEL READ COMMITTED READ WRITE') > log.findIndex((x) => x.includes('EXISTS')));
+  });
+
+  it('the policy helper carries every TransactionPolicy field (retry other than none and bad bounds refuse)', () => {
+    const pol = P.nativeSchemaSetupPolicy();
+    assert.deepEqual([pol.workload, pol.isolation, pol.readOnly, pol.retry], ['worker', 'read committed', false, 'none']);
+    assert.throws(() => P.policyTransactionSql({ ...pol, retry: 'safe' }), /invalid-policy-retry/);
+    assert.throws(() => P.policyTransactionSql({ ...pol, lockTimeoutMs: 0 }), /invalid-policy-lock/);
+  });
+
+  for (const [name, o, code] of [
+    ['preexisting allocation', { present: ['fixture_allocation', 'fixture_owner'], alloc: FRESH_ALLOC }, 'fixture-schema-preexisting'],
+    ['partial fixture relation', { present: ['fixture_owner'] }, 'fixture-schema-partial'],
+    ['retained Library state', { libraryRows: ['library_root'] }, 'library-state-preexisting'],
+    ['no migrated Library relation', { library: [] }, 'migrations-absent'],
+  ]) {
+    it(`fresh run rejects ${name} and issues no BEGIN/DDL/INSERT (no adoption)`, async () => {
+      const log = [];
+      await assert.rejects(() => boot(fakeSql(log, o)), { code });
+      assert.deepEqual(mutating(log), []);
+      assert.equal(log.at(-1), 'sql-close');
+    });
+  }
+
+  it('setup failure rolls back, never commits, and surfaces a bounded code (no SQL text, no secret)', async () => {
+    const log = [];
+    await assert.rejects(() => boot(fakeSql(log, { failOn: /^\s*CREATE TABLE IF NOT EXISTS fixture_intent/ })), (e) => e.code === 'fixture-setup-failed' && !/CREATE|pw|sk/.test(e.message));
+    const m = mutating(log);
+    assert.equal(m.at(-1), 'ROLLBACK');
+    assert.ok(!m.includes('COMMIT'));
+  });
+
+  it('a wrong initial singleton (used != 4096) rolls back before commit', async () => {
+    const log = [];
+    await assert.rejects(() => boot(fakeSql(log, { initialAlloc: { ...FRESH_ALLOC, used_bytes: '0' } })), { code: 'fixture-allocation-initial-mismatch' });
+    assert.ok(!mutating(log).includes('COMMIT'));
+    assert.equal(mutating(log).at(-1), 'ROLLBACK');
+  });
+
+  it('a failed ROLLBACK is its own failure code, not a silent pass', async () => {
+    const log = [];
+    const sql = fakeSql(log, { failOn: /^(CREATE TABLE IF NOT EXISTS fixture_owner|ROLLBACK)/ });
+    await assert.rejects(() => boot(sql), { code: 'fixture-setup-rollback-failed' });
+  });
+
+  it('resume verifies the exact existing singleton and never initializes', async () => {
+    const tables = S.fixtureSchemaCreateStatements().map((x) => /CREATE TABLE IF NOT EXISTS ([a-z_]+)/.exec(x)?.[1]).filter(Boolean);
+    const log = [];
+    const r = await boot(fakeSql(log, { present: tables, alloc: { ...FRESH_ALLOC, used_bytes: '8192' } }), { phase: 'resume' });
+    assert.deepEqual([r.action, r.usedBytes], ['verified', '8192']);
+    assert.deepEqual(mutating(log), []);
+    for (const [bad, code] of [
+      [{ present: tables.slice(1), alloc: FRESH_ALLOC }, 'fixture-schema-incomplete'],
+      [{ present: tables, alloc: null }, 'fixture-allocation-not-singleton'],
+      [{ present: tables, alloc: { ...FRESH_ALLOC, max_bytes: '1' } }, 'fixture-allocation-max-mismatch'],
+      [{ present: tables, alloc: { ...FRESH_ALLOC, used_bytes: '100' } }, 'fixture-allocation-used-invalid'],
+      [{ present: [], alloc: null }, 'fixture-schema-incomplete'],
+    ]) {
+      const l = [];
+      await assert.rejects(() => boot(fakeSql(l, bad), { phase: 'resume' }), { code });
+      assert.deepEqual(mutating(l), []);
+    }
+  });
+
+  it('stress opens no SQL session and initializes nothing', async () => {
+    let opened = 0;
+    const r = await boot(fakeSql([]), { mode: 'stress', openSql: async () => { opened += 1; throw new Error('opened'); } });
+    assert.equal(r.action, 'none');
+    assert.equal(opened, 0);
+  });
+
+  it('an exhausted deadline stops before BEGIN', async () => {
+    const log = [];
+    const gone = R.createMonotonicDeadline(0);
+    await assert.rejects(() => boot(fakeSql(log), { deadline: gone }), { code: 'deadline-expired' });
+    assert.deepEqual(mutating(log), []);
+  });
+});
+
+describe('namespace mapping (original / swapped, credential redaction)', () => {
+  it('original mapping is the manifest scope + its own credential; credentials are not mutated', () => {
+    const { manifest, target } = fixtureTarget('run', 2);
+    const before = JSON.stringify(target.credentials);
+    const original = R.buildOriginalNamespaces(manifest, target.credentials);
+    assert.deepEqual(original.map((n) => [n.scopeId, n.bucket, n.region, n.credentials.accessKeyId]), [[SCOPE, `lib-${NONCE}-00`, 'us-east-1', 'ak'], [SCOPE2, `lib-${NONCE}-01`, 'us-east-2', 'ak2']]);
+    assert.ok(original.every((n) => !('scopeId' in n.credentials) && n.deploymentId === manifest.storage.deploymentId));
+    assert.equal(JSON.stringify(target.credentials), before);
+  });
+
+  it('swapped exchanges the complete descriptor+credential set, retains scopeIds, leaves originals unmutated', () => {
+    const { manifest, target } = fixtureTarget('run', 2);
+    const original = R.buildOriginalNamespaces(manifest, target.credentials);
+    const snapshot = JSON.stringify(original);
+    const sw = R.buildSwappedNamespaces(original);
+    assert.equal(JSON.stringify(original), snapshot);
+    const [a, b] = original;
+    assert.deepEqual(sw[0], { scopeId: a.scopeId, deploymentId: b.deploymentId, endpoint: b.endpoint, region: b.region, bucket: b.bucket, credentials: { ...b.credentials } });
+    assert.deepEqual(sw[1], { scopeId: b.scopeId, deploymentId: a.deploymentId, endpoint: a.endpoint, region: a.region, bucket: a.bucket, credentials: { ...a.credentials } });
+    // never bucket-only rotation: bucket, region and credential all moved together
+    assert.notEqual(sw[0].credentials.accessKeyId, a.credentials.accessKeyId);
+    assert.equal(sw[0].credentials.accessKeyId, 'ak2');
+    assert.equal(sw[0].region, 'us-east-2');
+    assert.throws(() => { a.bucket = 'x'; }, TypeError);
+  });
+
+  it('fewer than two owned scopes refuse to construct swapped; indistinguishable scopes refuse', () => {
+    const { manifest, target } = fixtureTarget('run', 1);
+    const original = R.buildOriginalNamespaces(manifest, target.credentials);
+    assert.throws(() => R.buildSwappedNamespaces(original), { code: 'swap-requires-two-owned-scopes' });
+    assert.throws(() => R.buildSwappedNamespaces([]), { code: 'swap-requires-two-owned-scopes' });
+    assert.throws(() => R.buildSwappedNamespaces([original[0], { ...original[0], scopeId: SCOPE2 }]), { code: 'swap-descriptors-indistinguishable' });
+  });
+
+  it('a scope without its credential refuses (no unowned or guessed credential)', () => {
+    const { manifest, target } = fixtureTarget('run', 2);
+    assert.throws(() => R.buildOriginalNamespaces(manifest, { ...target.credentials, storage: target.credentials.storage.slice(0, 1) }), { code: 'scope-credential-missing' });
+  });
+
+  it('receipt description carries no credential value', () => {
+    const { manifest, target } = fixtureTarget('run', 2);
+    const original = R.buildOriginalNamespaces(manifest, target.credentials);
+    const text = JSON.stringify([R.describeNamespacesForReceipt(original), R.describeNamespacesForReceipt(R.buildSwappedNamespaces(original))]);
+    for (const secret of ['ak', 'sk', 'ak2', 'sk2', 'accessKeyId', 'secretAccessKey']) assert.ok(!text.includes(`"${secret}"`) && !text.includes(`:"${secret}`), secret);
+    assert.ok(text.includes('[redacted]'));
+  });
+});
+
+describe('worker deadline (remaining allowance, never renewed)', () => {
+  const ENV = 'OFFSCREEN_LIBRARY_NATIVE_DEADLINE_EPOCH_MS';
+  it('supervisor deadline is an integer from the remaining allowance, not a fresh 45 minutes', () => {
+    let t0 = 0;
+    const run = R.createMonotonicDeadline(60_000, () => t0);
+    t0 = 59_999.4;
+    const epoch = R.supervisorDeadlineEpochMs(run, 1_000_000);
+    assert.ok(Number.isSafeInteger(epoch));
+    assert.ok(epoch <= 1_000_001 && epoch >= 1_000_000);
+  });
+
+  it('worker clips to what is left; a later phase gets less, not a renewal', () => {
+    const calls = [];
+    const mk = (ms) => { calls.push(ms); return R.createMonotonicDeadline(ms); };
+    const env = { [ENV]: '1060000' };
+    const first = R.workerRunDeadline(env, 1_000_000, 45 * 60_000, mk);
+    const second = R.workerRunDeadline(env, 1_050_000, 45 * 60_000, mk);
+    assert.deepEqual(calls, [60_000, 10_000]);
+    assert.equal(first.deadlineEpochMs, 1_060_000);
+    assert.equal(second.deadlineEpochMs, 1_060_000);
+  });
+
+  for (const [name, env, now, code] of [
+    ['missing', {}, 1, 'deadline-missing'],
+    ['non-integer', { [ENV]: '1.5e6' }, 1, 'deadline-missing'],
+    ['expired', { [ENV]: '100' }, 100, 'deadline-expired'],
+    ['beyond one run allowance', { [ENV]: String(10 + 45 * 60_000 + 1) }, 10, 'deadline-exceeds-allowance'],
+  ]) {
+    it(`refuses ${name}`, () => assert.throws(() => R.workerRunDeadline(env, now, 45 * 60_000), { code }));
+  }
+});
+
+describe('closeWorkerHost (services before database; incomplete shutdown is a failure)', () => {
+  const composedOf = (log, id, over = {}) => ({ service: { close: async () => { log.push(`service-${id}`); if (over.fail) throw new Error('x'); if (over.hang) await new Promise(() => {}); } } });
+  const ledgerOf = (items) => ({ retained: () => items.map((composed, i) => ({ compositionId: `comp-${i + 1}`, composed })) });
+  const database = (log) => ({ close: async () => { log.push('database'); } });
+
+  it('awaits every retained service close, in order, before the database close', async () => {
+    const log = [];
+    const slow = { service: { close: () => new Promise((resolve) => setTimeout(() => { log.push('service-slow'); resolve(); }, 20)) } };
+    const out = await R.closeWorkerHost({ ledger: ledgerOf([slow, composedOf(log, 2)]), database: database(log) });
+    assert.equal(out.ok, true);
+    assert.deepEqual(log.at(-1), 'database');
+    assert.deepEqual(new Set(log.slice(0, 2)), new Set(['service-slow', 'service-2']));
+    assert.deepEqual(out.services.map((x) => x.status), ['closed', 'closed']);
+    assert.equal(out.database.status, 'closed');
+  });
+
+  it('a failed service still lets the others finish and the database close, but the outcome is not ok', async () => {
+    const log = [];
+    const out = await R.closeWorkerHost({ ledger: ledgerOf([composedOf(log, 1, { fail: true }), composedOf(log, 2)]), database: database(log) });
+    assert.equal(out.ok, false);
+    assert.deepEqual(out.services.map((x) => x.status), ['failed', 'closed']);
+    assert.equal(log.at(-1), 'database');
+  });
+
+  it('a retained composition without a closable service (or never retained) is incomplete', async () => {
+    const log = [];
+    const out = await R.closeWorkerHost({ ledger: ledgerOf([undefined, { service: {} }]), database: database(log) });
+    assert.equal(out.ok, false);
+    assert.deepEqual(out.services.map((x) => x.status), ['missing-close', 'missing-close']);
+  });
+
+  it('a hung service times out, the database is NOT closed under it, and the result is not ok', async () => {
+    const log = [];
+    const out = await R.closeWorkerHost({ ledger: ledgerOf([composedOf(log, 1, { hang: true })]), database: database(log), closeMs: 30 });
+    assert.equal(out.ok, false);
+    assert.equal(out.services[0].status, 'timeout');
+    assert.equal(out.database.status, 'not-attempted');
+    assert.ok(!log.includes('database'));
+  });
+
+  it('a failing database close is recorded as failure', async () => {
+    const out = await R.closeWorkerHost({ ledger: ledgerOf([]), database: { close: async () => { throw new Error('db'); } } });
+    assert.equal(out.ok, false);
+    assert.equal(out.database.status, 'failed');
+  });
+});
+
+describe('assembleWorkerHost (ordering and refusal; fake effects)', () => {
+  function setup({ phase = 'run', scopes = 1, selection = { case: 'a2-historical-asof-filter-cursor' }, journalOver = {}, receiptSel, sqlOver = {} } = {}) {
+    const { manifest, target } = fixtureTarget(phase, scopes);
+    const sel = J.resolveNativeSelection(selection);
+    const log = [];
+    const journal = { ...T.newJournal(manifest), phases: [{ phase, startedAt: 'now' }], ...journalOver };
+    const receipt = { selection: receiptSel ?? { kind: sel.kind, id: sel.id } };
+    const tables = S.fixtureSchemaCreateStatements().map((x) => /CREATE TABLE IF NOT EXISTS ([a-z_]+)/.exec(x)?.[1]).filter(Boolean);
+    const sqls = [];
+    const input = (over = {}) => ({
+      mods: MODS, parsed: { phase, manifest: '/m.json' }, selection: sel, manifest, journal, receipt,
+      env: { OFFSCREEN_LIBRARY_NATIVE_EXECUTOR_ID: EXECUTOR, OFFSCREEN_LIBRARY_NATIVE_DEADLINE_EPOCH_MS: String(Date.now() + 120_000), ...(over.env ?? {}) },
+      d: {
+        log: (x) => log.push(x), nowEpochMs: () => Date.now(),
+        openSql: async () => { const s = fakeSql(log, phase === 'resume' ? { present: tables, alloc: FRESH_ALLOC, ...sqlOver } : sqlOver); sqls.push(s); return s; },
+        pgIdentity: async () => { log.push('pg-identity'); return identityRow(manifest); },
+        journeyManifestDigest: () => 'j'.repeat(64),
+        freeDiskBytes: () => async () => 1,
+        createDatabase: () => { log.push('create-database'); return { db: {}, withClient() {}, checkConnection() {}, telemetrySnapshot() {}, close: async () => { log.push('database-close'); }, transaction: () => { throw new Error('no tx'); } }; },
+        ...(over.d ?? {}),
+      },
+    });
+    return { log, input, sel, manifest, sqls };
+  }
+
+  it('order: authorized -> current identity -> fresh schema (BEGIN..COMMIT) -> database -> host; the origin ledger is wired (no stub)', async () => {
+    const { log, input } = setup();
+    const ctx = await R.assembleWorkerHost(input());
+    const at = (x) => log.findIndex((l) => l === x || l.startsWith(x));
+    assert.ok(at('authorized') < at('pg-identity'));
+    assert.ok(at('pg-identity') < at('BEGIN'));
+    assert.ok(at('BEGIN') < at('COMMIT'));
+    assert.ok(at('COMMIT') < at('create-database'));
+    assert.ok(at('create-database') < at('host'));
+    assert.equal(ctx.bootstrap.action, 'initialized');
+    assert.ok(Number.isSafeInteger(ctx.deadlineEpochMs));
+    // origin counts are the real ledger: zero-initialized scopes, then a real observer event is counted
+    assert.deepEqual(await ctx.host.originCounts(), { [SCOPE]: { get: 0, head: 0, put: 0, other: 0 } });
+    const composed = ctx.host.compose({ barrier: null, variant: 'original' });
+    composed.observeOrigin({ scopeId: SCOPE, sequence: 1, event: 'send-start', method: 'PUT' });
+    assert.equal((await ctx.host.originCounts())[SCOPE].put, 1);
+    // one retained service closes before the database
+    const closed = await ctx.close();
+    assert.equal(closed.ok, true);
+    assert.equal(closed.services.length, 1);
+    assert.equal(log.at(-1), 'database-close');
+    assert.ok(!JSON.stringify(ctx.namespaces).includes('"sk"') && !JSON.stringify(ctx.namespaces).includes('"ak"'));
+  });
+
+  it('single owned scope: original works, swapped composition is refused, nothing is mutated', async () => {
+    const { input } = setup({ scopes: 1 });
+    const ctx = await R.assembleWorkerHost(input());
+    assert.throws(() => ctx.host.compose({ barrier: null, variant: 'swapped' }), { code: 'swapped-namespace-unavailable' });
+    assert.equal(ctx.namespaces.swapped.length, 0);
+  });
+
+  it('two owned scopes: swapped composition is available', async () => {
+    const { input } = setup({ scopes: 2 });
+    const ctx = await R.assembleWorkerHost(input());
+    ctx.host.compose({ barrier: null, variant: 'swapped' });
+    assert.equal(ctx.namespaces.swapped.length, 2);
+    assert.equal(ctx.namespaces.swapped[0].scopeId, SCOPE);
+    assert.equal(ctx.namespaces.swapped[0].bucket, `lib-${NONCE}-01`);
+    await ctx.close();
+  });
+
+  it('resume verifies only: no BEGIN/DDL/INSERT', async () => {
+    const { log, input } = setup({ phase: 'resume', selection: { group: 'journey' } });
+    const ctx = await R.assembleWorkerHost(input());
+    assert.equal(ctx.bootstrap.action, 'verified');
+    assert.deepEqual(mutating(log), []);
+  });
+
+  it('stress: no identity probe, no SQL session at assembly, no database, no schema, no service', async () => {
+    const { log, input } = setup({ selection: { group: 'stress' } });
+    const ctx = await R.assembleWorkerHost(input());
+    assert.ok(ctx.planHost && !ctx.host);
+    assert.ok(!log.includes('pg-identity') && !log.includes('create-database'));
+    assert.deepEqual(mutating(log), []);
+    assert.equal((await ctx.close()).ok, true);
+  });
+
+  for (const [name, over, code] of [
+    ['journal for another manifest', { journalOver: { manifestDigest: 'f'.repeat(64) } }, 'journal-mismatch'],
+    ['journal holder unknown', { journalOver: { holderUnknown: true } }, 'holder-unknown'],
+    ['no open journal phase', { journalOver: { phases: [] } }, 'journal-phase-mismatch'],
+    ['ended journal phase', { journalOver: { phases: [{ phase: 'run', startedAt: 'a', endedAt: 'b' }] } }, 'journal-phase-mismatch'],
+    ['other selection than the receipt', { receiptSel: { kind: 'case', id: 'a3-opening-reserve-before-origin' } }, 'journal-selection-mismatch'],
+  ]) {
+    it(`refuses ${name} before any identity/SQL/database effect`, async () => {
+      const { log, input } = setup(over);
+      await assert.rejects(() => R.assembleWorkerHost(input()), { code });
+      assert.deepEqual(log, []);
+    });
+  }
+
+  it('missing or expired supervisor deadline refuses before identity/SQL/database; missing executor id refuses before database', async () => {
+    const a = setup();
+    await assert.rejects(() => R.assembleWorkerHost(a.input({ env: { OFFSCREEN_LIBRARY_NATIVE_DEADLINE_EPOCH_MS: '1' } })), { code: 'deadline-expired' });
+    assert.ok(!a.log.includes('pg-identity'));
+    const b = setup();
+    await assert.rejects(() => R.assembleWorkerHost(b.input({ env: { OFFSCREEN_LIBRARY_NATIVE_EXECUTOR_ID: '' } })), { code: 'executor-id-missing' });
+    assert.ok(!b.log.includes('create-database'));
+  });
+
+  it('an identity mismatch stops before the schema is touched', async () => {
+    const { log, input, manifest } = setup();
+    await assert.rejects(() => R.assembleWorkerHost(input({ d: { pgIdentity: async () => { log.push('pg-identity'); return [...identityRow(manifest).slice(0, 6), 'other']; } } })), { code: 'identity-mismatch' });
+    assert.deepEqual(mutating(log), []);
+  });
+
+  it('preexisting schema stops the worker: no database is created, no host is returned', async () => {
+    const { log, input } = setup({ sqlOver: { present: ['fixture_allocation'], alloc: FRESH_ALLOC } });
+    await assert.rejects(() => R.assembleWorkerHost(input()), { code: 'fixture-schema-preexisting' });
+    assert.ok(!log.includes('create-database'));
+  });
+
+  it('supervisor flow: migrate happens before the worker, and the worker initializes the schema only after it', async () => {
+    const { dir, target } = fixtureTarget('run');
+    const { log, input } = setup();
+    const shared = [];
+    const w = input({ d: { log: (x) => shared.push(`w:${x}`) } });
+    const deps = fakeDeps(shared, { deps: { runWorker: async (phase) => {
+      shared.push(`worker:${phase}`);
+      await R.assembleWorkerHost(w);
+      return { result: { ok: true, exited: true, exitCode: 0, signal: null, reason: 'exit', uncertainRemote: false }, messages: [{ type: 'selection-receipt', receipt: { status: 'HOLD' } }] };
+    } } });
+    await R.executeSelection({
+      t: T, j: J, target, selection: J.resolveNativeSelection({ case: 'a2-historical-asof-filter-cursor' }), phase: 'run', journal: null,
+      journalPath: path.join(dir, 'm.json.journal.json'), receiptPath: path.join(dir, 'm.json.receipt.json'), deps,
+    });
+    const idx = (x) => shared.findIndex((l) => l === x || l.startsWith(x));
+    assert.ok(idx('preflight:manifest') < idx('migrate'));
+    assert.ok(idx('migrate') < idx('worker:run'));
+    assert.ok(idx('worker:run') < idx('w:authorized'));
+    assert.ok(idx('w:authorized') < idx('w:identity'));
+    assert.ok(idx('w:identity') < idx('w:schema-begin'));
+    assert.ok(idx('w:schema-commit') < idx('w:host'));
+    void log;
+  });
+});
+
+describe('real worker source carries no origin stub', () => {
+  it('the supervisor sets the epoch deadline env from the remaining allowance and the worker no longer throws the probe stub', () => {
+    const src = readFileSync(RUNNER, 'utf8');
+    assert.ok(!src.includes('origin-probe-unimplemented'));
+    assert.ok(src.includes('supervisorDeadlineEpochMs(run, Date.now())'));
   });
 });

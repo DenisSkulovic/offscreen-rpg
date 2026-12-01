@@ -16,10 +16,14 @@ const __dirname = path.dirname(__filename);
 
 const TARGET_MODULE = path.resolve(__dirname, '../test-dist/fixtures/native-target.js');
 const JOURNEY_MODULE = path.resolve(__dirname, '../test-dist/fixtures/native-journey.js');
+const SCHEMA_MODULE = path.resolve(__dirname, '../test-dist/fixtures/schema.js');
+const POLICY_MODULE = path.resolve(__dirname, '../test-dist/fixtures/native-policy.js');
+const OBSERVATIONS_MODULE = path.resolve(__dirname, '../test-dist/fixtures/native-observations.js');
 const RUNNER_SCRIPT = __filename;
 
 const WORKER_IPC_ENV = 'OFFSCREEN_LIBRARY_NATIVE_IPC';
 const SESSION_NONCE_ENV = 'OFFSCREEN_LIBRARY_NATIVE_SESSION_NONCE';
+const DEADLINE_EPOCH_ENV = 'OFFSCREEN_LIBRARY_NATIVE_DEADLINE_EPOCH_MS';
 
 export const RUN_DEADLINE_MS_EXPORT = 45 * 60 * 1000;
 export const BARRIER_DEADLINE_MS_EXPORT = 15_000;
@@ -330,7 +334,10 @@ async function openOwnedSql(t, target, label) {
   });
   await client.connect();
   return {
-    query: async (text, values) => ({ rows: (await client.query(text, values ? [...values] : undefined)).rows }),
+    query: async (text, values) => {
+      const r = await client.query(text, values ? [...values] : undefined);
+      return { rows: r.rows, rowCount: r.rowCount };
+    },
     close: async () => { await client.end().catch(() => {}); },
   };
 }
@@ -345,53 +352,300 @@ function freeDiskBytesOf(t, manifest, run) {
   };
 }
 
-/** Builds the injected host from the verified manifest only. Source-only: never exercised offline. */
-async function buildWorkerHost(parsed, t, j, selection) {
-  const manifest = t.readManifestFile(parsed.manifest);
-  const journal = t.parseJournalJson(fs.readFileSync(journalPathOf(parsed.manifest), 'utf8'));
-  if (journal.manifestDigest !== manifest.manifestDigest) throw new t.NativeTargetError('journal-mismatch', 'journal does not belong to this manifest');
+export class WorkerHostError extends Error {
+  constructor(code, message = code) {
+    super(message);
+    this.name = 'WorkerHostError';
+    this.code = code;
+  }
+}
+
+// ---- namespace mapping (R12-02 B). Credentials live only in the returned descriptors, never in receipts.
+
+/** Original descriptors: verified manifest scope + the credential of that same scope. Frozen. */
+export function buildOriginalNamespaces(manifest, credentials) {
+  const st = manifest.storage;
+  return st.scopes.map((s) => {
+    const c = credentials.storage.find((x) => x.scopeId === s.scopeId);
+    if (c === undefined) throw new WorkerHostError('scope-credential-missing', 'an owned scope has no credential');
+    const { scopeId: _scope, ...creds } = c;
+    return Object.freeze({
+      scopeId: s.scopeId, deploymentId: st.deploymentId, endpoint: s.endpoint, region: s.region, bucket: s.bucket,
+      credentials: Object.freeze({ ...creds }),
+    });
+  });
+}
+
+/**
+ * Swapped descriptors: the COMPLETE endpoint/region/bucket/credential set of two owned scopes is exchanged
+ * while each keeps its asserted scopeId. Fewer than two owned scopes (or indistinguishable ones) refuse.
+ * Originals are never mutated; any further scope is passed through unchanged.
+ */
+export function buildSwappedNamespaces(original) {
+  if (!Array.isArray(original) || original.length < 2) throw new WorkerHostError('swap-requires-two-owned-scopes');
+  const [a, b] = original;
+  if (a.bucket === b.bucket && a.endpoint === b.endpoint) throw new WorkerHostError('swap-descriptors-indistinguishable');
+  const take = (keep, from) => Object.freeze({
+    scopeId: keep.scopeId, deploymentId: from.deploymentId, endpoint: from.endpoint, region: from.region, bucket: from.bucket,
+    credentials: Object.freeze({ ...from.credentials }),
+  });
+  return [take(a, b), take(b, a), ...original.slice(2)];
+}
+
+/** Receipt-safe view: no credential value, only a fixed marker. */
+export function describeNamespacesForReceipt(list) {
+  return list.map((n) => ({ scopeId: n.scopeId, endpoint: n.endpoint, region: n.region, bucket: n.bucket, credentials: '[redacted]' }));
+}
+
+// ---- bounded host lifetime (R12-02 A / deadline)
+
+/**
+ * The worker never renews the allowance: it receives the supervisor's absolute epoch deadline (computed
+ * from the supervisor's REMAINING allowance) and clips its own monotonic deadline to what is left.
+ */
+export function workerRunDeadline(env, nowEpochMs, runMs, mkDeadline = createMonotonicDeadline) {
+  const raw = env[DEADLINE_EPOCH_ENV];
+  if (typeof raw !== 'string' || !/^[0-9]{1,16}$/.test(raw)) throw new WorkerHostError('deadline-missing', 'supervisor deadline absent or malformed');
+  const deadlineEpochMs = Number(raw);
+  const remaining = deadlineEpochMs - nowEpochMs;
+  if (!Number.isSafeInteger(deadlineEpochMs) || remaining <= 0) throw new WorkerHostError('deadline-expired', 'supervisor allowance is exhausted');
+  if (remaining > runMs) throw new WorkerHostError('deadline-exceeds-allowance', 'supervisor deadline exceeds one run allowance');
+  return { deadlineEpochMs, deadline: mkDeadline(remaining) };
+}
+
+/** Integer epoch deadline from the supervisor's remaining allowance (never a fresh 45 minutes). */
+export const supervisorDeadlineEpochMs = (run, nowEpochMs) => Math.floor(nowEpochMs + run.remainingMs());
+
+const settleClose = (fn, closeMs) => new Promise((resolve) => {
+  let done = false;
+  const finish = (status, error) => {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    resolve(error === undefined ? { status } : { status, error: String(error?.name ?? 'Error') });
+  };
+  const timer = setTimeout(() => finish('timeout'), closeMs);
+  try {
+    Promise.resolve(fn()).then(() => finish('closed'), (e) => finish('failed', e));
+  } catch (e) {
+    finish('failed', e);
+  }
+});
+
+/**
+ * Close sequence: EVERY retained composed service close is awaited (service.close(), which drains
+ * in-flight work and closes only the owned transport) before the caller-owned database is closed. A
+ * service that has no close, failed or timed out makes the shutdown incomplete (ok=false); a timed-out
+ * service also prevents the database close. Outcomes carry statuses and error names only.
+ */
+export async function closeWorkerHost({ ledger, database, closeMs = 5000 }) {
+  const retained = ledger === undefined ? [] : ledger.retained();
+  const services = await Promise.all(retained.map(async ({ compositionId, composed }) => {
+    const service = composed?.service;
+    if (service === undefined || typeof service.close !== 'function') return { compositionId, status: 'missing-close' };
+    return { compositionId, ...(await settleClose(() => service.close(), closeMs)) };
+  }));
+  const stuck = services.some((x) => x.status === 'timeout');
+  let databaseOutcome = { status: 'not-attempted' };
+  if (database !== undefined && !stuck) databaseOutcome = await settleClose(() => database.close(), closeMs);
+  const ok = services.every((x) => x.status === 'closed') && (database === undefined || databaseOutcome.status === 'closed');
+  return { ok, services, database: databaseOutcome };
+}
+
+// ---- fixture schema bootstrap (R12-02 C)
+
+const fixtureTableNames = (schema) => schema.fixtureSchemaCreateStatements()
+  .map((s) => /^\s*CREATE TABLE IF NOT EXISTS ([a-z_]+)/.exec(s)?.[1]).filter((x) => x !== undefined);
+
+async function readAllocation(sql, expectedMaxBytes) {
+  const r = await sql.query(
+    `SELECT id, max_bytes::text AS max_bytes, used_bytes::text AS used_bytes, owner_reserved_count, opening_reserved_count,
+            reference_reserved_count, operation_reserved_count, campaign_reserved_count FROM fixture_allocation ORDER BY id`,
+  );
+  if (r.rows.length !== 1) throw new WorkerHostError('fixture-allocation-not-singleton');
+  const row = r.rows[0];
+  if (Number(row.id) !== 1) throw new WorkerHostError('fixture-allocation-not-singleton');
+  if (String(row.max_bytes) !== String(expectedMaxBytes)) throw new WorkerHostError('fixture-allocation-max-mismatch');
+  return row;
+}
+
+/**
+ * Fresh or verify-only fixture schema for one worker. `run` of a non-stress selection initializes inside ONE owned
+ * transaction (full policy, rollback on any error) after proving that nothing fixture-related or Library
+ * state exists; `resume` only verifies the exact existing singleton and never writes; stress touches nothing.
+ */
+export async function bootstrapFixtureSchema({ mode, phase, openSql, schema, policy, deadline, maxBytes, log = () => {} }) {
+  if (mode === 'stress') return { action: 'none', reason: 'stress-has-no-fixture-schema' };
+  if (phase !== 'run' && phase !== 'resume') throw new WorkerHostError('bootstrap-phase-invalid');
+  const expectedMax = maxBytes ?? schema.FIXTURE_MAX_BYTES;
+  const tables = fixtureTableNames(schema);
+  if (tables.length === 0) throw new WorkerHostError('fixture-schema-definition-empty');
+  const sql = await openSql('fixture-schema');
+  try {
+    const relations = await sql.query(
+      `SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = current_schema() AND c.relname LIKE 'fixture\\_%' ESCAPE '\\' ORDER BY c.relname`,
+    );
+    const present = relations.rows.map((x) => String(x.name));
+    if (phase === 'resume') {
+      const missing = tables.filter((n) => !present.includes(n));
+      if (missing.length > 0) throw new WorkerHostError('fixture-schema-incomplete');
+      const row = await readAllocation(sql, expectedMax);
+      const used = BigInt(String(row.used_bytes));
+      if (used < schema.FIXTURE_SINGLETON_USED_BYTES || used > BigInt(expectedMax)) throw new WorkerHostError('fixture-allocation-used-invalid');
+      log('schema-verified');
+      return { action: 'verified', usedBytes: String(row.used_bytes), maxBytes: String(row.max_bytes) };
+    }
+    // fresh run: reject preexisting or partial setup (never adopt)
+    if (present.length > 0) throw new WorkerHostError(present.includes('fixture_allocation') ? 'fixture-schema-preexisting' : 'fixture-schema-partial');
+    const library = await sql.query(
+      `SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p') AND c.relname LIKE 'library\\_%' ESCAPE '\\' ORDER BY c.relname`,
+    );
+    if (library.rows.length === 0) throw new WorkerHostError('migrations-absent');
+    for (const rel of library.rows) {
+      const name = String(rel.name);
+      if (!/^library_[a-z0-9_]+$/.test(name)) throw new WorkerHostError('library-relation-name-unexpected');
+      const hit = await sql.query(`SELECT EXISTS (SELECT 1 FROM "${name}") AS present`);
+      if (hit.rows[0]?.present === true) throw new WorkerHostError('library-state-preexisting');
+    }
+    const txPolicy = policy.nativeSchemaSetupPolicy();
+    const stmts = policy.policyTransactionSql(txPolicy);
+    const txDeadline = createMonotonicDeadline(Math.min(txPolicy.timeoutMs, deadline.remainingMs()));
+    const guard = () => { deadline.assertNotExpired(); txDeadline.assertNotExpired(); };
+    const executor = {
+      query: async (text, values) => {
+        guard();
+        const r = await sql.query(text, values);
+        return { rowCount: r.rowCount ?? r.rows.length };
+      },
+    };
+    guard();
+    await sql.query(stmts.begin);
+    log('schema-begin');
+    let row;
+    try {
+      for (const s of stmts.setLocal) await sql.query(s);
+      await schema.setupFixtureSchema(executor, { maxBytes: expectedMax });
+      log('schema-created');
+      row = await readAllocation(sql, expectedMax);
+      if (String(row.used_bytes) !== schema.FIXTURE_SINGLETON_USED_BYTES.toString()) throw new WorkerHostError('fixture-allocation-initial-mismatch');
+      for (const k of ['owner', 'opening', 'reference', 'operation', 'campaign']) {
+        if (Number(row[`${k}_reserved_count`]) !== 0) throw new WorkerHostError('fixture-allocation-initial-mismatch');
+      }
+      guard();
+      await sql.query('COMMIT');
+      log('schema-commit');
+    } catch (error) {
+      try { await sql.query('ROLLBACK'); log('schema-rollback'); } catch { throw new WorkerHostError('fixture-setup-rollback-failed'); }
+      if (error instanceof WorkerHostError) throw error;
+      throw new WorkerHostError('fixture-setup-failed', `fixture schema setup failed: ${String(error?.code ?? error?.name ?? 'error')}`);
+    }
+    return { action: 'initialized', usedBytes: String(row.used_bytes), maxBytes: String(row.max_bytes) };
+  } finally {
+    await sql.close();
+  }
+}
+
+// ---- worker host assembly
+
+/**
+ * Journal/receipt/manifest binding checked before anything connects: the worker belongs to this exact
+ * manifest, this exact selection, and one currently open phase of the journal.
+ */
+export function verifyWorkerBinding({ manifest, journal, receipt, selection, phase }) {
+  if (journal.manifestDigest !== manifest.manifestDigest || journal.nonce !== manifest.nonce || journal.sourceSha !== manifest.sourceSha) {
+    throw new WorkerHostError('journal-mismatch', 'journal does not belong to this manifest');
+  }
+  if (journal.holderUnknown) throw new WorkerHostError('holder-unknown');
+  const last = journal.phases[journal.phases.length - 1];
+  if (!last || last.phase !== phase || last.endedAt !== undefined) throw new WorkerHostError('journal-phase-mismatch', 'worker phase is not the open journal phase');
+  const sel = receipt?.selection;
+  if (!sel || sel.kind !== selection.kind || sel.id !== selection.id) throw new WorkerHostError('journal-selection-mismatch', 'receipt selection differs from the worker selection');
+}
+
+/**
+ * Pure assembly with injected effects (the real ones are built in buildWorkerHost). Order:
+ * binding -> authorization -> deadline -> [non-stress: current identity -> fresh schema | verify] -> database -> ledger+host.
+ * Migrations belong to the supervisor and precede this worker; stress opens no schema, service or storage.
+ */
+export async function assembleWorkerHost(c) {
+  const { mods, parsed, selection, manifest, journal, receipt, env, d } = c;
+  const { t, j } = mods;
+  verifyWorkerBinding({ manifest, journal, receipt, selection, phase: parsed.phase });
   const target = t.authorizeTarget(manifest, parsed.phase, { hasJournal: true });
-  const run = createMonotonicDeadline(t.NATIVE_DEADLINES.runMs);
+  d.log?.('authorized');
+  const { deadline, deadlineEpochMs } = workerRunDeadline(env, d.nowEpochMs(), t.NATIVE_DEADLINES.runMs);
   const now = () => Math.round(performance.now());
   const common = { sourceSha: manifest.sourceSha, now };
   if (selection.mode === 'stress') {
     const planHost = {
       target,
-      journeyManifestDigest: verifiedJourneyManifestDigest(t, parsed.journeyManifest),
-      openSession: (label) => openOwnedSql(t, target, label),
-      freeDiskBytes: freeDiskBytesOf(t, manifest, run),
+      journeyManifestDigest: d.journeyManifestDigest(),
+      openSession: (label) => d.openSql(target, label),
+      freeDiskBytes: d.freeDiskBytes(deadline),
       now: () => performance.now(),
     };
-    return { ...common, planHost, close: async () => {} };
+    return { ...common, planHost, deadlineEpochMs, close: async () => ({ ok: true, services: [], database: { status: 'none' } }) };
   }
-  const { createDatabase, readDatabaseConfig } = await import('@offscreen/db');
-  const database = createDatabase(
-    readDatabaseConfig(t.buildNativeDatabaseEnv(t.buildPostgresDatabaseUrl(manifest, target.credentials.postgresPassword), 'runtime')),
-    () => {},
-  );
-  const st = manifest.storage;
-  const original = st.scopes.map((s) => {
-    const c = target.credentials.storage.find((x) => x.scopeId === s.scopeId);
-    return { scopeId: s.scopeId, deploymentId: st.deploymentId, endpoint: s.endpoint, region: s.region, bucket: s.bucket, credentials: { ...c } };
+  t.verifyPostgresIdentity(manifest, await d.pgIdentity(target));
+  d.log?.('identity');
+  const bootstrap = await bootstrapFixtureSchema({
+    mode: selection.mode, phase: parsed.phase, openSql: (label) => d.openSql(target, label), schema: mods.schema,
+    policy: mods.policy, deadline, log: d.log,
   });
-  for (const o of original) delete o.credentials.scopeId;
-  const swapped = original.map((c, i) => ({ ...c, bucket: original[(i + 1) % original.length].bucket }));
-  const executorId = process.env[EXECUTOR_ID_ENV];
-  const host = j.createNativeJourneyHost({
-    target,
-    openSql: (label) => openOwnedSql(t, target, label),
-    database,
-    actor: j.seedUuid(manifest.nonce, 'actor', 'owner'),
-    executor: {
-      executorId,
-      deadlineEpochMs: Date.now() + run.remainingMs(),
-      stoppedExecutors: journal.executors.map((e) => ({ executorId: e.executorId, exitReceiptId: e.exitReceiptId })),
+  const executorId = env[EXECUTOR_ID_ENV];
+  if (typeof executorId !== 'string' || executorId.length === 0) throw new WorkerHostError('executor-id-missing');
+  const original = buildOriginalNamespaces(manifest, target.credentials);
+  const swapped = original.length >= 2 ? buildSwappedNamespaces(original) : [];
+  const ledger = mods.obs.createOriginLedger({ scopeIds: manifest.storage.scopes.map((s) => s.scopeId) });
+  const database = d.createDatabase(target);
+  let host;
+  try {
+    host = j.createNativeJourneyHost({
+      target,
+      openSql: (label) => d.openSql(target, label),
+      database,
+      actor: j.seedUuid(manifest.nonce, 'actor', 'owner'),
+      executor: { executorId, deadlineEpochMs, stoppedExecutors: journal.executors.map((e) => ({ executorId: e.executorId, exitReceiptId: e.exitReceiptId })) },
+      namespaces: { original, swapped },
+      originLedger: ledger,
+    });
+  } catch (error) {
+    await closeWorkerHost({ ledger, database });
+    throw error;
+  }
+  d.log?.('host');
+  return {
+    ...common, host, bootstrap, deadlineEpochMs,
+    namespaces: { original: describeNamespacesForReceipt(original), swapped: describeNamespacesForReceipt(swapped) },
+    close: () => closeWorkerHost({ ledger, database }),
+  };
+}
+
+/** Real effects for assembleWorkerHost. Source-only: never exercised offline. */
+async function buildWorkerHost(parsed, t, j, selection) {
+  const toUrl = (m) => pathToFileURL(m).href;
+  const [schema, policy, obs] = await Promise.all([import(toUrl(SCHEMA_MODULE)), import(toUrl(POLICY_MODULE)), import(toUrl(OBSERVATIONS_MODULE))]);
+  const realDb = selection.mode === 'stress' ? undefined : await import('@offscreen/db');
+  const manifest = t.readManifestFile(parsed.manifest);
+  const journal = t.parseJournalJson(fs.readFileSync(journalPathOf(parsed.manifest), 'utf8'));
+  let receipt;
+  try { receipt = JSON.parse(fs.readFileSync(receiptPathOf(parsed.manifest), 'utf8')); } catch { receipt = undefined; }
+  return assembleWorkerHost({
+    mods: { t, j, schema, policy, obs }, parsed, selection, manifest, journal, receipt, env: process.env,
+    d: {
+      nowEpochMs: () => Date.now(),
+      openSql: (target, label) => openOwnedSql(t, target, label),
+      pgIdentity: (target) => realPgIdentity(t.buildPostgresDatabaseUrl(manifest, target.credentials.postgresPassword), t.POSTGRES_READ_ONLY_IDENTITY_SQL),
+      journeyManifestDigest: () => verifiedJourneyManifestDigest(t, parsed.journeyManifest),
+      freeDiskBytes: (deadline) => freeDiskBytesOf(t, manifest, deadline),
+      createDatabase: (target) => {
+        const { createDatabase, readDatabaseConfig } = realDb;
+        return createDatabase(readDatabaseConfig(t.buildNativeDatabaseEnv(t.buildPostgresDatabaseUrl(manifest, target.credentials.postgresPassword), 'runtime')), () => {});
+      },
     },
-    namespaces: { original, swapped },
-    // No counting origin handler exists yet: every case needing origin counts is HOLD, never PASS.
-    originCounts: async () => { throw new j.JourneySeedError('origin-probe-unimplemented'); },
   });
-  return { ...common, host, close: () => database.close() };
 }
 
 async function runWorker(parsed) {
@@ -403,15 +657,32 @@ async function runWorker(parsed) {
   const t = await loadTarget();
   const j = await loadJourney();
   const selection = j.resolveNativeSelection({ case: parsed.case, group: parsed.group });
-  const ctx = await buildWorkerHost(parsed, t, j, selection);
+  let ctx;
+  try {
+    ctx = await buildWorkerHost(parsed, t, j, selection);
+  } catch (error) {
+    process.stderr.write(`${error?.code ?? 'worker-host-failed'}: ${error?.message ?? 'failed'}\n`);
+    process.exit(EXIT.worker);
+  }
+  let failure;
   try {
     await j.runNativeWorker({
       phase: parsed.phase, selection, sourceSha: ctx.sourceSha, now: ctx.now,
       send: (m) => process.send(m),
       ...(ctx.host ? { host: ctx.host } : {}), ...(ctx.planHost ? { planHost: ctx.planHost } : {}),
     });
-  } finally {
-    await ctx.close();
+  } catch (error) {
+    failure = error;
+  }
+  const closed = await ctx.close();
+  process.send({ type: 'worker-close', outcome: closed });
+  if (failure !== undefined) {
+    process.stderr.write(`${failure?.code ?? 'worker-failed'}: ${failure?.message ?? 'failed'}\n`);
+    process.exit(EXIT.worker);
+  }
+  if (!closed.ok) {
+    process.stderr.write('worker-close-incomplete: services or database did not close\n');
+    process.exit(EXIT.hold);
   }
   process.exit(0);
 }
@@ -516,7 +787,8 @@ export async function executeSelection(c) {
       ? { ...p, endedAt: new Date().toISOString(), outcome: out.result.ok ? 'worker-exit-0' : out.result.reason } : p));
     journal = { ...journal, phases, executors: [...journal.executors, exitReceipt] };
     saveJournal();
-    result.workers.push({ exitReceipt, ok: out.result.ok, reason: out.result.reason, uncertainRemote: out.result.uncertainRemote });
+    const closeMsg = out.messages.find((m) => m && m.type === 'worker-close');
+    result.workers.push({ exitReceipt, ok: out.result.ok, reason: out.result.reason, uncertainRemote: out.result.uncertainRemote, close: closeMsg?.outcome ?? null });
     return { holdUnknown: false, messages: acceptMessages(out.messages), out, exitReceipt };
   };
   const doRestart = async (labelPhase) => {
@@ -687,7 +959,7 @@ async function runSupervisor(parsed) {
         nodeSpawn, process.execPath, workerArgs(workerPhase, nonce),
         {
           stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
-          env: { ...process.env, [WORKER_IPC_ENV]: '1', [SESSION_NONCE_ENV]: nonce, [EXECUTOR_ID_ENV]: executorId },
+          env: { ...process.env, [WORKER_IPC_ENV]: '1', [SESSION_NONCE_ENV]: nonce, [EXECUTOR_ID_ENV]: executorId, [DEADLINE_EPOCH_ENV]: String(supervisorDeadlineEpochMs(run, Date.now())) },
         },
         run, SIGKILL_AFTER_MS_EXPORT, (child) => child.on('message', (m) => messages.push(m)),
       );

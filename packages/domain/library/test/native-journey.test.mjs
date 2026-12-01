@@ -202,3 +202,15 @@ test('authorized ledger-backed host: origin counts come from the ledger; invalid
   assert.equal(receipt.status, 'HOLD');
   assert.ok(!JSON.stringify(receipt).includes('origin-probe-unimplemented'));
 });
+
+test('swapped composition is refused unless two owned scopes were mapped (never an empty/identity swap)', () => {
+  const mk = (swapped) => createNativeJourneyHost({
+    target: authorizedTarget(), database: { db: {}, withClient() {}, checkConnection() {}, telemetrySnapshot() {}, close: async () => {}, transaction: throwing }, actor: UU(5),
+    executor: { executorId: UU(2), deadlineEpochMs: Date.now() + 60000, stoppedExecutors: [] },
+    namespaces: { original: [], swapped }, originLedger: createOriginLedger({ scopeIds: [UU(1)] }),
+    openSql: async () => ({ query: async () => ({ rows: [] }), close: async () => {} }),
+  });
+  assert.throws(() => mk([]).compose({ barrier: null, variant: 'swapped' }), { code: 'swapped-namespace-unavailable' });
+  assert.throws(() => mk([{}]).compose({ barrier: null, variant: 'swapped' }), { code: 'swapped-namespace-unavailable' });
+  assert.doesNotThrow(() => mk([]).compose({ barrier: null, variant: 'original' }));
+});

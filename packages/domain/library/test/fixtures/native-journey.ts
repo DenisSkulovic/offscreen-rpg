@@ -339,6 +339,7 @@ export function createNativeJourneyHost(deps: NativeJourneyHostDeps): NativeJour
   const ledger = deps.originLedger;
   if (ledger === undefined && deps.originCounts === undefined) throw new JourneySeedError('origin-ledger-required');
   const compose: NativeCaseHost['compose'] = ({ barrier, variant }) => {
+    if (variant === 'swapped' && deps.namespaces.swapped.length < 2) throw new JourneySeedError('swapped-namespace-unavailable');
     const reg = ledger?.register();
     const composed = composeFixture({
       actor: deps.actor, database: deps.database, executor: deps.executor,
