@@ -43,9 +43,13 @@ vi.mock('./campaign-settings', async (importOriginal) => {
   };
 });
 
+const navProbe = vi.hoisted(() => ({ calls: [] as string[] }));
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof NavigationModule>()),
-  useRouter: () => ({ push: () => undefined, replace: () => undefined }),
+  useRouter: () => ({
+    push: (to: string) => void navProbe.calls.push(`push:${to}`),
+    replace: (to: string) => void navProbe.calls.push(`replace:${to}`),
+  }),
 }));
 const campaignProbe = vi.hoisted(() => ({
   command: null as null | { send: (route?: string, body?: unknown) => void },
@@ -137,6 +141,7 @@ let meCalls: Array<{ url: string; ownerHeader: string | null }> = [];
 afterEach(() => {
   vi.unstubAllGlobals();
   FakeEventSource.instances = [];
+  navProbe.calls.length = 0;
   setStoryUpdateEventSourceFactoryForTests(null);
   gets = 0;
   puts = 0;
@@ -439,6 +444,7 @@ function mountActualPlay(
   setStoryUpdateEventSourceFactoryForTests((url) => new FakeEventSource(url));
   const owner = makeBoundOwner();
   const tag = owner.capture.ref.tag;
+  const bodies: Array<string | undefined> = [];
   const f = makeFetchStub((call) => {
     if (call.url === '/api/web/v1/me') {
       return markedResponse(tag, { body: {} });
@@ -452,7 +458,14 @@ function mountActualPlay(
     }
     return respond(call, tag);
   });
-  vi.stubGlobal('fetch', f.stub);
+  // The fixture records only method+URL; keep the request body beside each call index.
+  const bodyStub = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const result = f.stub(input, init);
+    bodies[f.calls.length - 1] =
+      typeof init?.body === 'string' ? init.body : undefined;
+    return result;
+  }) as typeof fetch;
+  vi.stubGlobal('fetch', bodyStub);
   const view = render(
     <OwnerFenceContext.Provider value={owner.fence}>
       <QueryClientProvider client={owner.queryClient}>
@@ -460,7 +473,11 @@ function mountActualPlay(
       </QueryClientProvider>
     </OwnerFenceContext.Provider>,
   );
-  return { view, owner, calls: f.calls };
+  const bodyOf = (call: object): unknown => {
+    const body = bodies[f.calls.indexOf(call as (typeof f.calls)[number])];
+    return body === undefined ? undefined : JSON.parse(body);
+  };
+  return { view, owner, calls: f.calls, bodyOf };
 }
 
 const campaignScene = (viewVersion: number, title = 'Ashfall Approach') =>
@@ -1113,5 +1130,242 @@ describe('actual PlayScene new-passage cue (real parent, real frame)', () => {
     expect(screen.getAllByText(/Read new passage/i)).toHaveLength(1);
     expect(screen.queryByRole('heading', { name: 'Passage 6' })).toBeNull();
     await user.click(screen.getByText(/Read new passage/i));
+  });
+});
+
+describe('actual PlayScene request identities and bodies (PX-E1-R02 T02)', () => {
+  const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+  afterEach(() => {
+    window.location.hash = '';
+    sessionStorage.clear();
+  });
+
+  it('a settings PUT carries the exact path, one operation id and exact body; the frozen retry reuses both', async () => {
+    const user = userEvent.setup();
+    const { calls, bodyOf } = mountActualPlay((call, tag) => {
+      if (call.method === 'PUT') return markedResponse(tag, { status: 429, body: {} });
+      if (call.url === storyUrl) return markedResponse(tag, { body: campaignScene(5) });
+      throw new Error(`unexpected request ${call.method} ${call.url}`);
+    });
+    await screen.findByRole('heading', { name: 'Ashfall Approach' });
+    const putsOf = (re: RegExp) =>
+      calls.filter((c) => c.method === 'PUT' && re.test(c.url));
+
+    await user.click(screen.getByText('Save these settings for the next action'));
+    await screen.findByRole('button', { name: 'Retry settings save' });
+    const settingsRe = new RegExp(`^/api/web/v1/stories/${fixtureIds.storyId}/settings/${uuid}$`);
+    expect(putsOf(settingsRe)).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Retry settings save' }));
+    await waitFor(() => expect(putsOf(settingsRe)).toHaveLength(2));
+    const [s1, s2] = putsOf(settingsRe);
+    expect(s2!.url).toBe(s1!.url);
+    expect(bodyOf(s1!)).toBeDefined();
+    expect(bodyOf(s2!)).toEqual(bodyOf(s1!));
+    expect(bodyOf(s1!)).toEqual({
+      expectedRevision: 1,
+      creative: {
+        profile: { id: 'chronicler', revision: 1 },
+        tone: 'Measured.',
+        emphasis: 'balanced',
+        surprises: 'occasional',
+        tags: [],
+        guidance: [],
+      },
+    });
+  });
+
+  it('a preset PUT carries one operation id and an exact body; the frozen retry reuses both', async () => {
+    const user = userEvent.setup();
+    const { calls, bodyOf } = mountActualPlay((call, tag) => {
+      if (call.method === 'PUT') return markedResponse(tag, { status: 429, body: {} });
+      if (call.url === storyUrl) return markedResponse(tag, { body: campaignScene(5) });
+      throw new Error(`unexpected request ${call.method} ${call.url}`);
+    });
+    await screen.findByRole('heading', { name: 'Ashfall Approach' });
+    const putsOf = (re: RegExp) =>
+      calls.filter((c) => c.method === 'PUT' && re.test(c.url));
+
+    const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+    await user.type(screen.getByLabelText(/Private preset name/i), 'My preset');
+    await user.click(screen.getByRole('button', { name: 'Save as a private preset' }));
+    const presetRe = new RegExp(`^/api/web/v1/stories/presets/${uuid}$`);
+    await waitFor(() => expect(putsOf(presetRe)).toHaveLength(1));
+    await user.click(await screen.findByRole('button', { name: /Retry preset save/i }));
+    await waitFor(() => expect(putsOf(presetRe)).toHaveLength(2));
+    const [p1, p2] = putsOf(presetRe);
+    expect(p2!.url).toBe(p1!.url);
+    expect(bodyOf(p1!)).toBeDefined();
+    expect(bodyOf(p2!)).toEqual(bodyOf(p1!));
+    expect(bodyOf(p1!)).toEqual({
+      name: 'My storytellerMy preset',
+      creative: {
+        profile: { id: 'chronicler', revision: 1 },
+        tone: 'Measured.',
+        emphasis: 'balanced',
+        surprises: 'occasional',
+        tags: [],
+        guidance: [],
+      },
+    });
+    expect(putsOf(/\/settings\//)).toEqual([]);
+  });
+});
+
+describe('actual PlayScene A to B late effects, SSE and neutral-refusal custody (PX-E1-R02 T02)', () => {
+  const storyB = '99999999-9999-4999-8999-999999999999';
+  const urlB = `/api/web/v1/stories/${storyB}`;
+  const keysOf = () => Object.keys(sessionStorage).sort();
+  afterEach(() => {
+    window.location.hash = '';
+    sessionStorage.clear();
+  });
+
+  it('a delayed A success released after A to B leaves B content, cache, storage and navigation untouched', async () => {
+    const user = userEvent.setup();
+    const hold = deferred<Response>();
+    const sceneB = makeStorySnapshot({
+      id: storyB,
+      viewVersion: 5,
+      title: 'Story B scene',
+      campaign: makeCampaign(),
+    });
+    const { view, owner, calls } = mountActualPlay((call, tag) => {
+      if (call.method === 'PUT') return hold.promise;
+      if (call.url === storyUrl) return markedResponse(tag, { body: campaignScene(5) });
+      if (call.url === urlB) return markedResponse(tag, { body: sceneB });
+      throw new Error(`unexpected request ${call.method} ${call.url}`);
+    });
+    await screen.findByRole('button', { name: /Look around/ });
+    await user.click(screen.getByRole('button', { name: /Look around/ }));
+    await user.click(screen.getByRole('button', { name: /Approach the gate/ }));
+    await waitFor(() => expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1));
+
+    view.rerender(
+      <OwnerFenceContext.Provider value={owner.fence}>
+        <QueryClientProvider client={owner.queryClient}>
+          <PlayScene key={storyB} viewerId={viewerId} storyId={storyB} />
+        </QueryClientProvider>
+      </OwnerFenceContext.Provider>,
+    );
+    await screen.findByRole('heading', { name: 'Story B scene' });
+    const keyB = queryKeys.storySnapshot(viewerId, storyB);
+    const cachedB = owner.queryClient.getQueryData(keyB);
+    const storageBefore = keysOf();
+    const navBefore = [...navProbe.calls];
+    const callsBefore = calls.length;
+
+    // The delayed A completion is a SUCCESS carrying a newer A snapshot.
+    hold.resolve(
+      markedResponse(owner.capture.ref.tag, {
+        body: campaignScene(30, 'A late success'),
+      }),
+    );
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(screen.queryByText('A late success')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry the same request' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Story B scene' })).toBeInTheDocument();
+    expect(owner.queryClient.getQueryData(keyB)).toBe(cachedB);
+    expect(
+      (owner.queryClient.getQueryData(keyB) as { id: string }).id,
+    ).toBe(storyB);
+    expect(keysOf()).toEqual(storageBefore);
+    expect(navProbe.calls).toEqual(navBefore);
+    expect(calls.slice(callsBefore).filter((c) => c.method !== 'GET')).toEqual([]);
+  });
+
+  it('an SSE hint after root refusal cannot restore authority; only an explicit Check commits', async () => {
+    const user = userEvent.setup();
+    let root: 'ok' | 'gone' | 'fresh' = 'ok';
+    const { owner, calls } = mountActualPlay((call, tag) => {
+      if (call.url === storyUrl) {
+        if (root === 'gone') return markedResponse(tag, { status: 404, body: {} });
+        if (root === 'fresh')
+          return markedResponse(tag, { body: campaignScene(40, 'Explicit Check scene') });
+        return markedResponse(tag, { body: campaignScene(5) });
+      }
+      throw new Error(`unexpected request ${call.method} ${call.url}`);
+    });
+    await screen.findByRole('heading', { name: 'Ashfall Approach' });
+    const source = requireSource();
+    await act(async () => {
+      source.emitOpen();
+    });
+
+    root = 'gone';
+    await act(async () => {
+      await owner.queryClient.refetchQueries({
+        queryKey: queryKeys.storySnapshot(viewerId, fixtureIds.storyId),
+      });
+    });
+    await screen.findByRole('button', { name: 'Check' });
+
+    // The server now serves a valid newer view; an SSE hint must not surface it.
+    root = 'fresh';
+    const before = calls.length;
+    await act(async () => {
+      source.emitStoryUpdate(hintFor(40));
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 60));
+    });
+    expect(screen.queryByRole('heading', { name: 'Explicit Check scene' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Ashfall Approach' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Check' })).toBeInTheDocument();
+    expect(calls.slice(before).filter((c) => c.method !== 'GET')).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: 'Check' }));
+    await screen.findByRole('heading', { name: 'Explicit Check scene' });
+    expect(screen.queryByRole('button', { name: 'Check' })).toBeNull();
+  });
+
+  it('a frozen resolution request survives neutral root refusal without private DOM; retry is the same operation after Check', async () => {
+    const user = userEvent.setup();
+    let root: 'ok' | 'gone' = 'ok';
+    const { owner, calls } = mountActualPlay((call, tag) => {
+      if (call.method === 'PUT') return markedResponse(tag, { status: 429, body: {} });
+      if (call.url === storyUrl) {
+        return root === 'gone'
+          ? markedResponse(tag, { status: 404, body: {} })
+          : markedResponse(tag, { body: makeStorySnapshot({ viewVersion: 5 }) });
+      }
+      if (call.url.endsWith('/receipt')) return markedResponse(tag, { status: 404, body: {} });
+      throw new Error(`unexpected request ${call.method} ${call.url}`);
+    });
+    await screen.findByRole('heading', { name: 'Ashfall Approach' });
+    const putUrls = () => calls.filter((c) => c.method === 'PUT').map((c) => c.url);
+
+    await user.click(screen.getByRole('button', { name: 'Walk the gate road' }));
+    await screen.findByRole('button', { name: 'Retry the same choice' });
+    const frozen = putUrls();
+    expect(frozen).toHaveLength(1);
+    expect(frozen[0]).toMatch(/\/resolutions\/[0-9a-f-]{36}$/);
+    const pointers = keysOf();
+    expect(pointers).toHaveLength(1);
+
+    root = 'gone';
+    await act(async () => {
+      await owner.queryClient.refetchQueries({
+        queryKey: queryKeys.storySnapshot(viewerId, fixtureIds.storyId),
+      });
+    });
+    await screen.findByRole('button', { name: 'Check' });
+    expect(screen.queryByRole('button', { name: 'Retry the same choice' })).toBeNull();
+    expect(keysOf()).toEqual(pointers);
+    expect(screen.queryByText('Walk the gate road')).toBeNull();
+    expect(screen.queryByText('Journal')).toBeNull();
+    const settled = calls.length;
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(calls.length).toBe(settled);
+
+    root = 'ok';
+    await user.click(screen.getByRole('button', { name: 'Check' }));
+    await screen.findByRole('button', { name: 'Retry the same choice' });
+    await user.click(screen.getByRole('button', { name: 'Retry the same choice' }));
+    await waitFor(() => expect(putUrls()).toHaveLength(2));
+    expect(putUrls()[1]).toBe(frozen[0]);
   });
 });
