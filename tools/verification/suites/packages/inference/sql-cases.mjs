@@ -267,6 +267,16 @@ async function historyProjection(ctx, h) {
   eq([n(JSON.parse(witness.funding[0]).settled_microusd), n(JSON.parse(witness.run[0]).settled_microusd), n(JSON.parse(witness.run[0]).admitted_attempts)], [400, 400, 1], 'legacy-funding-run');
   const v1 = (await ctx.q(`SELECT revision FROM usage_budget_scope_current WHERE scope='platform' AND scope_key='platform'`))[0];
   eq(n(v1.revision), 1, 'history-rev1-pointer');
+  // Protected publication crossing: a valid-looking rev2 (only plat-history-money -> v2/40029) submitted through an operator whose legacy
+  // verifier is unproved must be refused invalid-history with no persisted change. (SQL segment: NOT RUN offline.)
+  const platBefore = await h.scopeState('platform', 'platform');
+  const finBefore = await budgetRows(ctx, s);
+  const unprovedDefs = platBefore.snapshot.definitions.map((d) => (d.id === HISTORY_BUDGET ? { ...d, version: 2, limit: '40029' } : d));
+  const unproved = await h.submitScopeUnproved('platform', 'platform', { definitions: unprovedDefs, retired: platBefore.snapshot.retired ?? [], expectedRevision: 1, revision: 2 });
+  eq([unproved?.kind, unproved?.code], ['refused', 'invalid-history'], 'history-unproved-not-refused');
+  eq(await h.scopeState('platform', 'platform'), platBefore, 'history-unproved-scope-changed');
+  eq(await budgetRows(ctx, s), finBefore, 'history-unproved-financial-changed');
+  eq(await legacyWitness(ctx), witness, 'history-unproved-legacy-changed');
   // rev2 / v2 cap 40029: original 400 + 39630 envelope = 40030 must be refused by the real runtime
   eq(await h.publishHistoryProjectionCap(40029), { revision: 2, version: 2, limit: 40029 }, 'history-v2-publication');
   const rowsAtV2 = await budgetRows(ctx, s);

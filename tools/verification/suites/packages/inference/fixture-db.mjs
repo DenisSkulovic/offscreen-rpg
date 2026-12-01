@@ -1081,6 +1081,19 @@ function makeSqlHarness(deps, synthetic) {
       return result;
     };
 
+    // Fixture-only operator over the same owned database and target whose legacy-fact verifier is unproved. It never replaces the cached
+    // positive operator or the frozen witness; its database handle is registered with the owned closers. Role enforcement is unchanged.
+    const submitScopeUnproved = async (scope, scopeKey, { definitions, retired = [], expectedRevision, revision } = {}) => {
+      const { createStoredClaimLookup } = await inferenceDist('operator-lookup.js');
+      const d = ctx.database('operator'); closers.push(() => d.close?.());
+      const authority = { ...(await authorityFor('operator')), verifyLegacyFact: () => ({ kind: 'unproved' }) };
+      const unproved = createUsageCustodyOperator(d, authority, createStoredClaimLookup(deps.lookupTransport ?? lookupTransport));
+      const before = await scopeState(scope, scopeKey);
+      const expected = expectedRevision === undefined ? before.revision : expectedRevision;
+      const next = revision ?? (expected ?? 0) + 1;
+      return unproved.publishScopeSnapshot({ scope, scopeKey, expectedRevision: expected, snapshot: snapshotOf(scope, scopeKey, next, definitions, retired) });
+    };
+
     // Exactly two sequential publications over the exact persisted/cached snapshot: only plat-history-money's limit changes
     // (rev1/v1 cap 40030 -> rev2/v2 cap 40029 -> rev3/v3 cap 40030). Inherited profile and every other definition stay byte-identical.
     const publishHistoryProjectionCap = async (cap) => {
@@ -1514,7 +1527,7 @@ function makeSqlHarness(deps, synthetic) {
 
     const api = {
       newScenario, open, reserve, dispatch, post, settle, closeOperation, buildCloseRequest, raceState, freshCustody, declareSyntheticTerminal, dispose, reserveRequest, withLostCommit, mutateAuthorityUnderLock, raceCloseDispatch,
-      releaseLane, publishCap, publishHistoryProjectionCap, storedPlanOf, resolvePlanWithPlatformSnapshot, publishIncompatibleRevision, pollDbClockPast, pollDbClockAtOrAfter, scopeState, submitScope, dbNow, planLegacy, authorityVerifier: async (role) => (await authorityFor(role)).verifyLegacyFact, get verifyLegacyFact() { return verifyLegacyFact; },
+      releaseLane, publishCap, publishHistoryProjectionCap, storedPlanOf, resolvePlanWithPlatformSnapshot, publishIncompatibleRevision, pollDbClockPast, pollDbClockAtOrAfter, scopeState, submitScope, submitScopeUnproved, dbNow, planLegacy, authorityVerifier: async (role) => (await authorityFor(role)).verifyLegacyFact, get verifyLegacyFact() { return verifyLegacyFact; },
       plantAlteredOriginal, restoreOriginal, plantConflictingClaim, removePlantedClaim, settleCollidingCandidate,
       cutoverWithUnresolvedLegacy, cutoverWithUnknownProvenance, cutoverWithMarkerOnlyOrContradictory, retainedClaimCensus,
       runToPointAndReplace, cancelDuringTransport, stopAndDrain, asRole, wrongRoleOrDatabase, reconcile, reconcileViaLookup,
