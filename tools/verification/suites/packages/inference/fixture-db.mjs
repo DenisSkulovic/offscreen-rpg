@@ -971,16 +971,28 @@ function makeSqlHarness(deps, synthetic) {
       scopeRevisions.set(key, revision); scopeDefs.set(key, evolved);
     };
     const platformDefs = (cap) => [def('plat-money', 'platform', 'microusd', cap), def('plat-req', 'platform', 'requests', 1000), def('plat-input', 'platform', 'input_tokens', 50_000_000), def('plat-gen', 'platform', 'generated_tokens', 50_000_000)];
-    const ensurePlatform = async (cap = PLATFORM_HEADROOM_MICROUSD) => {
-      if (platformReady) return;
+    // history-projection special initialization (IF-E1-18 T06): the inherited profile keeps platformDefs(100000) (plat-money v1) and the
+    // independently published scope snapshot carries plat-history-money (distinct id, 3-day rolling) INSTEAD OF the scope's plat-money.
+    const HISTORY_BUDGET_ID = 'plat-history-money';
+    const HISTORY_INHERITED_CAP = 100_000;
+    const historyDefs = (cap) => [def(HISTORY_BUDGET_ID, 'platform', 'microusd', cap, 1, { kind: 'rolling', durationSeconds: 259_200 }), ...platformDefs(cap).slice(1)];
+    let historyProjectionActive = false;
+    const ensurePlatform = async (cap = PLATFORM_HEADROOM_MICROUSD, historyProjection = false) => {
+      if (platformReady) { if (historyProjection) throw fail('history-projection-not-fresh'); return; }
       const existing = Number((await ctx.q('SELECT count(*)::int c FROM storyteller_current_platform_policy WHERE enabled'))[0].c);
+      if (historyProjection) {
+        const total = Number((await ctx.q('SELECT count(*)::int c FROM storyteller_current_platform_policy'))[0].c);
+        const pointers = Number((await ctx.q(`SELECT count(*)::int c FROM usage_budget_scope_current WHERE scope='platform'`))[0].c);
+        if (total !== 0 || pointers !== 0 || scopeRevisions.size !== 0) throw fail('history-projection-not-fresh');
+      }
       if (existing === 0) {
         const id = randomUUID();
         const entry = (r) => ({ route: r.routeId, provider: r.provider, model: r.model, priceVersion: r.priceVersion, fundingModes: ['prepaid'], executionPolicyDigest: r.executionPolicyDigest, sourceDigest: r.sourceDigest });
-        const profile = { ...profileBase('fixture-platform.v1', [realRoute.routeId, syntheticRoute.routeId]), windows: platformDefs(cap) };
+        const profile = { ...profileBase('fixture-platform.v1', [realRoute.routeId, syntheticRoute.routeId]), windows: platformDefs(historyProjection ? HISTORY_INHERITED_CAP : cap) };
         const routeMap = { schemaVersion: 1, revision: 1, routes: [entry(realRoute), entry(syntheticRoute)] };
         await ctx.q('INSERT INTO storyteller_current_platform_policy (id, revision, profile, route_map, enabled) VALUES ($1,1,$2::jsonb,$3::jsonb,true)', [id, JSON.stringify(profile), JSON.stringify(routeMap)]);
-        await publish('platform', 'platform', platformDefs(cap));
+        await publish('platform', 'platform', historyProjection ? historyDefs(cap) : platformDefs(cap));
+        if (historyProjection) historyProjectionActive = true;
       } else {
         // Exact persisted snapshot (revision and definitions), never a fabricated platformDefs(cap) assumption.
         const cur = (await ctx.q(`SELECT c.revision, r.snapshot FROM usage_budget_scope_current c JOIN usage_budget_scope_revision r ON r.scope=c.scope AND r.scope_key=c.scope_key AND r.revision=c.revision WHERE c.scope='platform' AND c.scope_key='platform'`))[0];
@@ -996,8 +1008,9 @@ function makeSqlHarness(deps, synthetic) {
     const scenarios = [];
     const newScenario = async (opts = {}) => {
       await ensureActive();
-      await ensurePlatform(opts.platformCap ?? PLATFORM_HEADROOM_MICROUSD);
-      if (opts.platformCap && platformReady && scopeDefs.get('platform\u0000platform')?.[0]?.limit !== String(opts.platformCap)) await publishCap(null, { scope: 'platform', cap: opts.platformCap });
+      await ensurePlatform(opts.platformCap ?? PLATFORM_HEADROOM_MICROUSD, opts.historyProjection === true);
+      // The special history-projection segment never uses the generic platform cap publication (its snapshot is owned by publishHistoryProjectionCap).
+      if (opts.platformCap && !opts.historyProjection && !historyProjectionActive && platformReady && scopeDefs.get('platform\u0000platform')?.[0]?.limit !== String(opts.platformCap)) await publishCap(null, { scope: 'platform', cap: opts.platformCap });
       const base = opts.share ?? null;
       const userId = base?.userId ?? randomUUID(); const accountId = base?.accountId ?? randomUUID(); const runId = base?.runId ?? randomUUID();
       if (!base) {
@@ -1042,6 +1055,49 @@ function makeSqlHarness(deps, synthetic) {
       const scopeKey = scope === 'platform' ? 'platform' : s.accountId;
       if (scope === 'platform') await publish('platform', 'platform', platformDefs(cap));
       else await publish('account', scopeKey, [def('acct-money', 'account', 'microusd', cap)]);
+    };
+
+    // Exactly two sequential publications over the exact persisted/cached snapshot: only plat-history-money's limit changes
+    // (rev1/v1 cap 40030 -> rev2/v2 cap 40029 -> rev3/v3 cap 40030). Inherited profile and every other definition stay byte-identical.
+    const publishHistoryProjectionCap = async (cap) => {
+      if (!historyProjectionActive) throw fail('history-projection-not-initialized');
+      const key = 'platform\u0000platform';
+      const prevRevision = scopeRevisions.get(key); const prevDefs = scopeDefs.get(key);
+      const expected = { 2: 40029, 3: 40030 }[(prevRevision ?? 0) + 1];
+      if (!Number.isSafeInteger(cap) || cap !== expected) throw fail('history-projection-sequence-invalid');
+      const target = prevDefs.find((d) => d.id === HISTORY_BUDGET_ID);
+      if (!target) throw fail('history-projection-snapshot-invalid');
+      await publish('platform', 'platform', prevDefs.map((d) => (d.id === HISTORY_BUDGET_ID ? { ...d, limit: String(cap) } : d)));
+      const stored = (await ctx.q(`SELECT r.revision, r.snapshot FROM usage_budget_scope_revision r WHERE r.scope='platform' AND r.scope_key='platform' AND r.revision=$1`, [prevRevision + 1]))[0];
+      const sd = stored?.snapshot?.definitions;
+      if (!Array.isArray(sd)) throw fail('history-projection-snapshot-invalid');
+      const changed = sd.find((d) => d.id === HISTORY_BUDGET_ID);
+      const others = (xs) => JSON.stringify(xs.filter((d) => d.id !== HISTORY_BUDGET_ID));
+      if (changed?.limit !== String(cap) || changed.version !== prevRevision + 1 || others(sd) !== others(prevDefs) || sd.length !== prevDefs.length) throw fail('history-projection-snapshot-invalid');
+      const pointer = Number((await ctx.q(`SELECT revision FROM usage_budget_scope_current WHERE scope='platform' AND scope_key='platform'`))[0].revision);
+      if (pointer !== prevRevision + 1) throw fail('history-projection-pointer-invalid');
+      return { revision: pointer, version: changed.version, limit: Number(changed.limit) };
+    };
+    // Actual stored rows for the exact-plan proof: the operation's persisted positive plan and an immutable stored platform revision.
+    const storedPlanOf = async (s) => {
+      const r = (await ctx.q('SELECT plan FROM inference_operation WHERE id=$1', [s.operationId]))[0];
+      if (!r?.plan || !Array.isArray(r.plan.entries)) throw fail('stored-plan-missing');
+      return r.plan;
+    };
+    const storedPlatformSnapshot = async (revision) => {
+      const r = (await ctx.q(`SELECT snapshot FROM usage_budget_scope_revision WHERE scope='platform' AND scope_key='platform' AND revision=$1`, [revision]))[0];
+      if (!r?.snapshot) throw fail('stored-snapshot-missing');
+      return r.snapshot;
+    };
+    // Real authority.ts resolver over exact stored inputs; scopeSnapshots replace ONLY the platform snapshot by the supplied stored revision.
+    const resolvePlanWithPlatformSnapshot = async (s, platformRevision) => {
+      const plan = await storedPlanOf(s);
+      const platform = await storedPlatformSnapshot(platformRevision);
+      if (!plan.scopeSnapshots.some((x) => x.scope === 'platform')) throw fail('stored-plan-invalid');
+      return A.resolveAllocationPlanFromAuthority({
+        classification: plan.classification, policy: plan.policy, grant: plan.grant, envelope: plan.envelope,
+        scopeSnapshots: plan.scopeSnapshots.map((x) => (x.scope === 'platform' ? platform : x)),
+      });
     };
 
     const opOf = (s, o) => o.custody ?? null;
@@ -1340,7 +1396,7 @@ function makeSqlHarness(deps, synthetic) {
       try { const o = await planOutcome(verifyLegacyFact); return { ...o, refused: o.refused && o.code === 'invalid-history' }; }
       finally { await ctx.q(`UPDATE storyteller_attempt SET policy = policy - 'compatMarker' WHERE id=$1`, [r.id]); }
     });
-    const knownHistoryQuotaCount = async () => Number((await ctx.q(`SELECT count(*)::int c FROM inference_generation_claim c JOIN storyteller_attempt a ON a.id=c.legacy_attempt_id WHERE a.charged_microusd=400`))[0].c);
+    const retainedClaimCensus = async () => Number((await ctx.q(`SELECT count(*)::int c FROM inference_generation_claim c JOIN storyteller_attempt a ON a.id=c.legacy_attempt_id WHERE a.charged_microusd=400`))[0].c);
 
     // ----- crash / cancel / stop -----
     const runToPointAndReplace = async (s, point) => {
@@ -1421,9 +1477,9 @@ function makeSqlHarness(deps, synthetic) {
 
     const api = {
       newScenario, open, reserve, dispatch, post, settle, closeOperation, buildCloseRequest, raceState, freshCustody, declareSyntheticTerminal, dispose, reserveRequest, withLostCommit, mutateAuthorityUnderLock, raceCloseDispatch,
-      releaseLane, publishCap, publishIncompatibleRevision, pollDbClockPast, dbNow, planLegacy, authorityVerifier: async (role) => (await authorityFor(role)).verifyLegacyFact, get verifyLegacyFact() { return verifyLegacyFact; },
+      releaseLane, publishCap, publishHistoryProjectionCap, storedPlanOf, resolvePlanWithPlatformSnapshot, publishIncompatibleRevision, pollDbClockPast, dbNow, planLegacy, authorityVerifier: async (role) => (await authorityFor(role)).verifyLegacyFact, get verifyLegacyFact() { return verifyLegacyFact; },
       plantAlteredOriginal, restoreOriginal, plantConflictingClaim, removePlantedClaim, settleCollidingCandidate,
-      cutoverWithUnresolvedLegacy, cutoverWithUnknownProvenance, cutoverWithMarkerOnlyOrContradictory, knownHistoryQuotaCount,
+      cutoverWithUnresolvedLegacy, cutoverWithUnknownProvenance, cutoverWithMarkerOnlyOrContradictory, retainedClaimCensus,
       runToPointAndReplace, cancelDuringTransport, stopAndDrain, asRole, wrongRoleOrDatabase, reconcile, reconcileViaLookup,
       lookupRequests: () => lookupLog.map((x) => x.url), native: nativeDeps !== null,
       fetchCount: () => deps.fetchCounter.count(),

@@ -36,7 +36,7 @@ export const SQL_CASE_IDS = Object.freeze([
 /** Frozen ordered fixture-segment registry: each SQL group runs these named segments sequentially, one owned PostgreSQL fixture each. */
 export const SQL_SEGMENT_IDS = Object.freeze({
   'migrations-roles': Object.freeze(['roles']),
-  'historical-import': Object.freeze(['historical-import']),
+  'historical-import': Object.freeze(['historical-import', 'history-projection']),
   'composite-budgets': Object.freeze(['account-evolution', 'shared-platform', 'scope-and-rollback', 'rolling-retention']),
   'reservation-dispatch': Object.freeze(['reservation-replay', 'dispatch-lost-armed', 'dispatch-lost-control', 'dispatch-authority-races']),
   'settlement-claims': Object.freeze(['same-issuer', 'legacy-collision', 'issuer-namespaces', 'settlement-replay', 'reconciliation', 'overrun']),
