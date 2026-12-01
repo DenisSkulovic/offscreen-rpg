@@ -1603,12 +1603,17 @@ function buildPendingRecord({ base, kind, owner, worktree, startedAt }) {
 }
 
 /** Best effort: add the captured child identity to the same pending record. */
-function recordPendingChild(sessionRoot, pendingRecord, child) {
+function recordPendingChild(
+  sessionRoot,
+  pendingRecord,
+  child,
+  write = writeEnvironmentSessionVerified,
+) {
   const next = {
     ...pendingRecord,
     pendingSpawn: { ...pendingRecord.pendingSpawn, child },
   };
-  const written = writeEnvironmentSessionVerified(sessionRoot, next, {
+  const written = write(sessionRoot, next, {
     replacePendingAttemptId: pendingRecord.pendingSpawn.attemptId,
   });
   return written.ok ? next : pendingRecord;
@@ -1618,10 +1623,16 @@ function recordPendingChild(sessionRoot, pendingRecord, child) {
  * Remove only this attempt's pending fence: restore the base, or unlink the
  * exact absent-base stub. Returns false (pending retained) on any doubt.
  */
-function clearOwnPending(sessionRoot, slotId, attemptId, restore) {
+function clearOwnPending(
+  sessionRoot,
+  slotId,
+  attemptId,
+  restore,
+  write = writeEnvironmentSessionVerified,
+) {
   if (restore) {
     return (
-      writeEnvironmentSessionVerified(sessionRoot, restore, {
+      write(sessionRoot, restore, {
         replacePendingAttemptId: attemptId,
       }).ok === true
     );
@@ -2063,7 +2074,38 @@ function d08ParkIncompleteRecord(pending, identity) {
 
 /** @param {RunDevTiltLaunchDeps} deps */
 async function runScopedDevTiltLaunch(deps) {
-  const writeVerified = deps.writeSessionVerified ?? writeEnvironmentSessionVerified;
+  const writeVerifiedRaw = deps.writeSessionVerified ?? writeEnvironmentSessionVerified;
+  // v2 exact-prior custody: every launch session write is a CAS against the
+  // bytes captured under the held slot lock, advanced only from the verified
+  // readback of this launch's own writes. v1 routes pass straight through.
+  /** @type {{ state: 'missing' } | { state: 'present', rawText: string } | null} */
+  let launchPrior = null;
+  const capturePrior = (sessionRootPath, slotId) => {
+    const read = readEnvironmentSessionState(sessionRootPath, slotId);
+    launchPrior =
+      read.state === 'present'
+        ? { state: 'present', rawText: read.rawText }
+        : read.state === 'missing'
+          ? { state: 'missing' }
+          : null;
+  };
+  const writeVerified = (root, record, opts = {}) => {
+    if (!deps.owner) return writeVerifiedRaw(root, record, opts);
+    const lock = slotOperationLock;
+    if (!lock || launchPrior === null)
+      return { ok: false, reason: 'launch-custody-unavailable' };
+    const result = writeVerifiedRaw(root, record, {
+      ...opts,
+      expectedPrior: launchPrior,
+      slotLock: lock,
+    }); 
+    if (result?.ok === true) capturePrior(root, String(record.slotId));
+    return result;
+  };
+  const persistRoleSession = (root, record) => {
+    const w = writeVerified(root, record);
+    if (!w.ok) throw new Error(w.reason ?? 'session-write-failed');
+  };
   const worktree = deps.worktree ?? REPO_ROOT;
   const registryRoot = deps.registryRoot ?? devWorktreeRegistryRoot();
   const allocate = deps.allocateDevWorktreeOwner ?? allocateDevWorktreeOwner;
@@ -2186,6 +2228,7 @@ async function runScopedDevTiltLaunch(deps) {
       });
       return;
     }
+    if (deps.owner) capturePrior(environmentSessionRoot(registryRoot), ownerRecord.slotId);
     if (deps.owner && hasPendingSpawn(session)) {
       // Fresh launcher: refuse before reconcile, spawn, signal or write.
       refuseAndExit(
@@ -2368,9 +2411,19 @@ async function runScopedDevTiltLaunch(deps) {
     // Unknown is never absence. Ordinary path only reacts to D08 residue.
     /** @type {{ namespaceUid: string | null, roles: Record<string, any> } | null} */
     let d08Baseline = null;
+    // First observed namespace UID is bound under the held lock when no prior
+    // UID is recorded; every later read must equal it (replacement refuses).
+    let boundNamespaceUid =
+      session?.d08Fixture?.namespaceUid ??
+      ownerRecord.resourceUids?.namespace ??
+      null;
     if (deps.owner) {
       const inv = readD08Inventory(ownerRecord, { run: d08Run });
-      const cls = classifyD08Inventory(ownerRecord, inv);
+      const lay0 = inspectD08Layout(ownerRecord, inv, boundNamespaceUid);
+      if (lay0.ok && lay0.namespaceUid) boundNamespaceUid = lay0.namespaceUid;
+      const cls = lay0.ok
+        ? classifyD08Inventory(ownerRecord, inv)
+        : { ok: false, reason: lay0.reason };
       // Only valid held same-scope metadata may authorize the disable patch.
       const needsBarrier =
         cls.ok && cls.state === 'enabled' && session?.d08Fixture !== undefined;
@@ -2542,13 +2595,17 @@ async function runScopedDevTiltLaunch(deps) {
     if (d08Selected) {
       // Reobserve both roles present, disabled and zero; refuse missing or
       // any residual before an enabled template can exist.
-      const seen = classifyD08Inventory(
-        ownerRecord,
-        readD08Inventory(ownerRecord, { run: d08Run }),
-        d08Baseline?.state === 'disabled'
-          ? { namespaceUid: d08Baseline.namespaceUid, roles: d08Baseline.roles }
-          : null,
-      );
+      const inv2 = readD08Inventory(ownerRecord, { run: d08Run });
+      const lay2 = inspectD08Layout(ownerRecord, inv2, boundNamespaceUid);
+      const seen = lay2.ok
+        ? classifyD08Inventory(
+            ownerRecord,
+            inv2,
+            d08Baseline?.state === 'disabled'
+              ? { namespaceUid: d08Baseline.namespaceUid, roles: d08Baseline.roles }
+              : null,
+          )
+        : { ok: false, reason: lay2.reason };
       if (
         !seen.ok ||
         seen.state !== 'disabled' ||
@@ -2790,7 +2847,7 @@ async function runScopedDevTiltLaunch(deps) {
         : null;
     capturedTiltIdentity = childIdentity;
     if (pendingRecord && childIdentity) {
-      pendingRecord = recordPendingChild(sessionRoot, pendingRecord, childIdentity);
+      pendingRecord = recordPendingChild(sessionRoot, pendingRecord, childIdentity, writeVerified);
     }
     /**
      * Pre-publication abort: settle exactly the spawned child, then remove
@@ -2841,7 +2898,7 @@ async function runScopedDevTiltLaunch(deps) {
             ? { ...priorBase, parked: false, released: false, parkIncomplete: true }
             : priorBase;
         }
-        if (!clearOwnPending(sessionRoot, ownerRecord.slotId, attemptId, restore)) {
+        if (!clearOwnPending(sessionRoot, ownerRecord.slotId, attemptId, restore, writeVerified)) {
           incomplete('pending-not-cleared');
           return;
         }
@@ -2978,7 +3035,7 @@ async function runScopedDevTiltLaunch(deps) {
     const persistAgentSession = (next) => {
       if (deps.owner) {
         const candidate = { ...activeSessionRecord, agentWorker: next };
-        writeEnvironmentSession(environmentSessionRoot(registryRoot), candidate);
+        persistRoleSession(environmentSessionRoot(registryRoot), candidate);
         activeSessionRecord = candidate;
       } else {
         writeDevSession(worktree, { ...sessionRecord, agentWorker: next });
@@ -2997,7 +3054,7 @@ async function runScopedDevTiltLaunch(deps) {
             : null;
         if (!base) throw new Error('session-incarnation-changed');
         const candidate = { ...base, apiFoundation: next };
-        writeEnvironmentSession(sessionRoot, candidate);
+        persistRoleSession(sessionRoot, candidate);
         activeSessionRecord = candidate;
       } else {
         writeDevSession(worktree, { ...sessionRecord, apiFoundation: next });
@@ -3308,6 +3365,25 @@ async function runScopedDevTiltLaunch(deps) {
           return { state: 'refused', reason: read.state === 'present' ? 'pending-spawn' : `session-${read.state}` };
         }
         const base = read.session;
+        // Exact-prior chain for this transaction, under its own held lock.
+        let fwdPrior = { state: 'present', rawText: read.rawText };
+        const fwdWrite = (root, record, opts = {}) => {
+          if (!deps.owner) return writeVerifiedRaw(root, record, opts);
+          const r = writeVerifiedRaw(root, record, {
+            ...opts,
+            expectedPrior: fwdPrior,
+            slotLock: lock,
+          });
+          if (r?.ok === true) {
+            const back = readEnvironmentSessionState(root, String(record.slotId));
+            fwdPrior =
+              back.state === 'present'
+                ? { state: 'present', rawText: back.rawText }
+                : { state: 'missing' };
+            launchPrior = fwdPrior;
+          }
+          return r;
+        };
         if (
           !incarnationMatches(base) ||
           base.parked === true ||
@@ -3342,7 +3418,7 @@ async function runScopedDevTiltLaunch(deps) {
           startedAt: base.startedAt,
         });
         const attemptId = intent.pendingSpawn.attemptId;
-        if (!writeVerified(sessionRoot, intent).ok) {
+        if (!fwdWrite(sessionRoot, intent).ok) {
           return { state: 'refused', reason: 'intent-not-persisted' };
         }
         const forward = spawnForwardChild();
@@ -3360,7 +3436,7 @@ async function runScopedDevTiltLaunch(deps) {
           onExit: (cb) => (exited ? cb(exitCode) : waiters.push(cb)),
         };
         if (!wrapped.pid) {
-          return clearOwnPending(sessionRoot, ownerRecord.slotId, attemptId, base)
+          return clearOwnPending(sessionRoot, ownerRecord.slotId, attemptId, base, fwdWrite)
             ? { state: 'no-child' }
             : { state: 'refused', reason: 'rollback-incomplete' };
         }
@@ -3373,16 +3449,16 @@ async function runScopedDevTiltLaunch(deps) {
             signal: signalFn,
             processDeps,
             poll: ownedPoll,
-          }) && clearOwnPending(sessionRoot, ownerRecord.slotId, attemptId, base)
+          }) && clearOwnPending(sessionRoot, ownerRecord.slotId, attemptId, base, fwdWrite)
             ? { state: 'no-child' }
             : { state: 'refused', reason: 'rollback-incomplete' };
         if (!identity || exited) return settleAndRestore();
-        const withChild = recordPendingChild(sessionRoot, intent, identity);
+        const withChild = recordPendingChild(sessionRoot, intent, identity, fwdWrite);
         void withChild;
         const merged = { ...base, forwardPid: identity.pid, forwardStartTicks: identity.processStartTicks };
         let ok = false;
         try {
-          ok = writeVerified(sessionRoot, merged, { replacePendingAttemptId: attemptId }).ok === true;
+          ok = fwdWrite(sessionRoot, merged, { replacePendingAttemptId: attemptId }).ok === true;
         } catch {
           ok = false;
         }

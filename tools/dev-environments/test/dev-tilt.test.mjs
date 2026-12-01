@@ -1479,7 +1479,7 @@ test('a fully ready startup stays up and does not scale', async () => {
   await harness.launch({
     collectStartupReadiness: async () => fullReadiness(),
   });
-  assert.deepEqual(harness.scaled, []);
+  assert.deepEqual(harness.scaled, [], harness.lines.join(' / '));
   assert.equal(
     harness.lines.some((line) => line.startsWith('startup-parked:')),
     false,

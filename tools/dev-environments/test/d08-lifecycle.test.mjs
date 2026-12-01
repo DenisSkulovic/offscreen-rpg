@@ -597,6 +597,14 @@ const slice = (role) => ({
     name: `${APPS[role]}-x`,
     namespace: NS,
     labels: { 'kubernetes.io/service-name': APPS[role] },
+    ownerReferences: [
+      {
+        kind: 'Service',
+        name: APPS[role],
+        uid: role === 'api' ? '00000000-0000-4000-8000-0000000000a2' : '00000000-0000-4000-8000-0000000000b2',
+        controller: true,
+      },
+    ],
   },
   endpoints: [],
 });
@@ -1077,6 +1085,56 @@ test('R01 T02 rollback (production wiring): corrupt session and no-session enabl
     assert.equal(r.ok, false);
     assert.match(r.reason, /d08_preflight/);
     assert.deepEqual(cluster.log.filter((x) => x.startsWith('patch:')), []);
+  } finally {
+    e.cleanup();
+  }
+});
+
+test('R01 T02 launch: namespace UID replaced between the first and cold re-read refuses before spawn', async () => {
+  const e = env('uid-replaced');
+  try {
+    const cluster = fakeCluster();
+    let nsReads = 0;
+    const l = fullLaunch(e, cluster, {
+      exit: () => {},
+      d08Run: (a) => {
+        if (a.includes('namespace') && !a.includes('patch')) {
+          nsReads += 1;
+          if (nsReads > 1) {
+            const r = cluster.run(a);
+            return { ...r, stdout: r.stdout.replace(NS_UID, '77777777-7777-4777-8777-777777777777') };
+          }
+        }
+        return cluster.run(a);
+      },
+    });
+    await l.p.catch(() => {});
+    assert.ok(nsReads >= 2, `namespace reads ${nsReads}`);
+    assert.equal(l.state.spawned, 0);
+  } finally {
+    e.cleanup();
+  }
+});
+
+test('R01 T02 launch: same-launch B written between launch writes is never overwritten', async () => {
+  const e = env('launch-B');
+  try {
+    const cluster = fakeCluster();
+    const file = environmentSessionPath(e.sessionRoot, SLOT);
+    let bBytes = null;
+    const l = fullLaunch(e, cluster, {
+      exit: () => {},
+      // B lands after the pending intent write and before publication.
+      spawnFn: () => {
+        const cur = JSON.parse(readFileSync(file, 'utf8'));
+        bBytes = JSON.stringify({ ...cur, startedAt: '2030-01-01T00:00:00.000Z' });
+        writeFileSync(file, bBytes);
+        return fakeChild();
+      },
+    });
+    await l.p.catch(() => {});
+    assert.ok(bBytes !== null, l.lines.join('|'));
+    assert.equal(readFileSync(file, 'utf8'), bBytes);
   } finally {
     e.cleanup();
   }
