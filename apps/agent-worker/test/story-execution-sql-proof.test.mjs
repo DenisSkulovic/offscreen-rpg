@@ -471,3 +471,45 @@ test('the scenario module wires exactly the declared ids and keeps no generic re
       /^[\w[\]: ()-]{1,120}$/,
     );
 });
+
+test('bound-zero keeps its sticky positive and candidate; only the reservation fields are crossed', () => {
+  const src = read(
+    'apps/agent-worker/test/story-execution-fixture/sql-schema-outbox.mjs',
+  );
+  const start = src.indexOf("'bound-zero': () =>");
+  const end = src.indexOf("'bound-no-positive-candidate'");
+  assert.ok(start > 0 && end > start);
+  const body = src.slice(start, end);
+  const overrides = [...body.matchAll(/^\s+([a-z_]+):/gm)]
+    .map((m) => m[1])
+    .sort();
+  assert.deepEqual(overrides, [
+    'next_start_at',
+    'reservation_id',
+    'reserved_at',
+    'start_count',
+  ]);
+  assert.match(body, /start_count: 0,/);
+  assert.doesNotMatch(
+    body,
+    /positive_seen:|candidate_run_id:|run_id:|bound_at:/,
+  );
+  // the separate discriminator that removes positive evidence is preserved
+  assert.match(
+    src,
+    /'bound-no-positive-candidate': \(\) =>\s+direct\(boundRow\(\{ positive_seen: false, candidate_run_id: null \}\)\)/,
+  );
+  const zero = CONSTRAINT_PROOFS.find((p) => p.id === 'bound-zero');
+  assert.equal(zero.constraint, 'story_execution_bound_requires');
+  assert.deepEqual(
+    [...zero.coViolates],
+    ['story_execution_zero_positive_parked'],
+  );
+  assert.ok(zero.constraint < zero.coViolates[0]);
+  assert.ok(
+    CONSTRAINT_PROOFS.some(
+      (p) =>
+        p.id === 'bound-no-positive-candidate' && p.coViolates.length === 0,
+    ),
+  );
+});

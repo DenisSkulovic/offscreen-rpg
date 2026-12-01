@@ -218,6 +218,7 @@ export const CONSTRAINT_PROOFS = Object.freeze(
       'story_execution',
       'story_execution_bound_requires',
       'bound',
+      ['story_execution_zero_positive_parked'],
     ],
     [
       'bound-no-positive-candidate',

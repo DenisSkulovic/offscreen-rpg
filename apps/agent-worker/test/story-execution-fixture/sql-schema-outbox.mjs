@@ -357,8 +357,8 @@ function negativeBuilders(bound) {
           reservation_id: null,
           reserved_at: null,
           next_start_at: null,
-          positive_seen: false, // a sticky positive at zero count would also violate zero_positive_parked
-          candidate_run_id: null,
+          // positive_seen and candidate_run_id stay as boundRow sets them: the sticky positive is the field
+          // whose co-violation (zero_positive_parked) is declared, and dropping it would mask the predicate.
         }),
       ),
     'bound-no-positive-candidate': () =>
