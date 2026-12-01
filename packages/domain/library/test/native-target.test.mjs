@@ -662,7 +662,7 @@ describe('stopped-holder checkpoint validation and owned forward stop (R12-04 a)
   it('accepts exactly the strict shape and refuses forged, extra, oversized or malformed checkpoints', () => {
     assert.deepEqual(T.parseCheckpoint(cp()), cp());
     for (const bad of [
-      cp({ extra: 1 }), cp({ phase: 'resume' }), cp({ key: '' }), cp({ key: 'x'.repeat(5000) }), cp({ sqlStateDigest: 'zz' }),
+      cp({ extra: 1 }), cp({ phase: 'other' }), cp({ holderState: 'issued' }), cp({ attemptNumber: 3 }), cp({ holderState: undefined }), cp({ key: '' }), cp({ key: 'x'.repeat(5000) }), cp({ sqlStateDigest: 'zz' }),
       cp({ executorId: 'not-a-uuid' }), cp({ originDelta: -1 }), cp({ originDelta: 1.5 }), cp({ selection: { kind: 'x', id: 'c' } }),
       cp({ selection: { kind: 'case', id: 'c', more: 1 } }), [], null, 'text',
     ]) assert.throws(() => T.parseCheckpoint(bad), (e) => e instanceof T.NativeTargetError, JSON.stringify(bad)?.slice(0, 40));
@@ -681,5 +681,55 @@ describe('stopped-holder checkpoint validation and owned forward stop (R12-04 a)
     const stuck = R.startOwnedPortForward({ ...base, killAfterMs: 20, spawn: () => fake });
     fake.stdout.emit('data', Buffer.from('Forwarding from 127.0.0.1:19000 -> 8333\n'));
     assert.deepEqual(await (await stuck).stop(), { exited: false });
+  });
+});
+
+describe('returned-holder / attempt-cap / live-holder checkpoint gates (R12-04 b)', () => {
+  const ex1 = U(1);
+  const ex2 = U(2);
+  const ex9 = U(9);
+  const mk = (phase, executorId, over = {}) => ({
+    format: T.CHECKPOINT_FORMAT, selection: { kind: 'case', id: 'c' }, phase, key: 'k', namespace: 'n', sqlStateDigest: 'a'.repeat(64), executorId, originDelta: 1, ...over,
+  });
+  const manifest = { manifestDigest: 'f'.repeat(64), nonce: '0123456789abcdef', sourceSha: 'a'.repeat(40) };
+  const base = { format: T.JOURNAL_FORMAT ?? 'x', manifestDigest: manifest.manifestDigest, nonce: manifest.nonce, sourceSha: manifest.sourceSha, pendingRestart: false, holderUnknown: false };
+  const exit = (executorId, phase) => ({ executorId, exitReceiptId: U(8), phase, exitCode: 0, signal: null, manifestDigest: manifest.manifestDigest });
+  const sel = { kind: 'case', id: 'c' };
+  const rcpt = (checkpoint) => ({ selection: sel, status: 'HOLD', reason: 'checkpoint-recorded', checkpoint });
+
+  it('holderState and attemptNumber are optional, typed and round-trip; others are refused', () => {
+    const c = mk('run', ex1, { holderState: 'returned', attemptNumber: 1 });
+    assert.deepEqual(T.parseCheckpoint(c), c);
+    assert.deepEqual(T.parseCheckpoint(mk('resume', ex2)), mk('resume', ex2));
+  });
+
+  it('second recovery ordinal needs BOTH prior exit receipts and closed phases; the third worker phase must be the single open one', () => {
+    const cp2 = mk('resume', ex2, { attemptNumber: 2, holderState: 'stopped' });
+    const closed = [{ phase: 'run', startedAt: 'a', endedAt: 'b' }, { phase: 'resume', startedAt: 'c', endedAt: 'd' }];
+    const journal = { ...base, phases: [...closed, { phase: 'resume', startedAt: 'e' }], executors: [exit(ex1, 'run'), exit(ex2, 'resume')] };
+    const ok = { manifest, journal, receipt: rcpt(cp2), selection: sel, recoveryWorkerOpen: true };
+    assert.deepEqual(T.assertResumeCheckpoint(ok), cp2);
+    const code = (over) => { try { T.assertResumeCheckpoint({ ...ok, ...over }); return 'no-refusal'; } catch (e) { return e.code; } };
+    assert.equal(code({ journal: { ...journal, executors: [exit(ex2, 'resume')] } }), 'checkpoint-exit-unobserved');
+    assert.equal(code({ journal: { ...journal, executors: [exit(ex1, 'run'), exit(ex2, 'run')] } }), 'checkpoint-exit-unobserved');
+    assert.equal(code({ journal: { ...journal, phases: [closed[0], { phase: 'resume', startedAt: 'c' }, { phase: 'resume', startedAt: 'e' }] } }), 'holder-unknown');
+    assert.equal(code({ journal: { ...journal, phases: closed } }), 'journal-phase-mismatch');
+    assert.equal(code({ journal: { ...journal, holderUnknown: true } }), 'holder-unknown');
+    assert.equal(code({ recoveryWorkerOpen: false }), 'journal-phase-mismatch');
+    assert.equal(T.assertResumeCheckpoint({ manifest, journal: { ...journal, phases: closed }, receipt: rcpt(cp2), selection: sel }).executorId, ex2);
+  });
+
+  it('live-holder probe is legitimate only while the holder has NO exit receipt and its own phase is open beside the open holder phase', () => {
+    const holder = mk('run', ex1);
+    const journal = { ...base, phases: [{ phase: 'run', startedAt: 'a' }, { phase: 'resume', startedAt: 'b' }], executors: [] };
+    const input = { manifest, journal, selection: sel, checkpoint: holder, executorId: ex9 };
+    T.assertLiveHolderCheckpoint(input);
+    const code = (over) => { try { T.assertLiveHolderCheckpoint({ ...input, ...over }); return 'no-refusal'; } catch (e) { return e.code; } };
+    assert.equal(code({ journal: { ...journal, executors: [exit(ex1, 'run')] } }), 'live-holder-has-exit-receipt');
+    assert.equal(code({ executorId: ex1 }), 'recovery-executor-not-fresh');
+    assert.equal(code({ journal: { ...journal, phases: [{ phase: 'run', startedAt: 'a', endedAt: 'z' }, journal.phases[1]] } }), 'journal-phase-mismatch');
+    assert.equal(code({ journal: { ...journal, phases: [journal.phases[0]] } }), 'journal-phase-mismatch');
+    assert.equal(code({ journal: { ...journal, holderUnknown: true } }), 'holder-unknown');
+    assert.equal(code({ checkpoint: mk('run', ex1, { selection: { kind: 'case', id: 'other' } }) }), 'checkpoint-mismatch');
   });
 });

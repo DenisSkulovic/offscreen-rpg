@@ -151,9 +151,10 @@ function assertExactKeys(
   value: Record<string, unknown>,
   allowed: readonly string[],
   label: string,
+  optional: readonly string[] = [],
 ): void {
   for (const key of Object.keys(value)) {
-    if (!allowed.includes(key)) {
+    if (!allowed.includes(key) && !optional.includes(key)) {
       refuse('unknown-field', `${label}: unknown field ${key}`);
     }
   }
@@ -1395,8 +1396,11 @@ const CHECKPOINT_TEXT_RE = /^[\x20-\x7e]{1,256}$/;
 export type NativeCheckpoint = Readonly<{
   format: typeof CHECKPOINT_FORMAT;
   selection: Readonly<{ kind: 'case' | 'group'; id: string }>;
-  /** Worker phase that produced it; a checkpoint is only ever produced by the first (run) worker. */
-  phase: 'run';
+  /**
+   * Worker phase that produced it: the first (run) worker, or - for the attempt-cap sequence only - the second
+   * attempt's (resume) worker, whose observed exit then backs the third recovery.
+   */
+  phase: 'run' | 'resume';
   /** Exact original recovery key (never rewritten for the fresh worker). */
   key: string;
   /** Namespace/identity the key belongs to. */
@@ -1406,6 +1410,10 @@ export type NativeCheckpoint = Readonly<{
   /** Executor that produced the checkpoint and later has an observed exit receipt. */
   executorId: string;
   originDelta: number;
+  /** Production-recorded holder state read by the worker (never written by the test); absent for part-a checkpoints. */
+  holderState?: 'stopped' | 'returned';
+  /** Actual attempt number of the confirmed permit this holder held. */
+  attemptNumber?: 1 | 2;
 }>;
 
 /** Strict, size-capped parse of an untrusted checkpoint (worker message, env or retained receipt). */
@@ -1415,8 +1423,15 @@ export function parseCheckpoint(raw: unknown): NativeCheckpoint {
   try { size = Buffer.byteLength(JSON.stringify(raw), 'utf8'); } catch { return refuse('checkpoint-malformed', 'checkpoint not serializable'); }
   if (size > MAX_CHECKPOINT_BYTES) return refuse('checkpoint-oversized', 'checkpoint exceeds the finite cap');
   const o = raw as Record<string, unknown>;
-  assertExactKeys(o, ['format', 'selection', 'phase', 'key', 'namespace', 'sqlStateDigest', 'executorId', 'originDelta'], 'checkpoint');
-  if (o.format !== CHECKPOINT_FORMAT || o.phase !== 'run') return refuse('checkpoint-malformed', 'checkpoint format/phase');
+  assertExactKeys(
+    o,
+    ['format', 'selection', 'phase', 'key', 'namespace', 'sqlStateDigest', 'executorId', 'originDelta'],
+    'checkpoint',
+    ['holderState', 'attemptNumber'],
+  );
+  if (o.format !== CHECKPOINT_FORMAT || (o.phase !== 'run' && o.phase !== 'resume')) return refuse('checkpoint-malformed', 'checkpoint format/phase');
+  if ('holderState' in o && o.holderState !== 'stopped' && o.holderState !== 'returned') return refuse('checkpoint-malformed', 'checkpoint holderState');
+  if ('attemptNumber' in o && o.attemptNumber !== 1 && o.attemptNumber !== 2) return refuse('checkpoint-malformed', 'checkpoint attemptNumber');
   const sel = o.selection;
   if (typeof sel !== 'object' || sel === null || Array.isArray(sel)) return refuse('checkpoint-malformed', 'checkpoint selection');
   assertExactKeys(sel as Record<string, unknown>, ['kind', 'id'], 'checkpoint.selection');
@@ -1432,8 +1447,10 @@ export function parseCheckpoint(raw: unknown): NativeCheckpoint {
     return refuse('checkpoint-malformed', 'checkpoint originDelta');
   }
   return {
-    format: CHECKPOINT_FORMAT, selection: { kind, id }, phase: 'run', key: o.key, namespace: o.namespace,
+    format: CHECKPOINT_FORMAT, selection: { kind, id }, phase: o.phase, key: o.key, namespace: o.namespace,
     sqlStateDigest: o.sqlStateDigest as string, executorId: o.executorId as string, originDelta: o.originDelta,
+    ...('holderState' in o ? { holderState: o.holderState as 'stopped' | 'returned' } : {}),
+    ...('attemptNumber' in o ? { attemptNumber: o.attemptNumber as 1 | 2 } : {}),
   };
 }
 
@@ -1463,13 +1480,27 @@ export function assertResumeCheckpoint(input: Readonly<{
     return refuse('checkpoint-mismatch', 'checkpoint selection differs');
   }
   if (receipt.status !== 'HOLD' || receipt.reason !== 'checkpoint-recorded') return refuse('checkpoint-not-pending', 'receipt is not awaiting recovery');
+  // ordinal 1: the checkpoint came from the first (run) worker; ordinal 2 (attempt cap): from the second attempt's worker.
+  const ordinal = checkpoint.phase === 'run' ? 1 : 2;
   const exit = journal.executors.find((e) => e.executorId === checkpoint.executorId);
-  if (exit === undefined || exit.phase !== 'run' || exit.manifestDigest !== manifest.manifestDigest) {
+  if (exit === undefined || exit.phase !== checkpoint.phase || exit.manifestDigest !== manifest.manifestDigest) {
     return refuse('checkpoint-exit-unobserved', 'checkpoint executor has no observed exit receipt');
   }
   const resumes = journal.phases.filter((p) => p.phase === 'resume');
   const runs = journal.phases.filter((p) => p.phase === 'run');
   const last = journal.phases[journal.phases.length - 1];
+  if (ordinal === 2) {
+    const open = input.recoveryWorkerOpen === true;
+    const expected = ordinal + (open ? 1 : 0);
+    const closedCount = open ? expected - 1 : expected;
+    if (journal.phases.length !== expected || journal.phases[0]!.phase !== 'run' || journal.phases.slice(1).some((p) => p.phase !== 'resume')) {
+      return refuse('journal-phase-mismatch', 'journal phases do not match the second recovery ordinal');
+    }
+    if (journal.phases.slice(0, closedCount).some((p) => p.endedAt === undefined)) return refuse('holder-unknown', 'a prior worker phase is not closed');
+    if (open && journal.phases[expected - 1]!.endedAt !== undefined) return refuse('journal-phase-mismatch', 'recovery worker phase is not open');
+    if (journal.executors.length < closedCount) return refuse('checkpoint-exit-unobserved', 'a prior worker has no observed exit receipt');
+    return checkpoint;
+  }
   if (runs.length !== 1 || runs[0]!.endedAt === undefined) return refuse('holder-unknown', 'first worker phase is not closed');
   if (input.recoveryWorkerOpen === true) {
     // the recovery worker's own phase is the single open last phase, after the closed first phase
@@ -1481,6 +1512,32 @@ export function assertResumeCheckpoint(input: Readonly<{
     if (last !== runs[0]) return refuse('holder-unknown', 'first worker phase is not the last closed phase');
   }
   return checkpoint;
+}
+
+/**
+ * Live-holder negative gate: the separate executor is only legitimate while the holder has NO observed exit receipt
+ * (its first phase is still open) and the separate executor's own phase is the single open last phase.
+ */
+export function assertLiveHolderCheckpoint(input: Readonly<{
+  manifest: NativeManifest; journal: NativeJournal; selection: Readonly<{ kind: string; id: string }>; checkpoint: NativeCheckpoint; executorId: string;
+}>): void {
+  const { manifest, journal, selection, checkpoint } = input;
+  if (journal.manifestDigest !== manifest.manifestDigest || journal.nonce !== manifest.nonce || journal.sourceSha !== manifest.sourceSha) {
+    refuse('journal-mismatch', 'journal does not belong to this manifest');
+  }
+  if (journal.holderUnknown) refuse('holder-unknown', 'no live-holder probe after an unobserved holder exit');
+  if (checkpoint.selection.kind !== selection.kind || checkpoint.selection.id !== selection.id || checkpoint.phase !== 'run') {
+    refuse('checkpoint-mismatch', 'live-holder checkpoint selection/phase differs');
+  }
+  if (checkpoint.executorId === input.executorId) refuse('recovery-executor-not-fresh', 'the live-holder probe needs a different executor');
+  if (journal.executors.some((e) => e.executorId === checkpoint.executorId)) {
+    refuse('live-holder-has-exit-receipt', 'the holder has an observed exit receipt; this is not a live-holder negative');
+  }
+  const [first, second, ...rest] = journal.phases;
+  if (first === undefined || first.phase !== 'run' || first.endedAt !== undefined || second === undefined || second.phase !== 'resume'
+    || second.endedAt !== undefined || rest.length > 0) {
+    refuse('journal-phase-mismatch', 'live-holder probe is not the single open phase beside the open holder phase');
+  }
 }
 
 /** Atomic private journal write: temp + rename, mode 0600, never through a symlink. */

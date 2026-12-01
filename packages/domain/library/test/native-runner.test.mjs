@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdtempSync, realpathSync, writeFileSync, readFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import * as T from '../test-dist/fixtures/native-target.js';
@@ -993,5 +993,343 @@ describe('stopped-holder custody (pure supervisor recording; no native claim)', 
     assert.throws(() => J.assertCheckpointMatchesCapture(m.checkpoint, { key: 'k', namespace: 'n', sqlStateDigest: 'b'.repeat(64) }), /state-mismatch/);
     J.assertCheckpointMatchesCapture(m.checkpoint, { key: 'k', namespace: 'n', sqlStateDigest: 'a'.repeat(64) });
     await assert.rejects(() => J.runNativeWorker(input({ custodyPorts: { first: async () => ({ key: 'k', namespace: 'n', sqlStateDigest: 'zz', originDelta: 1 }), recover: async () => { throw new Error('no'); } } })), /checkpoint\.sqlStateDigest/);
+  });
+});
+
+// ------------------------------------------------------------------ R12-04 b: returned-holder, attempt cap, live holder
+
+describe('custody kinds and IPC gate (pure supervisor recording; no native claim)', () => {
+  const uid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const okExit = { ok: true, exited: true, exitCode: 0, signal: null, reason: 'exit', uncertainRemote: false };
+  const closeOk = { type: 'worker-close', outcome: { ok: true } };
+  const cpOf = (CASE, phase, executorId, over = {}) => ({
+    format: T.CHECKPOINT_FORMAT, selection: { kind: 'case', id: CASE }, phase, key: 'k1', namespace: 'ns', sqlStateDigest: 'd'.repeat(64), executorId, originDelta: 1, ...over,
+  });
+  const pauseOf = (CASE, executorId, over = {}) => ({ type: 'pause', nonce: 'N', selection: { kind: 'case', id: CASE }, phase: 'run', executorId, point: 'permit-confirmed-before-origin', seq: 1, ...over });
+
+  function setup(CASE, o = {}) {
+    const { dir, target } = fixtureTarget('run');
+    const log = [];
+    const launches = [];
+    const handles = [];
+    let n = 0;
+    const journalPath = path.join(dir, 'm.json.journal.json');
+    const receiptPath = path.join(dir, 'm.json.receipt.json');
+    let rem = 100000;
+    const deps = fakeDeps(log, { deps: {
+      newId: () => uid((n += 1)),
+      remainingMs: () => (o.remaining === 0 && launches.length >= (o.remainingZeroAfter ?? 1) ? 0 : (rem -= 10)),
+      startForward: async () => {
+        const h = { stops: 0 };
+        handles.push(h);
+        log.push('forward-start');
+        return { stop: async () => { h.stops += 1; log.push('forward-stop'); return { exited: o.forwardExited !== false }; } };
+      },
+      runWorker: async (phase, executorId, extra) => {
+        const idx = launches.length;
+        const journalNow = existsSync(journalPath) ? T.parseJournalJson(readFileSync(journalPath, 'utf8')) : null;
+        launches.push({ phase, executorId, extra, executorsAtLaunch: journalNow?.executors.map((e) => e.executorId) ?? [] });
+        log.push(`worker:${phase}`);
+        return o.worker(idx, phase, executorId, extra, log, launches);
+      },
+    } });
+    const exec = (over = {}) => R.executeSelection({ t: T, j: J, target, selection: J.resolveNativeSelection({ case: CASE }), phase: 'run', journal: null, journalPath, receiptPath, deps, ...over });
+    return { log, launches, handles, exec, journalPath, receiptPath };
+  }
+
+  describe('returned-holder', () => {
+    const CASE = 'a4-recovery-returned-holder';
+    const worker = (o = {}) => async (idx, phase, executorId, extra, log) => {
+      if (phase === 'run') {
+        if (!o.noPause) {
+          const calls = o.pauses ?? [pauseOf(CASE, executorId)];
+          for (const p of calls) {
+            const d = await extra.onPause(p, {});
+            log.push(`pause-decision:${d}`);
+          }
+        }
+        const cp = cpOf(CASE, 'run', executorId, { holderState: o.holderState === undefined ? 'returned' : o.holderState });
+        if (o.holderState === null) delete cp.holderState;
+        return { sessionNonce: 'N', result: okExit, messages: [{ type: 'checkpoint', nonce: 'N', executorId, checkpoint: cp }, closeOk] };
+      }
+      return { sessionNonce: 'N2', result: okExit, messages: [{ type: 'selection-receipt', receipt: { status: 'PASS', cases: [] } }, closeOk] };
+    };
+
+    it('exact 2-worker sequence: pause -> owned forward stopped (once, observed) -> release -> exit receipt -> verified restore -> recovery on a NEW forward', async () => {
+      const s = setup(CASE, { worker: worker() });
+      const out = await s.exec();
+      assert.equal(out.output.status, 'PASS');
+      assert.deepEqual(s.log, ['preflight:manifest', 'migrate', 'forward-start', 'worker:run', 'forward-stop', 'pause-decision:release', 'preflight:manifest', 'forward-start', 'worker:resume', 'forward-stop']);
+      assert.deepEqual(s.handles.map((h) => h.stops), [1, 1], 'each owned handle is stopped exactly once; the restored forward is a new owned handle');
+      assert.deepEqual(s.launches[1].executorsAtLaunch, [s.launches[0].executorId]);
+      assert.equal(s.launches[1].extra.checkpoint.holderState, 'returned');
+      assert.equal(typeof s.launches[0].extra.onPause, 'function');
+      assert.equal(s.launches[1].extra.onPause, undefined, 'the recovery worker never pauses');
+      const j = T.parseJournalJson(readFileSync(s.journalPath, 'utf8'));
+      assert.deepEqual(j.phases.map((p) => p.phase), ['run', 'resume']);
+      assert.ok(j.phases.every((p) => p.endedAt));
+    });
+    it('unobserved forward stop at the pause: worker withheld, HOLD, no recovery worker', async () => {
+      const s = setup(CASE, { worker: worker(), forwardExited: false });
+      const out = await s.exec();
+      assert.equal(out.output.reason, 'forward-exit-not-observed');
+      assert.ok(s.log.includes('pause-decision:withhold'));
+      assert.deepEqual(s.launches.map((l) => l.phase), ['run']);
+    });
+    it('missing pause, duplicate pause, wrong executor, non-returned production state: HOLD and never a recovery worker', async () => {
+      const cases = [
+        [{ noPause: true }, /pause-checkpoint-missing/],
+        [{ pauses: [pauseOf(CASE, uid(1)), pauseOf(CASE, uid(1))] }, /ipc-refused:duplicate-pause/],
+        [{ pauses: [pauseOf(CASE, uid(77))] }, /ipc-refused:wrong-executor-or-selection/],
+        [{ holderState: 'stopped' }, /returned-state-not-recorded/],
+        [{ holderState: null }, /returned-state-not-recorded/],
+      ];
+      for (const [o, re] of cases) {
+        const s = setup(CASE, { worker: worker(o) });
+        const out = await s.exec();
+        assert.equal(out.output.status, 'HOLD');
+        assert.match(out.output.reason, re);
+        assert.deepEqual(s.launches.map((l) => l.phase), ['run']);
+      }
+    });
+    it('deadline is never renewed: exhausted remainder after the checkpoint launches no recovery and keeps the checkpoint', async () => {
+      const s = setup(CASE, { worker: worker(), remaining: 0 });
+      const out = await s.exec();
+      assert.equal(out.output.reason, 'deadline-exhausted');
+      assert.deepEqual(s.launches.map((l) => l.phase), ['run']);
+      assert.equal(JSON.parse(readFileSync(s.receiptPath, 'utf8')).checkpoint.holderState, 'returned');
+    });
+  });
+
+  describe('attempt-cap', () => {
+    const CASE = 'a4-recovery-attempt-cap';
+    const worker = (o = {}) => async (idx, phase, executorId) => {
+      if (idx === 0) {
+        const cp1 = cpOf(CASE, 'run', executorId, { holderState: 'stopped', attemptNumber: 1, ...(o.cp1 ?? {}) });
+        if (cp1.holderState === undefined) delete cp1.holderState;
+        return { sessionNonce: 'N1', result: okExit, messages: [{ type: 'checkpoint', nonce: 'N1', executorId, checkpoint: cp1 }, closeOk] };
+      }
+      if (idx === 1) {
+        return { sessionNonce: 'N2', result: o.secondResult ?? okExit, messages: [{ type: 'checkpoint', nonce: 'N2', executorId, checkpoint: cpOf(CASE, 'resume', executorId, { holderState: 'returned', attemptNumber: 2, ...(o.cp2 ?? {}) }) }, closeOk] };
+      }
+      const receipt = { status: 'PASS', cases: [], ...(o.noLedger ? {} : { ledger: { originDelta: 0, permitDelta: 0, ...(o.ledger ?? {}) } }) };
+      return { sessionNonce: 'N3', result: okExit, messages: [{ type: 'selection-receipt', receipt }, closeOk] };
+    };
+    it('3 actual workers with exit receipts; third recovery refuses with zero origin/permit deltas', async () => {
+      const s = setup(CASE, { worker: worker() });
+      const out = await s.exec();
+      assert.equal(out.output.status, 'PASS', out.output.reason);
+      assert.deepEqual(s.launches.map((l) => l.phase), ['run', 'resume', 'resume']);
+      const ids = s.launches.map((l) => l.executorId);
+      assert.equal(new Set(ids).size, 3);
+      assert.deepEqual(s.launches[1].executorsAtLaunch, [ids[0]]);
+      assert.deepEqual(s.launches[2].executorsAtLaunch, [ids[0], ids[1]]);
+      assert.equal(s.launches[2].extra.checkpoint.executorId, ids[1]);
+      assert.deepEqual(out.output.originCounts, { [ids[0]]: 1, [ids[1]]: 1, [ids[2]]: 0 });
+      assert.equal(JSON.parse(readFileSync(s.receiptPath, 'utf8')).status, 'PASS');
+    });
+    const neg = [
+      ['third reaches origin', { ledger: { originDelta: 1 } }, 'FAIL', /third-recovery-extra-origin/],
+      ['third issues a permit', { ledger: { permitDelta: 1 } }, 'FAIL', /third-recovery-new-permit/],
+      ['no ledger', { noLedger: true }, 'HOLD', /third-recovery-ledger-missing/],
+    ];
+    for (const [name, o, status, re] of neg) {
+      it(`${name}: ${status}`, async () => {
+        const out = await setup(CASE, { worker: worker(o) }).exec();
+        assert.equal(out.output.status, status);
+        assert.match(out.output.reason, re);
+      });
+    }
+    it('wrong attempt number / missing holder state / unobserved second exit: HOLD and no third worker', async () => {
+      for (const [o, re] of [[{ cp2: { attemptNumber: 1 } }, /attempt-number-mismatch/], [{ cp1: { holderState: undefined } }, /holder-state-not-recorded/], [{ secondResult: { ok: false, exited: false, reason: 'spawn-failed', uncertainRemote: false } }, /worker-exit-not-observed/]]) {
+        const s = setup(CASE, { worker: worker(o) });
+        const out = await s.exec();
+        assert.equal(out.output.status, 'HOLD');
+        assert.match(out.output.reason, re);
+        assert.ok(s.launches.length <= 2);
+      }
+    });
+  });
+
+  describe('live-holder negative', () => {
+    const CASE = 'a4-recovery-holder-alive';
+    const worker = (o = {}) => async (idx, phase, executorId, extra, log) => {
+      if (phase === 'run') {
+        const d = await extra.onPause(pauseOf(CASE, executorId, { checkpoint: cpOf(CASE, 'run', executorId) }), {});
+        log.push(`holder-decision:${d}`);
+        return { sessionNonce: 'N', result: okExit, messages: [{ type: 'selection-receipt', receipt: { status: 'PASS', cases: [] } }, closeOk] };
+      }
+      if (o.probeUnobserved) return { sessionNonce: 'P', result: { ok: false, exited: false, reason: 'spawn-failed', uncertainRemote: false }, messages: [] };
+      const receipt = { status: 'PASS', cases: [], ...(o.noLedger ? {} : { ledger: { originDelta: 0, permitDelta: 0, ...(o.ledger ?? {}) } }) };
+      return { sessionNonce: 'P', result: okExit, messages: [{ type: 'selection-receipt', receipt }, closeOk] };
+    };
+    it('separate executor probes while the holder is paused (no exit receipt, shared forward), then the original is released', async () => {
+      const s = setup(CASE, { worker: worker() });
+      const out = await s.exec();
+      assert.equal(out.output.status, 'PASS', out.output.reason);
+      assert.deepEqual(s.log, ['preflight:manifest', 'migrate', 'forward-start', 'worker:run', 'worker:resume', 'holder-decision:release', 'forward-stop']);
+      assert.deepEqual(s.launches[1].executorsAtLaunch, [], 'the holder has no exit receipt when the probe runs');
+      assert.notEqual(s.launches[1].executorId, s.launches[0].executorId);
+      const j = T.parseJournalJson(readFileSync(s.journalPath, 'utf8'));
+      assert.deepEqual(j.phases.map((p) => p.phase), ['run', 'resume']);
+      assert.ok(j.phases.every((p) => p.endedAt), 'both phases close by their own index');
+      assert.equal(j.executors.length, 2);
+      assert.equal(out.output.originCounts[s.launches[1].executorId], 0);
+    });
+    it('an extra origin or new permit fails; a missing ledger holds; an unobserved probe exit withholds the release', async () => {
+      const a = await setup(CASE, { worker: worker({ ledger: { originDelta: 1 } }) }).exec();
+      assert.equal(a.output.status, 'FAIL');
+      assert.match(a.output.reason, /live-holder-probe-extra-origin/);
+      const b = await setup(CASE, { worker: worker({ ledger: { permitDelta: 1 } }) }).exec();
+      assert.match(b.output.reason, /live-holder-probe-new-permit/);
+      const c = await setup(CASE, { worker: worker({ noLedger: true }) }).exec();
+      assert.equal(c.output.status, 'HOLD');
+      const s = setup(CASE, { worker: worker({ probeUnobserved: true }) });
+      const d = await s.exec();
+      assert.equal(d.output.status, 'HOLD');
+      assert.ok(s.log.includes('holder-decision:withhold'));
+    });
+  });
+
+  it('custody kinds come only from registry ids; unwired cases HOLD with a typed reason', async () => {
+    const kinds = { 'a4-recovery-stopped-holder': 'stopped-holder', 'a4-recovery-returned-holder': 'returned-holder', 'a4-recovery-attempt-cap': 'attempt-cap', 'a4-recovery-holder-alive': 'live-holder' };
+    for (const [id, kind] of Object.entries(kinds)) {
+      assert.equal(J.resolveNativeSelection({ case: id }).custody, kind);
+      assert.equal(J.custodyKindOf(id), kind);
+    }
+    assert.equal(J.custodyKindOf('a4-recovery-unknown-ack'), undefined);
+    assert.deepEqual([...J.PAUSING_CUSTODY].sort(), ['live-holder', 'returned-holder']);
+    for (const id of Object.keys(kinds)) {
+      const sent = [];
+      await J.runNativeWorker({ phase: 'run', selection: J.resolveNativeSelection({ case: id }), sourceSha: SHA, now: () => 0, send: (m) => sent.push(m), host: {}, sessionNonce: 'N', executorId: uid(1) });
+      assert.equal(sent[0].receipt.reason, 'custody-ports-unimplemented');
+    }
+    const sent = [];
+    await J.runNativeWorker({ phase: 'run', selection: J.resolveNativeSelection({ case: 'a4-recovery-returned-holder' }), sourceSha: SHA, now: () => 0, send: (m) => sent.push(m), host: {}, sessionNonce: 'N', executorId: uid(1), custodyPorts: { first: async () => { throw new Error('no'); }, recover: async () => { throw new Error('no'); } } });
+    assert.equal(sent[0].receipt.reason, 'custody-gate-missing');
+    const src = readFileSync(RUNNER, 'utf8');
+    assert.ok(!/markHolderStopped|markHolderReturned|exhaustAttempts/.test(src), 'no raw state mutation in the supervisor');
+  });
+
+  it('WorkerIpcSession refuses wrong/duplicate/late/out-of-order messages and allows exactly one command', () => {
+    const mk = (over = {}) => new R.WorkerIpcSession({ nonce: 'N', selection: { kind: 'case', id: 'c' }, phase: 'run', executorId: uid(1), expectPause: true, ...over });
+    const p = (over = {}) => ({ type: 'pause', nonce: 'N', selection: { kind: 'case', id: 'c' }, phase: 'run', executorId: uid(1), point: 'permit-confirmed-before-origin', seq: 1, ...over });
+    const bad = [
+      [{ nonce: 'X' }, 'wrong-nonce'], [{ selection: { kind: 'case', id: 'o' } }, 'wrong-selection'], [{ phase: 'resume' }, 'wrong-phase'],
+      [{ executorId: uid(2) }, 'wrong-executor'], [{ point: 'x' }, 'wrong-point'], [{ seq: 2 }, 'bad-seq'], [{ extra: 1 }, 'unknown-field'], [{ checkpoint: 'k'.repeat(20000) }, 'oversized'],
+    ];
+    for (const [over, reason] of bad) assert.deepEqual(mk().receive(p(over)), { accept: false, reason });
+    assert.equal(mk({ expectPause: false }).receive(p()).reason, 'unexpected-pause');
+    assert.equal(mk().receive({ type: 'checkpoint' }).reason, 'out-of-order', 'result before the pause');
+    const s = mk();
+    const sent = [];
+    s.bind((c) => sent.push(c));
+    assert.throws(() => s.release(), /release-without-pause/);
+    assert.equal(s.receive(p()).accept, true);
+    assert.equal(s.receive({ type: 'selection-receipt' }).reason, 'out-of-order', 'anything while paused');
+    s.poisoned = false;
+    assert.equal(s.receive(p()).reason, 'duplicate-pause');
+    s.poisoned = false;
+    s.release();
+    assert.throws(() => s.release(), /command-in-flight/, 'second command while one is in flight');
+    assert.equal(sent.length, 1);
+    assert.deepEqual(sent[0], { type: 'release', nonce: 'N', selection: { kind: 'case', id: 'c' }, phase: 'run', executorId: uid(1), point: 'permit-confirmed-before-origin', seq: 1 });
+    assert.equal(s.receive(p()).reason, 'late-pause');
+    const q = mk();
+    q.bind(() => {});
+    q.receive(p());
+    q.receive(p({ nonce: 'bad' }));
+    assert.throws(() => q.release(), /session-poisoned/, 'no release after any refusal');
+    const f = mk();
+    for (let i = 0; i < 16; i += 1) f.receive({ type: 'worker-close' });
+    assert.equal(f.receive({ type: 'worker-close' }).reason, 'too-many-messages');
+  });
+
+  it('worker gate: exact release only; wrong/duplicate/late commands and timeout are bounded holds', async () => {
+    const mkGate = (timeoutMs = 50) => {
+      let handler;
+      const sent = [];
+      let unsubs = 0;
+      const g = R.createWorkerGate({ nonce: 'N', selection: { kind: 'case', id: 'c' }, phase: 'run', executorId: uid(1), send: (m) => sent.push(m), subscribe: (h) => { handler = h; return () => { unsubs += 1; }; }, timeoutMs, makeHold: (c) => new Error(c) });
+      return { g, sent, fire: (m) => handler(m), unsubs: () => unsubs };
+    };
+    const rel = (over = {}) => ({ type: 'release', nonce: 'N', selection: { kind: 'case', id: 'c' }, phase: 'run', executorId: uid(1), point: 'permit-confirmed-before-origin', seq: 1, ...over });
+    const a = mkGate();
+    const pa = a.g.pause('permit-confirmed-before-origin');
+    a.fire(rel());
+    await pa;
+    assert.equal(a.sent[0].type, 'pause');
+    assert.equal(a.unsubs(), 1);
+    await assert.rejects(() => a.g.pause('permit-confirmed-before-origin'), /pause-duplicate/);
+    for (const [over, why] of [[{ nonce: 'X' }, 'wrong-nonce'], [{ executorId: uid(2) }, 'wrong-executor'], [{ seq: 2 }, 'wrong-point'], [{ extra: 1 }, 'unknown-field'], [{ type: 'other' }, 'not-release']]) {
+      const b = mkGate();
+      const pb = b.g.pause('permit-confirmed-before-origin');
+      b.fire(rel(over));
+      await assert.rejects(() => pb, new RegExp(`release-invalid:${why}`));
+    }
+    const t = mkGate(20);
+    await assert.rejects(() => t.g.pause('permit-confirmed-before-origin'), /release-timeout/);
+    assert.equal(t.unsubs(), 1);
+  });
+
+  it('local node child over real IPC: release is the only command; withhold or a forged pause never releases', async () => {
+    const url = (await import('node:url')).pathToFileURL(RUNNER).href;
+    const code = `
+      const R = await import(process.env.RUNNER_URL);
+      const E = process.env.E, mode = process.env.MODE;
+      const base = { nonce: mode === 'forged' ? 'EVIL' : process.env.N, selection: { kind: 'case', id: 'c' }, phase: 'run', executorId: E };
+      const gate = R.createWorkerGate({ ...base, nonce: process.env.N, send: (m) => process.send(m), subscribe: (h) => { process.on('message', h); return () => process.off('message', h); }, timeoutMs: 400, makeHold: (c) => new Error(c) });
+      try {
+        if (mode === 'forged') { process.send({ type: 'pause', ...base, point: 'permit-confirmed-before-origin', seq: 1 }); await new Promise((r) => setTimeout(r, 450)); process.send({ type: 'hold', code: 'no-release' }); process.exit(13); }
+        await gate.pause('permit-confirmed-before-origin');
+        process.send({ type: 'resumed' });
+        process.exit(0);
+      } catch (e) { process.send({ type: 'hold', code: e.message }); process.exit(13); }`;
+    const drive = (mode, decision) => {
+      const session = new R.WorkerIpcSession({ nonce: 'N1', selection: { kind: 'case', id: 'c' }, phase: 'run', executorId: uid(1), expectPause: true });
+      return R.runWorkerWithIpc({
+        spawn: spawn, command: process.execPath, argv: ['--input-type=module', '-e', code],
+        options: { stdio: ['ignore', 'inherit', 'inherit', 'ipc'], env: { ...process.env, RUNNER_URL: url, E: uid(1), N: 'N1', MODE: mode } },
+        deadline: R.createMonotonicDeadline(5000), killAfterMs: 200, session, onPause: async () => decision, handlerTimeoutMs: 1000,
+      }).then((r) => ({ ...r, session }));
+    };
+    const rel = await drive('ok', 'release');
+    assert.equal(rel.result.exitCode, 0);
+    assert.deepEqual(rel.messages.map((m) => m.type), ['pause', 'resumed']);
+    assert.equal(rel.session.commandsSent, 1);
+    const held = await drive('ok', 'withhold');
+    assert.equal(held.result.exitCode, 13);
+    assert.equal(held.session.commandsSent, 0);
+    assert.deepEqual(held.ipcRefusals, ['out-of-order'], 'the worker timeout report while still paused is itself out of order, never accepted');
+    const forged = await drive('forged', 'release');
+    assert.equal(forged.ipcRefusals[0], 'wrong-nonce');
+    assert.equal(forged.pauses, 0);
+    assert.equal(forged.session.commandsSent, 0);
+  });
+
+  it('attempt-cap third and live probe worker bindings refuse before effects without the exact journal evidence', () => {
+    const { manifest } = fixtureTarget('run');
+    const ex = (id, phase) => ({ executorId: id, exitReceiptId: uid(50), phase, exitCode: 0, signal: null, manifestDigest: manifest.manifestDigest });
+    const cap = J.resolveNativeSelection({ case: 'a4-recovery-attempt-cap' });
+    const cp2 = cpOf('a4-recovery-attempt-cap', 'resume', uid(2), { holderState: 'stopped', attemptNumber: 2 });
+    const journal = { ...T.newJournal(manifest), phases: [{ phase: 'run', startedAt: 'a', endedAt: 'b' }, { phase: 'resume', startedAt: 'c', endedAt: 'd' }, { phase: 'resume', startedAt: 'e' }], executors: [ex(uid(1), 'run'), ex(uid(2), 'resume')] };
+    const receipt = { selection: { kind: 'case', id: cap.id }, status: 'HOLD', reason: 'checkpoint-recorded', checkpoint: cp2 };
+    const base = { manifest, journal, receipt, selection: cap, phase: 'resume', t: T, executorId: uid(3), checkpointRaw: JSON.stringify(cp2) };
+    assert.deepEqual(R.verifyWorkerBinding(base), cp2);
+    assert.throws(() => R.verifyWorkerBinding({ ...base, journal: { ...journal, executors: [ex(uid(2), 'resume')] } }), /no observed exit receipt|prior worker/);
+    const live = J.resolveNativeSelection({ case: 'a4-recovery-holder-alive' });
+    const hcp = cpOf(live.id, 'run', uid(1));
+    const lj = { ...T.newJournal(manifest), phases: [{ phase: 'run', startedAt: 'a' }, { phase: 'resume', startedAt: 'b' }], executors: [] };
+    const lbase = { manifest, journal: lj, receipt: { selection: { kind: 'case', id: live.id } }, selection: live, phase: 'resume', t: T, executorId: uid(9), checkpointRaw: JSON.stringify(hcp) };
+    assert.deepEqual(R.verifyWorkerBinding(lbase), hcp);
+    assert.throws(() => R.verifyWorkerBinding({ ...lbase, journal: { ...lj, executors: [ex(uid(1), 'run')] } }), /exit receipt/);
+  });
+
+  it('stress never opens a forward and has no custody', async () => {
+    const { dir, target } = fixtureTarget('run');
+    const log = [];
+    const deps = fakeDeps(log, { messages: { run: [{ type: 'selection-receipt', receipt: { status: 'PASS', cases: [] } }, closeOk] } });
+    await R.executeSelection({ t: T, j: J, target, selection: J.resolveNativeSelection({ group: 'stress' }), phase: 'run', journal: null, journalPath: path.join(dir, 'm.json.journal.json'), receiptPath: path.join(dir, 'm.json.receipt.json'), deps });
+    assert.ok(!log.includes('forward-start'));
   });
 });

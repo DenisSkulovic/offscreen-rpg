@@ -307,14 +307,37 @@ export type NativeSelection = Readonly<{
    * stopped-holder: the supervisor runs two workers (first -> observed exit receipt -> fresh recovery worker)
    * over the same allocation. Absent for every other selection (single worker).
    */
-  custody?: 'stopped-holder';
+  custody?: NativeCustodyKind;
 }>;
+
+/**
+ * Typed custody kinds (R12-04). stopped-holder: first worker -> exit -> recovery. returned-holder: the first worker is
+ * paused before origin so the owned forward can be stopped and the REAL SDK fails. attempt-cap: three workers (two
+ * confirmed attempts, then the refused third). live-holder: a separate executor probes while the holder is paused.
+ */
+export type NativeCustodyKind = 'stopped-holder' | 'returned-holder' | 'attempt-cap' | 'live-holder';
 
 /**
  * Cases whose recovery must follow a really stopped first executor. Membership selects the supervisor's
  * two-worker custody; later cards (R12-05/06/08) add their stopped-holder cases here, never a caller-supplied list.
  */
 export const STOPPED_HOLDER_CASE_IDS: ReadonlySet<string> = new Set(['a4-recovery-stopped-holder']);
+export const RETURNED_HOLDER_CASE_IDS: ReadonlySet<string> = new Set(['a4-recovery-returned-holder']);
+export const ATTEMPT_CAP_CASE_IDS: ReadonlySet<string> = new Set(['a4-recovery-attempt-cap']);
+export const LIVE_HOLDER_CASE_IDS: ReadonlySet<string> = new Set(['a4-recovery-holder-alive']);
+
+/** Only registry case ids map to a custody kind; wiring cases to the custody ports is a later card (HOLD until then). */
+export function custodyKindOf(caseId: string): NativeCustodyKind | undefined {
+  if (STOPPED_HOLDER_CASE_IDS.has(caseId)) return 'stopped-holder';
+  if (RETURNED_HOLDER_CASE_IDS.has(caseId)) return 'returned-holder';
+  if (ATTEMPT_CAP_CASE_IDS.has(caseId)) return 'attempt-cap';
+  if (LIVE_HOLDER_CASE_IDS.has(caseId)) return 'live-holder';
+  return undefined;
+}
+
+/** Custody kinds whose first worker pauses once (bounded IPC) after the confirmed permit and before origin. */
+export const PAUSING_CUSTODY: ReadonlySet<NativeCustodyKind> = new Set<NativeCustodyKind>(['returned-holder', 'live-holder']);
+export const PAUSE_POINT = 'permit-confirmed-before-origin' as const;
 
 /** Exactly one of case/group; none, both or unknown are refused before any target work. */
 export function resolveNativeSelection(input: Readonly<{ case?: string | undefined; group?: string | undefined }>): NativeSelection {
@@ -334,7 +357,8 @@ export function resolveNativeSelection(input: Readonly<{ case?: string | undefin
   if (one === undefined) throw new NativeSelectionError('selection-unknown');
   // A plan tier cannot be built as an isolated noninitial tier (prefix dataset); only the stress group runs them.
   if (one.tier === 'plan') throw new NativeSelectionError('stress-group-required');
-  return { kind: 'case', id: one.id, mode: 'cases', cases: [one], ...(STOPPED_HOLDER_CASE_IDS.has(one.id) ? { custody: 'stopped-holder' as const } : {}) };
+  const custody = custodyKindOf(one.id);
+  return { kind: 'case', id: one.id, mode: 'cases', cases: [one], ...(custody !== undefined ? { custody } : {}) };
 }
 
 export type NativeCaseOutcome = Readonly<{
@@ -359,6 +383,11 @@ export type NativeSelectionReceipt = Readonly<{
   cases: readonly NativeCaseOutcome[];
   /** Set only by a custody HOLD that happened before any case effect. */
   reason?: string;
+  /**
+   * Per-worker ledger deltas observed by a recovery/probe worker (origin sends and new permits during ITS run only).
+   * The supervisor reads these; zero extra sends is measured here, never assumed.
+   */
+  ledger?: Readonly<{ originDelta: number; permitDelta: number }>;
 }>;
 
 const isUnimplemented = (e: unknown): string | undefined => {
@@ -492,10 +521,22 @@ export type NativeWorkerMessage =
   | Readonly<{ type: 'checkpoint'; nonce: string; executorId: string; checkpoint: NativeCheckpoint }>;
 
 /** Stopped-holder case ports (supplied by the case cards): first effect then stop, and exact recovery. */
-export type NativeCheckpointDraft = Pick<NativeCheckpoint, 'key' | 'namespace' | 'sqlStateDigest' | 'originDelta'>;
+export type NativeCheckpointDraft = Pick<NativeCheckpoint, 'key' | 'namespace' | 'sqlStateDigest' | 'originDelta'>
+  & Partial<Pick<NativeCheckpoint, 'holderState' | 'attemptNumber'>>;
+/** Bounded one-shot pause handed to a pausing custody worker; resolves only on the supervisor's exact release. */
+export type NativeCustodyGate = Readonly<{ pause: (point: typeof PAUSE_POINT, draft?: NativeCheckpointDraft) => Promise<void> }>;
+export type NativeWorkerGate = Readonly<{ pause: (point: typeof PAUSE_POINT, checkpoint?: NativeCheckpoint) => Promise<void> }>;
 export type NativeCustodyPorts = Readonly<{
-  /** First worker: actual commit of reserve/permit, ACK suppressed or stop after first item settlement; returns what it observed. */
-  first: (host: NativeJourneyHost) => Promise<NativeCheckpointDraft>;
+  /**
+   * First worker: actual commit of reserve/permit, ACK suppressed or stop after first item settlement; returns what it
+   * observed. returned-holder: calls `gate.pause` after the confirmed permit and before origin, then the REAL origin
+   * fails and the port READS (never writes) the production-recorded returned state into `holderState`.
+   */
+  first: (host: NativeJourneyHost, gate?: NativeCustodyGate) => Promise<NativeCheckpointDraft>;
+  /** attempt-cap: second worker recovers to a second confirmed permit that again becomes a stopped/returned holder. */
+  second?: (host: NativeJourneyHost, checkpoint: NativeCheckpoint) => Promise<NativeCheckpointDraft>;
+  /** live-holder: the paused first worker (pauses with a draft, then finishes normally after release). */
+  holder?: (host: NativeJourneyHost, gate: NativeCustodyGate) => Promise<NativeSelectionReceipt>;
   /**
    * Fresh worker: re-reads the canonical capture and compares it with the checkpoint (throw NativeCustodyHold on any
    * difference, before any effect), then recovers the exact key. No reseed, no reset.
@@ -535,6 +576,8 @@ export type NativeWorkerInput = Readonly<{
   /** Prior checkpoint, present only for the recovery (resume) worker; already validated by the supervisor. */
   checkpoint?: NativeCheckpoint;
   custodyPorts?: NativeCustodyPorts;
+  /** Bounded one-shot pause (pausing custody kinds only); built by the runner over the nonce-bound IPC. */
+  gate?: NativeWorkerGate;
 }>;
 
 const holdReceipt = (selection: NativeSelection, reason: string): NativeSelectionReceipt => ({
@@ -545,25 +588,45 @@ async function runCustodyWorker(input: NativeWorkerInput): Promise<void> {
   const { selection } = input;
   const host = input.host;
   if (host === undefined) throw new NativeSelectionError('host-missing');
+  const kind = selection.custody;
   try {
+    if (kind === undefined) throw new NativeCustodyHold('custody-kind-missing');
     if (input.sessionNonce === undefined || input.executorId === undefined) throw new NativeCustodyHold('custody-identity-missing');
-    if (input.custodyPorts === undefined) throw new NativeCustodyHold('custody-ports-unimplemented');
+    const ports = input.custodyPorts;
+    if (ports === undefined) throw new NativeCustodyHold('custody-ports-unimplemented');
+    const executorId = input.executorId;
+    const toCheckpoint = (draft: NativeCheckpointDraft) => parseCheckpoint({
+      format: CHECKPOINT_FORMAT, selection: { kind: selection.kind, id: selection.id }, phase: input.phase,
+      key: draft.key, namespace: draft.namespace, sqlStateDigest: draft.sqlStateDigest, executorId, originDelta: draft.originDelta,
+      ...(draft.holderState !== undefined ? { holderState: draft.holderState } : {}),
+      ...(draft.attemptNumber !== undefined ? { attemptNumber: draft.attemptNumber } : {}),
+    });
+    const gate: NativeCustodyGate | undefined = input.gate === undefined ? undefined : {
+      pause: (point, draft) => input.gate!.pause(point, draft === undefined ? undefined : toCheckpoint({ ...draft })),
+    };
     if (input.phase === 'run') {
       if (input.checkpoint !== undefined) throw new NativeCustodyHold('checkpoint-unexpected');
-      const draft = await input.custodyPorts.first(host);
-      const checkpoint = parseCheckpoint({
-        format: CHECKPOINT_FORMAT, selection: { kind: selection.kind, id: selection.id }, phase: 'run',
-        key: draft.key, namespace: draft.namespace, sqlStateDigest: draft.sqlStateDigest, executorId: input.executorId, originDelta: draft.originDelta,
-      });
-      input.send({ type: 'checkpoint', nonce: input.sessionNonce, executorId: input.executorId, checkpoint });
+      if (PAUSING_CUSTODY.has(kind) && gate === undefined) throw new NativeCustodyHold('custody-gate-missing');
+      if (kind === 'live-holder') {
+        if (ports.holder === undefined) throw new NativeCustodyHold('custody-ports-unimplemented');
+        input.send({ type: 'selection-receipt', receipt: await ports.holder(host, gate!) });
+        return;
+      }
+      const draft = await ports.first(host, kind === 'returned-holder' ? gate : undefined);
+      input.send({ type: 'checkpoint', nonce: input.sessionNonce, executorId, checkpoint: toCheckpoint(draft) });
       return;
     }
     const prior = input.checkpoint;
     if (prior === undefined) throw new NativeCustodyHold('checkpoint-missing');
     const checkpoint = parseCheckpoint(prior);
     if (checkpoint.selection.id !== selection.id || checkpoint.selection.kind !== selection.kind) throw new NativeCustodyHold('checkpoint-selection-mismatch');
-    if (checkpoint.executorId === input.executorId) throw new NativeCustodyHold('recovery-executor-not-fresh');
-    input.send({ type: 'selection-receipt', receipt: await input.custodyPorts.recover(host, checkpoint) });
+    if (checkpoint.executorId === executorId) throw new NativeCustodyHold('recovery-executor-not-fresh');
+    if (kind === 'attempt-cap' && checkpoint.phase === 'run') {
+      if (ports.second === undefined) throw new NativeCustodyHold('custody-ports-unimplemented');
+      input.send({ type: 'checkpoint', nonce: input.sessionNonce, executorId, checkpoint: toCheckpoint(await ports.second(host, checkpoint)) });
+      return;
+    }
+    input.send({ type: 'selection-receipt', receipt: await ports.recover(host, checkpoint) });
   } catch (error) {
     if (error instanceof NativeCustodyHold) { input.send({ type: 'selection-receipt', receipt: holdReceipt(selection, error.code) }); return; }
     throw error;
@@ -573,7 +636,7 @@ async function runCustodyWorker(input: NativeWorkerInput): Promise<void> {
 /** Compiled worker entry used by the runner (`--worker`): executes exactly the selected case/group. */
 export async function runNativeWorker(input: NativeWorkerInput): Promise<void> {
   const { selection } = input;
-  if (selection.custody === 'stopped-holder') { await runCustodyWorker(input); return; }
+  if (selection.custody !== undefined) { await runCustodyWorker(input); return; }
   if (selection.mode !== 'journey') {
     const deps: NativeSelectionDeps = { sourceSha: input.sourceSha, now: input.now, ...(input.host ? { host: input.host } : {}), ...(input.planHost ? { planHost: input.planHost } : {}) };
     input.send({ type: 'selection-receipt', receipt: await runNativeSelection(selection, deps) });
