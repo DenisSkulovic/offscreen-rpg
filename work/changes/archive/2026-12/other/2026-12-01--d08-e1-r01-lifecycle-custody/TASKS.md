@@ -10,7 +10,7 @@ Requires: verified Change predecessor postconditions and explicit commission.
 
 May write: tools/dev-environments/src/application/d08-zero-barrier.mjs; tools/dev-environments/test/d08-zero-barrier.test.mjs.
 
-Read: d08-zero-barrier.mjs::classifyD08Inventory, planDisable; d08-fixture-render.mjs::locate; d08-zero-barrier.test.mjs raw inventory fixtures; [CORRECTIVE-CONSTRUCTION.md](../CORRECTIVE-CONSTRUCTION.md) C1 only.
+Read: d08-zero-barrier.mjs::classifyD08Inventory, planDisable; d08-fixture-render.mjs::locate; d08-zero-barrier.test.mjs raw inventory fixtures; [CORRECTIVE-CONSTRUCTION.md](../../../../open/authenticated-api-web-integration/CORRECTIVE-CONSTRUCTION.md) C1 only.
 
 Algorithm: Add read-only layout discriminator separate from strict S2; exact canonical containers/namespace and descendant ownership, marker scan, known historical zero RS. Test actual raw desired-one versus zero graph and foreign/missing/marker/UID contrasts.
 
@@ -30,7 +30,7 @@ Requires: same Change T01 receipt.
 
 May write: tools/dev-environments/src/application/dev-lifecycle.mjs; tools/dev-environments/src/domain/dev-environment-session.mjs; tools/dev-environments/test/d08-lifecycle.test.mjs; tools/dev-environments/test/dev-tilt.test.mjs; tools/dev-environments/test/dev-v2-cli-startup.test.mjs; tools/dev-environments/test/dev-agent-worker.test.mjs; tools/dev-environments/test/dev-fu03-startup.test.mjs.
 
-Read: dev-lifecycle.mjs::runDevTiltLaunch, makeD08ParkBarrier, rollbackFailedOwnedStartup, d08OwnerObserver; dev-environment-session.mjs::parkSelectedEnvironment; [CORRECTIVE-CONSTRUCTION.md](../CORRECTIVE-CONSTRUCTION.md) C2 (lifecycle) only.
+Read: dev-lifecycle.mjs::runDevTiltLaunch, makeD08ParkBarrier, rollbackFailedOwnedStartup, d08OwnerObserver; dev-environment-session.mjs::parkSelectedEnvironment; [CORRECTIVE-CONSTRUCTION.md](../../../../open/authenticated-api-web-integration/CORRECTIVE-CONSTRUCTION.md) C2 (lifecycle) only.
 
 Additional exact anchor: dev-environment-session.mjs::readEnvironmentSessionState, writeEnvironmentSessionVerified, parkSelectedEnvironment local failure writer
 
@@ -57,7 +57,7 @@ Requires: same Change T02 receipt.
 
 May write: tools/dev-environments/src/cli/dev-tilt.mjs; tools/dev-environments/src/application/dev-agent-client.mjs; tools/dev-environments/src/application/dev-api-foundation-client.mjs; tools/dev-environments/test/dev-tilt.test.mjs; tools/dev-environments/test/dev-agent-proof-session.test.mjs; tools/dev-environments/test/dev-api-foundation-client.test.mjs; tools/dev-environments/test/dev-agent-status-wiring.test.mjs; tools/dev-environments/test/dev-agent-worker.test.mjs; tools/dev-environments/test/dev-api-foundation-joint.test.mjs.
 
-Read: dev-tilt.mjs::runDevSelectedStatusCli; dev-agent-client.mjs::verifyIdentity, withOwnedAgentExec; dev-api-foundation-client.mjs::verifyApiIdentity, withOwnedApiExec; [CORRECTIVE-CONSTRUCTION.md](../CORRECTIVE-CONSTRUCTION.md) C2 (status/exec) only.
+Read: dev-tilt.mjs::runDevSelectedStatusCli; dev-agent-client.mjs::verifyIdentity, withOwnedAgentExec; dev-api-foundation-client.mjs::verifyApiIdentity, withOwnedApiExec; [CORRECTIVE-CONSTRUCTION.md](../../../../open/authenticated-api-web-integration/CORRECTIVE-CONSTRUCTION.md) C2 (status/exec) only.
 
 Algorithm: Add fresh C1 inventory gate under existing ownership, status active/parked distinction and selected S4a; optional operator exec only ordinary disabled, existing same identity verification before/after. Inject complete inventory in affected existing tests, preserve operator contracts.
 
@@ -77,7 +77,7 @@ Requires: same Change T03 receipt.
 
 May write: tools/dev-environments/src/application/d08-ready.mjs; tools/dev-environments/src/application/dev-status.mjs; tools/dev-environments/test/d08-lifecycle.test.mjs; tools/dev-environments/test/d08-joint.test.mjs.
 
-Read: d08-ready.mjs::judge, observeD08PodReadiness, observeD08Ready; dev-status.mjs::collectWebDevServerReadiness, resolveDevImageConfigIds; [CORRECTIVE-CONSTRUCTION.md](../CORRECTIVE-CONSTRUCTION.md) C3 only.
+Read: d08-ready.mjs::judge, observeD08PodReadiness, observeD08Ready; dev-status.mjs::collectWebDevServerReadiness, resolveDevImageConfigIds; [CORRECTIVE-CONSTRUCTION.md](../../../../open/authenticated-api-web-integration/CORRECTIVE-CONSTRUCTION.md) C3 only.
 
 Algorithm: Strengthen selected graph and physical probes as C3; actual default readiness implementation in tests using fake command outputs only. Keep role result shape and v1/default behavior.
 
