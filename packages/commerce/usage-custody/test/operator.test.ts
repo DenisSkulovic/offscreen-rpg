@@ -14,6 +14,11 @@ import {
 } from '@offscreen/story-persistence/storyteller';
 import { sha256CanonicalJson } from '../src/encoding.js';
 import {
+  baseSessionSnapshot as fixtureSnapshot,
+  withColumnFlag,
+  withRelationFlag,
+} from './fixture/protected-session.js';
+import {
   usageBudgetScopeCurrent,
   usageBudgetScopeRevision,
 } from '../src/schema/authority.js';
@@ -135,143 +140,8 @@ function trustedAuthority(role: 'runtime' | 'operator'): TrustedAuthority {
   };
 }
 
-const RUNTIME_INSERT = new Set([
-  'inference_operation',
-  'inference_attempt',
-  'inference_operation_window',
-  'inference_usage_allocation',
-  'inference_generation_claim',
-]);
-
-const OPERATOR_INSERT = new Set([
-  'usage_budget_scope_revision',
-  'usage_budget_scope_current',
-  'inference_grant_binding',
-]);
-
-const FINANCE_TABLES = [
-  'inference_paid_lane',
-  'usage_budget_scope_revision',
-  'usage_budget_scope_current',
-  'inference_grant_binding',
-  'inference_operation',
-  'inference_attempt',
-  'inference_operation_window',
-  'inference_usage_allocation',
-  'inference_generation_claim',
-  'storyteller_funding',
-  'storyteller_run',
-  'storyteller_operation',
-  'storyteller_attempt',
-  'storyteller_usage_allocation',
-  'storyteller_current_platform_policy',
-  'storyteller_current_owner_grant',
-  'generation',
-] as const;
-
-function relationPrivilege(
-  relname: string,
-  role: 'runtime' | 'operator',
-): ProtectedSessionSnapshot['relations'][number] {
-  const insert =
-    (role === 'runtime' ? RUNTIME_INSERT : OPERATOR_INSERT).has(relname);
-  return {
-    relname,
-    relkind: 'r',
-    privileges: {
-      SELECT: relname !== 'story' && relname !== 'user',
-      INSERT: insert,
-      UPDATE: false,
-      DELETE: false,
-      TRUNCATE: false,
-      REFERENCES: false,
-      TRIGGER: false,
-      MAINTAIN: false,
-    },
-  };
-}
-
-function columnRowsForTable(
-  relname: string,
-  role: 'runtime' | 'operator',
-): ProtectedSessionSnapshot['columns'] {
-  if (relname === 'story') {
-    return [
-      {
-        relname: 'story',
-        attname: 'id',
-        attnum: 1,
-        privileges: { SELECT: true, INSERT: false, UPDATE: false, REFERENCES: false },
-      },
-      {
-        relname: 'story',
-        attname: 'owner_id',
-        attnum: 2,
-        privileges: { SELECT: true, INSERT: false, UPDATE: false, REFERENCES: false },
-      },
-    ];
-  }
-  if (relname === 'user') {
-    return [
-      {
-        relname: 'user',
-        attname: 'id',
-        attnum: 1,
-        privileges: { SELECT: true, INSERT: false, UPDATE: false, REFERENCES: false },
-      },
-    ];
-  }
-  const insert =
-    (role === 'runtime' ? RUNTIME_INSERT : OPERATOR_INSERT).has(relname);
-  return [];
-}
-
-function baseSessionSnapshot(
-  role: 'runtime' | 'operator',
-): ProtectedSessionSnapshot {
-  const roleName = role === 'runtime' ? TARGET.runtimeRole : TARGET.operatorRole;
-  const relations = [
-    ...FINANCE_TABLES.map((table) => relationPrivilege(table, role)),
-    relationPrivilege('story', role),
-    relationPrivilege('user', role),
-  ];
-  const columns = [
-    ...FINANCE_TABLES.flatMap((table) => columnRowsForTable(table, role)),
-    ...columnRowsForTable('story', role),
-    ...columnRowsForTable('user', role),
-  ];
-  return {
-    currentDatabase: TARGET.databaseName,
-    databaseOid: TARGET.databaseOid,
-    sessionUser: roleName,
-    currentUser: roleName,
-    inRecovery: false,
-    tempSchema: null,
-    roleCanLogin: true,
-    roleSuper: false,
-    roleCreateRole: false,
-    roleCreateDb: false,
-    roleReplication: false,
-    roleBypassRls: false,
-    crossProtectedMembership: false,
-    ownsDatabase: false,
-    ownsPublicSchema: false,
-    ownsUserRelation: false,
-    canCreateDb: false,
-    canTempDb: false,
-    canCreatePublic: false,
-    canConnect: true,
-    canUsagePublic: true,
-    relations,
-    columns,
-    sequences: [],
-    publicFinanceGrants: [],
-    grantOptionOnFinance: false,
-    unauthorizedSecurityDefinerCount: 0,
-    relationOverflow: false,
-    columnOverflow: false,
-    queryFailed: false,
-  };
+function baseSessionSnapshot(role: 'runtime' | 'operator'): ProtectedSessionSnapshot {
+  return fixtureSnapshot(role, TARGET);
 }
 
 type FakeTxPlan = Readonly<{
@@ -658,7 +528,13 @@ test('createCustodyStore rejects cross-role locked methods without transactions'
   }
 });
 
-test('validateProtectedSession refuses wrong OID, wrong role, and excess relation privilege', () => {
+test('validateProtectedSession accepts operator facts and refuses wrong OID, wrong role, and excess relation privilege', () => {
+  assert.equal(validateProtectedSession(baseSessionSnapshot('operator'), TARGET, 'operator'), 'ok');
+  assert.equal(validateProtectedSession(baseSessionSnapshot('runtime'), TARGET, 'runtime'), 'ok');
+  assert.equal(
+    validateProtectedSession(baseSessionSnapshot('runtime'), TARGET, 'operator'),
+    'not-authorized',
+  );
   const baseline = baseSessionSnapshot('runtime');
 
   assert.equal(
@@ -679,19 +555,22 @@ test('validateProtectedSession refuses wrong OID, wrong role, and excess relatio
     'not-authorized',
   );
 
-  const extraTable = {
-    ...baseline,
-    relations: [
-      ...baseline.relations,
-      {
-        relname: 'scratch_table',
-        relkind: 'r',
-        privileges: { SELECT: true },
-      },
-    ],
-  };
+  // Extra relation with complete flags: SELECT on an unrelated table is refused.
   assert.equal(
-    validateProtectedSession(extraTable, TARGET, 'runtime'),
+    validateProtectedSession(
+      withRelationFlag(baseline, 'public', 'scratch_table', 'SELECT', true),
+      TARGET,
+      'runtime',
+    ),
+    'not-authorized',
+  );
+  // Operator-only pointer revision UPDATE is not available to the runtime role.
+  assert.equal(
+    validateProtectedSession(
+      withColumnFlag(baseline, 'public', 'usage_budget_scope_current', 'revision', 'UPDATE', true),
+      TARGET,
+      'runtime',
+    ),
     'not-authorized',
   );
 });

@@ -110,19 +110,24 @@ type RelationPrivilege = (typeof RELATION_PRIVILEGES)[number];
 type ColumnPrivilege = (typeof COLUMN_PRIVILEGES)[number];
 
 type RelationPrivilegeRow = Readonly<{
+  schemaName: string;
   relname: string;
   relkind: string;
-  privileges: Readonly<Partial<Record<RelationPrivilege, boolean>>>;
+  /** Count of live (non-dropped, attnum > 0) columns of the relation. */
+  columnCount: number;
+  privileges: Readonly<Record<RelationPrivilege, boolean>>;
 }>;
 
 type ColumnPrivilegeRow = Readonly<{
+  schemaName: string;
   relname: string;
   attname: string;
   attnum: number;
-  privileges: Readonly<Partial<Record<ColumnPrivilege, boolean>>>;
+  privileges: Readonly<Record<ColumnPrivilege, boolean>>;
 }>;
 
 type SequencePrivilegeRow = Readonly<{
+  schemaName: string;
   relname: string;
   usage: boolean;
   select: boolean;
@@ -156,6 +161,7 @@ export type ProtectedSessionSnapshot = Readonly<{
   canCreateDb: boolean;
   canTempDb: boolean;
   canCreatePublic: boolean;
+  unexpectedSchemaPrivilege: boolean;
   canConnect: boolean;
   canUsagePublic: boolean;
   relations: readonly RelationPrivilegeRow[];
@@ -352,15 +358,136 @@ function isOidInRange(oid: number): boolean {
   return Number.isInteger(oid) && oid >= 1 && oid <= 4_294_967_295;
 }
 
+const MAX_IDENTIFIER_BYTES = 63;
+
+function isIdentifier(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    !value.includes('\u0000') &&
+    Buffer.byteLength(value, 'utf8') <= MAX_IDENTIFIER_BYTES
+  );
+}
+
+function hasExactBooleanFlags(
+  value: unknown,
+  keys: readonly string[],
+): value is Readonly<Record<string, boolean>> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const record = value as Record<string, unknown>;
+  const actual = Object.keys(record);
+  if (actual.length !== keys.length) {
+    return false;
+  }
+  return keys.every((key) => typeof record[key] === 'boolean');
+}
+
+const RELATION_KINDS: ReadonlySet<string> = new Set(['r', 'p', 'v', 'm', 'f']);
+const TABLE_KINDS: ReadonlySet<string> = new Set(['r', 'p']);
+
+type ExpectedRelation = Readonly<{
+  table: Readonly<Record<RelationPrivilege, boolean>>;
+  /** Column name to expected effective flags; every listed column must exist. */
+  requiredColumns: readonly string[];
+  column: (attname: string) => Readonly<Record<ColumnPrivilege, boolean>>;
+}>;
+
+const NO_RELATION_PRIVILEGES: Readonly<Record<RelationPrivilege, boolean>> = {
+  SELECT: false,
+  INSERT: false,
+  UPDATE: false,
+  DELETE: false,
+  TRUNCATE: false,
+  REFERENCES: false,
+  TRIGGER: false,
+  MAINTAIN: false,
+};
+
+const NO_COLUMN_PRIVILEGES: Readonly<Record<ColumnPrivilege, boolean>> = {
+  SELECT: false,
+  INSERT: false,
+  UPDATE: false,
+  REFERENCES: false,
+};
+
+function expectedRelation(
+  schemaName: string,
+  relname: string,
+  role: TrustedAuthorityRole,
+): ExpectedRelation {
+  if (schemaName === 'public' && (FINANCE_RELATIONS as readonly string[]).includes(relname)) {
+    const insert = expectedInsertTables(role).has(relname);
+    const mutable = [
+      ...(SHARED_UPDATE_COLUMNS[relname] ?? []),
+      ...(role === 'operator' ? OPERATOR_ONLY_UPDATE_COLUMNS[relname] ?? [] : []),
+    ];
+    return {
+      table: { ...NO_RELATION_PRIVILEGES, SELECT: true, INSERT: insert },
+      requiredColumns: mutable,
+      column: (attname) => ({
+        SELECT: true,
+        INSERT: insert,
+        UPDATE: mutable.includes(attname),
+        REFERENCES: false,
+      }),
+    };
+  }
+  if (schemaName === 'public' && (relname === 'story' || relname === 'user')) {
+    const selectable = COLUMN_SELECT_ONLY[relname] ?? [];
+    return {
+      table: NO_RELATION_PRIVILEGES,
+      requiredColumns: selectable,
+      column: (attname) => ({
+        ...NO_COLUMN_PRIVILEGES,
+        SELECT: selectable.includes(attname),
+      }),
+    };
+  }
+  return {
+    table: NO_RELATION_PRIVILEGES,
+    requiredColumns: [],
+    column: () => NO_COLUMN_PRIVILEGES,
+  };
+}
+
+function flagsMatch(
+  actual: Readonly<Record<string, boolean>>,
+  expected: Readonly<Record<string, boolean>>,
+  keys: readonly string[],
+): boolean {
+  return keys.every((key) => actual[key] === expected[key]);
+}
+
+function qualifiedKey(...parts: readonly string[]): string {
+  return parts.join('\u0000');
+}
+
+/**
+ * Pure effective-privilege validator for a protected session snapshot.
+ *
+ * Aggregate flag meanings (field names retained for ABI stability):
+ * - crossProtectedMembership: any pg_auth_members edge with either endpoint a
+ *   protected role (either direction, any third role).
+ * - ownsUserRelation: the role owns any non-system schema, relation (incl.
+ *   sequences/indexes) or routine, not only public relations.
+ * - grantOptionOnFinance: any effective privilege held with grant option over
+ *   the database, public schema, or finance/identity relations or columns.
+ * - canCreatePublic: CREATE on public (retained); unexpectedSchemaPrivilege
+ *   covers CREATE on any non-system schema or USAGE on a nonpublic one.
+ * Relation/column/sequence identities are schema-qualified and every flag is
+ * required to be an actual boolean; the expected effective matrix is exact.
+ */
 export function validateProtectedSession(
   snapshot: ProtectedSessionSnapshot,
   target: ProtectedTargetIdentity,
   role: TrustedAuthorityRole,
 ): 'ok' | 'not-authorized' {
-  if (snapshot.queryFailed) {
+  if (snapshot.queryFailed !== false) {
     return 'not-authorized';
   }
-  if (snapshot.relationOverflow || snapshot.columnOverflow) {
+  if (snapshot.relationOverflow !== false || snapshot.columnOverflow !== false) {
     return 'not-authorized';
   }
   if (
@@ -377,161 +504,181 @@ export function validateProtectedSession(
   ) {
     return 'not-authorized';
   }
-  if (snapshot.inRecovery || snapshot.tempSchema !== null) {
+  if (snapshot.inRecovery !== false || snapshot.tempSchema !== null) {
     return 'not-authorized';
   }
   if (
-    !snapshot.roleCanLogin ||
-    snapshot.roleSuper ||
-    snapshot.roleCreateRole ||
-    snapshot.roleCreateDb ||
-    snapshot.roleReplication ||
-    snapshot.roleBypassRls
+    snapshot.roleCanLogin !== true ||
+    snapshot.roleSuper !== false ||
+    snapshot.roleCreateRole !== false ||
+    snapshot.roleCreateDb !== false ||
+    snapshot.roleReplication !== false ||
+    snapshot.roleBypassRls !== false
   ) {
     return 'not-authorized';
   }
   if (
-    snapshot.crossProtectedMembership ||
-    snapshot.ownsDatabase ||
-    snapshot.ownsPublicSchema ||
-    snapshot.ownsUserRelation
+    snapshot.crossProtectedMembership !== false ||
+    snapshot.ownsDatabase !== false ||
+    snapshot.ownsPublicSchema !== false ||
+    snapshot.ownsUserRelation !== false
   ) {
     return 'not-authorized';
   }
-  if (snapshot.canCreateDb || snapshot.canTempDb || snapshot.canCreatePublic) {
+  if (
+    snapshot.canCreateDb !== false ||
+    snapshot.canTempDb !== false ||
+    snapshot.canCreatePublic !== false ||
+    snapshot.unexpectedSchemaPrivilege !== false
+  ) {
     return 'not-authorized';
   }
-  if (!snapshot.canConnect || !snapshot.canUsagePublic) {
+  if (snapshot.canConnect !== true || snapshot.canUsagePublic !== true) {
     return 'not-authorized';
   }
-  if (snapshot.grantOptionOnFinance || snapshot.unauthorizedSecurityDefinerCount > 0) {
+  if (
+    snapshot.grantOptionOnFinance !== false ||
+    snapshot.unauthorizedSecurityDefinerCount !== 0
+  ) {
     return 'not-authorized';
   }
 
-  for (const grant of snapshot.publicFinanceGrants) {
-    if (grant.privilege.length > 0) {
-      return 'not-authorized';
-    }
+  if (
+    !Array.isArray(snapshot.publicFinanceGrants) ||
+    snapshot.publicFinanceGrants.length > 0
+  ) {
+    return 'not-authorized';
+  }
+  if (
+    !Array.isArray(snapshot.relations) ||
+    !Array.isArray(snapshot.columns) ||
+    !Array.isArray(snapshot.sequences) ||
+    snapshot.relations.length > MAX_CATALOG_RELATIONS ||
+    snapshot.columns.length > MAX_CATALOG_COLUMNS ||
+    snapshot.sequences.length > MAX_CATALOG_RELATIONS
+  ) {
+    return 'not-authorized';
   }
 
-  const insertTables = expectedInsertTables(role);
-  const relationByName = new Map(
-    snapshot.relations.map((row) => [row.relname, row]),
-  );
-  const columnsByRelation = new Map<string, ColumnPrivilegeRow[]>();
-  for (const column of snapshot.columns) {
-    const existing = columnsByRelation.get(column.relname) ?? [];
-    existing.push(column);
-    columnsByRelation.set(column.relname, existing);
-  }
-
-  for (const table of TABLE_SELECT_REQUIRED) {
-    const relation = relationByName.get(table);
-    if (!relation) {
-      return 'not-authorized';
-    }
-    if (table === 'story' || table === 'user') {
-      if (relation.privileges.SELECT === true) {
-        return 'not-authorized';
-      }
-      const allowedColumns = COLUMN_SELECT_ONLY[table] ?? [];
-      const columnRows = columnsByRelation.get(table) ?? [];
-      const columnMap = new Map(columnRows.map((row) => [row.attname, row]));
-      for (const columnName of allowedColumns) {
-        const column = columnMap.get(columnName);
-        if (!column || column.privileges.SELECT !== true) {
-          return 'not-authorized';
-        }
-      }
-      for (const column of columnRows) {
-        if (
-          !allowedColumns.includes(column.attname) &&
-          hasAnyColumnPrivilege(column)
-        ) {
-          return 'not-authorized';
-        }
-      }
-      continue;
-    }
-    if (relation.privileges.SELECT !== true) {
-      return 'not-authorized';
-    }
-  }
-
+  const relationByKey = new Map<string, RelationPrivilegeRow>();
   for (const relation of snapshot.relations) {
-    const table = relation.relname;
-    const finance = (FINANCE_RELATIONS as readonly string[]).includes(table);
-    if (!finance && table !== 'story' && table !== 'user') {
-      if (hasAnyRelationPrivilege(relation)) {
-        return 'not-authorized';
-      }
-      continue;
-    }
-
-    if (relation.privileges.UPDATE === true) {
+    if (
+      typeof relation !== 'object' ||
+      relation === null ||
+      !isIdentifier(relation.schemaName) ||
+      !isIdentifier(relation.relname) ||
+      typeof relation.relkind !== 'string' ||
+      !RELATION_KINDS.has(relation.relkind) ||
+      !Number.isSafeInteger(relation.columnCount) ||
+      relation.columnCount < 0 ||
+      relation.columnCount > MAX_CATALOG_COLUMNS ||
+      !hasExactBooleanFlags(relation.privileges, RELATION_PRIVILEGES)
+    ) {
       return 'not-authorized';
     }
-    if (relation.privileges.TRUNCATE === true || relation.privileges.DELETE === true) {
+    const key = qualifiedKey(relation.schemaName, relation.relname);
+    if (relationByKey.has(key)) {
       return 'not-authorized';
     }
-
-    const expectedInsert = insertTables.has(table);
-    if (expectedInsert) {
-      if (relation.privileges.INSERT !== true) {
-        return 'not-authorized';
-      }
-    } else if (relation.privileges.INSERT === true) {
-      return 'not-authorized';
-    }
-
-    const mutableColumns = [
-      ...(SHARED_UPDATE_COLUMNS[table] ?? []),
-      ...(role === 'operator' ? OPERATOR_ONLY_UPDATE_COLUMNS[table] ?? [] : []),
-    ];
-    const columnRows = columnsByRelation.get(table) ?? [];
-    const columnMap = new Map(columnRows.map((row) => [row.attname, row]));
-    for (const columnName of mutableColumns) {
-      const column = columnMap.get(columnName);
-      if (!column || column.privileges.UPDATE !== true) {
-        return 'not-authorized';
-      }
-    }
-    for (const column of columnRows) {
-      if (
-        !mutableColumns.includes(column.attname) &&
-        hasAnyColumnPrivilege(column)
-      ) {
-        return 'not-authorized';
-      }
-    }
-    if (expectedInsert) {
-      for (const column of columnRows) {
-        if (column.privileges.INSERT !== true) {
-          return 'not-authorized';
-        }
-      }
-    }
+    relationByKey.set(key, relation);
   }
 
+  const columnsByRelation = new Map<string, Map<string, ColumnPrivilegeRow>>();
+  const attnumsByRelation = new Map<string, Set<number>>();
+  for (const column of snapshot.columns) {
+    if (
+      typeof column !== 'object' ||
+      column === null ||
+      !isIdentifier(column.schemaName) ||
+      !isIdentifier(column.relname) ||
+      !isIdentifier(column.attname) ||
+      !Number.isSafeInteger(column.attnum) ||
+      column.attnum < 1 ||
+      !hasExactBooleanFlags(column.privileges, COLUMN_PRIVILEGES)
+    ) {
+      return 'not-authorized';
+    }
+    const relationKey = qualifiedKey(column.schemaName, column.relname);
+    if (!relationByKey.has(relationKey)) {
+      return 'not-authorized';
+    }
+    const byName = columnsByRelation.get(relationKey) ?? new Map();
+    const attnums = attnumsByRelation.get(relationKey) ?? new Set();
+    if (byName.has(column.attname) || attnums.has(column.attnum)) {
+      return 'not-authorized';
+    }
+    byName.set(column.attname, column);
+    attnums.add(column.attnum);
+    columnsByRelation.set(relationKey, byName);
+    attnumsByRelation.set(relationKey, attnums);
+  }
+
+  const sequenceKeys = new Set<string>();
   for (const sequence of snapshot.sequences) {
+    if (
+      typeof sequence !== 'object' ||
+      sequence === null ||
+      !isIdentifier(sequence.schemaName) ||
+      !isIdentifier(sequence.relname) ||
+      typeof sequence.usage !== 'boolean' ||
+      typeof sequence.select !== 'boolean' ||
+      typeof sequence.update !== 'boolean'
+    ) {
+      return 'not-authorized';
+    }
+    const key = qualifiedKey(sequence.schemaName, sequence.relname);
+    if (sequenceKeys.has(key) || relationByKey.has(key)) {
+      return 'not-authorized';
+    }
+    sequenceKeys.add(key);
     if (sequence.usage || sequence.select || sequence.update) {
       return 'not-authorized';
     }
   }
 
+  const required = [...TABLE_SELECT_REQUIRED];
+  for (const name of required) {
+    const relation = relationByKey.get(qualifiedKey('public', name));
+    if (
+      !relation ||
+      !TABLE_KINDS.has(relation.relkind) ||
+      relation.columnCount < 1
+    ) {
+      return 'not-authorized';
+    }
+  }
+
+  for (const relation of relationByKey.values()) {
+    const key = qualifiedKey(relation.schemaName, relation.relname);
+    const columns = columnsByRelation.get(key) ?? new Map<string, ColumnPrivilegeRow>();
+    if (columns.size !== relation.columnCount) {
+      return 'not-authorized';
+    }
+    const expected = expectedRelation(relation.schemaName, relation.relname, role);
+    if (
+      !flagsMatch(relation.privileges, expected.table, RELATION_PRIVILEGES)
+    ) {
+      return 'not-authorized';
+    }
+    for (const attname of expected.requiredColumns) {
+      if (!columns.has(attname)) {
+        return 'not-authorized';
+      }
+    }
+    for (const column of columns.values()) {
+      if (
+        !flagsMatch(
+          column.privileges,
+          expected.column(column.attname),
+          COLUMN_PRIVILEGES,
+        )
+      ) {
+        return 'not-authorized';
+      }
+    }
+  }
+
   return 'ok';
-}
-
-function hasAnyRelationPrivilege(
-  relation: RelationPrivilegeRow,
-): boolean {
-  return RELATION_PRIVILEGES.some((privilege) => relation.privileges[privilege] === true);
-}
-
-function hasAnyColumnPrivilege(column: ColumnPrivilegeRow): boolean {
-  return COLUMN_PRIVILEGES.some(
-    (privilege) => column.privileges[privilege] === true,
-  );
 }
 
 async function loadSessionCatalog(
@@ -658,8 +805,10 @@ async function loadSessionCatalog(
     const relations: RelationPrivilegeRow[] = relationRows
       .slice(0, MAX_CATALOG_RELATIONS)
       .map((row) => ({
+        schemaName: 'public',
         relname: readString(row, 'relname'),
         relkind: readString(row, 'relkind'),
+        columnCount: Number.NaN, // T02 replaces with catalog column_count
         privileges: {
           SELECT: readBoolean(row, 'sel'),
           INSERT: readBoolean(row, 'ins'),
@@ -696,6 +845,7 @@ async function loadSessionCatalog(
     const columns: ColumnPrivilegeRow[] = columnRows
       .slice(0, MAX_CATALOG_COLUMNS)
       .map((row) => ({
+        schemaName: 'public',
         relname: readString(row, 'relname'),
         attname: readString(row, 'attname'),
         attnum: readNumber(row, 'attnum'),
@@ -722,6 +872,7 @@ async function loadSessionCatalog(
     `);
     const sequenceRows = asRows(sequencesResult);
     const sequences: SequencePrivilegeRow[] = sequenceRows.map((row) => ({
+      schemaName: 'public',
       relname: readString(row, 'relname'),
       usage: readBoolean(row, 'usage'),
       select: readBoolean(row, 'select'),
@@ -832,6 +983,7 @@ async function loadSessionCatalog(
       canCreateDb: readBoolean(dbPrivileges, 'can_create_db'),
       canTempDb: readBoolean(dbPrivileges, 'can_temp_db'),
       canCreatePublic: readBoolean(dbPrivileges, 'can_create_public'),
+      unexpectedSchemaPrivilege: true, // T02 replaces with catalog query; fail closed meanwhile
       canConnect: readBoolean(dbPrivileges, 'can_connect'),
       canUsagePublic: readBoolean(dbPrivileges, 'can_usage_public'),
       relations,
@@ -872,6 +1024,7 @@ function emptySnapshot(
     canCreateDb: true,
     canTempDb: true,
     canCreatePublic: true,
+    unexpectedSchemaPrivilege: true,
     canConnect: false,
     canUsagePublic: false,
     relations: [],

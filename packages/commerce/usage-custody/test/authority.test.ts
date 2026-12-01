@@ -32,6 +32,7 @@ import {
   semanticDefinitionKey,
 } from '../src/scope-policies.js';
 import { usageBudgetScopeCurrent, usageBudgetScopeRevision } from '../src/schema/authority.js';
+import { inferenceOperation as inferenceOperationForNames } from '../src/schema/operations.js';
 import type {
   ProtectedTargetIdentity,
   RouteAuthority,
@@ -48,6 +49,23 @@ import {
   PG_BIGINT_MAX,
   sha256CanonicalJson,
 } from '../src/encoding.js';
+import {
+  baseSessionSnapshot as fixtureSnapshot,
+  FINANCE_TABLE_NAMES,
+  mutableColumns,
+  OPERATOR_INSERT_TABLES,
+  realColumnNames,
+  realTableColumns,
+  RUNTIME_INSERT_TABLES,
+  UNRELATED,
+  withColumnFlag,
+  withoutColumn,
+  withRelationFlag,
+  withRelationPatch,
+  type ColumnFlag,
+  type RelationFlag,
+  type Role,
+} from './fixture/protected-session.js';
 
 const nodeRequire = createRequire(path.join(__dirname, '../package.json'));
 const legacyModulePath = path.resolve(
@@ -118,235 +136,8 @@ function routeAuthority(overrides?: Partial<RouteAuthority>): RouteAuthority {
   return { ...base, executionPolicyDigest: digest, ...overrides };
 }
 
-const RUNTIME_INSERT = new Set([
-  'inference_operation',
-  'inference_attempt',
-  'inference_operation_window',
-  'inference_usage_allocation',
-  'inference_generation_claim',
-]);
-
-const OPERATOR_INSERT = new Set([
-  'usage_budget_scope_revision',
-  'usage_budget_scope_current',
-  'inference_grant_binding',
-]);
-
-const OPERATOR_ONLY_MUTABLE: Record<string, readonly string[]> = {
-  usage_budget_scope_current: ['revision'],
-};
-
-const FINANCE_TABLES = [
-  'inference_paid_lane',
-  'usage_budget_scope_revision',
-  'usage_budget_scope_current',
-  'inference_grant_binding',
-  'inference_operation',
-  'inference_attempt',
-  'inference_operation_window',
-  'inference_usage_allocation',
-  'inference_generation_claim',
-  'storyteller_funding',
-  'storyteller_run',
-  'storyteller_operation',
-  'storyteller_attempt',
-  'storyteller_usage_allocation',
-  'storyteller_current_platform_policy',
-  'storyteller_current_owner_grant',
-  'generation',
-] as const;
-
-const MUTABLE_COLUMNS: Record<string, readonly string[]> = {
-  storyteller_funding: ['reserved_microusd', 'settled_microusd', 'stopped'],
-  storyteller_run: ['reserved_microusd', 'settled_microusd', 'admitted_attempts'],
-  inference_paid_lane: ['stopped', 'revision', 'updated_at'],
-  inference_operation: [
-    'state',
-    'revision',
-    'updated_at',
-    'admitted_attempts',
-    'dispatched_rounds',
-    'close_receipt',
-    'close_hash',
-    'closed_at',
-    'unallocated_requests',
-    'pending_requests',
-    'actual_requests',
-    'unallocated_input_tokens',
-    'pending_input_tokens',
-    'actual_input_tokens',
-    'unallocated_generated_tokens',
-    'pending_generated_tokens',
-    'actual_generated_tokens',
-    'unallocated_background_jobs',
-    'pending_background_jobs',
-    'actual_background_jobs',
-    'unallocated_microusd',
-    'pending_microusd',
-    'actual_microusd',
-  ],
-  inference_attempt: [
-    'state',
-    'revision',
-    'updated_at',
-    'dispatch_at',
-    'settled_at',
-    'dispatch_receipt',
-    'dispatch_hash',
-    'receipt',
-    'receipt_hash',
-    'result',
-    'result_hash',
-    'partial_evidence',
-    'conflict_evidence',
-    'outcome',
-    'failure_code',
-    'actual_requests',
-    'actual_input_tokens',
-    'actual_generated_tokens',
-    'actual_background_jobs',
-    'actual_microusd',
-  ],
-  inference_operation_window: [
-    'unallocated_quantity',
-    'pending_quantity',
-    'actual_quantity',
-    'released_quantity',
-    'revision',
-  ],
-  inference_usage_allocation: [
-    'actual_quantity',
-    'state',
-    'dispatch_at',
-    'settled_at',
-  ],
-};
-
-function relationPrivilege(
-  relname: string,
-  role: 'runtime' | 'operator',
-): ProtectedSessionSnapshot['relations'][number] {
-  const insert =
-    (role === 'runtime' ? RUNTIME_INSERT : OPERATOR_INSERT).has(relname);
-  return {
-    relname,
-    relkind: 'r',
-    privileges: {
-      SELECT: relname !== 'story' && relname !== 'user',
-      INSERT: insert,
-      UPDATE: false,
-      DELETE: false,
-      TRUNCATE: false,
-      REFERENCES: false,
-      TRIGGER: false,
-      MAINTAIN: false,
-    },
-  };
-}
-
-function mutableColumnsForTable(
-  relname: string,
-  role: 'runtime' | 'operator',
-): readonly string[] {
-  const shared = MUTABLE_COLUMNS[relname] ?? [];
-  if (role === 'operator') {
-    return [...shared, ...(OPERATOR_ONLY_MUTABLE[relname] ?? [])];
-  }
-  return shared;
-}
-
-function columnRowsForTable(
-  relname: string,
-  role: 'runtime' | 'operator',
-): ProtectedSessionSnapshot['columns'] {
-  if (relname === 'story') {
-    return [
-      {
-        relname: 'story',
-        attname: 'id',
-        attnum: 1,
-        privileges: { SELECT: true, INSERT: false, UPDATE: false, REFERENCES: false },
-      },
-      {
-        relname: 'story',
-        attname: 'owner_id',
-        attnum: 2,
-        privileges: { SELECT: true, INSERT: false, UPDATE: false, REFERENCES: false },
-      },
-    ];
-  }
-  if (relname === 'user') {
-    return [
-      {
-        relname: 'user',
-        attname: 'id',
-        attnum: 1,
-        privileges: { SELECT: true, INSERT: false, UPDATE: false, REFERENCES: false },
-      },
-    ];
-  }
-  const mutable = mutableColumnsForTable(relname, role);
-  const insert =
-    (role === 'runtime' ? RUNTIME_INSERT : OPERATOR_INSERT).has(relname);
-  return mutable.map((attname, index) => ({
-    relname,
-    attname,
-    attnum: index + 1,
-    privileges: {
-      SELECT: false,
-      INSERT: insert,
-      UPDATE: true,
-      REFERENCES: false,
-    },
-  }));
-}
-
-function baseSessionSnapshot(
-  role: 'runtime' | 'operator',
-): ProtectedSessionSnapshot {
-  const roleName = role === 'runtime' ? TARGET.runtimeRole : TARGET.operatorRole;
-  const relations = [
-    ...FINANCE_TABLES.map((table) => relationPrivilege(table, role)),
-    relationPrivilege('story', role),
-    relationPrivilege('user', role),
-  ];
-  const columns = [
-    ...FINANCE_TABLES.flatMap((table) => columnRowsForTable(table, role)),
-    ...columnRowsForTable('story', role),
-    ...columnRowsForTable('user', role),
-  ];
-  return {
-    currentDatabase: TARGET.databaseName,
-    databaseOid: TARGET.databaseOid,
-    sessionUser: roleName,
-    currentUser: roleName,
-    inRecovery: false,
-    tempSchema: null,
-    roleCanLogin: true,
-    roleSuper: false,
-    roleCreateRole: false,
-    roleCreateDb: false,
-    roleReplication: false,
-    roleBypassRls: false,
-    crossProtectedMembership: false,
-    ownsDatabase: false,
-    ownsPublicSchema: false,
-    ownsUserRelation: false,
-    canCreateDb: false,
-    canTempDb: false,
-    canCreatePublic: false,
-    canConnect: true,
-    canUsagePublic: true,
-    relations,
-    columns,
-    sequences: [],
-    publicFinanceGrants: [],
-    grantOptionOnFinance: false,
-    unauthorizedSecurityDefinerCount: 0,
-    relationOverflow: false,
-    columnOverflow: false,
-    queryFailed: false,
-  };
+function baseSessionSnapshot(role: 'runtime' | 'operator'): ProtectedSessionSnapshot {
+  return fixtureSnapshot(role, TARGET);
 }
 
 function platformProfile() {
@@ -921,83 +712,393 @@ test('parseCanonicalUnsignedDecimal compares values above 2^53 exactly', () => {
   assert.throws(() => parseCanonicalUnsignedDecimal(String(PG_BIGINT_MAX) + '1'));
 });
 
-test('validateProtectedSession matrix: targeted negatives refuse', () => {
+const ROLES: readonly Role[] = ['runtime', 'operator'];
+const RELATION_FLAGS: readonly RelationFlag[] = [
+  'SELECT',
+  'INSERT',
+  'UPDATE',
+  'DELETE',
+  'TRUNCATE',
+  'REFERENCES',
+  'TRIGGER',
+  'MAINTAIN',
+];
+const COLUMN_FLAGS: readonly ColumnFlag[] = ['SELECT', 'INSERT', 'UPDATE', 'REFERENCES'];
+
+function verdict(snapshot: ProtectedSessionSnapshot, role: Role = 'runtime') {
+  return validateProtectedSession(snapshot, TARGET, role);
+}
+
+function assertRefused(snapshot: ProtectedSessionSnapshot, label: string, role: Role = 'runtime') {
+  assert.equal(verdict(snapshot, role), 'not-authorized', label);
+}
+
+function malformed(value: unknown): ProtectedSessionSnapshot {
+  return value as ProtectedSessionSnapshot;
+}
+
+test('validateProtectedSession accepts the realistic effective matrix for both roles', () => {
+  for (const role of ROLES) {
+    const snapshot = baseSessionSnapshot(role);
+    assert.equal(verdict(snapshot, role), 'ok', role);
+
+    // Realistic effective inheritance: immutable columns are SELECT-able and
+    // (where the table allows INSERT) INSERT-able, but never UPDATE-able.
+    const relations = snapshot.relations;
+    const columns = snapshot.columns;
+    assert.equal(relations.length >= 19, true);
+    for (const table of FINANCE_TABLE_NAMES) {
+      const row = relations.find((r) => r.schemaName === 'public' && r.relname === table);
+      const insert = (role === 'runtime' ? RUNTIME_INSERT_TABLES : OPERATOR_INSERT_TABLES).has(table);
+      assert.equal(row?.privileges.SELECT, true, `${role} ${table} table SELECT`);
+      assert.equal(row?.privileges.INSERT, insert, `${role} ${table} table INSERT`);
+      const mutable = mutableColumns(table, role);
+      for (const column of columns.filter((c) => c.schemaName === 'public' && c.relname === table)) {
+        assert.equal(column.privileges.SELECT, true);
+        assert.equal(column.privileges.INSERT, insert);
+        assert.equal(column.privileges.UPDATE, mutable.includes(column.attname));
+        assert.equal(column.privileges.REFERENCES, false);
+      }
+    }
+  }
+});
+
+test('validateProtectedSession fixture mutable and identity columns exist in the real schema', () => {
+  const real = realTableColumns();
+  assert.equal(real.size, 19);
+  for (const table of FINANCE_TABLE_NAMES) {
+    const names = real.get(table);
+    assert.ok(names && names.length > 0, table);
+    for (const role of ROLES) {
+      for (const column of mutableColumns(table, role)) {
+        assert.ok(names.includes(column), `${table}.${column}`);
+      }
+    }
+  }
+  assert.ok(real.get('story')?.includes('id'));
+  assert.ok(real.get('story')?.includes('owner_id'));
+  assert.ok((real.get('story')?.length ?? 0) > 2);
+  assert.deepEqual(real.get('user'), ['id', 'name', 'email', 'email_verified']);
+  assert.ok(realColumnNames(inferenceOperationForNames).includes('id'));
+});
+
+test('validateProtectedSession role-specific INSERT rights are not interchangeable', () => {
+  assertRefused(baseSessionSnapshot('runtime'), 'runtime facts as operator', 'operator');
+  assertRefused(baseSessionSnapshot('operator'), 'operator facts as runtime', 'runtime');
+});
+
+test('validateProtectedSession matrix: session, target, role, ownership and schema negatives refuse', () => {
   const baseline = baseSessionSnapshot('runtime');
-
-  const wrongOid = {
-    ...baseline,
-    databaseOid: TARGET.databaseOid + 1,
-  };
-  assert.equal(validateProtectedSession(wrongOid, TARGET, 'runtime'), 'not-authorized');
-
-  const wrongRole = {
-    ...baseline,
-    sessionUser: TARGET.operatorRole,
-  };
-  assert.equal(validateProtectedSession(wrongRole, TARGET, 'runtime'), 'not-authorized');
-
-  const extraTable = {
-    ...baseline,
-    relations: [
-      ...baseline.relations,
+  const cases: ReadonlyArray<readonly [string, Partial<Record<string, unknown>>]> = [
+    ['wrong oid', { databaseOid: TARGET.databaseOid + 1 }],
+    ['wrong database name', { currentDatabase: 'postgres' }],
+    ['wrong session user', { sessionUser: TARGET.operatorRole }],
+    ['wrong current user', { currentUser: TARGET.operatorRole }],
+    ['query failed', { queryFailed: true }],
+    ['relation overflow', { relationOverflow: true }],
+    ['column overflow', { columnOverflow: true }],
+    ['in recovery', { inRecovery: true }],
+    ['temp schema', { tempSchema: 'pg_temp_3' }],
+    ['cannot login', { roleCanLogin: false }],
+    ['superuser', { roleSuper: true }],
+    ['createrole', { roleCreateRole: true }],
+    ['createdb role', { roleCreateDb: true }],
+    ['replication', { roleReplication: true }],
+    ['bypassrls', { roleBypassRls: true }],
+    ['cross membership', { crossProtectedMembership: true }],
+    ['owns database', { ownsDatabase: true }],
+    ['owns public schema', { ownsPublicSchema: true }],
+    ['owns user relation', { ownsUserRelation: true }],
+    ['database CREATE', { canCreateDb: true }],
+    ['database TEMP', { canTempDb: true }],
+    ['public CREATE', { canCreatePublic: true }],
+    ['unexpected schema privilege', { unexpectedSchemaPrivilege: true }],
+    ['unexpected schema privilege absent', { unexpectedSchemaPrivilege: undefined }],
+    ['no connect', { canConnect: false }],
+    ['no public usage', { canUsagePublic: false }],
+    ['grant option', { grantOptionOnFinance: true }],
+    ['security definer', { unauthorizedSecurityDefinerCount: 1 }],
+    ['non-boolean flag', { ownsDatabase: 0 }],
+    [
+      'public ACL permitted-right row',
       {
-        relname: 'scratch_table',
-        relkind: 'r',
-        privileges: { SELECT: true },
+        publicFinanceGrants: [
+          { relname: 'inference_operation', attname: null, privilege: 'SELECT', grantable: false },
+        ],
       },
     ],
-  };
-  assert.equal(validateProtectedSession(extraTable, TARGET, 'runtime'), 'not-authorized');
-
-  const publicGrant = {
-    ...baseline,
-    publicFinanceGrants: [
-      { relname: 'inference_operation', attname: null, privilege: 'SELECT', grantable: false },
+    [
+      'public ACL column row',
+      {
+        publicFinanceGrants: [
+          { relname: 'generation', attname: 'id', privilege: 'SELECT', grantable: false },
+        ],
+      },
     ],
-  };
-  assert.equal(validateProtectedSession(publicGrant, TARGET, 'runtime'), 'not-authorized');
+    ['public ACL empty-privilege row', { publicFinanceGrants: [{ relname: 'generation', attname: null, privilege: '', grantable: false }] }],
+  ];
+  for (const [label, patch] of cases) {
+    assertRefused(malformed({ ...baseline, ...patch }), label);
+  }
+});
 
-  const member = {
-    ...baseline,
-    crossProtectedMembership: true,
-  };
-  assert.equal(validateProtectedSession(member, TARGET, 'runtime'), 'not-authorized');
+test('validateProtectedSession refuses every wrong table flag on every relation for both roles', () => {
+  for (const role of ROLES) {
+    const baseline = baseSessionSnapshot(role);
+    assert.equal(verdict(baseline, role), 'ok');
+    for (const relation of baseline.relations) {
+      for (const flag of RELATION_FLAGS) {
+        const flipped = withRelationFlag(
+          baseline,
+          relation.schemaName,
+          relation.relname,
+          flag,
+          !relation.privileges[flag],
+        );
+        assertRefused(flipped, `${role} ${relation.schemaName}.${relation.relname} table ${flag}`, role);
+      }
+    }
+  }
+});
 
-  const owner = {
-    ...baseline,
-    ownsDatabase: true,
-  };
-  assert.equal(validateProtectedSession(owner, TARGET, 'runtime'), 'not-authorized');
+test('validateProtectedSession refuses every wrong column flag on every column for both roles', () => {
+  for (const role of ROLES) {
+    const baseline = baseSessionSnapshot(role);
+    for (const column of baseline.columns) {
+      for (const flag of COLUMN_FLAGS) {
+        const flipped = withColumnFlag(
+          baseline,
+          column.schemaName,
+          column.relname,
+          column.attname,
+          flag,
+          !column.privileges[flag],
+        );
+        assertRefused(
+          flipped,
+          `${role} ${column.schemaName}.${column.relname}.${column.attname} column ${flag}`,
+          role,
+        );
+      }
+    }
+  }
+});
 
-  const missingPrivilege = {
-    ...baseline,
-    relations: baseline.relations.map((row) =>
-      row.relname === 'inference_operation'
-        ? {
-            ...row,
-            privileges: { ...row.privileges, SELECT: false },
-          }
-        : row,
-    ),
-  };
-  assert.equal(
-    validateProtectedSession(missingPrivilege, TARGET, 'runtime'),
-    'not-authorized',
+test('validateProtectedSession refuses table UPDATE even when every column is updatable', () => {
+  for (const role of ROLES) {
+    const baseline = baseSessionSnapshot(role);
+    const table = 'inference_operation';
+    let snapshot = withRelationFlag(baseline, 'public', table, 'UPDATE', true);
+    for (const column of snapshot.columns.filter((c) => c.relname === table && c.schemaName === 'public')) {
+      snapshot = withColumnFlag(snapshot, 'public', table, column.attname, 'UPDATE', true);
+    }
+    assertRefused(snapshot, `${role} full table update`, role);
+  }
+});
+
+test('validateProtectedSession refuses extra rights on permitted and unrelated columns and relations', () => {
+  const baseline = baseSessionSnapshot('runtime');
+  assertRefused(
+    withColumnFlag(baseline, 'public', 'inference_operation', 'id', 'REFERENCES', true),
+    'REFERENCES on permitted select column',
   );
+  assertRefused(
+    withColumnFlag(baseline, 'public', 'storyteller_run', 'reserved_microusd', 'INSERT', true),
+    'INSERT on permitted update column of non-insert table',
+  );
+  assertRefused(
+    withColumnFlag(baseline, 'public', 'user', 'email', 'SELECT', true),
+    'identity email SELECT',
+  );
+  assertRefused(
+    withColumnFlag(baseline, 'public', 'story', 'owner_id', 'UPDATE', true),
+    'story owner_id UPDATE',
+  );
+  assertRefused(
+    withRelationFlag(baseline, 'public', 'user', 'SELECT', true),
+    'identity table SELECT',
+  );
+  assertRefused(
+    withRelationFlag(baseline, UNRELATED.sameNameElsewhere.schemaName, 'inference_operation', 'SELECT', true),
+    'same-name nonpublic relation SELECT',
+  );
+  assertRefused(
+    withRelationFlag(baseline, 'public', UNRELATED.zeroColumn.relname, 'SELECT', true),
+    'zero-column relation SELECT',
+  );
+  assertRefused(
+    withColumnFlag(baseline, 'public', UNRELATED.publicTable.relname, 'payload', 'SELECT', true),
+    'unrelated column SELECT',
+  );
+});
 
-  const excessColumn = {
-    ...baseline,
-    columns: [
-      ...baseline.columns,
-      {
-        relname: 'story',
-        attname: 'title',
-        attnum: 9,
-        privileges: { SELECT: true, INSERT: false, UPDATE: false, REFERENCES: false },
-      },
-    ],
-  };
-  assert.equal(validateProtectedSession(excessColumn, TARGET, 'runtime'), 'not-authorized');
+test('validateProtectedSession refuses missing, duplicate, orphan, malformed and miscounted rows', () => {
+  for (const role of ROLES) {
+    const baseline = baseSessionSnapshot(role);
+    const dropColumn = (relname: string, attname: string) =>
+      withRelationPatch(
+        withoutColumn(baseline, 'public', relname, attname),
+        'public',
+        relname,
+        {
+          columnCount:
+            (baseline.relations.find((r) => r.schemaName === 'public' && r.relname === relname)
+              ?.columnCount ?? 0) - 1,
+        },
+      );
+    // Missing named mutable columns / identity columns, with a consistent count so the
+    // refusal is attributable to the missing required column and not only the count.
+    assertRefused(dropColumn('inference_operation', 'revision'), `${role} missing mutable`, role);
+    assertRefused(dropColumn('storyteller_funding', 'stopped'), `${role} missing mutable 2`, role);
+    assertRefused(dropColumn('story', 'owner_id'), `${role} missing story owner_id`, role);
+    assertRefused(dropColumn('story', 'id'), `${role} missing story id`, role);
+    assertRefused(dropColumn('user', 'id'), `${role} missing user id`, role);
+    if (role === 'operator') {
+      assertRefused(dropColumn('usage_budget_scope_current', 'revision'), 'missing operator-only', role);
+    }
+    // Missing relation.
+    assertRefused(
+      malformed({
+        ...baseline,
+        relations: baseline.relations.filter((r) => r.relname !== 'generation'),
+        columns: baseline.columns.filter((c) => c.relname !== 'generation'),
+      }),
+      `${role} missing relation`,
+      role,
+    );
+    // Count mismatch both directions and without removing rows.
+    for (const delta of [1, -1]) {
+      const count =
+        baseline.relations.find((r) => r.schemaName === 'public' && r.relname === 'generation')!
+          .columnCount + delta;
+      assertRefused(withRelationPatch(baseline, 'public', 'generation', { columnCount: count }), `${role} count ${delta}`, role);
+    }
+    assertRefused(
+      withRelationPatch(baseline, 'public', UNRELATED.zeroColumn.relname, { columnCount: 1 }),
+      `${role} zero-column count mismatch`,
+      role,
+    );
+    // Required relation with zero columns or wrong kind.
+    assertRefused(withRelationPatch(baseline, 'public', 'user', { relkind: 'v' }), `${role} view user`, role);
+    assertRefused(
+      withRelationPatch(baseline, 'public', 'generation', { relkind: 'z' }),
+      `${role} unknown kind`,
+      role,
+    );
+    // Duplicate relation identity.
+    assertRefused(
+      malformed({ ...baseline, relations: [...baseline.relations, baseline.relations[0]] }),
+      `${role} duplicate relation`,
+      role,
+    );
+    // Duplicate column name and duplicate attnum.
+    const firstColumn = baseline.columns[0]!;
+    assertRefused(
+      malformed({ ...baseline, columns: [...baseline.columns, firstColumn] }),
+      `${role} duplicate column`,
+      role,
+    );
+    const sameRelation = baseline.columns.filter(
+      (c) => c.schemaName === firstColumn.schemaName && c.relname === firstColumn.relname,
+    );
+    const attnumClash = baseline.columns.map((c) =>
+      c === sameRelation[1] ? { ...c, attnum: sameRelation[0]!.attnum } : c,
+    );
+    assertRefused(malformed({ ...baseline, columns: attnumClash }), `${role} duplicate attnum`, role);
+    // Orphan column in unknown relation and same name in wrong schema.
+    assertRefused(
+      malformed({
+        ...baseline,
+        columns: [
+          ...baseline.columns,
+          { ...firstColumn, relname: 'ghost_table', attname: 'x', attnum: 1 },
+        ],
+      }),
+      `${role} orphan column`,
+      role,
+    );
+    assertRefused(
+      malformed({
+        ...baseline,
+        columns: baseline.columns.map((c, i) => (i === 0 ? { ...c, schemaName: 'ghost_schema' } : c)),
+      }),
+      `${role} column wrong schema`,
+      role,
+    );
+    // Malformed identifiers, numbers and flags.
+    const col0 = baseline.columns[0]!;
+    const rel0 = baseline.relations[0]!;
+    const withCol0 = (patch: Record<string, unknown>) =>
+      malformed({ ...baseline, columns: baseline.columns.map((c, i) => (i === 0 ? { ...c, ...patch } : c)) });
+    const withRel0 = (patch: Record<string, unknown>) =>
+      malformed({ ...baseline, relations: baseline.relations.map((r, i) => (i === 0 ? { ...r, ...patch } : r)) });
+    for (const attnum of [0, -1, 1.5, Number.NaN, '1', undefined]) {
+      assertRefused(withCol0({ attnum }), `${role} attnum ${String(attnum)}`, role);
+    }
+    for (const attname of ['', undefined, 5, 'a\u0000b', 'x'.repeat(64)]) {
+      assertRefused(withCol0({ attname }), `${role} attname ${String(attname)}`, role);
+    }
+    for (const schemaName of ['', undefined, 5]) {
+      assertRefused(withCol0({ schemaName }), `${role} column schema ${String(schemaName)}`, role);
+      assertRefused(withRel0({ schemaName }), `${role} relation schema ${String(schemaName)}`, role);
+    }
+    for (const relname of ['', undefined]) {
+      assertRefused(withRel0({ relname }), `${role} relname ${String(relname)}`, role);
+    }
+    for (const columnCount of [-1, 1.5, Number.NaN, '3', undefined, 10_001]) {
+      assertRefused(withRel0({ columnCount }), `${role} columnCount ${String(columnCount)}`, role);
+    }
+    const missingFlagColumn = { ...col0.privileges } as Record<string, unknown>;
+    delete missingFlagColumn.REFERENCES;
+    assertRefused(withCol0({ privileges: missingFlagColumn }), `${role} column missing flag`, role);
+    assertRefused(withCol0({ privileges: { ...col0.privileges, SELECT: 1 } }), `${role} column non-boolean`, role);
+    assertRefused(withCol0({ privileges: { ...col0.privileges, EXTRA: false } }), `${role} column extra key`, role);
+    assertRefused(withCol0({ privileges: undefined }), `${role} column no privileges`, role);
+    const missingFlagRelation = { ...rel0.privileges } as Record<string, unknown>;
+    delete missingFlagRelation.MAINTAIN;
+    assertRefused(withRel0({ privileges: missingFlagRelation }), `${role} relation missing flag`, role);
+    assertRefused(withRel0({ privileges: { ...rel0.privileges, TRIGGER: 'f' } }), `${role} relation non-boolean`, role);
+    // Overflow of actual arrays.
+    assertRefused(
+      malformed({ ...baseline, columns: Array.from({ length: 10_001 }, () => firstColumn) }),
+      `${role} column array overflow`,
+      role,
+    );
+    assertRefused(
+      malformed({ ...baseline, relations: Array.from({ length: 10_001 }, () => rel0) }),
+      `${role} relation array overflow`,
+      role,
+    );
+    assertRefused(malformed({ ...baseline, columns: undefined }), `${role} columns absent`, role);
+  }
+});
+
+test('validateProtectedSession refuses any sequence right, duplicate or malformed sequence', () => {
+  const baseline = baseSessionSnapshot('runtime');
+  const sequence = baseline.sequences[0]!;
+  for (const flag of ['usage', 'select', 'update'] as const) {
+    assertRefused(
+      malformed({ ...baseline, sequences: [{ ...sequence, [flag]: true }] }),
+      `sequence ${flag}`,
+    );
+  }
+  assertRefused(malformed({ ...baseline, sequences: [sequence, sequence] }), 'duplicate sequence');
+  assertRefused(
+    malformed({ ...baseline, sequences: [{ ...sequence, schemaName: '' }] }),
+    'sequence blank schema',
+  );
+  assertRefused(
+    malformed({ ...baseline, sequences: [{ ...sequence, usage: undefined }] }),
+    'sequence missing flag',
+  );
+  assertRefused(
+    malformed({ ...baseline, sequences: [{ ...sequence, relname: 'generation', schemaName: 'public' }] }),
+    'sequence colliding with relation identity',
+  );
+  assertRefused(
+    malformed({ ...baseline, sequences: [{ ...sequence, relname: 'other_seq', schemaName: 'app_private', usage: true }] }),
+    'nonpublic sequence usage',
+  );
 });
 
 test('runLocked method gate and commit-unknown are distinct from confirmed refusal', async () => {
