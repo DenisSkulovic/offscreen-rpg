@@ -22,7 +22,7 @@ import {
 import type { AuthorityPort, InvocationBinding, NamespaceConfig, ValidatedBodyBinding, ValidatedResultBinding } from '@offscreen/library/server';
 import { LibraryError } from '@offscreen/library/server';
 import {
-  createFixtureOwner, createFixturePublisherPermission, lockFixtureAllocationGate, mapOperationRow, reserveContinuationIntent, reserveOpeningIntent,
+  createFixtureOwner, createFixturePublisherPermission, disableFixtureOwner, lockFixtureAllocationGate, mapOperationRow, reserveContinuationIntent, reserveOpeningIntent,
   reserveReferenceIntent, type FixtureIntentRow, type FixtureOperationRow,
 } from './admission.js';
 import { canonicalKnowledgeViewText, fixtureSha256Hex } from './canonical.js';
@@ -451,6 +451,19 @@ export type RevokeReceipt = Readonly<{
   returned: Readonly<{ attachmentId: UUID; epoch: number; state: 'revoked' }>;
 }>;
 /** Exact README bodies the history seeds write (the oracle reads them back through the service). */
+/** R12-07: RESULT-READY adoption scenario (real lifecycle up to prepareAdoption; never publishes). */
+export type AdoptionScenarioOptions = Readonly<{ nonEmpty?: boolean; collectionSuffix?: string }>;
+export type AdoptionScenario = Readonly<{
+  caseId: string;
+  nonEmpty: boolean;
+  mission: OpenedMission;
+  ctx: MissionCtx;
+  prepared: PreparedScene;
+  selected: readonly ArtifactRef[];
+  control: Readonly<{ revokeGrant: () => Promise<void>; cancelOperation: () => Promise<void>; disableOwner: () => Promise<void> }>;
+  /** ONE managed caller transaction running publishFixtureCaller (nativeWritePolicy). */
+  publish: () => Promise<AdoptionResultOf>;
+}>;
 export const W1_README_BODY = 'world one';
 export const W2_README_BODY = 'world two';
 export type MixedSuccessorScenario = Readonly<{
@@ -1398,8 +1411,62 @@ export function createSeedLifecycle(env: SeedEnv) {
     };
   }
 
+  /** W1 -> opening -> mission -> [candidate+consultation when nonEmpty] -> body -> seal -> result -> prepareAdoption (NO publish). */
+  async function seedAdoptionScenario(caseId: string, options: AdoptionScenarioOptions = {}): Promise<AdoptionScenario> {
+    const nonEmpty = options.nonEmpty === true;
+    const sfx = options.collectionSuffix ?? '';
+    const worldCollection = `world${sfx}`;
+    const storyCollection = `story${sfx}`;
+    await preflightOpening(caseId, worldCollection, storyCollection);
+    const world = await admitReference(await reserveReference(caseId, { collection: worldCollection }));
+    const mission = await openMission(await reserveOpening(world, { collection: storyCollection }));
+    const ctx = mission.ctx;
+    const attachmentId = attachmentOf(mission);
+    let scene: SceneInput = { title: 'Adoption passage', paragraphs: ['one adoption paragraph'] };
+    let selected: readonly ArtifactRef[] = [];
+    if (nonEmpty) {
+      const entry = (await listing(ctx, attachmentId, 'world/')).find((e) => e.path === W_PATHS.readme);
+      if (entry === undefined) throw new JourneySeedError('adoption-readme-not-listed');
+      const consulted = await consult(ctx, { handle: entry.handle, offset: 0, length: 5 });
+      const made = await invoke(ctx, {
+        kind: 'create-candidate', path: 'notes/adoption-candidate.md', role: 'lore', title: 'Adoption candidate',
+        provenance: [consulted.evidence], body: 'adoption candidate body',
+      } as Mutation);
+      if (made.outcome.kind !== 'applied') throw new JourneySeedError('adoption-candidate-not-applied');
+      selected = [made.outcome.artifact];
+      scene = {
+        title: 'Adoption passage', paragraphs: ['one adoption paragraph'], selected,
+        evidence: [consulted.evidence], consultations: [consulted.record],
+      };
+    }
+    const prepared = await prepareScene(ctx, scene);
+    const setId = ctx.view.attachments.id;
+    const control = {
+      revokeGrant: async (): Promise<void> => {
+        const expectedEpoch = await grantEpoch(setId, attachmentId);
+        await managed(ctx.composed, CONTROL_POLICY, async (tx) => {
+          await ops.lockGate(tx);
+          await ctx.composed.service.reference.revokeAttachment(
+            tx, { ownerId: ctx.scope.ownerId, campaignId: ctx.scope.campaignId }, setId, attachmentId, expectedEpoch);
+        });
+      },
+      cancelOperation: (): Promise<void> => terminate(ctx),
+      disableOwner: async (): Promise<void> => {
+        const epoch = await withSession('adoption-owner-epoch', async (s) =>
+          Number(one((await s.query(`SELECT epoch FROM fixture_owner WHERE id = $1`, [ctx.ownerId])).rows, 'owner-row-not-found').epoch));
+        await managed(ctx.composed, CONTROL_POLICY, async (tx) => {
+          await ops.lockGate(tx);
+          await disableFixtureOwner(tx, ctx.ownerId, epoch);
+        });
+      },
+    };
+    const publishThunk = (): Promise<AdoptionResultOf> => managed(ctx.composed, PUBLISH_POLICY, (tx) =>
+      ops.publishCaller(tx, ctx.composed.service, { scope: ctx.scope, result: prepared.result, prepared: prepared.prepared, authority: ctx.composed.authority }));
+    return { caseId, nonEmpty, mission, ctx, prepared, selected, control, publish: publishThunk };
+  }
+
   return {
-    seedHistoryScenario, seedMixedSuccessorScenario, seedSubstitutionScenario, seedNamespaceSwapScenario, seedOpeningNamespaceSwapScenario, preflightCollections,
+    seedAdoptionScenario, seedHistoryScenario, seedMixedSuccessorScenario, seedSubstitutionScenario, seedNamespaceSwapScenario, seedOpeningNamespaceSwapScenario, preflightCollections,
     reserveReference, admitReference, preflightOpening, reserveOpening, admitOpening, openMission, ensureBudget, budgetIdOf, allocator,
     invoke, consult, prepareScene, publishPrepared, publish, continueMission,
     issue, runIssued, replayInvocation, changedOriginal, changedRequestOf, list, terminate, withSession, storeSceneBody, sealOnly,

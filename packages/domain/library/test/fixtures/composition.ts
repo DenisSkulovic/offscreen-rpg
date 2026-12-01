@@ -116,6 +116,8 @@ export type ComposeFixtureInput = Readonly<{
   barrierController?: FiniteBarrierController | null;
   /** Test-only: wraps ONLY the service's lockOpening (receives the REAL one). composed.authority stays real. */
   lockOpening?: (real: ReturnType<typeof createFixtureAuthority>['lockOpening']) => ReturnType<typeof createFixtureAuthority>['lockOpening'];
+  /** Test-only (R12-07): wraps the SERVICE's whole authority port (receives the real one). composed.authority stays real. */
+  serviceAuthority?: (real: ReturnType<typeof createFixtureAuthority>) => ReturnType<typeof createFixtureAuthority>;
 }>;
 
 export type ComposeFixtureResult = Readonly<{
@@ -134,9 +136,11 @@ export function composeFixture(input: ComposeFixtureInput): ComposeFixtureResult
   const database = wrapDatabase(input.database, input.barrierController ?? null);
   const observations = createFixtureObservations();
   const observeOrigin = createPassthroughOriginObserver(input.observeOrigin, observations);
+  const lockWrapped = input.lockOpening === undefined ? authority : { ...authority, lockOpening: input.lockOpening(authority.lockOpening.bind(authority)) };
+  const serviceAuthority = input.serviceAuthority === undefined ? lockWrapped : input.serviceAuthority(lockWrapped);
   const service = createLibraryService({
     database,
-    authority: input.lockOpening === undefined ? authority : { ...authority, lockOpening: input.lockOpening(authority.lockOpening.bind(authority)) },
+    authority: serviceAuthority,
     namespaces: input.namespaces,
     executor: input.executor,
     observeOrigin,

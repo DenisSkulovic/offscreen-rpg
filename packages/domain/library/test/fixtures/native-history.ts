@@ -173,6 +173,8 @@ export type NativeCaseHost = Readonly<{
     variant: 'original' | 'swapped';
     /** Test-only decorator for the service's lockOpening (receives the REAL authority method). */
     lockOpening?: ComposeFixtureInput['lockOpening'];
+    /** Test-only decorator over the whole service authority port (R12-07 immutable-binding negatives). */
+    serviceAuthority?: ComposeFixtureInput['serviceAuthority'];
   }) => ComposeFixtureResult;
   /** Actual loopback handler counts per storage scope. */
   originCounts: () => Promise<Readonly<Record<string, NativeOriginCounts>>>;

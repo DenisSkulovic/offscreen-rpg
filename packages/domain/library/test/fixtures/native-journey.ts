@@ -25,7 +25,7 @@ import { countRows, NATIVE_HISTORY_CASES, nativeRestartPortsOf, NativeRestartHol
 import type { NativeMutationHost, NativeMutationSeedPort } from './native-mutations.js';
 import { NATIVE_MUTATION_CASES, NativeMutationCustodyHold, createMutationSeedPort, mutationCustodyPortsOf, runNativeMutationCase } from './native-mutations.js';
 import type { NativeAdoptionHost, NativeAdoptionSeedPort } from './native-adoption.js';
-import { NATIVE_ADOPTION_CASES, runNativeAdoptionCase } from './native-adoption.js';
+import { NATIVE_ADOPTION_CASES, createAdoptionSeedPort, runNativeAdoptionCase } from './native-adoption.js';
 import type { NativeCapacityHost, NativeCapacitySeedPort } from './native-capacity.js';
 import { NATIVE_CAPACITY_CASES, runNativeCapacityCase } from './native-capacity.js';
 import type { NativePlanHost } from './native-plans.js';
@@ -271,7 +271,7 @@ export function createNativeJourneyHost(deps: NativeJourneyHostDeps): NativeJour
   if (typeof deps.selectionId !== 'string' || deps.selectionId.length === 0) throw new JourneySeedError('selection-id-required');
   const ledger = deps.originLedger;
   if (ledger === undefined && deps.originCounts === undefined) throw new JourneySeedError('origin-ledger-required');
-  const compose: NativeCaseHost['compose'] = ({ barrier, variant, lockOpening }) => {
+  const compose: NativeCaseHost['compose'] = ({ barrier, variant, lockOpening, serviceAuthority }) => {
     if (variant === 'swapped' && deps.namespaces.swapped.length < 2) throw new JourneySeedError('swapped-namespace-unavailable');
     const reg = ledger?.register();
     const composed = composeFixture({
@@ -279,6 +279,7 @@ export function createNativeJourneyHost(deps: NativeJourneyHostDeps): NativeJour
       namespaces: variant === 'swapped' ? deps.namespaces.swapped : deps.namespaces.original,
       barrierController: barrier,
       ...(lockOpening ? { lockOpening } : {}),
+      ...(serviceAuthority ? { serviceAuthority } : {}),
       ...(reg ? { observeOrigin: reg.observe } : {}),
     });
     if (ledger && reg) ledger.retain(reg.compositionId, composed);
@@ -291,7 +292,7 @@ export function createNativeJourneyHost(deps: NativeJourneyHostDeps): NativeJour
   };
   const lifecycle = createHostLifecycle(deps, compose);
   const mutationSeed: NativeMutationSeedPort = createMutationSeedPort(lifecycle);
-  const adoptionSeed: NativeAdoptionSeedPort = { seedAdoptionStage: unimplemented('seedAdoptionStage') };
+  const adoptionSeed: NativeAdoptionSeedPort = createAdoptionSeedPort(lifecycle);
   const capacitySeed: NativeCapacitySeedPort = { seedCapacityStage: unimplemented('seedCapacityStage') };
   return {
     adoptionSeed, capacitySeed,

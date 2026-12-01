@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict';
+import { chmodSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, it } from 'node:test';
+import { LibraryError } from '@offscreen/library/server';
 import {
-  NATIVE_ADOPTION_CASES, ADOPTION_CALLER_POLICY, evaluateNativeAdoptionCase, runNativeAdoptionCase,
+  NATIVE_ADOPTION_CASES, ADOPTION_CALLER_POLICY, NEGATIVE_EXPECTED_CODE, createAdoptionSeedPort, evaluateNativeAdoptionCase,
+  headAdvanceDelta, runNativeAdoptionCase,
 } from '../test-dist/fixtures/native-adoption.js';
+import { canonicalKnowledgeViewText } from '../test-dist/fixtures/canonical.js';
+import * as T from '../test-dist/fixtures/native-target.js';
 
 describe('native-adoption registry (offline, no connection)', () => {
   it('unique ids/budgets, bounded, >=3 discriminators incl row and origin counts', () => {
@@ -40,5 +47,189 @@ describe('native-adoption registry (offline, no connection)', () => {
     const throwing = new Proxy({}, { get() { throw new Error('connection attempted'); } });
     await assert.rejects(runNativeAdoptionCase(NATIVE_ADOPTION_CASES[0], { target: {}, ...throwing }),
       (e) => e.code === 'not-authorized' || /authorizeTarget/.test(String(e.message)));
+  });
+});
+
+// ---- recording-adapter proof (NOT native): stub host/SQL/transaction; real executors, real evaluate.
+const UU = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const NONCE = '0123456789abcdef';
+function authorizedTarget() {
+  const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'lib-native-adopt-')));
+  const credsPath = path.join(dir, 'creds.json');
+  writeFileSync(credsPath, JSON.stringify({ postgresPassword: 'pw', storage: [{ scopeId: UU(1), accessKeyId: 'ak', secretAccessKey: 'sk' }] }), { mode: 0o600 });
+  chmodSync(credsPath, 0o600);
+  const body = {
+    format: T.NATIVE_MANIFEST_FORMAT, sourceSha: 'a'.repeat(40), nonce: NONCE, authorizationId: 'auth-1', repoRoot: dir,
+    postgres: { containerId: 'c'.repeat(64), imageId: `sha256:${'d'.repeat(64)}`, host: '127.0.0.1', port: 55432, dbName: `offscreen_lib_${NONCE}`, role: `offscreen_lib_${NONCE}`, systemIdentifier: '7000000000000000001', databaseOid: '16384', dataDir: '/var/lib/postgresql/data/pgdata', mountSource: '/mnt/pg', mountDestination: '/var/lib/postgresql/data' },
+    storage: { context: 'kind-test', clusterUid: UU(3), namespace: `offscreen-lib-${NONCE}`, namespaceUid: UU(4), deploymentName: 'seaweed', deploymentUid: UU(5), containerName: 'seaweed', imageId: `registry.local/seaweed@sha256:${'e'.repeat(64)}`, serviceName: 'seaweed', serviceUid: UU(6), podUid: UU(7), replicaSetUid: UU(8), servicePort: 8333, localPort: 19000, retainedVolumes: [{ pvcName: 'data', pvcUid: UU(9), pvName: 'pv-data', pvUid: UU(1) }], deploymentId: UU(2), scopes: [{ scopeId: UU(1), bucket: `lib-${NONCE}-00`, region: 'us-east-1', endpoint: 'http://127.0.0.1:19000', namespaceDigest: 'c'.repeat(64) }] },
+    credentialsFile: credsPath,
+    resource: { postgresMemoryBytes: 2 * 1024 ** 3, postgresDiskBytes: 8 * 1024 ** 3, storageMemoryBytes: 768 * 1024 ** 2, storageDiskBytes: 2 * 1024 ** 3 },
+    permissions: { preflight: true, migrate: true, run: true, restart: true },
+  };
+  return T.authorizeTarget({ ...body, manifestDigest: T.computeManifestDigest(body) }, 'run', { hasJournal: false });
+}
+const HEX = (c) => c.repeat(64);
+const VIEW0 = { storyRoot: { libraryId: UU(700), rootId: UU(701), digest: HEX('a'), format: 'library.root.v1' }, attachments: { id: UU(702), digest: HEX('b') } };
+const VIEW1 = { storyRoot: { libraryId: UU(700), rootId: UU(711), digest: HEX('c'), format: 'library.root.v1' }, attachments: { id: UU(702), digest: HEX('b') } };
+
+/** Knobs deviate the stub from the happy path so the real executors must FAIL. */
+function recordingHost(k = {}) {
+  const stages = {}; const log = []; let n = 0; let origin = 0;
+  const mk = (caseId, options) => {
+    n += 1;
+    const base = n * 10;
+    const ids = { ownerId: 'owner-1', campaignId: UU(base + 1), operationId: UU(base + 2), stageId: UU(base + 3), storyLibraryId: UU(base + 4), sceneId: UU(base + 5) };
+    stages[ids.campaignId] = { view: canonicalKnowledgeViewText(VIEW0), scene: null, active: ids.operationId, phase: 'result-ready', stage: 'sealed', receipt: null, roots: 'r0', scenes: '', prep: `p${n}:verified:h` };
+    const scope = { ownerId: 'owner-1', campaignId: ids.campaignId, operationId: ids.operationId, missionId: UU(base + 6) };
+    const stage = {
+      scope, result: { id: UU(base + 7), digest: HEX('1') }, prepared: { id: UU(base + 8), digest: HEX('2') }, ids, nonEmpty: options.nonEmpty === true,
+      control: { revokeGrant: async () => {}, cancelOperation: async () => {}, disableOwner: async () => {} },
+      publish: async () => { throw new Error('thunk unused'); },
+    };
+    log.push(`seed:${caseId}:${options.nonEmpty === true}:${options.second === true}`);
+    return { stage, st: stages[ids.campaignId] };
+  };
+  const byCampaign = (id) => stages[id];
+  const query = async (text, params = []) => {
+    log.push(`sql:${text.slice(0, 40).replace(/\s+/g, ' ')}`);
+    if (/FROM fixture_campaign WHERE id/.test(text)) { const s = byCampaign(params[0]); return { rows: s ? [{ current_view: s.view, published_scene_id: s.scene, active_operation_id: s.active }] : [] }; }
+    const stageOf = (opId) => Object.values(stages).find((x) => x.active === opId || x.opId === opId);
+    if (/FROM fixture_operation WHERE id/.test(text)) { const e = Object.entries(stages).find(([, s]) => params[0] === s.opId); return { rows: e ? [{ phase: e[1].phase }] : [{ phase: 'result-ready' }] }; }
+    if (/FROM library_stage WHERE id/.test(text)) { const e = Object.values(stages).find((s) => s.stageId === params[0]); return { rows: e ? [{ state: e.stage, pending_invocation_id: null }] : [] }; }
+    if (/FROM library_adoption WHERE stage_id/.test(text)) { const e = Object.values(stages).find((s) => s.stageId === params[0]); return { rows: e && e.receipt ? [{ receipt_id: e.receipt.id, receipt_digest: e.receipt.digest, admitted_root_id: 'root', passage_member_version_id: 'mv' }] : [] }; }
+    if (/FROM library_root WHERE library_id/.test(text)) { const e = Object.values(stages).find((s) => s.libId === params[0]); return { rows: [{ v: e ? e.roots : '' }] }; }
+    if (/FROM library_member_version WHERE library_id/.test(text)) return { rows: [{ v: '0:' }] };
+    if (/FROM fixture_scene s WHERE campaign_id/.test(text)) { const s = byCampaign(params[0]); return { rows: [{ v: s ? s.scenes : '' }] }; }
+    if (/FROM library_preparation p WHERE stage_id/.test(text)) { const e = Object.values(stages).find((s) => s.stageId === params[0]); return { rows: [{ v: e ? e.prep : '' }] }; }
+    void stageOf;
+    const table = /FROM (\w+)/.exec(text)?.[1];
+    const count = Object.values(stages).filter((s) => (table === 'library_adoption' ? s.receipt : table === 'fixture_scene' ? s.scene : table === 'library_root' ? s.receipt : table === 'fixture_operation' ? s.phase === 'published' : false)).length;
+    return { rows: [{ n: table === 'library_preparation' ? Object.keys(stages).length : count }] };
+  };
+  const seed = { seedAdoptionStage: async (caseId, options = {}) => { const { stage, st } = mk(caseId, options); st.opId = stage.ids.operationId; st.stageId = stage.ids.stageId; st.libId = stage.ids.storyLibraryId; return stage; } };
+  const compose = ({ scenarioId, serviceAuthority }) => {
+    const observations = { originUnderTransaction: [], observerErrors: [] };
+    const service = { publication: { prepareAdoption: async ({ result }) => { origin += k.replayOrigin ?? 0; const e = Object.values(stages).find((s) => s.opId === result.id.replace(/.$/, '') ); void e; return k.replayPrepared ?? { id: lastPrepared(result), digest: HEX('2') }; } } };
+    const lastPrepared = (result) => Object.values(stages).length >= 0 ? preparedOf(result) : null;
+    const preparedOf = (result) => { const base = Number(result.id.slice(-12)) - 7; return String(`00000000-0000-4000-8000-${String(base + 8).padStart(12, '0')}`); };
+    return {
+      service, authority: {}, observations,
+      database: {
+        transaction: async (policy, run) => {
+          log.push(`tx:${policy.name}:${scenarioId}:${serviceAuthority ? 'decorated' : 'plain'}`);
+          return k.transaction({ scenarioId, decorated: serviceAuthority !== undefined, stages, log, bumpOrigin: (d) => { origin += d; } }, run);
+        },
+      },
+    };
+  };
+  const host = {
+    target: authorizedTarget(), openSession: async () => ({ query, close: async () => {} }), compose,
+    originCounts: async () => ({ s1: { get: origin, head: 0, put: 0, other: 0 } }), seed: {}, adoptionSeed: seed,
+  };
+  return { host, stages, log };
+}
+const commit = (stages, ctxHint) => {
+  void ctxHint;
+  const s = Object.values(stages)[0];
+  s.view = canonicalKnowledgeViewText(VIEW1); s.scene = s.sceneId; s.active = null; s.phase = 'published'; s.stage = 'adopted';
+  s.receipt = { id: 'rcpt-1', digest: HEX('9') }; s.scenes = `${s.sceneId}:h`; s.roots = 'r0,r1';
+  return { receipt: s.receipt, view: VIEW1 };
+};
+const defOf = (id) => NATIVE_ADOPTION_CASES.find((c) => c.id === id);
+const happyTx = (c, run) => { void run; const s = Object.values(c.stages)[0]; s.sceneId = s.sceneId ?? UU(5 + 10); return commit(c.stages); };
+
+describe('R12-07 part a recording-adapter proof (NOT native)', () => {
+  it('registry carries positive + six immutable-binding negatives with distinct budgets', () => {
+    for (const id of ['a5-positive-publication-empty', 'a5-positive-publication-nonempty', 'a5-immutable-cross-scope', 'a5-immutable-other-prepared',
+      'a5-immutable-other-result-pair', 'a5-immutable-binding-scope', 'a5-immutable-wrong-base', 'a5-immutable-wrong-scene']) assert.ok(defOf(id), id);
+    assert.deepEqual(Object.keys(NEGATIVE_EXPECTED_CODE).sort(), ['binding-scope', 'cross-scope', 'other-prepared', 'other-result-pair', 'wrong-base', 'wrong-scene']);
+  });
+  it('headAdvanceDelta compares view and published scene identity, not non-null counts', () => {
+    const a = { selector: { currentView: 'v0', publishedSceneId: null, activeOperationId: 'o' } };
+    assert.equal(headAdvanceDelta(a, { selector: { ...a.selector } }), 0);
+    assert.equal(headAdvanceDelta(a, { selector: { ...a.selector, publishedSceneId: 's' } }), 1);
+    assert.equal(headAdvanceDelta({ selector: { currentView: 'v0', publishedSceneId: 's1', activeOperationId: null } }, { selector: { currentView: 'v0', publishedSceneId: 's2', activeOperationId: null } }), 1);
+    assert.equal(headAdvanceDelta({ selector: null }, a), -1);
+    const src = readFileSync(new URL('./fixtures/native-adoption.ts', import.meta.url), 'utf8');
+    assert.ok(!/published_scene_id IS NOT NULL/.test(src));
+  });
+  it('seed builder source: prepareScene (not publish), one caller tx at publish, no raw domain-table mutation', () => {
+    const src = readFileSync(new URL('./fixtures/native-seeds.ts', import.meta.url), 'utf8');
+    const a = src.indexOf('async function seedAdoptionScenario');
+    const body = src.slice(a, src.indexOf('seedAdoptionScenario, seedHistoryScenario'));
+    assert.match(body, /await prepareScene\(ctx, scene\)/);
+    assert.ok(!/await publish\(|publishPrepared\(/.test(body));
+    assert.match(body, /managed\(ctx\.composed, PUBLISH_POLICY/);
+    assert.ok(!/\b(INSERT|UPDATE)\b/.test(body.replace(/\/\*[\s\S]*?\*\//g, '')), 'no raw INSERT/UPDATE in the seed');
+    assert.match(body, /revokeAttachment/); assert.match(body, /disableFixtureOwner/); assert.match(body, /terminate\(ctx\)/);
+    assert.match(body, /lockGate/);
+    assert.ok(/prepareScene\(ctx, scene\)/.test(body) && body.indexOf('prepareScene') > body.indexOf('openMission'));
+  });
+  it('createAdoptionSeedPort maps the real scenario into typed stage data', async () => {
+    const scenario = { ctx: { scope: { ownerId: 'o', campaignId: 'c', operationId: 'op' }, storyLibraryId: 'lib', sceneId: 'sc' }, prepared: { result: { id: 'r' }, prepared: { id: 'p' }, stageId: 'st' }, nonEmpty: true, control: { revokeGrant: 1 }, publish: 2 };
+    const seen = [];
+    const port = createAdoptionSeedPort({ seedAdoptionScenario: async (id, o) => { seen.push([id, o]); return scenario; } });
+    const st = await port.seedAdoptionStage('x', { nonEmpty: true, second: true });
+    assert.deepEqual(seen, [['x', { nonEmpty: true, collectionSuffix: '2' }]]);
+    assert.deepEqual(st.ids, { ownerId: 'o', campaignId: 'c', operationId: 'op', stageId: 'st', storyLibraryId: 'lib', sceneId: 'sc' });
+    assert.equal(st.result.id, 'r'); assert.equal(st.prepared.id, 'p');
+  });
+
+  const runPositive = async (k, id = 'a5-positive-publication-empty') => {
+    const r = recordingHost(k);
+    return { r, receipt: await runNativeAdoptionCase(defOf(id), r.host) };
+  };
+  it('positive: exact selector advance, one root/receipt/scene, receipt equals row => PASS; origin outside tx', async () => {
+    const { receipt } = await runPositive({ transaction: async (c, run) => happyTx(c, run), });
+    assert.equal(receipt.status, 'PASS', `${receipt.reason} ${JSON.stringify(receipt.observed)}`);
+  });
+  it('positive FAILs when the selector is not advanced / receipt differs / origin leaks', async () => {
+    const noAdvance = await runPositive({ transaction: async (c) => { const s = Object.values(c.stages)[0]; s.receipt = { id: 'r', digest: HEX('9') }; s.scenes = 'x'; s.roots = 'r0,r1'; s.phase = 'published'; s.stage = 'adopted'; return { receipt: s.receipt, view: VIEW1 }; } });
+    assert.equal(noAdvance.receipt.status, 'FAIL');
+    assert.match(noAdvance.receipt.reason, /mismatch:(headAdvanceDelta|selector|sceneRowDelta)/);
+    const badReceipt = await runPositive({ transaction: async (c, run) => ({ ...happyTx(c, run), receipt: { id: 'other', digest: HEX('8') } }) });
+    assert.equal(badReceipt.receipt.status, 'FAIL'); assert.match(badReceipt.receipt.reason, /returnedReceiptEqualsRow/);
+    const origin = await runPositive({ replayOrigin: 1, transaction: async (c, run) => happyTx(c, run) });
+    assert.equal(origin.receipt.status, 'FAIL'); assert.match(origin.receipt.reason, /preparedReplayOriginDelta/);
+  });
+  it('positive: missing observation => HOLD (discriminator absent from observed)', () => {
+    const def = defOf('a5-positive-publication-nonempty');
+    const all = Object.fromEntries(def.discriminators.map((d) => [d.id, d.expected]));
+    assert.equal(evaluateNativeAdoptionCase(def, all).status, 'PASS');
+    const { selectorSceneIsStageScene, ...rest } = all; void selectorSceneIsStageScene;
+    assert.equal(evaluateNativeAdoptionCase(def, rest).status, 'HOLD');
+  });
+
+  const refusing = (code, extra = {}) => async (c, run) => {
+    void run;
+    if (extra.originBump) c.bumpOrigin(1);
+    if (extra.mutate) { const s = Object.values(c.stages)[0]; s.scenes = 'leak'; }
+    if (c.scenarioId.endsWith('-exact')) return happyTx(c, run);
+    throw new LibraryError(code);
+  };
+  const negId = (kind) => `a5-immutable-${kind}`;
+  it('each negative PASSes when refused with the exact code, rows unchanged, no origin, exact original then publishes', async () => {
+    for (const kind of Object.keys(NEGATIVE_EXPECTED_CODE)) {
+      const r = recordingHost({ transaction: refusing(NEGATIVE_EXPECTED_CODE[kind]) });
+      const receipt = await runNativeAdoptionCase(defOf(negId(kind)), r.host);
+      // decorated kinds also need decoratorAppliedAfterRealCheck: the stub tx never runs the service, so it HOLD/FAILs; assert undecorated PASS only.
+      if (['cross-scope', 'other-prepared', 'other-result-pair'].includes(kind)) assert.equal(receipt.status, 'PASS', `${kind}:${receipt.reason}`);
+      else assert.equal(receipt.status, 'FAIL', kind), assert.match(receipt.reason, /decoratorAppliedAfterRealCheck/);
+    }
+  });
+  it('negative FAILs on wrong code, origin during refusal, or rows changed after refusal', async () => {
+    const wrong = await runNativeAdoptionCase(defOf(negId('cross-scope')), recordingHost({ transaction: refusing('conflict') }).host);
+    assert.equal(wrong.status, 'FAIL'); assert.match(wrong.reason, /mismatch:refusalCode/);
+    const orig = await runNativeAdoptionCase(defOf(negId('cross-scope')), recordingHost({ transaction: refusing('not-found', { originBump: true }) }).host);
+    assert.equal(orig.status, 'FAIL'); assert.match(orig.reason, /mismatch:originDelta/);
+    const rows = await runNativeAdoptionCase(defOf(negId('cross-scope')), recordingHost({ transaction: refusing('not-found', { mutate: true }) }).host);
+    assert.equal(rows.status, 'FAIL'); assert.match(rows.reason, /mismatch:(rowsUnchangedAfterRefusal|sceneRowDelta)/);
+    const ok = await runNativeAdoptionCase(defOf(negId('cross-scope')), recordingHost({ transaction: async () => ({ receipt: { id: 'x', digest: 'y' } }) }).host);
+    assert.equal(ok.status, 'FAIL');
+  });
+  it('decorators alter the binding only AFTER the real check (source-level order) and run through compose, not durable rows', () => {
+    const src = readFileSync(new URL('./fixtures/native-adoption.ts', import.meta.url), 'utf8');
+    for (const [m, re] of [['lockEligible', /const b = await real\.lockEligible\(tx, input\);\n\s+realCheckPassed = true;/], ['checkBody', /const b = await real\.checkBody\(tx, scope, body\);\n\s+realCheckPassed = true;/]]) assert.match(src, re, m);
+    assert.match(src, /serviceAuthority: decorate/);
   });
 });

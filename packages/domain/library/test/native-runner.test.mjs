@@ -137,14 +137,14 @@ describe('unimplemented seeds surface as HOLD, never PASS', () => {
   it('a case with an unimplemented seed => HOLD with that reason even if counts are readable', async () => {
     const { target } = fixtureTarget();
     const host = hostOf(target, async () => ({}));
-    // seedHistory is implemented (R12-05 part a); R12-06 mutation seeds are implemented; A5 adoption
-    // stages are still seed-unimplemented.
-    const sel = J.resolveNativeSelection({ case: 'a5-revoke-before-adopt' });
+    // seedHistory (R12-05), R12-06 mutation seeds and R12-07 A5 adoption stages are implemented;
+    // the A6 capacity stage is still seed-unimplemented.
+    const sel = J.resolveNativeSelection({ case: 'a6-max-group-accounting' });
     const receipt = await J.runNativeSelection(sel, { host, sourceSha: SHA, now: () => 1 });
     assert.equal(receipt.status, 'HOLD');
     const [c] = receipt.cases;
     assert.equal(c.status, 'HOLD');
-    assert.match(c.reason, /^hold:seed-unimplemented:seedAdoptionStage$/);
+    assert.match(c.reason, /^hold:seed-unimplemented:seedCapacityStage$/);
     assert.equal(c.sourceSha, SHA);
     assert.equal(c.targetIds.nonce, NONCE);
   });
@@ -166,7 +166,7 @@ describe('unimplemented seeds surface as HOLD, never PASS', () => {
     const { target } = fixtureTarget();
     const sent = [];
     await J.runNativeWorker({
-      phase: 'run', selection: J.resolveNativeSelection({ case: 'a5-revoke-before-adopt' }), sourceSha: SHA, now: () => 1,
+      phase: 'run', selection: J.resolveNativeSelection({ case: 'a6-max-group-accounting' }), sourceSha: SHA, now: () => 1,
       send: (m) => sent.push(m), host: hostOf(target, async () => ({})),
     });
     assert.deepEqual(sent.map((m) => m.type), ['selection-receipt']);
