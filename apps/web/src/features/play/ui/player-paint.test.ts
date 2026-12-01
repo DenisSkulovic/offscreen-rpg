@@ -158,6 +158,27 @@ describe('resolvePlayerPaint', () => {
     }
   });
 
+  it('mixed light chrome and dark plates get a regional focus ring each', () => {
+    const { style } = resolvePlayerPaint(
+      fixture({
+        focus: '#1a4f8a',
+        stage: 'quiet-surface',
+        chrome: roles('#f4f7f5', '#14202b'),
+        narrative: roles('#1c2830', '#e7ece8', '#b7c4bc'),
+        options: { ...roles('#1f2936', '#e7ece8', '#b7c4bc'), edge: '#ffffff' },
+      }),
+    );
+    const vars = style as Record<string, string>;
+    expect(
+      contrastRatio(vars['--px-chrome-focus']!, '#f4f7f5'),
+    ).toBeGreaterThanOrEqual(3);
+    for (const surface of ['#1c2830', '#1f2936']) {
+      expect(
+        contrastRatio(vars['--px-focus']!, surface),
+      ).toBeGreaterThanOrEqual(3);
+    }
+  });
+
   it('low-contrast accent downgrades filled/luminous/quiet to outline, keeps target', () => {
     const target = {
       kind: 'campaign' as const,
