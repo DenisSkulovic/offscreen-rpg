@@ -1,0 +1,697 @@
+/**
+ * LIB-E1-12 T03 part 2: maintained native LIB-A7 SQL-only plan-stress case definitions (CONSTRUCTION 5.2
+ * "Stress A7", PROOF LIB-A7, SCHEMA 6 "Native feasibility"). SOURCE ONLY until a separately authorized native
+ * acceptance run. Nothing runs or connects at import; executors receive an injected host whose `target` is an
+ * authorizeTarget() brand of a SEPARATE owned stress manifest (never the retained-body journey manifest).
+ *
+ * Scope: finite SQL metadata only. There is no API, no read, no D01/origin path and no body reference; all rows
+ * are plainly synthetic (`stress-synthetic*` markers, `provenance = {"synthetic":"stress-fixture"}`, one constant
+ * dummy digest) and exist only inside the owned stress database. This is never body, capacity or integration proof.
+ *
+ * Tiers run strictly in registry order. The defensive shape (16,384 slots x 64 versions <= 1,048,576 rows, not
+ * reachable by the current writer) is built as ONE growing prefix dataset (256 -> 2000 -> 4096 -> 16384 slots), so
+ * each smaller tier is the exact prefix at its measurement time and the dataset never exceeds 1,048,576 history
+ * rows. The legal reference shape (<= 2048 born slots = 64 releases x 32 changed slots) is a separate library.
+ * STOP rule: when the feasibility of any limit is unknown, or a budget/deadline is (or is projected to be)
+ * exceeded, the tier is HOLD and no later tier runs (reported HOLD `not-run`). A held or not-run tier is never PASS.
+ * Limits are contract constants; a changed limit is a FAIL of the offline guard, never a silent reduction.
+ */
+import { createHash } from 'node:crypto';
+import type {
+  NativeCaseBudget, NativeCaseStatus, NativeDiscriminator, NativeObservation, NativeObservations, NativeSql,
+} from './native-history.js';
+import type { AuthorizedTarget } from './native-target.js';
+import { assertAuthorized } from './native-target.js';
+
+const GIB = 1024 * 1024 * 1024;
+
+/** Contract values (TASKS T03, CONSTRUCTION 5.2). Pinned by the offline guard against literals. */
+export const STRESS_LIMITS = {
+  slotTiers: [256, 2000, 4096, 16384],
+  versionsPerSlot: 64,
+  maxHistoryRowsPerDataset: 1_048_576,
+  legal: { maxSlots: 2048, releases: 64, changedSlotsPerRelease: 32 },
+  rootsPerDataset: 64,
+  batchRows: 512,
+  growthCheckEveryRows: 4096,
+  /** Page size 64 (limit + 1 = 65 rows read). */
+  pageLimit: 64,
+  resources: {
+    /** PostgreSQL container memory ceiling (manifest postgresMemoryBytes must be <=). */
+    postgresMemoryBytesMax: 2 * GIB,
+    /** Allocated PostgreSQL disk floor (manifest postgresDiskBytes and observed free space must be >=). */
+    freeDiskBytesMin: 8 * GIB,
+    /** Maximum observed fixture data + WAL growth. */
+    growthBytesMax: 6 * GIB,
+  },
+  deadlines: {
+    setup: { policyMs: 15_000, statementMs: 10_000, lockMs: 1000 },
+    regular: { policyMs: 5000, statementMs: 2000, lockMs: 1000 },
+    stressPhaseMs: 15 * 60 * 1000,
+  },
+} as const;
+
+export type PlanShape = 'legal-reference' | 'defensive-metadata-only';
+export type PlanTier = Readonly<{
+  id: string; shape: PlanShape; slots: number; versionRows: number;
+  /** Slots already present from the preceding tier of the same shape (0 for the first). */
+  fromSlots: number;
+  /** Slot-table index-use assertions only where the slot table is large enough for the planner not to choose a seq scan on a few pages. */
+  assertSlotPathIndexes: boolean;
+}>;
+
+const DEFENSIVE_PREV: Readonly<Record<number, number>> = { 256: 0, 2000: 256, 4096: 2000, 16384: 4096 };
+const defensiveTier = (slots: number): PlanTier => ({
+  id: `a7-plan-defensive-${slots}`, shape: 'defensive-metadata-only', slots,
+  versionRows: slots * STRESS_LIMITS.versionsPerSlot, fromSlots: DEFENSIVE_PREV[slots] ?? 0, assertSlotPathIndexes: slots >= 2000,
+});
+export const PLAN_TIERS: readonly PlanTier[] = [
+  { id: 'a7-plan-legal-2048', shape: 'legal-reference', slots: STRESS_LIMITS.legal.releases * STRESS_LIMITS.legal.changedSlotsPerRelease,
+    versionRows: STRESS_LIMITS.legal.releases * STRESS_LIMITS.legal.changedSlotsPerRelease, fromSlots: 0, assertSlotPathIndexes: true },
+  ...STRESS_LIMITS.slotTiers.map(defensiveTier),
+];
+
+// ------------------------------------------------------------------ pure planning helpers
+
+export type Batch = Readonly<{ index: number; lo: number; hi: number }>;
+/** Half-open ranges [lo, hi) of at most 512 rows covering exactly `total` rows starting at `start`; no overflow. */
+export function planBatches(total: number, start = 0, size: number = STRESS_LIMITS.batchRows): readonly Batch[] {
+  if (!Number.isSafeInteger(total) || total < 0 || !Number.isSafeInteger(start) || start < 0) throw new Error('plan-batches-invalid-range');
+  if (!Number.isSafeInteger(size) || size < 1 || size > STRESS_LIMITS.batchRows) throw new Error('plan-batches-size-over-512');
+  const out: Batch[] = [];
+  for (let lo = start, i = 0; lo < start + total; lo += size, i += 1) out.push({ index: i, lo, hi: Math.min(lo + size, start + total) });
+  return out;
+}
+
+/** Version-row count of a dataset; refuses any slot count beyond the tier family or rows beyond the cap. */
+export function datasetVersionRows(shape: PlanShape, slots: number): number {
+  if (!Number.isSafeInteger(slots) || slots < 0) throw new Error('dataset-slots-invalid');
+  const maxSlots = shape === 'legal-reference' ? STRESS_LIMITS.legal.maxSlots : STRESS_LIMITS.slotTiers[STRESS_LIMITS.slotTiers.length - 1] as number;
+  if (slots > maxSlots) throw new Error('dataset-slots-over-tier-family');
+  const rows = shape === 'legal-reference' ? slots : slots * STRESS_LIMITS.versionsPerSlot;
+  if (rows > STRESS_LIMITS.maxHistoryRowsPerDataset) throw new Error('dataset-history-rows-over-cap');
+  return rows;
+}
+
+export type TierInsertPlan = Readonly<{ slotBatches: readonly Batch[]; versionBatches: readonly Batch[]; rows: number }>;
+/** The insert plan of one tier increment (slots first, then version rows; exactly the increment, no overlap). */
+export function planTierInsert(tier: PlanTier): TierInsertPlan {
+  const slotsDelta = tier.slots - tier.fromSlots;
+  if (slotsDelta <= 0) throw new Error('tier-increment-invalid');
+  const versionStart = tier.shape === 'legal-reference' ? tier.fromSlots : tier.fromSlots * STRESS_LIMITS.versionsPerSlot;
+  const versionTotal = datasetVersionRows(tier.shape, tier.slots) - datasetVersionRows(tier.shape, tier.fromSlots);
+  const slotBatches = planBatches(slotsDelta, tier.fromSlots);
+  const versionBatches = planBatches(versionTotal, versionStart);
+  return { slotBatches, versionBatches, rows: slotsDelta + versionTotal };
+}
+
+export type StopInput = Readonly<{
+  nowMs: number; phaseStartMs: number;
+  /** Rows inserted by this run so far and rows still to insert for the current tier. */
+  rowsDone: number; rowsRemaining: number;
+  /** Observed data+WAL growth in bytes, or null when unobservable. */
+  growthBytes: number | null;
+}>;
+export type StopDecision = Readonly<{ stop: false }> | Readonly<{ stop: true; reason: string }>;
+/** Pure STOP rule: unknown feasibility or exceeded/projected-exceeded budget => stop (HOLD). Never widens a limit. */
+export function evaluateStop(i: StopInput): StopDecision {
+  const phase = STRESS_LIMITS.deadlines.stressPhaseMs;
+  const elapsed = i.nowMs - i.phaseStartMs;
+  if (!Number.isFinite(elapsed) || elapsed < 0) return { stop: true, reason: 'clock-unobservable' };
+  if (elapsed >= phase) return { stop: true, reason: 'stress-phase-deadline' };
+  if (i.rowsDone > 0 && elapsed + (elapsed / i.rowsDone) * i.rowsRemaining > phase) return { stop: true, reason: 'projected-stress-phase-deadline' };
+  if (i.growthBytes === null || !Number.isFinite(i.growthBytes) || i.growthBytes < 0) return { stop: true, reason: 'growth-unobservable' };
+  const cap = STRESS_LIMITS.resources.growthBytesMax;
+  if (i.growthBytes >= cap) return { stop: true, reason: 'growth-cap' };
+  if (i.rowsDone > 0 && (i.growthBytes / i.rowsDone) * (i.rowsDone + i.rowsRemaining) > cap) return { stop: true, reason: 'projected-growth-cap' };
+  return { stop: false };
+}
+
+// ------------------------------------------------------------------ plan evidence (captured as data)
+
+export type PlanSummary = Readonly<{
+  nodeTypes: readonly string[]; indexNames: readonly string[]; seqScanRelations: readonly string[];
+  scannedRows: number; actualRows: number; sharedHitBlocks: number; sharedReadBlocks: number; executionMs: number; planningMs: number;
+}>;
+const SCAN_NODES = new Set(['Seq Scan', 'Index Scan', 'Index Only Scan', 'Bitmap Heap Scan', 'Bitmap Index Scan', 'Tid Scan', 'Sample Scan']);
+const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+/** Summarize `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` output (array or JSON text). Throws `plan-unparseable`. */
+export function summarizePlan(json: unknown): PlanSummary {
+  const parsed: unknown = typeof json === 'string' ? JSON.parse(json) : json;
+  const top = Array.isArray(parsed) ? parsed[0] : parsed;
+  if (typeof top !== 'object' || top === null || typeof (top as { Plan?: unknown }).Plan !== 'object') throw new Error('plan-unparseable');
+  const root = (top as { Plan: Record<string, unknown> }).Plan;
+  const nodeTypes = new Set<string>(); const indexNames = new Set<string>(); const seq = new Set<string>();
+  let scanned = 0;
+  const walk = (node: Record<string, unknown>): void => {
+    const type = String(node['Node Type']);
+    nodeTypes.add(type);
+    if (typeof node['Index Name'] === 'string') indexNames.add(node['Index Name']);
+    if (type === 'Seq Scan' && typeof node['Relation Name'] === 'string') seq.add(node['Relation Name']);
+    if (SCAN_NODES.has(type) && type !== 'Bitmap Index Scan') {
+      const loops = Math.max(1, num(node['Actual Loops']));
+      scanned += (num(node['Actual Rows']) + num(node['Rows Removed by Filter']) + num(node['Rows Removed by Index Recheck'])) * loops;
+    }
+    const children = node.Plans;
+    if (Array.isArray(children)) for (const c of children) if (typeof c === 'object' && c !== null) walk(c as Record<string, unknown>);
+  };
+  walk(root);
+  return {
+    nodeTypes: [...nodeTypes].sort(), indexNames: [...indexNames].sort(), seqScanRelations: [...seq].sort(), scannedRows: scanned,
+    actualRows: num(root['Actual Rows']), sharedHitBlocks: num(root['Shared Hit Blocks']), sharedReadBlocks: num(root['Shared Read Blocks']),
+    executionMs: num((top as Record<string, unknown>)['Execution Time']), planningMs: num((top as Record<string, unknown>)['Planning Time']),
+  };
+}
+
+// ------------------------------------------------------------------ SQL (every table/column is in src/persistence/schema.ts)
+
+/** One constant, plainly synthetic digest used for every stress revision id (never a valid committed body). */
+export const STRESS_DUMMY_REVISION_DIGEST = 'f'.repeat(64);
+const MARKER = '{"synthetic":"stress-fixture"}';
+/** Deterministic v4-shaped UUID expression from library id + tag + integer (explicit deterministic IDs). */
+const U = (tag: string, n: string): string =>
+  `overlay(overlay(md5($1::text || '${tag}' || (${n})::text) placing '4' from 13) placing '8' from 17)::uuid`;
+
+export const STRESS_SQL = {
+  insertScope: `INSERT INTO library_scope (id, kind, reservation_intent_id, namespace_descriptor, namespace_digest, deployment_id, bucket)
+VALUES ($1::uuid, 'reference', $2::uuid, $3, $4, $5::uuid, $6)`,
+  insertCollection: `INSERT INTO library_collection (id, scope_id, kind, campaign_id, owner_id, reference_purpose)
+VALUES ($1::uuid, $2::uuid, 'reference', NULL, $3, 'world')`,
+  /** $1 library, $2 root count. Chain ordinal 0..n-1 with exact predecessor triple. */
+  insertRoots: `INSERT INTO library_root (library_id, ordinal, id, digest, format, parent_ordinal, parent_id, member_count, delta_metadata)
+SELECT $1::uuid, o, ${U(':root:', 'o')}, md5($1::text || ':root-digest-a:' || o::text) || md5($1::text || ':root-digest-b:' || o::text),
+       'stress-synthetic', CASE WHEN o = 0 THEN NULL::int ELSE o - 1 END, CASE WHEN o = 0 THEN NULL::uuid ELSE ${U(':root:', 'o - 1')} END,
+       0, '${MARKER}'::jsonb
+FROM generate_series(0, $2::int - 1) AS o`,
+  /** $1 library, $2 scope, $3 first slot index, $4 last slot index (inclusive). */
+  insertSlots(shape: PlanShape): string {
+    return `INSERT INTO library_member_slot (library_id, id, scope_id, document_id, path, born_ordinal)
+SELECT $1::uuid, ${U(':slot:', 'g')}, $2::uuid, ${U(':doc:', 'g')}, 'stress/' || lpad(g::text, 6, '0') || '.md',
+       ${shape === 'legal-reference' ? `g / ${STRESS_LIMITS.legal.changedSlotsPerRelease}` : '0'}
+FROM generate_series($3::int, $4::int) AS g`;
+  },
+  /** $1 library, $2 scope, $3 first row index, $4 last row index (inclusive), $5 dummy digest. */
+  insertVersions(shape: PlanShape): string {
+    const g = shape === 'legal-reference' ? 'k' : `k / ${STRESS_LIMITS.versionsPerSlot}`;
+    const o = shape === 'legal-reference' ? `k / ${STRESS_LIMITS.legal.changedSlotsPerRelease}` : `k % ${STRESS_LIMITS.versionsPerSlot}`;
+    return `WITH r AS (SELECT k, ${g} AS g, ${o} AS o FROM generate_series($3::int, $4::int) AS k)
+INSERT INTO library_member_version (library_id, slot_id, ordinal, id, scope_id, document_id, revision_id, generation, title, role, authority, visibility, provenance)
+SELECT $1::uuid, ${U(':slot:', 'g')}, o, ${U(':version:', 'k')}, $2::uuid, ${U(':doc:', 'g')}, $5::text, (1 + o)::bigint,
+       'stress-title-' || g::text || CASE WHEN g % 1024 = 0 THEN '-needle' ELSE '' END,
+       'stress-synthetic-role', 'stress-synthetic-authority', 'stress-synthetic-visibility', '${MARKER}'::jsonb
+FROM r`;
+  },
+  analyze: ['ANALYZE library_root', 'ANALYZE library_member_slot', 'ANALYZE library_member_version'],
+  identity: 'SELECT current_database() AS db',
+  emptiness: `SELECT (SELECT count(*) FROM library_scope)::int AS scopes, (SELECT count(*) FROM library_collection)::int AS collections,
+  (SELECT count(*) FROM library_root)::int AS roots, (SELECT count(*) FROM library_member_slot)::int AS slots,
+  (SELECT count(*) FROM library_member_version)::int AS versions`,
+  baseline: 'SELECT pg_database_size(current_database())::text AS db_bytes, pg_current_wal_lsn()::text AS lsn',
+  sizes: `SELECT pg_total_relation_size('library_member_slot')::text AS slot_total, pg_indexes_size('library_member_slot')::text AS slot_index,
+  pg_total_relation_size('library_member_version')::text AS version_total, pg_indexes_size('library_member_version')::text AS version_index,
+  pg_database_size(current_database())::text AS db_bytes, pg_wal_lsn_diff(pg_current_wal_lsn(), $1::pg_lsn)::text AS wal_bytes`,
+  counts: `SELECT (SELECT count(*) FROM library_root WHERE library_id = $1)::int AS roots,
+  (SELECT count(*) FROM library_member_slot WHERE library_id = $1)::int AS slots,
+  (SELECT count(*) FROM library_member_version WHERE library_id = $1)::int AS versions,
+  (SELECT count(*) FROM library_member_version WHERE library_id = $1 AND provenance @> '${MARKER}'::jsonb AND revision_id = $2)::int AS marked`,
+  versionShapeViolations(shape: PlanShape): string {
+    return shape === 'legal-reference'
+      ? `SELECT count(*)::int AS n FROM library_member_version v JOIN library_member_slot s ON s.library_id = v.library_id AND s.id = v.slot_id
+         WHERE v.library_id = $1 AND v.ordinal <> s.born_ordinal`
+      : `SELECT count(*)::int AS n FROM (SELECT 1 FROM library_member_version WHERE library_id = $1 GROUP BY slot_id
+         HAVING count(*) <> ${STRESS_LIMITS.versionsPerSlot} OR min(ordinal) <> 0 OR max(ordinal) <> ${STRESS_LIMITS.versionsPerSlot - 1}) bad`;
+  },
+  slotIdByPath: 'SELECT id FROM library_member_slot WHERE library_id = $1 AND path = $2',
+  versionIdByPath: `SELECT v.id FROM library_member_version v JOIN library_member_slot s ON s.library_id = v.library_id AND s.id = v.slot_id
+WHERE s.library_id = $1 AND s.path = $2 AND v.ordinal = $3`,
+  exactPath: 'SELECT id FROM library_member_slot WHERE library_id = $1 AND path = $2',
+  /** Half-open byte range [p/, p0) of descendants of prefix p (SCHEMA 3). */
+  pathRange: `SELECT id, path FROM library_member_slot WHERE library_id = $1 AND path >= $2 AND path < $3 ORDER BY path COLLATE "C" LIMIT ${STRESS_LIMITS.pageLimit + 1}`,
+  exactVersionId: `SELECT v.slot_id FROM library_member_version v JOIN library_member_slot s ON s.library_id = v.library_id AND s.id = v.slot_id
+WHERE v.library_id = $1 AND v.id = $2`,
+  asOf: 'SELECT ordinal FROM library_member_version WHERE library_id = $1 AND slot_id = $2 AND ordinal <= $3 ORDER BY ordinal DESC LIMIT 1',
+  /** SCHEMA 3 selected-version discovery (empty prefix; permitted predicate omitted; plus a page_rows count for observation). */
+  discovery(o: { after: boolean; query: boolean }): string {
+    const after = o.after ? ' AND s.path > $3::text' : '';
+    const q = o.query ? `$${o.after ? 4 : 3}::text` : '';
+    const filter = o.query ? ` AND (strpos(title, ${q}) > 0 OR strpos(path, ${q}) > 0)` : '';
+    return `WITH chosen AS MATERIALIZED (
+  SELECT s.path, s.id AS slot_id, lv.id AS version_id, lv.title, lv.role, lv.authority, lv.visibility
+  FROM library_member_slot s
+  LEFT JOIN LATERAL (
+    SELECT v.id, v.title, v.role, v.authority, v.visibility FROM library_member_version v
+    WHERE v.library_id = s.library_id AND v.slot_id = s.id AND v.ordinal <= $2 ORDER BY v.ordinal DESC LIMIT 1
+  ) lv ON true
+  WHERE s.library_id = $1 AND s.born_ordinal <= $2${after}
+), page AS (
+  SELECT * FROM chosen WHERE version_id IS NOT NULL${filter}
+  ORDER BY path COLLATE "C" LIMIT ${STRESS_LIMITS.pageLimit + 1}
+)
+SELECT EXISTS(SELECT 1 FROM chosen WHERE version_id IS NULL) AS broken, (SELECT count(*) FROM page)::int AS page_rows,
+       (SELECT jsonb_agg(to_jsonb(page) ORDER BY path COLLATE "C") FROM page) AS entries`;
+  },
+} as const;
+
+// ------------------------------------------------------------------ host and query specs
+
+export type NativePlanHost = Readonly<{
+  /** authorizeTarget() brand of the SEPARATE owned stress manifest. */
+  target: AuthorizedTarget;
+  /** manifestDigest of the retained-body journey manifest; the stress manifest must differ (no shared DB). */
+  journeyManifestDigest: string;
+  /** Separate SQL session (own connection) on the stress database only. */
+  openSession: (label: string) => Promise<NativeSql>;
+  /** Actual free bytes on the PostgreSQL data directory (e.g. `df -PB1` through the owned container), null if unobservable. */
+  freeDiskBytes: () => Promise<number | null>;
+  /** Monotonic clock in ms (performance.now style). */
+  now: () => number;
+}>;
+
+type ParamCtx = Readonly<{ library: string; slotPath: (i: number) => string; slotId: Readonly<Record<string, string>>; versionId: string }>;
+export type QuerySpec = Readonly<{
+  id: string;
+  sql: string;
+  params: (c: ParamCtx) => readonly unknown[];
+  count: 'rows' | 'page_rows';
+  expectedRows: number;
+  /** Optional exact selected ordinal read from the first returned row. */
+  expectedOrdinal?: number;
+  /** Index names of which at least one must appear in the plan. */
+  indexAnyOf?: readonly string[];
+  /** Relations on which a Seq Scan is a FAIL of the access path. */
+  noSeqScanOn?: readonly string[];
+}>;
+const VERSION_PKEY = 'library_member_version_pkey';
+const SLOT_PATH = 'library_member_slot_library_id_path';
+const pad6 = (n: number): string => String(n).padStart(6, '0');
+export const slotPath = (i: number): string => `stress/${pad6(i)}.md`;
+
+/** Static query expectations of a tier (also the source of the registry discriminators). */
+export function queryExpectations(tier: PlanTier): readonly QuerySpec[] {
+  const S = tier.slots; const legal = tier.shape === 'legal-reference';
+  const lim = STRESS_LIMITS.pageLimit + 1;
+  const visibleAt = (ord: number): number => (legal ? Math.min(S, (ord + 1) * STRESS_LIMITS.legal.changedSlotsPerRelease) : S);
+  const discoveryIndex = { indexAnyOf: [VERSION_PKEY], noSeqScanOn: ['library_member_version'] } as const;
+  const deep = STRESS_LIMITS.versionsPerSlot - 1;
+  const specs: QuerySpec[] = [
+    { id: 'discoveryFirstPageDeep', sql: STRESS_SQL.discovery({ after: false, query: false }), params: (c) => [c.library, deep], count: 'page_rows', expectedRows: Math.min(lim, visibleAt(deep)), ...discoveryIndex },
+    { id: 'discoveryFirstPageMid', sql: STRESS_SQL.discovery({ after: false, query: false }), params: (c) => [c.library, 31], count: 'page_rows', expectedRows: Math.min(lim, visibleAt(31)), ...discoveryIndex },
+    { id: 'discoveryLastPage', sql: STRESS_SQL.discovery({ after: true, query: false }), params: (c) => [c.library, deep, c.slotPath(S - lim)], count: 'page_rows', expectedRows: STRESS_LIMITS.pageLimit, ...discoveryIndex },
+    { id: 'discoverySparseHits', sql: STRESS_SQL.discovery({ after: false, query: true }), params: (c) => [c.library, deep, 'needle'], count: 'page_rows', expectedRows: Math.ceil(S / 1024), ...discoveryIndex },
+    { id: 'discoveryZeroHits', sql: STRESS_SQL.discovery({ after: false, query: true }), params: (c) => [c.library, deep, 'no-such-stress-needle'], count: 'page_rows', expectedRows: 0, ...discoveryIndex },
+    { id: 'exactVersionId', sql: STRESS_SQL.exactVersionId, params: (c) => [c.library, c.versionId], count: 'rows', expectedRows: 1,
+      indexAnyOf: ['library_member_version_id', 'library_member_version_library_id_slot_id_id'] },
+  ];
+  if (legal) {
+    specs.push(
+      { id: 'asOfBeforeBorn', sql: STRESS_SQL.asOf, params: (c) => [c.library, c.slotId.last, deep - 1], count: 'rows', expectedRows: 0, indexAnyOf: [VERSION_PKEY] },
+      { id: 'asOfAtBorn', sql: STRESS_SQL.asOf, params: (c) => [c.library, c.slotId.last, deep], count: 'rows', expectedRows: 1, expectedOrdinal: deep, indexAnyOf: [VERSION_PKEY] },
+    );
+  } else {
+    specs.push(
+      { id: 'asOfDeep', sql: STRESS_SQL.asOf, params: (c) => [c.library, c.slotId.first, 31], count: 'rows', expectedRows: 1, expectedOrdinal: 31, indexAnyOf: [VERSION_PKEY] },
+      { id: 'asOfLatest', sql: STRESS_SQL.asOf, params: (c) => [c.library, c.slotId.first, deep], count: 'rows', expectedRows: 1, expectedOrdinal: deep, indexAnyOf: [VERSION_PKEY] },
+    );
+  }
+  if (tier.assertSlotPathIndexes) {
+    specs.push(
+      { id: 'exactPathHit', sql: STRESS_SQL.exactPath, params: (c) => [c.library, c.slotPath(Math.floor(S / 2))], count: 'rows', expectedRows: 1, indexAnyOf: [SLOT_PATH] },
+      { id: 'exactPathMiss', sql: STRESS_SQL.exactPath, params: (c) => [c.library, 'stress/absent.md'], count: 'rows', expectedRows: 0, indexAnyOf: [SLOT_PATH] },
+      { id: 'pathPrefixRange', sql: STRESS_SQL.pathRange, params: (c) => [c.library, 'stress/', 'stress0'], count: 'rows', expectedRows: Math.min(lim, S), indexAnyOf: [SLOT_PATH] },
+    );
+  }
+  return specs;
+}
+
+// ------------------------------------------------------------------ case registry
+
+export type NativePlanProof = 'LIB-A7';
+export type NativePlanEvidence = {
+  tierId: string;
+  plans: Record<string, PlanSummary & { elapsedMs: number }>;
+  sizes?: Readonly<{ slotTotal: number; slotIndex: number; versionTotal: number; versionIndex: number; dbBytes: number; walBytes: number; growthBytes: number }>;
+  insert?: Readonly<{ batches: number; maxBatchRows: number; maxBatchMs: number; rows: number; elapsedMs: number }>;
+};
+export type NativePlanOutcome = Readonly<{ observed: NativeObservations; evidence: NativePlanEvidence; hold?: string }>;
+export type NativePlanReceipt = Readonly<{
+  caseId: string; proof: NativePlanProof; status: NativeCaseStatus; reason: string; observed: NativeObservations; evidence?: NativePlanEvidence;
+}>;
+export type NativePlanCaseDefinition = Readonly<{
+  id: string; proof: NativePlanProof; title: string; tier: PlanTier;
+  discriminators: readonly NativeDiscriminator[];
+  /** caseDeadlineMs = the 15 min stress phase (shared); there are no barriers (barrierDeadlineMs 0). */
+  budget: NativeCaseBudget;
+  execute: (host: NativePlanHost, run: StressRun) => Promise<NativePlanOutcome>;
+}>;
+
+const D = (id: string, description: string, expected: NativeObservation): NativeDiscriminator => ({ id, description, expected });
+
+function discriminatorsFor(tier: PlanTier): NativeDiscriminator[] {
+  const plan = planTierInsert(tier);
+  const out: NativeDiscriminator[] = [
+    D('slotRows', 'slot rows of the dataset read back from SQL', tier.slots),
+    D('versionRows', 'history version rows of the dataset read back from SQL', tier.versionRows),
+    D('rootRows', 'root rows (64 releases worth)', STRESS_LIMITS.rootsPerDataset),
+    D('historyRowsWithinCap', 'version rows <= 1,048,576', true),
+    D('versionShapeViolations', 'every slot has exactly the declared version ordinals (deep history / born-only)', 0),
+    D('syntheticMarkerRows', 'every version row carries the synthetic marker and the dummy digest (no body refs)', tier.versionRows),
+    D('insertBatchCount', 'slot+version insert batches of this increment = ceil(n/512) each', plan.slotBatches.length + plan.versionBatches.length),
+    D('insertRowsEqualPlan', 'rows inserted by this tier equal the planned increment', plan.rows),
+    D('maxInsertBatchRowsWithin512', 'no batch carried more than 512 rows', true),
+    D('setupBatchesWithinDeadline', 'every insert transaction <= 15 s (statement <= 10 s, lock <= 1 s)', true),
+    D('queriesWithinRegularDeadline', 'every measured query <= 2 s statement (5 s policy, 1 s lock)', true),
+    D('stressPhaseWithinDeadline', 'elapsed stress phase < 15 min', true),
+    D('memoryLimitWithinBudget', 'manifest PostgreSQL memory <= 2 GiB', true),
+    D('freeDiskAtLeastMinimum', 'observed free disk >= 8 GiB and manifest disk >= 8 GiB', true),
+    D('growthWithinBudget', 'observed data + WAL growth < 6 GiB', true),
+    D('sizesObserved', 'relation, index and database sizes observed and positive', true),
+    D('walObserved', 'WAL bytes via pg_wal_lsn_diff observed', true),
+    D('stressDatabaseSeparateFromJourney', 'stress manifest digest differs from the retained journey manifest', true),
+    D('discoveryBroken', 'selected-version discovery reports no missing selected version', false),
+  ];
+  for (const q of queryExpectations(tier)) {
+    out.push(D(`${q.id}Rows`, `${q.id}: returned rows`, q.expectedRows));
+    out.push(D(`${q.id}PlanObserved`, `${q.id}: EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) captured`, true));
+    if (q.indexAnyOf !== undefined) out.push(D(`${q.id}UsesExpectedIndex`, `${q.id}: plan uses ${q.indexAnyOf.join(' or ')}`, true));
+    if (q.noSeqScanOn !== undefined) out.push(D(`${q.id}NoSeqScanOnVersion`, `${q.id}: no Seq Scan on ${q.noSeqScanOn.join(',')}`, true));
+    if (q.expectedOrdinal !== undefined) out.push(D(`${q.id}Ordinal`, `${q.id}: selected ordinal`, q.expectedOrdinal));
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ executor
+
+/** Stop of the affected scope: the tier is HOLD (never PASS), no limit is widened and no later tier runs. */
+export class PlanHold extends Error {
+  readonly reason: string;
+  constructor(reason: string) { super(reason); this.name = 'PlanHold'; this.reason = reason; }
+}
+/** Refusal of an unsafe target (e.g. shared manifest): a FAIL, not a HOLD. */
+export class PlanRefusal extends Error {
+  readonly code: string;
+  constructor(code: string) { super(code); this.name = 'PlanRefusal'; this.code = code; }
+}
+
+type DatasetState = { slots: number; created: boolean; library: string; scope: string };
+export type StressRun = {
+  readonly host: NativePlanHost;
+  readonly setup: NativeSql;
+  readonly regular: NativeSql;
+  phaseStartMs: number | null;
+  baselineDbBytes: number;
+  baselineLsn: string;
+  rowsInserted: number;
+  /** Data + WAL growth at the last checkpoint (0 until the first 4096-row check). */
+  lastGrowthBytes: number;
+  freeDiskBytes: number;
+  datasets: Map<PlanShape, DatasetState>;
+};
+
+const detUuid = (label: string): string => {
+  const h = createHash('sha256').update(label).digest('hex').slice(0, 32).split('');
+  h[12] = '4'; h[16] = '8';
+  const s = h.join('');
+  return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20)}`;
+};
+const bigNum = (v: unknown, what: string): number => {
+  const n = Number(v);
+  if (v === null || v === undefined || !Number.isFinite(n) || n < 0) throw new PlanHold(`unobservable:${what}`);
+  return n;
+};
+const intRow = (v: unknown): number => Number(v);
+const pgCode = (e: unknown): string | undefined => (typeof e === 'object' && e !== null && typeof (e as { code?: unknown }).code === 'string' ? (e as { code: string }).code : undefined);
+/** Statement/lock timeouts are deadline stops (HOLD), not silent retries or widened limits. */
+async function guarded<T>(phase: string, op: () => Promise<T>): Promise<T> {
+  try { return await op(); } catch (e) {
+    const code = pgCode(e);
+    if (code === '57014') throw new PlanHold(`statement-timeout:${phase}`);
+    if (code === '55P03') throw new PlanHold(`lock-timeout:${phase}`);
+    throw e;
+  }
+}
+const sessionSettings = (d: { statementMs: number; lockMs: number }): readonly string[] =>
+  [`SET statement_timeout = ${d.statementMs}`, `SET lock_timeout = ${d.lockMs}`];
+
+/** Preflight of the separate owned stress database. Nothing is created; any doubt is HOLD, a shared manifest is FAIL. */
+export async function createStressRun(host: NativePlanHost): Promise<StressRun> {
+  assertAuthorized(host.target);
+  const m = host.target.manifest;
+  if (m.manifestDigest === host.journeyManifestDigest) throw new PlanRefusal('stress-manifest-shared-with-journey');
+  if (m.resource.postgresMemoryBytes > STRESS_LIMITS.resources.postgresMemoryBytesMax) throw new PlanHold('postgres-memory-over-budget');
+  if (m.resource.postgresDiskBytes < STRESS_LIMITS.resources.freeDiskBytesMin) throw new PlanHold('postgres-disk-below-minimum');
+  const free = await host.freeDiskBytes();
+  if (free === null || !Number.isFinite(free)) throw new PlanHold('free-disk-unobservable');
+  if (free < STRESS_LIMITS.resources.freeDiskBytesMin) throw new PlanHold('free-disk-below-minimum');
+  const setup = await host.openSession('stress-setup');
+  let regular: NativeSql | undefined;
+  try {
+    regular = await host.openSession('stress-regular');
+    for (const s of sessionSettings(STRESS_LIMITS.deadlines.setup)) await setup.query(s);
+    for (const s of sessionSettings(STRESS_LIMITS.deadlines.regular)) await regular.query(s);
+    const id = await guarded('preflight', () => setup.query(STRESS_SQL.identity));
+    if (String(id.rows[0]?.db) !== m.postgres.dbName) throw new PlanHold('database-identity-mismatch');
+    const empty = (await guarded('preflight', () => setup.query(STRESS_SQL.emptiness))).rows[0];
+    if (empty === undefined || Object.values(empty).some((v) => intRow(v) !== 0)) throw new PlanHold('stress-database-not-empty');
+    const base = (await guarded('preflight', () => setup.query(STRESS_SQL.baseline))).rows[0];
+    return {
+      host, setup, regular, phaseStartMs: null, baselineDbBytes: bigNum(base?.db_bytes, 'baseline-db-bytes'),
+      baselineLsn: typeof base?.lsn === 'string' ? base.lsn : (() => { throw new PlanHold('unobservable:baseline-lsn'); })(),
+      rowsInserted: 0, lastGrowthBytes: 0, freeDiskBytes: free, datasets: new Map(),
+    };
+  } catch (e) {
+    await setup.close(); if (regular !== undefined) await regular.close();
+    throw e;
+  }
+}
+export async function closeStressRun(run: StressRun): Promise<void> {
+  await run.setup.close(); await run.regular.close();
+}
+
+type SizeRead = NonNullable<NativePlanEvidence['sizes']>;
+async function readSizes(run: StressRun): Promise<SizeRead> {
+  const r = (await guarded('sizes', () => run.setup.query(STRESS_SQL.sizes, [run.baselineLsn]))).rows[0];
+  const wal = bigNum(r?.wal_bytes, 'wal-bytes'); const db = bigNum(r?.db_bytes, 'db-bytes');
+  return {
+    slotTotal: bigNum(r?.slot_total, 'slot-total'), slotIndex: bigNum(r?.slot_index, 'slot-index'),
+    versionTotal: bigNum(r?.version_total, 'version-total'), versionIndex: bigNum(r?.version_index, 'version-index'),
+    dbBytes: db, walBytes: wal, growthBytes: Math.max(0, db - run.baselineDbBytes) + wal,
+  };
+}
+
+function checkStop(run: StressRun, rowsRemaining: number, growthBytes: number | null): void {
+  if (run.phaseStartMs === null) throw new PlanHold('stress-phase-not-started');
+  const d = evaluateStop({ nowMs: run.host.now(), phaseStartMs: run.phaseStartMs, rowsDone: run.rowsInserted, rowsRemaining, growthBytes });
+  if (d.stop) throw new PlanHold(d.reason);
+}
+
+async function batchTx(run: StressRun, sql: string, params: readonly unknown[]): Promise<number> {
+  const t0 = run.host.now();
+  try {
+    await run.setup.query('BEGIN');
+    await run.setup.query('SET LOCAL lock_timeout = 1000');
+    await guarded('setup-batch', () => run.setup.query(sql, params));
+    await run.setup.query('COMMIT');
+  } catch (e) {
+    try { await run.setup.query('ROLLBACK'); } catch { /* connection state is the HOLD evidence */ }
+    throw e;
+  }
+  const ms = run.host.now() - t0;
+  if (ms > STRESS_LIMITS.deadlines.setup.policyMs) throw new PlanHold('setup-batch-deadline');
+  return ms;
+}
+
+async function createDataset(run: StressRun, tier: PlanTier): Promise<DatasetState> {
+  const label = `lib-e1-12-stress:${tier.shape}`;
+  const state: DatasetState = { slots: 0, created: false, library: detUuid(`${label}:library`), scope: detUuid(`${label}:scope`) };
+  await batchTx(run, STRESS_SQL.insertScope, [
+    state.scope, detUuid(`${label}:reservation`), 'stress-synthetic-no-origin',
+    createHash('sha256').update(`${label}:namespace`).digest('hex'), detUuid(`${label}:deployment`), `stress-synthetic-${tier.shape}`,
+  ]);
+  await batchTx(run, STRESS_SQL.insertCollection, [state.library, state.scope, 'stress-synthetic-owner']);
+  await batchTx(run, STRESS_SQL.insertRoots, [state.library, STRESS_LIMITS.rootsPerDataset]);
+  state.created = true;
+  run.datasets.set(tier.shape, state);
+  return state;
+}
+
+async function executeTier(def: NativePlanCaseDefinition, host: NativePlanHost, run: StressRun, evidence: NativePlanEvidence, observed: Record<string, NativeObservation>): Promise<void> {
+  const tier = def.tier;
+  const ds = run.datasets.get(tier.shape) ?? undefined;
+  if ((ds?.slots ?? 0) !== tier.fromSlots) throw new PlanHold('dataset-prefix-mismatch');
+  if (run.phaseStartMs === null) run.phaseStartMs = host.now();
+  const state = ds ?? await createDataset(run, tier);
+  const plan = planTierInsert(tier);
+  let remaining = plan.rows; let sinceCheck = 0; let maxRows = 0; let maxMs = 0; let batches = 0; let inserted = 0;
+  const t0 = host.now();
+  const insert = async (kind: 'slot' | 'version', list: readonly Batch[]): Promise<void> => {
+    for (const b of list) {
+      checkStop(run, remaining, run.lastGrowthBytes);
+      const sql = kind === 'slot' ? STRESS_SQL.insertSlots(tier.shape) : STRESS_SQL.insertVersions(tier.shape);
+      const params = kind === 'slot' ? [state.library, state.scope, b.lo, b.hi - 1] : [state.library, state.scope, b.lo, b.hi - 1, STRESS_DUMMY_REVISION_DIGEST];
+      const ms = await batchTx(run, sql, params);
+      const rows = b.hi - b.lo;
+      batches += 1; maxRows = Math.max(maxRows, rows); maxMs = Math.max(maxMs, ms);
+      run.rowsInserted += rows; remaining -= rows; inserted += rows; sinceCheck += rows;
+      if (sinceCheck >= STRESS_LIMITS.growthCheckEveryRows) {
+        sinceCheck = 0; run.lastGrowthBytes = (await readSizes(run)).growthBytes; checkStop(run, remaining, run.lastGrowthBytes);
+      }
+    }
+  };
+  evidence.insert = { batches: 0, maxBatchRows: 0, maxBatchMs: 0, rows: 0, elapsedMs: 0 };
+  try {
+    await insert('slot', plan.slotBatches);
+    state.slots = tier.slots;
+    await insert('version', plan.versionBatches);
+  } finally {
+    evidence.insert = { batches, maxBatchRows: maxRows, maxBatchMs: maxMs, rows: inserted, elapsedMs: host.now() - t0 };
+  }
+  Object.assign(observed, {
+    insertBatchCount: batches, insertRowsEqualPlan: inserted, maxInsertBatchRowsWithin512: maxRows <= STRESS_LIMITS.batchRows,
+    setupBatchesWithinDeadline: maxMs <= STRESS_LIMITS.deadlines.setup.policyMs,
+  });
+  for (const a of STRESS_SQL.analyze) await guarded('analyze', () => run.setup.query(a));
+
+  const sizes = await readSizes(run);
+  evidence.sizes = sizes; run.lastGrowthBytes = sizes.growthBytes;
+  checkStop(run, 0, sizes.growthBytes);
+  const positive = [sizes.slotTotal, sizes.slotIndex, sizes.versionTotal, sizes.versionIndex, sizes.dbBytes].every((v) => v > 0);
+  Object.assign(observed, {
+    sizesObserved: positive, walObserved: Number.isFinite(sizes.walBytes), growthWithinBudget: sizes.growthBytes < STRESS_LIMITS.resources.growthBytesMax,
+    memoryLimitWithinBudget: host.target.manifest.resource.postgresMemoryBytes <= STRESS_LIMITS.resources.postgresMemoryBytesMax,
+    freeDiskAtLeastMinimum: run.freeDiskBytes >= STRESS_LIMITS.resources.freeDiskBytesMin
+      && host.target.manifest.resource.postgresDiskBytes >= STRESS_LIMITS.resources.freeDiskBytesMin,
+    stressDatabaseSeparateFromJourney: host.target.manifest.manifestDigest !== host.journeyManifestDigest,
+  });
+
+  const counts = (await guarded('counts', () => run.setup.query(STRESS_SQL.counts, [state.library, STRESS_DUMMY_REVISION_DIGEST]))).rows[0];
+  const violations = (await guarded('shape', () => run.setup.query(STRESS_SQL.versionShapeViolations(tier.shape), [state.library]))).rows[0];
+  Object.assign(observed, {
+    slotRows: intRow(counts?.slots), versionRows: intRow(counts?.versions), rootRows: intRow(counts?.roots),
+    historyRowsWithinCap: intRow(counts?.versions) <= STRESS_LIMITS.maxHistoryRowsPerDataset,
+    syntheticMarkerRows: intRow(counts?.marked), versionShapeViolations: intRow(violations?.n),
+  });
+
+  // Query phase on the regular-deadline session. Lookups below are setup reads (not measured).
+  const slotIdOf = async (i: number): Promise<string> => {
+    const r = (await guarded('lookup', () => run.regular.query(STRESS_SQL.slotIdByPath, [state.library, slotPath(i)]))).rows[0];
+    if (typeof r?.id !== 'string') throw new PlanHold('unobservable:slot-id');
+    return r.id;
+  };
+  const vr = (await guarded('lookup', () => run.regular.query(STRESS_SQL.versionIdByPath, [state.library, slotPath(0), 0]))).rows[0];
+  if (typeof vr?.id !== 'string') throw new PlanHold('unobservable:version-id');
+  const ctx: ParamCtx = {
+    library: state.library, slotPath, versionId: vr.id,
+    slotId: { first: await slotIdOf(0), last: await slotIdOf(tier.slots - 1) },
+  };
+  for (const q of queryExpectations(tier)) {
+    const params = q.params(ctx);
+    const t = host.now();
+    const res = await guarded(`query:${q.id}`, () => run.regular.query(q.sql, params));
+    const elapsed = host.now() - t;
+    const rows = q.count === 'page_rows' ? intRow(res.rows[0]?.page_rows) : res.rows.length;
+    if (q.id.startsWith('discovery')) observed.discoveryBroken = observed.discoveryBroken === true || res.rows[0]?.broken === true;
+    observed[`${q.id}Rows`] = rows;
+    if (q.expectedOrdinal !== undefined) observed[`${q.id}Ordinal`] = Number(res.rows[0]?.ordinal);
+    const ex = await guarded(`explain:${q.id}`, () => run.regular.query(`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${q.sql}`, params));
+    let summary: PlanSummary;
+    try { summary = summarizePlan(ex.rows[0]?.['QUERY PLAN']); } catch { throw new PlanHold(`plan-unobservable:${q.id}`); }
+    evidence.plans[q.id] = { ...summary, elapsedMs: elapsed };
+    observed[`${q.id}PlanObserved`] = true;
+    if (q.indexAnyOf !== undefined) observed[`${q.id}UsesExpectedIndex`] = q.indexAnyOf.some((n) => summary.indexNames.includes(n));
+    if (q.noSeqScanOn !== undefined) observed[`${q.id}NoSeqScanOnVersion`] = q.noSeqScanOn.every((r) => !summary.seqScanRelations.includes(r));
+    if (elapsed > STRESS_LIMITS.deadlines.regular.statementMs || summary.executionMs > STRESS_LIMITS.deadlines.regular.statementMs) {
+      throw new PlanHold(`regular-statement-deadline:${q.id}`);
+    }
+  }
+  observed.queriesWithinRegularDeadline = true;
+  checkStop(run, 0, sizes.growthBytes);
+  observed.stressPhaseWithinDeadline = true;
+}
+
+function planExecutor(def: () => NativePlanCaseDefinition) {
+  return async (host: NativePlanHost, run: StressRun): Promise<NativePlanOutcome> => {
+    const d = def();
+    const observed: Record<string, NativeObservation> = {};
+    const evidence: NativePlanEvidence = { tierId: d.tier.id, plans: {} };
+    try {
+      assertAuthorized(host.target);
+      await executeTier(d, host, run, evidence, observed);
+      return { observed, evidence };
+    } catch (e) {
+      if (e instanceof PlanHold) return { observed, evidence, hold: e.reason };
+      throw e;
+    }
+  };
+}
+
+const budgetFor = (key: string): NativeCaseBudget => ({ budgetKey: key, caseDeadlineMs: STRESS_LIMITS.deadlines.stressPhaseMs, barrierDeadlineMs: 0 });
+const buildCase = (tier: PlanTier): NativePlanCaseDefinition => {
+  const def: NativePlanCaseDefinition = {
+    id: tier.id, proof: 'LIB-A7',
+    title: `${tier.shape === 'legal-reference' ? 'Legal reference shape' : 'Defensive metadata-only shape'}: ${tier.slots} slots / ${tier.versionRows} version rows, SQL-only plan, size, WAL and deadlines`,
+    tier, discriminators: discriminatorsFor(tier), budget: budgetFor(`a7-plan-${tier.shape === 'legal-reference' ? 'legal' : 'defensive'}-${tier.slots}`),
+    execute: planExecutor(() => def),
+  };
+  return def;
+};
+
+/** Registry in execution order: cheapest legal shape first, then the defensive prefix tiers ascending. */
+export const NATIVE_PLAN_CASES: readonly NativePlanCaseDefinition[] = PLAN_TIERS.map(buildCase);
+
+// ------------------------------------------------------------------ evaluation and run
+
+const errorCode = (e: unknown): string => (e instanceof PlanRefusal ? e.code : pgCode(e) !== undefined ? `db:${pgCode(e)}` : e instanceof Error ? e.name : 'unknown');
+
+/** HOLD (stop, not-run, missing observation) is never PASS; mismatch or executor error is FAIL. */
+export function evaluateNativePlanCase(def: NativePlanCaseDefinition, outcome: NativePlanOutcome | undefined, failure?: unknown): NativePlanReceipt {
+  const base = { caseId: def.id, proof: def.proof } as const;
+  if (failure !== undefined) return { ...base, status: 'FAIL', reason: `executor-error:${errorCode(failure)}`, observed: outcome?.observed ?? {} };
+  if (outcome === undefined) return { ...base, status: 'HOLD', reason: 'no-observations', observed: {} };
+  const { observed, evidence } = outcome;
+  if (outcome.hold !== undefined) return { ...base, status: 'HOLD', reason: `hold:${outcome.hold}`, observed, evidence };
+  for (const d of def.discriminators) {
+    if (!Object.prototype.hasOwnProperty.call(observed, d.id)) return { ...base, status: 'HOLD', reason: `missing-discriminator:${d.id}`, observed, evidence };
+  }
+  for (const d of def.discriminators) {
+    if (observed[d.id] !== d.expected) return { ...base, status: 'FAIL', reason: `mismatch:${d.id}`, observed, evidence };
+  }
+  return { ...base, status: 'PASS', reason: 'all-discriminators-observed', observed, evidence };
+}
+
+export type NativePlanRunReceipt = Readonly<{ status: NativeCaseStatus; reason: string; receipts: readonly NativePlanReceipt[] }>;
+/** Whole-run status: PASS only if every registered tier ran and PASSED in order; any FAIL => FAIL; otherwise HOLD. */
+export function summarizeNativePlanRun(defs: readonly NativePlanCaseDefinition[], receipts: readonly NativePlanReceipt[]): NativePlanRunReceipt {
+  const byId = new Map(receipts.map((r) => [r.caseId, r]));
+  const missing = defs.filter((d) => !byId.has(d.id));
+  if (receipts.some((r) => r.status === 'FAIL')) return { status: 'FAIL', reason: 'tier-failed', receipts };
+  if (missing.length > 0) return { status: 'HOLD', reason: `not-run:${missing.map((d) => d.id).join(',')}`, receipts };
+  if (receipts.some((r) => r.status !== 'PASS')) return { status: 'HOLD', reason: 'tier-held', receipts };
+  return { status: 'PASS', reason: 'all-tiers-passed', receipts };
+}
+
+const heldReceipt = (def: NativePlanCaseDefinition, reason: string): NativePlanReceipt => ({ caseId: def.id, proof: def.proof, status: 'HOLD', reason, observed: {} });
+
+/** Runs tiers in order on the injected host; stops at the first non-PASS and reports every later tier HOLD `not-run`. */
+export async function runNativePlanStress(host: NativePlanHost, defs: readonly NativePlanCaseDefinition[] = NATIVE_PLAN_CASES): Promise<NativePlanRunReceipt> {
+  assertAuthorized(host.target);
+  const receipts: NativePlanReceipt[] = [];
+  let run: StressRun;
+  try { run = await createStressRun(host); } catch (e) {
+    const first = defs[0];
+    if (first === undefined) return summarizeNativePlanRun(defs, []);
+    receipts.push(e instanceof PlanHold ? heldReceipt(first, `hold:${e.reason}`) : evaluateNativePlanCase(first, undefined, e));
+    for (const d of defs.slice(1)) receipts.push(heldReceipt(d, `not-run:preflight-${first.id}`));
+    return summarizeNativePlanRun(defs, receipts);
+  }
+  try {
+    let stoppedBy: string | undefined;
+    for (const def of defs) {
+      if (stoppedBy !== undefined) { receipts.push(heldReceipt(def, `not-run:after-${stoppedBy}`)); continue; }
+      let receipt: NativePlanReceipt;
+      try { receipt = evaluateNativePlanCase(def, await def.execute(host, run)); } catch (e) { receipt = evaluateNativePlanCase(def, undefined, e); }
+      receipts.push(receipt);
+      if (receipt.status !== 'PASS') stoppedBy = `${def.id}-${receipt.status}`;
+    }
+  } finally { await closeStressRun(run); }
+  return summarizeNativePlanRun(defs, receipts);
+}
