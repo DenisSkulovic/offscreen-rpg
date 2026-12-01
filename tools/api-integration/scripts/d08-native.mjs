@@ -18,8 +18,11 @@ import {
   readNativePlan,
   writeRunReceipt,
   initialRunReceipt,
+  serializeReceipt,
+  sameNativeTarget,
 } from './d08-native-owner.mjs';
 import { proveHttpAndBrowser } from './d08-native-browser.mjs';
+import { createNativeIo } from './d08-native-io.mjs';
 
 export const ENV_PLAN = 'OFFSCREEN_D08_QUALIFICATION_FILE';
 
@@ -42,13 +45,6 @@ export const STEPS = Object.freeze([
   'cleanup',
   'verify-clean',
 ]);
-
-const SHUTDOWN_PROOF_KEYS = [
-  'borrowerSettled',
-  'drainOrder',
-  'parkedDisabled',
-  'sameOwner',
-];
 
 class Stop extends Error {
   /** @param {string} reason @param {boolean} [uncertain] */
@@ -108,12 +104,18 @@ export async function runNative(plan, io) {
       ? io.observeScope(plan, deadlineAt)
       : observeNativeScope(plan, { ...io.scopeIo, now: clock }, deadlineAt);
   const receiptPath = io.receiptPath(plan);
-  const persist = (prior, next, opts = {}) =>
-    writeRunReceipt(receiptPath, prior, next, {
+  const persist = (prior, next, opts = {}) => {
+    // Only the currently adopted held lock may write; a supplied lock must be it.
+    if (!ctx.lock || (opts.slotLock !== undefined && opts.slotLock !== ctx.lock))
+      return { ok: false, reason: 'slot-lock' };
+    const w = writeRunReceipt(receiptPath, prior, next, {
       ...opts,
       fs: io.receiptFs,
       slotLock: ctx.lock,
     });
+    if (w?.ok && w.receipt) ctx.receipt = w.receipt;
+    return w;
+  };
   const transition = (phase) => {
     if (ctx.receipt.phase === phase) return;
     const w = persist(ctx.receipt, { ...ctx.receipt, phase });
@@ -161,7 +163,7 @@ export async function runNative(plan, io) {
     writeReceipt: (p, n, o) => persist(p, n, o),
   });
   /** One gated fixture op: fresh scope, no retry, uncertainty retained. */
-  const dbOp = async (request, expectMode, onFaultLocked) => {
+  const dbOp = async (request, expectMode, onFaultLocked, extra = {}) => {
     const deadlineAt = clock() + OVERALL_DEADLINE_MS;
     const scope = observe(expectMode, deadlineAt);
     const r = await execFixture(scope, request, {
@@ -172,6 +174,7 @@ export async function runNative(plan, io) {
       slotLock: ctx.lock,
       io: execIo(),
       ...(onFaultLocked ? { onFaultLocked } : {}),
+      ...extra,
     });
     if (r?.receipt) ctx.receipt = r.receipt;
     if (!r?.ok) return stop(r?.reason ?? 'exec-failed', r?.uncertain === true);
@@ -195,7 +198,7 @@ export async function runNative(plan, io) {
       ctx.receipt = existing;
       await dbOp({ op: 'verify', mode: 'clean' });
       mark('verify-clean');
-      return done('PASS', null);
+      return done('ABSENCE_VERIFIED', null);
     }
     mark('plan');
 
@@ -244,6 +247,10 @@ export async function runNative(plan, io) {
     transition('enabled');
     mark('selected-launch');
 
+    const serviceHttp = async (http) => {
+      const r = await dbOp({ op: 'http', http }, ctx.scope?.mode);
+      return { ok: true, result: r };
+    };
     // All valid + both C2 proofs, then orchestrator-admitted expiry/revocation.
     const verifySessions = async () => {
       const r = await dbOp(
@@ -275,10 +282,7 @@ export async function runNative(plan, io) {
           );
           return { ok: true, sessionKey: r.sessionKey, state: r.state };
         },
-        serviceHttp: async (http) => {
-          const r = await dbOp({ op: 'http', http }, 'selected-enabled');
-          return { ok: true, result: r };
-        },
+        serviceHttp,
       },
     );
     if (proof?.ok !== true) stop(proof?.reason ?? 'proof-failed');
@@ -289,29 +293,57 @@ export async function runNative(plan, io) {
       const r = await io.faults.borrower(handle, { cookie: a2 });
       return isObj(r) && r.kind === 'released' ? r : { kind: 'invalid' };
     };
+    // Faults refuse without the actual A2 tag; acquire it from the real me.
+    if ((await io.acquireA2Tag(a2))?.ok !== true) stop('a2-tag');
     await dbOp({ op: 'fault' }, 'selected-enabled', borrower);
     if ((await io.probeA2(observe('selected-enabled'), a2)) !== true)
       stop('a2-after-fault');
     mark('a5-borrower-fault');
 
-    // Deliberate stop: only with positive original borrower/drain/park proof.
+    // Deliberate stop (C7 two-stage): callback returns only the transport
+    // ticket; host finishes transport, then completeShutdown settles.
     const shutdown = async (handle) => {
       const r = await io.faults.shutdown(handle, {
         cookie: a2,
-        stopOwner: () => withoutLock(() => io.runCli({ action: 'stop' })),
+        scope: ctx.scope,
       });
-      const p = r?.proof;
-      const proven =
-        isObj(r) &&
-        r.kind === 'owner-stopped' &&
-        isObj(p) &&
-        SHUTDOWN_PROOF_KEYS.every((k) => p[k] === true) &&
-        (await io.observeParked())?.ok === true;
-      return proven ? r : { kind: 'invalid' };
+      return isObj(r) && r.kind === 'shutdown-transport' && r.ticket
+        ? { kind: 'shutdown-transport', ticket: r.ticket }
+        : { kind: 'invalid' };
     };
-    await dbOp({ op: 'fault' }, 'selected-enabled', shutdown);
+    const startStopOwner = (input) => {
+      // Synchronous, bounded, read-only checks before the original lock goes.
+      if (
+        !ctx.lock ||
+        input?.originalLock !== ctx.lock ||
+        ctx.lock.isHeld?.() !== true
+      )
+        throw new Error('shutdown-lock');
+      const disk = io.receiptFs.readText(receiptPath);
+      if (disk !== serializeReceipt(input.uncertainReceipt))
+        throw new Error('shutdown-receipt');
+      const fresh = observeScope(input.deadlineAt);
+      if (
+        !fresh.ok ||
+        !sameNativeTarget(fresh.apiTarget, input.originalScope?.apiTarget) ||
+        fresh.mode !== 'selected-enabled'
+      )
+        throw new Error('shutdown-identity');
+      const ticket = io.startStopOwner(input);
+      ctx.lock = null; // original lock is released by the owner stop initiation
+      return ticket;
+    };
+    const completeShutdown = async (input) => {
+      const done = await io.completeShutdown(input);
+      if (done?.ok === true && done.lock) ctx.lock = done.lock; // adopt B
+      return done;
+    };
+    await dbOp({ op: 'fault' }, 'selected-enabled', shutdown, {
+      startStopOwner,
+      completeShutdown,
+    });
+    if (ctx.receipt?.phase !== 'disabled' || !ctx.lock) stop('shutdown-unsettled', true);
     mark('a5-shutdown-fault');
-    transition('disabled');
     mark('park-after-shutdown');
 
     // Partial rollout contrast: same user IDs, no new sessions, one retry.
@@ -331,7 +363,7 @@ export async function runNative(plan, io) {
     // Ordinary restart with retained valid A2.
     await withoutLock(() => io.runCli({ action: 'up', selected: false }));
     const ord = observe('ordinary-disabled');
-    const oc = await io.ordinaryChecks(ord, { cookie: a2 });
+    const oc = await io.ordinaryChecks(ord, { cookie: a2, serviceHttp });
     if (oc?.ok !== true) stop('ordinary-restart-checks');
     mark('ordinary-restart');
 
@@ -339,7 +371,11 @@ export async function runNative(plan, io) {
     mark('cleanup');
     await dbOp({ op: 'verify', mode: 'clean' }, 'ordinary-disabled');
     mark('verify-clean');
-    outcome = done(notRun.length === 0 ? 'PASS' : 'PARTIAL', null);
+    const full =
+      notRun.length === 0 &&
+      STEPS.every((c) => completed.includes(c)) &&
+      ctx.receipt?.phase === 'complete';
+    outcome = done(full ? 'PASS' : notRun.length > 0 ? 'PARTIAL' : 'STOPPED', full || notRun.length > 0 ? null : 'proof-incomplete');
   } catch (error) {
     outcome = done(
       'STOPPED',
@@ -359,7 +395,7 @@ export async function runNative(plan, io) {
   /** Static codes only; never cookies, tokens, IDs or e-mails. */
   function done(status, reason, uncertain = false) {
     return {
-      ok: status === 'PASS' || status === 'PARTIAL',
+      ok: status === 'PASS',
       status,
       reason,
       uncertain,
@@ -370,23 +406,28 @@ export async function runNative(plan, io) {
   }
 }
 
+/** Exit status: only a full all-proof PASS is 0. */
+export function exitCodeFor(status) {
+  if (status === 'PASS') return 0;
+  if (status === 'PARTIAL') return 2;
+  if (status === 'ABSENCE_VERIFIED') return 3;
+  return 1;
+}
+
 /**
  * Entry. Refuses with no IO unless the exact owner-authorization environment
  * value (absolute plan path) is present and no extra arguments are given.
+ * The default factory is the real `createNativeIo`, built only after a valid
+ * private plan; `deps.createIo` / `deps.ioDeps` are offline primitive seams.
  *
  * @param {{env?: Record<string,string|undefined>, argv?: string[]}} input
- * @param {{createIo?: Function, readPlan?: Function, log?: Function}} [deps]
+ * @param {{createIo?: Function, readPlan?: Function, ioDeps?: Record<string, any>}} [deps]
  */
 export async function main(input, deps = {}) {
   const env = input?.env ?? {};
   const argv = input?.argv ?? [];
   const path = env[ENV_PLAN];
-  if (
-    argv.length !== 0 ||
-    typeof path !== 'string' ||
-    !path.startsWith('/') ||
-    typeof deps.createIo !== 'function'
-  )
+  if (argv.length !== 0 || typeof path !== 'string' || !path.startsWith('/'))
     return { ok: false, status: 'REFUSED', reason: 'authorization-missing' };
   const read = (deps.readPlan ?? readNativePlan)(path);
   if (!read?.ok)
@@ -395,19 +436,23 @@ export async function main(input, deps = {}) {
       status: 'REFUSED',
       reason: read?.reason ?? 'plan-invalid',
     };
-  const io = await deps.createIo(read.plan);
+  const createIo = deps.createIo ?? ((p) => createNativeIo(p, deps.ioDeps));
+  let io;
+  try {
+    io = await createIo(read.plan);
+  } catch {
+    return { ok: false, status: 'REFUSED', reason: 'io-unavailable' };
+  }
   return runNative(read.plan, io);
 }
 
 if (isDirectInvocation(import.meta.url, process.argv[1])) {
-  // Native adapters are not shipped in this source-only construction task.
-  // A later, separately authorized commission supplies `createIo`.
   main({ env: process.env, argv: process.argv.slice(2) }).then(
     (r) => {
       process.stdout.write(
         `${JSON.stringify({ status: r.status, reason: r.reason ?? null })}\n`,
       );
-      process.exitCode = r.ok ? 0 : 1;
+      process.exitCode = exitCodeFor(r.status);
     },
     () => {
       process.exitCode = 1;

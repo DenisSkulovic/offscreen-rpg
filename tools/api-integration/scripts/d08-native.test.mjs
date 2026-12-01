@@ -5,6 +5,9 @@
  * network; the native entrypoint is never executed.
  */
 import assert from 'node:assert/strict';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import process from 'node:process';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -12,11 +15,12 @@ import { fileURLToPath } from 'node:url';
 import {
   ENV_PLAN,
   STEPS,
+  exitCodeFor,
   isDirectInvocation,
   main,
   runNative,
 } from './d08-native.mjs';
-import { writeRunReceipt } from './d08-native-owner.mjs';
+import { writeRunReceipt, createShutdownWitness } from './d08-native-owner.mjs';
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const RUN = '11111111-1111-4111-8111-111111111111';
@@ -29,6 +33,22 @@ const PLAN = Object.freeze({
   checkoutPath: '/work/checkout',
   approvalRef: 'approval-1',
 });
+const TARGET = Object.freeze(
+  Object.fromEntries(
+    [
+      'namespace','namespaceUid','deploymentUid','deploymentGeneration','rsUid',
+      'rsGeneration','serviceUid','podName','podUid','containerName','containerId',
+      'imageId','restartCount','runtimeGeneration','mode','launchId','tiltPid',
+      'tiltStartTicks','forwardPid','forwardStartTicks',
+    ].map((k) => [k, `v-${k}`]),
+  ),
+);
+const PROOF = {
+  borrowerSettled: true,
+  drainOrder: true,
+  parkedDisabled: true,
+  sameOwner: true,
+};
 const RP = '/sessions/dev-7/d08-proof.json';
 const COOKIE = { A1: 'ck-a1-SECRET', A2: 'ck-a2-SECRET', B1: 'ck-b1-SECRET' };
 const uid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -60,6 +80,8 @@ function harness(over = {}) {
   let n = 100;
   const lockObj = () => {
     const l = {
+      slotId: PLAN.slotId,
+      registryRoot: '/reg',
       held: true,
       isHeld: () => l.held,
       release: () => {
@@ -176,12 +198,53 @@ function harness(over = {}) {
         phase: 'fault-uncertain',
         pendingOperation: pend('fault'),
       });
+      let ticket = null;
       const cb = await opts.onFaultLocked({
         observe: async () => ({ type: 'blocked' }),
         terminate: async () => ({ type: 'terminated' }),
         release: async () => ({ type: 'released' }),
+        ...(opts.startStopOwner
+          ? {
+              startStopOwner: () =>
+                (ticket = opts.startStopOwner({
+                  originalScope: scope,
+                  uncertainReceipt: rcpt,
+                  operationId: rcpt.pendingOperation.operationId,
+                  originalLock: opts.slotLock,
+                  deadlineAt: 1e12,
+                })),
+            }
+          : {}),
       });
-      if (cb.kind !== 'released' && cb.kind !== 'owner-stopped')
+      if (cb.kind === 'shutdown-transport') {
+        if (cb.ticket !== ticket)
+          return { ok: false, reason: 'shutdown-ticket-invalid', uncertain: true, receipt: rcpt };
+        const done = await opts.completeShutdown({
+          ticket,
+          originalScope: scope,
+          uncertainReceipt: rcpt,
+          transportSettled: true,
+        });
+        if (done?.ok !== true || !done.lock)
+          return { ok: false, reason: 'shutdown-incomplete', uncertain: true, receipt: rcpt };
+        const witness = createShutdownWitness({
+          operationId: rcpt.pendingOperation.operationId,
+          kind: 'owner-stopped',
+          proof: done.proof,
+          originalLock: opts.slotLock,
+          replacementLock: done.lock,
+        });
+        const next = { ...clone(rcpt), phase: 'disabled', pendingOperation: null, proofCodes: [...rcpt.proofCodes, 'owner-stopped'] };
+        const w = opts.io.writeReceipt(rcpt, next, {
+          slotLock: done.lock,
+          deadlineAt: 1e12,
+          now: () => 0,
+          shutdownWitness: witness,
+        });
+        if (!w.ok) { return { ok: false, reason: 'receipt-unpersisted', uncertain: true, receipt: rcpt }; }
+        return { ok: true, result: { kind: 'owner-stopped' }, receipt: w.receipt };
+      }
+      if (cb.kind !== 'released')
         return {
           ok: false,
           reason: 'fault-callback-invalid',
@@ -222,7 +285,7 @@ function harness(over = {}) {
           ok: true,
           mode: io.mode,
           owner: {},
-          apiTarget: {},
+          apiTarget: TARGET,
           namespaceUid: PLAN.namespaceUid,
         }
       );
@@ -277,19 +340,26 @@ function harness(over = {}) {
       },
       shutdown: async (h, c) => {
         rec('fault:shutdown');
-        await c.stopOwner();
-        return (
-          over.shutdown ?? {
-            kind: 'owner-stopped',
-            proof: {
-              borrowerSettled: true,
-              drainOrder: true,
-              parkedDisabled: true,
-              sameOwner: true,
-            },
-          }
-        );
+        assert.equal(c.scope.mode, 'selected-enabled');
+        const ticket = h.startStopOwner();
+        return over.shutdown ?? { kind: 'shutdown-transport', ticket };
       },
+    },
+    acquireA2Tag: async (c) => {
+      rec('a2tag');
+      assert.equal(c, COOKIE.A2);
+      return { ok: over.a2tag ?? true };
+    },
+    startStopOwner: ({ originalLock }) => {
+      rec('stop-start');
+      originalLock.release();
+      return Object.freeze({});
+    },
+    completeShutdown: async () => {
+      rec('stop-complete');
+      return (
+        over.complete ?? { ok: true, lock: lockObj(), proof: { ...PROOF }, deadlineAt: 1e12 }
+      );
     },
     probeA2: async () => {
       rec('probeA2');
@@ -335,7 +405,6 @@ test('happy path: ordered P2d sequence, receipt complete, nothing secret leaks',
     'fault:borrower',
     'exec:fault',
     'fault:shutdown',
-    'cli:stop',
     'cli:up:selected:partial',
     'partial',
     'cli:up',
@@ -365,12 +434,6 @@ test('authorization: refuses before any IO without the exact absolute env value 
     assert.equal(r.status, 'REFUSED');
     assert.equal(r.reason, 'authorization-missing');
   }
-  const noIo = await main(
-    { env: { [ENV_PLAN]: '/abs/p.json' }, argv: [] },
-    { readPlan: deps.readPlan },
-  );
-  assert.equal(noIo.reason, 'authorization-missing');
-  assert.deepEqual(spies, { read: 0, io: 0 });
   const bad = await main(
     { env: { [ENV_PLAN]: '/abs/p.json' }, argv: [] },
     { ...deps, readPlan: () => ({ ok: false, reason: 'plan-keys' }) },
@@ -478,35 +541,30 @@ test('unobserved/failed proof is never PASS and does not proceed to faults', asy
   );
 });
 
-test('deliberate shutdown requires positive borrower/drain/park proof', async () => {
-  for (const shutdown of [
-    { kind: 'owner-stopped', proof: {} },
-    {
-      kind: 'owner-stopped',
-      proof: { borrowerSettled: true, drainOrder: true, parkedDisabled: true },
-    },
-    { kind: 'released' },
-    {
-      kind: 'owner-stopped',
-      proof: {
-        borrowerSettled: true,
-        drainOrder: false,
-        parkedDisabled: true,
-        sameOwner: true,
-      },
-    },
+test('deliberate shutdown requires positive transport + settlement; replacement lock adopted', async () => {
+  for (const o of [
+    { shutdown: { kind: 'released' } },
+    { shutdown: { kind: 'shutdown-transport', ticket: Object.freeze({}) } },
+    { complete: { ok: false, reason: 'drain-unproved' } },
+    { complete: { ok: true, lock: null, proof: PROOF, deadlineAt: 1e12 } },
+    { complete: { ok: true, lock: { isHeld: () => true, slotId: 'dev-7', registryRoot: '/reg' }, proof: { ...PROOF, drainOrder: false }, deadlineAt: 1e12 } },
   ]) {
-    const h = harness({ shutdown });
+    const h = harness(o);
     const out = await runNative(PLAN, h.io);
-    assert.equal(out.status, 'STOPPED', JSON.stringify(shutdown));
+    assert.equal(out.status, 'STOPPED', JSON.stringify(o));
     assert.equal(out.uncertain, true);
     assert.equal(h.calls.includes('exec:cleanup'), false);
     assert.equal(out.completed.includes('a5-shutdown-fault'), false);
   }
-  const h = harness({ parked: { ok: false } });
+  const h = harness();
   const out = await runNative(PLAN, h.io);
-  assert.equal(out.status, 'STOPPED');
-  assert.equal(out.reason, 'park-unproved');
+  assert.equal(out.status, 'PASS');
+  assert.ok(h.calls.indexOf('a2tag') < h.calls.indexOf('fault:borrower'));
+  assert.ok(h.calls.indexOf('stop-start') < h.calls.indexOf('stop-complete'));
+  assert.equal(h.calls.includes('parked-after-shutdown'), false);
+  const miss = harness({ a2tag: false });
+  assert.equal((await runNative(PLAN, miss.io)).reason, 'a2-tag');
+  assert.equal(miss.calls.includes('exec:fault'), false);
 });
 
 test('A2 must be positive after borrower fault', async () => {
@@ -559,7 +617,12 @@ test('existing non-complete receipt refuses with no mutation; complete repeats r
   const complete = JSON.parse([...first.fs.files.values()][0]);
   const again = harness({ io: { readReceipt: async () => complete } });
   const r = await runNative(PLAN, again.io);
-  assert.equal(r.status, 'PASS');
+  assert.equal(r.status, 'ABSENCE_VERIFIED');
+  assert.equal(r.ok, false);
+  assert.equal(exitCodeFor(r.status), 3);
+  assert.equal(exitCodeFor('PASS'), 0);
+  assert.equal(exitCodeFor('PARTIAL'), 2);
+  assert.equal(exitCodeFor('STOPPED'), 1);
   assert.deepEqual(
     again.calls.filter((c) => /^(exec|cli)/.test(c)),
     ['exec:verify:clean'],
@@ -631,4 +694,62 @@ test('runner refuses a different clock for runner and fixtureIo', async () => {
     h.calls.some((c) => /^(exec|cli|observe)/.test(c)),
     false,
   );
+});
+
+test('main default factory: valid private plan reaches the real adapter first read-only gate; missing plan touches no IO', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'd08-main-plan-'));
+  try {
+    const planPath = join(dir, 'plan.json');
+    writeFileSync(planPath, JSON.stringify(PLAN), { mode: 0o600 });
+    chmodSync(planPath, 0o600);
+    const prims = { sync: [], locks: [], children: 0, fetches: 0 };
+    const ioDeps = {
+      spawnSync: (file, args) => {
+        prims.sync.push([file, ...args]);
+        // wrong checkout head: scope observation must refuse at the git gate
+        return { status: 0, signal: null, stdout: `${'b'.repeat(40)}\n`, stderr: '' };
+      },
+      spawnChild: () => (prims.children++, null),
+      fetch: async () => (prims.fetches++, new Response('')),
+      now: () => 1000,
+      checkoutRoot: PLAN.checkoutPath,
+      realpathSync: (p) => p,
+      fns: {
+        liveDevRegistryRoot: () => '/reg/registry',
+        acquireSlotOperationLock: (o) => {
+          prims.locks.push(o);
+          return { slotId: o.slotId, registryRoot: '/reg/registry', isHeld: () => true, release() {} };
+        },
+        defaultReceiptFs: () => ({
+          readText: () => {
+            const e = new Error('missing');
+            e.reason = 'receipt-missing';
+            throw e;
+          },
+        }),
+      },
+    };
+    const out = await main({ env: { [ENV_PLAN]: planPath }, argv: [] }, { ioDeps });
+    assert.equal(out.status, 'STOPPED');
+    assert.equal(out.ok, false);
+    assert.equal(exitCodeFor(out.status), 1);
+    assert.deepEqual(prims.locks, [{ registryRoot: '/reg/registry', slotId: 'dev-7', tryOnly: true }]);
+    assert.ok(prims.sync.length >= 1);
+    assert.ok(prims.sync.every((c) => c[0] === 'git'), 'only read-only git before the first gate refusal');
+    assert.equal(prims.children, 0, 'no native entry / CLI / log child');
+    assert.equal(prims.fetches, 0);
+    // missing/invalid plan: no adapter construction, no primitive touched
+    const before = prims.sync.length;
+    for (const env of [{}, { [ENV_PLAN]: join(dir, 'missing.json') }]) {
+      const r = await main({ env, argv: [] }, { ioDeps });
+      assert.equal(r.status, 'REFUSED');
+    }
+    writeFileSync(join(dir, 'open.json'), JSON.stringify(PLAN), { mode: 0o644 });
+    chmodSync(join(dir, 'open.json'), 0o644);
+    assert.equal((await main({ env: { [ENV_PLAN]: join(dir, 'open.json') }, argv: [] }, { ioDeps })).status, 'REFUSED');
+    assert.equal(prims.sync.length, before);
+    assert.equal(prims.locks.length, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
