@@ -1,6 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import {
+  useEffect,
+  useRef,
+  useSyncExternalStore,
+  type MouseEvent,
+} from 'react';
 import { Action } from '@/src/shared/ui/action';
 import { SystemNotice } from '@/src/shared/ui/system-notice';
 import { useDraftList } from './draft-list';
@@ -78,7 +83,9 @@ export function PlayerStoryLibrary({ viewerId }: { viewerId: string }) {
   useEffect(() => {
     if (!explicitSwitch.current) return;
     explicitSwitch.current = false;
-    headingRef.current?.focus();
+    // After the browser's own fragment-navigation focus steps (see PlayerStoryFrame).
+    const timer = window.setTimeout(() => headingRef.current?.focus(), 0);
+    return () => window.clearTimeout(timer);
   }, [collection]);
 
   const stories = viewOf(live.items, live.query);
@@ -232,7 +239,21 @@ export function PlayerStoryLibrary({ viewerId }: { viewerId: string }) {
           >
             Home
           </h1>
-          <HomeNext stories={stories} drafts={draftView} />
+          <HomeNext
+            stories={stories}
+            drafts={draftView}
+            onChoose={(e) => {
+              if (
+                e.button !== 0 ||
+                e.metaKey ||
+                e.ctrlKey ||
+                e.shiftKey ||
+                e.altKey
+              )
+                return;
+              explicitSwitch.current = true;
+            }}
+          />
           <div className="stories-library__actions">
             <Action kind="link" variant="secondary" href="/stories/new">
               New story
@@ -281,14 +302,23 @@ function ListStatus({
 function HomeNext({
   stories,
   drafts,
+  onChoose,
 }: {
   stories: ListView<{ id: string; title: string }>;
   drafts: ListView<{ id: string; title: string }>;
+  onChoose: (e: MouseEvent<HTMLAnchorElement>) => void;
 }) {
+  // Same-document mode switch: a native anchor (Next Link would not fire the
+  // hashchange/popstate the collection mode subscribes to).
   const choose = (
-    <Action kind="link" variant="primary" href={COLLECTION_HASH}>
+    <a
+      href={COLLECTION_HASH}
+      className="action"
+      data-variant="primary"
+      onClick={onChoose}
+    >
       Choose
-    </Action>
+    </a>
   );
   if (stories.items.length > 0) {
     if (stories.complete && stories.items.length === 1) {

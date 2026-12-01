@@ -151,6 +151,19 @@ export function resolvePlayerPaint(
     ...(backdropColor ? [backdropColor] : []),
   ];
   const focus = safeOn(presentation.focus, focusSurfaces, NON_TEXT);
+  // Chrome may be light while the reader plates are dark; no single colour can
+  // clear both, so each region's ring is checked against its own surfaces. When
+  // one colour clears every surface the two regions resolve identically.
+  const readerFocus = safeOn(
+    presentation.focus,
+    [
+      narrative.surface,
+      options.surface,
+      ...(open && backdropColor ? [backdropColor] : []),
+    ],
+    NON_TEXT,
+  );
+  const chromeFocus = safeOn(presentation.focus, [chrome.surface], NON_TEXT);
   const status = safeOn(
     presentation.status,
     [chrome.surface, readerSurface],
@@ -208,7 +221,8 @@ export function resolvePlayerPaint(
     '--px-reader-quiet': quiet,
     '--px-accent': accent,
     '--px-action-ink': actionInk,
-    '--px-focus': focus,
+    '--px-focus': readerFocus,
+    '--px-chrome-focus': chromeFocus,
     '--px-status': status,
     '--px-chrome-bg': chrome.surface,
     '--px-chrome-ink': chrome.ink,

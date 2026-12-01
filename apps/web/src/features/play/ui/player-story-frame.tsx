@@ -123,8 +123,14 @@ export function PlayerStoryFrame({
     const explicit = explicitSwitch.current;
     explicitSwitch.current = false;
     if (!explicit) return;
-    if (mode === 'journal') journalHeadingRef.current?.focus();
-    else focusNowHeading();
+    // A same-document anchor activation ends with the browser's fragment steps,
+    // which unfocus the previous element when the target is not focusable. Apply
+    // our heading focus after them (a real-browser order, absent in jsdom).
+    const timer = window.setTimeout(() => {
+      if (mode === 'journal') journalHeadingRef.current?.focus();
+      else focusNowHeading();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [mode, focusNowHeading]);
 
   // Focus fallback only when the focused choice was removed and focus has not moved.
