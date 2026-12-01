@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { createClockReader, timingError } from './deadline-control.mjs';
+import { checkDeadline, createClockReader, createPhaseCommand, deriveCleanupControl, remainingDeadlineMs, timingError } from './deadline-control.mjs';
 
 export const SUITE_CEILING_MS = 1_800_000;
 export const CLEANUP_RESERVE_MS = 60_000;
@@ -28,6 +28,7 @@ export const nativeGroupBoundMs = (id) => (id === 'native-cancel' ? 2 * NATIVE_R
 export const SQL_GROUP_WORST_MS = SQL_SETUP_MS + SQL_RUN_MS + SQL_RELEASE_MS + 3 * SETTLE_GRACE_MS;
 export const COMMAND_TIMEOUT_MS = 60_000;
 export const COMMAND_MAX_BUFFER = 1024 * 1024;
+export const NATIVE_COMMAND_DEFAULT_MS = 15_000; // platform default preserved for the injected namespace/target command
 export const NATIVE_ADDRESS = '127.0.0.1:7233';
 export const AUTHORIZATION_ENV = 'OFFSCREEN_INFERENCE_QUALIFICATION';
 export const SCOPES = Object.freeze(['sql', 'native', 'all']);
@@ -792,7 +793,13 @@ export function liveDeps(args, env, seams = {}) {
     fs: { lstat: (p) => lstatSync(p), uid: () => process.getuid?.() },
     target: {
       nativeAddress: () => NATIVE_ADDRESS,
-      devTarget: async () => (await lazy('../../../../../infra/platform/common/commands.mjs')).assertPlatformTarget('dev'),
+      // Preflight/admission: no phase exists yet, so the rich command keeps the platform 15 s default; a supplied phase control clamps it.
+      devTarget: async (ctl) => {
+        const run = ctl && typeof ctl === 'object'
+          ? createPhaseCommand(cmd, () => ctl, { defaultTimeoutMs: NATIVE_COMMAND_DEFAULT_MS })
+          : (command, a = [], o = {}) => cmd(command, a, { timeoutMs: NATIVE_COMMAND_DEFAULT_MS, ...o, rich: true });
+        return (await lazy('../../../../../infra/platform/common/commands.mjs')).assertPlatformTarget('dev', { run });
+      },
     },
     clock: { now: () => performance.now() },
     timer: { set: (fn, ms) => setTimeout(fn, ms), clear: (h) => clearTimeout(h) },
@@ -814,8 +821,17 @@ export function liveDeps(args, env, seams = {}) {
         const nativeCases = await lazy('./native-cases.mjs');
         const infra = await lazy('../../../../../infra/verification/smoke/temporal/qualify.mjs');
         const { createSqlHarness, createDisposalRegistry } = await lazy('./fixture-db.mjs');
-        const control = { signal: ctl.signal ?? null };
-        const checkpoint = () => { if (control.signal?.aborted) throw fail('aborted'); };
+        // IF-E1-22 3: the WHOLE phase control governs outer setup, the SQL fixture, the namespace owner commands and every native effect.
+        const mkControl = (c) => ({ signal: c?.signal ?? null, deadlineMs: c?.deadlineMs ?? null, now: c?.now ?? null, cleanupDeadlineMs: c?.cleanupDeadlineMs ?? null, owns: c?.owns ?? null });
+        let control = mkControl(ctl);
+        let cleanupActive = null; // the fresh bounded cleanup control while teardown runs (custody/owner effects originate there)
+        const isBounded = (c) => c !== null && (c.deadlineMs !== null || typeof c.owns === 'function');
+        const checkpoint = () => { checkDeadline(control); };
+        const remainingMs = () => remainingDeadlineMs(control);
+        const phaseRun = createPhaseCommand(cmd, () => control, { defaultTimeoutMs: NATIVE_COMMAND_DEFAULT_MS });
+        // Native custody appends are guarded by the ORIGINATING phase's ownership (cleanup control while closing): an obsolete/fenced
+        // phase writes nothing. An acknowledged result inside [D,G) is still recorded (ownership, not the deadline, gates the append).
+        const originOwns = () => { const c = cleanupActive ?? control; return typeof c.owns !== 'function' || c.owns() === true; };
         // One disposal registry for the SQL fixture, harness, Temporal host/worker/client and owned Runs.
         const registry = createDisposalRegistry({ journal: ctl.journal ?? null });
         // Fresh SQL fixture dedicated to the native group (its own journal intent/ack events); never a reused fixture.
@@ -830,41 +846,65 @@ export function liveDeps(args, env, seams = {}) {
           try { finalHash = createHash('sha256').update(readFileSync(custodyPath)).digest('hex'); } catch { finalHash = null; }
           journal = null;
         };
+        const cleanupControl = (given) => {
+          if (given !== undefined && given !== null) return given;
+          return isBounded(control) ? deriveCleanupControl(control, NATIVE_CLOSE_MS).control : null;
+        };
         // Ordered close: registry (harness -> owned Runs -> worker -> host/client -> SQL handles), custody journal, then SQL owner-receipt release.
-        const teardown = async () => {
+        // A failed/withheld native or registry disposal never starts the destructive SQL release.
+        const teardown = async (cc) => {
           const outcomes = { native: 'absent', registry: 'absent', sql: 'absent' };
-          try { if (native) { await native.close(); outcomes.native = 'closed'; } } catch { outcomes.native = 'failed'; }
-          try { await registry.disposeAll(); outcomes.registry = registry.failed ? 'failed' : 'disposed'; } catch { outcomes.registry = 'failed'; }
-          closeCustody();
-          try { outcomes.sql = (await sql.release()) === true ? 'released' : 'failed'; } catch { outcomes.sql = 'failed'; }
+          cleanupActive = cc;
+          try {
+            try { if (native) { await native.close(cc ?? undefined); outcomes.native = 'closed'; } } catch { outcomes.native = 'failed'; }
+            try { await registry.disposeAll(cc ?? undefined); outcomes.registry = registry.failed ? 'failed' : 'disposed'; } catch { outcomes.registry = 'failed'; }
+            closeCustody();
+            if (outcomes.native === 'failed' || outcomes.registry === 'failed') outcomes.sql = 'withheld';
+            else { try { outcomes.sql = (await sql.release(cc ?? undefined)) === true ? 'released' : 'failed'; } catch { outcomes.sql = 'failed'; } }
+          } finally { cleanupActive = null; }
           return outcomes;
         };
+        const failedOutcome = (o) => o.native === 'failed' || o.registry === 'failed' || o.sql === 'failed' || o.sql === 'withheld';
         try {
           checkpoint();
           journal = infra.openCustodyJournal({ path: custodyPath, sourceSha: admission.sourceSha, attemptId });
           native = await nativeCases.createNativeFixture({
-            address: admission.address, recordCustody: (row) => journal.append(row), attemptId,
-            journal: ctl.journal?.child ? ctl.journal.child('namespace') : null, registry, signal: ctl.signal ?? null,
+            address: admission.address, attemptId,
+            recordCustody: (row) => { if (journal === null || !originOwns()) return undefined; return journal.append(row); },
+            journal: ctl.journal?.child ? ctl.journal.child('namespace') : null, registry,
+            signal: ctl.signal ?? null, deadlineMs: ctl.deadlineMs ?? null, now: ctl.now ?? null, cleanupDeadlineMs: ctl.cleanupDeadlineMs ?? null, owns: ctl.owns ?? null,
+            run: phaseRun,
           });
           checkpoint();
-          const fake = nativeCases.createFakeProvider();
+          const fake = nativeCases.createFakeProvider({ checkpoint });
           const adapters = await nativeCases.createNativeCustodyAdapters(native);
+          checkpoint();
           harness = await createSqlHarness({ fetchCounter: { post: async () => {}, count: () => fake.count() }, native: adapters })(sql);
           checkpoint();
           const workerModule = await pkg('@temporalio/worker');
+          let closeP = null;
           return Object.freeze({
             native, sql, harness, fake, workerModule, ownerReceiptId: sql.ownerReceiptId ?? null,
-            checkpoint,
-            attach: ({ signal = null } = {}) => { control.signal = signal; sql.attach?.({ signal }); native.attach?.({ signal }); },
+            checkpoint, remainingMs,
+            // The whole control (not only the signal) replaces the phase control for outer, SQL and native effects.
+            attach: (next = {}) => { control = mkControl(next); sql.attach?.(next); native.attach?.(next); },
             nativeCustody: () => ({ file: basename(custodyPath), finalHash }),
-            close: async () => {
-              const outcomes = await teardown();
-              if (outcomes.native === 'failed' || outcomes.registry === 'failed' || outcomes.sql === 'failed') throw Object.assign(fail('cleanup-ambiguous'), { outcomes });
-              return outcomes;
+            close: (given) => {
+              if (closeP !== null) return closeP; // the actual outcome is memoized; a failed/withheld disposal is never later reported as success
+              let cc;
+              try { cc = cleanupControl(given); } catch { return Promise.reject(Object.assign(fail('cleanup-ambiguous'), { outcomes: { native: 'withheld', registry: 'withheld', sql: 'withheld' } })); }
+              closeP = (async () => {
+                const outcomes = await teardown(cc);
+                if (failedOutcome(outcomes)) throw Object.assign(fail('cleanup-ambiguous'), { outcomes });
+                return outcomes;
+              })();
+              return closeP;
             },
           });
         } catch (error) {
-          const outcomes = await teardown();
+          // Setup failed: derive a capped fresh cleanup control (no authority => nothing destructive, exact custody retained).
+          let cc; let outcomes;
+          try { cc = cleanupControl(); outcomes = await teardown(cc); } catch { outcomes = { native: 'withheld', registry: 'withheld', sql: 'withheld' }; closeCustody(); }
           throw Object.assign(fail(staticCode(error, 'setup-failed')), { outcomes });
         }
       },

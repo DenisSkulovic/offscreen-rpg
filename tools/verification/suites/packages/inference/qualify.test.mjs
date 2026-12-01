@@ -793,10 +793,10 @@ const scan = (src, re) => [...new Set([...src.matchAll(re)].map((m) => m[1]))].s
 async function composed(over = {}) {
   const tm = over.tm ?? makeTimers();
   const dir = privateDir();
-  const log = []; const docker = []; const probes = { sql: [], native: [] };
+  const log = []; const docker = []; const cmdOpts = []; const custodyRows = []; const probes = { sql: [], native: [] };
   const realFx = await esm('./fixture-db.mjs');
   const realNative = await esm('./native-cases.mjs');
-  const cmd = (c, a = []) => { docker.push([c, ...a]); log.push(`cmd:${c}:${a[0] ?? ''}`); return { ok: true, stdout: '', stderr: '' }; };
+  const cmd = (c, a = [], o) => { cmdOpts.push([c, o]); docker.push([c, ...a]); log.push(`cmd:${c}:${a[0] ?? ''}`); return { ok: true, stdout: '', stderr: '' }; };
   class FakeClient { async query() { return { rows: [] }; } async end() { log.push('client.end'); } }
   class FakePool { constructor(cfg) { this.cfg = cfg; } async end() { log.push('pool.end'); } }
   const workerModule = Object.freeze({ fakeWorkerModule: true });
@@ -831,6 +831,7 @@ async function composed(over = {}) {
     return ctx;
   };
   const fakeCreateNativeFixture = async (adm) => {
+    if (over.nativeDeps) { log.push('namespace.create'); return realNative.createNativeFixture(adm, over.nativeDeps); }
     assert.equal(adm.address, '127.0.0.1:7233'); assert.equal(typeof adm.recordCustody, 'function'); assert.equal(typeof adm.attemptId, 'string');
     assert.ok(adm.registry && typeof adm.registry.register === 'function', 'one shared disposal registry');
     adm.journal.append({ event: 'resource-intent', kind: 'temporal-namespace', plannedName: 'ns-planned' });
@@ -847,7 +848,7 @@ async function composed(over = {}) {
       close: async () => { if (closed) return; closed = true; await adm.registry.disposeAll(); adm.journal.append({ event: 'resource-released', kind: 'temporal-namespace', retained: true }); },
     });
   };
-  const fakeInfra = { openCustodyJournal: ({ path }) => { writeFileSync(path, 'custody-rows\n', { mode: 0o600 }); log.push('custody.open'); return { append() {}, close() { log.push('custody.close'); } }; } };
+  const fakeInfra = { openCustodyJournal: ({ path }) => { writeFileSync(path, 'custody-rows\n', { mode: 0o600 }); log.push('custody.open'); return { append(row) { custodyRows.push(row); }, close() { log.push('custody.close'); } }; } };
   const seams = {
     cmd,
     lazy: async (rel) => {
@@ -875,7 +876,7 @@ async function composed(over = {}) {
     createNativeCases: () => NATIVE_IDS.map((id) => mk(id, probes.native)),
   };
   const run = (scope = 'all') => drive(qualify.createQualificationRunner(deps).run({ live: true, sourceSha: SHA, custodyDir: dir, scope }), tm, 80);
-  return { run, log, docker, probes, dir, tm, workerModule, FakeClient, FakePool, deps };
+  return { run, log, docker, cmdOpts, custodyRows, probes, dir, tm, workerModule, FakeClient, FakePool, deps, live };
 }
 const acknowledged = (path) => new Set(readJournal(path).filter((r) => r.event === 'resource-acquired').map((r) => r.ownerReceiptId));
 
@@ -2638,4 +2639,181 @@ test('IF-E1-22 T02 createFixtureDb seam: no next grant after time crosses; relea
   c4.registry.register('x', 'bad', async () => { throw new Error('dispose'); });
   assert.equal(await c4.release({ signal: new AbortController().signal, deadlineMs: 50, now: () => clock.t, cleanupDeadlineMs: 60, owns: () => true }), false);
   assert.equal(u.stats.rel, 0, 'no owner removal while a handle disposal failed');
+});
+
+
+// ---------------------------------------------------------------- IF-E1-22 T03: native phase/cleanup control (real createNativeFixture over functional fakes)
+async function nativeRig(over = {}) {
+  const qual = await esm('../../../../../packages/platform/temporal-runtime/test/qualification.mjs');
+  const st = { nsOpts: [], assertOpts: [], targetOpts: [], starts: 0, describes: 0, terminates: 0, hostClosed: 0, status: over.status ?? 'RUNNING' };
+  const handle = {
+    describe: async () => { st.describes += 1; return { status: { name: st.status } }; },
+    terminate: async () => { st.terminates += 1; if (over.terminalAfterTerminate) st.status = 'TERMINATED'; },
+  };
+  const client = { workflowService: {}, workflow: { getHandle: () => handle, start: async () => { st.starts += 1; throw new Error('no'); } } };
+  const nativeDeps = {
+    namespaces: {
+      createQualificationNamespace: (p, name, o) => { st.nsOpts.push(o); return Object.freeze({ name, id: 'ns-id-9' }); },
+      assertQualificationNamespaceAdmission: (a, o) => { st.assertOpts.push(o); return a; },
+    },
+    commands: { assertPlatformTarget: (p, o) => { st.targetOpts.push(o); return { ok: true }; } },
+    qualification: { createCustody: qual.createCustody, verifyEndpointNamespace: async () => {} },
+    runtime: { openTemporalHost: async () => ({ client, close: async () => { st.hostClosed += 1; }, stopWorker: async () => {}, startWorker: async () => ({}) }) },
+    worker: { bundleWorkflowCode: async () => ({}) }, clientModule: {},
+  };
+  const c = await composed({ nativeDeps, ...over.composed });
+  return { c, st, client, handle, nativeDeps };
+}
+const rmCount = (c) => c.docker.filter((d) => d[1] === 'rm').length;
+const jstub = () => { const j = { append() {}, child: () => j }; return j; };
+function ctlOf(clock, D, G, o = {}) {
+  const ac = new AbortController();
+  return { ac, ctl: { signal: ac.signal, deadlineMs: D, now: () => clock.t, cleanupDeadlineMs: G, owns: () => clock.t < G, journal: jstub(), ...o } };
+}
+const nativeAdm = (c) => ({ ok: true, live: true, custodyDir: c.dir, sourceSha: SHA, address: '127.0.0.1:7233' });
+const fresh = (clock, ms = 30_000, o = {}) => ({ signal: new AbortController().signal, deadlineMs: clock.t + ms, now: () => clock.t, cleanupDeadlineMs: clock.t + ms + 10_000, owns: () => true, ...o });
+
+test('IF-E1-22 T03 required negative: real owned-Run callback + real registry; fulfilled cleanup {ok:false} fails disposal, composed close fails, SQL rm is zero', async () => {
+  const { c, st } = await nativeRig();
+  const clock = c.tm.clock; clock.t = 1000;
+  const { ctl } = ctlOf(clock, 100_000, 110_000);
+  const fx = await c.live.fixtures.acquireNative(nativeAdm(c), ctl);
+  fx.native.owned.push({ workflowId: 'wf-1', runId: 'run-1' }); // an acknowledged owned Run; describe stays RUNNING after terminate (resolves normally)
+  const direct = await fx.native.cleanup(fresh(clock));
+  assert.equal(direct.ok, false, 'cleanup RESOLVES (not throws, not pending) with ok:false');
+  assert.deepEqual(direct.unresolved, ['run-1']);
+  const seen = []; const cc = fresh(clock, 30_000, { owns: () => { seen.push(1); return true; } });
+  await assert.rejects(() => fx.close(cc), (e) => e.code === 'cleanup-ambiguous' && e.outcomes.registry === 'failed' && e.outcomes.sql === 'withheld');
+  assert.ok(fx.native.registry.failed);
+  const owned = fx.native.registry.results().find((r) => r.kind === 'owned-runs');
+  assert.deepEqual([owned.ok, owned.code], [false, 'cleanup-ambiguous']);
+  assert.ok(seen.length > 0, 'the fresh control reached the registered callback');
+  assert.equal(rmCount(c), 0, 'SQL removal withheld');
+  assert.ok(st.terminates >= 1 && st.hostClosed >= 1);
+  await assert.rejects(() => fx.close(fresh(clock)), (e) => e.code === 'cleanup-ambiguous', 'memoized failure: a repeated close never reports success');
+  assert.equal(rmCount(c), 0);
+});
+
+test('IF-E1-22 T03 positive control: ok:true cleanup (terminal after terminate) disposes, closes, and removes SQL exactly once', async () => {
+  const { c, st } = await nativeRig({ terminalAfterTerminate: true });
+  const clock = c.tm.clock; clock.t = 1000;
+  const fx = await c.live.fixtures.acquireNative(nativeAdm(c), ctlOf(clock, 100_000, 110_000).ctl);
+  fx.native.owned.push({ workflowId: 'wf-1', runId: 'run-1' });
+  const out = await fx.close(fresh(clock));
+  assert.deepEqual([out.native, out.registry, out.sql], ['closed', 'disposed', 'released']);
+  assert.equal(rmCount(c), 1); assert.equal(st.terminates, 1);
+  assert.equal(fx.native.registry.results().find((r) => r.kind === 'owned-runs').ok, true);
+  assert.equal((await fx.close(fresh(clock))).sql, 'released', 'repeat returns the memoized success without a second rm');
+  assert.equal(rmCount(c), 1);
+});
+
+test('IF-E1-22 T03 cleanup uses a fresh bounded control: expired control starts no describe/terminate and stays uncertain; derived when none supplied', async () => {
+  const { c, st } = await nativeRig({ terminalAfterTerminate: true });
+  const clock = c.tm.clock; clock.t = 1000;
+  const fx = await c.live.fixtures.acquireNative(nativeAdm(c), ctlOf(clock, 100_000, 110_000).ctl);
+  fx.native.owned.push({ workflowId: 'wf', runId: 'r' });
+  const expired = fresh(clock, 1000); clock.t = 3000;
+  assert.equal((await fx.native.cleanup(expired)).ok, false);
+  assert.equal(st.describes, 0, 'no new effect after the cleanup deadline');
+  // no control supplied: derived from the phase, capped inside its absolute grace
+  clock.t = 1000;
+  assert.equal((await fx.native.cleanup()).ok, true); assert.equal(st.terminates, 1);
+  // after grace no authority: nothing is started
+  st.status = 'RUNNING'; st.describes = 0; clock.t = 200_000;
+  assert.equal((await fx.native.cleanup()).ok, false); assert.equal(st.describes, 0);
+});
+
+test('IF-E1-22 T03 namespace owner receives the clamped rich command: native 15000 default, explicit 30000, never above remaining; none at expiry', async () => {
+  const { c, st } = await nativeRig();
+  const clock = c.tm.clock; clock.t = 1000;
+  const { ctl } = ctlOf(clock, 100_000, 110_000);
+  const fx = await c.live.fixtures.acquireNative(nativeAdm(c), ctl);
+  const run = st.nsOpts[0].run; assert.equal(typeof run, 'function');
+  assert.equal(typeof st.assertOpts[0].run, 'function'); assert.equal(typeof st.targetOpts[0].run, 'function');
+  const last = () => c.cmdOpts.at(-1)[1];
+  run('kubectl', ['x']); assert.deepEqual([last().timeoutMs, last().rich], [15_000, true]);
+  run('kubectl', ['x'], { timeoutMs: 30_000 }); assert.equal(last().timeoutMs, 30_000);
+  clock.t = 99_500; run('kubectl', ['x'], { timeoutMs: 30_000 }); assert.equal(last().timeoutMs, 500, 'clamped to remaining');
+  clock.t = 100_001; const n = c.cmdOpts.length; const r = run('kubectl', ['x']);
+  assert.equal(c.cmdOpts.length, n, 'no spawn at/after D'); assert.deepEqual([r.ok, r.timedOut, r.skipped], [false, true, true]);
+  // the whole control was forwarded to attach: a new phase control governs the shared command
+  const next = { signal: new AbortController().signal, deadlineMs: 500_000, now: () => clock.t, cleanupDeadlineMs: 510_000, owns: () => true };
+  fx.attach(next); run('kubectl', ['y']); assert.equal(c.cmdOpts.length, n + 1);
+  assert.equal(last().timeoutMs, 15_000);
+});
+
+test('IF-E1-22 T03 devTarget: platform 15s default without a phase; a phase control clamps it', async () => {
+  const seen = [];
+  const lazy = async (rel) => (rel.endsWith('commands.mjs') ? { assertPlatformTarget: (p, o) => { o.run('kubectl', []); return { ok: true }; } } : esm(rel));
+  const live = qualify.liveDeps({ live: true, sourceSha: SHA, custodyDir: privateDir() }, OK_ENV, { cmd: (c, a, o) => { seen.push(o); return { ok: true, status: 0, stdout: '', stderr: '', timedOut: false, missing: false }; }, lazy });
+  await live.target.devTarget(); assert.deepEqual([seen.at(-1).timeoutMs, seen.at(-1).rich], [15_000, true]);
+  const clock = { t: 0 };
+  await live.target.devTarget({ signal: new AbortController().signal, deadlineMs: 4000, now: () => clock.t, cleanupDeadlineMs: 5000, owns: () => true });
+  assert.equal(seen.at(-1).timeoutMs, 4000);
+  const n = seen.length; clock.t = 4000;
+  await live.target.devTarget({ signal: new AbortController().signal, deadlineMs: 4000, now: () => clock.t, cleanupDeadlineMs: 5000, owns: () => true });
+  assert.equal(seen.length, n, 'expired: no command');
+});
+
+test('IF-E1-22 T03 attach forwards the whole control: next fake fetch, checkpoint and new Workflow start are refused at expiry; counts unchanged', async () => {
+  const { c, st } = await nativeRig();
+  const clock = c.tm.clock; clock.t = 1000;
+  const fx = await c.live.fixtures.acquireNative(nativeAdm(c), ctlOf(clock, 100_000, 110_000).ctl);
+  const caseCtl = ctlOf(clock, 50_000, 60_000);
+  fx.attach(caseCtl.ctl);
+  const body = { body: JSON.stringify({ tools: [] }), method: 'POST' };
+  assert.equal((await fx.fake.fetch('http://x', body)).status, 200); assert.equal(fx.fake.count(), 1);
+  clock.t = 50_000; // D reached with neither timer fired
+  await assert.rejects(() => fx.fake.fetch('http://x', body), (e) => e.code === 'group-timeout'); assert.equal(fx.fake.count(), 1);
+  assert.throws(() => fx.checkpoint(), (e) => e.code === 'group-timeout');
+  const cases = await nativeCases.createNativeCases({});
+  const direct = cases.find((x) => x.id === 'native-direct');
+  const ctx = { ...fx, sql: { q: async () => [{ c: 0 }] }, native: fx.native };
+  await assert.rejects(() => direct.run(ctx), (e) => e.code === 'group-timeout');
+  assert.equal(st.starts, 0, 'no new Workflow start');
+  clock.t = 1000; caseCtl.ac.abort();
+  assert.throws(() => fx.checkpoint(), (e) => e.code === 'aborted');
+});
+
+test('IF-E1-22 T03 phase fence suppresses obsolete native custody writes; an acknowledgment inside [D,G) is recorded', async () => {
+  const { c } = await nativeRig();
+  const clock = c.tm.clock; clock.t = 1000;
+  let owns = true;
+  const { ctl } = ctlOf(clock, 100_000, 110_000, { owns: () => owns });
+  const fx = await c.live.fixtures.acquireNative(nativeAdm(c), ctl);
+  const rows = () => c.custodyRows.length;
+  const before = rows();
+  fx.native.custody.best('x-test', undefined, { a: 1 }); assert.equal(rows(), before + 1);
+  clock.t = 105_000; // past D, inside grace, still owned: the acknowledgment is recorded
+  fx.native.custody.best('x-test', undefined, { a: 2 }); assert.equal(rows(), before + 2);
+  owns = false; // fenced / transferred
+  fx.native.custody.best('x-test', undefined, { a: 3 }); assert.equal(rows(), before + 2, 'obsolete phase writes nothing');
+  assert.equal(c.custodyRows.some((r) => r.a === 3), false);
+});
+
+test('IF-E1-22 T03 until: monotonic remaining, checkpoint before predicate and sleep, sleep clamped to remaining; owner-run signals/cancel are checkpointed in source', () => {
+  const src = srcText('./native-cases.mjs');
+  const u = src.slice(src.indexOf('async function until'), src.indexOf('// Case machinery'));
+  assert.ok(!/Date\.now/.test(u) && /performance\.now/.test(u));
+  assert.ok(u.indexOf('checkpoint') < u.indexOf('await fn()') && /Math\.min\(250, left\)/.test(u));
+  for (const m of [/ctx\.checkpoint\?\.\(\);\s*await run\.handle\.signal\('if-e1-release'\)/g, /ctx\.checkpoint\?\.\(\);\s*await run\.handle\.signal\('if-e1-continue'\)/g]) assert.ok(m.test(src), String(m));
+  assert.ok(/ctx\.checkpoint\?\.\(\);[^\n]*\n\s*const op = ctx\.native\.custody\.intent\('cleanup-intent'[^\n]*'cancel'[^\n]*\n\s*await run\.handle\.cancel\(\)/.test(src));
+  assert.ok(/checkpoint\?\.\(\);[^\n]*\n\s*counter\.n \+= 1;\n\s*const text = bodyFor/.test(src), 'fake fetch checks before counting');
+});
+
+test('IF-E1-22 T03 composed seam: native case ignoring abort across D and G: FAIL group-timeout, no destructive close/rm, fake provider and custody refuse afterward', async () => {
+  let fxRef = null;
+  const { c } = await nativeRig({ composed: { runResult: (id, fx) => { if (id !== 'native-direct') return undefined; fxRef = fx; return new Promise(() => {}); } } });
+  const r = await c.run('native');
+  assert.equal(r.verdict, 'FAIL');
+  assert.equal(r.cases.find((x) => x.id === 'native-direct').code, 'group-timeout');
+  assert.equal(r.cases.find((x) => x.id === 'native-read').status, 'NOT RUN');
+  assert.ok(r.owned.some((o) => /^native/.test(o.resourceId) && o.state === 'unresolved'), JSON.stringify(r.owned));
+  const nativeRm = rmCount(c);
+  assert.equal(nativeRm, 0, 'no destructive native close or SQL removal while the case may still perform effects');
+  const before = fxRef.fake.count();
+  await assert.rejects(() => fxRef.fake.fetch('http://x', { body: JSON.stringify({}) }), (e) => ['group-timeout', 'aborted'].includes(e.code));
+  assert.equal(fxRef.fake.count(), before);
+  const rows = c.custodyRows.length; fxRef.native.custody.best('late', undefined, { z: 1 });
+  assert.equal(c.custodyRows.length, rows, 'obsolete custody write suppressed after the fence');
 });

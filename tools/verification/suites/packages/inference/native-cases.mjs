@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createDisposalRegistry, synthesizeCompletionBody } from './fixture-db.mjs';
+import { checkDeadline, deriveCleanupControl } from './deadline-control.mjs';
 
 const WORKFLOW_PATH = fileURLToPath(
   new URL('../../../../../packages/ai/inference/test/native/typed-inference.workflow.ts', import.meta.url),
@@ -14,6 +15,7 @@ const importFixed = (rel) => import(new URL(rel, import.meta.url).href);
 export const NATIVE_QUEUE = 'if-e1-typed-fixture';
 export const NATIVE_WORKFLOW_TYPE = 'typedInferenceMission';
 export const RUN_CEILING_MS = 150_000;
+export const NATIVE_CLEANUP_MS = 60_000; // cap of a derived fresh cleanup control when the runner granted none
 /** Terminal statuses accepted for owned cleanup; continued-as-new is deliberately absent. */
 export const TERMINAL_ALLOWLIST = Object.freeze(['COMPLETED', 'FAILED', 'CANCELLED', 'TERMINATED', 'TIMED_OUT']);
 export const NATIVE_CASE_IDS = Object.freeze([
@@ -48,32 +50,43 @@ export async function createNativeFixture(admission, deps = {}) {
   // Disposal registry (shared with the SQL fixture when the runner composes them) and runner journal facade (optional).
   const registry = deps.registry ?? admission.registry ?? createDisposalRegistry({ journal: admission.journal ?? null });
   const rjournal = admission.journal ?? null;
-  const control = { signal: admission.signal ?? null };
-  const checkpoint = () => { if (control.signal?.aborted) throw fail('aborted'); };
+  // IF-E1-22 3: the WHOLE phase control {signal,deadlineMs,now,cleanupDeadlineMs,owns} (isolated callers may supply only a signal).
+  const mkControl = (c) => ({ signal: c?.signal ?? null, deadlineMs: c?.deadlineMs ?? null, now: c?.now ?? null, cleanupDeadlineMs: c?.cleanupDeadlineMs ?? null, owns: c?.owns ?? null });
+  let control = mkControl(admission);
+  const isBounded = (c) => c !== null && typeof c === 'object' && (c.deadlineMs !== null || typeof c.owns === 'function');
+  const checkpoint = () => { checkDeadline(control); };
+  // Namespace owner commands use the runner's guarded rich command (existing `{run}` injection); absent only for isolated fixtures.
+  const nsOpts = typeof admission.run === 'function' ? { run: admission.run } : {};
   const custody = qual.createCustody(admission.recordCustody, 'inference-native', {});
   const name = `offscreen-agent-poc-${randomUUID().replaceAll('-', '')}`;
+  checkpoint(); // nothing is journaled or issued once the phase is expired/aborted/fenced
   const intentOp = custody.intent('namespace-intent', { profileId: 'dev', namespace: name, retentionDays: 1 });
   // Resource intent is journaled BEFORE the namespace is admitted/created; acknowledgement (id) follows below.
   rjournal?.append({ event: 'resource-intent', kind: 'temporal-namespace', plannedName: name });
   let nsAdmission;
   try {
     nsAdmission = ns.createQualificationNamespace('dev', name, {
-      authorized: true, retentionDays: 1, expectedTarget: commands.assertPlatformTarget('dev'),
+      authorized: true, retentionDays: 1, expectedTarget: commands.assertPlatformTarget('dev', nsOpts), ...nsOpts,
     });
   } catch (error) {
     custody.best('namespace-refused', intentOp, { namespace: name, reason: String(error?.code ?? 'refused'), residualName: error?.residualName ?? undefined });
     throw error;
   }
-  ns.assertQualificationNamespaceAdmission(nsAdmission);
+  // The created namespace's exact ID is acknowledged in custody BEFORE any further deadline check or re-verification command.
   custody.result('namespace-admitted', intentOp, { namespace: nsAdmission.name, namespaceId: nsAdmission.id, retentionDays: 1, ok: true });
   rjournal?.append({ event: 'resource-acquired', ownerReceiptId: String(nsAdmission.id), kind: 'temporal-namespace' });
+  checkpoint();
+  ns.assertQualificationNamespaceAdmission(nsAdmission, nsOpts);
+  checkpoint();
   const scoped = qual.createCustody(admission.recordCustody, 'inference-native', { namespaceId: nsAdmission.id });
   const host = await runtime.openTemporalHost({ address: admission.address, namespace: nsAdmission.name });
   const owned = [];
+  // The acknowledged host/worker handles are registered before any later check can refuse.
   registry.register('temporal-host', 'host-and-client', () => host.close());
   registry.register('temporal-worker', 'fixture-worker', () => host.stopWorker());
+  checkpoint();
   let generation = 0;
-  let closed = false;
+  let closeP = null;
   let bundle = null;
   try {
     await qual.verifyEndpointNamespace(host.client, nsAdmission);
@@ -82,16 +95,25 @@ export async function createNativeFixture(admission, deps = {}) {
     throw error;
   }
   const getBundle = async () => (bundle ??= await bundleTypedFixture(worker.bundleWorkflowCode));
+  /** Fresh bounded cleanup control: the runner-granted one, else derived from the phase (capped, inside absolute grace); null only for isolated fixtures. */
+  const cleanupControl = (given) => {
+    if (given !== undefined && given !== null) return given;
+    return isBounded(control) ? deriveCleanupControl(control, NATIVE_CLEANUP_MS).control : null;
+  };
 
   const api = {
     admission: nsAdmission, host, client: host.client, custody: scoped, queue: NATIVE_QUEUE, owned, clientModule: clientMod,
     workflowBundle: getBundle,
     async startWorker({ plugin, activities }) {
-      if (ns.assertQualificationNamespaceAdmission(nsAdmission) !== nsAdmission) throw fail('admission-refused');
+      checkpoint();
+      if (ns.assertQualificationNamespaceAdmission(nsAdmission, nsOpts) !== nsAdmission) throw fail('admission-refused');
+      checkpoint();
       generation += 1;
       const op = scoped.intent('worker-start-intent', { queue: NATIVE_QUEUE, generation });
       try {
-        const running = await host.startWorker({ taskQueue: NATIVE_QUEUE, workflowBundle: await getBundle(), plugins: [plugin], activities });
+        const workflowBundle = await getBundle();
+        checkpoint(); // after bundling/namespace verification, before the new Worker starts
+        const running = await host.startWorker({ taskQueue: NATIVE_QUEUE, workflowBundle, plugins: [plugin], activities });
         scoped.result('worker-start-result', op, { queue: NATIVE_QUEUE, generation, outcome: 'started' });
         return running;
       } catch (error) {
@@ -101,18 +123,26 @@ export async function createNativeFixture(admission, deps = {}) {
     },
     stopWorker: () => host.stopWorker(),
     registry, checkpoint,
-    attach: ({ signal = null } = {}) => { control.signal = signal; },
-    /** Cleanup only owned acknowledged runs; any non-terminal remainder is ambiguous (never PASS). */
-    async cleanup() {
+    remainingMs: () => { checkpoint(); return control.deadlineMs === null ? Infinity : Math.max(1, Math.floor(control.deadlineMs - control.now())); },
+    attach: (next = {}) => { control = mkControl(next); },
+    /** Cleanup only owned acknowledged runs; any non-terminal remainder is ambiguous (never PASS). `ctl` is the fresh bounded cleanup control. */
+    async cleanup(given) {
       const unresolved = [];
+      let cc = null; let authority = true;
+      try { cc = cleanupControl(given); } catch { authority = false; }
+      const may = () => { if (!authority) return false; try { checkDeadline(cc); return true; } catch { return false; } };
       for (const run of owned) {
         const handle = host.client.workflow.getHandle(run.workflowId, run.runId, { followRuns: false });
         const op = scoped.intent('cleanup-intent', { workflowId: run.workflowId, runId: run.runId, kind: 'owned-run' }, true);
         let outcome = 'failed';
         try {
+          // Every NEW describe/terminate is checked first; a crossed deadline records uncertainty and never starts the next effect.
+          if (!may()) throw fail('cleanup-expired');
           let d = await handle.describe();
           if (!TERMINAL_ALLOWLIST.includes(statusName(d))) {
+            if (!may()) throw fail('cleanup-expired');
             await handle.terminate('if-e1 owned cleanup');
+            if (!may()) throw fail('cleanup-expired');
             d = await handle.describe();
           }
           outcome = TERMINAL_ALLOWLIST.includes(statusName(d)) ? 'cleaned' : 'uncertain';
@@ -123,15 +153,20 @@ export async function createNativeFixture(admission, deps = {}) {
       return { ok: unresolved.length === 0, unresolved };
     },
     /** Disposal covers owned Runs, worker, host/client (and every other registered handle); any failure is ambiguous. */
-    async close() {
-      if (closed) return;
-      closed = true;
-      await registry.disposeAll();
-      rjournal?.append({ event: registry.failed ? 'resource-unresolved' : 'resource-released', kind: 'temporal-namespace', retained: true });
-      if (registry.failed) throw fail('cleanup-ambiguous');
+    close(given) {
+      if (closeP !== null) return closeP; // actual outcome memoized (a failed disposal is never later reported as success)
+      let cc;
+      try { cc = cleanupControl(given); } catch { return Promise.reject(fail('cleanup-ambiguous')); } // no authority: nothing disposed, not memoized
+      closeP = (async () => {
+        await registry.disposeAll(cc ?? undefined);
+        try { rjournal?.append({ event: registry.failed ? 'resource-unresolved' : 'resource-released', kind: 'temporal-namespace', retained: true }); } catch { /* journal-only */ }
+        if (registry.failed) throw fail('cleanup-ambiguous');
+      })();
+      return closeP;
     },
   };
-  registry.register('owned-runs', 'owned-workflow-runs', async () => { const c = await api.cleanup(); if (!c.ok) throw fail('cleanup-ambiguous'); });
+  // A fulfilled `{ok:false}` cleanup result is a failed disposal (the registry treats fulfillment as success), so it must throw here.
+  registry.register('owned-runs', 'owned-workflow-runs', async (ctl) => { const c = await api.cleanup(ctl); if (c?.ok !== true) throw fail('cleanup-ambiguous'); });
   return Object.freeze(api);
 }
 
@@ -171,7 +206,7 @@ export async function createNativeCustodyAdapters(native, deps = {}) {
  * normalizer. Phase derives from the request body (`tools` present => tool phase). Modes: normal | hold-known
  * (resolves its body after releaseHold()) | hold-unknown (rejects on abort; never resolves otherwise).
  */
-export function createFakeProvider({ counter = { n: 0 } } = {}) {
+export function createFakeProvider({ counter = { n: 0 }, checkpoint = null } = {}) {
   let mode = 'normal';
   let gate = null;
   let inFlight = 0;
@@ -198,6 +233,7 @@ export function createFakeProvider({ counter = { n: 0 } } = {}) {
     arrived: () => (inFlight > 0 ? Promise.resolve() : new Promise((resolve) => { waiters.push(resolve); })),
     releaseHold() { gate?.resolve(); },
     async fetch(_url, init) {
+      checkpoint?.(); // refused BEFORE a new fetch is counted; an already in-flight response keeps the existing guard/settlement semantics
       counter.n += 1;
       const text = bodyFor(init);
       if (mode === 'normal') return response(text);
@@ -243,13 +279,17 @@ export function summarizeHistory(history) {
   return out;
 }
 
-async function until(fn, ms, code) {
-  const end = Date.now() + ms;
+/** Bounded poll on the local MONOTONIC clock; the phase checkpoint precedes every predicate and sleep, and the sleep never exceeds the remaining phase time. */
+async function until(fn, ms, code, ctx = {}) {
+  const start = performance.now();
   for (;;) {
+    ctx.checkpoint?.();
     const v = await fn();
     if (v) return v;
-    if (Date.now() > end) throw fail(code);
-    await sleep(250);
+    if (performance.now() - start > ms) throw fail(code);
+    ctx.checkpoint?.();
+    const left = ctx.remainingMs?.() ?? Infinity;
+    await sleep(Math.max(1, Math.min(250, left)));
   }
 }
 
@@ -273,15 +313,15 @@ async function makePlugin(ctx, { inert = false } = {}) {
   });
 }
 
-function readActivities(counter) {
-  return { dispatchRead: async (request) => { counter.n += 1; return `pinned-source:${request?.input?.id ?? ''}`; } };
+function readActivities(counter, checkpoint = null) {
+  return { dispatchRead: async (request) => { checkpoint?.(); counter.n += 1; return `pinned-source:${request?.input?.id ?? ''}`; } };
 }
 
 async function startRun(ctx, { recipeId, control, readCounter }) {
-  ctx.checkpoint?.();
   const { native } = ctx;
   const mod = native.clientModule;
   const { typedMissionWorkflowId } = await import('@offscreen/agent-core');
+  ctx.checkpoint?.(); // immediately before the intent and the new Workflow start (no await in between)
   const missionId = randomUUID();
   const workflowId = typedMissionWorkflowId(missionId);
   const mission = { version: 1, missionId, recipeId, input: 'e1 fixture input' };
@@ -334,7 +374,7 @@ const history = async (run) => summarizeHistory(await run.handle.fetchHistory())
 
 async function withWorker(ctx, readCounter, fn) {
   ctx.checkpoint?.();
-  await ctx.native.startWorker({ plugin: await makePlugin(ctx), activities: readActivities(readCounter) });
+  await ctx.native.startWorker({ plugin: await makePlugin(ctx), activities: readActivities(readCounter, ctx.checkpoint) });
   return fn();
 }
 
@@ -361,6 +401,7 @@ async function successCase(ctx, recipeId) {
     const early = await dbReceipts(ctx, s);
     must(early.settled === 0 && ctx.fake.count() === before, 'effect-before-release');
     must(early.fundingReserved === envelope && early.runReserved === envelope, 'envelope-not-reserved');
+    ctx.checkpoint?.();
     await run.handle.signal('if-e1-release');
     await run.handle.result();
   });
@@ -394,7 +435,7 @@ async function unboundCase(ctx) {
   const before = ctx.fake.count();
   const run = await startRun(ctx, { recipeId: 'read-then-result.v1', readCounter: reads });
   // Deliberately no operation open/bind for this Run.
-  await withWorker(ctx, reads, async () => { await run.handle.signal('if-e1-release'); await run.handle.result().catch(() => {}); });
+  await withWorker(ctx, reads, async () => { ctx.checkpoint?.(); await run.handle.signal('if-e1-release'); await run.handle.result().catch(() => {}); });
   const d = await run.handle.describe();
   const h = await history(run);
   await ctx.native.stopWorker();
@@ -415,8 +456,8 @@ async function replacementReplayCase(ctx) {
   const before = ctx.fake.count();
   const run = await startRun(ctx, { recipeId: 'read-then-result.v1', control: 'hold-after-tool', readCounter: reads });
   const s = await openFor(ctx, run);
-  await withWorker(ctx, reads, async () => { await run.handle.signal('if-e1-release'); });
-  await until(async () => { const h = await history(run); return h.completedCount('dispatchRead') === 1 && h.workflowTasksCompleted > 0; }, 60_000, 'tool-not-settled');
+  await withWorker(ctx, reads, async () => { ctx.checkpoint?.(); await run.handle.signal('if-e1-release'); });
+  await until(async () => { const h = await history(run); return h.completedCount('dispatchRead') === 1 && h.workflowTasksCompleted > 0; }, 60_000, 'tool-not-settled', ctx);
   const mid = await history(run);
   must(ctx.fake.count() - before === 1 && mid.count('invokeModel') === 1, 'pre-replacement-count');
   const midDb = await dbReceipts(ctx, s);
@@ -425,6 +466,7 @@ async function replacementReplayCase(ctx) {
   await withWorker(ctx, reads, async () => {
     const d = await run.handle.describe();
     must(d.runId === run.runId && statusName(d) === 'RUNNING', 'replacement-run');
+    ctx.checkpoint?.();
     await run.handle.signal('if-e1-continue');
     await run.handle.result();
   });
@@ -462,10 +504,12 @@ async function cancelCase(ctx, known) {
   const s = await openFor(ctx, run);
   try {
     await withWorker(ctx, reads, async () => {
+      ctx.checkpoint?.();
       await run.handle.signal('if-e1-release');
       await Promise.race([ctx.fake.arrived(), sleep(60_000).then(() => { throw fail('transport-not-reached'); })]);
       const dispatched = await ctx.sql.q(`SELECT count(*)::int c FROM inference_attempt WHERE operation_id=$1 AND state IN ('dispatched','uncertain','settled')`, [s.operationId]);
       must(dispatched[0].c === 1, 'not-after-durable-dispatch');
+      ctx.checkpoint?.(); // after the await-bearing reads above, immediately before the new cancel intent and request
       const op = ctx.native.custody.intent('cleanup-intent', { workflowId: run.workflowId, runId: run.runId, kind: 'cancel' });
       await run.handle.cancel();
       ctx.native.custody.result('cleanup-result', op, { workflowId: run.workflowId, runId: run.runId, outcome: 'cancel-requested' });
