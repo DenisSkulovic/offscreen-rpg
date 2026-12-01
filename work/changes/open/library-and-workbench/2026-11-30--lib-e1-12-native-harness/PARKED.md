@@ -20,3 +20,5 @@ Branch `change/lib-e1-12-native-harness`, worktree `/home/dskul/projects/offscre
 **Unverified expectations (native will confirm or correct):** refusal codes `not-eligible`/`conflict` in race cases, losing-key delta of 1, `permit_state` shape, catalog column order, recover/abandon barrier ordinals, `fixture_admit`/`library.mutation` route names, real kubectl/docker JSON shapes.
 
 **Proof boundary:** offline recording-stub proof only. No PostgreSQL, Kubernetes, object storage, provider call or cleanup was run.
+
+**Planner disposition:** [Corrective resume packet](RESUME.md) resolves the parked questions, corrects the native proof oracles and bounds the next source-only dispatch. Historical receipt above remains unchanged; no native authorization or join.
