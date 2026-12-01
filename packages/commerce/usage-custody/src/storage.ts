@@ -110,19 +110,24 @@ type RelationPrivilege = (typeof RELATION_PRIVILEGES)[number];
 type ColumnPrivilege = (typeof COLUMN_PRIVILEGES)[number];
 
 type RelationPrivilegeRow = Readonly<{
+  schemaName: string;
   relname: string;
   relkind: string;
-  privileges: Readonly<Partial<Record<RelationPrivilege, boolean>>>;
+  /** Count of live (non-dropped, attnum > 0) columns of the relation. */
+  columnCount: number;
+  privileges: Readonly<Record<RelationPrivilege, boolean>>;
 }>;
 
 type ColumnPrivilegeRow = Readonly<{
+  schemaName: string;
   relname: string;
   attname: string;
   attnum: number;
-  privileges: Readonly<Partial<Record<ColumnPrivilege, boolean>>>;
+  privileges: Readonly<Record<ColumnPrivilege, boolean>>;
 }>;
 
 type SequencePrivilegeRow = Readonly<{
+  schemaName: string;
   relname: string;
   usage: boolean;
   select: boolean;
@@ -156,6 +161,7 @@ export type ProtectedSessionSnapshot = Readonly<{
   canCreateDb: boolean;
   canTempDb: boolean;
   canCreatePublic: boolean;
+  unexpectedSchemaPrivilege: boolean;
   canConnect: boolean;
   canUsagePublic: boolean;
   relations: readonly RelationPrivilegeRow[];
@@ -308,59 +314,232 @@ function policyForKind(
   };
 }
 
+/** Static internal marker: a catalog result had a missing or wrongly typed fact. */
+class CatalogInvalidError extends Error {
+  constructor() {
+    super('catalog result invalid');
+    this.name = 'CatalogInvalidError';
+  }
+}
+
 function readBoolean(row: Record<string, unknown>, key: string): boolean {
   const value = row[key];
-  if (value === true || value === 't' || value === 'true' || value === 1) {
-    return true;
+  if (typeof value !== 'boolean') {
+    throw new CatalogInvalidError();
   }
-  return false;
+  return value;
 }
 
 function readString(row: Record<string, unknown>, key: string): string {
   const value = row[key];
-  if (typeof value === 'string') {
-    return value;
+  if (typeof value !== 'string' || value.length === 0) {
+    throw new CatalogInvalidError();
   }
-  if (value === null || value === undefined) {
-    return '';
+  return value;
+}
+
+function readNullableString(
+  row: Record<string, unknown>,
+  key: string,
+): string | null {
+  if (!Object.prototype.hasOwnProperty.call(row, key)) {
+    throw new CatalogInvalidError();
   }
-  return String(value);
+  return row[key] === null ? null : readString(row, key);
 }
 
 function readNumber(row: Record<string, unknown>, key: string): number {
   const value = row[key];
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return value;
+  if (typeof value === 'number') {
+    if (Number.isSafeInteger(value) && value >= 0) {
+      return value;
+    }
+    throw new CatalogInvalidError();
   }
-  if (typeof value === 'string' && /^-?\d+$/.test(value)) {
-    return Number(value);
+  if (typeof value === 'string' && /^(0|[1-9][0-9]*)$/.test(value)) {
+    const parsed = Number(value);
+    if (Number.isSafeInteger(parsed) && String(parsed) === value) {
+      return parsed;
+    }
   }
-  return Number.NaN;
+  throw new CatalogInvalidError();
 }
 
-function asRows(result: { rows?: unknown }): Record<string, unknown>[] {
-  if (!Array.isArray(result.rows)) {
-    return [];
+function readOid(row: Record<string, unknown>, key: string): number {
+  const value = readNumber(row, key);
+  if (!isOidInRange(value)) {
+    throw new CatalogInvalidError();
   }
-  return result.rows.filter(
-    (row): row is Record<string, unknown> =>
-      typeof row === 'object' && row !== null,
-  );
+  return value;
+}
+
+/** Literal null (no temp schema) or a canonical positive OID string. */
+function readTempSchema(row: Record<string, unknown>, key: string): string | null {
+  const value = readNullableString(row, key);
+  if (value === null) {
+    return null;
+  }
+  if (!/^[1-9][0-9]*$/.test(value) || !isOidInRange(Number(value))) {
+    throw new CatalogInvalidError();
+  }
+  return value;
+}
+
+function asRows(result: unknown): Record<string, unknown>[] {
+  const rows = (result as { rows?: unknown } | null | undefined)?.rows;
+  if (!Array.isArray(rows)) {
+    throw new CatalogInvalidError();
+  }
+  for (const row of rows) {
+    if (typeof row !== 'object' || row === null || Array.isArray(row)) {
+      throw new CatalogInvalidError();
+    }
+  }
+  return rows as Record<string, unknown>[];
+}
+
+function singleRow(result: unknown): Record<string, unknown> {
+  const rows = asRows(result);
+  if (rows.length !== 1) {
+    throw new CatalogInvalidError();
+  }
+  return rows[0] as Record<string, unknown>;
 }
 
 function isOidInRange(oid: number): boolean {
   return Number.isInteger(oid) && oid >= 1 && oid <= 4_294_967_295;
 }
 
+const MAX_IDENTIFIER_BYTES = 63;
+
+function isIdentifier(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    !value.includes('\u0000') &&
+    Buffer.byteLength(value, 'utf8') <= MAX_IDENTIFIER_BYTES
+  );
+}
+
+function hasExactBooleanFlags(
+  value: unknown,
+  keys: readonly string[],
+): value is Readonly<Record<string, boolean>> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const record = value as Record<string, unknown>;
+  const actual = Object.keys(record);
+  if (actual.length !== keys.length) {
+    return false;
+  }
+  return keys.every((key) => typeof record[key] === 'boolean');
+}
+
+const RELATION_KINDS: ReadonlySet<string> = new Set(['r', 'p', 'v', 'm', 'f']);
+const TABLE_KINDS: ReadonlySet<string> = new Set(['r', 'p']);
+
+type ExpectedRelation = Readonly<{
+  table: Readonly<Record<RelationPrivilege, boolean>>;
+  /** Column name to expected effective flags; every listed column must exist. */
+  requiredColumns: readonly string[];
+  column: (attname: string) => Readonly<Record<ColumnPrivilege, boolean>>;
+}>;
+
+const NO_RELATION_PRIVILEGES: Readonly<Record<RelationPrivilege, boolean>> = {
+  SELECT: false,
+  INSERT: false,
+  UPDATE: false,
+  DELETE: false,
+  TRUNCATE: false,
+  REFERENCES: false,
+  TRIGGER: false,
+  MAINTAIN: false,
+};
+
+const NO_COLUMN_PRIVILEGES: Readonly<Record<ColumnPrivilege, boolean>> = {
+  SELECT: false,
+  INSERT: false,
+  UPDATE: false,
+  REFERENCES: false,
+};
+
+function expectedRelation(
+  schemaName: string,
+  relname: string,
+  role: TrustedAuthorityRole,
+): ExpectedRelation {
+  if (schemaName === 'public' && (FINANCE_RELATIONS as readonly string[]).includes(relname)) {
+    const insert = expectedInsertTables(role).has(relname);
+    const mutable = [
+      ...(SHARED_UPDATE_COLUMNS[relname] ?? []),
+      ...(role === 'operator' ? OPERATOR_ONLY_UPDATE_COLUMNS[relname] ?? [] : []),
+    ];
+    return {
+      table: { ...NO_RELATION_PRIVILEGES, SELECT: true, INSERT: insert },
+      requiredColumns: mutable,
+      column: (attname) => ({
+        SELECT: true,
+        INSERT: insert,
+        UPDATE: mutable.includes(attname),
+        REFERENCES: false,
+      }),
+    };
+  }
+  if (schemaName === 'public' && (relname === 'story' || relname === 'user')) {
+    const selectable = COLUMN_SELECT_ONLY[relname] ?? [];
+    return {
+      table: NO_RELATION_PRIVILEGES,
+      requiredColumns: selectable,
+      column: (attname) => ({
+        ...NO_COLUMN_PRIVILEGES,
+        SELECT: selectable.includes(attname),
+      }),
+    };
+  }
+  return {
+    table: NO_RELATION_PRIVILEGES,
+    requiredColumns: [],
+    column: () => NO_COLUMN_PRIVILEGES,
+  };
+}
+
+function flagsMatch(
+  actual: Readonly<Record<string, boolean>>,
+  expected: Readonly<Record<string, boolean>>,
+  keys: readonly string[],
+): boolean {
+  return keys.every((key) => actual[key] === expected[key]);
+}
+
+function qualifiedKey(...parts: readonly string[]): string {
+  return parts.join('\u0000');
+}
+
+/**
+ * Pure effective-privilege validator for a protected session snapshot.
+ *
+ * Aggregate flag meanings (field names retained for ABI stability):
+ * - crossProtectedMembership: any pg_auth_members edge with either endpoint a
+ *   protected role (either direction, any third role).
+ * - ownsUserRelation: the role owns any non-system schema, relation (incl.
+ *   sequences/indexes) or routine, not only public relations.
+ * - grantOptionOnFinance: any effective privilege held with grant option over
+ *   the database, public schema, or finance/identity relations or columns.
+ * - canCreatePublic: CREATE on public (retained); unexpectedSchemaPrivilege
+ *   covers CREATE on any non-system schema or USAGE on a nonpublic one.
+ * Relation/column/sequence identities are schema-qualified and every flag is
+ * required to be an actual boolean; the expected effective matrix is exact.
+ */
 export function validateProtectedSession(
   snapshot: ProtectedSessionSnapshot,
   target: ProtectedTargetIdentity,
   role: TrustedAuthorityRole,
 ): 'ok' | 'not-authorized' {
-  if (snapshot.queryFailed) {
+  if (snapshot.queryFailed !== false) {
     return 'not-authorized';
   }
-  if (snapshot.relationOverflow || snapshot.columnOverflow) {
+  if (snapshot.relationOverflow !== false || snapshot.columnOverflow !== false) {
     return 'not-authorized';
   }
   if (
@@ -377,162 +556,192 @@ export function validateProtectedSession(
   ) {
     return 'not-authorized';
   }
-  if (snapshot.inRecovery || snapshot.tempSchema !== null) {
+  if (snapshot.inRecovery !== false || snapshot.tempSchema !== null) {
     return 'not-authorized';
   }
   if (
-    !snapshot.roleCanLogin ||
-    snapshot.roleSuper ||
-    snapshot.roleCreateRole ||
-    snapshot.roleCreateDb ||
-    snapshot.roleReplication ||
-    snapshot.roleBypassRls
+    snapshot.roleCanLogin !== true ||
+    snapshot.roleSuper !== false ||
+    snapshot.roleCreateRole !== false ||
+    snapshot.roleCreateDb !== false ||
+    snapshot.roleReplication !== false ||
+    snapshot.roleBypassRls !== false
   ) {
     return 'not-authorized';
   }
   if (
-    snapshot.crossProtectedMembership ||
-    snapshot.ownsDatabase ||
-    snapshot.ownsPublicSchema ||
-    snapshot.ownsUserRelation
+    snapshot.crossProtectedMembership !== false ||
+    snapshot.ownsDatabase !== false ||
+    snapshot.ownsPublicSchema !== false ||
+    snapshot.ownsUserRelation !== false
   ) {
     return 'not-authorized';
   }
-  if (snapshot.canCreateDb || snapshot.canTempDb || snapshot.canCreatePublic) {
+  if (
+    snapshot.canCreateDb !== false ||
+    snapshot.canTempDb !== false ||
+    snapshot.canCreatePublic !== false ||
+    snapshot.unexpectedSchemaPrivilege !== false
+  ) {
     return 'not-authorized';
   }
-  if (!snapshot.canConnect || !snapshot.canUsagePublic) {
+  if (snapshot.canConnect !== true || snapshot.canUsagePublic !== true) {
     return 'not-authorized';
   }
-  if (snapshot.grantOptionOnFinance || snapshot.unauthorizedSecurityDefinerCount > 0) {
+  if (
+    snapshot.grantOptionOnFinance !== false ||
+    snapshot.unauthorizedSecurityDefinerCount !== 0
+  ) {
     return 'not-authorized';
   }
 
-  for (const grant of snapshot.publicFinanceGrants) {
-    if (grant.privilege.length > 0) {
-      return 'not-authorized';
-    }
+  if (
+    !Array.isArray(snapshot.publicFinanceGrants) ||
+    snapshot.publicFinanceGrants.length > 0
+  ) {
+    return 'not-authorized';
+  }
+  if (
+    !Array.isArray(snapshot.relations) ||
+    !Array.isArray(snapshot.columns) ||
+    !Array.isArray(snapshot.sequences) ||
+    snapshot.relations.length > MAX_CATALOG_RELATIONS ||
+    snapshot.columns.length > MAX_CATALOG_COLUMNS ||
+    snapshot.sequences.length > MAX_CATALOG_RELATIONS
+  ) {
+    return 'not-authorized';
   }
 
-  const insertTables = expectedInsertTables(role);
-  const relationByName = new Map(
-    snapshot.relations.map((row) => [row.relname, row]),
-  );
-  const columnsByRelation = new Map<string, ColumnPrivilegeRow[]>();
-  for (const column of snapshot.columns) {
-    const existing = columnsByRelation.get(column.relname) ?? [];
-    existing.push(column);
-    columnsByRelation.set(column.relname, existing);
-  }
-
-  for (const table of TABLE_SELECT_REQUIRED) {
-    const relation = relationByName.get(table);
-    if (!relation) {
-      return 'not-authorized';
-    }
-    if (table === 'story' || table === 'user') {
-      if (relation.privileges.SELECT === true) {
-        return 'not-authorized';
-      }
-      const allowedColumns = COLUMN_SELECT_ONLY[table] ?? [];
-      const columnRows = columnsByRelation.get(table) ?? [];
-      const columnMap = new Map(columnRows.map((row) => [row.attname, row]));
-      for (const columnName of allowedColumns) {
-        const column = columnMap.get(columnName);
-        if (!column || column.privileges.SELECT !== true) {
-          return 'not-authorized';
-        }
-      }
-      for (const column of columnRows) {
-        if (
-          !allowedColumns.includes(column.attname) &&
-          hasAnyColumnPrivilege(column)
-        ) {
-          return 'not-authorized';
-        }
-      }
-      continue;
-    }
-    if (relation.privileges.SELECT !== true) {
-      return 'not-authorized';
-    }
-  }
-
+  const relationByKey = new Map<string, RelationPrivilegeRow>();
   for (const relation of snapshot.relations) {
-    const table = relation.relname;
-    const finance = (FINANCE_RELATIONS as readonly string[]).includes(table);
-    if (!finance && table !== 'story' && table !== 'user') {
-      if (hasAnyRelationPrivilege(relation)) {
-        return 'not-authorized';
-      }
-      continue;
-    }
-
-    if (relation.privileges.UPDATE === true) {
+    if (
+      typeof relation !== 'object' ||
+      relation === null ||
+      !isIdentifier(relation.schemaName) ||
+      !isIdentifier(relation.relname) ||
+      typeof relation.relkind !== 'string' ||
+      !RELATION_KINDS.has(relation.relkind) ||
+      !Number.isSafeInteger(relation.columnCount) ||
+      relation.columnCount < 0 ||
+      relation.columnCount > MAX_CATALOG_COLUMNS ||
+      !hasExactBooleanFlags(relation.privileges, RELATION_PRIVILEGES)
+    ) {
       return 'not-authorized';
     }
-    if (relation.privileges.TRUNCATE === true || relation.privileges.DELETE === true) {
+    const key = qualifiedKey(relation.schemaName, relation.relname);
+    if (relationByKey.has(key)) {
       return 'not-authorized';
     }
+    relationByKey.set(key, relation);
+  }
 
-    const expectedInsert = insertTables.has(table);
-    if (expectedInsert) {
-      if (relation.privileges.INSERT !== true) {
-        return 'not-authorized';
-      }
-    } else if (relation.privileges.INSERT === true) {
+  const columnsByRelation = new Map<string, Map<string, ColumnPrivilegeRow>>();
+  const attnumsByRelation = new Map<string, Set<number>>();
+  for (const column of snapshot.columns) {
+    if (
+      typeof column !== 'object' ||
+      column === null ||
+      !isIdentifier(column.schemaName) ||
+      !isIdentifier(column.relname) ||
+      !isIdentifier(column.attname) ||
+      !Number.isSafeInteger(column.attnum) ||
+      column.attnum < 1 ||
+      !hasExactBooleanFlags(column.privileges, COLUMN_PRIVILEGES)
+    ) {
       return 'not-authorized';
     }
+    const relationKey = qualifiedKey(column.schemaName, column.relname);
+    if (!relationByKey.has(relationKey)) {
+      return 'not-authorized';
+    }
+    const byName = columnsByRelation.get(relationKey) ?? new Map();
+    const attnums = attnumsByRelation.get(relationKey) ?? new Set();
+    if (byName.has(column.attname) || attnums.has(column.attnum)) {
+      return 'not-authorized';
+    }
+    byName.set(column.attname, column);
+    attnums.add(column.attnum);
+    columnsByRelation.set(relationKey, byName);
+    attnumsByRelation.set(relationKey, attnums);
+  }
 
-    const mutableColumns = [
-      ...(SHARED_UPDATE_COLUMNS[table] ?? []),
-      ...(role === 'operator' ? OPERATOR_ONLY_UPDATE_COLUMNS[table] ?? [] : []),
-    ];
-    const columnRows = columnsByRelation.get(table) ?? [];
-    const columnMap = new Map(columnRows.map((row) => [row.attname, row]));
-    for (const columnName of mutableColumns) {
-      const column = columnMap.get(columnName);
-      if (!column || column.privileges.UPDATE !== true) {
+  const sequenceKeys = new Set<string>();
+  for (const sequence of snapshot.sequences) {
+    if (
+      typeof sequence !== 'object' ||
+      sequence === null ||
+      !isIdentifier(sequence.schemaName) ||
+      !isIdentifier(sequence.relname) ||
+      typeof sequence.usage !== 'boolean' ||
+      typeof sequence.select !== 'boolean' ||
+      typeof sequence.update !== 'boolean'
+    ) {
+      return 'not-authorized';
+    }
+    const key = qualifiedKey(sequence.schemaName, sequence.relname);
+    if (sequenceKeys.has(key) || relationByKey.has(key)) {
+      return 'not-authorized';
+    }
+    sequenceKeys.add(key);
+    if (sequence.usage || sequence.select || sequence.update) {
+      return 'not-authorized';
+    }
+  }
+
+  const required = [...TABLE_SELECT_REQUIRED];
+  for (const name of required) {
+    const relation = relationByKey.get(qualifiedKey('public', name));
+    if (
+      !relation ||
+      !TABLE_KINDS.has(relation.relkind) ||
+      relation.columnCount < 1
+    ) {
+      return 'not-authorized';
+    }
+  }
+
+  for (const relation of relationByKey.values()) {
+    const key = qualifiedKey(relation.schemaName, relation.relname);
+    const columns = columnsByRelation.get(key) ?? new Map<string, ColumnPrivilegeRow>();
+    if (columns.size !== relation.columnCount) {
+      return 'not-authorized';
+    }
+    const expected = expectedRelation(relation.schemaName, relation.relname, role);
+    if (
+      !flagsMatch(relation.privileges, expected.table, RELATION_PRIVILEGES)
+    ) {
+      return 'not-authorized';
+    }
+    for (const attname of expected.requiredColumns) {
+      if (!columns.has(attname)) {
         return 'not-authorized';
       }
     }
-    for (const column of columnRows) {
+    for (const column of columns.values()) {
       if (
-        !mutableColumns.includes(column.attname) &&
-        hasAnyColumnPrivilege(column)
+        !flagsMatch(
+          column.privileges,
+          expected.column(column.attname),
+          COLUMN_PRIVILEGES,
+        )
       ) {
         return 'not-authorized';
       }
-    }
-    if (expectedInsert) {
-      for (const column of columnRows) {
-        if (column.privileges.INSERT !== true) {
-          return 'not-authorized';
-        }
-      }
-    }
-  }
-
-  for (const sequence of snapshot.sequences) {
-    if (sequence.usage || sequence.select || sequence.update) {
-      return 'not-authorized';
     }
   }
 
   return 'ok';
 }
 
-function hasAnyRelationPrivilege(
-  relation: RelationPrivilegeRow,
-): boolean {
-  return RELATION_PRIVILEGES.some((privilege) => relation.privileges[privilege] === true);
-}
-
-function hasAnyColumnPrivilege(column: ColumnPrivilegeRow): boolean {
-  return COLUMN_PRIVILEGES.some(
-    (privilege) => column.privileges[privilege] === true,
-  );
-}
+/**
+ * Fixed, trusted SQL fragment: every schema that is not a PostgreSQL system or
+ * reserved temporary/toast-temporary namespace. `public` is a user schema.
+ * Contains no caller input.
+ */
+const NON_SYSTEM_SCHEMA_PREDICATE = sql.raw(
+  `n.nspname NOT IN ('pg_catalog', 'information_schema', 'pg_toast')
+        AND n.nspname !~ '^pg_(temp|toast_temp)_[0-9]+$'`,
+);
 
 async function loadSessionCatalog(
   tx: Transaction,
@@ -544,122 +753,149 @@ async function loadSessionCatalog(
   const financeList = FINANCE_RELATIONS.map((name) => `'${name}'`).join(',');
 
   try {
-    const sessionResult = await tx.execute(sql`
-      SELECT
-        current_database() AS current_database,
-        current_user::text AS current_user,
-        session_user::text AS session_user,
-        pg_is_in_recovery() AS in_recovery,
-        pg_my_temp_schema()::text AS temp_schema,
-        (
-          SELECT d.oid::bigint
-          FROM pg_catalog.pg_database d
-          WHERE d.datname = current_database()
-        ) AS database_oid,
-        r.rolcanlogin AS role_can_login,
-        r.rolsuper AS role_super,
-        r.rolcreaterole AS role_create_role,
-        r.rolcreatedb AS role_create_db,
-        r.rolreplication AS role_replication,
-        r.rolbypassrls AS role_bypass_rls
-      FROM pg_catalog.pg_roles r
-      WHERE r.rolname = ${expectedRole}
-      LIMIT 2
-    `);
-    const sessionRows = asRows(sessionResult);
-    if (sessionRows.length !== 1) {
-      return emptySnapshot({ queryFailed: true });
-    }
-    const sessionRow = sessionRows[0] as Record<string, unknown>;
+    const sessionRow = singleRow(
+      await tx.execute(sql`
+        SELECT
+          current_database()::text AS current_database,
+          current_user::text AS current_user,
+          session_user::text AS session_user,
+          pg_is_in_recovery() AS in_recovery,
+          NULLIF(pg_my_temp_schema(), 0::oid)::text AS temp_schema,
+          (
+            SELECT d.oid::bigint
+            FROM pg_catalog.pg_database d
+            WHERE d.datname = current_database()
+          ) AS database_oid,
+          r.rolcanlogin AS role_can_login,
+          r.rolsuper AS role_super,
+          r.rolcreaterole AS role_create_role,
+          r.rolcreatedb AS role_create_db,
+          r.rolreplication AS role_replication,
+          r.rolbypassrls AS role_bypass_rls
+        FROM pg_catalog.pg_roles r
+        WHERE r.rolname = ${expectedRole}
+        LIMIT 2
+      `),
+    );
 
-    const membershipResult = await tx.execute(sql`
-      SELECT EXISTS (
-        SELECT 1
-        FROM pg_catalog.pg_auth_members m
-        JOIN pg_catalog.pg_roles member ON member.oid = m.member
-        JOIN pg_catalog.pg_roles parent_role ON parent_role.oid = m.roleid
-        WHERE (
-          (member.rolname = ${expectedRole} AND parent_role.rolname = ${otherRole})
-          OR (member.rolname = ${otherRole} AND parent_role.rolname = ${expectedRole})
-        )
-      ) AS cross_membership
-    `);
-    const membershipRows = asRows(membershipResult);
-    const crossProtectedMembership =
-      membershipRows.length === 1
-        ? readBoolean(membershipRows[0] as Record<string, unknown>, 'cross_membership')
-        : true;
-
-    const ownershipResult = await tx.execute(sql`
-      SELECT
-        EXISTS (
+    const membershipRow = singleRow(
+      await tx.execute(sql`
+        SELECT EXISTS (
           SELECT 1
-          FROM pg_catalog.pg_database d
-          WHERE d.datname = current_database()
-            AND pg_get_userbyid(d.datdba) = current_user
-        ) AS owns_database,
-        EXISTS (
-          SELECT 1
-          FROM pg_catalog.pg_namespace n
-          WHERE n.nspname = 'public'
-            AND pg_get_userbyid(n.nspowner) = current_user
-        ) AS owns_public_schema,
-        EXISTS (
-          SELECT 1
-          FROM pg_catalog.pg_class c
-          JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-          WHERE n.nspname = 'public'
-            AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')
-            AND pg_get_userbyid(c.relowner) = current_user
-        ) AS owns_user_relation
-    `);
-    const ownershipRows = asRows(ownershipResult);
-    const ownership =
-      ownershipRows.length === 1
-        ? (ownershipRows[0] as Record<string, unknown>)
-        : {};
+          FROM pg_catalog.pg_auth_members m
+          JOIN pg_catalog.pg_roles member_role ON member_role.oid = m.member
+          JOIN pg_catalog.pg_roles parent_role ON parent_role.oid = m.roleid
+          WHERE member_role.rolname IN (${expectedRole}, ${otherRole})
+             OR parent_role.rolname IN (${expectedRole}, ${otherRole})
+        ) AS cross_membership
+      `),
+    );
 
-    const dbPrivilegeResult = await tx.execute(sql`
-      SELECT
-        has_database_privilege(current_user, current_database(), 'CREATE') AS can_create_db,
-        has_database_privilege(current_user, current_database(), 'TEMP') AS can_temp_db,
-        has_schema_privilege(current_user, 'public', 'CREATE') AS can_create_public,
-        has_database_privilege(current_user, current_database(), 'CONNECT') AS can_connect,
-        has_schema_privilege(current_user, 'public', 'USAGE') AS can_usage_public
-    `);
-    const dbPrivilegeRows = asRows(dbPrivilegeResult);
-    const dbPrivileges =
-      dbPrivilegeRows.length === 1
-        ? (dbPrivilegeRows[0] as Record<string, unknown>)
-        : {};
+    const ownershipRow = singleRow(
+      await tx.execute(sql`
+        SELECT
+          EXISTS (
+            SELECT 1
+            FROM pg_catalog.pg_database d
+            JOIN pg_catalog.pg_roles o ON o.oid = d.datdba
+            WHERE d.datname = current_database()
+              AND o.rolname = current_user
+          ) AS owns_database,
+          EXISTS (
+            SELECT 1
+            FROM pg_catalog.pg_namespace n
+            JOIN pg_catalog.pg_roles o ON o.oid = n.nspowner
+            WHERE n.nspname = 'public'
+              AND o.rolname = current_user
+          ) AS owns_public_schema,
+          (
+            EXISTS (
+              SELECT 1
+              FROM pg_catalog.pg_namespace n
+              JOIN pg_catalog.pg_roles o ON o.oid = n.nspowner
+              WHERE ${NON_SYSTEM_SCHEMA_PREDICATE}
+                AND o.rolname = current_user
+            )
+            OR EXISTS (
+              SELECT 1
+              FROM pg_catalog.pg_class c
+              JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+              JOIN pg_catalog.pg_roles o ON o.oid = c.relowner
+              WHERE ${NON_SYSTEM_SCHEMA_PREDICATE}
+                AND o.rolname = current_user
+            )
+            OR EXISTS (
+              SELECT 1
+              FROM pg_catalog.pg_proc p
+              JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+              JOIN pg_catalog.pg_roles o ON o.oid = p.proowner
+              WHERE ${NON_SYSTEM_SCHEMA_PREDICATE}
+                AND o.rolname = current_user
+            )
+          ) AS owns_user_relation
+      `),
+    );
 
-    const relationsResult = await tx.execute(sql`
-      SELECT
-        c.relname::text AS relname,
-        c.relkind::text AS relkind,
-        has_table_privilege(current_user, c.oid, 'SELECT') AS sel,
-        has_table_privilege(current_user, c.oid, 'INSERT') AS ins,
-        has_table_privilege(current_user, c.oid, 'UPDATE') AS upd,
-        has_table_privilege(current_user, c.oid, 'DELETE') AS del,
-        has_table_privilege(current_user, c.oid, 'TRUNCATE') AS trunc,
-        has_table_privilege(current_user, c.oid, 'REFERENCES') AS ref,
-        has_table_privilege(current_user, c.oid, 'TRIGGER') AS trig,
-        has_table_privilege(current_user, c.oid, 'MAINTAIN') AS maintain
-      FROM pg_catalog.pg_class c
-      JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-      WHERE n.nspname = 'public'
-        AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
-        AND c.relname NOT LIKE 'pg_%'
-      ORDER BY c.relname
-      LIMIT 10001
-    `);
-    const relationRows = asRows(relationsResult);
+    const privilegeRow = singleRow(
+      await tx.execute(sql`
+        SELECT
+          has_database_privilege(current_user, current_database(), 'CREATE') AS can_create_db,
+          has_database_privilege(current_user, current_database(), 'TEMP') AS can_temp_db,
+          has_schema_privilege(current_user, 'public', 'CREATE') AS can_create_public,
+          has_database_privilege(current_user, current_database(), 'CONNECT') AS can_connect,
+          has_schema_privilege(current_user, 'public', 'USAGE') AS can_usage_public,
+          EXISTS (
+            SELECT 1
+            FROM pg_catalog.pg_namespace n
+            WHERE ${NON_SYSTEM_SCHEMA_PREDICATE}
+              AND (
+                has_schema_privilege(current_user, n.oid, 'CREATE')
+                OR (
+                  n.nspname <> 'public'
+                  AND has_schema_privilege(current_user, n.oid, 'USAGE')
+                )
+              )
+          ) AS unexpected_schema_privilege
+      `),
+    );
+
+    const relationRows = asRows(
+      await tx.execute(sql`
+        SELECT
+          n.nspname::text AS nspname,
+          c.relname::text AS relname,
+          c.relkind::text AS relkind,
+          (
+            SELECT count(*)::int
+            FROM pg_catalog.pg_attribute a
+            WHERE a.attrelid = c.oid
+              AND a.attnum > 0
+              AND NOT a.attisdropped
+          ) AS column_count,
+          has_table_privilege(current_user, c.oid, 'SELECT') AS sel,
+          has_table_privilege(current_user, c.oid, 'INSERT') AS ins,
+          has_table_privilege(current_user, c.oid, 'UPDATE') AS upd,
+          has_table_privilege(current_user, c.oid, 'DELETE') AS del,
+          has_table_privilege(current_user, c.oid, 'TRUNCATE') AS trunc,
+          has_table_privilege(current_user, c.oid, 'REFERENCES') AS ref,
+          has_table_privilege(current_user, c.oid, 'TRIGGER') AS trig,
+          has_table_privilege(current_user, c.oid, 'MAINTAIN') AS maintain
+        FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE ${NON_SYSTEM_SCHEMA_PREDICATE}
+          AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+        ORDER BY n.nspname, c.relname
+        LIMIT 10001
+      `),
+    );
     const relationOverflow = relationRows.length > MAX_CATALOG_RELATIONS;
     const relations: RelationPrivilegeRow[] = relationRows
       .slice(0, MAX_CATALOG_RELATIONS)
       .map((row) => ({
+        schemaName: readString(row, 'nspname'),
         relname: readString(row, 'relname'),
         relkind: readString(row, 'relkind'),
+        columnCount: readNumber(row, 'column_count'),
         privileges: {
           SELECT: readBoolean(row, 'sel'),
           INSERT: readBoolean(row, 'ins'),
@@ -672,30 +908,33 @@ async function loadSessionCatalog(
         },
       }));
 
-    const columnsResult = await tx.execute(sql`
-      SELECT
-        c.relname::text AS relname,
-        a.attname::text AS attname,
-        a.attnum::int AS attnum,
-        has_column_privilege(current_user, a.attrelid, a.attnum, 'SELECT') AS sel,
-        has_column_privilege(current_user, a.attrelid, a.attnum, 'INSERT') AS ins,
-        has_column_privilege(current_user, a.attrelid, a.attnum, 'UPDATE') AS upd,
-        has_column_privilege(current_user, a.attrelid, a.attnum, 'REFERENCES') AS ref
-      FROM pg_catalog.pg_attribute a
-      JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
-      JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-      WHERE n.nspname = 'public'
-        AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
-        AND a.attnum > 0
-        AND NOT a.attisdropped
-      ORDER BY c.relname, a.attnum
-      LIMIT 10001
-    `);
-    const columnRows = asRows(columnsResult);
+    const columnRows = asRows(
+      await tx.execute(sql`
+        SELECT
+          n.nspname::text AS nspname,
+          c.relname::text AS relname,
+          a.attname::text AS attname,
+          a.attnum::int AS attnum,
+          has_column_privilege(current_user, a.attrelid, a.attnum, 'SELECT') AS sel,
+          has_column_privilege(current_user, a.attrelid, a.attnum, 'INSERT') AS ins,
+          has_column_privilege(current_user, a.attrelid, a.attnum, 'UPDATE') AS upd,
+          has_column_privilege(current_user, a.attrelid, a.attnum, 'REFERENCES') AS ref
+        FROM pg_catalog.pg_attribute a
+        JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE ${NON_SYSTEM_SCHEMA_PREDICATE}
+          AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+          AND a.attnum > 0
+          AND NOT a.attisdropped
+        ORDER BY n.nspname, c.relname, a.attnum
+        LIMIT 10001
+      `),
+    );
     const columnOverflow = columnRows.length > MAX_CATALOG_COLUMNS;
     const columns: ColumnPrivilegeRow[] = columnRows
       .slice(0, MAX_CATALOG_COLUMNS)
       .map((row) => ({
+        schemaName: readString(row, 'nspname'),
         relname: readString(row, 'relname'),
         attname: readString(row, 'attname'),
         attnum: readNumber(row, 'attnum'),
@@ -707,144 +946,169 @@ async function loadSessionCatalog(
         },
       }));
 
-    const sequencesResult = await tx.execute(sql`
-      SELECT
-        c.relname::text AS relname,
-        has_sequence_privilege(current_user, c.oid, 'USAGE') AS usage,
-        has_sequence_privilege(current_user, c.oid, 'SELECT') AS select,
-        has_sequence_privilege(current_user, c.oid, 'UPDATE') AS update
-      FROM pg_catalog.pg_class c
-      JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-      WHERE n.nspname = 'public'
-        AND c.relkind = 'S'
-      ORDER BY c.relname
-      LIMIT 10001
-    `);
-    const sequenceRows = asRows(sequencesResult);
+    // Sequence rows beyond the cap are kept (not sliced) so the validator's
+    // length bound refuses the overflow.
+    const sequenceRows = asRows(
+      await tx.execute(sql`
+        SELECT
+          n.nspname::text AS nspname,
+          c.relname::text AS relname,
+          has_sequence_privilege(current_user, c.oid, 'USAGE') AS usage,
+          has_sequence_privilege(current_user, c.oid, 'SELECT') AS select,
+          has_sequence_privilege(current_user, c.oid, 'UPDATE') AS update
+        FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE ${NON_SYSTEM_SCHEMA_PREDICATE}
+          AND c.relkind = 'S'
+        ORDER BY n.nspname, c.relname
+        LIMIT 10001
+      `),
+    );
     const sequences: SequencePrivilegeRow[] = sequenceRows.map((row) => ({
+      schemaName: readString(row, 'nspname'),
       relname: readString(row, 'relname'),
       usage: readBoolean(row, 'usage'),
       select: readBoolean(row, 'select'),
       update: readBoolean(row, 'update'),
     }));
 
-    const publicAclResult = await tx.execute(sql`
-      SELECT
-        c.relname::text AS relname,
-        NULL::text AS attname,
-        acl.privilege_type::text AS privilege,
-        acl.is_grantable AS grantable
-      FROM pg_catalog.pg_class c
-      JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-      CROSS JOIN LATERAL aclexplode(
-        COALESCE(c.relacl, acldefault('r', c.relowner))
-      ) AS acl
-      WHERE n.nspname = 'public'
-        AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
-        AND c.relname IN (${sql.raw(financeList)})
-        AND acl.grantee = 0
-      UNION ALL
-      SELECT
-        c.relname::text AS relname,
-        a.attname::text AS attname,
-        acl.privilege_type::text AS privilege,
-        acl.is_grantable AS grantable
-      FROM pg_catalog.pg_class c
-      JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-      JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid
-      CROSS JOIN LATERAL aclexplode(
-        COALESCE(a.attacl, acldefault('c', c.relowner))
-      ) AS acl
-      WHERE n.nspname = 'public'
-        AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
-        AND c.relname IN (${sql.raw(financeList)})
-        AND a.attnum > 0
-        AND NOT a.attisdropped
-        AND acl.grantee = 0
-      LIMIT 10001
-    `);
-    const publicFinanceGrants: PublicAclRow[] = asRows(publicAclResult).map(
-      (row) => ({
-        relname: readString(row, 'relname'),
-        attname: row.attname === null ? null : readString(row, 'attname'),
-        privilege: readString(row, 'privilege'),
-        grantable: readBoolean(row, 'grantable'),
-      }),
-    );
-
-    const grantOptionResult = await tx.execute(sql`
-      SELECT EXISTS (
-        SELECT 1
+    const publicAclRows = asRows(
+      await tx.execute(sql`
+        SELECT
+          c.relname::text AS relname,
+          NULL::text AS attname,
+          acl.privilege_type::text AS privilege,
+          acl.is_grantable AS grantable
         FROM pg_catalog.pg_class c
         JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
         CROSS JOIN LATERAL aclexplode(
           COALESCE(c.relacl, acldefault('r', c.relowner))
         ) AS acl
-        JOIN pg_catalog.pg_roles grantee ON grantee.oid = acl.grantee
         WHERE n.nspname = 'public'
+          AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
           AND c.relname IN (${sql.raw(financeList)})
-          AND grantee.rolname = current_user
-          AND acl.is_grantable
-      ) AS grant_option_on_finance
-    `);
-    const grantOptionRows = asRows(grantOptionResult);
-    const grantOptionOnFinance =
-      grantOptionRows.length === 1
-        ? readBoolean(
-            grantOptionRows[0] as Record<string, unknown>,
-            'grant_option_on_finance',
-          )
-        : true;
+          AND acl.grantee = 0
+        UNION ALL
+        SELECT
+          c.relname::text AS relname,
+          a.attname::text AS attname,
+          acl.privilege_type::text AS privilege,
+          acl.is_grantable AS grantable
+        FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid
+        CROSS JOIN LATERAL aclexplode(
+          COALESCE(a.attacl, acldefault('c', c.relowner))
+        ) AS acl
+        WHERE n.nspname = 'public'
+          AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+          AND c.relname IN (${sql.raw(financeList)})
+          AND a.attnum > 0
+          AND NOT a.attisdropped
+          AND acl.grantee = 0
+        LIMIT 10001
+      `),
+    );
+    if (publicAclRows.length > MAX_CATALOG_RELATIONS) {
+      return emptySnapshot({ queryFailed: true });
+    }
+    const publicFinanceGrants: PublicAclRow[] = publicAclRows.map((row) => ({
+      relname: readString(row, 'relname'),
+      attname: readNullableString(row, 'attname'),
+      privilege: readString(row, 'privilege'),
+      grantable: readBoolean(row, 'grantable'),
+    }));
 
-    const securityDefinerResult = await tx.execute(sql`
-      SELECT COUNT(*)::int AS count
-      FROM pg_catalog.pg_proc p
-      JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
-      WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
-        AND p.prosecdef
-    `);
-    const securityRows = asRows(securityDefinerResult);
-    const unauthorizedSecurityDefinerCount =
-      securityRows.length === 1
-        ? readNumber(
-            securityRows[0] as Record<string, unknown>,
-            'count',
+    const grantOptionRow = singleRow(
+      await tx.execute(sql`
+        SELECT (
+          has_database_privilege(current_user, current_database(), 'CONNECT WITH GRANT OPTION')
+          OR has_schema_privilege(current_user, 'public', 'USAGE WITH GRANT OPTION')
+          OR EXISTS (
+            SELECT 1
+            FROM pg_catalog.pg_class c
+            JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public'
+              AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+              AND (c.relname IN (${sql.raw(financeList)}) OR c.relname IN ('story', 'user'))
+              AND (
+                has_table_privilege(current_user, c.oid, 'SELECT WITH GRANT OPTION')
+                OR has_table_privilege(current_user, c.oid, 'INSERT WITH GRANT OPTION')
+                OR has_table_privilege(current_user, c.oid, 'UPDATE WITH GRANT OPTION')
+              )
           )
-        : Number.MAX_SAFE_INTEGER;
+          OR EXISTS (
+            SELECT 1
+            FROM pg_catalog.pg_attribute a
+            JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
+            JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public'
+              AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+              AND (c.relname IN (${sql.raw(financeList)}) OR c.relname IN ('story', 'user'))
+              AND a.attnum > 0
+              AND NOT a.attisdropped
+              AND (
+                has_column_privilege(current_user, a.attrelid, a.attnum, 'SELECT WITH GRANT OPTION')
+                OR has_column_privilege(current_user, a.attrelid, a.attnum, 'INSERT WITH GRANT OPTION')
+                OR has_column_privilege(current_user, a.attrelid, a.attnum, 'UPDATE WITH GRANT OPTION')
+              )
+          )
+        ) AS grant_option_on_finance
+      `),
+    );
+
+    const securityRow = singleRow(
+      await tx.execute(sql`
+        SELECT COUNT(*)::int AS count
+        FROM pg_catalog.pg_proc p
+        JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+          AND p.prosecdef
+      `),
+    );
 
     return {
       currentDatabase: readString(sessionRow, 'current_database'),
-      databaseOid: readNumber(sessionRow, 'database_oid'),
+      databaseOid: readOid(sessionRow, 'database_oid'),
       sessionUser: readString(sessionRow, 'session_user'),
       currentUser: readString(sessionRow, 'current_user'),
       inRecovery: readBoolean(sessionRow, 'in_recovery'),
-      tempSchema: sessionRow.temp_schema === null ? null : readString(sessionRow, 'temp_schema'),
+      tempSchema: readTempSchema(sessionRow, 'temp_schema'),
       roleCanLogin: readBoolean(sessionRow, 'role_can_login'),
       roleSuper: readBoolean(sessionRow, 'role_super'),
       roleCreateRole: readBoolean(sessionRow, 'role_create_role'),
       roleCreateDb: readBoolean(sessionRow, 'role_create_db'),
       roleReplication: readBoolean(sessionRow, 'role_replication'),
       roleBypassRls: readBoolean(sessionRow, 'role_bypass_rls'),
-      crossProtectedMembership,
-      ownsDatabase: readBoolean(ownership, 'owns_database'),
-      ownsPublicSchema: readBoolean(ownership, 'owns_public_schema'),
-      ownsUserRelation: readBoolean(ownership, 'owns_user_relation'),
-      canCreateDb: readBoolean(dbPrivileges, 'can_create_db'),
-      canTempDb: readBoolean(dbPrivileges, 'can_temp_db'),
-      canCreatePublic: readBoolean(dbPrivileges, 'can_create_public'),
-      canConnect: readBoolean(dbPrivileges, 'can_connect'),
-      canUsagePublic: readBoolean(dbPrivileges, 'can_usage_public'),
+      crossProtectedMembership: readBoolean(membershipRow, 'cross_membership'),
+      ownsDatabase: readBoolean(ownershipRow, 'owns_database'),
+      ownsPublicSchema: readBoolean(ownershipRow, 'owns_public_schema'),
+      ownsUserRelation: readBoolean(ownershipRow, 'owns_user_relation'),
+      canCreateDb: readBoolean(privilegeRow, 'can_create_db'),
+      canTempDb: readBoolean(privilegeRow, 'can_temp_db'),
+      canCreatePublic: readBoolean(privilegeRow, 'can_create_public'),
+      unexpectedSchemaPrivilege: readBoolean(
+        privilegeRow,
+        'unexpected_schema_privilege',
+      ),
+      canConnect: readBoolean(privilegeRow, 'can_connect'),
+      canUsagePublic: readBoolean(privilegeRow, 'can_usage_public'),
       relations,
       columns,
       sequences,
       publicFinanceGrants,
-      grantOptionOnFinance,
-      unauthorizedSecurityDefinerCount,
+      grantOptionOnFinance: readBoolean(
+        grantOptionRow,
+        'grant_option_on_finance',
+      ),
+      unauthorizedSecurityDefinerCount: readNumber(securityRow, 'count'),
       relationOverflow,
       columnOverflow,
       queryFailed: false,
     };
   } catch {
+    // Load boundary: a driver failure or a static CatalogInvalidError both
+    // fail closed. Nothing else catches catalog-decoding errors.
     return emptySnapshot({ queryFailed: true });
   }
 }
@@ -872,6 +1136,7 @@ function emptySnapshot(
     canCreateDb: true,
     canTempDb: true,
     canCreatePublic: true,
+    unexpectedSchemaPrivilege: true,
     canConnect: false,
     canUsagePublic: false,
     relations: [],

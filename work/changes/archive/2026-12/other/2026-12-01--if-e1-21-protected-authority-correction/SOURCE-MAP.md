@@ -1,6 +1,6 @@
 # IF-E1-21 | Source anchors
 
-Frozen baseline `71dd72206117f5e2bc02784994660e946798f7ad`. C = `packages/commerce/usage-custody`; H = `tools/verification/suites/packages/inference`. The owning authority is [OPERATOR-QUALIFICATION-CONSTRUCTION §1.1–1.2](../OPERATOR-QUALIFICATION-CONSTRUCTION.md), not a new role model.
+Frozen baseline `71dd72206117f5e2bc02784994660e946798f7ad`. C = `packages/commerce/usage-custody`; H = `tools/verification/suites/packages/inference`. The owning authority is [OPERATOR-QUALIFICATION-CONSTRUCTION §1.1–1.2](../../../../open/inference-foundation/OPERATOR-QUALIFICATION-CONSTRUCTION.md), not a new role model.
 
 | Finding | Actual source | Selected change |
 | --- | --- | --- |
