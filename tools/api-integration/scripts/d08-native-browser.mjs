@@ -350,9 +350,16 @@ export function classifyRetainedRsc(e) {
     return { pass: false, reason: 'rsc-no-target' };
   if (e.target.negative !== true)
     return { pass: false, reason: 'rsc-old-owner' };
-  if (e.retainedShellObserved !== true)
+  // Positive old-document observation with the same document ID; safe entry or zero mounts
+  // alone is never shell proof.
+  if (
+    typeof e.retainedDocId !== 'string' ||
+    e.retainedDocId.length === 0 ||
+    e.docAtResponse !== e.retainedDocId
+  )
     return { pass: false, reason: 'shell-not-retained' };
-  if (e.sameDocument !== true) return { pass: false, reason: 'shell-replaced' };
+  if (e.docAfterSettle !== e.retainedDocId)
+    return { pass: false, reason: 'shell-replaced' };
   if (!Array.isArray(e.mounts) || e.mounts.length !== 0)
     return { pass: false, reason: 'retained-mount' };
   if (e.safeEntry !== true) return { pass: false, reason: 'no-safe-entry' };
@@ -538,11 +545,15 @@ async function retainedReplacement(chromium, origin, o) {
     const request = await req;
     const response = await res;
     const finishedError = await response.finished();
+    // Positive old-document observation at response delivery, before any navigation.
+    const docAtResponse = await page
+      .evaluate(() => window.__d08Doc)
+      .catch(() => null);
     await new Promise((r) => setTimeout(r, SETTLE_MS));
     const mounts = reports.filter((r) => r.docId === retainedDoc);
-    const sameDocument =
-      (await page.evaluate(() => window.__d08Doc).catch(() => null)) ===
-      retainedDoc;
+    const docAfterSettle = await page
+      .evaluate(() => window.__d08Doc)
+      .catch(() => null);
     const safeEntry = await page
       .waitForURL(`**${SAFE_ENTRY}**`, { timeout: WAIT_MS })
       .then(() => true)
@@ -563,8 +574,9 @@ async function retainedReplacement(chromium, origin, o) {
         positive: captured?.flags[o.toOwner.toLowerCase()] === true,
         negative: captured?.flags[other] === false,
       },
-      retainedShellObserved: sameDocument || mounts.length === 0,
-      sameDocument: sameDocument || safeEntry,
+      retainedDocId: retainedDoc,
+      docAtResponse,
+      docAfterSettle,
       mounts,
       safeEntry,
       freshPositive:
