@@ -5,10 +5,13 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   chmodSync,
+  existsSync,
+  mkdirSync,
   mkdtempSync,
+  readdirSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -20,6 +23,10 @@ import test from 'node:test';
 
 import {
   NATIVE_BOOTSTRAP,
+  SOURCE_MAX_BYTES,
+  buildNativeBootstrap,
+  createShutdownWitness,
+  defaultReceiptFs,
   execNativeFixture,
   initialRunReceipt,
   observeNativeScope,
@@ -804,9 +811,7 @@ test('observeNativeScope returns both modes from actual scope and refuses doubt'
       io.readSession = (...a) => {
         n += 1;
         const v = r(...a);
-        return n > 1
-          ? { ...v, session: { ...v.session, extra: 1 } }
-          : v;
+        return n > 1 ? { ...v, session: { ...v.session, extra: 1 } } : v;
       };
     },
     'scope-drift',
@@ -827,13 +832,16 @@ test('observeNativeScope returns both modes from actual scope and refuses doubt'
     'optional-resource-live',
   );
   {
-    const ok = observeNativeScope(PLAN, scopeFixture('ordinary-disabled', (io) => {
-      const o = io.lookupEnvironment();
-      io.lookupEnvironment = () => ({
-        ...o,
-        agentWorker: { phase: 'parked', desiredReplicas: 0 },
-      });
-    }));
+    const ok = observeNativeScope(
+      PLAN,
+      scopeFixture('ordinary-disabled', (io) => {
+        const o = io.lookupEnvironment();
+        io.lookupEnvironment = () => ({
+          ...o,
+          agentWorker: { phase: 'parked', desiredReplicas: 0 },
+        });
+      }),
+    );
     assert.equal(ok.ok, true, ok.reason);
   }
   bad(
@@ -939,7 +947,10 @@ const SESSIONS = {
 };
 function seededReceipt(fs) {
   let r = initialRunReceipt(PLAN);
-  assert.equal(writeRunReceipt(RP, null, r, { fs }).ok, true);
+  assert.equal(
+    writeRunReceipt(RP, null, r, { fs, slotLock: lockHeld }).ok,
+    true,
+  );
   r = advance(fs, r, { phase: 'absent-proved' }).receipt;
   r = advance(fs, r, {
     phase: 'seed-uncertain',
@@ -958,15 +969,21 @@ function seededReceipt(fs) {
 test('run receipt: exclusive create, exact prior CAS, closed transitions, no credential material', () => {
   const fs = memFs();
   const planned = initialRunReceipt(PLAN);
-  assert.equal(writeRunReceipt(RP, null, planned, { fs }).ok, true);
+  assert.equal(
+    writeRunReceipt(RP, null, planned, { fs, slotLock: lockHeld }).ok,
+    true,
+  );
   // no overwrite of an existing receipt
-  assert.equal(writeRunReceipt(RP, null, planned, { fs }).ok, false);
+  assert.equal(
+    writeRunReceipt(RP, null, planned, { fs, slotLock: lockHeld }).ok,
+    false,
+  );
   const seeded = seededReceipt(memFs());
   assert.equal(seeded.phase, 'seeded');
 
   const fs2 = memFs();
   let r = initialRunReceipt(PLAN);
-  writeRunReceipt(RP, null, r, { fs: fs2 });
+  writeRunReceipt(RP, null, r, { fs: fs2, slotLock: lockHeld });
   // out of order: planned cannot jump to seeded or open an intent
   assert.equal(
     advance(fs2, r, { phase: 'seeded', users: USERS, sessions: SESSIONS })
@@ -989,7 +1006,7 @@ test('run receipt: exclusive create, exact prior CAS, closed transitions, no cre
       RP,
       stale,
       { ...stale, phase: 'seed-uncertain' },
-      { fs: fs2 },
+      { fs: fs2, slotLock: lockHeld },
     ).ok,
     false,
   );
@@ -1055,7 +1072,7 @@ test('run receipt: exclusive create, exact prior CAS, closed transitions, no cre
   // uncertain cannot be silently reverted without a no-proceed proof for seed
   const fs4 = memFs();
   let q = initialRunReceipt(PLAN);
-  writeRunReceipt(RP, null, q, { fs: fs4 });
+  writeRunReceipt(RP, null, q, { fs: fs4, slotLock: lockHeld });
   q = advance(fs4, q, { phase: 'absent-proved' }).receipt;
   q = advance(fs4, q, {
     phase: 'seed-uncertain',
@@ -1087,8 +1104,12 @@ test('run receipt: exclusive create, exact prior CAS, closed transitions, no cre
   );
   // closed schema: stray credential-bearing fields are refused
   assert.equal(
-    writeRunReceipt(RP, null, { ...planned, cookie: 'x' }, { fs: memFs() })
-      .reason,
+    writeRunReceipt(
+      RP,
+      null,
+      { ...planned, cookie: 'x' },
+      { fs: memFs(), slotLock: lockHeld },
+    ).reason,
     'receipt-keys',
   );
   assert.equal(serializeReceipt.length, 1);
@@ -1420,7 +1441,7 @@ const OPENED_FRAME = {
 function absentProved() {
   const fs = memFs();
   const r = initialRunReceipt(PLAN);
-  writeRunReceipt(RP, null, r, { fs });
+  writeRunReceipt(RP, null, r, { fs, slotLock: lockHeld });
   return advance(fs, r, { phase: 'absent-proved' }).receipt;
 }
 const SEED_RESULT = {
@@ -1849,12 +1870,16 @@ test('execNativeFixture cleanup path', async () => {
   // the disabled phase is reached by the lifecycle owner, not by this adapter
   const fs = memFs();
   fs.files.set(RP, serializeReceipt(receipt));
-  receipt = writeRunReceipt(
-    RP,
-    receipt,
-    { ...clone(receipt), phase: 'disabled' },
-    { fs, slotLock: lockHeld },
-  ).receipt;
+  for (const phase of ['parked', 'enabled', 'disabled']) {
+    const w = writeRunReceipt(
+      RP,
+      receipt,
+      { ...clone(receipt), phase },
+      { fs, slotLock: lockHeld },
+    );
+    assert.equal(w.ok, true, w.reason);
+    receipt = w.receipt;
+  }
   assert.equal(receipt.phase, 'disabled');
   h = execHarness({
     receipt,
@@ -1920,7 +1945,16 @@ test('execNativeFixture http is a DB-free branch', async () => {
 });
 
 test('execNativeFixture fault: locked handle, bounded commands, released vs owner-stopped contrast', async () => {
-  const receipt = seededReceipt(memFs());
+  const fsE = memFs();
+  let receipt = seededReceipt(fsE);
+  fsE.files.set(RP, serializeReceipt(receipt));
+  for (const phase of ['parked', 'enabled'])
+    receipt = writeRunReceipt(
+      RP,
+      receipt,
+      { ...clone(receipt), phase },
+      { fs: fsE, slotLock: lockHeld },
+    ).receipt;
   const script = (f) => {
     if (f.request) return [OPENED_FRAME];
     if (f.type === 'proceed') return [{ type: 'locked' }];
@@ -1965,11 +1999,11 @@ test('execNativeFixture fault: locked handle, bounded commands, released vs owne
     },
   );
   assert.equal(r.ok, true, r.reason);
-  assert.equal(r.receipt.phase, 'seeded');
+  assert.equal(r.receipt.phase, 'enabled');
   assert.equal(r.receipt.pendingOperation, null);
   assert.deepEqual(
     h.events.filter((e) => e.startsWith('receipt:')),
-    ['receipt:fault-uncertain', 'receipt:seeded'],
+    ['receipt:fault-uncertain', 'receipt:enabled'],
   );
   // terminated but target lost without the explicit owner-stop exception => retained
   h = execHarness({
@@ -2015,8 +2049,10 @@ test('execNativeFixture fault: locked handle, bounded commands, released vs owne
       },
     },
   );
-  assert.equal(r.ok, true, r.reason);
-  assert.equal(r.receipt.phase, 'seeded');
+  assert.deepEqual(
+    [r.ok, r.reason, r.uncertain, r.receipt.phase],
+    [false, 'owner-stopped-unsettled', true, 'fault-uncertain'],
+  );
   h = execHarness({ receipt, script });
   r = await run(
     h,
@@ -2085,12 +2121,9 @@ test('fixed bootstrap is syntactically valid, bounded and exposes no caller-cont
   try {
     const file = join(dir, 'bootstrap.mjs');
     writeFileSync(file, NATIVE_BOOTSTRAP);
-    // Syntax check only; the module is never evaluated.
     execFileSync(process.execPath, ['--check', file], { stdio: 'pipe' });
-    assert.match(
-      NATIVE_BOOTSTRAP,
-      /mkdtempSync\('\/app\/tools\/api-integration\/\.d08-proof-'\)/,
-    );
+    assert.match(NATIVE_BOOTSTRAP, /mkdtempSync\("\/tmp\/offscreen-d08-"\)/);
+    assert.doesNotMatch(NATIVE_BOOTSTRAP, /mkdtempSync\([^)]*\/app/);
     assert.match(NATIVE_BOOTSTRAP, /flag:'wx'/);
     assert.match(NATIVE_BOOTSTRAP, /createHash\('sha256'\)/);
     assert.match(NATIVE_BOOTSTRAP, /runFixtureCommand/);
@@ -2100,6 +2133,109 @@ test('fixed bootstrap is syntactically valid, bounded and exposes no caller-cont
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+function runBootstrap(roots, frameObj) {
+  const r = spawnSync(
+    process.execPath,
+    ['--input-type=module', '-e', buildNativeBootstrap(roots)],
+    { input: `${JSON.stringify(frameObj)}\n`, encoding: 'utf8' },
+  );
+  return r;
+}
+
+test('exact bootstrap executes a benign module in private /tmp with a module symlink, no /app write, and cleans up', () => {
+  const root = mkdtempSync(join(tmpdir(), 'd08-owner-boot-root-'));
+  try {
+    const modules = join(root, 'node_modules');
+    mkdirSync(join(modules, 'benign-dep'), { recursive: true });
+    writeFileSync(
+      join(modules, 'benign-dep', 'package.json'),
+      '{"name":"benign-dep","type":"module","exports":"./i.js"}',
+    );
+    writeFileSync(join(modules, 'benign-dep', 'i.js'), 'export const v=7;');
+    const prefix = join(root, 'run-');
+    const src = Buffer.from(
+      `import{v}from'benign-dep';import{statSync}from'node:fs';import{dirname}from'node:path';import{fileURLToPath}from'node:url';
+export async function runFixtureCommand(req,io){const d=dirname(fileURLToPath(import.meta.url));io.write({echo:req.x,v,mode:(statSync(d).mode&0o777),file:(statSync(import.meta.url.slice(7)).mode&0o777)});}`,
+    );
+    const sha256 = createHash('sha256').update(src).digest('hex');
+    const ok = runBootstrap(
+      { tmpPrefix: prefix, modulesRoot: modules },
+      { sha256, sourceB64: src.toString('base64'), request: { x: 'hi' } },
+    );
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.deepEqual(JSON.parse(ok.stdout), {
+      echo: 'hi',
+      v: 7,
+      mode: 0o700,
+      file: 0o600,
+    });
+    assert.deepEqual(
+      readdirSync(root).filter((n) => n.startsWith('run-')),
+      [],
+    );
+    assert.equal(existsSync(join(modules, 'benign-dep', 'i.js')), true);
+    // digest mismatch refuses before any directory or import
+    const bad = runBootstrap(
+      { tmpPrefix: prefix, modulesRoot: modules },
+      {
+        sha256: '0'.repeat(64),
+        sourceB64: src.toString('base64'),
+        request: {},
+      },
+    );
+    assert.equal(bad.status, 2);
+    assert.equal(bad.stdout, '');
+    // oversize source
+    const big = Buffer.alloc(SOURCE_MAX_BYTES + 1, 97);
+    assert.equal(
+      runBootstrap(
+        { tmpPrefix: prefix, modulesRoot: modules },
+        {
+          sha256: createHash('sha256').update(big).digest('hex'),
+          sourceB64: big.toString('base64'),
+          request: {},
+        },
+      ).status,
+      2,
+    );
+    // missing module root and symlinked module root refuse
+    assert.equal(
+      runBootstrap(
+        { tmpPrefix: prefix, modulesRoot: join(root, 'absent') },
+        { sha256, sourceB64: src.toString('base64'), request: {} },
+      ).status,
+      2,
+    );
+    symlinkSync(modules, join(root, 'linked'));
+    assert.equal(
+      runBootstrap(
+        { tmpPrefix: prefix, modulesRoot: join(root, 'linked') },
+        { sha256, sourceB64: src.toString('base64'), request: {} },
+      ).status,
+      2,
+    );
+    // malformed frame
+    const mal = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        buildNativeBootstrap({ tmpPrefix: prefix, modulesRoot: modules }),
+      ],
+      { input: 'not json\n', encoding: 'utf8' },
+    );
+    assert.equal(mal.status, 2);
+    assert.deepEqual(
+      readdirSync(root).filter((n) => n.startsWith('run-')),
+      [],
+    );
+    // shipped constant targets fixed roots only
+    assert.match(NATIVE_BOOTSTRAP, /api-integration\/node_modules/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
 
@@ -2143,7 +2279,11 @@ function realGraph(mode, mutateTpl) {
       selector: { matchLabels: { app, 'offscreen.dev/slot': SLOT } },
       template: {
         metadata: { labels: { app } },
-        spec: { containers: [{ name: container, image: `offscreen/${container}:dev`, env: [] }] },
+        spec: {
+          containers: [
+            { name: container, image: `offscreen/${container}:dev`, env: [] },
+          ],
+        },
       },
     },
   });
@@ -2156,7 +2296,10 @@ function realGraph(mode, mutateTpl) {
     const tpl = d.spec.template;
     for (const i of inv.items) {
       if (i.metadata.labels?.app !== d.metadata.name) continue;
-      if (i.kind === 'Deployment' || (i.kind === 'ReplicaSet' && i.spec.replicas === 1))
+      if (
+        i.kind === 'Deployment' ||
+        (i.kind === 'ReplicaSet' && i.spec.replicas === 1)
+      )
         i.spec.template = clone(tpl);
       if (i.kind === 'Pod') {
         i.spec.containers = clone(tpl.spec.containers);
@@ -2171,7 +2314,9 @@ function realFixture(mode, mutate) {
   const { inv, handoff } = realGraph(mode, mutate);
   io.readInventory = () => clone(inv);
   if (mode === 'selected-enabled') {
-    const sha = createHash('sha256').update(encodeD08Handoff(handoff)).digest('hex');
+    const sha = createHash('sha256')
+      .update(encodeD08Handoff(handoff))
+      .digest('hex');
     const session = {
       slotId: SLOT,
       namespace: NS,
@@ -2235,29 +2380,52 @@ test('serving selection refuses zero, foreign marker, optional marker and S4a dr
     };
     assert.equal(selectNativeApiTarget(scope, io).ok, false, `zero ${mode}`);
   }
-  bad('ordinary web carries marker', 'ordinary-disabled', (docs) => {
-    docs[1].spec.template.metadata.annotations = {
-      'offscreen.dev/d08-launch': LAUNCH,
-    };
-  }, 'mode-template-mismatch');
-  bad('selected web without annotation', 'selected-enabled', (docs) => {
-    delete docs[1].spec.template.metadata.annotations;
-  }, 'mode-template-mismatch');
-  bad('selected S4a env drift', 'selected-enabled', (docs) => {
-    docs[0].spec.template.spec.containers[0].env.pop();
-  }, 'selected-ready-refused');
-  bad('foreign marker deployment', 'ordinary-disabled', null, 'foreign-marker', (io) => {
-    const rd = io.readInventory;
-    io.readInventory = () => {
-      const inv = rd();
-      const d = clone(inv.items[0]);
-      d.metadata.name = 'other';
-      d.metadata.labels = { app: 'other' };
-      d.spec.template.metadata = { annotations: { 'offscreen.dev/d08-launch': LAUNCH } };
-      inv.items.push(d);
-      return inv;
-    };
-  });
+  bad(
+    'ordinary web carries marker',
+    'ordinary-disabled',
+    (docs) => {
+      docs[1].spec.template.metadata.annotations = {
+        'offscreen.dev/d08-launch': LAUNCH,
+      };
+    },
+    'mode-template-mismatch',
+  );
+  bad(
+    'selected web without annotation',
+    'selected-enabled',
+    (docs) => {
+      delete docs[1].spec.template.metadata.annotations;
+    },
+    'mode-template-mismatch',
+  );
+  bad(
+    'selected S4a env drift',
+    'selected-enabled',
+    (docs) => {
+      docs[0].spec.template.spec.containers[0].env.pop();
+    },
+    'selected-ready-refused',
+  );
+  bad(
+    'foreign marker deployment',
+    'ordinary-disabled',
+    null,
+    'foreign-marker',
+    (io) => {
+      const rd = io.readInventory;
+      io.readInventory = () => {
+        const inv = rd();
+        const d = clone(inv.items[0]);
+        d.metadata.name = 'other';
+        d.metadata.labels = { app: 'other' };
+        d.spec.template.metadata = {
+          annotations: { 'offscreen.dev/d08-launch': LAUNCH },
+        };
+        inv.items.push(d);
+        return inv;
+      };
+    },
+  );
   bad('old Pod residual', 'ordinary-disabled', null, 'pod-count', (io) => {
     const rd = io.readInventory;
     io.readInventory = () => {
@@ -2269,12 +2437,305 @@ test('serving selection refuses zero, foreign marker, optional marker and S4a dr
       return inv;
     };
   });
-  bad('unknown inventory kind', 'ordinary-disabled', null, 'inventory-kind', (io) => {
-    const rd = io.readInventory;
-    io.readInventory = () => {
-      const inv = rd();
-      inv.items.push({ kind: 'Secret', metadata: { name: 's' } });
-      return inv;
-    };
+  bad(
+    'unknown inventory kind',
+    'ordinary-disabled',
+    null,
+    'inventory-kind',
+    (io) => {
+      const rd = io.readInventory;
+      io.readInventory = () => {
+        const inv = rd();
+        inv.items.push({ kind: 'Secret', metadata: { name: 's' } });
+        return inv;
+      };
+    },
+  );
+});
+
+/* -------------------------------------------------- T02 custody additions */
+
+test('readNativePlan strict token, UID and descriptor refusals', () => {
+  const dir = planDir();
+  try {
+    const good = JSON.stringify(PLAN);
+    assert.equal(readNativePlan(writePlan(dir, good)).ok, true);
+    // escaped semantic duplicate key
+    const esc = good
+      .replace('"runId"', '"runI\\u0064"')
+      .replace(/\}$/, `,"runId":"${RUN}"}`);
+    assert.equal(
+      readNativePlan(writePlan(dir, esc, 0o600, 'e.json')).reason,
+      'plan-duplicate-key',
+    );
+    // wrong UID
+    assert.equal(
+      readNativePlan(writePlan(dir, good, 0o600, 'u.json'), {
+        uid: process.getuid() + 1,
+      }).reason,
+      'plan-owner',
+    );
+    // unknown uid refuses
+    const noUid = process.getuid;
+    try {
+      process.getuid = undefined;
+      assert.equal(
+        readNativePlan(writePlan(dir, good, 0o600, 'n.json')).reason,
+        'plan-owner',
+      );
+    } finally {
+      process.getuid = noUid;
+    }
+    // BOM, invalid UTF-8, non-integer version, nested, trailing bytes
+    for (const [name, bytes] of [
+      [
+        'bom',
+        Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(good)]),
+      ],
+      [
+        'utf8',
+        Buffer.concat([
+          Buffer.from(good.replace('approval-1', 'ap')),
+          Buffer.from([0xff]),
+        ]),
+      ],
+      ['float', Buffer.from(good.replace('"version":1', '"version":1.0'))],
+      ['nested', Buffer.from(good.replace('"approval-1"', '{"a":1}'))],
+      ['trail', Buffer.from(`${good} x`)],
+      ['unknown', Buffer.from(good.replace(/\}$/, ',"extra":"x"}'))],
+    ]) {
+      const r = readNativePlan(
+        writePlan(
+          dir,
+          bytes.toString('latin1') && bytes,
+          0o600,
+          `${name}.json`,
+        ),
+      );
+      assert.equal(r.ok, false, name);
+    }
+    // oversize read refuses on the same descriptor
+    assert.equal(
+      readNativePlan(writePlan(dir, 'x'.repeat(5000), 0o600, 'o.json')).reason,
+      'plan-too-large',
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('defaultReceiptFs refuses symlink, foreign uid, loose mode and oversize; private CAS works', () => {
+  const dir = planDir();
+  try {
+    const slot = join(dir, 'slot');
+    mkdirSync(slot, { mode: 0o700 });
+    const path = join(slot, 'r.json');
+    const fs = defaultReceiptFs();
+    fs.createExclusive(path, 'a\n');
+    assert.equal(fs.readText(path), 'a\n');
+    fs.replaceAtomic(path, 'b\n');
+    assert.equal(fs.readText(path), 'b\n');
+    assert.throws(() => fs.createExclusive(path, 'c'));
+    assert.deepEqual(readdirSync(slot), ['r.json']);
+    // foreign uid
+    assert.throws(() =>
+      defaultReceiptFs({ uid: process.getuid() + 1 }).readText(path),
+    );
+    // loose file mode
+    chmodSync(path, 0o644);
+    assert.throws(() => fs.readText(path));
+    assert.throws(() => fs.replaceAtomic(path, 'x'));
+    chmodSync(path, 0o600);
+    // symlink target
+    symlinkSync(path, join(slot, 'l.json'));
+    assert.throws(() => fs.readText(join(slot, 'l.json')));
+    // oversize
+    writeFileSync(join(slot, 'big.json'), 'x'.repeat(70000), { mode: 0o600 });
+    assert.throws(() => fs.readText(join(slot, 'big.json')));
+    // loose directory
+    chmodSync(slot, 0o755);
+    assert.throws(() => fs.readText(path));
+    chmodSync(slot, 0o700);
+    // symlinked directory
+    symlinkSync(slot, join(dir, 'slotlink'));
+    assert.throws(() => fs.readText(join(dir, 'slotlink', 'r.json')));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+function faultUncertain() {
+  const fs = memFs();
+  let r = seededReceipt(fs);
+  for (const phase of ['parked', 'enabled'])
+    r = advance(fs, r, { phase }).receipt;
+  const intent = advance(fs, r, {
+    phase: 'fault-uncertain',
+    pendingOperation: { operationId: uid(90), op: 'fault', sessionKey: null },
   });
+  assert.equal(intent.ok, true, intent.reason);
+  return { fs, r: intent.receipt };
+}
+const lockOf = (held) => ({
+  registryRoot: '/reg',
+  slotId: SLOT,
+  isHeld: () => held,
+});
+const PROOF = {
+  borrowerSettled: true,
+  drainOrder: true,
+  parkedDisabled: true,
+  sameOwner: true,
+};
+
+test('fault-uncertain -> disabled requires the host witness, new lock and exact proof code; normal fault cannot use it', () => {
+  const { fs, r } = faultUncertain();
+  const disabled = {
+    ...clone(r),
+    phase: 'disabled',
+    pendingOperation: null,
+    proofCodes: [...r.proofCodes, 'owner-stopped'],
+  };
+  const a = lockOf(false);
+  const b = lockOf(true);
+  const mk = (over = {}) =>
+    createShutdownWitness({
+      operationId: uid(90),
+      kind: 'owner-stopped',
+      proof: PROOF,
+      originalLock: a,
+      replacementLock: b,
+      ...over,
+    });
+  const go = (next, extra) =>
+    writeRunReceipt(RP, r, next, {
+      fs,
+      slotLock: b,
+      deadlineAt: 1000,
+      now: () => 10,
+      ...extra,
+    });
+  // absent / plain-object witness
+  assert.equal(go(disabled, {}).reason, 'shutdown-witness');
+  assert.equal(
+    go(disabled, {
+      shutdownWitness: {
+        operationId: uid(90),
+        kind: 'owner-stopped',
+        proof: PROOF,
+        originalLock: a,
+        replacementLock: b,
+      },
+    }).reason,
+    'shutdown-witness',
+  );
+  // mismatched operation, proof, kind
+  assert.equal(
+    go(disabled, { shutdownWitness: mk({ operationId: uid(91) }) }).reason,
+    'shutdown-witness',
+  );
+  assert.equal(
+    go(disabled, {
+      shutdownWitness: mk({ proof: { ...PROOF, drainOrder: false } }),
+    }).reason,
+    'shutdown-witness',
+  );
+  // released old lock still held / same lock / replacement not supplied
+  assert.equal(
+    go(disabled, { shutdownWitness: mk({ originalLock: lockOf(true) }) })
+      .reason,
+    'shutdown-lock',
+  );
+  assert.equal(
+    go(disabled, { shutdownWitness: mk({ originalLock: b }) }).reason,
+    'shutdown-lock',
+  );
+  assert.equal(
+    go(disabled, { shutdownWitness: mk(), slotLock: lockOf(true) }).reason,
+    'shutdown-lock',
+  );
+  // deadline
+  assert.equal(
+    go(disabled, { shutdownWitness: mk(), now: () => 2000 }).reason,
+    'shutdown-deadline',
+  );
+  // stale prior bytes
+  assert.equal(
+    writeRunReceipt(RP, { ...r, proofCodes: ['absence-proved'] }, disabled, {
+      fs,
+      slotLock: b,
+      deadlineAt: 1000,
+      now: () => 10,
+      shutdownWitness: mk(),
+    }).ok,
+    false,
+  );
+  // wrong proof code
+  assert.equal(
+    go(
+      { ...disabled, proofCodes: [...r.proofCodes, 'fault-released'] },
+      { shutdownWitness: mk() },
+    ).reason,
+    'receipt-proof-codes',
+  );
+  // positive
+  assert.equal(go(disabled, { shutdownWitness: mk() }).ok, true);
+});
+
+test('normal fault-uncertain -> enabled refuses the shutdown witness and code; session exit must match the op', () => {
+  const { fs, r } = faultUncertain();
+  const settled = {
+    ...clone(r),
+    phase: 'enabled',
+    pendingOperation: null,
+    proofCodes: [...r.proofCodes, 'fault-released'],
+  };
+  const w = createShutdownWitness({
+    operationId: uid(90),
+    kind: 'owner-stopped',
+    proof: PROOF,
+    originalLock: lockOf(false),
+    replacementLock: lockOf(true),
+  });
+  assert.equal(
+    writeRunReceipt(RP, r, settled, {
+      fs,
+      slotLock: lockHeld,
+      shutdownWitness: w,
+    }).reason,
+    'shutdown-witness',
+  );
+  assert.equal(
+    writeRunReceipt(
+      RP,
+      r,
+      { ...settled, proofCodes: [...r.proofCodes, 'owner-stopped'] },
+      { fs, slotLock: lockHeld },
+    ).reason,
+    'receipt-proof-codes',
+  );
+  assert.equal(
+    writeRunReceipt(
+      RP,
+      r,
+      { ...settled, proofCodes: [...r.proofCodes, 'invented'] },
+      { fs, slotLock: lockHeld },
+    ).reason,
+    'receipt-proof-codes',
+  );
+  assert.equal(
+    writeRunReceipt(
+      RP,
+      r,
+      { ...settled, phase: 'seeded' },
+      { fs, slotLock: lockHeld },
+    ).reason,
+    'transition-refused',
+  );
+  assert.equal(
+    writeRunReceipt(RP, r, settled, { fs, slotLock: lockHeld }).ok,
+    true,
+  );
+  // no lock at all refuses
+  assert.equal(writeRunReceipt(RP, r, settled, { fs }).reason, 'lock-not-held');
 });
