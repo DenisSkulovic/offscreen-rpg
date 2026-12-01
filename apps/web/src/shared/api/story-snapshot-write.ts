@@ -3,6 +3,14 @@ import type { StorySnapshot } from '@offscreen/story-interface/stories';
 import { queryKeys } from './query-keys';
 import { reconcileStorySnapshot } from './story-snapshot-reconcile';
 import {
+  allocateResourceEpoch,
+  appliedEpochMap,
+  isIssuedResourceEpoch,
+  peekAppliedEpochMap,
+  resetResourceCustodyForTests,
+  snapshotWriteAllowed,
+} from './resource-read-authority';
+import {
   assertClientCapture,
   WebOwnerInactive,
   type OwnerCapture,
@@ -12,33 +20,19 @@ export type SnapshotCompletion = Readonly<{
   capture: OwnerCapture;
   requestEpoch: number;
   snapshot: StorySnapshot;
+  source?: 'read' | 'mutation';
 }>;
-
-/** Per-client state: monotonic issue counter (never reset on suspend) and applied epochs. */
-type ClientEpochState = { nextEpoch: number; applied: Map<string, number> };
-
-const clientStates = new WeakMap<QueryClient, ClientEpochState>();
-
-function stateFor(queryClient: QueryClient): ClientEpochState {
-  let state = clientStates.get(queryClient);
-  if (!state) {
-    state = { nextEpoch: 1, applied: new Map() };
-    clientStates.set(queryClient, state);
-  }
-  return state;
-}
 
 function epochKey(viewerId: string, storyId: string) {
   return `${viewerId}:${storyId}`;
 }
 
 /**
- * Drop applied story epochs for this client. The issue counter is kept so
- * epochs stay monotonic. Without a client this is a no-op (per-client state
- * dies with its QueryClient).
+ * Drop applied story epochs for this client. The issue counter and refusal
+ * watermarks are kept. Without a client this is a no-op.
  */
 export function clearStorySnapshotEpochs(queryClient?: QueryClient) {
-  if (queryClient) clientStates.get(queryClient)?.applied.clear();
+  if (queryClient) peekAppliedEpochMap(queryClient)?.clear();
 }
 
 export function peekStorySnapshotEpoch(
@@ -46,7 +40,7 @@ export function peekStorySnapshotEpoch(
   viewerId: string,
   storyId: string,
 ) {
-  return clientStates.get(queryClient)?.applied.get(epochKey(viewerId, storyId)) ?? 0;
+  return peekAppliedEpochMap(queryClient)?.get(epochKey(viewerId, storyId)) ?? 0;
 }
 
 /**
@@ -58,16 +52,12 @@ export function allocateStorySnapshotEpoch(
   queryClient: QueryClient,
   capture: OwnerCapture,
 ): number {
-  assertClientCapture(queryClient, capture);
-  const state = stateFor(queryClient);
-  const epoch = state.nextEpoch;
-  state.nextEpoch += 1;
-  return epoch;
+  return allocateResourceEpoch(queryClient, capture);
 }
 
-/** Test-only: reset one client's issue counter and applied epochs. */
+/** Test-only: reset one client's whole read-authority custody. */
 export function resetStorySnapshotEpochCounterForTests(queryClient: QueryClient) {
-  clientStates.delete(queryClient);
+  resetResourceCustodyForTests(queryClient);
 }
 
 /**
@@ -83,23 +73,31 @@ export function writeStorySnapshot(
     storyId: string;
     capture: OwnerCapture;
     requestEpoch: number;
+    source?: 'read' | 'mutation';
   },
   next: StorySnapshot,
-): void {
+): boolean {
   assertClientCapture(queryClient, ctx.capture);
-  const state = stateFor(queryClient);
   const { requestEpoch } = ctx;
-  if (
-    !Number.isSafeInteger(requestEpoch) ||
-    requestEpoch < 1 ||
-    requestEpoch >= state.nextEpoch
-  ) {
+  if (!isIssuedResourceEpoch(queryClient, requestEpoch)) {
     throw new WebOwnerInactive('Snapshot epoch was not issued by this client');
   }
+  if (
+    !snapshotWriteAllowed(
+      queryClient,
+      { viewerId: ctx.viewerId, storyId: ctx.storyId, kind: 'snapshot' },
+      requestEpoch,
+      ctx.source ?? 'mutation',
+    )
+  ) {
+    return false;
+  }
+  const applied = appliedEpochMap(queryClient);
+  let accepted = false;
   const key = queryKeys.storySnapshot(ctx.viewerId, ctx.storyId);
   const appliedKey = epochKey(ctx.viewerId, ctx.storyId);
   queryClient.setQueryData(key, (prior: StorySnapshot | undefined) => {
-    const priorEpoch = state.applied.get(appliedKey) ?? 0;
+    const priorEpoch = applied.get(appliedKey) ?? 0;
     const result = reconcileStorySnapshot({
       viewerId: ctx.viewerId,
       storyId: ctx.storyId,
@@ -109,8 +107,10 @@ export function writeStorySnapshot(
       nextEpoch: requestEpoch,
     });
     if (result.accepted) {
-      state.applied.set(appliedKey, result.epoch);
+      applied.set(appliedKey, result.epoch);
+      accepted = true;
     }
     return result.snapshot;
   });
+  return accepted;
 }
