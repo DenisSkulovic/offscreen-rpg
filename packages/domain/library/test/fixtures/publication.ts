@@ -16,7 +16,9 @@ import {
   loadFixtureOperationForUpdate,
   lockFixtureAllocationGate,
   lockFixtureOwnerForShare,
+  assertFixtureUpdateFits,
 } from './admission.js';
+import { assertFixtureRowFits } from './row-accounting.js';
 import { canonicalKnowledgeViewText } from './canonical.js';
 import { assertSceneReplayExact } from './lifecycle-checks.js';
 
@@ -171,6 +173,20 @@ export async function publishFixtureCaller(
   const adoptionRefsCanonical = JSON.stringify(adoption.receipt);
   const postViewCanonical = canonicalKnowledgeViewText(adoption.view);
 
+  assertFixtureRowFits('fixture_scene', {
+    id: operation.sceneId,
+    campaignId: operation.campaignId,
+    ownerId: operation.ownerId,
+    operationId: operation.id,
+    sequence,
+    postView: postViewCanonical,
+    resultRef: input.result.id,
+    resultDigest: input.result.digest,
+    preparedRef: input.prepared.id,
+    preparedDigest: input.prepared.digest,
+    passageHandle: passageHandleCanonical,
+    adoptionRefs: adoptionRefsCanonical,
+  });
   await tx.execute(
     sql`INSERT INTO fixture_scene (
           id, campaign_id, owner_id, operation_id, sequence,
@@ -191,6 +207,12 @@ export async function publishFixtureCaller(
         )` as never,
   );
 
+  await assertFixtureUpdateFits(
+    tx,
+    'fixture_campaign',
+    { id: operation.campaignId, ownerId: operation.ownerId },
+    { currentView: postViewCanonical, publishedSceneId: operation.sceneId, activeOperationId: null },
+  );
   await tx.execute(
     sql`UPDATE fixture_campaign
         SET current_view = ${postViewCanonical},
@@ -199,6 +221,7 @@ export async function publishFixtureCaller(
         WHERE id = ${operation.campaignId} AND owner_id = ${operation.ownerId}` as never,
   );
 
+  await assertFixtureUpdateFits(tx, 'fixture_operation', { id: operation.id }, { phase: 'published' });
   await tx.execute(
     sql`UPDATE fixture_operation
         SET phase = 'published'

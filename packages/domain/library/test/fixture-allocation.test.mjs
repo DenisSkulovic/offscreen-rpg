@@ -61,7 +61,7 @@ test('fixed constant: operation group is exactly 1776 KiB and sums to the PROOF 
 test('caller-supplied operation-group size is gone from the signatures and ignored', async () => {
   const { tx, log } = recorder({ 'FROM fixture_owner': [{ id: 'o', enabled: true, epoch: 0 }] });
   const row = await reserveContinuationIntent(tx, {
-    ownerId: 'o', clientKey: 'k', intentId: id(1), requestCanonical: '{}', requestDigest: hex('a'),
+    ownerId: 'o', clientKey: 'k', intentId: id(1), requestCanonical: '[]', requestDigest: hex('a'),
     sourceCapture: '{}', issuerCapture: '[]', reservedOperationId: id(2), operationGroupBytes: 1n,
   });
   assert.equal(row.originalOperationGroupBytes, BigInt(GROUP));
@@ -124,9 +124,9 @@ test('permission exact replay precedes count/charge; changed immutable field con
   await assert.rejects(() => createFixturePublisherPermission(bad.tx, permInput), code('conflict'));
 });
 
-const common = { ownerId: 'o', clientKey: 'k', intentId: id(1), requestCanonical: '{"a":1}', requestDigest: hex('a'),
+const common = { ownerId: 'o', clientKey: 'k', intentId: id(1), requestCanonical: '["a",1]', requestDigest: hex('a'),
   sourceCapture: '{"s":1}', issuerCapture: '[]' };
-const stored = (extra) => ({ id: id(1), owner_id: 'o', client_key: 'k', state: 'reserved', original_request: '{"a":1}', request_digest: hex('a'),
+const stored = (extra) => ({ id: id(1), owner_id: 'o', client_key: 'k', state: 'reserved', original_request: '["a",1]', request_digest: hex('a'),
   reserved_operation_id: null, reserved_campaign_id: null, reserved_reference_release_id: null, source_capture: '{"s":1}',
   issuer_capture: '[]', original_operation_group_bytes: null, ...extra });
 const ownerOk = { 'FROM fixture_owner': [{ id: 'o', enabled: true, epoch: 0 }] };
@@ -149,7 +149,7 @@ test('intent replay compares every immutable field; exact replay has no charge; 
     assert.equal(out.kind, name);
     assert.deepEqual(mutating(r.log), [], name);
   }
-  const variants = [{ requestCanonical: '{"a":2}' }, { requestDigest: hex('b') }, { sourceCapture: '{"s":2}' }, { issuerCapture: '[1]' }, { intentId: id(77) }];
+  const variants = [{ requestCanonical: '["a",2]' }, { requestDigest: hex('b') }, { sourceCapture: '{"s":2}' }, { issuerCapture: '[1]' }, { intentId: id(77) }];
   for (const [name, run, row] of cases.slice(1)) {
     for (const v of variants) {
       const r = recorder({ ...ownerOk, 'FROM fixture_intent': [row] });

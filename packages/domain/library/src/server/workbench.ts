@@ -54,6 +54,17 @@ import {
   type StoredCharge,
 } from '../internal/capacity.js';
 import { validateCurrentGrants } from '../internal/grants.js';
+import { assertProspectiveRowFits, assertRowFits } from '../internal/row-accounting.js';
+import {
+  assertBoundedExecutorId,
+  assertBoundedOutcomeCode,
+  assertMutationUpdate,
+  maxActiveArtifactRow,
+  maxArtifactVersionRow,
+  maxMutationRow,
+  maxStageRow,
+  precheckMaxShape,
+} from '../internal/row-shapes.js';
 import { selectEvidenceMember } from '../internal/selection.js';
 import {
   DocumentVersioningError,
@@ -104,6 +115,7 @@ import {
   libraryArtifactVersion,
   libraryAttachmentSet,
   libraryBudgetCharge,
+  libraryFixtureBudget,
   libraryMemberSlot,
   libraryMemberVersion,
   libraryMutation,
@@ -420,18 +432,29 @@ function requiresCreativePermission(mutation: Mutation): boolean {
   );
 }
 
-async function verifyOperationCharge(
+/** Exported only as a narrow test seam (not part of the package entrypoint). */
+export async function verifyOperationCharge(
   tx: Transaction,
   binding: EligibleBinding,
   operationId: UUID,
 ): Promise<void> {
   const budgetId = binding.reservation.budgetId;
+  // Plain reads inside the existing transaction: no new lock, lock order unchanged.
+  const [budgetRow] = await libraryQuery(tx)
+    .select()
+    .from(libraryFixtureBudget)
+    .where(eq(libraryFixtureBudget.id, budgetId));
+  if (budgetRow === undefined) {
+    throw new LibraryError('not-found');
+  }
+  assertRowFits('library_fixture_budget', budgetRow);
   const rows = await libraryQuery(tx)
     .select()
     .from(libraryBudgetCharge)
     .where(eq(libraryBudgetCharge.budgetId, budgetId));
   let partition = createBudgetPartition(budgetId);
   for (const row of rows) {
+    assertRowFits('library_budget_charge', row);
     const stored: StoredCharge = {
       budgetId: row.budgetId,
       kind: row.chargeKind as StoredCharge['kind'],
@@ -1045,27 +1068,82 @@ function factsFromStoredMetadata(metadata: unknown): EvidenceTargetFacts {
   return { role: meta.role, authority: meta.authority };
 }
 
-async function loadMemberBaseTargetFacts(
+/** Real persisted metadata columns of library_member_version (typed Drizzle declaration). */
+export const MEMBER_VERSION_METADATA_COLUMNS = {
+  libraryId: libraryMemberVersion.libraryId,
+  slotId: libraryMemberVersion.slotId,
+  id: libraryMemberVersion.id,
+  title: libraryMemberVersion.title,
+  role: libraryMemberVersion.role,
+  authority: libraryMemberVersion.authority,
+  visibility: libraryMemberVersion.visibility,
+  provenance: libraryMemberVersion.provenance,
+} as const;
+
+/**
+ * Load the exact immutable member version (library_id, id; optionally slot_id) and
+ * reconstruct its MemberMetadata from the real columns. Same read, no new lock.
+ */
+export async function loadMemberVersionMetadata(
+  tx: Transaction,
+  libraryId: UUID,
+  versionId: UUID,
+  expectedSlotId?: UUID,
+): Promise<ReturnType<typeof parseMemberMetadata>> {
+  const rows = await libraryQuery(tx)
+    .select(MEMBER_VERSION_METADATA_COLUMNS)
+    .from(libraryMemberVersion)
+    .where(
+      and(
+        eq(libraryMemberVersion.libraryId, libraryId),
+        eq(libraryMemberVersion.id, versionId),
+      ),
+    );
+  if (rows.length !== 1 || rows[0] === undefined) {
+    throw new LibraryError('not-found');
+  }
+  const row = rows[0] as Record<string, unknown>;
+  for (const key of Object.keys(MEMBER_VERSION_METADATA_COLUMNS)) {
+    if (!Object.prototype.hasOwnProperty.call(row, key) || row[key] === undefined || row[key] === null) {
+      throw new LibraryError('corrupt');
+    }
+  }
+  if (
+    String(row.libraryId) !== libraryId ||
+    String(row.id) !== versionId ||
+    (expectedSlotId !== undefined && String(row.slotId) !== expectedSlotId)
+  ) {
+    throw new LibraryError('corrupt');
+  }
+  try {
+    return parseMemberMetadata({
+      role: row.role,
+      authority: row.authority,
+      visibility: row.visibility,
+      title: row.title,
+      provenance: row.provenance,
+    });
+  } catch {
+    throw new LibraryError('corrupt');
+  }
+}
+
+export async function loadMemberBaseTargetFacts(
   tx: Transaction,
   _stageId: UUID,
   view: KnowledgeView,
   handle: SourceHandle,
 ): Promise<EvidenceTargetFacts> {
-  const result = await libraryQuery(tx).execute(sql`
-    SELECT metadata
-    FROM library_member_version
-    WHERE library_id = ${view.storyRoot.libraryId}
-      AND id = ${handle.memberVersionId}
-  `);
-  const rows = result.rows as Array<Record<string, unknown>>;
-  if (rows.length !== 1 || rows[0] === undefined) {
-    throw new LibraryError('not-found');
-  }
-  return factsFromStoredMetadata(rows[0].metadata);
+  const meta = await loadMemberVersionMetadata(
+    tx,
+    view.storyRoot.libraryId as UUID,
+    handle.memberVersionId as UUID,
+  );
+  return { role: meta.role, authority: meta.authority };
 }
 
 /** Resolve target facts from the pending mutation's exact immutable base binding. */
-async function resolvePendingTargetFacts(
+export async function resolvePendingTargetFacts(
   tx: Transaction,
   stageId: UUID,
   mutationRow: typeof libraryMutation.$inferSelect,
@@ -1078,17 +1156,13 @@ async function resolvePendingTargetFacts(
     if (mutationRow.baseLibraryId === null || mutationRow.baseMemberVersionId === null) {
       throw new LibraryError('corrupt');
     }
-    const result = await libraryQuery(tx).execute(sql`
-      SELECT metadata
-      FROM library_member_version
-      WHERE library_id = ${mutationRow.baseLibraryId}
-        AND id = ${mutationRow.baseMemberVersionId}
-    `);
-    const rows = result.rows as Array<Record<string, unknown>>;
-    if (rows.length !== 1 || rows[0] === undefined) {
-      throw new LibraryError('not-found');
-    }
-    return factsFromStoredMetadata(rows[0].metadata);
+    const meta = await loadMemberVersionMetadata(
+      tx,
+      mutationRow.baseLibraryId as UUID,
+      mutationRow.baseMemberVersionId as UUID,
+      mutationRow.baseSlotId === null ? undefined : (mutationRow.baseSlotId as UUID),
+    );
+    return { role: meta.role, authority: meta.authority };
   }
   if (mutation.kind === 'revise-candidate') {
     if (mutationRow.baseArtifactId === null || mutationRow.baseArtifactVersionId === null) {
@@ -1163,6 +1237,69 @@ type MutationTransactionInput = CapturedMissionMutationInput &
     remainingMs: number;
     discardOnly: boolean;
   }>;
+
+/**
+ * LIB-E1-R06 T02: before the reservation insert (and so before any permit issuance or origin),
+ * prove the MAXIMUM retained shape of the mutation row (both attempts, max confirmed ref, max
+ * executor/outcome), the eventual artifact version, active pointer and stage rows fit their caps.
+ */
+export async function precheckMutationReservation(
+  tx: Transaction,
+  stageRow: typeof libraryStage.$inferSelect,
+  mutationValues: Readonly<Record<string, unknown>>,
+  mutation: Mutation,
+  reserved: ReservedMutationIds,
+  executorId: string,
+): Promise<void> {
+  assertBoundedExecutorId(executorId);
+  precheckMaxShape('library_mutation', maxMutationRow(mutationValues));
+  precheckMaxShape('library_stage', maxStageRow(stageRow));
+  if (mutation.kind === 'discard') {
+    return;
+  }
+  // The SAME exact algorithm settlement runs, over the ACTUAL retained base rows (metadata, path,
+  // bindings) under the already-held stage lock. Only not-yet-issued identities are placeholders
+  // (maxArtifactVersionRow: revisionId/generation); no role/title/path value is fabricated.
+  const write = await resolveArtifactVersionWrite(
+    tx,
+    stageRow.id as UUID,
+    mutationValues as unknown as typeof libraryMutation.$inferSelect,
+    mutation,
+  );
+  const targetPath = write.targetPath;
+  const targetSlotId = write.targetSlotId;
+  const version = {
+    stageId: stageRow.id,
+    artifactId: reserved.artifactId,
+    versionId: reserved.versionId,
+    kind: write.kind,
+    scopeId: stageRow.storyScopeId,
+    documentId: reserved.documentId,
+    revisionId: '',
+    generation: 0n,
+    targetPath,
+    targetSlotId,
+    targetBaseLibraryId: write.targetBaseLibraryId,
+    targetBaseSlotId: write.targetBaseSlotId,
+    targetBaseVersionId: write.targetBaseVersionId,
+    baseRootLibraryId: null,
+    baseRootOrdinal: null,
+    baseRootId: null,
+    metadata: write.metadata,
+    creatingInvocationId: mutationValues.invocationId,
+  };
+  precheckMaxShape('library_artifact_version', maxArtifactVersionRow(version));
+  precheckMaxShape(
+    'library_active_artifact',
+    maxActiveArtifactRow({
+      stageId: stageRow.id,
+      artifactId: reserved.artifactId,
+      versionId: reserved.versionId,
+      targetPath,
+      targetSlotId,
+    }),
+  );
+}
 
 async function runMutationReserveTransaction(
   deps: WorkbenchDependencies,
@@ -1317,6 +1454,8 @@ async function runMutationReserveTransaction(
           stageRow.pendingInvocationId === request.invocationId
             ? null
             : stageRow.pendingInvocationId;
+        const fence = newFence;
+        assertProspectiveRowFits('library_stage', stageRow, { fence, pendingInvocationId: pendingPointer });
         await libraryQuery(tx)
           .update(libraryStage)
           .set({
@@ -1324,7 +1463,7 @@ async function runMutationReserveTransaction(
             pendingInvocationId: pendingPointer,
           })
           .where(eq(libraryStage.id, stageRow.id));
-        await libraryQuery(tx).insert(libraryMutation).values({
+        const discardValues = {
           stageId: stageRow.id,
           invocationId: request.invocationId,
           requestDigest: commitment.digest,
@@ -1349,7 +1488,10 @@ async function runMutationReserveTransaction(
           outcomeCode: null,
           attemptCount: 0,
           permitState: [],
-        });
+        };
+        assertRowFits('library_mutation', maxMutationRow(discardValues));
+        assertRowFits('library_mutation', discardValues);
+        await libraryQuery(tx).insert(libraryMutation).values(discardValues);
         return {
           disposition: 'discarded',
           invocationId: request.invocationId,
@@ -1401,7 +1543,7 @@ async function runMutationReserveTransaction(
         storyAttachmentId,
       );
 
-      await libraryQuery(tx).insert(libraryMutation).values({
+      const reserveValues = {
         stageId: stageRow.id,
         invocationId: request.invocationId,
         requestDigest: commitment.digest,
@@ -1429,8 +1571,19 @@ async function runMutationReserveTransaction(
             commitment.digest,
           ),
         ],
-      });
+      };
+      await precheckMutationReservation(
+        tx,
+        stageRow,
+        reserveValues,
+        request.mutation,
+        reserved,
+        deps.executor.executorId,
+      );
+      assertRowFits('library_mutation', reserveValues);
+      await libraryQuery(tx).insert(libraryMutation).values(reserveValues);
 
+      assertProspectiveRowFits('library_stage', stageRow, { pendingInvocationId: request.invocationId });
       await libraryQuery(tx)
         .update(libraryStage)
         .set({ pendingInvocationId: request.invocationId })
@@ -1963,6 +2116,7 @@ async function issueConfirmedMutationPermit(
           if (existingAttempt !== undefined && existingAttempt.state === 'verified') {
             throw new LibraryError('not-eligible');
           }
+          assertBoundedExecutorId(deps.executor.executorId);
           const issued = issuePermit(slot, {
             executorId: deps.executor.executorId,
             attemptId: parseUuid(randomUUID()),
@@ -1975,6 +2129,10 @@ async function issueConfirmedMutationPermit(
           }
           permitId = attempt.permitId;
           attemptNumber = attempt.attemptNumber;
+          assertMutationUpdate(currentRow, {
+              permitState: [slot],
+              attemptCount: maxMutationAttemptCount(slot),
+            });
           await libraryQuery(tx)
             .update(libraryMutation)
             .set({
@@ -2083,11 +2241,16 @@ async function persistReturnedMutationPermit(
       if (current.state !== 'issued') {
         throw new LibraryError('conflict');
       }
+      assertBoundedOutcomeCode(outcomeCode);
       const nextSlot = markEffectReturned(slot, {
         permitId,
         executorId: deps.executor.executorId,
         outcomeCode,
       });
+      assertMutationUpdate(row, {
+          permitState: [nextSlot],
+          attemptCount: maxMutationAttemptCount(nextSlot),
+        });
       await libraryQuery(tx)
         .update(libraryMutation)
         .set({
@@ -2130,6 +2293,11 @@ async function quarantineMutationPermit(
       }
       const slot = parseMutationPermitState(row.permitState, row);
       const nextSlot = quarantineEffectSlot(slot, expected);
+      assertMutationUpdate(row, {
+          status: 'quarantined',
+          permitState: [nextSlot],
+          attemptCount: maxMutationAttemptCount(nextSlot),
+        });
       await libraryQuery(tx)
         .update(libraryMutation)
         .set({
@@ -2610,7 +2778,7 @@ type ResolvedArtifactVersionWrite = Readonly<{
   metadata: unknown;
 }>;
 
-async function resolveArtifactVersionWrite(
+export async function resolveArtifactVersionWrite(
   tx: Transaction,
   stageId: UUID,
   mutationRow: typeof libraryMutation.$inferSelect,
@@ -2675,17 +2843,12 @@ async function resolveArtifactVersionWrite(
         mutationRow.baseLibraryId as UUID,
         mutationRow.baseSlotId as UUID,
       );
-      const priorVersion = await libraryQuery(tx).execute(sql`
-        SELECT metadata
-        FROM library_member_version
-        WHERE library_id = ${mutationRow.baseLibraryId}
-          AND id = ${mutationRow.baseMemberVersionId}
-      `);
-      const priorRows = priorVersion.rows as Array<Record<string, unknown>>;
-      if (priorRows.length !== 1 || priorRows[0] === undefined) {
-        throw new LibraryError('not-found');
-      }
-      const priorMeta = parseMemberMetadata(priorRows[0].metadata);
+      const priorMeta = await loadMemberVersionMetadata(
+        tx,
+        mutationRow.baseLibraryId as UUID,
+        mutationRow.baseMemberVersionId as UUID,
+        mutationRow.baseSlotId as UUID,
+      );
       return {
         kind: 'candidate',
         targetPath: path,
@@ -2954,6 +3117,11 @@ async function runMutationSettleTransaction(
             permitId: fenced.permitId,
             attemptNumber: fenced.attemptNumber,
           });
+          assertMutationUpdate(mutationRow, {
+              status: 'quarantined',
+              permitState: [quarantinedSlot],
+              attemptCount: maxMutationAttemptCount(quarantinedSlot),
+            });
           await libraryQuery(tx)
             .update(libraryMutation)
             .set({
@@ -3042,7 +3210,7 @@ async function runMutationSettleTransaction(
         );
         const newFence = stageRow.fence + 1;
 
-        await libraryQuery(tx).insert(libraryArtifactVersion).values({
+        const versionValues = {
           stageId: stageRow.id,
           artifactId,
           versionId,
@@ -3061,7 +3229,9 @@ async function runMutationSettleTransaction(
           baseRootId: null,
           metadata: versionWrite.metadata,
           creatingInvocationId: request.invocationId,
-        });
+        };
+        assertRowFits('library_artifact_version', versionValues);
+        await libraryQuery(tx).insert(libraryArtifactVersion).values(versionValues);
 
         const [existingPointer] = await libraryQuery(tx)
           .select()
@@ -3073,14 +3243,21 @@ async function runMutationSettleTransaction(
             ),
           );
         if (existingPointer === undefined) {
-          await libraryQuery(tx).insert(libraryActiveArtifact).values({
+          const pointerValues = {
             stageId: stageRow.id,
             artifactId,
             versionId,
             targetPath: versionWrite.targetPath,
             targetSlotId: versionWrite.targetSlotId,
-          });
+          };
+          assertRowFits('library_active_artifact', pointerValues);
+          await libraryQuery(tx).insert(libraryActiveArtifact).values(pointerValues);
         } else {
+          assertProspectiveRowFits('library_active_artifact', existingPointer, {
+            versionId,
+            targetPath: versionWrite.targetPath,
+            targetSlotId: versionWrite.targetSlotId,
+          });
           await libraryQuery(tx)
             .update(libraryActiveArtifact)
             .set({
@@ -3100,6 +3277,7 @@ async function runMutationSettleTransaction(
           stageRow.pendingInvocationId === request.invocationId
             ? null
             : stageRow.pendingInvocationId;
+        assertProspectiveRowFits('library_stage', stageRow, { fence: newFence, pendingInvocationId: pendingPointer });
         await libraryQuery(tx)
           .update(libraryStage)
           .set({
@@ -3107,6 +3285,14 @@ async function runMutationSettleTransaction(
             pendingInvocationId: pendingPointer,
           })
           .where(eq(libraryStage.id, stageRow.id));
+
+        assertMutationUpdate(mutationRow, {
+            status: 'applied',
+            settledFence: newFence,
+            settledDigest: commitment.digest,
+            permitState: [slot],
+            attemptCount: maxMutationAttemptCount(slot),
+          });
 
         await libraryQuery(tx)
           .update(libraryMutation)
@@ -3417,6 +3603,7 @@ async function issueRecoveredMutationPermit(
           );
         }
 
+        assertBoundedExecutorId(deps.executor.executorId);
         const permitId = parseUuid(randomUUID());
         const attemptId = parseUuid(randomUUID());
         const issued = recoverIssuePermit(slot, slotRecoveryKey(slot), deps.executor, {
@@ -3429,6 +3616,11 @@ async function issueRecoveredMutationPermit(
         if (attempt === undefined || attempt.state !== 'issued') {
           throw new LibraryError('corrupt');
         }
+
+        assertMutationUpdate(mutationRow, {
+            permitState: [confirmed],
+            attemptCount: maxMutationAttemptCount(confirmed),
+          });
 
         await libraryQuery(tx)
           .update(libraryMutation)
@@ -3642,6 +3834,7 @@ export async function abandonMutation(
 
         // Clear only the verified matching pointer; all receipts and attempt
         // history stay retained.
+        assertProspectiveRowFits('library_stage', stageRow, { state: 'abandoned', pendingInvocationId: null });
         await libraryQuery(tx)
           .update(libraryStage)
           .set({
@@ -3654,6 +3847,11 @@ export async function abandonMutation(
               eq(libraryStage.pendingInvocationId, parsedKey.originalId),
             ),
           );
+
+        assertMutationUpdate(mutationRow, {
+            permitState: [abandonedSlot],
+            attemptCount: maxMutationAttemptCount(abandonedSlot),
+          });
 
         await libraryQuery(tx)
           .update(libraryMutation)
@@ -4188,6 +4386,19 @@ export async function verifySealBody(
     evidence: capture.validated.evidence,
   });
 
+  // LIB-E1-R06 T02: full prospective seal row (exact aggregate selected evidence) before commit.
+  assertRowFits('library_seal', {
+    stageId: capture.validated.stageId,
+    id: reservedSealId,
+    digest: sealCommitment.digest,
+    fence: capture.validated.fence,
+    bodyRefId: capture.validated.body.id,
+    bodyDigest: capture.validated.body.digest,
+    selectedArtifactVersions: selectedForCommitment,
+    capturedGrantTuples: capture.grants,
+    evidence: capture.validated.evidence,
+  });
+
   return {
     body: capture.validated.body,
     scope,
@@ -4456,7 +4667,7 @@ async function runCommitSealTransaction(
       throw new LibraryError('corrupt');
     }
 
-    await libraryQuery(tx).insert(librarySeal).values({
+    const sealValues = {
       stageId: stageRow.id,
       id: captured.reservedSealId,
       digest: sealCommitment.digest,
@@ -4466,8 +4677,11 @@ async function runCommitSealTransaction(
       selectedArtifactVersions: captured.selected,
       capturedGrantTuples: captured.capturedGrantTuples,
       evidence: captured.evidence,
-    });
+    };
+    assertRowFits('library_seal', sealValues);
+    await libraryQuery(tx).insert(librarySeal).values(sealValues);
 
+    assertProspectiveRowFits('library_stage', stageRow, { state: 'sealed' });
     await libraryQuery(tx)
       .update(libraryStage)
       .set({ state: 'sealed' })

@@ -20,7 +20,7 @@ describe('LIB-E1-R03 T01 mutation custody (source-level)', () => {
 
   it('discard binds the exact target and reserves no new version identity', () => {
     const start = workbench.indexOf("status: 'discarded',");
-    const block = workbench.slice(workbench.lastIndexOf('.values({', start), start);
+    const block = workbench.slice(workbench.lastIndexOf('const discardValues = {', start), start);
     assert.match(block, /reservedArtifactId: request\.mutation\.artifact\.artifactId/);
     assert.match(block, /reservedDocumentId: null/);
     assert.match(block, /reservedArtifactVersionId: null/);

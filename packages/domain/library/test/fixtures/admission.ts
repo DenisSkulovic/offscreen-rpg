@@ -1,4 +1,9 @@
 import { sql } from 'drizzle-orm';
+import {
+  FIXTURE_COLUMNS,
+  assertFixtureProspectiveRowFits,
+  assertFixtureRowFits,
+} from './row-accounting.js';
 import type { Transaction } from '@offscreen/db';
 import type {
   AccountId,
@@ -118,6 +123,34 @@ function fail(code: 'not-found' | 'conflict' | 'not-eligible' | 'limit-exceeded'
   throw new LibraryError(code);
 }
 
+/**
+ * Reads the ACTUAL current row (by registered key columns) and validates current + changes
+ * against the fixture row cap BEFORE the caller's UPDATE. Runs inside the caller's lock scope.
+ */
+export async function assertFixtureUpdateFits(
+  tx: Transaction,
+  table: string,
+  key: Readonly<Record<string, unknown>>,
+  changes: Readonly<Record<string, unknown>>,
+): Promise<void> {
+  const cols = FIXTURE_COLUMNS[table];
+  if (cols === undefined) fail('corrupt');
+  const byKey = new Map(cols.map((c) => [c[0], c]));
+  const conds = Object.entries(key).map(([k, v]) => {
+    const spec = byKey.get(k);
+    if (spec === undefined) fail('corrupt');
+    return sql`${sql.raw(spec[1])} = ${v as never}`;
+  });
+  const row = await queryOne(
+    tx,
+    sql`SELECT ${sql.raw(cols.map((c) => c[1]).join(', '))} FROM ${sql.raw(table)} WHERE ${sql.join(conds, sql` AND `)}`,
+  );
+  if (row === null) fail('not-found');
+  const current: Record<string, unknown> = {};
+  for (const [k, n] of cols.map((c) => [c[0], c[1]] as const)) current[k] = row[n];
+  assertFixtureProspectiveRowFits(table, current, changes);
+}
+
 export async function lockFixtureAllocationGate(tx: Transaction): Promise<AllocationCounters> {
   const row = await queryOne(
     tx,
@@ -201,6 +234,7 @@ async function applyAllocationCharge(tx: Transaction, charge: AllocationCharge):
   const reference = next.referenceReservedCount;
   const operation = next.operationReservedCount;
   const campaign = next.campaignReservedCount;
+  assertFixtureProspectiveRowFits('fixture_allocation', { id: 1, ...gate }, { ...next });
   await exec(tx, sql`
     UPDATE fixture_allocation
     SET used_bytes = ${nextUsed.toString()}::bigint,
@@ -260,6 +294,7 @@ export async function createFixtureOwner(tx: Transaction, ownerId: AccountId): P
     };
   }
   await applyAllocationCharge(tx, FIXTURE_ALLOCATION_CHARGES.owner);
+  assertFixtureRowFits('fixture_owner', { id: ownerId, enabled: true, epoch: 0 });
   await exec(tx, sql`
     INSERT INTO fixture_owner (id, enabled, epoch) VALUES (${ownerId}, true, 0)
   `);
@@ -335,6 +370,17 @@ export async function createFixturePublisherPermission(
     fail('limit-exceeded');
   }
   await applyAllocationCharge(tx, FIXTURE_ALLOCATION_CHARGES.permission);
+  assertFixtureRowFits('fixture_publisher_permission', {
+    id: input.permissionId,
+    ownerId: input.ownerId,
+    permissionKind: input.permissionKind,
+    purpose: input.purpose,
+    collectionId: input.collectionId,
+    releaseId: input.releaseId ?? null,
+    reservedCollectionId: input.reservedCollectionId ?? null,
+    enabled: true,
+    epoch,
+  });
   await exec(tx, sql`
     INSERT INTO fixture_publisher_permission (
       id, owner_id, permission_kind, purpose, collection_id, release_id,
@@ -371,7 +417,7 @@ export async function advanceFixturePermissionEpoch(
 ): Promise<{ permissionId: UUID; epoch: number }> {
   const row = await queryOne(
     tx,
-    sql`SELECT id, epoch FROM fixture_publisher_permission WHERE id = ${permissionId} FOR UPDATE`,
+    sql`SELECT id, owner_id, permission_kind, purpose, collection_id, release_id, reserved_collection_id, enabled, epoch FROM fixture_publisher_permission WHERE id = ${permissionId} FOR UPDATE`,
   );
   if (row === null) {
     fail('not-found');
@@ -379,6 +425,21 @@ export async function advanceFixturePermissionEpoch(
   if (Number(row.epoch) !== expectedEpoch) {
     fail('conflict');
   }
+  assertFixtureProspectiveRowFits(
+    'fixture_publisher_permission',
+    {
+      id: row.id,
+      ownerId: row.owner_id,
+      permissionKind: row.permission_kind,
+      purpose: row.purpose,
+      collectionId: row.collection_id,
+      releaseId: row.release_id,
+      reservedCollectionId: row.reserved_collection_id,
+      enabled: Boolean(row.enabled),
+      epoch: Number(row.epoch),
+    },
+    { epoch: expectedEpoch + 1 },
+  );
   await exec(tx, sql`
     UPDATE fixture_publisher_permission SET epoch = ${expectedEpoch + 1} WHERE id = ${permissionId}
   `);
@@ -394,6 +455,7 @@ export async function disableFixtureOwner(
   if (owner.epoch !== expectedEpoch) {
     fail('conflict');
   }
+  assertFixtureProspectiveRowFits('fixture_owner', owner, { enabled: false, epoch: expectedEpoch + 1 });
   await exec(tx, sql`
     UPDATE fixture_owner SET enabled = false, epoch = ${expectedEpoch + 1} WHERE id = ${ownerId}
   `);
@@ -525,6 +587,13 @@ export async function reserveOpeningIntent(
   }
   const groupBytes = FIXED_GROUP_BYTES;
   await applyAllocationCharge(tx, FIXTURE_ALLOCATION_CHARGES.opening);
+  assertFixtureRowFits('fixture_intent', {
+    id: input.intentId, ownerId: input.ownerId, clientKey: input.clientKey, kind: 'opening', state: 'reserved',
+    originalRequest: input.requestCanonical, requestDigest: input.requestDigest,
+    reservedOperationId: input.reservedOperationId, reservedCampaignId: input.reservedCampaignId,
+    reservedReferenceReleaseId: null, sourceCapture: input.sourceCapture, issuerCapture: input.issuerCapture,
+    authorClientKey: null, expectedPredecessorDigest: null, originalOperationGroupBytes: groupBytes,
+  });
   await exec(tx, sql`
     INSERT INTO fixture_intent (
       id, owner_id, client_key, kind, state, original_request, request_digest,
@@ -585,6 +654,15 @@ export async function reserveReferenceIntent(
     return replayExisting(existing, expected);
   }
   await applyAllocationCharge(tx, FIXTURE_ALLOCATION_CHARGES.reference);
+  assertFixtureRowFits('fixture_intent', {
+    id: input.intentId, ownerId: input.ownerId, clientKey: input.clientKey, kind: 'reference', state: 'reserved',
+    originalRequest: input.requestCanonical, requestDigest: input.requestDigest,
+    reservedOperationId: null, reservedCampaignId: null,
+    reservedReferenceReleaseId: input.reservedReferenceReleaseId,
+    sourceCapture: input.sourceCapture, issuerCapture: input.issuerCapture,
+    authorClientKey: input.authorClientKey ?? null,
+    expectedPredecessorDigest: input.expectedPredecessorDigest ?? null, originalOperationGroupBytes: null,
+  });
   await exec(tx, sql`
     INSERT INTO fixture_intent (
       id, owner_id, client_key, kind, state, original_request, request_digest,
@@ -644,6 +722,13 @@ export async function reserveContinuationIntent(
   }
   const groupBytes = FIXED_GROUP_BYTES;
   await applyAllocationCharge(tx, FIXTURE_ALLOCATION_CHARGES.continuation);
+  assertFixtureRowFits('fixture_intent', {
+    id: input.intentId, ownerId: input.ownerId, clientKey: input.clientKey, kind: 'continuation', state: 'reserved',
+    originalRequest: input.requestCanonical, requestDigest: input.requestDigest,
+    reservedOperationId: input.reservedOperationId, reservedCampaignId: null,
+    reservedReferenceReleaseId: null, sourceCapture: input.sourceCapture, issuerCapture: input.issuerCapture,
+    authorClientKey: null, expectedPredecessorDigest: null, originalOperationGroupBytes: groupBytes,
+  });
   await exec(tx, sql`
     INSERT INTO fixture_intent (
       id, owner_id, client_key, kind, state, original_request, request_digest,
@@ -763,6 +848,12 @@ export async function insertAdmittingOperation(
 ): Promise<FixtureOperationRow> {
   const baseViewDigest = fixtureSha256Hex(input.baseViewCanonical);
   const grantVectorDigest = fixtureSha256Hex(input.grantVectorCanonical);
+  assertFixtureRowFits('fixture_operation', {
+    id: input.operationId, campaignId: input.campaignId, ownerId: input.ownerId, sceneId: input.sceneId,
+    reservedMissionId: input.missionId, baseView: input.baseViewCanonical, baseViewDigest,
+    grantVector: input.grantVectorCanonical, grantVectorDigest, budgetId: input.budgetId,
+    phase: 'admitting', resultBindingDigest: null, intentId: input.intentId,
+  });
   await exec(tx, sql`
     INSERT INTO fixture_operation (
       id, campaign_id, owner_id, scene_id, reserved_mission_id, base_view, base_view_digest,

@@ -1,6 +1,7 @@
 import type { Sha256, UUID } from '../contracts/index.js';
 import { LibraryError } from '../server/capture.js';
 import type { ExecutorContext } from '../server/access.js';
+import { assertBoundedExecutorId, assertBoundedOutcomeCode } from './row-shapes.js';
 
 export type RecoveryKey = Readonly<{
   originalId: UUID;
@@ -146,6 +147,7 @@ function assertRecoveryEligible(
 }
 
 export function issuePermit(slot: EffectSlot, input: IssuePermitInput): EffectSlot {
+  assertBoundedExecutorId(input.executorId);
   assertActiveDisposition(slot);
   if (input.recoveryKey !== undefined) {
     assertRecoveryDigest(slot, input.recoveryKey);
@@ -279,6 +281,8 @@ export function authorizeOriginPermit(
 }
 
 export function markEffectReturned(slot: EffectSlot, input: ReturnEffectInput): EffectSlot {
+  assertBoundedExecutorId(input.executorId);
+  assertBoundedOutcomeCode(input.outcomeCode);
   assertActiveDisposition(slot);
   const current = latestAttempt(slot);
   if (current === undefined || current.state !== 'issued') {

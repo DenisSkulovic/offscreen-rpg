@@ -116,10 +116,13 @@ test('phase transitions are closed; no arbitrary setter; scene replay exact', ()
 
 // ---- recording-tx call-order test (stub transaction + stub service; no database) ----
 function sqlText(statement) {
-  return statement.queryChunks
-    .map((c) => (c && Array.isArray(c.value) ? c.value.join('') : '?'))
-    .join('')
-    .replace(/\s+/g, ' ');
+  // Flatten nested SQL fragments (sql.raw / sql.join) so table and column names stay visible.
+  const flat = (chunk) => {
+    if (chunk && Array.isArray(chunk.value)) return chunk.value.join('');
+    if (chunk && Array.isArray(chunk.queryChunks)) return chunk.queryChunks.map(flat).join('');
+    return '?';
+  };
+  return flat(statement).replace(/\s+/g, ' ');
 }
 
 function openingFixture({ existingOperation }) {
@@ -131,9 +134,9 @@ function openingFixture({ existingOperation }) {
   };
   const intentRow = {
     id: id(8), owner_id: 'owner-a', client_key: 'k', kind: 'opening', state: existingOperation ? 'admitted' : 'reserved',
-    original_request: '{}', request_digest: hex('1'), reserved_operation_id: id(5), reserved_campaign_id: id(4),
+    original_request: '[]', request_digest: hex('1'), reserved_operation_id: id(5), reserved_campaign_id: id(4),
     reserved_reference_release_id: null, source_capture: JSON.stringify({ reservation, entries: [], attachments: [] }),
-    issuer_capture: '[]', original_operation_group_bytes: String(1776 * 1024),
+    issuer_capture: '[]', author_client_key: null, expected_predecessor_digest: null, original_operation_group_bytes: String(1776 * 1024),
   };
   const opRow = {
     id: id(5), campaign_id: id(4), owner_id: 'owner-a', scene_id: id(7), reserved_mission_id: id(6),
@@ -141,14 +144,20 @@ function openingFixture({ existingOperation }) {
     budget_id: id(9), phase: 'running', result_binding_digest: null, intent_id: id(8),
   };
   const stageRow = { id: id(20), operation_id: id(5), mission_id: id(6), fence: 0, state: 'open' };
+  let insertedOperation = false;
+  let insertedCampaign = false;
+  const campaignRow = { id: id(4), owner_id: 'owner-a', genesis_view: canonical, current_view: canonical, published_scene_id: null, active_operation_id: null };
   const tx = {
     async execute(statement) {
       const text = sqlText(statement);
       events.push(text.slice(0, 48));
+      if (text.includes('INSERT INTO fixture_operation')) insertedOperation = true;
+      if (text.includes('INSERT INTO fixture_campaign')) insertedCampaign = true;
       if (text.includes('FROM fixture_allocation')) return { rows: [{ id: 1, max_bytes: '1000', used_bytes: '0', owner_reserved_count: 0, opening_reserved_count: 0, reference_reserved_count: 0, operation_reserved_count: 0, campaign_reserved_count: 0 }] };
       if (text.includes('FROM fixture_owner')) return { rows: [{ id: 'owner-a', enabled: true, epoch: 1 }] };
       if (text.includes('FROM fixture_intent')) return { rows: [intentRow] };
-      if (text.includes('FROM fixture_operation')) return { rows: existingOperation ? [opRow] : [] };
+      if (text.includes('FROM fixture_campaign') && text.includes('SELECT')) return { rows: insertedCampaign ? [campaignRow] : [] };
+      if (text.includes('FROM fixture_operation')) return { rows: existingOperation ? [opRow] : insertedOperation ? [{ ...opRow, phase: 'admitting' }] : [] };
       if (text.includes('FROM library_stage')) return { rows: [stageRow] };
       return { rows: [] };
     },
