@@ -1,11 +1,26 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { flattenUniqueById } from '@/src/shared/api/list-page';
 import { useWebOwner } from '@/src/shared/api/web-owner';
 import { queryKeys } from '@/src/shared/api/query-keys';
-import { storyHistoricalSceneOptions } from '@/src/shared/api/story-historical-query';
+import {
+  storyHistoricalSceneOptions,
+  type CheckpointSelection,
+} from '@/src/shared/api/story-historical-query';
+import {
+  recoverResource,
+  useResourceGate,
+  type ResourceGateToken,
+} from '@/src/shared/api/resource-read-authority';
 import { storyHistoryInfiniteOptions } from '@/src/shared/api/story-history-query';
 import { ForkHistoricalScene } from './fork-historical-scene';
 import './ui/story-frame.css';
@@ -28,6 +43,153 @@ function byPublication(items: readonly HistoryItem[]) {
   return [...items].sort((left, right) => left.sequence - right.sequence);
 }
 
+type SelectedPassage = Readonly<{ id: string; sequence: number }>;
+
+type CustodyState = {
+  scope: string;
+  opened: boolean;
+  selected: SelectedPassage | null;
+  generation: number;
+  dropped: boolean;
+};
+
+const CHECKPOINT_HASH = /^[0-9a-f]{64}$/;
+
+/**
+ * Story-keyed Journal custody: opened, selected identity, selection generation
+ * and dropped marker. Holds no prose or DTO. Mount it above any neutral
+ * refusal return so selection identity survives root refusal.
+ */
+export function useStoryHistoryCustody(viewerId: string, storyId: string) {
+  const scope = `${viewerId}\u0000${storyId}`;
+  const fresh = (): CustodyState => ({
+    scope,
+    opened: false,
+    selected: null,
+    generation: 0,
+    dropped: false,
+  });
+  const [raw, setRaw] = useState<CustodyState>(fresh);
+  const state = raw.scope === scope ? raw : fresh();
+  const scopeRef = useRef(scope);
+  const selectedRef = useRef<SelectedPassage | null>(null);
+  const generationRef = useRef(0);
+  const modeEpochRef = useRef(0);
+  const modeActiveRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (scopeRef.current === scope) return;
+    scopeRef.current = scope;
+    selectedRef.current = null;
+    generationRef.current += 1;
+    modeEpochRef.current += 1;
+    setRaw({
+      scope,
+      opened: false,
+      selected: null,
+      generation: generationRef.current,
+      dropped: false,
+    });
+  }, [scope]);
+
+  const update = useCallback((patch: Partial<Omit<CustodyState, 'scope'>>) => {
+    setRaw((prev) => {
+      const base: CustodyState =
+        prev.scope === scopeRef.current
+          ? prev
+          : {
+              scope: scopeRef.current,
+              opened: false,
+              selected: null,
+              generation: generationRef.current,
+              dropped: false,
+            };
+      return { ...base, ...patch };
+    });
+  }, []);
+
+  const select = useCallback(
+    (next: SelectedPassage | null, dropped = false) => {
+      const current = selectedRef.current;
+      const same =
+        (current?.id ?? null) === (next?.id ?? null) &&
+        (current?.sequence ?? null) === (next?.sequence ?? null);
+      if (same) {
+        if (dropped) update({ dropped: true });
+        else if (next) update({ dropped: false });
+        return;
+      }
+      selectedRef.current = next;
+      generationRef.current += 1;
+      update({
+        selected: next,
+        generation: generationRef.current,
+        dropped,
+      });
+    },
+    [update],
+  );
+
+  const setOpened = useCallback(
+    (opened: boolean) => update({ opened }),
+    [update],
+  );
+
+  const setModeActive = useCallback((active: boolean) => {
+    if (modeActiveRef.current === active) return;
+    modeActiveRef.current = active;
+    // Leaving the active mode invalidates every earlier recovery capture.
+    if (!active) modeEpochRef.current += 1;
+  }, []);
+
+  /** Immutable capture of the current selection; null without a selection. */
+  const captureSelection = useCallback((): CheckpointSelection | null => {
+    const selected = selectedRef.current;
+    if (!selected) return null;
+    const generation = generationRef.current;
+    const modeEpoch = modeEpochRef.current;
+    const capturedScope = scopeRef.current;
+    return Object.freeze({
+      passageId: selected.id,
+      generation,
+      isCurrent: () =>
+        mountedRef.current &&
+        scopeRef.current === capturedScope &&
+        generationRef.current === generation &&
+        modeEpochRef.current === modeEpoch &&
+        modeActiveRef.current &&
+        selectedRef.current?.id === selected.id,
+    });
+  }, []);
+
+  return {
+    opened: state.opened,
+    selected: state.selected,
+    generation: state.generation,
+    dropped: state.dropped,
+    setOpened,
+    select,
+    setModeActive,
+    captureSelection,
+  };
+}
+
+export type StoryHistoryCustody = ReturnType<typeof useStoryHistoryCustody>;
+
+/** Journal admission supplied by the renewed parent (root token + mode predicate). */
+type JournalAdmission = Readonly<{
+  root: ResourceGateToken | null;
+  isCurrentMode: () => boolean;
+}>;
+
 export function StoryHistoryView({
   viewerId,
   storyId,
@@ -35,12 +197,76 @@ export function StoryHistoryView({
   viewerId: string;
   storyId: string;
 }) {
+  const custody = useStoryHistoryCustody(viewerId, storyId);
+  return (
+    <StoryHistoryContent
+      viewerId={viewerId}
+      storyId={storyId}
+      custody={custody}
+    />
+  );
+}
+
+/**
+ * Journal content. Without `admission` it is the standalone Chamber reader.
+ * With `admission`, a null root token or a non-current mode is a refusal and
+ * issues no reads and paints nothing.
+ */
+export function StoryHistoryContent({
+  viewerId,
+  storyId,
+  custody,
+  admission,
+}: {
+  viewerId: string;
+  storyId: string;
+  custody: StoryHistoryCustody;
+  admission?: JournalAdmission;
+}) {
   const queryClient = useQueryClient();
   const owner = useWebOwner();
   const capture = owner.renderCapture;
-  const [opened, setOpened] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [droppedSelection, setDroppedSelection] = useState(false);
+  const {
+    opened,
+    selected: selection,
+    dropped: droppedSelection,
+    setOpened,
+  } = custody;
+  const active =
+    admission === undefined
+      ? true
+      : admission.root !== null && admission.isCurrentMode();
+  const historyGate = useResourceGate(queryClient, {
+    viewerId,
+    storyId,
+    kind: 'history',
+  });
+  const checkpointGate = useResourceGate(queryClient, {
+    viewerId,
+    storyId,
+    kind: 'checkpoint',
+    sequence: selection?.sequence ?? 0,
+  });
+  const readsOpen = active && !historyGate.refused;
+  const { setModeActive, captureSelection } = custody;
+
+  useLayoutEffect(() => {
+    setModeActive(active);
+    return () => setModeActive(false);
+  }, [active, setModeActive]);
+
+  const checkpointSelection = useMemo(
+    () => (active && selection ? captureSelection() : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      active,
+      selection?.id,
+      selection?.sequence,
+      custody.generation,
+      captureSelection,
+    ],
+  );
+
   const {
     data,
     error,
@@ -49,14 +275,21 @@ export function StoryHistoryView({
     isFetchingNextPage,
     isFetching,
     isLoading,
+    isSuccess,
+    refetch: refetchHistory,
   } = useInfiniteQuery({
     ...storyHistoryInfiniteOptions(capture, viewerId, storyId),
-    enabled: opened,
+    enabled: opened && readsOpen,
   });
-  const items = flattenUniqueById(data?.pages);
-  const pending = isFetchingNextPage || (opened && (isLoading || isFetching));
+  const items = readsOpen ? flattenUniqueById(data?.pages) : [];
+  const pending =
+    isFetchingNextPage || (opened && readsOpen && (isLoading || isFetching));
   const publication = byPublication(items);
-  const selected = items.find((item) => item.id === selectedId) ?? null;
+  const selected =
+    items.find(
+      (item) =>
+        item.id === selection?.id && item.sequence === selection.sequence,
+    ) ?? null;
   const selectedIndex = selected
     ? publication.findIndex((item) => item.id === selected.id)
     : -1;
@@ -65,31 +298,88 @@ export function StoryHistoryView({
     selectedIndex >= 0 && selectedIndex < publication.length - 1
       ? publication[selectedIndex + 1]
       : null;
-  const atOlderEdge = Boolean(
-    selected && publication[0]?.id === selected.id,
-  );
+  const atOlderEdge = Boolean(selected && publication[0]?.id === selected.id);
+  const checkpointOpen =
+    readsOpen && !checkpointGate.refused && checkpointSelection !== null;
   const historicalQuery = useQuery({
     ...storyHistoricalSceneOptions(
       capture,
       viewerId,
       storyId,
-      selected?.sequence ?? 1,
+      selection?.sequence ?? 1,
+      checkpointSelection ?? undefined,
     ),
-    enabled: opened && selected !== null,
+    enabled: opened && selected !== null && checkpointOpen,
+    // A retained cache entry is never authority while the gate is closed.
   });
+  const rawScene = historicalQuery.data;
+  const scene =
+    checkpointOpen &&
+    rawScene &&
+    selected &&
+    rawScene.id === storyId &&
+    rawScene.asOfSequence === selected.sequence &&
+    rawScene.current.id === selected.id &&
+    rawScene.canRespond === false &&
+    CHECKPOINT_HASH.test(rawScene.checkpointHash)
+      ? rawScene
+      : null;
 
+  // Drop only on a definitive, complete, authorized result that lacks the passage.
+  const complete =
+    opened &&
+    readsOpen &&
+    isSuccess &&
+    !isFetching &&
+    !error &&
+    !hasNextPage &&
+    data !== undefined;
+  const missing =
+    selection !== null && !items.some((item) => item.id === selection.id);
+  const { select } = custody;
   useEffect(() => {
-    setOpened(false);
-    setSelectedId(null);
-    setDroppedSelection(false);
-  }, [viewerId, storyId]);
+    if (!complete || !missing) return;
+    select(null, true);
+  }, [complete, missing, select]);
 
-  useEffect(() => {
-    if (!opened || pending || selectedId === null) return;
-    if (items.some((item) => item.id === selectedId)) return;
-    setSelectedId(null);
-    setDroppedSelection(true);
-  }, [items, opened, pending, selectedId]);
+  const checkHistory = () => {
+    if (!capture) return;
+    void recoverResource(
+      queryClient,
+      { viewerId, storyId, kind: 'history' },
+      capture,
+      (options) => refetchHistory(options),
+    );
+  };
+  const checkCheckpoint = () => {
+    if (!capture || !selection || !checkpointSelection) return;
+    void recoverResource(
+      queryClient,
+      { viewerId, storyId, kind: 'checkpoint', sequence: selection.sequence },
+      capture,
+      (options) => historicalQuery.refetch(options),
+      checkpointSelection,
+    );
+  };
+
+  if (!active) return null;
+  if (historyGate.refused) {
+    return (
+      <section className="story-frame__journal" aria-label="Saved chronology">
+        <h2 className="story-frame__threshold-heading">Chronology</h2>
+        <p className="story-frame__stage-status" role="status">
+          Saved chronology is unavailable.
+        </p>
+        <button
+          type="button"
+          className="story-frame__intention story-frame__intention--explore"
+          onClick={checkHistory}
+        >
+          Check saved chronology
+        </button>
+      </section>
+    );
+  }
 
   return (
     <section
@@ -111,7 +401,7 @@ export function StoryHistoryView({
             setOpened(true);
             return;
           }
-          setSelectedId(null);
+          custody.select(null);
           void queryClient.resetQueries({
             queryKey: queryKeys.storyHistory(viewerId, storyId),
           });
@@ -119,11 +409,11 @@ export function StoryHistoryView({
       >
         {opened ? 'Show latest passages' : 'Read saved passages'}
       </button>
-      {opened && !selected ? (
+      {opened && !selection ? (
         <>
           <p className="story-frame__intention-support">
-            Newest first. Open one saved passage to read it. Earlier choices
-            are history, not buttons to play again.
+            Newest first. Open one saved passage to read it. Earlier choices are
+            history, not buttons to play again.
           </p>
           {droppedSelection ? (
             <p className="story-frame__stage-status" role="status">
@@ -143,8 +433,10 @@ export function StoryHistoryView({
                   type="button"
                   className="story-frame__intention story-frame__intention--explore"
                   onClick={() => {
-                    setDroppedSelection(false);
-                    setSelectedId(entry.id);
+                    custody.select({
+                      id: entry.id,
+                      sequence: entry.sequence,
+                    });
                   }}
                 >
                   {entry.sequence}. {entry.content.title}
@@ -187,27 +479,38 @@ export function StoryHistoryView({
               <p key={index}>{text}</p>
             ))}
           </div>
-          {historicalQuery.data ? (
+          {scene ? (
             <p className="story-frame__intention-support">
-              Frozen scene {historicalQuery.data.asOfSequence}. Items and facts
-              are this checkpoint, not the live story.
-              {historicalQuery.data.items.length
-                ? ` ${historicalQuery.data.items
+              Frozen scene {scene.asOfSequence}. Items and facts are this
+              checkpoint, not the live story.
+              {scene.items.length
+                ? ` ${scene.items
                     .map((item) => `${item.label} (${item.holderKey})`)
                     .join(', ')}.`
                 : ''}
             </p>
           ) : null}
-          {historicalQuery.isError ? (
+          {checkpointGate.refused ? (
+            <>
+              <p className="story-frame__intention-support">
+                This saved scene is unavailable.
+              </p>
+              <button
+                type="button"
+                className="story-frame__intention story-frame__intention--explore"
+                onClick={checkCheckpoint}
+              >
+                Check saved scene
+              </button>
+            </>
+          ) : historicalQuery.isError ||
+            (rawScene !== undefined && scene === null) ? (
             <p className="story-frame__intention-support">
               This saved scene is not an independent fork point.
             </p>
           ) : null}
-          {historicalQuery.data ? (
-            <ForkHistoricalScene
-              sourceStoryId={storyId}
-              scene={historicalQuery.data}
-            />
+          {scene ? (
+            <ForkHistoricalScene sourceStoryId={storyId} scene={scene} />
           ) : null}
           <button
             type="button"
@@ -215,7 +518,10 @@ export function StoryHistoryView({
             disabled={!previous || pending}
             onClick={() => {
               if (!previous) return;
-              setSelectedId(previous.id);
+              custody.select({
+                id: previous.id,
+                sequence: previous.sequence,
+              });
             }}
           >
             Previous saved passage
@@ -226,7 +532,7 @@ export function StoryHistoryView({
             disabled={!next || pending}
             onClick={() => {
               if (!next) return;
-              setSelectedId(next.id);
+              custody.select({ id: next.id, sequence: next.sequence });
             }}
           >
             Next saved passage
@@ -252,7 +558,7 @@ export function StoryHistoryView({
           <button
             type="button"
             className="story-frame__intention story-frame__intention--explore"
-            onClick={() => setSelectedId(null)}
+            onClick={() => custody.select(null)}
           >
             Back to the overview
           </button>
