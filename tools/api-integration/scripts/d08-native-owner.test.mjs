@@ -11,6 +11,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   readdirSync,
   rmSync,
   symlinkSync,
@@ -2324,6 +2325,99 @@ test('sameNativeTarget requires every field', () => {
 import { renderD08FixtureDocuments } from '../../dev-environments/src/rendering/d08-fixture-render.mjs';
 import { observeD08Ready } from '../../dev-environments/src/application/d08-ready.mjs';
 import { encodeD08Handoff } from '../../dev-environments/src/domain/d08-fixture.mjs';
+import { DEV_RUNTIME_FRESHNESS_ROLES, resolveDevImageConfigIds } from '../../dev-environments/src/application/dev-status.mjs';
+import { observeDevRuntimeRoleInPod } from '../../dev-environments/runtime/status.mjs';
+import {
+  DEV_LOADED_RUNTIME_RECEIPT_SCHEMA,
+  fingerprintCompiledTree,
+  markDevWatchedCompilation,
+  resolveCompiledDistRoot,
+} from '../../dev-environments/runtime/generation.mjs';
+
+const S4A_API_ROLE = DEV_RUNTIME_FRESHNESS_ROLES.find((r) => r.role === 'api');
+const S4A_CFG = `sha256:${'c'.repeat(64)}`;
+const S4A_MAN = DIGEST;
+const S4A_CID = `containerd://${'f'.repeat(64)}`;
+const S4A_MARKED = {
+  status: 428,
+  marker: '1',
+  contentType: 'application/json; charset=utf-8',
+  owner: false,
+  cookies: 0,
+  location: false,
+  cache: 'no-store',
+  redirected: false,
+  bytes: 29,
+  text: '{"code":"web_owner_required"}',
+};
+/** Real runtime receipt observation (as the in-Pod observer would print it). */
+function s4aApiObservation() {
+  const worktree = mkdtempSync(join(tmpdir(), 'd08-owner-s4a-'));
+  const entryRel = S4A_API_ROLE.compiledEntryPath;
+  const entryAbs = join(worktree, entryRel);
+  mkdirSync(join(entryAbs, '..'), { recursive: true });
+  writeFileSync(entryAbs, 'export async function main() {}\n');
+  const receiptRoot = join(worktree, '.offscreen-dev-runtime', SLOT);
+  const prev = process.env.OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR;
+  process.env.OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR = receiptRoot;
+  try {
+    markDevWatchedCompilation({
+      phase: 'success',
+      role: S4A_API_ROLE.receiptRole,
+      compiledEntryPath: entryRel,
+      cwd: worktree,
+      environmentId: SLOT,
+    });
+    const desired = JSON.parse(
+      readFileSync(join(receiptRoot, `${S4A_API_ROLE.receiptRole}.desired.json`), 'utf8'),
+    );
+    writeFileSync(
+      join(receiptRoot, `${S4A_API_ROLE.receiptRole}.loaded.json`),
+      JSON.stringify({
+        schema: DEV_LOADED_RUNTIME_RECEIPT_SCHEMA,
+        role: S4A_API_ROLE.receiptRole,
+        pid: process.pid,
+        startedAt: new Date().toISOString(),
+        generationId: desired.generationId,
+        compiledModulePath: entryAbs,
+        compiledModuleIdentity: fingerprintCompiledTree(
+          resolveCompiledDistRoot(worktree, entryRel),
+        ),
+        environmentId: SLOT,
+      }),
+    );
+    return observeDevRuntimeRoleInPod({
+      receiptRole: S4A_API_ROLE.receiptRole,
+      compiledEntryPath: entryAbs,
+      receiptDir: receiptRoot,
+      environmentId: SLOT,
+    });
+  } finally {
+    if (prev === undefined) delete process.env.OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR;
+    else process.env.OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR = prev;
+  }
+}
+/** Spawn-shaped run: pod image evidence, flag exec, receipt, marked 428 probes. */
+function s4aRun(webImage) {
+  const obs = s4aApiObservation();
+  const ok = (stdout) => ({ status: 0, stdout });
+  return (args) => {
+    const j = args.join(' ');
+    if (args.includes('get') && args.includes('pod') && j.includes('containerStatuses'))
+      return ok(`${NS} true ${webImage} docker.io/library/${webImage}@${S4A_MAN}`);
+    if (args.includes('get') && args.includes('deploy')) return ok(webImage);
+    if (args.includes('exec')) {
+      const script = args[args.length - 1];
+      if (script.includes('/healthz/ready') || script.includes('/sign-in'))
+        return ok('200');
+      if (script.includes('OFFSCREEN_D08_WEB_FIXTURE'))
+        return ok(JSON.stringify({ profile: 'dev-slot', version: 1, slotId: SLOT }));
+      if (script.includes('fixtures/alpha')) return ok(JSON.stringify(S4A_MARKED));
+      return ok(JSON.stringify(obs));
+    }
+    return { status: 1, stdout: '' };
+  };
+}
 
 function realGraph(mode, mutateTpl) {
   const handoff = {
@@ -2370,6 +2464,13 @@ function realGraph(mode, mutateTpl) {
       )
         i.spec.template = clone(tpl);
       if (i.kind === 'Pod') {
+        if (mode === 'selected-enabled') {
+          const cs = i.status.containerStatuses[0];
+          cs.image = tpl.spec.containers[0].image;
+          cs.imageID = `docker.io/library/${cs.image}@${S4A_MAN}`;
+          cs.containerID = S4A_CID;
+          cs.state = { running: { startedAt: '2026-12-01T00:00:00Z' } };
+        }
         i.spec.containers = clone(tpl.spec.containers);
         i.metadata.annotations = clone(tpl.metadata.annotations ?? {});
       }
@@ -2403,14 +2504,23 @@ function realFixture(mode, mutate) {
       },
     };
     scope.session = session;
+    const webImage = inv.items.find(
+      (i) => i.kind === 'Pod' && i.metadata.labels?.app === 'game-web',
+    ).spec.containers[0].image;
     io.observeReady = (sc) =>
       observeD08Ready({
         owner: sc.owner,
         session: sc.session,
         handoff,
-        run: () => ({ status: 0, stdout: '' }),
+        run: s4aRun(webImage),
         readInventory: () => clone(inv),
-        readiness: () => ({ api: { ready: true }, web: { ready: true } }),
+        resolveImageIds: (img) =>
+          resolveDevImageConfigIds(img, () => ({
+            status: 0,
+            stdout: JSON.stringify({
+              status: { id: S4A_CFG, repoDigests: [`x@${S4A_MAN}`] },
+            }),
+          })),
         observeProcess: () => ({ state: 'owned' }),
       });
   }
