@@ -21,6 +21,7 @@ import {
   boundedCall,
   createCredentialSnapshot,
 } from './story-execution-fixture/cli-custody.mjs';
+import { createScenarioRouter } from './story-execution-fixture/scenario-router.mjs';
 
 export const SUITE_MODULES = Object.freeze({
   sql: './story-execution-fixture/sql-suite.mjs',
@@ -424,6 +425,22 @@ const cliRefuse = (code) => {
   throw new CliRefusal(code);
 };
 
+/** The four required SQL scenarios, in their fixed order, with the declared gates each maintained module owns. */
+export const SQL_SCENARIO_PLAN = Object.freeze(
+  [
+    ['sql-schema-outbox', 'D6-A2'],
+    ['sql-dispatch', 'D6-A3'],
+    ['sql-custody', 'D6-A4'],
+    ['sql-publication', 'D6-A5'],
+  ].map(([id, gate]) =>
+    Object.freeze({ id, assertions: Object.freeze([gate]) }),
+  ),
+);
+const safeLabel = (label) =>
+  String(label)
+    .replace(/[^A-Za-z0-9 .:_/()=<>+-]/g, '?')
+    .slice(0, 120);
+
 export const SUITE_CEILING_MS = 30 * 60_000;
 export const SCENARIO_CEILING_MS = 12 * 60_000;
 const MANIFEST_MAX_BYTES = 65_536;
@@ -619,13 +636,33 @@ export async function runCli(argv, adapters) {
   const suiteModule = await adapters.importModule(
     new URL(specifier, import.meta.url).href,
   );
-  const suiteRun = suiteModule?.run;
-  if (typeof suiteRun !== 'function') cliRefuse('suite-run-missing');
+  const scenarios = suiteModule?.SQL_SCENARIOS;
+  if (!Array.isArray(scenarios)) cliRefuse('suite-run-missing');
+  if (
+    scenarios.length !== SQL_SCENARIO_PLAN.length ||
+    !SQL_SCENARIO_PLAN.every((plan, i) => {
+      const m = scenarios[i];
+      return (
+        m?.SCENARIO_ID === plan.id &&
+        m.scenarioMetadata?.id === plan.id &&
+        m.scenarioMetadata.suite === 'sql' &&
+        JSON.stringify(m.scenarioMetadata.assertions) ===
+          JSON.stringify(plan.assertions) &&
+        typeof m.run === 'function'
+      );
+    })
+  )
+    cliRefuse('suite-plan-mismatch');
   // Resolve the rest of the executable module graph (composition, faults, db) now: still no connection, lease or
   // mutation, so a module-graph failure can never surface after the database has been touched.
   await adapters.preloadModules();
 
+  // ONE suite budget: it is never renewed per scenario and gates every setup stage and every scenario admission.
   const startedAt = adapters.now();
+  const suiteRemaining = () => SUITE_CEILING_MS - (adapters.now() - startedAt);
+  const assertBudget = () => {
+    if (!(suiteRemaining() > 0)) cliRefuse('suite-budget-exhausted');
+  };
   const pgm = manifestObject.postgres;
   // Credential custody (H03): each protected URL file is read once, here, and never reopened by path afterwards.
   const credentials = createCredentialSnapshot({
@@ -664,16 +701,20 @@ export async function runCli(argv, adapters) {
     fs: cfs,
   });
   const background = [];
-  const resources = { db: null, composition: null, controller: null };
-  const abort = new globalThis.AbortController();
+  const resources = { db: null, composition: null };
+  const router = createScenarioRouter();
   const timers = {
     setTimer: adapters.setTimer,
     clearTimer: adapters.clearTimer,
   };
-  const scenario = { promise: null, settled: false };
+  // Outstanding actual work that cleanup must observe: setup, the running scenario, then the borrowers.
+  const setup = { promise: null, settled: true, expired: false };
+  const scenario = { promise: null, settled: true, abort: null };
+  const executed = [];
   const cleanup = { end: null };
   const unresolved = new Set();
   let invoked = 0;
+
   // ONE cleanup observation window for the whole run, opened by the first bounded wait of any kind (the drain that
   // runAuthorized performs on every path, the deadline path, or shutdown): later waits only consume what is left.
   const openCleanup = () => {
@@ -696,19 +737,18 @@ export async function runCli(argv, adapters) {
   async function settleOwned() {
     openCleanup();
     try {
-      abort.abort();
+      scenario.abort?.abort();
     } catch {
       unresolved.add('abort:failed');
     }
     try {
-      resources.controller?.abort();
+      router.facade.abort();
     } catch {
       unresolved.add('latch:failed');
     }
-    if (scenario.promise !== null && !scenario.settled)
-      await bounded('scenario', () => scenario.promise);
-    if (resources.controller)
-      await bounded('borrowers', () => resources.controller.drain());
+    if (!setup.settled) await bounded('setup', () => setup.promise);
+    if (!scenario.settled) await bounded('scenario', () => scenario.promise);
+    await bounded('borrowers', () => router.facade.drain());
     if (resources.composition)
       await bounded('composition', () => resources.composition.close());
     if (resources.db) await bounded('database', () => resources.db.close());
@@ -762,6 +802,48 @@ export async function runCli(argv, adapters) {
     );
   }
 
+  /** Install with the suite budget enforced before EVERY mutation stage and tracked until it actually settles. */
+  async function installWithinBudget() {
+    assertBudget();
+    const installing = installDatabase({
+      admission,
+      deps: {
+        makeClient,
+        applyMigrations: adapters.applyMigrations,
+        migrationsFolder: adapters.migrationsFolder,
+        fs: cfs,
+        beforeStage: () => {
+          if (setup.expired) cliRefuse('suite-budget-exhausted');
+          assertBudget();
+        },
+      },
+    });
+    setup.settled = false;
+    setup.promise = installing.then(
+      () => {
+        setup.settled = true;
+      },
+      () => {
+        setup.settled = true;
+      },
+    );
+    let timer = null;
+    const expiry = new Promise((_, reject) => {
+      timer = adapters.setTimer(
+        () => {
+          setup.expired = true; // later stages of this very install refuse; the live one is observed in cleanup
+          reject(new CliRefusal('suite-budget-exhausted'));
+        },
+        Math.max(0, suiteRemaining()),
+      );
+    });
+    try {
+      return await Promise.race([installing, expiry]);
+    } finally {
+      adapters.clearTimer(timer);
+    }
+  }
+
   async function buildScenario() {
     try {
       journal.outcome(
@@ -771,65 +853,40 @@ export async function runCli(argv, adapters) {
           ok: true,
         },
       );
-      const installed = await installDatabase({
-        admission,
-        deps: {
-          makeClient,
-          applyMigrations: adapters.applyMigrations,
-          migrationsFolder: adapters.migrationsFolder,
-          fs: cfs,
-        },
-      });
+      const installed = await installWithinBudget();
       const db = await adapters.createDatabase(
         installed.runtimeConfig(),
         (error) => background.push(String(error?.name ?? 'Error')),
       );
       resources.db = db;
       await verifyRuntimeIdentity(db);
-      const scenarioMs = Math.min(
-        SCENARIO_CEILING_MS,
-        SUITE_CEILING_MS - (adapters.now() - startedAt),
-      );
-      if (!(scenarioMs > 0)) cliRefuse('suite-ceiling');
-      const deadlineMs = adapters.now() + scenarioMs;
-      const scenarioId = `sql-${args.runId}`;
-      const controller = await adapters.createFaultController({
-        journal,
-        scenarioId,
-        deadlineMs,
-        suite: args.suite,
-      });
-      resources.controller = controller;
-      const composition = await adapters.composeFixture({
+      // ONE composition per suite over the router's stable facade; each scenario gets its own cell/controller.
+      resources.composition = await adapters.composeFixture({
         admission,
         db,
         journal,
-        controller,
-        scenarioId,
+        controller: router.facade,
+        scenarioId: `sql-${args.runId}`,
         namespaceAdmission: null,
         bundleReceipt: null,
       });
-      resources.composition = composition;
-      const ctx = await adapters.createScenarioContext({
-        composition,
-        suite: args.suite,
-        scenarioId,
-        deadlineMs,
-        signal: abort.signal,
-        custody: null,
-      });
-      // runAuthorized drains through this facade: the drain is observed within the cleanup bound, never indefinite.
+      // runAuthorized drains through this facade: observed within the cleanup bound, never indefinite.
       const facade = Object.freeze({
-        assertConsumed: () => controller.assertConsumed(),
-        abort: () => controller.abort(),
+        assertConsumed: () => {
+          if (
+            executed.length !== SQL_SCENARIO_PLAN.length ||
+            router.openCount() !== 0
+          )
+            throw new Error('runner: scenario plan incomplete');
+        },
+        abort: () => router.facade.abort(),
         drain: async () => {
-          await bounded('borrowers', () => controller.drain());
+          await bounded('borrowers', () => router.facade.drain());
         },
       });
       return {
-        ctx,
+        ctx: Object.freeze({ composition: resources.composition }),
         controller: facade,
-        scenarioMs,
         extras: null,
         shutdown: shutdownOwned,
       };
@@ -863,10 +920,81 @@ export async function runCli(argv, adapters) {
     return { quiescent };
   }
 
-  let built = null;
-  const guardedRun = async (ctx) => {
-    invoked += 1;
-    const running = (async () => suiteRun(ctx))();
+  /** One fixed scenario in its own cell. Throws on any failure; nothing after a failed scenario ever starts. */
+  async function runOne(i) {
+    const plan = SQL_SCENARIO_PLAN[i];
+    const mod = scenarios[i];
+    if (journal.latched) throw new Error('runner: journal latched');
+    assertBudget();
+    const scenarioMs = Math.min(SCENARIO_CEILING_MS, suiteRemaining());
+    const t0 = adapters.now();
+    const deadlineMs = t0 + scenarioMs;
+    const controller = await adapters.createFaultController({
+      journal,
+      scenarioId: plan.id,
+      deadlineMs,
+      suite: args.suite,
+      now: adapters.now,
+    });
+    const cell = router.openCell({
+      scenarioId: plan.id,
+      controller,
+      deadlineMs,
+    });
+    const abort = new globalThis.AbortController();
+    scenario.abort = abort;
+    const seq = journal.intent('scenario', {
+      scenarioId: plan.id,
+      ordinal: i + 1,
+      gates: [...plan.assertions],
+      budgetMs: scenarioMs,
+    });
+    let checks = 0;
+    let failedChecks = 0;
+    const finish = (completed, reason) => {
+      try {
+        journal.outcome(seq, 'scenario', {
+          scenarioId: plan.id,
+          completed,
+          checks,
+          failed: failedChecks,
+          elapsedMs: adapters.now() - t0,
+          ...(completed ? {} : { reason }),
+        });
+      } catch {
+        /* a latched journal already fails the run; the original failure keeps priority */
+      }
+    };
+    const fail = (reason) => {
+      abort.abort();
+      cell.fail();
+      finish(false, reason);
+    };
+    // Actual executed assertions: counted and journaled as they run, never taken from an expected number.
+    const check = (label, condition) => {
+      const ok = condition === true;
+      checks += 1;
+      if (!ok) failedChecks += 1;
+      journal.outcome(seq, 'check', {
+        scenarioId: plan.id,
+        n: checks,
+        label: safeLabel(label),
+        ok,
+      });
+      if (!ok) throw new Error(`scenario check failed: ${safeLabel(label)}`);
+    };
+    const base = await adapters.createScenarioContext({
+      composition: resources.composition,
+      suite: args.suite,
+      scenarioId: plan.id,
+      deadlineMs,
+      signal: abort.signal,
+      custody: null,
+    });
+    const ctx = Object.freeze({ ...base, check });
+
+    const running = cell.run(async () => mod.run(ctx));
+    scenario.settled = false;
     scenario.promise = running.then(
       () => {
         scenario.settled = true;
@@ -877,22 +1005,74 @@ export async function runCli(argv, adapters) {
     );
     let timer = null;
     const deadline = new Promise((resolve) => {
-      timer = adapters.setTimer(() => resolve('deadline'), built.scenarioMs);
+      timer = adapters.setTimer(() => resolve('deadline'), scenarioMs);
     });
     let outcome;
     try {
       outcome = await Promise.race([running.then(() => 'done'), deadline]);
+    } catch (error) {
+      fail('scenario-failed');
+      throw error;
     } finally {
       adapters.clearTimer(timer);
     }
     if (outcome === 'deadline') {
-      // Latch admission closed, signal cancellation and release barriers now; the cleanup bound starts here and the
-      // actual scenario/borrower settlement is observed (not assumed) in shutdown.
       openCleanup();
-      abort.abort();
-      resources.controller.abort();
+      fail('deadline');
       throw new Error('runner: scenario deadline');
     }
+    try {
+      cell.retire(); // arms consumed, no new work admitted
+    } catch (error) {
+      fail('arms-unconsumed');
+      throw error;
+    }
+    const left = Math.max(0, deadlineMs - adapters.now());
+    const settled = await boundedCall(
+      () => cell.settleBorrowers(),
+      left,
+      timers,
+    );
+    if (settled.state !== 'ok') {
+      unresolved.add(`borrowers:${settled.state}`);
+      fail('borrowers-unsettled');
+      throw new Error('runner: scenario borrowers unsettled');
+    }
+    if (journal.latched) {
+      fail('journal');
+      throw new Error('runner: journal latched');
+    }
+    if (checks === 0 || failedChecks !== 0) {
+      fail('no-assertions');
+      throw new Error('runner: scenario executed no passing assertions');
+    }
+    const closed = await boundedCall(
+      () => cell.close(),
+      Math.max(0, deadlineMs - adapters.now()),
+      timers,
+    );
+    if (closed.state !== 'ok') {
+      unresolved.add(`cell:${closed.state}`);
+      fail('close-failed');
+      throw new Error('runner: scenario cell did not close');
+    }
+    finish(true);
+    if (journal.latched) throw new Error('runner: journal latched');
+    executed.push(
+      Object.freeze({
+        id: plan.id,
+        assertions: [...plan.assertions],
+        checks,
+        failed: 0,
+        elapsedMs: adapters.now() - t0,
+        completed: true,
+      }),
+    );
+  }
+
+  const runAll = async () => {
+    invoked += 1;
+    for (let i = 0; i < SQL_SCENARIO_PLAN.length; i += 1) await runOne(i);
   };
 
   try {
@@ -900,24 +1080,32 @@ export async function runCli(argv, adapters) {
       suite: args.suite,
       authorizeDisposable: args.authorizeDisposable,
       admission,
-      run: guardedRun,
-      buildScenario: async () => {
-        built = await buildScenario();
-        return built;
-      },
+      run: runAll,
+      buildScenario,
     });
     if (invoked !== 1) cliRefuse('suite-not-invoked');
     if (background.length > 0)
       throw new Error('runner: background database error');
+    // The receipt is built from what actually ran, in order; a skipped, missing or empty scenario cannot succeed.
+    if (
+      executed.length !== SQL_SCENARIO_PLAN.length ||
+      !executed.every(
+        (e, i) =>
+          e.id === SQL_SCENARIO_PLAN[i].id && e.completed && e.checks > 0,
+      )
+    )
+      cliRefuse('suite-incomplete');
     return Object.freeze({
       ok: true,
       suite: args.suite,
       runId: args.runId,
       sourceSha: args.sourceSha,
       artifactClosureSha256: source.closureSha256,
+      scenarios: Object.freeze([...executed]),
+      checksExecuted: executed.reduce((n, e) => n + e.checks, 0),
       journalLastHash: journal.lastHash,
       claims:
-        'sql suite executed on a disposable database; no native, no A-gate and no owner acceptance claimed',
+        'SQL scenario evidence only on a disposable database: no native, no A-gate is complete, A1-A8 NOT RUN',
     });
   } finally {
     journal.close();
@@ -960,6 +1148,8 @@ export function startDirect({
   forceExitMs = 5000,
   setTimer = nodeSetTimeout,
 }) {
+  // Failure is the default: only a run that completed AND settled may promote the status to zero.
+  io.exitCode = 1;
   const finish = (code) => {
     io.exitCode = code;
     setTimer(() => exit(code), forceExitMs).unref?.();

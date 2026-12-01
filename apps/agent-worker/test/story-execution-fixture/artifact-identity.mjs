@@ -39,6 +39,7 @@ export const SQL_HARNESS_FILES = Object.freeze([
     'database',
     'cli-adapters',
     'cli-custody',
+    'scenario-router',
     'artifact-identity',
   ].map((n) => `story-execution-fixture/${n}.mjs`),
 ]);

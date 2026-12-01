@@ -1,0 +1,283 @@
+// D06 E1 M01 offline checks of the scenario router against the REAL fault controller, wrapDatabase and composeFixture
+// (SQL mode, fake database object, no connection): per-cell routing, stale-cell refusal, borrower tracking and the
+// cell-derived scenario identity. Not SQL or native evidence.
+import { randomUUID } from 'node:crypto';
+import assert from 'node:assert/strict';
+import { setImmediate } from 'node:timers';
+import test from 'node:test';
+import { SQL_SCENARIO_PLAN } from './story-execution-qualification.mjs';
+import * as realSuite from './story-execution-fixture/sql-suite.mjs';
+import { createScenarioRouter } from './story-execution-fixture/scenario-router.mjs';
+import { createFaultController } from './story-execution-fixture/faults.mjs';
+import {
+  composeFixture,
+  createScenarioContext,
+  wrapDatabase,
+} from './story-execution-fixture/composition.mjs';
+import { storyExecutionPolicies } from '@offscreen/story-execution/server';
+
+const journal = { intent: () => 1, outcome: () => 1 };
+const POLICY = storyExecutionPolicies.init;
+
+function rig() {
+  const router = createScenarioRouter();
+  const raw = {
+    started: 0,
+    transaction: async (policy, run) => {
+      raw.started += 1;
+      return run({});
+    },
+  };
+  const cell = (id, ms = 60_000) =>
+    router.openCell({
+      scenarioId: id,
+      controller: createFaultController({
+        journal,
+        scenarioId: id,
+        deadlineMs: Date.now() + ms,
+        suite: 'sql',
+      }),
+      deadlineMs: Date.now() + ms,
+    });
+  return { router, raw, cell };
+}
+
+test('real composeFixture is built ONCE over the router facade and exposes sqlActivity with a cell-derived identity', async () => {
+  const { router, raw, cell } = rig();
+  const composition = await composeFixture({
+    admission: { manifest: { suite: 'sql' } },
+    db: raw,
+    journal,
+    controller: router.facade,
+    scenarioId: 'sql-run',
+  });
+  assert.equal(typeof composition.sqlActivity, 'function');
+  assert.equal(composition.controller, router.facade);
+  const c1 = cell('sql-schema-outbox');
+  const ctx1 = createScenarioContext({
+    composition,
+    suite: 'sql',
+    scenarioId: 'sql-schema-outbox',
+    deadlineMs: Date.now() + 1000,
+    signal: new globalThis.AbortController().signal,
+  });
+  // inside the cell: scoped operation resolves to this cell; a different scenario identity is refused
+  const op = randomUUID();
+  await c1.run(async () => {
+    assert.equal(await ctx1.withOperation(op, 'm', async () => 'ok'), 'ok');
+    assert.throws(
+      () =>
+        composition.controller.withScenarioOperation(
+          { scenarioId: 'sql-dispatch', operationId: op, method: 'm' },
+          async () => 'no',
+        ),
+      /scenario-mismatch/,
+    );
+    assert.equal(router.facade.currentScenarioId(), 'sql-schema-outbox');
+  });
+  assert.throws(() => router.facade.currentScenarioId(), /no-scenario-cell/);
+  c1.retire();
+  await c1.settleBorrowers();
+  await c1.close();
+  await composition.close();
+});
+
+test('real fault controller through the facade: arm/consume is per cell and an unconsumed arm fails that cell only', async () => {
+  const { router, raw, cell } = rig();
+  const db = wrapDatabase(raw, router.facade);
+  const c1 = cell('sql-schema-outbox');
+  const op = randomUUID();
+  await c1.run(async () => {
+    const armed = router.facade.arm({
+      edge: 'after-commit',
+      operationId: op,
+      policyName: POLICY.name,
+      ordinal: 1,
+      action: 'suppress-ack',
+    });
+    await router.facade.withScenarioOperation(
+      { scenarioId: 'sql-schema-outbox', operationId: op, method: 'm' },
+      async () => {
+        await assert.rejects(
+          () => db.transaction(POLICY, async () => 'committed'),
+          /commit-unknown|acknowledgement suppressed/,
+        );
+      },
+    );
+    await armed.arrived;
+  });
+  c1.retire(); // consumed
+  await c1.close();
+  const c2 = cell('sql-dispatch');
+  await c2.run(async () => {
+    router.facade.arm({
+      edge: 'after-commit',
+      operationId: randomUUID(),
+      policyName: POLICY.name,
+      ordinal: 1,
+      action: 'suppress-ack',
+    });
+  });
+  assert.throws(() => c2.retire(), /armed edge not consumed/);
+  assert.equal(
+    c2.state,
+    'open',
+    'a failed retire does not pretend the cell is done',
+  );
+  c2.fail();
+});
+
+test('stale continuation: a closed cell refuses transactions, arms and operations even while a newer cell is open', async () => {
+  const { router, raw, cell } = rig();
+  const db = wrapDatabase(raw, router.facade);
+  const c1 = cell('sql-schema-outbox');
+  let release;
+  const gate = new Promise((r) => {
+    release = r;
+  });
+  const stale = c1.run(async () => {
+    await gate; // continues only after scenario two is running
+    const out = [];
+    for (const attempt of [
+      () => db.transaction(POLICY, async () => 'ran'),
+      () =>
+        router.facade.arm({
+          edge: 'before-tx',
+          operationId: randomUUID(),
+          policyName: POLICY.name,
+          ordinal: 1,
+          action: 'pause',
+        }),
+      () =>
+        router.facade.withScenarioOperation(
+          {
+            scenarioId: 'sql-schema-outbox',
+            operationId: randomUUID(),
+            method: 'm',
+          },
+          async () => 'ran',
+        ),
+    ]) {
+      try {
+        await attempt();
+        out.push('ran');
+      } catch (e) {
+        out.push(e.code);
+      }
+    }
+    return out;
+  });
+  c1.retire();
+  await c1.close();
+  const c2 = cell('sql-dispatch');
+  await c2.run(async () => {
+    release();
+    assert.deepEqual(await stale, [
+      'transaction:cell-closed',
+      'arm:cell-closed',
+      'withScenarioOperation:cell-closed',
+    ]);
+    assert.equal(
+      raw.started,
+      0,
+      'the stale transaction never reached the pool',
+    );
+    assert.equal(
+      router.facade.currentScenarioId(),
+      'sql-dispatch',
+      'the live cell is untouched',
+    );
+  });
+  c2.retire();
+  await c2.close();
+});
+
+test('only one cell is open at a time and scenario identities are never reused', async () => {
+  const { router, cell } = rig();
+  const c1 = cell('sql-schema-outbox');
+  assert.throws(() => cell('sql-dispatch'), /cell-still-open/);
+  c1.retire();
+  await c1.close();
+  assert.throws(() => cell('sql-schema-outbox'), /scenario-id-reused/);
+  assert.deepEqual(router.cells(), ['sql-schema-outbox']);
+});
+
+test('borrowers: a rejected Promise.all leaves its pending sibling visible; drain waits for it, retire does not hide it', async () => {
+  const { router, raw, cell } = rig();
+  const db = wrapDatabase(raw, router.facade);
+  let finish;
+  raw.transaction = (policy, run) => {
+    raw.started += 1;
+    return run === 'hang'
+      ? new Promise((r) => {
+          finish = r;
+        })
+      : run({});
+  };
+  const c1 = cell('sql-schema-outbox');
+  await assert.rejects(
+    () =>
+      c1.run(() =>
+        Promise.all([
+          db
+            .transaction(POLICY, async () => {
+              throw new Error('first rejects');
+            })
+            .then(
+              () => 'x',
+              (e) => {
+                throw e;
+              },
+            ),
+          db.transaction(POLICY, 'hang'),
+        ]),
+      ),
+    /first rejects/,
+  );
+  assert.equal(
+    c1.borrowers,
+    1,
+    'the sibling is still tracked after the scenario promise already rejected',
+  );
+  assert.equal(router.unsettledBorrowers(), 1);
+  let drained = false;
+  const d = router.facade.drain().then(() => {
+    drained = true;
+  });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(
+    drained,
+    false,
+    'drain does not report settlement while the sibling is pending',
+  );
+  finish();
+  await d;
+  assert.equal(c1.borrowers, 0);
+  c1.fail();
+});
+
+test('outside any cell the wrapper passes through untracked-by-cell and unscoped (setup/diagnostic reads)', async () => {
+  const { router, raw } = rig();
+  const db = wrapDatabase(raw, router.facade);
+  assert.equal(await db.transaction(POLICY, async () => 'diag'), 'diag');
+  assert.equal(router.facade.currentScope(), null);
+  assert.throws(() => router.facade.arm({}), /no-scenario-cell/);
+  await router.facade.drain();
+});
+
+test('the maintained SQL suite declares exactly the runner plan: four fixed scenarios, ids and gates, in order', () => {
+  assert.deepEqual(
+    realSuite.SQL_SCENARIOS.map((m) => [
+      m.SCENARIO_ID,
+      m.scenarioMetadata.id,
+      m.scenarioMetadata.suite,
+      [...m.scenarioMetadata.assertions],
+    ]),
+    SQL_SCENARIO_PLAN.map((p) => [p.id, p.id, 'sql', [...p.assertions]]),
+  );
+  assert.ok(realSuite.SQL_SCENARIOS.every((m) => typeof m.run === 'function'));
+  assert.deepEqual(
+    SQL_SCENARIO_PLAN.map((p) => p.assertions[0]),
+    ['D6-A2', 'D6-A3', 'D6-A4', 'D6-A5'],
+  );
+});

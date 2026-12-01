@@ -271,6 +271,8 @@ export async function installDatabase({ admission, deps }) {
       idleTimeoutMillis: 10000,
     };
     const step = async (kind, fields, fn) => {
+      // Optional budget gate: a stage that has not started when the suite budget is gone is never started.
+      await deps.beforeStage?.(kind);
       const id = journal.intent(kind, fields);
       try {
         await fn();
