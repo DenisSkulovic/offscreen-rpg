@@ -53,13 +53,16 @@ vi.mock('@/src/features/session/session-refresh', () => ({
   SessionRefresh: () => null,
 }));
 vi.mock('./history', () => ({
-  StoryHistoryView: () => null,
+  useStoryHistoryCustody: () => ({}),
+  StoryHistoryContent: () => null,
 }));
 vi.mock('./campaign-settings', () => ({
-  CampaignSettingsEditor: () => null,
+  useCampaignSettingsCustody: () => ({}),
+  CampaignSettingsContent: () => null,
 }));
 vi.mock('./ui/campaign-play', () => ({
-  CampaignPlay: () => null,
+  CampaignPlayContent: () => null,
+  CampaignCommandFeedback: () => null,
 }));
 
 import { PlayScene } from './view';
@@ -382,8 +385,10 @@ describe('PlayScene', () => {
     );
     renderPlay(makeStorySnapshot());
 
-    expect(screen.queryByRole('heading', { name: 'Journal' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Contents' }));
+    // Both panels stay mounted; the inactive Journal is hidden until selected.
+    expect(
+      screen.getByRole('heading', { name: 'Journal', hidden: true }),
+    ).not.toBeVisible();
     await user.click(screen.getByRole('link', { name: 'Journal' }));
     await act(async () => {
       window.location.hash = '#story-journal';
@@ -395,7 +400,6 @@ describe('PlayScene', () => {
       screen.getByText('Technical details').closest('details')?.textContent ??
         '',
     ).not.toMatch(/Journal/);
-    await user.click(screen.getByRole('button', { name: 'Contents' }));
     await user.click(screen.getByRole('link', { name: 'Now' }));
     await act(async () => {
       window.location.hash = '#story-frame-now';
@@ -460,9 +464,9 @@ describe('PlayScene', () => {
         answer: { kind: 'choice.v1', optionId: 'walk' },
       },
     });
-    expect(screen.getByRole('status')).toHaveTextContent(
-      /The storyteller is resolving this intention/i,
-    );
+    expect(
+      screen.getByText(/The storyteller is resolving this intention/i),
+    ).toHaveAttribute('role', 'status');
   });
 
   it.each([
@@ -548,9 +552,9 @@ describe('PlayScene', () => {
       expect(
         screen.getByRole('heading', { name: 'Current authoritative scene' }),
       ).toBeInTheDocument();
-      expect(screen.getByRole('status')).toHaveTextContent(
-        /The storyteller is resolving this intention/i,
-      );
+      expect(
+        screen.getByText(/The storyteller is resolving this intention/i),
+      ).toHaveAttribute('role', 'status');
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(2050);

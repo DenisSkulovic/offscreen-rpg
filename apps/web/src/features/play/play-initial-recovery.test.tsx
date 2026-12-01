@@ -20,13 +20,16 @@ vi.mock('@/src/features/session/session-refresh', () => ({
   SessionRefresh: () => null,
 }));
 vi.mock('./history', () => ({
-  StoryHistoryView: () => null,
+  useStoryHistoryCustody: () => ({}),
+  StoryHistoryContent: () => null,
 }));
 vi.mock('./campaign-settings', () => ({
-  CampaignSettingsEditor: () => null,
+  useCampaignSettingsCustody: () => ({}),
+  CampaignSettingsContent: () => null,
 }));
 vi.mock('./ui/campaign-play', () => ({
-  CampaignPlay: () => null,
+  CampaignPlayContent: () => null,
+  CampaignCommandFeedback: () => null,
 }));
 vi.mock('@/src/shared/api/story-update-stream', () => ({
   openStoryUpdateStream: () => ({ close() {} }),
