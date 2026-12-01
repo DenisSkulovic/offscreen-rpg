@@ -1,6 +1,6 @@
 # E1 scope | a useful skeleton, not a hollow prototype
 
-**Standing:** selected E1 independently DEFENDED; owner-ratified; canonical target promoted; construction READY 10/10 per [independent construction readiness pass 02](../../../changes/open/player-experience-renewal/readiness/pass-02.md) at `0642e4c594fa60837a090f70c0416e91551996b2`, not commissioned. [Entry](README.md) · [Surrounding horizon](HORIZON.md).
+**Standing:** selected E1 independently DEFENDED; owner-ratified; canonical target promoted; construction READY 10/10 per [independent construction readiness pass 02](implementation-record/readiness/pass-02.md) at `0642e4c594fa60837a090f70c0416e91551996b2`, not commissioned. [Entry](README.md) · [Surrounding horizon](HORIZON.md).
 
 ## 1. Outcome and stopping boundary
 
@@ -27,7 +27,7 @@ E1 deliberately has two evidence lanes: (a) provider-free fixture/component/brow
 | Whole-experience synthesis and visual grammar | CANDIDATE SELECTED: independent consultation and bounded [107-assertion refinement](specimens/REFINEMENT-RENDER.md); integrated reader with safe opaque fallback, owner go-ahead | Actual component, composited contrast and human visual/keyboard proof P1/P2/P5; no further broad workshop |
 | Physical frontend embodiment | AUTHOR DEFENDED: exact source/route/CSS/command/receipt lifetime mapped in [PHYSICAL](PHYSICAL.md); consumer census reconciled in [DEFENSE](DEFENSE.md) | Actual source/browser proof assigned, not passed |
 | Design defense and formal review | Independent [pass 02](committee/pass-02.md) DEFENDED; 0 Critical / 0 High / 7 Medium / 2 Low | Ratification recorded and canonical target promoted; construction packets and independent readiness complete |
-| Construction readiness | READY 10/10, 31 checkpoints; [independent construction readiness pass 02](../../../changes/open/player-experience-renewal/readiness/pass-02.md); 0 Critical/High | Five independent roots, five dependency-gated; separate explicit owner commission remains pending |
+| Construction readiness | READY 10/10, 31 checkpoints; [independent construction readiness pass 02](implementation-record/readiness/pass-02.md); 0 Critical/High | Five independent roots, five dependency-gated; separate explicit owner commission remains pending |
 | Construction, joint proof and closure | TODO, not commissioned | Implement supported path, verify P1–P6 at selected boundaries, archive/transfer remaining obligations and successor entries; no live/spend permission implied |
 
 **Stop creative exploration** once the principal supported journeys are coherent from arrival through creation/play/history/return, the chosen topology is justified against genuine alternatives, representative browser specimens demonstrate the intended experience and its no-art/accessibility/failure variants, and each other environment has either a meaningful supported responsibility or an explicit deferred owner. A future space needs enough definition to avoid a wrong shared boundary, not a complete screen design. Do not iterate for final brand polish, every imaginable story form, or consultant unanimity. Reopen only when a consequential product contradiction, design-for-change counterexample or missing indispensable evidence warrants it.
@@ -99,6 +99,6 @@ The design must freeze a narrower exact proof matrix and source postconditions b
 
 ## 6. Construction candidate (not commissioned)
 
-Current ready batch (not commissioned): [group index](../../../changes/open/player-experience-renewal/README.md). Historical partition below records the earlier design expectation, not a competing task graph.
+Current ready batch (not commissioned): [group index](implementation-record/README.md). Historical partition below records the earlier design expectation, not a competing task graph.
 
 Propose a small group of independently measurable Changes: accepted canon reconciliation; minimal shell/composition and shared visual vocabulary; collection/creation adaptation; story reader/history and status composition; isolated fixture and joint experience acceptance. Split only if separate ownership/proof demands it. Freeze shared navigation/primitives before dependent parallel Changes; one custodian joins shared files. Exact tasks, paths, proof and dependency gates come after ratified design. Cursor is the preferred bounded executor, not the design decision-maker. Do not use implementation to decide unresolved architecture.

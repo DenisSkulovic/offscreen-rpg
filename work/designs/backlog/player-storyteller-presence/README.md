@@ -1,6 +1,6 @@
 # PX-D06 | Storyteller presence and recovery
 
-**Standing:** deferred Design candidate, not selected, investigated, ratified, ready or commissioned. **Owner:** product owner with affected feature/authority owners; design/planning owner-assigned. **Origin:** [Player Experience E1 workshop, main `b19dd938175de165d2183b370f7246a925742625`](https://github.com/DenisSkulovic/offscreen-rpg/commit/b19dd938175de165d2183b370f7246a925742625), 2026-11-30; [active dossier](../../open/player-experience-renewal/README.md) and [programme](../../../undertakings/open/player-experience/UNDERTAKING.md).
+**Standing:** deferred Design candidate, not selected, investigated, ratified, ready or commissioned. **Owner:** product owner with affected feature/authority owners; design/planning owner-assigned. **Origin:** [Player Experience E1 workshop, main `b19dd938175de165d2183b370f7246a925742625`](https://github.com/DenisSkulovic/offscreen-rpg/commit/b19dd938175de165d2183b370f7246a925742625), 2026-11-30; [active dossier](../../archive/player-experience-renewal/README.md) and [programme](../../../undertakings/open/player-experience/UNDERTAKING.md).
 
 **Candidate bounded outcome:** Give players truthful understandable observation and recovery of actual admitted Storyteller work during launch and continuation, without forcing them to remain in a story. Use safe public operation state and restrained presentation; no raw reasoning, private Workbench, invented steps or fake progress.
 

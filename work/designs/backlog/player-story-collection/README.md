@@ -1,6 +1,6 @@
 # PX-D02 | Story collection and re-entry
 
-**Standing:** deferred Design candidate, not selected, investigated, ratified, ready or commissioned. **Owner:** product owner with affected feature/authority owners; design/planning owner-assigned. **Origin:** [Player Experience E1 workshop, main `b19dd938175de165d2183b370f7246a925742625`](https://github.com/DenisSkulovic/offscreen-rpg/commit/b19dd938175de165d2183b370f7246a925742625), 2026-11-30; [active dossier](../../open/player-experience-renewal/README.md) and [programme](../../../undertakings/open/player-experience/UNDERTAKING.md).
+**Standing:** deferred Design candidate, not selected, investigated, ratified, ready or commissioned. **Owner:** product owner with affected feature/authority owners; design/planning owner-assigned. **Origin:** [Player Experience E1 workshop, main `b19dd938175de165d2183b370f7246a925742625`](https://github.com/DenisSkulovic/offscreen-rpg/commit/b19dd938175de165d2183b370f7246a925742625), 2026-11-30; [active dossier](../../archive/player-experience-renewal/README.md) and [programme](../../../undertakings/open/player-experience/UNDERTAKING.md).
 
 **Candidate bounded outcome:** A player can recognize, choose, inspect and resume a story from a sizeable collection, using reliable authorized latest-scene and deliberate resume information. Stable identity and current atmosphere are distinct. Add only the organization/read projections justified by real usage; explicitly distinguish draft, launch, play and intentional archive.
 
