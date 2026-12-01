@@ -21,7 +21,7 @@ import {
 import type {
   NativeCaseHost, NativeHistorySeed, NativeIntentSeed, NativeMixedSuccessorSeed, NativeOriginCounts, NativeSeedPort, NativeSql,
 } from './native-history.js';
-import { countRows, NATIVE_HISTORY_CASES, nativeRestartPortsOf, NativeRestartHold, runNativeHistoryCase } from './native-history.js';
+import { countRows, NATIVE_HISTORY_CASES, nativeRestartPortsOf, NativeRestartHold, NativeRowCountHold, runNativeHistoryCase } from './native-history.js';
 import type { NativeMutationHost, NativeMutationSeedPort } from './native-mutations.js';
 import { NATIVE_MUTATION_CASES, runNativeMutationCase } from './native-mutations.js';
 import type { NativeAdoptionHost, NativeAdoptionSeedPort } from './native-adoption.js';
@@ -369,7 +369,7 @@ export function custodyPortsOf(caseId: string): NativeCustodyPorts | undefined {
   const p = nativeRestartPortsOf(caseId);
   if (p === undefined) return undefined;
   const guard = async <T>(run: () => Promise<T>): Promise<T> => {
-    try { return await run(); } catch (e) { throw e instanceof NativeRestartHold ? new NativeCustodyHold(e.code) : e; }
+    try { return await run(); } catch (e) { throw e instanceof NativeRestartHold || e instanceof NativeRowCountHold ? new NativeCustodyHold(e.code) : e; }
   };
   return {
     first: (host) => guard(() => p.first(host)),
@@ -547,7 +547,7 @@ export async function runNativeSelection(selection: NativeSelection, deps: Nativ
     try {
       const session = await host.openSession(`${c.id}-receipt`);
       try { sqlCounts = await countRows(session); } finally { await session.close(); }
-    } catch (e) { resourceObservations.sqlCountsUnavailable = e instanceof Error ? e.name : 'unknown'; }
+    } catch (e) { resourceObservations.sqlCountsUnavailable = e instanceof NativeRowCountHold ? e.code.replace('row-count-unobserved:', '') : e instanceof Error ? e.name : 'unknown'; }
     // A required SQL count that is absent, non-finite or negative (countRows yields NaN for a missing row)
     // is an unavailable observation: HOLD naming the count, never silently treated as empty/zero.
     let countHold: string | undefined = resourceObservations.sqlCountsUnavailable !== undefined ? 'sql-counts-unavailable' : undefined;

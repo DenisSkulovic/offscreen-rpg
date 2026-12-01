@@ -181,7 +181,7 @@ export type NativeCaseHost = Readonly<{
   ledger?: Pick<OriginLedger, 'retained' | 'compareBodyTerminal'>;
 }>;
 
-const ROW_TABLES = [
+export const ROW_TABLES = [
   'fixture_intent',
   'fixture_operation',
   'library_opening_preparation',
@@ -193,19 +193,47 @@ const ROW_TABLES = [
   'library_member_version',
 ] as const;
 
+/**
+ * Exact public ACK-loss categories, derived from the production path (NOT universally commit-unknown):
+ * reserveOpeningPreparation / reserveAuthoredReference (ordinal 0) return the raw managed-transaction error, so the
+ * suppressed ACK stays the DB category `db:commit-unknown`; issueConfirmed*Permit (ordinal 4) and settleVerified*Permit
+ * (ordinal 6) catch it in `propagateTransactionError` (publication.ts / reference-releases.ts), which maps
+ * DatabaseTransactionError(commit-unknown) to LibraryError('uncertain').
+ */
+export const NATIVE_ACK_LOSS_CODES = { reserve: 'db:commit-unknown', permit: 'uncertain', itemSettlement: 'uncertain' } as const;
+
 const BUDGET = (key: string): NativeCaseBudget => ({
   budgetKey: key,
   caseDeadlineMs: 25_000,
   barrierDeadlineMs: 15_000,
 });
 
-export async function countRows(session: NativeSql): Promise<Readonly<Record<string, number>>> {
-  const out: Record<string, number> = {};
+/**
+ * A required SQL row-count observation is unobserved or invalid (missing row, non-integer, negative, NaN, failed query).
+ * Never PASS: the case/worker reports HOLD with the table name (`row-count-unobserved:<table>`).
+ */
+export class NativeRowCountHold extends Error {
+  readonly code: string;
+  constructor(table: string) { super(`row-count-unobserved:${table}`); this.name = 'NativeRowCountHold'; this.code = `row-count-unobserved:${table}`; }
+}
+
+/** Every ROW_TABLES entry must be present as an integer >= 0; the first deviating table names the HOLD. */
+export function assertCompleteRowCounts(counts: Readonly<Record<string, unknown>>): Readonly<Record<string, number>> {
   for (const table of ROW_TABLES) {
-    const r = await session.query(`SELECT count(*)::int AS n FROM ${table}`);
-    out[table] = Number(r.rows[0]?.n);
+    const v = Object.prototype.hasOwnProperty.call(counts, table) ? counts[table] : undefined;
+    if (typeof v !== 'number' || !Number.isSafeInteger(v) || v < 0) throw new NativeRowCountHold(table);
   }
-  return out;
+  return counts as Readonly<Record<string, number>>;
+}
+
+export async function countRows(session: NativeSql): Promise<Readonly<Record<string, number>>> {
+  const out: Record<string, unknown> = {};
+  for (const table of ROW_TABLES) {
+    const { rows } = await session.query(`SELECT count(*)::int AS n FROM ${table}`); // a failed query propagates (never PASS)
+    const raw = rows.length === 1 ? rows[0]?.n : undefined;
+    out[table] = typeof raw === 'number' ? raw : typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
+  }
+  return assertCompleteRowCounts(out);
 }
 
 export async function originTotal(host: NativeCaseHost): Promise<number> {
@@ -734,7 +762,48 @@ export type NativeRestartPorts = Readonly<{
 const KEY_RE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):([0-9a-f]{64})$/;
 const HEX64 = /^[0-9a-f]{64}$/;
 
-type RetainedCapture = Readonly<{ originalId: string; expectedRequestDigest: string; key: string; namespace: string; sqlStateDigest: string; status: string }>;
+type PermitAttempt = Readonly<{ attemptNumber?: unknown; attemptId?: unknown; executorId?: unknown; permitId?: unknown; state?: unknown; confirmedRef?: Readonly<{ documentId?: unknown; revisionId?: unknown; generation?: unknown }> }>;
+export type PermitSlotView = Readonly<{ originalItemId?: unknown; attemptCount?: unknown; attempts: readonly PermitAttempt[] }>;
+type RetainedCapture = Readonly<{
+  originalId: string; expectedRequestDigest: string; key: string; namespace: string; sqlStateDigest: string; status: string;
+  slots: readonly PermitSlotView[]; verifiedReceiptDigest: string | null; chargeRows: ReadonlyMap<string, string>;
+}>;
+
+export function parsePermitSlots(text: unknown): readonly PermitSlotView[] {
+  if (typeof text !== 'string') throw new NativeRestartHold('permit-state-absent');
+  let raw: unknown;
+  try { raw = JSON.parse(text); } catch { throw new NativeRestartHold('permit-state-malformed'); }
+  if (!Array.isArray(raw) || raw.length === 0) throw new NativeRestartHold('permit-state-malformed');
+  for (const slot of raw) {
+    if (typeof slot !== 'object' || slot === null || !Array.isArray((slot as { attempts?: unknown }).attempts)) throw new NativeRestartHold('permit-state-malformed');
+  }
+  return raw as PermitSlotView[];
+}
+
+/** Latest attempt iff it is verified with a well-formed confirmed revision whose documentId is the slot's own item. */
+export function verifiedAttemptOf(slot: PermitSlotView): PermitAttempt | undefined {
+  const a = slot.attempts[slot.attempts.length - 1];
+  const c = a?.confirmedRef;
+  if (a === undefined || a.state !== 'verified' || c === undefined) return undefined;
+  if (typeof c.documentId !== 'string' || c.documentId !== slot.originalItemId) return undefined;
+  if (typeof c.revisionId !== 'string' || !HEX64.test(c.revisionId)) return undefined;
+  if (typeof c.generation !== 'number' || !Number.isSafeInteger(c.generation) || c.generation < 0) return undefined;
+  return a;
+}
+
+/** Partial-restart checkpoint shape: first item verified with exact attempt history, every remaining slot untouched. */
+export function assertFirstItemVerified(slots: readonly PermitSlotView[]): void {
+  if (slots.length < 2) throw new NativeRestartHold('permit-state-not-partial');
+  const first = slots[0]!;
+  if (verifiedAttemptOf(first) === undefined) throw new NativeRestartHold('first-item-not-verified');
+  if (typeof first.attemptCount !== 'number' || first.attemptCount !== first.attempts.length) throw new NativeRestartHold('first-item-attempt-history-invalid');
+  for (const a of first.attempts) {
+    if (typeof a.attemptId !== 'string' || typeof a.permitId !== 'string' || typeof a.state !== 'string') throw new NativeRestartHold('first-item-attempt-history-invalid');
+  }
+  for (const slot of slots.slice(1)) {
+    if (slot.attempts.length !== 0) throw new NativeRestartHold('remaining-slots-not-pristine');
+  }
+}
 
 /**
  * Reads the retained intent + preparation (+ charges, counts) from SQL and derives the exact original key, the namespace
@@ -743,7 +812,7 @@ type RetainedCapture = Readonly<{ originalId: string; expectedRequestDigest: str
 export async function readRetainedCapture(control: NativeSql, kind: 'opening' | 'reference', originalId: string): Promise<RetainedCapture> {
   const table = kind === 'opening' ? 'library_opening_preparation' : 'library_reference_preparation';
   const prep = (await control.query(
-    `SELECT p.id::text AS id, p.request_digest AS request_digest, p.scope_id::text AS scope_id, p.namespace_digest AS namespace_digest, p.budget_id::text AS budget_id, p.status AS status, to_jsonb(p)::text AS row_json FROM ${table} p WHERE p.id = $1::uuid`,
+    `SELECT p.id::text AS id, p.request_digest AS request_digest, p.scope_id::text AS scope_id, p.namespace_digest AS namespace_digest, p.budget_id::text AS budget_id, p.status AS status, p.permit_state::text AS permit_state_text, p.verified_receipt_digest AS verified_receipt_digest, to_jsonb(p)::text AS row_json FROM ${table} p WHERE p.id = $1::uuid`,
     [originalId])).rows;
   if (prep.length !== 1) throw new NativeRestartHold('retained-preparation-absent');
   const intent = (await control.query(
@@ -760,12 +829,24 @@ export async function readRetainedCapture(control: NativeSql, kind: 'opening' | 
   const charges = (await control.query(
     `SELECT to_jsonb(c)::text AS row_json FROM library_budget_charge c WHERE c.budget_id = $1::uuid ORDER BY c.id`, [String(p.budget_id)])).rows;
   const counts = await countRows(control);
+  const slots = parsePermitSlots(p.permit_state_text);
+  const permitText = String(p.permit_state_text);
+  const chargeRows = new Map<string, string>();
+  for (const c of charges) {
+    let cid: unknown;
+    try { cid = (JSON.parse(String(c.row_json)) as { id?: unknown }).id; } catch { cid = undefined; }
+    if (typeof cid !== 'string') throw new NativeRestartHold('charge-row-malformed');
+    chargeRows.set(cid, String(c.row_json));
+  }
   const sqlStateDigest = createHash('sha256').update(JSON.stringify({
     prep: String(p.row_json), intent: String(i.row_json), charges: charges.map((c) => String(c.row_json)), counts,
+    permit: createHash('sha256').update(permitText).digest('hex'),
+    firstItemPermit: createHash('sha256').update(JSON.stringify(slots[0])).digest('hex'),
   })).digest('hex');
   return {
     originalId: id, expectedRequestDigest: digest, key: `${id}:${digest}`, namespace: `${String(p.scope_id)}:${String(p.namespace_digest)}`,
-    sqlStateDigest, status: String(p.status),
+    sqlStateDigest, status: String(p.status), slots,
+    verifiedReceiptDigest: p.verified_receipt_digest === null || p.verified_receipt_digest === undefined ? null : String(p.verified_receipt_digest), chargeRows,
   };
 }
 
@@ -774,11 +855,12 @@ const restartPorts = (kind: 'opening' | 'reference', caseId: string): NativeRest
     const seed = await (kind === 'opening' ? host.seed.seedOpening(caseId) : host.seed.seedReference(caseId));
     const originBefore = await originTotal(host);
     const ack = await suppressedRun(caseId, r(PREP(kind), O.itemSettlement, 'after-commit', 'suppress-ack'), host, (c) => prepareOf(kind)(c, seed));
-    if (ack !== 'db:commit-unknown') throw new NativeRestartHold('first-ack-not-suppressed');
+    if (ack !== NATIVE_ACK_LOSS_CODES.itemSettlement) throw new NativeRestartHold('first-ack-not-suppressed');
     const originDelta = (await originTotal(host)) - originBefore;
-    if (!Number.isSafeInteger(originDelta) || originDelta < 1) throw new NativeRestartHold('first-item-not-settled');
+    if (!Number.isSafeInteger(originDelta) || originDelta < 1) throw new NativeRestartHold('first-origin-not-observed');
     const cap = await readRetainedCapture(control, kind, seed.key.originalId);
     if (cap.originalId !== seed.key.originalId || cap.expectedRequestDigest !== seed.key.expectedRequestDigest) throw new NativeRestartHold('seed-key-capture-mismatch');
+    assertFirstItemVerified(cap.slots);
     return { key: cap.key, namespace: cap.namespace, sqlStateDigest: cap.sqlStateDigest, originDelta };
   }),
   recover: (host, checkpoint) => withSessions(host, async (control) => {
@@ -790,6 +872,7 @@ const restartPorts = (kind: 'opening' | 'reference', caseId: string): NativeRest
     if (cap.key !== checkpoint.key) throw new NativeRestartHold('checkpoint-key-mismatch');
     if (cap.namespace !== checkpoint.namespace) throw new NativeRestartHold('checkpoint-namespace-mismatch');
     if (cap.sqlStateDigest !== checkpoint.sqlStateDigest) throw new NativeRestartHold('checkpoint-state-mismatch');
+    try { assertFirstItemVerified(cap.slots); } catch (e) { throw new NativeRestartHold(`checkpoint-${(e as NativeRestartHold).code}`); }
     const def = NATIVE_HISTORY_CASES.find((c) => c.id === caseId)!;
     const before = await countRows(control);
     const originBefore = await originTotal(host);
@@ -807,12 +890,36 @@ const restartPorts = (kind: 'opening' | 'reference', caseId: string): NativeRest
     const originDelta = (await originTotal(host)) - originBefore;
     const table = kind === 'opening' ? 'library_opening_preparation' : 'library_reference_preparation';
     const finalCap = failure === undefined ? await readRetainedCapture(control, kind, cap.originalId) : undefined;
+    const fin = finalCap?.slots;
+    const first0 = cap.slots[0]!;
+    const v0 = verifiedAttemptOf(first0)!;
+    const finFirst = fin?.[0];
+    const finV0 = finFirst === undefined ? undefined : verifiedAttemptOf(finFirst);
+    const changed: number[] = [];
+    let permitDelta = 0;
+    if (fin !== undefined) {
+      for (let k = 0; k < Math.max(fin.length, cap.slots.length); k += 1) {
+        if (JSON.stringify(fin[k]) !== JSON.stringify(cap.slots[k])) changed.push(k);
+        permitDelta += Math.max(0, (fin[k]?.attempts.length ?? 0) - (cap.slots[k]?.attempts.length ?? 0));
+      }
+    }
+    const rec = recovered as { id?: unknown; digest?: unknown } | undefined;
+    const sameCharges = finalCap !== undefined && finalCap.chargeRows.size === cap.chargeRows.size
+      && [...cap.chargeRows].every(([id, row]) => finalCap.chargeRows.get(id) === row);
     const observed: NativeObservations = {
-      firstItemSettledBeforeStop: checkpoint.originDelta >= 1,
+      firstItemSettledBeforeStop: verifiedAttemptOf(first0) !== undefined,
+      firstWorkerOriginObserved: checkpoint.originDelta >= 1,
       sqlCaptureMatchesCheckpoint: true,
-      recoveredOriginalIds: recovered !== undefined,
+      recoveredOriginalIds: rec?.id === cap.originalId && finalCap?.originalId === cap.originalId,
+      receiptDigestExact: typeof rec?.digest === 'string' && HEX64.test(rec.digest) && finalCap?.verifiedReceiptDigest === rec.digest,
+      firstItemRevisionUnchanged: finV0 !== undefined && JSON.stringify(finV0.confirmedRef) === JSON.stringify(v0.confirmedRef),
+      firstItemAttemptHistoryUnchanged: finFirst !== undefined && finFirst.attemptCount === first0.attemptCount && JSON.stringify(finFirst.attempts) === JSON.stringify(first0.attempts),
+      remainingSlotsAllVerified: fin !== undefined && fin.length === cap.slots.length && fin.slice(1).every((x) => verifiedAttemptOf(x) !== undefined),
+      permitTransitionsOnlyRemaining: fin !== undefined && changed.join(',') === cap.slots.slice(1).map((_, k) => k + 1).join(','),
+      permitSlotsChanged: changed.join(','),
       preparationRowsStable: after[table] === before[table],
       chargeRowsStable: after.library_budget_charge === before.library_budget_charge,
+      chargeRowsExactlyConserved: sameCharges,
       intentRowsStable: after.fixture_intent === before.fixture_intent,
       preparationVerifiedAfterRecovery: finalCap?.status === 'verified',
       originUnderTransaction: noTxOrigin(restart),
@@ -820,7 +927,7 @@ const restartPorts = (kind: 'opening' | 'reference', caseId: string): NativeRest
       recoveryWorkerOriginDelta: originDelta,
     };
     const receipt = evaluateNativeCase(def, observed, failure);
-    return { receipt, ledger: { originDelta, permitDelta: Math.max(0, (after.library_budget_charge ?? 0) - (before.library_budget_charge ?? 0)) } };
+    return { receipt, ledger: { originDelta, permitDelta } };
   }),
 });
 
@@ -1066,6 +1173,25 @@ async function executeMixedSuccessorReplay(host: NativeCaseHost): Promise<Native
 
 const zero = (id: string, d: string): NativeDiscriminator => D(id, d, 0);
 
+/** Partial-restart discriminators: permit/slot transitions, charge rows and origin sends are SEPARATE observations. */
+const RESTART_DISCRIMINATORS: readonly NativeDiscriminator[] = [
+  D('firstItemSettledBeforeStop', 'first original item verified in SQL permit_state at the checkpoint (not inferred from origin)', true),
+  D('firstWorkerOriginObserved', 'first worker origin send observed (separate from settlement)', true),
+  D('sqlCaptureMatchesCheckpoint', 'recovery worker re-read the retained SQL capture equal to the checkpoint before effects', true),
+  D('recoveredOriginalIds', 'recovery returned the exact original preparation id', true),
+  D('receiptDigestExact', 'returned receipt digest is hex64 and equals the retained verified_receipt_digest', true),
+  D('firstItemRevisionUnchanged', 'first item confirmed revision (documentId/revisionId/generation) unchanged by recovery', true),
+  D('firstItemAttemptHistoryUnchanged', 'first item attempt count/states/ids unchanged by recovery (no re-issue)', true),
+  D('remainingSlotsAllVerified', 'every remaining original slot ends verified with its own confirmed revision', true),
+  D('permitTransitionsOnlyRemaining', 'permit_state diff changed exactly the remaining slots', true),
+  D('preparationRowsStable', 'no new preparation', true),
+  D('chargeRowsStable', 'no new charge rows (count)', true),
+  D('chargeRowsExactlyConserved', 'charge rows identical by id/digest/units/bytes before vs after', true),
+  D('intentRowsStable', 'no new intent', true), D('preparationVerifiedAfterRecovery', 'preparation verified after recovery', true),
+  zero('originUnderTransaction', 'no origin in tx'),
+];
+
+
 export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
   {
     id: 'a2-historical-asof-filter-cursor', proof: 'LIB-A2',
@@ -1163,14 +1289,7 @@ export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
     title: 'Stop after first confirmed genesis item; restart recovers with original IDs',
     routes: [r(NATIVE_HISTORY_POLICIES.opening, O.itemSettlement, 'after-commit', 'suppress-ack')], budget: BUDGET('a3-opening-restart'),
     execute: partialRestart('opening', 'a3-opening-partial-restart'),
-    discriminators: [
-      D('firstItemSettledBeforeStop', 'first worker settled one item (origin observed) before stop', true),
-      D('sqlCaptureMatchesCheckpoint', 'recovery worker re-read the retained SQL capture equal to the checkpoint before effects', true),
-      D('recoveredOriginalIds', 'recovery of the SQL-reconstructed original key returned', true),
-      D('preparationRowsStable', 'no new preparation', true), D('chargeRowsStable', 'no new charge/permit', true),
-      D('intentRowsStable', 'no new intent', true), D('preparationVerifiedAfterRecovery', 'preparation verified after recovery', true),
-      zero('originUnderTransaction', 'no origin in tx'),
-    ],
+    discriminators: RESTART_DISCRIMINATORS,
   },
   {
     id: 'a3-opening-lost-reserve-ack', proof: 'LIB-A3',
@@ -1178,7 +1297,7 @@ export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
     routes: [r(NATIVE_HISTORY_POLICIES.opening, O.reserve, 'after-commit', 'suppress-ack')], budget: BUDGET('a3-opening-reserve-ack'),
     execute: executeLostReserveAck,
     discriminators: [
-      D('ackLossCode', 'simulated ACK loss', 'db:commit-unknown'),
+      D('ackLossCode', 'simulated ACK loss (raw DB category: reserve transaction is not wrapped)', NATIVE_ACK_LOSS_CODES.reserve),
       zero('originBeforeRetryAfterReserveLoss', 'no origin after reserve loss'),
       D('reserveRowsAfterLoss', 'one reservation committed', 1), D('reserveRowsAfterRetry', 'still one', 1),
       D('intentRowsAfterRetry', 'one intent', 1),
@@ -1190,7 +1309,7 @@ export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
     routes: [r(NATIVE_HISTORY_POLICIES.opening, O.permit, 'after-commit', 'suppress-ack')], budget: BUDGET('a3-opening-permit-ack'),
     execute: executeLostPermitAck,
     discriminators: [
-      D('ackLossCode', 'simulated ACK loss', 'db:commit-unknown'),
+      D('ackLossCode', 'permit ACK loss maps to the public uncertain via propagateTransactionError', NATIVE_ACK_LOSS_CODES.permit),
       zero('originAfterPermitAckLoss', 'zero origin'), D('chargeRowsAfterLoss', 'exactly one charge', 1),
     ],
   },
@@ -1240,14 +1359,7 @@ export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
     title: 'Reference genesis/successor partial restart recovers with original IDs',
     routes: [r(NATIVE_HISTORY_POLICIES.reference, O.itemSettlement, 'after-commit', 'suppress-ack')], budget: BUDGET('a3-reference-restart'),
     execute: partialRestart('reference', 'a3-reference-partial-restart'),
-    discriminators: [
-      D('firstItemSettledBeforeStop', 'first worker settled one item (origin observed) before stop', true),
-      D('sqlCaptureMatchesCheckpoint', 'recovery worker re-read the retained SQL capture equal to the checkpoint before effects', true),
-      D('recoveredOriginalIds', 'recovery of the SQL-reconstructed original key returned', true),
-      D('preparationRowsStable', 'no new preparation', true), D('chargeRowsStable', 'no new charge/permit', true),
-      D('intentRowsStable', 'no new intent', true), D('preparationVerifiedAfterRecovery', 'preparation verified after recovery', true),
-      zero('originUnderTransaction', 'no origin in tx'),
-    ],
+    discriminators: RESTART_DISCRIMINATORS,
   },
   {
     id: 'a3-reference-swapped-mapping', proof: 'LIB-A3',
@@ -1291,6 +1403,7 @@ export function evaluateNativeCase(
   failure?: unknown,
 ): NativeCaseReceipt {
   const base = { caseId: def.id, proof: def.proof };
+  if (failure instanceof NativeRowCountHold) return { ...base, status: 'HOLD', reason: failure.code, observed: observed ?? {} };
   if (failure !== undefined) {
     return { ...base, status: 'FAIL', reason: `executor-error:${errorCode(failure)}`, observed: observed ?? {} };
   }

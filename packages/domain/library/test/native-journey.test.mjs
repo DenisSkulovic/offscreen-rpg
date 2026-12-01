@@ -243,7 +243,7 @@ test('unavailable SQL counts are never PASS: undefined, partial/NaN and throwing
     assert.notEqual(r.cases[0].status, 'PASS');
   }
   for (const r of [undef, empty, partial]) {
-    assert.match(r.cases[0].resourceObservations.sqlCountsUnavailable, /library_/);
+    assert.match(r.cases[0].resourceObservations.sqlCountsUnavailable, /^(fixture|library)_/);
   }
   assert.equal(thrown.cases[0].resourceObservations.sqlCountsUnavailable, 'Error');
   for (const r of [undef, empty, partial, thrown]) {

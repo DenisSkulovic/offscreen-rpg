@@ -6,6 +6,7 @@ import path from 'node:path';
 import * as T from '../test-dist/fixtures/native-target.js';
 import { LibraryError } from '@offscreen/library/server';
 import * as D from '../test-dist/fixtures/composition.js';
+import { DatabaseTransactionError } from '@offscreen/db';
 
 import {
   NATIVE_HISTORY_CASES, NATIVE_HISTORY_POLICIES, NATIVE_NEXT_ITEM_ORDINALS, NATIVE_ORDINALS,
@@ -412,22 +413,27 @@ function restartHost(kind, { seedKeyOverride, mutateAfterFirst } = {}) {
   const table = kind === 'opening' ? 'library_opening_preparation' : 'library_reference_preparation';
   const st = {
     prep: null, intent: null, charges: [], counts: {}, origin: 0, log: [], recoverKeys: [], seedCalls: 0, prepareCalls: 0, composes: [],
-    recoverOrigin: 1, recoverAddsCharge: false,
+    recoverOrigin: 1, recoverAddsCharge: false, slots: [], countOverride: {},
+    recoverMode: 'ok', firstVerified: true, ackCode: 'uncertain',
   };
+  const REV = (c) => ({ documentId: null, revisionId: HEXD(c), generation: 3 });
+  const mkAttempt = (slot, c, st2 = 'verified') => ({ attemptNumber: 1, attemptId: RUID(300 + slot), executorId: RUID(101), permitId: RUID(400 + slot), state: st2, confirmedRef: { ...REV(c), documentId: RUID(200 + slot) } });
   const seedRows = () => {
     st.prep = { id: intentId, request_digest: reqDigest, scope_id: RUID(1), namespace_digest: HEXD('c'), budget_id: RUID(5), status: 'reserved', attempt_count: 1 };
     st.intent = { id: intentId, kind, request_digest: reqDigest, state: 'reserved' };
-    st.charges = [{ id: RUID(9), budget_id: RUID(5), units: 1 }];
+    st.charges = [{ id: RUID(9), budget_id: RUID(5), units: 1, binding_digest: HEXD('7'), charged_bytes: 10 }];
+    st.slots = [0, 1, 2].map((k) => ({ originalItemId: RUID(200 + k), originalCanonical: 'c', originalDigest: HEXD('d'), attemptCount: 0, attempts: [], disposition: 'active' }));
     st.counts = { [table]: 1, fixture_intent: 1, library_budget_charge: 1 };
   };
   const query = async (text, values = []) => {
     st.log.push(text);
     if (/count\(\*\)/.test(text)) {
       const t = /FROM (\w+)/.exec(text)[1];
+      if (t in st.countOverride) return { rows: st.countOverride[t] };
       return { rows: [{ n: st.counts[t] ?? 0 }] };
     }
     if (new RegExp(`FROM ${table} p WHERE`).test(text)) {
-      return { rows: st.prep && String(values[0]) === st.prep.id ? [{ ...st.prep, row_json: JSON.stringify(st.prep) }] : [] };
+      return { rows: st.prep && String(values[0]) === st.prep.id ? [{ ...st.prep, permit_state_text: JSON.stringify(st.slots), row_json: JSON.stringify(st.prep) }] : [] };
     }
     if (/FROM fixture_intent i WHERE/.test(text)) {
       return { rows: st.intent && String(values[0]) === st.intent.id ? [{ ...st.intent, row_json: JSON.stringify(st.intent) }] : [] };
@@ -443,17 +449,35 @@ function restartHost(kind, { seedKeyOverride, mutateAfterFirst } = {}) {
     const prepare = async () => {
       st.prepareCalls += 1;
       for (let i = 0; i < 7; i += 1) {
-        await database.transaction(policy, async () => { if (i === 3 || i === 6) st.origin += 1; });
+        try {
+          await database.transaction(policy, async () => {
+            if (i === 3 || i === 6) st.origin += 1;
+            if (i === 6 && st.firstVerified) st.slots[0] = { ...st.slots[0], attemptCount: 1, attempts: [mkAttempt(0, '1')] };
+          });
+        } catch (error) {
+          if (i >= 1 && error instanceof DatabaseTransactionError && error.category === 'commit-unknown') throw new LibraryError(st.ackCode);
+          throw error;
+        }
         if (i === 0) seedRows();
       }
       return 'prepared';
+    };
+    const recoverFn = async (k) => {
+      st.recoverKeys.push(k); st.origin += st.recoverOrigin; st.prep.status = 'verified';
+      const m = st.recoverMode;
+      st.slots = st.slots.map((x, idx) => (idx === 0 ? (m === 'reissue-first' ? { ...x, attemptCount: 2, attempts: [...x.attempts, { ...mkAttempt(0, '1'), attemptNumber: 2 }] } : m === 'rev-first' ? { ...x, attempts: [mkAttempt(0, '9')] } : x)
+        : (m === 'remaining-unverified' && idx === 2 ? { ...x, attemptCount: 1, attempts: [mkAttempt(idx, '5', 'returned')] } : { ...x, attemptCount: 1, attempts: [mkAttempt(idx, '5')] })));
+      if (m === 'charge-mutated') st.charges[0] = { ...st.charges[0], units: 2 };
+      if (st.recoverAddsCharge) st.counts.library_budget_charge += 1;
+      st.prep.verified_receipt_digest = HEXD(m === 'receipt-mismatch' ? '1' : '8');
+      return { id: m === 'wrong-id' ? RUID(78) : k.originalId, digest: HEXD('8') };
     };
     const service = {
       publication: { prepareOpening: prepare },
       reference: { prepareReference: prepare },
       recovery: {
-        recoverOpening: async (k) => { st.recoverKeys.push(k); st.origin += st.recoverOrigin; st.prep.status = 'verified'; if (st.recoverAddsCharge) st.counts.library_budget_charge += 1; return 'ref'; },
-        recoverReference: async (k) => { st.recoverKeys.push(k); st.origin += st.recoverOrigin; st.prep.status = 'verified'; if (st.recoverAddsCharge) st.counts.library_budget_charge += 1; return 'ref'; },
+        recoverOpening: async (k) => recoverFn(k),
+        recoverReference: async (k) => recoverFn(k),
       },
     };
     return { database, service, observations: { origin: [], originUnderTransaction: [], observerErrors: [] } };
@@ -517,7 +541,7 @@ for (const [kind, id] of [['opening', 'a3-opening-partial-restart'], ['reference
       const first = h.st.log.findIndex((q) => /FROM (library_(opening|reference)_preparation) p/.test(q));
       assert.ok(first >= 0);
       assert.equal(h.st.composes.at(-1), `${id}-restart`);
-      assert.deepEqual(m.receipt.ledger, { originDelta: 1, permitDelta: 0 }, 'recovery origin scoped to the recovery worker only');
+      assert.deepEqual(m.receipt.ledger, { originDelta: 1, permitDelta: 2 }, 'origin (1) and permit transitions (2 remaining slots) are separate measurements');
       const o = m.receipt.cases[0].observed;
       assert.equal(o.firstWorkerOriginDelta, 2);
       assert.equal(o.recoveryWorkerOriginDelta, 1);
@@ -562,7 +586,71 @@ for (const [kind, id] of [['opening', 'a3-opening-partial-restart'], ['reference
       const [m] = await runWorkerOnce(h.host, id, 'resume', RUID(102), cp.checkpoint);
       assert.equal(m.receipt.status, 'FAIL');
       assert.equal(m.receipt.cases[0].reason, 'mismatch:chargeRowsStable');
-      assert.equal(m.receipt.ledger.permitDelta, 1);
+      assert.equal(m.receipt.ledger.permitDelta, 2, 'permit delta comes from permit_state, not charge rows');
+    });
+    it('first worker: ACK category is the verified public uncertain; db:commit-unknown at ordinal 6 is not accepted', async () => {
+      const h = restartHost(kind); h.st.ackCode = 'conflict';
+      const [m] = await runWorkerOnce(h.host, id, 'run', RUID(101));
+      assert.equal(m.receipt.reason, 'first-ack-not-suppressed');
+    });
+    it('first worker HOLDs when the first item is not verified in permit_state', async () => {
+      const h = restartHost(kind); h.st.firstVerified = false;
+      const [m] = await runWorkerOnce(h.host, id, 'run', RUID(101));
+      assert.equal(m.receipt.status, 'HOLD'); assert.equal(m.receipt.reason, 'first-item-not-verified');
+    });
+    it('first worker HOLDs when the first item has a malformed confirmed revision or inconsistent attempt count', async () => {
+      for (const [mut, reason] of [[(x) => { x.attempts[0].confirmedRef.revisionId = 'zz'; }, 'first-item-not-verified'], [(x) => { x.attemptCount = 2; }, 'first-item-attempt-history-invalid']]) {
+        const h = restartHost(kind);
+        const orig = h.host.openSession;
+        h.host.openSession = async () => { const sess = await orig(); return { ...sess, query: async (t, v) => { const r = await sess.query(t, v); if (/permit_state/.test(t) || r.rows[0]?.permit_state_text) { const sl = JSON.parse(r.rows[0].permit_state_text); mut(sl[0]); r.rows[0].permit_state_text = JSON.stringify(sl); } return r; } }; };
+        const [m] = await runWorkerOnce(h.host, id, 'run', RUID(101));
+        assert.equal(m.receipt.reason, reason);
+      }
+    });
+    it('checkpoint digest covers the permit_state: drifting the first item revision HOLDs checkpoint-state-mismatch before recovery', async () => {
+      const h = restartHost(kind);
+      const [cp] = await runWorkerOnce(h.host, id, 'run', RUID(101));
+      h.st.slots[0] = { ...h.st.slots[0], attempts: [{ ...h.st.slots[0].attempts[0], confirmedRef: { ...h.st.slots[0].attempts[0].confirmedRef, generation: 4 } }] };
+      const [m] = await runWorkerOnce(h.host, id, 'resume', RUID(102), cp.checkpoint);
+      assert.equal(m.receipt.reason, 'checkpoint-state-mismatch');
+      assert.equal(h.st.recoverKeys.length, 0);
+    });
+    for (const [mode, reason] of [
+      ['reissue-first', 'mismatch:firstItemAttemptHistoryUnchanged'],
+      ['rev-first', 'mismatch:firstItemRevisionUnchanged'],
+      ['remaining-unverified', 'mismatch:remainingSlotsAllVerified'],
+      ['wrong-id', 'mismatch:recoveredOriginalIds'],
+      ['receipt-mismatch', 'mismatch:receiptDigestExact'],
+      ['charge-mutated', 'mismatch:chargeRowsExactlyConserved'],
+    ]) {
+      it(`recovery deviation ${mode} is a FAIL (${reason})`, async () => {
+        const h = restartHost(kind);
+        const [cp] = await runWorkerOnce(h.host, id, 'run', RUID(101));
+        h.st.recoverMode = mode;
+        const [m] = await runWorkerOnce(h.host, id, 'resume', RUID(102), cp.checkpoint);
+        assert.equal(m.receipt.status, 'FAIL'); assert.equal(m.receipt.cases[0].reason, reason);
+      });
+    }
+    it('origin delta is not a settlement proxy: zero recovery origin still PASSes when permit_state shows all verified; and origin without permit change FAILs', async () => {
+      const h = restartHost(kind);
+      const [cp] = await runWorkerOnce(h.host, id, 'run', RUID(101));
+      h.st.recoverOrigin = 0;
+      const [ok] = await runWorkerOnce(h.host, id, 'resume', RUID(102), cp.checkpoint);
+      assert.equal(ok.receipt.status, 'PASS', JSON.stringify(ok.receipt));
+      assert.equal(ok.receipt.cases[0].observed.recoveryWorkerOriginDelta, 0);
+      const h2 = restartHost(kind);
+      const [cp2] = await runWorkerOnce(h2.host, id, 'run', RUID(101));
+      h2.st.recoverMode = 'remaining-unverified'; h2.st.recoverOrigin = 5;
+      const [bad] = await runWorkerOnce(h2.host, id, 'resume', RUID(102), cp2.checkpoint);
+      assert.equal(bad.receipt.status, 'FAIL', 'large origin delta cannot stand in for settlement');
+    });
+    it('missing or non-integer row count for any ROW_TABLES entry never PASSes (HOLD with the table name)', async () => {
+      for (const bad of [[], [{ n: 'x' }], [{ n: -1 }], [{ n: 1.5 }], [{ n: null }]]) {
+        const h = restartHost(kind);
+        h.st.countOverride.library_release = bad;
+        const [m] = await runWorkerOnce(h.host, id, 'run', RUID(101));
+        assert.equal(m.receipt.status, 'HOLD', JSON.stringify(bad)); assert.equal(m.receipt.reason, 'row-count-unobserved:library_release');
+      }
     });
     it('the old same-process restart is unreachable: a direct run observes nothing (HOLD) and never prepares/recovers', async () => {
       const h = restartHost(kind);
@@ -609,5 +697,38 @@ describe('opening namespace swap executor (recording host, NOT native)', () => {
   it('missing seed accessor: HOLD', async () => {
     const h = openingSwapHost(); delete h.seed.seedOpeningNamespaceSwap;
     assert.equal((await runNativeHistoryCase(def('a3-opening-swapped-mapping'), h)).status, 'HOLD');
+  });
+});
+
+// ---- R12-05 group C: row-count completeness and ACK categories (recording adapters; NOT native).
+import { ROW_TABLES, assertCompleteRowCounts, NATIVE_ACK_LOSS_CODES } from '../test-dist/fixtures/native-history.js';
+describe('row-count observation completeness (recording)', () => {
+  const full = () => Object.fromEntries(ROW_TABLES.map((t) => [t, 0]));
+  it('complete map passes; each removed or malformed table throws with its name', () => {
+    assert.doesNotThrow(() => assertCompleteRowCounts(full()));
+    for (const t of ROW_TABLES) {
+      const m = full(); delete m[t];
+      assert.throws(() => assertCompleteRowCounts(m), (e) => e.code === `row-count-unobserved:${t}`);
+      for (const v of [Number.NaN, -1, 1.5, '1', undefined]) assert.throws(() => assertCompleteRowCounts({ ...full(), [t]: v }), (e) => e.code === `row-count-unobserved:${t}`, `${t}=${String(v)}`);
+    }
+  });
+  it('a case that otherwise passes (reserve-before-origin) is HOLD when one table count is absent or non-integer', async () => {
+    const run = async (override) => {
+      const counts = { library_opening_preparation: 0, library_budget_charge: 0 };
+      const h = restartHost('opening');
+      const sess = { query: async (t) => { const tb = /FROM (\w+)/.exec(t)[1]; if (tb === 'library_member_version' && override) return { rows: override }; return { rows: [{ n: counts[tb] ?? 0 }] }; }, close: async () => {} };
+      const host = { ...h.host, openSession: async () => sess, seed: { seedOpening: async () => ({ ownerId: 'o', intentId: RUID(1), key: {} }) },
+        compose: () => ({ database: D.wrapDatabase({ db: {}, withClient: () => {}, checkConnection: () => {}, telemetrySnapshot: () => {}, close: async () => {}, transaction: async (_p, r) => r({}) }, null), service: {}, observations: { origin: [], originUnderTransaction: [], observerErrors: [] } }) };
+      return runNativeHistoryCase(def('a3-opening-lost-permit-ack'), host);
+    };
+    const bad = await run([]);
+    assert.equal(bad.status, 'HOLD'); assert.equal(bad.reason, 'row-count-unobserved:library_member_version');
+    assert.equal((await run([{ n: 'x' }])).status, 'HOLD');
+  });
+  it('ACK categories: reserve stays raw db:commit-unknown; permit and item settlement are public uncertain', () => {
+    assert.deepEqual({ ...NATIVE_ACK_LOSS_CODES }, { reserve: 'db:commit-unknown', permit: 'uncertain', itemSettlement: 'uncertain' });
+    const expected = (id) => def(id).discriminators.find((d) => d.id === 'ackLossCode').expected;
+    assert.equal(expected('a3-opening-lost-reserve-ack'), 'db:commit-unknown');
+    assert.equal(expected('a3-opening-lost-permit-ack'), 'uncertain');
   });
 });
