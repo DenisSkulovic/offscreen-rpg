@@ -11,12 +11,32 @@ export const MAX_GENERATION = Number.MAX_SAFE_INTEGER;
 export const MAX_EXECUTOR_ID_BYTES = 128;
 export const MAX_OUTCOME_CODE_BYTES = 64;
 
+/** Worst-case JSON escape expansion per input byte (control char -> \u00XX). */
+export const JSON_ESCAPE_EXPANSION = 6;
+
+/** Well-formed Unicode (no lone surrogates) and no NUL. No normalization, no truncation. */
+function isWellFormedNoNul(value: string): boolean {
+  if (value.includes('\u0000')) return false;
+  for (let i = 0; i < value.length; i++) {
+    const c = value.charCodeAt(i);
+    if (c >= 0xd800 && c <= 0xdbff) {
+      const d = value.charCodeAt(i + 1);
+      if (!(d >= 0xdc00 && d <= 0xdfff)) return false;
+      i++;
+    } else if (c >= 0xdc00 && c <= 0xdfff) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /** Bound the trusted executor identifier before any permit issuance. */
 export function assertBoundedExecutorId(executorId: string): void {
   if (
     typeof executorId !== 'string' ||
     executorId.length === 0 ||
-    Buffer.byteLength(executorId, 'utf8') > MAX_EXECUTOR_ID_BYTES
+    Buffer.byteLength(executorId, 'utf8') > MAX_EXECUTOR_ID_BYTES ||
+    !isWellFormedNoNul(executorId)
   ) {
     throw new LibraryError('limit-exceeded');
   }
@@ -24,7 +44,11 @@ export function assertBoundedExecutorId(executorId: string): void {
 
 /** Safe outcome codes are short internal literals; an oversized one is a contradiction. */
 export function assertBoundedOutcomeCode(code: string): void {
-  if (typeof code !== 'string' || Buffer.byteLength(code, 'utf8') > MAX_OUTCOME_CODE_BYTES) {
+  if (
+    typeof code !== 'string' ||
+    Buffer.byteLength(code, 'utf8') > MAX_OUTCOME_CODE_BYTES ||
+    !isWellFormedNoNul(code)
+  ) {
     throw new LibraryError('corrupt');
   }
 }
@@ -38,10 +62,10 @@ export function maxEffectSlot(input: {
   const attempt = (n: 1 | 2): Record<string, unknown> => ({
     attemptNumber: n,
     attemptId: PLACEHOLDER_UUID,
-    executorId: 'x'.repeat(MAX_EXECUTOR_ID_BYTES),
+    executorId: 'x'.repeat(MAX_EXECUTOR_ID_BYTES * JSON_ESCAPE_EXPANSION),
     permitId: PLACEHOLDER_UUID,
     state: 'retired-unknown',
-    outcomeCode: 'x'.repeat(MAX_OUTCOME_CODE_BYTES),
+    outcomeCode: 'x'.repeat(MAX_OUTCOME_CODE_BYTES * JSON_ESCAPE_EXPANSION),
     confirmedRef: { documentId: PLACEHOLDER_UUID, revisionId: PLACEHOLDER_SHA, generation: MAX_GENERATION },
   });
   return {

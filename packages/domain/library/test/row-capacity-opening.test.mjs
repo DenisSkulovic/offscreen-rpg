@@ -87,7 +87,7 @@ describe('T03 opening/reference max rows', () => {
     const row = opening(1000, 2);
     assertOpeningPreparationUpdate(row, { status: 'verified', verifiedPreparationDigest: sha });
     refuses(
-      () => assertOpeningPreparationUpdate(row, { permitState: [{ ...row.permitState[0], originalCanonical: 'z'.repeat(5000) }, row.permitState[1]] }),
+      () => assertOpeningPreparationUpdate(row, { permitState: [{ ...row.permitState[0], originalCanonical: 'z'.repeat(50000) }, row.permitState[1]] }),
       'corrupt',
     );
     assertReferencePreparationUpdate(reference(1000, 2), { status: 'admitted' });
