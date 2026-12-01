@@ -906,6 +906,57 @@ test('launch: failed observation or changed UID is never active; startup fails a
   }
 });
 
+test('launch: graph drift or session change between observation and active write never persists active', async () => {
+  const drifts = {
+    'role uid drift': (n) => okObs(4, n === 1 ? undefined : '66666666-6666-4666-8666-666666666666'),
+    'generation drift': (n) => okObs(n === 1 ? 4 : 5),
+    'pod drift': (n) => ({ ...okObs(4), pods: { api: { uid: `pod-${n}` } } }),
+    'unobservable second read': (n) => (n === 1 ? okObs(4) : { ok: false, reason: 'fence-drift' }),
+  };
+  for (const [name, make] of Object.entries(drifts)) {
+    const e = env(`reobs-${name.replace(/ /g, '-')}`);
+    try {
+      let n = 0;
+      const l = fullLaunch(e, fakeCluster(), {
+        exitAfterSession: false,
+        exitAfterReady: true,
+        observeD08Ready: () => make((n += 1)),
+      });
+      await l.p;
+      assert.ok(n >= 2, `${name}: reobserved ${n}`);
+      assert.notEqual(readSess(e)?.d08Fixture?.phase, 'active', name);
+      assert.ok(l.lines.includes('exit:1'), `${name}: ${l.lines.join('|')}`);
+    } finally {
+      e.cleanup();
+    }
+  }
+  // Session bytes changed after observation: refused, changed bytes untouched.
+  const e = env('reobs-session');
+  try {
+    let n = 0;
+    let changed = null;
+    const l = fullLaunch(e, fakeCluster(), {
+      exitAfterSession: false,
+      exitAfterReady: true,
+      observeD08Ready: ({ session }) => {
+        n += 1;
+        if (n === 1) {
+          changed = { ...readSess(e), marker: 'foreign-change' };
+          writeEnvironmentSession(e.sessionRoot, changed);
+        }
+        return okObs(4);
+      },
+    });
+    await l.p;
+    const s = readSess(e);
+    assert.notEqual(s?.d08Fixture?.phase, 'active');
+    assert.equal(n, 1, 'no second observation after session drift');
+    assert.ok(l.lines.includes('exit:1'), l.lines.join('|'));
+  } finally {
+    e.cleanup();
+  }
+});
+
 // ---- (D) pending abort never restores old clean parked ----------------------
 
 test('launch: pre-publication abort of a D08 attempt never restores the old clean parked session', async () => {

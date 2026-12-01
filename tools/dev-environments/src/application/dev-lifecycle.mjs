@@ -3167,8 +3167,27 @@ async function runScopedDevTiltLaunch(deps) {
       const apiStatus = readApi ? await readApi() : null;
       // Same-launch exact observation only after the existing six-role check.
       let d08Status = null;
+      /** @type {Record<string, any> | null} */
+      let d08ObservedSession = null;
+      const d08Observe = (/** @type {Record<string, any>} */ sess) =>
+        (deps.observeD08Ready ?? observeD08Ready)({
+          owner: ownerRecord,
+          session: sess,
+          handoff: d08Handoff,
+          run: d08Run,
+          resolveImageIds:
+            deps.resolveDevImageConfigIds ?? resolveDevImageConfigIds,
+          observeProcess:
+            deps.d08ObserveProcess ??
+            ((s) =>
+              observeProcessIncarnation(
+                { pid: s.pid, processStartTicks: s.processStartTicks },
+                processDeps,
+              )),
+        });
       if (d08Meta && assessment.ok) {
         const read = readEnvironmentSessionState(sessionRoot, ownerRecord.slotId);
+        if (read.state === 'present' && !read.pending) d08ObservedSession = read.session;
         d08Status =
           read.state === 'present' && !read.pending && incarnationOf(read.session)
             ? (deps.observeD08Ready ?? observeD08Ready)({
@@ -3200,6 +3219,30 @@ async function runScopedDevTiltLaunch(deps) {
           // Baseline UIDs are immutable for this launch; persist active only
           // through verified write of the same-launch record.
           const read = readEnvironmentSessionState(sessionRoot, ownerRecord.slotId);
+          // Fresh exact reobservation immediately before the active write: the
+          // same session bytes, and the same serving graph (roles and Pods).
+          let reobserved = null;
+          if (
+            read.state === 'present' &&
+            !read.pending &&
+            d08ObservedSession !== null &&
+            JSON.stringify(read.session) === JSON.stringify(d08ObservedSession)
+          ) {
+            try {
+              reobserved = d08Observe(read.session);
+            } catch {
+              reobserved = null;
+            }
+          }
+          const stableGraph =
+            reobserved !== null &&
+            reobserved.ok === true &&
+            JSON.stringify([reobserved.roles, reobserved.pods ?? null]) ===
+              JSON.stringify([d08Status.roles, d08Status.pods ?? null]);
+          if (!stableGraph) {
+            startupFailure = 'd08 serving graph or session drifted before active write';
+            break;
+          }
           const sameRoles =
             d08Status.roles.api.uid === d08Meta.roles.api.uid &&
             d08Status.roles.web.uid === d08Meta.roles.web.uid;
