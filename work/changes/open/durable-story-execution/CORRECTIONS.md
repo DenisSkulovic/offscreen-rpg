@@ -23,7 +23,7 @@ Corrections found by review of already-joined Changes. They are not new Changes 
 
 **Retained, not closed:** M01 scenario-specific deadlines and custody and M02 detailed assertion receipts, for final qualification composition. Transport, recovery and joint CLI composition remain unavailable and fail closed (native composition review separate). The build receipt is self-attested trusted-local evidence, not a supply-chain attestation. The corrected predicate and `readRuntimeIdentity` are unexercised against a live catalog until the first authorized SQL run.
 
-## D6-QC-M01/M02 | SQL qualification completion (candidate, held for focused review)
+## D6-QC-M01/M02 | SQL qualification completion (joined 2026-12-01)
 
 Closes the retained M01 (scenario-specific deadlines and custody) and M02 (detailed assertion receipts) for the SQL suite only. H01–H05 and Changes 01–16 are not reopened. Baseline `47b032682ba27697c189c83e53e93253474d73a0`; branch `change/d6-qc-m01-m02-sql-completion`.
 
@@ -49,3 +49,9 @@ Closes the retained M01 (scenario-specific deadlines and custody) and M02 (detai
 **Evidence (offline only):** CLI 44, scenario router 11 (real fault controller, `wrapDatabase`, `composeFixture.admit`/`inspect`), artifact 12, entry-point 1, db-target, target, host and closure suites: 132/132; prettier, both eslint configs and `git diff --check` clean. Mutation checks (raw database for admit/inspect, no post-barrier re-check, original-budget timer, no admission deadline check, no deadline check after closure, no late close by the sequence, no between-stage setup gate) each failed a discriminating test. The deadline check after borrower settlement is subsumed by the later check after closure because time only moves forward; it is kept for ordering (the scenario is failed before it is closed) but no test isolates it. A1–A8 NOT RUN; no PostgreSQL, Temporal or provider contact.
 
 **Added limitation:** a scenario that finishes exactly at its clipped deadline has failed, so the final scenario needs strictly less than the remaining suite budget.
+
+### Acceptance and retained items
+
+Focused corrective review PASS at `ead9a83403fd7279d4503b03a2150fcb050f1797`; M01 and M02 are accepted at the SQL source-join boundary. Joined with `--no-ff` under the repository join lock onto `47b032682` (merge `43b46290a`); the join commit and the lifecycle receipt in chat record the integration SHA. Integrated worktree and local branch `change/d6-qc-m01-m02-sql-completion` retired. A1–A8 NOT RUN; J1–J4 held; native suites unavailable.
+
+**Retained for asynchronous native composition:** the late-resource handoff race. The SQL setup sequence closes a resource that arrives after cleanup gave up on it, and refuses later stages. A native composition has more asynchronous resources (client, Worker generation, forward and namespace admission, owned Run inventory) and its own settlement semantics: each needs the same record-on-creation, stage gate, single-owner close and tombstone treatment, and the handoff between "cleanup gave up" and "resource finally arrives" must be designed and tested for it rather than assumed from the SQL path.
