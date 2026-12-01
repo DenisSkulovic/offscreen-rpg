@@ -487,7 +487,10 @@ export type SettlementStore = {
   storyRow: { id: string; ownerId: string } | null;
   legacyAttempts: Array<Record<string, unknown>>;
   /** Optional predicate-aware additions (admission/history tests). */
-  clock?: number[];
+  clock?: Array<number | Date | string | null>;
+  /** When true the DB clock sequence is exact: an exhausted sequence throws (no default instant). */
+  clockStrict?: boolean;
+  clockReads?: number;
   operationAbsent?: boolean;
   newAttempts?: Array<{ attempt: Record<string, unknown>; operation: Record<string, unknown> }>;
   legacyGenerations?: Array<Record<string, unknown>>;
@@ -876,10 +879,18 @@ export function createSettlementTx(store: SettlementStore): Transaction {
 
   return {
     execute: async () => {
-      const next = store.clock !== undefined && store.clock.length > 0
-        ? store.clock.shift()!
-        : DB_NOW_MS;
-      return { rows: [{ now: new Date(next) }] };
+      store.clockReads = (store.clockReads ?? 0) + 1;
+      if (store.clock !== undefined && store.clock.length > 0) {
+        const next = store.clock.shift()!;
+        if (next === null) {
+          return { rows: [] };
+        }
+        return { rows: [{ now: typeof next === 'number' ? new Date(next) : next }] };
+      }
+      if (store.clockStrict === true) {
+        throw new Error('db_clock_sequence_exhausted');
+      }
+      return { rows: [{ now: new Date(DB_NOW_MS) }] };
     },
     select: (projection?: unknown) => ({
       from: (table: unknown) => {
