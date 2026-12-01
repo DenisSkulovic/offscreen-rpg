@@ -11,7 +11,9 @@
  * root/receipt (hooks.afterAdoptPrepared), the control action is started in its own session and must be
  * observed BLOCKED in pg_stat_activity (no timing guess), the caller commits, then the control commits.
  */
+import { sql } from 'drizzle-orm';
 import { DatabaseTransactionError } from '@offscreen/db';
+import type { Transaction } from '@offscreen/db';
 import { nativeWritePolicy } from './native-policy.js';
 import type { MissionScope, PreparedRef, ResultRef } from '@offscreen/library/contracts';
 import { LibraryError } from '@offscreen/library/server';
@@ -59,6 +61,8 @@ export type NativeAdoptionStage = Readonly<{
   }>;
   /** ONE managed caller transaction running publishFixtureCaller (nativeWritePolicy). */
   publish: () => Promise<Readonly<{ receipt: Readonly<{ id: string; digest: string }> }>>;
+  /** Compositions the control actions run through (control I/O is never exempt from the no-origin-under-tx proof). */
+  controlCompositions?: () => readonly ComposeFixtureResult[];
 }>;
 export type NativeAdoptionSeedOptions = Readonly<{ nonEmpty?: boolean; /** second legitimate operation: distinct collections */ second?: boolean }>;
 export type NativeAdoptionSeedPort = Readonly<{
@@ -80,11 +84,18 @@ export function createAdoptionSeedPort(lifecycle: Pick<SeedLifecycle, 'seedAdopt
           stageId: sc.prepared.stageId, storyLibraryId: ctx.storyLibraryId, sceneId: ctx.sceneId,
         },
         control: sc.control, publish: sc.publish,
+        controlCompositions: () => [ctx.composed as unknown as ComposeFixtureResult],
       };
     },
   };
 }
-export type NativeAdoptionHost = NativeCaseHost & Readonly<{ adoptionSeed: NativeAdoptionSeedPort }>;
+export type NativeAdoptionHost = NativeCaseHost & Readonly<{
+  adoptionSeed: NativeAdoptionSeedPort;
+  /** Test seam only (recording-adapter proof): replaces publishFixtureCaller; absent => the real fixture caller. */
+  publishCaller?: typeof publishFixtureCaller;
+  /** Injected clock for the bounded block-evidence poll; absent => real time. */
+  clock?: Readonly<{ now: () => number; sleep: (ms: number) => Promise<void> }>;
+}>;
 
 export type NativeAdoptionCaseDefinition = Readonly<{
   id: string; proof: NativeAdoptionProof; title: string;
@@ -113,7 +124,7 @@ async function sessions<T>(host: NativeAdoptionHost, run: (c: NativeSql) => Prom
   try { return await run(control); } finally { await control.close(); }
 }
 
-const n = async (c: NativeSql, text: string): Promise<number> => Number((await c.query(text)).rows[0]?.n);
+const n = async (c: NativeSql, text: string, params?: readonly unknown[]): Promise<number> => Number((await c.query(text, params)).rows[0]?.n);
 
 /** Actual persisted row counts (not mocks): roots, adoption receipts, scenes, head advances, private prepared. */
 export async function adoptionRowCounts(control: NativeSql): Promise<Readonly<Record<string, number>>> {
@@ -178,48 +189,123 @@ const ctl = (id: string, r: NativeBarrierRoute): FiniteBarrierController =>
 
 /** The fixture publication caller inside ONE real managed transaction (no second authority). */
 type PublishInput = Readonly<{ scope: MissionScope; result: ResultRef; prepared: PreparedRef }>;
-function publish(c: ComposeFixtureResult, s: PublishInput, hooks?: PublishFixtureCallerHooks) {
-  return c.database.transaction(nativeWritePolicy(ADOPTION_CALLER_POLICY), (tx) =>
-    publishFixtureCaller(tx, c.service, { scope: s.scope, result: s.result, prepared: s.prepared, authority: c.authority }, hooks),
-  ) as unknown as Promise<Readonly<{ receipt: Readonly<{ id: string; digest: string }> }>>;
+type PublishOptions = Readonly<{ caller?: typeof publishFixtureCaller; pidSink?: { pid: number | undefined } }>;
+/** Backend PID of the ORIGINAL caller transaction, read inside it as its first statement (undefined when unreadable). */
+async function backendPid(tx: Transaction): Promise<number | undefined> {
+  const r = (await tx.execute(sql`SELECT pg_backend_pid()::int AS pid` as never)) as unknown as { rows?: Record<string, unknown>[] };
+  const v = r.rows?.[0]?.pid;
+  return isPid(v) ? Number(v) : undefined;
+}
+function publish(c: ComposeFixtureResult, s: PublishInput, hooks?: PublishFixtureCallerHooks, opts: PublishOptions = {}) {
+  const caller = opts.caller ?? publishFixtureCaller;
+  return c.database.transaction(nativeWritePolicy(ADOPTION_CALLER_POLICY), async (tx) => {
+    if (opts.pidSink !== undefined) opts.pidSink.pid = await backendPid(tx);
+    return caller(tx, c.service, { scope: s.scope, result: s.result, prepared: s.prepared, authority: c.authority }, hooks);
+  }) as unknown as Promise<Readonly<{ receipt: Readonly<{ id: string; digest: string }>; view?: unknown }>>;
 }
 
 type Control = keyof NativeAdoptionStage['control'];
+export const LOCK_TIMEOUT_CODE = 'db:lock-timeout';
+/** Production refusal of every control-first case (see report): revoke -> validateCurrentGrants/assertCompleteGrantVector,
+ *  cancel -> publishFixtureCaller active_operation_id check, disable -> authority.checkResult owner-enabled check. */
+export const CONTROL_FIRST_REFUSAL_CODE = 'not-eligible';
+/** Real bound for the in-transaction hold poll (below the 5000 ms caller transaction timeout). */
+export const HOLD_POLL_DEADLINE_MS = 3000;
+export const HOLD_POLL_INTERVAL_MS = 20;
 
-/** Count lock waiters in this disposable database only (no other databases, no query text). */
-async function lockWaiters(control: NativeSql): Promise<number> {
-  return n(control, `SELECT count(*)::int AS n FROM pg_stat_activity
-    WHERE datname = current_database() AND wait_event_type = 'Lock' AND pid <> pg_backend_pid()`);
+export const isPid = (v: unknown): boolean => typeof v === 'number' && Number.isSafeInteger(v) && v > 0 || (typeof v === 'string' && /^[1-9][0-9]{0,9}$/.test(v));
+export type BackendWait = Readonly<{ pid: number; blockers: readonly number[]; waitEventType: string | null }>;
+/** Parses pg_stat_activity x pg_blocking_pids rows (blockers as comma text); malformed rows throw. */
+export function parseBlockingRows(rows: readonly Record<string, unknown>[]): readonly BackendWait[] {
+  return rows.map((r) => {
+    if (!isPid(r.pid)) throw new Error('blocking-row-pid-invalid');
+    const text = r.blockers == null ? '' : String(r.blockers);
+    const blockers = text === '' ? [] : text.split(',').map((x) => { if (!isPid(x.trim())) throw new Error('blocking-row-blocker-invalid'); return Number(x.trim()); });
+    return { pid: Number(r.pid), blockers, waitEventType: r.wait_event_type == null ? null : String(r.wait_event_type) };
+  });
 }
-/** Bounded poll of an OBSERVABLE condition (never a sleep standing in for state). */
-async function untilBlocked(control: NativeSql): Promise<boolean> {
-  for (let i = 0; i < 40; i += 1) {
-    if ((await lockWaiters(control)) >= 1) return true;
-    await new Promise<void>((r) => setTimeout(r, 25));
+export type BlockedFinding = Readonly<{ status: 'blocked'; pid: number }> | Readonly<{ status: 'none' }> | Readonly<{ status: 'ambiguous'; pids: readonly number[] }>;
+/** The control is the backend WAITING on a lock whose blockers include the ORIGINAL tx backend PID (exactly one). */
+export function findBlockedControl(entries: readonly BackendWait[], publishPid: number, observerPid?: number): BlockedFinding {
+  const w = entries.filter((e) => e.pid !== publishPid && e.pid !== observerPid && e.waitEventType === 'Lock' && e.blockers.includes(publishPid));
+  if (w.length === 0) return { status: 'none' };
+  if (w.length > 1) return { status: 'ambiguous', pids: w.map((e) => e.pid) };
+  return { status: 'blocked', pid: w[0]!.pid };
+}
+export type BlockPoll = Readonly<{ status: 'blocked'; pid: number; polls: number }>
+  | Readonly<{ status: 'not-observed' | 'ambiguous' | 'settled-early'; polls: number }>;
+/** Bounded poll of an OBSERVABLE condition with an injected clock (no sleep standing in for state). */
+export async function pollBlockedControl(o: Readonly<{
+  sample: () => Promise<readonly BackendWait[]>; publishPid: number; observerPid?: number; deadlineMs: number; intervalMs: number;
+  now: () => number; sleep: (ms: number) => Promise<void>; controlSettled: () => boolean;
+}>): Promise<BlockPoll> {
+  const start = o.now();
+  let polls = 0;
+  for (;;) {
+    polls += 1;
+    const f = findBlockedControl(await o.sample(), o.publishPid, o.observerPid);
+    if (f.status === 'blocked') return { status: 'blocked', pid: f.pid, polls };
+    if (f.status === 'ambiguous') return { status: 'ambiguous', polls };
+    if (o.controlSettled()) return { status: 'settled-early', polls };
+    if (o.now() - start >= o.deadlineMs) return { status: 'not-observed', polls };
+    await o.sleep(o.intervalMs);
   }
-  return false;
 }
+/** Retry ONLY the exact lock-timeout outcome, and only while the control is still eligible. */
+export const retryDecision = (first: string, eligible: boolean): boolean => first === LOCK_TIMEOUT_CODE && eligible;
+/** Documented final control outcome after the adoption won (see report). */
+export function controlOutcomeDocumented(action: Control, final: string, effectDelta: number): boolean {
+  if (action === 'cancelOperation') return (final === 'not-eligible' || final === LOCK_TIMEOUT_CODE) && effectDelta === 0;
+  return final === 'committed' && effectDelta === 1;
+}
+const realClock = { now: () => Date.now(), sleep: (ms: number) => new Promise<void>((r) => setTimeout(r, ms)) };
 
-/** Order 1: control action commits first (barrier before caller tx); caller must refuse, zero adoption. */
+async function sampleBlocking(control: NativeSql): Promise<readonly BackendWait[]> {
+  return parseBlockingRows((await control.query(`SELECT a.pid::int AS pid, a.wait_event_type AS wait_event_type,
+    array_to_string(pg_blocking_pids(a.pid), ',') AS blockers FROM pg_stat_activity a
+    WHERE a.datname = current_database() AND a.pid <> pg_backend_pid()`)).rows);
+}
+/** Real committed effect of one control action as a count (delta 1 = the control took effect). */
+async function effectProbe(c: NativeSql, ids: NativeAdoptionIds, action: Control): Promise<number> {
+  if (action === 'revokeGrant') return n(c, `SELECT count(*)::int AS n FROM library_attachment_grant WHERE state = 'revoked'`);
+  if (action === 'disableOwner') return n(c, 'SELECT count(*)::int AS n FROM fixture_owner WHERE id = $1 AND enabled = false', [ids.ownerId]);
+  return n(c, `SELECT count(*)::int AS n FROM fixture_operation WHERE id = $1 AND phase = 'terminated'`, [ids.operationId]);
+}
+const controlTx = (s: NativeAdoptionStage): number => {
+  if (typeof s.controlCompositions !== 'function') throw new Error('control-compositions-absent');
+  return s.controlCompositions().reduce((a, c) => {
+    if (c.observations === undefined) throw new Error('control-composition-unobservable');
+    return a + noTx(c);
+  }, 0);
+};
+const ownStarts = (c: ComposeFixtureResult): number =>
+  ((c.observations.origin as readonly { event: string }[] | undefined) ?? []).filter((e) => e.event === 'send-start').length;
+const sameAdoptionRows = (a: AdoptionSnapshot, b: AdoptionSnapshot): boolean =>
+  JSON.stringify([a.roots, a.members, a.scenes, a.receipt, a.stage, a.preparation]) === JSON.stringify([b.roots, b.members, b.scenes, b.receipt, b.stage, b.preparation]);
+
+/** Order 1 (CONTROL-FIRST): the control commits at the ordinal-0 before-edge of library.fixture-publish; the caller must refuse. */
 function controlFirst(id: string, action: Control) {
   return (host: NativeAdoptionHost) => sessions(host, async (control) => {
     const stage = await host.adoptionSeed.seedAdoptionStage(id);
     const base = await adoptionRowCounts(control);
     const snap0 = await snapshotAdoption(control, stage.ids);
+    const effect0 = await effectProbe(control, stage.ids, action);
     const originBefore = await originTotal(host);
     const barrier = ctl(id, route('pause', 'before'));
     const composed = host.compose({ scenarioId: id, barrier, variant: 'original' });
-    const running = runFixtureInvocation(id, () => publish(composed, stage)).then(
+    const running = runFixtureInvocation(id, () => publish(composed, stage, undefined, host.publishCaller ? { caller: host.publishCaller } : {})).then(
       (r) => ({ ok: r as unknown, error: undefined as unknown }), (error: unknown) => ({ ok: undefined as unknown, error }));
     await barrier.arrived;
     let heldFailure: unknown;
-    try { await stage.control[action](); } catch (e) { heldFailure = e; } finally { barrier.release(); }
+    let effectBeforeCaller = effect0;
+    try { await stage.control[action](); effectBeforeCaller = await effectProbe(control, stage.ids, action); } catch (e) { heldFailure = e; } finally { barrier.release(); }
     const settled = await running;
     barrier.assertTriggered();
     if (heldFailure !== undefined) throw heldFailure;
     const after = await adoptionRowCounts(control);
     const snap1 = await snapshotAdoption(control, stage.ids);
     return {
+      controlEffectDelta: effectBeforeCaller - effect0,
       refused: settled.error !== undefined,
       refusalCode: settled.error === undefined ? 'none' : errorCode(settled.error),
       receiptReturned: settled.ok !== undefined,
@@ -228,74 +314,117 @@ function controlFirst(id: string, action: Control) {
       sceneRowDelta: delta(base, after, 'fixture_scene'),
       headAdvanceDelta: headAdvanceDelta(snap0, snap1),
       publishedOperationDelta: delta(base, after, 'publishedOperations'),
+      adoptionRowsUnchanged: sameAdoptionRows(snap0, snap1),
       preparedRowsRetained: after.library_preparation === base.library_preparation && preparedRetained(snap0, snap1),
       originDelta: (await originTotal(host)) - originBefore,
-      originUnderTransaction: noTx(composed),
+      originOriginalComposition: ownStarts(composed),
+      originUnderTransaction: noTx(composed) + controlTx(stage),
     };
   });
 }
 const controlFirstDisc = (): NativeDiscriminator[] => [
+  D('controlEffectDelta', 'the real control committed its effect before the caller transaction began', 1),
   D('refused', 'caller publication refused after control committed', true),
-  D('refusalCode', 'bounded refusal', 'not-eligible'),
+  D('refusalCode', 'production refusal at the exact invariant', CONTROL_FIRST_REFUSAL_CODE),
   D('receiptReturned', 'no receipt', false),
   zero('rootRowDelta', 'no adopted root'), zero('adoptionRowDelta', 'no receipt row'), zero('sceneRowDelta', 'no scene row'),
   zero('headAdvanceDelta', 'selector/head not advanced'), zero('publishedOperationDelta', 'operation not published'),
+  D('adoptionRowsUnchanged', 'roots/members/scenes/receipt/stage/preparation snapshots unchanged', true),
   D('preparedRowsRetained', 'private prepared bytes retained', true),
-  zero('originDelta', 'no origin during refused adoption'), zero('originUnderTransaction', 'no I/O under tx'),
+  zero('originDelta', 'zero origin during refused adoption'), zero('originOriginalComposition', 'original composition caused no origin'),
+  zero('originUnderTransaction', 'no I/O under tx (original and control compositions)'),
 ];
 
-/** Order 2: caller adopts first (pauses in its real tx after adoptPrepared); control blocks, then commits. */
+/** Order 2 (ADOPTION-FIRST): hold inside the caller tx after adoptPrepared; control must be BLOCKED by that exact backend PID. */
 function adoptFirst(id: string, action: Control) {
   return (host: NativeAdoptionHost) => sessions(host, async (control) => {
     const stage = await host.adoptionSeed.seedAdoptionStage(id);
+    const clock = host.clock ?? realClock;
     const base = await adoptionRowCounts(control);
     const snap0 = await snapshotAdoption(control, stage.ids);
+    const effect0 = await effectProbe(control, stage.ids, action);
     const originBefore = await originTotal(host);
+    const observerRow = (await control.query('SELECT pg_backend_pid()::int AS pid')).rows[0]?.pid;
+    const observerPid = isPid(observerRow) ? Number(observerRow) : undefined;
     const composed = host.compose({ scenarioId: id, barrier: null, variant: 'original' });
+    const pidSink: { pid: number | undefined } = { pid: undefined };
     let controlRun: Promise<string> | undefined;
-    let blocked = false;
+    let settledOutcome: string | undefined;
+    let poll: BlockPoll = { status: 'not-observed', polls: 0 };
     let atHold: Readonly<Record<string, number>> = {};
     const hooks: PublishFixtureCallerHooks = {
       afterAdoptPrepared: async () => {
-        controlRun = stage.control[action]().then(() => 'committed', (e: unknown) => errorCode(e));
-        blocked = await untilBlocked(control);
+        controlRun = stage.control[action]().then(() => 'committed', (e: unknown) => errorCode(e)).then((o) => { settledOutcome = o; return o; });
+        if (pidSink.pid !== undefined) {
+          poll = await pollBlockedControl({
+            sample: () => sampleBlocking(control), publishPid: pidSink.pid, ...(observerPid === undefined ? {} : { observerPid }),
+            deadlineMs: HOLD_POLL_DEADLINE_MS, intervalMs: HOLD_POLL_INTERVAL_MS, now: clock.now, sleep: clock.sleep,
+            controlSettled: () => settledOutcome !== undefined,
+          });
+        }
         atHold = await adoptionRowCounts(control);
       },
     };
-    let receipt: Readonly<{ receipt: Readonly<{ id: string; digest: string }> }> | undefined;
+    let returned: Readonly<{ receipt: Readonly<{ id: string; digest: string }>; view?: unknown }> | undefined;
     let error: unknown;
-    try { receipt = await runFixtureInvocation(id, () => publish(composed, stage, hooks)); } catch (e) { error = e; }
-    let controlOutcome = controlRun === undefined ? 'never-started' : await controlRun;
-    // Lock-timeout of the control is deliberate evidence; retry the control action once as eligible.
-    if (controlOutcome !== 'committed' && controlOutcome !== 'never-started') {
-      controlOutcome = await stage.control[action]().then(() => `retried-after:${controlOutcome}`, (e: unknown) => errorCode(e));
-    }
+    try { returned = await runFixtureInvocation(id, () => publish(composed, stage, hooks, { pidSink, ...(host.publishCaller ? { caller: host.publishCaller } : {}) })); } catch (e) { error = e; }
+    // Original transaction released (committed/rolled back); now OBSERVE the control outcome.
+    const first = controlRun === undefined ? 'never-started' : await controlRun;
+    const effectMid = (await effectProbe(control, stage.ids, action)) - effect0;
+    const mid = await snapshotAdoption(control, stage.ids);
+    const eligible = action === 'cancelOperation' ? mid.operationPhase === 'result-ready' : effectMid === 0;
+    let retried: string | null = null;
+    if (retryDecision(first, eligible)) retried = await stage.control[action]().then(() => 'committed', (e: unknown) => errorCode(e));
+    const final = retried ?? first;
+    const effectDelta = (await effectProbe(control, stage.ids, action)) - effect0;
     const after = await adoptionRowCounts(control);
     const snap1 = await snapshotAdoption(control, stage.ids);
-    return {
-      controlBlockedBehindCaller: blocked,
-      publishCommitted: receipt !== undefined && error === undefined,
+    const postView = returned?.view === undefined ? '' : canonicalKnowledgeViewText(returned.view as never);
+    const obs: Record<string, NativeObservation> = {
+      publishCommitted: returned !== undefined && error === undefined,
       rootRowsVisibleToOthersBeforeCommit: delta(base, atHold, 'library_root'),
+      returnedReceiptEqualsRow: returned !== undefined && snap1.receipt?.receiptId === returned.receipt.id && snap1.receipt?.receiptDigest === returned.receipt.digest,
       rootRowDelta: delta(base, after, 'library_root'),
       adoptionRowDelta: delta(base, after, 'library_adoption'),
       sceneRowDelta: delta(base, after, 'fixture_scene'),
+      publishedOperationDelta: delta(base, after, 'publishedOperations'),
       headAdvanceDelta: headAdvanceDelta(snap0, snap1),
-      controlCommittedAfterCaller: controlOutcome === 'committed' || controlOutcome.startsWith('retried-after:'),
-      adoptedRootRetainedAfterControl: delta(base, after, 'library_root') === 1 && delta(base, after, 'library_adoption') === 1,
+      controlRetriedOnlyOnLockTimeout: (retried !== null) === retryDecision(first, eligible),
+      controlOutcomeDocumented: controlOutcomeDocumented(action, final, effectDelta),
+      controlEffectDelta: effectDelta,
+      publishedReceiptAndSelectorPreserved: returned !== undefined && postView !== '' && snap1.selector?.currentView === postView
+        && snap1.selector?.publishedSceneId === stage.ids.sceneId && snap1.selector?.activeOperationId === null
+        && snap1.receipt !== null && snap1.operationPhase === 'published',
       originDelta: (await originTotal(host)) - originBefore,
-      originUnderTransaction: noTx(composed),
+      originOriginalComposition: ownStarts(composed),
+      originUnderTransaction: noTx(composed) + controlTx(stage),
     };
+    const fin = poll as BlockPoll;
+    if (fin.status === 'blocked') {
+      obs.controlBlockedByOriginalPid = true;
+      obs.controlPidDistinctFromOriginal = pidSink.pid !== undefined && fin.pid !== pidSink.pid && fin.pid !== observerPid;
+    } else if (fin.status === 'settled-early' && settledOutcome !== LOCK_TIMEOUT_CODE) {
+      obs.controlBlockedByOriginalPid = false; // finished while the original held its locks: impossible serialization
+      obs.controlPidDistinctFromOriginal = false;
+    } // else: blocker evidence absent/ambiguous => discriminator missing => HOLD
+    return obs;
   });
 }
-const adoptFirstDisc = (): NativeDiscriminator[] => [
-  D('controlBlockedBehindCaller', 'control observed waiting on a lock held by the caller tx (pg_stat_activity)', true),
+const adoptFirstDisc = (action: Control): NativeDiscriminator[] => [
+  D('controlBlockedByOriginalPid', 'control backend PID observed in pg_blocking_pids with the ORIGINAL tx backend PID as blocker', true),
+  D('controlPidDistinctFromOriginal', 'blocked control PID differs from the original and observer PIDs', true),
   D('publishCommitted', 'caller commits the adoption', true),
   zero('rootRowsVisibleToOthersBeforeCommit', 'uncommitted adopted root invisible to other sessions'),
+  D('returnedReceiptEqualsRow', 'returned AdoptionResult receipt id+digest equal the committed row', true),
   D('rootRowDelta', 'exactly one adopted root', 1), D('adoptionRowDelta', 'exactly one receipt', 1),
-  D('sceneRowDelta', 'exactly one scene', 1), D('headAdvanceDelta', 'head advanced once', 1),
-  D('controlCommittedAfterCaller', 'control then committed', true),
-  D('adoptedRootRetainedAfterControl', 'prior admitted root not recalled', true),
-  zero('originDelta', 'adoption causes no origin effect'), zero('originUnderTransaction', 'no I/O under tx'),
+  D('sceneRowDelta', 'exactly one scene', 1), D('publishedOperationDelta', 'operation published once', 1),
+  D('headAdvanceDelta', 'head advanced once', 1),
+  D('controlRetriedOnlyOnLockTimeout', 'retry only on the exact lock-timeout while still eligible', true),
+  D('controlOutcomeDocumented', action === 'cancelOperation' ? 'terminate after publication refused (not-eligible) with no effect' : 'control committed after the original released', true),
+  D('controlEffectDelta', action === 'cancelOperation' ? 'terminate has no effect on the published operation' : 'control effect committed after adoption', action === 'cancelOperation' ? 0 : 1),
+  D('publishedReceiptAndSelectorPreserved', 'published receipt, selector and operation phase preserved after the control', true),
+  zero('originDelta', 'adoption causes no origin effect'), zero('originOriginalComposition', 'original composition caused no origin'),
+  zero('originUnderTransaction', 'no I/O under tx (original and control compositions)'),
 ];
 
 async function executeLateSceneFailure(host: NativeAdoptionHost): Promise<NativeObservations> {
@@ -550,12 +679,12 @@ export const NATIVE_ADOPTION_CASES: readonly NativeAdoptionCaseDefinition[] = [
     [route('pause', 'before')], controlFirst('a5-cancel-before-adopt', 'cancelOperation'), controlFirstDisc()),
   A('a5-owner-disable-before-adopt', 'Owner disable committed before caller adoption: no adoption', 'a5-disable-first',
     [route('pause', 'before')], controlFirst('a5-owner-disable-before-adopt', 'disableOwner'), controlFirstDisc()),
-  A('a5-revoke-after-adopt', 'Adoption commits first; revoke blocked then committed; admitted root retained', 'a5-revoke-after',
-    [], adoptFirst('a5-revoke-after-adopt', 'revokeGrant'), adoptFirstDisc()),
-  A('a5-cancel-after-adopt', 'Adoption commits first; cancel blocked then committed; admitted root retained', 'a5-cancel-after',
-    [], adoptFirst('a5-cancel-after-adopt', 'cancelOperation'), adoptFirstDisc()),
-  A('a5-owner-disable-after-adopt', 'Adoption commits first; owner disable blocked then committed; root retained', 'a5-disable-after',
-    [], adoptFirst('a5-owner-disable-after-adopt', 'disableOwner'), adoptFirstDisc()),
+  A('a5-revoke-after-adopt', 'Adoption first holds in-tx; revoke blocked by the exact original PID, then commits; published receipt preserved', 'a5-revoke-after',
+    [], adoptFirst('a5-revoke-after-adopt', 'revokeGrant'), adoptFirstDisc('revokeGrant')),
+  A('a5-cancel-after-adopt', 'Adoption first holds in-tx; cancel blocked by the exact original PID, then refused not-eligible; published receipt preserved', 'a5-cancel-after',
+    [], adoptFirst('a5-cancel-after-adopt', 'cancelOperation'), adoptFirstDisc('cancelOperation')),
+  A('a5-owner-disable-after-adopt', 'Adoption first holds in-tx; owner disable blocked by the exact original PID, then commits; published receipt preserved', 'a5-disable-after',
+    [], adoptFirst('a5-owner-disable-after-adopt', 'disableOwner'), adoptFirstDisc('disableOwner')),
   A('a5-late-scene-failure-rollback', 'Forced failure after adoptPrepared before scene/selector: full rollback', 'a5-late-failure',
     [], executeLateSceneFailure, [
       D('faultIsFixtureRollback', 'the fixed caller fault, not another error', true),

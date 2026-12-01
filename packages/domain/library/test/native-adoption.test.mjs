@@ -4,9 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { LibraryError } from '@offscreen/library/server';
+import { DatabaseTransactionError } from '@offscreen/db';
 import {
   NATIVE_ADOPTION_CASES, ADOPTION_CALLER_POLICY, NEGATIVE_EXPECTED_CODE, createAdoptionSeedPort, evaluateNativeAdoptionCase,
-  headAdvanceDelta, runNativeAdoptionCase,
+  headAdvanceDelta, runNativeAdoptionCase, parseBlockingRows, findBlockedControl, pollBlockedControl, retryDecision,
+  controlOutcomeDocumented, LOCK_TIMEOUT_CODE,
 } from '../test-dist/fixtures/native-adoption.js';
 import { canonicalKnowledgeViewText } from '../test-dist/fixtures/canonical.js';
 import * as T from '../test-dist/fixtures/native-target.js';
@@ -231,5 +233,165 @@ describe('R12-07 part a recording-adapter proof (NOT native)', () => {
     const src = readFileSync(new URL('./fixtures/native-adoption.ts', import.meta.url), 'utf8');
     for (const [m, re] of [['lockEligible', /const b = await real\.lockEligible\(tx, input\);\n\s+realCheckPassed = true;/], ['checkBody', /const b = await real\.checkBody\(tx, scope, body\);\n\s+realCheckPassed = true;/]]) assert.match(src, re, m);
     assert.match(src, /serviceAuthority: decorate/);
+  });
+});
+
+// ---------------- R12-07 part b: control-first / adoption-first (recording-adapter proof, NOT native) ----------------
+const lockTimeout = () => new DatabaseTransactionError('lock-timeout', 'lock timeout');
+function adoptHost(k = {}) {
+  const r = recordingHost({});
+  const W = { revoked: 0, owner: 0, term: 0, calls: 0, started: false, done: false, clockT: 0 };
+  let publishDone; const donePromise = new Promise((res) => { publishDone = res; });
+  const apply = (action) => { if (action === 'revokeGrant') W.revoked = 1; else if (action === 'disableOwner') W.owner = 1; else W.term = 1; };
+  const mkControl = (action) => async () => {
+    W.calls += 1; W.started = true;
+    const attempt = W.calls;
+    if (k.control) return k.control(action, attempt, { W, donePromise, apply });
+    if (k.hold) await donePromise;
+    if (action === 'cancelOperation' && k.hold) throw new LibraryError('not-eligible');
+    apply(action);
+  };
+  const seed = { seedAdoptionStage: async (id, o) => {
+    const st = await r.host.adoptionSeed.seedAdoptionStage(id, o);
+    return { ...st, control: { revokeGrant: mkControl('revokeGrant'), cancelOperation: mkControl('cancelOperation'), disableOwner: mkControl('disableOwner') },
+      controlCompositions: () => [{ observations: { originUnderTransaction: k.controlTx ? [1] : [], observerErrors: [] } }] };
+  } };
+  const publishCaller = async (tx, service, input, hooks) => {
+    void tx; void service; void input;
+    { const st = Object.values(r.stages)[0]; st.sceneId = st.sceneId ?? UU(15); }
+    if (hooks === undefined) {
+      if (k.advanceOnControlFirst) return commit(r.stages);
+      throw new LibraryError('not-eligible');
+    }
+    await hooks.afterAdoptPrepared();
+    const out = commit(r.stages);
+    W.done = true; publishDone();
+    return k.receiptBad ? { ...out, receipt: { id: 'other', digest: HEX('8') } } : out;
+  };
+  const compose = ({ scenarioId, barrier }) => ({
+    service: {}, authority: {}, observations: { originUnderTransaction: [], observerErrors: [] },
+    database: { transaction: async (policy, run) => {
+      if (barrier) await barrier.awaitGate({ scenarioId, policyName: policy.name, ordinal: 0, edge: 'before' });
+      const out = await run({ execute: async () => ({ rows: [{ pid: 100 }] }) });
+      if (barrier) await barrier.awaitGate({ scenarioId, policyName: policy.name, ordinal: 0, edge: 'after-commit' });
+      return out;
+    } },
+  });
+  const override = (text) => {
+    if (/pg_blocking_pids/.test(text)) {
+      if (k.sample) return k.sample(W);
+      return W.started && !W.done ? [{ pid: 200, wait_event_type: 'Lock', blockers: '100' }] : [];
+    }
+    if (/pg_backend_pid\(\)::int AS pid/.test(text)) return [{ pid: 7 }];
+    if (/library_attachment_grant/.test(text)) return [{ n: W.revoked }];
+    if (/FROM fixture_owner/.test(text)) return [{ n: W.owner }];
+    if (/phase = 'terminated'/.test(text)) return [{ n: W.term }];
+    return null;
+  };
+  const host = { ...r.host, adoptionSeed: seed, compose, publishCaller,
+    clock: { now: () => W.clockT, sleep: async (ms) => { W.clockT += ms; } },
+    openSession: async (l) => { const s = await r.host.openSession(l); return { close: s.close, query: async (t, pr) => { const o = override(t); return o ? { rows: o } : s.query(t, pr); } }; } };
+  return { host, W };
+}
+const run = async (id, k) => { const h = adoptHost(k); return { ...h, receipt: await runNativeAdoptionCase(defOf(id), h.host) }; };
+const AFTER = { 'a5-revoke-after-adopt': 'revoke', 'a5-cancel-after-adopt': 'cancel', 'a5-owner-disable-after-adopt': 'disable' };
+
+describe('R12-07 part b blocker-PID evidence (pure)', () => {
+  it('parses blocking rows and finds exactly one control blocked by the original PID', () => {
+    const rows = parseBlockingRows([{ pid: 200, wait_event_type: 'Lock', blockers: '100' }, { pid: 300, wait_event_type: null, blockers: '' }, { pid: 301, wait_event_type: 'Lock', blockers: '5,100' }]);
+    assert.deepEqual(rows[0], { pid: 200, blockers: [100], waitEventType: 'Lock' });
+    assert.deepEqual(rows[1].blockers, []);
+    assert.equal(findBlockedControl(rows.slice(0, 2), 100).pid, 200);
+    assert.equal(findBlockedControl(rows.slice(0, 2), 999).status, 'none');
+    assert.equal(findBlockedControl(rows, 100).status, 'ambiguous');
+    assert.equal(findBlockedControl(rows.slice(0, 1), 100, 200).status, 'none');
+    assert.throws(() => parseBlockingRows([{ pid: 'x', blockers: '' }]));
+    assert.throws(() => parseBlockingRows([{ pid: 1, blockers: 'a' }]));
+  });
+  it('bounded poll with injected clock: blocked on 3rd poll, not-observed at deadline, settled-early', async () => {
+    let t = 0; let calls = 0;
+    const clock = { now: () => t, sleep: async (ms) => { t += ms; } };
+    const entry = [{ pid: 200, blockers: [100], waitEventType: 'Lock' }];
+    const b = await pollBlockedControl({ sample: async () => (++calls >= 3 ? entry : []), publishPid: 100, deadlineMs: 1000, intervalMs: 10, ...clock, controlSettled: () => false });
+    assert.deepEqual(b, { status: 'blocked', pid: 200, polls: 3 });
+    t = 0;
+    const n = await pollBlockedControl({ sample: async () => [], publishPid: 100, deadlineMs: 100, intervalMs: 10, ...clock, controlSettled: () => false });
+    assert.equal(n.status, 'not-observed'); assert.equal(n.polls, 11); assert.equal(t, 100);
+    const e = await pollBlockedControl({ sample: async () => [], publishPid: 100, deadlineMs: 100, intervalMs: 10, ...clock, controlSettled: () => true });
+    assert.equal(e.status, 'settled-early');
+  });
+  it('retry only on exact lock-timeout while eligible; documented outcomes per action', () => {
+    assert.equal(retryDecision(LOCK_TIMEOUT_CODE, true), true);
+    assert.equal(retryDecision(LOCK_TIMEOUT_CODE, false), false);
+    for (const c of ['conflict', 'not-eligible', 'db:deadlock', 'committed', 'never-started']) assert.equal(retryDecision(c, true), false, c);
+    assert.equal(controlOutcomeDocumented('cancelOperation', 'committed', 1), false);
+    assert.equal(controlOutcomeDocumented('cancelOperation', 'not-eligible', 0), true);
+    assert.equal(controlOutcomeDocumented('revokeGrant', 'committed', 1), true);
+    assert.equal(controlOutcomeDocumented('revokeGrant', 'conflict', 0), false);
+  });
+});
+
+describe('R12-07 part b two-order concurrency (recording adapter, NOT native)', () => {
+  for (const id of Object.keys(AFTER)) {
+    it(`${id}: blocked by exact PID, released, outcome observed => PASS`, async () => {
+      const { receipt, W } = await run(id, { hold: true });
+      assert.equal(receipt.status, 'PASS', `${receipt.reason} ${JSON.stringify(receipt.observed)}`);
+      assert.equal(W.calls, 1);
+      assert.equal(receipt.observed.controlBlockedByOriginalPid, true);
+    });
+  }
+  for (const id of ['a5-revoke-before-adopt', 'a5-cancel-before-adopt', 'a5-owner-disable-before-adopt']) {
+    it(`${id}: control commits first, publication refused not-eligible, nothing adopted => PASS`, async () => {
+      const { receipt } = await run(id, {});
+      assert.equal(receipt.status, 'PASS', `${receipt.reason} ${JSON.stringify(receipt.observed)}`);
+    });
+  }
+  it('control-first: selector advanced although control won => FAIL', async () => {
+    const { receipt } = await run('a5-revoke-before-adopt', { advanceOnControlFirst: true });
+    assert.equal(receipt.status, 'FAIL');
+  });
+  it('control-first: origin under tx in a CONTROL composition => FAIL', async () => {
+    const { receipt } = await run('a5-revoke-before-adopt', { controlTx: true });
+    assert.equal(receipt.status, 'FAIL'); assert.match(receipt.reason, /originUnderTransaction/);
+  });
+  it('blocker PID absent from pg_blocking_pids => HOLD (not PASS), without real sleeping', async () => {
+    const { receipt } = await run('a5-revoke-after-adopt', { hold: true, sample: () => [{ pid: 200, wait_event_type: 'Lock', blockers: '999' }] });
+    assert.equal(receipt.status, 'HOLD'); assert.match(receipt.reason, /controlBlockedByOriginalPid/);
+  });
+  it('control not blocked (finishes while original holds) => FAIL impossible serialization', async () => {
+    const { receipt } = await run('a5-revoke-after-adopt', { sample: () => [] });
+    assert.equal(receipt.status, 'FAIL'); assert.equal(receipt.reason, 'mismatch:controlBlockedByOriginalPid');
+  });
+  it('lock-timeout of the blocked control is retried exactly once when still eligible => PASS', async () => {
+    const { receipt, W } = await run('a5-revoke-after-adopt', { control: async (action, attempt, c) => {
+      if (attempt === 1) { await c.donePromise; throw lockTimeout(); }
+      c.apply(action);
+    } });
+    assert.equal(receipt.status, 'PASS', `${receipt.reason} ${JSON.stringify(receipt.observed)}`);
+    assert.equal(W.calls, 2);
+  });
+  it('non lock-timeout error is NOT retried; refusal preserved => FAIL', async () => {
+    const { receipt, W } = await run('a5-revoke-after-adopt', { control: async (action, attempt, c) => { await c.donePromise; throw new LibraryError('conflict'); } });
+    assert.equal(W.calls, 1);
+    assert.equal(receipt.status, 'FAIL'); assert.equal(receipt.reason, 'mismatch:controlOutcomeDocumented');
+  });
+  it('terminate succeeding after publication (ineligible) => FAIL', async () => {
+    const { receipt } = await run('a5-cancel-after-adopt', { hold: true, control: async (action, attempt, c) => { await c.donePromise; c.apply(action); } });
+    assert.equal(receipt.status, 'FAIL');
+  });
+  it('terminate lock-timeout after publication is not retried (ineligible); no effect documented => PASS', async () => {
+    const { receipt, W } = await run('a5-cancel-after-adopt', { control: async (a, attempt, c) => { await c.donePromise; throw lockTimeout(); } });
+    assert.equal(W.calls, 1); assert.equal(receipt.status, 'PASS', `${receipt.reason}`);
+  });
+  it('returned receipt differing from the committed row => FAIL', async () => {
+    const { receipt } = await run('a5-owner-disable-after-adopt', { hold: true, receiptBad: true });
+    assert.equal(receipt.status, 'FAIL'); assert.equal(receipt.reason, 'mismatch:returnedReceiptEqualsRow');
+  });
+  it('missing observation => HOLD', () => {
+    const def = defOf('a5-cancel-after-adopt');
+    const all = Object.fromEntries(def.discriminators.map((d) => [d.id, d.expected]));
+    const { publishedReceiptAndSelectorPreserved, ...rest } = all; void publishedReceiptAndSelectorPreserved;
+    assert.equal(evaluateNativeAdoptionCase(def, all).status, 'PASS');
+    assert.equal(evaluateNativeAdoptionCase(def, rest).status, 'HOLD');
   });
 });
