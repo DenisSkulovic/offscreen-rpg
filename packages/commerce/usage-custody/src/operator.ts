@@ -20,7 +20,7 @@ import {
   createRecoveryPort,
   type ClaimedLookupRequest,
 } from './recovery.js';
-import { verifyScopePublicationHistory } from './history.js';
+import { createScopePublicationHistoryVerifier } from './history.js';
 import {
   publishScopeSnapshot,
   type PublishScopeSnapshotReceipt,
@@ -329,6 +329,9 @@ export function createUsageCustodyOperator(
     throw new Error('usage-custody operator factory requires operator role');
   }
 
+  const verifyHistory = createScopePublicationHistoryVerifier(
+    frozenAuthority.verifyLegacyFact,
+  );
   const store = createCustodyStore(database, frozenAuthority);
   const recovery = createRecoveryPort(store);
 
@@ -353,7 +356,7 @@ export function createUsageCustodyOperator(
               expectedRevision: request.expectedRevision,
               snapshot: request.snapshot,
               operatorRole: frozenAuthority.target.operatorRole,
-              verifyHistory: verifyScopePublicationHistory,
+              verifyHistory,
             },
             dbNow,
           );

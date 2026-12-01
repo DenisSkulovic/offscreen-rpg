@@ -7,12 +7,15 @@ import {
   parseStorytellerCurrentPlatformPolicyRow,
 } from '@offscreen/usage-policy/dispatch-authority-policy';
 import { story } from '@offscreen/story-persistence/stories';
+import { generation as legacyGeneration } from '@offscreen/story-persistence/generations';
 import {
   storytellerAttempt,
   storytellerCurrentOwnerGrant,
   storytellerCurrentPlatformPolicy,
+  storytellerOperation as legacyStorytellerOperation,
 } from '@offscreen/story-persistence/storyteller';
 import type {
+  LegacyFactEvidence,
   KnownFacts,
   KnownUsage,
   NativeAttemptBinding,
@@ -43,6 +46,7 @@ import {
   resolveAllocationPlanFromAuthority,
 } from '../../src/authority.js';
 import type { ReserveHandle } from '../../src/attempts.js';
+import { digestLegacyRow, type LegacyRowFacts } from '../../src/legacy-cutover.js';
 import { computeScopeSnapshotHash } from '../../src/scope-policies.js';
 import type { UsageAllocationPlanEntryV1 } from '@offscreen/usage-policy/budget-policy';
 import type { DispatchReceipt } from '../../src/permits.js';
@@ -178,7 +182,7 @@ export function trustedAuthority(): TrustedAuthority {
       throw new Error('unexpected');
     },
     verifyTerminal: async () => null,
-    verifyLegacyFact: async () => ({ kind: 'unproved' }),
+    verifyLegacyFact: () => ({ kind: 'unproved' }),
   };
 }
 
@@ -482,6 +486,15 @@ export type SettlementStore = {
   scopeRevisions: Array<Record<string, unknown>>;
   storyRow: { id: string; ownerId: string } | null;
   legacyAttempts: Array<Record<string, unknown>>;
+  /** Optional predicate-aware additions (admission/history tests). */
+  clock?: Array<number | Date | string | null>;
+  /** When true the DB clock sequence is exact: an exhausted sequence throws (no default instant). */
+  clockStrict?: boolean;
+  clockReads?: number;
+  operationAbsent?: boolean;
+  newAttempts?: Array<{ attempt: Record<string, unknown>; operation: Record<string, unknown> }>;
+  legacyGenerations?: Array<Record<string, unknown>>;
+  legacyOperations?: Array<Record<string, unknown>>;
 };
 
 export function defaultOperation(plan: unknown, planHash: string) {
@@ -589,6 +602,7 @@ export const COLUMN_TO_FIELD: Record<string, string> = {
   enabled: 'enabled',
   issuer_namespace: 'issuerNamespace',
   legacy_attempt_id: 'legacyAttemptId',
+  generation_id: 'generationId',
 };
 
 export function extractWhereBounds(whereSql: unknown): Map<string, unknown> {
@@ -656,6 +670,63 @@ export function boundsMatchRow(
   return true;
 }
 
+function whereColumnsAndParams(whereSql: unknown): { columns: Set<string>; params: unknown[] } {
+  const columns = new Set<string>();
+  const params: unknown[] = [];
+  const walk = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      node.forEach(walk);
+      return;
+    }
+    if (!node || typeof node !== 'object') {
+      return;
+    }
+    const obj = node as Record<string, unknown>;
+    if (typeof obj.name === 'string' && obj.columnType) {
+      columns.add(obj.name);
+      return;
+    }
+    if ('encoder' in obj && 'value' in obj) {
+      params.push(obj.value);
+      return;
+    }
+    if (Array.isArray(obj.queryChunks)) {
+      walk(obj.queryChunks);
+    }
+  };
+  walk(whereSql);
+  return { columns, params };
+}
+
+/** Predicate-aware join rows for scope filters (account_id / story_id / platform). */
+export function newAttemptRows(
+  store: SettlementStore,
+  whereSql: unknown,
+): Array<{ attempt: Record<string, unknown>; operation: Record<string, unknown> }> {
+  if (store.operationAbsent === true) {
+    return [];
+  }
+  const all = store.newAttempts ?? [
+    { attempt: store.attempt, operation: store.operation },
+  ];
+  const bounds = extractWhereBounds(whereSql);
+  return all.filter(({ operation }) => {
+    const account = bounds.get('account_id');
+    if (account !== undefined && operation.accountId !== account) {
+      return false;
+    }
+    const storyKey = bounds.get('story_id');
+    if (
+      storyKey !== undefined &&
+      operation.storyId !== storyKey &&
+      operation.storyId !== null
+    ) {
+      return false;
+    }
+    return true;
+  });
+}
+
 export function selectRows(
   store: SettlementStore,
   table: unknown,
@@ -665,7 +736,7 @@ export function selectRows(
     return [store.lane];
   }
   if (table === inferenceOperation) {
-    return [store.operation];
+    return store.operationAbsent === true ? [] : [store.operation];
   }
   if (table === storytellerFunding) {
     return [store.account];
@@ -735,7 +806,23 @@ export function selectRows(
     return store.scopeRevisions.filter((row) => boundsMatchRow(row, bounds));
   }
   if (table === storytellerAttempt) {
+    const { columns, params } = whereColumnsAndParams(whereSql);
+    if (columns.has('state')) {
+      return store.legacyAttempts.filter((row) => params.includes(row.state));
+    }
     return store.legacyAttempts;
+  }
+  if (table === legacyGeneration) {
+    const bounds = extractWhereBounds(whereSql);
+    return (store.legacyGenerations ?? []).filter((row) =>
+      boundsMatchRow(row, bounds),
+    );
+  }
+  if (table === legacyStorytellerOperation) {
+    const bounds = extractWhereBounds(whereSql);
+    return (store.legacyOperations ?? []).filter((row) =>
+      boundsMatchRow(row, bounds),
+    );
   }
   if (table === story) {
     return store.storyRow ? [store.storyRow] : [];
@@ -791,9 +878,27 @@ export function createSettlementTx(store: SettlementStore): Transaction {
   });
 
   return {
+    execute: async () => {
+      store.clockReads = (store.clockReads ?? 0) + 1;
+      if (store.clock !== undefined && store.clock.length > 0) {
+        const next = store.clock.shift()!;
+        if (next === null) {
+          return { rows: [] };
+        }
+        return { rows: [{ now: typeof next === 'number' ? new Date(next) : next }] };
+      }
+      if (store.clockStrict === true) {
+        throw new Error('db_clock_sequence_exhausted');
+      }
+      return { rows: [{ now: new Date(DB_NOW_MS) }] };
+    },
     select: (projection?: unknown) => ({
       from: (table: unknown) => {
-        if (projection && table === inferenceOperation) {
+        if (
+          projection &&
+          table === inferenceOperation &&
+          'now' in (projection as Record<string, unknown>)
+        ) {
           return {
             limit: async () => [{ now: new Date(DB_NOW_MS) }],
           };
@@ -803,13 +908,9 @@ export function createSettlementTx(store: SettlementStore): Transaction {
           if ('attempt' in shape && 'operation' in shape) {
             return {
               innerJoin: () => ({
-                where: () => ({
-                  limit: async () => [
-                    {
-                      attempt: store.attempt,
-                      operation: store.operation,
-                    },
-                  ],
+                where: (whereSql?: unknown) => ({
+                  limit: async (count?: number) =>
+                    newAttemptRows(store, whereSql).slice(0, count),
                 }),
               }),
             };
@@ -834,6 +935,15 @@ export function createSettlementTx(store: SettlementStore): Transaction {
           if (table === inferenceGenerationClaim) {
             store.claims.push(row);
             return [{ correlationHash: row.correlationHash }];
+          }
+          if (table === inferenceOperation) {
+            store.operation = { ...row, updatedAt: new Date(DB_NOW_MS) };
+            store.operationAbsent = false;
+            return [{ id: row.id }];
+          }
+          if (table === inferenceOperationWindow) {
+            store.windows.push({ ...row });
+            return [{ operationId: row.operationId }];
           }
           throw new Error('unexpected_insert');
         },
@@ -1117,18 +1227,20 @@ export function dispatchTrustedAuthority(route: RouteAuthority = routeAuthority(
       throw new Error('unexpected_admission_verify');
     },
     verifyTerminal: async () => null,
-    verifyLegacyFact: async () => ({ kind: 'unproved' }),
+    verifyLegacyFact: () => ({ kind: 'unproved' }),
   };
 }
 
-export function buildScopeAuthorityRows(): {
+export function buildScopeAuthorityRows(
+  snapshots: BudgetScopeSnapshotV1[] = snapshotsForAccount(ACCOUNT_ID),
+): {
   scopeCurrents: Array<Record<string, unknown>>;
   scopeRevisions: Array<Record<string, unknown>>;
 } {
   const scopeCurrents: Array<Record<string, unknown>> = [];
   const scopeRevisions: Array<Record<string, unknown>> = [];
   const publicationReceipt = { schemaVersion: 1, kind: 'fixture' };
-  for (const snapshot of snapshotsForAccount(ACCOUNT_ID)) {
+  for (const snapshot of snapshots) {
     const snapshotHash = computeScopeSnapshotHash(snapshot);
     scopeRevisions.push({
       scope: snapshot.scope,
@@ -1466,5 +1578,156 @@ export function emptyPartialFields(): PartialFacts {
     costLexeme: null,
     chargedMicrousd: null,
     calculatedMicrousd: null,
+  };
+}
+
+/** Genuine complete legacy row witness (attempt + generation + operation + claim). */
+export function legacyHistoricalWitness(input: {
+  dispatchAtMs: number;
+  chargedMicrousd?: bigint;
+}): {
+  attempt: Record<string, unknown>;
+  generationRow: Record<string, unknown>;
+  operationRow: Record<string, unknown>;
+  claim: Record<string, unknown>;
+  facts: LegacyRowFacts;
+  evidence: LegacyFactEvidence;
+} {
+  const charged = input.chargedMicrousd ?? 400n;
+  const dispatchAt = new Date(input.dispatchAtMs);
+  const id = '99999999-aaaa-4aaa-8aaa-000000000001';
+  const generationId = '99999999-bbbb-4bbb-8bbb-000000000001';
+  const attempt: typeof storytellerAttempt.$inferSelect = {
+    id,
+    generationId,
+    accountId: ACCOUNT_ID,
+    runId: RUN_ID,
+    ownerId: OWNER_ID,
+    storyId: STORY_ID,
+    draftId: null,
+    purpose: PURPOSE,
+    storytellerProfileId: 'profile',
+    storytellerProfileRevision: 1,
+    taskInputVersion: 1,
+    promptVersion: 'v1',
+    recipeVersion: 'v1',
+    resourcePolicyVersion: 'v1',
+    requestedModel: 'fixture-model-v1',
+    requestedProvider: 'fixture-provider',
+    priceVersion: 'v1',
+    attribution: { source: 'test' },
+    state: 'settled',
+    reservedMicrousd: 0n,
+    reservedInputTokens: 0,
+    reservedGeneratedTokens: 0,
+    reservedReasoningTokens: 0,
+    estimatedMicrousd: 0n,
+    estimatedInputTokens: 0,
+    estimationMethod: 'fixed',
+    chargedMicrousd: charged,
+    calculatedMicrousd: charged,
+    reconciliation: 'matched',
+    requestBytes: 100,
+    promptTokens: 2000,
+    completionTokens: 166,
+    reasoningTokens: null,
+    cachedTokens: null,
+    cacheWriteTokens: null,
+    totalTokens: 2166,
+    policy: { routeId: ROUTE_ID },
+    providerId: 'gen-legacy-witness',
+    reportedModel: 'fixture-model-v1',
+    finishReason: 'stop',
+    httpStatus: 200,
+    durationMs: 1,
+    dispatchedAt: dispatchAt,
+    settledAt: new Date(input.dispatchAtMs + 1000),
+    createdAt: dispatchAt,
+    dispatchAuthorityGrantId: null,
+    dispatchPlatformRevision: null,
+    dispatchGrantRevision: null,
+  };
+  const generationRow: typeof legacyGeneration.$inferSelect = {
+    id: generationId,
+    ownerId: OWNER_ID,
+    kind: PURPOSE,
+    statusRevision: 0,
+    input: { source: 'test' },
+    state: 'succeeded',
+    attemptId: id,
+    output: { text: 'ok' },
+    failureCode: null,
+    repairCandidate: null,
+    repairDiagnostic: null,
+    createdAt: dispatchAt,
+    updatedAt: dispatchAt,
+  };
+  const operationRow: typeof legacyStorytellerOperation.$inferSelect = {
+    generationId,
+    accountId: ACCOUNT_ID,
+    runId: RUN_ID,
+    ownerId: OWNER_ID,
+    purpose: PURPOSE,
+    resources: {},
+    state: 'complete',
+    maxModelRounds: 1,
+    reservedRounds: 0,
+    dispatchedRounds: 1,
+    maxInputTokens: 5000,
+    reservedInputTokens: 0,
+    consumedInputTokens: 2000,
+    maxGeneratedTokens: 5000,
+    reservedGeneratedTokens: 0,
+    consumedGeneratedTokens: 166,
+    maxReasoningTokens: 0,
+    reservedReasoningTokens: 0,
+    consumedReasoningTokens: 0,
+    maxMicrousd: 1000n,
+    reservedMicrousd: 0n,
+    consumedMicrousd: charged,
+    createdAt: dispatchAt,
+    updatedAt: dispatchAt,
+  };
+  const facts: LegacyRowFacts = { attempt, generation: generationRow, operation: operationRow };
+  const evidence: LegacyFactEvidence = {
+    legacyAttemptId: id,
+    originalRowDigest: digestLegacyRow(facts),
+    classification: {
+      capability: 'text.generate',
+      route: ROUTE_ID,
+      model: 'fixture-model-v1',
+      provider: 'fixture-provider',
+      purpose: PURPOSE,
+      accountId: ACCOUNT_ID,
+      storyId: STORY_ID,
+    },
+    dispatchAtMs: input.dispatchAtMs,
+    actual: {
+      requests: '1',
+      input_tokens: '2000',
+      generated_tokens: '166',
+      microusd: String(charged),
+      background_jobs: '0',
+    },
+    provenanceDigest: 'aa'.repeat(32),
+    issuer: 'openrouter:production',
+    externalGenerationId: 'gen-legacy-witness',
+  };
+  const claim = {
+    issuerNamespace: 'openrouter:production',
+    externalGenerationId: Buffer.from('gen-legacy-witness', 'utf8'),
+    legacyAttemptId: id,
+    attemptId: null,
+    observedAt: dispatchAt,
+    provenance: evidence,
+    correlationHash: sha256CanonicalJson(evidence),
+  };
+  return {
+    attempt: attempt as unknown as Record<string, unknown>,
+    generationRow: generationRow as unknown as Record<string, unknown>,
+    operationRow: operationRow as unknown as Record<string, unknown>,
+    claim,
+    facts,
+    evidence,
   };
 }

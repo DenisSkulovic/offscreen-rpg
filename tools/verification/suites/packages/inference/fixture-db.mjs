@@ -257,6 +257,68 @@ export function copyHistoricalPrefix(migrationsDir, tmpRoot = tmpdir()) {
 // ---- owned-object registry for admin-only transitions ----
 const OWNED = new WeakSet();
 export const isOwnedFixture = (o) => typeof o === 'object' && o !== null && OWNED.has(o);
+const storytellerSchema = lazy('../../../../../packages/story-persistence/dist/src/storyteller.js');
+/** Module-private: exact admitted owned object -> frozen seed witness bound to DB/OID/run/source SHA. */
+const WITNESS = new WeakMap();
+const SEED_KEYS = ['userId', 'generationId', 'accountId', 'runId', 'attemptId', 'externalId'];
+const isSeedWitness = (w) => typeof w === 'object' && w !== null && SEED_KEYS.every((k) => typeof w[k] === 'string' && w[k] !== '') && Number.isSafeInteger(w.dispatchAtMs);
+
+/** Verifier checking the locked original rows against the INDEPENDENT seed witness; only the row digest is row-derived. */
+export function createSeedWitnessVerifier(w, bind) {
+  return (input) => {
+    try {
+      const F = HISTORICAL_FACT; const { attempt: a, generation: g, operation: o } = input.row;
+      const ok = input.legacyAttemptId === w.attemptId && a.id === w.attemptId && a.generationId === w.generationId && g.id === w.generationId
+        && g.ownerId === w.userId && g.attemptId === w.attemptId && g.state === 'succeeded'
+        && o !== null && o.generationId === w.generationId && o.accountId === w.accountId && o.runId === w.runId && o.ownerId === w.userId
+        && o.state === 'complete' && o.dispatchedRounds === 1 && o.consumedInputTokens === 2000 && o.consumedGeneratedTokens === 166 && BigInt(o.consumedMicrousd) === 400n
+        && a.accountId === w.accountId && a.runId === w.runId && a.ownerId === w.userId && a.providerId === w.externalId && a.state === 'settled'
+        && BigInt(a.chargedMicrousd) === BigInt(F.chargedMicrousd) && a.promptTokens === F.promptTokens && a.completionTokens === F.completionTokens && a.totalTokens === F.totalTokens
+        && a.requestedModel === F.model && a.requestedProvider === F.provider && a.policy?.routeId === F.routeId && a.purpose === 'writer-mission.v1'
+        && a.dispatchedAt instanceof Date && a.dispatchedAt.getTime() === w.dispatchAtMs;
+      if (!ok) return { kind: 'unproved' };
+      return { kind: 'payable', evidence: {
+        legacyAttemptId: w.attemptId, originalRowDigest: input.originalRowDigest,
+        classification: { capability: 'text.generate', route: F.routeId, model: F.model, provider: F.provider, purpose: 'writer-mission.v1', accountId: w.accountId, storyId: null },
+        dispatchAtMs: w.dispatchAtMs,
+        actual: { requests: '1', input_tokens: String(F.promptTokens), generated_tokens: String(F.completionTokens), microusd: String(F.chargedMicrousd), background_jobs: '0' },
+        provenanceDigest: createHash('sha256').update(`seed-witness:${bind.runId}:${bind.databaseOid}:${bind.database}:${bind.sourceSha}:${w.attemptId}:${input.originalRowDigest}`).digest('hex'),
+        issuer: F.issuer, externalGenerationId: w.externalId } };
+    } catch { return { kind: 'unproved' }; }
+  };
+}
+async function readSeedFacts({ adminDatabase, witness, verifier }) {
+  const db = await import('@offscreen/db');
+  const { resolveLegacyFactLocked } = legacyCutover();
+  const { storytellerAttempt } = storytellerSchema();
+  return adminDatabase.transaction(ADMIN_POLICY, async (tx) => {
+    await db.acquireTransactionAdvisoryLock(tx, LEGACY_ADVISORY_LOCK_KEY);
+    const all = await tx.select().from(storytellerAttempt).limit(2);
+    if (all.length !== 1 || all[0].id !== witness.attemptId) throw fail('seed-witness-invalid');
+    const r = await resolveLegacyFactLocked(tx, all[0], verifier);
+    if (r.kind !== 'ok') throw fail('seed-witness-invalid');
+    return r.value;
+  });
+}
+async function captureSeedEvidence({ adminDatabase, witness, bind }) {
+  const v = await readSeedFacts({ adminDatabase, witness, verifier: createSeedWitnessVerifier(witness, bind) });
+  return Object.freeze({ evidence: v.evidence, originalRowDigest: v.originalRowDigest });
+}
+async function readSeedDigest({ adminDatabase, witness, bind }) {
+  return (await readSeedFacts({ adminDatabase, witness, verifier: createSeedWitnessVerifier(witness, bind) })).originalRowDigest;
+}
+/**
+ * The exact frozen verifier for an admitted owned object. The witness must exist, belong to the exact object and still match its
+ * DB/OID/run/source binding; an empty or missing witness never yields a verifier.
+ */
+export function frozenLegacyVerifierFor(owned) {
+  if (!isOwnedFixture(owned)) throw fail('not-owned-fixture');
+  const w = WITNESS.get(owned);
+  if (!w) throw fail('seed-witness-missing');
+  if (w.runId !== owned.runId || w.sourceSha !== owned.sourceSha || w.database !== owned.database || w.databaseOid !== owned.databaseOid
+    || w.evidence?.legacyAttemptId !== w.attemptId || w.evidence?.originalRowDigest !== w.originalRowDigest) throw fail('seed-witness-crossed');
+  return legacyCutover().createLegacyFactVerifier([w.evidence]);
+}
 
 /**
  * Acquire resource only after admission. deps:
@@ -343,11 +405,24 @@ export async function createFixtureDb(admission, deps) {
     const seeded = await (deps.seedHistorical ?? seedHistoricalFixture)(q, { runId });
     const before = await snapshotLegacy(q);
     checkpoint();
+    const conn0 = (user, password) => ({ host: res.host, port: res.port, database: res.database, user, password });
+    const adminDatabase = trackDisposable(registry, 'managed-database', 'admin', deps.createDatabase(toDatabaseConfig(conn0(res.adminRole, plan.credentials.adminPassword)), () => {}), 'close');
+    // Positive evidence exists only for a real seed witness read back from the actual original rows (before the migration append).
+    // A fake setup seam without a witness yields none, and effects then refuse.
+    const seedEvidence = isSeedWitness(seeded)
+      ? await captureSeedEvidence({ adminDatabase, witness: seeded, bind: { runId, databaseOid: dbOid, database: res.database, sourceSha: deps.sourceSha } })
+      : null;
+    checkpoint();
     await deps.applyMigrations(migCfg, deps.migrationsDir);
     journal.append({ event: 'full-applied' });
     checkpoint();
     // verify prefix identities preserved after append
-    if (JSON.stringify(before) !== JSON.stringify(await snapshotLegacy(q))) throw fail('historical-rows-changed');
+    const after = await snapshotLegacy(q);
+    compareHistoricalSnapshots(before, after);
+    if (seedEvidence !== null) {
+      const again = await readSeedDigest({ adminDatabase, witness: seeded, bind: { runId, databaseOid: dbOid, database: res.database, sourceSha: deps.sourceSha } });
+      if (again !== seedEvidence.originalRowDigest) throw fail('historical-rows-changed');
+    }
     for (const stmt of buildRoleGrantStatements({ database: res.database, runtimePassword: rp, operatorPassword: op })) await adminClient.query(stmt);
     journal.append({ event: 'roles-created' });
     checkpoint();
@@ -357,15 +432,16 @@ export async function createFixtureDb(admission, deps) {
       migrationAdminRole: res.runtimeRole, adminRole: res.adminRole,
     });
     OWNED.add(owned);
+    if (seedEvidence !== null) WITNESS.set(owned, Object.freeze({ runId, databaseOid: dbOid, database: res.database, sourceSha: deps.sourceSha, attemptId: seeded.attemptId, evidence: seedEvidence.evidence, originalRowDigest: seedEvidence.originalRowDigest }));
     const adminConn = conn(res.adminRole, plan.credentials.adminPassword);
     const roleConn = {
       runtime: conn(RUNTIME_ROLE, rp),
       operator: conn(OPERATOR_ROLE, op),
     };
     return Object.freeze({
-      owned, seeded, historicalBefore: before, prefix: { tags: prefix.prefixTags, next: prefix.nextTag },
+      owned, seeded, historicalPrefix: before, historicalBefore: after, prefix: { tags: prefix.prefixTags, next: prefix.nextTag },
       q, adminClient,
-      adminDatabase: trackDisposable(registry, 'managed-database', 'admin', deps.createDatabase(toDatabaseConfig(adminConn), () => {}), 'close'),
+      adminDatabase,
       database: (role, opts = {}) => trackDisposable(registry, 'managed-database', role, deps.createDatabase(toDatabaseConfig(roleConn[role], opts), () => {}), 'close'),
       roleConn: (role) => Object.freeze({ ...roleConn[role] }),
       pool: (role) => trackDisposable(registry, 'pool', role, new deps.Pool({ ...roleConn[role], max: 1 }), 'end'),
@@ -387,13 +463,29 @@ export async function createFixtureDb(admission, deps) {
   }
 }
 
+async function readSnapshotRows(q, text) {
+  let rows;
+  try { rows = await q(text); } catch { throw fail('snapshot-read-failed'); }
+  if (!Array.isArray(rows)) throw fail('snapshot-read-failed');
+  return rows;
+}
 async function snapshotLegacy(q) {
   const out = {};
-  for (const t of LEGACY_SNAPSHOT_TABLES) {
-    out[t] = await q(`SELECT to_jsonb(x) AS r FROM ${t} x ORDER BY 1`).catch(() => null);
-  }
-  out.ledger = await q('SELECT hash, created_at FROM drizzle.__drizzle_migrations ORDER BY id').catch(() => null);
+  for (const t of LEGACY_SNAPSHOT_TABLES) out[t] = await readSnapshotRows(q, `SELECT to_jsonb(x) AS r FROM ${t} x ORDER BY 1`);
+  out.ledger = await readSnapshotRows(q, 'SELECT hash, created_at FROM drizzle.__drizzle_migrations ORDER BY id');
   return out;
+}
+/** Five legacy tables byte-exact; migration ledger: old prefix unchanged and a real appended tail (never whole-ledger equality). */
+export function compareHistoricalSnapshots(before, after) {
+  for (const t of LEGACY_SNAPSHOT_TABLES) {
+    if (!Array.isArray(before?.[t]) || !Array.isArray(after?.[t])) throw fail('snapshot-read-failed');
+    if (canon(before[t]) !== canon(after[t])) throw fail('historical-rows-changed');
+  }
+  const b = before?.ledger; const a = after?.ledger;
+  if (!Array.isArray(b) || !Array.isArray(a)) throw fail('snapshot-read-failed');
+  if (a.length < b.length || canon(a.slice(0, b.length)) !== canon(b)) throw fail('migration-ledger-prefix-changed');
+  if (a.length === b.length) throw fail('migration-ledger-not-appended');
+  return { appended: a.length - b.length };
 }
 export const snapshotLegacyRows = snapshotLegacy;
 
@@ -648,18 +740,22 @@ export async function seedHistoricalFixture(q) {
   await q(`INSERT INTO generation (id, owner_id, kind, status_revision, input, state) VALUES ($1,$2,'writer-mission.v1',0,'{}'::jsonb,'pending')`, [generationId, userId]);
   await q(`INSERT INTO storyteller_funding (id, limit_microusd, stopped, verified_at) VALUES ($1,250000,false,now())`, [accountId]);
   await q(`INSERT INTO storyteller_run (id, account_id, limit_microusd, max_attempts, enabled) VALUES ($1,$2,250000,6,true)`, [runId, accountId]);
-  await q(`INSERT INTO storyteller_operation (generation_id, account_id, run_id, owner_id, purpose, resources, max_model_rounds, max_input_tokens, max_generated_tokens, max_reasoning_tokens, max_microusd)
-    VALUES ($1,$2,$3,$4,'writer-mission','{}'::jsonb,6,12288,4096,0,250000)`, [generationId, accountId, runId, userId]);
-  await q(`INSERT INTO storyteller_attempt (id, generation_id, account_id, run_id, owner_id, story_id, purpose, storyteller_profile_id, storyteller_profile_revision, task_input_version,
+  await q(`INSERT INTO storyteller_operation (generation_id, account_id, run_id, owner_id, purpose, resources, state, max_model_rounds, dispatched_rounds, max_input_tokens, consumed_input_tokens, max_generated_tokens, consumed_generated_tokens, max_reasoning_tokens, max_microusd, consumed_microusd)
+    VALUES ($1,$2,$3,$4,'writer-mission','{}'::jsonb,'complete',6,1,12288,2000,4096,166,0,250000,400)`, [generationId, accountId, runId, userId]);
+  const inserted = await q(`INSERT INTO storyteller_attempt (id, generation_id, account_id, run_id, owner_id, story_id, purpose, storyteller_profile_id, storyteller_profile_revision, task_input_version,
       prompt_version, recipe_version, resource_policy_version, requested_model, requested_provider, price_version, attribution, state, reserved_microusd, reserved_input_tokens,
       reserved_generated_tokens, reserved_reasoning_tokens, estimated_microusd, estimated_input_tokens, estimation_method, charged_microusd, calculated_microusd, reconciliation,
       request_bytes, prompt_tokens, completion_tokens, total_tokens, policy, provider_id, reported_model, dispatched_at, settled_at)
     VALUES ($1,$2,$3,$4,$5,NULL,'writer-mission.v1','writer-mission.v1',1,1,'writer-mission.v1','writer-mission.v1','writer-mission.v1',$6,$7,'fixture.v1','{"kind":"writer-mission.v1"}'::jsonb,
-      'settled',0,0,0,0,400,2000,'fixture',400,400,'matched',128,2000,166,2166,$8::jsonb,$9,$6,now()-interval '2 days',now()-interval '2 days')`,
+      'settled',0,0,0,0,400,2000,'fixture',400,400,'matched',128,2000,166,2166,$8::jsonb,$9,$6,now()-interval '2 days',now()-interval '2 days') RETURNING dispatched_at`,
     [attemptId, generationId, accountId, runId, userId, F.model, F.provider, JSON.stringify({ routeId: F.routeId, version: 'fixture-legacy.v1' }), externalId]);
+  // The generation is terminal: succeeded, linked to its attempt (state shape requires attempt_id and output together).
+  await q(`UPDATE generation SET state='succeeded', attempt_id=$2, output='{"fixture":"historical"}'::jsonb WHERE id=$1`, [generationId, attemptId]);
+  const dispatchAtMs = new Date(inserted[0].dispatched_at).getTime();
+  if (!Number.isSafeInteger(dispatchAtMs)) throw fail('seed-dispatch-instant-invalid');
   await q('UPDATE storyteller_funding SET settled_microusd = 400 WHERE id=$1', [accountId]);
   await q('UPDATE storyteller_run SET settled_microusd = 400, admitted_attempts = 1 WHERE id=$1', [runId]);
-  return { userId, generationId, accountId, runId, attemptId, externalId };
+  return { userId, generationId, accountId, runId, attemptId, externalId, dispatchAtMs };
 }
 
 // ---- SQL harness: real public custody factories over managed databases ----
@@ -786,6 +882,8 @@ function makeSqlHarness(deps, synthetic) {
     const syntheticRoute = deriveSyntheticIssuerRoute(realRoute);
     const route = synthetic ? syntheticRoute : realRoute;
     const lane = async () => (await ctx.q(`SELECT mode, stopped, revision, activation_receipt a FROM inference_paid_lane WHERE id='primary'`))[0];
+    // The exact frozen owned verifier; absent witness => unproved (never positive) for non-effect inspection, refused for effects.
+    const frozenVerifier = () => { try { return frozenLegacyVerifierFor(ctx.owned); } catch { return () => ({ kind: 'unproved' }); } };
     const authorityFor = async (role) => {
       const l = await lane();
       return {
@@ -801,7 +899,7 @@ function makeSqlHarness(deps, synthetic) {
             admissionHash: intent.admissionHash, dispatchMode: 'unheld-guarded-fixture' };
         },
         verifyTerminal: async (binding) => (nativeDeps ? nativeDeps.verifyTerminal(binding) : (syntheticTerminals.get(tupleOf(binding)) ?? null)),
-        verifyLegacyFact: async () => ({ kind: 'unproved' }),
+        verifyLegacyFact: frozenVerifier(),
       };
     };
     const closers = [];
@@ -834,28 +932,27 @@ function makeSqlHarness(deps, synthetic) {
 
     // ----- activation -----
     const planLegacy = async () => {
-      const { planLegacyCutover, createLegacyFactVerifier, digestLegacyRow } = legacyCutover();
-      const captured = [];
-      await ctx.adminDatabase.transaction(ADMIN_POLICY, (tx) => planLegacyCutover(tx, (input) => { captured.push(input); return { kind: 'unproved' }; }));
-      const entries = captured.map((c) => {
-        const a = c.row.attempt;
-        return {
-          legacyAttemptId: c.legacyAttemptId, originalRowDigest: digestLegacyRow(c.row),
-          classification: { capability: 'text.generate', route: a.policy.routeId, model: a.requestedModel, provider: a.requestedProvider, purpose: a.purpose, accountId: a.accountId, storyId: a.storyId },
-          dispatchAtMs: a.dispatchedAt.getTime(),
-          actual: { requests: '1', input_tokens: String(a.promptTokens), generated_tokens: String(a.completionTokens), microusd: String(a.chargedMicrousd), background_jobs: '0' },
-          provenanceDigest: sha(`witness:${c.legacyAttemptId}`), issuer: HISTORICAL_FACT.issuer, externalGenerationId: a.providerId,
-        };
-      });
-      verifyLegacyFact = createLegacyFactVerifier(entries);
+      const { planLegacyCutover } = legacyCutover();
+      verifyLegacyFact = frozenLegacyVerifierFor(ctx.owned); // throws seed-witness-missing/crossed: no empty witness for effects
       const plan = await ctx.adminDatabase.transaction(ADMIN_POLICY, (tx) => planLegacyCutover(tx, verifyLegacyFact));
       if (plan.kind !== 'ok') throw fail(`plan-refused:${plan.code}`);
       return plan.value;
     };
     const ensureActive = async () => {
-      if ((await lane()).mode === 'new-exclusive') return;
-      const expectedPlan = await planLegacy();
-      await activateHistoricalFixture({ owned: ctx.owned, adminDatabase: ctx.adminDatabase, verifyLegacyFact, expectedPlan });
+      if ((await lane()).mode === 'new-exclusive') {
+        // Already activated (including the synthetic harness): the same owned evidence must exist and match the receipt.
+        // A fixture activation receipt (fixture:true, written only by activateHistoricalFixture) must match this owned object's evidence.
+        const l = await lane();
+        if (l.a?.fixture === true) {
+          frozenLegacyVerifierFor(ctx.owned);
+          if (l.a.runId !== ctx.owned.runId || l.a.sourceSha !== ctx.owned.sourceSha) throw fail('seed-witness-crossed');
+        }
+      } else {
+        const expectedPlan = await planLegacy();
+        await activateHistoricalFixture({ owned: ctx.owned, adminDatabase: ctx.adminDatabase, verifyLegacyFact, expectedPlan });
+      }
+      // Instances created before activation held the unactivated authority: discard and recreate so effects use the frozen verifier.
+      if (runtimeCustody || operatorCustody) { runtimeCustody = undefined; operatorCustody = undefined; }
     };
 
     // ----- platform policy and scope snapshots -----
@@ -874,16 +971,28 @@ function makeSqlHarness(deps, synthetic) {
       scopeRevisions.set(key, revision); scopeDefs.set(key, evolved);
     };
     const platformDefs = (cap) => [def('plat-money', 'platform', 'microusd', cap), def('plat-req', 'platform', 'requests', 1000), def('plat-input', 'platform', 'input_tokens', 50_000_000), def('plat-gen', 'platform', 'generated_tokens', 50_000_000)];
-    const ensurePlatform = async (cap = PLATFORM_HEADROOM_MICROUSD) => {
-      if (platformReady) return;
+    // history-projection special initialization (IF-E1-18 T06): the inherited profile keeps platformDefs(100000) (plat-money v1) and the
+    // independently published scope snapshot carries plat-history-money (distinct id, 3-day rolling) INSTEAD OF the scope's plat-money.
+    const HISTORY_BUDGET_ID = 'plat-history-money';
+    const HISTORY_INHERITED_CAP = 100_000;
+    const historyDefs = (cap) => [def(HISTORY_BUDGET_ID, 'platform', 'microusd', cap, 1, { kind: 'rolling', durationSeconds: 259_200 }), ...platformDefs(cap).slice(1)];
+    let historyProjectionActive = false;
+    const ensurePlatform = async (cap = PLATFORM_HEADROOM_MICROUSD, historyProjection = false) => {
+      if (platformReady) { if (historyProjection) throw fail('history-projection-not-fresh'); return; }
       const existing = Number((await ctx.q('SELECT count(*)::int c FROM storyteller_current_platform_policy WHERE enabled'))[0].c);
+      if (historyProjection) {
+        const total = Number((await ctx.q('SELECT count(*)::int c FROM storyteller_current_platform_policy'))[0].c);
+        const pointers = Number((await ctx.q(`SELECT count(*)::int c FROM usage_budget_scope_current WHERE scope='platform'`))[0].c);
+        if (total !== 0 || pointers !== 0 || scopeRevisions.size !== 0) throw fail('history-projection-not-fresh');
+      }
       if (existing === 0) {
         const id = randomUUID();
         const entry = (r) => ({ route: r.routeId, provider: r.provider, model: r.model, priceVersion: r.priceVersion, fundingModes: ['prepaid'], executionPolicyDigest: r.executionPolicyDigest, sourceDigest: r.sourceDigest });
-        const profile = { ...profileBase('fixture-platform.v1', [realRoute.routeId, syntheticRoute.routeId]), windows: platformDefs(cap) };
+        const profile = { ...profileBase('fixture-platform.v1', [realRoute.routeId, syntheticRoute.routeId]), windows: platformDefs(historyProjection ? HISTORY_INHERITED_CAP : cap) };
         const routeMap = { schemaVersion: 1, revision: 1, routes: [entry(realRoute), entry(syntheticRoute)] };
         await ctx.q('INSERT INTO storyteller_current_platform_policy (id, revision, profile, route_map, enabled) VALUES ($1,1,$2::jsonb,$3::jsonb,true)', [id, JSON.stringify(profile), JSON.stringify(routeMap)]);
-        await publish('platform', 'platform', platformDefs(cap));
+        await publish('platform', 'platform', historyProjection ? historyDefs(cap) : platformDefs(cap));
+        if (historyProjection) historyProjectionActive = true;
       } else {
         // Exact persisted snapshot (revision and definitions), never a fabricated platformDefs(cap) assumption.
         const cur = (await ctx.q(`SELECT c.revision, r.snapshot FROM usage_budget_scope_current c JOIN usage_budget_scope_revision r ON r.scope=c.scope AND r.scope_key=c.scope_key AND r.revision=c.revision WHERE c.scope='platform' AND c.scope_key='platform'`))[0];
@@ -899,8 +1008,9 @@ function makeSqlHarness(deps, synthetic) {
     const scenarios = [];
     const newScenario = async (opts = {}) => {
       await ensureActive();
-      await ensurePlatform(opts.platformCap ?? PLATFORM_HEADROOM_MICROUSD);
-      if (opts.platformCap && platformReady && scopeDefs.get('platform\u0000platform')?.[0]?.limit !== String(opts.platformCap)) await publishCap(null, { scope: 'platform', cap: opts.platformCap });
+      await ensurePlatform(opts.platformCap ?? PLATFORM_HEADROOM_MICROUSD, opts.historyProjection === true);
+      // The special history-projection segment never uses the generic platform cap publication (its snapshot is owned by publishHistoryProjectionCap).
+      if (opts.platformCap && !opts.historyProjection && !historyProjectionActive && platformReady && scopeDefs.get('platform\u0000platform')?.[0]?.limit !== String(opts.platformCap)) await publishCap(null, { scope: 'platform', cap: opts.platformCap });
       const base = opts.share ?? null;
       const userId = base?.userId ?? randomUUID(); const accountId = base?.accountId ?? randomUUID(); const runId = base?.runId ?? randomUUID();
       if (!base) {
@@ -945,6 +1055,49 @@ function makeSqlHarness(deps, synthetic) {
       const scopeKey = scope === 'platform' ? 'platform' : s.accountId;
       if (scope === 'platform') await publish('platform', 'platform', platformDefs(cap));
       else await publish('account', scopeKey, [def('acct-money', 'account', 'microusd', cap)]);
+    };
+
+    // Exactly two sequential publications over the exact persisted/cached snapshot: only plat-history-money's limit changes
+    // (rev1/v1 cap 40030 -> rev2/v2 cap 40029 -> rev3/v3 cap 40030). Inherited profile and every other definition stay byte-identical.
+    const publishHistoryProjectionCap = async (cap) => {
+      if (!historyProjectionActive) throw fail('history-projection-not-initialized');
+      const key = 'platform\u0000platform';
+      const prevRevision = scopeRevisions.get(key); const prevDefs = scopeDefs.get(key);
+      const expected = { 2: 40029, 3: 40030 }[(prevRevision ?? 0) + 1];
+      if (!Number.isSafeInteger(cap) || cap !== expected) throw fail('history-projection-sequence-invalid');
+      const target = prevDefs.find((d) => d.id === HISTORY_BUDGET_ID);
+      if (!target) throw fail('history-projection-snapshot-invalid');
+      await publish('platform', 'platform', prevDefs.map((d) => (d.id === HISTORY_BUDGET_ID ? { ...d, limit: String(cap) } : d)));
+      const stored = (await ctx.q(`SELECT r.revision, r.snapshot FROM usage_budget_scope_revision r WHERE r.scope='platform' AND r.scope_key='platform' AND r.revision=$1`, [prevRevision + 1]))[0];
+      const sd = stored?.snapshot?.definitions;
+      if (!Array.isArray(sd)) throw fail('history-projection-snapshot-invalid');
+      const changed = sd.find((d) => d.id === HISTORY_BUDGET_ID);
+      const others = (xs) => JSON.stringify(xs.filter((d) => d.id !== HISTORY_BUDGET_ID));
+      if (changed?.limit !== String(cap) || changed.version !== prevRevision + 1 || others(sd) !== others(prevDefs) || sd.length !== prevDefs.length) throw fail('history-projection-snapshot-invalid');
+      const pointer = Number((await ctx.q(`SELECT revision FROM usage_budget_scope_current WHERE scope='platform' AND scope_key='platform'`))[0].revision);
+      if (pointer !== prevRevision + 1) throw fail('history-projection-pointer-invalid');
+      return { revision: pointer, version: changed.version, limit: Number(changed.limit) };
+    };
+    // Actual stored rows for the exact-plan proof: the operation's persisted positive plan and an immutable stored platform revision.
+    const storedPlanOf = async (s) => {
+      const r = (await ctx.q('SELECT plan FROM inference_operation WHERE id=$1', [s.operationId]))[0];
+      if (!r?.plan || !Array.isArray(r.plan.entries)) throw fail('stored-plan-missing');
+      return r.plan;
+    };
+    const storedPlatformSnapshot = async (revision) => {
+      const r = (await ctx.q(`SELECT snapshot FROM usage_budget_scope_revision WHERE scope='platform' AND scope_key='platform' AND revision=$1`, [revision]))[0];
+      if (!r?.snapshot) throw fail('stored-snapshot-missing');
+      return r.snapshot;
+    };
+    // Real authority.ts resolver over exact stored inputs; scopeSnapshots replace ONLY the platform snapshot by the supplied stored revision.
+    const resolvePlanWithPlatformSnapshot = async (s, platformRevision) => {
+      const plan = await storedPlanOf(s);
+      const platform = await storedPlatformSnapshot(platformRevision);
+      if (!plan.scopeSnapshots.some((x) => x.scope === 'platform')) throw fail('stored-plan-invalid');
+      return A.resolveAllocationPlanFromAuthority({
+        classification: plan.classification, policy: plan.policy, grant: plan.grant, envelope: plan.envelope,
+        scopeSnapshots: plan.scopeSnapshots.map((x) => (x.scope === 'platform' ? platform : x)),
+      });
     };
 
     const opOf = (s, o) => o.custody ?? null;
@@ -1243,7 +1396,7 @@ function makeSqlHarness(deps, synthetic) {
       try { const o = await planOutcome(verifyLegacyFact); return { ...o, refused: o.refused && o.code === 'invalid-history' }; }
       finally { await ctx.q(`UPDATE storyteller_attempt SET policy = policy - 'compatMarker' WHERE id=$1`, [r.id]); }
     });
-    const knownHistoryQuotaCount = async () => Number((await ctx.q(`SELECT count(*)::int c FROM inference_generation_claim c JOIN storyteller_attempt a ON a.id=c.legacy_attempt_id WHERE a.charged_microusd=400`))[0].c);
+    const retainedClaimCensus = async () => Number((await ctx.q(`SELECT count(*)::int c FROM inference_generation_claim c JOIN storyteller_attempt a ON a.id=c.legacy_attempt_id WHERE a.charged_microusd=400`))[0].c);
 
     // ----- crash / cancel / stop -----
     const runToPointAndReplace = async (s, point) => {
@@ -1324,9 +1477,9 @@ function makeSqlHarness(deps, synthetic) {
 
     const api = {
       newScenario, open, reserve, dispatch, post, settle, closeOperation, buildCloseRequest, raceState, freshCustody, declareSyntheticTerminal, dispose, reserveRequest, withLostCommit, mutateAuthorityUnderLock, raceCloseDispatch,
-      releaseLane, publishCap, publishIncompatibleRevision, pollDbClockPast, dbNow, planLegacy, get verifyLegacyFact() { return verifyLegacyFact; },
+      releaseLane, publishCap, publishHistoryProjectionCap, storedPlanOf, resolvePlanWithPlatformSnapshot, publishIncompatibleRevision, pollDbClockPast, dbNow, planLegacy, authorityVerifier: async (role) => (await authorityFor(role)).verifyLegacyFact, get verifyLegacyFact() { return verifyLegacyFact; },
       plantAlteredOriginal, restoreOriginal, plantConflictingClaim, removePlantedClaim, settleCollidingCandidate,
-      cutoverWithUnresolvedLegacy, cutoverWithUnknownProvenance, cutoverWithMarkerOnlyOrContradictory, knownHistoryQuotaCount,
+      cutoverWithUnresolvedLegacy, cutoverWithUnknownProvenance, cutoverWithMarkerOnlyOrContradictory, retainedClaimCensus,
       runToPointAndReplace, cancelDuringTransport, stopAndDrain, asRole, wrongRoleOrDatabase, reconcile, reconcileViaLookup,
       lookupRequests: () => lookupLog.map((x) => x.url), native: nativeDeps !== null,
       fetchCount: () => deps.fetchCounter.count(),

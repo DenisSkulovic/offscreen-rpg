@@ -88,7 +88,7 @@ test('exact case ids from the real factories (inert)', async () => {
     assert.deepEqual(c.segments.map((x) => x.id), [...qualify.SQL_SEGMENT_IDS[c.id]], 'frozen segment registry');
     for (const seg of c.segments) await assert.rejects(() => seg.run(undefined), (e) => e.code === 'adapter-missing');
   }
-  assert.equal(sql.reduce((n, c) => n + c.segments.length, 0), 24);
+  assert.equal(sql.reduce((n, c) => n + c.segments.length, 0), 25);
   assert.deepEqual([...qualify.SQL_CASE_IDS], SQL_IDS);
   assert.deepEqual([...qualify.NATIVE_GROUP_IDS], NATIVE_IDS);
   assert.deepEqual([...nativeCases.NATIVE_CASE_IDS], NATIVE_IDS);
@@ -398,7 +398,7 @@ test('all groups pass with fakes and a real journal: order, release per group, c
   assert.equal(r.verdict, 'PASS');
   assert.equal(r.scope, 'all');
   assert.deepEqual(f.calls.runs, [...SQL_IDS, ...NATIVE_IDS]);
-  assert.deepEqual([f.calls.acquireSql, f.calls.released, f.calls.acquireNative, f.calls.closed], [24, 24, 1, 1]);
+  assert.deepEqual([f.calls.acquireSql, f.calls.released, f.calls.acquireNative, f.calls.closed], [25, 25, 1, 1]);
   assert.equal(f.calls.overlap, 1, 'one active PostgreSQL fixture at a time');
   assert.ok(r.cases.every((c) => c.status === 'PASS'));
   assert.deepEqual(r.unrun, []);
@@ -443,7 +443,7 @@ test('ceiling: stops launching SQL groups when remaining ceiling is insufficient
   const f = fakeDeps({ sqlAdvance: 600_000 });
   const r = await runWith(f);
   assert.deepEqual(f.calls.runs, SQL_IDS.slice(0, 3));
-  assert.equal(f.calls.acquireSql, 1 + 1 + 4);
+  assert.equal(f.calls.acquireSql, 1 + 2 + 4);
   assert.equal(f.calls.acquireNative, 0);
   assert.deepEqual(r.unrun, [...SQL_IDS.slice(3), ...NATIVE_IDS]);
   assert.equal(r.verdict, 'NOT RUN');
@@ -883,7 +883,7 @@ test('liveDeps composition: real runner over functional fakes PASSes with exact 
   const r = await c.run('all');
   assert.equal(r.verdict, 'PASS', JSON.stringify({ code: r.code, cases: r.cases.filter((x) => x.status !== 'PASS'), owned: r.owned }));
   assert.equal(r.scope, 'all');
-  assert.equal(c.probes.sql.length, 24); assert.equal(c.probes.native.length, 5);
+  assert.equal(c.probes.sql.length, 25); assert.equal(c.probes.native.length, 5);
   assert.ok(c.probes.sql.every((p) => p.ctl.signal instanceof AbortSignal && Number.isFinite(p.ctl.deadlineMs)));
 
   // --- context keys the cases read, enumerated from source text ---
@@ -917,7 +917,7 @@ test('liveDeps composition: real runner over functional fakes PASSes with exact 
   assert.ok(idx('db.close:admin', nStart) > seqNative[2]);
   const recs = readJournal(r.journal.path);
   const disposed = recs.filter((x) => x.event === 'resource-disposed');
-  assert.ok(disposed.length >= 3 + 24 * 2, 'every registered disposal journaled');
+  assert.ok(disposed.length >= 3 + 25 * 2, 'every registered disposal journaled');
   assert.ok(disposed.every((x) => x.ok === true));
   const custody = recs.find((x) => x.event === 'native-custody');
   assert.ok(custody && /^native-custody-/.test(custody.file) && /^[0-9a-f]{64}$/.test(custody.finalHash));
@@ -925,10 +925,10 @@ test('liveDeps composition: real runner over functional fakes PASSes with exact 
   // --- owner-receipt-only cleanup: every destructive command targets a journaled acknowledged id; none otherwise ---
   const acks = acknowledged(r.journal.path);
   const rms = c.docker.filter((d) => d[1] === 'rm');
-  assert.equal(rms.length, 25, '24 SQL fixture segments + the native-scope SQL ledger fixture');
+  assert.equal(rms.length, 26, '25 SQL fixture segments + the native-scope SQL ledger fixture');
   assert.ok(rms.every((d) => acks.has(d[3])), 'rm only on acknowledged owner receipts');
-  assert.equal(new Set(rms.map((d) => d[3])).size, 25);
-  assert.equal(c.docker.filter((d) => d[1] === 'create').length, 25);
+  assert.equal(new Set(rms.map((d) => d[3])).size, 26);
+  assert.equal(c.docker.filter((d) => d[1] === 'create').length, 26);
   assert.equal(qualify.verifyJournalCorrespondence(r, r.journal.path).ok, true);
 });
 
@@ -1192,7 +1192,7 @@ test('multi-segment group: sequential fixtures, unique resource identities benea
   assert.equal(recs.filter((x) => x.event === 'group-result' && x.id === 'composite-budgets').length, 1);
   assert.deepEqual(recs.filter((x) => x.event === 'segment-result' && x.group === 'composite-budgets').map((x) => x.id), SEGS('composite-budgets'));
   const ids = recs.filter((x) => x.event === 'resource-intent' && /^sql\//.test(x.resourceId)).map((x) => x.resourceId);
-  assert.equal(new Set(ids).size, 24);
+  assert.equal(new Set(ids).size, 25);
   assert.ok(ids.every((id) => /^sql\/[a-z-]+\/[a-z-]+$/.test(id)));
   assert.deepEqual(qualify.verifyJournalCorrespondence(r, r.journal.path, { records: r.journal.records, lastHash: r.journal.lastHash }), { ok: true, reasons: [] });
 });
@@ -1210,7 +1210,7 @@ test('middle-segment failure: no later segment, group or native acquisition; fai
   assert.equal(r.verdict, 'FAIL');
   assert.deepEqual(r.cases.find((c) => c.id === 'composite-budgets'), { id: 'composite-budgets', status: 'FAIL', code: 'money-not-settled-once' });
   assert.deepEqual(f.calls.segRuns.filter((x) => x.startsWith('composite-budgets/')), ['composite-budgets/account-evolution', 'composite-budgets/shared-platform']);
-  assert.equal(f.calls.acquireSql, 1 + 1 + 2);
+  assert.equal(f.calls.acquireSql, 1 + 2 + 2);
   assert.equal(f.calls.released, f.calls.acquireSql, 'every acquired fixture released');
   assert.equal(f.calls.acquireNative, 0);
   assert.equal(qualify.verifyJournalCorrespondence(r, r.journal.path).ok, true);
@@ -1221,12 +1221,12 @@ test('cleanup failure of a middle segment is never PASS, records the owned resou
   const f = fakeDeps({ acquireSql: async (adm, ctl, calls) => {
     calls.acquireSql += 0; n += 1; const id = n;
     ctl.journal.append({ event: 'resource-intent', kind: 'postgres-docker' }); ctl.journal.append({ event: 'resource-acquired', ownerReceiptId: `c${id}` });
-    return { release: async () => id !== 4 };
+    return { release: async () => id !== 5 };
   } });
   const r = await runWith(f);
   assert.equal(r.verdict, 'FAIL'); assert.equal(r.code, 'cleanup-ambiguous');
-  assert.deepEqual(r.owned.map((o) => [o.resourceId, o.ownerReceiptId, o.state]), [['sql/composite-budgets/shared-platform', 'c4', 'unresolved']]);
-  assert.equal(n, 4);
+  assert.deepEqual(r.owned.map((o) => [o.resourceId, o.ownerReceiptId, o.state]), [['sql/composite-budgets/shared-platform', 'c5', 'unresolved']]);
+  assert.equal(n, 5);
   assert.equal(r.cases.find((c) => c.id === 'composite-budgets').status, 'FAIL');
 });
 
@@ -1370,7 +1370,7 @@ test('P01 blocker: segment is NOT RUN with a stable reason, fixture released, sa
   const r = await runWith(f);
   assert.equal(r.verdict, 'NOT RUN'); assert.equal(r.code, 'P01-blocked');
   assert.deepEqual(r.cases.find((c) => c.id === 'composite-budgets'), { id: 'composite-budgets', status: 'NOT RUN', code: 'P01-blocked' });
-  assert.equal(f.calls.acquireSql, 1 + 1 + 3); assert.equal(f.calls.released, f.calls.acquireSql, 'blocked fixture released safely');
+  assert.equal(f.calls.acquireSql, 1 + 2 + 3); assert.equal(f.calls.released, f.calls.acquireSql, 'blocked fixture released safely');
   assert.equal(f.calls.acquireNative, 0);
   assert.ok(r.unrun.includes('reservation-dispatch') && r.unrun.includes('composite-budgets'));
   const recs = readJournal(r.journal.path);
@@ -1417,4 +1417,225 @@ test('exact production ABI is asserted, not catch-anything or nonexistent fields
   assert.ok(rec.indexOf("'wrong-op-close'") < rec.indexOf('const rc = await one(h)'), 'wrong-operation identity is created and closed FIRST');
   assert.ok(rec.indexOf("code: 'unresolved-liability' });\n  const rcState") > 0 && rec.indexOf('reconcile-setup-not-uncertain') < rec.indexOf("'wrong-operation'"));
   assert.equal(/h\.newScenario|one\(h\)|h\.open/.test(rec.slice(rec.indexOf("reconcile-stop-cleared") - 200)), false, 'no admission after reconciliation');
+});
+
+// ---------------------------------------------------------------- IF-E1-18 T05: owned seed, prefix comparison, frozen verifier
+const T05 = (() => {
+  const { randomUUID } = require_('node:crypto');
+  const F = fixtureDb.HISTORICAL_FACT;
+  const ids = () => ({ userId: randomUUID(), generationId: randomUUID(), accountId: randomUUID(), runId: randomUUID(), attemptId: randomUUID(), externalId: 'gen-hist-t05', dispatchAtMs: Date.UTC(2026, 10, 29, 12, 0, 0) });
+  const rowsOf = (w) => ({
+    attempt: { id: w.attemptId, generationId: w.generationId, ownerId: w.userId, accountId: w.accountId, runId: w.runId, storyId: null, purpose: 'writer-mission.v1', state: 'settled',
+      requestedModel: F.model, requestedProvider: F.provider, policy: { routeId: F.routeId, version: 'fixture-legacy.v1' }, providerId: w.externalId,
+      chargedMicrousd: 400n, promptTokens: F.promptTokens, completionTokens: F.completionTokens, totalTokens: F.totalTokens, dispatchedAt: new Date(w.dispatchAtMs) },
+    generation: { id: w.generationId, ownerId: w.userId, kind: 'writer-mission.v1', state: 'succeeded', attemptId: w.attemptId, output: { fixture: 'historical' } },
+    operation: { generationId: w.generationId, accountId: w.accountId, runId: w.runId, ownerId: w.userId, state: 'complete', dispatchedRounds: 1, consumedInputTokens: 2000, consumedGeneratedTokens: 166, consumedMicrousd: 400n },
+  });
+  const { getTableName } = require_('drizzle-orm');
+  const fakeDb = (tables) => {
+    const tx = { execute: async () => [], select: () => ({ from: (t) => { const r = () => tables()[getTableName(t)] ?? []; const q = { limit: async () => r(), where: () => q }; return q; } }) };
+    return { transaction: async (_p, fn) => fn(tx), close: async () => {} };
+  };
+  // Builds a real createFixtureDb run over fakes: stateful ledger (appended by the 2nd applyMigrations), real typed-row reads through the fake managed DB.
+  async function build({ witness, mutate, ledgerAppend = true, failTable = null } = {}) {
+    const calls = { release: 0, cleanup: 0 };
+    const base = fixtureDeps(calls, failingJournal([]));
+    let applied = 0;
+    const w = witness ?? ids();
+    const rows = rowsOf(w); mutate?.(rows);
+    const tables = { storyteller_attempt: [rows.attempt], generation: [rows.generation], storyteller_operation: [rows.operation] };
+    const owner = base.resource;
+    const client = { query: async (text) => {
+      if (/pg_database/.test(text)) return { rows: [{ oid: 7 }] };
+      if (failTable && text.includes(failTable)) throw new Error('read failed');
+      if (/__drizzle_migrations/.test(text)) return { rows: applied >= 2 || !ledgerAppend ? [{ hash: 'h1', created_at: '1' }, ...(ledgerAppend ? [{ hash: 'h2', created_at: '2' }] : [])] : [{ hash: 'h1', created_at: '1' }] };
+      return { rows: [] };
+    }, end: async () => {} };
+    const created = await owner.createPostgresDockerResource();
+    created.resource.adminObserver = { connectClient: async () => client };
+    owner.createPostgresDockerResource = async () => created;
+    const deps = { ...base, resource: owner, runId: 'run-t05', seedHistorical: async () => w,
+      applyMigrations: async () => { applied += 1; }, createDatabase: () => fakeDb(() => tables) };
+    return { deps, w, tables };
+  }
+  return { ids, rowsOf, build, fakeDb };
+})();
+
+test('T05 migration prefix: appended ledger tail passes; changed old ledger row, changed legacy row, or no append each fail', () => {
+  const t = (n) => ({ r: n });
+  const snap = (o = {}) => ({ generation: [t(1)], storyteller_funding: [t(2)], storyteller_run: [t(3)], storyteller_operation: [t(4)], storyteller_attempt: [t(5)], ledger: [{ hash: 'a', created_at: '1' }], ...o });
+  assert.deepEqual(fixtureDb.compareHistoricalSnapshots(snap(), snap({ ledger: [{ hash: 'a', created_at: '1' }, { hash: 'b', created_at: '2' }] })), { appended: 1 });
+  const code = (b, a) => { try { fixtureDb.compareHistoricalSnapshots(b, a); return 'none'; } catch (e) { return e.code; } };
+  assert.equal(code(snap(), snap({ ledger: [{ hash: 'X', created_at: '1' }, { hash: 'b', created_at: '2' }] })), 'migration-ledger-prefix-changed');
+  assert.equal(code(snap(), snap()), 'migration-ledger-not-appended', 'whole-ledger equality is not an append');
+  assert.equal(code(snap(), snap({ storyteller_attempt: [t(6)], ledger: [{ hash: 'a', created_at: '1' }, { hash: 'b', created_at: '2' }] })), 'historical-rows-changed');
+  assert.equal(code(snap(), snap({ ledger: null })), 'snapshot-read-failed');
+});
+
+test('T05 failed snapshot read fails (never null) and a row-returning read is required', async () => {
+  const good = async () => [];
+  await assert.rejects(() => fixtureDb.snapshotLegacyRows(async () => { throw new Error('boom'); }), (e) => e.code === 'snapshot-read-failed');
+  await assert.rejects(() => fixtureDb.snapshotLegacyRows(async (text) => (/__drizzle_migrations/.test(text) ? undefined : [])), (e) => e.code === 'snapshot-read-failed');
+  assert.equal((await fixtureDb.snapshotLegacyRows(good)).ledger.length, 0);
+  const b = await T05.build({ failTable: 'storyteller_run' });
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, b.deps), (e) => e.code === 'snapshot-read-failed');
+});
+
+test('T05 seed witness verifier: exact rows prove; crossed owner, account, external id, dispatch instant or operation do not', () => {
+  const w = T05.ids();
+  const bind = { runId: 'r', databaseOid: 7, database: 'd', sourceSha: SHA };
+  const v = fixtureDb.createSeedWitnessVerifier(w, bind);
+  const dig = 'b'.repeat(64);
+  const run = (mut) => { const rows = T05.rowsOf(w); mut?.(rows); return v({ legacyAttemptId: w.attemptId, originalRowDigest: dig, row: rows }); };
+  const ok = run();
+  assert.equal(ok.kind, 'payable'); assert.equal(ok.evidence.originalRowDigest, dig);
+  assert.notEqual(ok.evidence.provenanceDigest, dig, 'independent provenance');
+  assert.equal(ok.evidence.externalGenerationId, w.externalId); assert.equal(ok.evidence.dispatchAtMs, w.dispatchAtMs);
+  for (const [name, mut] of [
+    ['owner', (r) => { r.generation.ownerId = randomUuid(); }], ['account', (r) => { r.attempt.accountId = randomUuid(); }],
+    ['external', (r) => { r.attempt.providerId = 'gen-other'; }], ['dispatch', (r) => { r.attempt.dispatchedAt = new Date(w.dispatchAtMs + 1); }],
+    ['no-operation', (r) => { r.operation = null; }], ['open-operation', (r) => { r.operation.state = 'open'; }], ['pending-generation', (r) => { r.generation.state = 'pending'; }],
+    ['charge', (r) => { r.attempt.chargedMicrousd = 401n; }]]) assert.equal(run(mut).kind, 'unproved', name);
+  assert.equal(v({ legacyAttemptId: randomUuid(), originalRowDigest: dig, row: T05.rowsOf(w) }).kind, 'unproved', 'crossed attempt id');
+});
+function randomUuid() { return require_('node:crypto').randomUUID(); }
+
+test('T05 owned seed: real createFixtureDb freezes the witness for the exact owned object; fake seam without witness yields none', async () => {
+  const b = await T05.build();
+  const ctx = await fixtureDb.createFixtureDb(ADM, b.deps);
+  const verifier = fixtureDb.frozenLegacyVerifierFor(ctx.owned);
+  const rows = T05.rowsOf(b.w);
+  const { digestLegacyRow } = cjs('../../../../../packages/commerce/usage-custody/dist/src/legacy-cutover.js');
+  assert.equal(verifier({ legacyAttemptId: b.w.attemptId, originalRowDigest: digestLegacyRow(rows), row: rows }).kind, 'payable');
+  const tampered = T05.rowsOf(b.w); tampered.attempt.promptTokens += 1;
+  assert.equal(verifier({ legacyAttemptId: b.w.attemptId, originalRowDigest: digestLegacyRow(tampered), row: tampered }).kind, 'unproved', 'original row digest bound');
+  assert.throws(() => fixtureDb.frozenLegacyVerifierFor({ ...ctx.owned }), (e) => e.code === 'not-owned-fixture', 'a copy of the owned object has no witness');
+  assert.notEqual(ctx.historicalBefore.ledger.length, ctx.historicalPrefix.ledger.length);
+  const none = await T05.build({ witness: {} });
+  const c2 = await fixtureDb.createFixtureDb(ADM, { ...none.deps, seedHistorical: async () => ({}) });
+  assert.throws(() => fixtureDb.frozenLegacyVerifierFor(c2.owned), (e) => e.code === 'seed-witness-missing', 'no witness accepted for effects');
+});
+
+test('T05 invalid seed witness or crossed row fails setup; unappended migration fails setup', async () => {
+  const wrongRow = await T05.build({ mutate: (r) => { r.attempt.providerId = 'gen-other'; } });
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, wrongRow.deps), (e) => e.code === 'seed-witness-invalid');
+  const foreignOwner = await T05.build({ mutate: (r) => { r.generation.ownerId = 'someone-else'; } });
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, foreignOwner.deps), (e) => e.code === 'seed-witness-invalid');
+  const noAppend = await T05.build({ ledgerAppend: false });
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, noAppend.deps), (e) => e.code === 'migration-ledger-not-appended');
+});
+
+test('T05 harness hands the exact frozen verifier to authority after activation; no witness means no positive verifier and planLegacy refuses', async () => {
+  const b = await T05.build();
+  const ctx = await fixtureDb.createFixtureDb(ADM, b.deps);
+  const lane = { mode: 'new-exclusive', stopped: false, revision: 2, a: { fixture: true, runId: ctx.owned.runId, sourceSha: ctx.owned.sourceSha } };
+  const live = { ...ctx, q: async (t) => (/clock_timestamp/.test(t) ? [{ t: new Date() }] : /inference_paid_lane/.test(t) ? [lane] : []), database: () => ({ close: async () => {} }) };
+  const h = await fixtureDb.createSqlHarness({ fetchCounter: { post: async () => {}, count: () => 0 } })(live);
+  const verifier = await h.authorityVerifier('runtime');
+  const rows = T05.rowsOf(b.w);
+  const { digestLegacyRow } = cjs('../../../../../packages/commerce/usage-custody/dist/src/legacy-cutover.js');
+  assert.equal(verifier({ legacyAttemptId: b.w.attemptId, originalRowDigest: digestLegacyRow(rows), row: rows }).kind, 'payable');
+  // a stand-in context whose owned object was never admitted with a witness: unproved, and planLegacy refuses before any effect
+  const bare = { ...live, owned: { ...ctx.owned } };
+  const h2 = await fixtureDb.createSqlHarness({ fetchCounter: { post: async () => {}, count: () => 0 } })(bare);
+  assert.equal((await h2.authorityVerifier('runtime'))({ legacyAttemptId: b.w.attemptId, originalRowDigest: digestLegacyRow(rows), row: rows }).kind, 'unproved');
+  await assert.rejects(() => h2.planLegacy(), (e) => e.code === 'not-owned-fixture');
+  const c3 = await fixtureDb.createFixtureDb(ADM, { ...(await T05.build({ witness: {} })).deps, seedHistorical: async () => ({}) });
+  const h3 = await fixtureDb.createSqlHarness({ fetchCounter: { post: async () => {}, count: () => 0 } })({ ...c3, q: live.q, database: live.database });
+  await assert.rejects(() => h3.planLegacy(), (e) => e.code === 'seed-witness-missing');
+});
+
+// ---- IF-E1-18 T06: 25th segment (registry, arithmetic, structure and fake-backed case shape; NOT SQL proof) ----
+test('IF-E1-18 registry: historical-import has two ordered segments, 25 in total, P01 stays the only blocker', () => {
+  assert.deepEqual([...qualify.SQL_SEGMENT_IDS['historical-import']], ['historical-import', 'history-projection']);
+  assert.equal(Object.values(qualify.SQL_SEGMENT_IDS).reduce((n, v) => n + v.length, 0), 25);
+  assert.deepEqual([...qualify.SEGMENT_BLOCKERS], ['P01-blocked']);
+  const cases = sqlCases.createSqlCases({});
+  assert.deepEqual(cases.find((c) => c.id === 'historical-import').segments.map((x) => x.id), ['historical-import', 'history-projection']);
+});
+
+test('IF-E1-18 threshold arithmetic: history once is exactly 40030; zero would admit at 40029, double would deny at 40030', () => {
+  const E = 39630, C = 12000, H = 400;
+  assert.equal(H + C + (E - C), 40030);
+  assert.ok(E + 0 <= 40029, 'zero-counted history would admit at v2');
+  assert.ok(E + H > 40029, 'once-counted history refuses at v2');
+  assert.ok(E + H <= 40030, 'once-counted history admits at v3');
+  assert.ok(E + 2 * H > 40030, 'double-counted history would deny at v3');
+});
+
+test('IF-E1-18 structure: special initialization, v1->v2->v3 sequence, distinct budget id, renamed census', () => {
+  const f = srcText('./fixture-db.mjs'); const s = srcText('./sql-cases.mjs');
+  assert.ok(f.includes("def(HISTORY_BUDGET_ID, 'platform', 'microusd', cap, 1, { kind: 'rolling', durationSeconds: 259_200 })"));
+  assert.ok(f.includes("const HISTORY_BUDGET_ID = 'plat-history-money'") && f.includes('HISTORY_INHERITED_CAP = 100_000'));
+  assert.ok(f.includes('{ 2: 40029, 3: 40030 }'));
+  assert.ok(f.includes('ensurePlatform(opts.platformCap ?? PLATFORM_HEADROOM_MICROUSD, opts.historyProjection === true)'));
+  assert.ok(!f.includes('knownHistoryQuotaCount') && !s.includes('knownHistoryQuotaCount'));
+  assert.ok(s.includes('retainedClaimCensus') && s.includes('NOT quota proof'));
+  assert.ok(s.includes("['history-projection', historyProjection]"));
+  assert.ok(s.includes('resolvePlanWithPlatformSnapshot(s, 2)'));
+});
+
+function historyFake(mode = {}) {
+  const st = { cap: 40030, opened: false, rows: 'a' };
+  const ctx = {
+    owned: Object.freeze({}), checkpoint() {},
+    async q(text, params = []) {
+      const t = String(text);
+      if (/FROM storyteller_attempt a WHERE a\.state='settled'/.test(t)) return [{ id: 'att', acct: 'acct', run: 'run', gen: 'gen', r: JSON.stringify({ charged_microusd: 400, prompt_tokens: 2000, completion_tokens: 166 }) }];
+      if (/::text r FROM storyteller_funding/.test(t)) return [{ r: JSON.stringify({ settled_microusd: 400 }) }];
+      if (/::text r FROM storyteller_run/.test(t)) return [{ r: JSON.stringify({ settled_microusd: 400, admitted_attempts: 1 }) }];
+      if (/::text r FROM (storyteller_operation|generation|inference_generation_claim)/.test(t)) return [{ r: '{}' }];
+      if (/to_jsonb\(x\) r FROM storyteller_(funding|run)/.test(t)) return [{ r: { rows: st.rows } }];
+      if (/FROM usage_budget_scope_current x ORDER/.test(t)) return [];
+      if (/md5\(/.test(t)) return [{ c: 0, h: st.rows }];
+      if (/FROM usage_budget_scope_current WHERE scope='platform'/.test(t)) return [{ revision: 1 }];
+      if (/count\(\*\)::int c FROM inference_operation_window/.test(t)) return [{ c: st.opened ? 3 : 0 }];
+      if (/count\(\*\)::int c FROM inference_operation WHERE/.test(t)) return [{ c: st.opened ? 1 : 0 }];
+      if (/FROM inference_grant_binding/.test(t) || /FROM storyteller_current_owner_grant/.test(t)) return [{ c: 1 }];
+      if (/envelope_microusd/.test(t)) return [{ e: '39630' }];
+      if (/budget_id=\$2/.test(t)) return [{ a: '12000', p: '0', u: '27630', rel: '0' }];
+      if (/metric='microusd' ORDER BY scope/.test(t)) return [{ scope: 'platform', budget_id: 'x', a: '24000', p: '0', u: '0', rel: '0' }];
+      if (/reserved_microusd::text r, settled_microusd::text s FROM storyteller_(funding|run)/.test(t)) return [{ r: '0', s: '24000' }];
+      if (/SELECT state FROM inference_operation/.test(t)) return [{ state: 'closed' }];
+      if (/actual_microusd::text a, pending_microusd::text p/.test(t)) return [{ a: '24000', p: '0', u: '0' }];
+      throw new Error(`unexpected query ${t.slice(0, 80)}`);
+    },
+  };
+  const entry = (budgetId, limit, definitionRevision) => ({ scope: 'platform', budgetId, metric: 'microusd', limit, definitionRevision, reservedQuantity: '39630' });
+  const h = {
+    async newScenario(o) { st.opts = o; return { operationId: 'op', accountId: 'acct', runId: 'run', deadlineMs: 5 }; },
+    async publishHistoryProjectionCap(c) { st.cap = c; return { revision: c === 40029 ? 2 : 3, version: c === 40029 ? 2 : 3, limit: c }; },
+    async open() {
+      if (st.cap === 40029 && !mode.admitV2) return { kind: 'refused', code: 'insufficient-allowance' };
+      if (st.cap === 40029 && mode.admitV2) { st.opened = true; return { kind: 'ok' }; }
+      if (mode.refuseV3) return { kind: 'refused', code: 'insufficient-allowance' };
+      st.opened = true; return { kind: 'ok' };
+    },
+    async storedPlanOf() { return { entries: [entry('plat-history-money', '40030', 3), entry('plat-money', '100000', 1)] }; },
+    async resolvePlanWithPlatformSnapshot() { return { kind: 'allowed', plan: { entries: [entry('plat-history-money', '40029', 2), entry('plat-money', '100000', 1)] } }; },
+    async reserve() { return {}; }, async dispatch() {}, async settle() {},
+    async declareSyntheticTerminal() {}, async closeOperation() { return { kind: 'ok' }; },
+    async retainedClaimCensus() { return 1; },
+  };
+  return { ctx, h, st };
+}
+const runHistory = (f) => sqlCases.createSqlCases({ harness: async () => f.h })
+  .find((c) => c.id === 'historical-import').segments.find((x) => x.id === 'history-projection').run(f.ctx, null, {});
+
+test('IF-E1-18 fake-backed case shape: positive path uses the exact special scenario options and returns only primitive facts', async () => {
+  const f = historyFake();
+  const out = await runHistory(f);
+  assert.deepEqual(f.st.opts, { historyProjection: true, platformCap: 40030, accountCap: 50000, accountLimit: 200000, runLimit: 200000 });
+  assert.deepEqual(out, { historyV2Limit: 40029, historyV3Limit: 40030, refusedAtV2: true, admittedAtV3: true, plannedEnvelope: 39630, settledTotal: 24000, legacyChargeMicrousd: 400 });
+  assert.ok(Object.values(qualify.plainEvidence(out)).every((v) => ['number', 'boolean'].includes(typeof v)));
+  assert.deepEqual(Object.keys(qualify.sanitizeFacts(out)), Object.keys(out));
+});
+
+test('IF-E1-18 fake-backed negatives: v2 admission (zero-counted history), v3 refusal and a changed row on refusal fail the case', async () => {
+  await assert.rejects(() => runHistory(historyFake({ admitV2: true })), (e) => e.code === 'history-v2-not-refused');
+  await assert.rejects(() => runHistory(historyFake({ refuseV3: true })), (e) => e.code === 'history-v3-not-admitted');
+  const f = historyFake();
+  const open = f.h.open;
+  f.h.open = async () => { const r = await open(); if (f.st.cap === 40029) f.st.rows = 'changed'; return r; };
+  await assert.rejects(() => runHistory(f), (e) => e.code === 'history-v2-refusal-rows-changed');
 });

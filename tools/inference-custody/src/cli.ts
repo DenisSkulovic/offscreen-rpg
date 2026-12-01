@@ -321,7 +321,7 @@ function operatorAuthority(
       throw new Error('admission-refused');
     },
     verifyTerminal,
-    verifyLegacyFact: async () => ({ kind: 'unproved' as const }),
+    verifyLegacyFact: () => ({ kind: 'unproved' as const }),
   });
 }
 

@@ -3,3 +3,4 @@
 Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.md](../../../../work/changes/README.md). Ledger: [2026-12](../../ledger/2026-12.md).
 
 - [IF-E1-17](other/2026-12-01--if-e1-17-qualification-harness-correction/CHANGE.md) — qualification harness correction; source Done, live SQL/native NOT RUN.
+- [IF-E1-18](other/2026-12-01--if-e1-18-historical-projection-correction/CHANGE.md) — exact historical projection and dispatch commitment correction; source Done, live SQL/native NOT RUN.

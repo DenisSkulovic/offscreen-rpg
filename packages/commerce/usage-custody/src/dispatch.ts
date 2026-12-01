@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { Transaction } from '@offscreen/db';
 import { expectOneAffected } from '@offscreen/db';
 import {
@@ -9,12 +9,9 @@ import {
 import type {
   UsageAllocationPlanEntryV1,
   UsageAllocationPlanV1,
-  UsageClassificationV1,
+  UsageBudgetPolicyV1,
 } from '@offscreen/usage-policy/budget-policy';
-import {
-  containsDispatch,
-  periodAt,
-} from '@offscreen/usage-policy/budget-policy';
+import { periodAt } from '@offscreen/usage-policy/budget-policy';
 import {
   E1_SOURCE_DIGEST,
   buildUsageClassification,
@@ -49,7 +46,8 @@ import {
   type CorrespondenceAllocationRow,
   type CorrespondenceWindowRow,
 } from './allocation-correspondence.js';
-import { definitionStableBudgetKey } from './history.js';
+import { projectNewUsageLocked, readDatabaseClockMs } from './history.js';
+import { projectLegacyUsageLocked } from './legacy-history.js';
 import { sha256CanonicalJson, checkedAddBigint, parseCanonicalUnsignedDecimal } from './encoding.js';
 import { inferencePaidLane } from './schema/authority.js';
 import {
@@ -66,8 +64,7 @@ import type {
 
 const INVOKE_MODEL_ACTIVITY_TYPE = 'invokeModel';
 const DISPATCH_MIN_REMAINING_MS = 32_000;
-const MAX_HISTORY_CANDIDATES = 10_000;
-const CANDIDATE_FETCH_LIMIT = MAX_HISTORY_CANDIDATES + 1;
+const ACTIVE_OPERATION_STATES = ['open', 'held', 'uncertain'] as const;
 const UNRESOLVED_LEGACY_STATES = ['reserved', 'dispatched', 'uncertain'] as const;
 
 export type DispatchNowBudget = Readonly<{
@@ -202,18 +199,6 @@ function activationReceiptMatches(
     row.sourceSha === fixture.sourceSha &&
     row.verifiedEvidenceDigest === fixture.verifiedEvidenceDigest
   );
-}
-
-async function readDbNowMs(tx: Transaction): Promise<number | null> {
-  const [clock] = await tx
-    .select({ now: sql<Date>`clock_timestamp()` })
-    .from(inferenceOperation)
-    .limit(1);
-  if (!clock) {
-    return Date.now();
-  }
-  const ms = clock.now.getTime();
-  return Number.isSafeInteger(ms) ? ms : null;
 }
 
 function parseAuthorityVector(
@@ -353,253 +338,161 @@ function remainingBudgetSufficient(
   return ok(undefined);
 }
 
-async function projectEntryHistoricalUsage(
+type HeadroomContext = Readonly<{
+  operation: typeof inferenceOperation.$inferSelect;
+  windows: readonly (typeof inferenceOperationWindow.$inferSelect)[];
+  attemptId: string;
+}>;
+
+function partitionQuantity(
+  partition: EnvelopePartition,
+  metric: UsageAllocationPlanEntryV1['metric'],
+): Readonly<{ envelope: bigint; actual: bigint; unallocated: bigint; pending: bigint }> {
+  return {
+    envelope: partition.envelope[metric],
+    actual: partition.actual[metric],
+    unallocated: partition.unallocated[metric],
+    pending: partition.pending[metric],
+  };
+}
+
+function minBoundary(current: number | null, candidate: number): number | null {
+  return current === null || candidate < current ? candidate : current;
+}
+
+async function projectEntryHeadroom(
   tx: Transaction,
   entry: UsageAllocationPlanEntryV1,
-  classification: UsageClassificationV1,
   dbNowMs: number,
-  excludeAttemptId: string,
+  context: HeadroomContext,
   verifyLegacyFact: TrustedAuthority['verifyLegacyFact'],
-): Promise<Result<void>> {
+): Promise<Result<{ validBeforeMs: number | null }>> {
   const limit = parseCanonicalUnsignedDecimal(entry.limit);
-  const policyDefinition = buildWindowDefinition(entry);
-  const stableKey = definitionStableBudgetKey(
-    policyDefinition as Parameters<typeof definitionStableBudgetKey>[0],
-  );
+  const definition = buildWindowDefinition(entry) as unknown as UsageBudgetPolicyV1;
+  const input = {
+    scope: entry.scope,
+    scopeKey: entry.scopeKey,
+    definition,
+    dbNowMs,
+  } as const;
 
-  const period = periodAt(entry.window, dbNowMs);
+  // Exact own window row: partition must equal the operation partition for this metric.
+  const window = context.windows.find(
+    (row) =>
+      row.scope === entry.scope &&
+      row.scopeKey === entry.scopeKey &&
+      row.budgetId === entry.budgetId,
+  );
+  if (window === undefined) {
+    return refused('invalid-state');
+  }
+  const own = partitionQuantity(
+    partitionFromOperation(context.operation),
+    entry.metric,
+  );
+  if (
+    window.releasedQuantity !== 0n ||
+    window.envelopeQuantity < 0n ||
+    window.actualQuantity < 0n ||
+    window.unallocatedQuantity < 0n ||
+    window.pendingQuantity < 0n ||
+    window.envelopeQuantity !== own.envelope ||
+    window.actualQuantity !== own.actual ||
+    window.unallocatedQuantity !== own.unallocated ||
+    window.pendingQuantity !== own.pending ||
+    checkedAddBigint(
+      checkedAddBigint(own.actual, own.unallocated, 'window.au'),
+      own.pending,
+      'window.aup',
+    ) !== own.envelope
+  ) {
+    return refused('invalid-state');
+  }
+
+  const legacy = await projectLegacyUsageLocked(tx, input, verifyLegacyFact);
+  if (legacy.kind !== 'ok') {
+    return legacy;
+  }
+  const generic = await projectNewUsageLocked(tx, input);
+  if (generic.kind !== 'ok') {
+    return generic;
+  }
+
+  const durationMs = entry.window.durationSeconds * 1000;
+  let validBeforeMs: number | null = null;
+  if (entry.window.kind === 'fixed') {
+    const period = periodAt(entry.window, dbNowMs);
+    validBeforeMs = period.kind === 'fixed' ? period.endMs : null;
+  }
   let settled = 0n;
-  let unresolved = 0n;
-  const seen = new Set<string>();
-
-  const legacyRows = await tx
-    .select()
-    .from(storytellerAttempt)
-    .where(
-      entry.scope === 'platform'
-        ? sql`true`
-        : entry.scope === 'account'
-          ? eq(storytellerAttempt.accountId, entry.scopeKey)
-          : or(
-              eq(storytellerAttempt.storyId, entry.scopeKey),
-              isNull(storytellerAttempt.storyId),
-            ),
-    )
-    .limit(CANDIDATE_FETCH_LIMIT);
-  if (legacyRows.length > MAX_HISTORY_CANDIDATES) {
+  for (const contribution of [...legacy.value, ...generic.value.settled]) {
+    if (!contribution.inPeriod) {
+      continue;
+    }
+    settled = checkedAddBigint(settled, contribution.quantity, 'settled');
+    if (entry.window.kind === 'rolling') {
+      const expiry = contribution.dispatchAtMs + durationMs;
+      if (!Number.isSafeInteger(expiry)) {
+        return refused('invalid-history');
+      }
+      validBeforeMs = minBoundary(validBeforeMs, expiry);
+    }
+  }
+  if (validBeforeMs !== null && !Number.isSafeInteger(validBeforeMs)) {
     return refused('invalid-history');
   }
 
-  for (const row of legacyRows) {
-    if (
-      row.state === 'reserved' ||
-      row.state === 'dispatched' ||
-      row.state === 'uncertain'
-    ) {
-      return refused('unresolved-liability');
-    }
-    if (row.state !== 'settled') {
-      continue;
-    }
-    const dispatchAtMs = row.dispatchedAt?.getTime() ?? null;
-    if (dispatchAtMs === null || !Number.isSafeInteger(dispatchAtMs)) {
-      return refused('invalid-history');
-    }
-    const verification = await verifyLegacyFact({
-      legacyAttemptId: row.id,
-      originalRowDigest: '',
-      classification,
-      dispatchAtMs,
-      actual: {
-        requests: '1',
-        input_tokens: String(row.promptTokens ?? 0),
-        generated_tokens: String(row.completionTokens ?? 0),
-        microusd: String(row.chargedMicrousd ?? 0),
-        background_jobs: '0',
-      },
-      provenanceDigest: '',
-      issuer: row.providerId,
-      externalGenerationId: null,
-    });
-    if (verification.kind === 'unproved') {
-      return refused('invalid-history');
-    }
-    if (!containsDispatch(entry.window, period, dispatchAtMs, dbNowMs)) {
-      continue;
-    }
-    let quantity: bigint;
-    switch (entry.metric) {
-      case 'requests':
-        quantity = 1n;
-        break;
-      case 'input_tokens':
-        quantity = BigInt(row.promptTokens ?? 0);
-        break;
-      case 'generated_tokens':
-        quantity = BigInt(row.completionTokens ?? 0);
-        break;
-      case 'microusd':
-        quantity = row.chargedMicrousd ?? 0n;
-        break;
-      case 'background_jobs':
-        quantity = 0n;
-        break;
-      default:
-        return refused('invalid-history');
-    }
-    const attemptKey = `${row.id}\u0000${stableKey}`;
-    if (seen.has(attemptKey)) {
-      return refused('conflict');
-    }
-    seen.add(attemptKey);
-    settled = checkedAddBigint(settled, quantity, 'settled');
+  // Own reserved attempt is already carried once by own U+P; any other active
+  // exposure is a foreign liability and refuses (single-lane contract).
+  if (generic.value.unresolved.some((e) => e.attemptId !== context.attemptId)) {
+    return refused('unresolved-liability');
   }
 
-  const attemptRows = await tx
-    .select({
-      attempt: inferenceAttempt,
-      operation: inferenceOperation,
-    })
-    .from(inferenceAttempt)
-    .innerJoin(
-      inferenceOperation,
-      eq(inferenceAttempt.operationId, inferenceOperation.id),
-    )
-    .where(
-      entry.scope === 'platform'
-        ? sql`true`
-        : entry.scope === 'account'
-          ? eq(inferenceOperation.accountId, entry.scopeKey)
-          : or(
-              eq(inferenceOperation.storyId, entry.scopeKey),
-              isNull(inferenceOperation.storyId),
-            ),
-    )
-    .limit(CANDIDATE_FETCH_LIMIT);
-  if (attemptRows.length > MAX_HISTORY_CANDIDATES) {
-    return refused('invalid-history');
-  }
-
-  for (const { attempt } of attemptRows) {
-    if (
-      attempt.state === 'reserved' ||
-      attempt.state === 'dispatched' ||
-      attempt.state === 'uncertain'
-    ) {
-      if (attempt.id === excludeAttemptId) {
-        continue;
-      }
-      let quantity: bigint;
-      switch (entry.metric) {
-        case 'requests':
-          quantity = 1n;
-          break;
-        case 'input_tokens':
-          quantity = attempt.reservationInputTokens;
-          break;
-        case 'generated_tokens':
-          quantity = attempt.reservationGeneratedTokens;
-          break;
-        case 'microusd':
-          quantity = attempt.reservationMicrousd;
-          break;
-        case 'background_jobs':
-          quantity = attempt.reservationBackgroundJobs;
-          break;
-        default:
-          return refused('invalid-history');
-      }
-      const attemptKey = `${attempt.id}\u0000${stableKey}`;
-      if (seen.has(attemptKey)) {
-        return refused('conflict');
-      }
-      seen.add(attemptKey);
-      unresolved = checkedAddBigint(unresolved, quantity, 'unresolved');
-      continue;
-    }
-    if (attempt.state !== 'settled') {
-      continue;
-    }
-    const dispatchAtMs = attempt.dispatchAt?.getTime() ?? null;
-    if (dispatchAtMs === null || !Number.isSafeInteger(dispatchAtMs)) {
-      return refused('invalid-history');
-    }
-    if (!containsDispatch(entry.window, period, dispatchAtMs, dbNowMs)) {
-      continue;
-    }
-    let quantity: bigint | null = null;
-    switch (entry.metric) {
-      case 'requests':
-        quantity = attempt.actualRequests ?? null;
-        break;
-      case 'input_tokens':
-        quantity = attempt.actualInputTokens ?? null;
-        break;
-      case 'generated_tokens':
-        quantity = attempt.actualGeneratedTokens ?? null;
-        break;
-      case 'microusd':
-        quantity = attempt.actualMicrousd ?? null;
-        break;
-      case 'background_jobs':
-        quantity = attempt.actualBackgroundJobs ?? null;
-        break;
-      default:
-        return refused('invalid-history');
-    }
-    if (quantity === null) {
-      return refused('invalid-history');
-    }
-    const attemptKey = `${attempt.id}\u0000${stableKey}`;
-    if (seen.has(attemptKey)) {
-      return refused('conflict');
-    }
-    seen.add(attemptKey);
-    settled = checkedAddBigint(settled, quantity, 'settled');
-  }
-
-  const entryReserve = parseCanonicalUnsignedDecimal(entry.reservedQuantity);
-  const combined = checkedAddBigint(
-    checkedAddBigint(settled, unresolved, 'headroom.unresolved'),
-    entryReserve,
-    'headroom.entry',
-  );
+  const ownRemaining = checkedAddBigint(own.unallocated, own.pending, 'own.up');
+  const combined = checkedAddBigint(settled, ownRemaining, 'headroom.committed');
   if (combined > limit) {
     return refused('insufficient-allowance');
   }
-  return ok(undefined);
+  return ok({ validBeforeMs });
 }
 
 async function verifyDispatchPlanHeadroom(
   tx: Transaction,
   plan: UsageAllocationPlanV1,
-  classification: UsageClassificationV1,
   dbNowMs: number,
-  excludeAttemptId: string,
+  context: HeadroomContext,
   verifyLegacyFact: TrustedAuthority['verifyLegacyFact'],
-): Promise<Result<void>> {
+): Promise<Result<{ validBeforeMs: number | null }>> {
+  let validBeforeMs: number | null = null;
   for (const entry of plan.entries) {
-    const headroom = await projectEntryHistoricalUsage(
+    const headroom = await projectEntryHeadroom(
       tx,
       entry,
-      classification,
       dbNowMs,
-      excludeAttemptId,
+      context,
       verifyLegacyFact,
     );
     if (headroom.kind !== 'ok') {
       return headroom;
     }
+    if (headroom.value.validBeforeMs !== null) {
+      validBeforeMs = minBoundary(validBeforeMs, headroom.value.validBeforeMs);
+    }
   }
-  return ok(undefined);
+  return ok({ validBeforeMs });
 }
+
+type RecheckedAuthority = Readonly<{
+  authority: ResolvedCurrentAuthority;
+  bindingExpiresAtMs: number;
+}>;
 
 async function recheckCurrentAuthority(
   tx: Transaction,
   operation: typeof inferenceOperation.$inferSelect,
   authority: TrustedAuthority,
   dbNowMs: number,
-): Promise<Result<ResolvedCurrentAuthority>> {
+): Promise<Result<RecheckedAuthority>> {
   const evidenceResult = await admissionEvidenceFromOperation(tx, operation);
   if (evidenceResult.kind !== 'ok') {
     return evidenceResult;
@@ -640,7 +533,11 @@ async function recheckCurrentAuthority(
   if (grantCheck.kind !== 'ok') {
     return grantCheck;
   }
-  return current;
+  const bindingExpiresAtMs = grantCheck.value.expiresAtMs;
+  if (!Number.isSafeInteger(bindingExpiresAtMs)) {
+    return refused('invalid-binding');
+  }
+  return ok({ authority: current.value, bindingExpiresAtMs });
 }
 
 function partitionFromOperation(
@@ -742,6 +639,7 @@ async function authorizeDispatchLocked(
   nowBudget: DispatchNowBudget,
   authority: TrustedAuthority,
   dbNowMs: number,
+  monotonicStartMs: number,
 ): Promise<Result<DispatchReceipt>> {
   const remote = validateRemoteInvokeModel(reservation.native);
   if (remote.kind !== 'ok') {
@@ -937,10 +835,10 @@ async function authorizeDispatchLocked(
 
   const livePlan = resolveAllocationPlanFromAuthority({
     classification: classification.value,
-    policy: currentAuthority.value.policy,
+    policy: currentAuthority.value.authority.policy,
     grant: {
-      id: currentAuthority.value.grantId,
-      revision: currentAuthority.value.grantRevision,
+      id: currentAuthority.value.authority.grantId,
+      revision: currentAuthority.value.authority.grantRevision,
     },
     scopeSnapshots: scopeVector.value.snapshots,
     envelope: envelopeResult.value,
@@ -957,18 +855,6 @@ async function authorizeDispatchLocked(
   const livePlanHash = computePlanHash(livePlan.plan);
   if (livePlanHash !== operation.planHash) {
     return refused('authority-drift');
-  }
-
-  const headroom = await verifyDispatchPlanHeadroom(
-    tx,
-    storedPlan.value,
-    classification.value,
-    dbNowMs,
-    reservation.attemptId,
-    authority.verifyLegacyFact,
-  );
-  if (headroom.kind !== 'ok') {
-    return headroom;
   }
 
   const allocationRows = await tx
@@ -992,6 +878,26 @@ async function authorizeDispatchLocked(
     return correspondence;
   }
 
+  const activeOperations = await tx
+    .select({ id: inferenceOperation.id })
+    .from(inferenceOperation)
+    .where(inArray(inferenceOperation.state, [...ACTIVE_OPERATION_STATES]))
+    .limit(2);
+  if (activeOperations.some((row) => row.id !== operation.id)) {
+    return refused('conflict');
+  }
+
+  const headroom = await verifyDispatchPlanHeadroom(
+    tx,
+    storedPlan.value,
+    dbNowMs,
+    { operation, windows, attemptId: attempt.id },
+    authority.verifyLegacyFact,
+  );
+  if (headroom.kind !== 'ok') {
+    return headroom;
+  }
+
   let accounting: OperationAccountingState;
   try {
     accounting = applyCommittedDispatch(accountingFromOperation(operation));
@@ -999,21 +905,57 @@ async function authorizeDispatchLocked(
     return refused('invalid-state');
   }
 
-  const dispatchAt = new Date(dbNowMs);
+  // Last SQL read: final DB instant. Everything below is bounded local work and CAS writes.
+  const finalClockMs = await readDatabaseClockMs(tx);
+  if (finalClockMs === null || finalClockMs < dbNowMs) {
+    return refused('invalid-history');
+  }
+  const elapsedMs = Math.ceil(performance.now() - monotonicStartMs);
+  if (!Number.isFinite(elapsedMs) || elapsedMs < 0) {
+    return refused('invalid-state');
+  }
+  const finalBudgetRemaining = remainingBudgetSufficient(
+    operation,
+    finalClockMs,
+    {
+      ...nowBudget,
+      monotonicRemainingMs: nowBudget.monotonicRemainingMs - elapsedMs,
+    },
+  );
+  if (finalBudgetRemaining.kind !== 'ok') {
+    return finalBudgetRemaining;
+  }
+  if (finalClockMs >= currentAuthority.value.bindingExpiresAtMs) {
+    return refused('deadline');
+  }
+  const grantRow = currentAuthority.value.authority.grant;
+  if (
+    !grantRow.noExpiry &&
+    (grantRow.expiresAt === null || !(finalClockMs < Date.parse(grantRow.expiresAt)))
+  ) {
+    return refused('not-authorized');
+  }
+  if (finalClockMs >= authority.route.validUntilMs) {
+    return refused('authority-drift');
+  }
+  if (headroom.value.validBeforeMs !== null && finalClockMs >= headroom.value.validBeforeMs) {
+    return refused('authority-drift');
+  }
+  const dispatchAt = new Date(finalClockMs);
   const persistedReceipt = buildPersistedDispatchReceipt({
     reservation,
     operation,
-    authority: currentAuthority.value,
-    dispatchAtMs: dbNowMs,
+    authority: currentAuthority.value.authority,
+    dispatchAtMs: finalClockMs,
     planHash: operation.planHash,
   });
   const dispatchHash = sha256CanonicalJson(persistedReceipt);
   const mintReceipt = buildMintReceipt({
     reservation,
-    dispatchAtMs: dbNowMs,
+    dispatchAtMs: finalClockMs,
     dispatchHash,
-    platformRevision: currentAuthority.value.platformRevision,
-    grantRevision: currentAuthority.value.grantRevision,
+    platformRevision: currentAuthority.value.authority.platformRevision,
+    grantRevision: currentAuthority.value.authority.grantRevision,
     planHash: operation.planHash,
   });
 
@@ -1094,6 +1036,7 @@ export function createDispatchPort(
       reservation: ReserveHandle,
       nowBudget: DispatchNowBudget,
     ): Promise<Result<DispatchPermit>> {
+      const monotonicStartMs = performance.now();
       const taken = permits.takeReservationOnce(reservation);
       if (taken.kind !== 'ok') {
         return taken;
@@ -1103,7 +1046,7 @@ export function createDispatchPort(
         'authorizeDispatch',
         'dispatch',
         async (tx) => {
-          const dbNowMs = await readDbNowMs(tx);
+          const dbNowMs = await readDatabaseClockMs(tx);
           if (dbNowMs === null) {
             return refused('invalid-state');
           }
@@ -1113,6 +1056,7 @@ export function createDispatchPort(
             nowBudget,
             authority,
             dbNowMs,
+            monotonicStartMs,
           );
         },
       );

@@ -239,6 +239,83 @@ async function historicalImport(ctx, h, deps) {
   eq(collision.newDebitMicrousd, 0, 'collision-double-debit');
 }
 
+// ---- IF-E1-18 T06: actual history-projection threshold proof (own fresh owned fixture; SQL NOT RUN offline) ----
+const HISTORY_BUDGET = 'plat-history-money';
+const planEntry = (plan, budgetId) => plan.entries.find((e) => e.scope === 'platform' && e.budgetId === budgetId && e.metric === 'microusd');
+const legacyWitness = async (ctx) => {
+  const a = await ctx.q(`SELECT a.id::text id, a.account_id::text acct, a.run_id::text run, a.generation_id::text gen, to_jsonb(a)::text r FROM storyteller_attempt a WHERE a.state='settled' AND a.provider_id IS NOT NULL AND a.charged_microusd=400`);
+  eq(a.length, 1, 'legacy-row-count');
+  const [{ id, acct, run, gen, r }] = a;
+  const text = async (sqlText, v) => (await ctx.q(sqlText, [v])).map((x) => x.r);
+  return {
+    attempt: r,
+    funding: await text('SELECT to_jsonb(x)::text r FROM storyteller_funding x WHERE id=$1', acct),
+    run: await text('SELECT to_jsonb(x)::text r FROM storyteller_run x WHERE id=$1', run),
+    operation: await text('SELECT to_jsonb(x)::text r FROM storyteller_operation x WHERE generation_id=$1', gen),
+    generation: await text('SELECT to_jsonb(x)::text r FROM generation x WHERE id=$1', gen),
+    claim: await text('SELECT to_jsonb(x)::text r FROM inference_generation_claim x WHERE legacy_attempt_id=$1 ORDER BY issuer_namespace', id),
+  };
+};
+async function historyProjection(ctx, h) {
+  const s = await h.newScenario({ historyProjection: true, platformCap: 40030, accountCap: 50000, accountLimit: 200000, runLimit: 200000 });
+  const witness = await legacyWitness(ctx);
+  eq(witness.claim.length, 1, 'legacy-claim-missing');
+  eq(await h.retainedClaimCensus(), 1, 'retained-claim-census');
+  const legacy = JSON.parse(witness.attempt);
+  eq([n(legacy.charged_microusd), legacy.prompt_tokens, legacy.completion_tokens], [400, 2000, 166], 'legacy-fact-changed');
+  eq([n(JSON.parse(witness.funding[0]).settled_microusd), n(JSON.parse(witness.run[0]).settled_microusd), n(JSON.parse(witness.run[0]).admitted_attempts)], [400, 400, 1], 'legacy-funding-run');
+  const v1 = (await ctx.q(`SELECT revision FROM usage_budget_scope_current WHERE scope='platform' AND scope_key='platform'`))[0];
+  eq(n(v1.revision), 1, 'history-rev1-pointer');
+  // rev2 / v2 cap 40029: original 400 + 39630 envelope = 40030 must be refused by the real runtime
+  eq(await h.publishHistoryProjectionCap(40029), { revision: 2, version: 2, limit: 40029 }, 'history-v2-publication');
+  const rowsAtV2 = await budgetRows(ctx, s);
+  const refused = await h.open(s); // actual runtime openOperation; a bind failure would throw and fail the case
+  eq([refused.kind, refused.code], ['refused', 'insufficient-allowance'], 'history-v2-not-refused');
+  eq(await budgetRows(ctx, s), rowsAtV2, 'history-v2-refusal-rows-changed');
+  eq(n((await ctx.q('SELECT count(*)::int c FROM inference_operation WHERE id=$1', [s.operationId]))[0].c), 0, 'history-v2-operation-row');
+  eq(n((await ctx.q('SELECT count(*)::int c FROM inference_operation_window WHERE operation_id=$1', [s.operationId]))[0].c), 0, 'history-v2-window-rows');
+  // rev3 / v3 cap 40030 restored; same scenario, grant and intent deadline; E 39630 admits
+  eq(await h.publishHistoryProjectionCap(40030), { revision: 3, version: 3, limit: 40030 }, 'history-v3-publication');
+  const deadline = s.deadlineMs;
+  const admitted = await h.open(s);
+  eq(admitted.kind, 'ok', 'history-v3-not-admitted');
+  eq(s.deadlineMs, deadline, 'history-deadline-replaced');
+  eq(n((await ctx.q('SELECT count(*)::int c FROM inference_grant_binding WHERE operation_id=$1', [s.operationId]))[0].c), 1, 'history-binding-count');
+  eq(n((await ctx.q('SELECT count(*)::int c FROM storyteller_current_owner_grant WHERE run_id=$1', [s.runId]))[0].c), 1, 'history-replacement-grant');
+  eq(n((await ctx.q('SELECT envelope_microusd::text e FROM inference_operation WHERE id=$1', [s.operationId]))[0].e), ENVELOPE, 'history-envelope');
+  // resolver discriminator: the v2 composition is valid, so the refusal is history, not budget composition
+  const plan = await h.storedPlanOf(s);
+  const hist3 = planEntry(plan, HISTORY_BUDGET); const inherited = planEntry(plan, 'plat-money');
+  eq([hist3?.limit, hist3?.definitionRevision, hist3?.reservedQuantity], ['40030', 3, String(ENVELOPE)], 'history-v3-plan-entry');
+  eq([inherited?.limit, inherited?.definitionRevision, inherited?.reservedQuantity], ['100000', 1, String(ENVELOPE)], 'inherited-plan-entry');
+  const atV2 = await h.resolvePlanWithPlatformSnapshot(s, 2);
+  eq(atV2.kind, 'allowed', 'history-v2-plan-denied');
+  const hist2 = planEntry(atV2.plan, HISTORY_BUDGET); const inherited2 = planEntry(atV2.plan, 'plat-money');
+  eq([hist2?.limit, hist2?.definitionRevision, hist2?.reservedQuantity], ['40029', 2, String(ENVELOPE)], 'history-v2-plan-entry');
+  eq([inherited2?.limit, inherited2?.definitionRevision], ['100000', 1], 'inherited-v2-plan-entry');
+  // two real dispatches, two fake 12000 charges; second dispatch: C = 400 + 12000, U+P = 27630, total exactly 40030
+  const historyWindow = async () => (await ctx.q(`SELECT actual_quantity::text a, pending_quantity::text p, unallocated_quantity::text u, released_quantity::text rel FROM inference_operation_window WHERE operation_id=$1 AND metric='microusd' AND scope='platform' AND budget_id=$2`, [s.operationId, HISTORY_BUDGET]))[0];
+  for (const ordinal of [1, 2]) {
+    const a = await h.reserve(s, ordinal);
+    await h.dispatch(s, a);
+    await h.settle(s, a, { charge: CHARGE, input: 78000, output: 500 });
+    if (ordinal === 1) {
+      const w = await historyWindow();
+      eq([n(w.a), n(w.p) + n(w.u), n(w.rel)], [CHARGE, ENVELOPE - CHARGE, 0], 'history-window-after-first');
+    }
+  }
+  eq(400 + CHARGE + (ENVELOPE - CHARGE), 40030, 'history-threshold-arithmetic');
+  const closed = await closeTerminal(h, s);
+  eq(closed.kind, 'ok', 'history-close-failed');
+  await assertSettledOnce(ctx, s);
+  eq((await ctx.q('SELECT state FROM inference_operation WHERE id=$1', [s.operationId]))[0].state, 'closed', 'history-operation-not-closed');
+  const op = (await ctx.q('SELECT actual_microusd::text a, pending_microusd::text p, unallocated_microusd::text u FROM inference_operation WHERE id=$1', [s.operationId]))[0];
+  eq([n(op.a), n(op.p), n(op.u)], [SETTLED, 0, 0], 'history-operation-actual');
+  eq(await legacyWitness(ctx), witness, 'legacy-facts-changed');
+  eq(await h.retainedClaimCensus(), 1, 'retained-claim-census-after');
+  return { historyV2Limit: 40029, historyV3Limit: 40030, refusedAtV2: true, admittedAtV3: true, plannedEnvelope: ENVELOPE, settledTotal: SETTLED, legacyChargeMicrousd: 400 };
+}
+
 async function compositeAccountEvolution(ctx, h) {
   // 39630 envelope, platform 100000 / account-route 50000, two charges of 12000, close
   const s = await h.newScenario({ accountLimit: 200000, runLimit: 200000, platformCap: 100000, accountCap: 50000 });
@@ -285,12 +362,19 @@ async function compositeSharedPlatform(ctx, h) {
 }
 
 async function compositeScopeAndRollback(ctx, h) {
-  // missing/empty snapshot, incompatible revision/retired id
-  for (const variant of ['missing', 'empty']) {
-    const sv = await h.newScenario({ scopeVariant: variant });
-    await expectRefusal(h.open(sv), { code: ['authority-drift', 'insufficient-allowance'] });
-    eq(n((await ctx.q('SELECT count(*)::int c FROM inference_operation WHERE id=$1', [sv.operationId]))[0].c), 0, `scope-${variant}-row`);
-  }
+  // Missing snapshot refuses; an explicit EMPTY present snapshot is valid authority (no account-specific definition allocates) and admits.
+  const sm = await h.newScenario({ scopeVariant: 'missing' });
+  await expectRefusal(h.open(sm), { code: ['authority-drift', 'insufficient-allowance'] });
+  eq(n((await ctx.q('SELECT count(*)::int c FROM inference_operation WHERE id=$1', [sm.operationId]))[0].c), 0, 'scope-missing-row');
+  const se = await h.newScenario({ scopeVariant: 'empty' });
+  const empty = await h.open(se);
+  eq(empty.kind, 'ok', 'scope-empty-not-admitted');
+  eq(n((await ctx.q('SELECT count(*)::int c FROM inference_operation WHERE id=$1 AND state=$2', [se.operationId, 'open']))[0].c), 1, 'scope-empty-row');
+  const emptySnapshot = (await ctx.q(`SELECT r.snapshot FROM usage_budget_scope_current c JOIN usage_budget_scope_revision r ON r.scope=c.scope AND r.scope_key=c.scope_key AND r.revision=c.revision WHERE c.scope='account' AND c.scope_key=$1`, [se.accountId]))[0]?.snapshot;
+  eq(emptySnapshot?.definitions, [], 'scope-empty-snapshot-not-present-empty');
+  eq(n((await ctx.q(`SELECT count(*)::int c FROM inference_operation_window WHERE operation_id=$1 AND scope='account' AND budget_id='acct-money'`, [se.operationId]))[0].c), 0, 'scope-empty-account-allocation');
+  ok(n((await ctx.q(`SELECT count(*)::int c FROM inference_operation_window WHERE operation_id=$1 AND scope='platform' AND metric='microusd'`, [se.operationId]))[0].c) > 0, 'scope-empty-other-authority-dropped');
+  eq((await closeTerminal(h, se)).kind, 'ok', 'scope-empty-close'); // terminal before any later case
   // incompatible revision: production rule scope-policies.ts definitionsCompatible/validateStableDefinitionEvolution -> 'invalid-history'
   const ir = await h.newScenario({});
   const inc = await h.publishIncompatibleRevision(ir);
@@ -627,8 +711,9 @@ async function legacyRetainedReceiptModes(ctx, h) {
   eq(passes['new-exclusive'], passes['disabled-retained-receipt'], 'pass-entry-census');
   eq((await ctx.q(`SELECT activation_receipt IS NOT NULL a FROM inference_paid_lane WHERE id='primary'`))[0].a, true, 'activation-receipt-erased');
   eq((await ctx.q('SELECT reserved_microusd::text r FROM storyteller_funding WHERE reserved_microusd = 5000')).length >= 1, true, 'chamber-reserve-5000');
-  // known source history counted once at dispatch (the historical import exists in this activated fixture)
-  eq(await h.knownHistoryQuotaCount(), 1, 'history-not-counted-once');
+  // Retained claim census only (one imported claim row exists for the 400 microusd legacy attempt). This is NOT quota proof: the
+  // threshold proof that the original fact is counted exactly once is historical-import/history-projection.
+  eq(await h.retainedClaimCensus(), 1, 'retained-claim-census');
   return { entries: receipts.map((r) => ({ id: r.id, pass: r.pass, category: r.category })) };
 }
 
@@ -764,7 +849,7 @@ const wrap = (fn) => (deps) => async (ctx, _ctl, prior = {}) => {
 /** Frozen segment partition: ordered named fixture segments per public group id (mirrors qualify.mjs SQL_SEGMENT_IDS). */
 const GROUPS = [
   ['migrations-roles', [['roles', migrationsRoles]]],
-  ['historical-import', [['historical-import', historicalImport]]],
+  ['historical-import', [['historical-import', historicalImport], ['history-projection', historyProjection]]],
   ['composite-budgets', [['account-evolution', compositeAccountEvolution], ['shared-platform', compositeSharedPlatform], ['scope-and-rollback', compositeScopeAndRollback], ['rolling-retention', compositeRollingRetention]]],
   ['reservation-dispatch', [['reservation-replay', reservationReplay], ['dispatch-lost-armed', dispatchLostArmed], ['dispatch-lost-control', dispatchLostControl], ['dispatch-authority-races', dispatchAuthorityRaces]]],
   ['settlement-claims', [['same-issuer', claimsSameIssuer], ['legacy-collision', claimsLegacyCollision], ['issuer-namespaces', claimsIssuerNamespaces], ['settlement-replay', claimsSettlementReplay], ['reconciliation', claimsReconciliation], ['overrun', claimsOverrun]]],
