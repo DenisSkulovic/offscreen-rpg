@@ -3,7 +3,11 @@
  * runs solely with OFFSCREEN_PX_E1_DISPOSABLE=1; otherwise reported as a skip, never a pass.
  */
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, type BrowserContext, type Page } from 'playwright';
@@ -762,6 +766,7 @@ const FIXTURES = [
   'published-subset',
   'rich-v1',
   'long-reader',
+  'arrival-dynamic',
 ] as const;
 const VIEWPORTS = [320, 375, 768, 1440] as const;
 
@@ -830,6 +835,7 @@ function measureInPage(): any {
     choice: text('#story-frame-now button'),
     maxDurationSeconds: Math.max(0, ...durations),
     choiceButtons: doc.querySelectorAll('#story-frame-now button').length,
+    navLinks: doc.querySelectorAll('.player-story-frame__nav a').length,
     paragraphs: doc.querySelectorAll('#story-frame-now p').length,
     journalHidden: doc.querySelector('#story-journal')?.hidden === true,
     journalInert: doc.querySelector('#story-journal')?.inert === true,
@@ -837,30 +843,164 @@ function measureInPage(): any {
   };
 }
 
+/** In-page: composited focus-indicator contrast for the focused element. Self-contained. */
+function focusIndicatorInPage(): any {
+  const doc = window.document;
+  const el: any = doc.activeElement;
+  if (!el || el === doc.body) return null;
+  const parse = (c: string): number[] => {
+    const m: any = c.match(/rgba?\(([^)]+)\)/);
+    if (!m) return [0, 0, 0, 0];
+    const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number);
+    return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1];
+  };
+  const lum = (c: number[]) => {
+    const f = (v: number) => {
+      const x = v / 255;
+      return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * f(c[0]!) + 0.7152 * f(c[1]!) + 0.0722 * f(c[2]!);
+  };
+  const ratio = (a: number[], b: number[]) => {
+    const x = lum(a);
+    const y = lum(b);
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  };
+  const over = (fg: number[], bg: number[]) =>
+    [0, 1, 2].map((i) => fg[i]! * fg[3]! + bg[i]! * (1 - fg[3]!));
+  const surfaceOf = (start: any): number[] => {
+    const layers: number[][] = [];
+    for (let n = start; n; n = n.parentElement) {
+      const c = parse(window.getComputedStyle(n).backgroundColor);
+      if (c[3]! > 0) layers.push(c);
+      if (c[3]! >= 1) break;
+    }
+    let base: number[] = [255, 255, 255];
+    for (const c of layers.reverse()) base = over(c, base);
+    return base;
+  };
+  const s = window.getComputedStyle(el);
+  const surface = surfaceOf(el.parentElement);
+  const controlFill = over(parse(s.backgroundColor), surface);
+  let indicator: number[] | null = null;
+  let kind = 'none';
+  if (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) {
+    indicator = over(parse(s.outlineColor), surface);
+    kind = 'outline';
+  } else {
+    const shadow = String(s.boxShadow).match(/rgba?\([^)]+\)/);
+    if (shadow) {
+      indicator = over(parse(shadow[0]), surface);
+      kind = 'box-shadow';
+    }
+  }
+  const borderWidth = parseFloat(s.borderTopWidth) || 0;
+  const border =
+    borderWidth > 0 && s.borderTopStyle !== 'none'
+      ? ratio(over(parse(s.borderTopColor), surface), surface)
+      : null;
+  return {
+    id: String(el.id ?? ''),
+    tag: el.tagName,
+    inJournal: Boolean(el.closest?.('#story-journal')),
+    kind,
+    offset: parseFloat(s.outlineOffset) || 0,
+    againstSurface: indicator ? ratio(indicator, surface) : null,
+    againstControl: indicator ? ratio(indicator, controlFill) : null,
+    controlBoundaryVsSurface: border,
+  };
+}
+
 async function focusReport(page: Page) {
-  const out: Array<{
-    id: string;
-    outline: string;
-    ratio: number;
-    inJournal: boolean;
-  }> = [];
+  const out: any[] = [];
   await page.evaluate(() => window.document.body.focus());
   for (let i = 0; i < 30; i++) {
     await page.keyboard.press('Tab');
-    out.push(
-      await page.evaluate(() => {
-        const el: any = window.document.activeElement;
-        const s = window.getComputedStyle(el);
-        return {
-          id: String(el?.id ?? ''),
-          outline: `${s.outlineStyle}/${s.outlineWidth}`,
-          ratio: 0,
-          inJournal: Boolean(el?.closest?.('#story-journal')),
-        };
-      }),
-    );
+    const r = await page.evaluate(focusIndicatorInPage);
+    if (r) out.push(r);
   }
   return out;
+}
+
+function pngSize(buf: Buffer): { width: number; height: number } {
+  assert.equal(buf.subarray(1, 4).toString('latin1'), 'PNG', 'PNG signature');
+  return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+}
+
+function sourceRevision(): string {
+  try {
+    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
+      encoding: 'utf8',
+    }).trim();
+  } catch {
+    return 'unknown-revision';
+  }
+}
+
+async function proveDynamicArrival(page: Page) {
+  const count = (sel: string) => page.locator(sel).count();
+  const active = () =>
+    page.evaluate(() => {
+      const a: any = window.document.activeElement;
+      return {
+        id: String(a?.id ?? ''),
+        tag: String(a?.tagName ?? ''),
+        text: String(a?.textContent ?? '').trim(),
+        inNow: Boolean(a?.closest?.('#story-frame-now')),
+        scrollY: window.scrollY,
+      };
+    });
+  assert.equal(await count('#px-refresh-same'), 1, 'refresh control exists');
+  assert.equal(await count('#px-deliver-new'), 1, 'deliver control exists');
+  assert.ok((await count('#story-frame-now button')) > 0, 'choices exist');
+  assert.equal(await count('.player-story-frame__arrival'), 0, 'no cue at start');
+
+  // (1) Same passage ID refresh: focused choice keeps focus; no cue; no fade.
+  await page.locator('#story-frame-now button').first().focus();
+  const before = await active();
+  assert.equal(before.inNow, true, 'a choice holds focus before refresh');
+  await page.evaluate(() =>
+    (window.document.querySelector('#px-refresh-same') as any).click(),
+  );
+  await page.waitForFunction(
+    () => window.document.querySelector('#px-dynamic-state')?.textContent === '1:0',
+  );
+  const after = await active();
+  assert.equal(after.text, before.text, 'same-ID refresh does not steal focus');
+  assert.equal(after.inNow, true, 'focus stays on the choice');
+  assert.equal(await count('.player-story-frame__arrival'), 0, 'no arrival cue');
+  assert.equal(
+    await count('.player-story-frame__passage[data-fade]'),
+    0,
+    'no arrival fade cue on refresh',
+  );
+
+  // (2) New passage ID: explicit control, no automatic focus/scroll move.
+  await page.locator('#px-deliver-new').focus();
+  const scrollBefore = (await active()).scrollY;
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(
+    () => window.document.querySelector('#px-dynamic-state')?.textContent === '1:1',
+  );
+  await page
+    .locator('.player-story-frame__arrival button')
+    .waitFor({ timeout: 10_000 });
+  assert.equal(await count('.player-story-frame__arrival button'), 1);
+  assert.equal(
+    (await page.locator('.player-story-frame__arrival button').innerText()).trim(),
+    'Read new passage',
+  );
+  const arrived = await active();
+  assert.equal(arrived.id, 'px-deliver-new', 'no automatic focus move on arrival');
+  assert.equal(arrived.scrollY, scrollBefore, 'no automatic scroll jump');
+
+  // Explicit activation moves focus to the Now heading.
+  await page.locator('.player-story-frame__arrival button').click();
+  const moved = await active();
+  assert.ok(/^H[1-6]$/.test(moved.tag), `focus moved to heading (${moved.tag})`);
+  assert.equal(moved.inNow, true, 'heading is inside the Now panel');
+  assert.ok(moved.text.includes('The far side'), `heading text ${moved.text}`);
+  assert.equal(await count('.player-story-frame__arrival'), 0, 'cue cleared');
 }
 
 test(
@@ -875,8 +1015,13 @@ test(
     t.diagnostic(
       'NOT RUN: automated axe (no direct axe dependency; owner manual proof)',
     );
+    const runId = randomUUID().slice(0, 8);
+    const revision = sourceRevision();
+    const shotDir = join(tmpdir(), `px-e1-shots-${runId}`);
+    mkdirSync(shotDir, { recursive: true });
+    t.diagnostic(`screenshots (bounded, owner assessment): ${shotDir} revision=${revision}`);
     t.diagnostic(
-      'NOT RUN: same-ID refresh focus and new-passage notice (no dynamic fixture)',
+      'NOT RUN: automated axe diagnostics; manual accessibility assessment by owner remains required',
     );
     const browser = await chromium.launch();
     try {
@@ -904,6 +1049,9 @@ test(
                 m.overflowX <= 1,
                 `no horizontal overflow (${m.overflowX})`,
               );
+              assert.ok(m.paragraphs > 0, 'Now paragraphs exist');
+              assert.ok(m.choiceButtons > 0, 'choice buttons exist');
+              assert.ok(m.navLinks > 0, 'nav links exist');
               assert.equal(
                 m.journalHidden && m.journalInert,
                 true,
@@ -911,7 +1059,7 @@ test(
               );
               for (const key of ['now', 'nav', 'choice'] as const) {
                 assert.ok(
-                  m[key] === null || m[key] >= 4.5,
+                  typeof m[key] === 'number' && m[key] >= 4.5,
                   `${key} contrast ${m[key]}`,
                 );
               }
@@ -939,9 +1087,33 @@ test(
                 false,
                 'inert Journal not tabbable',
               );
+              assert.ok(focus.length > 0, 'keyboard focus stops exist');
+              for (const f of focus) {
+                assert.ok(
+                  typeof f.againstSurface === 'number' &&
+                    typeof f.againstControl === 'number',
+                  `focus indicator present on ${f.tag}#${f.id} (${f.kind})`,
+                );
+                assert.ok(
+                  f.againstSurface >= 3,
+                  `focus vs surface ${f.againstSurface} on ${f.tag}#${f.id}`,
+                );
+                assert.ok(
+                  f.againstControl >= 3 || f.offset > 0,
+                  `focus vs control ${f.againstControl} on ${f.tag}#${f.id}`,
+                );
+                assert.ok(
+                  f.controlBoundaryVsSurface === null ||
+                    f.controlBoundaryVsSurface >= 3,
+                  `control boundary ${f.controlBoundaryVsSurface} on ${f.tag}#${f.id}`,
+                );
+              }
               t.diagnostic(
-                `${fixture}@${width} ${JSON.stringify({ now: m.now, nav: m.nav, choice: m.choice })}`,
+                `${fixture}@${width} ${JSON.stringify({ now: m.now, nav: m.nav, choice: m.choice, minFocus: Math.min(...focus.map((f) => f.againstSurface)) })}`,
               );
+              if (fixture === 'arrival-dynamic') {
+                await proveDynamicArrival(page);
+              }
 
               // Reduced motion.
               await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -958,11 +1130,22 @@ test(
               const forced = await page.evaluate(measureInPage);
               assert.ok(forced.overflowX <= 1);
               assert.ok(
-                forced.now === null || forced.now >= 4.5,
+                typeof forced.now === 'number' && forced.now >= 4.5,
                 `forced-colors contrast ${forced.now}`,
               );
               const shot = await page.screenshot({ fullPage: false });
-              assert.ok(shot.byteLength > 0 && shot.byteLength < 5_000_000);
+              const file = join(
+                shotDir,
+                `${fixture}-${width}w-${revision}.png`,
+              );
+              writeFileSync(file, shot);
+              const size = pngSize(shot);
+              assert.ok(
+                shot.byteLength > 2_000 && shot.byteLength < 5_000_000,
+                `screenshot size ${shot.byteLength}`,
+              );
+              assert.deepEqual(size, { width, height: 800 }, 'screenshot dimensions');
+              t.diagnostic(`screenshot ${file} (${shot.byteLength} bytes)`);
             } finally {
               await context.close();
             }
