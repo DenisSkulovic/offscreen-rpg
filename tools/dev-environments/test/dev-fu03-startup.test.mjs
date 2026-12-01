@@ -175,6 +175,7 @@ test('two environments keep separate sessions and starting B does not signal A',
     runStackPreflight: () => ({ ok: true, refusals: [] }),
     commandOnPath: () => true,
     probeLoopbackPortOccupied: async () => false,
+    d08Run: () => ({ status: 0, stdout: '' }), // raw inventory: namespace not found
     fingerprintDevImageContext: () => ({ ok: true, fingerprint: 'test-fp' }),
     spawnFn: (_cmd, _args, options) => {
       capturedTiltEnv = { ...options?.env };

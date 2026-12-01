@@ -62,7 +62,7 @@ function ownerRecord(n, extra = {}) {
   return {
     slotId: `dev-${n}`, worktreePath: `/canonical/checkout-${n}`, cluster: 'kind-offscreen-dev', namespace: `offscreen-dev-${n}`,
     ports: { game: 13100 + n * 4, control: 13101 + n * 4, tilt: 13102 + n * 4, spare: 13103 + n * 4 },
-    processIdentity: null, resourceUids: { namespace: `uid-${n}` }, lease: null, ...extra,
+    processIdentity: null, resourceUids: { namespace: `0000000${n}-0000-4000-8000-000000000000` }, lease: null, ...extra,
   };
 }
 
@@ -185,7 +185,7 @@ test('registry validation: absent allowed, strict record required, unattached/v1
     snap.environmentsById['dev-1'].agentWorker = null;
     throwsId(() => validateRegistryV2(snap), 'agent-worker-invalid');
     snap.environmentsById['dev-1'].agentWorker = rec('active');
-    snap.environmentsById['dev-1'].resourceUids = { namespace: 'uid-1', deployment: DEP_UID };
+    snap.environmentsById['dev-1'].resourceUids = { namespace: '00000001-0000-4000-8000-000000000000', deployment: DEP_UID };
     throwsId(() => validateRegistryV2(snap), 'agent-worker-invalid');
     snap.environmentsById['dev-1'].resourceUids = { 'agent-worker': 'x' };
     throwsId(() => validateRegistryV2(snap), 'agent-worker-invalid');
@@ -214,7 +214,7 @@ test('compare-and-write persists pending before create and exact acknowledgment 
       write(rec('park-incomplete'), rec('parked'));
       assert.equal(readAgentWorkerRecord(root, 'dev-1').phase, 'parked');
       const snap = readExistingRegistryV2(root);
-      assert.deepEqual(snap.environmentsById['dev-1'].resourceUids, { namespace: 'uid-1' });
+      assert.deepEqual(snap.environmentsById['dev-1'].resourceUids, { namespace: '00000001-0000-4000-8000-000000000000' });
       assert.equal(Object.hasOwn(snap.environmentsById['dev-2'], 'agentWorker'), false);
     });
   });
@@ -564,6 +564,21 @@ import {
   scaleDevSlotWorkloads,
 } from '../src/application/dev-lifecycle.mjs';
 
+
+/** Raw inventory seam: the recorded namespace exists and holds no D08 object. */
+function emptyNamespaceRun(args) {
+  const n = args.includes('namespace') ? args[args.indexOf('namespace') + 1] : null;
+  if (n === null) return { status: 0, stdout: JSON.stringify({ kind: 'List', items: [] }) };
+  const d = n.replace('offscreen-dev-', '');
+  return {
+    status: 0,
+    stdout: JSON.stringify({
+      kind: 'Namespace',
+      metadata: { name: n, uid: `0000000${d}-0000-4000-8000-000000000000`, labels: { 'offscreen.dev/slot': `dev-${d}` } },
+    }),
+  };
+}
+
 const SIX = ['game-web', 'game-api', 'game-authority', 'game-control', 'game-executor', 'game-relay'];
 
 function parkFixture({ phase = 'active', record, session = true, sessionExtra = {}, kube = {}, drainAfter = 2, patchStatus = 0, patchApplies = true } = {}) {
@@ -797,7 +812,7 @@ test('T05 rollback uses the selected current record: missing session, parked ret
     worktree: mkdtempSync(join(tmpdir(), 'offscreen-wt-')), owner: f.owner, registryRoot: f.root, reason: 'test',
     signal: () => {}, pidAlive: () => false, readStartTicks: () => '100', scaleRole: () => {}, ownedProcessPoll: () => {},
     readDesiredReplicas: () => ({ ...Object.fromEntries(SIX.map((x) => [x, 0])), 'agent-worker': f.k.replicas }),
-    log: (l) => logs.push(l), slotLock: f.lock, agentPark: f.agentPark, portOccupied: () => false, ...extra,
+    log: (l) => logs.push(l), slotLock: f.lock, agentPark: f.agentPark, portOccupied: () => false, d08Run: emptyNamespaceRun, ...extra,
   });
   const noSession = parkFixture({ session: false });
   try {
@@ -840,7 +855,7 @@ test('T05 stop path parks under the slot lock handle and refuses unconfirmed cus
     try {
       await runDevEnvironmentStop({ record: f.owner }, {
         registryRoot: f.root, signal: (pid) => { f.running.delete(pid); }, pidAlive: (pid) => f.running.has(pid), readStartTicks: () => '100',
-        scaleRole: () => {}, ownedProcessPoll: () => {}, portOccupied: () => false,
+        scaleRole: () => {}, ownedProcessPoll: () => {}, portOccupied: () => false, d08Run: emptyNamespaceRun,
         readDesiredReplicas: () => ({ ...Object.fromEntries(SIX.map((x) => [x, 0])), 'agent-worker': f.k.replicas }),
         agentPark: f.agentPark, logError: (m) => errors.push(m), exit: (c) => { exitCode ??= c; },
       });

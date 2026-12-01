@@ -57,6 +57,7 @@ import {
 } from '../domain/d08-fixture.mjs';
 import {
   classifyD08Inventory,
+  inspectD08Layout,
   ensureD08DisabledZero,
   readD08Inventory,
 } from '../application/d08-zero-barrier.mjs';
@@ -401,10 +402,25 @@ export function rollbackFailedOwnedStartup(input) {
     resourceUids: input.owner.resourceUids ?? null,
   };
   const sessionRoot = environmentSessionRoot(input.registryRoot);
-  const environmentSession = readEnvironmentSession(
+  const sessionRead = readEnvironmentSessionState(
     sessionRoot,
     input.owner.slotId,
   );
+  if (sessionRead.state === 'unreadable' || sessionRead.state === 'corrupt') {
+    // Corrupt/unreadable is never absence: no signal, scale or write.
+    log(
+      `rollback-incomplete: ${input.reason}; session-${sessionRead.state}; ${JSON.stringify(ownedResources)}`,
+    );
+    return {
+      ok: false,
+      id: 'rollback-incomplete',
+      parked: false,
+      reason: `session-${sessionRead.state}`,
+      ownedResources,
+    };
+  }
+  const environmentSession =
+    sessionRead.state === 'present' ? sessionRead.session : null;
   const signal =
     input.signal ?? ((childPid, sig) => process.kill(childPid, sig));
   const workloadsTouched = input.workloadsTouched !== false;
@@ -424,6 +440,26 @@ export function rollbackFailedOwnedStartup(input) {
   });
   const apiRecord = apiInputs.apiFoundationRecord;
   if (!environmentSession) {
+    if (input.v2 === true) {
+      // Positive absent session: read-only layout check before any signal or
+      // scale, even when no workload was touched.
+      const pre = makeD08ParkPreflight({ deps: input })({
+        owner: input.owner,
+        session: null,
+      });
+      if (pre.ok !== true) {
+        log(
+          `rollback-incomplete: ${input.reason}; d08_preflight:${pre.reason}; ${JSON.stringify(ownedResources)}`,
+        );
+        return {
+          ok: false,
+          id: 'rollback-incomplete',
+          parked: false,
+          reason: `d08_preflight:${pre.reason}`,
+          ownedResources,
+        };
+      }
+    }
     try {
       for (const child of input.ephemeralChildren ?? []) {
         // v2: only a captured PID+ticks identity that is verified owned right
@@ -504,6 +540,34 @@ export function rollbackFailedOwnedStartup(input) {
         ownedResources: { ...ownedResources, leftover },
       };
     }
+    if (input.v2 === true) {
+      // S2 positive zero before any parked claim; same identity re-read.
+      const zero = makeD08ParkBarrier({
+        registryRoot: input.registryRoot,
+        slotLock: input.slotLock,
+        processDeps: {
+          pidAlive: input.pidAlive ?? pidAlive,
+          readStartTicks:
+            input.readStartTicks ?? ((pid) => readProcessStartTicks(pid)),
+        },
+        deps: input,
+      })({ owner: input.owner, session: null });
+      if (
+        zero?.ok !== true ||
+        (zero.state !== 'disabled' && zero.state !== 'absent')
+      ) {
+        log(
+          `rollback-incomplete: ${input.reason}; d08_barrier:${zero?.reason ?? 'not-zero'}; ${JSON.stringify(ownedResources)}`,
+        );
+        return {
+          ok: false,
+          id: 'rollback-incomplete',
+          parked: false,
+          reason: `d08_barrier:${zero?.reason ?? 'not-zero'}`,
+          ownedResources,
+        };
+      }
+    }
     if (apiRecord) {
       // Retained parked API first (then the Worker): same zero evidence, no write.
       const verified = apiInputs.parkApiFoundation(apiRecord);
@@ -549,6 +613,7 @@ export function rollbackFailedOwnedStartup(input) {
       ...agentInputs,
       ...apiInputs,
       slotLock: input.slotLock,
+      d08Preflight: makeD08ParkPreflight({ deps: input }),
       d08Custody: makeD08Custody({
         registryRoot: input.registryRoot,
         slotLock: input.slotLock,
@@ -1323,6 +1388,7 @@ function runOwnedEnvironmentParkOperation(input, slotLockHandle = null) {
       ...agentInputs,
       ...apiInputs,
       slotLock,
+      d08Preflight: makeD08ParkPreflight({ deps: deps }),
       d08Custody: makeD08Custody({
         registryRoot: input.registryRoot,
         slotLock,
@@ -1752,12 +1818,19 @@ export function d08OwnerObserver({
           return false;
         const fx = session.d08Fixture;
         if (fx && uid !== null && fx.namespaceUid !== uid) return false;
+        // Transitional ordinary launch flags (park-flags-inconsistent) are
+        // not a D08 ownership claim; every other conflict/unknown refuses.
         const seen = observeV2SessionOwnership({
           owner: fresh,
           session,
           processDeps,
         });
-        if (seen.state === 'conflict' || seen.state === 'unknown') return false;
+        if (
+          seen.state === 'unknown' ||
+          (seen.state === 'conflict' &&
+            (fx || seen.reason !== 'park-flags-inconsistent'))
+        )
+          return false;
       }
       return true;
     } catch {
@@ -1830,9 +1903,25 @@ function d08Barrier({
 }) {
   const stopped = () => {
     if (!session) return true;
+    // Fresh observation of each recorded exact identity (never a flag): only
+    // gone, absent or a reused PID proves the original writer stopped.
+    const stoppedState = (record) => {
+      const seen = observeProcessIncarnation(record, processDeps);
+      return (
+        seen.state === 'gone' ||
+        seen.state === 'absent' ||
+        seen.state === 'reused'
+      );
+    };
     return (
-      observeV2SessionOwnership({ owner: ownerRecord, session, processDeps })
-        .processesStopped === true
+      stoppedState({
+        pid: session.pid,
+        processStartTicks: session.processStartTicks,
+      }) &&
+      stoppedState({
+        pid: session.forwardPid,
+        processStartTicks: session.forwardStartTicks,
+      })
     );
   };
   return ensureD08DisabledZero({
@@ -1871,19 +1960,17 @@ function makeD08ParkBarrier({ registryRoot, slotLock, processDeps, deps }) {
       const held = session?.d08Fixture;
       if (held) validateD08SessionFixture(session, owner);
       if (!held) {
-        // Ordinary no-D08 park keeps existing behavior unless the inventory
-        // fence is requested (same opt-in as the launch path).
-        if (deps.d08InventoryFence !== true && !deps.d08Run)
-          return { ok: true, state: 'absent', ordinary: true };
-        const cls = classifyD08Inventory(
+        // Ordinary no-metadata park: real read-only layout first. Enabled,
+        // partial, foreign or unknown residue refuses with no mutation; only
+        // then the strict S2 zero barrier proves actual disabled/absent.
+        const lay = inspectD08Layout(
           owner,
           readD08Inventory(owner, { run }),
+          owner.resourceUids?.namespace ?? null,
         );
-        if (!cls.ok || (cls.state !== 'disabled' && cls.state !== 'absent'))
-          return {
-            ok: false,
-            reason: cls.ok ? `d08-${cls.state}-without-metadata` : cls.reason,
-          };
+        if (!lay.ok) return { ok: false, reason: lay.reason };
+        if (lay.state !== 'disabled' && lay.state !== 'absent')
+          return { ok: false, reason: `d08-${lay.state}-without-metadata` };
       }
       return d08Barrier({
         deps,
@@ -1900,6 +1987,34 @@ function makeD08ParkBarrier({ registryRoot, slotLock, processDeps, deps }) {
       });
     } catch {
       return { ok: false, reason: 'd08-park-barrier-fault' };
+    }
+  };
+}
+
+/**
+ * Read-only layout preflight for `parkSelectedEnvironment`, before any signal
+ * or scale. Ordinary no-metadata: only absent/disabled. Held same-scope D08
+ * metadata: any positively classified layout bound to the recorded UID.
+ * Unknown, foreign or partial-without-metadata is a refusal.
+ */
+function makeD08ParkPreflight({ deps }) {
+  return ({ owner, session }) => {
+    try {
+      const run = d08Runner(deps, (args, opts) =>
+        spawnSync('kubectl', args, { encoding: 'utf8', ...(opts ?? {}) }),
+      );
+      const held = session?.d08Fixture;
+      const lay = inspectD08Layout(
+        owner,
+        readD08Inventory(owner, { run }),
+        held?.namespaceUid ?? owner.resourceUids?.namespace ?? null,
+      );
+      if (!lay.ok) return { ok: false, reason: lay.reason };
+      if (!held && lay.state !== 'absent' && lay.state !== 'disabled')
+        return { ok: false, reason: `${lay.state}-without-metadata` };
+      return { ok: true };
+    } catch {
+      return { ok: false, reason: 'preflight-fault' };
     }
   };
 }
@@ -2253,10 +2368,12 @@ async function runScopedDevTiltLaunch(deps) {
     // Unknown is never absence. Ordinary path only reacts to D08 residue.
     /** @type {{ namespaceUid: string | null, roles: Record<string, any> } | null} */
     let d08Baseline = null;
-    if (deps.owner && (d08Selected || deps.d08InventoryFence === true || session?.d08Fixture !== undefined)) {
+    if (deps.owner) {
       const inv = readD08Inventory(ownerRecord, { run: d08Run });
       const cls = classifyD08Inventory(ownerRecord, inv);
-      const needsBarrier = cls.ok && cls.state === 'enabled';
+      // Only valid held same-scope metadata may authorize the disable patch.
+      const needsBarrier =
+        cls.ok && cls.state === 'enabled' && session?.d08Fixture !== undefined;
       let fence = cls;
       if (needsBarrier || (!cls.ok && session?.d08Fixture !== undefined)) {
         const held = session?.d08Fixture;
@@ -3510,6 +3627,7 @@ export async function runDevEnvironmentStop(selection, deps = {}) {
                 deps.portOccupied ??
                 ((ports) => observeOwnedLoopbackPortsSync(ports)),
               slotLock,
+              d08Preflight: makeD08ParkPreflight({ deps: deps }),
               d08Custody: makeD08Custody({
                 registryRoot,
                 slotLock,

@@ -1910,6 +1910,19 @@ export function parkSelectedEnvironment(input) {
       return agentGate('agent_worker_record_invalid');
     }
   }
+  // Read-only layout preflight before any signal, scale or write (v2 callers).
+  if (typeof input.d08Preflight === 'function' && session) {
+    let pre;
+    try {
+      pre = input.d08Preflight({ owner: input.owner, session });
+    } catch {
+      pre = null;
+    }
+    const lostPre = custodyLost();
+    if (lostPre) return lostPre;
+    if (pre?.ok !== true)
+      return agentGate(`d08_preflight:${pre?.reason ?? 'refused'}`);
+  }
   const runAgentPark = () => {
     if (typeof input.parkAgentWorker !== 'function') {
       return { ok: false, reason: 'agent_worker_park_unavailable' };

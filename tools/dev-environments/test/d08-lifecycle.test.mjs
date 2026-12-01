@@ -22,7 +22,8 @@ import {
   D08_PORT_ENV,
   D08_WEB_ENV,
 } from '../src/domain/d08-fixture.mjs';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { inspectD08Layout, readD08Inventory } from '../src/application/d08-zero-barrier.mjs';
 import { writeRegistry } from '../src/domain/dev-worktree-registry.mjs';
 
 const LAUNCH = '11111111-1111-4111-8111-111111111111';
@@ -574,7 +575,7 @@ function deployment(role, { enabled = false, generation = 3, replicas = 0 } = {}
         metadata: {
           annotations: enabled ? { [D08_LAUNCH_ANNOTATION]: 'id', other: 'keep' } : { other: 'keep' },
         },
-        spec: { containers: [{ name: 'main', image: 'img', env: envv }] },
+        spec: { containers: [{ name: role, image: 'img', env: envv }] },
       },
     },
     status: { observedGeneration: generation },
@@ -967,4 +968,116 @@ test('R01 T02 park: lost lock refuses before any effect', () => {
   const { result, calls } = fx.park({ slotLock: { slotId: SLOT, isHeld: () => false } });
   assert.equal(result.ok, false);
   assert.deepEqual(calls, { signal: 0, scale: 0 });
+});
+
+// ---- R01 T02: ordinary no-metadata launch/park with enabled or unknown inventory ----
+
+test('R01 T02 ordinary launch, no metadata, enabled inventory: no patch, reconcile, spawn or scale', async () => {
+  const e = env('noMeta-enabled');
+  try {
+    writeEnvironmentSession(e.sessionRoot, CLEAN_PARKED(e));
+    const cluster = fakeCluster({ enabled: true });
+    const scaled = [];
+    const l = fullLaunch(e, cluster, {
+      d08FixtureSelection: undefined,
+      scaleRole: (...a) => scaled.push(a),
+      exit: () => {},
+    });
+    await l.p.catch(() => {});
+    assert.deepEqual(cluster.log.filter((x) => x.startsWith('patch:')), []);
+    assert.equal(l.state.spawned, 0);
+    assert.equal(l.state.reconciled, 0);
+    assert.deepEqual(scaled, []);
+  } finally {
+    e.cleanup();
+  }
+});
+
+test('R01 T02 ordinary launch, no metadata, unknown inventory: no reconcile, spawn or scale', async () => {
+  const e = env('noMeta-unknown');
+  try {
+    writeEnvironmentSession(e.sessionRoot, CLEAN_PARKED(e));
+    const scaled = [];
+    const l = launch(e, {
+      d08FixtureSelection: undefined,
+      d08Run: () => ({ status: 1, stdout: '', stderr: 'no cluster' }),
+      scaleRole: (...a) => scaled.push(a),
+      exit: () => {},
+    });
+    await l.p.catch(() => {});
+    assert.equal(l.state.spawned, 0);
+    assert.equal(l.state.reconciled, 0);
+    assert.deepEqual(scaled, []);
+  } finally {
+    e.cleanup();
+  }
+});
+
+test('R01 T02 park preflight: ordinary no-metadata enabled inventory refuses before signal, scale or write', () => {
+  const e = env('park-enabled');
+  try {
+    const session = sessionFor(e.worktree, { parked: false, released: false });
+    writeEnvironmentSession(e.sessionRoot, session);
+    const before = readFileSync(environmentSessionPath(e.sessionRoot, SLOT), 'utf8');
+    const cluster = fakeCluster({ enabled: true });
+    let scaled = 0;
+    const result = parkSelectedEnvironment(
+      parkInput(e, session, {
+        scaleRole: () => {
+          scaled += 1;
+        },
+        d08Preflight: ({ owner }) => {
+          const lay = inspectD08Layout(owner, readD08Inventory(owner, { run: (a) => cluster.run(a) }), null);
+          return lay.ok && (lay.state === 'absent' || lay.state === 'disabled')
+            ? { ok: true }
+            : { ok: false, reason: lay.ok ? `${lay.state}-without-metadata` : lay.reason };
+        },
+      }),
+    );
+    assert.equal(result.ok, false);
+    assert.match(result.reason, /^d08_preflight:/);
+    assert.equal(scaled, 0);
+    assert.deepEqual(cluster.log.filter((x) => x.startsWith('patch:')), []);
+    assert.equal(readFileSync(environmentSessionPath(e.sessionRoot, SLOT), 'utf8'), before);
+  } finally {
+    e.cleanup();
+  }
+});
+
+test('R01 T02 rollback (production wiring): corrupt session and no-session enabled inventory never signal, scale or write', async () => {
+  const { rollbackFailedOwnedStartup } = await import('../src/application/dev-lifecycle.mjs');
+  const mk = (e, run) => ({
+    worktree: e.worktree,
+    owner: e.owner,
+    registryRoot: e.registryRoot,
+    reason: 'test',
+    v2: true,
+    workloadsTouched: true,
+    signal: () => assert.fail('no signal'),
+    pidAlive: () => false,
+    readStartTicks: () => null,
+    scaleRole: () => assert.fail('no scale'),
+    readDesiredReplicas: () => Object.fromEntries(LAB_RESOURCES.map((r) => [r, 0])),
+    portOccupied: () => false,
+    log: () => {},
+    slotLock: { slotId: SLOT, isHeld: () => true },
+    d08Run: run,
+  });
+  const e = env('rb-neg');
+  try {
+    // corrupt session is not absence
+    writeFileSync(environmentSessionPath(e.sessionRoot, SLOT), '{not json');
+    const corrupt = rollbackFailedOwnedStartup(mk(e, () => ({ status: 0, stdout: '' })));
+    assert.equal(corrupt.ok, false);
+    assert.match(corrupt.reason, /session-corrupt/);
+    // positive absent session + enabled residue refuses before scale
+    rmSync(environmentSessionPath(e.sessionRoot, SLOT));
+    const cluster = fakeCluster({ enabled: true });
+    const r = rollbackFailedOwnedStartup(mk(e, (a) => cluster.run(a)));
+    assert.equal(r.ok, false);
+    assert.match(r.reason, /d08_preflight/);
+    assert.deepEqual(cluster.log.filter((x) => x.startsWith('patch:')), []);
+  } finally {
+    e.cleanup();
+  }
 });
