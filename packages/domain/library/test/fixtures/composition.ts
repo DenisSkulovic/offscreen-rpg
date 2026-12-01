@@ -76,14 +76,13 @@ export function wrapDatabase(
       if (state) {
         state.ordinal += 1;
       }
-      const scenarioId = state?.scenarioId ?? controller?.spec.scenarioId ?? '';
 
       const gate = async (edge: 'before' | 'after-commit'): Promise<void> => {
-        if (controller === null) {
+        if (controller === null || state === undefined) {
           return;
         }
         await controller.awaitGate({
-          scenarioId,
+          scenarioId: state.scenarioId,
           policyName: policy.name,
           ordinal,
           edge,

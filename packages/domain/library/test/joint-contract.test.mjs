@@ -247,6 +247,7 @@ describe('LIB-E1-11 joint offline contract', () => {
       edge: 'after-commit',
       action: 'suppress-ack',
     });
+    await duplicateController.awaitGate({ ...afterCommitInvocation, edge: 'before' });
     await assert.rejects(
       () => duplicateController.awaitGate(afterCommitInvocation),
       (error) =>
@@ -265,6 +266,12 @@ describe('LIB-E1-11 joint offline contract', () => {
       ordinal: 0,
       edge: 'after-commit',
       action: 'suppress-ack',
+    });
+    await suppress.awaitGate({
+      scenarioId: 'joint-offline-suppress',
+      policyName: 'fixture.joint',
+      ordinal: 0,
+      edge: 'before',
     });
     await assert.rejects(
       () =>
