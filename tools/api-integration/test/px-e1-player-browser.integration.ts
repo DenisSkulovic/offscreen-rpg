@@ -1,0 +1,502 @@
+/**
+ * PX-E1-10 T01 joint proof A1-A3 (JOINT-PROOF.md section A). Owner-operated only:
+ * runs solely with OFFSCREEN_PX_E1_DISPOSABLE=1; otherwise reported as a skip, never a pass.
+ */
+import assert from 'node:assert/strict';
+import { createHash, randomUUID } from 'node:crypto';
+import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+import type { BrowserContext, Page } from 'playwright';
+import { createScriptedOpenings } from '@offscreen/story-engine/generations';
+import { scriptedOpeningPresentation } from '@offscreen/story-engine/generations';
+import { latestOpeningSchema } from '@offscreen/story-interface/openings';
+import { storySnapshotSchema } from '@offscreen/story-interface/stories';
+import { storyLaunchStatusSchema } from '@offscreen/story-interface/story-launch';
+import { withBrowserSession } from './helpers/browser-session.js';
+import {
+  classifyApiRequest,
+  PX_WEB_ORIGIN,
+  v1,
+  withPxHost,
+  type PxHost,
+} from './helpers/px-e1-host.js';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+declare const window: any;
+
+const enabled = process.env['OFFSCREEN_PX_E1_DISPOSABLE'] === '1';
+const GUARD_REASON = 'legacy_opening_prompt_unsupported';
+const scriptedTitle = scriptedOpeningPresentation.content.title;
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+
+async function rows(host: PxHost, sql: string, params: unknown[] = []) {
+  const result = (await host.database.db.$client.query(sql, params)) as {
+    rows: Record<string, unknown>[];
+  };
+  return result.rows;
+}
+
+/** Browser-side observer over every page of a context; counts classes only. */
+function observeBrowser(context: BrowserContext) {
+  let counts = new Map<string, number>();
+  context.on('request', (request) => {
+    const url = new URL(request.url());
+    const method = request.method();
+    let cls = classifyApiRequest(method, request.url());
+    if (cls === null) {
+      if (new RegExp(`^/play/${UUID}$`, 'i').test(url.pathname)) cls = 'play';
+      else if (new RegExp(`^/stories/${UUID}`, 'i').test(url.pathname))
+        cls = 'story_route';
+      else return;
+      if (method !== 'GET') cls = `write:${method}:${cls}`;
+    }
+    if (url.searchParams.has('_rsc')) cls = `${cls}:rsc`;
+    counts.set(cls, (counts.get(cls) ?? 0) + 1);
+  });
+  return {
+    reset: () => {
+      counts = new Map();
+    },
+    snapshot: () => Object.fromEntries(counts),
+    count: (p: (c: string) => boolean) =>
+      [...counts].reduce((n, [k, v]) => (p(k) ? n + v : n), 0),
+  };
+}
+
+const isDetail = (c: string) =>
+  /detail_|^play|^story_route|^write:/.test(c) || c.includes(':write:');
+
+function launchBody(operationId: string, prompt: string) {
+  return { operationId, source: { kind: 'prompt', prompt } };
+}
+
+async function startScriptedStory(host: PxHost, label: string) {
+  const { cookie, tag } = host.a;
+  const draftId = randomUUID();
+  const openingId = randomUUID();
+  const storyId = randomUUID();
+  const saved = await v1('PUT', `/api/web/v1/drafts/${draftId}`, {
+    cookie,
+    tag,
+    body: {
+      expectedRevision: 0,
+      storyteller: null,
+      openingContentId: null,
+      characterName: '',
+      title: label,
+      premise: 'fixture',
+      storytellingDirection: '',
+    },
+  });
+  assert.equal(saved.status, 200, 'owned draft saved');
+  const requested = await v1(
+    'PUT',
+    `/api/web/v1/drafts/${draftId}/openings/${openingId}`,
+    { cookie, tag, body: { expectedRevision: 1 } },
+  );
+  assert.equal(requested.status, 202, 'scripted opening admitted');
+  await createScriptedOpenings(host.database).complete(openingId);
+  const latest = await v1(
+    'GET',
+    `/api/web/v1/drafts/${draftId}/openings/latest`,
+    { cookie, tag },
+  );
+  assert.equal(latest.status, 200);
+  const preview = latestOpeningSchema.parse(latest.json).preview;
+  assert.equal(preview?.id, openingId);
+  assert.equal(preview?.state, 'succeeded');
+  const started = await v1('PUT', `/api/web/v1/stories/${storyId}/start`, {
+    cookie,
+    tag,
+    body: { candidateId: openingId, expectedDraftRevision: 1 },
+  });
+  assert.equal(started.status, 200, 'story started');
+  const snapshot = storySnapshotSchema.parse(started.json);
+  assert.equal(snapshot.id, storyId);
+  assert.equal(snapshot.canRespond, true);
+  assert.equal(snapshot.current.content.title, scriptedTitle);
+  return { storyId, draftId };
+}
+
+/** A1: B real launch through the browser; returns the ready operation for A2. */
+async function proveA1(host: PxHost) {
+  await host.seedLaunchGrantForB();
+  const prompt = `PX ready prompt ${randomUUID().slice(0, 8)}`;
+  const pointerKey = `offscreen:story-launch-pointer:v1:${host.b.id}`;
+  host.observer.reset();
+  const out: { operationId: string; storyId: string } = {
+    operationId: '',
+    storyId: '',
+  };
+  await withBrowserSession(PX_WEB_ORIGIN, host.b.cookie, async ({ context }) => {
+    const browserPuts: string[] = [];
+    context.on('request', (request) => {
+      const url = new URL(request.url());
+      if (
+        request.method() === 'PUT' &&
+        /^\/api\/web\/v1\/stories\/launch\/[^/]+$/.test(url.pathname)
+      ) {
+        browserPuts.push(url.pathname);
+      }
+    });
+    const page = await context.newPage();
+    await page.goto(`${PX_WEB_ORIGIN}/stories/new`);
+    await page.locator('#story-prompt').fill(prompt);
+    const putResponse = page.waitForResponse(
+      (r) =>
+        r.request().method() === 'PUT' &&
+        /\/api\/web\/v1\/stories\/launch\//.test(r.url()),
+      { timeout: 60_000 },
+    );
+    await page.getByRole('button', { name: 'Create story' }).click();
+    const response = await putResponse;
+    const operationId = new URL(response.url()).pathname.split('/').pop() ?? '';
+    const status = storyLaunchStatusSchema.parse(await response.json());
+    assert.equal(status.state, 'ready');
+    assert.equal(status.operationId, operationId);
+    assert.equal(status.sceneSequence, 1);
+    const link = page.getByRole('link', { name: 'Open first scene' });
+    await link.waitFor({ timeout: 30_000 });
+    out.operationId = operationId;
+    out.storyId = status.storyId;
+
+    // Real guarded GET returns the same status.
+    const got = await v1('GET', `/api/web/v1/stories/launch/${operationId}`, {
+      cookie: host.b.cookie,
+      tag: host.b.tag,
+    });
+    assert.equal(got.status, 200);
+    assert.deepEqual(storyLaunchStatusSchema.parse(got.json), status);
+
+    // Durable row + story + stored passage equals the original prompt.
+    const launchRows = await rows(
+      host,
+      'SELECT request_hash FROM story_launch WHERE owner_id = $1 AND operation_id = $2',
+      [host.b.id, operationId],
+    );
+    assert.equal(launchRows.length, 1, 'one launch row');
+    assert.equal(launchRows[0]?.['request_hash'], status.requestHash);
+    const stories = await rows(
+      host,
+      'SELECT id FROM story WHERE owner_id = $1',
+      [host.b.id],
+    );
+    assert.equal(stories.length, 1, 'one durable story');
+    assert.equal(stories[0]?.['id'], status.storyId);
+    const passages = await rows(
+      host,
+      'SELECT content_document_hash FROM story_passage WHERE story_id = $1 AND sequence = 1',
+      [status.storyId],
+    );
+    const hash = passages[0]?.['content_document_hash'];
+    assert.equal(typeof hash, 'string');
+    const stored = await host.storage.readSourcePassage(hash as string);
+    assert.equal(stored.content.paragraphs[0], prompt);
+
+    // Ready does not auto-navigate; pointer exists and carries this operation.
+    await delay(1_500);
+    assert.ok(new URL(page.url()).pathname.endsWith('/stories/new'));
+    const readPointer = (p: Page) =>
+      p.evaluate(
+        (key: string) => window.sessionStorage.getItem(key) as string | null,
+        pointerKey,
+      );
+    const raw = await readPointer(page);
+    assert.ok(raw, 'launch pointer present');
+    const pointer = JSON.parse(raw) as Record<string, unknown>;
+    assert.equal(pointer['operationId'], operationId);
+    assert.equal(pointer['viewerId'], host.b.id);
+    assert.ok(
+      pointer['requestHash'] === undefined ||
+        pointer['requestHash'] === status.requestHash,
+    );
+
+    // Modifier click opens a new tab and does not consume the pointer.
+    const [popup] = await Promise.all([
+      context.waitForEvent('page', { timeout: 15_000 }),
+      link.click({ modifiers: ['Control'] }),
+    ]);
+    await popup.close();
+    assert.equal(await readPointer(page), raw, 'pointer survives modifier click');
+    assert.ok(new URL(page.url()).pathname.endsWith('/stories/new'));
+
+    // Ordinary same-tab Open navigates and removes the pointer only there.
+    await Promise.all([
+      page.waitForURL(`**/play/${status.storyId}`, { timeout: 30_000 }),
+      link.click(),
+    ]);
+    assert.equal(await readPointer(page), null, 'pointer removed on open');
+
+    // Revisit creation: no automatic second PUT.
+    await page.goto(`${PX_WEB_ORIGIN}/stories/new`);
+    await delay(1_500);
+    assert.equal(browserPuts.length, 1, 'browser issued exactly one launch PUT');
+    assert.equal(
+      host.observer.count((c) => c === 'v1:write:PUT:launch'),
+      1,
+      'server saw exactly one launch PUT',
+    );
+    const after = await rows(
+      host,
+      'SELECT id FROM story WHERE owner_id = $1',
+      [host.b.id],
+    );
+    assert.equal(after.length, 1, 'still one durable story');
+  });
+  return out;
+}
+
+/** A2: public guarded refusal matrix using real HTTP. */
+async function proveA2(host: PxHost, ready: { operationId: string }) {
+  const { b, a } = host;
+  const long = 'x'.repeat(24000);
+  const base = { cookie: b.cookie, tag: b.tag };
+  const expectGuard = (r: Awaited<ReturnType<typeof v1>>) => {
+    assert.equal(r.status, 400);
+    assert.ok(r.marked, 'protocol marker 1');
+    assert.equal(r.tag, b.tag, 'same owner tag');
+    assert.deepEqual(r.json, { code: 'invalid', reason: GUARD_REASON });
+  };
+  const freshIds: string[] = [];
+  const fresh = randomUUID();
+  freshIds.push(fresh);
+  expectGuard(
+    await v1('PUT', `/api/web/v1/stories/launch/${fresh}`, {
+      ...base,
+      body: launchBody(fresh, long),
+    }),
+  );
+  const customized = randomUUID();
+  freshIds.push(customized);
+  expectGuard(
+    await v1('PUT', `/api/web/v1/stories/launch/${customized}`, {
+      ...base,
+      body: {
+        operationId: customized,
+        source: {
+          kind: 'preset',
+          presetId: 'px-preset',
+          presetRootHash: createHash('sha256').update('px').digest('hex'),
+          customPrompt: long,
+        },
+      },
+    }),
+  );
+  const missing = await v1('GET', `/api/web/v1/stories/launch/${fresh}`, base);
+  assert.equal(missing.status, 404);
+  assert.ok(missing.marked);
+
+  const readyUrl = `/api/web/v1/stories/launch/${ready.operationId}`;
+  const before = await v1('GET', readyUrl, base);
+  assert.equal(before.status, 200);
+  expectGuard(
+    await v1('PUT', readyUrl, {
+      ...base,
+      body: launchBody(ready.operationId, long),
+    }),
+  );
+  const afterGet = await v1('GET', readyUrl, base);
+  assert.deepEqual(afterGet.json, before.json, 'ready snapshot unchanged');
+
+  const tooLong = randomUUID();
+  freshIds.push(tooLong);
+  const parser = await v1('PUT', `/api/web/v1/stories/launch/${tooLong}`, {
+    ...base,
+    body: launchBody(tooLong, 'x'.repeat(24001)),
+  });
+  assert.equal(parser.status, 409);
+  assert.ok(!parser.text.includes(GUARD_REASON));
+  const mismatch = await v1('PUT', `/api/web/v1/stories/launch/${randomUUID()}`, {
+    ...base,
+    body: launchBody(randomUUID(), 'short'),
+  });
+  assert.equal(mismatch.status, 409);
+
+  // Wrong owner never observes B's receipt.
+  const aBase = { cookie: a.cookie, tag: a.tag };
+  const aGet = await v1('GET', readyUrl, aBase);
+  assert.equal(aGet.status, 404);
+  assert.ok(aGet.marked);
+  const aPut = await v1('PUT', readyUrl, {
+    ...aBase,
+    body: launchBody(ready.operationId, long),
+  });
+  assert.equal(aPut.status, 404);
+  assert.ok(!aPut.text.includes(GUARD_REASON));
+  const mixed = await v1('GET', readyUrl, { cookie: a.cookie, tag: b.tag });
+  assert.ok(mixed.status >= 400, 'A cookie with B tag refused');
+  assert.ok(!mixed.text.includes(GUARD_REASON));
+  assert.ok(!mixed.text.includes(ready.operationId));
+
+  const leaked = await rows(
+    host,
+    'SELECT 1 FROM story_launch WHERE operation_id = ANY($1::uuid[])',
+    [freshIds],
+  );
+  assert.equal(leaked.length, 0, 'no rejected-operation rows');
+}
+
+/** A3: zero-detail fanout over 150 rows plus positive control. */
+async function proveA3(host: PxHost) {
+  const titles = await host.seedInlineListRowsForA();
+  assert.equal(titles.length, 149);
+  const scripted = await startScriptedStory(host, 'PX real scripted story');
+  const total = await rows(
+    host,
+    'SELECT count(*)::int AS n FROM story WHERE owner_id = $1',
+    [host.a.id],
+  );
+  assert.equal(total[0]?.['n'], 150);
+
+  await withBrowserSession(PX_WEB_ORIGIN, host.a.cookie, async ({ context }) => {
+    const browser = observeBrowser(context);
+    const page = await context.newPage();
+    const playLinks = page.locator(`a[href^="/play/"]`);
+    const uniqueHrefs = async () =>
+      new Set(await playLinks.evaluateAll((els) => els.map((e: any) => e.getAttribute('href')))).size;
+
+    host.observer.reset();
+    browser.reset();
+    await page.goto(`${PX_WEB_ORIGIN}/stories`);
+    await playLinks.first().waitFor({ timeout: 30_000 });
+    const expected = [20, 40, 60, 80, 100, 120, 140, 150];
+    assert.equal(await uniqueHrefs(), expected[0]);
+    const older = page.getByRole('button', { name: 'Older stories' });
+    for (const want of expected.slice(1)) {
+      await older.click();
+      const deadline = Date.now() + 30_000;
+      while ((await uniqueHrefs()) < want) {
+        assert.ok(Date.now() < deadline, `page growing to ${want}`);
+        await delay(100);
+      }
+      assert.equal(await uniqueHrefs(), want);
+    }
+    assert.equal(await older.count(), 0, 'no further pages');
+    assert.equal(
+      host.observer.count((c) => c === 'v1:list_stories_cursor' || c === 'legacy:list_stories_cursor'),
+      7,
+      'server saw exactly seven cursor list requests',
+    );
+    assert.ok(
+      host.observer.count((c) => c.endsWith(':list_stories_initial')) >= 1,
+      'SSR initial story list observed',
+    );
+    assert.ok(
+      host.observer.count((c) => c.endsWith(':list_drafts_initial')) >= 1,
+      'SSR initial draft list observed',
+    );
+    assert.equal(
+      browser.count((c) => c.endsWith(':list_stories_cursor')),
+      7,
+      'browser saw seven cursor list requests',
+    );
+
+    // Scroll, hover and focus every loaded row link, then wait a bounded window.
+    const links = page.locator('main a[href^="/play/"], main a[href^="/stories/"]');
+    const linkCount = await links.count();
+    for (let i = 0; i < linkCount; i++) {
+      const link = links.nth(i);
+      await link.scrollIntoViewIfNeeded();
+      await link.hover();
+      await link.focus();
+    }
+    await delay(2_000);
+    const serverDetail = host.observer.count(isDetail);
+    const browserDetail = browser.count(isDetail);
+    assert.equal(
+      serverDetail,
+      0,
+      `zero server detail requests (observed ${JSON.stringify(host.observer.snapshot())})`,
+    );
+    assert.equal(
+      browserDetail,
+      0,
+      `zero browser detail/RSC requests (observed ${JSON.stringify(browser.snapshot())})`,
+    );
+
+    // Positive control: deliberate Open of the real scripted story.
+    host.observer.reset();
+    browser.reset();
+    await page
+      .locator(`a[href="/play/${scripted.storyId}"]`)
+      .getByText('', { exact: false })
+      .first()
+      .waitFor({ state: 'attached' });
+    const open = page
+      .getByRole('link', { name: 'Enter story' })
+      .and(page.locator(`a[href="/play/${scripted.storyId}"]`));
+    await open.first().scrollIntoViewIfNeeded();
+    await Promise.all([
+      page.waitForURL(`**/play/${scripted.storyId}`, { timeout: 30_000 }),
+      open.first().click(),
+    ]);
+    await page
+      .getByRole('heading', { name: scriptedTitle, level: 1 })
+      .waitFor({ timeout: 30_000 });
+    assert.ok(browser.count((c) => c.startsWith('play')) >= 1, 'browser observer saw /play');
+    assert.ok(
+      host.observer.count((c) => c.includes('detail_stories')) >= 1,
+      'server observer saw story detail after deliberate Open',
+    );
+
+    // Direct API control (additional only).
+    const mark = host.observer.count((c) => c.includes('detail_stories'));
+    const direct = await v1('GET', `/api/web/v1/stories/${scripted.storyId}`, {
+      cookie: host.a.cookie,
+      tag: host.a.tag,
+    });
+    assert.equal(direct.status, 200);
+    assert.equal(host.observer.count((c) => c.includes('detail_stories')), mark + 1);
+
+    // A error -> B: missing owned UUID, then valid story under the same owner.
+    await page.goto(`${PX_WEB_ORIGIN}/play/${randomUUID()}`);
+    assert.equal(await page.getByRole('heading', { name: scriptedTitle, level: 1 }).count(), 0);
+    await page.goto(`${PX_WEB_ORIGIN}/play/${scripted.storyId}`);
+    await page
+      .getByRole('heading', { name: scriptedTitle, level: 1 })
+      .waitFor({ timeout: 30_000 });
+
+    // Back/forward preservation.
+    await page.goto(`${PX_WEB_ORIGIN}/stories`);
+    await page.goBack();
+    await page.waitForURL(`**/play/${scripted.storyId}`);
+    await page.goForward();
+    await page.waitForURL('**/stories');
+
+    // Legacy routes reachable (draft detail, story preview).
+    const draft = await page.goto(`${PX_WEB_ORIGIN}/stories/${scripted.draftId}`);
+    assert.ok(draft && draft.status() < 500, 'legacy draft route reachable');
+    const preview = await page.goto(
+      `${PX_WEB_ORIGIN}/stories/${scripted.storyId}/preview`,
+    );
+    assert.ok(preview && preview.status() < 500, 'legacy preview route reachable');
+
+    // Public demo unchanged and without private chrome (cookie-less context).
+    const anonymous = await context.browser()!.newContext();
+    try {
+      const demoPage = await anonymous.newPage();
+      const demo = await demoPage.goto(`${PX_WEB_ORIGIN}/demo`);
+      assert.equal(demo?.status(), 200);
+      assert.equal(await demoPage.getByRole('button', { name: /sign out/i }).count(), 0);
+    } finally {
+      await anonymous.close();
+    }
+  });
+}
+
+test(
+  'PX-E1-10 T01: built player browser joint proof (A1-A3)',
+  {
+    timeout: 900_000,
+    skip: enabled
+      ? false
+      : 'NOT RUN: OFFSCREEN_PX_E1_DISPOSABLE=1 not set (owner-operated disposable proof; skip is not PASS)',
+  },
+  async () => {
+    await withPxHost(async (host) => {
+      const ready = await proveA1(host);
+      await proveA2(host, ready);
+      await proveA3(host);
+    });
+  },
+);
