@@ -44,6 +44,8 @@ export const LEGACY_ADVISORY_LOCK_KEY = 714092631;
 export const PLATFORM_HEADROOM_MICROUSD = 10_000_000;
 export const RUNTIME_ROLE = 'if_e1_runtime';
 export const OPERATOR_ROLE = 'if_e1_operator';
+/** Fixed valid UUID that no fixture ever inserts; inspectOperation on it must reach the business read and return invalid-binding. */
+export const ABSENT_OPERATION_ID = '00000000-0000-4000-8000-0000000000e1';
 const MIGRATION_TAG = 'inference_foundation_e1';
 
 const ADMIN_POLICY = Object.freeze({
@@ -82,9 +84,9 @@ const LEGACY_READ = [
   'storyteller_current_platform_policy',
   'storyteller_current_owner_grant',
   'generation',
-  'story',
-  'user',
 ];
+/** Identity relations: column-level SELECT only (story owner binding, user id); never table SELECT. */
+const IDENTITY_SELECT = [['story', ['id', 'owner_id']], ['user', ['id']]];
 const METRICS = ['requests', 'input_tokens', 'generated_tokens', 'background_jobs', 'microusd'];
 const per = (p) => METRICS.map((m) => `${p}_${m}`);
 const MUTABLE = {
@@ -128,15 +130,16 @@ export function buildRoleGrantStatements({ database, runtimePassword, operatorPa
   for (const role of [RUNTIME_ROLE, OPERATOR_ROLE]) {
     out.push(`GRANT CONNECT ON DATABASE ${qi(database)} TO ${qi(role)}`);
     out.push(`GRANT USAGE ON SCHEMA public TO ${qi(role)}`);
-    for (const t of [...E1_TABLES, ...LEGACY_READ]) out.push(`GRANT SELECT ON ${qi(t)} TO ${qi(role)}`);
+    for (const t of [...E1_TABLES, ...LEGACY_READ]) out.push(`GRANT SELECT ON ${qi('public')}.${qi(t)} TO ${qi(role)}`);
+    for (const [t, cols] of IDENTITY_SELECT) out.push(`GRANT SELECT (${cols.map(qi).join(', ')}) ON ${qi('public')}.${qi(t)} TO ${qi(role)}`);
     for (const t of ['storyteller_funding', 'storyteller_run', 'inference_paid_lane', 'inference_operation',
       'inference_attempt', 'inference_operation_window', 'inference_usage_allocation']) {
-      out.push(`GRANT UPDATE (${MUTABLE[t].map(qi).join(', ')}) ON ${qi(t)} TO ${qi(role)}`);
+      out.push(`GRANT UPDATE (${MUTABLE[t].map(qi).join(', ')}) ON ${qi('public')}.${qi(t)} TO ${qi(role)}`);
     }
   }
-  for (const t of RUNTIME_INSERT) out.push(`GRANT INSERT ON ${qi(t)} TO ${qi(RUNTIME_ROLE)}`);
-  for (const t of OPERATOR_INSERT) out.push(`GRANT INSERT ON ${qi(t)} TO ${qi(OPERATOR_ROLE)}`);
-  out.push(`GRANT UPDATE (${qi('revision')}) ON ${qi('usage_budget_scope_current')} TO ${qi(OPERATOR_ROLE)}`);
+  for (const t of RUNTIME_INSERT) out.push(`GRANT INSERT ON ${qi('public')}.${qi(t)} TO ${qi(RUNTIME_ROLE)}`);
+  for (const t of OPERATOR_INSERT) out.push(`GRANT INSERT ON ${qi('public')}.${qi(t)} TO ${qi(OPERATOR_ROLE)}`);
+  out.push(`GRANT UPDATE (${qi('revision')}) ON ${qi('public')}.${qi('usage_budget_scope_current')} TO ${qi(OPERATOR_ROLE)}`);
   return out;
 }
 
@@ -1502,10 +1505,21 @@ function makeSqlHarness(deps, synthetic) {
         try { await client.query(text); } finally { client.release(); }
       } finally { await pool.end().catch(() => {}); }
     };
+    // In-owned-database target mismatch (no connection to any other database): (1) runtime authority over the OPERATOR role's
+    // database handle; (2) runtime role handle with a configured valid but wrong database OID. Both inspect the same absent
+    // valid UUID and must be refused as not-authorized by the production catalog checker before any business read.
     const wrongRoleOrDatabase = async () => {
-      const { Client } = await import('pg');
-      const c = new Client({ ...ctx.roleConn('runtime'), database: 'postgres' });
-      await c.connect().then(() => c.end());
+      const present = await ctx.q('SELECT count(*)::int AS c FROM inference_operation WHERE id = $1', [ABSENT_OPERATION_ID]);
+      if (present[0]?.c !== 0) throw fail('absent-operation-present');
+      const base = await authorityFor('runtime');
+      const realOid = Number(ctx.owned.databaseOid);
+      const wrongOid = realOid === 1 ? 2 : 1;
+      const wrongRoleHandle = ctx.database('operator'); closers.push(() => wrongRoleHandle.close?.());
+      const wrongOidHandle = ctx.database('runtime'); closers.push(() => wrongOidHandle.close?.());
+      const crossRole = await createUsageCustody(wrongRoleHandle, base).inspectOperation(ABSENT_OPERATION_ID);
+      const wrongDatabaseOid = await createUsageCustody(wrongOidHandle, { ...base, target: { ...base.target, databaseOid: wrongOid } }).inspectOperation(ABSENT_OPERATION_ID);
+      for (const r of [crossRole, wrongDatabaseOid]) if (r?.kind !== 'refused' || r?.code !== 'not-authorized') throw Object.assign(fail('wrong-role-or-database-not-refused'), { custody: { kind: r?.kind ?? 'unknown', code: r?.code ?? null } });
+      return Object.freeze({ crossRole, wrongDatabaseOid });
     };
     const reconcile = async (s, { attemptId }) => (await getOperator()).reconcileClaimedAttempt(s.operationId, attemptId);
     // Real recovery -> createStoredClaimLookup -> fixture transport -> real normalizeGenerationLookup -> reconcileClaimedAttempt.

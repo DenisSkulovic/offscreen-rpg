@@ -1826,3 +1826,193 @@ test('IF-E1-19 fake-backed timing: a refusal observed after the real clock cross
   await assert.rejects(() => runRetire(f), (e) => e.code === 'retire-timing-window-crossed-after');
   assert.ok(late);
 });
+
+// ---------------------------------------------------------------- IF-E1-21 T03: exact fixture grants and role discriminators (offline; SQL NOT RUN)
+const T03 = (() => {
+  const rpw = 'RT-PW-MARKER-xyzzy'; const opw = 'OP-PW-MARKER-plugh';
+  const metrics = ['requests', 'input_tokens', 'generated_tokens', 'background_jobs', 'microusd'];
+  const per = (p) => metrics.map((m) => `${p}_${m}`);
+  // Independently enumerated from OPERATOR-QUALIFICATION-CONSTRUCTION 1.1 (not derived from fixture-db constants).
+  const FULL_READ = [
+    'inference_paid_lane', 'inference_operation', 'inference_attempt', 'inference_operation_window', 'inference_usage_allocation',
+    'inference_generation_claim', 'inference_grant_binding', 'usage_budget_scope_current', 'usage_budget_scope_revision',
+    'storyteller_funding', 'storyteller_run', 'storyteller_operation', 'storyteller_attempt', 'storyteller_usage_allocation',
+    'storyteller_current_platform_policy', 'storyteller_current_owner_grant', 'generation',
+  ];
+  const UPDATE = {
+    storyteller_funding: ['reserved_microusd', 'settled_microusd', 'stopped'],
+    storyteller_run: ['reserved_microusd', 'settled_microusd', 'admitted_attempts'],
+    inference_paid_lane: ['stopped', 'revision', 'updated_at'],
+    inference_operation: ['state', 'revision', 'updated_at', 'admitted_attempts', 'dispatched_rounds', ...per('unallocated'), ...per('pending'), ...per('actual'), 'close_receipt', 'close_hash', 'closed_at'],
+    inference_attempt: ['state', 'revision', 'updated_at', ...per('actual'), 'dispatch_at', 'settled_at', 'dispatch_receipt', 'dispatch_hash', 'receipt', 'receipt_hash', 'result', 'result_hash', 'partial_evidence', 'conflict_evidence', 'outcome', 'failure_code'],
+    inference_operation_window: ['unallocated_quantity', 'pending_quantity', 'actual_quantity', 'released_quantity', 'revision'],
+    inference_usage_allocation: ['actual_quantity', 'state', 'dispatch_at', 'settled_at'],
+  };
+  const INSERT = {
+    if_e1_runtime: ['inference_operation', 'inference_attempt', 'inference_operation_window', 'inference_usage_allocation', 'inference_generation_claim'],
+    if_e1_operator: ['usage_budget_scope_revision', 'usage_budget_scope_current', 'inference_grant_binding'],
+  };
+  const matrix = (role) => {
+    const m = [];
+    for (const t of FULL_READ) m.push(`SELECT|${t}|`);
+    m.push('SELECT|story|id,owner_id', 'SELECT|user|id');
+    for (const [t, cols] of Object.entries(UPDATE)) m.push(`UPDATE|${t}|${cols.join(',')}`);
+    for (const t of INSERT[role]) m.push(`INSERT|${t}|`);
+    if (role === 'if_e1_operator') m.push('UPDATE|usage_budget_scope_current|revision');
+    return m.sort();
+  };
+  const parse = (stmts) => {
+    const byRole = { if_e1_runtime: [], if_e1_operator: [] }; const rest = [];
+    for (const s of stmts) {
+      const m = /^GRANT (SELECT|INSERT|UPDATE)(?: \(([^)]*)\))? ON "public"\."([a-z_]+)" TO "(if_e1_[a-z]+)"$/.exec(s);
+      if (m) byRole[m[4]].push(`${m[1]}|${m[3]}|${m[2] === undefined ? '' : m[2].split(', ').map((c) => c.replace(/^"|"$/g, '')).join(',')}`);
+      else rest.push(s);
+    }
+    for (const r of Object.keys(byRole)) byRole[r].sort();
+    return { byRole, rest };
+  };
+  const gen = () => fixtureDb.buildRoleGrantStatements({ database: 'd1', runtimePassword: rpw, operatorPassword: opw });
+  return { rpw, opw, matrix, parse, gen, FULL_READ, UPDATE };
+})();
+
+test('IF-E1-21 T03: generated GRANTs equal the independently enumerated matrix per role (exact counts, identities, columns)', () => {
+  const { byRole, rest } = T03.parse(T03.gen());
+  for (const role of ['if_e1_runtime', 'if_e1_operator']) {
+    assert.deepEqual(byRole[role], T03.matrix(role), `${role} matrix`);
+  }
+  assert.equal(T03.FULL_READ.length, 17);
+  // 17 full reads + 2 identity column SELECTs + 7 mutable UPDATE sets + inserts (+ operator pointer)
+  assert.equal(byRole.if_e1_runtime.length, 17 + 2 + 7 + 5);
+  assert.equal(byRole.if_e1_operator.length, 17 + 2 + 7 + 3 + 1);
+  for (const role of ['if_e1_runtime', 'if_e1_operator']) {
+    const r = byRole[role];
+    assert.equal(r.filter((x) => x === 'SELECT|story|' || x === 'SELECT|user|').length, 0, 'no table-level identity SELECT');
+    assert.equal(r.filter((x) => /^SELECT\|(story|user)\|/.test(x)).length, 2);
+    assert.equal(r.filter((x) => x.startsWith('DELETE') || x.startsWith('TRUNCATE')).length, 0);
+  }
+  assert.ok(byRole.if_e1_runtime.includes('UPDATE|usage_budget_scope_current|revision') === false, 'pointer UPDATE is operator-only');
+  // everything that is not a table/column GRANT is exactly the role creation, PUBLIC revokes, connect and schema usage
+  assert.equal(rest.length, 2 + 3 + 2 * 2);
+  assert.deepEqual(rest.filter((s) => s.startsWith('CREATE ROLE')).map((s) => s.slice(0, 20)), ['CREATE ROLE "if_e1_r', 'CREATE ROLE "if_e1_o']);
+  assert.deepEqual(rest.filter((s) => !s.startsWith('CREATE ROLE')), [
+    'REVOKE ALL ON DATABASE "d1" FROM PUBLIC', 'REVOKE CREATE ON SCHEMA public FROM PUBLIC', 'REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC',
+    'GRANT CONNECT ON DATABASE "d1" TO "if_e1_runtime"', 'GRANT USAGE ON SCHEMA public TO "if_e1_runtime"',
+    'GRANT CONNECT ON DATABASE "d1" TO "if_e1_operator"', 'GRANT USAGE ON SCHEMA public TO "if_e1_operator"',
+  ]);
+});
+
+test('IF-E1-21 T03: no grant option, no broad rights, no PUBLIC grant, schema-qualified relations, passwords only in role creation', () => {
+  const stmts = T03.gen();
+  const grants = stmts.filter((s) => s.startsWith('GRANT') && !/^GRANT (CONNECT|USAGE) /.test(s));
+  assert.ok(grants.length > 0 && grants.every((s) => / ON "public"\."[a-z_]+" TO "if_e1_(runtime|operator)"$/.test(s)), 'every relation grant is public-qualified to a fixture role');
+  assert.equal(stmts.some((s) => /GRANT OPTION|ADMIN OPTION|\bALL\b.*TO|TO PUBLIC|\bDELETE\b|TRUNCATE|REFERENCES|TRIGGER|MAINTAIN|ALL TABLES IN SCHEMA public TO/.test(s) && !/^REVOKE/.test(s)), false);
+  assert.equal(stmts.some((s) => /ON "(story|user)" /.test(s) || /ON "[a-z_]+" TO/.test(s)), false, 'no unqualified relation');
+  const leaking = stmts.filter((s) => s.includes(T03.rpw) || s.includes(T03.opw));
+  assert.equal(leaking.length, 2);
+  assert.ok(leaking.every((s) => s.startsWith('CREATE ROLE ')));
+  assert.equal(T03.parse(stmts).rest.some((s) => /NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT$/.test(s)), true);
+});
+
+// fake-backed actual migrationsRoles case shape
+const T03CASE = (() => {
+  const REQ = ['inference_paid_lane', 'inference_operation', 'inference_attempt', 'inference_operation_window', 'inference_usage_allocation', 'inference_generation_claim', 'inference_grant_binding', 'usage_budget_scope_current', 'usage_budget_scope_revision'];
+  const NEG = [
+    { id: 'rt-name', grant: 'GRANT SELECT ("name") ON "public"."user" TO "if_e1_runtime"', undo: 'REVOKE SELECT ("name") ON "public"."user" FROM "if_e1_runtime"', port: 'runtime' },
+    { id: 'op-grant-option', grant: 'GRANT SELECT ("id") ON "public"."user" TO "if_e1_operator" WITH GRANT OPTION', undo: 'REVOKE GRANT OPTION FOR SELECT ("id") ON "public"."user" FROM "if_e1_operator"', port: 'operator' },
+    { id: 'rt-member', grant: 'GRANT "if_e1_runtime" TO "verify_runtime"', undo: 'REVOKE "if_e1_runtime" FROM "verify_runtime"', port: 'runtime' },
+  ];
+  const IDENT = { story: ['id', 'owner_id', 'title'], user: ['id', 'name', 'email'] };
+  const build = async (o = {}) => {
+    const active = new Set(); const writes = []; const calls = [];
+    const q = async (text, p = []) => {
+      const t = text.replace(/\s+/g, ' ');
+      const neg = NEG.find((n) => n.grant === t || n.undo === t);
+      if (/^(GRANT|REVOKE) /.test(t)) {
+        writes.push(t);
+        if (!neg) throw new Error('unexpected-write');
+        if (neg.grant === t) active.add(neg.id);
+        else { if (o.undoThrows === neg.id) throw new Error('undo-failed'); if (o.undoNoop !== neg.id) active.delete(neg.id); }
+        return [];
+      }
+      if (/information_schema\.tables/.test(t)) return REQ.map((table_name) => ({ table_name }));
+      if (/information_schema\.columns/.test(t)) return ['a', 'b', 'c'].map((c) => ({ table_name: 'inference_x', column_name: c, data_type: 'bytea' }));
+      if (/pg_constraint/.test(t)) return [{ conname: 'state_check', contype: 'c' }, { conname: 'fk', contype: 'f' }];
+      if (/FROM inference_paid_lane WHERE id='primary'/.test(t)) return [{ mode: 'disabled', stopped: true, activation_receipt: null }];
+      if (/to_jsonb|drizzle/.test(t)) return [];
+      if (/FROM pg_roles/.test(t)) return [{ rolname: 'if_e1_runtime', rolsuper: false, rolcreaterole: false, rolcreatedb: false, rolreplication: false, rolbypassrls: false }, { rolname: 'if_e1_operator', rolsuper: false, rolcreaterole: false, rolcreatedb: false, rolreplication: false, rolbypassrls: false }];
+      if (/pg_auth_members/.test(t)) return [{ c: 0 }];
+      if (/'DELETE'\) d/.test(t)) return [{ d: false, t: false, u: false }];
+      if (/'usage_budget_scope_current','revision','UPDATE'/.test(t)) return [{ x: p[0] === 'if_e1_operator' }];
+      if (/has_column_privilege\(\$1,'inference_paid_lane'/.test(t) || /'inference_grant_binding','UPDATE'/.test(t)) return [{ x: false }];
+      if (/storyteller_current_owner_grant/.test(t)) return [{ x: false, y: false }];
+      if (/has_table_privilege\('public'/.test(t)) return [{ x: false }];
+      if (/FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname = ANY/.test(t)) return [{ c: 2 }];
+      if (/has_table_privilege\(\$1::name,\$2::text/.test(t)) return [{ x: o.identityTableSelect === true }];
+      if (/FROM pg_attribute WHERE attrelid/.test(t)) return IDENT[p[0].split('.')[1].replace(/"/g, '')].map((a) => ({ a }));
+      if (/has_column_privilege\(\$1::name/.test(t)) { const tbl = p[1].split('.')[1].replace(/"/g, ''); return [{ x: (tbl === 'story' ? ['id', 'owner_id'] : ['id']).includes(p[2]) || o.extraColumn === p[2] }]; }
+      if (/aclexplode/.test(t)) { calls.push('acl'); return [{ c: o.publicAcl ? 1 : 0 }]; }
+      throw new Error(`unhandled-query:${t.slice(0, 60)}`);
+    };
+    const ref = (code) => ({ kind: 'refused', code });
+    const portFor = (role) => ({
+      inspectOperation: async (id) => {
+        calls.push(`inspect:${role}:${id}`);
+        if (o.neverRefuse && active.size > 0) return ref('invalid-binding');
+        if (NEG.some((n) => n.port === role && active.has(n.id))) return ref('not-authorized');
+        return o.baselineOk ? { kind: 'ok', value: {} } : ref('invalid-binding');
+      },
+      ...(role === 'runtime' ? { authorizeDispatch() {} } : { publishScopeSnapshot() {}, bindGrant() {} }),
+    });
+    const ports = { runtime: portFor('runtime'), operator: portFor('operator') };
+    const h = {
+      asRole: async () => { throw Object.assign(new Error('denied'), { code: '42501' }); },
+      ports: async () => ports,
+      wrongRoleOrDatabase: async () => (o.wrong ?? { crossRole: ref('not-authorized'), wrongDatabaseOid: ref('not-authorized') }),
+    };
+    const hist = await fixtureDb.snapshotLegacyRows(q);
+    const ctx = { q, owned: { migrationAdminRole: o.role ?? 'verify_runtime' }, prefix: { tags: ['0001'] }, historicalBefore: hist, checkpoint() {} };
+    const run = () => sqlCases.createSqlCases({ harness: async () => h }).find((c) => c.id === 'migrations-roles').segments[0].run(ctx);
+    return { run, writes, active, calls, NEG };
+  };
+  return { build, NEG };
+})();
+
+test('IF-E1-21 T03 case: positive shape - baseline invalid-binding on both real roles, each owned-grant negative refused then undone then re-proved, nothing else written', async () => {
+  const f = await T03CASE.build();
+  await f.run();
+  assert.deepEqual(f.writes, T03CASE.NEG.flatMap((n) => [n.grant, n.undo]), 'only the three grants, each immediately undone, in order');
+  assert.equal(f.active.size, 0, 'nothing left granted');
+  const A = '00000000-0000-4000-8000-0000000000e1';
+  assert.equal(fixtureDb.ABSENT_OPERATION_ID, A);
+  const insp = f.calls.filter((c) => c.startsWith('inspect:'));
+  assert.ok(insp.every((c) => c.endsWith(A)));
+  // baseline (2) + per negative: refused call (1) + re-baseline (2)
+  assert.equal(insp.length, 2 + 3 * 3);
+  assert.deepEqual(insp.slice(0, 2), [`inspect:runtime:${A}`, `inspect:operator:${A}`]);
+  assert.ok(f.calls.includes('acl'));
+});
+
+test('IF-E1-21 T03 case: discriminators fail on missing refusal, missing restoration, unexpected write, missing baseline and wrong-role regressions', async () => {
+  const code = async (o) => { try { await (await T03CASE.build(o)).run(); return 'PASS'; } catch (e) { return e.code ?? e.message; } };
+  assert.equal(await code({ neverRefuse: true }), 'runtime-extra-user-name-not-refused');
+  assert.equal(await code({ undoThrows: 'op-grant-option' }), 'operator-user-id-grant-option-restore-failed');
+  assert.equal(await code({ undoNoop: 'rt-name' }), 'runtime-extra-user-name-restored-runtime-not-invalid-binding');
+  assert.equal(await code({ undoNoop: 'rt-member' }), 'runtime-membership-third-role-restored-runtime-not-invalid-binding');
+  assert.equal(await code({ baselineOk: true }), 'baseline-runtime-not-invalid-binding');
+  assert.equal(await code({ role: 'other_role' }), 'migration-role-unexpected');
+  assert.equal(await code({ identityTableSelect: true }), 'identity-table-select');
+  assert.equal(await code({ extraColumn: 'name' }), 'identity-column-select-user');
+  assert.equal(await code({ publicAcl: true }), 'public-finance-acl');
+  assert.equal(await code({ wrong: { crossRole: { kind: 'refused', code: 'invalid-binding' }, wrongDatabaseOid: { kind: 'refused', code: 'not-authorized' } } }), 'cross-role-not-refused');
+  assert.equal(await code({ wrong: { crossRole: { kind: 'refused', code: 'not-authorized' }, wrongDatabaseOid: { kind: 'ok' } } }), 'wrong-oid-not-refused');
+  assert.equal(await code({}), 'PASS');
+});
+
+test('IF-E1-21 T03 source: wrongRoleOrDatabase no longer connects to another database; helper name, 25 segments and 5 native groups kept', () => {
+  const fx = srcText('./fixture-db.mjs');
+  const body = fx.slice(fx.indexOf('const wrongRoleOrDatabase = async'), fx.indexOf('const reconcile = async'));
+  assert.ok(body.length > 200 && !/database: 'postgres'|new Client|roleConn\(/.test(body));
+  assert.ok(/createUsageCustody\(wrongRoleHandle/.test(body) && /closers\.push/.test(body) && /not-authorized/.test(body));
+  assert.equal(Object.values(qualify.SQL_SEGMENT_IDS).reduce((n, v) => n + v.length, 0), 25);
+  assert.equal(sqlCases.createSqlCases({}).length, 7);
+});

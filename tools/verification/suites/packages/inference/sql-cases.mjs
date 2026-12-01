@@ -2,7 +2,7 @@
 // admitted fixture (ctx = createFixtureDb result). All custody/fetch/clock access goes
 // through deps.harness(ctx), an injected adapter (contract documented in the T02 receipt).
 import { randomUUID } from 'node:crypto';
-import { createFaultDatabase, activateHistoricalFixture, snapshotLegacyRows, syntheticIssuerHarness, synthesizeLookupBody, RUNTIME_ROLE, OPERATOR_ROLE } from './fixture-db.mjs';
+import { createFaultDatabase, activateHistoricalFixture, snapshotLegacyRows, syntheticIssuerHarness, synthesizeLookupBody, RUNTIME_ROLE, OPERATOR_ROLE, ABSENT_OPERATION_ID } from './fixture-db.mjs';
 
 const fail = (code) => Object.assign(new Error(code), { code });
 const eq = (a, b, code) => {
@@ -45,6 +45,30 @@ const REQUIRED_TABLES = [
   'inference_usage_allocation', 'inference_generation_claim', 'inference_grant_binding',
   'usage_budget_scope_current', 'usage_budget_scope_revision',
 ];
+
+const FINANCE_SOURCE_TABLES = [
+  ...REQUIRED_TABLES,
+  'storyteller_funding', 'storyteller_run', 'storyteller_operation', 'storyteller_attempt', 'storyteller_usage_allocation',
+  'storyteller_current_platform_policy', 'storyteller_current_owner_grant', 'generation',
+];
+const IDENTITY_ALLOWED = { story: ['id', 'owner_id'], user: ['id'] };
+const MIGRATION_ROLE = 'verify_runtime';
+/** Serialized owned-grant negatives: exact static SQL, undo only the single grant. Each must be refused not-authorized by the production catalog checker. */
+const OWNED_GRANT_NEGATIVES = Object.freeze([
+  { id: 'runtime-extra-user-name', port: 'runtime',
+    grant: `GRANT SELECT ("name") ON "public"."user" TO "${RUNTIME_ROLE}"`,
+    undo: `REVOKE SELECT ("name") ON "public"."user" FROM "${RUNTIME_ROLE}"` },
+  { id: 'operator-user-id-grant-option', port: 'operator',
+    grant: `GRANT SELECT ("id") ON "public"."user" TO "${OPERATOR_ROLE}" WITH GRANT OPTION`,
+    undo: `REVOKE GRANT OPTION FOR SELECT ("id") ON "public"."user" FROM "${OPERATOR_ROLE}"` },
+  { id: 'runtime-membership-third-role', port: 'runtime',
+    grant: `GRANT "${RUNTIME_ROLE}" TO "${MIGRATION_ROLE}"`,
+    undo: `REVOKE "${RUNTIME_ROLE}" FROM "${MIGRATION_ROLE}"` },
+]);
+const expectResult = (r, kind, code, label) => { if (r?.kind !== kind || r?.code !== code) throw fail(label); };
+const expectBaseline = async (ports, label) => {
+  for (const role of ['runtime', 'operator']) expectResult(await ports[role].inspectOperation(ABSENT_OPERATION_ID), 'refused', 'invalid-binding', `${label}-${role}-not-invalid-binding`);
+};
 
 const money = async (ctx, s) => {
   const f = (await ctx.q('SELECT reserved_microusd::text r, settled_microusd::text s FROM storyteller_funding WHERE id=$1', [s.accountId]))[0];
@@ -189,7 +213,46 @@ async function migrationsRoles(ctx, h) {
   const ports = await h.ports();
   ok(typeof ports.operator.publishScopeSnapshot === 'function' && typeof ports.operator.bindGrant === 'function' && typeof ports.operator.authorizeDispatch !== 'function' && typeof ports.operator.reserveAttempt !== 'function' && typeof ports.operator.openOperation !== 'function', 'operator-has-runtime-port');
   ok(typeof ports.runtime.authorizeDispatch === 'function' && typeof ports.runtime.publishScopeSnapshot !== 'function' && typeof ports.runtime.bindGrant !== 'function', 'runtime-has-operator-port');
-  await expectSqlError(h.wrongRoleOrDatabase(), { sqlstate: ['42501'] }); // unverified until live: pg_hba rejection (28000) would surface as unexpected-error
+  // effective identity and ACL facts (real catalog)
+  const nIdent = (await ctx.q(`SELECT count(*)::int c FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname = ANY($1)`, [Object.keys(IDENTITY_ALLOWED)]))[0].c;
+  eq(nIdent, 2, 'identity-relations-missing');
+  for (const role of [RUNTIME_ROLE, OPERATOR_ROLE]) {
+    for (const [tbl, allowed] of Object.entries(IDENTITY_ALLOWED)) {
+      const qt = `"public"."${tbl}"`;
+      eq((await ctx.q(`SELECT has_table_privilege($1::name,$2::text,'SELECT') x`, [role, qt]))[0].x, false, 'identity-table-select');
+      const cols = (await ctx.q(`SELECT attname::text AS a FROM pg_attribute WHERE attrelid = $1::regclass AND attnum > 0 AND NOT attisdropped ORDER BY attnum`, [qt])).map((r) => r.a);
+      ok(allowed.every((c) => cols.includes(c)) && cols.some((c) => !allowed.includes(c)), 'identity-columns-missing');
+      for (const col of cols) {
+        const x = (await ctx.q(`SELECT has_column_privilege($1::name,$2::text,$3::text,'SELECT') x`, [role, qt, col]))[0].x;
+        eq(x, allowed.includes(col), `identity-column-select-${tbl}`);
+      }
+      if (tbl === 'user') ok(cols.includes('name') && cols.includes('email'), 'user-forbidden-columns-missing');
+    }
+  }
+  const pub = (await ctx.q(
+    `SELECT (SELECT count(*)::int FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace CROSS JOIN LATERAL aclexplode(c.relacl) a WHERE n.nspname='public' AND c.relname = ANY($1) AND a.grantee = 0)
+          + (SELECT count(*)::int FROM pg_attribute t JOIN pg_class c ON c.oid=t.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace CROSS JOIN LATERAL aclexplode(t.attacl) a WHERE n.nspname='public' AND c.relname = ANY($1) AND t.attnum > 0 AND a.grantee = 0) AS c`,
+    [[...FINANCE_SOURCE_TABLES, ...Object.keys(IDENTITY_ALLOWED)]]))[0].c;
+  eq(pub, 0, 'public-finance-acl');
+  // actual locked entry on each real role: absent valid operation id reaches the business read (catalog checker passed)
+  await expectBaseline(ports, 'baseline');
+  // serialized owned-grant negatives (fresh fixture only): admin grants exactly one extra right, actual port refuses, only that grant is undone
+  eq(ctx.owned.migrationAdminRole, MIGRATION_ROLE, 'migration-role-unexpected');
+  for (const neg of OWNED_GRANT_NEGATIVES) {
+    await ctx.q(neg.grant);
+    let outcome; let err = null; let restored = false;
+    try { outcome = await ports[neg.port].inspectOperation(ABSENT_OPERATION_ID); } catch (e) { err = e; } finally {
+      try { await ctx.q(neg.undo); restored = true; } catch { restored = false; }
+    }
+    if (!restored) throw fail(`${neg.id}-restore-failed`);
+    if (err) throw fail(`${neg.id}-unexpected-error`);
+    expectResult(outcome, 'refused', 'not-authorized', `${neg.id}-not-refused`);
+    await expectBaseline(ports, `${neg.id}-restored`);
+  }
+  // in-owned-database target mismatch (no other database connection); the helper asserts exact refused/not-authorized
+  const wrong = await h.wrongRoleOrDatabase();
+  expectResult(wrong?.crossRole, 'refused', 'not-authorized', 'cross-role-not-refused');
+  expectResult(wrong?.wrongDatabaseOid, 'refused', 'not-authorized', 'wrong-oid-not-refused');
 }
 
 async function historicalImport(ctx, h, deps) {
