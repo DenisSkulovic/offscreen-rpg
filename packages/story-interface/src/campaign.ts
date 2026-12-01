@@ -23,9 +23,9 @@ import { storytellerReferenceSchema } from './storytellers';
 import {
   startPackageReferenceSchema,
   worldPackageReferenceSchema,
-} from '@offscreen/documents/schema';
-export { startPackageReferenceSchema } from '@offscreen/documents/schema';
-export type { StartPackageReference } from '@offscreen/documents/schema';
+} from '@offscreen/documents/package-reference-schema';
+export { startPackageReferenceSchema } from '@offscreen/documents/package-reference-schema';
+export type { StartPackageReference } from '@offscreen/documents/package-reference-schema';
 
 export const narrativeTagSchema = z.strictObject({
   id: z.string().regex(/^[a-z0-9-]{1,60}$/),

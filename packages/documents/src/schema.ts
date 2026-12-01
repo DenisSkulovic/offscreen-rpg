@@ -13,6 +13,11 @@ export {
   startPackageReferenceSchema,
   worldPackageReferenceSchema,
 } from './package-reference-schema.js';
+export type {
+  RulePackageReference,
+  StartPackageReference,
+  WorldPackageReference,
+} from './package-reference-schema.js';
 export const logicalDocumentPathSchema = z
   .string()
   .min(1)
@@ -581,8 +586,5 @@ export type LibraryRootV2 = z.infer<typeof libraryRootV2Schema>;
 export type LibraryNodeV2 = z.infer<typeof libraryNodeV2Schema>;
 export type LibraryTrieChildV2 = z.infer<typeof libraryTrieChildV2Schema>;
 export type WorldPackageManifest = z.infer<typeof worldPackageManifestSchema>;
-export type WorldPackageReference = z.infer<typeof worldPackageReferenceSchema>;
 export type RulePackageManifest = z.infer<typeof rulePackageManifestSchema>;
-export type RulePackageReference = z.infer<typeof rulePackageReferenceSchema>;
 export type StartPackageManifest = z.infer<typeof startPackageManifestSchema>;
-export type StartPackageReference = z.infer<typeof startPackageReferenceSchema>;
