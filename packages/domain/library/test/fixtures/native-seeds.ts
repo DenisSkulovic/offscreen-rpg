@@ -22,7 +22,7 @@ import {
 import type { AuthorityPort, InvocationBinding, NamespaceConfig, ValidatedBodyBinding, ValidatedResultBinding } from '@offscreen/library/server';
 import { LibraryError } from '@offscreen/library/server';
 import {
-  createFixtureOwner, createFixturePublisherPermission, disableFixtureOwner, lockFixtureAllocationGate, mapOperationRow, reserveContinuationIntent, reserveOpeningIntent,
+  createFixtureOwner, createFixturePublisherPermission, lockFixtureAllocationGate, mapOperationRow, reserveContinuationIntent, reserveOpeningIntent,
   reserveReferenceIntent, type FixtureIntentRow, type FixtureOperationRow,
 } from './admission.js';
 import { canonicalKnowledgeViewText, fixtureSha256Hex } from './canonical.js';
@@ -154,8 +154,8 @@ export type SeedOps = Readonly<{
   publishCaller: typeof publishFixtureCaller;
   reserveContinuation: typeof reserveContinuationIntent;
   admitContinuation: typeof admitFixtureContinuation;
-  /** Real fixture grant control (owner disable) under the allocation gate; one managed tx, never raw state rewrites. */
-  revokeOwner: (tx: Transaction, ownerId: AccountId, expectedEpoch: number) => Promise<unknown>;
+  /** Fixture lock order only: the allocation gate is taken first in the revoke caller tx (no state change). */
+  lockGate: (tx: Transaction) => Promise<unknown>;
 }>;
 const REAL_OPS: SeedOps = {
   createOwner: createFixtureOwner, createPermission: createFixturePublisherPermission,
@@ -164,7 +164,7 @@ const REAL_OPS: SeedOps = {
   issueInvocation: issueFixtureInvocation, recordConsultation: recordFixtureConsultation,
   storeBody: storeFixtureBody, storeResult: storeFixtureResult, publishCaller: publishFixtureCaller,
   reserveContinuation: reserveContinuationIntent, admitContinuation: admitFixtureContinuation,
-  revokeOwner: async (tx, ownerId, expectedEpoch) => { await lockFixtureAllocationGate(tx); return disableFixtureOwner(tx, ownerId, expectedEpoch); },
+  lockGate: (tx) => lockFixtureAllocationGate(tx),
 };
 
 export type SeedEnv = Readonly<{
@@ -425,9 +425,22 @@ export type HistoryScenario = Readonly<{
   /** A real listing handle from A's W1-pinned view / a real listing handle of B (foreign to A). */
   readHandle: SourceHandle;
   foreignHandle: SourceHandle;
-  /** Real fixture control (owner disable) in its own managed tx. */
-  revokeReadAuthority: () => Promise<void>;
+  /**
+   * ACTUAL service.reference.revokeAttachment caller transaction (own managed tx, full native write policy) for A's retained
+   * campaign / view attachment set / attachment with the grant epoch captured from SQL. Owner authorization is not touched.
+   */
+  revokeReadAuthority: () => Promise<RevokeReceipt>;
 }>;
+export type RevokeReceipt = Readonly<{
+  setId: UUID;
+  attachmentId: UUID;
+  /** Captured from `library_attachment_grant.epoch` (state active) immediately before the call. */
+  expectedEpoch: number;
+  returned: Readonly<{ attachmentId: UUID; epoch: number; state: 'revoked' }>;
+}>;
+/** Exact README bodies the history seeds write (the oracle reads them back through the service). */
+export const W1_README_BODY = 'world one';
+export const W2_README_BODY = 'world two';
 export type MixedSuccessorScenario = Readonly<{
   caseId: string;
   w1: AdmittedReference;
@@ -486,7 +499,7 @@ const ADMIT_POLICY = nativeWritePolicy('library.fixture-admit');
 const GRANT_EPOCH = 1;
 const PERMISSION_EPOCH = 1;
 const DEFAULT_WORLD_ENTRIES = [
-  { path: 'world/README.md', title: 'World', body: 'world one' },
+  { path: 'world/README.md', title: 'World', body: W1_README_BODY },
   { path: 'world/places.md', title: 'Places', body: 'places one' },
 ] as const;
 
@@ -680,7 +693,7 @@ export function createSeedLifecycle(env: SeedEnv) {
       const born = Number(x.born_ordinal);
       if (e.base === null) {
         if (generation !== 1n || born !== ordinal) throw new JourneySeedError('admitted-member-generation-invalid');
-      } else if (generation <= BigInt(e.base.revision.generation) || born >= ordinal || String(x.revision_id) === e.base.revision.revisionId) {
+      } else if (generation !== BigInt(e.base.revision.generation) + 1n || born >= ordinal || String(x.revision_id) === e.base.revision.revisionId) {
         throw new JourneySeedError('admitted-member-revision-invalid');
       }
       if (String(x.scope_id) !== r.scope.scopeId || String(x.version_scope_id) !== r.scope.scopeId) throw new JourneySeedError('admitted-member-scope-mismatch');
@@ -1127,11 +1140,17 @@ export function createSeedLifecycle(env: SeedEnv) {
     for (let i = 0; i < paths.length; i += limit) out.push(paths.slice(i, i + limit));
     return out;
   };
-  async function ownerEpoch(ownerId: AccountId): Promise<number> {
-    return withSession('owner-epoch', async (s) => Number(one((await s.query(`SELECT epoch FROM fixture_owner WHERE id = $1`, [ownerId])).rows, 'owner-row-not-found').epoch));
+  /** Active grant epoch read from SQL; a missing/non-active grant refuses (nothing to revoke). */
+  async function grantEpoch(setId: UUID, attachmentId: UUID): Promise<number> {
+    return withSession('grant-epoch', async (s) => {
+      const r = one((await s.query(
+        `SELECT state, epoch FROM library_attachment_grant WHERE set_id = $1::uuid AND attachment_id = $2::uuid`, [setId, attachmentId])).rows, 'grant-row-not-found');
+      if (String(r.state) !== 'active') throw new JourneySeedError('grant-not-active');
+      return Number(r.epoch);
+    });
   }
   const publishW2 = (w1: AdmittedReference, caseId: string): Promise<AdmittedReference> =>
-    reserveReference(caseId, successorOf(w1, memberAt(w1, W_PATHS.readme), 'W2', 'World', 'world two', [{ path: W_PATHS.rivers, title: 'Rivers', body: 'rivers two' }]))
+    reserveReference(caseId, successorOf(w1, memberAt(w1, W_PATHS.readme), 'W2', 'World', W2_README_BODY, [{ path: W_PATHS.rivers, title: 'Rivers', body: 'rivers two' }]))
       .then((r) => admitReference(r))
       .then((w2) => {
         if (w2.delta.revised.length !== 1 || w2.delta.added.length !== 1) throw new JourneySeedError('successor-delta-shape');
@@ -1159,9 +1178,17 @@ export function createSeedLifecycle(env: SeedEnv) {
     return {
       caseId, w1, w2, a, b, delta: w2.delta, oldView: a.view, w2View: b.view, attachmentId, w2AttachmentId, filterPrefix, limit,
       expectedFilteredPages, readHandle, foreignHandle,
-      revokeReadAuthority: async () => {
-        const epoch = await ownerEpoch(a.ctx.ownerId);
-        await managed(a.ctx.composed, CONTROL_POLICY, (tx) => ops.revokeOwner(tx, a.ctx.ownerId, epoch));
+      revokeReadAuthority: async (): Promise<RevokeReceipt> => {
+        const setId = a.view.attachments.id;
+        const expectedEpoch = await grantEpoch(setId, attachmentId);
+        const c = a.ctx;
+        const returned = await managed(c.composed, CONTROL_POLICY, async (tx) => {
+          await ops.lockGate(tx);
+          return c.composed.service.reference.revokeAttachment(
+            tx, { ownerId: c.scope.ownerId, campaignId: c.scope.campaignId }, setId, attachmentId, expectedEpoch,
+          );
+        });
+        return { setId, attachmentId, expectedEpoch, returned };
       },
     };
   }

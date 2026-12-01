@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { LibraryError } from '@offscreen/library/server';
 import { originalOpening, originalReference, originalOperationReservation } from '../dist/server/identity-codec.js';
 import { canonicalKnowledgeViewText, fixtureSha256Hex } from '../test-dist/fixtures/canonical.js';
 import { commitmentFixtureBody, commitmentFixtureResult } from '../test-dist/fixtures/mission.js';
 import { consultationFromReadOutput } from '../test-dist/fixtures/lifecycle-checks.js';
-import { createSeedLifecycle, ScopeAllocator, seedUuid, NORMAL_FIXTURE_BUDGET, reserveReferenceFromData, reserveOpeningFromData } from '../test-dist/fixtures/native-seeds.js';
+import { W1_README_BODY, W2_README_BODY, createSeedLifecycle, ScopeAllocator, seedUuid, NORMAL_FIXTURE_BUDGET, reserveReferenceFromData, reserveOpeningFromData } from '../test-dist/fixtures/native-seeds.js';
 import { CAPACITY_CONTRACT } from '../test-dist/fixtures/native-capacity.js';
 import { nativeWritePolicy } from '../test-dist/fixtures/native-policy.js';
 
@@ -513,8 +514,19 @@ function scenarioRig({ scopes = 3, orig = {} } = {}) {
     return adm(tx, svc, input);
   };
   const oc = o.env.compose;
+  o.state.grant = { state: 'active', epoch: 1 };
+  o.state.revokeCalls = [];
   o.env.compose = (id) => {
     const c = oc(id);
+    c.service.reference = { ...c.service.reference, revokeAttachment: async (tx, campaign, setId, attachmentId, expectedEpoch) => {
+      assert.equal(o.state.txOpen, 1, 'revoke runs inside ONE managed caller tx');
+      o.log.push('revokeAttachment');
+      o.state.revokeCalls.push({ campaign, setId, attachmentId, expectedEpoch });
+      if (o.state.grant.state !== 'active' || expectedEpoch !== o.state.grant.epoch) throw new LibraryError('conflict');
+      void tx;
+      o.state.grant = { state: 'revoked', epoch: expectedEpoch + 1 };
+      return { attachmentId, epoch: expectedEpoch + 1, state: 'revoked' };
+    } };
     c.authority = { tag: 'authority', lockOpening: async (tx, intentId) => {
       o.log.push(`lockOpening:${intentId}`); assert.equal(o.state.txOpen, 1, 'authority read in a managed tx');
       const d = o.state.opens[intentId];
@@ -523,7 +535,7 @@ function scenarioRig({ scopes = 3, orig = {} } = {}) {
     return c;
   };
   const q = o.env.openSql;
-  o.env.openSql = async (label) => { const s = await q(label); const query = s.query; return { ...s, query: async (text, v) => (text.includes('SELECT epoch FROM fixture_owner') ? { rows: [{ epoch: 0 }] } : query(text, v)) }; };
+  o.env.openSql = async (label) => { const s = await q(label); const query = s.query; return { ...s, query: async (text, v) => (text.includes('FROM library_attachment_grant') ? { rows: [{ state: o.state.grant.state, epoch: o.state.grant.epoch }] } : query(text, v)) }; };
   Object.assign(o.env.ops, orig);
   o.lc = createSeedLifecycle(o.env); // ops are captured at creation: build after wrapping
   return o;
@@ -576,18 +588,47 @@ test('seedHistory: W1 + Story A (W1) + W2 on the exact W1 predecessor (SQL delta
   assert.ok(i('browse:world/') > i('admitOpening'));
 });
 
-test('seedHistory control: revocation is the REAL fixture owner-disable in its own managed tx (gate then owner; no raw state rewrite)', async () => {
+test('seedHistory control: revocation is the ACTUAL service.reference.revokeAttachment caller tx with the SQL-captured grant epoch (no owner disable, no raw rewrite)', async () => {
   const o = scenarioRig();
   const h = await o.lc.seedHistoryScenario('case-1');
   const n = o.log.length;
-  await h.revokeReadAuthority();
+  const receipt = await h.revokeReadAuthority();
   const tail = o.log.slice(n);
-  const sqlTail = tail.filter((l) => /^(tx-|sql:)/.test(l));
+  const sqlTail = tail.filter((l) => /^(tx-|sql:|revokeAttachment)/.test(l));
   assert.equal(sqlTail[0], 'tx-begin:library.fixture-control');
   assert.equal(sqlTail.at(-1), 'tx-end');
-  assert.ok(sqlTail.indexOf('sql:SELECT fixture_allocation') < sqlTail.indexOf('sql:UPDATE fixture_owner'), 'gate before owner update');
-  assert.equal(sqlTail.filter((l) => l.startsWith('sql:UPDATE')).length, 1);
-  assert.ok(!sqlTail.some((l) => /fixture_publisher_permission|library_/.test(l)));
+  assert.ok(sqlTail.indexOf('sql:SELECT fixture_allocation') < sqlTail.indexOf('revokeAttachment'), 'gate lock first, then the real revoke');
+  assert.ok(!sqlTail.some((l) => /fixture_owner|UPDATE/.test(l)), 'no owner disable / row rewrite');
+  assert.equal(o.state.revokeCalls.length, 1);
+  const call = o.state.revokeCalls[0];
+  assert.deepEqual(call.campaign, { ownerId: h.a.scope.ownerId, campaignId: h.a.scope.campaignId });
+  assert.equal(call.setId, h.a.view.attachments.id);
+  assert.equal(call.attachmentId, h.attachmentId);
+  assert.equal(call.expectedEpoch, 1, 'epoch captured from the SQL grant row');
+  assert.deepEqual(receipt, { setId: h.a.view.attachments.id, attachmentId: h.attachmentId, expectedEpoch: 1, returned: { attachmentId: h.attachmentId, epoch: 2, state: 'revoked' } });
+  assert.deepEqual(o.state.grant, { state: 'revoked', epoch: 2 });
+  assert.deepEqual(o.state.txPolicies.at(-1), nativeWritePolicy('library.fixture-control'));
+  // a non-active grant (already revoked) refuses before any effect
+  const n2 = o.log.length;
+  await assert.rejects(() => h.revokeReadAuthority(), { code: 'grant-not-active' });
+  assert.ok(!o.log.slice(n2).some((l) => l.startsWith('tx-begin')));
+});
+
+test('seedHistory README bodies are exactly "world one" (W1) and "world two" (W2 revised member)', async () => {
+  assert.equal(W1_README_BODY, 'world one'); assert.equal(W2_README_BODY, 'world two');
+  const o = scenarioRig();
+  const h = await o.lc.seedHistoryScenario('case-1');
+  assert.equal(h.w1.reserved.data.entries.find((e) => e.path === 'world/README.md').body, 'world one');
+  assert.equal(h.w2.reserved.data.entries.find((e) => e.path === 'world/README.md').body, 'world two');
+});
+
+test('seed readback requires a revised member generation of EXACTLY base + 1 (base + 2 and base itself are refused)', async () => {
+  for (const [name, gen] of [['base + 2', (base) => String(base + 2)], ['base', (base) => String(base)]]) {
+    const o = scenarioRig();
+    const qBase = o.env.openSql;
+    o.env.openSql = async (l) => { const s = await qBase(l); const q = s.query; return { ...s, query: async (t, v) => { const r = await q(t, v); if (t.includes('FROM library_member_slot') && o.state.refData.parent !== null) r.rows = r.rows.map((x) => { const e = o.state.refData.entries.find((y) => y.slotId === x.slot_id); return e.base ? { ...x, generation: gen(Number(e.base.revision.generation)) } : x; }); return r; } }; };
+    await assert.rejects(() => o.lc.seedHistoryScenario('case-1'), { code: 'admitted-member-revision-invalid' }, name);
+  }
 });
 
 test('seedHistory refuses before any effect when the scope pool cannot cover world + A + B', async () => {

@@ -93,59 +93,98 @@ function authorizedTarget() {
   return T.authorizeTarget({ ...body, manifestDigest: T.computeManifestDigest(body) }, 'run', { hasJournal: false });
 }
 
-/** Recording host: real wrapDatabase barrier + real runFixtureInvocation ordinals; stub service/SQL. */
-function recHost({ scenario = true, ledger = true, body = { ok: true, reason: 'ok' } } = {}) {
+/**
+ * Recording host: real wrapDatabase barrier + real runFixtureInvocation ordinals; stub service/SQL rows.
+ * `k` knobs make the stub rows/behavior DIFFER from the happy-path constants so the real executors must FAIL/HOLD.
+ */
+function recHost({ scenario = true, ledger = true, body = { ok: true, reason: 'ok' }, k = {} } = {}) {
   const log = [];
-  const st = { revoked: false, gets: 0 };
+  const st = { revoked: false, gets: 0, grant: { state: 'active', epoch: 1 }, ownerEpoch: 0 };
   const registry = new Map();
-  const W1 = ['world/README.md'];
-  const ALL = ['world/README.md', 'world/rivers.md'];
+  const root = (id) => ({ libraryId: 'lib', rootId: id, digest: `d${id}`, format: 'library.root.v1' });
+  const m1 = { path: 'world/README.md', slotId: 'slot1', versionId: 'v1', documentId: 'doc1', revisionId: 'rev1', generation: '1' };
+  const m2 = { path: 'world/README.md', slotId: 'slot1', versionId: 'v2', documentId: 'doc1', revisionId: 'rev2', generation: '2' };
+  const mR = { path: 'world/rivers.md', slotId: 'slotR', versionId: 'vR', documentId: 'docR', revisionId: 'revR', generation: '1' };
+  const desc = (m, att, rev) => ({ path: m.path, handle: { attachmentId: att, memberVersionId: m.versionId }, revision: { documentId: m.documentId, revisionId: rev ?? m.revisionId, generation: Number(m.generation) } });
+  const SHELF_A = [
+    { attachmentId: 'storyA', alias: 'story', purpose: 'story', root: root('storyRootA') },
+    { attachmentId: 'attA', alias: 'world', purpose: 'world', releaseId: 'relW1', label: 'W1', root: root(k.shelfWrongRoot ? 'rootW2' : 'rootW1') },
+  ];
+  const SHELF_B = [
+    { attachmentId: 'storyB', alias: 'story', purpose: 'story', root: root('storyRootB') },
+    { attachmentId: 'attB', alias: 'world', purpose: 'world', releaseId: 'relW2', label: 'W2', root: root('rootW2') },
+  ];
+  const all = (att) => (att === 'attB' ? [desc(m2, 'attB'), desc(mR, 'attB')] : [desc(m1, 'attA', k.aRevisionWrong ? 'revX' : undefined)]);
   const pageOf = (i, q) => {
-    const src = (i.attachmentId === 'attB' ? ALL : W1).filter((p) => p.startsWith(i.prefix) && (q === undefined || p.includes(q)));
+    const src = all(i.attachmentId).filter((d) => d.path.startsWith(i.prefix) && (q === undefined || d.path.includes(q)));
     const start = i.continuation ? Number(i.continuation) : 0;
-    return { entries: src.slice(start, start + i.limit).map((path) => ({ path })), continuation: start + i.limit < src.length ? String(start + i.limit) : null };
+    return { entries: src.slice(start, start + i.limit), continuation: start + i.limit < src.length ? String(start + i.limit) : null };
   };
+  const textOf = (h) => (h.memberVersionId === 'v1' ? (k.aBody ?? 'world one') : h.memberVersionId === 'v2' ? (k.bBody ?? 'world two') : 'rivers two');
   const compose = ({ scenarioId, barrier }) => {
     const database = D.wrapDatabase({ db: {}, withClient: () => {}, checkConnection: () => {}, telemetrySnapshot: () => {}, close: async () => {}, transaction: async (_p, run) => run({}) }, barrier);
     const observations = { origin: [], originUnderTransaction: [], observerErrors: [] };
     const composed = { database, observations };
-    composed.service = { mission: () => ({
-      browse: async (i) => { log.push(['browse', i.query === undefined]); return pageOf(i, undefined); },
+    composed.service = { mission: ({ view }) => ({
+      listShelves: async () => { log.push(['listShelves', view.who]); if (k.discoveryOrigin) st.gets += 1; return view.who === 'B' ? SHELF_B : SHELF_A; },
+      browse: async (i) => { log.push(['browse', i.query === undefined]); if (k.discoveryOrigin) st.gets += 1; return pageOf(i, undefined); },
       find: async (i) => { log.push(['find', i.query]); return pageOf(i, i.query); },
       read: async (i) => {
         log.push(['read', scenarioId, i.handle]);
-        if (scenarioId === 'a2-scope-denial-zero-origin' && i.handle === 'hB') throw new LibraryError('not-eligible');
+        if (i.handle.attachmentId === 'attB' && view.who === 'A') throw new LibraryError(k.deniedCode ?? 'invalid-input');
         await database.transaction({ name: 'library.read' }, async () => {});
         st.gets += 1;
         const seq = st.gets;
         for (const event of ['send-start', 'send-settled', 'body-terminal']) observations.origin.push({ scopeId: 's1', sequence: seq, event, method: 'GET' });
         log.push(['d01-get', scenarioId]);
-        await database.transaction({ name: 'library.read' }, async () => { if (st.revoked) throw new LibraryError('not-eligible'); });
-        return { slice: { text: 'x' } };
+        await database.transaction({ name: 'library.read' }, async () => { if (st.revoked && !k.ignoreRevoke) throw new LibraryError('not-eligible'); });
+        if (st.revoked && k.recall) throw new LibraryError('not-eligible');
+        const mm = i.handle.memberVersionId === 'v1' ? m1 : i.handle.memberVersionId === 'v2' ? m2 : mR;
+        const text = st.revoked && k.alterContent ? 'altered' : textOf(i.handle);
+        return { descriptor: desc(mm, i.handle.attachmentId, i.handle.memberVersionId === 'v1' && k.aRevisionWrong ? 'revX' : undefined), slice: { text, offset: 0, actualLength: text.length, totalLength: text.length }, sliceSha256: `sha:${text}` };
       },
     }) };
     registry.set(composed, `comp-${registry.size + 1}`);
     return composed;
   };
-  const scenarioObj = { w1: { members: [{ path: 'world/README.md' }], rootId: 'rootW1', digest: 'dw1' }, w2: { delta: { added: [{ path: 'world/rivers.md' }] }, rootId: 'rootW2', digest: 'dw2' },
-    b: { scope: { s: 2 } }, w2View: { root: 'rootW2' }, w2AttachmentId: 'attB' };
-  const host = {
+  const w1 = { members: [m1], rootId: 'rootW1', digest: 'dw1', releaseId: 'relW1', label: 'W1', root: root('rootW1') };
+  const w2 = { members: [m2, mR], delta: { added: [mR] }, rootId: 'rootW2', digest: 'dw2', releaseId: 'relW2', label: 'W2', root: root('rootW2') };
+  const opened = (story, att, who) => ({ view: { who, storyRoot: root(`storyRoot${who}`) }, admitted: { reserved: { data: { storyAttachmentId: story, attachments: [{ attachmentId: att, alias: 'world', purpose: 'world' }] } } } });
+  const scenarioObj = { w1, w2, a: opened('storyA', 'attA', 'A'), b: opened('storyB', 'attB', 'B'),
+    b_scope: 1, w2View: { who: 'B' }, w2AttachmentId: 'attB' };
+  scenarioObj.b = { ...scenarioObj.b, scope: { s: 2 } };
+  const hostObj = {
     target: authorizedTarget(),
     openSession: async () => ({
-      query: async (t) => (/fixture_owner|fixture_publisher/.test(t) ? { rows: [{ id: 'o', enabled: !st.revoked, epoch: st.revoked ? 1 : 0 }] } : { rows: [{ n: 0 }] }),
+      query: async (t, v) => {
+        if (/FROM library_attachment_grant/.test(t)) return { rows: [{ ...st.grant }] };
+        if (/FROM library_member_version v/.test(t)) { const m = v[0] === 'v1' ? m1 : v[0] === 'v2' ? m2 : null; return { rows: m === null ? [] : [{ slot_id: m.slotId, version_id: m.versionId, document_id: m.documentId, revision_id: k.sqlRevisionWrong ? 'revSQL' : m.revisionId, generation: m.generation }] }; }
+        if (/FROM fixture_owner WHERE id/.test(t)) return { rows: [{ enabled: true, epoch: st.ownerEpoch }] };
+        if (/FROM fixture_owner/.test(t)) return { rows: [{ id: 'o', enabled: true, epoch: st.ownerEpoch }] };
+        if (/fixture_publisher/.test(t)) return { rows: [] };
+        return { rows: [{ n: 0 }] };
+      },
       close: async () => {},
     }),
     compose,
     originCounts: async () => ({ s1: { get: st.gets, head: 0, put: 0, other: 0 } }),
     seed: { seedHistory: async () => ({
-      scope: { s: 1 }, oldView: { root: 'rootW1' }, attachmentId: 'attA', filterPrefix: 'world/', limit: 1,
-      expectedFilteredPages: [['world/README.md']], readHandle: 'hA', foreignHandle: 'hB',
-      revokeReadAuthority: async () => { log.push(['revoke', st.gets]); st.revoked = true; },
+      scope: { ownerId: 'owner1', s: 1 }, oldView: { who: 'A', attachments: { id: 'setA' } }, attachmentId: 'attA', filterPrefix: 'world/', limit: 1,
+      expectedFilteredPages: [['world/README.md']], readHandle: { attachmentId: 'attA', memberVersionId: 'v1' }, foreignHandle: { attachmentId: 'attB', memberVersionId: 'vR' },
+      revokeReadAuthority: async () => {
+        const expectedEpoch = st.grant.epoch;
+        log.push(['revoke', st.gets]);
+        st.revoked = true;
+        const epoch = expectedEpoch + (k.epochBump ?? 1);
+        st.grant = { state: 'revoked', epoch };
+        if (k.ownerChange) st.ownerEpoch += 1;
+        return { setId: 'setA', attachmentId: 'attA', expectedEpoch, returned: { attachmentId: 'attA', epoch, state: 'revoked' } };
+      },
       ...(scenario ? { scenario: scenarioObj } : {}),
     }) },
     ...(ledger ? { ledger: { retained: () => [...registry].map(([composed, compositionId]) => ({ compositionId, composed })), compareBodyTerminal: (x) => { log.push(['cmp', x.sequence, x.originSequenceCutoff, x.requireTerminal]); return body; } } } : {}),
   };
-  return { host, log, st };
+  return { host: hostObj, log, st };
 }
 const def = (id) => NATIVE_HISTORY_CASES.find((c) => c.id === id);
 
@@ -199,6 +238,71 @@ describe('A2 executors against a recording host (recording-adapter proof, NOT na
     const fail = await runNativeHistoryCase(def('a2-read-revoke-before-final'), denied.host);
     assert.equal(fail.status, 'FAIL');
     assert.ok(!denied.log.some((l) => l[0] === 'revoke'));
+  });
+});
+
+describe('A2 oracles: recording-adapter EXECUTION with stub rows that differ from the happy path (NOT native)', () => {
+  const H = 'a2-historical-asof-filter-cursor';
+  const run = async (id, k) => runNativeHistoryCase(def(id), recHost({ k }).host);
+  it('historical happy path: exact shelves, exact descriptors vs SQL rows, bodies world one / world two, discovery origin 0', async () => {
+    const r = await run(H, {});
+    assert.equal(r.status, 'PASS', JSON.stringify(r));
+    assert.equal(r.observed.aReadBody, 'world one'); assert.equal(r.observed.bReadBody, 'world two');
+    assert.equal(r.observed.originOnDiscovery, 0);
+    assert.ok(r.observed.originOnContentRead >= 2, 'content reads are measured separately from discovery');
+  });
+  for (const [name, k, reason] of [
+    ['wrong README body', { aBody: 'world two' }, 'mismatch:aReadBody'],
+    ['wrong B README body', { bBody: 'world one' }, 'mismatch:bReadBody'],
+    ['wrong descriptor revision', { aRevisionWrong: true }, 'mismatch:aReadmeDescriptorExact'],
+    ['SQL row revision differs from retained member', { sqlRevisionWrong: true }, 'mismatch:aReadmeDescriptorExact'],
+    ['A shelf selects the wrong root', { shelfWrongRoot: true }, 'mismatch:aShelvesExact'],
+    ['extra origin in discovery', { discoveryOrigin: true }, 'mismatch:originOnDiscovery'],
+  ]) {
+    it(`historical FAILs on ${name}`, async () => {
+      const r = await run(H, k);
+      assert.equal(r.status, 'FAIL', JSON.stringify(r));
+      assert.equal(r.reason, reason);
+    });
+  }
+  it('denial FAILs when the crossed handle is refused with a different code than invalid-input', async () => {
+    const r = await run('a2-scope-denial-zero-origin', { deniedCode: 'not-eligible' });
+    assert.equal(r.status, 'FAIL'); assert.equal(r.reason, 'mismatch:refusalCode');
+    assert.equal((await run('a2-scope-denial-zero-origin', {})).observed.refusalCode, 'invalid-input');
+  });
+  it('revoke: exact grant row active -> revoked (epoch + 1), owner unchanged, control is the revokeAttachment receipt', async () => {
+    for (const id of ['a2-read-revoke-before-final', 'a2-read-revoke-after-final']) {
+      const r = await run(id, {});
+      assert.equal(r.status, 'PASS', JSON.stringify(r));
+      assert.equal(r.observed.grantBeforeActual, '{"state":"active","epoch":1}');
+      assert.equal(r.observed.grantAfterActual, '{"state":"revoked","epoch":2}');
+      assert.equal(r.observed.captureEpochFromSql, true);
+    }
+  });
+  for (const id of ['a2-read-revoke-before-final', 'a2-read-revoke-after-final']) {
+    it(`${id}: grant epoch not +1 FAILs`, async () => {
+      const r = await run(id, { epochBump: 2 });
+      assert.equal(r.status, 'FAIL'); assert.equal(r.reason, 'mismatch:grantEpochPlusOne');
+    });
+    it(`${id}: owner authorization changed FAILs`, async () => {
+      const r = await run(id, { ownerChange: true });
+      assert.equal(r.status, 'FAIL'); assert.equal(r.reason, 'mismatch:ownerAuthorizationUnchanged');
+    });
+  }
+  it('BEFORE-final: content returned despite the revoke FAILs; AFTER-final: recall or altered content FAILs', async () => {
+    const before = await run('a2-read-revoke-before-final', { ignoreRevoke: true });
+    assert.equal(before.status, 'FAIL'); assert.equal(before.reason, 'mismatch:returnedContent');
+    const recall = await run('a2-read-revoke-after-final', { recall: true });
+    assert.equal(recall.status, 'FAIL'); assert.equal(recall.reason, 'mismatch:returnedContent');
+    const alt = await run('a2-read-revoke-after-final', { alterContent: true });
+    assert.equal(alt.status, 'FAIL'); assert.equal(alt.reason, 'mismatch:contentMatchesPositive');
+  });
+  it('a seed without the revoke receipt (old void control) cannot PASS: HOLD/FAIL, never PASS', async () => {
+    const h = recHost();
+    const seed = h.host.seed.seedHistory;
+    h.host.seed.seedHistory = async () => ({ ...(await seed()), revokeReadAuthority: async () => { h.st.revoked = true; } });
+    const r = await runNativeHistoryCase(def('a2-read-revoke-before-final'), h.host);
+    assert.notEqual(r.status, 'PASS');
   });
 });
 

@@ -12,12 +12,12 @@
 import { createHash } from 'node:crypto';
 import { DatabaseTransactionError } from '@offscreen/db';
 import { nativeWritePolicy } from './native-policy.js';
-import type { MissionScope, UUID } from '@offscreen/library/contracts';
+import type { KnowledgeView, MissionScope, UUID } from '@offscreen/library/contracts';
 import { LibraryError } from '@offscreen/library/server';
 import type { ComposeFixtureInput, ComposeFixtureResult } from './composition.js';
 import type { MixedSuccessorScenario, NamespaceSwapScenario, SubstitutionScenario } from './native-seeds.js';
 import type { BodyTerminalComparison, OriginLedger } from './native-observations.js';
-import type { HistoryScenario } from './native-seeds.js';
+import type { HistoryScenario, RevokeReceipt, AdmittedMember, AdmittedReference, OpenedMission } from './native-seeds.js';
 import { runFixtureInvocation } from './composition.js';
 import type { FiniteBarrierController, FixtureBarrierEdge } from './fault-controller.js';
 import { createFiniteBarrierController } from './fault-controller.js';
@@ -124,8 +124,8 @@ export type NativeHistorySeed = Readonly<{
   limit: number;
   readHandle: unknown;
   foreignHandle: unknown;
-  /** Revoke read authority for the scope owner in an independent control transaction. */
-  revokeReadAuthority: () => Promise<void>;
+  /** The ACTUAL service.reference.revokeAttachment caller transaction (own managed tx), with the SQL-captured grant epoch. */
+  revokeReadAuthority: () => Promise<RevokeReceipt>;
 }>;
 export type NativeMixedSuccessorSeed = Readonly<{
   predecessor: NativeIntentSeed;
@@ -391,20 +391,22 @@ export function originDeltas(
 const sumAbs = (d: Readonly<Record<string, number>>): number => Object.values(d).reduce((n, x) => n + Math.abs(x), 0);
 const pathsOf = (entries: readonly unknown[]): string[] => entries.map((e) => String((e as { path?: string }).path));
 
-type PagedRun = Readonly<{ pages: string[][]; terminated: boolean }>;
+type PagedRun = Readonly<{ pages: string[][]; terminated: boolean; descriptors: readonly unknown[] }>;
 async function runPages(
   caseId: string,
   fetchPage: (continuation: unknown) => Promise<{ entries: readonly unknown[]; continuation: unknown }>,
 ): Promise<PagedRun> {
   const pages: string[][] = [];
+  const descriptors: unknown[] = [];
   let cursor: unknown;
   for (let guard = 0; guard < 64; guard += 1) {
     const page = await runFixtureInvocation(caseId, () => fetchPage(cursor));
     pages.push(pathsOf(page.entries));
-    if (page.continuation === null) return { pages, terminated: true };
+    descriptors.push(...page.entries);
+    if (page.continuation === null) return { pages, terminated: true, descriptors };
     cursor = page.continuation;
   }
-  return { pages, terminated: false };
+  return { pages, terminated: false, descriptors };
 }
 const chunk = (paths: readonly string[], limit: number): string[][] => {
   const out: string[][] = [];
@@ -423,6 +425,49 @@ export async function grantSnapshot(control: NativeSql): Promise<string> {
 
 const FIND_LITERAL = 'README';
 
+const README = 'world/README.md';
+type RootLike = Readonly<{ libraryId: unknown; rootId: unknown; digest: unknown; format: unknown }>;
+const pickRoot = (r: RootLike | undefined): unknown => (r === undefined ? undefined : { libraryId: r.libraryId, rootId: r.rootId, digest: r.digest, format: r.format });
+/** Canonical projection of a Shelf (story or reference) so expected and actual are compared as exact JSON. */
+const pickShelf = (x: Record<string, unknown>): string => JSON.stringify({
+  attachmentId: x.attachmentId, alias: x.alias, purpose: x.purpose, releaseId: x.releaseId, label: x.label, root: pickRoot(x.root as RootLike | undefined),
+});
+function expectedShelves(o: OpenedMission, w: AdmittedReference): string {
+  const d = o.admitted.reserved.data;
+  const att = d.attachments[0]!;
+  return pickShelvesJson([
+    { attachmentId: d.storyAttachmentId, alias: 'story', purpose: 'story', root: o.view.storyRoot },
+    { attachmentId: att.attachmentId, alias: att.alias, purpose: att.purpose, releaseId: w.releaseId, label: w.label, root: w.root },
+  ]);
+}
+type SqlMember = Readonly<{ slotId: string; versionId: string; documentId: string; revisionId: string; generation: string }>;
+async function sqlMember(control: NativeSql, versionId: string): Promise<SqlMember | null> {
+  const { rows } = await control.query(
+    `SELECT s.id AS slot_id, v.id AS version_id, s.document_id AS document_id, v.revision_id AS revision_id, v.generation AS generation
+       FROM library_member_version v JOIN library_member_slot s ON s.library_id = v.library_id AND s.id = v.slot_id WHERE v.id = $1::uuid`, [versionId]);
+  const r = rows[0];
+  if (rows.length !== 1 || r === undefined) return null;
+  return { slotId: String(r.slot_id), versionId: String(r.version_id), documentId: String(r.document_id), revisionId: String(r.revision_id), generation: String(r.generation) };
+}
+const sameMember = (row: SqlMember | null, m: AdmittedMember): boolean =>
+  row !== null && row.slotId === m.slotId && row.versionId === m.versionId && row.documentId === m.documentId
+  && row.revisionId === m.revisionId && BigInt(row.generation) === BigInt(m.generation);
+type DescLike = Readonly<{ path?: unknown; handle?: { attachmentId?: unknown; memberVersionId?: unknown }; revision?: { documentId?: unknown; revisionId?: unknown; generation?: unknown } }>;
+const descriptorIs = (d: unknown, m: AdmittedMember, attachmentId: string): boolean => {
+  const x = d as DescLike | undefined;
+  return x !== undefined && x.path === m.path && x.handle?.attachmentId === attachmentId && x.handle?.memberVersionId === m.versionId
+    && x.revision?.documentId === m.documentId && x.revision?.revisionId === m.revisionId && String(x.revision?.generation) === m.generation;
+};
+/** Explicit content read; a typed refusal is reported as error:<code> so the body oracle FAILs instead of throwing. */
+async function contentRead(caseId: string, read: () => Promise<unknown>): Promise<Readonly<{ text: string; desc: unknown }>> {
+  try {
+    const r = (await runFixtureInvocation(caseId, read)) as { slice?: { text?: unknown }; descriptor?: unknown };
+    return { text: String(r.slice?.text), desc: r.descriptor };
+  } catch (error) {
+    return { text: `error:${errorCode(error)}`, desc: undefined };
+  }
+}
+
 async function executeHistorical(host: NativeCaseHost): Promise<NativeObservations> {
   const caseId = 'a2-historical-asof-filter-cursor';
   return withSessions(host, async (control) => {
@@ -433,8 +478,11 @@ async function executeHistorical(host: NativeCaseHost): Promise<NativeObservatio
     const composedB = host.compose({ scenarioId: `${caseId}-b`, barrier: null, variant: 'original' });
     const missionA = composedA.service.mission({ scope: seed.scope, view: seed.oldView as never });
     const missionB = composedB.service.mission({ scope: sc.b.scope, view: sc.w2View as never });
+    // ---- DISCOVERY (listShelves/browse/find): scoped zero-origin delta, measured on its own.
     const rowsBefore = await countRows(control);
     const originBefore = await host.originCounts();
+    const shelvesA = await runFixtureInvocation(caseId, () => missionA.listShelves() as Promise<readonly unknown[]>);
+    const shelvesB = await runFixtureInvocation(`${caseId}-b`, () => missionB.listShelves() as Promise<readonly unknown[]>);
     const base = { attachmentId: seed.attachmentId, prefix: seed.filterPrefix, limit: seed.limit };
     // browse = empty query (no query field); find = explicit NONBLANK literal.
     const browse = await runPages(caseId, (c) =>
@@ -443,14 +491,25 @@ async function executeHistorical(host: NativeCaseHost): Promise<NativeObservatio
       missionA.find({ ...base, query: FIND_LITERAL, ...(c === undefined ? {} : { continuation: c as never }) } as never) as never);
     const bBrowse = await runPages(`${caseId}-b`, (c) =>
       missionB.browse({ attachmentId: sc.w2AttachmentId, prefix: seed.filterPrefix, limit: 32, ...(c === undefined ? {} : { continuation: c as never }) } as never) as never);
+    const rowD = rowDeltas(rowsBefore, await countRows(control));
+    const discovery = originDeltas(originBefore, await host.originCounts());
+    // ---- retained identities (SQL readback) and the actual README descriptors
     const w1Paths = sc.w1.members.map((m) => m.path).filter((p) => p.startsWith(seed.filterPrefix)).sort(byPathOrder);
     const w2Paths = [...w1Paths, ...sc.w2.delta.added.map((m) => m.path)].filter((p) => p.startsWith(seed.filterPrefix)).sort(byPathOrder);
     const expectedFind = chunk(w1Paths.filter((p) => p.includes(FIND_LITERAL)), seed.limit);
     const flat = (p: PagedRun): string[] => p.pages.flat();
-    const viewA = JSON.stringify(seed.oldView);
-    const viewB = JSON.stringify(sc.w2View);
-    const rowD = rowDeltas(rowsBefore, await countRows(control));
-    const originD = originDeltas(originBefore, await host.originCounts());
+    const m1 = sc.w1.members.find((m) => m.path === README);
+    const m2 = sc.w2.members.find((m) => m.path === README);
+    if (m1 === undefined || m2 === undefined) return {};
+    const dA = browse.descriptors.find((d) => (d as DescLike).path === README);
+    const dB = bBrowse.descriptors.find((d) => (d as DescLike).path === README);
+    const rowA = await sqlMember(control, m1.versionId);
+    const rowB = await sqlMember(control, m2.versionId);
+    // ---- explicit CONTENT reads (may send origin GETs): separate scoped origin delta.
+    const contentBefore = await host.originCounts();
+    const aRead = await contentRead(caseId, () => missionA.read({ handle: (dA as DescLike | undefined)?.handle as never, offset: 0, length: 64 }) as never);
+    const bRead = await contentRead(`${caseId}-b`, () => missionB.read({ handle: (dB as DescLike | undefined)?.handle as never, offset: 0, length: 64 }) as never);
+    const content = originDeltas(contentBefore, await host.originCounts());
     return {
       pagesMatchExpected: sameJson(browse.pages, seed.expectedFilteredPages),
       findPagesMatchExpected: sameJson(find.pages, expectedFind),
@@ -458,20 +517,35 @@ async function executeHistorical(host: NativeCaseHost): Promise<NativeObservatio
       findTerminated: find.terminated,
       pageSizesWithinLimit: [...browse.pages, ...find.pages].every((p) => p.length <= seed.limit),
       aListsOnlyW1Paths: sameJson(flat(browse), w1Paths),
-      aSelectsW1Root: (viewA.includes(sc.w1.rootId) || viewA.includes(sc.w1.digest)) && !viewA.includes(sc.w2.rootId),
       bListsW2Paths: sameJson(flat(bBrowse), w2Paths),
-      bSelectsW2Root: viewB.includes(sc.w2.rootId) || viewB.includes(sc.w2.digest),
+      aShelvesExact: pickShelvesJson(shelvesA) === expectedShelves(sc.a, sc.w1),
+      bShelvesExact: pickShelvesJson(shelvesB) === expectedShelves(sc.b, sc.w2),
+      aShelvesActual: pickShelvesJson(shelvesA),
+      bShelvesActual: pickShelvesJson(shelvesB),
+      aShelfAttachmentIsSeed: sc.a.admitted.reserved.data.attachments[0]!.attachmentId === seed.attachmentId,
+      aReadmeHandleIsSeedHandle: sameJson((dA as DescLike | undefined)?.handle, seed.readHandle),
+      aReadmeDescriptorExact: descriptorIs(dA, m1, seed.attachmentId) && sameMember(rowA, m1),
+      bReadmeDescriptorExact: descriptorIs(dB, m2, sc.w2AttachmentId) && sameMember(rowB, m2),
+      readmeRevisedNotCopied: m1.slotId === m2.slotId && m1.documentId === m2.documentId && m1.versionId !== m2.versionId
+        && m1.revisionId !== m2.revisionId && BigInt(m2.generation) === BigInt(m1.generation) + 1n,
+      aReadBody: aRead.text,
+      bReadBody: bRead.text,
+      aReadDescriptorExact: descriptorIs(aRead.desc, m1, seed.attachmentId),
+      bReadDescriptorExact: descriptorIs(bRead.desc, m2, sc.w2AttachmentId),
       pageCount: browse.pages.length,
       pagesActual: JSON.stringify(browse.pages),
       findPagesActual: JSON.stringify(find.pages),
       rowDelta: sumAbs(rowD),
       rowDeltaActual: JSON.stringify(rowD),
-      originOnDiscovery: originD.total,
-      originDeltaByScope: JSON.stringify(originD.byScope),
+      originOnDiscovery: discovery.total,
+      originDeltaByScope: JSON.stringify(discovery.byScope),
+      originOnContentRead: content.total,
+      contentOriginDeltaByScope: JSON.stringify(content.byScope),
       originUnderTransaction: noTxOrigin(composedA) + noTxOrigin(composedB),
     };
   });
 }
+const pickShelvesJson = (shelves: readonly unknown[]): string => JSON.stringify(shelves.map((x) => JSON.parse(pickShelf(x as Record<string, unknown>))));
 
 async function executeScopeDenial(host: NativeCaseHost): Promise<NativeObservations> {
   const caseId = 'a2-scope-denial-zero-origin';
@@ -487,14 +561,15 @@ async function executeScopeDenial(host: NativeCaseHost): Promise<NativeObservati
     const missionA = composedA.service.mission({ scope: seed.scope, view: seed.oldView as never });
     const rowsBefore = await countRows(control);
     const originBefore = await host.originCounts();
-    const code = await refusalOf(() =>
+    const refused = await refusalDetail(() =>
       runFixtureInvocation(caseId, () => missionA.read({ handle: seed.foreignHandle as never, offset: 0, length: 16 })));
+    const code = refused.code;
     const rowD = rowDeltas(rowsBefore, await countRows(control));
     const originD = originDeltas(originBefore, await host.originCounts());
     return {
       bPositiveReadAuthorized: bRead === 'no-refusal',
-      refusalCode: code === 'no-refusal' ? 'no-refusal' : 'refused',
-      refusalCodeActual: code,
+      refusalCode: code,
+      refusalIsLibraryError: libraryRefused(refused),
       originDelta: originD.total,
       originDeltaByScope: JSON.stringify(originD.byScope),
       rowDelta: sumAbs(rowD),
@@ -503,6 +578,23 @@ async function executeScopeDenial(host: NativeCaseHost): Promise<NativeObservati
   });
 }
 
+type GrantRow = Readonly<{ state: string; epoch: number }>;
+async function grantRow(control: NativeSql, setId: string, attachmentId: string): Promise<GrantRow | null> {
+  const { rows } = await control.query(
+    'SELECT state, epoch FROM library_attachment_grant WHERE set_id = $1::uuid AND attachment_id = $2::uuid', [setId, attachmentId]);
+  const r = rows[0];
+  return rows.length === 1 && r !== undefined ? { state: String(r.state), epoch: Number(r.epoch) } : null;
+}
+async function ownerRow(control: NativeSql, ownerId: string): Promise<string> {
+  const { rows } = await control.query('SELECT enabled, epoch FROM fixture_owner WHERE id = $1', [ownerId]);
+  const r = rows[0];
+  return rows.length === 1 && r !== undefined ? JSON.stringify({ enabled: r.enabled, epoch: Number(r.epoch) }) : 'missing';
+}
+const contentOf = (r: unknown): string => {
+  const x = r as { descriptor?: unknown; slice?: unknown; sliceSha256?: unknown };
+  return JSON.stringify({ descriptor: x.descriptor, slice: x.slice, sliceSha256: x.sliceSha256 });
+};
+
 function readRevokeCase(
   caseId: string,
   edge: FixtureBarrierEdge,
@@ -510,36 +602,60 @@ function readRevokeCase(
   return (host) =>
     withSessions(host, async (control) => {
       const seed = await host.seed.seedHistory(caseId);
+      const setId = (seed.oldView as KnowledgeView).attachments.id;
+      const ownerId = seed.scope.ownerId;
       const input = { handle: seed.readHandle as never, offset: 0, length: 16 };
       const readWith = (c: ComposeFixtureResult): Promise<unknown> =>
         c.service.mission({ scope: seed.scope, view: seed.oldView as never }).read(input);
-      // Original authorization is positive FIRST (own tagged invocation, no barrier).
+      // Original authorization is positive FIRST (own tagged invocation, no barrier); its exact content is the reference.
       const positive = host.compose({ scenarioId: `${caseId}-positive`, barrier: null, variant: 'original' });
-      const positiveCode = await refusalOf(() => runFixtureInvocation(`${caseId}-positive`, () => readWith(positive)));
+      let positiveCode = 'no-refusal';
+      let positiveContent: string | undefined;
+      try {
+        positiveContent = contentOf(await runFixtureInvocation(`${caseId}-positive`, () => readWith(positive)));
+      } catch (error) { positiveCode = errorCode(error); }
       const grantsBefore = await grantSnapshot(control);
+      const grantBefore = await grantRow(control, setId, seed.attachmentId);
+      const ownerBefore = await ownerRow(control, ownerId);
       const originBefore = await host.originCounts();
       const route = r(NATIVE_HISTORY_POLICIES.read, NATIVE_ORDINALS.read.finalRead, edge, 'pause', true);
       let controlRan = false;
       let originAtHold = -1;
+      let receipt: RevokeReceipt | undefined;
       const run = await pausedRun(caseId, route, host, readWith, async () => {
         originAtHold = originDeltas(originBefore, await host.originCounts()).total;
-        // The REAL grant/owner control from seedHistory, committing at the barrier edge.
-        await seed.revokeReadAuthority();
+        // The ACTUAL service.reference.revokeAttachment caller tx (not the owner disable), committing at the barrier edge.
+        receipt = await seed.revokeReadAuthority();
         controlRan = true;
       });
       const grantsAfter = await grantSnapshot(control);
+      const grantAfter = await grantRow(control, setId, seed.attachmentId);
+      const ownerAfter = await ownerRow(control, ownerId);
       const later = host.compose({ scenarioId: `${caseId}-later`, barrier: null, variant: 'original' });
-      const laterCode = await refusalOf(() => runFixtureInvocation(`${caseId}-later`, () => readWith(later)));
+      const laterRefusal = await refusalDetail(() => runFixtureInvocation(`${caseId}-later`, () => readWith(later)));
+      const returned = receipt?.returned;
       const out: Record<string, NativeObservation> = {
         originalAuthorizationPositive: positiveCode === 'no-refusal',
         originAtHoldIsActualRead: originAtHold >= 1,
         controlCommittedAtBarrier: controlRan,
-        grantsChangedByControl: grantsBefore !== grantsAfter,
-        grantsBeforeActual: grantsBefore,
-        grantsAfterActual: grantsAfter,
+        grantActiveBefore: grantBefore?.state === 'active',
+        grantRevokedAfter: grantAfter?.state === 'revoked',
+        grantEpochPlusOne: grantBefore !== null && grantAfter !== null && grantAfter.epoch === grantBefore.epoch + 1,
+        captureEpochFromSql: receipt !== undefined && grantBefore !== null && receipt.expectedEpoch === grantBefore.epoch,
+        revokeCallerReceiptExact: receipt !== undefined && grantBefore !== null && receipt.setId === setId
+          && receipt.attachmentId === seed.attachmentId && returned?.attachmentId === seed.attachmentId
+          && returned?.state === 'revoked' && returned?.epoch === grantBefore.epoch + 1,
+        ownerAuthorizationUnchanged: ownerBefore !== 'missing' && ownerBefore === ownerAfter,
+        grantSnapshotUnchanged: grantsBefore === grantsAfter,
+        grantBeforeActual: JSON.stringify(grantBefore),
+        grantAfterActual: JSON.stringify(grantAfter),
+        ownerBeforeActual: ownerBefore,
+        ownerAfterActual: ownerAfter,
         returnedContent: run.result !== undefined,
+        contentMatchesPositive: run.result !== undefined && positiveContent !== undefined && contentOf(run.result) === positiveContent,
         refusalCode: run.error === undefined ? 'none' : errorCode(run.error),
-        laterReadRefused: laterCode !== 'no-refusal',
+        laterReadRefused: laterRefusal.code !== 'no-refusal',
+        laterRefusalCode: laterRefusal.code,
         originUnderTransaction: noTxOrigin(run.composed),
       };
       // Absent (HOLD) when no ledger exists; false/mismatch (FAIL) when the ledger denies the body terminal.
@@ -944,8 +1060,17 @@ export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
       D('browseTerminated', 'browse ended with a null continuation', true), D('findTerminated', 'find ended with a null continuation', true),
       D('pageSizesWithinLimit', 'every page within limit', true),
       D('aListsOnlyW1Paths', 'A lists exactly the old W1 root paths (no W2 additions, no fallback)', true),
-      D('aSelectsW1Root', 'A view selects the W1 root, not W2', true),
-      D('bListsW2Paths', 'B bound to W2 lists the new view paths', true), D('bSelectsW2Root', 'B view selects W2', true),
+      D('bListsW2Paths', 'B bound to W2 lists the new view paths', true),
+      D('aShelvesExact', 'A listShelves is exactly [story, W1 attachment/root id+digest/release/label] from the retained seed', true),
+      D('bShelvesExact', 'B listShelves is exactly [story, W2 attachment/root id+digest/release/label] from the retained seed', true),
+      D('aShelfAttachmentIsSeed', 'A W1 shelf attachment id equals the seed attachment id', true),
+      D('aReadmeHandleIsSeedHandle', 'discovered A README handle equals the seed read handle', true),
+      D('aReadmeDescriptorExact', 'A README descriptor revision/handle equal the retained W1 member and its SQL row (slot/version/document/revision)', true),
+      D('bReadmeDescriptorExact', 'B README descriptor revision/handle equal the retained W2 member and its SQL row', true),
+      D('readmeRevisedNotCopied', 'W2 README is the same slot/document, new version/revision, generation exactly W1 + 1', true),
+      D('aReadBody', 'A explicit content read returns the W1 README body', 'world one'),
+      D('bReadBody', 'B explicit content read returns the W2 README body', 'world two'),
+      D('aReadDescriptorExact', 'A read descriptor equals the retained W1 member', true), D('bReadDescriptorExact', 'B read descriptor equals the retained W2 member', true),
       zero('rowDelta', 'no row change from reads (scoped delta)'), zero('originOnDiscovery', 'no D01 read on discovery (scoped delta)'),
       zero('originUnderTransaction', 'no origin event inside a transaction'),
     ],
@@ -956,7 +1081,8 @@ export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
     routes: [], budget: BUDGET('a2-denial'), execute: executeScopeDenial,
     discriminators: [
       D('bPositiveReadAuthorized', 'B own handle through its W2 view is authorized first', true),
-      D('refusalCode', 'B handle against A view refused', 'refused'), zero('originDelta', 'zero scoped origin on the refused read'),
+      D('refusalCode', 'B handle against A view refused with invalid-input', 'invalid-input'), D('refusalIsLibraryError', 'typed LibraryError', true),
+      zero('originDelta', 'zero scoped origin on the refused read'),
       zero('rowDelta', 'no rows'), zero('originUnderTransaction', 'no origin in tx'),
     ],
   },
@@ -970,9 +1096,16 @@ export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
       D('originAtHoldIsActualRead', 'actual origin observed at hold (scoped delta)', true),
       D('bodyTerminalObserved', 'ledger proves real completed body-terminal before the grant recheck', true),
       D('controlCommittedAtBarrier', 'real grant control committed before the final read transaction', true),
-      D('grantsChangedByControl', 'exact grant rows/epochs changed by the control', true),
-      D('returnedContent', 'no content returned', false), D('refusalCode', 'refused not-eligible', 'not-eligible'),
-      D('laterReadRefused', 'control effective afterwards', true), zero('originUnderTransaction', 'no origin in tx'),
+      D('grantActiveBefore', 'library_attachment_grant row active before the control', true),
+      D('grantRevokedAfter', 'library_attachment_grant row revoked after the control', true),
+      D('grantEpochPlusOne', 'grant epoch exactly before + 1', true),
+      D('captureEpochFromSql', 'control captured the SQL grant epoch', true),
+      D('revokeCallerReceiptExact', 'actual revokeAttachment returned {attachment, revoked, epoch + 1}', true),
+      D('ownerAuthorizationUnchanged', 'fixture_owner enabled/epoch unchanged', true),
+      D('grantSnapshotUnchanged', 'owner and publisher permission rows unchanged', true),
+      D('returnedContent', 'no content returned', false), D('contentMatchesPositive', 'no content equal to the positive read', false),
+      D('refusalCode', 'refused not-eligible', 'not-eligible'),
+      D('laterReadRefused', 'control effective afterwards', true), D('laterRefusalCode', 'later read refused not-eligible', 'not-eligible'), zero('originUnderTransaction', 'no origin in tx'),
     ],
   },
   {
@@ -985,9 +1118,16 @@ export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
       D('originAtHoldIsActualRead', 'actual origin observed at hold (scoped delta)', true),
       D('bodyTerminalObserved', 'ledger proves real completed body-terminal', true),
       D('controlCommittedAtBarrier', 'real grant control committed after the final read transaction', true),
-      D('grantsChangedByControl', 'exact grant rows/epochs changed by the control', true),
-      D('returnedContent', 'authorized content returned', true), D('refusalCode', 'no refusal', 'none'),
-      D('laterReadRefused', 'control effective afterwards', true), zero('originUnderTransaction', 'no origin in tx'),
+      D('grantActiveBefore', 'library_attachment_grant row active before the control', true),
+      D('grantRevokedAfter', 'library_attachment_grant row revoked after the control', true),
+      D('grantEpochPlusOne', 'grant epoch exactly before + 1', true),
+      D('captureEpochFromSql', 'control captured the SQL grant epoch', true),
+      D('revokeCallerReceiptExact', 'actual revokeAttachment returned {attachment, revoked, epoch + 1}', true),
+      D('ownerAuthorizationUnchanged', 'fixture_owner enabled/epoch unchanged', true),
+      D('grantSnapshotUnchanged', 'owner and publisher permission rows unchanged', true),
+      D('returnedContent', 'authorized content returned', true), D('contentMatchesPositive', 'returned content exactly equals the pre-race positive read', true),
+      D('refusalCode', 'no refusal', 'none'),
+      D('laterReadRefused', 'control effective afterwards', true), D('laterRefusalCode', 'later read refused not-eligible', 'not-eligible'), zero('originUnderTransaction', 'no origin in tx'),
     ],
   },
   {
@@ -1042,7 +1182,8 @@ export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
     title: 'Swapped valid mappings refuse before any foreign origin probe',
     routes: [], budget: BUDGET('a3-opening-swap'), execute: swappedMapping('opening', 'a3-opening-swapped-mapping'),
     discriminators: [
-      D('refusalIsLibraryError', 'refused by a typed LibraryError', true), zero('foreignOriginProbes', 'zero GET/HEAD/PUT any scope (scoped delta)'),
+      D('refusalIsLibraryError', 'refused by a typed LibraryError', true), D('refusalCodeActual', 'namespace mismatch refuses with conflict', 'conflict'),
+      zero('foreignOriginProbes', 'zero GET/HEAD/PUT any scope (scoped delta)'),
       zero('rowDelta', 'no changed scope or charge'), zero('originUnderTransaction', 'no origin in tx'),
     ],
   },
@@ -1053,9 +1194,11 @@ export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
     discriminators: [
       D('bIssuerAuthorizedForB', 'B issuer positively authorized for B, distinct from A permission', true),
       D('issuerSwapApplied', 'decorator ran after REAL A authority and replaced only the issuer', true),
-      D('substitutionRefused', 'substituted issuer refused by production (typed LibraryError)', true), zero('rowDeltaOnRefusal', 'no rows (scoped)'),
+      D('substitutionRefused', 'substituted issuer refused by production (typed LibraryError)', true),
+      D('substitutionRefusalCodeActual', 'substituted issuer refused with conflict', 'conflict'), zero('rowDeltaOnRefusal', 'no rows (scoped)'),
       zero('originDeltaOnRefusal', 'SQL-only (scoped)'),
-      D('bPreparedAtARefused', "B's exact prepared ref refused at A's admission", true), zero('rowDeltaOnBPrepared', 'no rows (scoped)'),
+      D('bPreparedAtARefused', "B's exact prepared ref refused at A's admission", true),
+      D('bPreparedRefusalCodeActual', "B's prepared ref at A refused with conflict", 'conflict'), zero('rowDeltaOnBPrepared', 'no rows (scoped)'),
       zero('originDeltaOnBPrepared', 'SQL-only (scoped)'),
       D('originalAuthorizationAdmits', 'A original then admits fresh', true), zero('originUnderTransaction', 'no origin in tx'),
     ],
@@ -1093,6 +1236,7 @@ export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
       D('recordedDescriptorsDiffer', 'recorded complete descriptors of the two scopes differ', true),
       D('originalReplayAuthorized', 'original composition replays the retained preparation first', true),
       D('refusalIsLibraryError', 'swapped complete descriptor refused (typed LibraryError)', true),
+      D('refusalCodeActual', 'namespace mismatch refuses with conflict', 'conflict'),
       zero('foreignOriginProbes', 'zero origin, all scopes (scoped delta)'), zero('originDeltaOwnedScope', 'zero in the owned scope'),
       zero('originDeltaForeignScope', 'zero in the foreign scope'),
       zero('rowDelta', 'no rows'), D('recordedDescriptorsUnchanged', 'recorded descriptors unchanged', true),
