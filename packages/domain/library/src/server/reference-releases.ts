@@ -39,7 +39,7 @@ import {
   type NamespaceDescriptorTuple,
   type NamespaceResolver,
 } from '../internal/namespace.js';
-import { assertRowFits } from '../internal/row-accounting.js';
+import { assertProspectiveRowFits, assertRowFits } from '../internal/row-accounting.js';
 import {
   MAX_INT,
   PLACEHOLDER_SHA,
@@ -1679,9 +1679,11 @@ async function withdrawReleaseInPolicy(
           if (nextEpoch > INT31_MAX) {
             throw new LibraryError('conflict');
           }
+          const releaseChanges = { eligibility: 'withdrawn', epoch: nextEpoch };
+          assertProspectiveRowFits('library_release', release, releaseChanges);
           await libraryQuery(tx)
             .update(libraryRelease)
-            .set({ eligibility: 'withdrawn', epoch: nextEpoch })
+            .set(releaseChanges)
             .where(eq(libraryRelease.id, releaseId));
           return { releaseId, epoch: nextEpoch, state: 'withdrawn' };
         }
@@ -1758,9 +1760,11 @@ async function revokeAttachmentInCallerTx(
     if (nextEpoch > INT31_MAX) {
       throw new LibraryError('conflict');
     }
+    const grantChanges = { state: 'revoked', epoch: nextEpoch };
+    assertProspectiveRowFits('library_attachment_grant', grant, grantChanges);
     await libraryQuery(workTx)
       .update(libraryAttachmentGrant)
-      .set({ state: 'revoked', epoch: nextEpoch })
+      .set(grantChanges)
       .where(
         and(
           eq(libraryAttachmentGrant.setId, setId),

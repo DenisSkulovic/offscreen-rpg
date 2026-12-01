@@ -420,6 +420,7 @@ function applyStoredCharge(
 async function loadBudgetPartition(
   tx: Transaction,
   budgetId: UUID,
+  validateRetainedRows = false,
 ): Promise<BudgetPartition> {
   const rows = await libraryQuery(tx)
     .select()
@@ -427,6 +428,8 @@ async function loadBudgetPartition(
     .where(eq(libraryBudgetCharge.budgetId, budgetId));
   let partition = createBudgetPartition(budgetId);
   for (const row of rows) {
+    // Complete retained row (every persisted column; a missing column is corrupt).
+    if (validateRetainedRows) assertRowFits('library_budget_charge', row);
     partition = applyStoredCharge(partition, storedChargeFromRow(row));
   }
   return partition;
@@ -2499,13 +2502,22 @@ async function reserveContinuationOperationBudget(
     .where(eq(libraryFixtureBudget.id, budgetId));
 }
 
-async function verifyOpeningOperationCharge(
+export async function verifyOpeningOperationCharge(
   tx: Transaction,
   reservation: OperationReservation,
   operationId: UUID,
 ): Promise<void> {
   const budgetId = reservation.budgetId;
-  const partition = await loadBudgetPartition(tx, budgetId);
+  // Plain read inside the existing transaction: no new lock, lock order unchanged.
+  const [budgetRow] = await libraryQuery(tx)
+    .select()
+    .from(libraryFixtureBudget)
+    .where(eq(libraryFixtureBudget.id, budgetId));
+  if (budgetRow === undefined) {
+    throw new LibraryError('not-found');
+  }
+  assertRowFits('library_fixture_budget', budgetRow);
+  const partition = await loadBudgetPartition(tx, budgetId, true);
   const operationCharge = buildOpeningOperationCharge(
     {
       ...reservation,
