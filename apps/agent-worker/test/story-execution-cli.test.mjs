@@ -299,6 +299,7 @@ function catalog() {
     grants: new Set(),
     connect: false,
     usage: false,
+    otherSchemaCount: 0, // real projection: count(*)::int
     ended: 0,
     queries: [],
   };
@@ -367,7 +368,7 @@ function catalog() {
             db_temp: false,
             public_usage: c.usage,
             public_create: false,
-            other_schemas: [],
+            other_schema_count: c.otherSchemaCount,
           },
         ]);
       if (text.includes('AS grant_option'))
@@ -937,6 +938,104 @@ test('setup failure after the lease: borrowers closed, tombstone written, no sce
     () => runCli(argvFor(w), harness(w).adapters),
     /lease-exists/,
   );
+});
+
+const journalRecords = (w) =>
+  fs
+    .readFileSync(w.manifest.journalPath, 'utf8')
+    .trim()
+    .split('\n')
+    .map((l) => JSON.parse(l));
+
+test('D6-PGFIX preflight refusal is durable: no migration, DDL, grants, pool or scenario; unresolved tombstone kept', async () => {
+  for (const [value, code] of [
+    ['{}', 'db-privilege-unreadable'], // the former name[] string observed live
+    [null, 'db-privilege-unreadable'],
+    [2, 'db-runtime-excess-privilege'],
+  ]) {
+    const w = world();
+    const h = harness(w);
+    h.cat.otherSchemaCount = value;
+    await assert.rejects(
+      () => runCli(argvFor(w), h.adapters),
+      new RegExp(code),
+    );
+    const records = journalRecords(w);
+    const kinds = records.map((r) => r.kind);
+    assert.ok(kinds.includes('intent.db-preflight'));
+    const outcome = records.find((r) => r.kind === 'outcome.db-preflight');
+    assert.deepEqual(outcome.fields, {
+      intent: records.find((r) => r.kind === 'intent.db-preflight').seq,
+      ok: false,
+      reason: code,
+    });
+    for (const never of [
+      'db-migrate',
+      'db-fixture-ddl',
+      'db-grants',
+      'db-verify',
+      'runtime-identity',
+      'scenario',
+    ])
+      assert.ok(!kinds.some((k) => k.includes(never)), never);
+    const down = shutdownRecord(w);
+    assert.equal(down.fields.quiescent, false);
+    assert.ok(down.fields.unresolved >= 1);
+    assert.equal(leasePhase(w), 'unresolved');
+    assert.ok(
+      !h.calls.some(
+        (c) =>
+          c.startsWith('migrate') ||
+          c === 'db' ||
+          c.startsWith('suite-run') ||
+          c === 'compose',
+      ),
+    );
+    assert.equal(h.cat.grants.size, 0);
+    assert.equal(h.cat.relations.length, 0);
+    assert.equal(h.cat.ended, 2, 'migration sessions closed');
+    await assert.rejects(
+      () => runCli(argvFor(w), harness(w).adapters),
+      /lease-exists/,
+    );
+  }
+});
+
+test('D6-PGFIX an unwritable journal at setup failure still settles owned resources and marks the lease unresolved', async () => {
+  const w = world();
+  const h = harness(w);
+  h.cat.otherSchemaCount = '{}';
+  // The journal fd is closed underneath the runner when the preflight reads the catalog: every later append
+  // (preflight outcome, shutdown) fails and latches, as a full disk would.
+  const query = h.cat.client.query;
+  let broken = false;
+  h.cat.client.query = async (text, ...rest) => {
+    if (!broken && text.includes('AS extra_schemas')) {
+      broken = true;
+      for (const name of fs.readdirSync('/proc/self/fd')) {
+        try {
+          if (
+            fs.readlinkSync(`/proc/self/fd/${name}`) === w.manifest.journalPath
+          )
+            fs.closeSync(Number(name));
+        } catch {
+          /* fd already gone */
+        }
+      }
+    }
+    return query(text, ...rest);
+  };
+  await assert.rejects(
+    () => runCli(argvFor(w), h.adapters),
+    // a real unwritable journal never makes close() throw; with the fd closed underneath, close() reports EBADF
+    /db-privilege-unreadable|EBADF/,
+  );
+  assert.ok(broken);
+  assert.equal(leasePhase(w), 'unresolved');
+  assert.equal(h.cat.ended, 2);
+  const kinds = journalRecords(w).map((r) => r.kind);
+  assert.ok(!kinds.includes('outcome.db-preflight'));
+  assert.ok(!kinds.includes('outcome.shutdown'));
 });
 
 test('background database error after the run fails it', async () => {

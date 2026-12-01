@@ -762,8 +762,19 @@ export async function runCli(argv, adapters) {
 
   async function settleAfterSetupFailure() {
     await settleOwned();
+    const open = Math.max(1, unresolved.size);
     try {
-      await lease.markUnresolved(Math.max(1, unresolved.size));
+      // A failed setup is never quiescent; a journal failure here must not stop the lease being marked.
+      journal.outcome(
+        journal.intent('shutdown', { owned: 4, setup: 'failed' }),
+        'shutdown',
+        { quiescent: false, unresolved: open },
+      );
+    } catch {
+      /* latched or unwritable journal: lease marking below still runs */
+    }
+    try {
+      await lease.markUnresolved(open);
     } catch {
       /* lease stays 'admitted': never reusable either way */
     }

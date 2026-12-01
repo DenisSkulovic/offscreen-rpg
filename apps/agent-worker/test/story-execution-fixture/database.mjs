@@ -13,6 +13,24 @@ import {
   readFixtureSchemaSql,
 } from './schema.mjs';
 
+/** The only refusal codes preflight may journal; anything else is recorded as the generic failure code. */
+export const PREFLIGHT_REFUSAL_CODES = Object.freeze([
+  'db-session-identity-mismatch',
+  'db-owner-not-migration-role',
+  'db-role-identity-mismatch',
+  'db-runtime-role-privileged',
+  'db-runtime-role-membership',
+  'db-runtime-role-owns-objects',
+  'db-not-fresh',
+  'db-other-borrowers',
+  'db-privilege-unreadable',
+  'db-runtime-excess-privilege',
+  'db-runtime-preexisting-grant',
+  'db-relation-owner',
+  'db-identifier-invalid',
+]);
+export const PREFLIGHT_GENERIC_FAILURE = 'preflight-failed';
+
 export const DATABASE_NAME = 'offscreen_db_test';
 export const RUNTIME_POOL_MAX = 4;
 export const RUNTIME_QUEUE_LIMIT = 8;
@@ -107,10 +125,10 @@ const DB_SCHEMA_PRIV_SQL = `SELECT
   has_database_privilege($1::oid, current_database(), 'TEMP') AS db_temp,
   has_schema_privilege($1::oid, 'public', 'USAGE') AS public_usage,
   has_schema_privilege($1::oid, 'public', 'CREATE') AS public_create,
-  (SELECT coalesce(array_agg(nspname ORDER BY nspname), '{}') FROM pg_namespace
+  (SELECT count(*)::int FROM pg_namespace
      WHERE nspname <> 'public' AND (
        has_schema_privilege($1::oid, oid, 'CREATE')
-       OR (nspname NOT IN ${SYSTEM_SCHEMAS} AND has_schema_privilege($1::oid, oid, 'USAGE')))) AS other_schemas`;
+       OR (nspname NOT IN ${SYSTEM_SCHEMAS} AND has_schema_privilege($1::oid, oid, 'USAGE')))) AS other_schema_count`;
 const TABLE_PRIV_SQL = `SELECT n.nspname AS schema, c.relname AS name, c.relowner::int AS owner_oid,
   has_table_privilege($1::oid, c.oid, 'SELECT') AS "select",
   has_table_privilege($1::oid, c.oid, 'INSERT') AS "insert",
@@ -193,10 +211,12 @@ async function checkRoles(client, pg) {
 export async function verifyRuntimePrivileges(client, pg, { expectGranted }) {
   const [p] = await q(client, DB_SCHEMA_PRIV_SQL, [pg.runtimeRoleOid]);
   if (!p) refuse('db-privilege-unreadable');
+  // count(*)::int arrives as a JavaScript number from node-pg; anything else is an unreadable result, never zero.
+  if (!Number.isSafeInteger(p.other_schema_count) || p.other_schema_count < 0)
+    refuse('db-privilege-unreadable');
   if (p.db_create !== false || p.db_temp !== false || p.public_create !== false)
     refuse('db-runtime-excess-privilege');
-  if ((p.other_schemas ?? []).length !== 0)
-    refuse('db-runtime-excess-privilege');
+  if (p.other_schema_count !== 0) refuse('db-runtime-excess-privilege');
   if (p.connect !== expectGranted || p.public_usage !== expectGranted)
     refuse(expectGranted ? 'db-grant-missing' : 'db-runtime-preexisting-grant');
   const tables = await q(client, TABLE_PRIV_SQL, [pg.runtimeRoleOid]);
@@ -259,7 +279,25 @@ export async function installDatabase({ admission, deps }) {
 
   const client = await deps.makeClient('migration');
   try {
-    await preflightDatabase(client, pg);
+    const preflightId = journal.intent('db-preflight', {});
+    try {
+      await preflightDatabase(client, pg);
+    } catch (error) {
+      // Fixed reason only: never the driver message, SQL, parameters or credentials. A journal failure here
+      // must not mask the original refusal; the journal latches and the caller still settles and marks the lease.
+      const reason =
+        error instanceof TargetRefusal &&
+        PREFLIGHT_REFUSAL_CODES.includes(error.code)
+          ? error.code
+          : PREFLIGHT_GENERIC_FAILURE;
+      try {
+        journal.outcome(preflightId, 'db-preflight', { ok: false, reason });
+      } catch {
+        /* original failure wins */
+      }
+      throw error;
+    }
+    journal.outcome(preflightId, 'db-preflight', { ok: true });
     admission.recheckLease();
 
     const migrationConfig = {
