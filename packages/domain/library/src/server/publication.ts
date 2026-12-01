@@ -96,6 +96,20 @@ import {
   type NamespaceResolver,
 } from '../internal/namespace.js';
 import { lockSelectedReleasesForOpening, validateCurrentGrants } from '../internal/grants.js';
+import { assertProspectiveRowFits, assertRowFits } from '../internal/row-accounting.js';
+import {
+  MAX_INT,
+  PLACEHOLDER_SHA,
+  PLACEHOLDER_UUID,
+  assertBoundedExecutorId,
+  assertBudgetChargeRow,
+  assertBudgetSingletonUpdate,
+  assertOpeningPreparationUpdate,
+  assertPreparationUpdate,
+  maxPreparationRow,
+  precheckMaxShape,
+  precheckOpeningPreparationRow,
+} from '../internal/row-shapes.js';
 import { selectEvidenceMember } from '../internal/selection.js';
 import { libraryPolicy, useCallerTransaction } from '../internal/transaction.js';
 import {
@@ -666,7 +680,7 @@ async function reserveOpeningBudget(
   }
 
   partition = decision.partition;
-  await libraryQuery(tx).insert(libraryBudgetCharge).values({
+  const openingChargeRow = {
     id: parseUuid(randomUUID()),
     budgetId,
     chargeKind: openingCharge.kind,
@@ -675,8 +689,8 @@ async function reserveOpeningBudget(
     bindingDigest: openingCharge.digest,
     units: openingCharge.units,
     chargedBytes: BigInt(openingCharge.chargedBytes),
-  });
-  await libraryQuery(tx).insert(libraryBudgetCharge).values({
+  };
+  const operationChargeRow = {
     id: parseUuid(randomUUID()),
     budgetId,
     chargeKind: operationCharge.kind,
@@ -685,15 +699,22 @@ async function reserveOpeningBudget(
     bindingDigest: operationCharge.digest,
     units: operationCharge.units,
     chargedBytes: BigInt(operationCharge.chargedBytes),
-  });
+  };
+  const singletonChanges = {
+    openingCount: partition.openingKeyCount,
+    operationCount: partition.operationKeyCount,
+    writeUnitsCharged: partition.totalUnits,
+    logicalBytesCharged: partition.totalChargedBytes,
+  };
+  // LIB-E1-R06 T03: full charge rows and the full prospective singleton fit BEFORE any write.
+  assertBudgetChargeRow(openingChargeRow);
+  assertBudgetChargeRow(operationChargeRow);
+  assertBudgetSingletonUpdate(budgetRow, singletonChanges);
+  await libraryQuery(tx).insert(libraryBudgetCharge).values(openingChargeRow);
+  await libraryQuery(tx).insert(libraryBudgetCharge).values(operationChargeRow);
   await libraryQuery(tx)
     .update(libraryFixtureBudget)
-    .set({
-      openingCount: partition.openingKeyCount,
-      operationCount: partition.operationKeyCount,
-      writeUnitsCharged: partition.totalUnits,
-      logicalBytesCharged: partition.totalChargedBytes,
-    })
+    .set(singletonChanges)
     .where(eq(libraryFixtureBudget.id, budgetId));
 }
 
@@ -711,7 +732,7 @@ async function insertOpeningScopeIfAbsent(
     .from(libraryScope)
     .where(eq(libraryScope.id, scopeId));
   if (existing === undefined) {
-    await libraryQuery(tx).insert(libraryScope).values({
+    const scopeRow = {
       id: scopeId,
       kind: 'story',
       reservationIntentId: intentId,
@@ -719,7 +740,9 @@ async function insertOpeningScopeIfAbsent(
       namespaceDigest,
       deploymentId: config.deploymentId,
       bucket: config.bucket,
-    });
+    };
+    assertRowFits('library_scope', scopeRow);
+    await libraryQuery(tx).insert(libraryScope).values(scopeRow);
     return;
   }
   if (
@@ -734,19 +757,18 @@ async function insertOpeningScopeIfAbsent(
   }
 }
 
-async function insertOpeningPreparation(
-  tx: Transaction,
+function buildOpeningPreparationRow(
   binding: OpeningBinding,
   intentId: UUID,
   requestCanonical: string,
   requestDigest: Sha256,
   grantSelection: readonly GrantTuple[],
-): Promise<void> {
+) {
   const base = binding.reservation.base;
   if (base.kind !== 'opening') {
     throw new LibraryError('invalid-input');
   }
-  await libraryQuery(tx).insert(libraryOpeningPreparation).values({
+  return {
     id: intentId,
     reservedCampaignId: binding.reservation.scope.campaignId,
     ownerId: binding.ownerId,
@@ -768,7 +790,145 @@ async function insertOpeningPreparation(
     verifiedPreparationDigest: null,
     attemptCount: 0,
     permitState: buildOpeningPermitState(binding, requestCanonical),
+  };
+}
+
+/**
+ * LIB-E1-R06 T03: before ANY budget charge or origin, the complete maximum retained preparation row
+ * (all original per-item input, duplicated encoded values counted, both attempt records per item) and
+ * every eventual scope/collection/root/slot/version/attachment-set/attachment/grant row must fit.
+ * A separately legal input whose retained duplication exceeds the row cap is refused here.
+ */
+export function precheckOpeningRetainedRows(
+  binding: OpeningBinding,
+  intentId: UUID,
+  requestCanonical: string,
+  requestDigest: Sha256,
+  grantSelection: readonly GrantTuple[],
+  namespaceDescriptor: string,
+  config: NamespaceConfig,
+): void {
+  const base = binding.reservation.base;
+  if (base.kind !== 'opening') {
+    throw new LibraryError('invalid-input');
+  }
+  precheckOpeningPreparationRow(
+    buildOpeningPreparationRow(binding, intentId, requestCanonical, requestDigest, grantSelection),
+  );
+  const libraryId = binding.reservation.libraryId;
+  const scopeId = binding.reservation.namespace.storageScopeId;
+  precheckMaxShape('library_scope', {
+    id: scopeId,
+    kind: 'story',
+    reservationIntentId: intentId,
+    namespaceDescriptor,
+    namespaceDigest: binding.reservation.namespace.namespaceDigest,
+    deploymentId: config.deploymentId,
+    bucket: config.bucket,
   });
+  precheckMaxShape('library_collection', {
+    id: libraryId,
+    scopeId,
+    kind: 'story',
+    campaignId: binding.reservation.scope.campaignId,
+    ownerId: null,
+    referencePurpose: null,
+  });
+  const members: RootMemberDeltaInput[] = binding.entries.map((entry) => ({
+    memberId: entry.slotId,
+    versionId: entry.versionId,
+    path: entry.path,
+    scopeId,
+    revision: {
+      documentId: entry.documentId,
+      revisionId: parseSha256(PLACEHOLDER_SHA),
+      generation: Number.MAX_SAFE_INTEGER,
+    },
+    metadata: entry.metadata,
+    baseVersionId: null,
+  }));
+  const rootCommitment = commitmentRoot({
+    libraryId,
+    rootId: base.genesisRootId,
+    ordinal: 0,
+    parent: null,
+    kind: 'story',
+    scopeId,
+    resultingMemberCount: binding.entries.length,
+    members,
+  });
+  precheckMaxShape('library_root', {
+    libraryId,
+    ordinal: 0,
+    id: base.genesisRootId,
+    digest: PLACEHOLDER_SHA,
+    format: 'library.root.v1',
+    parentOrdinal: null,
+    parentId: null,
+    memberCount: binding.entries.length,
+    deltaMetadata: JSON.parse(rootCommitment.canonical) as unknown,
+  });
+  for (const entry of binding.entries) {
+    precheckMaxShape('library_member_slot', {
+      libraryId,
+      id: entry.slotId,
+      scopeId,
+      documentId: entry.documentId,
+      path: entry.path,
+      bornOrdinal: 0,
+    });
+    precheckMaxShape('library_member_version', {
+      libraryId,
+      slotId: entry.slotId,
+      ordinal: 0,
+      id: entry.versionId,
+      scopeId,
+      documentId: entry.documentId,
+      revisionId: PLACEHOLDER_SHA,
+      generation: BigInt(Number.MAX_SAFE_INTEGER),
+      title: entry.metadata.title,
+      role: entry.metadata.role,
+      authority: entry.metadata.authority,
+      visibility: entry.metadata.visibility,
+      provenance: entry.metadata.provenance,
+    });
+  }
+  precheckMaxShape('library_attachment_set', {
+    id: base.attachmentSetId,
+    storyLibraryId: libraryId,
+    digest: PLACEHOLDER_SHA,
+    format: 'library.attachments.v1',
+    storyAttachmentId: base.storyAttachmentId,
+  });
+  for (const attachment of binding.attachments) {
+    precheckMaxShape('library_attachment', {
+      setId: base.attachmentSetId,
+      id: attachment.attachmentId,
+      alias: attachment.alias,
+      purpose: attachment.purpose,
+      releaseId: attachment.releaseId,
+    });
+    precheckMaxShape('library_attachment_grant', {
+      setId: base.attachmentSetId,
+      attachmentId: attachment.attachmentId,
+      grantId: attachment.grantId,
+      state: 'active',
+      epoch: MAX_INT,
+    });
+  }
+}
+
+async function insertOpeningPreparation(
+  tx: Transaction,
+  binding: OpeningBinding,
+  intentId: UUID,
+  requestCanonical: string,
+  requestDigest: Sha256,
+  grantSelection: readonly GrantTuple[],
+): Promise<void> {
+  const row = buildOpeningPreparationRow(binding, intentId, requestCanonical, requestDigest, grantSelection);
+  assertRowFits('library_opening_preparation', row);
+  await libraryQuery(tx).insert(libraryOpeningPreparation).values(row);
 }
 
 export async function reserveOpeningPreparation(
@@ -818,6 +978,16 @@ export async function reserveOpeningPreparation(
 
     if (replay === null) {
       await assertNoOpeningIdentityCollision(tx, binding, intentId);
+      // LIB-E1-R06 T03: exact full-row/aggregate bounds BEFORE any charge or origin.
+      precheckOpeningRetainedRows(
+        binding,
+        intentId,
+        requestCanonical,
+        requestDigest,
+        grantSelection,
+        namespaceDescriptor,
+        namespaceConfig,
+      );
     }
 
     await reserveOpeningBudget(tx, binding, intentId, requestDigest);
@@ -1069,7 +1239,12 @@ async function persistOpeningPermitState(
   tx: Transaction,
   preparationId: UUID,
   slots: readonly EffectSlot[],
+  current: Readonly<Record<string, unknown>>,
 ): Promise<void> {
+  assertOpeningPreparationUpdate(current, {
+    permitState: slots,
+    attemptCount: maxSlotAttemptCount(slots),
+  });
   await libraryQuery(tx)
     .update(libraryOpeningPreparation)
     .set({
@@ -1150,7 +1325,7 @@ async function issueConfirmedOpeningPermit(
         const confirmed = acknowledgePermitIssue(issued, 'confirmed');
         const nextSlots = [...slots];
         nextSlots[slotIndex] = confirmed;
-        await persistOpeningPermitState(tx, intentId, nextSlots);
+        await persistOpeningPermitState(tx, intentId, nextSlots, locked.row);
 
         const attempt = latestAttempt(confirmed);
         if (attempt === undefined || attempt.state !== 'issued') {
@@ -1198,7 +1373,7 @@ async function persistReturnedOpeningPermit(
         executorId: deps.executor.executorId,
         outcomeCode,
       });
-      await persistOpeningPermitState(tx, intentId, nextSlots);
+      await persistOpeningPermitState(tx, intentId, nextSlots, locked.row);
     });
   } catch (error) {
     propagateTransactionError(error);
@@ -1218,6 +1393,11 @@ async function quarantineOpeningSlot(
       const slots = parseOpeningPermitState(locked.row.permitState, locked.binding);
       const nextSlots = [...slots];
       nextSlots[slotIndex] = quarantineEffectSlot(slots[slotIndex]!, expected);
+      assertOpeningPreparationUpdate(locked.row, {
+        status: 'quarantined',
+        permitState: nextSlots,
+        attemptCount: maxSlotAttemptCount(nextSlots),
+      });
       await libraryQuery(tx)
         .update(libraryOpeningPreparation)
         .set({
@@ -1274,7 +1454,7 @@ async function settleVerifiedOpeningPermit(
         confirmedRef,
       });
       nextSlots[slotIndex] = slot;
-      await persistOpeningPermitState(tx, intentId, nextSlots);
+      await persistOpeningPermitState(tx, intentId, nextSlots, locked.row);
     });
   } catch (error) {
     propagateTransactionError(error);
@@ -1432,6 +1612,10 @@ async function commitVerifiedOpeningPreparation(
           throw new LibraryError('conflict');
         }
 
+        assertOpeningPreparationUpdate(locked.row, {
+          status: 'verified',
+          verifiedPreparationDigest: openingCommitment.digest,
+        });
         await libraryQuery(tx)
           .update(libraryOpeningPreparation)
           .set({
@@ -2054,6 +2238,7 @@ export async function verifyOpening(
     });
   }
 
+  assertOpeningPreparationUpdate(row, { status: 'admitted' });
   await libraryQuery(workTx)
     .update(libraryOpeningPreparation)
     .set({ status: 'admitted' })
@@ -2290,7 +2475,7 @@ async function reserveContinuationOperationBudget(
   }
 
   partition = decision.partition;
-  await libraryQuery(tx).insert(libraryBudgetCharge).values({
+  const chargeRow = {
     id: parseUuid(randomUUID()),
     budgetId,
     chargeKind: operationCharge.kind,
@@ -2299,14 +2484,18 @@ async function reserveContinuationOperationBudget(
     bindingDigest: operationCharge.digest,
     units: operationCharge.units,
     chargedBytes: BigInt(operationCharge.chargedBytes),
-  });
+  };
+  const singletonChanges = {
+    operationCount: partition.operationKeyCount,
+    writeUnitsCharged: partition.totalUnits,
+    logicalBytesCharged: partition.totalChargedBytes,
+  };
+  assertBudgetChargeRow(chargeRow);
+  assertBudgetSingletonUpdate(budgetRow, singletonChanges);
+  await libraryQuery(tx).insert(libraryBudgetCharge).values(chargeRow);
   await libraryQuery(tx)
     .update(libraryFixtureBudget)
-    .set({
-      operationCount: partition.operationKeyCount,
-      writeUnitsCharged: partition.totalUnits,
-      logicalBytesCharged: partition.totalChargedBytes,
-    })
+    .set(singletonChanges)
     .where(eq(libraryFixtureBudget.id, budgetId));
 }
 
@@ -2364,7 +2553,7 @@ async function insertAdmissionStage(
   storyScopeId: UUID,
   storyOrdinal: number,
 ): Promise<void> {
-  await libraryQuery(tx).insert(libraryStage).values({
+  const stageValues = {
     id: parseUuid(randomUUID()),
     missionId: scope.missionId,
     operationId: scope.operationId,
@@ -2379,7 +2568,9 @@ async function insertAdmissionStage(
     fence: 0,
     state: 'open',
     pendingInvocationId: null,
-  });
+  };
+  assertRowFits('library_stage', stageValues);
+  await libraryQuery(tx).insert(libraryStage).values(stageValues);
 }
 
 export async function reserveCapacity(
@@ -3047,7 +3238,7 @@ async function assemblePassageRequestContext(
     prCommitment.digest,
   );
 
-  await libraryQuery(tx).insert(libraryPreparation).values({
+  const preparationValues = {
     stageId: stageRow.id,
     id: prepId,
     sealId: seal.id,
@@ -3067,7 +3258,13 @@ async function assemblePassageRequestContext(
     verifiedReceiptDigest: null,
     attemptCount: 0,
     permitState: [permitSlot],
-  });
+  };
+  // LIB-E1-R06 T02: maximum retained shape (both attempts, verified receipt, evidence digest)
+  // must fit BEFORE the reservation row exists, so before any permit issuance or origin.
+  assertBoundedExecutorId(deps.executor.executorId);
+  precheckMaxShape('library_preparation', maxPreparationRow(preparationValues));
+  assertRowFits('library_preparation', preparationValues);
+  await libraryQuery(tx).insert(libraryPreparation).values(preparationValues);
 
   return {
     prepId,
@@ -3496,6 +3693,15 @@ async function persistPassagePermitState(
   stageId: UUID,
   slot: EffectSlot,
 ): Promise<void> {
+  const [currentPrep] = await libraryQuery(tx)
+    .select()
+    .from(libraryPreparation)
+    .where(eq(libraryPreparation.stageId, stageId))
+    .for('update');
+  if (currentPrep === undefined) {
+    throw new LibraryError('not-found');
+  }
+  assertPreparationUpdate(currentPrep, { permitState: [slot], attemptCount: slot.attemptCount });
   await libraryQuery(tx)
     .update(libraryPreparation)
     .set({
@@ -3533,6 +3739,12 @@ async function issueConfirmedPassagePermit(
         await locked.currentEvidenceDigest(),
       );
       if (decision === 'persist') {
+        assertPreparationUpdate(locked.row, {
+          sparseDelta: {
+            ...parseSparseDelta(locked.row.sparseDelta),
+            evidenceSnapshotDigest: verifiedEvidenceDigest,
+          },
+        });
         await libraryQuery(tx)
           .update(libraryPreparation)
           .set({
@@ -3654,6 +3866,11 @@ async function quarantinePassagePreparation(
         parsePassagePermitState(locked.row.permitState, locked.context.prepId),
         expected,
       );
+      assertPreparationUpdate(locked.row, {
+        status: 'quarantined',
+        permitState: [slot],
+        attemptCount: slot.attemptCount,
+      });
       await libraryQuery(tx)
         .update(libraryPreparation)
         .set({
@@ -3793,6 +4010,74 @@ export function precheckPassageRootCapacity(
   if (captures.some((capture) => capture.commitmentInput.targetPath === passagePath)) {
     throw new LibraryError('conflict');
   }
+  precheckPassageRetainedRows(context, captures);
+}
+
+/**
+ * LIB-E1-R06 T02: before passage origin, every eventual adopted row (complete root with the
+ * placeholder passage revision, descriptive and mandatory passage slot/version rows, adoption
+ * row) must fit its full-row cap. Exact captured values; unissued identities are placeholders.
+ */
+export function precheckPassageRetainedRows(
+  context: PassagePreparationContext,
+  captures: readonly PassageCandidateCapture[],
+): void {
+  const delta = buildCompletePassageRootDelta(context, captures, {
+    documentId: context.sceneId,
+    revisionId: parseSha256('f'.repeat(64)),
+    generation: Number.MAX_SAFE_INTEGER,
+  });
+  const libraryId = context.view.storyRoot.libraryId;
+  precheckMaxShape('library_root', {
+    libraryId,
+    ordinal: delta.nextOrdinal,
+    id: context.reservedRootId,
+    digest: PLACEHOLDER_SHA,
+    format: 'library.root.v1',
+    parentOrdinal: context.sparseDelta.parentOrdinal,
+    parentId: context.view.storyRoot.rootId,
+    memberCount: delta.resultingMemberCount,
+    deltaMetadata: JSON.parse(delta.rootCommitment.canonical) as unknown,
+  });
+  for (const member of delta.members) {
+    const metadata = parseMemberMetadata(member.metadata);
+    const revision = parseRevisionRef(member.revision);
+    precheckMaxShape('library_member_slot', {
+      libraryId,
+      id: member.memberId,
+      scopeId: member.scopeId,
+      documentId: revision.documentId,
+      path: member.path,
+      bornOrdinal: delta.nextOrdinal,
+    });
+    precheckMaxShape('library_member_version', {
+      libraryId,
+      slotId: member.memberId,
+      ordinal: delta.nextOrdinal,
+      id: member.versionId,
+      scopeId: member.scopeId,
+      documentId: revision.documentId,
+      revisionId: revision.revisionId,
+      generation: BigInt(revision.generation),
+      title: metadata.title,
+      role: metadata.role,
+      authority: metadata.authority,
+      visibility: metadata.visibility,
+      provenance: metadata.provenance,
+    });
+  }
+  precheckMaxShape('library_adoption', {
+    stageId: context.stageId,
+    receiptId: PLACEHOLDER_UUID,
+    receiptDigest: PLACEHOLDER_SHA,
+    preparationId: context.prepId,
+    admittedLibraryId: libraryId,
+    admittedOrdinal: delta.nextOrdinal,
+    admittedRootId: context.reservedRootId,
+    passageLibraryId: libraryId,
+    passageSlotId: context.passageSlotId,
+    passageMemberVersionId: context.passageVersionId,
+  });
 }
 
 function buildVerifiedPassagePreparation(
@@ -3859,6 +4144,10 @@ async function commitVerifiedPassagePreparation(
         throw new LibraryError('conflict');
       }
 
+      assertPreparationUpdate(locked.row, {
+        status: 'verified',
+        verifiedReceiptDigest: preparationCommitment.digest,
+      });
       await libraryQuery(tx)
         .update(libraryPreparation)
         .set({
@@ -4608,7 +4897,7 @@ async function insertAdoptedSparseMembers(
   }
 
   const deltaMetadata = JSON.parse(nextRootCommitment.canonical) as unknown;
-  await libraryQuery(workTx).insert(libraryRoot).values({
+  { const row = {
     libraryId,
     ordinal: nextOrdinal,
     id: context.reservedRootId,
@@ -4618,7 +4907,7 @@ async function insertAdoptedSparseMembers(
     parentId: parentRoot.id,
     memberCount: verified.delta.resultingMemberCount,
     deltaMetadata,
-  });
+  }; assertRowFits('library_root', row); await libraryQuery(workTx).insert(libraryRoot).values(row); };
 
   for (const capture of captures) {
     const input = capture.commitmentInput;
@@ -4632,14 +4921,14 @@ async function insertAdoptedSparseMembers(
         libraryId,
         input.targetPath,
       );
-      await libraryQuery(workTx).insert(libraryMemberSlot).values({
+      { const row = {
         libraryId,
         id: capture.reservedMemberId,
         scopeId,
         documentId: revision.documentId,
         path: input.targetPath,
         bornOrdinal: nextOrdinal,
-      });
+      }; assertRowFits('library_member_slot', row); await libraryQuery(workTx).insert(libraryMemberSlot).values(row); };
     } else {
       const [existingSlot] = await libraryQuery(workTx)
         .select()
@@ -4662,7 +4951,7 @@ async function insertAdoptedSparseMembers(
       }
     }
 
-    await libraryQuery(workTx).insert(libraryMemberVersion).values({
+    { const row = {
       libraryId,
       slotId: capture.reservedMemberId,
       ordinal: nextOrdinal,
@@ -4676,7 +4965,7 @@ async function insertAdoptedSparseMembers(
       authority: metadata.authority,
       visibility: metadata.visibility,
       provenance: metadata.provenance,
-    });
+    }; assertRowFits('library_member_version', row); await libraryQuery(workTx).insert(libraryMemberVersion).values(row); };
   }
 
   const passageDelta = verified.delta.members.find(
@@ -4689,15 +4978,15 @@ async function insertAdoptedSparseMembers(
   await assertAdoptNewMemberPath(workTx, context.stageId, libraryId, passagePath);
   const passageMetadata = parseMemberMetadata(passageDelta.metadata);
   const passageRevision = parseRevisionRef(passageDelta.revision);
-  await libraryQuery(workTx).insert(libraryMemberSlot).values({
+  { const row = {
     libraryId,
     id: passageDelta.memberId,
     scopeId: passageDelta.scopeId,
     documentId: context.sceneId,
     path: passagePath,
     bornOrdinal: nextOrdinal,
-  });
-  await libraryQuery(workTx).insert(libraryMemberVersion).values({
+  }; assertRowFits('library_member_slot', row); await libraryQuery(workTx).insert(libraryMemberSlot).values(row); };
+  { const row = {
     libraryId,
     slotId: passageDelta.memberId,
     ordinal: nextOrdinal,
@@ -4711,7 +5000,7 @@ async function insertAdoptedSparseMembers(
     authority: passageMetadata.authority,
     visibility: passageMetadata.visibility,
     provenance: passageMetadata.provenance,
-  });
+  }; assertRowFits('library_member_version', row); await libraryQuery(workTx).insert(libraryMemberVersion).values(row); };
 }
 
 export async function adoptPrepared(
@@ -4767,7 +5056,7 @@ export async function adoptPrepared(
     digest: receiptCommitment.digest,
   });
 
-  await libraryQuery(workTx).insert(libraryAdoption).values({
+  { const row = {
     stageId: verified.context.stageId,
     receiptId,
     receiptDigest: receiptCommitment.digest,
@@ -4778,8 +5067,17 @@ export async function adoptPrepared(
     passageLibraryId: verified.context.view.storyRoot.libraryId,
     passageSlotId: verified.context.passageSlotId,
     passageMemberVersionId: verified.context.passageVersionId,
-  });
+  }; assertRowFits('library_adoption', row); await libraryQuery(workTx).insert(libraryAdoption).values(row); };
 
+  const [adoptStage] = await libraryQuery(workTx)
+    .select()
+    .from(libraryStage)
+    .where(eq(libraryStage.id, verified.context.stageId))
+    .for('update');
+  if (adoptStage === undefined) {
+    throw new LibraryError('corrupt');
+  }
+  assertProspectiveRowFits('library_stage', adoptStage, { state: 'adopted' });
   await libraryQuery(workTx)
     .update(libraryStage)
     .set({ state: 'adopted' })

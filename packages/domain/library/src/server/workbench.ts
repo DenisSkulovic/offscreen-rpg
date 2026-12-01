@@ -54,6 +54,18 @@ import {
   type StoredCharge,
 } from '../internal/capacity.js';
 import { validateCurrentGrants } from '../internal/grants.js';
+import { assertProspectiveRowFits, assertRowFits } from '../internal/row-accounting.js';
+import {
+  PLACEHOLDER_UUID,
+  assertBoundedExecutorId,
+  assertBoundedOutcomeCode,
+  assertMutationUpdate,
+  maxActiveArtifactRow,
+  maxArtifactVersionRow,
+  maxMutationRow,
+  maxStageRow,
+  precheckMaxShape,
+} from '../internal/row-shapes.js';
 import { selectEvidenceMember } from '../internal/selection.js';
 import {
   DocumentVersioningError,
@@ -1164,6 +1176,71 @@ type MutationTransactionInput = CapturedMissionMutationInput &
     discardOnly: boolean;
   }>;
 
+/**
+ * LIB-E1-R06 T02: before the reservation insert (and so before any permit issuance or origin),
+ * prove the MAXIMUM retained shape of the mutation row (both attempts, max confirmed ref, max
+ * executor/outcome), the eventual artifact version, active pointer and stage rows fit their caps.
+ */
+function precheckMutationReservation(
+  stageRow: typeof libraryStage.$inferSelect,
+  mutationValues: Readonly<Record<string, unknown>>,
+  mutation: Mutation,
+  reserved: ReservedMutationIds,
+  executorId: string,
+): void {
+  assertBoundedExecutorId(executorId);
+  precheckMaxShape('library_mutation', maxMutationRow(mutationValues));
+  precheckMaxShape('library_stage', maxStageRow(stageRow));
+  if (mutation.kind === 'discard') {
+    return;
+  }
+  const scratch = mutation.kind === 'create-scratch' || mutation.kind === 'revise-scratch';
+  const metadata = scratch
+    ? scratchMetadata(mutation.kind === 'create-scratch' ? mutation.title : 'x'.repeat(1024))
+    : {
+        ...candidateMetadataFromMutation(mutation),
+        role: 'private-possibility',
+        authority: 'noncanonical',
+        visibility: 'storyteller-private',
+      };
+  const targetPath = scratch
+    ? null
+    : mutation.kind === 'create-candidate'
+      ? parseMemberPath(mutation.path)
+      : 'a'.repeat(1024); // revise paths come from retained slots; bounded placeholder
+  const version = {
+    stageId: stageRow.id,
+    artifactId: reserved.artifactId,
+    versionId: reserved.versionId,
+    kind: scratch ? 'scratch' : 'candidate',
+    scopeId: stageRow.storyScopeId,
+    documentId: reserved.documentId,
+    revisionId: '',
+    generation: 0n,
+    targetPath,
+    targetSlotId: scratch ? null : PLACEHOLDER_UUID,
+    targetBaseLibraryId: scratch ? null : PLACEHOLDER_UUID,
+    targetBaseSlotId: scratch ? null : PLACEHOLDER_UUID,
+    targetBaseVersionId: scratch ? null : PLACEHOLDER_UUID,
+    baseRootLibraryId: null,
+    baseRootOrdinal: null,
+    baseRootId: null,
+    metadata,
+    creatingInvocationId: mutationValues.invocationId,
+  };
+  precheckMaxShape('library_artifact_version', maxArtifactVersionRow(version));
+  precheckMaxShape(
+    'library_active_artifact',
+    maxActiveArtifactRow({
+      stageId: stageRow.id,
+      artifactId: reserved.artifactId,
+      versionId: reserved.versionId,
+      targetPath,
+      targetSlotId: scratch ? null : PLACEHOLDER_UUID,
+    }),
+  );
+}
+
 async function runMutationReserveTransaction(
   deps: WorkbenchDependencies,
   input: MutationTransactionInput,
@@ -1317,6 +1394,8 @@ async function runMutationReserveTransaction(
           stageRow.pendingInvocationId === request.invocationId
             ? null
             : stageRow.pendingInvocationId;
+        const fence = newFence;
+        assertProspectiveRowFits('library_stage', stageRow, { fence, pendingInvocationId: pendingPointer });
         await libraryQuery(tx)
           .update(libraryStage)
           .set({
@@ -1324,7 +1403,7 @@ async function runMutationReserveTransaction(
             pendingInvocationId: pendingPointer,
           })
           .where(eq(libraryStage.id, stageRow.id));
-        await libraryQuery(tx).insert(libraryMutation).values({
+        const discardValues = {
           stageId: stageRow.id,
           invocationId: request.invocationId,
           requestDigest: commitment.digest,
@@ -1349,7 +1428,10 @@ async function runMutationReserveTransaction(
           outcomeCode: null,
           attemptCount: 0,
           permitState: [],
-        });
+        };
+        assertRowFits('library_mutation', maxMutationRow(discardValues));
+        assertRowFits('library_mutation', discardValues);
+        await libraryQuery(tx).insert(libraryMutation).values(discardValues);
         return {
           disposition: 'discarded',
           invocationId: request.invocationId,
@@ -1401,7 +1483,7 @@ async function runMutationReserveTransaction(
         storyAttachmentId,
       );
 
-      await libraryQuery(tx).insert(libraryMutation).values({
+      const reserveValues = {
         stageId: stageRow.id,
         invocationId: request.invocationId,
         requestDigest: commitment.digest,
@@ -1429,8 +1511,18 @@ async function runMutationReserveTransaction(
             commitment.digest,
           ),
         ],
-      });
+      };
+      precheckMutationReservation(
+        stageRow,
+        reserveValues,
+        request.mutation,
+        reserved,
+        deps.executor.executorId,
+      );
+      assertRowFits('library_mutation', reserveValues);
+      await libraryQuery(tx).insert(libraryMutation).values(reserveValues);
 
+      assertProspectiveRowFits('library_stage', stageRow, { pendingInvocationId: request.invocationId });
       await libraryQuery(tx)
         .update(libraryStage)
         .set({ pendingInvocationId: request.invocationId })
@@ -1963,6 +2055,7 @@ async function issueConfirmedMutationPermit(
           if (existingAttempt !== undefined && existingAttempt.state === 'verified') {
             throw new LibraryError('not-eligible');
           }
+          assertBoundedExecutorId(deps.executor.executorId);
           const issued = issuePermit(slot, {
             executorId: deps.executor.executorId,
             attemptId: parseUuid(randomUUID()),
@@ -1975,6 +2068,10 @@ async function issueConfirmedMutationPermit(
           }
           permitId = attempt.permitId;
           attemptNumber = attempt.attemptNumber;
+          assertMutationUpdate(currentRow, {
+              permitState: [slot],
+              attemptCount: maxMutationAttemptCount(slot),
+            });
           await libraryQuery(tx)
             .update(libraryMutation)
             .set({
@@ -2083,11 +2180,16 @@ async function persistReturnedMutationPermit(
       if (current.state !== 'issued') {
         throw new LibraryError('conflict');
       }
+      assertBoundedOutcomeCode(outcomeCode);
       const nextSlot = markEffectReturned(slot, {
         permitId,
         executorId: deps.executor.executorId,
         outcomeCode,
       });
+      assertMutationUpdate(row, {
+          permitState: [nextSlot],
+          attemptCount: maxMutationAttemptCount(nextSlot),
+        });
       await libraryQuery(tx)
         .update(libraryMutation)
         .set({
@@ -2130,6 +2232,11 @@ async function quarantineMutationPermit(
       }
       const slot = parseMutationPermitState(row.permitState, row);
       const nextSlot = quarantineEffectSlot(slot, expected);
+      assertMutationUpdate(row, {
+          status: 'quarantined',
+          permitState: [nextSlot],
+          attemptCount: maxMutationAttemptCount(nextSlot),
+        });
       await libraryQuery(tx)
         .update(libraryMutation)
         .set({
@@ -2954,6 +3061,11 @@ async function runMutationSettleTransaction(
             permitId: fenced.permitId,
             attemptNumber: fenced.attemptNumber,
           });
+          assertMutationUpdate(mutationRow, {
+              status: 'quarantined',
+              permitState: [quarantinedSlot],
+              attemptCount: maxMutationAttemptCount(quarantinedSlot),
+            });
           await libraryQuery(tx)
             .update(libraryMutation)
             .set({
@@ -3042,7 +3154,7 @@ async function runMutationSettleTransaction(
         );
         const newFence = stageRow.fence + 1;
 
-        await libraryQuery(tx).insert(libraryArtifactVersion).values({
+        const versionValues = {
           stageId: stageRow.id,
           artifactId,
           versionId,
@@ -3061,7 +3173,9 @@ async function runMutationSettleTransaction(
           baseRootId: null,
           metadata: versionWrite.metadata,
           creatingInvocationId: request.invocationId,
-        });
+        };
+        assertRowFits('library_artifact_version', versionValues);
+        await libraryQuery(tx).insert(libraryArtifactVersion).values(versionValues);
 
         const [existingPointer] = await libraryQuery(tx)
           .select()
@@ -3073,14 +3187,21 @@ async function runMutationSettleTransaction(
             ),
           );
         if (existingPointer === undefined) {
-          await libraryQuery(tx).insert(libraryActiveArtifact).values({
+          const pointerValues = {
             stageId: stageRow.id,
             artifactId,
             versionId,
             targetPath: versionWrite.targetPath,
             targetSlotId: versionWrite.targetSlotId,
-          });
+          };
+          assertRowFits('library_active_artifact', pointerValues);
+          await libraryQuery(tx).insert(libraryActiveArtifact).values(pointerValues);
         } else {
+          assertProspectiveRowFits('library_active_artifact', existingPointer, {
+            versionId,
+            targetPath: versionWrite.targetPath,
+            targetSlotId: versionWrite.targetSlotId,
+          });
           await libraryQuery(tx)
             .update(libraryActiveArtifact)
             .set({
@@ -3100,6 +3221,7 @@ async function runMutationSettleTransaction(
           stageRow.pendingInvocationId === request.invocationId
             ? null
             : stageRow.pendingInvocationId;
+        assertProspectiveRowFits('library_stage', stageRow, { fence: newFence, pendingInvocationId: pendingPointer });
         await libraryQuery(tx)
           .update(libraryStage)
           .set({
@@ -3107,6 +3229,14 @@ async function runMutationSettleTransaction(
             pendingInvocationId: pendingPointer,
           })
           .where(eq(libraryStage.id, stageRow.id));
+
+        assertMutationUpdate(mutationRow, {
+            status: 'applied',
+            settledFence: newFence,
+            settledDigest: commitment.digest,
+            permitState: [slot],
+            attemptCount: maxMutationAttemptCount(slot),
+          });
 
         await libraryQuery(tx)
           .update(libraryMutation)
@@ -3417,6 +3547,7 @@ async function issueRecoveredMutationPermit(
           );
         }
 
+        assertBoundedExecutorId(deps.executor.executorId);
         const permitId = parseUuid(randomUUID());
         const attemptId = parseUuid(randomUUID());
         const issued = recoverIssuePermit(slot, slotRecoveryKey(slot), deps.executor, {
@@ -3429,6 +3560,11 @@ async function issueRecoveredMutationPermit(
         if (attempt === undefined || attempt.state !== 'issued') {
           throw new LibraryError('corrupt');
         }
+
+        assertMutationUpdate(mutationRow, {
+            permitState: [confirmed],
+            attemptCount: maxMutationAttemptCount(confirmed),
+          });
 
         await libraryQuery(tx)
           .update(libraryMutation)
@@ -3642,6 +3778,7 @@ export async function abandonMutation(
 
         // Clear only the verified matching pointer; all receipts and attempt
         // history stay retained.
+        assertProspectiveRowFits('library_stage', stageRow, { state: 'abandoned', pendingInvocationId: null });
         await libraryQuery(tx)
           .update(libraryStage)
           .set({
@@ -3654,6 +3791,11 @@ export async function abandonMutation(
               eq(libraryStage.pendingInvocationId, parsedKey.originalId),
             ),
           );
+
+        assertMutationUpdate(mutationRow, {
+            permitState: [abandonedSlot],
+            attemptCount: maxMutationAttemptCount(abandonedSlot),
+          });
 
         await libraryQuery(tx)
           .update(libraryMutation)
@@ -4188,6 +4330,19 @@ export async function verifySealBody(
     evidence: capture.validated.evidence,
   });
 
+  // LIB-E1-R06 T02: full prospective seal row (exact aggregate selected evidence) before commit.
+  assertRowFits('library_seal', {
+    stageId: capture.validated.stageId,
+    id: reservedSealId,
+    digest: sealCommitment.digest,
+    fence: capture.validated.fence,
+    bodyRefId: capture.validated.body.id,
+    bodyDigest: capture.validated.body.digest,
+    selectedArtifactVersions: selectedForCommitment,
+    capturedGrantTuples: capture.grants,
+    evidence: capture.validated.evidence,
+  });
+
   return {
     body: capture.validated.body,
     scope,
@@ -4456,7 +4611,7 @@ async function runCommitSealTransaction(
       throw new LibraryError('corrupt');
     }
 
-    await libraryQuery(tx).insert(librarySeal).values({
+    const sealValues = {
       stageId: stageRow.id,
       id: captured.reservedSealId,
       digest: sealCommitment.digest,
@@ -4466,8 +4621,11 @@ async function runCommitSealTransaction(
       selectedArtifactVersions: captured.selected,
       capturedGrantTuples: captured.capturedGrantTuples,
       evidence: captured.evidence,
-    });
+    };
+    assertRowFits('library_seal', sealValues);
+    await libraryQuery(tx).insert(librarySeal).values(sealValues);
 
+    assertProspectiveRowFits('library_stage', stageRow, { state: 'sealed' });
     await libraryQuery(tx)
       .update(libraryStage)
       .set({ state: 'sealed' })

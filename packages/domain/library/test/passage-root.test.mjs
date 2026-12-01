@@ -22,6 +22,7 @@ const rev = (n) => ({ documentId: u(0x18), revisionId: h(n), generation: 1 });
 function context(parentMemberCount) {
   return {
     prepId: u(0x17),
+    stageId: u(0x16),
     sceneId: SCENE,
     title: 'Scene',
     storyScopeId: SCOPE,

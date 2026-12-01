@@ -12,6 +12,7 @@ import { LibraryError } from '@offscreen/library/server';
 import {
   assertOperationBoundToIntent,
   insertAdmittingOperation,
+  assertFixtureUpdateFits,
   loadFixtureIntentForUpdate,
   loadFixtureOperationForUpdate,
   lockFixtureAllocationGate,
@@ -24,6 +25,7 @@ import {
   type OpeningSourceCapture,
 } from './admission.js';
 import type { FixtureIntentRow } from './admission.js';
+import { assertFixtureRowFits } from './row-accounting.js';
 import { canonicalKnowledgeViewText } from './canonical.js';
 import {
   assertAdmissionReplayExact,
@@ -97,7 +99,9 @@ async function activateRunning(
   intent: FixtureIntentRow,
 ): Promise<void> {
   assertPhaseTransition('admitting', 'running');
+  await assertFixtureUpdateFits(tx, 'fixture_operation', { id: operation.id }, { phase: 'running' });
   await exec(tx, sql`UPDATE fixture_operation SET phase = 'running' WHERE id = ${operation.id} AND phase = 'admitting'`);
+  await assertFixtureUpdateFits(tx, 'fixture_intent', { id: intent.id }, { state: 'admitted' });
   await exec(tx, sql`UPDATE fixture_intent SET state = 'admitted' WHERE id = ${intent.id}`);
 }
 
@@ -221,6 +225,10 @@ export async function admitFixtureOpening(
     fail('conflict');
   }
 
+  assertFixtureRowFits('fixture_campaign', {
+    id: scope.campaignId, ownerId: scope.ownerId, genesisView: viewCanonical, currentView: viewCanonical,
+    publishedSceneId: null, activeOperationId: null,
+  });
   await exec(tx, sql`
     INSERT INTO fixture_campaign (id, owner_id, genesis_view, current_view, active_operation_id)
     VALUES (${scope.campaignId}, ${scope.ownerId}, ${viewCanonical}, ${viewCanonical}, NULL)
@@ -237,6 +245,9 @@ export async function admitFixtureOpening(
     intentId: intent.id,
   });
   assertOperationBoundToIntent(operation, intent);
+  await assertFixtureUpdateFits(
+    tx, 'fixture_campaign', { id: scope.campaignId, ownerId: scope.ownerId }, { activeOperationId: scope.operationId },
+  );
   await exec(tx, sql`
     UPDATE fixture_campaign SET active_operation_id = ${scope.operationId}
     WHERE id = ${scope.campaignId} AND owner_id = ${scope.ownerId} AND active_operation_id IS NULL
@@ -334,6 +345,9 @@ export async function admitFixtureContinuation(
     intentId: intent.id,
   });
   assertOperationBoundToIntent(operation, intent);
+  await assertFixtureUpdateFits(
+    tx, 'fixture_campaign', { id: scope.campaignId, ownerId: scope.ownerId }, { activeOperationId: scope.operationId },
+  );
   await exec(tx, sql`
     UPDATE fixture_campaign SET active_operation_id = ${scope.operationId}
     WHERE id = ${scope.campaignId} AND owner_id = ${scope.ownerId} AND active_operation_id IS NULL
@@ -371,6 +385,7 @@ export async function admitFixtureReference(
   }
   const admitted = await service.reference.admitReference(tx, input.intentId, input.prepared);
   if (intent.state === 'reserved') {
+    await assertFixtureUpdateFits(tx, 'fixture_intent', { id: intent.id }, { state: 'admitted' });
     await exec(tx, sql`UPDATE fixture_intent SET state = 'admitted' WHERE id = ${intent.id} AND state = 'reserved'`);
   }
   return admitted;
@@ -393,7 +408,11 @@ export async function terminateFixtureOperation(
   }
   const operation = await loadFixtureOperationForUpdate(tx, scope.operationId);
   assertPhaseTransition(operation.phase, 'terminated');
+  await assertFixtureUpdateFits(tx, 'fixture_operation', { id: scope.operationId }, { phase: 'terminated' });
   await exec(tx, sql`UPDATE fixture_operation SET phase = 'terminated' WHERE id = ${scope.operationId}`);
+  await assertFixtureUpdateFits(
+    tx, 'fixture_campaign', { id: scope.campaignId, ownerId: scope.ownerId }, { activeOperationId: null },
+  );
   await exec(tx, sql`
     UPDATE fixture_campaign SET active_operation_id = NULL
     WHERE id = ${scope.campaignId} AND owner_id = ${scope.ownerId} AND active_operation_id = ${scope.operationId}

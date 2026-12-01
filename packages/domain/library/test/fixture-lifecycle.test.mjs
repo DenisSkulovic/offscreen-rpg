@@ -141,14 +141,20 @@ function openingFixture({ existingOperation }) {
     budget_id: id(9), phase: 'running', result_binding_digest: null, intent_id: id(8),
   };
   const stageRow = { id: id(20), operation_id: id(5), mission_id: id(6), fence: 0, state: 'open' };
+  let insertedOperation = false;
+  let insertedCampaign = false;
+  const campaignRow = { id: id(4), owner_id: 'owner-a', genesis_view: canonical, current_view: canonical, published_scene_id: null, active_operation_id: null };
   const tx = {
     async execute(statement) {
       const text = sqlText(statement);
       events.push(text.slice(0, 48));
+      if (text.includes('INSERT INTO fixture_operation')) insertedOperation = true;
+      if (text.includes('INSERT INTO fixture_campaign')) insertedCampaign = true;
       if (text.includes('FROM fixture_allocation')) return { rows: [{ id: 1, max_bytes: '1000', used_bytes: '0', owner_reserved_count: 0, opening_reserved_count: 0, reference_reserved_count: 0, operation_reserved_count: 0, campaign_reserved_count: 0 }] };
       if (text.includes('FROM fixture_owner')) return { rows: [{ id: 'owner-a', enabled: true, epoch: 1 }] };
       if (text.includes('FROM fixture_intent')) return { rows: [intentRow] };
-      if (text.includes('FROM fixture_operation')) return { rows: existingOperation ? [opRow] : [] };
+      if (text.includes('FROM fixture_campaign') && text.includes('SELECT')) return { rows: insertedCampaign ? [campaignRow] : [] };
+      if (text.includes('FROM fixture_operation')) return { rows: existingOperation ? [opRow] : insertedOperation ? [{ ...opRow, phase: 'admitting' }] : [] };
       if (text.includes('FROM library_stage')) return { rows: [stageRow] };
       return { rows: [] };
     },

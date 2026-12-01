@@ -50,7 +50,9 @@ import {
   loadFixtureOperationForUpdate,
   lockFixtureAllocationGate,
   lockFixtureOwnerForShare,
+  assertFixtureUpdateFits,
 } from './admission.js';
+import { assertFixtureRowFits } from './row-accounting.js';
 import { readRetainedStage } from './lifecycle.js';
 import {
   assertConsultationRowExact,
@@ -433,6 +435,11 @@ export async function issueFixtureInvocation(
     return binding;
   }
   await assertFixtureInvocationCapacity(tx, input.scope.operationId);
+  assertFixtureRowFits('fixture_invocation', {
+    operationId: input.scope.operationId, invocationId: input.invocationId, missionId: expected.missionId,
+    logicalPosition: expected.logicalPosition, stageId: expected.stageId, expectedFence: expected.expectedFence,
+    mutationDigest: expected.mutationDigest, scopeCanonical: expected.scopeCanonical,
+  });
   await exec(tx, sql`
     INSERT INTO fixture_invocation (
       operation_id, invocation_id, mission_id, logical_position,
@@ -494,6 +501,12 @@ export async function recordFixtureConsultation(
     return record;
   }
   await assertFixtureConsultationCapacity(tx, input.scope.operationId);
+  assertFixtureRowFits('fixture_consultation', {
+    operationId: input.scope.operationId, consultationId: record.consultationId,
+    scopeCanonical: fields.scopeCanonical, handleCanonical: fields.handleCanonical,
+    projectionId: fields.projectionId, byteOffset: fields.offset, actualLength: fields.actualLength,
+    sliceSha256: fields.sliceSha256, grantsCanonical: fields.grantsCanonical,
+  });
   await exec(tx, sql`
     INSERT INTO fixture_consultation (
       operation_id, consultation_id, scope_canonical, handle_canonical,
@@ -554,6 +567,9 @@ export async function storeFixtureBody(tx: Transaction, input: StoreFixtureBodyI
     }
     fail('conflict');
   }
+  assertFixtureRowFits('fixture_body', {
+    operationId: input.scope.operationId, bodyDigest: commitment.digest, canonicalOriginal: commitment.canonical,
+  });
   await exec(tx, sql`
     INSERT INTO fixture_body (operation_id, body_digest, canonical_original)
     VALUES (${input.scope.operationId}, ${commitment.digest}, ${commitment.canonical})
@@ -648,10 +664,17 @@ export async function storeFixtureResult(tx: Transaction, input: StoreFixtureRes
     },
   );
   assertPhaseTransition('running', 'result-ready');
+  assertFixtureRowFits('fixture_result', {
+    operationId: input.scope.operationId, resultDigest: commitment.digest, canonicalOriginal: commitment.canonical,
+  });
   await exec(tx, sql`
     INSERT INTO fixture_result (operation_id, result_digest, canonical_original)
     VALUES (${input.scope.operationId}, ${commitment.digest}, ${commitment.canonical})
   `);
+  await assertFixtureUpdateFits(
+    tx, 'fixture_operation', { id: input.scope.operationId },
+    { phase: 'result-ready', resultBindingDigest: commitment.digest },
+  );
   await exec(tx, sql`
     UPDATE fixture_operation SET phase = 'result-ready', result_binding_digest = ${commitment.digest}
     WHERE id = ${input.scope.operationId} AND phase = 'running'

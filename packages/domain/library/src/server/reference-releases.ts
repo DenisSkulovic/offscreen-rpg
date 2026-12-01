@@ -39,6 +39,16 @@ import {
   type NamespaceDescriptorTuple,
   type NamespaceResolver,
 } from '../internal/namespace.js';
+import { assertRowFits } from '../internal/row-accounting.js';
+import {
+  MAX_INT,
+  PLACEHOLDER_SHA,
+  assertBudgetChargeRow,
+  assertBudgetSingletonUpdate,
+  assertReferencePreparationUpdate,
+  precheckMaxShape,
+  precheckReferencePreparationRow,
+} from '../internal/row-shapes.js';
 import { libraryPolicy, useCallerTransaction } from '../internal/transaction.js';
 import {
   libraryAttachment,
@@ -527,7 +537,7 @@ async function reserveBudget(tx: Transaction, binding: ReferenceBinding): Promis
   }
 
   partition = decision.partition;
-  await libraryQuery(tx).insert(libraryBudgetCharge).values({
+  const chargeRow = {
     id: parseUuid(randomUUID()),
     budgetId: binding.budgetId,
     chargeKind: referenceCharge.kind,
@@ -536,14 +546,19 @@ async function reserveBudget(tx: Transaction, binding: ReferenceBinding): Promis
     bindingDigest: referenceCharge.digest,
     units: referenceCharge.units,
     chargedBytes: BigInt(referenceCharge.chargedBytes),
-  });
+  };
+  const singletonChanges = {
+    referenceCount: partition.referenceKeyCount,
+    writeUnitsCharged: partition.totalUnits,
+    logicalBytesCharged: partition.totalChargedBytes,
+  };
+  // LIB-E1-R06 T03: full charge row and full prospective singleton fit BEFORE any write.
+  assertBudgetChargeRow(chargeRow);
+  assertBudgetSingletonUpdate(budgetRow, singletonChanges);
+  await libraryQuery(tx).insert(libraryBudgetCharge).values(chargeRow);
   await libraryQuery(tx)
     .update(libraryFixtureBudget)
-    .set({
-      referenceCount: partition.referenceKeyCount,
-      writeUnitsCharged: partition.totalUnits,
-      logicalBytesCharged: partition.totalChargedBytes,
-    })
+    .set(singletonChanges)
     .where(eq(libraryFixtureBudget.id, binding.budgetId));
 }
 
@@ -586,7 +601,7 @@ async function insertGenesisScopeAndCollection(
   config: NamespaceConfig,
 ): Promise<void> {
   await assertGenesisInsertsAvailable(tx, binding, intentId);
-  await libraryQuery(tx).insert(libraryScope).values({
+  const scopeRow = {
     id: binding.namespace.storageScopeId,
     kind: 'reference',
     reservationIntentId: intentId,
@@ -594,28 +609,31 @@ async function insertGenesisScopeAndCollection(
     namespaceDigest,
     deploymentId: config.deploymentId,
     bucket: config.bucket,
-  });
-  await libraryQuery(tx).insert(libraryCollection).values({
+  };
+  const collectionRow = {
     id: binding.libraryId,
     scopeId: binding.namespace.storageScopeId,
     kind: 'reference',
     campaignId: null,
     ownerId: binding.authorId,
     referencePurpose: binding.purpose,
-  });
+  };
+  assertRowFits('library_scope', scopeRow);
+  assertRowFits('library_collection', collectionRow);
+  await libraryQuery(tx).insert(libraryScope).values(scopeRow);
+  await libraryQuery(tx).insert(libraryCollection).values(collectionRow);
 }
 
-async function insertReferencePreparation(
-  tx: Transaction,
+function buildReferencePreparationRow(
   binding: ReferenceBinding,
   intentId: UUID,
   requestCanonical: string,
   requestDigest: Sha256,
   parentOrdinal: number | null,
-): Promise<void> {
+) {
   const permission = binding.permission;
   const predecessor = binding.predecessor;
-  await libraryQuery(tx).insert(libraryReferencePreparation).values({
+  return {
     id: intentId,
     authorId: binding.authorId,
     clientKey: binding.clientKey,
@@ -643,7 +661,129 @@ async function insertReferencePreparation(
     verifiedReceiptDigest: null,
     attemptCount: 0,
     permitState: buildPermitState(binding, requestCanonical),
+  };
+}
+
+/**
+ * LIB-E1-R06 T03: before ANY budget charge or origin, the complete maximum retained preparation row
+ * (all original per-item input with duplicated encoded values, both attempt records per item) and the
+ * eventual scope/collection/root/slot/version/release rows must fit. Over the cap -> limit-exceeded.
+ */
+export function precheckReferenceRetainedRows(
+  binding: ReferenceBinding,
+  intentId: UUID,
+  requestCanonical: string,
+  requestDigest: Sha256,
+  parentOrdinal: number | null,
+  namespaceDescriptor: string,
+  config: NamespaceConfig,
+): void {
+  precheckReferencePreparationRow(
+    buildReferencePreparationRow(binding, intentId, requestCanonical, requestDigest, parentOrdinal),
+  );
+  const libraryId = binding.libraryId;
+  const scopeId = binding.namespace.storageScopeId;
+  if (binding.predecessor === null) {
+    precheckMaxShape('library_scope', {
+      id: scopeId,
+      kind: 'reference',
+      reservationIntentId: intentId,
+      namespaceDescriptor,
+      namespaceDigest: binding.namespace.namespaceDigest,
+      deploymentId: config.deploymentId,
+      bucket: config.bucket,
+    });
+    precheckMaxShape('library_collection', {
+      id: libraryId,
+      scopeId,
+      kind: 'reference',
+      campaignId: null,
+      ownerId: binding.authorId,
+      referencePurpose: binding.purpose,
+    });
+  }
+  const ordinal = parentOrdinal === null ? 0 : parentOrdinal + 1;
+  const members: RootMemberDeltaInput[] = binding.entries.map((entry) => ({
+    memberId: entry.slotId,
+    versionId: entry.versionId,
+    path: entry.path,
+    scopeId,
+    revision: {
+      documentId: entry.documentId,
+      revisionId: parseSha256(PLACEHOLDER_SHA),
+      generation: Number.MAX_SAFE_INTEGER,
+    },
+    metadata: entry.metadata,
+    baseVersionId: entry.base === null ? null : entry.base.versionId,
+  }));
+  const rootCommitment = commitmentRoot({
+    libraryId,
+    rootId: binding.rootId,
+    ordinal,
+    parent: binding.predecessor,
+    kind: binding.purpose === 'world' ? 'reference-world' : 'reference-rules',
+    scopeId,
+    resultingMemberCount: binding.entries.length,
+    members,
   });
+  precheckMaxShape('library_root', {
+    libraryId,
+    ordinal,
+    id: binding.rootId,
+    digest: PLACEHOLDER_SHA,
+    format: 'library.root.v1',
+    parentOrdinal,
+    parentId: binding.predecessor === null ? null : binding.predecessor.rootId,
+    memberCount: MAX_INT,
+    deltaMetadata: JSON.parse(rootCommitment.canonical) as unknown,
+  });
+  for (const entry of binding.entries) {
+    precheckMaxShape('library_member_slot', {
+      libraryId,
+      id: entry.slotId,
+      scopeId,
+      documentId: entry.documentId,
+      path: entry.path,
+      bornOrdinal: ordinal,
+    });
+    precheckMaxShape('library_member_version', {
+      libraryId,
+      slotId: entry.slotId,
+      ordinal,
+      id: entry.versionId,
+      scopeId,
+      documentId: entry.documentId,
+      revisionId: PLACEHOLDER_SHA,
+      generation: BigInt(Number.MAX_SAFE_INTEGER),
+      title: entry.metadata.title,
+      role: entry.metadata.role,
+      authority: entry.metadata.authority,
+      visibility: entry.metadata.visibility,
+      provenance: entry.metadata.provenance,
+    });
+  }
+  precheckMaxShape('library_release', {
+    id: binding.releaseId,
+    libraryId,
+    ordinal,
+    rootId: binding.rootId,
+    label: binding.label,
+    eligibility: 'withdrawn',
+    epoch: MAX_INT,
+  });
+}
+
+async function insertReferencePreparation(
+  tx: Transaction,
+  binding: ReferenceBinding,
+  intentId: UUID,
+  requestCanonical: string,
+  requestDigest: Sha256,
+  parentOrdinal: number | null,
+): Promise<void> {
+  const row = buildReferencePreparationRow(binding, intentId, requestCanonical, requestDigest, parentOrdinal);
+  assertRowFits('library_reference_preparation', row);
+  await libraryQuery(tx).insert(libraryReferencePreparation).values(row);
 }
 
 export async function reserveAuthoredReference(
@@ -684,6 +824,17 @@ export async function reserveAuthoredReference(
       binding,
       namespaceDescriptor,
       binding.namespace.namespaceDigest,
+    );
+
+    // LIB-E1-R06 T03: exact retained-row bounds BEFORE any charge or origin.
+    precheckReferenceRetainedRows(
+      binding,
+      intentId,
+      requestCanonical,
+      requestDigest,
+      parentOrdinal === null ? null : parentOrdinal.parentOrdinal,
+      namespaceDescriptor,
+      namespaceConfig,
     );
 
     await reserveBudget(tx, binding);
@@ -956,7 +1107,12 @@ async function persistPermitState(
   tx: Transaction,
   preparationId: UUID,
   slots: readonly EffectSlot[],
+  current: Readonly<Record<string, unknown>>,
 ): Promise<void> {
+  assertReferencePreparationUpdate(current, {
+    permitState: slots,
+    attemptCount: maxSlotAttemptCount(slots),
+  });
   await libraryQuery(tx)
     .update(libraryReferencePreparation)
     .set({
@@ -1034,7 +1190,7 @@ async function issueConfirmedPermit(
         const confirmed = acknowledgePermitIssue(issued, 'confirmed');
         const nextSlots = [...slots];
         nextSlots[slotIndex] = confirmed;
-        await persistPermitState(tx, intentId, nextSlots);
+        await persistPermitState(tx, intentId, nextSlots, locked.row);
 
         const attempt = latestAttempt(confirmed);
         if (attempt === undefined || attempt.state !== 'issued') {
@@ -1093,7 +1249,7 @@ async function persistReturnedPermit(
         executorId: deps.executor.executorId,
         outcomeCode,
       });
-      await persistPermitState(tx, intentId, nextSlots);
+      await persistPermitState(tx, intentId, nextSlots, locked.row);
     });
   } catch (error) {
     propagateTransactionError(error);
@@ -1113,6 +1269,11 @@ async function quarantinePreparationSlot(
       const slots = parsePermitState(locked.row.permitState, locked.binding);
       const nextSlots = [...slots];
       nextSlots[slotIndex] = quarantineEffectSlot(slots[slotIndex]!, expected);
+      assertReferencePreparationUpdate(locked.row, {
+        status: 'quarantined',
+        permitState: nextSlots,
+        attemptCount: maxSlotAttemptCount(nextSlots),
+      });
       await libraryQuery(tx)
         .update(libraryReferencePreparation)
         .set({
@@ -1169,7 +1330,7 @@ async function settleVerifiedPermit(
         confirmedRef,
       });
       nextSlots[slotIndex] = slot;
-      await persistPermitState(tx, intentId, nextSlots);
+      await persistPermitState(tx, intentId, nextSlots, locked.row);
     });
   } catch (error) {
     propagateTransactionError(error);
@@ -1477,6 +1638,7 @@ async function admitReferenceInCallerTx(
     epoch: 1,
   });
 
+  assertReferencePreparationUpdate(locked.row, { status: 'admitted' });
   await libraryQuery(workTx)
     .update(libraryReferencePreparation)
     .set({ status: 'admitted' })
@@ -1644,6 +1806,10 @@ async function commitVerifiedPreparation(
           });
         }
 
+        assertReferencePreparationUpdate(locked.row, {
+          status: 'verified',
+          verifiedReceiptDigest: preparationCommitment.digest,
+        });
         await libraryQuery(tx)
           .update(libraryReferencePreparation)
           .set({
