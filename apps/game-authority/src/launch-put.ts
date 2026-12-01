@@ -25,6 +25,7 @@ import {
   writerMissionCaptureV2OpeningSchema,
   writerOpeningSceneProposalV2Schema,
 } from '@offscreen/storyteller/tasks';
+import { passageContentSchema } from '@offscreen/story-interface/stories';
 import { z } from 'zod';
 import {
   admitLaunchOperation,
@@ -128,13 +129,20 @@ function openingParagraphs(request: StoryLaunchRequest): string[] {
   return ['The prepared experience opens.'];
 }
 
+function openingContent(request: StoryLaunchRequest) {
+  return {
+    version: 1 as const,
+    title: 'Opening',
+    paragraphs: openingParagraphs(request),
+  };
+}
+
 function buildOpeningProposal(
   request: StoryLaunchRequest,
   library:
     | { libraryRootHash: string; objectHash: string }
     | { libraryRootHash: string },
 ) {
-  const paragraphs = openingParagraphs(request);
   const sourceEvidence =
     request.source.kind === 'prompt' && 'objectHash' in library
       ? [
@@ -152,7 +160,7 @@ function buildOpeningProposal(
     stagedObjectHashes: [],
     sourceEvidence,
     scene: {
-      content: { version: 1, title: 'Opening', paragraphs },
+      content: openingContent(request),
       interaction: null,
     },
   });
@@ -332,6 +340,11 @@ export function createLaunchPutService(
         input.ownerId,
         parsed.data.operationId,
       );
+      if (
+        !passageContentSchema.safeParse(openingContent(parsed.data)).success
+      ) {
+        throw new StoryError('invalid', 'legacy_opening_prompt_unsupported');
+      }
 
       let operation;
       try {

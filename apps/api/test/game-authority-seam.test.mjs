@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HttpException } from '@nestjs/common';
 import { StoryError } from '@offscreen/story-engine/stories';
+import { gameAuthoritySeamVersion } from '@offscreen/game-authority-protocol/game-authority';
 import { startGameAuthorityServer } from '@offscreen/game-authority/server';
+import { StoriesCatalogueAndLaunchController } from '../dist/src/modules/stories/controllers/catalogue-and-launch.js';
 import { StoriesCommandsController } from '../dist/src/modules/stories/controllers/story-commands.js';
 import { StoriesReadsController } from '../dist/src/modules/stories/controllers/story-reads.js';
 import {
@@ -489,4 +491,150 @@ test('distributed fork does not fall back to local stories when Game Authority i
     (error) => error instanceof HttpException && error.getStatus() === 503,
   );
   assert.equal(local.calls.fork, 0);
+});
+
+const launchOperationId = '11111111-1111-4111-8111-111111111111';
+const legacyReason = 'legacy_opening_prompt_unsupported';
+
+function launchBody(prompt, id = launchOperationId) {
+  return { operationId: id, source: { kind: 'prompt', prompt } };
+}
+
+/** Fixed-guard stand-in at the owned launch seam; durability is proved by the service test. */
+function launchSeam() {
+  const calls = [];
+  return {
+    calls,
+    async putLaunch(args) {
+      calls.push(args);
+      if (args.body.source.prompt.length > 6000) {
+        throw new StoryError('invalid', legacyReason);
+      }
+      return { operationId: args.operationId, state: 'pending' };
+    },
+  };
+}
+
+test('legacy opening refusal crosses the private server and controller as invalid, not not-admitted', async () => {
+  const seam = launchSeam();
+  const server = await startGameAuthorityServer({
+    seam,
+    token,
+    timeoutMs: 1000,
+  });
+  const local = localStories();
+  const remote = storySeamFor(local, {
+    mode: 'distributed',
+    origin: server.origin,
+    token,
+    timeoutMs: 1000,
+  });
+  const controller = new StoriesCatalogueAndLaunchController(
+    identity,
+    local,
+    remote,
+  );
+  try {
+    // Internal HTTP boundary: exact 400 invalid + reason, not the 403 not-admitted mapping.
+    const raw = await fetch(
+      `${server.origin}/internal/v1/stories/launch/${launchOperationId}`,
+      {
+        method: 'PUT',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'application/json',
+          'x-offscreen-actor-id': ownerId,
+          'x-offscreen-game-authority-version': gameAuthoritySeamVersion,
+        },
+        body: JSON.stringify(launchBody('a'.repeat(6001))),
+      },
+    );
+    assert.equal(raw.status, 400);
+    assert.deepEqual(await raw.json(), { code: 'invalid', reason: legacyReason });
+    seam.calls.length = 0;
+
+    // Controller boundary: HttpException 400 with the same code/reason.
+    await assert.rejects(
+      () =>
+        controller.putLaunch(
+          request,
+          launchOperationId,
+          launchBody('a'.repeat(6001)),
+        ),
+      (error) =>
+        error instanceof HttpException &&
+        error.getStatus() === 400 &&
+        error.getResponse().code === 'invalid' &&
+        error.getResponse().reason === legacyReason,
+    );
+    assert.equal(seam.calls.length, 1);
+    assert.equal(seam.calls[0].ownerId, ownerId);
+
+    // A 6000-character prompt is accepted by the seam (guard boundary).
+    const ok = await controller.putLaunch(
+      request,
+      launchOperationId,
+      launchBody('a'.repeat(6000)),
+    );
+    assert.equal(ok.state, 'pending');
+    assert.equal(seam.calls.length, 2);
+
+    // 24001 fails parsing before the seam (existing conflict mapping).
+    await assert.rejects(
+      () =>
+        controller.putLaunch(
+          request,
+          launchOperationId,
+          launchBody('a'.repeat(24001)),
+        ),
+      (error) => error instanceof HttpException && error.getStatus() === 409,
+    );
+    // Mismatched URL identity is rejected before the seam.
+    await assert.rejects(
+      () =>
+        controller.putLaunch(
+          request,
+          '22222222-2222-4222-8222-222222222222',
+          launchBody('a'.repeat(10)),
+        ),
+      (error) => error instanceof HttpException && error.getStatus() === 409,
+    );
+    assert.equal(seam.calls.length, 2);
+    assert.equal(local.calls.start, 0);
+  } finally {
+    await server.close();
+  }
+});
+
+test('24000-character prompt reaches the launch seam while 24001 is rejected before it', async () => {
+  const seam = launchSeam();
+  const local = localStories();
+  const controller = new StoriesCatalogueAndLaunchController(
+    identity,
+    local,
+    seam,
+  );
+  await assert.rejects(
+    () =>
+      controller.putLaunch(
+        request,
+        launchOperationId,
+        launchBody('a'.repeat(24000)),
+      ),
+    (error) =>
+      error instanceof HttpException &&
+      error.getStatus() === 400 &&
+      error.getResponse().reason === legacyReason,
+  );
+  assert.equal(seam.calls.length, 1);
+  await assert.rejects(
+    () =>
+      controller.putLaunch(
+        request,
+        launchOperationId,
+        launchBody('a'.repeat(24001)),
+      ),
+    (error) => error instanceof HttpException && error.getStatus() === 409,
+  );
+  assert.equal(seam.calls.length, 1);
 });
