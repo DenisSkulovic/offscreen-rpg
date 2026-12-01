@@ -20,6 +20,8 @@ Match [investigation depth](../rules/review-policy.md#investigation-depth). Mate
 
 Before promotion or implementation planning of material new architecture, require self-defense, an [independent review](../rules/target-driven-renewal.md#mandatory-independent-design-committee) and separate owner acceptance. The reviewer delivers a verdict bound to the candidate SHA. A complete verdict awaiting persistence is not an incomplete analysis. No self-certification.
 
+At a material owner decision checkpoint, proactively deliver the [owner decision briefing](owner-decision-briefing.md). At implementation commission show the reviewed batch, actual path map, change scale, shared ownership/dependency graph, assigned proof and remaining holds. Provide one informed batch decision where appropriate; do not create new approvals for routine dispatch or joins.
+
 ## Planner session start
 
 At the beginning of each planning, design, audit or handoff assignment, before drafting a Change:

@@ -29,6 +29,8 @@ Permanent product and technical truth lives under [docs/product](../docs/product
 
 **Working-session continuity:** [daily minutes rule](rules/session-minutes.md); prefer promoting decisions to permanent owners. Rolling notes live under [work/sessions](../work/sessions/README.md).
 
+**Owner decisions:** [Visual ratification and commission briefing](references/owner-decision-briefing.md) is mandatory when requesting material owner approval. Load it at the decision checkpoint, not for routine worker tasks.
+
 ## Roles and delegation
 
 - [Role orchestration](roles/README.md), [catalog](roles/catalog.md), [assignments](roles/assignments.md), [UI playbook](roles/playbooks/ui-feature.md).

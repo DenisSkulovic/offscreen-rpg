@@ -152,7 +152,7 @@ Use the depth that matches the risk. Do not apply the material-architecture gate
 2. Concrete specimens and settled interfaces, lifecycle, security, state and failure contracts; feasible acceptance matrix.
 3. Source-grounded integration/cutover map: consumers, compatibility, authority, retained/replaced/retired state, rollback/refusal and proof. Respect clean-slate exclusions; inspect affected replaceable source only when permitted.
 4. Passed self-defense and [independent committee](#mandatory-independent-design-committee) on the exact candidate and scope. Decisive uncertainties are evidenced or explicitly gated outside the selected slice. Only unresolved Critical and High findings block that slice.
-5. Separate owner acceptance of material decisions and promotion into permanent product/technical owners, distinguishing selected, implemented and proven.
+5. Separate owner acceptance of material decisions and promotion into permanent product/technical owners, distinguishing selected, implemented and proven. Before asking for ratification, the designer presents the [owner decision briefing](../references/owner-decision-briefing.md), including source-grounded before/after repository structure and the exact selected scope; the owner must not reconstruct the design from the dossier.
 
 Do not prepare implementation packets or dispatch a material new architecture before the selected design passes these gates. Narrow authorized experiments may precede acceptance; no implied implementation or ratification. A settled dependency-gated Change is not a design blocker. Proportionality is not permission to leave consequential architecture undecided for the implementation agent, or to skip proof that an established safety guarantee requires.
 

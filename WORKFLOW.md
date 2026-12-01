@@ -109,6 +109,8 @@ For delegation, apply [source investigation](.agents/references/planner-investig
 
 A ready packet supplies selected algorithm, authority, exact source owners, prerequisites, task-specific anchors, the assigned proof boundary and its owner. A construction task may name no executable check. Ready is not commission.
 
+**Owner decisions are presentations, not checkboxes.** At architecture ratification, implementation commission and required source/final acceptance or integration decisions, use the [visual owner briefing](.agents/references/owner-decision-briefing.md). Show the before/after behavior and file/folder map, scope and scale, alternatives, actual evidence, remaining risks and what approval authorizes. No extra approvals for already commissioned routine work.
+
 ## 7. Git: design implementation branch, then one temporary branch per Change
 
 ```text

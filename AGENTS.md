@@ -10,6 +10,8 @@ Roles are responsibilities, not permissions, clients or models. No default codin
 
 Do not overwrite unrelated work, switch the primary checkout for a Change, force-push, expose unsafe incomplete source, bypass admission or seize foreign resources. No paid calls, protected mutation, secrets, deployment or destructive operations without applicable authorization. Automated tests/CI are provider-free. Verify exact target before mutation. Use owned disposable resources only when needed and authorized; preserve tenants and leases. PASS, NOT RUN, source inspection, integration and owner acceptance are different claims.
 
+**Informed owner decisions (2026-12-01):** Before asking for material design ratification, implementation commission, source/final acceptance, integration approval or another consequential owner decision, present the [mandatory visual decision briefing](.agents/references/owner-decision-briefing.md): exact scope/revision, before/after behavior and architecture, actual/proposed file and folder changes, scale, dependencies, evidence, risks, alternatives and explicit permission boundaries. Present proactively; never ask for blind approval. This changes presentation at existing gates, not the number of gates or authority already granted.
+
 ## First reads, by role
 
 | Assignment | Required route before applicable decisions/actions |
