@@ -1,13 +1,15 @@
 import type { ReactNode } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, QueryObserver } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   captureResourceGate,
   issueResourceRead,
   observeResourceRefusal,
+  recoverResource,
   type PlayAdmission,
 } from '@/src/shared/api/resource-read-authority';
+import { playStorySnapshotQueryOptions } from '@/src/shared/api/story-snapshot-query';
 import { OwnerFenceContext } from '@/src/shared/api/web-owner';
 import {
   deferred,
@@ -182,5 +184,104 @@ describe('useCampaignCommand custody (PX-E1-06 T02)', () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(onSnapshot).not.toHaveBeenCalled();
     expect(result.current.message).toBe('');
+  });
+});
+
+
+async function openObserver() {
+  const obs = new QueryObserver(
+    owner.queryClient,
+    playStorySnapshotQueryOptions(owner.capture, viewerId, storyId),
+  );
+  const unsub = obs.subscribe(() => {});
+  await vi.waitFor(() => expect(obs.getCurrentResult().isSuccess).toBe(true));
+  return { obs, unsub };
+}
+let snapshotVersion = 1;
+/** Actual committed recovery: real observer refetch through recoverResource. */
+async function recoverRoot(obs: QueryObserver<any, any, any, any, any>) {
+  snapshotVersion += 1;
+  const ok = await recoverResource(owner.queryClient, ref, owner.capture, (o) =>
+    obs.refetch(o),
+  );
+  expect(ok).toBe(true);
+}
+const snapshotReply = (): Reply => ({
+  status: 200,
+  body: makeStorySnapshot({ viewVersion: snapshotVersion }),
+});
+
+describe('useCampaignCommand mounted incarnation (PX-E1-R01 T02)', () => {
+  it.each([
+    ['success', { status: 200, body: makeStorySnapshot({ viewVersion: 9 }) }],
+    ['conflict', { status: 409, body: { code: 'revision_conflict' } }],
+    ['definite 400', { status: 400, body: {} }],
+  ])('a late %s after unmount writes nothing and issues no read', async (_n, late: Reply) => {
+    const hold = deferred<Reply>();
+    route = (c) => (c.method === 'PUT' ? hold.promise : { status: 500 });
+    const { result, onSnapshot, unmount } = mount();
+    act(() => result.current.send('actions', body));
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    unmount();
+    hold.resolve(late);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(onSnapshot).not.toHaveBeenCalled();
+    expect(calls.filter((c) => c.method === 'GET')).toHaveLength(0);
+  });
+
+  it('an old handler captured before unmount is refused before transport (negative)', () => {
+    const { result, unmount, onSnapshot } = mount();
+    const oldSend = result.current.send;
+    unmount();
+    act(() => oldSend('actions', body));
+    expect(calls).toHaveLength(0);
+    expect(onSnapshot).not.toHaveBeenCalled();
+  });
+
+  it('a still-mounted controller hidden by a mode change may still settle (completion authority)', async () => {
+    const hold = deferred<Reply>();
+    route = () => hold.promise;
+    const { result, onSnapshot } = mount();
+    act(() => result.current.send('actions', body));
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    modeOpen = false;
+    hold.resolve({ status: 200, body: makeStorySnapshot({ viewVersion: 9 }) });
+    await waitFor(() => expect(onSnapshot).toHaveBeenCalledTimes(1));
+    expect(result.current.message).toBe('Saved.');
+  });
+
+  it('committed observer recovery then explicit retry: old handler denied, new one resends the same url and body once', async () => {
+    snapshotVersion = 1;
+    const hold = deferred<Reply>();
+    let n = 0;
+    route = (c) => {
+      if (c.method !== 'PUT') return snapshotReply();
+      n += 1;
+      return n === 1 ? hold.promise : { status: 429 };
+    };
+    const { obs, unsub } = await openObserver();
+    const { result, rerender, onSnapshot } = mount();
+    act(() => result.current.send('actions', body));
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    closeGate();
+    hold.resolve({ status: 200, body: makeStorySnapshot({ viewVersion: 99 }) });
+    await waitFor(() => expect(result.current.retry).toBe(true));
+    const oldSend = result.current.send;
+    act(() => oldSend());
+    expect(puts()).toHaveLength(1);
+    await recoverRoot(obs);
+    act(() => oldSend());
+    expect(puts()).toHaveLength(1);
+    rerender({ gate: gate() });
+    const fresh = result.current.send;
+    act(() => {
+      fresh();
+      fresh();
+    });
+    await waitFor(() => expect(puts()).toHaveLength(2));
+    expect(puts()[1]!.path).toBe(puts()[0]!.path);
+    expect(puts()[1]!.body).toEqual(puts()[0]!.body);
+    expect(onSnapshot).not.toHaveBeenCalled();
+    unsub();
   });
 });

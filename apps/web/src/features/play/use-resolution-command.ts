@@ -50,7 +50,11 @@ type Attempt = {
   envelope: FrozenResolutionEnvelope;
   capture: OwnerCapture;
   admission: PlayAdmission | undefined;
+  /** Mount generation that created the attempt; effect cleanup invalidates it. */
+  mount: object;
 };
+
+type CheckOutcome = 'started' | 'pending' | 'consumed' | 'denied';
 
 const awaitingAckMessage =
   'Could not confirm this choice. Retry the same request or reload to check saved progress.';
@@ -73,7 +77,15 @@ export function useResolutionCommand(args: {
   const [intent, dispatch] = useReducer(playResolutionIntentReducer, {
     status: 'idle',
   } satisfies PlayResolutionIntent);
-  const recoveryStarted = useRef(false);
+  /** Mounted-controller lifetime generation; null while unmounted (D1 custody). */
+  const mountRef = useRef<object | null>(null);
+  /** Eligible receipt-check triggers whose lock was busy; reconsidered on release. */
+  const pendingChecksRef = useRef<
+    Map<string, { dedupeKey: string; barrier: number }>
+  >(new Map());
+  const checkReceiptRef = useRef<
+    ((dedupeKey?: string, expectedBarrier?: number) => CheckOutcome) | null
+  >(null);
   /** Mirrors intent synchronously at each dispatch (digest / recovery races). */
   const intentRef = useRef<PlayResolutionIntent>(intent);
   /** Sole exclusion authority: one object per submit, retry or receipt check (D1). */
@@ -113,6 +125,43 @@ export function useResolutionCommand(args: {
     [fence],
   );
 
+  // Declared before every other effect: its setup precedes and its cleanup precedes
+  // theirs. Cleanup ends the generation and drops all local custody (the durable
+  // storage pointer survives); Strict Mode replay therefore starts from idle.
+  useEffect(() => {
+    const generation = {};
+    mountRef.current = generation;
+    return () => {
+      if (mountRef.current === generation) {
+        mountRef.current = null;
+      }
+      attemptRef.current = null;
+      captureRef.current = null;
+      intentRef.current = { status: 'idle' };
+      mismatchRef.current.clear();
+      consumedChecksRef.current.clear();
+      pendingChecksRef.current.clear();
+      dispatch({ type: 'reset' });
+    };
+  }, [viewerId, storyId]);
+
+  /** Releases only the caller's own lock, then reconsiders pending current triggers. */
+  const releaseAttempt = useCallback((id: object) => {
+    if (attemptRef.current !== id) {
+      return;
+    }
+    attemptRef.current = null;
+    const pendingChecks = pendingChecksRef.current;
+    if (!mountRef.current || pendingChecks.size === 0) {
+      return;
+    }
+    const triggers = [...pendingChecks.values()];
+    pendingChecks.clear();
+    for (const trigger of triggers) {
+      checkReceiptRef.current?.(trigger.dedupeKey, trigger.barrier);
+    }
+  }, []);
+
   /** Invocation/dispatch check: root gate, owner and current mode. */
   const admitted = useCallback(
     (gate: PlayAdmission | undefined) => {
@@ -144,11 +193,13 @@ export function useResolutionCommand(args: {
 
   const matches = useCallback(
     (attempt: Attempt) =>
+      mountRef.current === attempt.mount &&
       attemptRef.current === attempt.id &&
       isActive(attempt.capture) &&
-      intentEnvelope(intentRef.current)?.operationId ===
-        attempt.envelope.operationId,
-    [isActive],
+      attempt.envelope.viewerId === viewerId &&
+      attempt.envelope.storyId === storyId &&
+      intentEnvelope(intentRef.current) === attempt.envelope,
+    [isActive, viewerId, storyId],
   );
 
   const { mutateAsync, isPending: mutationPending } = useMutation({
@@ -158,7 +209,7 @@ export function useResolutionCommand(args: {
     mutationFn: async (attempt: Attempt) => {
       const { envelope, capture } = attempt;
       // Immediately before the actual guarded transport (mode included).
-      if (!admitted(attempt.admission)) {
+      if (!matches(attempt) || !admitted(attempt.admission)) {
         throw new WebOwnerInactive('Resolution admission is closed');
       }
       const epoch = allocateStorySnapshotEpoch(queryClient, capture);
@@ -262,12 +313,10 @@ export function useResolutionCommand(args: {
       } catch {
         // onError already custodied the frozen operation.
       } finally {
-        if (attemptRef.current === attempt.id) {
-          attemptRef.current = null;
-        }
+        releaseAttempt(attempt.id);
       }
     },
-    [mutateAsync],
+    [mutateAsync, releaseAttempt],
   );
 
   /**
@@ -276,18 +325,10 @@ export function useResolutionCommand(args: {
    * Caller must hold `lock` as attemptRef.
    */
   const runReceiptCheck = useCallback(
-    async (
-      lock: object,
-      recovered: FrozenResolutionEnvelope,
-      capture: OwnerCapture,
-      withSnapshot: boolean,
-      isLive: () => boolean,
-    ) => {
-      const live = () =>
-        isLive() &&
-        isActive(capture) &&
-        intentEnvelope(intentRef.current)?.operationId ===
-          recovered.operationId;
+    async (attempt: Attempt, withSnapshot: boolean) => {
+      const { envelope: recovered, capture } = attempt;
+      // Exact mount, lock, owner capture and frozen envelope identity.
+      const live = () => matches(attempt);
       try {
         const [receiptResult, snapshotResult] = await Promise.allSettled([
           readResolutionReceipt(capture, storyId, recovered.operationId),
@@ -371,19 +412,19 @@ export function useResolutionCommand(args: {
           });
         }
       } finally {
-        if (attemptRef.current === lock) {
-          attemptRef.current = null;
-        }
+        releaseAttempt(attempt.id);
       }
     },
-    [queryClient, viewerId, storyId, isActive, acceptSnapshot, send],
+    [queryClient, viewerId, storyId, matches, acceptSnapshot, send, releaseAttempt],
   );
 
+  // Mount recovery. The mount cleanup above resets custody, so a Strict Mode
+  // setup/cleanup/replay re-reads storage instead of losing the cancelled start.
   useEffect(() => {
-    if (recoveryStarted.current) {
+    const mount = mountRef.current;
+    if (!mount || attemptRef.current || intentEnvelope(intentRef.current)) {
       return;
     }
-    recoveryStarted.current = true;
     let capture: OwnerCapture;
     try {
       // Captured before any storage read or await; frozen with the recovered operation.
@@ -397,79 +438,116 @@ export function useResolutionCommand(args: {
     } catch {
       return;
     }
-    if (!stored) {
+    if (!stored || stored.viewerId !== viewerId || stored.storyId !== storyId) {
       return;
     }
     captureRef.current = capture;
-    const lock = {};
-    attemptRef.current = lock;
-    send({ type: 'begin', envelope: stored });
-    let cancelled = false;
-    void runReceiptCheck(lock, stored, capture, true, () => !cancelled);
-    return () => {
-      cancelled = true;
+    const attempt: Attempt = {
+      id: {},
+      envelope: stored,
+      capture,
+      admission: undefined,
+      mount,
     };
+    attemptRef.current = attempt.id;
+    send({ type: 'begin', envelope: stored });
+    void runReceiptCheck(attempt, true);
   }, [viewerId, storyId, fence, send, runReceiptCheck]);
 
   /**
    * Read-only receipt Check for an admitted/ambiguous envelope. Never PUTs; needs a
-   * current open admission. `dedupeKey` consumes the trigger only once the lock is held.
+   * current open admission. `dedupeKey` consumes the trigger only once the lock is
+   * held; a trigger met while the lock is busy stays pending and is reconsidered when
+   * the matching attempt releases (no polling).
    */
   const checkReceipt = useCallback(
-    (dedupeKey?: string) => {
+    (dedupeKey?: string, expectedBarrier?: number): CheckOutcome => {
+      const mount = mountRef.current;
+      if (!mount) {
+        return 'denied';
+      }
+      const barrier = admission?.root?.barrier ?? 0;
+      if (expectedBarrier !== undefined && expectedBarrier !== barrier) {
+        return 'consumed';
+      }
+      if (attemptRef.current) {
+        if (dedupeKey) {
+          pendingChecksRef.current.set(`${dedupeKey}:${barrier}`, {
+            dedupeKey,
+            barrier,
+          });
+          return 'pending';
+        }
+        return 'denied';
+      }
       const frozen = intentEnvelope(intentRef.current);
       const status = intentRef.current.status;
       if (
         !frozen ||
         (status !== 'admitted' &&
           status !== 'awaiting_ack' &&
-          status !== 'blocked') ||
-        attemptRef.current
+          status !== 'blocked')
       ) {
-        return;
+        return 'consumed';
       }
       if (admission && !admitted(admission)) {
-        return;
+        return 'denied';
       }
       const key = dedupeKey
-        ? `${frozen.operationId}:${dedupeKey}:${admission?.root?.barrier ?? 0}`
+        ? `${frozen.operationId}:${dedupeKey}:${barrier}`
         : null;
       if (key && consumedChecksRef.current.has(key)) {
-        return;
+        return 'consumed';
       }
       let capture = captureRef.current;
       if (!capture || !fence.isCurrent(capture)) {
         try {
           capture = fence.capture();
         } catch {
-          return;
+          return 'denied';
         }
         captureRef.current = capture;
       }
       if (key) consumedChecksRef.current.add(key);
-      const lock = {};
-      attemptRef.current = lock;
-      void runReceiptCheck(lock, frozen, capture, false, () => true);
+      const attempt: Attempt = {
+        id: {},
+        envelope: frozen,
+        capture,
+        admission,
+        mount,
+      };
+      attemptRef.current = attempt.id;
+      void runReceiptCheck(attempt, false);
+      return 'started';
     },
     [admission, admitted, fence, runReceiptCheck],
   );
+  useEffect(() => {
+    checkReceiptRef.current = checkReceipt;
+  }, [checkReceipt]);
 
   /** Parent trigger when an open authorized snapshot has no resolution; receipt is the proof. */
   const checkReceiptAfterSnapshot = useCallback(
-    (viewVersion?: number) => checkReceipt(String(viewVersion ?? '')),
+    (viewVersion?: number) => {
+      checkReceipt(String(viewVersion ?? ''));
+    },
     [checkReceipt],
   );
 
   // Root recovery: one receipt check for a retained admitted/ambiguous envelope.
+  // The barrier is consumed only once the trigger is held (lock or pending) or moot.
   const rootBarrier = admission?.root ? admission.root.barrier : -1;
   const rootSeen = useRef(rootBarrier);
   useEffect(() => {
     if (rootSeen.current === rootBarrier) {
       return;
     }
-    rootSeen.current = rootBarrier;
-    if (rootBarrier >= 0) {
-      checkReceipt(`root-${rootBarrier}`);
+    if (rootBarrier < 0) {
+      rootSeen.current = rootBarrier;
+      return;
+    }
+    if (checkReceipt(`root-${rootBarrier}`) !== 'denied') {
+      rootSeen.current = rootBarrier;
     }
   }, [rootBarrier, checkReceipt]);
 
@@ -478,7 +556,8 @@ export function useResolutionCommand(args: {
     interactionId: string;
     optionId: string;
   }) {
-    if (attemptRef.current || intentEnvelope(intentRef.current)) {
+    const mount = mountRef.current;
+    if (!mount || attemptRef.current || intentEnvelope(intentRef.current)) {
       return;
     }
     // Invocation check with the exact rendered admission; no recapture in an old closure.
@@ -509,6 +588,7 @@ export function useResolutionCommand(args: {
       // Stale activation/relogin or closed gate: no pointer, dispatch or mutation.
       assertCurrentOwner(capture);
       if (
+        mountRef.current !== mount ||
         attemptRef.current !== id ||
         intentEnvelope(intentRef.current) ||
         !admitted(admission)
@@ -530,12 +610,12 @@ export function useResolutionCommand(args: {
       captureRef.current = capture;
       send({ type: 'begin', envelope });
       started = true;
-      void dispatchAttempt({ id, envelope, capture, admission });
+      void dispatchAttempt({ id, envelope, capture, admission, mount });
     } catch {
       // Pre-dispatch failure with nothing persisted releases to idle.
     } finally {
-      if (!started && attemptRef.current === id) {
-        attemptRef.current = null;
+      if (!started) {
+        releaseAttempt(id);
       }
     }
   }
@@ -543,7 +623,8 @@ export function useResolutionCommand(args: {
   function retryFrozen() {
     const envelope = intentEnvelope(intentRef.current);
     const status = intentRef.current.status;
-    if (!envelope || attemptRef.current) {
+    const mount = mountRef.current;
+    if (!mount || !envelope || attemptRef.current) {
       return;
     }
     // Admitted means Nest already has the operation; a known receipt mismatch blocks resend.
@@ -569,7 +650,7 @@ export function useResolutionCommand(args: {
     const id = {};
     attemptRef.current = id;
     send({ type: 'begin', envelope });
-    void dispatchAttempt({ id, envelope, capture, admission });
+    void dispatchAttempt({ id, envelope, capture, admission, mount });
   }
 
   const envelope = intentEnvelope(intent);
@@ -596,7 +677,9 @@ export function useResolutionCommand(args: {
     retryFrozen,
     checkReceiptAfterSnapshot,
     /** Explicit read-only Check saved choice; never PUTs. */
-    checkSavedChoice: () => checkReceipt(),
+    checkSavedChoice: () => {
+      checkReceipt();
+    },
     /** Compatibility alias: only performs the receipt check, never a blind clear. */
     clearAfterSettlement: checkReceiptAfterSnapshot,
     acceptSnapshot,
