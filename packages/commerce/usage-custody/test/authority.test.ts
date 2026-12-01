@@ -66,6 +66,14 @@ import {
   type RelationFlag,
   type Role,
 } from './fixture/protected-session.js';
+import {
+  EXPECTED_ORDER,
+  fakeDatabase,
+  positiveTranscript,
+  type Row,
+  type StatementKind,
+  type Transcript,
+} from './fixture/catalog-transcript.js';
 
 const nodeRequire = createRequire(path.join(__dirname, '../package.json'));
 const legacyModulePath = path.resolve(
@@ -1594,4 +1602,242 @@ test('semanticDefinitionKey ignores ID, version and limit but not metric, select
     semanticDefinitionKey(a),
     semanticDefinitionKey(acctDef('a', { window: { kind: 'rolling', durationSeconds: 60 } })),
   );
+});
+
+// ---- Actual runLocked + strict catalog producer against a pg-shaped transcript ----
+// SQL semantics are NOT RUN here: the transcript is a fake of realistic pg rows.
+
+const CATALOG_KINDS: readonly StatementKind[] = EXPECTED_ORDER.slice(2);
+
+async function drive(
+  role: Role,
+  mutate: (transcript: Transcript) => void = () => undefined,
+  override: Parameters<typeof fakeDatabase>[1] = {},
+) {
+  const transcript = positiveTranscript(role, TARGET);
+  mutate(transcript);
+  const harness = fakeDatabase(transcript, override);
+  const store = createCustodyStore(harness.database, trustedAuthority(role));
+  let calls = 0;
+  const result = await store.runLocked('inspectOperation', 'inspection', async () => {
+    calls += 1;
+    return 'reached';
+  });
+  return { result, calls, harness };
+}
+
+function patchRows(transcript: Transcript, kind: StatementKind, fn: (rows: Row[]) => Row[]) {
+  (transcript as Record<StatementKind, readonly Row[]>)[kind] = fn(
+    transcript[kind].map((row) => ({ ...row })),
+  );
+}
+
+function patchFirst(transcript: Transcript, kind: StatementKind, patch: Row) {
+  patchRows(transcript, kind, (rows) => [{ ...(rows[0] as Row), ...patch }, ...rows.slice(1)]);
+}
+
+function assertNotAuthorized(outcome: Awaited<ReturnType<typeof drive>>, label: string) {
+  assert.deepEqual(
+    { kind: outcome.result.kind, code: (outcome.result as { code?: string }).code, calls: outcome.calls },
+    { kind: 'refused', code: 'not-authorized', calls: 0 },
+    label,
+  );
+}
+
+for (const role of ROLES) {
+  test(`runLocked ${role}: positive transcript reaches the callback once after lock and every catalog read`, async () => {
+    const outcome = await drive(role);
+    assert.deepEqual(outcome.result, { kind: 'ok', value: 'reached' });
+    assert.equal(outcome.calls, 1);
+    assert.deepEqual(
+      outcome.harness.recorded.map((entry) => entry.kind),
+      EXPECTED_ORDER,
+    );
+    assert.equal(outcome.harness.policies.length, 1);
+  });
+}
+
+test('catalog SQL: temp NULLIF, either-endpoint membership, ownership scope, grant option, census scope', async () => {
+  const { harness } = await drive('runtime');
+  const byKind = new Map(harness.recorded.map((entry) => [entry.kind, entry]));
+  const text = (kind: StatementKind) => (byKind.get(kind) as { sql: string }).sql;
+
+  assert.match(text('session'), /NULLIF\(pg_my_temp_schema\(\), 0::oid\)::text AS temp_schema/);
+
+  const membership = byKind.get('membership') as { sql: string; params: readonly unknown[] };
+  assert.match(membership.sql, /member_role\.rolname IN \(\$1, \$2\)\s+OR parent_role\.rolname IN \(\$3, \$4\)/);
+  assert.deepEqual(membership.params, [
+    TARGET.runtimeRole,
+    TARGET.operatorRole,
+    TARGET.runtimeRole,
+    TARGET.operatorRole,
+  ]);
+  assert.match(membership.sql, /pg_auth_members/);
+
+  const ownership = text('ownership');
+  assert.match(ownership, /pg_catalog\.pg_namespace n[\s\S]*nspowner/);
+  assert.match(ownership, /pg_catalog\.pg_proc p[\s\S]*proowner/);
+  assert.match(ownership, /pg_catalog\.pg_class c[\s\S]*relowner/);
+  assert.match(ownership, /pg_catalog\.pg_database d[\s\S]*datdba/);
+
+  for (const kind of ['ownership', 'privileges', 'relations', 'columns', 'sequences'] as const) {
+    const sqlText = text(kind);
+    assert.match(sqlText, /n\.nspname NOT IN \('pg_catalog', 'information_schema', 'pg_toast'\)/, kind);
+    assert.match(sqlText, /\^pg_\(temp\|toast_temp\)_\[0-9\]\+\$/, kind);
+    assert.doesNotMatch(sqlText, /NOT LIKE 'pg_%'/, kind);
+    assert.doesNotMatch(sqlText, /n\.nspname = 'public'\s+AND c\.relkind/, kind);
+  }
+  assert.match(text('privileges'), /has_schema_privilege\(current_user, n\.oid, 'CREATE'\)/);
+  assert.match(text('privileges'), /n\.nspname <> 'public'[\s\S]*'USAGE'/);
+
+  const relations = text('relations');
+  assert.match(relations, /n\.nspname::text AS nspname/);
+  assert.match(relations, /c\.relkind IN \('r', 'p', 'v', 'm', 'f'\)/);
+  assert.match(relations, /attnum > 0\s+AND NOT a\.attisdropped/);
+  assert.match(relations, /ORDER BY n\.nspname, c\.relname\s+LIMIT 10001/);
+  for (const right of ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER', 'MAINTAIN']) {
+    assert.match(relations, new RegExp(`has_table_privilege\\(current_user, c\\.oid, '${right}'\\)`));
+  }
+  assert.match(text('columns'), /ORDER BY n\.nspname, c\.relname, a\.attnum\s+LIMIT 10001/);
+  for (const right of ['SELECT', 'INSERT', 'UPDATE', 'REFERENCES']) {
+    assert.match(text('columns'), new RegExp(`has_column_privilege\\(current_user, a\\.attrelid, a\\.attnum, '${right}'\\)`));
+  }
+  assert.match(text('sequences'), /LIMIT 10001/);
+
+  const grant = text('grant-option');
+  assert.match(grant, /has_database_privilege\(current_user, current_database\(\), 'CONNECT WITH GRANT OPTION'\)/);
+  assert.match(grant, /has_schema_privilege\(current_user, 'public', 'USAGE WITH GRANT OPTION'\)/);
+  for (const right of ['SELECT', 'INSERT', 'UPDATE']) {
+    assert.match(grant, new RegExp(`has_table_privilege\\(current_user, c\\.oid, '${right} WITH GRANT OPTION'\\)`));
+    assert.match(grant, new RegExp(`has_column_privilege\\(current_user, a\\.attrelid, a\\.attnum, '${right} WITH GRANT OPTION'\\)`));
+  }
+  assert.match(grant, /EXISTS/);
+  assert.match(text('public-acl'), /acl\.grantee = 0/);
+  assert.equal(
+    harness.recorded.filter((entry) => entry.kind === 'relations').length,
+    1,
+    'set-based: one relation query, not one per relation',
+  );
+});
+
+type Negative = [string, (transcript: Transcript) => void, Role?];
+
+const catalogNegatives: Negative[] = [
+  ['nonzero temp schema', (t) => patchFirst(t, 'session', { temp_schema: '16500' })],
+  ['temp schema zero string', (t) => patchFirst(t, 'session', { temp_schema: '0' })],
+  ['temp schema key missing', (t) => patchRows(t, 'session', (rows) => rows.map(({ temp_schema: _omit, ...rest }) => rest))],
+  ['temp schema non-canonical', (t) => patchFirst(t, 'session', { temp_schema: '016500' })],
+  ['temp schema out of range', (t) => patchFirst(t, 'session', { temp_schema: '4294967296' })],
+  ['temp schema numeric type', (t) => patchFirst(t, 'session', { temp_schema: 16500 })],
+  ['missing bool flag (in_recovery)', (t) => patchRows(t, 'session', (rows) => rows.map(({ in_recovery: _omit, ...rest }) => rest))],
+  ['string-typed bool (t)', (t) => patchFirst(t, 'session', { role_can_login: 't' })],
+  ['numeric-typed bool', (t) => patchFirst(t, 'privileges', { can_connect: 1 })],
+  ['null bool', (t) => patchFirst(t, 'ownership', { owns_database: null })],
+  ['relation flag missing', (t) => patchRows(t, 'relations', (rows) => rows.map(({ maintain: _omit, ...rest }, i) => (i === 0 ? rest : rows[i] as Row)))],
+  ['column flag non-bool', (t) => patchRows(t, 'columns', (rows) => rows.map((row, i) => (i === 0 ? { ...row, ref: 'f' } : row)))],
+  ['malformed database oid', (t) => patchFirst(t, 'session', { database_oid: 'abc' })],
+  ['zero database oid', (t) => patchFirst(t, 'session', { database_oid: '0' })],
+  ['database oid out of range', (t) => patchFirst(t, 'session', { database_oid: '4294967296' })],
+  ['database oid noncanonical', (t) => patchFirst(t, 'session', { database_oid: '016384' })],
+  ['database oid mismatch', (t) => patchFirst(t, 'session', { database_oid: '16385' })],
+  ['negative attnum', (t) => patchRows(t, 'columns', (rows) => rows.map((row, i) => (i === 0 ? { ...row, attnum: -1 } : row)))],
+  ['fractional column_count', (t) => patchRows(t, 'relations', (rows) => rows.map((row, i) => (i === 0 ? { ...row, column_count: 1.5 } : row)))],
+  ['empty relname', (t) => patchRows(t, 'relations', (rows) => rows.map((row, i) => (i === 0 ? { ...row, relname: '' } : row)))],
+  ['duplicate session row', (t) => patchRows(t, 'session', (rows) => [...rows, ...rows])],
+  ['zero session rows (role absent)', (t) => patchRows(t, 'session', () => [])],
+  ['duplicate membership row', (t) => patchRows(t, 'membership', (rows) => [...rows, ...rows])],
+  ['zero ownership rows', (t) => patchRows(t, 'ownership', () => [])],
+  ['duplicate grant-option row', (t) => patchRows(t, 'grant-option', (rows) => [...rows, ...rows])],
+  ['duplicate relation row', (t) => patchRows(t, 'relations', (rows) => [...rows, rows[0] as Row])],
+  ['duplicate column row', (t) => patchRows(t, 'columns', (rows) => [...rows, rows[0] as Row])],
+  ['duplicate sequence row', (t) => patchRows(t, 'sequences', (rows) => [...rows, rows[0] as Row])],
+  ['relation row dropped (count mismatch)', (t) => patchRows(t, 'columns', (rows) => rows.slice(1))],
+  ['third-party membership (either direction, one EXISTS)', (t) => patchFirst(t, 'membership', { cross_membership: true })],
+  ['owns database', (t) => patchFirst(t, 'ownership', { owns_database: true })],
+  ['owns public schema', (t) => patchFirst(t, 'ownership', { owns_public_schema: true })],
+  ['owns object or schema outside public', (t) => patchFirst(t, 'ownership', { owns_user_relation: true })],
+  ['extra schema access', (t) => patchFirst(t, 'privileges', { unexpected_schema_privilege: true })],
+  ['database CREATE', (t) => patchFirst(t, 'privileges', { can_create_db: true })],
+  ['public CREATE', (t) => patchFirst(t, 'privileges', { can_create_public: true })],
+  ['grant option anywhere', (t) => patchFirst(t, 'grant-option', { grant_option_on_finance: true })],
+  ['security definer routine', (t) => patchFirst(t, 'security-definer', { count: 1 })],
+  ['security definer count string non-canonical', (t) => patchFirst(t, 'security-definer', { count: '01' })],
+  ['public finance ACL row', (t) => patchRows(t, 'public-acl', () => [{ relname: 'inference_operation', attname: null, privilege: 'SELECT', grantable: false }])],
+  ['public ACL malformed row', (t) => patchRows(t, 'public-acl', () => [{ relname: 'inference_operation', privilege: 'SELECT', grantable: false }])],
+  ['nonpublic relation with table SELECT', (t) => patchRows(t, 'relations', (rows) => rows.map((row) => (row.nspname === 'app_private' ? { ...row, sel: true } : row)))],
+  ['nonpublic sequence usage', (t) => patchRows(t, 'sequences', (rows) => [...rows, { nspname: 'app_private', relname: 'x_seq', usage: true, select: false, update: false }])],
+  ['required relation missing', (t) => patchRows(t, 'relations', (rows) => rows.filter((row) => row.relname !== 'generation'))],
+];
+
+for (const role of ROLES) {
+  for (const [name, mutate] of catalogNegatives) {
+    test(`runLocked ${role} refuses not-authorized with callback zero: ${name}`, async () => {
+      assertNotAuthorized(await drive(role, mutate), name);
+    });
+  }
+}
+
+test('runLocked refuses a malformed pg result envelope without dropping rows', async () => {
+  const envelopes: Array<[string, unknown]> = [
+    ['rows undefined', {}],
+    ['rows not array', { rows: 'x' }],
+    ['null result', null],
+    ['null row element', { rows: [null] }],
+    ['array row element', { rows: [[]] }],
+    ['primitive row element', { rows: [1] }],
+  ];
+  for (const kind of CATALOG_KINDS) {
+    for (const [label, envelope] of envelopes) {
+      assertNotAuthorized(await drive('runtime', () => undefined, { [kind]: envelope }), `${kind}: ${label}`);
+    }
+  }
+  // A garbage row among valid relation rows must refuse, not be silently skipped.
+  assertNotAuthorized(
+    await drive('runtime', (t) => patchRows(t, 'relations', (rows) => [...rows, null as unknown as Row])),
+    'null among relation rows',
+  );
+});
+
+test('runLocked refuses not-authorized when any catalog query fails; later queries do not run', async () => {
+  for (const kind of CATALOG_KINDS) {
+    const outcome = await drive('runtime', () => undefined, {
+      [kind]: () => {
+        throw new Error('simulated query failure');
+      },
+    });
+    assertNotAuthorized(outcome, `query failure at ${kind}`);
+    const last = outcome.harness.recorded[outcome.harness.recorded.length - 1];
+    assert.equal(last?.kind, kind, `no query after the failing ${kind}`);
+  }
+});
+
+test('runLocked: SET LOCAL and lock failures never reach catalog or callback', async () => {
+  for (const kind of ['set-local', 'advisory-lock'] as const) {
+    const outcome = await drive('runtime', () => undefined, {
+      [kind]: () => {
+        throw new Error('simulated');
+      },
+    });
+    assert.equal(outcome.calls, 0);
+    assert.equal(outcome.result.kind, 'refused');
+    assert.ok(!outcome.harness.recorded.some((entry) => entry.kind === 'session'));
+  }
+});
+
+test('runLocked wrong-role session identity and wrong target refuse with the actual loader', async () => {
+  assertNotAuthorized(
+    await drive('runtime', (t) => patchFirst(t, 'session', { current_user: TARGET.operatorRole, session_user: TARGET.operatorRole })),
+    'runtime transcript presenting operator identity',
+  );
+  assertNotAuthorized(
+    await drive('operator', (t) => patchFirst(t, 'session', { current_database: 'other_db' })),
+    'wrong database name',
+  );
+});
+
+test('every expected catalog read is required: positive transcript queries each kind exactly once', async () => {
+  const { harness } = await drive('operator');
+  for (const kind of EXPECTED_ORDER) {
+    assert.equal(harness.recorded.filter((entry) => entry.kind === kind).length, 1, kind);
+  }
 });
