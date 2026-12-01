@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import type { Transaction } from '@offscreen/db';
 import { getTableName } from 'drizzle-orm';
@@ -1038,4 +1040,19 @@ test('bindGrantInTransaction idempotency and conflict matrix', async () => {
     assert.equal(result.code, 'invalid-binding');
     assert.equal(trace.insertCalls.length, 0);
   }
+});
+test('operator publication wires the frozen authority verifier, not the null default (source-only gate)', () => {
+  // The protected-session catalog cannot be faked at this layer, so the crossing is
+  // proven behaviorally in history.test.ts (createScopePublicationHistoryVerifier with
+  // the authority callback) and pinned here at source level.
+  const source = readFileSync(
+    path.resolve(__dirname, '../../src/operator.ts'),
+    'utf8',
+  );
+  assert.match(
+    source,
+    /createScopePublicationHistoryVerifier\(\s*frozenAuthority\.verifyLegacyFact,?\s*\)/,
+  );
+  assert.doesNotMatch(source, /verifyHistory:\s*verifyScopePublicationHistory/);
+  assert.doesNotMatch(source, /verifyScopePublicationHistory/);
 });

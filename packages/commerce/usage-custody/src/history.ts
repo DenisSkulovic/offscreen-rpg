@@ -28,10 +28,16 @@ import {
   CANDIDATE_FETCH_LIMIT,
   legacyScopePredicate,
   MAX_HISTORY_CANDIDATES,
+  projectLegacyUsageLocked,
   safeInstantMs,
   selectorMatches,
+  type HistoricalContribution,
+  type LegacyProjectionInput,
 } from './legacy-history.js';
-import { classificationFromOperationPlan } from './new-history.js';
+import {
+  classificationFromOperationPlan,
+  validateNewSettledFactLocked,
+} from './new-history.js';
 import {
   inferenceAttempt,
   inferenceOperation,
@@ -47,6 +53,9 @@ import type {
 } from './scope-policies.js';
 
 export type LegacyHistoricalFactVerifier = VerifyLegacyFact;
+
+/** Synchronous fail-closed callback for null-verifier convenience paths. */
+const UNPROVED_LEGACY_FACT: VerifyLegacyFact = () => ({ kind: 'unproved' });
 
 const UNRESOLVED_ATTEMPT_STATES = new Set([
   'reserved',
@@ -114,32 +123,6 @@ function checkedAdd(
   return { kind: 'ok', value: sum };
 }
 
-function metricQuantityFromLegacyAttempt(
-  metric: UsageMetricNameV1,
-  row: typeof storytellerAttempt.$inferSelect,
-): bigint | null {
-  switch (metric) {
-    case 'requests':
-      return row.state === 'settled' || row.state === 'unsent' ? 1n : null;
-    case 'input_tokens':
-      return row.promptTokens === null || row.promptTokens === undefined
-        ? null
-        : BigInt(row.promptTokens);
-    case 'generated_tokens':
-      return row.completionTokens === null || row.completionTokens === undefined
-        ? null
-        : BigInt(row.completionTokens);
-    case 'microusd':
-      return row.chargedMicrousd === null || row.chargedMicrousd === undefined
-        ? null
-        : row.chargedMicrousd;
-    case 'background_jobs':
-      return 0n;
-    default:
-      return null;
-  }
-}
-
 function unresolvedReservationQuantity(
   metric: UsageMetricNameV1,
   attempt: typeof inferenceAttempt.$inferSelect,
@@ -160,60 +143,159 @@ function unresolvedReservationQuantity(
   }
 }
 
-function metricQuantityFromNewAttempt(
-  metric: UsageMetricNameV1,
-  row: typeof inferenceAttempt.$inferSelect,
-): bigint | null {
-  switch (metric) {
-    case 'requests':
-      return row.actualRequests ?? null;
-    case 'input_tokens':
-      return row.actualInputTokens ?? null;
-    case 'generated_tokens':
-      return row.actualGeneratedTokens ?? null;
-    case 'microusd':
-      return row.actualMicrousd ?? null;
-    case 'background_jobs':
-      return row.actualBackgroundJobs ?? null;
-    default:
-      return null;
-  }
-}
-
-function legacyClassificationFromAttempt(
-  row: typeof storytellerAttempt.$inferSelect,
-  routeId: string,
-): UsageClassificationV1 | null {
-  if (!routeId) {
+/**
+ * Exact DB clock: one `SELECT clock_timestamp() AS now` row parsed to a safe epoch.
+ * No wall-clock fallback; malformed or missing rows return null.
+ */
+export async function readDatabaseClockMs(tx: Transaction): Promise<number | null> {
+  const result = await tx.execute(sql`SELECT clock_timestamp() AS now`);
+  const rows = (result as { rows?: unknown }).rows;
+  if (!Array.isArray(rows) || rows.length !== 1) {
     return null;
   }
-  return {
-    capability: 'text.generate',
-    route: routeId,
-    model: row.requestedModel,
-    provider: row.requestedProvider,
-    purpose: row.purpose,
-    accountId: row.accountId,
-    storyId: row.storyId,
-  };
+  const row = rows[0];
+  if (typeof row !== 'object' || row === null || !('now' in row)) {
+    return null;
+  }
+  const raw = (row as { now: unknown }).now;
+  const instant =
+    raw instanceof Date
+      ? raw
+      : typeof raw === 'string' || typeof raw === 'number'
+        ? new Date(raw)
+        : null;
+  if (instant === null) {
+    return null;
+  }
+  const ms = instant.getTime();
+  return Number.isSafeInteger(ms) && ms >= 0 ? ms : null;
 }
 
-async function readDbNowMs(tx: Transaction): Promise<number | null> {
-  const [clock] = await tx
-    .select({ now: sql<Date>`clock_timestamp()` })
-    .from(inferenceOperation)
-    .limit(1);
-  if (!clock) {
-    const [legacyClock] = await tx
-      .select({ now: sql<Date>`clock_timestamp()` })
-      .from(storytellerAttempt)
-      .limit(1);
-    if (!legacyClock) {
-      return Date.now();
-    }
-    return safeInstantMs(legacyClock.now);
+export type NewUnresolvedExposure = Readonly<{
+  attemptId: string;
+  operationId: string;
+  quantity: bigint;
+}>;
+
+export type NewUsageProjection = Readonly<{
+  /** Verified, selector-matching settled facts (immutable; inPeriod computed by the definition window). */
+  settled: readonly HistoricalContribution[];
+  /** Selector-matching unresolved reservations, independent of date. */
+  unresolved: readonly NewUnresolvedExposure[];
+}>;
+
+/**
+ * Shared projection of generic (new-inference) attempts for one definition. Every
+ * settled attempt is verified by validateNewSettledFactLocked before the selector or
+ * period is applied; any failure refuses the whole projection (no partial totals).
+ * Requires the caller's financial lock/session.
+ */
+export async function projectNewUsageLocked(
+  tx: Transaction,
+  input: LegacyProjectionInput,
+): Promise<Result<NewUsageProjection>> {
+  const { scope, scopeKey, definition, dbNowMs } = input;
+  if (!Number.isSafeInteger(dbNowMs) || dbNowMs < 0) {
+    return { kind: 'refused', code: 'invalid-history' };
   }
-  return safeInstantMs(clock.now);
+  let period: ReturnType<typeof periodAt>;
+  try {
+    period = periodAt(definition.window, dbNowMs);
+  } catch {
+    return { kind: 'refused', code: 'invalid-history' };
+  }
+  const rows = await tx
+    .select({ attempt: inferenceAttempt, operation: inferenceOperation })
+    .from(inferenceAttempt)
+    .innerJoin(
+      inferenceOperation,
+      eq(inferenceAttempt.operationId, inferenceOperation.id),
+    )
+    .where(newOperationScopePredicate(scope, scopeKey))
+    .limit(CANDIDATE_FETCH_LIMIT);
+  if (rows.length > MAX_HISTORY_CANDIDATES) {
+    return { kind: 'refused', code: 'invalid-history' };
+  }
+  const seen = new Set<string>();
+  const settled: HistoricalContribution[] = [];
+  const unresolved: NewUnresolvedExposure[] = [];
+
+  for (const { attempt, operation } of rows) {
+    if (seen.has(attempt.id)) {
+      return { kind: 'refused', code: 'conflict' };
+    }
+    seen.add(attempt.id);
+    if (scope === 'story' && operation.storyId === null) {
+      return { kind: 'refused', code: 'invalid-history' };
+    }
+    if (UNRESOLVED_ATTEMPT_STATES.has(attempt.state)) {
+      const classification = classificationFromOperationPlan(operation);
+      if (classification === null) {
+        return { kind: 'refused', code: 'invalid-history' };
+      }
+      if (!selectorMatches(definition.selector, classification)) {
+        continue;
+      }
+      const quantity = unresolvedReservationQuantity(definition.metric, attempt);
+      if (quantity === null || quantity < 0n) {
+        return { kind: 'refused', code: 'invalid-history' };
+      }
+      unresolved.push(
+        Object.freeze({
+          attemptId: attempt.id,
+          operationId: operation.id,
+          quantity,
+        }),
+      );
+      continue;
+    }
+    if (attempt.state === 'unsent') {
+      if (
+        attempt.outcome !== 'refused-unsent' ||
+        attempt.dispatchAt !== null ||
+        attempt.dispatchHash !== null ||
+        attempt.dispatchReceipt !== null
+      ) {
+        return { kind: 'refused', code: 'invalid-history' };
+      }
+      continue;
+    }
+    if (attempt.state !== 'settled') {
+      return { kind: 'refused', code: 'invalid-history' };
+    }
+    const fact = await validateNewSettledFactLocked(
+      tx,
+      attempt,
+      operation,
+      dbNowMs,
+    );
+    if (fact.kind !== 'ok') {
+      return fact;
+    }
+    if (!selectorMatches(definition.selector, fact.value.classification)) {
+      continue;
+    }
+    settled.push(
+      Object.freeze({
+        attemptId: attempt.id,
+        quantity: fact.value.actual[definition.metric],
+        dispatchAtMs: fact.value.dispatchAtMs,
+        inPeriod: containsDispatch(
+          definition.window,
+          period,
+          fact.value.dispatchAtMs,
+          dbNowMs,
+        ),
+      }),
+    );
+  }
+  return {
+    kind: 'ok',
+    value: Object.freeze({
+      settled: Object.freeze(settled),
+      unresolved: Object.freeze(unresolved),
+    }),
+  };
 }
 
 function newOperationScopePredicate(
@@ -249,47 +331,6 @@ function windowScopePredicate(scope: BudgetScopeV1, scopeKey: BudgetScopeKeyV1) 
     eq(inferenceOperationWindow.scope, 'story'),
     eq(inferenceOperationWindow.scopeKey, scopeKey),
   );
-}
-
-async function legacyAttemptHasContradictoryReceipt(
-  tx: Transaction,
-  attemptId: string,
-): Promise<boolean> {
-  const [claim] = await tx
-    .select({ legacyAttemptId: inferenceGenerationClaim.legacyAttemptId })
-    .from(inferenceGenerationClaim)
-    .where(eq(inferenceGenerationClaim.legacyAttemptId, attemptId))
-    .limit(1);
-  return claim !== undefined;
-}
-
-function qualifiesExcludedLegacyUnsent(
-  row: typeof storytellerAttempt.$inferSelect,
-  hasContradictoryReceipt: boolean,
-): boolean {
-  if (row.state !== 'unsent') {
-    return false;
-  }
-  if (row.dispatchedAt !== null) {
-    return false;
-  }
-  if (row.chargedMicrousd === null || row.chargedMicrousd !== 0n) {
-    return false;
-  }
-  if (hasContradictoryReceipt) {
-    return false;
-  }
-  return true;
-}
-
-function countableNewAttemptState(state: string): boolean {
-  if (UNRESOLVED_ATTEMPT_STATES.has(state)) {
-    return true;
-  }
-  if (state === 'settled' || state === 'unsent') {
-    return true;
-  }
-  return false;
 }
 
 type ProjectedContribution = Readonly<{
@@ -471,7 +512,7 @@ async function verifyBoundedHistory(
   request: ScopePublicationHistoryRequest,
   verifyLegacyFact: LegacyHistoricalFactVerifier | null,
 ): Promise<Result<void>> {
-  const nowMs = await readDbNowMs(tx);
+  const nowMs = await readDatabaseClockMs(tx);
   if (nowMs === null) {
     return refused('invalid-history');
   }
@@ -495,217 +536,65 @@ async function verifyBoundedHistory(
 
   for (const definition of definitions) {
     const stableBudgetKey = definitionStableBudgetKey(definition);
-    const period = periodAt(definition.window, nowMs);
 
-    const legacyRows = await tx
-      .select()
-      .from(storytellerAttempt)
-      .where(legacyScopePredicate(request.scope, request.scopeKey))
-      .limit(CANDIDATE_FETCH_LIMIT);
-    if (legacyRows.length > MAX_HISTORY_CANDIDATES) {
-      return refused('invalid-history');
+    const legacy = await projectLegacyUsageLocked(
+      tx,
+      {
+        scope: request.scope,
+        scopeKey: request.scopeKey,
+        definition,
+        dbNowMs: nowMs,
+      },
+      verifyLegacyFact ?? UNPROVED_LEGACY_FACT,
+    );
+    if (legacy.kind !== 'ok') {
+      return legacy;
     }
-
-    for (const row of legacyRows) {
-      if (request.scope === 'story' && row.storyId === null) {
-        return refused('invalid-history');
-      }
-
-      const hasReceipt = await legacyAttemptHasContradictoryReceipt(tx, row.id);
-      if (qualifiesExcludedLegacyUnsent(row, hasReceipt)) {
-        continue;
-      }
-
-      if (UNRESOLVED_ATTEMPT_STATES.has(row.state)) {
-        return refused('unresolved-liability');
-      }
-
-      if (row.state === 'settled') {
-        if (verifyLegacyFact === null) {
-          return refused('invalid-history');
-        }
-        const dispatchAtMs = safeInstantMs(row.dispatchedAt);
-        if (dispatchAtMs === null) {
-          return refused('invalid-history');
-        }
-        const quantity = metricQuantityFromLegacyAttempt(definition.metric, row);
-        if (quantity === null) {
-          return refused('invalid-history');
-        }
-        if (quantity === 0n && row.chargedMicrousd === 0n) {
-          return refused('invalid-history');
-        }
-
-        const routeId =
-          typeof row.policy === 'object' &&
-          row.policy !== null &&
-          'routeId' in row.policy &&
-          typeof (row.policy as { routeId?: unknown }).routeId === 'string'
-            ? (row.policy as { routeId: string }).routeId
-            : '';
-        const classification = legacyClassificationFromAttempt(row, routeId);
-        if (classification === null) {
-          return refused('invalid-history');
-        }
-        if (!selectorMatches(definition.selector, classification)) {
-          continue;
-        }
-
-        const evidence: LegacyFactEvidence = {
-          legacyAttemptId: row.id,
-          originalRowDigest: '',
-          classification,
-          dispatchAtMs,
-          actual: {
-            requests: '1',
-            input_tokens: String(row.promptTokens ?? 0),
-            generated_tokens: String(row.completionTokens ?? 0),
-            microusd: String(row.chargedMicrousd ?? 0),
-            background_jobs: '0',
-          },
-          provenanceDigest: '',
-          issuer: row.providerId,
-          externalGenerationId: null,
-        };
-
-        const verification = await verifyLegacyFact(evidence);
-        if (verification.kind === 'unproved') {
-          return refused('invalid-history');
-        }
-
-        const inPeriod = containsDispatch(
-          definition.window,
-          period,
-          dispatchAtMs,
-          nowMs,
-        );
-        const contrib: ProjectedContribution = {
-          attemptId: row.id,
-          stableBudgetKey,
-          metric: definition.metric,
-          quantity:
-            definition.metric === 'requests'
-              ? 1n
-              : quantity,
-          unresolved: false,
-          inPeriod,
-        };
-        const added = projector.add(contrib);
-        if (added.kind !== 'ok') {
-          return added;
-        }
-        continue;
-      }
-
-      return refused('invalid-history');
-    }
-
-    const newRows = await tx
-      .select({
-        attempt: inferenceAttempt,
-        operation: inferenceOperation,
-      })
-      .from(inferenceAttempt)
-      .innerJoin(
-        inferenceOperation,
-        eq(inferenceAttempt.operationId, inferenceOperation.id),
-      )
-      .where(newOperationScopePredicate(request.scope, request.scopeKey))
-      .limit(CANDIDATE_FETCH_LIMIT);
-    if (newRows.length > MAX_HISTORY_CANDIDATES) {
-      return refused('invalid-history');
-    }
-
-    for (const { attempt, operation } of newRows) {
-      if (request.scope === 'story' && operation.storyId === null) {
-        return refused('invalid-history');
-      }
-      if (!countableNewAttemptState(attempt.state)) {
-        return refused('invalid-history');
-      }
-
-      if (UNRESOLVED_ATTEMPT_STATES.has(attempt.state)) {
-        const classification = classificationFromOperationPlan(operation);
-        if (classification === null) {
-          return refused('invalid-history');
-        }
-        if (!selectorMatches(definition.selector, classification)) {
-          continue;
-        }
-
-        const reservationQuantity = unresolvedReservationQuantity(
-          definition.metric,
-          attempt,
-        );
-        if (reservationQuantity === null) {
-          return refused('invalid-history');
-        }
-
-        const dispatchAtMs = safeInstantMs(attempt.dispatchAt);
-        const inPeriod =
-          dispatchAtMs !== null &&
-          containsDispatch(definition.window, period, dispatchAtMs, nowMs);
-
-        const added = projector.add({
-          attemptId: attempt.id,
-          stableBudgetKey,
-          metric: definition.metric,
-          quantity: reservationQuantity,
-          unresolved: true,
-          inPeriod,
-        });
-        if (added.kind !== 'ok') {
-          return added;
-        }
-        continue;
-      }
-
-      if (attempt.state === 'unsent') {
-        continue;
-      }
-
-      if (attempt.state !== 'settled') {
-        return refused('invalid-history');
-      }
-      if (attempt.dispatchHash === null || attempt.dispatchAt === null) {
-        return refused('invalid-history');
-      }
-
-      const classification = classificationFromOperationPlan(operation);
-      if (classification === null) {
-        return refused('invalid-history');
-      }
-      if (!selectorMatches(definition.selector, classification)) {
-        continue;
-      }
-
-      const quantity = metricQuantityFromNewAttempt(definition.metric, attempt);
-      if (quantity === null) {
-        return refused('invalid-history');
-      }
-      const dispatchAtMs = safeInstantMs(attempt.dispatchAt);
-      if (dispatchAtMs === null) {
-        return refused('invalid-history');
-      }
-
-      const inPeriod = containsDispatch(
-        definition.window,
-        period,
-        dispatchAtMs,
-        nowMs,
-      );
-      const contrib: ProjectedContribution = {
-        attemptId: attempt.id,
+    for (const contribution of legacy.value) {
+      const added = projector.add({
+        attemptId: contribution.attemptId,
         stableBudgetKey,
         metric: definition.metric,
-        quantity:
-          definition.metric === 'requests' && quantity === 0n
-            ? 1n
-            : quantity,
+        quantity: contribution.quantity,
         unresolved: false,
-        inPeriod,
-      };
-      const added = projector.add(contrib);
+        inPeriod: contribution.inPeriod,
+      });
+      if (added.kind !== 'ok') {
+        return added;
+      }
+    }
+
+    const generic = await projectNewUsageLocked(tx, {
+      scope: request.scope,
+      scopeKey: request.scopeKey,
+      definition,
+      dbNowMs: nowMs,
+    });
+    if (generic.kind !== 'ok') {
+      return generic;
+    }
+    for (const contribution of generic.value.settled) {
+      const added = projector.add({
+        attemptId: contribution.attemptId,
+        stableBudgetKey,
+        metric: definition.metric,
+        quantity: contribution.quantity,
+        unresolved: false,
+        inPeriod: contribution.inPeriod,
+      });
+      if (added.kind !== 'ok') {
+        return added;
+      }
+    }
+    for (const exposure of generic.value.unresolved) {
+      const added = projector.add({
+        attemptId: exposure.attemptId,
+        stableBudgetKey,
+        metric: definition.metric,
+        quantity: exposure.quantity,
+        unresolved: true,
+        inPeriod: true,
+      });
       if (added.kind !== 'ok') {
         return added;
       }

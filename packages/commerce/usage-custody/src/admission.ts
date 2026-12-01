@@ -7,16 +7,13 @@ import {
   storytellerRun,
 } from '@offscreen/story-persistence/storyteller';
 import {
-  containsDispatch,
-  periodAt,
   type UsageAllocationPlanEntryV1,
   type UsageAllocationPlanV1,
-  type UsageClassificationV1,
+  type UsageBudgetPolicyV1,
 } from '@offscreen/usage-policy/budget-policy';
 import type { MetricVectorV1 } from '@offscreen/usage-policy/budget-policy';
-import {
-  definitionStableBudgetKey,
-} from './history.js';
+import { projectNewUsageLocked, readDatabaseClockMs } from './history.js';
+import { projectLegacyUsageLocked } from './legacy-history.js';
 import {
   E1_SOURCE_DIGEST,
   buildUsageClassification,
@@ -32,6 +29,7 @@ import {
   type ScopePointerVector,
 } from './authority.js';
 import {
+  assertEnvelopePartition,
   initializeWindowProjection,
   openOperationEnvelope,
   type MetricVectorBigint,
@@ -152,26 +150,6 @@ function activationReceiptMatches(
   );
 }
 
-async function readDbNowMs(tx: Transaction): Promise<number | null> {
-  const [clock] = await tx
-    .select({ now: sql<Date>`clock_timestamp()` })
-    .from(inferenceOperation)
-    .limit(1);
-  if (!clock) {
-    const [legacyClock] = await tx
-      .select({ now: sql<Date>`clock_timestamp()` })
-      .from(storytellerAttempt)
-      .limit(1);
-    if (!legacyClock) {
-      return Date.now();
-    }
-    const ms = legacyClock.now.getTime();
-    return Number.isSafeInteger(ms) ? ms : null;
-  }
-  const ms = clock.now.getTime();
-  return Number.isSafeInteger(ms) ? ms : null;
-}
-
 function envelopeForRecipe(
   authority: TrustedAuthority,
   recipeId: AdmissionEvidence['recipeId'],
@@ -247,198 +225,43 @@ async function computeKnownReservedMicrousd(
 async function projectEntryHistoricalUsage(
   tx: Transaction,
   entry: UsageAllocationPlanEntryV1,
-  classification: UsageClassificationV1,
   dbNowMs: number,
   verifyLegacyFact: TrustedAuthority['verifyLegacyFact'],
 ): Promise<Result<void>> {
   const limit = parseCanonicalUnsignedDecimal(entry.limit);
-  const policyDefinition = buildWindowDefinition(entry);
-  const stableKey = definitionStableBudgetKey(
-    policyDefinition as Parameters<typeof definitionStableBudgetKey>[0],
-  );
+  const definition = buildWindowDefinition(
+    entry,
+  ) as unknown as UsageBudgetPolicyV1;
+  const input = {
+    scope: entry.scope,
+    scopeKey: entry.scopeKey,
+    definition,
+    dbNowMs,
+  } as const;
 
-  const period = periodAt(entry.window, dbNowMs);
+  const legacy = await projectLegacyUsageLocked(tx, input, verifyLegacyFact);
+  if (legacy.kind !== 'ok') {
+    return legacy;
+  }
+  const generic = await projectNewUsageLocked(tx, input);
+  if (generic.kind !== 'ok') {
+    return generic;
+  }
+
   let settled = 0n;
   let unresolved = 0n;
-  const seen = new Set<string>();
-
-  const legacyRows = await tx
-    .select()
-    .from(storytellerAttempt)
-    .where(
-      entry.scope === 'platform'
-        ? sql`true`
-        : entry.scope === 'account'
-          ? eq(storytellerAttempt.accountId, entry.scopeKey)
-          : or(
-              eq(storytellerAttempt.storyId, entry.scopeKey),
-              isNull(storytellerAttempt.storyId),
-            ),
-    )
-    .limit(CANDIDATE_FETCH_LIMIT);
-  if (legacyRows.length > MAX_HISTORY_CANDIDATES) {
-    return refused('invalid-history');
+  for (const contribution of legacy.value) {
+    if (contribution.inPeriod) {
+      settled = checkedAddBigint(settled, contribution.quantity, 'settled');
+    }
   }
-
-  for (const row of legacyRows) {
-    if (
-      row.state === 'reserved' ||
-      row.state === 'dispatched' ||
-      row.state === 'uncertain'
-    ) {
-      return refused('unresolved-liability');
+  for (const contribution of generic.value.settled) {
+    if (contribution.inPeriod) {
+      settled = checkedAddBigint(settled, contribution.quantity, 'settled');
     }
-    if (row.state !== 'settled') {
-      continue;
-    }
-    const dispatchAtMs = row.dispatchedAt?.getTime() ?? null;
-    if (dispatchAtMs === null || !Number.isSafeInteger(dispatchAtMs)) {
-      return refused('invalid-history');
-    }
-    const verification = await verifyLegacyFact({
-      legacyAttemptId: row.id,
-      originalRowDigest: '',
-      classification,
-      dispatchAtMs,
-      actual: {
-        requests: '1',
-        input_tokens: String(row.promptTokens ?? 0),
-        generated_tokens: String(row.completionTokens ?? 0),
-        microusd: String(row.chargedMicrousd ?? 0),
-        background_jobs: '0',
-      },
-      provenanceDigest: '',
-      issuer: row.providerId,
-      externalGenerationId: null,
-    });
-    if (verification.kind === 'unproved') {
-      return refused('invalid-history');
-    }
-    if (!containsDispatch(entry.window, period, dispatchAtMs, dbNowMs)) {
-      continue;
-    }
-    let quantity: bigint;
-    switch (entry.metric) {
-      case 'requests':
-        quantity = 1n;
-        break;
-      case 'input_tokens':
-        quantity = BigInt(row.promptTokens ?? 0);
-        break;
-      case 'generated_tokens':
-        quantity = BigInt(row.completionTokens ?? 0);
-        break;
-      case 'microusd':
-        quantity = row.chargedMicrousd ?? 0n;
-        break;
-      case 'background_jobs':
-        quantity = 0n;
-        break;
-      default:
-        return refused('invalid-history');
-    }
-    const attemptKey = `${row.id}\u0000${stableKey}`;
-    if (seen.has(attemptKey)) {
-      return refused('conflict');
-    }
-    seen.add(attemptKey);
-    settled = checkedAddBigint(settled, quantity, 'settled');
   }
-
-  const attemptRows = await tx
-    .select({
-      attempt: inferenceAttempt,
-      operation: inferenceOperation,
-    })
-    .from(inferenceAttempt)
-    .innerJoin(
-      inferenceOperation,
-      eq(inferenceAttempt.operationId, inferenceOperation.id),
-    )
-    .where(
-      entry.scope === 'platform'
-        ? sql`true`
-        : entry.scope === 'account'
-          ? eq(inferenceOperation.accountId, entry.scopeKey)
-          : or(
-              eq(inferenceOperation.storyId, entry.scopeKey),
-              isNull(inferenceOperation.storyId),
-            ),
-    )
-    .limit(CANDIDATE_FETCH_LIMIT);
-  if (attemptRows.length > MAX_HISTORY_CANDIDATES) {
-    return refused('invalid-history');
-  }
-
-  for (const { attempt } of attemptRows) {
-    if (attempt.state === 'reserved' || attempt.state === 'dispatched' || attempt.state === 'uncertain') {
-      let quantity: bigint;
-      switch (entry.metric) {
-        case 'requests':
-          quantity = 1n;
-          break;
-        case 'input_tokens':
-          quantity = attempt.reservationInputTokens;
-          break;
-        case 'generated_tokens':
-          quantity = attempt.reservationGeneratedTokens;
-          break;
-        case 'microusd':
-          quantity = attempt.reservationMicrousd;
-          break;
-        case 'background_jobs':
-          quantity = attempt.reservationBackgroundJobs;
-          break;
-        default:
-          return refused('invalid-history');
-      }
-      const attemptKey = `${attempt.id}\u0000${stableKey}`;
-      if (seen.has(attemptKey)) {
-        return refused('conflict');
-      }
-      seen.add(attemptKey);
-      unresolved = checkedAddBigint(unresolved, quantity, 'unresolved');
-      continue;
-    }
-    if (attempt.state !== 'settled') {
-      continue;
-    }
-    const dispatchAtMs = attempt.dispatchAt?.getTime() ?? null;
-    if (dispatchAtMs === null || !Number.isSafeInteger(dispatchAtMs)) {
-      return refused('invalid-history');
-    }
-    if (!containsDispatch(entry.window, period, dispatchAtMs, dbNowMs)) {
-      continue;
-    }
-    let quantity: bigint | null = null;
-    switch (entry.metric) {
-      case 'requests':
-        quantity = attempt.actualRequests ?? null;
-        break;
-      case 'input_tokens':
-        quantity = attempt.actualInputTokens ?? null;
-        break;
-      case 'generated_tokens':
-        quantity = attempt.actualGeneratedTokens ?? null;
-        break;
-      case 'microusd':
-        quantity = attempt.actualMicrousd ?? null;
-        break;
-      case 'background_jobs':
-        quantity = attempt.actualBackgroundJobs ?? null;
-        break;
-      default:
-        return refused('invalid-history');
-    }
-    if (quantity === null) {
-      return refused('invalid-history');
-    }
-    const attemptKey = `${attempt.id}\u0000${stableKey}`;
-    if (seen.has(attemptKey)) {
-      return refused('conflict');
-    }
-    seen.add(attemptKey);
-    settled = checkedAddBigint(settled, quantity, 'settled');
+  for (const exposure of generic.value.unresolved) {
+    unresolved = checkedAddBigint(unresolved, exposure.quantity, 'unresolved');
   }
 
   const entryReserve = parseCanonicalUnsignedDecimal(entry.reservedQuantity);
@@ -456,7 +279,6 @@ async function projectEntryHistoricalUsage(
 async function verifyPlanHeadroom(
   tx: Transaction,
   plan: UsageAllocationPlanV1,
-  classification: UsageClassificationV1,
   dbNowMs: number,
   verifyLegacyFact: TrustedAuthority['verifyLegacyFact'],
 ): Promise<Result<void>> {
@@ -464,7 +286,6 @@ async function verifyPlanHeadroom(
     const headroom = await projectEntryHistoricalUsage(
       tx,
       entry,
-      classification,
       dbNowMs,
       verifyLegacyFact,
     );
@@ -526,6 +347,65 @@ function buildOpenReceipt(
   };
 }
 
+/** Evolving open partition: valid shape only, never compared to the fresh snapshot. */
+function persistedOpenPartitionValid(
+  row: typeof inferenceOperation.$inferSelect,
+): boolean {
+  const metric = (p: string) => ({
+    actual: (row as Record<string, unknown>)[`actual${p}`] as bigint,
+    unallocated: (row as Record<string, unknown>)[`unallocated${p}`] as bigint,
+    pending: (row as Record<string, unknown>)[`pending${p}`] as bigint,
+    envelope: (row as Record<string, unknown>)[`envelope${p}`] as bigint,
+  });
+  const m = {
+    requests: metric('Requests'),
+    input_tokens: metric('InputTokens'),
+    generated_tokens: metric('GeneratedTokens'),
+    microusd: metric('Microusd'),
+    background_jobs: metric('BackgroundJobs'),
+  };
+  for (const v of Object.values(m)) {
+    for (const q of [v.actual, v.unallocated, v.pending, v.envelope]) {
+      if (typeof q !== 'bigint' || q < 0n) {
+        return false;
+      }
+    }
+  }
+  if (
+    !Number.isSafeInteger(row.dispatchedRounds) ||
+    !Number.isSafeInteger(row.admittedAttempts) ||
+    row.dispatchedRounds < 0 ||
+    row.dispatchedRounds > row.admittedAttempts ||
+    row.admittedAttempts > 2 ||
+    m.requests.actual !== BigInt(row.dispatchedRounds) ||
+    (m.requests.pending !== 0n && m.requests.pending !== 1n) ||
+    m.background_jobs.actual !== 0n ||
+    m.background_jobs.unallocated !== 0n ||
+    m.background_jobs.pending !== 0n ||
+    m.background_jobs.envelope !== 0n
+  ) {
+    return false;
+  }
+  try {
+    const toVec = (k: 'actual' | 'unallocated' | 'pending' | 'envelope') => ({
+      requests: m.requests[k],
+      input_tokens: m.input_tokens[k],
+      generated_tokens: m.generated_tokens[k],
+      microusd: m.microusd[k],
+      background_jobs: m.background_jobs[k],
+    });
+    assertEnvelopePartition({
+      envelope: toVec('envelope'),
+      actual: toVec('actual'),
+      unallocated: toVec('unallocated'),
+      pending: toVec('pending'),
+    } as Parameters<typeof assertEnvelopePartition>[0]);
+  } catch {
+    return false;
+  }
+  return true;
+}
+
 function operationMatchesImmutableSnapshot(
   row: typeof inferenceOperation.$inferSelect,
   snapshot: ImmutableOpenSnapshot,
@@ -554,25 +434,22 @@ function operationMatchesImmutableSnapshot(
   }
   if (
     row.envelopeRequests !== partition.envelope.requests ||
-    row.unallocatedRequests !== partition.unallocated.requests ||
-    row.pendingRequests !== partition.pending.requests ||
-    row.actualRequests !== partition.actual.requests ||
     row.envelopeInputTokens !== partition.envelope.input_tokens ||
-    row.unallocatedInputTokens !== partition.unallocated.input_tokens ||
-    row.pendingInputTokens !== partition.pending.input_tokens ||
-    row.actualInputTokens !== partition.actual.input_tokens ||
     row.envelopeGeneratedTokens !== partition.envelope.generated_tokens ||
-    row.unallocatedGeneratedTokens !== partition.unallocated.generated_tokens ||
-    row.pendingGeneratedTokens !== partition.pending.generated_tokens ||
-    row.actualGeneratedTokens !== partition.actual.generated_tokens ||
     row.envelopeBackgroundJobs !== partition.envelope.background_jobs ||
-    row.unallocatedBackgroundJobs !== partition.unallocated.background_jobs ||
-    row.pendingBackgroundJobs !== partition.pending.background_jobs ||
-    row.actualBackgroundJobs !== partition.actual.background_jobs ||
-    row.envelopeMicrousd !== partition.envelope.microusd ||
-    row.unallocatedMicrousd !== partition.unallocated.microusd ||
-    row.pendingMicrousd !== partition.pending.microusd ||
-    row.actualMicrousd !== partition.actual.microusd
+    row.envelopeMicrousd !== partition.envelope.microusd
+  ) {
+    return false;
+  }
+  let storedPlanHash: string;
+  try {
+    storedPlanHash = computePlanHash(row.plan as UsageAllocationPlanV1);
+  } catch {
+    return false;
+  }
+  if (
+    storedPlanHash !== row.planHash ||
+    storedPlanHash !== snapshot.planHash
   ) {
     return false;
   }
@@ -704,17 +581,6 @@ async function prepareOpenSnapshot(
     return refused(code);
   }
 
-  const headroom = await verifyPlanHeadroom(
-    tx,
-    planResult.plan,
-    classificationResult.value,
-    dbNowMs,
-    trusted.verifyLegacyFact,
-  );
-  if (headroom.kind !== 'ok') {
-    return headroom;
-  }
-
   return buildImmutableOpenSnapshot({
     intent,
     evidence,
@@ -795,6 +661,9 @@ async function executeOpenOperation(
     if (!operationMatchesImmutableSnapshot(existing, snapshot, trusted.route)) {
       return refused('receipt-conflict');
     }
+    if (!persistedOpenPartitionValid(existing)) {
+      return refused('invalid-state');
+    }
     return ok(
       buildOpenReceipt(
         existing.id,
@@ -803,6 +672,16 @@ async function executeOpenOperation(
         dbNowMs,
       ),
     );
+  }
+
+  const headroom = await verifyPlanHeadroom(
+    tx,
+    snapshot.plan,
+    dbNowMs,
+    trusted.verifyLegacyFact,
+  );
+  if (headroom.kind !== 'ok') {
+    return headroom;
   }
 
   const envelopeMoney = snapshot.accounting.partition.envelope.microusd;
@@ -1007,7 +886,7 @@ export function createAdmissionPort(store: CustodyStore) {
         'openOperation',
         'admission',
         async (tx) => {
-          const dbNowMs = await readDbNowMs(tx);
+          const dbNowMs = await readDatabaseClockMs(tx);
           if (dbNowMs === null) {
             return refused('invalid-state');
           }
