@@ -1419,11 +1419,21 @@ export function createNativeIo(plan, deps = {}) {
       if (body.includes(DEFAULT_CANARY.A) || body.includes(DEFAULT_CANARY.B)) return { ok: false };
       const me = await probe('me', cookie, null, PROBE_CAP_MS);
       if (!classifyMe(me, id) || me.tag !== a2Tag) return { ok: false };
-      const legacy = await loopbackFetch(`${o.origin}${deps.legacyPath ?? '/api/health'}`, {
+      // Known legacy family path from the D08 contract (web joint.test legacy
+      // case): guarded GET /api/me, forwarded unchanged, retained A2 cookie.
+      const legacy = await loopbackFetch(`${o.origin}${deps.legacyPath ?? '/api/me'}`, {
         method: 'GET',
+        headers: { cookie },
+        redirect: 'manual',
         signal: AbortSignal.timeout(PROBE_CAP_MS),
       });
-      return { ok: legacy.status === 200 };
+      let who = null;
+      try {
+        who = JSON.parse((await legacy.text()).slice(0, 4096))?.id;
+      } catch {
+        who = null;
+      }
+      return { ok: legacy.status === 200 && typeof id === 'string' && who === id };
     } catch {
       return { ok: false };
     }

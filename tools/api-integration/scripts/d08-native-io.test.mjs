@@ -1122,9 +1122,9 @@ test('T03 composed shutdown negatives: evidence is never synthetic or inferred f
 test('T03 ordinaryChecks: all actual checks required', async () => {
   const mkh = (over = {}) => {
     const h = fetchHarness({}, (n, url) => {
-      if (url.endsWith('/me')) return ME();
+      if (url.endsWith('/v1/me')) return ME();
       if (url.endsWith('/d08-fixture')) return new Response(over.page ?? 'plain', { status: 200 });
-      if (url.endsWith('/health')) return new Response('ok', { status: over.legacy ?? 200 });
+      if (url.endsWith('/api/me')) return new Response(JSON.stringify({ id: 'ua' }), { status: over.legacy ?? 200 });
       if (url.includes('/fixtures/alpha')) return over.web ?? R503();
       return ALPHA();
     });
