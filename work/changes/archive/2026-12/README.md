@@ -6,3 +6,4 @@ Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.m
 - [IF-E1-18](other/2026-12-01--if-e1-18-historical-projection-correction/CHANGE.md) — exact historical projection and dispatch commitment correction; source Done, live SQL/native NOT RUN.
 - [IF-E1-19](other/2026-12-01--if-e1-19-retirement-integrity-correction/CHANGE.md) — permanent budget retirement identity; source Done, live SQL/native NOT RUN.
 - [IF-E1-20](other/2026-12-01--if-e1-20-joint-proof-completion/CHANGE.md) — focused joint offline proof completion; source Done, crossing SQL NOT RUN.
+- [IF-E1-21](other/2026-12-01--if-e1-21-protected-authority-correction/CHANGE.md) — protected PostgreSQL authority correction; source Done, live SQL/native NOT RUN.
