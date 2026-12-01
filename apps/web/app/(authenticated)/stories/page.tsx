@@ -1,9 +1,7 @@
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import { storyListSchema } from '@offscreen/story-interface/stories';
 import { draftListSchema } from '@offscreen/story-interface/drafts';
-import { LiveStoryList } from '@/src/features/stories/library/live-story-list';
-import { DraftList } from '@/src/features/stories/library/draft-list';
-import Link from 'next/link';
+import { PlayerStoryLibrary } from '@/src/features/stories/library/player-story-library';
 import { requireViewer } from '@/src/server/viewer';
 import { readNestJson } from '@/src/server/nest-reader';
 import { seedAuthorizedQuery } from '@/src/server/seed-authorized-query';
@@ -13,7 +11,6 @@ import { SessionRefresh } from '@/src/features/session/session-refresh';
 import { createServerQueryClient } from '@/src/shared/api/query-client';
 import { queryKeys } from '@/src/shared/api/query-keys';
 import '@/src/features/stories/stories-library.css';
-import { StoriesHomeActions } from '@/src/features/stories/library/stories-home-actions';
 
 export default async function Stories() {
   const viewer = await requireViewer();
@@ -45,24 +42,11 @@ export default async function Stories() {
                 {viewer.user.name}
               </p>
             </div>
-            <nav className="stories-library__nav" aria-label="Player home">
-              <span aria-current="page">Your stories</span>
-              <Link href="/stories/new">Create story</Link>
-              <Link href="/demo">Try preview</Link>
-            </nav>
             <div className="stories-library__account">
               <SignOutButton />
             </div>
           </header>
-          <h1 className="stories-library__title">Your stories</h1>
-          <p className="stories-library__lede">
-            Return to a saved life, or continue shaping a draft. Live stories
-            and unfinished creation stay separate. List status comes only from
-            the server — nothing here invents progress.
-          </p>
-          <StoriesHomeActions />
-          <LiveStoryList viewerId={viewerId} />
-          <DraftList viewerId={viewerId} />
+          <PlayerStoryLibrary viewerId={viewerId} />
         </main>
       </HydrationBoundary>
     </OwnerPageBoundary>
