@@ -22,7 +22,15 @@ import { admitFixtureReference } from './lifecycle.js';
 import type {
   NativeCaseHost, NativeIntentSeed, NativeOriginCounts, NativeSeedPort, NativeSql,
 } from './native-history.js';
+import { countRows, NATIVE_HISTORY_CASES, runNativeHistoryCase } from './native-history.js';
 import type { NativeMutationHost, NativeMutationSeedPort } from './native-mutations.js';
+import { NATIVE_MUTATION_CASES, runNativeMutationCase } from './native-mutations.js';
+import type { NativeAdoptionHost, NativeAdoptionSeedPort } from './native-adoption.js';
+import { NATIVE_ADOPTION_CASES, runNativeAdoptionCase } from './native-adoption.js';
+import type { NativeCapacityHost, NativeCapacitySeedPort } from './native-capacity.js';
+import { NATIVE_CAPACITY_CASES, runNativeCapacityCase } from './native-capacity.js';
+import type { NativePlanHost } from './native-plans.js';
+import { NATIVE_PLAN_CASES, runNativePlanStress } from './native-plans.js';
 import type { AuthorizedTarget } from './native-target.js';
 import { assertAuthorized } from './native-target.js';
 import {
@@ -104,13 +112,15 @@ export function evaluateJourney(steps: readonly JourneyStepReceipt[]): JourneyRe
   return { status: ordered && allPass ? 'PASS' : 'NOT PASS', steps };
 }
 
-export async function runJourney(host: NativeCaseHost, sourceSha: string, ports: JourneyPorts): Promise<JourneyReceipt> {
+async function runSteps(
+  defs: readonly JourneyStepDefinition[], host: NativeCaseHost, sourceSha: string, ports: JourneyPorts,
+): Promise<readonly JourneyStepReceipt[]> {
   assertAuthorized(host.target);
   const m = host.target.manifest;
   const targetIds = { nonce: m.nonce, manifestDigest: m.manifestDigest, authorizationId: m.authorizationId };
   const out: JourneyStepReceipt[] = [];
   let stop = false;
-  for (const def of JOURNEY_STEPS) {
+  for (const def of defs) {
     const startedAtMs = ports.now();
     const base = { stepId: def.id, sourceSha, targetIds, startedAtMs };
     const finish = async (status: JourneyStepStatus, reason: string, r?: JourneyStepResult): Promise<void> => {
@@ -131,7 +141,39 @@ export async function runJourney(host: NativeCaseHost, sourceSha: string, ports:
     }
     if (out[out.length - 1]?.status !== 'PASS') stop = true;
   }
-  return evaluateJourney(out);
+  return out;
+}
+
+export async function runJourney(host: NativeCaseHost, sourceSha: string, ports: JourneyPorts): Promise<JourneyReceipt> {
+  return evaluateJourney(await runSteps(JOURNEY_STEPS, host, sourceSha, ports));
+}
+
+export type JourneySegment = 'pre-restart' | 'post-restart';
+const segmentDefs = (segment: JourneySegment): readonly JourneyStepDefinition[] => {
+  const at = JOURNEY_STEPS.findIndex((d) => d.action === 'restart');
+  return segment === 'pre-restart' ? JOURNEY_STEPS.slice(0, at) : JOURNEY_STEPS.slice(at + 1);
+};
+/**
+ * One worker process runs one segment; the restart step between them is owned by the supervisor
+ * (the worker exits first, so a process can never survive the retained restart).
+ */
+export async function runJourneySegment(
+  host: NativeCaseHost, sourceSha: string, ports: JourneyPorts, segment: JourneySegment,
+): Promise<readonly JourneyStepReceipt[]> {
+  return runSteps(segmentDefs(segment), host, sourceSha, ports);
+}
+
+/** Pure: all pinned steps in order; any step not supplied is HOLD `not-run`, never PASS. */
+export function assembleJourney(
+  parts: readonly JourneyStepReceipt[],
+  ctx: Readonly<{ sourceSha: string; targetIds: JourneyStepReceipt['targetIds']; nowMs: number }>,
+): JourneyReceipt {
+  const byId = new Map(parts.map((p) => [p.stepId, p]));
+  const steps = JOURNEY_STEPS.map((d): JourneyStepReceipt => byId.get(d.id) ?? {
+    stepId: d.id, status: 'HOLD', reason: 'not-run', sourceSha: ctx.sourceSha, targetIds: ctx.targetIds, commands: [],
+    startedAtMs: ctx.nowMs, endedAtMs: ctx.nowMs, sqlCounts: {}, originCounts: {}, negativeResults: {}, resourceObservations: {},
+  });
+  return evaluateJourney(steps);
 }
 
 // ------------------------------------------------------------------ host (injected owned seams)
@@ -287,7 +329,8 @@ function createSeedPort(deps: NativeJourneyHostDeps, compose: NativeCaseHost['co
 }
 
 /** Authorization is checked before any injected factory is touched. */
-export function createNativeJourneyHost(deps: NativeJourneyHostDeps): NativeMutationHost {
+export type NativeJourneyHost = NativeMutationHost & NativeAdoptionHost & NativeCapacityHost;
+export function createNativeJourneyHost(deps: NativeJourneyHostDeps): NativeJourneyHost {
   assertAuthorized(deps.target);
   const compose: NativeCaseHost['compose'] = ({ barrier, variant }) => composeFixture({
     actor: deps.actor, database: deps.database, executor: deps.executor,
@@ -295,13 +338,234 @@ export function createNativeJourneyHost(deps: NativeJourneyHostDeps): NativeMuta
     barrierController: barrier,
   });
   const mutationSeed: NativeMutationSeedPort = { seedMutationStage: unimplemented('seedMutationStage') };
+  const adoptionSeed: NativeAdoptionSeedPort = { seedAdoptionStage: unimplemented('seedAdoptionStage') };
+  const capacitySeed: NativeCapacitySeedPort = { seedCapacityStage: unimplemented('seedCapacityStage') };
   return {
+    adoptionSeed, capacitySeed,
     target: deps.target,
     openSession: async (label) => { assertAuthorized(deps.target); return deps.openSql(label, deps.target); },
     compose,
     originCounts: deps.originCounts,
     seed: createSeedPort(deps, compose), mutationSeed,
   };
+}
+
+// ------------------------------------------------------------------ case/group selection (runner-facing)
+
+export const NATIVE_GROUP_IDS = ['A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'journey', 'stress'] as const;
+export type NativeGroupId = (typeof NATIVE_GROUP_IDS)[number];
+export class NativeSelectionError extends Error {
+  readonly code: string;
+  constructor(code: string) { super(code); this.name = 'NativeSelectionError'; this.code = code; }
+}
+type CaseTier = 'history' | 'mutation' | 'adoption' | 'capacity' | 'plan';
+type CaseEntry = Readonly<{ id: string; proof: string; tier: CaseTier; def: unknown }>;
+const CASE_TABLE: readonly CaseEntry[] = [
+  ...NATIVE_HISTORY_CASES.map((def) => ({ id: def.id, proof: def.proof, tier: 'history' as const, def })),
+  ...NATIVE_MUTATION_CASES.map((def) => ({ id: def.id, proof: def.proof, tier: 'mutation' as const, def })),
+  ...NATIVE_ADOPTION_CASES.map((def) => ({ id: def.id, proof: def.proof, tier: 'adoption' as const, def })),
+  ...NATIVE_CAPACITY_CASES.map((def) => ({ id: def.id, proof: def.proof, tier: 'capacity' as const, def })),
+  ...NATIVE_PLAN_CASES.map((def) => ({ id: def.id, proof: def.proof, tier: 'plan' as const, def })),
+];
+const GROUP_PROOF: Readonly<Record<string, string>> = { A2: 'LIB-A2', A3: 'LIB-A3', A4: 'LIB-A4', A5: 'LIB-A5', A6: 'LIB-A6', A7: 'LIB-A7' };
+
+export type NativeSelection = Readonly<{
+  kind: 'case' | 'group';
+  id: string;
+  /** journey: supervised two-segment journey; stress: SQL-only plan tiers; cases: registry cases. */
+  mode: 'cases' | 'journey' | 'stress';
+  cases: readonly CaseEntry[];
+}>;
+
+/** Exactly one of case/group; none, both or unknown are refused before any target work. */
+export function resolveNativeSelection(input: Readonly<{ case?: string | undefined; group?: string | undefined }>): NativeSelection {
+  const hasCase = input.case !== undefined;
+  const hasGroup = input.group !== undefined;
+  if (!hasCase && !hasGroup) throw new NativeSelectionError('selection-missing');
+  if (hasCase && hasGroup) throw new NativeSelectionError('selection-multiple');
+  if (hasGroup) {
+    const g = input.group as string;
+    if (g === 'journey') return { kind: 'group', id: g, mode: 'journey', cases: [] };
+    if (g === 'stress') return { kind: 'group', id: g, mode: 'stress', cases: CASE_TABLE.filter((c) => c.tier === 'plan') };
+    const proof = GROUP_PROOF[g];
+    if (proof === undefined || !Object.prototype.hasOwnProperty.call(GROUP_PROOF, g)) throw new NativeSelectionError('selection-unknown');
+    const cases = CASE_TABLE.filter((c) => c.tier !== 'plan' && c.proof === proof);
+    if (cases.length === 0) throw new NativeSelectionError('selection-unknown');
+    return { kind: 'group', id: g, mode: 'cases', cases };
+  }
+  const one = CASE_TABLE.find((c) => c.id === input.case);
+  if (one === undefined) throw new NativeSelectionError('selection-unknown');
+  return { kind: 'case', id: one.id, mode: one.tier === 'plan' ? 'stress' : 'cases', cases: [one] };
+}
+
+export type NativeCaseOutcome = Readonly<{
+  caseId: string;
+  proof: string;
+  status: 'PASS' | 'FAIL' | 'HOLD';
+  reason: string;
+  observed: Readonly<Record<string, number | string | boolean>>;
+  sourceSha: string;
+  targetIds: Readonly<{ nonce: string; manifestDigest: string; authorizationId: string }>;
+  commands: readonly string[];
+  startedAtMs: number;
+  endedAtMs: number;
+  sqlCounts: Readonly<Record<string, number>>;
+  originCounts: Readonly<Record<string, NativeOriginCounts>>;
+  negativeResults: Readonly<Record<string, number | string | boolean>>;
+  resourceObservations: Readonly<Record<string, number | string>>;
+}>;
+export type NativeSelectionReceipt = Readonly<{
+  selection: Readonly<{ kind: 'case' | 'group'; id: string }>;
+  status: 'PASS' | 'FAIL' | 'HOLD';
+  cases: readonly NativeCaseOutcome[];
+}>;
+
+const isUnimplemented = (e: unknown): string | undefined => {
+  const code = e instanceof JourneySeedError ? e.code : undefined;
+  return code !== undefined && code.includes('-unimplemented') ? code : undefined;
+};
+
+/** Wrap every function member so an unimplemented seam is recorded (never swallowed) and rethrown. */
+function guardFns<T extends object>(obj: T, onHold: (reason: string) => void): T {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    out[k] = typeof v !== 'function' ? v : (...args: unknown[]) => {
+      const note = (e: unknown): never => { const r = isUnimplemented(e); if (r !== undefined) onHold(r); throw e; };
+      try {
+        const r = (v as (...a: unknown[]) => unknown)(...args);
+        return r instanceof Promise ? r.catch(note) : r;
+      } catch (e) { return note(e); }
+    };
+  }
+  return out as T;
+}
+
+const aggregate = (xs: readonly { status: 'PASS' | 'FAIL' | 'HOLD' }[]): 'PASS' | 'FAIL' | 'HOLD' =>
+  xs.some((x) => x.status === 'FAIL') ? 'FAIL' : xs.length === 0 || xs.some((x) => x.status === 'HOLD') ? 'HOLD' : 'PASS';
+
+export type NativeSelectionDeps = Readonly<{
+  sourceSha: string;
+  now: () => number;
+  /** Required for mode cases. */
+  host?: NativeJourneyHost;
+  /** Required for mode stress; built by the runner from its own verified inputs. */
+  planHost?: NativePlanHost;
+}>;
+
+/**
+ * Runs the selected registry cases/tiers in order and returns per-case receipts. An unimplemented seed
+ * or origin probe makes the case HOLD with that reason even if the case body swallowed or ignored it.
+ * A case with no registered discriminator observations is HOLD by the registry evaluators, never PASS.
+ */
+export async function runNativeSelection(selection: NativeSelection, deps: NativeSelectionDeps): Promise<NativeSelectionReceipt> {
+  const sel = { kind: selection.kind, id: selection.id } as const;
+  if (selection.mode === 'journey') throw new NativeSelectionError('journey-runs-by-segment');
+  if (selection.mode === 'stress') {
+    const ph = deps.planHost;
+    if (ph === undefined) throw new NativeSelectionError('plan-host-missing');
+    assertAuthorized(ph.target);
+    const m = ph.target.manifest;
+    const targetIds = { nonce: m.nonce, manifestDigest: m.manifestDigest, authorizationId: m.authorizationId };
+    const startedAtMs = deps.now();
+    const run = await runNativePlanStress(ph, selection.cases.map((c) => c.def) as never);
+    const endedAtMs = deps.now();
+    const cases = run.receipts.map((r): NativeCaseOutcome => ({
+      caseId: r.caseId, proof: r.proof, status: r.status, reason: r.reason, observed: r.observed, sourceSha: deps.sourceSha, targetIds,
+      commands: [], startedAtMs, endedAtMs, sqlCounts: {}, originCounts: {}, negativeResults: {},
+      resourceObservations: r.evidence?.sizes ? { ...r.evidence.sizes } : {},
+    }));
+    // tiers the run never reported are HOLD, never absent
+    for (const c of selection.cases) {
+      if (!cases.some((o) => o.caseId === c.id)) {
+        cases.push({ caseId: c.id, proof: c.proof, status: 'HOLD', reason: 'not-run', observed: {}, sourceSha: deps.sourceSha, targetIds, commands: [], startedAtMs, endedAtMs, sqlCounts: {}, originCounts: {}, negativeResults: {}, resourceObservations: {} });
+      }
+    }
+    return { selection: sel, status: aggregate(cases), cases };
+  }
+  const base = deps.host;
+  if (base === undefined) throw new NativeSelectionError('host-missing');
+  assertAuthorized(base.target);
+  const m = base.target.manifest;
+  const targetIds = { nonce: m.nonce, manifestDigest: m.manifestDigest, authorizationId: m.authorizationId };
+  const outcomes: NativeCaseOutcome[] = [];
+  for (const c of selection.cases) {
+    const holds: string[] = [];
+    const onHold = (r: string): void => { holds.push(r); };
+    const host: NativeJourneyHost = {
+      ...base,
+      seed: guardFns(base.seed, onHold),
+      mutationSeed: guardFns(base.mutationSeed, onHold),
+      adoptionSeed: guardFns(base.adoptionSeed, onHold),
+      capacitySeed: guardFns(base.capacitySeed, onHold),
+      originCounts: guardFns({ originCounts: base.originCounts }, onHold).originCounts,
+    };
+    const startedAtMs = deps.now();
+    let r: Readonly<{ status: 'PASS' | 'FAIL' | 'HOLD'; reason: string; observed: NativeCaseOutcome['observed'] }>;
+    try {
+      switch (c.tier) {
+        case 'history': r = await runNativeHistoryCase(c.def as never, host); break;
+        case 'mutation': r = await runNativeMutationCase(c.def as never, host); break;
+        case 'adoption': r = await runNativeAdoptionCase(c.def as never, host); break;
+        case 'capacity': r = await runNativeCapacityCase(c.def as never, host); break;
+        default: throw new NativeSelectionError('plan-case-outside-stress');
+      }
+    } catch (e) {
+      r = { status: 'FAIL', reason: `runner-error:${e instanceof Error ? e.name : 'unknown'}`, observed: {} };
+    }
+    const resourceObservations: Record<string, number | string> = {};
+    let sqlCounts: Readonly<Record<string, number>> = {};
+    let originCounts: Readonly<Record<string, NativeOriginCounts>> = {};
+    try {
+      const session = await host.openSession(`${c.id}-receipt`);
+      try { sqlCounts = await countRows(session); } finally { await session.close(); }
+    } catch (e) { resourceObservations.sqlCountsUnavailable = e instanceof Error ? e.name : 'unknown'; }
+    try { originCounts = await host.originCounts(); } catch (e) { resourceObservations.originCountsUnavailable = e instanceof Error ? e.name : 'unknown'; }
+    const held = holds[0] ?? (resourceObservations.originCountsUnavailable !== undefined ? 'origin-counts-unavailable' : undefined);
+    const final = held !== undefined ? { status: 'HOLD' as const, reason: `hold:${held}` } : { status: r.status, reason: r.reason };
+    outcomes.push({
+      caseId: c.id, proof: c.proof, ...final, observed: r.observed, sourceSha: deps.sourceSha, targetIds, commands: [],
+      startedAtMs, endedAtMs: deps.now(), sqlCounts, originCounts, negativeResults: {}, resourceObservations,
+    });
+  }
+  return { selection: sel, status: aggregate(outcomes), cases: outcomes };
+}
+
+export type NativeWorkerMessage =
+  | Readonly<{ type: 'selection-receipt'; receipt: NativeSelectionReceipt }>
+  | Readonly<{ type: 'journey-segment'; segment: JourneySegment; steps: readonly JourneyStepReceipt[]; restartRequired: boolean }>;
+
+export type NativeWorkerInput = Readonly<{
+  /** worker phase: run => journey pre-restart segment; resume => post-restart segment. */
+  phase: 'run' | 'resume';
+  selection: NativeSelection;
+  sourceSha: string;
+  now: () => number;
+  send: (m: NativeWorkerMessage) => void;
+  host?: NativeJourneyHost;
+  planHost?: NativePlanHost;
+  /** Journey step executors; none are implemented yet, so every journey step is HOLD no-executor. */
+  journeySteps?: JourneyPorts['steps'];
+}>;
+
+/** Compiled worker entry used by the runner (`--worker`): executes exactly the selected case/group. */
+export async function runNativeWorker(input: NativeWorkerInput): Promise<void> {
+  const { selection } = input;
+  if (selection.mode !== 'journey') {
+    const deps: NativeSelectionDeps = { sourceSha: input.sourceSha, now: input.now, ...(input.host ? { host: input.host } : {}), ...(input.planHost ? { planHost: input.planHost } : {}) };
+    input.send({ type: 'selection-receipt', receipt: await runNativeSelection(selection, deps) });
+    return;
+  }
+  const host = input.host;
+  if (host === undefined) throw new NativeSelectionError('host-missing');
+  const segment: JourneySegment = input.phase === 'run' ? 'pre-restart' : 'post-restart';
+  const ports: JourneyPorts = {
+    steps: input.journeySteps ?? {},
+    restart: () => { throw new NativeSelectionError('restart-is-supervisor-owned'); },
+    now: input.now,
+  };
+  const steps = await runJourneySegment(host, input.sourceSha, ports, segment);
+  const restartRequired = segment === 'pre-restart' && steps.length > 0 && steps.every((s) => s.status === 'PASS');
+  input.send({ type: 'journey-segment', segment, steps, restartRequired });
 }
 
 // ------------------------------------------------------------------ real reservation builders

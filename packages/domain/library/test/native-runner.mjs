@@ -27,7 +27,9 @@ export const SIGKILL_AFTER_MS_EXPORT = 5_000;
 const ALLOWED_COMMANDS = new Set(['git', 'docker', 'kubectl']);
 
 export const USAGE = [
-  'usage: node test/native-runner.mjs --manifest <absolute-authorized-manifest> --phase preflight|run|resume',
+  'usage: node test/native-runner.mjs --manifest <absolute-authorized-manifest> --phase preflight',
+  '       node test/native-runner.mjs --manifest <absolute-authorized-manifest> --phase run|resume (--case <case-id> | --group <A2|A3|A4|A5|A6|A7|journey|stress>)',
+  '  stress also requires --journey-manifest <absolute-manifest-of-the-separate-journey-target>',
   '  --help    print this text and exit (no connection, no subprocess)',
   'There is no cleanup, provisioning or default-target option. Cleanup is a separate owner operation.',
 ].join('\n');
@@ -59,6 +61,12 @@ export function parseRunnerArgv(argv) {
       out.manifest = take(arg, argv[(i += 1)]);
     } else if (arg === '--phase') {
       out.phase = take(arg, argv[(i += 1)]);
+    } else if (arg === '--case') {
+      out.case = take(arg, argv[(i += 1)]);
+    } else if (arg === '--group') {
+      out.group = take(arg, argv[(i += 1)]);
+    } else if (arg === '--journey-manifest') {
+      out.journeyManifest = take(arg, argv[(i += 1)]);
     } else if (arg === '--session-nonce') {
       out.sessionNonce = take(arg, argv[(i += 1)]);
     } else if (arg === '--worker') {
@@ -74,11 +82,27 @@ export function parseRunnerArgv(argv) {
   }
   if (out.worker) {
     if (!out.phase || !out.sessionNonce) throw new RunnerUsageError('worker requires --phase and --session-nonce');
-    return out;
+    if (out.phase === 'preflight') throw new RunnerUsageError('worker has no preflight phase');
+  } else if (out.sessionNonce) {
+    throw new RunnerUsageError('--session-nonce is worker-only');
   }
-  if (out.sessionNonce) throw new RunnerUsageError('--session-nonce is worker-only');
   if (!out.manifest || !path.isAbsolute(out.manifest)) throw new RunnerUsageError('manifest must be an absolute path');
   if (!out.phase) throw new RunnerUsageError('phase is required');
+  const selecting = out.phase !== 'preflight';
+  if (!selecting && (out.case !== undefined || out.group !== undefined || out.journeyManifest !== undefined)) {
+    throw new RunnerUsageError('preflight takes no case/group selection');
+  }
+  if (selecting) {
+    if (out.case === undefined && out.group === undefined) throw new RunnerUsageError('selection-missing: exactly one of --case or --group is required');
+    if (out.case !== undefined && out.group !== undefined) throw new RunnerUsageError('selection-multiple: --case and --group are exclusive');
+    if (out.group === 'stress' || (out.case !== undefined && out.case.startsWith('a7-plan-'))) {
+      if (out.journeyManifest === undefined || !path.isAbsolute(out.journeyManifest)) {
+        throw new RunnerUsageError('stress requires an absolute --journey-manifest');
+      }
+    } else if (out.journeyManifest !== undefined) {
+      throw new RunnerUsageError('--journey-manifest is for the stress selection only');
+    }
+  }
   return out;
 }
 
@@ -114,7 +138,7 @@ export function spawnSyncWithinDeadline(spawnSync, command, argv, deadline) {
  * await the real exit; the outcome is always a deadline hold with uncertain remote effect, never
  * success. No Promise.race: the promise settles only from the child's own exit/spawn error.
  */
-export function runOwnedChildToExit(spawn, command, argv, options, deadline, killAfterMs = SIGKILL_AFTER_MS_EXPORT) {
+export function runOwnedChildToExit(spawn, command, argv, options, deadline, killAfterMs = SIGKILL_AFTER_MS_EXPORT, onChild = undefined) {
   return new Promise((resolve) => {
     let child;
     let timedOut = false;
@@ -134,6 +158,7 @@ export function runOwnedChildToExit(spawn, command, argv, options, deadline, kil
       finish({ ok: false, reason: 'spawn-failed', error, uncertainRemote: false, exited: false });
       return;
     }
+    if (onChild) onChild(child);
     deadlineTimer = setTimeout(() => {
       timedOut = true;
       try { child.kill('SIGTERM'); } catch { /* already gone */ }
@@ -257,12 +282,18 @@ export async function runRealMigration(target, deadline) {
   });
 }
 
+// ------------------------------------------------------------------ worker (compiled case entry)
+
+const EXECUTOR_ID_ENV = 'OFFSCREEN_LIBRARY_NATIVE_EXECUTOR_ID';
+const EXIT = { guard: 10, worker: 11, directWorker: 12, hold: 13, moduleAbsent: 14, caseHold: 15, caseFail: 16 };
+const MAX_WORKER_MESSAGE_BYTES = 256 * 1024;
+
 function assertWorkerInvocation(sessionNonce) {
   const ok = process.env[WORKER_IPC_ENV] === '1' && typeof process.send === 'function'
     && process.env[SESSION_NONCE_ENV] === sessionNonce && sessionNonce.length > 0;
   if (!ok) {
     process.stderr.write('refuse direct worker without IPC parent and session nonce\n');
-    process.exit(12);
+    process.exit(EXIT.directWorker);
   }
 }
 
@@ -270,30 +301,332 @@ function journeyModulePresent() {
   return fs.existsSync(JOURNEY_MODULE);
 }
 
+async function loadJourney() {
+  return import(pathToFileURL(JOURNEY_MODULE).href);
+}
+
+const journalPathOf = (manifestPath) => `${manifestPath}.journal.json`;
+const receiptPathOf = (manifestPath) => `${manifestPath}.receipt.json`;
+
+/** Digest of the separate journey manifest, recomputed from its own bytes (no trust in its digest field). */
+export function verifiedJourneyManifestDigest(t, journeyManifestPath) {
+  const m = t.readManifestFile(journeyManifestPath);
+  const { manifestDigest, ...rest } = m;
+  if (t.computeManifestDigest(rest) !== manifestDigest) {
+    throw new t.NativeTargetError('digest-mismatch', 'journey manifest digest does not match its content');
+  }
+  return manifestDigest;
+}
+
+/** Real owned SQL session: explicit URL from the verified manifest, bounded timeouts, no discovery. */
+async function openOwnedSql(t, target, label) {
+  t.assertAuthorized(target);
+  const { default: pg } = await import('pg');
+  const client = new pg.Client({
+    connectionString: t.buildPostgresDatabaseUrl(target.manifest, target.credentials.postgresPassword),
+    connectionTimeoutMillis: t.NATIVE_DEADLINES.sqlPolicy.statementMs,
+    statement_timeout: t.NATIVE_DEADLINES.sqlPolicy.policyMs,
+    application_name: `lib-native-${String(label).slice(0, 40)}`,
+  });
+  await client.connect();
+  return {
+    query: async (text, values) => ({ rows: (await client.query(text, values ? [...values] : undefined)).rows }),
+    close: async () => { await client.end().catch(() => {}); },
+  };
+}
+
+function freeDiskBytesOf(t, manifest, run) {
+  return async () => {
+    const r = realExec(run)('docker', t.buildDockerExecDfArgv(manifest.postgres.containerId, manifest.postgres.dataDir));
+    if (r.status !== 0) return null;
+    const line = r.stdout.trim().split('\n').pop() ?? '';
+    const free = Number(line.trim().split(/\s+/)[3]);
+    return Number.isSafeInteger(free) ? free : null;
+  };
+}
+
+/** Builds the injected host from the verified manifest only. Source-only: never exercised offline. */
+async function buildWorkerHost(parsed, t, j, selection) {
+  const manifest = t.readManifestFile(parsed.manifest);
+  const journal = t.parseJournalJson(fs.readFileSync(journalPathOf(parsed.manifest), 'utf8'));
+  if (journal.manifestDigest !== manifest.manifestDigest) throw new t.NativeTargetError('journal-mismatch', 'journal does not belong to this manifest');
+  const target = t.authorizeTarget(manifest, parsed.phase, { hasJournal: true });
+  const run = createMonotonicDeadline(t.NATIVE_DEADLINES.runMs);
+  const now = () => Math.round(performance.now());
+  const common = { sourceSha: manifest.sourceSha, now };
+  if (selection.mode === 'stress') {
+    const planHost = {
+      target,
+      journeyManifestDigest: verifiedJourneyManifestDigest(t, parsed.journeyManifest),
+      openSession: (label) => openOwnedSql(t, target, label),
+      freeDiskBytes: freeDiskBytesOf(t, manifest, run),
+      now: () => performance.now(),
+    };
+    return { ...common, planHost, close: async () => {} };
+  }
+  const { createDatabase, readDatabaseConfig } = await import('@offscreen/db');
+  const database = createDatabase(
+    readDatabaseConfig(t.buildNativeDatabaseEnv(t.buildPostgresDatabaseUrl(manifest, target.credentials.postgresPassword), 'runtime')),
+    () => {},
+  );
+  const st = manifest.storage;
+  const original = st.scopes.map((s) => {
+    const c = target.credentials.storage.find((x) => x.scopeId === s.scopeId);
+    return { scopeId: s.scopeId, deploymentId: st.deploymentId, endpoint: s.endpoint, region: s.region, bucket: s.bucket, credentials: { ...c } };
+  });
+  for (const o of original) delete o.credentials.scopeId;
+  const swapped = original.map((c, i) => ({ ...c, bucket: original[(i + 1) % original.length].bucket }));
+  const executorId = process.env[EXECUTOR_ID_ENV];
+  const host = j.createNativeJourneyHost({
+    target,
+    openSql: (label) => openOwnedSql(t, target, label),
+    database,
+    actor: j.seedUuid(manifest.nonce, 'actor', 'owner'),
+    executor: {
+      executorId,
+      deadlineEpochMs: Date.now() + run.remainingMs(),
+      stoppedExecutors: journal.executors.map((e) => ({ executorId: e.executorId, exitReceiptId: e.exitReceiptId })),
+    },
+    namespaces: { original, swapped },
+    // No counting origin handler exists yet: every case needing origin counts is HOLD, never PASS.
+    originCounts: async () => { throw new j.JourneySeedError('origin-probe-unimplemented'); },
+  });
+  return { ...common, host, close: () => database.close() };
+}
+
 async function runWorker(parsed) {
   assertWorkerInvocation(parsed.sessionNonce);
   if (!journeyModulePresent()) {
     process.stderr.write('worker-case-module-absent: no native cases are compiled\n');
-    process.exit(14);
+    process.exit(EXIT.moduleAbsent);
   }
-  const journey = await import(pathToFileURL(JOURNEY_MODULE).href);
-  await journey.runNativeWorker({ phase: parsed.phase, send: (m) => process.send(m) });
+  const t = await loadTarget();
+  const j = await loadJourney();
+  const selection = j.resolveNativeSelection({ case: parsed.case, group: parsed.group });
+  const ctx = await buildWorkerHost(parsed, t, j, selection);
+  try {
+    await j.runNativeWorker({
+      phase: parsed.phase, selection, sourceSha: ctx.sourceSha, now: ctx.now,
+      send: (m) => process.send(m),
+      ...(ctx.host ? { host: ctx.host } : {}), ...(ctx.planHost ? { planHost: ctx.planHost } : {}),
+    });
+  } finally {
+    await ctx.close();
+  }
   process.exit(0);
 }
 
+// ------------------------------------------------------------------ supervisor
+
 function emit(stream, text) {
   stream.write(`${text}\n`);
+}
+
+const argvLine = (command, argv) => [command, ...argv].join(' ');
+
+/**
+ * Owned restart orchestration (CONSTRUCTION 5.1). Reads and verifies the Deployment, patches only the
+ * template annotation with UID/resourceVersion `test` operations (buildRestartPatch), then waits for
+ * the rollout. Old forward/worker are already stopped; the new pod/PVC/PV/service identity is verified
+ * by the caller's `restarted` preflight before any new forward. Idempotent on resume: an annotation
+ * already carrying this nonce skips only the patch.
+ */
+export function orchestrateRestart(t, manifest, exec, phase) {
+  const st = manifest.storage;
+  const commands = [];
+  const run = (command, argv) => {
+    commands.push(argvLine(command, argv));
+    const r = exec(command, argv);
+    if (r.status !== 0 || r.error) throw new t.NativeTargetError('exec-failed', `${command} ${argv.includes('patch') ? 'patch' : argv.includes('rollout') ? 'rollout' : 'get'} failed`);
+    return r;
+  };
+  let deployment;
+  try { deployment = JSON.parse(run('kubectl', t.buildKubectlGetNamespacedArgv(st.context, st.namespace, 'deployment', st.deploymentName)).stdout); } catch (error) {
+    if (error instanceof t.NativeTargetError) throw error;
+    throw new t.NativeTargetError('exec-failed', 'deployment output not JSON');
+  }
+  t.verifyKubeDeployment(manifest, deployment);
+  const marker = deployment?.spec?.template?.metadata?.annotations?.['offscreen.library-proof/restart'];
+  const alreadyPatched = typeof marker === 'string' && marker.startsWith(`${manifest.nonce}-`);
+  let patched = false;
+  if (!alreadyPatched) {
+    const { argv } = t.buildRestartPatch(manifest, deployment, phase);
+    run('kubectl', argv);
+    patched = true;
+  }
+  run('kubectl', t.buildKubectlRolloutStatusArgv(st.context, st.namespace, st.deploymentName));
+  return { commands, patched };
+}
+
+/** Pure exit-code mapping for the final selection status. */
+export const exitCodeForStatus = (status) => (status === 'PASS' ? 0 : status === 'HOLD' ? EXIT.caseHold : EXIT.caseFail);
+
+function acceptMessages(messages) {
+  return messages.filter((m) => m && typeof m === 'object' && JSON.stringify(m).length <= MAX_WORKER_MESSAGE_BYTES);
+}
+
+/**
+ * Supervisor core with injected dependencies (the real ones are built in runSupervisor). Strict
+ * order for one invocation: [restart if pending] -> preflight -> migrate (run) -> journal -> bounded
+ * owned forward -> supervised worker -> exit receipt -> (journey: restart -> restarted preflight ->
+ * new forward -> second worker). Cleanup is not here and never will be.
+ */
+export async function executeSelection(c) {
+  const { t, j, target, selection, phase, journalPath, receiptPath, deps } = c;
+  const manifest = target.manifest;
+  const targetIds = { nonce: manifest.nonce, manifestDigest: manifest.manifestDigest, authorizationId: manifest.authorizationId };
+  let journal = c.journal ?? t.newJournal(manifest);
+  const commands = [];
+  const timings = [];
+  const mark = (step) => timings.push({ step, atMs: deps.now() });
+  const saveJournal = () => t.writeJournalAtomic(journalPath, journal);
+  const startedAt = deps.now();
+  const st = manifest.storage;
+  const forwardArgv = t.buildKubectlPortForwardArgv(st.context, st.namespace, st.serviceName, st.localPort, st.servicePort);
+  const result = { phase, selection: { kind: selection.kind, id: selection.id }, sourceSha: manifest.sourceSha, targetIds, commands, timings, workers: [] };
+
+  const startForward = async () => {
+    commands.push(argvLine('kubectl', forwardArgv));
+    const f = await deps.startForward();
+    mark('forward-started');
+    return f;
+  };
+  const runOneWorker = async (workerPhase) => {
+    const executorId = deps.newId();
+    journal = { ...journal, phases: [...journal.phases, { phase: workerPhase, startedAt: new Date().toISOString() }] };
+    saveJournal();
+    commands.push(`node test/native-runner.mjs --worker --phase ${workerPhase} ${selection.kind === 'group' ? '--group' : '--case'} ${selection.id}`);
+    const forward = await startForward();
+    let out;
+    try {
+      out = await deps.runWorker(workerPhase, executorId);
+    } finally {
+      forward.stop();
+    }
+    mark(`worker-${workerPhase}-ended`);
+    if (!out.result.exited) {
+      journal = { ...journal, holderUnknown: true };
+      saveJournal();
+      return { holdUnknown: true, messages: [], out };
+    }
+    const exitReceipt = t.makeExitReceipt(manifest, journal, {
+      executorId, exitReceiptId: deps.newId(), phase: workerPhase, exitCode: out.result.exitCode ?? null, signal: out.result.signal ?? null,
+    });
+    const phases = journal.phases.map((p, i) => (i === journal.phases.length - 1
+      ? { ...p, endedAt: new Date().toISOString(), outcome: out.result.ok ? 'worker-exit-0' : out.result.reason } : p));
+    journal = { ...journal, phases, executors: [...journal.executors, exitReceipt] };
+    saveJournal();
+    result.workers.push({ exitReceipt, ok: out.result.ok, reason: out.result.reason, uncertainRemote: out.result.uncertainRemote });
+    return { holdUnknown: false, messages: acceptMessages(out.messages), out, exitReceipt };
+  };
+  const doRestart = async (labelPhase) => {
+    journal = { ...journal, pendingRestart: true };
+    saveJournal();
+    const startedAtMs = deps.now();
+    const r = await deps.restart(labelPhase);
+    mark('restart-rolled-out');
+    commands.push(...r.commands);
+    const pre = await deps.preflight({ mode: 'restarted', previousPodUid: manifest.storage.podUid });
+    mark('restart-preflight');
+    journal = { ...journal, pendingRestart: false };
+    saveJournal();
+    return {
+      stepId: 'restart', status: 'PASS', reason: 'all-discriminators-observed', sourceSha: manifest.sourceSha, targetIds,
+      commands: r.commands, startedAtMs, endedAtMs: deps.now(), sqlCounts: {}, originCounts: {}, negativeResults: {},
+      resourceObservations: { oldPodUid: manifest.storage.podUid, newPodUid: pre.pod.podUid, patched: r.patched },
+    };
+  };
+  const finalize = (status, reason, extra) => {
+    const out = { ...result, ...extra, status, reason, startedAtMs: startedAt, endedAtMs: deps.now() };
+    t.writeJournalAtomic(receiptPath, out);
+    return { exitCode: exitCodeForStatus(status), output: out };
+  };
+
+  if (selection.mode === 'journey') {
+    const prior = c.prior ?? {};
+    let parts = [...(prior.preRestartSteps ?? [])];
+    let restartReceipt = prior.restartStep;
+    const persist = (reason) => t.writeJournalAtomic(receiptPath, {
+      format: 'library.native-receipt.v1', selection: result.selection, status: 'HOLD', reason, preRestartSteps: parts, restartStep: restartReceipt ?? null,
+    });
+    const ctxOf = () => ({ sourceSha: manifest.sourceSha, targetIds, nowMs: deps.now() });
+    if (phase === 'resume' && journal.pendingRestart) {
+      restartReceipt = await doRestart('resume');
+      persist('restart-complete');
+    } else if (phase === 'resume') {
+      if (!restartReceipt || parts.length === 0) return finalize('HOLD', 'resume-without-completed-restart', { journey: j.assembleJourney(parts, ctxOf()) });
+      await deps.preflight({ mode: 'restarted', previousPodUid: manifest.storage.podUid });
+      mark('preflight');
+    } else {
+      await deps.preflight({ mode: 'manifest' });
+      mark('preflight');
+      await deps.migrate();
+      mark('migrate');
+      const first = await runOneWorker('run');
+      if (first.holdUnknown) return { exitCode: EXIT.hold, output: { ...result, status: 'HOLD', reason: 'worker-exit-not-observed' } };
+      const seg = first.messages.find((m) => m.type === 'journey-segment' && m.segment === 'pre-restart');
+      if (!first.out.result.ok || !seg) {
+        return finalize('FAIL', first.out.result.ok ? 'worker-no-segment-receipt' : `worker-${first.out.result.reason}`, { journey: j.assembleJourney([], ctxOf()) });
+      }
+      parts = [...seg.steps];
+      if (!seg.restartRequired) {
+        // A held/failed pre-restart step never triggers a retained restart; later steps are HOLD not-run.
+        return finalize(parts.some((p) => p.status === 'FAIL') ? 'FAIL' : 'HOLD', 'pre-restart-not-pass', { journey: j.assembleJourney(parts, ctxOf()) });
+      }
+      persist('restart-pending');
+      restartReceipt = await doRestart('run');
+      persist('restart-complete');
+    }
+    const second = await runOneWorker('resume');
+    if (second.holdUnknown) return { exitCode: EXIT.hold, output: { ...result, status: 'HOLD', reason: 'worker-exit-not-observed' } };
+    const post = second.messages.find((m) => m.type === 'journey-segment' && m.segment === 'post-restart');
+    const journey = j.assembleJourney([...parts, restartReceipt, ...(post ? post.steps : [])], ctxOf());
+    const bad = journey.steps.some((s) => s.status === 'FAIL') || !second.out.result.ok;
+    return finalize(journey.status === 'PASS' && !bad ? 'PASS' : bad ? 'FAIL' : 'HOLD', journey.status === 'PASS' ? 'journey-complete' : 'journey-not-pass', { journey });
+  }
+
+  // registry cases / stress: one worker, no retained restart, no resume replay
+  await deps.preflight({ mode: 'manifest' });
+  mark('preflight');
+  if (phase === 'run') { await deps.migrate(); mark('migrate'); }
+  const one = await runOneWorker('run');
+  if (one.holdUnknown) return { exitCode: EXIT.hold, output: { ...result, status: 'HOLD', reason: 'worker-exit-not-observed' } };
+  const msg = one.messages.find((m) => m.type === 'selection-receipt');
+  if (!one.out.result.ok) return finalize('FAIL', `worker-${one.out.result.reason}`, { receipt: msg?.receipt ?? null });
+  if (!msg) return finalize('HOLD', 'worker-no-receipt', {});
+  return finalize(msg.receipt.status, `selection-${msg.receipt.status.toLowerCase()}`, { receipt: msg.receipt });
 }
 
 async function runSupervisor(parsed) {
   const t = await loadTarget();
   const run = createMonotonicDeadline(t.NATIVE_DEADLINES.runMs);
   const phase = parsed.phase;
-  const journalPath = `${parsed.manifest}.journal.json`;
+  const journalPath = journalPathOf(parsed.manifest);
+  const receiptPath = receiptPathOf(parsed.manifest);
+  let selection;
+  let j = null;
+  if (phase !== 'preflight') {
+    // Selection is resolved before any guard read, connection or subprocess.
+    if (!journeyModulePresent()) {
+      emit(process.stderr, 'worker-case-module-absent: run/resume have no compiled native cases; nothing was started');
+      process.exit(EXIT.moduleAbsent);
+    }
+    j = await loadJourney();
+    try {
+      selection = j.resolveNativeSelection({ case: parsed.case, group: parsed.group });
+    } catch (error) {
+      emit(process.stderr, `${error?.code ?? 'selection-refused'}: nothing was started\n${USAGE}`);
+      process.exit(2);
+    }
+  }
   let target;
   let journal = null;
+  let prior;
   try {
     const manifest = t.readManifestFile(parsed.manifest);
+    if (phase === 'run' && fs.existsSync(journalPath)) {
+      throw new t.NativeTargetError('run-already-allocated', 'a journal exists for this manifest; allocation is never reset or reused');
+    }
     if (phase === 'resume') {
       try {
         journal = t.parseJournalJson(fs.readFileSync(journalPath, 'utf8'));
@@ -302,81 +635,76 @@ async function runSupervisor(parsed) {
         throw new t.NativeTargetError('resume-without-journal', 'resume requires the original readable journal');
       }
       t.assertJournalMatchesManifest(manifest, journal);
+      let original;
+      try { prior = JSON.parse(fs.readFileSync(receiptPath, 'utf8')); original = prior.selection; } catch { original = undefined; }
+      if (!original || original.kind !== selection.kind || original.id !== selection.id) {
+        throw new t.NativeTargetError('selection-mismatch', 'resume requires the original receipt and the same selection');
+      }
+      if (selection.mode !== 'journey') {
+        throw new t.NativeTargetError('resume-unsupported-selection', 'only the journey resumes; other budgets are never replayed');
+      }
     }
-    target = t.authorizeTarget(manifest, phase, {
-      hasJournal: journal !== null,
-      pendingRestart: Boolean(journal?.pendingRestart),
-    });
+    target = t.authorizeTarget(manifest, phase, { hasJournal: journal !== null, pendingRestart: Boolean(journal?.pendingRestart) });
+    if (phase !== 'preflight' && selection.mode === 'stress') verifiedJourneyManifestDigest(t, parsed.journeyManifest);
   } catch (error) {
     emit(process.stderr, `${error?.code ?? 'guard-refused'}: ${error?.message ?? 'refused'}`);
-    process.exit(10);
+    process.exit(EXIT.guard);
   }
 
-  // run/resume need compiled worker cases; refuse before any subprocess or connection otherwise.
-  if (phase !== 'preflight' && !journeyModulePresent()) {
-    emit(process.stderr, 'worker-case-module-absent: run/resume have no compiled native cases; nothing was started');
-    process.exit(14);
-  }
-
-  let receipt;
-  try {
-    receipt = await runRealPreflight(target, run, { mode: 'manifest' });
-  } catch (error) {
-    emit(process.stderr, `${error?.code ?? 'preflight-failed'}: ${error?.message ?? 'refused'}`);
-    process.exit(10);
-  }
   if (phase === 'preflight') {
+    let receipt;
+    try {
+      receipt = await runRealPreflight(target, run, { mode: 'manifest' });
+    } catch (error) {
+      emit(process.stderr, `${error?.code ?? 'preflight-failed'}: ${error?.message ?? 'refused'}`);
+      process.exit(EXIT.guard);
+    }
     emit(process.stdout, JSON.stringify({ phase, outcome: 'preflight-verified', ...receipt }));
     process.exit(0);
   }
 
-  journal = journal ?? t.newJournal(target.manifest);
-  try {
-    if (phase === 'run') await runRealMigration(target, run);
-    journal = { ...journal, phases: [...journal.phases, { phase, startedAt: new Date().toISOString() }] };
-    t.writeJournalAtomic(journalPath, journal);
-
-    const st = target.manifest.storage;
-    const forward = await startOwnedPortForward({
+  const st = target.manifest.storage;
+  const workerArgs = (workerPhase, nonce) => [
+    RUNNER_SCRIPT, '--worker', '--manifest', parsed.manifest, '--phase', workerPhase, '--session-nonce', nonce,
+    ...(parsed.case !== undefined ? ['--case', parsed.case] : ['--group', parsed.group]),
+    ...(parsed.journeyManifest !== undefined ? ['--journey-manifest', parsed.journeyManifest] : []),
+  ];
+  const deps = {
+    now: () => Math.round(performance.now()),
+    newId: () => randomUUID(),
+    preflight: (expect) => runRealPreflight(target, run, expect),
+    migrate: () => runRealMigration(target, run),
+    startForward: () => startOwnedPortForward({
       command: 'kubectl',
       argv: t.buildKubectlPortForwardArgv(st.context, st.namespace, st.serviceName, st.localPort, st.servicePort),
-      localPort: st.localPort,
-      servicePort: st.servicePort,
-      readyMs: t.NATIVE_DEADLINES.portForwardReadyMs,
-    });
-    const sessionNonce = randomUUID();
-    const executorId = randomUUID();
-    let result;
-    try {
-      result = await runOwnedChildToExit(
-        nodeSpawn, process.execPath,
-        [RUNNER_SCRIPT, '--worker', '--phase', phase, '--session-nonce', sessionNonce],
-        { stdio: ['ignore', 'inherit', 'inherit', 'ipc'], env: { ...process.env, [WORKER_IPC_ENV]: '1', [SESSION_NONCE_ENV]: sessionNonce } },
-        run,
+      localPort: st.localPort, servicePort: st.servicePort, readyMs: t.NATIVE_DEADLINES.portForwardReadyMs,
+    }),
+    restart: async (labelPhase) => orchestrateRestart(t, target.manifest, realExec(run), labelPhase),
+    runWorker: async (workerPhase, executorId) => {
+      const nonce = randomUUID();
+      const messages = [];
+      const result = await runOwnedChildToExit(
+        nodeSpawn, process.execPath, workerArgs(workerPhase, nonce),
+        {
+          stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
+          env: { ...process.env, [WORKER_IPC_ENV]: '1', [SESSION_NONCE_ENV]: nonce, [EXECUTOR_ID_ENV]: executorId },
+        },
+        run, SIGKILL_AFTER_MS_EXPORT, (child) => child.on('message', (m) => messages.push(m)),
       );
-    } finally {
-      forward.stop();
+      return { result, messages };
+    },
+  };
+  try {
+    if (phase === 'run') {
+      // Selection is bound to the manifest before allocation; resume must present the same selection.
+      t.writeJournalAtomic(receiptPath, { format: 'library.native-receipt.v1', selection: { kind: selection.kind, id: selection.id }, status: 'HOLD', reason: 'started' });
     }
-    if (!result.exited) {
-      journal = { ...journal, holderUnknown: true };
-      t.writeJournalAtomic(journalPath, journal);
-      emit(process.stderr, 'hold: worker exit not observed; holder unknown');
-      process.exit(13);
-    }
-    const exitReceipt = t.makeExitReceipt(target.manifest, journal, {
-      executorId, exitReceiptId: randomUUID(), phase, exitCode: result.exitCode ?? null, signal: result.signal ?? null,
-    });
-    const phases = journal.phases.map((p, i) => (i === journal.phases.length - 1
-      ? { ...p, endedAt: new Date().toISOString(), outcome: result.ok ? 'worker-exit-0' : result.reason } : p));
-    journal = { ...journal, phases, executors: [...journal.executors, exitReceipt] };
-    t.writeJournalAtomic(journalPath, journal);
-    emit(process.stdout, JSON.stringify({
-      phase, outcome: result.ok ? 'worker-exited-0' : `hold-${result.reason}`, exitReceipt, uncertainRemote: result.uncertainRemote,
-    }));
-    process.exit(result.ok ? 0 : 11);
+    const { exitCode, output } = await executeSelection({ t, j, target, selection, phase, journal, journalPath, receiptPath, deps, prior });
+    emit(process.stdout, JSON.stringify({ phase, selection: output.selection, status: output.status, reason: output.reason, receiptPath }));
+    process.exit(exitCode);
   } catch (error) {
     emit(process.stderr, `${error?.code ?? 'run-failed'}: ${error?.message ?? 'failed'}`);
-    process.exit(13);
+    process.exit(EXIT.hold);
   }
 }
 

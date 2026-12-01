@@ -546,11 +546,12 @@ describe('migration, journal and cleanup guards', () => {
 
 describe('native-runner: no side effects before guards', () => {
   it('argv parsing is strict and has no cleanup or default-target option', () => {
-    assert.deepEqual(R.parseRunnerArgv(['--manifest', '/a/m.json', '--phase', 'run']), { help: false, manifest: '/a/m.json', phase: 'run' });
+    assert.deepEqual(R.parseRunnerArgv(['--manifest', '/a/m.json', '--phase', 'run', '--group', 'A2']), { help: false, manifest: '/a/m.json', phase: 'run', group: 'A2' });
+    assert.deepEqual(R.parseRunnerArgv(['--manifest', '/a/m.json', '--phase', 'preflight']), { help: false, manifest: '/a/m.json', phase: 'preflight' });
     assert.equal(R.parseRunnerArgv(['--help']).help, true);
     for (const argv of [
       [], ['--manifest', 'rel.json', '--phase', 'run'], ['--manifest', '/a', '--phase', 'cleanup'], ['--manifest', '/a'],
-      ['--phase', 'preflight'], ['--manifest', '/a', '--phase', 'run', '--cleanup'], ['--manifest', '/a', '--phase', 'run', '--url', 'x'],
+      ['--phase', 'preflight'], ['--manifest', '/a', '--phase', 'run', '--group', 'A2', '--cleanup'], ['--manifest', '/a', '--phase', 'run', '--group', 'A2', '--url', 'x'],
       ['--manifest', '/a', '--manifest', '/b', '--phase', 'run'], ['--manifest'], ['--manifest', '--phase', 'run'],
       ['--manifest', '/a', '--phase', 'run', '--session-nonce', 'n'], ['--worker', '--phase', 'run'],
     ]) {
@@ -579,7 +580,7 @@ describe('native-runner: no side effects before guards', () => {
   });
 
   it('refuses a direct worker without an IPC parent and session nonce', () => {
-    const r = spawnSync(process.execPath, [RUNNER, '--worker', '--phase', 'preflight', '--session-nonce', 'x'], { encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [RUNNER, '--worker', '--manifest', '/a/m.json', '--phase', 'run', '--group', 'A2', '--session-nonce', 'x'], { encoding: 'utf8' });
     assert.equal(r.status, 12);
     assert.match(r.stderr, /refuse direct worker/);
   });
@@ -594,21 +595,10 @@ describe('native-runner: no side effects before guards', () => {
       ['missing manifest', path.join(tmp('lib-native-none-'), 'm.json'), 'preflight', /manifest-unreadable/],
     ];
     for (const [name, manifestPath, phase, re] of cases) {
-      const r = spawnSync(process.execPath, [RUNNER, '--manifest', manifestPath, '--phase', phase], { encoding: 'utf8', env });
+      const r = spawnSync(process.execPath, [RUNNER, '--manifest', manifestPath, '--phase', phase, ...(phase === 'preflight' ? [] : ['--group', 'journey'])], { encoding: 'utf8', env });
       assert.equal(r.status, 10, `${name}: ${r.stderr}`);
       assert.match(r.stderr, re, name);
       assert.ok(!r.stdout.includes('preflight-verified') && !r.stdout.includes('exit'), name);
-    }
-  });
-
-  it('run/resume refuse before any subprocess while no native cases are compiled', { skip: existsSync(JOURNEY) }, () => {
-    const f = writeFixture();
-    writeFileSync(`${f.manifestPath}.journal.json`, JSON.stringify(T.newJournal(T.readManifestFile(f.manifestPath))));
-    for (const phase of ['run', 'resume']) {
-      const r = spawnSync(process.execPath, [RUNNER, '--manifest', f.manifestPath, '--phase', phase], { encoding: 'utf8', env: { PATH: '' } });
-      assert.equal(r.status, 14, r.stderr);
-      assert.match(r.stderr, /nothing was started/);
-      assert.equal(r.stdout, '');
     }
   });
 });
