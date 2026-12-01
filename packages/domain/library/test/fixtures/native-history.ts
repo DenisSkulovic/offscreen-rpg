@@ -14,6 +14,8 @@ import { nativeWritePolicy } from './native-policy.js';
 import type { MissionScope, UUID } from '@offscreen/library/contracts';
 import { LibraryError } from '@offscreen/library/server';
 import type { ComposeFixtureResult } from './composition.js';
+import type { BodyTerminalComparison, OriginLedger } from './native-observations.js';
+import type { HistoryScenario } from './native-seeds.js';
 import { runFixtureInvocation } from './composition.js';
 import type { FiniteBarrierController, FixtureBarrierEdge } from './fault-controller.js';
 import { createFiniteBarrierController } from './fault-controller.js';
@@ -35,11 +37,22 @@ export const NATIVE_ORDINALS = {
   read: { capture: 0, finalRead: 1 },
 } as const;
 
+/**
+ * Policy names verified against src/internal/transaction.ts (POLICY_NAMES). Opening preparation
+ * (publication.ts reserveOpeningPreparation / executeOpeningPreparation) runs ordinals 0..4 and 6 under
+ * 'library.opening' and ordinal 5 (loadPreparationOpeningNamespaceDescriptor) under 'library.read'.
+ * Reference preparation (reference-releases.ts) is identical with 'library.reference' / ordinal 5 'library.read'.
+ * After item 0 settles (ordinal 6) the next-item route is item count 7, permit 8, settlement 9 (same policies;
+ * the namespace read is cached in `versioning` and is not repeated). Ordinals are invocation-global.
+ */
 export const NATIVE_HISTORY_POLICIES = {
-  mutation: 'library.mutation',
+  opening: 'library.opening',
+  reference: 'library.reference',
   read: 'library.read',
+  mutation: 'library.mutation',
   prepare: 'library.prepare',
 } as const;
+export const NATIVE_NEXT_ITEM_ORDINALS = { itemCount: 7, permit: 8, itemSettlement: 9 } as const;
 
 export type NativeCaseProof = 'LIB-A2' | 'LIB-A3';
 export type NativeCaseStatus = 'PASS' | 'FAIL' | 'HOLD';
@@ -97,6 +110,8 @@ export type NativeIntentSeed = Readonly<{
   key: Readonly<{ originalId: UUID; expectedRequestDigest: string }>;
 }>;
 export type NativeHistorySeed = Readonly<{
+  /** Typed scenario from the part-a seed (W1/W2, A/B). Absent => A2 cases HOLD (missing observation). */
+  scenario?: HistoryScenario;
   scope: MissionScope;
   /** Pinned older view and the newer head both exist at seed time. */
   oldView: unknown;
@@ -155,6 +170,8 @@ export type NativeCaseHost = Readonly<{
   /** Actual loopback handler counts per storage scope. */
   originCounts: () => Promise<Readonly<Record<string, NativeOriginCounts>>>;
   seed: NativeSeedPort;
+  /** Real origin ledger when the host owns one (part-c custody wiring); absent => body-terminal gating HOLDs. */
+  ledger?: Pick<OriginLedger, 'retained' | 'compareBodyTerminal'>;
 }>;
 
 const ROW_TABLES = [
@@ -206,14 +223,39 @@ function controllerFor(caseId: string, route: NativeBarrierRoute): FiniteBarrier
   });
 }
 
-/** Run op under a pause barrier; whileHeld runs in the control session before release. */
+/**
+ * Body-terminal comparison for the composition's selected invocation, derived from its ACTUAL origin
+ * observations (selected = last GET send-start; cutoff = max start sequence seen in that scope).
+ * undefined when the host has no ledger (caller must HOLD).
+ */
+export function bodyTerminalOf(host: NativeCaseHost, composed: ComposeFixtureResult): BodyTerminalComparison | undefined {
+  const ledger = host.ledger;
+  if (ledger === undefined) return undefined;
+  const entry = ledger.retained().find((x) => x.composed === composed);
+  if (entry === undefined) return { ok: false, reason: 'composition-not-registered' };
+  const starts = composed.observations.origin.filter((e) => e.event === 'send-start');
+  const gets = starts.filter((e) => e.method === 'GET');
+  const selected = gets[gets.length - 1];
+  if (selected === undefined) return { ok: false, reason: 'no-selected-get' };
+  const cutoff = Math.max(...starts.filter((e) => e.scopeId === selected.scopeId).map((e) => e.sequence));
+  return ledger.compareBodyTerminal({
+    compositionId: entry.compositionId, scopeId: selected.scopeId, sequence: selected.sequence,
+    requireTerminal: true, originSequenceCutoff: cutoff,
+  });
+}
+
+/**
+ * Run op under a pause barrier; whileHeld runs in the control session before release. When the route
+ * requiresBodyTerminal, whileHeld runs ONLY if the ledger proves the selected GET reached its real
+ * body-terminal event (never by counting starts); otherwise the control is skipped and bodyTerminal reports why.
+ */
 async function pausedRun<T>(
   caseId: string,
   route: NativeBarrierRoute,
   host: NativeCaseHost,
   op: (composed: ComposeFixtureResult) => Promise<T>,
   whileHeld: () => Promise<void>,
-): Promise<{ result: T | undefined; error: unknown }> {
+): Promise<{ result: T | undefined; error: unknown; composed: ComposeFixtureResult; bodyTerminal: BodyTerminalComparison | undefined }> {
   const controller = controllerFor(caseId, route);
   const composed = host.compose({ scenarioId: caseId, barrier: controller, variant: 'original' });
   const running = runFixtureInvocation(caseId, () => op(composed)).then(
@@ -222,8 +264,14 @@ async function pausedRun<T>(
   );
   await controller.arrived;
   let heldFailure: unknown;
+  let bodyTerminal: BodyTerminalComparison | undefined;
   try {
-    await whileHeld();
+    if (route.requiresBodyTerminal === true) {
+      bodyTerminal = bodyTerminalOf(host, composed);
+      if (bodyTerminal !== undefined && bodyTerminal.ok) await whileHeld();
+    } else {
+      await whileHeld();
+    }
   } catch (error) {
     heldFailure = error;
   } finally {
@@ -232,7 +280,7 @@ async function pausedRun<T>(
   const settled = await running;
   controller.assertTriggered();
   if (heldFailure !== undefined) throw heldFailure;
-  return settled;
+  return { ...settled, composed, bodyTerminal };
 }
 
 /** Run op with a suppressed caller ACK after a real commit; returns the observed error code. */
@@ -273,13 +321,15 @@ function noTxOrigin(composed: ComposeFixtureResult): number {
   return composed.observations.originUnderTransaction.length + composed.observations.observerErrors.length;
 }
 
+/** Policy name is mandatory: there is no default (the old library.mutation default was wrong for opening/reference). */
 const r = (
+  policyName: string,
   ordinal: number,
   edge: FixtureBarrierEdge,
   action: 'pause' | 'suppress-ack' = 'pause',
-  policyName: string = NATIVE_HISTORY_POLICIES.mutation,
   requiresBodyTerminal = false,
 ): NativeBarrierRoute => ({ policyName, ordinal, edge, action, requiresBodyTerminal });
+const PREP = (kind: 'opening' | 'reference'): string => NATIVE_HISTORY_POLICIES[kind];
 
 const O = NATIVE_ORDINALS.firstPublic;
 const D = (id: string, description: string, expected: NativeObservation): NativeDiscriminator => ({
@@ -300,57 +350,137 @@ async function withSessions<T>(host: NativeCaseHost, run: (control: NativeSql) =
 
 // ---------------------------------------------------------------- LIB-A2
 
+/** Per-table row delta between two snapshots (scoped to the case action, not absolute). */
+export function rowDeltas(a: Readonly<Record<string, number>>, b: Readonly<Record<string, number>>): Readonly<Record<string, number>> {
+  const out: Record<string, number> = {};
+  for (const k of Object.keys(a)) out[k] = (b[k] ?? 0) - (a[k] ?? 0);
+  return out;
+}
+/** Per storage scope origin delta between two ledger snapshots (exact, not a global count). */
+export function originDeltas(
+  a: Readonly<Record<string, NativeOriginCounts>>, b: Readonly<Record<string, NativeOriginCounts>>,
+): Readonly<{ total: number; byScope: Readonly<Record<string, number>> }> {
+  const byScope: Record<string, number> = {};
+  let total = 0;
+  for (const [scope, now] of Object.entries(b)) {
+    const was = a[scope] ?? { get: 0, head: 0, put: 0, other: 0 };
+    const d = now.get - was.get + (now.head - was.head) + (now.put - was.put) + (now.other - was.other);
+    byScope[scope] = d;
+    total += d;
+  }
+  return { total, byScope };
+}
+const sumAbs = (d: Readonly<Record<string, number>>): number => Object.values(d).reduce((n, x) => n + Math.abs(x), 0);
+const pathsOf = (entries: readonly unknown[]): string[] => entries.map((e) => String((e as { path?: string }).path));
+
+type PagedRun = Readonly<{ pages: string[][]; terminated: boolean }>;
+async function runPages(
+  caseId: string,
+  fetchPage: (continuation: unknown) => Promise<{ entries: readonly unknown[]; continuation: unknown }>,
+): Promise<PagedRun> {
+  const pages: string[][] = [];
+  let cursor: unknown;
+  for (let guard = 0; guard < 64; guard += 1) {
+    const page = await runFixtureInvocation(caseId, () => fetchPage(cursor));
+    pages.push(pathsOf(page.entries));
+    if (page.continuation === null) return { pages, terminated: true };
+    cursor = page.continuation;
+  }
+  return { pages, terminated: false };
+}
+const chunk = (paths: readonly string[], limit: number): string[][] => {
+  const out: string[][] = [];
+  for (let i = 0; i < paths.length; i += limit) out.push(paths.slice(i, i + limit));
+  return out;
+};
+const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+const byPathOrder = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/** Exact grant rows/epochs (owner and publisher permission rows) as one canonical string. */
+export async function grantSnapshot(control: NativeSql): Promise<string> {
+  const owners = await control.query('SELECT id, enabled, epoch FROM fixture_owner ORDER BY id');
+  const perms = await control.query('SELECT id, owner_id, enabled, epoch FROM fixture_publisher_permission ORDER BY id');
+  return JSON.stringify({ owners: owners.rows, permissions: perms.rows });
+}
+
+const FIND_LITERAL = 'README';
+
 async function executeHistorical(host: NativeCaseHost): Promise<NativeObservations> {
+  const caseId = 'a2-historical-asof-filter-cursor';
   return withSessions(host, async (control) => {
-    const seed = await host.seed.seedHistory();
-    const composed = host.compose({ scenarioId: 'a2-historical', barrier: null, variant: 'original' });
-    const mission = composed.service.mission({ scope: seed.scope, view: seed.oldView as never });
+    const seed = await host.seed.seedHistory(caseId);
+    const sc = seed.scenario;
+    if (sc === undefined) return {};
+    const composedA = host.compose({ scenarioId: caseId, barrier: null, variant: 'original' });
+    const composedB = host.compose({ scenarioId: `${caseId}-b`, barrier: null, variant: 'original' });
+    const missionA = composedA.service.mission({ scope: seed.scope, view: seed.oldView as never });
+    const missionB = composedB.service.mission({ scope: sc.b.scope, view: sc.w2View as never });
     const rowsBefore = await countRows(control);
-    const originBefore = await originTotal(host);
-    const pages: string[][] = [];
-    let cursor: unknown;
-    for (let guard = 0; guard < 64; guard += 1) {
-      const page = await runFixtureInvocation('a2-historical', () =>
-        mission.find({
-          attachmentId: seed.attachmentId,
-          prefix: seed.filterPrefix,
-          limit: seed.limit,
-          query: '',
-          ...(cursor === undefined ? {} : { continuation: cursor as never }),
-        }),
-      );
-      pages.push(page.entries.map((e) => String((e as { path?: string }).path)));
-      if (page.continuation === null) break;
-      cursor = page.continuation;
-    }
-    const rowsAfter = await countRows(control);
+    const originBefore = await host.originCounts();
+    const base = { attachmentId: seed.attachmentId, prefix: seed.filterPrefix, limit: seed.limit };
+    // browse = empty query (no query field); find = explicit NONBLANK literal.
+    const browse = await runPages(caseId, (c) =>
+      missionA.browse({ ...base, ...(c === undefined ? {} : { continuation: c as never }) } as never) as never);
+    const find = await runPages(caseId, (c) =>
+      missionA.find({ ...base, query: FIND_LITERAL, ...(c === undefined ? {} : { continuation: c as never }) } as never) as never);
+    const bBrowse = await runPages(`${caseId}-b`, (c) =>
+      missionB.browse({ attachmentId: sc.w2AttachmentId, prefix: seed.filterPrefix, limit: 32, ...(c === undefined ? {} : { continuation: c as never }) } as never) as never);
+    const w1Paths = sc.w1.members.map((m) => m.path).filter((p) => p.startsWith(seed.filterPrefix)).sort(byPathOrder);
+    const w2Paths = [...w1Paths, ...sc.w2.delta.added.map((m) => m.path)].filter((p) => p.startsWith(seed.filterPrefix)).sort(byPathOrder);
+    const expectedFind = chunk(w1Paths.filter((p) => p.includes(FIND_LITERAL)), seed.limit);
+    const flat = (p: PagedRun): string[] => p.pages.flat();
+    const viewA = JSON.stringify(seed.oldView);
+    const viewB = JSON.stringify(sc.w2View);
+    const rowD = rowDeltas(rowsBefore, await countRows(control));
+    const originD = originDeltas(originBefore, await host.originCounts());
     return {
-      pagesMatchExpected: JSON.stringify(pages) === JSON.stringify(seed.expectedFilteredPages),
-      pageCount: pages.length,
-      rowDelta: sumDiff(rowsBefore, rowsAfter),
-      originOnDiscovery: (await originTotal(host)) - originBefore,
-      originUnderTransaction: noTxOrigin(composed),
+      pagesMatchExpected: sameJson(browse.pages, seed.expectedFilteredPages),
+      findPagesMatchExpected: sameJson(find.pages, expectedFind),
+      browseTerminated: browse.terminated,
+      findTerminated: find.terminated,
+      pageSizesWithinLimit: [...browse.pages, ...find.pages].every((p) => p.length <= seed.limit),
+      aListsOnlyW1Paths: sameJson(flat(browse), w1Paths),
+      aSelectsW1Root: (viewA.includes(sc.w1.rootId) || viewA.includes(sc.w1.digest)) && !viewA.includes(sc.w2.rootId),
+      bListsW2Paths: sameJson(flat(bBrowse), w2Paths),
+      bSelectsW2Root: viewB.includes(sc.w2.rootId) || viewB.includes(sc.w2.digest),
+      pageCount: browse.pages.length,
+      pagesActual: JSON.stringify(browse.pages),
+      findPagesActual: JSON.stringify(find.pages),
+      rowDelta: sumAbs(rowD),
+      rowDeltaActual: JSON.stringify(rowD),
+      originOnDiscovery: originD.total,
+      originDeltaByScope: JSON.stringify(originD.byScope),
+      originUnderTransaction: noTxOrigin(composedA) + noTxOrigin(composedB),
     };
   });
 }
 
 async function executeScopeDenial(host: NativeCaseHost): Promise<NativeObservations> {
+  const caseId = 'a2-scope-denial-zero-origin';
   return withSessions(host, async (control) => {
-    const seed = await host.seed.seedHistory();
-    const composed = host.compose({ scenarioId: 'a2-denial', barrier: null, variant: 'original' });
-    const mission = composed.service.mission({ scope: seed.scope, view: seed.oldView as never });
+    const seed = await host.seed.seedHistory(caseId);
+    const sc = seed.scenario;
+    if (sc === undefined) return {};
+    const composedB = host.compose({ scenarioId: `${caseId}-b`, barrier: null, variant: 'original' });
+    const composedA = host.compose({ scenarioId: caseId, barrier: null, variant: 'original' });
+    // Positive FIRST: B's own handle through B's own W2-bound view is authorized.
+    const bRead = await refusalOf(() => runFixtureInvocation(`${caseId}-b`, () =>
+      composedB.service.mission({ scope: sc.b.scope, view: sc.w2View as never }).read({ handle: seed.foreignHandle as never, offset: 0, length: 16 })));
+    const missionA = composedA.service.mission({ scope: seed.scope, view: seed.oldView as never });
     const rowsBefore = await countRows(control);
-    const originBefore = await originTotal(host);
+    const originBefore = await host.originCounts();
     const code = await refusalOf(() =>
-      runFixtureInvocation('a2-denial', () =>
-        mission.read({ handle: seed.foreignHandle as never, offset: 0, length: 16 }),
-      ),
-    );
+      runFixtureInvocation(caseId, () => missionA.read({ handle: seed.foreignHandle as never, offset: 0, length: 16 })));
+    const rowD = rowDeltas(rowsBefore, await countRows(control));
+    const originD = originDeltas(originBefore, await host.originCounts());
     return {
+      bPositiveReadAuthorized: bRead === 'no-refusal',
       refusalCode: code === 'no-refusal' ? 'no-refusal' : 'refused',
-      originDelta: (await originTotal(host)) - originBefore,
-      rowDelta: sumDiff(rowsBefore, await countRows(control)),
-      originUnderTransaction: noTxOrigin(composed),
+      refusalCodeActual: code,
+      originDelta: originD.total,
+      originDeltaByScope: JSON.stringify(originD.byScope),
+      rowDelta: sumAbs(rowD),
+      originUnderTransaction: noTxOrigin(composedA),
     };
   });
 }
@@ -361,29 +491,45 @@ function readRevokeCase(
 ): (host: NativeCaseHost) => Promise<NativeObservations> {
   return (host) =>
     withSessions(host, async (control) => {
-      const seed = await host.seed.seedHistory();
-      const originBefore = await originTotal(host);
-      const route = r(NATIVE_ORDINALS.read.finalRead, edge, 'pause', NATIVE_HISTORY_POLICIES.read, true);
+      const seed = await host.seed.seedHistory(caseId);
+      const input = { handle: seed.readHandle as never, offset: 0, length: 16 };
+      const readWith = (c: ComposeFixtureResult): Promise<unknown> =>
+        c.service.mission({ scope: seed.scope, view: seed.oldView as never }).read(input);
+      // Original authorization is positive FIRST (own tagged invocation, no barrier).
+      const positive = host.compose({ scenarioId: `${caseId}-positive`, barrier: null, variant: 'original' });
+      const positiveCode = await refusalOf(() => runFixtureInvocation(`${caseId}-positive`, () => readWith(positive)));
+      const grantsBefore = await grantSnapshot(control);
+      const originBefore = await host.originCounts();
+      const route = r(NATIVE_HISTORY_POLICIES.read, NATIVE_ORDINALS.read.finalRead, edge, 'pause', true);
+      let controlRan = false;
       let originAtHold = -1;
-      const { result, error } = await pausedRun(
-        caseId,
-        route,
-        host,
-        (c) =>
-          c.service
-            .mission({ scope: seed.scope, view: seed.oldView as never })
-            .read({ handle: seed.readHandle as never, offset: 0, length: 16 }),
-        async () => {
-          originAtHold = (await originTotal(host)) - originBefore;
-          // Revoke in the independent control session while the gate is held.
-          await seed.revokeReadAuthority();
-        },
-      );
-      return {
+      const run = await pausedRun(caseId, route, host, readWith, async () => {
+        originAtHold = originDeltas(originBefore, await host.originCounts()).total;
+        // The REAL grant/owner control from seedHistory, committing at the barrier edge.
+        await seed.revokeReadAuthority();
+        controlRan = true;
+      });
+      const grantsAfter = await grantSnapshot(control);
+      const later = host.compose({ scenarioId: `${caseId}-later`, barrier: null, variant: 'original' });
+      const laterCode = await refusalOf(() => runFixtureInvocation(`${caseId}-later`, () => readWith(later)));
+      const out: Record<string, NativeObservation> = {
+        originalAuthorizationPositive: positiveCode === 'no-refusal',
         originAtHoldIsActualRead: originAtHold >= 1,
-        returnedContent: result !== undefined,
-        refusalCode: error === undefined ? 'none' : errorCode(error),
+        controlCommittedAtBarrier: controlRan,
+        grantsChangedByControl: grantsBefore !== grantsAfter,
+        grantsBeforeActual: grantsBefore,
+        grantsAfterActual: grantsAfter,
+        returnedContent: run.result !== undefined,
+        refusalCode: run.error === undefined ? 'none' : errorCode(run.error),
+        laterReadRefused: laterCode !== 'no-refusal',
+        originUnderTransaction: noTxOrigin(run.composed),
       };
+      // Absent (HOLD) when no ledger exists; false/mismatch (FAIL) when the ledger denies the body terminal.
+      if (run.bodyTerminal !== undefined) {
+        out.bodyTerminalObserved = run.bodyTerminal.ok;
+        out.bodyTerminalReason = run.bodyTerminal.reason;
+      }
+      return out;
     });
 }
 
@@ -413,7 +559,8 @@ function reserveBeforeOrigin(kind: 'opening' | 'reference', caseId: string) {
       const originBefore = await originTotal(host);
       let atHold: Record<string, number> = {};
       let originAtHold = -1;
-      await pausedRun(caseId, r(O.permit, 'before'), host, (c) => prepareOf(kind)(c, seed), async () => {
+      let reserveRun: Awaited<ReturnType<typeof pausedRun>> | undefined;
+      reserveRun = await pausedRun(caseId, r(PREP(kind), O.permit, 'before'), host, (c) => prepareOf(kind)(c, seed), async () => {
         atHold = { ...(await countRows(control)) };
         originAtHold = (await originTotal(host)) - originBefore;
       });
@@ -421,7 +568,7 @@ function reserveBeforeOrigin(kind: 'opening' | 'reference', caseId: string) {
         preparationRowsAtPermit: (atHold[prepTable] ?? -1) - (base[prepTable] ?? 0),
         chargeRowsAtPermit: (atHold.library_budget_charge ?? -1) - (base.library_budget_charge ?? 0),
         originAtPermit: originAtHold,
-        originUnderTransaction: 0,
+        originUnderTransaction: reserveRun === undefined ? -1 : noTxOrigin(reserveRun.composed),
       };
     });
 }
@@ -430,7 +577,7 @@ function partialRestart(kind: 'opening' | 'reference', caseId: string) {
   return (host: NativeCaseHost) =>
     withSessions(host, async (control) => {
       const seed = await (kind === 'opening' ? host.seed.seedOpening(caseId) : host.seed.seedReference(caseId));
-      const first = await suppressedRun(caseId, r(O.itemSettlement, 'after-commit', 'suppress-ack'), host, (c) =>
+      const first = await suppressedRun(caseId, r(PREP(kind), O.itemSettlement, 'after-commit', 'suppress-ack'), host, (c) =>
         prepareOf(kind)(c, seed),
       );
       const afterStop = await countRows(control);
@@ -456,18 +603,20 @@ async function executeLostReserveAck(host: NativeCaseHost): Promise<NativeObserv
   return withSessions(host, async (control) => {
     const caseId = 'a3-opening-lost-reserve-ack';
     const seed = await host.seed.seedOpening(caseId);
-    const code = await suppressedRun(caseId, r(O.reserve, 'after-commit', 'suppress-ack'), host, (c) => prepareOf('opening')(c, seed));
+    const baseRows = await countRows(control);
+    const originBeforeLoss = await originTotal(host);
+    const code = await suppressedRun(caseId, r(NATIVE_HISTORY_POLICIES.opening, O.reserve, 'after-commit', 'suppress-ack'), host, (c) => prepareOf('opening')(c, seed));
     const afterLoss = await countRows(control);
-    const originAfterLoss = await originTotal(host);
+    const originAfterLoss = (await originTotal(host)) - originBeforeLoss;
     const retry = host.compose({ scenarioId: `${caseId}-retry`, barrier: null, variant: 'original' });
     await runFixtureInvocation(`${caseId}-retry`, () => prepareOf('opening')(retry, seed));
     const afterRetry = await countRows(control);
     return {
       ackLossCode: code,
       originBeforeRetryAfterReserveLoss: originAfterLoss,
-      reserveRowsAfterLoss: afterLoss.library_opening_preparation ?? -1,
-      reserveRowsAfterRetry: afterRetry.library_opening_preparation ?? -1,
-      intentRowsAfterRetry: afterRetry.fixture_intent ?? -1,
+      reserveRowsAfterLoss: (afterLoss.library_opening_preparation ?? -1) - (baseRows.library_opening_preparation ?? 0),
+      reserveRowsAfterRetry: (afterRetry.library_opening_preparation ?? -1) - (baseRows.library_opening_preparation ?? 0),
+      intentRowsAfterRetry: (afterRetry.fixture_intent ?? -1) - (baseRows.fixture_intent ?? 0),
     };
   });
 }
@@ -477,9 +626,10 @@ async function executeLostPermitAck(host: NativeCaseHost): Promise<NativeObserva
     const caseId = 'a3-opening-lost-permit-ack';
     const seed = await host.seed.seedOpening(caseId);
     const originBefore = await originTotal(host);
-    const code = await suppressedRun(caseId, r(O.permit, 'after-commit', 'suppress-ack'), host, (c) => prepareOf('opening')(c, seed));
+    const chargesBefore = (await countRows(control)).library_budget_charge ?? 0;
+    const code = await suppressedRun(caseId, r(NATIVE_HISTORY_POLICIES.opening, O.permit, 'after-commit', 'suppress-ack'), host, (c) => prepareOf('opening')(c, seed));
     const originAfterLoss = (await originTotal(host)) - originBefore;
-    const chargesAfterLoss = (await countRows(control)).library_budget_charge ?? -1;
+    const chargesAfterLoss = ((await countRows(control)).library_budget_charge ?? -1) - chargesBefore;
     return {
       ackLossCode: code,
       originAfterPermitAckLoss: originAfterLoss,
@@ -590,8 +740,14 @@ export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
     title: 'Historical as-of root, prefix filter and cursor pages; zero origin on discovery',
     routes: [], budget: BUDGET('a2-history'), execute: executeHistorical,
     discriminators: [
-      D('pagesMatchExpected', 'actual filtered cursor pages equal fixed expectation', true),
-      zero('rowDelta', 'no row change from reads'), zero('originOnDiscovery', 'no D01 read on discovery'),
+      D('pagesMatchExpected', 'actual browse (empty query) cursor pages equal the W1 root expectation', true),
+      D('findPagesMatchExpected', 'actual find (nonblank literal) pages equal expectation', true),
+      D('browseTerminated', 'browse ended with a null continuation', true), D('findTerminated', 'find ended with a null continuation', true),
+      D('pageSizesWithinLimit', 'every page within limit', true),
+      D('aListsOnlyW1Paths', 'A lists exactly the old W1 root paths (no W2 additions, no fallback)', true),
+      D('aSelectsW1Root', 'A view selects the W1 root, not W2', true),
+      D('bListsW2Paths', 'B bound to W2 lists the new view paths', true), D('bSelectsW2Root', 'B view selects W2', true),
+      zero('rowDelta', 'no row change from reads (scoped delta)'), zero('originOnDiscovery', 'no D01 read on discovery (scoped delta)'),
       zero('originUnderTransaction', 'no origin event inside a transaction'),
     ],
   },
@@ -600,34 +756,45 @@ export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
     title: 'Foreign handle denied with zero origin and unchanged rows',
     routes: [], budget: BUDGET('a2-denial'), execute: executeScopeDenial,
     discriminators: [
-      D('refusalCode', 'denial observed', 'refused'), zero('originDelta', 'zero origin'),
+      D('bPositiveReadAuthorized', 'B own handle through its W2 view is authorized first', true),
+      D('refusalCode', 'B handle against A view refused', 'refused'), zero('originDelta', 'zero scoped origin on the refused read'),
       zero('rowDelta', 'no rows'), zero('originUnderTransaction', 'no origin in tx'),
     ],
   },
   {
     id: 'a2-read-revoke-before-final', proof: 'LIB-A2',
     title: 'Revoke after actual D01 I/O and before the final snapshot refuses the whole read',
-    routes: [r(NATIVE_ORDINALS.read.finalRead, 'before', 'pause', NATIVE_HISTORY_POLICIES.read, true)],
+    routes: [r(NATIVE_HISTORY_POLICIES.read, NATIVE_ORDINALS.read.finalRead, 'before', 'pause', true)],
     budget: BUDGET('a2-read-before'), execute: readRevokeCase('a2-read-revoke-before-final', 'before'),
     discriminators: [
-      D('originAtHoldIsActualRead', 'actual body-terminal origin observed at hold', true),
+      D('originalAuthorizationPositive', 'original authorization read succeeds before the control', true),
+      D('originAtHoldIsActualRead', 'actual origin observed at hold (scoped delta)', true),
+      D('bodyTerminalObserved', 'ledger proves real completed body-terminal before the grant recheck', true),
+      D('controlCommittedAtBarrier', 'real grant control committed before the final read transaction', true),
+      D('grantsChangedByControl', 'exact grant rows/epochs changed by the control', true),
       D('returnedContent', 'no content returned', false), D('refusalCode', 'refused not-eligible', 'not-eligible'),
+      D('laterReadRefused', 'control effective afterwards', true), zero('originUnderTransaction', 'no origin in tx'),
     ],
   },
   {
     id: 'a2-read-revoke-after-final', proof: 'LIB-A2',
     title: 'Revoke after the final snapshot does not recall already authorized content',
-    routes: [r(NATIVE_ORDINALS.read.finalRead, 'after-commit', 'pause', NATIVE_HISTORY_POLICIES.read, true)],
+    routes: [r(NATIVE_HISTORY_POLICIES.read, NATIVE_ORDINALS.read.finalRead, 'after-commit', 'pause', true)],
     budget: BUDGET('a2-read-after'), execute: readRevokeCase('a2-read-revoke-after-final', 'after-commit'),
     discriminators: [
-      D('originAtHoldIsActualRead', 'actual origin observed at hold', true),
+      D('originalAuthorizationPositive', 'original authorization read succeeds before the control', true),
+      D('originAtHoldIsActualRead', 'actual origin observed at hold (scoped delta)', true),
+      D('bodyTerminalObserved', 'ledger proves real completed body-terminal', true),
+      D('controlCommittedAtBarrier', 'real grant control committed after the final read transaction', true),
+      D('grantsChangedByControl', 'exact grant rows/epochs changed by the control', true),
       D('returnedContent', 'authorized content returned', true), D('refusalCode', 'no refusal', 'none'),
+      D('laterReadRefused', 'control effective afterwards', true), zero('originUnderTransaction', 'no origin in tx'),
     ],
   },
   {
     id: 'a3-opening-reserve-before-origin', proof: 'LIB-A3',
     title: 'Opening scope/intent/preparation/charge committed before the first origin permit',
-    routes: [r(O.permit, 'before')], budget: BUDGET('a3-opening-reserve'),
+    routes: [r(NATIVE_HISTORY_POLICIES.opening, O.permit, 'before')], budget: BUDGET('a3-opening-reserve'),
     execute: reserveBeforeOrigin('opening', 'a3-opening-reserve-before-origin'),
     discriminators: [
       D('preparationRowsAtPermit', 'one opening preparation row committed', 1),
@@ -638,7 +805,7 @@ export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
   {
     id: 'a3-opening-partial-restart', proof: 'LIB-A3',
     title: 'Stop after first confirmed genesis item; restart recovers with original IDs',
-    routes: [r(O.itemSettlement, 'after-commit', 'suppress-ack')], budget: BUDGET('a3-opening-restart'),
+    routes: [r(NATIVE_HISTORY_POLICIES.opening, O.itemSettlement, 'after-commit', 'suppress-ack')], budget: BUDGET('a3-opening-restart'),
     execute: partialRestart('opening', 'a3-opening-partial-restart'),
     discriminators: [
       D('firstRunAckLoss', 'simulated ACK loss after real commit', 'db:commit-unknown'),
@@ -650,7 +817,7 @@ export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
   {
     id: 'a3-opening-lost-reserve-ack', proof: 'LIB-A3',
     title: 'Lost reservation ACK: zero origin, retry reuses the one reservation',
-    routes: [r(O.reserve, 'after-commit', 'suppress-ack')], budget: BUDGET('a3-opening-reserve-ack'),
+    routes: [r(NATIVE_HISTORY_POLICIES.opening, O.reserve, 'after-commit', 'suppress-ack')], budget: BUDGET('a3-opening-reserve-ack'),
     execute: executeLostReserveAck,
     discriminators: [
       D('ackLossCode', 'simulated ACK loss', 'db:commit-unknown'),
@@ -662,7 +829,7 @@ export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
   {
     id: 'a3-opening-lost-permit-ack', proof: 'LIB-A3',
     title: 'Lost permit ACK after real commit: zero origin, no duplicate permit charge',
-    routes: [r(O.permit, 'after-commit', 'suppress-ack')], budget: BUDGET('a3-opening-permit-ack'),
+    routes: [r(NATIVE_HISTORY_POLICIES.opening, O.permit, 'after-commit', 'suppress-ack')], budget: BUDGET('a3-opening-permit-ack'),
     execute: executeLostPermitAck,
     discriminators: [
       D('ackLossCode', 'simulated ACK loss', 'db:commit-unknown'),
@@ -700,7 +867,7 @@ export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
   {
     id: 'a3-reference-partial-restart', proof: 'LIB-A3',
     title: 'Reference genesis/successor partial restart recovers with original IDs',
-    routes: [r(O.itemSettlement, 'after-commit', 'suppress-ack')], budget: BUDGET('a3-reference-restart'),
+    routes: [r(NATIVE_HISTORY_POLICIES.reference, O.itemSettlement, 'after-commit', 'suppress-ack')], budget: BUDGET('a3-reference-restart'),
     execute: partialRestart('reference', 'a3-reference-partial-restart'),
     discriminators: [
       D('firstRunAckLoss', 'simulated ACK loss after real commit', 'db:commit-unknown'),
