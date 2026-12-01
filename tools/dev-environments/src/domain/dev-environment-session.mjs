@@ -1012,17 +1012,24 @@ export function validatePendingSpawn(session, owner = null) {
  *
  * @param {string} sessionRoot
  * @param {string} slotId
- * @returns {{ state: 'missing' } | { state: 'present', session: Record<string, any>, pending: boolean } | { state: 'unreadable' | 'corrupt', reason: string }}
+ * @returns {{ state: 'missing' } | { state: 'present', session: Record<string, any>, pending: boolean, rawText: string } | { state: 'unreadable' | 'corrupt', reason: string }}
  */
 export function readEnvironmentSessionState(sessionRoot, slotId) {
   const file = environmentSessionPath(sessionRoot, slotId);
-  let text;
+  let bytes;
   try {
-    text = readFileSync(file, 'utf8');
+    bytes = readFileSync(file);
   } catch (error) {
     if (/** @type {{ code?: unknown }} */ (error)?.code === 'ENOENT')
       return { state: 'missing' };
     return { state: 'unreadable', reason: 'session-unreadable' };
+  }
+  let text;
+  try {
+    // Invalid UTF-8 is corrupt, never silently replaced.
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return { state: 'corrupt', reason: 'session-corrupt' };
   }
   try {
     const data = JSON.parse(text);
@@ -1033,7 +1040,7 @@ export function readEnvironmentSessionState(sessionRoot, slotId) {
     const pending = hasPendingSpawn(data);
     if (pending) validatePendingSpawn(data);
     validateD08SessionFixture(data);
-    return { state: 'present', session: data, pending };
+    return { state: 'present', session: data, pending, rawText: text };
   } catch {
     return { state: 'corrupt', reason: 'session-corrupt' };
   }
@@ -1077,8 +1084,14 @@ export function writeEnvironmentSession(sessionRoot, session) {
  *
  * @param {string} sessionRoot
  * @param {Record<string, unknown>} session
- * @param {{ replacePendingAttemptId?: string | null }} [options]
- * @returns {{ ok: true } | { ok: false, reason: string }}
+ * Optional `expectedPrior` (`{state:'missing'}` or `{state:'present',rawText}`)
+ * with the held `slotLock` makes the write an exact-prior compare-and-swap
+ * under the cooperative owner lock: the fresh read must match the captured
+ * bytes (or absence) or nothing is written. Not a filesystem CAS against a
+ * noncooperating process.
+ *
+ * @param {{ replacePendingAttemptId?: string | null, expectedPrior?: { state: 'missing' } | { state: 'present', rawText: string }, slotLock?: { slotId: string, isHeld: () => boolean } }} [options]
+ * @returns {{ ok: true, snapshot: Record<string, any> } | { ok: false, reason: string }}
  */
 export function writeEnvironmentSessionVerified(
   sessionRoot,
@@ -1089,6 +1102,25 @@ export function writeEnvironmentSessionVerified(
   const current = readEnvironmentSessionState(sessionRoot, slotId);
   if (current.state === 'unreadable' || current.state === 'corrupt')
     return { ok: false, reason: current.reason };
+  if (options.expectedPrior !== undefined) {
+    const prior = options.expectedPrior;
+    const lock = options.slotLock;
+    if (
+      !lock ||
+      lock.slotId !== slotId ||
+      typeof lock.isHeld !== 'function' ||
+      lock.isHeld() !== true
+    )
+      return { ok: false, reason: 'slot-lock-not-held' };
+    const matches =
+      prior?.state === 'missing'
+        ? current.state === 'missing'
+        : prior?.state === 'present' &&
+          typeof prior.rawText === 'string' &&
+          current.state === 'present' &&
+          current.rawText === prior.rawText;
+    if (!matches) return { ok: false, reason: 'prior-mismatch' };
+  }
   if (
     current.state === 'present' &&
     current.pending &&
@@ -1119,7 +1151,7 @@ export function writeEnvironmentSessionVerified(
     JSON.stringify(back.session) !== JSON.stringify(session)
   )
     return { ok: false, reason: 'readback-mismatch' };
-  return { ok: true };
+  return { ok: true, snapshot: back };
 }
 
 /**
@@ -1644,26 +1676,129 @@ export function parkSelectedEnvironment(input) {
     readEnvironmentSession(input.sessionRoot, input.owner.slotId);
   // Any incomplete park write on a D08 record also marks the fixture phase
   // park-incomplete (never promoted to disabled without barrier proof).
-  const writeEnvironmentSession = (root, record) =>
-    rawWriteEnvironmentSession(
-      root,
-      record?.parkIncomplete === true &&
-        record.d08Fixture &&
-        record.d08Fixture.phase !== 'disabled'
-        ? {
-            ...record,
-            d08Fixture: { ...record.d08Fixture, phase: 'park-incomplete' },
-          }
-        : record,
+  const incompleteMapped = (record) =>
+    record?.parkIncomplete === true &&
+    record.d08Fixture &&
+    record.d08Fixture.phase !== 'disabled'
+      ? {
+          ...record,
+          d08Fixture: { ...record.d08Fixture, phase: 'park-incomplete' },
+        }
+      : record;
+  // Exact-prior custody (v2 callers holding the slot lock): every failure and
+  // controlled transition is a verified CAS against the captured prior bytes,
+  // after a fresh guard. Authority ambiguity writes nothing and stops effects.
+  const slotLock = input.slotLock ?? null;
+  const custodyMode = slotLock !== null;
+  /** @type {{ state: 'missing' } | { state: 'present', rawText: string } | null} */
+  let expectedPrior = null;
+  let custodyBroken = null;
+  let ownerReleased = false;
+  if (custodyMode) {
+    const first = readEnvironmentSessionState(
+      input.sessionRoot,
+      input.owner.slotId,
     );
+    if (first.state === 'present')
+      expectedPrior = { state: 'present', rawText: first.rawText };
+    else if (first.state === 'missing') expectedPrior = { state: 'missing' };
+    else custodyBroken = 'custody_session_unreadable';
+    if (
+      !custodyBroken &&
+      input.session &&
+      (first.state !== 'present' ||
+        JSON.stringify(first.session) !== JSON.stringify(input.session))
+    )
+      custodyBroken = 'custody_session_changed';
+  }
+  const custodyGuard = () => {
+    if (!custodyMode) return { ok: true };
+    if (custodyBroken) return { ok: false, reason: custodyBroken };
+    if (
+      slotLock.slotId !== input.owner.slotId ||
+      typeof slotLock.isHeld !== 'function' ||
+      slotLock.isHeld() !== true
+    )
+      return { ok: false, reason: 'custody_lock_lost' };
+    const fresh = readEnvironmentSessionState(
+      input.sessionRoot,
+      input.owner.slotId,
+    );
+    const same =
+      expectedPrior?.state === 'missing'
+        ? fresh.state === 'missing'
+        : fresh.state === 'present' && fresh.rawText === expectedPrior?.rawText;
+    if (!same) return { ok: false, reason: 'custody_session_changed' };
+    if (typeof input.d08Custody === 'function') {
+      let r;
+      try {
+        r = input.d08Custody({
+          expectedPrior,
+          expectedOwner: input.owner,
+          released: ownerReleased,
+        });
+      } catch {
+        r = null;
+      }
+      if (r?.ok !== true)
+        return { ok: false, reason: r?.reason ?? 'custody_owner_changed' };
+    }
+    return { ok: true };
+  };
+  /** Refresh custody before an effect; a loss is a static refusal. */
+  const custodyLost = () => {
+    const g = custodyGuard();
+    if (g.ok) return null;
+    custodyBroken = custodyBroken ?? g.reason;
+    return {
+      ok: false,
+      released: false,
+      signalled: false,
+      scaled: false,
+      reason: g.reason,
+      tenantIdentity: {
+        namespace: input.owner.namespace,
+        resourceUids: input.owner.resourceUids ?? null,
+        ports: input.owner.ports,
+      },
+    };
+  };
+  /** Verified write: legacy raw write without a lock, exact-prior CAS with one. */
+  const persist = (record, verified = false) => {
+    const mapped = incompleteMapped(record);
+    if (!custodyMode) {
+      if (verified) return writeEnvironmentSessionVerified(input.sessionRoot, mapped);
+      rawWriteEnvironmentSession(input.sessionRoot, mapped);
+      return { ok: true };
+    }
+    if (!custodyGuard().ok) {
+      custodyBroken = custodyBroken ?? 'custody_lost';
+      return { ok: false, reason: 'custody_lost' };
+    }
+    const w = writeEnvironmentSessionVerified(input.sessionRoot, mapped, {
+      expectedPrior: /** @type {any} */ (expectedPrior),
+      slotLock,
+    });
+    if (w.ok)
+      expectedPrior = { state: 'present', rawText: w.snapshot.rawText };
+    else custodyBroken = custodyBroken ?? w.reason;
+    return w;
+  };
+  const writeEnvironmentSession = (_root, record) => {
+    persist(record);
+  };
   const d08Held = session?.d08Fixture !== undefined;
   const barrierFn =
     typeof input.d08Barrier === 'function' ? input.d08Barrier : null;
   /** Positive S2 barrier: exactly ok with a disabled/absent state. */
   const runD08Barrier = () => {
     if (!barrierFn) return { ok: false, reason: 'd08-barrier-missing' };
+    const before = custodyGuard();
+    if (!before.ok) return { ok: false, reason: before.reason, custodyLost: true };
     try {
       const r = barrierFn({ owner: input.owner, session });
+      const after = custodyGuard();
+      if (!after.ok) return { ok: false, reason: after.reason, custodyLost: true };
       return r?.ok === true && (r.state === 'disabled' || r.state === 'absent')
         ? r
         : { ok: false, reason: r?.reason ?? 'd08-barrier-failed', partial: r?.partial };
@@ -1675,8 +1810,9 @@ export function parkSelectedEnvironment(input) {
   const d08BarrierFailure = (fenced, scaledNow, extra = {}) => {
     let persisted = false;
     try {
+      if (fenced.custodyLost) throw new Error('custody-lost');
       persisted =
-        writeEnvironmentSessionVerified(input.sessionRoot, {
+        persist({
           ...session,
           ...extra,
           parkIncomplete: true,
@@ -1685,7 +1821,7 @@ export function parkSelectedEnvironment(input) {
           ...(d08Held && session.d08Fixture.phase !== 'disabled'
             ? { d08Fixture: { ...session.d08Fixture, phase: 'park-incomplete' } }
             : {}),
-        }).ok === true;
+        }, true).ok === true;
     } catch {
       persisted = false;
     }
@@ -1729,6 +1865,10 @@ export function parkSelectedEnvironment(input) {
     reason,
     tenantIdentity,
   });
+  {
+    const lostAtEntry = custodyLost();
+    if (lostAtEntry) return lostAtEntry;
+  }
   if (hasPendingSpawn(session)) {
     // A pending spawn is custody of an unresolved child: no signal, scale,
     // write or idempotent success is allowed from the park route.
@@ -2021,7 +2161,9 @@ export function parkSelectedEnvironment(input) {
       tenantIdentity,
     };
   };
-  const markIncomplete = () =>
+  const markIncomplete = () => {
+    // An unobservable process is an authority ambiguity under custody: no write.
+    if (custodyMode) return;
     writeEnvironmentSession(input.sessionRoot, {
       ...session,
       processesStopped: false,
@@ -2029,6 +2171,7 @@ export function parkSelectedEnvironment(input) {
       released: false,
       parked: false,
     });
+  };
   // Original PID and start ticks are verified immediately before every signal.
   // An unobservable process is never gone: incomplete record, no scale.
   const verifiedOrStopped = (target) => {
@@ -2056,6 +2199,8 @@ export function parkSelectedEnvironment(input) {
     const beforeSignal = verifiedOrStopped(target);
     if (beforeSignal.failure) return beforeSignal.failure;
     if (!beforeSignal.owned) continue;
+    const lostTerm = custodyLost();
+    if (lostTerm) return { ...lostTerm, signalled };
     try {
       signal(Number(target.pid), 'SIGTERM');
     } catch {
@@ -2080,6 +2225,8 @@ export function parkSelectedEnvironment(input) {
       } else {
         const beforeKill = verifiedOrStopped(target);
         if (beforeKill.failure) return beforeKill.failure;
+        const lostKill = beforeKill.owned ? custodyLost() : null;
+        if (lostKill) return { ...lostKill, signalled };
         if (!beforeKill.owned) {
           gone = true;
         } else {
@@ -2113,7 +2260,8 @@ export function parkSelectedEnvironment(input) {
   }
   const portsSeen = observePorts();
   if (portsSeen !== 'free') {
-    writeEnvironmentSession(input.sessionRoot, {
+    if (!(custodyMode && portsSeen !== 'occupied'))
+      writeEnvironmentSession(input.sessionRoot, {
       ...session,
       processesStopped: true,
       parkIncomplete: true,
@@ -2166,6 +2314,8 @@ export function parkSelectedEnvironment(input) {
   const scaled = [];
   try {
     for (const role of PARKED_APPLICATION_ROLES) {
+      const lostScale = custodyLost();
+      if (lostScale) return { ...lostScale, signalled, scaledRoles: scaled };
       scaleRole(input.owner.namespace, role);
       scaled.push(role);
     }
@@ -2272,9 +2422,7 @@ export function parkSelectedEnvironment(input) {
       };
       let persisted = false;
       try {
-        persisted =
-          writeEnvironmentSessionVerified(input.sessionRoot, disabled).ok ===
-          true;
+        persisted = persist(disabled, true).ok === true;
       } catch {
         persisted = false;
       }
@@ -2293,8 +2441,12 @@ export function parkSelectedEnvironment(input) {
     }
   }
   if (input.clearReservation) {
+    const lostRelease = custodyLost();
+    if (lostRelease)
+      return { ...lostRelease, signalled, scaled: true, scaledRoles: scaled };
     try {
       input.clearReservation(input.owner);
+      ownerReleased = true;
     } catch (error) {
       if (!d08Held) throw error;
       return {
@@ -2327,9 +2479,7 @@ export function parkSelectedEnvironment(input) {
   if (d08Held) {
     let finalOk = false;
     try {
-      finalOk =
-        writeEnvironmentSessionVerified(input.sessionRoot, finalSession).ok ===
-        true;
+      finalOk = persist(finalSession, true).ok === true;
     } catch {
       finalOk = false;
     }
@@ -2347,11 +2497,23 @@ export function parkSelectedEnvironment(input) {
     }
     try {
       d08HandoffRemoved =
+        custodyGuard().ok &&
         typeof input.d08Cleanup === 'function' &&
         input.d08Cleanup({ owner: input.owner, session: finalSession }) === true;
     } catch {
       d08HandoffRemoved = false;
     }
+  } else if (custodyMode) {
+    if (persist(finalSession, true).ok !== true)
+      return {
+        ok: false,
+        released: false,
+        signalled,
+        scaled: true,
+        reason: 'release_not_persisted',
+        tenantIdentity,
+        scaledRoles: scaled,
+      };
   } else {
     writeEnvironmentSession(input.sessionRoot, finalSession);
   }

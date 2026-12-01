@@ -843,3 +843,128 @@ test('launch: pre-publication abort of a D08 attempt never restores the old clea
     e.cleanup();
   }
 });
+
+// ---- R01 T02: exact-prior custody (real files, real park/writer, no CAS fake) ----
+import { readFileSync as r01ReadFile, writeFileSync as r01WriteFile } from 'node:fs';
+import {
+  readEnvironmentSessionState as r01ReadState,
+  writeEnvironmentSessionVerified as r01WriteVerified,
+} from '../src/domain/dev-environment-session.mjs';
+
+function r01Fixture(label) {
+  const worktree = mkdtempSync(join(tmpdir(), `r01-${label}-`));
+  const root = environmentSessionRoot(join(worktree, 'registry'));
+  mkdirSync(root, { recursive: true });
+  const owner = { ...ownerFor(worktree), lease: null, resourceUids: {} };
+  const base = {
+    pid: 99,
+    processStartTicks: '5',
+    forwardPid: null,
+    forwardStartTicks: null,
+    slotId: SLOT,
+    namespace: owner.namespace,
+    gamePort: owner.ports.game,
+    tiltPort: owner.ports.tilt,
+    startedAt: '2026-01-01T00:00:00.000Z',
+    checkoutPath: worktree,
+    parked: false,
+    released: false,
+  };
+  writeEnvironmentSession(root, base);
+  const file = environmentSessionPath(root, SLOT);
+  const lock = { slotId: SLOT, isHeld: () => true };
+  const drift = () =>
+    r01WriteFile(file, JSON.stringify({ ...base, forwardPid: 4242, forwardStartTicks: '9' }));
+  const park = (extra = {}) => {
+    const calls = { signal: 0, scale: 0 };
+    const result = parkSelectedEnvironment({
+      owner,
+      sessionRoot: root,
+      session: r01ReadState(root, SLOT).session,
+      slotLock: lock,
+      processDeps: { pidAlive: () => false, readStartTicks: () => null },
+      signal: () => { calls.signal += 1; },
+      scaleRole: () => { calls.scale += 1; },
+      portOccupied: () => false,
+      ...extra,
+      ...(extra.scaleRole
+        ? { scaleRole: (...a) => { calls.scale += 1; return extra.scaleRole(...a); } }
+        : {}),
+    });
+    return { result, calls };
+  };
+  return { root, file, base, owner, lock, drift, park };
+}
+
+test('R01 T02 verified writer: exact-prior bytes or nothing is written', () => {
+  const fx = r01Fixture('cas');
+  const prior = r01ReadState(fx.root, SLOT);
+  assert.equal(typeof prior.rawText, 'string');
+  const expectedPrior = { state: 'present', rawText: prior.rawText };
+  fx.drift();
+  const bytesB = r01ReadFile(fx.file, 'utf8');
+  const refused = r01WriteVerified(fx.root, { ...fx.base, parkIncomplete: true }, { expectedPrior, slotLock: fx.lock });
+  assert.deepEqual(refused, { ok: false, reason: 'prior-mismatch' });
+  assert.equal(r01ReadFile(fx.file, 'utf8'), bytesB);
+  const noLock = r01WriteVerified(fx.root, fx.base, { expectedPrior: { state: 'present', rawText: bytesB } });
+  assert.equal(noLock.ok, false);
+  const ok = r01WriteVerified(fx.root, { ...fx.base, parkIncomplete: true }, { expectedPrior: { state: 'present', rawText: bytesB }, slotLock: fx.lock });
+  assert.equal(ok.ok, true);
+  assert.equal(r01ReadState(fx.root, SLOT).session.parkIncomplete, true);
+  const wrongMissing = r01WriteVerified(fx.root, fx.base, { expectedPrior: { state: 'missing' }, slotLock: fx.lock });
+  assert.equal(wrongMissing.ok, false);
+});
+
+test('R01 T02 invalid UTF-8 session is corrupt, not missing', () => {
+  const fx = r01Fixture('utf8');
+  r01WriteFile(fx.file, Buffer.from([0x7b, 0xff, 0xfe, 0x7d]));
+  assert.equal(r01ReadState(fx.root, SLOT).state, 'corrupt');
+});
+
+test('R01 T02 park: same-launch B before preflight leaves B untouched and effect-free', () => {
+  const fx = r01Fixture('pre');
+  const session = r01ReadState(fx.root, SLOT).session;
+  fx.drift();
+  const bytesB = r01ReadFile(fx.file, 'utf8');
+  const { result, calls } = fx.park({ session });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'custody_session_changed');
+  assert.deepEqual(calls, { signal: 0, scale: 0 });
+  assert.equal(r01ReadFile(fx.file, 'utf8'), bytesB);
+});
+
+test('R01 T02 park: B appearing during scale stops further scale, no stale write', () => {
+  const fx = r01Fixture('mid');
+  let n = 0;
+  const { result, calls } = fx.park({ scaleRole: () => { n += 1; if (n === 1) fx.drift(); } });
+  const bytesB = JSON.stringify({ ...fx.base, forwardPid: 4242, forwardStartTicks: '9' });
+  assert.equal(result.ok, false);
+  assert.equal(result.released, false);
+  assert.equal(calls.scale, 1);
+  assert.equal(r01ReadFile(fx.file, 'utf8'), bytesB);
+});
+
+test('R01 T02 park: B between failed scale and failure write is not overwritten', () => {
+  const fx = r01Fixture('fail');
+  const { result } = fx.park({ scaleRole: () => { fx.drift(); throw new Error('scale boom'); } });
+  const bytesB = JSON.stringify({ ...fx.base, forwardPid: 4242, forwardStartTicks: '9' });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'scale_incomplete');
+  assert.equal(r01ReadFile(fx.file, 'utf8'), bytesB);
+});
+
+test('R01 T02 park: positively owned scale failure persists incomplete under the lock', () => {
+  const fx = r01Fixture('own');
+  const { result } = fx.park({ scaleRole: () => { throw new Error('scale boom'); } });
+  assert.equal(result.reason, 'scale_incomplete');
+  const s = r01ReadState(fx.root, SLOT).session;
+  assert.equal(s.parkIncomplete, true);
+  assert.equal(s.released, false);
+});
+
+test('R01 T02 park: lost lock refuses before any effect', () => {
+  const fx = r01Fixture('lock');
+  const { result, calls } = fx.park({ slotLock: { slotId: SLOT, isHeld: () => false } });
+  assert.equal(result.ok, false);
+  assert.deepEqual(calls, { signal: 0, scale: 0 });
+});

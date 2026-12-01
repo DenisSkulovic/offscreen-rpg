@@ -548,6 +548,16 @@ export function rollbackFailedOwnedStartup(input) {
         input.portOccupied ?? ((ports) => observeOwnedLoopbackPortsSync(ports)),
       ...agentInputs,
       ...apiInputs,
+      slotLock: input.slotLock,
+      d08Custody: makeD08Custody({
+        registryRoot: input.registryRoot,
+        slotLock: input.slotLock,
+        processDeps: {
+          pidAlive: input.pidAlive ?? pidAlive,
+          readStartTicks:
+            input.readStartTicks ?? ((pid) => readProcessStartTicks(pid)),
+        },
+      }),
       d08Barrier: makeD08ParkBarrier({
         registryRoot: input.registryRoot,
         slotLock: input.slotLock,
@@ -1312,6 +1322,15 @@ function runOwnedEnvironmentParkOperation(input, slotLockHandle = null) {
         deps.portOccupied ?? ((ports) => observeOwnedLoopbackPortsSync(ports)),
       ...agentInputs,
       ...apiInputs,
+      slotLock,
+      d08Custody: makeD08Custody({
+        registryRoot: input.registryRoot,
+        slotLock,
+        processDeps: {
+          pidAlive: deps.pidAlive ?? pidAlive,
+          readStartTicks: readStart,
+        },
+      }),
       d08Barrier: makeD08ParkBarrier({
         registryRoot: input.registryRoot,
         slotLock,
@@ -1743,6 +1762,57 @@ export function d08OwnerObserver({
       return true;
     } catch {
       return false;
+    }
+  };
+}
+
+/**
+ * Private custody guard for `parkSelectedEnvironment` (exact-prior transition):
+ * fresh registry owner and captured session bytes must still describe the
+ * same owner. After the authorized reservation release only the immutable
+ * identity (slot, checkout, ports, namespace and UID) is compared and the
+ * lease must be gone.
+ */
+function makeD08Custody({ registryRoot, slotLock, processDeps }) {
+  return ({ expectedPrior, expectedOwner, released }) => {
+    try {
+      if (!expectedOwner) return { ok: false, reason: 'custody_owner_missing' };
+      let prior = null;
+      if (expectedPrior?.state === 'present') {
+        try {
+          prior = JSON.parse(expectedPrior.rawText);
+        } catch {
+          return { ok: false, reason: 'custody_prior_corrupt' };
+        }
+      }
+      if (released) {
+        const fresh = readExistingRegistryV2(registryRoot).environmentsById?.[
+          expectedOwner.slotId
+        ];
+        const ok =
+          slotLock?.isHeld?.() === true &&
+          fresh &&
+          fresh.worktreePath === expectedOwner.worktreePath &&
+          fresh.namespace === expectedOwner.namespace &&
+          fresh.ports?.game === expectedOwner.ports?.game &&
+          fresh.ports?.tilt === expectedOwner.ports?.tilt &&
+          (fresh.resourceUids?.namespace ?? null) ===
+            (expectedOwner.resourceUids?.namespace ?? null) &&
+          !fresh.lease;
+        return ok ? { ok: true } : { ok: false, reason: 'custody_owner_changed' };
+      }
+      const ok = d08OwnerObserver({
+        registryRoot,
+        slotLock,
+        ownerRecord: expectedOwner,
+        // Mid-launch session flags are transitional; only a D08 record is
+        // additionally bound (namespace UID) by the owner observer.
+        session: prior?.d08Fixture ? prior : null,
+        processDeps,
+      })();
+      return ok ? { ok: true } : { ok: false, reason: 'custody_owner_changed' };
+    } catch {
+      return { ok: false, reason: 'custody_owner_changed' };
     }
   };
 }
@@ -3439,6 +3509,17 @@ export async function runDevEnvironmentStop(selection, deps = {}) {
               portOccupied:
                 deps.portOccupied ??
                 ((ports) => observeOwnedLoopbackPortsSync(ports)),
+              slotLock,
+              d08Custody: makeD08Custody({
+                registryRoot,
+                slotLock,
+                processDeps: {
+                  pidAlive: deps.pidAlive ?? pidAlive,
+                  readStartTicks:
+                    deps.readStartTicks ??
+                    ((pid) => readProcessStartTicks(pid)),
+                },
+              }),
               d08Barrier: makeD08ParkBarrier({
                 registryRoot,
                 slotLock,
