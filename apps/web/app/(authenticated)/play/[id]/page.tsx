@@ -39,7 +39,11 @@ export default async function PlayPage({
     <OwnerPageBoundary purpose="player" tag={viewer.ownerTag}>
       <HydrationBoundary state={dehydrate(queryClient)}>
         <PlayQueryBoundary>
-          <PlayScene viewerId={viewer.user.id} storyId={storyId} />
+          <PlayScene
+            key={storyId}
+            viewerId={viewer.user.id}
+            storyId={storyId}
+          />
         </PlayQueryBoundary>
       </HydrationBoundary>
     </OwnerPageBoundary>
