@@ -11,6 +11,10 @@
     "./schema": {
       "types": "./dist/schema.d.ts",
       "default": "./dist/schema.js"
+    },
+    "./package-reference-schema": {
+      "types": "./dist/package-reference-schema.d.ts",
+      "default": "./dist/package-reference-schema.js"
     }
   },
   "scripts": {
