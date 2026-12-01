@@ -969,4 +969,149 @@ describe('actual PlayScene frozen settings and selected passage across root 404 
     await waitFor(() => expect(puts).toHaveLength(2));
     expect(puts[1]).toBe(puts[0]);
   });
+
+  function mountJournal(flags: Record<string, string>, puts: string[], presetPuts: unknown[]) {
+    return mountActualPlay((call, tag) => {
+      if (call.method === 'PUT') {
+        if (call.url.includes('/stories/presets/')) {
+          presetPuts.push(call.url);
+        } else {
+          puts.push(call.url);
+        }
+        return markedResponse(tag, { status: 429, body: {} });
+      }
+      if (call.url === storyUrl) {
+        return flags.root === 'gone'
+          ? markedResponse(tag, { status: 404, body: {} })
+          : markedResponse(tag, { body: campaignScene(5) });
+      }
+      if (call.url.endsWith('/history') || call.url.includes('/history?')) {
+        return markedResponse(tag, { body: { items: [historyItem], nextBefore: null } });
+      }
+      if (/\/scenes\/5$/.test(call.url)) {
+        return flags.scene === 'gone'
+          ? markedResponse(tag, { status: 404, body: { code: 'not_found' } })
+          : markedResponse(tag, { body: sceneBody() });
+      }
+      throw new Error(`unexpected request ${call.method} ${call.url}`);
+    });
+  }
+  const goto = (hash: string) =>
+    act(async () => {
+      window.location.hash = hash;
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+
+  it('history Check restores only chronology; checkpoint Check restores only the checkpoint projection; selection survives mode away/back', async () => {
+    const user = userEvent.setup();
+    const flags = { root: 'ok', scene: 'gone' } as Record<string, string>;
+    const { owner } = mountJournal(flags, [], []);
+    await screen.findByRole('heading', { name: 'Ashfall Approach' });
+    await goto('#story-journal');
+    await user.click(await screen.findByRole('button', { name: 'Read saved passages' }));
+    await user.click(await screen.findByRole('button', { name: /5\. First saved/ }));
+    // Checkpoint 404: authorized selected prose stays, checkpoint projection and fork are hidden.
+    expect(await screen.findByRole('button', { name: 'Check saved scene' })).toBeInTheDocument();
+    expect(screen.getByText('First saved prose.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Fork from this scene' })).toBeNull();
+
+    // Selection survives Journal -> Now -> Journal.
+    await goto('#story-frame-now');
+    await goto('#story-journal');
+    expect(await screen.findByText('First saved prose.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Check saved scene' })).toBeInTheDocument();
+
+    // Root 404 then root Check: chronology needs its own Check; checkpoint stays closed.
+    flags.root = 'gone';
+    await act(async () => {
+      await owner.queryClient.refetchQueries({
+        queryKey: queryKeys.storySnapshot(viewerId, fixtureIds.storyId),
+      });
+    });
+    await screen.findByRole('button', { name: 'Check' });
+    flags.root = 'ok';
+    await user.click(screen.getByRole('button', { name: 'Check' }));
+    const checkHistory = await screen.findByRole('button', { name: 'Check saved chronology' });
+    await user.click(checkHistory);
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Check saved chronology' })).toBeNull(),
+    );
+    // History Check restored only chronology: the checkpoint is still refused.
+    expect(await screen.findByRole('button', { name: 'Check saved scene' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Fork from this scene' })).toBeNull();
+
+    // Checkpoint Check restores only the checkpoint projection.
+    flags.scene = 'ok';
+    await user.click(screen.getByRole('button', { name: 'Check saved scene' }));
+    expect(await screen.findByRole('button', { name: 'Fork from this scene' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check saved scene' })).toBeNull();
+  });
+
+  it('a frozen preset save keeps its exact request through root 404 and Check; retry reuses the same ID', async () => {
+    const user = userEvent.setup();
+    const flags = { root: 'ok', scene: 'ok' } as Record<string, string>;
+    const presetPuts: unknown[] = [];
+    const { owner, calls } = mountJournal(flags, [], presetPuts);
+    await screen.findByRole('heading', { name: 'Ashfall Approach' });
+    await user.type(screen.getByLabelText(/Private preset name/i), 'My preset');
+    await user.click(screen.getByRole('button', { name: 'Save as a private preset' }));
+    await waitFor(() => expect(presetPuts).toHaveLength(1));
+    const first = calls.find((c) => c.method === 'PUT' && c.url.includes('/stories/presets/'))!;
+    const retryName = /Retry preset save/i;
+    await screen.findByRole('button', { name: retryName });
+
+    flags.root = 'gone';
+    await act(async () => {
+      await owner.queryClient.refetchQueries({
+        queryKey: queryKeys.storySnapshot(viewerId, fixtureIds.storyId),
+      });
+    });
+    await screen.findByRole('button', { name: 'Check' });
+    expect(screen.queryByRole('button', { name: retryName })).toBeNull();
+    flags.root = 'ok';
+    await user.click(screen.getByRole('button', { name: 'Check' }));
+    await user.click(await screen.findByRole('button', { name: retryName }));
+    await waitFor(() => expect(presetPuts).toHaveLength(2));
+    expect(presetPuts[1]).toBe(first.url);
+  });
+});
+
+describe('actual PlayScene new-passage cue (real parent, real frame)', () => {
+  afterEach(() => {
+    window.location.hash = '';
+  });
+  it('shows one cue for the latest passage only, and none on first mount', async () => {
+    const user = userEvent.setup();
+    let passage = 0;
+    const scenes = [
+      campaignScene(5),
+      ...[6, 7].map((v) => {
+        const base = campaignScene(v, `Passage ${v}`);
+        return {
+          ...base,
+          current: { ...base.current, id: `0000000${v}-0000-4000-8000-000000000000` },
+        };
+      }),
+    ];
+    const { owner } = mountActualPlay((call, tag) => {
+      if (call.url === storyUrl) {
+        return markedResponse(tag, { body: scenes[passage] });
+      }
+      throw new Error(`unexpected request ${call.method} ${call.url}`);
+    });
+    await screen.findByRole('heading', { name: 'Ashfall Approach' });
+    expect(screen.queryByText(/Read new passage/i)).toBeNull();
+    for (const next of [1, 2]) {
+      passage = next;
+      await act(async () => {
+        await owner.queryClient.refetchQueries({
+          queryKey: queryKeys.storySnapshot(viewerId, fixtureIds.storyId),
+        });
+      });
+    }
+    await screen.findByRole('heading', { name: 'Passage 7' });
+    expect(screen.getAllByText(/Read new passage/i)).toHaveLength(1);
+    expect(screen.queryByRole('heading', { name: 'Passage 6' })).toBeNull();
+    await user.click(screen.getByText(/Read new passage/i));
+  });
 });
