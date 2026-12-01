@@ -117,18 +117,28 @@ export function crossOrigin(base, cross) {
   return Object.freeze(o);
 }
 
-/** Wrap only `transaction`; every other public Database member is forwarded unchanged. */
+/**
+ * Wrap only `transaction`; every other public Database member is forwarded unchanged. When the controller can track
+ * (the scenario-router facade) the ACTUAL transaction promise is registered as a borrower of the invoking scenario's
+ * own cell, so work left pending after a sibling rejection stays visible to settlement.
+ */
 export function wrapDatabase(db, controller) {
   const wrapped = Object.create(db);
-  wrapped.transaction = async function transaction(policy, run) {
-    const scope = controller.currentScope();
-    if (scope === null) return db.transaction(policy, run); // unknown op: no fault, no match
-    const ordinal = controller.nextOrdinal();
-    const at = { operationId: scope.operationId, ordinal };
-    await controller.beforeTx(policy.name, at);
-    const result = await db.transaction(policy, run);
-    controller.afterCommit(policy.name, at);
-    return result;
+  wrapped.transaction = function transaction(policy, run) {
+    const exec = async () => {
+      const scope = controller.currentScope();
+      if (scope === null) return db.transaction(policy, run); // unknown op: no fault, no match
+      const ordinal = controller.nextOrdinal();
+      const at = { operationId: scope.operationId, ordinal };
+      await controller.beforeTx(policy.name, at);
+      // The barrier may have outlived this invocation's scenario: re-check admission right before the actual borrow.
+      controller.assertAdmitted?.('transaction');
+      const result = await db.transaction(policy, run);
+      controller.afterCommit(policy.name, at);
+      return result;
+    };
+    const p = exec();
+    return typeof controller.track === 'function' ? controller.track(p) : p;
   };
   return wrapped;
 }
@@ -179,8 +189,16 @@ export function sqlActivityFor({ custody, controller, scenarioId, sqlRoute }) {
       origin: crossOrigin(baseOrigin(snapshot, runId, method), cross),
       active: true,
     };
+    // The identity is the invoking scenario's OWN cell when `scenarioId` is a supplier (router facade); a string
+    // keeps the single-controller behaviour of the offline helpers.
+    const ownScenarioId =
+      typeof scenarioId === 'function' ? scenarioId() : scenarioId;
     return controller.withScenarioOperation(
-      { scenarioId, operationId: snapshot.scope.operationId, method },
+      {
+        scenarioId: ownScenarioId,
+        operationId: snapshot.scope.operationId,
+        method,
+      },
       () =>
         originStorage.run(cell, async () => {
           try {
@@ -268,7 +286,10 @@ export async function composeFixture({
     const s = sqlActivityFor({
       custody: lazyCustody,
       controller,
-      scenarioId,
+      scenarioId:
+        typeof controller.currentScenarioId === 'function'
+          ? () => controller.currentScenarioId()
+          : scenarioId,
       sqlRoute: SQL_ROUTE,
     });
     sqlActivity = s.sqlActivity;
@@ -329,14 +350,18 @@ export async function composeFixture({
     ? await import('../../dist/workloads/narrative/reconcile.js')
     : null;
 
+  // On the scenario-router path every composition transaction goes through the tracked wrapper (so a stale or
+  // context-less call is refused and a pending one stays a visible borrower); other controllers keep the raw database.
+  const compositionDb = typeof controller.track === 'function' ? database : db;
+
   async function admit(capture) {
-    return db.transaction(storyExecutionPolicies.init, (tx) =>
+    return compositionDb.transaction(storyExecutionPolicies.init, (tx) =>
       admitFixture(tx, capture),
     );
   }
 
   async function inspect(operationId) {
-    return db.transaction(diagnosticPolicy, async (tx) => {
+    return compositionDb.transaction(diagnosticPolicy, async (tx) => {
       const out = {};
       for (const table of [
         'fixture_operation',

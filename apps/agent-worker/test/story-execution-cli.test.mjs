@@ -12,8 +12,10 @@ import { clearImmediate, setImmediate } from 'node:timers';
 import { URL, fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { createCredentialSnapshot } from './story-execution-fixture/cli-custody.mjs';
+import { wrapDatabase } from './story-execution-fixture/composition.mjs';
 import {
   CliRefusal,
+  SQL_SCENARIO_PLAN,
   SUITE_MODULES,
   isDirectExecution,
   parseCliArgs,
@@ -55,6 +57,23 @@ const RUNTIME_IDENTITY = Object.freeze({
   port: 55432,
   serverVersion: 180007,
   postmasterStart: PM_START,
+});
+/** Fake suite module in the maintained shape: four fixed scenarios whose run(ctx) is `runFn(ctx, id)`. */
+const fakeSuite = (runFn) => ({
+  SQL_SCENARIOS: SQL_SCENARIO_PLAN.map((plan) => ({
+    SCENARIO_ID: plan.id,
+    scenarioMetadata: {
+      id: plan.id,
+      suite: 'sql',
+      assertions: [...plan.assertions],
+    },
+    run: (ctx) => runFn(ctx, plan.id),
+  })),
+  run: () => {
+    throw new Error(
+      'the runner must drive SQL_SCENARIOS, not the shared-ctx run',
+    );
+  },
 });
 const MIG_URL = 'postgresql://mig_role:migpw@127.0.0.1:55432/offscreen_db_test';
 const RUN_URL = 'postgresql://run_role:runpw@127.0.0.1:55432/offscreen_db_test';
@@ -470,6 +489,16 @@ function harness(w, over = {}) {
     aborted: 0,
     clientUrls: [],
     dbConfigs: [],
+    scenarioIds: [],
+    deadlines: [],
+    armCalls: [],
+    txStarted: 0,
+  };
+  state.rawDb = {
+    transaction: async (policy, run) => {
+      state.txStarted += 1;
+      return run({});
+    },
   };
   const controller = {
     assertConsumed: () => calls.push('consumed?'),
@@ -491,12 +520,11 @@ function harness(w, over = {}) {
     migrationsFolder: '/fixed/migrations',
     importModule: async (href) => {
       calls.push(`import:${href}`);
-      return {
-        run: async (ctx) => {
-          calls.push(`suite-run lease=${leaseExists()}`);
-          state.suiteCtx = ctx;
-        },
-      };
+      return fakeSuite(async (ctx, id) => {
+        calls.push(`suite-run:${id} lease=${leaseExists()}`);
+        state.suiteCtx = ctx;
+        ctx.check(`${id} ran`, true);
+      });
     },
     verifySource: async () => {
       calls.push(`source lease=${leaseExists()}`);
@@ -536,18 +564,37 @@ function harness(w, over = {}) {
       };
     },
     createFaultController: async (o) => {
-      calls.push('controller');
+      calls.push(`controller:${o.scenarioId}`);
       assert.equal(o.suite, 'sql');
-      assert.equal(o.scenarioId, `sql-${RUN}`);
-      return controller;
+      state.scenarioIds.push(o.scenarioId);
+      state.deadlines.push(o.deadlineMs);
+      // late-bound to the shared template so tests can override one method for every scenario
+      return {
+        assertConsumed: () => controller.assertConsumed(),
+        abort: () => controller.abort(),
+        drain: () => controller.drain(),
+        arm: () => {
+          state.armCalls.push(o.scenarioId);
+          return { arrived: Promise.resolve(), release() {} };
+        },
+        currentScope: () => null,
+        nextOrdinal: () => null,
+        withScenarioOperation: (scope, fn) => fn(),
+        beforeTx: async () => undefined,
+        afterCommit: () => undefined,
+        afterSceneInsert: () => undefined,
+      };
     },
     composeFixture: async (i) => {
       calls.push('compose');
       assert.equal(i.namespaceAdmission, null);
       assert.equal(i.bundleReceipt, null);
       assert.equal(i.admission.manifest.suite, 'sql');
+      calls.push(`compose-scenarioId:${i.scenarioId}`);
       return {
         controller: i.controller,
+        journal: i.journal,
+        database: wrapDatabase(state.rawDb, i.controller),
         relayOnce: null,
         close: async () => {
           state.compClosed += 1;
@@ -560,7 +607,15 @@ function harness(w, over = {}) {
       return Object.freeze({
         ...i.composition,
         suite: i.suite,
+        scenarioId: i.scenarioId,
+        deadlineMs: i.deadlineMs,
         signal: i.signal,
+        check: () => undefined,
+        withOperation: (opId, method, fn) =>
+          i.composition.controller.withScenarioOperation(
+            { scenarioId: i.scenarioId, operationId: opId, method },
+            fn,
+          ),
       });
     },
     ...over,
@@ -580,25 +635,58 @@ test('sql run: fixed dispatch, admission ordering, scenario execution, quiescent
   assert.equal(receipt.ok, true);
   assert.equal(receipt.suite, 'sql');
   assert.match(receipt.claims, /no native, no A-gate/);
-  assert.deepEqual(h.calls, [
-    'source lease=false',
-    `import:${SUITE_HREF}`,
-    'preload',
-    'client:migration lease=false', // read-only identity session, before the lease claim
-    'client:migration lease=true', // installDatabase session after the lease
-    'migrate:/fixed/migrations',
-    'db',
-    'runtime-identity',
-    'controller',
-    'compose',
+  const perScenario = (id) => [
+    `controller:${id}`,
     'ctx',
-    'suite-run lease=true',
-    'consumed?',
-    'drain', // runScenario controller.drain
-    'drain', // tracked shutdown awaitBorrowers
-    'comp-close',
-    'db-close',
-  ]);
+    `suite-run:${id} lease=true`,
+    'consumed?', // cell.retire(): arms consumed before the next scenario may start
+  ];
+  // drains are incidental (every cell close and both bounded drains); the ordering of effects is the contract
+  assert.deepEqual(
+    h.calls.filter((c) => c !== 'drain'),
+    [
+      'source lease=false',
+      `import:${SUITE_HREF}`,
+      'preload',
+      'client:migration lease=false', // read-only identity session, before the lease claim
+      'client:migration lease=true', // installDatabase session after the lease
+      'migrate:/fixed/migrations',
+      'db',
+      'runtime-identity',
+      'compose',
+      `compose-scenarioId:sql-${RUN}`,
+      ...SQL_SCENARIO_PLAN.flatMap((p) => perScenario(p.id)),
+      'comp-close',
+      'db-close',
+    ],
+  );
+  assert.ok(h.calls.filter((c) => c === 'drain').length >= 4);
+  assert.deepEqual(
+    h.state.scenarioIds,
+    SQL_SCENARIO_PLAN.map((p) => p.id),
+  );
+  assert.equal(
+    new Set(h.state.scenarioIds).size,
+    4,
+    'four distinct scenario scopes',
+  );
+  assert.equal(receipt.scenarios.length, 4);
+  assert.deepEqual(
+    receipt.scenarios.map((e) => [
+      e.id,
+      e.assertions[0],
+      e.checks,
+      e.completed,
+    ]),
+    [
+      ['sql-schema-outbox', 'D6-A2', 1, true],
+      ['sql-dispatch', 'D6-A3', 1, true],
+      ['sql-custody', 'D6-A4', 1, true],
+      ['sql-publication', 'D6-A5', 1, true],
+    ],
+  );
+  assert.equal(receipt.checksExecuted, 4);
+  assert.match(receipt.claims, /A1-A8 NOT RUN/);
   assert.equal(h.state.suiteCtx.relayOnce, null);
   assert.equal(h.cat.ended, 2);
   assert.equal(leasePhase(w), 'quiescent');
@@ -786,11 +874,10 @@ test('database identity mismatch refuses before the lease and before any mutatio
 test('scenario failure propagates after full cleanup; lease reflects actual settlement', async () => {
   const w = world();
   const h = harness(w);
-  h.adapters.importModule = async () => ({
-    run: async () => {
+  h.adapters.importModule = async () =>
+    fakeSuite(async () => {
       throw new Error('scenario check failed: boom');
-    },
-  });
+    });
   await assert.rejects(
     () => runCli(argvFor(w), h.adapters),
     /scenario check failed: boom/,
@@ -855,11 +942,11 @@ test('setup failure after the lease: borrowers closed, tombstone written, no sce
 test('background database error after the run fails it', async () => {
   const w = world();
   const h = harness(w);
-  h.adapters.importModule = async () => ({
-    run: async () => {
+  h.adapters.importModule = async () =>
+    fakeSuite(async (ctx) => {
+      ctx.check('ran', true);
       h.state.onError(new Error('idle client error'));
-    },
-  });
+    });
   await assert.rejects(
     () => runCli(argvFor(w), h.adapters),
     /background database error/,
@@ -892,12 +979,11 @@ const shutdownRecord = (w) =>
 test('H02 nonsettling scenario: timeout latches, signals, is never reported as settlement', async () => {
   const w = world();
   const h = harness(w, fireAll);
-  h.adapters.importModule = async () => ({
-    run: (ctx) => {
+  h.adapters.importModule = async () =>
+    fakeSuite((ctx) => {
       h.state.suiteCtx = ctx;
       return new Promise(() => undefined); // ignores cancellation, never settles
-    },
-  });
+    });
   await assert.rejects(
     () => runCli(argvFor(w), h.adapters),
     /scenario deadline/,
@@ -914,14 +1000,15 @@ test('H02 nonsettling scenario: timeout latches, signals, is never reported as s
 test('H02 cooperative abort: actual settlement within the bound is quiescent; run still fails nonzero', async () => {
   const w = world();
   const h = harness(w, fireAll);
-  h.adapters.importModule = async () => ({
-    run: (ctx) =>
-      new Promise((_, reject) =>
-        ctx.signal.addEventListener('abort', () =>
-          reject(new Error('cancelled cooperatively')),
+  h.adapters.importModule = async () =>
+    fakeSuite(
+      (ctx) =>
+        new Promise((_, reject) =>
+          ctx.signal.addEventListener('abort', () =>
+            reject(new Error('cancelled cooperatively')),
+          ),
         ),
-      ),
-  });
+    );
   await assert.rejects(
     () => runCli(argvFor(w), h.adapters),
     /scenario deadline/,
@@ -944,11 +1031,10 @@ test('H02 each cleanup action is attempted independently; scenario failure outra
       throw new Error('composition close broke');
     },
   });
-  h.adapters.importModule = async () => ({
-    run: async () => {
+  h.adapters.importModule = async () =>
+    fakeSuite(async () => {
       throw new Error('scenario check failed: original');
-    },
-  });
+    });
   await assert.rejects(
     () => runCli(argvFor(w), h.adapters),
     /scenario check failed: original/,
@@ -971,7 +1057,10 @@ test('H02 a hung borrower drain or pool close is unresolved even after a passing
         return { close: () => new Promise(() => undefined) };
       };
     }
-    await assert.rejects(() => runCli(argvFor(w), h.adapters), /unresolved/);
+    await assert.rejects(
+      () => runCli(argvFor(w), h.adapters),
+      /unresolved|did not close/,
+    );
     assert.equal(leasePhase(w), 'unresolved', hang);
     assert.equal(shutdownRecord(w).fields.quiescent, false, hang);
     if (hang === 'drain') {
@@ -1163,11 +1252,10 @@ test('H02 the same single window applies when the scenario fails', async () => {
   h.controller.drain = async () => {
     clock += 59_000;
   };
-  h.adapters.importModule = async () => ({
-    run: async () => {
+  h.adapters.importModule = async () =>
+    fakeSuite(async () => {
       throw new Error('scenario check failed: x');
-    },
-  });
+    });
   await assert.rejects(
     () => runCli(argvFor(w), h.adapters),
     /scenario check failed: x/,
@@ -1242,4 +1330,761 @@ test('startDirect: completion, failure and bootstrap failure each set an explici
   assert.equal(dead.code, 1);
   assert.equal(dead.io.exitCode, 1);
   assert.deepEqual(dead.exits, [1]);
+});
+
+// ---------- M01/M02: bounded scenario lifecycle and discriminating evidence ----------
+
+const MIN = 60_000;
+const POLICY = { name: 'test-policy' };
+const manualTimers = () => {
+  const live = new Map();
+  let next = 1;
+  return {
+    live,
+    setTimer: (fn, ms) => {
+      live.set(next, { fn, ms });
+      return next++;
+    },
+    clearTimer: (h) => live.delete(h),
+    fireWhere: (pred) => {
+      for (const [h, t] of [...live])
+        if (pred(t.ms)) {
+          live.delete(h);
+          t.fn();
+        }
+    },
+  };
+};
+const journalRows = (w) =>
+  fs
+    .readFileSync(w.manifest.journalPath, 'utf8')
+    .trim()
+    .split('\n')
+    .map((l) => JSON.parse(l));
+
+test('M01 four scenarios: distinct scopes, ONE composition and ONE pool, each with its own controller and deadline', async () => {
+  const w = world();
+  const h = harness(w);
+  const seen = [];
+  h.adapters.importModule = async () =>
+    fakeSuite(async (ctx, id) => {
+      seen.push({
+        id,
+        scenarioId: ctx.scenarioId,
+        database: ctx.database,
+        signal: ctx.signal,
+        deadline: ctx.deadlineMs,
+      });
+      ctx.check('ran', true);
+    });
+  await runCli(argvFor(w), h.adapters);
+  assert.deepEqual(
+    seen.map((x) => x.scenarioId),
+    SQL_SCENARIO_PLAN.map((p) => p.id),
+  );
+  assert.equal(
+    new Set(seen.map((x) => x.signal)).size,
+    4,
+    'own AbortController each',
+  );
+  assert.equal(
+    new Set(seen.map((x) => x.database)).size,
+    1,
+    'one wrapped database/pool',
+  );
+  assert.equal(h.calls.filter((c) => c === 'compose').length, 1);
+  assert.equal(h.calls.filter((c) => c === 'db').length, 1);
+  assert.equal(h.state.scenarioIds.length, 4);
+  assert.equal(new Set(h.state.deadlines).size >= 1, true);
+});
+
+test('M01 the suite budget is never renewed: scenario deadlines are clipped to what is left, and an exhausted budget admits nothing', async () => {
+  // 11 + 11 + 5 minutes used (each strictly inside its deadline): the fourth is clipped to the 3 minutes left
+  {
+    const w = world();
+    let clock = 10_000_000;
+    const h = harness(w, { now: () => clock });
+    const starts = [];
+    h.adapters.importModule = async () =>
+      fakeSuite(async (ctx, id) => {
+        starts.push([id, clock, ctx.deadlineMs]);
+        ctx.check('ran', true);
+        clock +=
+          {
+            'sql-schema-outbox': 11,
+            'sql-dispatch': 11,
+            'sql-custody': 5,
+            'sql-publication': 0,
+          }[id] * MIN;
+      });
+    await runCli(argvFor(w), h.adapters);
+    assert.deepEqual(
+      starts.map(([, t, d]) => (d - t) / MIN),
+      [12, 12, 8, 3],
+      'min(12 min, remaining suite budget)',
+    );
+  }
+  // 11 + 11 + 5 minutes used, then the asynchronous admission of scenario four itself eats the last 3 minutes:
+  // it is refused at admission and never runs (a scenario that ends exactly at its clipped deadline has failed)
+  {
+    const w = world();
+    let clock = 20_000_000;
+    const h = harness(w, { now: () => clock });
+    const mk = h.adapters.createFaultController;
+    h.adapters.createFaultController = async (o) => {
+      if (o.scenarioId === 'sql-publication') clock += 190_000;
+      return mk(o);
+    };
+    h.adapters.importModule = async () =>
+      fakeSuite(async (ctx, id) => {
+        ctx.check('ran', true);
+        clock +=
+          {
+            'sql-schema-outbox': 11,
+            'sql-dispatch': 11,
+            'sql-custody': 5,
+            'sql-publication': 0,
+          }[id] * MIN;
+      });
+    await assert.rejects(
+      () => runCli(argvFor(w), h.adapters),
+      /scenario deadline/,
+    );
+    assert.ok(
+      !h.calls.some((c) => c === 'suite-run:sql-publication lease=true'),
+      'scenario four never ran',
+    );
+    assert.equal(
+      leasePhase(w),
+      'quiescent',
+      'three scenarios settled; the run still failed',
+    );
+  }
+  // a scenario that consumes exactly its whole clipped budget has failed, not completed
+  {
+    const w = world();
+    let clock = 25_000_000;
+    const h = harness(w, { now: () => clock });
+    h.adapters.importModule = async () =>
+      fakeSuite(async (ctx, id) => {
+        ctx.check('ran', true);
+        clock +=
+          { 'sql-schema-outbox': 11, 'sql-dispatch': 11, 'sql-custody': 8 }[
+            id
+          ] * MIN;
+      });
+    await assert.rejects(
+      () => runCli(argvFor(w), h.adapters),
+      /scenario deadline/,
+    );
+    assert.deepEqual(h.state.scenarioIds, [
+      'sql-schema-outbox',
+      'sql-dispatch',
+      'sql-custody',
+    ]);
+  }
+});
+
+test('M01 a first scenario that overruns 12 minutes can only fail; nothing later starts and the budget is not renewed', async () => {
+  const w = world();
+  let clock = 30_000_000;
+  const t = manualTimers();
+  const h = harness(w, {
+    now: () => clock,
+    setTimer: t.setTimer,
+    clearTimer: t.clearTimer,
+  });
+  h.adapters.importModule = async () =>
+    fakeSuite(async (ctx) => {
+      ctx.check('started', true);
+      await new Promise(() => undefined); // overruns
+    });
+  const done = runCli(argvFor(w), h.adapters);
+  done.catch(() => undefined);
+  for (let i = 0; i < 200 && !t.live.size; i += 1)
+    await new Promise((r) => setImmediate(r));
+  clock += 12 * MIN;
+  t.fireWhere((ms) => ms === 12 * MIN); // the scenario deadline, exactly the 12 minute ceiling
+  await new Promise((r) => setImmediate(r));
+  t.fireWhere(() => true); // cleanup bounds: the scenario never settles
+  await assert.rejects(done, /scenario deadline/);
+  assert.deepEqual(
+    h.state.scenarioIds,
+    ['sql-schema-outbox'],
+    'no later scenario started',
+  );
+  assert.equal(leasePhase(w), 'unresolved');
+  const first = journalRows(w).find((r) => r.kind === 'outcome.scenario');
+  assert.equal(first.fields.completed, false);
+  assert.equal(first.fields.reason, 'deadline');
+});
+
+test('M01 a stale continuation of a finished scenario cannot borrow the next controller or start a transaction', async () => {
+  const w = world();
+  const h = harness(w);
+  const state = { gate: null, stale: null, tx0: 0 };
+  h.adapters.importModule = async () =>
+    fakeSuite(async (ctx, id) => {
+      if (id === 'sql-schema-outbox') {
+        const gate = new Promise((resolve) => {
+          state.gate = resolve;
+        });
+        state.stale = (async () => {
+          await gate;
+          const outcomes = [];
+          for (const attempt of [
+            () => ctx.database.transaction(POLICY, async () => 'ran'),
+            () => ctx.controller.arm({ edge: 'before-tx' }),
+            () => ctx.withOperation('op', 'm', async () => 'ran'),
+          ])
+            try {
+              await attempt();
+              outcomes.push('ran');
+            } catch (e) {
+              outcomes.push(e.code ?? e.message);
+            }
+          return outcomes;
+        })();
+      }
+      if (id === 'sql-dispatch') {
+        state.tx0 = h.state.txStarted;
+        state.gate();
+        state.outcomes = await state.stale;
+        ctx.check(
+          'stale transaction refused',
+          /cell-closed/.test(state.outcomes[0]),
+        );
+        ctx.check(
+          'stale controller use refused',
+          /cell-closed/.test(state.outcomes[1]),
+        );
+        ctx.check(
+          'stale operation refused',
+          /cell-closed/.test(state.outcomes[2]),
+        );
+        ctx.check('no transaction began', h.state.txStarted === state.tx0);
+        ctx.check(
+          'next controller untouched',
+          !h.state.armCalls.includes('sql-dispatch'),
+        );
+      }
+      ctx.check('ran', true);
+    });
+  await runCli(argvFor(w), h.adapters);
+  assert.deepEqual(
+    state.outcomes.map((o) => o.split(':').pop()),
+    ['cell-closed', 'cell-closed', 'cell-closed'],
+  );
+  assert.deepEqual(h.state.armCalls, []);
+});
+
+test('M01 a rejected parallel operation with a pending sibling can never produce quiescence', async () => {
+  const w = world();
+  const h = harness(w, fireAll);
+  h.adapters.importModule = async () =>
+    fakeSuite(async (ctx) => {
+      ctx.check('ran', true);
+      await Promise.all([
+        ctx.database.transaction(POLICY, async () => {
+          throw new Error('scenario check failed: sibling one rejected');
+        }),
+        ctx.database.transaction(POLICY, () => new Promise(() => undefined)),
+      ]);
+    });
+  await assert.rejects(
+    () => runCli(argvFor(w), h.adapters),
+    /sibling one rejected/,
+  );
+  assert.equal(shutdownRecord(w).fields.quiescent, false);
+  assert.equal(leasePhase(w), 'unresolved');
+  assert.deepEqual(h.state.scenarioIds, ['sql-schema-outbox']);
+});
+
+test('M01 a failed scenario stops the suite: no later scenario starts or is journaled', async () => {
+  const w = world();
+  const h = harness(w);
+  h.adapters.importModule = async () =>
+    fakeSuite(async (ctx, id) => {
+      ctx.check('ran', true);
+      if (id === 'sql-dispatch') ctx.check('dispatch invariant', false);
+    });
+  await assert.rejects(
+    () => runCli(argvFor(w), h.adapters),
+    /scenario check failed: dispatch invariant/,
+  );
+  assert.deepEqual(h.state.scenarioIds, ['sql-schema-outbox', 'sql-dispatch']);
+  const rows = journalRows(w);
+  assert.ok(!rows.some((r) => r.fields?.scenarioId === 'sql-custody'));
+  const failed = rows.find(
+    (r) =>
+      r.kind === 'outcome.scenario' && r.fields.scenarioId === 'sql-dispatch',
+  );
+  assert.deepEqual(
+    [failed.fields.completed, failed.fields.checks, failed.fields.failed],
+    [false, 2, 1],
+  );
+});
+
+test('M02 the receipt and journal carry ACTUAL executed checks, never expected counts', async () => {
+  const w = world();
+  const h = harness(w);
+  const counts = {
+    'sql-schema-outbox': 3,
+    'sql-dispatch': 5,
+    'sql-custody': 2,
+    'sql-publication': 7,
+  };
+  h.adapters.importModule = async () =>
+    fakeSuite(async (ctx, id) => {
+      for (let i = 0; i < counts[id]; i += 1)
+        ctx.check(`${id} case #${i} {raw: "v"}`, true);
+    });
+  const receipt = await runCli(argvFor(w), h.adapters);
+  assert.deepEqual(
+    receipt.scenarios.map((e) => e.checks),
+    [3, 5, 2, 7],
+  );
+  assert.equal(receipt.checksExecuted, 17);
+  assert.deepEqual(
+    receipt.scenarios.map((e) => e.assertions[0]),
+    ['D6-A2', 'D6-A3', 'D6-A4', 'D6-A5'],
+  );
+  assert.ok(
+    receipt.scenarios.every(
+      (e) => e.completed && e.failed === 0 && Number.isFinite(e.elapsedMs),
+    ),
+  );
+  assert.match(receipt.claims, /no A-gate is complete/);
+  const rows = journalRows(w);
+  assert.equal(
+    rows.filter((r) => r.kind === 'outcome.check' && r.fields.ok === true)
+      .length,
+    17,
+  );
+  assert.deepEqual(
+    rows
+      .filter((r) => r.kind === 'intent.scenario')
+      .map((r) => [r.fields.scenarioId, r.fields.ordinal, r.fields.gates[0]]),
+    [
+      ['sql-schema-outbox', 1, 'D6-A2'],
+      ['sql-dispatch', 2, 'D6-A3'],
+      ['sql-custody', 3, 'D6-A4'],
+      ['sql-publication', 4, 'D6-A5'],
+    ],
+  );
+  assert.deepEqual(
+    rows
+      .filter((r) => r.kind === 'outcome.scenario')
+      .map((r) => [r.fields.scenarioId, r.fields.completed, r.fields.checks]),
+    [
+      ['sql-schema-outbox', true, 3],
+      ['sql-dispatch', true, 5],
+      ['sql-custody', true, 2],
+      ['sql-publication', true, 7],
+    ],
+  );
+  const labels = rows
+    .filter((r) => r.kind === 'outcome.check')
+    .map((r) => r.fields.label);
+  assert.ok(
+    labels.some((l) => l.includes('?raw: ?v??') || l.includes('?raw')),
+    'unsafe characters are replaced',
+  );
+  assert.ok(
+    labels.every((l) => /^[A-Za-z0-9 .:_/()=<>+?-]{0,120}$/.test(l)),
+    'bounded sanitized labels',
+  );
+  assert.doesNotMatch(JSON.stringify(rows), /migpw|runpw|postgresql:/);
+});
+
+test('M02 a no-op scenario, a missing scenario or a reordered plan can never succeed', async () => {
+  {
+    const w = world();
+    const h = harness(w);
+    h.adapters.importModule = async () => fakeSuite(async () => undefined); // executes zero assertions
+    await assert.rejects(
+      () => runCli(argvFor(w), h.adapters),
+      /executed no passing assertions/,
+    );
+    assert.deepEqual(h.state.scenarioIds, ['sql-schema-outbox']);
+  }
+  const mutate = (edit) => async () => {
+    const m = fakeSuite(async (ctx) => ctx.check('ran', true));
+    edit(m.SQL_SCENARIOS);
+    return m;
+  };
+  for (const edit of Object.values({
+    omitted: (a) => a.pop(),
+    reordered: (a) => a.reverse(),
+    'wrong gate': (a) => {
+      a[1].scenarioMetadata = {
+        ...a[1].scenarioMetadata,
+        assertions: ['D6-A9'],
+      };
+    },
+    'wrong id': (a) => {
+      a[2].SCENARIO_ID = 'sql-other';
+    },
+    'not a function': (a) => {
+      a[3].run = null;
+    },
+  })) {
+    const w = world();
+    const h = harness(w, { importModule: mutate(edit) });
+    await refusedBeforeEffects(w, h, argvFor(w), /suite-plan-mismatch/);
+  }
+});
+
+test('M02 a journal write failure fails the run and no later scenario starts', async () => {
+  const w = world();
+  const h = harness(w);
+  h.adapters.importModule = async () =>
+    fakeSuite(async (ctx, id) => {
+      ctx.check('ran', true);
+      if (id === 'sql-dispatch') {
+        try {
+          ctx.journal.intent('kind-ok', { x: 'y'.repeat(600) }); // unsafe value latches the journal
+        } catch {
+          /* the scenario swallowing it must not matter */
+        }
+      }
+    });
+  await assert.rejects(
+    () => runCli(argvFor(w), h.adapters),
+    /journal latched|journal/,
+  );
+  assert.ok(!h.state.scenarioIds.includes('sql-custody'));
+  assert.equal(
+    leasePhase(w),
+    'unresolved',
+    'a latched journal cannot attest quiescence',
+  );
+});
+
+test('M01 setup past the suite budget authorizes no later setup mutation', async () => {
+  // clock jump: the budget is gone after the migration, so neither fixture DDL nor grants ever run
+  {
+    const w = world();
+    let clock = 40_000_000;
+    const h = harness(w, { now: () => clock });
+    h.adapters.applyMigrations = async () => {
+      for (const r of RUNTIME_RELATIONS)
+        if (!FIXTURE_RELATIONS.includes(r)) h.cat.relations.push(r);
+      clock += 31 * MIN;
+    };
+    await assert.rejects(
+      () => runCli(argvFor(w), h.adapters),
+      /suite-budget-exhausted/,
+    );
+    assert.ok(!h.cat.queries.some((q) => q.startsWith('GRANT')), 'no grants');
+    assert.equal(
+      h.cat.relations.filter((r) => r.startsWith('fixture_')).length,
+      0,
+      'no fixture DDL',
+    );
+    assert.equal(leasePhase(w), 'unresolved');
+    assert.ok(!h.calls.includes('db'));
+  }
+  // a migration that outlives the budget: refused immediately, tracked as outstanding, and its late finish starts nothing
+  {
+    const w = world();
+    const t = manualTimers();
+    let release;
+    const h = harness(w, { setTimer: t.setTimer, clearTimer: t.clearTimer });
+    h.adapters.applyMigrations = () =>
+      new Promise((resolve) => {
+        release = () => {
+          for (const r of RUNTIME_RELATIONS)
+            if (!FIXTURE_RELATIONS.includes(r)) h.cat.relations.push(r);
+          resolve();
+        };
+      });
+    const done = runCli(argvFor(w), h.adapters);
+    done.catch(() => undefined);
+    for (let i = 0; i < 200 && !release; i += 1)
+      await new Promise((r) => setImmediate(r));
+    t.fireWhere((ms) => ms > 20 * MIN); // the setup budget expires while the migration is still running
+    for (let i = 0; i < 20; i += 1) await new Promise((r) => setImmediate(r));
+    t.fireWhere(() => true); // cleanup bound: the setup never settled
+    await assert.rejects(done, /suite-budget-exhausted/);
+    assert.equal(
+      leasePhase(w),
+      'unresolved',
+      'late setup work is outstanding, never "nothing"',
+    );
+    release(); // the abandoned migration finally returns
+    for (let i = 0; i < 30; i += 1) await new Promise((r) => setImmediate(r));
+    assert.ok(
+      !h.cat.queries.some((q) => q.startsWith('GRANT')),
+      'late finish started no later stage',
+    );
+    assert.equal(
+      h.cat.relations.filter((r) => r.startsWith('fixture_')).length,
+      0,
+    );
+  }
+});
+
+test('M01 direct bootstrap starts failed and promotes to zero only after a fully settled success', async () => {
+  const w = world();
+  const h = harness(w);
+  const io = fakeIo();
+  const exits = [];
+  const seen = [];
+  const code = await startDirect({
+    argv: argvFor(w),
+    adapterFactory: async () => {
+      seen.push(io.exitCode);
+      return h.adapters;
+    },
+    io,
+    exit: (c) => exits.push(c),
+    setTimer: (fn) => {
+      fn();
+      return { unref() {} };
+    },
+  });
+  assert.deepEqual(
+    seen,
+    [1],
+    'failure status is in place before any asynchronous work',
+  );
+  assert.equal(code, 0);
+  assert.equal(io.exitCode, 0);
+  assert.deepEqual(exits, [0]);
+  assert.match(io.out, /"ok":true/);
+  // a failing run never reaches zero
+  const w2 = world();
+  const h2 = harness(w2);
+  h2.adapters.importModule = async () =>
+    fakeSuite(async () => {
+      throw new Error('scenario check failed: x');
+    });
+  const io2 = fakeIo();
+  const code2 = await startDirect({
+    argv: argvFor(w2),
+    adapterFactory: async () => h2.adapters,
+    io: io2,
+    exit: () => undefined,
+    setTimer: () => ({ unref() {} }),
+  });
+  assert.equal(code2, 1);
+  assert.equal(io2.exitCode, 1);
+  assert.equal(io2.out, '');
+});
+
+// ---------- review revision: absolute deadline and whole-setup tracking ----------
+
+const tick = async (n = 40) => {
+  for (let i = 0; i < n; i += 1) await new Promise((r) => setImmediate(r));
+};
+
+test('H02 absolute deadline: time spent beyond it fails the scenario even when no timer callback ever fires', async () => {
+  const where = {
+    'after the run returns': (h, clock) => async (ctx) => {
+      ctx.check('ran', true);
+      clock.t += 13 * MIN;
+    },
+    'after borrower settlement': (h, clock) => async (ctx) => {
+      ctx.check('ran', true);
+      // a tracked transaction the scenario does not await: it finishes late, after the run itself returned
+      void ctx.database.transaction(POLICY, async () => {
+        await new Promise((r) => setImmediate(r));
+        clock.t += 13 * MIN;
+      });
+    },
+  };
+  for (const [name, make] of Object.entries(where)) {
+    const w = world();
+    const clock = { t: 50_000_000 };
+    const t = manualTimers(); // no callback is ever fired
+    const h = harness(w, {
+      now: () => clock.t,
+      setTimer: t.setTimer,
+      clearTimer: t.clearTimer,
+    });
+    h.adapters.importModule = async () => fakeSuite(make(h, clock));
+    await assert.rejects(
+      () => runCli(argvFor(w), h.adapters),
+      /scenario deadline/,
+      name,
+    );
+    assert.deepEqual(h.state.scenarioIds, ['sql-schema-outbox'], name);
+    const done = journalRows(w).find((r) => r.kind === 'outcome.scenario');
+    assert.equal(done.fields.completed, false, name);
+    assert.equal(done.fields.reason, 'deadline', name);
+  }
+  // after cell closure: closing the cell (its drain) is what runs past the deadline
+  {
+    const w = world();
+    const clock = { t: 51_000_000 };
+    const t = manualTimers();
+    const h = harness(w, {
+      now: () => clock.t,
+      setTimer: t.setTimer,
+      clearTimer: t.clearTimer,
+    });
+    let drains = 0;
+    h.controller.drain = async () => {
+      drains += 1;
+      if (drains === 1) clock.t += 13 * MIN; // the first drain is the cell close
+    };
+    await assert.rejects(
+      () => runCli(argvFor(w), h.adapters),
+      /scenario deadline/,
+    );
+    assert.deepEqual(h.state.scenarioIds, ['sql-schema-outbox']);
+    const done = journalRows(w).find((r) => r.kind === 'outcome.scenario');
+    assert.deepEqual(
+      [done.fields.completed, done.fields.reason],
+      [false, 'deadline'],
+    );
+  }
+});
+
+test('H02 the scenario timer uses the ACTUAL time left after asynchronous admission, and a spent deadline never admits the scenario', async () => {
+  {
+    const w = world();
+    const clock = { t: 60_000_000 };
+    const t = manualTimers();
+    const h = harness(w, {
+      now: () => clock.t,
+      setTimer: t.setTimer,
+      clearTimer: t.clearTimer,
+    });
+    const mk = h.adapters.createScenarioContext;
+    let first = true;
+    h.adapters.createScenarioContext = async (i) => {
+      if (first) {
+        first = false;
+        clock.t += 5 * MIN; // admission work after the deadline was computed
+      }
+      return mk(i);
+    };
+    const seen = [];
+    const set = t.setTimer;
+    h.adapters.setTimer = (fn, ms) => {
+      seen.push(ms);
+      return set(fn, ms);
+    };
+    await runCli(argvFor(w), h.adapters);
+    const scenarioTimers = seen.filter((ms) => ms > MIN && ms <= 12 * MIN);
+    assert.equal(
+      scenarioTimers[0],
+      7 * MIN,
+      `first scenario: the real remainder, not 12 min (${seen.join(',')})`,
+    );
+  }
+  {
+    const w = world();
+    const clock = { t: 61_000_000 };
+    const h = harness(w, { now: () => clock.t });
+    const mk = h.adapters.createScenarioContext;
+    h.adapters.createScenarioContext = async (i) => {
+      clock.t += 13 * MIN; // admission alone outlives the scenario deadline
+      return mk(i);
+    };
+    await assert.rejects(
+      () => runCli(argvFor(w), h.adapters),
+      /scenario deadline/,
+    );
+    assert.ok(
+      !h.calls.some((c) => c.startsWith('suite-run:')),
+      'the scenario was never started',
+    );
+  }
+});
+
+test('H02 setup tracking covers pool creation, runtime identity and composition: late resources are closed and start nothing', async () => {
+  const stages = {
+    'pool creation': {
+      hang: (h, release) => {
+        h.adapters.createDatabase = () =>
+          new Promise((resolve) => {
+            release.fn = () =>
+              resolve({
+                close: async () => {
+                  h.state.dbClosed += 1;
+                },
+              });
+          });
+      },
+      neverCalled: ['runtime-identity', 'compose'],
+    },
+    'runtime identity': {
+      hang: (h, release) => {
+        h.adapters.readRuntimeIdentity = () =>
+          new Promise((resolve) => {
+            release.fn = () => resolve({ ...RUNTIME_IDENTITY });
+          });
+      },
+      neverCalled: ['compose'],
+    },
+    composition: {
+      hang: (h, release) => {
+        h.adapters.composeFixture = () =>
+          new Promise((resolve) => {
+            release.fn = () =>
+              resolve({
+                controller: null,
+                close: async () => {
+                  h.state.compClosed += 1;
+                },
+              });
+          });
+      },
+      neverCalled: ['ctx'],
+    },
+  };
+  for (const [name, stage] of Object.entries(stages)) {
+    const w = world();
+    const t = manualTimers();
+    const h = harness(w, { setTimer: t.setTimer, clearTimer: t.clearTimer });
+    const release = { fn: null };
+    stage.hang(h, release);
+    const done = runCli(argvFor(w), h.adapters);
+    done.catch(() => undefined);
+    for (let i = 0; i < 200 && release.fn === null; i += 1) await tick(1);
+    assert.ok(release.fn, `${name}: reached the hung stage`);
+    t.fireWhere((ms) => ms > 20 * MIN); // the suite budget expires while that stage is still running
+    await tick();
+    t.fireWhere(() => true); // cleanup bound: the sequence never settled
+    await assert.rejects(done, /suite-budget-exhausted/, name);
+    assert.equal(leasePhase(w), 'unresolved', name);
+    const before = h.calls.length;
+    release.fn(); // the abandoned stage finally produces its resource
+    await tick();
+    for (const c of stage.neverCalled)
+      assert.ok(
+        !h.calls.slice(before).includes(c) && !h.calls.includes(c),
+        `${name}: ${c} must not run`,
+      );
+    assert.equal(
+      h.state.dbClosed,
+      1,
+      `${name}: the late/live pool is closed exactly once`,
+    );
+    if (name === 'composition') assert.equal(h.state.compClosed, 1);
+    assert.ok(!h.calls.some((c) => c.startsWith('suite-run:')), name);
+  }
+});
+
+test('H02 a spent suite budget between setup stages refuses the next stage and closes what exists', async () => {
+  const w = world();
+  const clock = { t: 70_000_000 };
+  const h = harness(w, { now: () => clock.t });
+  const create = h.adapters.createDatabase;
+  h.adapters.createDatabase = async (...a) => {
+    const db = await create(...a);
+    clock.t += 31 * MIN;
+    return db;
+  };
+  await assert.rejects(
+    () => runCli(argvFor(w), h.adapters),
+    /suite-budget-exhausted/,
+  );
+  assert.ok(!h.calls.includes('runtime-identity'));
+  assert.ok(!h.calls.includes('compose'));
+  assert.equal(h.state.dbClosed, 1);
+  assert.equal(leasePhase(w), 'unresolved');
 });
