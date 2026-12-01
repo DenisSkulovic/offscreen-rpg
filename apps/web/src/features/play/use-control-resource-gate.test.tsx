@@ -1,13 +1,16 @@
 import type { ReactNode } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, QueryObserver } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   captureResourceGate,
   issueResourceRead,
   observeResourceRefusal,
+  recoverResource,
   type PlayAdmission,
 } from '@/src/shared/api/resource-read-authority';
+import { queryKeys } from '@/src/shared/api/query-keys';
+import { playStorySnapshotQueryOptions } from '@/src/shared/api/story-snapshot-query';
 import { OwnerFenceContext } from '@/src/shared/api/web-owner';
 import {
   deferred,
@@ -18,6 +21,7 @@ import { makeCampaign } from '@/src/test/campaign-fixtures';
 import { fixtureIds, makeStorySnapshot } from '@/src/test/story-fixtures';
 import { useControlCommand } from './use-control-command';
 import { usePresetSave } from './use-preset-save';
+import { useResolutionRecovery } from './resolution-recovery';
 
 const viewerId = 'viewer-control';
 const storyId = fixtureIds.storyId;
@@ -241,5 +245,212 @@ describe('usePresetSave custody (PX-E1-06 T03)', () => {
     act(() => result.current.save({ name: 'n', creative }));
     await waitFor(() => expect(result.current.message).toBe('Private preset saved.'));
     expect(puts()).toHaveLength(1);
+  });
+});
+
+
+async function openObserver() {
+  const obs = new QueryObserver(
+    owner.queryClient,
+    playStorySnapshotQueryOptions(owner.capture, viewerId, storyId),
+  );
+  const unsub = obs.subscribe(() => {});
+  await vi.waitFor(() => expect(obs.getCurrentResult().isSuccess).toBe(true));
+  return { obs, unsub };
+}
+let snapshotVersion = 1;
+/** Actual committed recovery: real observer refetch through recoverResource. */
+async function recoverRoot(obs: QueryObserver<any, any, any, any, any>) {
+  snapshotVersion += 1;
+  const ok = await recoverResource(owner.queryClient, ref, owner.capture, (o) =>
+    obs.refetch(o),
+  );
+  expect(ok).toBe(true);
+}
+const snapshotReply = (): Reply => ({
+  status: 200,
+  body: makeStorySnapshot({ viewVersion: snapshotVersion }),
+});
+
+describe('owner controllers mounted incarnation (PX-E1-R01 T02)', () => {
+  const cacheKey = () => queryKeys.storySnapshot(viewerId, storyId);
+  const mountControl = (initial: PlayAdmission = gate()) =>
+    renderHook(
+      (p: { admission: PlayAdmission }) =>
+        useControlCommand({ viewerId, storyId, admission: p.admission }),
+      { wrapper, initialProps: { admission: initial } },
+    );
+  const mountPreset = (initial: PlayAdmission = gate()) =>
+    renderHook(
+      (p: { admission: PlayAdmission }) => usePresetSave(viewerId, p.admission),
+      { wrapper, initialProps: { admission: initial } },
+    );
+  const mountRecovery = (onSnapshot = vi.fn(), initial: PlayAdmission = gate()) => {
+    const view = renderHook(
+      (p: { admission: PlayAdmission }) =>
+        useResolutionRecovery({ viewerId, storyId, onSnapshot, admission: p.admission }),
+      { wrapper, initialProps: { admission: initial } },
+    );
+    return { onSnapshot, ...view };
+  };
+
+  it.each([
+    ['success', { status: 200, body: makeStorySnapshot({ viewVersion: 9 }) }],
+    ['conflict', { status: 409, body: { code: 'conflict' } }],
+  ])('control: a late %s after unmount writes no cache and reads nothing', async (_n, late: Reply) => {
+    const hold = deferred<Reply>();
+    route = (c) => (c.method === 'PUT' ? hold.promise : { status: 500 });
+    const { result, unmount } = mountControl();
+    act(() => result.current.submit(input));
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    unmount();
+    hold.resolve(late);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(owner.queryClient.getQueryData(cacheKey())).toBeUndefined();
+    expect(calls.filter((c) => c.method === 'GET')).toHaveLength(0);
+  });
+
+  it('control: an old handler after unmount is refused before transport; a hidden mounted controller still settles', async () => {
+    const a = mountControl();
+    const oldSubmit = a.result.current.submit;
+    a.unmount();
+    act(() => oldSubmit(input));
+    expect(puts()).toHaveLength(0);
+    const hold = deferred<Reply>();
+    route = () => hold.promise;
+    const b = mountControl();
+    act(() => b.result.current.submit(input));
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    modeOpen = false;
+    hold.resolve({ status: 200, body: makeStorySnapshot({ viewVersion: 9 }) });
+    await waitFor(() => expect(b.result.current.hasFrozen).toBe(false));
+    expect(owner.queryClient.getQueryData(cacheKey())).toBeDefined();
+  });
+
+  it('control: committed observer recovery then deliberate retry resends the original id once', async () => {
+    snapshotVersion = 1;
+    const hold = deferred<Reply>();
+    let n = 0;
+    route = (c) => {
+      if (c.method !== 'PUT') return snapshotReply();
+      n += 1;
+      return n === 1 ? hold.promise : { status: 429 };
+    };
+    const { obs, unsub } = await openObserver();
+    const { result, rerender } = mountControl();
+    act(() => result.current.submit(input));
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    closeGate();
+    hold.resolve({ status: 200, body: makeStorySnapshot({ viewVersion: 99 }) });
+    await waitFor(() => expect(result.current.canRetrySame).toBe(true));
+    const oldRetry = result.current.retryFrozen;
+    await recoverRoot(obs);
+    act(() => oldRetry());
+    expect(puts()).toHaveLength(1);
+    rerender({ admission: gate() });
+    const fresh = result.current.retryFrozen;
+    act(() => {
+      fresh();
+      fresh();
+    });
+    await waitFor(() => expect(puts()).toHaveLength(2));
+    expect(puts()[1]!.path).toBe(puts()[0]!.path);
+    expect(puts()[1]!.body).toEqual(puts()[0]!.body);
+    unsub();
+  });
+
+  it('preset: a late success after unmount invalidates nothing; old handler refused', async () => {
+    const hold = deferred<Reply>();
+    route = () => hold.promise;
+    const invalidate = vi.spyOn(owner.queryClient, 'invalidateQueries');
+    const { result, unmount } = mountPreset();
+    act(() => result.current.save({ name: 'n', creative }));
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    const id = puts()[0]!.path.split('/').at(-1)!;
+    const oldSave = result.current.save;
+    unmount();
+    hold.resolve({ status: 200, body: { id, name: 'n', creative } });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(invalidate).not.toHaveBeenCalled();
+    act(() => oldSave({ name: 'n', creative }));
+    expect(puts()).toHaveLength(1);
+  });
+
+  it('preset: committed observer recovery then retry reuses the frozen id once', async () => {
+    snapshotVersion = 1;
+    const hold = deferred<Reply>();
+    let n = 0;
+    route = (c) => {
+      if (c.method !== 'PUT') return snapshotReply();
+      n += 1;
+      return n === 1 ? hold.promise : { status: 429 };
+    };
+    const { obs, unsub } = await openObserver();
+    const { result, rerender } = mountPreset();
+    act(() => result.current.save({ name: 'n', creative }));
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    const id = puts()[0]!.path.split('/').at(-1)!;
+    closeGate();
+    hold.resolve({ status: 200, body: { id, name: 'n', creative } });
+    await waitFor(() => expect(result.current.canRetry).toBe(true));
+    const oldRetry = result.current.retry;
+    await recoverRoot(obs);
+    act(() => oldRetry());
+    expect(puts()).toHaveLength(1);
+    rerender({ admission: gate() });
+    const fresh = result.current.retry;
+    act(() => {
+      fresh();
+      fresh();
+    });
+    await waitFor(() => expect(puts()).toHaveLength(2));
+    expect(puts()[1]!.path).toBe(puts()[0]!.path);
+    expect(puts()[1]!.body).toEqual(puts()[0]!.body);
+    unsub();
+  });
+
+  it.each([
+    ['retry', true],
+    ['refresh', false],
+  ])('recovery %s: a late completion after unmount never writes or clears', async (_n, isRetry) => {
+    const hold = deferred<Reply>();
+    route = () => hold.promise;
+    const { result, unmount, onSnapshot } = mountRecovery();
+    act(() => {
+      void result.current.act(isRetry);
+    });
+    await waitFor(() => expect(calls).toHaveLength(1));
+    unmount();
+    hold.resolve({ status: 200, body: makeStorySnapshot({ viewVersion: 9 }) });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(onSnapshot).not.toHaveBeenCalled();
+  });
+
+  it('recovery: a retry refused in flight keeps the same retry id for the deliberate retry after committed recovery', async () => {
+    snapshotVersion = 1;
+    const hold = deferred<Reply>();
+    let n = 0;
+    route = (c) => {
+      if (c.method !== 'PUT') return snapshotReply();
+      n += 1;
+      return n === 1 ? hold.promise : { status: 200, body: makeStorySnapshot({ viewVersion: 120 }) };
+    };
+    const { obs, unsub } = await openObserver();
+    const { result, rerender, onSnapshot } = mountRecovery();
+    act(() => {
+      void result.current.act(true);
+    });
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    closeGate();
+    hold.resolve({ status: 200, body: makeStorySnapshot({ viewVersion: 99 }) });
+    await waitFor(() => expect(result.current.pending).toBe(false));
+    expect(onSnapshot).not.toHaveBeenCalled();
+    await recoverRoot(obs);
+    rerender({ admission: gate() });
+    await act(async () => result.current.act(true));
+    expect(puts()).toHaveLength(2);
+    expect(puts()[1]!.path).toBe(puts()[0]!.path);
+    expect(onSnapshot).toHaveBeenCalledTimes(1);
+    unsub();
   });
 });

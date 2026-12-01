@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { StorySnapshot } from '@offscreen/story-interface/stories';
 import {
@@ -44,10 +44,24 @@ export function useResolutionRecovery({
   const [error, setError] = useState('');
   const retryId = useRef<string | null>(null);
   const attemptRef = useRef<object | null>(null);
+  /** Mounted-controller lifetime generation; null while unmounted. */
+  const mountRef = useRef<object | null>(null);
+  useEffect(() => {
+    const generation = {};
+    mountRef.current = generation;
+    return () => {
+      if (mountRef.current === generation) {
+        mountRef.current = null;
+      }
+      attemptRef.current = null;
+      retryId.current = null;
+    };
+  }, [viewerId, storyId]);
 
   const act = useCallback(
     async (retry: boolean, canRetry = true) => {
-      if (attemptRef.current || (retry && !canRetry)) {
+      const mount = mountRef.current;
+      if (!mount || attemptRef.current || (retry && !canRetry)) {
         return;
       }
       // Invocation check with this render's admission; an old closure is refused.
@@ -69,8 +83,12 @@ export function useResolutionRecovery({
       attemptRef.current = attempt;
       const owner = capture;
       const stillMine = () =>
-        attemptRef.current === attempt && fence.isCurrent(owner);
+        mountRef.current === mount &&
+        attemptRef.current === attempt &&
+        fence.isCurrent(owner);
       const originalOpen = () => {
+        // Exact incarnation, attempt and owner, then the original resource token.
+        if (!stillMine()) throw new WebOwnerInactive('Recovery attempt is stale');
         if (!admission) return;
         if (!admission.root) throw new WebOwnerInactive('Gate closed');
         assertResourceGate(queryClient, admission.root);

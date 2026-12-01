@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   allocateStorySnapshotEpoch,
@@ -49,6 +49,8 @@ type FrozenCampaignEnvelope = {
 type Attempt = {
   envelope: FrozenCampaignEnvelope;
   admission: CampaignAdmission | undefined;
+  /** Mount generation that created the attempt; cleanup invalidates it. */
+  mount: object;
 };
 
 export type CampaignAdmission = { viewerId: string; gate: PlayAdmission };
@@ -67,11 +69,25 @@ export function useCampaignCommand(
   const saved = useRef<FrozenCampaignEnvelope | null>(null);
   /** Synchronous exclusion authority, held through every async continuation. */
   const attemptRef = useRef<Attempt | null>(null);
+  /** Mounted-controller lifetime generation; null while unmounted. */
+  const mountRef = useRef<object | null>(null);
+  useEffect(() => {
+    const generation = {};
+    mountRef.current = generation;
+    return () => {
+      if (mountRef.current === generation) {
+        mountRef.current = null;
+      }
+      attemptRef.current = null;
+      saved.current = null;
+    };
+  }, [storyId]);
   const [message, setMessage] = useState('');
   const [retry, setRetry] = useState(false);
 
   const isActive = (capture: OwnerCapture) => fence.isCurrent(capture);
   const mine = (attempt: Attempt) =>
+    mountRef.current === attempt.mount &&
     attemptRef.current === attempt &&
     saved.current === attempt.envelope &&
     isActive(attempt.envelope.capture);
@@ -105,7 +121,7 @@ export function useCampaignCommand(
       const { envelope } = attempt;
       const { capture } = envelope;
       // Immediately before the actual transport.
-      if (!admitted(attempt.admission)) {
+      if (!mine(attempt) || !admitted(attempt.admission)) {
         throw new WebOwnerInactive('Campaign admission is closed');
       }
       // Allocated immediately before the actual PUT, under the frozen capture.
@@ -201,7 +217,8 @@ export function useCampaignCommand(
 
   function send(route?: string, body?: unknown) {
     // Ref, not React pending state, is the exclusion authority.
-    if (attemptRef.current || (route && saved.current)) {
+    const mount = mountRef.current;
+    if (!mount || attemptRef.current || (route && saved.current)) {
       return;
     }
     if (!admitted(admission)) {
@@ -237,7 +254,7 @@ export function useCampaignCommand(
     } else {
       return;
     }
-    const attempt: Attempt = { envelope, admission };
+    const attempt: Attempt = { envelope, admission, mount };
     attemptRef.current = attempt;
     saved.current = envelope;
     setRetry(false);
