@@ -350,9 +350,16 @@ export function classifyRetainedRsc(e) {
     return { pass: false, reason: 'rsc-no-target' };
   if (e.target.negative !== true)
     return { pass: false, reason: 'rsc-old-owner' };
-  if (e.retainedShellObserved !== true)
+  // Positive old-document observation with the same document ID; safe entry or zero mounts
+  // alone is never shell proof.
+  if (
+    typeof e.retainedDocId !== 'string' ||
+    e.retainedDocId.length === 0 ||
+    e.docAtResponse !== e.retainedDocId
+  )
     return { pass: false, reason: 'shell-not-retained' };
-  if (e.sameDocument !== true) return { pass: false, reason: 'shell-replaced' };
+  if (e.docAfterSettle !== e.retainedDocId)
+    return { pass: false, reason: 'shell-replaced' };
   if (!Array.isArray(e.mounts) || e.mounts.length !== 0)
     return { pass: false, reason: 'retained-mount' };
   if (e.safeEntry !== true) return { pass: false, reason: 'no-safe-entry' };
@@ -538,11 +545,15 @@ async function retainedReplacement(chromium, origin, o) {
     const request = await req;
     const response = await res;
     const finishedError = await response.finished();
+    // Positive old-document observation at response delivery, before any navigation.
+    const docAtResponse = await page
+      .evaluate(() => window.__d08Doc)
+      .catch(() => null);
     await new Promise((r) => setTimeout(r, SETTLE_MS));
     const mounts = reports.filter((r) => r.docId === retainedDoc);
-    const sameDocument =
-      (await page.evaluate(() => window.__d08Doc).catch(() => null)) ===
-      retainedDoc;
+    const docAfterSettle = await page
+      .evaluate(() => window.__d08Doc)
+      .catch(() => null);
     const safeEntry = await page
       .waitForURL(`**${SAFE_ENTRY}**`, { timeout: WAIT_MS })
       .then(() => true)
@@ -563,8 +574,9 @@ async function retainedReplacement(chromium, origin, o) {
         positive: captured?.flags[o.toOwner.toLowerCase()] === true,
         negative: captured?.flags[other] === false,
       },
-      retainedShellObserved: sameDocument || mounts.length === 0,
-      sameDocument: sameDocument || safeEntry,
+      retainedDocId: retainedDoc,
+      docAtResponse,
+      docAfterSettle,
       mounts,
       safeEntry,
       freshPositive:
@@ -576,6 +588,147 @@ async function retainedReplacement(chromium, origin, o) {
   } finally {
     await browser.close();
   }
+}
+
+/* ------------------------- controlled client contrast (NOT native ingress) -- */
+
+export const CLIENT_CONTRAST_LABEL = 'controlled-client-contrast';
+export const CLIENT_REFUSED_TEXT = 'Temporarily unavailable';
+const MARKER_HEADER = 'x-offscreen-web-protocol';
+
+/**
+ * Controlled deliveries to the REAL browser client (the shipped `decodeD08Response` path of
+ * the fixture view). The request marker proves nothing about response markers, so unmarked,
+ * malformed, HTML and bodyless 304 responses are fulfilled by interception. Results are
+ * labelled as controlled client contrast; they are never native ingress proof.
+ */
+export const CLIENT_CONTRAST_CASES = Object.freeze({
+  malformed: (tag) => ({
+    status: 200,
+    headers: {
+      [MARKER_HEADER]: '1',
+      'x-offscreen-owner': tag,
+      'content-type': CONTENT_TYPE,
+    },
+    body: '{"fixtureId":',
+  }),
+  unmarked: (tag) => ({
+    status: 200,
+    headers: { 'x-offscreen-owner': tag, 'content-type': CONTENT_TYPE },
+    body: JSON.stringify(ALPHA_BODY),
+  }),
+  html: (tag) => ({
+    status: 200,
+    headers: {
+      [MARKER_HEADER]: '1',
+      'x-offscreen-owner': tag,
+      'content-type': 'text/html; charset=utf-8',
+    },
+    body: '<html></html>',
+  }),
+  'not-modified': (tag) => ({
+    status: 304,
+    headers: {
+      [MARKER_HEADER]: '1',
+      'x-offscreen-owner': tag,
+      'content-type': CONTENT_TYPE,
+    },
+  }),
+});
+
+/** Pure verdict: refused (protocol) with no success, no shell/owner retirement, no cookie change. */
+export function classifyClientContrast(e) {
+  return (
+    isObj(e) &&
+    e.label === CLIENT_CONTRAST_LABEL &&
+    e.intercepted === true &&
+    e.fulfilled === true &&
+    e.shown === CLIENT_REFUSED_TEXT &&
+    typeof e.docBefore === 'string' &&
+    e.docBefore.length > 0 &&
+    e.docAfter === e.docBefore &&
+    e.pathname === FIXTURE_PAGE &&
+    e.ownerShellPresent === true &&
+    Array.isArray(e.mounts) &&
+    e.mounts.length === 0 &&
+    typeof e.cookiesBefore === 'string' &&
+    e.cookiesAfter === e.cookiesBefore
+  );
+}
+
+async function clientContrastCase(chromium, origin, o) {
+  const reports = [];
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext();
+    await context.addCookies(cookiesFromHeader(o.cookie, origin));
+    await installObserver(context, o.canary, reports);
+    const page = await context.newPage();
+    const spec = CLIENT_CONTRAST_CASES[o.caseId](o.tag);
+    let intercepted = false;
+    let fulfilled = false;
+    await page.route(
+      (url) => url.pathname === WEB_ROUTES.alpha,
+      async (route) => {
+        intercepted = true;
+        await route.fulfill(spec);
+        fulfilled = true;
+      },
+    );
+    await page.goto(`${origin}${FIXTURE_PAGE}`);
+    await page.getByText(o.canary.A).first().waitFor({ timeout: WAIT_MS });
+    const docBefore = await page.evaluate(() => window.__d08Doc);
+    const cookiesBefore = JSON.stringify(
+      (await context.cookies()).map((c) => [c.name, c.value]),
+    );
+    await page.evaluate(() => window.__d08Reset());
+    reports.length = 0;
+    await page.getByRole('button', { name: 'Read alpha' }).click();
+    await page
+      .waitForFunction(
+        () =>
+          document.querySelector('[data-testid="d08-alpha"]')?.textContent ===
+          'Temporarily unavailable',
+        undefined,
+        { timeout: WAIT_MS },
+      )
+      .catch(() => null);
+    await new Promise((r) => setTimeout(r, 300));
+    const shown = await page.evaluate(
+      () =>
+        document.querySelector('[data-testid="d08-alpha"]')?.textContent ?? '',
+    );
+    const docAfter = await page.evaluate(() => window.__d08Doc);
+    const html = await page.content();
+    const cookiesAfter = JSON.stringify(
+      (await context.cookies()).map((c) => [c.name, c.value]),
+    );
+    return {
+      label: CLIENT_CONTRAST_LABEL,
+      intercepted,
+      fulfilled,
+      shown,
+      docBefore,
+      docAfter,
+      pathname: new URL(page.url()).pathname,
+      ownerShellPresent: canaryFlags(html, o.canary).a === true,
+      mounts: reports.filter((r) => r.docId === docBefore),
+      cookiesBefore,
+      cookiesAfter,
+    };
+  } finally {
+    await browser.close();
+  }
+}
+
+/** Runs the four fixed controlled cases; returns booleans keyed by case id only. */
+export async function proveClientContrast(chromium, origin, o) {
+  const out = {};
+  for (const caseId of Object.keys(CLIENT_CONTRAST_CASES)) {
+    const e = await clientContrastCase(chromium, origin, { ...o, caseId });
+    out[`client-contrast-${caseId}`] = classifyClientContrast(e);
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------- the driver -- */
@@ -800,6 +953,14 @@ export async function proveHttpAndBrowser(scope, fixture, io) {
       'a1-tag-a2-cookie-409-again',
       ref(await call('alpha', { cookie: cookies.A2, tag: tags.A1 }), 409),
     );
+
+    // Controlled client contrast (not native ingress): real client refuses bad deliveries.
+    const contrast = await proveClientContrast(io.chromium, origin, {
+      cookie: cookies.A1,
+      tag: tags.A1,
+      canary,
+    });
+    for (const [id, ok] of Object.entries(contrast)) record(id, ok);
 
     // Orchestrator-admitted expiry and revocation, actual captured sessions only.
     order.enter('expire-a1');

@@ -582,3 +582,53 @@ test('lock acquisition failure stops with no effect', async () => {
     false,
   );
 });
+
+test('dbOp creates one deadlineAt=now+30000 before observation; same value and same clock to scope and exec', async () => {
+  let t = 5_000;
+  const clock = () => t;
+  const seen = [];
+  const h = harness({
+    exec: (request, opts) => {
+      if (request.op !== 'preflight') return undefined;
+      seen.push(['exec', opts.deadlineAt, opts.io.now === clock]);
+      opts.io.observe(opts.deadlineAt);
+      return undefined;
+    },
+  });
+  const base = h.io.observeScope;
+  h.io.now = clock;
+  h.io.fixtureIo = { now: clock };
+  h.io.observeScope = (plan, deadlineAt) => {
+    seen.push(['observe', deadlineAt]);
+    t += 10;
+    return base(plan);
+  };
+  await runNative(PLAN, h.io);
+  const pre = seen.filter(
+    (s, i) =>
+      s[0] === 'exec' || seen[i + 1]?.[0] === 'exec' || s[0] === 'observe',
+  );
+  const execIdx = seen.findIndex((s) => s[0] === 'exec');
+  assert.ok(execIdx > 0);
+  // The observation immediately before exec and the observe through the exec io
+  // carry the exec deadline, which is clock-at-op-start + 30000.
+  const dl = seen[execIdx][1];
+  assert.equal(Number.isFinite(dl), true);
+  assert.equal(seen[execIdx - 1][1], dl);
+  assert.equal(seen[execIdx + 1][1], dl);
+  assert.equal(seen[execIdx][2], true);
+  assert.ok(pre.length > 0);
+  assert.equal((dl - 30_000) % 10, 0);
+});
+
+test('runner refuses a different clock for runner and fixtureIo', async () => {
+  const h = harness();
+  h.io.now = () => 1;
+  h.io.fixtureIo = { now: () => 1 };
+  const out = await runNative(PLAN, h.io);
+  assert.equal(out.reason, 'clock-mismatch');
+  assert.equal(
+    h.calls.some((c) => /^(exec|cli|observe)/.test(c)),
+    false,
+  );
+});

@@ -8,8 +8,11 @@ import test from 'node:test';
 import {
   ALPHA_BODY,
   BETA_BODY,
+  CLIENT_CONTRAST_LABEL,
+  CLIENT_REFUSED_TEXT,
   CONTENT_TYPE,
   DEFAULT_CANARY,
+  classifyClientContrast,
   RAW_CASES,
   classifyAnyRefusal,
   classifyNoRenewal,
@@ -104,8 +107,9 @@ const goodRsc = () => ({
   prefetch: false,
   captured: { method: 'GET', status: 200 },
   target: { positive: true, negative: true },
-  retainedShellObserved: true,
-  sameDocument: true,
+  retainedDocId: 'doc-1',
+  docAtResponse: 'doc-1',
+  docAfterSettle: 'doc-1',
   mounts: [],
   safeEntry: true,
   freshPositive: true,
@@ -181,8 +185,16 @@ test('retained-shell RSC: only a fully observed retained shell may PASS', () => 
     [{ finishedError: 'x' }, 'rsc-delivery'],
     [{ target: { positive: false, negative: true } }, 'rsc-no-target'],
     [{ target: { positive: true, negative: false } }, 'rsc-old-owner'],
-    [{ retainedShellObserved: false }, 'shell-not-retained'],
-    [{ sameDocument: false }, 'shell-replaced'],
+    [{ docAtResponse: null }, 'shell-not-retained'],
+    [{ docAtResponse: 'doc-2' }, 'shell-not-retained'],
+    [{ retainedDocId: '', docAtResponse: '' }, 'shell-not-retained'],
+    [{ docAfterSettle: null }, 'shell-replaced'],
+    [{ docAfterSettle: 'doc-2' }, 'shell-replaced'],
+    // safe entry alone / zero mounts alone are not shell proof
+    [
+      { docAtResponse: null, docAfterSettle: null, safeEntry: true, mounts: [] },
+      'shell-not-retained',
+    ],
     [{ mounts: [{ docId: 'd', owner: 'B' }] }, 'retained-mount'],
     [{ safeEntry: false }, 'no-safe-entry'],
     [{ freshPositive: false }, 'fresh-negative'],
@@ -273,7 +285,7 @@ test('mutation and session-state guards plus ordering', () => {
 
 /* --------------------------- full driver against FAKE fetch and FAKE browser */
 
-function fakeWorld({ rsc = 'good', expire, revoke } = {}) {
+function fakeWorld({ rsc = 'good', expire, revoke, client = 'refuse' } = {}) {
   const state = { A1: 'valid', A2: 'valid', B1: 'valid' };
   const calls = [];
   const keyOf = (cookie) =>
@@ -367,7 +379,7 @@ function fakeWorld({ rsc = 'good', expire, revoke } = {}) {
     launch: async () => {
       launches += 1;
       events.push('launch');
-      return fakeBrowser(rsc, events);
+      return fakeBrowser(rsc, events, client);
     },
   };
   return {
@@ -383,9 +395,11 @@ function fakeWorld({ rsc = 'good', expire, revoke } = {}) {
   };
 }
 
-function fakeBrowser(rsc, events) {
+function fakeBrowser(rsc, events, client = 'refuse') {
   let cookie = '';
   let doc = 'doc-1';
+  let shown = 'Alpha fixture';
+  let url = 'http://127.0.0.1:4321/d08-fixture';
   const keyNow = () =>
     Object.keys(COOKIES).find((k) => COOKIES[k].endsWith(cookie));
   return {
@@ -395,6 +409,7 @@ function fakeBrowser(rsc, events) {
         cookie = c[0].value;
       },
       clearCookies: async () => {},
+      cookies: async () => [{ name: 'p.session_token', value: cookie }],
       exposeFunction: async () => {},
       addInitScript: async () => {},
       newPage: async () => {
@@ -413,7 +428,10 @@ function fakeBrowser(rsc, events) {
               if (rsc !== 'none') doc = rsc === 'replaced' ? 'doc-2' : doc;
             },
           }),
-          evaluate: async () => doc,
+          evaluate: async (fn) =>
+            String(fn).includes('d08-alpha') ? shown : doc,
+          url: () => url,
+          waitForFunction: async () => {},
           waitForURL: async () => {},
           waitForRequest: async () =>
             rsc === 'none'
@@ -427,6 +445,32 @@ function fakeBrowser(rsc, events) {
         const original = page.getByRole;
         page.getByRole = (...a) => {
           const b = original(...a);
+          if (a[1]?.name === 'Read alpha')
+            return {
+              click: async () => {
+                events.push('client-contrast');
+                await handler({
+                  request: () => ({
+                    url: () =>
+                      'http://127.0.0.1:4321/api/application/v1/fixtures/alpha',
+                    headers: () => ({}),
+                    method: () => 'GET',
+                  }),
+                  fulfill: async (spec) => {
+                    events.push(`deliver:${spec.status}`);
+                    events.push(
+                      `marker:${spec.headers['x-offscreen-web-protocol'] ?? 'absent'}`,
+                    );
+                    if (client === 'success') shown = 'Alpha fixture OK';
+                    else if (client === 'retire') {
+                      shown = 'Temporarily unavailable';
+                      doc = 'doc-retired';
+                      url = 'http://127.0.0.1:4321/stories';
+                    } else shown = 'Temporarily unavailable';
+                  },
+                });
+              },
+            };
           return {
             click: async () => {
               if (handler && rsc !== 'none')
@@ -488,6 +532,66 @@ test('driver: both C2 replacements precede expiry; no second A2 consume; no secr
   assert.equal(clicks, 2, 'both C2 replacements before expiry');
   assert.ok(w.events.indexOf('expire') < w.events.indexOf('revoke'));
   assert.equal(r.cases['a2-fresh-positive'], true);
+});
+
+test('driver C5: controlled client contrast delivers four bad responses, client refuses, labelled not native', async () => {
+  const w = fakeWorld();
+  const r = await proveHttpAndBrowser(SCOPE, FIXTURE, w);
+  assert.equal(r.ok, true, r.reason);
+  for (const id of ['malformed', 'unmarked', 'html', 'not-modified'])
+    assert.equal(r.cases[`client-contrast-${id}`], true, id);
+  assert.deepEqual(
+    w.events.filter((e) => e.startsWith('deliver:')),
+    ['deliver:200', 'deliver:200', 'deliver:200', 'deliver:304'],
+  );
+  assert.equal(w.events.filter((e) => e === 'marker:absent').length, 1);
+  assert.equal(CLIENT_CONTRAST_LABEL, 'controlled-client-contrast');
+  assert.ok(
+    w.events.indexOf('client-contrast') < w.events.indexOf('expire'),
+    'contrast precedes expiry',
+  );
+});
+
+test('driver C5 negative: client treating unmarked/HTML/304 as success, or retiring the shell, FAILS', async () => {
+  for (const client of ['success', 'retire']) {
+    const w = fakeWorld({ client });
+    const r = await proveHttpAndBrowser(SCOPE, FIXTURE, w);
+    assert.equal(r.ok, false, client);
+    assert.equal(r.reason, 'client-contrast-malformed');
+    assert.ok(!w.events.includes('expire'));
+  }
+});
+
+test('classifyClientContrast: each missing refusal property fails', () => {
+  const good = {
+    label: CLIENT_CONTRAST_LABEL,
+    intercepted: true,
+    fulfilled: true,
+    shown: CLIENT_REFUSED_TEXT,
+    docBefore: 'd',
+    docAfter: 'd',
+    pathname: '/d08-fixture',
+    ownerShellPresent: true,
+    mounts: [],
+    cookiesBefore: 'x',
+    cookiesAfter: 'x',
+  };
+  assert.ok(classifyClientContrast(good));
+  for (const patch of [
+    { label: 'native-ingress' },
+    { intercepted: false },
+    { fulfilled: false },
+    { shown: 'Alpha fixture' },
+    { shown: 'Not available' },
+    { docAfter: 'e' },
+    { pathname: '/stories' },
+    { ownerShellPresent: false },
+    { mounts: [{}] },
+    { cookiesAfter: 'y' },
+    { docBefore: '', docAfter: '' },
+  ])
+    assert.ok(!classifyClientContrast({ ...good, ...patch }), JSON.stringify(patch));
+  assert.ok(!classifyClientContrast(null));
 });
 
 test('driver: expiry/revocation callbacks that fail or mismatch stop with static reason', async () => {

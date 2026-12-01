@@ -14,6 +14,7 @@ import { pathToFileURL } from 'node:url';
 import {
   execNativeFixture,
   observeNativeScope,
+  OVERALL_DEADLINE_MS,
   readNativePlan,
   writeRunReceipt,
   initialRunReceipt,
@@ -97,10 +98,15 @@ export async function runNative(plan, io) {
     io.event?.(code);
   };
   const execFixture = io.execFixture ?? execNativeFixture;
-  const observeScope = () =>
+  // One injected monotonic clock shared by runner, scope and host (C4).
+  const clock = io.now ?? io.fixtureIo?.now ?? (() => performance.now());
+  const clockBad =
+    (io.now && io.fixtureIo?.now && io.now !== io.fixtureIo.now) ||
+    (io.scopeIo?.now && io.scopeIo.now !== clock);
+  const observeScope = (deadlineAt) =>
     io.observeScope
-      ? io.observeScope(plan)
-      : observeNativeScope(plan, io.scopeIo);
+      ? io.observeScope(plan, deadlineAt)
+      : observeNativeScope(plan, { ...io.scopeIo, now: clock }, deadlineAt);
   const receiptPath = io.receiptPath(plan);
   const persist = (prior, next, opts = {}) =>
     writeRunReceipt(receiptPath, prior, next, {
@@ -141,8 +147,8 @@ export async function runNative(plan, io) {
     }
     return r;
   };
-  const observe = (expectMode) => {
-    const scope = observeScope();
+  const observe = (expectMode, deadlineAt) => {
+    const scope = observeScope(deadlineAt);
     if (!scope.ok) return stop(scope.reason);
     if (expectMode && scope.mode !== expectMode) stop('mode-mismatch');
     ctx.scope = scope;
@@ -150,13 +156,16 @@ export async function runNative(plan, io) {
   };
   const execIo = () => ({
     ...io.fixtureIo,
-    observe: () => observeScope(),
+    now: clock,
+    observe: (deadlineAt) => observeScope(deadlineAt),
     writeReceipt: (p, n, o) => persist(p, n, o),
   });
   /** One gated fixture op: fresh scope, no retry, uncertainty retained. */
   const dbOp = async (request, expectMode, onFaultLocked) => {
-    const scope = observe(expectMode);
+    const deadlineAt = clock() + OVERALL_DEADLINE_MS;
+    const scope = observe(expectMode, deadlineAt);
     const r = await execFixture(scope, request, {
+      deadlineAt,
       plan,
       receiptPath,
       priorReceipt: ctx.receipt,
@@ -176,6 +185,7 @@ export async function runNative(plan, io) {
 
   let outcome;
   try {
+    if (clockBad) stop('clock-mismatch');
     await take();
     // Existing receipt: only a complete one may repeat read-only absence proof.
     const existing = await io.readReceipt();
