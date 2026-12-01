@@ -1,6 +1,6 @@
 # IF-E1-18 | Assigned proof
 
-Planning only. Everything below NOT RUN. No live resource or funded authority commissioned.
+Assigned proof matrix (planned). Actual offline results are in the closure sections below; every SQL/native boundary remains NOT RUN. No live resource or funded authority.
 
 | Boundary | Positive | Discriminating negative | Owner |
 | --- | --- | --- | --- |
@@ -20,3 +20,24 @@ Added 25th segment `historical-import/history-projection` (fresh owned fixture a
 Offline proof: `qualify.test.mjs` (fake-backed registry, arithmetic, source structure and fake-q case shape with discriminating negatives). Count updates 24 -> 25 (and fixture/rm/create counts 25 -> 26 with the native ledger fixture; ordinal acquire counts +1 where historical-import precedes composite). These are not SQL proof.
 
 NOT RUN: all 25 SQL segments, including history-projection; all native groups; closure battery (parent-owned).
+
+## Final closure battery (offline source proof only, 2026-12-01)
+Worktree `offscreen-rpg-if-e1-18`, source HEAD `b1dd39353` (T01 `4a6d211cb`, T02 `c7d5419cf`, T03 `db491e3a9`, T04 `4531c36b0`, T05 `731b2ed57`, T06 b1dd39353). Parent-run; workers' claims re-run independently. Observed model: Sonnet 5.5.
+
+| Command | Exit | Result |
+|---|---|---|
+| turbo build (usage-custody, inference-custody-cli, inference, agent-core, agent-worker, db-migrations, with dependencies) | 0 | 25/25 |
+| `pnpm --filter @offscreen/usage-policy test` | 0 | 35/35 |
+| `pnpm --filter @offscreen/usage-custody test` | 0 | 197/197 (was 155) |
+| `pnpm --filter @offscreen/inference test` | 0 | 99/99 |
+| `pnpm --filter @offscreen/agent-core test` | 0 | 43/43 |
+| `pnpm --filter @offscreen/inference-custody-cli test` | 0 | 10/10 |
+| `pnpm --filter @offscreen/agent-worker test` | 1 then 0 | first run 171/172: stale cached bundle-receipt (same diagnosed artifact as IF-E1-17); after `turbo run build --filter=@offscreen/agent-worker --force` 172/172 |
+| cross openrouter-settlement + recovery-lookup | 0 | 3/3 |
+| `qualify.test.mjs` | 0 | 112/112 |
+| db-migrations check:history / check:schema | 0 / 0 | PASS |
+| `node --check` fixture-db, sql-cases, native-cases, qualify, qualify.test; `git diff --check` | 0 | |
+
+Task dispositions: T01–T06 done (offline). No production visibility widened; no migration; no live resource.
+NOT RUN: all 25 SQL segments (including history-projection) and 5 native groups against real Docker/PostgreSQL/Temporal; funded runs. P01 remains pending (IF-E1-19).
+Held/unverified live assumptions: plan entries expose definitionRevision == version and scope 'platform'; scope-snapshot JSON round-trips through the resolver; closed operation state 'closed'; admin role can read drizzle.__drizzle_migrations; generation.attemptId non-null on real legacy rows (stricter positive-fact rule); lookup receipt requires outcome failed-known-usage. Untested branches: second-active-operation conflict in dispatch; operator publication crossing is source-asserted. verifyRetirementQuiescence still reads legacy rows without the frozen verifier (IF-E1-19).
