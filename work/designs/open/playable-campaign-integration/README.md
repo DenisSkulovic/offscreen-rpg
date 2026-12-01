@@ -17,10 +17,10 @@ Prefer an explicitly selected, fail-closed renewed narrative profile using the e
 
 ## 3. Current design route
 
-[AUTHOR-DEFENSE](AUTHOR-DEFENSE.md): joint selected edge/player architecture, current D04/D02/D05/D06 convergence and real Worker/driver composition direction. Author DEFENDED for independent design review at that boundary; real M1 design/evidence-gated. No ratification, construction or native proof.
+[AUTHOR-DEFENSE](AUTHOR-DEFENSE.md): corrective author RE-DEFENDED for focused pass 02 after [independent pass 01](committee/pass-01.md). H01 corrected in TRANSPORT-CLIENT §3; real M1 design/evidence-gated, M01–M03 deferred. No ratification, construction or native proof.
 
 [PHYSICAL-INTEGRATION](PHYSICAL-INTEGRATION.md): physical host/client and compact framing; read with AUTHOR-DEFENSE for current gates and response custody refinement.
 
 [TRANSPORT-CLIENT](TRANSPORT-CLIENT.md) is the current joint D07/D09 convergence proposal at main `1fbef9ba4d119df6d116f1fe7674d0235bd40070`. It consumes D04's [PLAYER-SEAM](../campaign-scene-authority/PLAYER-SEAM.md) exact proposed command/receipt/read and authorization ABI. It supersedes the earlier six-route, 16 KiB mismatch, pending-discovery and operation observation offers. Seven closed routes, full 24,000 UTF-16 code-unit input/192 KiB envelope, bounded receiver/writer, actual single-permit settlement, durable collection/active-slot discovery, capture-bound polling and exact history are now the joint proposal. D04 owns codecs and authority; no duplicate implementation. See TRANSPORT-CLIENT §4 for actual source/proof anchors and remaining holds.
 
-**Next decision:** publish exact author-defense candidate and obtain one independent joint D07/D09 architecture review. Real M1 composition remains held for exact D04/D02 grant/driver/adoption, D05/D06/Core recipe/custody and actual host/slot activation, accepted D08/PX sources and native prerequisites. Prepared catalogue and funded D03 separately gated. No production source, construction commission, live/spend permission or final cutover.
+**Next decision:** publish corrected candidate and obtain focused independent pass 02 for H01, preserving defended scopes and deferred M01–M03. Real M1 composition remains held for exact D04/D02 grant/driver/adoption, D05/D06/Core recipe/custody and actual host/slot activation, accepted D08/PX sources and native prerequisites. Prepared catalogue and funded D03 separately gated. No production source, construction commission, live/spend permission or final cutover.
