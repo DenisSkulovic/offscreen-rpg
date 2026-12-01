@@ -2,8 +2,9 @@
 // constructs actual SQL checks only; it connects to nothing on import. `run(ctx)` is invoked by the 14 runner
 // on an admitted SQL composition over a dedicated disposable database. Every mutation is in a transaction that
 // is rolled back (sentinel) except the outbox rows, which use a unique per-run topic and are never deleted.
-// Constraint discrimination is by positive control: the same statement shape with exactly one field changed
-// is accepted (then rolled back) while the crossed field is refused by the real constraint.
+// Constraint discrimination (D6-SQLP): each negative row names its constraint and is accepted only when the actual
+// driver error of the one target statement carries that SQLSTATE, relation and constraint name (sql-proof.mjs);
+// each family also has a matching valid control, and the synthetic rows are verified absent afterwards.
 import { Buffer } from 'node:buffer';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -16,6 +17,14 @@ import {
   storyExecutionPolicies,
 } from '@offscreen/story-execution/server';
 import { CANONICAL_D06_RELATIONS, FIXTURE_RELATIONS } from './schema.mjs';
+import {
+  CONSTRAINT_PROOFS,
+  OUTBOX_REFUSALS,
+  declarationProblems,
+  expectApplicationRefusal,
+  proveAccepted,
+  proveRefused,
+} from './sql-proof.mjs';
 
 export const SCENARIO_ID = 'sql-schema-outbox';
 export const scenarioMetadata = Object.freeze({
@@ -34,27 +43,11 @@ const HEX64 = 'a'.repeat(64);
 const BASE_MS = Date.parse('2026-01-01T00:00:00.000Z');
 const iso = (offsetMs) => new Date(BASE_MS + offsetMs).toISOString();
 
-class Rollback extends Error {}
-
 const rowsOf = (res) => (Array.isArray(res) ? res : (res.rows ?? res));
 
-/** Run `fn(tx)` in a managed transaction and always roll back. 'accepted' only if fn completed. */
-async function attempt(ctx, fn, policy = storyExecutionPolicies.init) {
-  let completed = false;
-  try {
-    await ctx.database.transaction(policy, async (tx) => {
-      await fn(tx);
-      completed = true;
-      throw new Rollback('rollback');
-    });
-  } catch (error) {
-    if (!completed) return 'rejected';
-    if (error instanceof Rollback || error?.cause instanceof Rollback)
-      return 'accepted';
-    return 'rejected';
-  }
-  return 'accepted';
-}
+/** Positive proof: the callback completed and our own rollback sentinel came back through the managed chain. */
+const accepted = async (ctx, fn, policy = storyExecutionPolicies.init) =>
+  (await proveAccepted(ctx.database, policy, fn)).ok;
 
 function insertSql(table, row) {
   const keys = Object.keys(row);
@@ -279,99 +272,197 @@ async function catalogScenario(ctx) {
   );
 }
 
-async function constraintScenario(ctx) {
-  // Accepted controls (rolled back) prove each refusal below is the single crossed field.
+/** Count rows by exact key through the admitted database (identifiers come from the fixed case table only). */
+async function countRows(ctx, table, column, value) {
+  const [row] = rowsOf(
+    await ctx.database.transaction(diagnosticPolicy, (tx) =>
+      tx.execute(
+        sql`SELECT count(*)::int AS n FROM ${sql.identifier(table)} WHERE ${sql.identifier(column)} = ${value}`,
+      ),
+    ),
+  );
+  return row.n;
+}
+
+/** Every synthetic key a refused case wrote or tried to write must be absent after the managed rollback. */
+const absentCheck = (ctx, keys) => async () => {
+  for (const [table, column, value] of keys)
+    if ((await countRows(ctx, table, column, value)) !== 0) return false;
+  return true;
+};
+
+/**
+ * Run one declared negative: `build()` returns { keys, run(tx, target) }. The declaration (SQLSTATE, relation,
+ * constraint) comes from CONSTRAINT_PROOFS; a builder without a declaration, or the reverse, is a hard error.
+ */
+async function refused(
+  ctx,
+  proof,
+  built,
+  policy = storyExecutionPolicies.init,
+) {
+  const verdict = await proveRefused(
+    ctx.database,
+    policy,
+    {
+      sqlstate: proof.sqlstate,
+      relation: proof.relation,
+      constraint: proof.constraint,
+    },
+    built.run,
+    absentCheck(ctx, built.keys),
+  );
   ctx.check(
-    'row: valid dispatching row accepted',
-    (await attempt(ctx, (tx) =>
-      tx.execute(insertSql('story_execution', dispatchingRow())),
-    )) === 'accepted',
+    verdict.ok
+      ? `refused[${proof.id}]: ${proof.constraint}`
+      : `refused[${proof.id}]: ${proof.constraint} not proved (${verdict.code})`,
+    verdict.ok,
+  );
+}
+
+const executionKeys = (row) => [
+  ['story_execution', 'operation_id', row.operation_id],
+];
+const insertExecution = (row) => (tx) =>
+  tx.execute(insertSql('story_execution', row));
+
+/** Negative row builders, keyed by the id in CONSTRAINT_PROOFS. Each row crosses exactly one declared field. */
+function negativeBuilders(bound) {
+  const direct = (row) => ({
+    keys: executionKeys(row),
+    run: (tx, target) => target(() => insertExecution(row)(tx)),
+  });
+  const withParent = (over) => {
+    const row = deliveryRow(bound, over);
+    return {
+      keys: [
+        ...executionKeys(bound),
+        ['story_execution_delivery', 'delivery_id', row.delivery_id],
+      ],
+      run: async (tx, target) => {
+        await insertExecution(bound)(tx); // prerequisite, not the proof target
+        await target(() =>
+          tx.execute(insertSql('story_execution_delivery', row)),
+        );
+      },
+    };
+  };
+  const dupe = dispatchingRow();
+  const second = dispatchingRow({ mission_id: dupe.mission_id });
+  return {
+    'bound-zero': () =>
+      direct(
+        boundRow({
+          start_count: 0,
+          reservation_id: null,
+          reserved_at: null,
+          next_start_at: null,
+          positive_seen: false, // a sticky positive at zero count would also violate zero_positive_parked
+          candidate_run_id: null,
+        }),
+      ),
+    'bound-no-positive-candidate': () =>
+      direct(boundRow({ positive_seen: false, candidate_run_id: null })),
+    'bound-candidate-mismatch': () =>
+      direct(boundRow({ candidate_run_id: localId() })),
+    'bind-quad-lone-bound-at': () =>
+      direct(dispatchingRow({ bound_at: iso(3_000) })),
+    'bound-missing-bound-at': () => direct(boundRow({ bound_at: null })),
+    'native-nil-namespace': () => direct(dispatchingRow({ namespace_id: NIL })),
+    'native-nil-run': () =>
+      direct(boundRow({ run_id: NIL, candidate_run_id: NIL })),
+    'local-v7-operation': () => direct(dispatchingRow({ operation_id: V7 })),
+    'local-nil-mission': () => direct(dispatchingRow({ mission_id: NIL })),
+    'local-v7-reservation': () => direct(boundRow({ reservation_id: V7 })),
+    'unknown-phase': () => direct(dispatchingRow({ phase: 'unknown' })),
+    'parked-no-reason': () =>
+      direct(dispatchingRow({ phase: 'parked', reason: null })),
+    'bound-dispatching': () => direct(boundRow({ phase: 'dispatching' })),
+    'uppercase-digest': () =>
+      direct(dispatchingRow({ capture_sha: 'A'.repeat(64) })),
+    'oversized-capture': () =>
+      direct(dispatchingRow({ capture: Buffer.alloc(8193, 1) })),
+    'wrong-start-horizon': () =>
+      direct(dispatchingRow({ start_until: iso(91_000) })),
+    'zero-count-sticky-positive': () =>
+      direct(dispatchingRow({ positive_seen: true })),
+    'half-prepare-pair': () =>
+      direct(
+        dispatchingRow({ prepare_bytes: Buffer.from([1]), prepare_sha: null }),
+      ),
+    'duplicate-mission': () => ({
+      keys: [...executionKeys(dupe), ...executionKeys(second)],
+      run: async (tx, target) => {
+        await insertExecution(dupe)(tx); // prerequisite
+        await target(() => insertExecution(second)(tx));
+      },
+    }),
+    'delivery-cross-run': () => withParent({ run_id: localId() }),
+    'delivery-cross-mission': () => withParent({ mission_id: localId() }),
+    'delivery-nil-run': () => withParent({ run_id: NIL }),
+    'delivery-unknown-status': () => withParent({ status: 'bogus' }),
+    // completed status keeps the pair check isolated from the completed-only rule
+    'delivery-half-body-pair': () =>
+      withParent({ status: 'completed', body_bytes: Buffer.from([1]) }),
+  };
+}
+
+async function constraintScenario(ctx) {
+  const problems = declarationProblems();
+  ctx.check('proof table: declarations well formed', problems.length === 0);
+  const proofs = CONSTRAINT_PROOFS.filter(
+    (p) => !/^(fixture|outbox)-/.test(p.id),
   );
   const bound = boundRow();
+  const builders = negativeBuilders(bound);
   ctx.check(
-    'row: valid bound row (start count 1, reservation, positive, candidate=run) accepted',
-    (await attempt(ctx, (tx) =>
-      tx.execute(insertSql('story_execution', bound)),
-    )) === 'accepted',
+    'proof table: every row/delivery negative has exactly one builder',
+    JSON.stringify(Object.keys(builders).sort()) ===
+      JSON.stringify(proofs.map((p) => p.id).sort()),
   );
-  const refusals = [
-    [
-      'bound-zero: run bound with start_count 0 and no reservation',
-      boundRow({
-        start_count: 0,
-        reservation_id: null,
-        reserved_at: null,
-        next_start_at: null,
-      }),
-    ],
-    [
-      'bound without positive/candidate fact',
-      boundRow({ positive_seen: false, candidate_run_id: null }),
-    ],
-    ['bound with absent bound_at (bind quad)', boundRow({ bound_at: null })],
-    [
-      'bound with candidate differing from run',
-      boundRow({ candidate_run_id: localId() }),
-    ],
-    ['native nil namespace id', dispatchingRow({ namespace_id: NIL })],
-    ['native nil run id', boundRow({ run_id: NIL, candidate_run_id: NIL })],
-    ['local UUIDv7 operation id', dispatchingRow({ operation_id: V7 })],
-    ['local nil mission id', dispatchingRow({ mission_id: NIL })],
-    ['local UUIDv7 reservation id', boundRow({ reservation_id: V7 })],
-    ['unknown phase', dispatchingRow({ phase: 'unknown' })],
-    [
-      'parked with null reason',
-      dispatchingRow({ phase: 'parked', reason: null }),
-    ],
-    ['dispatching with a bound run', boundRow({ phase: 'dispatching' })],
-    ['uppercase digest', dispatchingRow({ capture_sha: 'A'.repeat(64) })],
-    [
-      'capture over byte bound',
-      dispatchingRow({ capture: Buffer.alloc(8193, 1) }),
-    ],
-    [
-      'start horizon not created+90s',
-      dispatchingRow({ start_until: iso(91_000) }),
-    ],
-    [
-      'sticky positive at zero count not parked/unreserved-native',
-      dispatchingRow({ positive_seen: true }),
-    ],
-    [
-      'half prepare pair (bytes without sha)',
-      dispatchingRow({ prepare_bytes: Buffer.from([1]), prepare_sha: null }),
-    ],
-  ];
-  for (const [label, row] of refusals) {
+  const parkedControl = dispatchingRow({
+    phase: 'parked',
+    reason: 'start-exhausted',
+  });
+  const dupeControl = dispatchingRow();
+  // Matching valid controls (accepted, then rolled back): same statement shapes with every field valid.
+  const controls = {
+    dispatching: (tx) => insertExecution(dispatchingRow())(tx),
+    bound: (tx) => insertExecution(bound)(tx),
+    parked: (tx) => insertExecution(parkedControl)(tx),
+    'parked-unreserved': (tx) =>
+      insertExecution(
+        dispatchingRow({
+          positive_seen: true,
+          phase: 'parked',
+          reason: 'unreserved-native',
+        }),
+      )(tx),
+    'distinct-mission': async (tx) => {
+      await insertExecution(dupeControl)(tx);
+      await insertExecution(dispatchingRow())(tx);
+    },
+    delivery: async (tx) => {
+      await insertExecution(bound)(tx);
+      await tx.execute(
+        insertSql('story_execution_delivery', deliveryRow(bound)),
+      );
+    },
+  };
+  const used = new Set(proofs.map((p) => p.control));
+  for (const name of used)
     ctx.check(
-      `row refused: ${label}`,
-      (await attempt(ctx, (tx) =>
-        tx.execute(insertSql('story_execution', row)),
-      )) === 'rejected',
+      `control[${name}]: valid shape accepted then rolled back`,
+      typeof controls[name] === 'function' &&
+        (await accepted(ctx, controls[name])),
     );
-  }
-  // Native-matching positive at zero snapshot: parked / unreserved-native is accepted (H02 positive).
-  ctx.check(
-    'row: zero-count sticky positive parked with unreserved-native accepted',
-    (await attempt(ctx, (tx) =>
-      tx.execute(
-        insertSql(
-          'story_execution',
-          dispatchingRow({
-            positive_seen: true,
-            phase: 'parked',
-            reason: 'unreserved-native',
-          }),
-        ),
-      ),
-    )) === 'accepted',
-  );
+  for (const proof of proofs) await refused(ctx, proof, builders[proof.id]());
 
   // Real bytea roundtrip including every byte value; compare bytes read back to bytes written.
   const all = Buffer.from(Array.from({ length: 256 }, (_, i) => i));
   const rt = dispatchingRow({ capture: all, start_bytes: randomBytes(32) });
   let roundtrip = false;
-  await attempt(ctx, async (tx) => {
+  const done = await accepted(ctx, async (tx) => {
     await tx.execute(insertSql('story_execution', rt));
     const [r] = rowsOf(
       await tx.execute(
@@ -384,89 +475,7 @@ async function constraintScenario(ctx) {
       r.start_bytes.equals(rt.start_bytes) &&
       r.hex === all.toString('hex');
   });
-  ctx.check('bytea roundtrip exact (0x00..0xff)', roundtrip);
-
-  // Crossed-scope: delivery with a (operation, mission, run) triple that has no bound execution.
-  ctx.check(
-    'scope fk: delivery for matching bound execution accepted',
-    (await attempt(ctx, async (tx) => {
-      await tx.execute(insertSql('story_execution', bound));
-      await tx.execute(
-        insertSql('story_execution_delivery', deliveryRow(bound)),
-      );
-    })) === 'accepted',
-  );
-  ctx.check(
-    'scope fk: delivery crossing run id refused',
-    (await attempt(ctx, async (tx) => {
-      await tx.execute(insertSql('story_execution', bound));
-      await tx.execute(
-        insertSql(
-          'story_execution_delivery',
-          deliveryRow(bound, { run_id: localId() }),
-        ),
-      );
-    })) === 'rejected',
-  );
-  ctx.check(
-    'scope fk: delivery crossing mission id refused',
-    (await attempt(ctx, async (tx) => {
-      await tx.execute(insertSql('story_execution', bound));
-      await tx.execute(
-        insertSql(
-          'story_execution_delivery',
-          deliveryRow(bound, { mission_id: localId() }),
-        ),
-      );
-    })) === 'rejected',
-  );
-  ctx.check(
-    'delivery: nil run id, unknown status and paired-null violation refused',
-    (await attempt(ctx, (tx) =>
-      tx.execute(
-        insertSql(
-          'story_execution_delivery',
-          deliveryRow(bound, { run_id: NIL }),
-        ),
-      ),
-    )) === 'rejected' &&
-      (await attempt(ctx, async (tx) => {
-        await tx.execute(insertSql('story_execution', bound));
-        await tx.execute(
-          insertSql(
-            'story_execution_delivery',
-            deliveryRow(bound, { status: 'bogus' }),
-          ),
-        );
-      })) === 'rejected' &&
-      (await attempt(ctx, async (tx) => {
-        await tx.execute(insertSql('story_execution', bound));
-        await tx.execute(
-          insertSql(
-            'story_execution_delivery',
-            deliveryRow(bound, { body_bytes: Buffer.from([1]) }),
-          ),
-        );
-      })) === 'rejected',
-  );
-  // Duplicate unique key: same mission twice in one transaction.
-  const dup = dispatchingRow();
-  ctx.check(
-    'unique: duplicate mission refused while distinct mission accepted',
-    (await attempt(ctx, async (tx) => {
-      await tx.execute(insertSql('story_execution', dup));
-      await tx.execute(insertSql('story_execution', dispatchingRow()));
-    })) === 'accepted' &&
-      (await attempt(ctx, async (tx) => {
-        await tx.execute(insertSql('story_execution', dup));
-        await tx.execute(
-          insertSql(
-            'story_execution',
-            dispatchingRow({ mission_id: dup.mission_id }),
-          ),
-        );
-      })) === 'rejected',
-  );
+  ctx.check('bytea roundtrip exact (0x00..0xff)', done && roundtrip);
 }
 
 async function fixtureStatusScenario(ctx) {
@@ -484,7 +493,7 @@ async function fixtureStatusScenario(ctx) {
     version: 1,
     ...over,
   });
-  const withOp = (row) => async (tx) => {
+  const prerequisites = async (tx) => {
     await tx.execute(
       insertSql('fixture_owner', {
         owner_id: owner,
@@ -500,66 +509,66 @@ async function fixtureStatusScenario(ctx) {
         view_id: localId(),
       }),
     );
+  };
+  const withOp = (row) => async (tx) => {
+    await prerequisites(tx);
     await tx.execute(insertSql('fixture_operation', row));
   };
   const evidence = {
     status_evidence_bytes: Buffer.from([1]),
     status_evidence_sha: HEX64,
   };
+  const published = {
+    phase: 'published',
+    ...evidence,
+    result_sha: HEX64,
+    publication_bytes: Buffer.from([1]),
+  };
+  const controls = {
+    'fixture-admitted': operation(),
+    'fixture-running': operation({ phase: 'running', ...evidence }),
+    'fixture-published': operation(published),
+  };
+  const builders = {
+    'fixture-half-evidence-pair': operation({
+      phase: 'running',
+      status_evidence_bytes: Buffer.from([1]),
+    }),
+    'fixture-admitted-with-evidence': operation({
+      phase: 'admitted',
+      ...evidence,
+    }),
+    'fixture-held-without-evidence': operation({ phase: 'held' }),
+    'fixture-published-no-publication': operation({
+      phase: 'published',
+      ...evidence,
+      result_sha: HEX64,
+    }),
+  };
+  const proofs = CONSTRAINT_PROOFS.filter((p) => p.id.startsWith('fixture-'));
   ctx.check(
-    'fixture status: admitted with null evidence pair accepted',
-    (await attempt(ctx, withOp(operation()))) === 'accepted',
+    'proof table: every fixture negative has exactly one row',
+    JSON.stringify(Object.keys(builders).sort()) ===
+      JSON.stringify(proofs.map((p) => p.id).sort()),
   );
-  ctx.check(
-    'fixture status: running with owner evidence pair accepted',
-    (await attempt(
-      ctx,
-      withOp(operation({ phase: 'running', ...evidence })),
-    )) === 'accepted',
-  );
-  ctx.check(
-    'fixture status: half pair (bytes without sha) refused',
-    (await attempt(
-      ctx,
-      withOp(
-        operation({
-          phase: 'running',
-          status_evidence_bytes: Buffer.from([1]),
-        }),
-      ),
-    )) === 'rejected',
-  );
-  ctx.check(
-    'fixture status: admitted carrying evidence refused',
-    (await attempt(
-      ctx,
-      withOp(operation({ phase: 'admitted', ...evidence })),
-    )) === 'rejected',
-  );
-  ctx.check(
-    'fixture status: held without evidence refused',
-    (await attempt(ctx, withOp(operation({ phase: 'held' })))) === 'rejected',
-  );
-  ctx.check(
-    'fixture status: published needs result sha and publication bytes together',
-    (await attempt(
-      ctx,
-      withOp(
-        operation({
-          phase: 'published',
-          ...evidence,
-          result_sha: HEX64,
-          publication_bytes: Buffer.from([1]),
-        }),
-      ),
-    )) === 'accepted' &&
-      (await attempt(
-        ctx,
-        withOp(
-          operation({ phase: 'published', ...evidence, result_sha: HEX64 }),
-        ),
-      )) === 'rejected',
-  );
+  for (const name of new Set(proofs.map((p) => p.control)))
+    ctx.check(
+      `control[${name}]: valid shape accepted then rolled back`,
+      await accepted(ctx, withOp(controls[name])),
+    );
+  for (const proof of proofs) {
+    const row = builders[proof.id];
+    await refused(ctx, proof, {
+      keys: [
+        ['fixture_owner', 'owner_id', owner],
+        ['fixture_operation', 'operation_id', row.operation_id],
+      ],
+      run: async (tx, target) => {
+        await prerequisites(tx); // prerequisites, not the proof target
+        await target(() => tx.execute(insertSql('fixture_operation', row)));
+      },
+    });
+  }
 }
 
 async function outboxScenario(ctx) {
@@ -587,12 +596,12 @@ async function outboxScenario(ctx) {
 
   // Transactional admission rollback: the notice written inside a failed transaction does not exist.
   const rolledId = randomUUID();
-  const rolled = await attempt(ctx, (tx) =>
+  const rolled = await accepted(ctx, (tx) =>
     enqueue(tx, { id: rolledId, topic, operationId: localId() }),
   );
   ctx.check(
     'outbox: enqueue inside rolled-back transaction accepted then erased',
-    rolled === 'accepted' && (await state(rolledId)) === undefined,
+    rolled && (await state(rolledId)) === undefined,
   );
 
   // Raw legacy compatibility: an unmanaged-topic row with no lease is untouched by managed claims.
@@ -636,13 +645,13 @@ async function outboxScenario(ctx) {
   );
 
   // Wrong topic: a notice forged to another topic/identity is refused or stale, row unchanged.
-  let threw = false;
-  try {
-    await relayOther.acknowledge(first);
-  } catch {
-    threw = true;
-  }
-  ctx.check('outbox: wrong-topic relay refuses the notice', threw);
+  ctx.check(
+    'outbox: wrong-topic relay refuses the notice (exact source refusal)',
+    await expectApplicationRefusal(
+      () => relayOther.acknowledge(first),
+      OUTBOX_REFUSALS.notice,
+    ),
+  );
   ctx.check(
     'outbox: forged other-topic notice is stale, not acknowledged',
     (await relayOther.acknowledge({ ...first, topic: other })) === 'stale' &&
@@ -675,13 +684,13 @@ async function outboxScenario(ctx) {
       (await state(nid)).delivered_at === null &&
       (await state(nid)).lease_id === second.leaseId,
   );
-  let badDelay = false;
-  try {
-    await relayB.defer(second, 30001);
-  } catch {
-    badDelay = true;
-  }
-  ctx.check('outbox: out-of-range defer refused', badDelay);
+  ctx.check(
+    'outbox: out-of-range defer refused (exact source refusal)',
+    await expectApplicationRefusal(
+      () => relayB.defer(second, 30001),
+      OUTBOX_REFUSALS.delay,
+    ),
+  );
   ctx.check(
     'outbox: current claimant ACK acknowledged',
     (await relayB.acknowledge(second)) === 'acknowledged',
@@ -698,14 +707,23 @@ async function outboxScenario(ctx) {
       (await relayB.current(second)) === false &&
       (await relayA.claim()) === null,
   );
-  ctx.check(
-    'outbox: delivered_shape check refuses delivered row holding a lease',
-    (await attempt(ctx, (tx) =>
-      tx.execute(
-        sql`INSERT INTO outbox (id, topic, operation_id, lease_id, delivered_at) VALUES (${randomUUID()}, ${topic}, ${localId()}, ${randomUUID()}, now())`,
-      ),
-    )) === 'rejected',
+  // Valid control (delivered, lease cleared) then the single crossed field (delivered while holding a lease).
+  const shapeInsert = (id, lease) => (tx) =>
+    tx.execute(
+      sql`INSERT INTO outbox (id, topic, operation_id, lease_id, delivered_at) VALUES (${id}, ${topic}, ${localId()}, ${lease}, now())`,
+    );
+  const shapeProof = CONSTRAINT_PROOFS.find(
+    (p) => p.id === 'outbox-delivered-with-lease',
   );
+  ctx.check(
+    `control[${shapeProof.control}]: valid shape accepted then rolled back`,
+    await accepted(ctx, shapeInsert(randomUUID(), null)),
+  );
+  const shapeId = randomUUID();
+  await refused(ctx, shapeProof, {
+    keys: [['outbox', 'id', shapeId]],
+    run: (tx, target) => target(() => shapeInsert(shapeId, randomUUID())(tx)),
+  });
   const legacyAfter = await state(legacyId);
   ctx.check(
     'outbox: legacy row still untouched after managed activity',
