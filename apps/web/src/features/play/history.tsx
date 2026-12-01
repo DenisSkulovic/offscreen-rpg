@@ -17,9 +17,10 @@ import {
   type CheckpointSelection,
 } from '@/src/shared/api/story-historical-query';
 import {
+  captureResourceGate,
   recoverResource,
+  type PlayAdmission,
   useResourceGate,
-  type ResourceGateToken,
 } from '@/src/shared/api/resource-read-authority';
 import { storyHistoryInfiniteOptions } from '@/src/shared/api/story-history-query';
 import { ForkHistoricalScene } from './fork-historical-scene';
@@ -184,12 +185,6 @@ export function useStoryHistoryCustody(viewerId: string, storyId: string) {
 
 export type StoryHistoryCustody = ReturnType<typeof useStoryHistoryCustody>;
 
-/** Journal admission supplied by the renewed parent (root token + mode predicate). */
-type JournalAdmission = Readonly<{
-  root: ResourceGateToken | null;
-  isCurrentMode: () => boolean;
-}>;
-
 export function StoryHistoryView({
   viewerId,
   storyId,
@@ -221,7 +216,7 @@ export function StoryHistoryContent({
   viewerId: string;
   storyId: string;
   custody: StoryHistoryCustody;
-  admission?: JournalAdmission;
+  admission?: PlayAdmission;
 }) {
   const queryClient = useQueryClient();
   const owner = useWebOwner();
@@ -510,7 +505,34 @@ export function StoryHistoryContent({
             </p>
           ) : null}
           {scene ? (
-            <ForkHistoricalScene sourceStoryId={storyId} scene={scene} />
+            <ForkHistoricalScene
+              sourceStoryId={storyId}
+              scene={scene}
+              handoff={
+                admission && checkpointSelection
+                  ? {
+                      mode: 'explicit',
+                      admission,
+                      history: captureResourceGate(
+                        queryClient,
+                        { viewerId, storyId, kind: 'history' },
+                        capture,
+                      ),
+                      checkpoint: captureResourceGate(
+                        queryClient,
+                        {
+                          viewerId,
+                          storyId,
+                          kind: 'checkpoint',
+                          sequence: scene.asOfSequence,
+                        },
+                        capture,
+                      ),
+                      selection: checkpointSelection,
+                    }
+                  : undefined
+              }
+            />
           ) : null}
           <button
             type="button"
