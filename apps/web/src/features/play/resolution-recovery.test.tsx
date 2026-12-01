@@ -4,6 +4,12 @@ import { deferred } from '@/src/test/web-owner-fixture';
 import type { StorySnapshot } from '@offscreen/story-interface/stories';
 import { queryKeys } from '@/src/shared/api/query-keys';
 import { readResolutionReceipt } from '@/src/shared/api/resolution-receipt-client';
+import {
+  captureResourceGate,
+  issueResourceRead,
+  observeResourceRefusal,
+  type PlayAdmission,
+} from '@/src/shared/api/resource-read-authority';
 import { allocateStorySnapshotEpoch, peekStorySnapshotEpoch } from '@/src/shared/api/story-snapshot-write';
 import { useResolutionCommand } from './use-resolution-command';
 import { OwnerFenceContext, useWebOwner } from '@/src/shared/api/web-owner';
@@ -394,5 +400,94 @@ describe('Receipt-only observation (NEXT-E1-15 D3)', () => {
     await waitFor(() => expect(result.current.intentStatus).toBe('blocked'));
     expect(peekStorySnapshotEpoch(queryClient, viewer, fixtureIds.storyId)).toBe(1);
     expect(queryClient.getQueryData<StorySnapshot>(snapKey())?.viewVersion).toBe(9);
+  });
+});
+
+describe('ResolutionRecovery custody (PX-E1-06 T01)', () => {
+  const retryable = () =>
+    makeStorySnapshot({
+      canRespond: false,
+      resolution: {
+        state: 'failed',
+        evidence: 'committed',
+        version: 1,
+        canRetry: true,
+        blocker: { kind: 'generation', recovery: 'retry' },
+      },
+      interaction: null,
+    });
+  const ref = { viewerId: 'viewer-r', storyId: fixtureIds.storyId, kind: 'snapshot' } as const;
+  function renderGated(onSnapshot: (c: SnapshotCompletion) => void) {
+    const { queryClient, capture } = newOwner();
+    const admission: PlayAdmission = {
+      root: captureResourceGate(queryClient, ref, capture),
+      isCurrentMode: () => true,
+    };
+    const view = render(
+      <OwnerShell>
+        <QueryClientProvider client={queryClient}>
+          <ResolutionRecovery story={retryable()} onSnapshot={onSnapshot} viewerId="viewer-r" admission={admission} />
+        </QueryClientProvider>
+      </OwnerShell>,
+    );
+    return { queryClient, capture, ...view };
+  }
+
+  it('duplicate same-tick retry sends one PUT, then a deliberate retry reuses the same id', async () => {
+    const onSnapshot = vi.fn();
+    const hold = deferred<void>();
+    let n = 0;
+    server.use(
+      http.put(`/api/stories/${fixtureIds.storyId}/retries/:retryId`, async () => {
+        n += 1;
+        if (n === 1) {
+          await hold.promise;
+          return HttpResponse.json({ error: 'x' }, { status: 429 });
+        }
+        return HttpResponse.json(makeStorySnapshot({ viewVersion: 9 }));
+      }),
+    );
+    renderGated(onSnapshot);
+    const retry = screen.getByRole('button', { name: 'Retry this intention' });
+    act(() => {
+      retry.click();
+      retry.click();
+    });
+    await waitFor(() => expect(sent).toHaveLength(1));
+    hold.resolve();
+    expect(await screen.findByRole('status')).toHaveTextContent(/Could not confirm/i);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry this intention' }));
+    await waitFor(() => expect(onSnapshot).toHaveBeenCalledTimes(1));
+    expect(sent.map((r) => r.path)).toHaveLength(2);
+    expect(sent[1]!.path).toBe(sent[0]!.path);
+  });
+
+  it('a retry after the root gate refuses sends nothing (negative)', async () => {
+    const onSnapshot = vi.fn();
+    const { queryClient, capture } = renderGated(onSnapshot);
+    observeResourceRefusal(queryClient, issueResourceRead(queryClient, ref, capture));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry this intention' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Refresh saved state' }));
+    expect(sent).toHaveLength(0);
+    expect(onSnapshot).not.toHaveBeenCalled();
+  });
+
+  it('a late retry success after refusal gives no snapshot and keeps the retry id (negative)', async () => {
+    const onSnapshot = vi.fn();
+    const hold = deferred<void>();
+    server.use(
+      http.put(`/api/stories/${fixtureIds.storyId}/retries/:retryId`, async () => {
+        await hold.promise;
+        return HttpResponse.json(makeStorySnapshot({ viewVersion: 9 }));
+      }),
+    );
+    const { queryClient, capture } = renderGated(onSnapshot);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry this intention' }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    observeResourceRefusal(queryClient, issueResourceRead(queryClient, ref, capture));
+    hold.resolve();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(onSnapshot).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Could not confirm/i)).not.toBeInTheDocument();
   });
 });
