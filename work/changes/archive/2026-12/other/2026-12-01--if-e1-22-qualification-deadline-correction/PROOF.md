@@ -1,6 +1,6 @@
 # IF-E1-22 | Assigned proof
 
-Planned, NOT RUN. Exact SHA and commands in eventual receipt.
+Assigned proof matrix (planned); actual offline results are in the closure section below.
 
 | Boundary | Required discriminator | Owner |
 | --- | --- | --- |
@@ -15,3 +15,17 @@ Planned, NOT RUN. Exact SHA and commands in eventual receipt.
 | Manifest and prior regressions | 25 SQL segments, 5 native groups; scoped PARTIAL exit3, all PASS only in bounds/complete journal; IF20 unproved crossing, IF21 grant and authority fixture shape unchanged (joined baseline 125/125 harness tests; retain actual-role crossing and wrong-target negatives; new helper ports use same deadline guard) | T04 |
 
 Final: `node --test --test-timeout=60000 tools/verification/suites/packages/inference/qualify.test.mjs`; `node --check` each changed .mjs (including deadline-control), `git diff --check`. Verify only scoped fixture/runner/docs paths changed; no production delta relative IF21. Prior full typed suite receipts reused, no meaningless rerun absent affected source. Test counts may grow; report actual. No live or funded operations. On successful Change closure archive and join into implementation/inference-foundation, then independent focused final source acceptance Pass 02 for H01–H05. Actual SQL/native 0/25 and 0/5 remain NOT RUN until separately authorized; final Design acceptance held.
+
+## Final closure (offline source proof only, 2026-12-02)
+Worktree `offscreen-rpg-if-e1-22`, source HEAD `9610cce49` (T01 `7a85aaeef`, T02 `dd2d2de3a`, T03 `e9b98415d`, T04 9610cce49), base `9a948039c` (IF21 joined `38e19fd92`). Parent-run; worker claims re-run independently. Observed model: Sonnet 5.5.
+
+| Command | Exit | Result |
+|---|---|---|
+| `node --test --test-timeout=60000 .../inference/qualify.test.mjs` | 0 | 161/161, 0 cancelled, 0 skipped (baseline 125 at IF21 join; T01 135, T02 149, T03 158) |
+| `node --check` every `.mjs` in the suite directory; `git diff --check` | 0 | |
+| `git diff --name-only 9a948039c` | | only suite `.mjs` files and OPERATOR-QUALIFICATION-CONSTRUCTION §4; no production source, no usage-custody, no shared platform/Docker-owner file |
+
+No typed package changed after the IF21 receipts (usage-custody 333, CLI 10, cross 3 preserved and not repeated). Dispositions: T01 phase control and runner done; T02 command and SQL fixture control (incl. immediate Docker create acknowledgment, guarded raw owner Client, `guardFixturePort`) done; T03 native phase and owned cleanup control done; T04 joined offline proof and §4 documentation done.
+Existing-test adjustments (T01): six clock-advance tests that advanced time inside a case with no timer were re-expressed to advance outside a phase through new fake hooks (a case advancing past its deadline is now a late timeout by design); 3 x 600k became 590k per group and 250k became 245k so the totals still fit the same bounds. Reviewer should confirm these preserve intent. One composed late-acquired test was rewritten to the single-acknowledgment rule and split in two.
+Source behavior note: `assertPlatformTarget` now runs through the injected qualification command instead of the platform's own runner (no platform file edited).
+NOT RUN: all 25 SQL segments and 5 native groups against real Docker/PostgreSQL/Temporal; the IF21 catalog/role proof and IF20 crossing; funded runs. Proof limits: the signal/cancel refusal test uses stub handle/harness around the real case code; `guardFixturePort` is proven on a functional fake port, not real production ports; custody fence uses the current control rather than a per-call origin token; raw `statement_timeout`/connection timeouts are admission-time bounds only (no hard OS preemption; no claim that worst-case all groups fit).

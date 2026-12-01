@@ -18,6 +18,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkDeadline, deriveCleanupControl, remainingDeadlineMs, createPhaseCommand, createStrictCleanupCommand, skippedCommandResult, FIXTURE_CLEANUP_MS } from './deadline-control.mjs';
 
 const require_ = createRequire(import.meta.url);
 const cjs = (rel) => require_(fileURLToPath(new URL(rel, import.meta.url)));
@@ -214,19 +215,33 @@ export function openResourceJournal(custodyDir, name = 'sql-resource-journal.ndj
  * A failed disposal is sticky (`failed`) and must be reported as cleanup-ambiguous, never PASS.
  */
 export function createDisposalRegistry({ journal = null } = {}) {
-  const entries = []; const results = []; let failed = false;
+  const entries = []; const results = []; let failed = false; let incomplete = false; let inflight = null;
+  const drain = async (ctl) => {
+    // Reverse creation order. Entries not yet started are RETAINED when authority expires (never launched, never silently dropped).
+    while (entries.length > 0) {
+      if (ctl !== undefined && ctl !== null) {
+        try { checkDeadline(ctl); } catch {
+          failed = true; incomplete = true;
+          results.push({ kind: 'registry', label: 'pending-entries', ok: false, code: 'dispose-expired' });
+          try { journal?.append({ event: 'resource-disposed', kind: 'registry', label: 'pending-entries', ok: false, code: 'dispose-expired' }); } catch { /* journal-only */ }
+          return results.slice();
+        }
+      }
+      const e = entries.pop();
+      let ok = true; let code = null;
+      try { await e.fn(ctl); } catch (err) { ok = false; failed = true; incomplete = true; code = typeof err?.code === 'string' && /^[a-z0-9-]{1,64}$/.test(err.code) ? err.code : 'dispose-failed'; }
+      results.push({ kind: e.kind, label: e.label, ok, code });
+      try { journal?.append({ event: 'resource-disposed', kind: e.kind, label: e.label, ok, code }); } catch { failed = true; /* journal-only: not an actual disposal failure */ }
+    }
+    return results.slice();
+  };
   return Object.freeze({
     register(kind, label, fn) { if (typeof fn !== 'function') throw fail('adapter-missing'); entries.push({ kind, label, fn }); },
-    async disposeAll() {
-      for (const e of entries.splice(0).reverse()) {
-        let ok = true; let code = null;
-        try { await e.fn(); } catch (err) { ok = false; failed = true; code = typeof err?.code === 'string' && /^[a-z0-9-]{1,64}$/.test(err.code) ? err.code : 'dispose-failed'; }
-        results.push({ kind: e.kind, label: e.label, ok, code });
-        try { journal?.append({ event: 'resource-disposed', kind: e.kind, label: e.label, ok, code }); } catch { failed = true; }
-      }
-      return results.slice();
-    },
+    /** One in-flight disposal at a time; an overlapping call shares the same promise (no overlap, no duplicate disposal). */
+    disposeAll(ctl) { if (inflight !== null) return inflight; const p = drain(ctl).finally(() => { if (inflight === p) inflight = null; }); inflight = p; return p; },
     get failed() { return failed; },
+    /** Actual handle disposal failed/refused/expired (distinct from a journal-only failure). */
+    get incomplete() { return incomplete; },
     get pending() { return entries.length; },
     results: () => results.slice(),
   });
@@ -323,19 +338,96 @@ export function frozenLegacyVerifierFor(owned) {
   return legacyCutover().createLegacyFactVerifier([w.evidence]);
 }
 
+const GUARDED = new WeakSet();
+const OWNER_CLIENT_RECEIPT = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
+const CREATE_ID = /^[a-fA-F0-9]{12,64}$/;
+
+/**
+ * IF-E1-22 2.1: constructor compatible with the shared owner's `new Client(config)` (`connect/query/end`). Every raw connect/statement is
+ * admitted by `admit()` (returns the positive remaining ms, throws static otherwise); the attempted raw handle is registered BEFORE connect;
+ * only a literal ROLLBACK of this wrapper's open transaction and `end()` run under cleanup authority (`cleanupAdmit`); one pending
+ * connect/query at a time; the actual end attempt is memoized and a refused end is never a successful close. `tracker` receives one record
+ * per wrapper so the fixture can prove every opened raw client was positively ended before any container removal.
+ */
+export function createGuardedOwnerClient(Client, { admit, cleanupAdmit, register, tracker }) {
+  return class GuardedOwnerClient {
+    #cfg; #rec; #raw = null; #endP = null; #called = false;
+    constructor(config) {
+      this.#cfg = { ...config };
+      this.#rec = { rawCreated: false, pending: false, connected: false, tx: 'none', endState: 'none', rollbackFailed: false };
+      tracker.push(this.#rec);
+      GUARDED.add(this);
+    }
+    async connect() {
+      if (this.#called) throw fail('connect-repeated');
+      this.#called = true;
+      const left = admit();
+      const bound = (orig, cap) => Math.max(1, Math.floor(Math.min(cap, typeof orig === 'number' && orig > 0 ? orig : cap, left)));
+      const cfg = { ...this.#cfg, connectionTimeoutMillis: bound(this.#cfg.connectionTimeoutMillis, 5_000), statement_timeout: bound(this.#cfg.statement_timeout, 60_000) };
+      try { this.#raw = new Client(cfg); } catch { throw fail('connect-failed'); }
+      this.#rec.rawCreated = true;
+      register((ctl) => this.#close(ctl));
+      this.#rec.pending = true;
+      try { await this.#raw.connect(); this.#rec.connected = true; } finally { this.#rec.pending = false; }
+    }
+    async query(text, params) {
+      const rec = this.#rec;
+      if (typeof text !== 'string' || (params !== undefined && !Array.isArray(params))) throw fail('query-refused');
+      if (!rec.connected || rec.pending || this.#endP !== null) throw fail('query-refused');
+      const lit = text.trim().toUpperCase();
+      const rollback = lit === 'ROLLBACK' && params === undefined && (rec.tx === 'open' || rec.tx === 'unknown');
+      if (rollback) cleanupAdmit(undefined); else admit();
+      rec.pending = true;
+      try {
+        const r = params === undefined ? await this.#raw.query(text) : await this.#raw.query(text, params);
+        if (lit === 'BEGIN') rec.tx = 'open'; else if (lit === 'COMMIT' || rollback) rec.tx = 'none';
+        return r;
+      } catch (e) {
+        if (lit === 'COMMIT') rec.tx = 'unknown';
+        if (rollback) rec.rollbackFailed = true;
+        throw e;
+      } finally { rec.pending = false; }
+    }
+    end() { return this.#close(undefined); }
+    async #close(ctl) {
+      const rec = this.#rec;
+      if (!rec.rawCreated) return;
+      if (this.#endP !== null) return this.#endP;
+      if (rec.pending) throw fail('cleanup-ambiguous'); // never end a connect/query that is still unsettled
+      cleanupAdmit(ctl); // refused-before-start: not cached, not a close
+      rec.endState = 'pending';
+      this.#endP = (async () => { try { await this.#raw.end(); rec.endState = 'ended'; } catch (e) { rec.endState = 'failed'; throw e; } })();
+      return this.#endP;
+    }
+  };
+}
+
 /**
  * Acquire resource only after admission. deps:
  * {run, Client, Pool, custodyDir, sourceSha, runId?, migrationsDir, createDatabase, applyMigrations,
- *  seedHistorical(adminQuery, ctx), env?}
+ *  seedHistorical(adminQuery, ctx), env?, signal?, deadlineMs?, now?, cleanupDeadlineMs?, owns?}
+ * The whole control {signal,deadlineMs,now,cleanupDeadlineMs,owns} governs setup and every later effect; `attach(ctl)` replaces it;
+ * `release(ctl)` uses the runner-granted fresh cleanup control. No control => isolated unit fixture (no deadline).
  */
 export async function createFixtureDb(admission, deps) {
   if (admission?.ok !== true || admission.live !== true) throw fail('admission-required');
   for (const k of ['run', 'Client', 'Pool', 'custodyDir', 'sourceSha', 'migrationsDir', 'createDatabase', 'applyMigrations']) {
     if (deps?.[k] === undefined) throw fail('adapter-missing');
   }
-  // Cooperative cancellation: runner supplies {signal}; acquisition and later case steps stop at checkpoints.
-  const control = { signal: deps.signal ?? null, deadlineMs: deps.deadlineMs ?? null };
-  const checkpoint = () => { if (control.signal?.aborted) throw fail('aborted'); };
+  const mkControl = (c) => ({ signal: c?.signal ?? null, deadlineMs: c?.deadlineMs ?? null, now: c?.now ?? null, cleanupDeadlineMs: c?.cleanupDeadlineMs ?? null, owns: c?.owns ?? null });
+  let control = mkControl(deps);
+  const bounded = (c) => c !== null && (c.deadlineMs !== null || typeof c.owns === 'function');
+  let journalLost = false;
+  /** Ordinary effect admission: static refusal after a lost journal acknowledgment, abort, lost ownership or deadline. Returns positive remaining ms. */
+  const admit = () => { if (journalLost) throw fail('journal-write-failed'); return remainingDeadlineMs(control); };
+  const checkpoint = () => { admit(); };
+  let cleanupBase = null;
+  /** Cleanup authority: the runner-granted fresh control, else a fresh independent control capped by the phase grace; null only for isolated fixtures. */
+  const cleanupAdmit = (ctl) => {
+    const c = ctl ?? cleanupBase ?? (bounded(control) ? deriveCleanupControl(control, FIXTURE_CLEANUP_MS).control : null);
+    if (c !== null) checkDeadline(c);
+    return c;
+  };
   const ownJournal = deps.journal ? null : openResourceJournal(deps.custodyDir, undefined, deps.fs);
   const journal = deps.journal ?? ownJournal;
   const registry = deps.registry ?? createDisposalRegistry({ journal });
@@ -343,47 +435,104 @@ export async function createFixtureDb(admission, deps) {
   const owner = deps.resource ?? { ...(await dockerPlan()), ...(await docker()) };
   const { planPostgresDockerResource, createPostgresDockerResource, releasePostgresDockerResource, cleanupPartialPostgresDockerResource } = owner;
   const runId = deps.runId ?? randomBytes(8).toString('hex');
-  const base = { profile: 'single', runId, env: deps.env ?? {}, run: deps.run };
-  const planned = planPostgresDockerResource({ ...base, live: false });
-  if (!planned.ok) { ownJournal?.close(); throw fail('plan-refused'); }
-  const plan = planned.plan;
-  checkpoint();
-  // Intent is journaled BEFORE acquisition. Without a later resource-acquired it stays unresolved-intent and is never destroyed by name.
-  journal.append({ event: 'resource-intent', kind: 'postgres-docker', runId, containerName: plan.containerName });
-  const created = await createPostgresDockerResource({ ...base, live: true, plan, Client: deps.Client });
-  // Cleanup ownership starts at the acknowledged owner receipt, never at the planned name. Once the owner has acknowledged, a journal
-  // append failure can neither prevent nor strand cleanup: the failure is remembered and surfaced after the resource is handled.
-  let journalLost = false;
+  let plan = null;
+  const cap = { id: null, contradiction: false };
+  let createCalls = 0;
   const keep = (rec) => { try { journal.append(rec); } catch { journalLost = true; } };
-  if (!created.ok) {
-    keep({ event: 'create-failed', reason: created.reason, receipt: created.ownerReceipt ?? null });
-    if (created.containerId) {
-      keep({ event: 'resource-acquired', ownerReceiptId: created.containerId, partial: true });
-      const c = await cleanupPartialPostgresDockerResource({ containerId: created.containerId, plan, run: deps.run });
-      keep({ event: c.ok ? 'resource-released' : 'resource-unresolved', containerId: created.containerId, via: 'partial-cleanup' });
-    } else keep({ event: 'create-unacknowledged' });
-    ownJournal?.close();
-    throw fail(journalLost ? 'journal-write-failed' : 'resource-create-failed');
+  // Immediate acknowledgment (2.2): the single normal `resource-acquired`; the captured ID is retained locally before any journal call.
+  const publishAck = (id, extra = {}) => { try { journal.append({ event: 'resource-acquired', ownerReceiptId: id, ...extra }); } catch { journalLost = true; } };
+  const phase = createPhaseCommand(deps.run, () => control);
+  const ownerRun = (command, args = [], opts) => {
+    if (journalLost) return skippedCommandResult();
+    const isCreate = plan !== null && command === 'docker' && args[0] === 'create' && args[1] === '--name' && args[2] === plan.containerName;
+    if (isCreate && (createCalls += 1) > 1) { cap.contradiction = true; return skippedCommandResult(); }
+    const r = phase(command, args, opts);
+    if (isCreate) {
+      const clean = r !== null && typeof r === 'object' && r.ok === true && r.status === 0 && !r.timedOut && !r.missing && !r.error && typeof r.stdout === 'string' && CREATE_ID.test(r.stdout.trim());
+      if (clean) { cap.id = r.stdout.trim(); publishAck(cap.id, { partial: true }); } // before returning to the owner
+      else if (r?.ok === true) cap.contradiction = true;
+    }
+    return r;
+  };
+  const tracker = [];
+  const trackerClean = () => tracker.every((r) => !r.rawCreated || (r.endState === 'ended' && !r.pending));
+  const GuardedClient = createGuardedOwnerClient(deps.Client, { admit, cleanupAdmit, register: (fn) => registry.register('client', 'owner-pg', fn), tracker });
+  const plainTrack = (kind, label, obj, method) => (GUARDED.has(obj) ? obj : trackDisposable(registry, kind, label, obj, method));
+  /** Owner disposal of the exact acknowledged ID only: registry (all attempted raw handles) first, then the owner; withheld when anything is incomplete. */
+  const cleanupOwned = async ({ resource, partial }) => {
+    let cc;
+    try { cc = cleanupAdmit(); } catch { return { ok: false, withheld: true }; }
+    try { await registry.disposeAll(cc); } catch { /* reported through registry */ }
+    if (registry.incomplete || !trackerClean()) return { ok: false, withheld: true };
+    const run = createStrictCleanupCommand(createPhaseCommand(deps.run, () => cc));
+    try {
+      return partial
+        ? await cleanupPartialPostgresDockerResource({ containerId: cap.id, plan, run, partialResource: resource })
+        : await releasePostgresDockerResource({ resource, plan, run });
+    } catch { return { ok: false }; }
+  };
+  const disposition = (c, via, extra = {}) => keep({ event: c.ok ? 'resource-released' : 'resource-unresolved', containerId: cap.id, via, ...extra });
+
+  const base = { profile: 'single', runId, env: deps.env ?? {}, run: ownerRun };
+  let created = null; let ownerThrew = false; let intentWritten = false; let thrownCode = null;
+  try {
+    checkpoint();
+    const planned = planPostgresDockerResource({ ...base, live: false });
+    if (!planned.ok) { ownJournal?.close(); throw fail('plan-refused'); }
+    plan = planned.plan;
+    checkpoint();
+    // Intent is journaled BEFORE acquisition. Without a later resource-acquired it stays unresolved-intent and is never destroyed by name.
+    journal.append({ event: 'resource-intent', kind: 'postgres-docker', runId, containerName: plan.containerName });
+    intentWritten = true;
+    const left = admit();
+    created = await createPostgresDockerResource({
+      ...base, live: true, plan, Client: GuardedClient,
+      ...(typeof control.now === 'function' ? { now: control.now } : {}), ...(typeof deps.sleep === 'function' ? { sleep: deps.sleep } : {}),
+      startupTimeoutMs: Math.max(1, Math.floor(Math.min(90_000, left))),
+    });
+  } catch (e) {
+    if (plan === null || !intentWritten) { ownJournal?.close(); throw e; } // nothing acquired yet: no intent => no custody
+    ownerThrew = true; thrownCode = typeof e?.code === 'string' ? e.code : null;
   }
-  const ownerReceiptId = created.ownerReceipt?.containerId ?? created.resource.containerId;
+  // Reconcile every supplied identifier against the one acknowledgment (no second lifecycle transition).
+  const returned = [created?.containerId, created?.ownerReceipt?.containerId, created?.resource?.containerId].filter((x) => x !== undefined && x !== null);
+  let conflict = cap.contradiction || returned.some((x) => typeof x !== 'string' || !OWNER_CLIENT_RECEIPT.test(x));
+  if (!conflict && cap.id !== null && returned.some((x) => x !== cap.id)) conflict = true;
+  if (!conflict && cap.id === null && returned.length > 0) {
+    if (deps.resource === undefined || new Set(returned).size !== 1) conflict = true; // the real owner cannot omit the preceding command acknowledgment
+    else { cap.id = returned[0]; publishAck(cap.id, created.ok ? { receipt: created.ownerReceipt } : { partial: true }); }
+  }
+  if (created?.ok === true && cap.id === null) conflict = true;
+  if (ownerThrew || created === null || created.ok !== true || conflict) {
+    if (created !== null && created.ok !== true) keep({ event: 'create-failed', reason: created.reason, receipt: created.ownerReceipt ?? null });
+    else keep({ event: 'create-failed', reason: ownerThrew ? 'owner-failed' : 'receipt-conflict' });
+    if (cap.id !== null && conflict) keep({ event: 'resource-unresolved', containerId: cap.id, via: 'receipt-conflict' });
+    else if (cap.id !== null) { const c = await cleanupOwned({ resource: undefined, partial: true }); disposition(c, 'partial-cleanup'); }
+    else keep({ event: 'create-unacknowledged' });
+    ownJournal?.close();
+    throw fail(journalLost ? 'journal-write-failed' : conflict ? 'cleanup-ambiguous' : (thrownCode === 'group-timeout' || thrownCode === 'aborted' || thrownCode === 'clock-invalid' ? thrownCode : 'resource-create-failed'));
+  }
+  const ownerReceiptId = cap.id;
   const res = created.resource;
-  try { journal.append({ event: 'resource-acquired', ownerReceiptId, receipt: created.ownerReceipt }); } catch {
-    // Acknowledged but not journaled: the owner still owns cleanup through its receipt.
-    let rel = { ok: false };
-    try { rel = await releasePostgresDockerResource({ resource: res, plan, run: deps.run }); } catch { rel = { ok: false }; }
-    keep({ event: rel.ok ? 'resource-released' : 'resource-unresolved', containerId: res.containerId, via: 'owner-receipt', reason: 'acknowledgment-journal-failed' });
+  if (journalLost) {
+    // Acknowledged but not journaled: the local ID is retained; owner cleanup only while authority is valid and all handles settled.
+    const rel = await cleanupOwned({ resource: res, partial: false });
+    disposition(rel, 'owner-receipt', { reason: 'acknowledgment-journal-failed' });
     ownJournal?.close();
     throw fail('journal-write-failed');
   }
-  let released = null;
-  const release = async () => {
-    if (released !== null) return released;
-    await registry.disposeAll();
-    const r = await releasePostgresDockerResource({ resource: res, plan, run: deps.run });
-    keep({ event: r.ok ? 'resource-released' : 'resource-unresolved', containerId: res.containerId, via: 'owner-receipt', reason: r.reason ?? null });
-    ownJournal?.close();
-    released = r.ok === true && !registry.failed;
-    return released;
+  let releaseP = null;
+  const release = (ctl) => {
+    if (releaseP !== null) return releaseP;
+    cleanupBase = ctl ?? null;
+    try { cleanupAdmit(); } catch { return Promise.resolve(false); } // no authority: nothing destructive, not memoized
+    releaseP = (async () => {
+      const r = await cleanupOwned({ resource: res, partial: false });
+      disposition(r, 'owner-receipt', { reason: r.reason ?? (r.withheld ? 'disposal-incomplete' : null) });
+      ownJournal?.close();
+      return r.ok === true && !registry.failed;
+    })();
+    return releaseP;
   };
   try {
     checkpoint();
@@ -398,12 +547,12 @@ export async function createFixtureDb(admission, deps) {
     checkpoint();
     const conn = (user, password) => ({ host: res.host, port: res.port, database: res.database, user, password });
     const migOwner = conn(res.runtimeRole, plan.credentials.runtimePassword);
-    const migCfg = toDatabaseConfig(migOwner, { statement_timeout: 60_000, connectionTimeoutMillis: 5_000 });
+    const clampMs = (n) => Math.max(1, Math.floor(Math.min(n, admit())));
     const prefix = copyHistoricalPrefix(deps.migrationsDir);
-    await deps.applyMigrations(migCfg, prefix.dir);
+    await deps.applyMigrations(toDatabaseConfig(migOwner, { statement_timeout: clampMs(60_000), connectionTimeoutMillis: clampMs(5_000) }), prefix.dir);
     journal.append({ event: 'prefix-applied', tags: prefix.prefixTags.length });
     checkpoint();
-    const adminClient = trackDisposable(registry, 'client', 'admin-observer', await res.adminObserver.connectClient(), 'end');
+    const adminClient = plainTrack('client', 'admin-observer', await res.adminObserver.connectClient(), 'end');
     const q = async (text, params) => { checkpoint(); return (await adminClient.query(text, params)).rows; };
     const seeded = await (deps.seedHistorical ?? seedHistoricalFixture)(q, { runId });
     const before = await snapshotLegacy(q);
@@ -416,17 +565,18 @@ export async function createFixtureDb(admission, deps) {
       ? await captureSeedEvidence({ adminDatabase, witness: seeded, bind: { runId, databaseOid: dbOid, database: res.database, sourceSha: deps.sourceSha } })
       : null;
     checkpoint();
-    await deps.applyMigrations(migCfg, deps.migrationsDir);
+    await deps.applyMigrations(toDatabaseConfig(migOwner, { statement_timeout: clampMs(60_000), connectionTimeoutMillis: clampMs(5_000) }), deps.migrationsDir);
     journal.append({ event: 'full-applied' });
     checkpoint();
     // verify prefix identities preserved after append
     const after = await snapshotLegacy(q);
     compareHistoricalSnapshots(before, after);
     if (seedEvidence !== null) {
+      checkpoint();
       const again = await readSeedDigest({ adminDatabase, witness: seeded, bind: { runId, databaseOid: dbOid, database: res.database, sourceSha: deps.sourceSha } });
       if (again !== seedEvidence.originalRowDigest) throw fail('historical-rows-changed');
     }
-    for (const stmt of buildRoleGrantStatements({ database: res.database, runtimePassword: rp, operatorPassword: op })) await adminClient.query(stmt);
+    for (const stmt of buildRoleGrantStatements({ database: res.database, runtimePassword: rp, operatorPassword: op })) { checkpoint(); await adminClient.query(stmt); }
     journal.append({ event: 'roles-created' });
     checkpoint();
     const owned = Object.freeze({
@@ -445,22 +595,20 @@ export async function createFixtureDb(admission, deps) {
       owned, seeded, historicalPrefix: before, historicalBefore: after, prefix: { tags: prefix.prefixTags, next: prefix.nextTag },
       q, adminClient,
       adminDatabase,
-      database: (role, opts = {}) => trackDisposable(registry, 'managed-database', role, deps.createDatabase(toDatabaseConfig(roleConn[role], opts), () => {}), 'close'),
+      database: (role, opts = {}) => { checkpoint(); return trackDisposable(registry, 'managed-database', role, deps.createDatabase(toDatabaseConfig(roleConn[role], opts), () => {}), 'close'); },
       roleConn: (role) => Object.freeze({ ...roleConn[role] }),
-      pool: (role) => trackDisposable(registry, 'pool', role, new deps.Pool({ ...roleConn[role], max: 1 }), 'end'),
+      pool: (role) => { checkpoint(); return trackDisposable(registry, 'pool', role, new deps.Pool({ ...roleConn[role], max: 1 }), 'end'); },
       journal, registry, ownerReceiptId,
       checkpoint,
-      attach: ({ signal = null, deadlineMs = null } = {}) => { control.signal = signal; control.deadlineMs = deadlineMs; },
-      release: async () => release(),
+      attach: (ctl = {}) => { control = mkControl(ctl); },
+      release: (ctl) => release(ctl),
     });
   } catch (error) {
-    // Acknowledged cleanup is attempted independently of journal health: every journal write here is nonthrowing (`keep`), the real
-    // cleanup disposition is recorded when possible, and a journal failure stays fatal through the thrown code.
+    // Acknowledged cleanup is attempted independently of journal health (every journal write here is nonthrowing) but only under a valid
+    // fresh cleanup control with every attempted raw handle positively ended; otherwise the exact ID stays unresolved (never deleted).
     keep({ event: 'setup-failed', code: error?.code ?? 'setup-failed' });
-    try { await registry.disposeAll(); } catch { /* reported through registry.failed */ }
-    let c = { ok: false };
-    try { c = await cleanupPartialPostgresDockerResource({ containerId: res.containerId, plan, run: deps.run, partialResource: res }); } catch { c = { ok: false }; }
-    keep({ event: c.ok ? 'resource-released' : 'resource-unresolved', containerId: res.containerId, via: 'partial-cleanup' });
+    const c = await cleanupOwned({ resource: res, partial: true });
+    disposition(c, 'partial-cleanup');
     ownJournal?.close();
     throw fail(journalLost ? 'journal-write-failed' : (error?.code ?? 'fixture-setup-failed'));
   }
@@ -841,6 +989,26 @@ export async function buildOrdinaryObservation({ phase, recipe, ...o }) {
   return normalizeCompletion(body, null, phase, recipe);
 }
 
+/**
+ * Deadline gate over the exact exposed methods of a runtime/operator port. Checks BEFORE invocation (sync throw for a sync method,
+ * rejection for an AsyncFunction), then calls the original receiver and returns its value untouched: a sync `consumePermit` keeps its
+ * sync return and nothing is ever thrown after the call returned, so a permit or receipt is never lost.
+ */
+export function guardFixturePort(ctx, port) {
+  if (port === null || (typeof port !== 'object' && typeof port !== 'function')) return port;
+  return new Proxy(port, {
+    get(target, prop) {
+      const v = Reflect.get(target, prop, target);
+      if (typeof v !== 'function') return v;
+      const isAsync = v.constructor?.name === 'AsyncFunction';
+      return (...args) => {
+        try { ctx.checkpoint?.(); } catch (e) { if (isAsync) return Promise.reject(e); throw e; }
+        return v.apply(target, args);
+      };
+    },
+  });
+}
+
 /** deps: { fetchCounter:{post():Promise<void>,count():number}, sourceSha?, sleep? } */
 export function createSqlHarness(deps) {
   return makeSqlHarness(deps, false);
@@ -862,8 +1030,12 @@ function makeSqlHarness(deps, synthetic) {
   const cache = new WeakMap();
   const harness = (ctx) => { let p = cache.get(ctx); if (!p) { p = build(ctx); cache.set(ctx, p); } return p; };
   async function build(ctx) {
-    const { createUsageCustody } = usageCustodyRuntime();
-    const { createUsageCustodyOperator } = usageCustodyOperator();
+    // IF-E1-22 2: every fixture-initiated runtime/operator port (ordinary, unproved, fresh, fault, recording, wrong-role/OID probes) is
+    // entered through the deadline gate; production code is untouched and an in-flight call keeps its actual permit/receipt result.
+    const { createUsageCustody: rawCreateUsageCustody } = usageCustodyRuntime();
+    const { createUsageCustodyOperator: rawCreateUsageCustodyOperator } = usageCustodyOperator();
+    const createUsageCustody = (...a) => guardFixturePort(ctx, rawCreateUsageCustody(...a));
+    const createUsageCustodyOperator = (...a) => guardFixturePort(ctx, rawCreateUsageCustodyOperator(...a));
     const A = usageCustodyAuthority();
     const { sha256CanonicalJson } = usageCustodyEncoding();
     const { sql } = await import('drizzle-orm');
@@ -917,6 +1089,7 @@ function makeSqlHarness(deps, synthetic) {
     let lookupResponder = null;
     const lookupLog = [];
     const lookupTransport = async (request) => {
+      ctx.checkpoint?.();
       lookupLog.push({ url: request.url });
       if (typeof lookupResponder !== 'function') throw fail('lookup-not-enabled');
       return lookupResponder(request);
@@ -930,7 +1103,7 @@ function makeSqlHarness(deps, synthetic) {
       return operatorCustody;
     };
     const must = (r, code) => { if (r?.kind !== 'ok') throw Object.assign(fail(r?.code ? `${code}:${r.code}` : code), { custody: { kind: r?.kind ?? 'unknown', code: r?.code ?? null } }); return r.value; };
-    const adminTx = (fn) => ctx.adminDatabase.transaction(ADMIN_POLICY, async (tx) => { await db.acquireTransactionAdvisoryLock(tx, LEGACY_ADVISORY_LOCK_KEY); return fn(tx); });
+    const adminTx = (fn) => { ctx.checkpoint?.(); return ctx.adminDatabase.transaction(ADMIN_POLICY, async (tx) => { await db.acquireTransactionAdvisoryLock(tx, LEGACY_ADVISORY_LOCK_KEY); return fn(tx); }); };
     const adminExec = async (stmt) => adminTx((tx) => tx.execute(stmt));
 
     // ----- activation -----
@@ -1201,12 +1374,15 @@ function makeSqlHarness(deps, synthetic) {
     };
     const post = async (s, a, o = {}) => {
       const permit = a.permit ?? o.permit; if (!permit) throw fail('no-permit');
+      ctx.checkpoint?.(); // before consume (the guarded port also checks); the receipt is retained on the attempt once consumed
       a.receipt = must(await a.custody.consumePermit(permit, a.wire), 'consume-permit');
+      ctx.checkpoint?.(); // before the fake fetch counter: no new fake-provider effect after the deadline
       await deps.fetchCounter.post();
       return a.receipt;
     };
     // Synthetic (isolated harness only): canonical facts built directly, flagged synthetic; never from the normalizer.
     const syntheticObservation = (a, o) => {
+      ctx.checkpoint?.(); // synthetic fake effect: never after the deadline
       const usage = { inputTokens: 78000, generatedTokens: 500, totalTokens: 78500, reasoningTokens: null, cachedRead: null, cachedWrite: null, costLexeme: '0.012', chargedMicrousd: '12000', calculatedMicrousd: null };
       const facts = { ...usage, issuer: SYNTHETIC_ISSUER, externalGenerationId: o.externalId, reportedModel: 'openai/gpt-4o-mini', reportedProvider: 'OpenAI' };
       const content = a.wire.phase === 'tool' ? [{ type: 'tool-call', toolCallId: 'call_1', toolName: 'read_source', input: '{"id":"src-1"}' }] : [{ type: 'text', text: '{"answer":"ok"}' }];
