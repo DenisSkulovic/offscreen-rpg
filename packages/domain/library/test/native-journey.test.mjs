@@ -280,3 +280,15 @@ test('COMBINED W1->Story entrypoints with a one-scope pool refuse scope-pool-exh
     void origCompose; void composed;
   }
 });
+
+test('R12-05: both A3 partial-restart ids are stopped-holder custody and own real ports; other ids do not', async () => {
+  const J = await import('../test-dist/fixtures/native-journey.js');
+  for (const id of ['a3-opening-partial-restart', 'a3-reference-partial-restart']) {
+    assert.equal(J.custodyKindOf(id), 'stopped-holder');
+    assert.equal(resolveNativeSelection({ case: id }).custody, 'stopped-holder');
+    const ports = J.custodyPortsOf(id);
+    assert.equal(typeof ports.first, 'function');
+    assert.equal(typeof ports.recover, 'function');
+  }
+  for (const id of ['a4-recovery-stopped-holder', 'a3-opening-lost-reserve-ack', 'a3-reference-mixed-successor-replay']) assert.equal(J.custodyPortsOf(id), undefined, id);
+});

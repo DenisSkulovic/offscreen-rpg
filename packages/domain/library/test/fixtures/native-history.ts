@@ -9,6 +9,7 @@
  * Barrier ordinals are scenario-local and zero-based across ALL wrapped managed transactions in
  * one runFixtureInvocation (TASKS T02), not the policy-local count of CONSTRUCTION 5.2.
  */
+import { createHash } from 'node:crypto';
 import { DatabaseTransactionError } from '@offscreen/db';
 import { nativeWritePolicy } from './native-policy.js';
 import type { MissionScope, UUID } from '@offscreen/library/contracts';
@@ -590,30 +591,126 @@ function reserveBeforeOrigin(kind: 'opening' | 'reference', caseId: string) {
     });
 }
 
-function partialRestart(kind: 'opening' | 'reference', caseId: string) {
-  return (host: NativeCaseHost) =>
-    withSessions(host, async (control) => {
-      const seed = await (kind === 'opening' ? host.seed.seedOpening(caseId) : host.seed.seedReference(caseId));
-      const first = await suppressedRun(caseId, r(PREP(kind), O.itemSettlement, 'after-commit', 'suppress-ack'), host, (c) =>
-        prepareOf(kind)(c, seed),
+/**
+ * R12-05: the partial restart of A3 is a STOPPED-HOLDER custody sequence (first worker -> observed exit -> fresh recovery
+ * worker), never a same-process restart. `execute` of these two cases is deliberately unable to prove anything: it
+ * observes nothing, so a direct (single-process) run is HOLD missing-discriminator, never PASS.
+ */
+const partialRestart = (_kind: 'opening' | 'reference', _caseId: string) => (_host: NativeCaseHost): Promise<NativeObservations> =>
+  Promise.resolve({});
+
+/** A custody check that could not be satisfied (caller maps it to the journey's NativeCustodyHold; no effect happened). */
+export class NativeRestartHold extends Error {
+  readonly code: string;
+  constructor(code: string) { super(code); this.name = 'NativeRestartHold'; this.code = code; }
+}
+
+export type NativeRestartDraft = Readonly<{ key: string; namespace: string; sqlStateDigest: string; originDelta: number }>;
+export type NativeRestartCheckpoint = Readonly<{ selection: Readonly<{ kind: string; id: string }>; key: string; namespace: string; sqlStateDigest: string; originDelta: number }>;
+export type NativeRestartRecovery = Readonly<{ receipt: NativeCaseReceipt; ledger: Readonly<{ originDelta: number; permitDelta: number }> }>;
+export type NativeRestartPorts = Readonly<{
+  first: (host: NativeCaseHost) => Promise<NativeRestartDraft>;
+  recover: (host: NativeCaseHost, checkpoint: NativeRestartCheckpoint) => Promise<NativeRestartRecovery>;
+}>;
+
+const KEY_RE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):([0-9a-f]{64})$/;
+const HEX64 = /^[0-9a-f]{64}$/;
+
+type RetainedCapture = Readonly<{ originalId: string; expectedRequestDigest: string; key: string; namespace: string; sqlStateDigest: string; status: string }>;
+
+/**
+ * Reads the retained intent + preparation (+ charges, counts) from SQL and derives the exact original key, the namespace
+ * and the SQL state digest FROM THOSE ROWS. `originalId` only selects the row; every returned field is a row value.
+ */
+export async function readRetainedCapture(control: NativeSql, kind: 'opening' | 'reference', originalId: string): Promise<RetainedCapture> {
+  const table = kind === 'opening' ? 'library_opening_preparation' : 'library_reference_preparation';
+  const prep = (await control.query(
+    `SELECT p.id::text AS id, p.request_digest AS request_digest, p.scope_id::text AS scope_id, p.namespace_digest AS namespace_digest, p.budget_id::text AS budget_id, p.status AS status, to_jsonb(p)::text AS row_json FROM ${table} p WHERE p.id = $1::uuid`,
+    [originalId])).rows;
+  if (prep.length !== 1) throw new NativeRestartHold('retained-preparation-absent');
+  const intent = (await control.query(
+    `SELECT i.id::text AS id, i.kind AS kind, i.request_digest AS request_digest, to_jsonb(i)::text AS row_json FROM fixture_intent i WHERE i.id = $1::uuid`,
+    [originalId])).rows;
+  if (intent.length !== 1) throw new NativeRestartHold('retained-intent-absent');
+  const p = prep[0]!;
+  const i = intent[0]!;
+  const id = String(p.id);
+  const digest = String(p.request_digest);
+  if (id !== originalId || String(i.id) !== id) throw new NativeRestartHold('capture-id-mismatch');
+  if (String(i.kind) !== kind || String(i.request_digest) !== digest) throw new NativeRestartHold('capture-intent-mismatch');
+  if (!HEX64.test(digest) || !HEX64.test(String(p.namespace_digest))) throw new NativeRestartHold('capture-digest-malformed');
+  const charges = (await control.query(
+    `SELECT to_jsonb(c)::text AS row_json FROM library_budget_charge c WHERE c.budget_id = $1::uuid ORDER BY c.id`, [String(p.budget_id)])).rows;
+  const counts = await countRows(control);
+  const sqlStateDigest = createHash('sha256').update(JSON.stringify({
+    prep: String(p.row_json), intent: String(i.row_json), charges: charges.map((c) => String(c.row_json)), counts,
+  })).digest('hex');
+  return {
+    originalId: id, expectedRequestDigest: digest, key: `${id}:${digest}`, namespace: `${String(p.scope_id)}:${String(p.namespace_digest)}`,
+    sqlStateDigest, status: String(p.status),
+  };
+}
+
+const restartPorts = (kind: 'opening' | 'reference', caseId: string): NativeRestartPorts => ({
+  first: (host) => withSessions(host, async (control) => {
+    const seed = await (kind === 'opening' ? host.seed.seedOpening(caseId) : host.seed.seedReference(caseId));
+    const originBefore = await originTotal(host);
+    const ack = await suppressedRun(caseId, r(PREP(kind), O.itemSettlement, 'after-commit', 'suppress-ack'), host, (c) => prepareOf(kind)(c, seed));
+    if (ack !== 'db:commit-unknown') throw new NativeRestartHold('first-ack-not-suppressed');
+    const originDelta = (await originTotal(host)) - originBefore;
+    if (!Number.isSafeInteger(originDelta) || originDelta < 1) throw new NativeRestartHold('first-item-not-settled');
+    const cap = await readRetainedCapture(control, kind, seed.key.originalId);
+    if (cap.originalId !== seed.key.originalId || cap.expectedRequestDigest !== seed.key.expectedRequestDigest) throw new NativeRestartHold('seed-key-capture-mismatch');
+    return { key: cap.key, namespace: cap.namespace, sqlStateDigest: cap.sqlStateDigest, originDelta };
+  }),
+  recover: (host, checkpoint) => withSessions(host, async (control) => {
+    // 1. verification BEFORE any effect (reads only): the SQL rows, not the checkpoint, define the key and namespace.
+    if (checkpoint.selection.id !== caseId) throw new NativeRestartHold('checkpoint-selection-mismatch');
+    const m = KEY_RE.exec(checkpoint.key);
+    if (m === null) throw new NativeRestartHold('checkpoint-key-malformed');
+    const cap = await readRetainedCapture(control, kind, m[1]!);
+    if (cap.key !== checkpoint.key) throw new NativeRestartHold('checkpoint-key-mismatch');
+    if (cap.namespace !== checkpoint.namespace) throw new NativeRestartHold('checkpoint-namespace-mismatch');
+    if (cap.sqlStateDigest !== checkpoint.sqlStateDigest) throw new NativeRestartHold('checkpoint-state-mismatch');
+    const def = NATIVE_HISTORY_CASES.find((c) => c.id === caseId)!;
+    const before = await countRows(control);
+    const originBefore = await originTotal(host);
+    // 2. exact recovery of the SQL-reconstructed key (no seed, no reset, no new intent/budget/owner).
+    const sqlKey = { originalId: cap.originalId, expectedRequestDigest: cap.expectedRequestDigest };
+    const restart = host.compose({ scenarioId: `${caseId}-restart`, barrier: null, variant: 'original' });
+    let failure: unknown;
+    let recovered: unknown;
+    try {
+      recovered = await runFixtureInvocation<unknown>(`${caseId}-restart`, () =>
+        kind === 'opening' ? restart.service.recovery.recoverOpening(sqlKey as never) : restart.service.recovery.recoverReference(sqlKey as never),
       );
-      const afterStop = await countRows(control);
-      const originAfterStop = await originTotal(host);
-      const restart = host.compose({ scenarioId: `${caseId}-restart`, barrier: null, variant: 'original' });
-      const recovered = await runFixtureInvocation<unknown>(`${caseId}-restart`, () =>
-        kind === 'opening' ? restart.service.recovery.recoverOpening(seed.key as never) : restart.service.recovery.recoverReference(seed.key as never),
-      );
-      const afterRestart = await countRows(control);
-      const prepTable = kind === 'opening' ? 'library_opening_preparation' : 'library_reference_preparation';
-      return {
-        firstRunAckLoss: first,
-        recoveredOriginalIds: recovered !== undefined,
-        preparationRowsStable: afterRestart[prepTable] === afterStop[prepTable],
-        chargeRowsStable: afterRestart.library_budget_charge === afterStop.library_budget_charge,
-        originAfterRestartAtLeastStop: (await originTotal(host)) >= originAfterStop,
-        originUnderTransaction: noTxOrigin(restart),
-      };
-    });
+    } catch (error) { failure = error; }
+    const after = await countRows(control);
+    const originDelta = (await originTotal(host)) - originBefore;
+    const table = kind === 'opening' ? 'library_opening_preparation' : 'library_reference_preparation';
+    const finalCap = failure === undefined ? await readRetainedCapture(control, kind, cap.originalId) : undefined;
+    const observed: NativeObservations = {
+      firstItemSettledBeforeStop: checkpoint.originDelta >= 1,
+      sqlCaptureMatchesCheckpoint: true,
+      recoveredOriginalIds: recovered !== undefined,
+      preparationRowsStable: after[table] === before[table],
+      chargeRowsStable: after.library_budget_charge === before.library_budget_charge,
+      intentRowsStable: after.fixture_intent === before.fixture_intent,
+      preparationVerifiedAfterRecovery: finalCap?.status === 'verified',
+      originUnderTransaction: noTxOrigin(restart),
+      firstWorkerOriginDelta: checkpoint.originDelta,
+      recoveryWorkerOriginDelta: originDelta,
+    };
+    const receipt = evaluateNativeCase(def, observed, failure);
+    return { receipt, ledger: { originDelta, permitDelta: Math.max(0, (after.library_budget_charge ?? 0) - (before.library_budget_charge ?? 0)) } };
+  }),
+});
+
+/** Real custody ports for exactly the two partial-restart cases; undefined for every other case id. */
+export function nativeRestartPortsOf(caseId: string): NativeRestartPorts | undefined {
+  if (caseId === 'a3-opening-partial-restart') return restartPorts('opening', caseId);
+  if (caseId === 'a3-reference-partial-restart') return restartPorts('reference', caseId);
+  return undefined;
 }
 
 async function executeLostReserveAck(host: NativeCaseHost): Promise<NativeObservations> {
@@ -910,9 +1007,11 @@ export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
     routes: [r(NATIVE_HISTORY_POLICIES.opening, O.itemSettlement, 'after-commit', 'suppress-ack')], budget: BUDGET('a3-opening-restart'),
     execute: partialRestart('opening', 'a3-opening-partial-restart'),
     discriminators: [
-      D('firstRunAckLoss', 'simulated ACK loss after real commit', 'db:commit-unknown'),
-      D('recoveredOriginalIds', 'recovery returned', true), D('preparationRowsStable', 'no new preparation', true),
-      D('chargeRowsStable', 'no new charge', true), D('originAfterRestartAtLeastStop', 'origin monotonic', true),
+      D('firstItemSettledBeforeStop', 'first worker settled one item (origin observed) before stop', true),
+      D('sqlCaptureMatchesCheckpoint', 'recovery worker re-read the retained SQL capture equal to the checkpoint before effects', true),
+      D('recoveredOriginalIds', 'recovery of the SQL-reconstructed original key returned', true),
+      D('preparationRowsStable', 'no new preparation', true), D('chargeRowsStable', 'no new charge/permit', true),
+      D('intentRowsStable', 'no new intent', true), D('preparationVerifiedAfterRecovery', 'preparation verified after recovery', true),
       zero('originUnderTransaction', 'no origin in tx'),
     ],
   },
@@ -977,9 +1076,11 @@ export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
     routes: [r(NATIVE_HISTORY_POLICIES.reference, O.itemSettlement, 'after-commit', 'suppress-ack')], budget: BUDGET('a3-reference-restart'),
     execute: partialRestart('reference', 'a3-reference-partial-restart'),
     discriminators: [
-      D('firstRunAckLoss', 'simulated ACK loss after real commit', 'db:commit-unknown'),
-      D('recoveredOriginalIds', 'recovery returned', true), D('preparationRowsStable', 'no new preparation', true),
-      D('chargeRowsStable', 'no new charge', true), D('originAfterRestartAtLeastStop', 'origin monotonic', true),
+      D('firstItemSettledBeforeStop', 'first worker settled one item (origin observed) before stop', true),
+      D('sqlCaptureMatchesCheckpoint', 'recovery worker re-read the retained SQL capture equal to the checkpoint before effects', true),
+      D('recoveredOriginalIds', 'recovery of the SQL-reconstructed original key returned', true),
+      D('preparationRowsStable', 'no new preparation', true), D('chargeRowsStable', 'no new charge/permit', true),
+      D('intentRowsStable', 'no new intent', true), D('preparationVerifiedAfterRecovery', 'preparation verified after recovery', true),
       zero('originUnderTransaction', 'no origin in tx'),
     ],
   },

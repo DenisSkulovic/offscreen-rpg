@@ -295,3 +295,184 @@ describe('A3 executors against recording hosts (NOT native)', () => {
     }
   });
 });
+
+// ---- R12-05: partial-restart custody ports against RECORDING adapters (NOT native; no DB/storage/process is exercised).
+import * as JN from '../test-dist/fixtures/native-journey.js';
+
+const RUID = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const HEXD = (c) => c.repeat(64);
+
+function restartHost(kind, { seedKeyOverride, mutateAfterFirst } = {}) {
+  const intentId = RUID(77);
+  const reqDigest = HEXD('a');
+  const table = kind === 'opening' ? 'library_opening_preparation' : 'library_reference_preparation';
+  const st = {
+    prep: null, intent: null, charges: [], counts: {}, origin: 0, log: [], recoverKeys: [], seedCalls: 0, prepareCalls: 0, composes: [],
+    recoverOrigin: 1, recoverAddsCharge: false,
+  };
+  const seedRows = () => {
+    st.prep = { id: intentId, request_digest: reqDigest, scope_id: RUID(1), namespace_digest: HEXD('c'), budget_id: RUID(5), status: 'reserved', attempt_count: 1 };
+    st.intent = { id: intentId, kind, request_digest: reqDigest, state: 'reserved' };
+    st.charges = [{ id: RUID(9), budget_id: RUID(5), units: 1 }];
+    st.counts = { [table]: 1, fixture_intent: 1, library_budget_charge: 1 };
+  };
+  const query = async (text, values = []) => {
+    st.log.push(text);
+    if (/count\(\*\)/.test(text)) {
+      const t = /FROM (\w+)/.exec(text)[1];
+      return { rows: [{ n: st.counts[t] ?? 0 }] };
+    }
+    if (new RegExp(`FROM ${table} p WHERE`).test(text)) {
+      return { rows: st.prep && String(values[0]) === st.prep.id ? [{ ...st.prep, row_json: JSON.stringify(st.prep) }] : [] };
+    }
+    if (/FROM fixture_intent i WHERE/.test(text)) {
+      return { rows: st.intent && String(values[0]) === st.intent.id ? [{ ...st.intent, row_json: JSON.stringify(st.intent) }] : [] };
+    }
+    if (/FROM library_budget_charge c/.test(text)) return { rows: st.charges.map((c) => ({ row_json: JSON.stringify(c) })) };
+    return { rows: [] };
+  };
+  const compose = ({ scenarioId, barrier }) => {
+    st.composes.push(scenarioId);
+    const base = { db: {}, withClient: () => {}, checkConnection: () => {}, telemetrySnapshot: () => {}, close: async () => {}, transaction: async (_p, run) => run({}) };
+    const database = D.wrapDatabase(base, barrier);
+    const policy = { name: kind === 'opening' ? 'library.opening' : 'library.reference' };
+    const prepare = async () => {
+      st.prepareCalls += 1;
+      for (let i = 0; i < 7; i += 1) {
+        await database.transaction(policy, async () => { if (i === 3 || i === 6) st.origin += 1; });
+        if (i === 0) seedRows();
+      }
+      return 'prepared';
+    };
+    const service = {
+      publication: { prepareOpening: prepare },
+      reference: { prepareReference: prepare },
+      recovery: {
+        recoverOpening: async (k) => { st.recoverKeys.push(k); st.origin += st.recoverOrigin; st.prep.status = 'verified'; if (st.recoverAddsCharge) st.counts.library_budget_charge += 1; return 'ref'; },
+        recoverReference: async (k) => { st.recoverKeys.push(k); st.origin += st.recoverOrigin; st.prep.status = 'verified'; if (st.recoverAddsCharge) st.counts.library_budget_charge += 1; return 'ref'; },
+      },
+    };
+    return { database, service, observations: { origin: [], originUnderTransaction: [], observerErrors: [] } };
+  };
+  const host = {
+    target: authorizedTarget(),
+    openSession: async () => ({ query, close: async () => {} }),
+    compose,
+    originCounts: async () => ({ A: { get: st.origin, head: 0, put: 0, other: 0 } }),
+    seed: {
+      seedOpening: async () => { st.seedCalls += 1; return { ownerId: 'o', intentId, key: seedKeyOverride ?? { originalId: intentId, expectedRequestDigest: reqDigest } }; },
+      seedReference: async () => { st.seedCalls += 1; return { ownerId: 'o', intentId, key: seedKeyOverride ?? { originalId: intentId, expectedRequestDigest: reqDigest } }; },
+    },
+  };
+  void mutateAfterFirst;
+  return { host, st, intentId, reqDigest };
+}
+
+async function runWorkerOnce(host, id, phase, executorId, checkpoint) {
+  const sent = [];
+  await JN.runNativeWorker({
+    phase, selection: JN.resolveNativeSelection({ case: id }), sourceSha: 'a'.repeat(40), now: () => 0, send: (m) => sent.push(m), host,
+    sessionNonce: 'N1', executorId, custodyPorts: JN.custodyPortsOf(id), ...(checkpoint ? { checkpoint } : {}),
+  });
+  return sent;
+}
+
+for (const [kind, id] of [['opening', 'a3-opening-partial-restart'], ['reference', 'a3-reference-partial-restart']]) {
+  describe(`${id} custody ports (recording adapters; NOT native)`, () => {
+    it('first worker: real prepare to ordinal 6 ack-suppressed, strictly valid bounded checkpoint from SQL-read key', async () => {
+      const h = restartHost(kind);
+      const [m] = await runWorkerOnce(h.host, id, 'run', RUID(101));
+      assert.equal(m.type, 'checkpoint');
+      assert.equal(m.checkpoint.key, `${h.intentId}:${h.reqDigest}`);
+      assert.equal(m.checkpoint.namespace, `${RUID(1)}:${HEXD('c')}`);
+      assert.match(m.checkpoint.sqlStateDigest, /^[0-9a-f]{64}$/);
+      assert.equal(m.checkpoint.executorId, RUID(101));
+      assert.equal(m.checkpoint.originDelta, 2);
+      assert.deepEqual(T.parseCheckpoint(m.checkpoint), m.checkpoint);
+      assert.equal(h.st.recoverKeys.length, 0, 'the first worker never recovers');
+      assert.equal(h.st.prepareCalls, 1);
+    });
+    it('first worker holds (no checkpoint) when the seed key disagrees with the retained SQL capture', async () => {
+      const h = restartHost(kind, { seedKeyOverride: { originalId: RUID(77), expectedRequestDigest: HEXD('b') } });
+      const [m] = await runWorkerOnce(h.host, id, 'run', RUID(101));
+      assert.equal(m.type, 'selection-receipt');
+      assert.equal(m.receipt.reason, 'seed-key-capture-mismatch');
+    });
+    it('recovery: SQL-reconstructed key/namespace verified before effects, exact recovery, no reseed, no writes, PASS with per-worker ledger', async () => {
+      const h = restartHost(kind);
+      const [cp] = await runWorkerOnce(h.host, id, 'run', RUID(101));
+      h.st.log.length = 0;
+      const seedsBefore = h.st.seedCalls;
+      const [m] = await runWorkerOnce(h.host, id, 'resume', RUID(102), cp.checkpoint);
+      assert.equal(m.type, 'selection-receipt');
+      assert.equal(m.receipt.status, 'PASS', JSON.stringify(m.receipt));
+      assert.deepEqual(h.st.recoverKeys, [{ originalId: h.intentId, expectedRequestDigest: h.reqDigest }]);
+      assert.equal(h.st.seedCalls, seedsBefore, 'no reseed');
+      assert.equal(h.st.prepareCalls, 1, 'no second prepare of a settled item');
+      assert.ok(!h.st.log.some((q) => /\b(INSERT|UPDATE|DELETE|TRUNCATE|DROP)\b/i.test(q)), 'recovery issues no write/reset');
+      const first = h.st.log.findIndex((q) => /FROM (library_(opening|reference)_preparation) p/.test(q));
+      assert.ok(first >= 0);
+      assert.equal(h.st.composes.at(-1), `${id}-restart`);
+      assert.deepEqual(m.receipt.ledger, { originDelta: 1, permitDelta: 0 }, 'recovery origin scoped to the recovery worker only');
+      const o = m.receipt.cases[0].observed;
+      assert.equal(o.firstWorkerOriginDelta, 2);
+      assert.equal(o.recoveryWorkerOriginDelta, 1);
+      assert.equal(o.firstItemSettledBeforeStop, true);
+      assert.equal(o.sqlCaptureMatchesCheckpoint, true);
+    });
+    it('recovery refuses BEFORE effects on checkpoint/SQL mismatch (key, namespace, digest, absent, wrong selection, same executor)', async () => {
+      const h = restartHost(kind);
+      const [cp] = await runWorkerOnce(h.host, id, 'run', RUID(101));
+      const bad = [
+        ['checkpoint-state-mismatch', { sqlStateDigest: HEXD('f') }],
+        ['checkpoint-key-mismatch', { key: `${h.intentId}:${HEXD('e')}` }],
+        ['checkpoint-namespace-mismatch', { namespace: `${RUID(1)}:${HEXD('e')}` }],
+        ['retained-preparation-absent', { key: `${RUID(88)}:${HEXD('a')}` }],
+        ['checkpoint-key-malformed', { key: 'label-only' }],
+        ['checkpoint-selection-mismatch', { selection: { kind: 'case', id: 'other' } }],
+      ];
+      for (const [reason, over] of bad) {
+        const before = h.st.recoverKeys.length;
+        const origin = h.st.origin;
+        const [m] = await runWorkerOnce(h.host, id, 'resume', RUID(102), { ...cp.checkpoint, ...over });
+        assert.equal(m.receipt.status, 'HOLD', reason);
+        assert.equal(m.receipt.reason, reason);
+        assert.equal(h.st.recoverKeys.length, before, `${reason}: no recovery call`);
+        assert.equal(h.st.origin, origin, `${reason}: no origin`);
+      }
+      const [same] = await runWorkerOnce(h.host, id, 'resume', RUID(101), cp.checkpoint);
+      assert.equal(same.receipt.reason, 'recovery-executor-not-fresh');
+      // SQL drifted since the checkpoint (retained state changed): digest differs => HOLD, never recovered
+      h.st.charges.push({ id: RUID(10), budget_id: RUID(5), units: 1 });
+      const [drift] = await runWorkerOnce(h.host, id, 'resume', RUID(103), cp.checkpoint);
+      assert.equal(drift.receipt.reason, 'checkpoint-state-mismatch');
+      h.st.prep.namespace_digest = HEXD('d');
+      const [ns] = await runWorkerOnce(h.host, id, 'resume', RUID(104), cp.checkpoint);
+      assert.equal(ns.receipt.reason, 'checkpoint-namespace-mismatch');
+      assert.equal(h.st.recoverKeys.length, 0);
+    });
+    it('a second charge/permit during recovery is a FAIL (mismatch:chargeRowsStable) with permitDelta measured', async () => {
+      const h = restartHost(kind);
+      const [cp] = await runWorkerOnce(h.host, id, 'run', RUID(101));
+      h.st.recoverAddsCharge = true;
+      const [m] = await runWorkerOnce(h.host, id, 'resume', RUID(102), cp.checkpoint);
+      assert.equal(m.receipt.status, 'FAIL');
+      assert.equal(m.receipt.cases[0].reason, 'mismatch:chargeRowsStable');
+      assert.equal(m.receipt.ledger.permitDelta, 1);
+    });
+    it('the old same-process restart is unreachable: a direct run observes nothing (HOLD) and never prepares/recovers', async () => {
+      const h = restartHost(kind);
+      const r = await runNativeHistoryCase(def(id), h.host);
+      assert.equal(r.status, 'HOLD');
+      assert.match(r.reason, /^missing-discriminator:/);
+      assert.equal(h.st.prepareCalls, 0);
+      assert.equal(h.st.recoverKeys.length, 0);
+      assert.equal(h.st.seedCalls, 0);
+    });
+    it('without supplied custody ports the worker still HOLDs custody-ports-unimplemented', async () => {
+      const sent = [];
+      await JN.runNativeWorker({ phase: 'run', selection: JN.resolveNativeSelection({ case: id }), sourceSha: 'a'.repeat(40), now: () => 0, send: (m) => sent.push(m), host: restartHost(kind).host, sessionNonce: 'N1', executorId: RUID(101) });
+      assert.equal(sent[0].receipt.reason, 'custody-ports-unimplemented');
+    });
+  });
+}

@@ -840,15 +840,33 @@ describe('stopped-holder custody (pure supervisor recording; no native claim)', 
         const journalNow = existsSync(journalPath) ? T.parseJournalJson(readFileSync(journalPath, 'utf8')) : null;
         launches.push({ phase, executorId, extra, executorsAtLaunch: journalNow?.executors.map((e) => e.executorId) ?? [] });
         if (phase === 'run') {
-          return { sessionNonce: 'N1', result: o.firstResult ?? okExit, messages: o.firstMessages?.(executorId) ?? [{ type: 'checkpoint', nonce: 'N1', executorId, checkpoint: cpOf(executorId) }, closeOk] };
+          return { sessionNonce: 'N1', result: o.firstResult ?? okExit, messages: o.firstMessages?.(executorId) ?? [{ type: 'checkpoint', nonce: 'N1', executorId, checkpoint: cpOf(executorId, o.caseId ? { selection: { kind: 'case', id: o.caseId } } : {}) }, closeOk] };
         }
         return { sessionNonce: 'N2', result: okExit, messages: o.secondMessages ?? [{ type: 'selection-receipt', receipt: { status: 'PASS', cases: [] } }, closeOk] };
       },
     } });
     const exec = (over = {}) => R.executeSelection({
-      t: T, j: J, target, selection: SEL(), phase: 'run', journal: null, journalPath, receiptPath, deps, ...over,
+      t: T, j: J, target, selection: o.caseId ? J.resolveNativeSelection({ case: o.caseId }) : SEL(), phase: 'run', journal: null, journalPath, receiptPath, deps, ...over,
     });
     return { dir, target, log, launches, exec, journalPath, receiptPath, deps };
+  }
+
+  // R12-05: the two A3 partial-restart ids run the same observed-exit two-worker custody (recording supervisor; NOT native).
+  for (const id of ['a3-opening-partial-restart', 'a3-reference-partial-restart']) {
+    it(`${id}: resolves to stopped-holder and launches exactly worker1 -> observed exit -> fresh worker2`, async () => {
+      assert.equal(J.resolveNativeSelection({ case: id }).custody, 'stopped-holder');
+      assert.ok(J.STOPPED_HOLDER_CASE_IDS.has(id));
+      const s = setup({ caseId: id });
+      const out = await s.exec();
+      assert.equal(out.output.status, 'PASS');
+      assert.deepEqual(s.log, ['preflight:manifest', 'migrate', 'forward-start', 'worker:run', 'forward-stop', 'forward-start', 'worker:resume', 'forward-stop']);
+      assert.deepEqual(s.launches[1].executorsAtLaunch, [s.launches[0].executorId]);
+      assert.notEqual(s.launches[0].executorId, s.launches[1].executorId);
+      const u = setup({ caseId: id, firstResult: { ok: false, exited: false, reason: 'spawn-failed', uncertainRemote: false } });
+      const held = await u.exec();
+      assert.equal(held.output.reason, 'worker-exit-not-observed', 'no observed exit => no recovery');
+      assert.deepEqual(u.launches.map((l) => l.phase), ['run']);
+    });
   }
 
   it('exact 2-worker sequence: worker1 -> checkpoint -> observed exit receipt -> worker2 (new executor, same allocation, remaining deadline)', async () => {

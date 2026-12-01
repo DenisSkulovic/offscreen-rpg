@@ -905,6 +905,7 @@ async function runWorker(parsed) {
       sessionNonce: parsed.sessionNonce,
       ...(ctx.executorId ? { executorId: ctx.executorId } : {}), ...(ctx.checkpoint ? { checkpoint: ctx.checkpoint } : {}),
       ...(ctx.host ? { host: ctx.host } : {}), ...(ctx.planHost ? { planHost: ctx.planHost } : {}),
+      ...(selection.custody !== undefined && selection.kind === 'case' && j.custodyPortsOf(selection.id) ? { custodyPorts: j.custodyPortsOf(selection.id) } : {}),
     });
   } catch (error) {
     failure = error;

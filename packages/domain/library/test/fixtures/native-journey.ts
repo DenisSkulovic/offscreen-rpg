@@ -21,7 +21,7 @@ import {
 import type {
   NativeCaseHost, NativeHistorySeed, NativeIntentSeed, NativeMixedSuccessorSeed, NativeOriginCounts, NativeSeedPort, NativeSql,
 } from './native-history.js';
-import { countRows, NATIVE_HISTORY_CASES, runNativeHistoryCase } from './native-history.js';
+import { countRows, NATIVE_HISTORY_CASES, nativeRestartPortsOf, NativeRestartHold, runNativeHistoryCase } from './native-history.js';
 import type { NativeMutationHost, NativeMutationSeedPort } from './native-mutations.js';
 import { NATIVE_MUTATION_CASES, runNativeMutationCase } from './native-mutations.js';
 import type { NativeAdoptionHost, NativeAdoptionSeedPort } from './native-adoption.js';
@@ -345,7 +345,7 @@ export type NativeCustodyKind = 'stopped-holder' | 'returned-holder' | 'attempt-
  * Cases whose recovery must follow a really stopped first executor. Membership selects the supervisor's
  * two-worker custody; later cards (R12-05/06/08) add their stopped-holder cases here, never a caller-supplied list.
  */
-export const STOPPED_HOLDER_CASE_IDS: ReadonlySet<string> = new Set(['a4-recovery-stopped-holder']);
+export const STOPPED_HOLDER_CASE_IDS: ReadonlySet<string> = new Set(['a4-recovery-stopped-holder', 'a3-opening-partial-restart', 'a3-reference-partial-restart']);
 export const RETURNED_HOLDER_CASE_IDS: ReadonlySet<string> = new Set(['a4-recovery-returned-holder']);
 export const ATTEMPT_CAP_CASE_IDS: ReadonlySet<string> = new Set(['a4-recovery-attempt-cap']);
 export const LIVE_HOLDER_CASE_IDS: ReadonlySet<string> = new Set(['a4-recovery-holder-alive']);
@@ -357,6 +357,36 @@ export function custodyKindOf(caseId: string): NativeCustodyKind | undefined {
   if (ATTEMPT_CAP_CASE_IDS.has(caseId)) return 'attempt-cap';
   if (LIVE_HOLDER_CASE_IDS.has(caseId)) return 'live-holder';
   return undefined;
+}
+
+/**
+ * Real custody ports of a case (R12-05: the two A3 partial-restart ids). Undefined => the worker HOLDs
+ * custody-ports-unimplemented. A history-side custody refusal becomes the worker's NativeCustodyHold (HOLD, no effect).
+ */
+export function custodyPortsOf(caseId: string): NativeCustodyPorts | undefined {
+  const p = nativeRestartPortsOf(caseId);
+  if (p === undefined) return undefined;
+  const guard = async <T>(run: () => Promise<T>): Promise<T> => {
+    try { return await run(); } catch (e) { throw e instanceof NativeRestartHold ? new NativeCustodyHold(e.code) : e; }
+  };
+  return {
+    first: (host) => guard(() => p.first(host)),
+    recover: (host, checkpoint) => guard(async () => {
+      assertAuthorized(host.target);
+      const startedAtMs = Date.now();
+      const { receipt, ledger } = await p.recover(host, checkpoint);
+      const m = host.target.manifest;
+      let sqlCounts: Readonly<Record<string, number>> = {};
+      const session = await host.openSession(`${caseId}-receipt`);
+      try { sqlCounts = await countRows(session); } finally { await session.close(); }
+      const originCounts = await host.originCounts();
+      const outcome: NativeCaseOutcome = {
+        ...receipt, sourceSha: m.sourceSha, targetIds: { nonce: m.nonce, manifestDigest: m.manifestDigest, authorizationId: m.authorizationId },
+        commands: [], startedAtMs, endedAtMs: Date.now(), sqlCounts, originCounts, negativeResults: {}, resourceObservations: {},
+      };
+      return { selection: { kind: 'case', id: caseId }, status: receipt.status, cases: [outcome], ledger };
+    }),
+  };
 }
 
 /** Custody kinds whose first worker pauses once (bounded IPC) after the confirmed permit and before origin. */
