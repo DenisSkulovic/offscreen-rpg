@@ -708,7 +708,12 @@ export async function runCli(argv, adapters) {
     clearTimer: adapters.clearTimer,
   };
   // Outstanding actual work that cleanup must observe: setup, the running scenario, then the borrowers.
-  const setup = { promise: null, settled: true, expired: false };
+  const setup = {
+    promise: null,
+    settled: true,
+    expired: false,
+    cleanupDone: false,
+  };
   const scenario = { promise: null, settled: true, abort: null };
   const executed = [];
   const cleanup = { end: null };
@@ -750,8 +755,9 @@ export async function runCli(argv, adapters) {
     if (!scenario.settled) await bounded('scenario', () => scenario.promise);
     await bounded('borrowers', () => router.facade.drain());
     if (resources.composition)
-      await bounded('composition', () => resources.composition.close());
-    if (resources.db) await bounded('database', () => resources.db.close());
+      await bounded('composition', () => closeIfOpen('composition'));
+    if (resources.db) await bounded('database', () => closeIfOpen('db'));
+    setup.cleanupDone = true; // a resource created after this point is closed by its own sequence
   }
 
   async function settleAfterSetupFailure() {
@@ -802,24 +808,78 @@ export async function runCli(argv, adapters) {
     );
   }
 
-  /** Install with the suite budget enforced before EVERY mutation stage and tracked until it actually settles. */
-  async function installWithinBudget() {
-    assertBudget();
-    const installing = installDatabase({
-      admission,
-      deps: {
-        makeClient,
-        applyMigrations: adapters.applyMigrations,
-        migrationsFolder: adapters.migrationsFolder,
-        fs: cfs,
-        beforeStage: () => {
-          if (setup.expired) cliRefuse('suite-budget-exhausted');
-          assertBudget();
+  const closedOnce = { composition: false, db: false };
+  const closeIfOpen = async (kind) => {
+    const resource = resources[kind === 'db' ? 'db' : 'composition'];
+    if (!resource || closedOnce[kind]) return;
+    closedOnce[kind] = true;
+    await resource.close();
+  };
+
+  /**
+   * ALL of setup — migration, pool creation, runtime identity and composition — is one tracked sequence under the
+   * suite budget. Every resource is recorded the instant it exists; each stage re-checks the budget and the expiry
+   * latch before it begins; a resource that arrives after cleanup already gave up on this sequence is closed by the
+   * sequence itself, so late creation never lingers and never authorizes later setup or scenario work.
+   */
+  async function setupSequence() {
+    const gate = () => {
+      if (setup.expired) cliRefuse('suite-budget-exhausted');
+      assertBudget();
+    };
+    try {
+      gate();
+      const installed = await installDatabase({
+        admission,
+        deps: {
+          makeClient,
+          applyMigrations: adapters.applyMigrations,
+          migrationsFolder: adapters.migrationsFolder,
+          fs: cfs,
+          beforeStage: gate,
         },
-      },
-    });
+      });
+      gate();
+      const db = await adapters.createDatabase(
+        installed.runtimeConfig(),
+        (error) => background.push(String(error?.name ?? 'Error')),
+      );
+      resources.db = db;
+      gate();
+      await verifyRuntimeIdentity(db);
+      gate();
+      // ONE composition per suite over the router's stable facade; each scenario gets its own cell/controller.
+      const composition = await adapters.composeFixture({
+        admission,
+        db,
+        journal,
+        controller: router.facade,
+        scenarioId: `sql-${args.runId}`,
+        namespaceAdmission: null,
+        bundleReceipt: null,
+      });
+      resources.composition = composition;
+      gate();
+    } finally {
+      if (setup.cleanupDone) {
+        try {
+          await closeIfOpen('composition');
+        } catch {
+          /* best effort: cleanup already reported this sequence unresolved */
+        }
+        try {
+          await closeIfOpen('db');
+        } catch {
+          /* same */
+        }
+      }
+    }
+  }
+
+  async function trackedSetup() {
+    const sequence = setupSequence();
     setup.settled = false;
-    setup.promise = installing.then(
+    setup.promise = sequence.then(
       () => {
         setup.settled = true;
       },
@@ -831,14 +891,14 @@ export async function runCli(argv, adapters) {
     const expiry = new Promise((_, reject) => {
       timer = adapters.setTimer(
         () => {
-          setup.expired = true; // later stages of this very install refuse; the live one is observed in cleanup
+          setup.expired = true; // later stages of this very sequence refuse; the live one is observed in cleanup
           reject(new CliRefusal('suite-budget-exhausted'));
         },
         Math.max(0, suiteRemaining()),
       );
     });
     try {
-      return await Promise.race([installing, expiry]);
+      await Promise.race([sequence, expiry]);
     } finally {
       adapters.clearTimer(timer);
     }
@@ -853,23 +913,7 @@ export async function runCli(argv, adapters) {
           ok: true,
         },
       );
-      const installed = await installWithinBudget();
-      const db = await adapters.createDatabase(
-        installed.runtimeConfig(),
-        (error) => background.push(String(error?.name ?? 'Error')),
-      );
-      resources.db = db;
-      await verifyRuntimeIdentity(db);
-      // ONE composition per suite over the router's stable facade; each scenario gets its own cell/controller.
-      resources.composition = await adapters.composeFixture({
-        admission,
-        db,
-        journal,
-        controller: router.facade,
-        scenarioId: `sql-${args.runId}`,
-        namespaceAdmission: null,
-        bundleReceipt: null,
-      });
+      await trackedSetup();
       // runAuthorized drains through this facade: observed within the cleanup bound, never indefinite.
       const facade = Object.freeze({
         assertConsumed: () => {
@@ -970,6 +1014,15 @@ export async function runCli(argv, adapters) {
       cell.fail();
       finish(false, reason);
     };
+    // The scenario's deadline is ABSOLUTE: whatever happened since admission (async setup, a long settle, a slow
+    // close), a scenario that is not completely done by it has failed, whether or not any timer callback ever ran.
+    const assertWithinDeadline = () => {
+      if (adapters.now() >= deadlineMs) {
+        openCleanup();
+        fail('deadline');
+        throw new Error('runner: scenario deadline');
+      }
+    };
     // Actual executed assertions: counted and journaled as they run, never taken from an expected number.
     const check = (label, condition) => {
       const ok = condition === true;
@@ -992,6 +1045,7 @@ export async function runCli(argv, adapters) {
       custody: null,
     });
     const ctx = Object.freeze({ ...base, check });
+    assertWithinDeadline(); // admission: asynchronous setup above may already have spent the whole budget
 
     const running = cell.run(async () => mod.run(ctx));
     scenario.settled = false;
@@ -1005,7 +1059,11 @@ export async function runCli(argv, adapters) {
     );
     let timer = null;
     const deadline = new Promise((resolve) => {
-      timer = adapters.setTimer(() => resolve('deadline'), scenarioMs);
+      // the ACTUAL time left, not the budget computed before the asynchronous admission work above
+      timer = adapters.setTimer(
+        () => resolve('deadline'),
+        Math.max(0, deadlineMs - adapters.now()),
+      );
     });
     let outcome;
     try {
@@ -1021,6 +1079,7 @@ export async function runCli(argv, adapters) {
       fail('deadline');
       throw new Error('runner: scenario deadline');
     }
+    assertWithinDeadline(); // the run returned: but was it in time?
     try {
       cell.retire(); // arms consumed, no new work admitted
     } catch (error) {
@@ -1038,6 +1097,7 @@ export async function runCli(argv, adapters) {
       fail('borrowers-unsettled');
       throw new Error('runner: scenario borrowers unsettled');
     }
+    assertWithinDeadline(); // after borrower settlement
     if (journal.latched) {
       fail('journal');
       throw new Error('runner: journal latched');
@@ -1056,6 +1116,7 @@ export async function runCli(argv, adapters) {
       fail('close-failed');
       throw new Error('runner: scenario cell did not close');
     }
+    assertWithinDeadline(); // after cell closure, immediately before completion is recorded
     finish(true);
     if (journal.latched) throw new Error('runner: journal latched');
     executed.push(

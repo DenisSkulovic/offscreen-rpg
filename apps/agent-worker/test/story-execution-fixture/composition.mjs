@@ -131,6 +131,8 @@ export function wrapDatabase(db, controller) {
       const ordinal = controller.nextOrdinal();
       const at = { operationId: scope.operationId, ordinal };
       await controller.beforeTx(policy.name, at);
+      // The barrier may have outlived this invocation's scenario: re-check admission right before the actual borrow.
+      controller.assertAdmitted?.('transaction');
       const result = await db.transaction(policy, run);
       controller.afterCommit(policy.name, at);
       return result;
@@ -348,14 +350,18 @@ export async function composeFixture({
     ? await import('../../dist/workloads/narrative/reconcile.js')
     : null;
 
+  // On the scenario-router path every composition transaction goes through the tracked wrapper (so a stale or
+  // context-less call is refused and a pending one stays a visible borrower); other controllers keep the raw database.
+  const compositionDb = typeof controller.track === 'function' ? database : db;
+
   async function admit(capture) {
-    return db.transaction(storyExecutionPolicies.init, (tx) =>
+    return compositionDb.transaction(storyExecutionPolicies.init, (tx) =>
       admitFixture(tx, capture),
     );
   }
 
   async function inspect(operationId) {
-    return db.transaction(diagnosticPolicy, async (tx) => {
+    return compositionDb.transaction(diagnosticPolicy, async (tx) => {
       const out = {};
       for (const table of [
         'fixture_operation',

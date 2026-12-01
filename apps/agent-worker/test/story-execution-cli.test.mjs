@@ -1399,7 +1399,7 @@ test('M01 four scenarios: distinct scopes, ONE composition and ONE pool, each wi
 });
 
 test('M01 the suite budget is never renewed: scenario deadlines are clipped to what is left, and an exhausted budget admits nothing', async () => {
-  // 12 + 12 + 5 minutes used: the fourth scenario is clipped to the 1 minute that remains
+  // 11 + 11 + 5 minutes used (each strictly inside its deadline): the fourth is clipped to the 3 minutes left
   {
     const w = world();
     let clock = 10_000_000;
@@ -1411,8 +1411,8 @@ test('M01 the suite budget is never renewed: scenario deadlines are clipped to w
         ctx.check('ran', true);
         clock +=
           {
-            'sql-schema-outbox': 12,
-            'sql-dispatch': 12,
+            'sql-schema-outbox': 11,
+            'sql-dispatch': 11,
             'sql-custody': 5,
             'sql-publication': 0,
           }[id] * MIN;
@@ -1420,36 +1420,68 @@ test('M01 the suite budget is never renewed: scenario deadlines are clipped to w
     await runCli(argvFor(w), h.adapters);
     assert.deepEqual(
       starts.map(([, t, d]) => (d - t) / MIN),
-      [12, 12, 6, 1],
+      [12, 12, 8, 3],
       'min(12 min, remaining suite budget)',
     );
   }
-  // 12 + 12 + 6 minutes used: nothing is left, scenario four is never admitted
+  // 11 + 11 + 5 minutes used, then the asynchronous admission of scenario four itself eats the last 3 minutes:
+  // it is refused at admission and never runs (a scenario that ends exactly at its clipped deadline has failed)
   {
     const w = world();
     let clock = 20_000_000;
     const h = harness(w, { now: () => clock });
+    const mk = h.adapters.createFaultController;
+    h.adapters.createFaultController = async (o) => {
+      if (o.scenarioId === 'sql-publication') clock += 190_000;
+      return mk(o);
+    };
     h.adapters.importModule = async () =>
       fakeSuite(async (ctx, id) => {
         ctx.check('ran', true);
         clock +=
           {
-            'sql-schema-outbox': 12,
-            'sql-dispatch': 12,
-            'sql-custody': 6,
+            'sql-schema-outbox': 11,
+            'sql-dispatch': 11,
+            'sql-custody': 5,
             'sql-publication': 0,
           }[id] * MIN;
       });
     await assert.rejects(
       () => runCli(argvFor(w), h.adapters),
-      /suite-budget-exhausted/,
+      /scenario deadline/,
     );
-    assert.ok(!h.calls.includes('controller:sql-publication'));
+    assert.ok(
+      !h.calls.some((c) => c === 'suite-run:sql-publication lease=true'),
+      'scenario four never ran',
+    );
     assert.equal(
       leasePhase(w),
       'quiescent',
       'three scenarios settled; the run still failed',
     );
+  }
+  // a scenario that consumes exactly its whole clipped budget has failed, not completed
+  {
+    const w = world();
+    let clock = 25_000_000;
+    const h = harness(w, { now: () => clock });
+    h.adapters.importModule = async () =>
+      fakeSuite(async (ctx, id) => {
+        ctx.check('ran', true);
+        clock +=
+          { 'sql-schema-outbox': 11, 'sql-dispatch': 11, 'sql-custody': 8 }[
+            id
+          ] * MIN;
+      });
+    await assert.rejects(
+      () => runCli(argvFor(w), h.adapters),
+      /scenario deadline/,
+    );
+    assert.deepEqual(h.state.scenarioIds, [
+      'sql-schema-outbox',
+      'sql-dispatch',
+      'sql-custody',
+    ]);
   }
 });
 
@@ -1839,4 +1871,220 @@ test('M01 direct bootstrap starts failed and promotes to zero only after a fully
   assert.equal(code2, 1);
   assert.equal(io2.exitCode, 1);
   assert.equal(io2.out, '');
+});
+
+// ---------- review revision: absolute deadline and whole-setup tracking ----------
+
+const tick = async (n = 40) => {
+  for (let i = 0; i < n; i += 1) await new Promise((r) => setImmediate(r));
+};
+
+test('H02 absolute deadline: time spent beyond it fails the scenario even when no timer callback ever fires', async () => {
+  const where = {
+    'after the run returns': (h, clock) => async (ctx) => {
+      ctx.check('ran', true);
+      clock.t += 13 * MIN;
+    },
+    'after borrower settlement': (h, clock) => async (ctx) => {
+      ctx.check('ran', true);
+      // a tracked transaction the scenario does not await: it finishes late, after the run itself returned
+      void ctx.database.transaction(POLICY, async () => {
+        await new Promise((r) => setImmediate(r));
+        clock.t += 13 * MIN;
+      });
+    },
+  };
+  for (const [name, make] of Object.entries(where)) {
+    const w = world();
+    const clock = { t: 50_000_000 };
+    const t = manualTimers(); // no callback is ever fired
+    const h = harness(w, {
+      now: () => clock.t,
+      setTimer: t.setTimer,
+      clearTimer: t.clearTimer,
+    });
+    h.adapters.importModule = async () => fakeSuite(make(h, clock));
+    await assert.rejects(
+      () => runCli(argvFor(w), h.adapters),
+      /scenario deadline/,
+      name,
+    );
+    assert.deepEqual(h.state.scenarioIds, ['sql-schema-outbox'], name);
+    const done = journalRows(w).find((r) => r.kind === 'outcome.scenario');
+    assert.equal(done.fields.completed, false, name);
+    assert.equal(done.fields.reason, 'deadline', name);
+  }
+  // after cell closure: closing the cell (its drain) is what runs past the deadline
+  {
+    const w = world();
+    const clock = { t: 51_000_000 };
+    const t = manualTimers();
+    const h = harness(w, {
+      now: () => clock.t,
+      setTimer: t.setTimer,
+      clearTimer: t.clearTimer,
+    });
+    let drains = 0;
+    h.controller.drain = async () => {
+      drains += 1;
+      if (drains === 1) clock.t += 13 * MIN; // the first drain is the cell close
+    };
+    await assert.rejects(
+      () => runCli(argvFor(w), h.adapters),
+      /scenario deadline/,
+    );
+    assert.deepEqual(h.state.scenarioIds, ['sql-schema-outbox']);
+    const done = journalRows(w).find((r) => r.kind === 'outcome.scenario');
+    assert.deepEqual(
+      [done.fields.completed, done.fields.reason],
+      [false, 'deadline'],
+    );
+  }
+});
+
+test('H02 the scenario timer uses the ACTUAL time left after asynchronous admission, and a spent deadline never admits the scenario', async () => {
+  {
+    const w = world();
+    const clock = { t: 60_000_000 };
+    const t = manualTimers();
+    const h = harness(w, {
+      now: () => clock.t,
+      setTimer: t.setTimer,
+      clearTimer: t.clearTimer,
+    });
+    const mk = h.adapters.createScenarioContext;
+    let first = true;
+    h.adapters.createScenarioContext = async (i) => {
+      if (first) {
+        first = false;
+        clock.t += 5 * MIN; // admission work after the deadline was computed
+      }
+      return mk(i);
+    };
+    const seen = [];
+    const set = t.setTimer;
+    h.adapters.setTimer = (fn, ms) => {
+      seen.push(ms);
+      return set(fn, ms);
+    };
+    await runCli(argvFor(w), h.adapters);
+    const scenarioTimers = seen.filter((ms) => ms > MIN && ms <= 12 * MIN);
+    assert.equal(
+      scenarioTimers[0],
+      7 * MIN,
+      `first scenario: the real remainder, not 12 min (${seen.join(',')})`,
+    );
+  }
+  {
+    const w = world();
+    const clock = { t: 61_000_000 };
+    const h = harness(w, { now: () => clock.t });
+    const mk = h.adapters.createScenarioContext;
+    h.adapters.createScenarioContext = async (i) => {
+      clock.t += 13 * MIN; // admission alone outlives the scenario deadline
+      return mk(i);
+    };
+    await assert.rejects(
+      () => runCli(argvFor(w), h.adapters),
+      /scenario deadline/,
+    );
+    assert.ok(
+      !h.calls.some((c) => c.startsWith('suite-run:')),
+      'the scenario was never started',
+    );
+  }
+});
+
+test('H02 setup tracking covers pool creation, runtime identity and composition: late resources are closed and start nothing', async () => {
+  const stages = {
+    'pool creation': {
+      hang: (h, release) => {
+        h.adapters.createDatabase = () =>
+          new Promise((resolve) => {
+            release.fn = () =>
+              resolve({
+                close: async () => {
+                  h.state.dbClosed += 1;
+                },
+              });
+          });
+      },
+      neverCalled: ['runtime-identity', 'compose'],
+    },
+    'runtime identity': {
+      hang: (h, release) => {
+        h.adapters.readRuntimeIdentity = () =>
+          new Promise((resolve) => {
+            release.fn = () => resolve({ ...RUNTIME_IDENTITY });
+          });
+      },
+      neverCalled: ['compose'],
+    },
+    composition: {
+      hang: (h, release) => {
+        h.adapters.composeFixture = () =>
+          new Promise((resolve) => {
+            release.fn = () =>
+              resolve({
+                controller: null,
+                close: async () => {
+                  h.state.compClosed += 1;
+                },
+              });
+          });
+      },
+      neverCalled: ['ctx'],
+    },
+  };
+  for (const [name, stage] of Object.entries(stages)) {
+    const w = world();
+    const t = manualTimers();
+    const h = harness(w, { setTimer: t.setTimer, clearTimer: t.clearTimer });
+    const release = { fn: null };
+    stage.hang(h, release);
+    const done = runCli(argvFor(w), h.adapters);
+    done.catch(() => undefined);
+    for (let i = 0; i < 200 && release.fn === null; i += 1) await tick(1);
+    assert.ok(release.fn, `${name}: reached the hung stage`);
+    t.fireWhere((ms) => ms > 20 * MIN); // the suite budget expires while that stage is still running
+    await tick();
+    t.fireWhere(() => true); // cleanup bound: the sequence never settled
+    await assert.rejects(done, /suite-budget-exhausted/, name);
+    assert.equal(leasePhase(w), 'unresolved', name);
+    const before = h.calls.length;
+    release.fn(); // the abandoned stage finally produces its resource
+    await tick();
+    for (const c of stage.neverCalled)
+      assert.ok(
+        !h.calls.slice(before).includes(c) && !h.calls.includes(c),
+        `${name}: ${c} must not run`,
+      );
+    assert.equal(
+      h.state.dbClosed,
+      1,
+      `${name}: the late/live pool is closed exactly once`,
+    );
+    if (name === 'composition') assert.equal(h.state.compClosed, 1);
+    assert.ok(!h.calls.some((c) => c.startsWith('suite-run:')), name);
+  }
+});
+
+test('H02 a spent suite budget between setup stages refuses the next stage and closes what exists', async () => {
+  const w = world();
+  const clock = { t: 70_000_000 };
+  const h = harness(w, { now: () => clock.t });
+  const create = h.adapters.createDatabase;
+  h.adapters.createDatabase = async (...a) => {
+    const db = await create(...a);
+    clock.t += 31 * MIN;
+    return db;
+  };
+  await assert.rejects(
+    () => runCli(argvFor(w), h.adapters),
+    /suite-budget-exhausted/,
+  );
+  assert.ok(!h.calls.includes('runtime-identity'));
+  assert.ok(!h.calls.includes('compose'));
+  assert.equal(h.state.dbClosed, 1);
+  assert.equal(leasePhase(w), 'unresolved');
 });

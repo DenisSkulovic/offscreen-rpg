@@ -96,13 +96,18 @@ export function createScenarioRouter() {
       for (const cell of cells) await settleSet(cell.borrowers);
       await settleSet(outside);
     },
-    /** Composition-internal. No cell means "unknown operation": no fault, no match (setup/diagnostic reads). */
+    /**
+     * Composition-internal. A database transaction through the wrapped composition belongs to a scenario: with no cell
+     * it is refused, never passed through (setup keeps its own separately owned raw database access).
+     */
     currentScope() {
       const cell = storage.getStore();
-      if (cell === undefined) return null;
+      if (cell === undefined) return refuse('transaction:no-scenario-cell');
       if (cell.state !== 'open') refuse(`transaction:cell-${cell.state}`);
       return cell.controller.currentScope();
     },
+    /** Re-check admission immediately before an actual borrow, e.g. after an awaited barrier. */
+    assertAdmitted: (what) => void open(what),
     nextOrdinal() {
       const cell = storage.getStore();
       return cell === undefined ? null : cell.controller.nextOrdinal();
@@ -157,7 +162,7 @@ export function createScenarioRouter() {
       },
       /** Failure or timeout: latch, release barriers, refuse new work. In-flight borrowers stay tracked. */
       fail() {
-        cell.state = 'closing';
+        if (cell.state !== 'closed') cell.state = 'closing';
         controller.abort();
       },
       /** After borrowers settled: latch the controller for good and refuse everything. */

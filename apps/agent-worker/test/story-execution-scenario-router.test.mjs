@@ -256,11 +256,15 @@ test('borrowers: a rejected Promise.all leaves its pending sibling visible; drai
   c1.fail();
 });
 
-test('outside any cell the wrapper passes through untracked-by-cell and unscoped (setup/diagnostic reads)', async () => {
+test('outside any cell a scenario transaction is refused, never passed through to the raw database', async () => {
   const { router, raw } = rig();
   const db = wrapDatabase(raw, router.facade);
-  assert.equal(await db.transaction(POLICY, async () => 'diag'), 'diag');
-  assert.equal(router.facade.currentScope(), null);
+  await assert.rejects(
+    () => db.transaction(POLICY, async () => 'diag'),
+    /transaction:no-scenario-cell/,
+  );
+  assert.equal(raw.started, 0);
+  assert.throws(() => router.facade.currentScope(), /no-scenario-cell/);
   assert.throws(() => router.facade.arm({}), /no-scenario-cell/);
   await router.facade.drain();
 });
@@ -280,4 +284,153 @@ test('the maintained SQL suite declares exactly the runner plan: four fixed scen
     SQL_SCENARIO_PLAN.map((p) => p.assertions[0]),
     ['D6-A2', 'D6-A3', 'D6-A4', 'D6-A5'],
   );
+});
+
+// ---------- review revision: composition admit/inspect custody and post-barrier admission ----------
+
+async function composed(rigged) {
+  return composeFixture({
+    admission: { manifest: { suite: 'sql' } },
+    db: rigged.raw,
+    journal,
+    controller: rigged.router.facade,
+    scenarioId: 'sql-run',
+  });
+}
+
+test('real composition admit and inspect: stale and context-less calls never reach the raw database', async () => {
+  const r = rig();
+  const composition = await composed(r);
+  const c1 = r.cell('sql-schema-outbox');
+  const stale = [];
+  await c1.run(async () => {
+    stale.push(
+      () => composition.admit({}),
+      () => composition.inspect(randomUUID()),
+    );
+  });
+  // no scenario context at all
+  await assert.rejects(
+    () => composition.admit({}),
+    /transaction:no-scenario-cell/,
+  );
+  await assert.rejects(
+    () => composition.inspect(randomUUID()),
+    /transaction:no-scenario-cell/,
+  );
+  assert.equal(
+    r.raw.started,
+    0,
+    'context-less calls never borrowed a transaction',
+  );
+  // stale: the same functions invoked from a context that is no longer open
+  c1.retire();
+  await c1.close();
+  const c2 = r.cell('sql-dispatch');
+  await c1.run(async () => {
+    for (const call of stale)
+      await assert.rejects(call, /transaction:cell-closed/);
+  });
+  assert.equal(r.raw.started, 0, 'stale calls never reached the raw database');
+  // a live cell DOES reach it (the fake transaction then fails on the fake tx, which is irrelevant here)
+  await c2.run(async () => {
+    await composition.inspect(randomUUID()).catch(() => undefined);
+  });
+  assert.equal(r.raw.started, 1);
+  c2.fail();
+});
+
+test('real composition admit: a pending actual borrower stays visible after sibling rejection and blocks settlement', async () => {
+  const r = rig();
+  let finish;
+  r.raw.transaction = () => {
+    r.raw.started += 1;
+    return new Promise((resolve) => {
+      finish = () => resolve(undefined);
+    });
+  };
+  const composition = await composed(r);
+  const c1 = r.cell('sql-schema-outbox');
+  await assert.rejects(
+    () =>
+      c1.run(() =>
+        Promise.all([
+          composition.admit({}),
+          Promise.reject(new Error('sibling rejected first')),
+        ]),
+      ),
+    /sibling rejected first/,
+  );
+  assert.equal(
+    c1.borrowers,
+    1,
+    'the composition transaction is still a tracked borrower',
+  );
+  let settled = false;
+  const w = c1.settleBorrowers().then(() => {
+    settled = true;
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(settled, false);
+  finish();
+  await w;
+  assert.equal(c1.borrowers, 0);
+  c1.fail();
+});
+
+test('after an awaited beforeTx barrier the scenario admission is re-checked before the actual borrow', async () => {
+  const r = rig();
+  const db = wrapDatabase(r.raw, r.router.facade);
+  const c1 = r.cell('sql-schema-outbox');
+  const op = randomUUID();
+  let armed;
+  const attempt = c1.run(async () => {
+    armed = r.router.facade.arm({
+      edge: 'before-tx',
+      operationId: op,
+      policyName: POLICY.name,
+      ordinal: 1,
+      action: 'pause',
+    });
+    return r.router.facade.withScenarioOperation(
+      { scenarioId: 'sql-schema-outbox', operationId: op, method: 'm' },
+      () => db.transaction(POLICY, async () => 'ran'),
+    );
+  });
+  await armed.arrived; // the transaction is parked at the barrier
+  c1.retire(); // the scenario is no longer admitted (arms are consumed: the barrier already matched)
+  armed.release();
+  await assert.rejects(attempt, /transaction:cell-closing/);
+  assert.equal(
+    r.raw.started,
+    0,
+    'the barrier resumed but the actual borrow was refused',
+  );
+  c1.fail();
+});
+
+test('single-controller behavior is preserved: with a plain fault controller admit/inspect still use the raw database', async () => {
+  const raw = {
+    started: 0,
+    transaction: async () => {
+      raw.started += 1;
+      throw new Error('fake tx');
+    },
+  };
+  const controller = createFaultController({
+    journal,
+    scenarioId: 'solo',
+    deadlineMs: Date.now() + 1000,
+    suite: 'sql',
+  });
+  const composition = await composeFixture({
+    admission: { manifest: { suite: 'sql' } },
+    db: raw,
+    journal,
+    controller,
+    scenarioId: 'solo',
+  });
+  await assert.rejects(() => composition.admit({}), /fake tx/);
+  await assert.rejects(() => composition.inspect(randomUUID()), /fake tx/);
+  assert.equal(raw.started, 2);
 });
