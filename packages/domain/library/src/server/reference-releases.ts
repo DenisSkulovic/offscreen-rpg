@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import type { ExtractTablesWithRelations } from 'drizzle-orm';
 import { and, desc, eq, inArray, lte, ne, or } from 'drizzle-orm';
 import type { NodePgTransaction } from 'drizzle-orm/node-postgres';
@@ -118,7 +119,7 @@ type ReserveResult = Readonly<{
   preparationId: UUID;
   requestDigest: Sha256;
   requestCanonical: string;
-  status: 'reserved';
+  status: 'reserved' | 'verified' | 'admitted';
 }>;
 
 const UNRESOLVED_STATUSES = ['reserved', 'verified', 'quarantined'] as const;
@@ -324,17 +325,24 @@ async function checkIntentReplay(
   if (existing === undefined) {
     return null;
   }
-  if (existing.status !== 'reserved') {
+  // Exact retained reserved/verified/admitted rows replay without a new charge, identity, permit or
+  // insert; quarantine and any changed binding/current author are refused.
+  if (
+    existing.status !== 'reserved' &&
+    existing.status !== 'verified' &&
+    existing.status !== 'admitted'
+  ) {
     throw new LibraryError('conflict');
   }
   if (!preparationMatchesBinding(existing, binding, requestCanonical, requestDigest)) {
     throw new LibraryError('conflict');
   }
+  assertExpectedAuthorBinding(existing, binding);
   return {
     preparationId: existing.id as UUID,
     requestDigest: existing.requestDigest as Sha256,
     requestCanonical: existing.requestCanonical,
-    status: 'reserved',
+    status: existing.status,
   };
 }
 
@@ -1104,6 +1112,8 @@ type LockedPreparationContext = Readonly<{
   requestCanonical: string;
   requestDigest: Sha256;
   namespaceDescriptor: NamespaceDescriptorTuple;
+  /** Selected original predecessor (null for genesis); historical when the preparation is admitted. */
+  predecessor: SelectedPredecessor | null;
 }>;
 
 function propagateTransactionError(error: unknown): never {
@@ -1307,16 +1317,17 @@ async function lockAndRecheckPreparation(
     throw new LibraryError('conflict');
   }
 
-  if (binding.predecessor !== null) {
-    await assertSuccessorCollectionAndPredecessor(
-      tx,
-      binding,
-      descriptorCanonical,
-      binding.namespace.namespaceDigest,
-    );
-  }
+  // Admitted: immutable historical predecessor by exact id/digest (no latest-head or collision test).
+  // Verified-but-not-admitted and earlier: the predecessor must still be the current head (fresh).
+  const predecessor = await assertSuccessorCollectionAndPredecessor(
+    tx,
+    binding,
+    descriptorCanonical,
+    binding.namespace.namespaceDigest,
+    row.status === 'admitted' ? 'admitted-replay' : 'fresh',
+  );
 
-  return { row, binding, requestCanonical, requestDigest, namespaceDescriptor };
+  return { row, binding, requestCanonical, requestDigest, namespaceDescriptor, predecessor };
 }
 
 function maxSlotAttemptCount(slots: readonly EffectSlot[]): number {
@@ -1590,55 +1601,35 @@ type VerifiedCommitments = Readonly<{
   resultingMemberCount: number;
 }>;
 
-async function buildVerifiedCommitments(
-  tx: Transaction,
+/**
+ * The single source of truth for verified commitments, shared by pre-origin replay, verification
+ * and admission. Uses the locked, selected ORIGINAL predecessor (never the latest head) and the
+ * exact resulting member count.
+ */
+function buildVerifiedCommitments(
   locked: LockedPreparationContext,
   slots: readonly EffectSlot[],
-): Promise<VerifiedCommitments> {
+): VerifiedCommitments {
   const members = buildPreparationMembers(locked.binding, slots);
   const rootKind =
     locked.binding.purpose === 'world' ? 'reference-world' : 'reference-rules';
 
-  let ordinal: number;
-  let parent: RootRef | null;
-  let parentOrdinal: number | null;
-  let parentId: UUID | null;
-  let resultingMemberCount: number;
-
-  if (locked.binding.predecessor === null) {
-    ordinal = 0;
-    parent = null;
-    parentOrdinal = null;
-    parentId = null;
-    resultingMemberCount = locked.binding.entries.length;
-  } else {
-    const [headRoot] = await libraryQuery(tx)
-      .select()
-      .from(libraryRoot)
-      .where(eq(libraryRoot.libraryId, locked.binding.libraryId))
-      .orderBy(desc(libraryRoot.ordinal))
-      .limit(1)
-      .for('update');
-    if (headRoot === undefined) {
+  let ordinal = 0;
+  let parentOrdinal: number | null = null;
+  let parentId: UUID | null = null;
+  if (locked.binding.predecessor !== null) {
+    if (locked.predecessor === null) {
       throw new LibraryError('corrupt');
     }
-    if (headRoot.memberCount < 1) {
-      throw new LibraryError('corrupt');
-    }
-    const predecessor = locked.binding.predecessor;
-    if (
-      headRoot.libraryId !== predecessor.libraryId ||
-      headRoot.id !== predecessor.rootId ||
-      headRoot.digest !== predecessor.digest
-    ) {
-      throw new LibraryError('conflict');
-    }
-    ordinal = headRoot.ordinal + 1;
-    parent = predecessor;
-    parentOrdinal = headRoot.ordinal;
-    parentId = headRoot.id as UUID;
-    resultingMemberCount = headRoot.memberCount;
+    ordinal = locked.predecessor.parentOrdinal + 1;
+    parentOrdinal = locked.predecessor.parentOrdinal;
+    parentId = locked.binding.predecessor.rootId;
   }
+  const parent: RootRef | null = locked.binding.predecessor;
+  const resultingMemberCount = referenceResultingMemberCount(
+    locked.binding,
+    locked.predecessor === null ? null : locked.predecessor.parentMemberCount,
+  );
 
   const rootCommitment = commitmentRoot({
     libraryId: locked.binding.libraryId,
@@ -1684,6 +1675,57 @@ async function buildVerifiedCommitments(
   };
 }
 
+/**
+ * Historical verification of an already admitted preparation: the original root (library, id,
+ * ordinal, digest, member count, parent, delta) and its release (id/library/root/ordinal/label,
+ * valid state and epoch). Read-only; never consults the current head.
+ */
+async function assertAdmittedOriginalIntact(
+  tx: Transaction,
+  locked: LockedPreparationContext,
+  commitments: VerifiedCommitments,
+): Promise<void> {
+  const binding = locked.binding;
+  const [root] = await libraryQuery(tx)
+    .select()
+    .from(libraryRoot)
+    .where(eq(libraryRoot.id, binding.rootId));
+  if (
+    root === undefined ||
+    root.libraryId !== binding.libraryId ||
+    root.id !== binding.rootId ||
+    root.ordinal !== commitments.ordinal ||
+    root.digest !== commitments.rootCommitment.digest ||
+    root.format !== 'library.root.v1' ||
+    root.memberCount !== commitments.resultingMemberCount ||
+    root.parentOrdinal !== commitments.parentOrdinal ||
+    root.parentId !== commitments.parentId ||
+    !isDeepStrictEqual(
+      root.deltaMetadata,
+      JSON.parse(commitments.rootCommitment.canonical) as unknown,
+    )
+  ) {
+    throw new LibraryError('conflict');
+  }
+  const [release] = await libraryQuery(tx)
+    .select()
+    .from(libraryRelease)
+    .where(eq(libraryRelease.id, binding.releaseId));
+  if (
+    release === undefined ||
+    release.id !== binding.releaseId ||
+    release.libraryId !== binding.libraryId ||
+    release.rootId !== binding.rootId ||
+    release.ordinal !== commitments.ordinal ||
+    release.label !== binding.label ||
+    (release.eligibility !== 'active' && release.eligibility !== 'withdrawn') ||
+    !Number.isSafeInteger(release.epoch) ||
+    release.epoch < 1
+  ) {
+    throw new LibraryError('conflict');
+  }
+}
+
 function assertAdmitEligibleStatus(
   row: typeof libraryReferencePreparation.$inferSelect,
 ): void {
@@ -1720,7 +1762,7 @@ async function admitReferenceInCallerTx(
     }
   }
 
-  const commitments = await buildVerifiedCommitments(workTx, locked, slots);
+  const commitments = buildVerifiedCommitments(locked, slots);
 
   if (prepared.id !== intentId || prepared.digest !== commitments.preparationCommitment.digest) {
     throw new LibraryError('conflict');
@@ -1730,25 +1772,15 @@ async function admitReferenceInCallerTx(
   }
 
   if (locked.row.status === 'admitted') {
-    const [existingRoot] = await libraryQuery(workTx)
-      .select()
-      .from(libraryRoot)
-      .where(eq(libraryRoot.id, locked.binding.rootId));
-    if (
-      existingRoot === undefined ||
-      existingRoot.digest !== commitments.rootCommitment.digest
-    ) {
-      throw new LibraryError('conflict');
-    }
-    const [existingRelease] = await libraryQuery(workTx)
-      .select()
-      .from(libraryRelease)
-      .where(eq(libraryRelease.id, locked.binding.releaseId));
-    if (existingRelease === undefined || existingRelease.epoch < 1) {
-      throw new LibraryError('conflict');
-    }
+    await assertAdmittedOriginalIntact(workTx, locked, commitments);
     return commitments.nextRoot;
   }
+
+  assertReferenceStructuralBounds(
+    commitments.ordinal,
+    commitments.resultingMemberCount,
+    commitments.rootCommitment.canonical,
+  );
 
   const [conflictingRoot] = await libraryQuery(workTx)
     .select()
@@ -1795,7 +1827,7 @@ async function admitReferenceInCallerTx(
       throw new LibraryError('corrupt');
     }
 
-    if (locked.binding.predecessor === null) {
+    if (entry.base === null) {
       const [pathCollision] = await libraryQuery(workTx)
         .select({ id: libraryMemberSlot.id })
         .from(libraryMemberSlot)
@@ -1824,7 +1856,7 @@ async function admitReferenceInCallerTx(
         .where(
           and(eq(libraryMemberSlot.libraryId, libraryId), eq(libraryMemberSlot.id, entry.slotId)),
         );
-      if (existingSlot === undefined) {
+      if (existingSlot === undefined || existingSlot.bornOrdinal >= commitments.ordinal) {
         throw new LibraryError('conflict');
       }
       if (
@@ -2034,7 +2066,7 @@ async function commitVerifiedPreparation(
           }
         }
 
-        const { preparationCommitment } = await buildVerifiedCommitments(tx, locked, slots);
+        const { preparationCommitment } = buildVerifiedCommitments(locked, slots);
 
         if (locked.row.status === 'verified' || locked.row.status === 'admitted') {
           if (locked.row.verifiedReceiptDigest !== preparationCommitment.digest) {
@@ -2082,9 +2114,11 @@ async function tryReturnVerifiedWithoutOrigin(
           .select()
           .from(libraryReferencePreparation)
           .where(eq(libraryReferencePreparation.id, intentId));
-        if (row === undefined || row.status !== 'verified') {
+        if (row === undefined || (row.status !== 'verified' && row.status !== 'admitted')) {
           return null;
         }
+        // Admitted rows lock against the immutable historical predecessor; verified-not-admitted rows
+        // still require the current predecessor (lockAndRecheckPreparation selects the mode).
         const locked = await lockAndRecheckPreparation(tx, deps, intentId);
         const slots = parsePermitState(locked.row.permitState, locked.binding);
         for (const slot of slots) {
@@ -2092,61 +2126,16 @@ async function tryReturnVerifiedWithoutOrigin(
             throw new LibraryError('corrupt');
           }
         }
-        const members = buildPreparationMembers(locked.binding, slots);
-        const rootKind =
-          locked.binding.purpose === 'world' ? 'reference-world' : 'reference-rules';
-        let ordinal = 0;
-        let parent: RootRef | null = null;
-        let resultingMemberCount = locked.binding.entries.length;
-        if (locked.binding.predecessor !== null) {
-          const [headRoot] = await libraryQuery(tx)
-            .select()
-            .from(libraryRoot)
-            .where(eq(libraryRoot.libraryId, locked.binding.libraryId))
-            .orderBy(desc(libraryRoot.ordinal))
-            .limit(1);
-          if (headRoot === undefined || headRoot.memberCount < 1) {
-            throw new LibraryError('corrupt');
-          }
-          ordinal = headRoot.ordinal + 1;
-          parent = locked.binding.predecessor;
-          resultingMemberCount = headRoot.memberCount;
-        }
-        const rootCommitment = commitmentRoot({
-          libraryId: locked.binding.libraryId,
-          rootId: locked.binding.rootId,
-          ordinal,
-          parent,
-          kind: rootKind,
-          scopeId: locked.binding.namespace.storageScopeId,
-          resultingMemberCount,
-          members,
-        });
-        const preparationCommitment = commitmentReferencePrepare({
-          intentId: locked.binding.intentId,
-          authorId: locked.binding.authorId,
-          libraryId: locked.binding.libraryId,
-          scopeId: locked.binding.namespace.storageScopeId,
-          purpose: locked.binding.purpose,
-          requestDigest: locked.requestDigest,
-          namespaceDigest: locked.binding.namespace.namespaceDigest,
-          parent: locked.binding.predecessor,
-          nextRoot: {
-            libraryId: locked.binding.libraryId,
-            rootId: locked.binding.rootId,
-            digest: rootCommitment.digest,
-            format: 'library.root.v1',
-          },
-          releaseId: locked.binding.releaseId,
-          label: locked.binding.label,
-          members,
-        });
-        if (row.verifiedReceiptDigest !== preparationCommitment.digest) {
+        const commitments = buildVerifiedCommitments(locked, slots);
+        if (locked.row.verifiedReceiptDigest !== commitments.preparationCommitment.digest) {
           throw new LibraryError('corrupt');
+        }
+        if (locked.row.status === 'admitted') {
+          await assertAdmittedOriginalIntact(tx, locked, commitments);
         }
         return parseReferencePreparationRef({
           id: intentId,
-          digest: preparationCommitment.digest,
+          digest: commitments.preparationCommitment.digest,
         });
       },
     );
