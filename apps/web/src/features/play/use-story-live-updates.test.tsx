@@ -1,11 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, render, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { makeCampaign } from '@/src/test/campaign-fixtures';
+import { PlayScene } from './view';
 import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { makeStorySnapshot, fixtureIds } from '@/src/test/story-fixtures';
 import { queryKeys } from '@/src/shared/api/query-keys';
 import { OwnerFenceContext, useWebOwner } from '@/src/shared/api/web-owner';
 import {
+  deferred,
   makeBoundOwner,
   makeFetchStub,
   markedResponse,
@@ -16,6 +20,10 @@ import {
   setStoryUpdateEventSourceFactoryForTests,
   type StoryUpdateEventSource,
 } from '@/src/shared/api/story-update-stream';
+vi.mock('@/src/features/session/session-refresh', () => ({
+  SessionRefresh: () => null,
+}));
+
 import { useStoryLiveUpdates } from './use-story-live-updates';
 
 function requireSource(): FakeEventSource {
@@ -371,5 +379,130 @@ describe('useStoryLiveUpdates', () => {
     const source = requireSource();
     view.unmount();
     expect(source.closed).toBe(true);
+  });
+});
+
+
+/* ---- actual PlayScene with real campaign/settings/preset/history hooks (PX-E1-09 T03) ---- */
+const storyUrl = `/api/web/v1/stories/${fixtureIds.storyId}`;
+
+function mountActualPlay(
+  respond: (
+    call: { url: string; method: string },
+    tag: string,
+  ) => Response | Promise<Response>,
+) {
+  setStoryUpdateEventSourceFactoryForTests((url) => new FakeEventSource(url));
+  const owner = makeBoundOwner();
+  const tag = owner.capture.ref.tag;
+  const f = makeFetchStub((call) => {
+    if (call.url === '/api/web/v1/me') {
+      return markedResponse(tag, { body: {} });
+    }
+    if (
+      call.method === 'GET' &&
+      (call.url.endsWith('/stories/presets') ||
+        call.url.endsWith('/stories/presets/catalogue'))
+    ) {
+      return markedResponse(tag, { body: [] });
+    }
+    return respond(call, tag);
+  });
+  vi.stubGlobal('fetch', f.stub);
+  const view = render(
+    <OwnerFenceContext.Provider value={owner.fence}>
+      <QueryClientProvider client={owner.queryClient}>
+        <PlayScene viewerId={viewerId} storyId={fixtureIds.storyId} />
+      </QueryClientProvider>
+    </OwnerFenceContext.Provider>,
+  );
+  return { view, owner, calls: f.calls };
+}
+
+const campaignScene = (viewVersion: number, title = 'Ashfall Approach') =>
+  makeStorySnapshot({
+    viewVersion,
+    title,
+    campaign: makeCampaign(),
+  });
+
+describe('actual PlayScene root refusal (real hooks and content)', () => {
+  it('cached snapshot then 404 shows only the neutral Check; exact new GET commits then restores', async () => {
+    const user = userEvent.setup();
+    let mode: 'ok' | 'gone' | 'late' | 'recovered' = 'ok';
+    const late = deferred<Response>();
+    const { owner, calls } = mountActualPlay((call, tag) => {
+      if (call.method === 'PUT') {
+        return markedResponse(tag, { status: 500, body: {} });
+      }
+      if (call.url === storyUrl) {
+        if (mode === 'ok') {
+          return markedResponse(tag, { body: campaignScene(5) });
+        }
+        if (mode === 'gone') {
+          return markedResponse(tag, { status: 404, body: {} });
+        }
+        if (mode === 'late') return late.promise;
+        return markedResponse(tag, { body: campaignScene(9, 'Recovered scene') });
+      }
+      throw new Error(`unexpected request ${call.method} ${call.url}`);
+    });
+    await screen.findByRole('heading', { name: 'Ashfall Approach' });
+    expect(
+      screen.getByText('Save these settings for the next action'),
+    ).toBeInTheDocument();
+    const staleSave = screen.getByText('Save these settings for the next action');
+
+    mode = 'gone';
+    await act(async () => {
+      await owner.queryClient.refetchQueries({ queryKey: queryKeys.storySnapshot(viewerId, fixtureIds.storyId) });
+    });
+    const check = await screen.findByRole('button', { name: 'Check' });
+    // No story, settings, Journal or technical DOM remains.
+    expect(screen.queryByRole('heading', { name: 'Ashfall Approach' })).toBeNull();
+    expect(screen.queryByText(/Save these settings/)).toBeNull();
+    expect(screen.queryByText('Journal')).toBeNull();
+    expect(screen.queryByText('Technical details')).toBeNull();
+
+    // Stale captured element: no transport after refusal.
+    const before = calls.length;
+    await user.click(staleSave).catch(() => undefined);
+    expect(calls.slice(before).filter((c) => c.method !== 'GET')).toEqual([]);
+    expect(calls.slice(before)).toEqual([]);
+
+    // A late higher viewVersion from an old read cannot restore the view.
+    mode = 'late';
+    void owner.queryClient.refetchQueries({ queryKey: queryKeys.storySnapshot(viewerId, fixtureIds.storyId) });
+    late.resolve(markedResponse(owner.capture.ref.tag, { body: campaignScene(20, 'Late scene') }));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(screen.queryByRole('heading', { name: 'Late scene' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Check' })).toBeInTheDocument();
+
+    // Exact new GET commits and only then shows.
+    mode = 'recovered';
+    await user.click(check.isConnected ? check : screen.getByRole('button', { name: 'Check' }));
+    await screen.findByRole('heading', { name: 'Recovered scene' });
+    expect(screen.queryByRole('button', { name: 'Check' })).toBeNull();
+  });
+});
+
+describe('actual PlayScene hidden Journal mode (real hooks and content)', () => {
+  it('issues no history read or command while Now is active and the Journal is hidden', async () => {
+    const { calls } = mountActualPlay((call, tag) => {
+      if (call.method === 'GET' && call.url === storyUrl) {
+        return markedResponse(tag, { body: campaignScene(5) });
+      }
+      throw new Error(`unexpected request ${call.method} ${call.url}`);
+    });
+    await screen.findByRole('heading', { name: 'Ashfall Approach' });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(calls.filter((c) => c.method !== 'GET')).toEqual([]);
+    expect(
+      calls.filter((c) => /history|checkpoint|historical/.test(c.url)),
+    ).toEqual([]);
   });
 });
