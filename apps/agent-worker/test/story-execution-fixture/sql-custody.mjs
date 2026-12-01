@@ -14,12 +14,18 @@ import {
   DECISION_KEY,
 } from '@offscreen/story-execution/contracts';
 import {
-  CustodyRefusal,
   classifyFailure,
   diagnosticPolicy,
   storyExecutionPolicies,
 } from '@offscreen/story-execution/server';
-import { DatabaseTransactionError } from '@offscreen/db';
+import {
+  classifyError,
+  commitUnknown,
+  isRefusal,
+  outcomeOf,
+  refusalOf,
+  rollbackOf,
+} from './refusal-proof.mjs';
 
 export const SCENARIO_ID = 'sql-custody';
 export const scenarioMetadata = Object.freeze({
@@ -56,29 +62,15 @@ const CLAIM_BOUND = 40;
 
 export const sleep = (ms) => delay(ms);
 
-/** Reason of a genuine CustodyRefusal, `non-refusal:<name>` for any other error, `resolved` when it returns. */
-export async function refusalOf(subject) {
-  try {
-    await (typeof subject === 'function' ? subject() : subject);
-  } catch (error) {
-    if (error instanceof CustodyRefusal) return error.reason;
-    return `non-refusal:${error?.name ?? 'unknown'}`;
-  }
-  return 'resolved';
-}
-
-export function isRefusal(reason) {
-  return reason !== 'resolved' && !reason.startsWith('non-refusal');
-}
-
-export async function nonRefusalRejection(subject) {
-  try {
-    await (typeof subject === 'function' ? subject() : subject);
-  } catch (error) {
-    return !(error instanceof CustodyRefusal);
-  }
-  return false;
-}
+// Shared exact refusal recognition (refusal-proof.mjs); re-exported for sql-publication.mjs.
+export {
+  classifyError,
+  commitUnknown,
+  isRefusal,
+  outcomeOf,
+  refusalOf,
+  rollbackOf,
+};
 
 export async function fixtureRows(ctx, query) {
   return ctx.database.transaction(diagnosticPolicy, async (tx) => {
@@ -491,8 +483,8 @@ async function lostAckReplay(ctx) {
   const phaseBefore = (await execRow(ctx, a)).phase;
   const freezeArmed = armUnknownCommit(ctx, a, 'deliver', 1);
   ctx.check(
-    'unknown freeze commit surfaces as non-refusal',
-    await nonRefusalRejection(
+    'unknown freeze commit surfaces as genuine commit-unknown transaction error',
+    await commitUnknown(
       act(
         ctx,
         a,
@@ -520,8 +512,8 @@ async function lostAckReplay(ctx) {
   const seal = await act(ctx, a, 'seal', null, body);
   const resultArmed = armUnknownCommit(ctx, a, 'result', 1);
   ctx.check(
-    'unknown result commit surfaces as non-refusal',
-    await nonRefusalRejection(act(ctx, a, 'saveResult', null, seal)),
+    'unknown result commit surfaces as genuine commit-unknown transaction error',
+    await commitUnknown(act(ctx, a, 'saveResult', null, seal)),
   );
   await resultArmed.arrived;
   const rowAfter = await execRow(ctx, a);
@@ -577,14 +569,9 @@ async function wrappedRefusal(ctx) {
     caught = error;
   }
   ctx.check('actual refusal thrown', caught !== null);
-  const direct = caught instanceof CustodyRefusal;
-  const wrapped =
-    caught instanceof DatabaseTransactionError &&
-    caught.category === 'application' &&
-    caught.cause instanceof CustodyRefusal;
   ctx.check(
     'genuine refusal, directly or as direct application cause',
-    direct || wrapped,
+    classifyError(caught).kind === 'refusal',
   );
   const cls = classifyFailure(caught, 'read');
   ctx.check(
