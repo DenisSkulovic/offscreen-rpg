@@ -21,6 +21,9 @@ import type {
   NativeObservation, NativeObservations, NativeSql,
 } from './native-history.js';
 import { assertAuthorized } from './native-target.js';
+import { JourneySeedError } from './native-seeds.js';
+import type { InvokeResult, IssuedInvocation, MissionCtx, SeedLifecycle, SeedSql } from './native-seeds.js';
+import type { ArtifactRef, EvidenceRef, Mutation, SourceHandle } from '@offscreen/library/contracts';
 
 export const NATIVE_MUTATION_ORDINALS = {
   scratch: { reserve: 0, readPending: 1, readNamespace: 2, permit: 3, settle: 4 },
@@ -41,18 +44,39 @@ export type NativeMutationReceipt = Readonly<{
   caseId: string; proof: NativeMutationProof; status: NativeCaseStatus; reason: string; observed: NativeObservations;
 }>;
 
-/** Synthetic request bundle; every request was pre-issued by issueFixtureInvocation. */
+export type RequestKey =
+  'createScratch' | 'reviseScratch' | 'createCandidate' | 'reviseCandidate' | 'reviseMember' | 'createCandidateWithEvidence' | 'discard';
+export type NativeStageKind = Exclude<RequestKey, 'createCandidate' | 'discard'>;
+/** Row/state facts of one stage + invocation read from SQL (never global counts). */
+export type NativeStageData = Readonly<{
+  stageId: string; fence: number; state: string; pendingInvocationId: string | null;
+  mutation: Readonly<{ status: string; attemptCount: number; expectedFence: number; settledFence: number | null }> | 'absent' | 'ambiguous';
+  active: readonly Readonly<{ artifactId: string; versionId: string; kind: string; revisionId: string; documentId: string; generation: number }>[];
+  charges: readonly string[];
+}>;
+
+/** One case-specific stage: only the case's own request was issued, at the exact fence current when seeded. */
 export type NativeMutationStage = Readonly<{
+  kind: NativeStageKind;
+  caseId: string;
   scope: unknown;
   view: unknown;
-  /** Requests built from RETAINED metadata (current revision/fence), not only creation. */
-  requests: Readonly<{
-    createScratch: unknown; reviseScratch: unknown; createCandidate: unknown; reviseCandidate: unknown;
-    reviseMember: unknown; createCandidateWithEvidence: unknown; discard: unknown;
-  }>;
+  ctx: MissionCtx;
+  stageId: string;
+  invocationId: string;
+  /** Exactly one entry: the case's own issued request. */
+  requests: Readonly<Partial<Record<RequestKey, unknown>>>;
+  issued: IssuedInvocation;
+  /** Seeded ACTUAL active artifact (revise kinds / reviseMember's O1 candidate) and its SQL-read revision. */
+  seededArtifact: ArtifactRef | null;
+  expectedRevision: unknown;
+  /** Consultation-derived evidence used (candidate kinds), exactly as returned by recordFixtureConsultation. */
+  evidence: EvidenceRef | null;
+  /** Part b/c own these; null in part a (seeds refuse the cases that need them). */
   compareInput: unknown;
   sealBody: unknown;
   recoveryKey: unknown;
+  dataAtSeed: NativeStageData;
   /** Independent control-session actions, each its own committed transaction. */
   control: Readonly<{
     discardPrivate: () => Promise<void>;
@@ -66,8 +90,12 @@ export type NativeMutationStage = Readonly<{
     exhaustAttempts: () => Promise<void>;
   }>;
 }>;
-/** Seeding owned by the journey (seed port / compose host implementation carried to T04). */
-export type NativeMutationSeedPort = Readonly<{ seedMutationStage: (caseId: string) => Promise<NativeMutationStage> }>;
+/** Seeding owned by the journey. Recording-adapter proof offline only. */
+export type NativeMutationSeedPort = Readonly<{
+  seedMutationStage: (caseId: string) => Promise<NativeMutationStage>;
+  /** Issue at the current fence, then advance via a LEGITIMATE other mutation: the first request is genuinely stale. */
+  seedStaleRequest: (caseId: string) => Promise<Readonly<{ stale: IssuedInvocation; advancedBy: InvokeResult; ctx: MissionCtx }>>;
+}>;
 export type NativeMutationHost = NativeCaseHost & Readonly<{ mutationSeed: NativeMutationSeedPort }>;
 
 export type NativeMutationCaseDefinition = Readonly<{
@@ -117,15 +145,51 @@ async function mutationRows(control: NativeSql): Promise<Readonly<Record<string,
   return out;
 }
 /**
- * Status of the scenario's single library_mutation row. library_mutation has no ordering column, and each
- * case runs against its own bounded scenario, so exactly one row is expected: zero is 'absent', more than one
- * is 'ambiguous' (never an arbitrary pick). Query errors propagate so the case FAILs instead of hiding.
+ * Status of the EXACT stage + invocation library_mutation row (primary key). Zero rows is 'absent', more than
+ * one is 'ambiguous'. Never a global LIMIT: other stages/invocations (seed effects) cannot be picked up.
  */
-async function mutationStatus(control: NativeSql): Promise<string> {
-  const r = await control.query(`SELECT status FROM library_mutation LIMIT 2`);
+export async function mutationStatus(control: NativeSql, stage: Pick<NativeMutationStage, 'stageId' | 'invocationId'>): Promise<string> {
+  const r = await control.query(
+    `SELECT status FROM library_mutation WHERE stage_id = $1::uuid AND invocation_id = $2::uuid`, [stage.stageId, stage.invocationId]);
   if (r.rows.length === 0) return 'absent';
   if (r.rows.length > 1) return 'ambiguous';
   return String(r.rows[0]?.status ?? 'absent');
+}
+
+/** Stage/invocation scoped SQL facts: fence, pending pointer, mutation row, active artifacts, charge ids. */
+export async function readStageData(control: NativeSql | SeedSql, stageId: string, invocationId: string): Promise<NativeStageData> {
+  const st = (await control.query(`SELECT fence, state, pending_invocation_id FROM library_stage WHERE id = $1::uuid`, [stageId])).rows;
+  if (st.length !== 1 || st[0] === undefined) throw new JourneySeedError('stage-row-count');
+  const mu = (await control.query(
+    `SELECT status, attempt_count, expected_fence, settled_fence FROM library_mutation WHERE stage_id = $1::uuid AND invocation_id = $2::uuid`,
+    [stageId, invocationId])).rows;
+  const act = (await control.query(
+    `SELECT a.artifact_id, a.version_id, v.kind, v.revision_id, v.document_id, v.generation
+       FROM library_active_artifact a JOIN library_artifact_version v
+         ON v.stage_id = a.stage_id AND v.artifact_id = a.artifact_id AND v.version_id = a.version_id
+      WHERE a.stage_id = $1::uuid ORDER BY a.artifact_id`, [stageId])).rows;
+  const ch = (await control.query(`SELECT id FROM library_budget_charge ORDER BY id`, [])).rows;
+  const m = mu[0];
+  return {
+    stageId, fence: Number(st[0].fence), state: String(st[0].state),
+    pendingInvocationId: st[0].pending_invocation_id === null || st[0].pending_invocation_id === undefined ? null : String(st[0].pending_invocation_id),
+    mutation: mu.length === 0 || m === undefined ? 'absent' : mu.length > 1 ? 'ambiguous'
+      : { status: String(m.status), attemptCount: Number(m.attempt_count), expectedFence: Number(m.expected_fence), settledFence: m.settled_fence === null ? null : Number(m.settled_fence) },
+    active: act.map((r) => ({ artifactId: String(r.artifact_id), versionId: String(r.version_id), kind: String(r.kind), revisionId: String(r.revision_id), documentId: String(r.document_id), generation: Number(r.generation) })),
+    charges: ch.map((r) => String(r.id)),
+  };
+}
+/** Scoped delta of two snapshots (never absolute counts): fence change, new charge ids, active-set change. */
+export function stageDelta(before: NativeStageData, after: NativeStageData) {
+  const had = new Set(before.charges);
+  const key = (a: NativeStageData['active'][number]) => `${a.artifactId}:${a.versionId}`;
+  const was = new Set(before.active.map(key));
+  return {
+    fenceDelta: after.fence - before.fence,
+    newCharges: after.charges.filter((c) => !had.has(c)).length,
+    newActiveVersions: after.active.filter((a) => !was.has(key(a))).length,
+    pendingChanged: before.pendingInvocationId !== after.pendingInvocationId,
+  };
 }
 
 async function paused<T>(
@@ -155,9 +219,14 @@ async function suppressed(id: string, rt: NativeBarrierRoute, host: NativeMutati
   return code;
 }
 
-type RequestKey = keyof NativeMutationStage['requests'];
-const mutate = (c: ComposeFixtureResult, s: NativeMutationStage, k: RequestKey): Promise<unknown> =>
-  (c.service.mission({ scope: s.scope as never, view: s.view as never }).mutate as (r: never) => Promise<unknown>)(s.requests[k] as never);
+const mutate = (c: ComposeFixtureResult, s: NativeMutationStage, k: RequestKey): Promise<unknown> => {
+  if (!Object.prototype.hasOwnProperty.call(s.requests, k)) throw new JourneySeedError(`stage-request-absent:${k}`);
+  return (c.service.mission({ scope: s.scope as never, view: s.view as never }).mutate as (r: never) => Promise<unknown>)(s.requests[k] as never);
+};
+const need = (v: unknown, field: string): unknown => {
+  if (v === null || v === undefined) throw new JourneySeedError(`seed-unimplemented:${field}`);
+  return v;
+};
 
 type Control = keyof NativeMutationStage['control'];
 
@@ -180,7 +249,7 @@ function afterIoRace(id: string, kind: RequestKey, settleOrdinal: number, action
       refusalCode: error === undefined ? 'none' : errorCode(error),
       activeRowDelta: (after.library_active_artifact ?? 0) - (base.library_active_artifact ?? 0),
       originDeltaAfterRelease: (await originTotal(host)) - originBefore - originAtHold,
-      statusAfter: await mutationStatus(control),
+      statusAfter: await mutationStatus(control, stage),
       originUnderTransaction: noTx(composed),
     };
   });
@@ -200,7 +269,7 @@ function compareRace(id: string, which: 'revokeOperandA' | 'revokeOperandB') {
     const originBefore = await originTotal(host);
     let originAtHold = -1;
     const { result, error, composed } = await paused(id, route(P.read, O.compare.finalRead, 'before', 'pause', true), host,
-      (c) => (c.service.mission({ scope: stage.scope as never, view: stage.view as never }).compare as (i: never) => Promise<unknown>)(stage.compareInput as never),
+      (c) => (c.service.mission({ scope: stage.scope as never, view: stage.view as never }).compare as (i: never) => Promise<unknown>)(need(stage.compareInput, 'compareInput') as never),
       async () => { originAtHold = (await originTotal(host)) - originBefore; await stage.control[which](); });
     return {
       bothOperandReadsSettled: originAtHold >= 2,
@@ -256,7 +325,7 @@ function recoveryCase(id: string, mode: 'alive' | 'stopped' | 'returned' | 'cap'
     const stage = await host.mutationSeed.seedMutationStage(id);
     const originBefore = await originTotal(host);
     const recover = (c: ComposeFixtureResult) =>
-      (c.service.recovery.recoverMutation as (s: never, k: never) => Promise<unknown>)(stage.scope as never, stage.recoveryKey as never);
+      (c.service.recovery.recoverMutation as (s: never, k: never) => Promise<unknown>)(stage.scope as never, need(stage.recoveryKey, 'recoveryKey') as never);
     let first = 'n/a';
     let recoveredCode = 'none';
     let originAtRecovery = 0;
@@ -295,7 +364,7 @@ function sealRace(id: string, action: Control) {
     const originBefore = await originTotal(host);
     let originAtHold = -1;
     const { result, error, composed } = await paused(id, route(SEAL_POLICY, O.seal.commit, 'before'), host,
-      (c) => (c.service.publication.seal as (i: never) => Promise<unknown>)({ scope: stage.scope, body: stage.sealBody } as never),
+      (c) => (c.service.publication.seal as (i: never) => Promise<unknown>)({ scope: stage.scope, body: need(stage.sealBody, 'sealBody') } as never),
       async () => { originAtHold = (await originTotal(host)) - originBefore; await stage.control[action](); });
     const after = await mutationRows(control);
     return {
@@ -468,4 +537,143 @@ export function evaluateNativeMutationCase(
 export async function runNativeMutationCase(def: NativeMutationCaseDefinition, host: NativeMutationHost): Promise<NativeMutationReceipt> {
   assertAuthorized(host.target);
   try { return evaluateNativeMutationCase(def, await def.execute(host)); } catch (e) { return evaluateNativeMutationCase(def, undefined, e); }
+}
+
+// ------------------------------------------------------------------ R12-06 part a: seed port (recording-adapter proof offline)
+
+/** Case -> the ONE stage kind seeded. Compare and seal cases need part b seeds and stay seed-unimplemented. */
+export function stageKindOf(caseId: string): NativeStageKind | null {
+  if (/^a4-compare-|^a4-seal-/.test(caseId)) return null;
+  if (caseId === 'a4-revise-scratch-retained-metadata') return 'reviseScratch';
+  if (caseId === 'a4-revise-candidate-retained-metadata') return 'reviseCandidate';
+  if (caseId === 'a4-revise-member-retained-metadata' || caseId === 'a4-revise-member-after-io-terminal') return 'reviseMember';
+  if (caseId === 'a4-create-candidate-passage-evidence') return 'createCandidateWithEvidence';
+  return 'createScratch';
+}
+const unimplementedControl = (name: string) => async (): Promise<void> => { throw new JourneySeedError(`seed-unimplemented-control:${name}`); };
+const BODY = 'seeded body';
+const CANDIDATE_PATH = 'notes/seeded-candidate.md';
+
+export function createMutationSeedPort(lifecycle: SeedLifecycle): NativeMutationSeedPort {
+  const data = (stageId: string, invocationId: string): Promise<NativeStageData> =>
+    lifecycle.withSession(`mutation-stage-${stageId.slice(0, 8)}`, (s) => readStageData(s, stageId, invocationId));
+  const revisionOf = async (stageId: string, artifact: ArtifactRef) => {
+    const d = await data(stageId, artifact.versionId);
+    const a = d.active.find((x) => x.artifactId === artifact.artifactId && x.versionId === artifact.versionId);
+    if (a === undefined) throw new JourneySeedError('seed-active-artifact-not-in-sql');
+    return { documentId: a.documentId, revisionId: a.revisionId, generation: a.generation };
+  };
+  const applied = (r: InvokeResult, what: string): ArtifactRef => {
+    if (r.outcome.kind !== 'applied') throw new JourneySeedError(`seed-mutation-not-applied:${what}:${r.outcome.kind === 'failed' ? r.outcome.code : r.outcome.kind}`);
+    return r.outcome.artifact;
+  };
+  const open = async (caseId: string): Promise<MissionCtx> => {
+    await lifecycle.preflightOpening(caseId);
+    const o = await lifecycle.openMission(await lifecycle.reserveOpening(await lifecycle.admitReference(await lifecycle.reserveReference(caseId))));
+    return o.ctx;
+  };
+  /** Real consultation of the world README (authorized read, then recordFixtureConsultation). */
+  const consultReadme = async (ctx: MissionCtx) => {
+    const att = ctx.grants[0]?.[0];
+    if (att === undefined) throw new JourneySeedError('seed-no-grant');
+    const entry = (await lifecycle.list(ctx, att, 'world/')).find((e) => e.path === 'world/README.md');
+    if (entry === undefined) throw new JourneySeedError('seed-readme-not-listed');
+    return lifecycle.consult(ctx, { handle: entry.handle, offset: 0, length: 5 });
+  };
+  const candidate = (evidence: EvidenceRef, title = 'Seeded', body = BODY): Mutation =>
+    ({ kind: 'create-candidate', path: CANDIDATE_PATH, role: 'lore', title, provenance: [evidence], body }) as Mutation;
+
+  async function seedMutationStage(caseId: string): Promise<NativeMutationStage> {
+    const kind = stageKindOf(caseId);
+    if (kind === null) throw new JourneySeedError('seed-unimplemented:seedMutationStage');
+    let ctx = await open(caseId);
+    let seededArtifact: ArtifactRef | null = null;
+    let evidence: EvidenceRef | null = null;
+    let expectedRevision: unknown = null;
+    let issued: IssuedInvocation;
+    switch (kind) {
+      case 'createScratch':
+        issued = await lifecycle.issue(ctx, { kind: 'create-scratch', title: 'Seeded', body: BODY });
+        break;
+      case 'reviseScratch': {
+        seededArtifact = applied(await lifecycle.invoke(ctx, { kind: 'create-scratch', title: 'Seeded', body: BODY }), 'create-scratch');
+        expectedRevision = await revisionOf(seededArtifact.stageId, seededArtifact);
+        issued = await lifecycle.issue(ctx, { kind: 'revise-scratch', artifact: seededArtifact, expectedRevision, body: 'revised body' } as Mutation);
+        break;
+      }
+      case 'createCandidateWithEvidence': {
+        evidence = (await consultReadme(ctx)).evidence;
+        issued = await lifecycle.issue(ctx, candidate(evidence));
+        break;
+      }
+      case 'reviseCandidate': {
+        evidence = (await consultReadme(ctx)).evidence;
+        seededArtifact = applied(await lifecycle.invoke(ctx, candidate(evidence)), 'create-candidate');
+        expectedRevision = await revisionOf(seededArtifact.stageId, seededArtifact);
+        issued = await lifecycle.issue(ctx, { kind: 'revise-candidate', artifact: seededArtifact, expectedRevision, title: 'Revised', provenance: [evidence], body: 'revised body' } as Mutation);
+        break;
+      }
+      case 'reviseMember': {
+        // O1: a real candidate, selected into the published scene; adoption writes it as a descriptive Story member.
+        const c1 = await consultReadme(ctx);
+        const art = applied(await lifecycle.invoke(ctx, candidate(c1.evidence)), 'create-candidate');
+        const published = await lifecycle.publish(ctx, {
+          title: 'O1', paragraphs: ['o1 passage'], selected: [art], evidence: [c1.evidence], consultations: [c1.record],
+        });
+        // O2: continuation from the actual post-view; the adopted member is listed from the Story shelf.
+        const o2 = await lifecycle.continueMission(published);
+        ctx = o2.ctx;
+        const storyShelf = (await ctx.composed.service.mission({ scope: ctx.scope, view: ctx.view }).listShelves()).find((s) => s.purpose === 'story');
+        if (storyShelf === undefined) throw new JourneySeedError('seed-story-shelf-absent');
+        const member = (await lifecycle.list(ctx, storyShelf.attachmentId as never, '')).find((e) => e.path === CANDIDATE_PATH);
+        if (member === undefined) throw new JourneySeedError('seed-descriptive-member-not-adopted');
+        evidence = (await consultReadme(ctx)).evidence;
+        issued = await lifecycle.issue(ctx, { kind: 'revise-member', source: member.handle as SourceHandle, title: 'Revised member', provenance: [evidence], body: 'revised member body' } as Mutation);
+        break;
+      }
+    }
+    const stageId = issued.binding.stageId;
+    const invocationId = String(issued.request.invocationId);
+    const seedData = await data(stageId, invocationId);
+    if (seedData.pendingInvocationId !== null) throw new JourneySeedError('seed-stage-pending-pointer');
+    if (seedData.mutation !== 'absent') throw new JourneySeedError('seed-mutation-row-preexists');
+    if (seedData.fence !== issued.request.expectedFence || seedData.state !== 'open') throw new JourneySeedError('seed-fence-mismatch');
+    const seed = seededArtifact;
+    const rev = async (): Promise<unknown> => (seed === null ? null : revisionOf(stageId, seed));
+    const needArtifact = (what: string): ArtifactRef => {
+      if (seed === null) throw new JourneySeedError(`control-precondition-absent:${what}:no-active-artifact`);
+      return seed;
+    };
+    return {
+      kind, caseId, scope: ctx.scope, view: ctx.view, ctx, stageId, invocationId, requests: { [kind]: issued.request } as NativeMutationStage['requests'],
+      issued, seededArtifact, expectedRevision, evidence, compareInput: null, sealBody: null, recoveryKey: null,
+      dataAtSeed: seedData,
+      control: {
+        discardPrivate: async () => { applied(await lifecycle.invoke(ctx, { kind: 'discard', artifact: needArtifact('discardPrivate') }), 'discard'); },
+        competingRevise: async () => {
+          const a = needArtifact('competingRevise');
+          const m = (evidence === null
+            ? { kind: 'revise-scratch', artifact: a, expectedRevision: await rev(), body: 'competing body' }
+            : { kind: 'revise-candidate', artifact: a, expectedRevision: await rev(), title: 'Competing', provenance: [evidence], body: 'competing body' }) as Mutation;
+          applied(await lifecycle.invoke(ctx, m), 'competing-revise');
+        },
+        seal: unimplementedControl('seal'),
+        terminate: () => lifecycle.terminate(ctx),
+        revokeOperandA: unimplementedControl('revokeOperandA'),
+        revokeOperandB: unimplementedControl('revokeOperandB'),
+        markHolderStopped: unimplementedControl('markHolderStopped'),
+        markHolderReturned: unimplementedControl('markHolderReturned'),
+        exhaustAttempts: unimplementedControl('exhaustAttempts'),
+      },
+    };
+  }
+
+  async function seedStaleRequest(caseId: string) {
+    const ctx = await open(caseId);
+    const stale = await lifecycle.issue(ctx, { kind: 'create-scratch', title: 'Stale', body: BODY });
+    const advancedBy = await lifecycle.invoke(ctx, { kind: 'create-scratch', title: 'Advance', body: BODY });
+    applied(advancedBy, 'advance');
+    return { stale, advancedBy, ctx };
+  }
+  return { seedMutationStage, seedStaleRequest };
 }

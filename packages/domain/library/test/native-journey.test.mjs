@@ -133,9 +133,9 @@ test('seedUuid is deterministic and v4-shaped; seeds refuse a forged target befo
 test('open seed members still refuse explicitly (NOT implemented, never faked)', () => {
   // Cannot build an authorized target offline; the contract is pinned at source level instead.
   const src = readFileSync(new URL('./fixtures/native-journey.ts', import.meta.url), 'utf8');
-  for (const m of ['seedMutationStage']) {
-    assert.match(src, new RegExp(`${m}: unimplemented\\('${m}'\\)`));
-  }
+  // R12-06 part a: seedMutationStage is wired to the real mutation seed port (compare/seal cases stay seed-unimplemented inside it).
+  assert.doesNotMatch(src, /seedMutationStage: unimplemented/);
+  assert.match(src, /createMutationSeedPort\(lifecycle\)/);
   // R12-05 part a: these members are now wired to the real scenario seeds (no longer seed-unimplemented).
   for (const m of ['seedHistory', 'seedMixedSuccessor', 'seedSubstitution', 'seedNamespaceSwap', 'seedOpeningNamespaceSwap']) {
     assert.doesNotMatch(src, new RegExp(`${m}: unimplemented`));

@@ -35,6 +35,7 @@ import {
   storeFixtureResult,
 } from './mission.js';
 import { publishFixtureCaller } from './publication.js';
+import { terminateFixtureOperation } from './lifecycle.js';
 import { nativeWritePolicy } from './native-policy.js';
 import {
   commitmentNamespace, originalOpening, originalOperationReservation, originalReference,
@@ -353,6 +354,17 @@ export type InvokeResult = Readonly<{
   row: InvocationRow;
   stageAfter: StageSnapshotOf;
 }>;
+/** A request issued (authorized at the exact current fence) but not yet run through the public mutate. */
+export type IssuedInvocation = Readonly<{
+  ctx: MissionCtx;
+  request: MutationRequest;
+  logicalPosition: number;
+  binding: InvocationBinding;
+  stageBefore: StageSnapshotOf;
+  row: InvocationRow;
+}>;
+export type RunOutcome = Readonly<{ outcome: InvokeOutcome; stageAfter: StageSnapshotOf }>;
+export type ListedEntry = Readonly<{ path: string; handle: SourceHandle }>;
 export type ConsultInput = Readonly<{
   handle: SourceHandle; offset: number; length: number; relation?: 'supports' | 'attributed-report' | 'inspiration';
 }>;
@@ -976,6 +988,62 @@ export function createSeedLifecycle(env: SeedEnv) {
     return { request, logicalPosition, binding, stageBefore, outcome, row, stageAfter };
   }
 
+  /** Issue ONLY (no public mutate): exact current fence, one managed fixture tx, verified invocation row. */
+  async function issue(ctx: MissionCtx, mutation: Mutation): Promise<IssuedInvocation> {
+    const stageBefore = await inspect(ctx);
+    if (stageBefore.state !== 'open') throw new JourneySeedError('invoke-stage-not-open');
+    if (stageBefore.pending) throw new JourneySeedError('invoke-stage-pending');
+    const logicalPosition = (await countOf('fixture_invocation', 'logical_position', ctx.scope.operationId)) + 1;
+    const invocationId = parseInvocationId(seedUuid(env.nonce, selectionOf(ctx.caseId), `invocation:${ctx.scope.operationId}:${logicalPosition}`));
+    const request = parseMutationRequest({ invocationId, expectedFence: stageBefore.fence, mutation });
+    const binding = await managed(ctx.composed, INVOKE_POLICY, (tx) =>
+      ops.issueInvocation(tx, { scope: ctx.scope, invocationId, logicalPosition, request }));
+    if (binding.stageId !== stageBefore.stageId || binding.expectedFence !== stageBefore.fence || binding.invocationId !== invocationId) {
+      throw new JourneySeedError('invocation-binding-mismatch');
+    }
+    const row = await readInvocationRow(ctx.scope.operationId, invocationId);
+    if (row.stageId !== binding.stageId || row.expectedFence !== binding.expectedFence || row.mutationDigest !== binding.requestDigest
+      || row.logicalPosition !== logicalPosition) throw new JourneySeedError('invocation-row-mismatch');
+    return { ctx, request, logicalPosition, binding, stageBefore, row };
+  }
+
+  /** Run a retained request through the public mutate OUTSIDE any caller tx (no retry); typed outcome. */
+  async function runRequest(ctx: MissionCtx, label: string, request: MutationRequest, requestDigest: string | null): Promise<RunOutcome> {
+    let outcome: InvokeOutcome;
+    try {
+      const out = await origin(`${ctx.caseId}-${label}`, () => ctx.composed.service.mission({ scope: ctx.scope, view: ctx.view }).mutate(request));
+      if (out.invocationId !== request.invocationId) throw new JourneySeedError('mutation-receipt-mismatch');
+      if (out.disposition === 'applied') {
+        if (requestDigest !== null && out.requestDigest !== requestDigest) throw new JourneySeedError('mutation-receipt-mismatch');
+        outcome = { kind: 'applied', receipt: out, artifact: out.artifact.artifact };
+      } else outcome = { kind: 'settled', receipt: out };
+    } catch (error) {
+      if (!isLibraryError(error)) throw error;
+      outcome = { kind: 'failed', code: error.code };
+    }
+    return { outcome, stageAfter: await inspect(ctx) };
+  }
+  const runIssued = (issued: IssuedInvocation, label = 'run-issued'): Promise<RunOutcome> =>
+    runRequest(issued.ctx, label, issued.request, issued.binding.requestDigest);
+  /** Exact replay: the SAME retained issued request (same invocation id/digest), public mutate, no new issuance. */
+  const replayInvocation = (ctx: MissionCtx, issued: IssuedInvocation): Promise<RunOutcome> => {
+    if (issued.ctx.scope.operationId !== ctx.scope.operationId) throw new JourneySeedError('replay-foreign-invocation');
+    return runRequest(ctx, 'replay', issued.request, issued.binding.requestDigest);
+  };
+  /** Same invocation id and fence, CHANGED mutation content; never issued, so the refusal is production's. */
+  async function changedOriginal(ctx: MissionCtx, issued: IssuedInvocation, mutation?: Mutation): Promise<RunOutcome> {
+    const m = issued.request.mutation;
+    const changed = mutation ?? ({ ...m, ...('body' in m ? { body: `${m.body}-changed` } : { title: 'changed' }) } as Mutation);
+    const request = parseMutationRequest({ invocationId: issued.request.invocationId, expectedFence: issued.request.expectedFence, mutation: changed });
+    if (JSON.stringify(request) === JSON.stringify(issued.request)) throw new JourneySeedError('changed-original-not-changed');
+    return runRequest(ctx, 'changed-original', request, null);
+  }
+  /** Real browse (origin outside tx) of one attachment; path and handle only. */
+  const list = (ctx: MissionCtx, attachmentId: UUID, prefix = ''): Promise<readonly ListedEntry[]> => listing(ctx, attachmentId, prefix);
+  /** Fixture terminate in one managed tx (real terminateFixtureOperation under the composed authority). */
+  const terminate = (ctx: MissionCtx): Promise<void> =>
+    managed(ctx.composed, CONTROL_POLICY, (tx) => terminateFixtureOperation(tx, ctx.composed.authority, ctx.scope));
+
   /** Actual authorized public read (origin outside any tx), then record the consultation from that ReadResult. */
   async function consult(ctx: MissionCtx, input: ConsultInput): Promise<ConsultResult> {
     const read = await origin(`${ctx.caseId}-consult`, () =>
@@ -1143,7 +1211,6 @@ export function createSeedLifecycle(env: SeedEnv) {
   const storyIntent = (caseId: string, collection: string): UUID => seedUuid(env.nonce, caseId, `story:${collection}:intent`);
   const successorOf = (pred: AdmittedReference, member: AdmittedMember, release: string, title: string, body: string, add: readonly Readonly<{ path: string; title: string; body: string }>[]) =>
     ({ release, successor: { predecessor: pred, revise: [{ member, title, body }], add } }) as const;
-  type ListedEntry = Readonly<{ path: string; handle: SourceHandle }>;
   /** Real service browse (origin outside any tx); entries with path and handle only. */
   async function listing(ctx: MissionCtx, attachmentId: UUID, prefix: string): Promise<readonly ListedEntry[]> {
     const page = await origin(`${ctx.caseId}-browse`, () =>
@@ -1318,5 +1385,6 @@ export function createSeedLifecycle(env: SeedEnv) {
     seedHistoryScenario, seedMixedSuccessorScenario, seedSubstitutionScenario, seedNamespaceSwapScenario, seedOpeningNamespaceSwapScenario, preflightCollections,
     reserveReference, admitReference, preflightOpening, reserveOpening, admitOpening, openMission, ensureBudget, budgetIdOf, allocator,
     invoke, consult, prepareScene, publishPrepared, publish, continueMission,
+    issue, runIssued, replayInvocation, changedOriginal, list, terminate, withSession,
   };
 }

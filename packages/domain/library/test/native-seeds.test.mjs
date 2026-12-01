@@ -6,6 +6,7 @@ import { canonicalKnowledgeViewText, fixtureSha256Hex } from '../test-dist/fixtu
 import { commitmentFixtureBody, commitmentFixtureResult } from '../test-dist/fixtures/mission.js';
 import { consultationFromReadOutput } from '../test-dist/fixtures/lifecycle-checks.js';
 import { W1_README_BODY, W2_README_BODY, createSeedLifecycle, ScopeAllocator, seedUuid, NORMAL_FIXTURE_BUDGET, reserveReferenceFromData, reserveOpeningFromData } from '../test-dist/fixtures/native-seeds.js';
+import { createMutationSeedPort } from '../test-dist/fixtures/native-mutations.js';
 import { CAPACITY_CONTRACT } from '../test-dist/fixtures/native-capacity.js';
 import { nativeWritePolicy } from '../test-dist/fixtures/native-policy.js';
 
@@ -74,7 +75,7 @@ function rig({ scopes = 2, retained = {}, extra = {} } = {}) {
     throw new Error(`unexpected sql ${text.slice(0, 40)}`);
   };
   const env = {
-    nonce: '0123456789abcdef', ownerId: OWNER, namespaces: Array.from({ length: scopes }, (_, i) => cfg(i + 1)),
+    nonce: '0123456789abcdef', selectionId: 'case-1', ownerId: OWNER, namespaces: Array.from({ length: scopes }, (_, i) => cfg(i + 1)),
     compose, ops,
     openSql: async (label) => { log.push(`session:${label}`); return { query, close: async () => { log.push('session-close'); } }; },
   };
@@ -780,4 +781,150 @@ test('seedOpeningNamespaceSwap: revisions are SQL-observed, so a differing revis
   const one = openingSwapRig({ scopes: 1 });
   await assert.rejects(() => one.lc.seedOpeningNamespaceSwapScenario('case-1'), { code: 'scope-pool-exhausted' });
   assert.ok(!one.log.some((l) => /^(tx-begin|createOwner|sql:INSERT)/.test(l)));
+});
+
+// ====================================================================================================
+// R12-06 part a. RECORDING-ADAPTER PROOF ONLY (not native): stage seed ordering, exact fences, SQL-read revisions,
+// real-advance stale requests and replay vs changed-original. Stubs stand in for PostgreSQL/S3/SDK.
+// ====================================================================================================
+const REV = 'ab'.repeat(32);
+function mutationRig({ activeRow, stagePending = null, sql = {} } = {}) {
+  const hooks = worldHooks();
+  const baseService = hooks.extra.service;
+  hooks.extra.service = (state, log) => {
+    const svc = baseService(state, log);
+    const mission = svc.mission;
+    const sent = (hooks.w.sent ??= []);
+    svc.mission = (a) => ({
+      ...mission(a),
+      mutate: async (req) => { sent.push(req); return mission(a).mutate(req); },
+      browse: async () => ({ entries: [{ path: 'world/README.md', handle: HANDLE }, { path: 'notes/seeded-candidate.md', handle: { ...HANDLE, memberVersionId: U(722) } }] }),
+      listShelves: async () => [{ attachmentId: U(730), purpose: 'story' }],
+    });
+    return svc;
+  };
+  const q = hooks.extra.query;
+  hooks.extra.query = async (text, values, state) => {
+    if (text.includes('FROM library_stage WHERE id')) { const st = Object.values(hooks.w.stages).find((x) => x.id === values[0]); return { rows: st ? [{ ...st, pending_invocation_id: stagePending }] : [] }; }
+    if (text.includes('FROM library_mutation')) return { rows: sql.mutation ?? [] };
+    if (text.includes('FROM library_active_artifact')) return { rows: activeRow ? [activeRow] : [{ artifact_id: U(900), version_id: U(901), kind: 'scratch', revision_id: REV, document_id: U(910), generation: '1' }] };
+    if (text.includes('FROM library_budget_charge')) return { rows: [] };
+    return q(text, values, state);
+  };
+  return openedRig(hooks);
+}
+const count = (log, p) => log.filter((l) => l.startsWith(p)).length;
+
+test('R12-06 createScratch: ONE stage, issued at the exact current fence, not run; controls typed', async () => {
+  const o = mutationRig();
+  const stage = await createMutationSeedPort(o.lc).seedMutationStage('a4-lost-permit-ack');
+  assert.equal(stage.kind, 'createScratch');
+  assert.deepEqual(Object.keys(stage.requests), ['createScratch'], 'no prebuilt seven requests');
+  assert.equal(stage.requests.createScratch.expectedFence, 0);
+  assert.equal(count(o.log, 'issueInvocation'), 1);
+  assert.equal(count(o.log, 'mutate:'), 0, 'issued only; public mutate not run by the seed');
+  assert.equal(stage.dataAtSeed.mutation, 'absent');
+  assert.equal(stage.dataAtSeed.pendingInvocationId, null);
+  assert.equal(stage.dataAtSeed.fence, 0);
+  for (const c of ['markHolderStopped', 'markHolderReturned', 'exhaustAttempts', 'revokeOperandA', 'seal']) {
+    await assert.rejects(stage.control[c](), { code: `seed-unimplemented-control:${c}` });
+  }
+  assert.equal(count(o.log, 'mutate:'), 0, 'raw controls mutate nothing');
+});
+
+test('R12-06 reviseScratch: actual active artifact seeded first; expectedRevision equals the SQL-read row; exact fence', async () => {
+  const o = mutationRig();
+  const stage = await createMutationSeedPort(o.lc).seedMutationStage('a4-revise-scratch-retained-metadata');
+  const iMut = o.log.findIndex((l) => l.startsWith('mutate:'));
+  const iIssue2 = o.log.indexOf('issueInvocation:2');
+  assert.ok(iMut >= 0 && iMut < iIssue2, 'seed mutation settles before the revise is issued');
+  const m = stage.requests.reviseScratch.mutation;
+  assert.deepEqual(m.expectedRevision, { documentId: U(910), revisionId: REV, generation: 1 });
+  assert.equal(stage.requests.reviseScratch.expectedFence, 1, 'exact fence after the seeded mutation advanced it');
+  assert.deepEqual(m.artifact, stage.seededArtifact);
+  assert.equal(count(o.log, 'issueInvocation'), 2);
+});
+
+test('R12-06 deviating rows: wrong revision refused by contract, absent active row and pending pointer refused', async () => {
+  const bad = mutationRig({ activeRow: { artifact_id: U(900), version_id: U(901), kind: 'scratch', revision_id: 'zz', document_id: U(910), generation: '1' } });
+  await assert.rejects(createMutationSeedPort(bad.lc).seedMutationStage('a4-revise-scratch-retained-metadata'));
+  assert.equal(count(bad.log, 'issueInvocation'), 1, 'only the seed mutation was issued; revise never issued with a wrong revision');
+  const wrongArtifact = mutationRig({ activeRow: { artifact_id: U(999), version_id: U(998), kind: 'scratch', revision_id: REV, document_id: U(910), generation: '1' } });
+  await assert.rejects(createMutationSeedPort(wrongArtifact.lc).seedMutationStage('a4-revise-scratch-retained-metadata'), { code: 'seed-active-artifact-not-in-sql' });
+  const pending = mutationRig({ stagePending: U(777) });
+  await assert.rejects(createMutationSeedPort(pending.lc).seedMutationStage('a4-lost-permit-ack'), { code: 'seed-stage-pending-pointer' });
+  const pre = mutationRig({ sql: { mutation: [{ status: 'pending', attempt_count: 1, expected_fence: 0, settled_fence: null }] } });
+  await assert.rejects(createMutationSeedPort(pre.lc).seedMutationStage('a4-lost-permit-ack'), { code: 'seed-mutation-row-preexists' });
+});
+
+test('R12-06 candidate with evidence: provenance is the ACTUAL consultation output; read before issue', async () => {
+  const o = mutationRig();
+  const stage = await createMutationSeedPort(o.lc).seedMutationStage('a4-create-candidate-passage-evidence');
+  const i = (p) => o.log.findIndex((l) => l.startsWith(p));
+  assert.ok(i('mission.read') < i('recordConsultation') && i('recordConsultation') < i('issueInvocation'));
+  const ev = stage.requests.createCandidateWithEvidence.mutation.provenance[0];
+  assert.deepEqual(ev, stage.evidence);
+  assert.equal(ev.consultationId, seedUuid(o.env.nonce, 'case-1', `consultation:${stage.scope.operationId}:1`));
+  assert.equal(ev.sliceSha256, fixtureSha256Hex('abc'));
+  assert.equal(o.hooks.w.consultations, 1);
+  assert.equal(count(o.log, 'mutate:'), 0);
+});
+
+test('R12-06 reviseCandidate: seeds the candidate for real then issues revise with SQL expectedRevision at the current fence', async () => {
+  const o = mutationRig({ activeRow: { artifact_id: U(900), version_id: U(901), kind: 'candidate', revision_id: REV, document_id: U(910), generation: '2' } });
+  const stage = await createMutationSeedPort(o.lc).seedMutationStage('a4-revise-candidate-retained-metadata');
+  const r = stage.requests.reviseCandidate;
+  assert.equal(r.expectedFence, 1);
+  assert.deepEqual(r.mutation.expectedRevision, { documentId: U(910), revisionId: REV, generation: 2 });
+  assert.deepEqual(r.mutation.provenance, [stage.evidence]);
+});
+
+test('R12-06 reviseMember: O1 publication (candidate selected) then O2 continuation, then revise of the adopted member', async () => {
+  const o = mutationRig();
+  const stage = await createMutationSeedPort(o.lc).seedMutationStage('a4-revise-member-retained-metadata');
+  const seq = o.log.filter((l) => /^(mutate|storeBody|seal|publishCaller|admitContinuation|issueInvocation)/.test(l)).map((l) => l.replace(/:.*/, ''));
+  assert.deepEqual(seq, ['issueInvocation', 'mutate', 'storeBody', 'seal', 'publishCaller', 'admitContinuation', 'issueInvocation']);
+  assert.ok(o.hooks.w.body.selected.length === 1, 'the actual O1 candidate was selected into the published scene');
+  const r = stage.requests.reviseMember;
+  assert.equal(r.expectedFence, 0, 'fresh O2 stage fence');
+  assert.equal(r.mutation.source.memberVersionId, U(722));
+  assert.notEqual(stage.scope.operationId, o.state.openData.scope.operationId, 'stage is the continuation, not O1');
+});
+
+test('R12-06 stale request: issued at the current fence, then advanced by a legitimate mutation', async () => {
+  const o = mutationRig();
+  const { stale, advancedBy, ctx } = await createMutationSeedPort(o.lc).seedStaleRequest('a4-stale');
+  assert.equal(stale.request.expectedFence, 0);
+  assert.equal(advancedBy.outcome.kind, 'applied');
+  assert.equal(advancedBy.request.expectedFence, 0);
+  assert.equal(advancedBy.stageAfter.fence, 1);
+  assert.equal(stale.binding.expectedFence, 0);
+  assert.equal(count(o.log, 'issueInvocation'), 2, 'both authorizations were real issues at the then-current fence');
+  assert.ok((await ctx.composed.service.mission({ scope: ctx.scope, view: ctx.view }).inspectStage()).fence > stale.request.expectedFence);
+});
+
+test('R12-06 exact replay vs changed original are independent; neither issues anything', async () => {
+  const o = mutationRig();
+  const stage = await createMutationSeedPort(o.lc).seedMutationStage('a4-exact-stage-replay');
+  const first = await o.lc.runIssued(stage.issued);
+  assert.equal(first.outcome.kind, 'applied');
+  const issues = count(o.log, 'issueInvocation');
+  const sent = o.hooks.w.sent;
+  const rep = await o.lc.replayInvocation(stage.ctx, stage.issued);
+  assert.equal(count(o.log, 'issueInvocation'), issues, 'replay issues no new authorization');
+  assert.equal(sent.at(-1).invocationId, stage.issued.request.invocationId);
+  assert.deepEqual(sent.at(-1), stage.issued.request, 'replay re-sends the retained request unchanged');
+  assert.equal(rep.outcome.kind, 'applied');
+  await o.lc.changedOriginal(stage.ctx, stage.issued);
+  assert.equal(count(o.log, 'issueInvocation'), issues, 'changed original is never issued');
+  assert.equal(sent.at(-1).invocationId, stage.issued.request.invocationId);
+  assert.notEqual(sent.at(-1).mutation.body, stage.issued.request.mutation.body);
+  assert.throws(() => { throw new Error('x'); });
+  await assert.rejects(() => o.lc.changedOriginal(stage.ctx, stage.issued, stage.issued.request.mutation), { code: 'changed-original-not-changed' });
+});
+
+test('R12-06 compare/seal cases stay seed-unimplemented (part b)', async () => {
+  const o = mutationRig();
+  await assert.rejects(createMutationSeedPort(o.lc).seedMutationStage('a4-seal-after-io-discard'), { code: 'seed-unimplemented:seedMutationStage' });
+  assert.equal(count(o.log, 'tx-begin'), 0, 'refused before any effect');
 });

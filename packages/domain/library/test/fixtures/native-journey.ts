@@ -23,7 +23,7 @@ import type {
 } from './native-history.js';
 import { countRows, NATIVE_HISTORY_CASES, nativeRestartPortsOf, NativeRestartHold, NativeRowCountHold, runNativeHistoryCase } from './native-history.js';
 import type { NativeMutationHost, NativeMutationSeedPort } from './native-mutations.js';
-import { NATIVE_MUTATION_CASES, runNativeMutationCase } from './native-mutations.js';
+import { NATIVE_MUTATION_CASES, createMutationSeedPort, runNativeMutationCase } from './native-mutations.js';
 import type { NativeAdoptionHost, NativeAdoptionSeedPort } from './native-adoption.js';
 import { NATIVE_ADOPTION_CASES, runNativeAdoptionCase } from './native-adoption.js';
 import type { NativeCapacityHost, NativeCapacitySeedPort } from './native-capacity.js';
@@ -290,7 +290,7 @@ export function createNativeJourneyHost(deps: NativeJourneyHostDeps): NativeJour
     return snap.scopes;
   };
   const lifecycle = createHostLifecycle(deps, compose);
-  const mutationSeed: NativeMutationSeedPort = { seedMutationStage: unimplemented('seedMutationStage') };
+  const mutationSeed: NativeMutationSeedPort = createMutationSeedPort(lifecycle);
   const adoptionSeed: NativeAdoptionSeedPort = { seedAdoptionStage: unimplemented('seedAdoptionStage') };
   const capacitySeed: NativeCapacitySeedPort = { seedCapacityStage: unimplemented('seedCapacityStage') };
   return {
