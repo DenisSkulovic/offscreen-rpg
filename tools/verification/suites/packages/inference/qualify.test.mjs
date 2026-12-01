@@ -2646,20 +2646,21 @@ test('IF-E1-22 T02 createFixtureDb seam: no next grant after time crosses; relea
 async function nativeRig(over = {}) {
   const qual = await esm('../../../../../packages/platform/temporal-runtime/test/qualification.mjs');
   const st = { nsOpts: [], assertOpts: [], targetOpts: [], starts: 0, describes: 0, terminates: 0, hostClosed: 0, status: over.status ?? 'RUNNING' };
+  st.hostOpens = 0;
   const handle = {
     describe: async () => { st.describes += 1; return { status: { name: st.status } }; },
     terminate: async () => { st.terminates += 1; if (over.terminalAfterTerminate) st.status = 'TERMINATED'; },
   };
-  const client = { workflowService: {}, workflow: { getHandle: () => handle, start: async () => { st.starts += 1; throw new Error('no'); } } };
+  const client = { workflowService: {}, workflow: { getHandle: over.getHandle ?? (() => handle), start: over.start ? async (...a) => { st.starts += 1; return over.start(...a); } : async () => { st.starts += 1; throw new Error('no'); } } };
   const nativeDeps = {
     namespaces: {
-      createQualificationNamespace: (p, name, o) => { st.nsOpts.push(o); return Object.freeze({ name, id: 'ns-id-9' }); },
+      createQualificationNamespace: (p, name, o) => { st.nsOpts.push(o); over.onNsCreate?.(st); return Object.freeze({ name, id: 'ns-id-9' }); },
       assertQualificationNamespaceAdmission: (a, o) => { st.assertOpts.push(o); return a; },
     },
     commands: { assertPlatformTarget: (p, o) => { st.targetOpts.push(o); return { ok: true }; } },
     qualification: { createCustody: qual.createCustody, verifyEndpointNamespace: async () => {} },
-    runtime: { openTemporalHost: async () => ({ client, close: async () => { st.hostClosed += 1; }, stopWorker: async () => {}, startWorker: async () => ({}) }) },
-    worker: { bundleWorkflowCode: async () => ({}) }, clientModule: {},
+    runtime: { openTemporalHost: async () => (st.hostOpens += 1, { client, close: async () => { st.hostClosed += 1; }, stopWorker: async () => {}, startWorker: async () => { over.onStartWorker?.(st); return {}; } }) },
+    worker: { bundleWorkflowCode: async () => ({}) }, clientModule: over.clientModule ?? {},
   };
   const c = await composed({ nativeDeps, ...over.composed });
   return { c, st, client, handle, nativeDeps };
@@ -2816,4 +2817,89 @@ test('IF-E1-22 T03 composed seam: native case ignoring abort across D and G: FAI
   assert.equal(fxRef.fake.count(), before);
   const rows = c.custodyRows.length; fxRef.native.custody.best('late', undefined, { z: 1 });
   assert.equal(c.custodyRows.length, rows, 'obsolete custody write suppressed after the fence');
+});
+
+// ---------------------------------------------------------------- IF-E1-22 T04: native late acknowledgment and checkpointed signal/cancel (real createNativeFixture seam)
+const nsRows = (c) => c.custodyRows.filter((r) => JSON.stringify(r).includes('namespace-admitted'));
+const recJournal = () => { const ev = []; const mk = (via) => ({ append: (e) => { ev.push({ ...e, via }); }, child: (n) => mk(`${via}/${n}`) }); return { ev, j: mk('root') }; };
+
+test('IF-E1-22 T04 native late acknowledgment: namespace ID acknowledged in [D,G) is recorded exactly once; at/after G the fixture writes nothing', async () => {
+  // [D,G): the namespace owner returns after D with neither timer fired; ownership still holds
+  const tm = makeTimers();
+  const a = await nativeRig({ composed: { tm }, onNsCreate: () => { tm.clock.t = 105_000; } });
+  tm.clock.t = 1000;
+  const ja = recJournal();
+  await assert.rejects(() => a.c.live.fixtures.acquireNative(nativeAdm(a.c), ctlOf(tm.clock, 100_000, 110_000, { journal: ja.j }).ctl), (e) => e.code === 'group-timeout');
+  assert.equal(nsRows(a.c).length, 1, 'the acknowledged namespace row is recorded once');
+  assert.equal(ja.ev.filter((e) => e.event === 'resource-acquired' && e.ownerReceiptId === 'ns-id-9').length, 1, 'single journal acknowledgment of the exact namespace ID');
+  assert.equal(a.st.hostOpens, 0, 'no further native effect after the deadline');
+  assert.equal(a.st.starts, 0);
+  // at/after G: ownership is gone; custody row is suppressed and no host/start effect occurs
+  const tm2 = makeTimers();
+  const b = await nativeRig({ composed: { tm: tm2 }, onNsCreate: () => { tm2.clock.t = 115_000; } });
+  tm2.clock.t = 1000;
+  await assert.rejects(() => b.c.live.fixtures.acquireNative(nativeAdm(b.c), ctlOf(tm2.clock, 100_000, 110_000).ctl), (e) => e.code === 'group-timeout');
+  assert.equal(nsRows(b.c).length, 0, 'after G the acknowledgment is not appended to custody');
+  assert.equal(b.st.hostOpens, 0); assert.equal(b.st.starts, 0); assert.equal(b.st.terminates, 0);
+});
+
+test('IF-E1-22 T04 native late acknowledgment through the real runner: [D,G) one acknowledgment retained, at/after G inert; no timers fired', async () => {
+  for (const [adv_, inside] of [[95_000, true], [200_000, false]]) {
+    const tm = makeTimers();
+    const rig = await nativeRig({ composed: { tm }, onNsCreate: () => { tm.clock.t += adv_; } });
+    const r = await rig.c.run('native');
+    assert.notEqual(r.verdict, 'PASS');
+    assert.equal(tm.timers.some((t) => t.fired), false, 'neither timer fired');
+    const nsAcks = readJournal(r.journal.path).filter((e) => e.event === 'resource-acquired' && String(e.ownerReceiptId) === 'ns-id-9');
+    if (inside) assert.equal(nsAcks.length, 1, 'exactly one acknowledgment inside [D,G)');
+    else assert.equal(nsAcks.length, 0, 'inert at/after G: no acknowledgment lifecycle event');
+    assert.equal(rig.st.hostOpens, 0); assert.equal(rig.st.starts, 0);
+    assert.equal(qualify.verifyJournalCorrespondence(r, r.journal.path).ok, true);
+    assert.equal(rmCount(rig.c) <= 1, true);
+    if (!inside) assert.equal(rig.c.custodyRows.filter((x) => JSON.stringify(x).includes('namespace-admitted')).length, 0);
+  }
+});
+
+test('IF-E1-22 T04 signal and cancel are refused at/after the deadline through the real native-unbound and native-cancel case code (no source-order assertion)', async () => {
+  for (const which of ['native-unbound', 'native-cancel']) {
+    const tm = makeTimers();
+    const counts = { signal: 0, cancel: 0, result: 0 };
+    const mkHandle = (workflowId, runId) => ({
+      workflowId, runId,
+      describe: async () => ({ workflowId, runId, taskQueue: nativeCases.NATIVE_QUEUE, type: nativeCases.NATIVE_WORKFLOW_TYPE, status: { name: 'RUNNING' } }),
+      signal: async () => { counts.signal += 1; }, cancel: async () => { counts.cancel += 1; }, result: async () => { counts.result += 1; return {}; },
+      fetchHistory: async () => ({ events: [] }),
+    });
+    let seq = 0; const handles = new Map();
+    const rig = await nativeRig({
+      composed: { tm }, clientModule: { WorkflowIdConflictPolicy: { FAIL: 1 }, WorkflowIdReusePolicy: { REJECT_DUPLICATE: 2 } },
+      start: async (type, o) => { seq += 1; const h = mkHandle(o.workflowId, `run-${seq}`); handles.set(o.workflowId, h); return { firstExecutionRunId: h.runId }; },
+      getHandle: (wf, run) => handles.get(wf) ?? mkHandle(wf, run),
+    });
+    const clock = tm.clock; clock.t = 1000;
+    const caseCtl = ctlOf(clock, 50_000, 60_000);
+    const fx = await rig.c.live.fixtures.acquireNative(nativeAdm(rig.c), ctlOf(clock, 100_000, 110_000).ctl);
+    fx.attach(caseCtl.ctl);
+    // the deadline is crossed (no timer) at the exact point immediately before the signal / the cancel request
+    const cross = () => { clock.t = 50_000; };
+    const harness = {
+      ports: async () => ({ runtime: { resolveInvocation() {}, reserveAttempt() {}, authorizeDispatch() {}, consumePermit() {}, finishAttempt() {} } }),
+      newScenario: async () => ({ operationId: 'op', accountId: 'a', runId: 'r' }),
+      open: async () => ({ kind: 'ok' }),
+      operationNative: async (id) => { const h = [...handles.values()].at(-1); return { workflowId: h.workflowId, runNativeId: h.runId, namespaceId: fx.native.admission.id }; },
+      attemptCounts: async () => ({ attempts: 0, settled: 0 }), closeOperation: async () => ({ kind: 'ok' }),
+    };
+    const sql = { q: async (t) => { if (/count\(\*\)::int c FROM inference_attempt WHERE operation_id/.test(t)) { cross(); return [{ c: 1 }]; } return /unresolved|state IN \('dispatched','uncertain'\) AND o\.state/.test(t) ? [{ c: 0 }] : [{ c: 0, s: '0', r: '0' }]; } };
+    let armed = which === 'native-cancel';
+    const fake = { count: () => 0, setMode() {}, releaseHold() {}, arrived: async () => { return undefined; }, fetch: async () => ({}) };
+    const origStart = fx.native.startWorker;
+    const native = { ...fx.native, startWorker: async () => { if (which === 'native-unbound') cross(); return {}; }, stopWorker: async () => {} };
+    const ctx = { ...fx, native, sql, harness, fake };
+    const c = (await nativeCases.createNativeCases({})).find((x) => x.id === which);
+    await assert.rejects(() => c.run(ctx), (e) => e.code === 'group-timeout', which);
+    // native-cancel legitimately sends the pre-deadline release signal; the post-deadline cancel (and for unbound the release) is refused
+    assert.equal(counts.signal, which === 'native-cancel' ? 1 : 0, `${which}: no signal sent at/after D`);
+    assert.equal(counts.cancel, 0, `${which}: no cancel sent at/after D`);
+    void armed; void origStart;
+  }
 });
