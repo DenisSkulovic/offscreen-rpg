@@ -3,6 +3,7 @@
 // Kubernetes, Temporal or the network.
 import { Buffer } from 'node:buffer';
 import process from 'node:process';
+import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -50,6 +51,8 @@ function catalog(over = {}) {
     runtimeOwned: 0,
     relations: [], // [{schema,name,owner}]
     extraSchemas: 0,
+    otherSchemaCount: 0, // projected as count(*)::int by the real query
+    omitSchemaCount: false,
     borrowers: 0,
     publicTemp: false,
     publicSchemaCreate: false,
@@ -106,7 +109,9 @@ function catalog(over = {}) {
             db_temp: c.publicTemp,
             public_usage: c.usage,
             public_create: c.publicSchemaCreate,
-            other_schemas: [],
+            ...(c.omitSchemaCount
+              ? {}
+              : { other_schema_count: c.otherSchemaCount }),
           },
         ]);
       if (text.includes('AS grant_option'))
@@ -343,6 +348,8 @@ test('positive: preflight, migration, fixture DDL, exact grants, effective proof
   assert.deepEqual(kinds, [
     'intent.admission',
     'outcome.admission',
+    'intent.db-preflight',
+    'outcome.db-preflight',
     'intent.db-migrate',
     'outcome.db-migrate',
     'intent.db-fixture-ddl',
@@ -564,7 +571,7 @@ test('runtime schema predicate: system catalog USAGE is not an excess privilege;
     runtimeRoleOid: RUNR.oid,
   };
   await D.preflightDatabase(cat.client, pgIdentity);
-  const text = cat.statements.find((s) => s.includes('AS other_schemas'));
+  const text = cat.statements.find((s) => s.includes('AS other_schema_count'));
   assert.ok(text, 'schema privilege query issued');
   const where = text.slice(text.indexOf('FROM pg_namespace'));
   // CREATE is refused on every non-public schema, system ones included
@@ -576,14 +583,189 @@ test('runtime schema predicate: system catalog USAGE is not an excess privilege;
   );
   assert.doesNotMatch(where, /'USAGE,CREATE'/);
   // a catalog reporting any schema is still refused by the predicate consumer
-  cat.client.query = ((orig) => async (text2, params) => {
-    const r = await orig(text2, params);
-    if (text2.includes('AS other_schemas'))
-      return { rows: [{ ...r.rows[0], other_schemas: ['app'] }] };
-    return r;
-  })(cat.client.query);
+  cat.otherSchemaCount = 1;
   await assert.rejects(
     () => D.preflightDatabase(cat.client, pgIdentity),
     /db-runtime-excess-privilege/,
   );
+});
+
+const MALFORMED_COUNTS = [
+  ['former name[] string', '{}'],
+  ['numeric string', '0'],
+  ['null', null],
+  ['undefined value', undefined],
+  ['array', []],
+  ['negative', -1],
+  ['fraction', 1.5],
+  ['NaN', Number.NaN],
+  ['Infinity', Number.POSITIVE_INFINITY],
+  ['bigint', 0n],
+  ['boolean', false],
+];
+
+test('D6-PGFIX the schema privilege projection is count(*)::int with the unchanged predicate', async () => {
+  const cat = catalog();
+  const w = world(cat);
+  await D.installDatabase({ admission: await w.admit(), deps: w.deps });
+  const text = cat.statements.find((s) => s.includes('AS other_schema_count'));
+  assert.ok(text);
+  assert.match(text, /\(SELECT count\(\*\)::int FROM pg_namespace/);
+  assert.doesNotMatch(text, /array_agg|coalesce|'\{\}'/);
+  assert.doesNotMatch(text, /AS other_schemas\b/);
+  assert.match(text, /WHERE nspname <> 'public' AND \(/);
+  assert.match(text, /has_schema_privilege\(\$1::oid, oid, 'CREATE'\)/);
+  assert.match(
+    text,
+    /nspname NOT IN \('pg_catalog','information_schema','pg_toast'\) AND has_schema_privilege\(\$1::oid, oid, 'USAGE'\)/,
+  );
+});
+
+test('D6-PGFIX the installed pg 8.23.0 parser yields a number for count(*)::int and a string for the former name[]', async () => {
+  const pg = (await import('pg')).default;
+  const require = createRequire(import.meta.url);
+  assert.equal(require('pg/package.json').version, '8.23.0');
+  const INT4 = 23;
+  const NAME_ARRAY = 1003;
+  assert.strictEqual(pg.types.getTypeParser(INT4, 'text')('0'), 0);
+  assert.strictEqual(pg.types.getTypeParser(INT4, 'text')('3'), 3);
+  // the failure observed live: an empty name[] reaches JavaScript as the string "{}", whose length is 2
+  const former = pg.types.getTypeParser(NAME_ARRAY, 'text')('{}');
+  assert.strictEqual(typeof former, 'string');
+  assert.strictEqual(former, '{}');
+  // the parsed shapes drive the real consumer: the integer passes, the former string can never authorize
+  const run = async (value) => {
+    const cat = catalog({ otherSchemaCount: value });
+    const w = world(cat);
+    const a = await w.admit();
+    return {
+      cat,
+      w,
+      a,
+      result: D.installDatabase({ admission: a, deps: w.deps }),
+    };
+  };
+  const ok = await run(pg.types.getTypeParser(INT4, 'text')('0'));
+  await ok.result;
+  assert.equal(ok.w.migrations.length, 1);
+  const bad = await run(former);
+  await assert.rejects(
+    bad.result,
+    (e) => e instanceof T.TargetRefusal && e.code === 'db-privilege-unreadable',
+  );
+  assert.equal(bad.w.migrations.length, 0);
+  assert.deepEqual(mutating(bad.cat), []);
+});
+
+test('D6-PGFIX malformed or missing counts refuse as unreadable and authorize no mutation, before and after grants', async () => {
+  for (const [name, value] of MALFORMED_COUNTS) {
+    await refuses(
+      catalog({ otherSchemaCount: value }),
+      'db-privilege-unreadable',
+    );
+    void name;
+  }
+  await refuses(catalog({ omitSchemaCount: true }), 'db-privilege-unreadable');
+  await refuses(
+    catalog({ otherSchemaCount: 2 }),
+    'db-runtime-excess-privilege',
+  );
+  await refuses(
+    catalog({ otherSchemaCount: 1 }),
+    'db-runtime-excess-privilege',
+  );
+  // after grants: the verification repeats the same predicate and refuses the same way
+  for (const [late, code] of [
+    ['{}', 'db-privilege-unreadable'],
+    [null, 'db-privilege-unreadable'],
+    [1, 'db-runtime-excess-privilege'],
+  ]) {
+    const cat = catalog();
+    const w = world(cat);
+    const a = await w.admit();
+    const apply = w.deps.applyMigrations;
+    w.deps.applyMigrations = async (...args) => {
+      await apply(...args);
+      cat.otherSchemaCount = late;
+    };
+    await assert.rejects(
+      D.installDatabase({ admission: a, deps: w.deps }),
+      (e) => e instanceof T.TargetRefusal && e.code === code,
+      String(late),
+    );
+    const last = fs
+      .readFileSync(a.manifest.journalPath, 'utf8')
+      .trim()
+      .split('\n')
+      .map((l) => JSON.parse(l))
+      .at(-1);
+    assert.equal(last.kind, 'outcome.db-verify');
+    assert.equal(last.fields.ok, false);
+  }
+  // zero passes
+  const cat = catalog({ otherSchemaCount: 0 });
+  const w = world(cat);
+  await D.installDatabase({ admission: await w.admit(), deps: w.deps });
+  assert.equal(w.migrations.length, 1);
+});
+
+test('D6-PGFIX preflight is journaled: refusal keeps a fixed reason, never driver text', async () => {
+  const lines = (a) =>
+    fs
+      .readFileSync(a.manifest.journalPath, 'utf8')
+      .trim()
+      .split('\n')
+      .map((l) => JSON.parse(l));
+  // known refusal code
+  const cat = catalog({ otherSchemaCount: '{}' });
+  const w = world(cat);
+  const a = await w.admit();
+  await assert.rejects(
+    D.installDatabase({ admission: a, deps: w.deps }),
+    /db-privilege-unreadable/,
+  );
+  const j = lines(a);
+  assert.deepEqual(j.map((r) => r.kind).slice(-2), [
+    'intent.db-preflight',
+    'outcome.db-preflight',
+  ]);
+  assert.deepEqual(j.at(-1).fields, {
+    intent: j.at(-2).seq,
+    ok: false,
+    reason: 'db-privilege-unreadable',
+  });
+  assert.equal(cat.client.ended, true);
+  assert.equal(w.migrations.length, 0);
+  assert.deepEqual(mutating(cat), []);
+  // unexpected error: generic code, raw message and SQL never serialized
+  const cat2 = catalog();
+  const orig = cat2.client.query;
+  cat2.client.query = async (text, ...rest) => {
+    if (text.includes('AS extra_schemas'))
+      throw new Error('boom SELECT secret FROM hidden password=hunter2');
+    return orig(text, ...rest);
+  };
+  const w2 = world(cat2);
+  const a2 = await w2.admit();
+  await assert.rejects(
+    D.installDatabase({ admission: a2, deps: w2.deps }),
+    /boom/,
+  );
+  const text = fs.readFileSync(a2.manifest.journalPath, 'utf8');
+  assert.match(text, /"reason":"preflight-failed"/);
+  assert.doesNotMatch(text, /boom|hunter2|secret|SELECT/);
+  assert.equal(cat2.client.ended, true);
+  // a refusal code outside the known list is generic too
+  assert.ok(D.PREFLIGHT_REFUSAL_CODES.every((c) => /^db-[a-z-]+$/.test(c)));
+  // success is journaled as ok
+  const w3 = world(catalog());
+  const a3 = await w3.admit();
+  await D.installDatabase({ admission: a3, deps: w3.deps });
+  const k = lines(a3).map((r) => r.kind);
+  assert.deepEqual(k.slice(0, 4), [
+    'intent.admission',
+    'outcome.admission',
+    'intent.db-preflight',
+    'outcome.db-preflight',
+  ]);
 });
