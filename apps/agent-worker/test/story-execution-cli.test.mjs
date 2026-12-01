@@ -1,0 +1,852 @@
+// D06 E1 D6-AC-H01 offline checks of the qualification CLI: strict arguments, import inertness, direct-execution
+// refusal, fixed suite dispatch, admission ordering, scenario execution through injected adapters and failure /
+// cleanup propagation. Every effectful seam is a fake; no PostgreSQL, Temporal, Kubernetes or network. NOT SQL or
+// native qualification evidence and not an A1-A8 gate result.
+import process from 'node:process';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { setImmediate } from 'node:timers';
+import { URL, fileURLToPath } from 'node:url';
+import test from 'node:test';
+import {
+  CliRefusal,
+  SUITE_MODULES,
+  isDirectExecution,
+  parseCliArgs,
+  readProtectedManifest,
+  runCli,
+} from './story-execution-qualification.mjs';
+import { RUNTIME_RELATIONS } from './story-execution-fixture/database.mjs';
+import {
+  FIXTURE_RELATIONS,
+  readFixtureSchemaSql,
+} from './story-execution-fixture/schema.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const LAUNCHER = path.join(HERE, 'story-execution-qualification.mjs');
+const RUN = '22222222-2222-4222-8222-222222222222';
+const SHA = 'b'.repeat(40);
+const UID = process.getuid();
+const MIG = { name: 'mig_role', oid: 16402 };
+const RUNR = { name: 'run_role', oid: 16403 };
+const SUITE_HREF = new URL(
+  './story-execution-fixture/sql-suite.mjs',
+  new URL('./story-execution-qualification.mjs', import.meta.url),
+).href;
+
+// ---------- parse ----------
+
+const goodArgs = (over = {}) => {
+  const a = {
+    suite: 'sql',
+    sha: SHA,
+    run: RUN,
+    manifest: '/abs/manifest.json',
+    ...over,
+  };
+  return [
+    '--suite',
+    a.suite,
+    '--authorize-disposable',
+    '--source-sha',
+    a.sha,
+    '--run-id',
+    a.run,
+    '--manifest',
+    a.manifest,
+  ];
+};
+
+test('parse: exact documented arguments in any order are accepted', () => {
+  const p = parseCliArgs(goodArgs());
+  assert.deepEqual(
+    { ...p },
+    {
+      suite: 'sql',
+      sourceSha: SHA,
+      runId: RUN,
+      manifest: '/abs/manifest.json',
+      authorizeDisposable: true,
+    },
+  );
+  const shuffled = [
+    '--manifest',
+    '/abs/m.json',
+    '--run-id',
+    RUN,
+    '--authorize-disposable',
+    '--suite',
+    'joint',
+    '--source-sha',
+    SHA,
+  ];
+  assert.equal(parseCliArgs(shuffled).suite, 'joint'); // parse accepts the closed suite set; runCli refuses native
+});
+
+test('parse: missing, duplicate, unknown and malformed arguments refuse', () => {
+  const base = goodArgs();
+  const cases = {
+    empty: [],
+    'no authorize': base.filter((a) => a !== '--authorize-disposable'),
+    'dup authorize': [...base, '--authorize-disposable'],
+    'dup suite': [...base, '--suite', 'sql'],
+    'dup manifest': [...base, '--manifest', '/abs/other.json'],
+    unknown: [...base, '--module', './evil.mjs'],
+    positional: [...base, 'extra'],
+    'equals form': [
+      '--suite=sql',
+      '--authorize-disposable',
+      '--source-sha',
+      SHA,
+      '--run-id',
+      RUN,
+      '--manifest',
+      '/abs/m.json',
+    ],
+    'value is flag': [
+      '--suite',
+      '--authorize-disposable',
+      '--source-sha',
+      SHA,
+      '--run-id',
+      RUN,
+      '--manifest',
+      '/abs/m.json',
+    ],
+    'trailing flag': [...base.slice(0, -1)],
+    'empty value': goodArgs({ manifest: '' }),
+    'bad suite': goodArgs({ suite: 'native' }),
+    'proto suite': goodArgs({ suite: '__proto__' }),
+    'upper sha': goodArgs({ sha: 'B'.repeat(40) }),
+    'short sha': goodArgs({ sha: 'b'.repeat(39) }),
+    'v1 uuid': goodArgs({ run: '22222222-2222-1222-8222-222222222222' }),
+    'relative manifest': goodArgs({ manifest: 'manifest.json' }),
+    'dotdot manifest': goodArgs({ manifest: '/abs/../etc/m.json' }),
+    'non string': [1, 2],
+  };
+  for (const [name, argv] of Object.entries(cases))
+    assert.throws(
+      () => parseCliArgs(argv),
+      (e) => e instanceof CliRefusal,
+      name,
+    );
+});
+
+test('parse: isDirectExecution is only true for this very file as the entry script', () => {
+  const metaUrl = new URL(
+    './story-execution-qualification.mjs',
+    import.meta.url,
+  ).href;
+  const real = (p) => p;
+  assert.equal(
+    isDirectExecution({ metaUrl, argv1: LAUNCHER, realpath: real }),
+    true,
+  );
+  assert.equal(
+    isDirectExecution({
+      metaUrl,
+      argv1: path.join(HERE, 'other.mjs'),
+      realpath: real,
+    }),
+    false,
+  );
+  assert.equal(
+    isDirectExecution({ metaUrl, argv1: undefined, realpath: real }),
+    false,
+  );
+  assert.equal(
+    isDirectExecution({
+      metaUrl,
+      argv1: LAUNCHER,
+      realpath: () => {
+        throw new Error('x');
+      },
+    }),
+    false,
+  );
+  assert.equal(isDirectExecution(), false); // the test runner is the entry script
+});
+
+// ---------- direct execution (real child processes; no adapter-reaching effect is possible) ----------
+
+function direct(args, home) {
+  return spawnSync(process.execPath, [LAUNCHER, ...args], {
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH, HOME: home },
+    timeout: 30_000,
+  });
+}
+const tmp = (p) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), p)));
+
+test('import is inert: no output, no files, no exit code change', () => {
+  const home = tmp('se-cli-import-');
+  const r = spawnSync(
+    process.execPath,
+    [
+      '-e',
+      `import(${JSON.stringify(new URL('./story-execution-qualification.mjs', import.meta.url).href)}).then(() => console.log('imported'))`,
+    ],
+    {
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH, HOME: home },
+      timeout: 30_000,
+    },
+  );
+  assert.equal(r.status, 0);
+  assert.equal(r.stdout.trim(), 'imported');
+  assert.equal(r.stderr, '');
+  assert.deepEqual(fs.readdirSync(home), []);
+});
+
+test('direct run refuses bad command lines nonzero with no success output and no effect', () => {
+  const home = tmp('se-cli-direct-');
+  const missing = path.join(home, 'missing.json');
+  const cases = [
+    [],
+    ['--suite', 'sql'],
+    [...goodArgs({ manifest: missing }), '--suite', 'sql'],
+    goodArgs({ manifest: missing }).slice(0, -2),
+    goodArgs({ suite: 'bogus', manifest: missing }),
+  ];
+  for (const argv of cases) {
+    const r = direct(argv, home);
+    assert.equal(r.status, 1, JSON.stringify(argv));
+    assert.equal(r.stdout, '');
+    assert.match(
+      r.stderr,
+      /story-execution-qualification FAILED: CliRefusal:args-/,
+    );
+  }
+  assert.deepEqual(fs.readdirSync(home), []);
+});
+
+test('direct run: native suites fail closed before reading the manifest; sql with no manifest fails nonzero', () => {
+  const home = tmp('se-cli-native-');
+  const missing = path.join(home, 'missing.json');
+  for (const suite of ['transport', 'recovery', 'joint']) {
+    const r = direct(goodArgs({ suite, manifest: missing }), home);
+    assert.equal(r.status, 1);
+    assert.equal(r.stdout, '');
+    assert.match(r.stderr, /CliRefusal:native-suite-unavailable/);
+  }
+  const s = direct(goodArgs({ manifest: missing }), home);
+  assert.equal(s.status, 1);
+  assert.equal(s.stdout, '');
+  assert.match(s.stderr, /CliRefusal:manifest-unreadable/);
+  assert.deepEqual(fs.readdirSync(home), []);
+});
+
+// ---------- runCli through injected adapters ----------
+
+function catalog() {
+  const c = {
+    relations: [],
+    grants: new Set(),
+    connect: false,
+    usage: false,
+    ended: 0,
+    queries: [],
+  };
+  const identity = {
+    database: 'offscreen_db_test',
+    user: MIG.name,
+    database_oid: 16401,
+    role_oid: MIG.oid,
+    system_identifier: '7123456789012345678',
+    server_version: 180007,
+    host: '127.0.0.1',
+    port: 55432,
+    encoding: 'UTF8',
+    database_owner_oid: MIG.oid,
+  };
+  const fixtureSql = readFixtureSchemaSql();
+  c.client = {
+    async end() {
+      c.ended += 1;
+    },
+    async query(text) {
+      c.queries.push(text.slice(0, 40));
+      const rows = (r) => ({ rows: r });
+      if (text.startsWith('SELECT (SELECT system_identifier'))
+        return rows([
+          {
+            systemIdentifier: '7123456789012345678',
+            serverVersion: 180007,
+            host: '127.0.0.1',
+            port: 55432,
+            database: 'offscreen_db_test',
+            databaseOid: 16401,
+            migrationRoleOid: MIG.oid,
+            runtimeRoleOid: RUNR.oid,
+            otherSessions: 0,
+          },
+        ]);
+      if (text.startsWith('SELECT current_database() AS database'))
+        return rows([identity]);
+      if (text.includes('FROM pg_roles WHERE rolname = ANY')) {
+        const flags = {
+          rolsuper: false,
+          rolcreaterole: false,
+          rolcreatedb: false,
+          rolbypassrls: false,
+          rolreplication: false,
+        };
+        return rows([
+          { name: MIG.name, oid: MIG.oid, ...flags },
+          { name: RUNR.name, oid: RUNR.oid, ...flags },
+        ]);
+      }
+      if (text.includes('FROM pg_auth_members')) return rows([{ n: 0 }]);
+      if (text.startsWith('SELECT pg_has_role'))
+        return rows([{ member: false }]);
+      if (text.includes('relowner = $1')) return rows([{ n: 0 }]);
+      if (text.includes('AS extra_schemas'))
+        return rows([{ relations: c.relations.length, extra_schemas: 0 }]);
+      if (text.includes('FROM pg_stat_activity')) return rows([{ n: 0 }]);
+      if (text.includes('AS db_temp'))
+        return rows([
+          {
+            connect: c.connect,
+            db_create: false,
+            db_temp: false,
+            public_usage: c.usage,
+            public_create: false,
+            other_schemas: [],
+          },
+        ]);
+      if (text.includes('AS grant_option'))
+        return rows(
+          c.relations.map((r) => {
+            const has = (p) => c.grants.has(`${r}:${p}`);
+            return {
+              schema: 'public',
+              name: r,
+              owner_oid: MIG.oid,
+              select: has('SELECT'),
+              insert: has('INSERT'),
+              update: has('UPDATE'),
+              delete: false,
+              truncate: false,
+              references: false,
+              trigger: false,
+              maintain: false,
+              grant_option: false,
+            };
+          }),
+        );
+      if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(text)) return rows([]);
+      if (text === fixtureSql) {
+        c.relations.push(...FIXTURE_RELATIONS);
+        return rows([]);
+      }
+      if (text.startsWith('GRANT CONNECT')) {
+        c.connect = true;
+        return rows([]);
+      }
+      if (text.startsWith('GRANT USAGE')) {
+        c.usage = true;
+        return rows([]);
+      }
+      const m = /^GRANT ([A-Z, ]+) ON TABLE public\."([a-z_]+)" TO/.exec(text);
+      if (m) {
+        for (const p of m[1].split(', ')) c.grants.add(`${m[2]}:${p}`);
+        return rows([]);
+      }
+      throw new Error(`unexpected sql: ${text.slice(0, 60)}`);
+    },
+  };
+  return c;
+}
+
+function world(manifestOver = {}) {
+  const root = tmp('se-cli-run-');
+  const home = path.join(root, 'home');
+  const checkout = path.join(root, 'checkout');
+  fs.mkdirSync(home, { mode: 0o700 });
+  fs.mkdirSync(checkout);
+  const pg = {
+    systemIdentifier: '7123456789012345678',
+    serverVersion: 180007,
+    host: '127.0.0.1',
+    port: 55432,
+    database: 'offscreen_db_test',
+    databaseOid: 16401,
+    migrationRole: MIG.name,
+    migrationRoleOid: MIG.oid,
+    runtimeRole: RUNR.name,
+    runtimeRoleOid: RUNR.oid,
+    migrationUrlFile: path.join(root, 'mig.url'),
+    runtimeUrlFile: path.join(root, 'run.url'),
+  };
+  fs.writeFileSync(
+    pg.migrationUrlFile,
+    'postgresql://mig_role:migpw@127.0.0.1:55432/offscreen_db_test\n',
+    { mode: 0o600 },
+  );
+  fs.writeFileSync(
+    pg.runtimeUrlFile,
+    'postgresql://run_role:runpw@127.0.0.1:55432/offscreen_db_test\n',
+    { mode: 0o600 },
+  );
+  const leasePath = path.join(
+    home,
+    '.offscreen',
+    'qualification',
+    'db-claims',
+    `${pg.systemIdentifier}-${pg.databaseOid}`,
+  );
+  const manifest = {
+    schema: 'story-execution-qualification.v1',
+    sourceSha: SHA,
+    runId: RUN,
+    suite: 'sql',
+    postgres: pg,
+    temporal: null,
+    authorization: {
+      exclusiveDb: true,
+      installSchemaAndGrants: true,
+      nativeNamespaceAndOwnedRuns: false,
+    },
+    leasePath,
+    journalPath: path.join(
+      checkout,
+      '.offscreen',
+      'qualification',
+      RUN,
+      'journal.jsonl',
+    ),
+    ...manifestOver,
+  };
+  const manifestFile = path.join(root, 'manifest.json');
+  fs.writeFileSync(manifestFile, JSON.stringify(manifest), { mode: 0o600 });
+  return { root, home, checkout, manifest, manifestFile, leasePath };
+}
+
+function harness(w, over = {}) {
+  const calls = [];
+  const cat = catalog();
+  const leaseExists = () => fs.existsSync(w.leasePath);
+  const state = { suiteCtx: null, dbClosed: 0, compClosed: 0, aborted: 0 };
+  const controller = {
+    assertConsumed: () => calls.push('consumed?'),
+    abort: () => {
+      state.aborted += 1;
+    },
+    drain: async () => {
+      calls.push('drain');
+    },
+  };
+  const adapters = {
+    fs,
+    home: w.home,
+    checkout: w.checkout,
+    env: { PATH: '/usr/bin' },
+    now: Date.now,
+    setTimer: () => 0,
+    clearTimer: () => undefined,
+    migrationsFolder: '/fixed/migrations',
+    importModule: async (href) => {
+      calls.push(`import:${href}`);
+      return {
+        run: async (ctx) => {
+          calls.push(`suite-run lease=${leaseExists()}`);
+          state.suiteCtx = ctx;
+        },
+      };
+    },
+    verifySource: async () => {
+      calls.push(`source lease=${leaseExists()}`);
+      return {
+        head: SHA,
+        clean: true,
+        installFrozen: true,
+        node: '24.19.0',
+        pg: '8.23.0',
+      };
+    },
+    makeClient: async (role) => {
+      calls.push(`client:${role} lease=${leaseExists()}`);
+      return cat.client;
+    },
+    applyMigrations: async (config, folder) => {
+      calls.push(`migrate:${folder}`);
+      assert.equal(config.max, 1);
+      for (const r of RUNTIME_RELATIONS)
+        if (!FIXTURE_RELATIONS.includes(r)) cat.relations.push(r);
+    },
+    createDatabase: async (config, onError) => {
+      calls.push('db');
+      assert.equal(config.max, 4);
+      assert.equal(config.managed.queueLimit, 8);
+      state.onError = onError;
+      return {
+        close: async () => {
+          state.dbClosed += 1;
+          calls.push('db-close');
+        },
+      };
+    },
+    createFaultController: async (o) => {
+      calls.push('controller');
+      assert.equal(o.suite, 'sql');
+      assert.equal(o.scenarioId, `sql-${RUN}`);
+      return controller;
+    },
+    composeFixture: async (i) => {
+      calls.push('compose');
+      assert.equal(i.namespaceAdmission, null);
+      assert.equal(i.bundleReceipt, null);
+      assert.equal(i.admission.manifest.suite, 'sql');
+      return {
+        controller: i.controller,
+        relayOnce: null,
+        close: async () => {
+          state.compClosed += 1;
+          calls.push('comp-close');
+        },
+      };
+    },
+    createScenarioContext: async (i) => {
+      calls.push('ctx');
+      return Object.freeze({
+        ...i.composition,
+        suite: i.suite,
+        signal: i.signal,
+      });
+    },
+    ...over,
+  };
+  return { adapters, calls, cat, state, controller };
+}
+
+const argvFor = (w) => goodArgs({ manifest: w.manifestFile });
+const leasePhase = (w) =>
+  JSON.parse(fs.readFileSync(path.join(w.leasePath, 'owner.json'), 'utf8'))
+    .phase;
+
+test('sql run: fixed dispatch, admission ordering, scenario execution, quiescent lease and receipt', async () => {
+  const w = world();
+  const h = harness(w);
+  const receipt = await runCli(argvFor(w), h.adapters);
+  assert.equal(receipt.ok, true);
+  assert.equal(receipt.suite, 'sql');
+  assert.match(receipt.claims, /no native, no A-gate/);
+  assert.deepEqual(h.calls, [
+    'source lease=false',
+    `import:${SUITE_HREF}`,
+    'client:migration lease=false', // read-only identity session, before the lease claim
+    'client:migration lease=true', // installDatabase session after the lease
+    'migrate:/fixed/migrations',
+    'db',
+    'controller',
+    'compose',
+    'ctx',
+    'suite-run lease=true',
+    'consumed?',
+    'drain', // runScenario controller.drain
+    'drain', // tracked shutdown awaitBorrowers
+    'comp-close',
+    'db-close',
+  ]);
+  assert.equal(h.state.suiteCtx.relayOnce, null);
+  assert.equal(h.cat.ended, 2);
+  assert.equal(leasePhase(w), 'quiescent');
+  assert.ok(fs.existsSync(w.manifest.journalPath));
+  const journal = fs.readFileSync(w.manifest.journalPath, 'utf8');
+  for (const kind of ['source-identity', 'db-migrate', 'db-grants', 'shutdown'])
+    assert.match(journal, new RegExp(kind));
+  assert.doesNotMatch(journal, /migpw|runpw|postgresql:/);
+});
+
+test('fixed dispatch: only the fixed table module is imported; the manifest path never selects code', async () => {
+  const w = world();
+  const h = harness(w);
+  const evil = path.join(w.root, 'evil.mjs');
+  fs.renameSync(w.manifestFile, evil + '.json');
+  await runCli(goodArgs({ manifest: evil + '.json' }), h.adapters);
+  const imports = h.calls.filter((c) => c.startsWith('import:'));
+  assert.deepEqual(imports, [`import:${SUITE_HREF}`]);
+  assert.equal(SUITE_MODULES.sql, './story-execution-fixture/sql-suite.mjs');
+});
+
+async function refusedBeforeEffects(w, h, argv, matcher) {
+  await assert.rejects(() => runCli(argv, h.adapters), matcher);
+  assert.equal(fs.existsSync(w.leasePath), false, 'no lease claimed');
+  assert.equal(
+    fs.existsSync(path.dirname(w.manifest.journalPath)),
+    false,
+    'no journal',
+  );
+  assert.ok(
+    !h.calls.some((c) => c.startsWith('client:')),
+    'no database client',
+  );
+  assert.ok(
+    !h.calls.some(
+      (c) => c === 'db' || c === 'compose' || c.startsWith('suite-run'),
+    ),
+  );
+}
+
+test('refusals before any effect: native suites, mismatches, protection, env and source identity', async () => {
+  for (const suite of ['transport', 'recovery', 'joint']) {
+    const w = world();
+    const h = harness(w);
+    await refusedBeforeEffects(
+      w,
+      h,
+      goodArgs({ suite, manifest: w.manifestFile }),
+      /native-suite-unavailable/,
+    );
+    assert.deepEqual(h.calls, [], 'not even the suite module is imported');
+  }
+  {
+    const w = world();
+    await refusedBeforeEffects(
+      w,
+      harness(w),
+      goodArgs({
+        run: '33333333-3333-4333-8333-333333333333',
+        manifest: w.manifestFile,
+      }),
+      /manifest-run-id-mismatch/,
+    );
+  }
+  {
+    const w = world();
+    await refusedBeforeEffects(
+      w,
+      harness(w),
+      goodArgs({ sha: 'c'.repeat(40), manifest: w.manifestFile }),
+      /manifest-source-sha-mismatch/,
+    );
+  }
+  {
+    const w = world({ suite: 'transport' });
+    await refusedBeforeEffects(
+      w,
+      harness(w),
+      argvFor(w),
+      /manifest-suite-mismatch/,
+    );
+  }
+  {
+    const w = world();
+    fs.chmodSync(w.manifestFile, 0o644);
+    await refusedBeforeEffects(w, harness(w), argvFor(w), /manifest-mode/);
+  }
+  {
+    const w = world();
+    const link = path.join(w.root, 'link.json');
+    fs.symlinkSync(w.manifestFile, link);
+    await refusedBeforeEffects(
+      w,
+      harness(w),
+      goodArgs({ manifest: link }),
+      /manifest-not-regular/,
+    );
+  }
+  {
+    const w = world();
+    fs.writeFileSync(w.manifestFile, '{not json', { mode: 0o600 });
+    await refusedBeforeEffects(w, harness(w), argvFor(w), /manifest-malformed/);
+  }
+  {
+    const w = world({
+      authorization: {
+        exclusiveDb: true,
+        installSchemaAndGrants: true,
+        nativeNamespaceAndOwnedRuns: true,
+      },
+    });
+    await refusedBeforeEffects(
+      w,
+      harness(w),
+      argvFor(w),
+      /authorization-native/,
+    );
+  }
+  {
+    const w = world();
+    await refusedBeforeEffects(
+      w,
+      harness(w, { env: { PATH: '/x', ANTHROPIC_API_KEY: 'k' } }),
+      argvFor(w),
+      /env-forbidden/,
+    );
+    await refusedBeforeEffects(
+      w,
+      harness(w, { env: { DATABASE_URL: 'x' } }),
+      argvFor(w),
+      /env-forbidden/,
+    );
+  }
+  {
+    const w = world();
+    const h = harness(w, {
+      verifySource: async () => ({
+        head: 'd'.repeat(40),
+        clean: true,
+        installFrozen: true,
+        node: 'n',
+        pg: 'p',
+      }),
+    });
+    await refusedBeforeEffects(w, h, argvFor(w), /source-identity/);
+  }
+  {
+    const w = world();
+    // a no-op adapter that proves nothing must not satisfy the source gate
+    const h = harness(w, { verifySource: async () => ({}) });
+    await refusedBeforeEffects(w, h, argvFor(w), /source-identity/);
+  }
+  {
+    const w = world();
+    const h = harness(w, { importModule: async () => ({}) });
+    await refusedBeforeEffects(w, h, argvFor(w), /suite-run-missing/);
+  }
+});
+
+test('database identity mismatch refuses before the lease and before any mutation', async () => {
+  const w = world();
+  const h = harness(w);
+  const bad = h.adapters.makeClient;
+  h.adapters.makeClient = async (role) => {
+    const c = await bad(role);
+    return {
+      end: c.end,
+      query: async (t, p) => {
+        const r = await c.query(t, p);
+        if (t.startsWith('SELECT (SELECT system_identifier'))
+          return { rows: [{ ...r.rows[0], systemIdentifier: '1' }] };
+        return r;
+      },
+    };
+  };
+  await assert.rejects(
+    () => runCli(argvFor(w), h.adapters),
+    /db-identity-mismatch/,
+  );
+  assert.equal(fs.existsSync(w.leasePath), false);
+  assert.ok(!h.calls.includes('db'));
+  assert.ok(!h.calls.some((c) => c.startsWith('migrate')));
+});
+
+test('scenario failure propagates after full cleanup; lease reflects actual settlement', async () => {
+  const w = world();
+  const h = harness(w);
+  h.adapters.importModule = async () => ({
+    run: async () => {
+      throw new Error('scenario check failed: boom');
+    },
+  });
+  await assert.rejects(
+    () => runCli(argvFor(w), h.adapters),
+    /scenario check failed: boom/,
+  );
+  assert.equal(h.state.compClosed, 1);
+  assert.equal(h.state.dbClosed, 1);
+  assert.equal(h.state.aborted > 0, true);
+  assert.equal(
+    leasePhase(w),
+    'quiescent',
+    'local resources settled even though the run failed',
+  );
+});
+
+test('unconsumed arms fail the run (assertConsumed) and still clean up', async () => {
+  const w = world();
+  const h = harness(w);
+  h.controller.assertConsumed = () => {
+    throw new Error('armed fault never consumed');
+  };
+  await assert.rejects(() => runCli(argvFor(w), h.adapters), /never consumed/);
+  assert.equal(h.state.dbClosed, 1);
+});
+
+test('failed local close is unresolved: lease tombstone and nonzero outcome', async () => {
+  const w = world();
+  const h = harness(w);
+  const create = h.adapters.createDatabase;
+  h.adapters.createDatabase = async (...a) => {
+    const db = await create(...a);
+    return {
+      close: async () => {
+        await db.close();
+        throw new Error('pool end failed');
+      },
+    };
+  };
+  await assert.rejects(() => runCli(argvFor(w), h.adapters), /unresolved/);
+  assert.equal(leasePhase(w), 'unresolved');
+});
+
+test('setup failure after the lease: borrowers closed, tombstone written, no scenario', async () => {
+  const w = world();
+  const h = harness(w, {
+    applyMigrations: async () => {
+      throw new Error('migration exploded');
+    },
+  });
+  await assert.rejects(
+    () => runCli(argvFor(w), h.adapters),
+    /migration exploded/,
+  );
+  assert.equal(leasePhase(w), 'unresolved');
+  assert.ok(!h.calls.some((c) => c.startsWith('suite-run') || c === 'db'));
+  // a fresh run can never reuse this physical identity
+  await assert.rejects(
+    () => runCli(argvFor(w), harness(w).adapters),
+    /lease-exists/,
+  );
+});
+
+test('scenario deadline aborts, rejects and still settles', async () => {
+  const w = world();
+  const h = harness(w, {
+    setTimer: (fn) => {
+      setImmediate(fn);
+      return 1;
+    },
+  });
+  h.adapters.importModule = async () => ({
+    run: () => new Promise(() => undefined),
+  });
+  await assert.rejects(
+    () => runCli(argvFor(w), h.adapters),
+    /scenario deadline/,
+  );
+  assert.equal(h.state.compClosed, 1);
+  assert.equal(h.state.dbClosed, 1);
+  assert.equal(leasePhase(w), 'quiescent');
+});
+
+test('background database error after the run fails it', async () => {
+  const w = world();
+  const h = harness(w);
+  h.adapters.importModule = async () => ({
+    run: async () => {
+      h.state.onError(new Error('idle client error'));
+    },
+  });
+  await assert.rejects(
+    () => runCli(argvFor(w), h.adapters),
+    /background database error/,
+  );
+});
+
+test('runCli without adapters or with a no-op adapter set never reports success', async () => {
+  await assert.rejects(() => runCli(goodArgs(), undefined), TypeError);
+  await assert.rejects(() => runCli(goodArgs(), {}), Error);
+});
+
+test('readProtectedManifest wrong owner is refused', () => {
+  const w = world();
+  assert.throws(
+    () => readProtectedManifest({ fs, file: w.manifestFile, uid: UID + 1 }),
+    /manifest-owner/,
+  );
+});
