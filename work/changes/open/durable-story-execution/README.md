@@ -46,4 +46,4 @@ Independent [pass 03](committee/readiness-03.md) closes residual H06 on the exac
 
 ## Corrections
 
-[CORRECTIONS.md](CORRECTIONS.md) records post-join review corrections. D6-AC-H01 (SQL qualification CLI, H01–H05) is joined and independently reviewed PASS; D6-QC-M01/M02 (SQL scenario lifecycle and evidence) and D6-SQLP (SQL constraint-proof correction, 29 discriminators) are joined and independently reviewed PASS; native CLI composition and its late-resource handoff remain open; A1–A8 NOT RUN.
+[CORRECTIONS.md](CORRECTIONS.md) records post-join review corrections. D6-AC-H01 (SQL qualification CLI, H01–H05) is joined and independently reviewed PASS; D6-QC-M01/M02 (SQL scenario lifecycle and evidence) , D6-SQLP (SQL constraint-proof correction, 29 discriminators) and D6-PGFIX (live preflight correction) are joined and independently reviewed PASS; native CLI composition and its late-resource handoff remain open; A1–A8 NOT RUN.
