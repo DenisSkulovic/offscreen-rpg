@@ -6,8 +6,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
 import {
+  FIXTURE_CANONICAL_TEXT_CAPS,
   FIXTURE_COLUMNS,
   FIXTURE_ROW_CAPS,
+  decodeFixtureCanonicalText,
   assertFixtureProspectiveRowFits,
   assertFixtureRowFits,
   measureFixtureRowBytes,
@@ -25,10 +27,13 @@ const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const sha = 'a'.repeat(64);
 const limit = (fn) => assert.throws(fn, (e) => e.code === 'limit-exceeded');
 
+const arr = (t) => JSON.stringify([t]);
+const bodyText = (t) => JSON.stringify(['library.fixture.body.v1', t]);
+const resultText = (t) => JSON.stringify(['library.fixture.result.v1', t]);
 const owner = (idText) => ({ id: idText, enabled: true, epoch: 0 });
-const invocation = (scopeCanonical) => ({
+const invocation = (t) => ({
   operationId: id(1), invocationId: id(2), missionId: id(3), logicalPosition: 0, stageId: id(4),
-  expectedFence: 1, mutationDigest: sha, scopeCanonical,
+  expectedFence: 1, mutationDigest: sha, scopeCanonical: arr(t),
 });
 const operation = (baseView, grantVector) => ({
   id: id(1), campaignId: id(2), ownerId: 'o', sceneId: id(3), reservedMissionId: id(4), baseView,
@@ -90,9 +95,9 @@ describe('fixture caps (runtime)', () => {
     const cases = [
       ['fixture_owner', (t) => owner(t)],
       ['fixture_invocation', invocation],
-      ['fixture_body', (t) => ({ operationId: id(1), bodyDigest: sha, canonicalOriginal: t })],
-      ['fixture_result', (t) => ({ operationId: id(1), resultDigest: sha, canonicalOriginal: t })],
-      ['fixture_campaign', (t) => ({ id: id(1), ownerId: 'o', genesisView: t, currentView: '', publishedSceneId: null, activeOperationId: null })],
+      ['fixture_body', (t) => ({ operationId: id(1), bodyDigest: sha, canonicalOriginal: bodyText(t) })],
+      ['fixture_result', (t) => ({ operationId: id(1), resultDigest: sha, canonicalOriginal: resultText(t) })],
+      ['fixture_campaign', (t) => ({ id: id(1), ownerId: 'o', genesisView: arr(t), currentView: arr(''), publishedSceneId: null, activeOperationId: null })],
     ];
     for (const [table, build] of cases) {
       const cap = FIXTURE_ROW_CAPS[table];
@@ -103,32 +108,103 @@ describe('fixture caps (runtime)', () => {
   });
   it('individually legal fields whose combined row exceeds the cap refuse', () => {
     const half = 40 * KIB; // each < 64 KiB, together > 64 KiB
-    assert.doesNotThrow(() => assertFixtureRowFits('fixture_operation', operation('v'.repeat(half), '')));
-    assert.doesNotThrow(() => assertFixtureRowFits('fixture_operation', operation('', 'g'.repeat(half))));
-    limit(() => assertFixtureRowFits('fixture_operation', operation('v'.repeat(half), 'g'.repeat(half))));
+    assert.doesNotThrow(() => assertFixtureRowFits('fixture_operation', operation(arr('v'.repeat(half)), arr(''))));
+    assert.doesNotThrow(() => assertFixtureRowFits('fixture_operation', operation(arr(''), arr('g'.repeat(half)))));
+    limit(() => assertFixtureRowFits('fixture_operation', operation(arr('v'.repeat(half)), arr('g'.repeat(half)))));
   });
   it('a prospective update is judged on the whole row (current + changes)', () => {
-    const current = operation('v'.repeat(40 * KIB), '');
+    const current = operation(arr('v'.repeat(40 * KIB)), arr(''));
     assert.doesNotThrow(() => assertFixtureProspectiveRowFits('fixture_operation', current, { phase: 'running' }));
-    limit(() => assertFixtureProspectiveRowFits('fixture_operation', current, { grantVector: 'g'.repeat(40 * KIB) }));
+    limit(() => assertFixtureProspectiveRowFits('fixture_operation', current, { grantVector: arr('g'.repeat(40 * KIB)) }));
     assert.throws(() => assertFixtureProspectiveRowFits('fixture_operation', current, { nope: 1 }), (e) => e.code === 'corrupt');
+    // a non-canonical prospective change is corruption, not a size problem
+    assert.throws(() => assertFixtureProspectiveRowFits('fixture_operation', current, { grantVector: '[ 1 ]' }), (e) => e.code === 'corrupt');
   });
-  it('duplicated payload is counted twice', () => {
-    const one = measureFixtureRowBytes('fixture_operation', operation('p'.repeat(1000), ''));
-    const two = measureFixtureRowBytes('fixture_operation', operation('p'.repeat(1000), 'p'.repeat(1000)));
+  it('duplicated payload is counted twice (decoded value measured per column)', () => {
+    const p = arr('p'.repeat(1000));
+    const one = measureFixtureRowBytes('fixture_operation', operation(p, arr('')));
+    const two = measureFixtureRowBytes('fixture_operation', operation(p, p));
     assert.equal(two - one, 1000);
     const dup = 33 * KIB;
-    limit(() => assertFixtureRowFits('fixture_operation', operation('p'.repeat(dup), 'p'.repeat(dup))));
+    limit(() => assertFixtureRowFits('fixture_operation', operation(arr('p'.repeat(dup)), arr('p'.repeat(dup)))));
+  });
+  it('exact hand-computed logical bytes: canonical payload is measured as the decoded array, not an escaped string', () => {
+    const text = resultText(''); // ["library.fixture.result.v1",""]
+    const row = { operationId: id(1), resultDigest: sha, canonicalOriginal: text };
+    // [ "uuid"(38) , "sha"(66) , <decoded array> ]  = 1+38+1+66+1+len+1
+    assert.equal(text, '["library.fixture.result.v1",""]');
+    assert.equal(measureFixtureRowBytes('fixture_result', row), 108 + text.length);
+    assert.equal(text.length, 32);
+    assert.equal(measureFixtureRowBytes('fixture_result', row), 140);
+    // a plain-string measurement would add 2 outer quotes + 4 escaped inner quotes = 6 more bytes. Distinguishes decoded from text.
+    assert.equal(Buffer.byteLength(JSON.stringify(['u'.repeat(36), sha, text]), 'utf8') - 140, 6);
+  });
+  it('canonical round trip: non-canonical, non-array, unsupported text is corruption', () => {
+    const body = (t) => ({ operationId: id(1), bodyDigest: sha, canonicalOriginal: t });
+    const corrupt = (t) => assert.throws(() => measureFixtureRowBytes('fixture_body', body(t)), (e) => e.code === 'corrupt', t);
+    corrupt('[ 1 ]'); // whitespace
+    corrupt('["\\u0061"]'); // needless escape of "a"
+    corrupt('["\\u00e9"]'); // escaped non-ASCII that canonical encoding writes raw
+    corrupt('[1.0]'); // number re-encodes as 1
+    corrupt('[1e999]'); // Infinity unsupported
+    corrupt('{}'); // object where an array is required
+    corrupt('"x"'); // scalar
+    corrupt('not json');
+    corrupt('');
+    assert.throws(() => measureFixtureRowBytes('fixture_body', body(5)), (e) => e.code === 'corrupt');
+    // canonicalJson columns accept a canonical object but still refuse integer-like key reordering and scalars
+    const camp = (g) => ({ id: id(1), ownerId: 'o', genesisView: g, currentView: '{}', publishedSceneId: null, activeOperationId: null });
+    assert.doesNotThrow(() => measureFixtureRowBytes('fixture_campaign', camp('{"b":1,"a":2}')));
+    assert.throws(() => measureFixtureRowBytes('fixture_campaign', camp('{"b":1,"1":2}')), (e) => e.code === 'corrupt');
+    assert.throws(() => measureFixtureRowBytes('fixture_campaign', camp('7')), (e) => e.code === 'corrupt');
+  });
+  it('opaque identity text is NOT reinterpreted as JSON', () => {
+    const inv = { ...invocation('[]'), mutationDigest: '[ not json ]' };
+    assert.doesNotThrow(() => measureFixtureRowBytes('fixture_invocation', inv));
+    assert.doesNotThrow(() => measureFixtureRowBytes('fixture_owner', owner('{ not json')));
   });
   it('NUL differs from a literal backslash-u sequence; astral is exact UTF-8', () => {
-    const nul = measureFixtureRowBytes('fixture_body', { operationId: id(1), bodyDigest: sha, canonicalOriginal: '\u0000' });
-    const lit = measureFixtureRowBytes('fixture_body', { operationId: id(1), bodyDigest: sha, canonicalOriginal: '\\u0000' });
-    const empty = measureFixtureRowBytes('fixture_body', { operationId: id(1), bodyDigest: sha, canonicalOriginal: '' });
-    assert.equal(nul - empty, 6); // JSON escapes NUL as the six characters \u0000
-    assert.equal(lit - empty, 7); // literal backslash is escaped: \\u0000
-    assert.notEqual(nul, lit);
-    const astral = measureFixtureRowBytes('fixture_body', { operationId: id(1), bodyDigest: sha, canonicalOriginal: '\u{1F600}' });
-    assert.equal(astral - empty, 4);
+    const m = (t) => measureFixtureRowBytes('fixture_body', { operationId: id(1), bodyDigest: sha, canonicalOriginal: bodyText(t) });
+    const empty = m('');
+    assert.equal(m('\u0000') - empty, 6); // canonical encoding escapes NUL as the six characters \u0000
+    assert.equal(m('\\u0000') - empty, 7); // literal backslash is escaped: \\u0000
+    assert.notEqual(m('\u0000'), m('\\u0000'));
+    assert.equal(m('\u{1F600}') - empty, 4); // raw astral char: 4 UTF-8 bytes
+    assert.equal(m('é') - empty, 2);
+    // the stored NUL text is the six ASCII characters; a raw NUL character in text is invalid JSON
+    assert.throws(() => measureFixtureRowBytes('fixture_body', { operationId: id(1), bodyDigest: sha, canonicalOriginal: '["\u0000"]' }), (e) => e.code === 'corrupt');
+  });
+  it('physical canonical-text cap is enforced separately from the logical row cap', () => {
+    for (const [table, col, kind] of [
+      ['fixture_body', 'canonical_original', 'canonical'], ['fixture_result', 'canonical_original', 'canonical'],
+      ['fixture_intent', 'original_request', 'canonical'], ['fixture_operation', 'grant_vector', 'canonical'],
+      ['fixture_scene', 'post_view', 'canonicalJson'], ['fixture_invocation', 'scope_canonical', 'canonicalJson'],
+    ]) {
+      const cap = FIXTURE_CANONICAL_TEXT_CAPS[`${table}.${col}`];
+      assert.ok(cap > 0 && cap <= FIXTURE_ROW_CAPS[table], `${table}.${col}`);
+      const exact = arr('x'.repeat(cap - 4));
+      assert.equal(Buffer.byteLength(exact), cap);
+      assert.doesNotThrow(() => decodeFixtureCanonicalText(table, col, kind, exact), `${table}.${col} cap`);
+      limit(() => decodeFixtureCanonicalText(table, col, kind, arr('x'.repeat(cap - 3))));
+    }
+    // physical text at its cap passes the physical check yet the COMPLETE row (text + other columns) refuses on logical size
+    const cap = FIXTURE_CANONICAL_TEXT_CAPS['fixture_result.canonical_original'];
+    const row = { operationId: id(1), resultDigest: sha, canonicalOriginal: arr('x'.repeat(cap - 4)) };
+    assert.doesNotThrow(() => decodeFixtureCanonicalText('fixture_result', 'canonical_original', 'canonical', row.canonicalOriginal));
+    limit(() => assertFixtureRowFits('fixture_result', row));
+    // logical measurement counts decoded bytes only: exact-cap row fits, one more byte refuses
+    const fit = fitTo('fixture_result', (t) => ({ operationId: id(1), resultDigest: sha, canonicalOriginal: resultText(t) }), cap);
+    assert.equal(assertFixtureRowFits('fixture_result', fit), cap);
+  });
+  it('a missing nullable intent column is corruption (strict, never defaulted to null)', () => {
+    const full = { id: id(1), ownerId: 'o', clientKey: 'k', kind: 'opening', state: 'reserved', originalRequest: '["r"]',
+      requestDigest: sha, reservedOperationId: id(2), reservedCampaignId: id(3), reservedReferenceReleaseId: null,
+      sourceCapture: '{}', issuerCapture: '[]', authorClientKey: null, expectedPredecessorDigest: null, originalOperationGroupBytes: 1n };
+    assert.doesNotThrow(() => measureFixtureRowBytes('fixture_intent', full));
+    for (const k of ['authorClientKey', 'expectedPredecessorDigest']) {
+      const { [k]: _omit, ...partial } = full;
+      assert.throws(() => measureFixtureRowBytes('fixture_intent', partial), (e) => e.code === 'corrupt', k);
+    }
   });
   it('bigint is its exact decimal encoding (no precision loss, no number coercion)', () => {
     const gate = (usedBytes) => ({ id: 1, maxBytes: 67108864n, usedBytes, ownerReservedCount: 0, openingReservedCount: 0,
@@ -232,12 +308,31 @@ describe('allocation retention (pure chargeAllocation)', () => {
 });
 
 describe('fixture accounting wiring (SOURCE STRUCTURE, additional to the runtime tests above)', () => {
-  it('every fixture INSERT is preceded by a complete-row check', () => {
-    for (const file of ['admission', 'lifecycle', 'mission', 'publication']) {
+  const files = ['admission', 'lifecycle', 'mission', 'publication'];
+  it('every fixture INSERT and UPDATE is preceded by a complete-row check', () => {
+    for (const file of files) {
       const src = readFileSync(join(here, `fixtures/${file}.ts`), 'utf8');
       const inserts = (src.match(/INSERT INTO fixture_/g) ?? []).length;
-      const checks = (src.match(/assertFixtureRowFits\(/g) ?? []).length;
-      assert.ok(checks >= inserts, `${file}: ${checks} checks for ${inserts} inserts`);
+      const updates = (src.match(/UPDATE fixture_/g) ?? []).length;
+      const insertChecks = (src.match(/assertFixtureRowFits\(/g) ?? []).length;
+      const updateChecks = (src.match(/assertFixture(?:UpdateFits|ProspectiveRowFits)\(/g) ?? []).length;
+      assert.ok(insertChecks >= inserts, `${file}: ${insertChecks} row checks for ${inserts} inserts`);
+      assert.ok(updateChecks >= updates, `${file}: ${updateChecks} update checks for ${updates} updates`);
+      // positional: the nearest preceding check sits before each statement with no other statement between
+      const stmt = /(INSERT INTO|UPDATE) fixture_/g;
+      let m;
+      while ((m = stmt.exec(src)) !== null) {
+        const before = src.slice(0, m.index);
+        const wanted = m[1] === 'INSERT INTO' ? /assertFixtureRowFits\(/g : /assertFixture(?:UpdateFits|ProspectiveRowFits)\(/g;
+        const lastCheck = [...before.matchAll(wanted)].pop();
+        assert.ok(lastCheck !== undefined, `${file}@${m.index}: no check before statement`);
+        const between = before.slice(lastCheck.index);
+        assert.ok(!/(INSERT INTO|UPDATE) fixture_/.test(between), `${file}@${m.index}: another statement between check and ${m[0]}`);
+      }
     }
+  });
+  it('the schema DDL initial singleton insert is the only unchecked fixture INSERT (constant, 4 KiB cap)', () => {
+    const src = readFileSync(join(here, 'fixtures/schema.ts'), 'utf8');
+    assert.equal((src.match(/INSERT INTO fixture_/g) ?? []).length, 1);
   });
 });

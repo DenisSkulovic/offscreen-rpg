@@ -5,7 +5,13 @@
 // production module is private and its registry is keyed to production tables.
 import { LibraryError } from '@offscreen/library/server';
 
-export type FixtureColumnKind = 'uuid' | 'text' | 'int' | 'bigint' | 'bool';
+/**
+ * 'text' is OPAQUE text (identity, digest, client key, projection id): measured as a plain JSON string, never
+ * reinterpreted as JSON. 'canonical' is exact canonical JSON text of an ARRAY (production kind). 'canonicalJson' is
+ * exact canonical JSON text of an array OR plain object (stored captures/views/handles written by JSON.stringify).
+ * Both are decoded, re-encoded exactly, and measured as the DECODED logical value inside the row array.
+ */
+export type FixtureColumnKind = 'uuid' | 'text' | 'int' | 'bigint' | 'bool' | 'canonical' | 'canonicalJson';
 export type FixtureColumnSpec = readonly [key: string, sqlName: string, kind: FixtureColumnKind];
 
 const KIB = 1024;
@@ -58,13 +64,13 @@ export const FIXTURE_COLUMNS: Readonly<Record<string, readonly FixtureColumnSpec
     ['clientKey', 'client_key', 'text'],
     ['kind', 'kind', 'text'],
     ['state', 'state', 'text'],
-    ['originalRequest', 'original_request', 'text'],
+    ['originalRequest', 'original_request', 'canonical'],
     ['requestDigest', 'request_digest', 'text'],
     ['reservedOperationId', 'reserved_operation_id', 'uuid'],
     ['reservedCampaignId', 'reserved_campaign_id', 'uuid'],
     ['reservedReferenceReleaseId', 'reserved_reference_release_id', 'uuid'],
-    ['sourceCapture', 'source_capture', 'text'],
-    ['issuerCapture', 'issuer_capture', 'text'],
+    ['sourceCapture', 'source_capture', 'canonicalJson'],
+    ['issuerCapture', 'issuer_capture', 'canonicalJson'],
     ['authorClientKey', 'author_client_key', 'text'],
     ['expectedPredecessorDigest', 'expected_predecessor_digest', 'text'],
     ['originalOperationGroupBytes', 'original_operation_group_bytes', 'bigint'],
@@ -72,8 +78,8 @@ export const FIXTURE_COLUMNS: Readonly<Record<string, readonly FixtureColumnSpec
   fixture_campaign: [
     ['id', 'id', 'uuid'],
     ['ownerId', 'owner_id', 'text'],
-    ['genesisView', 'genesis_view', 'text'],
-    ['currentView', 'current_view', 'text'],
+    ['genesisView', 'genesis_view', 'canonicalJson'],
+    ['currentView', 'current_view', 'canonicalJson'],
     ['publishedSceneId', 'published_scene_id', 'uuid'],
     ['activeOperationId', 'active_operation_id', 'uuid'],
   ],
@@ -83,9 +89,9 @@ export const FIXTURE_COLUMNS: Readonly<Record<string, readonly FixtureColumnSpec
     ['ownerId', 'owner_id', 'text'],
     ['sceneId', 'scene_id', 'uuid'],
     ['reservedMissionId', 'reserved_mission_id', 'uuid'],
-    ['baseView', 'base_view', 'text'],
+    ['baseView', 'base_view', 'canonicalJson'],
     ['baseViewDigest', 'base_view_digest', 'text'],
-    ['grantVector', 'grant_vector', 'text'],
+    ['grantVector', 'grant_vector', 'canonical'],
     ['grantVectorDigest', 'grant_vector_digest', 'text'],
     ['budgetId', 'budget_id', 'uuid'],
     ['phase', 'phase', 'text'],
@@ -100,28 +106,28 @@ export const FIXTURE_COLUMNS: Readonly<Record<string, readonly FixtureColumnSpec
     ['stageId', 'stage_id', 'uuid'],
     ['expectedFence', 'expected_fence', 'int'],
     ['mutationDigest', 'mutation_digest', 'text'],
-    ['scopeCanonical', 'scope_canonical', 'text'],
+    ['scopeCanonical', 'scope_canonical', 'canonicalJson'],
   ],
   fixture_consultation: [
     ['operationId', 'operation_id', 'uuid'],
     ['consultationId', 'consultation_id', 'uuid'],
-    ['scopeCanonical', 'scope_canonical', 'text'],
-    ['handleCanonical', 'handle_canonical', 'text'],
+    ['scopeCanonical', 'scope_canonical', 'canonicalJson'],
+    ['handleCanonical', 'handle_canonical', 'canonicalJson'],
     ['projectionId', 'projection_id', 'text'],
     ['byteOffset', 'byte_offset', 'int'],
     ['actualLength', 'actual_length', 'int'],
     ['sliceSha256', 'slice_sha256', 'text'],
-    ['grantsCanonical', 'grants_canonical', 'text'],
+    ['grantsCanonical', 'grants_canonical', 'canonical'],
   ],
   fixture_body: [
     ['operationId', 'operation_id', 'uuid'],
     ['bodyDigest', 'body_digest', 'text'],
-    ['canonicalOriginal', 'canonical_original', 'text'],
+    ['canonicalOriginal', 'canonical_original', 'canonical'],
   ],
   fixture_result: [
     ['operationId', 'operation_id', 'uuid'],
     ['resultDigest', 'result_digest', 'text'],
-    ['canonicalOriginal', 'canonical_original', 'text'],
+    ['canonicalOriginal', 'canonical_original', 'canonical'],
   ],
   fixture_scene: [
     ['id', 'id', 'uuid'],
@@ -129,24 +135,103 @@ export const FIXTURE_COLUMNS: Readonly<Record<string, readonly FixtureColumnSpec
     ['ownerId', 'owner_id', 'text'],
     ['operationId', 'operation_id', 'uuid'],
     ['sequence', 'sequence', 'int'],
-    ['postView', 'post_view', 'text'],
+    ['postView', 'post_view', 'canonicalJson'],
     ['resultRef', 'result_ref', 'uuid'],
     ['resultDigest', 'result_digest', 'text'],
     ['preparedRef', 'prepared_ref', 'uuid'],
     ['preparedDigest', 'prepared_digest', 'text'],
-    ['passageHandle', 'passage_handle', 'text'],
-    ['adoptionRefs', 'adoption_refs', 'text'],
+    ['passageHandle', 'passage_handle', 'canonicalJson'],
+    ['adoptionRefs', 'adoption_refs', 'canonicalJson'],
   ],
 };
 
+/**
+ * Physical UTF-8 byte cap of each canonical text column, enforced separately from the complete-row logical cap.
+ * Equals the tighter existing SQL octet_length CHECK where one exists (test/fixtures/schema.ts); otherwise the
+ * table row cap (a canonical text cannot usefully exceed its row).
+ */
+export const FIXTURE_CANONICAL_TEXT_CAPS: Readonly<Record<string, number>> = {
+  'fixture_intent.original_request': 2 * 1024 * KIB,
+  'fixture_intent.source_capture': 2 * 1024 * KIB,
+  'fixture_intent.issuer_capture': 2 * 1024 * KIB,
+  'fixture_campaign.genesis_view': 64 * KIB,
+  'fixture_campaign.current_view': 64 * KIB,
+  'fixture_operation.base_view': 64 * KIB,
+  'fixture_operation.grant_vector': 64 * KIB,
+  'fixture_invocation.scope_canonical': 4 * KIB,
+  'fixture_consultation.scope_canonical': 16 * KIB,
+  'fixture_consultation.handle_canonical': 16 * KIB,
+  'fixture_consultation.grants_canonical': 16 * KIB,
+  'fixture_body.canonical_original': 512 * KIB,
+  'fixture_result.canonical_original': 32 * KIB,
+  'fixture_scene.post_view': 16 * KIB,
+  'fixture_scene.passage_handle': 16 * KIB,
+  'fixture_scene.adoption_refs': 16 * KIB,
+};
+
+const MAX_DEPTH = 64;
+const MAX_NODES = 1_000_000;
 const DECIMAL = /^(0|-?[1-9][0-9]*)$/;
 const corrupt = (): never => {
   throw new LibraryError('corrupt');
 };
 
-function logical(kind: FixtureColumnKind, value: unknown): unknown {
+function checkJson(value: unknown, depth: number, budget: { n: number }): void {
+  if (++budget.n > MAX_NODES || depth > MAX_DEPTH) throw new LibraryError('limit-exceeded');
+  if (value === null) return;
+  switch (typeof value) {
+    case 'string':
+    case 'boolean':
+      return;
+    case 'number':
+      if (!Number.isFinite(value)) corrupt();
+      return;
+    case 'object':
+      if (Array.isArray(value)) {
+        for (const item of value) checkJson(item, depth + 1, budget);
+        return;
+      }
+      for (const k of Object.keys(value)) checkJson((value as Record<string, unknown>)[k], depth + 1, budget);
+      return;
+    default:
+      corrupt();
+  }
+}
+
+/**
+ * Validates one canonical text column: physical byte cap, JSON parse, array (or plain object for
+ * 'canonicalJson'), supported values, EXACT canonical re-encode. Returns the DECODED logical value.
+ */
+export function decodeFixtureCanonicalText(
+  table: string,
+  sqlName: string,
+  kind: 'canonical' | 'canonicalJson',
+  value: unknown,
+): unknown {
+  if (typeof value !== 'string') return corrupt();
+  const cap = FIXTURE_CANONICAL_TEXT_CAPS[`${table}.${sqlName}`];
+  if (cap === undefined) return corrupt();
+  if (Buffer.byteLength(value, 'utf8') > cap) throw new LibraryError('limit-exceeded');
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return corrupt();
+  }
+  const isArray = Array.isArray(parsed);
+  const isObject = parsed !== null && typeof parsed === 'object' && !isArray;
+  if (!(isArray || (kind === 'canonicalJson' && isObject))) return corrupt();
+  checkJson(parsed, 0, { n: 0 });
+  if (JSON.stringify(parsed) !== value) return corrupt();
+  return parsed;
+}
+
+function logical(table: string, sqlName: string, kind: FixtureColumnKind, value: unknown): unknown {
   if (value === null) return null;
   switch (kind) {
+    case 'canonical':
+    case 'canonicalJson':
+      return decodeFixtureCanonicalText(table, sqlName, kind, value);
     case 'uuid':
     case 'text':
       return typeof value === 'string' ? value : corrupt();
@@ -170,9 +255,9 @@ function columnsOf(table: string): readonly FixtureColumnSpec[] {
 export function measureFixtureRowBytes(table: string, row: Readonly<Record<string, unknown>>): number {
   if (row === null || typeof row !== 'object') return corrupt();
   const values: unknown[] = [];
-  for (const [key, , kind] of columnsOf(table)) {
+  for (const [key, sqlName, kind] of columnsOf(table)) {
     if (!Object.prototype.hasOwnProperty.call(row, key)) corrupt();
-    values.push(logical(kind, row[key]));
+    values.push(logical(table, sqlName, kind, row[key]));
   }
   return Buffer.byteLength(JSON.stringify(values), 'utf8');
 }

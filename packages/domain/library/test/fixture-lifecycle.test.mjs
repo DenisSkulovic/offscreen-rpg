@@ -116,10 +116,13 @@ test('phase transitions are closed; no arbitrary setter; scene replay exact', ()
 
 // ---- recording-tx call-order test (stub transaction + stub service; no database) ----
 function sqlText(statement) {
-  return statement.queryChunks
-    .map((c) => (c && Array.isArray(c.value) ? c.value.join('') : '?'))
-    .join('')
-    .replace(/\s+/g, ' ');
+  // Flatten nested SQL fragments (sql.raw / sql.join) so table and column names stay visible.
+  const flat = (chunk) => {
+    if (chunk && Array.isArray(chunk.value)) return chunk.value.join('');
+    if (chunk && Array.isArray(chunk.queryChunks)) return chunk.queryChunks.map(flat).join('');
+    return '?';
+  };
+  return flat(statement).replace(/\s+/g, ' ');
 }
 
 function openingFixture({ existingOperation }) {
@@ -131,9 +134,9 @@ function openingFixture({ existingOperation }) {
   };
   const intentRow = {
     id: id(8), owner_id: 'owner-a', client_key: 'k', kind: 'opening', state: existingOperation ? 'admitted' : 'reserved',
-    original_request: '{}', request_digest: hex('1'), reserved_operation_id: id(5), reserved_campaign_id: id(4),
+    original_request: '[]', request_digest: hex('1'), reserved_operation_id: id(5), reserved_campaign_id: id(4),
     reserved_reference_release_id: null, source_capture: JSON.stringify({ reservation, entries: [], attachments: [] }),
-    issuer_capture: '[]', original_operation_group_bytes: String(1776 * 1024),
+    issuer_capture: '[]', author_client_key: null, expected_predecessor_digest: null, original_operation_group_bytes: String(1776 * 1024),
   };
   const opRow = {
     id: id(5), campaign_id: id(4), owner_id: 'owner-a', scene_id: id(7), reserved_mission_id: id(6),
