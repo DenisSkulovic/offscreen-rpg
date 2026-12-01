@@ -31,10 +31,16 @@ describe('canonical story creation routes', () => {
 
   it('stories home has no launch feature gate', () => {
     const home = readAppSource('app/(authenticated)/stories/page.tsx');
-    expect(home).toContain('href="/stories/new"');
-    expect(home).not.toContain('/stories/launch');
-    expect(home).not.toContain('isStoryLaunchEnabled');
-    expect(home).not.toContain('STORY_LAUNCH_ENABLED');
+    expect(home).toContain('PlayerStoryLibrary');
+    const library = readAppSource(
+      'src/features/stories/library/player-story-library.tsx',
+    );
+    expect(library).toContain('href="/stories/new"');
+    for (const source of [home, library]) {
+      expect(source).not.toContain('/stories/launch');
+      expect(source).not.toContain('isStoryLaunchEnabled');
+      expect(source).not.toContain('STORY_LAUNCH_ENABLED');
+    }
   });
 
   it('saved drafts still use DraftEditor on /stories/[id]', () => {

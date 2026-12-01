@@ -24,7 +24,7 @@ import {
   signInHrefFor,
 } from '@/src/features/session/safe-entry-destination';
 import { SignInButton } from '@/src/features/session/sign-in-button';
-import { LiveStoryList } from '@/src/features/stories/library/live-story-list';
+import { PlayerStoryLibrary } from '@/src/features/stories/library/player-story-library';
 import { OwnerFenceContext } from '@/src/shared/api/web-owner';
 import { makeBoundOwner } from '@/src/test/web-owner-fixture';
 import { guardedGet } from '@/src/stories/msw/handlers';
@@ -135,22 +135,27 @@ describe('PF05 D/E — player home empty vs failure and identity scope', () => {
       guardedGet('/stories', () =>
         HttpResponse.json({ message: 'down' }, { status: 500 }),
       ),
+      guardedGet('/drafts', () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
     );
     render(
       <OwnerFenceContext.Provider value={fence}>
         <QueryClientProvider client={queryClient}>
-          <LiveStoryList viewerId="viewer-a" />
+          <PlayerStoryLibrary viewerId="viewer-a" />
         </QueryClientProvider>
       </OwnerFenceContext.Provider>,
     );
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent(
-        /Stories could not be loaded/i,
+        /stories could not be loaded/i,
       );
     });
     expect(
-      screen.queryByText(/Every story begins with a situation/i),
+      screen.queryByRole('link', { name: 'Begin' }),
     ).not.toBeInTheDocument();
+    // Home is the default entry; the collection is reached only explicitly.
+    expect(screen.getByRole('heading', { name: 'Home' })).toBeInTheDocument();
   });
 
   it('keeps viewer-scoped Query keys distinct across accounts (negative)', () => {
