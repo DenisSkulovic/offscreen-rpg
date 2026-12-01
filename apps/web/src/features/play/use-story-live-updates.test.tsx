@@ -20,6 +20,26 @@ import {
   setStoryUpdateEventSourceFactoryForTests,
   type StoryUpdateEventSource,
 } from '@/src/shared/api/story-update-stream';
+const settingsProbe = vi.hoisted(() => ({
+  custody: null as null | {
+    command: { send: (route?: string, body?: unknown) => void };
+  },
+}));
+// Thin wrapper over the REAL content: records the custody a pre-refusal render received.
+vi.mock('./campaign-settings', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./campaign-settings')>();
+  const React = await import('react');
+  return {
+    ...actual,
+    CampaignSettingsContent: (
+      props: Parameters<typeof actual.CampaignSettingsContent>[0],
+    ) => {
+      settingsProbe.custody = props.custody;
+      return React.createElement(actual.CampaignSettingsContent, props);
+    },
+  };
+});
+
 vi.mock('@/src/features/session/session-refresh', () => ({
   SessionRefresh: () => null,
 }));
@@ -452,6 +472,8 @@ describe('actual PlayScene root refusal (real hooks and content)', () => {
       screen.getByText('Save these settings for the next action'),
     ).toBeInTheDocument();
     const staleSave = screen.getByText('Save these settings for the next action');
+    const staleCustody = settingsProbe.custody!;
+    expect(staleCustody).not.toBeNull();
 
     mode = 'gone';
     await act(async () => {
@@ -464,9 +486,15 @@ describe('actual PlayScene root refusal (real hooks and content)', () => {
     expect(screen.queryByText('Journal')).toBeNull();
     expect(screen.queryByText('Technical details')).toBeNull();
 
-    // Stale captured element: no transport after refusal.
+    // The actual stale closure from the pre-refusal render is refused: no PUT.
     const before = calls.length;
+    act(() => {
+      staleCustody.command.send('settings', { creative: {} });
+    });
     await user.click(staleSave).catch(() => undefined);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
     expect(calls.slice(before).filter((c) => c.method !== 'GET')).toEqual([]);
     expect(calls.slice(before)).toEqual([]);
 
@@ -504,5 +532,175 @@ describe('actual PlayScene hidden Journal mode (real hooks and content)', () => 
     expect(
       calls.filter((c) => /history|checkpoint|historical/.test(c.url)),
     ).toEqual([]);
+  });
+});
+
+describe('actual PlayScene receipt custody (real hooks and content)', () => {
+  const operationId = '44444444-4444-4444-8444-444444444444';
+  const digest = 'ab'.repeat(32);
+  const storageKey = `offscreen:resolution-intent:v1:${viewerId}:${fixtureIds.storyId}`;
+  const seed = () =>
+    sessionStorage.setItem(
+      storageKey,
+      JSON.stringify({
+        version: 1,
+        kind: 'resolution',
+        viewerId,
+        storyId: fixtureIds.storyId,
+        operationId,
+        endpoint: `/api/stories/${fixtureIds.storyId}/resolutions/${operationId}`,
+        body: {
+          expectedRevision: 1,
+          submission: {
+            interactionId: fixtureIds.interactionId,
+            answer: { kind: 'choice.v1', optionId: 'walk' },
+          },
+        },
+        requestDigest: digest,
+        createdAt: Date.now(),
+      }),
+    );
+  const receipt = (over: Record<string, unknown> = {}) => ({
+    operationId,
+    storyId: fixtureIds.storyId,
+    state: 'settled',
+    viewVersion: 5,
+    resolutionVersion: 1,
+    reason: null,
+    recovery: null,
+    requestDigest: digest,
+    ...over,
+  });
+  afterEach(() => sessionStorage.clear());
+
+  it('terminal receipt concurrent with a refused snapshot clears only the pointer; the gate stays closed', async () => {
+    seed();
+    const { calls } = mountActualPlay((call, tag) => {
+      if (call.url.endsWith('/receipt')) {
+        return markedResponse(tag, { body: receipt() });
+      }
+      if (call.url === storyUrl) {
+        return markedResponse(tag, { status: 404, body: {} });
+      }
+      throw new Error(`unexpected request ${call.method} ${call.url}`);
+    });
+    await screen.findByRole('button', { name: 'Check' });
+    await waitFor(() => expect(sessionStorage.getItem(storageKey)).toBeNull());
+    expect(screen.getByRole('button', { name: 'Check' })).toBeInTheDocument();
+    expect(screen.queryByText('Ashfall Approach')).toBeNull();
+    expect(calls.filter((c) => c.method === 'PUT')).toEqual([]);
+  });
+
+  it.each([
+    ['wrong story', { storyId: '55555555-5555-4555-8555-555555555555' }],
+    ['wrong operation', { operationId: '66666666-6666-4666-8666-666666666666' }],
+    ['wrong digest', { requestDigest: 'cd'.repeat(32) }],
+    ['nonterminal state', { state: 'processing' }],
+  ])('a receipt with %s never clears the pointer (negative)', async (_n, over) => {
+    seed();
+    const { calls } = mountActualPlay((call, tag) => {
+      if (call.url.endsWith('/receipt')) {
+        return markedResponse(tag, { body: receipt(over) });
+      }
+      if (call.url === storyUrl) {
+        // Cached/served snapshot has no resolution: that alone cannot clear.
+        return markedResponse(tag, { body: makeStorySnapshot({ viewVersion: 6 }) });
+      }
+      throw new Error(`unexpected request ${call.method} ${call.url}`);
+    });
+    await screen.findByRole('button', { name: 'Check saved choice' });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 40));
+    });
+    expect(sessionStorage.getItem(storageKey)).not.toBeNull();
+    expect(calls.filter((c) => c.method === 'PUT')).toEqual([]);
+  });
+});
+
+describe('actual PlayScene campaign command custody (real hooks and content)', () => {
+  const offerB = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+
+  async function sendLostAction(
+    user: ReturnType<typeof userEvent.setup>,
+    puts: string[],
+    mutate: (tag: string) => Response | Promise<Response>,
+  ) {
+    const mounted = mountActualPlay((call, tag) => {
+      if (call.method === 'PUT') {
+        puts.push(call.url);
+        return mutate(tag);
+      }
+      if (call.url === storyUrl) {
+        return markedResponse(tag, { body: campaignScene(5) });
+      }
+      throw new Error(`unexpected request ${call.method} ${call.url}`);
+    });
+    await screen.findByRole('button', { name: /Look around/ });
+    await user.click(screen.getByRole('button', { name: /Look around/ }));
+    await user.click(screen.getByRole('button', { name: /Approach the gate/ }));
+    await screen.findByRole('button', { name: 'Retry the same request' });
+    return mounted;
+  }
+
+  it('same-story offer A to B keeps the unresolved command; retry is the exact frozen request; same-tick retry sends once', async () => {
+    const user = userEvent.setup();
+    const puts: string[] = [];
+    const { owner } = await sendLostAction(user, puts, (tag) =>
+      markedResponse(tag, { status: 429, body: {} }),
+    );
+    expect(puts).toHaveLength(1);
+    const frozenUrl = puts[0];
+
+    // Same story, new offer id (B): refetch replaces offer A.
+    const sceneB = makeStorySnapshot({
+      viewVersion: 6,
+      title: 'Ashfall Approach',
+      campaign: makeCampaign({ offerId: offerB }),
+    });
+    owner.queryClient.setQueryData(
+      queryKeys.storySnapshot(viewerId, fixtureIds.storyId),
+      sceneB,
+    );
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    const retry = await screen.findByRole('button', {
+      name: 'Retry the same request',
+    });
+    // Two same-tick activations produce one transport and the same operation id.
+    act(() => {
+      retry.click();
+      retry.click();
+    });
+    await waitFor(() => expect(puts.length).toBeGreaterThanOrEqual(2));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(puts).toHaveLength(2);
+    expect(puts[1]).toBe(frozenUrl);
+  });
+
+  it('feedback and exact retry survive when the offer disappears entirely', async () => {
+    const user = userEvent.setup();
+    const puts: string[] = [];
+    const { owner } = await sendLostAction(user, puts, (tag) =>
+      markedResponse(tag, { status: 429, body: {} }),
+    );
+    const noOffer = makeStorySnapshot({
+      viewVersion: 6,
+      title: 'Ashfall Approach',
+      campaign: { ...makeCampaign(), offer: null },
+    });
+    owner.queryClient.setQueryData(
+      queryKeys.storySnapshot(viewerId, fixtureIds.storyId),
+      noOffer,
+    );
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(
+      await screen.findByRole('button', { name: 'Retry the same request' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Could not confirm the result/)).toBeInTheDocument();
   });
 });
