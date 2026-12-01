@@ -396,6 +396,27 @@ export function assertResourceGate(
   }
 }
 
+/**
+ * The exact rendered admission an actual Play consumer carries into every
+ * callback (READ-AUTHORITY §D). A null root is refusal, never a legacy mode.
+ */
+export type PlayAdmission = Readonly<{
+  root: ResourceGateToken | null;
+  isCurrentMode: () => boolean;
+}>;
+
+/** Before dispatch: root gate must be present and open, and the mode current. */
+export function assertAdmission(
+  queryClient: QueryClient,
+  admission: PlayAdmission,
+): void {
+  if (!admission.root) throw new WebOwnerInactive('Play admission is closed');
+  assertResourceGate(queryClient, admission.root);
+  if (!admission.isCurrentMode()) {
+    throw new WebOwnerInactive('Play mode is no longer current');
+  }
+}
+
 /** Snapshot barrier decision for writeStorySnapshot. */
 export function snapshotWriteAllowed(
   queryClient: QueryClient,

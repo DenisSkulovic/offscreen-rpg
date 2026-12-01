@@ -15,6 +15,8 @@ import {
 } from './story-snapshot-write';
 import { dehydrate, hydrate, type QueryClient } from '@tanstack/react-query';
 import {
+  assertAdmission,
+  captureResourceGate,
   getResourceGate,
   recoverResource,
   subscribeResourceGate,
@@ -493,5 +495,28 @@ describe('checkpoint generation A->B->A mid-flight', () => {
       true,
     );
     unsub();
+  });
+});
+
+describe('play admission', () => {
+  it('requires an open root gate and the current mode; a null root is refusal', () => {
+    const owner = makeBoundOwner();
+    const root = captureResourceGate(
+      owner.queryClient,
+      snapshotRef,
+      owner.capture,
+    );
+    expect(root).not.toBeNull();
+    let current = true;
+    const admission = { root, isCurrentMode: () => current };
+    expect(() => assertAdmission(owner.queryClient, admission)).not.toThrow();
+    expect(() =>
+      assertAdmission(owner.queryClient, {
+        root: null,
+        isCurrentMode: () => true,
+      }),
+    ).toThrow();
+    current = false;
+    expect(() => assertAdmission(owner.queryClient, admission)).toThrow();
   });
 });
