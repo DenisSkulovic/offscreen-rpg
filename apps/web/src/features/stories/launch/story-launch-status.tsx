@@ -1,9 +1,10 @@
 'use client';
 
 import type { StoryLaunchStatus as StoryLaunchStatusBody } from '@offscreen/story-interface/story-launch';
+import type { ReactNode } from 'react';
 import { Action } from '@/src/shared/ui/action';
 import { SystemNotice } from '@/src/shared/ui/system-notice';
-import type { StoryLaunchPhase } from './use-story-launch';
+import { LEGACY_PROMPT_MESSAGE, type StoryLaunchPhase } from './use-story-launch';
 
 function heldMessage(reason: 'policy' | 'authorization' | 'capacity'): string {
   switch (reason) {
@@ -44,36 +45,40 @@ function pollingMessage(state: StoryLaunchStatusBody['state']): string {
 
 function AttentionNotice({
   status,
+  checking,
   onCheckStatus,
 }: {
   status: StoryLaunchStatusBody;
+  checking: boolean;
   onCheckStatus: () => void;
 }) {
+  const check = (
+    <Action
+      kind="button"
+      variant="secondary"
+      pending={checking}
+      onClick={onCheckStatus}
+    >
+      Check
+    </Action>
+  );
   if (status.state === 'held') {
     return (
-      <SystemNotice tone="attention" label="Launch held">
+      <SystemNotice tone="attention" label="Launch held" action={check}>
         {heldMessage(status.reason)}
       </SystemNotice>
     );
   }
   if (status.state === 'failed') {
     return (
-      <SystemNotice tone="attention" label="Launch failed">
+      <SystemNotice tone="attention" label="Launch failed" action={check}>
         {failedMessage(status.reason)}
       </SystemNotice>
     );
   }
   if (status.state === 'uncertain') {
     return (
-      <SystemNotice
-        tone="attention"
-        label="Launch uncertain"
-        action={
-          <Action kind="button" variant="secondary" onClick={onCheckStatus}>
-            Check status
-          </Action>
-        }
-      >
+      <SystemNotice tone="attention" label="Launch uncertain" action={check}>
         {status.explanation} The launch was not confirmed and will not be sent
         again automatically.
       </SystemNotice>
@@ -82,19 +87,121 @@ function AttentionNotice({
   return null;
 }
 
+function CheckNotice({
+  label,
+  tone,
+  checking,
+  onCheckStatus,
+  children,
+}: {
+  label: string;
+  tone: 'attention' | 'error';
+  checking: boolean;
+  onCheckStatus: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="story-launch__status">
+      <SystemNotice
+        tone={tone}
+        label={label}
+        action={
+          <Action
+            kind="button"
+            variant="secondary"
+            pending={checking}
+            onClick={onCheckStatus}
+          >
+            Check
+          </Action>
+        }
+      >
+        {children}
+      </SystemNotice>
+    </div>
+  );
+}
+
 export function StoryLaunchStatus({
   phase,
+  checking,
   onCheckStatus,
+  onAcknowledgeReady,
+  onCreateAnother,
 }: {
   phase: StoryLaunchPhase;
+  checking: boolean;
   onCheckStatus: () => void;
+  onAcknowledgeReady: () => boolean;
+  onCreateAnother: () => void;
 }) {
   switch (phase.kind) {
+    case 'checking':
+      return (
+        <div className="story-launch__status" aria-live="polite">
+          <SystemNotice tone="neutral" label="Checking launch">
+            Checking for an earlier launch…
+          </SystemNotice>
+        </div>
+      );
+    case 'unconfirmed':
+      return (
+        <CheckNotice
+          label="Launch unconfirmed"
+          tone="attention"
+          checking={checking}
+          onCheckStatus={onCheckStatus}
+        >
+          {phase.message}
+        </CheckNotice>
+      );
+    case 'unresolved':
+      return (
+        <CheckNotice
+          label="Launch status unavailable"
+          tone="attention"
+          checking={checking}
+          onCheckStatus={onCheckStatus}
+        >
+          {phase.message}
+        </CheckNotice>
+      );
+    case 'refused':
+      return (
+        <CheckNotice
+          label="Launch not started"
+          tone="error"
+          checking={checking}
+          onCheckStatus={onCheckStatus}
+        >
+          {phase.message || LEGACY_PROMPT_MESSAGE}
+        </CheckNotice>
+      );
+    case 'opened':
+      return (
+        <div className="story-launch__status">
+          <SystemNotice
+            tone="neutral"
+            label="Story opened"
+            action={
+              <Action
+                kind="button"
+                variant="secondary"
+                onClick={onCreateAnother}
+              >
+                Create another
+              </Action>
+            }
+          >
+            The story was opened.
+          </SystemNotice>
+        </div>
+      );
     case 'idle':
       return (
         <div className="story-launch__status">
           <SystemNotice tone="neutral" label="Launch hint">
-            One prompt starts the story. A title and character are not required.
+            One prompt starts the story.
           </SystemNotice>
         </div>
       );
@@ -119,6 +226,7 @@ export function StoryLaunchStatus({
         <div className="story-launch__status">
           <AttentionNotice
             status={phase.status}
+            checking={checking}
             onCheckStatus={onCheckStatus}
           />
         </div>
@@ -130,9 +238,28 @@ export function StoryLaunchStatus({
             tone="success"
             label="Story ready"
             action={
-              <Action kind="link" variant="primary" href={phase.href}>
-                Open the story
-              </Action>
+              <>
+                <Action
+                  kind="link"
+                  variant="primary"
+                  href={phase.href}
+                  prefetch={false}
+                  onNavigate={(event) => {
+                    if (!onAcknowledgeReady()) {
+                      event.preventDefault();
+                    }
+                  }}
+                >
+                  Open first scene
+                </Action>
+                <Action
+                  kind="button"
+                  variant="secondary"
+                  onClick={onCreateAnother}
+                >
+                  Create another
+                </Action>
+              </>
             }
           >
             Your story is ready to play.

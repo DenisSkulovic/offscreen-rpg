@@ -63,6 +63,14 @@ afterAll(() => {
   server.close();
 });
 
+/** The hash the controller actually stored for this launch (exact identity match). */
+function storedHash(): string {
+  const raw = sessionStorage.getItem(
+    `offscreen:story-launch-pointer:v1:${viewerId}`,
+  );
+  return raw ? (JSON.parse(raw) as { requestHash: string }).requestHash : requestHash;
+}
+
 function statusBase(
   operationId: string,
 ): Pick<
@@ -72,7 +80,7 @@ function statusBase(
   const iso = new Date().toISOString();
   return {
     operationId,
-    requestHash,
+    requestHash: storedHash(),
     createdAt: iso,
     updatedAt: iso,
   };
@@ -333,13 +341,11 @@ describe('StoryLaunchForm', () => {
     await user.click(screen.getByRole('button', { name: 'Create story' }));
 
     await waitFor(() => {
-      expect(
-        screen.getByRole('button', { name: 'Check status' }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Check' })).toBeInTheDocument();
     });
     expect(putCount).toBe(1);
 
-    await user.click(screen.getByRole('button', { name: 'Check status' }));
+    await user.click(screen.getByRole('button', { name: 'Check' }));
 
     await waitFor(() => {
       expect(getCount).toBeGreaterThanOrEqual(1);
@@ -347,7 +353,7 @@ describe('StoryLaunchForm', () => {
     expect(putCount).toBe(1);
   });
 
-  it('ready links to the validated story', async () => {
+  it('ready is an explicit prefetch-free link; Create another clears input only after exact removal', async () => {
     const user = userEvent.setup();
     const storyId = crypto.randomUUID();
     vi.spyOn(window.location, 'assign').mockImplementation(() => {});
@@ -369,9 +375,61 @@ describe('StoryLaunchForm', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('link', { name: 'Open the story' }),
+        screen.getByRole('link', { name: 'Open first scene' }),
       ).toHaveAttribute('href', `/play/${storyId}`);
     });
+    // No automatic navigation and no pointer consumption before the explicit action.
+    expect(window.location.assign).not.toHaveBeenCalled();
+    expect(sessionStorage.length).toBe(1);
+    expect(screen.getByLabelText('Story prompt')).toHaveValue('Meet Vivec.');
+
+    await user.click(screen.getByRole('button', { name: 'Create another' }));
+    expect(sessionStorage.length).toBe(0);
+    expect(screen.getByLabelText('Story prompt')).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Create story' })).toBeEnabled();
+  });
+
+  it('legacy 400 keeps the fixed explanation, the typed prompt and the lock', async () => {
+    const user = userEvent.setup();
+    let putCount = 0;
+    server.use(
+      http.put('/api/web/v1/stories/launch/:operationId', () => {
+        putCount += 1;
+        return marked(
+          { code: 'invalid', reason: 'legacy_opening_prompt_unsupported' },
+          { status: 400 },
+        );
+      }),
+      http.get('/api/web/v1/stories/launch/:operationId', () =>
+        marked(null, { status: 404 }),
+      ),
+    );
+    render(
+      <OwnerFenceContext.Provider value={owner.fence}>
+        <StoryLaunchForm viewerId={viewerId} />
+      </OwnerFenceContext.Provider>,
+    );
+    await user.type(screen.getByLabelText('Story prompt'), 'Too awkward.');
+    await user.click(screen.getByRole('button', { name: 'Create story' }));
+    await waitFor(() => {
+      expect(screen.getByText(/Nothing was started/)).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText('Story prompt')).toHaveValue('Too awkward.');
+    expect(screen.getByLabelText('Story prompt')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Check' })).toBeInTheDocument();
+    expect(putCount).toBe(1);
+    expect(sessionStorage.length).toBe(1);
+  });
+
+  it('keeps the full 24000-character input limit', () => {
+    render(
+      <OwnerFenceContext.Provider value={owner.fence}>
+        <StoryLaunchForm viewerId={viewerId} presets={[samplePreset]} />
+      </OwnerFenceContext.Provider>,
+    );
+    for (const box of screen.getAllByLabelText('Story prompt', { selector: 'textarea' })) {
+      expect(box).toHaveAttribute('maxlength', '24000');
+    }
   });
 
   it('prompt is absent from session storage', async () => {
