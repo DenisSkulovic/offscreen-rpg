@@ -1,4 +1,4 @@
-# IF-E1-19 | Assigned proof (NOT RUN)
+# IF-E1-19 | Assigned proof (planned matrix; actual results below; SQL/native NOT RUN)
 
 | Gate | Expected | Negative |
 | --- | --- | --- |
@@ -18,3 +18,24 @@ Changed: `tools/verification/suites/packages/inference/{fixture-db,sql-cases,qua
 - Offline tests: qualify.test.mjs 112 -> 119 (P01 test replaced by a blocker-removed test, net 0; +7: structure, arithmetic, poll helper, fake-backed shape, weakened-rule discriminators, refusal-writes negative, timing crossed). Not run by the worker as final battery: the parent runs the final gate. Worker run on this tree: 119 tests, 119 pass, 0 fail, exit 0; `node --check` clean on all four .mjs; `git diff --check` clean.
 
 NOT RUN: the SQL case, every SQL segment (25), all native groups, `pnpm --filter` suites, any live PostgreSQL/Temporal/provider run. The in-memory operator model is a test double of the T01/T02 rules, not SQL proof.
+
+## Final closure battery (offline source proof only, 2026-12-01)
+Worktree `offscreen-rpg-if-e1-19`, source HEAD `07f822dd7` (T01 `bca898f25`, T02 `57ae92cb7`, T03 07f822dd7), based on the reconciled target `e16a4d75c` (IF-E1-18 joined). Parent-run; worker claims re-run independently. Observed model: Sonnet 5.5.
+
+| Command | Exit | Result |
+|---|---|---|
+| turbo build (usage-custody, inference-custody-cli, inference, agent-core, agent-worker, db-migrations, with dependencies); agent-worker `--force` rebuild | 0 / 0 | PASS |
+| `pnpm --filter @offscreen/usage-policy test` | 0 | 35/35 |
+| `pnpm --filter @offscreen/usage-custody test` | 0 | 227/227 (was 197) |
+| `pnpm --filter @offscreen/inference test` | 0 | 99/99 |
+| `pnpm --filter @offscreen/agent-core test` | 0 | 43/43 |
+| `pnpm --filter @offscreen/inference-custody-cli test` | 0 | 10/10 |
+| `pnpm --filter @offscreen/agent-worker test` | 0 | 172/172 (after forced bundle rebuild) |
+| cross openrouter-settlement + recovery-lookup | 0 | 3/3 |
+| `qualify.test.mjs` | 0 | 119/119 (was 112) |
+| db-migrations check:history / check:schema | 0 / 0 | PASS |
+| `node --check` fixture-db, sql-cases, native-cases, qualify, qualify.test; `git diff --check` | 0 | |
+
+T02 gate (authority, history, legacy-history, operator, dispatch, admission, new-history, legacy-cutover): 127/127 at `57ae92cb7`. Task dispositions: T01–T03 done (offline). No production visibility widened; no migration; no live resource.
+NOT RUN: the new retirement-integrity SQL case, all 25 SQL segments and 5 native groups against real Docker/PostgreSQL/Temporal; funded runs. The P01 blocker is removed because a real discriminator now exists; it is constructed, not executed.
+Unverified live assumptions: inference_attempt.dispatch_at is the original-dispatch source with one non-null row for the direct recipe; direct envelope fits the 150000 account cap; refused publishScopeSnapshot returns {kind:'refused', code}; invalid-history for an initial invented marker; the case's 15s sequence fits on a slow machine; lane-probe predicates in history.ts duplicate legacy-cutover verifyQuiescence (single-source follow-up).
