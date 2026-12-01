@@ -5,9 +5,12 @@ import { test } from 'node:test';
 import { URL } from 'node:url';
 import { DatabaseTransactionError } from '@offscreen/db';
 import { CustodyRefusal } from '@offscreen/story-execution/server';
+import { AdmissionRefusal } from './story-execution-fixture/admission.mjs';
 import { FixtureRollback } from './story-execution-fixture/faults.mjs';
 import { SQL_HARNESS_FILES } from './story-execution-fixture/artifact-identity.mjs';
 import {
+  admissionRefusalOf,
+  classifyAdmissionError,
   classifyError,
   commitUnknown,
   isRefusal,
@@ -305,8 +308,135 @@ test('the scenario modules use only the shared recognition', () => {
     /rollbackOf\(\s*act\(ctx, a, 'publish', null, refsA\.result\),\s*FixtureRollback/,
   );
   assert.match(pub, /commitUnknown\(act\(ctx, b, 'publish'/);
-  assert.match(pub, /const reason = await refusalOf\(\(\) =>\s*admitOps/);
+  assert.match(
+    pub,
+    /admissionRefusalOf\(\(\) =>\s*ctx\.admit\(captureFor\(attempt, \{ seq: 1, base: a\.sceneId \}\)\)/,
+  );
+  assert.doesNotMatch(pub, /admitOps\(ctx, 1, \{\s*\.\.\.crossedIds/);
   assert.ok(
     SQL_HARNESS_FILES.includes('story-execution-fixture/refusal-proof.mjs'),
   );
+});
+
+test('admission refusals: genuine direct and wrapped AdmissionRefusal only; custody and admission stay distinct', async () => {
+  const stale = new AdmissionRefusal('stale');
+  assert.deepEqual(
+    { ...classifyAdmissionError(stale) },
+    { kind: 'admission-refusal', reason: 'stale', wrapped: false },
+  );
+  assert.equal(await admissionRefusalOf(asyncThrow(stale)), 'stale');
+  assert.equal(await admissionRefusalOf(syncThrow(stale)), 'stale');
+  assert.equal(await admissionRefusalOf(Promise.reject(stale)), 'stale');
+  const wrapped = wrap('application', stale);
+  assert.deepEqual(
+    { ...classifyAdmissionError(wrapped) },
+    { kind: 'admission-refusal', reason: 'stale', wrapped: true },
+  );
+  assert.equal(await admissionRefusalOf(asyncThrow(wrapped)), 'stale');
+  assert.equal(await admissionRefusalOf(async () => 'ok'), 'resolved');
+  // the custody helpers never accept an admission refusal, directly or wrapped
+  assert.equal(classifyError(stale).kind, 'unexpected');
+  assert.equal(classifyError(wrapped).kind, 'unexpected');
+  assert.equal(await refusalOf(asyncThrow(wrapped)), 'non-refusal:unexpected');
+  // and the admission helper never accepts a custody refusal
+  const custody = new CustodyRefusal('stale');
+  assert.equal(classifyAdmissionError(custody).kind, 'unexpected');
+  assert.equal(
+    classifyAdmissionError(wrap('application', custody)).kind,
+    'unexpected',
+  );
+  assert.equal(
+    await admissionRefusalOf(asyncThrow(custody)),
+    'non-refusal:unexpected',
+  );
+  assert.equal(isRefusal(await admissionRefusalOf(asyncThrow(custody))), false);
+  // wrong categories, nesting and forged look-alikes
+  for (const category of [
+    'constraint',
+    'timeout',
+    'unavailable',
+    'commit-unknown',
+    'serialization',
+  ])
+    assert.equal(
+      classifyAdmissionError(wrap(category, stale)).kind,
+      'unexpected',
+      category,
+    );
+  assert.equal(
+    classifyAdmissionError(
+      wrap('application', new Error('o', { cause: stale })),
+    ).kind,
+    'unexpected',
+  );
+  assert.equal(
+    classifyAdmissionError(wrap('application', wrap('application', stale)))
+      .kind,
+    'unexpected',
+  );
+  assert.equal(
+    classifyAdmissionError(new Error('x', { cause: stale })).kind,
+    'unexpected',
+  );
+  for (const forged of [
+    Object.assign(new Error('stale'), { reason: 'stale' }),
+    Object.assign(new Error('stale'), {
+      name: 'AdmissionRefusal',
+      reason: 'stale',
+    }),
+    { name: 'AdmissionRefusal', reason: 'stale' },
+    wrap(
+      'application',
+      Object.assign(new Error('stale'), {
+        name: 'AdmissionRefusal',
+        reason: 'stale',
+      }),
+    ),
+  ])
+    assert.equal(classifyAdmissionError(forged).kind, 'unexpected');
+  assert.equal(
+    await admissionRefusalOf(asyncThrow(new Error('boom'))),
+    'non-refusal:unexpected',
+  );
+  // the exact reason matters: a different admission reason is not "stale"
+  for (const other of [
+    'conflict',
+    'consumed',
+    'invalid-input',
+    'authority',
+    'unknown-owner',
+  ])
+    assert.notEqual(
+      await admissionRefusalOf(
+        asyncThrow(wrap('application', new AdmissionRefusal(other))),
+      ),
+      'stale',
+    );
+});
+
+test('crossedChoice expects exactly stale from the admission source, through a directly allocated attempt', () => {
+  const adm = read(
+    'apps/agent-worker/test/story-execution-fixture/admission.mjs',
+  );
+  const decision = adm.slice(
+    adm.indexOf("    if (campaign === null) refuse('stale');"),
+    adm.indexOf('    if (campaign.active_operation_id !== null)'),
+  );
+  assert.match(decision, /campaign\.head_sequence !== baseSequence/);
+  assert.match(decision, /refuse\('stale'\)/);
+  const pub = fixture('sql-publication.mjs');
+  const crossed = pub.slice(
+    pub.indexOf('async function crossedChoice'),
+    pub.indexOf('async function dueLane'),
+  );
+  assert.match(crossed, /const attempt = freshIds\(crossedIds\)/);
+  assert.match(crossed, /reason === 'stale'/);
+  assert.doesNotMatch(crossed, /isRefusal|admitOps\(ctx, 1/);
+  for (const needle of [
+    'frontierBefore',
+    'fixture_operation WHERE operation_id = ${attempt.operationId}',
+    'fixture_stage WHERE operation_id = ${attempt.operationId}',
+    'FROM outbox WHERE id = ${attempt.operationId}',
+  ])
+    assert.ok(crossed.includes(needle), needle);
 });

@@ -7,6 +7,7 @@
 // infrastructure and programming errors can never satisfy a refusal assertion.
 import { DatabaseTransactionError } from '@offscreen/db';
 import { CustodyRefusal } from '@offscreen/story-execution/server';
+import { AdmissionRefusal } from './admission.mjs';
 
 /** Classify one thrown value. Pure and synchronous. */
 export function classifyError(error) {
@@ -30,6 +31,42 @@ export function classifyError(error) {
       return Object.freeze({ kind: 'commit-unknown' });
   }
   return Object.freeze({ kind: 'unexpected' });
+}
+
+/**
+ * Admission refusals are a DISTINCT class (admission.mjs::AdmissionRefusal, not the native CustodyRefusal). Same rule:
+ * a genuine AdmissionRefusal, or a genuine application DatabaseTransactionError whose DIRECT cause is one. Custody
+ * and admission recognition never accept each other's class; no duck typing or cause traversal.
+ */
+export function classifyAdmissionError(error) {
+  if (error instanceof AdmissionRefusal)
+    return Object.freeze({
+      kind: 'admission-refusal',
+      reason: error.reason,
+      wrapped: false,
+    });
+  if (
+    error instanceof DatabaseTransactionError &&
+    error.category === 'application' &&
+    error.cause instanceof AdmissionRefusal
+  )
+    return Object.freeze({
+      kind: 'admission-refusal',
+      reason: error.cause.reason,
+      wrapped: true,
+    });
+  return Object.freeze({ kind: 'unexpected' });
+}
+
+/** The admission refusal reason, `resolved`, or `non-refusal:<kind>`. */
+export async function admissionRefusalOf(subject) {
+  try {
+    await (typeof subject === 'function' ? subject() : subject);
+  } catch (error) {
+    const c = classifyAdmissionError(error);
+    return c.kind === 'admission-refusal' ? c.reason : `non-refusal:${c.kind}`;
+  }
+  return 'resolved';
 }
 
 /**
