@@ -17,7 +17,17 @@ import {
   markedResponse,
 } from '@/src/test/web-owner-fixture';
 import { fixtureIds } from '@/src/test/story-fixtures';
-import { StoryHistoryView } from './history';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { captureResourceGate } from '@/src/shared/api/resource-read-authority';
+import {
+  StoryHistoryContent,
+  StoryHistoryView,
+  useStoryHistoryCustody,
+} from './history';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}));
 
 const viewerId = 'viewer-history';
 const storyA = fixtureIds.storyId;
@@ -385,5 +395,291 @@ describe('StoryHistoryView useInfiniteQuery', () => {
     expect(second.owner.fence.getState()).toBe('retired');
     expect(screen.queryByText('Secret sentence.')).not.toBeInTheDocument();
     expect(screen.queryByText('Private passage')).not.toBeInTheDocument();
+  });
+});
+
+/* ---- Journal admission, exact Check and selection custody (PX-E1-07 T03) ---- */
+
+const passageP = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const passageQ = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const HASH = 'c'.repeat(64);
+
+function historyItem(id: string, sequence: number, title: string) {
+  return {
+    id,
+    sequence,
+    content: { version: 1, title, paragraphs: [`${title} prose.`] },
+  };
+}
+
+function sceneBody(sequence: number, passageId: string, extra = {}) {
+  return {
+    id: storyA,
+    revision: 9,
+    viewVersion: 2,
+    canRespond: false,
+    items: [{ key: 'lantern', label: 'Salt lantern', holderKey: 'player' }],
+    decision: null,
+    waiting: null,
+    lineage: null,
+    current: {
+      id: passageId,
+      content: { version: 1, title: 'Scene', paragraphs: ['Scene.'] },
+      interaction: null,
+    },
+    resolution: null,
+    asOfSequence: sequence,
+    checkpointHash: HASH,
+    canon: { rootHash: null, rootRevision: 0 },
+    ...extra,
+  };
+}
+
+const modeRef = { current: true };
+let hold: Promise<void> | null = null;
+
+function AdmittedJournal({
+  storyId,
+  rootOn,
+  mode,
+}: {
+  storyId: string;
+  rootOn: boolean;
+  mode: boolean;
+}) {
+  const queryClient = useQueryClient();
+  const owner = useWebOwner();
+  const custody = useStoryHistoryCustody(viewerId, storyId);
+  modeRef.current = mode;
+  const root = rootOn
+    ? captureResourceGate(
+        queryClient,
+        { viewerId, storyId, kind: 'snapshot' },
+        owner.renderCapture,
+      )
+    : null;
+  return (
+    <>
+      <p data-testid="retained">{custody.selected?.id ?? 'none'}</p>
+      {root === null ? <p data-testid="neutral">Check</p> : null}
+      {root === null ? null : (
+        <StoryHistoryContent
+          viewerId={viewerId}
+          storyId={storyId}
+          custody={custody}
+          admission={{ root, isCurrentMode: () => modeRef.current }}
+        />
+      )}
+    </>
+  );
+}
+
+function renderAdmitted(storyId: string) {
+  const owner = makeBoundOwner();
+  const requests: string[] = [];
+  const stub = makeFetchStub((call) => {
+    requests.push(new URL(call.url, 'http://localhost').pathname);
+    const url = new URL(call.url, 'http://localhost');
+    const handler = handlers.find((h) => h.pattern.test(url.pathname));
+    if (!handler) throw new Error(`unhandled guarded request ${url.pathname}`);
+    const response = markedResponse(owner.capture.ref.tag, handler.reply(url));
+    if (hold && /\/scenes\/\d+$/.test(url.pathname)) {
+      const gate = hold;
+      return gate.then(() => response);
+    }
+    return response;
+  });
+  vi.stubGlobal('fetch', stub.stub);
+  const tree = (props: { rootOn: boolean; mode: boolean }) => (
+    <OwnerFenceContext.Provider value={owner.fence}>
+      <QueryClientProvider client={owner.queryClient as QueryClient}>
+        <ActiveOnly>
+          <AdmittedJournal storyId={storyId} {...props} />
+        </ActiveOnly>
+      </QueryClientProvider>
+    </OwnerFenceContext.Provider>
+  );
+  const view = render(tree({ rootOn: true, mode: true }));
+  return {
+    owner,
+    requests,
+    set: (props: { rootOn: boolean; mode: boolean }) =>
+      view.rerender(tree(props)),
+  };
+}
+
+describe('Journal admission and exact Check', () => {
+  it('issues no history read while the mode is inactive or the root refuses', () => {
+    server.use(
+      get(`/api/stories/${storyA}/history`, () =>
+        HttpResponse.json({ items: [], nextBefore: null }),
+      ),
+    );
+    const view = renderAdmitted(storyA);
+    view.set({ rootOn: true, mode: false });
+    expect(screen.queryByLabelText('Saved chronology')).not.toBeInTheDocument();
+    view.set({ rootOn: false, mode: true });
+    expect(screen.getByTestId('neutral')).toBeInTheDocument();
+    expect(view.requests).toEqual([]);
+  });
+
+  it('history 404 hides the reader and Check restores only after a committed read', async () => {
+    const user = userEvent.setup();
+    let ok = false;
+    server.use(
+      get(`/api/stories/${storyA}/history`, () =>
+        ok
+          ? HttpResponse.json({
+              items: [historyItem(passageP, 5, 'First saved')],
+              nextBefore: null,
+            })
+          : HttpResponse.json({ code: 'not_found' }, { status: 404 }),
+      ),
+    );
+    renderAdmitted(storyA);
+    await user.click(screen.getByRole('button', { name: 'Read saved passages' }));
+    const check = await screen.findByRole('button', { name: 'Check saved chronology' });
+    expect(screen.queryByRole('button', { name: /First saved/ })).not.toBeInTheDocument();
+    await user.click(check);
+    expect(screen.getByRole('button', { name: 'Check saved chronology' })).toBeInTheDocument();
+    ok = true;
+    await user.click(screen.getByRole('button', { name: 'Check saved chronology' }));
+    expect(await screen.findByRole('button', { name: /5\. First saved/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check saved chronology' })).not.toBeInTheDocument();
+  });
+
+  it('checkpoint 404 keeps prose, hides checkpoint data, and Check needs the exact passage', async () => {
+    const user = userEvent.setup();
+    let scene: 'refuse' | 'wrong' | 'good' = 'refuse';
+    server.use(
+      get(`/api/stories/${storyA}/history`, () =>
+        HttpResponse.json({
+          items: [historyItem(passageP, 5, 'First saved')],
+          nextBefore: null,
+        }),
+      ),
+      get(/\/api\/stories\/[^/]+\/scenes\/5$/, () =>
+        scene === 'refuse'
+          ? HttpResponse.json({ code: 'not_found' }, { status: 404 })
+          : HttpResponse.json(sceneBody(5, scene === 'wrong' ? passageQ : passageP)),
+      ),
+    );
+    renderAdmitted(storyA);
+    await user.click(screen.getByRole('button', { name: 'Read saved passages' }));
+    await user.click(await screen.findByRole('button', { name: /5\. First saved/ }));
+    const check = await screen.findByRole('button', { name: 'Check saved scene' });
+    expect(screen.getByText('First saved prose.')).toBeInTheDocument();
+    expect(screen.queryByText(/Salt lantern/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Fork from this scene' })).not.toBeInTheDocument();
+
+    scene = 'wrong';
+    await user.click(check);
+    expect(screen.getByRole('button', { name: 'Check saved scene' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Fork from this scene' })).not.toBeInTheDocument();
+
+    scene = 'good';
+    await user.click(screen.getByRole('button', { name: 'Check saved scene' }));
+    expect(await screen.findByRole('button', { name: 'Fork from this scene' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check saved scene' })).not.toBeInTheDocument();
+  });
+
+  it('closing the mode while Check is in flight cannot restore the checkpoint', async () => {
+    const user = userEvent.setup();
+    let scene: 'refuse' | 'good' = 'refuse';
+    server.use(
+      get(`/api/stories/${storyA}/history`, () =>
+        HttpResponse.json({
+          items: [historyItem(passageP, 5, 'First saved')],
+          nextBefore: null,
+        }),
+      ),
+      get(/\/api\/stories\/[^/]+\/scenes\/5$/, () =>
+        scene === 'refuse'
+          ? HttpResponse.json({ code: 'not_found' }, { status: 404 })
+          : HttpResponse.json(sceneBody(5, passageP)),
+      ),
+    );
+    const view = renderAdmitted(storyA);
+    await user.click(screen.getByRole('button', { name: 'Read saved passages' }));
+    await user.click(await screen.findByRole('button', { name: /5\. First saved/ }));
+    await screen.findByRole('button', { name: 'Check saved scene' });
+    scene = 'good';
+    let release!: () => void;
+    hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await user.click(screen.getByRole('button', { name: 'Check saved scene' }));
+    // Mode closes and reopens while the exact Check read is still in flight.
+    view.set({ rootOn: true, mode: false });
+    view.set({ rootOn: true, mode: true });
+    release();
+    hold = null;
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByTestId('retained')).toHaveTextContent(passageP);
+    expect(screen.getByRole('button', { name: 'Check saved scene' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Fork from this scene' })).not.toBeInTheDocument();
+    // A fresh Check on the exact current passage restores.
+    await user.click(screen.getByRole('button', { name: 'Check saved scene' }));
+    expect(await screen.findByRole('button', { name: 'Fork from this scene' })).toBeInTheDocument();
+  });
+
+  it('root refusal unmounts the content but retains the selected identity; A to B resets', async () => {
+    const user = userEvent.setup();
+    server.use(
+      get(`/api/stories/${storyA}/history`, () =>
+        HttpResponse.json({
+          items: [historyItem(passageP, 5, 'First saved')],
+          nextBefore: null,
+        }),
+      ),
+      get(/\/api\/stories\/[^/]+\/scenes\/5$/, () =>
+        HttpResponse.json(sceneBody(5, passageP)),
+      ),
+    );
+    const view = renderAdmitted(storyA);
+    await user.click(screen.getByRole('button', { name: 'Read saved passages' }));
+    await user.click(await screen.findByRole('button', { name: /5\. First saved/ }));
+    expect(screen.getByTestId('retained')).toHaveTextContent(passageP);
+    view.set({ rootOn: false, mode: true });
+    expect(screen.queryByText('First saved prose.')).not.toBeInTheDocument();
+    expect(screen.getByTestId('retained')).toHaveTextContent(passageP);
+    const before = view.requests.length;
+    view.set({ rootOn: true, mode: true });
+    expect(await screen.findByText('First saved prose.')).toBeInTheDocument();
+    expect(view.requests.length).toBeGreaterThanOrEqual(before);
+  });
+
+  it('a partial page never drops the selection; a complete result without it does', async () => {
+    const user = userEvent.setup();
+    let complete = false;
+    server.use(
+      get(`/api/stories/${storyA}/history`, (url) => {
+        if (url.searchParams.get('before') === '3') {
+          return HttpResponse.json({ items: [historyItem(passageQ, 2, 'Older')], nextBefore: null });
+        }
+        return complete
+          ? HttpResponse.json({ items: [historyItem(passageQ, 2, 'Older')], nextBefore: null })
+          : HttpResponse.json({
+              items: [historyItem(passageP, 5, 'First saved')],
+              nextBefore: 3,
+            });
+      }),
+      get(/\/api\/stories\/[^/]+\/scenes\/\d+$/, () =>
+        HttpResponse.json({ code: 'not_found' }, { status: 404 }),
+      ),
+    );
+    renderAdmitted(storyA);
+    await user.click(screen.getByRole('button', { name: 'Read saved passages' }));
+    await user.click(await screen.findByRole('button', { name: /5\. First saved/ }));
+    expect(screen.getByTestId('retained')).toHaveTextContent(passageP);
+    complete = true;
+    await user.click(screen.getByRole('button', { name: 'Back to the overview' }));
+    await user.click(await screen.findByRole('button', { name: /5\. First saved/ }));
+    await user.click(screen.getByRole('button', { name: 'Back to the overview' }));
+    await user.click(screen.getByRole('button', { name: 'Show latest passages' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /5\. First saved/ })).not.toBeInTheDocument();
+    });
+    expect(screen.getByTestId('retained')).toHaveTextContent('none');
   });
 });
