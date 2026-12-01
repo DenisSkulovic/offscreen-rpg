@@ -105,6 +105,25 @@ export function verifyRealSource({ checkout, sourceSha }, fs = nodeFs) {
  * workspace imports happen at that point (and fail the run, not the import, if the install is absent).
  */
 export async function createDefaultAdapters({ checkout, home }) {
+  let loaded = null;
+  /** One memoized load of the workspace-dependent modules; imports only, nothing connects. */
+  const harness = () =>
+    (loaded ??= Promise.all([
+      import('@offscreen/db'),
+      import('@offscreen/db/migrate'),
+      import('@offscreen/story-execution/server'),
+      import('drizzle-orm'),
+      import('pg'),
+      import('./faults.mjs'),
+      import('./composition.mjs'),
+    ]).then(([db, migrate, server, drizzle, , faults, composition]) => ({
+      db,
+      migrate,
+      server,
+      drizzle,
+      faults,
+      composition,
+    })));
   return Object.freeze({
     fs: nodeFs,
     home,
@@ -115,6 +134,9 @@ export async function createDefaultAdapters({ checkout, home }) {
     clearTimer: clearTimeout,
     migrationsFolder: path.join(checkout, 'packages', 'db', 'migrations'),
     importModule: (href) => import(href),
+    preloadModules: async () => {
+      await harness();
+    },
     verifySource: async (input) => verifyRealSource(input),
     /** Migration-role session only; the runtime role is never connected here. */
     async makeClient(role, { connectionString }) {
@@ -131,16 +153,16 @@ export async function createDefaultAdapters({ checkout, home }) {
       return client;
     },
     applyMigrations: async (config, folder) =>
-      (await import('@offscreen/db/migrate')).applyMigrations(config, folder),
+      (await harness()).migrate.applyMigrations(config, folder),
     createDatabase: async (config, onError) =>
-      (await import('@offscreen/db')).createDatabase(config, onError),
+      (await harness()).db.createDatabase(config, onError),
     createFaultController: async (opts) =>
-      (await import('./faults.mjs')).createFaultController(opts),
+      (await harness()).faults.createFaultController(opts),
     /** Read-only identity of the pool's actual runtime session (no privilege beyond the fixed runtime grants). */
     readRuntimeIdentity: async (db) => {
-      const { diagnosticPolicy } =
-        await import('@offscreen/story-execution/server');
-      const { sql } = await import('drizzle-orm');
+      const { server, drizzle } = await harness();
+      const { diagnosticPolicy } = server;
+      const { sql } = drizzle;
       return db.transaction(diagnosticPolicy, async (tx) => {
         const res =
           await tx.execute(sql`SELECT current_database() AS "database", current_user AS "user",
@@ -153,8 +175,8 @@ export async function createDefaultAdapters({ checkout, home }) {
       });
     },
     composeFixture: async (input) =>
-      (await import('./composition.mjs')).composeFixture(input),
+      (await harness()).composition.composeFixture(input),
     createScenarioContext: async (input) =>
-      (await import('./composition.mjs')).createScenarioContext(input),
+      (await harness()).composition.createScenarioContext(input),
   });
 }

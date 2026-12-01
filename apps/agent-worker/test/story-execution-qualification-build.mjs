@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import {
   SQL_CLOSURE_ROOTS,
   computeArtifactIdentity,
+  harnessSpecifiers,
   makeBuildReceipt,
   receiptPath,
   resolvePackageDir,
@@ -32,16 +33,28 @@ export const BUILD_COMMANDS = Object.freeze({
   ]),
 });
 
-/** Workspace directories of the closure roots (package.json only; dist is not needed to resolve them). */
-function closureDirs(fs, checkout) {
+/**
+ * Workspace directories whose dist the build step may delete: resolved from the agent-worker app exactly as the
+ * identity resolves them, and each must be a real directory inside the selected checkout (never a foreign link).
+ */
+export function closureDirs(fs, checkout) {
   const appDir = path.join(checkout, 'apps', 'agent-worker');
+  const checkoutReal = fs.realpathSync(checkout);
   const found = new Map();
-  const queue = SQL_CLOSURE_ROOTS.map((name) => ({ name, from: appDir }));
+  const roots = new Set([
+    ...SQL_CLOSURE_ROOTS,
+    ...harnessSpecifiers(fs, checkout),
+  ]);
+  const queue = [...roots].map((name) => ({ name, from: appDir }));
   while (queue.length > 0) {
     const { name, from } = queue.shift();
     const dir = resolvePackageDir(fs, from, name);
     if (dir === null || dir.includes(`${path.sep}node_modules${path.sep}`))
       continue;
+    if (dir === checkoutReal || !dir.startsWith(checkoutReal + path.sep))
+      throw new Error(
+        `build: workspace package ${name} is outside the selected checkout`,
+      );
     if (found.has(dir)) continue;
     found.set(dir, name);
     const pkg = JSON.parse(
@@ -73,8 +86,9 @@ export function runQualificationBuild({
     throw new Error('build: HEAD is not the source SHA');
   if (git('status', '--porcelain', '--untracked-files=all') !== '')
     throw new Error('build: checkout is not clean');
+  const dirs = closureDirs(fs, checkout); // ownership verified before anything runs or is deleted
   run([...BUILD_COMMANDS.install], { cwd: checkout });
-  for (const dir of closureDirs(fs, checkout)) {
+  for (const dir of dirs) {
     fs.rmSync(path.join(dir, 'dist'), { recursive: true, force: true });
     for (const name of fs.readdirSync(dir))
       if (name.endsWith('.tsbuildinfo'))

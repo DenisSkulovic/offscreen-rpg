@@ -621,6 +621,9 @@ export async function runCli(argv, adapters) {
   );
   const suiteRun = suiteModule?.run;
   if (typeof suiteRun !== 'function') cliRefuse('suite-run-missing');
+  // Resolve the rest of the executable module graph (composition, faults, db) now: still no connection, lease or
+  // mutation, so a module-graph failure can never surface after the database has been touched.
+  await adapters.preloadModules();
 
   const startedAt = adapters.now();
   const pgm = manifestObject.postgres;
@@ -671,11 +674,15 @@ export async function runCli(argv, adapters) {
   const cleanup = { end: null };
   const unresolved = new Set();
   let invoked = 0;
-  const remaining = () =>
-    Math.max(
-      0,
-      (cleanup.end ?? adapters.now() + CLEANUP_DEADLINE_MS) - adapters.now(),
-    );
+  // ONE cleanup observation window for the whole run, opened by the first bounded wait of any kind (the drain that
+  // runAuthorized performs on every path, the deadline path, or shutdown): later waits only consume what is left.
+  const openCleanup = () => {
+    cleanup.end ??= adapters.now() + CLEANUP_DEADLINE_MS;
+  };
+  const remaining = () => {
+    openCleanup();
+    return Math.max(0, cleanup.end - adapters.now());
+  };
   const bounded = async (name, fn) => {
     const r = await boundedCall(fn, remaining(), timers);
     if (r.state !== 'ok') unresolved.add(`${name}:${r.state}`);
@@ -687,7 +694,7 @@ export async function runCli(argv, adapters) {
    * the others; a timeout or failure is recorded as unresolved and is never reported as settlement.
    */
   async function settleOwned() {
-    cleanup.end ??= adapters.now() + CLEANUP_DEADLINE_MS;
+    openCleanup();
     try {
       abort.abort();
     } catch {
@@ -881,7 +888,7 @@ export async function runCli(argv, adapters) {
     if (outcome === 'deadline') {
       // Latch admission closed, signal cancellation and release barriers now; the cleanup bound starts here and the
       // actual scenario/borrower settlement is observed (not assumed) in shutdown.
-      cleanup.end = adapters.now() + CLEANUP_DEADLINE_MS;
+      openCleanup();
       abort.abort();
       resources.controller.abort();
       throw new Error('runner: scenario deadline');
@@ -939,18 +946,49 @@ export async function main(argv, adapterFactory, io = process) {
   }
 }
 
-if (isDirectExecution()) {
-  const code = await main(process.argv.slice(2), async () => {
-    const mod = await import('./story-execution-fixture/cli-adapters.mjs');
-    return mod.createDefaultAdapters({
-      checkout: path.resolve(
-        path.dirname(fileURLToPath(import.meta.url)),
-        '../../..',
-      ),
-      home: os.homedir(),
-    });
+/**
+ * Direct-entry bootstrap. Deliberately NOT a top-level await: the real adapters load composition.mjs, which imports
+ * this module back; an entry module that awaited them while still evaluating could never finish (ESM cycle through a
+ * pending top-level await). The caller attaches this non-awaited continuation instead. Exit status is set explicitly;
+ * a forced, unref'd exit follows so a failed or unresolved cleanup that left live handles can neither hang nor pass.
+ */
+export function startDirect({
+  argv,
+  adapterFactory,
+  io = process,
+  exit = (code) => process.exit(code),
+  forceExitMs = 5000,
+  setTimer = nodeSetTimeout,
+}) {
+  const finish = (code) => {
+    io.exitCode = code;
+    setTimer(() => exit(code), forceExitMs).unref?.();
+    return code;
+  };
+  return main(argv, adapterFactory, io).then(finish, (error) => {
+    try {
+      io.stderr.write(
+        `story-execution-qualification FAILED: bootstrap ${redact(error?.message)}\n`,
+      );
+    } catch {
+      /* nothing left to report to; the exit status still says failed */
+    }
+    return finish(1);
   });
-  process.exitCode = code;
-  // A failed or unresolved cleanup can leave live handles; never let that keep a finished run hanging or look healthy.
-  nodeSetTimeout(() => process.exit(code), 5000).unref();
+}
+
+if (isDirectExecution()) {
+  void startDirect({
+    argv: process.argv.slice(2),
+    adapterFactory: async () => {
+      const mod = await import('./story-execution-fixture/cli-adapters.mjs');
+      return mod.createDefaultAdapters({
+        checkout: path.resolve(
+          path.dirname(fileURLToPath(import.meta.url)),
+          '../../..',
+        ),
+        home: os.homedir(),
+      });
+    },
+  });
 }

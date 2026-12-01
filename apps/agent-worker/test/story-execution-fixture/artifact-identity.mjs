@@ -15,6 +15,33 @@ export const SQL_CLOSURE_ROOTS = Object.freeze([
   '@offscreen/db',
   '@offscreen/outbox',
 ]);
+/**
+ * Files the SQL path actually loads (launcher, fixture modules, real adapters). Their bare import specifiers define the
+ * direct external imports that must resolve from the agent-worker app and enter the identity. Lazy native-only branches
+ * inside these files (e.g. composition's @temporalio/activity) are included: a documented superset, never a subset.
+ */
+export const SQL_HARNESS_FILES = Object.freeze([
+  'story-execution-qualification.mjs',
+  ...[
+    'composition',
+    'faults',
+    'authority',
+    'admission',
+    'journal',
+    'owner-publication',
+    'schema',
+    'sql-suite',
+    'sql-custody',
+    'sql-dispatch',
+    'sql-publication',
+    'sql-schema-outbox',
+    'target',
+    'database',
+    'cli-adapters',
+    'cli-custody',
+    'artifact-identity',
+  ].map((n) => `story-execution-fixture/${n}.mjs`),
+]);
 export const EXPECTED_BUILD = Object.freeze({
   clean: true,
   frozen: true,
@@ -79,6 +106,31 @@ export function hashTree(fs, root, code = 'artifact-dist-missing') {
   return { files: lines.length, sha256: sha256(lines.join('\n')) };
 }
 
+const BARE = /(?:\bfrom\s*|\bimport\s*\(\s*)'([^'./][^']*)'/g;
+
+/** Sorted package names (scope-aware, subpath stripped) imported by the SQL harness files; node: builtins excluded. */
+export function harnessSpecifiers(fs, checkout) {
+  const names = new Set();
+  for (const rel of SQL_HARNESS_FILES) {
+    let text;
+    try {
+      text = fs.readFileSync(
+        path.join(checkout, 'apps', 'agent-worker', 'test', rel),
+        'utf8',
+      );
+    } catch {
+      return refuse('artifact-harness-file-missing');
+    }
+    for (const m of text.matchAll(BARE)) {
+      const spec = m[1];
+      if (spec.startsWith('node:')) continue;
+      const parts = spec.split('/');
+      names.add(spec.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0]);
+    }
+  }
+  return [...names].sort();
+}
+
 /** Node resolution of `<name>/package.json` directory from a package directory (pnpm sibling layout included). */
 export function resolvePackageDir(fs, fromDir, name) {
   let dir = fromDir;
@@ -112,7 +164,15 @@ export function computeArtifactIdentity({
   const appDir = path.join(checkout, 'apps', 'agent-worker');
   const workspace = new Map();
   const external = new Map();
-  const queue = SQL_CLOSURE_ROOTS.map((name) => ({ name, from: appDir }));
+  const harness = harnessSpecifiers(fs, checkout);
+  // Direct harness imports resolve from the agent-worker app itself, not only through the three workspace roots.
+  const queue = [...new Set([...SQL_CLOSURE_ROOTS, ...harness])].map(
+    (name) => ({
+      name,
+      from: appDir,
+    }),
+  );
+  const checkoutReal = fs.realpathSync(checkout);
   const pnpmRoot = fs.realpathSync(
     path.join(checkout, 'node_modules', '.pnpm'),
   );
@@ -132,6 +192,8 @@ export function computeArtifactIdentity({
     const seen = isWorkspace ? workspace : external;
     if (seen.has(key)) continue;
     if (isWorkspace) {
+      if (!dir.startsWith(checkoutReal + path.sep))
+        refuse('artifact-workspace-foreign');
       const dist = hashTree(fs, path.join(dir, 'dist'));
       seen.set(key, {
         name,
@@ -160,6 +222,7 @@ export function computeArtifactIdentity({
     sourceSha,
     lockSha256,
     node,
+    harness,
     workspace: [...workspace.values()].sort(sortByName),
     external: [...external.values()].sort(
       (a, b) => sortByName(a, b) || a.installPath.localeCompare(b.installPath),

@@ -19,6 +19,7 @@ import {
   parseCliArgs,
   readProtectedManifest,
   runCli,
+  startDirect,
 } from './story-execution-qualification.mjs';
 import { RUNTIME_RELATIONS } from './story-execution-fixture/database.mjs';
 import {
@@ -508,6 +509,9 @@ function harness(w, over = {}) {
         state.onFirstClient();
       return cat.client;
     },
+    preloadModules: async () => {
+      calls.push('preload');
+    },
     readRuntimeIdentity: async () => {
       calls.push('runtime-identity');
       return { ...RUNTIME_IDENTITY };
@@ -579,6 +583,7 @@ test('sql run: fixed dispatch, admission ordering, scenario execution, quiescent
   assert.deepEqual(h.calls, [
     'source lease=false',
     `import:${SUITE_HREF}`,
+    'preload',
     'client:migration lease=false', // read-only identity session, before the lease claim
     'client:migration lease=true', // installDatabase session after the lease
     'migrate:/fixed/migrations',
@@ -1096,4 +1101,145 @@ test('H03 runtime identity: crossed role/database/instance or unavailable identi
     assert.equal(leasePhase(w), 'unresolved');
     assert.ok(!h.calls.includes('compose'));
   }
+});
+
+// ---------- H05 / residual adjustments ----------
+
+test('preload runs after the source gate and fixed import, before any effect; its failure leaves no trace', async () => {
+  const w = world();
+  const h = harness(w, {
+    preloadModules: async () => {
+      throw new Error('module graph exploded');
+    },
+  });
+  await assert.rejects(
+    () => runCli(argvFor(w), h.adapters),
+    /module graph exploded/,
+  );
+  assert.equal(fs.existsSync(w.leasePath), false);
+  assert.ok(!h.calls.some((c) => c.startsWith('client:')));
+});
+
+test('H02 one cleanup window: the first bounded drain opens it and shutdown only consumes what is left', async () => {
+  const w = world();
+  let clock = 1_000_000;
+  const waits = [];
+  const h = harness(w, {
+    now: () => clock,
+    setTimer: (fn, ms) => {
+      waits.push(ms);
+      return 0;
+    },
+    clearTimer: () => undefined,
+  });
+  h.controller.drain = async () => {
+    clock += 50_000; // the drain run by runAuthorized on the ordinary path consumes 50s of the window
+  };
+  await runCli(argvFor(w), h.adapters);
+  const cleanup = waits.filter((ms) => ms <= 60_000);
+  assert.ok(
+    cleanup.length >= 4,
+    'drain, drain, composition, database were all bounded',
+  );
+  assert.equal(cleanup[0], 60_000, 'window opened by the first drain');
+  assert.ok(
+    cleanup.slice(1).every((ms) => ms <= 10_000),
+    `no second 60s window: ${cleanup.join(',')}`,
+  );
+});
+
+test('H02 the same single window applies when the scenario fails', async () => {
+  const w = world();
+  let clock = 5_000_000;
+  const waits = [];
+  const h = harness(w, {
+    now: () => clock,
+    setTimer: (fn, ms) => {
+      waits.push(ms);
+      return 0;
+    },
+    clearTimer: () => undefined,
+  });
+  h.controller.drain = async () => {
+    clock += 59_000;
+  };
+  h.adapters.importModule = async () => ({
+    run: async () => {
+      throw new Error('scenario check failed: x');
+    },
+  });
+  await assert.rejects(
+    () => runCli(argvFor(w), h.adapters),
+    /scenario check failed: x/,
+  );
+  const cleanup = waits.filter((ms) => ms <= 60_000);
+  assert.ok(
+    cleanup.slice(1).every((ms) => ms <= 1_000),
+    cleanup.join(','),
+  );
+});
+
+function fakeIo({ failWrite = false } = {}) {
+  const io = { out: '', err: '', exitCode: undefined };
+  io.stdout = {
+    write: (t) => {
+      io.out += t;
+    },
+  };
+  io.stderr = {
+    write: (t) => {
+      if (failWrite) throw new Error('stderr gone');
+      io.err += t;
+    },
+  };
+  return io;
+}
+
+test('startDirect: completion, failure and bootstrap failure each set an explicit exit status and a forced exit', async () => {
+  const run = async (adapterFactory, argv, io = fakeIo()) => {
+    const exits = [];
+    const timers = [];
+    const code = await startDirect({
+      argv,
+      adapterFactory,
+      io,
+      exit: (c) => exits.push(c),
+      setTimer: (fn, ms) => {
+        timers.push(ms);
+        fn();
+        return { unref: () => undefined };
+      },
+    });
+    return { code, io, exits, timers };
+  };
+  // refusal before adapters: nonzero, adapters never built
+  let built = 0;
+  const bad = await run(async () => {
+    built += 1;
+    return {};
+  }, []);
+  assert.equal(bad.code, 1);
+  assert.equal(bad.io.exitCode, 1);
+  assert.equal(built, 0);
+  assert.deepEqual(bad.exits, [1]);
+  assert.equal(bad.timers[0], 5000);
+  assert.match(bad.io.err, /FAILED/);
+  assert.equal(bad.io.out, '');
+  // adapter factory throws: nonzero, redacted
+  const boom = await run(async () => {
+    throw new Error('postgresql://u:secret@h/db broke');
+  }, goodArgs());
+  assert.equal(boom.code, 1);
+  assert.doesNotMatch(boom.io.err, /secret/);
+  // even a dead stderr cannot turn a failure into success
+  const dead = await run(
+    async () => {
+      throw new Error('x');
+    },
+    goodArgs(),
+    fakeIo({ failWrite: true }),
+  );
+  assert.equal(dead.code, 1);
+  assert.equal(dead.io.exitCode, 1);
+  assert.deepEqual(dead.exits, [1]);
 });

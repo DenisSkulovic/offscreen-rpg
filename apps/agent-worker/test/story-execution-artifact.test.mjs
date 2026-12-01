@@ -11,6 +11,8 @@ import test from 'node:test';
 import {
   RECEIPT_SCHEMA,
   SQL_CLOSURE_ROOTS,
+  SQL_HARNESS_FILES,
+  harnessSpecifiers,
   computeArtifactIdentity,
   makeBuildReceipt,
   receiptPath,
@@ -18,6 +20,7 @@ import {
 } from './story-execution-fixture/artifact-identity.mjs';
 import {
   BUILD_COMMANDS,
+  closureDirs,
   runQualificationBuild,
 } from './story-execution-qualification-build.mjs';
 
@@ -54,6 +57,7 @@ function checkout() {
   };
   const drizzle = store('drizzle-orm', '0.45.2');
   const pg = store('pg', '8.23.0');
+  const temporal = store('@temporalio/common', '1.24.0');
   const pkgs = {
     '@offscreen/db': {
       dir: 'packages/db',
@@ -102,7 +106,26 @@ function checkout() {
       path.join(root, 'apps', 'agent-worker', 'node_modules', name),
     );
   }
-  return { root, pkgs, store: { pg, drizzle } };
+  // harness: the files the SQL path loads; direct externals resolve from the agent-worker app itself
+  const app = path.join(root, 'apps', 'agent-worker');
+  SQL_HARNESS_FILES.forEach((rel, i) =>
+    write(
+      path.join(app, 'test', rel),
+      i === 0
+        ? "import { a } from '@temporalio/common';\nimport 'node:fs';\nconst m = await import('pg');\n"
+        : '// none\n',
+    ),
+  );
+  fs.mkdirSync(path.join(app, 'node_modules', '@temporalio'), {
+    recursive: true,
+  });
+  fs.symlinkSync(
+    temporal,
+    path.join(app, 'node_modules', '@temporalio', 'common'),
+  );
+  fs.symlinkSync(pg, path.join(app, 'node_modules', 'pg'));
+  fs.symlinkSync(drizzle, path.join(app, 'node_modules', 'drizzle-orm'));
+  return { root, pkgs, store: { pg, drizzle, temporal } };
 }
 
 function issue(c, over = {}) {
@@ -136,10 +159,11 @@ test('identity covers every workspace closure root, transitive workspace deps an
     id.workspace.map((w) => w.name),
     [...SQL_CLOSURE_ROOTS].sort(),
   );
-  assert.deepEqual(
-    id.external.map((e) => `${e.name}@${e.version}`),
-    ['drizzle-orm@0.45.2', 'pg@8.23.0'],
-  );
+  assert.deepEqual(id.external.map((e) => `${e.name}@${e.version}`).sort(), [
+    '@temporalio/common@1.24.0',
+    'drizzle-orm@0.45.2',
+    'pg@8.23.0',
+  ]);
   assert.match(id.closureSha256, /^[0-9a-f]{64}$/);
   assert.deepEqual(
     computeArtifactIdentity({ checkout: c.root, sourceSha: SHA, fs }),
@@ -153,7 +177,7 @@ test('a matching receipt verifies and reports only safe facts', () => {
   issue(c);
   const out = verify(c);
   assert.equal(out.workspacePackages, 3);
-  assert.equal(out.externalPackages, 2);
+  assert.equal(out.externalPackages, 3);
   assert.match(out.closureSha256, /^[0-9a-f]{64}$/);
 });
 
@@ -394,4 +418,109 @@ test('build step is inert on import and refuses bad direct arguments', () => {
     assert.match(r.stderr, /FAILED/);
   }
   assert.deepEqual(fs.readdirSync(home), []);
+});
+
+test('H04 direct harness imports enter the identity and resolve from the agent-worker app', () => {
+  const c = checkout();
+  assert.deepEqual(harnessSpecifiers(fs, c.root), ['@temporalio/common', 'pg']);
+  const id = computeArtifactIdentity({ checkout: c.root, sourceSha: SHA, fs });
+  assert.ok(id.harness.includes('@temporalio/common'));
+  assert.ok(
+    id.external.some(
+      (e) => e.name === '@temporalio/common' && e.version === '1.24.0',
+    ),
+  );
+  // changing that package changes the closure, so a receipt for the old one refuses
+  issue(c);
+  write(
+    path.join(c.store.temporal, 'package.json'),
+    JSON.stringify({ name: '@temporalio/common', version: '1.25.0' }),
+  );
+  refused(c, 'artifact-closure-changed');
+});
+
+test('H04 a harness import that does not resolve from the app, or a missing harness file, refuses', () => {
+  {
+    const c = checkout();
+    fs.rmSync(path.join(c.root, 'apps/agent-worker/node_modules/@temporalio'), {
+      recursive: true,
+    });
+    assert.throws(
+      () => computeArtifactIdentity({ checkout: c.root, sourceSha: SHA, fs }),
+      (e) => e.code === 'artifact-unresolved:@temporalio/common',
+    );
+  }
+  {
+    const c = checkout();
+    fs.rmSync(
+      path.join(c.root, 'apps/agent-worker/test', SQL_HARNESS_FILES[3]),
+    );
+    assert.throws(
+      () => computeArtifactIdentity({ checkout: c.root, sourceSha: SHA, fs }),
+      (e) => e.code === 'artifact-harness-file-missing',
+    );
+  }
+});
+
+test('H04 workspace packages must belong to the selected checkout before anything is deleted or trusted', () => {
+  const c = checkout();
+  const other = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), 'se-foreign-')),
+  );
+  write(
+    path.join(other, 'package.json'),
+    JSON.stringify({ name: '@offscreen/db', version: '0.0.0' }),
+  );
+  write(path.join(other, 'dist', 'keep.js'), 'foreign\n');
+  const link = path.join(
+    c.root,
+    'apps/agent-worker/node_modules/@offscreen/db',
+  );
+  fs.rmSync(link);
+  fs.symlinkSync(other, link);
+  // the identity refuses a foreign workspace
+  assert.throws(
+    () => computeArtifactIdentity({ checkout: c.root, sourceSha: SHA, fs }),
+    (e) => e.code === 'artifact-workspace-foreign',
+  );
+  // the build step refuses before running install/build or removing any dist, foreign or owned
+  assert.throws(() => closureDirs(fs, c.root), /outside the selected checkout/);
+  let ran = 0;
+  assert.throws(
+    () =>
+      runQualificationBuild({
+        checkout: c.root,
+        sourceSha: SHA,
+        fs,
+        git: fakeGit(c),
+        run: () => {
+          ran += 1;
+        },
+      }),
+    /outside the selected checkout/,
+  );
+  assert.equal(ran, 0);
+  assert.equal(
+    fs.existsSync(path.join(other, 'dist', 'keep.js')),
+    true,
+    'foreign dist untouched',
+  );
+  assert.equal(
+    fs.existsSync(path.join(c.root, 'packages/outbox/dist/index.js')),
+    true,
+    'owned dist untouched',
+  );
+  assert.equal(fs.existsSync(receiptPath(c.root, SHA)), false);
+});
+
+test('H04 build ownership: every deletable directory is a real package directory inside the checkout', () => {
+  const c = checkout();
+  const dirs = closureDirs(fs, c.root)
+    .map((d) => path.relative(c.root, d))
+    .sort();
+  assert.deepEqual(dirs, [
+    'packages/db',
+    'packages/domain/story-execution',
+    'packages/outbox',
+  ]);
 });
