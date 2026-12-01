@@ -25,7 +25,6 @@ import { LocalDocumentStore } from '@offscreen/documents';
 import {
   assertDestructiveSandboxProvisionAllowed,
   buildSandboxDatabaseUrl,
-  destroyDisposableSandboxDatabase,
 } from '@offscreen/lab-support';
 import { createLabApp } from '@offscreen/api-lab/create-lab-app';
 import { authOptions } from '@offscreen/api/auth';
@@ -377,6 +376,120 @@ async function awaitWebReady(state: ChildState) {
   throw new Error('Web server not ready within bounded readiness window');
 }
 
+const PX_ADMIN_URL =
+  'postgresql://offscreen:local-development-only@127.0.0.1:5432/postgres';
+const OWNED_DATABASE_NAME = /^offscreen_chamber_run_[0-9a-f]{32}$/;
+
+export type PxAdminClient = {
+  query(
+    sql: string,
+    params?: unknown[],
+  ): Promise<{ rows: Array<Record<string, unknown>> }>;
+  close(): Promise<void>;
+};
+
+export type PxClosures = {
+  admin: boolean;
+  app: boolean;
+  database: boolean;
+  child: boolean;
+};
+
+export async function openPxAdmin(): Promise<PxAdminClient> {
+  const admin = createDatabase(
+    readDatabaseConfig({ DATABASE_URL: PX_ADMIN_URL }),
+    () => {},
+  );
+  return {
+    query: (sql, params) => admin.db.$client.query(sql, params),
+    close: () => admin.close(),
+  };
+}
+
+/**
+ * Fail-closed disposal of an owned PX database. Drops only with an ordinary
+ * DROP DATABASE (never FORCE, never backend termination), and only when
+ * every owned closure is confirmed and no connection to the database
+ * remains. Otherwise the database is RETAINED and an error names the runId.
+ */
+export async function cleanupOwnedDatabase(input: {
+  runId: string;
+  databaseName: string;
+  created: boolean;
+  closures: PxClosures;
+  openAdmin?: () => Promise<PxAdminClient>;
+}): Promise<void> {
+  const { runId, databaseName, created, closures } = input;
+  if (!created) return;
+  const retained = (reason: string) =>
+    new Error(
+      `PX database RETAINED; unresolved custody (runId ${runId}): ${reason}; ` +
+        'owner must verify no users remain and drop that exact database',
+    );
+  if (!OWNED_DATABASE_NAME.test(databaseName)) {
+    throw retained('database identity failed guard validation');
+  }
+  const closureText =
+    `admin=${closures.admin}, app=${closures.app}, ` +
+    `database=${closures.database}, child=${closures.child}`;
+  if (!(
+    closures.admin &&
+    closures.app &&
+    closures.database &&
+    closures.child
+  )) {
+    throw retained(`owned closure unconfirmed (${closureText})`);
+  }
+  let admin: PxAdminClient;
+  try {
+    admin = await (input.openAdmin ?? openPxAdmin)();
+  } catch (error) {
+    throw new AggregateError(
+      [error],
+      `PX database RETAINED; unresolved custody (runId ${runId}): ` +
+        'admin connection failed',
+    );
+  }
+  let failure: Error | undefined;
+  try {
+    const result = await admin.query(
+      'SELECT count(*) AS count FROM pg_stat_activity ' +
+        'WHERE datname = $1 AND pid <> pg_backend_pid()',
+      [databaseName],
+    );
+    const remaining = Number(result.rows[0]?.['count']);
+    if (!Number.isInteger(remaining) || remaining !== 0) {
+      failure = retained(`connections remain or unverifiable (${remaining})`);
+    } else {
+      try {
+        await admin.query(`DROP DATABASE ${databaseName}`);
+      } catch (error) {
+        failure = new AggregateError(
+          [error],
+          `PX database RETAINED; unresolved custody (runId ${runId}): ` +
+            'ordinary DROP failed',
+        );
+      }
+    }
+  } catch (error) {
+    failure = new AggregateError(
+      [error],
+      `PX database RETAINED; unresolved custody (runId ${runId}): ` +
+        'connection check failed',
+    );
+  } finally {
+    try {
+      await admin.close();
+    } catch (error) {
+      failure = new AggregateError(
+        failure ? [failure, error] : [error],
+        `PX cleanup admin close failed (runId ${runId})`,
+      );
+    }
+  }
+  if (failure) throw failure;
+}
+
 export async function withPxHost(
   run: (host: PxHost) => Promise<void>,
 ): Promise<void> {
@@ -412,10 +525,7 @@ export async function withPxHost(
   try {
     // Admin connection recipe from sandbox-postgres.ts; identifier validated by the guard.
     const admin = createDatabase(
-      readDatabaseConfig({
-        DATABASE_URL:
-          'postgresql://offscreen:local-development-only@127.0.0.1:5432/postgres',
-      }),
+      readDatabaseConfig({ DATABASE_URL: PX_ADMIN_URL }),
       () => {},
     );
     adminClosed = false;
@@ -556,39 +666,43 @@ export async function withPxHost(
   const owned = { database, app, web, tempRoot };
   await attempt(() => detach?.());
   await attempt(async () => {
-    if (owned.web) await stopOwnedChild(owned.web);
-    childStopped = true;
+    if (owned.web) {
+      await stopOwnedChild(owned.web);
+      childStopped = true;
+    }
   });
   await attempt(async () => {
-    if (owned.app) await owned.app.close();
-    appClosed = true;
+    // Confirmed only when a handle existed and close() resolved; a failed
+    // construction may have opened pools, so it stays unconfirmed.
+    if (owned.app) {
+      await owned.app.close();
+      appClosed = true;
+    }
   });
   await attempt(async () => {
-    if (owned.database) await owned.database.close();
-    databaseClosed = true;
+    if (owned.database) {
+      await owned.database.close();
+      databaseClosed = true;
+    }
   });
   await attempt(async () => {
     if (owned.tempRoot) {
       await rm(owned.tempRoot, { recursive: true, force: true });
     }
   });
-  const closureConfirmed =
-    adminClosed && appClosed && databaseClosed && childStopped;
-  if (created && closureConfirmed) {
-    await attempt(async () => {
-      await destroyDisposableSandboxDatabase({
+  if (created) {
+    await attempt(() =>
+      cleanupOwnedDatabase({
         runId,
-        confirmDisposableProvision: true,
-      });
-    });
-  } else if (created) {
-    cleanupFailures.push(
-      new Error(
-        `PX database RETAINED; unresolved custody (runId ${runId}): ` +
-          `owned closure unconfirmed (admin=${adminClosed}, app=${appClosed}, ` +
-          `database=${databaseClosed}, child=${childStopped}); ` +
-          'owner must verify no users remain and drop that exact database',
-      ),
+        databaseName: target.databaseName,
+        created,
+        closures: {
+          admin: adminClosed,
+          app: appClosed,
+          database: databaseClosed,
+          child: childStopped,
+        },
+      }),
     );
   }
 
