@@ -106,11 +106,22 @@ export const LongReader: Story = {
   args: {
     ...base,
     storyLabel: 'Невыговоримое-имя',
+    passageTitle:
+      'The silt gate at the far end of the long marsh road that nobody remembers building',
     paint: resolvePlayerPaint(null),
-    paragraphs: Array.from(
-      { length: 8 },
-      (_, index) =>
-        `Paragraph ${index + 1}. The wind from the channel pushes salt into the open door and lifts unfinished notes on the workbench, while the marsh path keeps its silence.`,
+    // 10 paragraphs of 6000 characters each, with six choices.
+    paragraphs: Array.from({ length: 10 }, (_, index) =>
+      `Paragraph ${index + 1}. The wind from the channel pushes salt into the open door and lifts unfinished notes on the workbench, while the marsh path keeps its silence. `
+        .repeat(40)
+        .slice(0, 6000),
     ),
+    intentions: [
+      { id: 'walk', label: 'Walk the gate road' },
+      { id: 'wait', label: 'Wait and watch' },
+      { id: 'call', label: 'Call across the water' },
+      { id: 'read', label: 'Read the unfinished notes on the workbench' },
+      { id: 'close', label: 'Close the door against the salt wind' },
+      { id: 'turn', label: 'Turn back toward the lamps' },
+    ],
   },
 };

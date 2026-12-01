@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { BrowserContext, Page } from 'playwright';
+import { chromium, type BrowserContext, type Page } from 'playwright';
 import { createScriptedOpenings } from '@offscreen/story-engine/generations';
 import { scriptedOpeningPresentation } from '@offscreen/story-engine/generations';
 import { latestOpeningSchema } from '@offscreen/story-interface/openings';
@@ -128,121 +128,134 @@ async function proveA1(host: PxHost) {
     operationId: '',
     storyId: '',
   };
-  await withBrowserSession(PX_WEB_ORIGIN, host.b.cookie, async ({ context }) => {
-    const browserPuts: string[] = [];
-    context.on('request', (request) => {
-      const url = new URL(request.url());
-      if (
-        request.method() === 'PUT' &&
-        /^\/api\/web\/v1\/stories\/launch\/[^/]+$/.test(url.pathname)
-      ) {
-        browserPuts.push(url.pathname);
-      }
-    });
-    const page = await context.newPage();
-    await page.goto(`${PX_WEB_ORIGIN}/stories/new`);
-    await page.locator('#story-prompt').fill(prompt);
-    const putResponse = page.waitForResponse(
-      (r) =>
-        r.request().method() === 'PUT' &&
-        /\/api\/web\/v1\/stories\/launch\//.test(r.url()),
-      { timeout: 60_000 },
-    );
-    await page.getByRole('button', { name: 'Create story' }).click();
-    const response = await putResponse;
-    const operationId = new URL(response.url()).pathname.split('/').pop() ?? '';
-    const status = storyLaunchStatusSchema.parse(await response.json());
-    assert.equal(status.state, 'ready');
-    assert.equal(status.operationId, operationId);
-    assert.equal(status.sceneSequence, 1);
-    const link = page.getByRole('link', { name: 'Open first scene' });
-    await link.waitFor({ timeout: 30_000 });
-    out.operationId = operationId;
-    out.storyId = status.storyId;
-
-    // Real guarded GET returns the same status.
-    const got = await v1('GET', `/api/web/v1/stories/launch/${operationId}`, {
-      cookie: host.b.cookie,
-      tag: host.b.tag,
-    });
-    assert.equal(got.status, 200);
-    assert.deepEqual(storyLaunchStatusSchema.parse(got.json), status);
-
-    // Durable row + story + stored passage equals the original prompt.
-    const launchRows = await rows(
-      host,
-      'SELECT request_hash FROM story_launch WHERE owner_id = $1 AND operation_id = $2',
-      [host.b.id, operationId],
-    );
-    assert.equal(launchRows.length, 1, 'one launch row');
-    assert.equal(launchRows[0]?.['request_hash'], status.requestHash);
-    const stories = await rows(
-      host,
-      'SELECT id FROM story WHERE owner_id = $1',
-      [host.b.id],
-    );
-    assert.equal(stories.length, 1, 'one durable story');
-    assert.equal(stories[0]?.['id'], status.storyId);
-    const passages = await rows(
-      host,
-      'SELECT content_document_hash FROM story_passage WHERE story_id = $1 AND sequence = 1',
-      [status.storyId],
-    );
-    const hash = passages[0]?.['content_document_hash'];
-    assert.equal(typeof hash, 'string');
-    const stored = await host.storage.readSourcePassage(hash as string);
-    assert.equal(stored.content.paragraphs[0], prompt);
-
-    // Ready does not auto-navigate; pointer exists and carries this operation.
-    await delay(1_500);
-    assert.ok(new URL(page.url()).pathname.endsWith('/stories/new'));
-    const readPointer = (p: Page) =>
-      p.evaluate(
-        (key: string) => window.sessionStorage.getItem(key) as string | null,
-        pointerKey,
+  await withBrowserSession(
+    PX_WEB_ORIGIN,
+    host.b.cookie,
+    async ({ context }) => {
+      const browserPuts: string[] = [];
+      context.on('request', (request) => {
+        const url = new URL(request.url());
+        if (
+          request.method() === 'PUT' &&
+          /^\/api\/web\/v1\/stories\/launch\/[^/]+$/.test(url.pathname)
+        ) {
+          browserPuts.push(url.pathname);
+        }
+      });
+      const page = await context.newPage();
+      await page.goto(`${PX_WEB_ORIGIN}/stories/new`);
+      await page.locator('#story-prompt').fill(prompt);
+      const putResponse = page.waitForResponse(
+        (r) =>
+          r.request().method() === 'PUT' &&
+          /\/api\/web\/v1\/stories\/launch\//.test(r.url()),
+        { timeout: 60_000 },
       );
-    const raw = await readPointer(page);
-    assert.ok(raw, 'launch pointer present');
-    const pointer = JSON.parse(raw) as Record<string, unknown>;
-    assert.equal(pointer['operationId'], operationId);
-    assert.equal(pointer['viewerId'], host.b.id);
-    assert.ok(
-      pointer['requestHash'] === undefined ||
-        pointer['requestHash'] === status.requestHash,
-    );
+      await page.getByRole('button', { name: 'Create story' }).click();
+      const response = await putResponse;
+      const operationId =
+        new URL(response.url()).pathname.split('/').pop() ?? '';
+      const status = storyLaunchStatusSchema.parse(await response.json());
+      assert.equal(status.state, 'ready');
+      assert.equal(status.operationId, operationId);
+      assert.equal(status.sceneSequence, 1);
+      const link = page.getByRole('link', { name: 'Open first scene' });
+      await link.waitFor({ timeout: 30_000 });
+      out.operationId = operationId;
+      out.storyId = status.storyId;
 
-    // Modifier click opens a new tab and does not consume the pointer.
-    const [popup] = await Promise.all([
-      context.waitForEvent('page', { timeout: 15_000 }),
-      link.click({ modifiers: ['Control'] }),
-    ]);
-    await popup.close();
-    assert.equal(await readPointer(page), raw, 'pointer survives modifier click');
-    assert.ok(new URL(page.url()).pathname.endsWith('/stories/new'));
+      // Real guarded GET returns the same status.
+      const got = await v1('GET', `/api/web/v1/stories/launch/${operationId}`, {
+        cookie: host.b.cookie,
+        tag: host.b.tag,
+      });
+      assert.equal(got.status, 200);
+      assert.deepEqual(storyLaunchStatusSchema.parse(got.json), status);
 
-    // Ordinary same-tab Open navigates and removes the pointer only there.
-    await Promise.all([
-      page.waitForURL(`**/play/${status.storyId}`, { timeout: 30_000 }),
-      link.click(),
-    ]);
-    assert.equal(await readPointer(page), null, 'pointer removed on open');
+      // Durable row + story + stored passage equals the original prompt.
+      const launchRows = await rows(
+        host,
+        'SELECT request_hash FROM story_launch WHERE owner_id = $1 AND operation_id = $2',
+        [host.b.id, operationId],
+      );
+      assert.equal(launchRows.length, 1, 'one launch row');
+      assert.equal(launchRows[0]?.['request_hash'], status.requestHash);
+      const stories = await rows(
+        host,
+        'SELECT id FROM story WHERE owner_id = $1',
+        [host.b.id],
+      );
+      assert.equal(stories.length, 1, 'one durable story');
+      assert.equal(stories[0]?.['id'], status.storyId);
+      const passages = await rows(
+        host,
+        'SELECT content_document_hash FROM story_passage WHERE story_id = $1 AND sequence = 1',
+        [status.storyId],
+      );
+      const hash = passages[0]?.['content_document_hash'];
+      assert.equal(typeof hash, 'string');
+      const stored = await host.storage.readSourcePassage(hash as string);
+      assert.equal(stored.content.paragraphs[0], prompt);
 
-    // Revisit creation: no automatic second PUT.
-    await page.goto(`${PX_WEB_ORIGIN}/stories/new`);
-    await delay(1_500);
-    assert.equal(browserPuts.length, 1, 'browser issued exactly one launch PUT');
-    assert.equal(
-      host.observer.count((c) => c === 'v1:write:PUT:launch'),
-      1,
-      'server saw exactly one launch PUT',
-    );
-    const after = await rows(
-      host,
-      'SELECT id FROM story WHERE owner_id = $1',
-      [host.b.id],
-    );
-    assert.equal(after.length, 1, 'still one durable story');
-  });
+      // Ready does not auto-navigate; pointer exists and carries this operation.
+      await delay(1_500);
+      assert.ok(new URL(page.url()).pathname.endsWith('/stories/new'));
+      const readPointer = (p: Page) =>
+        p.evaluate(
+          (key: string) => window.sessionStorage.getItem(key) as string | null,
+          pointerKey,
+        );
+      const raw = await readPointer(page);
+      assert.ok(raw, 'launch pointer present');
+      const pointer = JSON.parse(raw) as Record<string, unknown>;
+      assert.equal(pointer['operationId'], operationId);
+      assert.equal(pointer['viewerId'], host.b.id);
+      assert.ok(
+        pointer['requestHash'] === undefined ||
+          pointer['requestHash'] === status.requestHash,
+      );
+
+      // Modifier click opens a new tab and does not consume the pointer.
+      const [popup] = await Promise.all([
+        context.waitForEvent('page', { timeout: 15_000 }),
+        link.click({ modifiers: ['Control'] }),
+      ]);
+      await popup.close();
+      assert.equal(
+        await readPointer(page),
+        raw,
+        'pointer survives modifier click',
+      );
+      assert.ok(new URL(page.url()).pathname.endsWith('/stories/new'));
+
+      // Ordinary same-tab Open navigates and removes the pointer only there.
+      await Promise.all([
+        page.waitForURL(`**/play/${status.storyId}`, { timeout: 30_000 }),
+        link.click(),
+      ]);
+      assert.equal(await readPointer(page), null, 'pointer removed on open');
+
+      // Revisit creation: no automatic second PUT.
+      await page.goto(`${PX_WEB_ORIGIN}/stories/new`);
+      await delay(1_500);
+      assert.equal(
+        browserPuts.length,
+        1,
+        'browser issued exactly one launch PUT',
+      );
+      assert.equal(
+        host.observer.count((c) => c === 'v1:write:PUT:launch'),
+        1,
+        'server saw exactly one launch PUT',
+      );
+      const after = await rows(
+        host,
+        'SELECT id FROM story WHERE owner_id = $1',
+        [host.b.id],
+      );
+      assert.equal(after.length, 1, 'still one durable story');
+    },
+  );
   return out;
 }
 
@@ -306,10 +319,14 @@ async function proveA2(host: PxHost, ready: { operationId: string }) {
   });
   assert.equal(parser.status, 409);
   assert.ok(!parser.text.includes(GUARD_REASON));
-  const mismatch = await v1('PUT', `/api/web/v1/stories/launch/${randomUUID()}`, {
-    ...base,
-    body: launchBody(randomUUID(), 'short'),
-  });
+  const mismatch = await v1(
+    'PUT',
+    `/api/web/v1/stories/launch/${randomUUID()}`,
+    {
+      ...base,
+      body: launchBody(randomUUID(), 'short'),
+    },
+  );
   assert.equal(mismatch.status, 409);
 
   // Wrong owner never observes B's receipt.
@@ -324,7 +341,9 @@ async function proveA2(host: PxHost, ready: { operationId: string }) {
   assert.equal(aPut.status, 404);
   assert.ok(!aPut.text.includes(GUARD_REASON));
   const mixed = await v1('GET', readyUrl, { cookie: a.cookie, tag: b.tag });
-  assert.ok(mixed.status >= 400, 'A cookie with B tag refused');
+  assert.equal(mixed.status, 409, 'A cookie with B tag is owner-changed');
+  assert.deepEqual(mixed.json, { code: 'web_owner_changed' });
+  assert.equal(mixed.tag, null, 'no replacement owner tag');
   assert.ok(!mixed.text.includes(GUARD_REASON));
   assert.ok(!mixed.text.includes(ready.operationId));
 
@@ -348,140 +367,235 @@ async function proveA3(host: PxHost) {
   );
   assert.equal(total[0]?.['n'], 150);
 
-  await withBrowserSession(PX_WEB_ORIGIN, host.a.cookie, async ({ context }) => {
-    const browser = observeBrowser(context);
-    const page = await context.newPage();
-    const playLinks = page.locator(`a[href^="/play/"]`);
-    const uniqueHrefs = async () =>
-      new Set(await playLinks.evaluateAll((els) => els.map((e: any) => e.getAttribute('href')))).size;
+  await withBrowserSession(
+    PX_WEB_ORIGIN,
+    host.a.cookie,
+    async ({ context }) => {
+      const browser = observeBrowser(context);
+      const page = await context.newPage();
+      const playLinks = page.locator(`a[href^="/play/"]`);
+      const uniqueHrefs = async () =>
+        new Set(
+          await playLinks.evaluateAll((els) =>
+            els.map((e: any) => e.getAttribute('href')),
+          ),
+        ).size;
 
-    host.observer.reset();
-    browser.reset();
-    await page.goto(`${PX_WEB_ORIGIN}/stories`);
-    await playLinks.first().waitFor({ timeout: 30_000 });
-    const expected = [20, 40, 60, 80, 100, 120, 140, 150];
-    assert.equal(await uniqueHrefs(), expected[0]);
-    const older = page.getByRole('button', { name: 'Older stories' });
-    for (const want of expected.slice(1)) {
-      await older.click();
-      const deadline = Date.now() + 30_000;
-      while ((await uniqueHrefs()) < want) {
-        assert.ok(Date.now() < deadline, `page growing to ${want}`);
-        await delay(100);
+      host.observer.reset();
+      browser.reset();
+      await page.goto(`${PX_WEB_ORIGIN}/stories`);
+      await playLinks.first().waitFor({ timeout: 30_000 });
+      const expected = [20, 40, 60, 80, 100, 120, 140, 150];
+      assert.equal(await uniqueHrefs(), expected[0]);
+      const older = page.getByRole('button', { name: 'Older stories' });
+      for (const want of expected.slice(1)) {
+        await older.click();
+        const deadline = Date.now() + 30_000;
+        while ((await uniqueHrefs()) < want) {
+          assert.ok(Date.now() < deadline, `page growing to ${want}`);
+          await delay(100);
+        }
+        assert.equal(await uniqueHrefs(), want);
       }
-      assert.equal(await uniqueHrefs(), want);
-    }
-    assert.equal(await older.count(), 0, 'no further pages');
-    assert.equal(
-      host.observer.count((c) => c === 'v1:list_stories_cursor' || c === 'legacy:list_stories_cursor'),
-      7,
-      'server saw exactly seven cursor list requests',
-    );
-    assert.ok(
-      host.observer.count((c) => c.endsWith(':list_stories_initial')) >= 1,
-      'SSR initial story list observed',
-    );
-    assert.ok(
-      host.observer.count((c) => c.endsWith(':list_drafts_initial')) >= 1,
-      'SSR initial draft list observed',
-    );
-    assert.equal(
-      browser.count((c) => c.endsWith(':list_stories_cursor')),
-      7,
-      'browser saw seven cursor list requests',
-    );
+      assert.equal(await older.count(), 0, 'no further pages');
+      assert.equal(
+        host.observer.count(
+          (c) =>
+            c === 'v1:list_stories_cursor' ||
+            c === 'legacy:list_stories_cursor',
+        ),
+        7,
+        'server saw exactly seven cursor list requests',
+      );
+      assert.ok(
+        host.observer.count((c) => c.endsWith(':list_stories_initial')) >= 1,
+        'SSR initial story list observed',
+      );
+      assert.ok(
+        host.observer.count((c) => c.endsWith(':list_drafts_initial')) >= 1,
+        'SSR initial draft list observed',
+      );
+      assert.equal(
+        browser.count((c) => c.endsWith(':list_stories_cursor')),
+        7,
+        'browser saw seven cursor list requests',
+      );
 
-    // Scroll, hover and focus every loaded row link, then wait a bounded window.
-    const links = page.locator('main a[href^="/play/"], main a[href^="/stories/"]');
-    const linkCount = await links.count();
-    for (let i = 0; i < linkCount; i++) {
-      const link = links.nth(i);
-      await link.scrollIntoViewIfNeeded();
-      await link.hover();
-      await link.focus();
-    }
-    await delay(2_000);
-    const serverDetail = host.observer.count(isDetail);
-    const browserDetail = browser.count(isDetail);
-    assert.equal(
-      serverDetail,
-      0,
-      `zero server detail requests (observed ${JSON.stringify(host.observer.snapshot())})`,
-    );
-    assert.equal(
-      browserDetail,
-      0,
-      `zero browser detail/RSC requests (observed ${JSON.stringify(browser.snapshot())})`,
-    );
+      // Scroll, hover and focus every loaded row link, then wait a bounded window.
+      const links = page.locator(
+        'main a[href^="/play/"], main a[href^="/stories/"]',
+      );
+      const linkCount = await links.count();
+      for (let i = 0; i < linkCount; i++) {
+        const link = links.nth(i);
+        await link.scrollIntoViewIfNeeded();
+        await link.hover();
+        await link.focus();
+      }
+      await delay(2_000);
+      const serverDetail = host.observer.count(isDetail);
+      const browserDetail = browser.count(isDetail);
+      assert.equal(
+        serverDetail,
+        0,
+        `zero server detail requests (observed ${JSON.stringify(host.observer.snapshot())})`,
+      );
+      assert.equal(
+        browserDetail,
+        0,
+        `zero browser detail/RSC requests (observed ${JSON.stringify(browser.snapshot())})`,
+      );
 
-    // Positive control: deliberate Open of the real scripted story.
-    host.observer.reset();
-    browser.reset();
-    await page
-      .locator(`a[href="/play/${scripted.storyId}"]`)
-      .getByText('', { exact: false })
-      .first()
-      .waitFor({ state: 'attached' });
-    const open = page
-      .getByRole('link', { name: 'Enter story' })
-      .and(page.locator(`a[href="/play/${scripted.storyId}"]`));
-    await open.first().scrollIntoViewIfNeeded();
-    await Promise.all([
-      page.waitForURL(`**/play/${scripted.storyId}`, { timeout: 30_000 }),
-      open.first().click(),
-    ]);
-    await page
-      .getByRole('heading', { name: scriptedTitle, level: 1 })
-      .waitFor({ timeout: 30_000 });
-    assert.ok(browser.count((c) => c.startsWith('play')) >= 1, 'browser observer saw /play');
-    assert.ok(
-      host.observer.count((c) => c.includes('detail_stories')) >= 1,
-      'server observer saw story detail after deliberate Open',
-    );
+      // Positive control: deliberate Open of the real scripted story.
+      host.observer.reset();
+      browser.reset();
+      const open = page
+        .getByRole('link', { name: 'Enter story' })
+        .and(page.locator(`a[href="/play/${scripted.storyId}"]`));
+      await open.first().scrollIntoViewIfNeeded();
+      await Promise.all([
+        page.waitForURL(`**/play/${scripted.storyId}`, { timeout: 30_000 }),
+        open.first().click(),
+      ]);
+      await page
+        .getByRole('heading', { name: scriptedTitle, level: 1 })
+        .waitFor({ timeout: 30_000 });
+      assert.ok(
+        browser.count((c) => c.startsWith('play')) >= 1,
+        'browser observer saw /play',
+      );
+      assert.ok(
+        host.observer.count((c) => c.includes('detail_stories')) >= 1,
+        'server observer saw story detail after deliberate Open',
+      );
 
-    // Direct API control (additional only).
-    const mark = host.observer.count((c) => c.includes('detail_stories'));
-    const direct = await v1('GET', `/api/web/v1/stories/${scripted.storyId}`, {
-      cookie: host.a.cookie,
-      tag: host.a.tag,
-    });
-    assert.equal(direct.status, 200);
-    assert.equal(host.observer.count((c) => c.includes('detail_stories')), mark + 1);
+      // Direct API control (additional only).
+      const mark = host.observer.count((c) => c.includes('detail_stories'));
+      const direct = await v1(
+        'GET',
+        `/api/web/v1/stories/${scripted.storyId}`,
+        {
+          cookie: host.a.cookie,
+          tag: host.a.tag,
+        },
+      );
+      assert.equal(direct.status, 200);
+      assert.equal(
+        host.observer.count((c) => c.includes('detail_stories')),
+        mark + 1,
+      );
 
-    // A error -> B: missing owned UUID, then valid story under the same owner.
-    await page.goto(`${PX_WEB_ORIGIN}/play/${randomUUID()}`);
-    assert.equal(await page.getByRole('heading', { name: scriptedTitle, level: 1 }).count(), 0);
-    await page.goto(`${PX_WEB_ORIGIN}/play/${scripted.storyId}`);
-    await page
-      .getByRole('heading', { name: scriptedTitle, level: 1 })
-      .waitFor({ timeout: 30_000 });
+      // A error -> B: missing owned UUID, then valid story under the same owner.
+      await page.goto(`${PX_WEB_ORIGIN}/play/${randomUUID()}`);
+      assert.equal(
+        await page
+          .getByRole('heading', { name: scriptedTitle, level: 1 })
+          .count(),
+        0,
+      );
+      await page.goto(`${PX_WEB_ORIGIN}/play/${scripted.storyId}`);
+      await page
+        .getByRole('heading', { name: scriptedTitle, level: 1 })
+        .waitFor({ timeout: 30_000 });
 
-    // Back/forward preservation.
-    await page.goto(`${PX_WEB_ORIGIN}/stories`);
-    await page.goBack();
-    await page.waitForURL(`**/play/${scripted.storyId}`);
-    await page.goForward();
-    await page.waitForURL('**/stories');
+      // Journal / Now explicit switches, focus, inert panels, back/forward.
+      const journalPanel = page.locator('#story-journal');
+      const nowPanel = page.locator('#story-frame-now');
+      const activeId = () =>
+        page.evaluate(() => window.document.activeElement?.id ?? '');
+      await page.getByRole('link', { name: 'Journal', exact: true }).click();
+      await page.waitForURL('**#story-journal');
+      await journalPanel.waitFor({ state: 'visible' });
+      assert.equal(
+        await nowPanel.isHidden(),
+        true,
+        'Now hidden in Journal mode',
+      );
+      assert.equal(
+        await nowPanel.evaluate((e: any) => e.inert),
+        true,
+        'Now inert',
+      );
+      assert.equal(
+        await activeId(),
+        'story-journal-heading',
+        'explicit switch focuses Journal heading',
+      );
+      await page.getByRole('link', { name: 'Now', exact: true }).click();
+      await page.waitForURL('**#story-frame-now');
+      await nowPanel.waitFor({ state: 'visible' });
+      assert.equal(
+        await journalPanel.isHidden(),
+        true,
+        'Journal hidden in Now mode',
+      );
+      assert.equal(
+        await journalPanel.evaluate((e: any) => e.inert),
+        true,
+        'Journal inert',
+      );
+      await page.goBack();
+      await journalPanel.waitFor({ state: 'visible' });
+      assert.notEqual(
+        await activeId(),
+        'story-journal-heading',
+        'back does not steal focus',
+      );
+      await page.goForward();
+      await nowPanel.waitFor({ state: 'visible' });
 
-    // Legacy routes reachable (draft detail, story preview).
-    const draft = await page.goto(`${PX_WEB_ORIGIN}/stories/${scripted.draftId}`);
-    assert.ok(draft && draft.status() < 500, 'legacy draft route reachable');
-    const preview = await page.goto(
-      `${PX_WEB_ORIGIN}/stories/${scripted.storyId}/preview`,
-    );
-    assert.ok(preview && preview.status() < 500, 'legacy preview route reachable');
+      // Direct My Stories hash: library renders without detail reads.
+      host.observer.reset();
+      await page.goto(`${PX_WEB_ORIGIN}/stories#my-stories`);
+      await page
+        .locator('a[href^="/play/"]')
+        .first()
+        .waitFor({ timeout: 30_000 });
+      assert.equal(new URL(page.url()).hash, '#my-stories');
+      assert.equal(
+        host.observer.count(isDetail),
+        0,
+        'direct hash issues no detail read',
+      );
+      await page.goto(`${PX_WEB_ORIGIN}/play/${scripted.storyId}`);
+      await page.getByRole('link', { name: 'My Stories' }).click();
+      await page.waitForURL('**/stories#my-stories');
 
-    // Public demo unchanged and without private chrome (cookie-less context).
-    const anonymous = await context.browser()!.newContext();
-    try {
-      const demoPage = await anonymous.newPage();
-      const demo = await demoPage.goto(`${PX_WEB_ORIGIN}/demo`);
-      assert.equal(demo?.status(), 200);
-      assert.equal(await demoPage.getByRole('button', { name: /sign out/i }).count(), 0);
-    } finally {
-      await anonymous.close();
-    }
-  });
+      // Back/forward preservation.
+      await page.goto(`${PX_WEB_ORIGIN}/stories`);
+      await page.goBack();
+      await page.waitForURL(`**/play/${scripted.storyId}`);
+      await page.goForward();
+      await page.waitForURL('**/stories');
+
+      // Legacy routes reachable (draft detail, story preview).
+      const draft = await page.goto(
+        `${PX_WEB_ORIGIN}/stories/${scripted.draftId}`,
+      );
+      assert.ok(draft && draft.status() < 500, 'legacy draft route reachable');
+      const preview = await page.goto(
+        `${PX_WEB_ORIGIN}/stories/${scripted.storyId}/preview`,
+      );
+      assert.ok(
+        preview && preview.status() < 500,
+        'legacy preview route reachable',
+      );
+
+      // Public demo unchanged and without private chrome (cookie-less context).
+      const anonymous = await context.browser()!.newContext();
+      try {
+        const demoPage = await anonymous.newPage();
+        const demo = await demoPage.goto(`${PX_WEB_ORIGIN}/demo`);
+        assert.equal(demo?.status(), 200);
+        assert.equal(
+          await demoPage.getByRole('button', { name: /sign out/i }).count(),
+          0,
+        );
+      } finally {
+        await anonymous.close();
+      }
+    },
+  );
 }
 
 test(
@@ -498,5 +612,228 @@ test(
       await proveA2(host, ready);
       await proveA3(host);
     });
+  },
+);
+
+// ---------------------------------------------------------------- B (10/T02)
+// Rendered PlayerStoryFrame fixtures from a built, owner-served Storybook on
+// 127.0.0.1:6006. No DB or app host. Automated axe is NOT RUN (no direct dependency).
+
+const STORYBOOK = 'http://127.0.0.1:6006';
+const FIXTURES = [
+  'no-direction',
+  'published-subset',
+  'rich-v1',
+  'long-reader',
+] as const;
+const VIEWPORTS = [320, 375, 768, 1440] as const;
+
+/** In-page measurement; runs in the browser, returns plain data only. */
+function measureInPage(): any {
+  const doc = window.document;
+  const parse = (c: string): any[] => {
+    const m: any = c.match(/rgba?\(([^)]+)\)/);
+    if (!m) return [0, 0, 0, 0];
+    const p = m[1]
+      .split(/[ ,/]+/)
+      .filter(Boolean)
+      .map(Number) as any[];
+    return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1];
+  };
+  const lum = (r: number, g: number, b: number) => {
+    const f = (v: number) => {
+      const x = v / 255;
+      return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const background = (el: any) => {
+    // Composite ancestors' backgrounds over an opaque white fallback.
+    const layers: any[] = [];
+    for (let n = el; n; n = n.parentElement) {
+      const c = parse(window.getComputedStyle(n).backgroundColor);
+      if (c[3] > 0) layers.push(c);
+      if (c[3] >= 1) break;
+    }
+    let base: any[] = [255, 255, 255];
+    for (const c of layers.reverse()) {
+      base = [0, 1, 2].map((i) => c[i] * c[3] + base[i] * (1 - c[3]));
+    }
+    return base;
+  };
+  const ratio = (fg: any[], bg: any[]) => {
+    const a = lum(fg[0], fg[1], fg[2]);
+    const b = lum(bg[0], bg[1], bg[2]);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  };
+  const text = (sel: string) => {
+    const el = doc.querySelector(sel);
+    if (!el) return null;
+    const bg: any[] = background(el);
+    const fg = parse(window.getComputedStyle(el).color);
+    const blended = [0, 1, 2].map((i) => fg[i] * fg[3] + bg[i] * (1 - fg[3]));
+    return ratio(blended, bg);
+  };
+  const root = doc.documentElement;
+  const durations = Array.from(doc.querySelectorAll('*')).map((e: any) => {
+    const s = window.getComputedStyle(e);
+    return Math.max(
+      ...String(s.animationDuration)
+        .split(',')
+        .map((v: string) => parseFloat(v) * (v.includes('ms') ? 0.001 : 1)),
+      ...String(s.transitionDuration)
+        .split(',')
+        .map((v: string) => parseFloat(v) * (v.includes('ms') ? 0.001 : 1)),
+    );
+  });
+  return {
+    overflowX: root.scrollWidth - window.innerWidth,
+    now: text('#story-frame-now p'),
+    nav: text('.player-story-frame__nav a'),
+    choice: text('#story-frame-now button'),
+    maxDurationSeconds: Math.max(0, ...durations),
+    choiceButtons: doc.querySelectorAll('#story-frame-now button').length,
+    paragraphs: doc.querySelectorAll('#story-frame-now p').length,
+    journalHidden: doc.querySelector('#story-journal')?.hidden === true,
+    journalInert: doc.querySelector('#story-journal')?.inert === true,
+    errorDisplay: doc.body.classList.contains('sb-show-errordisplay'),
+  };
+}
+
+async function focusReport(page: Page) {
+  const out: Array<{
+    id: string;
+    outline: string;
+    ratio: number;
+    inJournal: boolean;
+  }> = [];
+  await page.evaluate(() => window.document.body.focus());
+  for (let i = 0; i < 30; i++) {
+    await page.keyboard.press('Tab');
+    out.push(
+      await page.evaluate(() => {
+        const el: any = window.document.activeElement;
+        const s = window.getComputedStyle(el);
+        return {
+          id: String(el?.id ?? ''),
+          outline: `${s.outlineStyle}/${s.outlineWidth}`,
+          ratio: 0,
+          inJournal: Boolean(el?.closest?.('#story-journal')),
+        };
+      }),
+    );
+  }
+  return out;
+}
+
+test(
+  'PX-E1-10 T02: rendered PlayerStoryFrame layout and accessibility',
+  {
+    timeout: 600_000,
+    skip: enabled
+      ? false
+      : 'NOT RUN: OFFSCREEN_PX_E1_DISPOSABLE=1 not set (owner serves built Storybook on 127.0.0.1:6006; skip is not PASS)',
+  },
+  async (t) => {
+    t.diagnostic(
+      'NOT RUN: automated axe (no direct axe dependency; owner manual proof)',
+    );
+    t.diagnostic(
+      'NOT RUN: same-ID refresh focus and new-passage notice (no dynamic fixture)',
+    );
+    const browser = await chromium.launch();
+    try {
+      for (const fixture of FIXTURES) {
+        for (const width of VIEWPORTS) {
+          await t.test(`${fixture} @${width}`, async () => {
+            const context = await browser.newContext({
+              viewport: { width, height: 800 },
+            });
+            try {
+              const page = await context.newPage();
+              await page.goto(
+                `${STORYBOOK}/iframe.html?id=px-playerstoryframe--${fixture}&viewMode=story`,
+              );
+              await page
+                .locator('.player-story-frame')
+                .waitFor({ timeout: 30_000 });
+              const m = await page.evaluate(measureInPage);
+              assert.equal(
+                m.errorDisplay,
+                false,
+                'fixture loaded, not an error',
+              );
+              assert.ok(
+                m.overflowX <= 1,
+                `no horizontal overflow (${m.overflowX})`,
+              );
+              assert.equal(
+                m.journalHidden && m.journalInert,
+                true,
+                'Journal hidden and inert',
+              );
+              for (const key of ['now', 'nav', 'choice'] as const) {
+                assert.ok(
+                  m[key] === null || m[key] >= 4.5,
+                  `${key} contrast ${m[key]}`,
+                );
+              }
+              if (fixture === 'long-reader') {
+                assert.ok(m.paragraphs >= 10, 'ten long paragraphs');
+                assert.ok(m.choiceButtons >= 6, 'six choices');
+              }
+              // Enlarged text: no horizontal overflow at 200 percent root size.
+              await page.addStyleTag({
+                content: 'html{font-size:200% !important}',
+              });
+              const big = await page.evaluate(measureInPage);
+              assert.ok(
+                big.overflowX <= 1,
+                `no overflow at enlarged text (${big.overflowX})`,
+              );
+              await page.addStyleTag({
+                content: 'html{font-size:100% !important}',
+              });
+
+              // Keyboard: Journal content is never tabbable while hidden.
+              const focus = await focusReport(page);
+              assert.equal(
+                focus.some((f) => f.inJournal),
+                false,
+                'inert Journal not tabbable',
+              );
+              t.diagnostic(
+                `${fixture}@${width} ${JSON.stringify({ now: m.now, nav: m.nav, choice: m.choice })}`,
+              );
+
+              // Reduced motion.
+              await page.emulateMedia({ reducedMotion: 'reduce' });
+              const reduced = await page.evaluate(measureInPage);
+              assert.ok(
+                reduced.maxDurationSeconds <= 0.1,
+                `reduced motion durations ${reduced.maxDurationSeconds}`,
+              );
+              // Forced colors: text stays distinguishable and layout holds.
+              await page.emulateMedia({
+                forcedColors: 'active',
+                reducedMotion: 'no-preference',
+              });
+              const forced = await page.evaluate(measureInPage);
+              assert.ok(forced.overflowX <= 1);
+              assert.ok(
+                forced.now === null || forced.now >= 4.5,
+                `forced-colors contrast ${forced.now}`,
+              );
+              const shot = await page.screenshot({ fullPage: false });
+              assert.ok(shot.byteLength > 0 && shot.byteLength < 5_000_000);
+            } finally {
+              await context.close();
+            }
+          });
+        }
+      }
+    } finally {
+      await browser.close();
+    }
   },
 );
