@@ -13,4 +13,6 @@ Task-specific exact read route:
 - `packages/domain/campaign-authority/FIXTURE.md §2`
 - `packages/domain/campaign-authority/PLAYER-SEAM.md §3`
 
+- CONSTRUCTION §§4.1,6.2–6.3; joined `test/native/faults.mjs` closed point API, B06-prep/B08-prep recovery helper and exact initial-selector-commit barrier.
+
 Do not treat planned file names as existing source at planning revision. Verify joined predecessor symbols before dispatch; preserve unrelated current registry/migration work. Material mismatch returns to planner.

@@ -1,0 +1,3 @@
+# FPC-D04 E1 readiness corrective planning
+
+Owner directed one coordinated H01–H04 correction after persisted Pass 01 at `e6ee6c126c5f50df615ab4612613d14690f8920b`; preserve 13 unaffected dispositions, ratified `d393d956244753659401d019780fb7005a36d4c4`, real gates and deferred M01. Selected provisional/canonical migration custody, private ordinary/recovery preparation fence, actual test-local query/IPC ABI, populated prefix upgrade and separate fresh-install proof. [Correction](../../../changes/open/campaign-scene-authority/readiness/corrective-pass-01.md). 20 Changes/47 tasks, source/native NOT RUN, no commission/spend. Next focused independent Pass 02 at exact published candidate. No shared daily/index edit.

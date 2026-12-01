@@ -1,6 +1,6 @@
 # D04-E1-20 | Native dispatch, terminal and recovery custody scenarios
 
-**Status: PROPOSED — independent readiness and explicit commission pending.** One independently joinable source Change, 2 task cards. Owner-ratified isolated E1 `d393d956244753659401d019780fb7005a36d4c4`, planner baseline `63b593469dcb47fbbb4962308df94767f7e1c618`. Target `implementation/campaign-scene-authority`; branch `change/d04-e1-20-custody-proof` only on later commission. [Group register](../README.md) · [Construction](../CONSTRUCTION.md) · [Source map](SOURCE-MAP.md) · [Task cards](TASKS.md) · [Proof](PROOF.md).
+**Status: CORRECTED PROPOSED — H03/H02 proof author correction; independent Pass 02 and explicit commission pending.** One independently joinable source Change, 2 task cards. Owner-ratified isolated E1 `d393d956244753659401d019780fb7005a36d4c4`, planner baseline `63b593469dcb47fbbb4962308df94767f7e1c618`. Target `implementation/campaign-scene-authority`; branch `change/d04-e1-20-custody-proof` only on later commission. [Group register](../README.md) · [Construction](../CONSTRUCTION.md) · [Source map](SOURCE-MAP.md) · [Task cards](TASKS.md) · [Proof](PROOF.md).
 
 Outcome: Native dispatch, terminal and recovery custody scenarios. Predecessors: D04-E1-16, D04-E1-17; inspect their joined source postconditions and actual target HEAD before dispatch. One parent, serial task cards; do not redesign, commission successors or run native qualification. No shared file writer outside this Change except normal serialized target join; separate worktree/build outputs.
 

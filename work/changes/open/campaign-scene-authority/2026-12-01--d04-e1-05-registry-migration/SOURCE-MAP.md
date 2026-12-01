@@ -20,4 +20,6 @@ Task-specific exact read route:
 - `tools/db-migrations/drizzle.config.ts`
 - `packages/db/migrations/meta/_journal.json`
 
+- CONSTRUCTION §2.1; `tools/db-migrations/scripts/check-history.mjs::validateHistory`, `check-schema.mjs::checkSchema`, `review-change.mjs::runCli`; actual journal and registry. Provisional Change receipt / separate canonical integration custodian.
+
 Do not treat planned file names as existing source at planning revision. Verify joined predecessor symbols before dispatch; preserve unrelated current registry/migration work. Material mismatch returns to planner.

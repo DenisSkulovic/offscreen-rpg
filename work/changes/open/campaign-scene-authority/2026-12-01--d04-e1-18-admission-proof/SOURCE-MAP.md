@@ -14,4 +14,6 @@ Task-specific exact read route:
 - `packages/domain/campaign-authority/PLAYER-SEAM.md §3`
 - `packages/domain/campaign-authority/PHYSICAL.md §4`
 
+- CONSTRUCTION §§6.1–6.3; joined `test/native/database.mjs::applySelectedHistory` setup receipt and `faults.mjs` named point ABI; exact original source sentinel anchors in §6.1.
+
 Do not treat planned file names as existing source at planning revision. Verify joined predecessor symbols before dispatch; preserve unrelated current registry/migration work. Material mismatch returns to planner.

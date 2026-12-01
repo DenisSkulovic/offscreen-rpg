@@ -16,4 +16,6 @@ Task-specific exact read route:
 - `packages/domain/campaign-authority/FIXTURE.md §§2–3`
 - `packages/domain/campaign-authority/test/fixture/membership.ts`
 
+- CONSTRUCTION §4.1; CUSTODY §4.1/4.2/4.4; `server/result.ts::preparePublicationLocked` internal typed helper and ordinary wrapper, `server/ports.ts` existing opaque ctx (no extra write owner).
+
 Do not treat planned file names as existing source at planning revision. Verify joined predecessor symbols before dispatch; preserve unrelated current registry/migration work. Material mismatch returns to planner.

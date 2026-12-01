@@ -7,6 +7,7 @@ Baseline `63b593469dcb47fbbb4962308df94767f7e1c618`. [Inspected source and owner
 - `packages/domain/campaign-authority/test/native/run.mjs`
 - `packages/domain/campaign-authority/test/native/faults.mjs`
 - `packages/domain/campaign-authority/test/native/child.mjs`
+- `packages/domain/campaign-authority/test/native/faults.test.mjs`
 
 Task-specific exact read route:
 
@@ -20,5 +21,7 @@ Task-specific exact read route:
 - `packages/db/test/database.integration.ts`
 - `packages/db/src/transaction/attempt.ts`
 - `packages/domain/campaign-authority/test/fixture/origin.ts`
+
+- CONSTRUCTION §§6.1–6.3; actual `packages/db/src/migrations/{journal,applied-ledger,runner}.ts`, `packages/story-persistence/src/stories.ts`, `packages/db/test/wr05s-scene-checkpoint-schema.integration.ts`, `packages/db/src/connection/admission.ts`; `test/native/faults.test.mjs` (new offline test owner).
 
 Do not treat planned file names as existing source at planning revision. Verify joined predecessor symbols before dispatch; preserve unrelated current registry/migration work. Material mismatch returns to planner.

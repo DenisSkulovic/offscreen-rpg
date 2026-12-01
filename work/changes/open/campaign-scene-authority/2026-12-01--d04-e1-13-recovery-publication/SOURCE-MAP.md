@@ -19,4 +19,6 @@ Task-specific exact read route:
 - `packages/domain/campaign-authority/PHYSICAL.md §§3–4`
 - `packages/domain/campaign-authority/test/fixture/adoption.ts`
 
+- CONSTRUCTION §4.1; `server/result.ts::preparePublicationLocked` (read/import only, joined 12), CUSTODY §4.1/4.4, `server/recovery.ts::prepareRecoveryPublication`, `server/opening-driver.ts::admitOpeningRecovery`; explicit private wrapper and capability state; no result.ts edits.
+
 Do not treat planned file names as existing source at planning revision. Verify joined predecessor symbols before dispatch; preserve unrelated current registry/migration work. Material mismatch returns to planner.

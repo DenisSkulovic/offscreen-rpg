@@ -14,4 +14,6 @@ Task-specific exact read route:
 - `packages/domain/campaign-authority/test/fixture/origin.ts`
 - `packages/domain/campaign-authority/test/native/child.mjs`
 
+- CONSTRUCTION §§4.1,6.2–6.3; joined `test/native/faults.mjs`, exact original registered child and selected permit prep/final point ABI.
+
 Do not treat planned file names as existing source at planning revision. Verify joined predecessor symbols before dispatch; preserve unrelated current registry/migration work. Material mismatch returns to planner.
