@@ -257,6 +257,68 @@ export function copyHistoricalPrefix(migrationsDir, tmpRoot = tmpdir()) {
 // ---- owned-object registry for admin-only transitions ----
 const OWNED = new WeakSet();
 export const isOwnedFixture = (o) => typeof o === 'object' && o !== null && OWNED.has(o);
+const storytellerSchema = lazy('../../../../../packages/story-persistence/dist/src/storyteller.js');
+/** Module-private: exact admitted owned object -> frozen seed witness bound to DB/OID/run/source SHA. */
+const WITNESS = new WeakMap();
+const SEED_KEYS = ['userId', 'generationId', 'accountId', 'runId', 'attemptId', 'externalId'];
+const isSeedWitness = (w) => typeof w === 'object' && w !== null && SEED_KEYS.every((k) => typeof w[k] === 'string' && w[k] !== '') && Number.isSafeInteger(w.dispatchAtMs);
+
+/** Verifier checking the locked original rows against the INDEPENDENT seed witness; only the row digest is row-derived. */
+export function createSeedWitnessVerifier(w, bind) {
+  return (input) => {
+    try {
+      const F = HISTORICAL_FACT; const { attempt: a, generation: g, operation: o } = input.row;
+      const ok = input.legacyAttemptId === w.attemptId && a.id === w.attemptId && a.generationId === w.generationId && g.id === w.generationId
+        && g.ownerId === w.userId && g.attemptId === w.attemptId && g.state === 'succeeded'
+        && o !== null && o.generationId === w.generationId && o.accountId === w.accountId && o.runId === w.runId && o.ownerId === w.userId
+        && o.state === 'complete' && o.dispatchedRounds === 1 && o.consumedInputTokens === 2000 && o.consumedGeneratedTokens === 166 && BigInt(o.consumedMicrousd) === 400n
+        && a.accountId === w.accountId && a.runId === w.runId && a.ownerId === w.userId && a.providerId === w.externalId && a.state === 'settled'
+        && BigInt(a.chargedMicrousd) === BigInt(F.chargedMicrousd) && a.promptTokens === F.promptTokens && a.completionTokens === F.completionTokens && a.totalTokens === F.totalTokens
+        && a.requestedModel === F.model && a.requestedProvider === F.provider && a.policy?.routeId === F.routeId && a.purpose === 'writer-mission.v1'
+        && a.dispatchedAt instanceof Date && a.dispatchedAt.getTime() === w.dispatchAtMs;
+      if (!ok) return { kind: 'unproved' };
+      return { kind: 'payable', evidence: {
+        legacyAttemptId: w.attemptId, originalRowDigest: input.originalRowDigest,
+        classification: { capability: 'text.generate', route: F.routeId, model: F.model, provider: F.provider, purpose: 'writer-mission.v1', accountId: w.accountId, storyId: null },
+        dispatchAtMs: w.dispatchAtMs,
+        actual: { requests: '1', input_tokens: String(F.promptTokens), generated_tokens: String(F.completionTokens), microusd: String(F.chargedMicrousd), background_jobs: '0' },
+        provenanceDigest: createHash('sha256').update(`seed-witness:${bind.runId}:${bind.databaseOid}:${bind.database}:${bind.sourceSha}:${w.attemptId}:${input.originalRowDigest}`).digest('hex'),
+        issuer: F.issuer, externalGenerationId: w.externalId } };
+    } catch { return { kind: 'unproved' }; }
+  };
+}
+async function readSeedFacts({ adminDatabase, witness, verifier }) {
+  const db = await import('@offscreen/db');
+  const { resolveLegacyFactLocked } = legacyCutover();
+  const { storytellerAttempt } = storytellerSchema();
+  return adminDatabase.transaction(ADMIN_POLICY, async (tx) => {
+    await db.acquireTransactionAdvisoryLock(tx, LEGACY_ADVISORY_LOCK_KEY);
+    const all = await tx.select().from(storytellerAttempt).limit(2);
+    if (all.length !== 1 || all[0].id !== witness.attemptId) throw fail('seed-witness-invalid');
+    const r = await resolveLegacyFactLocked(tx, all[0], verifier);
+    if (r.kind !== 'ok') throw fail('seed-witness-invalid');
+    return r.value;
+  });
+}
+async function captureSeedEvidence({ adminDatabase, witness, bind }) {
+  const v = await readSeedFacts({ adminDatabase, witness, verifier: createSeedWitnessVerifier(witness, bind) });
+  return Object.freeze({ evidence: v.evidence, originalRowDigest: v.originalRowDigest });
+}
+async function readSeedDigest({ adminDatabase, witness, bind }) {
+  return (await readSeedFacts({ adminDatabase, witness, verifier: createSeedWitnessVerifier(witness, bind) })).originalRowDigest;
+}
+/**
+ * The exact frozen verifier for an admitted owned object. The witness must exist, belong to the exact object and still match its
+ * DB/OID/run/source binding; an empty or missing witness never yields a verifier.
+ */
+export function frozenLegacyVerifierFor(owned) {
+  if (!isOwnedFixture(owned)) throw fail('not-owned-fixture');
+  const w = WITNESS.get(owned);
+  if (!w) throw fail('seed-witness-missing');
+  if (w.runId !== owned.runId || w.sourceSha !== owned.sourceSha || w.database !== owned.database || w.databaseOid !== owned.databaseOid
+    || w.evidence?.legacyAttemptId !== w.attemptId || w.evidence?.originalRowDigest !== w.originalRowDigest) throw fail('seed-witness-crossed');
+  return legacyCutover().createLegacyFactVerifier([w.evidence]);
+}
 
 /**
  * Acquire resource only after admission. deps:
@@ -343,11 +405,24 @@ export async function createFixtureDb(admission, deps) {
     const seeded = await (deps.seedHistorical ?? seedHistoricalFixture)(q, { runId });
     const before = await snapshotLegacy(q);
     checkpoint();
+    const conn0 = (user, password) => ({ host: res.host, port: res.port, database: res.database, user, password });
+    const adminDatabase = trackDisposable(registry, 'managed-database', 'admin', deps.createDatabase(toDatabaseConfig(conn0(res.adminRole, plan.credentials.adminPassword)), () => {}), 'close');
+    // Positive evidence exists only for a real seed witness read back from the actual original rows (before the migration append).
+    // A fake setup seam without a witness yields none, and effects then refuse.
+    const seedEvidence = isSeedWitness(seeded)
+      ? await captureSeedEvidence({ adminDatabase, witness: seeded, bind: { runId, databaseOid: dbOid, database: res.database, sourceSha: deps.sourceSha } })
+      : null;
+    checkpoint();
     await deps.applyMigrations(migCfg, deps.migrationsDir);
     journal.append({ event: 'full-applied' });
     checkpoint();
     // verify prefix identities preserved after append
-    if (JSON.stringify(before) !== JSON.stringify(await snapshotLegacy(q))) throw fail('historical-rows-changed');
+    const after = await snapshotLegacy(q);
+    compareHistoricalSnapshots(before, after);
+    if (seedEvidence !== null) {
+      const again = await readSeedDigest({ adminDatabase, witness: seeded, bind: { runId, databaseOid: dbOid, database: res.database, sourceSha: deps.sourceSha } });
+      if (again !== seedEvidence.originalRowDigest) throw fail('historical-rows-changed');
+    }
     for (const stmt of buildRoleGrantStatements({ database: res.database, runtimePassword: rp, operatorPassword: op })) await adminClient.query(stmt);
     journal.append({ event: 'roles-created' });
     checkpoint();
@@ -357,15 +432,16 @@ export async function createFixtureDb(admission, deps) {
       migrationAdminRole: res.runtimeRole, adminRole: res.adminRole,
     });
     OWNED.add(owned);
+    if (seedEvidence !== null) WITNESS.set(owned, Object.freeze({ runId, databaseOid: dbOid, database: res.database, sourceSha: deps.sourceSha, attemptId: seeded.attemptId, evidence: seedEvidence.evidence, originalRowDigest: seedEvidence.originalRowDigest }));
     const adminConn = conn(res.adminRole, plan.credentials.adminPassword);
     const roleConn = {
       runtime: conn(RUNTIME_ROLE, rp),
       operator: conn(OPERATOR_ROLE, op),
     };
     return Object.freeze({
-      owned, seeded, historicalBefore: before, prefix: { tags: prefix.prefixTags, next: prefix.nextTag },
+      owned, seeded, historicalPrefix: before, historicalBefore: after, prefix: { tags: prefix.prefixTags, next: prefix.nextTag },
       q, adminClient,
-      adminDatabase: trackDisposable(registry, 'managed-database', 'admin', deps.createDatabase(toDatabaseConfig(adminConn), () => {}), 'close'),
+      adminDatabase,
       database: (role, opts = {}) => trackDisposable(registry, 'managed-database', role, deps.createDatabase(toDatabaseConfig(roleConn[role], opts), () => {}), 'close'),
       roleConn: (role) => Object.freeze({ ...roleConn[role] }),
       pool: (role) => trackDisposable(registry, 'pool', role, new deps.Pool({ ...roleConn[role], max: 1 }), 'end'),
@@ -387,13 +463,29 @@ export async function createFixtureDb(admission, deps) {
   }
 }
 
+async function readSnapshotRows(q, text) {
+  let rows;
+  try { rows = await q(text); } catch { throw fail('snapshot-read-failed'); }
+  if (!Array.isArray(rows)) throw fail('snapshot-read-failed');
+  return rows;
+}
 async function snapshotLegacy(q) {
   const out = {};
-  for (const t of LEGACY_SNAPSHOT_TABLES) {
-    out[t] = await q(`SELECT to_jsonb(x) AS r FROM ${t} x ORDER BY 1`).catch(() => null);
-  }
-  out.ledger = await q('SELECT hash, created_at FROM drizzle.__drizzle_migrations ORDER BY id').catch(() => null);
+  for (const t of LEGACY_SNAPSHOT_TABLES) out[t] = await readSnapshotRows(q, `SELECT to_jsonb(x) AS r FROM ${t} x ORDER BY 1`);
+  out.ledger = await readSnapshotRows(q, 'SELECT hash, created_at FROM drizzle.__drizzle_migrations ORDER BY id');
   return out;
+}
+/** Five legacy tables byte-exact; migration ledger: old prefix unchanged and a real appended tail (never whole-ledger equality). */
+export function compareHistoricalSnapshots(before, after) {
+  for (const t of LEGACY_SNAPSHOT_TABLES) {
+    if (!Array.isArray(before?.[t]) || !Array.isArray(after?.[t])) throw fail('snapshot-read-failed');
+    if (canon(before[t]) !== canon(after[t])) throw fail('historical-rows-changed');
+  }
+  const b = before?.ledger; const a = after?.ledger;
+  if (!Array.isArray(b) || !Array.isArray(a)) throw fail('snapshot-read-failed');
+  if (a.length < b.length || canon(a.slice(0, b.length)) !== canon(b)) throw fail('migration-ledger-prefix-changed');
+  if (a.length === b.length) throw fail('migration-ledger-not-appended');
+  return { appended: a.length - b.length };
 }
 export const snapshotLegacyRows = snapshotLegacy;
 
@@ -648,18 +740,22 @@ export async function seedHistoricalFixture(q) {
   await q(`INSERT INTO generation (id, owner_id, kind, status_revision, input, state) VALUES ($1,$2,'writer-mission.v1',0,'{}'::jsonb,'pending')`, [generationId, userId]);
   await q(`INSERT INTO storyteller_funding (id, limit_microusd, stopped, verified_at) VALUES ($1,250000,false,now())`, [accountId]);
   await q(`INSERT INTO storyteller_run (id, account_id, limit_microusd, max_attempts, enabled) VALUES ($1,$2,250000,6,true)`, [runId, accountId]);
-  await q(`INSERT INTO storyteller_operation (generation_id, account_id, run_id, owner_id, purpose, resources, max_model_rounds, max_input_tokens, max_generated_tokens, max_reasoning_tokens, max_microusd)
-    VALUES ($1,$2,$3,$4,'writer-mission','{}'::jsonb,6,12288,4096,0,250000)`, [generationId, accountId, runId, userId]);
-  await q(`INSERT INTO storyteller_attempt (id, generation_id, account_id, run_id, owner_id, story_id, purpose, storyteller_profile_id, storyteller_profile_revision, task_input_version,
+  await q(`INSERT INTO storyteller_operation (generation_id, account_id, run_id, owner_id, purpose, resources, state, max_model_rounds, dispatched_rounds, max_input_tokens, consumed_input_tokens, max_generated_tokens, consumed_generated_tokens, max_reasoning_tokens, max_microusd, consumed_microusd)
+    VALUES ($1,$2,$3,$4,'writer-mission','{}'::jsonb,'complete',6,1,12288,2000,4096,166,0,250000,400)`, [generationId, accountId, runId, userId]);
+  const inserted = await q(`INSERT INTO storyteller_attempt (id, generation_id, account_id, run_id, owner_id, story_id, purpose, storyteller_profile_id, storyteller_profile_revision, task_input_version,
       prompt_version, recipe_version, resource_policy_version, requested_model, requested_provider, price_version, attribution, state, reserved_microusd, reserved_input_tokens,
       reserved_generated_tokens, reserved_reasoning_tokens, estimated_microusd, estimated_input_tokens, estimation_method, charged_microusd, calculated_microusd, reconciliation,
       request_bytes, prompt_tokens, completion_tokens, total_tokens, policy, provider_id, reported_model, dispatched_at, settled_at)
     VALUES ($1,$2,$3,$4,$5,NULL,'writer-mission.v1','writer-mission.v1',1,1,'writer-mission.v1','writer-mission.v1','writer-mission.v1',$6,$7,'fixture.v1','{"kind":"writer-mission.v1"}'::jsonb,
-      'settled',0,0,0,0,400,2000,'fixture',400,400,'matched',128,2000,166,2166,$8::jsonb,$9,$6,now()-interval '2 days',now()-interval '2 days')`,
+      'settled',0,0,0,0,400,2000,'fixture',400,400,'matched',128,2000,166,2166,$8::jsonb,$9,$6,now()-interval '2 days',now()-interval '2 days') RETURNING dispatched_at`,
     [attemptId, generationId, accountId, runId, userId, F.model, F.provider, JSON.stringify({ routeId: F.routeId, version: 'fixture-legacy.v1' }), externalId]);
+  // The generation is terminal: succeeded, linked to its attempt (state shape requires attempt_id and output together).
+  await q(`UPDATE generation SET state='succeeded', attempt_id=$2, output='{"fixture":"historical"}'::jsonb WHERE id=$1`, [generationId, attemptId]);
+  const dispatchAtMs = new Date(inserted[0].dispatched_at).getTime();
+  if (!Number.isSafeInteger(dispatchAtMs)) throw fail('seed-dispatch-instant-invalid');
   await q('UPDATE storyteller_funding SET settled_microusd = 400 WHERE id=$1', [accountId]);
   await q('UPDATE storyteller_run SET settled_microusd = 400, admitted_attempts = 1 WHERE id=$1', [runId]);
-  return { userId, generationId, accountId, runId, attemptId, externalId };
+  return { userId, generationId, accountId, runId, attemptId, externalId, dispatchAtMs };
 }
 
 // ---- SQL harness: real public custody factories over managed databases ----
@@ -786,6 +882,8 @@ function makeSqlHarness(deps, synthetic) {
     const syntheticRoute = deriveSyntheticIssuerRoute(realRoute);
     const route = synthetic ? syntheticRoute : realRoute;
     const lane = async () => (await ctx.q(`SELECT mode, stopped, revision, activation_receipt a FROM inference_paid_lane WHERE id='primary'`))[0];
+    // The exact frozen owned verifier; absent witness => unproved (never positive) for non-effect inspection, refused for effects.
+    const frozenVerifier = () => { try { return frozenLegacyVerifierFor(ctx.owned); } catch { return () => ({ kind: 'unproved' }); } };
     const authorityFor = async (role) => {
       const l = await lane();
       return {
@@ -801,7 +899,7 @@ function makeSqlHarness(deps, synthetic) {
             admissionHash: intent.admissionHash, dispatchMode: 'unheld-guarded-fixture' };
         },
         verifyTerminal: async (binding) => (nativeDeps ? nativeDeps.verifyTerminal(binding) : (syntheticTerminals.get(tupleOf(binding)) ?? null)),
-        verifyLegacyFact: async () => ({ kind: 'unproved' }),
+        verifyLegacyFact: frozenVerifier(),
       };
     };
     const closers = [];
@@ -834,28 +932,27 @@ function makeSqlHarness(deps, synthetic) {
 
     // ----- activation -----
     const planLegacy = async () => {
-      const { planLegacyCutover, createLegacyFactVerifier, digestLegacyRow } = legacyCutover();
-      const captured = [];
-      await ctx.adminDatabase.transaction(ADMIN_POLICY, (tx) => planLegacyCutover(tx, (input) => { captured.push(input); return { kind: 'unproved' }; }));
-      const entries = captured.map((c) => {
-        const a = c.row.attempt;
-        return {
-          legacyAttemptId: c.legacyAttemptId, originalRowDigest: digestLegacyRow(c.row),
-          classification: { capability: 'text.generate', route: a.policy.routeId, model: a.requestedModel, provider: a.requestedProvider, purpose: a.purpose, accountId: a.accountId, storyId: a.storyId },
-          dispatchAtMs: a.dispatchedAt.getTime(),
-          actual: { requests: '1', input_tokens: String(a.promptTokens), generated_tokens: String(a.completionTokens), microusd: String(a.chargedMicrousd), background_jobs: '0' },
-          provenanceDigest: sha(`witness:${c.legacyAttemptId}`), issuer: HISTORICAL_FACT.issuer, externalGenerationId: a.providerId,
-        };
-      });
-      verifyLegacyFact = createLegacyFactVerifier(entries);
+      const { planLegacyCutover } = legacyCutover();
+      verifyLegacyFact = frozenLegacyVerifierFor(ctx.owned); // throws seed-witness-missing/crossed: no empty witness for effects
       const plan = await ctx.adminDatabase.transaction(ADMIN_POLICY, (tx) => planLegacyCutover(tx, verifyLegacyFact));
       if (plan.kind !== 'ok') throw fail(`plan-refused:${plan.code}`);
       return plan.value;
     };
     const ensureActive = async () => {
-      if ((await lane()).mode === 'new-exclusive') return;
-      const expectedPlan = await planLegacy();
-      await activateHistoricalFixture({ owned: ctx.owned, adminDatabase: ctx.adminDatabase, verifyLegacyFact, expectedPlan });
+      if ((await lane()).mode === 'new-exclusive') {
+        // Already activated (including the synthetic harness): the same owned evidence must exist and match the receipt.
+        // A fixture activation receipt (fixture:true, written only by activateHistoricalFixture) must match this owned object's evidence.
+        const l = await lane();
+        if (l.a?.fixture === true) {
+          frozenLegacyVerifierFor(ctx.owned);
+          if (l.a.runId !== ctx.owned.runId || l.a.sourceSha !== ctx.owned.sourceSha) throw fail('seed-witness-crossed');
+        }
+      } else {
+        const expectedPlan = await planLegacy();
+        await activateHistoricalFixture({ owned: ctx.owned, adminDatabase: ctx.adminDatabase, verifyLegacyFact, expectedPlan });
+      }
+      // Instances created before activation held the unactivated authority: discard and recreate so effects use the frozen verifier.
+      if (runtimeCustody || operatorCustody) { runtimeCustody = undefined; operatorCustody = undefined; }
     };
 
     // ----- platform policy and scope snapshots -----
@@ -1324,7 +1421,7 @@ function makeSqlHarness(deps, synthetic) {
 
     const api = {
       newScenario, open, reserve, dispatch, post, settle, closeOperation, buildCloseRequest, raceState, freshCustody, declareSyntheticTerminal, dispose, reserveRequest, withLostCommit, mutateAuthorityUnderLock, raceCloseDispatch,
-      releaseLane, publishCap, publishIncompatibleRevision, pollDbClockPast, dbNow, planLegacy, get verifyLegacyFact() { return verifyLegacyFact; },
+      releaseLane, publishCap, publishIncompatibleRevision, pollDbClockPast, dbNow, planLegacy, authorityVerifier: async (role) => (await authorityFor(role)).verifyLegacyFact, get verifyLegacyFact() { return verifyLegacyFact; },
       plantAlteredOriginal, restoreOriginal, plantConflictingClaim, removePlantedClaim, settleCollidingCandidate,
       cutoverWithUnresolvedLegacy, cutoverWithUnknownProvenance, cutoverWithMarkerOnlyOrContradictory, knownHistoryQuotaCount,
       runToPointAndReplace, cancelDuringTransport, stopAndDrain, asRole, wrongRoleOrDatabase, reconcile, reconcileViaLookup,

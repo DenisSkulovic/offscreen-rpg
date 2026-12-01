@@ -1418,3 +1418,129 @@ test('exact production ABI is asserted, not catch-anything or nonexistent fields
   assert.ok(rec.indexOf("code: 'unresolved-liability' });\n  const rcState") > 0 && rec.indexOf('reconcile-setup-not-uncertain') < rec.indexOf("'wrong-operation'"));
   assert.equal(/h\.newScenario|one\(h\)|h\.open/.test(rec.slice(rec.indexOf("reconcile-stop-cleared") - 200)), false, 'no admission after reconciliation');
 });
+
+// ---------------------------------------------------------------- IF-E1-18 T05: owned seed, prefix comparison, frozen verifier
+const T05 = (() => {
+  const { randomUUID } = require_('node:crypto');
+  const F = fixtureDb.HISTORICAL_FACT;
+  const ids = () => ({ userId: randomUUID(), generationId: randomUUID(), accountId: randomUUID(), runId: randomUUID(), attemptId: randomUUID(), externalId: 'gen-hist-t05', dispatchAtMs: Date.UTC(2026, 10, 29, 12, 0, 0) });
+  const rowsOf = (w) => ({
+    attempt: { id: w.attemptId, generationId: w.generationId, ownerId: w.userId, accountId: w.accountId, runId: w.runId, storyId: null, purpose: 'writer-mission.v1', state: 'settled',
+      requestedModel: F.model, requestedProvider: F.provider, policy: { routeId: F.routeId, version: 'fixture-legacy.v1' }, providerId: w.externalId,
+      chargedMicrousd: 400n, promptTokens: F.promptTokens, completionTokens: F.completionTokens, totalTokens: F.totalTokens, dispatchedAt: new Date(w.dispatchAtMs) },
+    generation: { id: w.generationId, ownerId: w.userId, kind: 'writer-mission.v1', state: 'succeeded', attemptId: w.attemptId, output: { fixture: 'historical' } },
+    operation: { generationId: w.generationId, accountId: w.accountId, runId: w.runId, ownerId: w.userId, state: 'complete', dispatchedRounds: 1, consumedInputTokens: 2000, consumedGeneratedTokens: 166, consumedMicrousd: 400n },
+  });
+  const { getTableName } = require_('drizzle-orm');
+  const fakeDb = (tables) => {
+    const tx = { execute: async () => [], select: () => ({ from: (t) => { const r = () => tables()[getTableName(t)] ?? []; const q = { limit: async () => r(), where: () => q }; return q; } }) };
+    return { transaction: async (_p, fn) => fn(tx), close: async () => {} };
+  };
+  // Builds a real createFixtureDb run over fakes: stateful ledger (appended by the 2nd applyMigrations), real typed-row reads through the fake managed DB.
+  async function build({ witness, mutate, ledgerAppend = true, failTable = null } = {}) {
+    const calls = { release: 0, cleanup: 0 };
+    const base = fixtureDeps(calls, failingJournal([]));
+    let applied = 0;
+    const w = witness ?? ids();
+    const rows = rowsOf(w); mutate?.(rows);
+    const tables = { storyteller_attempt: [rows.attempt], generation: [rows.generation], storyteller_operation: [rows.operation] };
+    const owner = base.resource;
+    const client = { query: async (text) => {
+      if (/pg_database/.test(text)) return { rows: [{ oid: 7 }] };
+      if (failTable && text.includes(failTable)) throw new Error('read failed');
+      if (/__drizzle_migrations/.test(text)) return { rows: applied >= 2 || !ledgerAppend ? [{ hash: 'h1', created_at: '1' }, ...(ledgerAppend ? [{ hash: 'h2', created_at: '2' }] : [])] : [{ hash: 'h1', created_at: '1' }] };
+      return { rows: [] };
+    }, end: async () => {} };
+    const created = await owner.createPostgresDockerResource();
+    created.resource.adminObserver = { connectClient: async () => client };
+    owner.createPostgresDockerResource = async () => created;
+    const deps = { ...base, resource: owner, runId: 'run-t05', seedHistorical: async () => w,
+      applyMigrations: async () => { applied += 1; }, createDatabase: () => fakeDb(() => tables) };
+    return { deps, w, tables };
+  }
+  return { ids, rowsOf, build, fakeDb };
+})();
+
+test('T05 migration prefix: appended ledger tail passes; changed old ledger row, changed legacy row, or no append each fail', () => {
+  const t = (n) => ({ r: n });
+  const snap = (o = {}) => ({ generation: [t(1)], storyteller_funding: [t(2)], storyteller_run: [t(3)], storyteller_operation: [t(4)], storyteller_attempt: [t(5)], ledger: [{ hash: 'a', created_at: '1' }], ...o });
+  assert.deepEqual(fixtureDb.compareHistoricalSnapshots(snap(), snap({ ledger: [{ hash: 'a', created_at: '1' }, { hash: 'b', created_at: '2' }] })), { appended: 1 });
+  const code = (b, a) => { try { fixtureDb.compareHistoricalSnapshots(b, a); return 'none'; } catch (e) { return e.code; } };
+  assert.equal(code(snap(), snap({ ledger: [{ hash: 'X', created_at: '1' }, { hash: 'b', created_at: '2' }] })), 'migration-ledger-prefix-changed');
+  assert.equal(code(snap(), snap()), 'migration-ledger-not-appended', 'whole-ledger equality is not an append');
+  assert.equal(code(snap(), snap({ storyteller_attempt: [t(6)], ledger: [{ hash: 'a', created_at: '1' }, { hash: 'b', created_at: '2' }] })), 'historical-rows-changed');
+  assert.equal(code(snap(), snap({ ledger: null })), 'snapshot-read-failed');
+});
+
+test('T05 failed snapshot read fails (never null) and a row-returning read is required', async () => {
+  const good = async () => [];
+  await assert.rejects(() => fixtureDb.snapshotLegacyRows(async () => { throw new Error('boom'); }), (e) => e.code === 'snapshot-read-failed');
+  await assert.rejects(() => fixtureDb.snapshotLegacyRows(async (text) => (/__drizzle_migrations/.test(text) ? undefined : [])), (e) => e.code === 'snapshot-read-failed');
+  assert.equal((await fixtureDb.snapshotLegacyRows(good)).ledger.length, 0);
+  const b = await T05.build({ failTable: 'storyteller_run' });
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, b.deps), (e) => e.code === 'snapshot-read-failed');
+});
+
+test('T05 seed witness verifier: exact rows prove; crossed owner, account, external id, dispatch instant or operation do not', () => {
+  const w = T05.ids();
+  const bind = { runId: 'r', databaseOid: 7, database: 'd', sourceSha: SHA };
+  const v = fixtureDb.createSeedWitnessVerifier(w, bind);
+  const dig = 'b'.repeat(64);
+  const run = (mut) => { const rows = T05.rowsOf(w); mut?.(rows); return v({ legacyAttemptId: w.attemptId, originalRowDigest: dig, row: rows }); };
+  const ok = run();
+  assert.equal(ok.kind, 'payable'); assert.equal(ok.evidence.originalRowDigest, dig);
+  assert.notEqual(ok.evidence.provenanceDigest, dig, 'independent provenance');
+  assert.equal(ok.evidence.externalGenerationId, w.externalId); assert.equal(ok.evidence.dispatchAtMs, w.dispatchAtMs);
+  for (const [name, mut] of [
+    ['owner', (r) => { r.generation.ownerId = randomUuid(); }], ['account', (r) => { r.attempt.accountId = randomUuid(); }],
+    ['external', (r) => { r.attempt.providerId = 'gen-other'; }], ['dispatch', (r) => { r.attempt.dispatchedAt = new Date(w.dispatchAtMs + 1); }],
+    ['no-operation', (r) => { r.operation = null; }], ['open-operation', (r) => { r.operation.state = 'open'; }], ['pending-generation', (r) => { r.generation.state = 'pending'; }],
+    ['charge', (r) => { r.attempt.chargedMicrousd = 401n; }]]) assert.equal(run(mut).kind, 'unproved', name);
+  assert.equal(v({ legacyAttemptId: randomUuid(), originalRowDigest: dig, row: T05.rowsOf(w) }).kind, 'unproved', 'crossed attempt id');
+});
+function randomUuid() { return require_('node:crypto').randomUUID(); }
+
+test('T05 owned seed: real createFixtureDb freezes the witness for the exact owned object; fake seam without witness yields none', async () => {
+  const b = await T05.build();
+  const ctx = await fixtureDb.createFixtureDb(ADM, b.deps);
+  const verifier = fixtureDb.frozenLegacyVerifierFor(ctx.owned);
+  const rows = T05.rowsOf(b.w);
+  const { digestLegacyRow } = cjs('../../../../../packages/commerce/usage-custody/dist/src/legacy-cutover.js');
+  assert.equal(verifier({ legacyAttemptId: b.w.attemptId, originalRowDigest: digestLegacyRow(rows), row: rows }).kind, 'payable');
+  const tampered = T05.rowsOf(b.w); tampered.attempt.promptTokens += 1;
+  assert.equal(verifier({ legacyAttemptId: b.w.attemptId, originalRowDigest: digestLegacyRow(tampered), row: tampered }).kind, 'unproved', 'original row digest bound');
+  assert.throws(() => fixtureDb.frozenLegacyVerifierFor({ ...ctx.owned }), (e) => e.code === 'not-owned-fixture', 'a copy of the owned object has no witness');
+  assert.notEqual(ctx.historicalBefore.ledger.length, ctx.historicalPrefix.ledger.length);
+  const none = await T05.build({ witness: {} });
+  const c2 = await fixtureDb.createFixtureDb(ADM, { ...none.deps, seedHistorical: async () => ({}) });
+  assert.throws(() => fixtureDb.frozenLegacyVerifierFor(c2.owned), (e) => e.code === 'seed-witness-missing', 'no witness accepted for effects');
+});
+
+test('T05 invalid seed witness or crossed row fails setup; unappended migration fails setup', async () => {
+  const wrongRow = await T05.build({ mutate: (r) => { r.attempt.providerId = 'gen-other'; } });
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, wrongRow.deps), (e) => e.code === 'seed-witness-invalid');
+  const foreignOwner = await T05.build({ mutate: (r) => { r.generation.ownerId = 'someone-else'; } });
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, foreignOwner.deps), (e) => e.code === 'seed-witness-invalid');
+  const noAppend = await T05.build({ ledgerAppend: false });
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, noAppend.deps), (e) => e.code === 'migration-ledger-not-appended');
+});
+
+test('T05 harness hands the exact frozen verifier to authority after activation; no witness means no positive verifier and planLegacy refuses', async () => {
+  const b = await T05.build();
+  const ctx = await fixtureDb.createFixtureDb(ADM, b.deps);
+  const lane = { mode: 'new-exclusive', stopped: false, revision: 2, a: { fixture: true, runId: ctx.owned.runId, sourceSha: ctx.owned.sourceSha } };
+  const live = { ...ctx, q: async (t) => (/clock_timestamp/.test(t) ? [{ t: new Date() }] : /inference_paid_lane/.test(t) ? [lane] : []), database: () => ({ close: async () => {} }) };
+  const h = await fixtureDb.createSqlHarness({ fetchCounter: { post: async () => {}, count: () => 0 } })(live);
+  const verifier = await h.authorityVerifier('runtime');
+  const rows = T05.rowsOf(b.w);
+  const { digestLegacyRow } = cjs('../../../../../packages/commerce/usage-custody/dist/src/legacy-cutover.js');
+  assert.equal(verifier({ legacyAttemptId: b.w.attemptId, originalRowDigest: digestLegacyRow(rows), row: rows }).kind, 'payable');
+  // a stand-in context whose owned object was never admitted with a witness: unproved, and planLegacy refuses before any effect
+  const bare = { ...live, owned: { ...ctx.owned } };
+  const h2 = await fixtureDb.createSqlHarness({ fetchCounter: { post: async () => {}, count: () => 0 } })(bare);
+  assert.equal((await h2.authorityVerifier('runtime'))({ legacyAttemptId: b.w.attemptId, originalRowDigest: digestLegacyRow(rows), row: rows }).kind, 'unproved');
+  await assert.rejects(() => h2.planLegacy(), (e) => e.code === 'not-owned-fixture');
+  const c3 = await fixtureDb.createFixtureDb(ADM, { ...(await T05.build({ witness: {} })).deps, seedHistorical: async () => ({}) });
+  const h3 = await fixtureDb.createSqlHarness({ fetchCounter: { post: async () => {}, count: () => 0 } })({ ...c3, q: live.q, database: live.database });
+  await assert.rejects(() => h3.planLegacy(), (e) => e.code === 'seed-witness-missing');
+});
