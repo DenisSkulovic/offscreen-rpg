@@ -55,6 +55,7 @@ test('remaining connection retains database without DROP', async () => {
   const f = fake({ count: '2' });
   await assert.rejects(
     cleanupOwnedDatabase({
+      settleMs: 0,
       runId,
       databaseName,
       created: true,
@@ -72,6 +73,7 @@ test('remaining connection retains database without DROP', async () => {
 test('zero connections and confirmed closures issue one ordinary DROP', async () => {
   const f = fake();
   await cleanupOwnedDatabase({
+      settleMs: 0,
     runId,
     databaseName,
     created: true,
@@ -90,6 +92,7 @@ test('DROP rejection retains with diagnostic and runId', async () => {
   const f = fake({ dropFails: true });
   await assert.rejects(
     cleanupOwnedDatabase({
+      settleMs: 0,
       runId,
       databaseName,
       created: true,
@@ -113,6 +116,7 @@ test('uncertain closure retains without connecting or DROP', async () => {
     const f = fake();
     await assert.rejects(
       cleanupOwnedDatabase({
+      settleMs: 0,
         runId,
         databaseName,
         created: true,
@@ -129,6 +133,7 @@ test('uncertain closure retains without connecting or DROP', async () => {
 test('admin connect failure retains', async () => {
   await assert.rejects(
     cleanupOwnedDatabase({
+      settleMs: 0,
       runId,
       databaseName,
       created: true,
@@ -147,6 +152,7 @@ test('invalid identity is never dropped; uncreated is a no-op', async () => {
   const f = fake();
   await assert.rejects(
     cleanupOwnedDatabase({
+      settleMs: 0,
       runId,
       databaseName: 'postgres; DROP',
       created: true,
@@ -156,6 +162,7 @@ test('invalid identity is never dropped; uncreated is a no-op', async () => {
     /RETAINED/,
   );
   await cleanupOwnedDatabase({
+      settleMs: 0,
     runId,
     databaseName,
     created: false,

@@ -1090,9 +1090,9 @@ test(
       'axe-core (installed apps/web bundle) runs per fixture and viewport; manual owner visual/keyboard assessment still required',
     );
     const axeSource = readFileSync(
-      createRequire(join(process.cwd(), '../../apps/web/package.json')).resolve(
-        'axe-core/axe.min.js',
-      ),
+      createRequire(
+        new URL('../../../../apps/web/package.json', import.meta.url),
+      ).resolve('axe-core/axe.min.js'),
       'utf8',
     );
     const browser = await chromium.launch();

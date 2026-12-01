@@ -422,6 +422,8 @@ export async function cleanupOwnedDatabase(input: {
   created: boolean;
   closures: PxClosures;
   openAdmin?: () => Promise<PxAdminClient>;
+  /** Bounded wait for closed sockets to leave pg_stat_activity (default 10s). */
+  settleMs?: number;
 }): Promise<void> {
   const { runId, databaseName, created, closures } = input;
   if (!created) return;
@@ -456,12 +458,21 @@ export async function cleanupOwnedDatabase(input: {
   }
   let failure: Error | undefined;
   try {
-    const result = await admin.query(
-      'SELECT count(*) AS count FROM pg_stat_activity ' +
-        'WHERE datname = $1 AND pid <> pg_backend_pid()',
-      [databaseName],
-    );
-    const remaining = Number(result.rows[0]?.['count']);
+    // Closed sockets can take a moment to leave pg_stat_activity. Wait (bounded);
+    // never terminate a backend.
+    const settleDeadline = Date.now() + (input.settleMs ?? 10_000);
+    let remaining: number;
+    for (;;) {
+      const result = await admin.query(
+        'SELECT count(*) AS count FROM pg_stat_activity ' +
+          'WHERE datname = $1 AND pid <> pg_backend_pid()',
+        [databaseName],
+      );
+      remaining = Number(result.rows[0]?.['count']);
+      if (remaining === 0 || !Number.isInteger(remaining)) break;
+      if (Date.now() >= settleDeadline) break;
+      await delay(250);
+    }
     if (!Number.isInteger(remaining) || remaining !== 0) {
       failure = retained(`connections remain or unverifiable (${remaining})`);
     } else {
