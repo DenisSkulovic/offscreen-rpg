@@ -956,8 +956,9 @@ function makeSqlHarness(deps, synthetic) {
     };
 
     // ----- platform policy and scope snapshots -----
-    let platformReady = false; const scopeRevisions = new Map(); const scopeDefs = new Map();
-    const snapshotOf = (scope, scopeKey, revision, definitions) => ({ schemaVersion: 1, scope, scopeKey, revision, definitions, retired: [] });
+    let platformReady = false; const scopeRevisions = new Map(); const scopeDefs = new Map(); const scopeRetired = new Map();
+    // `retired` is the canonical prior tombstone list (exact persisted markers); a publication never drops, restamps or mutates one.
+    const snapshotOf = (scope, scopeKey, revision, definitions, retired = []) => ({ schemaVersion: 1, scope, scopeKey, revision, definitions, retired });
     // Stable definition ids: a changed definition's version is incremented exactly once over the previously
     // published one; an unchanged definition is republished byte-identical (same version).
     const publish = async (scope, scopeKey, definitions) => {
@@ -966,7 +967,7 @@ function makeSqlHarness(deps, synthetic) {
       const prev = scopeRevisions.get(key) ?? null;
       const revision = (prev ?? 0) + 1;
       const evolved = evolveScopeDefinitions(scopeDefs.get(key), definitions);
-      const r = await op.publishScopeSnapshot({ scope, scopeKey, expectedRevision: prev, snapshot: snapshotOf(scope, scopeKey, revision, evolved) });
+      const r = await op.publishScopeSnapshot({ scope, scopeKey, expectedRevision: prev, snapshot: snapshotOf(scope, scopeKey, revision, evolved, scopeRetired.get(key) ?? []) });
       must(r, 'publish-scope');
       scopeRevisions.set(key, revision); scopeDefs.set(key, evolved);
     };
@@ -998,7 +999,7 @@ function makeSqlHarness(deps, synthetic) {
         const cur = (await ctx.q(`SELECT c.revision, r.snapshot FROM usage_budget_scope_current c JOIN usage_budget_scope_revision r ON r.scope=c.scope AND r.scope_key=c.scope_key AND r.revision=c.revision WHERE c.scope='platform' AND c.scope_key='platform'`))[0];
         if (cur) {
           if (!Array.isArray(cur.snapshot?.definitions)) throw fail('persisted-scope-invalid');
-          scopeRevisions.set('platform\u0000platform', Number(cur.revision)); scopeDefs.set('platform\u0000platform', cur.snapshot.definitions);
+          scopeRevisions.set('platform\u0000platform', Number(cur.revision)); scopeDefs.set('platform\u0000platform', cur.snapshot.definitions); scopeRetired.set('platform\u0000platform', Array.isArray(cur.snapshot.retired) ? cur.snapshot.retired : []);
         }
       }
       platformReady = true;
@@ -1048,13 +1049,36 @@ function makeSqlHarness(deps, synthetic) {
       const pointer = async () => Number((await ctx.q(`SELECT revision FROM usage_budget_scope_current WHERE scope='account' AND scope_key=$1`, [s.accountId]))[0].revision);
       const before = await pointer();
       const changed = [{ ...current[0], window: { kind: 'rolling', durationSeconds: 3600 } }];
-      const result = await (await getOperator()).publishScopeSnapshot({ scope: 'account', scopeKey: s.accountId, expectedRevision: prev, snapshot: snapshotOf('account', s.accountId, prev + 1, changed) });
+      const result = await (await getOperator()).publishScopeSnapshot({ scope: 'account', scopeKey: s.accountId, expectedRevision: prev, snapshot: snapshotOf('account', s.accountId, prev + 1, changed, scopeRetired.get(key) ?? []) });
       return { result, before, after: await pointer(), knownRevision: prev };
     };
     const publishCap = async (s, { scope, cap }) => {
       const scopeKey = scope === 'platform' ? 'platform' : s.accountId;
       if (scope === 'platform') await publish('platform', 'platform', platformDefs(cap));
       else await publish('account', scopeKey, [def('acct-money', 'account', 'microusd', cap)]);
+    };
+
+    // IF-E1-19 T03: exact persisted scope state (pointer, every immutable revision row as bytes, latest snapshot and its DB effective_at).
+    const scopeState = async (scope, scopeKey) => {
+      const cur = (await ctx.q('SELECT revision FROM usage_budget_scope_current WHERE scope=$1 AND scope_key=$2', [scope, scopeKey]))[0] ?? null;
+      const revisions = (await ctx.q('SELECT to_jsonb(r)::text j FROM usage_budget_scope_revision r WHERE r.scope=$1 AND r.scope_key=$2 ORDER BY r.revision', [scope, scopeKey])).map((r) => r.j);
+      const latest = cur ? (await ctx.q('SELECT r.snapshot, r.effective_at FROM usage_budget_scope_revision r WHERE r.scope=$1 AND r.scope_key=$2 AND r.revision=$3', [scope, scopeKey, Number(cur.revision)]))[0] ?? null : null;
+      return { revision: cur ? Number(cur.revision) : null, revisions, snapshot: latest?.snapshot ?? null, effectiveAtMs: latest ? Number(new Date(latest.effective_at)) : null };
+    };
+    // Submits an exact caller-built snapshot through the REAL operator (no raw scope writes). The caller supplies the whole definitions/retired
+    // lists, so negatives can be exact; the fixture caches are re-read from the persisted rows only on success (canonical prior markers kept).
+    const submitScope = async (scope, scopeKey, { definitions, retired = [], expectedRevision, revision } = {}) => {
+      const key = `${scope}\u0000${scopeKey}`;
+      const before = await scopeState(scope, scopeKey);
+      const expected = expectedRevision === undefined ? before.revision : expectedRevision;
+      const next = revision ?? (expected ?? 0) + 1;
+      const result = await (await getOperator()).publishScopeSnapshot({ scope, scopeKey, expectedRevision: expected, snapshot: snapshotOf(scope, scopeKey, next, definitions, retired) });
+      if (result?.kind === 'ok') {
+        const after = await scopeState(scope, scopeKey);
+        if (!Array.isArray(after.snapshot?.definitions)) throw fail('persisted-scope-invalid');
+        scopeRevisions.set(key, after.revision); scopeDefs.set(key, after.snapshot.definitions); scopeRetired.set(key, Array.isArray(after.snapshot.retired) ? after.snapshot.retired : []);
+      }
+      return result;
     };
 
     // Exactly two sequential publications over the exact persisted/cached snapshot: only plat-history-money's limit changes
@@ -1285,6 +1309,19 @@ function makeSqlHarness(deps, synthetic) {
         return { order, race, closeRequest, pre, post, dispatch, close, permitsMinted: dispatch.kind === 'ok' ? 1 : 0, fetches: deps.fetchCounter.count() - fetchBefore, attempt: a };
       } finally { await closer.close().catch(() => {}); await dispatcher.close().catch(() => {}); }
     };
+    // Absolute DB-clock cutoff (IF-E1-19): true only when the actual database clock is at or after cutoffMs (a rolling window excludes the
+    // equality instant, so >= is the retirement-safe test). Bounded by a monotonic elapsed budget (<= 20000ms), polling every 250ms.
+    const perfNow = deps.performanceNow ?? (() => performance.now());
+    const pollDbClockAtOrAfter = async (cutoffMs, maxWaitMs) => {
+      if (!Number.isSafeInteger(cutoffMs) || cutoffMs < 0) throw fail('db-cutoff-invalid');
+      if (!Number.isSafeInteger(maxWaitMs) || maxWaitMs < 0 || maxWaitMs > 20_000) throw fail('db-cutoff-budget-invalid');
+      const t0 = perfNow();
+      for (;;) {
+        if ((await dbNow()) >= cutoffMs) return true;
+        if (perfNow() - t0 >= maxWaitMs) return false;
+        await sleep(250);
+      }
+    };
     const pollDbClockPast = async (s, ms, maxMs) => {
       const t0 = await dbNow();
       while ((await dbNow()) - t0 < maxMs) { if ((await dbNow()) - t0 >= ms) return true; await sleep(250); }
@@ -1477,7 +1514,7 @@ function makeSqlHarness(deps, synthetic) {
 
     const api = {
       newScenario, open, reserve, dispatch, post, settle, closeOperation, buildCloseRequest, raceState, freshCustody, declareSyntheticTerminal, dispose, reserveRequest, withLostCommit, mutateAuthorityUnderLock, raceCloseDispatch,
-      releaseLane, publishCap, publishHistoryProjectionCap, storedPlanOf, resolvePlanWithPlatformSnapshot, publishIncompatibleRevision, pollDbClockPast, dbNow, planLegacy, authorityVerifier: async (role) => (await authorityFor(role)).verifyLegacyFact, get verifyLegacyFact() { return verifyLegacyFact; },
+      releaseLane, publishCap, publishHistoryProjectionCap, storedPlanOf, resolvePlanWithPlatformSnapshot, publishIncompatibleRevision, pollDbClockPast, pollDbClockAtOrAfter, scopeState, submitScope, dbNow, planLegacy, authorityVerifier: async (role) => (await authorityFor(role)).verifyLegacyFact, get verifyLegacyFact() { return verifyLegacyFact; },
       plantAlteredOriginal, restoreOriginal, plantConflictingClaim, removePlantedClaim, settleCollidingCandidate,
       cutoverWithUnresolvedLegacy, cutoverWithUnknownProvenance, cutoverWithMarkerOnlyOrContradictory, retainedClaimCensus,
       runToPointAndReplace, cancelDuringTransport, stopAndDrain, asRole, wrongRoleOrDatabase, reconcile, reconcileViaLookup,

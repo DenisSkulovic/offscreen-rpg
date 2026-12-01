@@ -1,6 +1,7 @@
 // IF-E1-16 T02: SQL case groups. Inert on import; run(ctx) is callable only with an
 // admitted fixture (ctx = createFixtureDb result). All custody/fetch/clock access goes
 // through deps.harness(ctx), an injected adapter (contract documented in the T02 receipt).
+import { randomUUID } from 'node:crypto';
 import { createFaultDatabase, activateHistoricalFixture, snapshotLegacyRows, syntheticIssuerHarness, synthesizeLookupBody, RUNTIME_ROLE, OPERATOR_ROLE } from './fixture-db.mjs';
 
 const fail = (code) => Object.assign(new Error(code), { code });
@@ -381,7 +382,6 @@ async function compositeScopeAndRollback(ctx, h) {
   eq([inc.result.kind, inc.result.code], ['refused', 'invalid-history'], 'incompatible-revision-accepted');
   eq([inc.after, inc.before], [inc.knownRevision, inc.knownRevision], 'incompatible-revision-pointer-moved');
   eq((await h.open(ir)).kind, 'ok', 'incompatible-revision-admission-not-on-n');
-  // retired-id variant: NOT implemented (planner decision): publishScopeSnapshot has no retired-id reuse rejection; see receipt.
   // rollback on one exhausted entry leaves every budget untouched
   const ex = await h.newScenario({ exhaustOneEntry: true });
   await h.releaseLane(); // close proven-unused/settled operations BEFORE the snapshot so the refusal comparison is byte-exact
@@ -390,13 +390,172 @@ async function compositeScopeAndRollback(ctx, h) {
   eq(await budgetRows(ctx, ex), snap, 'rollback-budget-rows-changed');
   eq(n((await ctx.q('SELECT count(*)::int c FROM inference_operation_window WHERE operation_id=$1', [ex.operationId]))[0].c), 0, 'rollback-windows');
 
+  const retirement = await retirementIntegrity(ctx, h); // IF-E1-19: actual retired-ID discriminator
+
   const fx = await h.newScenario({ window: { kind: 'fixed' } });
   await h.open(fx);
   await h.crossFixedBoundaryWithDbClock(fx);
   const held = await money(ctx, fx);
   ok(held.w.some((x) => n(x.u) > 0 || n(x.p) > 0), 'fixed-reset-released-unresolved');
-  // retired-id proof is P01-blocked (production validateStableDefinitionEvolution): the composite group is NOT qualified without it.
-  return { blocker: 'P01-blocked', retiredIdProof: 'P01-blocked', accountEvolutionRevisions: 'published' };
+  return { ...retirement, accountEvolutionRevisions: 'published' };
+}
+
+// ---- IF-E1-19 T03: permanent retirement identity, lane-wide quiescence, absolute DB expiry (actual operator; no raw scope writes) ----
+const RETIRE_WINDOW_SECONDS = 15;
+const RETIRE_MS = RETIRE_WINDOW_SECONDS * 1000;
+const PROPOSED_RETIRED_AT = '2000-01-01T00:00:00.000Z'; // deliberately ancient: a client timestamp must never age a tombstone
+const sortKeys = (v) => (Array.isArray(v) ? v.map(sortKeys) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v);
+const eqc = (a, b, code) => eq(sortKeys(a), sortKeys(b), code); // jsonb does not preserve key order
+const expectScopeRefusal = (r, code, name) => eq([r?.kind, r?.code], ['refused', code], name);
+/** Exact request that retires `ids` from the PERSISTED previous snapshot: prior markers carried verbatim, new markers carry the exact previous definition. */
+const retireRequest = (state, ids, retiredAt = PROPOSED_RETIRED_AT) => ({
+  definitions: state.snapshot.definitions.filter((d) => !ids.includes(d.id)),
+  retired: [...state.snapshot.retired, ...state.snapshot.definitions.filter((d) => ids.includes(d.id)).map((definition) => ({ definition, retiredAt }))],
+});
+/** Pointer, every immutable revision row (bytes), every other pointer and every financial row involved: refusals must leave all of it unchanged. */
+const retirementLedger = async (ctx, h, scope, scopeKey, ...scenarios) => ({
+  scope: await h.scopeState(scope, scopeKey),
+  allRevisions: (await ctx.q(`SELECT count(*)::int c, md5(COALESCE(string_agg(j, ',' ORDER BY j), '')) h FROM (SELECT to_jsonb(x)::text j FROM usage_budget_scope_revision x) q`))[0],
+  financial: await Promise.all(scenarios.map((x) => budgetRows(ctx, x))),
+});
+const assertLaneQuiescent = async (ctx, name) => {
+  eq(n((await ctx.q(`SELECT count(*)::int c FROM inference_operation WHERE state IN ('open','held','uncertain')`))[0].c), 0, `${name}-operation-open`);
+  const w = (await ctx.q(`SELECT COALESCE(sum(pending_quantity),0)::text p, COALESCE(sum(unallocated_quantity),0)::text u FROM inference_operation_window`))[0];
+  eq([n(w.p), n(w.u)], [0, 0], `${name}-exposure`);
+};
+const closeUnused = async (ctx, h, s, name) => {
+  eq((await closeTerminal(h, s)).kind, 'ok', `${name}-close`);
+  eq((await ctx.q('SELECT state FROM inference_operation WHERE id=$1', [s.operationId]))[0].state, 'closed', `${name}-not-closed`);
+  const w = (await ctx.q('SELECT COALESCE(sum(pending_quantity),0)::text p, COALESCE(sum(unallocated_quantity),0)::text u FROM inference_operation_window WHERE operation_id=$1', [s.operationId]))[0];
+  eq([n(w.p), n(w.u)], [0, 0], `${name}-pending`);
+};
+/** A refusal through the real operator that leaves pointer, revision rows and financial rows byte-identical. */
+const refuseUnchanged = async (ctx, h, scope, scopeKey, req, code, name, ...scenarios) => {
+  const before = await retirementLedger(ctx, h, scope, scopeKey, ...scenarios);
+  expectScopeRefusal(await h.submitScope(scope, scopeKey, req), code, name);
+  eqc(await retirementLedger(ctx, h, scope, scopeKey, ...scenarios), before, `${name}-changed-state`);
+};
+
+async function retirementIntegrity(ctx, h) {
+  await h.releaseLane(); // prior proven-unused/settled operations are released through actual closure first
+  const A = await h.newScenario({ recipeId: 'direct.v1', accountCap: 150_000, window: { kind: 'rolling', durationSeconds: RETIRE_WINDOW_SECONDS } });
+  const before0 = await h.scopeState('account', A.accountId);
+  const acct = before0.snapshot.definitions.find((d) => d.id === 'acct-money');
+  ok(acct && before0.snapshot.definitions.length === 1 && before0.snapshot.retired.length === 0, 'retire-a-definition-missing');
+  eqc(acct.window, { kind: 'rolling', durationSeconds: RETIRE_WINDOW_SECONDS }, 'retire-a-window');
+  eq(n((await ctx.q('SELECT count(*)::int c FROM inference_operation WHERE account_id=$1', [A.accountId]))[0].c), 0, 'retire-a-has-operation');
+  eq([n((await money(ctx, A)).f.r), n((await money(ctx, A)).f.s)], [0, 0], 'retire-a-funding-not-zero');
+
+  // 1. Foreign-account operation B is open: A's own exact retirement must refuse (global lane guard, not scope-local).
+  const B = await h.newScenario({ recipeId: 'direct.v1' });
+  eq((await h.open(B)).kind, 'ok', 'retire-foreign-open');
+  ok(B.accountId !== A.accountId, 'retire-foreign-same-account');
+  await refuseUnchanged(ctx, h, 'account', A.accountId, retireRequest(before0, ['acct-money']), 'unresolved-liability', 'retire-foreign-open-refusal', A, B);
+  await closeUnused(ctx, h, B, 'retire-foreign');
+
+  // 2. Lane quiescent: the current platform money definition is never retired in E1, regardless of expiry (inherited cap unchanged).
+  await assertLaneQuiescent(ctx, 'retire-platform');
+  const platBefore = await h.scopeState('platform', 'platform');
+  ok(platBefore.snapshot.definitions.some((d) => d.id === 'plat-money'), 'retire-platform-money-missing');
+  await refuseUnchanged(ctx, h, 'platform', 'platform', retireRequest(platBefore, ['plat-money']), 'invalid-history', 'retire-platform-refusal', A);
+  eqc((await h.scopeState('platform', 'platform')).snapshot, platBefore.snapshot, 'retire-platform-cap-changed');
+
+  // 3. A's own unused operation is open: unresolved-liability; closed through the actual terminal port.
+  eq((await h.open(A)).kind, 'ok', 'retire-own-open');
+  await refuseUnchanged(ctx, h, 'account', A.accountId, retireRequest(before0, ['acct-money']), 'unresolved-liability', 'retire-own-open-refusal', A);
+  await closeUnused(ctx, h, A, 'retire-own');
+
+  // 4. A settled current-window charge (one fake charge 12000, direct recipe) refuses until the ABSOLUTE DB cutoff.
+  const A2 = await h.newScenario({ share: A, replaceGrant: true, recipeId: 'direct.v1' });
+  eq((await h.open(A2)).kind, 'ok', 'retire-settled-open');
+  const att = await h.reserve(A2, 1);
+  await h.dispatch(A2, att);
+  await h.settle(A2, att, { charge: CHARGE, input: 78000, output: 500 });
+  await closeUnused(ctx, h, A2, 'retire-settled');
+  const disp = await ctx.q('SELECT (extract(epoch from dispatch_at) * 1000)::bigint::text ms FROM inference_attempt WHERE operation_id=$1 AND dispatch_at IS NOT NULL', [A2.operationId]);
+  eq(disp.length, 1, 'retire-original-dispatch-count');
+  const dispatchAtMs = n(disp[0].ms);
+  const cutoffMs = dispatchAtMs + RETIRE_MS;
+  ok(Number.isSafeInteger(cutoffMs), 'retire-cutoff-unsafe');
+  await assertSettledOnce(ctx, A2, CHARGE);
+  await assertLaneQuiescent(ctx, 'retire-settled');
+  const stillIn = async (name) => ok((await h.dbNow()) < cutoffMs, name);
+  await stillIn('retire-timing-window-crossed-before'); // not a PASS if the real clock already crossed: explicit timing failure
+  const prev = await h.scopeState('account', A.accountId);
+  await refuseUnchanged(ctx, h, 'account', A.accountId, retireRequest(prev, ['acct-money']), 'unresolved-liability', 'retire-in-window-refusal', A, A2);
+  await stillIn('retire-timing-window-crossed-after');
+
+  // 5. Absolute DB cutoff (equality excludes): wait on the actual database clock, then re-check it.
+  eq(await h.pollDbClockAtOrAfter(cutoffMs, 20_000), true, 'retire-cutoff-not-reached');
+  ok((await h.dbNow()) >= cutoffMs, 'retire-cutoff-recheck');
+  // Invalid-history negatives, all quiescent and expired: only the evolution rule can refuse them. No write happens.
+  const def = prev.snapshot.definitions[0];
+  const equiv = { ...def, id: 'acct-money-r', version: 1 };
+  await refuseUnchanged(ctx, h, 'account', A.accountId, { definitions: [{ ...def, version: 3, limit: '140000' }], retired: [] }, 'invalid-history', 'retire-version-skip', A, A2);
+  await refuseUnchanged(ctx, h, 'account', A.accountId, { definitions: [{ ...def, version: 2 }], retired: [] }, 'invalid-history', 'retire-version-same-limit', A, A2);
+  await refuseUnchanged(ctx, h, 'account', A.accountId, { definitions: [equiv], retired: retireRequest(prev, ['acct-money']).retired }, 'invalid-history', 'retire-same-revision-equivalent', A, A2);
+  await refuseUnchanged(ctx, h, 'account', A.accountId, { definitions: [], retired: [{ definition: { ...def, id: 'ghost-money' }, retiredAt: PROPOSED_RETIRED_AT }] }, 'invalid-history', 'retire-invented-marker-existing', A, A2);
+  // initial invented marker on an independently fresh scope: no pointer and no revision row may appear
+  const freshKey = randomUUID();
+  const freshBefore = await h.scopeState('account', freshKey);
+  eq([freshBefore.revision, freshBefore.revisions], [null, []], 'retire-fresh-scope-not-fresh');
+  expectScopeRefusal(await h.submitScope('account', freshKey, { definitions: [], retired: [{ definition: def, retiredAt: PROPOSED_RETIRED_AT }], expectedRevision: null, revision: 1 }), 'invalid-history', 'retire-invented-marker-initial');
+  eq([(await h.scopeState('account', freshKey)).revision, (await h.scopeState('account', freshKey)).revisions], [null, []], 'retire-invented-marker-initial-wrote');
+
+  // 6. Exact retirement through the real operator: previous definition kept, retiredAt stamped by the DATABASE, pointer +1 once.
+  const retired = await h.submitScope('account', A.accountId, retireRequest(prev, ['acct-money']));
+  eq(retired?.kind, 'ok', 'retire-publish-refused');
+  const post = await h.scopeState('account', A.accountId);
+  eq([post.revision, post.revisions.length], [prev.revision + 1, prev.revisions.length + 1], 'retire-pointer-not-incremented-once');
+  eq(post.snapshot.definitions, [], 'retire-active-remains');
+  eq(post.snapshot.retired.length, 1, 'retire-marker-count');
+  const marker = post.snapshot.retired[0];
+  eqc(marker.definition, def, 'retire-marker-definition-not-exact-previous');
+  ok(marker.retiredAt !== PROPOSED_RETIRED_AT, 'retire-client-timestamp-kept');
+  eq(marker.retiredAt, new Date(post.effectiveAtMs).toISOString(), 'retire-stamp-not-db-effective-at');
+  ok(post.effectiveAtMs >= cutoffMs, 'retire-stamped-before-cutoff');
+  eqc(retired.value.retired, [marker], 'retire-receipt-retired-mismatch');
+  await assertSettledOnce(ctx, A2, CHARGE); // old charge unchanged: retirement released no liability
+  await assertLaneQuiescent(ctx, 'retire-after');
+
+  // 7. Prior marker is permanent: dropped, mutated, same-ID reuse (even after expiry) and invented additions all refuse unchanged.
+  const live = await h.scopeState('account', A.accountId);
+  await refuseUnchanged(ctx, h, 'account', A.accountId, { definitions: [], retired: [] }, 'invalid-history', 'retire-marker-dropped', A, A2);
+  await refuseUnchanged(ctx, h, 'account', A.accountId, { definitions: [], retired: [{ ...marker, retiredAt: '2001-01-01T00:00:00.000Z' }] }, 'invalid-history', 'retire-marker-timestamp-mutated', A, A2);
+  await refuseUnchanged(ctx, h, 'account', A.accountId, { definitions: [], retired: [{ ...marker, definition: { ...def, limit: '1' } }] }, 'invalid-history', 'retire-marker-definition-mutated', A, A2);
+  await refuseUnchanged(ctx, h, 'account', A.accountId, { definitions: [def], retired: [marker] }, 'invalid-history', 'retire-same-id-reuse-with-marker', A, A2);
+  await refuseUnchanged(ctx, h, 'account', A.accountId, { definitions: [def], retired: [] }, 'invalid-history', 'retire-same-id-reuse-dropped-marker', A, A2);
+  await refuseUnchanged(ctx, h, 'account', A.accountId, { definitions: [{ ...def, version: 2 }], retired: [marker] }, 'invalid-history', 'retire-same-id-reuse-new-version', A, A2);
+  await refuseUnchanged(ctx, h, 'account', A.accountId, { definitions: [], retired: [marker, { definition: { ...def, id: 'ghost-money' }, retiredAt: PROPOSED_RETIRED_AT }] }, 'invalid-history', 'retire-invented-marker-after', A, A2);
+  eqc(await h.scopeState('account', A.accountId), live, 'retire-negatives-changed-scope');
+
+  // 8. Equivalent replacement while a FOREIGN operation is open refuses (global guard, though A is expired); then it is legal.
+  const B2 = await h.newScenario({ recipeId: 'direct.v1' });
+  eq((await h.open(B2)).kind, 'ok', 'retire-replacement-foreign-open');
+  await refuseUnchanged(ctx, h, 'account', A.accountId, { definitions: [equiv], retired: [marker] }, 'unresolved-liability', 'retire-replacement-foreign-refusal', A, A2, B2);
+  await closeUnused(ctx, h, B2, 'retire-replacement-foreign');
+  const replaced = await h.submitScope('account', A.accountId, { definitions: [equiv], retired: [marker] });
+  eq(replaced?.kind, 'ok', 'retire-replacement-refused');
+  eq(replaced.value.retired, undefined, 'retire-replacement-receipt-retired-present');
+  const afterReplace = await h.scopeState('account', A.accountId);
+  eqc(afterReplace.snapshot.retired, [marker], 'retire-prior-marker-changed');
+  eqc(afterReplace.snapshot.definitions.map((d) => d.id), ['acct-money-r'], 'retire-replacement-active');
+  eq(afterReplace.revision, live.revision + 1, 'retire-replacement-pointer');
+
+  // 9. Limit-only revision of the exact new definition while its operation is ACTIVE: no re-check of the old marker's quiescence.
+  const A3 = await h.newScenario({ share: A, replaceGrant: true, recipeId: 'direct.v1' });
+  eq((await h.open(A3)).kind, 'ok', 'retire-new-id-open');
+  ok(n((await ctx.q(`SELECT count(*)::int c FROM inference_operation_window WHERE operation_id=$1 AND scope='account' AND budget_id='acct-money-r'`, [A3.operationId]))[0].c) > 0, 'retire-new-id-not-allocated');
+  const bumped = { ...afterReplace.snapshot.definitions[0], version: 2, limit: '140000' };
+  const limitOnly = await h.submitScope('account', A.accountId, { definitions: [bumped], retired: [marker] });
+  eq(limitOnly?.kind, 'ok', 'retire-limit-only-refused');
+  eq(limitOnly.value.retired, undefined, 'retire-limit-only-receipt-retired-present');
+  const afterLimit = await h.scopeState('account', A.accountId);
+  eq(afterLimit.revision, afterReplace.revision + 1, 'retire-limit-only-pointer');
+  eqc(afterLimit.snapshot.retired, [marker], 'retire-limit-only-marker-changed');
+  eqc(afterLimit.snapshot.definitions, [bumped], 'retire-limit-only-definition');
+  await closeUnused(ctx, h, A3, 'retire-new-id');
+  return { retiredIdProof: 'database-proven', foreignOpenRefused: true, platformRetirementRefused: true, settledCurrentRefused: true, absoluteExpiryRetired: true, oldChargeMicrousd: CHARGE, priorMarkerPermanent: true, equivalentGlobalRefused: true, replacementPublished: true, limitOnlyWhileActive: true };
 }
 
 async function compositeRollingRetention(ctx, h) {
@@ -861,4 +1020,4 @@ export function createSqlCases(deps) {
   return Object.freeze(GROUPS.map(([id, segments]) => Object.freeze({ id, segments: Object.freeze(segments.map(([segId, fn]) => Object.freeze({ id: segId, run: wrap(fn)(deps) }))) })));
 }
 
-export { createFaultDatabase, twoRounds };
+export { createFaultDatabase, twoRounds, retirementIntegrity };
