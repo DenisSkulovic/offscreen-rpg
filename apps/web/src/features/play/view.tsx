@@ -1,19 +1,31 @@
 'use client';
-import { CampaignPlay } from './ui/campaign-play';
-import { CampaignSettingsEditor } from './campaign-settings';
-import { StoryHistoryView } from './history';
+import { useCampaignCommand } from './api/use-campaign-command';
+import {
+  CampaignCommandFeedback,
+  CampaignPlayContent,
+} from './ui/campaign-play';
+import {
+  CampaignSettingsContent,
+  useCampaignSettingsCustody,
+  type CampaignSettingsCustody,
+} from './campaign-settings';
+import { StoryHistoryContent, useStoryHistoryCustody } from './history';
 import { resolveLivePresentation } from './model/live-presentation';
 import { resolutionMessage, stageStatusLabel } from './model/play-status';
-import { ResolutionRecovery } from './resolution-recovery';
+import {
+  ResolutionRecoveryContent,
+  useResolutionRecovery,
+} from './resolution-recovery';
 import { useControlCommand } from './use-control-command';
 import { useResolutionCommand } from './use-resolution-command';
 import { useStoryLiveUpdates } from './use-story-live-updates';
 import { JourneyTimingNotice } from './ui/journey-timing-notice';
-import { StoryFrame } from './ui/story-frame';
+import { PlayerStoryFrame } from './ui/player-story-frame';
+import { resolvePlayerPaint } from './ui/player-paint';
 import { Action } from '@/src/shared/ui/action';
 import { SystemNotice } from '@/src/shared/ui/system-notice';
 
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { StorySnapshot } from '@offscreen/story-interface/stories';
 import { SessionRefresh } from '@/src/features/session/session-refresh';
@@ -24,6 +36,14 @@ import {
   writeStorySnapshot,
   type SnapshotCompletion,
 } from '@/src/shared/api/story-snapshot-write';
+import {
+  assertAdmission,
+  captureResourceGate,
+  recoverResource,
+  useResourceGate,
+  type PlayAdmission,
+  type ResourceRef,
+} from '@/src/shared/api/resource-read-authority';
 import { useWebOwner } from '@/src/shared/api/web-owner';
 import { isActivityActive } from './model/campaign-projections';
 import type { ResolvedPresentation } from './presentation/types';
@@ -52,21 +72,28 @@ function journeyAction(waiting: NonNullable<StorySnapshot['waiting']>) {
   return 'resume' as const;
 }
 
-function playJournalSection(viewerId: string, storyId: string) {
-  return (
-    <section aria-label="Saved journal">
-      <h2 className="story-frame__threshold-heading">Journal</h2>
-      <p className="story-frame__intention-support">
-        Return to Now for the current situation. This journal is read-only
-        chronology of published passages.
-      </p>
-      <a className="story-frame__back" href="#story-frame-now">
-        ← Back to Now
-      </a>
-      <StoryHistoryView viewerId={viewerId} storyId={storyId} />
-    </section>
-  );
+type PlayMode = 'now' | 'journal';
+
+function readMode(): PlayMode {
+  return typeof window !== 'undefined' &&
+    window.location.hash === '#story-journal'
+    ? 'journal'
+    : 'now';
 }
+
+function subscribeMode(onChange: () => void) {
+  window.addEventListener('hashchange', onChange);
+  window.addEventListener('popstate', onChange);
+  return () => {
+    window.removeEventListener('hashchange', onChange);
+    window.removeEventListener('popstate', onChange);
+  };
+}
+
+const closedAdmission: PlayAdmission = {
+  root: null,
+  isCurrentMode: () => false,
+};
 
 function playTechnicalDetails(scene: StorySnapshot) {
   return (
@@ -100,19 +127,20 @@ function playFrameDetails(args: {
   viewerId: string;
   scene: StorySnapshot;
   onSnapshot: (completion: SnapshotCompletion) => void;
+  settings: CampaignSettingsCustody;
 }) {
-  const { viewerId, scene, onSnapshot } = args;
+  const { viewerId, scene, onSnapshot, settings } = args;
   return (
     <>
       {scene.campaign ? (
         <section aria-label="Story settings">
           <h2 className="story-frame__threshold-heading">Settings</h2>
-          <CampaignSettingsEditor
-            key={scene.id}
+          <CampaignSettingsContent
             viewerId={viewerId}
             story={scene}
             campaign={scene.campaign}
             onSnapshot={onSnapshot}
+            custody={settings}
           />
         </section>
       ) : null}
@@ -131,16 +159,18 @@ type PlayStageExtrasProps = {
   >;
   resolution: Pick<
     ReturnType<typeof useResolutionCommand>,
-    'canRetrySame' | 'retryFrozen'
+    'canRetrySame' | 'retryFrozen' | 'envelope'
   >;
-  legacyOffer: NonNullable<StorySnapshot['current']['interaction']> | null;
+  /** Read-only Check saved choice, already guarded by the rendered Now admission. */
+  checkSavedChoice: () => void;
+  campaignCommand: ReturnType<typeof useCampaignCommand>;
+  recovery: ReturnType<typeof useResolutionRecovery>;
   status: ReturnType<typeof resolutionMessage> | string | null | undefined;
   showRefreshRecovery: boolean;
   online: boolean;
   snapshotPaused: boolean;
   snapshotFetching: boolean;
   refetchSnapshot: () => void;
-  onSnapshot: (completion: SnapshotCompletion) => void;
   campaignSurface: boolean;
   presentation: ResolvedPresentation | null;
 };
@@ -152,14 +182,15 @@ function playStageExtras(props: PlayStageExtrasProps) {
     pending,
     control,
     resolution,
-    legacyOffer,
+    checkSavedChoice,
+    campaignCommand,
+    recovery,
     status,
     showRefreshRecovery,
     online,
     snapshotPaused,
     snapshotFetching,
     refetchSnapshot,
-    onSnapshot,
     campaignSurface,
     presentation,
   } = props;
@@ -189,7 +220,17 @@ function playStageExtras(props: PlayStageExtrasProps) {
           Retry control
         </button>
       ) : null}
-      {legacyOffer !== null && resolution.canRetrySame ? (
+      {resolution.envelope ? (
+        <button
+          className="story-frame__intention"
+          disabled={pending}
+          type="button"
+          onClick={checkSavedChoice}
+        >
+          Check saved choice
+        </button>
+      ) : null}
+      {resolution.canRetrySame ? (
         <button
           className="story-frame__intention"
           disabled={pending}
@@ -227,18 +268,19 @@ function playStageExtras(props: PlayStageExtrasProps) {
             : 'Last update failed. Refresh does not send a command.'}
         </SystemNotice>
       ) : null}
-      <ResolutionRecovery story={scene} onSnapshot={onSnapshot} />
+      <ResolutionRecoveryContent story={scene} recovery={recovery} />
       {campaignSurface ? (
         <div className="story-frame__threshold">
-          <CampaignPlay
-            key={scene.campaign!.offer?.id ?? scene.id}
+          <CampaignPlayContent
             story={scene}
             campaign={scene.campaign!}
-            onSnapshot={onSnapshot}
+            command={campaignCommand}
             presentation={presentation}
           />
         </div>
-      ) : null}
+      ) : (
+        <CampaignCommandFeedback command={campaignCommand} />
+      )}
     </>
   );
 }
@@ -273,8 +315,62 @@ export function PlayScene({
       liveStreamHealthy: liveUpdates.healthy,
     }),
   );
-  const resolution = useResolutionCommand({ viewerId, storyId });
-  const control = useControlCommand({ viewerId, storyId });
+
+  // Root gate and story-local mode generation (SURFACES B, READ-AUTHORITY D).
+  const rootRef = useMemo<ResourceRef>(
+    () => ({ viewerId, storyId, kind: 'snapshot' }),
+    [viewerId, storyId],
+  );
+  const rootGate = useResourceGate(queryClient, rootRef);
+  const mode = useSyncExternalStore(subscribeMode, readMode, () => 'now');
+  const modeRef = useRef<PlayMode>(readMode());
+  const modeGenRef = useRef(0);
+  const mountedRef = useRef(true);
+  const storyRefLive = useRef(storyId);
+  storyRefLive.current = storyId;
+
+  /** Synchronous read of the native hash; increments on each actual transition. */
+  const syncMode = useRef(() => {
+    const now = readMode();
+    if (now !== modeRef.current) {
+      modeRef.current = now;
+      modeGenRef.current += 1;
+    }
+    return now;
+  }).current;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    syncMode();
+    window.addEventListener('hashchange', syncMode);
+    window.addEventListener('popstate', syncMode);
+    return () => {
+      mountedRef.current = false;
+      window.removeEventListener('hashchange', syncMode);
+      window.removeEventListener('popstate', syncMode);
+    };
+  }, [syncMode]);
+
+  const rootToken = useMemo(
+    () =>
+      rootGate.refused
+        ? null
+        : captureResourceGate(queryClient, rootRef, capture),
+    // The barrier is part of the exact rendered token identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [queryClient, rootRef, capture, rootGate.refused, rootGate.barrier],
+  );
+  const renderedGen = modeGenRef.current;
+  const admissionFor = (wanted: PlayMode): PlayAdmission => ({
+    root: rootToken,
+    isCurrentMode: () =>
+      mountedRef.current &&
+      storyRefLive.current === storyId &&
+      syncMode() === wanted &&
+      modeGenRef.current === renderedGen,
+  });
+  const nowAdmission = admissionFor('now');
+  const journalAdmission = admissionFor('journal');
 
   function acceptSnapshot(completion: SnapshotCompletion) {
     writeStorySnapshot(
@@ -284,10 +380,40 @@ export function PlayScene({
         storyId,
         capture: completion.capture,
         requestEpoch: completion.requestEpoch,
+        ...(completion.source ? { source: completion.source } : {}),
       },
       completion.snapshot,
     );
   }
+
+  // Every command owner is hoisted above the neutral refusal return.
+  const resolution = useResolutionCommand({
+    viewerId,
+    storyId,
+    admission: nowAdmission,
+  });
+  const control = useControlCommand({
+    viewerId,
+    storyId,
+    admission: nowAdmission,
+  });
+  const campaignCommand = useCampaignCommand(storyId, acceptSnapshot, {
+    viewerId,
+    gate: nowAdmission,
+  });
+  const settings = useCampaignSettingsCustody(
+    viewerId,
+    storyId,
+    acceptSnapshot,
+    nowAdmission,
+  );
+  const recovery = useResolutionRecovery({
+    viewerId,
+    storyId,
+    onSnapshot: acceptSnapshot,
+    admission: nowAdmission,
+  });
+  const historyCustody = useStoryHistoryCustody(viewerId, storyId);
 
   const offer = story?.current.interaction ?? null;
   const waiting = story?.waiting ?? null;
@@ -300,12 +426,45 @@ export function PlayScene({
   const showRefreshRecovery =
     story != null && (snapshotReadFailed || !online || snapshotPaused);
 
-  const { intentStatus, clearAfterSettlement } = resolution;
+  // An open authorized snapshot without a resolution triggers a receipt check;
+  // the receipt, not this trigger, is the only settlement proof.
+  const { intentStatus, checkReceiptAfterSnapshot } = resolution;
+  const authorizedViewVersion =
+    !rootGate.refused && story && story.resolution == null
+      ? story.viewVersion
+      : null;
   useEffect(() => {
-    if (story && story.resolution == null && intentStatus === 'admitted') {
-      clearAfterSettlement();
+    if (authorizedViewVersion !== null && intentStatus === 'admitted') {
+      checkReceiptAfterSnapshot(authorizedViewVersion);
     }
-  }, [story, intentStatus, clearAfterSettlement]);
+  }, [
+    authorizedViewVersion,
+    intentStatus,
+    rootGate.barrier,
+    checkReceiptAfterSnapshot,
+  ]);
+
+  if (rootGate.refused) {
+    // Neutral Check: no story data, settings or Journal; controllers stay mounted above.
+    return (
+      <main className="story-frame">
+        <p className="story-frame__stage-status" role="status">
+          This saved scene could not be confirmed as current.
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            if (!capture) return;
+            void recoverResource(queryClient, rootRef, capture, (options) =>
+              refetchSnapshot(options),
+            );
+          }}
+        >
+          Check
+        </button>
+      </main>
+    );
+  }
 
   if (!story) {
     if (snapshotReadFailed) {
@@ -338,28 +497,43 @@ export function PlayScene({
     scene.campaign &&
     (scene.campaign.offer != null || isActivityActive(scene.campaign.activity));
   const legacyOffer = offer && !scene.campaign?.offer ? offer : null;
-  const storyLabel =
-    scene.storyteller?.name?.trim() ||
-    scene.current.content.title.trim() ||
-    'Current story';
+  // The snapshot carries no story title; a neutral label, never an inferred Storyteller.
+  const storyLabel = 'Current story';
   const situationLabel = scene.campaign?.worldTime.label ?? null;
-  const presentation = resolveLivePresentation(scene);
+  const paint = resolvePlayerPaint(resolveLivePresentation(scene));
+
+  const checkSavedChoice = () => {
+    try {
+      assertAdmission(queryClient, nowAdmission);
+    } catch {
+      return;
+    }
+    void resolution.checkSavedChoice();
+  };
 
   return (
     <>
       <SessionRefresh />
-      <StoryFrame
-        storiesHref="/stories"
+      <PlayerStoryFrame
+        storyId={scene.id}
+        passageId={scene.current.id}
+        paint={paint}
         storyLabel={storyLabel}
         situationLabel={situationLabel}
         statusLabel={stageStatusLabel(scene, canChoose)}
         passageTitle={scene.current.content.title}
-        passageId={scene.current.id}
         interactionId={offer?.id}
-        presentation={presentation}
         paragraphs={scene.current.content.paragraphs}
-        journalHref="#story-journal"
-        journal={playJournalSection(viewerId, scene.id)}
+        renderJournal={(active) => (
+          <StoryHistoryContent
+            viewerId={viewerId}
+            storyId={scene.id}
+            custody={historyCustody}
+            admission={
+              active && mode === 'journal' ? journalAdmission : closedAdmission
+            }
+          />
+        )}
         thresholdHeading={offer?.specification.prompt || 'What will you do?'}
         intentions={
           legacyOffer
@@ -393,7 +567,9 @@ export function PlayScene({
           pending,
           control,
           resolution,
-          legacyOffer,
+          checkSavedChoice,
+          campaignCommand,
+          recovery,
           status,
           showRefreshRecovery,
           online,
@@ -402,14 +578,14 @@ export function PlayScene({
           refetchSnapshot: () => {
             void refetchSnapshot();
           },
-          onSnapshot: acceptSnapshot,
           campaignSurface: Boolean(campaignSurface),
-          presentation,
+          presentation: paint.presentation,
         })}
         details={playFrameDetails({
           viewerId,
           scene,
           onSnapshot: acceptSnapshot,
+          settings,
         })}
       />
     </>
