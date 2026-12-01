@@ -1069,27 +1069,82 @@ function factsFromStoredMetadata(metadata: unknown): EvidenceTargetFacts {
   return { role: meta.role, authority: meta.authority };
 }
 
-async function loadMemberBaseTargetFacts(
+/** Real persisted metadata columns of library_member_version (typed Drizzle declaration). */
+export const MEMBER_VERSION_METADATA_COLUMNS = {
+  libraryId: libraryMemberVersion.libraryId,
+  slotId: libraryMemberVersion.slotId,
+  id: libraryMemberVersion.id,
+  title: libraryMemberVersion.title,
+  role: libraryMemberVersion.role,
+  authority: libraryMemberVersion.authority,
+  visibility: libraryMemberVersion.visibility,
+  provenance: libraryMemberVersion.provenance,
+} as const;
+
+/**
+ * Load the exact immutable member version (library_id, id; optionally slot_id) and
+ * reconstruct its MemberMetadata from the real columns. Same read, no new lock.
+ */
+export async function loadMemberVersionMetadata(
+  tx: Transaction,
+  libraryId: UUID,
+  versionId: UUID,
+  expectedSlotId?: UUID,
+): Promise<ReturnType<typeof parseMemberMetadata>> {
+  const rows = await libraryQuery(tx)
+    .select(MEMBER_VERSION_METADATA_COLUMNS)
+    .from(libraryMemberVersion)
+    .where(
+      and(
+        eq(libraryMemberVersion.libraryId, libraryId),
+        eq(libraryMemberVersion.id, versionId),
+      ),
+    );
+  if (rows.length !== 1 || rows[0] === undefined) {
+    throw new LibraryError('not-found');
+  }
+  const row = rows[0] as Record<string, unknown>;
+  for (const key of Object.keys(MEMBER_VERSION_METADATA_COLUMNS)) {
+    if (!Object.prototype.hasOwnProperty.call(row, key) || row[key] === undefined || row[key] === null) {
+      throw new LibraryError('corrupt');
+    }
+  }
+  if (
+    String(row.libraryId) !== libraryId ||
+    String(row.id) !== versionId ||
+    (expectedSlotId !== undefined && String(row.slotId) !== expectedSlotId)
+  ) {
+    throw new LibraryError('corrupt');
+  }
+  try {
+    return parseMemberMetadata({
+      role: row.role,
+      authority: row.authority,
+      visibility: row.visibility,
+      title: row.title,
+      provenance: row.provenance,
+    });
+  } catch {
+    throw new LibraryError('corrupt');
+  }
+}
+
+export async function loadMemberBaseTargetFacts(
   tx: Transaction,
   _stageId: UUID,
   view: KnowledgeView,
   handle: SourceHandle,
 ): Promise<EvidenceTargetFacts> {
-  const result = await libraryQuery(tx).execute(sql`
-    SELECT metadata
-    FROM library_member_version
-    WHERE library_id = ${view.storyRoot.libraryId}
-      AND id = ${handle.memberVersionId}
-  `);
-  const rows = result.rows as Array<Record<string, unknown>>;
-  if (rows.length !== 1 || rows[0] === undefined) {
-    throw new LibraryError('not-found');
-  }
-  return factsFromStoredMetadata(rows[0].metadata);
+  const meta = await loadMemberVersionMetadata(
+    tx,
+    view.storyRoot.libraryId as UUID,
+    handle.memberVersionId as UUID,
+  );
+  return { role: meta.role, authority: meta.authority };
 }
 
 /** Resolve target facts from the pending mutation's exact immutable base binding. */
-async function resolvePendingTargetFacts(
+export async function resolvePendingTargetFacts(
   tx: Transaction,
   stageId: UUID,
   mutationRow: typeof libraryMutation.$inferSelect,
@@ -1102,17 +1157,13 @@ async function resolvePendingTargetFacts(
     if (mutationRow.baseLibraryId === null || mutationRow.baseMemberVersionId === null) {
       throw new LibraryError('corrupt');
     }
-    const result = await libraryQuery(tx).execute(sql`
-      SELECT metadata
-      FROM library_member_version
-      WHERE library_id = ${mutationRow.baseLibraryId}
-        AND id = ${mutationRow.baseMemberVersionId}
-    `);
-    const rows = result.rows as Array<Record<string, unknown>>;
-    if (rows.length !== 1 || rows[0] === undefined) {
-      throw new LibraryError('not-found');
-    }
-    return factsFromStoredMetadata(rows[0].metadata);
+    const meta = await loadMemberVersionMetadata(
+      tx,
+      mutationRow.baseLibraryId as UUID,
+      mutationRow.baseMemberVersionId as UUID,
+      mutationRow.baseSlotId === null ? undefined : (mutationRow.baseSlotId as UUID),
+    );
+    return { role: meta.role, authority: meta.authority };
   }
   if (mutation.kind === 'revise-candidate') {
     if (mutationRow.baseArtifactId === null || mutationRow.baseArtifactVersionId === null) {
@@ -2729,7 +2780,7 @@ type ResolvedArtifactVersionWrite = Readonly<{
   metadata: unknown;
 }>;
 
-async function resolveArtifactVersionWrite(
+export async function resolveArtifactVersionWrite(
   tx: Transaction,
   stageId: UUID,
   mutationRow: typeof libraryMutation.$inferSelect,
@@ -2794,17 +2845,12 @@ async function resolveArtifactVersionWrite(
         mutationRow.baseLibraryId as UUID,
         mutationRow.baseSlotId as UUID,
       );
-      const priorVersion = await libraryQuery(tx).execute(sql`
-        SELECT metadata
-        FROM library_member_version
-        WHERE library_id = ${mutationRow.baseLibraryId}
-          AND id = ${mutationRow.baseMemberVersionId}
-      `);
-      const priorRows = priorVersion.rows as Array<Record<string, unknown>>;
-      if (priorRows.length !== 1 || priorRows[0] === undefined) {
-        throw new LibraryError('not-found');
-      }
-      const priorMeta = parseMemberMetadata(priorRows[0].metadata);
+      const priorMeta = await loadMemberVersionMetadata(
+        tx,
+        mutationRow.baseLibraryId as UUID,
+        mutationRow.baseMemberVersionId as UUID,
+        mutationRow.baseSlotId as UUID,
+      );
       return {
         kind: 'candidate',
         targetPath: path,
