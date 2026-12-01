@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import * as T from '../test-dist/fixtures/native-target.js';
 import { originalOpening, originalOperationReservation, originalReference } from '../dist/server/identity-codec.js';
 import {
   JOURNEY_STEPS, createNativeJourneyHost, evaluateJourney, reserveOpeningFromData, reserveReferenceFromData, runJourney, seedUuid,
 } from '../test-dist/fixtures/native-journey.js';
+import { createOriginLedger } from '../test-dist/fixtures/native-observations.js';
+import { resolveNativeSelection, runNativeSelection } from '../test-dist/fixtures/native-journey.js';
 import { nativeWritePolicy } from '../test-dist/fixtures/native-policy.js';
 
 const forged = Object.freeze({ manifest: {}, credentials: {}, phase: 'run' });
@@ -148,4 +153,52 @@ test('fixture seed, admit and publish entries pass the full policy to the manage
     assert.ok(src.includes(`nativeWritePolicy(${name.startsWith('library') ? `'${name}'` : name})`), file);
     assert.ok(!/transaction\(\{ name:/.test(src), `${file}: name-only transaction policy`);
   }
+});
+
+test('ledger-backed host: forged target refused first; real host has no origin-probe-unimplemented', async () => {
+  const ledger = createOriginLedger({ scopeIds: ['s1'] });
+  assert.throws(() => createNativeJourneyHost({ target: forged, openSql: throwing, database: {}, actor: 'a', executor: {}, namespaces: { original: [], swapped: [] }, originLedger: ledger }),
+    { code: 'not-authorized' });
+  assert.equal(ledger.retained().length, 0);
+  assert.throws(() => createNativeJourneyHost({ target: forged, openSql: throwing, database: {}, actor: 'a', executor: {}, namespaces: { original: [], swapped: [] } }),
+    { code: 'not-authorized' });
+});
+
+const NONCE = '0123456789abcdef';
+const UU = (n) => `00000000-0000-4000-8000-00000000000${n}`;
+function authorizedTarget() {
+  const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'lib-native-obs-')));
+  const credsPath = path.join(dir, 'creds.json');
+  writeFileSync(credsPath, JSON.stringify({ postgresPassword: 'pw', storage: [{ scopeId: UU(1), accessKeyId: 'ak', secretAccessKey: 'sk' }] }), { mode: 0o600 });
+  chmodSync(credsPath, 0o600);
+  const body = {
+    format: T.NATIVE_MANIFEST_FORMAT, sourceSha: 'a'.repeat(40), nonce: NONCE, authorizationId: 'auth-1', repoRoot: dir,
+    postgres: { containerId: 'c'.repeat(64), imageId: `sha256:${'d'.repeat(64)}`, host: '127.0.0.1', port: 55432, dbName: `offscreen_lib_${NONCE}`, role: `offscreen_lib_${NONCE}`, systemIdentifier: '7000000000000000001', databaseOid: '16384', dataDir: '/var/lib/postgresql/data/pgdata', mountSource: '/mnt/pg', mountDestination: '/var/lib/postgresql/data' },
+    storage: { context: 'kind-test', clusterUid: UU(3), namespace: `offscreen-lib-${NONCE}`, namespaceUid: UU(4), deploymentName: 'seaweed', deploymentUid: UU(5), containerName: 'seaweed', imageId: `registry.local/seaweed@sha256:${'e'.repeat(64)}`, serviceName: 'seaweed', serviceUid: UU(6), podUid: UU(7), replicaSetUid: UU(8), servicePort: 8333, localPort: 19000, retainedVolumes: [{ pvcName: 'data', pvcUid: UU(9), pvName: 'pv-data', pvUid: UU(1) }], deploymentId: UU(2), scopes: [{ scopeId: UU(1), bucket: `lib-${NONCE}-00`, region: 'us-east-1', endpoint: 'http://127.0.0.1:19000', namespaceDigest: 'c'.repeat(64) }] },
+    credentialsFile: credsPath,
+    resource: { postgresMemoryBytes: 2 * 1024 ** 3, postgresDiskBytes: 8 * 1024 ** 3, storageMemoryBytes: 768 * 1024 ** 2, storageDiskBytes: 2 * 1024 ** 3 },
+    permissions: { preflight: true, migrate: true, run: true, restart: true },
+  };
+  return T.authorizeTarget({ ...body, manifestDigest: T.computeManifestDigest(body) }, 'run', { hasJournal: false });
+}
+
+test('authorized ledger-backed host: origin counts come from the ledger; invalid evidence is HOLD, never zero; no origin-probe-unimplemented', async () => {
+  const ledger = createOriginLedger({ scopeIds: [UU(1)] });
+  const host = createNativeJourneyHost({
+    target: authorizedTarget(), database: { db: {}, withClient() {}, checkConnection() {}, telemetrySnapshot() {}, close: async () => {}, transaction: throwing }, actor: UU(5), executor: { executorId: UU(2), deadlineEpochMs: Date.now() + 60000, stoppedExecutors: [] },
+    namespaces: { original: [], swapped: [] }, originLedger: ledger,
+    openSql: async () => ({ query: async () => ({ rows: [] }), close: async () => {} }),
+  });
+  assert.deepEqual(await host.originCounts(), { [UU(1)]: { get: 0, head: 0, put: 0, other: 0 } });
+  const composed = host.compose({ barrier: null, variant: 'original' });
+  assert.equal(ledger.retained().length, 1);
+  assert.equal(ledger.retained()[0].composed, composed);
+  composed.observeOrigin({ scopeId: UU(1), sequence: 1, event: 'send-start', method: 'GET' });
+  assert.equal((await host.originCounts())[UU(1)].get, 1);
+  composed.observeOrigin({ scopeId: UU(1), sequence: 1, event: 'send-start', method: 'GET' });
+  await assert.rejects(() => host.originCounts(), (e) => e.code === 'origin-evidence-invalid:duplicate-start');
+  const sel = resolveNativeSelection({ case: 'a2-historical-asof-filter-cursor' });
+  const receipt = await runNativeSelection(sel, { host, sourceSha: 'a'.repeat(40), now: () => 1 });
+  assert.equal(receipt.status, 'HOLD');
+  assert.ok(!JSON.stringify(receipt).includes('origin-probe-unimplemented'));
 });

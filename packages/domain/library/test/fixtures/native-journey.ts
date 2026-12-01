@@ -18,6 +18,7 @@ import {
   createFixtureOwner, createFixturePublisherPermission, reserveOpeningIntent, reserveReferenceIntent,
 } from './admission.js';
 import { composeFixture, runFixtureInvocation } from './composition.js';
+import type { OriginLedger } from './native-observations.js';
 import { admitFixtureReference } from './lifecycle.js';
 import { nativeWritePolicy } from './native-policy.js';
 import type {
@@ -193,8 +194,10 @@ export type NativeJourneyHostDeps = Readonly<{
   actor: AccountId;
   executor: ExecutorContext;
   namespaces: Readonly<{ original: readonly NamespaceConfig[]; swapped: readonly NamespaceConfig[] }>;
-  /** Actual loopback handler counts per scope (runner-owned). */
-  originCounts: () => Promise<Readonly<Record<string, NativeOriginCounts>>>;
+  /** Real origin ledger (one per authorized worker host); preferred over `originCounts`. */
+  originLedger?: OriginLedger;
+  /** Injected counts (offline tests only). Required when no ledger is given. */
+  originCounts?: () => Promise<Readonly<Record<string, NativeOriginCounts>>>;
 }>;
 
 /** Deterministic UUID (fixed seed): sha256(nonce|caseId|label) formatted as a v4-shaped id. */
@@ -333,11 +336,24 @@ function createSeedPort(deps: NativeJourneyHostDeps, compose: NativeCaseHost['co
 export type NativeJourneyHost = NativeMutationHost & NativeAdoptionHost & NativeCapacityHost;
 export function createNativeJourneyHost(deps: NativeJourneyHostDeps): NativeJourneyHost {
   assertAuthorized(deps.target);
-  const compose: NativeCaseHost['compose'] = ({ barrier, variant }) => composeFixture({
-    actor: deps.actor, database: deps.database, executor: deps.executor,
-    namespaces: variant === 'swapped' ? deps.namespaces.swapped : deps.namespaces.original,
-    barrierController: barrier,
-  });
+  const ledger = deps.originLedger;
+  if (ledger === undefined && deps.originCounts === undefined) throw new JourneySeedError('origin-ledger-required');
+  const compose: NativeCaseHost['compose'] = ({ barrier, variant }) => {
+    const reg = ledger?.register();
+    const composed = composeFixture({
+      actor: deps.actor, database: deps.database, executor: deps.executor,
+      namespaces: variant === 'swapped' ? deps.namespaces.swapped : deps.namespaces.original,
+      barrierController: barrier,
+      ...(reg ? { observeOrigin: reg.observe } : {}),
+    });
+    if (ledger && reg) ledger.retain(reg.compositionId, composed);
+    return composed;
+  };
+  const originCounts: NativeCaseHost['originCounts'] = ledger === undefined ? deps.originCounts! : async () => {
+    const snap = ledger.snapshot();
+    if (!snap.valid) throw new JourneySeedError(`origin-evidence-invalid:${snap.reasons.join(',')}`);
+    return snap.scopes;
+  };
   const mutationSeed: NativeMutationSeedPort = { seedMutationStage: unimplemented('seedMutationStage') };
   const adoptionSeed: NativeAdoptionSeedPort = { seedAdoptionStage: unimplemented('seedAdoptionStage') };
   const capacitySeed: NativeCapacitySeedPort = { seedCapacityStage: unimplemented('seedCapacityStage') };
@@ -346,7 +362,7 @@ export function createNativeJourneyHost(deps: NativeJourneyHostDeps): NativeJour
     target: deps.target,
     openSession: async (label) => { assertAuthorized(deps.target); return deps.openSql(label, deps.target); },
     compose,
-    originCounts: deps.originCounts,
+    originCounts,
     seed: createSeedPort(deps, compose), mutationSeed,
   };
 }

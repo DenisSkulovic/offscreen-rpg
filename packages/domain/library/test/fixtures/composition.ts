@@ -6,7 +6,7 @@ import { createLibraryService } from '@offscreen/library/server';
 import { createFixtureAuthority } from './authority.js';
 import type { FiniteBarrierController } from './fault-controller.js';
 
-type OriginEvent = Readonly<{
+export type OriginEvent = Readonly<{
   scopeId: UUID;
   sequence: number;
   event: 'send-start' | 'send-settled' | 'body-terminal';
@@ -23,6 +23,11 @@ const transactionActive = new AsyncLocalStorage<boolean>();
 
 export function isFixtureDatabaseTransactionActive(): boolean {
   return transactionActive.getStore() === true;
+}
+
+/** Tagged scenario id of the active fixture invocation, when one is active. */
+export function currentFixtureScenarioId(): string | undefined {
+  return invocationState.getStore()?.scenarioId;
 }
 
 export function runFixtureInvocation<T>(scenarioId: string, run: () => Promise<T>): Promise<T> {
