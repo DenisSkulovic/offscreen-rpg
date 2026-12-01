@@ -18,6 +18,8 @@ import {
   assertAdmission,
   captureResourceGate,
   getResourceGate,
+  issueResourceRead,
+  observeResourceRefusal,
   recoverResource,
   subscribeResourceGate,
 } from './resource-read-authority';
@@ -495,6 +497,28 @@ describe('checkpoint generation A->B->A mid-flight', () => {
       true,
     );
     unsub();
+  });
+});
+
+describe('recovery caller predicate', () => {
+  it('a non-current caller issues no refetch; default behavior is unchanged', async () => {
+    const owner = makeBoundOwner();
+    const ticket = issueResourceRead(owner.queryClient, historyRef, owner.capture);
+    expect(observeResourceRefusal(owner.queryClient, ticket)).toBe(true);
+    const refetch = vi.fn(async () => ({ status: 'error', data: undefined }));
+    expect(
+      await recoverResource(
+        owner.queryClient,
+        historyRef,
+        owner.capture,
+        refetch,
+        undefined,
+        () => false,
+      ),
+    ).toBe(false);
+    expect(refetch).not.toHaveBeenCalled();
+    await recoverResource(owner.queryClient, historyRef, owner.capture, refetch);
+    expect(refetch).toHaveBeenCalledTimes(1);
   });
 });
 
