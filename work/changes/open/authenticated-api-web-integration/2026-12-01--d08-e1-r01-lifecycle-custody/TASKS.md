@@ -32,11 +32,18 @@ May write: tools/dev-environments/src/application/dev-lifecycle.mjs; tools/dev-e
 
 Read: dev-lifecycle.mjs::runDevTiltLaunch, makeD08ParkBarrier, rollbackFailedOwnedStartup, d08OwnerObserver; dev-environment-session.mjs::parkSelectedEnvironment; [CORRECTIVE-CONSTRUCTION.md](../CORRECTIVE-CONSTRUCTION.md) C2 (lifecycle) only.
 
+Additional exact anchor: dev-environment-session.mjs::readEnvironmentSessionState, writeEnvironmentSessionVerified, parkSelectedEnvironment local failure writer
+
 Algorithm: Implement all production v2 paths, preflight before signal/scale, actual stopped/port/owner/UID fences, zero barrier before release, no-session positive absence vs corrupt, preserve receipts. Replace old test assumptions with actual raw inventory injection; no prod test bypass.
+
+
+Implement C2 exact-prior transition, including all raw/failure/final writers in actual parkSelectedEnvironment and launch/rollback caller. Capture rawText and use expectedPrior+slotLock verified CAS; distinguish authority ambiguity (zero further writes/effects) from operational failure under retained authority.
 
 Test / source gate: `node --test tools/dev-environments/test/d08-lifecycle.test.mjs tools/dev-environments/test/dev-tilt.test.mjs tools/dev-environments/test/dev-v2-cli-startup.test.mjs tools/dev-environments/test/dev-agent-worker.test.mjs tools/dev-environments/test/dev-fu03-startup.test.mjs` from repository root in owned Change worktree. Source only, no live command. If the assigned module cannot compile or the predecessor contract differs, stop, do not improvise.
 
 Negative discriminator: Ordinary no metadata with enabled/unknown inventory: no spawn/signal/scale/release; corrupt/missing-session distinction; stale owner/session/UID and already-parked residue retain custody.
+
+Additional required discriminator: Same-launch B changes between capture A and guard or final CAS: B bytes untouched, no further signal/scale/release/unlink; positive owned failure persists incomplete only under current lock.
 
 Stop: material source/ABI/ownership mismatch, indispensable failed check, unsafe or unknown custody. No architecture decision, broader permission, unrelated rewrite or automatic native run.
 

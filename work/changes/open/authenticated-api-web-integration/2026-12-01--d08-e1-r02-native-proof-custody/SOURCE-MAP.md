@@ -11,4 +11,6 @@ Verified source revision `1990a421c2070db107f3428483692e1a27386fed`. Scope: Make
 
 Actual negative source evidence: zero-only classifier requires replicas=0, whereas deriveRoleGraph requires replicas=1; rendered launch annotation has no launch env; native-owner HTTP early return 1697–1710, fault finalKind 1788–1807; numeric me and C2 OR inference in browser 109–123 and 360–385.
 
+Pass-02 source mapping: `execNativeFixture` 1568–1861 has independent callbacks and original lock; `readCapacity` 1185–1328 has multiple fixed-cap calls. `runFault` 864–970 swallows rollback failure and emits released before client/pool closure; `runFixtureCommand` 1016–1123 emits result before finally; `runHttp` 343–396 truncates. C4 owns deadline/wire/child tests and producer/validator; C7 defines replacement-lock witness.
+
 Collision: R01 and R02 lasting writes disjoint. R03 waits on both. R01 shares DER/optional operator files with other Designs: coordinator must inspect active branches/worktrees and serialize actual affected writers. No shared generated outputs; all proof provider-free/offline.

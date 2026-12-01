@@ -11,4 +11,6 @@ Verified source revision `1990a421c2070db107f3428483692e1a27386fed`. Scope: Ship
 
 Actual negative source evidence: main direct invocation has no factory at d08-native 370–403; runner injected callbacks at 76–94; CLI is long-lived through port-forward (dev-lifecycle 3000–3170); actual lock/registry exports and native scope/transport mapping listed in C6.
 
+Pass-02 source mapping: `runNative` 76–320 captures original lock, withoutLock releases/reacquires, persist closes over ctx.lock; `resolveDevImageConfigIds` 226–244 does not bound its own subprocesses; `readD08Inventory` and selected readiness nest runs. C4/C6 physical deadline binding and C7 staged ticket and explicit replacement-lock CAS are mandatory source postconditions.
+
 Collision: R01 and R02 lasting writes disjoint. R03 waits on both. R01 shares DER/optional operator files with other Designs: coordinator must inspect active branches/worktrees and serialize actual affected writers. No shared generated outputs; all proof provider-free/offline.

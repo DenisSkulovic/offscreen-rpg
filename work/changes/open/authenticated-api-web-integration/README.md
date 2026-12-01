@@ -2,7 +2,7 @@
 
 **Standing:** owner-ratified `eaa59a7a5f9b4115a1289283255fab1fb45142a5`, [pass-02](../../../designs/open/authenticated-api-web-integration/committee/pass-02.md) DEFENDED and [owner decision](../../../designs/open/authenticated-api-web-integration/OWNER-ACCEPTANCE.md). Source planning base `2fe07fa06fdfd49fb887622329429d2e6867107b` (`main`); canonical promotion persisted; refined source mapping at `2fe07fa06fdfd49fb887622329429d2e6867107b`. **12 Changes / 37 task cards; independent [pass 02](readiness/pass-02.md): READY at `a434291a1b3e6870c8a17fef4b99f43b1de0c78b`.** All 12 eligible within declared source dependency gates; H01–H03 closed, 0 new confirmed material blockers. This group register owns current disposition; unchanged authored card labels are historical candidate labels. **Initial construction commissioned 2026-12-01 and reported completed: all 12 Changes / 37 cards joined to `implementation/authenticated-api-web-integration` with archived packets; assigned offline gates PASS; native A2/C2, A4/A5 and owner acceptance NOT RUN (separate authorization).** [Construction contract](CONSTRUCTION.md). [Canonical proof](../../../../docs/technical/platform/verification-programmes.md#d08-authenticated-application-integration-e1).
 
-**Current disposition:** corrective source construction required before native qualification or owner acceptance. R-H01–R-H06 in [corrective contract](CORRECTIVE-CONSTRUCTION.md); new packets below are proposed, not commissioned.
+**Current disposition:** corrective source construction required before native qualification or owner acceptance. R-H01–R-H06 in [corrective contract](CORRECTIVE-CONSTRUCTION.md); [Corrective pass 01](readiness/corrective-pass-01.md) at `5f1ff25656b9398c96553b8887841982989ea7ab`: PLANNER-BLOCKED (5 High, 1 Low). Five residual blockers addressed in revised packet candidate; focused independent pass 02 pending. No commission.
 
 ## Construction graph
 
@@ -56,8 +56,8 @@ Actual implementation target baseline [`1990a421c2070db107f3428483692e1a27386fed
 
 | Change | Outcome | Source predecessors | Cards | Disposition |
 | --- | --- | --- | ---: | --- |
-| [D08-E1-R01](2026-12-01--d08-e1-r01-lifecycle-custody/CHANGE.md) | Restore mandatory owned lifecycle fences and real selected readiness | none | 4 | Proposed; independent readiness pending |
-| [D08-E1-R02](2026-12-01--d08-e1-r02-native-proof-custody/CHANGE.md) | Make native scope, wire and browser proof discriminating and fail closed | none | 4 | Proposed; independent readiness pending |
-| [D08-E1-R03](2026-12-01--d08-e1-r03-native-physical-composition/CHANGE.md) | Ship the actual authorized native runner and retain honest proof/cleanup disposition | R01, R02 | 4 | Proposed; independent readiness pending |
+| [D08-E1-R01](2026-12-01--d08-e1-r01-lifecycle-custody/CHANGE.md) | Restore mandatory owned lifecycle fences and real selected readiness | none | 4 | Revised candidate; independent pass 02 pending |
+| [D08-E1-R02](2026-12-01--d08-e1-r02-native-proof-custody/CHANGE.md) | Make native scope, wire and browser proof discriminating and fail closed | none | 4 | Revised candidate; independent pass 02 pending |
+| [D08-E1-R03](2026-12-01--d08-e1-r03-native-physical-composition/CHANGE.md) | Ship the actual authorized native runner and retain honest proof/cleanup disposition | R01, R02 | 4 | Revised candidate; independent pass 02 pending |
 
 12 serial cards total across three Changes. R01/R02 independent by writes, R03 consumes both. Use existing target, isolated change branches and locked joins. New commission after focused independent packet review; no live execution, main integration or owner acceptance. Actual source/installed runtime checks NOT RUN by planner; verify local worktrees and cross-Design collisions. No rework of unaffected Changes or deferred editorial findings.
