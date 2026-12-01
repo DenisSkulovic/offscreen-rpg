@@ -1,0 +1,69 @@
+/* PX-E1-05: Home / My stories shell. Scoped to .player-story-library. */
+
+.player-story-library__modes {
+  display: flex;
+  gap: 0.5rem 1rem;
+  margin: 0 0 1.25rem;
+}
+
+.player-story-library__modes a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+  color: var(--sl-muted);
+}
+
+.player-story-library__modes [aria-current='page'] {
+  color: var(--sl-ink);
+  text-decoration: underline;
+}
+
+.player-story-library__next {
+  display: grid;
+  gap: 0.65rem;
+  justify-items: start;
+  margin: 0 0 1.5rem;
+}
+
+.player-story-library__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.15rem 0.85rem;
+  align-items: center;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--sl-edge);
+}
+
+.player-story-library__row .stories-library__story-title,
+.player-story-library__row .stories-library__meta {
+  overflow-wrap: anywhere;
+}
+
+.player-story-library__row > a {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+}
+
+.player-story-library h1:focus {
+  outline: none;
+}
+
+.player-story-library h1:focus-visible {
+  outline: 2px solid var(--sl-focus);
+  outline-offset: 4px;
+}
+
+@media (max-width: 30rem) {
+  .player-story-library__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .player-story-library__row > a {
+    grid-row: auto;
+    grid-column: 1;
+    justify-self: start;
+  }
+}
