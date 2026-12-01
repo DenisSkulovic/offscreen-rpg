@@ -548,3 +548,42 @@ test('grant statements: validated identifiers only, fixed relation set', () => {
   assert.equal(D.RUNTIME_POOL_MAX, 4);
   assert.equal(D.RUNTIME_QUEUE_LIMIT, 8);
 });
+
+test('runtime schema predicate: system catalog USAGE is not an excess privilege; any CREATE or application-schema USAGE still is', async () => {
+  const cat = catalog();
+  const pgIdentity = {
+    systemIdentifier: '7123456789012345678',
+    serverVersion: 180007,
+    host: '127.0.0.1',
+    port: 55432,
+    database: 'offscreen_db_test',
+    databaseOid: 16401,
+    migrationRole: MIG.name,
+    migrationRoleOid: MIG.oid,
+    runtimeRole: RUNR.name,
+    runtimeRoleOid: RUNR.oid,
+  };
+  await D.preflightDatabase(cat.client, pgIdentity);
+  const text = cat.statements.find((s) => s.includes('AS other_schemas'));
+  assert.ok(text, 'schema privilege query issued');
+  const where = text.slice(text.indexOf('FROM pg_namespace'));
+  // CREATE is refused on every non-public schema, system ones included
+  assert.match(where, /has_schema_privilege\(\$1::oid, oid, 'CREATE'\)/);
+  // USAGE is refused only outside the system schemas (PUBLIC holds USAGE on pg_catalog / information_schema)
+  assert.match(
+    where,
+    /nspname NOT IN \('pg_catalog','information_schema','pg_toast'\) AND has_schema_privilege\(\$1::oid, oid, 'USAGE'\)/,
+  );
+  assert.doesNotMatch(where, /'USAGE,CREATE'/);
+  // a catalog reporting any schema is still refused by the predicate consumer
+  cat.client.query = ((orig) => async (text2, params) => {
+    const r = await orig(text2, params);
+    if (text2.includes('AS other_schemas'))
+      return { rows: [{ ...r.rows[0], other_schemas: ['app'] }] };
+    return r;
+  })(cat.client.query);
+  await assert.rejects(
+    () => D.preflightDatabase(cat.client, pgIdentity),
+    /db-runtime-excess-privilege/,
+  );
+});

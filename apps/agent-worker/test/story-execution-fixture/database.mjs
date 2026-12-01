@@ -108,7 +108,9 @@ const DB_SCHEMA_PRIV_SQL = `SELECT
   has_schema_privilege($1::oid, 'public', 'USAGE') AS public_usage,
   has_schema_privilege($1::oid, 'public', 'CREATE') AS public_create,
   (SELECT coalesce(array_agg(nspname ORDER BY nspname), '{}') FROM pg_namespace
-     WHERE nspname <> 'public' AND has_schema_privilege($1::oid, oid, 'USAGE,CREATE')) AS other_schemas`;
+     WHERE nspname <> 'public' AND (
+       has_schema_privilege($1::oid, oid, 'CREATE')
+       OR (nspname NOT IN ${SYSTEM_SCHEMAS} AND has_schema_privilege($1::oid, oid, 'USAGE')))) AS other_schemas`;
 const TABLE_PRIV_SQL = `SELECT n.nspname AS schema, c.relname AS name, c.relowner::int AS owner_oid,
   has_table_privilege($1::oid, c.oid, 'SELECT') AS "select",
   has_table_privilege($1::oid, c.oid, 'INSERT') AS "insert",

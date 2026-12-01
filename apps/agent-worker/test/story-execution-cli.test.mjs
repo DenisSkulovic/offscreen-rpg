@@ -8,9 +8,10 @@ import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { setImmediate } from 'node:timers';
+import { clearImmediate, setImmediate } from 'node:timers';
 import { URL, fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { createCredentialSnapshot } from './story-execution-fixture/cli-custody.mjs';
 import {
   CliRefusal,
   SUITE_MODULES,
@@ -30,6 +31,37 @@ const LAUNCHER = path.join(HERE, 'story-execution-qualification.mjs');
 const RUN = '22222222-2222-4222-8222-222222222222';
 const SHA = 'b'.repeat(40);
 const UID = process.getuid();
+const PM_START = '1790000000.123456';
+const GOOD_SOURCE = Object.freeze({
+  head: SHA,
+  clean: true,
+  installFrozen: true,
+  node: '24.19.0',
+  pg: '8.23.0',
+  artifacts: Object.freeze({
+    closureSha256: 'c'.repeat(64),
+    lockSha256: 'd'.repeat(64),
+    workspacePackages: 3,
+    externalPackages: 9,
+  }),
+});
+const RUNTIME_IDENTITY = Object.freeze({
+  database: 'offscreen_db_test',
+  user: 'run_role',
+  databaseOid: 16401,
+  runtimeRoleOid: 16403,
+  host: '127.0.0.1',
+  port: 55432,
+  serverVersion: 180007,
+  postmasterStart: PM_START,
+});
+const MIG_URL = 'postgresql://mig_role:migpw@127.0.0.1:55432/offscreen_db_test';
+const RUN_URL = 'postgresql://run_role:runpw@127.0.0.1:55432/offscreen_db_test';
+// every timer fires on the next macrotask: anything that has not settled by then counts as unsettled
+const fireAll = {
+  setTimer: (fn) => setImmediate(fn),
+  clearTimer: (h) => clearImmediate(h),
+};
 const MIG = { name: 'mig_role', oid: 16402 };
 const RUNR = { name: 'run_role', oid: 16403 };
 const SUITE_HREF = new URL(
@@ -281,6 +313,7 @@ function catalog() {
             databaseOid: 16401,
             migrationRoleOid: MIG.oid,
             runtimeRoleOid: RUNR.oid,
+            postmasterStart: PM_START,
             otherSessions: 0,
           },
         ]);
@@ -429,7 +462,14 @@ function harness(w, over = {}) {
   const calls = [];
   const cat = catalog();
   const leaseExists = () => fs.existsSync(w.leasePath);
-  const state = { suiteCtx: null, dbClosed: 0, compClosed: 0, aborted: 0 };
+  const state = {
+    suiteCtx: null,
+    dbClosed: 0,
+    compClosed: 0,
+    aborted: 0,
+    clientUrls: [],
+    dbConfigs: [],
+  };
   const controller = {
     assertConsumed: () => calls.push('consumed?'),
     abort: () => {
@@ -459,17 +499,18 @@ function harness(w, over = {}) {
     },
     verifySource: async () => {
       calls.push(`source lease=${leaseExists()}`);
-      return {
-        head: SHA,
-        clean: true,
-        installFrozen: true,
-        node: '24.19.0',
-        pg: '8.23.0',
-      };
+      return { ...GOOD_SOURCE };
     },
-    makeClient: async (role) => {
+    makeClient: async (role, opts) => {
       calls.push(`client:${role} lease=${leaseExists()}`);
+      state.clientUrls.push(opts?.connectionString);
+      if (state.onFirstClient && state.clientUrls.length === 1)
+        state.onFirstClient();
       return cat.client;
+    },
+    readRuntimeIdentity: async () => {
+      calls.push('runtime-identity');
+      return { ...RUNTIME_IDENTITY };
     },
     applyMigrations: async (config, folder) => {
       calls.push(`migrate:${folder}`);
@@ -479,6 +520,7 @@ function harness(w, over = {}) {
     },
     createDatabase: async (config, onError) => {
       calls.push('db');
+      state.dbConfigs.push(config.connectionString);
       assert.equal(config.max, 4);
       assert.equal(config.managed.queueLimit, 8);
       state.onError = onError;
@@ -541,6 +583,7 @@ test('sql run: fixed dispatch, admission ordering, scenario execution, quiescent
     'client:migration lease=true', // installDatabase session after the lease
     'migrate:/fixed/migrations',
     'db',
+    'runtime-identity',
     'controller',
     'compose',
     'ctx',
@@ -804,26 +847,6 @@ test('setup failure after the lease: borrowers closed, tombstone written, no sce
   );
 });
 
-test('scenario deadline aborts, rejects and still settles', async () => {
-  const w = world();
-  const h = harness(w, {
-    setTimer: (fn) => {
-      setImmediate(fn);
-      return 1;
-    },
-  });
-  h.adapters.importModule = async () => ({
-    run: () => new Promise(() => undefined),
-  });
-  await assert.rejects(
-    () => runCli(argvFor(w), h.adapters),
-    /scenario deadline/,
-  );
-  assert.equal(h.state.compClosed, 1);
-  assert.equal(h.state.dbClosed, 1);
-  assert.equal(leasePhase(w), 'quiescent');
-});
-
 test('background database error after the run fails it', async () => {
   const w = world();
   const h = harness(w);
@@ -849,4 +872,228 @@ test('readProtectedManifest wrong owner is refused', () => {
     () => readProtectedManifest({ fs, file: w.manifestFile, uid: UID + 1 }),
     /manifest-owner/,
   );
+});
+
+// ---------- H02: actual scenario settlement ----------
+
+const shutdownRecord = (w) =>
+  fs
+    .readFileSync(w.manifest.journalPath, 'utf8')
+    .trim()
+    .split('\n')
+    .map((l) => JSON.parse(l))
+    .find((r) => r.kind === 'outcome.shutdown');
+
+test('H02 nonsettling scenario: timeout latches, signals, is never reported as settlement', async () => {
+  const w = world();
+  const h = harness(w, fireAll);
+  h.adapters.importModule = async () => ({
+    run: (ctx) => {
+      h.state.suiteCtx = ctx;
+      return new Promise(() => undefined); // ignores cancellation, never settles
+    },
+  });
+  await assert.rejects(
+    () => runCli(argvFor(w), h.adapters),
+    /scenario deadline/,
+  );
+  assert.equal(h.state.suiteCtx.signal.aborted, true, 'cancellation signalled');
+  assert.ok(h.state.aborted > 0, 'fault barriers released / admission latched');
+  assert.equal(h.state.compClosed, 1, 'other cleanup still attempted');
+  assert.equal(h.state.dbClosed, 1);
+  assert.equal(shutdownRecord(w).fields.quiescent, false);
+  assert.ok(shutdownRecord(w).fields.unresolved >= 1);
+  assert.equal(leasePhase(w), 'unresolved');
+});
+
+test('H02 cooperative abort: actual settlement within the bound is quiescent; run still fails nonzero', async () => {
+  const w = world();
+  const h = harness(w, fireAll);
+  h.adapters.importModule = async () => ({
+    run: (ctx) =>
+      new Promise((_, reject) =>
+        ctx.signal.addEventListener('abort', () =>
+          reject(new Error('cancelled cooperatively')),
+        ),
+      ),
+  });
+  await assert.rejects(
+    () => runCli(argvFor(w), h.adapters),
+    /scenario deadline/,
+  );
+  assert.equal(shutdownRecord(w).fields.quiescent, true);
+  assert.equal(leasePhase(w), 'quiescent');
+  assert.equal(h.state.dbClosed, 1);
+});
+
+test('H02 each cleanup action is attempted independently; scenario failure outranks cleanup failure', async () => {
+  const w = world();
+  const h = harness(w);
+  h.controller.drain = async () => {
+    throw new Error('drain broke');
+  };
+  const compose = h.adapters.composeFixture;
+  h.adapters.composeFixture = async (i) => ({
+    ...(await compose(i)),
+    close: async () => {
+      throw new Error('composition close broke');
+    },
+  });
+  h.adapters.importModule = async () => ({
+    run: async () => {
+      throw new Error('scenario check failed: original');
+    },
+  });
+  await assert.rejects(
+    () => runCli(argvFor(w), h.adapters),
+    /scenario check failed: original/,
+  );
+  assert.equal(h.state.dbClosed, 1, 'database close still attempted');
+  assert.equal(shutdownRecord(w).fields.quiescent, false);
+  assert.equal(leasePhase(w), 'unresolved');
+});
+
+test('H02 a hung borrower drain or pool close is unresolved even after a passing scenario', async () => {
+  for (const hang of ['drain', 'db']) {
+    const w = world();
+    const h = harness(w, fireAll);
+    if (hang === 'drain')
+      h.controller.drain = () => new Promise(() => undefined);
+    else {
+      const create = h.adapters.createDatabase;
+      h.adapters.createDatabase = async (...a) => {
+        await create(...a);
+        return { close: () => new Promise(() => undefined) };
+      };
+    }
+    await assert.rejects(() => runCli(argvFor(w), h.adapters), /unresolved/);
+    assert.equal(leasePhase(w), 'unresolved', hang);
+    assert.equal(shutdownRecord(w).fields.quiescent, false, hang);
+    if (hang === 'drain') {
+      assert.equal(h.state.compClosed, 1);
+      assert.equal(h.state.dbClosed, 1);
+    }
+  }
+});
+
+// ---------- H03: credential identity custody ----------
+
+test('H03 credential files are read once: later path changes never reach identity, migration, setup or the pool', async () => {
+  const w = world();
+  const h = harness(w);
+  h.state.onFirstClient = () => {
+    // after capture and admission validation, the paths are rewritten and one is replaced by a symlink
+    fs.writeFileSync(
+      w.manifest.postgres.runtimeUrlFile,
+      'postgresql://run_role:CHANGED@127.0.0.1:55432/offscreen_db_test\n',
+    );
+    fs.rmSync(w.manifest.postgres.migrationUrlFile);
+    fs.symlinkSync(
+      w.manifest.postgres.runtimeUrlFile,
+      w.manifest.postgres.migrationUrlFile,
+    );
+  };
+  await runCli(argvFor(w), h.adapters);
+  assert.deepEqual(h.state.clientUrls, [MIG_URL, MIG_URL]);
+  assert.deepEqual(h.state.dbConfigs, [RUN_URL]);
+  const journal = fs.readFileSync(w.manifest.journalPath, 'utf8');
+  assert.doesNotMatch(journal, /migpw|runpw|CHANGED|postgresql:/);
+});
+
+test('H03 unsafe or wrong credential files refuse before any effect', async () => {
+  {
+    const w = world();
+    fs.chmodSync(w.manifest.postgres.runtimeUrlFile, 0o644);
+    await refusedBeforeEffects(w, harness(w), argvFor(w), /url-file-mode/);
+  }
+  {
+    const w = world();
+    const real = w.manifest.postgres.migrationUrlFile;
+    fs.renameSync(real, `${real}.orig`);
+    fs.symlinkSync(`${real}.orig`, real);
+    await refusedBeforeEffects(
+      w,
+      harness(w),
+      argvFor(w),
+      /url-file-not-regular/,
+    );
+  }
+  {
+    const w = world();
+    fs.writeFileSync(
+      w.manifest.postgres.runtimeUrlFile,
+      'postgresql://mig_role:x@127.0.0.1:55432/offscreen_db_test\n',
+    );
+    await refusedBeforeEffects(w, harness(w), argvFor(w), /url-role/);
+  }
+});
+
+test('H03 snapshot fs serves captured bytes and refuses every other way to reopen a credential path', () => {
+  const w = world();
+  const snap = createCredentialSnapshot({
+    fs,
+    postgres: w.manifest.postgres,
+    uid: UID,
+  });
+  const file = w.manifest.postgres.runtimeUrlFile;
+  fs.writeFileSync(
+    file,
+    'postgresql://run_role:other@127.0.0.1:55432/offscreen_db_test\n',
+  );
+  assert.equal(snap.connectionString('runtime'), RUN_URL);
+  assert.equal(snap.fs.readFileSync(file, 'utf8').trim(), RUN_URL);
+  assert.equal(snap.fs.lstatSync(file).isFile(), true);
+  assert.equal(snap.fs.lstatSync(file).mode & 0o777, 0o600);
+  assert.throws(() => snap.fs.openSync(file, 'r'), /credential-path-reopened/);
+  assert.throws(() => snap.connectionString('other'), /credential-role/);
+  // unrelated paths are untouched
+  assert.equal(snap.fs.readFileSync(w.manifestFile, 'utf8').length > 0, true);
+});
+
+test('H03 runtime identity: crossed role/database/instance or unavailable identity stops before any scenario work', async () => {
+  const crossed = {
+    'wrong role': { user: 'mig_role', runtimeRoleOid: 16402 },
+    'wrong database oid': { databaseOid: 99999 },
+    'wrong database': { database: 'postgres' },
+    'wrong port': { port: 5433 },
+    'wrong host': { host: '10.0.0.5' },
+    'wrong server version': { serverVersion: 170000 },
+    'different instance': { postmasterStart: '1.5' },
+  };
+  for (const [name, over] of Object.entries(crossed)) {
+    const w = world();
+    const h = harness(w, {
+      readRuntimeIdentity: async () => ({ ...RUNTIME_IDENTITY, ...over }),
+    });
+    await assert.rejects(
+      () => runCli(argvFor(w), h.adapters),
+      /runtime-identity-mismatch/,
+      name,
+    );
+    assert.equal(h.state.dbClosed, 1, name);
+    assert.equal(leasePhase(w), 'unresolved', name);
+    assert.ok(
+      !h.calls.some((c) => c.startsWith('suite-run') || c === 'compose'),
+      name,
+    );
+  }
+  for (const probe of [
+    async () => {
+      throw new Error(
+        'permission denied for function pg_postmaster_start_time',
+      );
+    },
+    async () => undefined,
+    async () => null,
+  ]) {
+    const w = world();
+    const h = harness(w, { readRuntimeIdentity: probe });
+    await assert.rejects(
+      () => runCli(argvFor(w), h.adapters),
+      /runtime-identity-unavailable/,
+    );
+    assert.equal(h.state.dbClosed, 1);
+    assert.equal(leasePhase(w), 'unresolved');
+    assert.ok(!h.calls.includes('compose'));
+  }
 });

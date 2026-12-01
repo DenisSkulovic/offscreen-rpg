@@ -21,6 +21,8 @@ class CliRefusal extends Error {
   }
 }
 
+import { verifyArtifactIdentity } from './artifact-identity.mjs';
+
 const PG_PIN = '8.23.0';
 
 const git = (checkout, ...args) =>
@@ -73,12 +75,28 @@ export function verifyRealSource({ checkout, sourceSha }, fs = nodeFs) {
     fs.readFileSync(req.resolve('pg/package.json'), 'utf8'),
   ).version;
   if (pgVersion !== PG_PIN) throw new CliRefusal('source-pg-version');
+  // Lockfile agreement alone does not make ignored dist current: recompute the executed closure and compare it with
+  // the receipt of the explicit clean/frozen/forced build step (any mismatch, absence or staleness refuses).
+  let artifacts;
+  try {
+    artifacts = verifyArtifactIdentity({
+      checkout,
+      sourceSha,
+      uid: process.getuid(),
+      fs,
+    });
+  } catch (error) {
+    throw new CliRefusal(
+      typeof error?.code === 'string' ? error.code : 'artifact-identity',
+    );
+  }
   return {
     head,
     clean: true,
     installFrozen: true,
     node: process.versions.node,
     pg: pgVersion,
+    artifacts,
   };
 }
 
@@ -87,7 +105,6 @@ export function verifyRealSource({ checkout, sourceSha }, fs = nodeFs) {
  * workspace imports happen at that point (and fail the run, not the import, if the install is absent).
  */
 export async function createDefaultAdapters({ checkout, home }) {
-  const readUrl = (file) => String(nodeFs.readFileSync(file, 'utf8')).trim();
   return Object.freeze({
     fs: nodeFs,
     home,
@@ -100,11 +117,11 @@ export async function createDefaultAdapters({ checkout, home }) {
     importModule: (href) => import(href),
     verifySource: async (input) => verifyRealSource(input),
     /** Migration-role session only; the runtime role is never connected here. */
-    async makeClient(role, manifest) {
+    async makeClient(role, { connectionString }) {
       if (role !== 'migration') throw new CliRefusal('client-role');
       const { Client } = (await import('pg')).default ?? (await import('pg'));
       const client = new Client({
-        connectionString: readUrl(manifest.postgres.migrationUrlFile),
+        connectionString,
         connectionTimeoutMillis: 5000,
         statement_timeout: 120000,
         idle_in_transaction_session_timeout: 10000,
@@ -119,6 +136,22 @@ export async function createDefaultAdapters({ checkout, home }) {
       (await import('@offscreen/db')).createDatabase(config, onError),
     createFaultController: async (opts) =>
       (await import('./faults.mjs')).createFaultController(opts),
+    /** Read-only identity of the pool's actual runtime session (no privilege beyond the fixed runtime grants). */
+    readRuntimeIdentity: async (db) => {
+      const { diagnosticPolicy } =
+        await import('@offscreen/story-execution/server');
+      const { sql } = await import('drizzle-orm');
+      return db.transaction(diagnosticPolicy, async (tx) => {
+        const res =
+          await tx.execute(sql`SELECT current_database() AS "database", current_user AS "user",
+          (SELECT oid::int FROM pg_database WHERE datname = current_database()) AS "databaseOid",
+          (SELECT oid::int FROM pg_roles WHERE rolname = current_user) AS "runtimeRoleOid",
+          host(inet_server_addr()) AS "host", inet_server_port() AS "port",
+          current_setting('server_version_num')::int AS "serverVersion",
+          extract(epoch FROM pg_postmaster_start_time())::text AS "postmasterStart"`);
+        return (res.rows ?? res)[0];
+      });
+    },
     composeFixture: async (input) =>
       (await import('./composition.mjs')).composeFixture(input),
     createScenarioContext: async (input) =>

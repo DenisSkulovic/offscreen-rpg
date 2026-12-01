@@ -8,6 +8,7 @@ import * as nodeFs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import process from 'node:process';
+import { setTimeout as nodeSetTimeout } from 'node:timers';
 import { URL, fileURLToPath } from 'node:url';
 import {
   admitTarget,
@@ -16,6 +17,10 @@ import {
   validateManifest,
 } from './story-execution-fixture/target.mjs';
 import { installDatabase } from './story-execution-fixture/database.mjs';
+import {
+  boundedCall,
+  createCredentialSnapshot,
+} from './story-execution-fixture/cli-custody.mjs';
 
 export const SUITE_MODULES = Object.freeze({
   sql: './story-execution-fixture/sql-suite.mjs',
@@ -524,6 +529,7 @@ const IDENTITY_QUERY = `SELECT (SELECT system_identifier::text FROM pg_control_s
   (SELECT oid::int FROM pg_database WHERE datname = current_database()) AS "databaseOid",
   (SELECT oid::int FROM pg_roles WHERE rolname = current_user) AS "migrationRoleOid",
   (SELECT oid::int FROM pg_roles WHERE rolname = $1::text) AS "runtimeRoleOid",
+  extract(epoch FROM pg_postmaster_start_time())::text AS "postmasterStart",
   (SELECT count(*)::int FROM pg_stat_activity
      WHERE datid = (SELECT oid FROM pg_database WHERE datname = current_database())
        AND pid <> pg_backend_pid()) AS "otherSessions"`;
@@ -547,7 +553,9 @@ function assertSourceEvidence(ev, sourceSha) {
     ev.clean !== true ||
     ev.installFrozen !== true ||
     typeof ev.node !== 'string' ||
-    typeof ev.pg !== 'string'
+    typeof ev.pg !== 'string' ||
+    !/^[0-9a-f]{64}$/.test(ev.artifacts?.closureSha256 ?? '') ||
+    !/^[0-9a-f]{64}$/.test(ev.artifacts?.lockSha256 ?? '')
   )
     cliRefuse('source-identity');
   return Object.freeze({
@@ -556,6 +564,10 @@ function assertSourceEvidence(ev, sourceSha) {
     installFrozen: true,
     node: ev.node,
     pg: ev.pg,
+    closureSha256: ev.artifacts.closureSha256,
+    lockSha256: ev.artifacts.lockSha256,
+    workspacePackages: ev.artifacts.workspacePackages ?? 0,
+    externalPackages: ev.artifacts.externalPackages ?? 0,
   });
 }
 
@@ -612,47 +624,135 @@ export async function runCli(argv, adapters) {
 
   const startedAt = adapters.now();
   const pgm = manifestObject.postgres;
+  // Credential custody (H03): each protected URL file is read once, here, and never reopened by path afterwards.
+  const credentials = createCredentialSnapshot({
+    fs,
+    postgres: pgm,
+    uid,
+  });
+  const cfs = credentials.fs;
   const makeClient = (role) => {
     if (role !== 'migration') throw new CliRefusal('client-role');
-    return adapters.makeClient(role, manifestObject);
+    return adapters.makeClient(role, {
+      connectionString: credentials.connectionString('migration'),
+    });
   };
+  let admittedIdentity = null;
   const admission = await admitTarget({
     manifestObject,
     suite: args.suite,
     native: false,
     authorizeDisposable: args.authorizeDisposable,
     deps: {
-      fs,
+      fs: cfs,
       proc,
       home: adapters.home,
       checkout: adapters.checkout,
-      readDbIdentity: () => readDbIdentity(makeClient, pgm.runtimeRole),
+      readDbIdentity: async () => {
+        admittedIdentity = await readDbIdentity(makeClient, pgm.runtimeRole);
+        return admittedIdentity;
+      },
     },
   });
   const { journal } = admission;
   const lease = createLeaseAdapter({
     leasePath: admission.manifest.leasePath,
     uid,
-    fs,
+    fs: cfs,
   });
   const background = [];
   const resources = { db: null, composition: null, controller: null };
+  const abort = new globalThis.AbortController();
+  const timers = {
+    setTimer: adapters.setTimer,
+    clearTimer: adapters.clearTimer,
+  };
+  const scenario = { promise: null, settled: false };
+  const cleanup = { end: null };
+  const unresolved = new Set();
   let invoked = 0;
+  const remaining = () =>
+    Math.max(
+      0,
+      (cleanup.end ?? adapters.now() + CLEANUP_DEADLINE_MS) - adapters.now(),
+    );
+  const bounded = async (name, fn) => {
+    const r = await boundedCall(fn, remaining(), timers);
+    if (r.state !== 'ok') unresolved.add(`${name}:${r.state}`);
+    return r.state;
+  };
 
-  async function settleAfterSetupFailure() {
+  /**
+   * Settle every owned local actor within ONE 60s observation bound. Each action is attempted independently of
+   * the others; a timeout or failure is recorded as unresolved and is never reported as settlement.
+   */
+  async function settleOwned() {
+    cleanup.end ??= adapters.now() + CLEANUP_DEADLINE_MS;
     try {
-      resources.controller?.abort();
-      await resources.controller?.drain();
-      await resources.composition?.close();
-      await resources.db?.close();
+      abort.abort();
     } catch {
-      /* the tombstone below is the truthful record */
+      unresolved.add('abort:failed');
     }
     try {
-      await lease.markUnresolved(1);
+      resources.controller?.abort();
+    } catch {
+      unresolved.add('latch:failed');
+    }
+    if (scenario.promise !== null && !scenario.settled)
+      await bounded('scenario', () => scenario.promise);
+    if (resources.controller)
+      await bounded('borrowers', () => resources.controller.drain());
+    if (resources.composition)
+      await bounded('composition', () => resources.composition.close());
+    if (resources.db) await bounded('database', () => resources.db.close());
+  }
+
+  async function settleAfterSetupFailure() {
+    await settleOwned();
+    try {
+      await lease.markUnresolved(Math.max(1, unresolved.size));
     } catch {
       /* lease stays 'admitted': never reusable either way */
     }
+  }
+
+  async function verifyRuntimeIdentity(db) {
+    let rt;
+    try {
+      rt = await adapters.readRuntimeIdentity(db);
+    } catch {
+      return cliRefuse('runtime-identity-unavailable');
+    }
+    if (rt === null || typeof rt !== 'object')
+      return cliRefuse('runtime-identity-unavailable');
+    const want = {
+      database: pgm.database,
+      user: pgm.runtimeRole,
+      databaseOid: pgm.databaseOid,
+      runtimeRoleOid: pgm.runtimeRoleOid,
+      host: pgm.host,
+      port: pgm.port,
+      serverVersion: pgm.serverVersion,
+      postmasterStart: admittedIdentity?.postmasterStart,
+    };
+    if (
+      typeof want.postmasterStart !== 'string' ||
+      admittedIdentity.databaseOid !== pgm.databaseOid ||
+      JSON.stringify(
+        Object.fromEntries(Object.keys(want).map((k) => [k, rt[k]])),
+      ) !== JSON.stringify(want)
+    )
+      cliRefuse('runtime-identity-mismatch');
+    journal.outcome(
+      journal.intent('runtime-identity', {
+        databaseOid: want.databaseOid,
+        runtimeRoleOid: want.runtimeRoleOid,
+        port: want.port,
+        serverVersion: want.serverVersion,
+      }),
+      'runtime-identity',
+      { ok: true },
+    );
   }
 
   async function buildScenario() {
@@ -670,7 +770,7 @@ export async function runCli(argv, adapters) {
           makeClient,
           applyMigrations: adapters.applyMigrations,
           migrationsFolder: adapters.migrationsFolder,
-          fs,
+          fs: cfs,
         },
       });
       const db = await adapters.createDatabase(
@@ -678,6 +778,7 @@ export async function runCli(argv, adapters) {
         (error) => background.push(String(error?.name ?? 'Error')),
       );
       resources.db = db;
+      await verifyRuntimeIdentity(db);
       const scenarioMs = Math.min(
         SCENARIO_CEILING_MS,
         SUITE_CEILING_MS - (adapters.now() - startedAt),
@@ -702,7 +803,6 @@ export async function runCli(argv, adapters) {
         bundleReceipt: null,
       });
       resources.composition = composition;
-      const abort = new globalThis.AbortController();
       const ctx = await adapters.createScenarioContext({
         composition,
         suite: args.suite,
@@ -711,10 +811,17 @@ export async function runCli(argv, adapters) {
         signal: abort.signal,
         custody: null,
       });
+      // runAuthorized drains through this facade: the drain is observed within the cleanup bound, never indefinite.
+      const facade = Object.freeze({
+        assertConsumed: () => controller.assertConsumed(),
+        abort: () => controller.abort(),
+        drain: async () => {
+          await bounded('borrowers', () => controller.drain());
+        },
+      });
       return {
         ctx,
-        controller,
-        abort,
+        controller: facade,
         scenarioMs,
         extras: null,
         shutdown: shutdownOwned,
@@ -725,31 +832,24 @@ export async function runCli(argv, adapters) {
     }
   }
 
-  /** Local-only settlement (SQL suite has no remote Runs): lease is quiescent only after every local borrower closed. */
+  /** Quiescent only if the actual scenario and every owned borrower settled; journal and lease say the same thing. */
   async function shutdownOwned() {
-    let localFailure = null;
-    const guard = async (fn) => {
-      try {
-        await fn();
-      } catch (error) {
-        localFailure ??= error;
-      }
-    };
-    const res = await trackedShutdown({
-      inventory: createInventory(journal),
-      journal,
-      now: adapters.now,
-      ops: {
-        latchNoNewWork: () => guard(async () => resources.controller.abort()),
-        awaitBorrowers: () => guard(() => resources.controller.drain()),
-        stopLocal: () => guard(() => resources.composition.close()),
-        closeLocal: () => guard(() => resources.db.close()),
-      },
-    });
-    const quiescent = res.quiescent && localFailure === null;
+    await settleOwned();
+    const quiescent = unresolved.size === 0;
+    try {
+      journal.outcome(journal.intent('shutdown', { owned: 4 }), 'shutdown', {
+        quiescent,
+        unresolved: unresolved.size,
+      });
+    } catch {
+      return markLease(false);
+    }
+    return markLease(quiescent);
+  }
+  async function markLease(quiescent) {
     try {
       if (quiescent) await lease.markQuiescent();
-      else await lease.markUnresolved(Math.max(1, res.unresolved.length));
+      else await lease.markUnresolved(Math.max(1, unresolved.size));
     } catch {
       return { quiescent: false };
     }
@@ -757,23 +857,34 @@ export async function runCli(argv, adapters) {
   }
 
   let built = null;
-  let timer = null;
   const guardedRun = async (ctx) => {
     invoked += 1;
-    const { abort, scenarioMs, controller } = built;
-    const deadline = new Promise((_, reject) => {
-      timer = adapters.setTimer(() => {
-        abort.abort();
-        controller.abort();
-        reject(new Error('runner: scenario deadline'));
-      }, scenarioMs);
+    const running = (async () => suiteRun(ctx))();
+    scenario.promise = running.then(
+      () => {
+        scenario.settled = true;
+      },
+      () => {
+        scenario.settled = true;
+      },
+    );
+    let timer = null;
+    const deadline = new Promise((resolve) => {
+      timer = adapters.setTimer(() => resolve('deadline'), built.scenarioMs);
     });
-    const running = suiteRun(ctx);
-    running.catch(() => undefined);
+    let outcome;
     try {
-      await Promise.race([running, deadline]);
+      outcome = await Promise.race([running.then(() => 'done'), deadline]);
     } finally {
       adapters.clearTimer(timer);
+    }
+    if (outcome === 'deadline') {
+      // Latch admission closed, signal cancellation and release barriers now; the cleanup bound starts here and the
+      // actual scenario/borrower settlement is observed (not assumed) in shutdown.
+      cleanup.end = adapters.now() + CLEANUP_DEADLINE_MS;
+      abort.abort();
+      resources.controller.abort();
+      throw new Error('runner: scenario deadline');
     }
   };
 
@@ -796,6 +907,7 @@ export async function runCli(argv, adapters) {
       suite: args.suite,
       runId: args.runId,
       sourceSha: args.sourceSha,
+      artifactClosureSha256: source.closureSha256,
       journalLastHash: journal.lastHash,
       claims:
         'sql suite executed on a disposable database; no native, no A-gate and no owner acceptance claimed',
@@ -839,4 +951,6 @@ if (isDirectExecution()) {
     });
   });
   process.exitCode = code;
+  // A failed or unresolved cleanup can leave live handles; never let that keep a finished run hanging or look healthy.
+  nodeSetTimeout(() => process.exit(code), 5000).unref();
 }
