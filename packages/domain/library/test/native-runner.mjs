@@ -254,6 +254,7 @@ export class WorkerIpcError extends Error {
   }
 }
 
+const FORWARD_STOP_TIMEOUT_MS = 10_000;
 const ipcKeys = (o, allowed) => Object.keys(o).every((k) => allowed.includes(k));
 
 /**
@@ -365,7 +366,7 @@ export async function runWorkerWithIpc({ spawn, command, argv, options, deadline
     });
   });
   await handler;
-  return { result, messages, sessionNonce: session.nonce, ipcRefusals: [...session.refusals], pauses, decision };
+  return { result, messages, sessionNonce: session.nonce, ipcRefusals: [...session.refusals], poisoned: session.poisoned === true, pauses, decision };
 }
 
 /**
@@ -730,11 +731,34 @@ export async function bootstrapFixtureSchema({ mode, phase, openSql, schema, pol
  * manifest, this exact selection, and one currently open phase of the journal.
  */
 const RECOVERY_CUSTODY = new Set(['stopped-holder', 'returned-holder', 'attempt-cap']);
+
+/**
+ * STRICT journal validation shared by every consumer that derives anything from the journal. A worker sees its own open
+ * phase (and, for a live-holder probe, the still-open holder phase); a supervisor between workers sees none open
+ * (`ownOpen` = how many phases may be open right now). Violations are typed refusals, never a derived list.
+ */
+export function assertWorkerJournal(t, journal, selection, ownOpen) {
+  const nested = selection.custody === 'live-holder';
+  try {
+    t.assertJournalIntegrity(journal, { selection: { kind: selection.kind, id: selection.id }, allowOpen: ownOpen, nested });
+  } catch (error) {
+    if (error instanceof t.NativeTargetError) throw new WorkerHostError(error.code, error.message);
+    throw error;
+  }
+}
+
+/** The ONLY derivation of the stopped-executor list: validated first, so an invalid journal never yields a list. */
+export function deriveStoppedExecutors(t, journal, selection, ownOpen) {
+  assertWorkerJournal(t, journal, selection, ownOpen);
+  return journal.executors.map((e) => ({ executorId: e.executorId, exitReceiptId: e.exitReceiptId }));
+}
+
 export function verifyWorkerBinding({ manifest, journal, receipt, selection, phase, checkpointRaw, t, executorId }) {
   if (journal.manifestDigest !== manifest.manifestDigest || journal.nonce !== manifest.nonce || journal.sourceSha !== manifest.sourceSha) {
     throw new WorkerHostError('journal-mismatch', 'journal does not belong to this manifest');
   }
   if (journal.holderUnknown) throw new WorkerHostError('holder-unknown');
+  assertWorkerJournal(t, journal, selection, selection.custody === 'live-holder' && phase === 'resume' ? 2 : 1);
   const last = journal.phases[journal.phases.length - 1];
   if (!last || last.phase !== phase || last.endedAt !== undefined) throw new WorkerHostError('journal-phase-mismatch', 'worker phase is not the open journal phase');
   const sel = receipt?.selection;
@@ -808,7 +832,7 @@ export async function assembleWorkerHost(c) {
       database,
       actor: j.seedUuid(manifest.nonce, 'actor', 'owner'),
       selectionId: selection.id,
-      executor: { executorId, deadlineEpochMs, stoppedExecutors: journal.executors.map((e) => ({ executorId: e.executorId, exitReceiptId: e.exitReceiptId })) },
+      executor: { executorId, deadlineEpochMs, stoppedExecutors: deriveStoppedExecutors(t, journal, selection, selection.custody === 'live-holder' && parsed.phase === 'resume' ? 2 : 1) },
       namespaces: { original, swapped },
       originLedger: ledger,
     });
@@ -943,6 +967,25 @@ export function orchestrateRestart(t, manifest, exec, phase) {
 /** Pure exit-code mapping for the final selection status. */
 export const exitCodeForStatus = (status) => (status === 'PASS' ? 0 : status === 'HOLD' ? EXIT.caseHold : EXIT.caseFail);
 
+/** Required-once result messages: a second receipt/close/segment of the same kind is never reconciled, only refused. */
+export function duplicateReceiptKind(messages) {
+  const seen = new Set();
+  for (const m of messages) {
+    if (m.type !== 'selection-receipt' && m.type !== 'worker-close' && m.type !== 'journey-segment') continue;
+    const key = m.type === 'journey-segment' ? `journey-segment:${m.segment}` : m.type;
+    if (seen.has(key)) return key;
+    seen.add(key);
+  }
+  return null;
+}
+
+/** A discriminator FAIL the worker itself reported (any receipt or journey step), or a plain worker failure exit. */
+function observedFailOf(out, messages) {
+  if (!out.result.ok && out.result.exitCode !== EXIT.hold) return true;
+  return messages.some((m) => (m.type === 'selection-receipt' && m.receipt?.status === 'FAIL')
+    || (m.type === 'journey-segment' && Array.isArray(m.steps) && m.steps.some((s) => s?.status === 'FAIL')));
+}
+
 function acceptMessages(messages) {
   return messages.filter((m) => m && typeof m === 'object' && JSON.stringify(m).length <= MAX_WORKER_MESSAGE_BYTES);
 }
@@ -967,6 +1010,12 @@ export async function executeSelection(c) {
   const forwardArgv = t.buildKubectlPortForwardArgv(st.context, st.namespace, st.serviceName, st.localPort, st.servicePort);
   const result = { phase, selection: { kind: selection.kind, id: selection.id }, sourceSha: manifest.sourceSha, targetIds, commands, timings, workers: [] };
 
+  // A retained journal is validated BEFORE any list is derived from it, any preflight runs or any worker is launched.
+  if (c.journal !== undefined && c.journal !== null) {
+    try { assertWorkerJournal(t, journal, selection, 0); } catch (error) {
+      return { exitCode: EXIT.hold, output: { ...result, status: 'HOLD', reason: `journal-invalid:${error?.code ?? 'malformed'}` } };
+    }
+  }
   // Stress is SQL-only: the storage forward is never opened (nor stopped, nor receipted) for it.
   const needsForward = selection.mode !== 'stress';
   const startForward = async () => {
@@ -976,7 +1025,14 @@ export async function executeSelection(c) {
     mark('forward-started');
     return f;
   };
+  const stopTimeoutMs = typeof deps.forwardStopTimeoutMs === 'number' ? deps.forwardStopTimeoutMs : FORWARD_STOP_TIMEOUT_MS;
+  const invalidJournal = (ownOpen) => {
+    try { assertWorkerJournal(t, journal, selection, ownOpen); return null; } catch (error) { return `journal-invalid:${error?.code ?? 'malformed'}`; }
+  };
   const runOneWorker = async (workerPhase, extra = {}) => {
+    // An invalid journal refuses BEFORE anything is launched or derived from it (a live-holder probe sees the open holder).
+    const badJournal = invalidJournal(extra.shareForward === true ? 1 : 0);
+    if (badJournal) return { refused: badJournal, holdUnknown: false, messages: [] };
     const executorId = deps.newId();
     // A recovery worker must be a NEW executor (never one with an exit receipt, never the named holder); refused
     // before the journal phase opens or anything starts.
@@ -985,18 +1041,30 @@ export async function executeSelection(c) {
     }
     const remainingMsAtLaunch = typeof deps.remainingMs === 'function' ? deps.remainingMs() : null;
     const phaseIndex = journal.phases.length;
-    journal = { ...journal, phases: [...journal.phases, { phase: workerPhase, startedAt: new Date().toISOString() }] };
+    journal = {
+      ...journal,
+      phases: [...journal.phases, { phaseId: `phase-${phaseIndex + 1}`, phase: workerPhase, executorId, selection: { kind: selection.kind, id: selection.id }, startedAt: new Date().toISOString() }],
+    };
     saveJournal();
     commands.push(`node test/native-runner.mjs --worker --phase ${workerPhase} ${selection.kind === 'group' ? '--group' : '--case'} ${selection.id}`);
     // shareForward: the live-holder probe uses the holder's already-running owned forward and never stops or starts one.
-    const forward = needsForward && extra.shareForward !== true ? await startForward() : null;
+    const expectForward = needsForward && extra.shareForward !== true;
+    const forward = expectForward ? await startForward() : null;
+    // A forward that must be owned but has no stoppable handle can never be proven gone: no worker is launched.
+    if (expectForward && (!forward || typeof forward.stop !== 'function')) return { refused: 'forward-handle-missing', holdUnknown: false, messages: [] };
     let stopResult;
-    let stopCalled = false;
-    // The owned handle is stopped EXACTLY once; the pause hook and the final cleanup observe the same result.
-    const stopOnce = async () => {
-      if (!forward) return { exited: true };
-      if (!stopCalled) { stopCalled = true; stopResult = await forward.stop(); }
-      return stopResult;
+    let stopPromise;
+    // The owned handle is stopped EXACTLY once. The in-flight PROMISE is cached, so concurrent/repeated callers await the
+    // same single stop; a throw, a rejection or a stop that never settles is an UNOBSERVED exit (bounded by a timer).
+    const stopOnce = () => {
+      if (!expectForward) return Promise.resolve({ exited: true });
+      if (stopPromise === undefined) {
+        let timer;
+        const bound = new Promise((resolve) => { timer = setTimeout(() => resolve({ exited: false, reason: 'stop-timeout' }), Math.max(1, stopTimeoutMs)); });
+        const stopping = (async () => forward.stop())().then((r) => r, () => ({ exited: false, reason: 'stop-failed' }));
+        stopPromise = Promise.race([stopping, bound]).then((r) => { clearTimeout(timer); stopResult = r; return r; });
+      }
+      return stopPromise;
     };
     let pauses = 0;
     const refusedPause = [];
@@ -1020,11 +1088,11 @@ export async function executeSelection(c) {
       // The owned forward must be OBSERVED gone before anything else binds the same port.
       if (forward) await stopOnce();
     }
-    const forwardStopped = stopResult;
-    const forwardHold = forwardStopped !== undefined && forwardStopped !== null && forwardStopped.exited === false;
+    // Observed means an explicit `exited: true`; anything else (false, absent, missing result) is a HOLD.
+    const forwardHold = expectForward && stopResult?.exited !== true;
     mark(`worker-${workerPhase}-ended`);
     const ipcRefusals = [...(out.ipcRefusals ?? []), ...refusedPause];
-    const ipcHold = ipcRefusals.length > 0 ? `ipc-refused:${ipcRefusals[0]}` : null;
+    const ipcHold = ipcRefusals.length > 0 ? `ipc-refused:${ipcRefusals[0]}` : out.poisoned === true ? 'ipc-refused:session-poisoned' : null;
     if (!out.result.exited) {
       journal = { ...journal, holderUnknown: true };
       saveJournal();
@@ -1039,16 +1107,18 @@ export async function executeSelection(c) {
     saveJournal();
     const closeMsg = out.messages.find((m) => m && m.type === 'worker-close');
     result.workers.push({ exitReceipt, ok: out.result.ok, reason: out.result.reason, uncertainRemote: out.result.uncertainRemote, close: closeMsg?.outcome ?? null, phase: workerPhase, remainingMsAtLaunch });
-    // Worker exit EXIT.hold with an ok:false worker-close outcome is an incomplete shutdown: HOLD, not FAIL.
-    const closeHold = out.result.exitCode === EXIT.hold && closeMsg?.outcome?.ok === false;
-    // Exit 13 with no close evidence at all: the shutdown is unproven, HOLD unless a discriminator already established FAIL.
-    const closeMissing = out.result.exitCode === EXIT.hold && closeMsg === undefined;
+    // Close evidence is REQUIRED of every worker that claims success or reports a hold (exit 13): an ok:false outcome is an
+    // incomplete shutdown and a missing one is unproven; both are HOLD unless a discriminator already established FAIL.
+    // A worker that already failed with another exit code stays a plain worker FAIL.
+    const claimsEnd = out.result.ok === true || out.result.exitCode === EXIT.hold;
+    const closeHold = claimsEnd && closeMsg?.outcome?.ok === false;
+    const closeMissing = claimsEnd && closeMsg === undefined;
+    const accepted = acceptMessages(out.messages);
     return {
-      holdUnknown: false, forwardHold, executorId, messages: acceptMessages(out.messages), out, exitReceipt, closeHold, closeMissing,
-      closeOk: closeMsg?.outcome?.ok === true, ipcHold, pauses,
+      holdUnknown: false, forwardHold, executorId, messages: accepted, out, exitReceipt, closeHold, closeMissing,
+      closeOk: closeMsg?.outcome?.ok === true, ipcHold, pauses, duplicate: duplicateReceiptKind(accepted), observedFail: observedFailOf(out, accepted),
     };
   };
-  const forwardHoldResult = () => ({ exitCode: EXIT.hold, output: { ...result, status: 'HOLD', reason: 'forward-exit-not-observed' } });
   const doRestart = async (labelPhase) => {
     journal = { ...journal, pendingRestart: true };
     saveJournal();
@@ -1073,12 +1143,26 @@ export async function executeSelection(c) {
   };
 
   const holdNow = (reason, extra = {}) => ({ exitCode: EXIT.hold, output: { ...result, ...extra, status: 'HOLD', reason } });
+  /**
+   * THE one gate every execution mode (ordinary case/group, custody, live-holder, journey) passes each worker through.
+   * Unobserved exit/forward/refusal never persist (nothing ran or nothing is provable); a poisoned IPC session, a duplicate
+   * receipt or missing/incomplete close evidence is HOLD, and never survives as PASS. An already-observed discriminator
+   * FAIL stays FAIL (HOLD never upgrades, FAIL never softens). Returns a decision or null when the worker is admissible.
+   */
+  const workerGate = (w) => {
+    if (w.refused) return { status: 'HOLD', reason: w.refused, persist: false };
+    if (w.holdUnknown) return { status: 'HOLD', reason: 'worker-exit-not-observed', persist: false };
+    if (w.forwardHold) return { status: 'HOLD', reason: 'forward-exit-not-observed', persist: false };
+    const reason = w.ipcHold ?? (w.duplicate ? `duplicate-receipt:${w.duplicate}` : null)
+      ?? (w.closeHold ? 'worker-close-incomplete' : null) ?? (w.closeMissing ? 'worker-close-evidence-missing' : null);
+    if (!reason) return null;
+    return { status: w.observedFail ? 'FAIL' : 'HOLD', reason, persist: true };
+  };
+  /** Persist exactly once (or report an unpersisted pre-effect HOLD). */
+  const commit = (d, extra = {}) => (d.persist ? finalize(d.status, d.reason, extra) : holdNow(d.reason, extra));
   const stepEnded = (w) => {
-    if (w.refused) return holdNow(w.refused);
-    if (w.holdUnknown) return holdNow('worker-exit-not-observed');
-    if (w.forwardHold) return holdNow('forward-exit-not-observed');
-    if (w.ipcHold) return holdNow(w.ipcHold);
-    return null;
+    const g = workerGate(w);
+    return g ? commit(g) : null;
   };
   const originCounts = {};
   result.originCounts = originCounts;
@@ -1092,7 +1176,6 @@ export async function executeSelection(c) {
     const ended = stepEnded(w);
     if (ended) return { out: ended };
     const rcpt = w.messages.find((m) => m.type === 'selection-receipt');
-    if (w.closeHold || w.closeMissing || !w.closeOk) return { out: finalize('HOLD', w.closeHold ? 'worker-close-incomplete' : 'worker-close-evidence-missing', {}) };
     if (!w.out.result.ok) return { out: finalize('FAIL', `worker-${w.out.result.reason}`, {}) };
     const cps = w.messages.filter((m) => m.type === 'checkpoint');
     if (cps.length === 0) return { out: finalize('HOLD', rcpt?.receipt?.reason ? `checkpoint-missing:${rcpt.receipt.reason}` : 'checkpoint-missing', { receipt: rcpt?.receipt ?? null }) };
@@ -1130,17 +1213,21 @@ export async function executeSelection(c) {
   };
 
   /** A worker whose selection-receipt ends the sequence; `check` may override the status from measured ledger deltas. */
-  const finishReceiptWorker = (w, keep, check) => {
-    const ended = stepEnded(w);
-    if (ended) return { ...ended, output: { ...ended.output, ...keep } };
-    const msg = w.messages.find((m) => m.type === 'selection-receipt');
-    if (w.closeHold) return finalize(msg?.receipt?.status === 'FAIL' ? 'FAIL' : 'HOLD', 'worker-close-incomplete', { ...keep, receipt: msg?.receipt ?? null });
-    if (w.closeMissing) return finalize(msg?.receipt?.status === 'FAIL' ? 'FAIL' : 'HOLD', 'worker-close-evidence-missing', { ...keep, receipt: msg?.receipt ?? null });
-    if (!w.out.result.ok) return finalize('FAIL', `worker-${w.out.result.reason}`, { ...keep, receipt: msg?.receipt ?? null });
-    if (!msg) return finalize('HOLD', 'worker-no-receipt', keep);
+  /** PURE evaluation of one receipt-producing worker: a decision, nothing persisted. */
+  const evaluateReceiptWorker = (w, keep, check) => {
+    const msg = w.messages?.find((m) => m.type === 'selection-receipt');
+    const gate = workerGate(w);
+    if (gate) return { ...gate, extra: gate.persist ? { ...keep, receipt: msg?.receipt ?? null } : keep };
+    if (!w.out.result.ok) return { status: 'FAIL', reason: `worker-${w.out.result.reason}`, persist: true, extra: { ...keep, receipt: msg?.receipt ?? null } };
+    if (!msg) return { status: 'HOLD', reason: 'worker-no-receipt', persist: true, extra: keep };
+    if (!['PASS', 'FAIL', 'HOLD'].includes(msg.receipt?.status)) return { status: 'HOLD', reason: 'worker-receipt-invalid', persist: true, extra: keep };
     const override = check ? check(msg.receipt) : null;
-    if (override) return finalize(override.status, override.reason, { ...keep, receipt: msg.receipt });
-    return finalize(msg.receipt.status, `selection-${msg.receipt.status.toLowerCase()}`, { ...keep, receipt: msg.receipt });
+    if (override) return { status: override.status, reason: override.reason, persist: true, extra: { ...keep, receipt: msg.receipt } };
+    return { status: msg.receipt.status, reason: `selection-${msg.receipt.status.toLowerCase()}`, persist: true, extra: { ...keep, receipt: msg.receipt } };
+  };
+  const finishReceiptWorker = (w, keep, check) => {
+    const d = evaluateReceiptWorker(w, keep, check);
+    return commit(d, d.extra);
   };
 
   /** Measured per-worker ledger of a receipt-producing probe/recovery: zero extra sends and zero new permits required. */
@@ -1249,6 +1336,7 @@ export async function executeSelection(c) {
     await deps.migrate();
     mark('migrate');
     let probe;
+    let probeDecision;
     let liveHold = null;
     let holderCp;
     const onPause = async (msg, ctl) => {
@@ -1266,19 +1354,23 @@ export async function executeSelection(c) {
       if (deadlineGone()) { liveHold = 'deadline-exhausted'; return 'withhold'; }
       probe = await runOneWorker('resume', { checkpoint: holderCp, notExecutorId: holderCp.executorId, shareForward: true });
       if (probe.holdUnknown || probe.refused) { liveHold = probe.refused ?? 'worker-exit-not-observed'; return 'withhold'; }
+      // The probe's measured ledger is EVALUATED now (it ran while the holder was live) but NOTHING is persisted yet.
+      probeDecision = evaluateReceiptWorker(probe, { checkpoint: holderCp, probeExecutorId: probe.executorId }, noOriginNoPermit('live-holder-probe', probe));
       return 'release';
     };
     const remainingNow = typeof deps.remainingMs === 'function' ? deps.remainingMs() : IPC_STEP_TIMEOUT_MS;
     const holder = await runOneWorker('run', { onPause, handlerTimeoutMs: remainingNow });
     if (liveHold) return holdNow(liveHold, holderCp ? { checkpoint: holderCp } : {});
-    const ended = stepEnded(holder);
-    if (ended) return ended;
-    if (holder.pauses !== 1 || probe === undefined) return holdNow('pause-checkpoint-missing');
+    if (holder.pauses !== 1 || probe === undefined || probeDecision === undefined) {
+      const ended = stepEnded(holder);
+      return ended ?? holdNow('pause-checkpoint-missing');
+    }
     const keep = { checkpoint: holderCp, probeExecutorId: probe.executorId };
-    // The probe's measured ledger decides first (it ran while the holder was live); then the original must finish normally.
-    const verdict = finishReceiptWorker(probe, keep, noOriginNoPermit('live-holder-probe', probe));
-    if (verdict.output.status !== 'PASS') return verdict;
-    return finishReceiptWorker(holder, keep, undefined);
+    // The original is evaluated AFTER its release; then ONE combined result is computed and persisted once.
+    const holderDecision = evaluateReceiptWorker(holder, keep, undefined);
+    const both = [probeDecision, holderDecision];
+    const combined = both.find((d) => d.status === 'FAIL') ?? both.find((d) => d.status === 'HOLD') ?? holderDecision;
+    return commit(combined, combined.extra);
   }
 
   if (selection.mode === 'journey') {
@@ -1302,11 +1394,9 @@ export async function executeSelection(c) {
       await deps.migrate();
       mark('migrate');
       const first = await runOneWorker('run');
-      if (first.holdUnknown) return { exitCode: EXIT.hold, output: { ...result, status: 'HOLD', reason: 'worker-exit-not-observed' } };
-      if (first.forwardHold) return forwardHoldResult();
       const seg = first.messages.find((m) => m.type === 'journey-segment' && m.segment === 'pre-restart');
-      if (first.closeHold) return finalize('HOLD', 'worker-close-incomplete', { journey: j.assembleJourney(seg ? [...seg.steps] : [], ctxOf()) });
-      if (first.closeMissing && !(seg && seg.steps.some((p) => p.status === 'FAIL'))) return finalize('HOLD', 'worker-close-evidence-missing', { journey: j.assembleJourney(seg ? [...seg.steps] : [], ctxOf()) });
+      const firstGate = workerGate(first);
+      if (firstGate) return commit(firstGate, firstGate.persist ? { journey: j.assembleJourney(seg ? [...seg.steps] : [], ctxOf()) } : {});
       if (!first.out.result.ok || !seg) {
         return finalize('FAIL', first.out.result.ok ? 'worker-no-segment-receipt' : `worker-${first.out.result.reason}`, { journey: j.assembleJourney([], ctxOf()) });
       }
@@ -1320,13 +1410,15 @@ export async function executeSelection(c) {
       persist('restart-complete');
     }
     const second = await runOneWorker('resume');
-    if (second.holdUnknown) return { exitCode: EXIT.hold, output: { ...result, status: 'HOLD', reason: 'worker-exit-not-observed' } };
-    if (second.forwardHold) return forwardHoldResult();
     const post = second.messages.find((m) => m.type === 'journey-segment' && m.segment === 'post-restart');
     const journey = j.assembleJourney([...parts, restartReceipt, ...(post ? post.steps : [])], ctxOf());
-    const bad = journey.steps.some((s) => s.status === 'FAIL') || (!second.out.result.ok && !second.closeHold && !second.closeMissing);
-    if (second.closeMissing && !bad) return finalize('HOLD', 'worker-close-evidence-missing', { journey });
-    if (second.closeHold && !bad) return finalize('HOLD', 'worker-close-incomplete', { journey });
+    const secondGate = workerGate(second);
+    if (secondGate) {
+      // A FAIL step assembled across the whole journey is an observed discriminator failure too.
+      const status = secondGate.persist && journey.steps.some((s) => s.status === 'FAIL') ? 'FAIL' : secondGate.status;
+      return commit({ ...secondGate, status }, secondGate.persist ? { journey } : {});
+    }
+    const bad = journey.steps.some((s) => s.status === 'FAIL') || !second.out.result.ok;
     return finalize(journey.status === 'PASS' && !bad ? 'PASS' : bad ? 'FAIL' : 'HOLD', journey.status === 'PASS' ? 'journey-complete' : 'journey-not-pass', { journey });
   }
 
@@ -1337,15 +1429,7 @@ export async function executeSelection(c) {
   await deps.preflight({ mode: 'manifest' });
   mark('preflight');
   if (phase === 'run') { await deps.migrate(); mark('migrate'); }
-  const one = await runOneWorker('run');
-  if (one.holdUnknown) return { exitCode: EXIT.hold, output: { ...result, status: 'HOLD', reason: 'worker-exit-not-observed' } };
-  if (one.forwardHold) return forwardHoldResult();
-  const msg = one.messages.find((m) => m.type === 'selection-receipt');
-  if (one.closeHold) return finalize(msg?.receipt?.status === 'FAIL' ? 'FAIL' : 'HOLD', 'worker-close-incomplete', { receipt: msg?.receipt ?? null });
-  if (one.closeMissing) return finalize(msg?.receipt?.status === 'FAIL' ? 'FAIL' : 'HOLD', 'worker-close-evidence-missing', { receipt: msg?.receipt ?? null });
-  if (!one.out.result.ok) return finalize('FAIL', `worker-${one.out.result.reason}`, { receipt: msg?.receipt ?? null });
-  if (!msg) return finalize('HOLD', 'worker-no-receipt', {});
-  return finalize(msg.receipt.status, `selection-${msg.receipt.status.toLowerCase()}`, { receipt: msg.receipt });
+  return finishReceiptWorker(await runOneWorker('run'), {}, undefined);
 }
 
 async function runSupervisor(parsed) {

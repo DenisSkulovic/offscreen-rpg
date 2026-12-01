@@ -733,3 +733,42 @@ describe('returned-holder / attempt-cap / live-holder checkpoint gates (R12-04 b
     assert.equal(code({ checkpoint: mk('run', ex1, { selection: { kind: 'case', id: 'other' } }) }), 'checkpoint-mismatch');
   });
 });
+
+describe('strict journal integrity (phases, nesting, exit receipts) - R12-04 item 2', () => {
+  const manifest = makeManifest();
+  const sel = { kind: 'case', id: 'c' };
+  const iso = (n) => new Date(Date.UTC(2026, 0, 1, 0, 0, n)).toISOString();
+  const phase = (n, executorId, over = {}) => ({ phaseId: `phase-${n}`, phase: 'run', executorId, selection: sel, startedAt: iso(n * 10), ...over });
+  const rcpt = (executorId, over = {}) => ({ executorId, exitReceiptId: U(String(executorId).charCodeAt(0) % 9 + 1) === executorId ? U(9) : `${executorId.slice(0, 35)}f`, phase: 'run', exitCode: 0, signal: null, manifestDigest: manifest.manifestDigest, ...over });
+  const A = U(1);
+  const B = U(2);
+  const journalOf = (phases, executors) => ({ ...T.newJournal(manifest), phases, executors });
+  const good = () => journalOf([phase(1, A, { endedAt: iso(11) }), phase(2, B, { phase: 'resume' })], [rcpt(A)]);
+  const check = (j, over = {}) => T.assertJournalIntegrity(j, { selection: sel, allowOpen: 1, ...over });
+
+  it('accepts a sequential journal and a contained live-holder probe', () => {
+    check(good());
+    const nested = journalOf([phase(1, A, { endedAt: iso(30) }), phase(2, B, { phase: 'resume', startedAt: iso(15), endedAt: iso(20) })], [rcpt(A), rcpt(B, { phase: 'resume' })]);
+    check(nested, { nested: true, allowOpen: 0 });
+  });
+
+  const rejects = [
+    ['duplicate phase id', () => journalOf([phase(1, A, { endedAt: iso(11) }), phase(1, B, { phase: 'resume' })], [rcpt(A)]), {}, 'journal-phase-duplicate-id'],
+    ['duplicate executor id across phases', () => journalOf([phase(1, A, { endedAt: iso(11) }), phase(2, A, { phase: 'resume' })], [rcpt(A)]), {}, 'journal-executor-duplicate'],
+    ['phase of another selection', () => journalOf([phase(1, A, { endedAt: iso(11), selection: { kind: 'case', id: 'other' } })], [rcpt(A)]), {}, 'journal-phase-selection'],
+    ['receipt without a phase of that executor', () => ({ ...good(), executors: [rcpt(A), rcpt(U(3))] }), {}, 'journal-receipt-orphan'],
+    ['receipt kind differs from its phase', () => ({ ...good(), executors: [rcpt(A, { phase: 'resume' })] }), {}, 'journal-receipt-orphan'],
+    ['receipt for an unclosed phase', () => ({ ...good(), executors: [rcpt(A), rcpt(B, { phase: 'resume' })] }), {}, 'journal-receipt-orphan'],
+    ['duplicate receipt for one executor', () => ({ ...good(), executors: [rcpt(A), rcpt(A)] }), {}, 'journal-receipt-duplicate'],
+    ['neither exit code nor signal', () => ({ ...good(), executors: [rcpt(A, { exitCode: null, signal: null })] }), {}, 'journal-exit-evidence'],
+    ['both exit code and signal', () => ({ ...good(), executors: [rcpt(A, { exitCode: 0, signal: 'SIGKILL' })] }), {}, 'journal-exit-evidence'],
+    ['outcome contradicts the receipt', () => journalOf([phase(1, A, { endedAt: iso(11), outcome: 'worker-exit-0' })], [rcpt(A, { exitCode: 1 })]), {}, 'journal-exit-evidence'],
+    ['unclosed phase when none may be open', () => good(), { allowOpen: 0 }, 'journal-phase-unclosed'],
+    ['closed phase without a receipt', () => ({ ...good(), executors: [] }), {}, 'journal-phase-unreceipted'],
+    ['probe not contained in the holder phase', () => journalOf([phase(1, A, { endedAt: iso(20) }), phase(2, B, { phase: 'resume', startedAt: iso(15), endedAt: iso(25) })], [rcpt(A), rcpt(B, { phase: 'resume' })]), { nested: true, allowOpen: 0 }, 'journal-phase-nesting'],
+    ['overlapping sequential phases', () => journalOf([phase(1, A, { endedAt: iso(30) }), phase(2, B, { phase: 'resume', startedAt: iso(15), endedAt: iso(40) })], [rcpt(A), rcpt(B, { phase: 'resume' })]), { allowOpen: 0 }, 'journal-phase-nesting'],
+  ];
+  for (const [name, mk, opts, code] of rejects) {
+    it(`rejects ${name}`, () => assert.throws(() => check(mk(), opts), refusal(code)));
+  }
+});

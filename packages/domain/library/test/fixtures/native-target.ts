@@ -1318,8 +1318,19 @@ export type NativeJournal = Readonly<{
   sourceSha: string;
   pendingRestart: boolean;
   holderUnknown: boolean;
-  phases: readonly Readonly<{ phase: NativePhase; startedAt: string; endedAt?: string; outcome?: string }>[];
+  phases: readonly JournalPhase[];
   executors: readonly ExitReceipt[];
+}>;
+
+/** One supervisor-opened worker phase; bound to the owning selection and the executor that runs it. */
+export type JournalPhase = Readonly<{
+  phaseId: string;
+  phase: NativePhase;
+  executorId: string;
+  selection: Readonly<{ kind: string; id: string }>;
+  startedAt: string;
+  endedAt?: string;
+  outcome?: string;
 }>;
 
 export function newJournal(manifest: NativeManifest): NativeJournal {
@@ -1371,6 +1382,94 @@ export function assertJournalMatchesManifest(manifest: NativeManifest, journal: 
   }
   for (const r of journal.executors) {
     if (r.manifestDigest !== manifest.manifestDigest) refuse('journal-mismatch', 'executor receipt digest');
+  }
+}
+
+/**
+ * STRICT structural validation of the nested journal phases and executor exit receipts. It runs BEFORE any stopped-executor
+ * list is derived from the journal and before any worker is launched; every violation is a typed refusal.
+ * - phase ids and executor ids are unique; every phase belongs to this selection;
+ * - at most `allowOpen` phases are open (unclosed); a closed phase has exactly one exit receipt of its own executor and
+ *   phase kind, an open phase has none; no receipt is orphaned or duplicated;
+ * - each receipt carries real exit evidence: exactly one of an integer exit code (0..255) or a signal name;
+ * - phases are sequential, except live-holder (`nested`): the single probe phase is contained inside the holder phase.
+ */
+export function assertJournalIntegrity(
+  journal: NativeJournal, opts: Readonly<{ selection: Readonly<{ kind: string; id: string }>; allowOpen: number; nested?: boolean }>,
+): void {
+  const phases = journal.phases as readonly unknown[];
+  const executors = journal.executors as readonly unknown[];
+  if (!Array.isArray(phases) || !Array.isArray(executors)) refuse('journal-malformed', 'journal phases/executors are not arrays');
+  const phaseIds = new Set<string>();
+  const phaseExecutors = new Set<string>();
+  const times: { start: number; end: number | undefined }[] = [];
+  let open = 0;
+  for (const raw of phases) {
+    if (typeof raw !== 'object' || raw === null) return refuse('journal-phase-malformed', 'phase is not an object');
+    const p = raw as Partial<JournalPhase>;
+    if (typeof p.phaseId !== 'string' || p.phaseId.length === 0 || typeof p.executorId !== 'string' || p.executorId.length === 0
+      || (p.phase !== 'run' && p.phase !== 'resume') || typeof p.startedAt !== 'string'
+      || (p.endedAt !== undefined && typeof p.endedAt !== 'string')) {
+      return refuse('journal-phase-malformed', 'phase fields');
+    }
+    if (typeof p.selection !== 'object' || p.selection === null || p.selection.kind !== opts.selection.kind || p.selection.id !== opts.selection.id) {
+      return refuse('journal-phase-selection', 'phase belongs to another selection');
+    }
+    if (phaseIds.has(p.phaseId)) return refuse('journal-phase-duplicate-id', 'duplicate phase id');
+    if (phaseExecutors.has(p.executorId)) return refuse('journal-executor-duplicate', 'one executor owns two phases');
+    phaseIds.add(p.phaseId);
+    phaseExecutors.add(p.executorId);
+    const start = Date.parse(p.startedAt);
+    const end = p.endedAt === undefined ? undefined : Date.parse(p.endedAt);
+    if (Number.isNaN(start) || (end !== undefined && (Number.isNaN(end) || end < start))) return refuse('journal-phase-malformed', 'phase timestamps');
+    if (end === undefined) open += 1;
+    times.push({ start, end });
+  }
+  if (open > opts.allowOpen) return refuse('journal-phase-unclosed', 'more phases are open than the running workers');
+  if (opts.nested === true) {
+    const first = phases[0] as JournalPhase | undefined;
+    const second = phases[1] as JournalPhase | undefined;
+    if (phases.length > 2 || (first !== undefined && first.phase !== 'run') || (second !== undefined && second.phase !== 'resume')) {
+      return refuse('journal-phase-nesting', 'live-holder journal is not one holder phase and at most one probe phase');
+    }
+    if (second !== undefined) {
+      const a = times[0]!;
+      const b = times[1]!;
+      if (b.start < a.start || (a.end !== undefined && (b.end === undefined || b.end > a.end))) {
+        return refuse('journal-phase-nesting', 'probe phase is not contained in the holder phase');
+      }
+    }
+  } else {
+    for (let i = 0; i < times.length; i += 1) {
+      const cur = times[i]!;
+      if (cur.end === undefined && i < times.length - 1) return refuse('journal-phase-unclosed', 'a non-final phase is not closed');
+      const next = times[i + 1];
+      if (next !== undefined && cur.end !== undefined && next.start < cur.end) return refuse('journal-phase-nesting', 'phases overlap');
+    }
+  }
+  const receiptIds = new Set<string>();
+  const receiptExecutors = new Set<string>();
+  for (const raw of executors) {
+    if (typeof raw !== 'object' || raw === null) return refuse('journal-receipt-malformed', 'receipt is not an object');
+    const r = raw as ExitReceipt;
+    if (receiptExecutors.has(r.executorId)) return refuse('journal-receipt-duplicate', 'duplicate exit receipt for one executor');
+    if (receiptIds.has(r.exitReceiptId)) return refuse('journal-receipt-duplicate', 'duplicate exit receipt id');
+    receiptExecutors.add(r.executorId);
+    receiptIds.add(r.exitReceiptId);
+    if (r.manifestDigest !== journal.manifestDigest) return refuse('journal-receipt-digest', 'exit receipt belongs to another manifest');
+    const owner = (phases as readonly JournalPhase[]).find((p) => p.executorId === r.executorId);
+    if (owner === undefined || owner.phase !== r.phase) return refuse('journal-receipt-orphan', 'exit receipt has no phase of the same executor and kind');
+    if (owner.endedAt === undefined) return refuse('journal-receipt-orphan', 'exit receipt belongs to an unclosed phase');
+    const codeOk = r.exitCode !== null && Number.isInteger(r.exitCode) && r.exitCode >= 0 && r.exitCode <= 255;
+    const signalOk = typeof r.signal === 'string' && r.signal.length > 0;
+    if (r.exitCode !== null && !codeOk) return refuse('journal-exit-evidence', 'exit code is not a process exit code');
+    if (r.signal !== null && !signalOk) return refuse('journal-exit-evidence', 'signal is not a signal name');
+    if (!codeOk && !signalOk) return refuse('journal-exit-evidence', 'exit receipt has neither an exit code nor a signal');
+    if (codeOk && signalOk) return refuse('journal-exit-evidence', 'exit receipt has both an exit code and a signal');
+    if (owner.outcome === 'worker-exit-0' && r.exitCode !== 0) return refuse('journal-exit-evidence', 'phase outcome contradicts the exit receipt');
+  }
+  for (const p of phases as readonly JournalPhase[]) {
+    if (p.endedAt !== undefined && !receiptExecutors.has(p.executorId)) return refuse('journal-phase-unreceipted', 'closed phase has no exit receipt');
   }
 }
 

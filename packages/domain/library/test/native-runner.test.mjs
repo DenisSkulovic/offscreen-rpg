@@ -196,11 +196,12 @@ function fakeDeps(log, over = {}) {
     newId: (() => { let n = 0; return () => U((n += 1) % 9 + 1); })(),
     preflight: async (expect) => { log.push(`preflight:${expect.mode}`); return { pod: { podUid: expect.mode === 'restarted' ? U(6) : manifestPodUid } }; },
     migrate: async () => { log.push('migrate'); },
-    startForward: async () => { log.push('forward-start'); return { stop: () => log.push('forward-stop') }; },
+    startForward: async () => { log.push('forward-start'); return { stop: () => { log.push('forward-stop'); return { exited: true }; } }; },
     restart: async (labelPhase) => { log.push(`restart:${labelPhase}`); return { commands: ['kubectl patch', 'kubectl rollout status'], patched: true }; },
     runWorker: async (workerPhase) => {
       log.push(`worker:${workerPhase}`);
-      const messages = over.messages?.[workerPhase] ?? [];
+      const given = over.messages?.[workerPhase] ?? [];
+      const messages = given.some((m) => m.type === 'worker-close') ? given : [...given, { type: 'worker-close', outcome: { ok: true } }];
       return { result: { ok: true, exited: true, exitCode: 0, signal: null, reason: 'exit', uncertainRemote: false }, messages };
     },
     ...over.deps,
@@ -588,12 +589,17 @@ describe('closeWorkerHost (services before database; incomplete shutdown is a fa
   });
 });
 
+const ISO = (n) => new Date(Date.UTC(2026, 0, 1, 0, 0, n)).toISOString();
+/** A structurally valid journal phase (supervisor-written shape); `over` overrides single fields. */
+const ph = (over = {}, sel = { kind: 'case', id: 'a2-historical-asof-filter-cursor' }, n = 1) => ({
+  phaseId: `phase-${n}`, phase: 'run', executorId: U(5), selection: { kind: sel.kind, id: sel.id }, startedAt: ISO(n), ...over,
+});
 describe('assembleWorkerHost (ordering and refusal; fake effects)', () => {
   function setup({ phase = 'run', scopes = 1, selection = { case: 'a2-historical-asof-filter-cursor' }, journalOver = {}, receiptSel, sqlOver = {} } = {}) {
     const { manifest, target } = fixtureTarget(phase, scopes);
     const sel = J.resolveNativeSelection(selection);
     const log = [];
-    const journal = { ...T.newJournal(manifest), phases: [{ phase, startedAt: 'now' }], ...journalOver };
+    const journal = { ...T.newJournal(manifest), phases: [ph({ phase, executorId: EXECUTOR }, sel)], ...journalOver };
     const receipt = { selection: receiptSel ?? { kind: sel.kind, id: sel.id } };
     const tables = S.fixtureSchemaCreateStatements().map((x) => /CREATE TABLE IF NOT EXISTS ([a-z_]+)/.exec(x)?.[1]).filter(Boolean);
     const sqls = [];
@@ -684,7 +690,7 @@ describe('assembleWorkerHost (ordering and refusal; fake effects)', () => {
     ['journal for another manifest', { journalOver: { manifestDigest: 'f'.repeat(64) } }, 'journal-mismatch'],
     ['journal holder unknown', { journalOver: { holderUnknown: true } }, 'holder-unknown'],
     ['no open journal phase', { journalOver: { phases: [] } }, 'journal-phase-mismatch'],
-    ['ended journal phase', { journalOver: { phases: [{ phase: 'run', startedAt: 'a', endedAt: 'b' }] } }, 'journal-phase-mismatch'],
+    ['ended journal phase (closed without an exit receipt)', { journalOver: { phases: [ph({ endedAt: ISO(2) })] } }, 'journal-phase-unreceipted'],
     ['other selection than the receipt', { receiptSel: { kind: 'case', id: 'a3-opening-reserve-before-origin' } }, 'journal-selection-mismatch'],
   ]) {
     it(`refuses ${name} before any identity/SQL/database effect`, async () => {
@@ -946,7 +952,7 @@ describe('stopped-holder custody (pure supervisor recording; no native claim)', 
     assert.equal(other.out.output.reason, 'selection-mismatch');
     assert.deepEqual(other.log, []);
     const unobserved = await go({ journal: { ...journal, executors: [] } });
-    assert.equal(unobserved.out.output.reason, 'checkpoint-exit-unobserved');
+    assert.equal(unobserved.out.output.reason, 'journal-invalid:journal-phase-unreceipted', 'an invalid journal HOLDs before anything is derived or launched');
     assert.deepEqual(unobserved.log, []);
     const tampered = await go({ prior: { ...prior, checkpoint: { ...prior.checkpoint, extra: 1 } } });
     assert.match(tampered.out.output.reason, /unknown-field/);
@@ -968,7 +974,7 @@ describe('stopped-holder custody (pure supervisor recording; no native claim)', 
 
   it('recovery worker binding refuses before effects without the exact retained checkpoint', () => {
     const { manifest } = fixtureTarget('run');
-    const journal = { ...T.newJournal(manifest), phases: [{ phase: 'run', startedAt: 'a', endedAt: 'b' }, { phase: 'resume', startedAt: 'c' }],
+    const journal = { ...T.newJournal(manifest), phases: [ph({ phase: 'run', executorId: uid(1), endedAt: ISO(2) }, { kind: 'case', id: CASE }, 1), ph({ phase: 'resume', executorId: uid(3), startedAt: ISO(3) }, { kind: 'case', id: CASE }, 2)],
       executors: [{ executorId: uid(1), exitReceiptId: uid(2), phase: 'run', exitCode: 0, signal: null, manifestDigest: manifest.manifestDigest }] };
     const cp = cpOf(uid(1));
     const receipt = { selection: { kind: 'case', id: CASE }, status: 'HOLD', reason: 'checkpoint-recorded', checkpoint: cp };
@@ -977,7 +983,7 @@ describe('stopped-holder custody (pure supervisor recording; no native claim)', 
     assert.throws(() => R.verifyWorkerBinding({ ...base, checkpointRaw: undefined }), /checkpoint-missing/);
     assert.throws(() => R.verifyWorkerBinding({ ...base, checkpointRaw: JSON.stringify({ ...cp, key: 'other' }) }), /differs from the retained/);
     assert.throws(() => R.verifyWorkerBinding({ ...base, executorId: uid(1) }), /recovery-executor-not-fresh/);
-    assert.throws(() => R.verifyWorkerBinding({ ...base, journal: { ...journal, executors: [] } }), /no observed exit receipt/);
+    assert.throws(() => R.verifyWorkerBinding({ ...base, journal: { ...journal, executors: [] } }), { code: 'journal-phase-unreceipted' });
   });
 
   it('worker custody ports: first worker emits a strict checkpoint; absent ports/mismatched capture HOLD without effect', async () => {
@@ -1309,20 +1315,21 @@ describe('custody kinds and IPC gate (pure supervisor recording; no native claim
 
   it('attempt-cap third and live probe worker bindings refuse before effects without the exact journal evidence', () => {
     const { manifest } = fixtureTarget('run');
-    const ex = (id, phase) => ({ executorId: id, exitReceiptId: uid(50), phase, exitCode: 0, signal: null, manifestDigest: manifest.manifestDigest });
+    const ex = (id, phase) => ({ executorId: id, exitReceiptId: uid(50 + Number(id.slice(-2))), phase, exitCode: 0, signal: null, manifestDigest: manifest.manifestDigest });
     const cap = J.resolveNativeSelection({ case: 'a4-recovery-attempt-cap' });
     const cp2 = cpOf('a4-recovery-attempt-cap', 'resume', uid(2), { holderState: 'stopped', attemptNumber: 2 });
-    const journal = { ...T.newJournal(manifest), phases: [{ phase: 'run', startedAt: 'a', endedAt: 'b' }, { phase: 'resume', startedAt: 'c', endedAt: 'd' }, { phase: 'resume', startedAt: 'e' }], executors: [ex(uid(1), 'run'), ex(uid(2), 'resume')] };
+    const AC = { kind: 'case', id: 'a4-recovery-attempt-cap' };
+    const journal = { ...T.newJournal(manifest), phases: [ph({ phase: 'run', executorId: uid(1), endedAt: ISO(2) }, AC, 1), ph({ phase: 'resume', executorId: uid(2), startedAt: ISO(3), endedAt: ISO(4) }, AC, 2), ph({ phase: 'resume', executorId: uid(3), startedAt: ISO(5) }, AC, 3)], executors: [ex(uid(1), 'run'), ex(uid(2), 'resume')] };
     const receipt = { selection: { kind: 'case', id: cap.id }, status: 'HOLD', reason: 'checkpoint-recorded', checkpoint: cp2 };
     const base = { manifest, journal, receipt, selection: cap, phase: 'resume', t: T, executorId: uid(3), checkpointRaw: JSON.stringify(cp2) };
     assert.deepEqual(R.verifyWorkerBinding(base), cp2);
-    assert.throws(() => R.verifyWorkerBinding({ ...base, journal: { ...journal, executors: [ex(uid(2), 'resume')] } }), /no observed exit receipt|prior worker/);
+    assert.throws(() => R.verifyWorkerBinding({ ...base, journal: { ...journal, executors: [ex(uid(2), 'resume')] } }), { code: 'journal-phase-unreceipted' });
     const live = J.resolveNativeSelection({ case: 'a4-recovery-holder-alive' });
     const hcp = cpOf(live.id, 'run', uid(1));
-    const lj = { ...T.newJournal(manifest), phases: [{ phase: 'run', startedAt: 'a' }, { phase: 'resume', startedAt: 'b' }], executors: [] };
+    const lj = { ...T.newJournal(manifest), phases: [ph({ phase: 'run', executorId: uid(1) }, { kind: 'case', id: live.id }, 1), ph({ phase: 'resume', executorId: uid(9), startedAt: ISO(2) }, { kind: 'case', id: live.id }, 2)], executors: [] };
     const lbase = { manifest, journal: lj, receipt: { selection: { kind: 'case', id: live.id } }, selection: live, phase: 'resume', t: T, executorId: uid(9), checkpointRaw: JSON.stringify(hcp) };
     assert.deepEqual(R.verifyWorkerBinding(lbase), hcp);
-    assert.throws(() => R.verifyWorkerBinding({ ...lbase, journal: { ...lj, executors: [ex(uid(1), 'run')] } }), /exit receipt/);
+    assert.throws(() => R.verifyWorkerBinding({ ...lbase, journal: { ...lj, executors: [ex(uid(1), 'run')] } }), { code: 'journal-receipt-orphan' });
   });
 
   it('stress never opens a forward and has no custody', async () => {
@@ -1331,5 +1338,198 @@ describe('custody kinds and IPC gate (pure supervisor recording; no native claim
     const deps = fakeDeps(log, { messages: { run: [{ type: 'selection-receipt', receipt: { status: 'PASS', cases: [] } }, closeOk] } });
     await R.executeSelection({ t: T, j: J, target, selection: J.resolveNativeSelection({ group: 'stress' }), phase: 'run', journal: null, journalPath: path.join(dir, 'm.json.journal.json'), receiptPath: path.join(dir, 'm.json.receipt.json'), deps });
     assert.ok(!log.includes('forward-start'));
+  });
+});
+
+// ------------------------------------------------------------------ R12-04 corrections (single finalization, journal, stop, shared gate)
+
+describe('R12-04 corrections: live-holder finalization, journal refusal, forward stop, shared gate', () => {
+  const uid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const okExit = { ok: true, exited: true, exitCode: 0, signal: null, reason: 'exit', uncertainRemote: false };
+  const closeOk = { type: 'worker-close', outcome: { ok: true } };
+  const cpOf = (CASE, phase, executorId, over = {}) => ({
+    format: T.CHECKPOINT_FORMAT, selection: { kind: 'case', id: CASE }, phase, key: 'k1', namespace: 'ns', sqlStateDigest: 'd'.repeat(64), executorId, originDelta: 1, ...over,
+  });
+  const pauseOf = (CASE, executorId, over = {}) => ({ type: 'pause', nonce: 'N', selection: { kind: 'case', id: CASE }, phase: 'run', executorId, point: 'permit-confirmed-before-origin', seq: 1, ...over });
+  const rcpt = (status, ledger) => ({ type: 'selection-receipt', receipt: { status, cases: [], ...(ledger ? { ledger } : {}) } });
+
+  function rig(selection, worker, o = {}) {
+    const { dir, target } = fixtureTarget('run');
+    const log = [];
+    const launches = [];
+    const handles = [];
+    const writes = [];
+    let n = 0;
+    const journalPath = path.join(dir, 'm.json.journal.json');
+    const receiptPath = path.join(dir, 'm.json.receipt.json');
+    const t = { ...T, writeJournalAtomic: (p, j) => { writes.push({ p, status: j.status, reason: j.reason }); return T.writeJournalAtomic(p, j); } };
+    const deps = fakeDeps(log, { deps: {
+      newId: () => uid((n += 1)),
+      remainingMs: () => 100000,
+      ...(o.forwardStopTimeoutMs ? { forwardStopTimeoutMs: o.forwardStopTimeoutMs } : {}),
+      startForward: async () => {
+        if (o.noHandle) return undefined;
+        const h = { stops: 0 };
+        handles.push(h);
+        log.push('forward-start');
+        return { stop: o.stop ? () => { h.stops += 1; return o.stop(); } : async () => { h.stops += 1; return { exited: true }; } };
+      },
+      runWorker: async (phase, executorId, extra) => {
+        const idx = launches.length;
+        launches.push({ phase, executorId, extra });
+        log.push(`worker:${phase}`);
+        return worker(idx, phase, executorId, extra, log);
+      },
+    } });
+    const exec = (over = {}) => R.executeSelection({ t, j: J, target, selection, phase: 'run', journal: null, journalPath, receiptPath, deps, ...over });
+    return { log, launches, handles, writes, exec, receiptPath, journalPath, target, deps };
+  }
+  const finals = (r) => r.writes.filter((w) => w.p.endsWith('.receipt.json'));
+
+  describe('item 1: live-holder evaluates, then persists once', () => {
+    const CASE = 'a4-recovery-holder-alive';
+    const mk = (probeMsgs, holderMsgs) => async (idx, phase, executorId, extra) => {
+      if (phase === 'run') {
+        await extra.onPause(pauseOf(CASE, executorId, { checkpoint: cpOf(CASE, 'run', executorId) }));
+        return { sessionNonce: 'N', result: okExit, messages: [...holderMsgs, closeOk] };
+      }
+      return { sessionNonce: 'P', result: okExit, messages: [...probeMsgs, closeOk] };
+    };
+    const zero = { originDelta: 0, permitDelta: 0 };
+    const cases = [
+      ['probe PASS + holder FAIL => FAIL', [rcpt('PASS', zero)], [rcpt('FAIL')], 'FAIL'],
+      ['probe PASS + holder HOLD => HOLD', [rcpt('PASS', zero)], [rcpt('HOLD')], 'HOLD'],
+      ['probe FAIL => FAIL', [rcpt('PASS', { originDelta: 1, permitDelta: 0 })], [rcpt('PASS')], 'FAIL'],
+      ['both PASS => PASS', [rcpt('PASS', zero)], [rcpt('PASS')], 'PASS'],
+    ];
+    for (const [name, probe, holder, want] of cases) {
+      it(name, async () => {
+        const r = rig(J.resolveNativeSelection({ case: CASE }), mk(probe, holder));
+        const out = await r.exec();
+        assert.equal(out.output.status, want);
+        const w = finals(r);
+        assert.equal(w.length, 1, 'exactly one final receipt write; the probe PASS is never persisted alone');
+        assert.equal(w[0].status, want);
+        assert.equal(JSON.parse(readFileSync(r.receiptPath, 'utf8')).status, want);
+      });
+    }
+  });
+
+  describe('item 2: invalid journal refuses before derivation or launch', () => {
+    it('supervisor: retained invalid journal HOLDs with no dependency call', async () => {
+      const r = rig(J.resolveNativeSelection({ case: 'a2-historical-asof-filter-cursor' }), async () => { throw new Error('launched'); });
+      const bad = { ...T.newJournal(r.target.manifest), phases: [ph({ endedAt: ISO(2) })] };
+      const out = await r.exec({ journal: bad });
+      assert.equal(out.output.reason, 'journal-invalid:journal-phase-unreceipted');
+      assert.deepEqual(r.log, []);
+      assert.deepEqual(r.launches, []);
+    });
+    it('worker host: no stopped list is derived from an invalid journal (duplicate receipt, no exit evidence)', () => {
+      const { manifest } = fixtureTarget('run');
+      const sel = J.resolveNativeSelection({ case: 'a2-historical-asof-filter-cursor' });
+      const rc = (e, id, over = {}) => ({ executorId: e, exitReceiptId: id, phase: 'run', exitCode: 0, signal: null, manifestDigest: manifest.manifestDigest, ...over });
+      const phases = [ph({ executorId: uid(1), endedAt: ISO(2) }, sel, 1), ph({ phase: 'resume', executorId: uid(2), startedAt: ISO(3) }, sel, 2)];
+      const base = { ...T.newJournal(manifest), phases };
+      assert.deepEqual(R.deriveStoppedExecutors(T, { ...base, executors: [rc(uid(1), uid(11))] }, sel, 1), [{ executorId: uid(1), exitReceiptId: uid(11) }]);
+      assert.throws(() => R.deriveStoppedExecutors(T, { ...base, executors: [rc(uid(1), uid(11)), rc(uid(1), uid(12))] }, sel, 1), { code: 'journal-receipt-duplicate' });
+      assert.throws(() => R.deriveStoppedExecutors(T, { ...base, executors: [rc(uid(1), uid(11), { exitCode: null })] }, sel, 1), { code: 'journal-exit-evidence' });
+      assert.throws(() => R.deriveStoppedExecutors(T, { ...base, executors: [rc(uid(3), uid(11))] }, sel, 1), { code: 'journal-receipt-orphan' });
+      assert.throws(() => R.deriveStoppedExecutors(T, { ...base, executors: [rc(uid(1), uid(11))] }, sel, 0), { code: 'journal-phase-unclosed' });
+    });
+  });
+
+  describe('item 3: stopOnce caches the in-flight promise', () => {
+    const CASE = 'a4-recovery-returned-holder';
+    const worker = (concurrent) => async (idx, phase, executorId, extra) => {
+      if (phase === 'run') {
+        const p = extra.onPause(pauseOf(CASE, executorId));
+        if (!concurrent) await p;
+        return { sessionNonce: 'N', result: okExit, messages: [{ type: 'checkpoint', nonce: 'N', executorId, checkpoint: cpOf(CASE, 'run', executorId, { holderState: 'returned' }) }, closeOk] };
+      }
+      return { sessionNonce: 'N2', result: okExit, messages: [rcpt('PASS'), closeOk] };
+    };
+    it('a second caller while the first stop is in flight awaits the same stop; the handle stops once', async () => {
+      const r = rig(J.resolveNativeSelection({ case: CASE }), worker(true), { stop: () => new Promise((res) => setTimeout(() => res({ exited: true }), 30)) });
+      const out = await r.exec();
+      assert.equal(r.handles[0].stops, 1);
+      assert.notEqual(out.output.reason, 'forward-exit-not-observed');
+    });
+    it('a never-resolving stop is an unobserved exit: HOLD, no release, no next worker', async () => {
+      const r = rig(J.resolveNativeSelection({ case: CASE }), worker(false), { stop: () => new Promise(() => {}), forwardStopTimeoutMs: 20 });
+      const out = await r.exec();
+      assert.equal(out.output.status, 'HOLD');
+      assert.equal(out.output.reason, 'forward-exit-not-observed');
+      assert.equal(r.handles[0].stops, 1);
+      assert.deepEqual(r.launches.map((l) => l.phase), ['run']);
+    });
+    it('a missing handle HOLDs before any worker is launched', async () => {
+      const r = rig(J.resolveNativeSelection({ case: 'a2-historical-asof-filter-cursor' }), async () => { throw new Error('launched'); }, { noHandle: true });
+      const out = await r.exec();
+      assert.equal(out.output.status, 'HOLD');
+      assert.equal(out.output.reason, 'forward-handle-missing');
+      assert.deepEqual(r.launches, []);
+    });
+    it('a stop that throws or reports exited:false is HOLD', async () => {
+      for (const stop of [() => { throw new Error('x'); }, async () => ({ exited: false }), async () => undefined]) {
+        const out = await rig(J.resolveNativeSelection({ case: 'a2-historical-asof-filter-cursor' }), async () => ({ result: okExit, messages: [rcpt('PASS'), closeOk] }), { stop }).exec();
+        assert.equal(out.output.reason, 'forward-exit-not-observed');
+      }
+    });
+  });
+
+  describe('item 4: one shared gate across ordinary, custody and journey modes', () => {
+    const restartAt = J.JOURNEY_STEPS.findIndex((d) => d.id === 'restart');
+    const stepsOf = (a, b, failId) => J.JOURNEY_STEPS.slice(a, b).map((d) => stepReceipt(d.id, d.id === failId ? 'FAIL' : 'PASS'));
+    // each mode: the FINAL worker's messages are produced by `fin(failed)`; `mut` then corrupts that worker's return.
+    const modes = {
+      ordinary: {
+        selection: () => J.resolveNativeSelection({ case: 'a2-historical-asof-filter-cursor' }),
+        worker: (fin) => async () => fin(),
+        fin: (failed) => [rcpt(failed ? 'FAIL' : 'PASS')],
+        dup: (msgs) => [...msgs, msgs[0]],
+      },
+      custody: {
+        selection: () => J.resolveNativeSelection({ case: 'a4-recovery-stopped-holder' }),
+        worker: (fin) => async (idx, phase, executorId) => (phase === 'run'
+          ? { sessionNonce: 'N1', result: okExit, messages: [{ type: 'checkpoint', nonce: 'N1', executorId, checkpoint: cpOf('a4-recovery-stopped-holder', 'run', executorId) }, closeOk] }
+          : fin()),
+        fin: (failed) => [rcpt(failed ? 'FAIL' : 'PASS')],
+        dup: (msgs) => [...msgs, msgs[0]],
+      },
+      journey: {
+        selection: () => J.resolveNativeSelection({ group: 'journey' }),
+        worker: (fin) => async (idx, phase) => (phase === 'run'
+          ? { result: okExit, messages: [{ type: 'journey-segment', segment: 'pre-restart', steps: stepsOf(0, restartAt), restartRequired: true }, closeOk] }
+          : fin()),
+        fin: (failed) => [{ type: 'journey-segment', segment: 'post-restart', steps: stepsOf(restartAt + 1, J.JOURNEY_STEPS.length, failed ? J.JOURNEY_STEPS[restartAt + 1].id : undefined), restartRequired: false }],
+        dup: (msgs) => [...msgs, msgs[0]],
+      },
+    };
+    const finalWorker = (mode, failed, how) => () => {
+      const m = modes[mode];
+      let msgs = m.fin(failed);
+      let extra = {};
+      if (how === 'duplicate') msgs = m.dup(msgs);
+      if (how === 'poison') extra = { ipcRefusals: ['wrong-nonce'], poisoned: true };
+      return { sessionNonce: 'N2', result: okExit, messages: how === 'no-close' ? msgs : [...msgs, closeOk], ...extra };
+    };
+    for (const mode of Object.keys(modes)) {
+      it(`${mode}: baseline PASS`, async () => {
+        const r = rig(modes[mode].selection(), modes[mode].worker(finalWorker(mode, false, 'none')));
+        assert.equal((await r.exec()).output.status, 'PASS');
+      });
+      for (const [how, reason] of [['poison', /^ipc-refused:wrong-nonce$/], ['duplicate', /^duplicate-receipt:/], ['no-close', /^worker-close-evidence-missing$/]]) {
+        it(`${mode}: ${how} never PASSes (HOLD) and an observed FAIL stays FAIL`, async () => {
+          const held = await rig(modes[mode].selection(), modes[mode].worker(finalWorker(mode, false, how))).exec();
+          assert.equal(held.output.status, 'HOLD');
+          assert.match(held.output.reason, reason);
+          assert.notEqual(held.exitCode, 0);
+          const failed = await rig(modes[mode].selection(), modes[mode].worker(finalWorker(mode, true, how))).exec();
+          assert.equal(failed.output.status, 'FAIL');
+          assert.match(failed.output.reason, reason);
+          assert.equal(failed.exitCode, 16);
+        });
+      }
+    }
   });
 });
