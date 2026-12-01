@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   allocateStorySnapshotEpoch,
@@ -40,6 +40,8 @@ type FrozenControlEnvelope = {
 type Attempt = {
   envelope: FrozenControlEnvelope;
   admission: PlayAdmission | undefined;
+  /** Mount generation that created the attempt; cleanup invalidates it. */
+  mount: object;
 };
 
 const unconfirmedMessage =
@@ -57,6 +59,20 @@ export function useControlCommand(args: {
   const envelope = useRef<FrozenControlEnvelope | null>(null);
   /** Synchronous exclusion authority held through every async continuation. */
   const attemptRef = useRef<Attempt | null>(null);
+  /** Mounted-controller lifetime generation; null while unmounted. */
+  const mountRef = useRef<object | null>(null);
+  useEffect(() => {
+    const generation = {};
+    mountRef.current = generation;
+    return () => {
+      if (mountRef.current === generation) {
+        mountRef.current = null;
+      }
+      // Local custody ends with the incarnation; no later completion may act.
+      attemptRef.current = null;
+      envelope.current = null;
+    };
+  }, [viewerId, storyId]);
   const [error, setError] = useState('');
   const [retryVisible, setRetryVisible] = useState(false);
   const [hasFrozen, setHasFrozen] = useState(false);
@@ -81,6 +97,7 @@ export function useControlCommand(args: {
 
   /** Every continuation is fenced by the operation's own capture and attempt. */
   const mine = (attempt: Attempt) =>
+    mountRef.current === attempt.mount &&
     attemptRef.current === attempt &&
     envelope.current === attempt.envelope &&
     fence.isCurrent(attempt.envelope.capture);
@@ -111,7 +128,7 @@ export function useControlCommand(args: {
     mutationFn: async (attempt: Attempt) => {
       const { capture } = attempt.envelope;
       // Immediately before the actual guarded transport.
-      if (!admitted(attempt.admission)) {
+      if (!mine(attempt) || !admitted(attempt.admission)) {
         throw new WebOwnerInactive('Control admission is closed');
       }
       const epoch = allocateStorySnapshotEpoch(queryClient, capture);
@@ -214,7 +231,8 @@ export function useControlCommand(args: {
     expectedControlRevision: number;
     action: 'pause' | 'resume';
   }) {
-    if (attemptRef.current || envelope.current) {
+    const mount = mountRef.current;
+    if (!mount || attemptRef.current || envelope.current) {
       return;
     }
     if (!admitted(admission)) {
@@ -231,11 +249,13 @@ export function useControlCommand(args: {
     dispatch({
       envelope: { id: crypto.randomUUID(), body: input, capture },
       admission,
+      mount,
     });
   }
 
   function retryFrozen() {
-    if (!envelope.current || attemptRef.current) {
+    const mount = mountRef.current;
+    if (!mount || !envelope.current || attemptRef.current) {
       return;
     }
     // Deliberate retry under this render's admission; a stale closure is refused.
@@ -252,7 +272,7 @@ export function useControlCommand(args: {
         return;
       }
     }
-    dispatch({ envelope: frozen, admission });
+    dispatch({ envelope: frozen, admission, mount });
   }
 
   return {
