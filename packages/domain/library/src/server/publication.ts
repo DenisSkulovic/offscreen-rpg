@@ -860,6 +860,10 @@ export function precheckOpeningRetainedRows(
     resultingMemberCount: binding.entries.length,
     members,
   });
+  // Independent 500 KiB canonical root tuple bound (the 512 KiB complete-row bound is separate).
+  if (Buffer.byteLength(rootCommitment.canonical, 'utf8') > MAX_ROOT_COMMITMENT_CANONICAL_BYTES) {
+    throw new LibraryError('limit-exceeded');
+  }
   precheckMaxShape('library_root', {
     libraryId,
     ordinal: 0,
