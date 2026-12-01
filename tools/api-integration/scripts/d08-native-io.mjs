@@ -1,4 +1,4 @@
-/* global process */
+/* global process, setTimeout */
 /**
  * D08 E1 native physical adapter composition (R03 T01: host scope and fixture
  * adapters). PRIVATE source: exports only `createNativeIo`; there is no generic
@@ -14,7 +14,10 @@
  * yet.
  */
 import { Buffer } from 'node:buffer';
-import { spawnSync as realSpawnSync } from 'node:child_process';
+import {
+  spawn as realSpawn,
+  spawnSync as realSpawnSync,
+} from 'node:child_process';
 import { createHash, randomUUID as realRandomUUID } from 'node:crypto';
 import {
   lstatSync as realLstatSync,
@@ -29,7 +32,15 @@ import {
   assertReadOnlyCatalogSql,
 } from '../../dev-environments/src/adapters/dev-sql-catalog-probe.mjs';
 import { observeD08Ready } from '../../dev-environments/src/application/d08-ready.mjs';
-import { readD08Inventory } from '../../dev-environments/src/application/d08-zero-barrier.mjs';
+import {
+  classifyD08Inventory,
+  inspectD08Layout,
+  readD08Inventory,
+} from '../../dev-environments/src/application/d08-zero-barrier.mjs';
+import {
+  observeOwnedLoopbackPortsSync,
+  probeLoopbackPortOccupiedSync,
+} from '../../dev-environments/src/application/dev-lifecycle.mjs';
 import {
   DEV_RUNTIME_FRESHNESS_ROLES,
   parseRemoteRuntimeObservation,
@@ -39,13 +50,17 @@ import {
 import {
   parseD08Selection,
   readD08Handoff,
+  scrubD08Env,
 } from '../../dev-environments/src/domain/d08-fixture.mjs';
 import {
   environmentSessionRoot,
   observeV2SessionOwnership,
   readEnvironmentSessionState,
 } from '../../dev-environments/src/domain/dev-environment-session.mjs';
-import { observeProcessIncarnation } from '../../dev-environments/src/domain/dev-process-identity.mjs';
+import {
+  observeProcessIncarnation,
+  readProcessStartTicks,
+} from '../../dev-environments/src/domain/dev-process-identity.mjs';
 import {
   acquireSlotOperationLock,
   liveDevRegistryRoot,
@@ -85,6 +100,12 @@ const GIT_ARGVS = Object.freeze(
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const SHA40 = /^[0-9a-f]{40}$/;
 const SLOT = /^dev-[1-9][0-9]*$/;
+const STARTUP_MAX_MS = 45 * 60_000;
+const STARTUP_POLL_MS = 250;
+const STOP_CAP_MS = 180_000;
+const PARK_READ_CAP_MS = 30_000;
+const OUTPUT_DRAIN_MAX = 64 * 1024;
+const CLI_RELATIVE = 'tools/dev-environments/src/cli/dev-tilt.mjs';
 const NODE_NAME = /^[a-z0-9][a-z0-9.-]{0,62}$/;
 
 const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -120,6 +141,9 @@ export function createNativeIo(plan, deps = {}) {
   const lstat = deps.lstatSync ?? realLstatSync;
   const readFile = deps.readFileSync ?? realReadFileSync;
   const realpath = deps.realpathSync ?? realRealpathSync;
+  const spawn = deps.spawnChild ?? realSpawn;
+  const sleep =
+    deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, Math.max(0, ms))));
   const f = {
     liveDevRegistryRoot,
     readExistingRegistryV2,
@@ -138,6 +162,11 @@ export function createNativeIo(plan, deps = {}) {
     resolveDevImageConfigIds,
     evaluateDevLoadedRuntimeReadiness,
     readCapacity,
+    readProcessStartTicks,
+    inspectD08Layout,
+    classifyD08Inventory,
+    observeOwnedLoopbackPortsSync,
+    probeLoopbackPortOccupiedSync,
     assertReadOnlyCatalogSql,
     defaultOpenExec,
     defaultReceiptFs,
@@ -501,17 +530,508 @@ export function createNativeIo(plan, deps = {}) {
     }
   };
 
+  /* ------------------------------------------- owned CLI, park, watcher -- */
+
+  const cliPath = join(checkout, CLI_RELATIVE);
+  const cliEnv = () => ({
+    ...scrubD08Env(deps.env ?? process.env),
+    OFFSCREEN_DEV_WORKTREE_REGISTRY: registryRoot,
+  });
+  const execPath = deps.execPath ?? process.execPath;
+  const isBusy = (e) =>
+    e?.id === 'slot-operation-busy' ||
+    /slot-operation-busy/.test(String(e?.message ?? ''));
+  const ownerKey = (o) =>
+    JSON.stringify({
+      slotId: o?.slotId,
+      namespace: o?.namespace,
+      worktreePath: o?.worktreePath,
+      cluster: o?.cluster,
+      ports: o?.ports,
+    });
+  const refuseR = (reason) => ({ ok: false, reason });
+
+  /** One fixed owned child (launcher or stop). Never signals foreign PIDs. */
+  const startChild = (argv) => {
+    const child = spawn(execPath, argv, {
+      cwd: checkout,
+      env: cliEnv(),
+      shell: false,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const h = {
+      child,
+      pid: child.pid,
+      ticks: null,
+      exited: false,
+      code: null,
+      signal: null,
+      failed: false,
+      drained: 0,
+    };
+    child.once?.('exit', (code, signal) => {
+      h.exited = true;
+      h.code = code;
+      h.signal = signal;
+    });
+    child.once?.('error', () => {
+      h.failed = true;
+      h.exited = true;
+    });
+    for (const stream of [child.stdout, child.stderr])
+      stream?.on?.('data', (chunk) => {
+        // Bounded private drain; contents are never retained or logged.
+        h.drained = Math.min(OUTPUT_DRAIN_MAX, h.drained + (chunk?.length ?? 0));
+      });
+    h.ticks = Number.isInteger(h.pid) ? f.readProcessStartTicks(h.pid) : null;
+    if (typeof h.ticks !== 'string') {
+      // Identity cannot be captured: signal only the exact handle we spawned.
+      try {
+        child.kill('SIGTERM');
+      } catch {
+        /* already gone */
+      }
+      throw new Error('launcher-identity-unknown');
+    }
+    return h;
+  };
+  const waitExit = async (h, deadlineAt) => {
+    while (!h.exited) {
+      const left = remaining(deadlineAt);
+      if (!(left > 0)) return false;
+      await sleep(Math.min(STARTUP_POLL_MS, left));
+    }
+    return true;
+  };
+  /** Exact launcher SIGTERM; refuses a stale/reused/unknown PID. */
+  const signalLauncher = (h) => {
+    if (h.exited || h.child.exitCode != null) throw new Error('launcher-gone');
+    const own = f.observeProcessIncarnation({
+      pid: h.pid,
+      processStartTicks: h.ticks,
+    });
+    if (own?.state !== 'owned') throw new Error('launcher-identity-stale');
+    h.child.kill('SIGTERM');
+  };
+
+  let launcher = null;
+  let stopTicket = null; // single outstanding C7 ticket state
+
+  /** Fresh registry/owner/session reads under one deadline (no lock needed). */
+  const readFresh = (deadlineAt) => {
+    const registry = scopeIo.readRegistry(registryRoot, deadlineAt);
+    const owner = scopeIo.lookupEnvironment(registry, plan.slotId);
+    if (
+      !isObj(owner) ||
+      owner.slotId !== plan.slotId ||
+      owner.worktreePath !== plan.checkoutPath ||
+      owner.namespace !== `offscreen-dev-${plan.slotId.slice(4)}`
+    )
+      return refuseR('owner-mismatch');
+    const read = scopeIo.readSession(sessionRoot, plan.slotId, deadlineAt);
+    if (!isObj(read) || read.state !== 'present' || !isObj(read.session))
+      return refuseR(read?.state === 'missing' ? 'session-missing' : 'session-unavailable');
+    return { ok: true, owner, session: read.session, pending: read.pending === true };
+  };
+
+  /** Positive same-launch observation of the owned launcher. */
+  const observeLaunch = (h, selected, baseKey, deadlineAt) => {
+    const cur = readFresh(deadlineAt);
+    if (!cur.ok) return { state: 'unknown', reason: cur.reason };
+    if (baseKey.v !== null && ownerKey(cur.owner) !== baseKey.v)
+      return { state: 'changed', reason: 'owner-changed' };
+    baseKey.v = ownerKey(cur.owner);
+    const own = scopeIo.observeOwnership(
+      { owner: cur.owner, session: cur.session },
+      deadlineAt,
+    );
+    if (own?.state === 'conflict') return { state: 'changed', reason: 'ownership-conflict' };
+    if (own?.state !== 'active') return { state: 'unknown', reason: 'not-active' };
+    if (
+      own.tilt?.state !== 'owned' ||
+      own.tilt.pid !== h.pid ||
+      String(own.tilt.processStartTicks) !== h.ticks
+    )
+      return { state: 'changed', reason: 'tilt-not-launcher' };
+    const fx = cur.session.d08Fixture;
+    return {
+      state: 'ok',
+      owner: cur.owner,
+      session: cur.session,
+      own,
+      fixture: fx ?? null,
+      forwardOwned: own.forward?.state === 'owned',
+    };
+  };
+
+  /**
+   * C1 partial: layout partial, every marked role carries the exact fixture
+   * launch, exactly one desired-one role ready. Never inferred from a timeout.
+   */
+  const classifyPartial = (obs, deadlineAt) => {
+    const inv = scopeIo.readInventory(
+      { slotId: obs.owner.slotId, namespace: obs.owner.namespace },
+      deadlineAt,
+    );
+    const layout = f.inspectD08Layout(
+      { slotId: obs.owner.slotId, namespace: obs.owner.namespace },
+      inv,
+      plan.namespaceUid,
+    );
+    if (!isObj(layout) || layout.ok !== true) return { kind: 'unknown' };
+    const launchId = obs.fixture?.launchId;
+    if (typeof launchId !== 'string') return { kind: 'unknown' };
+    const roles = Object.values(layout.roles ?? {});
+    for (const r of roles)
+      if (r?.launchId != null && r.launchId !== launchId)
+        return { kind: 'foreign' };
+    const enabled = roles.filter((r) => r?.desired === 1);
+    const ready = enabled.filter((r) => r?.ready === true);
+    if (layout.state === 'selected' && ready.length === 2) return { kind: 'ready' };
+    if (layout.state === 'partial' && ready.length === 1) return { kind: 'partial' };
+    return { kind: 'unknown' };
+  };
+
+  /**
+   * Poll until a positive observation. `watch` additionally classifies partial
+   * state. Lock is only ever try-acquired for observation and released at once;
+   * busy means the launcher still holds it (retry, never steal).
+   */
+  const awaitLaunch = async (h, { selected, watch }) => {
+    const startedAt = now();
+    const deadlineAt = startedAt + STARTUP_MAX_MS;
+    const baseKey = { v: null };
+    while (true) {
+      if (h.exited) return refuseR('launcher-exited');
+      const left = remaining(deadlineAt);
+      if (!(left > 0)) return refuseR('startup-timeout');
+      const dl = now() + Math.min(60_000, left);
+      let lock = null;
+      try {
+        if (!watch) {
+          try {
+            lock = f.acquireSlotOperationLock({
+              registryRoot,
+              slotId: plan.slotId,
+              tryOnly: true,
+            });
+          } catch (e) {
+            if (!isBusy(e)) return refuseR('lock-error');
+          }
+        }
+        if (watch || lock) {
+          const obs = observeLaunch(h, selected, baseKey, dl);
+          if (obs.state === 'changed') return refuseR(obs.reason);
+          if (obs.state === 'ok') {
+            const fx = obs.fixture;
+            if (watch) {
+              if (fx?.phase === 'pending' || fx?.phase === 'active') {
+                const c = classifyPartial(obs, dl);
+                if (c.kind === 'foreign') return refuseR('foreign-launch');
+                if (c.kind === 'partial') return { ok: true, observed: 'partial' };
+                if (c.kind === 'ready') return { ok: true, observed: 'ready' };
+              }
+            } else if (obs.forwardOwned) {
+              if (!selected && (fx == null || fx.phase === 'disabled'))
+                return { ok: true, observed: 'ordinary' };
+              if (selected && fx?.phase === 'active') {
+                const ready = scopeIo.observeReady(
+                  { owner: obs.owner, session: obs.session },
+                  dl,
+                );
+                if (ready?.ok === true) return { ok: true, observed: 'ready' };
+              }
+            }
+          }
+        }
+      } catch (e) {
+        if (!/deadline/.test(String(e?.message))) return refuseR('observe-failed');
+      } finally {
+        try {
+          lock?.release?.();
+        } catch {
+          /* released */
+        }
+      }
+      await sleep(Math.min(STARTUP_POLL_MS, Math.max(0, remaining(deadlineAt))));
+    }
+  };
+
+  const runStop = async () => {
+    const h = startChild([cliPath, 'stop', '--instance', plan.slotId]);
+    const deadlineAt = now() + STOP_CAP_MS;
+    const exited = await waitExit(h, deadlineAt);
+    if (!exited) return { ok: false, reason: 'stop-timeout' };
+    const good = !h.failed && h.code === 0 && h.signal === null;
+    if (launcher?.exited) launcher = null;
+    return good ? { ok: true } : { ok: false, reason: 'stop-failed' };
+  };
+
+  const runCli = async (req) => {
+    if (!isObj(req) || (req.action !== 'up' && req.action !== 'stop'))
+      throw new Error('command-refused');
+    if (req.action === 'stop') return runStop();
+    const selected = req.selected === true;
+    if (req.partialRollout === true && !selected)
+      throw new Error('command-refused');
+    if (launcher && !launcher.exited) throw new Error('launcher-outstanding');
+    const argv = [cliPath, '--instance', plan.slotId];
+    if (selected) argv.push('--d08-fixture-file', selectionPath);
+    const h = startChild(argv);
+    launcher = h;
+    if (req.partialRollout !== true) {
+      const r = await awaitLaunch(h, { selected, watch: false });
+      return r.ok ? { ...r, pid: h.pid, ticks: h.ticks } : r;
+    }
+    // Partial watcher: reads only while the launcher owns the slot lock.
+    const w = await awaitLaunch(h, { selected: true, watch: true });
+    if (!w.ok) return w;
+    if (w.observed === 'partial') {
+      try {
+        signalLauncher(h);
+      } catch (e) {
+        return refuseR(e.message);
+      }
+      const exited = await waitExit(h, now() + STOP_CAP_MS);
+      if (!exited) return refuseR('launcher-exit-timeout');
+      launcher = null;
+      return { ok: true, observed: 'partial' };
+    }
+    // Fully ready first: normal owner stop, never counted as partial.
+    const s = await runStop();
+    if (!s.ok) return refuseR(s.reason);
+    if (!(await waitExit(h, now() + STOP_CAP_MS))) return refuseR('launcher-exit-timeout');
+    launcher = null;
+    return { ok: true, observed: 'ready' };
+  };
+
+  /** Positive park verification: fresh reads, no cached record. */
+  const parkProof = (deadlineAt, expected = null) =>
+    bounded(deadlineAt, () => {
+      const cur = readFresh(deadlineAt);
+      if (!cur.ok) return cur;
+      if (expected !== null && ownerKey(cur.owner) !== expected.ownerKey)
+        return refuseR('owner-changed');
+      const own = scopeIo.observeOwnership(
+        { owner: cur.owner, session: cur.session },
+        deadlineAt,
+      );
+      if (own?.state !== 'parked' || own.processesStopped !== true)
+        return refuseR('not-parked');
+      const fx = cur.session.d08Fixture;
+      if (fx != null && fx.phase !== 'disabled') return refuseR('fixture-not-inert');
+      if (
+        expected?.launchId != null &&
+        fx != null &&
+        fx.launchId !== expected.launchId
+      )
+        return refuseR('launch-changed');
+      const ports = f.observeOwnedLoopbackPortsSync(cur.owner.ports, (port) =>
+        f.probeLoopbackPortOccupiedSync(port, spawnSync),
+      );
+      if (ports !== false) return refuseR('ports-not-free');
+      const ownerRef = { slotId: cur.owner.slotId, namespace: cur.owner.namespace };
+      const inv = scopeIo.readInventory(ownerRef, deadlineAt);
+      const cls = f.classifyD08Inventory(ownerRef, inv, null);
+      if (
+        cls?.ok !== true ||
+        cls.quiescent !== true ||
+        (cls.state !== 'disabled' && cls.state !== 'absent') ||
+        (cls.namespaceUid != null && cls.namespaceUid !== plan.namespaceUid)
+      )
+        return refuseR('zero-not-proved');
+      return {
+        ok: true,
+        ownerKey: ownerKey(cur.owner),
+        launchId: fx?.launchId ?? null,
+      };
+    });
+  const observeParked = async () => {
+    try {
+      const r = parkProof(now() + PARK_READ_CAP_MS);
+      return r.ok ? { ok: true } : r;
+    } catch {
+      return refuseR('park-unobserved');
+    }
+  };
+
+  /** Partial verdict: parked disabled verified, partial only if observed. */
+  const partialRollout = async (r) => {
+    const p = await observeParked();
+    const parkedDisabled = p.ok === true;
+    return {
+      parkedDisabled,
+      observedPartial:
+        parkedDisabled && isObj(r) && r.ok === true && r.observed === 'partial',
+    };
+  };
+
+  /**
+   * Lock acquisition for the runner: plain try-only, except while the own
+   * launched CLI is still starting (it holds the slot lock) where busy retries
+   * are bounded and stop as soon as the launcher exits.
+   */
+  const acquireLock = () => {
+    const once = () =>
+      f.acquireSlotOperationLock({
+        registryRoot,
+        slotId: plan.slotId,
+        tryOnly: true,
+      });
+    if (launcher === null || launcher.exited) return once();
+    return (async () => {
+      const deadlineAt = now() + STARTUP_MAX_MS;
+      while (true) {
+        try {
+          return once();
+        } catch (e) {
+          if (!isBusy(e) || launcher === null || launcher.exited) throw e;
+          if (!(remaining(deadlineAt) > 0)) throw e;
+          await sleep(Math.min(STARTUP_POLL_MS, remaining(deadlineAt)));
+        }
+      }
+    })();
+  };
+
+  /* ----------------------------------------- C7 staged owner stop (T02) -- */
+
+  const tickets = new WeakMap();
+  const SHUTDOWN_EVIDENCE = deps.shutdownEvidence ?? (() => ({}));
+  /**
+   * Stage 1: release the original lock, initiate the owner CLI stop with its
+   * own 180s bound, return an opaque single-use ticket. No wait, no reacquire.
+   */
+  const startStopOwner = (input) => {
+    if (
+      !isObj(input) ||
+      stopTicket !== null ||
+      !isObj(input.uncertainReceipt) ||
+      typeof input.operationId !== 'string' ||
+      !input.originalLock ||
+      input.originalLock.isHeld?.() !== true ||
+      input.originalLock.slotId !== plan.slotId ||
+      input.originalLock.registryRoot !== resolve(registryRoot) ||
+      !Number.isFinite(input.deadlineAt) ||
+      !(remaining(input.deadlineAt) > 0)
+    )
+      throw new Error('shutdown-start-refused');
+    input.originalLock.release();
+    if (input.originalLock.isHeld?.() === true)
+      throw new Error('shutdown-lock-not-released');
+    const stopDeadlineAt = now() + STOP_CAP_MS;
+    const h = startChild([cliPath, 'stop', '--instance', plan.slotId]);
+    const ticket = Object.freeze({});
+    stopTicket = ticket;
+    tickets.set(ticket, {
+      h,
+      stopDeadlineAt,
+      used: false,
+      originalScope: input.originalScope,
+      receiptBytes: serializeReceipt(input.uncertainReceipt),
+      operationId: input.operationId,
+      originalLock: input.originalLock,
+      ownerKey: ownerKey(input.originalScope?.owner),
+      launchId: input.originalScope?.session?.d08Fixture?.launchId ?? null,
+    });
+    return ticket;
+  };
+  /** Stage 2: only after host transport finish; reacquire a NEW lock. */
+  const completeShutdown = async (input) => {
+    const fail = (reason) => ({ ok: false, reason });
+    const st = isObj(input) ? tickets.get(input.ticket) : undefined;
+    if (!st || st.used || input.ticket !== stopTicket) return fail('ticket-invalid');
+    st.used = true;
+    let replacement = null;
+    try {
+      if (
+        input.transportSettled !== true ||
+        input.originalScope !== st.originalScope ||
+        !isObj(input.uncertainReceipt) ||
+        serializeReceipt(input.uncertainReceipt) !== st.receiptBytes
+      )
+        return fail('ticket-binding');
+      if (!(await waitExit(st.h, st.stopDeadlineAt))) return fail('stop-timeout');
+      if (st.h.failed || st.h.code !== 0 || st.h.signal !== null)
+        return fail('stop-failed');
+      while (!replacement) {
+        if (!(remaining(st.stopDeadlineAt) > 0)) return fail('reacquire-timeout');
+        try {
+          replacement = f.acquireSlotOperationLock({
+            registryRoot,
+            slotId: plan.slotId,
+            tryOnly: true,
+          });
+        } catch (e) {
+          if (!isBusy(e)) return fail('reacquire-failed');
+          await sleep(Math.min(STARTUP_POLL_MS, Math.max(0, remaining(st.stopDeadlineAt))));
+        }
+      }
+      if (
+        replacement === st.originalLock ||
+        replacement.isHeld?.() !== true ||
+        replacement.slotId !== st.originalLock.slotId ||
+        replacement.registryRoot !== st.originalLock.registryRoot
+      )
+        return fail('replacement-lock-invalid');
+      const park = parkProof(st.stopDeadlineAt, {
+        ownerKey: st.ownerKey,
+        launchId: st.launchId,
+      });
+      if (!park.ok) return fail(park.reason);
+      const disk = await readReceipt();
+      if (disk === null || serializeReceipt(disk) !== st.receiptBytes)
+        return fail('receipt-changed');
+      const ev = SHUTDOWN_EVIDENCE(st);
+      if (ev?.borrowerSettled !== true || ev?.drainOrder !== true)
+        return fail('drain-unproved');
+      assertLive(st.stopDeadlineAt);
+      const lock = replacement;
+      replacement = null;
+      return {
+        ok: true,
+        lock,
+        proof: {
+          borrowerSettled: true,
+          drainOrder: true,
+          parkedDisabled: true,
+          sameOwner: true,
+        },
+        deadlineAt: st.stopDeadlineAt,
+      };
+    } catch {
+      return fail('shutdown-incomplete');
+    } finally {
+      try {
+        replacement?.release?.();
+      } catch {
+        /* released */
+      }
+    }
+  };
+
+  /** Close only own handles; never signal an owned launcher on uncertainty. */
+  const closeAll = async () => {
+    for (const h of [launcher, stopTicket ? tickets.get(stopTicket)?.h : null])
+      for (const s of [h?.child?.stdout, h?.child?.stderr])
+        try {
+          s?.destroy?.();
+        } catch {
+          /* best effort */
+        }
+  };
+
   return {
     now,
     checkout,
     registryRoot,
     sessionRoot,
-    acquireLock: () =>
-      f.acquireSlotOperationLock({
-        registryRoot,
-        slotId: plan.slotId,
-        tryOnly: true,
-      }),
+    acquireLock,
+    runCli,
+    observeParked,
+    partialRollout,
+    startStopOwner,
+    completeShutdown,
+    closeAll,
     receiptPath,
     receiptFs,
     readReceipt,
