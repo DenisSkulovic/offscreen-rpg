@@ -1,6 +1,6 @@
 # FPC-D04 | Campaign and Scene Authority E1
 
-**Standing:** Residual H01 corrective author candidate after independent pass 02 (H02–H04 CLOSED; H01 partial); isolated E1 only; **real joint integration EVIDENCE-GATED**. Not independently defended, ratified, promoted, implementation-ready or commissioned. **Owner:** repository owner; designer: owner-assigned ChatGPT session (read-only). **Source baseline:** [`401316275c5f4641bbd5448cd7f4f903c8acd3c6`](https://github.com/DenisSkulovic/offscreen-rpg/commit/401316275c5f4641bbd5448cd7f4f903c8acd3c6), main, 2026-11-29. [Original backlog stub at kickoff](https://github.com/DenisSkulovic/offscreen-rpg/blob/401316275c5f4641bbd5448cd7f4f903c8acd3c6/work/designs/backlog/campaign-scene-authority/README.md). [Programme](../../../undertakings/open/first-playable-campaign/UNDERTAKING.md#candidate-design-horizon).
+**Standing:** Owner-ratified isolated E1 at `d393d956244753659401d019780fb7005a36d4c4`, independent DEFENDED pass 03 (0 Critical/0 High). [Owner acceptance](OWNER-ACCEPTANCE.md). Current selected contract promoted to [campaign authority](../../../../packages/domain/campaign-authority/README.md); real joint integration EVIDENCE-GATED. [Construction register](../../../changes/open/campaign-scene-authority/README.md): Proposed pending independent readiness, no commission/native execution.
 
 ## Target and boundary
 
@@ -16,20 +16,9 @@ One authorized player creates a narrative-only campaign from a captured prepared
 
 ## Current route
 
-- [AUTHOR-DEFENSE](AUTHOR-DEFENSE.md): consolidated selected scope, precedence, self-defense, preservation and joint holds. Start here for independent review.
-- [CUSTODY](CUSTODY.md): exact isolated fixture contracts, original opening driver, recovery/result/member custody, component and real joint proof; refines earlier proposals.
-- [PLAYER-SEAM](PLAYER-SEAM.md): proposed D07/D09/D06 public command/receipt/refusal/read contract and private evidence offer; read with CUSTODY.
-- [PHYSICAL](PHYSICAL.md): base physical relation/FK map, exact request framing, admission/publication and receipt lifecycle; refinements in PLAYER-SEAM and CUSTODY take precedence.
-- [CONVERGENCE](CONVERGENCE.md): historical source/decision checkpoint; selected contracts now in CUSTODY, PLAYER-SEAM and PHYSICAL.
-- [Committee pass 01](committee/pass-01.md): original immutable negative verdict.
-- [Committee pass 02](committee/pass-02.md): H02–H04 independently closed; residual H01 dispatch authorization. Corrective author closure in AUTHOR-DEFENSE and CUSTODY §4–5.
-- [PREPARED-START-SEAM](PREPARED-START-SEAM.md): separate real integration successor decision, not an isolated E1 contract.
-- [ARCHITECTURE](ARCHITECTURE.md): original historical proposal, superseded where newer selected contracts differ.
-- [BOUNDARIES](BOUNDARIES.md): historical initial interface offers; use current CUSTODY/PLAYER-SEAM for selected seams.
-- [INVESTIGATION](INVESTIGATION.md): actual baseline source, canonical constraints, decisions, external evidence, migration/cutover.
-- [PROOF](PROOF.md): original discriminating scenarios, refined and split component/joint by CUSTODY §5.
-- [DEFENSE](DEFENSE.md): historical initial self-defense checkpoint, superseded by AUTHOR-DEFENSE.
+- [Owner acceptance](OWNER-ACCEPTANCE.md) and [final independent verdict](committee/pass-03.md).
+- [Permanent selected contract](../../../../packages/domain/campaign-authority/README.md) is the normative route; [construction register](../../../changes/open/campaign-scene-authority/README.md) owns proposed implementation DAG and proof assignments.
+- [Pass 01](committee/pass-01.md) and [Pass 02](committee/pass-02.md): unchanged historical verdicts. [AUTHOR-DEFENSE](AUTHOR-DEFENSE.md), [CUSTODY](CUSTODY.md), [PLAYER-SEAM](PLAYER-SEAM.md), [PHYSICAL](PHYSICAL.md), [CONVERGENCE](CONVERGENCE.md), [ARCHITECTURE](ARCHITECTURE.md), [BOUNDARIES](BOUNDARIES.md), [INVESTIGATION](INVESTIGATION.md), [PROOF](PROOF.md), [DEFENSE](DEFENSE.md), specimens: frozen design/investigation/experiment evidence, not a second current normative route.
+- [PREPARED-START-SEAM](PREPARED-START-SEAM.md): separate real-integration successor proposal; held.
 
-**Current checkpoint (2026-12-01):** independent pass 01 at `207c84fd9fc91b64ab08f60b9ebc194c901b2b59` retains core SQL architecture, 0 Critical/4 High/4 Medium/1 Low. Independent pass 02 at `a34ec86038da0bb407558867e5069dfeb6741ae0` closes H02–H04 and retains only residual H01. Narrow author correction at inspected main `f0f4649bc91033d02ae6019ceafd2b0e48aeb1ea` selects current-authority locked SQL-only dispatch, retained Dispatch and observed/non-dispatched settlement distinction in CUSTODY §§3–5; preserves all other dispositions and real joint gates. See AUTHOR-DEFENSE for evidence. Next: publish new candidate and focused independent residual H01 closure only, then owner ratification and implementation readiness/commission separately. No live/provider/spend authorization. Local checkout unobserved.
-
-**Freeze criteria:** unambiguous owner, operation and source identity; coherent publication under one SQL transaction with no network IO in it; stable historical tuple and explicit refusal/recovery; coherent component interfaces and explicit held real D02/D05/D06 integration obligations; additive compatibility and migration route; no unresolved High/Critical objections. Native proof belongs to the selected acceptance boundary, not a claim made by this dossier.
+**Current checkpoint:** owner acceptance granted; architecture closed at exact reviewed candidate, 60/60 design specimens (author and local custodian evidence), actual P01–P07 NOT RUN. Plan isolated source batch; independent readiness and explicit commission required before construction. G01/G02/P08/P09 remain separate; no native/live/spend authorization. No additional architecture review required unless material contract changes.

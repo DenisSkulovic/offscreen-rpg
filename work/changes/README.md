@@ -1,5 +1,7 @@
 # Changes | active catalog
 
+**Campaign and Scene Authority E1 (D04):** [proposed batch](open/campaign-scene-authority/README.md); owner-ratified `d393d956244753659401d019780fb7005a36d4c4`, independent DEFENDED pass 03. Readiness, explicit commission and native P01–P07 pending; real joint gates held. No queue change.
+
 **Player Experience Renewal E1 (PX-D01):** closed 2026-12-01. All ten Changes joined and archived under [archive/2026-11/experience](archive/2026-11/experience/); [implementation record](../designs/archive/player-experience-renewal/implementation-record/README.md); [acceptance](../designs/archive/player-experience-renewal/ACCEPTANCE.md) at `fcf6fb31149c969dc8f67685fffcfcae0ca5c727`.
 
 **Authenticated API & Web Integration E1 (D08):** [12-Change batch](open/authenticated-api-web-integration/README.md), owner-ratified `eaa59a7a5f9b4115a1289283255fab1fb45142a5`; [independent pass 02](open/authenticated-api-web-integration/readiness/pass-02.md) READY at `a434291a1b3e6870c8a17fef4b99f43b1de0c78b` (37 cards; 4 initial, 8 dependency-gated). No commission, native action or queue change.

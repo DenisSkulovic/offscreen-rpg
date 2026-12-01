@@ -10,6 +10,10 @@
 
 Read the [gold session](../../../research/authored-scenarios/harbor-session.md) alongside this contract. [Rules and activities](./mechanics-and-capabilities.md) owns action/choice authority; [ticks](./ticks-and-tags.md) owns units/exact arithmetic; [time and autonomy](../../product/gameplay/time-and-autonomy.md) owns selected unattended and chain behavior; the [historical bounded-autonomy proposal](https://github.com/DenisSkulovic/offscreen-rpg/blob/90434e512e4918ac0a94118c5273fb713a75f500/work/designs/archive/legacy-initiatives-index/PARKED-2026-11-15.md#bounded-autonomy-and-re-entry) is research, not current authority. This document owns the **integration decisions between those responsibilities**. Do not create a second progression engine to implement it.
 
+## Narrative-only campaign authority E1
+
+The owner-ratified isolated narrative profile (`d393d956244753659401d019780fb7005a36d4c4`) preserves the authority spine with additive `narrative_operation`, `narrative_campaign`, and `narrative_scene` relations. One owner/key reservation, exact admitted capture and choice, one immutable scene/Library selection per boundary; publish selected root/member, scene, selector, receipt and applicable recovery consumption in one managed SQL transaction. No generic event store or second workflow authority; no direct model mutation. Current authority is rechecked at SQL-only fixture dispatch; retained exact execution evidence never renews authority. [Selected code-adjacent contract](../../../packages/domain/campaign-authority/README.md) owns the exact state and proof. This profile does not impose its clockless restriction on broader simulation or replace legacy source; actual D01/D02/D05/D06/D07/D08/D09 composition and D03 funding are separately evidence-gated. Native P01–P07 NOT RUN.
+
 ## What is decided for the first proof
 
 | Decision | Selected implementation default | Deliberately not claimed |

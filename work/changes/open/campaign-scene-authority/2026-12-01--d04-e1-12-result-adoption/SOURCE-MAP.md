@@ -1,0 +1,19 @@
+# D04-E1-12 | source map
+
+Baseline `63b593469dcb47fbbb4962308df94767f7e1c618`. [Inspected source and ownership](../SOURCE-MAP.md) establishes actual platform anchors. [Construction](../CONSTRUCTION.md) names planned D04 files and selected algorithms. D04 runtime source is absent at baseline; predecessors D04-E1-07, D04-E1-11 supply their declared postconditions. This Change owns only:
+
+- `packages/domain/campaign-authority/test/fixture/result.ts`
+- `packages/domain/campaign-authority/src/server/result.ts`
+- `packages/domain/campaign-authority/test/fixture/adoption.ts`
+
+Task-specific exact read route:
+
+- `work/changes/open/campaign-scene-authority/CONSTRUCTION.md §4`
+- `packages/domain/campaign-authority/CUSTODY.md §4.1–4.2`
+- `packages/domain/campaign-authority/FIXTURE.md §2`
+- `packages/domain/campaign-authority/src/contracts/scene.ts`
+- `packages/domain/campaign-authority/CUSTODY.md §4.2`
+- `packages/domain/campaign-authority/FIXTURE.md §§2–3`
+- `packages/domain/campaign-authority/test/fixture/membership.ts`
+
+Do not treat planned file names as existing source at planning revision. Verify joined predecessor symbols before dispatch; preserve unrelated current registry/migration work. Material mismatch returns to planner.
