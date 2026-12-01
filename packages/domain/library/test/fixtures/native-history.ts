@@ -117,6 +117,14 @@ export type NativeMixedSuccessorSeed = Readonly<{
   oldPinnedView: unknown;
   oldPinnedAttachmentId: UUID;
   expectedOldPinnedPaths: readonly string[];
+  /** History bind of the OLD pinned view: actual owned campaign ref and its adopted scene. */
+  oldPinnedBind: Readonly<{ campaign: unknown; sceneId: UUID }>;
+  /**
+   * Exact passage the old pinned view must still return. service.history exposes only readPassage()
+   * (title + paragraphs, no member paths), so this is the asserted shape; expectedOldPinnedPaths is
+   * retained for the seed but cannot be compared against a passage.
+   */
+  expectedOldPassage: Readonly<{ title: string; paragraphs: readonly string[] }>;
   /** One revised and one new slot. */
   revisedSlots: number;
   newSlots: number;
@@ -551,14 +559,18 @@ async function executeMixedSuccessorReplay(host: NativeCaseHost): Promise<Native
     const replayAdmit = await admitKind('reference', composed, seed.successor, replayPrepared);
     const rowDelta = sumDiff(rowsBefore, await countRows(control));
     const originDelta = (await originTotal(host)) - originBefore;
+    // Old pinned view read AFTER the newer head: failure to read propagates (case FAILs), never discarded.
     const old = await runFixtureInvocation(`${caseId}-old`, () =>
-      composed.service.history({ campaign: undefined as never, sceneId: undefined as never, view: seed.oldPinnedView as never }).readPassage().catch(() => null),
+      composed.service
+        .history({ campaign: seed.oldPinnedBind.campaign as never, sceneId: seed.oldPinnedBind.sceneId, view: seed.oldPinnedView as never })
+        .readPassage(),
     );
-    void old;
     return {
       mixedRevisedSlots: seed.revisedSlots,
       mixedNewSlots: seed.newSlots,
       replayAfterNewerHeadAcknowledged: replayAdmit !== undefined,
+      oldPinnedPassageMatches: JSON.stringify(old.passage) === JSON.stringify(seed.expectedOldPassage),
+      oldPinnedViewEqual: JSON.stringify(old.view) === JSON.stringify(seed.oldPinnedView),
       rowDeltaOnReplay: rowDelta,
       originDeltaOnReplay: originDelta,
       originUnderTransaction: noTxOrigin(composed),
@@ -711,6 +723,8 @@ export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
     discriminators: [
       D('mixedRevisedSlots', 'one revised slot', 1), D('mixedNewSlots', 'one new slot', 1),
       D('replayAfterNewerHeadAcknowledged', 'replay acknowledged', true),
+      D('oldPinnedPassageMatches', 'OLD pinned view still returns the exact expected passage after the newer head', true),
+      D('oldPinnedViewEqual', 'returned view equals the old pinned view (not the newer head)', true),
       zero('rowDeltaOnReplay', 'zero new charge/permit/insert'), zero('originDeltaOnReplay', 'zero origin'),
       zero('originUnderTransaction', 'no origin in tx'),
     ],

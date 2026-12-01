@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { originalOpening, originalOperationReservation, originalReference } from '../dist/server/identity-codec.js';
 import {
-  JOURNEY_STEPS, createNativeJourneyHost, evaluateJourney, reserveOpeningFromData, runJourney,
+  JOURNEY_STEPS, createNativeJourneyHost, evaluateJourney, reserveOpeningFromData, reserveReferenceFromData, runJourney, seedUuid,
 } from '../test-dist/fixtures/native-journey.js';
 
 const forged = Object.freeze({ manifest: {}, credentials: {}, phase: 'run' });
@@ -36,32 +38,96 @@ test('runJourney refuses forged host target before any port call', async () => {
   await assert.rejects(() => runJourney({ target: forged }, 's', { steps: {}, restart: throwing, now: throwing }), { code: 'not-authorized' });
 });
 
-test('reservation builder: canonical commitments, lock order owner then intent (recording tx; NOT behavioral SQL proof)', async () => {
+const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const NS = { scopeId: id(8), namespaceDigest: 'a'.repeat(64) };
+const meta = (role, title) => ({ role, authority: 'source', visibility: 'storyteller-private', title, provenance: [] });
+
+function recorder() {
   const log = [];
-  const tx = {
-    async execute(st) {
-      const t = st.queryChunks.map((c) => (c && Array.isArray(c.value) ? c.value.join('') : '?')).join('').replace(/\s+/g, ' ');
-      log.push(t);
-      if (t.includes('FROM fixture_allocation')) return { rows: [{ id: 1, max_bytes: '67108864', used_bytes: '4096', owner_reserved_count: 0, opening_reserved_count: 0, reference_reserved_count: 0, operation_reserved_count: 0, campaign_reserved_count: 0 }] };
-      if (t.includes('FROM fixture_owner')) return { rows: [{ id: 'o', enabled: true, epoch: 0 }] };
-      return { rows: [] };
+  return {
+    log,
+    tx: {
+      async execute(st) {
+        const text = st.queryChunks.map((c) => (c && Array.isArray(c.value) ? c.value.join('') : '?')).join('').replace(/\s+/g, ' ');
+        const params = st.queryChunks.filter((c) => typeof c === 'string' || typeof c === 'number');
+        log.push({ text, params, raw: st.queryChunks });
+        if (text.includes('FROM fixture_allocation')) return { rows: [{ id: 1, max_bytes: '67108864', used_bytes: '4096', owner_reserved_count: 0, opening_reserved_count: 0, reference_reserved_count: 0, operation_reserved_count: 0, campaign_reserved_count: 0 }] };
+        if (text.includes('FROM fixture_owner')) return { rows: [{ id: 'o', enabled: true, epoch: 0 }] };
+        return { rows: [] };
+      },
     },
   };
-  const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+}
+const kinds = (log) => log.map((e) => (/^(SELECT|INSERT|UPDATE)/.exec(e.text.trim()) ?? [''])[0] + ' ' + (/(?:FROM|INTO|UPDATE) (\w+)/.exec(e.text)?.[1] ?? ''));
+
+test('opening builder: exact commitments, owner before intent, insert carries the exact digest/canonical', async () => {
   const data = {
     intentId: id(1), ownerId: 'o', clientKey: 'k', budgetId: id(2),
     scope: { ownerId: 'o', campaignId: id(3), operationId: id(4), missionId: id(5) }, sceneId: id(6), libraryId: id(7),
-    namespace: { scopeId: id(8), namespaceDigest: 'a'.repeat(64) }, genesisRootId: id(9), attachmentSetId: id(10), storyAttachmentId: id(11),
-    entries: [], attachments: [], grants: [],
+    namespace: NS, genesisRootId: id(9), attachmentSetId: id(10), storyAttachmentId: id(11),
+    entries: [{ slotId: id(21), versionId: id(22), documentId: id(23), path: 'STORY_PROMPT.md', metadata: meta('premise', 'Prompt'), body: 'p' }],
+    attachments: [], grants: [],
   };
-  try {
-    const r = await reserveOpeningFromData(tx, data);
-    assert.match(r.request.digest, /^[0-9a-f]{64}$/);
-    assert.equal(r.intent.requestDigest, r.request.digest);
-  } catch (e) {
-    assert.ok(e && e.code, `unexpected ${e}`); // fixture row guards may refuse empty entries; refusal is a LibraryError
+  const { grants, ...input } = data;
+  const expected = originalOpening(input);
+  const expectedReservation = originalOperationReservation({
+    budgetId: data.budgetId, scope: data.scope, sceneId: data.sceneId, libraryId: data.libraryId, namespace: NS,
+    intentId: data.intentId, clientKey: 'k', requestDigest: expected.digest,
+    base: { kind: 'opening', genesisRootId: id(9), attachmentSetId: id(10), storyAttachmentId: id(11), grants },
+  });
+  const r = recorder();
+  const out = await reserveOpeningFromData(r.tx, data);
+  assert.equal(out.request.canonical, expected.canonical);
+  assert.equal(out.request.digest, expected.digest);
+  assert.equal(out.reservation.canonical, expectedReservation.canonical);
+  const k = kinds(r.log);
+  const first = (re) => k.findIndex((x) => re.test(x));
+  assert.ok(first(/fixture_allocation/) === 0, 'allocation gate first');
+  assert.ok(first(/fixture_owner/) > first(/fixture_allocation/));
+  const ins = r.log.findIndex((e) => /^INSERT INTO fixture_intent/.test(e.text.trim()));
+  assert.ok(ins > first(/SELECT fixture_owner/), 'intent insert after owner');
+  const flat = JSON.stringify(r.log[ins].raw.map((c) => (typeof c === 'object' && c !== null && 'value' in c ? c.value : c)));
+  assert.ok(flat.includes(expected.digest) && flat.includes('library.opening-intent.v1'));
+  assert.equal(out.intent.requestDigest, expected.digest);
+  assert.equal(out.intent.reservedOperationId, id(4));
+  assert.equal(out.intent.reservedCampaignId, id(3));
+  const cap = JSON.parse(out.intent.sourceCapture);
+  assert.equal(cap.reservation.requestDigest, expected.digest);
+  assert.equal(cap.reservation.base.kind, 'opening');
+  assert.equal(cap.reservation.namespace.storageScopeId, NS.scopeId);
+  assert.deepEqual(cap.entries.map((e) => e.path), ['STORY_PROMPT.md']);
+});
+
+test('reference builder: exact commitment, owner before intent, capture bound to digest', async () => {
+  const permission = { permissionId: id(7), epoch: 1, ownerId: 'o', libraryId: id(1), purpose: 'world' };
+  const data = {
+    intentId: id(3), authorId: 'o', clientKey: 'k', budgetId: id(4), libraryId: id(1), namespace: NS, purpose: 'world',
+    parent: null, rootId: id(8), releaseId: id(9), label: 'W1', permission,
+    entries: [{ slotId: id(10), versionId: id(11), documentId: id(12), path: 'a.md', metadata: meta('world-reference', 'A'), body: 'a', base: null }],
+  };
+  const expected = originalReference(data);
+  const r = recorder();
+  const out = await reserveReferenceFromData(r.tx, data);
+  assert.equal(out.request.digest, expected.digest);
+  assert.equal(out.intent.requestDigest, expected.digest);
+  assert.equal(out.intent.originalRequest, expected.canonical);
+  assert.equal(out.intent.reservedReferenceReleaseId, id(9));
+  const k = kinds(r.log);
+  assert.ok(k.findIndex((x) => /fixture_owner/.test(x)) < k.findIndex((x) => /INSERT fixture_intent/.test(x)));
+  assert.equal(JSON.parse(out.intent.sourceCapture).reservation.releaseId, id(9));
+});
+
+test('seedUuid is deterministic and v4-shaped; seeds refuse a forged target before any query', async () => {
+  assert.equal(seedUuid('n', 'c', 'l'), seedUuid('n', 'c', 'l'));
+  assert.notEqual(seedUuid('n', 'c', 'l'), seedUuid('n', 'c', 'm'));
+  assert.match(seedUuid('n', 'c', 'l'), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.throws(() => createNativeJourneyHost({ target: forged, openSql: throwing, database: { transaction: throwing }, actor: 'a', executor: {}, namespaces: { original: [], swapped: [] }, originCounts: throwing }), { code: 'not-authorized' });
+});
+
+test('open seed members still refuse explicitly (NOT implemented, never faked)', () => {
+  // Cannot build an authorized target offline; the contract is pinned at source level instead.
+  const src = readFileSync(new URL('./fixtures/native-journey.ts', import.meta.url), 'utf8');
+  for (const m of ['seedHistory', 'seedMixedSuccessor', 'substituteAuthorization', 'seedMutationStage']) {
+    assert.match(src, new RegExp(`${m}: unimplemented\\('${m}'\\)`));
   }
-  const firstIntent = log.findIndex((t) => t.includes('fixture_intent'));
-  const firstOwner = log.findIndex((t) => t.includes('fixture_owner'));
-  if (firstIntent >= 0) assert.ok(firstOwner >= 0 && firstOwner < firstIntent);
 });

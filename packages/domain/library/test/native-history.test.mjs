@@ -50,3 +50,10 @@ describe('native-history registry (offline, no connection)', () => {
       (e) => e.code === 'not-authorized' || /authorizeTarget/.test(String(e.message)));
   });
 });
+
+it('mixed-successor case asserts the OLD pinned view (no discarded read)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('./fixtures/native-history.ts', import.meta.url), 'utf8');
+  assert.ok(!/void old/.test(src) && !/readPassage\(\)\.catch/.test(src));
+  assert.ok(/oldPinnedPassageMatches/.test(src) && /oldPinnedViewEqual/.test(src) && /oldPinnedBind/.test(src));
+});

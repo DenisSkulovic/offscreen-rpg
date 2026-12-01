@@ -9,16 +9,24 @@
  * data and live-run decisions; here they refuse with seed-unimplemented rather than fake data.
  * `reserveOpeningFromData` / `reserveReferenceFromData` are the real, tested builders they will call.
  */
+import { createHash } from 'node:crypto';
+import { sql } from 'drizzle-orm';
 import type { Database, Transaction } from '@offscreen/db';
 import type { AccountId, UUID } from '@offscreen/library/contracts';
 import type { ExecutorContext, NamespaceConfig } from '@offscreen/library/server';
-import { createFixtureOwner, reserveOpeningIntent, reserveReferenceIntent } from './admission.js';
-import { composeFixture } from './composition.js';
-import type { NativeCaseHost, NativeOriginCounts, NativeSeedPort, NativeSql } from './native-history.js';
+import {
+  createFixtureOwner, createFixturePublisherPermission, reserveOpeningIntent, reserveReferenceIntent,
+} from './admission.js';
+import { composeFixture, runFixtureInvocation } from './composition.js';
+import { admitFixtureReference } from './lifecycle.js';
+import type {
+  NativeCaseHost, NativeIntentSeed, NativeOriginCounts, NativeSeedPort, NativeSql,
+} from './native-history.js';
 import type { NativeMutationHost, NativeMutationSeedPort } from './native-mutations.js';
 import type { AuthorizedTarget } from './native-target.js';
 import { assertAuthorized } from './native-target.js';
 import {
+  commitmentNamespace,
   originalOpening,
   originalOperationReservation,
   originalReference,
@@ -146,25 +154,153 @@ export type NativeJourneyHostDeps = Readonly<{
   originCounts: () => Promise<Readonly<Record<string, NativeOriginCounts>>>;
 }>;
 
+/** Deterministic UUID (fixed seed): sha256(nonce|caseId|label) formatted as a v4-shaped id. */
+export function seedUuid(nonce: string, caseId: string, label: string): UUID {
+  const h = createHash('sha256').update(`${nonce}|${caseId}|${label}`).digest('hex');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}` as UUID;
+}
+
+/** Contract caps of the fixture budget (CAPACITY_CONTRACT in native-capacity.ts); zero counters. */
+export async function insertFixtureBudget(tx: Transaction, budgetId: UUID): Promise<void> {
+  await tx.execute(sql`
+    INSERT INTO library_fixture_budget (id, max_opening_intents, max_operation_keys, max_reference_intents,
+      max_write_units, max_logical_bytes, opening_count, operation_count, reference_count,
+      write_units_charged, logical_bytes_charged)
+    VALUES (${budgetId}, 4, 12, 4, 1024, 268435456, 0, 0, 0, 0, 0)
+    ON CONFLICT (id) DO NOTHING
+  ` as never);
+}
+
+const META = (role: string, title: string) => ({ role, authority: 'source', visibility: 'storyteller-private', title, provenance: [] }) as never;
+
+function createSeedPort(deps: NativeJourneyHostDeps, compose: NativeCaseHost['compose']): NativeSeedPort {
+  const nonce = deps.target.manifest.nonce;
+  let scopesUsed = 0;
+  /** Scopes come only from the owned manifest scopes; exhaustion refuses (no reuse, no invention). */
+  const nextScope = (): Readonly<{ scopeId: UUID; namespaceDigest: string }> => {
+    const cfg = deps.namespaces.original[scopesUsed];
+    if (cfg === undefined) throw new JourneySeedError('scope-pool-exhausted');
+    scopesUsed += 1;
+    const digest = commitmentNamespace({ deploymentId: cfg.deploymentId, endpoint: cfg.endpoint, region: cfg.region, bucket: cfg.bucket }).digest;
+    return { scopeId: cfg.scopeId, namespaceDigest: digest };
+  };
+  const ownerId = deps.actor;
+  const seedTx = <T>(c: ReturnType<typeof compose>, run: (tx: Transaction) => Promise<T>): Promise<T> =>
+    c.database.transaction({ name: 'library.fixture-seed' } as never, run as never) as Promise<T>;
+
+  type World = Readonly<{ libraryId: UUID; releaseId: UUID; releaseEpoch: number; root: Readonly<{ libraryId: UUID; rootId: UUID; digest: string; format: string }>; permission: Awaited<ReturnType<typeof reserveReferenceFromData>>['intent'] }>;
+
+  async function reserveWorld(caseId: string) {
+    const id = (l: string) => seedUuid(nonce, caseId, `world:${l}`);
+    const ns = nextScope();
+    const permission = { permissionId: id('author-permission'), epoch: 1, ownerId, libraryId: id('library'), purpose: 'world' as const };
+    const data = {
+      intentId: id('intent'), authorId: ownerId, clientKey: `ref-${id('intent').slice(0, 8)}` as never, budgetId: id('budget'),
+      libraryId: id('library'), namespace: ns as never, purpose: 'world' as const, parent: null, rootId: id('root'),
+      releaseId: id('release'), label: 'W1', permission: permission as never,
+      entries: [
+        { slotId: id('slot1'), versionId: id('version1'), documentId: id('doc1'), path: 'world/README.md', metadata: META('world-reference', 'World'), body: 'world one', base: null },
+        { slotId: id('slot2'), versionId: id('version2'), documentId: id('doc2'), path: 'world/places.md', metadata: META('world-reference', 'Places'), body: 'places one', base: null },
+      ],
+    } as const;
+    const c = compose({ scenarioId: `${caseId}-seed`, barrier: null, variant: 'original' });
+    const out = await seedTx(c, async (tx) => {
+      await insertFixtureBudget(tx, data.budgetId);
+      await createFixtureOwner(tx, ownerId);
+      await createFixturePublisherPermission(tx, {
+        permissionId: permission.permissionId, ownerId, permissionKind: 'author', purpose: 'world', collectionId: data.libraryId,
+      });
+      return reserveReferenceFromData(tx, data as never);
+    });
+    return { c, data, ...out };
+  }
+
+  async function seedReference(caseId: string): Promise<NativeIntentSeed> {
+    const w = await reserveWorld(caseId);
+    return { ownerId, intentId: w.data.intentId, key: { originalId: w.data.intentId, expectedRequestDigest: w.request.digest } };
+  }
+
+  /** Real chain: reserve -> prepareReference (actual D01 writes) -> admitFixtureReference -> read admitted root. */
+  async function admitWorld(caseId: string, session: NativeSql) {
+    const w = await reserveWorld(caseId);
+    const scenario = `${caseId}-world`;
+    const prepared = await runFixtureInvocation(scenario, () => w.c.service.reference.prepareReference(w.data.intentId));
+    await seedTx(w.c, (tx) => admitFixtureReference(tx, w.c.service, { ownerId, intentId: w.data.intentId, prepared: prepared as never }));
+    const r = await session.query(
+      `SELECT r.epoch AS epoch, ro.id AS root_id, ro.digest AS digest, ro.format AS format
+         FROM library_release r JOIN library_root ro ON ro.library_id = r.library_id AND ro.ordinal = r.ordinal WHERE r.id = $1`,
+      [w.data.releaseId],
+    );
+    const row = r.rows[0];
+    if (r.rows.length !== 1 || row === undefined) throw new JourneySeedError('admitted-release-not-found');
+    return { w, root: { libraryId: w.data.libraryId, rootId: String(row.root_id) as UUID, digest: String(row.digest), format: String(row.format) }, releaseEpoch: Number(row.epoch) };
+  }
+
+  async function seedOpening(caseId: string): Promise<NativeIntentSeed> {
+    const session = await deps.openSql(`${caseId}-seed`, deps.target);
+    try {
+      const { w, root, releaseEpoch } = await admitWorld(caseId, session);
+      const id = (l: string) => seedUuid(nonce, caseId, `story:${l}`);
+      const ns = nextScope();
+      const attachmentId = id('attachment');
+      const storyLibraryId = id('library');
+      const attachPermission = { permissionId: id('attach-permission'), epoch: 1 };
+      const issuer = { ...attachPermission, ownerId, libraryId: w.data.libraryId, purpose: 'world' as const, releaseId: w.data.releaseId };
+      const grantId = id('grant');
+      const data = {
+        intentId: id('intent'), ownerId, clientKey: `open-${id('intent').slice(0, 8)}` as never, budgetId: id('budget'),
+        scope: { ownerId, campaignId: id('campaign'), operationId: id('operation'), missionId: id('mission') } as never,
+        sceneId: id('scene'), libraryId: storyLibraryId, namespace: ns as never, genesisRootId: id('genesis-root'),
+        attachmentSetId: id('attachment-set'), storyAttachmentId: id('story-attachment'),
+        entries: [
+          { slotId: id('slot1'), versionId: id('version1'), documentId: id('doc1'), path: 'STORY_PROMPT.md', metadata: META('premise', 'Prompt'), body: 'story prompt' },
+          { slotId: id('slot2'), versionId: id('version2'), documentId: id('doc2'), path: 'STORYTELLER_PROFILE.md', metadata: META('creative-guidance', 'Profile'), body: 'story profile' },
+        ],
+        attachments: [{
+          attachmentId, alias: 'world', purpose: 'world' as const, releaseId: w.data.releaseId, root, label: 'W1',
+          releaseEpoch, grantId, issuer,
+        }],
+        grants: [[attachmentId, w.data.releaseId, releaseEpoch, grantId, 1]],
+      } as const;
+      const c = compose({ scenarioId: `${caseId}-open-seed`, barrier: null, variant: 'original' });
+      const out = await seedTx(c, async (tx) => {
+        await insertFixtureBudget(tx, data.budgetId);
+        await createFixtureOwner(tx, ownerId);
+        await createFixturePublisherPermission(tx, {
+          permissionId: attachPermission.permissionId, ownerId, permissionKind: 'attach', purpose: 'world',
+          collectionId: w.data.libraryId, releaseId: w.data.releaseId, reservedCollectionId: storyLibraryId,
+        });
+        return reserveOpeningFromData(tx, data as never);
+      });
+      return { ownerId, intentId: data.intentId, key: { originalId: data.intentId, expectedRequestDigest: out.request.digest } };
+    } finally {
+      await session.close();
+    }
+  }
+
+  return {
+    seedHistory: unimplemented('seedHistory'),
+    seedOpening, seedReference,
+    seedMixedSuccessor: unimplemented('seedMixedSuccessor'),
+    substituteAuthorization: unimplemented('substituteAuthorization'),
+  };
+}
+
 /** Authorization is checked before any injected factory is touched. */
 export function createNativeJourneyHost(deps: NativeJourneyHostDeps): NativeMutationHost {
   assertAuthorized(deps.target);
-  const seed: NativeSeedPort = {
-    seedHistory: unimplemented('seedHistory'), seedOpening: unimplemented('seedOpening'),
-    seedReference: unimplemented('seedReference'), seedMixedSuccessor: unimplemented('seedMixedSuccessor'),
-    substituteAuthorization: unimplemented('substituteAuthorization'),
-  };
+  const compose: NativeCaseHost['compose'] = ({ barrier, variant }) => composeFixture({
+    actor: deps.actor, database: deps.database, executor: deps.executor,
+    namespaces: variant === 'swapped' ? deps.namespaces.swapped : deps.namespaces.original,
+    barrierController: barrier,
+  });
   const mutationSeed: NativeMutationSeedPort = { seedMutationStage: unimplemented('seedMutationStage') };
   return {
     target: deps.target,
     openSession: async (label) => { assertAuthorized(deps.target); return deps.openSql(label, deps.target); },
-    compose: ({ barrier, variant }) => composeFixture({
-      actor: deps.actor, database: deps.database, executor: deps.executor,
-      namespaces: variant === 'swapped' ? deps.namespaces.swapped : deps.namespaces.original,
-      barrierController: barrier,
-    }),
+    compose,
     originCounts: deps.originCounts,
-    seed, mutationSeed,
+    seed: createSeedPort(deps, compose), mutationSeed,
   };
 }
 
