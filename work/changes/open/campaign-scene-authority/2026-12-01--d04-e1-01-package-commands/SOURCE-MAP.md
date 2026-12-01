@@ -4,12 +4,13 @@ Baseline `63b593469dcb47fbbb4962308df94767f7e1c618`. [Inspected source and owner
 
 - `packages/domain/campaign-authority/package.json`
 - `packages/domain/campaign-authority/tsconfig.json`
-- `packages/domain/campaign-authority/src/contracts/index.ts`
+- `packages/story-interface/src/narrative-campaign/index.ts`
+- `packages/story-interface/package.json`
 - `packages/domain/campaign-authority/src/server/index.ts`
 - `packages/domain/campaign-authority/src/persistence/index.ts`
 - `pnpm-lock.yaml`
-- `packages/domain/campaign-authority/src/contracts/identity.ts`
-- `packages/domain/campaign-authority/src/contracts/commands.ts`
+- `packages/story-interface/src/narrative-campaign/identity.ts`
+- `packages/story-interface/src/narrative-campaign/commands.ts`
 
 Task-specific exact read route:
 
@@ -17,6 +18,8 @@ Task-specific exact read route:
 - `pnpm-workspace.yaml`
 - `packages/foundation/document-versioning/package.json`
 - `packages/foundation/document-versioning/tsconfig.json`
+- `packages/story-interface/package.json`, `tsconfig.json` (existing explicit export and compiled path)
+- `scripts/repo-tools/module-graph.mjs::validateSqlFreeRuntimeClosures,buildSqlClosureAdjacency`
 - `packages/domain/campaign-authority/PHYSICAL.md §2`
 - `packages/story-interface/src/story-launch.ts`
 - `work/designs/open/campaign-scene-authority/specimens/request-codec.mjs`

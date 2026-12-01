@@ -20,5 +20,7 @@ Task-specific exact read route:
 - `packages/domain/campaign-authority/FIXTURE.md §§2–3`
 - `packages/domain/campaign-authority/CUSTODY.md §4.2–4.4`
 - `tools/db-migrations/test/schema-registry-identity.test.ts`
+- `packages/story-interface/src/narrative-campaign/index.ts` (01/02 joined compiled export); `packages/story-interface/package.json`; `apps/web/package.json` (existing Vite and story-interface)
+- `scripts/repo-tools/module-graph.mjs::buildModuleGraph,validateSqlFreeRuntimeClosures`; `module-graph.test.mjs` (existing negative pattern); group PROOF §1
 
 Do not treat planned file names as existing source at planning revision. Verify joined predecessor symbols before dispatch; preserve unrelated current registry/migration work. Material mismatch returns to planner.

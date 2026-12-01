@@ -9,8 +9,8 @@ Outcome: Exact receipt and reader DTO contracts. Predecessors: D04-E1-01; inspec
 | Plane | Selected delta | Verification |
 | --- | --- | --- |
 | Product | No new product promise; preserve [ratified narrative-only scope](../../../../../docs/product/experience/play-and-decisions.md#narrative-only-campaign-e1). | No changed player meaning or activation. |
-| Technical | Realize existing [selected contract](../../../../../packages/domain/campaign-authority/README.md); no contract amendment. | Exact source postconditions and P01/P03/P05. |
-| Code | `packages/domain/campaign-authority/src/contracts/receipts.ts`; `packages/domain/campaign-authority/src/contracts/index.ts`; `packages/domain/campaign-authority/src/contracts/scene.ts` | Named cards; no outside write. |
+| Technical | Realize existing [selected contract](../../../../../packages/domain/campaign-authority/README.md) in the D04-owned story-interface subpath; no logical ABI amendment. | Exact source postconditions and P01/P03/P05. |
+| Code | `packages/story-interface/src/narrative-campaign/receipts.ts`; `packages/story-interface/src/narrative-campaign/index.ts`; `packages/story-interface/src/narrative-campaign/scene.ts` | Named cards; no outside write. |
 | Related | Group register and Change receipt/archival under existing lifecycle on execution; no canonical policy rewrite. | Parent records exact commit/diff and downstream proof. |
 
 Only assigned source and explicit cheap checks; no live DB, provider, public binding, global queue, broad test suite or real joint integration. On material source/contract drift, failed authority or unverified outcome stop affected Change and return evidence. Source-join does not imply P01–P07 acceptance. Archive through existing Change lifecycle after assigned source postconditions and proof disposition, preserving evidence; do not auto-select next.

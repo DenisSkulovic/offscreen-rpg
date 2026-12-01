@@ -4,7 +4,7 @@
 
 Owns owner/key reservation, admitted choice, operation disposition, immutable scene selection and atomic publication. Storyteller proposes; execution retains authentic custody; Library owns roots and members; D04 alone advances the campaign head. Existing legacy state and routes unchanged. No general gameplay simulation, autonomous defaults, free-text decision, branch/reroll or external provider path.
 
-- [PHYSICAL](PHYSICAL.md): exact request/capture framing, three permanent relations, locks and source boundaries.
+- [PHYSICAL](PHYSICAL.md): exact request/capture framing, three permanent relations, locks and source boundaries. Pure codecs are D04-owned in `@offscreen/story-interface/narrative-campaign`, not the SQL-dependent server package; see the [physical seam correction](../../../work/changes/open/campaign-scene-authority/readiness/edge-pkg-correction.md).
 - [PLAYER-SEAM](PLAYER-SEAM.md): strict decoded commands, attempt outcomes, receipts and authorized reads. Controls read and receipt details.
 - [FIXTURE](FIXTURE.md): explicit private opening driver, fixed source/choice plan, test-only SQL inventory and ports.
 - [CUSTODY](CUSTODY.md): action/replay/fence, dispatch/settlement, mark, recovery and same-transaction adoption. Controls private state.

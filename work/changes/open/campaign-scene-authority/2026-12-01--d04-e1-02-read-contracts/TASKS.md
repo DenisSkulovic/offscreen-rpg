@@ -5,7 +5,7 @@ Proposed; predecessor D04-E1-01. All tasks serial within this Change. DEPTH=PATC
 ## T01 | Implement public receipts and monotonic comparison | PROPOSED
 
 - Requires: D04-E1-01. Verified worktree and explicit commission.
-- May write: `packages/domain/campaign-authority/src/contracts/receipts.ts`, `packages/domain/campaign-authority/src/contracts/index.ts`.
+- May write: `packages/story-interface/src/narrative-campaign/receipts.ts`, `packages/story-interface/src/narrative-campaign/index.ts`.
 - Must not write: other Changes, unlisted source/config, actual host integration, private user data or real provider path.
 - Read: `work/changes/open/campaign-scene-authority/CONSTRUCTION.md §1`; `packages/domain/campaign-authority/PLAYER-SEAM.md §2`; `packages/domain/campaign-authority/PHYSICAL.md §3`.
 - Algorithm: Implement exact strict state/reason/result unions and portable projection/compareReceipt, int31 and <=1024 compact bytes; unknown attempt separate from durable receipt. Validate owner-scoped key and expected result, not private IDs.
@@ -17,10 +17,10 @@ Proposed; predecessor D04-E1-01. All tasks serial within this Change. DEPTH=PATC
 ## T02 | Implement scene, offer and bounded read codecs | PROPOSED
 
 - Requires: D04-E1-01; T01 source postcondition. Verified worktree and explicit commission.
-- May write: `packages/domain/campaign-authority/src/contracts/scene.ts`, `packages/domain/campaign-authority/src/contracts/index.ts`.
+- May write: `packages/story-interface/src/narrative-campaign/scene.ts`, `packages/story-interface/src/narrative-campaign/index.ts`.
 - Must not write: other Changes, unlisted source/config, actual host integration, private user data or real provider path.
 - Read: `work/changes/open/campaign-scene-authority/CONSTRUCTION.md §1`; `packages/domain/campaign-authority/PHYSICAL.md §5`; `packages/domain/campaign-authority/PLAYER-SEAM.md §3`; `packages/storyteller/src/narrative-v1/contracts.ts`.
-- Algorithm: Implement candidate/offer parsers and all read DTOs; fixed choice shapes, exact duplicate predicate, scalar/byte cap and title NFC, server-issued UUIDs only on published offer, historical canChoose=false. Strict metadata, pagination and cursor checks.
+- Algorithm: Implement candidate/offer parsers and all read DTOs; fixed choice shapes, exact duplicate predicate, scalar/byte cap and title NFC, server-issued UUIDs only on published offer, historical canChoose=false. Strict metadata, pagination and cursor checks. Extend the existing narrative-campaign explicit barrel with exactly the selected portable names; no second package export or server/persistence import.
 - Test/source gate: Source gate only: exact file/export and decided semantics review; no runtime claim. Final offline build/P01 and assigned native scenario remain downstream.
 - Negative: Duplicate localKey/label/intent, unsupported result, history executable flag, oversized body or leaked internal intent refused.
 - Stop: any material mismatch, unsafe boundary or failed assigned proof; return exact file/symbol and evidence, no speculative workaround.

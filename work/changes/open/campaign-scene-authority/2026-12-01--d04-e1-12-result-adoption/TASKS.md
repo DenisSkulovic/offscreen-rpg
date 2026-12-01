@@ -7,7 +7,7 @@ Proposed; predecessor D04-E1-07, D04-E1-11. All tasks serial within this Change.
 - Requires: D04-E1-07, D04-E1-11. Verified worktree and explicit commission.
 - May write: `packages/domain/campaign-authority/test/fixture/result.ts`, `packages/domain/campaign-authority/src/server/result.ts`.
 - Must not write: other Changes, unlisted source/config, actual host integration, private user data or real provider path.
-- Read: `work/changes/open/campaign-scene-authority/CONSTRUCTION.md §4`; `packages/domain/campaign-authority/CUSTODY.md §4.1–4.2`; `packages/domain/campaign-authority/FIXTURE.md §2`; `packages/domain/campaign-authority/src/contracts/scene.ts`.
+- Read: `work/changes/open/campaign-scene-authority/CONSTRUCTION.md §4`; `packages/domain/campaign-authority/CUSTODY.md §4.1–4.2`; `packages/domain/campaign-authority/FIXTURE.md §2`; `packages/story-interface/src/narrative-campaign/scene.ts`.
 - Algorithm: Authenticate complete; C+U, exact saved plan/choice/source, valid candidate, no pending effect and eligible settlement/no invocation, no terminal fence. Save Body/Seal/Result, sealed stage and result-ready mark/version together. Exact refused candidate follows classified invalid result, not fabricated result.
 - Test/source gate: Source gate only: exact file/export and decided semantics review; no runtime claim. Final offline build/P01 and assigned native scenario remain downstream.
 - Negative: Closed-undispatched cannot complete; malformed title/choice/source or crossed body/seal/result refuses.

@@ -11,7 +11,7 @@ Task-specific exact read route:
 - `work/changes/open/campaign-scene-authority/CONSTRUCTION.md §4`
 - `packages/domain/campaign-authority/CUSTODY.md §4.1–4.2`
 - `packages/domain/campaign-authority/FIXTURE.md §2`
-- `packages/domain/campaign-authority/src/contracts/scene.ts`
+- `packages/story-interface/src/narrative-campaign/scene.ts`
 - `packages/domain/campaign-authority/CUSTODY.md §4.2`
 - `packages/domain/campaign-authority/FIXTURE.md §§2–3`
 - `packages/domain/campaign-authority/test/fixture/membership.ts`
