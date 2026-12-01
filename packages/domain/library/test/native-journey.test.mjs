@@ -214,3 +214,30 @@ test('swapped composition is refused unless two owned scopes were mapped (never 
   assert.throws(() => mk([{}]).compose({ barrier: null, variant: 'swapped' }), { code: 'swapped-namespace-unavailable' });
   assert.doesNotThrow(() => mk([]).compose({ barrier: null, variant: 'original' }));
 });
+
+test('unavailable SQL counts are never PASS: undefined, partial/NaN and throwing count queries', async () => {
+  const sel = resolveNativeSelection({ case: 'a2-historical-asof-filter-cursor' });
+  const mk = (query) => createNativeJourneyHost({
+    target: authorizedTarget(), database: { db: {}, withClient() {}, checkConnection() {}, telemetrySnapshot() {}, close: async () => {}, transaction: throwing }, actor: UU(5),
+    executor: { executorId: UU(2), deadlineEpochMs: Date.now() + 60000, stoppedExecutors: [] },
+    namespaces: { original: [], swapped: [] }, originLedger: createOriginLedger({ scopeIds: [UU(1)] }),
+    openSql: async () => ({ query, close: async () => {} }),
+  });
+  const run = (query) => runNativeSelection(sel, { host: mk(query), sourceSha: 'a'.repeat(40), now: () => 1 });
+  const undef = await run(async () => ({ rows: [{}] }));
+  const empty = await run(async () => ({ rows: [] }));
+  let n = 0;
+  const partial = await run(async () => ({ rows: n++ % 2 === 0 ? [{ n: 3 }] : [] }));
+  const thrown = await run(async () => { throw new Error('sql-down'); });
+  for (const r of [undef, empty, partial, thrown]) {
+    assert.notEqual(r.status, 'PASS');
+    assert.notEqual(r.cases[0].status, 'PASS');
+  }
+  for (const r of [undef, empty, partial]) {
+    assert.match(r.cases[0].resourceObservations.sqlCountsUnavailable, /library_/);
+  }
+  assert.equal(thrown.cases[0].resourceObservations.sqlCountsUnavailable, 'Error');
+  for (const r of [undef, empty, partial, thrown]) {
+    if (r.cases[0].status === 'HOLD') assert.match(r.cases[0].reason, /^hold:/);
+  }
+});

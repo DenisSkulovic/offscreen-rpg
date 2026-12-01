@@ -756,7 +756,10 @@ export async function executeSelection(c) {
   const forwardArgv = t.buildKubectlPortForwardArgv(st.context, st.namespace, st.serviceName, st.localPort, st.servicePort);
   const result = { phase, selection: { kind: selection.kind, id: selection.id }, sourceSha: manifest.sourceSha, targetIds, commands, timings, workers: [] };
 
+  // Stress is SQL-only: the storage forward is never opened (nor stopped, nor receipted) for it.
+  const needsForward = selection.mode !== 'stress';
   const startForward = async () => {
+    if (!needsForward) return { stop: () => {} };
     commands.push(argvLine('kubectl', forwardArgv));
     const f = await deps.startForward();
     mark('forward-started');
@@ -767,12 +770,12 @@ export async function executeSelection(c) {
     journal = { ...journal, phases: [...journal.phases, { phase: workerPhase, startedAt: new Date().toISOString() }] };
     saveJournal();
     commands.push(`node test/native-runner.mjs --worker --phase ${workerPhase} ${selection.kind === 'group' ? '--group' : '--case'} ${selection.id}`);
-    const forward = await startForward();
+    const forward = needsForward ? await startForward() : null;
     let out;
     try {
       out = await deps.runWorker(workerPhase, executorId);
     } finally {
-      forward.stop();
+      if (forward) forward.stop();
     }
     mark(`worker-${workerPhase}-ended`);
     if (!out.result.exited) {
@@ -789,7 +792,9 @@ export async function executeSelection(c) {
     saveJournal();
     const closeMsg = out.messages.find((m) => m && m.type === 'worker-close');
     result.workers.push({ exitReceipt, ok: out.result.ok, reason: out.result.reason, uncertainRemote: out.result.uncertainRemote, close: closeMsg?.outcome ?? null });
-    return { holdUnknown: false, messages: acceptMessages(out.messages), out, exitReceipt };
+    // Worker exit EXIT.hold with an ok:false worker-close outcome is an incomplete shutdown: HOLD, not FAIL.
+    const closeHold = out.result.exitCode === EXIT.hold && closeMsg?.outcome?.ok === false;
+    return { holdUnknown: false, messages: acceptMessages(out.messages), out, exitReceipt, closeHold };
   };
   const doRestart = async (labelPhase) => {
     journal = { ...journal, pendingRestart: true };
@@ -837,6 +842,7 @@ export async function executeSelection(c) {
       const first = await runOneWorker('run');
       if (first.holdUnknown) return { exitCode: EXIT.hold, output: { ...result, status: 'HOLD', reason: 'worker-exit-not-observed' } };
       const seg = first.messages.find((m) => m.type === 'journey-segment' && m.segment === 'pre-restart');
+      if (first.closeHold) return finalize('HOLD', 'worker-close-incomplete', { journey: j.assembleJourney(seg ? [...seg.steps] : [], ctxOf()) });
       if (!first.out.result.ok || !seg) {
         return finalize('FAIL', first.out.result.ok ? 'worker-no-segment-receipt' : `worker-${first.out.result.reason}`, { journey: j.assembleJourney([], ctxOf()) });
       }
@@ -853,7 +859,8 @@ export async function executeSelection(c) {
     if (second.holdUnknown) return { exitCode: EXIT.hold, output: { ...result, status: 'HOLD', reason: 'worker-exit-not-observed' } };
     const post = second.messages.find((m) => m.type === 'journey-segment' && m.segment === 'post-restart');
     const journey = j.assembleJourney([...parts, restartReceipt, ...(post ? post.steps : [])], ctxOf());
-    const bad = journey.steps.some((s) => s.status === 'FAIL') || !second.out.result.ok;
+    const bad = journey.steps.some((s) => s.status === 'FAIL') || (!second.out.result.ok && !second.closeHold);
+    if (second.closeHold && !bad) return finalize('HOLD', 'worker-close-incomplete', { journey });
     return finalize(journey.status === 'PASS' && !bad ? 'PASS' : bad ? 'FAIL' : 'HOLD', journey.status === 'PASS' ? 'journey-complete' : 'journey-not-pass', { journey });
   }
 
@@ -864,6 +871,7 @@ export async function executeSelection(c) {
   const one = await runOneWorker('run');
   if (one.holdUnknown) return { exitCode: EXIT.hold, output: { ...result, status: 'HOLD', reason: 'worker-exit-not-observed' } };
   const msg = one.messages.find((m) => m.type === 'selection-receipt');
+  if (one.closeHold) return finalize(msg?.receipt?.status === 'FAIL' ? 'FAIL' : 'HOLD', 'worker-close-incomplete', { receipt: msg?.receipt ?? null });
   if (!one.out.result.ok) return finalize('FAIL', `worker-${one.out.result.reason}`, { receipt: msg?.receipt ?? null });
   if (!msg) return finalize('HOLD', 'worker-no-receipt', {});
   return finalize(msg.receipt.status, `selection-${msg.receipt.status.toLowerCase()}`, { receipt: msg.receipt });

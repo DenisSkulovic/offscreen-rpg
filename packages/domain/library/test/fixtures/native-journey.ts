@@ -540,9 +540,21 @@ export async function runNativeSelection(selection: NativeSelection, deps: Nativ
       const session = await host.openSession(`${c.id}-receipt`);
       try { sqlCounts = await countRows(session); } finally { await session.close(); }
     } catch (e) { resourceObservations.sqlCountsUnavailable = e instanceof Error ? e.name : 'unknown'; }
+    // A required SQL count that is absent, non-finite or negative (countRows yields NaN for a missing row)
+    // is an unavailable observation: HOLD naming the count, never silently treated as empty/zero.
+    let countHold: string | undefined = resourceObservations.sqlCountsUnavailable !== undefined ? 'sql-counts-unavailable' : undefined;
+    if (countHold === undefined) {
+      const entries = sqlCounts !== null && typeof sqlCounts === 'object' ? Object.entries(sqlCounts) : [];
+      const bad = entries.filter(([, n]) => typeof n !== 'number' || !Number.isInteger(n) || n < 0).map(([k]) => k);
+      if (entries.length === 0) countHold = 'sql-counts-unavailable';
+      else if (bad.length > 0) { countHold = `sql-count-unavailable:${bad.join(',')}`; resourceObservations.sqlCountsUnavailable = bad.join(','); }
+    }
     try { originCounts = await host.originCounts(); } catch (e) { resourceObservations.originCountsUnavailable = e instanceof Error ? e.name : 'unknown'; }
     const held = holds[0] ?? (resourceObservations.originCountsUnavailable !== undefined ? 'origin-counts-unavailable' : undefined);
-    const final = held !== undefined ? { status: 'HOLD' as const, reason: `hold:${held}` } : { status: r.status, reason: r.reason };
+    // A discriminator mismatch (FAIL) outranks an unavailable count; otherwise unavailable counts are HOLD, never PASS.
+    const final = held !== undefined ? { status: 'HOLD' as const, reason: `hold:${held}` }
+      : countHold !== undefined && r.status !== 'FAIL' ? { status: 'HOLD' as const, reason: `hold:${countHold}` }
+        : { status: r.status, reason: r.reason };
     outcomes.push({
       caseId: c.id, proof: c.proof, ...final, observed: r.observed, sourceSha: deps.sourceSha, targetIds, commands: [],
       startedAtMs, endedAtMs: deps.now(), sqlCounts, originCounts, negativeResults: {}, resourceObservations,

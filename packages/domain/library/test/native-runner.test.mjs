@@ -730,6 +730,55 @@ describe('assembleWorkerHost (ordering and refusal; fake effects)', () => {
   });
 });
 
+describe('executeSelection forward and worker-close semantics (fake deps)', () => {
+  async function driveWith(selection, workerResult, messages) {
+    const { dir, target } = fixtureTarget('run');
+    const log = [];
+    const out = await R.executeSelection({
+      t: T, j: J, target, selection, phase: 'run', journal: null,
+      journalPath: path.join(dir, 'm.json.journal.json'), receiptPath: path.join(dir, 'm.json.receipt.json'),
+      deps: fakeDeps(log, { deps: { runWorker: async (phase) => {
+        log.push(`worker:${phase}`);
+        return { result: workerResult, messages };
+      } } }),
+    });
+    return { out, log };
+  }
+  const okResult = { ok: true, exited: true, exitCode: 0, signal: null, reason: 'exit', uncertainRemote: false };
+  const exit = (code) => ({ ok: false, exited: true, exitCode: code, signal: null, reason: 'nonzero-exit', uncertainRemote: false });
+  const receiptMsg = (status) => ({ type: 'selection-receipt', receipt: { status } });
+
+  it('stress never starts or stops a storage forward and records no forward command', async () => {
+    const { out, log } = await driveWith(J.resolveNativeSelection({ group: 'stress' }), okResult, [receiptMsg('PASS')]);
+    assert.equal(log.filter((l) => l === 'forward-start').length, 0);
+    assert.equal(log.filter((l) => l === 'forward-stop').length, 0);
+    assert.ok(log.includes('worker:run'));
+    assert.ok(!out.output.commands.some((c) => c.startsWith('kubectl port-forward')), out.output.commands.join('|'));
+    assert.ok(!out.output.timings.some((x) => x.step === 'forward-started'));
+  });
+
+  it('non-stress starts then stops the forward exactly once', async () => {
+    const { log } = await driveWith(J.resolveNativeSelection({ case: 'a2-historical-asof-filter-cursor' }), okResult, [receiptMsg('PASS')]);
+    assert.equal(log.filter((l) => l === 'forward-start').length, 1);
+    assert.equal(log.filter((l) => l === 'forward-stop').length, 1);
+    assert.ok(log.indexOf('forward-start') < log.indexOf('worker:run') && log.indexOf('worker:run') < log.indexOf('forward-stop'));
+  });
+
+  it('worker exit 13 with incomplete close is HOLD (exit 15), a genuine worker failure is FAIL (exit 16)', async () => {
+    const sel = J.resolveNativeSelection({ case: 'a2-historical-asof-filter-cursor' });
+    const closeMsg = { type: 'worker-close', outcome: { ok: false } };
+    const held = await driveWith(sel, exit(13), [receiptMsg('PASS'), closeMsg]);
+    assert.equal(held.out.output.status, 'HOLD');
+    assert.match(held.out.output.reason, /close-incomplete/);
+    assert.equal(held.out.exitCode, 15);
+    const failed = await driveWith(sel, exit(11), [closeMsg]);
+    assert.equal(failed.out.output.status, 'FAIL');
+    assert.equal(failed.out.exitCode, 16);
+    const noClose = await driveWith(sel, exit(13), []);
+    assert.equal(noClose.out.output.status, 'FAIL');
+  });
+});
+
 describe('real worker source carries no origin stub', () => {
   it('the supervisor sets the epoch deadline env from the remaining allowance and the worker no longer throws the probe stub', () => {
     const src = readFileSync(RUNNER, 'utf8');

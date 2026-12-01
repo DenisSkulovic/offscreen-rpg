@@ -43,8 +43,12 @@ export type BodyTerminalExpectation = Readonly<{
   sequence: number;
   /** A failed GET need not have a successful response body terminal. */
   requireTerminal: boolean;
-  /** Highest sequence the operation may have started in this scope; a later start breaches the fence. */
-  operationFence: number;
+  /**
+   * OBSERVATION boundary only: the maximum origin start sequence observed for the operation in this scope.
+   * A later origin start in the scope exceeds the cutoff. It is NOT a Library stage fence and carries no
+   * Library semantics.
+   */
+  originSequenceCutoff: number;
 }>;
 export type BodyTerminalComparison = Readonly<{ ok: boolean; reason: string }>;
 
@@ -164,7 +168,7 @@ export function createOriginLedger(config: Readonly<{ scopeIds: readonly string[
       if (x.requireTerminal && call.terminal === 0) return { ok: false, reason: 'selected-get-body-not-terminal' };
       for (const key of c.calls.keys()) {
         const [sid, seq] = key.split('\u0000');
-        if (sid === x.scopeId && Number(seq) > x.operationFence) return { ok: false, reason: 'operation-fence-breached' };
+        if (sid === x.scopeId && Number(seq) > x.originSequenceCutoff) return { ok: false, reason: 'origin-sequence-cutoff-exceeded' };
       }
       return { ok: true, reason: 'ok' };
     },

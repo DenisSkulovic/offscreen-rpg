@@ -103,10 +103,10 @@ test('scenario tag observed where available; untagged events add no scenario ent
   assert.equal(s.scopes[S1].get + s.scopes[S1].put, 2);
 });
 
-test('body-terminal comparison: success, missing terminal, failed GET without terminal, fence, non-GET, unknown', () => {
+test('body-terminal comparison: success, missing terminal, failed GET without terminal, origin sequence cutoff, non-GET, unknown', () => {
   const { l, r } = fresh();
   const id = r.compositionId;
-  const x = (o) => l.compareBodyTerminal({ compositionId: id, scopeId: S1, sequence: 1, requireTerminal: true, operationFence: 1, ...o });
+  const x = (o) => l.compareBodyTerminal({ compositionId: id, scopeId: S1, sequence: 1, requireTerminal: true, originSequenceCutoff: 1, ...o });
   assert.equal(x({}).reason, 'selected-get-not-started');
   r.observe(ev(1, 'send-start'));
   assert.equal(x({}).reason, 'selected-get-not-settled');
@@ -117,12 +117,12 @@ test('body-terminal comparison: success, missing terminal, failed GET without te
   r.observe(ev(1, 'body-terminal'));
   assert.deepEqual(x({}), { ok: true, reason: 'ok' });
   r.observe(ev(2, 'send-start', 'PUT'));
-  assert.equal(x({}).reason, 'operation-fence-breached');
-  assert.equal(x({ operationFence: 2 }).ok, true);
-  assert.equal(x({ sequence: 2, operationFence: 2, requireTerminal: false }).reason, 'selected-call-not-get');
-  assert.equal(l.compareBodyTerminal({ compositionId: 'nope', scopeId: S1, sequence: 1, requireTerminal: false, operationFence: 9 }).reason, 'unknown-composition');
+  assert.equal(x({}).reason, 'origin-sequence-cutoff-exceeded');
+  assert.equal(x({ originSequenceCutoff: 2 }).ok, true);
+  assert.equal(x({ sequence: 2, originSequenceCutoff: 2, requireTerminal: false }).reason, 'selected-call-not-get');
+  assert.equal(l.compareBodyTerminal({ compositionId: 'nope', scopeId: S1, sequence: 1, requireTerminal: false, originSequenceCutoff: 9 }).reason, 'unknown-composition');
   r.observe(ev(1, 'send-start'));
-  assert.match(x({ operationFence: 2 }).reason, /^invalid-evidence:duplicate-start/);
+  assert.match(x({ originSequenceCutoff: 2 }).reason, /^invalid-evidence:duplicate-start/);
 });
 
 test('retained compositions listed in registration order; snapshot holds no credential/body content', () => {
