@@ -37,6 +37,7 @@ Compact corrective Changes under this group; historical receipts for LIB-E1-01..
 | [LIB-E1-R04](../../archive/2026-12/other/2026-12-01--lib-e1-r04-knowledge-evidence/CHANGE.md) | Shared exact selected-membership selector, current-grant validator and lock order, complete provenance policy | Source accepted with open gap (passage-adopt source recheck); SQL/native NOT RUN |
 | [LIB-E1-R04R](../../archive/2026-12/other/2026-12-01--lib-e1-r04r-evidence-closure/CHANGE.md) | Complete mission-read authorization, exact verified-evidence snapshot across transactions, passage-inclusive adopted root | Source accepted; SQL/native NOT RUN |
 | [LIB-E1-R05](../../archive/2026-12/other/2026-12-01--lib-e1-r05-fixture-authority/CHANGE.md) | Private fixture authority: exact permission/persistence identity, positive read/write authority, atomic lifecycle, allocation conservation | Source accepted; SQL/native NOT RUN |
+| [LIB-E1-R06](../../archive/2026-12/other/2026-12-01--lib-e1-r06-row-accounting/CHANGE.md) | Complete retained logical-row accounting: shared codec/caps, full prospective rows for mutation/seal/passage/opening/reference/budget, fixture accounting, member-metadata and escaping corrections | Source accepted; SQL/native (LIB-A6/A7) NOT RUN |
 
 ## Proof schedule
 
