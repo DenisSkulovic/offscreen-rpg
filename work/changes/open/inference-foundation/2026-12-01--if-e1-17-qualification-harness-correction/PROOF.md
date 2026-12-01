@@ -63,3 +63,16 @@ The full package battery was not repeated (final closure obligation remains pend
 **Held production obligations (not implemented, no production change):**
 - **P01** retired-ID tombstones: `scope-policies.ts::validateStableDefinitionEvolution` rejects legitimate retirement while allowing omitted tombstones/reuse. `composite-budgets/scope-and-rollback` records `retiredIdProof: 'P01-blocked'`; the composite group is NOT qualified without the mandatory discriminator.
 - **P02** `operator.ts` publishes scopes through the null-verifier `verifyScopePublicationHistory`; `history.ts`/`admission.ts` pass incomplete `LegacyFactEvidence`; fixture `authorityFor` still returns `unproved`. Historical rows are not removed, the verifier is not weakened, evidence is not fabricated.
+
+## Source-acceptance corrections H01-H06 (offline source proof only)
+Baseline `1586d4f65`. `node --test --test-timeout=60000 .../qualify.test.mjs`: 101 tests, 101 pass, 0 fail. `node --check` on fixture-db, qualify, qualify.test, sql-cases, native-cases: exit 0. `git diff --check`: exit 0. `no-undef` scan clean (the `performance` hit is a Node global). Full package battery not run.
+
+Proved offline: real `createFixtureDb` error path driven through a test seam for the four owner functions (journal failure after acknowledgment during setup still performs owner cleanup, including when cleanup throws or fails, and the acknowledgment-append failure releases through the owner receipt; healthy-journal setup errors keep their code and journal the real disposition); unsettled native case is not destructively closed and its custody stays unresolved; P01 blocker is NOT RUN with stable code, fixture released, later work stopped, sanitized facts only, no generic override; canary introduced into and detected in the exact source response while the real normalizer still returns known-invalid and metering stays valid; static checks that the exact production codes are asserted and nonexistent `value.held`, synthetic terminal-outcome expectations and catch-anything replacement paths are gone; settlement-claims is split (`settlement-replay`, `reconciliation`), 24 fixtures in both manifests.
+
+NOT RUN: all 24 SQL segments and 5 native groups against real Docker/PostgreSQL/Temporal.
+
+Unverified live assumptions (exact codes taken from reading production source, not executed): `receipt-conflict` as the claim-collision code; `provider-unknown` for partial/missing metering and `provider-invalid` for the invalid-content failure code; the lookup reconciliation yielding `failed-known-usage`; closing the `held` operation left by known-invalid content through the real terminal port (`releaseLane`); replay of a settled lost-ACK attempt returning `delivered`; `already-pending` for reserve replay of reserved/dispatched attempts.
+
+Also fixed: `settleCollidingCandidate` asserted a nonexistent `value.held` (historical-import collision) and now asserts the structured uncertain outcome, durable state and retained liability.
+
+Held production obligations unchanged: P01 (the composite group reports `NOT RUN P01-blocked`), P02. No production source edited.

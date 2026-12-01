@@ -274,8 +274,9 @@ export async function createFixtureDb(admission, deps) {
   const ownJournal = deps.journal ? null : openResourceJournal(deps.custodyDir, undefined, deps.fs);
   const journal = deps.journal ?? ownJournal;
   const registry = deps.registry ?? createDisposalRegistry({ journal });
-  const { planPostgresDockerResource } = await dockerPlan();
-  const { createPostgresDockerResource, releasePostgresDockerResource, cleanupPartialPostgresDockerResource } = await docker();
+  // `deps.resource` is a test seam for the four owner functions; the default is the real Docker owner.
+  const owner = deps.resource ?? { ...(await dockerPlan()), ...(await docker()) };
+  const { planPostgresDockerResource, createPostgresDockerResource, releasePostgresDockerResource, cleanupPartialPostgresDockerResource } = owner;
   const runId = deps.runId ?? randomBytes(8).toString('hex');
   const base = { profile: 'single', runId, env: deps.env ?? {}, run: deps.run };
   const planned = planPostgresDockerResource({ ...base, live: false });
@@ -314,7 +315,7 @@ export async function createFixtureDb(admission, deps) {
     if (released !== null) return released;
     await registry.disposeAll();
     const r = await releasePostgresDockerResource({ resource: res, plan, run: deps.run });
-    journal.append({ event: r.ok ? 'resource-released' : 'resource-unresolved', containerId: res.containerId, via: 'owner-receipt', reason: r.reason ?? null });
+    keep({ event: r.ok ? 'resource-released' : 'resource-unresolved', containerId: res.containerId, via: 'owner-receipt', reason: r.reason ?? null });
     ownJournal?.close();
     released = r.ok === true && !registry.failed;
     return released;
@@ -374,12 +375,15 @@ export async function createFixtureDb(admission, deps) {
       release: async () => release(),
     });
   } catch (error) {
-    journal.append({ event: 'setup-failed', code: error?.code ?? 'setup-failed' });
+    // Acknowledged cleanup is attempted independently of journal health: every journal write here is nonthrowing (`keep`), the real
+    // cleanup disposition is recorded when possible, and a journal failure stays fatal through the thrown code.
+    keep({ event: 'setup-failed', code: error?.code ?? 'setup-failed' });
     try { await registry.disposeAll(); } catch { /* reported through registry.failed */ }
-    const c = await cleanupPartialPostgresDockerResource({ containerId: res.containerId, plan, run: deps.run, partialResource: res });
-    journal.append({ event: c.ok ? 'resource-released' : 'resource-unresolved', containerId: res.containerId, via: 'partial-cleanup' });
+    let c = { ok: false };
+    try { c = await cleanupPartialPostgresDockerResource({ containerId: res.containerId, plan, run: deps.run, partialResource: res }); } catch { c = { ok: false }; }
+    keep({ event: c.ok ? 'resource-released' : 'resource-unresolved', containerId: res.containerId, via: 'partial-cleanup' });
     ownJournal?.close();
-    throw fail(error?.code ?? 'fixture-setup-failed');
+    throw fail(journalLost ? 'journal-write-failed' : (error?.code ?? 'fixture-setup-failed'));
   }
 }
 
@@ -708,10 +712,10 @@ const costLexemeFor = (microusd) => {
 };
 
 /** Synthetic OpenRouter completion JSON text consumed by the real compiled normalizer (offline; no network). */
-export function synthesizeCompletionBody({ phase, id = `gen-${randomUUID()}`, input = 78000, output = 500, charge = 12000, invalidContent = false, omitCost = false, omitId = false, omitUsage = false }) {
+export function synthesizeCompletionBody({ phase, id = `gen-${randomUUID()}`, input = 78000, output = 500, charge = 12000, invalidContent = false, omitCost = false, omitId = false, omitUsage = false, canary = null }) {
   const choice = phase === 'tool'
-    ? { finish_reason: invalidContent ? 'stop' : 'tool_calls', message: { role: 'assistant', content: null, tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'read_source', arguments: '{"id":"src-1"}' } }] } }
-    : { finish_reason: invalidContent ? 'length' : 'stop', message: { role: 'assistant', content: '{"answer":"ok"}' } };
+    ? { finish_reason: invalidContent ? 'stop' : 'tool_calls', message: { role: 'assistant', content: invalidContent && canary ? canary : null, tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'read_source', arguments: '{"id":"src-1"}' } }] } }
+    : { finish_reason: invalidContent ? 'length' : 'stop', message: { role: 'assistant', content: invalidContent && canary ? canary : '{"answer":"ok"}' } };
   const body = { model: 'openai/gpt-4o-mini', provider: 'OpenAI', choices: [choice] };
   if (!omitId) body.id = id;
   if (!omitUsage) {
@@ -732,8 +736,9 @@ export async function buildOrdinaryObservation({ phase, recipe, ...o }) {
   const { normalizeCompletion } = await inferenceDist('providers/openrouter/normalize.js');
   const body = synthesizeCompletionBody({
     phase, id: o.externalId, input: o.input, output: o.output, charge: o.charge, invalidContent: o.invalidContent,
-    omitCost: o.partial === true, omitId: o.missingMetering === true, omitUsage: o.missingMetering === true,
+    omitCost: o.partial === true, omitId: o.missingMetering === true, omitUsage: o.missingMetering === true, canary: o.canary ?? null,
   });
+  o.onSource?.(body); // the exact source response is inspected by the caller (never stored)
   return normalizeCompletion(body, null, phase, recipe);
 }
 
@@ -769,6 +774,9 @@ function makeSqlHarness(deps, synthetic) {
     const dbNow = async () => Number(new Date((await ctx.q('SELECT clock_timestamp() AS t'))[0].t));
     let disposed = false;
     const syntheticTerminals = new Map();
+    // Unique nonsecret canary: introduced into deliberately invalid-content fake responses BEFORE real normalization.
+    const canary = deps.canary ?? `canary-${randomUUID()}`;
+    const sourceProof = [];
     const tupleOf = (n) => JSON.stringify([n.namespaceId, n.namespaceName, n.workflowId, n.runNativeId, n.workflowType, n.taskQueue]);
     const target = {
       databaseName: ctx.owned.database, databaseOid: ctx.owned.databaseOid, runtimeRole: RUNTIME_ROLE, operatorRole: OPERATOR_ROLE,
@@ -1017,7 +1025,7 @@ function makeSqlHarness(deps, synthetic) {
         return syntheticObservation(a, o);
       }
       if (o.issuer !== undefined) throw fail('ordinary-issuer-override-forbidden');
-      return buildOrdinaryObservation({ phase: a.wire.phase, recipe: s.recipeId, ...o });
+      return buildOrdinaryObservation({ phase: a.wire.phase, recipe: s.recipeId, canary, onSource: (body) => { if (o.invalidContent === true) sourceProof.push({ containsCanary: body.includes(canary), phase: a.wire.phase }); }, ...o });
     };
     const settle = async (s, a, o = {}) => {
       if (!a.receipt) await post(s, a, o);
@@ -1151,7 +1159,10 @@ function makeSqlHarness(deps, synthetic) {
       const r = await settle(s, a, { externalId: addition.externalGenerationId });
       const after = Number((await ctx.q('SELECT settled_microusd::text x FROM storyteller_funding WHERE id=$1', [s.accountId]))[0].x);
       const claims = Number((await ctx.q('SELECT count(*)::int c FROM inference_generation_claim WHERE legacy_attempt_id=$1', [addition.legacyAttemptId]))[0].c);
-      return { claimPreserved: claims === 1, held: r.kind !== 'ok' || r.value?.held === true || (await ctx.q(`SELECT state FROM inference_attempt WHERE id=$1`, [a.attemptId]))[0].state !== 'settled', newDebitMicrousd: after - before };
+      // Exact ABI: a structured ok result whose value.outcome is 'uncertain' with the claim-conflict code; durable uncertain attempt; retained liability.
+      const state = (await ctx.q(`SELECT state FROM inference_attempt WHERE id=$1`, [a.attemptId]))[0].state;
+      const liab = (await ctx.q(`SELECT count(*)::int c FROM inference_operation_window WHERE operation_id=$1 AND metric='microusd' AND (pending_quantity > 0 OR unallocated_quantity > 0)`, [s.operationId]))[0].c;
+      return { claimPreserved: claims === 1, uncertain: r.kind === 'ok' && r.value?.outcome === 'uncertain' && r.value?.code === 'receipt-conflict' && state === 'uncertain', retainedLiability: liab > 0, newDebitMicrousd: after - before };
     };
 
     // ----- legacy cutover negatives on a temporarily disabled lane (journal-worthy fixture mutation) -----
@@ -1248,22 +1259,26 @@ function makeSqlHarness(deps, synthetic) {
       if (stage >= 4) await settle(s, a, {});
       const before = deps.fetchCounter.count();
       const fresh = await getRuntime(ctx.database('runtime')); // replacement worker: new custody instance, no in-memory permit
-      let handleMinted = false; let settledAndClosed = null;
-      try {
-        const again = await reserve(s, 1, { custody: fresh });
+      let handleMinted = false; let settledAndClosed = null; let refusal = null; let terminal = null; let again = null;
+      try { again = await reserve(s, 1, { custody: fresh }); } catch (e) {
+        if (!e?.custody) throw e; // unexpected exceptions fail the case; only a custody refusal is an expected outcome
+        refusal = e.custody.code;
+      }
+      if (again?.terminal) terminal = { kind: again.terminal.kind, outcome: again.terminal.outcome ?? null }; // exact stored terminal result
+      else if (again) {
         handleMinted = Boolean(again.handle);
-        if (again.handle) {
-          // Only the legitimate FIRST invocation (no previous attempt) may mint a send handle.
+        // Only the legitimate FIRST invocation (no previous attempt) may mint a send handle; its send path must succeed.
+        if (handleMinted) {
           await dispatch(s, again, { custody: fresh }); await post(s, again);
           if (stage === 0) {
-            const ok = await settle(s, again, {}); await declareSyntheticTerminal(s);
+            const settled = await settle(s, again, {}); await declareSyntheticTerminal(s);
             const closed = await closeOperation(s, { reason: 'terminal' });
-            settledAndClosed = ok.kind === 'ok' && closed.kind === 'ok';
+            settledAndClosed = settled.kind === 'ok' && closed.kind === 'ok';
           }
         }
-      } catch { /* refused: replacement cannot send */ }
+      }
       const count = async (t) => Number((await ctx.q(`SELECT count(*)::int c FROM ${t} WHERE ${t === 'inference_operation' ? 'id' : 'operation_id'}=$1`, [s.operationId]))[0].c);
-      return { replacementSends: deps.fetchCounter.count() - before, handleMinted, settledAndClosed, firstInvocation: stage === 0, observedKind: observed?.kind ?? null, operations: await count('inference_operation'), attempts: await count('inference_attempt') };
+      return { replacementSends: deps.fetchCounter.count() - before, handleMinted, settledAndClosed, refusal, terminal, firstInvocation: stage === 0, observedKind: observed?.kind ?? null, operations: await count('inference_operation'), attempts: await count('inference_attempt') };
     };
     const cancelDuringTransport = async ({ known }) => {
       const s = await newScenario({}); await open(s); const a = await reserve(s, 1); await dispatch(s, a); await post(s, a);
@@ -1317,7 +1332,8 @@ function makeSqlHarness(deps, synthetic) {
       fetchCount: () => deps.fetchCounter.count(),
       legacyExclusionEntries: (pass = 'new-exclusive') => legacyExclusionPass(pass),
       crossFixedBoundaryWithDbClock: async (s) => { await pollDbClockPast(s, 6000, 20_000); },
-      canary: deps.canary ?? null,
+      canary,
+      sourceCanaryProof: () => sourceProof.map((p) => ({ ...p })),
       attemptCounts: async (operationId) => {
         const r = (await ctx.q(`SELECT count(*)::int AS attempts, count(*) FILTER (WHERE state = 'settled')::int AS settled FROM inference_attempt WHERE operation_id = $1`, [operationId]))[0];
         return { attempts: r.attempts, settled: r.settled };

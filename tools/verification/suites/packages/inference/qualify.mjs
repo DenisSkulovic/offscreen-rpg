@@ -39,7 +39,7 @@ export const SQL_SEGMENT_IDS = Object.freeze({
   'historical-import': Object.freeze(['historical-import']),
   'composite-budgets': Object.freeze(['account-evolution', 'shared-platform', 'scope-and-rollback', 'rolling-retention']),
   'reservation-dispatch': Object.freeze(['reservation-replay', 'dispatch-lost-armed', 'dispatch-lost-control', 'dispatch-authority-races']),
-  'settlement-claims': Object.freeze(['same-issuer', 'legacy-collision', 'issuer-namespaces', 'reconciliation', 'overrun']),
+  'settlement-claims': Object.freeze(['same-issuer', 'legacy-collision', 'issuer-namespaces', 'settlement-replay', 'reconciliation', 'overrun']),
   'legacy-exclusion': Object.freeze(['retained-receipt-modes', 'pristine-cutover-negatives']),
   'sql-crash-deadline': Object.freeze(['safe-recovery', 'dispatch-before-post', 'dispatch-after-post', 'response-before-settle', 'deadline-held', 'cancel-unknown']),
 });
@@ -57,6 +57,18 @@ export function plainEvidence(v, depth = 0) {
   }
   throw fail('evidence-invalid');
 }
+/** The ONLY explicit segment blockers the runner consumes (never a generic override): a blocked segment is NOT RUN, never PASS. */
+export const SEGMENT_BLOCKERS = Object.freeze(['P01-blocked']);
+/** Sanitized proof facts: primitive top-level values only (booleans, finite numbers, short plain tokens); nested data is reduced to its digest. */
+export function sanitizeFacts(plain) {
+  const facts = {};
+  for (const [k, v] of Object.entries(plain ?? {})) {
+    if (!/^[A-Za-z][A-Za-z0-9_-]{0,47}$/.test(k)) continue;
+    if (typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) facts[k] = v;
+    else if (typeof v === 'string' && /^[A-Za-z0-9._:-]{1,64}$/.test(v)) facts[k] = v;
+  }
+  return facts;
+}
 export const NATIVE_GROUP_IDS = Object.freeze([
   'native-direct', 'native-read', 'native-unbound', 'native-replacement-replay', 'native-cancel',
 ]);
@@ -66,7 +78,7 @@ export const FAILURE_CODES = Object.freeze([
   'custody-symlink', 'custody-not-directory', 'custody-not-owned', 'custody-mode', 'custody-unverifiable',
   'native-endpoint-refused', 'dev-target-refused', 'case-set-mismatch', 'journal-unavailable',
   'ceiling-insufficient', 'group-timeout', 'case-failed', 'setup-failed', 'cleanup-ambiguous',
-  'receipt-missing', 'prior-group-unresolved', 'aborted', 'journal-write-failed', 'journal-correspondence-failed',
+  'receipt-missing', 'prior-group-unresolved', 'aborted', 'journal-write-failed', 'journal-correspondence-failed', 'P01-blocked',
 ]);
 
 const HEX40 = /^[0-9a-f]{40}$/;
@@ -186,6 +198,7 @@ export function verifyJournalCorrespondence(result, journalPath, receipt = null)
       if (segResults.filter((r) => r.group === g).some((r) => r.status !== 'PASS')) bad('group-pass-incomplete-segment');
       if (Array.isArray(gr?.segments) && JSON.stringify(gr.segments) !== JSON.stringify(registry)) bad('group-segments-mismatch');
     }
+    for (const r of segResults.filter((x) => x.group === g && x.status === 'NOT RUN')) if (!SEGMENT_BLOCKERS.includes(r.code)) bad('segment-notrun-code-invalid');
     for (const r of segResults.filter((x) => x.group === g && x.status === 'PASS')) {
       const rid = segmentRid(g, r.id);
       if (!recs.some((x) => (x.event === 'resource-acquired' || x.event === 'late-acquired') && (x.resourceId === rid || String(x.resourceId).startsWith(`${rid}/`)))) bad('segment-resource-unacknowledged');
@@ -438,7 +451,7 @@ export function createQualificationRunner(deps) {
         if (remaining() < segmentWorstMs(execLeft)) { halt = 'ceiling-insufficient'; groupStatus = 'NOT RUN'; groupCode = 'ceiling-insufficient'; break; }
         const rid = segmentRid(c.id, seg.id);
         if (!note('segment-start', { group: c.id, id: seg.id })) { groupStatus = 'NOT RUN'; groupCode = 'journal-write-failed'; break; }
-        let fx = null; let status = 'PASS'; let code = null; let caseSettled = true;
+        let fx = null; let status = 'PASS'; let code = null; let caseSettled = true; let facts = null; let evidenceDigest = null; let blocker = null;
         try {
           fx = await bounded((ctl) => deps.fixtures.acquireSql(admission, { ...ctl, journal: facade(rid, 'sql-fixture', c.id), segment: { group: c.id, id: seg.id } }), SQL_SETUP_MS, lateCleanup(rid, 'sql-fixture', c.id, SQL_RELEASE_MS, 'release'));
         } catch (e) {
@@ -452,7 +465,16 @@ export function createQualificationRunner(deps) {
           const t0 = deps.clock.now();
           try {
             const out = await bounded((ctl) => { fx.attach?.(ctl); return seg.run(fx, ctl, evidence); }, Math.max(1, execLeft));
-            if (out !== undefined) evidence = plainEvidence({ ...evidence, [seg.id]: out });
+            if (out !== undefined) {
+              const plain = plainEvidence(out);
+              evidence = plainEvidence({ ...evidence, [seg.id]: plain });
+              facts = sanitizeFacts(plain);
+              evidenceDigest = createHash('sha256').update(JSON.stringify(plain)).digest('hex');
+              if (plain !== null && typeof plain === 'object' && 'blocker' in plain) {
+                if (!SEGMENT_BLOCKERS.includes(plain.blocker)) throw fail('blocker-invalid');
+                blocker = plain.blocker;
+              }
+            }
           } catch (e) { status = 'FAIL'; code = staticCode(e); if (isUnsettled(e)) { unsettled = true; caseSettled = false; } }
           execLeft = Math.max(0, execLeft - (deps.clock.now() - t0));
           let released = false;
@@ -467,8 +489,10 @@ export function createQualificationRunner(deps) {
           if (status === 'FAIL') sqlStopped = true;
           if (unsettled || ambiguous) halt = 'prior-group-unresolved';
         }
+        if (blocker !== null && status === 'PASS') { status = 'NOT RUN'; code = blocker; } // explicit blocker: never segment/group PASS
         segs.push({ id: seg.id, status, code });
-        note('segment-result', { group: c.id, id: seg.id, status, code });
+        note('segment-result', { group: c.id, id: seg.id, status, code, ...(facts !== null ? { facts, evidenceDigest } : {}) });
+        if (status === 'NOT RUN') { halt ??= code; groupStatus = 'NOT RUN'; groupCode = code; break; } // stop all subsequent qualification
         if (status !== 'PASS') { groupStatus = 'FAIL'; groupCode = code; break; }
       }
       if (groupStatus === 'NOT RUN') {
@@ -497,6 +521,7 @@ export function createQualificationRunner(deps) {
           halt = ambiguous ? 'prior-group-unresolved' : 'setup-failed';
         }
         if (fx) {
+          let nativeUnsettled = false; // a native case that may still perform effects: the composed fixture is NOT destructively closed
           for (const c of nativeCases) {
             if (halt || nativeStopped || journalFailed) break;
             const bound = nativeGroupBoundMs(c.id);
@@ -505,7 +530,7 @@ export function createQualificationRunner(deps) {
             let status = 'PASS'; let code = null;
             try { await bounded((ctl) => { fx.attach?.(ctl); return c.run(fx, ctl); }, bound); } catch (e) {
               status = 'FAIL'; code = staticCode(e);
-              if (isUnsettled(e)) { unsettled = true; halt = 'prior-group-unresolved'; }
+              if (isUnsettled(e)) { unsettled = true; nativeUnsettled = true; halt = 'prior-group-unresolved'; }
             }
             // A failed group may leave unresolved exposure on the shared fixture: never reuse it.
             if (status === 'FAIL') nativeStopped = true;
@@ -513,7 +538,7 @@ export function createQualificationRunner(deps) {
             deferred.push({ id: c.id });
           }
           let closed = false;
-          if (typeof fx.close === 'function') {
+          if (typeof fx.close === 'function' && !nativeUnsettled) {
             try { await bounded((ctl) => fx.close(ctl), NATIVE_CLOSE_MS); closed = true; } catch (e) { if (isUnsettled(e)) unsettled = true; }
           }
           finishRows(rid, closed, 'native-close');

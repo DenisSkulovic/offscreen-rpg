@@ -88,7 +88,7 @@ test('exact case ids from the real factories (inert)', async () => {
     assert.deepEqual(c.segments.map((x) => x.id), [...qualify.SQL_SEGMENT_IDS[c.id]], 'frozen segment registry');
     for (const seg of c.segments) await assert.rejects(() => seg.run(undefined), (e) => e.code === 'adapter-missing');
   }
-  assert.equal(sql.reduce((n, c) => n + c.segments.length, 0), 23);
+  assert.equal(sql.reduce((n, c) => n + c.segments.length, 0), 24);
   assert.deepEqual([...qualify.SQL_CASE_IDS], SQL_IDS);
   assert.deepEqual([...qualify.NATIVE_GROUP_IDS], NATIVE_IDS);
   assert.deepEqual([...nativeCases.NATIVE_CASE_IDS], NATIVE_IDS);
@@ -398,7 +398,7 @@ test('all groups pass with fakes and a real journal: order, release per group, c
   assert.equal(r.verdict, 'PASS');
   assert.equal(r.scope, 'all');
   assert.deepEqual(f.calls.runs, [...SQL_IDS, ...NATIVE_IDS]);
-  assert.deepEqual([f.calls.acquireSql, f.calls.released, f.calls.acquireNative, f.calls.closed], [23, 23, 1, 1]);
+  assert.deepEqual([f.calls.acquireSql, f.calls.released, f.calls.acquireNative, f.calls.closed], [24, 24, 1, 1]);
   assert.equal(f.calls.overlap, 1, 'one active PostgreSQL fixture at a time');
   assert.ok(r.cases.every((c) => c.status === 'PASS'));
   assert.deepEqual(r.unrun, []);
@@ -883,7 +883,7 @@ test('liveDeps composition: real runner over functional fakes PASSes with exact 
   const r = await c.run('all');
   assert.equal(r.verdict, 'PASS', JSON.stringify({ code: r.code, cases: r.cases.filter((x) => x.status !== 'PASS'), owned: r.owned }));
   assert.equal(r.scope, 'all');
-  assert.equal(c.probes.sql.length, 23); assert.equal(c.probes.native.length, 5);
+  assert.equal(c.probes.sql.length, 24); assert.equal(c.probes.native.length, 5);
   assert.ok(c.probes.sql.every((p) => p.ctl.signal instanceof AbortSignal && Number.isFinite(p.ctl.deadlineMs)));
 
   // --- context keys the cases read, enumerated from source text ---
@@ -917,7 +917,7 @@ test('liveDeps composition: real runner over functional fakes PASSes with exact 
   assert.ok(idx('db.close:admin', nStart) > seqNative[2]);
   const recs = readJournal(r.journal.path);
   const disposed = recs.filter((x) => x.event === 'resource-disposed');
-  assert.ok(disposed.length >= 3 + 23 * 2, 'every registered disposal journaled');
+  assert.ok(disposed.length >= 3 + 24 * 2, 'every registered disposal journaled');
   assert.ok(disposed.every((x) => x.ok === true));
   const custody = recs.find((x) => x.event === 'native-custody');
   assert.ok(custody && /^native-custody-/.test(custody.file) && /^[0-9a-f]{64}$/.test(custody.finalHash));
@@ -925,10 +925,10 @@ test('liveDeps composition: real runner over functional fakes PASSes with exact 
   // --- owner-receipt-only cleanup: every destructive command targets a journaled acknowledged id; none otherwise ---
   const acks = acknowledged(r.journal.path);
   const rms = c.docker.filter((d) => d[1] === 'rm');
-  assert.equal(rms.length, 24, '23 SQL fixture segments + the native-scope SQL ledger fixture');
+  assert.equal(rms.length, 25, '24 SQL fixture segments + the native-scope SQL ledger fixture');
   assert.ok(rms.every((d) => acks.has(d[3])), 'rm only on acknowledged owner receipts');
-  assert.equal(new Set(rms.map((d) => d[3])).size, 24);
-  assert.equal(c.docker.filter((d) => d[1] === 'create').length, 24);
+  assert.equal(new Set(rms.map((d) => d[3])).size, 25);
+  assert.equal(c.docker.filter((d) => d[1] === 'create').length, 25);
   assert.equal(qualify.verifyJournalCorrespondence(r, r.journal.path).ok, true);
 });
 
@@ -1192,7 +1192,7 @@ test('multi-segment group: sequential fixtures, unique resource identities benea
   assert.equal(recs.filter((x) => x.event === 'group-result' && x.id === 'composite-budgets').length, 1);
   assert.deepEqual(recs.filter((x) => x.event === 'segment-result' && x.group === 'composite-budgets').map((x) => x.id), SEGS('composite-budgets'));
   const ids = recs.filter((x) => x.event === 'resource-intent' && /^sql\//.test(x.resourceId)).map((x) => x.resourceId);
-  assert.equal(new Set(ids).size, 23);
+  assert.equal(new Set(ids).size, 24);
   assert.ok(ids.every((id) => /^sql\/[a-z-]+\/[a-z-]+$/.test(id)));
   assert.deepEqual(qualify.verifyJournalCorrespondence(r, r.journal.path, { records: r.journal.records, lastHash: r.journal.lastHash }), { ok: true, reasons: [] });
 });
@@ -1302,4 +1302,119 @@ test('native-cancel: the known Run is closed through the native terminal path be
 test('the historical snapshot census is defined (a missing constant would fail every live fixture at setup)', () => {
   const fx = srcText('./fixture-db.mjs');
   assert.ok(/const LEGACY_SNAPSHOT_TABLES = \[[^\]]*'storyteller_attempt'[^\]]*\];/.test(fx));
+});
+
+// ---------------------------------------------------------------- IF-E1-17 source-acceptance corrections (H01-H06)
+function fakeOwner(calls, over = {}) {
+  const client = { query: async () => ({ rows: [{ oid: 7 }] }), end: async () => {} };
+  return {
+    planPostgresDockerResource: () => ({ ok: true, plan: { containerName: 'planned-name', credentials: { runtimePassword: 'rp', adminPassword: 'ap' } } }),
+    createPostgresDockerResource: async () => ({ ok: true, ownerReceipt: { containerId: 'cid-1' }, resource: { containerId: 'cid-1', host: 'h', port: 1, database: 'd', runtimeRole: 'r', adminRole: 'a', adminObserver: { connectClient: async () => client } } }),
+    releasePostgresDockerResource: async () => { calls.release += 1; return { ok: over.releaseOk ?? true }; },
+    cleanupPartialPostgresDockerResource: async () => { calls.cleanup += 1; if (over.cleanupThrows) throw new Error('docker'); return { ok: over.cleanupOk ?? true }; },
+  };
+}
+function fixtureDeps(calls, journal, over = {}) {
+  return {
+    run: () => ({ ok: true }), Client: class {}, Pool: class {}, custodyDir: privateDir(), sourceSha: SHA,
+    migrationsDir: join(dirname(fileURLToPath(import.meta.url)), '../../../../../packages/db/migrations'),
+    createDatabase: () => ({ close: async () => {} }), applyMigrations: over.applyMigrations ?? (async () => {}), seedHistorical: async () => ({}),
+    journal, resource: fakeOwner(calls, over),
+  };
+}
+const ADM = Object.freeze({ ok: true, live: true });
+const failingJournal = (failOn, log = []) => ({ append: (e) => { log.push(e.event); if (failOn.includes(e.event)) throw Object.assign(new Error('disk'), { code: 'journal-write-failed' }); }, log });
+
+test('createFixtureDb (real error path): a journal failure AFTER acknowledged acquisition during setup still performs owner cleanup', async () => {
+  for (const failOn of [['prefix-applied'], ['prefix-applied', 'setup-failed', 'resource-released', 'resource-unresolved'], ['full-applied']]) {
+    const calls = { release: 0, cleanup: 0 };
+    const j = failingJournal(failOn);
+    await assert.rejects(() => fixtureDb.createFixtureDb(ADM, fixtureDeps(calls, j)), (e) => e.code === 'journal-write-failed');
+    assert.equal(calls.cleanup, 1, `owned cleanup attempted despite journal failure (${failOn.join(',')})`);
+  }
+  // cleanup that itself throws or fails is reported, never skipped, and the journal failure stays fatal
+  for (const over of [{ cleanupThrows: true }, { cleanupOk: false }]) {
+    const calls = { release: 0, cleanup: 0 };
+    await assert.rejects(() => fixtureDb.createFixtureDb(ADM, fixtureDeps(calls, failingJournal(['prefix-applied']), over)), (e) => e.code === 'journal-write-failed');
+    assert.equal(calls.cleanup, 1);
+  }
+  // acknowledgment append failure itself: the acknowledged owner receipt releases the resource
+  const calls = { release: 0, cleanup: 0 };
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, fixtureDeps(calls, failingJournal(['resource-acquired']))), (e) => e.code === 'journal-write-failed');
+  assert.equal(calls.release, 1);
+  // healthy journal: setup error keeps its own code and the actual disposition is journaled
+  const c2 = { release: 0, cleanup: 0 }; const j2 = failingJournal([]);
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, fixtureDeps(c2, j2, { applyMigrations: async () => { throw Object.assign(new Error('m'), { code: 'migration-broke' }); } })), (e) => e.code === 'migration-broke');
+  assert.equal(c2.cleanup, 1); assert.ok(j2.log.includes('setup-failed') && j2.log.includes('resource-released'));
+  const c3 = { release: 0, cleanup: 0 }; const j3 = failingJournal([]);
+  await assert.rejects(() => fixtureDb.createFixtureDb(ADM, fixtureDeps(c3, j3, { cleanupOk: false, applyMigrations: async () => { throw new Error('m'); } })));
+  assert.ok(j3.log.includes('resource-unresolved'), 'actual (failed) cleanup disposition recorded');
+});
+
+test('native case that stays unsettled: the composed fixture is NOT destructively closed; custody retained unresolved and the run stops', async () => {
+  const f = fakeDeps({ runResult: (id) => (id === 'native-direct' ? new Promise(() => {}) : undefined) });
+  const r = await runWith(f);
+  assert.equal(r.verdict, 'FAIL');
+  assert.equal(f.calls.closed, 0, 'no destructive native fixture close while the case may still perform effects');
+  assert.deepEqual(r.owned.map((o) => [o.resourceId, o.state]), [['native', 'unresolved']]);
+  assert.equal(r.cases.find((c) => c.id === 'native-direct').code, 'group-timeout');
+  assert.equal(r.cases.find((c) => c.id === 'native-read').status, 'NOT RUN');
+  assert.equal(qualify.verifyJournalCorrespondence(r, r.journal.path).ok, true);
+  // a settled failing case still closes the fixture (contrast)
+  const g = fakeDeps({ runResult: (id) => { if (id === 'native-direct') throw new Error('x'); } });
+  await runWith(g); assert.equal(g.calls.closed, 1);
+});
+
+test('P01 blocker: segment is NOT RUN with a stable reason, fixture released, sanitized proof facts journaled, everything after stops', async () => {
+  const f = fakeDeps({ runResult: (id, ctl, calls, seg) => (id === 'composite-budgets' && seg === 'scope-and-rollback' ? { blocker: 'P01-blocked', passed: true, count: 3, token: 'abc-1', text: 'raw response {with} spaces', nested: { sql: 'SELECT secret' } } : { fact: seg }) });
+  const r = await runWith(f);
+  assert.equal(r.verdict, 'NOT RUN'); assert.equal(r.code, 'P01-blocked');
+  assert.deepEqual(r.cases.find((c) => c.id === 'composite-budgets'), { id: 'composite-budgets', status: 'NOT RUN', code: 'P01-blocked' });
+  assert.equal(f.calls.acquireSql, 1 + 1 + 3); assert.equal(f.calls.released, f.calls.acquireSql, 'blocked fixture released safely');
+  assert.equal(f.calls.acquireNative, 0);
+  assert.ok(r.unrun.includes('reservation-dispatch') && r.unrun.includes('composite-budgets'));
+  const recs = readJournal(r.journal.path);
+  const sr = recs.find((x) => x.event === 'segment-result' && x.id === 'scope-and-rollback');
+  assert.deepEqual([sr.status, sr.code], ['NOT RUN', 'P01-blocked']);
+  assert.deepEqual(sr.facts, { blocker: 'P01-blocked', passed: true, count: 3, token: 'abc-1' }, 'only sanitized primitive facts are persisted');
+  assert.match(sr.evidenceDigest, /^[0-9a-f]{64}$/);
+  assert.equal(JSON.stringify(recs).includes('SELECT secret') || JSON.stringify(recs).includes('raw response'), false);
+  assert.equal(qualify.verifyJournalCorrespondence(r, r.journal.path).ok, true);
+  const bad = qualify.verifyJournalCorrespondence(r, rewriteJournal(r.journal.path, (rs) => { const i = rs.findIndex((x) => x.event === 'segment-result' && x.id === 'scope-and-rollback'); rs[i] = { ...rs[i], code: 'other' }; return rs; }));
+  assert.ok(bad.reasons.includes('segment-notrun-code-invalid'));
+  // there is no generic override: any other blocker value is a FAIL
+  const g = fakeDeps({ runResult: (id, ctl, calls, seg) => (seg === 'roles' ? { blocker: 'anything' } : undefined) });
+  const rg = await runWith(g);
+  assert.equal(rg.verdict, 'FAIL'); assert.equal(rg.cases[0].code, 'blocker-invalid');
+});
+
+test('canary: unique per harness, present in the exact invalid source response before real normalization, valid metering preserved', async () => {
+  const { h } = await stubHarness();
+  assert.match(h.canary, /^canary-[0-9a-f-]{36}$/);
+  const { h: h2 } = await stubHarness();
+  assert.notEqual(h.canary, h2.canary);
+  const seen = [];
+  const ob = await fixtureDb.buildOrdinaryObservation({ phase: 'terminal', recipe: 'read-then-result.v1', invalidContent: true, canary: h.canary, externalId: 'gen-x-1', onSource: (b) => seen.push(b) });
+  assert.equal(seen.length, 1); assert.ok(seen[0].includes(h.canary), 'exact source response contains the canary');
+  assert.equal(ob.kind, 'known-invalid', 'the real normalizer still classifies the response as known-invalid');
+  assert.equal(JSON.stringify(ob).includes(h.canary), false, 'normalized observation does not carry raw content');
+  assert.equal(ob.facts.chargedMicrousd, '12000', 'valid financial metering preserved');
+  const valid = await fixtureDb.buildOrdinaryObservation({ phase: 'terminal', recipe: 'read-then-result.v1', canary: h.canary, externalId: 'gen-x-2' });
+  assert.equal(valid.kind, 'known-valid');
+  assert.deepEqual(h.sourceCanaryProof(), []);
+});
+
+test('exact production ABI is asserted, not catch-anything or nonexistent fields', () => {
+  const sc = srcText('./sql-cases.mjs'); const fx = srcText('./fixture-db.mjs');
+  assert.equal(/value\??\.held|\.held\b/.test(sc), false, 'no nonexistent value.held');
+  for (const code of ["'already-pending'", "'invalid-state'", "'receipt-conflict'", "'invalid-binding'", "'unresolved-liability'", "'failed-known-usage'", "'provider-unknown'", "'provider-invalid'"]) assert.ok(sc.includes(code), code);
+  assert.equal(/terminal-outcome/.test(sc), false, 'synthetic ineligible-second-round terminal expectation removed');
+  assert.equal(/catch \{ \/\* refused: replacement cannot send \*\/ \}/.test(fx), false, 'no catch-anything replacement');
+  assert.deepEqual([...qualify.SQL_SEGMENT_IDS['settlement-claims']], ['same-issuer', 'legacy-collision', 'issuer-namespaces', 'settlement-replay', 'reconciliation', 'overrun']);
+  const order = (name) => sc.indexOf(`async function ${name}`);
+  assert.ok(order('claimsSettlementReplay') > 0 && /await h\.releaseLane\(\);[\s\S]*missingMetering/.test(sc.slice(order('claimsSettlementReplay'), order('claimsReconciliation'))), 'missing metering is last in settlement-replay');
+  const rec = sc.slice(order('claimsReconciliation'), order('claimsOverrun'));
+  assert.ok(rec.indexOf("'wrong-op-close'") < rec.indexOf('const rc = await one(h)'), 'wrong-operation identity is created and closed FIRST');
+  assert.ok(rec.indexOf("code: 'unresolved-liability' });\n  const rcState") > 0 && rec.indexOf('reconcile-setup-not-uncertain') < rec.indexOf("'wrong-operation'"));
+  assert.equal(/h\.newScenario|one\(h\)|h\.open/.test(rec.slice(rec.indexOf("reconcile-stop-cleared") - 200)), false, 'no admission after reconciliation');
 });
