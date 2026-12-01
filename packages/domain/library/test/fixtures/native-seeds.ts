@@ -1061,8 +1061,8 @@ export function createSeedLifecycle(env: SeedEnv) {
     return { read, record, evidence };
   }
 
-  /** Body, seal, result and prepareAdoption; stops BEFORE publication (A5 controls start here). */
-  async function prepareScene(ctx: MissionCtx, scene: SceneInput): Promise<PreparedScene> {
+  /** Real body only (validated scene + storeFixtureBody in one managed tx); no seal, result or prepare. */
+  async function storeSceneBody(ctx: MissionCtx, scene: SceneInput): Promise<Readonly<{ stageId: UUID; fence: number; bodyBinding: ValidatedBodyBinding; body: BodyRef }>> {
     const stage = await inspect(ctx);
     if (stage.state !== 'open') throw new JourneySeedError('prepare-stage-not-open');
     if (stage.pending) throw new JourneySeedError('prepare-stage-pending');
@@ -1087,6 +1087,19 @@ export function createSeedLifecycle(env: SeedEnv) {
     };
     const stored = await managed(ctx.composed, BODY_POLICY, (tx) => ops.storeBody(tx, { scope: ctx.scope, binding: bodyBinding }));
     if (stored.id !== body.id || stored.digest !== body.digest) throw new JourneySeedError('stored-body-mismatch');
+    return { stageId: stage.stageId, fence: stage.fence, bodyBinding, body };
+  }
+  /** Seal-only: real stored body, then the public seal (outside any tx). NO result/prepare steps. */
+  async function sealOnly(ctx: MissionCtx, scene: SceneInput): Promise<Readonly<{ body: BodyRef; seal: StageSealRef; fence: number }>> {
+    const b = await storeSceneBody(ctx, scene);
+    const seal = await origin(`${ctx.caseId}-seal-only`, () => ctx.composed.service.publication.seal({ scope: ctx.scope, body: b.body }));
+    return { body: b.body, seal, fence: b.fence };
+  }
+
+  /** Body, seal, result and prepareAdoption; stops BEFORE publication (A5 controls start here). */
+  async function prepareScene(ctx: MissionCtx, scene: SceneInput): Promise<PreparedScene> {
+    const { stageId, fence, bodyBinding, body } = await storeSceneBody(ctx, scene);
+    const label = (l: string): UUID => seedUuid(env.nonce, selectionOf(ctx.caseId), `${l}:${ctx.scope.operationId}`);
     const seal = await origin(`${ctx.caseId}-seal`, () => ctx.composed.service.publication.seal({ scope: ctx.scope, body }));
     const resultCommit = commitmentFixtureResult({ resultId: label('result'), scope: ctx.scope, view: ctx.view, body, seal, sceneId: ctx.sceneId });
     const result = parseResultRef({ id: label('result'), digest: resultCommit.digest });
@@ -1095,7 +1108,7 @@ export function createSeedLifecycle(env: SeedEnv) {
     if (storedResult.id !== result.id || storedResult.digest !== result.digest) throw new JourneySeedError('stored-result-mismatch');
     const prepared = await origin(`${ctx.caseId}-prepare-adoption`, () =>
       ctx.composed.service.publication.prepareAdoption({ scope: ctx.scope, result }));
-    return { ctx, stageId: stage.stageId, fence: stage.fence, bodyBinding, body, seal, resultBinding, result, prepared };
+    return { ctx, stageId, fence, bodyBinding, body, seal, resultBinding, result, prepared };
   }
 
   /** ONE managed caller transaction runs publishFixtureCaller; the selector must not have advanced before it. */
@@ -1385,6 +1398,6 @@ export function createSeedLifecycle(env: SeedEnv) {
     seedHistoryScenario, seedMixedSuccessorScenario, seedSubstitutionScenario, seedNamespaceSwapScenario, seedOpeningNamespaceSwapScenario, preflightCollections,
     reserveReference, admitReference, preflightOpening, reserveOpening, admitOpening, openMission, ensureBudget, budgetIdOf, allocator,
     invoke, consult, prepareScene, publishPrepared, publish, continueMission,
-    issue, runIssued, replayInvocation, changedOriginal, list, terminate, withSession,
+    issue, runIssued, replayInvocation, changedOriginal, list, terminate, withSession, storeSceneBody, sealOnly,
   };
 }

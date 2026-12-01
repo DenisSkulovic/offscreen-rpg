@@ -826,7 +826,7 @@ test('R12-06 createScratch: ONE stage, issued at the exact current fence, not ru
   assert.equal(stage.dataAtSeed.mutation, 'absent');
   assert.equal(stage.dataAtSeed.pendingInvocationId, null);
   assert.equal(stage.dataAtSeed.fence, 0);
-  for (const c of ['markHolderStopped', 'markHolderReturned', 'exhaustAttempts', 'revokeOperandA', 'seal']) {
+  for (const c of ['markHolderStopped', 'markHolderReturned', 'exhaustAttempts', 'revokeOperandA']) {
     await assert.rejects(stage.control[c](), { code: `seed-unimplemented-control:${c}` });
   }
   assert.equal(count(o.log, 'mutate:'), 0, 'raw controls mutate nothing');
@@ -923,8 +923,14 @@ test('R12-06 exact replay vs changed original are independent; neither issues an
   await assert.rejects(() => o.lc.changedOriginal(stage.ctx, stage.issued, stage.issued.request.mutation), { code: 'changed-original-not-changed' });
 });
 
-test('R12-06 compare/seal cases stay seed-unimplemented (part b)', async () => {
+test('R12-06 part b: pending-exclusion discard seed issues BOTH original and competing at the same fence, runs neither', async () => {
   const o = mutationRig();
-  await assert.rejects(createMutationSeedPort(o.lc).seedMutationStage('a4-seal-after-io-discard'), { code: 'seed-unimplemented:seedMutationStage' });
-  assert.equal(count(o.log, 'tx-begin'), 0, 'refused before any effect');
+  const stage = await createMutationSeedPort(o.lc).seedMutationStage('a4-create-scratch-after-io-discard');
+  assert.equal(stage.kind, 'createScratch');
+  assert.deepEqual(Object.keys(stage.requests), ['createScratch']);
+  assert.equal(stage.competing.kind, 'discard');
+  assert.equal(stage.competing.request.expectedFence, stage.requests.createScratch.expectedFence);
+  assert.equal(stage.seededArtifact.stageId, stage.stageId);
+  assert.equal(stage.dataAtSeed.pendingInvocationId, null);
+  assert.equal(stage.dataAtSeed.mutation, 'absent');
 });

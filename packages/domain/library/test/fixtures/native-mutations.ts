@@ -22,8 +22,8 @@ import type {
 } from './native-history.js';
 import { assertAuthorized } from './native-target.js';
 import { JourneySeedError } from './native-seeds.js';
-import type { InvokeResult, IssuedInvocation, MissionCtx, SeedLifecycle, SeedSql } from './native-seeds.js';
-import type { ArtifactRef, EvidenceRef, Mutation, SourceHandle } from '@offscreen/library/contracts';
+import type { InvokeResult, IssuedInvocation, ListedEntry, MissionCtx, SeedLifecycle, SeedSql } from './native-seeds.js';
+import type { ArtifactRef, ConsultationRecord, EvidenceRef, Mutation, SourceHandle } from '@offscreen/library/contracts';
 
 export const NATIVE_MUTATION_ORDINALS = {
   scratch: { reserve: 0, readPending: 1, readNamespace: 2, permit: 3, settle: 4 },
@@ -46,7 +46,8 @@ export type NativeMutationReceipt = Readonly<{
 
 export type RequestKey =
   'createScratch' | 'reviseScratch' | 'createCandidate' | 'reviseCandidate' | 'reviseMember' | 'createCandidateWithEvidence' | 'discard';
-export type NativeStageKind = Exclude<RequestKey, 'createCandidate' | 'discard'>;
+export type NativeStageKind = Exclude<RequestKey, 'createCandidate' | 'discard'> | 'readRace' | 'compare' | 'seal';
+export type CompetingKind = 'discard' | 'revise' | 'seal';
 /** Row/state facts of one stage + invocation read from SQL (never global counts). */
 export type NativeStageData = Readonly<{
   stageId: string; fence: number; state: string; pendingInvocationId: string | null;
@@ -74,7 +75,13 @@ export type NativeMutationStage = Readonly<{
   evidence: EvidenceRef | null;
   /** Part b/c own these; null in part a (seeds refuse the cases that need them). */
   compareInput: unknown;
+  /** Part b: crossed-document compare input (member vs unrelated scratch); null otherwise. */
+  crossedCompareInput: unknown;
   sealBody: unknown;
+  /** Part b: second active artifact unrelated to the selected one (read/compare/seal stages). */
+  unrelated: ArtifactRef | null;
+  /** Part b: pre-issued competing LEGITIMATE request (issued at the same fence before the original went pending). */
+  competing: Readonly<{ kind: CompetingKind; request: unknown; body: unknown }> | null;
   recoveryKey: unknown;
   dataAtSeed: NativeStageData;
   /** Independent control-session actions, each its own committed transaction. */
@@ -230,62 +237,270 @@ const need = (v: unknown, field: string): unknown => {
 
 type Control = keyof NativeMutationStage['control'];
 
-/** After-I/O race: actual D01 write/read already settled, then control action, then release. */
-function afterIoRace(id: string, kind: RequestKey, settleOrdinal: number, action: Control) {
+const readRoute = () => route(P.read, O.read.finalRead, 'before', 'pause', true);
+const sealRoute = () => route(SEAL_POLICY, O.seal.commit, 'before');
+const mutateRequest = (c: ComposeFixtureResult, s: NativeMutationStage, request: unknown): Promise<unknown> =>
+  (c.service.mission({ scope: s.scope as never, view: s.view as never }).mutate as (r: never) => Promise<unknown>)(request as never);
+const sealCall = (c: ComposeFixtureResult, s: NativeMutationStage, body: unknown): Promise<unknown> =>
+  (c.service.publication.seal as (i: never) => Promise<unknown>)({ scope: s.scope, body } as never);
+const activeKey = (d: NativeStageData): readonly string[] => d.active.map((a) => `${a.artifactId}:${a.versionId}`);
+const stillActive = (before: NativeStageData, after: NativeStageData): boolean => {
+  const now = new Set(activeKey(after));
+  return activeKey(before).every((k) => now.has(k));
+};
+const statusOf = (d: NativeStageData): string => (typeof d.mutation === 'string' ? d.mutation : d.mutation.status);
+
+/**
+ * PENDING-OPERATION EXCLUSION. The original createScratch is paused after its origin settled and BEFORE the settle tx
+ * (library.mutation ordinal 4). The competing LEGITIMATE request/seal (issued/stored before the original went pending)
+ * must refuse because the pending pointer is held; then the original settles exactly once. No successful mutation
+ * while pending is attempted.
+ */
+function pendingExclusion(id: string) {
   return (host: NativeMutationHost) => sessions(host, async (control) => {
     const stage = await host.mutationSeed.seedMutationStage(id);
+    const competing = need(stage.competing, 'competing') as NonNullable<NativeMutationStage['competing']>;
+    const before = await readStageData(control, stage.stageId, stage.invocationId);
     const base = await mutationRows(control);
+    const originBefore = await originTotal(host);
+    let atHold: NativeStageData | undefined;
+    let originAtHold = -1;
+    let competingCode = 'unobserved';
+    let competingOrigin = -1;
+    let competingTx = -1;
+    const { error, composed } = await paused(id, route(P.mutation, SC.settle, 'before'), host,
+      (c) => mutate(c, stage, 'createScratch'), async () => {
+        atHold = await readStageData(control, stage.stageId, stage.invocationId);
+        originAtHold = (await originTotal(host)) - originBefore;
+        const cc = host.compose({ scenarioId: `${id}-competing`, barrier: null, variant: 'original' });
+        competingCode = await refusalOf(() => runFixtureInvocation(`${id}-competing`, () =>
+          competing.kind === 'seal' ? sealCall(cc, stage, competing.body) : mutateRequest(cc, stage, competing.request)));
+        competingOrigin = (await originTotal(host)) - originBefore - originAtHold;
+        competingTx = noTx(cc);
+      });
+    const after = await readStageData(control, stage.stageId, stage.invocationId);
+    const rows = await mutationRows(control);
+    const delta = stageDelta(before, after);
+    return {
+      originAtHoldIsActualD01: originAtHold >= 1,
+      pendingPointerHeldAtHold: atHold !== undefined && atHold.pendingInvocationId === stage.invocationId && statusOf(atHold) === 'pending',
+      competingRefusalCode: competingCode,
+      competingOriginDelta: competingOrigin,
+      otherActiveUnchangedAtHold: atHold !== undefined && JSON.stringify(activeKey(atHold)) === JSON.stringify(activeKey(before)),
+      originalSettledCode: error === undefined ? 'none' : errorCode(error),
+      originalStatusAfter: statusOf(after),
+      originalNewActiveVersions: delta.newActiveVersions,
+      otherActiveUnchangedAfter: stillActive(before, after),
+      pendingPointerClearedAfter: after.pendingInvocationId === null,
+      mutationRowDelta: (rows.library_mutation ?? 0) - (base.library_mutation ?? 0),
+      originUnderTransaction: noTx(composed) + (competingTx < 0 ? 1 : competingTx),
+    };
+  });
+}
+const exclusionDisc = (code: string): NativeDiscriminator[] => [
+  D('originAtHoldIsActualD01', 'original D01 create settled before the hold', true),
+  D('pendingPointerHeldAtHold', 'pending pointer + pending mutation row held at the hold', true),
+  D('competingRefusalCode', 'competing legitimate action refused by the pending pointer', code),
+  zero('competingOriginDelta', 'refused competing action caused no origin'),
+  D('otherActiveUnchangedAtHold', 'other active artifact unchanged while pending', true),
+  D('originalSettledCode', 'original settles', 'none'),
+  D('originalStatusAfter', 'original settles exactly once', 'applied'),
+  D('originalNewActiveVersions', 'exactly one new active version', 1),
+  D('otherActiveUnchangedAfter', 'other active artifact unchanged after settle', true),
+  D('pendingPointerClearedAfter', 'pending pointer released by settle', true),
+  D('mutationRowDelta', 'exactly one mutation row (competing wrote none)', 1),
+  zero('originUnderTransaction', 'no I/O under tx (original and competing)'),
+];
+
+/** TERMINAL while pending: real fixture terminate between permit/origin and settle; settlement refuses; custody retained. */
+function terminalPending(id: string, settleOrdinal: number) {
+  return (host: NativeMutationHost) => sessions(host, async (control) => {
+    const stage = await host.mutationSeed.seedMutationStage(id);
+    const before = await readStageData(control, stage.stageId, stage.invocationId);
     const originBefore = await originTotal(host);
     let originAtHold = -1;
     const { result, error, composed } = await paused(id, route(P.mutation, settleOrdinal, 'before'), host,
-      (c) => mutate(c, stage, kind), async () => {
+      (c) => mutate(c, stage, stage.kind as RequestKey), async () => {
         originAtHold = (await originTotal(host)) - originBefore;
-        await stage.control[action]();
+        await stage.control.terminate();
       });
-    const after = await mutationRows(control);
+    const after = await readStageData(control, stage.stageId, stage.invocationId);
+    const delta = stageDelta(before, after);
     return {
       originAtHoldIsActualD01: originAtHold >= 1,
-      refusedOrControlled: error !== undefined || result !== undefined,
-      refusalCode: error === undefined ? 'none' : errorCode(error),
-      activeRowDelta: (after.library_active_artifact ?? 0) - (base.library_active_artifact ?? 0),
+      settlementRefusalCode: error === undefined ? 'none' : errorCode(error),
+      settlementReturned: result !== undefined,
+      newActiveVersions: delta.newActiveVersions,
+      activeSetUnchanged: JSON.stringify(activeKey(before)) === JSON.stringify(activeKey(after)),
+      fenceDelta: delta.fenceDelta,
+      newCharges: delta.newCharges,
+      retainedStatus: statusOf(after),
+      retainedPendingPointer: after.pendingInvocationId === stage.invocationId,
       originDeltaAfterRelease: (await originTotal(host)) - originBefore - originAtHold,
-      statusAfter: await mutationStatus(control, stage),
       originUnderTransaction: noTx(composed),
     };
   });
 }
-const raceDisc = (refusal: string, active: number): NativeDiscriminator[] => [
-  D('originAtHoldIsActualD01', 'D01 I/O actually settled before the gate', true),
-  D('refusalCode', 'settle refused after control', refusal),
-  D('activeRowDelta', 'active pointer unchanged by refused settle', active),
-  zero('originDeltaAfterRelease', 'no second origin effect after release'),
-  zero('originUnderTransaction', 'no I/O under a transaction'),
+const terminalDisc = (): NativeDiscriminator[] => [
+  D('originAtHoldIsActualD01', 'D01 I/O settled before the hold', true),
+  D('settlementRefusalCode', 'settle tx refuses (lockEligible: active operation cleared / phase terminated)', 'not-eligible'),
+  D('settlementReturned', 'no receipt returned', false),
+  zero('newActiveVersions', 'no active artifact revival'),
+  D('activeSetUnchanged', 'active set unchanged', true),
+  zero('fenceDelta', 'fence not advanced'),
+  zero('newCharges', 'no new charge'),
+  D('retainedStatus', 'mutation row retained as pending (terminate touches fixture_operation only)', 'pending'),
+  D('retainedPendingPointer', 'pending pointer retained', true),
+  zero('originDeltaAfterRelease', 'no second origin after release'),
+  zero('originUnderTransaction', 'no I/O under tx'),
 ];
 
-function compareRace(id: string, which: 'revokeOperandA' | 'revokeOperandB') {
+/** A2 readArtifact in flight: control after the actual D01 read, before the final snapshot (library.read ordinal 1). */
+function readRace(id: string, action: Control, target: 'selected' | 'unrelated', expect: Readonly<{ code: string; state: string; selectedActive: boolean }>) {
   return (host: NativeMutationHost) => sessions(host, async (control) => {
     const stage = await host.mutationSeed.seedMutationStage(id);
-    const base = await mutationRows(control);
+    const chosen = need(target === 'selected' ? stage.seededArtifact : stage.unrelated, `read-target:${target}`) as ArtifactRef;
+    const before = await readStageData(control, stage.stageId, stage.invocationId);
     const originBefore = await originTotal(host);
     let originAtHold = -1;
-    const { result, error, composed } = await paused(id, route(P.read, O.compare.finalRead, 'before', 'pause', true), host,
-      (c) => (c.service.mission({ scope: stage.scope as never, view: stage.view as never }).compare as (i: never) => Promise<unknown>)(need(stage.compareInput, 'compareInput') as never),
-      async () => { originAtHold = (await originTotal(host)) - originBefore; await stage.control[which](); });
+    const { result, error, composed } = await paused(id, readRoute(), host,
+      (c) => (c.service.mission({ scope: stage.scope as never, view: stage.view as never }).readArtifact as (i: never) => Promise<unknown>)(
+        { artifact: chosen, offset: 0, length: 5 } as never),
+      async () => { originAtHold = (await originTotal(host)) - originBefore; await stage.control[action](); });
+    const after = await readStageData(control, stage.stageId, stage.invocationId);
+    const has = (a: ArtifactRef) => after.active.some((x) => x.artifactId === a.artifactId && x.versionId === a.versionId);
+    void before;
     return {
-      bothOperandReadsSettled: originAtHold >= 2,
+      originAtHoldIsActualD01: originAtHold >= 1,
       returnedContent: result !== undefined,
       refusalCode: error === undefined ? 'none' : errorCode(error),
-      rowDelta: sumDiff(base, await mutationRows(control)),
+      stageStateAfter: after.state,
+      selectedVersionActiveAfter: has(need(stage.seededArtifact, 'seededArtifact') as ArtifactRef),
+      unrelatedStillActive: has(need(stage.unrelated, 'unrelated') as ArtifactRef),
+      originDeltaAfterRelease: (await originTotal(host)) - originBefore - originAtHold,
+      originUnderTransaction: noTx(composed),
+    };
+  });
+}
+const readDisc = (e: Readonly<{ code: string; state: string; selectedActive: boolean; returned: boolean; unrelatedActive: boolean }>): NativeDiscriminator[] => [
+  D('originAtHoldIsActualD01', 'actual D01 read settled before the final snapshot', true),
+  D('returnedContent', 'slice returned only when the selected identity is unchanged', e.returned),
+  D('refusalCode', 'final snapshot refusal (production category)', e.code),
+  D('stageStateAfter', 'stage state after the control', e.state),
+  D('selectedVersionActiveAfter', 'selected version still active?', e.selectedActive),
+  D('unrelatedStillActive', 'unrelated active pointer untouched', e.unrelatedActive),
+  zero('originDeltaAfterRelease', 'no origin after release'),
+  zero('originUnderTransaction', 'no I/O under tx'),
+];
+
+/** Compare with one PRIVATE operand (left or right) and one committed writable member sharing document/scope. */
+function compareRace(id: string, action: Control) {
+  return (host: NativeMutationHost) => sessions(host, async (control) => {
+    const stage = await host.mutationSeed.seedMutationStage(id);
+    const operand = need(stage.seededArtifact, 'seededArtifact') as ArtifactRef;
+    const originBefore = await originTotal(host);
+    let originAtHold = -1;
+    const { result, error, composed } = await paused(id, readRoute(), host,
+      (c) => (c.service.mission({ scope: stage.scope as never, view: stage.view as never }).compare as (i: never) => Promise<unknown>)(
+        need(stage.compareInput, 'compareInput') as never),
+      async () => { originAtHold = (await originTotal(host)) - originBefore; await stage.control[action](); });
+    const after = await readStageData(control, stage.stageId, stage.invocationId);
+    return {
+      originAtHoldIsActualD01: originAtHold >= 1,
+      returnedContent: result !== undefined,
+      refusalCode: error === undefined ? 'none' : errorCode(error),
+      privateOperandActiveAfter: after.active.some((x) => x.artifactId === operand.artifactId && x.versionId === operand.versionId),
+      originDeltaAfterRelease: (await originTotal(host)) - originBefore - originAtHold,
       originUnderTransaction: noTx(composed),
     };
   });
 }
 const compareDisc = (): NativeDiscriminator[] => [
-  D('bothOperandReadsSettled', 'both D01 operand reads settled at the before-edge', true),
-  D('returnedContent', 'no equality/content after revoke', false),
-  D('refusalCode', 'entire response refused', 'not-eligible'),
-  zero('rowDelta', 'read-only'), zero('originUnderTransaction', 'no I/O under tx'),
+  D('originAtHoldIsActualD01', 'actual D01 compare I/O settled before the final snapshot', true),
+  D('returnedContent', 'no equality/body/consultation returned on final authorization failure', false),
+  D('refusalCode', 'selected private operand no longer the active pointer', 'not-found'),
+  D('privateOperandActiveAfter', 'selected candidate version no longer active', false),
+  zero('originDeltaAfterRelease', 'no origin after release'),
+  zero('originUnderTransaction', 'no I/O under tx'),
 ];
+/** SEPARATE negative: crossed document/scope refused in the capture tx, BEFORE any origin. */
+async function executeCompareCrossed(host: NativeMutationHost): Promise<NativeObservations> {
+  return sessions(host, async (control) => {
+    const id = 'a4-compare-crossed-document-refused';
+    const stage = await host.mutationSeed.seedMutationStage(id);
+    const base = await mutationRows(control);
+    const originBefore = await originTotal(host);
+    const c = host.compose({ scenarioId: id, barrier: null, variant: 'original' });
+    let returned = false;
+    const code = await refusalOf(async () => runFixtureInvocation(id, async () => {
+      const r = await (c.service.mission({ scope: stage.scope as never, view: stage.view as never }).compare as (i: never) => Promise<unknown>)(
+        need(stage.crossedCompareInput, 'crossedCompareInput') as never);
+      returned = r !== undefined;
+      return r;
+    }));
+    return {
+      refusalCode: code,
+      returnedContent: returned,
+      originDelta: (await originTotal(host)) - originBefore,
+      rowDelta: sumDiff(base, await mutationRows(control)),
+      originUnderTransaction: noTx(c),
+    };
+  });
+}
+
+/** Seal race: original public seal paused before the commit tx (library.seal ordinal 2); real competing transition. */
+function sealRace(id: string, action: Control) {
+  return (host: NativeMutationHost) => sessions(host, async (control) => {
+    const stage = await host.mutationSeed.seedMutationStage(id);
+    const base = await mutationRows(control);
+    const originBefore = await originTotal(host);
+    let originAtHold = -1;
+    const { result, error, composed } = await paused(id, sealRoute(), host,
+      (c) => sealCall(c, stage, need(stage.sealBody, 'sealBody')),
+      async () => { originAtHold = (await originTotal(host)) - originBefore; await stage.control[action](); });
+    const after = await mutationRows(control);
+    const data = await readStageData(control, stage.stageId, stage.invocationId);
+    return {
+      originAtHoldIsActualD01: originAtHold >= 1,
+      sealReturned: result !== undefined,
+      refusalCode: error === undefined ? 'none' : errorCode(error),
+      sealRowDelta: (after.library_seal ?? 0) - (base.library_seal ?? 0),
+      stageStateAfter: data.state,
+      originDeltaAfterRelease: (await originTotal(host)) - originBefore - originAtHold,
+      originUnderTransaction: noTx(composed),
+    };
+  });
+}
+const sealDisc = (code: string): NativeDiscriminator[] => [
+  D('originAtHoldIsActualD01', 'seal artifact verification D01 I/O settled (verify tx done) before commit', true),
+  D('sealReturned', 'no seal returned', false),
+  D('refusalCode', 'commit tx refusal (production category)', code),
+  zero('sealRowDelta', 'no seal row'),
+  D('stageStateAfter', 'stage stays open (not sealed)', 'open'),
+  zero('originDeltaAfterRelease', 'no origin after release'),
+  zero('originUnderTransaction', 'no I/O under tx'),
+];
+/** After a REAL seal, a previously issued legitimate mutation refuses; no origin, no mutation row. */
+async function executeSealedThenMutation(host: NativeMutationHost): Promise<NativeObservations> {
+  return sessions(host, async (control) => {
+    const id = 'a4-sealed-then-mutation-refused';
+    const stage = await host.mutationSeed.seedMutationStage(id);
+    await stage.control.seal();
+    const sealedRows = await mutationRows(control);
+    const originBefore = await originTotal(host);
+    const c = host.compose({ scenarioId: id, barrier: null, variant: 'original' });
+    const code = await refusalOf(() => runFixtureInvocation(id, () => mutate(c, stage, 'createScratch')));
+    const data = await readStageData(control, stage.stageId, stage.invocationId);
+    return {
+      sealRowCount: sealedRows.library_seal ?? -1,
+      refusalCode: code,
+      originDelta: (await originTotal(host)) - originBefore,
+      mutationStatus: statusOf(data),
+      stageState: data.state,
+      originUnderTransaction: noTx(c),
+    };
+  });
+}
 
 function ackLoss(id: string, kind: RequestKey, ordinal: number, expectOrigin: number) {
   return (host: NativeMutationHost) => sessions(host, async (control) => {
@@ -357,27 +572,6 @@ function recoveryCase(id: string, mode: 'alive' | 'stopped' | 'returned' | 'cap'
   });
 }
 
-function sealRace(id: string, action: Control) {
-  return (host: NativeMutationHost) => sessions(host, async (control) => {
-    const stage = await host.mutationSeed.seedMutationStage(id);
-    const base = await mutationRows(control);
-    const originBefore = await originTotal(host);
-    let originAtHold = -1;
-    const { result, error, composed } = await paused(id, route(SEAL_POLICY, O.seal.commit, 'before'), host,
-      (c) => (c.service.publication.seal as (i: never) => Promise<unknown>)({ scope: stage.scope, body: need(stage.sealBody, 'sealBody') } as never),
-      async () => { originAtHold = (await originTotal(host)) - originBefore; await stage.control[action](); });
-    const after = await mutationRows(control);
-    return {
-      originAtHoldIsActualD01: originAtHold >= 1,
-      sealReturned: result !== undefined,
-      refusalCode: error === undefined ? 'none' : errorCode(error),
-      sealRowDelta: (after.library_seal ?? 0) - (base.library_seal ?? 0),
-      originDeltaAfterRelease: (await originTotal(host)) - originBefore - originAtHold,
-      originUnderTransaction: noTx(composed),
-    };
-  });
-}
-
 function revisionCase(id: string, kind: RequestKey, settleOrdinal: number, evidence: boolean) {
   return (host: NativeMutationHost) => sessions(host, async (control) => {
     const stage = await host.mutationSeed.seedMutationStage(id);
@@ -442,37 +636,60 @@ async function executeNoIoUnderTx(host: NativeMutationHost): Promise<NativeObser
 
 const SC = O.scratch;
 export const NATIVE_MUTATION_CASES: readonly NativeMutationCaseDefinition[] = [
-  { id: 'a4-create-scratch-after-io-discard', proof: 'LIB-A4', title: 'Private discard after actual D01 create settled, before settle',
+  { id: 'a4-create-scratch-after-io-discard', proof: 'LIB-A4', title: 'Pending exclusion: competing discard of the other active artifact refuses while create is pending',
     routes: [route(P.mutation, SC.settle, 'before')], budget: BUDGET('a4-scratch-discard'),
-    execute: afterIoRace('a4-create-scratch-after-io-discard', 'createScratch', SC.settle, 'discardPrivate'), discriminators: raceDisc('not-eligible', 0) },
-  { id: 'a4-create-scratch-after-io-revise', proof: 'LIB-A4', title: 'Competing revise after create I/O settled, before settle',
+    execute: pendingExclusion('a4-create-scratch-after-io-discard'), discriminators: exclusionDisc('busy') },
+  { id: 'a4-create-scratch-after-io-revise', proof: 'LIB-A4', title: 'Pending exclusion: competing revise of the other active artifact refuses while create is pending',
     routes: [route(P.mutation, SC.settle, 'before')], budget: BUDGET('a4-scratch-revise'),
-    execute: afterIoRace('a4-create-scratch-after-io-revise', 'createScratch', SC.settle, 'competingRevise'), discriminators: raceDisc('conflict', 0) },
-  { id: 'a4-create-scratch-after-io-seal', proof: 'LIB-A4', title: 'Seal after create I/O settled, before settle',
+    execute: pendingExclusion('a4-create-scratch-after-io-revise'), discriminators: exclusionDisc('busy') },
+  { id: 'a4-create-scratch-after-io-seal', proof: 'LIB-A4', title: 'Pending exclusion: seal refuses (stage pending pointer) while create is pending',
     routes: [route(P.mutation, SC.settle, 'before')], budget: BUDGET('a4-scratch-seal'),
-    execute: afterIoRace('a4-create-scratch-after-io-seal', 'createScratch', SC.settle, 'seal'), discriminators: raceDisc('not-eligible', 0) },
-  { id: 'a4-create-scratch-after-io-terminal', proof: 'LIB-A4', title: 'Terminal after create I/O settled, before settle',
+    execute: pendingExclusion('a4-create-scratch-after-io-seal'), discriminators: exclusionDisc('busy') },
+  { id: 'a4-create-scratch-after-io-terminal', proof: 'LIB-A4', title: 'Terminal while create pending: settlement refuses, custody retained',
     routes: [route(P.mutation, SC.settle, 'before')], budget: BUDGET('a4-scratch-terminal'),
-    execute: afterIoRace('a4-create-scratch-after-io-terminal', 'createScratch', SC.settle, 'terminate'), discriminators: raceDisc('not-eligible', 0) },
-  { id: 'a4-revise-member-after-io-terminal', proof: 'LIB-A4', title: 'Terminal after revise-member I/O (settle ordinal shifted by parent read)',
+    execute: terminalPending('a4-create-scratch-after-io-terminal', SC.settle), discriminators: terminalDisc() },
+  { id: 'a4-revise-member-after-io-terminal', proof: 'LIB-A4', title: 'Terminal while revise-member pending (settle ordinal shifted by parent read)',
     routes: [route(P.mutation, O.reviseMember.settle, 'before')], budget: BUDGET('a4-member-terminal'),
-    execute: afterIoRace('a4-revise-member-after-io-terminal', 'reviseMember', O.reviseMember.settle, 'terminate'), discriminators: raceDisc('not-eligible', 0) },
-  { id: 'a4-compare-revoke-operand-a', proof: 'LIB-A4', title: 'Compare: revoke operand A after both D01 reads settled',
-    routes: [route(P.read, O.compare.finalRead, 'before', 'pause', true)], budget: BUDGET('a4-compare-a'),
-    execute: compareRace('a4-compare-revoke-operand-a', 'revokeOperandA'), discriminators: compareDisc() },
-  { id: 'a4-compare-revoke-operand-b', proof: 'LIB-A4', title: 'Compare: revoke operand B after both D01 reads settled',
-    routes: [route(P.read, O.compare.finalRead, 'before', 'pause', true)], budget: BUDGET('a4-compare-b'),
-    execute: compareRace('a4-compare-revoke-operand-b', 'revokeOperandB'), discriminators: compareDisc() },
-  { id: 'a4-seal-after-io-discard', proof: 'LIB-A4', title: 'Seal commit refused after private discard post body verification',
-    routes: [route(SEAL_POLICY, O.seal.commit, 'before')], budget: BUDGET('a4-seal-discard'),
-    execute: sealRace('a4-seal-after-io-discard', 'discardPrivate'),
-    discriminators: [D('originAtHoldIsActualD01', 'artifact verification I/O settled', true), D('sealReturned', 'no seal returned', false),
-      D('refusalCode', 'refused', 'conflict'), zero('sealRowDelta', 'no seal row'), zero('originDeltaAfterRelease', 'no origin after release'), zero('originUnderTransaction', 'no I/O under tx')] },
+    execute: terminalPending('a4-revise-member-after-io-terminal', O.reviseMember.settle), discriminators: terminalDisc() },
+  { id: 'a4-read-race-discard', proof: 'LIB-A4', title: 'A2 readArtifact in flight: discard of the selected private candidate fails the final snapshot',
+    routes: [readRoute()], budget: BUDGET('a4-read-discard'),
+    execute: readRace('a4-read-race-discard', 'discardPrivate', 'selected', { code: 'not-found', state: 'open', selectedActive: false }),
+    discriminators: readDisc({ code: 'not-found', state: 'open', selectedActive: false, returned: false, unrelatedActive: true }) },
+  { id: 'a4-read-race-supersede', proof: 'LIB-A4', title: 'A2 readArtifact in flight: competing revise supersedes the selected version',
+    routes: [readRoute()], budget: BUDGET('a4-read-supersede'),
+    execute: readRace('a4-read-race-supersede', 'competingRevise', 'selected', { code: 'not-found', state: 'open', selectedActive: false }),
+    discriminators: readDisc({ code: 'not-found', state: 'open', selectedActive: false, returned: false, unrelatedActive: true }) },
+  { id: 'a4-read-race-seal', proof: 'LIB-A4', title: 'A2 readArtifact in flight: real seal (stage no longer open) fails the final snapshot',
+    routes: [readRoute()], budget: BUDGET('a4-read-seal'),
+    execute: readRace('a4-read-race-seal', 'seal', 'selected', { code: 'not-eligible', state: 'sealed', selectedActive: true }),
+    discriminators: readDisc({ code: 'not-eligible', state: 'sealed', selectedActive: true, returned: false, unrelatedActive: true }) },
+  { id: 'a4-read-unrelated-after-discard', proof: 'LIB-A4', title: 'A2 readArtifact of an UNRELATED active pointer succeeds while another artifact is discarded',
+    routes: [readRoute()], budget: BUDGET('a4-read-unrelated'),
+    execute: readRace('a4-read-unrelated-after-discard', 'discardPrivate', 'unrelated', { code: 'none', state: 'open', selectedActive: false }),
+    discriminators: readDisc({ code: 'none', state: 'open', selectedActive: false, returned: true, unrelatedActive: true }) },
+  { id: 'a4-compare-private-left-discard', proof: 'LIB-A4', title: 'Compare: private LEFT operand discarded after actual compare I/O, before the final snapshot',
+    routes: [readRoute()], budget: BUDGET('a4-compare-left-discard'),
+    execute: compareRace('a4-compare-private-left-discard', 'discardPrivate'), discriminators: compareDisc() },
+  { id: 'a4-compare-private-right-supersede', proof: 'LIB-A4', title: 'Compare: private RIGHT operand superseded after actual compare I/O, before the final snapshot',
+    routes: [readRoute()], budget: BUDGET('a4-compare-right-supersede'),
+    execute: compareRace('a4-compare-private-right-supersede', 'competingRevise'), discriminators: compareDisc() },
+  { id: 'a4-compare-crossed-document-refused', proof: 'LIB-A4', title: 'Compare of crossed documents refused in the capture tx before any origin',
+    routes: [], budget: BUDGET('a4-compare-crossed'), execute: executeCompareCrossed,
+    discriminators: [D('refusalCode', 'capture-tx same scope+document check', 'invalid-input'), D('returnedContent', 'nothing returned', false),
+      zero('originDelta', 'zero origin delta'), zero('rowDelta', 'read-only'), zero('originUnderTransaction', 'no I/O under tx')] },
+  { id: 'a4-seal-after-io-discard', proof: 'LIB-A4', title: 'Seal commit refused after private discard of the selected candidate post body verification',
+    routes: [sealRoute()], budget: BUDGET('a4-seal-discard'),
+    execute: sealRace('a4-seal-after-io-discard', 'discardPrivate'), discriminators: sealDisc('not-found') },
+  { id: 'a4-seal-after-io-revise', proof: 'LIB-A4', title: 'Seal commit refused after the selected candidate is superseded post body verification',
+    routes: [sealRoute()], budget: BUDGET('a4-seal-revise'),
+    execute: sealRace('a4-seal-after-io-revise', 'competingRevise'), discriminators: sealDisc('not-found') },
   { id: 'a4-seal-after-io-terminal', proof: 'LIB-A4', title: 'Seal commit refused after terminal post body verification',
-    routes: [route(SEAL_POLICY, O.seal.commit, 'before')], budget: BUDGET('a4-seal-terminal'),
-    execute: sealRace('a4-seal-after-io-terminal', 'terminate'),
-    discriminators: [D('originAtHoldIsActualD01', 'artifact verification I/O settled', true), D('sealReturned', 'no seal returned', false),
-      D('refusalCode', 'refused', 'not-eligible'), zero('sealRowDelta', 'no seal row'), zero('originDeltaAfterRelease', 'no origin after release'), zero('originUnderTransaction', 'no I/O under tx')] },
+    routes: [sealRoute()], budget: BUDGET('a4-seal-terminal'),
+    execute: sealRace('a4-seal-after-io-terminal', 'terminate'), discriminators: sealDisc('not-eligible') },
+  { id: 'a4-sealed-then-mutation-refused', proof: 'LIB-A4', title: 'After a real seal a previously issued mutation refuses with no origin',
+    routes: [], budget: BUDGET('a4-sealed-mutation'), execute: executeSealedThenMutation,
+    discriminators: [D('sealRowCount', 'one real seal row', 1), D('refusalCode', 'reserve tx: stage not open', 'not-eligible'), zero('originDelta', 'zero origin'),
+      D('mutationStatus', 'no mutation row created', 'absent'), D('stageState', 'stage sealed', 'sealed'), zero('originUnderTransaction', 'no I/O under tx')] },
   { id: 'a4-exact-stage-replay', proof: 'LIB-A4', title: 'Exact replay of a settled invocation: no rows, no origin',
     routes: [], budget: BUDGET('a4-stage-replay'), execute: executeStageReplay,
     discriminators: [zero('rowDeltaOnReplay', 'no rows'), zero('originDeltaOnReplay', 'no origin'), D('replayRefusalNone', 'replay accepted', true), zero('originUnderTransaction', 'no I/O under tx')] },
@@ -541,9 +758,12 @@ export async function runNativeMutationCase(def: NativeMutationCaseDefinition, h
 
 // ------------------------------------------------------------------ R12-06 part a: seed port (recording-adapter proof offline)
 
-/** Case -> the ONE stage kind seeded. Compare and seal cases need part b seeds and stay seed-unimplemented. */
+const EXCLUSION = /^a4-create-scratch-after-io-(discard|revise|seal)$/;
+/** Case -> the ONE stage kind seeded. */
 export function stageKindOf(caseId: string): NativeStageKind | null {
-  if (/^a4-compare-|^a4-seal-/.test(caseId)) return null;
+  if (/^a4-compare-/.test(caseId)) return 'compare';
+  if (/^a4-read-/.test(caseId)) return 'readRace';
+  if (/^a4-seal-after-io-|^a4-sealed-then-/.test(caseId)) return 'seal';
   if (caseId === 'a4-revise-scratch-retained-metadata') return 'reviseScratch';
   if (caseId === 'a4-revise-candidate-retained-metadata') return 'reviseCandidate';
   if (caseId === 'a4-revise-member-retained-metadata' || caseId === 'a4-revise-member-after-io-terminal') return 'reviseMember';
@@ -583,9 +803,134 @@ export function createMutationSeedPort(lifecycle: SeedLifecycle): NativeMutation
   const candidate = (evidence: EvidenceRef, title = 'Seeded', body = BODY): Mutation =>
     ({ kind: 'create-candidate', path: CANDIDATE_PATH, role: 'lore', title, provenance: [evidence], body }) as Mutation;
 
+  const revisionIn = async (stageId: string, artifact: ArtifactRef): Promise<unknown> => revisionOf(stageId, artifact);
+  /** Real control actions. seal: pre-stored body when given, else real seal-only (storeFixtureBody + public seal). */
+  function buildControl(
+    ctx: MissionCtx, stageId: string, seed: ArtifactRef | null, evidence: EvidenceRef | null,
+    sealBody: unknown, record: ConsultationRecord | null,
+  ): NativeMutationStage['control'] {
+    const needArtifact = (what: string): ArtifactRef => {
+      if (seed === null) throw new JourneySeedError(`control-precondition-absent:${what}:no-active-artifact`);
+      return seed;
+    };
+    return {
+      discardPrivate: async () => { applied(await lifecycle.invoke(ctx, { kind: 'discard', artifact: needArtifact('discardPrivate') }), 'discard'); },
+      competingRevise: async () => {
+        const a = needArtifact('competingRevise');
+        const expectedRevision = await revisionIn(stageId, a);
+        const m = (evidence === null
+          ? { kind: 'revise-scratch', artifact: a, expectedRevision, body: 'competing body' }
+          : { kind: 'revise-candidate', artifact: a, expectedRevision, title: 'Competing', provenance: [evidence], body: 'competing body' }) as Mutation;
+        applied(await lifecycle.invoke(ctx, m), 'competing-revise');
+      },
+      seal: async () => {
+        if (sealBody !== null) {
+          await ctx.composed.service.publication.seal({ scope: ctx.scope, body: sealBody as never });
+          return;
+        }
+        const a = needArtifact('seal');
+        await lifecycle.sealOnly(ctx, {
+          title: 'Sealed', paragraphs: ['sealed passage'], selected: [a],
+          evidence: evidence === null ? [] : [evidence], consultations: record === null ? [] : [record],
+        });
+      },
+      terminate: () => lifecycle.terminate(ctx),
+      revokeOperandA: unimplementedControl('revokeOperandA'),
+      revokeOperandB: unimplementedControl('revokeOperandB'),
+      markHolderStopped: unimplementedControl('markHolderStopped'),
+      markHolderReturned: unimplementedControl('markHolderReturned'),
+      exhaustAttempts: unimplementedControl('exhaustAttempts'),
+    };
+  }
+  const sceneOf = (a: ArtifactRef, ev: EvidenceRef, rec: ConsultationRecord) =>
+    ({ title: 'Sealed', paragraphs: ['sealed passage'], selected: [a], evidence: [ev], consultations: [rec] });
+
+  /** Pending-exclusion seed: active candidate A, then BOTH the original createScratch and the competing action prepared at the same fence. */
+  async function seedExclusion(caseId: string): Promise<NativeMutationStage> {
+    const ctx = await open(caseId);
+    const c1 = await consultReadme(ctx);
+    const A = applied(await lifecycle.invoke(ctx, candidate(c1.evidence)), 'create-candidate');
+    const expectedRevision = await revisionOf(A.stageId, A);
+    const which = (EXCLUSION.exec(caseId) as RegExpExecArray)[1] as 'discard' | 'revise' | 'seal';
+    let sealBody: unknown = null;
+    if (which === 'seal') sealBody = (await lifecycle.storeSceneBody(ctx, sceneOf(A, c1.evidence, c1.record))).body;
+    const issued = await lifecycle.issue(ctx, { kind: 'create-scratch', title: 'Seeded', body: BODY });
+    let competing: NativeMutationStage['competing'];
+    if (which === 'seal') competing = { kind: 'seal', request: null, body: sealBody };
+    else {
+      const m = (which === 'discard'
+        ? { kind: 'discard', artifact: A }
+        : { kind: 'revise-candidate', artifact: A, expectedRevision, title: 'Competing', provenance: [c1.evidence], body: 'competing body' }) as Mutation;
+      competing = { kind: which, request: (await lifecycle.issue(ctx, m)).request, body: null };
+    }
+    const stageId = issued.binding.stageId;
+    const invocationId = String(issued.request.invocationId);
+    const seedData = await data(stageId, invocationId);
+    if (seedData.pendingInvocationId !== null) throw new JourneySeedError('seed-stage-pending-pointer');
+    if (seedData.mutation !== 'absent') throw new JourneySeedError('seed-mutation-row-preexists');
+    if (seedData.fence !== issued.request.expectedFence || seedData.state !== 'open') throw new JourneySeedError('seed-fence-mismatch');
+    return {
+      kind: 'createScratch', caseId, scope: ctx.scope, view: ctx.view, ctx, stageId, invocationId, requests: { createScratch: issued.request },
+      issued, seededArtifact: A, expectedRevision, evidence: c1.evidence, compareInput: null, crossedCompareInput: null, sealBody, unrelated: null,
+      competing, recoveryKey: null, dataAtSeed: seedData, control: buildControl(ctx, stageId, A, c1.evidence, sealBody, c1.record),
+    };
+  }
+
+  /** Read-race / compare / seal seeds: no pending mutation; the case's own object built from actual applied artifacts. */
+  async function seedExtended(caseId: string, kind: 'readRace' | 'compare' | 'seal'): Promise<NativeMutationStage> {
+    let ctx = await open(caseId);
+    let member: ListedEntry | null = null;
+    if (kind === 'compare') {
+      const c0 = await consultReadme(ctx);
+      const art0 = applied(await lifecycle.invoke(ctx, candidate(c0.evidence)), 'create-candidate');
+      const published = await lifecycle.publish(ctx, { title: 'O1', paragraphs: ['o1 passage'], selected: [art0], evidence: [c0.evidence], consultations: [c0.record] });
+      ctx = (await lifecycle.continueMission(published)).ctx;
+      const shelf = (await ctx.composed.service.mission({ scope: ctx.scope, view: ctx.view }).listShelves()).find((s) => s.purpose === 'story');
+      if (shelf === undefined) throw new JourneySeedError('seed-story-shelf-absent');
+      member = (await lifecycle.list(ctx, shelf.attachmentId as never, '')).find((e) => e.path === CANDIDATE_PATH) ?? null;
+      if (member === null) throw new JourneySeedError('seed-descriptive-member-not-adopted');
+    }
+    const c1 = await consultReadme(ctx);
+    let first: InvokeResult;
+    if (kind === 'compare') {
+      first = await lifecycle.invoke(ctx, { kind: 'revise-member', source: (member as ListedEntry).handle as SourceHandle, title: 'Private member revision', provenance: [c1.evidence], body: 'private member body' } as Mutation);
+    } else first = await lifecycle.invoke(ctx, candidate(c1.evidence));
+    const A = applied(first, kind === 'compare' ? 'revise-member' : 'create-candidate');
+    let unrelated: ArtifactRef | null = null;
+    if (kind !== 'seal' || true) unrelated = applied(await lifecycle.invoke(ctx, { kind: 'create-scratch', title: 'Unrelated', body: BODY }), 'create-scratch');
+    const stageId = A.stageId;
+    let compareInput: unknown = null;
+    let crossedCompareInput: unknown = null;
+    if (kind === 'compare') {
+      const m = { kind: 'member', handle: (member as ListedEntry).handle };
+      const a = { kind: 'artifact', artifact: A };
+      compareInput = /-left-/.test(caseId) ? { left: a, right: m } : { left: m, right: a };
+      crossedCompareInput = { left: m, right: { kind: 'artifact', artifact: unrelated } };
+    }
+    let sealBody: unknown = null;
+    let issued: IssuedInvocation = undefined as never;
+    const requests: Partial<Record<RequestKey, unknown>> = {};
+    if (kind === 'seal') {
+      sealBody = (await lifecycle.storeSceneBody(ctx, sceneOf(A, c1.evidence, c1.record))).body;
+      issued = await lifecycle.issue(ctx, { kind: 'create-scratch', title: 'Issued before seal', body: BODY });
+      requests.createScratch = issued.request;
+    }
+    const invocationId = kind === 'seal' ? String(issued.request.invocationId) : String(first.request.invocationId);
+    const seedData = await data(stageId, invocationId);
+    if (seedData.pendingInvocationId !== null || seedData.state !== 'open') throw new JourneySeedError('seed-stage-pending-pointer');
+    if (kind === 'seal' && seedData.mutation !== 'absent') throw new JourneySeedError('seed-mutation-row-preexists');
+    return {
+      kind, caseId, scope: ctx.scope, view: ctx.view, ctx, stageId, invocationId, requests, issued, seededArtifact: A,
+      expectedRevision: await revisionOf(stageId, A), evidence: c1.evidence, compareInput, crossedCompareInput, sealBody, unrelated,
+      competing: null, recoveryKey: null, dataAtSeed: seedData, control: buildControl(ctx, stageId, A, c1.evidence, sealBody, c1.record),
+    };
+  }
+
   async function seedMutationStage(caseId: string): Promise<NativeMutationStage> {
     const kind = stageKindOf(caseId);
     if (kind === null) throw new JourneySeedError('seed-unimplemented:seedMutationStage');
+    if (kind === 'readRace' || kind === 'compare' || kind === 'seal') return seedExtended(caseId, kind);
+    if (EXCLUSION.test(caseId)) return seedExclusion(caseId);
     let ctx = await open(caseId);
     let seededArtifact: ArtifactRef | null = null;
     let evidence: EvidenceRef | null = null;
@@ -639,32 +984,11 @@ export function createMutationSeedPort(lifecycle: SeedLifecycle): NativeMutation
     if (seedData.mutation !== 'absent') throw new JourneySeedError('seed-mutation-row-preexists');
     if (seedData.fence !== issued.request.expectedFence || seedData.state !== 'open') throw new JourneySeedError('seed-fence-mismatch');
     const seed = seededArtifact;
-    const rev = async (): Promise<unknown> => (seed === null ? null : revisionOf(stageId, seed));
-    const needArtifact = (what: string): ArtifactRef => {
-      if (seed === null) throw new JourneySeedError(`control-precondition-absent:${what}:no-active-artifact`);
-      return seed;
-    };
     return {
       kind, caseId, scope: ctx.scope, view: ctx.view, ctx, stageId, invocationId, requests: { [kind]: issued.request } as NativeMutationStage['requests'],
-      issued, seededArtifact, expectedRevision, evidence, compareInput: null, sealBody: null, recoveryKey: null,
+      issued, seededArtifact, expectedRevision, evidence, compareInput: null, crossedCompareInput: null, sealBody: null, unrelated: null, competing: null, recoveryKey: null,
       dataAtSeed: seedData,
-      control: {
-        discardPrivate: async () => { applied(await lifecycle.invoke(ctx, { kind: 'discard', artifact: needArtifact('discardPrivate') }), 'discard'); },
-        competingRevise: async () => {
-          const a = needArtifact('competingRevise');
-          const m = (evidence === null
-            ? { kind: 'revise-scratch', artifact: a, expectedRevision: await rev(), body: 'competing body' }
-            : { kind: 'revise-candidate', artifact: a, expectedRevision: await rev(), title: 'Competing', provenance: [evidence], body: 'competing body' }) as Mutation;
-          applied(await lifecycle.invoke(ctx, m), 'competing-revise');
-        },
-        seal: unimplementedControl('seal'),
-        terminate: () => lifecycle.terminate(ctx),
-        revokeOperandA: unimplementedControl('revokeOperandA'),
-        revokeOperandB: unimplementedControl('revokeOperandB'),
-        markHolderStopped: unimplementedControl('markHolderStopped'),
-        markHolderReturned: unimplementedControl('markHolderReturned'),
-        exhaustAttempts: unimplementedControl('exhaustAttempts'),
-      },
+      control: buildControl(ctx, stageId, seed, evidence, null, null),
     };
   }
 
