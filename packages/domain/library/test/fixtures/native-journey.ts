@@ -14,7 +14,10 @@ import type { AccountId, UUID } from '@offscreen/library/contracts';
 import type { ExecutorContext, NamespaceConfig } from '@offscreen/library/server';
 import { composeFixture } from './composition.js';
 import type { OriginLedger } from './native-observations.js';
-import { createSeedLifecycle, JourneySeedError, type AdmittedReference, type SeedLifecycle } from './native-seeds.js';
+import {
+  createSeedLifecycle, JourneySeedError, type AdmittedReference, type ContinuedMission, type MissionCtx, type OpenedMission, type PublishedScene,
+  type SeedLifecycle,
+} from './native-seeds.js';
 import type {
   NativeCaseHost, NativeIntentSeed, NativeOriginCounts, NativeSeedPort, NativeSql,
 } from './native-history.js';
@@ -200,7 +203,19 @@ function createHostLifecycle(deps: NativeJourneyHostDeps, compose: NativeCaseHos
 }
 
 /** Seed port: seedReference returns the RESERVATION only; seedOpening returns a reserved opening WITH an admitted world. */
-function createSeedPort(deps: NativeJourneyHostDeps, compose: NativeCaseHost['compose'], lifecycle: SeedLifecycle = createHostLifecycle(deps, compose)): NativeSeedPort {
+export type NativeSeedMissionMembers = Readonly<{
+  /** W1 -> one opening -> admitted mission at fence 0 (typed). */
+  openMission: (caseId: string) => Promise<OpenedMission>;
+  invoke: SeedLifecycle['invoke'];
+  consult: SeedLifecycle['consult'];
+  prepareScene: SeedLifecycle['prepareScene'];
+  publishPrepared: (p: Awaited<ReturnType<SeedLifecycle['prepareScene']>>) => Promise<PublishedScene>;
+  publish: SeedLifecycle['publish'];
+  continueMission: (from: PublishedScene) => Promise<ContinuedMission>;
+}>;
+export type { MissionCtx };
+
+function createSeedPort(deps: NativeJourneyHostDeps, compose: NativeCaseHost['compose'], lifecycle: SeedLifecycle = createHostLifecycle(deps, compose)): NativeSeedPort & NativeSeedMissionMembers {
   async function seedReference(caseId: string): Promise<NativeIntentSeed> {
     const r = await lifecycle.reserveReference(caseId);
     return { ownerId: r.ownerId, intentId: r.intentId, key: r.key };
@@ -211,6 +226,9 @@ function createSeedPort(deps: NativeJourneyHostDeps, compose: NativeCaseHost['co
     return { ownerId: o.ownerId, intentId: o.intentId, key: o.key, world };
   }
   return {
+    openMission: async (caseId) => lifecycle.openMission(await lifecycle.reserveOpening(await lifecycle.admitReference(await lifecycle.reserveReference(caseId)))),
+    invoke: lifecycle.invoke, consult: lifecycle.consult, prepareScene: lifecycle.prepareScene,
+    publishPrepared: lifecycle.publishPrepared, publish: lifecycle.publish, continueMission: lifecycle.continueMission,
     seedHistory: unimplemented('seedHistory'),
     seedOpening, seedReference,
     seedMixedSuccessor: unimplemented('seedMixedSuccessor'),

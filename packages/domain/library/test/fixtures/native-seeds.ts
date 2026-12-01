@@ -4,21 +4,37 @@
  * Independent of the case executor registries (imports no native-* case file). Every effect goes through
  * the actual fixture modules (admission/lifecycle) and the public service facades; no committed domain
  * row is inserted by SQL here. Offline tests prove ordering, linkage and typed results, never storage.
- * Part b (invoke/consult/publish/continueMission) and the other seeds are intentionally NOT here.
+ * Part b adds invoke / consult / prepareScene / publishPrepared / publish / continueMission on the same
+ * lifecycle. The non-lifecycle seeds (history, mixed successor, substitution, mutation/adoption/capacity)
+ * stay explicit seed-unimplemented HOLD in native-journey.ts. Offline tests with recording adapters prove
+ * ordering/linkage only; they are NOT storage or database proof.
  */
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import type { Database, Transaction, TransactionPolicy } from '@offscreen/db';
-import type { AccountId, KnowledgeView, MissionScope, UUID } from '@offscreen/library/contracts';
-import type { NamespaceConfig } from '@offscreen/library/server';
+import type {
+  AccountId, ArtifactRef, BodyRef, ConsultationRecord, EvidenceRef, GrantTuple, KnowledgeView, MissionScope, Mutation,
+  MutationReceipt, MutationRequest, PreparedRef, ReadResult, ResultRef, Sha256, SourceHandle, StageSealRef, UUID,
+} from '@offscreen/library/contracts';
 import {
-  createFixtureOwner, createFixturePublisherPermission, mapOperationRow, reserveOpeningIntent, reserveReferenceIntent,
-  type FixtureIntentRow, type FixtureOperationRow,
+  parseBodyRef, parseEvidenceRef, parseGrantTuple, parseInvocationId, parseMutationRequest, parseResultRef,
+} from '@offscreen/library/contracts';
+import type { AuthorityPort, InvocationBinding, NamespaceConfig, ValidatedBodyBinding, ValidatedResultBinding } from '@offscreen/library/server';
+import { LibraryError } from '@offscreen/library/server';
+import {
+  createFixtureOwner, createFixturePublisherPermission, mapOperationRow, reserveContinuationIntent, reserveOpeningIntent,
+  reserveReferenceIntent, type FixtureIntentRow, type FixtureOperationRow,
 } from './admission.js';
+import { canonicalKnowledgeViewText, fixtureSha256Hex } from './canonical.js';
 import { runFixtureInvocation } from './composition.js';
 import {
-  admitFixtureOpening, admitFixtureReference, type FixtureAdmissionReceipt, type FixtureLibraryService,
+  admitFixtureContinuation, admitFixtureOpening, admitFixtureReference, type FixtureAdmissionReceipt, type FixtureLibraryService,
 } from './lifecycle.js';
+import {
+  commitmentFixtureBody, commitmentFixtureResult, issueFixtureInvocation, recordFixtureConsultation, storeFixtureBody,
+  storeFixtureResult,
+} from './mission.js';
+import { publishFixtureCaller } from './publication.js';
 import { nativeWritePolicy } from './native-policy.js';
 import {
   commitmentNamespace, originalOpening, originalOperationReservation, originalReference,
@@ -118,7 +134,12 @@ export type SeedSql = Readonly<{
   query: (text: string, values?: readonly unknown[]) => Promise<{ rows: SqlRow[] }>;
   close: () => Promise<void>;
 }>;
-export type SeedComposed = Readonly<{ service: FixtureLibraryService; database: Pick<Database, 'transaction'> }>;
+export type SeedComposed = Readonly<{
+  service: FixtureLibraryService;
+  database: Pick<Database, 'transaction'>;
+  /** The composed (trusted-actor) authority; publishFixtureCaller needs this exact instance. */
+  authority: AuthorityPort;
+}>;
 export type SeedOps = Readonly<{
   createOwner: typeof createFixtureOwner;
   createPermission: typeof createFixturePublisherPermission;
@@ -126,11 +147,21 @@ export type SeedOps = Readonly<{
   reserveOpening: typeof reserveOpeningFromData;
   admitReference: typeof admitFixtureReference;
   admitOpening: typeof admitFixtureOpening;
+  issueInvocation: typeof issueFixtureInvocation;
+  recordConsultation: typeof recordFixtureConsultation;
+  storeBody: typeof storeFixtureBody;
+  storeResult: typeof storeFixtureResult;
+  publishCaller: typeof publishFixtureCaller;
+  reserveContinuation: typeof reserveContinuationIntent;
+  admitContinuation: typeof admitFixtureContinuation;
 }>;
 const REAL_OPS: SeedOps = {
   createOwner: createFixtureOwner, createPermission: createFixturePublisherPermission,
   reserveReference: reserveReferenceFromData, reserveOpening: reserveOpeningFromData,
   admitReference: admitFixtureReference, admitOpening: admitFixtureOpening,
+  issueInvocation: issueFixtureInvocation, recordConsultation: recordFixtureConsultation,
+  storeBody: storeFixtureBody, storeResult: storeFixtureResult, publishCaller: publishFixtureCaller,
+  reserveContinuation: reserveContinuationIntent, admitContinuation: admitFixtureContinuation,
 };
 
 export type SeedEnv = Readonly<{
@@ -259,11 +290,88 @@ export type AdmittedOpening = Readonly<{
   budget: Readonly<{ id: UUID; operationCount: number; openingCount: number; referenceCount: number; writeUnitsCharged: number }>;
 }>;
 type StageSnapshotOf = Awaited<ReturnType<ReturnType<FixtureLibraryService['mission']>['inspectStage']>>;
+/** Everything a mission-scoped helper needs; identical shape for an opened and a continued mission. */
+export type MissionCtx = Readonly<{
+  caseId: string;
+  ownerId: AccountId;
+  scope: MissionScope;
+  view: KnowledgeView;
+  sceneId: UUID;
+  budgetId: UUID;
+  storyLibraryId: UUID;
+  /** The Story's owned storage scope (same scope for every continuation). */
+  storyScope: OwnedScope;
+  grants: readonly GrantTuple[];
+  composed: SeedComposed;
+}>;
 export type OpenedMission = Readonly<{
   admitted: AdmittedOpening;
   scope: MissionScope;
   view: KnowledgeView;
   stage: StageSnapshotOf;
+  ctx: MissionCtx;
+}>;
+type AppliedReceipt = Extract<MutationReceipt, { disposition: 'applied' }>;
+export type InvokeOutcome =
+  | Readonly<{ kind: 'applied'; receipt: AppliedReceipt; artifact: ArtifactRef }>
+  | Readonly<{ kind: 'settled'; receipt: Exclude<MutationReceipt, { disposition: 'applied' }> }>
+  | Readonly<{ kind: 'failed'; code: string }>;
+export type InvocationRow = Readonly<{
+  operationId: UUID; invocationId: string; missionId: UUID; logicalPosition: number; stageId: UUID; expectedFence: number; mutationDigest: string;
+}>;
+export type InvokeResult = Readonly<{
+  request: MutationRequest;
+  logicalPosition: number;
+  binding: InvocationBinding;
+  stageBefore: StageSnapshotOf;
+  outcome: InvokeOutcome;
+  row: InvocationRow;
+  stageAfter: StageSnapshotOf;
+}>;
+export type ConsultInput = Readonly<{
+  handle: SourceHandle; offset: number; length: number; relation?: 'supports' | 'attributed-report' | 'inspiration';
+}>;
+export type ConsultResult = Readonly<{ read: ReadResult; record: ConsultationRecord; evidence: EvidenceRef }>;
+export type SceneInput = Readonly<{
+  title: string;
+  paragraphs: readonly string[];
+  /** Empty selection is supported. Each selected artifact must be in the actual stage snapshot. */
+  selected?: readonly ArtifactRef[];
+  evidence?: readonly EvidenceRef[];
+  consultations?: readonly ConsultationRecord[];
+}>;
+export type PreparedScene = Readonly<{
+  ctx: MissionCtx;
+  stageId: UUID;
+  fence: number;
+  bodyBinding: ValidatedBodyBinding;
+  body: BodyRef;
+  seal: StageSealRef;
+  resultBinding: ValidatedResultBinding;
+  result: ResultRef;
+  prepared: PreparedRef;
+}>;
+type AdoptionResultOf = Awaited<ReturnType<typeof publishFixtureCaller>>;
+export type SelectorState = Readonly<{ currentView: string; publishedSceneId: string | null; activeOperationId: string | null }>;
+export type PublishedScene = Readonly<{
+  ctx: MissionCtx;
+  prepared: PreparedScene;
+  adoption: AdoptionResultOf;
+  scene: Readonly<{ id: UUID; operationId: UUID; sequence: number; resultRef: string; preparedRef: string; postView: string }>;
+  currentView: KnowledgeView;
+  selectorBefore: SelectorState;
+  selectorAfter: SelectorState;
+}>;
+export type ContinuedMission = Readonly<{
+  from: PublishedScene;
+  intentId: UUID;
+  key: SeedKey;
+  request: Readonly<{ canonical: string; digest: Sha256 }>;
+  reservationCanonical: string;
+  receipt: FixtureAdmissionReceipt;
+  operation: FixtureOperationRow;
+  stage: StageSnapshotOf;
+  ctx: MissionCtx;
 }>;
 export type BudgetState = Readonly<{ id: UUID; initializedNow: boolean; counters: Readonly<Record<string, number>> }>;
 
@@ -567,6 +675,14 @@ export function createSeedLifecycle(env: SeedEnv) {
     });
   }
 
+  const grantsOf = (vector: string): readonly GrantTuple[] => {
+    const parsed: unknown = JSON.parse(vector);
+    if (!Array.isArray(parsed)) throw new JourneySeedError('admitted-grants-not-array');
+    return parsed.map((g) => parseGrantTuple(g));
+  };
+  const inspect = (c: MissionCtx): Promise<StageSnapshotOf> => c.composed.service.mission({ scope: c.scope, view: c.view }).inspectStage();
+  const sceneCanon = (v: KnowledgeView): string => canonicalKnowledgeViewText(v);
+
   /** Admit the opening, then verify the actual stage through the public mission facade (fence 0, open). */
   async function openMission(o: ReservedOpening): Promise<OpenedMission> {
     const admitted = await admitOpening(o);
@@ -575,8 +691,253 @@ export function createSeedLifecycle(env: SeedEnv) {
     if (snapshot.stageId !== admitted.stage.id) throw new JourneySeedError('inspect-stage-id-mismatch');
     if (snapshot.fence !== 0 || admitted.stage.fence !== 0) throw new JourneySeedError('inspect-stage-fence-not-zero');
     if (snapshot.state !== 'open' || snapshot.pending) throw new JourneySeedError('inspect-stage-not-open');
-    return { admitted, scope: o.missionScope, view, stage: snapshot };
+    const ctx: MissionCtx = {
+      caseId: o.caseId, ownerId: o.ownerId, scope: o.missionScope, view, sceneId: o.sceneId, budgetId: o.budgetId,
+      storyLibraryId: o.storyLibraryId, storyScope: o.scope, grants: grantsOf(admitted.operation.grantVector), composed: o.composed,
+    };
+    return { admitted, scope: o.missionScope, view, stage: snapshot, ctx };
   }
 
-  return { reserveReference, admitReference, reserveOpening, admitOpening, openMission, ensureBudget, budgetIdOf, allocator };
+  // ---------------------------------------------------------------- part b: mission mutation
+  const INVOKE_POLICY = nativeWritePolicy('library.fixture-invoke');
+  const CONSULT_POLICY = nativeWritePolicy('library.fixture-consult');
+  const BODY_POLICY = nativeWritePolicy('library.fixture-body');
+  const RESULT_POLICY = nativeWritePolicy('library.fixture-result');
+  const PUBLISH_POLICY = nativeWritePolicy('library.fixture-publish');
+  const isLibraryError = (e: unknown): e is LibraryError => e instanceof LibraryError;
+
+  async function readInvocationRow(operationId: UUID, invocationId: string): Promise<InvocationRow> {
+    return withSession(`invocation-${invocationId.slice(0, 8)}`, async (s) => {
+      const r = one((await s.query(
+        `SELECT operation_id, invocation_id, mission_id, logical_position, stage_id, expected_fence, mutation_digest
+           FROM fixture_invocation WHERE operation_id = $1 AND invocation_id = $2`, [operationId, invocationId])).rows, 'invocation-row-not-found');
+      return {
+        operationId: String(r.operation_id) as UUID, invocationId: String(r.invocation_id), missionId: String(r.mission_id) as UUID,
+        logicalPosition: Number(r.logical_position), stageId: String(r.stage_id) as UUID, expectedFence: Number(r.expected_fence),
+        mutationDigest: String(r.mutation_digest),
+      };
+    });
+  }
+  async function countOf(table: 'fixture_invocation' | 'fixture_consultation', column: 'logical_position' | 'consultation_id', operationId: UUID): Promise<number> {
+    const text = column === 'logical_position'
+      ? `SELECT COALESCE(MAX(logical_position), 0) AS n FROM ${table} WHERE operation_id = $1`
+      : `SELECT COUNT(*) AS n FROM ${table} WHERE operation_id = $1`;
+    return withSession(`count-${table}`, async (s) => Number(one((await s.query(text, [operationId])).rows, 'count-row').n));
+  }
+  async function readSelector(ctx: MissionCtx): Promise<SelectorState> {
+    return withSession('selector', async (s) => {
+      const r = one((await s.query(
+        `SELECT current_view, published_scene_id, active_operation_id FROM fixture_campaign WHERE id = $1 AND owner_id = $2`,
+        [ctx.scope.campaignId, ctx.scope.ownerId])).rows, 'selector-row-not-found');
+      return {
+        currentView: String(r.current_view), publishedSceneId: r.published_scene_id === null ? null : String(r.published_scene_id),
+        activeOperationId: r.active_operation_id === null ? null : String(r.active_operation_id),
+      };
+    });
+  }
+  const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+  /**
+   * Inspect the exact active stage/fence, assign the next deterministic invocation id and logical position,
+   * issue ONLY that request (at the current fence) in one managed fixture tx, run the public mutation OUTSIDE
+   * it (no retry), then verify the returned ref or explicit failure plus the persisted invocation row.
+   */
+  async function invoke(ctx: MissionCtx, mutation: Mutation): Promise<InvokeResult> {
+    const stageBefore = await inspect(ctx);
+    if (stageBefore.state !== 'open') throw new JourneySeedError('invoke-stage-not-open');
+    if (stageBefore.pending) throw new JourneySeedError('invoke-stage-pending');
+    const logicalPosition = (await countOf('fixture_invocation', 'logical_position', ctx.scope.operationId)) + 1;
+    const invocationId = parseInvocationId(seedUuid(env.nonce, selectionOf(ctx.caseId), `invocation:${ctx.scope.operationId}:${logicalPosition}`));
+    const request = parseMutationRequest({ invocationId, expectedFence: stageBefore.fence, mutation });
+    const binding = await managed(ctx.composed, INVOKE_POLICY, (tx) =>
+      ops.issueInvocation(tx, { scope: ctx.scope, invocationId, logicalPosition, request }));
+    if (binding.stageId !== stageBefore.stageId || binding.expectedFence !== stageBefore.fence || binding.invocationId !== invocationId) {
+      throw new JourneySeedError('invocation-binding-mismatch');
+    }
+    let outcome: InvokeOutcome;
+    try {
+      const out = await origin(`${ctx.caseId}-invoke-${logicalPosition}`, () =>
+        ctx.composed.service.mission({ scope: ctx.scope, view: ctx.view }).mutate(request));
+      if (out.disposition === 'applied') {
+        if (out.invocationId !== invocationId || out.requestDigest !== binding.requestDigest) throw new JourneySeedError('mutation-receipt-mismatch');
+        outcome = { kind: 'applied', receipt: out, artifact: out.artifact.artifact };
+      } else {
+        if (out.invocationId !== invocationId) throw new JourneySeedError('mutation-receipt-mismatch');
+        outcome = { kind: 'settled', receipt: out };
+      }
+    } catch (error) {
+      if (!isLibraryError(error)) throw error;
+      outcome = { kind: 'failed', code: error.code };
+    }
+    const row = await readInvocationRow(ctx.scope.operationId, invocationId);
+    if (row.missionId !== ctx.scope.missionId || row.stageId !== binding.stageId || row.expectedFence !== binding.expectedFence
+      || row.mutationDigest !== binding.requestDigest || row.logicalPosition !== logicalPosition) throw new JourneySeedError('invocation-row-mismatch');
+    const stageAfter = await inspect(ctx);
+    if (outcome.kind === 'applied' && !stageAfter.artifacts.some((a) => sameJson(a.artifact, (outcome as { artifact: ArtifactRef }).artifact))) {
+      throw new JourneySeedError('applied-artifact-not-in-stage');
+    }
+    return { request, logicalPosition, binding, stageBefore, outcome, row, stageAfter };
+  }
+
+  /** Actual authorized public read (origin outside any tx), then record the consultation from that ReadResult. */
+  async function consult(ctx: MissionCtx, input: ConsultInput): Promise<ConsultResult> {
+    const read = await origin(`${ctx.caseId}-consult`, () =>
+      ctx.composed.service.mission({ scope: ctx.scope, view: ctx.view }).read({ handle: input.handle, offset: input.offset, length: input.length }));
+    const n = (await countOf('fixture_consultation', 'consultation_id', ctx.scope.operationId)) + 1;
+    const consultationId = seedUuid(env.nonce, selectionOf(ctx.caseId), `consultation:${ctx.scope.operationId}:${n}`);
+    const record = await managed(ctx.composed, CONSULT_POLICY, (tx) =>
+      ops.recordConsultation(tx, { scope: ctx.scope, consultationId, read }));
+    if (record.consultationId !== consultationId || record.sliceSha256 !== read.sliceSha256 || record.actualLength !== read.slice.actualLength
+      || record.offset !== read.slice.offset || !sameJson(record.handle, read.descriptor.handle)) throw new JourneySeedError('consultation-record-mismatch');
+    const evidence = parseEvidenceRef({
+      handle: record.handle, relation: input.relation ?? 'supports', projectionId: record.projectionId, offset: record.offset,
+      length: record.actualLength, consultationId: record.consultationId, sliceSha256: record.sliceSha256,
+    });
+    return { read, record, evidence };
+  }
+
+  /** Body, seal, result and prepareAdoption; stops BEFORE publication (A5 controls start here). */
+  async function prepareScene(ctx: MissionCtx, scene: SceneInput): Promise<PreparedScene> {
+    const stage = await inspect(ctx);
+    if (stage.state !== 'open') throw new JourneySeedError('prepare-stage-not-open');
+    if (stage.pending) throw new JourneySeedError('prepare-stage-pending');
+    const selected = scene.selected ?? [];
+    const evidence = scene.evidence ?? [];
+    const consultations = scene.consultations ?? [];
+    for (const a of selected) {
+      if (a.stageId !== stage.stageId || !stage.artifacts.some((x) => sameJson(x.artifact, a))) throw new JourneySeedError('selected-artifact-not-in-stage');
+    }
+    for (const e of evidence) {
+      if ('consultationId' in e && !consultations.some((c) => c.consultationId === e.consultationId)) throw new JourneySeedError('evidence-without-consultation');
+    }
+    const label = (l: string): UUID => seedUuid(env.nonce, selectionOf(ctx.caseId), `${l}:${ctx.scope.operationId}`);
+    const bodyCommit = commitmentFixtureBody({
+      bodyId: label('body'), scope: ctx.scope, view: ctx.view, stageId: stage.stageId, fence: stage.fence, selected, evidence,
+      sceneId: ctx.sceneId, title: scene.title, paragraphs: scene.paragraphs,
+    });
+    const body = parseBodyRef({ id: label('body'), digest: bodyCommit.digest });
+    const bodyBinding: ValidatedBodyBinding = {
+      body, scope: ctx.scope, view: ctx.view, stageId: stage.stageId, fence: stage.fence, selected, evidence, consultations,
+      sceneId: ctx.sceneId, title: scene.title, paragraphs: scene.paragraphs,
+    };
+    const stored = await managed(ctx.composed, BODY_POLICY, (tx) => ops.storeBody(tx, { scope: ctx.scope, binding: bodyBinding }));
+    if (stored.id !== body.id || stored.digest !== body.digest) throw new JourneySeedError('stored-body-mismatch');
+    const seal = await origin(`${ctx.caseId}-seal`, () => ctx.composed.service.publication.seal({ scope: ctx.scope, body }));
+    const resultCommit = commitmentFixtureResult({ resultId: label('result'), scope: ctx.scope, view: ctx.view, body, seal, sceneId: ctx.sceneId });
+    const result = parseResultRef({ id: label('result'), digest: resultCommit.digest });
+    const resultBinding: ValidatedResultBinding = { result, body, seal, scope: ctx.scope, view: ctx.view, sceneId: ctx.sceneId, outcome: 'fixture-success' };
+    const storedResult = await managed(ctx.composed, RESULT_POLICY, (tx) => ops.storeResult(tx, { scope: ctx.scope, binding: resultBinding }));
+    if (storedResult.id !== result.id || storedResult.digest !== result.digest) throw new JourneySeedError('stored-result-mismatch');
+    const prepared = await origin(`${ctx.caseId}-prepare-adoption`, () =>
+      ctx.composed.service.publication.prepareAdoption({ scope: ctx.scope, result }));
+    return { ctx, stageId: stage.stageId, fence: stage.fence, bodyBinding, body, seal, resultBinding, result, prepared };
+  }
+
+  /** ONE managed caller transaction runs publishFixtureCaller; the selector must not have advanced before it. */
+  async function publishPrepared(p: PreparedScene): Promise<PublishedScene> {
+    const ctx = p.ctx;
+    const selectorBefore = await readSelector(ctx);
+    if (selectorBefore.currentView !== sceneCanon(ctx.view) || selectorBefore.publishedSceneId === ctx.sceneId
+      || selectorBefore.activeOperationId !== ctx.scope.operationId) throw new JourneySeedError('selector-advanced-before-adoption');
+    const adoption = await managed(ctx.composed, PUBLISH_POLICY, (tx) =>
+      ops.publishCaller(tx, ctx.composed.service, { scope: ctx.scope, result: p.result, prepared: p.prepared, authority: ctx.composed.authority }));
+    const after = await withSession('published-readback', async (s) => {
+      const sc = one((await s.query(
+        `SELECT id, operation_id, sequence, post_view, result_ref, prepared_ref FROM fixture_scene WHERE operation_id = $1`,
+        [ctx.scope.operationId])).rows, 'published-scene-not-found');
+      const op = one((await s.query(`SELECT phase FROM fixture_operation WHERE id = $1`, [ctx.scope.operationId])).rows, 'published-operation-not-found');
+      return { sc, phase: String(op.phase) };
+    });
+    const selectorAfter = await readSelector(ctx);
+    const postView = sceneCanon(adoption.view);
+    if (String(after.sc.id) !== ctx.sceneId || String(after.sc.result_ref) !== p.result.id || String(after.sc.prepared_ref) !== p.prepared.id
+      || String(after.sc.post_view) !== postView || after.phase !== 'published') throw new JourneySeedError('published-scene-mismatch');
+    if (selectorAfter.currentView !== postView || selectorAfter.publishedSceneId !== ctx.sceneId || selectorAfter.activeOperationId !== null) {
+      throw new JourneySeedError('selector-not-advanced-after-adoption');
+    }
+    return {
+      ctx, prepared: p, adoption, currentView: adoption.view, selectorBefore, selectorAfter,
+      scene: { id: ctx.sceneId, operationId: ctx.scope.operationId, sequence: Number(after.sc.sequence), resultRef: String(after.sc.result_ref), preparedRef: String(after.sc.prepared_ref), postView },
+    };
+  }
+  async function publish(ctx: MissionCtx, scene: SceneInput): Promise<PublishedScene> {
+    return publishPrepared(await prepareScene(ctx, scene));
+  }
+
+  const CONTINUATION_POLICY = nativeWritePolicy('library.fixture-continuation-reserve');
+  /** Fixture-only request tuple (no recursive digest: the digest is over the tuple, never inside it). */
+  function continuationRequest(intentId: UUID, scope: MissionScope, sceneId: UUID, view: KnowledgeView, grants: readonly GrantTuple[]) {
+    const canonical = JSON.stringify([
+      'library.fixture.continuation.v1', intentId, [scope.ownerId, scope.campaignId, scope.operationId, scope.missionId],
+      sceneId, canonicalKnowledgeViewText(view), grants,
+    ]);
+    return { canonical, digest: fixtureSha256Hex(canonical) };
+  }
+
+  /** New operation/mission/scene over the actual prior post-view; never re-opens the completed mission. */
+  async function continueMission(from: PublishedScene): Promise<ContinuedMission> {
+    const prior = from.ctx;
+    const selector = await readSelector(prior);
+    if (selector.activeOperationId !== null || selector.publishedSceneId !== from.scene.id || selector.currentView !== from.scene.postView) {
+      throw new JourneySeedError('continue-source-not-published');
+    }
+    const L = (l: string): UUID => seedUuid(env.nonce, selectionOf(prior.caseId), `continue:${prior.scope.operationId}:${l}`);
+    const intentId = L('intent');
+    const scope = { ownerId: prior.ownerId, campaignId: prior.scope.campaignId, operationId: L('operation'), missionId: L('mission') } as MissionScope;
+    const sceneId = L('scene');
+    const view = from.currentView;
+    const grants = prior.grants;
+    const request = continuationRequest(intentId, scope, sceneId, view, grants);
+    const clientKey = `cont-${intentId.slice(0, 8)}` as Parameters<typeof reserveContinuationIntent>[1]['clientKey'];
+    const namespace = prior.storyScope as OpeningData['namespace'];
+    const reservationInput = {
+      budgetId: prior.budgetId, scope, sceneId, libraryId: prior.storyLibraryId, namespace, intentId, clientKey, requestDigest: request.digest,
+      base: { kind: 'continuation' as const, view, grants },
+    };
+    const reservation = originalOperationReservation(reservationInput);
+    const sourceCapture = JSON.stringify({
+      reservation: {
+        budgetId: prior.budgetId, scope, sceneId, libraryId: prior.storyLibraryId,
+        namespace: { storageScopeId: namespace.scopeId, namespaceDigest: namespace.namespaceDigest },
+        intentId, clientKey, requestDigest: request.digest, base: { kind: 'continuation', view, grants },
+      },
+      view, grants, scope,
+    });
+    const intent = await managed(prior.composed, CONTINUATION_POLICY, (tx) => ops.reserveContinuation(tx, {
+      ownerId: prior.ownerId, clientKey, intentId, requestCanonical: request.canonical, requestDigest: request.digest,
+      sourceCapture, issuerCapture: '[]', reservedOperationId: scope.operationId,
+    }));
+    if (intent.requestDigest !== request.digest || intent.originalRequest !== request.canonical || intent.reservedOperationId !== scope.operationId) {
+      throw new JourneySeedError('continuation-commitment-mismatch');
+    }
+    const receipt = await managed(prior.composed, ADMIT_POLICY, (tx) =>
+      ops.admitContinuation(tx, prior.composed.service, { ownerId: prior.ownerId, campaignId: scope.campaignId, intentId }));
+    const operation = await withSession(`${prior.caseId}-continue-admitted`, async (s) => {
+      const op = mapOperationRow(one((await s.query(
+        `SELECT id, campaign_id, owner_id, scene_id, reserved_mission_id, base_view, base_view_digest, grant_vector,
+                grant_vector_digest, budget_id, phase, result_binding_digest, intent_id
+           FROM fixture_operation WHERE id = $1`, [scope.operationId])).rows, 'continued-operation-not-found'));
+      if (op.campaignId !== scope.campaignId || op.ownerId !== scope.ownerId || op.reservedMissionId !== scope.missionId || op.sceneId !== sceneId
+        || op.budgetId !== prior.budgetId || op.intentId !== intentId) throw new JourneySeedError('continued-operation-identity-mismatch');
+      if (op.baseViewCanonical !== canonicalKnowledgeViewText(view)) throw new JourneySeedError('continued-view-mismatch');
+      if (op.grantVector !== JSON.stringify(grants)) throw new JourneySeedError('continued-grants-mismatch');
+      if (op.phase !== 'running' || receipt.operation.id !== op.id) throw new JourneySeedError('continued-operation-phase');
+      verifyBudget(await readBudget(s), prior.budgetId, false);
+      return op;
+    });
+    const ctx: MissionCtx = { ...prior, scope, view, sceneId, grants, composed: prior.composed };
+    const stage = await inspect(ctx);
+    if (stage.stageId !== receipt.stage.id) throw new JourneySeedError('inspect-stage-id-mismatch');
+    if (stage.fence !== 0 || receipt.stage.fence !== 0) throw new JourneySeedError('inspect-stage-fence-not-zero');
+    if (stage.state !== 'open' || stage.pending) throw new JourneySeedError('inspect-stage-not-open');
+    return {
+      from, intentId, key: { originalId: intentId, expectedRequestDigest: request.digest }, request, reservationCanonical: reservation.canonical,
+      receipt, operation, stage, ctx,
+    };
+  }
+
+  return {
+    reserveReference, admitReference, reserveOpening, admitOpening, openMission, ensureBudget, budgetIdOf, allocator,
+    invoke, consult, prepareScene, publishPrepared, publish, continueMission,
+  };
 }
