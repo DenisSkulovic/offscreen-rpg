@@ -1,5 +1,6 @@
 'use client';
 
+import { useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { flattenUniqueById } from '@/src/shared/api/list-page';
@@ -15,18 +16,32 @@ function featuredKicker(total: number): string {
   return 'One of your stories';
 }
 
-export function LiveStoryList({ viewerId }: { viewerId: string }) {
+/**
+ * Single list query owner. Each mount owns its own flight guard so a rapid
+ * second explicit request cannot start a second page fetch.
+ */
+export function useLiveStoryList(viewerId: string) {
   const owner = useWebOwner();
   const capture = owner.renderCapture;
-  const {
-    data,
-    error,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-    isPending,
-  } = useInfiniteQuery(storiesListInfiniteOptions(capture, viewerId));
-  const items = flattenUniqueById(data?.pages);
+  const query = useInfiniteQuery(storiesListInfiniteOptions(capture, viewerId));
+  const items = flattenUniqueById(query.data?.pages);
+  const flight = useRef(false);
+  const { fetchNextPage } = query;
+  const loadNext = useCallback(async () => {
+    if (flight.current) return;
+    flight.current = true;
+    try {
+      await fetchNextPage();
+    } finally {
+      flight.current = false;
+    }
+  }, [fetchNextPage]);
+  return { query, items, loadNext };
+}
+
+export function LiveStoryList({ viewerId }: { viewerId: string }) {
+  const { query, items, loadNext } = useLiveStoryList(viewerId);
+  const { error, hasNextPage, isFetchingNextPage, isPending } = query;
   const pending = isPending || isFetchingNextPage;
   const verifiedEmpty = !isPending && !error && items.length === 0;
   const [featured, ...rest] = items;
@@ -111,7 +126,7 @@ export function LiveStoryList({ viewerId }: { viewerId: string }) {
             if (isFetchingNextPage) {
               return;
             }
-            void fetchNextPage();
+            void loadNext();
           }}
         >
           Older stories

@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryKeys } from '@/src/shared/api/query-keys';
@@ -12,7 +19,7 @@ import {
   makeFetchStub,
   markedResponse,
 } from '@/src/test/web-owner-fixture';
-import { LiveStoryList } from './live-story-list';
+import { LiveStoryList, useLiveStoryList } from './live-story-list';
 
 const viewerId = 'viewer-list';
 const olderId = '22222222-2222-4222-8222-222222222222';
@@ -273,5 +280,70 @@ describe('LiveStoryList useInfiniteQuery', () => {
       ).toBeInTheDocument();
     });
     expect(pages).toBe(1);
+  });
+});
+
+describe('useLiveStoryList', () => {
+  it('dedupes rows and one fetch for rapid loadNext calls', async () => {
+    const owner = makeBoundOwner();
+    let pages = 0;
+    installList(owner, async () => {
+      pages += 1;
+      await new Promise((r) => setTimeout(r, 40));
+      return {
+        body: {
+          items: [
+            {
+              id: fixtureIds.storyId,
+              title: 'Dup',
+              storyteller: null,
+              status: 'active',
+            },
+            {
+              id: olderId,
+              title: 'Older live',
+              storyteller: null,
+              status: 'active',
+            },
+          ],
+          nextBefore: null,
+        },
+      };
+    });
+    owner.queryClient.setQueryData(queryKeys.storiesList(viewerId), {
+      pages: [
+        {
+          items: [
+            {
+              id: fixtureIds.storyId,
+              title: 'Newest live',
+              storyteller: null,
+              status: 'active',
+            },
+          ],
+          nextBefore: olderId,
+        },
+      ],
+      pageParams: [null],
+    });
+    const { result } = renderHook(() => useLiveStoryList(viewerId), {
+      wrapper: ({ children }) => (
+        <OwnerFenceContext.Provider value={owner.fence}>
+          <QueryClientProvider client={owner.queryClient}>
+            {children}
+          </QueryClientProvider>
+        </OwnerFenceContext.Provider>
+      ),
+    });
+    await act(async () => {
+      void result.current.loadNext();
+      void result.current.loadNext();
+    });
+    await waitFor(() => expect(result.current.items).toHaveLength(2));
+    expect(pages).toBe(1);
+    expect(result.current.items.map((i) => i.title)).toEqual([
+      'Newest live',
+      'Older live',
+    ]);
   });
 });
