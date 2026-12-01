@@ -1,12 +1,26 @@
-// D06 E1 fixed qualification runner (14 T03; CONSTRUCTION 5.1, 5.2, 5.3). Not a test file: nothing runs on import and
-// the ordinary test glob never matches it. The runner accepts an injected scenario function (offline harness
-// tests); a real CLI would dynamically import only the fixed suite module after strict authorization, which is not
-// implemented here (15/16 own those modules, absent until landed). No module path is accepted from the CLI.
+// D06 E1 fixed qualification runner and CLI (14 T03; CONSTRUCTION 5.1, 5.2, 5.3, 6). Not a test file: nothing runs on
+// import and the ordinary test glob never matches it. Direct execution (and only direct execution) parses the exact
+// documented arguments and runs the SQL-only suite through the fixed table below; transport/recovery/joint are
+// unavailable here and fail closed before any effect. No module path is accepted from the CLI.
 import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
 import * as nodeFs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
-import { readLeaseRecord } from './story-execution-fixture/target.mjs';
+import process from 'node:process';
+import { setTimeout as nodeSetTimeout } from 'node:timers';
+import { URL, fileURLToPath } from 'node:url';
+import {
+  admitTarget,
+  defaultProc,
+  readLeaseRecord,
+  validateManifest,
+} from './story-execution-fixture/target.mjs';
+import { installDatabase } from './story-execution-fixture/database.mjs';
+import {
+  boundedCall,
+  createCredentialSnapshot,
+} from './story-execution-fixture/cli-custody.mjs';
 
 export const SUITE_MODULES = Object.freeze({
   sql: './story-execution-fixture/sql-suite.mjs',
@@ -392,4 +406,589 @@ export async function runAuthorized({
   const res = shutdown === null ? { quiescent: true } : await shutdown();
   if (failure !== null) throw failure;
   if (res.quiescent !== true) throw new Error('runner: unresolved remote Run');
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// CLI (CONSTRUCTION 5.1). Everything below is inert on import. `runCli` receives every effectful seam as an
+// explicit adapter set (see story-execution-fixture/cli-adapters.mjs for the real one, loaded only on direct run).
+// ---------------------------------------------------------------------------------------------------------------
+
+export class CliRefusal extends Error {
+  constructor(code) {
+    super(code);
+    this.name = 'CliRefusal';
+    this.code = code;
+  }
+}
+const cliRefuse = (code) => {
+  throw new CliRefusal(code);
+};
+
+export const SUITE_CEILING_MS = 30 * 60_000;
+export const SCENARIO_CEILING_MS = 12 * 60_000;
+const MANIFEST_MAX_BYTES = 65_536;
+const UUID_V4 =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const SHA40 = /^[0-9a-f]{40}$/;
+// Names that must never reach this process: provider credentials and ambient database coordinates.
+const FORBIDDEN_ENV =
+  /^(ANTHROPIC|OPENAI|GEMINI|GOOGLE_API|MISTRAL|COHERE|OPENROUTER|XAI|GROQ|DEEPSEEK|TOGETHER|FIREWORKS|REPLICATE|AZURE_OPENAI|DATABASE_URL|PG[A-Z]*)(_|$)/;
+
+const VALUE_FLAGS = Object.freeze([
+  ['--suite', 'suite'],
+  ['--source-sha', 'sourceSha'],
+  ['--run-id', 'runId'],
+  ['--manifest', 'manifest'],
+]);
+
+/**
+ * Strict parse of exactly `--suite S --authorize-disposable --source-sha H --run-id U --manifest P` (any order).
+ * Missing, duplicate, unknown, positional, `--flag=value`, value-less or malformed arguments refuse. Pure.
+ */
+export function parseCliArgs(argv) {
+  if (!Array.isArray(argv) || argv.some((a) => typeof a !== 'string'))
+    cliRefuse('args-shape');
+  const seen = new Map();
+  let authorize = 0;
+  for (let i = 0; i < argv.length; i += 1) {
+    const flag = argv[i];
+    if (flag === '--authorize-disposable') {
+      authorize += 1;
+      continue;
+    }
+    const entry = VALUE_FLAGS.find(([name]) => name === flag);
+    if (entry === undefined) cliRefuse('args-unknown');
+    if (seen.has(entry[1])) cliRefuse('args-duplicate');
+    const value = argv[i + 1];
+    if (value === undefined || value.startsWith('--') || value === '')
+      cliRefuse('args-value-missing');
+    seen.set(entry[1], value);
+    i += 1;
+  }
+  if (authorize > 1) cliRefuse('args-duplicate');
+  if (authorize !== 1) cliRefuse('args-missing-authorization');
+  for (const [, key] of VALUE_FLAGS)
+    if (!seen.has(key)) cliRefuse('args-missing');
+  const out = Object.fromEntries(seen);
+  if (!Object.hasOwn(SUITE_MODULES, out.suite)) cliRefuse('args-suite');
+  if (!SHA40.test(out.sourceSha)) cliRefuse('args-source-sha');
+  if (!UUID_V4.test(out.runId)) cliRefuse('args-run-id');
+  if (
+    !path.isAbsolute(out.manifest) ||
+    path.normalize(out.manifest) !== out.manifest ||
+    out.manifest.includes('\0')
+  )
+    cliRefuse('args-manifest-path');
+  return Object.freeze({ ...out, authorizeDisposable: true });
+}
+
+/** True only when this very file is the Node entry script (never on import, never under the test runner). */
+export function isDirectExecution({
+  metaUrl = import.meta.url,
+  argv1 = process.argv[1],
+  realpath = nodeFs.realpathSync,
+} = {}) {
+  if (typeof argv1 !== 'string' || argv1 === '') return false;
+  try {
+    return realpath(argv1) === realpath(fileURLToPath(metaUrl));
+  } catch {
+    return false;
+  }
+}
+
+/** Protected owner-only regular non-symlink manifest read; the parsed object is returned, never the path's content. */
+export function readProtectedManifest({ fs, file, uid }) {
+  let st;
+  try {
+    st = fs.lstatSync(file);
+  } catch {
+    return cliRefuse('manifest-unreadable');
+  }
+  if (st.isSymbolicLink() || !st.isFile()) cliRefuse('manifest-not-regular');
+  if ((st.mode & 0o777) !== 0o600) cliRefuse('manifest-mode');
+  if (st.uid !== uid) cliRefuse('manifest-owner');
+  if (st.size > MANIFEST_MAX_BYTES) cliRefuse('manifest-size');
+  let real;
+  try {
+    real = fs.realpathSync(file);
+  } catch {
+    return cliRefuse('manifest-unreadable');
+  }
+  if (real !== file) cliRefuse('manifest-symlink-path');
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return cliRefuse('manifest-malformed');
+  }
+}
+
+const IDENTITY_QUERY = `SELECT (SELECT system_identifier::text FROM pg_control_system()) AS "systemIdentifier",
+  current_setting('server_version_num')::int AS "serverVersion",
+  host(inet_server_addr()) AS "host", inet_server_port() AS "port",
+  current_database() AS "database",
+  (SELECT oid::int FROM pg_database WHERE datname = current_database()) AS "databaseOid",
+  (SELECT oid::int FROM pg_roles WHERE rolname = current_user) AS "migrationRoleOid",
+  (SELECT oid::int FROM pg_roles WHERE rolname = $1::text) AS "runtimeRoleOid",
+  extract(epoch FROM pg_postmaster_start_time())::text AS "postmasterStart",
+  (SELECT count(*)::int FROM pg_stat_activity
+     WHERE datid = (SELECT oid FROM pg_database WHERE datname = current_database())
+       AND pid <> pg_backend_pid()) AS "otherSessions"`;
+
+/** Read-only catalog identity over the migration session, in the shape `admitTarget` compares. */
+async function readDbIdentity(makeClient, runtimeRole) {
+  const client = await makeClient('migration');
+  try {
+    const res = await client.query(IDENTITY_QUERY, [runtimeRole]);
+    const row = res?.rows?.[0];
+    if (row === undefined) return cliRefuse('db-identity-unreadable');
+    return row;
+  } finally {
+    await client.end();
+  }
+}
+
+function assertSourceEvidence(ev, sourceSha) {
+  if (
+    ev?.head !== sourceSha ||
+    ev.clean !== true ||
+    ev.installFrozen !== true ||
+    typeof ev.node !== 'string' ||
+    typeof ev.pg !== 'string' ||
+    !/^[0-9a-f]{64}$/.test(ev.artifacts?.closureSha256 ?? '') ||
+    !/^[0-9a-f]{64}$/.test(ev.artifacts?.lockSha256 ?? '')
+  )
+    cliRefuse('source-identity');
+  return Object.freeze({
+    head: ev.head,
+    clean: true,
+    installFrozen: true,
+    node: ev.node,
+    pg: ev.pg,
+    closureSha256: ev.artifacts.closureSha256,
+    lockSha256: ev.artifacts.lockSha256,
+    workspacePackages: ev.artifacts.workspacePackages ?? 0,
+    externalPackages: ev.artifacts.externalPackages ?? 0,
+  });
+}
+
+/**
+ * Admit, set up, compose and run ONE sql suite. Returns the safe receipt; throws on any refusal, scenario failure,
+ * unresolved cleanup or a run that never invoked the fixed suite. Order (nothing mutates before the lease):
+ * args -> native refusal -> protected manifest -> manifest/CLI agreement -> env + source identity -> fixed
+ * module load -> admitTarget (files, DB identity, lease, journal) -> installDatabase -> runtime pool -> composition
+ * -> fixed suite run -> tracked shutdown -> truthful lease phase.
+ */
+export async function runCli(argv, adapters) {
+  if (adapters === null || typeof adapters !== 'object')
+    throw new TypeError('runCli: adapters required');
+  const args = parseCliArgs(argv);
+  // Native transport, recovery and joint composition are not part of this launcher: fail closed with no effect.
+  if (args.suite !== 'sql') cliRefuse('native-suite-unavailable');
+  const fs = adapters.fs;
+  const proc = adapters.proc ?? defaultProc(fs);
+  const uid = proc.uid();
+  const manifestObject = readProtectedManifest({
+    fs,
+    file: args.manifest,
+    uid,
+  });
+  if (manifestObject?.runId !== args.runId)
+    cliRefuse('manifest-run-id-mismatch');
+  if (manifestObject.sourceSha !== args.sourceSha)
+    cliRefuse('manifest-source-sha-mismatch');
+  if (manifestObject.suite !== args.suite) cliRefuse('manifest-suite-mismatch');
+  validateManifest(manifestObject, {
+    suite: args.suite,
+    native: false,
+    authorizeDisposable: args.authorizeDisposable,
+    home: adapters.home,
+    checkout: adapters.checkout,
+  });
+  for (const name of Object.keys(adapters.env ?? {}))
+    if (FORBIDDEN_ENV.test(name)) cliRefuse('env-forbidden');
+  const source = assertSourceEvidence(
+    await adapters.verifySource({
+      checkout: adapters.checkout,
+      sourceSha: args.sourceSha,
+    }),
+    args.sourceSha,
+  );
+
+  // Fixed dispatch: the module comes only from SUITE_MODULES; loading it is itself effect-free (nothing runs on import).
+  const specifier = suiteModuleFor(args.suite);
+  const suiteModule = await adapters.importModule(
+    new URL(specifier, import.meta.url).href,
+  );
+  const suiteRun = suiteModule?.run;
+  if (typeof suiteRun !== 'function') cliRefuse('suite-run-missing');
+  // Resolve the rest of the executable module graph (composition, faults, db) now: still no connection, lease or
+  // mutation, so a module-graph failure can never surface after the database has been touched.
+  await adapters.preloadModules();
+
+  const startedAt = adapters.now();
+  const pgm = manifestObject.postgres;
+  // Credential custody (H03): each protected URL file is read once, here, and never reopened by path afterwards.
+  const credentials = createCredentialSnapshot({
+    fs,
+    postgres: pgm,
+    uid,
+  });
+  const cfs = credentials.fs;
+  const makeClient = (role) => {
+    if (role !== 'migration') throw new CliRefusal('client-role');
+    return adapters.makeClient(role, {
+      connectionString: credentials.connectionString('migration'),
+    });
+  };
+  let admittedIdentity = null;
+  const admission = await admitTarget({
+    manifestObject,
+    suite: args.suite,
+    native: false,
+    authorizeDisposable: args.authorizeDisposable,
+    deps: {
+      fs: cfs,
+      proc,
+      home: adapters.home,
+      checkout: adapters.checkout,
+      readDbIdentity: async () => {
+        admittedIdentity = await readDbIdentity(makeClient, pgm.runtimeRole);
+        return admittedIdentity;
+      },
+    },
+  });
+  const { journal } = admission;
+  const lease = createLeaseAdapter({
+    leasePath: admission.manifest.leasePath,
+    uid,
+    fs: cfs,
+  });
+  const background = [];
+  const resources = { db: null, composition: null, controller: null };
+  const abort = new globalThis.AbortController();
+  const timers = {
+    setTimer: adapters.setTimer,
+    clearTimer: adapters.clearTimer,
+  };
+  const scenario = { promise: null, settled: false };
+  const cleanup = { end: null };
+  const unresolved = new Set();
+  let invoked = 0;
+  // ONE cleanup observation window for the whole run, opened by the first bounded wait of any kind (the drain that
+  // runAuthorized performs on every path, the deadline path, or shutdown): later waits only consume what is left.
+  const openCleanup = () => {
+    cleanup.end ??= adapters.now() + CLEANUP_DEADLINE_MS;
+  };
+  const remaining = () => {
+    openCleanup();
+    return Math.max(0, cleanup.end - adapters.now());
+  };
+  const bounded = async (name, fn) => {
+    const r = await boundedCall(fn, remaining(), timers);
+    if (r.state !== 'ok') unresolved.add(`${name}:${r.state}`);
+    return r.state;
+  };
+
+  /**
+   * Settle every owned local actor within ONE 60s observation bound. Each action is attempted independently of
+   * the others; a timeout or failure is recorded as unresolved and is never reported as settlement.
+   */
+  async function settleOwned() {
+    openCleanup();
+    try {
+      abort.abort();
+    } catch {
+      unresolved.add('abort:failed');
+    }
+    try {
+      resources.controller?.abort();
+    } catch {
+      unresolved.add('latch:failed');
+    }
+    if (scenario.promise !== null && !scenario.settled)
+      await bounded('scenario', () => scenario.promise);
+    if (resources.controller)
+      await bounded('borrowers', () => resources.controller.drain());
+    if (resources.composition)
+      await bounded('composition', () => resources.composition.close());
+    if (resources.db) await bounded('database', () => resources.db.close());
+  }
+
+  async function settleAfterSetupFailure() {
+    await settleOwned();
+    try {
+      await lease.markUnresolved(Math.max(1, unresolved.size));
+    } catch {
+      /* lease stays 'admitted': never reusable either way */
+    }
+  }
+
+  async function verifyRuntimeIdentity(db) {
+    let rt;
+    try {
+      rt = await adapters.readRuntimeIdentity(db);
+    } catch {
+      return cliRefuse('runtime-identity-unavailable');
+    }
+    if (rt === null || typeof rt !== 'object')
+      return cliRefuse('runtime-identity-unavailable');
+    const want = {
+      database: pgm.database,
+      user: pgm.runtimeRole,
+      databaseOid: pgm.databaseOid,
+      runtimeRoleOid: pgm.runtimeRoleOid,
+      host: pgm.host,
+      port: pgm.port,
+      serverVersion: pgm.serverVersion,
+      postmasterStart: admittedIdentity?.postmasterStart,
+    };
+    if (
+      typeof want.postmasterStart !== 'string' ||
+      admittedIdentity.databaseOid !== pgm.databaseOid ||
+      JSON.stringify(
+        Object.fromEntries(Object.keys(want).map((k) => [k, rt[k]])),
+      ) !== JSON.stringify(want)
+    )
+      cliRefuse('runtime-identity-mismatch');
+    journal.outcome(
+      journal.intent('runtime-identity', {
+        databaseOid: want.databaseOid,
+        runtimeRoleOid: want.runtimeRoleOid,
+        port: want.port,
+        serverVersion: want.serverVersion,
+      }),
+      'runtime-identity',
+      { ok: true },
+    );
+  }
+
+  async function buildScenario() {
+    try {
+      journal.outcome(
+        journal.intent('source-identity', source),
+        'source-identity',
+        {
+          ok: true,
+        },
+      );
+      const installed = await installDatabase({
+        admission,
+        deps: {
+          makeClient,
+          applyMigrations: adapters.applyMigrations,
+          migrationsFolder: adapters.migrationsFolder,
+          fs: cfs,
+        },
+      });
+      const db = await adapters.createDatabase(
+        installed.runtimeConfig(),
+        (error) => background.push(String(error?.name ?? 'Error')),
+      );
+      resources.db = db;
+      await verifyRuntimeIdentity(db);
+      const scenarioMs = Math.min(
+        SCENARIO_CEILING_MS,
+        SUITE_CEILING_MS - (adapters.now() - startedAt),
+      );
+      if (!(scenarioMs > 0)) cliRefuse('suite-ceiling');
+      const deadlineMs = adapters.now() + scenarioMs;
+      const scenarioId = `sql-${args.runId}`;
+      const controller = await adapters.createFaultController({
+        journal,
+        scenarioId,
+        deadlineMs,
+        suite: args.suite,
+      });
+      resources.controller = controller;
+      const composition = await adapters.composeFixture({
+        admission,
+        db,
+        journal,
+        controller,
+        scenarioId,
+        namespaceAdmission: null,
+        bundleReceipt: null,
+      });
+      resources.composition = composition;
+      const ctx = await adapters.createScenarioContext({
+        composition,
+        suite: args.suite,
+        scenarioId,
+        deadlineMs,
+        signal: abort.signal,
+        custody: null,
+      });
+      // runAuthorized drains through this facade: the drain is observed within the cleanup bound, never indefinite.
+      const facade = Object.freeze({
+        assertConsumed: () => controller.assertConsumed(),
+        abort: () => controller.abort(),
+        drain: async () => {
+          await bounded('borrowers', () => controller.drain());
+        },
+      });
+      return {
+        ctx,
+        controller: facade,
+        scenarioMs,
+        extras: null,
+        shutdown: shutdownOwned,
+      };
+    } catch (error) {
+      await settleAfterSetupFailure();
+      throw error;
+    }
+  }
+
+  /** Quiescent only if the actual scenario and every owned borrower settled; journal and lease say the same thing. */
+  async function shutdownOwned() {
+    await settleOwned();
+    const quiescent = unresolved.size === 0;
+    try {
+      journal.outcome(journal.intent('shutdown', { owned: 4 }), 'shutdown', {
+        quiescent,
+        unresolved: unresolved.size,
+      });
+    } catch {
+      return markLease(false);
+    }
+    return markLease(quiescent);
+  }
+  async function markLease(quiescent) {
+    try {
+      if (quiescent) await lease.markQuiescent();
+      else await lease.markUnresolved(Math.max(1, unresolved.size));
+    } catch {
+      return { quiescent: false };
+    }
+    return { quiescent };
+  }
+
+  let built = null;
+  const guardedRun = async (ctx) => {
+    invoked += 1;
+    const running = (async () => suiteRun(ctx))();
+    scenario.promise = running.then(
+      () => {
+        scenario.settled = true;
+      },
+      () => {
+        scenario.settled = true;
+      },
+    );
+    let timer = null;
+    const deadline = new Promise((resolve) => {
+      timer = adapters.setTimer(() => resolve('deadline'), built.scenarioMs);
+    });
+    let outcome;
+    try {
+      outcome = await Promise.race([running.then(() => 'done'), deadline]);
+    } finally {
+      adapters.clearTimer(timer);
+    }
+    if (outcome === 'deadline') {
+      // Latch admission closed, signal cancellation and release barriers now; the cleanup bound starts here and the
+      // actual scenario/borrower settlement is observed (not assumed) in shutdown.
+      openCleanup();
+      abort.abort();
+      resources.controller.abort();
+      throw new Error('runner: scenario deadline');
+    }
+  };
+
+  try {
+    await runAuthorized({
+      suite: args.suite,
+      authorizeDisposable: args.authorizeDisposable,
+      admission,
+      run: guardedRun,
+      buildScenario: async () => {
+        built = await buildScenario();
+        return built;
+      },
+    });
+    if (invoked !== 1) cliRefuse('suite-not-invoked');
+    if (background.length > 0)
+      throw new Error('runner: background database error');
+    return Object.freeze({
+      ok: true,
+      suite: args.suite,
+      runId: args.runId,
+      sourceSha: args.sourceSha,
+      artifactClosureSha256: source.closureSha256,
+      journalLastHash: journal.lastHash,
+      claims:
+        'sql suite executed on a disposable database; no native, no A-gate and no owner acceptance claimed',
+    });
+  } finally {
+    journal.close();
+  }
+}
+
+const redact = (text) =>
+  String(text)
+    .replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, '<url>')
+    .slice(0, 300);
+
+/** Direct-execution wrapper: exit code is the only success signal; errors print a redacted one-line reason. */
+export async function main(argv, adapterFactory, io = process) {
+  try {
+    parseCliArgs(argv); // refuse a bad command line before any adapter module is even loaded
+    const receipt = await runCli(argv, await adapterFactory());
+    io.stdout.write(`${JSON.stringify(receipt)}\n`);
+    return 0;
+  } catch (error) {
+    const code =
+      /Refusal$/.test(error?.name ?? '') && typeof error.code === 'string'
+        ? `${error.name}:${error.code}`
+        : `${error?.name ?? 'Error'}: ${redact(error?.message)}`;
+    io.stderr.write(`story-execution-qualification FAILED: ${code}\n`);
+    return 1;
+  }
+}
+
+/**
+ * Direct-entry bootstrap. Deliberately NOT a top-level await: the real adapters load composition.mjs, which imports
+ * this module back; an entry module that awaited them while still evaluating could never finish (ESM cycle through a
+ * pending top-level await). The caller attaches this non-awaited continuation instead. Exit status is set explicitly;
+ * a forced, unref'd exit follows so a failed or unresolved cleanup that left live handles can neither hang nor pass.
+ */
+export function startDirect({
+  argv,
+  adapterFactory,
+  io = process,
+  exit = (code) => process.exit(code),
+  forceExitMs = 5000,
+  setTimer = nodeSetTimeout,
+}) {
+  const finish = (code) => {
+    io.exitCode = code;
+    setTimer(() => exit(code), forceExitMs).unref?.();
+    return code;
+  };
+  return main(argv, adapterFactory, io).then(finish, (error) => {
+    try {
+      io.stderr.write(
+        `story-execution-qualification FAILED: bootstrap ${redact(error?.message)}\n`,
+      );
+    } catch {
+      /* nothing left to report to; the exit status still says failed */
+    }
+    return finish(1);
+  });
+}
+
+if (isDirectExecution()) {
+  void startDirect({
+    argv: process.argv.slice(2),
+    adapterFactory: async () => {
+      const mod = await import('./story-execution-fixture/cli-adapters.mjs');
+      return mod.createDefaultAdapters({
+        checkout: path.resolve(
+          path.dirname(fileURLToPath(import.meta.url)),
+          '../../..',
+        ),
+        home: os.homedir(),
+      });
+    },
+  });
 }
