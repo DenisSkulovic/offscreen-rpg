@@ -1386,6 +1386,103 @@ export function makeExitReceipt(
   return { ...input, manifestDigest: manifest.manifestDigest };
 }
 
+// --- Stopped-holder checkpoint (R12-04 a): worker -> supervisor, finite and strictly validated. ---
+
+export const CHECKPOINT_FORMAT = 'library.native-checkpoint.v1' as const;
+export const MAX_CHECKPOINT_BYTES = 4 * 1024;
+const CHECKPOINT_TEXT_RE = /^[\x20-\x7e]{1,256}$/;
+
+export type NativeCheckpoint = Readonly<{
+  format: typeof CHECKPOINT_FORMAT;
+  selection: Readonly<{ kind: 'case' | 'group'; id: string }>;
+  /** Worker phase that produced it; a checkpoint is only ever produced by the first (run) worker. */
+  phase: 'run';
+  /** Exact original recovery key (never rewritten for the fresh worker). */
+  key: string;
+  /** Namespace/identity the key belongs to. */
+  namespace: string;
+  /** Digest of the SQL state captured after the first effect settled. */
+  sqlStateDigest: string;
+  /** Executor that produced the checkpoint and later has an observed exit receipt. */
+  executorId: string;
+  originDelta: number;
+}>;
+
+/** Strict, size-capped parse of an untrusted checkpoint (worker message, env or retained receipt). */
+export function parseCheckpoint(raw: unknown): NativeCheckpoint {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return refuse('checkpoint-malformed', 'checkpoint root');
+  let size: number;
+  try { size = Buffer.byteLength(JSON.stringify(raw), 'utf8'); } catch { return refuse('checkpoint-malformed', 'checkpoint not serializable'); }
+  if (size > MAX_CHECKPOINT_BYTES) return refuse('checkpoint-oversized', 'checkpoint exceeds the finite cap');
+  const o = raw as Record<string, unknown>;
+  assertExactKeys(o, ['format', 'selection', 'phase', 'key', 'namespace', 'sqlStateDigest', 'executorId', 'originDelta'], 'checkpoint');
+  if (o.format !== CHECKPOINT_FORMAT || o.phase !== 'run') return refuse('checkpoint-malformed', 'checkpoint format/phase');
+  const sel = o.selection;
+  if (typeof sel !== 'object' || sel === null || Array.isArray(sel)) return refuse('checkpoint-malformed', 'checkpoint selection');
+  assertExactKeys(sel as Record<string, unknown>, ['kind', 'id'], 'checkpoint.selection');
+  const { kind, id } = sel as Record<string, unknown>;
+  if ((kind !== 'case' && kind !== 'group') || typeof id !== 'string' || !CHECKPOINT_TEXT_RE.test(id)) {
+    return refuse('checkpoint-malformed', 'checkpoint selection fields');
+  }
+  if (typeof o.key !== 'string' || !CHECKPOINT_TEXT_RE.test(o.key)) return refuse('checkpoint-malformed', 'checkpoint key');
+  if (typeof o.namespace !== 'string' || !CHECKPOINT_TEXT_RE.test(o.namespace)) return refuse('checkpoint-malformed', 'checkpoint namespace');
+  parseSha256(o.sqlStateDigest, 'checkpoint.sqlStateDigest');
+  parseUuid(o.executorId, 'checkpoint.executorId');
+  if (typeof o.originDelta !== 'number' || !Number.isSafeInteger(o.originDelta) || o.originDelta < 0 || o.originDelta > 1_000_000) {
+    return refuse('checkpoint-malformed', 'checkpoint originDelta');
+  }
+  return {
+    format: CHECKPOINT_FORMAT, selection: { kind, id }, phase: 'run', key: o.key, namespace: o.namespace,
+    sqlStateDigest: o.sqlStateDigest as string, executorId: o.executorId as string, originDelta: o.originDelta,
+  };
+}
+
+/**
+ * Pure refusal gate before any recovery effect (supervisor resume AND the recovery worker): the retained
+ * receipt must hold a strict checkpoint for exactly this selection, whose executor has an OBSERVED exit
+ * receipt in the retained journal of this manifest, and no recovery worker may have started already.
+ */
+export function assertResumeCheckpoint(input: Readonly<{
+  manifest: NativeManifest; journal: NativeJournal; receipt: unknown; selection: Readonly<{ kind: string; id: string }>;
+  /** True when called by the recovery worker whose own resume phase is already open in the journal. */
+  recoveryWorkerOpen?: boolean;
+}>): NativeCheckpoint {
+  const { manifest, journal, selection } = input;
+  const receipt = input.receipt as { selection?: { kind?: unknown; id?: unknown }; status?: unknown; reason?: unknown; checkpoint?: unknown } | undefined;
+  if (journal.manifestDigest !== manifest.manifestDigest || journal.nonce !== manifest.nonce || journal.sourceSha !== manifest.sourceSha) {
+    return refuse('journal-mismatch', 'journal does not belong to this manifest');
+  }
+  if (journal.holderUnknown) return refuse('holder-unknown', 'no recovery after an unobserved holder exit');
+  if (receipt === undefined || receipt === null || typeof receipt !== 'object') return refuse('checkpoint-missing', 'no retained receipt');
+  if (receipt.selection?.kind !== selection.kind || receipt.selection?.id !== selection.id) {
+    return refuse('selection-mismatch', 'receipt selection differs from the requested selection');
+  }
+  if (receipt.checkpoint === undefined) return refuse('checkpoint-missing', 'retained receipt has no checkpoint');
+  const checkpoint = parseCheckpoint(receipt.checkpoint);
+  if (checkpoint.selection.kind !== selection.kind || checkpoint.selection.id !== selection.id) {
+    return refuse('checkpoint-mismatch', 'checkpoint selection differs');
+  }
+  if (receipt.status !== 'HOLD' || receipt.reason !== 'checkpoint-recorded') return refuse('checkpoint-not-pending', 'receipt is not awaiting recovery');
+  const exit = journal.executors.find((e) => e.executorId === checkpoint.executorId);
+  if (exit === undefined || exit.phase !== 'run' || exit.manifestDigest !== manifest.manifestDigest) {
+    return refuse('checkpoint-exit-unobserved', 'checkpoint executor has no observed exit receipt');
+  }
+  const resumes = journal.phases.filter((p) => p.phase === 'resume');
+  const runs = journal.phases.filter((p) => p.phase === 'run');
+  const last = journal.phases[journal.phases.length - 1];
+  if (runs.length !== 1 || runs[0]!.endedAt === undefined) return refuse('holder-unknown', 'first worker phase is not closed');
+  if (input.recoveryWorkerOpen === true) {
+    // the recovery worker's own phase is the single open last phase, after the closed first phase
+    if (resumes.length !== 1 || last === undefined || last !== resumes[0] || last.endedAt !== undefined || journal.phases[journal.phases.length - 2] !== runs[0]) {
+      return refuse('journal-phase-mismatch', 'recovery worker is not the single open phase after the closed first phase');
+    }
+  } else {
+    if (resumes.length > 0) return refuse('recovery-already-attempted', 'a recovery worker already started for this allocation');
+    if (last !== runs[0]) return refuse('holder-unknown', 'first worker phase is not the last closed phase');
+  }
+  return checkpoint;
+}
+
 /** Atomic private journal write: temp + rename, mode 0600, never through a symlink. */
 export function writeJournalAtomic(journalPath: string, journal: NativeJournal): void {
   if (!path.isAbsolute(journalPath)) refuse('journal-path-relative', 'journal path must be absolute');

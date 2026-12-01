@@ -24,6 +24,7 @@ const RUNNER_SCRIPT = __filename;
 const WORKER_IPC_ENV = 'OFFSCREEN_LIBRARY_NATIVE_IPC';
 const SESSION_NONCE_ENV = 'OFFSCREEN_LIBRARY_NATIVE_SESSION_NONCE';
 const DEADLINE_EPOCH_ENV = 'OFFSCREEN_LIBRARY_NATIVE_DEADLINE_EPOCH_MS';
+const CHECKPOINT_ENV = 'OFFSCREEN_LIBRARY_NATIVE_CHECKPOINT';
 
 export const RUN_DEADLINE_MS_EXPORT = 45 * 60 * 1000;
 export const BARRIER_DEADLINE_MS_EXPORT = 15_000;
@@ -193,13 +194,26 @@ export function runLocalNodeChildPastDeadline(spawn = nodeSpawn, deadlineMs = 40
  * Start an owned port-forward child and resolve only on its exact forwarding-ready line. Fails on
  * early exit, conflict output or the ready deadline; kills only its own child. No fallback port.
  */
-export function startOwnedPortForward({ spawn = nodeSpawn, command, argv, localPort, servicePort, readyMs = 15_000 }) {
+export function startOwnedPortForward({ spawn = nodeSpawn, command, argv, localPort, servicePort, readyMs = 15_000, killAfterMs = SIGKILL_AFTER_MS_EXPORT }) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, [...argv], { shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
     const ready = `Forwarding from 127.0.0.1:${localPort} -> ${servicePort}`;
     let buffer = '';
     let settled = false;
     let timer;
+    let exited = false;
+    let notifyExit = () => {};
+    const exitObserved = new Promise((r) => { notifyExit = r; });
+    // Stops ONLY this owned child and resolves from its actual exit event; exited:false means the exit was
+    // NOT observed (the caller must HOLD and never launch a next worker over a possibly live forward).
+    const stopOwned = async () => {
+      if (exited) return { exited: true };
+      const waitFor = (ms) => new Promise((r) => { const tm = setTimeout(() => r(false), ms); exitObserved.then(() => { clearTimeout(tm); r(true); }); });
+      try { child.kill('SIGTERM'); } catch { /* already gone */ }
+      if (await waitFor(killAfterMs)) return { exited: true };
+      try { child.kill('SIGKILL'); } catch { /* already gone */ }
+      return { exited: await waitFor(killAfterMs) };
+    };
     const fail = (message) => {
       if (settled) return;
       settled = true;
@@ -214,14 +228,14 @@ export function startOwnedPortForward({ spawn = nodeSpawn, command, argv, localP
       if (!settled && buffer.split('\n').some((line) => line.trim() === ready)) {
         settled = true;
         clearTimeout(timer);
-        resolve({ child, stop: () => child.kill('SIGTERM') });
+        resolve({ child, stop: stopOwned });
       }
     });
     child.stderr.on('data', (chunk) => {
       if (/address already in use|unable to listen|error/i.test(chunk.toString('utf8'))) fail('port-forward-conflict');
     });
     child.on('error', () => fail('port-forward-spawn-error'));
-    child.on('exit', () => fail('port-forward-exited'));
+    child.on('exit', () => { exited = true; notifyExit(); fail('port-forward-exited'); });
   });
 }
 
@@ -553,7 +567,7 @@ export async function bootstrapFixtureSchema({ mode, phase, openSql, schema, pol
  * Journal/receipt/manifest binding checked before anything connects: the worker belongs to this exact
  * manifest, this exact selection, and one currently open phase of the journal.
  */
-export function verifyWorkerBinding({ manifest, journal, receipt, selection, phase }) {
+export function verifyWorkerBinding({ manifest, journal, receipt, selection, phase, checkpointRaw, t, executorId }) {
   if (journal.manifestDigest !== manifest.manifestDigest || journal.nonce !== manifest.nonce || journal.sourceSha !== manifest.sourceSha) {
     throw new WorkerHostError('journal-mismatch', 'journal does not belong to this manifest');
   }
@@ -562,6 +576,18 @@ export function verifyWorkerBinding({ manifest, journal, receipt, selection, pha
   if (!last || last.phase !== phase || last.endedAt !== undefined) throw new WorkerHostError('journal-phase-mismatch', 'worker phase is not the open journal phase');
   const sel = receipt?.selection;
   if (!sel || sel.kind !== selection.kind || sel.id !== selection.id) throw new WorkerHostError('journal-selection-mismatch', 'receipt selection differs from the worker selection');
+  if (selection.custody === 'stopped-holder' && phase === 'resume') {
+    // The recovery worker refuses BEFORE any effect unless the exact retained checkpoint, an OBSERVED exit of its
+    // executor and a fresh executor id are all present; the checkpoint it was handed must be the retained one.
+    if (typeof checkpointRaw !== 'string' || checkpointRaw.length === 0) throw new WorkerHostError('checkpoint-missing');
+    let delivered;
+    try { delivered = JSON.parse(checkpointRaw); } catch { throw new WorkerHostError('checkpoint-malformed'); }
+    const retained = t.assertResumeCheckpoint({ manifest, journal, receipt, selection, recoveryWorkerOpen: true });
+    if (JSON.stringify(t.parseCheckpoint(delivered)) !== JSON.stringify(retained)) throw new WorkerHostError('checkpoint-mismatch', 'delivered checkpoint differs from the retained one');
+    if (retained.executorId === executorId) throw new WorkerHostError('recovery-executor-not-fresh');
+    return retained;
+  }
+  return undefined;
 }
 
 /**
@@ -572,7 +598,9 @@ export function verifyWorkerBinding({ manifest, journal, receipt, selection, pha
 export async function assembleWorkerHost(c) {
   const { mods, parsed, selection, manifest, journal, receipt, env, d } = c;
   const { t, j } = mods;
-  verifyWorkerBinding({ manifest, journal, receipt, selection, phase: parsed.phase });
+  const checkpoint = verifyWorkerBinding({
+    manifest, journal, receipt, selection, phase: parsed.phase, t, executorId: env[EXECUTOR_ID_ENV], checkpointRaw: env[CHECKPOINT_ENV],
+  });
   const target = t.authorizeTarget(manifest, parsed.phase, { hasJournal: true });
   d.log?.('authorized');
   const { deadline, deadlineEpochMs } = workerRunDeadline(env, d.nowEpochMs(), t.NATIVE_DEADLINES.runMs);
@@ -618,7 +646,7 @@ export async function assembleWorkerHost(c) {
   }
   d.log?.('host');
   return {
-    ...common, host, bootstrap, deadlineEpochMs,
+    ...common, host, bootstrap, deadlineEpochMs, executorId, ...(checkpoint ? { checkpoint } : {}),
     namespaces: { original: describeNamespacesForReceipt(original), swapped: describeNamespacesForReceipt(swapped) },
     close: () => closeWorkerHost({ ledger, database }),
   };
@@ -670,6 +698,8 @@ async function runWorker(parsed) {
     await j.runNativeWorker({
       phase: parsed.phase, selection, sourceSha: ctx.sourceSha, now: ctx.now,
       send: (m) => process.send(m),
+      sessionNonce: parsed.sessionNonce,
+      ...(ctx.executorId ? { executorId: ctx.executorId } : {}), ...(ctx.checkpoint ? { checkpoint: ctx.checkpoint } : {}),
       ...(ctx.host ? { host: ctx.host } : {}), ...(ctx.planHost ? { planHost: ctx.planHost } : {}),
     });
   } catch (error) {
@@ -766,18 +796,24 @@ export async function executeSelection(c) {
     mark('forward-started');
     return f;
   };
-  const runOneWorker = async (workerPhase) => {
+  const runOneWorker = async (workerPhase, extra = {}) => {
     const executorId = deps.newId();
+    // A recovery worker must be a NEW executor; refused before the journal phase opens or anything starts.
+    if (extra.notExecutorId !== undefined && extra.notExecutorId === executorId) return { refused: 'recovery-executor-not-fresh', holdUnknown: false, messages: [] };
+    const remainingMsAtLaunch = typeof deps.remainingMs === 'function' ? deps.remainingMs() : null;
     journal = { ...journal, phases: [...journal.phases, { phase: workerPhase, startedAt: new Date().toISOString() }] };
     saveJournal();
     commands.push(`node test/native-runner.mjs --worker --phase ${workerPhase} ${selection.kind === 'group' ? '--group' : '--case'} ${selection.id}`);
     const forward = needsForward ? await startForward() : null;
     let out;
+    let forwardStopped;
     try {
-      out = await deps.runWorker(workerPhase, executorId);
+      out = await deps.runWorker(workerPhase, executorId, extra.checkpoint === undefined ? {} : { checkpoint: extra.checkpoint });
     } finally {
-      if (forward) forward.stop();
+      // The owned forward must be OBSERVED gone before anything else binds the same port.
+      if (forward) forwardStopped = await forward.stop();
     }
+    const forwardHold = forwardStopped !== undefined && forwardStopped !== null && forwardStopped.exited === false;
     mark(`worker-${workerPhase}-ended`);
     if (!out.result.exited) {
       journal = { ...journal, holderUnknown: true };
@@ -792,13 +828,17 @@ export async function executeSelection(c) {
     journal = { ...journal, phases, executors: [...journal.executors, exitReceipt] };
     saveJournal();
     const closeMsg = out.messages.find((m) => m && m.type === 'worker-close');
-    result.workers.push({ exitReceipt, ok: out.result.ok, reason: out.result.reason, uncertainRemote: out.result.uncertainRemote, close: closeMsg?.outcome ?? null });
+    result.workers.push({ exitReceipt, ok: out.result.ok, reason: out.result.reason, uncertainRemote: out.result.uncertainRemote, close: closeMsg?.outcome ?? null, phase: workerPhase, remainingMsAtLaunch });
     // Worker exit EXIT.hold with an ok:false worker-close outcome is an incomplete shutdown: HOLD, not FAIL.
     const closeHold = out.result.exitCode === EXIT.hold && closeMsg?.outcome?.ok === false;
     // Exit 13 with no close evidence at all: the shutdown is unproven, HOLD unless a discriminator already established FAIL.
     const closeMissing = out.result.exitCode === EXIT.hold && closeMsg === undefined;
-    return { holdUnknown: false, messages: acceptMessages(out.messages), out, exitReceipt, closeHold, closeMissing };
+    return {
+      holdUnknown: false, forwardHold, executorId, messages: acceptMessages(out.messages), out, exitReceipt, closeHold, closeMissing,
+      closeOk: closeMsg?.outcome?.ok === true,
+    };
   };
+  const forwardHoldResult = () => ({ exitCode: EXIT.hold, output: { ...result, status: 'HOLD', reason: 'forward-exit-not-observed' } });
   const doRestart = async (labelPhase) => {
     journal = { ...journal, pendingRestart: true };
     saveJournal();
@@ -822,6 +862,71 @@ export async function executeSelection(c) {
     return { exitCode: exitCodeForStatus(status), output: out };
   };
 
+  /**
+   * Stopped-holder custody (R12-04 a): first worker -> CHECKPOINT -> observed exit receipt (journal) -> ONLY THEN a
+   * fresh worker (new executorId, same allocation, remaining deadline). Any unobserved exit, missing/forged/duplicate/
+   * mismatched checkpoint, unobserved forward stop or exhausted deadline HOLDs and launches no further worker.
+   */
+  async function runStoppedHolder() {
+    const holdNow = (reason, extra = {}) => ({ exitCode: EXIT.hold, output: { ...result, ...extra, status: 'HOLD', reason } });
+    let checkpoint;
+    if (phase === 'resume') {
+      try {
+        checkpoint = t.assertResumeCheckpoint({ manifest, journal, receipt: c.prior, selection });
+      } catch (error) {
+        if (error instanceof t.NativeTargetError) return holdNow(error.code);
+        throw error;
+      }
+      await deps.preflight({ mode: 'manifest' });
+      mark('preflight');
+    } else {
+      await deps.preflight({ mode: 'manifest' });
+      mark('preflight');
+      await deps.migrate();
+      mark('migrate');
+      const first = await runOneWorker('run');
+      if (first.holdUnknown) return holdNow('worker-exit-not-observed');
+      if (first.forwardHold) return holdNow('forward-exit-not-observed');
+      const rcpt = first.messages.find((m) => m.type === 'selection-receipt');
+      if (first.closeHold || first.closeMissing || !first.closeOk) return finalize('HOLD', first.closeHold ? 'worker-close-incomplete' : 'worker-close-evidence-missing', {});
+      if (!first.out.result.ok) return finalize('FAIL', `worker-${first.out.result.reason}`, {});
+      const cps = first.messages.filter((m) => m.type === 'checkpoint');
+      if (cps.length === 0) return finalize('HOLD', rcpt?.receipt?.reason ? `checkpoint-missing:${rcpt.receipt.reason}` : 'checkpoint-missing', { receipt: rcpt?.receipt ?? null });
+      if (cps.length > 1) return finalize('HOLD', 'checkpoint-duplicate', {});
+      if (rcpt) return finalize('HOLD', 'first-worker-not-stopped', { receipt: rcpt.receipt });
+      const [cp] = cps;
+      // IPC identity: the message must carry THIS worker's session nonce and executor id (supervisor-known, never worker-chosen).
+      if (typeof first.out.sessionNonce !== 'string' || cp.nonce !== first.out.sessionNonce || cp.executorId !== first.executorId) return finalize('HOLD', 'checkpoint-forged', {});
+      try {
+        checkpoint = t.parseCheckpoint(cp.checkpoint);
+      } catch (error) {
+        return finalize('HOLD', `checkpoint-invalid:${error?.code ?? 'malformed'}`, {});
+      }
+      if (checkpoint.selection.kind !== selection.kind || checkpoint.selection.id !== selection.id || checkpoint.executorId !== first.executorId) {
+        return finalize('HOLD', 'checkpoint-mismatch', {});
+      }
+      // The stopped-executor receipt is the one the supervisor recorded from the OBSERVED exit of this executor.
+      if (!first.exitReceipt || first.exitReceipt.executorId !== checkpoint.executorId || !journal.executors.some((e) => e.executorId === checkpoint.executorId)) {
+        return finalize('HOLD', 'checkpoint-exit-unobserved', {});
+      }
+      t.writeJournalAtomic(receiptPath, { format: 'library.native-receipt.v1', selection: result.selection, status: 'HOLD', reason: 'checkpoint-recorded', checkpoint });
+      mark('checkpoint-recorded');
+    }
+    // The ONE overall deadline is never renewed: an exhausted remainder launches nothing.
+    if (typeof deps.remainingMs === 'function' && !(deps.remainingMs() > 0)) return holdNow('deadline-exhausted', { checkpoint });
+    const second = await runOneWorker('resume', { checkpoint, notExecutorId: checkpoint.executorId });
+    if (second.refused) return holdNow(second.refused, { checkpoint });
+    if (second.holdUnknown) return holdNow('worker-exit-not-observed', { checkpoint });
+    if (second.forwardHold) return holdNow('forward-exit-not-observed', { checkpoint });
+    const msg = second.messages.find((m) => m.type === 'selection-receipt');
+    const keep = { checkpoint, receipt: msg?.receipt ?? null };
+    if (second.closeHold) return finalize(msg?.receipt?.status === 'FAIL' ? 'FAIL' : 'HOLD', 'worker-close-incomplete', keep);
+    if (second.closeMissing) return finalize(msg?.receipt?.status === 'FAIL' ? 'FAIL' : 'HOLD', 'worker-close-evidence-missing', keep);
+    if (!second.out.result.ok) return finalize('FAIL', `worker-${second.out.result.reason}`, keep);
+    if (!msg) return finalize('HOLD', 'worker-no-receipt', { checkpoint });
+    return finalize(msg.receipt.status, `selection-${msg.receipt.status.toLowerCase()}`, keep);
+  }
+
   if (selection.mode === 'journey') {
     const prior = c.prior ?? {};
     let parts = [...(prior.preRestartSteps ?? [])];
@@ -844,6 +949,7 @@ export async function executeSelection(c) {
       mark('migrate');
       const first = await runOneWorker('run');
       if (first.holdUnknown) return { exitCode: EXIT.hold, output: { ...result, status: 'HOLD', reason: 'worker-exit-not-observed' } };
+      if (first.forwardHold) return forwardHoldResult();
       const seg = first.messages.find((m) => m.type === 'journey-segment' && m.segment === 'pre-restart');
       if (first.closeHold) return finalize('HOLD', 'worker-close-incomplete', { journey: j.assembleJourney(seg ? [...seg.steps] : [], ctxOf()) });
       if (first.closeMissing && !(seg && seg.steps.some((p) => p.status === 'FAIL'))) return finalize('HOLD', 'worker-close-evidence-missing', { journey: j.assembleJourney(seg ? [...seg.steps] : [], ctxOf()) });
@@ -861,6 +967,7 @@ export async function executeSelection(c) {
     }
     const second = await runOneWorker('resume');
     if (second.holdUnknown) return { exitCode: EXIT.hold, output: { ...result, status: 'HOLD', reason: 'worker-exit-not-observed' } };
+    if (second.forwardHold) return forwardHoldResult();
     const post = second.messages.find((m) => m.type === 'journey-segment' && m.segment === 'post-restart');
     const journey = j.assembleJourney([...parts, restartReceipt, ...(post ? post.steps : [])], ctxOf());
     const bad = journey.steps.some((s) => s.status === 'FAIL') || (!second.out.result.ok && !second.closeHold && !second.closeMissing);
@@ -869,12 +976,15 @@ export async function executeSelection(c) {
     return finalize(journey.status === 'PASS' && !bad ? 'PASS' : bad ? 'FAIL' : 'HOLD', journey.status === 'PASS' ? 'journey-complete' : 'journey-not-pass', { journey });
   }
 
+  if (selection.custody === 'stopped-holder') return runStoppedHolder();
+
   // registry cases / stress: one worker, no retained restart, no resume replay
   await deps.preflight({ mode: 'manifest' });
   mark('preflight');
   if (phase === 'run') { await deps.migrate(); mark('migrate'); }
   const one = await runOneWorker('run');
   if (one.holdUnknown) return { exitCode: EXIT.hold, output: { ...result, status: 'HOLD', reason: 'worker-exit-not-observed' } };
+  if (one.forwardHold) return forwardHoldResult();
   const msg = one.messages.find((m) => m.type === 'selection-receipt');
   if (one.closeHold) return finalize(msg?.receipt?.status === 'FAIL' ? 'FAIL' : 'HOLD', 'worker-close-incomplete', { receipt: msg?.receipt ?? null });
   if (one.closeMissing) return finalize(msg?.receipt?.status === 'FAIL' ? 'FAIL' : 'HOLD', 'worker-close-evidence-missing', { receipt: msg?.receipt ?? null });
@@ -926,8 +1036,13 @@ async function runSupervisor(parsed) {
       if (!original || original.kind !== selection.kind || original.id !== selection.id) {
         throw new t.NativeTargetError('selection-mismatch', 'resume requires the original receipt and the same selection');
       }
-      if (selection.mode !== 'journey') {
-        throw new t.NativeTargetError('resume-unsupported-selection', 'only the journey resumes; other budgets are never replayed');
+      if (selection.mode === 'journey') {
+        // journey resume path unchanged
+      } else if (selection.custody === 'stopped-holder') {
+        // only the exact retained checkpoint, observed exit receipt and selection resume; refused before any effect
+        t.assertResumeCheckpoint({ manifest, journal, receipt: prior, selection });
+      } else {
+        throw new t.NativeTargetError('resume-unsupported-selection', 'only the journey and a recorded stopped-holder checkpoint resume; other budgets are never replayed');
       }
     }
     target = t.authorizeTarget(manifest, phase, { hasJournal: journal !== null, pendingRestart: Boolean(journal?.pendingRestart) });
@@ -957,6 +1072,7 @@ async function runSupervisor(parsed) {
   ];
   const deps = {
     now: () => Math.round(performance.now()),
+    remainingMs: () => Math.floor(run.remainingMs()),
     newId: () => randomUUID(),
     preflight: (expect) => runRealPreflight(target, run, expect),
     migrate: () => runRealMigration(target, run),
@@ -966,18 +1082,18 @@ async function runSupervisor(parsed) {
       localPort: st.localPort, servicePort: st.servicePort, readyMs: t.NATIVE_DEADLINES.portForwardReadyMs,
     }),
     restart: async (labelPhase) => orchestrateRestart(t, target.manifest, realExec(run), labelPhase),
-    runWorker: async (workerPhase, executorId) => {
+    runWorker: async (workerPhase, executorId, extra = {}) => {
       const nonce = randomUUID();
       const messages = [];
       const result = await runOwnedChildToExit(
         nodeSpawn, process.execPath, workerArgs(workerPhase, nonce),
         {
           stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
-          env: { ...process.env, [WORKER_IPC_ENV]: '1', [SESSION_NONCE_ENV]: nonce, [EXECUTOR_ID_ENV]: executorId, [DEADLINE_EPOCH_ENV]: String(supervisorDeadlineEpochMs(run, Date.now())) },
+          env: { ...process.env, [WORKER_IPC_ENV]: '1', [SESSION_NONCE_ENV]: nonce, [EXECUTOR_ID_ENV]: executorId, [DEADLINE_EPOCH_ENV]: String(supervisorDeadlineEpochMs(run, Date.now())), ...(extra.checkpoint ? { [CHECKPOINT_ENV]: JSON.stringify(extra.checkpoint) } : {}) },
         },
         run, SIGKILL_AFTER_MS_EXPORT, (child) => child.on('message', (m) => messages.push(m)),
       );
-      return { result, messages };
+      return { result, messages, sessionNonce: nonce };
     },
   };
   try {

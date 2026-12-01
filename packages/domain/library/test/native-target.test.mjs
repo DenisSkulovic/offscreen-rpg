@@ -652,3 +652,34 @@ describe('native-runner process supervision (local node children only)', () => {
     await assert.rejects(() => R.startOwnedPortForward({ ...base, spawn: node("console.error('unable to listen on port');setInterval(()=>{},1000)"), readyMs: 2000 }), /conflict|exited/);
   });
 });
+
+describe('stopped-holder checkpoint validation and owned forward stop (R12-04 a)', () => {
+  const ex = U(1);
+  const cp = (over = {}) => ({
+    format: T.CHECKPOINT_FORMAT, selection: { kind: 'case', id: 'c' }, phase: 'run', key: 'k', namespace: 'n',
+    sqlStateDigest: 'a'.repeat(64), executorId: ex, originDelta: 0, ...over,
+  });
+  it('accepts exactly the strict shape and refuses forged, extra, oversized or malformed checkpoints', () => {
+    assert.deepEqual(T.parseCheckpoint(cp()), cp());
+    for (const bad of [
+      cp({ extra: 1 }), cp({ phase: 'resume' }), cp({ key: '' }), cp({ key: 'x'.repeat(5000) }), cp({ sqlStateDigest: 'zz' }),
+      cp({ executorId: 'not-a-uuid' }), cp({ originDelta: -1 }), cp({ originDelta: 1.5 }), cp({ selection: { kind: 'x', id: 'c' } }),
+      cp({ selection: { kind: 'case', id: 'c', more: 1 } }), [], null, 'text',
+    ]) assert.throws(() => T.parseCheckpoint(bad), (e) => e instanceof T.NativeTargetError, JSON.stringify(bad)?.slice(0, 40));
+  });
+
+  it('startOwnedPortForward.stop resolves from the owned child exit; an unkillable child reports exited:false', async () => {
+    const node = (code) => (cmd, argv, o) => spawn(process.execPath, ['-e', code], o);
+    const base = { command: 'x', argv: [], localPort: 19000, servicePort: 8333 };
+    const good = await R.startOwnedPortForward({ ...base, spawn: node("console.log('Forwarding from 127.0.0.1:19000 -> 8333');setInterval(()=>{},1000)") });
+    assert.deepEqual(await good.stop(), { exited: true });
+    assert.deepEqual(await good.stop(), { exited: true }, 'idempotent after exit');
+    // SIGTERM and SIGKILL are swallowed by a fake child that never emits exit
+    const { EventEmitter } = await import('node:events');
+    const fake = new EventEmitter();
+    fake.stdout = new EventEmitter(); fake.stderr = new EventEmitter(); fake.kill = () => true;
+    const stuck = R.startOwnedPortForward({ ...base, killAfterMs: 20, spawn: () => fake });
+    fake.stdout.emit('data', Buffer.from('Forwarding from 127.0.0.1:19000 -> 8333\n'));
+    assert.deepEqual(await (await stuck).stop(), { exited: false });
+  });
+});

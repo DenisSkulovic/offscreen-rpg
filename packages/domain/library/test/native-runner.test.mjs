@@ -802,3 +802,196 @@ describe('real worker source carries no origin stub', () => {
     assert.ok(src.includes('supervisorDeadlineEpochMs(run, Date.now())'));
   });
 });
+
+// ------------------------------------------------------------------ R12-04 a: stopped-holder supervisor custody
+
+describe('stopped-holder custody (pure supervisor recording; no native claim)', () => {
+  const CASE = 'a4-recovery-stopped-holder';
+  const SEL = () => J.resolveNativeSelection({ case: CASE });
+  const uid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const cpOf = (executorId, over = {}) => ({
+    format: T.CHECKPOINT_FORMAT, selection: { kind: 'case', id: CASE }, phase: 'run', key: 'orig-key-1', namespace: 'ns-1',
+    sqlStateDigest: 'd'.repeat(64), executorId, originDelta: 1, ...over,
+  });
+  const okExit = { ok: true, exited: true, exitCode: 0, signal: null, reason: 'exit', uncertainRemote: false };
+  const closeOk = { type: 'worker-close', outcome: { ok: true } };
+
+  function setup(o = {}) {
+    const { dir, target } = fixtureTarget('run');
+    const log = [];
+    const launches = [];
+    let n = 0;
+    let remaining = o.remaining ?? 1000;
+    const journalPath = path.join(dir, 'm.json.journal.json');
+    const receiptPath = path.join(dir, 'm.json.receipt.json');
+    const deps = fakeDeps(log, { deps: {
+      newId: () => uid((n += 1)),
+      remainingMs: () => { const r = remaining; remaining -= 100; return o.remainingFn ? o.remainingFn() : r; },
+      startForward: async () => { log.push('forward-start'); return { stop: async () => { log.push('forward-stop'); return { exited: o.forwardExited !== false }; } }; },
+      runWorker: async (phase, executorId, extra) => {
+        log.push(`worker:${phase}`);
+        const journalNow = existsSync(journalPath) ? T.parseJournalJson(readFileSync(journalPath, 'utf8')) : null;
+        launches.push({ phase, executorId, extra, executorsAtLaunch: journalNow?.executors.map((e) => e.executorId) ?? [] });
+        if (phase === 'run') {
+          return { sessionNonce: 'N1', result: o.firstResult ?? okExit, messages: o.firstMessages?.(executorId) ?? [{ type: 'checkpoint', nonce: 'N1', executorId, checkpoint: cpOf(executorId) }, closeOk] };
+        }
+        return { sessionNonce: 'N2', result: okExit, messages: o.secondMessages ?? [{ type: 'selection-receipt', receipt: { status: 'PASS', cases: [] } }, closeOk] };
+      },
+    } });
+    const exec = (over = {}) => R.executeSelection({
+      t: T, j: J, target, selection: SEL(), phase: 'run', journal: null, journalPath, receiptPath, deps, ...over,
+    });
+    return { dir, target, log, launches, exec, journalPath, receiptPath, deps };
+  }
+
+  it('exact 2-worker sequence: worker1 -> checkpoint -> observed exit receipt -> worker2 (new executor, same allocation, remaining deadline)', async () => {
+    const s = setup();
+    const out = await s.exec();
+    assert.deepEqual(s.log, ['preflight:manifest', 'migrate', 'forward-start', 'worker:run', 'forward-stop', 'forward-start', 'worker:resume', 'forward-stop']);
+    assert.equal(out.output.status, 'PASS');
+    const [w1, w2] = s.launches;
+    assert.notEqual(w1.executorId, w2.executorId);
+    assert.deepEqual(w2.executorsAtLaunch, [w1.executorId], 'the exit receipt exists before the recovery worker starts');
+    assert.equal(w2.extra.checkpoint.executorId, w1.executorId);
+    const journal = T.parseJournalJson(readFileSync(s.journalPath, 'utf8'));
+    assert.deepEqual(journal.phases.map((p) => p.phase), ['run', 'resume']);
+    assert.equal(journal.executors.length, 2);
+    // receipt fields come from the observed exit, not the worker message
+    assert.equal(journal.executors[0].exitCode, 0);
+    assert.equal(journal.executors[0].executorId, w1.executorId);
+    assert.ok(out.output.workers[1].remainingMsAtLaunch < out.output.workers[0].remainingMsAtLaunch, 'one deadline, never renewed');
+    assert.equal(JSON.parse(readFileSync(s.receiptPath, 'utf8')).checkpoint.key, 'orig-key-1');
+  });
+
+  it('unobserved exit: HOLD, journal holderUnknown, no recovery worker, no forged receipt', async () => {
+    const s = setup({ firstResult: { ok: false, exited: false, reason: 'spawn-failed', uncertainRemote: false } });
+    const out = await s.exec();
+    assert.equal(out.output.reason, 'worker-exit-not-observed');
+    assert.deepEqual(s.launches.map((l) => l.phase), ['run']);
+    const journal = T.parseJournalJson(readFileSync(s.journalPath, 'utf8'));
+    assert.equal(journal.holderUnknown, true);
+    assert.equal(journal.executors.length, 0);
+  });
+
+  it('deadline-killed first worker (exit observed but uncertain) never starts recovery', async () => {
+    const s = setup({ firstResult: { ok: false, exited: true, exitCode: null, signal: 'SIGTERM', reason: 'deadline', uncertainRemote: true } });
+    const out = await s.exec();
+    assert.notEqual(out.output.status, 'PASS');
+    assert.deepEqual(s.launches.map((l) => l.phase), ['run']);
+  });
+
+  const refusals = [
+    ['missing checkpoint', { firstMessages: () => [closeOk] }, /checkpoint-missing/],
+    ['forged nonce', { firstMessages: (id) => [{ type: 'checkpoint', nonce: 'EVIL', executorId: id, checkpoint: cpOf(id) }, closeOk] }, /checkpoint-forged/],
+    ['forged executor', { firstMessages: (id) => [{ type: 'checkpoint', nonce: 'N1', executorId: uid(99), checkpoint: cpOf(id) }, closeOk] }, /checkpoint-forged/],
+    ['duplicate', { firstMessages: (id) => [{ type: 'checkpoint', nonce: 'N1', executorId: id, checkpoint: cpOf(id) }, { type: 'checkpoint', nonce: 'N1', executorId: id, checkpoint: cpOf(id) }, closeOk] }, /checkpoint-duplicate/],
+    ['oversized', { firstMessages: (id) => [{ type: 'checkpoint', nonce: 'N1', executorId: id, checkpoint: cpOf(id, { key: 'k'.repeat(9000) }) }, closeOk] }, /checkpoint-invalid:checkpoint-oversized/],
+    ['extra field', { firstMessages: (id) => [{ type: 'checkpoint', nonce: 'N1', executorId: id, checkpoint: { ...cpOf(id), extra: 1 } }, closeOk] }, /checkpoint-invalid:unknown-field/],
+    ['other selection', { firstMessages: (id) => [{ type: 'checkpoint', nonce: 'N1', executorId: id, checkpoint: cpOf(id, { selection: { kind: 'case', id: 'other' } }) }, closeOk] }, /checkpoint-mismatch/],
+    ['checkpoint executor not the spawned one', { firstMessages: (id) => [{ type: 'checkpoint', nonce: 'N1', executorId: id, checkpoint: cpOf(uid(98)) }, closeOk] }, /checkpoint-mismatch/],
+    ['worker kept running to a receipt', { firstMessages: (id) => [{ type: 'checkpoint', nonce: 'N1', executorId: id, checkpoint: cpOf(id) }, { type: 'selection-receipt', receipt: { status: 'PASS', cases: [] } }, closeOk] }, /first-worker-not-stopped/],
+    ['no close evidence', { firstMessages: (id) => [{ type: 'checkpoint', nonce: 'N1', executorId: id, checkpoint: cpOf(id) }] }, /close-evidence-missing/],
+  ];
+  for (const [name, over, re] of refusals) {
+    it(`HOLD with no recovery worker: ${name}`, async () => {
+      const s = setup(over);
+      const out = await s.exec();
+      assert.equal(out.output.status, 'HOLD');
+      assert.match(out.output.reason, re);
+      assert.deepEqual(s.launches.map((l) => l.phase), ['run']);
+    });
+  }
+
+  it('an unobserved forward stop HOLDs before the recovery worker; exhausted deadline launches nothing and keeps the checkpoint', async () => {
+    const f = setup({ forwardExited: false });
+    assert.equal((await f.exec()).output.reason, 'forward-exit-not-observed');
+    assert.deepEqual(f.launches.map((l) => l.phase), ['run']);
+    const d = setup({ remainingFn: () => 0 });
+    const out = await d.exec();
+    assert.equal(out.output.reason, 'deadline-exhausted');
+    assert.deepEqual(d.launches.map((l) => l.phase), ['run']);
+    assert.equal(JSON.parse(readFileSync(d.receiptPath, 'utf8')).reason, 'checkpoint-recorded');
+  });
+
+  it('a recovery worker with the same executor id is refused before its journal phase opens', async () => {
+    const s = setup();
+    const ids = [uid(1), uid(2), uid(1)];
+    let k = 0;
+    s.deps.newId = () => ids[k++];
+    const out = await s.exec();
+    assert.equal(out.output.reason, 'recovery-executor-not-fresh');
+    assert.deepEqual(s.launches.map((l) => l.phase), ['run']);
+  });
+
+  it('--phase resume: exact journal + selection + checkpoint resume; missing/other selection/already-attempted refuse before any dependency call', async () => {
+    const s = setup({ remainingFn: () => 0 });
+    await s.exec(); // leaves a recorded checkpoint, no recovery worker
+    const journal = T.parseJournalJson(readFileSync(s.journalPath, 'utf8'));
+    const prior = JSON.parse(readFileSync(s.receiptPath, 'utf8'));
+    const resumeTarget = T.authorizeTarget(s.target.manifest, 'resume', { hasJournal: true });
+    const go = (over) => {
+      const log = [];
+      const launches = [];
+      const deps = fakeDeps(log, { deps: {
+        newId: (() => { let k = 50; return () => uid((k += 1)); })(),
+        remainingMs: () => 500,
+        runWorker: async (phase, executorId, extra) => { log.push(`worker:${phase}`); launches.push({ phase, executorId, extra }); return { sessionNonce: 'N3', result: okExit, messages: [{ type: 'selection-receipt', receipt: { status: 'PASS', cases: [] } }, closeOk] }; },
+      } });
+      return R.executeSelection({ t: T, j: J, target: resumeTarget, selection: SEL(), phase: 'resume', journal, journalPath: s.journalPath, receiptPath: s.receiptPath, deps, prior, ...over }).then((out) => ({ out, log, launches }));
+    };
+    const missing = await go({ prior: { ...prior, checkpoint: undefined } });
+    assert.equal(missing.out.output.reason, 'checkpoint-missing');
+    assert.deepEqual(missing.log, []);
+    const other = await go({ prior: { ...prior, selection: { kind: 'case', id: 'other' } } });
+    assert.equal(other.out.output.reason, 'selection-mismatch');
+    assert.deepEqual(other.log, []);
+    const unobserved = await go({ journal: { ...journal, executors: [] } });
+    assert.equal(unobserved.out.output.reason, 'checkpoint-exit-unobserved');
+    assert.deepEqual(unobserved.log, []);
+    const tampered = await go({ prior: { ...prior, checkpoint: { ...prior.checkpoint, extra: 1 } } });
+    assert.match(tampered.out.output.reason, /unknown-field/);
+    const good = await go({});
+    assert.equal(good.out.output.status, 'PASS');
+    assert.deepEqual(good.log, ['preflight:manifest', 'forward-start', 'worker:resume', 'forward-stop'].filter((x) => good.log.includes(x)));
+    assert.ok(!good.log.includes('migrate'), 'no reseed, no migrate on resume');
+    assert.equal(good.launches[0].extra.checkpoint.key, 'orig-key-1');
+    const again = await go({ journal: T.parseJournalJson(readFileSync(s.journalPath, 'utf8')), prior: JSON.parse(readFileSync(s.receiptPath, 'utf8')) });
+    assert.notEqual(again.out.output.status, 'PASS', 'a second recovery over the same allocation is refused');
+    assert.deepEqual(again.launches, []);
+  });
+
+  it('stress and the journey stay on their existing paths (no custody, stress opens no forward)', () => {
+    assert.equal(J.resolveNativeSelection({ group: 'stress' }).custody, undefined);
+    assert.equal(J.resolveNativeSelection({ group: 'journey' }).custody, undefined);
+    assert.equal(SEL().custody, 'stopped-holder');
+  });
+
+  it('recovery worker binding refuses before effects without the exact retained checkpoint', () => {
+    const { manifest } = fixtureTarget('run');
+    const journal = { ...T.newJournal(manifest), phases: [{ phase: 'run', startedAt: 'a', endedAt: 'b' }, { phase: 'resume', startedAt: 'c' }],
+      executors: [{ executorId: uid(1), exitReceiptId: uid(2), phase: 'run', exitCode: 0, signal: null, manifestDigest: manifest.manifestDigest }] };
+    const cp = cpOf(uid(1));
+    const receipt = { selection: { kind: 'case', id: CASE }, status: 'HOLD', reason: 'checkpoint-recorded', checkpoint: cp };
+    const base = { manifest, journal, receipt, selection: SEL(), phase: 'resume', t: T, executorId: uid(3), checkpointRaw: JSON.stringify(cp) };
+    assert.deepEqual(R.verifyWorkerBinding(base), cp);
+    assert.throws(() => R.verifyWorkerBinding({ ...base, checkpointRaw: undefined }), /checkpoint-missing/);
+    assert.throws(() => R.verifyWorkerBinding({ ...base, checkpointRaw: JSON.stringify({ ...cp, key: 'other' }) }), /differs from the retained/);
+    assert.throws(() => R.verifyWorkerBinding({ ...base, executorId: uid(1) }), /recovery-executor-not-fresh/);
+    assert.throws(() => R.verifyWorkerBinding({ ...base, journal: { ...journal, executors: [] } }), /no observed exit receipt/);
+  });
+
+  it('worker custody ports: first worker emits a strict checkpoint; absent ports/mismatched capture HOLD without effect', async () => {
+    const sent = [];
+    const input = (over) => ({ phase: 'run', selection: SEL(), sourceSha: SHA, now: () => 0, send: (m) => sent.push(m), host: {}, sessionNonce: 'N1', executorId: uid(1), ...over });
+    await J.runNativeWorker(input({}));
+    assert.equal(sent.pop().receipt.reason, 'custody-ports-unimplemented');
+    await J.runNativeWorker(input({ custodyPorts: { first: async () => ({ key: 'k', namespace: 'n', sqlStateDigest: 'a'.repeat(64), originDelta: 1 }), recover: async () => { throw new Error('no'); } } }));
+    const m = sent.pop();
+    assert.equal(m.type, 'checkpoint');
+    assert.equal(m.nonce, 'N1');
+    assert.equal(m.checkpoint.executorId, uid(1));
+    assert.throws(() => J.assertCheckpointMatchesCapture(m.checkpoint, { key: 'k', namespace: 'n', sqlStateDigest: 'b'.repeat(64) }), /state-mismatch/);
+    J.assertCheckpointMatchesCapture(m.checkpoint, { key: 'k', namespace: 'n', sqlStateDigest: 'a'.repeat(64) });
+    await assert.rejects(() => J.runNativeWorker(input({ custodyPorts: { first: async () => ({ key: 'k', namespace: 'n', sqlStateDigest: 'zz', originDelta: 1 }), recover: async () => { throw new Error('no'); } } })), /checkpoint\.sqlStateDigest/);
+  });
+});

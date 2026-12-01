@@ -30,8 +30,8 @@ import type { NativeCapacityHost, NativeCapacitySeedPort } from './native-capaci
 import { NATIVE_CAPACITY_CASES, runNativeCapacityCase } from './native-capacity.js';
 import type { NativePlanHost } from './native-plans.js';
 import { NATIVE_PLAN_CASES, runNativePlanStress } from './native-plans.js';
-import type { AuthorizedTarget } from './native-target.js';
-import { assertAuthorized } from './native-target.js';
+import type { AuthorizedTarget, NativeCheckpoint } from './native-target.js';
+import { assertAuthorized, CHECKPOINT_FORMAT, parseCheckpoint } from './native-target.js';
 
 export type JourneyStepId =
   | 'w1-w2-q1-authoring' | 'two-campaigns-pinned' | 'private-stage-mission-o1' | 'seal-prepare-adopt'
@@ -303,7 +303,18 @@ export type NativeSelection = Readonly<{
   /** journey: supervised two-segment journey; stress: SQL-only plan tiers; cases: registry cases. */
   mode: 'cases' | 'journey' | 'stress';
   cases: readonly CaseEntry[];
+  /**
+   * stopped-holder: the supervisor runs two workers (first -> observed exit receipt -> fresh recovery worker)
+   * over the same allocation. Absent for every other selection (single worker).
+   */
+  custody?: 'stopped-holder';
 }>;
+
+/**
+ * Cases whose recovery must follow a really stopped first executor. Membership selects the supervisor's
+ * two-worker custody; later cards (R12-05/06/08) add their stopped-holder cases here, never a caller-supplied list.
+ */
+export const STOPPED_HOLDER_CASE_IDS: ReadonlySet<string> = new Set(['a4-recovery-stopped-holder']);
 
 /** Exactly one of case/group; none, both or unknown are refused before any target work. */
 export function resolveNativeSelection(input: Readonly<{ case?: string | undefined; group?: string | undefined }>): NativeSelection {
@@ -323,7 +334,7 @@ export function resolveNativeSelection(input: Readonly<{ case?: string | undefin
   if (one === undefined) throw new NativeSelectionError('selection-unknown');
   // A plan tier cannot be built as an isolated noninitial tier (prefix dataset); only the stress group runs them.
   if (one.tier === 'plan') throw new NativeSelectionError('stress-group-required');
-  return { kind: 'case', id: one.id, mode: 'cases', cases: [one] };
+  return { kind: 'case', id: one.id, mode: 'cases', cases: [one], ...(STOPPED_HOLDER_CASE_IDS.has(one.id) ? { custody: 'stopped-holder' as const } : {}) };
 }
 
 export type NativeCaseOutcome = Readonly<{
@@ -346,6 +357,8 @@ export type NativeSelectionReceipt = Readonly<{
   selection: Readonly<{ kind: 'case' | 'group'; id: string }>;
   status: 'PASS' | 'FAIL' | 'HOLD';
   cases: readonly NativeCaseOutcome[];
+  /** Set only by a custody HOLD that happened before any case effect. */
+  reason?: string;
 }>;
 
 const isUnimplemented = (e: unknown): string | undefined => {
@@ -475,7 +488,35 @@ export async function runNativeSelection(selection: NativeSelection, deps: Nativ
 
 export type NativeWorkerMessage =
   | Readonly<{ type: 'selection-receipt'; receipt: NativeSelectionReceipt }>
-  | Readonly<{ type: 'journey-segment'; segment: JourneySegment; steps: readonly JourneyStepReceipt[]; restartRequired: boolean }>;
+  | Readonly<{ type: 'journey-segment'; segment: JourneySegment; steps: readonly JourneyStepReceipt[]; restartRequired: boolean }>
+  | Readonly<{ type: 'checkpoint'; nonce: string; executorId: string; checkpoint: NativeCheckpoint }>;
+
+/** Stopped-holder case ports (supplied by the case cards): first effect then stop, and exact recovery. */
+export type NativeCheckpointDraft = Pick<NativeCheckpoint, 'key' | 'namespace' | 'sqlStateDigest' | 'originDelta'>;
+export type NativeCustodyPorts = Readonly<{
+  /** First worker: actual commit of reserve/permit, ACK suppressed or stop after first item settlement; returns what it observed. */
+  first: (host: NativeJourneyHost) => Promise<NativeCheckpointDraft>;
+  /**
+   * Fresh worker: re-reads the canonical capture and compares it with the checkpoint (throw NativeCustodyHold on any
+   * difference, before any effect), then recovers the exact key. No reseed, no reset.
+   */
+  recover: (host: NativeJourneyHost, checkpoint: NativeCheckpoint) => Promise<NativeSelectionReceipt>;
+}>;
+
+/** A custody check that could not be satisfied: the worker reports HOLD (never FAIL, never an effect). */
+export class NativeCustodyHold extends Error {
+  readonly code: string;
+  constructor(code: string) { super(code); this.name = 'NativeCustodyHold'; this.code = code; }
+}
+
+/** Pure comparison of the retained checkpoint with the freshly re-read canonical capture. */
+export function assertCheckpointMatchesCapture(
+  checkpoint: NativeCheckpoint, capture: Readonly<{ key: string; namespace: string; sqlStateDigest: string }>,
+): void {
+  if (capture.key !== checkpoint.key) throw new NativeCustodyHold('checkpoint-key-mismatch');
+  if (capture.namespace !== checkpoint.namespace) throw new NativeCustodyHold('checkpoint-namespace-mismatch');
+  if (capture.sqlStateDigest !== checkpoint.sqlStateDigest) throw new NativeCustodyHold('checkpoint-state-mismatch');
+}
 
 export type NativeWorkerInput = Readonly<{
   /** worker phase: run => journey pre-restart segment; resume => post-restart segment. */
@@ -488,11 +529,51 @@ export type NativeWorkerInput = Readonly<{
   planHost?: NativePlanHost;
   /** Journey step executors; none are implemented yet, so every journey step is HOLD no-executor. */
   journeySteps?: JourneyPorts['steps'];
+  /** Custody (stopped-holder) inputs: the supervisor's session nonce and this worker's executor id. */
+  sessionNonce?: string;
+  executorId?: string;
+  /** Prior checkpoint, present only for the recovery (resume) worker; already validated by the supervisor. */
+  checkpoint?: NativeCheckpoint;
+  custodyPorts?: NativeCustodyPorts;
 }>;
+
+const holdReceipt = (selection: NativeSelection, reason: string): NativeSelectionReceipt => ({
+  selection: { kind: selection.kind, id: selection.id }, status: 'HOLD', cases: [], reason,
+});
+
+async function runCustodyWorker(input: NativeWorkerInput): Promise<void> {
+  const { selection } = input;
+  const host = input.host;
+  if (host === undefined) throw new NativeSelectionError('host-missing');
+  try {
+    if (input.sessionNonce === undefined || input.executorId === undefined) throw new NativeCustodyHold('custody-identity-missing');
+    if (input.custodyPorts === undefined) throw new NativeCustodyHold('custody-ports-unimplemented');
+    if (input.phase === 'run') {
+      if (input.checkpoint !== undefined) throw new NativeCustodyHold('checkpoint-unexpected');
+      const draft = await input.custodyPorts.first(host);
+      const checkpoint = parseCheckpoint({
+        format: CHECKPOINT_FORMAT, selection: { kind: selection.kind, id: selection.id }, phase: 'run',
+        key: draft.key, namespace: draft.namespace, sqlStateDigest: draft.sqlStateDigest, executorId: input.executorId, originDelta: draft.originDelta,
+      });
+      input.send({ type: 'checkpoint', nonce: input.sessionNonce, executorId: input.executorId, checkpoint });
+      return;
+    }
+    const prior = input.checkpoint;
+    if (prior === undefined) throw new NativeCustodyHold('checkpoint-missing');
+    const checkpoint = parseCheckpoint(prior);
+    if (checkpoint.selection.id !== selection.id || checkpoint.selection.kind !== selection.kind) throw new NativeCustodyHold('checkpoint-selection-mismatch');
+    if (checkpoint.executorId === input.executorId) throw new NativeCustodyHold('recovery-executor-not-fresh');
+    input.send({ type: 'selection-receipt', receipt: await input.custodyPorts.recover(host, checkpoint) });
+  } catch (error) {
+    if (error instanceof NativeCustodyHold) { input.send({ type: 'selection-receipt', receipt: holdReceipt(selection, error.code) }); return; }
+    throw error;
+  }
+}
 
 /** Compiled worker entry used by the runner (`--worker`): executes exactly the selected case/group. */
 export async function runNativeWorker(input: NativeWorkerInput): Promise<void> {
   const { selection } = input;
+  if (selection.custody === 'stopped-holder') { await runCustodyWorker(input); return; }
   if (selection.mode !== 'journey') {
     const deps: NativeSelectionDeps = { sourceSha: input.sourceSha, now: input.now, ...(input.host ? { host: input.host } : {}), ...(input.planHost ? { planHost: input.planHost } : {}) };
     input.send({ type: 'selection-receipt', receipt: await runNativeSelection(selection, deps) });
