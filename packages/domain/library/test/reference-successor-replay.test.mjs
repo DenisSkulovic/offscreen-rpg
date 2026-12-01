@@ -164,7 +164,7 @@ function scenario(over = {}) {
     memberId: e.slotId, versionId: e.versionId, path: e.path, scopeId: SCOPE, revision: CONF[i], metadata: e.metadata,
     baseVersionId: e.base ? e.base.versionId : null,
   }));
-  const rootCommit = commitmentRoot({ libraryId: LIB, rootId: id(8), ordinal: 4, parent: PARENT, kind: 'reference-world', scopeId: SCOPE, resultingMemberCount: 6, members });
+  const rootCommit = commitmentRoot({ libraryId: LIB, rootId: id(8), ordinal: 4, parent: PARENT, kind: 'reference-world', scopeId: SCOPE, resultingMemberCount: over.count ?? 6, members });
   const nextRoot = { libraryId: LIB, rootId: id(8), digest: rootCommit.digest, format: 'library.root.v1' };
   const prep = commitmentReferencePrepare({
     intentId: INTENT, authorId: 'owner', libraryId: LIB, scopeId: SCOPE, purpose: 'world', requestDigest: binding.requestDigest,
@@ -318,11 +318,29 @@ describe('T01R-B admission of a mixed successor', () => {
     await refuses(b.api.admitReference(b.tx, INTENT, { id: INTENT, digest: hex('1') }), 'conflict');
     assert.deepEqual(mutating(a.log).concat(mutating(b.log)), []);
   });
-  it('structural bounds are rechecked at admission: 16385th slot refused before any insert', async () => {
-    const sc = scenario(); const s = stub(sc, 'verified', { ...freshQ(), ordered: [{ ...PRED, memberCount: 16384 }] });
-    // commitments are computed from the locked predecessor count (16384 + 1 new) -> over cap; the retained receipt digest then differs
-    await refuses(s.api.admitReference(s.tx, INTENT, { id: INTENT, digest: sc.prep.digest }));
+  it('structural bound at admission: 16385th member (locked 16384 + 1 new) with the MATCHING receipt is refused as exactly limit-exceeded, no write', async () => {
+    // Root commitment and preparation receipt are built from the ACTUAL locked predecessor count + one null-base member.
+    const sc = scenario({ count: 16385 });
+    assert.equal(referenceResultingMemberCount(sc.binding, 16384), 16385);
+    const s = stub(sc, 'verified', { ...freshQ(), ordered: [{ ...PRED, memberCount: 16384 }] });
+    // matching receipt: the stored (stubbed verifiedReceiptDigest) and presented digests equal the computed preparation digest.
+    assert.equal(prepRow(sc, 'verified').verifiedReceiptDigest, sc.prep.digest);
+    await refuses(s.api.admitReference(s.tx, INTENT, { id: INTENT, digest: sc.prep.digest }), 'limit-exceeded');
     assert.equal(s.inserts.length, 0);
+    assert.deepEqual(mutating(s.log), []);
+    // Discriminator: a WRONG receipt on the same over-cap state is a distinct conflict refusal, not the cap error.
+    const w = stub(sc, 'verified', { ...freshQ(), ordered: [{ ...PRED, memberCount: 16384 }] });
+    await refuses(w.api.admitReference(w.tx, INTENT, { id: INTENT, digest: hex('1') }), 'conflict');
+    assert.equal(w.inserts.length, 0);
+  });
+  it('adjacent 16384-member successor (locked 16383 + 1 new) passes the bound and exercises admission with the matching receipt', async () => {
+    const sc = scenario({ count: 16384 });
+    assert.equal(referenceResultingMemberCount(sc.binding, 16383), 16384);
+    const s = stub(sc, 'verified', { ...freshQ(), ordered: [{ ...PRED, memberCount: 16383 }] });
+    const root = await s.api.admitReference(s.tx, INTENT, { id: INTENT, digest: sc.prep.digest });
+    assert.deepEqual(root, sc.nextRoot);
+    assert.equal(s.inserts.find((i) => i.name === 'root').v.memberCount, 16384);
+    assert.equal(s.inserts.find((i) => i.name === 'root').v.digest, sc.rootCommit.digest);
   });
   it('NOT behaviorally covered (stub): constraint/unique violations, jsonb round-trip, real row locks and rollback atomicity of the one tx; native A3', () => {});
 });

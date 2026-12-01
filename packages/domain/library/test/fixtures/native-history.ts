@@ -13,7 +13,8 @@ import { DatabaseTransactionError } from '@offscreen/db';
 import { nativeWritePolicy } from './native-policy.js';
 import type { MissionScope, UUID } from '@offscreen/library/contracts';
 import { LibraryError } from '@offscreen/library/server';
-import type { ComposeFixtureResult } from './composition.js';
+import type { ComposeFixtureInput, ComposeFixtureResult } from './composition.js';
+import type { MixedSuccessorScenario, NamespaceSwapScenario, SubstitutionScenario } from './native-seeds.js';
 import type { BodyTerminalComparison, OriginLedger } from './native-observations.js';
 import type { HistoryScenario } from './native-seeds.js';
 import { runFixtureInvocation } from './composition.js';
@@ -152,9 +153,10 @@ export type NativeSeedPort = Readonly<{
   seedHistory: (caseId?: string) => Promise<NativeHistorySeed>;
   seedOpening: (caseId: string) => Promise<NativeIntentSeed>;
   seedReference: (caseId: string) => Promise<NativeIntentSeed>;
-  seedMixedSuccessor: (caseId: string) => Promise<NativeMixedSuccessorSeed>;
-  /** Deliberately substituted valid authorization (other issuer permission) for prepared intent. */
-  substituteAuthorization: (intent: NativeIntentSeed, prepared: unknown) => unknown;
+  seedMixedSuccessor: (caseId: string) => Promise<NativeMixedSuccessorSeed & Readonly<{ scenario?: MixedSuccessorScenario }>>;
+  /** Absent => the A3 substitution / namespace cases HOLD (missing observation). */
+  seedSubstitution?: (caseId?: string) => Promise<SubstitutionScenario>;
+  seedNamespaceSwap?: (caseId?: string) => Promise<NamespaceSwapScenario>;
 }>;
 
 export type NativeCaseHost = Readonly<{
@@ -166,6 +168,8 @@ export type NativeCaseHost = Readonly<{
     barrier: FiniteBarrierController | null;
     /** swapped = deliberately exchanged valid descriptors under the same owned target. */
     variant: 'original' | 'swapped';
+    /** Test-only decorator for the service's lockOpening (receives the REAL authority method). */
+    lockOpening?: ComposeFixtureInput['lockOpening'];
   }) => ComposeFixtureResult;
   /** Actual loopback handler counts per storage scope. */
   originCounts: () => Promise<Readonly<Record<string, NativeOriginCounts>>>;
@@ -316,6 +320,19 @@ async function refusalOf(run: () => Promise<unknown>): Promise<string> {
     return errorCode(error);
   }
 }
+
+/** Actual catch path: library = a LibraryError (a typed refusal), not an arbitrary TypeError/bug. */
+async function refusalDetail(run: () => Promise<unknown>): Promise<Readonly<{ code: string; library: boolean }>> {
+  try {
+    await run();
+    return { code: 'no-refusal', library: false };
+  } catch (error) {
+    return { code: errorCode(error), library: error instanceof LibraryError };
+  }
+}
+const libraryRefused = (d: Readonly<{ code: string; library: boolean }>): boolean => d.library;
+const keyOf = (o: Readonly<{ ownerId: string; intentId: UUID; key: NativeIntentSeed['key'] }>): NativeIntentSeed =>
+  ({ ownerId: o.ownerId, intentId: o.intentId, key: o.key });
 
 function noTxOrigin(composed: ComposeFixtureResult): number {
   return composed.observations.originUnderTransaction.length + composed.observations.observerErrors.length;
@@ -641,37 +658,110 @@ async function executeLostPermitAck(host: NativeCaseHost): Promise<NativeObserva
 function swappedMapping(kind: 'opening' | 'reference', caseId: string) {
   return (host: NativeCaseHost) =>
     withSessions(host, async (control) => {
-      const seed = await (kind === 'opening' ? host.seed.seedOpening(caseId) : host.seed.seedReference(caseId));
+      if (kind === 'reference') return swappedReference(host, control, caseId);
+      // Opening: a fresh reserved opening on its admitted world; the swapped composition exchanges the complete descriptors.
+      const seed = await host.seed.seedOpening(caseId);
       const rowsBefore = await countRows(control);
-      const originBefore = await originTotal(host);
+      const originBefore = await host.originCounts();
       const swapped = host.compose({ scenarioId: caseId, barrier: null, variant: 'swapped' });
-      const code = await refusalOf(() => runFixtureInvocation(caseId, () => prepareOf(kind)(swapped, seed)));
+      const d = await refusalDetail(() => runFixtureInvocation(caseId, () => prepareOf(kind)(swapped, seed)));
+      const originD = originDeltas(originBefore, await host.originCounts());
       return {
-        refusalIsLibraryError: code !== 'no-refusal' && code !== 'unknown',
-        foreignOriginProbes: (await originTotal(host)) - originBefore,
-        rowDelta: sumDiff(rowsBefore, await countRows(control)),
+        refusalIsLibraryError: libraryRefused(d),
+        refusalCodeActual: d.code,
+        foreignOriginProbes: originD.total,
+        originDeltaByScope: JSON.stringify(originD.byScope),
+        rowDelta: sumAbs(rowDeltas(rowsBefore, await countRows(control))),
+        originUnderTransaction: noTxOrigin(swapped),
       };
     });
+}
+
+async function descriptorRow(control: NativeSql, scopeId: string): Promise<string> {
+  const { rows } = await control.query('SELECT namespace_digest, namespace_descriptor FROM library_scope WHERE id = $1', [scopeId]);
+  return rows.length === 1 ? JSON.stringify(rows[0]) : 'missing';
+}
+
+/** Two authorized scopes, same legitimate immutable revision; the owned SWAPPED namespace must refuse before ANY origin. */
+async function swappedReference(host: NativeCaseHost, control: NativeSql, caseId: string): Promise<NativeObservations> {
+  if (host.seed.seedNamespaceSwap === undefined) return {};
+  const sc = await host.seed.seedNamespaceSwap(caseId);
+  const idA = sc.a.reserved.scope.scopeId;
+  const idB = sc.b.reserved.scope.scopeId;
+  const recA = await descriptorRow(control, idA);
+  const recB = await descriptorRow(control, idB);
+  // Positive first: the ORIGINAL composition replays A's retained admitted preparation exactly.
+  const original = host.compose({ scenarioId: `${caseId}-original`, barrier: null, variant: 'original' });
+  const positive = await refusalDetail(() => runFixtureInvocation(`${caseId}-original`, () => prepareOf('reference')(original, keyOf(sc.a.reserved))));
+  const rowsBefore = await countRows(control);
+  const originBefore = await host.originCounts();
+  const swapped = host.compose({ scenarioId: caseId, barrier: null, variant: 'swapped' });
+  const d = await refusalDetail(() => runFixtureInvocation(caseId, () => prepareOf('reference')(swapped, keyOf(sc.a.reserved))));
+  const originD = originDeltas(originBefore, await host.originCounts());
+  const out: Record<string, NativeObservation> = {
+    scopesDistinctWithSameRevision: sc.scopesDistinct && sc.identicalDocument && sc.identicalRevision,
+    recordedDescriptorsDiffer: recA !== 'missing' && recB !== 'missing' && recA !== recB,
+    originalReplayAuthorized: positive.code === 'no-refusal',
+    refusalIsLibraryError: libraryRefused(d),
+    refusalCodeActual: d.code,
+    foreignOriginProbes: originD.total,
+    originDeltaByScope: JSON.stringify(originD.byScope),
+    rowDelta: sumAbs(rowDeltas(rowsBefore, await countRows(control))),
+    recordedDescriptorsUnchanged: recA === (await descriptorRow(control, idA)) && recB === (await descriptorRow(control, idB)),
+    originUnderTransaction: noTxOrigin(swapped),
+  };
+  const dA = originD.byScope[idA];
+  const dB = originD.byScope[idB];
+  if (dA !== undefined) out.originDeltaOwnedScope = dA;
+  if (dB !== undefined) out.originDeltaForeignScope = dB;
+  return out;
 }
 
 async function executeAuthorizationSubstitution(host: NativeCaseHost): Promise<NativeObservations> {
   return withSessions(host, async (control) => {
     const caseId = 'a3-opening-authorization-substitution';
-    const seed = await host.seed.seedOpening(caseId);
-    const composed = host.compose({ scenarioId: caseId, barrier: null, variant: 'original' });
-    const prepared = await runFixtureInvocation(caseId, () => prepareOf('opening')(composed, seed));
-    const rowsBefore = await countRows(control);
-    const originBefore = await originTotal(host);
-    const substituted = host.seed.substituteAuthorization(seed, prepared);
-    const refusal = await refusalOf(() => admitKind('opening', composed, seed, substituted));
-    const rowsAfterRefusal = await countRows(control);
-    const originDelta = (await originTotal(host)) - originBefore;
-    const admitted = await admitKind('opening', composed, seed, prepared);
+    if (host.seed.seedSubstitution === undefined) return {};
+    const sc = await host.seed.seedSubstitution(caseId);
+    const a = keyOf(sc.a);
+    // B's issuer was positively authorized for B by the seed (separate managed tx); A and B issuers are distinct permissions.
+    const bIssuerAuthorizedForB = sc.bIssuer.permissionId === sc.bIssuerPermissionId && sc.bIssuerPermissionId !== sc.aIssuerPermissionId;
+    // Negative 1: real A authority, then ONLY A's attachment issuer is replaced by the captured valid B issuer; A's ORIGINAL receipt.
+    let realIssuerSeen = '';
+    let swapApplied = false;
+    const decorated = host.compose({
+      scenarioId: `${caseId}-sub`, barrier: null, variant: 'original',
+      lockOpening: (real) => async (tx, intentId) => {
+        const binding = await real(tx, intentId);
+        realIssuerSeen = binding.attachments.map((x) => x.issuer.permissionId).join(',');
+        swapApplied = true;
+        return { ...binding, attachments: binding.attachments.map((x) => ({ ...x, issuer: sc.bIssuer })) };
+      },
+    });
+    const rows0 = await countRows(control);
+    const origin0 = await host.originCounts();
+    const sub = await refusalDetail(() => admitKind('opening', decorated, a, sc.aPrepared));
+    const rows1 = await countRows(control);
+    const origin1 = await host.originCounts();
+    // Negative 2: B's exact prepared ref presented to A's admission (plain composition).
+    const plain = host.compose({ scenarioId: `${caseId}-plain`, barrier: null, variant: 'original' });
+    const crossed = await refusalDetail(() => admitKind('opening', plain, a, sc.bPrepared));
+    const rows2 = await countRows(control);
+    const origin2 = await host.originCounts();
+    // A's original then succeeds: B's issuer was positively authorized and A is otherwise valid.
+    const admitted = await admitKind('opening', plain, a, sc.aPrepared);
     return {
-      substitutionRefused: refusal !== 'no-refusal',
-      rowDeltaOnRefusal: sumDiff(rowsBefore, rowsAfterRefusal),
-      originDeltaOnRefusal: originDelta,
+      bIssuerAuthorizedForB,
+      issuerSwapApplied: swapApplied && realIssuerSeen === sc.aIssuerPermissionId,
+      substitutionRefused: libraryRefused(sub),
+      substitutionRefusalCodeActual: sub.code,
+      rowDeltaOnRefusal: sumAbs(rowDeltas(rows0, rows1)),
+      originDeltaOnRefusal: originDeltas(origin0, origin1).total,
+      bPreparedAtARefused: libraryRefused(crossed),
+      bPreparedRefusalCodeActual: crossed.code,
+      rowDeltaOnBPrepared: sumAbs(rowDeltas(rows1, rows2)),
+      originDeltaOnBPrepared: originDeltas(origin1, origin2).total,
       originalAuthorizationAdmits: admitted.replay === false,
+      originUnderTransaction: noTxOrigin(decorated) + noTxOrigin(plain),
     };
   });
 }
@@ -701,17 +791,23 @@ async function executeMixedSuccessorReplay(host: NativeCaseHost): Promise<Native
   return withSessions(host, async (control) => {
     const caseId = 'a3-reference-mixed-successor-replay';
     const seed = await host.seed.seedMixedSuccessor(caseId);
-    const composed = host.compose({ scenarioId: caseId, barrier: null, variant: 'original' });
-    const prepared = await runFixtureInvocation(caseId, () => prepareOf('reference')(composed, seed.successor));
-    await admitKind('reference', composed, seed.successor, prepared);
+    const sc = seed.scenario;
+    if (sc === undefined) return {};
+    // Legitimate newer W3 head over the W2 root; then replay the EXACT retained W2 preparation and admission.
     await seed.newerHead();
+    const composed = host.compose({ scenarioId: caseId, barrier: null, variant: 'original' });
     const rowsBefore = await countRows(control);
-    const originBefore = await originTotal(host);
+    const originBefore = await host.originCounts();
     const replayPrepared = await runFixtureInvocation(`${caseId}-prep`, () => prepareOf('reference')(composed, seed.successor));
-    const replayAdmit = await admitKind('reference', composed, seed.successor, replayPrepared);
-    const rowDelta = sumDiff(rowsBefore, await countRows(control));
-    const originDelta = (await originTotal(host)) - originBefore;
-    // Old pinned view read AFTER the newer head: failure to read propagates (case FAILs), never discarded.
+    const replayAdmit = await admitKind('reference', composed, seed.successor, sc.w2Preparation);
+    const rowD = rowDeltas(rowsBefore, await countRows(control));
+    const originD = originDeltas(originBefore, await host.originCounts());
+    // Old pinned view through the O2 eligible-mission path (retained W1 attachment); never browse a completed operation.
+    const o2 = host.compose({ scenarioId: `${caseId}-o2`, barrier: null, variant: 'original' });
+    const mission = o2.service.mission({ scope: sc.o2.ctx.scope, view: sc.o2.ctx.view });
+    const pages = await runPages(`${caseId}-o2`, (c) =>
+      mission.browse({ attachmentId: sc.oldPinnedAttachmentId, prefix: 'world/', limit: 32, ...(c === undefined ? {} : { continuation: c as never }) } as never) as never);
+    // O1's exact passage/view: failure to read propagates (case FAILs), never discarded.
     const old = await runFixtureInvocation(`${caseId}-old`, () =>
       composed.service
         .history({ campaign: seed.oldPinnedBind.campaign as never, sceneId: seed.oldPinnedBind.sceneId, view: seed.oldPinnedView as never })
@@ -720,12 +816,18 @@ async function executeMixedSuccessorReplay(host: NativeCaseHost): Promise<Native
     return {
       mixedRevisedSlots: seed.revisedSlots,
       mixedNewSlots: seed.newSlots,
+      newerHeadPublished: sc.head() !== null,
       replayAfterNewerHeadAcknowledged: replayAdmit !== undefined,
+      replayPreparationSameReceipt: sameJson(replayPrepared, sc.w2Preparation),
+      replayAdmissionSameRoot: sameJson(replayAdmit, sc.w2Admission),
+      oldPathsViaO2Eligible: sameJson(pages.pages.flat().sort(byPathOrder), [...seed.expectedOldPinnedPaths].sort(byPathOrder)) && pages.terminated,
       oldPinnedPassageMatches: JSON.stringify(old.passage) === JSON.stringify(seed.expectedOldPassage),
       oldPinnedViewEqual: JSON.stringify(old.view) === JSON.stringify(seed.oldPinnedView),
-      rowDeltaOnReplay: rowDelta,
-      originDeltaOnReplay: originDelta,
-      originUnderTransaction: noTxOrigin(composed),
+      rowDeltaOnReplay: sumAbs(rowD),
+      rowDeltaActual: JSON.stringify(rowD),
+      originDeltaOnReplay: originD.total,
+      originDeltaByScope: JSON.stringify(originD.byScope),
+      originUnderTransaction: noTxOrigin(composed) + noTxOrigin(o2),
     };
   });
 }
@@ -841,8 +943,8 @@ export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
     title: 'Swapped valid mappings refuse before any foreign origin probe',
     routes: [], budget: BUDGET('a3-opening-swap'), execute: swappedMapping('opening', 'a3-opening-swapped-mapping'),
     discriminators: [
-      D('refusalIsLibraryError', 'refused', true), zero('foreignOriginProbes', 'zero GET/HEAD/PUT any scope'),
-      zero('rowDelta', 'no changed scope or charge'),
+      D('refusalIsLibraryError', 'refused by a typed LibraryError', true), zero('foreignOriginProbes', 'zero GET/HEAD/PUT any scope (scoped delta)'),
+      zero('rowDelta', 'no changed scope or charge'), zero('originUnderTransaction', 'no origin in tx'),
     ],
   },
   {
@@ -850,8 +952,13 @@ export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
     title: 'Substituted valid authorization refuses SQL-only; original verifies',
     routes: [], budget: BUDGET('a3-opening-auth'), execute: executeAuthorizationSubstitution,
     discriminators: [
-      D('substitutionRefused', 'refused', true), zero('rowDeltaOnRefusal', 'no rows'),
-      zero('originDeltaOnRefusal', 'SQL-only'), D('originalAuthorizationAdmits', 'original admits fresh', true),
+      D('bIssuerAuthorizedForB', 'B issuer positively authorized for B, distinct from A permission', true),
+      D('issuerSwapApplied', 'decorator ran after REAL A authority and replaced only the issuer', true),
+      D('substitutionRefused', 'substituted issuer refused by production (typed LibraryError)', true), zero('rowDeltaOnRefusal', 'no rows (scoped)'),
+      zero('originDeltaOnRefusal', 'SQL-only (scoped)'),
+      D('bPreparedAtARefused', "B's exact prepared ref refused at A's admission", true), zero('rowDeltaOnBPrepared', 'no rows (scoped)'),
+      zero('originDeltaOnBPrepared', 'SQL-only (scoped)'),
+      D('originalAuthorizationAdmits', 'A original then admits fresh', true), zero('originUnderTransaction', 'no origin in tx'),
     ],
   },
   {
@@ -881,8 +988,14 @@ export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
     title: 'Reference swapped valid mapping refuses before any foreign origin probe',
     routes: [], budget: BUDGET('a3-reference-swap'), execute: swappedMapping('reference', 'a3-reference-swapped-mapping'),
     discriminators: [
-      D('refusalIsLibraryError', 'refused', true), zero('foreignOriginProbes', 'zero origin'),
-      zero('rowDelta', 'no rows'),
+      D('scopesDistinctWithSameRevision', 'two authorized scopes retain the same immutable revision', true),
+      D('recordedDescriptorsDiffer', 'recorded complete descriptors of the two scopes differ', true),
+      D('originalReplayAuthorized', 'original composition replays the retained preparation first', true),
+      D('refusalIsLibraryError', 'swapped complete descriptor refused (typed LibraryError)', true),
+      zero('foreignOriginProbes', 'zero origin, all scopes (scoped delta)'), zero('originDeltaOwnedScope', 'zero in the owned scope'),
+      zero('originDeltaForeignScope', 'zero in the foreign scope'),
+      zero('rowDelta', 'no rows'), D('recordedDescriptorsUnchanged', 'recorded descriptors unchanged', true),
+      zero('originUnderTransaction', 'no origin in tx'),
     ],
   },
   {
@@ -891,7 +1004,11 @@ export const NATIVE_HISTORY_CASES: readonly NativeCaseDefinition[] = [
     routes: [], budget: BUDGET('a3-reference-mixed'), execute: executeMixedSuccessorReplay,
     discriminators: [
       D('mixedRevisedSlots', 'one revised slot', 1), D('mixedNewSlots', 'one new slot', 1),
+      D('newerHeadPublished', 'legitimate W3 head published before replay', true),
       D('replayAfterNewerHeadAcknowledged', 'replay acknowledged', true),
+      D('replayPreparationSameReceipt', 'retained W2 preparation replays to the same receipt', true),
+      D('replayAdmissionSameRoot', 'retained W2 admission replays to the same root', true),
+      D('oldPathsViaO2Eligible', 'O2 eligible mission lists the exact old W1 paths', true),
       D('oldPinnedPassageMatches', 'OLD pinned view still returns the exact expected passage after the newer head', true),
       D('oldPinnedViewEqual', 'returned view equals the old pinned view (not the newer head)', true),
       zero('rowDeltaOnReplay', 'zero new charge/permit/insert'), zero('originDeltaOnReplay', 'zero origin'),

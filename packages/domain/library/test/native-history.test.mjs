@@ -240,3 +240,58 @@ it('source: A2 executors keep positive-first ordering, real control, ledger gati
   assert.ok(!/originUnderTransaction: 0/.test(src));
   assert.ok(!/r\((O\.|NATIVE_ORDINALS)/.test(src), 'every r() call names its policy first');
 });
+
+// ---- A3 recording-adapter proof (NOT native): stub service/SQL, real executors and real runFixtureInvocation.
+function a3Host({ swapLeak = false, subAccepts = false } = {}) {
+  const log = [];
+  const counts = { A: { get: 0, head: 0, put: 0, other: 0 }, B: { get: 0, head: 0, put: 0, other: 0 } };
+  let rows = 0;
+  const iss = (p) => ({ permissionId: p, releaseId: 'rel' });
+  const composeFn = ({ scenarioId, variant, lockOpening }) => {
+    const observations = { origin: [], originUnderTransaction: [], observerErrors: [] };
+    const real = async () => ({ attachments: [{ issuer: iss('permA') }] });
+    const lock = lockOpening ? lockOpening(real) : real;
+    const database = { transaction: async (_p, run) => run({}) };
+    const service = {
+      publication: { verifyOpening: async (_tx, _id, prepared) => {
+        const b = await lock({}, 'iA');
+        log.push(['verify', b.attachments[0].issuer.permissionId, prepared]);
+        if (!subAccepts && (b.attachments[0].issuer.permissionId !== 'permA' || prepared !== 'prepA')) throw new LibraryError('conflict');
+        return {};
+      } },
+      reference: { prepareReference: async () => { if (variant === 'swapped') { if (swapLeak) counts.B.get += 1; throw new LibraryError('conflict'); } return 'prepW2'; },
+        admitReference: async () => 'rootW2' },
+      history: () => ({ readPassage: async () => ({ passage: { title: 't', paragraphs: ['p'] }, view: 'oldView' }) }),
+      mission: () => ({ browse: async () => ({ entries: [{ path: 'world/README.md' }], continuation: null }) }),
+    };
+    void scenarioId;
+    return { database, service, observations };
+  };
+  return { log, counts, composeFn, rows: () => rows };
+}
+describe('A3 executors against recording hosts (NOT native)', () => {
+  it('substitution: source wires the REAL-authority decorator, B issuer only, A original receipt (admission needs real SQL: native, NOT RUN)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('./fixtures/native-history.ts', import.meta.url), 'utf8');
+    assert.ok(/const binding = await real\(tx, intentId\)/.test(src) && /issuer: sc\.bIssuer/.test(src));
+    assert.ok(/admitKind\('opening', decorated, a, sc\.aPrepared\)/.test(src) && /admitKind\('opening', plain, a, sc\.bPrepared\)/.test(src));
+    assert.ok(src.indexOf("admitKind('opening', plain, a, sc.aPrepared)") > src.indexOf("admitKind('opening', plain, a, sc.bPrepared)"));
+  });
+  it('missing scenario seeds are HOLD', async () => {
+    const host = { target: authorizedTarget(), openSession: async () => ({ query: async () => ({ rows: [] }), close: async () => {} }), compose: () => ({}), originCounts: async () => ({}), seed: { seedMixedSuccessor: async () => ({}) } };
+    for (const id of ['a3-opening-authorization-substitution', 'a3-reference-swapped-mapping', 'a3-reference-mixed-successor-replay'])
+      assert.equal((await runNativeHistoryCase(def(id), host)).status, 'HOLD', id);
+  });
+  it('wrong namespace: refusal before origin passes; a foreign-scope probe fails', async () => {
+    for (const leak of [false, true]) {
+      const h = a3Host({ swapLeak: leak });
+      const mk = (id) => ({ ownerId: 'o', intentId: id, key: {}, scope: { scopeId: id === 'ia' ? 'A' : 'B' } });
+      const sc = { a: { reserved: mk('ia') }, b: { reserved: mk('ib') }, scopesDistinct: true, identicalDocument: true, identicalRevision: true };
+      let n = 0;
+      const host = { target: authorizedTarget(), compose: h.composeFn, originCounts: async () => ({ A: { ...h.counts.A }, B: { ...h.counts.B } }), seed: { seedNamespaceSwap: async () => sc },
+        openSession: async () => ({ query: async (t, v) => (/library_scope/.test(t) ? { rows: [{ namespace_digest: v[0], namespace_descriptor: String(v[0]) }] } : { rows: [{ n }] }), close: async () => {} }) };
+      const rcpt = await runNativeHistoryCase(def('a3-reference-swapped-mapping'), host);
+      assert.equal(rcpt.status, leak ? 'FAIL' : 'PASS', JSON.stringify(rcpt));
+    }
+  });
+});

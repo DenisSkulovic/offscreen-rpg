@@ -259,8 +259,6 @@ function createSeedPort(deps: NativeJourneyHostDeps, compose: NativeCaseHost['co
     },
     seedSubstitution: (caseId = 'a3-substitution') => lifecycle.seedSubstitutionScenario(caseId),
     seedNamespaceSwap: (caseId = 'a3-namespace-swap') => lifecycle.seedNamespaceSwapScenario(caseId),
-    // Sync (intent, prepared) form cannot carry the scenario or the test-only lockOpening decorator: wired by part c via seedSubstitution.
-    substituteAuthorization: unimplemented('substituteAuthorization'),
   };
 }
 
@@ -271,13 +269,14 @@ export function createNativeJourneyHost(deps: NativeJourneyHostDeps): NativeJour
   if (typeof deps.selectionId !== 'string' || deps.selectionId.length === 0) throw new JourneySeedError('selection-id-required');
   const ledger = deps.originLedger;
   if (ledger === undefined && deps.originCounts === undefined) throw new JourneySeedError('origin-ledger-required');
-  const compose: NativeCaseHost['compose'] = ({ barrier, variant }) => {
+  const compose: NativeCaseHost['compose'] = ({ barrier, variant, lockOpening }) => {
     if (variant === 'swapped' && deps.namespaces.swapped.length < 2) throw new JourneySeedError('swapped-namespace-unavailable');
     const reg = ledger?.register();
     const composed = composeFixture({
       actor: deps.actor, database: deps.database, executor: deps.executor,
       namespaces: variant === 'swapped' ? deps.namespaces.swapped : deps.namespaces.original,
       barrierController: barrier,
+      ...(lockOpening ? { lockOpening } : {}),
       ...(reg ? { observeOrigin: reg.observe } : {}),
     });
     if (ledger && reg) ledger.retain(reg.compositionId, composed);
@@ -298,6 +297,7 @@ export function createNativeJourneyHost(deps: NativeJourneyHostDeps): NativeJour
     openSession: async (label) => { assertAuthorized(deps.target); return deps.openSql(label, deps.target); },
     compose,
     originCounts,
+    ...(ledger === undefined ? {} : { ledger }),
     seed: createSeedPort(deps, compose, lifecycle), mutationSeed, seedLifecycle: lifecycle,
   };
 }

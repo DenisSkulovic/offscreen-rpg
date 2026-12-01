@@ -133,7 +133,7 @@ test('seedUuid is deterministic and v4-shaped; seeds refuse a forged target befo
 test('open seed members still refuse explicitly (NOT implemented, never faked)', () => {
   // Cannot build an authorized target offline; the contract is pinned at source level instead.
   const src = readFileSync(new URL('./fixtures/native-journey.ts', import.meta.url), 'utf8');
-  for (const m of ['substituteAuthorization', 'seedMutationStage']) {
+  for (const m of ['seedMutationStage']) {
     assert.match(src, new RegExp(`${m}: unimplemented\\('${m}'\\)`));
   }
   // R12-05 part a: these members are now wired to the real scenario seeds (no longer seed-unimplemented).
@@ -200,6 +200,8 @@ test('authorized ledger-backed host: origin counts come from the ledger; invalid
   const composed = host.compose({ barrier: null, variant: 'original' });
   assert.equal(ledger.retained().length, 1);
   assert.equal(ledger.retained()[0].composed, composed);
+  assert.equal(host.ledger, ledger, 'host exposes the origin ledger so body-terminal gating can run');
+  assert.equal(typeof host.ledger.compareBodyTerminal, 'function');
   composed.observeOrigin({ scopeId: UU(1), sequence: 1, event: 'send-start', method: 'GET' });
   assert.equal((await host.originCounts())[UU(1)].get, 1);
   composed.observeOrigin({ scopeId: UU(1), sequence: 1, event: 'send-start', method: 'GET' });
