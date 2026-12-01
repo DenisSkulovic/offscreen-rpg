@@ -116,6 +116,7 @@ import {
   libraryArtifactVersion,
   libraryAttachmentSet,
   libraryBudgetCharge,
+  libraryFixtureBudget,
   libraryMemberSlot,
   libraryMemberVersion,
   libraryMutation,
@@ -432,18 +433,29 @@ function requiresCreativePermission(mutation: Mutation): boolean {
   );
 }
 
-async function verifyOperationCharge(
+/** Exported only as a narrow test seam (not part of the package entrypoint). */
+export async function verifyOperationCharge(
   tx: Transaction,
   binding: EligibleBinding,
   operationId: UUID,
 ): Promise<void> {
   const budgetId = binding.reservation.budgetId;
+  // Plain reads inside the existing transaction: no new lock, lock order unchanged.
+  const [budgetRow] = await libraryQuery(tx)
+    .select()
+    .from(libraryFixtureBudget)
+    .where(eq(libraryFixtureBudget.id, budgetId));
+  if (budgetRow === undefined) {
+    throw new LibraryError('not-found');
+  }
+  assertRowFits('library_fixture_budget', budgetRow);
   const rows = await libraryQuery(tx)
     .select()
     .from(libraryBudgetCharge)
     .where(eq(libraryBudgetCharge.budgetId, budgetId));
   let partition = createBudgetPartition(budgetId);
   for (const row of rows) {
+    assertRowFits('library_budget_charge', row);
     const stored: StoredCharge = {
       budgetId: row.budgetId,
       kind: row.chargeKind as StoredCharge['kind'],

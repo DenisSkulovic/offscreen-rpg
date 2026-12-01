@@ -1547,17 +1547,21 @@ async function admitReferenceInCallerTx(
 
   const deltaMetadata = JSON.parse(commitments.rootCommitment.canonical) as unknown;
 
-  await libraryQuery(workTx).insert(libraryRoot).values({
-    libraryId: locked.binding.libraryId,
-    ordinal: commitments.ordinal,
-    id: locked.binding.rootId,
-    digest: commitments.rootCommitment.digest,
-    format: 'library.root.v1',
-    parentOrdinal: commitments.parentOrdinal,
-    parentId: commitments.parentId,
-    memberCount: commitments.resultingMemberCount,
-    deltaMetadata,
-  });
+  {
+    const insertRow = {
+      libraryId: locked.binding.libraryId,
+      ordinal: commitments.ordinal,
+      id: locked.binding.rootId,
+      digest: commitments.rootCommitment.digest,
+      format: 'library.root.v1',
+      parentOrdinal: commitments.parentOrdinal,
+      parentId: commitments.parentId,
+      memberCount: commitments.resultingMemberCount,
+      deltaMetadata,
+    };
+    assertRowFits('library_root', insertRow);
+    await libraryQuery(workTx).insert(libraryRoot).values(insertRow);
+  }
 
   const scopeId = locked.binding.namespace.storageScopeId;
   const libraryId = locked.binding.libraryId;
@@ -1581,14 +1585,18 @@ async function admitReferenceInCallerTx(
       if (pathCollision !== undefined) {
         throw new LibraryError('conflict');
       }
-      await libraryQuery(workTx).insert(libraryMemberSlot).values({
-        libraryId,
-        id: entry.slotId,
-        scopeId,
-        documentId: entry.documentId,
-        path: entry.path,
-        bornOrdinal: commitments.ordinal,
-      });
+      {
+        const insertRow = {
+          libraryId,
+          id: entry.slotId,
+          scopeId,
+          documentId: entry.documentId,
+          path: entry.path,
+          bornOrdinal: commitments.ordinal,
+        };
+        assertRowFits('library_member_slot', insertRow);
+        await libraryQuery(workTx).insert(libraryMemberSlot).values(insertRow);
+      }
     } else {
       const [existingSlot] = await libraryQuery(workTx)
         .select()
@@ -1608,35 +1616,43 @@ async function admitReferenceInCallerTx(
       }
     }
 
-    await libraryQuery(workTx).insert(libraryMemberVersion).values({
-      libraryId,
-      slotId: entry.slotId,
-      ordinal: commitments.ordinal,
-      id: entry.versionId,
-      scopeId,
-      documentId: entry.documentId,
-      revisionId: verified.confirmedRef.revisionId,
-      generation: BigInt(verified.confirmedRef.generation),
-      title: entry.metadata.title,
-      role: entry.metadata.role,
-      authority: entry.metadata.authority,
-      visibility: entry.metadata.visibility,
-      provenance: entry.metadata.provenance,
-    });
+    {
+      const insertRow = {
+        libraryId,
+        slotId: entry.slotId,
+        ordinal: commitments.ordinal,
+        id: entry.versionId,
+        scopeId,
+        documentId: entry.documentId,
+        revisionId: verified.confirmedRef.revisionId,
+        generation: BigInt(verified.confirmedRef.generation),
+        title: entry.metadata.title,
+        role: entry.metadata.role,
+        authority: entry.metadata.authority,
+        visibility: entry.metadata.visibility,
+        provenance: entry.metadata.provenance,
+      };
+      assertRowFits('library_member_version', insertRow);
+      await libraryQuery(workTx).insert(libraryMemberVersion).values(insertRow);
+    }
     if (member.memberId !== entry.slotId) {
       throw new LibraryError('corrupt');
     }
   }
 
-  await libraryQuery(workTx).insert(libraryRelease).values({
-    id: locked.binding.releaseId,
-    libraryId,
-    ordinal: commitments.ordinal,
-    rootId: locked.binding.rootId,
-    label: locked.binding.label,
-    eligibility: 'active',
-    epoch: 1,
-  });
+  {
+    const insertRow = {
+      id: locked.binding.releaseId,
+      libraryId,
+      ordinal: commitments.ordinal,
+      rootId: locked.binding.rootId,
+      label: locked.binding.label,
+      eligibility: 'active',
+      epoch: 1,
+    };
+    assertRowFits('library_release', insertRow);
+    await libraryQuery(workTx).insert(libraryRelease).values(insertRow);
+  }
 
   assertReferencePreparationUpdate(locked.row, { status: 'admitted' });
   await libraryQuery(workTx)

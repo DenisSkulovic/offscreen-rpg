@@ -2147,28 +2147,36 @@ export async function verifyOpening(
     throw new LibraryError('conflict');
   }
 
-  await libraryQuery(workTx).insert(libraryCollection).values({
-    id: libraryId,
-    scopeId,
-    kind: 'story',
-    campaignId,
-    ownerId: null,
-    referencePurpose: null,
-  });
+  {
+    const insertRow = {
+      id: libraryId,
+      scopeId,
+      kind: 'story',
+      campaignId,
+      ownerId: null,
+      referencePurpose: null,
+    };
+    assertRowFits('library_collection', insertRow);
+    await libraryQuery(workTx).insert(libraryCollection).values(insertRow);
+  }
 
   const deltaMetadata = JSON.parse(commitments.rootCommitment.canonical) as unknown;
 
-  await libraryQuery(workTx).insert(libraryRoot).values({
-    libraryId,
-    ordinal: 0,
-    id: base.genesisRootId,
-    digest: commitments.rootCommitment.digest,
-    format: 'library.root.v1',
-    parentOrdinal: null,
-    parentId: null,
-    memberCount: binding.entries.length,
-    deltaMetadata,
-  });
+  {
+    const insertRow = {
+      libraryId,
+      ordinal: 0,
+      id: base.genesisRootId,
+      digest: commitments.rootCommitment.digest,
+      format: 'library.root.v1',
+      parentOrdinal: null,
+      parentId: null,
+      memberCount: binding.entries.length,
+      deltaMetadata,
+    };
+    assertRowFits('library_root', insertRow);
+    await libraryQuery(workTx).insert(libraryRoot).values(insertRow);
+  }
 
   for (let index = 0; index < binding.entries.length; index += 1) {
     const entry = binding.entries[index]!;
@@ -2187,58 +2195,78 @@ export async function verifyOpening(
       throw new LibraryError('conflict');
     }
 
-    await libraryQuery(workTx).insert(libraryMemberSlot).values({
-      libraryId,
-      id: entry.slotId,
-      scopeId,
-      documentId: entry.documentId,
-      path: entry.path,
-      bornOrdinal: 0,
-    });
+    {
+      const insertRow = {
+        libraryId,
+        id: entry.slotId,
+        scopeId,
+        documentId: entry.documentId,
+        path: entry.path,
+        bornOrdinal: 0,
+      };
+      assertRowFits('library_member_slot', insertRow);
+      await libraryQuery(workTx).insert(libraryMemberSlot).values(insertRow);
+    }
 
-    await libraryQuery(workTx).insert(libraryMemberVersion).values({
-      libraryId,
-      slotId: entry.slotId,
-      ordinal: 0,
-      id: entry.versionId,
-      scopeId,
-      documentId: entry.documentId,
-      revisionId: verified.confirmedRef.revisionId,
-      generation: BigInt(verified.confirmedRef.generation),
-      title: entry.metadata.title,
-      role: entry.metadata.role,
-      authority: entry.metadata.authority,
-      visibility: entry.metadata.visibility,
-      provenance: entry.metadata.provenance,
-    });
+    {
+      const insertRow = {
+        libraryId,
+        slotId: entry.slotId,
+        ordinal: 0,
+        id: entry.versionId,
+        scopeId,
+        documentId: entry.documentId,
+        revisionId: verified.confirmedRef.revisionId,
+        generation: BigInt(verified.confirmedRef.generation),
+        title: entry.metadata.title,
+        role: entry.metadata.role,
+        authority: entry.metadata.authority,
+        visibility: entry.metadata.visibility,
+        provenance: entry.metadata.provenance,
+      };
+      assertRowFits('library_member_version', insertRow);
+      await libraryQuery(workTx).insert(libraryMemberVersion).values(insertRow);
+    }
     if (member.memberId !== entry.slotId) {
       throw new LibraryError('corrupt');
     }
   }
 
-  await libraryQuery(workTx).insert(libraryAttachmentSet).values({
-    id: base.attachmentSetId,
-    storyLibraryId: libraryId,
-    digest: commitments.attachmentSetCommitment.digest,
-    format: 'library.attachments.v1',
-    storyAttachmentId: base.storyAttachmentId,
-  });
+  {
+    const insertRow = {
+      id: base.attachmentSetId,
+      storyLibraryId: libraryId,
+      digest: commitments.attachmentSetCommitment.digest,
+      format: 'library.attachments.v1',
+      storyAttachmentId: base.storyAttachmentId,
+    };
+    assertRowFits('library_attachment_set', insertRow);
+    await libraryQuery(workTx).insert(libraryAttachmentSet).values(insertRow);
+  }
 
   for (const attachment of sortAttachmentsById(binding.attachments)) {
-    await libraryQuery(workTx).insert(libraryAttachment).values({
-      setId: base.attachmentSetId,
-      id: attachment.attachmentId,
-      alias: attachment.alias,
-      purpose: attachment.purpose,
-      releaseId: attachment.releaseId,
-    });
-    await libraryQuery(workTx).insert(libraryAttachmentGrant).values({
-      setId: base.attachmentSetId,
-      attachmentId: attachment.attachmentId,
-      grantId: attachment.grantId,
-      state: 'active',
-      epoch: 1,
-    });
+    {
+      const insertRow = {
+        setId: base.attachmentSetId,
+        id: attachment.attachmentId,
+        alias: attachment.alias,
+        purpose: attachment.purpose,
+        releaseId: attachment.releaseId,
+      };
+      assertRowFits('library_attachment', insertRow);
+      await libraryQuery(workTx).insert(libraryAttachment).values(insertRow);
+    }
+    {
+      const insertRow = {
+        setId: base.attachmentSetId,
+        attachmentId: attachment.attachmentId,
+        grantId: attachment.grantId,
+        state: 'active',
+        epoch: 1,
+      };
+      assertRowFits('library_attachment_grant', insertRow);
+      await libraryQuery(workTx).insert(libraryAttachmentGrant).values(insertRow);
+    }
   }
 
   assertOpeningPreparationUpdate(row, { status: 'admitted' });
