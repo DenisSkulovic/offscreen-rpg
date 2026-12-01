@@ -1,6 +1,8 @@
 """D04 AC-H01–H04 design discriminators, not implementation or native PG proof.
 Serial file-backed SQLite, explicit fault/clock inputs, simplified identities and
-payloads; no actual locks across clients, child attestation, D01/D02/D06 or HTTP.
+payloads. Residual H01 models distinct committed reservation, SQL-only dispatch,
+observed settlement and terminal non-dispatch closure. No actual PG lock schedules,
+managed COMMIT classification, child attestation, D01/D02/D06 or HTTP.
 """
 import hashlib
 import json
@@ -37,13 +39,17 @@ class Model:
         self.db = sqlite3.connect(path, isolation_level=None)
         self.db.row_factory = sqlite3.Row
         self.capabilities = set()
+        self.dispatch_capabilities = {}
 
     def seed(self):
         self.db.executescript('''
         CREATE TABLE op(id TEXT PRIMARY KEY,phase TEXT,version INTEGER,obstruction TEXT,reason TEXT,
-          epoch INTEGER,write_ok INTEGER,start TEXT,bind TEXT,run TEXT,invocation TEXT,settlement TEXT,
+          epoch INTEGER,write_ok INTEGER,start TEXT,bind TEXT,run TEXT,invocation TEXT,dispatch TEXT,settlement TEXT,
+          mount_epoch INTEGER NOT NULL DEFAULT 1,mount_ok INTEGER NOT NULL DEFAULT 1,stage_fence INTEGER NOT NULL DEFAULT 0,
+          effect_state TEXT NOT NULL DEFAULT 'none',
           terminal TEXT,saved TEXT,last_event TEXT,head INTEGER);
-        INSERT INTO op VALUES('o','admitted',2,NULL,NULL,1,1,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,0);
+        INSERT INTO op(id,phase,version,epoch,write_ok,head) VALUES('o','admitted',2,1,1,0);
+        CREATE TABLE synthetic_effect(invocation TEXT PRIMARY KEY, body TEXT NOT NULL, digest TEXT NOT NULL);
         CREATE TABLE event(id TEXT PRIMARY KEY,body TEXT NOT NULL,digest TEXT NOT NULL);
         CREATE TABLE permit(generation INTEGER PRIMARY KEY CHECK(generation IN (1,2)),
           body TEXT NOT NULL,digest TEXT NOT NULL,status TEXT NOT NULL,retirement TEXT);
@@ -65,7 +71,7 @@ class Model:
         return self.db.execute('SELECT * FROM op').fetchone()
 
     def fresh(self, r, phase):
-        require(r['phase'] == phase and r['write_ok'] and r['epoch'] == 1 and not r['obstruction'] and not r['terminal'])
+        require(r['phase'] == phase and r['write_ok'] and r['epoch'] == 1 and r['mount_epoch'] == 1 and r['mount_ok'] and not r['obstruction'] and not r['terminal'])
 
     def save_start(self):
         with self.tx():
@@ -86,24 +92,67 @@ class Model:
             self.db.execute("UPDATE op SET bind=?,run='run',phase='running',version=version+1",(canon([observation,'bound']),))
             return 'bound'
 
-    def reserve_effect(self):
+    def reserve_effect(self, confirmed=True, deadline=30):
         with self.tx():
             r=self.op(); self.fresh(r,'running'); require(r['run'] and not r['invocation'])
-            self.db.execute('UPDATE op SET invocation=?',(canon(['i','o','run','Read selected fixture plan']),))
+            invocation=['i','o','run','Read selected fixture plan','host',r['version'],deadline]
+            self.db.execute("UPDATE op SET invocation=?,effect_state='reserved'",(canon(invocation),))
+        capability=object() if confirmed else None
+        if capability is not None: self.dispatch_capabilities[capability]=canon(invocation)
+        return invocation,capability
+
+    def dispatch_effect(self, invocation, capability, clock=lambda:0, fail=False, ack=True):
+        # Identity-local token is burned before acquisition. SQL observation + receipt are the effect.
+        require(capability in self.dispatch_capabilities)
+        expected=self.dispatch_capabilities.pop(capability)
+        with self.tx():
+            r=self.op();self.fresh(r,'running')
+            require(expected==canon(invocation)==r['invocation'] and invocation[4]=='host')
+            require(r['run']==invocation[2] and r['version']==invocation[5] and r['stage_fence']==0)
+            require(r['effect_state']=='reserved' and not r['dispatch'] and not r['settlement'])
+            require(clock()<invocation[6])
+            dispatch=['d','o','run',ref(invocation),'host',invocation[5],'Selected fixture plan observed']
+            self.db.execute('INSERT INTO synthetic_effect VALUES(?,?,?)',(invocation[0],canon(dispatch),sha(canon(dispatch))))
+            self.db.execute("UPDATE op SET dispatch=?,effect_state='dispatched'",(canon(dispatch),))
+            require(not fail and clock()<invocation[6])
+        return dispatch if ack else None  # internal harness assertion only; real entrypoint returns ack
+
+    def observe_dispatch(self, invocation):
+        # Test-harness private inspection for assertions, not a callable result-disclosure route.
+        # Models original observation, not an actual registered child.
+        with self.tx():
+            r=self.op();require(r['invocation']==canon(invocation))
+            d=self.db.execute('SELECT * FROM synthetic_effect WHERE invocation=?',(invocation[0],)).fetchone()
+            if r['dispatch'] is None:
+                require(d is None);return None
+            require(d and d['body']==r['dispatch'] and d['digest']==sha(r['dispatch']))
+            return json.loads(r['dispatch'])
 
     def settle(self, evidence):
         with self.tx():
-            r=self.op(); require(r['invocation'])
-            expected=['s','o','run',ref(json.loads(r['invocation'])),'Selected fixture plan observed']
+            r=self.op(); require(r['invocation'] and r['dispatch'])
+            expected=['s','o','run',ref(json.loads(r['invocation'])),ref(json.loads(r['dispatch'])),'observed','Selected fixture plan observed']
             require(evidence==expected)
+            d=self.db.execute("SELECT * FROM synthetic_effect WHERE invocation='i'").fetchone()
+            require(d and d['body']==r['dispatch'] and d['digest']==sha(r['dispatch']))
             if r['settlement']:
                 require(r['settlement']==canon(evidence)); return 'ack'
-            require(r['phase'] not in ('published','rejected'))
-            self.db.execute('UPDATE op SET settlement=?',(canon(evidence),));return 'recorded'
+            require(r['phase'] not in ('published','rejected') and r['effect_state']=='dispatched')
+            self.db.execute("UPDATE op SET settlement=?,effect_state='settled',stage_fence=1",(canon(evidence),));return 'recorded'
+
+    def close_undispatched(self, invocation, terminal):
+        with self.tx():
+            r=self.op();require(r['invocation']==canon(invocation) and r['terminal']==canon(terminal))
+            require(r['dispatch'] is None and self.db.execute('SELECT count(*) FROM synthetic_effect').fetchone()[0]==0)
+            evidence=['s','o','run',ref(invocation),ref(terminal),'not-dispatched',None]
+            if r['settlement']:
+                require(r['settlement']==canon(evidence) and r['effect_state']=='closed-undispatched');return 'ack'
+            require(r['phase'] not in ('published','rejected') and r['effect_state']=='reserved')
+            self.db.execute("UPDATE op SET settlement=?,effect_state='closed-undispatched'",(canon(evidence),));return 'recorded'
 
     def complete(self):
         with self.tx():
-            r=self.op();self.fresh(r,'running');require(r['run'] and (not r['invocation'] or r['settlement']))
+            r=self.op();self.fresh(r,'running');require(r['run'] and r['effect_state'] in ('none','settled'))
             self.db.execute("UPDATE op SET saved=?,phase='result-ready',version=version+1",(canon(['result','o','run',r['settlement']]),))
 
     def mark(self, event, expected):
@@ -114,13 +163,20 @@ class Model:
                 require(r['last_event']==ident and prior['body']==raw and prior['digest']==sha(raw));return 'ack'
             require(r['version']==expected and r['phase'] not in ('published','rejected'))
             phase,obs,reason,terminal=r['phase'],r['obstruction'],r['reason'],r['terminal']
-            pending=r['invocation'] and not r['settlement']
+            pending=r['effect_state'] in ('reserved','dispatched')
             if kind=='park':
                 require(phase in ('admitted','running') and not obs and not pending and evidence==['confirmed-rollback','o'])
                 obs,reason='held','execution-unavailable'
             elif kind=='publication-hold':
                 require(phase=='result-ready' and not obs and not pending and evidence==['confirmed-rollback','o'])
                 obs,reason='held','publication-unavailable'
+            elif kind=='revoked':
+                require(not r['write_ok'] or r['epoch']!=1 or not r['mount_ok'] or r['mount_epoch']!=1)
+                require(not obs)
+                obs,reason=('uncertain','effect-unsettled') if pending else ('held','authority-revoked')
+            elif kind=='effect-unsettled':
+                require(pending and obs in (None,'held') and evidence==[ref(json.loads(r['invocation'])),'fault'])
+                obs,reason='uncertain','effect-unsettled'
             elif kind=='conflict':
                 require(obs in (None,'held') and evidence==['observed-crossed-binding','o'])
                 obs,reason='uncertain','custody-conflict'
@@ -179,7 +235,7 @@ class Model:
             require(not fail and (p is None or clock()<p[7]))
             return 'published'
 
-    def close(self): self.db.close();self.capabilities.clear()
+    def close(self): self.db.close();self.capabilities.clear();self.dispatch_capabilities.clear()
 
 
 # Source-shaped deterministic selected membership witness, separate from SQLite
@@ -217,7 +273,7 @@ class Checks(unittest.TestCase):
     def ready(self): self.running();self.f.complete()
     def mark(self,kind,evidence,ident='e'):return self.f.mark([ident,kind,evidence],self.f.op()['version'])
     def terminal(self,ident='t'):return self.mark('terminal',[ref(json.loads(self.f.op()['start'])),'host','run','reaped'],ident)
-    def settlement(self):return ['s','o','run',ref(json.loads(self.f.op()['invocation'])),'Selected fixture plan observed']
+    def settlement(self):return ['s','o','run',ref(json.loads(self.f.op()['invocation'])),ref(json.loads(self.f.op()['dispatch'])),'observed','Selected fixture plan observed']
     def exit(self,p):return ['exit',p[1],p[2],p[3],ref(p),p[4],p[5],'reaped']
     def test_hold_before_start(self):
         self.mark('park',['confirmed-rollback','o']);v=self.f.op()['version']
@@ -244,7 +300,7 @@ class Checks(unittest.TestCase):
         with self.assertRaises(Refuse):self.f.bind(['obs','o','host','run'],2)
         self.assertIsNone(self.f.op()['run'])
     def test_late_exact_settlement_after_revoke_and_terminal(self):
-        self.running();self.f.reserve_effect();self.terminal();self.f.db.execute('UPDATE op SET write_ok=0,epoch=2');v=self.f.op()['version'];e=self.settlement()
+        self.running();inv,cap=self.f.reserve_effect();self.f.dispatch_effect(inv,cap);self.terminal();self.f.db.execute('UPDATE op SET write_ok=0,epoch=2');v=self.f.op()['version'];e=self.settlement()
         self.f.settle(e);self.restart();self.assertEqual(self.f.settle(e),'ack');self.assertEqual(self.f.op()['version'],v)
         for idx in range(len(e)):
             altered=e[:];altered[idx]='crossed'
@@ -304,8 +360,101 @@ class Checks(unittest.TestCase):
             with self.assertRaises(Refuse):plan('a',base,CHOICE,source,1,cat,altered)
         with self.assertRaises(Refuse):plan('b',base,CHOICE,source,1,cat,mount)
         self.assertEqual(saved[3][5],source)  # historical retained selection not replaced by current mount
+    def effect_count(self): return self.f.db.execute('SELECT count(*) FROM synthetic_effect').fetchone()[0]
+    def test_dispatch_revocation_wins_and_aba(self):
+        self.running();inv,cap=self.f.reserve_effect();v=self.f.op()['version']
+        self.f.db.execute('UPDATE op SET write_ok=0,epoch=2')
+        with self.assertRaises(Refuse):self.f.dispatch_effect(inv,cap)
+        self.assertEqual((self.effect_count(),self.f.op()['effect_state'],self.f.op()['version']),(0,'reserved',v))
+        self.f.db.execute('UPDATE op SET write_ok=1,epoch=3')
+        with self.assertRaises(Refuse):self.f.dispatch_effect(inv,cap)
+        self.assertEqual(self.effect_count(),0)
+    def test_dispatch_aba_before_first_attempt(self):
+        self.running();inv,cap=self.f.reserve_effect()
+        self.f.db.execute('UPDATE op SET write_ok=0,epoch=2')
+        self.f.db.execute('UPDATE op SET write_ok=1,epoch=3')
+        with self.assertRaises(Refuse):self.f.dispatch_effect(inv,cap)
+        self.assertEqual(self.effect_count(),0)
+    def test_dispatch_pending_no_false_hold_or_unfenced_closure(self):
+        self.running();inv,cap=self.f.reserve_effect();v=self.f.op()['version']
+        with self.assertRaises(Refuse):self.mark('park',['confirmed-rollback','o'])
+        with self.assertRaises(Refuse):self.f.close_undispatched(inv,None)
+        self.assertEqual(self.f.op()['version'],v)
+        self.mark('effect-unsettled',[ref(inv),'fault']);v=self.f.op()['version']
+        with self.assertRaises(Refuse):self.f.dispatch_effect(inv,cap)
+        self.assertEqual((self.effect_count(),self.f.op()['obstruction'],self.f.op()['version']),(0,'uncertain',v))
+    def test_dispatch_mount_revocation_wins(self):
+        self.running();inv,cap=self.f.reserve_effect()
+        self.f.db.execute('UPDATE op SET mount_ok=0,mount_epoch=2')
+        with self.assertRaises(Refuse):self.f.dispatch_effect(inv,cap)
+        self.assertEqual(self.effect_count(),0)
+    def test_dispatch_obstruction_wins(self):
+        self.running();inv,cap=self.f.reserve_effect();self.mark('conflict',['observed-crossed-binding','o']);v=self.f.op()['version']
+        with self.assertRaises(Refuse):self.f.dispatch_effect(inv,cap)
+        self.assertEqual((self.effect_count(),self.f.op()['version'],self.f.op()['obstruction']),(0,v,'uncertain'))
+    def test_dispatch_terminal_wins_close_without_result(self):
+        self.running();inv,cap=self.f.reserve_effect();self.terminal();v=self.f.op()['version'];t=json.loads(self.f.op()['terminal'])
+        with self.assertRaises(Refuse):self.f.dispatch_effect(inv,cap)
+        with self.assertRaises(Refuse):self.f.settle(['forged-result'])
+        self.assertEqual(self.f.close_undispatched(inv,t),'recorded');self.restart()
+        self.assertEqual(self.f.close_undispatched(inv,t),'ack')
+        self.assertEqual((self.effect_count(),self.f.op()['effect_state'],self.f.op()['stage_fence'],self.f.op()['version']),(0,'closed-undispatched',0,v))
+        with self.assertRaises(Refuse):self.f.complete()
+        self.mark('terminal-reconciled',[ref(t),self.f.op()['settlement']],'r')
+        self.assertEqual(self.f.op()['phase'],'rejected')
+    def test_dispatch_wins_revocation_and_late_settlement(self):
+        self.running();inv,cap=self.f.reserve_effect();v=self.f.op()['version'];d=self.f.dispatch_effect(inv,cap)
+        self.assertEqual((self.effect_count(),self.f.op()['effect_state'],self.f.op()['version']),(1,'dispatched',v))
+        with self.assertRaises(Refuse):self.f.dispatch_effect(inv,cap)
+        self.f.db.execute('UPDATE op SET write_ok=0,epoch=2');self.mark('revoked',[]);v=self.f.op()['version']
+        self.restart();self.assertEqual(self.f.observe_dispatch(inv),d)
+        self.assertEqual(self.f.settle(self.settlement()),'recorded')
+        self.assertEqual((self.effect_count(),self.f.op()['stage_fence'],self.f.op()['version']),(1,1,v))
+        with self.assertRaises(Refuse):self.f.complete()
+        self.assertEqual(self.f.db.execute('SELECT count(*) FROM notice').fetchone()[0],1)
+    def test_dispatch_unknown_reservation_no_capability(self):
+        self.running();inv,cap=self.f.reserve_effect(confirmed=False);self.restart()
+        self.assertIsNone(self.f.observe_dispatch(inv))
+        with self.assertRaises(Refuse):self.f.dispatch_effect(inv,cap)
+        with self.assertRaises(Refuse):self.f.reserve_effect()
+        self.assertEqual(self.effect_count(),0)
+    def test_dispatch_unknown_commit_observe_not_redispatch(self):
+        self.running();inv,cap=self.f.reserve_effect();self.assertIsNone(self.f.dispatch_effect(inv,cap,ack=False));self.restart()
+        self.assertIsNotNone(self.f.observe_dispatch(inv));self.terminal()
+        with self.assertRaises(Refuse):self.f.close_undispatched(inv,json.loads(self.f.op()['terminal']))
+        with self.assertRaises(Refuse):self.f.dispatch_effect(inv,cap)
+        self.f.settle(self.settlement());self.assertEqual(self.effect_count(),1)
+    def test_dispatch_final_expiry_rolls_back_burns(self):
+        self.running();inv,cap=self.f.reserve_effect();times=iter([29,30])
+        with self.assertRaises(Refuse):self.f.dispatch_effect(inv,cap,clock=lambda:next(times))
+        self.assertIsNone(self.f.observe_dispatch(inv));self.assertEqual(self.effect_count(),0)
+        with self.assertRaises(Refuse):self.f.dispatch_effect(inv,cap)
+    def test_dispatch_expired_before_effect(self):
+        self.running();inv,cap=self.f.reserve_effect()
+        with self.assertRaises(Refuse):self.f.dispatch_effect(inv,cap,clock=lambda:30)
+        self.assertEqual(self.effect_count(),0)
+    def test_dispatch_crossed_identity_and_rollback(self):
+        self.running();inv,cap=self.f.reserve_effect();bad=inv[:];bad[4]='other-host'
+        with self.assertRaises(Refuse):self.f.dispatch_effect(bad,cap)
+        self.assertEqual(self.effect_count(),0)
+        with self.assertRaises(Refuse):self.f.dispatch_effect(inv,cap)
+    def test_dispatch_effect_write_rollback(self):
+        self.running();inv,cap=self.f.reserve_effect()
+        with self.assertRaises(Refuse):self.f.dispatch_effect(inv,cap,fail=True)
+        self.restart();self.assertIsNone(self.f.observe_dispatch(inv));self.assertEqual(self.effect_count(),0)
+        self.terminal();self.f.close_undispatched(inv,json.loads(self.f.op()['terminal']))
+        self.assertEqual(self.effect_count(),0)
+    def test_dispatch_settlement_required_before_complete(self):
+        self.running();inv,cap=self.f.reserve_effect()
+        with self.assertRaises(Refuse):self.f.settle(['forged'])
+        with self.assertRaises(Refuse):self.f.complete()
+        self.f.dispatch_effect(inv,cap)
+        with self.assertRaises(Refuse):self.f.complete()
+        self.f.settle(self.settlement());self.f.complete();self.assertEqual((self.effect_count(),self.f.op()['phase']),(1,'result-ready'))
     def test_bound_budget_arithmetic(self):
         self.assertEqual(1024+128+192+32+2*128+16*4+8+128,1832)
+        self.assertEqual(8+8+2+2+4+4+4+64+4+4+8+16,128)
+        self.assertLess(128,192)
         self.assertLess(1832,2048);self.assertEqual(12*2+4*2,32)
 
 
