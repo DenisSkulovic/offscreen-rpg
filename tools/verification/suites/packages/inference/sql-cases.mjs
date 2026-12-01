@@ -1,7 +1,7 @@
 // IF-E1-16 T02: SQL case groups. Inert on import; run(ctx) is callable only with an
 // admitted fixture (ctx = createFixtureDb result). All custody/fetch/clock access goes
 // through deps.harness(ctx), an injected adapter (contract documented in the T02 receipt).
-import { createFaultDatabase, activateHistoricalFixture, snapshotLegacyRows, RUNTIME_ROLE, OPERATOR_ROLE } from './fixture-db.mjs';
+import { createFaultDatabase, activateHistoricalFixture, snapshotLegacyRows, syntheticIssuerHarness, synthesizeLookupBody, RUNTIME_ROLE, OPERATOR_ROLE } from './fixture-db.mjs';
 
 const fail = (code) => Object.assign(new Error(code), { code });
 const eq = (a, b, code) => {
@@ -10,10 +10,31 @@ const eq = (a, b, code) => {
 };
 const ok = (c, code) => { if (!c) throw fail(code); };
 const n = (v) => Number(v);
-const rejects = async (p, code) => { try { await p; } catch { return; } throw fail(code); };
-const refusedOrThrows = async (p, code) => {
-  try { const r = await p; ok(r && (r.kind === 'refused' || r.kind === 'unknown'), code); } catch (e) { if (e?.code === code) throw e; }
+const asList = (v) => (Array.isArray(v) ? v : [v]);
+const sqlstateOf = (e) => { for (let c = e, i = 0; c && i < 4; c = c.cause, i += 1) if (typeof c.code === 'string' && /^[0-9A-Z]{5}$/.test(c.code)) return c.code; return null; };
+const SQLSTATES = ['42501', '23505', '23514', '23503', '55P03'];
+/** Custody refusal: the promise must resolve (or throw a harness custody error) with exactly {kind, code}; anything else is unexpected-error. */
+const expectRefusal = async (p, { kind = 'refused', code }) => {
+  let r;
+  try { r = await p; } catch (e) { if (e?.custody) r = e.custody; else throw fail('unexpected-error'); }
+  if (!r || r.kind === 'ok') throw fail('not-refused');
+  if (r.kind !== kind || !asList(code).includes(r.code)) throw fail('refusal-mismatch');
 };
+/** SQL error: must reject with one of the listed SQLSTATEs. */
+const expectSqlError = async (p, { sqlstate }) => {
+  try { await p; } catch (e) {
+    const st = sqlstateOf(e);
+    if (st !== null && SQLSTATES.concat(asList(sqlstate)).includes(st) && asList(sqlstate).includes(st)) return;
+    throw fail('unexpected-error');
+  }
+  throw fail('not-refused');
+};
+/** Fixture-owned error codes (activation helper) named per call site. */
+const expectFixtureError = async (p, { code }) => {
+  try { await p; } catch (e) { if (typeof e?.code === 'string' && asList(code).includes(e.code)) return; throw fail('unexpected-error'); }
+  throw fail('not-refused');
+};
+const closeTerminal = async (h, s, o = {}) => { await h.declareSyntheticTerminal(s); return h.closeOperation(s, { reason: 'terminal', ...o }); };
 
 const ENVELOPE = 39630;
 const CHARGE = 12000;
@@ -43,8 +64,88 @@ const twoRounds = async (h, s, opts = {}) => {
     await h.dispatch(s, a, opts);
     await h.settle(s, a, { charge: CHARGE, input: 78000, output: 500, ...opts });
   }
-  return h.close(s, { reason: 'terminal', ...opts });
+  return closeTerminal(h, s, opts);
 };
+
+
+// ---- T03: lost-COMMIT-ACK pairs (armed vs disarmed) and byte-level budget snapshots ----
+const durable = async (ctx, s) => ({
+  op: (await ctx.q('SELECT state, revision::text rev, admitted_attempts::text aa, dispatched_rounds::text dr, pending_microusd::text p, unallocated_microusd::text u, actual_microusd::text a FROM inference_operation WHERE id=$1', [s.operationId]))[0],
+  attempts: await ctx.q('SELECT state, revision::text rev, (dispatch_hash IS NOT NULL) d, (receipt_hash IS NOT NULL) r FROM inference_attempt WHERE operation_id=$1 ORDER BY state, revision', [s.operationId]),
+  money: await money(ctx, s),
+  claims: n((await ctx.q('SELECT count(*)::int c FROM inference_generation_claim c JOIN inference_attempt a ON a.id=c.attempt_id WHERE a.operation_id=$1', [s.operationId]))[0].c),
+});
+const budgetRows = async (ctx, s) => ({
+  funding: (await ctx.q('SELECT to_jsonb(x) r FROM storyteller_funding x WHERE id=$1', [s.accountId]))[0].r,
+  run: (await ctx.q('SELECT to_jsonb(x) r FROM storyteller_run x WHERE id=$1', [s.runId]))[0].r,
+  scopes: await ctx.q('SELECT to_jsonb(x)::text r FROM usage_budget_scope_current x ORDER BY scope, scope_key'),
+  tables: await Promise.all(['inference_operation_window', 'inference_usage_allocation', 'inference_operation', 'inference_attempt'].map(async (t) => (await ctx.q(`SELECT count(*)::int c, md5(COALESCE(string_agg(j, ',' ORDER BY j), '')) h FROM (SELECT to_jsonb(x)::text j FROM ${t} x) q`))[0])),
+});
+/** Replay outcome: a custody refusal is an expected outcome to be asserted exactly; any other exception fails the case. */
+const replayOutcome = async (p) => { try { return { threw: false, value: await p }; } catch (e) { if (e?.custody) return { threw: true, custody: e.custody }; throw e; } };
+const expectAlreadyPending = (name) => (r) => ok(r.threw === true && r.custody?.code === 'already-pending', `${name}-replay-not-already-pending`);
+const claimRows = (ctx, ext) => ctx.q(`SELECT issuer_namespace i, attempt_id::text a, legacy_attempt_id::text l FROM inference_generation_claim WHERE external_generation_id=$1 ORDER BY issuer_namespace`, [Buffer.from(ext, 'utf8')]);
+/** Claim collision: structured ok/uncertain with the exact code, durable uncertain state, retained liability, zero debit, claim ownership unchanged. */
+const assertHeldCollision = async (ctx, loser, result, { rowsBefore, ext }) => {
+  eq([result.kind, result.value?.outcome, result.value?.code], ['ok', 'uncertain', 'receipt-conflict'], 'collision-not-uncertain');
+  eq((await ctx.q('SELECT state FROM inference_attempt WHERE id=$1', [loser.a.attemptId]))[0].state, 'uncertain', 'collision-attempt-not-uncertain');
+  const m = await money(ctx, loser.s);
+  eq([n(m.f.s), n(m.r.s)], [0, 0], 'collision-debited');
+  ok(m.w.some((x) => n(x.p) > 0 || n(x.u) > 0), 'collision-liability-released');
+  eq(await claimRows(ctx, ext), rowsBefore, 'collision-claim-changed');
+};
+const stopsOf = async (ctx, s) => (await ctx.q(`SELECT f.stopped AS funding, (SELECT stopped FROM inference_paid_lane WHERE id='primary') AS lane FROM storyteller_funding f WHERE f.id=$1`, [s.accountId]))[0];
+/** Canary: present in the exact invalid source response before normalization; absent from every persisted row (text and hex forms). */
+const assertCanaryAbsent = async (ctx, h) => {
+  ok(typeof h.canary === 'string' && h.canary.length > 0, 'canary-missing');
+  const proof = h.sourceCanaryProof();
+  ok(proof.length > 0 && proof.every((p) => p.containsCanary === true), 'canary-not-in-source-response');
+  let dump = '';
+  for (const t of ['inference_attempt', 'inference_operation', 'inference_generation_claim', 'inference_operation_window', 'inference_usage_allocation']) {
+    dump += JSON.stringify(await ctx.q(`SELECT to_jsonb(x)::text r FROM ${t} x`));
+  }
+  ok(!dump.includes(h.canary) && !dump.includes(Buffer.from(h.canary, 'utf8').toString('hex')), 'canary-persisted');
+};
+/** Armed: fault fired and the caller saw commit-unknown. Disarmed twin (same operation): no fault, outcome ok. Durable rows equal the twin's
+ * committed state. A fresh custody instance then replays with no POST, no handle/permit and no durable or counter change. */
+const lostArmed = async (ctx, h, { name, act, replay, expectReplay }) => {
+  const s = await h.newScenario({});
+  const st = {};
+  const out = await h.withLostCommit(s, (o) => act(s, st, o), { disarmed: false });
+  const d = await durable(ctx, s);
+  eq(out.fired, true, `${name}-fault-not-fired`);
+  eq(out.outcome?.kind, 'unknown', `${name}-armed-outcome`);
+  const f1 = h.fetchCount(); const d1 = await durable(ctx, s);
+  const fresh = await h.freshCustody();
+  const r = await replayOutcome(replay(s, st, fresh));
+  expectReplay(r, name); // exact refusal or exact stored terminal result, never catch-anything
+  eq(h.fetchCount(), f1, `${name}-replay-post`);
+  eq(await durable(ctx, s), d1, `${name}-replay-changed-rows`);
+  return { s, st, out, d, replay: r };
+};
+/** Independently owned disarmed control: the same operation without the fault; success is REQUIRED (not merely no exception). */
+const lostControl = async (ctx, h, { name, act }) => {
+  const s = await h.newScenario({});
+  const st = {};
+  const out = await h.withLostCommit(s, (o) => act(s, st, o), { disarmed: true });
+  eq([out.fired, out.threw, out.outcome?.kind === 'unknown'], [false, false, false], `${name}-disarmed-outcome`);
+  return { s, st, out, d: await durable(ctx, s) };
+};
+/** Armed then control in ONE fixture (only for scenarios that end proven-unused/settled so the single lane is free for the twin). */
+const lostAckPair = async (ctx, h, { name, act, replay, expectReplay }) => {
+  const armed = await lostArmed(ctx, h, { name, act, replay, expectReplay });
+  const twin = await lostControl(ctx, h, { name, act });
+  eq(armed.d, twin.d, `${name}-durable-differs-from-committed`);
+  return { armed, twin, replay: armed.replay };
+};
+const one = async (h, opts = {}) => {
+  const s = await h.newScenario(opts.scenario ?? {});
+  await h.open(s);
+  const a = await h.reserve(s, 1);
+  await h.dispatch(s, a);
+  return { s, a };
+};
+const norm = (v) => JSON.parse(JSON.stringify(v));
 
 // ---- groups ----
 async function migrationsRoles(ctx, h) {
@@ -80,14 +181,14 @@ async function migrationsRoles(ctx, h) {
   eq((await ctx.q(`SELECT has_column_privilege($1,'usage_budget_scope_current','revision','UPDATE') x`, [RUNTIME_ROLE]))[0].x, false, 'runtime-scope-pointer');
   eq((await ctx.q(`SELECT has_column_privilege($1,'usage_budget_scope_current','revision','UPDATE') x`, [OPERATOR_ROLE]))[0].x, true, 'operator-scope-pointer');
   // capability separation via actual role sessions
-  await rejects(h.asRole(RUNTIME_ROLE, `UPDATE inference_paid_lane SET mode='new-exclusive'`), 'runtime-mode-write');
-  await rejects(h.asRole(OPERATOR_ROLE, `UPDATE inference_paid_lane SET activation_receipt='{}'::jsonb`), 'operator-receipt-write');
-  await rejects(h.asRole(RUNTIME_ROLE, `INSERT INTO inference_grant_binding (operation_id) VALUES (gen_random_uuid())`), 'runtime-binding-insert');
-  await rejects(h.asRole(RUNTIME_ROLE, `UPDATE storyteller_current_owner_grant SET enabled=false`), 'runtime-grant-update');
+  await expectSqlError(h.asRole(RUNTIME_ROLE, `UPDATE inference_paid_lane SET mode='new-exclusive'`), { sqlstate: '42501' });
+  await expectSqlError(h.asRole(OPERATOR_ROLE, `UPDATE inference_paid_lane SET activation_receipt='{}'::jsonb`), { sqlstate: '42501' });
+  await expectSqlError(h.asRole(RUNTIME_ROLE, `INSERT INTO inference_grant_binding (operation_id) VALUES (gen_random_uuid())`), { sqlstate: '42501' });
+  await expectSqlError(h.asRole(RUNTIME_ROLE, `UPDATE storyteller_current_owner_grant SET enabled=false`), { sqlstate: '42501' });
   const ports = await h.ports();
   ok(typeof ports.operator.publishScopeSnapshot === 'function' && typeof ports.operator.bindGrant === 'function' && typeof ports.operator.authorizeDispatch !== 'function' && typeof ports.operator.reserveAttempt !== 'function' && typeof ports.operator.openOperation !== 'function', 'operator-has-runtime-port');
   ok(typeof ports.runtime.authorizeDispatch === 'function' && typeof ports.runtime.publishScopeSnapshot !== 'function' && typeof ports.runtime.bindGrant !== 'function', 'runtime-has-operator-port');
-  await rejects(h.wrongRoleOrDatabase(), 'wrong-target-accepted');
+  await expectSqlError(h.wrongRoleOrDatabase(), { sqlstate: ['42501'] }); // unverified until live: pg_hba rejection (28000) would surface as unexpected-error
 }
 
 async function historicalImport(ctx, h, deps) {
@@ -103,18 +204,18 @@ async function historicalImport(ctx, h, deps) {
     eq(await snapshotLegacyRows(ctx.q), before, `${code}-history`);
   };
   // injected failure after inserts, before CAS
-  await rejects(activateHistoricalFixture({ ...common, failAfterClaims: true }), 'fail-after-claims-accepted');
+  await expectFixtureError(activateHistoricalFixture({ ...common, failAfterClaims: true }), { code: 'injected-after-claims' });
   await assertDisabledClean('fail-after-claims');
   // not an owned object / forged JSON
-  await rejects(activateHistoricalFixture({ ...common, owned: { ...ctx.owned } }), 'forged-owned-accepted');
+  await expectFixtureError(activateHistoricalFixture({ ...common, owned: { ...ctx.owned } }), { code: 'not-owned-fixture' });
   // stale plan after altered original row (explicit planted fault, journaled)
   const planted = await h.plantAlteredOriginal();
-  await rejects(activateHistoricalFixture(common), 'stale-plan-accepted');
+  await expectFixtureError(activateHistoricalFixture(common), { code: ['stale-plan', 'plan-refused'] });
   await h.restoreOriginal(planted);
   await assertDisabledClean('stale');
   // conflicting owner claim made by a real conflicting claim row (not preseeded collision substitute)
   const conflict = await h.plantConflictingClaim();
-  await rejects(activateHistoricalFixture(common), 'conflict-accepted');
+  await expectFixtureError(activateHistoricalFixture(common), { code: ['plan-refused'] });
   await h.removePlantedClaim(conflict);
   eq(n((await ctx.q('SELECT count(*)::int c FROM inference_generation_claim'))[0].c), claimsBefore, 'conflict-leftover');
   // positive atomic activation
@@ -129,16 +230,16 @@ async function historicalImport(ctx, h, deps) {
   const hist = (await ctx.q(`SELECT charged_microusd::text c, prompt_tokens p, completion_tokens o FROM storyteller_attempt WHERE state='settled' AND provider_id IS NOT NULL`))[0];
   eq([n(hist.c), n(hist.p), n(hist.o)], [400, 2000, 166], 'historical-fact');
   // second activation attempt cannot repeat (lane no longer pristine)
-  await rejects(activateHistoricalFixture(common), 'reactivation-accepted');
+  await expectFixtureError(activateHistoricalFixture(common), { code: ['lane-not-pristine'] });
   // generic settled candidate with same issuer/id conflicts, holds, no double debit
   const collision = await h.settleCollidingCandidate(plan.claimAdditions[0]);
   eq(collision.claimPreserved, true, 'collision-claim-lost');
-  eq(collision.held, true, 'collision-not-held');
+  eq([collision.uncertain, collision.retainedLiability], [true, true], 'collision-not-uncertain-with-liability');
   eq(n((await ctx.q('SELECT count(*)::int c FROM inference_generation_claim WHERE legacy_attempt_id=$1', [plan.claimAdditions[0].legacyAttemptId]))[0].c), 1, 'collision-claim-count');
   eq(collision.newDebitMicrousd, 0, 'collision-double-debit');
 }
 
-async function compositeBudgets(ctx, h) {
+async function compositeAccountEvolution(ctx, h) {
   // 39630 envelope, platform 100000 / account-route 50000, two charges of 12000, close
   const s = await h.newScenario({ accountLimit: 200000, runLimit: 200000, platformCap: 100000, accountCap: 50000 });
   await h.open(s);
@@ -152,53 +253,75 @@ async function compositeBudgets(ctx, h) {
   const op = (await ctx.q('SELECT actual_microusd::text a, unallocated_microusd::text u, pending_microusd::text p FROM inference_operation WHERE id=$1', [s.operationId]))[0];
   eq([n(op.a), n(op.p)], [SETTLED, 0], 'operation-actual');
   // idempotent re-close and re-settle do not debit again
-  await refusedOrThrows(h.close(s, { reason: 'terminal' }), 'second-close');
+  const first = closed.value;
+  const again = await h.closeOperation(s, { reason: 'terminal', repeat: true });
+  eq([again.kind, again.value], ['ok', first], 'second-close-receipt');
   await assertSettledOnce(ctx, s);
   // replacement grant two-round 39630 denied (26000 remains in account window)
   const s2 = await h.newScenario({ share: s, replaceGrant: true });
-  await refusedOrThrows(h.open(s2), 'replacement-grant-admitted');
+  await expectRefusal(h.open(s2), { code: 'insufficient-allowance' });
   await assertSettledOnce(ctx, s);
   // compatible cap 80000 admits; lowering to 20000 denies and preserves actual 24000
   await h.publishCap(s, { scope: 'account', cap: 80000 });
   const s3 = await h.newScenario({ share: s, replaceGrant: true });
   const r3 = await h.open(s3);
   eq(r3.kind, 'ok', 'cap-80000-denied');
-  await h.close(s3, { reason: 'terminal' }).catch(() => {});
   await h.publishCap(s, { scope: 'account', cap: 20000 });
   const s4 = await h.newScenario({ share: s, replaceGrant: true });
-  await refusedOrThrows(h.open(s4), 'cap-20000-admitted');
+  await expectRefusal(h.open(s4), { code: 'insufficient-allowance' });
   const act = n((await ctx.q(`SELECT sum(actual_quantity)::text a FROM inference_operation_window WHERE operation_id=$1 AND metric='microusd' AND scope='account'`, [s.operationId]))[0].a);
   ok(act >= SETTLED, 'actual-not-preserved');
-  // separate fresh platform cap 60000; second account denied after first consumes 24000
-  const pa = await h.newScenario({ freshPlatform: true, platformCap: 60000 });
+}
+
+async function compositeSharedPlatform(ctx, h) {
+  // genuinely fresh platform history (own owned fixture): cap 60000, no earlier consumption
+  const pa = await h.newScenario({ platformCap: 60000 });
+  await h.open(pa);
   await twoRoundsOpened(h, pa);
   await assertSettledOnce(ctx, pa);
-  const pb = await h.newScenario({ platformFrom: pa, secondAccount: true });
-  await refusedOrThrows(h.open(pb), 'second-account-admitted');
+  const pb = await h.newScenario({ secondAccount: true });
+  await expectRefusal(h.open(pb), { code: 'insufficient-allowance' }); // 60000 - 24000 < 39630
+  return { platformCap: 60000, firstSettled: SETTLED };
+}
+
+async function compositeScopeAndRollback(ctx, h) {
   // missing/empty snapshot, incompatible revision/retired id
-  for (const variant of ['missing', 'empty', 'incompatible-revision', 'retired-id']) {
+  for (const variant of ['missing', 'empty']) {
     const sv = await h.newScenario({ scopeVariant: variant });
-    await refusedOrThrows(h.open(sv), `scope-${variant}`);
+    await expectRefusal(h.open(sv), { code: ['authority-drift', 'insufficient-allowance'] });
     eq(n((await ctx.q('SELECT count(*)::int c FROM inference_operation WHERE id=$1', [sv.operationId]))[0].c), 0, `scope-${variant}-row`);
   }
-  // fixed/rolling cutoff and unresolved exposure across reset (DB clock polling)
+  // incompatible revision: production rule scope-policies.ts definitionsCompatible/validateStableDefinitionEvolution -> 'invalid-history'
+  const ir = await h.newScenario({});
+  const inc = await h.publishIncompatibleRevision(ir);
+  eq([inc.result.kind, inc.result.code], ['refused', 'invalid-history'], 'incompatible-revision-accepted');
+  eq([inc.after, inc.before], [inc.knownRevision, inc.knownRevision], 'incompatible-revision-pointer-moved');
+  eq((await h.open(ir)).kind, 'ok', 'incompatible-revision-admission-not-on-n');
+  // retired-id variant: NOT implemented (planner decision): publishScopeSnapshot has no retired-id reuse rejection; see receipt.
+  // rollback on one exhausted entry leaves every budget untouched
+  const ex = await h.newScenario({ exhaustOneEntry: true });
+  await h.releaseLane(); // close proven-unused/settled operations BEFORE the snapshot so the refusal comparison is byte-exact
+  const snap = await budgetRows(ctx, ex);
+  await expectRefusal(h.open(ex), { code: 'insufficient-allowance' });
+  eq(await budgetRows(ctx, ex), snap, 'rollback-budget-rows-changed');
+  eq(n((await ctx.q('SELECT count(*)::int c FROM inference_operation_window WHERE operation_id=$1', [ex.operationId]))[0].c), 0, 'rollback-windows');
+
   const fx = await h.newScenario({ window: { kind: 'fixed' } });
   await h.open(fx);
   await h.crossFixedBoundaryWithDbClock(fx);
   const held = await money(ctx, fx);
   ok(held.w.some((x) => n(x.u) > 0 || n(x.p) > 0), 'fixed-reset-released-unresolved');
+  // retired-id proof is P01-blocked (production validateStableDefinitionEvolution): the composite group is NOT qualified without it.
+  return { blocker: 'P01-blocked', retiredIdProof: 'P01-blocked', accountEvolutionRevisions: 'published' };
+}
+
+async function compositeRollingRetention(ctx, h) {
   const rl = await h.newScenario({ window: { kind: 'rolling', durationSeconds: 1 } });
   await h.open(rl);
   const cut = await h.pollDbClockPast(rl, 1_000, 15_000);
   eq(cut, true, 'rolling-cutoff-not-crossed');
   const rolled = await money(ctx, rl);
   ok(rolled.w.some((x) => n(x.u) > 0 || n(x.p) > 0), 'rolling-unresolved-released');
-  // rollback on one exhausted entry leaves every budget untouched
-  const ex = await h.newScenario({ exhaustOneEntry: true });
-  const snap = await ctx.q(`SELECT 'f' k, reserved_microusd::text r, settled_microusd::text s FROM storyteller_funding WHERE id=$1 UNION ALL SELECT 'r', reserved_microusd::text, settled_microusd::text FROM storyteller_run WHERE id=$2`, [ex.accountId, ex.runId]);
-  await refusedOrThrows(h.open(ex), 'exhausted-entry-admitted');
-  eq(await ctx.q(`SELECT 'f' k, reserved_microusd::text r, settled_microusd::text s FROM storyteller_funding WHERE id=$1 UNION ALL SELECT 'r', reserved_microusd::text, settled_microusd::text FROM storyteller_run WHERE id=$2`, [ex.accountId, ex.runId]), snap, 'rollback-money');
-  eq(n((await ctx.q('SELECT count(*)::int c FROM inference_operation_window WHERE operation_id=$1', [ex.operationId]))[0].c), 0, 'rollback-windows');
 }
 async function twoRoundsOpened(h, s) {
   for (const ordinal of [1, 2]) {
@@ -206,10 +329,10 @@ async function twoRoundsOpened(h, s) {
     await h.dispatch(s, a);
     await h.settle(s, a, { charge: CHARGE, input: 78000, output: 500 });
   }
-  return h.close(s, { reason: 'terminal' });
+  return closeTerminal(h, s);
 }
 
-async function reservationDispatch(ctx, h) {
+async function reservationReplay(ctx, h) {
   // two concurrent opens
   const s = await h.newScenario({});
   const [o1, o2] = await Promise.allSettled([h.open(s), h.open(s, { second: true })]);
@@ -217,33 +340,58 @@ async function reservationDispatch(ctx, h) {
   ok(states.filter((x) => x === 'ok').length >= 1, 'no-open-winner');
   eq(n((await ctx.q('SELECT count(*)::int c FROM inference_operation WHERE id=$1', [s.operationId]))[0].c), 1, 'duplicate-operation');
   eq(n((await money(ctx, s)).f.r), ENVELOPE, 'open-reserve-amount');
-  // duplicate Activity and distinct Activity: no extra ordinal / headroom
+  // already reserved: same Activity + same wire -> already-pending (no new row, handle or headroom change)
   const a1 = await h.reserve(s, 1);
-  const dup = await h.reserve(s, 1, { sameActivity: true });
-  eq(dup.attemptId, a1.attemptId, 'duplicate-activity-new-attempt');
-  await refusedOrThrows(h.reserve(s, 1, { distinctActivity: true }), 'distinct-activity-extra-ordinal');
-  eq(n((await ctx.q('SELECT count(*)::int c FROM inference_attempt WHERE operation_id=$1', [s.operationId]))[0].c), 1, 'attempt-count');
+  const attemptRows = async () => n((await ctx.q('SELECT count(*)::int c FROM inference_attempt WHERE operation_id=$1', [s.operationId]))[0].c);
   const head1 = await money(ctx, s);
-  await refusedOrThrows(h.reserve(s, 2, { distinctActivity: true, wireMismatch: false }).then((r) => (r.terminal ? { kind: 'refused' } : { kind: 'ok' })), 'headroom-extra-activity');
+  await expectRefusal(h.reserve(s, 1, { sameActivity: true }), { code: 'already-pending' });
+  // distinct Activity before the first tool attempt settles
+  await expectRefusal(h.reserve(s, 1, { distinctActivity: true }), { code: 'invalid-state' });
+  // existing Activity identity with an altered wire hash
+  await expectRefusal(h.reserve(s, 1, { wireMismatch: true }), { code: 'receipt-conflict' });
+  eq(await attemptRows(), 1, 'attempt-count');
   eq(await money(ctx, s), head1, 'headroom-changed');
-  // exact mismatch
-  await refusedOrThrows(h.reserve(s, 2, { wireMismatch: true }), 'mismatch-accepted');
-  // lost reserve COMMIT ACK: durable row but no permit and no POST
-  const sr = await h.newScenario({});
-  await h.open(sr);
+  ok(typeof a1.attemptId === 'string', 'first-attempt-missing');
+  // lost reserve COMMIT ACK: durable row but no permit and no POST; disarmed twin commits normally
   const f0 = h.fetchCount();
-  const reserveLost = await h.withLostCommit(sr, (o) => h.reserve(sr, 1, o));
-  eq(reserveLost.fired, true, 'reserve-ack-not-lost');
-  eq(h.fetchCount(), f0, 'fetch-after-lost-reserve');
-  eq(n((await ctx.q(`SELECT count(*)::int c FROM inference_attempt WHERE operation_id=$1 AND state='reserved'`, [sr.operationId]))[0].c), 1, 'reserve-not-durable');
-  // lost dispatch COMMIT ACK: durable dispatched observed, still no permit and no POST
-  const dispLost = await h.withLostCommit(sr, async (o) => {
-    const a2 = await h.reserve(sr, 1, { custody: o.custody });
-    return h.dispatch(sr, a2, o);
+  const lr = await lostAckPair(ctx, h, {
+    name: 'reserve-lost',
+    act: async (s, st, o) => { await h.open(s, { custody: o.custody }); return h.reserve(s, 1, { custody: o.custody, arm: o.arm }); },
+    replay: (s, st, fresh) => h.reserve(s, 1, { custody: fresh }),
+    expectReplay: expectAlreadyPending('reserve-lost'),
   });
-  eq(dispLost.fired, true, 'dispatch-ack-not-lost');
-  eq((await ctx.q('SELECT state FROM inference_attempt WHERE operation_id=$1', [sr.operationId]))[0].state, 'dispatched', 'dispatch-not-durable');
+  eq(h.fetchCount(), f0, 'fetch-after-lost-reserve');
+  eq(lr.armed.d.attempts.map((x) => x.state), ['reserved'], 'reserve-not-durable');
+}
+
+async function dispatchLostArmed(ctx, h) {
+  const f0 = h.fetchCount();
+  const armed = await lostArmed(ctx, h, {
+    name: 'dispatch-lost',
+    act: async (s, st, o) => { await h.open(s, { custody: o.custody }); const a2 = await h.reserve(s, 1, { custody: o.custody }); return h.dispatch(s, a2, o); },
+    replay: (s, st, fresh) => h.reserve(s, 1, { custody: fresh }),
+    expectReplay: expectAlreadyPending('dispatch-lost'),
+  });
+  eq(armed.d.attempts.map((x) => [x.state, x.d]), [['dispatched', true]], 'dispatch-not-durable');
   eq(h.fetchCount(), f0, 'fetch-after-lost-dispatch');
+  ok(armed.d.money.w.some((x) => n(x.p) > 0 || n(x.u) > 0), 'dispatch-lost-exposure-not-retained');
+  // terminal in its fixture: the retained exposure is never closed, released or reset
+  return { durable: norm(armed.d) };
+}
+
+async function dispatchLostControl(ctx, h, deps, prior) {
+  const control = await lostControl(ctx, h, {
+    name: 'dispatch-lost-control',
+    act: async (s, st, o) => { await h.open(s, { custody: o.custody }); const a2 = await h.reserve(s, 1, { custody: o.custody }); return h.dispatch(s, a2, o); },
+  });
+  ok(control.out.result?.permit, 'control-dispatch-not-successful'); // success is required, not merely no exception
+  eq(control.d.attempts.map((x) => [x.state, x.d]), [['dispatched', true]], 'control-dispatch-not-durable');
+  // compare BEFORE any cleanup closure: normalized durable accounting/attempt snapshot equals the armed segment's
+  eq(norm(control.d), prior['dispatch-lost-armed']?.durable, 'dispatch-lost-durable-differs-from-control');
+  return { compared: true };
+}
+
+async function dispatchAuthorityRaces(ctx, h) {
   // confirmed permit then exactly one POST
   const sp = await h.newScenario({});
   await h.open(sp);
@@ -253,145 +401,243 @@ async function reservationDispatch(ctx, h) {
   eq(h.fetchCount(), fp, 'fetch-before-confirm');
   await h.post(sp, permit);
   eq(h.fetchCount(), fp + 1, 'post-count');
-  await rejects(h.post(sp, permit), 'second-permit-use');
+  await expectRefusal(h.post(sp, permit), { code: 'invalid-binding' }); // consumed permit
   eq(h.fetchCount(), fp + 1, 'second-post');
+  eq((await h.settle(sp, ap, { charge: CHARGE, input: 78000, output: 500 })).kind, 'ok', 'confirmed-permit-settle'); // settled: closable before the next admission
   // stop / grant / scope revocation races with expected prior version
-  for (const kind of ['stop', 'grant-revoke', 'scope-revoke']) {
+  // protective account stop is applied last: it is terminal for that account and never cleared
+  for (const kind of ['grant-revoke', 'scope-revoke', 'stop']) {
     const sx = await h.newScenario({});
     await h.open(sx);
     const ax = await h.reserve(sx, 1);
     await h.mutateAuthorityUnderLock(sx, kind);
     const before = h.fetchCount();
-    await refusedOrThrows(h.dispatch(sx, ax), `${kind}-dispatched`);
+    await expectRefusal(h.dispatch(sx, ax), { code: { stop: ['stopped'], 'grant-revoke': ['not-authorized', 'authority-drift'], 'scope-revoke': ['insufficient-allowance'] }[kind] });
     eq(h.fetchCount(), before, `${kind}-fetch`);
   }
-  // close/dispatch both winner orders with exact versions
+  // close/dispatch both winner orders: observed contention (holder paused on the real lock, loser seen ungranted in pg_locks)
+  const raceReceipts = [];
   for (const order of ['close-first', 'dispatch-first']) {
     const sc = await h.newScenario({});
+    const baseline = await money(ctx, sc); // pre-open, pre-reserve account/run reserve
     await h.open(sc);
-    const ac = await h.reserve(sc, 1);
-    const f = h.fetchCount();
-    const race = await h.raceCloseDispatch(sc, ac, order);
-    const op = (await ctx.q('SELECT state, revision FROM inference_operation WHERE id=$1', [sc.operationId]))[0];
-    const at = (await ctx.q('SELECT state, revision FROM inference_attempt WHERE id=$1', [ac.attemptId]))[0];
+    const r = await h.raceCloseDispatch(sc, order);
+    eq([r.race.waiterObserved, r.race.winnerPid !== r.race.loserPid, r.race.grantEvents.length >= 2], [true, true, true], `${order}-contention-not-observed`);
+    eq(r.closeRequest.expectedRevision, n(r.pre.op.rev), `${order}-close-request-not-pre-captured`);
+    ok(r.race.grantEvents.filter((e) => e.pid === r.race.loserPid).every((e) => e.seq > r.race.gateSeq), `${order}-loser-granted-before-winner-gate`);
+    ok(n(r.post.op.rev) > n(r.pre.op.rev), `${order}-no-committed-revision`);
     if (order === 'close-first') {
-      eq([race.dispatchRefused, h.fetchCount() - f], [true, 0], 'close-first-send');
-      eq(op.state === 'closed', true, 'close-first-state');
+      eq(r.close.kind, 'ok', 'close-first-close');
+      eq([r.dispatch.kind, r.dispatch.code], ['refused', 'already-closed'], 'close-first-dispatch'); // dispatch.ts:789
+      eq([r.post.op.state, r.post.at.state, r.post.at.dispatched], ['closed', 'unsent', false], 'close-first-state');
+      eq([r.fetches, r.permitsMinted], [0, 0], 'close-first-send');
+      eq([r.post.f.r, r.post.r.r], [baseline.f.r, baseline.r.r], 'close-first-reserve-not-released');
+      const m = await money(ctx, sc);
+      ok(m.w.length > 0 && m.w.every((x) => n(x.p) === 0 && n(x.u) === 0 && n(x.a) === 0) && m.w.some((x) => n(x.rel) > 0), 'close-first-windows-not-released');
     } else {
-      ok(at.state === 'dispatched' || at.state === 'uncertain', 'dispatch-first-state');
-      eq(race.releasedUnsafe, false, 'unsafe-release');
+      eq([r.dispatch.kind], ['ok'], 'dispatch-first-dispatch');
+      eq(r.permitsMinted, 1, 'dispatch-first-permit');
+      eq([r.close.kind, r.close.code], ['refused', 'conflict'], 'dispatch-first-stale-close'); // recovery.ts:695
+      eq([r.post.op.state, r.post.at.state, r.post.at.dispatched], ['open', 'dispatched', true], 'dispatch-first-state');
+      // separate current-revision close with valid fixture terminal evidence: liability retained, nothing released
+      await expectRefusal(h.closeOperation(sc, { reason: 'terminal' }), { code: 'unresolved-liability' }); // recovery.ts:711
+      const after = await h.raceState(sc, r.attempt);
+      eq(after, r.post, 'dispatch-first-retention-changed');
+      ok(after.op.state !== 'closed' && n(after.op.p) > 0, 'dispatch-first-unsafe-release');
     }
+    // retry after either outcome mints no second permit (handle already consumed by its own custody instance)
+    await expectRefusal(h.dispatch(sc, r.attempt), { code: 'invalid-binding' });
+    eq((await durable(ctx, sc)).attempts.filter((x) => x.d).length, order === 'close-first' ? 0 : 1, `${order}-permit-count`);
+    eq(r.fetches, 0, `${order}-fetch`);
+    raceReceipts.push({ order, winnerPid: r.race.winnerPid, waiterObserved: r.race.waiterObserved, grantEvents: r.race.grantEvents });
   }
   eq(n((await ctx.q('SELECT count(*)::int c FROM inference_attempt a JOIN inference_operation o ON o.id=a.operation_id WHERE o.state=\'closed\' AND a.state IN (\'dispatched\',\'uncertain\') AND o.pending_microusd=0')) [0].c), 0, 'closed-with-unresolved-attempt-released');
+  return { contention: raceReceipts };
 }
+const claimsOf = async (ctx, ext) => n((await ctx.q(`SELECT count(*)::int c FROM inference_generation_claim WHERE external_generation_id=$1`, [Buffer.from(ext, 'utf8')]))[0].c);
+const SETTLE_ARGS = { charge: CHARGE, input: 78000, output: 500 };
 
-async function settlementClaims(ctx, h) {
-  const claimsOf = async (ext) => n((await ctx.q(`SELECT count(*)::int c FROM inference_generation_claim WHERE external_generation_id=$1`, [Buffer.from(ext, 'utf8')]))[0].c);
-  const one = async (opts = {}) => {
-    const s = await h.newScenario(opts.scenario ?? {});
-    await h.open(s);
-    const a = await h.reserve(s, 1);
-    await h.dispatch(s, a);
-    return { s, a };
-  };
-  const { s, a } = await one();
-  const r1 = await h.settle(s, a, { charge: CHARGE, input: 78000, output: 500, externalId: 'gen-dup-1' });
+async function claimsSameIssuer(ctx, h) {
+  // ordinary original claim -> exact same-attempt duplicate -> real terminal closure of the settled original -> different-attempt collision LAST
+  const { s, a } = await one(h);
+  const r1 = await h.settle(s, a, { ...SETTLE_ARGS, externalId: 'gen-dup-1' });
   eq(r1.kind, 'ok', 'settle-failed');
-  eq(await claimsOf('gen-dup-1'), 1, 'claim-not-unique');
-  // same owner exact duplicate is idempotent, no second debit
-  const r1b = await h.settle(s, a, { charge: CHARGE, input: 78000, output: 500, externalId: 'gen-dup-1' });
+  eq(await claimsOf(ctx, 'gen-dup-1'), 1, 'claim-not-unique');
+  const r1b = await h.settle(s, a, { ...SETTLE_ARGS, externalId: 'gen-dup-1' });
   eq(r1b.kind, 'ok', 'exact-duplicate-refused');
   eq(n((await money(ctx, s)).f.s), CHARGE, 'duplicate-debit');
-  // different local attempts, same supplier ID: second held, one claim, no new debit
-  const two = await one();
-  const conflict = await h.settle(two.s, two.a, { charge: CHARGE, input: 78000, output: 500, externalId: 'gen-dup-1' });
-  ok(conflict.kind !== 'ok' || conflict.value?.held === true, 'collision-accepted');
-  eq(await claimsOf('gen-dup-1'), 1, 'collision-second-claim');
-  ok(n((await money(ctx, two.s)).f.s) === 0 || (await money(ctx, two.s)).w.every((x) => n(x.p) > 0 || n(x.u) > 0), 'collision-debited');
-  // legacy claim collision (actual imported receipt) holds
+  eq((await closeTerminal(h, s)).kind, 'ok', 'original-close-failed');
+  const rowsBefore = await claimRows(ctx, 'gen-dup-1');
+  eq(rowsBefore.length, 1, 'original-claim-missing');
+  const two = await one(h);
+  const conflict = await h.settle(two.s, two.a, { ...SETTLE_ARGS, externalId: 'gen-dup-1' });
+  await assertHeldCollision(ctx, two, conflict, { rowsBefore, ext: 'gen-dup-1' });
+  eq(await claimsOf(ctx, 'gen-dup-1'), 1, 'collision-second-claim');
+}
+
+async function claimsLegacyCollision(ctx, h) {
+  // the colliding generic attempt follows the REAL historical activation/import performed by the first scenario of this fixture
+  const first = await h.newScenario({});
   const legacy = await ctx.q(`SELECT convert_from(external_generation_id,'UTF8') ext FROM inference_generation_claim WHERE legacy_attempt_id IS NOT NULL LIMIT 1`);
-  if (legacy.length) {
-    const lg = await one();
-    const lr = await h.settle(lg.s, lg.a, { charge: CHARGE, input: 78000, output: 500, externalId: legacy[0].ext });
-    ok(lr.kind !== 'ok' || lr.value?.held === true, 'legacy-collision-accepted');
-    eq(await claimsOf(legacy[0].ext), 1, 'legacy-claim-duplicated');
-  }
-  // rotation same issuer ok; distinct issuer fixture ok
-  const rot = await one();
-  eq((await h.settle(rot.s, rot.a, { charge: CHARGE, input: 78000, output: 500, externalId: 'gen-rot-2' })).kind, 'ok', 'rotation');
-  const iss = await one();
-  eq((await h.settle(iss.s, iss.a, { charge: CHARGE, input: 78000, output: 500, externalId: 'gen-dup-1', issuer: 'fixture:distinct' })).kind, 'ok', 'distinct-issuer');
-  // incomplete then compatible metering
-  const inc = await one();
-  const partial = await h.settle(inc.s, inc.a, { partial: true });
-  ok(partial.kind !== 'ok' || partial.value?.held === true, 'partial-accepted');
-  const heldMoney = await money(ctx, inc.s);
-  ok(heldMoney.w.every((x) => n(x.a) === 0 && (n(x.p) > 0 || n(x.u) > 0)), 'partial-released');
-  eq((await h.settle(inc.s, inc.a, { charge: CHARGE, input: 78000, output: 500, externalId: 'gen-inc-3' })).kind, 'ok', 'compatible-after-incomplete');
-  // wrong-attempt lookup
-  const wa = await one();
-  await refusedOrThrows(h.reconcile(wa.s, { attemptId: a.attemptId }), 'wrong-attempt-lookup');
-  // lost settlement ACK: durable settlement, replay is idempotent
-  const ls = await h.newScenario({});
-  let la;
-  const lost = await h.withLostCommit(ls, async (o) => {
-    await h.open(ls, { custody: o.custody });
-    la = await h.reserve(ls, 1, { custody: o.custody });
-    await h.dispatch(ls, la);
-    await h.post(ls, la);
-    return h.settle(ls, la, { charge: CHARGE, input: 78000, output: 500, externalId: 'gen-lost-4', arm: o.arm });
+  ok(legacy.length === 1, 'historical-claim-missing'); // absence is a failure, never a skipped conditional
+  const rowsBefore = await claimRows(ctx, legacy[0].ext);
+  ok(rowsBefore.length === 1 && rowsBefore[0].l !== null && rowsBefore[0].a === null, 'historical-claim-shape');
+  await h.open(first);
+  const a = await h.reserve(first, 1); await h.dispatch(first, a);
+  const lr = await h.settle(first, a, { ...SETTLE_ARGS, externalId: legacy[0].ext });
+  await assertHeldCollision(ctx, { s: first, a }, lr, { rowsBefore, ext: legacy[0].ext });
+}
+
+async function claimsIssuerNamespaces(ctx, h) {
+  // ordinary real-normalizer claim for the selected generation id, real terminal closure, ordinary rotation, real terminal closure
+  const { s, a } = await one(h);
+  eq((await h.settle(s, a, { ...SETTLE_ARGS, externalId: 'gen-dup-1' })).kind, 'ok', 'ordinary-claim');
+  eq((await closeTerminal(h, s)).kind, 'ok', 'ordinary-close');
+  const rot = await one(h);
+  eq((await h.settle(rot.s, rot.a, { ...SETTLE_ARGS, externalId: 'gen-rot-2' })).kind, 'ok', 'rotation');
+  eq((await closeTerminal(h, rot.s)).kind, 'ok', 'rotation-close');
+  // every ordinary operation is closed before harness ownership switches; the synthetic harness shares the SAME owned database
+  eq(n((await ctx.q(`SELECT count(*)::int c FROM inference_operation WHERE state IN ('open','held','uncertain')`))[0].c), 0, 'ordinary-lane-not-free');
+  const sh = await syntheticIssuerHarness({ fetchCounter: h.fetchCounter })(ctx);
+  const synOne = async () => { const sc = await sh.newScenario({}); await sh.open(sc); const at = await sh.reserve(sc, 1); await sh.dispatch(sc, at); return { s: sc, a: at }; };
+  const sa = await synOne();
+  eq((await sh.settle(sa.s, sa.a, { externalId: 'gen-dup-1' })).kind, 'ok', 'distinct-issuer');
+  eq(await claimsOf(ctx, 'gen-dup-1'), 2, 'distinct-issuer-not-distinct-claim');
+  await sh.declareSyntheticTerminal(sa.s);
+  eq((await sh.closeOperation(sa.s, { reason: 'terminal' })).kind, 'ok', 'synthetic-close'); // closed through its OWN harness
+  const rowsBefore = await claimRows(ctx, 'gen-dup-1');
+  eq(rowsBefore.length, 2, 'issuer-claims-before');
+  const sb = await synOne();
+  const sbr = await sh.settle(sb.s, sb.a, { externalId: 'gen-dup-1' });
+  await assertHeldCollision(ctx, sb, sbr, { rowsBefore, ext: 'gen-dup-1' });
+  eq(await claimsOf(ctx, 'gen-dup-1'), 2, 'same-issuer-second-claim');
+  await sh.dispose();
+  return { synthetic: true, issuer: 'fixture-issuer-b', claimUniquenessOnly: true };
+}
+
+async function claimsSettlementReplay(ctx, h) {
+  // lost settlement ACK: durable settlement, fresh-custody replay returns the exact stored result, then the disarmed twin settles normally
+  const lsx = await lostAckPair(ctx, h, {
+    name: 'settle-lost',
+    act: async (s, st, o) => {
+      await h.open(s, { custody: o.custody });
+      const la = await h.reserve(s, 1, { custody: o.custody });
+      await h.dispatch(s, la); await h.post(s, la);
+      st.a = la; st.ext = `gen-lost-${s.operationId.slice(0, 8)}`;
+      return h.settle(s, la, { ...SETTLE_ARGS, externalId: st.ext, arm: o.arm });
+    },
+    replay: (s, st, fresh) => h.settle(s, st.a, { custody: fresh, ...SETTLE_ARGS, externalId: st.ext }),
+    expectReplay: (r) => ok(!r.threw && r.value?.kind === 'ok' && r.value.value?.outcome === 'delivered', 'settle-replay-not-stored-result'),
   });
-  eq(lost.fired, true, 'settle-ack-not-lost');
-  eq((await ctx.q('SELECT state FROM inference_attempt WHERE id=$1', [la.attemptId]))[0].state, 'settled', 'settle-not-durable');
-  eq(n((await money(ctx, ls)).f.s), CHARGE, 'settle-durable-debit');
-  const replay = await h.settle(ls, la, { charge: CHARGE, input: 78000, output: 500, externalId: 'gen-lost-4' }).catch(() => ({ kind: 'refused' }));
-  eq(n((await money(ctx, ls)).f.s), CHARGE, 'settle-replay-debit');
-  void replay;
-  // invalid content with known charge settles the charge only
-  const inv = await one();
-  await h.settle(inv.s, inv.a, { charge: CHARGE, input: 78000, output: 500, externalId: 'gen-inv-5', invalidContent: true });
-  eq(n((await money(ctx, inv.s)).f.s), CHARGE, 'invalid-charge');
-  // overrun: 21000 > 19815 preserved, held / stopped
-  const ov = await one();
+  eq(lsx.armed.d.attempts.map((x) => x.state), ['settled'], 'settle-not-durable');
+  eq(n(lsx.armed.d.money.f.s), CHARGE, 'settle-durable-debit');
+  // known-invalid content with a known charge: failed-known-usage, exact charge, no delivered result
+  const inv = await one(h);
+  const ir = await h.settle(inv.s, inv.a, { ...SETTLE_ARGS, externalId: 'gen-inv-5', invalidContent: true });
+  eq([ir.kind, ir.value?.outcome, ir.value?.code], ['ok', 'failed-known-usage', 'provider-invalid'], 'invalid-not-failed-known-usage');
+  const im = await money(ctx, inv.s);
+  eq([n(im.f.s), n(im.r.s)], [CHARGE, CHARGE], 'invalid-charge');
+  const irow = (await ctx.q('SELECT state, outcome, (result IS NULL) AS no_result FROM inference_attempt WHERE id=$1', [inv.a.attemptId]))[0];
+  eq([irow.state, irow.outcome, irow.no_result], ['settled', 'failed-known-usage', true], 'invalid-delivered-result');
+  // nonvacuous canary: it was in the exact source response, and is in no persisted attempt/claim/operation/receipt row
+  await assertCanaryAbsent(ctx, h);
+  // the held operation has a settled known charge and no liability: closed through the real port before the final scenario
+  await h.releaseLane();
+  // unknown/missing metering stops funding and lane and retains liability (LAST in this fixture; nothing is cleared or re-admitted)
+  const miss = await one(h);
+  const mr = await h.settle(miss.s, miss.a, { missingMetering: true });
+  eq([mr.kind, mr.value?.outcome, mr.value?.code], ['ok', 'uncertain', 'provider-unknown'], 'missing-not-uncertain');
+  eq((await ctx.q('SELECT state FROM inference_attempt WHERE id=$1', [miss.a.attemptId]))[0].state, 'uncertain', 'missing-not-durable-uncertain');
+  const mm = await money(ctx, miss.s);
+  ok(mm.w.every((x) => n(x.a) === 0 && n(x.rel) === 0) && mm.w.some((x) => n(x.p) > 0 || n(x.u) > 0), 'missing-released');
+  eq(n(mm.f.s), 0, 'missing-debited');
+  eq(await stopsOf(ctx, miss.s), { funding: true, lane: true }, 'unknown-metering-not-stopped');
+  return { canaryInSource: true, canaryPersisted: false };
+}
+
+async function claimsReconciliation(ctx, h) {
+  // the wrong operation identity is an ALREADY COMPLETED operation of this fixture, created and closed FIRST (production matches attempt id AND operation id)
+  const wa = await one(h);
+  eq((await h.settle(wa.s, wa.a, { ...SETTLE_ARGS, externalId: 'gen-wrong-op-1' })).kind, 'ok', 'wrong-op-settle');
+  eq((await closeTerminal(h, wa.s)).kind, 'ok', 'wrong-op-close');
+  // target: opened and dispatched; incomplete metering with an explicit stable external generation id
+  const rc = await one(h);
+  const rcExt = 'gen-rec-1';
+  const held = await h.settle(rc.s, rc.a, { partial: true, externalId: rcExt });
+  eq([held.kind, held.value?.outcome, held.value?.code], ['ok', 'uncertain', 'provider-unknown'], 'reconcile-setup-not-uncertain');
+  eq(await stopsOf(ctx, rc.s), { funding: true, lane: true }, 'reconcile-setup-not-stopped');
+  // a direct finish on the already uncertain attempt refuses; compatible metering recovers only through the real lookup path
+  await expectRefusal(h.settle(rc.s, rc.a, { ...SETTLE_ARGS, externalId: rcExt }), { code: 'unresolved-liability' });
+  const rcState = async () => ({ at: (await ctx.q('SELECT state, revision::text rev FROM inference_attempt WHERE id=$1', [rc.a.attemptId]))[0], m: await money(ctx, rc.s) });
+  const rcBefore = await rcState();
+  eq(rcBefore.at.state, 'uncertain', 'reconcile-setup-state');
+  const refuseRc = async (name, scenario, input, requests) => {
+    const out = await h.reconcileViaLookup(scenario, { attemptId: rc.a.attemptId, externalId: rcExt, ...input });
+    eq([out.result.kind, out.result.code], ['refused', 'unresolved-liability'], `reconcile-${name}`); // recovery.ts:1069/1177-1190 and lookup-refused catch
+    eq(out.requests.length, requests, `reconcile-${name}-transport`);
+    eq(await rcState(), rcBefore, `reconcile-${name}-settled`);
+  };
+  await refuseRc('wrong-operation', wa.s, {}, 0); // completed operation identity: refused before any lookup
+  await refuseRc('wrong-generation', rc.s, { response: { status: 200, text: synthesizeLookupBody({ id: 'gen-other-1' }) } }, 1);
+  await refuseRc('wrong-model', rc.s, { response: { status: 200, text: synthesizeLookupBody({ id: rcExt, model: 'openai/other-model' }) } }, 1);
+  await refuseRc('wrong-provider', rc.s, { response: { status: 200, text: synthesizeLookupBody({ id: rcExt, provider: 'OtherProvider' }) } }, 1);
+  await refuseRc('oversize', rc.s, { response: { status: 200, text: 'x'.repeat(70_000) } }, 1);
+  await refuseRc('non-200', rc.s, { response: { status: 503, text: '{}' } }, 1);
+  const good = await h.reconcileViaLookup(rc.s, { attemptId: rc.a.attemptId, externalId: rcExt, charge: CHARGE });
+  eq([good.result.kind, good.result.value?.outcome], ['ok', 'failed-known-usage'], 'reconcile-positive');
+  eq(good.requests.length, 1, 'reconcile-positive-transport');
+  ok(good.requests[0].includes(`id=${rcExt}`), 'reconcile-positive-url');
+  const rcAfter = await rcState();
+  eq([rcAfter.at.state, n(rcAfter.m.f.s), n(rcAfter.m.r.s)], ['settled', CHARGE, CHARGE], 'reconcile-positive-settlement'); // exact debit
+  const row = (await ctx.q('SELECT outcome, (result IS NULL) AS no_result FROM inference_attempt WHERE id=$1', [rc.a.attemptId]))[0];
+  eq([row.outcome, row.no_result], ['failed-known-usage', true], 'reconcile-delivered-result');
+  const again = await h.reconcileViaLookup(rc.s, { attemptId: rc.a.attemptId, externalId: rcExt, charge: CHARGE });
+  eq([again.result.kind, again.result.code], ['refused', 'unresolved-liability'], 'reconcile-duplicate');
+  eq(n((await money(ctx, rc.s)).f.s), CHARGE, 'reconcile-duplicate-debit');
+  // the stops are NOT cleared and no other admission is attempted afterwards
+  eq(await stopsOf(ctx, rc.s), { funding: true, lane: true }, 'reconcile-stop-cleared');
+  return { reconciled: 'failed-known-usage', debit: CHARGE };
+}
+
+async function claimsOverrun(ctx, h) {
+  // overrun: 21000 > 19815 preserved, held / stopped (isolated: the stop and held exposure end this fixture)
+  const ov = await one(h);
   await h.settle(ov.s, ov.a, { charge: 21000, input: 78000, output: 500, externalId: 'gen-over-6' });
   eq(n((await money(ctx, ov.s)).f.s), 21000, 'overrun-amount');
   eq((await ctx.q('SELECT (stopped OR EXISTS (SELECT 1 FROM inference_paid_lane WHERE stopped)) AS s FROM storyteller_funding WHERE id=$1', [ov.s.accountId]))[0].s, true, 'overrun-not-stopped');
-  // partial/missing metering holds all windows/money
-  const miss = await one();
-  await h.settle(miss.s, miss.a, { missingMetering: true });
-  const mm = await money(ctx, miss.s);
-  ok(mm.w.every((x) => n(x.a) === 0 && n(x.rel) === 0), 'missing-released');
-  // raw response / canary withheld
-  const canary = h.canary;
-  const dump = JSON.stringify(await ctx.q(`SELECT to_jsonb(a) r FROM inference_attempt a`));
-  ok(typeof canary === 'string' && canary.length > 0 && !dump.includes(canary), 'canary-persisted');
+}
+async function legacyRetainedReceiptModes(ctx, h) {
+  // IF-E1-17 T04: every frozen-mapping entry runs its real compiled entrypoint under the statement recorder, in two lane modes with
+  // the same census: new-exclusive, and disabled with the historical activation receipt RETAINED (never erased or rewritten).
+  const receipts = []; const passes = {};
+  for (const pass of ['new-exclusive', 'disabled-retained-receipt']) {
+    const seen = [];
+    for await (const r of h.legacyExclusionEntries(pass)) {
+      ok(r.refusalOk === true, `entry-${r.id}-refusal-${pass}`);
+      ok(r.probesOk === true, `entry-${r.id}-probes-${pass}`);
+      if (r.row !== 20) ok(Number.isInteger(r.fetchBefore), `entry-${r.id}-fetch-evidence-${pass}`);
+      eq(r.fetchAfter, r.fetchBefore, `entry-${r.id}-fetch-${pass}`); // counter captured BEFORE the entry was invoked
+      seen.push({ id: r.id, row: r.row, category: r.category, statements: r.statements, refusalOk: r.refusalOk, probesOk: r.probesOk, pass });
+    }
+    const covered = (c) => seen.filter((r) => r.category === c).length;
+    eq([covered('A'), covered('B'), covered('covered')], [18, 5, 1], `entry-category-counts-${pass}`);
+    passes[pass] = seen.map((r) => r.id);
+    receipts.push(...seen);
+  }
+  eq(passes['new-exclusive'], passes['disabled-retained-receipt'], 'pass-entry-census');
+  eq((await ctx.q(`SELECT activation_receipt IS NOT NULL a FROM inference_paid_lane WHERE id='primary'`))[0].a, true, 'activation-receipt-erased');
+  eq((await ctx.q('SELECT reserved_microusd::text r FROM storyteller_funding WHERE reserved_microusd = 5000')).length >= 1, true, 'chamber-reserve-5000');
+  // known source history counted once at dispatch (the historical import exists in this activated fixture)
+  eq(await h.knownHistoryQuotaCount(), 1, 'history-not-counted-once');
+  return { entries: receipts.map((r) => ({ id: r.id, pass: r.pass, category: r.category })) };
 }
 
-async function legacyExclusion(ctx, h) {
-  const cases = h.legacyMutators; // [{name, call}] for every mapped mutator from LEGACY 12
-  ok(Array.isArray(cases) && cases.length > 0, 'mutator-map-missing');
-  const before = await snapshotLegacyRows(ctx.q);
-  const dbExecuted = [];
-  const sourceFenceOnly = [];
-  for (const m of cases) {
-    if (m.kind === 'source-fence-only') {
-      ok(typeof m.reason === 'string' && typeof m.testFile === 'string', `mutator-${m.id}-entry`);
-      ok(await m.verifySource(), `mutator-${m.id}-source-fence`);
-      sourceFenceOnly.push(m.id);
-      continue;
-    }
-    const f = h.fetchCount();
-    const r = await m.call();
-    eq(r, { kind: 'refused', code: 'fence-refusal' }, `mutator-${m.id}`);
-    eq(h.fetchCount(), f, `mutator-${m.id}-fetch`);
-    dbExecuted.push(m.id);
-  }
-  ok(dbExecuted.length > 0, 'no-db-executed-mutator');
-  eq(await snapshotLegacyRows(ctx.q), before, 'legacy-mutated');
-  // Chamber aggregate cannot zero generic reserve
-  const chamber = await h.chamberAggregateZeroReserve();
-  eq(chamber.refused, true, 'chamber-not-refused');
-  eq(chamber.reserveZeroed, false, 'chamber-zeroed-reserve');
+async function legacyPristineCutoverNegatives(ctx, h) {
+  // independently owned NEVER-activated fixture: the lane is pristine (disabled, stopped, no receipt) and must stay exactly so
+  const pristine = (await ctx.q(`SELECT to_jsonb(l) r FROM inference_paid_lane l WHERE id='primary'`))[0].r;
+  eq([pristine.mode, pristine.stopped, pristine.activation_receipt], ['disabled', true, null], 'fixture-not-pristine');
+  await h.planLegacy(); // the actual fixture historical witness BEFORE any fault is planted (read-only plan)
+  const rowsBefore = await snapshotLegacyRows(ctx.q);
   // actual old paid/uncertain attempt blocks cutover; unknown provenance never no-usage; no mode on partial evidence
   const blocked = await h.cutoverWithUnresolvedLegacy();
   eq([blocked.refused, blocked.lane.mode], [true, 'disabled'], 'unresolved-legacy-cutover');
@@ -399,61 +645,104 @@ async function legacyExclusion(ctx, h) {
   eq([unknown.refused, unknown.treatedAsNoUsage], [true, false], 'unknown-provenance');
   const marker = await h.cutoverWithMarkerOnlyOrContradictory();
   eq([marker.refused, marker.lane.mode], [true, 'disabled'], 'marker-only-positive');
-  // known source history counted once at dispatch
-  const once = await h.knownHistoryQuotaCount();
-  eq(once, 1, 'history-not-counted-once');
-  return { dbExecuted, sourceFenceOnly };
+  eq(await snapshotLegacyRows(ctx.q), rowsBefore, 'legacy-rows-not-restored');
+  eq((await ctx.q(`SELECT to_jsonb(l) r FROM inference_paid_lane l WHERE id='primary'`))[0].r, pristine, 'pristine-lane-changed');
 }
+const durableNoUnsafeRelease = async (ctx, s) => {
+  const d = await durable(ctx, s);
+  ok(d.op.state !== 'closed' && (n(d.op.p) > 0 || n(d.op.u) > 0), 'retained-exposure-released');
+  return d;
+};
 
-async function sqlCrashDeadline(ctx, h) {
-  const points = ['after-open', 'reserved-child', 'dispatch-before-post', 'dispatch-after-post', 'response-before-settle', 'settlement-before-close', 'lost-commit-close'];
-  for (const point of points) {
+async function crashSafeRecovery(ctx, h) {
+  // after-open: no previous attempt, so the replacement's first invocation is LEGITIMATE: one envelope, one authorized first send,
+  // then ordinary settlement and closure
+  const so = await h.newScenario({});
+  const f0 = h.fetchCount();
+  const ao = await h.runToPointAndReplace(so, 'after-open');
+  eq([ao.operations, ao.attempts], [1, 1], 'after-open-envelope');
+  ok(ao.firstInvocation === true && ao.handleMinted === true && ao.refusal === null && ao.terminal === null, 'after-open-first-handle');
+  eq([ao.replacementSends, h.fetchCount() - f0], [1, 1], 'after-open-first-send');
+  eq(ao.settledAndClosed, true, 'after-open-settle-close');
+  // already reserved / settled attempts never mint a replacement send handle
+  for (const point of ['reserved-child', 'settlement-before-close']) {
     const s = await h.newScenario({});
-    const f0 = h.fetchCount();
+    const f = h.fetchCount();
     const out = await h.runToPointAndReplace(s, point);
-    // replacement/replay never resends
-    ok(h.fetchCount() - f0 <= (['dispatch-after-post', 'response-before-settle', 'settlement-before-close', 'lost-commit-close'].includes(point) ? 1 : 0), `${point}-resend`);
-    ok(out.replacementSends === 0, `${point}-replacement-send`);
-    const op = (await ctx.q('SELECT state, pending_microusd::text p, unallocated_microusd::text u FROM inference_operation WHERE id=$1', [s.operationId]))[0];
-    if (['dispatch-before-post', 'dispatch-after-post', 'response-before-settle'].includes(point)) {
-      ok(n(op.p) > 0 || op.state !== 'closed', `${point}-released-unresolved`);
-    }
+    eq([out.handleMinted, out.replacementSends, out.attempts], [false, 0, 1], `${point}-replacement`);
+    if (point === 'reserved-child') eq([out.refusal, out.terminal], ['already-pending', null], `${point}-expected-refusal`);
+    else eq([out.refusal, out.terminal], [null, { kind: 'terminal', outcome: 'delivered' }], `${point}-stored-terminal`); // exact stored terminal result
+    eq(h.fetchCount() - f, point === 'settlement-before-close' ? 1 : 0, `${point}-resend`);
   }
-  // lost close COMMIT ACK: durable close, idempotent reread
-  const sc = await h.newScenario({});
-  await twoRoundsNoClose(h, sc);
-  const lost = await h.withLostCommit(sc, (o) => h.close(sc, { ...o, reason: 'terminal' }));
-  eq(lost.fired, true, 'close-ack-not-lost');
-  eq((await ctx.q('SELECT state FROM inference_operation WHERE id=$1', [sc.operationId]))[0].state, 'closed', 'close-not-durable');
-  await assertSettledOnce(ctx, sc);
+  // lost close COMMIT ACK: durable close, disarmed twin closes normally, fresh-custody idempotent reread
+  const lcx = await lostAckPair(ctx, h, {
+    name: 'close-lost',
+    act: async (s, st, o) => { await twoRoundsNoClose(h, s); await h.declareSyntheticTerminal(s); return h.closeOperation(s, { custody: o.custody, arm: o.arm, reason: 'terminal' }); },
+    replay: (s, st, fresh) => h.closeOperation(s, { custody: fresh, reason: 'terminal', repeat: true }),
+    expectReplay: (r) => ok(!r.threw && r.value?.kind === 'ok', 'close-replay-not-stored-receipt'),
+  });
+  eq(lcx.armed.d.op.state, 'closed', 'close-not-durable');
+  await assertSettledOnce(ctx, lcx.armed.s);
   // deadline close: releases only proven-unused; unresolved retains liability across deadline/terminal
   const sd = await h.newScenario({ deadlineMs: 2000 });
   await h.open(sd);
   const unused = await h.reserve(sd, 1);
   await h.pollDbClockPast(sd, 2000, 15_000);
-  const dc = await h.close(sd, { reason: 'deadline' });
+  const dc = await h.closeOperation(sd, { reason: 'deadline' });
   eq(dc.kind, 'ok', 'deadline-close');
   const sdw = await money(ctx, sd);
   ok(sdw.w.length > 0 && sdw.w.every((x) => n(x.p) === 0 && n(x.a) === 0), 'proven-unused-not-released');
   eq((await ctx.q('SELECT count(*)::int c FROM inference_attempt WHERE id=$1', [unused.attemptId]))[0].c, 1, 'unused-attempt-missing');
+  // cancellation during transport: known usage settles, unknown is not success
+  const cn = await h.cancelDuringTransport({ known: true });
+  eq(cn.settled, true, 'cancel-known-not-settled');
+  // close custody negatives: undeclared terminal, wrong tuple, early deadline
+  const sn = await h.newScenario({});
+  await h.open(sn);
+  await expectRefusal(h.closeOperation(sn, { reason: 'terminal' }), { code: 'not-terminal' });
+  await h.declareSyntheticTerminal({ native: { ...sn.native, runNativeId: `${sn.native.runNativeId}-other` } });
+  await expectRefusal(h.closeOperation(sn, { reason: 'terminal' }), { code: 'not-terminal' });
+  await expectRefusal(h.closeOperation(sn, { reason: 'deadline' }), { code: ['deadline', 'invalid-state'] });
+  await h.stopAndDrain();
+}
+
+const retainedPoint = (point, sends) => async (ctx, h) => {
+  const s = await h.newScenario({});
+  const f0 = h.fetchCount();
+  const out = await h.runToPointAndReplace(s, point);
+  eq([out.handleMinted, out.replacementSends, out.attempts, out.operations, out.refusal, out.terminal], [false, 0, 1, 1, 'already-pending', null], `${point}-replacement`);
+  eq(h.fetchCount() - f0, sends, `${point}-original-sends`);
+  const d = await durableNoUnsafeRelease(ctx, s);
+  eq(await durable(ctx, s), d, `${point}-durable-changed`); // nothing released before fixture disposal
+  if (point === 'response-before-settle') eq(out.observedKind, 'known-valid', 'normalized-observation');
+  return { durable: norm(d) };
+};
+const crashDispatchBeforePost = retainedPoint('dispatch-before-post', 0);
+const crashDispatchAfterPost = retainedPoint('dispatch-after-post', 1);
+const crashResponseBeforeSettle = retainedPoint('response-before-settle', 1);
+
+async function crashDeadlineHeld(ctx, h) {
   const su = await h.newScenario({ deadlineMs: 2000 });
   await h.open(su);
   const ua = await h.reserve(su, 1);
   await h.dispatch(su, ua);
   await h.pollDbClockPast(su, 2000, 15_000);
-  await h.close(su, { reason: 'deadline' });
+  await h.closeOperation(su, { reason: 'deadline' });
   const hold = await money(ctx, su);
   ok(hold.w.some((x) => n(x.p) > 0 || n(x.u) > 0), 'unresolved-released-at-deadline');
-  await h.close(su, { reason: 'terminal' });
+  const termTry = await closeTerminal(h, su).catch((e) => e?.custody ?? { kind: 'threw' });
+  ok(termTry.kind !== 'ok', 'unresolved-closed-at-terminal');
   ok((await money(ctx, su)).w.some((x) => n(x.p) > 0 || n(x.u) > 0), 'unresolved-released-at-terminal');
-  // cancellation during transport: known usage settles, unknown is not success
-  const cn = await h.cancelDuringTransport({ known: true });
-  eq(cn.settled, true, 'cancel-known-not-settled');
+  const d = await durableNoUnsafeRelease(ctx, su);
+  return { durable: norm(d) };
+}
+
+async function crashCancelUnknown(ctx, h) {
   const cu = await h.cancelDuringTransport({ known: false });
   eq(cu.success, false, 'cancel-unknown-success');
   ok(cu.unresolvedRetained === true, 'cancel-unknown-released');
-  await h.stopAndDrain();
 }
+
 async function twoRoundsNoClose(h, s) {
   await h.open(s);
   for (const ordinal of [1, 2]) {
@@ -463,25 +752,28 @@ async function twoRoundsNoClose(h, s) {
   }
 }
 
-const wrap = (fn) => (deps) => async (ctx) => {
+const wrap = (fn) => (deps) => async (ctx, _ctl, prior = {}) => {
   if (typeof deps?.harness !== 'function') throw fail('adapter-missing');
   if (!ctx || typeof ctx.q !== 'function' || ctx.owned === undefined) throw fail('fixture-not-admitted');
+  ctx.checkpoint?.();
   const h = await deps.harness(ctx);
-  return fn(ctx, h, deps);
+  ctx.checkpoint?.();
+  return fn(ctx, h, deps, prior);
 };
 
+/** Frozen segment partition: ordered named fixture segments per public group id (mirrors qualify.mjs SQL_SEGMENT_IDS). */
 const GROUPS = [
-  ['migrations-roles', migrationsRoles],
-  ['historical-import', historicalImport],
-  ['composite-budgets', compositeBudgets],
-  ['reservation-dispatch', reservationDispatch],
-  ['settlement-claims', settlementClaims],
-  ['legacy-exclusion', legacyExclusion],
-  ['sql-crash-deadline', sqlCrashDeadline],
+  ['migrations-roles', [['roles', migrationsRoles]]],
+  ['historical-import', [['historical-import', historicalImport]]],
+  ['composite-budgets', [['account-evolution', compositeAccountEvolution], ['shared-platform', compositeSharedPlatform], ['scope-and-rollback', compositeScopeAndRollback], ['rolling-retention', compositeRollingRetention]]],
+  ['reservation-dispatch', [['reservation-replay', reservationReplay], ['dispatch-lost-armed', dispatchLostArmed], ['dispatch-lost-control', dispatchLostControl], ['dispatch-authority-races', dispatchAuthorityRaces]]],
+  ['settlement-claims', [['same-issuer', claimsSameIssuer], ['legacy-collision', claimsLegacyCollision], ['issuer-namespaces', claimsIssuerNamespaces], ['settlement-replay', claimsSettlementReplay], ['reconciliation', claimsReconciliation], ['overrun', claimsOverrun]]],
+  ['legacy-exclusion', [['retained-receipt-modes', legacyRetainedReceiptModes], ['pristine-cutover-negatives', legacyPristineCutoverNegatives]]],
+  ['sql-crash-deadline', [['safe-recovery', crashSafeRecovery], ['dispatch-before-post', crashDispatchBeforePost], ['dispatch-after-post', crashDispatchAfterPost], ['response-before-settle', crashResponseBeforeSettle], ['deadline-held', crashDeadlineHeld], ['cancel-unknown', crashCancelUnknown]]],
 ];
 
 export function createSqlCases(deps) {
-  return Object.freeze(GROUPS.map(([id, fn]) => Object.freeze({ id, run: wrap(fn)(deps) })));
+  return Object.freeze(GROUPS.map(([id, segments]) => Object.freeze({ id, segments: Object.freeze(segments.map(([segId, fn]) => Object.freeze({ id: segId, run: wrap(fn)(deps) }))) })));
 }
 
 export { createFaultDatabase, twoRounds };

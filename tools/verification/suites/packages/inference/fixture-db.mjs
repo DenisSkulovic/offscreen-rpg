@@ -3,8 +3,10 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
   closeSync,
+  constants as fsConstants,
   copyFileSync,
   fstatSync,
+  fsyncSync,
   mkdirSync,
   mkdtempSync,
   openSync,
@@ -38,6 +40,8 @@ const docker = () =>
   import(new URL('../../../resources/postgres/docker.mjs', import.meta.url).href);
 
 export const LEGACY_ADVISORY_LOCK_KEY = 714092631;
+/** Explicit sufficient platform headroom for scenarios that are not about platform budgets (composite scenarios pass their contractual caps). */
+export const PLATFORM_HEADROOM_MICROUSD = 10_000_000;
 export const RUNTIME_ROLE = 'if_e1_runtime';
 export const OPERATOR_ROLE = 'if_e1_operator';
 const MIGRATION_TAG = 'inference_foundation_e1';
@@ -67,6 +71,8 @@ const E1_TABLES = [
   'usage_budget_scope_current',
   'usage_budget_scope_revision',
 ];
+/** Historical tables whose exact rows must survive migration, activation and cutover plants (same census as snapshotTx). */
+const LEGACY_SNAPSHOT_TABLES = ['generation', 'storyteller_funding', 'storyteller_run', 'storyteller_operation', 'storyteller_attempt'];
 const LEGACY_READ = [
   'storyteller_funding',
   'storyteller_run',
@@ -134,23 +140,103 @@ export function buildRoleGrantStatements({ database, runtimePassword, operatorPa
   return out;
 }
 
-// ---- 0600 append journal (sanitized public facts only) ----
+/**
+ * Stable definition ids across publications: a changed definition's version is incremented exactly once over the previously
+ * published one; an unchanged definition is returned byte-identical (same object, same version). Pure.
+ */
+export function evolveScopeDefinitions(previous, definitions) {
+  return definitions.map((d) => {
+    const prior = (previous ?? []).find((p) => p.id === d.id);
+    if (!prior) return d;
+    const { version: _pv, ...priorBody } = prior; const { version: _dv, ...nextBody } = d;
+    return JSON.stringify(priorBody) === JSON.stringify(nextBody) ? prior : { ...d, version: prior.version + 1 };
+  });
+}
+
+/** Lane discipline: only proven-unused (reserved/unsent) or fully settled attempts may be closed to free the single paid lane. Pure. */
+export function laneDisposition(attemptStates) {
+  return attemptStates.every((st) => st === 'reserved' || st === 'unsent' || st === 'settled') ? 'release' : 'unresolved';
+}
+
+// ---- hardened 0600 exclusive append journal (sanitized public facts only; IF-E1-17 T05) ----
+export const JOURNAL_GENESIS = '0'.repeat(64);
+/**
+ * O_CREAT|O_EXCL|O_WRONLY|O_NOFOLLOW 0600 in the (already verified) custody dir; fstat uid/mode; fsync per record;
+ * `seq` + `prevHash` chain where each hash is sha256 of the exact record line (without newline).
+ * Any append failure is fatal for this journal (`journal-write-failed`). close() -> {ok, records, lastHash}.
+ */
 export function openResourceJournal(custodyDir, name = 'sql-resource-journal.ndjson', fsx = {}) {
   const open = fsx.openSync ?? openSync;
-  const fd = open(join(custodyDir, name), 'a', 0o600);
+  const write = fsx.writeSync ?? writeSync;
+  const sync = fsx.fsyncSync ?? fsyncSync;
+  const closeFd = fsx.closeSync ?? closeSync;
+  const path = join(custodyDir, name);
+  let fd;
+  try {
+    fd = open(path, fsConstants.O_CREAT | fsConstants.O_EXCL | fsConstants.O_WRONLY | (fsConstants.O_NOFOLLOW ?? 0), 0o600);
+  } catch { throw fail('journal-create-failed'); }
   const st = (fsx.fstatSync ?? fstatSync)(fd);
-  if ((st.mode & 0o077) !== 0) {
-    (fsx.closeSync ?? closeSync)(fd);
+  const uid = fsx.uid ?? process.getuid?.();
+  if ((st.mode & 0o077) !== 0 || (uid !== undefined && st.uid !== uid)) {
+    closeFd(fd);
     throw fail('journal-mode-refused');
   }
+  let seq = 0; let prev = JOURNAL_GENESIS; let failed = false; let closed = false;
   return Object.freeze({
+    path,
     append(event) {
-      const line = JSON.stringify({ at: Date.now(), ...event });
-      if (/password|secret|credential|connection/i.test(line)) throw fail('journal-secret-refused');
-      (fsx.writeSync ?? writeSync)(fd, `${line}\n`);
+      if (failed || closed) throw fail('journal-write-failed');
+      try {
+        const line = JSON.stringify({ ...event, seq, prevHash: prev, at: Date.now() });
+        if (/password|secret|credential|connection/i.test(line)) throw fail('journal-secret-refused');
+        const bytes = Buffer.from(`${line}\n`, 'utf8');
+        let off = 0;
+        while (off < bytes.length) off += write(fd, bytes, off, bytes.length - off);
+        sync(fd);
+        prev = createHash('sha256').update(line).digest('hex');
+        seq += 1;
+        return seq;
+      } catch { failed = true; throw fail('journal-write-failed'); }
     },
-    close: () => (fsx.closeSync ?? closeSync)(fd),
+    close() {
+      if (!closed) { closed = true; try { closeFd(fd); } catch { failed = true; } }
+      return { ok: !failed, records: seq, lastHash: prev };
+    },
   });
+}
+
+/**
+ * One disposal registry for every pool, client, managed database, recording proxy, Temporal host/worker/client and owned Run.
+ * Each registers on creation; disposeAll() awaits each disposal (reverse creation order), reports every result and journals it.
+ * A failed disposal is sticky (`failed`) and must be reported as cleanup-ambiguous, never PASS.
+ */
+export function createDisposalRegistry({ journal = null } = {}) {
+  const entries = []; const results = []; let failed = false;
+  return Object.freeze({
+    register(kind, label, fn) { if (typeof fn !== 'function') throw fail('adapter-missing'); entries.push({ kind, label, fn }); },
+    async disposeAll() {
+      for (const e of entries.splice(0).reverse()) {
+        let ok = true; let code = null;
+        try { await e.fn(); } catch (err) { ok = false; failed = true; code = typeof err?.code === 'string' && /^[a-z0-9-]{1,64}$/.test(err.code) ? err.code : 'dispose-failed'; }
+        results.push({ kind: e.kind, label: e.label, ok, code });
+        try { journal?.append({ event: 'resource-disposed', kind: e.kind, label: e.label, ok, code }); } catch { failed = true; }
+      }
+      return results.slice();
+    },
+    get failed() { return failed; },
+    get pending() { return entries.length; },
+    results: () => results.slice(),
+  });
+}
+/** Register obj[method] as a disposal (memoized, so an in-case end plus registry disposal never double-ends). */
+export function trackDisposable(registry, kind, label, obj, method) {
+  if (typeof obj?.[method] !== 'function') return obj;
+  const original = obj[method].bind(obj);
+  let p = null;
+  const once = () => (p ??= Promise.resolve().then(original));
+  try { Object.defineProperty(obj, method, { value: once, configurable: true, writable: true }); } catch { /* frozen handle: registry still disposes once */ }
+  registry?.register(kind, label, once);
+  return obj;
 }
 
 // ---- migrations: copied historical prefix ----
@@ -182,34 +268,60 @@ export async function createFixtureDb(admission, deps) {
   for (const k of ['run', 'Client', 'Pool', 'custodyDir', 'sourceSha', 'migrationsDir', 'createDatabase', 'applyMigrations']) {
     if (deps?.[k] === undefined) throw fail('adapter-missing');
   }
-  const { planPostgresDockerResource } = await dockerPlan();
-  const { createPostgresDockerResource, releasePostgresDockerResource, cleanupPartialPostgresDockerResource } = await docker();
+  // Cooperative cancellation: runner supplies {signal}; acquisition and later case steps stop at checkpoints.
+  const control = { signal: deps.signal ?? null, deadlineMs: deps.deadlineMs ?? null };
+  const checkpoint = () => { if (control.signal?.aborted) throw fail('aborted'); };
+  const ownJournal = deps.journal ? null : openResourceJournal(deps.custodyDir, undefined, deps.fs);
+  const journal = deps.journal ?? ownJournal;
+  const registry = deps.registry ?? createDisposalRegistry({ journal });
+  // `deps.resource` is a test seam for the four owner functions; the default is the real Docker owner.
+  const owner = deps.resource ?? { ...(await dockerPlan()), ...(await docker()) };
+  const { planPostgresDockerResource, createPostgresDockerResource, releasePostgresDockerResource, cleanupPartialPostgresDockerResource } = owner;
   const runId = deps.runId ?? randomBytes(8).toString('hex');
   const base = { profile: 'single', runId, env: deps.env ?? {}, run: deps.run };
   const planned = planPostgresDockerResource({ ...base, live: false });
-  if (!planned.ok) throw fail('plan-refused');
+  if (!planned.ok) { ownJournal?.close(); throw fail('plan-refused'); }
   const plan = planned.plan;
-  const journal = openResourceJournal(deps.custodyDir, undefined, deps.fs);
-  journal.append({ event: 'plan', runId, containerName: plan.containerName });
+  checkpoint();
+  // Intent is journaled BEFORE acquisition. Without a later resource-acquired it stays unresolved-intent and is never destroyed by name.
+  journal.append({ event: 'resource-intent', kind: 'postgres-docker', runId, containerName: plan.containerName });
   const created = await createPostgresDockerResource({ ...base, live: true, plan, Client: deps.Client });
+  // Cleanup ownership starts at the acknowledged owner receipt, never at the planned name. Once the owner has acknowledged, a journal
+  // append failure can neither prevent nor strand cleanup: the failure is remembered and surfaced after the resource is handled.
+  let journalLost = false;
+  const keep = (rec) => { try { journal.append(rec); } catch { journalLost = true; } };
   if (!created.ok) {
-    journal.append({ event: 'create-failed', reason: created.reason, receipt: created.ownerReceipt ?? null });
+    keep({ event: 'create-failed', reason: created.reason, receipt: created.ownerReceipt ?? null });
     if (created.containerId) {
+      keep({ event: 'resource-acquired', ownerReceiptId: created.containerId, partial: true });
       const c = await cleanupPartialPostgresDockerResource({ containerId: created.containerId, plan, run: deps.run });
-      journal.append({ event: c.ok ? 'partial-cleaned' : 'unresolved', containerId: created.containerId });
-    } else journal.append({ event: 'unresolved-unknown-create' });
-    journal.close();
-    throw fail('resource-create-failed');
+      keep({ event: c.ok ? 'resource-released' : 'resource-unresolved', containerId: created.containerId, via: 'partial-cleanup' });
+    } else keep({ event: 'create-unacknowledged' });
+    ownJournal?.close();
+    throw fail(journalLost ? 'journal-write-failed' : 'resource-create-failed');
   }
-  journal.append({ event: 'owned', receipt: created.ownerReceipt });
+  const ownerReceiptId = created.ownerReceipt?.containerId ?? created.resource.containerId;
   const res = created.resource;
+  try { journal.append({ event: 'resource-acquired', ownerReceiptId, receipt: created.ownerReceipt }); } catch {
+    // Acknowledged but not journaled: the owner still owns cleanup through its receipt.
+    let rel = { ok: false };
+    try { rel = await releasePostgresDockerResource({ resource: res, plan, run: deps.run }); } catch { rel = { ok: false }; }
+    keep({ event: rel.ok ? 'resource-released' : 'resource-unresolved', containerId: res.containerId, via: 'owner-receipt', reason: 'acknowledgment-journal-failed' });
+    ownJournal?.close();
+    throw fail('journal-write-failed');
+  }
+  let released = null;
   const release = async () => {
+    if (released !== null) return released;
+    await registry.disposeAll();
     const r = await releasePostgresDockerResource({ resource: res, plan, run: deps.run });
-    journal.append({ event: r.ok ? 'released' : 'unresolved', containerId: res.containerId, reason: r.reason ?? null });
-    journal.close();
-    return r.ok;
+    keep({ event: r.ok ? 'resource-released' : 'resource-unresolved', containerId: res.containerId, via: 'owner-receipt', reason: r.reason ?? null });
+    ownJournal?.close();
+    released = r.ok === true && !registry.failed;
+    return released;
   };
   try {
+    checkpoint();
     const rp = randomBytes(18).toString('hex');
     const op = randomBytes(18).toString('hex');
     const admin = await res.adminObserver.connectClient();
@@ -218,22 +330,27 @@ export async function createFixtureDb(admission, deps) {
       const idr = await admin.query('SELECT oid::int AS oid FROM pg_database WHERE datname=current_database()');
       dbOid = idr.rows[0].oid;
     } finally { await admin.end().catch(() => {}); }
+    checkpoint();
     const conn = (user, password) => ({ host: res.host, port: res.port, database: res.database, user, password });
     const migOwner = conn(res.runtimeRole, plan.credentials.runtimePassword);
     const migCfg = toDatabaseConfig(migOwner, { statement_timeout: 60_000, connectionTimeoutMillis: 5_000 });
     const prefix = copyHistoricalPrefix(deps.migrationsDir);
     await deps.applyMigrations(migCfg, prefix.dir);
     journal.append({ event: 'prefix-applied', tags: prefix.prefixTags.length });
-    const adminClient = await res.adminObserver.connectClient();
-    const q = async (text, params) => (await adminClient.query(text, params)).rows;
+    checkpoint();
+    const adminClient = trackDisposable(registry, 'client', 'admin-observer', await res.adminObserver.connectClient(), 'end');
+    const q = async (text, params) => { checkpoint(); return (await adminClient.query(text, params)).rows; };
     const seeded = await (deps.seedHistorical ?? seedHistoricalFixture)(q, { runId });
     const before = await snapshotLegacy(q);
+    checkpoint();
     await deps.applyMigrations(migCfg, deps.migrationsDir);
     journal.append({ event: 'full-applied' });
+    checkpoint();
     // verify prefix identities preserved after append
     if (JSON.stringify(before) !== JSON.stringify(await snapshotLegacy(q))) throw fail('historical-rows-changed');
     for (const stmt of buildRoleGrantStatements({ database: res.database, runtimePassword: rp, operatorPassword: op })) await adminClient.query(stmt);
     journal.append({ event: 'roles-created' });
+    checkpoint();
     const owned = Object.freeze({
       kind: 'owned-fixture-db', runId, sourceSha: deps.sourceSha, containerId: res.containerId,
       database: res.database, databaseOid: dbOid, host: res.host, port: res.port,
@@ -248,23 +365,28 @@ export async function createFixtureDb(admission, deps) {
     return Object.freeze({
       owned, seeded, historicalBefore: before, prefix: { tags: prefix.prefixTags, next: prefix.nextTag },
       q, adminClient,
-      adminDatabase: deps.createDatabase(toDatabaseConfig(adminConn), () => {}),
-      database: (role, opts = {}) => deps.createDatabase(toDatabaseConfig(roleConn[role], opts), () => {}),
+      adminDatabase: trackDisposable(registry, 'managed-database', 'admin', deps.createDatabase(toDatabaseConfig(adminConn), () => {}), 'close'),
+      database: (role, opts = {}) => trackDisposable(registry, 'managed-database', role, deps.createDatabase(toDatabaseConfig(roleConn[role], opts), () => {}), 'close'),
       roleConn: (role) => Object.freeze({ ...roleConn[role] }),
-      pool: (role) => new deps.Pool({ ...roleConn[role], max: 1 }),
-      journal,
-      release: async () => { await adminClient.end().catch(() => {}); return release(); },
+      pool: (role) => trackDisposable(registry, 'pool', role, new deps.Pool({ ...roleConn[role], max: 1 }), 'end'),
+      journal, registry, ownerReceiptId,
+      checkpoint,
+      attach: ({ signal = null, deadlineMs = null } = {}) => { control.signal = signal; control.deadlineMs = deadlineMs; },
+      release: async () => release(),
     });
   } catch (error) {
-    journal.append({ event: 'setup-failed', code: error?.code ?? 'setup-failed' });
-    const c = await cleanupPartialPostgresDockerResource({ containerId: res.containerId, plan, run: deps.run, partialResource: res });
-    journal.append({ event: c.ok ? 'partial-cleaned' : 'unresolved', containerId: res.containerId });
-    journal.close();
-    throw fail(error?.code ?? 'fixture-setup-failed');
+    // Acknowledged cleanup is attempted independently of journal health: every journal write here is nonthrowing (`keep`), the real
+    // cleanup disposition is recorded when possible, and a journal failure stays fatal through the thrown code.
+    keep({ event: 'setup-failed', code: error?.code ?? 'setup-failed' });
+    try { await registry.disposeAll(); } catch { /* reported through registry.failed */ }
+    let c = { ok: false };
+    try { c = await cleanupPartialPostgresDockerResource({ containerId: res.containerId, plan, run: deps.run, partialResource: res }); } catch { c = { ok: false }; }
+    keep({ event: c.ok ? 'resource-released' : 'resource-unresolved', containerId: res.containerId, via: 'partial-cleanup' });
+    ownJournal?.close();
+    throw fail(journalLost ? 'journal-write-failed' : (error?.code ?? 'fixture-setup-failed'));
   }
 }
 
-const LEGACY_SNAPSHOT_TABLES = ['"user"', 'generation', 'storyteller_funding', 'storyteller_run', 'storyteller_operation', 'storyteller_attempt'];
 async function snapshotLegacy(q) {
   const out = {};
   for (const t of LEGACY_SNAPSHOT_TABLES) {
@@ -355,7 +477,7 @@ async function inspectOwned(adminDatabase, sql, rows, owned) {
 }
 
 /** Lost COMMIT-ACK seam (5.2). Real COMMIT first; afterCommit throws once. */
-export function createFaultDatabase({ pool, afterCommit }) {
+export function createFaultDatabase({ pool, afterCommit, registry = null }) {
   const { createManagedClientRuntime } = managedClient();
   const { executeManagedTransaction } = executeMod();
   let fired = false;
@@ -385,12 +507,121 @@ export function createFaultDatabase({ pool, afterCommit }) {
     },
     end: async () => { await pool.end(); },
   });
+  let closing = null;
+  const close = () => (closing ??= runtime.close());
+  registry?.register('recording-proxy', 'fault-database', close);
   return Object.freeze({
     transaction: (policy, run) =>
       executeManagedTransaction({ withTransactionClient: runtime.withTransactionClient.bind(runtime), onBackgroundError: () => {} }, policy, run),
-    close: () => runtime.close(),
+    close,
     get fired() { return fired; },
   });
+}
+
+// ---- observed contention (IF-E1-17 T03): recording client proxy + gate ----
+// The custody lock is issued by acquireTransactionAdvisoryLock as drizzle `sql\`SELECT pg_advisory_xact_lock(${key}::bigint)\``,
+// i.e. text `SELECT pg_advisory_xact_lock($1::bigint)` with the key as a bound parameter (packages/db concurrency.ts). The
+// recognition rule therefore accepts both an inline literal and a bound first parameter, on a string or a {text, values} config.
+export function lockStatement(args) {
+  const first = args[0];
+  const text = typeof first === 'string' ? first : first?.text;
+  if (typeof text !== 'string' || !/pg_advisory_xact_lock\s*\(/i.test(text)) return null;
+  const values = Array.isArray(first?.values) ? first.values : Array.isArray(args[1]) ? args[1] : [];
+  const inline = /pg_advisory_xact_lock\s*\(\s*(\d+)/i.exec(text)?.[1];
+  const key = inline ?? (values.length > 0 ? String(values[0]) : null);
+  return { text, key };
+}
+export function createContentionLog() {
+  const events = []; let seq = 0;
+  return Object.freeze({ push: (e) => { const r = { seq: ++seq, ...e }; events.push(r); return r; }, list: () => events.slice() });
+}
+/** Per-actor gate: arm(n) pauses the actor after its n-th custody-lock grant (counted from arm time) until open(). */
+export function createActorControl() {
+  let locks = 0; let armedAt = null; let release = null; let gate = null; let paused = false;
+  return {
+    arm(nth = 1) { armedAt = locks + nth; gate = new Promise((r) => { release = r; }); return armedAt; },
+    open() { release?.(); },
+    noteLock() { locks += 1; return locks; },
+    shouldPause(n) { return armedAt !== null && n === armedAt; },
+    async hold() { paused = true; try { await gate; } finally { paused = false; armedAt = null; } },
+    get paused() { return paused; },
+    get locks() { return locks; },
+  };
+}
+/** Recording proxy over a pg client: logs {actor,pid,event}; after the REAL custody-lock query returns, pauses on the gate. */
+export function recordingClient(target, { actor, log, control, key = LEGACY_ADVISORY_LOCK_KEY }) {
+  const pid = target.processID ?? null;
+  log.push({ actor, pid, event: 'connected' });
+  return new Proxy(target, {
+    get(_t, prop) {
+      const value = Reflect.get(target, prop, target);
+      if (prop !== 'query') return typeof value === 'function' ? value.bind(target) : value;
+      return (...args) => (async () => {
+        const lock = lockStatement(args);
+        if (lock === null || lock.key !== String(key)) {
+          const text = typeof args[0] === 'string' ? args[0] : args[0]?.text;
+          log.push({ actor, pid, event: 'query', gated: control.paused, ctl: text === 'COMMIT' || text === 'ROLLBACK' ? text : undefined });
+          return Reflect.apply(target.query, target, args);
+        }
+        log.push({ actor, pid, event: 'lock-issued' });
+        const result = await Reflect.apply(target.query, target, args);
+        const n = control.noteLock();
+        log.push({ actor, pid, event: 'lock-granted', n });
+        if (control.shouldPause(n)) { log.push({ actor, pid, event: 'gate-paused', n }); await control.hold(); log.push({ actor, pid, event: 'gate-opened', n }); }
+        return result;
+      })();
+    },
+  });
+}
+export function createRecordingDatabase({ pool, actor, log, registry = null }) {
+  const { createManagedClientRuntime } = managedClient();
+  const { executeManagedTransaction } = executeMod();
+  const control = createActorControl();
+  let closed = false;
+  const runtime = createManagedClientRuntime({
+    maxActive: 1, maxQueued: 0, acquireTimeoutMs: 1000,
+    connect: async () => recordingClient(await pool.connect(), { actor, log, control }),
+    end: async () => { await pool.end(); },
+  });
+  const closeOnce = async () => { if (closed) return; closed = true; await runtime.close(); };
+  registry?.register('recording-proxy', `recording-${actor}`, closeOnce);
+  return Object.freeze({
+    actor, control,
+    transaction: (policy, run) => executeManagedTransaction({ withTransactionClient: runtime.withTransactionClient.bind(runtime), onBackgroundError: () => {} }, policy, run),
+    close: closeOnce,
+    pid: () => log.list().filter((e) => e.actor === actor && e.pid !== null).map((e) => e.pid).at(-1) ?? null,
+  });
+}
+const settledOutcome = (r) => (r.status === 'fulfilled' ? { status: 'fulfilled', value: r.value } : { status: 'rejected', code: r.reason?.code ?? null, custody: r.reason?.custody ?? null });
+/**
+ * Observed contention. Order is established only from observed state: winner paused holding the lock, loser's pid shown
+ * ungranted in pg_locks, grant events and committed revisions. No COMMIT-ack ordering, no FIFO, no loser timestamp.
+ * probes: {holderGranted(pid)->bool, waiterWaiting(pid)->bool}.
+ */
+export async function runObservedContention({ order, winner, loser, winnerNth, startWinner, startLoser, probes, log, timeoutMs = 5000, sleep = sleepMs }) {
+  const until = async (pred, code) => {
+    const t0 = Date.now();
+    for (;;) { if (await pred()) return; if (Date.now() - t0 > timeoutMs) throw fail(code); await sleep(20); }
+  };
+  const armSeq = log.list().at(-1)?.seq ?? 0;
+  winner.control.arm(winnerNth);
+  const wp = Promise.resolve().then(startWinner).then((v) => ({ status: 'fulfilled', value: v }), (e) => ({ status: 'rejected', reason: e }));
+  let lp = null;
+  const abort = async (code) => { winner.control.open(); await wp; if (lp) await lp; throw fail(code); };
+  const paused = () => log.list().find((e) => e.actor === winner.actor && e.event === 'gate-paused');
+  try { await until(() => paused() !== undefined, 'contention-setup-failed'); } catch (e) { return abort(e.code); }
+  const pausedEvent = paused();
+  const winnerPid = pausedEvent.pid;
+  if (!(await probes.holderGranted(winnerPid))) return abort('contention-holder-not-observed');
+  lp = Promise.resolve().then(startLoser).then((v) => ({ status: 'fulfilled', value: v }), (e) => ({ status: 'rejected', reason: e }));
+  try { await until(async () => { const p = loser.pid(); return p !== null && p !== winnerPid && (await probes.waiterWaiting(p)); }, 'contention-setup-failed'); } catch (e) { return abort(e.code); }
+  const loserPid = loser.pid();
+  const issuedWhileHeld = log.list().filter((e) => e.actor === winner.actor && e.seq > pausedEvent.seq && e.event === 'query');
+  if (issuedWhileHeld.length > 0) return abort('winner-issued-beyond-gate');
+  winner.control.open();
+  const [w, l] = await Promise.all([wp, lp]);
+  const grantEvents = log.list().filter((e) => e.event === 'lock-granted' && e.seq > armSeq).map(({ seq, actor, pid, n }) => ({ seq, actor, pid, n }));
+  return { order, gateSeq: pausedEvent.seq, winnerPid, loserPid, waiterObserved: true, grantEvents, winner: settledOutcome(w), loser: settledOutcome(l) };
 }
 
 // ---- DatabaseConfig (packages/db/src/config.ts shape: connectionString-based) ----
@@ -438,23 +669,97 @@ const usageCustodyOperator = lazy('../../../../../packages/commerce/usage-custod
 const usageCustodyEncoding = lazy('../../../../../packages/commerce/usage-custody/dist/src/encoding.js');
 const sha = (s) => createHash('sha256').update(String(s)).digest('hex');
 const NS_ID = '11111111-2222-4333-8444-555555555555';
-const FIXTURE_ROUTE_ID = 'fake:economy';
-const ENVELOPE_VECTOR = { requests: '2', input_tokens: '160000', generated_tokens: '2000', microusd: '39630', background_jobs: '0' };
-const ATTEMPT_VECTOR = { requests: '1', input_tokens: '80000', generated_tokens: '1000', microusd: '19815', background_jobs: '0' };
+const E1_ATTEMPT_ENVELOPE = Object.freeze({ requests: '1', input_tokens: '128000', generated_tokens: '1024', microusd: '19815', background_jobs: '0' });
+const E1_TWO_ROUND_ENVELOPE = Object.freeze({ requests: '2', input_tokens: '256000', generated_tokens: '2048', microusd: '39630', background_jobs: '0' });
+const SYNTHETIC_ISSUER = 'fixture-issuer-b';
 const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+const inferenceDist = (rel) => import(new URL(`../../../../../packages/ai/inference/dist/${rel}`, import.meta.url).href);
 const LIMITS = {
-  maxInputTokensPerRequest: 100_000, maxSerializedBytesPerRequest: 50_000, maxGeneratedTokensPerRequest: 4_000,
-  maxReasoningTokensPerRequest: 2_000, maxInputTokensPerOperation: 200_000, maxGeneratedTokensPerOperation: 8_000,
+  maxInputTokensPerRequest: 128_000, maxSerializedBytesPerRequest: 50_000, maxGeneratedTokensPerRequest: 1_024,
+  maxReasoningTokensPerRequest: 2_000, maxInputTokensPerOperation: 256_000, maxGeneratedTokensPerOperation: 2_048,
   maxModelRoundsPerOperation: 5, maxReadsPerOperation: 10, maxRetainedReadBytes: 100_000,
   maxMicrousdPerOperation: '100000', maxInFlightDispatches: 20, maxBackgroundJobsPerWindow: 100,
 };
-const profileBase = (id) => ({ schemaVersion: 1, id, revision: 1, enabled: true, allowedRoutes: [FIXTURE_ROUTE_ID], defaultRoute: FIXTURE_ROUTE_ID, fundingModes: ['prepaid'], recovery: 'auto-resume', limits: LIMITS });
+const profileBase = (id, routes) => ({ schemaVersion: 1, id, revision: 1, enabled: true, allowedRoutes: routes, defaultRoute: routes[0], fundingModes: ['prepaid'], recovery: 'auto-resume', limits: LIMITS });
 const rolling = { kind: 'rolling', durationSeconds: 86_400 };
 const def = (id, scope, metric, limit, version = 1, window = rolling) => ({ id, version, scope, metric, limit: String(limit), window });
 
+/** Real E1 custody RouteAuthority derived from the compiled inference route and custody digest functions. */
+export async function buildE1RouteAuthority(dbNowMs) {
+  const A = usageCustodyAuthority();
+  const { inferenceRoute, inferenceRouteHash } = await inferenceDist('route.js');
+  const base = {
+    routeId: inferenceRoute.routeId, routeRevision: 1, priceVersion: inferenceRoute.priceVersion, routeHash: inferenceRouteHash,
+    executionPolicyDigest: '', sourceDigest: A.E1_SOURCE_DIGEST, model: inferenceRoute.model, provider: inferenceRoute.baseProvider,
+    issuer: inferenceRoute.issuer, perAttempt: { ...E1_ATTEMPT_ENVELOPE },
+    recipeEnvelopes: { 'direct.v1': { ...E1_ATTEMPT_ENVELOPE }, 'read-then-result.v1': { ...E1_TWO_ROUND_ENVELOPE } },
+    maxWireBytes: inferenceRoute.maxWireUtf8Bytes, validUntilMs: Number(dbNowMs) + 86_400_000,
+  };
+  return Object.freeze({ ...base, executionPolicyDigest: A.computeExecutionPolicyDigest(base) });
+}
+
+/** SYNTHETIC custody identity for the single distinct-issuer uniqueness case; never used by ordinary operations. */
+export function deriveSyntheticIssuerRoute(real) {
+  const A = usageCustodyAuthority();
+  const base = { ...real, routeId: `${real.routeId}:synthetic-issuer-b`, issuer: SYNTHETIC_ISSUER, executionPolicyDigest: '' };
+  return Object.freeze({ ...base, executionPolicyDigest: A.computeExecutionPolicyDigest(base) });
+}
+
+const costLexemeFor = (microusd) => {
+  const digits = String(microusd).padStart(7, '0');
+  const lexeme = `${digits.slice(0, -6)}.${digits.slice(-6)}`.replace(/0+$/, '');
+  return lexeme.endsWith('.') ? `${lexeme}0` : lexeme;
+};
+
+/** Synthetic OpenRouter completion JSON text consumed by the real compiled normalizer (offline; no network). */
+export function synthesizeCompletionBody({ phase, id = `gen-${randomUUID()}`, input = 78000, output = 500, charge = 12000, invalidContent = false, omitCost = false, omitId = false, omitUsage = false, canary = null }) {
+  const choice = phase === 'tool'
+    ? { finish_reason: invalidContent ? 'stop' : 'tool_calls', message: { role: 'assistant', content: invalidContent && canary ? canary : null, tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'read_source', arguments: '{"id":"src-1"}' } }] } }
+    : { finish_reason: invalidContent ? 'length' : 'stop', message: { role: 'assistant', content: invalidContent && canary ? canary : '{"answer":"ok"}' } };
+  const body = { model: 'openai/gpt-4o-mini', provider: 'OpenAI', choices: [choice] };
+  if (!omitId) body.id = id;
+  if (!omitUsage) {
+    body.usage = { prompt_tokens: input, completion_tokens: output, total_tokens: input + output };
+    if (!omitCost) body.usage.cost = '__COST__';
+  }
+  return JSON.stringify(body).replace('"__COST__"', costLexemeFor(charge));
+}
+
+/** Synthetic OpenRouter generation-lookup JSON text (bounded; consumed by the real normalizeGenerationLookup; no network). */
+export function synthesizeLookupBody({ id, input = 78000, output = 500, charge = 12000, model = 'openai/gpt-4o-mini', provider = 'OpenAI' }) {
+  const body = { data: { id, model, provider, native_tokens_prompt: input, native_tokens_completion: output, total_tokens: input + output, total_cost: '__COST__' } };
+  return JSON.stringify(body).replace('"__COST__"', costLexemeFor(charge));
+}
+
+/** Ordinary observation: the compiled normalizer output, returned unmodified. */
+export async function buildOrdinaryObservation({ phase, recipe, ...o }) {
+  const { normalizeCompletion } = await inferenceDist('providers/openrouter/normalize.js');
+  const body = synthesizeCompletionBody({
+    phase, id: o.externalId, input: o.input, output: o.output, charge: o.charge, invalidContent: o.invalidContent,
+    omitCost: o.partial === true, omitId: o.missingMetering === true, omitUsage: o.missingMetering === true, canary: o.canary ?? null,
+  });
+  o.onSource?.(body); // the exact source response is inspected by the caller (never stored)
+  return normalizeCompletion(body, null, phase, recipe);
+}
+
 /** deps: { fetchCounter:{post():Promise<void>,count():number}, sourceSha?, sleep? } */
 export function createSqlHarness(deps) {
+  return makeSqlHarness(deps, false);
+}
+
+/** Isolated SYNTHETIC-issuer composition (distinct-issuer uniqueness case only; fixture-issuer-b is not producible by the normalizer). */
+export function syntheticIssuerHarness(deps) {
+  return makeSqlHarness(deps, true);
+}
+
+function makeSqlHarness(deps, synthetic) {
   if (typeof deps?.fetchCounter?.post !== 'function' || typeof deps.fetchCounter.count !== 'function') throw fail('adapter-missing');
+  const nativeDeps = deps.native ?? null;
+  if (nativeDeps !== null) {
+    if (synthetic) throw fail('native-synthetic-forbidden');
+    for (const k of ['namespaceId', 'namespaceName']) if (typeof nativeDeps[k] !== 'string' || nativeDeps[k] === '') throw fail('adapter-missing');
+    for (const k of ['verifyAdmission', 'verifyTerminal']) if (typeof nativeDeps[k] !== 'function') throw fail('adapter-missing');
+  }
   const cache = new WeakMap();
   const harness = (ctx) => { let p = cache.get(ctx); if (!p) { p = build(ctx); cache.set(ctx, p); } return p; };
   async function build(ctx) {
@@ -467,17 +772,19 @@ export function createSqlHarness(deps) {
     const sleep = deps.sleep ?? sleepMs;
     const rows = (r) => (Array.isArray(r?.rows) ? r.rows : []);
     const dbNow = async () => Number(new Date((await ctx.q('SELECT clock_timestamp() AS t'))[0].t));
+    let disposed = false;
+    const syntheticTerminals = new Map();
+    // Unique nonsecret canary: introduced into deliberately invalid-content fake responses BEFORE real normalization.
+    const canary = deps.canary ?? `canary-${randomUUID()}`;
+    const sourceProof = [];
+    const tupleOf = (n) => JSON.stringify([n.namespaceId, n.namespaceName, n.workflowId, n.runNativeId, n.workflowType, n.taskQueue]);
     const target = {
       databaseName: ctx.owned.database, databaseOid: ctx.owned.databaseOid, runtimeRole: RUNTIME_ROLE, operatorRole: OPERATOR_ROLE,
-      grantIssuerId: 'fixture-issuer', namespaceName: 'fixture-ns', namespaceId: NS_ID,
+      grantIssuerId: 'fixture-issuer', namespaceName: nativeDeps?.namespaceName ?? 'fixture-ns', namespaceId: nativeDeps?.namespaceId ?? NS_ID,
     };
-    const baseRoute = {
-      routeId: FIXTURE_ROUTE_ID, routeRevision: 1, priceVersion: 'fixture.v1', routeHash: sha('fixture-route'), executionPolicyDigest: '',
-      sourceDigest: A.E1_SOURCE_DIGEST, model: HISTORICAL_FACT.model, provider: HISTORICAL_FACT.provider, issuer: HISTORICAL_FACT.issuer,
-      perAttempt: ATTEMPT_VECTOR, recipeEnvelopes: { 'direct.v1': ATTEMPT_VECTOR, 'read-then-result.v1': ENVELOPE_VECTOR },
-      maxWireBytes: 16_384, validUntilMs: (await dbNow()) + 86_400_000,
-    };
-    const route = { ...baseRoute, executionPolicyDigest: A.computeExecutionPolicyDigest(baseRoute) };
+    const realRoute = await buildE1RouteAuthority(await dbNow());
+    const syntheticRoute = deriveSyntheticIssuerRoute(realRoute);
+    const route = synthetic ? syntheticRoute : realRoute;
     const lane = async () => (await ctx.q(`SELECT mode, stopped, revision, activation_receipt a FROM inference_paid_lane WHERE id='primary'`))[0];
     const authorityFor = async (role) => {
       const l = await lane();
@@ -487,11 +794,13 @@ export function createSqlHarness(deps) {
         verifyAdmission: async (intent) => {
           const b = (await ctx.q('SELECT grant_revision, approval_hash FROM inference_grant_binding WHERE operation_id=$1', [intent.operationId]))[0];
           if (!b) throw fail('binding-missing');
+          // Native mode: real live Temporal admission (namespace + exact RUNNING Run) before any evidence is returned.
+          if (nativeDeps) await nativeDeps.verifyAdmission(intent);
           return { native: intent.native, operationId: intent.operationId, ownerId: intent.ownerId, accountId: intent.accountId, runId: intent.runId, storyId: intent.storyId,
             purpose: intent.purpose, recipeId: intent.recipeId, grantId: intent.grantId, grantRevision: b.grant_revision, approvalHash: b.approval_hash,
             admissionHash: intent.admissionHash, dispatchMode: 'unheld-guarded-fixture' };
         },
-        verifyTerminal: async () => null,
+        verifyTerminal: async (binding) => (nativeDeps ? nativeDeps.verifyTerminal(binding) : (syntheticTerminals.get(tupleOf(binding)) ?? null)),
         verifyLegacyFact: async () => ({ kind: 'unproved' }),
       };
     };
@@ -502,11 +811,24 @@ export function createSqlHarness(deps) {
       if (!runtimeCustody) { const d = ctx.database('runtime'); closers.push(() => d.close?.()); runtimeCustody = createUsageCustody(d, await authorityFor('runtime')); }
       return runtimeCustody;
     };
+    // Positive lookup path: real createStoredClaimLookup over an injected fixture transport (no network). The transport
+    // refuses (lookup-not-enabled) unless reconcileViaLookup installs a responder for exactly one reconcile.
+    let lookupResponder = null;
+    const lookupLog = [];
+    const lookupTransport = async (request) => {
+      lookupLog.push({ url: request.url });
+      if (typeof lookupResponder !== 'function') throw fail('lookup-not-enabled');
+      return lookupResponder(request);
+    };
     const getOperator = async () => {
-      if (!operatorCustody) { const d = ctx.database('operator'); closers.push(() => d.close?.()); operatorCustody = createUsageCustodyOperator(d, await authorityFor('operator'), async () => { throw fail('lookup-not-enabled'); }); }
+      if (!operatorCustody) {
+        const { createStoredClaimLookup } = await inferenceDist('operator-lookup.js');
+        const d = ctx.database('operator'); closers.push(() => d.close?.());
+        operatorCustody = createUsageCustodyOperator(d, await authorityFor('operator'), createStoredClaimLookup(deps.lookupTransport ?? lookupTransport));
+      }
       return operatorCustody;
     };
-    const must = (r, code) => { if (r?.kind !== 'ok') throw fail(r?.code ? `${code}:${r.code}` : code); return r.value; };
+    const must = (r, code) => { if (r?.kind !== 'ok') throw Object.assign(fail(r?.code ? `${code}:${r.code}` : code), { custody: { kind: r?.kind ?? 'unknown', code: r?.code ?? null } }); return r.value; };
     const adminTx = (fn) => ctx.adminDatabase.transaction(ADMIN_POLICY, async (tx) => { await db.acquireTransactionAdvisoryLock(tx, LEGACY_ADVISORY_LOCK_KEY); return fn(tx); });
     const adminExec = async (stmt) => adminTx((tx) => tx.execute(stmt));
 
@@ -539,23 +861,37 @@ export function createSqlHarness(deps) {
     // ----- platform policy and scope snapshots -----
     let platformReady = false; const scopeRevisions = new Map(); const scopeDefs = new Map();
     const snapshotOf = (scope, scopeKey, revision, definitions) => ({ schemaVersion: 1, scope, scopeKey, revision, definitions, retired: [] });
+    // Stable definition ids: a changed definition's version is incremented exactly once over the previously
+    // published one; an unchanged definition is republished byte-identical (same version).
     const publish = async (scope, scopeKey, definitions) => {
       const op = await getOperator();
       const key = `${scope}\u0000${scopeKey}`;
       const prev = scopeRevisions.get(key) ?? null;
       const revision = (prev ?? 0) + 1;
-      const r = await op.publishScopeSnapshot({ scope, scopeKey, expectedRevision: prev, snapshot: snapshotOf(scope, scopeKey, revision, definitions) });
+      const evolved = evolveScopeDefinitions(scopeDefs.get(key), definitions);
+      const r = await op.publishScopeSnapshot({ scope, scopeKey, expectedRevision: prev, snapshot: snapshotOf(scope, scopeKey, revision, evolved) });
       must(r, 'publish-scope');
-      scopeRevisions.set(key, revision); scopeDefs.set(key, definitions);
+      scopeRevisions.set(key, revision); scopeDefs.set(key, evolved);
     };
-    const platformDefs = (cap, suffix = '') => [def(`plat-money${suffix}`, 'platform', 'microusd', cap), def(`plat-req${suffix}`, 'platform', 'requests', 1000), def(`plat-input${suffix}`, 'platform', 'input_tokens', 50_000_000), def(`plat-gen${suffix}`, 'platform', 'generated_tokens', 50_000_000)];
-    const ensurePlatform = async (cap = 100_000) => {
+    const platformDefs = (cap) => [def('plat-money', 'platform', 'microusd', cap), def('plat-req', 'platform', 'requests', 1000), def('plat-input', 'platform', 'input_tokens', 50_000_000), def('plat-gen', 'platform', 'generated_tokens', 50_000_000)];
+    const ensurePlatform = async (cap = PLATFORM_HEADROOM_MICROUSD) => {
       if (platformReady) return;
-      const id = randomUUID();
-      const profile = { ...profileBase('fixture-platform.v1'), windows: platformDefs(cap) };
-      const routeMap = { schemaVersion: 1, revision: 1, routes: [{ route: FIXTURE_ROUTE_ID, provider: route.provider, model: route.model, priceVersion: route.priceVersion, fundingModes: ['prepaid'], executionPolicyDigest: route.executionPolicyDigest, sourceDigest: route.sourceDigest }] };
-      await ctx.q('INSERT INTO storyteller_current_platform_policy (id, revision, profile, route_map, enabled) VALUES ($1,1,$2::jsonb,$3::jsonb,true)', [id, JSON.stringify(profile), JSON.stringify(routeMap)]);
-      await publish('platform', 'platform', platformDefs(cap));
+      const existing = Number((await ctx.q('SELECT count(*)::int c FROM storyteller_current_platform_policy WHERE enabled'))[0].c);
+      if (existing === 0) {
+        const id = randomUUID();
+        const entry = (r) => ({ route: r.routeId, provider: r.provider, model: r.model, priceVersion: r.priceVersion, fundingModes: ['prepaid'], executionPolicyDigest: r.executionPolicyDigest, sourceDigest: r.sourceDigest });
+        const profile = { ...profileBase('fixture-platform.v1', [realRoute.routeId, syntheticRoute.routeId]), windows: platformDefs(cap) };
+        const routeMap = { schemaVersion: 1, revision: 1, routes: [entry(realRoute), entry(syntheticRoute)] };
+        await ctx.q('INSERT INTO storyteller_current_platform_policy (id, revision, profile, route_map, enabled) VALUES ($1,1,$2::jsonb,$3::jsonb,true)', [id, JSON.stringify(profile), JSON.stringify(routeMap)]);
+        await publish('platform', 'platform', platformDefs(cap));
+      } else {
+        // Exact persisted snapshot (revision and definitions), never a fabricated platformDefs(cap) assumption.
+        const cur = (await ctx.q(`SELECT c.revision, r.snapshot FROM usage_budget_scope_current c JOIN usage_budget_scope_revision r ON r.scope=c.scope AND r.scope_key=c.scope_key AND r.revision=c.revision WHERE c.scope='platform' AND c.scope_key='platform'`))[0];
+        if (cur) {
+          if (!Array.isArray(cur.snapshot?.definitions)) throw fail('persisted-scope-invalid');
+          scopeRevisions.set('platform\u0000platform', Number(cur.revision)); scopeDefs.set('platform\u0000platform', cur.snapshot.definitions);
+        }
+      }
       platformReady = true;
     };
 
@@ -563,8 +899,8 @@ export function createSqlHarness(deps) {
     const scenarios = [];
     const newScenario = async (opts = {}) => {
       await ensureActive();
-      await ensurePlatform(opts.platformCap ?? 100_000);
-      if (opts.platformCap && platformReady && scopeDefs.get('platform\u0000platform')?.[0]?.limit !== String(opts.platformCap)) await publishCap(null, { scope: 'platform', cap: opts.platformCap, fresh: opts.freshPlatform });
+      await ensurePlatform(opts.platformCap ?? PLATFORM_HEADROOM_MICROUSD);
+      if (opts.platformCap && platformReady && scopeDefs.get('platform\u0000platform')?.[0]?.limit !== String(opts.platformCap)) await publishCap(null, { scope: 'platform', cap: opts.platformCap });
       const base = opts.share ?? null;
       const userId = base?.userId ?? randomUUID(); const accountId = base?.accountId ?? randomUUID(); const runId = base?.runId ?? randomUUID();
       if (!base) {
@@ -582,31 +918,68 @@ export function createSqlHarness(deps) {
       const grantId = randomUUID(); const operationId = randomUUID();
       if (opts.replaceGrant && base) await ctx.q('UPDATE storyteller_current_owner_grant SET enabled=false, revoked_at=now() WHERE run_id=$1 AND revoked_at IS NULL', [runId]);
       const expiresAtMs = (await dbNow()) + 600_000;
-      const grantRow = { id: grantId, revision: 1, userId, accountId, runId, requestedRoute: FIXTURE_ROUTE_ID, requestedFundingMode: 'prepaid', operatorId: target.grantIssuerId, noExpiry: false, expiresAt: new Date(expiresAtMs).toISOString(), enabled: true, revokedAt: null };
-      const binding = { operationId, grantId, grantRevision: 1, ownerId: userId, accountId, runId, purpose: 'fixture-purpose', routeId: FIXTURE_ROUTE_ID, recipeId, storyId: null, expiresAt: new Date(expiresAtMs), approvalHash: '', approvalIdentity: '' };
+      const grantRow = { id: grantId, revision: 1, userId, accountId, runId, requestedRoute: route.routeId, requestedFundingMode: 'prepaid', operatorId: target.grantIssuerId, noExpiry: false, expiresAt: new Date(expiresAtMs).toISOString(), enabled: true, revokedAt: null };
+      const binding = { operationId, grantId, grantRevision: 1, ownerId: userId, accountId, runId, purpose: 'fixture-purpose', routeId: route.routeId, recipeId, storyId: null, expiresAt: new Date(expiresAtMs), approvalHash: '', approvalIdentity: '' };
       const hash = A.computeGrantApprovalHash(A.buildGrantApprovalTuple({ binding, grant: grantRow, route }));
       await ctx.q(`INSERT INTO storyteller_current_owner_grant (id, revision, user_id, account_id, run_id, entitlement_profile, enabled, no_expiry, expires_at, requested_route, requested_funding_mode, operator_id, approval_identity)
-        VALUES ($1,1,$2,$3,$4,$5::jsonb,true,false,$6,$7,'prepaid',$8,$9)`, [grantId, userId, accountId, runId, JSON.stringify({ ...profileBase('fixture-entitlement.v1'), windows: [] }), new Date(expiresAtMs), FIXTURE_ROUTE_ID, target.grantIssuerId, A.approvalIdentityFromHash(hash)]);
+        VALUES ($1,1,$2,$3,$4,$5::jsonb,true,false,$6,$7,'prepaid',$8,$9)`, [grantId, userId, accountId, runId, JSON.stringify({ ...profileBase('fixture-entitlement.v1', [route.routeId]), windows: [] }), new Date(expiresAtMs), route.routeId, target.grantIssuerId, A.approvalIdentityFromHash(hash)]);
       const s = { operationId, grantId, userId, accountId, runId, ownerId: userId, recipeId, expiresAtMs, deadlineMs: null, deadlineOffsetMs: opts.deadlineMs ?? 150_000, native: null, attempts: new Map() };
-      s.native = { namespaceId: NS_ID, namespaceName: 'fixture-ns', workflowId: `wf-${operationId}`, runNativeId: `run-${operationId}`, workflowType: 'typedInferenceMission', taskQueue: 'if-e1-typed-fixture' };
+      // Native mode: no fabricated Run; h.open(s,{nativeRun}) binds the acknowledged Run (unbound open refuses).
+      s.native = nativeDeps ? null : { namespaceId: NS_ID, namespaceName: 'fixture-ns', workflowId: `wf-${operationId}`, runNativeId: `run-${operationId}`, workflowType: 'typedInferenceMission', taskQueue: 'if-e1-typed-fixture' };
       scenarios.push(s);
       return s;
     };
-    const publishCap = async (s, { scope, cap, fresh = false }) => {
+    // Real operator publishScopeSnapshot with a definition whose window period changes under an existing id
+    // (scope-policies.ts definitionsCompatible -> 'invalid-history'); pointer must not move.
+    const publishIncompatibleRevision = async (s) => {
+      const key = `account\u0000${s.accountId}`;
+      const prev = scopeRevisions.get(key); const current = scopeDefs.get(key);
+      if (!prev || !current?.[0]) throw fail('scope-not-published');
+      const pointer = async () => Number((await ctx.q(`SELECT revision FROM usage_budget_scope_current WHERE scope='account' AND scope_key=$1`, [s.accountId]))[0].revision);
+      const before = await pointer();
+      const changed = [{ ...current[0], window: { kind: 'rolling', durationSeconds: 3600 } }];
+      const result = await (await getOperator()).publishScopeSnapshot({ scope: 'account', scopeKey: s.accountId, expectedRevision: prev, snapshot: snapshotOf('account', s.accountId, prev + 1, changed) });
+      return { result, before, after: await pointer(), knownRevision: prev };
+    };
+    const publishCap = async (s, { scope, cap }) => {
       const scopeKey = scope === 'platform' ? 'platform' : s.accountId;
-      if (scope === 'platform') await publish('platform', 'platform', platformDefs(cap, fresh ? `-${scopeRevisions.get('platform\u0000platform') + 1}` : ''));
+      if (scope === 'platform') await publish('platform', 'platform', platformDefs(cap));
       else await publish('account', scopeKey, [def('acct-money', 'account', 'microusd', cap)]);
     };
 
     const opOf = (s, o) => o.custody ?? null;
     const custodyFor = async (o = {}) => o.custody ?? (await getRuntime());
+    // Lane discipline: the production lane admits one active operation (inference_operation_lane_active). Before an unrelated
+    // admission, an operation that is proven unused (attempts only reserved/unsent) or fully settled is closed through the real
+    // closure port. An operation retaining unresolved exposure is NEVER closed, released, reset or stopped-cleared here: the case
+    // sequence is wrong (such a scenario must be terminal in its fixture or use a separate owned fixture) and the run says so.
+    const releaseLane = async (except = null) => {
+      if (nativeDeps) return;
+      const active = await ctx.q(`SELECT id FROM inference_operation WHERE state IN ('open','held','uncertain') ORDER BY id`);
+      for (const row of active) {
+        if (except && row.id === except.operationId) continue;
+        const held = scenarios.find((x) => x.operationId === row.id);
+        if (!held) throw fail('lane-held-foreign');
+        const states = (await ctx.q('SELECT state FROM inference_attempt WHERE operation_id=$1', [row.id])).map((r) => r.state);
+        if (laneDisposition(states) !== 'release') throw Object.assign(fail('lane-held-unresolved'), { operationId: row.id });
+        await declareSyntheticTerminal(held);
+        const closed = await closeOperation(held, { reason: 'terminal' });
+        if (closed?.kind !== 'ok') throw Object.assign(fail('lane-close-refused'), { operationId: row.id });
+      }
+    };
     const open = async (s, o = {}) => {
       if (o.recipeId !== undefined && o.recipeId !== s.recipeId) throw fail('recipe-mismatch');
+      if (!o.second) await releaseLane(s);
+      if (nativeDeps) {
+        const r = o.nativeRun;
+        if (typeof r?.workflowId !== 'string' || typeof r?.runId !== 'string' || r.workflowId === '' || r.runId === '') throw fail('native-run-required');
+        s.native = { namespaceId: target.namespaceId, namespaceName: target.namespaceName, workflowId: r.workflowId, runNativeId: r.runId, workflowType: 'typedInferenceMission', taskQueue: 'if-e1-typed-fixture' };
+      }
       const op = await getOperator();
-      const bound = await op.bindGrant({ operationId: s.operationId, grantId: s.grantId, ownerId: s.ownerId, accountId: s.accountId, runId: s.runId, purpose: 'fixture-purpose', recipeId: s.recipeId, storyId: null, routeId: FIXTURE_ROUTE_ID });
+      const bound = await op.bindGrant({ operationId: s.operationId, grantId: s.grantId, ownerId: s.ownerId, accountId: s.accountId, runId: s.runId, purpose: 'fixture-purpose', recipeId: s.recipeId, storyId: null, routeId: route.routeId });
       if (!o.second) must(bound, 'bind-grant');
       s.deadlineMs ??= (await dbNow()) + s.deadlineOffsetMs;
-      const intent = { operationId: s.operationId, grantId: s.grantId, ownerId: s.ownerId, accountId: s.accountId, runId: s.runId, storyId: null, purpose: 'fixture-purpose', recipeId: s.recipeId, routeId: FIXTURE_ROUTE_ID, deadlineMs: s.deadlineMs, native: s.native, admissionHash: sha(`admission:${s.operationId}`) };
+      const intent = { operationId: s.operationId, grantId: s.grantId, ownerId: s.ownerId, accountId: s.accountId, runId: s.runId, storyId: null, purpose: 'fixture-purpose', recipeId: s.recipeId, routeId: route.routeId, deadlineMs: s.deadlineMs, native: s.native, admissionHash: sha(`admission:${s.operationId}`) };
       const evidence = await (await authorityFor('runtime')).verifyAdmission(intent);
       const c = await custodyFor(o);
       o.arm?.();
@@ -639,52 +1012,125 @@ export function createSqlHarness(deps) {
       await deps.fetchCounter.post();
       return a.receipt;
     };
-    const observation = (a, o) => {
-      if (o.partial || o.missingMetering) return { kind: 'unknown', issuer: HISTORICAL_FACT.issuer, externalGenerationId: null, code: 'metering-incomplete', partial: { issuer: HISTORICAL_FACT.issuer, externalGenerationId: o.missingMetering ? null : (o.externalId ?? null), reportedModel: null, reportedProvider: null, inputTokens: null, generatedTokens: null, totalTokens: null, reasoningTokens: null, cachedRead: null, cachedWrite: null, costLexeme: null, chargedMicrousd: null, calculatedMicrousd: null } };
-      const usage = { inputTokens: o.input ?? 78000, generatedTokens: o.output ?? 500, totalTokens: (o.input ?? 78000) + (o.output ?? 500), reasoningTokens: null, cachedRead: null, cachedWrite: null, costLexeme: '0.012', chargedMicrousd: String(o.charge ?? 12000), calculatedMicrousd: null };
-      const facts = { ...usage, issuer: o.issuer ?? HISTORICAL_FACT.issuer, externalGenerationId: o.externalId ?? `gen-${randomUUID()}`, reportedModel: route.model, reportedProvider: route.provider };
-      if (o.invalidContent) return { kind: 'known-invalid', facts, code: 'invalid-content' };
-      const content = a.wire.phase === 'tool' ? [{ type: 'tool-call', toolCallId: 'tc-1', toolName: 'read_source', input: '{}' }] : [{ type: 'text', text: 'ok' }];
+    // Synthetic (isolated harness only): canonical facts built directly, flagged synthetic; never from the normalizer.
+    const syntheticObservation = (a, o) => {
+      const usage = { inputTokens: 78000, generatedTokens: 500, totalTokens: 78500, reasoningTokens: null, cachedRead: null, cachedWrite: null, costLexeme: '0.012', chargedMicrousd: '12000', calculatedMicrousd: null };
+      const facts = { ...usage, issuer: SYNTHETIC_ISSUER, externalGenerationId: o.externalId, reportedModel: 'openai/gpt-4o-mini', reportedProvider: 'OpenAI' };
+      const content = a.wire.phase === 'tool' ? [{ type: 'tool-call', toolCallId: 'call_1', toolName: 'read_source', input: '{"id":"src-1"}' }] : [{ type: 'text', text: '{"answer":"ok"}' }];
       return { kind: 'known-valid', facts, result: { phase: a.wire.phase, content, finishReason: a.wire.phase === 'tool' ? 'tool-calls' : 'stop', usage } };
+    };
+    const observation = async (s, a, o) => {
+      if (synthetic) {
+        if (typeof o.externalId !== 'string') throw fail('synthetic-external-id-required');
+        return syntheticObservation(a, o);
+      }
+      if (o.issuer !== undefined) throw fail('ordinary-issuer-override-forbidden');
+      return buildOrdinaryObservation({ phase: a.wire.phase, recipe: s.recipeId, canary, onSource: (body) => { if (o.invalidContent === true) sourceProof.push({ containsCanary: body.includes(canary), phase: a.wire.phase }); }, ...o });
     };
     const settle = async (s, a, o = {}) => {
       if (!a.receipt) await post(s, a, o);
-      const ob = observation(a, o);
-      const evidence = { transport: 'completion', wireHash: a.wire.wireHash, attemptId: a.attemptId, observationDigest: sha256CanonicalJson(ob) };
+      const ob = await observation(s, a, o);
+      const evidence = { transport: 'completion', wireHash: a.wire.wireHash, attemptId: a.attemptId, observationDigest: sha256CanonicalJson({ observation: ob, attemptId: a.attemptId, wireHash: a.wire.wireHash, transport: 'completion' }) };
       const c = o.custody ?? a.custody;
       o.arm?.();
       return c.finishAttempt(a.receipt, ob, evidence);
     };
-    const close = async (s, o = {}) => {
-      const c = await custodyFor(o);
-      const op = (await ctx.q('SELECT revision FROM inference_operation WHERE id=$1', [s.operationId]))[0];
-      o.arm?.();
-      return c.closeOperation({ operationId: s.operationId, native: s.native, accountId: s.accountId, runId: s.runId, expectedRevision: op.revision, reason: o.reason ?? 'terminal' });
+    const declareSyntheticTerminal = async (s) => {
+      if (nativeDeps) throw fail('synthetic-terminal-forbidden-in-native');
+      const n = s.native;
+      const native = { namespaceId: n.namespaceId, namespaceName: n.namespaceName, workflowId: n.workflowId, runNativeId: n.runNativeId, workflowType: n.workflowType, taskQueue: n.taskQueue };
+      const tuple = tupleOf(native);
+      const entry = { native, status: 'completed', observedAtMs: await dbNow(), evidenceDigest: sha(`fixture-synthetic-terminal:${tuple}`) };
+      syntheticTerminals.set(tuple, entry);
+      return { synthetic: true, tuple, evidenceDigest: entry.evidenceDigest };
     };
-    const withLostCommit = async (s, fn) => {
-      let armed = false; let threw = false; let result; let code = null;
+    // terminal -> runtime closeOperation (fixture-synthetic terminal registry); deadline -> operator closeAbandonedOperation.
+    const buildCloseRequest = async (s, o = {}) => {
+      const reason = o.reason ?? 'terminal';
+      if (reason !== 'terminal' && reason !== 'deadline') throw fail('close-reason-invalid');
+      const expectedRevision = o.repeat && s.lastClose ? s.lastClose.expectedRevision : o.expectedRevision ?? Number((await ctx.q('SELECT revision FROM inference_operation WHERE id=$1', [s.operationId]))[0].revision);
+      return Object.freeze({ operationId: s.operationId, native: s.native, accountId: s.accountId, runId: s.runId, expectedRevision, reason });
+    };
+    // o.request: send a request captured earlier verbatim (stale or current).
+    const closeOperation = async (s, o = {}) => {
+      const request = o.request ?? await buildCloseRequest(s, o);
+      s.lastClose = request;
+      o.arm?.();
+      if (request.reason === 'deadline') return (await getOperator()).closeAbandonedOperation(request);
+      return (await custodyFor(o)).closeOperation(request);
+    };
+    ctx.registry?.register('harness', 'custody-ports', () => dispose());
+    const dispose = async () => {
+      if (disposed) return;
+      disposed = true;
+      const pending = closers.splice(0);
+      runtimeCustody = null; operatorCustody = null; lookupResponder = null;
+      for (const c of pending) await c?.();
+    };
+    // disarmed: identical operation with the fault never armed (comparison control).
+    const withLostCommit = async (s, fn, { disarmed = false } = {}) => {
+      let armed = false; let threw = false; let result; let code = null; let outcome = null;
       const pool = ctx.pool('runtime');
-      const fault = createFaultDatabase({ pool, afterCommit: () => { if (armed) { armed = false; throw new Error('lost-commit-ack'); } } });
+      const fault = createFaultDatabase({ pool, registry: ctx.registry, afterCommit: () => { if (armed) { armed = false; throw new Error('lost-commit-ack'); } } });
       try {
         const custody = createUsageCustody(fault, await authorityFor('runtime'));
-        result = await fn({ custody, arm: () => { armed = true; } });
-      } catch (e) { threw = true; code = e?.code ?? 'error'; } finally { await fault.close().catch(() => {}); }
-      return { threw, code, fired: fault.fired, result };
+        result = await fn({ custody, arm: () => { if (!disarmed) armed = true; } });
+        if (result && typeof result.kind === 'string') outcome = { kind: result.kind, code: result.code ?? null };
+      } catch (e) { threw = true; code = e?.code ?? 'error'; outcome = e?.custody ?? null; } finally { await fault.close().catch(() => {}); }
+      return { threw, code, outcome, fired: fault.fired, disarmed, result };
     };
+    const freshCustody = async () => { const d = ctx.database('runtime'); closers.push(() => d.close?.()); return createUsageCustody(d, await authorityFor('runtime')); };
     const mutateAuthorityUnderLock = async (s, kind) => {
       if (kind === 'stop') return adminExec(sql`UPDATE storyteller_funding SET stopped=true WHERE id=${s.accountId}`);
       if (kind === 'grant-revoke') return adminExec(sql`UPDATE storyteller_current_owner_grant SET enabled=false, revoked_at=now() WHERE id=${s.grantId}`);
-      if (kind === 'scope-revoke') return publish('account', s.accountId, []);
+      // Real compatible cap reduction (20000 < the 39630 envelope): stable id, version incremented once, publication must succeed.
+      if (kind === 'scope-revoke') return publishCap(s, { scope: 'account', cap: 20000 });
       throw fail('unknown-mutation');
     };
-    const raceCloseDispatch = async (s, a, order) => {
-      let dispatchRefused = false;
-      const doDispatch = async () => { try { await dispatch(s, a); await post(s, a); } catch { dispatchRefused = true; } };
-      if (order === 'close-first') { await close(s, { reason: 'terminal' }); await doDispatch(); }
-      else { await doDispatch(); await close(s, { reason: 'terminal' }); }
-      const r = (await ctx.q(`SELECT o.state ostate, at.state astate, COALESCE(sum(w.released_quantity),0)::text rel FROM inference_operation o JOIN inference_attempt at ON at.operation_id=o.id
-        LEFT JOIN inference_operation_window w ON w.operation_id=o.id AND w.metric='microusd' WHERE o.id=$1 GROUP BY o.state, at.state`, [s.operationId]))[0];
-      return { dispatchRefused, releasedUnsafe: r.ostate === 'closed' && ['dispatched', 'uncertain'].includes(r.astate) && Number(r.rel) > 0 };
+    const advisoryWaiting = async (pid, granted) => {
+      const r = await ctx.q(`SELECT granted FROM pg_locks WHERE locktype='advisory' AND pid=$1 AND classid::bigint=0 AND objid::bigint=$2 AND objsubid=1`, [pid, LEGACY_ADVISORY_LOCK_KEY]);
+      return r.some((x) => x.granted === granted);
+    };
+    const raceState = async (s, a) => {
+      const op = (await ctx.q('SELECT state, revision::text rev, pending_microusd::text p, unallocated_microusd::text u FROM inference_operation WHERE id=$1', [s.operationId]))[0];
+      const at = (await ctx.q('SELECT state, revision::text rev, (dispatch_hash IS NOT NULL) dispatched FROM inference_attempt WHERE id=$1', [a.attemptId]))[0];
+      const w = await ctx.q(`SELECT scope, budget_id, actual_quantity::text a, pending_quantity::text p, unallocated_quantity::text u, released_quantity::text rel FROM inference_operation_window WHERE operation_id=$1 AND metric='microusd' ORDER BY scope, budget_id`, [s.operationId]);
+      const f = (await ctx.q('SELECT reserved_microusd::text r, settled_microusd::text s FROM storyteller_funding WHERE id=$1', [s.accountId]))[0];
+      const r = (await ctx.q('SELECT reserved_microusd::text r, settled_microusd::text s FROM storyteller_run WHERE id=$1', [s.runId]))[0];
+      return { op, at, w, f, r };
+    };
+    // Observed close/dispatch race over two actor sessions (own recording DB and own custody instance each). The reserve
+    // handle is minted by the dispatch actor's own custody instance and consumed only by it. The close request, its
+    // expectedRevision and the dispatch budget are captured from the settled pre-race state before either transaction starts.
+    const raceCloseDispatch = async (s, order) => {
+      if (order !== 'close-first' && order !== 'dispatch-first') throw fail('race-order-invalid');
+      await declareSyntheticTerminal(s);
+      const log = createContentionLog();
+      const make = async (actor) => {
+        const rec = createRecordingDatabase({ pool: ctx.pool('runtime'), actor, log, registry: ctx.registry });
+        return { ...rec, custody: createUsageCustody(rec, await authorityFor('runtime')) };
+      };
+      const closer = await make('close'); const dispatcher = await make('dispatch');
+      try {
+        const a = await reserve(s, 1, { custody: dispatcher.custody });
+        if (!a.handle) throw fail('race-reserve-failed');
+        const closeRequest = await buildCloseRequest(s, { reason: 'terminal' });
+        const budget = { activityDeadlineMs: (await dbNow()) + 60_000, monotonicRemainingMs: 60_000, signal: new AbortController().signal };
+        const pre = await raceState(s, a);
+        const fetchBefore = deps.fetchCounter.count();
+        const winner = order === 'close-first' ? closer : dispatcher; const loser = order === 'close-first' ? dispatcher : closer;
+        // close takes the custody lock twice (peek, then the mutating transaction): gate the 2nd; dispatch takes it once.
+        const race = await runObservedContention({
+          order, winner, loser, winnerNth: order === 'close-first' ? 2 : 1, log,
+          startWinner: () => (order === 'close-first' ? closer.custody.closeOperation(closeRequest) : dispatcher.custody.authorizeDispatch(a.handle, budget)),
+          startLoser: () => (order === 'close-first' ? dispatcher.custody.authorizeDispatch(a.handle, budget) : closer.custody.closeOperation(closeRequest)),
+          probes: { holderGranted: (pid) => advisoryWaiting(pid, true), waiterWaiting: (pid) => advisoryWaiting(pid, false) },
+        });
+        const pick = (who) => { const o = (who === 'close') === (order === 'close-first') ? race.winner : race.loser; return o.status === 'fulfilled' ? { kind: o.value.kind, code: o.value.code ?? null } : { kind: 'threw', code: o.code }; };
+        const dispatch = pick('dispatch'); const close = pick('close');
+        const post = await raceState(s, a);
+        return { order, race, closeRequest, pre, post, dispatch, close, permitsMinted: dispatch.kind === 'ok' ? 1 : 0, fetches: deps.fetchCounter.count() - fetchBefore, attempt: a };
+      } finally { await closer.close().catch(() => {}); await dispatcher.close().catch(() => {}); }
     };
     const pollDbClockPast = async (s, ms, maxMs) => {
       const t0 = await dbNow();
@@ -710,26 +1156,74 @@ export function createSqlHarness(deps) {
     const settleCollidingCandidate = async (addition) => {
       const s = await newScenario({}); await open(s); const a = await reserve(s, 1); await dispatch(s, a);
       const before = Number((await ctx.q('SELECT settled_microusd::text x FROM storyteller_funding WHERE id=$1', [s.accountId]))[0].x);
-      const r = await settle(s, a, { externalId: addition.externalGenerationId, issuer: addition.issuerNamespace });
+      const r = await settle(s, a, { externalId: addition.externalGenerationId });
       const after = Number((await ctx.q('SELECT settled_microusd::text x FROM storyteller_funding WHERE id=$1', [s.accountId]))[0].x);
       const claims = Number((await ctx.q('SELECT count(*)::int c FROM inference_generation_claim WHERE legacy_attempt_id=$1', [addition.legacyAttemptId]))[0].c);
-      return { claimPreserved: claims === 1, held: r.kind !== 'ok' || r.value?.held === true || (await ctx.q(`SELECT state FROM inference_attempt WHERE id=$1`, [a.attemptId]))[0].state !== 'settled', newDebitMicrousd: after - before };
+      // Exact ABI: a structured ok result whose value.outcome is 'uncertain' with the claim-conflict code; durable uncertain attempt; retained liability.
+      const state = (await ctx.q(`SELECT state FROM inference_attempt WHERE id=$1`, [a.attemptId]))[0].state;
+      const liab = (await ctx.q(`SELECT count(*)::int c FROM inference_operation_window WHERE operation_id=$1 AND metric='microusd' AND (pending_quantity > 0 OR unallocated_quantity > 0)`, [s.operationId]))[0].c;
+      return { claimPreserved: claims === 1, uncertain: r.kind === 'ok' && r.value?.outcome === 'uncertain' && r.value?.code === 'receipt-conflict' && state === 'uncertain', retainedLiability: liab > 0, newDebitMicrousd: after - before };
     };
 
     // ----- legacy cutover negatives on a temporarily disabled lane (journal-worthy fixture mutation) -----
-    const withDisabledLane = async (fn) => {
-      const prev = await lane();
-      await ctx.q(`UPDATE inference_paid_lane SET mode='disabled', stopped=true, activation_receipt=NULL WHERE id='primary'`);
-      try { return await fn(); } finally {
-        await ctx.q(`UPDATE inference_paid_lane SET mode=$1, stopped=$2, activation_receipt=$3::jsonb, revision=$4 WHERE id='primary'`, [prev.mode, prev.stopped, JSON.stringify(prev.a), prev.revision]);
+    // Cutover fault plants run only on an independently owned, never-activated fixture whose lane is pristine (disabled, stopped,
+    // no activation receipt). The pristine lane row and the restored legacy rows must come back exactly: nothing is erased.
+    const laneRow = async () => (await ctx.q(`SELECT to_jsonb(l) r FROM inference_paid_lane l WHERE id='primary'`))[0].r;
+    const withPristineLane = async (fn) => {
+      const before = await laneRow();
+      if (before.mode !== 'disabled' || before.stopped !== true || before.activation_receipt !== null) throw fail('fixture-not-pristine');
+      const rowsBefore = JSON.stringify(await snapshotLegacy(ctx.q));
+      let result;
+      try { result = await fn(); } finally {
+        if (JSON.stringify(await laneRow()) !== JSON.stringify(before)) throw fail('pristine-lane-changed');
+        if (JSON.stringify(await snapshotLegacy(ctx.q)) !== rowsBefore) throw fail('legacy-rows-not-restored');
       }
+      return result;
+    };
+    // Lane transition for the retained-receipt mode: owned fixture admin path (single admin session) under the SHARED legacy lock, exact
+    // expected state and revision, strictly monotonic revision. The receipt is never read-modified, cleared or rewritten.
+    const transitionLane = async (expected, next) => {
+      await ctx.q('BEGIN');
+      try {
+        await ctx.q('SELECT pg_advisory_xact_lock($1::bigint)', [LEGACY_ADVISORY_LOCK_KEY]);
+        const cur = (await ctx.q(`SELECT mode, stopped, revision::int AS revision FROM inference_paid_lane WHERE id='primary' FOR UPDATE`))[0];
+        if (cur.mode !== expected.mode || Number(cur.revision) !== expected.revision) throw fail('lane-transition-state-mismatch');
+        const up = await ctx.q(`UPDATE inference_paid_lane SET mode=$1, stopped=$2, revision=$3 WHERE id='primary' AND revision=$4 RETURNING revision::int AS revision`, [next.mode, next.stopped, expected.revision + 1, expected.revision]);
+        if (up.length !== 1 || Number(up[0].revision) !== expected.revision + 1) throw fail('lane-transition-refused');
+        await ctx.q('COMMIT');
+        return expected.revision + 1;
+      } catch (e) { await ctx.q('ROLLBACK').catch(() => {}); throw e; }
+    };
+    const legacyExclusionPass = (pass) => {
+      if (pass === 'new-exclusive') return deps.legacyExclusionEntries ? deps.legacyExclusionEntries(ctx, pass) : legacyExclusionEntries(ctx, ensureActive, deps)();
+      if (pass !== 'disabled-retained-receipt') throw fail('legacy-exclusion-pass-invalid');
+      // Never re-activates: the lane must already carry the retained historical receipt.
+      const requireRetained = async () => { const l = await lane(); if (l.mode === 'new-exclusive' || !l.a) throw fail('retained-receipt-lane-invalid'); };
+      return (async function* retained() {
+        await ensureActive();
+        const entries = deps.legacyExclusionEntries ? deps.legacyExclusionEntries(ctx, pass) : legacyExclusionEntries(ctx, requireRetained, deps)();
+        const prev = await lane();
+        if (!prev.a) throw fail('activation-receipt-missing');
+        const receipt = JSON.stringify(prev.a);
+        let rev = await transitionLane({ mode: prev.mode, revision: Number(prev.revision) }, { mode: 'disabled', stopped: true });
+        try {
+          const cur = await lane();
+          if (cur.mode !== 'disabled' || JSON.stringify(cur.a) !== receipt || Number(cur.revision) !== rev) throw fail('retained-receipt-lane-invalid');
+          yield* entries;
+        } finally {
+          // forward-only restoration: a NEW higher revision, never a rewound one
+          rev = await transitionLane({ mode: 'disabled', revision: rev }, { mode: prev.mode, stopped: prev.stopped });
+          const back = await lane();
+          if (JSON.stringify(back.a) !== receipt || back.mode !== prev.mode || Number(back.revision) <= Number(prev.revision)) throw fail('activation-receipt-not-restored');
+        }
+      }());
     };
     const planOutcome = async (verifier) => {
       const { planLegacyCutover } = legacyCutover();
       const r = await ctx.adminDatabase.transaction(ADMIN_POLICY, (tx) => planLegacyCutover(tx, verifier));
       return { refused: r.kind !== 'ok', code: r.code ?? null, lane: await lane() };
     };
-    const cutoverWithUnresolvedLegacy = () => withDisabledLane(async () => {
+    const cutoverWithUnresolvedLegacy = () => withPristineLane(async () => {
       const r = await legacyRow(); const id = randomUUID();
       await ctx.q(`INSERT INTO storyteller_attempt (id, generation_id, account_id, run_id, owner_id, purpose, storyteller_profile_id, storyteller_profile_revision, task_input_version, prompt_version, recipe_version, resource_policy_version,
         requested_model, requested_provider, price_version, attribution, state, reserved_microusd, reserved_input_tokens, reserved_generated_tokens, reserved_reasoning_tokens, estimated_microusd, estimated_input_tokens,
@@ -738,12 +1232,12 @@ export function createSqlHarness(deps) {
       try { const o = await planOutcome(verifyLegacyFact); return { ...o, refused: o.refused && o.code === 'unresolved-liability' }; }
       finally { await ctx.q('DELETE FROM storyteller_attempt WHERE id=$1', [id]); }
     });
-    const cutoverWithUnknownProvenance = () => withDisabledLane(async () => {
+    const cutoverWithUnknownProvenance = () => withPristineLane(async () => {
       const { createLegacyFactVerifier } = legacyCutover();
       const o = await planOutcome(createLegacyFactVerifier([]));
       return { refused: o.refused && o.code === 'invalid-history', treatedAsNoUsage: !o.refused };
     });
-    const cutoverWithMarkerOnlyOrContradictory = () => withDisabledLane(async () => {
+    const cutoverWithMarkerOnlyOrContradictory = () => withPristineLane(async () => {
       const r = await legacyRow();
       await ctx.q(`UPDATE storyteller_attempt SET policy = policy || '{"compatMarker":"writer-mission-custody.v1"}'::jsonb WHERE id=$1`, [r.id]);
       try { const o = await planOutcome(verifyLegacyFact); return { ...o, refused: o.refused && o.code === 'invalid-history' }; }
@@ -754,21 +1248,37 @@ export function createSqlHarness(deps) {
     // ----- crash / cancel / stop -----
     const runToPointAndReplace = async (s, point) => {
       await open(s);
-      const stages = { 'after-open': 0, 'reserved-child': 1, 'dispatch-before-post': 2, 'dispatch-after-post': 3, 'response-before-settle': 3, 'settlement-before-close': 4, 'lost-commit-close': 5 };
+      const stages = { 'after-open': 0, 'reserved-child': 1, 'dispatch-before-post': 2, 'dispatch-after-post': 3, 'response-before-settle': 3, 'settlement-before-close': 4 };
       const stage = stages[point]; if (stage === undefined) throw fail('unknown-crash-point');
-      let a = null;
+      let a = null; let observed = null;
       if (stage >= 1) a = await reserve(s, 1);
       if (stage >= 2) await dispatch(s, a);
       if (stage >= 3) await post(s, a);
+      // The real normalizer observes the fake response; it is NOT settled (retained exposure, nothing durable changes).
+      if (point === 'response-before-settle') observed = await observation(s, a, {});
       if (stage >= 4) await settle(s, a, {});
-      if (stage === 5) await close(s, { reason: 'terminal' }).catch(() => {});
       const before = deps.fetchCounter.count();
       const fresh = await getRuntime(ctx.database('runtime')); // replacement worker: new custody instance, no in-memory permit
-      try {
-        const again = await reserve(s, 1, { custody: fresh });
-        if (again.handle) { await dispatch(s, again, { custody: fresh }); await post(s, again); }
-      } catch { /* refused: replacement cannot send */ }
-      return { replacementSends: deps.fetchCounter.count() - before };
+      let handleMinted = false; let settledAndClosed = null; let refusal = null; let terminal = null; let again = null;
+      try { again = await reserve(s, 1, { custody: fresh }); } catch (e) {
+        if (!e?.custody) throw e; // unexpected exceptions fail the case; only a custody refusal is an expected outcome
+        refusal = e.custody.code;
+      }
+      if (again?.terminal) terminal = { kind: again.terminal.kind, outcome: again.terminal.outcome ?? null }; // exact stored terminal result
+      else if (again) {
+        handleMinted = Boolean(again.handle);
+        // Only the legitimate FIRST invocation (no previous attempt) may mint a send handle; its send path must succeed.
+        if (handleMinted) {
+          await dispatch(s, again, { custody: fresh }); await post(s, again);
+          if (stage === 0) {
+            const settled = await settle(s, again, {}); await declareSyntheticTerminal(s);
+            const closed = await closeOperation(s, { reason: 'terminal' });
+            settledAndClosed = settled.kind === 'ok' && closed.kind === 'ok';
+          }
+        }
+      }
+      const count = async (t) => Number((await ctx.q(`SELECT count(*)::int c FROM ${t} WHERE ${t === 'inference_operation' ? 'id' : 'operation_id'}=$1`, [s.operationId]))[0].c);
+      return { replacementSends: deps.fetchCounter.count() - before, handleMinted, settledAndClosed, refusal, terminal, firstInvocation: stage === 0, observedKind: observed?.kind ?? null, operations: await count('inference_operation'), attempts: await count('inference_attempt') };
     };
     const cancelDuringTransport = async ({ known }) => {
       const s = await newScenario({}); await open(s); const a = await reserve(s, 1); await dispatch(s, a); await post(s, a);
@@ -781,11 +1291,13 @@ export function createSqlHarness(deps) {
     };
     const stopAndDrain = async () => {
       await ctx.q(`UPDATE inference_paid_lane SET stopped=true, revision=revision+1 WHERE id='primary'`);
-      for (const c of closers.splice(0)) await c?.();
     };
     const asRole = async (role, text) => {
-      const client = await ctx.pool(role === RUNTIME_ROLE ? 'runtime' : 'operator').connect();
-      try { await client.query(text); } finally { client.release(); }
+      const pool = ctx.pool(role === RUNTIME_ROLE ? 'runtime' : 'operator');
+      try {
+        const client = await pool.connect();
+        try { await client.query(text); } finally { client.release(); }
+      } finally { await pool.end().catch(() => {}); }
     };
     const wrongRoleOrDatabase = async () => {
       const { Client } = await import('pg');
@@ -793,18 +1305,35 @@ export function createSqlHarness(deps) {
       await c.connect().then(() => c.end());
     };
     const reconcile = async (s, { attemptId }) => (await getOperator()).reconcileClaimedAttempt(s.operationId, attemptId);
+    // Real recovery -> createStoredClaimLookup -> fixture transport -> real normalizeGenerationLookup -> reconcileClaimedAttempt.
+    // response: {status,text} | (request)=>{status,text} | undefined (default: bounded 200 generation body for the claimed id).
+    const reconcileViaLookup = async (s, { attemptId, response, externalId, charge = 12000, input = 78000, output = 500 }) => {
+      const claimed = externalId ?? (await ctx.q(`SELECT convert_from(external_generation_id,'UTF8') AS e FROM inference_generation_claim WHERE attempt_id=$1`, [attemptId]))[0]?.e;
+      if (typeof claimed !== 'string' || claimed === '') throw fail('claim-not-found');
+      const requests = [];
+      lookupResponder = async (request) => {
+        requests.push(request.url);
+        if (typeof response === 'function') return response(request);
+        return response ?? { status: 200, text: synthesizeLookupBody({ id: claimed, input, output, charge }) };
+      };
+      try {
+        const result = await (await getOperator()).reconcileClaimedAttempt(s.operationId, attemptId);
+        return { result, requests, externalId: claimed };
+      } finally { lookupResponder = null; }
+    };
 
-    return Object.freeze({
-      newScenario, open, reserve, dispatch, post, settle, close, reserveRequest, withLostCommit, mutateAuthorityUnderLock, raceCloseDispatch,
-      publishCap, pollDbClockPast, dbNow, planLegacy, get verifyLegacyFact() { return verifyLegacyFact; },
+    const api = {
+      newScenario, open, reserve, dispatch, post, settle, closeOperation, buildCloseRequest, raceState, freshCustody, declareSyntheticTerminal, dispose, reserveRequest, withLostCommit, mutateAuthorityUnderLock, raceCloseDispatch,
+      releaseLane, publishCap, publishIncompatibleRevision, pollDbClockPast, dbNow, planLegacy, get verifyLegacyFact() { return verifyLegacyFact; },
       plantAlteredOriginal, restoreOriginal, plantConflictingClaim, removePlantedClaim, settleCollidingCandidate,
       cutoverWithUnresolvedLegacy, cutoverWithUnknownProvenance, cutoverWithMarkerOnlyOrContradictory, knownHistoryQuotaCount,
-      runToPointAndReplace, cancelDuringTransport, stopAndDrain, asRole, wrongRoleOrDatabase, reconcile,
+      runToPointAndReplace, cancelDuringTransport, stopAndDrain, asRole, wrongRoleOrDatabase, reconcile, reconcileViaLookup,
+      lookupRequests: () => lookupLog.map((x) => x.url), native: nativeDeps !== null,
       fetchCount: () => deps.fetchCounter.count(),
-      legacyMutators: deps.legacyMutators ?? legacyMutatorMap(ctx, ensureActive),
-      chamberAggregateZeroReserve: () => (deps.chamberAggregateZeroReserve ? deps.chamberAggregateZeroReserve(ctx) : chamberAggregateZeroReserve(ctx, ensureActive)),
+      legacyExclusionEntries: (pass = 'new-exclusive') => legacyExclusionPass(pass),
       crossFixedBoundaryWithDbClock: async (s) => { await pollDbClockPast(s, 6000, 20_000); },
-      canary: deps.canary ?? null,
+      canary,
+      sourceCanaryProof: () => sourceProof.map((p) => ({ ...p })),
       attemptCounts: async (operationId) => {
         const r = (await ctx.q(`SELECT count(*)::int AS attempts, count(*) FILTER (WHERE state = 'settled')::int AS settled FROM inference_attempt WHERE operation_id = $1`, [operationId]))[0];
         return { attempts: r.attempts, settled: r.settled };
@@ -814,100 +1343,278 @@ export function createSqlHarness(deps) {
         return r ? { namespaceId: r.namespace_id, namespaceName: r.namespace_name, workflowId: r.workflow_id, runNativeId: r.run_native_id, workflowType: r.workflow_type, taskQueue: r.task_queue } : null;
       },
       ports: async () => ({ runtime: await getRuntime(), operator: await getOperator() }),
-      close: async () => { for (const c of closers.splice(0)) await c?.(); },
-    });
+      synthetic, fetchCounter: deps.fetchCounter,
+    };
+    const descriptors = Object.getOwnPropertyDescriptors(api);
+    for (const [k, d] of Object.entries(descriptors)) {
+      if (k === 'dispose' || typeof d.value !== 'function') continue;
+      const f = d.value;
+      const isAsync = f.constructor?.name === 'AsyncFunction';
+      d.value = (...args) => {
+        if (disposed) { const e = fail('harness-disposed'); if (isAsync) return Promise.reject(e); throw e; }
+        try { ctx.checkpoint?.(); } catch (e) { if (isAsync) return Promise.reject(e); throw e; }
+        return f(...args);
+      };
+    }
+    return Object.freeze(Object.defineProperties({}, descriptors));
   }
   return harness;
 }
 
-// ---- IF-E1-12 legacy financial fence map (compiled owners resolved lazily) ----
+// ---- IF-E1-17 T04 legacy financial fence: real entrypoints, frozen 20-row mapping (LEGACY-CONSTRUCTION 2-3) ----
 const FENCE_REFUSAL = 'Legacy financial mutation is not permitted under the current inference paid lane.';
-const REPO_ROOT = new URL('../../../../../', import.meta.url);
-const SOURCE_TEST = 'packages/story-engine/test/legacy-financial-fence.test.mjs';
-const STORY02_TEST = 'tools/api-integration/legacy-engine-tests/story02-task-claim.test.mjs';
 const importFixed = (rel) => import(new URL(rel, import.meta.url).href);
-const storyEngineFence = () => importFixed('../../../../../packages/story-engine/dist/storyteller/legacy-financial-fence.js');
-const chamberFence = () => importFixed('../../../../../tools/chamber/dist/src/legacy-financial-fence.js');
 const messageChain = (e) => { const out = []; for (let c = e, i = 0; c && i < 5; c = c.cause, i += 1) out.push(String(c.message ?? '')); return out; };
 const isFenceRefusal = (e) => messageChain(e).some((m) => m === FENCE_REFUSAL);
+const FENCE_LOCK_KEY_TEXT = String(LEGACY_ADVISORY_LOCK_KEY);
+const SETUP_STATEMENT = /^\s*(begin\b|select\s+set_config\('(statement_timeout|lock_timeout|idle_in_transaction_session_timeout)')/i;
+const TERMINAL_STATEMENT = /^\s*(commit|rollback)\b/i;
 
 async function legacyMoney(ctx) {
   return ctx.q(`SELECT 'f' k, id::text, reserved_microusd::text r, settled_microusd::text s FROM storyteller_funding UNION ALL SELECT 'r', id::text, reserved_microusd::text, settled_microusd::text FROM storyteller_run ORDER BY 1, 2`);
 }
-/** Run a legacy write attempt on a real admin-migrated tx; must throw the exact fence refusal and leave money rows unchanged. */
-async function attemptLegacyWrite(ctx, ensureActive, body) {
-  await ensureActive();
-  const before = await legacyMoney(ctx);
-  let refused = false;
-  try { await ctx.adminDatabase.transaction(ADMIN_POLICY, body); } catch (e) {
-    if (!isFenceRefusal(e)) throw fail('wrong-refusal');
-    refused = true;
-  }
-  if (JSON.stringify(await legacyMoney(ctx)) !== JSON.stringify(before)) throw fail('legacy-write-leaked');
-  return refused ? { kind: 'refused', code: 'fence-refusal' } : { kind: 'ok' };
-}
-const SITE = (id, sourceFile, fenceCall, reason, testFile = SOURCE_TEST) => ({
-  id, kind: 'source-fence-only', reason, sourceFile, fenceCall, testFile,
-  async verifySource() {
-    const src = readFileSync(new URL(sourceFile, REPO_ROOT), 'utf8');
-    const test = readFileSync(new URL(testFile, REPO_ROOT), 'utf8');
-    return src.includes(fenceCall) && test.includes('assertLegacyFinancialWrite');
-  },
-});
-
-/** Default mapped-mutator list. DB-executed entries run real fence functions on the disposable migrated schema in exclusive/receipt mode. */
-export function legacyMutatorMap(ctx, ensureActive) {
-  const { sql: sqlTag } = { sql: null };
-  void sqlTag;
-  const dbEntry = (id, callers, run) => ({ id, kind: 'db-executed', callers, call: () => attemptLegacyWrite(ctx, ensureActive, run) });
-  return Object.freeze([
-    dbEntry('story-engine.assertLegacyFinancialWrite', 'budget.ts:135,989; launch-admission.ts:190; writer-mission-custody.ts:863,1038,1101; test-revoke-current-owner-grant.ts:31', async (tx) => {
-      const f = await storyEngineFence(); await f.assertLegacyFinancialWrite(tx);
-      await tx.execute((await import('drizzle-orm')).sql`UPDATE storyteller_funding SET reserved_microusd = reserved_microusd + 1`);
-    }),
-    dbEntry('story-engine.withLegacyFinancialFence', 'execution.ts:468; action-executions.ts:364; action-execution-controls.ts:38; test-synthetic-current-authority.ts:151', async (tx) => {
-      const f = await storyEngineFence(); const { sql } = await import('drizzle-orm');
-      await f.withLegacyFinancialFence(tx, async () => { await tx.execute(sql`UPDATE storyteller_run SET reserved_microusd = reserved_microusd + 1`); });
-    }),
-    dbEntry('story-engine.requireLegacyFinancialFence-unscoped', 'execution.ts:383,446; writer-continuation.ts:256; narrative-intent-settlement.ts:44; action-executions.ts:113', async (tx) => {
-      const f = await storyEngineFence(); const { sql } = await import('drizzle-orm');
-      f.requireLegacyFinancialFence(tx);
-      await tx.execute(sql`UPDATE storyteller_funding SET settled_microusd = settled_microusd + 1`);
-    }),
-    dbEntry('chamber.assertLegacyFinancialWrite', 'tools/chamber/src/story-funding.ts, live-evaluation-run.ts, memory-evaluation-run.ts', async (tx) => {
-      const f = await chamberFence(); const { sql } = await import('drizzle-orm');
-      await f.assertLegacyFinancialWrite(tx);
-      await tx.execute(sql`UPDATE storyteller_funding SET reserved_microusd = 0`);
-    }),
-    SITE('budget.lockAllowance', 'packages/story-engine/src/storyteller/budget.ts', 'assertLegacyFinancialWrite(tx)', 'needs ProviderExecution/task context (service-level), fenced as first statement'),
-    SITE('launch-admission.admitLaunchWriterMission', 'packages/story-engine/src/storyteller/launch-admission.ts', 'assertLegacyFinancialWrite(tx)', 'needs launch/story service context'),
-    SITE('writer-mission-custody.planWriterProviderStepInTransaction', 'packages/story-engine/src/storyteller/writer-mission-custody.ts', 'assertLegacyFinancialWrite(tx)', 'needs Writer mission/Temporal context'),
-    SITE('test-revoke-current-owner-grant', 'packages/story-engine/src/storyteller/test-revoke-current-owner-grant.ts', 'assertLegacyFinancialWrite(tx)', 'needs ProviderExecution context'),
-    SITE('execution.ts', 'packages/story-engine/src/storyteller/execution.ts', 'withLegacyFinancialFence', 'needs Storyteller execution service'),
-    SITE('action-executions', 'packages/story-engine/src/campaign/action-executions.ts', 'withLegacyFinancialFence', 'needs campaign service context'),
-    SITE('action-execution-controls', 'packages/story-engine/src/campaign/action-execution-controls.ts', 'withLegacyFinancialFence', 'needs campaign service context'),
-    SITE('narrative-intent-settlement', 'packages/story-engine/src/campaign/narrative-intent-settlement.ts', 'requireLegacyFinancialFence(tx)', 'needs campaign service context'),
-    SITE('writer-continuation', 'packages/story-engine/src/storyteller/writer-continuation.ts', 'requireLegacyFinancialFence(tx)', 'needs Writer continuation/Temporal context'),
-    SITE('test-synthetic-current-authority', 'packages/story-engine/src/storyteller/test-synthetic-current-authority.ts', 'withLegacyFinancialFence', 'test-only synthetic authority helper'),
-  ]);
+async function legacyAuthorityRows(ctx) {
+  return ctx.q(`SELECT 'p' k, to_jsonb(x)::text j FROM storyteller_current_platform_policy x UNION ALL SELECT 'g', to_jsonb(y)::text FROM storyteller_current_owner_grant y ORDER BY 1, 2`);
 }
 
-/** Chamber aggregate recompute (story-funding.ts bootstrap) must not zero the generic reserve under exclusive mode. */
-export async function chamberAggregateZeroReserve(ctx, ensureActive) {
-  await ensureActive();
+/**
+ * Statement observation for ONE entry: instruments pg.Client.prototype.query between start() and stop().
+ * Records {seq,pid,text,boundKey?}; only the advisory lock key 714092631 is ever captured from bound values.
+ */
+export function createStatementRecorder(pg) {
+  const proto = pg?.Client?.prototype;
+  if (typeof proto?.query !== 'function') throw fail('adapter-missing');
+  let original = null;
+  let seq = 0;
+  let records = [];
+  const stop = () => { if (original) { proto.query = original; original = null; } };
+  return Object.freeze({
+    start() {
+      if (original) throw fail('recorder-active');
+      seq = 0; records = [];
+      original = proto.query;
+      const orig = original;
+      proto.query = function recordedQuery(...args) {
+        const first = args[0];
+        const text = typeof first === 'string' ? first : typeof first?.text === 'string' ? first.text : null;
+        if (text !== null) {
+          const values = typeof first === 'string' ? args[1] : first?.values;
+          const rec = { seq: (seq += 1), pid: this?.processID ?? null, text };
+          if (Array.isArray(values) && values.some((v) => String(v) === FENCE_LOCK_KEY_TEXT)) rec.boundKey = LEGACY_ADVISORY_LOCK_KEY;
+          records.push(rec);
+        }
+        return orig.apply(this, args);
+      };
+    },
+    stop,
+    active: () => original !== null,
+    records: () => records.map((r) => ({ ...r })),
+    /** Statements of the session that issued the first BEGIN, excluding BEGIN/timeout setup and COMMIT/ROLLBACK. */
+    actorStatements() {
+      const begin = records.find((r) => /^\s*begin\b/i.test(r.text));
+      if (!begin) return [];
+      return records.filter((r) => r.pid === begin.pid && !SETUP_STATEMENT.test(r.text) && !TERMINAL_STATEMENT.test(r.text)).map((r) => ({ ...r }));
+    },
+  });
+}
+
+/**
+ * Wraps the callback passed to database.transaction / database.db.transaction (real original delegated to,
+ * production transaction ownership preserved). A fence refusal thrown inside the callback is intercepted while the
+ * transaction is still open, onRefusal runs, then the refusal is rethrown so normal rollback happens.
+ */
+export function wrapDatabaseForRefusalProbe(database, { isRefusal, onRefusal }) {
+  const wrapRun = (cb) => async (tx) => {
+    try { return await cb(tx); } catch (e) {
+      if (isRefusal(e)) await onRefusal(e);
+      throw e;
+    }
+  };
+  const wrapMethod = (owner) => function wrappedTransaction(...args) {
+    const i = args.length - 1;
+    if (typeof args[i] !== 'function') throw fail('transaction-callback-missing');
+    args[i] = wrapRun(args[i]);
+    return owner.transaction.apply(owner, args);
+  };
+  const origDb = database.db;
+  const dbProxy = Object.create(origDb);
+  Object.defineProperty(dbProxy, 'transaction', { value: wrapMethod(origDb), enumerable: true });
+  const wrapped = Object.create(database);
+  Object.defineProperty(wrapped, 'transaction', { value: wrapMethod(database), enumerable: true });
+  Object.defineProperty(wrapped, 'db', { value: dbProxy, enumerable: true });
+  return wrapped;
+}
+
+const dbPgModule = () => createRequire(new URL('../../../../../packages/db/package.json', import.meta.url))('pg');
+
+// Observer session probes, run from a second pooled admin session while the actor's refusing transaction is still open.
+async function runProbes(ctx, category) {
   const { sql } = await import('drizzle-orm');
-  const f = await chamberFence();
-  const id = randomUUID();
-  await ctx.q('INSERT INTO storyteller_funding (id, limit_microusd, stopped, verified_at, reserved_microusd) VALUES ($1,250000,false,now(),5000)', [id]);
-  let refused = false;
-  try {
-    await ctx.adminDatabase.transaction(ADMIN_POLICY, async (tx) => {
-      await f.assertLegacyFinancialWrite(tx);
-      await tx.execute(sql`UPDATE storyteller_funding SET reserved_microusd = COALESCE((SELECT sum(a.reserved_microusd) FROM storyteller_attempt a WHERE a.account_id = ${id} AND a.state IN ('reserved','dispatched','uncertain')), 0) WHERE id = ${id}`);
-    });
-  } catch (e) { if (!isFenceRefusal(e)) throw fail('wrong-refusal'); refused = true; }
-  const after = Number((await ctx.q('SELECT reserved_microusd::text r FROM storyteller_funding WHERE id=$1', [id]))[0].r);
-  return { reserveZeroed: after !== 5000, refused };
+  return ctx.adminDatabase.transaction({ ...ADMIN_POLICY, lockTimeoutMs: 1_000 }, async (tx) => {
+    const got = (await tx.execute(sql`SELECT pg_try_advisory_xact_lock(${LEGACY_ADVISORY_LOCK_KEY}::bigint) AS got`)).rows[0].got;
+    const rowLocks = {};
+    if (category === 'A') {
+      for (const [name, stmt] of [
+        ['storyteller_funding', sql`SELECT id FROM storyteller_funding FOR UPDATE NOWAIT`],
+        ['storyteller_run', sql`SELECT id FROM storyteller_run FOR UPDATE NOWAIT`],
+        ['storyteller_attempt', sql`SELECT id FROM storyteller_attempt FOR UPDATE NOWAIT`],
+      ]) {
+        const rows = (await tx.execute(stmt)).rows;
+        if (rows.length === 0) throw fail('probe-fixture-rows-missing');
+        rowLocks[name] = rows.length;
+      }
+    }
+    return { advisoryTryLock: got, rowLocksFree: category === 'A' ? rowLocks : null };
+  });
+}
+
+function summarize(stmts) {
+  return stmts.map((s) => ({ seq: s.seq, text: s.text.replace(/\s+/g, ' ').slice(0, 70), ...(s.boundKey ? { boundKey: s.boundKey } : {}) }));
+}
+
+async function runLegacyEntry(ctx, ensureActive, rec, spec) {
+  await ensureActive();
+  const moneyBefore = await legacyMoney(ctx);
+  const authBefore = await legacyAuthorityRows(ctx);
+  let probe = null;
+  const probeNow = async () => { probe ??= await runProbes(ctx, spec.category); };
+  const wrapped = wrapDatabaseForRefusalProbe(ctx.adminDatabase, { isRefusal: isFenceRefusal, onRefusal: probeNow });
+  let thrown = null; let result = null;
+  rec.start();
+  try { result = await spec.invoke(wrapped, probeNow); } catch (e) { thrown = e; } finally { rec.stop(); }
+  const structured = spec.structured === true;
+  const refusalOk = structured
+    ? JSON.stringify(result) === JSON.stringify({ ok: false, outcome: 'refused', refusals: [{ id: 'legacy-financial-fence', message: FENCE_REFUSAL }] })
+    : thrown !== null && isFenceRefusal(thrown);
+  if (!refusalOk) throw Object.assign(fail('wrong-refusal'), { entry: spec.id, detail: thrown ? String(thrown.message).slice(0, 120) : 'no-throw' });
+  const stmts = rec.actorStatements();
+  if (probe === null) throw Object.assign(fail('probe-missing'), { entry: spec.id });
+  let probesOk;
+  if (spec.category === 'A') {
+    const first = stmts[0]; const second = stmts[1];
+    const orderOk = Boolean(first) && /pg_advisory_xact_lock\(\s*\$1::bigint\s*\)/.test(first.text) && first.boundKey === LEGACY_ADVISORY_LOCK_KEY
+      && Boolean(second) && /inference_paid_lane/.test(second.text) && stmts.length === 2;
+    if (!orderOk) throw Object.assign(fail('statement-order'), { entry: spec.id, observed: summarize(stmts) });
+    probesOk = probe.advisoryTryLock === false && probe.rowLocksFree !== null;
+  } else {
+    if (stmts.length !== 0) throw Object.assign(fail('sql-before-refusal'), { entry: spec.id, observed: summarize(stmts) });
+    probesOk = probe.advisoryTryLock === true;
+  }
+  if (!probesOk) throw Object.assign(fail('probe-failed'), { entry: spec.id, probe });
+  if (JSON.stringify(await legacyMoney(ctx)) !== JSON.stringify(moneyBefore)) throw Object.assign(fail('legacy-write-leaked'), { entry: spec.id });
+  if (spec.authorityUnchanged && JSON.stringify(await legacyAuthorityRows(ctx)) !== JSON.stringify(authBefore)) throw Object.assign(fail('legacy-authority-changed'), { entry: spec.id });
+  return { id: spec.id, row: spec.row, category: spec.category, statements: summarize(stmts), refusalOk, probesOk, probe };
+}
+
+// Pure helper: capturedPolicy/execution.policy exactly as obs00-b-dispatch-authority (call ~281-289), no DB.
+async function buildLegacyAuthorityInputs({ ownerId, accountId, runId }) {
+  const { storytellerCatalogue } = await importFixed('../../../../../packages/storyteller/dist/src/profiles/index.js');
+  const { prepareStorytellerTask } = await importFixed('../../../../../packages/storyteller/dist/src/tasks/index.js');
+  const { resolveIndependentAuthorityFromStore } = await importFixed('../../../../../packages/story-engine/dist/storyteller/current-authority.js');
+  const digest = 'ef'.repeat(32); const route = 'fake:economy'; const priceVersion = 'obs00-dispatch.v1';
+  const profile = (revision, id) => ({
+    schemaVersion: 1, id, revision, enabled: true, allowedRoutes: [route], defaultRoute: route, fundingModes: ['prepaid'], recovery: 'explicit-resume',
+    limits: { maxInputTokensPerRequest: 1_000, maxSerializedBytesPerRequest: 4_096, maxGeneratedTokensPerRequest: 128, maxReasoningTokensPerRequest: 0, maxInputTokensPerOperation: 3_000, maxGeneratedTokensPerOperation: 256, maxModelRoundsPerOperation: 2, maxReadsPerOperation: 0, maxRetainedReadBytes: 0, maxMicrousdPerOperation: '0', maxInFlightDispatches: 2, maxBackgroundJobsPerWindow: 0 },
+    windows: [],
+  });
+  const platform = { revision: 1, profile: profile(1, 'obs00-dispatch-platform.v1'), routeMap: { schemaVersion: 1, revision: 1, routes: [{ route, provider: 'Fake', model: 'fake/test', priceVersion, fundingModes: ['prepaid'], executionPolicyDigest: digest, sourceDigest: digest }] }, enabled: true };
+  const grant = { id: randomUUID(), revision: 1, userId: ownerId, accountId, runId, entitlementProfile: profile(1, 'obs00-dispatch-entitlement.v1'), restrictions: [], enabled: true, revokedAt: null, noExpiry: true, expiresAt: null, requestedRoute: route, requestedFundingMode: 'prepaid', operatorId: 'op-obs00', approvalIdentity: 'approval-obs00' };
+  const store = resolveIndependentAuthorityFromStore({ platform, grant });
+  if (store.kind !== 'allowed') throw fail('authority-fixture-invalid');
+  const executionPolicy = { version: 'obs00-dispatch.v1', route, model: 'fake/test', provider: 'Fake', priceVersion, inputMicrousdPerMillion: '0', outputMicrousdPerMillion: '0', maxInputTokens: 1_000, maxOutputTokens: 128, timeoutMs: 5_000 };
+  prepareStorytellerTask({
+    task: 'opening', source: { draftId: randomUUID(), draftRevision: 1 }, profile: storytellerCatalogue.resolve({ id: 'absurd-action-comedy', revision: 1 }),
+    execution: { mode: 'provider', accountId, runId, dispatchReview: { mode: 'hold' }, policy: executionPolicy },
+    resources: { version: 'storyteller-resources.v2', recipe: { version: 'single-turn.v1', maxModelRounds: 1, maxReads: 0, tools: 'disabled', automaticEscalation: false }, envelope: { maxSerializedRequestBytes: 48_000, maxInputTokens: 1_000, maxGeneratedTokens: 128, maxReasoningTokens: 0, maxMicrousd: '1000000000000', deadlineMs: 5_000 }, authority: { kind: 'effective-usage-policy', policy: store.policy } },
+    context: { premise: { title: 'Trial', premise: 'A disposable dispatch trial.', storytellingDirection: 'Direct.' }, current: null, selected: null, items: [], notes: [], evidence: [] },
+  });
+  return { capturedPolicy: store.policy, executionPolicy };
+}
+
+/** The frozen 20-row mapping (TASKS T04). Compiled owners are imported lazily; nothing runs at import. */
+function legacyEntrySpecs(ctx, fx) {
+  const se = (m) => importFixed(`../../../../../packages/story-engine/dist/${m}.js`);
+  const ch = (m) => importFixed(`../../../../../tools/chamber/dist/src/${m}.js`);
+  const ids = () => ({ accountId: randomUUID(), runId: randomUUID(), ownerId: randomUUID(), generationId: randomUUID() });
+  const isoNow = () => new Date().toISOString();
+  const rawTx = (fn) => (db) => db.transaction(ADMIN_POLICY, (tx) => fn(tx));
+  const A = (row, id, invoke, extra = {}) => ({ row, id, category: 'A', invoke, ...extra });
+  const B = (row, id, fn) => ({ row, id, category: 'B', invoke: rawTx(fn) });
+  const providerTask = async (f) => {
+    const { createRequestAuditFixtureCases } = await importFixed('../../../../../packages/storyteller/dist/src/providers/request-audit-fixtures.js');
+    const { executionPolicySchema } = await importFixed('../../../../../packages/storyteller/dist/src/tasks/index.js');
+    const base = createRequestAuditFixtureCases({ caseIds: ['opening-narrative'] })[0].task;
+    const task = { ...base, execution: { ...base.execution, accountId: f.accountId, runId: f.runId } };
+    executionPolicySchema.parse(task.execution);
+    return task;
+  };
+  const chamberConfig = (f, recipe) => ({ accountId: f.accountId, runId: f.runId, recipe });
+  const credits = () => ({ availableMicrousd: 250_000n, verifiedAt: isoNow(), validUntil: new Date(Date.now() + 3_600_000).toISOString() });
+  return [
+    A(1, 'budget.reserve (lockAllowance)', async (db) => { const f = ids(); const { createStorytellerBudget } = await se('storyteller/budget'); return createStorytellerBudget(db).reserve({ id: randomUUID(), generationId: f.generationId, ownerId: f.ownerId, task: await providerTask(f) }); }),
+    A(1, 'budget.dispatch (lockAllowance)', async (db) => { const f = ids(); const { createStorytellerBudget } = await se('storyteller/budget'); const task = await providerTask(f); return createStorytellerBudget(db).dispatch(randomUUID(), task.execution, true); }),
+    A(2, 'budget.stop', async (db) => { const { createStorytellerBudget } = await se('storyteller/budget'); return createStorytellerBudget(db).stop(randomUUID()); }),
+    A(3, 'writer-mission-custody.planWriterProviderStepInTransaction', rawTx(async (tx) => (await se('storyteller/writer-mission-custody')).planWriterProviderStepInTransaction(tx, {}))),
+    A(4, 'writer-mission-custody.finalizeDurableWriterDeliveryInTransaction', rawTx(async (tx) => (await se('storyteller/writer-mission-custody')).finalizeDurableWriterDeliveryInTransaction(tx, {}))),
+    A(5, 'writer-mission-custody.finalizeDurableWriterSentFailureInTransaction', rawTx(async (tx) => (await se('storyteller/writer-mission-custody')).finalizeDurableWriterSentFailureInTransaction(tx, {}))),
+    A(6, 'launch-admission.admitLaunchWriterMission', async (db) => (await se('storyteller/launch-admission')).admitLaunchWriterMission(db, { ownerId: randomUUID(), operationId: randomUUID(), libraryRootHash: 'a'.repeat(64), libraryRootRevision: 1 })),
+    A(7, 'test-revoke-current-owner-grant.revokeCurrentOwnerGrantUnderFundingLock', rawTx(async (tx) => (await se('storyteller/test-revoke-current-owner-grant')).revokeCurrentOwnerGrantUnderFundingLock(tx, { accountId: randomUUID(), runId: randomUUID() }, randomUUID()))),
+    A(8, 'test-synthetic-current-authority.insertSyntheticCurrentAuthorityForTest', async (db) => {
+      const f = ids(); const inputs = await buildLegacyAuthorityInputs(f);
+      return (await se('storyteller/test-synthetic-current-authority')).insertSyntheticCurrentAuthorityForTest(db, { ...inputs, ownerId: f.ownerId, accountId: f.accountId, runId: f.runId });
+    }, { authorityUnchanged: true }),
+    A(9, 'execution.createStorytellerExecution.claimGeneration', async (db) => (await se('storyteller/execution')).createStorytellerExecution(db, {}).claimGeneration({ generationId: randomUUID(), pinnedRoot: null })),
+    B(10, 'execution.insertScriptedCustodyAttempt', async (tx) => (await se('storyteller/execution')).insertScriptedCustodyAttempt(tx, {})),
+    B(11, 'execution.saveCustodyResultOnAttempt', async (tx) => (await se('storyteller/execution')).saveCustodyResultOnAttempt(tx, {})),
+    A(12, 'action-executions.advance', async (db) => (await se('campaign/action-executions')).createCampaignActionExecutions(db).advance(randomUUID())),
+    A(13, 'action-execution-controls.control', async (db) => (await se('campaign/action-execution-controls')).createActionExecutionControls(db)({ ownerId: randomUUID(), storyId: randomUUID(), operationId: randomUUID(), body: { executionId: randomUUID(), expectedRevision: 0, action: 'pause' } })),
+    B(14, 'action-executions.settleActionExecution', async (tx) => (await se('campaign/action-executions')).settleActionExecution(tx, {})),
+    B(15, 'narrative-intent-settlement.settleNarrativeIntentExecution', async (tx) => (await se('campaign/narrative-intent-settlement')).settleNarrativeIntentExecution(tx, {})),
+    B(16, 'writer-continuation.scheduleWriterContinuation', async (tx) => (await se('storyteller/writer-continuation')).scheduleWriterContinuation(tx, {})),
+    A(17, 'chamber.bootstrapLocalStoryFunding', async (db) => (await ch('story-funding')).bootstrapLocalStoryFunding(db, { accountId: fx.accountId, defaultRunId: randomUUID(), accountLimitMicrousd: 250_000n, defaultRunLimitMicrousd: 100_000n, defaultRunMaxAttempts: 1, trial: null, verifiedAt: isoNow() }), { reserveAccount: true }),
+    A('18a', 'chamber.provisionAndPreflightLiveEvaluation', async (db) => { const f = ids(); return (await ch('live-evaluation-run')).provisionAndPreflightLiveEvaluation({ database: db, config: chamberConfig(f, { maxMicrousd: '250000', primaryCalls: 1 }), manifest: {}, review: {}, credits: credits() }); }),
+    A('18b', 'chamber.enableSingleLiveAttempt', async (db) => { const f = ids(); return (await ch('live-evaluation-run')).enableSingleLiveAttempt(db, { accountId: f.accountId, runId: f.runId }); }),
+    A('18c', 'chamber.closeSingleLiveAttempt', async (db) => { const f = ids(); return (await ch('live-evaluation-run')).closeSingleLiveAttempt(db, { accountId: f.accountId, runId: f.runId }); }),
+    A('18d', 'chamber.provisionMemoryEvaluation', async (db) => { const f = ids(); return (await ch('memory-evaluation-run')).provisionMemoryEvaluation({ database: db, config: chamberConfig(f, { maxMicrousd: '250000', modelRounds: 1 }), manifest: {}, review: {}, credits: credits() }); }),
+    A(19, 'testlab-grant-store.ensureTestlabGrant', async (db, probeNow) => {
+      const { ensureTestlabGrant, buildTestlabSuiteApprovalIdentity } = await importFixed('../../../../../scripts/repo-tools/testlab-grant-store.mjs');
+      const { sql } = await import('drizzle-orm');
+      const adapter = (tx) => ({ async query(text, params = []) {
+        const parts = text.split(/(\$\d+)/); const chunks = parts.map((p) => (/^\$\d+$/.test(p) ? sql`${params[Number(p.slice(1)) - 1]}` : sql.raw(p)));
+        return tx.execute(sql.join(chunks, sql.raw('')));
+      } });
+      const now = Number((await ctx.q(`SELECT (extract(epoch from clock_timestamp())*1000)::bigint AS ms`))[0].ms);
+      const suiteId = 'suite-turn03-smoke';
+      const deps = { withTransaction: (fn) => db.transaction(ADMIN_POLICY, async (tx) => { const r = await fn(adapter(tx)); if (r?.refusals?.some((x) => x.id === 'legacy-financial-fence')) await probeNow(); return r; }) };
+      return ensureTestlabGrant(deps, { ownerId: randomUUID(), suiteId, targetIdentity: 'disposable', operatorId: 'operator-testlab', approvalIdentity: buildTestlabSuiteApprovalIdentity(suiteId), now });
+    }, { structured: true }),
+  ];
+}
+
+/** Harness entry list: each runs one real entrypoint under the recorder; row 20 is covered by rows 1/4 (no invocation). */
+export function legacyExclusionEntries(ctx, ensureActive, deps = {}) {
+  const pg = deps.pg ?? dbPgModule();
+  return async function* runAll() {
+    const rec = createStatementRecorder(pg);
+    try {
+      await ensureActive();
+      const accountId = randomUUID(); const runId = randomUUID();
+      await ctx.q('INSERT INTO storyteller_funding (id, limit_microusd, stopped, verified_at, reserved_microusd) VALUES ($1,250000,false,now(),5000)', [accountId]);
+      await ctx.q('INSERT INTO storyteller_run (id, account_id, limit_microusd, max_attempts, enabled) VALUES ($1,$2,100000,3,true)', [runId, accountId]);
+      for (const spec of legacyEntrySpecs(ctx, { accountId, runId })) {
+        const fetchBefore = deps.fetchCounter?.count?.() ?? 0; // captured BEFORE the entry is invoked
+        const receipt = await runLegacyEntry(ctx, ensureActive, rec, spec);
+        receipt.fetchBefore = fetchBefore; receipt.fetchAfter = deps.fetchCounter?.count?.() ?? 0;
+        if (spec.reserveAccount) {
+          const after = Number((await ctx.q('SELECT reserved_microusd::text r FROM storyteller_funding WHERE id=$1', [accountId]))[0].r);
+          if (after !== 5000) throw Object.assign(fail('reserve-zeroed'), { entry: spec.id });
+          receipt.reserveStill5000 = true;
+        }
+        yield receipt;
+      }
+      yield { id: 'row-20-applySavedRepair', row: 20, category: 'covered', statements: [], refusalOk: true, probesOk: true, coveredBy: [1, 4] };
+    } finally { rec.stop(); }
+  };
 }
 
 /** Composition: returns closures; no dependency invoked here. */
