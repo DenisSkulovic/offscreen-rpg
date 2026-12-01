@@ -10,12 +10,12 @@ export default async function NewStoryPage() {
   const viewerId = viewer.user.id;
   return (
     <OwnerPageBoundary purpose="player" tag={viewer.ownerTag}>
-      <main className="story-launch">
+      <main className="story-launch player-creation">
         <SessionRefresh />
         <h1 className="story-launch__title">Create a story</h1>
         <p className="story-launch__lede">
-          Describe where the story should begin. A title and a character are not
-          required. Play starts only after the server reports a ready story.
+          Describe where the story should begin. Play opens only when you choose
+          to open the first scene.
         </p>
         <p>
           <Link href="/stories">Back to your stories</Link>

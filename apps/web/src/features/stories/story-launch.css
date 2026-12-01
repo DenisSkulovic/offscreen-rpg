@@ -156,3 +156,10 @@
     padding: 1.25rem 0.9rem 3rem;
   }
 }
+
+/* PX-E1-04: scoped creation shell. */
+.player-creation {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
