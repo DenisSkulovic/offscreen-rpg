@@ -16,7 +16,7 @@ import type { ComposeFixtureResult } from './composition.js';
 import { runFixtureInvocation } from './composition.js';
 import { createFiniteBarrierController } from './fault-controller.js';
 import type { FiniteBarrierController, FixtureBarrierEdge } from './fault-controller.js';
-import { NATIVE_HISTORY_POLICIES, countRows, originTotal, parsePermitSlots } from './native-history.js';
+import { NATIVE_HISTORY_POLICIES, bodyTerminalOf, countRows, originTotal, parsePermitSlots } from './native-history.js';
 import type { PermitSlotView } from './native-history.js';
 import type {
   NativeBarrierRoute, NativeCaseBudget, NativeCaseHost, NativeCaseStatus, NativeDiscriminator,
@@ -86,6 +86,8 @@ export type NativeMutationStage = Readonly<{
   /** Part b: pre-issued competing LEGITIMATE request (issued at the same fence before the original went pending). */
   competing: Readonly<{ kind: CompetingKind; request: unknown; body: unknown }> | null;
   dataAtSeed: NativeStageData;
+  /** Compositions that run the control actions (their origin/transaction observations are evidence, never the original's delta). */
+  controlCompositions: () => readonly ComposeFixtureResult[];
   /** Independent control-session actions, each its own committed transaction. */
   control: Readonly<{
     discardPrivate: () => Promise<void>;
@@ -134,6 +136,18 @@ function sumDiff(a: Readonly<Record<string, number>>, b: Readonly<Record<string,
   return d;
 }
 const noTx = (c: ComposeFixtureResult): number => c.observations.originUnderTransaction.length + c.observations.observerErrors.length;
+/** Origin send-starts observed by ONE composition (the original's own; control compositions are separate objects). */
+const ownStarts = (c: ComposeFixtureResult): number => c.observations.origin.filter((e) => e.event === 'send-start').length;
+/** no-origin-under-transaction evidence of every CONTROL composition (control I/O is never exempt). */
+const controlTx = (s: NativeMutationStage): number => {
+  if (typeof s.controlCompositions !== 'function') throw new JourneySeedError('control-compositions-absent');
+  return s.controlCompositions().reduce((n, c) => {
+    if (c.observations === undefined) throw new JourneySeedError('control-composition-unobservable');
+    return n + noTx(c);
+  }, 0);
+};
+const bodyObs = (b: ReturnType<typeof bodyTerminalOf>): NativeObservations =>
+  b === undefined ? {} : { bodyTerminalObserved: b.ok, bodyTerminalReason: b.reason };
 const ctl = (id: string, r: NativeBarrierRoute): FiniteBarrierController =>
   createFiniteBarrierController({ scenarioId: id, policyName: r.policyName, ordinal: r.ordinal, edge: r.edge, action: r.action });
 
@@ -201,7 +215,7 @@ export function stageDelta(before: NativeStageData, after: NativeStageData) {
 async function paused<T>(
   id: string, rt: NativeBarrierRoute, host: NativeMutationHost,
   op: (c: ComposeFixtureResult) => Promise<T>, whileHeld: (c: ComposeFixtureResult) => Promise<void>,
-): Promise<{ result: T | undefined; error: unknown; composed: ComposeFixtureResult }> {
+): Promise<{ result: T | undefined; error: unknown; composed: ComposeFixtureResult; bodyTerminal: ReturnType<typeof bodyTerminalOf> }> {
   const controller = ctl(id, rt);
   const composed = host.compose({ scenarioId: id, barrier: controller, variant: 'original' });
   const running = runFixtureInvocation(id, () => op(composed)).then(
@@ -210,11 +224,18 @@ async function paused<T>(
   );
   await controller.arrived;
   let heldFailure: unknown;
-  try { await whileHeld(composed); } catch (e) { heldFailure = e; } finally { controller.release(); }
+  let bodyTerminal: ReturnType<typeof bodyTerminalOf>;
+  try {
+    // The competing control runs ONLY after the ledger proves the selected GET reached its real body-terminal; otherwise it is skipped.
+    if (rt.requiresBodyTerminal === true) {
+      bodyTerminal = bodyTerminalOf(host, composed);
+      if (bodyTerminal !== undefined && bodyTerminal.ok) await whileHeld(composed);
+    } else await whileHeld(composed);
+  } catch (e) { heldFailure = e; } finally { controller.release(); }
   const settled = await running;
   controller.assertTriggered();
   if (heldFailure !== undefined) throw heldFailure;
-  return { ...settled, composed };
+  return { ...settled, composed, bodyTerminal };
 }
 async function suppressed(id: string, rt: NativeBarrierRoute, host: NativeMutationHost, op: (c: ComposeFixtureResult) => Promise<unknown>): Promise<string> {
   const controller = ctl(id, rt);
@@ -261,20 +282,19 @@ function pendingExclusion(id: string) {
     const competing = need(stage.competing, 'competing') as NonNullable<NativeMutationStage['competing']>;
     const before = await readStageData(control, stage.stageId, stage.invocationId);
     const base = await mutationRows(control);
-    const originBefore = await originTotal(host);
     let atHold: NativeStageData | undefined;
     let originAtHold = -1;
     let competingCode = 'unobserved';
     let competingOrigin = -1;
     let competingTx = -1;
     const { error, composed } = await paused(id, route(P.mutation, SC.settle, 'before'), host,
-      (c) => mutate(c, stage, 'createScratch'), async () => {
+      (c) => mutate(c, stage, 'createScratch'), async (hc) => {
         atHold = await readStageData(control, stage.stageId, stage.invocationId);
-        originAtHold = (await originTotal(host)) - originBefore;
+        originAtHold = ownStarts(hc);
         const cc = host.compose({ scenarioId: `${id}-competing`, barrier: null, variant: 'original' });
         competingCode = await refusalOf(() => runFixtureInvocation(`${id}-competing`, () =>
           competing.kind === 'seal' ? sealCall(cc, stage, competing.body) : mutateRequest(cc, stage, competing.request)));
-        competingOrigin = (await originTotal(host)) - originBefore - originAtHold;
+        competingOrigin = ownStarts(cc);
         competingTx = noTx(cc);
       });
     const after = await readStageData(control, stage.stageId, stage.invocationId);
@@ -292,7 +312,7 @@ function pendingExclusion(id: string) {
       otherActiveUnchangedAfter: stillActive(before, after),
       pendingPointerClearedAfter: after.pendingInvocationId === null,
       mutationRowDelta: (rows.library_mutation ?? 0) - (base.library_mutation ?? 0),
-      originUnderTransaction: noTx(composed) + (competingTx < 0 ? 1 : competingTx),
+      originUnderTransaction: noTx(composed) + (competingTx < 0 ? 1 : competingTx) + controlTx(stage),
     };
   });
 }
@@ -316,11 +336,10 @@ function terminalPending(id: string, settleOrdinal: number) {
   return (host: NativeMutationHost) => sessions(host, async (control) => {
     const stage = await host.mutationSeed.seedMutationStage(id);
     const before = await readStageData(control, stage.stageId, stage.invocationId);
-    const originBefore = await originTotal(host);
     let originAtHold = -1;
     const { result, error, composed } = await paused(id, route(P.mutation, settleOrdinal, 'before'), host,
-      (c) => mutate(c, stage, stage.kind as RequestKey), async () => {
-        originAtHold = (await originTotal(host)) - originBefore;
+      (c) => mutate(c, stage, stage.kind as RequestKey), async (hc) => {
+        originAtHold = ownStarts(hc);
         await stage.control.terminate();
       });
     const after = await readStageData(control, stage.stageId, stage.invocationId);
@@ -335,8 +354,8 @@ function terminalPending(id: string, settleOrdinal: number) {
       newCharges: delta.newCharges,
       retainedStatus: statusOf(after),
       retainedPendingPointer: after.pendingInvocationId === stage.invocationId,
-      originDeltaAfterRelease: (await originTotal(host)) - originBefore - originAtHold,
-      originUnderTransaction: noTx(composed),
+      originDeltaAfterRelease: ownStarts(composed) - originAtHold,
+      originUnderTransaction: noTx(composed) + controlTx(stage),
     };
   });
 }
@@ -360,28 +379,29 @@ function readRace(id: string, action: Control, target: 'selected' | 'unrelated',
     const stage = await host.mutationSeed.seedMutationStage(id);
     const chosen = need(target === 'selected' ? stage.seededArtifact : stage.unrelated, `read-target:${target}`) as ArtifactRef;
     const before = await readStageData(control, stage.stageId, stage.invocationId);
-    const originBefore = await originTotal(host);
     let originAtHold = -1;
-    const { result, error, composed } = await paused(id, readRoute(), host,
+    const { result, error, composed, bodyTerminal } = await paused(id, readRoute(), host,
       (c) => (c.service.mission({ scope: stage.scope as never, view: stage.view as never }).readArtifact as (i: never) => Promise<unknown>)(
         { artifact: chosen, offset: 0, length: 5 } as never),
-      async () => { originAtHold = (await originTotal(host)) - originBefore; await stage.control[action](); });
+      async (hc) => { originAtHold = ownStarts(hc); await stage.control[action](); });
     const after = await readStageData(control, stage.stageId, stage.invocationId);
     const has = (a: ArtifactRef) => after.active.some((x) => x.artifactId === a.artifactId && x.versionId === a.versionId);
     void before;
     return {
+      ...bodyObs(bodyTerminal),
       originAtHoldIsActualD01: originAtHold >= 1,
       returnedContent: result !== undefined,
       refusalCode: error === undefined ? 'none' : errorCode(error),
       stageStateAfter: after.state,
       selectedVersionActiveAfter: has(need(stage.seededArtifact, 'seededArtifact') as ArtifactRef),
       unrelatedStillActive: has(need(stage.unrelated, 'unrelated') as ArtifactRef),
-      originDeltaAfterRelease: (await originTotal(host)) - originBefore - originAtHold,
-      originUnderTransaction: noTx(composed),
+      originDeltaAfterRelease: ownStarts(composed) - originAtHold,
+      originUnderTransaction: noTx(composed) + controlTx(stage),
     };
   });
 }
 const readDisc = (e: Readonly<{ code: string; state: string; selectedActive: boolean; returned: boolean; unrelatedActive: boolean }>): NativeDiscriminator[] => [
+  D('bodyTerminalObserved', 'ledger proves the original read reached its real body-terminal BEFORE the control ran', true),
   D('originAtHoldIsActualD01', 'actual D01 read settled before the final snapshot', true),
   D('returnedContent', 'slice returned only when the selected identity is unchanged', e.returned),
   D('refusalCode', 'final snapshot refusal (production category)', e.code),
@@ -397,24 +417,25 @@ function compareRace(id: string, action: Control) {
   return (host: NativeMutationHost) => sessions(host, async (control) => {
     const stage = await host.mutationSeed.seedMutationStage(id);
     const operand = need(stage.seededArtifact, 'seededArtifact') as ArtifactRef;
-    const originBefore = await originTotal(host);
     let originAtHold = -1;
-    const { result, error, composed } = await paused(id, readRoute(), host,
+    const { result, error, composed, bodyTerminal } = await paused(id, readRoute(), host,
       (c) => (c.service.mission({ scope: stage.scope as never, view: stage.view as never }).compare as (i: never) => Promise<unknown>)(
         need(stage.compareInput, 'compareInput') as never),
-      async () => { originAtHold = (await originTotal(host)) - originBefore; await stage.control[action](); });
+      async (hc) => { originAtHold = ownStarts(hc); await stage.control[action](); });
     const after = await readStageData(control, stage.stageId, stage.invocationId);
     return {
+      ...bodyObs(bodyTerminal),
       originAtHoldIsActualD01: originAtHold >= 1,
       returnedContent: result !== undefined,
       refusalCode: error === undefined ? 'none' : errorCode(error),
       privateOperandActiveAfter: after.active.some((x) => x.artifactId === operand.artifactId && x.versionId === operand.versionId),
-      originDeltaAfterRelease: (await originTotal(host)) - originBefore - originAtHold,
-      originUnderTransaction: noTx(composed),
+      originDeltaAfterRelease: ownStarts(composed) - originAtHold,
+      originUnderTransaction: noTx(composed) + controlTx(stage),
     };
   });
 }
 const compareDisc = (): NativeDiscriminator[] => [
+  D('bodyTerminalObserved', 'ledger proves the original compare read reached its real body-terminal BEFORE the control ran', true),
   D('originAtHoldIsActualD01', 'actual D01 compare I/O settled before the final snapshot', true),
   D('returnedContent', 'no equality/body/consultation returned on final authorization failure', false),
   D('refusalCode', 'selected private operand no longer the active pointer', 'not-found'),
@@ -452,11 +473,10 @@ function sealRace(id: string, action: Control) {
   return (host: NativeMutationHost) => sessions(host, async (control) => {
     const stage = await host.mutationSeed.seedMutationStage(id);
     const base = await mutationRows(control);
-    const originBefore = await originTotal(host);
     let originAtHold = -1;
     const { result, error, composed } = await paused(id, sealRoute(), host,
       (c) => sealCall(c, stage, need(stage.sealBody, 'sealBody')),
-      async () => { originAtHold = (await originTotal(host)) - originBefore; await stage.control[action](); });
+      async (hc) => { originAtHold = ownStarts(hc); await stage.control[action](); });
     const after = await mutationRows(control);
     const data = await readStageData(control, stage.stageId, stage.invocationId);
     return {
@@ -465,8 +485,8 @@ function sealRace(id: string, action: Control) {
       refusalCode: error === undefined ? 'none' : errorCode(error),
       sealRowDelta: (after.library_seal ?? 0) - (base.library_seal ?? 0),
       stageStateAfter: data.state,
-      originDeltaAfterRelease: (await originTotal(host)) - originBefore - originAtHold,
-      originUnderTransaction: noTx(composed),
+      originDeltaAfterRelease: ownStarts(composed) - originAtHold,
+      originUnderTransaction: noTx(composed) + controlTx(stage),
     };
   });
 }
@@ -1067,6 +1087,30 @@ const unimplementedControl = (name: string) => async (): Promise<void> => { thro
 const BODY = 'seeded body';
 const CANDIDATE_PATH = 'notes/seeded-candidate.md';
 
+/**
+ * A legitimate public discard returns {disposition:'discarded', invocationId} (src/server/workbench.ts), i.e. a SETTLED non-applied
+ * receipt. Require that exact receipt for the exact invocation and REMOVAL of the selected active pointer (others unchanged).
+ */
+export function assertDiscardSettled(
+  result: Pick<InvokeResult, 'request' | 'binding' | 'row' | 'outcome'>,
+  artifact: ArtifactRef,
+  before: readonly Readonly<{ artifactId: string; versionId: string }>[],
+  after: readonly Readonly<{ artifactId: string; versionId: string }>[],
+): void {
+  const inv = String(result.request.invocationId);
+  const m = result.request.mutation as { kind?: string; artifact?: ArtifactRef };
+  if (m.kind !== 'discard' || m.artifact?.artifactId !== artifact.artifactId || m.artifact?.versionId !== artifact.versionId) throw new JourneySeedError('discard-request-mismatch');
+  if (String(result.binding.invocationId) !== inv || String(result.row.invocationId) !== inv) throw new JourneySeedError('discard-invocation-mismatch');
+  if (result.outcome.kind !== 'settled') throw new JourneySeedError(`discard-not-settled:${result.outcome.kind === 'failed' ? result.outcome.code : result.outcome.kind}`);
+  const receipt = result.outcome.receipt as { disposition?: unknown; invocationId?: unknown };
+  if (receipt.disposition !== 'discarded') throw new JourneySeedError('discard-receipt-disposition');
+  if (String(receipt.invocationId) !== inv) throw new JourneySeedError('discard-receipt-invocation');
+  if (!before.some((x) => x.artifactId === artifact.artifactId && x.versionId === artifact.versionId)) throw new JourneySeedError('discard-pointer-absent-before');
+  if (after.some((x) => x.artifactId === artifact.artifactId)) throw new JourneySeedError('discard-pointer-still-active');
+  const others = before.filter((x) => x.artifactId !== artifact.artifactId);
+  if (JSON.stringify(others) !== JSON.stringify(after)) throw new JourneySeedError('discard-other-pointers-changed');
+}
+
 export function createMutationSeedPort(lifecycle: SeedLifecycle): NativeMutationSeedPort {
   const data = (stageId: string, invocationId: string): Promise<NativeStageData> =>
     lifecycle.withSession(`mutation-stage-${stageId.slice(0, 8)}`, (s) => readStageData(s, stageId, invocationId));
@@ -1107,7 +1151,15 @@ export function createMutationSeedPort(lifecycle: SeedLifecycle): NativeMutation
       return seed;
     };
     return {
-      discardPrivate: async () => { applied(await lifecycle.invoke(ctx, { kind: 'discard', artifact: needArtifact('discardPrivate') }), 'discard'); },
+      discardPrivate: async () => {
+        const a = needArtifact('discardPrivate');
+        const activeOf = () => lifecycle.withSession(`discard-active-${stageId.slice(0, 8)}`, async (sx) =>
+          (await sx.query(`SELECT artifact_id, version_id FROM library_active_artifact WHERE stage_id = $1::uuid ORDER BY artifact_id`, [stageId])).rows
+            .map((r) => ({ artifactId: String(r.artifact_id), versionId: String(r.version_id) })));
+        const before = await activeOf();
+        const result = await lifecycle.invoke(ctx, { kind: 'discard', artifact: a });
+        assertDiscardSettled(result, a, before, await activeOf());
+      },
       competingRevise: async () => {
         const a = needArtifact('competingRevise');
         const expectedRevision = await revisionIn(stageId, a);
@@ -1162,7 +1214,7 @@ export function createMutationSeedPort(lifecycle: SeedLifecycle): NativeMutation
     return {
       kind: 'createScratch', caseId, scope: ctx.scope, view: ctx.view, ctx, stageId, invocationId, requests: { createScratch: issued.request },
       issued, seededArtifact: A, expectedRevision, evidence: c1.evidence, compareInput: null, crossedCompareInput: null, sealBody, unrelated: null,
-      competing, dataAtSeed: seedData, control: buildControl(ctx, stageId, A, c1.evidence, sealBody, c1.record),
+      competing, dataAtSeed: seedData, controlCompositions: () => [ctx.composed as unknown as ComposeFixtureResult], control: buildControl(ctx, stageId, A, c1.evidence, sealBody, c1.record),
     };
   }
 
@@ -1212,7 +1264,7 @@ export function createMutationSeedPort(lifecycle: SeedLifecycle): NativeMutation
     return {
       kind, caseId, scope: ctx.scope, view: ctx.view, ctx, stageId, invocationId, requests, issued, seededArtifact: A,
       expectedRevision: await revisionOf(stageId, A), evidence: c1.evidence, compareInput, crossedCompareInput, sealBody, unrelated,
-      competing: null, dataAtSeed: seedData, control: buildControl(ctx, stageId, A, c1.evidence, sealBody, c1.record),
+      competing: null, dataAtSeed: seedData, controlCompositions: () => [ctx.composed as unknown as ComposeFixtureResult], control: buildControl(ctx, stageId, A, c1.evidence, sealBody, c1.record),
     };
   }
 
@@ -1278,7 +1330,7 @@ export function createMutationSeedPort(lifecycle: SeedLifecycle): NativeMutation
       kind, caseId, scope: ctx.scope, view: ctx.view, ctx, stageId, invocationId, requests: { [kind]: issued.request } as NativeMutationStage['requests'],
       issued, seededArtifact, expectedRevision, evidence, compareInput: null, crossedCompareInput: null, sealBody: null, unrelated: null, competing: null,
       dataAtSeed: seedData,
-      control: buildControl(ctx, stageId, seed, evidence, null, null),
+      controlCompositions: () => [ctx.composed as unknown as ComposeFixtureResult], control: buildControl(ctx, stageId, seed, evidence, null, null),
     };
   }
 

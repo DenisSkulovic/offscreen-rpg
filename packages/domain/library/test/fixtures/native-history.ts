@@ -811,8 +811,10 @@ export function assertFirstItemVerified(slots: readonly PermitSlotView[]): void 
  */
 export async function readRetainedCapture(control: NativeSql, kind: 'opening' | 'reference', originalId: string): Promise<RetainedCapture> {
   const table = kind === 'opening' ? 'library_opening_preparation' : 'library_reference_preparation';
+  // src/persistence/schema.ts: the OPENING preparation retains its receipt digest in verified_preparation_digest, the REFERENCE one in verified_receipt_digest.
+  const retainedColumn = kind === 'opening' ? 'verified_preparation_digest' : 'verified_receipt_digest';
   const prep = (await control.query(
-    `SELECT p.id::text AS id, p.request_digest AS request_digest, p.scope_id::text AS scope_id, p.namespace_digest AS namespace_digest, p.budget_id::text AS budget_id, p.status AS status, p.permit_state::text AS permit_state_text, p.verified_receipt_digest AS verified_receipt_digest, to_jsonb(p)::text AS row_json FROM ${table} p WHERE p.id = $1::uuid`,
+    `SELECT p.id::text AS id, p.request_digest AS request_digest, p.scope_id::text AS scope_id, p.namespace_digest AS namespace_digest, p.budget_id::text AS budget_id, p.status AS status, p.permit_state::text AS permit_state_text, p.${retainedColumn} AS retained_receipt_digest, to_jsonb(p)::text AS row_json FROM ${table} p WHERE p.id = $1::uuid`,
     [originalId])).rows;
   if (prep.length !== 1) throw new NativeRestartHold('retained-preparation-absent');
   const intent = (await control.query(
@@ -846,7 +848,7 @@ export async function readRetainedCapture(control: NativeSql, kind: 'opening' | 
   return {
     originalId: id, expectedRequestDigest: digest, key: `${id}:${digest}`, namespace: `${String(p.scope_id)}:${String(p.namespace_digest)}`,
     sqlStateDigest, status: String(p.status), slots,
-    verifiedReceiptDigest: p.verified_receipt_digest === null || p.verified_receipt_digest === undefined ? null : String(p.verified_receipt_digest), chargeRows,
+    verifiedReceiptDigest: p.retained_receipt_digest === null || p.retained_receipt_digest === undefined ? null : String(p.retained_receipt_digest), chargeRows,
   };
 }
 

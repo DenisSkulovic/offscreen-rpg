@@ -433,7 +433,8 @@ function restartHost(kind, { seedKeyOverride, mutateAfterFirst } = {}) {
       return { rows: [{ n: st.counts[t] ?? 0 }] };
     }
     if (new RegExp(`FROM ${table} p WHERE`).test(text)) {
-      return { rows: st.prep && String(values[0]) === st.prep.id ? [{ ...st.prep, permit_state_text: JSON.stringify(st.slots), row_json: JSON.stringify(st.prep) }] : [] };
+      const col = /p\.(\w+) AS retained_receipt_digest/.exec(text)?.[1];
+      return { rows: st.prep && String(values[0]) === st.prep.id ? [{ ...st.prep, retained_receipt_digest: col === undefined ? undefined : st.prep[col], permit_state_text: JSON.stringify(st.slots), row_json: JSON.stringify(st.prep) }] : [] };
     }
     if (/FROM fixture_intent i WHERE/.test(text)) {
       return { rows: st.intent && String(values[0]) === st.intent.id ? [{ ...st.intent, row_json: JSON.stringify(st.intent) }] : [] };
@@ -469,7 +470,7 @@ function restartHost(kind, { seedKeyOverride, mutateAfterFirst } = {}) {
         : (m === 'remaining-unverified' && idx === 2 ? { ...x, attemptCount: 1, attempts: [mkAttempt(idx, '5', 'returned')] } : { ...x, attemptCount: 1, attempts: [mkAttempt(idx, '5')] })));
       if (m === 'charge-mutated') st.charges[0] = { ...st.charges[0], units: 2 };
       if (st.recoverAddsCharge) st.counts.library_budget_charge += 1;
-      st.prep.verified_receipt_digest = HEXD(m === 'receipt-mismatch' ? '1' : '8');
+      st.prep[kind === 'opening' ? 'verified_preparation_digest' : 'verified_receipt_digest'] = HEXD(m === 'receipt-mismatch' ? '1' : '8');
       return { id: m === 'wrong-id' ? RUID(78) : k.originalId, digest: HEXD('8') };
     };
     const service = {
@@ -731,4 +732,29 @@ describe('row-count observation completeness (recording)', () => {
     assert.equal(expected('a3-opening-lost-reserve-ack'), 'db:commit-unknown');
     assert.equal(expected('a3-opening-lost-permit-ack'), 'uncertain');
   });
+});
+
+// ---- R12-06 item 1: readRetainedCapture selects the kind's own retained-digest column (recording stub, NOT native)
+import { readRetainedCapture } from '../test-dist/fixtures/native-history.js';
+describe('readRetainedCapture retained digest column (recording stub)', () => {
+  for (const [kind, own, other] of [['opening', 'verified_preparation_digest', 'verified_receipt_digest'], ['reference', 'verified_receipt_digest', 'verified_preparation_digest']]) {
+    it(`${kind}: reads ${own} (aliased to the common field), never ${other}`, async () => {
+      const h = restartHost(kind);
+      await h.host.compose({ scenarioId: 'x', barrier: null }).service[kind === 'opening' ? 'publication' : 'reference'][kind === 'opening' ? 'prepareOpening' : 'prepareReference']();
+      h.st.prep[own] = HEXD('5');
+      h.st.prep[other] = HEXD('6');
+      const s = await h.host.openSession();
+      const cap = await readRetainedCapture(s, kind, h.intentId);
+      assert.equal(cap.verifiedReceiptDigest, HEXD('5'));
+      const q = h.st.log.find((t) => /AS retained_receipt_digest/.test(t));
+      assert.ok(q.includes(`p.${own} AS retained_receipt_digest`) && !q.includes(`p.${other}`), 'query selects only the kind column');
+    });
+    it(`${kind}: a wrong-column row (only ${other} populated) yields null, so receiptDigestExact cannot hold`, async () => {
+      const h = restartHost(kind);
+      await h.host.compose({ scenarioId: 'x', barrier: null }).service[kind === 'opening' ? 'publication' : 'reference'][kind === 'opening' ? 'prepareOpening' : 'prepareReference']();
+      h.st.prep[other] = HEXD('6');
+      const cap = await readRetainedCapture(await h.host.openSession(), kind, h.intentId);
+      assert.equal(cap.verifiedReceiptDigest, null);
+    });
+  }
 });

@@ -136,7 +136,16 @@ function recWorld(k = {}) {
     const n = m?.[1] === 'library_mutation' ? st.mutRows : m?.[1] === 'library_seal' ? st.sealRows : m?.[1] === 'library_active_artifact' ? st.active.length : 0;
     return { rows: [{ n }] };
   } };
+  const registry = [];
+  const ctlComposed = { observations: { origin: [], originUnderTransaction: [], observerErrors: [] } };
   const compose = ({ barrier }) => {
+    const observations = { origin: [], originUnderTransaction: [], observerErrors: [] };
+    const bump = (get) => {
+      st.origin += 1;
+      const o = { scopeId: 's1', sequence: st.origin, method: get ? 'GET' : 'PUT' };
+      observations.origin.push({ ...o, event: 'send-start' });
+      if (get) observations.origin.push({ ...o, event: 'send-settled' }, { ...o, event: 'body-terminal' });
+    };
     const database = D.wrapDatabase({ db: {}, withClient: () => {}, checkConnection: () => {}, telemetrySnapshot: () => {}, close: async () => {}, transaction: async (_p, run) => run({}) }, barrier);
     const tx = (name) => database.transaction({ name }, async () => {});
     const finalSnapshot = async (a) => { await tx('library.read'); if (k.readIgnores) return; if (st.state !== 'open') throw new LibraryError('not-eligible'); if (!act(a)) throw new LibraryError('not-found'); };
@@ -150,7 +159,7 @@ function recWorld(k = {}) {
           }
           await tx('library.mutation'); st.pending = 'inv1'; st.mutStatus = 'pending'; st.mutRows = 1;
           for (let i = 0; i < 3; i += 1) await tx('library.mutation');
-          st.origin += 1;
+          bump(false);
           await tx('library.mutation');
           if (st.terminated && !k.settleAfterTerminate) throw new LibraryError('not-eligible');
           st.active.push({ stageId: 'stg', artifactId: 'B', versionId: 'vB' });
@@ -158,12 +167,12 @@ function recWorld(k = {}) {
           st.mutStatus = 'applied'; st.pending = null; st.fence += 1; if (k.settleTwice) st.mutRows += 1;
           return { disposition: 'applied' };
         },
-        readArtifact: async (i) => { await tx('library.read'); st.origin += 1; await finalSnapshot(i.artifact); return { slice: 'x' }; },
+        readArtifact: async (i) => { await tx('library.read'); bump(true); await finalSnapshot(i.artifact); return { slice: 'x' }; },
         compare: async (i) => {
           await tx('library.read');
           const crossed = i.left.artifact?.artifactId === 'S' || i.right.artifact?.artifactId === 'S';
           if (crossed && !k.crossedOrigin) throw new LibraryError('invalid-input');
-          st.origin += 1;
+          bump(true);
           await finalSnapshot((i.left.artifact ?? i.right.artifact));
           return { sameContent: true };
         },
@@ -171,31 +180,38 @@ function recWorld(k = {}) {
       publication: { seal: async () => {
         await tx('library.read'); await tx('library.seal');
         if (st.pending !== null) throw new LibraryError('busy');
-        st.origin += 1;
+        bump(true);
         await tx('library.seal');
         if (st.terminated) throw new LibraryError('not-eligible');
         if (!act(A0) && !k.sealIgnores) throw new LibraryError('not-found');
         st.sealRows += 1; st.state = 'sealed'; return { id: 'seal' };
       } },
     };
-    return { database, service, observations: { origin: [], originUnderTransaction: [], observerErrors: [] } };
+    const composed = { database, service, observations };
+    registry.push(composed);
+    return composed;
+  };
+  const ctrlIo = () => {
+    if (k.controlOrigin) { st.origin += 1; ctlComposed.observations.origin.push({ scopeId: 's1', sequence: 1000 + st.origin, event: 'send-start', method: 'GET' }); }
+    if (k.controlTxOrigin) ctlComposed.observations.originUnderTransaction.push({ scopeId: 's1', sequence: 2000, event: 'send-start', method: 'GET' });
   };
   const control = {
-    discardPrivate: async () => { st.active = st.active.filter((x) => x.artifactId !== 'A'); },
-    competingRevise: async () => { st.active[0].versionId = 'vA2'; },
-    seal: async () => { st.sealRows += 1; st.state = 'sealed'; },
-    terminate: async () => { st.terminated = true; },
+    discardPrivate: async () => { st.ctrlRan = (st.ctrlRan ?? 0) + 1; ctrlIo(); st.active = st.active.filter((x) => x.artifactId !== 'A'); },
+    competingRevise: async () => { st.ctrlRan = (st.ctrlRan ?? 0) + 1; ctrlIo(); st.active[0].versionId = 'vA2'; },
+    seal: async () => { st.ctrlRan = (st.ctrlRan ?? 0) + 1; ctrlIo(); st.sealRows += 1; st.state = 'sealed'; },
+    terminate: async () => { st.ctrlRan = (st.ctrlRan ?? 0) + 1; ctrlIo(); st.terminated = true; },
   };
   const stage = {
     kind: 'createScratch', caseId: 'x', scope: { s: 1 }, view: { v: 1 }, stageId: 'stg', invocationId: 'inv1',
     requests: { createScratch: { orig: true } }, seededArtifact: A0, unrelated: S0, evidence: null, dataAtSeed: {},
     compareInput: { left: { kind: 'artifact', artifact: A0 }, right: { kind: 'member', handle: 'h' } },
     crossedCompareInput: { left: { kind: 'member', handle: 'h' }, right: { kind: 'artifact', artifact: S0 } },
-    sealBody: { id: 'b' }, competing: { kind: 'discard', request: { competing: true }, body: null }, control,
+    sealBody: { id: 'b' }, competing: { kind: 'discard', request: { competing: true }, body: null }, control, controlCompositions: () => [ctlComposed],
   };
   const host = {
     target: authorizedTarget(), openSession: async () => sql, compose,
     originCounts: async () => ({ s1: { get: st.origin, head: 0, put: 0, other: 0 } }),
+    ...(k.noLedger ? {} : { ledger: { retained: () => registry.map((composed, i) => ({ compositionId: `c${i}`, composed })), compareBodyTerminal: () => (k.bodyBad ? { ok: false, reason: 'body-not-terminal' } : { ok: true, reason: 'ok' }) } }),
     mutationSeed: { seedMutationStage: async (id) => ({ ...stage, caseId: id, competing: id.endsWith('seal') ? { kind: 'seal', request: null, body: { id: 'b' } } : stage.competing }) },
   };
   return { host, st };
@@ -243,6 +259,25 @@ describe('R12-06 part b executors against a recording host (recording-adapter pr
     assert.equal((await runR('a4-seal-after-io-revise', {})).status, 'PASS');
     assert.equal((await runR('a4-seal-after-io-terminal', {})).status, 'PASS');
     assert.equal((await runR('a4-seal-after-io-discard', { sealIgnores: true })).status, 'FAIL');
+  });
+  it('item 4: control origin is NOT counted in the original delta; control runs only after body-terminal; control tx origin FAILs', async () => {
+    const ok = await runR('a4-read-race-discard', { controlOrigin: true });
+    assert.equal(ok.status, 'PASS', JSON.stringify(ok));
+    assert.equal(ok.observed.originDeltaAfterRelease, 0);
+    assert.equal(ok.observed.bodyTerminalObserved, true);
+    const bad = recWorld({ bodyBad: true });
+    const r = await runNativeMutationCase(mdef('a4-read-race-discard'), bad.host);
+    assert.equal(r.status, 'FAIL');
+    assert.equal(r.reason, 'mismatch:bodyTerminalObserved');
+    assert.equal(bad.st.ctrlRan ?? 0, 0, 'control did not run before body-terminal');
+    const none = await runR('a4-read-race-discard', { noLedger: true });
+    assert.equal(none.status, 'HOLD');
+    assert.equal(none.reason, 'missing-discriminator:bodyTerminalObserved');
+    for (const id of ['a4-read-race-discard', 'a4-compare-private-left-discard', 'a4-seal-after-io-discard']) {
+      const t = await runR(id, { controlTxOrigin: true });
+      assert.equal(t.status, 'FAIL', id);
+      assert.equal(t.reason, 'mismatch:originUnderTransaction', id);
+    }
   });
   it('a missing native observation is HOLD, never PASS', () => {
     const def = mdef('a4-create-scratch-after-io-discard');
@@ -445,4 +480,29 @@ describe('R12-06 part c recovery custody ports (recording-adapter proof, NOT nat
       assert.ok(!/markHolderStopped|markHolderReturned|exhaustAttempts/.test(readFileSync(here + f, 'utf8')), f);
     }
   });
+});
+
+// ---- R12-06 item 2: discardPrivate requires the ACTUAL discarded receipt, exact invocation and pointer REMOVAL (pure oracle, NOT native)
+import { assertDiscardSettled } from '../test-dist/fixtures/native-mutations.js';
+describe('assertDiscardSettled', () => {
+  const art = { stageId: 'stg', artifactId: 'A', versionId: 'vA' };
+  const before = [{ artifactId: 'A', versionId: 'vA' }, { artifactId: 'S', versionId: 'vS' }];
+  const after = [{ artifactId: 'S', versionId: 'vS' }];
+  const good = (o = {}) => ({
+    request: { invocationId: 'i1', mutation: { kind: 'discard', artifact: art } }, binding: { invocationId: 'i1' }, row: { invocationId: 'i1' },
+    outcome: { kind: 'settled', receipt: { disposition: 'discarded', invocationId: 'i1' } }, ...o,
+  });
+  it('legitimate discarded receipt + removed pointer is accepted (settled, not applied)', () => {
+    assert.doesNotThrow(() => assertDiscardSettled(good(), art, before, after));
+  });
+  for (const [name, res, aft, code] of [
+    ['receipt for a wrong invocation', good({ outcome: { kind: 'settled', receipt: { disposition: 'discarded', invocationId: 'other' } } }), after, 'discard-receipt-invocation'],
+    ['receipt with another disposition', good({ outcome: { kind: 'settled', receipt: { disposition: 'replayed', invocationId: 'i1' } } }), after, 'discard-receipt-disposition'],
+    ['applied outcome', good({ outcome: { kind: 'applied', receipt: {}, artifact: art } }), after, 'discard-not-settled:applied'],
+    ['pointer still present', good(), before, 'discard-pointer-still-active'],
+    ['other pointer changed', good(), [{ artifactId: 'S', versionId: 'vS2' }], 'discard-other-pointers-changed'],
+    ['binding invocation differs', good({ binding: { invocationId: 'x' } }), after, 'discard-invocation-mismatch'],
+  ]) {
+    it(`refuses: ${name}`, () => assert.throws(() => assertDiscardSettled(res, art, before, aft), { code }));
+  }
 });
