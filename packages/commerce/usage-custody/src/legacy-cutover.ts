@@ -10,6 +10,7 @@ import {
   storytellerOperation,
   storytellerRun,
 } from '@offscreen/story-persistence/storyteller';
+import { usageClassificationV1Schema } from '@offscreen/usage-policy/budget-policy';
 import type {
   CustodyCode,
   LegacyFactEvidence,
@@ -22,6 +23,7 @@ import {
   canonicalJsonUtf8,
   canonicalUnsignedDecimal,
   EncodingError,
+  parseCanonicalUnsignedDecimal,
   sha256CanonicalJson,
 } from './encoding.js';
 import { inferencePaidLane } from './schema/authority.js';
@@ -47,6 +49,8 @@ const NONTERMINAL_PAYABLE_OPERATION_STATES = ['open', 'uncertain'] as const;
 const ALLOWED_LANE_MODES = new Set(['disabled', 'legacy-retained']);
 const OPENROUTER_ISSUER = 'openrouter:production';
 
+const DIGEST_PATTERN = /^[0-9a-f]{64}$/;
+
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -61,6 +65,13 @@ export type LegacyFactVerification = Readonly<
   | { kind: 'provider-free'; evidence: LegacyFactEvidence }
   | { kind: 'unproved' }
 >;
+
+export type VerifiedLegacyFact = Readonly<{
+  kind: 'payable' | 'provider-free';
+  evidence: LegacyFactEvidence;
+  originalRowDigest: string;
+  row: LegacyRowFacts;
+}>;
 
 export type VerifyLegacyFact = (input: {
   legacyAttemptId: string;
@@ -177,11 +188,139 @@ export function digestLegacyRow(row: LegacyRowFacts): string {
   return sha256CanonicalJson(payload);
 }
 
+const EVIDENCE_KEYS = [
+  'actual',
+  'classification',
+  'dispatchAtMs',
+  'externalGenerationId',
+  'issuer',
+  'legacyAttemptId',
+  'originalRowDigest',
+  'provenanceDigest',
+] as const;
+
+const METRIC_KEYS = [
+  'requests',
+  'input_tokens',
+  'generated_tokens',
+  'microusd',
+  'background_jobs',
+] as const;
+
+function assertExactKeys(
+  value: object,
+  keys: readonly string[],
+  field: string,
+): void {
+  const actual = Object.keys(value).sort();
+  const expected = [...keys].sort();
+  if (
+    actual.length !== expected.length ||
+    actual.some((key, index) => key !== expected[index])
+  ) {
+    throw new EncodingError(`unexpected keys for ${field}`);
+  }
+}
+
+function assertCanonicalDecimal(value: unknown, field: string): bigint {
+  if (typeof value !== 'string') {
+    throw new EncodingError(`invalid decimal for ${field}`);
+  }
+  const parsed = parseCanonicalUnsignedDecimal(value);
+  if (canonicalUnsignedDecimal(parsed) !== value) {
+    throw new EncodingError(`noncanonical decimal for ${field}`);
+  }
+  return parsed;
+}
+
+function assertDigest(value: unknown, field: string): string {
+  if (typeof value !== 'string' || !DIGEST_PATTERN.test(value)) {
+    throw new EncodingError(`invalid digest for ${field}`);
+  }
+  return value;
+}
+
+function validateEvidencePair(
+  issuer: unknown,
+  externalGenerationId: unknown,
+): 'payable' | 'provider-free' {
+  if (issuer === OPENROUTER_ISSUER) {
+    if (
+      typeof externalGenerationId !== 'string' ||
+      externalGenerationId.length === 0
+    ) {
+      throw new EncodingError('invalid external generation id');
+    }
+    return 'payable';
+  }
+  if (issuer === null && externalGenerationId === null) {
+    return 'provider-free';
+  }
+  throw new EncodingError('unsupported issuer');
+}
+
+/** Strict bounded copy; rejects unknown keys, malformed digests, vectors and classifications. */
 function freezeLegacyFactEvidence(entry: LegacyFactEvidence): LegacyFactEvidence {
+  if (typeof entry !== 'object' || entry === null) {
+    throw new EncodingError('invalid evidence');
+  }
+  assertExactKeys(entry, EVIDENCE_KEYS, 'evidence');
+  assertUuid(entry.legacyAttemptId, 'legacyAttemptId');
+  const originalRowDigest = assertDigest(entry.originalRowDigest, 'originalRowDigest');
+  const provenance = assertDigest(entry.provenanceDigest, 'provenanceDigest');
+  if (provenance === originalRowDigest) {
+    throw new EncodingError('provenance digest is not independent');
+  }
+  const parsedClassification = usageClassificationV1Schema.safeParse(
+    entry.classification,
+  );
+  if (!parsedClassification.success) {
+    throw new EncodingError('invalid classification');
+  }
+  const classification = parsedClassification.data as UsageClassificationV1;
+  if (
+    typeof entry.actual !== 'object' ||
+    entry.actual === null
+  ) {
+    throw new EncodingError('invalid actual vector');
+  }
+  assertExactKeys(entry.actual, METRIC_KEYS, 'actual');
+  for (const key of METRIC_KEYS) {
+    assertCanonicalDecimal(entry.actual[key], key);
+  }
+  if (entry.actual.requests !== '1' || entry.actual.background_jobs !== '0') {
+    throw new EncodingError('invalid actual request counters');
+  }
+  const input = assertCanonicalDecimal(entry.actual.input_tokens, 'input_tokens');
+  const generated = assertCanonicalDecimal(
+    entry.actual.generated_tokens,
+    'generated_tokens',
+  );
+  if (
+    input > BigInt(Number.MAX_SAFE_INTEGER) ||
+    generated > BigInt(Number.MAX_SAFE_INTEGER)
+  ) {
+    throw new EncodingError('token count exceeds safe range');
+  }
+  if (!Number.isSafeInteger(entry.dispatchAtMs) || entry.dispatchAtMs < 0) {
+    throw new EncodingError('invalid dispatch instant');
+  }
+  validateEvidencePair(entry.issuer, entry.externalGenerationId);
   return Object.freeze({
-    ...entry,
-    classification: Object.freeze({ ...entry.classification }),
-    actual: Object.freeze({ ...entry.actual }),
+    legacyAttemptId: entry.legacyAttemptId,
+    originalRowDigest,
+    classification: Object.freeze({ ...classification }),
+    dispatchAtMs: entry.dispatchAtMs,
+    actual: Object.freeze({
+      requests: entry.actual.requests,
+      input_tokens: entry.actual.input_tokens,
+      generated_tokens: entry.actual.generated_tokens,
+      microusd: entry.actual.microusd,
+      background_jobs: entry.actual.background_jobs,
+    }),
+    provenanceDigest: provenance,
+    issuer: entry.issuer,
+    externalGenerationId: entry.externalGenerationId,
   });
 }
 
@@ -195,12 +334,11 @@ function validateEvidenceEntries(
   const frozen: LegacyFactEvidence[] = [];
   let encodedBytes = 0;
   for (const entry of entries) {
-    assertUuid(entry.legacyAttemptId, 'legacyAttemptId');
-    if (seen.has(entry.legacyAttemptId)) {
+    const frozenEntry = freezeLegacyFactEvidence(entry);
+    if (seen.has(frozenEntry.legacyAttemptId)) {
       throw new EncodingError('duplicate legacy attempt id');
     }
-    seen.add(entry.legacyAttemptId);
-    const frozenEntry = freezeLegacyFactEvidence(entry);
+    seen.add(frozenEntry.legacyAttemptId);
     encodedBytes += canonicalJsonUtf8(frozenEntry).byteLength;
     if (encodedBytes > MAX_CANONICAL_EVIDENCE_BYTES) {
       throw new EncodingError('canonical evidence exceeds limit');
@@ -210,15 +348,37 @@ function validateEvidenceEntries(
   return Object.freeze(frozen);
 }
 
-function metricVectorFromAttempt(
+/**
+ * Exact actual vector of a settled original attempt. No null-to-zero: every metering
+ * column must be present, nonnegative, safe and internally consistent.
+ */
+function strictMetricVectorFromAttempt(
   attempt: typeof storytellerAttempt.$inferSelect,
 ): MetricVectorV1 {
+  if (attempt.state !== 'settled') {
+    throw new EncodingError('attempt is not settled');
+  }
+  const { promptTokens, completionTokens, totalTokens, chargedMicrousd } = attempt;
+  if (
+    promptTokens === null ||
+    completionTokens === null ||
+    totalTokens === null ||
+    chargedMicrousd === null ||
+    !Number.isSafeInteger(promptTokens) ||
+    !Number.isSafeInteger(completionTokens) ||
+    !Number.isSafeInteger(totalTokens) ||
+    promptTokens < 0 ||
+    completionTokens < 0 ||
+    totalTokens < 0 ||
+    totalTokens !== promptTokens + completionTokens
+  ) {
+    throw new EncodingError('incomplete or inconsistent metering');
+  }
   return {
-    requests:
-      attempt.state === 'settled' || attempt.state === 'unsent' ? '1' : '0',
-    input_tokens: String(attempt.promptTokens ?? 0),
-    generated_tokens: String(attempt.completionTokens ?? 0),
-    microusd: String(attempt.chargedMicrousd ?? 0),
+    requests: '1',
+    input_tokens: String(promptTokens),
+    generated_tokens: String(completionTokens),
+    microusd: canonicalUnsignedDecimal(chargedMicrousd),
     background_jobs: '0',
   };
 }
@@ -278,31 +438,61 @@ function policyIsCompatibilityMarkerOnly(policy: unknown): boolean {
     return false;
   }
   const asRecord = policy as Record<string, unknown>;
-  if (asRecord.compatMarker === 'writer-mission-custody.v1') {
-    return true;
-  }
-  if (asRecord.telemetry === 'writer-mission-custody.v1') {
-    return true;
-  }
-  if (asRecord.marker === 'writer-mission-custody.v1') {
-    return true;
-  }
-  return false;
+  return (
+    asRecord.compatMarker === 'writer-mission-custody.v1' ||
+    asRecord.telemetry === 'writer-mission-custody.v1' ||
+    asRecord.marker === 'writer-mission-custody.v1'
+  );
 }
 
-function classifyPayableKind(
-  evidence: LegacyFactEvidence,
-): 'payable' | 'provider-free' | null {
+/**
+ * Structural invariants every positive legacy fact must satisfy, independent of the
+ * evidence source. Throws EncodingError on any violation.
+ */
+function assertPositiveFactRows(
+  row: LegacyRowFacts,
+  kind: 'payable' | 'provider-free',
+): { dispatchAtMs: number; actual: MetricVectorV1 } {
+  assertLinkedRowFacts(row);
+  const { attempt, generation: gen, operation } = row;
+  const dispatchAtMs = safeInstantMs(attempt.dispatchedAt);
+  if (dispatchAtMs === null || dispatchAtMs < 0) {
+    throw new EncodingError('missing dispatch instant');
+  }
+  const actual = strictMetricVectorFromAttempt(attempt);
+  if (gen.ownerId !== attempt.ownerId || gen.attemptId !== attempt.id) {
+    throw new EncodingError('generation owner mismatch');
+  }
   if (
-    evidence.issuer === OPENROUTER_ISSUER &&
-    evidence.externalGenerationId !== null
+    operation !== null &&
+    (operation.generationId !== gen.id ||
+      operation.accountId !== attempt.accountId ||
+      operation.runId !== attempt.runId ||
+      operation.ownerId !== attempt.ownerId)
   ) {
-    return 'payable';
+    throw new EncodingError('operation owner mismatch');
   }
-  if (evidence.issuer === null && evidence.externalGenerationId === null) {
-    return 'provider-free';
+  if (policyIsCompatibilityMarkerOnly(attempt.policy)) {
+    throw new EncodingError('compatibility marker is not a witness');
   }
-  return null;
+  if (kind === 'payable') {
+    if (
+      operation === null ||
+      attempt.providerId === null ||
+      attempt.providerId.length === 0
+    ) {
+      throw new EncodingError('payable fact lacks linked provider identity');
+    }
+  } else if (
+    operation !== null ||
+    attempt.providerId !== null ||
+    attempt.chargedMicrousd !== 0n ||
+    actual.input_tokens !== '0' ||
+    actual.generated_tokens !== '0'
+  ) {
+    throw new EncodingError('provider-free fact has provider exposure');
+  }
+  return { dispatchAtMs, actual };
 }
 
 export function createLegacyFactVerifier(
@@ -313,68 +503,152 @@ export function createLegacyFactVerifier(
   for (const entry of frozenEntries) {
     map.set(entry.legacyAttemptId, entry);
   }
-  return (input) => {
-    const stored = map.get(input.legacyAttemptId);
-    if (stored === undefined) {
-      return { kind: 'unproved' };
-    }
-  const rowDigest = digestLegacyRow(input.row);
-    if (
-      stored.originalRowDigest !== input.originalRowDigest ||
-      rowDigest !== input.originalRowDigest
-    ) {
-      return { kind: 'unproved' };
-    }
-
-    const classification = classificationFromAttempt(input.row.attempt);
-    if (
-      classification === null ||
-      !classificationsEqual(classification, stored.classification)
-    ) {
-      return { kind: 'unproved' };
-    }
-
-    const dispatchAtMs = safeInstantMs(input.row.attempt.dispatchedAt);
-    if (dispatchAtMs !== stored.dispatchAtMs) {
-      return { kind: 'unproved' };
-    }
-
-    const actual = metricVectorFromAttempt(input.row.attempt);
-    if (!vectorsEqual(actual, stored.actual)) {
-      return { kind: 'unproved' };
-    }
-
-    if (stored.provenanceDigest.length === 0) {
-      return { kind: 'unproved' };
-    }
-
-    const kind = classifyPayableKind(stored);
-    if (kind === null) {
-      return { kind: 'unproved' };
-    }
-
-    if (kind === 'payable') {
+  return (input): LegacyFactVerification => {
+    try {
       if (
-        input.row.attempt.providerId === null ||
-        stored.externalGenerationId !== input.row.attempt.providerId
+        input.row.attempt.id !== input.legacyAttemptId ||
+        !DIGEST_PATTERN.test(input.originalRowDigest)
       ) {
         return { kind: 'unproved' };
       }
-      return { kind: 'payable', evidence: stored };
+      const stored = map.get(input.legacyAttemptId);
+      if (stored === undefined) {
+        return { kind: 'unproved' };
+      }
+      if (
+        stored.originalRowDigest !== input.originalRowDigest ||
+        digestLegacyRow(input.row) !== input.originalRowDigest
+      ) {
+        return { kind: 'unproved' };
+      }
+      const kind = validateEvidencePair(stored.issuer, stored.externalGenerationId);
+      const { dispatchAtMs, actual } = assertPositiveFactRows(input.row, kind);
+      const classification = classificationFromAttempt(input.row.attempt);
+      if (
+        classification === null ||
+        !classificationsEqual(classification, stored.classification) ||
+        dispatchAtMs !== stored.dispatchAtMs ||
+        !vectorsEqual(actual, stored.actual)
+      ) {
+        return { kind: 'unproved' };
+      }
+      if (
+        kind === 'payable' &&
+        input.row.attempt.providerId !== stored.externalGenerationId
+      ) {
+        return { kind: 'unproved' };
+      }
+      return { kind, evidence: stored };
+    } catch (error) {
+      if (error instanceof EncodingError) {
+        return { kind: 'unproved' };
+      }
+      throw error;
     }
-
-    if (
-      input.row.attempt.providerId !== null ||
-      stored.issuer !== null ||
-      stored.externalGenerationId !== null
-    ) {
-      return { kind: 'unproved' };
-    }
-    if (input.row.operation !== null) {
-      return { kind: 'unproved' };
-    }
-    return { kind: 'provider-free', evidence: stored };
   };
+}
+
+/** Complete typed original attempt + generation + nullable operation, exact lookups only. */
+async function readLegacyRowFacts(
+  tx: Transaction,
+  attempt: typeof storytellerAttempt.$inferSelect,
+): Promise<Result<LegacyRowFacts>> {
+  const generations = await tx
+    .select()
+    .from(generation)
+    .where(eq(generation.id, attempt.generationId))
+    .limit(2);
+  if (generations.length !== 1 || generations[0]!.id !== attempt.generationId) {
+    return refused('invalid-history');
+  }
+  const gen = generations[0]!;
+  const operations = await tx
+    .select()
+    .from(storytellerOperation)
+    .where(eq(storytellerOperation.generationId, gen.id))
+    .limit(2);
+  if (operations.length > 1) {
+    return refused('invalid-history');
+  }
+  const operation = operations[0] ?? null;
+  if (operation !== null && operation.generationId !== gen.id) {
+    return refused('invalid-history');
+  }
+  return {
+    kind: 'ok',
+    value: { attempt, generation: gen, operation },
+  };
+}
+
+/**
+ * Resolve the verified positive fact for one locked original attempt. The verifier is
+ * synchronous and untrusted; every property of its answer is rechecked here against the
+ * locked rows. Encoding/validation failures are invalid-history; DB failures propagate.
+ */
+export async function resolveLegacyFactLocked(
+  tx: Transaction,
+  attempt: typeof storytellerAttempt.$inferSelect,
+  verifyLegacyFact: VerifyLegacyFact,
+): Promise<Result<VerifiedLegacyFact>> {
+  const read = await readLegacyRowFacts(tx, attempt);
+  if (read.kind !== 'ok') {
+    return read;
+  }
+  const row = read.value;
+  try {
+    const originalRowDigest = digestLegacyRow(row);
+    const verification = verifyLegacyFact({
+      legacyAttemptId: attempt.id,
+      originalRowDigest,
+      row,
+    });
+    if (verification.kind === 'unproved') {
+      return refused('invalid-history');
+    }
+    if (verification.kind !== 'payable' && verification.kind !== 'provider-free') {
+      return refused('invalid-history');
+    }
+    const evidence = freezeLegacyFactEvidence(verification.evidence);
+    if (
+      evidence.legacyAttemptId !== attempt.id ||
+      evidence.originalRowDigest !== originalRowDigest ||
+      evidence.provenanceDigest === originalRowDigest ||
+      validateEvidencePair(evidence.issuer, evidence.externalGenerationId) !==
+        verification.kind
+    ) {
+      return refused('invalid-history');
+    }
+    const { dispatchAtMs, actual } = assertPositiveFactRows(row, verification.kind);
+    const classification = classificationFromAttempt(attempt);
+    if (
+      classification === null ||
+      !classificationsEqual(classification, evidence.classification) ||
+      dispatchAtMs !== evidence.dispatchAtMs ||
+      !vectorsEqual(actual, evidence.actual)
+    ) {
+      return refused('invalid-history');
+    }
+    if (
+      verification.kind === 'payable' &&
+      attempt.providerId !== evidence.externalGenerationId
+    ) {
+      return refused('invalid-history');
+    }
+    return {
+      kind: 'ok',
+      value: Object.freeze({
+        kind: verification.kind,
+        evidence,
+        originalRowDigest,
+        row,
+      }),
+    };
+  } catch (error) {
+    if (error instanceof EncodingError) {
+      return refused('invalid-history');
+    }
+    throw error;
+  }
 }
 
 function compareClaimKeys(
@@ -636,65 +910,41 @@ async function buildClaimAdditions(
     existingByIssuerAndId.set(key, claim);
   }
 
+  const existingByLegacyAttempt = new Map<string, (typeof claims)[number]>();
+  for (const claim of claims) {
+    if (claim.legacyAttemptId === null) {
+      continue;
+    }
+    if (existingByLegacyAttempt.has(claim.legacyAttemptId)) {
+      return refused('conflict');
+    }
+    existingByLegacyAttempt.set(claim.legacyAttemptId, claim);
+  }
+
   const additions: LegacyCutoverClaimAddition[] = [];
+  const plannedKeys = new Set<string>();
 
+  // Every settled row is verified before any classification: no providerId or
+  // zero-charge shortcut can skip an unproved row.
   for (const attempt of attempts) {
-    if (attempt.providerId === null) {
+    const resolved = await resolveLegacyFactLocked(tx, attempt, verifyLegacyFact);
+    if (resolved.kind !== 'ok') {
+      return resolved;
+    }
+    const verified = resolved.value;
+    const ownClaim = existingByLegacyAttempt.get(attempt.id);
+    if (verified.kind === 'provider-free') {
+      if (ownClaim !== undefined) {
+        return refused('conflict');
+      }
       continue;
     }
 
-    if (policyIsCompatibilityMarkerOnly(attempt.policy)) {
-      return refused('invalid-history');
-    }
-
-    const dispatchAtMs = safeInstantMs(attempt.dispatchedAt);
-    if (dispatchAtMs === null) {
-      return refused('invalid-history');
-    }
-
-    const charged = attempt.chargedMicrousd ?? 0n;
-    if (charged === 0n) {
-      return refused('invalid-history');
-    }
-
-    const [gen] = await tx
-      .select()
-      .from(generation)
-      .where(eq(generation.id, attempt.generationId))
-      .limit(1);
-    if (gen === undefined) {
-      return refused('invalid-history');
-    }
-
-    const [op] = await tx
-      .select()
-      .from(storytellerOperation)
-      .where(eq(storytellerOperation.generationId, gen.id))
-      .limit(1);
-
-    const rowFacts: LegacyRowFacts = {
-      attempt,
-      generation: gen,
-      operation: op ?? null,
-    };
-    const originalRowDigest = digestLegacyRow(rowFacts);
-    const verification = verifyLegacyFact({
-      legacyAttemptId: attempt.id,
-      originalRowDigest,
-      row: rowFacts,
-    });
-    if (verification.kind === 'unproved') {
-      return refused('invalid-history');
-    }
-    if (verification.kind !== 'payable') {
-      continue;
-    }
-
-    const evidence = verification.evidence;
-    if (evidence.issuer !== OPENROUTER_ISSUER) {
-      return refused('invalid-history');
-    }
-    if (evidence.externalGenerationId === null) {
+    const evidence = verified.evidence;
+    if (
+      evidence.issuer !== OPENROUTER_ISSUER ||
+      evidence.externalGenerationId === null
+    ) {
       return refused('invalid-history');
     }
 
@@ -702,6 +952,9 @@ async function buildClaimAdditions(
     const externalGenerationId = evidence.externalGenerationId;
     const claimKey = `${issuerNamespace}\u0000${externalGenerationId}`;
     const existing = existingByIssuerAndId.get(claimKey);
+    if (ownClaim !== undefined && ownClaim !== existing) {
+      return refused('conflict');
+    }
 
     const proposed: LegacyCutoverClaimAddition = {
       issuerNamespace,
@@ -727,14 +980,10 @@ async function buildClaimAdditions(
       return refused('conflict');
     }
 
-    const duplicateInPlan = additions.find(
-      (entry) =>
-        entry.issuerNamespace === issuerNamespace &&
-        entry.externalGenerationId === externalGenerationId,
-    );
-    if (duplicateInPlan !== undefined) {
+    if (plannedKeys.has(claimKey)) {
       return refused('conflict');
     }
+    plannedKeys.add(claimKey);
 
     additions.push(proposed);
   }

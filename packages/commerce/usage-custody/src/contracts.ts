@@ -1,3 +1,5 @@
+import type { VerifyLegacyFact } from './legacy-cutover.js';
+
 export type ProtectedTargetIdentity = Readonly<{
   databaseName: string;
   databaseOid: number;
@@ -235,6 +237,8 @@ export type TerminalEvidence = Readonly<{
   evidenceDigest: string;
 }>;
 
+export type { LegacyFactVerification, VerifyLegacyFact } from './legacy-cutover.js';
+
 export type LegacyFactEvidence = Readonly<{
   legacyAttemptId: string;
   originalRowDigest: string;
@@ -245,11 +249,6 @@ export type LegacyFactEvidence = Readonly<{
   issuer: string | null;
   externalGenerationId: string | null;
 }>;
-
-export type LegacyFactVerification =
-  | Readonly<{ kind: 'proven-payable'; evidence: LegacyFactEvidence }>
-  | Readonly<{ kind: 'proven-provider-free'; evidence: LegacyFactEvidence }>
-  | Readonly<{ kind: 'unproved' }>;
 
 export type FixtureActivation = Readonly<{
   runId: string;
@@ -268,9 +267,7 @@ export type TrustedAuthority = Readonly<{
   verifyTerminal: (
     binding: NativeRunBinding,
   ) => Promise<TerminalEvidence | null>;
-  verifyLegacyFact: (
-    evidence: LegacyFactEvidence,
-  ) => Promise<LegacyFactVerification>;
+  verifyLegacyFact: VerifyLegacyFact;
 }>;
 
 export const CUSTODY_CODES = [

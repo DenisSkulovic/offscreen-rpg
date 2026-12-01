@@ -129,7 +129,7 @@ function trustedAuthority(role: 'runtime' | 'operator'): TrustedAuthority {
       throw new Error('unexpected');
     },
     verifyTerminal: async () => null,
-    verifyLegacyFact: async () => ({ kind: 'unproved' }),
+    verifyLegacyFact: () => ({ kind: 'unproved' }),
   };
 }
 

@@ -211,19 +211,15 @@ test('verifyLegacyFact returns payable only for exact digest identity and issuer
   });
   assert.equal(wrongDigest.kind, 'unproved');
 
-  const wrongIssuer = createLegacyFactVerifier([
-    payableEvidence(digest, {
-      issuer: 'unknown:issuer',
-      externalGenerationId: 'gen-123',
-    }),
-  ]);
-  assert.equal(
-    wrongIssuer({
-      legacyAttemptId: ATTEMPT_ID,
-      originalRowDigest: digest,
-      row: facts,
-    }).kind,
-    'unproved',
+  assert.throws(
+    () =>
+      createLegacyFactVerifier([
+        payableEvidence(digest, {
+          issuer: 'unknown:issuer',
+          externalGenerationId: 'gen-123',
+        }),
+      ]),
+    EncodingError,
   );
 });
 
@@ -376,6 +372,17 @@ function filterRows(
 
 const UNRESOLVED_ATTEMPT_STATES = ['reserved', 'dispatched', 'uncertain'] as const;
 
+function whereColumnName(where: unknown): string | null {
+  const chunks = (where as { queryChunks?: unknown[] } | undefined)?.queryChunks;
+  for (const chunk of chunks ?? []) {
+    const name = (chunk as { name?: unknown } | null)?.name;
+    if (typeof name === 'string') {
+      return name;
+    }
+  }
+  return null;
+}
+
 function createPlanTx(tables: Partial<Record<TableName, unknown[]>>): Transaction {
   const data = tables;
   const select = () => ({
@@ -383,9 +390,11 @@ function createPlanTx(tables: Partial<Record<TableName, unknown[]>>): Transactio
       const tableName = resolveTable(table);
       const rows = (data[tableName] ?? []) as unknown[];
       let activeRows = rows;
+      let lastWhere: unknown;
       let attemptQuery: 'all' | 'unresolved' | 'settled' = 'all';
       const chain = {
         where: (predicate?: unknown) => {
+          lastWhere = predicate;
           activeRows = filterRows(tableName, rows, predicate);
           if (tableName === 'attempt') {
             if (/settled/i.test(String(predicate ?? ''))) {
@@ -398,11 +407,15 @@ function createPlanTx(tables: Partial<Record<TableName, unknown[]>>): Transactio
         },
         orderBy: () => chain,
         limit: async (n: number) => {
-          if (tableName === 'operation' && n === 1) {
-            return rows.slice(0, 1);
+          if (
+            tableName === 'operation' &&
+            n <= 2 &&
+            whereColumnName(lastWhere) === 'generation_id'
+          ) {
+            return rows.slice(0, n);
           }
-          if (tableName === 'generation' && n === 1) {
-            return rows.slice(0, 1);
+          if (tableName === 'generation' && n <= 2) {
+            return rows.slice(0, n);
           }
           if (tableName === 'attempt') {
             if (attemptQuery === 'unresolved' && n <= 2) {
@@ -726,5 +739,322 @@ test('planLegacyCutover returns deterministic plan hash for quiescent history', 
       first.value.claimAdditions[0]!.issuerNamespace,
       'openrouter:production',
     );
+  }
+});
+
+function verifyInput(facts: LegacyRowFacts, digest = digestLegacyRow(facts)) {
+  return {
+    legacyAttemptId: facts.attempt.id,
+    originalRowDigest: digest,
+    row: facts,
+  };
+}
+
+test('verifier rejects crossed row id, link, digest and issuer', () => {
+  const facts = rowFacts();
+  const digest = digestLegacyRow(facts);
+  const verify = createLegacyFactVerifier([payableEvidence(digest)]);
+  assert.equal(verify(verifyInput(facts)).kind, 'payable');
+  // crossed row id
+  assert.equal(
+    verify({ ...verifyInput(facts), legacyAttemptId: randomUUID() }).kind,
+    'unproved',
+  );
+  // crossed link: generation owner / attempt back-reference
+  const crossedGen = rowFacts({
+    generation: { ...baseGeneration(), attemptId: randomUUID() },
+  });
+  assert.equal(verify(verifyInput(crossedGen)).kind, 'unproved');
+  const crossedOwner = rowFacts({
+    generation: { ...baseGeneration(), ownerId: 'other' },
+  });
+  assert.equal(verify(verifyInput(crossedOwner)).kind, 'unproved');
+  const crossedOp = rowFacts({
+    operation: { ...baseOperation(), runId: randomUUID() },
+  });
+  assert.equal(verify(verifyInput(crossedOp)).kind, 'unproved');
+  // changed row digest
+  assert.equal(
+    verify({ ...verifyInput(facts), originalRowDigest: 'ee'.repeat(32) }).kind,
+    'unproved',
+  );
+  // payable without linked operation
+  assert.equal(
+    verify(verifyInput(rowFacts({ operation: null }))).kind,
+    'unproved',
+  );
+  // issuer other than openrouter fails at construction (unknown issuer)
+  assert.throws(
+    () => createLegacyFactVerifier([payableEvidence(digest, { issuer: 'x:y' })]),
+    EncodingError,
+  );
+});
+
+test('verifier treats unknown or null metering as unproved without null-to-zero', () => {
+  for (const attempt of [
+    baseAttempt({ promptTokens: null }),
+    baseAttempt({ completionTokens: null }),
+    baseAttempt({ totalTokens: null }),
+    baseAttempt({ chargedMicrousd: null }),
+    baseAttempt({ totalTokens: 16 }),
+  ]) {
+    const facts = rowFacts({ attempt });
+    const verify = createLegacyFactVerifier([payableEvidence(digestLegacyRow(facts))]);
+    assert.equal(verify(verifyInput(facts)).kind, 'unproved');
+  }
+  const facts = rowFacts({ attempt: baseAttempt({ dispatchedAt: null }) });
+  const verify = createLegacyFactVerifier([payableEvidence(digestLegacyRow(facts))]);
+  assert.equal(verify(verifyInput(facts)).kind, 'unproved');
+});
+
+test('verifier validates evidence format at construction', () => {
+  const digest = digestLegacyRow(rowFacts());
+  for (const bad of [
+    { originalRowDigest: 'AA'.repeat(32) },
+    { provenanceDigest: 'abc' },
+    { provenanceDigest: digest },
+    { actual: { ...payableEvidence(digest).actual, microusd: '007' } },
+    { actual: { ...payableEvidence(digest).actual, requests: '0' } },
+    { dispatchAtMs: -1 },
+    { issuer: null },
+  ]) {
+    assert.throws(
+      () => createLegacyFactVerifier([payableEvidence(digest, bad)]),
+      EncodingError,
+    );
+  }
+  assert.throws(
+    () =>
+      createLegacyFactVerifier([
+        { ...payableEvidence(digest), extra: 1 } as unknown as LegacyFactEvidence,
+      ]),
+    EncodingError,
+  );
+});
+
+test('exact payable zero-charge identity is still payable with a claim', async () => {
+  const attempt = baseAttempt({ chargedMicrousd: 0n, calculatedMicrousd: 0n });
+  const facts = rowFacts({
+    attempt,
+    operation: { ...baseOperation(), consumedMicrousd: 0n },
+  });
+  const digest = digestLegacyRow(facts);
+  const evidence = payableEvidence(digest, {
+    actual: { ...payableEvidence(digest).actual, microusd: '0' },
+  });
+  const verify = createLegacyFactVerifier([evidence]);
+  assert.equal(verify(verifyInput(facts)).kind, 'payable');
+  const plan = await planLegacyCutover(
+    createPlanTx({
+      lane: [laneRow()],
+      attempt: [attempt],
+      generation: [baseGeneration()],
+      operation: [facts.operation],
+      claim: [],
+    }),
+    verify,
+  );
+  assert.equal(plan.kind, 'ok');
+  if (plan.kind === 'ok') {
+    assert.equal(plan.value.claimAdditions.length, 1);
+  }
+});
+
+function laneRow() {
+  return {
+    id: 'primary',
+    mode: 'disabled',
+    revision: 5,
+    stopped: true,
+    activationReceipt: null,
+    updatedAt: new Date(),
+  };
+}
+
+function providerFreeFixture() {
+  const attempt = baseAttempt({
+    providerId: null,
+    chargedMicrousd: 0n,
+    calculatedMicrousd: null,
+    reconciliation: 'unavailable',
+    promptTokens: 0,
+    completionTokens: 0,
+    totalTokens: 0,
+  });
+  const facts = rowFacts({ attempt, operation: null });
+  const digest = digestLegacyRow(facts);
+  const evidence = payableEvidence(digest, {
+    issuer: null,
+    externalGenerationId: null,
+    actual: {
+      requests: '1',
+      input_tokens: '0',
+      generated_tokens: '0',
+      microusd: '0',
+      background_jobs: '0',
+    },
+  });
+  return { attempt, facts, evidence };
+}
+
+test('proven provider-free settled row plans with no claim; unwitnessed rows refuse', async () => {
+  const { attempt, facts, evidence } = providerFreeFixture();
+  const tables = {
+    lane: [laneRow()],
+    attempt: [attempt],
+    generation: [baseGeneration()],
+    operation: [] as unknown[],
+    claim: [] as unknown[],
+  };
+  const ok = await planLegacyCutover(
+    createPlanTx(tables),
+    createLegacyFactVerifier([evidence]),
+  );
+  assert.equal(ok.kind, 'ok');
+  if (ok.kind === 'ok') {
+    assert.equal(ok.value.claimAdditions.length, 0);
+  }
+  // provider-free marker without witness: no evidence entry
+  const none = await planLegacyCutover(
+    createPlanTx(tables),
+    createLegacyFactVerifier([]),
+  );
+  assert.equal(none.kind, 'refused');
+  // marker policy is not a witness even with matching evidence
+  const marker = baseAttempt({
+    ...attempt,
+    policy: { compatMarker: 'writer-mission-custody.v1', routeId: 'writer-scene' },
+  });
+  const markerFacts = rowFacts({ attempt: marker, operation: null });
+  const markerEvidence = { ...evidence, originalRowDigest: digestLegacyRow(markerFacts) };
+  const refusedMarker = await planLegacyCutover(
+    createPlanTx({ ...tables, attempt: [marker] }),
+    createLegacyFactVerifier([markerEvidence]),
+  );
+  assert.equal(refusedMarker.kind, 'refused');
+  // provider-free with null metering is unproved
+  const nullMeter = rowFacts({
+    attempt: { ...attempt, promptTokens: null },
+    operation: null,
+  });
+  assert.equal(
+    createLegacyFactVerifier([
+      { ...evidence, originalRowDigest: digestLegacyRow(nullMeter) },
+    ])(verifyInput(nullMeter)).kind,
+    'unproved',
+  );
+  // provider-free row with an existing claim owned by that attempt conflicts
+  const claimed = await planLegacyCutover(
+    createPlanTx({
+      ...tables,
+      claim: [
+        {
+          issuerNamespace: 'openrouter:production',
+          externalGenerationId: Buffer.from('gen-x', 'utf8'),
+          legacyAttemptId: attempt.id,
+          attemptId: null,
+          observedAt: new Date(),
+          provenance: evidence,
+          correlationHash: 'cc'.repeat(32),
+        },
+      ],
+    }),
+    createLegacyFactVerifier([evidence]),
+  );
+  assert.equal(claimed.kind, 'refused');
+  void facts;
+});
+
+test('settled row with null providerId is verified, not skipped', async () => {
+  const { attempt } = providerFreeFixture();
+  const result = await planLegacyCutover(
+    createPlanTx({
+      lane: [laneRow()],
+      attempt: [attempt],
+      generation: [baseGeneration()],
+      operation: [],
+      claim: [],
+    }),
+    createLegacyFactVerifier([]),
+  );
+  assert.equal(result.kind, 'refused');
+  if (result.kind === 'refused') {
+    assert.equal(result.code, 'invalid-history');
+  }
+});
+
+test('lying verifier answers are rechecked against locked rows', async () => {
+  const facts = rowFacts();
+  const digest = digestLegacyRow(facts);
+  const good = payableEvidence(digest);
+  const tables = {
+    lane: [laneRow()],
+    attempt: [baseAttempt()],
+    generation: [baseGeneration()],
+    operation: [baseOperation()],
+    claim: [],
+  };
+  for (const evidence of [
+    { ...good, originalRowDigest: 'dd'.repeat(32) },
+    { ...good, externalGenerationId: 'gen-other' },
+    { ...good, actual: { ...good.actual, microusd: '1' } },
+    { ...good, dispatchAtMs: good.dispatchAtMs + 1 },
+    { ...good, legacyAttemptId: randomUUID() },
+    {
+      ...good,
+      classification: { ...good.classification, route: 'other' },
+    },
+  ]) {
+    const result = await planLegacyCutover(
+      createPlanTx(tables),
+      () => ({ kind: 'payable', evidence }),
+    );
+    assert.equal(result.kind, 'refused');
+  }
+  const ok = await planLegacyCutover(createPlanTx(tables), () => ({
+    kind: 'payable',
+    evidence: good,
+  }));
+  assert.equal(ok.kind, 'ok');
+  // verifier reporting provider-free for a payable row is refused
+  const crossedKind = await planLegacyCutover(createPlanTx(tables), () => ({
+    kind: 'provider-free',
+    evidence: good,
+  }));
+  assert.equal(crossedKind.kind, 'refused');
+  // duplicate generation rows are refused
+  const dup = await planLegacyCutover(
+    createPlanTx({ ...tables, generation: [baseGeneration(), baseGeneration()] }),
+    createLegacyFactVerifier([good]),
+  );
+  assert.equal(dup.kind, 'refused');
+});
+
+test('duplicate claim ownership by legacy attempt with different pair conflicts', async () => {
+  const facts = rowFacts();
+  const evidence = payableEvidence(digestLegacyRow(facts));
+  const result = await planLegacyCutover(
+    createPlanTx({
+      lane: [laneRow()],
+      attempt: [baseAttempt()],
+      generation: [baseGeneration()],
+      operation: [baseOperation()],
+      claim: [
+        {
+          issuerNamespace: 'openrouter:production',
+          externalGenerationId: Buffer.from('gen-different', 'utf8'),
+          legacyAttemptId: ATTEMPT_ID,
+          attemptId: null,
+          observedAt: new Date(),
+          provenance: evidence,
+          correlationHash: 'cc'.repeat(32),
+        },
+      ],
+    }),
+    createLegacyFactVerifier([evidence]),
+  );
+  assert.equal(result.kind, 'refused');
+  if (result.kind === 'refused') {
+    assert.equal(result.code, 'conflict');
   }
 });

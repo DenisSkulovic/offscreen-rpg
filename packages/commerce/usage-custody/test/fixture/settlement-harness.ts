@@ -178,7 +178,7 @@ export function trustedAuthority(): TrustedAuthority {
       throw new Error('unexpected');
     },
     verifyTerminal: async () => null,
-    verifyLegacyFact: async () => ({ kind: 'unproved' }),
+    verifyLegacyFact: () => ({ kind: 'unproved' }),
   };
 }
 
@@ -1117,7 +1117,7 @@ export function dispatchTrustedAuthority(route: RouteAuthority = routeAuthority(
       throw new Error('unexpected_admission_verify');
     },
     verifyTerminal: async () => null,
-    verifyLegacyFact: async () => ({ kind: 'unproved' }),
+    verifyLegacyFact: () => ({ kind: 'unproved' }),
   };
 }
 
