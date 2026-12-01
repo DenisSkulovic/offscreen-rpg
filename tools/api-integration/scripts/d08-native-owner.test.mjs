@@ -3506,3 +3506,130 @@ test('shutdown-transport: host finishes transport before completeShutdown, new l
   });
   assert.equal(x.r.reason, 'shutdown-incomplete');
 });
+
+/* ---- C4 absolute deadline propagation through scope observation ---- */
+function clockedScope(mode, deadlineMs, costMs) {
+  let t = 1_000;
+  const state = { t: () => t, log: [], runOpts: null, dl: t + deadlineMs };
+  const io = scopeFixture(mode);
+  io.now = () => t;
+  for (const k of [
+    'git',
+    'readRegistry',
+    'readSession',
+    'observeOwnership',
+    'readInventory',
+    'resolveImageIds',
+    'observeReady',
+    'observeProcesses',
+    'run',
+  ]) {
+    const orig = io[k];
+    io[k] = (...a) => {
+      state.log.push({ k, at: t, args: a });
+      if (k === 'run') state.runOpts = a[2];
+      const r = orig(...a);
+      t += costMs;
+      return r;
+    };
+  }
+  return { io, state, setT: (v) => (t = v) };
+}
+const dlArg = (e) => (e.k === 'run' ? e.args[2].deadlineAt : e.args.at(-1));
+
+test('deadline: every callback receives the same deadlineAt and run gets the exact reduced timeout', () => {
+  const { io, state } = clockedScope('selected-enabled', 5_000, 300);
+  const r = observeNativeScope(PLAN, io, state.dl);
+  assert.equal(r.ok, true, r.reason);
+  const seen = new Set(
+    [
+      'git',
+      'readRegistry',
+      'readSession',
+      'observeOwnership',
+      'readInventory',
+      'resolveImageIds',
+      'observeReady',
+      'observeProcesses',
+      'run',
+    ].map((k) => {
+      const e = state.log.find((x) => x.k === k);
+      assert.ok(e, k);
+      return dlArg(e);
+    }),
+  );
+  assert.deepEqual([...seen], [state.dl]);
+  // 8 prior ops x 300ms consumed before the runtime exec: 5000-2400 < 10000 cap.
+  const run = state.log.find((x) => x.k === 'run');
+  assert.equal(run.args[2].timeoutMs, Math.floor(state.dl - run.at));
+  assert.equal(run.args[2].timeoutMs, 2_600);
+});
+
+test('deadline: direct callers get now+30000 when omitted; invalid or too-late values refuse', () => {
+  const { io, state } = clockedScope('ordinary-disabled', 0, 1);
+  assert.equal(observeNativeScope(PLAN, io).ok, true);
+  assert.equal(dlArg(state.log[0]), 1_000 + 30_000);
+  for (const bad of [NaN, Infinity, 1_000 + 30_001, 'x']) {
+    const c = clockedScope('ordinary-disabled', 0, 1);
+    assert.equal(
+      observeNativeScope(PLAN, c.io, bad).reason,
+      'deadline-invalid',
+    );
+    assert.equal(c.state.log.length, 0);
+    const s = selectionFixture('ordinary-disabled');
+    s.io.now = () => 1_000;
+    assert.equal(
+      selectNativeApiTarget(s.scope, s.io, bad).reason,
+      'deadline-invalid',
+    );
+  }
+});
+
+test('deadline: exhaustion stops dispatch; a late successful return never authorizes', () => {
+  // Each op consumes 1000ms; deadline after 3 ops. Op 3 returns late but valid.
+  const { io, state } = clockedScope('selected-enabled', 2_500, 1_000);
+  const r = observeNativeScope(PLAN, io, state.dl);
+  assert.deepEqual([r.ok, r.reason], [false, 'deadline']);
+  const n = state.log.length;
+  assert.equal(n, 3, 'no command is dispatched after exhaustion');
+  assert.equal(
+    state.log.some((x) => x.k === 'run'),
+    false,
+  );
+  // Already exhausted at entry: nothing dispatched at all.
+  const c = clockedScope('selected-enabled', 0, 1);
+  assert.equal(observeNativeScope(PLAN, c.io, c.state.dl).reason, 'deadline');
+  assert.equal(c.state.log.length, 0);
+});
+
+test('deadline: the runtime exec refuses with no dispatch when no budget remains and never uses a fresh budget', () => {
+  const s = selectionFixture('selected-enabled');
+  let t = 0;
+  s.io.now = () => t;
+  const dl = 10_000;
+  const run = s.io.run;
+  let dispatched = 0;
+  s.io.run = (f, a, o) => {
+    dispatched += 1;
+    assert.equal(o.deadlineAt, dl);
+    assert.equal(o.timeoutMs, 10_000 - 9_999.5 > 0 ? Math.floor(dl - t) : -1);
+    return run(f, a, o);
+  };
+  const ops = ['readInventory', 'resolveImageIds', 'observeReady'];
+  const origs = ops.map((k) => s.io[k]);
+  ops.forEach((k, i) => {
+    s.io[k] = (...a) => {
+      t = [4_000, 9_999.5, 10_001][i] ?? t;
+      return origs[i](...a);
+    };
+  });
+  s.io.observeProcesses = (
+    (o) =>
+    (...a) =>
+      o(...a)
+  )(s.io.observeProcesses);
+  const r = selectNativeApiTarget(s.scope, s.io, dl);
+  // observeReady returns after the deadline: late success refused, run never dispatched.
+  assert.deepEqual([r.ok, r.reason], [false, 'deadline']);
+  assert.equal(dispatched, 0);
+});

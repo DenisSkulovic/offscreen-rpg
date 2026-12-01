@@ -754,8 +754,18 @@ export function sameNativeTarget(a, b) {
  * @param {Record<string, any>} scope `{owner,session,mode,namespaceUid,plan}`
  * @param {Record<string, any>} io
  */
-export function selectNativeApiTarget(scope, io) {
+export function selectNativeApiTarget(scope, io, deadlineAt) {
   return guarded(() => {
+    const now = io.now ?? monotonicNow;
+    const dl = resolveDeadline(deadlineAt, now);
+    checkDeadline(dl, now);
+    /** Runs one callback with the same bound; late return never authorizes. */
+    const call = (fn) => {
+      checkDeadline(dl, now);
+      const r = fn();
+      checkDeadline(dl, now);
+      return r;
+    };
     const { owner, session, mode, namespaceUid } = scope;
     if (mode !== 'ordinary-disabled' && mode !== 'selected-enabled')
       refuse('mode-invalid');
@@ -776,7 +786,7 @@ export function selectNativeApiTarget(scope, io) {
       'EndpointSlice',
     ];
     const readOnce = () => {
-      const inv = io.readInventory(owner);
+      const inv = call(() => io.readInventory(owner, dl));
       if (!isObj(inv) || inv.kind !== 'present' || !Array.isArray(inv.items))
         refuse('inventory-unavailable');
       if (
@@ -842,7 +852,7 @@ export function selectNativeApiTarget(scope, io) {
 
     const firstBoth = readOnce();
     const first = firstBoth.api;
-    const accepted = io.resolveImageIds(first.image);
+    const accepted = call(() => io.resolveImageIds(first.image, dl));
     const digest = /(?:^|@)(sha256:[a-f0-9]{64})$/.exec(first.imageId)?.[1];
     if (
       digest === undefined ||
@@ -851,7 +861,7 @@ export function selectNativeApiTarget(scope, io) {
     )
       refuse('image-digest-mismatch');
     if (mode === 'selected-enabled') {
-      const ready = io.observeReady(scope);
+      const ready = call(() => io.observeReady(scope, dl));
       const pods = ready?.pods;
       if (
         !isObj(ready) ||
@@ -868,7 +878,7 @@ export function selectNativeApiTarget(scope, io) {
       )
         refuse('selected-ready-refused');
     }
-    const procs = io.observeProcesses(scope);
+    const procs = call(() => io.observeProcesses(scope, dl));
     if (
       !isObj(procs) ||
       procs.tilt?.state !== 'owned' ||
@@ -877,30 +887,36 @@ export function selectNativeApiTarget(scope, io) {
       refuse('process-not-owned');
 
     const slot = owner.slotId;
-    const exec = io.run(
-      'kubectl',
-      [
-        '--context',
-        KUBE_CONTEXT,
-        '-n',
-        owner.namespace,
-        'exec',
-        first.podName,
-        '-c',
-        'api',
-        '--',
-        'node',
-        '/app/tools/dev-environments/runtime/status.mjs',
-        '--receipt-role',
-        'api',
-        '--compiled-entry',
-        '/app/apps/api/dist/src/main.js',
-        '--receipt-dir',
-        '/tmp/offscreen-dev-runtime',
-        '--environment-id',
-        slot,
-      ],
-      { timeoutMs: 10_000, maxBuffer: 1024 * 1024 },
+    const exec = call(() =>
+      io.run(
+        'kubectl',
+        [
+          '--context',
+          KUBE_CONTEXT,
+          '-n',
+          owner.namespace,
+          'exec',
+          first.podName,
+          '-c',
+          'api',
+          '--',
+          'node',
+          '/app/tools/dev-environments/runtime/status.mjs',
+          '--receipt-role',
+          'api',
+          '--compiled-entry',
+          '/app/apps/api/dist/src/main.js',
+          '--receipt-dir',
+          '/tmp/offscreen-dev-runtime',
+          '--environment-id',
+          slot,
+        ],
+        {
+          timeoutMs: budgetMs(dl, now, 10_000),
+          maxBuffer: 1024 * 1024,
+          deadlineAt: dl,
+        },
+      ),
     );
     const observation = io.parseRuntime(exec);
     const readiness = io.runtimeReadiness(observation, slot);
@@ -914,7 +930,7 @@ export function selectNativeApiTarget(scope, io) {
 
     const second = readOnce();
     if (!deepEqual(firstBoth, second)) refuse('target-drift');
-    const after = io.observeProcesses(scope);
+    const after = call(() => io.observeProcesses(scope, dl));
     if (
       !deepEqual(
         [
@@ -972,9 +988,17 @@ export function selectNativeApiTarget(scope, io) {
  * @param {Record<string, any>} plan
  * @param {Record<string, any>} io
  */
-export function observeNativeScope(plan, io) {
+export function observeNativeScope(plan, io, deadlineAt) {
   return guarded(() => {
-    const git = io.git();
+    const now = io.now ?? monotonicNow;
+    const dl = resolveDeadline(deadlineAt, now);
+    const call = (fn) => {
+      checkDeadline(dl, now);
+      const r = fn();
+      checkDeadline(dl, now);
+      return r;
+    };
+    const git = call(() => io.git(dl));
     if (
       !isObj(git) ||
       git.sha !== plan.sourceSha ||
@@ -982,7 +1006,7 @@ export function observeNativeScope(plan, io) {
       git.checkout !== plan.checkoutPath
     )
       refuse('checkout-mismatch');
-    const registry = io.readRegistry(io.registryRoot);
+    const registry = call(() => io.readRegistry(io.registryRoot, dl));
     const owner = io.lookupEnvironment(registry, plan.slotId);
     if (
       !isObj(owner) ||
@@ -1008,7 +1032,7 @@ export function observeNativeScope(plan, io) {
     const tenant = io.deriveTenant(plan.slotId);
     if (tenant?.database !== `dev_${plan.slotId.slice(4)}`)
       refuse('tenant-mismatch');
-    const read = io.readSession(io.sessionRoot, plan.slotId);
+    const read = call(() => io.readSession(io.sessionRoot, plan.slotId, dl));
     if (!isObj(read) || read.state !== 'present' || read.pending === true)
       refuse('session-unavailable');
     const session = read.session;
@@ -1017,7 +1041,7 @@ export function observeNativeScope(plan, io) {
       session.apiFoundation !== undefined
     )
       refuse('optional-role-selected');
-    const own = io.observeOwnership({ owner, session });
+    const own = call(() => io.observeOwnership({ owner, session }, dl));
     if (!isObj(own) || own.state !== 'active') refuse('ownership-not-active');
     for (const f of ['parked', 'released', 'stopped', 'parkIncomplete'])
       if (session[f] === true) refuse('session-not-current');
@@ -1042,15 +1066,15 @@ export function observeNativeScope(plan, io) {
       if (fixture.namespaceUid !== plan.namespaceUid)
         refuse('namespace-uid-mismatch');
     }
-    const sel = selectNativeApiTarget(scope, io);
+    const sel = selectNativeApiTarget(scope, io, dl);
     if (!sel.ok) return sel;
     // Final fresh reread of Git, owner and session from the same root.
-    const git2 = io.git();
+    const git2 = call(() => io.git(dl));
     const owner2 = io.lookupEnvironment(
-      io.readRegistry(io.registryRoot),
+      call(() => io.readRegistry(io.registryRoot, dl)),
       plan.slotId,
     );
-    const read2 = io.readSession(io.sessionRoot, plan.slotId);
+    const read2 = call(() => io.readSession(io.sessionRoot, plan.slotId, dl));
     if (
       !isObj(git2) ||
       !deepEqual(git2, git) ||
