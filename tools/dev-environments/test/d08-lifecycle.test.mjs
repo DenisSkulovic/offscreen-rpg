@@ -1139,3 +1139,78 @@ test('R01 T02 launch: same-launch B written between launch writes is never overw
     e.cleanup();
   }
 });
+
+test('R01 T02 park: B appearing after a controlled own transition is untouched, no release or unlink', () => {
+  const e = env('park-after-own');
+  try {
+    const session = sessionFor(e.worktree, {
+      parked: false,
+      released: false,
+      d08Fixture: fixture('disabled'),
+    });
+    writeEnvironmentSession(e.sessionRoot, session);
+    const file = environmentSessionPath(e.sessionRoot, SLOT);
+    let bBytes = null;
+    let cleaned = 0;
+    let cleared = 0;
+    const result = parkSelectedEnvironment(
+      parkInput(e, session, {
+        slotLock: { slotId: SLOT, isHeld: () => true },
+        processDeps: { pidAlive: () => false, readStartTicks: () => null },
+        d08Barrier: () => ({ ok: true, state: 'disabled', roles: fixture('disabled').roles }),
+        clearReservation: () => {
+          cleared += 1;
+          // The own disabled write already succeeded; now B lands.
+          const own = JSON.parse(readFileSync(file, 'utf8'));
+          assert.equal(own.d08Fixture.phase, 'disabled');
+          bBytes = JSON.stringify({ ...own, startedAt: '2031-01-01T00:00:00.000Z' });
+          writeFileSync(file, bBytes);
+        },
+        d08Cleanup: () => {
+          cleaned += 1;
+          return true;
+        },
+      }),
+    );
+    assert.equal(cleared, 1);
+    assert.equal(result.ok, false);
+    assert.equal(result.released, false);
+    assert.equal(cleaned, 0);
+    assert.equal(readFileSync(file, 'utf8'), bBytes);
+  } finally {
+    e.cleanup();
+  }
+});
+
+test('R01 T02 rollback (production wiring): namespace UID replaced against the launch-bound UID never signals, scales or releases', async () => {
+  const { rollbackFailedOwnedStartup } = await import('../src/application/dev-lifecycle.mjs');
+  const e = env('rb-uid');
+  try {
+    const cluster = fakeCluster(); // namespace carries NS_UID
+    const logs = [];
+    const r = rollbackFailedOwnedStartup({
+      worktree: e.worktree,
+      owner: e.owner,
+      registryRoot: e.registryRoot,
+      reason: 'test',
+      v2: true,
+      workloadsTouched: true,
+      boundNamespaceUid: '77777777-7777-4777-8777-777777777777',
+      signal: () => assert.fail('no signal'),
+      pidAlive: () => false,
+      readStartTicks: () => null,
+      scaleRole: () => assert.fail('no scale'),
+      readDesiredReplicas: () => Object.fromEntries(LAB_RESOURCES.map((x) => [x, 0])),
+      portOccupied: () => false,
+      log: (l) => logs.push(l),
+      slotLock: { slotId: SLOT, isHeld: () => true },
+      d08Run: (a) => cluster.run(a),
+    });
+    assert.equal(r.ok, false);
+    assert.equal(r.parked, false);
+    assert.match(r.reason, /d08_preflight/);
+    assert.deepEqual(cluster.log.filter((x) => x.startsWith('patch:')), []);
+  } finally {
+    e.cleanup();
+  }
+});

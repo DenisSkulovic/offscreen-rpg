@@ -443,7 +443,7 @@ export function rollbackFailedOwnedStartup(input) {
     if (input.v2 === true) {
       // Positive absent session: read-only layout check before any signal or
       // scale, even when no workload was touched.
-      const pre = makeD08ParkPreflight({ deps: input })({
+      const pre = makeD08ParkPreflight({ deps: input, boundNamespaceUid: input.boundNamespaceUid ?? null })({
         owner: input.owner,
         session: null,
       });
@@ -551,6 +551,7 @@ export function rollbackFailedOwnedStartup(input) {
             input.readStartTicks ?? ((pid) => readProcessStartTicks(pid)),
         },
         deps: input,
+        boundNamespaceUid: input.boundNamespaceUid ?? null,
       })({ owner: input.owner, session: null });
       if (
         zero?.ok !== true ||
@@ -613,7 +614,10 @@ export function rollbackFailedOwnedStartup(input) {
       ...agentInputs,
       ...apiInputs,
       slotLock: input.slotLock,
-      d08Preflight: makeD08ParkPreflight({ deps: input }),
+      d08Preflight: makeD08ParkPreflight({
+        deps: input,
+        boundNamespaceUid: input.boundNamespaceUid ?? null,
+      }),
       d08Custody: makeD08Custody({
         registryRoot: input.registryRoot,
         slotLock: input.slotLock,
@@ -632,6 +636,7 @@ export function rollbackFailedOwnedStartup(input) {
             input.readStartTicks ?? ((pid) => readProcessStartTicks(pid)),
         },
         deps: input,
+        boundNamespaceUid: input.boundNamespaceUid ?? null,
       }),
       d08Cleanup: makeD08HandoffCleanup({
         registryRoot: input.registryRoot,
@@ -1388,7 +1393,7 @@ function runOwnedEnvironmentParkOperation(input, slotLockHandle = null) {
       ...agentInputs,
       ...apiInputs,
       slotLock,
-      d08Preflight: makeD08ParkPreflight({ deps: deps }),
+      d08Preflight: makeD08ParkPreflight({ deps, boundNamespaceUid: input.boundNamespaceUid ?? null }),
       d08Custody: makeD08Custody({
         registryRoot: input.registryRoot,
         slotLock,
@@ -1405,6 +1410,7 @@ function runOwnedEnvironmentParkOperation(input, slotLockHandle = null) {
           readStartTicks: readStart,
         },
         deps,
+        boundNamespaceUid: input.boundNamespaceUid ?? null,
       }),
       d08Cleanup: makeD08HandoffCleanup({
         registryRoot: input.registryRoot,
@@ -1472,6 +1478,7 @@ function runOwnedEnvironmentParkOperation(input, slotLockHandle = null) {
     apiPark: deps.apiPark,
     apiParkTimeoutMs: deps.apiParkTimeoutMs,
     portOccupied: deps.portOccupied,
+    boundNamespaceUid: input.boundNamespaceUid ?? null,
     d08Run: deps.d08Run,
     execKubectl: deps.execKubectl,
     d08Clock: deps.d08Clock,
@@ -1960,7 +1967,13 @@ function d08Barrier({
  * doubt is a refusal. Ordinary v2 without D08 metadata proceeds only on a
  * positive disabled/absent inventory (enabled without metadata: no mutation).
  */
-function makeD08ParkBarrier({ registryRoot, slotLock, processDeps, deps }) {
+function makeD08ParkBarrier({
+  registryRoot,
+  slotLock,
+  processDeps,
+  deps,
+  boundNamespaceUid = null,
+}) {
   return ({ owner, session }) => {
     try {
       const run = d08Runner(deps, (args, opts) =>
@@ -1992,7 +2005,9 @@ function makeD08ParkBarrier({ registryRoot, slotLock, processDeps, deps }) {
         expected:
           held && held.phase !== 'disabled'
             ? { namespaceUid: held.namespaceUid, roles: held.roles }
-            : null,
+            : boundNamespaceUid && !held
+              ? { namespaceUid: boundNamespaceUid, roles: {} }
+              : null,
         registryRoot,
         slotLock,
       });
@@ -2008,7 +2023,7 @@ function makeD08ParkBarrier({ registryRoot, slotLock, processDeps, deps }) {
  * metadata: any positively classified layout bound to the recorded UID.
  * Unknown, foreign or partial-without-metadata is a refusal.
  */
-function makeD08ParkPreflight({ deps }) {
+function makeD08ParkPreflight({ deps, boundNamespaceUid = null }) {
   return ({ owner, session }) => {
     try {
       const run = d08Runner(deps, (args, opts) =>
@@ -2018,9 +2033,14 @@ function makeD08ParkPreflight({ deps }) {
       const lay = inspectD08Layout(
         owner,
         readD08Inventory(owner, { run }),
-        held?.namespaceUid ?? owner.resourceUids?.namespace ?? null,
+        boundNamespaceUid ??
+          held?.namespaceUid ??
+          owner.resourceUids?.namespace ??
+          null,
       );
       if (!lay.ok) return { ok: false, reason: lay.reason };
+      if (held && boundNamespaceUid && held.namespaceUid !== boundNamespaceUid)
+        return { ok: false, reason: 'namespace-uid-changed' };
       if (!held && lay.state !== 'absent' && lay.state !== 'disabled')
         return { ok: false, reason: `${lay.state}-without-metadata` };
       return { ok: true };
@@ -2334,9 +2354,12 @@ async function runScopedDevTiltLaunch(deps) {
       ];
     };
 
+    // Launch-bound namespace UID (first observed under the held lock).
+    let boundNamespaceUid = null;
     const parkInput = (reason) => ({
       worktree,
       owner: ownerRecord,
+      boundNamespaceUid,
       registryRoot,
       reason,
       workloadsTouched,
@@ -2413,7 +2436,7 @@ async function runScopedDevTiltLaunch(deps) {
     let d08Baseline = null;
     // First observed namespace UID is bound under the held lock when no prior
     // UID is recorded; every later read must equal it (replacement refuses).
-    let boundNamespaceUid =
+    boundNamespaceUid =
       session?.d08Fixture?.namespaceUid ??
       ownerRecord.resourceUids?.namespace ??
       null;
