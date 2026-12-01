@@ -13,6 +13,7 @@ import * as fixtureDb from './fixture-db.mjs';
 import * as sqlCases from './sql-cases.mjs';
 import * as nativeCases from './native-cases.mjs';
 import * as qualify from './qualify.mjs';
+import * as dc from './deadline-control.mjs';
 
 const here = (rel) => fileURLToPath(new URL(rel, import.meta.url));
 const require_ = createRequire(import.meta.url);
@@ -307,7 +308,14 @@ function fakeDeps(over = {}) {
       calls.journalOpen += 1;
       const j = fixtureDb.openResourceJournal(dir, `${sourceSha.slice(0, 12)}-${jn += 1}.ndjson`);
       calls.journals.push(j.path);
-      return { path: j.path, append: (e) => j.append(e), close: () => { const r = j.close(); return 'receipt' in over ? over.receipt : r; } };
+      return { path: j.path, append: (e) => {
+        const r = j.append(e);
+        // IF-E1-22: time that passes OUTSIDE any bounded phase (between groups), never inside a case, so no phase deadline is crossed.
+        if (e.event === 'group-result' && over.sqlGap && SQL_IDS.includes(e.id)) tm.clock.t += over.sqlGap;
+        if (e.event === 'group-start' && over.nativeGap && NATIVE_IDS.includes(e.id)) tm.clock.t += over.nativeGap;
+        over.onAppend?.(e, tm);
+        return r;
+      }, close: () => { const r = j.close(); over.onClose?.(tm); return 'receipt' in over ? over.receipt : r; } };
     },
     createSqlCases: () => { calls.createSql += 1; return sqlList; },
     createNativeCases: () => { calls.createNative += 1; return natList; },
@@ -440,7 +448,7 @@ test('a failing case FAILs with a static code only; message never surfaces', asy
 });
 
 test('ceiling: stops launching SQL groups when remaining ceiling is insufficient; records unrun; no PASS', async () => {
-  const f = fakeDeps({ sqlAdvance: 600_000 });
+  const f = fakeDeps({ sqlGap: 590_000 });
   const r = await runWith(f);
   assert.deepEqual(f.calls.runs, SQL_IDS.slice(0, 3));
   assert.equal(f.calls.acquireSql, 1 + 2 + 4);
@@ -452,7 +460,7 @@ test('ceiling: stops launching SQL groups when remaining ceiling is insufficient
 });
 
 test('ceiling: all SQL groups run but native has no remaining time -> every native group NOT RUN, nothing acquired', async () => {
-  const f = fakeDeps({ sqlAdvance: 250_000 });
+  const f = fakeDeps({ sqlGap: 245_000 });
   const r = await runWith(f);
   assert.equal(f.calls.runs.length, 7);
   assert.equal(f.calls.acquireNative, 0);
@@ -462,7 +470,7 @@ test('ceiling: all SQL groups run but native has no remaining time -> every nati
 });
 
 test('ceiling: native stops between groups when the next group worst case no longer fits; fixture still closed', async () => {
-  const f = fakeDeps({ sqlAdvance: 100_000, nativeAdvance: 450_000 });
+  const f = fakeDeps({ sqlGap: 100_000, nativeGap: 450_000 });
   const r = await runWith(f);
   assert.deepEqual(f.calls.runs, [...SQL_IDS, 'native-direct', 'native-read']);
   assert.deepEqual(r.unrun, ['native-unbound', 'native-replacement-replay', 'native-cancel']);
@@ -676,7 +684,7 @@ test('main exit codes: PASS 0, PARTIAL 3, FAIL 1, NOT RUN 1, REFUSED 2; parser n
   assert.equal(JSON.parse(lines.at(-1)).scope, 'sql');
   assert.equal(await run([...GOOD_ARGS, '--scope', 'native'], fakeDeps()), 3);
   assert.equal(await run(GOOD_ARGS, fakeDeps({ releaseResult: false })), 1);
-  assert.equal(await run(GOOD_ARGS, fakeDeps({ sqlAdvance: 600_000 })), 1);
+  assert.equal(await run(GOOD_ARGS, fakeDeps({ sqlGap: 590_000 })), 1);
   assert.equal(JSON.parse(lines.at(-1)).verdict, 'NOT RUN');
 });
 
@@ -806,8 +814,8 @@ async function composed(over = {}) {
     journal.append({ event: 'resource-intent', kind: 'postgres-docker', containerName: `name-${cid}` });
     deps.run('docker', ['create', `name-${cid}`]);
     if (over.hangAcquire) await new Promise(() => {});
-    if (over.lateAck) { await new Promise((res) => state.signal.addEventListener('abort', res, { once: true })); }
-    journal.append({ event: 'resource-acquired', ownerReceiptId: cid });
+    if (over.lateAck || over.lateAckSilent) { await new Promise((res) => state.signal.addEventListener('abort', res, { once: true })); }
+    if (!over.lateAckSilent) journal.append({ event: 'resource-acquired', ownerReceiptId: cid });
     const track = (kind, label, obj, method) => realFx.trackDisposable(registry, kind, label, obj, method);
     const ctx = Object.freeze({
       owned: Object.freeze({ kind: 'owned-fixture-db', database: 'fixture_db', databaseOid: 7, containerId: cid }), seeded: {}, historicalBefore: {}, prefix: { tags: [], next: 'x' },
@@ -958,19 +966,37 @@ test('liveDeps composition: unacknowledged acquisition that never returns is unr
   assert.ok(hidden.reasons.includes('unresolved-not-in-owned'));
 });
 
-test('liveDeps composition: acquisition acknowledged only after the abort (late) is journaled late-acquired and cleaned only via its owner receipt', async () => {
+test('liveDeps composition: acknowledgment journaled inside [D,G) is the single acknowledgment; cleanup reuses that exact ID (no late-acquired alias) via its owner receipt', async () => {
+  // IF-E1-22: the former expectation (a late-acquired event for an ack already recorded through the facade) is contradicted by the
+  // single-acknowledgment rule; the facade-recorded resource-acquired inside grace is the one lifecycle acknowledgment.
   const c = await composed({ lateAck: true });
   const r = await c.run('sql');
   assert.equal(r.verdict, 'FAIL'); assert.equal(r.cases[0].code, 'group-timeout');
   const recs = readJournal(r.journal.path);
-  const iLate = recs.findIndex((x) => x.event === 'late-acquired'); const iRel = recs.findIndex((x) => x.event === 'resource-released');
-  assert.ok(iLate > 0 && iRel > iLate);
-  assert.equal(recs[iLate].ownerReceiptId, 'cid-1');
+  const acks = recs.filter((x) => x.event === 'resource-acquired' || x.event === 'late-acquired');
+  assert.deepEqual(acks.map((x) => [x.event, x.resourceId, x.ownerReceiptId]), [['resource-acquired', 'sql/migrations-roles/roles/postgres', 'cid-1']]);
+  const iAck = recs.findIndex((x) => x.event === 'resource-acquired'); const iRel = recs.findIndex((x) => x.event === 'resource-released');
+  assert.ok(iAck > 0 && iRel > iAck);
+  assert.equal(recs.some((x) => x.event === 'late-acquired'), false);
   assert.deepEqual(c.docker.filter((d) => d[1] === 'rm'), [['docker', 'rm', '-f', 'cid-1']]);
   assert.deepEqual(r.owned, []);
   assert.equal(c.probes.sql.length, 0, 'the case never ran on a late fixture');
   const v = qualify.verifyJournalCorrespondence(r, r.journal.path);
   assert.ok(!v.reasons.includes('resource-lifecycle-invalid') && !v.reasons.includes('resource-unreleased'), v.reasons.join(','));
+});
+
+test('liveDeps composition: a genuinely first exact acknowledgment visible only in the late return is journaled late-acquired once and cleaned via its owner receipt', async () => {
+  const c = await composed({ lateAckSilent: true });
+  const r = await c.run('sql');
+  assert.equal(r.verdict, 'FAIL'); assert.equal(r.cases[0].code, 'group-timeout');
+  const recs = readJournal(r.journal.path);
+  const iLate = recs.findIndex((x) => x.event === 'late-acquired'); const iRel = recs.findIndex((x) => x.event === 'resource-released');
+  assert.ok(iLate > 0 && iRel > iLate);
+  assert.deepEqual([recs[iLate].resourceId, recs[iLate].ownerReceiptId], ['sql/migrations-roles/roles/postgres', 'cid-1']);
+  assert.equal(recs.filter((x) => x.event === 'late-acquired' || x.event === 'resource-acquired').length, 1);
+  assert.deepEqual(c.docker.filter((d) => d[1] === 'rm'), [['docker', 'rm', '-f', 'cid-1']]);
+  assert.deepEqual(r.owned, []);
+  assert.equal(qualify.verifyJournalCorrespondence(r, r.journal.path).reasons.includes('resource-lifecycle-invalid'), false);
 });
 
 test('liveDeps composition: a hanging case is aborted (abort observed), the SQL fixture is released, and the next group waits for settlement', async () => {
@@ -1231,7 +1257,7 @@ test('cleanup failure of a middle segment is never PASS, records the owned resou
 });
 
 test('insufficient remaining time between segments: the partially executed group is journaled NOT RUN, never PASS, no later acquisition', async () => {
-  const f = fakeDeps({ sqlAdvance: 0, segAdvance: 0, runResult: (id, ctl, calls, seg) => { if (id === 'composite-budgets' && seg === 'account-evolution') f.tm.clock.t += 1_700_000; } });
+  const f = fakeDeps({ sqlAdvance: 0, segAdvance: 0, onAppend: (e, tm) => { if (e.event === 'segment-result' && e.id === 'account-evolution') tm.clock.t += 1_700_000; } });
   const r = await runWith(f);
   assert.equal(r.verdict, 'NOT RUN'); assert.equal(r.code, 'ceiling-insufficient');
   const row = r.cases.find((c) => c.id === 'composite-budgets');
@@ -2015,4 +2041,221 @@ test('IF-E1-21 T03 source: wrongRoleOrDatabase no longer connects to another dat
   assert.ok(/createUsageCustody\(wrongRoleHandle/.test(body) && /closers\.push/.test(body) && /not-authorized/.test(body));
   assert.equal(Object.values(qualify.SQL_SEGMENT_IDS).reduce((n, v) => n + v.length, 0), 25);
   assert.equal(sqlCases.createSqlCases({}).length, 7);
+});
+
+// ---------------------------------------------------------------- IF-E1-22 T01: absolute deadline, phase fence, elapsed receipt (actual runner, injected clock)
+const SQLIN = { ...INPUT, scope: 'sql' };
+/** First SQL fixture: intent, optional ack, a release with controllable clock movement. Later fixtures are never reached (a failure stops SQL). */
+function fixtureOver(f, o = {}) {
+  return async (adm, ctl) => {
+    const calls = f.calls;
+    calls.jr = ctl.journal;
+    ctl.journal.append({ event: 'resource-intent', kind: 'postgres-docker' });
+    o.beforeAck?.(f, ctl);
+    if (o.ackThrows) { try { ctl.journal.append({ event: 'resource-acquired', ownerReceiptId: 'c1' }); } catch (e) { calls.ackErr = e.code; throw e; } }
+    else if (!o.noAck) ctl.journal.append({ event: 'resource-acquired', ownerReceiptId: 'c1' });
+    o.afterAck?.(f, ctl);
+    calls.active += 1;
+    return { ownerReceiptId: o.returnId ?? 'c1', q() {}, release: async (rctl) => { calls.released += 1; calls.releaseCtl = rctl; o.inRelease?.(f); calls.active -= 1; return o.releaseValue ?? true; } };
+  };
+}
+const adv = (f, n) => { f.tm.clock.t += n; };
+const firedAny = (f) => f.tm.timers.some((t) => t.fired);
+const row0 = (r) => r.cases[0];
+
+test('IF-E1-22 phase: deadline timer is armed before the case is invoked, at the absolute bound', async () => {
+  let seen = null;
+  const f = fakeDeps({ runResult: (id, ctl) => { if (id === 'migrations-roles' && seen === null) seen = { ms: f.tm.pending().filter((t) => t.ms === 120_000).length, d: ctl.deadlineMs, g: ctl.cleanupDeadlineMs, now: ctl.now(), owns: ctl.owns() }; } });
+  await runWith(f, SQLIN);
+  assert.equal(seen.ms, 1, 'a 120 s timer was already pending when the case ran');
+  assert.deepEqual([seen.g - seen.d, seen.owns, typeof seen.now], [10_000, true, 'number']);
+});
+
+test('IF-E1-22 phase: normal completion before D succeeds; completion exactly at D or after (no timer fired) is a late timeout, never PASS', async () => {
+  const ok = fakeDeps({ sqlAdvance: 0, runResult: (id) => { if (id === 'migrations-roles') adv(ok, 119_999); } });
+  assert.equal(statuses(await runWith(ok, SQLIN))['migrations-roles'], 'PASS');
+  for (const [n, mode] of [[120_000, 'fulfilled'], [125_000, 'fulfilled'], [125_000, 'rejected']]) {
+    const f = fakeDeps({ sqlAdvance: 0, runResult: (id) => { if (id !== 'migrations-roles') return; adv(f, n); if (mode === 'rejected') throw Object.assign(new Error('x'), { code: 'case-failed' }); return { ok: 1 }; } });
+    const r = await runWith(f, SQLIN);
+    assert.equal(firedAny(f), false, 'neither the deadline nor the grace timer ever fired');
+    assert.deepEqual(row0(r), { id: 'migrations-roles', status: 'FAIL', code: 'group-timeout' }, `${n}/${mode}`);
+    assert.equal(r.verdict, 'FAIL');
+    assert.equal(f.calls.released, 1, 'D<=t<G: settled, cleanup allowed -> fresh owner release');
+    assert.deepEqual(r.owned, []);
+    assert.deepEqual(f.calls.runs, ['migrations-roles'], 'no next group');
+  }
+});
+
+test('IF-E1-22 phase: completion at or after G with both timers starved gets no cleanup, retains the owner receipt, and cannot alter the verdict', async () => {
+  for (const mode of ['fulfilled', 'rejected']) {
+    const f = fakeDeps({ sqlAdvance: 0, runResult: (id) => { if (id !== 'migrations-roles') return; adv(f, 130_000); if (mode === 'rejected') throw new Error('x'); } });
+    const r = await runWith(f, SQLIN);
+    assert.equal(firedAny(f), false);
+    assert.equal(row0(r).code, 'group-timeout');
+    assert.equal(f.calls.released, 0, 'no automatic cleanup after absolute grace');
+    assert.deepEqual(r.owned.map((o) => [o.resourceId, o.ownerReceiptId, o.state]), [['sql/migrations-roles/roles', 'c1', 'unresolved']]);
+    assert.equal(r.verdict, 'FAIL'); assert.equal(r.code, 'cleanup-ambiguous');
+    assert.equal(qualify.verifyJournalCorrespondence(r, r.journal.path).ok, true);
+  }
+});
+
+test('IF-E1-22 phase: obsolete facade callbacks before finalization and after seal cannot mutate custody or the journal', async () => {
+  // the default fake fixture does not keep the facade: capture through a dedicated fixture
+  const g = fakeDeps({ sqlAdvance: 0, acquireSql: null, runResult: (id) => { if (id === 'migrations-roles') adv(g, 130_000); } });
+  g.deps.fixtures.acquireSql = fixtureOver(g);
+  const rg = await runWith(g, SQLIN);
+  const jBefore = readFileSync(rg.journal.path, 'utf8');
+  for (const rec of [{ event: 'resource-released' }, { event: 'resource-acquired', ownerReceiptId: 'zzz' }, { event: 'resource-unresolved' }]) {
+    assert.throws(() => g.calls.jr.append(rec), (e) => e.code === 'group-timeout');
+    assert.throws(() => g.calls.jr.child('x').append(rec), (e) => e.code === 'group-timeout');
+  }
+  assert.equal(readFileSync(rg.journal.path, 'utf8'), jBefore, 'journal bytes unchanged after fence and seal');
+  assert.deepEqual(rg.custody.map((c) => [c.state, c.ownerReceiptId]), [['unresolved', 'c1']]);
+  // fenced before finalization: the interval between the timeout rejection and finalization is closed too (the case already crossed G)
+  assert.equal(qualify.verifyJournalCorrespondence(rg, rg.journal.path).ok, true);
+});
+
+test('IF-E1-22 phase: invalid or backward clock terminates coherently, never PASS, null elapsed, no orphan promise', async () => {
+  for (const bad of [Number.NaN, -1, Number.POSITIVE_INFINITY, 'x']) {
+    const f = fakeDeps({ sqlAdvance: 0, runResult: (id) => { if (id === 'migrations-roles') f.tm.clock.t = bad; } });
+    const r = await runWith(f, SQLIN);
+    assert.equal(r.verdict, 'FAIL'); assert.equal(r.code, 'clock-invalid');
+    assert.equal(row0(r).code, 'clock-invalid');
+    assert.deepEqual([r.elapsedMs, r.finishedElapsedMs], [null, null]);
+    assert.equal(f.calls.released, 0, 'no cleanup authority under an invalid clock');
+    assert.deepEqual(f.calls.runs, ['migrations-roles']);
+    assert.ok(statuses(r)['historical-import'] === 'NOT RUN');
+  }
+  // backward after a valid advance
+  const b = fakeDeps({ sqlAdvance: 0, runResult: (id) => { if (id === 'migrations-roles') adv(b, -10); } });
+  b.tm.clock.t = 1000;
+  const rb = await runWith(b, SQLIN);
+  assert.equal(rb.code, 'clock-invalid');
+  // invalid at run entry: REFUSED before any adapter
+  const e = fakeDeps(); e.tm.clock.t = Number.NaN;
+  const re = await runWith(e, SQLIN);
+  assert.deepEqual([re.verdict, re.code, e.calls.createSql, e.calls.journalOpen], ['REFUSED', 'clock-invalid', 0, 0]);
+});
+
+test('IF-E1-22 phase: late release inside grace confirms owner disposition but never qualifies; at/after G it stays unresolved', async () => {
+  const late = fakeDeps({ sqlAdvance: 0 });
+  late.deps.fixtures.acquireSql = fixtureOver(late, { inRelease: (f) => adv(f, 35_000) });
+  const r = await runWith(late, SQLIN);
+  assert.deepEqual(row0(r), { id: 'migrations-roles', status: 'FAIL', code: 'group-timeout' });
+  assert.deepEqual(r.owned, []);
+  assert.equal(r.custody[0].state, 'released');
+  assert.equal(r.verdict, 'FAIL');
+  const lost = fakeDeps({ sqlAdvance: 0 });
+  lost.deps.fixtures.acquireSql = fixtureOver(lost, { inRelease: (f) => adv(f, 45_000) });
+  const rl = await runWith(lost, SQLIN);
+  assert.equal(rl.custody[0].state, 'unresolved');
+  assert.deepEqual(rl.owned.map((o) => o.ownerReceiptId), ['c1']);
+  assert.equal(rl.verdict, 'FAIL');
+  const falsy = fakeDeps({ sqlAdvance: 0 });
+  falsy.deps.fixtures.acquireSql = fixtureOver(falsy, { inRelease: (f) => adv(f, 35_000), releaseValue: false });
+  assert.equal((await runWith(falsy, SQLIN)).owned.length, 1, 'a late false release is never disposition evidence');
+});
+
+test('IF-E1-22 phase: acquisition acknowledged in [D,G) uses fresh bounded owner cleanup; at/after G only a reconciliation-only hint', async () => {
+  const within = fakeDeps({ sqlAdvance: 0 });
+  within.deps.fixtures.acquireSql = fixtureOver(within, { beforeAck: (f) => adv(f, 65_000) });
+  const r = await runWith(within, SQLIN);
+  assert.equal(row0(r).code, 'group-timeout');
+  assert.equal(within.calls.released, 1);
+  assert.deepEqual([r.owned, r.lateObservations], [[], []]);
+  assert.equal(within.calls.releaseCtl.cleanupDeadlineMs <= 60_000 + 10_000 + 30_000 + 10_000, true);
+  assert.equal(readJournal(r.journal.path).filter((x) => x.event === 'resource-acquired').length, 1, 'single acknowledgment');
+  assert.equal(qualify.verifyJournalCorrespondence(r, r.journal.path).ok, true);
+
+  // acknowledgment callback first observed at/after G: hint only, no lifecycle transition, no cleanup
+  const g = fakeDeps({ sqlAdvance: 0 });
+  g.deps.fixtures.acquireSql = fixtureOver(g, { beforeAck: (f) => adv(f, 71_000), ackThrows: true });
+  const rg = await runWith(g, SQLIN);
+  assert.equal(g.calls.released, 0);
+  assert.deepEqual(rg.lateObservations, [{ resourceId: 'sql/migrations-roles/roles', ownerReceiptId: 'c1', reconciliationOnly: true }]);
+  assert.deepEqual(rg.owned.map((o) => [o.state, o.ownerReceiptId]), [['unresolved-intent', null]]);
+  assert.equal(readJournal(rg.journal.path).some((x) => x.event === 'resource-acquired'), false);
+  assert.equal(readJournal(rg.journal.path).filter((x) => x.event === 'late-observed').length, 1);
+  assert.equal(qualify.verifyJournalCorrespondence(rg, rg.journal.path).ok, true);
+
+  // fulfilled return observed at/after G with no earlier acknowledgment: hint only, no release
+  const h = fakeDeps({ sqlAdvance: 0 });
+  h.deps.fixtures.acquireSql = fixtureOver(h, { noAck: true, afterAck: (f) => adv(f, 71_000), returnId: 'c9' });
+  const rh = await runWith(h, SQLIN);
+  assert.equal(h.calls.released, 0);
+  assert.deepEqual(rh.lateObservations.map((x) => x.ownerReceiptId), ['c9']);
+  assert.equal(rh.owned[0].ownerReceiptId, null);
+
+  // a late return that matches an already-acknowledged ID adds no second acknowledgment and no hint at G
+  const k = fakeDeps({ sqlAdvance: 0 });
+  k.deps.fixtures.acquireSql = fixtureOver(k, { afterAck: (f) => adv(f, 71_000) });
+  const rk = await runWith(k, SQLIN);
+  assert.deepEqual([rk.lateObservations, rk.owned.map((o) => [o.state, o.ownerReceiptId]), k.calls.released], [[], [['unresolved', 'c1']], 0]);
+
+  // contradictory late return (different ID than the published one) is never adopted or cleaned
+  const x = fakeDeps({ sqlAdvance: 0 });
+  x.deps.fixtures.acquireSql = fixtureOver(x, { beforeAck: (f) => adv(f, 65_000), returnId: 'other' });
+  const rx = await runWith(x, SQLIN);
+  assert.equal(x.calls.released, 0);
+  assert.deepEqual(rx.owned.map((o) => o.ownerReceiptId), ['c1']);
+});
+
+test('IF-E1-22 ceiling: all group rows green but finalization/overall late => FAIL ceiling-exceeded; forged elapsed refused', async () => {
+  const a = fakeDeps({ onAppend: (e, tm) => { if (e.event === 'group-result' && e.id === 'native-cancel') tm.clock.t += 1_800_000; } });
+  const ra = await runWith(a);
+  assert.ok(ra.cases.every((c) => c.status === 'PASS'));
+  assert.deepEqual([ra.verdict, ra.code], ['FAIL', 'ceiling-exceeded']);
+  assert.ok(ra.elapsedMs >= 1_800_000 && ra.finishedElapsedMs >= ra.elapsedMs);
+
+  const b = fakeDeps({ onClose: (tm) => { tm.clock.t += 1_800_000; } });
+  const rb = await runWith(b);
+  assert.ok(rb.cases.every((c) => c.status === 'PASS'));
+  assert.ok(rb.elapsedMs < 1_800_000 && rb.finishedElapsedMs >= 1_800_000);
+  assert.deepEqual([rb.verdict, rb.code], ['FAIL', 'ceiling-exceeded']);
+  assert.equal(rb.cases.length, 12, 'actual rows retained');
+
+  const ok = fakeDeps(); const r = await runWith(ok);
+  assert.equal(r.verdict, 'PASS');
+  assert.ok(Number.isInteger(r.elapsedMs) && r.elapsedMs >= 0 && r.finishedElapsedMs >= r.elapsedMs);
+  assert.equal(readJournal(r.journal.path).at(-1).elapsedMs, r.elapsedMs);
+  assert.deepEqual(readJournal(r.journal.path).at(-1).lateObservations, []);
+  const reasons = (res, mut) => qualify.verifyJournalCorrespondence(res, mut ? rewriteJournal(r.journal.path, mut) : r.journal.path).reasons;
+  assert.ok(reasons({ ...r, elapsedMs: r.elapsedMs + 1 }).includes('final-elapsed-mismatch'));
+  assert.ok(reasons({ ...r, elapsedMs: 1.5 }).includes('final-elapsed-mismatch'));
+  assert.ok(reasons({ ...r, elapsedMs: undefined }).includes('final-elapsed-mismatch'));
+  const forge = (v) => (recs) => { recs[recs.length - 1] = { ...recs[recs.length - 1], elapsedMs: v }; };
+  assert.ok(reasons(r, forge(r.elapsedMs + 5)).includes('final-elapsed-mismatch'));
+  assert.ok(reasons({ ...r, elapsedMs: 1_800_000 }, forge(1_800_000)).includes('final-elapsed-exceeds-ceiling'));
+  assert.ok(reasons({ ...r, lateObservations: [{ resourceId: 'x', ownerReceiptId: 'y', reconciliationOnly: true }] }).includes('final-late-observations-mismatch'));
+  assert.ok(reasons(r, (recs) => { recs.splice(-1, 0, { event: 'late-observed', resourceId: 'x', ownerReceiptId: 'y', reconciliationOnly: true }); }).includes('late-observed-journal-mismatch'));
+});
+
+test('IF-E1-22 control ABI: deadline-control checkDeadline/remaining/derive/clock reader', () => {
+  const ac = new AbortController(); let t = 100;
+  const ctl = { signal: ac.signal, deadlineMs: 200, now: () => t, cleanupDeadlineMs: 210, owns: () => true };
+  assert.equal(dc.checkDeadline(ctl), 100);
+  assert.equal(dc.remainingDeadlineMs(ctl), 100);
+  t = 150.5; assert.equal(dc.remainingDeadlineMs(ctl), 49);
+  t = 199.5; assert.equal(code(() => dc.remainingDeadlineMs(ctl)), 'group-timeout', 'floor to zero is expired, never an unbounded zero timeout');
+  t = 200; assert.equal(code(() => dc.checkDeadline(ctl)), 'group-timeout');
+  assert.equal(code(() => dc.remainingDeadlineMs(ctl)), 'group-timeout');
+  t = 150; ac.abort(); assert.equal(code(() => dc.checkDeadline(ctl)), 'aborted');
+  assert.equal(code(() => dc.checkDeadline({ ...ctl, signal: null, now: () => Number.NaN })), 'clock-invalid');
+  assert.equal(code(() => dc.checkDeadline({ ...ctl, signal: null, owns: () => false })), 'group-timeout');
+  assert.equal(code(() => dc.checkDeadline({ ...ctl, signal: null, deadlineMs: Number.NaN })), 'group-timeout');
+  assert.equal(dc.checkDeadline(null), null);
+  assert.equal(dc.remainingDeadlineMs(undefined), Infinity);
+  const live = { ...ctl, signal: new AbortController().signal };
+  t = 205;
+  const d = dc.deriveCleanupControl(live, 30_000);
+  assert.deepEqual([d.control.deadlineMs, d.control.cleanupDeadlineMs, d.control.now === live.now, d.control.owns === live.owns], [210, 210, true, true]);
+  assert.notEqual(d.control.signal, live.signal);
+  d.abort(); assert.equal(d.control.signal.aborted, true); assert.equal(live.signal.aborted, false);
+  t = 210; assert.equal(code(() => dc.deriveCleanupControl(live, 10)), 'group-timeout');
+  t = 205; assert.equal(code(() => dc.deriveCleanupControl({ ...live, owns: () => false }, 10)), 'group-timeout');
+  const rd = dc.createClockReader(() => t);
+  assert.equal(rd.now(), 205); t = 100;
+  assert.equal(rd.sample(), null); t = 300;
+  assert.equal(rd.sample(), null, 'latched: a later good sample does not repair it');
+  assert.equal(code(() => rd.now()), 'clock-invalid');
 });
