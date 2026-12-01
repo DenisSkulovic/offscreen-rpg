@@ -4,6 +4,7 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { NarrativeFlow } from './narrative-flow';
+import { NarrativePassage } from './narrative-passage';
 import { StoryFrame } from './story-frame';
 
 const frameProps = {
@@ -14,6 +15,60 @@ const frameProps = {
   journal: <h2>Saved passage</h2>,
   intentions: [{ id: 'ask', label: 'Ask who sent the visitor' }],
 };
+
+describe('reusable leaf opt-ins (PX-E1-08)', () => {
+  const heading = () => screen.getByRole('heading', { name: 'T' });
+
+  it('keeps legacy arrival by default and suppresses it only on opt-in', () => {
+    const view = (id: string, suppress?: boolean) => (
+      <NarrativeFlow
+        passageId={id}
+        title="T"
+        paragraphs={['One.', 'Two.']}
+        suppressArrival={suppress}
+      />
+    );
+    const { rerender } = render(view('a'));
+    rerender(view('b'));
+    expect(heading()).toHaveAttribute('data-passage-enter', 'true');
+    expect(heading()).not.toHaveAttribute('tabindex');
+    rerender(view('c', true));
+    expect(heading()).toHaveAttribute('data-passage-enter', 'false');
+    expect(screen.getAllByText(/One\.|Two\./)).toHaveLength(2);
+  });
+
+  it('exposes a heading ref and focus target on NarrativePassage only when asked', () => {
+    const ref = { current: null as HTMLHeadingElement | null };
+    const { rerender } = render(
+      <NarrativePassage
+        passageId="a"
+        title="T"
+        paragraphs={['One.']}
+        identity="s:a"
+        arrival="fade"
+      />,
+    );
+    expect(heading()).not.toHaveAttribute('tabindex');
+    rerender(
+      <NarrativePassage
+        passageId="b"
+        title="T"
+        paragraphs={['One.']}
+        identity="s:b"
+        arrival="fade"
+        suppressArrival
+        headingRef={ref}
+        headingFocusable
+      />,
+    );
+    expect(ref.current).toBe(heading());
+    expect(heading()).toHaveAttribute('tabindex', '-1');
+    expect(document.querySelector('[data-passage-id="b"]')).toHaveAttribute(
+      'data-arrival',
+      'none',
+    );
+  });
+});
 
 describe('motion language (UI08)', () => {
   it('marks a new passage id and ignores a same-id refresh', () => {
