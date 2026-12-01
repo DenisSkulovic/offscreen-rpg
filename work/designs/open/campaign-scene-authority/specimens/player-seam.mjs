@@ -66,9 +66,11 @@ test('collection uses stable opening key across admission, with no cross-owner r
 test('current selector version and fresh eligibility are distinct; history never executable',()=>{
   const head={sceneId:id(3),sequence:1,parentSceneId:null,title:'Scene'};
   const snap={campaignId:id(2),viewVersion:3,head,activeOperation:null};
-  const current=(before,after,grant)=>{assert.deepEqual(before,after);return {viewVersion:after.viewVersion,canChoose:grant&&after.activeOperation===null&&after.head.sequence<2048}};
-  assert.deepEqual(current(snap,snap,true),{viewVersion:3,canChoose:true});
-  assert.deepEqual(current(snap,snap,false),{viewVersion:3,canChoose:false});
+  const current=(before,after,grant,read=true,write=true)=>{assert.deepEqual(before,after);assert.ok(read);return {viewVersion:after.viewVersion,head:after.head,canChoose:write&&grant&&after.activeOperation===null&&after.head.sequence<2048}};
+  assert.deepEqual(current(snap,snap,true),{viewVersion:3,head,canChoose:true});
+  assert.deepEqual(current(snap,snap,false),{viewVersion:3,head,canChoose:false});
+  assert.deepEqual(current(snap,snap,true,true,false),{viewVersion:3,head,canChoose:false});
+  assert.throws(()=>current(snap,snap,true,false,true));
   assert.throws(()=>current(snap,{...snap,viewVersion:4},true));
   const rejected={...r('rejected',5,{reason:'execution-rejected'}),kind:'decision'};const held={...snap,activeOperation:rejected};
   assert.equal(current(held,held,true).canChoose,false);
