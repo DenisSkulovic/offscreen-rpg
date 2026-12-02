@@ -24,6 +24,10 @@ import {
   validateApiFoundationWorkerBinding,
 } from './dev-api-foundation.mjs';
 import {
+  readD08SelectionFile,
+  validateD08SessionFixture,
+} from './d08-fixture.mjs';
+import {
   allocateIndependentEnvironment,
   getDefaultEnvironment,
   getEnvironment,
@@ -55,7 +59,11 @@ export const AGENT_COMMANDS = Object.freeze([
 ]);
 
 /** Explicit API-foundation operator verbs (API-E1-16 T03); no flags, Pod or URL selection. */
-export const API_COMMANDS = Object.freeze(['api-submit', 'api-reconcile', 'api-get']);
+export const API_COMMANDS = Object.freeze([
+  'api-submit',
+  'api-reconcile',
+  'api-get',
+]);
 const isOperatorCommand = (value) =>
   AGENT_COMMANDS.includes(value) || API_COMMANDS.includes(value);
 
@@ -177,6 +185,8 @@ export function parseDevCliArgs(argv) {
   let apiOptIn = false;
   /** @type {string | null} */
   let apiReplicas = null;
+  /** @type {string | null} */
+  let d08FixtureFile = null;
   /** @type {string[]} */
   const positionals = [];
   for (let index = 0; index < args.length; index += 1) {
@@ -189,6 +199,23 @@ export function parseDevCliArgs(argv) {
           '--agent-worker was provided more than once.',
         );
       optIn = true;
+      continue;
+    }
+    if (arg === '--d08-fixture-file') {
+      const value = args[index + 1];
+      if (!value || !isAbsolute(value)) {
+        throw refusal(
+          'invalid-arguments',
+          '--d08-fixture-file requires an absolute path.',
+        );
+      }
+      if (d08FixtureFile !== null)
+        throw refusal(
+          'conflicting-arguments',
+          '--d08-fixture-file was provided more than once.',
+        );
+      d08FixtureFile = value;
+      index += 1;
       continue;
     }
     if (arg === '--api-foundation') {
@@ -287,6 +314,32 @@ export function parseDevCliArgs(argv) {
   if (command === 'attach' && !instance) {
     throw refusal('invalid-arguments', 'dev:attach requires --instance.');
   }
+  if (d08FixtureFile !== null) {
+    if (command !== 'up' || sawCommand) {
+      throw refusal(
+        'invalid-arguments',
+        '--d08-fixture-file is accepted only for up.',
+      );
+    }
+    if (!instance) {
+      throw refusal(
+        'invalid-arguments',
+        '--d08-fixture-file requires --instance.',
+      );
+    }
+    if (
+      optIn ||
+      apiOptIn ||
+      replicas !== null ||
+      memory !== null ||
+      apiReplicas !== null
+    ) {
+      throw refusal(
+        'conflicting-arguments',
+        '--d08-fixture-file does not accept optional Worker or API flags.',
+      );
+    }
+  }
   const agentWorker = buildAgentWorkerSelection(
     { optIn, replicas, memory },
     command,
@@ -299,6 +352,7 @@ export function parseDevCliArgs(argv) {
   const parsed = /** @type {Record<string, unknown>} */ ({ command, instance });
   if (agentWorker) parsed.agentWorker = agentWorker;
   if (apiFoundation) parsed.apiFoundation = apiFoundation;
+  if (d08FixtureFile !== null) parsed.d08FixtureFile = d08FixtureFile;
   if (AGENT_COMMANDS.includes(command)) {
     if (!instance) {
       throw refusal('invalid-arguments', `${command} requires --instance.`);
@@ -348,7 +402,7 @@ export function parseDevCliArgs(argv) {
       runUuid: positionals[1] ?? null,
     });
   }
-  return /** @type {{ command: string, instance: string | null, agentWorker?: ReturnType<typeof buildAgentWorkerSelection>, apiFoundation?: ReturnType<typeof buildApiFoundationSelection>, agentArgs?: { uuid: string, runUuid: string | null }, apiArgs?: { uuid: string, runUuid: string | null } }} */ (
+  return /** @type {{ command: string, instance: string | null, agentWorker?: ReturnType<typeof buildAgentWorkerSelection>, apiFoundation?: ReturnType<typeof buildApiFoundationSelection>, d08FixtureFile?: string, agentArgs?: { uuid: string, runUuid: string | null }, apiArgs?: { uuid: string, runUuid: string | null } }} */ (
     parsed
   );
 }
@@ -392,6 +446,7 @@ function defaultFromEitherRegistry(registryRoot, checkout) {
  *   instance: string | null,
  *   agentWorker?: { enabled: true, replicas: 1 | 2, memoryProfile: 'lean' | 'fallback' } | null,
  *   apiFoundation?: { enabled: true, replicas: 1 | 3 } | null,
+ *   d08FixtureFile?: string | null,
  *   worktree: string,
  *   registryRoot: string,
  *   allocate?: typeof allocateIndependentEnvironment,
@@ -399,6 +454,7 @@ function defaultFromEitherRegistry(registryRoot, checkout) {
  * }} input
  */
 export function resolveDevEnvironmentSelection(input) {
+  if (input.d08FixtureFile) return resolveD08Selection(input);
   const selected = resolveBaseSelection(input);
   const agentWorker = input.agentWorker ?? null;
   const apiFoundation = input.apiFoundation ?? null;
@@ -438,6 +494,51 @@ export function resolveDevEnvironmentSelection(input) {
     return { ...selected, agentWorker, apiFoundation };
   }
   return { ...selected, agentWorker };
+}
+
+/**
+ * Validates the D08 route before resolveBaseSelection (which can allocate);
+ * no mutation here. Parked/process/lease proof remains lifecycle's.
+ *
+ * @param {Parameters<typeof resolveDevEnvironmentSelection>[0]} input
+ */
+function resolveD08Selection(input) {
+  if (
+    input.command !== 'up' ||
+    !input.instance ||
+    input.agentWorker ||
+    input.apiFoundation
+  ) {
+    throw refusal(
+      'd08-fixture-command',
+      '--d08-fixture-file is accepted only for up of an explicit attached slot without optional roles.',
+    );
+  }
+  if (readRegistryJson(input.registryRoot)?.version !== 2) {
+    throw refusal(
+      'd08-fixture-registry-version',
+      '--d08-fixture-file requires registry v2.',
+    );
+  }
+  const selected = resolveBaseSelection({ ...input, d08FixtureFile: null });
+  if (
+    selected.action !== 'up' ||
+    selected.allocatedNew ||
+    selected.allocatedDefault ||
+    !selected.record ||
+    selected.record.worktreePath === null ||
+    selected.record.worktreePath === undefined
+  ) {
+    throw refusal(
+      'd08-fixture-command',
+      '--d08-fixture-file is accepted only for up of an explicit attached slot.',
+    );
+  }
+  const d08Fixture = readD08SelectionFile(
+    input.d08FixtureFile,
+    selected.record.slotId,
+  );
+  return { ...selected, d08Fixture };
 }
 
 /** @param {Parameters<typeof resolveDevEnvironmentSelection>[0]} input */
@@ -761,7 +862,8 @@ export function retainedApiFoundationSelection(owner, session = null) {
   if (!owner || owner.apiFoundation === undefined) return null;
   if (owner.apiFoundation === null) return null;
   const record = validateApiFoundationRecord(owner.apiFoundation);
-  const selectedUid = /** @type {any} */ (session?.apiFoundation)?.deploymentUid;
+  const selectedUid = /** @type {any} */ (session?.apiFoundation)
+    ?.deploymentUid;
   return {
     record,
     selected:
@@ -804,7 +906,10 @@ const CANONICAL_TICKS = /^(0|[1-9][0-9]*)$/;
 const isPlainObject = (/** @type {unknown} */ v) =>
   !!v && typeof v === 'object' && !Array.isArray(v);
 
-const sameKeys = (/** @type {object} */ value, /** @type {string[]} */ keys) => {
+const sameKeys = (
+  /** @type {object} */ value,
+  /** @type {string[]} */ keys,
+) => {
   const actual = Object.keys(value).sort();
   return actual.length === keys.length && actual.every((k, i) => k === keys[i]);
 };
@@ -907,17 +1012,24 @@ export function validatePendingSpawn(session, owner = null) {
  *
  * @param {string} sessionRoot
  * @param {string} slotId
- * @returns {{ state: 'missing' } | { state: 'present', session: Record<string, any>, pending: boolean } | { state: 'unreadable' | 'corrupt', reason: string }}
+ * @returns {{ state: 'missing' } | { state: 'present', session: Record<string, any>, pending: boolean, rawText: string } | { state: 'unreadable' | 'corrupt', reason: string }}
  */
 export function readEnvironmentSessionState(sessionRoot, slotId) {
   const file = environmentSessionPath(sessionRoot, slotId);
-  let text;
+  let bytes;
   try {
-    text = readFileSync(file, 'utf8');
+    bytes = readFileSync(file);
   } catch (error) {
     if (/** @type {{ code?: unknown }} */ (error)?.code === 'ENOENT')
       return { state: 'missing' };
     return { state: 'unreadable', reason: 'session-unreadable' };
+  }
+  let text;
+  try {
+    // Invalid UTF-8 is corrupt, never silently replaced.
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return { state: 'corrupt', reason: 'session-corrupt' };
   }
   try {
     const data = JSON.parse(text);
@@ -927,7 +1039,8 @@ export function readEnvironmentSessionState(sessionRoot, slotId) {
     validateSessionApiFoundation(data.apiFoundation, slotId);
     const pending = hasPendingSpawn(data);
     if (pending) validatePendingSpawn(data);
-    return { state: 'present', session: data, pending };
+    validateD08SessionFixture(data);
+    return { state: 'present', session: data, pending, rawText: text };
   } catch {
     return { state: 'corrupt', reason: 'session-corrupt' };
   }
@@ -957,6 +1070,7 @@ export function writeEnvironmentSession(sessionRoot, session) {
   validateSessionApiFoundation(session.apiFoundation, slotId);
   if (hasPendingSpawn(session))
     validatePendingSpawn(/** @type {Record<string, any>} */ (session));
+  validateD08SessionFixture(session);
   const file = environmentSessionPath(sessionRoot, slotId);
   writeDevSessionJsonAtomically(file, session);
 }
@@ -970,8 +1084,14 @@ export function writeEnvironmentSession(sessionRoot, session) {
  *
  * @param {string} sessionRoot
  * @param {Record<string, unknown>} session
- * @param {{ replacePendingAttemptId?: string | null }} [options]
- * @returns {{ ok: true } | { ok: false, reason: string }}
+ * Optional `expectedPrior` (`{state:'missing'}` or `{state:'present',rawText}`)
+ * with the held `slotLock` makes the write an exact-prior compare-and-swap
+ * under the cooperative owner lock: the fresh read must match the captured
+ * bytes (or absence) or nothing is written. Not a filesystem CAS against a
+ * noncooperating process.
+ *
+ * @param {{ replacePendingAttemptId?: string | null, expectedPrior?: { state: 'missing' } | { state: 'present', rawText: string }, slotLock?: { slotId: string, isHeld: () => boolean } }} [options]
+ * @returns {{ ok: true, snapshot: Record<string, any> } | { ok: false, reason: string }}
  */
 export function writeEnvironmentSessionVerified(
   sessionRoot,
@@ -982,13 +1102,44 @@ export function writeEnvironmentSessionVerified(
   const current = readEnvironmentSessionState(sessionRoot, slotId);
   if (current.state === 'unreadable' || current.state === 'corrupt')
     return { ok: false, reason: current.reason };
+  if (options.expectedPrior !== undefined) {
+    const prior = options.expectedPrior;
+    const lock = options.slotLock;
+    if (
+      !lock ||
+      lock.slotId !== slotId ||
+      typeof lock.isHeld !== 'function' ||
+      lock.isHeld() !== true
+    )
+      return { ok: false, reason: 'slot-lock-not-held' };
+    const matches =
+      prior?.state === 'missing'
+        ? current.state === 'missing'
+        : prior?.state === 'present' &&
+          typeof prior.rawText === 'string' &&
+          current.state === 'present' &&
+          current.rawText === prior.rawText;
+    if (!matches) return { ok: false, reason: 'prior-mismatch' };
+  }
   if (
     current.state === 'present' &&
     current.pending &&
     (!options.replacePendingAttemptId ||
-      current.session.pendingSpawn.attemptId !== options.replacePendingAttemptId)
+      current.session.pendingSpawn.attemptId !==
+        options.replacePendingAttemptId)
   )
     return { ok: false, reason: 'pending-spawn' };
+  // Unresolved fixture metadata is never dropped or re-identified by a write.
+  if (current.state === 'present') {
+    const held = /** @type {any} */ (current.session.d08Fixture);
+    const next = /** @type {any} */ (session.d08Fixture);
+    if (
+      held &&
+      held.phase !== 'disabled' &&
+      (!next || next.launchId !== held.launchId)
+    )
+      return { ok: false, reason: 'd08-fixture-dropped' };
+  }
   try {
     writeEnvironmentSession(sessionRoot, session);
   } catch {
@@ -1000,7 +1151,7 @@ export function writeEnvironmentSessionVerified(
     JSON.stringify(back.session) !== JSON.stringify(session)
   )
     return { ok: false, reason: 'readback-mismatch' };
-  return { ok: true };
+  return { ok: true, snapshot: back };
 }
 
 /**
@@ -1130,7 +1281,8 @@ export function observeV2SessionOwnership(input) {
   for (const claimed of [lease.value, registered.value]) {
     if (
       claimed &&
-      (claimed.pid !== session.pid || claimed.ticks !== session.processStartTicks)
+      (claimed.pid !== session.pid ||
+        claimed.ticks !== session.processStartTicks)
     )
       return conflict('legacy-identity-mismatch');
   }
@@ -1193,7 +1345,8 @@ export function observeV2SessionOwnership(input) {
   if (tilt.state === 'reused' || forward.state === 'reused')
     return out('conflict', 'process-reused');
   if (tilt.state === 'owned') {
-    if (session.stopped === true) return out('conflict', 'stopped-process-live');
+    if (session.stopped === true)
+      return out('conflict', 'stopped-process-live');
     if (!incarnation && input.requireIncarnation !== false)
       return out('conflict', 'startedAt-invalid');
     return out('active', 'active');
@@ -1445,7 +1598,11 @@ export const OPTIONAL_API_ROLE = 'api-foundation';
  * @param {{ deploymentUid?: string | null } | null | undefined} agentRecord
  * @returns {string[]}
  */
-export function desiredLeftoverRoles(desired, agentRecord = null, apiRecord = undefined) {
+export function desiredLeftoverRoles(
+  desired,
+  agentRecord = null,
+  apiRecord = undefined,
+) {
   const leftover = PARKED_APPLICATION_ROLES.filter(
     (role) => desired?.[role] !== 0,
   );
@@ -1477,6 +1634,11 @@ export function desiredLeftoverRoles(desired, agentRecord = null, apiRecord = un
     }
   }
   return leftover;
+}
+
+/** Alias so park can shadow the writer without a temporal-dead-zone read. */
+function rawWriteEnvironmentSession(root, record) {
+  return writeEnvironmentSession(root, record);
 }
 
 function desiredAreZero(desired, agentRecord = null, apiRecord = undefined) {
@@ -1512,6 +1674,172 @@ export function parkSelectedEnvironment(input) {
   const session =
     input.session ??
     readEnvironmentSession(input.sessionRoot, input.owner.slotId);
+  // Any incomplete park write on a D08 record also marks the fixture phase
+  // park-incomplete (never promoted to disabled without barrier proof).
+  const incompleteMapped = (record) =>
+    record?.parkIncomplete === true &&
+    record.d08Fixture &&
+    record.d08Fixture.phase !== 'disabled'
+      ? {
+          ...record,
+          d08Fixture: { ...record.d08Fixture, phase: 'park-incomplete' },
+        }
+      : record;
+  // Exact-prior custody (v2 callers holding the slot lock): every failure and
+  // controlled transition is a verified CAS against the captured prior bytes,
+  // after a fresh guard. Authority ambiguity writes nothing and stops effects.
+  const slotLock = input.slotLock ?? null;
+  const custodyMode = slotLock !== null;
+  /** @type {{ state: 'missing' } | { state: 'present', rawText: string } | null} */
+  let expectedPrior = null;
+  let custodyBroken = null;
+  let ownerReleased = false;
+  if (custodyMode) {
+    const first = readEnvironmentSessionState(
+      input.sessionRoot,
+      input.owner.slotId,
+    );
+    if (first.state === 'present')
+      expectedPrior = { state: 'present', rawText: first.rawText };
+    else if (first.state === 'missing') expectedPrior = { state: 'missing' };
+    else custodyBroken = 'custody_session_unreadable';
+    if (
+      !custodyBroken &&
+      input.session &&
+      (first.state !== 'present' ||
+        JSON.stringify(first.session) !== JSON.stringify(input.session))
+    )
+      custodyBroken = 'custody_session_changed';
+  }
+  const custodyGuard = () => {
+    if (!custodyMode) return { ok: true };
+    if (custodyBroken) return { ok: false, reason: custodyBroken };
+    if (
+      slotLock.slotId !== input.owner.slotId ||
+      typeof slotLock.isHeld !== 'function' ||
+      slotLock.isHeld() !== true
+    )
+      return { ok: false, reason: 'custody_lock_lost' };
+    const fresh = readEnvironmentSessionState(
+      input.sessionRoot,
+      input.owner.slotId,
+    );
+    const same =
+      expectedPrior?.state === 'missing'
+        ? fresh.state === 'missing'
+        : fresh.state === 'present' && fresh.rawText === expectedPrior?.rawText;
+    if (!same) return { ok: false, reason: 'custody_session_changed' };
+    if (typeof input.d08Custody === 'function') {
+      let r;
+      try {
+        r = input.d08Custody({
+          expectedPrior,
+          expectedOwner: input.owner,
+          released: ownerReleased,
+        });
+      } catch {
+        r = null;
+      }
+      if (r?.ok !== true)
+        return { ok: false, reason: r?.reason ?? 'custody_owner_changed' };
+    }
+    return { ok: true };
+  };
+  /** Refresh custody before an effect; a loss is a static refusal. */
+  const custodyLost = () => {
+    const g = custodyGuard();
+    if (g.ok) return null;
+    custodyBroken = custodyBroken ?? g.reason;
+    return {
+      ok: false,
+      released: false,
+      signalled: false,
+      scaled: false,
+      reason: g.reason,
+      tenantIdentity: {
+        namespace: input.owner.namespace,
+        resourceUids: input.owner.resourceUids ?? null,
+        ports: input.owner.ports,
+      },
+    };
+  };
+  /** Verified write: legacy raw write without a lock, exact-prior CAS with one. */
+  const persist = (record, verified = false) => {
+    const mapped = incompleteMapped(record);
+    if (!custodyMode) {
+      if (verified) return writeEnvironmentSessionVerified(input.sessionRoot, mapped);
+      rawWriteEnvironmentSession(input.sessionRoot, mapped);
+      return { ok: true };
+    }
+    if (!custodyGuard().ok) {
+      custodyBroken = custodyBroken ?? 'custody_lost';
+      return { ok: false, reason: 'custody_lost' };
+    }
+    const w = writeEnvironmentSessionVerified(input.sessionRoot, mapped, {
+      expectedPrior: /** @type {any} */ (expectedPrior),
+      slotLock,
+    });
+    if (w.ok)
+      expectedPrior = { state: 'present', rawText: w.snapshot.rawText };
+    else custodyBroken = custodyBroken ?? w.reason;
+    return w;
+  };
+  const writeEnvironmentSession = (_root, record) => {
+    persist(record);
+  };
+  const d08Held = session?.d08Fixture !== undefined;
+  const barrierFn =
+    typeof input.d08Barrier === 'function' ? input.d08Barrier : null;
+  /** Positive S2 barrier: exactly ok with a disabled/absent state. */
+  const runD08Barrier = () => {
+    if (!barrierFn) return { ok: false, reason: 'd08-barrier-missing' };
+    const before = custodyGuard();
+    if (!before.ok) return { ok: false, reason: before.reason, custodyLost: true };
+    try {
+      const r = barrierFn({ owner: input.owner, session });
+      const after = custodyGuard();
+      if (!after.ok) return { ok: false, reason: after.reason, custodyLost: true };
+      return r?.ok === true && (r.state === 'disabled' || r.state === 'absent')
+        ? r
+        : { ok: false, reason: r?.reason ?? 'd08-barrier-failed', partial: r?.partial };
+    } catch {
+      return { ok: false, reason: 'd08-barrier-fault' };
+    }
+  };
+  /** Barrier refusal: keep lease/record/handoff, persist park-incomplete via a verified write. */
+  const d08BarrierFailure = (fenced, scaledNow, extra = {}) => {
+    let persisted = false;
+    try {
+      if (fenced.custodyLost) throw new Error('custody-lost');
+      persisted =
+        persist({
+          ...session,
+          ...extra,
+          parkIncomplete: true,
+          released: false,
+          parked: false,
+          ...(d08Held && session.d08Fixture.phase !== 'disabled'
+            ? { d08Fixture: { ...session.d08Fixture, phase: 'park-incomplete' } }
+            : {}),
+        }, true).ok === true;
+    } catch {
+      persisted = false;
+    }
+    return {
+      ok: false,
+      released: false,
+      signalled: false,
+      scaled: scaledNow,
+      reason: `d08_barrier:${fenced.reason}`,
+      tenantIdentity: {
+        namespace: input.owner.namespace,
+        resourceUids: input.owner.resourceUids ?? null,
+        ports: input.owner.ports,
+      },
+      incompletePersisted: persisted,
+      ...(fenced.partial ? { partial: fenced.partial } : {}),
+    };
+  };
   const readDesired =
     input.readDesiredReplicas ??
     (() =>
@@ -1537,11 +1865,17 @@ export function parkSelectedEnvironment(input) {
     reason,
     tenantIdentity,
   });
+  {
+    const lostAtEntry = custodyLost();
+    if (lostAtEntry) return lostAtEntry;
+  }
   if (hasPendingSpawn(session)) {
     // A pending spawn is custody of an unresolved child: no signal, scale,
     // write or idempotent success is allowed from the park route.
     return agentGate('pending_spawn');
   }
+  // D08 metadata without the production barrier is never parked or released.
+  if (d08Held && !barrierFn) return agentGate('d08_barrier_missing');
   if (input.agentWorkerReadError) {
     return agentGate('agent_worker_record_unreadable');
   }
@@ -1576,6 +1910,19 @@ export function parkSelectedEnvironment(input) {
       return agentGate('agent_worker_record_invalid');
     }
   }
+  // Read-only layout preflight before any signal, scale or write (v2 callers).
+  if (typeof input.d08Preflight === 'function' && session) {
+    let pre;
+    try {
+      pre = input.d08Preflight({ owner: input.owner, session });
+    } catch {
+      pre = null;
+    }
+    const lostPre = custodyLost();
+    if (lostPre) return lostPre;
+    if (pre?.ok !== true)
+      return agentGate(`d08_preflight:${pre?.reason ?? 'refused'}`);
+  }
   const runAgentPark = () => {
     if (typeof input.parkAgentWorker !== 'function') {
       return { ok: false, reason: 'agent_worker_park_unavailable' };
@@ -1597,19 +1944,34 @@ export function parkSelectedEnvironment(input) {
       const outcome = input.parkApiFoundation(apiRecord);
       return {
         ok: outcome?.ok === true,
-        reason: outcome?.ok === true ? undefined : (outcome?.reason ?? 'api_foundation_park_failed'),
+        reason:
+          outcome?.ok === true
+            ? undefined
+            : (outcome?.reason ?? 'api_foundation_park_failed'),
         // Lane custody is reported next to, never instead of, the park outcome.
         laneReleased: false,
         laneFrozen: outcome?.laneFrozen !== false,
         continuity: outcome?.continuity ?? null,
       };
     } catch {
-      return { ok: false, reason: 'api_foundation_park_failed', laneReleased: false, laneFrozen: true, continuity: null };
+      return {
+        ok: false,
+        reason: 'api_foundation_park_failed',
+        laneReleased: false,
+        laneFrozen: true,
+        continuity: null,
+      };
     }
   };
   const apiReport = (outcome) =>
     apiPresent && outcome
-      ? { apiFoundation: { laneReleased: false, laneFrozen: outcome.laneFrozen, continuity: outcome.continuity } }
+      ? {
+          apiFoundation: {
+            laneReleased: false,
+            laneFrozen: outcome.laneFrozen,
+            continuity: outcome.continuity,
+          },
+        }
       : {};
   if (!session) {
     return {
@@ -1691,7 +2053,8 @@ export function parkSelectedEnvironment(input) {
         released: false,
         signalled: false,
         scaled: false,
-        reason: seen === 'occupied' ? 'conflicting_listener' : 'port_unverified',
+        reason:
+          seen === 'occupied' ? 'conflicting_listener' : 'port_unverified',
         tenantIdentity,
       };
     }
@@ -1736,23 +2099,31 @@ export function parkSelectedEnvironment(input) {
     !tiltOwned &&
     !forwardOwned &&
     !input.owner.lease &&
+    !(d08Held && session.d08Fixture.phase !== 'disabled') &&
     desiredAreZero(
       readDesired(input.owner.namespace),
       agentRecord,
       apiPresent ? apiRecord : undefined,
     )
   ) {
+    // S2 barrier before the already-parked early success (even at zero).
+    if (barrierFn) {
+      const fenced = runD08Barrier();
+      if (!fenced.ok) return d08BarrierFailure(fenced, false);
+    }
     // Same evidence again: every known retained role must still verify (API
     // first, then the Worker); a retained unselected API at zero verifies and
     // is never removed.
     let apiSeen = null;
     if (apiPresent) {
       apiSeen = runApiPark();
-      if (!apiSeen.ok) return { ...agentGate(apiSeen.reason), ...apiReport(apiSeen) };
+      if (!apiSeen.ok)
+        return { ...agentGate(apiSeen.reason), ...apiReport(apiSeen) };
     }
     if (agentRecord) {
       const verified = runAgentPark();
-      if (!verified.ok) return { ...agentGate(verified.reason), ...apiReport(apiSeen) };
+      if (!verified.ok)
+        return { ...agentGate(verified.reason), ...apiReport(apiSeen) };
     }
     return {
       ok: true,
@@ -1769,7 +2140,9 @@ export function parkSelectedEnvironment(input) {
   const stoppedProcess = (record) => {
     const seen = observeRecord(record);
     return (
-      seen.state === 'gone' || seen.state === 'absent' || seen.state === 'reused'
+      seen.state === 'gone' ||
+      seen.state === 'absent' ||
+      seen.state === 'reused'
     );
   };
   let signalled = false;
@@ -1801,7 +2174,9 @@ export function parkSelectedEnvironment(input) {
       tenantIdentity,
     };
   };
-  const markIncomplete = () =>
+  const markIncomplete = () => {
+    // An unobservable process is an authority ambiguity under custody: no write.
+    if (custodyMode) return;
     writeEnvironmentSession(input.sessionRoot, {
       ...session,
       processesStopped: false,
@@ -1809,6 +2184,7 @@ export function parkSelectedEnvironment(input) {
       released: false,
       parked: false,
     });
+  };
   // Original PID and start ticks are verified immediately before every signal.
   // An unobservable process is never gone: incomplete record, no scale.
   const verifiedOrStopped = (target) => {
@@ -1836,6 +2212,8 @@ export function parkSelectedEnvironment(input) {
     const beforeSignal = verifiedOrStopped(target);
     if (beforeSignal.failure) return beforeSignal.failure;
     if (!beforeSignal.owned) continue;
+    const lostTerm = custodyLost();
+    if (lostTerm) return { ...lostTerm, signalled };
     try {
       signal(Number(target.pid), 'SIGTERM');
     } catch {
@@ -1860,6 +2238,8 @@ export function parkSelectedEnvironment(input) {
       } else {
         const beforeKill = verifiedOrStopped(target);
         if (beforeKill.failure) return beforeKill.failure;
+        const lostKill = beforeKill.owned ? custodyLost() : null;
+        if (lostKill) return { ...lostKill, signalled };
         if (!beforeKill.owned) {
           gone = true;
         } else {
@@ -1893,7 +2273,8 @@ export function parkSelectedEnvironment(input) {
   }
   const portsSeen = observePorts();
   if (portsSeen !== 'free') {
-    writeEnvironmentSession(input.sessionRoot, {
+    if (!(custodyMode && portsSeen !== 'occupied'))
+      writeEnvironmentSession(input.sessionRoot, {
       ...session,
       processesStopped: true,
       parkIncomplete: true,
@@ -1905,7 +2286,8 @@ export function parkSelectedEnvironment(input) {
       released: false,
       signalled,
       scaled: false,
-      reason: portsSeen === 'occupied' ? 'conflicting_listener' : 'port_unverified',
+      reason:
+        portsSeen === 'occupied' ? 'conflicting_listener' : 'port_unverified',
       tenantIdentity,
     };
   }
@@ -1945,6 +2327,8 @@ export function parkSelectedEnvironment(input) {
   const scaled = [];
   try {
     for (const role of PARKED_APPLICATION_ROLES) {
+      const lostScale = custodyLost();
+      if (lostScale) return { ...lostScale, signalled, scaledRoles: scaled };
       scaleRole(input.owner.namespace, role);
       scaled.push(role);
     }
@@ -2022,23 +2406,132 @@ export function parkSelectedEnvironment(input) {
       ...apiReport(apiOutcome),
     };
   }
-  if (input.clearReservation) input.clearReservation(input.owner);
+  // S2 barrier after process stop and scale, before any release.
+  let releaseBase = session;
+  if (barrierFn) {
+    const fenced = runD08Barrier();
+    if (!fenced.ok)
+      return d08BarrierFailure(fenced, true, {
+        processesStopped: signalled || session.processesStopped === true,
+        scaledRoles: scaled,
+      });
+    if (d08Held) {
+      // Disabled metadata with the proven final generations, still unreleased.
+      const disabled = {
+        ...session,
+        d08Fixture: {
+          ...session.d08Fixture,
+          phase: 'disabled',
+          roles: {
+            api: { ...fenced.roles.api },
+            web: { ...fenced.roles.web },
+          },
+        },
+        stopped: true,
+        processesStopped: true,
+        parked: false,
+        released: false,
+        parkIncomplete: true,
+      };
+      let persisted = false;
+      try {
+        persisted = persist(disabled, true).ok === true;
+      } catch {
+        persisted = false;
+      }
+      if (!persisted) {
+        return {
+          ok: false,
+          released: false,
+          signalled,
+          scaled: true,
+          reason: 'd08_disabled_not_persisted',
+          tenantIdentity,
+          scaledRoles: scaled,
+        };
+      }
+      releaseBase = disabled;
+    }
+  }
+  if (input.clearReservation) {
+    const lostRelease = custodyLost();
+    if (lostRelease)
+      return { ...lostRelease, signalled, scaled: true, scaledRoles: scaled };
+    try {
+      input.clearReservation(input.owner);
+      ownerReleased = true;
+    } catch (error) {
+      if (!d08Held) throw error;
+      return {
+        ok: false,
+        released: false,
+        signalled,
+        scaled: true,
+        reason: 'd08_reservation_not_cleared',
+        tenantIdentity,
+        scaledRoles: scaled,
+      };
+    }
+  }
   // The retained optional record stays in the registry; the session selection
   // belongs only to an active launch and is dropped on a verified park.
   const {
     agentWorker: _released,
     apiFoundation: _apiReleased,
     ...releasedSession
-  } = session;
-  writeEnvironmentSession(input.sessionRoot, {
+  } = releaseBase;
+  const finalSession = {
     ...releasedSession,
     stopped: true,
     parked: true,
     released: true,
     parkIncomplete: false,
     stoppedAt: new Date().toISOString(),
-  });
+  };
+  let d08HandoffRemoved;
+  if (d08Held) {
+    let finalOk = false;
+    try {
+      finalOk = persist(finalSession, true).ok === true;
+    } catch {
+      finalOk = false;
+    }
+    if (!finalOk) {
+      // Disabled metadata is inert; no success, no handoff deletion.
+      return {
+        ok: false,
+        released: false,
+        signalled,
+        scaled: true,
+        reason: 'd08_release_not_persisted',
+        tenantIdentity,
+        scaledRoles: scaled,
+      };
+    }
+    try {
+      d08HandoffRemoved =
+        custodyGuard().ok &&
+        typeof input.d08Cleanup === 'function' &&
+        input.d08Cleanup({ owner: input.owner, session: finalSession }) === true;
+    } catch {
+      d08HandoffRemoved = false;
+    }
+  } else if (custodyMode) {
+    if (persist(finalSession, true).ok !== true)
+      return {
+        ok: false,
+        released: false,
+        signalled,
+        scaled: true,
+        reason: 'release_not_persisted',
+        tenantIdentity,
+        scaledRoles: scaled,
+      };
+  } else {
+    writeEnvironmentSession(input.sessionRoot, finalSession);
+  }
   return {
+    ...(d08Held ? { d08HandoffRemoved } : {}),
     ok: true,
     idempotent: false,
     released: true,

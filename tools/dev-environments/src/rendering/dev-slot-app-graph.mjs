@@ -1,10 +1,32 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
-import { basename, dirname } from 'node:path';
+import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
 import { isCanonicalUuid } from '../domain/dev-agent-worker.mjs';
 import { parseApiFoundationRef } from '../domain/dev-api-foundation.mjs';
 import { DEV_CLUSTER_NAME } from '../domain/dev-worktree-allocator.mjs';
-import { deriveDevNamespace } from '../domain/dev-worktree-registry.mjs';
+import {
+  deriveDevNamespace,
+  liveDevRegistryRoot,
+  readExistingRegistryV2,
+} from '../domain/dev-worktree-registry.mjs';
+import {
+  environmentSessionRoot,
+  readEnvironmentSessionState,
+} from '../domain/dev-environment-session.mjs';
+import { observeProcessIncarnation } from '../domain/dev-process-identity.mjs';
+import {
+  D08_API_ENV,
+  D08_LAUNCH_ENV,
+  D08_NAMESPACE_ENV,
+  D08_PORT_ENV,
+  D08_WEB_ENV,
+  encodeD08Handoff,
+  isD08SlotId,
+  readD08Handoff,
+  validateD08SessionFixture,
+} from '../domain/d08-fixture.mjs';
+import { renderD08FixtureDocuments } from './d08-fixture-render.mjs';
 import { DEV_CNPG_NAMESPACE } from '../../../../infra/platform/postgres/config.mjs';
 import { DEV_S3_NAMESPACE } from '../../../../infra/platform/object-storage/dev-bootstrap.mjs';
 import { deriveDevS3Tenant } from '../adapters/dev-s3-tenant.mjs';
@@ -115,10 +137,16 @@ export function renderDevSlotAppGraph(slotId, input, options = {}) {
   const apiFoundation = options.apiFoundation;
   if (apiFoundation !== undefined) {
     if (agentWorker === undefined)
-      throw refusal('api-foundation-binding', 'api-foundation requires the agent-worker binding');
+      throw refusal(
+        'api-foundation-binding',
+        'api-foundation requires the agent-worker binding',
+      );
     validateApiFoundationRenderBinding(apiFoundation);
     if (apiFoundation.namespaceId !== agentWorker.namespaceId)
-      throw refusal('api-foundation-binding', 'api-foundation namespaceId differs from the Worker');
+      throw refusal(
+        'api-foundation-binding',
+        'api-foundation namespaceId differs from the Worker',
+      );
     bindings.apiFoundation = apiFoundation;
   }
 
@@ -128,6 +156,11 @@ export function renderDevSlotAppGraph(slotId, input, options = {}) {
     bindings,
   });
   assertRenderedGraph(documents, sql.slotId, { agentWorker, apiFoundation });
+  // Only the explicit cold flag may transform; there is no enabled option here.
+  const finalDocuments =
+    options.d08ColdZero === true
+      ? renderD08FixtureDocuments(documents, null, 'cold-zero')
+      : documents;
   return {
     slotId: sql.slotId,
     namespace,
@@ -138,7 +171,7 @@ export function renderDevSlotAppGraph(slotId, input, options = {}) {
     s3Secret: s3.secret,
     objectStorage,
     origin,
-    documents,
+    documents: finalDocuments,
   };
 }
 
@@ -253,13 +286,25 @@ function validateApiFoundationRenderBinding(value) {
     Array.isArray(value) ||
     Object.keys(value).sort().join() !== API_RENDER_KEYS.join()
   )
-    throw refusal('api-foundation-binding', 'api-foundation binding must contain exactly its three fields');
+    throw refusal(
+      'api-foundation-binding',
+      'api-foundation binding must contain exactly its three fields',
+    );
   if (parseApiFoundationRef(value.ref) === null)
-    throw refusal('api-foundation-binding', 'api-foundation ref must be an exact artifact ref');
+    throw refusal(
+      'api-foundation-binding',
+      'api-foundation ref must be an exact artifact ref',
+    );
   if (!isCanonicalUuid(value.namespaceId))
-    throw refusal('api-foundation-binding', 'api-foundation namespaceId invalid');
+    throw refusal(
+      'api-foundation-binding',
+      'api-foundation namespaceId invalid',
+    );
   if (![0, 1, 3].includes(value.replicas))
-    throw refusal('api-foundation-binding', 'api-foundation replicas must be 0, 1 or 3');
+    throw refusal(
+      'api-foundation-binding',
+      'api-foundation replicas must be 0, 1 or 3',
+    );
 }
 
 const CLUSTER_METADATA = [
@@ -334,7 +379,10 @@ export function readFrozenAgentManifest(env, slotId, namespace, io = {}) {
     throw bad('agent-worker binding must contain exactly its nine fields');
   if (binding.slotId !== slotId || binding.namespace !== namespace)
     throw bad('agent-worker binding belongs to another slot');
-  if (!isCanonicalUuid(binding.namespaceUid) || !isCanonicalUuid(binding.deploymentUid))
+  if (
+    !isCanonicalUuid(binding.namespaceUid) ||
+    !isCanonicalUuid(binding.deploymentUid)
+  )
     throw bad('agent-worker binding identity is invalid');
   if (binding.replicas !== 1 && binding.replicas !== 2)
     throw bad('active agent-worker replicas must be 1 or 2');
@@ -353,13 +401,15 @@ export function readFrozenAgentManifest(env, slotId, namespace, io = {}) {
   if (!/^[0-9a-f]{64}$/.test(expectedSha))
     throw bad('agent-worker manifest hash is invalid');
   const path = env[AGENT_TILT_ENV.manifest];
-  if (basename(path) !== `${slotId}.json` || basename(dirname(path)) !== 'agent-worker')
+  if (
+    basename(path) !== `${slotId}.json` ||
+    basename(dirname(path)) !== 'agent-worker'
+  )
     throw bad('agent-worker manifest path is not the owner-private slot file');
   let text;
   try {
     const st = (io.stat ?? statSync)(path);
-    if (!st.isFile() || (st.mode & 0o077) !== 0)
-      throw new Error('mode');
+    if (!st.isFile() || (st.mode & 0o077) !== 0) throw new Error('mode');
     text = (io.readFile ?? readFileSync)(path, 'utf8');
   } catch {
     throw bad('agent-worker manifest is unreadable or not owner-private');
@@ -418,7 +468,12 @@ function canonicalJson(v) {
  * @param {string} namespace
  * @param {{ readFile?: typeof readFileSync, stat?: typeof statSync }} [io]
  */
-export function readFrozenApiFoundationManifest(env, slotId, namespace, io = {}) {
+export function readFrozenApiFoundationManifest(
+  env,
+  slotId,
+  namespace,
+  io = {},
+) {
   const raw = Object.values(API_FOUNDATION_TILT_ENV).map((k) => env[k] ?? '');
   if (raw.every((v) => v === '')) return null;
   const bad = (detail) => refusal('api-foundation-binding', detail);
@@ -439,7 +494,10 @@ export function readFrozenApiFoundationManifest(env, slotId, namespace, io = {})
     throw bad('api-foundation binding must contain exactly its seven fields');
   if (binding.slotId !== slotId || binding.namespace !== namespace)
     throw bad('api-foundation binding belongs to another slot');
-  if (!isCanonicalUuid(binding.namespaceUid) || !isCanonicalUuid(binding.deploymentUid))
+  if (
+    !isCanonicalUuid(binding.namespaceUid) ||
+    !isCanonicalUuid(binding.deploymentUid)
+  )
     throw bad('api-foundation binding identity is invalid');
   try {
     validateApiFoundationRenderBinding({
@@ -458,7 +516,9 @@ export function readFrozenApiFoundationManifest(env, slotId, namespace, io = {})
     basename(path) !== `${slotId}.json` ||
     basename(dirname(path)) !== 'api-foundation'
   )
-    throw bad('api-foundation manifest path is not the owner-private slot file');
+    throw bad(
+      'api-foundation manifest path is not the owner-private slot file',
+    );
   let text;
   try {
     const st = (io.stat ?? statSync)(path);
@@ -492,6 +552,319 @@ export function readFrozenApiFoundationManifest(env, slotId, namespace, io = {})
   return { binding, document: doc };
 }
 
+const D08_CHILD_WAIT_MS = 5000;
+const D08_CHILD_POLL_MS = 25;
+const D08_RESERVED_AMBIENT = [
+  D08_API_ENV,
+  D08_WEB_ENV,
+  D08_NAMESPACE_ENV,
+  D08_PORT_ENV,
+];
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+function d08Refusal() {
+  return refusal('d08-render', 'D08 fixture admission refused');
+}
+
+function d08Defaults(io) {
+  const registryRoot = io.registryRoot ?? liveDevRegistryRoot();
+  const sessionRoot = environmentSessionRoot(registryRoot);
+  return {
+    registryRoot,
+    sessionRoot,
+    readOwner:
+      io.readOwner ??
+      ((root, slotId) =>
+        readExistingRegistryV2(root).environmentsById?.[slotId] ?? null),
+    readSession:
+      io.readSession ??
+      ((root, slotId) =>
+        readEnvironmentSessionState(environmentSessionRoot(root), slotId)),
+    readNamespace:
+      io.readNamespace ??
+      ((slotId, namespace) => {
+        const result = spawnSync(
+          'kubectl',
+          [
+            '--context',
+            `kind-${DEV_CLUSTER_NAME}`,
+            '--request-timeout=5s',
+            'get',
+            'namespace',
+            namespace,
+            '-o',
+            'json',
+          ],
+          { encoding: 'utf8', timeout: 5000, maxBuffer: 1 << 20 },
+        );
+        if (result.status !== 0 || typeof result.stdout !== 'string')
+          return null;
+        try {
+          const doc = JSON.parse(result.stdout);
+          return {
+            name: doc.metadata?.name,
+            uid: doc.metadata?.uid,
+            labels: doc.metadata?.labels ?? {},
+            deleting: doc.metadata?.deletionTimestamp !== undefined,
+          };
+        } catch {
+          return null;
+        }
+      }),
+    readHandoff:
+      io.readHandoff ??
+      ((root, session, owner, namespaceUid) =>
+        readD08Handoff(
+          environmentSessionRoot(root),
+          session,
+          owner,
+          namespaceUid,
+        )),
+    observeProcess:
+      io.observeProcess ?? ((identity) => observeProcessIncarnation(identity)),
+    cwd: io.cwd ?? (() => process.cwd()),
+    now: io.now ?? (() => Number(process.hrtime.bigint() / 1000000n)),
+    wait:
+      io.wait ??
+      ((ms) => {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+      }),
+  };
+}
+
+/** Selected Tilt identity from pending child or published pair, else null. */
+function d08TiltIdentity(session) {
+  const pending = session.pendingSpawn;
+  if (pending && pending.kind === 'tilt') return pending.child ?? null;
+  if (
+    Number.isInteger(session.pid) &&
+    session.pid > 0 &&
+    typeof session.processStartTicks === 'string'
+  )
+    return { pid: session.pid, processStartTicks: session.processStartTicks };
+  return null;
+}
+
+/**
+ * One consistent read of owner, session, namespace and handoff for the exact
+ * launch. Throws a static refusal on any unknown/drift; never returns IDs in text.
+ */
+function d08ReadAdmission(d, launchId, slotId, namespace, gamePort, labels) {
+  const bad = d08Refusal;
+  let owner;
+  let state;
+  let ns;
+  try {
+    owner = d.readOwner(d.registryRoot, slotId);
+    state = d.readSession(d.registryRoot, slotId);
+    ns = d.readNamespace(slotId, namespace);
+  } catch {
+    throw bad();
+  }
+  if (!owner || !state || state.state !== 'present' || !ns) throw bad();
+  const session = state.session;
+  if (
+    owner.slotId !== slotId ||
+    owner.namespace !== namespace ||
+    owner.cluster !== DEV_CLUSTER_NAME ||
+    owner.ports?.game !== gamePort ||
+    typeof owner.worktreePath !== 'string' ||
+    session.slotId !== slotId ||
+    session.namespace !== namespace ||
+    session.checkoutPath !== owner.worktreePath ||
+    session.gamePort !== gamePort ||
+    session.tiltPort !== owner.ports?.tilt
+  )
+    throw bad();
+  // The renderer runs from the attached checkout of this exact owner.
+  const rel = relative(owner.worktreePath, resolve(d.cwd()));
+  if (rel.startsWith('..') || isAbsolute(rel)) throw bad();
+  let fixture;
+  try {
+    fixture = validateD08SessionFixture(session, owner);
+  } catch {
+    throw bad();
+  }
+  if (
+    !fixture ||
+    fixture.launchId !== launchId ||
+    (fixture.phase !== 'pending' && fixture.phase !== 'active')
+  )
+    throw bad();
+  const pending = session.pendingSpawn;
+  const pendingTilt = !!pending && pending.kind === 'tilt';
+  if (pending && !pendingTilt && pending.kind !== 'forward') throw bad();
+  if (pendingTilt && pending.attemptId !== launchId) throw bad();
+  if (
+    (session.parked === true ||
+      session.released === true ||
+      session.parkIncomplete === true) &&
+    !pendingTilt
+  )
+    throw bad();
+  // Namespace identity: exact name, UID, canonical labels, not terminating.
+  if (
+    ns.name !== namespace ||
+    ns.deleting === true ||
+    ns.uid !== fixture.namespaceUid ||
+    Object.entries(labels).some(([k, v]) => ns.labels?.[k] !== v) ||
+    !UUID_RE.test(String(ns.uid))
+  )
+    throw bad();
+  return { owner, session, fixture, nsUid: ns.uid, pendingTilt };
+}
+
+function d08SameAdmission(a, b) {
+  const ia = d08TiltIdentity(a.session);
+  const ib = d08TiltIdentity(b.session);
+  return (
+    ia !== null &&
+    ib !== null &&
+    ia.pid === ib.pid &&
+    ia.processStartTicks === ib.processStartTicks &&
+    a.fixture.launchId === b.fixture.launchId &&
+    a.fixture.namespaceUid === b.fixture.namespaceUid &&
+    a.fixture.handoffSha256 === b.fixture.handoffSha256 &&
+    a.nsUid === b.nsUid &&
+    JSON.stringify(canonicalJson(a.owner)) ===
+      JSON.stringify(canonicalJson(b.owner))
+  );
+}
+
+/**
+ * Frozen S3b admission. Returns the verified handoff only for an exact live,
+ * current same-launch pending/active selected launch; otherwise a static refusal.
+ */
+function admitD08Launch(
+  env,
+  io,
+  slotId,
+  namespace,
+  gamePort,
+  launchId,
+  labels,
+) {
+  if (!labels) throw d08Refusal();
+  const d = d08Defaults(io);
+  const bad = d08Refusal;
+  if (!UUID_RE.test(launchId) || !isD08SlotId(slotId)) throw bad();
+  let first = d08ReadAdmission(
+    d,
+    launchId,
+    slotId,
+    namespace,
+    gamePort,
+    labels,
+  );
+  // Known live Tilt child; bounded wait before first render only.
+  const deadline = d.now() + D08_CHILD_WAIT_MS;
+  while (d08TiltIdentity(first.session) === null) {
+    if (!first.pendingTilt || d.now() >= deadline) throw bad();
+    d.wait(D08_CHILD_POLL_MS);
+    const next = d08ReadAdmission(
+      d,
+      launchId,
+      slotId,
+      namespace,
+      gamePort,
+      labels,
+    );
+    if (
+      !next.pendingTilt ||
+      next.session.pendingSpawn.attemptId !==
+        first.session.pendingSpawn.attemptId ||
+      next.fixture.handoffSha256 !== first.fixture.handoffSha256
+    )
+      throw bad();
+    first = next;
+  }
+  const identity = d08TiltIdentity(first.session);
+  const lease = first.owner.lease ?? null;
+  if (
+    lease &&
+    (lease.pid !== identity.pid ||
+      String(lease.startTimeJiffies) !== identity.processStartTicks)
+  )
+    throw bad();
+  if (d.observeProcess(identity)?.state !== 'owned') throw bad();
+  let handoff;
+  try {
+    handoff = d.readHandoff(
+      d.registryRoot,
+      first.session,
+      first.owner,
+      first.nsUid,
+    );
+  } catch {
+    throw bad();
+  }
+  if (
+    !handoff ||
+    handoff.launchId !== launchId ||
+    handoff.slotId !== slotId ||
+    handoff.namespace !== namespace ||
+    handoff.gamePort !== gamePort ||
+    handoff.checkoutPath !== first.owner.worktreePath ||
+    createHash('sha256').update(encodeD08Handoff(handoff)).digest('hex') !==
+      first.fixture.handoffSha256
+  )
+    throw bad();
+  return {
+    handoff,
+    /** Reread everything immediately before output; refuse on any drift. */
+    recheck() {
+      const again = d08ReadAdmission(
+        d,
+        launchId,
+        slotId,
+        namespace,
+        gamePort,
+        labels,
+      );
+      if (!d08SameAdmission(first, again)) throw bad();
+      if (d.observeProcess(d08TiltIdentity(again.session))?.state !== 'owned')
+        throw bad();
+      let reread;
+      try {
+        reread = d.readHandoff(
+          d.registryRoot,
+          again.session,
+          again.owner,
+          again.nsUid,
+        );
+      } catch {
+        throw bad();
+      }
+      if (
+        createHash('sha256').update(encodeD08Handoff(reread)).digest('hex') !==
+        first.fixture.handoffSha256
+      )
+        throw bad();
+    },
+  };
+}
+
+/** Without a launch marker: ordinary disabled graph, never with retained fixture state. */
+function assertNoRetainedD08(env, io, slotId) {
+  const d = d08Defaults(io);
+  let state;
+  try {
+    state = d.readSession(d.registryRoot, slotId);
+  } catch {
+    throw d08Refusal();
+  }
+  if (!state || state.state === 'missing') return;
+  if (state.state !== 'present') throw d08Refusal();
+  let fixture;
+  try {
+    fixture = validateD08SessionFixture(state.session);
+  } catch {
+    throw d08Refusal();
+  }
+  if (fixture && fixture.phase !== 'disabled') throw d08Refusal();
+}
+
 /**
  * Declarative Deployments for a slot Tilt session. Read-only: no tenants, secrets, or kubectl.
  * The optional agent-worker joins only through the owner-verified frozen manifest.
@@ -511,14 +884,33 @@ export function renderTiltDeploymentDocuments(env = process.env, io = {}) {
     throw refusal('namespace-mismatch', `${namespace} is not ${expected}`);
   if (!Number.isInteger(gamePort) || gamePort < 1)
     throw refusal('ports', 'OFFSCREEN_DEV_GAME_PORT is required');
+  // Reserved D08 names are never selection input; only the launch marker is.
+  if (D08_RESERVED_AMBIENT.some((name) => env[name] !== undefined))
+    throw d08Refusal();
   const graph = renderDevSlotAppGraph(slotId, {
     schemaReady: true,
     ports: { game: gamePort },
   });
   if (graph.namespace !== namespace)
     throw refusal('namespace-mismatch', graph.namespace);
+  const nsDoc = graph.documents.find((item) => item.kind === 'Namespace');
+  const launchId = env[D08_LAUNCH_ENV];
+  const admission =
+    launchId === undefined
+      ? null
+      : admitD08Launch(
+          env,
+          io,
+          slotId,
+          namespace,
+          gamePort,
+          launchId,
+          nsDoc?.metadata?.labels,
+        );
+  if (admission === null) assertNoRetainedD08(env, io, slotId);
   const agent = readFrozenAgentManifest(env, slotId, namespace, io);
   const api = readFrozenApiFoundationManifest(env, slotId, namespace, io);
+  if (admission && (agent || api)) throw d08Refusal();
   if (api) {
     // The frozen role must be the exact chart render for this binding, never a
     // hand-edited template, and never without the verified compatible Worker.
@@ -546,7 +938,8 @@ export function renderTiltDeploymentDocuments(env = process.env, io = {}) {
       },
     );
     const expectedApi = rendered.documents.find(
-      (item) => item.kind === 'Deployment' && item.metadata.name === 'api-foundation',
+      (item) =>
+        item.kind === 'Deployment' && item.metadata.name === 'api-foundation',
     );
     if (
       !expectedApi ||
@@ -562,8 +955,12 @@ export function renderTiltDeploymentDocuments(env = process.env, io = {}) {
         'api-foundation manifest differs from the rendered role template',
       );
   }
+  const documents = admission
+    ? renderD08FixtureDocuments(graph.documents, admission.handoff, 'enabled')
+    : graph.documents;
+  if (admission) admission.recheck();
   return [
-    ...graph.documents.filter((item) => item.kind === 'Deployment'),
+    ...documents.filter((item) => item.kind === 'Deployment'),
     ...(agent ? [agent.document] : []),
     ...(api ? [api.document] : []),
   ];
@@ -641,7 +1038,8 @@ export function validateOwnedSlotInventory(inventory, slotId, options = {}) {
         return {
           ok: false,
           id: 'agent-worker-uid',
-          detail: 'agent-worker Deployment UID does not match the retained record',
+          detail:
+            'agent-worker Deployment UID does not match the retained record',
         };
       }
       if (optional.requireZero !== false && item.spec?.replicas !== 0) {
@@ -679,7 +1077,8 @@ export function validateOwnedSlotInventory(inventory, slotId, options = {}) {
         return {
           ok: false,
           id: 'api-foundation-uid',
-          detail: 'api-foundation Deployment UID does not match the retained record',
+          detail:
+            'api-foundation Deployment UID does not match the retained record',
         };
       }
       if (optionalApi.requireZero !== false && item.spec?.replicas !== 0) {
@@ -793,8 +1192,14 @@ export function assertSlotOwnership(record, observed) {
   for (const name of observed.workloads ?? []) {
     if (name === 'api-foundation') {
       if (!record.apiFoundation)
-        throw refusal('api-foundation-foreign', 'api-foundation has no retained record');
-      if (retainedApiUid === null || observed.apiFoundationUid !== retainedApiUid)
+        throw refusal(
+          'api-foundation-foreign',
+          'api-foundation has no retained record',
+        );
+      if (
+        retainedApiUid === null ||
+        observed.apiFoundationUid !== retainedApiUid
+      )
         throw refusal('api-foundation-uid', 'api-foundation UID mismatch');
       continue;
     }
@@ -817,7 +1222,10 @@ export function assertSlotOwnership(record, observed) {
     observed.workloads &&
     !observed.workloads.includes('api-foundation')
   ) {
-    throw refusal('api-foundation-missing', 'retained api-foundation is missing');
+    throw refusal(
+      'api-foundation-missing',
+      'retained api-foundation is missing',
+    );
   }
   for (const [name, uid] of Object.entries(record.resourceUids ?? {})) {
     if (observed.secretUids?.[name] && observed.secretUids[name] !== uid)

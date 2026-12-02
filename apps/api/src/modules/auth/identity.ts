@@ -11,7 +11,7 @@ import {
 import type { Request } from 'express';
 import { fromNodeHeaders } from 'better-auth/node';
 import type { Auth } from './auth.js';
-import { derivePlayerOwnerTag } from './web-owner-tag.js';
+import { resolveNativePlayerProof } from './native-player-proof.js';
 import { admitOwner, getWebV1Context } from './web-v1-context.js';
 
 export const AUTH = Symbol('AUTH');
@@ -99,52 +99,11 @@ export class IdentityService implements IdentityResolver {
     if (!nonEmptyString(secret)) {
       throw new ServiceUnavailableException('Identity service unavailable');
     }
-    const resolve = () => this.resolveNativePlayerProof(headers, secret);
+    const resolve = () =>
+      resolveNativePlayerProof(this.auth, fromNodeHeaders(headers), secret);
     const context = getWebV1Context(headers);
     if (fresh || !context) return resolve();
     return context.resolve('player', resolve);
-  }
-
-  private async resolveNativePlayerProof(
-    headers: Request['headers'],
-    secret: string,
-  ): Promise<PlayerProof> {
-    const session = await this.auth.api
-      .getSession({
-        headers: fromNodeHeaders(headers),
-        query: { disableRefresh: true, disableCookieCache: true },
-      })
-      .catch(() => {
-        throw new ServiceUnavailableException('Identity service unavailable');
-      });
-    if (!session) throw new UnauthorizedException();
-    const user = (session as { user?: Record<string, unknown> }).user;
-    const native = (session as { session?: Record<string, unknown> }).session;
-    if (
-      !user ||
-      !native ||
-      !nonEmptyString(user.id) ||
-      !nonEmptyString(user.name) ||
-      !nonEmptyString(user.email) ||
-      !nonEmptyString(native.id)
-    ) {
-      throw new ServiceUnavailableException('Identity service unavailable');
-    }
-    let ownerTag: string;
-    try {
-      ownerTag = derivePlayerOwnerTag(secret, {
-        userId: user.id,
-        sessionId: native.id,
-      });
-    } catch {
-      throw new ServiceUnavailableException('Identity service unavailable');
-    }
-    return {
-      user: { id: user.id, name: user.name, email: user.email },
-      sessionId: native.id,
-      sessionCreatedAt: native.createdAt,
-      ownerTag,
-    };
   }
 
   /**

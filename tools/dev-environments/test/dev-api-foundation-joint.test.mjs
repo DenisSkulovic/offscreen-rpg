@@ -275,6 +275,7 @@ function operator(w, a, o = {}) {
     observe: () => { box.n += 1; box.observeHook?.(box.n); return box.live; },
     readSession: () => { const x = structuredClone(a.session); if (box.pendingSpawn) x.pendingSpawn = { attemptId: 'x' }; return x; },
     processDeps: { pidAlive: () => true, readStartTicks: () => '100' },
+    readD08Inventory: ordinaryD08Inventory(NS_UID),
     loadManifest: () => a.ho.manifestDocument,
     verifyImage: () => binding(),
     spawn,
@@ -540,6 +541,39 @@ test('joint: fresh image proof with changed admitted node tuple refuses before d
       assert.equal(r.code, 'api-exec-not-ready', key);
       assert.equal(ex.calls.length, 0, key);
       assert.ok(w.bytes().equals(registry) && jbytes(w).equals(journal), key);
+    }
+  });
+});
+
+const BAD_D08_INVENTORIES = {
+  unknown: () => ({ kind: 'unknown', reason: 'read-fault' }),
+  'orphan pod': (o) => {
+    const i = ordinaryD08Inventory(NS_UID)(o);
+    i.items = [{ kind: 'Pod', metadata: { name: 'game-api-orphan', namespace: o.namespace, uid: '00000000-0000-4000-8000-0000000000e1', labels: { app: 'game-api' } } }];
+    return i;
+  },
+  'marked enabled deployment': (o) => {
+    const i = ordinaryD08Inventory(NS_UID)(o);
+    i.items = [{
+      kind: 'Deployment',
+      metadata: { name: 'game-api', namespace: o.namespace, uid: '00000000-0000-4000-8000-0000000000a1', generation: 3, labels: { app: 'game-api', 'offscreen.dev/slot': o.slotId, 'offscreen.dev/owner': 'offscreen-dev', 'offscreen.rpg/profile': 'dev-slot' } },
+      spec: { replicas: 1, selector: { matchLabels: { app: 'game-api' } }, template: { metadata: { annotations: { 'offscreen.dev/d08-launch': 'x' } }, spec: { containers: [{ name: 'api', env: [{ name: 'D08_FIXTURE', value: 'x' }] }] } } },
+      status: { observedGeneration: 3 },
+    }];
+    return i;
+  },
+};
+
+test('joint: D08 exec fence refuses api-exec-d08 for unknown, orphan or enabled-marked inventory; nothing spawned', async () => {
+  await withWorld(async (w) => {
+    const { ex } = await activeWorld(w);
+    const registry = w.bytes();
+    for (const [key, inv] of Object.entries(BAD_D08_INVENTORIES)) {
+      const r = await ex.op('submit', MISSION, { input: INPUT }, { readD08Inventory: inv });
+      assert.equal(r.outcome, 'refused', key);
+      assert.equal(r.code, 'api-exec-d08', key);
+      assert.equal(ex.calls.length, 0, key);
+      assert.ok(w.bytes().equals(registry), key);
     }
   });
 });
@@ -991,3 +1025,12 @@ test('joint: default Worker-only startup is unaffected: no API record, journal, 
     } finally { fresh.cleanup(); }
   });
 });
+
+/** Complete raw D08 inventory for an ordinary owner: namespace present, no D08 role objects. */
+function ordinaryD08Inventory(uid) {
+  return (owner) => ({
+    kind: 'present',
+    namespace: { kind: 'Namespace', metadata: { name: owner.namespace, uid, labels: { 'offscreen.dev/slot': owner.slotId } } },
+    items: [],
+  });
+}

@@ -656,7 +656,7 @@ test('session-selected binding must match the durable record', () => {
 test('T03 selected status: non-ready exit 2 for absent/pending/read-error, parked and active continue, read-only', async () => {
   const { runDevSelectedStatusCli } = await import('../src/cli/dev-tilt.mjs');
   const checkout = '/canonical/status-checkout';
-  const rec = owner('dev-1', checkout);
+  const rec = { ...owner('dev-1', checkout), resourceUids: { namespace: '00000000-0000-4000-8000-0000000000f1' } };
   const base = {
     slotId: 'dev-1', namespace: rec.namespace, checkoutPath: checkout,
     gamePort: rec.ports.game, tiltPort: rec.ports.tilt, pid: 40,
@@ -670,6 +670,7 @@ test('T03 selected status: non-ready exit 2 for absent/pending/read-error, parke
       registryRoot: mkdtempSync(join(tmpdir(), 'offscreen-t03-status-')),
       readSession, processDeps, log: (l) => logs.push(l),
       run: () => ({ status: 1, stdout: '', stderr: '' }),
+      readD08Inventory: (o) => ({ kind: 'present', namespace: { kind: 'Namespace', metadata: { name: o.namespace, uid: '00000000-0000-4000-8000-0000000000f1', labels: { 'offscreen.dev/slot': o.slotId } } }, items: [] }),
       print: () => { printed += 1; return 0; },
     });
     return { code, printed, logs };
@@ -695,7 +696,7 @@ test('T03 selected status: non-ready exit 2 for absent/pending/read-error, parke
   assert.equal(conflict, 2);
   // active continues to the existing printer; parked likewise.
   const active = run(() => base, live);
-  assert.equal(active.printed, 1);
+  assert.equal(active.printed, 1, active.logs.join('|'));
   assert.equal(active.code, 0);
   const parked = run(() => ({ ...base, parked: true, released: true, stopped: true }), gone);
   assert.equal(parked.printed, 1);

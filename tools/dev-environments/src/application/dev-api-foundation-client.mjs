@@ -33,6 +33,8 @@ import {
   observeV2SessionOwnership,
   readEnvironmentSession,
 } from '../domain/dev-environment-session.mjs';
+import { validateD08SessionFixture } from '../domain/d08-fixture.mjs';
+import { inspectD08Layout, readD08Inventory } from './d08-zero-barrier.mjs';
 import { readProcessStartTicks } from '../domain/dev-process-identity.mjs';
 import {
   acquireSlotOperationLock,
@@ -187,6 +189,36 @@ export async function withOwnedApiExec(input, fn, deps = {}) {
 
 // ---- identity -------------------------------------------------------------------
 
+
+/**
+ * D08 optional-role fence (read-only). The optional operator exec is allowed only
+ * on an ordinary disabled layout with absent or verified-disabled D08 metadata.
+ * Fresh raw inventory is injected via `deps.readD08Inventory`; the default is the
+ * bounded read-only kubectl observation.
+ */
+function assertD08OrdinaryDisabled(owner, session, priorUid, deps, code) {
+  let fixture = null;
+  try {
+    fixture = validateD08SessionFixture(session, owner);
+  } catch {
+    throw refusal(code, 'D08 fixture metadata is invalid.');
+  }
+  if (fixture && fixture.phase !== 'disabled') {
+    throw refusal(code, `D08 fixture is ${fixture.phase}; optional role refused.`);
+  }
+  const run = deps.d08Run ?? ((args, opts) => spawnSync('kubectl', args, { encoding: 'utf8', ...(opts ?? {}) }));
+  let inventory;
+  try {
+    inventory = (deps.readD08Inventory ?? readD08Inventory)(owner, { run });
+  } catch {
+    throw refusal(code, 'D08 inventory is unobservable.');
+  }
+  const lay = inspectD08Layout(owner, inventory, fixture?.namespaceUid ?? priorUid ?? null);
+  if (!lay.ok || (lay.state !== 'disabled' && lay.state !== 'absent')) {
+    throw refusal(code, `D08 layout is ${lay.ok ? lay.state : lay.reason}; optional role refused.`);
+  }
+}
+
 /**
  * Verify the exact current owned API identity. Pure reads; caller holds the lock.
  * `options.podUid` selects one exact current owned Pod (proof/burst); otherwise the
@@ -248,6 +280,7 @@ export function verifyApiIdentity(ctx, options = {}) {
   if (authority.state !== 'active' || !authority.incarnation) {
     throw refusal('api-exec-session', `Session ownership is ${authority.state}: ${authority.reason}.`);
   }
+  assertD08OrdinaryDisabled(owner, session, api.namespaceUid, deps, 'api-exec-d08');
   const observation = (deps.observe ?? defaultObserve)({ namespace: owner.namespace });
   const manifest = (deps.loadManifest ?? loadFrozenApiManifest)({ registryRoot, slotId, record: api });
   const imageProof = obtainApiImageProof(deps.verifyImage ?? verifyAdmittedApiImage, api.binding);

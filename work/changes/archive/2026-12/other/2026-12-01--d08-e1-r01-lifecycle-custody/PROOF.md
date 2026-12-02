@@ -1,0 +1,14 @@
+# D08-E1-R01 | assigned proof
+
+All checks NOT RUN at planning. Run only the following assigned commands from isolated Change worktree; repeat affected gate after any join drift. No native entrypoint or live operation.
+
+| Task | Discriminator | `Assigned command` |
+| --- | --- | --- |
+| T01 | Add read-only layout discriminator separate from strict S2; exact canonical containers/namespace and descendant ownership, marker scan, known historical zero RS. Test actual raw desired-one versus zero graph and foreign/missing/marker/UID contrasts. | `node --test tools/dev-environments/test/d08-zero-barrier.test.mjs` |
+| T02 | Implement all production v2 paths, preflight before signal/scale, actual stopped/port/owner/UID fences, zero barrier before release, no-session positive absence vs corrupt, preserve receipts. Replace old test assumptions with actual raw inventory injection; no prod test bypass. | `node --test tools/dev-environments/test/d08-lifecycle.test.mjs tools/dev-environments/test/dev-tilt.test.mjs tools/dev-environments/test/dev-v2-cli-startup.test.mjs tools/dev-environments/test/dev-agent-worker.test.mjs tools/dev-environments/test/dev-fu03-startup.test.mjs` |
+| T03 | Add fresh C1 inventory gate under existing ownership, status active/parked distinction and selected S4a; optional operator exec only ordinary disabled, existing same identity verification before/after. Inject complete inventory in affected existing tests, preserve operator contracts. | `node --test tools/dev-environments/test/dev-tilt.test.mjs tools/dev-environments/test/dev-agent-proof-session.test.mjs tools/dev-environments/test/dev-api-foundation-client.test.mjs tools/dev-environments/test/dev-agent-status-wiring.test.mjs tools/dev-environments/test/dev-agent-worker.test.mjs tools/dev-environments/test/dev-api-foundation-joint.test.mjs` |
+| T04 | Strengthen selected graph and physical probes as C3; actual default readiness implementation in tests using fake command outputs only. Keep role result shape and v1/default behavior. | `node --test tools/dev-environments/test/d08-lifecycle.test.mjs tools/dev-environments/test/d08-joint.test.mjs` |
+
+**Pass-02 required discriminators (same assigned commands):** T02: real lifecycle/writer CAS at same-launch drift preflight, failure and release; unchanged B bytes and no further effects; positively owned failure persists incomplete.
+
+Record exact command, exit, count and evidence tier. Existing reported five baseline legacy failures must be compared against same baseline and not regress; a newly failing required discriminator is blocking, not deferred. If legacy fixture changes are needed outside permitted paths, stop affected scope with exact evidence. Downstream R03 composed offline gate consumes R01/R02 results. Actual A2/C2 and A4/A5, live schema/adapter behavior, owner acceptance and main integration NOT RUN and separately authorized. No success inferred from green fake orchestration.

@@ -37,7 +37,8 @@
     "test:legacy-engine:pure": "node scripts/run-legacy-engine-tests.mjs --mode=pure",
     "test:legacy-engine:disposable": "node scripts/run-legacy-engine-tests.mjs --mode=disposable",
     "test:legacy-engine:integration": "node scripts/run-legacy-engine-tests.mjs --mode=integration",
-    "test:legacy-engine:live": "node scripts/run-legacy-engine-tests.mjs --mode=live"
+    "test:legacy-engine:live": "node scripts/run-legacy-engine-tests.mjs --mode=live",
+    "test:d08-native": "node scripts/d08-native.mjs"
   },
   "dependencies": {
     "@offscreen/admin": "workspace:*",

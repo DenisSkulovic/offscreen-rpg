@@ -128,6 +128,20 @@ function endOwner(fence: OwnerFence, reason: OwnerEndReason): void {
   }
 }
 
+/**
+ * Narrow D08 fixture entry to the existing coordinator notifier. Asserts the capture is
+ * current and player-purpose, then ends the owner exactly like webFetch does. No registry,
+ * callback or navigation of its own.
+ */
+export function endD08Owner(
+  capture: OwnerCapture,
+  reason: OwnerEndReason,
+): void {
+  capture.fence.assertCurrent(capture);
+  if (capture.ref.purpose !== 'player') throw new WebOwnerInactive();
+  endOwner(capture.fence, reason);
+}
+
 /** Fences whose cookie outcome is unknown: never resumed in this document. */
 const cookieUncertain = new WeakSet<OwnerFence>();
 
