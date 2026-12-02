@@ -4,10 +4,11 @@
  * Retained identities live in the plain, JSON-serializable `JourneyState` (derivable from SQL later); the live objects the
  * following steps need within one worker are kept apart in `JourneyLive` and are never part of a checkpoint.
  */
-import type { UUID } from '@offscreen/library/contracts';
+import type { ArtifactRef, UUID } from '@offscreen/library/contracts';
 import type { JourneyStepContext, JourneyStepId, JourneyStepResult } from './native-journey.js';
 import type { AdmittedReference, OpenedMission, ReservedOpening, SeedLifecycle } from './native-seeds.js';
 import { seedUuid } from './native-seeds.js';
+import { decodeNativeError } from './native-errors.js';
 
 /** HOLD (not FAIL): a required readback/seed/observation was absent, so no verdict can be given. */
 export class JourneyStepHold extends Error {
@@ -16,7 +17,8 @@ export class JourneyStepHold extends Error {
 }
 
 export type JourneyLifecycle = Pick<SeedLifecycle,
-  'nonce' | 'preflightCollections' | 'reserveReference' | 'admitReference' | 'reserveOpening' | 'openMission' | 'list' | 'withSession'>;
+  'nonce' | 'preflightCollections' | 'reserveReference' | 'admitReference' | 'reserveOpening' | 'openMission' | 'list' | 'withSession'
+  | 'invoke' | 'consult' | 'authorizedRead' | 'prepareScene' | 'publishPrepared'>;
 
 type ReleaseIds = Readonly<{ releaseId: string; rootId: string; digest: string; libraryId: string; ordinal: number; scopeId: string }>;
 export type JourneyState = Readonly<{
@@ -26,10 +28,22 @@ export type JourneyState = Readonly<{
   w1Members?: readonly Readonly<{ path: string; revisionId: string; generation: string }>[];
   campaignA?: Readonly<{ campaignId: string; sceneId: string; storyScopeId: string; attachmentSetId: string; viewDigestSource: string; operationId: string }>;
   campaignB?: Readonly<{ campaignId: string; sceneId: string; storyScopeId: string; attachmentSetId: string; viewDigestSource: string; operationId: string }>;
+  /** O1 private-stage identities (all re-derivable from library_stage / library_active_artifact / fixture_invocation). */
+  o1?: Readonly<{
+    stageId: string; stageIdB: string; scratchArtifactId: string; candidateArtifactId: string; candidateVersionId: string; candidateRevisionId: string;
+    consultationId: string; invocationCount: number; fence: number; siblingRefusalCode: string; candidateTargetPath: string;
+  }>;
+  /** Seal/prepare/adopt identities and exact digests/fences captured from SQL. */
+  adopt?: Readonly<{
+    stageId: string; sceneId: string; fence: number; bodyDigest: string; sealId: string; sealDigest: string; resultDigest: string; preparedId: string;
+    preparedDigest: string; receiptId: string; receiptDigest: string; preparationId: string; passageSlotId: string; preView: string; postView: string; sequence: number;
+  }>;
 }>;
 export type JourneyLive = {
   w1?: AdmittedReference; w2?: AdmittedReference; q1?: AdmittedReference;
   openA?: OpenedMission; openB?: OpenedMission;
+  /** The A candidate ref (live copy; the JSON identities are in state.o1). */
+  candidateA?: ArtifactRef;
 };
 export type JourneyStore = { state: JourneyState; live: JourneyLive };
 export const createJourneyStore = (caseId = 'journey'): JourneyStore => ({ state: { caseId }, live: {} });

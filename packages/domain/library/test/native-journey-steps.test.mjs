@@ -3,6 +3,7 @@ import test from 'node:test';
 import { chmodSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { LibraryError } from '@offscreen/library/server';
 import * as T from '../test-dist/fixtures/native-target.js';
 import { runJourneySegment } from '../test-dist/fixtures/native-journey.js';
 import { createJourneySteps, createJourneyStore } from '../test-dist/fixtures/native-journey-steps.js';
@@ -31,7 +32,7 @@ const dig = (c) => c.repeat(64);
 
 /** In-memory lifecycle: models the SQL the executors read back; `opt` injects the discriminating faults. */
 function fakeLifecycle(opt = {}) {
-  const db = { releases: new Map(), members: new Map(), counts: new Map(), sets: new Map(), admittedW2: false };
+  const db = { artifacts: [], fence: 0, inv: 0, scratchLive: true, releases: new Map(), members: new Map(), counts: new Map(), sets: new Map(), admittedW2: false };
   const log = [];
   const lc = {
     nonce: '0123456789abcdef',
@@ -64,9 +65,38 @@ function fakeLifecycle(opt = {}) {
     },
     openMission: async (r) => {
       db.sets.set(`set-${r.collection}`, [`rules=${opt.pinWrong ? 'rel-OTHER' : r.rules.releaseId}`, `world=${r.world.releaseId}`]);
-      return { view: { attachments: { id: `set-${r.collection}`, digest: dig('d') } }, ctx: { c: r.collection } };
+      const c = r.collection; const sfx = c === 'storyA' ? 'A' : 'B';
+      const facade = {
+        listShelves: async () => [{ alias: 'world' }],
+        find: async () => ({ entries: [{ path: 'world/README.md' }] }),
+        compare: async () => {
+          if (sfx === 'B' && !opt.siblingAccepted) throw new LibraryError('not-found');
+          return { sameContent: false, sameRevision: false };
+        },
+        inspectStage: async () => ({ stageId: `stage-${sfx}`, fence: db.fence, artifacts: sfx === 'A' ? db.artifacts : (opt.bSeesA ? db.artifacts : []) }),
+      };
+      return {
+        view: { attachments: { id: `set-${c}`, digest: dig('d') } },
+        admitted: { reserved: { data: { attachments: [{ attachmentId: `att-world-${c}` }] } } },
+        stage: { stageId: `stage-${sfx}` },
+        ctx: { c, sceneId: `scene-${c}`, scope: { campaignId: `camp-${c}`, operationId: `op-${c}` }, view: { v: 1 }, composed: { service: { mission: () => facade } } },
+      };
     },
+    invoke: async (ctx, m) => {
+      db.inv += 1; db.fence += 1;
+      const art = { stageId: 'stage-A', artifactId: `art-${m.kind}-${db.inv}`, versionId: `ver-${db.inv}` };
+      if (m.kind === 'create-scratch' || m.kind === 'create-candidate') db.artifacts.push({ artifact: art, revision: { revisionId: `rev-${db.inv}` } });
+      if (m.kind === 'revise-candidate') { db.artifacts = db.artifacts.map((a) => (a.artifact.artifactId === m.artifact.artifactId ? { artifact: a.artifact, revision: { revisionId: `rev-${db.inv}` } } : a)); }
+      if (m.kind === 'discard') { db.artifacts = db.artifacts.filter((a) => a.artifact.artifactId !== m.artifact.artifactId); db.scratchLive = false; }
+      const artifact = m.kind === 'revise-candidate' || m.kind === 'discard' ? m.artifact : art;
+      return { outcome: { kind: 'applied', artifact }, stageAfter: { artifacts: [...db.artifacts], fence: db.fence } };
+    },
+    authorizedRead: async () => ({ slice: { actualLength: 5 }, sliceSha256: dig('5') }),
+    consult: async () => ({ record: { consultationId: 'cons-1', sliceSha256: dig('5') }, evidence: { consultationId: 'cons-1' } }),
+    prepareScene: async (ctx) => ({ stageId: 'stage-A', fence: db.fence, body: { digest: dig('b') }, seal: { id: 'seal-1', digest: opt.noSeal ? '' : dig('5') }, result: { id: 'res-1', digest: dig('6') }, prepared: { id: 'prep-1', digest: dig('7') }, ctx }),
+    publishPrepared: async () => { db.published = true; return { scene: { postView: 'v1' } }; },
     list: async (ctx, att, prefix) => {
+      if (prefix === 'world/') { const w = ctx.c === 'storyA' ? ['world/README.md', 'world/places.md'] : [opt.pathsDiffer ? 'world/other.md' : 'world/README.md', 'world/places.md']; return w.map((path) => ({ path, handle: { h: path } })); }
       if (prefix === 'rules/') return [{ path: 'rules/RULES.md' }];
       return ctx.c === 'storyA' ? [{ path: 'world/README.md' }, { path: 'world/places.md' }] : [{ path: opt.pathsDiffer ? 'world/other.md' : 'world/README.md' }, { path: 'world/places.md' }];
     },
@@ -83,6 +113,34 @@ function fakeLifecycle(opt = {}) {
           const ms = db.members.get(`${v[0]}:${v[1]}`) ?? [];
           const changed = opt.oldRevisionChanged && db.admittedW2 && v[0] === 'lib-world' && v[1] === 0;
           return { rows: ms.map((m) => ({ path: m.path, revision_id: changed ? dig('9') : m.revisionId, generation: m.generation })) };
+        }
+        if (label.startsWith('o1-')) {
+          const n = { 'o1-invocations': db.inv, 'o1-active-candidate': 1, 'o1-active-scratch': 0, 'o1-active-in-b': opt.bSeesA ? 1 : 0, 'o1-stage-fence': db.fence }[label];
+          return { rows: [{ n }] };
+        }
+        if (label.startsWith('adopt-')) {
+          switch (label) {
+            case 'adopt-scene-before': return { rows: [{ n: opt.draftReadable ? 1 : 0 }] };
+            case 'adopt-receipt-before': return { rows: [{ n: 0 }] };
+            case 'adopt-selector-before': return { rows: [{ current_view: 'v0', published_scene_id: null }] };
+            case 'adopt-receipt': return { rows: [{ receipt_id: 'rcpt-1', receipt_digest: dig('8'), preparation_id: 'prep-1', passage_slot_id: 'slot-1' }] };
+            case 'adopt-scene': return { rows: [{ sequence: 1, post_view: 'v1', result_ref: 'res-1', prepared_ref: 'prep-1' }] };
+            case 'adopt-selector-after': return { rows: [{ current_view: 'v1', published_scene_id: 'scene-storyA', active_operation_id: null }] };
+            case 'adopt-fence': return { rows: [{ n: opt.wrongFence ? 77 : db.fence + 1 }] };
+            case 'adopt-passage': return { rows: [{ n: 1 }] };
+            default: throw new Error(`unexpected-label:${label}`);
+          }
+        }
+        if (label.startsWith('iso-')) {
+          switch (label) {
+            case 'iso-a-candidate-in-b': return { rows: [{ n: opt.bSeesA ? 1 : 0 }] };
+            case 'iso-b-artifacts': return { rows: [{ n: opt.bSeesA ? 1 : 0 }] };
+            case 'iso-b-adoption': return { rows: [{ n: 0 }] };
+            case 'iso-b-scenes': return { rows: [{ n: 0 }] };
+            case 'iso-a-adoption': return { rows: [{ n: 1 }] };
+            case 'iso-b-selector': return { rows: [{ current_view: 'v0', published_scene_id: null }] };
+            default: throw new Error(`unexpected-label:${label}`);
+          }
         }
         if (t.includes('FROM fixture_scene')) return { rows: [{ n: opt.sceneBeforeAdmission ? 1 : 0 }] };
         if (t.includes('FROM library_attachment')) return { rows: (db.sets.get(v[0]) ?? []).map((x) => ({ alias: x.split('=')[0], release_id: x.split('=')[1] })) };
@@ -104,18 +162,25 @@ const run = async (opt) => {
   return { out, store, log, steps };
 };
 
-test('only the two assigned executors exist', () => {
+test('exactly the five assigned executors exist', () => {
   const { lc } = fakeLifecycle();
-  assert.deepEqual(Object.keys(createJourneySteps(lc)), ['w1-w2-q1-authoring', 'two-campaigns-pinned']);
+  assert.deepEqual(Object.keys(createJourneySteps(lc)), ['w1-w2-q1-authoring', 'two-campaigns-pinned', 'private-stage-mission-o1', 'seal-prepare-adopt', 'campaign-b-isolation']);
 });
 
-test('positive: W1/W2/Q1 authoring and two pinned campaigns PASS; step 3 is HOLD no-executor', async () => {
+test('positive: W1/W2/Q1 authoring and two pinned campaigns PASS; O1/seal/isolation PASS; step 6 is HOLD no-executor', async () => {
   const { out, store } = await run();
-  assert.deepEqual(out.slice(0, 3).map((s) => [s.stepId, s.status, s.reason]), [
+  assert.deepEqual(out.slice(0, 6).map((s) => [s.stepId, s.status, s.reason]), [
     ['w1-w2-q1-authoring', 'PASS', 'all-discriminators-observed'],
     ['two-campaigns-pinned', 'PASS', 'all-discriminators-observed'],
-    ['private-stage-mission-o1', 'HOLD', 'no-executor'],
+    ['private-stage-mission-o1', 'PASS', 'all-discriminators-observed'],
+    ['seal-prepare-adopt', 'PASS', 'all-discriminators-observed'],
+    ['campaign-b-isolation', 'PASS', 'all-discriminators-observed'],
+    ['next-mission-o2', 'HOLD', 'no-executor'],
   ]);
+  assert.equal(store.state.o1.siblingRefusalCode, 'not-found');
+  assert.equal(store.state.adopt.receiptId, 'rcpt-1');
+  assert.equal(store.state.adopt.sealDigest, dig('5'));
+  assert.equal(out[2].sqlCounts['fixture_invocation.o1'], 4);
   const [a, b] = out;
   assert.ok(Object.values(a.negativeResults).length >= 9 && Object.values(a.negativeResults).every((v) => v === true));
   assert.equal(a.sqlCounts['library_release.world'], 2);
@@ -172,4 +237,32 @@ test('negative: missing prior step state => HOLD; missing executor => HOLD no-ex
   assert.equal(bare[1].status, 'SKIPPED');
   const ordered = await runJourneySegment(hostOf(), SHA, ports({ 'w1-w2-q1-authoring': async () => ({ commands: [], sqlCounts: {}, negativeResults: {}, resourceObservations: {}, passed: false }), 'two-campaigns-pinned': steps['two-campaigns-pinned'] }), 'pre-restart');
   assert.equal(ordered[0].status, 'FAIL'); assert.equal(ordered[1].status, 'SKIPPED');
+});
+
+const failing = async (opt, idx, key) => {
+  const { out } = await run(opt);
+  assert.equal(out[idx].status, 'FAIL', `${out[idx].stepId}:${out[idx].reason}`);
+  assert.equal(out[idx].negativeResults[key], false);
+  return out;
+};
+test('negative: sibling candidate accepted => FAIL', async () => { await failing({ siblingAccepted: true }, 2, 'siblingCandidateRefused'); });
+test('negative: draft readable before adoption => FAIL', async () => { await failing({ draftReadable: true }, 3, 'draftNotPublishedBeforeAdoption'); });
+test('negative: wrong adoption fence => FAIL', async () => { await failing({ wrongFence: true }, 3, 'adoptionFenceEqualsPrepared'); });
+test('negative: B sees A candidate => FAIL at O1 sibling-not-in-B (later step SKIPPED)', async () => {
+  const out = await failing({ bSeesA: true }, 2, 'siblingCandidateNotInB');
+  assert.equal(out[3].status, 'SKIPPED');
+});
+test('negative: missing seal digest => HOLD', async () => {
+  const { out } = await run({ noSeal: true });
+  assert.equal(out[3].status, 'HOLD'); assert.match(out[3].reason, /readback-missing:seal-digest/);
+  assert.equal(out[4].status, 'SKIPPED');
+});
+test('negative: step order violation => HOLD prior-step-state-missing / SKIPPED', async () => {
+  const { lc } = fakeLifecycle();
+  const steps = createJourneySteps(lc, createJourneyStore());
+  for (const id of ['private-stage-mission-o1', 'seal-prepare-adopt', 'campaign-b-isolation']) {
+    await assert.rejects(() => steps[id]({ host: hostOf(), sourceSha: SHA }), (e) => e.name === 'JourneyStepHold' && e.code === 'prior-step-state-missing');
+  }
+  const out = await runJourneySegment(hostOf(), SHA, ports({ 'seal-prepare-adopt': steps['seal-prepare-adopt'] }), 'pre-restart');
+  assert.equal(out[0].reason, 'no-executor'); assert.equal(out[3].status, 'SKIPPED');
 });
