@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -256,3 +257,207 @@ for (const from of ['@offscreen/story-interface', '@offscreen/web']) {
     assert.equal(report.result, 'fail');
   });
 }
+
+// ---------------------------------------------------------------------------------------------
+// Change 17: full component registry/export/host absence and actual production import edges
+// ---------------------------------------------------------------------------------------------
+
+const ownDir = path.join(root, 'packages/domain/campaign-authority');
+const srcDir = path.join(ownDir, 'src');
+
+const walk = (dir, base = dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+  entry.isDirectory() ? walk(path.join(dir, entry.name), base) : [path.relative(base, path.join(dir, entry.name))]).sort();
+
+const PRIVATE_NAMES = ['mintTxContext', 'PHASE_EDGES', 'OBSTRUCTION_EDGES', 'reserveRecovery', 'prepareRecoveryPublication',
+  'publish', 'complete', 'dispatchEffect', 'admitOpening', 'recoveryFinalAdmit', 'casOperationTransition', 'casCampaignHead',
+  'decodeOperationRow', 'decodeCampaignRow', 'decodeSceneRow', 'lookupOperationByClientKey', 'lookupOperationById',
+  'lookupCampaignById', 'lookupSceneInCampaign', 'isLegalTransition', 'BYTE_LIMITS', 'CAMPAIGN_PROFILE'];
+
+test('compiled server export keys are exactly the two service factories and no private name', async () => {
+  const server = await import(pathToFileURL(path.join(ownDir, 'dist/server/index.js')).href);
+  assert.deepEqual(Object.keys(server).sort(), ['createDriverService', 'createPlayerService']);
+  assert.equal(typeof server.createPlayerService, 'function');
+  assert.equal(typeof server.createDriverService, 'function');
+  for (const name of PRIVATE_NAMES) assert.ok(!(name in server), `server leaks ${name}`);
+  const declaration = readFileSync(path.join(ownDir, 'dist/server/index.d.ts'), 'utf8');
+  for (const name of PRIVATE_NAMES) assert.ok(!new RegExp(`\\b${name}\\b`).test(declaration), `server declaration leaks ${name}`);
+  assert.ok(!/export\s+\*/.test(declaration) && !/export\s+\*/.test(readFileSync(path.join(srcDir, 'server/index.ts'), 'utf8')));
+});
+
+test('compiled persistence export keys are exactly the three permanent tables and no fixture relation', async () => {
+  const persistence = await import(pathToFileURL(path.join(ownDir, 'dist/persistence/index.js')).href);
+  assert.deepEqual(Object.keys(persistence).sort(), ['narrativeCampaign', 'narrativeOperation', 'narrativeScene']);
+  const { getTableConfig } = require('drizzle-orm/pg-core');
+  const names = Object.values(persistence).map((table) => { const c = getTableConfig(table); return `${c.schema ?? 'public'}.${c.name}`; });
+  assert.deepEqual(names.sort(), ['public.narrative_campaign', 'public.narrative_operation', 'public.narrative_scene']);
+  const text = [...walk(path.join(ownDir, 'dist/persistence')).map((f) => readFileSync(path.join(ownDir, 'dist/persistence', f), 'utf8')),
+    ...walk(path.join(ownDir, 'dist/server')).map((f) => readFileSync(path.join(ownDir, 'dist/server', f), 'utf8'))].join('\n');
+  assert.ok(!/campaign_authority_fixture/.test(text), 'fixture schema in compiled output');
+  assert.ok(!/pgSchema|pgTable\(\s*['"]fx_/.test(text), 'fixture relation declaration in compiled output');
+  assert.ok(!/\bfx_[a-z_]+\b(?=['"`])/.test(readFileSync(path.join(ownDir, 'dist/persistence/schema.js'), 'utf8')));
+});
+
+test('package manifest exports exactly ./server and ./persistence with dist-only targets', () => {
+  const own = readJson(path.join(ownDir, 'package.json'));
+  assert.deepEqual(Object.keys(own.exports).sort(), ['./persistence', './server']);
+  for (const [key, target] of Object.entries(own.exports)) {
+    assert.deepEqual(Object.keys(target).sort(), ['default', 'types'], key);
+    for (const value of Object.values(target)) assert.match(value, /^\.\/dist\/(server|persistence)\/index\.(js|d\.ts)$/, `${key}: ${value}`);
+  }
+  for (const field of ['main', 'module', 'types', 'bin', 'browser', 'imports']) assert.ok(!(field in own), `manifest ${field}`);
+  assert.deepEqual(Object.keys(own.dependencies).sort(),
+    ['@offscreen/db', '@offscreen/identity-persistence', '@offscreen/outbox', '@offscreen/story-interface', 'drizzle-orm']);
+  const tsconfig = readJson(path.join(ownDir, 'tsconfig.json'));
+  assert.deepEqual(tsconfig.include, ['src/**/*.ts']);
+  assert.ok(!existsSync(path.join(ownDir, 'dist/fixture')) && !existsSync(path.join(ownDir, 'dist/test')), 'fixture/test emitted');
+  assert.ok(!walk(path.join(ownDir, 'dist')).some((f) => /fixture|test|native/i.test(f)), 'compiled fixture/test/native file');
+});
+
+// Single predicate shared by the real source scan and the forged-edge scratch negatives below.
+const ALLOWED_BARE = {
+  server: new Set(['node:async_hooks', 'node:crypto', 'node:util', 'drizzle-orm', 'drizzle-orm/pg-core', '@offscreen/db',
+    '@offscreen/outbox/enqueue', '@offscreen/identity-persistence/auth', '@offscreen/story-interface/narrative-campaign']),
+  persistence: new Set(['drizzle-orm', 'drizzle-orm/pg-core', '@offscreen/identity-persistence/auth']),
+};
+const SERVER_TO_PERSISTENCE = new Set(['../persistence/index.js', '../persistence/columns.js']);
+
+function importEdges(file, text) {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.ES2022, true);
+  const edges = [];
+  const visit = (node) => {
+    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) edges.push(node.moduleSpecifier.text);
+    else if (ts.isImportEqualsDeclaration(node)) edges.push('<import-equals>');
+    else if (ts.isImportTypeNode(node)) edges.push('<import-type>');
+    else if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+      (ts.isIdentifier(node.expression) && node.expression.text === 'require'))) edges.push('<dynamic>');
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return edges;
+}
+
+/** Returns violation strings for every production import edge under `dir` (a src/ tree with server/ and persistence/). */
+function scanProductionEdges(dir) {
+  const violations = [];
+  for (const rel of walk(dir)) {
+    const area = rel.split(path.sep)[0];
+    if (!rel.endsWith('.ts') || !(area in ALLOWED_BARE)) { violations.push(`${rel}: unexpected production file`); continue; }
+    for (const spec of importEdges(rel, readFileSync(path.join(dir, rel), 'utf8'))) {
+      if (spec.startsWith('<')) { violations.push(`${rel}: ${spec}`); continue; }
+      if (spec.startsWith('.')) {
+        const target = path.resolve(dir, path.dirname(rel), spec.replace(/\.js$/, '.ts'));
+        const inside = path.relative(dir, target);
+        if (!spec.endsWith('.js') || inside.startsWith('..') || !existsSync(target)) violations.push(`${rel}: unresolved relative ${spec}`);
+        else if (/(^|[\\/])(test|fixtures?|native|relay)([\\/.]|$)/i.test(inside)) violations.push(`${rel}: private/test edge ${spec}`);
+        else if (inside.split(path.sep)[0] === area) continue;
+        else if (area === 'server' && SERVER_TO_PERSISTENCE.has(spec)) continue;
+        else violations.push(`${rel}: undeclared cross-area edge ${spec}`);
+        continue;
+      }
+      if (/^(\.\.\/)*(apps|tools|scripts)\//.test(spec) || /relay|native|fixture/i.test(spec)) violations.push(`${rel}: host/relay/fixture edge ${spec}`);
+      else if (spec.startsWith('@offscreen/') && !ALLOWED_BARE[area].has(spec)) violations.push(`${rel}: forbidden workspace edge ${spec}`);
+      else if (!ALLOWED_BARE[area].has(spec)) violations.push(`${rel}: undeclared external ${spec}`);
+    }
+  }
+  return violations;
+}
+
+test('actual D04 production source edges are closed: only declared packages, the pure subpath and internal resolved files', () => {
+  assert.deepEqual(scanProductionEdges(srcDir), []);
+  const inventory = walk(srcDir);
+  assert.ok(inventory.every((f) => /^(server|persistence)\/[a-z-]+\.ts$/.test(f)), inventory.join());
+  const used = new Set(inventory.flatMap((f) => importEdges(f, readFileSync(path.join(srcDir, f), 'utf8'))));
+  assert.ok(used.has('@offscreen/story-interface/narrative-campaign'), 'server uses the pure subpath');
+  assert.ok(![...used].some((s) => s === '@offscreen/story-interface' || /story-interface\/(?!narrative-campaign$)/.test(s)));
+  // Persistence never reaches the server; server reaches persistence only through index/columns.
+  for (const f of inventory.filter((x) => x.startsWith('persistence/'))) {
+    assert.ok(!importEdges(f, readFileSync(path.join(srcDir, f), 'utf8')).some((s) => s.includes('server')), f);
+  }
+  // The server's capture/digest uses the same pure named import, not a parallel encoder.
+  const codec = readFileSync(path.join(srcDir, 'server/codec.ts'), 'utf8');
+  assert.match(codec, /from '@offscreen\/story-interface\/narrative-campaign'/);
+  // The declared dependency set matches the actual workspace imports.
+  const manifest = readJson(path.join(ownDir, 'package.json'));
+  for (const spec of used) {
+    const pkg = spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0];
+    if (spec.startsWith('.') || spec.startsWith('node:')) continue;
+    assert.ok(pkg in manifest.dependencies, `${spec} is not a declared dependency`);
+  }
+});
+
+test('production edge predicate rejects forged edges in a scratch tree', () => {
+  const scratch = mkdtempSync(path.join(tmpdir(), 'd04-edges-'));
+  try {
+    const make = (files) => {
+      const dir = mkdtempSync(path.join(scratch, 't-'));
+      for (const [rel, text] of Object.entries(files)) { mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); writeFileSync(path.join(dir, rel), text); }
+      return dir;
+    };
+    const base = { 'persistence/index.ts': 'export {};\n', 'persistence/columns.ts': 'export {};\n', 'persistence/schema.ts': 'export {};\n' };
+    assert.deepEqual(scanProductionEdges(make({ ...base, 'server/a.ts': "import { x } from '../persistence/index.js';\nexport const a = x;\n", 'server/b.ts': "import { a } from './a.js';\nexport { a };\n" })), []);
+    const forged = {
+      'test/fixture import': "import { f } from '../../test/fixture/seed.js';",
+      'fixture bare': "import { f } from '@offscreen/campaign-authority/fixture';",
+      'apps edge': "import { w } from '@offscreen/web';",
+      'relay edge': "import { r } from '@offscreen/outbox/relay';",
+      'D02 package': "import { d } from '@offscreen/document-versioning';",
+      'D06 package': "import { d } from '@offscreen/story-persistence';",
+      'story-interface root': "import { d } from '@offscreen/story-interface';",
+      'story-interface other subpath': "import { d } from '@offscreen/story-interface/contracts';",
+      'persistence internals': "import { d } from '../persistence/schema.js';",
+      'unresolved relative': "import { d } from './missing.js';",
+      'no .js suffix': "import { d } from './a';",
+      'escaping path': "import { d } from '../../outside.js';",
+      'undeclared external': "import pg from 'pg';",
+      'dynamic import': "export const l = () => import('node:fs');",
+      'require': "const r = require('node:fs');",
+      'import type edge': "export type T = import('@offscreen/web').T;",
+    };
+    for (const [label, text] of Object.entries(forged)) {
+      const dir = make({ ...base, 'server/a.ts': 'export const a = 1;\n', 'server/forged.ts': `${text}\n` });
+      assert.ok(scanProductionEdges(dir).length > 0, `forged edge accepted: ${label}`);
+    }
+    const reverse = make({ ...base, 'server/a.ts': 'export const a = 1;\n', 'persistence/schema.ts': "import { a } from '../server/a.js';\nexport { a };\n" });
+    assert.ok(scanProductionEdges(reverse).length > 0, 'persistence -> server accepted');
+    assert.ok(scanProductionEdges(make({ ...base, 'fixture/x.ts': 'export {};\n' })).length > 0, 'extra production area accepted');
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+// Registry and migration discriminators (private fixture relations stay out of every production surface).
+const registryDir = path.join(root, 'tools/db-migrations/src/registry');
+
+test('db-migrations registry exposes the three permanent tables only and no fixture relation', () => {
+  const body = readFileSync(path.join(registryDir, 'campaign-authority.ts'), 'utf8');
+  const source = ts.createSourceFile('campaign-authority.ts', body, ts.ScriptTarget.ES2022, true);
+  const statements = source.statements;
+  assert.equal(statements.length, 1);
+  const [decl] = statements;
+  assert.ok(ts.isExportDeclaration(decl) && !decl.isTypeOnly);
+  assert.equal(decl.moduleSpecifier.text, '@offscreen/campaign-authority/persistence');
+  assert.deepEqual(decl.exportClause.elements.map((e) => `${e.propertyName?.text ?? e.name.text}:${e.name.text}`).sort(),
+    ['narrativeCampaign:narrativeCampaign', 'narrativeOperation:narrativeOperation', 'narrativeScene:narrativeScene']);
+  for (const file of readdirSync(registryDir)) {
+    const text = readFileSync(path.join(registryDir, file), 'utf8');
+    assert.ok(!/\bfx_[a-z_]+|campaign_authority_fixture|campaign-authority\/(fixture|test|server)|test\/fixture/.test(text), `${file} references fixture/private surface`);
+  }
+  assert.match(readFileSync(path.join(registryDir, 'index.ts'), 'utf8'), /export \* from '\.\/campaign-authority\.js';/);
+  assert.ok(!readdirSync(registryDir).some((f) => /fixture|fx/i.test(f)));
+});
+
+test('migration 0025_campaign_authority_e1 creates and references exactly the three permanent tables', () => {
+  const sql = readFileSync(path.join(root, 'packages/db/migrations/0025_campaign_authority_e1.sql'), 'utf8');
+  const created = [...sql.matchAll(/CREATE TABLE\s+"([^"]+)"/g)].map((m) => m[1]).sort();
+  assert.deepEqual(created, ['narrative_campaign', 'narrative_operation', 'narrative_scene']);
+  const own = new Set(created);
+  const altered = [...sql.matchAll(/ALTER TABLE\s+"([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(altered.every((t) => own.has(t)), altered.join());
+  const referenced = new Set([...sql.matchAll(/REFERENCES\s+"public"\."([^"]+)"/g)].map((m) => m[1]));
+  assert.deepEqual([...referenced].sort(), ['narrative_campaign', 'narrative_operation', 'narrative_scene', 'user']);
+  const indexed = [...sql.matchAll(/CREATE (?:UNIQUE )?INDEX\s+"[^"]+"\s+ON\s+"([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(indexed.every((t) => own.has(t)), indexed.join());
+  assert.ok(!/\bfx_|fixture|CREATE SCHEMA|CREATE (OR REPLACE )?(FUNCTION|TRIGGER|VIEW)|DROP |TRUNCATE|DELETE FROM|INSERT INTO|UPDATE "/i.test(sql));
+  const journal = readJson(path.join(root, 'packages/db/migrations/meta/_journal.json'));
+  assert.equal(journal.entries.filter((e) => e.tag === '0025_campaign_authority_e1').length, 1);
+});
