@@ -1,6 +1,6 @@
 # D07-E1-07 | assigned source/offline proof
 
-Planning status NOT RUN. Root cwd, installed pinned tools only; no network install, real network/service, browser app, provider calls, DB or dev-slot. Vitest `// @vitest-environment node` actual native Fetch Response, TextEncoder and Web Streams; test-owned global fetch stub and real `OwnerFence`. Use independent UUIDv4 literals with letters and actual D04-valid DTO fixtures; assert shape accepted by actual D04 parser before crossed correlation tests where discriminating. Restore timers/globals and release all test-controlled barriers in finally. No arbitrary sleeps: use explicit entered/cancelled/settled promises or controlled monotonic clocks.
+Planning-time status NOT RUN; actual results are recorded at the end of this file. Root cwd, installed pinned tools only; no network install, real network/service, browser app, provider calls, DB or dev-slot. Vitest `// @vitest-environment node` actual native Fetch Response, TextEncoder and Web Streams; test-owned global fetch stub and real `OwnerFence`. Use independent UUIDv4 literals with letters and actual D04-valid DTO fixtures; assert shape accepted by actual D04 parser before crossed correlation tests where discriminating. Restore timers/globals and release all test-controlled barriers in finally. No arbitrary sleeps: use explicit entered/cancelled/settled promises or controlled monotonic clocks.
 
 ```bash
 pnpm exec turbo run build --filter=@offscreen/story-interface...
@@ -29,3 +29,19 @@ T01 can run its single test file before T02; final combined run is gate. Existin
 One discriminating test-only mutation: in compiled/test-local implementation replace actual settlement await with logical-result-only completion (or use mutation of the actual await expression under test, restore exact source afterward). At least one deferred-fetch or delayed-cancel vector must fail; if mutation not caught, add a focused vector before join. No persistent mutation or fake proof. Use focused tests, no broad adversarial audit.
 
 Gate: exact four new paths, no existing source/manifest/lockfile change. Filtered build, focused tests and web typecheck PASS. Global `repo:module-graph` inherited sole hard error `forbidden-authority-writer-import` at story-engine action-executions.ts:44 permitted for isolated source join only on verified differential vs archived 06 (1392 source edges): no new/affected hard errors, unresolved/undeclared new edge, SQL-free closure violation or graph exception; report actual graph status and delta. Existing global clearance mandatory before main integration/activation. Actual browser/Next effective-target/SSR proof, H01 same-document flight token/store, resource monotonicity, root/genuine D04 authority, combined extrema/native M1 remain downstream. Archive exact receipts, join and publish only to D07 Design branch, verify remote and packet placement before retirement.
+
+## Recorded results (2026-12-02)
+
+Source candidate `12ebcd49c249078e3343b2501aa48d7feaa69fdc` on `change/d07-e1-07-browser-transport`, base `565c49b2a3c7767abce85d17bb36222873f5c8b8`; diff is exactly the four new paths.
+
+| Check | Result |
+| --- | --- |
+| `pnpm exec turbo run build --filter=@offscreen/story-interface...` | PASS (6/6 tasks) |
+| Assigned five-file Vitest run (exchange, browser, 03 frame, D08 protocol, D08 browser) | PASS, 5 files / 137 tests (new exchange 11 and browser 9; existing three unchanged) |
+| `pnpm --filter @offscreen/web run typecheck` (Next typegen plus `tsc`) | PASS after `turbo build --filter='@offscreen/web^...'` (9/9); the first run before that build failed only on unbuilt sibling packages with zero narrative errors |
+| Settlement mutation | replacing the actual `settled` promise with the logical result failed 3 browser vectors (deadline, caller abort, abort after headers); restored, 9/9 |
+| Archived 06 baseline `pnpm repo:module-graph` | FAIL inherited: sole hard error `forbidden-authority-writer-import` at `packages/story-engine/src/campaign/action-executions.ts:44`; 1392 source edges |
+| Post-source `pnpm repo:module-graph` | **FAIL — inherited**, same sole hard error, no warnings |
+| Differential non-regression | PASS: hard-error and warning sets identical to the baseline; source edges 1392 → 1397 (the new files' public story-interface, frame-reader, owner and transport imports); no unresolved, undeclared or forbidden import, no exception |
+
+Honest limits: the vectors use native Node `Response` and `ReadableStream` with a test-owned fetch stub and the real `OwnerFence`; no browser, Next effective target, network or server was exercised. Readiness-deferred M1/L1/L2 are recorded in Pass 07. Global graph clearance remains mandatory before main integration.
