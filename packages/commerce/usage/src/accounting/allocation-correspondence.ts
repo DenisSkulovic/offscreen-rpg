@@ -2,7 +2,7 @@ import type {
   UsageAllocationPlanEntryV1,
   UsageAllocationPlanV1,
   UsageMetricNameV1,
-} from '@offscreen/usage-policy/budget-policy';
+} from '@offscreen/usage/budgets';
 import type { CustodyCode, Result } from '../contracts.js';
 import { parseCanonicalUnsignedDecimal } from '../encoding.js';
 

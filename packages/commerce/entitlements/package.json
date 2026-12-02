@@ -1,0 +1,32 @@
+{
+  "name": "@offscreen/entitlements",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    "./policy": {
+      "types": "./dist/src/policy.d.ts",
+      "default": "./dist/src/policy.js"
+    },
+    "./resolution": {
+      "types": "./dist/src/resolution.d.ts",
+      "default": "./dist/src/resolution.js"
+    },
+    "./dispatch-authority": {
+      "types": "./dist/src/dispatch-authority.d.ts",
+      "default": "./dist/src/dispatch-authority.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "pnpm run build && node --test dist/test/unit/*.test.js"
+  },
+  "dependencies": {
+    "zod": "4.6.5"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.3",
+    "@offscreen/config": "workspace:*",
+    "typescript": "5.9.3"
+  }
+}

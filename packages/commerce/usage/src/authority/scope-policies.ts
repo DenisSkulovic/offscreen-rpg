@@ -9,8 +9,8 @@ import {
   type BudgetScopeV1,
   type UsageBudgetPolicyV1,
   type UsageBudgetRetirementV1,
-} from '@offscreen/usage-policy/budget-policy';
-import { normalizeFixedAnchorUtc } from '@offscreen/usage-policy/budget-policy';
+} from '@offscreen/usage/budgets';
+import { normalizeFixedAnchorUtc } from '@offscreen/usage/budgets';
 import {
   usageBudgetScopeCurrent,
   usageBudgetScopeRevision,

@@ -34,7 +34,7 @@
   },
   "dependencies": {
     "@offscreen/lab-interface": "workspace:*",
-    "@offscreen/usage-policy": "workspace:*",
+    "@offscreen/entitlements": "workspace:*",
     "@offscreen/db": "workspace:*",
     "@offscreen/outbox": "workspace:*",
     "@offscreen/identity-persistence": "workspace:*",

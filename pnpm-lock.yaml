@@ -192,9 +192,9 @@ importers:
       '@offscreen/temporal-runtime':
         specifier: workspace:*
         version: link:../../packages/foundation/temporal-runtime
-      '@offscreen/usage-policy':
+      '@offscreen/entitlements':
         specifier: workspace:*
-        version: link:../../packages/commerce/usage-policy
+        version: link:../../packages/commerce/entitlements
       better-auth:
         specifier: 1.7.5
         version: 1.7.5(drizzle-kit@0.31.10)(drizzle-orm@0.45.2(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.0))(next@16.3.5(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@22.20.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(pg@8.23.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@3.2.7(@types/debug@4.1.13)(@types/node@22.20.3)(happy-dom@18.0.1)(jiti@2.7.0)(jsdom@26.1.0(supports-color@8.1.1))(msw@2.11.3(@types/node@22.20.3)(typescript@5.9.3))(supports-color@8.1.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.8.2))
@@ -621,9 +621,9 @@ importers:
       '@offscreen/story-persistence':
         specifier: workspace:*
         version: link:../../story-persistence
-      '@offscreen/usage-policy':
+      '@offscreen/entitlements':
         specifier: workspace:*
-        version: link:../../usage-policy
+        version: link:../../packages/commerce/entitlements
       drizzle-orm:
         specifier: 0.45.2
         version: 0.45.2(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.0)
@@ -936,9 +936,9 @@ importers:
       '@offscreen/storyteller':
         specifier: workspace:*
         version: link:../storyteller
-      '@offscreen/usage-policy':
+      '@offscreen/entitlements':
         specifier: workspace:*
-        version: link:../usage-policy
+        version: link:../entitlements
       drizzle-orm:
         specifier: 0.45.2
         version: 0.45.2(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.0)
@@ -1058,9 +1058,9 @@ importers:
       '@offscreen/storyteller':
         specifier: workspace:*
         version: link:../storyteller
-      '@offscreen/usage-policy':
+      '@offscreen/entitlements':
         specifier: workspace:*
-        version: link:../usage-policy
+        version: link:../entitlements
       drizzle-orm:
         specifier: 0.45.2
         version: 0.45.2(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.0)
@@ -1124,9 +1124,9 @@ importers:
       '@offscreen/story-interface':
         specifier: workspace:*
         version: link:../story-interface
-      '@offscreen/usage-policy':
+      '@offscreen/entitlements':
         specifier: workspace:*
-        version: link:../usage-policy
+        version: link:../entitlements
       zod:
         specifier: 4.6.5
         version: 4.6.5
@@ -1141,7 +1141,7 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  packages/commerce/usage-policy:
+  packages/commerce/entitlements:
     dependencies:
       zod:
         specifier: 4.6.5
@@ -1248,9 +1248,9 @@ importers:
       '@offscreen/lab-interface':
         specifier: workspace:*
         version: link:../../packages/lab-interface
-      '@offscreen/usage-policy':
+      '@offscreen/entitlements':
         specifier: workspace:*
-        version: link:../../packages/commerce/usage-policy
+        version: link:../../packages/commerce/entitlements
       '@types/node':
         specifier: 22.20.3
         version: 22.20.3
@@ -1339,9 +1339,9 @@ importers:
       '@offscreen/storyteller':
         specifier: workspace:*
         version: link:../../packages/domain/storyteller
-      '@offscreen/usage-policy':
+      '@offscreen/entitlements':
         specifier: workspace:*
-        version: link:../../packages/commerce/usage-policy
+        version: link:../../packages/commerce/entitlements
       '@offscreen/web':
         specifier: workspace:*
         version: link:../../apps/web

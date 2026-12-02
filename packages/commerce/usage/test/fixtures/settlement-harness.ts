@@ -1,11 +1,11 @@
 import { AffectedRowConflictError, type Transaction } from '@offscreen/db';
-import type { BudgetScopeSnapshotV1 } from '@offscreen/usage-policy/budget-policy';
-import type { EffectiveUsagePolicy } from '@offscreen/usage-policy/usage-policy';
-import { resolveEffectiveUsagePolicy } from '@offscreen/usage-policy/usage-policy-resolution';
+import type { BudgetScopeSnapshotV1 } from '@offscreen/usage/budgets';
+import type { EffectiveUsagePolicy } from '@offscreen/entitlements/policy';
+import { resolveEffectiveUsagePolicy } from '@offscreen/entitlements/resolution';
 import {
   parseStorytellerCurrentOwnerGrantRow,
   parseStorytellerCurrentPlatformPolicyRow,
-} from '@offscreen/usage-policy/dispatch-authority-policy';
+} from '@offscreen/entitlements/dispatch-authority';
 import { story } from '@offscreen/story-persistence/stories';
 import { generation as legacyGeneration } from '@offscreen/story-persistence/generations';
 import {
@@ -48,7 +48,7 @@ import {
 import type { ReserveHandle } from '../../src/execution/attempts.js';
 import { digestLegacyRow, type LegacyRowFacts } from '../../src/history/legacy-facts.js';
 import { computeScopeSnapshotHash } from '../../src/authority/scope-policies.js';
-import type { UsageAllocationPlanEntryV1 } from '@offscreen/usage-policy/budget-policy';
+import type { UsageAllocationPlanEntryV1 } from '@offscreen/usage/budgets';
 import type { DispatchReceipt } from '../../src/execution/permits.js';
 import {
   inferenceGenerationClaim,

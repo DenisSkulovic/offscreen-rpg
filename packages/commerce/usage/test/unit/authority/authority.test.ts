@@ -4,14 +4,14 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import test from 'node:test';
 import { DatabaseTransactionError, type Database } from '@offscreen/db';
-import { resolveEffectiveUsagePolicy } from '@offscreen/usage-policy/usage-policy-resolution';
+import { resolveEffectiveUsagePolicy } from '@offscreen/entitlements/resolution';
 import {
   assessOwnerGrantAvailability,
   parseStorytellerCurrentOwnerGrantRow,
   parseStorytellerCurrentPlatformPolicyRow,
-} from '@offscreen/usage-policy/dispatch-authority-policy';
-import type { BudgetScopeSnapshotV1, MetricVectorV1 } from '@offscreen/usage-policy/budget-policy';
-import type { EffectiveUsagePolicy } from '@offscreen/usage-policy/usage-policy';
+} from '@offscreen/entitlements/dispatch-authority';
+import type { BudgetScopeSnapshotV1, MetricVectorV1 } from '@offscreen/usage/budgets';
+import type { EffectiveUsagePolicy } from '@offscreen/entitlements/policy';
 import {
   E1_SOURCE_DIGEST,
   buildGrantApprovalTuple,

@@ -2,7 +2,7 @@
 
 `@offscreen/usage` is the Node-only commerce workspace that owns inference financial persistence: Drizzle schema for operations, attempts, allocations, generation claims and budget-scope authority rows; transactional admission, reservation, dispatch, settlement, recovery and operator scope publication; and the pure accounting algebra that maps envelope partitions and per-window scalar projections onto those rows.
 
-Contract: [CONTRACT.md](CONTRACT.md). Allocation semantics live in [@offscreen/usage-policy](../usage-policy/CONTRACT.md); this package enforces atomic reserves, debits and physical records under PostgreSQL role isolation.
+Contract: [CONTRACT.md](CONTRACT.md). Entitlement intersection lives in [@offscreen/entitlements](../entitlements/CONTRACT.md); budget allocation semantics are exported from `@offscreen/usage/budgets` (`src/budgets/`). This package enforces atomic reserves, debits and physical records under PostgreSQL role isolation.
 
 ## Runtime and operator entrypoints
 
@@ -25,6 +25,7 @@ Per-budget **window** rows mirror the same identity on a single metric quantity,
 
 ```text
 src/
+  budgets/             Allocation plan resolver, budget types and window semantics (`@offscreen/usage/budgets`)
   accounting/          Envelope algebra and allocation correspondence
   authority/           Grants, scope pointers and publication policies
   execution/           Admission, attempts, dispatch, permits
@@ -43,7 +44,8 @@ src/
 ## Dependencies
 
 - `@offscreen/db` — transactions, advisory locks, error classification
-- `@offscreen/usage-policy` — allocation plans, budget snapshots, classification and metric vector types (re-exported readonly from `contracts.ts`)
+- `@offscreen/entitlements` — effective policy and dispatch-authority shapes used during admission
+- `@offscreen/usage/budgets` — allocation plans, budget snapshots, classification and metric vector types (re-exported readonly from `contracts.ts`)
 - `@offscreen/story-persistence` — storyteller funding/run/grant tables joined during mutations
 - `drizzle-orm`, `zod` (authority parsing only in selected paths)
 

@@ -7,8 +7,8 @@ import type {
   BudgetSelectorV1,
   UsageBudgetPolicyV1,
   UsageClassificationV1,
-} from '@offscreen/usage-policy/budget-policy';
-import { containsDispatch, periodAt } from '@offscreen/usage-policy/budget-policy';
+} from '@offscreen/usage/budgets';
+import { containsDispatch, periodAt } from '@offscreen/usage/budgets';
 import type { CustodyCode, Result } from '../contracts.js';
 import {
   EncodingError,

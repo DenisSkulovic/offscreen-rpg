@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import type { Transaction } from '@offscreen/db';
 import { getTableName } from 'drizzle-orm';
-import { parseStorytellerCurrentOwnerGrantRow } from '@offscreen/usage-policy/dispatch-authority-policy';
+import { parseStorytellerCurrentOwnerGrantRow } from '@offscreen/entitlements/dispatch-authority';
 import {
   storytellerCurrentOwnerGrant,
   storytellerCurrentPlatformPolicy,

@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { Transaction } from '@offscreen/db';
-import { usageClassificationV1Schema } from '@offscreen/usage-policy/budget-policy';
-import type { UsageClassificationV1 } from '@offscreen/usage-policy/budget-policy';
+import { usageClassificationV1Schema } from '@offscreen/usage/budgets';
+import type { UsageClassificationV1 } from '@offscreen/usage/budgets';
 import { computePlanHash } from '../authority/authority.js';
 import type { MetricVectorBigint } from '../accounting/accounting.js';
 import type {

@@ -1,4 +1,4 @@
-import type { UsageAllocationPlanEntryV1 } from '@offscreen/usage-policy/budget-policy';
+import type { UsageAllocationPlanEntryV1 } from '@offscreen/usage/budgets';
 import type {
   EnvelopePartition,
   OperationAccountingState,

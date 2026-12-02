@@ -16,7 +16,7 @@ import {
   policyIdSchema,
   type EffectiveUsagePolicy,
   type UsageWindowDefinition,
-} from '../usage-policy.js';
+} from '@offscreen/entitlements/policy';
 import { normalizeFixedAnchorUtc } from './window-semantics.js';
 
 const usageMetricUnitsByName: Record<UsageMetricNameV1, UsageMetricUnitV1> = {
@@ -581,14 +581,11 @@ export function resolveUsageAllocationPlan(input: {
     return classification;
   }
 
-  const policy = parseOrDeny(
-    effectiveUsagePolicySchema,
-    input.policy,
-    'invalid-budget-authority',
-  );
-  if ('kind' in policy) {
-    return policy;
+  const policyParsed = effectiveUsagePolicySchema.safeParse(input.policy);
+  if (!policyParsed.success) {
+    return deny('invalid-budget-authority');
   }
+  const policy: EffectiveUsagePolicy = policyParsed.data;
 
   if (policy.route !== classification.route) {
     return deny('invalid-budget-authority');

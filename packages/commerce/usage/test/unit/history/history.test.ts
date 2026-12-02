@@ -13,7 +13,7 @@ import {
   inferenceOperationWindow,
   inferenceUsageAllocation,
 } from '../../../src/schema/allocations.js';
-import type { BudgetScopeSnapshotV1 } from '@offscreen/usage-policy/budget-policy';
+import type { BudgetScopeSnapshotV1 } from '@offscreen/usage/budgets';
 import { generation } from '@offscreen/story-persistence/generations';
 import { storytellerOperation } from '@offscreen/story-persistence/storyteller';
 import { computePlanHash } from '../../../src/authority/authority.js';

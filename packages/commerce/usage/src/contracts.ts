@@ -2,7 +2,7 @@ import type { VerifyLegacyFact } from './history/legacy-facts.js';
 import type {
   MetricVectorV1 as UsagePolicyMetricVectorV1,
   UsageClassificationV1 as UsagePolicyUsageClassificationV1,
-} from '@offscreen/usage-policy/budget-policy';
+} from '@offscreen/usage/budgets';
 
 export type ProtectedTargetIdentity = Readonly<{
   databaseName: string;

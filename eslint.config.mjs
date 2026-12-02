@@ -308,7 +308,7 @@ export default ts.config(
     },
   },
   {
-    files: ['packages/commerce/usage-policy/src/**/*.ts'],
+    files: ['packages/commerce/entitlements/src/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',

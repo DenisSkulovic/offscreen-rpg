@@ -110,7 +110,7 @@ test('manifest: 17 legacy exports plus exactly one new entry, deps and scripts p
   };
   assert.deepEqual(manifest.exports, expected);
   assert.deepEqual(manifest.dependencies, {
-    '@offscreen/usage-policy': 'workspace:*',
+    '@offscreen/entitlements': 'workspace:*',
     '@offscreen/game': 'workspace:*',
     zod: '4.6.5',
     '@offscreen/story-interface': 'workspace:*',

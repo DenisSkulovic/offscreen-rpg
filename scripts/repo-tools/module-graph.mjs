@@ -84,7 +84,7 @@ export const INTERFACE_LEAF_PACKAGES = new Set([
   '@offscreen/story-interface',
   '@offscreen/admin-interface',
   '@offscreen/identity-interface',
-  '@offscreen/usage-policy',
+  '@offscreen/entitlements',
   '@offscreen/lab-interface',
 ]);
 export const SQL_FREE_CLOSURE_ROOTS = [

@@ -4,7 +4,7 @@ import {
   containsDispatch,
   periodAt,
   WindowSemanticsError,
-} from '../../src/budget/window-semantics.js';
+} from '../../../src/budgets/window-semantics.js';
 
 const ANCHOR = '2020-01-01T00:00:00.000Z';
 const anchorMs = Date.parse(ANCHOR);

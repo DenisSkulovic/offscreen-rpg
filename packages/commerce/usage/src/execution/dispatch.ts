@@ -9,8 +9,8 @@ import type {
   UsageAllocationPlanEntryV1,
   UsageAllocationPlanV1,
   UsageBudgetPolicyV1,
-} from '@offscreen/usage-policy/budget-policy';
-import { periodAt } from '@offscreen/usage-policy/budget-policy';
+} from '@offscreen/usage/budgets';
+import { periodAt } from '@offscreen/usage/budgets';
 import {
   E1_SOURCE_DIGEST,
   activationReceiptMatches,

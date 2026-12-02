@@ -3,7 +3,7 @@ import type { Transaction } from '@offscreen/db';
 import {
   budgetScopeSnapshotV1Schema,
   type BudgetScopeSnapshotV1,
-} from '@offscreen/usage-policy/budget-policy';
+} from '@offscreen/usage/budgets';
 import {
   usageBudgetScopeCurrent,
   usageBudgetScopeRevision,

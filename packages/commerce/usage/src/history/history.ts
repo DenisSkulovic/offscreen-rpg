@@ -16,12 +16,12 @@ import type {
   UsageBudgetRetirementV1,
   UsageClassificationV1,
   UsageMetricNameV1,
-} from '@offscreen/usage-policy/budget-policy';
+} from '@offscreen/usage/budgets';
 import {
   containsDispatch,
   normalizeFixedAnchorUtc,
   periodAt,
-} from '@offscreen/usage-policy/budget-policy';
+} from '@offscreen/usage/budgets';
 import type {
   CustodyCode,
   Result,

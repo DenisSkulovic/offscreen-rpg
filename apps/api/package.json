@@ -43,7 +43,7 @@
     "@offscreen/cache": "workspace:*",
     "@offscreen/content-packages": "workspace:*",
     "@offscreen/game-authority-protocol": "workspace:*",
-    "@offscreen/usage-policy": "workspace:*",
+    "@offscreen/entitlements": "workspace:*",
     "@offscreen/db": "workspace:*",
     "@offscreen/game-authority": "workspace:*",
     "@offscreen/identity-interface": "workspace:*",

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { usageLimitOverrideSchema } from '../../src/usage-policy.js';
+import { usageLimitOverrideSchema } from '../../src/policy.js';
 
 const fixture = { maxMicrousdPerOperation: '0' } as const;
 

@@ -7,7 +7,7 @@ import {
   usagePolicyRestrictionSchema,
   type UsageLimits,
   type EffectiveUsagePolicy,
-} from './usage-policy.js';
+} from './policy.js';
 
 type LimitSource = {
   source: string;

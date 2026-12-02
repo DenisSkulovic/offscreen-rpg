@@ -1,4 +1,4 @@
-import type { UsageWindowDefinition } from '../usage-policy.js';
+import type { UsageWindowDefinition } from '@offscreen/entitlements/policy';
 
 export type WindowPeriodV1 =
   | {

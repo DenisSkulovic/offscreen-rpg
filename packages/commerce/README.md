@@ -6,16 +6,16 @@ Node-only workspaces for entitlement semantics and inference financial custody. 
 
 | Package | Role |
 | --- | --- |
-| [`@offscreen/usage-policy`](usage-policy/) | Pure allocation, budget and entitlement resolution (no spending) |
-| [`@offscreen/usage`](usage/) | Transactional reserves, dispatch, settlement, recovery and schema |
+| [`@offscreen/entitlements`](entitlements/) | Pure entitlement, restriction and dispatch-authority resolution (no spending) |
+| [`@offscreen/usage`](usage/) | Budget allocation semantics (`./budgets`), transactional reserves, dispatch, settlement, recovery and schema |
 
 ## Standard scripts
 
-| Script | `@offscreen/usage-policy` | `@offscreen/usage` |
+| Script | `@offscreen/entitlements` | `@offscreen/usage` |
 | --- | --- | --- |
 | `build` | `tsc` | `tsc` |
 | `typecheck` | `tsc --noEmit` | `tsc --noEmit` |
 | `test` | `build` + `dist/test/unit/*.test.js` | `build` + quoted recursive `'dist/test/unit/**/*.test.js'` |
 | `test:integration` | — | `build` + inference closure build + `dist/test/integration/*.test.js` |
 
-Public export paths (`@offscreen/usage`, `./schema`, and the four `@offscreen/usage-policy/*` entrypoints) are unchanged; only internal module paths moved under responsibility directories.
+Public export paths: `@offscreen/entitlements/{policy,resolution,dispatch-authority}`, `@offscreen/usage`, `@offscreen/usage/schema`, and `@offscreen/usage/budgets`.

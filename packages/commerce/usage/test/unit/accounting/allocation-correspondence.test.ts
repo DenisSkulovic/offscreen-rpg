@@ -4,7 +4,7 @@ import { AffectedRowConflictError, expectOneAffected } from '@offscreen/db';
 import type {
   UsageAllocationPlanEntryV1,
   UsageAllocationPlanV1,
-} from '@offscreen/usage-policy/budget-policy';
+} from '@offscreen/usage/budgets';
 import { parseCanonicalUnsignedDecimal } from '../../../src/encoding.js';
 import {
   validateAllocationCorrespondence,

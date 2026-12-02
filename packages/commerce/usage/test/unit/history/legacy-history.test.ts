@@ -6,7 +6,7 @@ import {
   storytellerAttempt,
   storytellerOperation,
 } from '@offscreen/story-persistence/storyteller';
-import type { UsageBudgetPolicyV1 } from '@offscreen/usage-policy/budget-policy';
+import type { UsageBudgetPolicyV1 } from '@offscreen/usage/budgets';
 import type { LegacyFactEvidence } from '../../../src/contracts.js';
 import { sha256CanonicalJson } from '../../../src/encoding.js';
 import {

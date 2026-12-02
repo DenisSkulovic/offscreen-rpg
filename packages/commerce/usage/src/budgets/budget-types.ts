@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { policyIdSchema, usageWindowDefinitionSchema } from '../usage-policy.js';
+import { policyIdSchema, usageWindowDefinitionSchema } from '@offscreen/entitlements/policy';
 
 const positiveRevision = z.number().int().positive().max(1_000_000);
 

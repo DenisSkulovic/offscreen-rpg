@@ -9,8 +9,8 @@ import {
   type UsageAllocationPlanEntryV1,
   type UsageAllocationPlanV1,
   type UsageBudgetPolicyV1,
-} from '@offscreen/usage-policy/budget-policy';
-import type { MetricVectorV1 } from '@offscreen/usage-policy/budget-policy';
+} from '@offscreen/usage/budgets';
+import type { MetricVectorV1 } from '@offscreen/usage/budgets';
 import { projectNewUsageLocked, readDatabaseClockMs } from '../history/history.js';
 import { projectLegacyUsageLocked } from '../history/legacy-history.js';
 import {

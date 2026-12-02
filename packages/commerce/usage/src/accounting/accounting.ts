@@ -1,7 +1,7 @@
 import type {
   MetricVectorV1,
   UsageMetricNameV1,
-} from '@offscreen/usage-policy/budget-policy';
+} from '@offscreen/usage/budgets';
 import type { MetricVectorV1 as ContractMetricVectorV1 } from '../contracts.js';
 import {
   canonicalUnsignedDecimal,

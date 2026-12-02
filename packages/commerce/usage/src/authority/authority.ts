@@ -13,12 +13,12 @@ import {
   type StorytellerCurrentOwnerGrantRow,
   type StorytellerCurrentPlatformPolicyRow,
   type StorytellerDispatchRouteEntry,
-} from '@offscreen/usage-policy/dispatch-authority-policy';
+} from '@offscreen/entitlements/dispatch-authority';
 import {
   usageClassificationV1Schema,
   type BudgetScopeSnapshotV1,
   type UsageClassificationV1,
-} from '@offscreen/usage-policy/budget-policy';
+} from '@offscreen/usage/budgets';
 import {
   canonicalPlanJson,
   metricVectorV1Schema,
@@ -28,9 +28,9 @@ import {
   type UsageAllocationPlanResult,
   type UsageAllocationPlanV1,
   type UsageBudgetRegistryV1,
-} from '@offscreen/usage-policy/budget-policy';
-import { resolveEffectiveUsagePolicy } from '@offscreen/usage-policy/usage-policy-resolution';
-import type { EffectiveUsagePolicy } from '@offscreen/usage-policy/usage-policy';
+} from '@offscreen/usage/budgets';
+import { resolveEffectiveUsagePolicy } from '@offscreen/entitlements/resolution';
+import type { EffectiveUsagePolicy } from '@offscreen/entitlements/policy';
 import { inferenceGrantBinding } from '../schema/authority.js';
 import type {
   AdmissionEvidence,

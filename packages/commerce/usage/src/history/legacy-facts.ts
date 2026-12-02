@@ -5,7 +5,7 @@ import {
   storytellerAttempt,
   storytellerOperation,
 } from '@offscreen/story-persistence/storyteller';
-import { usageClassificationV1Schema } from '@offscreen/usage-policy/budget-policy';
+import { usageClassificationV1Schema } from '@offscreen/usage/budgets';
 import type {
   CustodyCode,
   LegacyFactEvidence,

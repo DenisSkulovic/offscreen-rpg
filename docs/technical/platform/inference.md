@@ -9,7 +9,7 @@ Generic inference serves agent and eventual direct consumers; model work never c
 | Question | Controlling contract |
 | --- | --- |
 | Route, wire, SDK projection, request/result bounds and cache reporting | [Inference package](../../../packages/ai/inference/CONTRACT.md) |
-| Entitlement, metered facts, composite budget selection and business evolution | [Spending](spending-and-entitlements.md#inference-foundation-e1) and [pure usage-policy contract](../../../packages/commerce/usage-policy/CONTRACT.md) |
+| Entitlement, metered facts, composite budget selection and business evolution | [Spending](spending-and-entitlements.md#inference-foundation-e1), [entitlements contract](../../../packages/commerce/entitlements/CONTRACT.md), and [`@offscreen/usage/budgets`](../../../packages/commerce/usage/README.md) |
 | SQL schema, grant/Run identity, one-use permit, exact settlement, claim and recovery | [Usage custody](../../../packages/commerce/usage/CONTRACT.md) |
 | Dry-run, held/observe semantics and legacy prepared packet | [Storyteller provider boundary](../storyteller/provider-boundary.md) |
 | Native Workflow/Worker preservation | [Core](agent-core.md) and [Worker](agent-worker.md) |

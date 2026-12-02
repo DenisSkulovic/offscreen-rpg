@@ -24,7 +24,7 @@ export {
   type UsageMetricNameV1,
   type UsageMetricUnitV1,
   type UsageMetricV1,
-} from './budget/budget-types.js';
+} from './budget-types.js';
 
 export {
   canonicalPlanJson,
@@ -39,7 +39,7 @@ export {
   type UsageAllocationPlanV1,
   type UsageBudgetRegistryEntryV1,
   type UsageBudgetRegistryV1,
-} from './budget/allocation-plan.js';
+} from './allocation-plan.js';
 
 export {
   containsDispatch,
@@ -47,4 +47,4 @@ export {
   periodAt,
   WindowSemanticsError,
   type WindowPeriodV1,
-} from './budget/window-semantics.js';
+} from './window-semantics.js';

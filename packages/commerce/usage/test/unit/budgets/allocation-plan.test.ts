@@ -6,16 +6,16 @@ import {
   resolveUsageAllocationPlan,
   type MetricVectorV1,
   type UsageBudgetRegistryV1,
-} from '../../src/budget/allocation-plan.js';
+} from '../../../src/budgets/allocation-plan.js';
 import {
   type BudgetScopeSnapshotV1,
   type UsageClassificationV1,
-} from '../../src/budget/budget-types.js';
+} from '../../../src/budgets/budget-types.js';
 import {
   type EffectiveUsagePolicy,
   type UsageLimits,
-} from '../../src/usage-policy.js';
-import { resolveEffectiveUsagePolicy } from '../../src/usage-policy-resolution.js';
+} from '@offscreen/entitlements/policy';
+import { resolveEffectiveUsagePolicy } from '@offscreen/entitlements/resolution';
 
 const ROUTE = 'fake:economy';
 const OTHER_ROUTE = 'fake:other';
