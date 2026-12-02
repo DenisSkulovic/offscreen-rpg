@@ -29,6 +29,10 @@ Neither is necessary for offline first-playable E1 construction. Neither is sele
 | [PX-D05 Creation and creative direction](player-creation-and-direction/README.md) | E1 creation accepted and renewed D04/D05/D07 launch/configuration contracts established; real catalogue/profile rights before offering discovery controls. |
 | [PX-D06 Storyteller presence and recovery](player-storyteller-presence/README.md) | E1 status placement accepted; D06/D09 durable operation delivery and D07 authorized player projection established. Share exact semantics with operation owner, not a parallel workflow engine. |
 
+## Deferred database release authority
+
+[Database release authority and occupied transition](database-release-authority/README.md): DBF-H03/G2 mandatory before affected release activation or occupied conversion; PostgreSQL/release owners, independent material review and separate operator authority. Bounded predecessor retired; no commission.
+
 ## Other deferred investigations
 
 Player Experience Renewal E1 has been [reactivated](../archive/player-experience-renewal/README.md) as an independent bounded product-surface investigation. No successor Change is commissioned.

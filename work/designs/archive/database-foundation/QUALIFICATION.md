@@ -1,5 +1,7 @@
 # E1 qualification and design defense checkpoint
 
+**Historical record:** bounded owner acceptance and retirement 2026-12-02; [current disposition](ACCEPTANCE.md). Prior standing below is historical; unproved G2/VER04 gates remain at permanent owners, not active dispatch.
+
 **Standing:** author self-review, not an independent verdict or ratification. Main `507ec96ea461c06617a55d9d98da738161a709ff`, 2026-11-28; Observability E2 `8a0ae4c9eaf972a74f2a6d08fcc60c36a9c79f35`; Durable Execution `27766b0f6a210aa65b52f2cb5fc7ed8498f0d02b`; Product/Wiki `6a24754af8a44203d0c53d7a875a6f6aa7768991`. The main comparison from `72ee8c153fbce12104b12cc83ea3b1903201e7f4` changes unrelated wiki Change preparation, not database source. No live tests or mutations. The runtime, migration and platform files own the proposed mechanisms; this file owns cross-workstream proof, gating and review boundaries. Change names below are provisional outcome labels, not commissioned packets.
 
 ## 1. Author challenge and disposition

@@ -1,5 +1,7 @@
 # E1 platform boundary | roles, capacity and process custody
 
+**Historical record:** bounded owner acceptance and retirement 2026-12-02; [current disposition](ACCEPTANCE.md). Prior standing below is historical; unproved G2/VER04 gates remain at permanent owners, not active dispatch.
+
 **Selected candidate, not ratified or authorized for mutation.** Source baseline main `72ee8c153fbce12104b12cc83ea3b1903201e7f4`; Observability E2 branch `8a0ae4c9eaf972a74f2a6d08fcc60c36a9c79f35` inspected for relevant PG01 ownership. No live observation. This file owns the selected release role boundary, initial capacity policy, process cleanup and proof; [MIGRATIONS](MIGRATIONS.md) owns metadata; [RUNTIME](RUNTIME.md) owns transaction execution.
 
 ## 1. Release identity and alternatives

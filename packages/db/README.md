@@ -17,7 +17,7 @@
 | Applied ledger (`__drizzle_migrations` in PostgreSQL) | Per-database record of which journal entries have run; success requires full prefix length match under lock |
 | `tools/db-migrations` generator snapshots (`meta/*_snapshot.json`) | Synthetic schema-diff input for `check:schema` / `generate`; not deployment history |
 
-Stale checked-in generator metadata (journal through idx 24 vs newest snapshot idx 4) is reconciled under **[DBOPS01](../../work/changes/backlog/platform-operations/2026-11-22--dbops01-safe-schema-migrations-and-release-compatibility/CHANGE.md)**; `@offscreen/db-migrations` `check:history` refuses tracked generation until that gate passes.
+Historical generator metadata drift (journal idx 24 vs snapshot idx 4) was recovered and technically qualified in G1 at `ca70eeb6fc3062efbea6f7a55b84cb26ed020d94`, integrated and owner-accepted at bounded scope. Keep rolling `check:history`/`check:schema` guards and immutable historical SQL/journal. [DBOPS01](../../work/changes/backlog/platform-operations/2026-11-22--dbops01-safe-schema-migrations-and-release-compatibility/CHANGE.md) retains mixed-version, interruption/backfill, nontransactional DDL and release sequencing proof.
 
 | Tests | Permission |
 | --- | --- |
