@@ -1478,7 +1478,23 @@ export function createSeedLifecycle(env: SeedEnv) {
     return { caseId, nonEmpty, mission, ctx, prepared, selected, control, publish: publishThunk };
   }
 
+  /**
+   * R12-08 exact-accounting seam: re-run the SAME client key / intent with CHANGED canonical content through the real
+   * fixture reserve (one managed seed tx). Production fixture admission must refuse (replay conflict) before any charge.
+   */
+  async function reserveReferenceChangedKey(ref: AdmittedReference): Promise<void> {
+    const d = ref.reserved.data;
+    const first = d.entries[0];
+    if (first === undefined) throw new JourneySeedError('seed-member-not-found');
+    const changed: ReferenceData = { ...d, entries: [{ ...first, body: `${first.body}-changed` }, ...d.entries.slice(1)] as ReferenceData['entries'] };
+    await managed(ref.reserved.composed, SEED_POLICY, async (tx) => {
+      await ops.createOwner(tx, ref.reserved.ownerId);
+      return ops.reserveReference(tx, changed);
+    });
+  }
+
   return {
+    reserveReferenceChangedKey,
     seedAdoptionScenario, seedHistoryScenario, seedMixedSuccessorScenario, seedSubstitutionScenario, seedNamespaceSwapScenario, seedOpeningNamespaceSwapScenario, preflightCollections,
     reserveReference, admitReference, preflightOpening, reserveOpening, admitOpening, openMission, ensureBudget, budgetIdOf, allocator,
     invoke, consult, prepareScene, publishPrepared, publish, continueMission,

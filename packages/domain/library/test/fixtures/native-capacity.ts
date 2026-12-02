@@ -25,6 +25,8 @@ import type {
   NativeIntentSeed, NativeObservation, NativeObservations, NativeSql,
 } from './native-history.js';
 import { assertAuthorized } from './native-target.js';
+import { JourneySeedError } from './native-seeds.js';
+import type { AdmittedReference, SeedLifecycle } from './native-seeds.js';
 import { FIXTURE_COLUMNS, fixtureRowCap, measureFixtureRowBytes } from './row-accounting.js';
 
 export type NativeCapacityProof = 'LIB-A6' | 'LIB-A7';
@@ -201,29 +203,39 @@ const budgetUnchanged = (a: Budget, b: Budget): boolean =>
 
 // ------------------------------------------------------------------ seed port and host
 
+
 export type NativeRaceOp = (composed: ComposeFixtureResult) => Promise<unknown>;
 /** Two operations whose first wrapped managed transaction is (policyName, ordinal): held at the before-edge then released together. */
 export type NativeRacePair = Readonly<{ policyName: string; ordinal: number; ops: readonly [NativeRaceOp, NativeRaceOp] }>;
 export type PerOpKind = 'invocation' | 'consultation' | 'body' | 'result';
 
 /** Stages are seeded through ACTUAL legitimate writes charged under the actual budgets; no raw uncharged seeding. */
+export type NativeMaxGroupsFill = Readonly<{
+  references: readonly Readonly<{ intentId: string; collection: string; scopeId: string }>[];
+  openings: readonly Readonly<{ intentId: string; scopeId: string; operationId: string }>[];
+  /** Operation ids of the continuations (two per campaign); opening operations are in `openings`. */
+  continuationOperationIds: readonly string[];
+}>;
+
 export type NativeCapacityStage = Readonly<{
-  /** Fill exactly 4 openings, 12 operations, 4 references through the real service/caller (stops cleanly at cap). */
-  fillMaxGroups: () => Promise<void>;
-  /** A group beyond the cap; must refuse with LibraryError limit-exceeded before origin. */
+  /** Fill exactly 4 references, 4 openings, 12 operations through the real lifecycle; returns the exact legitimate identities. */
+  fillMaxGroups: () => Promise<NativeMaxGroupsFill>;
+  /** A 5th reference intent: NEW successor release on an EXISTING collection (never a ninth collection/scope). Must refuse. */
   extraGroup: () => Promise<void>;
-  /** Reserve then fail before any origin; the failed key stays retained and charged. */
-  failedPreparation: () => Promise<void>;
-  /** Exact replay of an already allocated/charged key. */
+  /** A reserved (never prepared) reference intent; the executor fails its preparation by suppressing the reserve ACK. */
+  failedIntent: () => Promise<NativeIntentSeed>;
+  /** Exact replay of already allocated/charged keys (fixture reserve replay + public prepare replay). */
   replayOriginal: () => Promise<void>;
+  /** Same client key with CHANGED canonical content (must be denied before any charge). */
+  changedKey: () => Promise<void>;
   /** Settlement of an already reserved operation while unallocated budget is zero (must succeed). */
   settleReserved: () => Promise<void>;
   /** A NEW reservation at zero unallocated budget (must refuse limit-exceeded). */
   newReserveAtZero: () => Promise<void>;
   /** A request over the cap; must refuse before any origin. */
   overCap: () => Promise<void>;
-  /** An opening intent seeded for a charge-before-effect observation (uses real prepareOpening). */
-  chargedIntent: NativeIntentSeed;
+  /** A reserved (never prepared) Story opening intent over a really admitted reference (real prepareOpening is the effect). */
+  chargedIntent: () => Promise<NativeIntentSeed & Readonly<{ operationId: string }>>;
   /** A key admitted into custody that then loses the cap, and its later exact retry. */
   losingKey: () => Promise<void>;
   retryLosingKey: () => Promise<void>;
@@ -246,6 +258,123 @@ export type NativeCapacityCaseDefinition = Readonly<{
   budget: NativeCaseBudget;
   execute: (host: NativeCapacityHost) => Promise<NativeObservations>;
 }>;
+
+
+// ------------------------------------------------------------------ exact D02 charge accounting (independent constants)
+
+/** Independent literals of the actual fixed D02 charges (NOT imported from src; a test cross-checks them against CHARGE_UNITS/CHARGE_BYTES). */
+export const EXPECTED_CHARGE = {
+  opening: { units: 32, bytes: 8_388_608n },
+  reference: { units: 32, bytes: 8_388_608n },
+  operation: { units: 33, bytes: 16_777_216n },
+} as const;
+export type ChargeRowView = Readonly<{ budget_id: unknown; charge_kind: unknown; logical_key: unknown; units: unknown; charged_bytes: unknown }>;
+export type ExpectedChargeKey = Readonly<{ kind: 'opening' | 'reference' | 'operation'; logicalKey: string }>;
+export function expectedChargeKeys(fill: NativeMaxGroupsFill): readonly ExpectedChargeKey[] {
+  return [
+    ...fill.references.map((r) => ({ kind: 'reference' as const, logicalKey: r.intentId })),
+    ...fill.openings.map((o) => ({ kind: 'opening' as const, logicalKey: o.intentId })),
+    ...fill.openings.map((o) => ({ kind: 'operation' as const, logicalKey: o.operationId })),
+    ...fill.continuationOperationIds.map((id) => ({ kind: 'operation' as const, logicalKey: id })),
+  ];
+}
+export type ChargeRowVerdict = Readonly<{ setExact: boolean; everyRowExact: boolean; units: number; bytes: string; count: number }>;
+/** Actual charge rows vs independently computed per-row constants and the exact legitimate identity set (not count-only). */
+export function verifyChargeRows(rows: readonly ChargeRowView[], expected: readonly ExpectedChargeKey[], budgetId?: string): ChargeRowVerdict {
+  let units = 0; let bytes = 0n; let everyRowExact = true;
+  const want = new Map(expected.map((e) => [`${e.kind}:${e.logicalKey}`, e]));
+  const seen = new Set<string>();
+  for (const r of rows) {
+    const kind = String(r.charge_kind) as keyof typeof EXPECTED_CHARGE;
+    const key = `${kind}:${String(r.logical_key)}`;
+    const c = EXPECTED_CHARGE[kind];
+    seen.add(key);
+    units += Number(r.units); bytes += BigInt(String(r.charged_bytes));
+    if (c === undefined || !want.has(key) || Number(r.units) !== c.units || BigInt(String(r.charged_bytes)) !== c.bytes
+      || (budgetId !== undefined && String(r.budget_id) !== budgetId)) everyRowExact = false;
+  }
+  const setExact = seen.size === rows.length && seen.size === want.size && [...want.keys()].every((k) => seen.has(k));
+  return { setExact, everyRowExact, units, bytes: bytes.toString(), count: rows.length };
+}
+const CHARGE_SELECT = 'SELECT budget_id, charge_kind, logical_key, units, charged_bytes::text AS charged_bytes FROM library_budget_charge';
+const readCharges = async (c: NativeSql): Promise<readonly ChargeRowView[]> => (await c.query(CHARGE_SELECT)).rows as unknown as ChargeRowView[];
+
+/** Policy names (src/internal/transaction.ts): opening preparation is library.opening; reference preparation library.reference. */
+export const CAPACITY_POLICIES = { opening: 'library.opening', reference: 'library.reference' } as const;
+
+/** Stage members owned by later assignments: explicit HOLD (never faked). */
+const pending = (assignment: 'R12-08c' | 'R12-08d', member: string) => (): never => {
+  throw new JourneySeedError(`seed-unimplemented:${assignment}-pending:${member}`);
+};
+
+/** Real capacity seed port over the shared lifecycle (R12-08b: max groups, exact accounting, replay, failed key, charge-before-effect). */
+export function createCapacitySeedPort(lc: SeedLifecycle): NativeCapacitySeedPort {
+  return {
+    seedCapacityStage: async (caseId: string): Promise<NativeCapacityStage> => {
+      const scene = (n: number) => ({ title: `Capacity passage ${n}`, paragraphs: [`capacity paragraph ${n}`] });
+      const worlds: AdmittedReference[] = [];
+      const stage: NativeCapacityStage = {
+        fillMaxGroups: async () => {
+          if (worlds.length !== 0) throw new JourneySeedError('capacity-stage-already-filled');
+          lc.allocator.assertAvailable(8); // 4 reference + 4 Story scopes, refused before any effect
+          const references: { intentId: string; collection: string; scopeId: string }[] = [];
+          const openings: { intentId: string; scopeId: string; operationId: string }[] = [];
+          const continuationOperationIds: string[] = [];
+          for (let i = 0; i < 4; i += 1) {
+            const world = await lc.admitReference(await lc.reserveReference(caseId, { collection: `world${i}` }));
+            worlds.push(world);
+            references.push({ intentId: world.intentId, collection: `world${i}`, scopeId: world.reserved.scope.scopeId });
+            const opened = await lc.openMission(await lc.reserveOpening(world, { collection: `story${i}` }));
+            openings.push({ intentId: opened.admitted.reserved.intentId, scopeId: opened.admitted.reserved.scope.scopeId, operationId: opened.scope.operationId });
+            // publish clears the active slot before each continuation
+            const c2 = await lc.continueMission(await lc.publish(opened.ctx, scene(1)));
+            const c3 = await lc.continueMission(await lc.publish(c2.ctx, scene(2)));
+            continuationOperationIds.push(c2.ctx.scope.operationId, c3.ctx.scope.operationId);
+          }
+          return { references, openings, continuationOperationIds };
+        },
+        extraGroup: async () => {
+          const w = worlds[0];
+          const m = w?.members[0];
+          if (w === undefined || m === undefined) throw new JourneySeedError('capacity-stage-not-filled');
+          await lc.reserveReference(caseId, {
+            collection: 'world0', release: 'W2', successor: { predecessor: w, revise: [{ member: m, title: 'World', body: 'extra successor' }], add: [] },
+          });
+        },
+        failedIntent: async () => {
+          const r = await lc.reserveReference(caseId, { collection: 'world' });
+          return { ownerId: r.ownerId, intentId: r.intentId, key: r.key };
+        },
+        replayOriginal: async () => {
+          const w = worlds[0];
+          if (w === undefined) throw new JourneySeedError('capacity-stage-not-filled');
+          const again = await lc.reserveReference(caseId, { collection: 'world0' });
+          if (!again.retained || again.intentId !== w.intentId) throw new JourneySeedError('replay-not-retained');
+          await runFixtureInvocation(`${caseId}-replay-prepare`, () => w.reserved.composed.service.reference.prepareReference(w.intentId));
+        },
+        changedKey: async () => {
+          const w = worlds[0];
+          if (w === undefined) throw new JourneySeedError('capacity-stage-not-filled');
+          await lc.reserveReferenceChangedKey(w);
+        },
+        chargedIntent: async () => {
+          const world = await lc.admitReference(await lc.reserveReference(caseId, { collection: 'world' }));
+          const o = await lc.reserveOpening(world, { collection: 'story' });
+          return { ownerId: o.ownerId, intentId: o.intentId, key: o.key, operationId: o.missionScope.operationId };
+        },
+        settleReserved: pending('R12-08c', 'settleReserved'),
+        newReserveAtZero: pending('R12-08c', 'newReserveAtZero'),
+        overCap: pending('R12-08d', 'overCap'),
+        losingKey: pending('R12-08c', 'losingKey'),
+        retryLosingKey: pending('R12-08c', 'retryLosingKey'),
+        seedWorstShapes: pending('R12-08d', 'seedWorstShapes'),
+        perOp: { fill: pending('R12-08d', 'perOp.fill'), exceed: pending('R12-08d', 'perOp.exceed') },
+        get races(): NativeCapacityStage['races'] { return pending('R12-08c', 'races')(); },
+      };
+      return stage;
+    },
+  };
+}
 
 const BUDGET = (key: string): NativeCaseBudget => ({ budgetKey: key, caseDeadlineMs: 25_000, barrierDeadlineMs: 15_000 });
 const D = (id: string, description: string, expected: NativeObservation): NativeDiscriminator => ({ id, description, expected });
@@ -302,23 +431,39 @@ const winnersLosers = (r: readonly [RaceSettled, RaceSettled]) => {
 async function executeMaxGroups(host: NativeCapacityHost): Promise<NativeObservations> {
   return sessions(host, async (control) => {
     const stage = await host.capacitySeed.seedCapacityStage('a6-max-group-accounting');
-    await stage.fillMaxGroups();
+    const fill = await stage.fillMaxGroups();
     const full = await capacitySnapshot(control);
     const b = budgetOf(full);
+    const charges = verifyChargeRows(await readCharges(control), expectedChargeKeys(fill), undefined);
+    const scopeIds = [...fill.references.map((r) => r.scopeId), ...fill.openings.map((o) => o.scopeId)];
+    const allocFull = full.tables.fixture_allocation?.rows[0];
     const originAtCap = await originTotal(host);
     const extraRefusal = await refusalOf(() => stage.extraGroup());
     const after = await capacitySnapshot(control);
-    const kindCount = async (k: string) => n(control, `SELECT count(*)::int AS n FROM library_budget_charge WHERE charge_kind = '${k}'`);
-    const sums = (await control.query('SELECT COALESCE(sum(units),0)::int AS u, COALESCE(sum(charged_bytes),0)::text AS b FROM library_budget_charge')).rows[0];
+    const intentDelta = countOf(after, 'fixture_intent') - countOf(full, 'fixture_intent');
+    const chargeDelta = countOf(after, 'library_budget_charge') - countOf(full, 'library_budget_charge');
+    const prepDelta = countOf(after, 'library_reference_preparation') - countOf(full, 'library_reference_preparation');
+    // fixture allocation refuses BEFORE any retained intent/preparation/charge; a D02 refusal would first retain the intent.
+    const layer = extraRefusal !== 'limit-exceeded' ? 'not-a-limit-refusal'
+      : intentDelta === 0 && prepDelta === 0 && chargeDelta === 0 ? 'fixture-allocation'
+        : intentDelta === 1 && chargeDelta === 0 ? 'd02-budget' : 'unclassified';
     return {
       budgetRowCount: b.rows,
       budgetCapsAreContract: b.capsAreContract,
       openingGroups: b.opening, operationGroups: b.operation, referenceGroups: b.reference,
-      openingChargeRows: await kindCount('opening'), operationChargeRows: await kindCount('operation'), referenceChargeRows: await kindCount('reference'),
-      unitsChargedEqualsChargeRowSum: b.units === Number(sums?.u),
-      bytesChargedEqualsChargeRowSum: b.bytes === String(sums?.b),
+      openingChargeRows: fill.openings.length === 4 ? await n(control, "SELECT count(*)::int AS n FROM library_budget_charge WHERE charge_kind = 'opening'") : -1,
+      operationChargeRows: await n(control, "SELECT count(*)::int AS n FROM library_budget_charge WHERE charge_kind = 'operation'"),
+      referenceChargeRows: await n(control, "SELECT count(*)::int AS n FROM library_budget_charge WHERE charge_kind = 'reference'"),
+      chargeRowSetExact: charges.setExact, everyChargeRowExact: charges.everyRowExact,
+      chargeRowUnitsSum: charges.units, chargeRowBytesSum: charges.bytes,
+      budgetUnitsCharged: b.units, budgetBytesCharged: b.bytes,
+      unitsChargedEqualsChargeRowSum: b.units === charges.units,
+      bytesChargedEqualsChargeRowSum: b.bytes === charges.bytes,
       unitsWithinMax: b.units <= CAPACITY_CONTRACT.maxWriteUnits,
+      ownedScopesDistinctAtMostEight: new Set(scopeIds).size === scopeIds.length && scopeIds.length <= 8,
+      fixtureReferenceCounterAtCap: allocFull !== undefined && Number(allocFull.referenceReservedCount) === CAPACITY_CONTRACT.fixtureCounterCaps.reference,
       extraGroupRefusal: extraRefusal,
+      extraRefusalLayer: layer,
       extraGroupRowDelta: rowDelta(full, after),
       extraGroupOriginDelta: (await originTotal(host)) - originAtCap,
       extraGroupBudgetUnchanged: budgetUnchanged(b, budgetOf(after)),
@@ -329,18 +474,30 @@ async function executeMaxGroups(host: NativeCapacityHost): Promise<NativeObserva
 
 async function executeFailedKeys(host: NativeCapacityHost): Promise<NativeObservations> {
   return sessions(host, async (control) => {
-    const stage = await host.capacitySeed.seedCapacityStage('a6-failed-key-retained-no-refund');
+    const id = 'a6-failed-key-retained-no-refund';
+    const stage = await host.capacitySeed.seedCapacityStage(id);
+    const seed = await stage.failedIntent();
     const before = await capacitySnapshot(control);
     const originBefore = await originTotal(host);
-    const code = await refusalOf(() => stage.failedPreparation());
+    const barrier = createFiniteBarrierController({
+      scenarioId: id, policyName: CAPACITY_POLICIES.reference, ordinal: NATIVE_ORDINALS.firstPublic.reserve, edge: 'after-commit', action: 'suppress-ack',
+    });
+    const composed = host.compose({ scenarioId: id, barrier, variant: 'original' });
+    const code = await refusalOf(() => runFixtureInvocation(id, () => composed.service.reference.prepareReference(seed.intentId)));
+    barrier.assertTriggered();
     const after = await capacitySnapshot(control);
     const bb = budgetOf(before); const ba = budgetOf(after);
+    const rows = (await readCharges(control)).filter((r) => String(r.logical_key) === seed.intentId);
+    const verdict = verifyChargeRows(rows, [{ kind: 'reference', logicalKey: seed.intentId }]);
+    const prep = await n(control, `SELECT count(*)::int AS n FROM library_reference_preparation`);
     return {
       failureObserved: code !== 'no-refusal',
+      ackLossCode: code,
       chargeRowDelta: countOf(after, 'library_budget_charge') - countOf(before, 'library_budget_charge'),
-      noRefund: ba.units >= bb.units && BigInt(ba.bytes) >= BigInt(bb.bytes) && ba.units > bb.units,
-      retainedPreparationRowDelta: (countOf(after, 'library_opening_preparation') + countOf(after, 'library_reference_preparation') + countOf(after, 'library_preparation'))
-        - (countOf(before, 'library_opening_preparation') + countOf(before, 'library_reference_preparation') + countOf(before, 'library_preparation')),
+      chargeRowExact: verdict.setExact && verdict.everyRowExact && verdict.units === EXPECTED_CHARGE.reference.units,
+      noRefund: ba.units - bb.units === EXPECTED_CHARGE.reference.units && BigInt(ba.bytes) - BigInt(bb.bytes) === EXPECTED_CHARGE.reference.bytes,
+      retainedPreparationRowDelta: countOf(after, 'library_reference_preparation') - countOf(before, 'library_reference_preparation'),
+      preparationRowCount: prep,
       originDeltaOnFailure: (await originTotal(host)) - originBefore,
       ...measureObservations(after),
     };
@@ -354,12 +511,19 @@ async function executeReplay(host: NativeCapacityHost): Promise<NativeObservatio
     const before = await capacitySnapshot(control);
     const originBefore = await originTotal(host);
     const code = await refusalOf(() => stage.replayOriginal());
+    const mid = await capacitySnapshot(control);
+    const changed = await refusalOf(() => stage.changedKey());
     const after = await capacitySnapshot(control);
     return {
       replayRefusal: code,
-      rowDeltaOnReplay: rowDelta(before, after),
-      chargeRowDeltaOnReplay: countOf(after, 'library_budget_charge') - countOf(before, 'library_budget_charge'),
-      budgetUnchangedOnReplay: budgetUnchanged(budgetOf(before), budgetOf(after)),
+      rowDeltaOnReplay: rowDelta(before, mid),
+      chargeRowDeltaOnReplay: countOf(mid, 'library_budget_charge') - countOf(before, 'library_budget_charge'),
+      intentRowDeltaOnReplay: countOf(mid, 'fixture_intent') - countOf(before, 'fixture_intent'),
+      stageRowDeltaOnReplay: countOf(mid, 'library_stage') - countOf(before, 'library_stage'),
+      budgetUnchangedOnReplay: budgetUnchanged(budgetOf(before), budgetOf(mid)),
+      changedKeyRefusal: changed,
+      rowDeltaOnChangedKey: rowDelta(mid, after),
+      budgetUnchangedOnChangedKey: budgetUnchanged(budgetOf(mid), budgetOf(after)),
       originDeltaOnReplay: (await originTotal(host)) - originBefore,
       ...measureObservations(after),
     };
@@ -414,15 +578,18 @@ async function executeChargeBeforeEffect(host: NativeCapacityHost): Promise<Nati
   return sessions(host, async (control) => {
     const id = 'a6-charge-before-effect-no-post-charge';
     const stage = await host.capacitySeed.seedCapacityStage(id);
+    const seed = await stage.chargedIntent();
     const barrier = createFiniteBarrierController({
-      scenarioId: id, policyName: 'library.mutation', ordinal: NATIVE_ORDINALS.firstPublic.permit, edge: 'before', action: 'pause',
+      scenarioId: id, policyName: CAPACITY_POLICIES.opening, ordinal: NATIVE_ORDINALS.firstPublic.permit, edge: 'before', action: 'pause',
     });
     const composed = host.compose({ scenarioId: id, barrier, variant: 'original' });
     const originBefore = await originTotal(host);
-    const running = runFixtureInvocation(id, () => composed.service.publication.prepareOpening(stage.chargedIntent.intentId)).then(
+    const running = runFixtureInvocation(id, () => composed.service.publication.prepareOpening(seed.intentId)).then(
       () => undefined, (e: unknown) => e);
     await barrier.arrived;
     const atPermit = await capacitySnapshot(control);
+    const rowsAtPermit = (await readCharges(control)).filter((r) => String(r.logical_key) === seed.intentId || String(r.logical_key) === seed.operationId);
+    const exactAtPermit = verifyChargeRows(rowsAtPermit, [{ kind: 'opening', logicalKey: seed.intentId }, { kind: 'operation', logicalKey: seed.operationId }]);
     const originAtPermit = (await originTotal(host)) - originBefore;
     barrier.release();
     const failure = await running;
@@ -430,9 +597,12 @@ async function executeChargeBeforeEffect(host: NativeCapacityHost): Promise<Nati
     const done = await capacitySnapshot(control);
     return {
       completed: failure === undefined,
+      barrierPolicyIsOpening: barrier.spec.policyName === 'library.opening',
       originAtPermit,
       originAfterEffectAtLeastOne: (await originTotal(host)) - originBefore >= 1,
-      chargeRowsFixedBeforeEffect: countOf(atPermit, 'library_budget_charge') >= 1
+      openingGroupChargeExactAtPermit: exactAtPermit.setExact && exactAtPermit.everyRowExact
+        && exactAtPermit.units === EXPECTED_CHARGE.opening.units + EXPECTED_CHARGE.operation.units,
+      chargeRowsFixedBeforeEffect: countOf(atPermit, 'library_budget_charge') >= 2
         && countOf(atPermit, 'library_budget_charge') === countOf(done, 'library_budget_charge'),
       budgetUnchangedAfterEffect: budgetUnchanged(budgetOf(atPermit), budgetOf(done)),
       originUnderTransaction: composed.observations.originUnderTransaction.length + composed.observations.observerErrors.length,
@@ -630,16 +800,29 @@ export const NATIVE_CAPACITY_CASES: readonly NativeCapacityCaseDefinition[] = [
     D('budgetRowCount', 'one budget singleton', 1), D('budgetCapsAreContract', 'caps equal contract (no silent reduction)', true),
     D('openingGroups', '4 openings', 4), D('operationGroups', '12 operations', 12), D('referenceGroups', '4 references', 4),
     D('openingChargeRows', '4 opening charge rows', 4), D('operationChargeRows', '12 operation charge rows', 12), D('referenceChargeRows', '4 reference charge rows', 4),
+    D('chargeRowSetExact', 'actual charge rows are exactly the 4 reference + 4 opening + 12 operation legitimate keys', true),
+    D('everyChargeRowExact', 'every charge row equals the independent fixed units/bytes for its kind', true),
+    D('chargeRowUnitsSum', 'sum of actual charge-row units (652 = 4*32 + 12*33 + 4*32)', 652),
+    D('chargeRowBytesSum', 'sum of actual charge-row bytes (256 MiB)', '268435456'),
+    D('budgetUnitsCharged', 'budget row units', 652), D('budgetBytesCharged', 'budget row bytes', '268435456'),
     D('unitsChargedEqualsChargeRowSum', 'budget units == sum of charge rows', true), D('bytesChargedEqualsChargeRowSum', 'budget bytes == sum of charge rows', true),
-    D('unitsWithinMax', 'units <= 1024', true), D('extraGroupRefusal', 'extra group refused', 'limit-exceeded'),
+    D('unitsWithinMax', 'units <= 1024 (default unchanged)', true), D('ownedScopesDistinctAtMostEight', 'at most 8 distinct owned scopes', true),
+    D('fixtureReferenceCounterAtCap', 'fixture reference counter at its cap 4', true),
+    D('extraGroupRefusal', '5th reference successor refused', 'limit-exceeded'),
+    D('extraRefusalLayer', 'refused at fixture allocation, not D02 budget', 'fixture-allocation'),
     zero('extraGroupRowDelta', 'no row added by refused group'), zero('extraGroupOriginDelta', 'no origin for refused group'),
     D('extraGroupBudgetUnchanged', 'no charge for refused group', true), ...MEASURE_DISC()]),
-  C('a6-failed-key-retained-no-refund', 'LIB-A6', 'Failed preparation key stays charged and retained; no refund', 'a6-failed-key', [], executeFailedKeys, [
-    D('failureObserved', 'preparation failed', true), D('chargeRowDelta', 'one retained charge', 1), D('noRefund', 'budget increased and not refunded', true),
-    D('retainedPreparationRowDelta', 'failed key row retained', 1), zero('originDeltaOnFailure', 'failed before origin'), ...MEASURE_DISC()]),
+  C('a6-failed-key-retained-no-refund', 'LIB-A6', 'Failed preparation key stays charged and retained; no refund', 'a6-failed-key',
+    [{ policyName: CAPACITY_POLICIES.reference, ordinal: NATIVE_ORDINALS.firstPublic.reserve, edge: 'after-commit', action: 'suppress-ack' }], executeFailedKeys, [
+    D('failureObserved', 'preparation failed', true), D('ackLossCode', 'reserve ACK lost: raw managed-tx category', 'db:commit-unknown'),
+    D('chargeRowDelta', 'one retained charge', 1), D('chargeRowExact', 'retained charge row has exact kind/key/units/bytes', true),
+    D('noRefund', 'budget grew by exactly the reference charge, not refunded', true),
+    D('retainedPreparationRowDelta', 'failed key preparation row retained', 1), zero('originDeltaOnFailure', 'failed before origin'), ...MEASURE_DISC()]),
   C('a6-exact-replay-zero-charge', 'LIB-A6', 'Exact replay of an allocated key: zero extra charge/rows/origin', 'a6-replay', [], executeReplay, [
     D('replayRefusal', 'replay accepted', 'no-refusal'), zero('rowDeltaOnReplay', 'no rows'), zero('chargeRowDeltaOnReplay', 'no charge row'),
-    D('budgetUnchangedOnReplay', 'budget unchanged', true), zero('originDeltaOnReplay', 'no origin'), ...MEASURE_DISC()]),
+    zero('intentRowDeltaOnReplay', 'no intent'), zero('stageRowDeltaOnReplay', 'no stage'),
+    D('budgetUnchangedOnReplay', 'budget unchanged', true), D('changedKeyRefusal', 'changed content under same key denied', 'conflict'),
+    zero('rowDeltaOnChangedKey', 'denied key writes nothing'), D('budgetUnchangedOnChangedKey', 'denied key uncharged', true), zero('originDeltaOnReplay', 'no origin'), ...MEASURE_DISC()]),
   C('a6-zero-unallocated-settlement', 'LIB-A6', 'Settlement of a reserved group succeeds at zero unallocated; new reserve refused', 'a6-zero-unallocated', [], executeZeroUnallocated, [
     zero('unallocatedUnitsBefore', 'zero unallocated budget'), D('settleRefusal', 'reserved settlement succeeds', 'no-refusal'),
     zero('settleChargeRowDelta', 'no extra charge'), D('settleBudgetUnchanged', 'budget unchanged by settlement', true),
@@ -649,8 +832,9 @@ export const NATIVE_CAPACITY_CASES: readonly NativeCapacityCaseDefinition[] = [
     D('overCapRefusal', 'refused', 'limit-exceeded'), zero('originDelta', 'no origin'), zero('rowDelta', 'no row'), zero('unitsDelta', 'no charge'),
     D('budgetUnchanged', 'budget unchanged', true), ...MEASURE_DISC()]),
   C('a6-charge-before-effect-no-post-charge', 'LIB-A6', 'Charge fixed before the origin effect; no extra charge after it', 'a6-charge-first',
-    [{ ...FIRST_RESERVE, ordinal: NATIVE_ORDINALS.firstPublic.permit }], executeChargeBeforeEffect, [
-      D('completed', 'preparation completed', true), zero('originAtPermit', 'no origin before the permit gate'),
+    [{ policyName: CAPACITY_POLICIES.opening, ordinal: NATIVE_ORDINALS.firstPublic.permit, edge: 'before', action: 'pause' }], executeChargeBeforeEffect, [
+      D('completed', 'preparation completed', true), D('barrierPolicyIsOpening', 'opening uses library.opening, not library.mutation', true),
+      D('openingGroupChargeExactAtPermit', 'opening+operation charge rows exact (65 units) before the permit', true), zero('originAtPermit', 'no origin before the permit gate'),
       D('originAfterEffectAtLeastOne', 'actual origin effect observed', true), D('chargeRowsFixedBeforeEffect', 'charge rows identical before/after effect', true),
       D('budgetUnchangedAfterEffect', 'budget identical before/after effect', true), zero('originUnderTransaction', 'no I/O under tx'), ...MEASURE_DISC()]),
   C('a6-budget-race-last-unit', 'LIB-A6', 'Two sessions race the last budget unit: one winner, loser refused with no origin', 'a6-race-unit',
