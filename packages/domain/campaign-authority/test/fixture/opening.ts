@@ -73,7 +73,7 @@ export function premiseOf(request: Exact): string | null {
   if (createHash('sha256').update(request.canonical, 'utf8').digest('hex') !== request.sha256) return fail('corrupt-retained');
   let t: unknown;
   try { t = JSON.parse(request.canonical); } catch { return fail('corrupt-retained'); }
-  if (!Array.isArray(t) || t.length !== 5 || t[0] !== 'narrative.request.v1' || t[1] !== 'opening.v1') return fail('corrupt-retained');
+  if (!Array.isArray(t) || t.length !== 4 || t[0] !== 'narrative.request.v1' || t[1] !== 'opening.v1') return fail('corrupt-retained');
   const src: unknown = t[2];
   if (!Array.isArray(src)) return fail('corrupt-retained');
   if (src[0] === 'prompt' && typeof src[1] === 'string') return src[1];
