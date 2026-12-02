@@ -1294,6 +1294,9 @@ importers:
       '@offscreen/admin':
         specifier: workspace:*
         version: link:../../packages/admin
+      '@offscreen/campaign-authority':
+        specifier: workspace:*
+        version: link:../../packages/domain/campaign-authority
       '@offscreen/identity-persistence':
         specifier: workspace:*
         version: link:../../packages/identity-persistence
