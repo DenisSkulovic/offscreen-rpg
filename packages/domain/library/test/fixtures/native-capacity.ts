@@ -12,6 +12,7 @@
  * scenario-local zero-based as in native-history.ts: each raced operation must run its first wrapped managed
  * transaction under RaceRoute (policy name + ordinal 0).
  */
+import { createHash } from 'node:crypto';
 import { DatabaseTransactionError } from '@offscreen/db';
 import { LibraryError } from '@offscreen/library/server';
 import { nativeErrorCode as errorCode } from './native-errors.js';
@@ -20,7 +21,7 @@ import type { AccountId } from '@offscreen/library/contracts';
 import type { ComposeFixtureResult } from './composition.js';
 import { runFixtureInvocation } from './composition.js';
 import { createFiniteBarrierController } from './fault-controller.js';
-import { NATIVE_ORDINALS, NATIVE_HISTORY_POLICIES, NATIVE_ACK_LOSS_CODES, NativeRestartHold, countRows, originTotal, parsePermitSlots, r as route, PREP, O as FIRST_PUBLIC, stoppedHolderPorts, verifiedAttemptOf } from './native-history.js';
+import { NATIVE_ORDINALS, NATIVE_HISTORY_POLICIES, NATIVE_ACK_LOSS_CODES, NativeRestartHold, countRows, originTotal, parsePermitSlots, r as route, PREP, O as FIRST_PUBLIC, stoppedHolderPorts, verifiedAttemptOf, suppressedRun, noTxOrigin } from './native-history.js';
 import type { NativeRestartPorts, PermitSlotView, StoppedHolderSpec, StoppedHolderRecoveryContext } from './native-history.js';
 import type {
   NativeBarrierRoute, NativeCaseBudget, NativeCaseHost, NativeCaseStatus, NativeDiscriminator,
@@ -265,7 +266,15 @@ export type NativeCapacityStage = Readonly<{
     lastGlobalBytes: NativeRacePair;
   }>;
 }>;
-export type NativeCapacitySeedPort = Readonly<{ seedCapacityStage: (caseId: string) => Promise<NativeCapacityStage> }>;
+/** Result-ready passage stage (empty selected candidates/evidence): the stored result, ready for prepareAdoption. */
+export type NativePassageStage = Readonly<{
+  scope: unknown; result: unknown; stageId: string; paragraphs: readonly string[];
+  prepare: (composed: ComposeFixtureResult) => Promise<unknown>;
+}>;
+export type NativeCapacitySeedPort = Readonly<{
+  seedCapacityStage: (caseId: string) => Promise<NativeCapacityStage>;
+  seedPassageStage: (caseId: string) => Promise<NativePassageStage>;
+}>;
 export type NativeCapacityHost = NativeCaseHost & Readonly<{ capacitySeed: NativeCapacitySeedPort }>;
 
 export type NativeCapacityCaseDefinition = Readonly<{
@@ -465,6 +474,15 @@ export async function seedLastBytes(lc: SeedLifecycle, caseId: string): Promise<
 /** Real capacity seed port over the shared lifecycle (R12-08b: max groups, exact accounting, replay, failed key, charge-before-effect). */
 export function createCapacitySeedPort(lc: SeedLifecycle): NativeCapacitySeedPort {
   return {
+    seedPassageStage: async (caseId: string): Promise<NativePassageStage> => {
+      const opened = await lc.openMission(await lc.reserveOpening(await lc.admitReference(await lc.reserveReference(caseId, { collection: 'world' })), { collection: 'story' }));
+      const paragraphs = [PASSAGE_NUL_PARAGRAPH];
+      const ready = await lc.seedResultReady(opened.ctx, { title: 'Worst passage', paragraphs });
+      return {
+        scope: opened.ctx.scope, result: ready.result, stageId: ready.stageId, paragraphs,
+        prepare: (c) => c.service.publication.prepareAdoption({ scope: opened.ctx.scope, result: ready.result } as never),
+      };
+    },
     seedCapacityStage: async (caseId: string): Promise<NativeCapacityStage> => {
       const scene = (n: number) => ({ title: `Capacity passage ${n}`, paragraphs: [`capacity paragraph ${n}`] });
       const worlds: AdmittedReference[] = [];
@@ -1117,6 +1135,186 @@ const MUTATION_FAMILY_DISC = (): NativeDiscriminator[] => [
   D('mutationAppliedAfterRecovery', 'mutation settled applied by recovery', true), D('requestDigestConserved', 'original request digest conserved', true),
 ];
 
+
+// ------------------------------------------------------------------ passage family (stopped-holder, library.prepare permit ordinal 6)
+
+export const PASSAGE_NUL_PARAGRAPH = 'a\u0000b';
+export const PASSAGE_PERMIT_POLICY = NATIVE_HISTORY_POLICIES.prepare;
+/**
+ * runPassagePreparation (src/server/publication.ts) with EMPTY selected candidates/evidence opens, in order (zero-based, invocation-global):
+ * 0 reserve (prepare), 1 verified-replay check (prepare), 2 checkBody (read), 3 candidate captures (read), 4 slot read (read),
+ * 5 adopt-new-member path precheck (read), 6 issueConfirmedPassagePermit (prepare). verifyPassageSealEvidenceOffLock opens no
+ * transaction when there is no consultation evidence, so the first public permit is ordinal 6.
+ */
+export const PASSAGE_POLICY_SEQUENCE: readonly string[] = ['library.prepare', 'library.prepare', 'library.read', 'library.read', 'library.read', 'library.read', 'library.prepare'];
+export const PASSAGE_PERMIT_ORDINAL = PASSAGE_POLICY_SEQUENCE.length - 1;
+
+/** Offline pin of a route against a RECORDED public-transaction policy sequence: exact sequence, policy and zero-based ordinal. */
+export function passageRoutePinned(rt: Readonly<{ policyName: string; ordinal: number }>, recorded: readonly string[]): boolean {
+  return recorded.length === PASSAGE_POLICY_SEQUENCE.length && recorded.every((p, i) => p === PASSAGE_POLICY_SEQUENCE[i])
+    && rt.ordinal === PASSAGE_PERMIT_ORDINAL && recorded[rt.ordinal] === rt.policyName && rt.policyName === PASSAGE_PERMIT_POLICY;
+}
+
+/** Actual canonical roundtrip of the retained request text: exact re-encode, with the NUL paragraph present as a canonical array member. */
+export function passageCanonicalWitness(canonical: unknown): boolean {
+  if (typeof canonical !== 'string') return false;
+  let parsed: unknown;
+  try { parsed = JSON.parse(canonical); } catch { return false; }
+  const hasNul = (v: unknown): boolean => Array.isArray(v) ? v.some(hasNul) : v === PASSAGE_NUL_PARAGRAPH;
+  return JSON.stringify(parsed) === canonical && canonical.includes('\\u0000') && hasNul(parsed);
+}
+
+type PassageAtt = Readonly<Record<string, unknown>>;
+export type PassageCapture = Readonly<{
+  prepId: string; stageId: string; requestDigest: string; requestCanonical: string; key: string; namespace: string; sqlStateDigest: string;
+  status: string; attemptCount: number; attempts: readonly PassageAtt[]; slot: PermitSlotView;
+  scope: Readonly<{ ownerId: string; campaignId: string; operationId: string; missionId: string }>;
+  verifiedReceiptDigest: string | null; resultDigest: string;
+}>;
+const PASSAGE_KEY_RE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):([0-9a-f]{64})$/;
+const phold = (code: string): NativeRestartHold => new NativeRestartHold(code);
+
+/** Retained SQL of the EXACT passage preparation row: ids, digests, namespace, mission scope are row values. */
+export async function readPassageCapture(control: NativeSql, by: Readonly<{ prepId: string } | { stageId: string }>): Promise<PassageCapture> {
+  const col = 'prepId' in by ? 'p.id' : 'p.stage_id';
+  const rows = (await control.query(
+    `SELECT p.id::text AS id, p.stage_id::text AS stage_id, p.request_digest AS request_digest, p.request_canonical AS request_canonical, p.namespace_digest AS namespace_digest,
+            p.scope_id::text AS scope_id, p.status AS status, p.attempt_count AS attempt_count, p.permit_state::text AS permit_state_text, p.verified_receipt_digest AS vrd, p.result_digest AS result_digest,
+            to_jsonb(p)::text AS p_json, to_jsonb(s)::text AS s_json, s.owner_id AS owner_id, s.campaign_id::text AS campaign_id, s.operation_id::text AS operation_id, s.mission_id::text AS mission_id
+       FROM library_preparation p JOIN library_stage s ON s.id = p.stage_id WHERE ${col} = $1::uuid`, ['prepId' in by ? by.prepId : by.stageId])).rows;
+  if (rows.length === 0) throw phold('retained-passage-absent');
+  if (rows.length > 1 || rows[0] === undefined) throw phold('retained-passage-ambiguous');
+  const r = rows[0];
+  const digest = String(r.request_digest);
+  if (!/^[0-9a-f]{64}$/.test(digest) || !/^[0-9a-f]{64}$/.test(String(r.namespace_digest))) throw phold('capture-digest-malformed');
+  let slots: readonly PermitSlotView[];
+  try { slots = parsePermitSlots(r.permit_state_text); } catch { throw phold('permit-state-malformed'); }
+  if (slots.length !== 1 || slots[0] === undefined) throw phold('permit-state-not-single-slot');
+  const counts = await countRows(control);
+  return {
+    prepId: String(r.id), stageId: String(r.stage_id), requestDigest: digest, requestCanonical: String(r.request_canonical), key: `${String(r.id)}:${digest}`,
+    namespace: `${String(r.scope_id)}:${String(r.namespace_digest)}`,
+    sqlStateDigest: createHash('sha256').update(JSON.stringify({ preparation: String(r.p_json), stage: String(r.s_json), counts })).digest('hex'),
+    status: String(r.status), attemptCount: Number(r.attempt_count), attempts: slots[0].attempts as readonly PassageAtt[], slot: slots[0],
+    scope: { ownerId: String(r.owner_id), campaignId: String(r.campaign_id), operationId: String(r.operation_id), missionId: String(r.mission_id) },
+    verifiedReceiptDigest: r.vrd === null || r.vrd === undefined ? null : String(r.vrd), resultDigest: String(r.result_digest),
+  };
+}
+
+export type PassageCheckpointDraft = Readonly<{ key: string; namespace: string; sqlStateDigest: string; originDelta: number; holderState?: 'stopped'; attemptNumber?: 1 }>;
+const passageStopped = (c: PassageCapture): void => {
+  if (c.status !== 'pending' && c.status !== 'reserved') { if (c.status === 'verified') throw phold('first-already-verified'); }
+  assertIssuedFirstAttemptOne(c.slot);
+};
+const assertIssuedFirstAttemptOne = (slot: PermitSlotView): void => {
+  const a = slot.attempts[0];
+  if (slot.attempts.length !== 1 || a === undefined || a.state !== 'issued' || slot.attemptCount !== 1) throw phold('first-slot-not-issued-attempt-one');
+  if (typeof a.executorId !== 'string' || typeof a.attemptId !== 'string' || typeof a.permitId !== 'string') throw phold('first-attempt-identity-invalid');
+  if (a.attemptNumber !== undefined && a.attemptNumber !== 1) throw phold('first-attempt-not-number-one');
+};
+
+/** Worker A: genuine passage preparation, ACK suppressed after the first permit commit (before origin); retained attempt #1 on the selected slot. */
+export async function passageFirstHolder(caseId: string, host: NativeCapacityHost): Promise<PassageCheckpointDraft> {
+  assertAuthorized(host.target);
+  const control = await host.openSession(`${caseId}-first`);
+  try {
+    const stage = await host.capacitySeed.seedPassageStage(caseId);
+    const originBefore = await originTotal(host);
+    const code = await suppressedRun(caseId, route(PASSAGE_PERMIT_POLICY, PASSAGE_PERMIT_ORDINAL, 'after-commit', 'suppress-ack'), host, (c) => stage.prepare(c));
+    if (code !== NATIVE_ACK_LOSS_CODES.permit) throw phold('first-ack-not-suppressed');
+    const originDelta = (await originTotal(host)) - originBefore;
+    if (!Number.isSafeInteger(originDelta) || originDelta !== 0) throw phold('first-origin-dispatched-early');
+    const cap = await readPassageCapture(control, { stageId: stage.stageId });
+    passageStopped(cap);
+    if (!passageCanonicalWitness(cap.requestCanonical)) throw phold('nul-canonical-witness-absent');
+    return { key: cap.key, namespace: cap.namespace, sqlStateDigest: cap.sqlStateDigest, originDelta, holderState: 'stopped', attemptNumber: 1 };
+  } finally { await control.close(); }
+}
+
+export type PassageJudgeInput = Readonly<{
+  checkpointOriginDelta: number; cap: PassageCapture; after: PassageCapture | undefined; code: string; originDelta: number; noTx: number;
+  rowCount: Readonly<{ ac: number; mx: number }>; chargesBefore: number; chargesAfter: number; recoveredId: unknown; recoveredDigest: unknown;
+  snap: CapacitySnapshot | undefined;
+}>;
+/** Pure judge of worker B (offline negatives: same executor, missing 2nd attempt, wrong row, extra charge, nonzero first-worker origin). */
+export function passageJudge(x: PassageJudgeInput): NativeCapacityReceipt {
+  const def = NATIVE_CAPACITY_CASES.find((c) => c.id === 'a6-worst-shape-passage')!;
+  const { cap, after } = x;
+  const base = {
+    firstWorkerOriginObserved: x.checkpointOriginDelta === 0, sqlCaptureMatchesCheckpoint: true,
+    recoveredOriginalIds: x.code === 'no-refusal' && after !== undefined && after.prepId === cap.prepId && x.recoveredId === cap.prepId,
+    chargeRowsExactlyConserved: x.chargesBefore === x.chargesAfter, noExtraChargeOnRecovery: x.chargesBefore === x.chargesAfter,
+    originUnderTransaction: x.noTx, recoveryWorkerOriginDelta: x.originDelta, recoveryReseededOrReset: false, syntheticRows: 0,
+  } as const;
+  let observed: NativeObservations = base;
+  if (x.code === 'no-refusal' && after !== undefined && x.snap !== undefined) {
+    const snap = x.snap;
+    const admission = ['fixture_intent', 'fixture_campaign', 'fixture_operation', 'library_stage', 'library_preparation'].every((t) => countOf(snap, t) >= 1);
+    observed = {
+      ...base, ...twoAttemptObservations(cap.slot, after.slot, x.rowCount.ac, x.rowCount.mx),
+      // passage attempts carry the new passage revision, not a preparation-item id: verification is the settled verified status plus the verified second attempt
+      secondAttemptVerified: after.attempts[1]?.state === 'verified' && after.status === 'verified',
+      preparationVerifiedAfterRecovery: after.status === 'verified',
+      preparedRefMatchesRow: after.verifiedReceiptDigest !== null && x.recoveredDigest === after.verifiedReceiptDigest,
+      requestDigestConserved: after.requestDigest === cap.requestDigest && after.requestCanonical === cap.requestCanonical,
+      nulCanonicalRoundtrip: passageCanonicalWitness(after.requestCanonical),
+      fullAdmissionRows: admission, productionRowsMeasured: totalRows(snap, (t) => !isFixtureTable(t)) >= 1, fixtureRowsMeasured: totalRows(snap, isFixtureTable) >= 1,
+      witnessesComplete: admission && passageCanonicalWitness(after.requestCanonical), ...measureObservations(snap),
+    };
+  }
+  return evaluateNativeCapacityCase(def, observed);
+}
+
+/** Worker B: validate checkpoint against retained SQL BEFORE recovery; recoverPassage with the retained id/digest and the actual mission scope. */
+export async function passageRecover(caseId: string, host: NativeCapacityHost, checkpoint: Readonly<{ selection: { id: string }; key: string; namespace: string; sqlStateDigest: string; originDelta: number }>) {
+  assertAuthorized(host.target);
+  const control = await host.openSession(`${caseId}-recover`);
+  try {
+    if (checkpoint.selection.id !== caseId) throw phold('checkpoint-selection-mismatch');
+    const m = PASSAGE_KEY_RE.exec(checkpoint.key);
+    if (m === null) throw phold('checkpoint-key-malformed');
+    const cap = await readPassageCapture(control, { prepId: m[1]! });
+    if (cap.key !== checkpoint.key) throw phold('checkpoint-key-mismatch');
+    if (cap.namespace !== checkpoint.namespace) throw phold('checkpoint-namespace-mismatch');
+    if (cap.sqlStateDigest !== checkpoint.sqlStateDigest) throw phold('checkpoint-state-mismatch');
+    try { passageStopped(cap); } catch (e) { throw phold(`checkpoint-${(e as NativeRestartHold).code}`); }
+    const before = await countRows(control);
+    const originBefore = await originTotal(host);
+    const c = host.compose({ scenarioId: `${caseId}-recover`, barrier: null, variant: 'original' });
+    let code = 'no-refusal';
+    let recovered: { id?: unknown; digest?: unknown } | undefined;
+    try {
+      recovered = await runFixtureInvocation(`${caseId}-recover`, () =>
+        (c.service.recovery.recoverPassage as (s: never, k: never) => Promise<{ id?: unknown; digest?: unknown }>)(cap.scope as never, { originalId: cap.prepId, expectedRequestDigest: cap.requestDigest } as never));
+    } catch (e) { code = errorCode(e); }
+    const after = await countRows(control);
+    const originDelta = (await originTotal(host)) - originBefore;
+    const finalCap = code === 'no-refusal' ? await readPassageCapture(control, { prepId: cap.prepId }) : undefined;
+    let rowCount = { ac: NaN, mx: NaN };
+    let snap: CapacitySnapshot | undefined;
+    if (finalCap !== undefined) {
+      const row = (await control.query(
+        `SELECT attempt_count::int AS ac, (SELECT max(jsonb_array_length(s->'attempts')) FROM jsonb_array_elements(permit_state) s)::int AS mx FROM library_preparation WHERE id = $1::uuid`, [cap.prepId])).rows[0];
+      rowCount = { ac: Number(row?.ac), mx: Number(row?.mx) };
+      snap = await capacitySnapshot(control);
+    }
+    const receipt = passageJudge({
+      checkpointOriginDelta: checkpoint.originDelta, cap, after: finalCap, code, originDelta, noTx: noTxOrigin(c), rowCount,
+      chargesBefore: before.library_budget_charge ?? -1, chargesAfter: after.library_budget_charge ?? -2, recoveredId: recovered?.id, recoveredDigest: recovered?.digest, snap,
+    });
+    return { receipt: receipt as never, ledger: { originDelta, permitDelta: Math.max(0, (finalCap?.attempts.length ?? 0) - cap.attempts.length) } };
+  } finally { await control.close(); }
+}
+export function capacityPassagePortsOf(caseId: string): { first: (h: never) => Promise<PassageCheckpointDraft>; recover: (h: never, cp: never) => Promise<unknown> } | undefined {
+  if (caseId !== 'a6-worst-shape-passage') return undefined;
+  return { first: (h) => passageFirstHolder(caseId, h as NativeCapacityHost), recover: (h, cp) => passageRecover(caseId, h as NativeCapacityHost, cp) };
+}
+const PASSAGE_FAMILY_DISC = (): NativeDiscriminator[] => [
+  ...FAMILY_DISC('nulCanonicalRoundtrip').filter((d) => d.id !== 'receiptDigestExact'),
+  D('preparedRefMatchesRow', 'recovered prepared ref digest equals the retained verified receipt digest', true),
+  D('requestDigestConserved', 'original request digest/canonical conserved', true),
+];
+
 // ------------------------------------------------------------------ A7 catalog executor
 
 async function executeCatalog(host: NativeCapacityHost): Promise<NativeObservations> {
@@ -1256,6 +1454,8 @@ export const NATIVE_CAPACITY_CASES: readonly NativeCapacityCaseDefinition[] = [
     [route(PREP('reference'), FIRST_PUBLIC.permit, 'after-commit', 'suppress-ack')], stoppedHolderOnly('a6-worst-shape-reference'), FAMILY_DISC('nulCanonicalTexts')),
   C('a6-worst-shape-mutation', 'LIB-A6', 'Worst shape (mutation family): single mutation slot with two attempts via stopped holder, full admission rows measured from SQL', 'a6-worst-mutation',
     [route(MUTATION_PERMIT_POLICY, MUTATION_PERMIT_ORDINAL, 'after-commit', 'suppress-ack')], stoppedHolderOnly('a6-worst-shape-mutation'), MUTATION_FAMILY_DISC()),
+  C('a6-worst-shape-passage', 'LIB-A6', 'Worst shape (passage family): single permit slot with two attempts via stopped holder, NUL canonical request, full admission rows measured from SQL', 'a6-worst-passage',
+    [route(PASSAGE_PERMIT_POLICY, PASSAGE_PERMIT_ORDINAL, 'after-commit', 'suppress-ack')], stoppedHolderOnly('a6-worst-shape-passage'), PASSAGE_FAMILY_DISC()),
   C('a6-worst-shape-row-measurement', 'LIB-A6', 'Worst legal shapes: both attempt slots, escaped IDs, NUL canonical text, full admission rows measured from SQL', 'a6-worst-shapes', [], executeWorstShapes, [
     D('bothAttemptSlotsMutation', 'mutation row with both attempts', true), D('bothAttemptSlotsPreparation', 'preparation row with both attempts', true),
     D('bothAttemptSlotsOpening', 'opening row with both attempts per item', true), D('bothAttemptSlotsReference', 'reference row with both attempts per item', true),

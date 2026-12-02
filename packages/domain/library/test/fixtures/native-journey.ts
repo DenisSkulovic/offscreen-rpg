@@ -22,12 +22,12 @@ import type {
   NativeCaseHost, NativeHistorySeed, NativeIntentSeed, NativeMixedSuccessorSeed, NativeOriginCounts, NativeSeedPort, NativeSql,
 } from './native-history.js';
 import { countRows, NATIVE_HISTORY_CASES, nativeRestartPortsOf, NativeRestartHold, NativeRowCountHold, runNativeHistoryCase } from './native-history.js';
-import type { NativeMutationHost, NativeMutationSeedPort } from './native-mutations.js';
+import type { MutationCustodyPorts, NativeMutationHost, NativeMutationSeedPort } from './native-mutations.js';
 import { NATIVE_MUTATION_CASES, NativeMutationCustodyHold, createMutationSeedPort, mutationCustodyPortsOf, runNativeMutationCase } from './native-mutations.js';
 import type { NativeAdoptionHost, NativeAdoptionSeedPort } from './native-adoption.js';
 import { NATIVE_ADOPTION_CASES, createAdoptionSeedPort, runNativeAdoptionCase } from './native-adoption.js';
 import type { NativeCapacityHost, NativeCapacitySeedPort } from './native-capacity.js';
-import { NATIVE_CAPACITY_CASES, capacityRestartPortsOf, capacityMutationPortsOf, createCapacitySeedPort, runNativeCapacityCase } from './native-capacity.js';
+import { NATIVE_CAPACITY_CASES, capacityRestartPortsOf, capacityMutationPortsOf, capacityPassagePortsOf, createCapacitySeedPort, runNativeCapacityCase } from './native-capacity.js';
 import type { NativePlanHost } from './native-plans.js';
 import { NATIVE_PLAN_CASES, runNativePlanStress } from './native-plans.js';
 import type { AuthorizedTarget, NativeCheckpoint } from './native-target.js';
@@ -347,7 +347,7 @@ export type NativeCustodyKind = 'stopped-holder' | 'returned-holder' | 'attempt-
  * Cases whose recovery must follow a really stopped first executor. Membership selects the supervisor's
  * two-worker custody; later cards (R12-05/06/08) add their stopped-holder cases here, never a caller-supplied list.
  */
-export const STOPPED_HOLDER_CASE_IDS: ReadonlySet<string> = new Set(['a4-recovery-stopped-holder', 'a3-opening-partial-restart', 'a3-reference-partial-restart', 'a6-worst-shape-opening', 'a6-worst-shape-reference', 'a6-worst-shape-mutation']);
+export const STOPPED_HOLDER_CASE_IDS: ReadonlySet<string> = new Set(['a4-recovery-stopped-holder', 'a3-opening-partial-restart', 'a3-reference-partial-restart', 'a6-worst-shape-opening', 'a6-worst-shape-reference', 'a6-worst-shape-mutation', 'a6-worst-shape-passage']);
 export const RETURNED_HOLDER_CASE_IDS: ReadonlySet<string> = new Set(['a4-recovery-returned-holder']);
 export const ATTEMPT_CAP_CASE_IDS: ReadonlySet<string> = new Set(['a4-recovery-attempt-cap']);
 export const LIVE_HOLDER_CASE_IDS: ReadonlySet<string> = new Set(['a4-recovery-holder-alive']);
@@ -367,7 +367,7 @@ export function custodyKindOf(caseId: string): NativeCustodyKind | undefined {
  */
 export function custodyPortsOf(caseId: string): NativeCustodyPorts | undefined {
   const p = nativeRestartPortsOf(caseId) ?? capacityRestartPortsOf(caseId);
-  const mp = p === undefined ? (mutationCustodyPortsOf(caseId) ?? capacityMutationPortsOf(caseId)) : undefined;
+  const mp = p === undefined ? (mutationCustodyPortsOf(caseId) ?? capacityMutationPortsOf(caseId) ?? (capacityPassagePortsOf(caseId) as unknown as MutationCustodyPorts | undefined)) : undefined;
   if (p === undefined && mp === undefined) return undefined;
   const guard = async <T>(run: () => Promise<T>): Promise<T> => {
     try { return await run(); } catch (e) {
@@ -574,7 +574,7 @@ export async function runNativeSelection(selection: NativeSelection, deps: Nativ
       seed: guardFns(base.seed, onHold),
       mutationSeed: guardFns(base.mutationSeed, onHold),
       adoptionSeed: guardFns(base.adoptionSeed, onHold),
-      capacitySeed: { seedCapacityStage: async (caseId: string) => guardDeep(await guardFns(base.capacitySeed, onHold).seedCapacityStage(caseId), onHold) },
+      capacitySeed: { seedCapacityStage: async (caseId: string) => guardDeep(await guardFns(base.capacitySeed, onHold).seedCapacityStage(caseId), onHold), seedPassageStage: async (caseId: string) => guardDeep(await guardFns(base.capacitySeed, onHold).seedPassageStage(caseId), onHold) },
       originCounts: guardFns({ originCounts: base.originCounts }, onHold).originCounts,
     };
     const startedAtMs = deps.now();

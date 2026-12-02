@@ -411,7 +411,7 @@ export type SceneInput = Readonly<{
   evidence?: readonly EvidenceRef[];
   consultations?: readonly ConsultationRecord[];
 }>;
-export type PreparedScene = Readonly<{
+export type ResultReadyScene = Readonly<{
   ctx: MissionCtx;
   stageId: UUID;
   fence: number;
@@ -420,8 +420,8 @@ export type PreparedScene = Readonly<{
   seal: StageSealRef;
   resultBinding: ValidatedResultBinding;
   result: ResultRef;
-  prepared: PreparedRef;
 }>;
+export type PreparedScene = ResultReadyScene & Readonly<{ prepared: PreparedRef }>;
 type AdoptionResultOf = Awaited<ReturnType<typeof publishFixtureCaller>>;
 export type SelectorState = Readonly<{ currentView: string; publishedSceneId: string | null; activeOperationId: string | null }>;
 export type PublishedScene = Readonly<{
@@ -1198,8 +1198,8 @@ export function createSeedLifecycle(env: SeedEnv) {
     return { body: b.body, seal, fence: b.fence };
   }
 
-  /** Body, seal, result and prepareAdoption; stops BEFORE publication (A5 controls start here). */
-  async function prepareScene(ctx: MissionCtx, scene: SceneInput): Promise<PreparedScene> {
+  /** Body, seal and stored result only: the pre-prepare result-ready lifecycle (no prepareAdoption). Reused by prepareScene and the passage custody. */
+  async function seedResultReady(ctx: MissionCtx, scene: SceneInput): Promise<ResultReadyScene> {
     const { stageId, fence, bodyBinding, body } = await storeSceneBody(ctx, scene);
     const label = (l: string): UUID => seedUuid(env.nonce, selectionOf(ctx.caseId), `${l}:${ctx.scope.operationId}`);
     const seal = await origin(`${ctx.caseId}-seal`, () => ctx.composed.service.publication.seal({ scope: ctx.scope, body }));
@@ -1208,9 +1208,15 @@ export function createSeedLifecycle(env: SeedEnv) {
     const resultBinding: ValidatedResultBinding = { result, body, seal, scope: ctx.scope, view: ctx.view, sceneId: ctx.sceneId, outcome: 'fixture-success' };
     const storedResult = await managed(ctx.composed, RESULT_POLICY, (tx) => ops.storeResult(tx, { scope: ctx.scope, binding: resultBinding }));
     if (storedResult.id !== result.id || storedResult.digest !== result.digest) throw new JourneySeedError('stored-result-mismatch');
+    return { ctx, stageId, fence, bodyBinding, body, seal, resultBinding, result };
+  }
+
+  /** Body, seal, result and prepareAdoption; stops BEFORE publication (A5 controls start here). */
+  async function prepareScene(ctx: MissionCtx, scene: SceneInput): Promise<PreparedScene> {
+    const ready = await seedResultReady(ctx, scene);
     const prepared = await origin(`${ctx.caseId}-prepare-adoption`, () =>
-      ctx.composed.service.publication.prepareAdoption({ scope: ctx.scope, result }));
-    return { ctx, stageId, fence, bodyBinding, body, seal, resultBinding, result, prepared };
+      ctx.composed.service.publication.prepareAdoption({ scope: ctx.scope, result: ready.result }));
+    return { ...ready, prepared };
   }
 
   /**
@@ -1587,7 +1593,7 @@ export function createSeedLifecycle(env: SeedEnv) {
     reserveReferenceChangedKey,
     seedAdoptionScenario, seedHistoryScenario, seedMixedSuccessorScenario, seedSubstitutionScenario, seedNamespaceSwapScenario, seedOpeningNamespaceSwapScenario, preflightCollections,
     nonce: env.nonce, reserveReference, planReference, admitReference, preflightOpening, reserveOpening, admitOpening, openMission, ensureBudget, budgetIdOf, allocator,
-    invoke, consult, authorizedRead, recordConsultationFrom, prepareScene, storeChangedResult, publishPrepared, publish, continueMission,
+    invoke, consult, authorizedRead, recordConsultationFrom, prepareScene, seedResultReady, storeChangedResult, publishPrepared, publish, continueMission,
     issue, runIssued, replayInvocation, changedOriginal, changedRequestOf, list, terminate, withSession, storeSceneBody, sealOnly,
   };
 }
