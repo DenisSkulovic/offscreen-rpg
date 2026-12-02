@@ -2,7 +2,9 @@
 
 Private foundation workspace at `packages/foundation/runtime-logging`. It owns bounded, typed runtime diagnostics: event-definition-driven `createRuntimeLogger`, finite `classifyRuntimeError` / `normalizeRuntimeErrorKind`, and optional synchronous test sinks. Application packages register their own event catalogs; this module does not admit arbitrary messages, metadata, exceptions, or OTLP export.
 
-**Current path:** application code → `createRuntimeLogger` → one newline-terminated JSON record → `process.stderr` → container logs. The existing OpenTelemetry collector admits synthetic/developer qualification lanes only; ordinary application logs are not centrally harvested today.
+Offscreen owns event admission, field validation, privacy policy, promotion rules and the finite error vocabulary. [Pino](https://github.com/pinojs/pino) (`10.4.0`) is the private JSON logging engine inside `createRuntimeLogger`; callers do not configure Pino, import it, or emit through it directly.
+
+**Current path:** application code → `createRuntimeLogger` → validated record → Pino serialization → one newline-terminated JSON line → `process.stderr` → container logs. The existing OpenTelemetry collector admits synthetic/developer qualification lanes only; ordinary application logs are not centrally harvested today.
 
 ## Public entrypoints
 

@@ -18,6 +18,7 @@ const TEST_EVENTS = defineRuntimeEvents({
         values: RUNTIME_ERROR_KINDS,
         promote: 'errorKind',
       },
+      note: { required: false, values: ['alpha', 'beta'] },
     },
   },
   'svc.sample.empty': {
@@ -25,6 +26,17 @@ const TEST_EVENTS = defineRuntimeEvents({
     message: 'No correlation fields.',
   },
 });
+
+function parseSinkLine(line) {
+  assert.equal(line.endsWith('\n'), true);
+  assert.equal(line.split('\n').length, 2);
+  const record = JSON.parse(line.slice(0, -1));
+  const keys = Object.keys(record);
+  assert.equal(new Set(keys).size, keys.length);
+  assert.equal('pid' in record, false);
+  assert.equal('hostname' in record, false);
+  return record;
+}
 
 function captureLogger() {
   const lines = [];
@@ -46,7 +58,7 @@ test('valid registered event produces exact record fields and newline via sink',
   const { logger, lines } = captureLogger();
   logger.emit('svc.sample.event', { operation: 'get', errorKind: 'TypeError' });
   assert.equal(lines.length, 1);
-  const record = JSON.parse(lines[0]);
+  const record = parseSinkLine(lines[0]);
   assert.equal(record.eventVersion, 1);
   assert.equal(record.service, 'svc');
   assert.equal(record.level, 'warn');
@@ -55,6 +67,33 @@ test('valid registered event produces exact record fields and newline via sink',
   assert.deepEqual(record.correlation, { operation: 'get' });
   assert.equal(record.errorKind, 'TypeError');
   assert.equal(typeof record.timestamp, 'string');
+});
+
+test('optional field admission accepts omission and valid values, rejects invalid present values', () => {
+  const { logger, lines } = captureLogger();
+  logger.emit('svc.sample.event', {
+    operation: 'set',
+    errorKind: 'Error',
+    note: 'alpha',
+  });
+  assert.equal(lines.length, 1);
+  assert.deepEqual(parseSinkLine(lines[0]).correlation, {
+    operation: 'set',
+    note: 'alpha',
+  });
+
+  lines.length = 0;
+  logger.emit('svc.sample.event', { operation: 'set', errorKind: 'Error' });
+  assert.equal(lines.length, 1);
+  assert.deepEqual(parseSinkLine(lines[0]).correlation, { operation: 'set' });
+
+  lines.length = 0;
+  logger.emit('svc.sample.event', {
+    operation: 'set',
+    errorKind: 'Error',
+    note: 'gamma',
+  });
+  assert.equal(lines.length, 0);
 });
 
 test('caller cannot override timestamp, service, level or message', () => {
@@ -116,6 +155,33 @@ test('getters, proxies, circular input and toJSON do not run', () => {
   assert.equal(lines.length, 0);
 });
 
+test('catalog getter traps never execute during logger construction', () => {
+  let trapCalled = false;
+  const events = new Proxy(
+    defineRuntimeEvents({
+      'svc.sample.empty': {
+        level: 'info',
+        message: 'Immutable message.',
+      },
+    }),
+    {
+      get(target, key, receiver) {
+        trapCalled = true;
+        return Reflect.get(target, key, receiver);
+      },
+    },
+  );
+  const lines = [];
+  const logger = createRuntimeLogger({
+    service: 'svc',
+    events,
+    sink: (line) => lines.push(line),
+  });
+  logger.emit('svc.sample.empty', {});
+  assert.equal(lines.length, 0);
+  assert.equal(trapCalled, false);
+});
+
 test('throwing sink does not escape the logging boundary', () => {
   const logger = createRuntimeLogger({
     service: 'svc',
@@ -144,10 +210,22 @@ test('mutating original event definitions after construction cannot change recor
   });
   events['svc.sample.empty'].message = 'Changed message.';
   logger.emit('svc.sample.empty', {});
-  assert.equal(JSON.parse(lines[0]).message, 'Immutable message.');
+  assert.equal(parseSinkLine(lines[0]).message, 'Immutable message.');
 });
 
-test('oversized records emit nothing', () => {
+test('prototype-sensitive payload fields cannot alter output', () => {
+  const { logger, lines } = captureLogger();
+  logger.emit('svc.sample.event', {
+    operation: 'get',
+    errorKind: 'Error',
+    __proto__: { service: 'evil' },
+    constructor: 'evil',
+    prototype: 'evil',
+  });
+  assert.equal(lines.length, 0);
+});
+
+test('oversized encoded records emit nothing, including escaped expansion', () => {
   const huge = 'x'.repeat(300);
   const events = defineRuntimeEvents({
     'svc.sample.big': {
@@ -162,6 +240,25 @@ test('oversized records emit nothing', () => {
     sink: (line) => lines.push(line),
   });
   logger.emit('svc.sample.big', {});
+  assert.equal(lines.length, 0);
+
+  const quotePad = '"'.repeat(600);
+  const escapedEvents = defineRuntimeEvents({
+    'svc.sample.escape': {
+      level: 'info',
+      message: 'Small.',
+      fields: {
+        detail: { required: true, values: [quotePad] },
+      },
+    },
+  });
+  lines.length = 0;
+  const escapedLogger = createRuntimeLogger({
+    service: 'svc',
+    events: escapedEvents,
+    sink: (line) => lines.push(line),
+  });
+  escapedLogger.emit('svc.sample.escape', { detail: quotePad });
   assert.equal(lines.length, 0);
 });
 
@@ -189,6 +286,33 @@ test('default stderr sink drops during backpressure until drain', () => {
     process.stderr.emit('drain');
     logger.emit('svc.sample.empty', {});
     assert.equal(written.length, 2);
+  } finally {
+    process.stderr.write = originalWrite;
+    process.stderr.emit('drain');
+  }
+});
+
+test('stderr error event disables further default sink writes without throwing', () => {
+  const written = [];
+  const originalWrite = process.stderr.write.bind(process.stderr);
+  process.stderr.write = (chunk, encoding, callback) => {
+    written.push(String(chunk));
+    if (typeof callback === 'function') {
+      callback();
+    }
+    return true;
+  };
+  try {
+    const logger = createRuntimeLogger({
+      service: 'svc',
+      events: TEST_EVENTS,
+    });
+    logger.emit('svc.sample.empty', {});
+    assert.equal(written.length, 1);
+    process.stderr.emit('error', new Error('stderr broken'));
+    logger.emit('svc.sample.empty', {});
+    assert.equal(written.length, 1);
+    assert.doesNotThrow(() => logger.emit('svc.sample.empty', {}));
   } finally {
     process.stderr.write = originalWrite;
     process.stderr.emit('drain');

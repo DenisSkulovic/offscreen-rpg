@@ -5,11 +5,11 @@ import {
 } from '../../src/index.js';
 
 const EVENTS = defineRuntimeEvents({
-  'api.proof.event': {
-    level: 'error',
-    message: 'Proof event.',
+  'svc.sample.event': {
+    level: 'warn',
+    message: 'Sample.',
     fields: {
-      stage: { required: true, values: ['configuration', 'listen'] as const },
+      operation: { required: true, values: ['get', 'set'] as const },
       errorKind: {
         required: true,
         values: RUNTIME_ERROR_KINDS,
@@ -20,22 +20,14 @@ const EVENTS = defineRuntimeEvents({
 });
 
 const logger = createRuntimeLogger({
-  service: 'api',
+  service: 'svc',
   events: EVENTS,
 });
 
-logger.emit('api.proof.event', {
-  stage: 'configuration',
-  errorKind: 'TypeError',
-});
-
-logger.emit('api.proof.event', {
-  // @ts-expect-error invalid stage vocabulary
-  stage: 'bogus',
-  errorKind: 'TypeError',
-});
-
+logger.emit('svc.sample.event', { operation: 'get', errorKind: 'TypeError' });
+// @ts-expect-error unknown event
+logger.emit('svc.sample.unknown', {});
+// @ts-expect-error invalid field value
+logger.emit('svc.sample.event', { operation: 'bad', errorKind: 'TypeError' });
 // @ts-expect-error missing required field
-logger.emit('api.proof.event', {
-  errorKind: 'TypeError',
-});
+logger.emit('svc.sample.event', { operation: 'get' });
