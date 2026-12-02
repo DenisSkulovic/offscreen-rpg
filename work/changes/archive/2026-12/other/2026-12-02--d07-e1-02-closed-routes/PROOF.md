@@ -1,6 +1,6 @@
 # D07-E1-02 | assigned offline proof
 
-Planning-time status NOT RUN. Source custody and portable subset verified on D04 at `32fcfa05913671fb621c0e38122eece009e407ba`, not yet reproduced on D07. All commands root of assigned Change worktree, installed pinned tools only. No live resources, network installs, native services, provider or app tests. Ordinary Git fetch of exact published D04 ref is permitted by named transfer commission. Full P01 and native D04/actual browser+HTTP M1 remain downstream.
+Planning-time status NOT RUN; actual results are recorded at the end of this file. Source custody and portable subset verified on D04 at `32fcfa05913671fb621c0e38122eece009e407ba`, not yet reproduced on D07. All commands root of assigned Change worktree, installed pinned tools only. No live resources, network installs, native services, provider or app tests. Ordinary Git fetch of exact published D04 ref is permitted by named transfer commission. Full P01 and native D04/actual browser+HTTP M1 remain downstream.
 
 ## T01 portable source-transfer gate
 
@@ -68,3 +68,29 @@ Require build and route tests PASS, exact permitted eight paths across the Chang
 | Over-256 raw target, valid prefix plus garbage; unsupported route id or invalid builder cursor/limit | Null without accepting truncated/alternate path |
 
 Use actual D04 validators. No claims about raw HTTP/Next behavior, auth, command/receipt correlation, serialization or real domain authority. Those remain explicit successors and native M1 proof. No source test certifies full server P01. Unexpected affected failure stops; no broad suite or graph exception. Global graph clearance mandatory before main integration/activation. Report actual counts; archive and normal join only to D07 Design branch.
+
+## Recorded results (2026-12-02)
+
+Candidate `3c15cc75295ae3ec8782379a015674c1e622add2` on `change/d07-e1-02-closed-routes`; Change base `df2c15560cdcca8e9bbeab53bb38855c6ffc05c9`. D04 fetched ref `implementation/campaign-scene-authority` at `aaa3c966cf13dbc1fe65a39cd98f3014a5718d80` (source join `32fcfa059…` is its ancestor).
+
+**T01 transfer gate**
+
+| Check | Result |
+| --- | --- |
+| Five source blobs | PASS: `367e5d4b…`, `a9b7ff56…`, `13f5252d…`, `177086cc…`, `52c143da…` equal at the source join, the fetched D04 head and the D07 worktree; target paths were absent |
+| Manifest | PASS: parsed JSON equals the base except exactly `./narrative-campaign` added, equal to the D04 export; all other keys, dependencies and `./narrative-wire` unchanged |
+| Build `pnpm exec turbo run build --filter=@offscreen/story-interface...` | PASS (6/6) |
+| Ten compiled JS/.d.ts SHA-256 vs the portable receipt (blob `bad1895e…`) | PASS: all ten equal |
+| Temporary replay (mktemp scratch under `packages/story-interface/`, four test blobs verified, removed on exit and verified absent) | PASS: 24/24 original vector tests; 6/6 selected isolation tests (0 skipped); the two server-package assertions omitted as specified |
+| `node --test scripts/repo-tools/module-graph.test.mjs` | PASS 37/37 |
+
+**T03 route gate**
+
+| Check | Result |
+| --- | --- |
+| `pnpm exec turbo run build --filter=@offscreen/story-interface...` | PASS |
+| `node --test packages/story-interface/dist/test/narrative-routes.test.js` | PASS, 9/9 (literal positive and negative vectors, independent of the builder) |
+| `pnpm repo:module-graph` (global, after T01 and after T03) | **FAIL — inherited**: sole hard error `forbidden-authority-writer-import` at `packages/story-engine/src/campaign/action-executions.ts:44` |
+| Differential non-regression | PASS: both graph runs are identical to each other and to the D07-E1-03 candidate (same hard-error and warning sets, 1382 source edges); no new hard error, SQL-free closure violation or graph exception |
+
+Global graph clearance remains mandatory before D07/D09 main integration and activation; the correction belongs to the story-engine authority-boundary owner. Readiness-deferred M1 (D04 head advanced; frozen join used, blobs equal) and L1 (actual replay counts reported above, not 32) are recorded. Full D04 P01, server graph, DTO correlation, host and native proof NOT RUN.
