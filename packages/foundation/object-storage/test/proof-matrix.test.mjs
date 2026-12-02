@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  ObjectStorageError,
-  S3ObjectStorage,
-  runInjectedScopedProof,
-} from '../dist/index.js';
+import { S3ObjectStorage } from '../dist/index.js';
+import { runInjectedScopedProof } from './support/proof-matrix.mjs';
 
 function forbidden() {
   const error = new Error('Forbidden');
@@ -34,6 +31,7 @@ function preconditionFailed() {
 function createInjectedClients() {
   /** @type {Map<string, { body: Buffer, owner: 'own' | 'other' }>} */
   const objects = new Map();
+  let sdkDispatches = 0;
 
   /**
    * @param {'own' | 'other'} identity
@@ -42,6 +40,7 @@ function createInjectedClients() {
   function makeClient(identity, bucket) {
     return {
       async send(command) {
+        sdkDispatches += 1;
         const name = command.constructor.name;
         if (name === 'HeadBucketCommand') {
           assert.equal(command.input.Bucket, bucket);
@@ -84,6 +83,7 @@ function createInjectedClients() {
 
   const deniedClient = {
     async send() {
+      sdkDispatches += 1;
       throw forbidden();
     },
   };
@@ -104,7 +104,13 @@ function createInjectedClients() {
     client: deniedClient,
   });
 
-  return { objects, owner, stranger, denied };
+  return {
+    objects,
+    owner,
+    stranger,
+    denied,
+    sdkDispatches: () => sdkDispatches,
+  };
 }
 
 test('runInjectedScopedProof exercises scoped access matrix with injected clients', async () => {
@@ -156,8 +162,8 @@ test('runInjectedScopedProof exercises scoped access matrix with injected client
   assert.equal(objects.has(`${keyPrefix}race.bin`), false);
 });
 
-test('runInjectedScopedProof refuses bad prefix before deleteOwned', async () => {
-  const { owner, stranger, denied } = createInjectedClients();
+test('runInjectedScopedProof refuses bad prefix before deleteOwned or SDK dispatch', async () => {
+  const { owner, stranger, denied, sdkDispatches } = createInjectedClients();
   /** @type {string[]} */
   const deleteCalls = [];
   const deleteOwned = async (key) => {
@@ -177,4 +183,5 @@ test('runInjectedScopedProof refuses bad prefix before deleteOwned', async () =>
       error instanceof Error && error.message === 'proof key prefix refused',
   );
   assert.equal(deleteCalls.length, 0);
+  assert.equal(sdkDispatches(), 0);
 });

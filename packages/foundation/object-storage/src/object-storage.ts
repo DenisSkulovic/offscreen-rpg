@@ -1,11 +1,17 @@
 /**
- * Physical object bytes only. Callers own names, hashes, schemas and equality.
- * 32 MiB is the hard ceiling for one put or one bounded get.
+ * Physical object bytes only. Callers own canonical content, identity, hashing,
+ * equality, and domain publication. This layer stores opaque keys and raw bytes.
  */
+
+/** Hard ceiling for a single put or for one bounded get (32 MiB). */
 export const maximumObjectBytes = 32 * 1024 * 1024;
 
 export type ObjectStorageErrorCode =
-  'missing' | 'unavailable' | 'too-large' | 'invalid-key' | 'conflict';
+  | 'missing'
+  | 'unavailable'
+  | 'too-large'
+  | 'invalid-key'
+  | 'conflict';
 
 export class ObjectStorageError extends Error {
   constructor(
@@ -17,6 +23,7 @@ export class ObjectStorageError extends Error {
   }
 }
 
+/** `written` means this call created the object; `already-exists` means a final object was already present (not proof of matching bytes). */
 export type PutIfAbsentResult = 'written' | 'already-exists';
 
 export interface ObjectStorage {
@@ -25,13 +32,18 @@ export interface ObjectStorage {
     bytes: Uint8Array,
     contentType: string,
   ): Promise<PutIfAbsentResult>;
+  /** Caller supplies a read ceiling at or below {@link maximumObjectBytes}. */
   get(key: string, maxBytes: number): Promise<Uint8Array>;
+  /** Presence only; not proof of read authorization or successful bounded read. */
   exists(key: string): Promise<boolean>;
 }
 
 const segment = /^[\x21-\x7E]+$/;
 
-/** Reject traversal and non-ASCII before any disk or network key is used. */
+/**
+ * Reject empty, absolute, traversal, or non-ASCII path segments before any disk or network key is used.
+ * Lexical validation does not confine filesystem symlinks under parent directories.
+ */
 export function assertObjectKey(key: string) {
   if (
     key.length === 0 ||
@@ -64,8 +76,9 @@ export function assertByteCeiling(maxBytes: number) {
   }
 }
 
-function concat(chunks: Uint8Array[], total: number) {
-  const out = new Uint8Array(total);
+/** Concatenate counted chunk payloads into one allocation (internal; not part of the public package surface). */
+export function assembleByteChunks(chunks: Uint8Array[], totalBytes: number) {
+  const out = new Uint8Array(totalBytes);
   let offset = 0;
   for (const chunk of chunks) {
     out.set(chunk, offset);
@@ -79,8 +92,10 @@ function asBytes(chunk: Uint8Array | string) {
 }
 
 /**
- * Stop once `maxBytes` is exceeded. Never call `transformToString` or
- * `transformToByteArray`; those buffer the whole object first.
+ * Read an object body without buffering the entire object when the representation is stream-shaped.
+ *
+ * Supported shapes: null check, string/Uint8Array, Web ReadableStream (`getReader`), or async iterable chunks.
+ * SDK helpers `transformToString` / `transformToByteArray` are intentionally avoided because they materialize the whole body.
  */
 export async function readBoundedBody(
   body: unknown,
@@ -117,6 +132,10 @@ export async function readBoundedBody(
   });
 }
 
+/**
+ * Pull Web Stream chunks until done or cumulative size exceeds `maxBytes`.
+ * Cancels the reader in `finally` when stopping early or after completion (provider may still buffer internally).
+ */
 async function readWebStream(
   reader: ReadableStreamDefaultReader<Uint8Array>,
   maxBytes: number,
@@ -134,9 +153,12 @@ async function readWebStream(
   } finally {
     await reader.cancel().catch(() => undefined);
   }
-  return concat(chunks, Math.min(total, maxBytes));
+  return assembleByteChunks(chunks, Math.min(total, maxBytes));
 }
 
+/**
+ * Walk async-iterable body chunks with running byte accounting; call `return` in `finally` when the iterator supports it.
+ */
 async function readAsyncChunks(
   body: AsyncIterable<Uint8Array | string>,
   maxBytes: number,
@@ -156,5 +178,5 @@ async function readAsyncChunks(
   } finally {
     await iterator.return?.().catch(() => undefined);
   }
-  return concat(chunks, total > maxBytes ? maxBytes : total);
+  return assembleByteChunks(chunks, total > maxBytes ? maxBytes : total);
 }

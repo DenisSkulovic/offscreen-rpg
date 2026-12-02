@@ -1,34 +1,24 @@
 import {
   maximumObjectBytes,
   ObjectStorageError,
-  type PutIfAbsentResult,
-} from './object-storage.js';
-import type { S3ObjectStorage } from './s3-object-storage.js';
+} from '../../dist/index.js';
 
 const proofPrefixPattern = /^proof\/[0-9a-f]{16}\/$/;
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
-export async function runInjectedScopedProof(input: {
-  owner: S3ObjectStorage;
-  stranger: S3ObjectStorage;
-  denied: S3ObjectStorage;
-  keyPrefix: string;
-  deleteOwned: (key: string) => Promise<void>;
-}): Promise<{
-  duplicate: 'already-exists';
-  readback: string;
-  missing: 'missing';
-  strangerRead: 'denied';
-  ownerCrossRead: 'denied';
-  deniedHead: 'unavailable';
-  raceWritten: 1;
-  raceAlreadyExists: 7;
-  raceWinner: string;
-  deleted: string[];
-  grant: 'unsupported';
-}> {
+/**
+ * Injected scoped-access proof sequence for qualification tooling (not a public package export).
+ *
+ * @param {object} input
+ * @param {{ requireBucket(): Promise<void>; putIfAbsent(key: string, bytes: Uint8Array, contentType: string): Promise<string>; get(key: string, maxBytes: number): Promise<Uint8Array> }} input.owner
+ * @param {typeof input.owner} input.stranger
+ * @param {typeof input.owner} input.denied
+ * @param {string} input.keyPrefix
+ * @param {(key: string) => Promise<void>} input.deleteOwned
+ */
+export async function runInjectedScopedProof(input) {
   if (!proofPrefixPattern.test(input.keyPrefix)) {
     throw new Error('proof key prefix refused');
   }
@@ -116,8 +106,8 @@ export async function runInjectedScopedProof(input: {
   }
 
   const raceKey = `${keyPrefix}race.bin`;
-  const raceBodies = ['w0', 'w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7'] as const;
-  const raceResults: PutIfAbsentResult[] = await Promise.all(
+  const raceBodies = ['w0', 'w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7'];
+  const raceResults = await Promise.all(
     raceBodies.map((body) =>
       owner.putIfAbsent(raceKey, textEncoder.encode(body), 'text/plain'),
     ),
@@ -135,11 +125,11 @@ export async function runInjectedScopedProof(input: {
   const raceWinner = textDecoder.decode(
     await owner.get(raceKey, maximumObjectBytes),
   );
-  if (!raceBodies.includes(raceWinner as (typeof raceBodies)[number])) {
+  if (!raceBodies.includes(raceWinner)) {
     throw new Error(`unexpected race winner body ${raceWinner}`);
   }
 
-  const deleted: string[] = [];
+  const deleted = [];
   for (const key of [objectKey, strangerKey, raceKey]) {
     await deleteOwned(key);
     deleted.push(key);

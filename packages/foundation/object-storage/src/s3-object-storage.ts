@@ -26,6 +26,7 @@ export type S3ObjectStorageConfig = Readonly<{
   forcePathStyle?: boolean;
   prefix?: string;
   credentials?: Readonly<{ accessKeyId: string; secretAccessKey: string }>;
+  /** Injected client: caller owns lifecycle, credentials, and retry policy. */
   client?: S3Client;
 }>;
 
@@ -56,7 +57,9 @@ export class S3ObjectStorage implements ObjectStorage {
       });
   }
 
-  /** Runtime access check: bucket must exist and be reachable. */
+  /**
+   * Runtime access check: HeadBucket only; does not create a missing bucket.
+   */
   async requireBucket() {
     try {
       await this.client.send(new HeadBucketCommand({ Bucket: this.bucket }));
@@ -65,7 +68,10 @@ export class S3ObjectStorage implements ObjectStorage {
     }
   }
 
-  /** Lab/bootstrap only. Not part of the ObjectStorage port. */
+  /**
+   * Bootstrap helper: HeadBucket, then CreateBucket when missing.
+   * Not part of the {@link ObjectStorage} port; Documents may still call this for lab setup.
+   */
   async ensureBucket() {
     try {
       await this.client.send(new HeadBucketCommand({ Bucket: this.bucket }));
@@ -104,7 +110,9 @@ export class S3ObjectStorage implements ObjectStorage {
       );
       return 'written';
     } catch (error) {
+      // 412 PreconditionFailed: object already present — not an overwrite.
       if (isPreconditionFailed(error)) return 'already-exists';
+      // 409 Conflict: provider refused conditional create — must not become silent success or unconditional put.
       if (isConflict(error)) {
         throw new ObjectStorageError('unavailable', { cause: error });
       }

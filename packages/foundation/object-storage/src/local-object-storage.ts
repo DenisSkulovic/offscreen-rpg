@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto';
 import {
   assertByteCeiling,
   assertObjectKey,
+  assembleByteChunks,
   maximumObjectBytes,
   ObjectStorageError,
   type ObjectStorage,
@@ -20,8 +21,8 @@ import {
 } from './object-storage.js';
 
 /**
- * Immutable local bytes. Exclusive staged write, fsync, then hard-link promotion.
- * An existing final path is left untouched.
+ * Immutable bytes under a trusted local root directory.
+ * `putIfAbsent` never intentionally replaces an existing final object.
  */
 export class LocalObjectStorage implements ObjectStorage {
   readonly root: string;
@@ -53,6 +54,12 @@ export class LocalObjectStorage implements ObjectStorage {
   async get(key: string, maxBytes: number): Promise<Uint8Array> {
     assertByteCeiling(maxBytes);
     const path = this.resolveKey(key);
+
+    // 1. Resolve key and validate caller ceiling (above).
+    // 2. Open final path with symlink restrictions on the final component.
+    // 3. Confirm regular file type.
+    // 4. Read within bounded budget.
+    // 5. Map errors and release handle.
     let handle: FileHandle | undefined;
     try {
       handle = await openLocalObject(path);
@@ -97,7 +104,7 @@ const readChunkBytes = 64 * 1024;
 /**
  * Open the final path without following a final-component symlink.
  * Where O_NOFOLLOW is absent, lstat and refuse a symlink or non-file first.
- * Parent-directory symlink races are outside this check.
+ * Parent-directory symlink confinement is not established here.
  */
 async function openLocalObject(path: string): Promise<FileHandle> {
   const noFollow = constants.O_NOFOLLOW;
@@ -111,6 +118,10 @@ async function openLocalObject(path: string): Promise<FileHandle> {
   return open(path, constants.O_RDONLY);
 }
 
+/**
+ * Read until EOF or caller ceiling. Each iteration reads at most 64 KiB and at most
+ * `(remaining budget + 1)` bytes so an oversize object is detected before returning success.
+ */
 async function readBoundedFile(
   handle: FileHandle,
   maxBytes: number,
@@ -129,37 +140,36 @@ async function readBoundedFile(
       bytesRead === buffer.byteLength ? buffer : buffer.subarray(0, bytesRead),
     );
   }
-  return assembleChunks(chunks, total);
+  return assembleByteChunks(chunks, total);
 }
 
-function assembleChunks(chunks: Uint8Array[], total: number) {
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    out.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return out;
-}
-
+/**
+ * Write-once publish: stage exclusively, fsync staged bytes, hard-link to final name, unlink stage.
+ * Check-then-write or rename-without-exclusive-create are not equivalent substitutes for this path.
+ */
 async function durableExclusiveWrite(path: string, bytes: Uint8Array) {
+  // 1. Parent directory and unique staged path.
   await mkdir(dirname(path), { recursive: true });
   const temporary = `${path}.${randomUUID()}.staged`;
   let handle;
   try {
+    // 2. Exclusive create and write bytes.
     handle = await open(
       temporary,
       constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY,
     );
     await handle.writeFile(bytes);
+    // 3. Sync staged file contents and close.
     await handle.sync();
     await handle.close();
     handle = undefined;
     try {
+      // 4. Publish via exclusive hard link; 5. remove staged name.
       await link(temporary, path);
       await unlink(temporary);
       return true;
     } catch (error) {
+      // 6. Destination already present vs other failure.
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
       await unlink(temporary).catch(() => undefined);
       return false;

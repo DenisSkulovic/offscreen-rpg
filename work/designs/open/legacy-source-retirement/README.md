@@ -90,3 +90,17 @@ Prepare source-grounded current topology and preliminary full-tree inventory; id
 ### Cache source organization and readability (HOR-D02 housekeeping 2026-12-02)
 
 **Integrated on main** by direct commit under exclusive main write custody (same bounded owner exception). Parent baseline `28f7b1b9ef94e4ab05ed6d930e894ee0f5e34771`. Moved `cache-adapter.ts` → `redis/cache-adapter.ts` and `cache-aside/bind-cache.ts` → `strategies/bind-cache.ts`; removed empty `cache-aside/`. Shared `copyCacheEntry` in core; tiered-store L2-failure simplification; `isCacheEntryLive` reuse in fake/memory/Redis write paths; removed unused bulkhead `now()` helper. Engineering tour README, phase narration on bindCache, single-flight, Redis executor and connection. **Mechanical simplifications:** A–D per operation brief. **Deferred source observations (not fixed):** Redis startup timeout may leave connecting unsettled; discarded client does not explicitly close socket; manual-clock bulkhead deadlines need `advance()`; repeated Redis env parsing; duplicate command-limit defaults; public fake-store ownership; public `enabled` naming; expiring consistency population; story-snapshot API wiring. **Evidence:** see published commit on main (typecheck/test when local deps permit).
+
+### Object Storage housekeeping (HOR-D02, 2026-12-02)
+
+**Objective:** keep `@offscreen/object-storage` as a foundation workspace; improve ownership narration, test organization, and navigation without changing physical storage semantics.
+
+**Disposition (foundation survivors, scoped):**
+
+| Artifact | Disposition |
+| --- | --- |
+| `ObjectStorage` port, local/S3 adapters, errors, bounded read | KEEP |
+| `runInjectedScopedProof` production export (`src/proof-matrix.ts`) | RETIRED — relocated to `test/support/proof-matrix.mjs` (no external executable consumer) |
+| `ensureBucket` / `requireBucket` | KEEP (Documents consumers) |
+
+**Integrated on main** by direct commit under exclusive main write custody (same bounded owner exception). Parent baseline `1c23b038d93c5d30483303cceb841d7b29661a31`. Four production TS files; four `test/*.test.mjs` files (ten declarations) plus conditional proof helper. Engineering tour README; phase narration on port, local exclusive write, S3 conditional put and bounded get; shared internal `assembleByteChunks`. **Mechanical:** proof export census; test split; strengthened local winner-bytes, stream cleanup/cancel, bad-prefix zero SDK dispatch; renamed S3 test titles. **Deferred source observations (not fixed):** local parent symlink confinement not established by lexical validation; parent-directory fsync absent; `exists` vs `get` filesystem checks differ; staged unlink may fail after publication; proof matrix cleanup not finally-protected; race readback accepts any submitted race payload; S3 classification helpers assume non-null thrown values. **Evidence:** typecheck/test NOT RUN when workspace dependencies absent; mandatory native IAM/conditional-write qualification gates unchanged.
