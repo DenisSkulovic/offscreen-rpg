@@ -1,6 +1,6 @@
 # D07-E1-01 | source map and settled framing contract
 
-Main `9ad97a9e293f824b45441a02407c6b4ace4d3be0`, proposed destination files absent in observed Git tree. Local dirty/worktree state unobserved. [Ratified framing](../../../../../docs/technical/platform/http-api-and-client-contracts.md#compact-framing-and-settlement) and [historical discriminator specimen](https://github.com/DenisSkulovic/offscreen-rpg/blob/c99b1b9de7904223deac1933db0b3df909f80112/work/designs/open/playable-campaign-integration/specimens/compact-wire.mjs); design tests are not production proof.
+Main `9ad97a9e293f824b45441a02407c6b4ace4d3be0`, proposed destination files absent in observed Git tree. Local dirty/worktree state unobserved. [Ratified framing](../../../../../../docs/technical/platform/http-api-and-client-contracts.md#compact-framing-and-settlement) and [historical discriminator specimen](https://github.com/DenisSkulovic/offscreen-rpg/blob/c99b1b9de7904223deac1933db0b3df909f80112/work/designs/open/playable-campaign-integration/specimens/compact-wire.mjs); design tests are not production proof.
 
 | Actual source / symbol | Evidence and consequence |
 | --- | --- |
