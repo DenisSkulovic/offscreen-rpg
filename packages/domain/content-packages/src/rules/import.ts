@@ -1,7 +1,8 @@
 import { z } from 'zod';
-import { lstat, readFile, realpath } from 'node:fs/promises';
-import { isAbsolute, relative, resolve } from 'node:path';
+import { realpath } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { logicalDocumentPathSchema } from '../shared/document-schema.js';
+import { readSourceFile } from '../shared/source-files.js';
 import {
   markdownSections,
   markdownTitle,
@@ -12,6 +13,7 @@ import { preparedRulePackageSchema } from './schema.js';
 export const maximumRuleImportFiles = 256;
 export const maximumRuleImportFileBytes = 512 * 1024;
 export const maximumRuleImportBytes = 8 * 1024 * 1024;
+const maximumRulePackageDescriptorBytes = 4 * 1024 * 1024;
 
 const topicSchema = z.string().regex(/^[a-z][a-z0-9-]{0,79}$/);
 
@@ -130,13 +132,17 @@ export async function prepareRulePackage(
 
 export async function prepareRulePackageDirectory(sourceDirectory: string) {
   const root = await realpath(resolve(sourceDirectory));
-  const descriptorPath = resolve(root, 'rule-package.json');
-  const descriptorMetadata = await lstat(descriptorPath);
-  if (!descriptorMetadata.isFile() || descriptorMetadata.isSymbolicLink()) {
-    throw new Error('Rule package descriptor must be a regular file');
-  }
+  const descriptorBytes = await readSourceFile(
+    root,
+    'rule-package.json',
+    maximumRulePackageDescriptorBytes,
+  );
   const descriptor = rulePackageSourceSchema.parse(
-    JSON.parse(await readFile(descriptorPath, 'utf8')),
+    JSON.parse(
+      new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
+        descriptorBytes,
+      ),
+    ),
   );
   if (
     new Set(descriptor.pages.map((page) => page.path)).size !==
@@ -144,21 +150,13 @@ export async function prepareRulePackageDirectory(sourceDirectory: string) {
   ) {
     throw new Error('Rule source page paths must be unique');
   }
+  let totalBytes = 0;
   const files = [];
   for (const page of descriptor.pages) {
-    const absolute = resolve(root, ...page.path.split('/'));
-    const relativePath = relative(root, absolute);
-    if (relativePath.startsWith('..') || isAbsolute(relativePath)) {
-      throw new Error('Rule source path escapes its package directory');
-    }
-    const metadata = await lstat(absolute);
-    if (!metadata.isFile() || metadata.isSymbolicLink()) {
-      throw new Error(`Rule source page must be a regular file: ${page.path}`);
-    }
-    if (metadata.size > maximumRuleImportFileBytes) {
-      throw new Error(`Rule source page exceeds its size limit: ${page.path}`);
-    }
-    const bytes = await readFile(absolute);
+    const remainingBytes = maximumRuleImportBytes - totalBytes;
+    const perFileLimit = Math.min(maximumRuleImportFileBytes, remainingBytes);
+    const bytes = await readSourceFile(root, page.path, perFileLimit);
+    totalBytes += bytes.length;
     files.push({
       path: page.path,
       topics: page.topics,

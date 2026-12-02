@@ -1,4 +1,4 @@
-import { lstat, readdir, readFile, realpath } from 'node:fs/promises';
+import { readdir, realpath } from 'node:fs/promises';
 import { extname, isAbsolute, relative, resolve } from 'node:path';
 import { z } from 'zod';
 import {
@@ -11,6 +11,7 @@ import {
   markdownTitle,
   stableNamespacedDocumentId,
 } from '../shared/markdown-metadata.js';
+import { readSourceFile } from '../shared/source-files.js';
 import {
   preparedWorldPackageSchema,
   worldPackageDocumentKindSchema,
@@ -163,20 +164,19 @@ export async function readWorldImportDirectory(sourceDirectory: string) {
         ignoredPaths.push(relativePath);
         continue;
       }
-      const metadata = await lstat(absolute);
-      if (metadata.size > maximumWorldImportFileBytes) {
-        throw new Error(
-          `World import file exceeds its size limit: ${relativePath}`,
-        );
-      }
-      totalBytes += metadata.size;
-      if (totalBytes > maximumWorldImportBytes) {
-        throw new Error('World import exceeds its total size limit');
-      }
       if (files.length >= maximumWorldImportFiles) {
         throw new Error('World import exceeds its file-count limit');
       }
-      const bytes = await readFile(absolute);
+      const remainingBytes = maximumWorldImportBytes - totalBytes;
+      const perFileLimit = Math.min(
+        maximumWorldImportFileBytes,
+        remainingBytes,
+      );
+      const bytes = await readSourceFile(root, relativePath, perFileLimit);
+      totalBytes += bytes.length;
+      if (totalBytes > maximumWorldImportBytes) {
+        throw new Error('World import exceeds its total size limit');
+      }
       const content = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
       files.push({ path: relativePath, content });
     }

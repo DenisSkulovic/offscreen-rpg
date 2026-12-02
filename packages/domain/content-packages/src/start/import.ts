@@ -1,5 +1,5 @@
-import { lstat, readFile, realpath } from 'node:fs/promises';
-import { extname, isAbsolute, relative, resolve } from 'node:path';
+import { realpath } from 'node:fs/promises';
+import { extname, resolve } from 'node:path';
 import { z } from 'zod';
 import {
   documentAuthoritySchema,
@@ -11,6 +11,7 @@ import {
   markdownTitle,
   stableNamespacedDocumentId,
 } from '../shared/markdown-metadata.js';
+import { readSourceFile } from '../shared/source-files.js';
 import {
   preparedStartPackageSchema,
   startPackageDocumentKindSchema,
@@ -20,6 +21,7 @@ import { worldPackageReferenceSchema } from '../world/schema.js';
 export const maximumStartImportFiles = 512;
 export const maximumStartImportFileBytes = 512 * 1024;
 export const maximumStartImportBytes = 8 * 1024 * 1024;
+const maximumStartPackageDescriptorBytes = 4 * 1024 * 1024;
 
 const startSourceDocumentSchema = z.strictObject({
   path: logicalDocumentPathSchema,
@@ -51,24 +53,19 @@ export const startPackageSourceSchema = z.strictObject({
     .max(maximumStartImportFiles),
 });
 
-function resolveSourcePath(root: string, path: string) {
-  const absolute = resolve(root, ...path.split('/'));
-  const fromRoot = relative(root, absolute);
-  if (fromRoot.startsWith('..') || isAbsolute(fromRoot)) {
-    throw new Error('Start source path escapes its package directory');
-  }
-  return absolute;
-}
-
 export async function prepareStartPackageDirectory(sourceDirectory: string) {
   const root = await realpath(resolve(sourceDirectory));
-  const descriptorPath = resolve(root, 'start-package.json');
-  const descriptorMetadata = await lstat(descriptorPath);
-  if (!descriptorMetadata.isFile() || descriptorMetadata.isSymbolicLink()) {
-    throw new Error('Start package descriptor must be a regular file');
-  }
+  const descriptorBytes = await readSourceFile(
+    root,
+    'start-package.json',
+    maximumStartPackageDescriptorBytes,
+  );
   const source = startPackageSourceSchema.parse(
-    JSON.parse(await readFile(descriptorPath, 'utf8')),
+    JSON.parse(
+      new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
+        descriptorBytes,
+      ),
+    ),
   );
   if (
     new Set(source.documents.map((document) => document.path)).size !==
@@ -98,25 +95,14 @@ export async function prepareStartPackageDirectory(sourceDirectory: string) {
         `Structured start document requires schemaId: ${declared.path}`,
       );
     }
-    const absolute = resolveSourcePath(root, declared.path);
-    const metadata = await lstat(absolute);
-    if (!metadata.isFile() || metadata.isSymbolicLink()) {
-      throw new Error(
-        `Start source document must be a regular file: ${declared.path}`,
-      );
-    }
-    if (metadata.size > maximumStartImportFileBytes) {
-      throw new Error(
-        `Start source document exceeds its size limit: ${declared.path}`,
-      );
-    }
-    totalBytes += metadata.size;
+    const remainingBytes = maximumStartImportBytes - totalBytes;
+    const perFileLimit = Math.min(maximumStartImportFileBytes, remainingBytes);
+    const bytes = await readSourceFile(root, declared.path, perFileLimit);
+    totalBytes += bytes.length;
     if (totalBytes > maximumStartImportBytes) {
       throw new Error('Start import exceeds its total size limit');
     }
-    const content = new TextDecoder('utf-8', { fatal: true }).decode(
-      await readFile(absolute),
-    );
+    const content = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     const documentId = stableNamespacedDocumentId(
       'start',
       source.startPackageId,
