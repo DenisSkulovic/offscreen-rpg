@@ -8,6 +8,10 @@
  */
 import type { IncomingMessage } from 'node:http';
 import {
+  parseNarrativeTarget,
+  type NarrativeRouteDescriptor,
+} from '@offscreen/story-interface/narrative-routes';
+import {
   WEB_V1_OWNER_HEADER,
   WEB_V1_PROTOCOL_HEADER,
 } from '../../modules/auth/web-v1-protocol.js';
@@ -41,6 +45,17 @@ export type RouteAdmission =
   | { readonly kind: 'legacy' }
   | FixtureRefusal
   | { readonly kind: 'admitted'; readonly context: FixtureContext };
+export type NarrativeContext = Readonly<{
+  descriptor: NarrativeRouteDescriptor;
+  expectedTag: string;
+  cookie: string | null;
+  framing: Framing;
+  peerIp: string;
+}>;
+export type NarrativeAdmission =
+  | { readonly kind: 'legacy' }
+  | FixtureRefusal
+  | { readonly kind: 'admitted'; readonly context: NarrativeContext };
 export type RoutePolicy = Readonly<{
   origin: string;
   cookieName: string;
@@ -49,8 +64,8 @@ export type RoutePolicy = Readonly<{
 const NAMESPACE_HEAD = ['api', 'application'] as const;
 const MAX_TARGET_BYTES = 128;
 const MAX_HEADER_BYTES = 16384;
-/** Sentinel for any canonical decimal length above the 1024 byte cap. */
-const OVERSIZE_LENGTH = 1025;
+/** D08 fixture request cap; lengths above it become the cap+1 sentinel. */
+const FIXTURE_CAP = 1024;
 
 type RouteRow = Readonly<{ method: 'GET' | 'POST'; route: FixtureRoute }>;
 const ROUTES: Readonly<Record<string, RouteRow>> = Object.freeze({
@@ -68,8 +83,8 @@ const ROUTES: Readonly<Record<string, RouteRow>> = Object.freeze({
   }),
 } as const);
 
-const LEGACY: RouteAdmission = Object.freeze({ kind: 'legacy' });
-function refuse(code: RefusalCode): RouteAdmission {
+const LEGACY: Readonly<{ kind: 'legacy' }> = Object.freeze({ kind: 'legacy' });
+function refuse(code: RefusalCode): FixtureRefusal {
   return Object.freeze({ kind: 'refused', code });
 }
 
@@ -105,6 +120,18 @@ const SECURITY_VALUES = new Set([
  * decoding, dot segments, absolute form). Never used to rewrite a target.
  */
 function normalizedPath(pathOnly: string): string {
+  return normalizeRecognition(pathOnly).normalized;
+}
+
+/**
+ * Same recognition-only normalization, also reporting whether the segment
+ * stack ever began with the application namespace, even if a later dot-dot
+ * left it. Narrative classification never lets such a target become legacy.
+ */
+function normalizeRecognition(pathOnly: string): {
+  normalized: string;
+  entered: boolean;
+} {
   let value = pathOnly;
   for (let i = 0; i < 3; i += 1) {
     const next = value.replace(/%([0-9a-fA-F]{2})/g, (_m, hex: string) =>
@@ -116,6 +143,7 @@ function normalizedPath(pathOnly: string): string {
   value = value.replace(/\\/g, '/').toLowerCase();
   value = value.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/, '');
   const out: string[] = [];
+  let entered = false;
   for (const segment of value.split('/')) {
     if (segment === '' || segment === '.') continue;
     if (segment === '..') {
@@ -123,8 +151,10 @@ function normalizedPath(pathOnly: string): string {
       continue;
     }
     out.push(segment);
+    if (out[0] === NAMESPACE_HEAD[0] && out[1] === NAMESPACE_HEAD[1])
+      entered = true;
   }
-  return `/${out.join('/')}`;
+  return { normalized: `/${out.join('/')}`, entered };
 }
 
 function inNamespace(normalized: string): boolean {
@@ -176,42 +206,41 @@ function captureCookie(
   return captured;
 }
 
-function lengthFrom(value: string): number | undefined {
+/**
+ * Canonical decimal declared length. Anything lexically above `cap` returns
+ * the cap+1 sentinel without Number conversion of an arbitrary digit string.
+ */
+function lengthFrom(value: string, cap: number): number | undefined {
   if (!DECIMAL.test(value)) return undefined;
-  if (value.length > 4) return OVERSIZE_LENGTH;
-  return Math.min(Number(value), OVERSIZE_LENGTH);
+  const limit = String(cap);
+  if (
+    value.length > limit.length ||
+    (value.length === limit.length && value > limit)
+  )
+    return cap + 1;
+  return Number(value);
 }
 
-export function classifyD08Request(
-  method: string,
-  originalUrl: string,
+type Captured = Readonly<{
+  kind: 'captured';
+  expectedTag: string;
+  cookie: string | null;
+  framing: Framing;
+  peerIp: string;
+}>;
+
+/**
+ * Shared raw-header scan, aggregate bound, singleton/security/identity rules,
+ * configured cookie capture, encoding/framing, Origin and owner rules. Order
+ * and codes are the D08 order. Detached: nothing raw is retained.
+ */
+function captureCredentials(
+  method: 'GET' | 'POST' | 'PUT',
   rawHeaders: readonly string[],
   peerIp: string,
-  policy: RoutePolicy,
-): RouteAdmission {
-  const queryStart = originalUrl.search(/[?#]/);
-  const pathOnly =
-    queryStart === -1 ? originalUrl : originalUrl.slice(0, queryStart);
-  const normalized = normalizedPath(pathOnly);
-  if (!inNamespace(normalized)) return LEGACY;
-
-  // Disabled, unknown or unsupported (including method) refuse before headers.
-  if (policy === null) return refuse('web_not_found');
-  const row = Object.prototype.hasOwnProperty.call(ROUTES, normalized)
-    ? (ROUTES[normalized] as RouteRow)
-    : undefined;
-  if (row === undefined || row.method !== method)
-    return refuse('web_not_found');
-
-  // Supported route reached only by exact spelling; no query, no fragment.
-  if (
-    pathOnly !== normalized ||
-    queryStart !== -1 ||
-    Buffer.byteLength(originalUrl) > MAX_TARGET_BYTES
-  ) {
-    return refuse('web_malformed');
-  }
-
+  policy: NonNullable<RoutePolicy>,
+  cap: number,
+): FixtureRefusal | Captured {
   // Raw header shape and aggregate bound.
   if (rawHeaders.length % 2 !== 0) return refuse('web_malformed');
   let total = 2;
@@ -276,14 +305,14 @@ export function classifyD08Request(
         return refuse('web_malformed');
       framing = Object.freeze({ kind: 'chunked' });
     } else {
-      const bytes = lengthFrom(lengthHeader as string);
+      const bytes = lengthFrom(lengthHeader as string, cap);
       if (bytes === undefined) return refuse('web_malformed');
       framing = Object.freeze({ kind: 'length', bytes });
     }
   }
 
   // Origin (POST only) precedes owner tag.
-  if (method === 'POST' && seen.get('origin') !== policy.origin) {
+  if (method !== 'GET' && seen.get('origin') !== policy.origin) {
     return refuse('invalid_origin');
   }
 
@@ -291,17 +320,120 @@ export function classifyD08Request(
   if (owner === undefined) return refuse('web_owner_required');
   if (!TAG.test(owner)) return refuse('web_malformed');
 
-  const context: FixtureContext = Object.freeze({
-    route: row.route,
+  return Object.freeze({
+    kind: 'captured',
     expectedTag: owner,
     cookie,
     framing,
     peerIp,
   });
+}
+
+export function classifyD08Request(
+  method: string,
+  originalUrl: string,
+  rawHeaders: readonly string[],
+  peerIp: string,
+  policy: RoutePolicy,
+): RouteAdmission {
+  const queryStart = originalUrl.search(/[?#]/);
+  const pathOnly =
+    queryStart === -1 ? originalUrl : originalUrl.slice(0, queryStart);
+  const normalized = normalizedPath(pathOnly);
+  if (!inNamespace(normalized)) return LEGACY;
+
+  // Disabled, unknown or unsupported (including method) refuse before headers.
+  if (policy === null) return refuse('web_not_found');
+  const row = Object.prototype.hasOwnProperty.call(ROUTES, normalized)
+    ? (ROUTES[normalized] as RouteRow)
+    : undefined;
+  if (row === undefined || row.method !== method)
+    return refuse('web_not_found');
+
+  // Supported route reached only by exact spelling; no query, no fragment.
+  if (
+    pathOnly !== normalized ||
+    queryStart !== -1 ||
+    Buffer.byteLength(originalUrl) > MAX_TARGET_BYTES
+  ) {
+    return refuse('web_malformed');
+  }
+
+  const captured = captureCredentials(
+    method as 'GET' | 'POST',
+    rawHeaders,
+    peerIp,
+    policy,
+    FIXTURE_CAP,
+  );
+  if (captured.kind === 'refused') return captured;
+  const context: FixtureContext = Object.freeze({
+    route: row.route,
+    expectedTag: captured.expectedTag,
+    cookie: captured.cookie,
+    framing: captured.framing,
+    peerIp: captured.peerIp,
+  });
   return Object.freeze({ kind: 'admitted', context });
 }
 
-const contexts = new WeakMap<IncomingMessage, FixtureContext>();
+function freezeDescriptor(
+  descriptor: NarrativeRouteDescriptor,
+): NarrativeRouteDescriptor {
+  const route = descriptor.route as { cursor?: object };
+  if (route.cursor !== undefined) Object.freeze(route.cursor);
+  Object.freeze(descriptor.route);
+  return Object.freeze(descriptor);
+}
+
+/**
+ * Selected narrative-mode classifier. Positive recognition is only the actual
+ * 02 parser over the exact raw target; normalization is used for namespace
+ * recognition and refusal choice, never for acceptance, and a recognized
+ * namespace never falls back to legacy.
+ */
+export function classifyNarrativeRequest(
+  method: string,
+  originalUrl: string,
+  rawHeaders: readonly string[],
+  peerIp: string,
+  policy: RoutePolicy,
+): NarrativeAdmission {
+  const queryStart = originalUrl.search(/[?#]/);
+  const pathOnly =
+    queryStart === -1 ? originalUrl : originalUrl.slice(0, queryStart);
+  const { normalized, entered } = normalizeRecognition(pathOnly);
+  if (!entered && !inNamespace(normalized)) return LEGACY;
+  if (policy === null) return refuse('web_not_found');
+  if (method !== 'GET' && method !== 'PUT') return refuse('web_not_found');
+  const parsed = parseNarrativeTarget(method, originalUrl);
+  if (parsed === null) {
+    return parseNarrativeTarget(method, normalized) !== null
+      ? refuse('web_malformed')
+      : refuse('web_not_found');
+  }
+  const captured = captureCredentials(
+    method,
+    rawHeaders,
+    peerIp,
+    policy,
+    parsed.requestCap,
+  );
+  if (captured.kind === 'refused') return captured;
+  const context: NarrativeContext = Object.freeze({
+    descriptor: freezeDescriptor(parsed),
+    expectedTag: captured.expectedTag,
+    cookie: captured.cookie,
+    framing: captured.framing,
+    peerIp: captured.peerIp,
+  });
+  return Object.freeze({ kind: 'admitted', context });
+}
+
+const contexts = new WeakMap<
+  IncomingMessage,
+  FixtureContext | NarrativeContext
+>();
 
 export function attachFixtureContext(
   req: IncomingMessage,
@@ -314,5 +446,22 @@ export function attachFixtureContext(
 export function getFixtureContext(
   req: IncomingMessage,
 ): FixtureContext | undefined {
-  return contexts.get(req);
+  const ctx = contexts.get(req);
+  return ctx === undefined || 'descriptor' in ctx ? undefined : ctx;
+}
+
+/** Trusted composition and tests only; reattachment across modes is refused. */
+export function attachNarrativeContext(
+  req: IncomingMessage,
+  ctx: NarrativeContext,
+): void {
+  if (contexts.has(req)) throw new Error('context already attached');
+  contexts.set(req, ctx);
+}
+
+export function getNarrativeContext(
+  req: IncomingMessage,
+): NarrativeContext | undefined {
+  const ctx = contexts.get(req);
+  return ctx !== undefined && 'descriptor' in ctx ? ctx : undefined;
 }
