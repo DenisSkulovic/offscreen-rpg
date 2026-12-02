@@ -250,7 +250,12 @@ export type NativeCapacityStage = Readonly<{
   retryLosingKey: () => Promise<void>;
   /** Worst legal row shapes through legitimate writes: escaped IDs, NUL-containing canonical text, both attempt slots, full admission rows. */
   seedWorstShapes: () => Promise<void>;
-  perOp: Readonly<{ fill: (kind: PerOpKind) => Promise<void>; exceed: (kind: PerOpKind) => Promise<void> }>;
+  perOp: Readonly<{
+    fill: (kind: PerOpKind) => Promise<void>;
+    /** Optional: performs the AUTHORIZED read the refused record depends on, BEFORE the executor measures origin (65th consultation). */
+    prepareExceed?: (kind: PerOpKind) => Promise<void>;
+    exceed: (kind: PerOpKind) => Promise<void>;
+  }>;
   races: Readonly<{
     lastUnit: NativeRacePair;
     lastGlobalSlot: NativeRacePair & Readonly<{ counter: FixtureCounter }>;
@@ -316,6 +321,76 @@ const pending = (assignment: 'R12-08c' | 'R12-08d', member: string) => (): never
   throw new JourneySeedError(`seed-unimplemented:${assignment}-pending:${member}`);
 };
 
+
+// ------------------------------------------------------------------ per-operation cap seeds (R12-08d)
+
+/** Real lifecycle only: fixture writes charged through the fixture allocation; no raw inserts. result duplicate stays HOLD (see exceed). */
+export function perOpSeeds(lc: SeedLifecycle, caseId: string, opened: Awaited<ReturnType<SeedLifecycle['openMission']>> | undefined): NativeCapacityStage['perOp'] {
+  const need = () => {
+    if (opened === undefined) throw new JourneySeedError(`seed-unimplemented:R12-08d-pending:perOp:${caseId}`);
+    return opened.ctx;
+  };
+  const scene = (title: string) => ({ title, paragraphs: ['per-op paragraph'] });
+  let readme: Awaited<ReturnType<SeedLifecycle['list']>>[number] | undefined;
+  const readmeOf = async () => {
+    if (readme !== undefined) return readme;
+    const ctx = need();
+    const att = ctx.grants[0]?.[0];
+    if (att === undefined) throw new JourneySeedError('seed-no-grant');
+    readme = (await lc.list(ctx, att, 'world/')).find((e) => e.path === 'world/README.md');
+    if (readme === undefined) throw new JourneySeedError('seed-readme-not-listed');
+    return readme;
+  };
+  const consultInput = async (i: number) => ({ handle: (await readmeOf()).handle, offset: i % 5, length: 4 });
+  let pendingRead: Awaited<ReturnType<SeedLifecycle['authorizedRead']>> | undefined;
+  let pendingInput: Awaited<ReturnType<typeof consultInput>> | undefined;
+  const issueOne = (i: number) => lc.issue(need(), { kind: 'create-scratch', title: `Per-op ${i}`, body: 'per-op body' });
+  return {
+    fill: async (kind) => {
+      const ctx = need();
+      if (kind === 'invocation') {
+        // 32 distinct authorized invocations at the exact current fence; issued only, never executed
+        const ids = new Set<string>();
+        for (let i = 0; i < CAPACITY_CONTRACT.perOp.invocation; i += 1) {
+          const issued = await issueOne(i);
+          if (issued.binding.expectedFence !== issued.stageBefore.fence) throw new JourneySeedError('per-op-fence-mismatch');
+          ids.add(String(issued.request.invocationId));
+        }
+        if (ids.size !== CAPACITY_CONTRACT.perOp.invocation) throw new JourneySeedError('per-op-invocation-ids-not-distinct');
+      } else if (kind === 'consultation') {
+        // each of the 64 consultations is tied to its own actual authorized read
+        const ids = new Set<string>();
+        for (let i = 0; i < CAPACITY_CONTRACT.perOp.consultation; i += 1) ids.add(String((await lc.consult(ctx, await consultInput(i))).record.consultationId));
+        if (ids.size !== CAPACITY_CONTRACT.perOp.consultation) throw new JourneySeedError('per-op-consultation-ids-not-distinct');
+      } else if (kind === 'body') {
+        await lc.storeSceneBody(ctx, scene('Per-op body'));
+      } else {
+        await lc.prepareScene(ctx, scene('Per-op result'));
+      }
+    },
+    prepareExceed: async (kind) => {
+      if (kind !== 'consultation') return;
+      pendingInput = await consultInput(CAPACITY_CONTRACT.perOp.consultation);
+      pendingRead = await lc.authorizedRead(need(), pendingInput);
+    },
+    exceed: async (kind) => {
+      const ctx = need();
+      if (kind === 'invocation') { await issueOne(CAPACITY_CONTRACT.perOp.invocation); return; }
+      if (kind === 'consultation') {
+        if (pendingRead === undefined || pendingInput === undefined) throw new JourneySeedError('per-op-consultation-read-missing');
+        await lc.recordConsultationFrom(ctx, pendingInput, pendingRead);
+        return;
+      }
+      if (kind === 'body') {
+        // same retained body key, exact recomputed canonical digest of CHANGED content (valid changed request)
+        await lc.storeSceneBody(ctx, scene('Per-op body changed'));
+        return;
+      }
+      // result-ready forbids a changed body/result through the lifecycle before the duplicate-digest check; no fabricated refusal
+      throw new JourneySeedError('seed-unimplemented:R12-08d-pending:perOp.exceed:result');
+    },
+  };
+}
 
 // ------------------------------------------------------------------ race seeds (R12-08c)
 
@@ -405,6 +480,10 @@ export function createCapacitySeedPort(lc: SeedLifecycle): NativeCapacitySeedPor
       } else if (caseId === BYTE_RACE_CASE_ID) {
         races = { ...unavailableRaces(), lastGlobalBytes: await seedLastBytes(lc, caseId) };
       }
+      let perOpOpened: Awaited<ReturnType<SeedLifecycle['openMission']>> | undefined;
+      if (/^a6-per-op-/.test(caseId)) {
+        perOpOpened = await lc.openMission(await lc.reserveOpening(await lc.admitReference(await lc.reserveReference(caseId, { collection: 'world' })), { collection: 'story' }));
+      }
       const losingAttempt = async (): Promise<void> => {
         // reserve (replay-free on retry) then D02 prepare; D02 refuses at its lower budget, the fixture intent stays retained
         await lc.admitReference(await lc.reserveReference(caseId, { collection: 'losing' }));
@@ -474,7 +553,7 @@ export function createCapacitySeedPort(lc: SeedLifecycle): NativeCapacitySeedPor
         losingKey: async () => { await losingAttempt(); },
         retryLosingKey: async () => { await losingAttempt(); },
         seedWorstShapes: pending('R12-08d', 'seedWorstShapes'),
-        perOp: { fill: pending('R12-08d', 'perOp.fill'), exceed: pending('R12-08d', 'perOp.exceed') },
+        perOp: perOpSeeds(lc, caseId, perOpOpened),
         get races(): NativeCapacityStage['races'] {
           if (races === undefined) throw new JourneySeedError(`seed-unimplemented:R12-08c-pending:races:${caseId}`);
           return races;
@@ -795,6 +874,7 @@ function perOpCase(id: string, kind: PerOpKind) {
   return (host: NativeCapacityHost) => sessions(host, async (control) => {
     const stage = await host.capacitySeed.seedCapacityStage(id);
     await stage.perOp.fill(kind);
+    await stage.perOp.prepareExceed?.(kind);
     const full = await capacitySnapshot(control);
     const originAtCap = await originTotal(host);
     const code = await refusalOf(() => stage.perOp.exceed(kind));

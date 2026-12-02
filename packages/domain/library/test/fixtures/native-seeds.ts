@@ -1128,8 +1128,15 @@ export function createSeedLifecycle(env: SeedEnv) {
 
   /** Actual authorized public read (origin outside any tx), then record the consultation from that ReadResult. */
   async function consult(ctx: MissionCtx, input: ConsultInput): Promise<ConsultResult> {
-    const read = await origin(`${ctx.caseId}-consult`, () =>
+    return recordConsultationFrom(ctx, input, await authorizedRead(ctx, input));
+  }
+  /** The authorized public read ALONE (origin outside any tx); the caller records it later (per-op cap 65th measured after its read). */
+  async function authorizedRead(ctx: MissionCtx, input: ConsultInput): Promise<ReadResult> {
+    return origin(`${ctx.caseId}-consult`, () =>
       ctx.composed.service.mission({ scope: ctx.scope, view: ctx.view }).read({ handle: input.handle, offset: input.offset, length: input.length }));
+  }
+  /** Record the consultation of an already performed authorized read (no further origin). */
+  async function recordConsultationFrom(ctx: MissionCtx, input: ConsultInput, read: ReadResult): Promise<ConsultResult> {
     const n = (await countOf('fixture_consultation', 'consultation_id', ctx.scope.operationId)) + 1;
     const consultationId = seedUuid(env.nonce, selectionOf(ctx.caseId), `consultation:${ctx.scope.operationId}:${n}`);
     const record = await managed(ctx.composed, CONSULT_POLICY, (tx) =>
@@ -1551,7 +1558,7 @@ export function createSeedLifecycle(env: SeedEnv) {
     reserveReferenceChangedKey,
     seedAdoptionScenario, seedHistoryScenario, seedMixedSuccessorScenario, seedSubstitutionScenario, seedNamespaceSwapScenario, seedOpeningNamespaceSwapScenario, preflightCollections,
     nonce: env.nonce, reserveReference, planReference, admitReference, preflightOpening, reserveOpening, admitOpening, openMission, ensureBudget, budgetIdOf, allocator,
-    invoke, consult, prepareScene, publishPrepared, publish, continueMission,
+    invoke, consult, authorizedRead, recordConsultationFrom, prepareScene, publishPrepared, publish, continueMission,
     issue, runIssued, replayInvocation, changedOriginal, changedRequestOf, list, terminate, withSession, storeSceneBody, sealOnly,
   };
 }

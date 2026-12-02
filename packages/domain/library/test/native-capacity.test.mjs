@@ -252,3 +252,85 @@ describe('R12-08c race and reduced-budget seeds (offline fake lifecycle)', () =>
     assert.deepEqual(calls, ['reserve:winner', 'admit:winner']);
   });
 });
+
+describe('R12-08d per-operation cap seeds (offline fake lifecycle)', () => {
+  const CAP = { invocation: 32, consultation: 64 };
+  const rig = (over = {}) => {
+    const log = [];
+    const counts = { issue: 0, consult: 0 };
+    const ctx = { grants: [['att']], tag: 'ctx' };
+    const lc = {
+      reserveReference: async () => ({}), admitReference: async (r) => r, reserveOpening: async () => ({}),
+      openMission: async () => ({ ctx }),
+      list: async () => [{ path: 'world/README.md', handle: 'h' }],
+      issue: async (_c, m) => {
+        if (counts.issue >= CAP.invocation) { log.push('issue-refused'); throw Object.assign(new Error('x'), { code: 'limit-exceeded' }); }
+        counts.issue += 1; log.push('issue');
+        return { request: { invocationId: `i${counts.issue}`, mutation: m }, binding: { expectedFence: 0 }, stageBefore: { fence: 0 } };
+      },
+      consult: async (_c, i) => {
+        if (counts.consult >= CAP.consultation) throw new Error('consult-after-cap-must-not-be-used');
+        counts.consult += 1; log.push(`read+record:${i.offset}`);
+        return { record: { consultationId: `c${counts.consult}` } };
+      },
+      authorizedRead: async () => { log.push('read'); return { r: 1 }; },
+      recordConsultationFrom: async () => {
+        if (counts.consult >= CAP.consultation) { log.push('record-refused'); throw Object.assign(new Error('x'), { code: 'limit-exceeded' }); }
+        counts.consult += 1;
+      },
+      storeSceneBody: async (_c, scene) => { log.push(`body:${scene.title}`); if (counts.body) throw Object.assign(new Error('x'), { code: 'conflict' }); counts.body = 1; },
+      prepareScene: async () => { log.push('prepare'); },
+      ...over,
+    };
+    return { lc, log, counts };
+  };
+  const stageOf = async (r, id) => createCapacitySeedPort(r.lc).seedCapacityStage(id);
+
+  it('invocation: 32 distinct issued at fence 0 (never executed), 33rd refused with limit-exceeded', async () => {
+    const r = rig(); const st = await stageOf(r, 'a6-per-op-invocation-cap');
+    await st.perOp.fill('invocation');
+    assert.equal(r.counts.issue, 32);
+    await assert.rejects(() => st.perOp.exceed('invocation'), { code: 'limit-exceeded' });
+    assert.equal(r.counts.issue, 32);
+    assert.ok(!r.log.includes('run'));
+  });
+  it('invocation: non-distinct ids or fence mismatch fail the seed (no weakened fill)', async () => {
+    const r = rig({ issue: async () => ({ request: { invocationId: 'same' }, binding: { expectedFence: 0 }, stageBefore: { fence: 0 } }) });
+    await assert.rejects(async () => (await stageOf(r, 'a6-per-op-invocation-cap')).perOp.fill('invocation'), { code: 'per-op-invocation-ids-not-distinct' });
+    const r2 = rig({ issue: async () => ({ request: { invocationId: 'a' }, binding: { expectedFence: 1 }, stageBefore: { fence: 0 } }) });
+    await assert.rejects(async () => (await stageOf(r2, 'a6-per-op-invocation-cap')).perOp.fill('invocation'), { code: 'per-op-fence-mismatch' });
+  });
+  it('consultation: 64 distinct reads recorded; the 65th read is performed in prepareExceed BEFORE the refused record', async () => {
+    const r = rig(); const st = await stageOf(r, 'a6-per-op-consultation-cap');
+    await st.perOp.fill('consultation');
+    assert.equal(r.counts.consult, 64);
+    await assert.rejects(() => st.perOp.exceed('consultation'), { code: 'per-op-consultation-read-missing' });
+    await st.perOp.prepareExceed('consultation');
+    assert.equal(r.log.at(-1), 'read');
+    await assert.rejects(() => st.perOp.exceed('consultation'), { code: 'limit-exceeded' });
+    assert.deepEqual(r.log.slice(-2), ['read', 'record-refused']);
+    assert.equal(r.counts.consult, 64);
+    // other kinds have no pre-read
+    await st.perOp.prepareExceed('invocation'); assert.equal(r.log.filter((x) => x === 'read').length, 1);
+  });
+  it('consultation: duplicate consultation ids fail the fill', async () => {
+    const r = rig({ consult: async () => ({ record: { consultationId: 'dup' } }) });
+    await assert.rejects(async () => (await stageOf(r, 'a6-per-op-consultation-cap')).perOp.fill('consultation'), { code: 'per-op-consultation-ids-not-distinct' });
+  });
+  it('body: one body stored, changed duplicate (same key, recomputed content) refused conflict', async () => {
+    const r = rig(); const st = await stageOf(r, 'a6-per-op-body-duplicate');
+    await st.perOp.fill('body');
+    await assert.rejects(() => st.perOp.exceed('body'), { code: 'conflict' });
+    assert.deepEqual(r.log, ['body:Per-op body', 'body:Per-op body changed']);
+  });
+  it('result: fill runs real prepare; changed-duplicate exceed stays HOLD (lifecycle forbids it in result-ready)', async () => {
+    const r = rig(); const st = await stageOf(r, 'a6-per-op-result-duplicate');
+    await st.perOp.fill('result');
+    assert.equal(r.log.at(-1), 'prepare');
+    await assert.rejects(() => st.perOp.exceed('result'), { code: 'seed-unimplemented:R12-08d-pending:perOp.exceed:result' });
+  });
+  it('missing mission => explicit HOLD for non per-op case stages', async () => {
+    const st = await createCapacitySeedPort({ reserveReference: async () => ({}), allocator: { assertAvailable() {} } }).seedCapacityStage('a6-over-cap-no-origin');
+    await assert.rejects(() => st.perOp.fill('invocation'), { code: /seed-unimplemented:R12-08d-pending:perOp/ });
+  });
+});
