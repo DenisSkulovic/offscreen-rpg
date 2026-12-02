@@ -719,13 +719,13 @@ importers:
         version: 3.922.0
       '@offscreen/db':
         specifier: workspace:*
-        version: link:../../db
+        version: link:../../foundation/db
       '@offscreen/document-versioning':
         specifier: workspace:*
         version: link:../../foundation/document-versioning
       '@offscreen/object-storage':
         specifier: workspace:*
-        version: link:../../object-storage
+        version: link:../../foundation/object-storage
       '@smithy/node-http-handler':
         specifier: 4.14.2
         version: 4.14.2
@@ -738,7 +738,7 @@ importers:
     devDependencies:
       '@offscreen/config':
         specifier: workspace:*
-        version: link:../../config
+        version: link:../../foundation/config
       '@types/node':
         specifier: 22.20.3
         version: 22.20.3

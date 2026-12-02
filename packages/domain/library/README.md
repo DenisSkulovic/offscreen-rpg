@@ -17,3 +17,17 @@
 | LIB-E1-AC-L02 | Promotion/construction: no E1 reissue/regrant; names illustrative except pinned ABI and reserved semantics. |
 
 R01 funded profile (D05/D06/D07); R02 opening/issuer (D04); R03 actual eligibility and recovery (D04/D06); R04 actual evidence/body/result (D05/D06/D04); R05 deployment/role/combined resource proof (D04/D06/D07/D08/D09). [Frozen reconciliation](https://github.com/DenisSkulovic/offscreen-rpg/blob/32ee651bc613bbf97fcad23a767c288d614f74cc/work/designs/open/library-and-workbench/RECONCILIATION.md). Fixture authority is not production authority; real integration must reconcile actual counterpart source/contract drift and prove joined paths. No automatic successor commission. All LIB-A1–A8 NOT RUN; [proof owner](../../../work/changes/open/library-and-workbench/PROOF.md).
+
+## Persistence source navigation
+
+Drizzle table definitions live under `src/persistence/` in five responsibility modules plus shared primitives. Import paths for package consumers stay on `./persistence` and the internal `schema.ts` barrel, which re-exports all twenty production tables in stable order.
+
+| Module | Tables |
+| --- | --- |
+| `collections.ts` | scope, collection, root, member slot/version, release |
+| `attachments.ts` | attachment set, attachment, grant |
+| `workbench.ts` | stage, mutation, artifact version, active artifact |
+| `publication.ts` | seal, preparation, adoption |
+| `preparations.ts` | fixture budget, opening/reference preparation, budget charge |
+
+`schema-primitives.ts` holds shared bounds and the `text COLLATE "C"` column helper; it is not re-exported from `schema.ts` or `index.ts`.
