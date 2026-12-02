@@ -42,7 +42,6 @@
     "@offscreen/admin-interface": "workspace:*",
     "@offscreen/cache": "workspace:*",
     "@offscreen/content-packages": "workspace:*",
-    "@offscreen/game-authority-protocol": "workspace:*",
     "@offscreen/entitlements": "workspace:*",
     "@offscreen/db": "workspace:*",
     "@offscreen/game-authority": "workspace:*",

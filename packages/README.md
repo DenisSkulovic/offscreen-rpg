@@ -27,7 +27,6 @@ Physical layout is `packages/<family>/<leaf>/` for every maintained workspace ma
 | | campaign-authority | [domain/campaign-authority](domain/campaign-authority/) |
 | | campaign-contracts | [domain/campaign-contracts](domain/campaign-contracts/) |
 | | content-packages | [domain/content-packages](domain/content-packages/) |
-| | game-authority-protocol | [domain/game-authority-protocol](domain/game-authority-protocol/) |
 | | library | [domain/library](domain/library/) |
 | | story-execution | [domain/story-execution](domain/story-execution/) |
 | | story-interface | [domain/story-interface](domain/story-interface/) |
@@ -52,7 +51,7 @@ Physical layout is `packages/<family>/<leaf>/` for every maintained workspace ma
 
 **README-only candidates (no workspace manifest):** [commerce/pricing](commerce/pricing/README.md), [commerce/billing](commerce/billing/README.md). The four intended **commerce** owners are pricing, billing, entitlements, and usage (the last two are active workspaces in the inventory table). The **ai** family has two active workspaces only; see [ai/README.md](ai/README.md).
 
-**Deleted legacy identities (provenance only, not workspaces):** `packages/application`, `packages/game`, `packages/story-engine`, `packages/workflows`, `packages/lab-interface`, and other removed owners referenced in historical evidence. Agent Core has no API or Web consumer.
+**Deleted legacy identities (provenance only, not workspaces):** `packages/application`, `packages/game`, `packages/story-engine`, `packages/workflows`, `packages/lab-interface`, `packages/domain/game-authority-protocol` (`@offscreen/game-authority-protocol`, retired with the demolished Game Authority service; HOR-DOM-03), and other removed owners referenced in historical evidence. Agent Core has no API or Web consumer.
 
 ## Longer-term responsibility candidates
 
