@@ -542,7 +542,7 @@ function nativeCheckout() {
     path.join(app, 'dist', 'workloads', 'narrative', 'host.js'),
     'export {};\n',
   );
-  const rt = path.join(c.root, 'packages', 'platform', 'temporal-runtime');
+  const rt = path.join(c.root, 'packages', 'foundation', 'temporal-runtime');
   write(
     path.join(rt, 'package.json'),
     JSON.stringify({
@@ -658,7 +658,7 @@ test('native identity changes when the app dist or the temporal-runtime dist cha
       ),
     (c) =>
       write(
-        path.join(c.root, 'packages/platform/temporal-runtime/dist/index.js'),
+        path.join(c.root, 'packages/foundation/temporal-runtime/dist/index.js'),
         'tampered\n',
       ),
   ]) {
@@ -678,7 +678,7 @@ test('the native build runs the native turbo filters (app included), clean and f
   const argv = [];
   const dists = [
     ...Object.values(c.pkgs).map(({ dir }) => dir),
-    'packages/platform/temporal-runtime',
+    'packages/foundation/temporal-runtime',
     'apps/agent-worker',
   ];
   const out = runQualificationBuild({

@@ -82,7 +82,7 @@ importers:
         version: link:../../packages/domain/storyteller-developer
       '@offscreen/temporal-runtime':
         specifier: workspace:*
-        version: link:../../packages/platform/temporal-runtime
+        version: link:../../packages/foundation/temporal-runtime
       '@temporalio/activity':
         specifier: 1.24.0
         version: 1.24.0
@@ -191,7 +191,7 @@ importers:
         version: link:../../packages/domain/storyteller-developer
       '@offscreen/temporal-runtime':
         specifier: workspace:*
-        version: link:../../packages/platform/temporal-runtime
+        version: link:../../packages/foundation/temporal-runtime
       '@offscreen/usage-policy':
         specifier: workspace:*
         version: link:../../packages/commerce/usage-policy
@@ -540,7 +540,7 @@ importers:
         version: link:../../config
       '@offscreen/temporal-runtime':
         specifier: workspace:*
-        version: link:../../platform/temporal-runtime
+        version: link:../../foundation/temporal-runtime
       '@temporalio/activity':
         specifier: 1.24.0
         version: 1.24.0
@@ -988,7 +988,7 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  packages/platform/temporal-runtime:
+  packages/foundation/temporal-runtime:
     dependencies:
       '@temporalio/client':
         specifier: 1.24.0
@@ -1492,7 +1492,7 @@ importers:
         version: link:../../packages/ai/inference
       '@offscreen/temporal-runtime':
         specifier: workspace:*
-        version: link:../../packages/platform/temporal-runtime
+        version: link:../../packages/foundation/temporal-runtime
       '@offscreen/usage-custody':
         specifier: workspace:*
         version: link:../../packages/commerce/usage-custody

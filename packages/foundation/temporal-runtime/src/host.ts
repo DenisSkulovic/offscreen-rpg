@@ -85,6 +85,7 @@ export async function openHostWithDependencies(
   const address = requireText(options.address, 'address');
   const namespace = requireText(options.namespace, 'namespace');
 
+  // Phase: host acquisition — native connection first, then client connection and Client.
   const nativeConnection = await deps.connectNative(address);
   let clientConnection: Connection;
   try {
@@ -136,6 +137,7 @@ class Host implements TemporalHost {
     } catch (err) {
       return Promise.reject(err);
     }
+    // Phase: Worker startup admission — only from idle; validates bundle vs path before native create.
     this.state = 'starting';
     this.stopReceipt = undefined;
     return this.start(copied);
@@ -256,6 +258,7 @@ class Host implements TemporalHost {
     return this.closePromise;
   }
 
+  /** Phase: host shutdown — stop running Worker if needed, then release connections. */
   private async closeOwned(wasRunning: boolean): Promise<void> {
     const extra: unknown[] = [];
     if (wasRunning) {
@@ -276,7 +279,10 @@ class Host implements TemporalHost {
     throw new AggregateError(all, 'Temporal host closed with errors');
   }
 
-  /** Closes the client connection, then the native connection unless custody is unsafe. */
+  /**
+   * Phase: unsafe-custody cleanup — close client connection always; skip native close when Worker
+   * quiescence is unestablished (`unsafe`).
+   */
   private async release(): Promise<unknown[]> {
     const errors: unknown[] = [];
     if (this.released) return errors;
@@ -286,6 +292,7 @@ class Host implements TemporalHost {
     return errors;
   }
 
+  /** Phase: Worker termination — shutdown, await run outcome, return to idle when quiescent. */
   private async stopGeneration(generation: Generation): Promise<void> {
     generation.stopping = true;
     try {

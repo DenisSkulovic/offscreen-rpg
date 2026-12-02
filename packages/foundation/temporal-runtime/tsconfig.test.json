@@ -6,5 +6,5 @@
     "allowJs": true,
     "checkJs": false
   },
-  "include": ["test/execution-probe.workflow.ts"]
+  "include": ["verification/execution-probe.workflow.ts"]
 }

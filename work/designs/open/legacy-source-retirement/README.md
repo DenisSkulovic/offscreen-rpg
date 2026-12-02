@@ -117,6 +117,12 @@ Prepare source-grounded current topology and preliminary full-tree inventory; id
 
 **Integrated on main** under the same bounded owner exception. Twelve TypeScript modules in `src/` (`model`, `validation`, `logical/`, `encoding/`, `storage/`, service entry). Eight unit + one integration test file in default discovery; `verification/legacy/isolation-app-closure.test.mjs` retains rollout-era app-closure topology outside `pnpm test`. README source map and create/revise/read paths; Content Packages UUID-v5-shaped id vs DV UUID-v4 capture noted as deferred Library obligation. **Evidence:** see published commit (typecheck/test when local deps permit).
 
+### Temporal Runtime foundation relocation (HOR, 2026-12-02)
+
+**Objective:** move `@offscreen/temporal-runtime` from `packages/platform/` to `packages/foundation/`; organize offline tests and native qualification consumers; add host phase narration without lifecycle semantic change.
+
+**Integrated on main** under the bounded owner HOR direct-main exception. Package identity and exports (`.` and `./client`) unchanged. `src/` remains three files (`index.ts`, `client.ts`, `host.ts`). Tests: `test/unit/` (default `pnpm test`), `test/integration/client-native.test.mjs` (`test:integration:client-native` only), native probe suite under `verification/` (joint `infra/verification/smoke/temporal/qualify.mjs` only). Reconciled lockfile importers, Agent Core qualification imports, inference verification suites, and active navigation docs; archive and evidence paths retain historical `packages/platform/temporal-runtime` citations.
+
 ### Documents legacy persistence retirement (HOR-D02, 2026-12-02)
 
 **Objective:** retire `@offscreen/documents` and all executable document-store wiring; keep authored source preparation in `@offscreen/content-packages`; preserve Document Versioning, Library, Object Storage, Cache, migrations, and `content/` assets unchanged.

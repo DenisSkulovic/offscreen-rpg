@@ -42,7 +42,7 @@ export async function createNativeFixture(admission, deps = {}) {
   must(typeof admission.recordCustody === 'function' && typeof admission.attemptId === 'string', 'admission-required');
   const ns = deps.namespaces ?? await importFixed('../../../../../infra/platform/temporal/namespaces.mjs');
   const commands = deps.commands ?? await importFixed('../../../../../infra/platform/common/commands.mjs');
-  const qual = deps.qualification ?? await importFixed('../../../../../packages/platform/temporal-runtime/test/qualification.mjs');
+  const qual = deps.qualification ?? await importFixed('../../../../../packages/foundation/temporal-runtime/verification/qualification.mjs');
   const runtime = deps.runtime ?? await import('@offscreen/temporal-runtime');
   const worker = deps.worker ?? await import('@temporalio/worker');
   const clientMod = deps.clientModule ?? await import('@temporalio/client');

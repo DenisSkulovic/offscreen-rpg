@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Client, Connection } from '@temporalio/client';
-import { createClientConnection, namespaceRefusal } from '../dist/client.js';
+import { createClientConnection, namespaceRefusal } from '../../dist/client.js';
 
 const OPTS = { address: 'localhost:7233', namespace: 'ns-a', connectTimeout: 1000 };
 

@@ -13,8 +13,8 @@ import {
   openCustodyJournal,
   validateCustodyPath,
 } from './qualify.mjs';
-import { REQUIRED_CASES, RESOURCE, SCOPE_NAME, buildSpan, hex } from '../../../../packages/platform/temporal-runtime/test/traces.mjs';
-import { runProbeQualification } from '../../../../packages/platform/temporal-runtime/test/qualification.mjs';
+import { REQUIRED_CASES, RESOURCE, SCOPE_NAME, buildSpan, hex } from '../../../../packages/foundation/temporal-runtime/verification/traces.mjs';
+import { runProbeQualification } from '../../../../packages/foundation/temporal-runtime/verification/qualification.mjs';
 import { createHarness, settledStatus, validateQualificationEnv } from '../../../../packages/ai/agent-core/test/qualification.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -115,7 +115,7 @@ test('import is side-effect free and raw direct invocation refuses before any co
 });
 
 test('both package qualify scripts route to the common runner', () => {
-  for (const pkg of ['packages/platform/temporal-runtime', 'packages/ai/agent-core']) {
+  for (const pkg of ['packages/foundation/temporal-runtime', 'packages/ai/agent-core']) {
     const root = join(here, '../../../..', pkg);
     const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
     assert.equal(manifest.scripts.qualify, 'node ../../../infra/verification/smoke/temporal/qualify.mjs');

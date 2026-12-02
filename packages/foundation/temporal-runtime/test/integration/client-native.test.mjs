@@ -12,13 +12,13 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createClientConnection, namespaceRefusal } from '../dist/client.js';
+import { createClientConnection, namespaceRefusal } from '../../dist/client.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO = join(HERE, '..', '..', '..', '..');
+const REPO = join(HERE, '..', '..', '..', '..', '..');
 
 // ---- resolution: anchored at the resolved @temporalio/client package -------
-const fromRuntime = createRequire(join(HERE, '..', 'package.json'));
+const fromRuntime = createRequire(join(HERE, '..', '..', 'package.json'));
 const clientPkgPath = realpathSync(fromRuntime.resolve('@temporalio/client/package.json'));
 const fromClient = createRequire(clientPkgPath);
 const grpc = fromClient('@grpc/grpc-js');

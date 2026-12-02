@@ -9,8 +9,8 @@ import {
 import { openTemporalHost } from '@offscreen/temporal-runtime';
 import { AiSdkPlugin } from '@temporalio/vercel-ai-sdk';
 import { assertQualificationNamespaceAdmission } from '../../../../infra/platform/temporal/namespaces.mjs';
-import { createCustody, verifyEndpointNamespace } from '../../../platform/temporal-runtime/test/qualification.mjs';
-import { createTraceSession, exportCase, REQUIRED_CASES, summarizeTraceReceipt } from '../../../platform/temporal-runtime/test/traces.mjs';
+import { createCustody, verifyEndpointNamespace } from '../../../foundation/temporal-runtime/verification/qualification.mjs';
+import { createTraceSession, exportCase, REQUIRED_CASES, summarizeTraceReceipt } from '../../../foundation/temporal-runtime/verification/traces.mjs';
 import { missionWorkflowId } from '../dist/index.js';
 import { createFixtureActivities } from './fixtures/tools.mjs';
 import { createFixturePlugin } from './fixtures/model.mjs';

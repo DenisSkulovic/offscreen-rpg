@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import * as root from '../dist/index.js';
-import { openHostWithDependencies } from '../dist/host.js';
+import * as root from '../../dist/index.js';
+import { openHostWithDependencies } from '../../dist/host.js';
 
 const tick = () => new Promise((r) => setImmediate(r));
 

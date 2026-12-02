@@ -3,8 +3,8 @@ import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { WorkflowExecutionAlreadyStartedError } from '@temporalio/client';
-import { createProbeActivities, PROBE_RESULT } from './probe-activity.mjs';
-import { EXPORTER_NEGATIVE_CASE } from './traces.mjs';
+import { createProbeActivities, PROBE_RESULT } from '../../verification/probe-activity.mjs';
+import { EXPORTER_NEGATIVE_CASE } from '../../verification/traces.mjs';
 import {
   assertDuplicateRefusal,
   assertPhysicalAttempts,
@@ -14,7 +14,7 @@ import {
   scopeProbeObservations,
   summarizeProbeHistory,
   verifyEndpointNamespace,
-} from './qualification.mjs';
+} from '../../verification/qualification.mjs';
 
 const exec = { workflowId: 'w-1', runId: 'r-1' };
 const sched = (eventId, name = 'probeActivity') => ({
@@ -231,14 +231,14 @@ test('endpoint namespace mismatch fails before the first Worker and closes the h
 });
 
 test('direct CLI execution refuses before any host or command', () => {
-  const file = fileURLToPath(new URL('./qualification.mjs', import.meta.url));
+  const file = fileURLToPath(new URL('../../verification/qualification.mjs', import.meta.url));
   const child = spawnSync(process.execPath, [file], { encoding: 'utf8', timeout: 10_000, env: { PATH: process.env.PATH } });
   assert.equal(child.status, 1);
   assert.deepEqual(JSON.parse(child.stdout), { status: 'refused', reason: 'joint-runner-required' });
 });
 
 // ---- DE-E1-02 T03: consumer custody helper ----
-import { createCustody, CUSTODY_FAILED } from './qualification.mjs';
+import { createCustody, CUSTODY_FAILED } from '../../verification/qualification.mjs';
 
 test('custody helper: failed append blocks new intents but not cleanup results; fields carry no raw error', () => {
   const rows = [];

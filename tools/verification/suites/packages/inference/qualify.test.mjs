@@ -50,7 +50,7 @@ const COMPILED = [
   ['namespaces.mjs', () => esm('../../../../../infra/platform/temporal/namespaces.mjs'), [['createQualificationNamespace', 'function'], ['assertQualificationNamespaceAdmission', 'function']]],
   ['commands.mjs', () => esm('../../../../../infra/platform/common/commands.mjs'), [['assertPlatformTarget', 'function']]],
   ['infra qualify.mjs', () => esm('../../../../../infra/verification/smoke/temporal/qualify.mjs'), [['openCustodyJournal', 'function', 1]]],
-  ['temporal-runtime test/qualification.mjs', () => esm('../../../../../packages/platform/temporal-runtime/test/qualification.mjs'), [['verifyEndpointNamespace', 'function', 2], ['createCustody', 'function']]],
+  ['temporal-runtime test/qualification.mjs', () => esm('../../../../../packages/foundation/temporal-runtime/verification/qualification.mjs'), [['verifyEndpointNamespace', 'function', 2], ['createCustody', 'function']]],
   ['@offscreen/temporal-runtime', () => import('@offscreen/temporal-runtime'), [['openTemporalHost', 'function', 1]]],
   ['@temporalio/worker', () => import('@temporalio/worker'), [['bundleWorkflowCode', 'function', 1], ['Worker', 'function'], ['NativeConnection', 'function']]],
   ['@temporalio/client', () => import('@temporalio/client'), [['Client', 'function'], ['Connection', 'function']]],
@@ -134,7 +134,7 @@ test('factory constructors are inert with throwing adapters', async () => {
   assert.ok(plugin);
   await assert.rejects(async () => plugins.createFixtureGuardedPlugin({ custody: {}, namespaceId: 'x', namespaceName: 'y', fakeFetch: 1, clock: {} }));
 
-  const q = await esm('../../../../../packages/platform/temporal-runtime/test/qualification.mjs');
+  const q = await esm('../../../../../packages/foundation/temporal-runtime/verification/qualification.mjs');
   assert.equal(typeof q.createCustody(boom, 'consumer', {}).intent, 'function');
   assert.equal(touched, 0, 'no adapter touched on construction');
 });
@@ -2720,7 +2720,7 @@ test('IF-E1-22 T02 createFixtureDb seam: no next grant after time crosses; relea
 
 // ---------------------------------------------------------------- IF-E1-22 T03: native phase/cleanup control (real createNativeFixture over functional fakes)
 async function nativeRig(over = {}) {
-  const qual = await esm('../../../../../packages/platform/temporal-runtime/test/qualification.mjs');
+  const qual = await esm('../../../../../packages/foundation/temporal-runtime/verification/qualification.mjs');
   const st = { nsOpts: [], assertOpts: [], targetOpts: [], starts: 0, describes: 0, terminates: 0, hostClosed: 0, hostStops: 0, status: over.status ?? 'RUNNING' };
   st.hostOpens = 0;
   const handle = {

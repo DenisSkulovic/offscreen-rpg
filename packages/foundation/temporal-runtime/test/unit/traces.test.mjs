@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import {
   buildOtlp, buildSpan, createTraceSession, EXPORTER_NEGATIVE_CASE, exportCase, LIMITS, queryRequiredTraces, queryTrace,
   REQUIRED_CASES, REQUIRED_SPAN_TOTAL, SPAN_NAMES, verifyBackendTrace,
-} from './traces.mjs';
+} from '../../verification/traces.mjs';
 
 const WF = 'wf-1';
 let tick = 1_000;

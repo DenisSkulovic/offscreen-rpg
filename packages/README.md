@@ -1,6 +1,6 @@
 # Monorepo package organization
 
-**Standing:** Owner-accepted E1 engineering foundation, source `15869a5c2456469ec3b53168d62ab041e0d4afe0`. [Agent Core technical contract](../docs/technical/platform/agent-core.md) and [bounded acceptance](https://github.com/DenisSkulovic/offscreen-rpg/blob/5b8cb88596efae72c43ced9e51a59b76f2d08214/work/designs/archive/agent-core-monorepo-map/OWNER-ACCEPTANCE.md). Existing flat identities and app closures preserved. No production consumer, relocation, additional workspace activation or comprehensive native qualification implied by that acceptance. Durable Execution E1 separately selects the maintained `packages/platform/temporal-runtime` workspace, integrated into main and qualified only at the bounded native dev E1 scope described below; no production consumer or legacy Workflow migration.
+**Standing:** Owner-accepted E1 engineering foundation, source `15869a5c2456469ec3b53168d62ab041e0d4afe0`. [Agent Core technical contract](../docs/technical/platform/agent-core.md) and [bounded acceptance](https://github.com/DenisSkulovic/offscreen-rpg/blob/5b8cb88596efae72c43ced9e51a59b76f2d08214/work/designs/archive/agent-core-monorepo-map/OWNER-ACCEPTANCE.md). Existing flat identities and app closures preserved. No production consumer, relocation, additional workspace activation or comprehensive native qualification implied by that acceptance. Durable Execution E1 separately selects the maintained `packages/foundation/temporal-runtime` workspace, integrated into main and qualified only at the bounded native dev E1 scope described below; no production consumer or legacy Workflow migration.
 
 ## Organization and E1 migration boundary
 
@@ -14,7 +14,7 @@ Retain `packages/*` and add the five explicit `packages/<family>/*` workspace gl
 
 ## Selected next workspace: Temporal Runtime
 
-Durable Execution E1 was owner-ratified 2026-11-28, architecture defended at `a2e5eea430df62bc9527c85978f8b93f5e9fc154`. Select exactly one additional grouped workspace, `packages/platform/temporal-runtime` (`@offscreen/temporal-runtime`), under the existing `platform/*` glob. Source constructed by DE-E1-01 and natively qualified at the bounded E1 scope (PASS at `7da9ad3de205122207d997f3954433717cbd89d6`, [evidence](../evidence/runs/2026-11-29-durable-execution-e1.md); no production consumer). Native SDK host custody only, Node root, no Workflow-sandbox entrypoint; Agent Core consumes it as a test-only dev dependency. The two maintained native qualification consumers are not two Workflow types. Legacy `packages/workflows`, app closures and identities stay unchanged. See [execution contract](../docs/technical/platform/execution-and-delivery.md#native-temporal-host-foundation-durable-execution-e1). The T01 offline receipt shows identical four-app runtime and build closures against the accepted post-E2 baseline (retained, not rerun at the final candidate); no new production consumer.
+Durable Execution E1 was owner-ratified 2026-11-28, architecture defended at `a2e5eea430df62bc9527c85978f8b93f5e9fc154`. Select exactly one additional grouped workspace, `packages/foundation/temporal-runtime` (`@offscreen/temporal-runtime`), under the existing `foundation/*` glob (relocated from `platform/*` by HOR 2026-12-02; package identity unchanged). Source constructed by DE-E1-01 and natively qualified at the bounded E1 scope (PASS at `7da9ad3de205122207d997f3954433717cbd89d6`, [evidence](../evidence/runs/2026-11-29-durable-execution-e1.md); no production consumer). Native SDK host custody only, Node root, no Workflow-sandbox entrypoint; Agent Core consumes it as a test-only dev dependency. The two maintained native qualification consumers are not two Workflow types. Legacy `packages/workflows`, app closures and identities stay unchanged. See [execution contract](../docs/technical/platform/execution-and-delivery.md#native-temporal-host-foundation-durable-execution-e1). The T01 offline receipt shows identical four-app runtime and build closures against the accepted post-E2 baseline (retained, not rerun at the final candidate); no new production consumer.
 
 ## Grouped workspace inventory (2026-12-02, HOR-D02 package grouping)
 
@@ -42,12 +42,12 @@ Physical layout is `packages/<family>/<leaf>/` for every maintained workspace ma
 | | lab-support | [platform/lab-support](platform/lab-support/) |
 | | outbox | [platform/outbox](platform/outbox/) |
 | | runtime-logging | [platform/runtime-logging](platform/runtime-logging/) |
-| | temporal-runtime | [platform/temporal-runtime](platform/temporal-runtime/) |
 | **foundation** | cache | [foundation/cache](foundation/cache/) |
 | | config | [foundation/config](foundation/config/) |
 | | db | [foundation/db](foundation/db/) |
 | | document-versioning | [foundation/document-versioning](foundation/document-versioning/) |
 | | object-storage | [foundation/object-storage](foundation/object-storage/) |
+| | temporal-runtime | [foundation/temporal-runtime](foundation/temporal-runtime/) |
 
 **README-only candidates (no workspace manifest):** [ai/ai-providers](ai/ai-providers/README.md), [ai/model-routing](ai/model-routing/README.md).
 
@@ -78,7 +78,7 @@ Selected workspace activations are described above; other candidate names and sp
 | platform | notifications | Discovery candidate | User-facing event delivery and preferences | Agent authority |
 | platform | observability | Candidate | Shared tracing/metrics/log conventions, correlation and redaction | Authoritative execution or financial ledger |
 | platform | search/retrieval | Discovery candidate | Generic indexing, query and ranking mechanisms if warranted | Library visibility policy, canonical facts |
-| platform | temporal-runtime | Implemented and natively qualified at bounded E1 scope (2026-11-29) | Native Temporal Client/Worker custody and lifecycle | Domain Workflow semantics, duplicate business execution truth, legacy migration |
+| foundation | temporal-runtime | Implemented and natively qualified at bounded E1 scope (2026-11-29) | Native Temporal Client/Worker custody and lifecycle | Domain Workflow semantics, duplicate business execution truth, legacy migration |
 | foundation | cache | Outside core | Reusable cache infrastructure | Authoritative agent state or policy |
 | foundation | document-versioning | E1 implemented and component qualified | Exact logical Markdown/JSON revisions and bounded adaptive physical encoding | Library membership, campaign history, authorization, storage selection |
 | foundation | object-storage | Candidate | Storage adapter and integrity/error contract | Library semantics |
@@ -92,7 +92,7 @@ Source investigation at `de6417da7a035f06bd18c9da35e368b1e84567a1`. These are un
 | --- | --- |
 | identity-interface, identity-persistence / platform identity-access | API-local Better Auth composition and terminal-token persistence suggest a server-side identity/access owner for principal, credential type, session/token lifecycle and bounded credential validation; domain ownership and staff grants remain separate. High priority before browser-authenticated developer or new player endpoints. Preserve OAuth library custody and generated schema. |
 | story-engine, game-authority-protocol / story authority | Distributed StorySeam routes only a subset while API still composes local story operations. Map a single command owner and typed query/command ports before migrating gameplay routes; retain existing receipts, commit/publication fences and privacy 404. No generic service-per-package rule. |
-| platform temporal-runtime / native client custody | The Worker host owns native Worker and Client connections; API admission needs a client-only path and exact namespace/Workflow/Run identity. Inspect the existing developer client before deciding whether to extract shared custody. High priority for first API synthetic mission; do not introduce a second orchestration engine or bypass domain SQL/outbox on real effects. |
+| foundation temporal-runtime / native client custody | The Worker host owns native Worker and Client connections; API admission needs a client-only path and exact namespace/Workflow/Run identity. Inspect the existing developer client before deciding whether to extract shared custody. High priority for first API synthetic mission; do not introduce a second orchestration engine or bypass domain SQL/outbox on real effects. |
 | cache / notifications | API-local PostgreSQL LISTEN fanout is a viable invalidation candidate, with per-pod stream limits and reconnect. Consider reusable bounded delivery primitives only when a second consumer justifies them; domain projection versions and durable GET state stay authoritative. Revisit when multi-replica SSE is selected. |
 | db / identity persistence | Shared raw Drizzle access and managed connection admission coexist. Before real authenticated load, inventory raw versus managed paths, dedicated LISTEN sessions, pool budgets and deadline/queue behavior per process. Reuse DB Foundation rather than creating API-local pools. |
 | library, documents, object-storage | Separate authorized Library read/export requests from storage transport, revision ownership and long-running export execution. Small reads/downloads need no Workflow; large, retryable export production may. Revisit before new Library endpoints; never expose storage keys as authorization. |

@@ -265,7 +265,7 @@ function defaultGit(args) {
 async function loadDefaults() {
   const owner = await import('../../../platform/temporal/namespaces.mjs');
   const commands = await import('../../../platform/common/commands.mjs');
-  const probe = await import('../../../../packages/platform/temporal-runtime/test/qualification.mjs');
+  const probe = await import('../../../../packages/foundation/temporal-runtime/verification/qualification.mjs');
   const agent = await import('../../../../packages/ai/agent-core/test/qualification.mjs');
   return {
     createNamespace: owner.createQualificationNamespace,
@@ -528,7 +528,7 @@ export async function main(env = process.env, deps = {}) {
       return;
     }
     try {
-      const traces = deps.traces ?? (await import('../../../../packages/platform/temporal-runtime/test/traces.mjs'));
+      const traces = deps.traces ?? (await import('../../../../packages/foundation/temporal-runtime/verification/traces.mjs'));
       const fetchImpl = deps.queryFetch ?? globalThis.fetch;
       const result = await ceiling(
         traces.queryRequiredTraces(fetchImpl, receipts, { ...(deps.queryDeps ?? {}), totalMs: deps.queryDeadlineMs ?? QUERY_DEADLINE_MS }),
