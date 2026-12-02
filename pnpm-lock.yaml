@@ -162,9 +162,6 @@ importers:
       '@offscreen/db':
         specifier: workspace:*
         version: link:../../packages/foundation/db
-      '@offscreen/documents':
-        specifier: workspace:*
-        version: link:../../packages/foundation/documents
       '@offscreen/game-authority':
         specifier: workspace:*
         version: link:../game-authority
@@ -250,9 +247,6 @@ importers:
       '@offscreen/db':
         specifier: workspace:*
         version: link:../../packages/foundation/db
-      '@offscreen/documents':
-        specifier: workspace:*
-        version: link:../../packages/foundation/documents
       '@offscreen/game-authority-protocol':
         specifier: workspace:*
         version: link:../../packages/domain/game-authority-protocol
@@ -408,9 +402,6 @@ importers:
       '@offscreen/db':
         specifier: workspace:*
         version: link:../../packages/foundation/db
-      '@offscreen/documents':
-        specifier: workspace:*
-        version: link:../../packages/foundation/documents
       '@offscreen/game-authority-protocol':
         specifier: workspace:*
         version: link:../../packages/domain/game-authority-protocol
@@ -651,9 +642,6 @@ importers:
 
   packages/domain/content-packages:
     dependencies:
-      '@offscreen/documents':
-        specifier: workspace:*
-        version: link:../documents
       zod:
         specifier: 4.6.5
         version: 4.6.5
@@ -689,28 +677,6 @@ importers:
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
-      typescript:
-        specifier: 5.9.3
-        version: 5.9.3
-
-  packages/foundation/documents:
-    dependencies:
-      '@offscreen/cache':
-        specifier: workspace:*
-        version: link:../cache
-      '@offscreen/object-storage':
-        specifier: workspace:*
-        version: link:../object-storage
-      zod:
-        specifier: 4.6.5
-        version: 4.6.5
-    devDependencies:
-      '@offscreen/config':
-        specifier: workspace:*
-        version: link:../config
-      '@types/node':
-        specifier: 22.20.3
-        version: 22.20.3
       typescript:
         specifier: 5.9.3
         version: 5.9.3
@@ -943,9 +909,6 @@ importers:
       '@offscreen/db':
         specifier: workspace:*
         version: link:../db
-      '@offscreen/documents':
-        specifier: workspace:*
-        version: link:../documents
       '@offscreen/game':
         specifier: workspace:*
         version: link:../game
@@ -1070,9 +1033,6 @@ importers:
       '@offscreen/db':
         specifier: workspace:*
         version: link:../db
-      '@offscreen/documents':
-        specifier: workspace:*
-        version: link:../documents
       '@offscreen/game':
         specifier: workspace:*
         version: link:../game
@@ -1113,9 +1073,6 @@ importers:
 
   packages/domain/story-interface:
     dependencies:
-      '@offscreen/documents':
-        specifier: workspace:*
-        version: link:../documents
       '@offscreen/game':
         specifier: workspace:*
         version: link:../game
@@ -1229,9 +1186,6 @@ importers:
       '@offscreen/db':
         specifier: workspace:*
         version: link:../../packages/foundation/db
-      '@offscreen/documents':
-        specifier: workspace:*
-        version: link:../../packages/foundation/documents
       '@offscreen/game':
         specifier: workspace:*
         version: link:../../packages/game
@@ -1354,9 +1308,6 @@ importers:
       '@offscreen/db':
         specifier: workspace:*
         version: link:../../packages/foundation/db
-      '@offscreen/documents':
-        specifier: workspace:*
-        version: link:../../packages/foundation/documents
       '@offscreen/game':
         specifier: workspace:*
         version: link:../../packages/game

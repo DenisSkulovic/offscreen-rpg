@@ -51,7 +51,6 @@
     "@offscreen/db": "workspace:*",
     "@offscreen/outbox": "workspace:*",
     "@offscreen/identity-persistence": "workspace:*",
-    "@offscreen/documents": "workspace:*",
     "@offscreen/game": "workspace:*",
     "@offscreen/lab-support": "workspace:*",
     "@offscreen/story-engine": "workspace:*",

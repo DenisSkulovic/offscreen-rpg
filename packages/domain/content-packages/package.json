@@ -15,7 +15,6 @@
     "test": "pnpm run build && node --test test/*.test.mjs"
   },
   "dependencies": {
-    "@offscreen/documents": "workspace:*",
     "zod": "4.6.5"
   },
   "devDependencies": {

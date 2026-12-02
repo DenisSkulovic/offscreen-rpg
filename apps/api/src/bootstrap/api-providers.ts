@@ -44,7 +44,6 @@ import { OPENINGS } from '../modules/drafts/openings-controller.js';
 import type { ExecutionPolicy } from '@offscreen/storyteller/tasks';
 import type { EffectiveUsagePolicy } from '@offscreen/usage-policy/usage-policy';
 import type { OpeningContentEntry } from '@offscreen/story-engine/storyteller/openings';
-import type { DocumentStore } from '@offscreen/documents';
 import {
   STORIES,
   STORY_SEAM,
@@ -197,7 +196,6 @@ export type BuildApiProvidersInput = Readonly<{
   storytellerExecution?: ExecutionPolicy | undefined;
   storytellerUsagePolicy?: EffectiveUsagePolicy | null | undefined;
   closeCache?: (() => Promise<void>) | undefined;
-  documentStore?: DocumentStore | undefined;
   openingContent?: readonly OpeningContentEntry[] | undefined;
   scriptedOpeningFallback?: boolean | undefined;
   storyUpdateHub: StoryUpdateHub | null;
@@ -220,7 +218,6 @@ export function buildApiProviders(input: BuildApiProvidersInput): Provider[] {
     storytellerExecution,
     storytellerUsagePolicy,
     closeCache,
-    documentStore,
     openingContent,
     scriptedOpeningFallback,
     storyUpdateHub,
@@ -304,7 +301,6 @@ export function buildApiProviders(input: BuildApiProvidersInput): Provider[] {
         storytellerExecution,
         storytellerUsagePolicy,
         {
-          ...(documentStore ? { documentStore } : {}),
           ...(openingContent ? { content: openingContent } : {}),
           ...(scriptedOpeningFallback === undefined
             ? {}

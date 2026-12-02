@@ -26,7 +26,6 @@ import type {
   CacheIncident,
   StorySnapshotCache,
 } from '@offscreen/story-engine/stories/read-cache-options';
-import type { DocumentStore, RulePackageReference } from '@offscreen/documents';
 import type { ApiOptionalExtension } from './lab-host-contract.js';
 import { buildApiControllers } from './bootstrap/api-controllers.js';
 import {
@@ -80,8 +79,6 @@ export type CreateAppOptions = Readonly<{
   storySnapshotCache?: StorySnapshotCache;
   closeCache?: () => Promise<void>;
   onCacheIncident?: (incident: CacheIncident) => void;
-  documentStore?: DocumentStore;
-  defaultRules?: RulePackageReference;
   openingContent?: readonly OpeningContentEntry[];
   scriptedOpeningFallback?: boolean;
   /** Enables PostgreSQL LISTEN → SSE story view hints (W16). */
@@ -228,10 +225,6 @@ export async function createApp(
       await guardedHub.start();
     }
     const stories = createStoryApplication(database, {
-      ...(options.documentStore
-        ? { documentStore: options.documentStore }
-        : {}),
-      ...(options.defaultRules ? { defaultRules: options.defaultRules } : {}),
       ...(options.storySnapshotCache
         ? { storySnapshotCache: options.storySnapshotCache }
         : {}),
@@ -245,24 +238,11 @@ export async function createApp(
           }
         : {}),
     });
-    const requireExplicitStoryAuthority =
-      (process.env['OFFSCREEN_DOCUMENT_STORE'] ?? '').trim().toLowerCase() ===
-      's3';
     const storyAuthority =
-      options.storyAuthority ??
-      readStoryAuthorityConfig(process.env, {
-        requireExplicitMode: requireExplicitStoryAuthority,
-      });
+      options.storyAuthority ?? readStoryAuthorityConfig(process.env);
     const launchAuthority =
       storyAuthority.mode === 'embedded'
-        ? createGameAuthoritySeam(database, {
-            ...(options.documentStore
-              ? { documentStore: options.documentStore }
-              : {}),
-            ...(options.defaultRules
-              ? { defaultRules: options.defaultRules }
-              : {}),
-          })
+        ? createGameAuthoritySeam(database, {})
         : null;
     const storySeam = storySeamFor(
       {
@@ -289,7 +269,6 @@ export async function createApp(
         storytellerExecution: options.storytellerExecution,
         storytellerUsagePolicy: options.storytellerUsagePolicy,
         closeCache: options.closeCache,
-        documentStore: options.documentStore,
         openingContent: options.openingContent,
         scriptedOpeningFallback: options.scriptedOpeningFallback,
         storyUpdateHub: guardedHub,

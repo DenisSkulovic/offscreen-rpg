@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import type * as Drizzle from 'drizzle-orm' with {
@@ -22,7 +20,6 @@ import {
   createChamberStorytellerControl,
 } from '@offscreen/lab-support';
 import { createStories } from '@offscreen/story-engine/stories';
-import { LocalDocumentStore } from '@offscreen/documents';
 import {
   withAppIntegration,
   type AppIntegration,
@@ -61,7 +58,6 @@ type ProfiledInput = {
   otherCookie: AppIntegration['otherCookie'];
   restartWorker: AppIntegration['restartWorker'];
   stopWorker: AppIntegration['stopWorker'];
-  captureStore: LocalDocumentStore;
 };
 
 function bindProfiledActors(input: ProfiledInput) {
@@ -73,14 +69,11 @@ function bindProfiledActors(input: ProfiledInput) {
     otherCookie,
     restartWorker,
     stopWorker,
-    captureStore,
   } = input;
   const drafts = createDrafts(database);
   const openings = createScriptedOpenings(database);
   const stories = createChamber(database);
-  const storyService = createStories(database, {
-    documentStore: captureStore,
-  });
+  const storyService = createStories(database);
   const runtime = createStorytellerRuntime(database, {
     realDurationMs: () => 1000,
   });
@@ -415,14 +408,6 @@ export async function withProfiledStoryteller(
   options: ProfiledStorytellerOptions = {},
 ): Promise<void> {
   const chamberStorytellerControl = createChamberStorytellerControl();
-  // ENG03-narrow: provisional action-narration captures are promoted to a
-  // dispatchable Storyteller generation only when a DocumentStore is present.
-  const captureStore = new LocalDocumentStore(
-    join(
-      await mkdtemp(join(tmpdir(), 'offscreen-storyteller-capture-')),
-      'store',
-    ),
-  );
   await withAppIntegration(
     async ({
       database,
@@ -450,7 +435,6 @@ export async function withProfiledStoryteller(
         otherCookie,
         restartWorker,
         stopWorker,
-        captureStore,
       });
       const first = options.skipFixtureCandidate
         ? ({
@@ -466,7 +450,6 @@ export async function withProfiledStoryteller(
       chamberStorytellerControl,
       storytellerRuntime: {
         scriptedGate: chamberStorytellerControl.evaluate,
-        documentStore: captureStore,
       },
       ...(options.distributedLive
         ? { storytellerDistributedLive: true }

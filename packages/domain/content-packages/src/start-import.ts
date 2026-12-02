@@ -1,22 +1,19 @@
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import { extname, isAbsolute, relative, resolve } from 'node:path';
 import { z } from 'zod';
-import type { DocumentStore } from '@offscreen/documents';
 import {
-  markdownTitle,
-  stableNamespacedDocumentId,
-} from '@offscreen/documents';
-import {
-  canonicalDocumentSchema,
-  canonicalStructuredDocumentSchema,
   documentAuthoritySchema,
   documentVisibilitySchema,
   logicalDocumentPathSchema,
+  preparedStartPackageSchema,
   rulePackageReferenceSchema,
   startPackageDocumentKindSchema,
-  startPackageManifestSchema,
   worldPackageReferenceSchema,
-} from '@offscreen/documents';
+} from './source-schema.js';
+import {
+  markdownTitle,
+  stableNamespacedDocumentId,
+} from './markdown-metadata.js';
 
 export const maximumStartImportFiles = 512;
 export const maximumStartImportFileBytes = 512 * 1024;
@@ -61,10 +58,7 @@ function resolveSourcePath(root: string, path: string) {
   return absolute;
 }
 
-export async function importStartPackageDirectory(
-  storage: DocumentStore,
-  sourceDirectory: string,
-) {
+export async function prepareStartPackageDirectory(sourceDirectory: string) {
   const root = await realpath(resolve(sourceDirectory));
   const descriptorPath = resolve(root, 'start-package.json');
   const descriptorMetadata = await lstat(descriptorPath);
@@ -126,62 +120,47 @@ export async function importStartPackageDirectory(
       source.startPackageId,
       declared.path,
     );
-    const envelope = {
-      documentId,
-      kind: declared.kind,
-      schemaVersion: 1 as const,
-      revision: 1,
-      authority: declared.authority,
-      visibility: declared.visibility,
-      sources: [],
-    };
-    const objectHash = declared.schemaId
-      ? await storage.putStructuredDocument(
-          canonicalStructuredDocumentSchema.parse({
-            format: 'offscreen.structured-document.v1',
-            envelope,
-            schemaId: declared.schemaId,
-            data: JSON.parse(content),
-          }),
-        )
-      : await storage.putDocument(
-          canonicalDocumentSchema.parse({
-            format: 'offscreen.document.v1',
-            envelope,
-            title: declared.title ?? markdownTitle(declared.path, content),
-            body: content,
-          }),
-        );
-    entries.push({
-      documentId,
-      revision: 1,
-      path: declared.path,
-      objectHash,
-      kind: declared.kind,
-      authority: declared.authority,
-      visibility: declared.visibility,
-      activation: declared.activation,
-    });
+    if (declared.schemaId) {
+      entries.push({
+        documentId,
+        revision: 1 as const,
+        path: declared.path,
+        kind: declared.kind,
+        authority: declared.authority,
+        visibility: declared.visibility,
+        activation: declared.activation,
+        schemaId: declared.schemaId,
+        data: JSON.parse(content),
+      });
+    } else {
+      const title = declared.title ?? markdownTitle(declared.path, content);
+      entries.push({
+        documentId,
+        revision: 1 as const,
+        path: declared.path,
+        title,
+        body: content,
+        kind: declared.kind,
+        authority: declared.authority,
+        visibility: declared.visibility,
+        activation: declared.activation,
+      });
+    }
   }
   const orientation = entries.find(
     (entry) => entry.path.toLowerCase() === 'start.md',
   );
   if (!orientation) {throw new Error('Start orientation was not imported');}
-  const manifest = startPackageManifestSchema.parse({
-    format: 'offscreen.start-package-manifest.v1',
+  const bundle = preparedStartPackageSchema.parse({
+    format: 'offscreen.prepared-start-package.v1',
     startPackageId: source.startPackageId,
     title: source.title,
-    revision: 1,
-    previousRootHash: null,
     authorOperationId: source.authorOperationId,
     orientationDocumentId: orientation.documentId,
     worlds: source.worlds,
     rules: source.rules,
     entries: entries.sort((left, right) => left.path.localeCompare(right.path)),
-  });
-  return {
-    rootHash: await storage.putStartPackageManifest(manifest),
-    manifest,
     source,
-  };
+  });
+  return { bundle, source };
 }

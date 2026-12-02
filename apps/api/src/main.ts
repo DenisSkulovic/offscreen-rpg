@@ -13,11 +13,7 @@ import {
   createStorySnapshotCache,
   readStorySnapshotCacheEnvironment,
 } from '@offscreen/story-engine/stories/read-cache-options';
-import {
-  createDocumentStoreFromEnv,
-  S3DocumentStore,
-} from '@offscreen/documents';
-import { resolveStartupDefaultRules } from './default-rules-startup.js';
+import { refuseLegacyDocumentModes } from './legacy-document-modes.js';
 import { readD08Binding } from './application/config.js';
 import type { FixtureLane } from './application/http/request-lane.js';
 import { startApiWithCustody } from './bootstrap/startup-custody.js';
@@ -25,6 +21,7 @@ import { startApiWithCustody } from './bootstrap/startup-custody.js';
 let startupStage = 'configuration';
 
 async function main() {
+  refuseLegacyDocumentModes(process.env);
   const config = readConfig(process.env);
   const authConfig = readAuthConfig(process.env);
   // Parsed once, before any database allocation; null keeps D08 disabled.
@@ -58,16 +55,6 @@ async function main() {
     createApp: async (cache, closeCache) => {
       startupStage = 'database-connection';
       await database.checkConnection();
-      startupStage = 'document-store';
-      const documentStore = createDocumentStoreFromEnv(process.env);
-      if (documentStore instanceof S3DocumentStore) {
-        await documentStore.requireBucket();
-      }
-      startupStage = 'default-rules';
-      const defaultRules = await resolveStartupDefaultRules(
-        documentStore,
-        process.env,
-      );
       startupStage = 'application-construction';
       return createApp(
         database,
@@ -83,8 +70,6 @@ async function main() {
                 },
               }
             : {}),
-          ...(documentStore ? { documentStore } : {}),
-          ...(defaultRules ? { defaultRules } : {}),
           terminalPairingHmacSecret: authConfig.secret,
           webOwnerHmacSecret: authConfig.secret,
           storytellerExecution: readStorytellerExecution(process.env),

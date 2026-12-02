@@ -6,7 +6,6 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
 import type { IncomingMessage } from 'node:http';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
@@ -21,7 +20,6 @@ import {
   type Database,
 } from '@offscreen/db';
 import { applyMigrations } from '@offscreen/db/migrate';
-import { LocalDocumentStore } from '@offscreen/documents';
 import {
   assertDestructiveSandboxProvisionAllowed,
   buildSandboxDatabaseUrl,
@@ -274,7 +272,6 @@ async function seedInlineListRows(database: Database, ownerId: string) {
 export type PxHost = {
   database: Database;
   runId: string;
-  storage: LocalDocumentStore;
   observer: ServerObserver;
   a: { id: string; cookie: string; tag: string };
   b: { id: string; cookie: string; tag: string };
@@ -531,7 +528,6 @@ export async function withPxHost(
   let databaseClosed = true;
   let childStopped = true;
   let database: Database | undefined;
-  let tempRoot: string | undefined;
   let app: Awaited<ReturnType<typeof createLabApp>> | undefined;
   let web: ChildState | undefined;
   let detach: (() => void) | undefined;
@@ -574,9 +570,6 @@ export async function withPxHost(
     );
     databaseClosed = false;
     database = createDatabase(config, () => {});
-    tempRoot = await mkdtemp(join(tmpdir(), 'px-e1-'));
-    const storage = new LocalDocumentStore(tempRoot);
-
     const utilities = testUtils();
     const strictUtilities = {
       ...utilities,
@@ -599,7 +592,6 @@ export async function withPxHost(
     appClosed = false;
     app = await createLabApp(database, auth, PX_WEB_ORIGIN, {
       databaseConfig: config,
-      documentStore: storage,
       storyAuthority: { mode: 'embedded' },
       webOwnerHmacSecret: FIXTURE_SECRET,
       terminalPairingHmacSecret: FIXTURE_SECRET,
@@ -657,7 +649,6 @@ export async function withPxHost(
     await run({
       database: db,
       runId,
-      storage,
       observer,
       a: { id: userA.id, cookie: cookieA, tag: await bootstrapTag(cookieA) },
       b: { id: userB.id, cookie: cookieB, tag: await bootstrapTag(cookieB) },
@@ -678,7 +669,7 @@ export async function withPxHost(
       cleanupFailures.push(error);
     }
   };
-  const owned = { database, app, web, tempRoot };
+  const owned = { database, app, web };
   await attempt(() => detach?.());
   await attempt(async () => {
     if (owned.web) {
@@ -698,11 +689,6 @@ export async function withPxHost(
     if (owned.database) {
       await owned.database.close();
       databaseClosed = true;
-    }
-  });
-  await attempt(async () => {
-    if (owned.tempRoot) {
-      await rm(owned.tempRoot, { recursive: true, force: true });
     }
   });
   if (created) {

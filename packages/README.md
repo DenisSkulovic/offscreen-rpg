@@ -47,7 +47,6 @@ Physical layout is `packages/<family>/<leaf>/` for every maintained workspace ma
 | | config | [foundation/config](foundation/config/) |
 | | db | [foundation/db](foundation/db/) |
 | | document-versioning | [foundation/document-versioning](foundation/document-versioning/) |
-| | documents | [foundation/documents](foundation/documents/) |
 | | object-storage | [foundation/object-storage](foundation/object-storage/) |
 
 **README-only candidates (no workspace manifest):** [ai/ai-providers](ai/ai-providers/README.md), [ai/model-routing](ai/model-routing/README.md).

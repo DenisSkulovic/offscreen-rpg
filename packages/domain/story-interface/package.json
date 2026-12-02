@@ -62,7 +62,6 @@
     "test": "node --test dist/test/*.test.js"
   },
   "dependencies": {
-    "@offscreen/documents": "workspace:*",
     "@offscreen/game": "workspace:*",
     "zod": "4.6.5"
   },

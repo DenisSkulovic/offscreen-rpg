@@ -107,16 +107,13 @@ These commands were checked against `package.json` files at the inspected revisi
 
 | Command | Where it is defined | What it does for this task |
 | --- | --- | --- |
-| `pnpm --filter @offscreen/documents test` | `packages/foundation/documents/package.json` script `test` (`pnpm run build && node --test test/unit/*.test.mjs`); the workspace includes `packages/*` | Builds `@offscreen/documents` and runs that package's offline unit tests (not the retained benchmark or legacy S3 probe under `verification/`). It takes no author-directory argument. |
-| `pnpm fixture:import -- --store <directory>` | Root `package.json` script `fixture:import` (`node scripts/repo-tools/import-pinned-fixture.mjs`) | Imports the checked-in Seyda Neen world, rule, and start directories into that local document store. Checks the pinned world, rule, and start checksums. Writes `fixture-pin.json` in the store when the three root hashes match. A second run prints the same hashes. |
-| `infra/verification/release-acceptance/content-bootstrap/smoke.sh` | `infra/verification/release-acceptance/content-bootstrap/smoke.sh` | On an already created `offscreen-release` cluster, imports that same fixture into the existing SeaweedFS lab store and reads the three pinned hashes from a second Job. Downstream release and start boundaries are [Integration handoff (BOOT03, TURN02)](kubernetes-content-bootstrap.md#integration-handoff-boot03-turn02). |
-
-`pnpm fixture:import` accepts that one trusted fixture. It writes an operator pin in the store directory the caller names. The pin is not a player catalogue, not an opening candidate, and not a campaign row. A local `fixture-pin.json` is not the shared-cluster Pod proof. That proof is [Kubernetes content bootstrap](kubernetes-content-bootstrap.md).
+| `pnpm --filter @offscreen/content-packages test` | `packages/domain/content-packages/package.json` | Builds `@offscreen/content-packages` and runs offline preparation tests against checked-in `content/` subtrees. Asserts prepared bundles, not persisted manifests. |
+| `infra/verification/release-acceptance/content-bootstrap/smoke.sh` | `infra/verification/release-acceptance/content-bootstrap/smoke.sh` | **Retired (HOR-D02).** Legacy document-store fixture import/read Jobs are no longer wired. |
 
 Refused for authoring validation:
 
 - Root `package.json` does not expose a local Story-mode startup command. Ordinary local play uses `pnpm dev` on the Kubernetes stack. `pnpm --filter @offscreen/chamber start` imports checked-in directories for Chamber only. Neither path validates an arbitrary draft package.
-- `OFFSCREEN_DEFAULT_RULE_SOURCE` is read by [apps/api/src/main.ts](../../apps/api/src/main.ts). When a document store exists, startup imports that directory, or `content/rules/srd-5.2.1-subset` when the variable is unset, and uses the result as the process default rule pin. [Local development](local-development.md#requirements-and-startup) documents the variable. Setting it does not validate a draft, and it does change which rule root the API process pins.
+- `OFFSCREEN_DOCUMENT_STORE`, `OFFSCREEN_DOCUMENT_ROOT`, `OFFSCREEN_DEFAULT_RULE_ROOT_HASH`, and `OFFSCREEN_DEFAULT_RULE_SOURCE` are refused by [apps/api/src/main.ts](../../apps/api/src/main.ts) before resource allocation (HOR-D02).
 - `pnpm wiki:content-health` exists in the root `package.json`. It checks maintained wiki pages. It does not import a game content package.
 
 Target-only, with no supported command in `package.json`:

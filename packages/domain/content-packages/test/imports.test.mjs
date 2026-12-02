@@ -4,20 +4,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { LocalDocumentStore } from '@offscreen/documents';
 import {
-  importRulePackageDirectory,
-  importStartPackageDirectory,
-  importWorldPackage,
-  importWorldPackageDirectory,
+  prepareRulePackageDirectory,
+  prepareStartPackageDirectory,
+  prepareWorldPackage,
+  prepareWorldPackageDirectory,
   maximumWorldImportFileBytes,
 } from '../dist/index.js';
 
-test('provider-free world import preserves authored pages and exposes section metadata', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'offscreen-world-import-'));
-  const store = new LocalDocumentStore(root);
+test('provider-free world preparation preserves authored pages and exposes section metadata', async () => {
   const worldId = randomUUID();
-  const imported = await importWorldPackage(store, {
+  const prepared = await prepareWorldPackage({
     worldId,
     operationId: randomUUID(),
     title: 'The Glass Sea',
@@ -33,26 +30,23 @@ test('provider-free world import preserves authored pages and exposes section me
       },
     ],
   });
-  assert.equal(imported.manifest.entries.length, 2);
+  assert.equal(prepared.bundle.entries.length, 2);
   assert.equal(
-    imported.manifest.orientationDocumentId,
-    imported.manifest.entries.find((entry) => entry.path === 'WORLD.md')
+    prepared.bundle.orientationDocumentId,
+    prepared.bundle.entries.find((entry) => entry.path === 'WORLD.md')
       ?.documentId,
   );
-  const history = imported.manifest.entries.find(
+  const history = prepared.bundle.entries.find(
     (entry) => entry.path === 'history/first-tide.md',
   );
   assert.ok(history);
   assert.deepEqual(history?.sections, [
     { heading: 'The First Tide', level: 1, line: 1 },
   ]);
-  assert.equal(
-    (await store.readDocument(history.objectHash)).body,
-    '# The First Tide\n\nThe mirrors learned to remember rain.',
-  );
+  assert.match(history.body, /mirrors learned to remember rain/);
 });
 
-test('local world directory import is bounded and reports ignored files', async () => {
+test('local world directory preparation is bounded and reports ignored files', async () => {
   const root = await mkdtemp(join(tmpdir(), 'offscreen-world-directory-'));
   const source = join(root, 'authored-world');
   await mkdir(join(source, 'places'), { recursive: true });
@@ -65,25 +59,21 @@ test('local world directory import is bounded and reports ignored files', async 
     '# Tower\n\nIt has no doors.',
   );
   await writeFile(join(source, 'map.png'), 'not imported');
-  const store = new LocalDocumentStore(join(root, 'store'));
-  const imported = await importWorldPackageDirectory(store, {
+  const prepared = await prepareWorldPackageDirectory({
     sourceDirectory: source,
     worldId: randomUUID(),
     operationId: randomUUID(),
     title: 'Small World',
   });
-  assert.deepEqual(imported.ignoredPaths, ['map.png']);
+  assert.deepEqual(prepared.ignoredPaths, ['map.png']);
   assert.deepEqual(
-    imported.manifest.entries.map((entry) => entry.path).sort(),
+    prepared.bundle.entries.map((entry) => entry.path).sort(),
     ['places/tower.md', 'WORLD.md'].sort(),
   );
 });
 
-test('default rule source imports focused Markdown pages without inference', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'offscreen-default-rules-'));
-  const store = new LocalDocumentStore(root);
-  const imported = await importRulePackageDirectory(
-    store,
+test('default rule source prepares focused Markdown pages without inference', async () => {
+  const prepared = await prepareRulePackageDirectory(
     join(
       import.meta.dirname,
       '..',
@@ -94,23 +84,20 @@ test('default rule source imports focused Markdown pages without inference', asy
       'srd-5.2.1-subset',
     ),
   );
-  assert.equal(imported.manifest.entries.length, 7);
-  assert.deepEqual(imported.manifest.engine, {
+  assert.equal(prepared.bundle.entries.length, 7);
+  assert.deepEqual(prepared.bundle.engine, {
     adapterId: 'srd-5.2.1-subset',
     adapterVersion: 1,
   });
-  const checks = imported.manifest.entries.find(
+  const checks = prepared.bundle.entries.find(
     (entry) => entry.path === 'checks/ability-checks.md',
   );
   assert.ok(checks?.topics.includes('ability-check'));
   assert.ok(checks && checks.sourceBytes < 4096);
-  assert.match(
-    (await store.readDocument(checks.objectHash)).body,
-    /d20 \+ ability modifier/,
-  );
+  assert.match(checks.body, /d20 \+ ability modifier/);
 });
 
-test('start package directory import preserves authored activation boundaries', async () => {
+test('start package directory preparation preserves authored activation boundaries', async () => {
   const root = await mkdtemp(join(tmpdir(), 'offscreen-start-import-'));
   const source = join(root, 'source');
   await mkdir(join(source, 'possibilities'), { recursive: true });
@@ -187,36 +174,30 @@ test('start package directory import preserves authored activation boundaries', 
       ],
     }),
   );
-  const store = new LocalDocumentStore(join(root, 'store'));
-  const imported = await importStartPackageDirectory(store, source);
-  assert.equal(imported.manifest.startPackageId, startPackageId);
+  const prepared = await prepareStartPackageDirectory(source);
+  assert.equal(prepared.bundle.startPackageId, startPackageId);
   assert.deepEqual(
-    imported.manifest.entries.map((entry) => [entry.path, entry.activation]),
+    prepared.bundle.entries.map((entry) => [entry.path, entry.activation]),
     [
       ['obligations/tide.json', 'executable-obligation'],
       ['possibilities/bloom.md', 'private-possibility'],
       ['START.md', 'initial-canon'],
     ],
   );
-  const obligation = imported.manifest.entries.find(
+  const obligation = prepared.bundle.entries.find(
     (entry) => entry.path === 'obligations/tide.json',
   );
-  assert.ok(obligation);
-  const obligationData = (
-    await store.readStructuredDocument(obligation.objectHash)
-  ).data;
-  assert.equal(obligationData.version, 1);
-  assert.equal(obligationData.obligation.due.gameSecond, 12);
-  assert.equal(obligationData.obligation.consequence.condition.id, 'high-tide');
+  assert.ok(obligation && 'data' in obligation);
+  assert.equal(obligation.data.version, 1);
+  assert.equal(obligation.data.obligation.due.gameSecond, 12);
+  assert.equal(obligation.data.obligation.consequence.condition.id, 'high-tide');
 });
 
-test('world import rejects symlink, traversal, duplicate paths, missing orientation and oversize files', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'offscreen-world-negative-'));
-  const store = new LocalDocumentStore(join(root, 'store'));
+test('world preparation rejects symlink, traversal, duplicate paths, missing orientation and oversize files', async () => {
   const worldId = randomUUID();
   const operationId = randomUUID();
   await assert.rejects(
-    importWorldPackage(store, {
+    prepareWorldPackage({
       worldId,
       operationId,
       title: 'Missing orientation',
@@ -225,7 +206,7 @@ test('world import rejects symlink, traversal, duplicate paths, missing orientat
     /WORLD.md/,
   );
   await assert.rejects(
-    importWorldPackage(store, {
+    prepareWorldPackage({
       worldId,
       operationId,
       title: 'Duplicate',
@@ -238,7 +219,7 @@ test('world import rejects symlink, traversal, duplicate paths, missing orientat
     /unique after normalization/,
   );
   await assert.rejects(
-    importWorldPackage(store, {
+    prepareWorldPackage({
       worldId,
       operationId,
       title: 'Traversal',
@@ -247,7 +228,7 @@ test('world import rejects symlink, traversal, duplicate paths, missing orientat
     /cannot traverse/,
   );
   await assert.rejects(
-    importWorldPackage(store, {
+    prepareWorldPackage({
       worldId,
       operationId,
       title: 'Oversize',
@@ -260,12 +241,13 @@ test('world import rejects symlink, traversal, duplicate paths, missing orientat
     }),
     /size limit/,
   );
+  const root = await mkdtemp(join(tmpdir(), 'offscreen-world-negative-'));
   const source = join(root, 'linked');
   await mkdir(source, { recursive: true });
   await writeFile(join(source, 'WORLD.md'), '# Linked\n');
   await symlink(join(source, 'WORLD.md'), join(source, 'alias.md'));
   await assert.rejects(
-    importWorldPackageDirectory(store, {
+    prepareWorldPackageDirectory({
       sourceDirectory: source,
       worldId,
       operationId,
@@ -275,7 +257,7 @@ test('world import rejects symlink, traversal, duplicate paths, missing orientat
   );
 });
 
-test('rule import rejects an invalid license', async () => {
+test('rule preparation rejects an invalid license', async () => {
   const root = await mkdtemp(join(tmpdir(), 'offscreen-rule-license-'));
   const source = join(root, 'rules');
   await mkdir(source, { recursive: true });
@@ -296,9 +278,5 @@ test('rule import rejects an invalid license', async () => {
       pages: [{ path: 'RULES.md', topics: ['orientation'] }],
     }),
   );
-  const store = new LocalDocumentStore(join(root, 'store'));
-  await assert.rejects(
-    importRulePackageDirectory(store, source),
-    /url|invalid/i,
-  );
+  await assert.rejects(prepareRulePackageDirectory(source), /url|invalid/i);
 });

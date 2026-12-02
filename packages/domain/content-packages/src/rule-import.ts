@@ -1,17 +1,12 @@
 import { z } from 'zod';
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import { isAbsolute, relative, resolve } from 'node:path';
-import {
-  canonicalDocumentSchema,
-  logicalDocumentPathSchema,
-  rulePackageManifestSchema,
-} from '@offscreen/documents';
-import type { DocumentStore } from '@offscreen/documents';
+import { logicalDocumentPathSchema, preparedRulePackageSchema } from './source-schema.js';
 import {
   markdownSections,
   markdownTitle,
   stableNamespacedDocumentId,
-} from '@offscreen/documents';
+} from './markdown-metadata.js';
 
 export const maximumRuleImportFiles = 256;
 export const maximumRuleImportFileBytes = 512 * 1024;
@@ -61,8 +56,7 @@ export const rulePackageSourceSchema = z.strictObject({
     .max(maximumRuleImportFiles),
 });
 
-export async function importRulePackage(
-  storage: DocumentStore,
+export async function prepareRulePackage(
   input: z.input<typeof rulePackageImportSchema>,
 ) {
   const request = rulePackageImportSchema.parse(input);
@@ -100,25 +94,13 @@ export async function importRulePackage(
     const kind = orientation
       ? ('orientation' as const)
       : ('rule-reference' as const);
-    const document = canonicalDocumentSchema.parse({
-      format: 'offscreen.document.v1',
-      envelope: {
-        documentId,
-        kind,
-        schemaVersion: 1,
-        revision: 1,
-        authority: 'source',
-        visibility: 'player-known',
-        sources: [],
-      },
-      title: markdownTitle(file.path, file.content),
-      body: file.content,
-    });
+    const title = markdownTitle(file.path, file.content);
     entries.push({
       documentId,
-      revision: 1,
+      revision: 1 as const,
       path: file.path,
-      objectHash: await storage.putDocument(document),
+      title,
+      body: file.content,
       kind,
       authority: 'source' as const,
       visibility: 'player-known' as const,
@@ -132,28 +114,20 @@ export async function importRulePackage(
   }
   const orientation = entries[orientationIndex];
   if (!orientation) {throw new Error('Rule orientation was not imported');}
-  const manifest = rulePackageManifestSchema.parse({
-    format: 'offscreen.rule-package-manifest.v1',
+  const bundle = preparedRulePackageSchema.parse({
+    format: 'offscreen.prepared-rule-package.v1',
     ruleSetId: request.ruleSetId,
     title: request.title,
-    revision: 1,
-    previousRootHash: null,
     authorOperationId: request.operationId,
     orientationDocumentId: orientation.documentId,
     engine: request.engine,
     license: request.license,
     entries: entries.sort((left, right) => left.path.localeCompare(right.path)),
   });
-  return {
-    rootHash: await storage.putRulePackageManifest(manifest),
-    manifest,
-  };
+  return { bundle };
 }
 
-export async function importRulePackageDirectory(
-  storage: DocumentStore,
-  sourceDirectory: string,
-) {
+export async function prepareRulePackageDirectory(sourceDirectory: string) {
   const root = await realpath(resolve(sourceDirectory));
   const descriptorPath = resolve(root, 'rule-package.json');
   const descriptorMetadata = await lstat(descriptorPath);
@@ -190,7 +164,7 @@ export async function importRulePackageDirectory(
       content: new TextDecoder('utf-8', { fatal: true }).decode(bytes),
     });
   }
-  const imported = await importRulePackage(storage, {
+  const prepared = await prepareRulePackage({
     ruleSetId: descriptor.ruleSetId,
     operationId: descriptor.authorOperationId,
     title: descriptor.title,
@@ -198,5 +172,5 @@ export async function importRulePackageDirectory(
     license: descriptor.license,
     files,
   });
-  return { ...imported, source: descriptor };
+  return { ...prepared, source: descriptor };
 }

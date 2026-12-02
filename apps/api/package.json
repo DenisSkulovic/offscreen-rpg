@@ -45,7 +45,6 @@
     "@offscreen/game-authority-protocol": "workspace:*",
     "@offscreen/usage-policy": "workspace:*",
     "@offscreen/db": "workspace:*",
-    "@offscreen/documents": "workspace:*",
     "@offscreen/game-authority": "workspace:*",
     "@offscreen/identity-interface": "workspace:*",
     "@offscreen/identity-persistence": "workspace:*",

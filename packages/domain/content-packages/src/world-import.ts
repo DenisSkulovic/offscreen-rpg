@@ -2,19 +2,17 @@ import { lstat, readdir, readFile, realpath } from 'node:fs/promises';
 import { extname, isAbsolute, relative, resolve } from 'node:path';
 import { z } from 'zod';
 import {
-  canonicalDocumentSchema,
   documentAuthoritySchema,
   documentVisibilitySchema,
   logicalDocumentPathSchema,
+  preparedWorldPackageSchema,
   worldPackageDocumentKindSchema,
-  worldPackageManifestSchema,
-} from '@offscreen/documents';
-import type { DocumentStore } from '@offscreen/documents';
+} from './source-schema.js';
 import {
   markdownSections,
   markdownTitle,
   stableNamespacedDocumentId,
-} from '@offscreen/documents';
+} from './markdown-metadata.js';
 
 export const maximumWorldImportFiles = 256;
 export const maximumWorldImportFileBytes = 512 * 1024;
@@ -47,8 +45,7 @@ function normalizeImportPath(path: string) {
   return logicalDocumentPathSchema.parse(normalized);
 }
 
-export async function importWorldPackage(
-  storage: DocumentStore,
+export async function prepareWorldPackage(
   input: z.input<typeof worldPackageImportSchema>,
 ) {
   const request = worldPackageImportSchema.parse(input);
@@ -92,25 +89,19 @@ export async function importWorldPackage(
     const kind = orientation ? ('orientation' as const) : (file.kind ?? 'lore');
     const authority = file.authority ?? 'canon';
     const visibility = file.visibility ?? 'player-known';
-    const document = canonicalDocumentSchema.parse({
-      format: 'offscreen.document.v1',
-      envelope: {
-        documentId,
-        kind,
-        schemaVersion: 1,
-        revision: 1,
-        authority,
-        visibility,
-        sources: [],
-      },
-      title: file.title ?? markdownTitle(file.path, file.content),
-      body: file.content,
-    });
+    const title = file.title ?? markdownTitle(file.path, file.content);
+    if (title.length < 1 || title.length > 240) {
+      throw new Error('World document title exceeds its size limit');
+    }
+    if (file.content.length > 512 * 1024) {
+      throw new Error('World document body exceeds its size limit');
+    }
     entries.push({
       documentId,
-      revision: 1,
+      revision: 1 as const,
       path: file.path,
-      objectHash: await storage.putDocument(document),
+      title,
+      body: file.content,
       kind,
       authority,
       visibility,
@@ -120,20 +111,15 @@ export async function importWorldPackage(
   }
   const orientation = entries[orientationIndex];
   if (!orientation) {throw new Error('World orientation was not imported');}
-  const manifest = worldPackageManifestSchema.parse({
-    format: 'offscreen.world-package-manifest.v1',
+  const bundle = preparedWorldPackageSchema.parse({
+    format: 'offscreen.prepared-world-package.v1',
     worldId: request.worldId,
     title: request.title,
-    revision: 1,
-    previousRootHash: null,
     authorOperationId: request.operationId,
     orientationDocumentId: orientation.documentId,
     entries: entries.sort((left, right) => left.path.localeCompare(right.path)),
   });
-  return {
-    rootHash: await storage.putWorldPackageManifest(manifest),
-    manifest,
-  };
+  return { bundle };
 }
 
 function assertWithinRoot(root: string, candidate: string) {
@@ -198,17 +184,16 @@ export async function readWorldImportDirectory(sourceDirectory: string) {
   return { files, ignoredPaths };
 }
 
-export async function importWorldPackageDirectory(
-  storage: DocumentStore,
+export async function prepareWorldPackageDirectory(
   input: Omit<z.input<typeof worldPackageImportSchema>, 'files'> & {
     sourceDirectory: string;
   },
 ) {
   const { sourceDirectory, ...request } = input;
   const discovered = await readWorldImportDirectory(sourceDirectory);
-  const imported = await importWorldPackage(storage, {
+  const prepared = await prepareWorldPackage({
     ...request,
     files: discovered.files,
   });
-  return { ...imported, ignoredPaths: discovered.ignoredPaths };
+  return { ...prepared, ignoredPaths: discovered.ignoredPaths };
 }

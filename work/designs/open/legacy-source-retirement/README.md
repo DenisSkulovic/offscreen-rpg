@@ -110,3 +110,22 @@ Prepare source-grounded current topology and preliminary full-tree inventory; id
 **Objective:** organize `@offscreen/documents` offline tests by responsibility; isolate expensive benchmark and legacy network-dependent ENG05 S3 probe without changing production semantics.
 
 **Integrated on main** under the same bounded owner exception. Sixteen production TypeScript files unchanged. Eleven `test/unit/*.test.mjs` files (58 scenarios); ordinary discovery `node --test test/unit/*.test.mjs` after `tsc`. Retained `verification/bench/library-v2.bench.mjs` (1 scenario; `canonicalBytesForNewNodes` byte metric misleading) and `verification/legacy/s3-store-probe.mjs` (2 network scenarios; **not authorized** for routine execution, no npm script). Added `t.after` cleanup for disposable `mkdtemp` roots in offline filesystem tests. Reconciled `docs/runbooks/content-package-authoring.md` test-script citation. **Not run:** install, package test, benchmark, legacy probe, live S3.
+
+### Documents legacy persistence retirement (HOR-D02, 2026-12-02)
+
+**Objective:** retire `@offscreen/documents` and all executable document-store wiring; keep authored source preparation in `@offscreen/content-packages`; preserve Document Versioning, Library, Object Storage, Cache, migrations, and `content/` assets unchanged.
+
+**Disposition**
+
+| Workspace / surface | Disposition |
+| --- | --- |
+| `packages/foundation/documents` | **RETIRED** — full workspace deleted |
+| `@offscreen/content-packages` import → store | **REPLACED** — `prepareWorldPackage`, `prepareRulePackage`, `prepareStartPackageDirectory` return validated bundles only |
+| API `OFFSCREEN_DOCUMENT_*` / default rules startup | **RETIRED** — refused before resource allocation |
+| Legacy fixture import/read/Turn03 pin verifier | **RETIRED** |
+| Twelve Documents-dependent api-integration tests/helpers | **RETIRED** |
+| Recovery codec provenance | Git baseline **`efcdb3844f999ef393e56c1edc294c33af402989`** (parent of retirement commit) |
+
+**Not relocated:** storage engine, library trie, cache codecs, scene checkpoint schemas, or canonical persistence codecs (historical recovery refs only).
+
+**Evidence:** focused Content Packages tests when local deps permit; `git diff --check`; zero remaining tracked imports of `@offscreen/documents` in executable surfaces.

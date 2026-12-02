@@ -35,7 +35,7 @@ test('Game Authority, Worker and Web closures keep their runtime workspace depen
     'apps/game-authority',
   );
   assert.ok(gameAuthority.includes('packages/story-engine'));
-  assert.ok(gameAuthority.includes('packages/foundation/documents'));
+  assert.equal(gameAuthority.includes('packages/foundation/documents'), false);
   assert.equal(gameAuthority.includes('packages/platform/lab-support'), false);
   assert.equal(gameAuthority.includes('packages/lab-interface'), false);
 
@@ -52,7 +52,6 @@ test('Game Authority, Worker and Web closures keep their runtime workspace depen
     'apps/web',
     'packages/domain/admin-interface',
     'packages/foundation/cache',
-    'packages/foundation/documents',
     'packages/game',
     'packages/platform/identity-interface',
     'packages/lab-interface',
