@@ -22,6 +22,10 @@ Updated judgment of engineering effort and integration risk, not measured code c
 | Module renewal and human navigation | 0% | 100% | `□□□□□□□□□□□□□□□□□□□□` Existing craft policy is useful but no new sweep or module acceptance |
 | **Overall** | **~10%** | **~90%** | `■■□□□□□□□□□□□□□□□□□□` Expanded scope, weights 35/20/15/30 (retirement/tooling/migration/renewal); weighted 8%, rounded to 10% |
 
+## API discoverability
+
+Added to the programme by the owner: a source-grounded route inventory during D02, then a maintained OpenAPI specification and local interactive explorer after retirement under D01. Both remain unstarted; the previously inspected API package uses NestJS and the manual route guide, with no tracked Swagger/OpenAPI integration at `aa17c903c2c5818d074931d1bc693efc624244a2`. Scope and dependencies remain to be selected after consolidation and retirement. Overall ~10% remains a rough rounded estimate with existing ±20-point uncertainty; existing effort weights are provisional and will be recalibrated once the new tooling scope is sized. No measured endpoint coverage or construction progress claimed.
+
 ## At a glance
 
 | Outcome | Standing |
@@ -30,6 +34,7 @@ Updated judgment of engineering effort and integration risk, not measured code c
 | Human-readable standard | D01 E1 proposed decision recorded; exact settings not ratified |
 | Automatic reformat | Held until ratification, final pipeline proof and overlapping branches settle |
 | Cursor module batches | Held until formatting migration lands on main |
+| API surface inventory and explorer | Planned; inventory during D02, tooling held until retirement and commission |
 | Human ownership | Not demonstrated |
 
 ```mermaid

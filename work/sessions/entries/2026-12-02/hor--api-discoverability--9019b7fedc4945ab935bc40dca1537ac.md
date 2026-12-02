@@ -1,0 +1,3 @@
+# HOR | API discoverability
+
+2026-12-02. Owner adds API surface discovery and permanent interactive API reference to Human Ownership Renewal. At inspected published main `aa17c903c2c5818d074931d1bc693efc624244a2`, the API manifest uses NestJS without @nestjs/swagger; tracked tree has no Swagger/OpenAPI integration and the API README is a manual route guide. D02 will census actual source registrations and consumers before removal; D01 will own a bounded post-retirement OpenAPI/local explorer tooling Change. Prefer Scalar or Swagger UI after compatibility investigation. No construction, dependency install, route activation, live verification or change to the development freeze. Consolidation may advance main; refresh actual sources before inventory.
