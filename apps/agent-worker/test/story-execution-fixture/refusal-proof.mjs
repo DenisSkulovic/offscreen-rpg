@@ -118,3 +118,37 @@ export async function rollbackOf(subject, Rollback) {
     error.cause instanceof Rollback
   );
 }
+
+const SAFE_TOKEN = /^[a-z][a-z0-9-]{0,40}$/;
+const token = (v) =>
+  typeof v === 'string' && SAFE_TOKEN.test(v) ? v : 'other';
+
+/**
+ * Same acceptance predicate as `rollbackOf`, plus a finite, safe observed-outcome vocabulary for a failed
+ * assertion label: `rollback`, `rollback-wrapped`, `resolved`, `refusal:<reason>`, `refusal-wrapped:<reason>`,
+ * `database-error:<category>` or `unexpected`. Reasons and categories are the owning typed codes, reduced to a safe
+ * token; no message, name, stack, payload or cause walking is ever reported.
+ */
+export async function rollbackOutcome(subject, Rollback) {
+  const { kind, error } = await outcomeOf(subject);
+  if (kind === 'resolved')
+    return Object.freeze({ ok: false, outcome: 'resolved' });
+  if (typeof Rollback !== 'function')
+    return Object.freeze({ ok: false, outcome: 'unexpected' });
+  if (error instanceof Rollback)
+    return Object.freeze({ ok: true, outcome: 'rollback' });
+  if (error instanceof DatabaseTransactionError) {
+    if (error.category === 'application' && error.cause instanceof Rollback)
+      return Object.freeze({ ok: true, outcome: 'rollback-wrapped' });
+    return Object.freeze({
+      ok: false,
+      outcome: `database-error:${token(error.category)}`,
+    });
+  }
+  if (error instanceof CustodyRefusal)
+    return Object.freeze({
+      ok: false,
+      outcome: `refusal:${token(error.reason)}`,
+    });
+  return Object.freeze({ ok: false, outcome: 'unexpected' });
+}
