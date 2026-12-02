@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import test from 'node:test';
-import { DatabaseTransactionError } from '@offscreen/db';
+import { DatabaseTransactionError, type Database } from '@offscreen/db';
 import { resolveEffectiveUsagePolicy } from '@offscreen/usage-policy/usage-policy-resolution';
 import {
   assessOwnerGrantAvailability,
@@ -1840,4 +1840,120 @@ test('every expected catalog read is required: positive transcript queries each 
   for (const kind of EXPECTED_ORDER) {
     assert.equal(harness.recorded.filter((entry) => entry.kind === kind).length, 1, kind);
   }
+});
+
+// ---- IF-E1-24: protected-session refusal survives the REAL database error classifier ----
+// The real db transaction wrapper rolls back and rethrows classifyDatabaseError(error) (an application-category DatabaseTransactionError whose
+// cause is the original exception). The fake transaction above propagates callback exceptions directly, which concealed that seam. This
+// wrapper passes the callback exception through the compiled classifier exactly as db/src/transaction/attempt.ts does. SQL semantics NOT RUN.
+
+const dbErrors = nodeRequire(
+  path.resolve(__dirname, '../../../../db/dist/src/transaction/errors.js'),
+) as { classifyDatabaseError: (error: unknown) => DatabaseTransactionError };
+
+function classifyingDatabase(
+  transcript: Transcript,
+  captured: { thrown: unknown[] } = { thrown: [] },
+) {
+  const harness = fakeDatabase(transcript);
+  const database = {
+    transaction: async (policy: unknown, fn: (t: unknown) => Promise<unknown>) => {
+      try {
+        return await (harness.database.transaction as (p: unknown, f: (t: unknown) => Promise<unknown>) => Promise<unknown>)(policy, fn);
+      } catch (error) {
+        const classified = dbErrors.classifyDatabaseError(error);
+        captured.thrown.push(error);
+        throw classified;
+      }
+    },
+  } as unknown as Pick<Database, 'transaction'>;
+  return { database, harness, captured };
+}
+
+async function driveClassified(role: Role, mutate: (t: Transcript) => void = () => undefined) {
+  const transcript = positiveTranscript(role, TARGET);
+  mutate(transcript);
+  const wrapped = classifyingDatabase(transcript);
+  const store = createCustodyStore(wrapped.database, trustedAuthority(role));
+  let calls = 0;
+  const result = await store.runLocked('inspectOperation', 'inspection', async () => {
+    calls += 1;
+    return 'reached';
+  });
+  return { result, calls, wrapped };
+}
+
+const plantUserName = (t: Transcript) =>
+  patchRows(t, 'columns', (rows) =>
+    rows.map((row) => (row.nspname === 'public' && row.relname === 'user' && row.attname === 'name' ? { ...row, sel: true } : row)),
+  );
+
+for (const role of ROLES) {
+  test(`IF-E1-24 ${role}: positive baseline through the real classifier reaches the callback once`, async () => {
+    const outcome = await driveClassified(role);
+    assert.deepEqual(outcome.result, { kind: 'ok', value: 'reached' });
+    assert.equal(outcome.calls, 1);
+    assert.equal(outcome.wrapped.captured.thrown.length, 0);
+  });
+
+  test(`IF-E1-24 ${role}: excessive public.user.name SELECT is refused not-authorized with zero callbacks after real classification`, async () => {
+    const outcome = await driveClassified(role, plantUserName);
+    const thrown = outcome.wrapped.captured.thrown;
+    assert.equal(thrown.length, 1, 'the refusal crossed the real classifier exactly once');
+    const classified = dbErrors.classifyDatabaseError(thrown[0]);
+    assert.ok(classified instanceof DatabaseTransactionError);
+    assert.equal(classified.category, 'application', 'wrapped as application-category, cause = original refusal');
+    assert.deepEqual(
+      { kind: outcome.result.kind, code: (outcome.result as { code?: string }).code, calls: outcome.calls },
+      { kind: 'refused', code: 'not-authorized', calls: 0 },
+    );
+  });
+}
+
+test('IF-E1-24 wrapped refusal mapping is exact: lookalikes, deeper causes, unrelated and transport failures keep their mappings', async () => {
+  const grabRefusal = async () => {
+    const outcome = await driveClassified('runtime', plantUserName);
+    return outcome.wrapped.captured.thrown[0] as Error;
+  };
+  const refusal = await grabRefusal();
+  const run = async (thrownByTransaction: unknown) => {
+    const store = createCustodyStore(
+      {
+        transaction: async () => {
+          throw thrownByTransaction;
+        },
+      },
+      trustedAuthority('runtime'),
+    );
+    let calls = 0;
+    const result = await store.runLocked('inspectOperation', 'inspection', async () => {
+      calls += 1;
+      return 1;
+    });
+    return { result, calls };
+  };
+  const expectRefused = (r: Awaited<ReturnType<typeof run>>, code: string, label: string) =>
+    assert.deepEqual({ ...r.result, calls: r.calls }, { kind: 'refused', code, calls: 0 }, label);
+
+  expectRefused(await run(refusal), 'not-authorized', 'direct refusal');
+  expectRefused(await run(new DatabaseTransactionError('application', 'wrapped', refusal)), 'not-authorized', 'immediate cause');
+  expectRefused(
+    await run(new DatabaseTransactionError('application', 'wrapped', Object.assign(new Error('x'), { name: refusal.name, message: refusal.message }))),
+    'invalid-state',
+    'message/name lookalike is not matched',
+  );
+  expectRefused(
+    await run(new DatabaseTransactionError('application', 'outer', new DatabaseTransactionError('application', 'inner', refusal))),
+    'invalid-state',
+    'no arbitrary cause traversal',
+  );
+  expectRefused(await run(new DatabaseTransactionError('application', 'unrelated', new Error('boom'))), 'invalid-state', 'unrelated application failure');
+  expectRefused(await run(new DatabaseTransactionError('constraint', 'wrapped', refusal)), 'invalid-state', 'non-application category is not rewritten');
+  expectRefused(await run(new DatabaseTransactionError('unavailable', 'down', refusal)), 'db-unavailable', 'unavailable keeps precedence mapping');
+  expectRefused(await run(new DatabaseTransactionError('unavailable', 'down')), 'db-unavailable', 'unavailable');
+  expectRefused(await run(new DatabaseTransactionError('timeout', 'slow')), 'db-unavailable', 'timeout');
+  const unknown = await run(new DatabaseTransactionError('commit-unknown', 'ambiguous'));
+  assert.deepEqual(unknown.result, { kind: 'unknown', code: 'commit-unknown' });
+  const classifiedUnavailable = await run(dbErrors.classifyDatabaseError(Object.assign(new Error('conn'), { code: '08006' })));
+  expectRefused(classifiedUnavailable, 'db-unavailable', 'real-classified connection failure');
 });
