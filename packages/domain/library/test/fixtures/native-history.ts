@@ -14,6 +14,7 @@ import { DatabaseTransactionError } from '@offscreen/db';
 import { nativeWritePolicy } from './native-policy.js';
 import type { KnowledgeView, MissionScope, UUID } from '@offscreen/library/contracts';
 import { LibraryError } from '@offscreen/library/server';
+import { nativeErrorCode as errorCode } from './native-errors.js';
 import type { ComposeFixtureInput, ComposeFixtureResult } from './composition.js';
 import type { MixedSuccessorScenario, NamespaceSwapScenario, OpeningNamespaceSwapScenario, SubstitutionScenario } from './native-seeds.js';
 import type { BodyTerminalComparison, OriginLedger } from './native-observations.js';
@@ -334,16 +335,12 @@ async function suppressedRun(
     await runFixtureInvocation(caseId, () => op(composed));
   } catch (error) {
     code =
-      error instanceof DatabaseTransactionError ? `db:${String(error.category)}` : errorCode(error);
+      errorCode(error);
   }
   controller.assertTriggered();
   return code;
 }
 
-function errorCode(error: unknown): string {
-  if (error instanceof LibraryError) return error.code;
-  return error instanceof Error ? error.name : 'unknown';
-}
 
 async function refusalOf(run: () => Promise<unknown>): Promise<string> {
   try {

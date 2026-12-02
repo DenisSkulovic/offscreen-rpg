@@ -12,6 +12,7 @@
 import { createHash } from 'node:crypto';
 import { DatabaseTransactionError } from '@offscreen/db';
 import { LibraryError } from '@offscreen/library/server';
+import { nativeErrorCode as errorCode } from './native-errors.js';
 import type { ComposeFixtureResult } from './composition.js';
 import { runFixtureInvocation } from './composition.js';
 import { createFiniteBarrierController } from './fault-controller.js';
@@ -124,11 +125,6 @@ const route = (
   action: 'pause' | 'suppress-ack' = 'pause', requiresBodyTerminal = false,
 ): NativeBarrierRoute => ({ policyName, ordinal, edge, action, requiresBodyTerminal });
 
-function errorCode(e: unknown): string {
-  if (e instanceof LibraryError) return e.code;
-  if (e instanceof DatabaseTransactionError) return `db:${String(e.category)}`;
-  return e instanceof Error ? e.name : 'unknown';
-}
 async function refusalOf(run: () => Promise<unknown>): Promise<string> {
   try { await run(); return 'no-refusal'; } catch (e) { return errorCode(e); }
 }

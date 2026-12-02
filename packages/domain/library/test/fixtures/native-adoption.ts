@@ -18,6 +18,7 @@ import type { Transaction } from '@offscreen/db';
 import { nativeWritePolicy } from './native-policy.js';
 import type { MissionScope, PreparedRef, ResultRef } from '@offscreen/library/contracts';
 import { LibraryError } from '@offscreen/library/server';
+import { nativeErrorCode as errorCode, nativeDbCategory as dbCategory } from './native-errors.js';
 import type { ComposeFixtureInput, ComposeFixtureResult } from './composition.js';
 import { canonicalKnowledgeViewText } from './canonical.js';
 import type { SeedLifecycle, AdoptionScenario } from './native-seeds.js';
@@ -121,22 +122,6 @@ function causeChain(e: unknown): unknown[] {
   }
   return out;
 }
-/** The managed transaction (@offscreen/db classifyDatabaseError) wraps any NON-database callback error as
- *  DatabaseTransactionError('application', cause = original); a LibraryError thrown inside the caller therefore reaches the
- *  test as `db:application` whose cause chain carries it. The public library code is recovered from that chain. */
-function errorCode(e: unknown): string {
-  if (e instanceof LibraryError) return e.code;
-  if (e instanceof DatabaseTransactionError) {
-    if (e.category === 'application') {
-      const inner = causeChain(e).find((x) => x instanceof LibraryError);
-      if (inner instanceof LibraryError) return inner.code;
-    }
-    return `db:${String(e.category)}`;
-  }
-  return e instanceof Error ? e.name : 'unknown';
-}
-/** Typed database category of the error as thrown by the managed transaction ('none' when it is not a DatabaseTransactionError). */
-const dbCategory = (e: unknown): string => (e instanceof DatabaseTransactionError ? String(e.category) : 'none');
 const isFixtureFault = (x: unknown): boolean =>
   x === FIXTURE_PUBLICATION_ROLLBACK_FAULT || (x instanceof Error && x.message === FIXTURE_PUBLICATION_ROLLBACK_FAULT.message);
 const sha = (v: unknown): string => createHash('sha256').update(JSON.stringify(v)).digest('hex');

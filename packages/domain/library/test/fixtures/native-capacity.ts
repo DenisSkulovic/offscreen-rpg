@@ -14,6 +14,7 @@
  */
 import { DatabaseTransactionError } from '@offscreen/db';
 import { LibraryError } from '@offscreen/library/server';
+import { nativeErrorCode as errorCode } from './native-errors.js';
 import { ROW_COLUMNS, measureRowBytes, rowCap } from '../../dist/internal/row-accounting.js';
 import type { ComposeFixtureResult } from './composition.js';
 import { runFixtureInvocation } from './composition.js';
@@ -260,11 +261,6 @@ const FIRST_RESERVE: NativeBarrierRoute = {
   policyName: 'library.mutation', ordinal: NATIVE_ORDINALS.firstPublic.reserve, edge: 'before', action: 'pause',
 };
 
-function errorCode(e: unknown): string {
-  if (e instanceof LibraryError) return e.code;
-  if (e instanceof DatabaseTransactionError) return `db:${String(e.category)}`;
-  return e instanceof Error ? e.name : 'unknown';
-}
 async function refusalOf(run: () => Promise<unknown>): Promise<string> {
   try { await run(); return 'no-refusal'; } catch (e) { return errorCode(e); }
 }
