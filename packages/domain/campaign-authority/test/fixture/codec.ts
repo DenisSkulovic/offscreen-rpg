@@ -109,23 +109,26 @@ const readAllowlist = (v: unknown): readonly KeyEntry[] => {
   return out;
 };
 
-// ---- revision tuple: revisionId = SHA256 of the versioned fixture revision tuple (no D01 revision pretended) ----
+// ---- revision tuple (CUSTODY 4): revisionId = SHA256 of the compact canonical tuple, stored canonical = that exact tuple ----
 export type RevisionTuple = readonly [
-  tag: typeof TAG_REVISION, libraryId: UUID, storageScopeId: UUID, documentId: UUID, versionId: UUID, slotId: UUID,
+  tag: typeof TAG_REVISION, storageScopeId: UUID, libraryId: UUID, documentId: UUID, generation: 1, slotId: UUID, versionId: UUID,
   role: string, path: string, payload: string,
 ];
 const ROLES = ['settings', 'premise', 'start', 'map', 'passage', 'fact'] as const;
 export const parseRevision: Parser<RevisionTuple> = guard((v) => {
-  const t = arr(v, 9);
-  must(ROLES.includes(t[6] as (typeof ROLES)[number]));
-  must(typeof t[8] === 'string' && isScalarString(t[8]) && t[8].length <= 65536);
-  return [lit(t[0], TAG_REVISION), uuid(t[1]), uuid(t[2]), uuid(t[3]), uuid(t[4]), uuid(t[5]), t[6] as string, str(t[7], 256), t[8] as string];
+  const t = arr(v, 10);
+  must(t[4] === 1);
+  must(ROLES.includes(t[7] as (typeof ROLES)[number]));
+  must(typeof t[9] === 'string' && isScalarString(t[9]) && t[9].length <= 65536);
+  return [lit(t[0], TAG_REVISION), uuid(t[1]), uuid(t[2]), uuid(t[3]), 1, uuid(t[5]), uuid(t[6]), t[7] as string, str(t[8], 256), t[9] as string];
 });
 export type RevisionInput = {
   libraryId: UUID; storageScopeId: UUID; documentId: UUID; versionId: UUID; slotId: UUID; role: string; path: string; payload: string;
 };
 export function buildRevision(i: RevisionInput): Encoded<RevisionTuple> & { revisionId: Sha256; d: D } {
-  const e = encodeExact([TAG_REVISION, i.libraryId, i.storageScopeId, i.documentId, i.versionId, i.slotId, i.role, i.path, i.payload], parseRevision, 192 * KIB);
+  const e = encodeExact(
+    [TAG_REVISION, i.storageScopeId, i.libraryId, i.documentId, 1, i.slotId, i.versionId, i.role, i.path, i.payload], parseRevision, 192 * KIB,
+  );
   const d = sub(parseD, [i.storageScopeId, i.documentId, e.sha256, 1]);
   return { ...e, revisionId: e.sha256, d };
 }
@@ -142,11 +145,29 @@ export const parseRootMembers: Parser<readonly RootMember[]> = guard((v) => {
   for (let i = 1; i < out.length; i += 1) must((out[i - 1] as RootMember)[0] < (out[i] as RootMember)[0]);
   return out;
 });
-/** Members are sorted here; rootDigest is SHA256 of the canonical members. */
-export function buildRoot(libraryId: UUID, rootId: UUID, members: readonly RootMember[]): Encoded<readonly RootMember[]> & { r: R } {
+export const TAG_ROOT = 'narrative.fixture-root.v1';
+/** Root digest tuple (CUSTODY 4): [tag,libraryId,ordinal,rootId,parentRootRefOrNull,members]; parent ref is F=[rootId,rootDigest]. */
+export type RootTuple = readonly [
+  tag: typeof TAG_ROOT, libraryId: UUID, ordinal: number, rootId: UUID, parent: F | null, members: readonly RootMember[],
+];
+export const parseRootTuple: Parser<RootTuple> = guard((v) => {
+  const t = arr(v, 6);
+  must(typeof t[2] === 'number' && Number.isInteger(t[2]) && t[2] >= 0 && t[2] <= 2048);
+  const parent = t[4] === null ? null : sub(parseF, t[4]);
+  must((t[2] === 0) === (parent === null));
+  return [lit(t[0], TAG_ROOT), uuid(t[1]), t[2] as number, uuid(t[3]), parent, sub(parseRootMembers, t[5])];
+});
+/**
+ * Members are sorted here. `canonical`/`sha256` are the bare members array (the fx_root.members_* columns);
+ * `rootTuple` is the digest tuple and R carries SHA256 of it (never the members digest).
+ */
+export function buildRoot(
+  libraryId: UUID, rootId: UUID, members: readonly RootMember[], opts: { ordinal?: number; parent?: F | null } = {},
+): Encoded<readonly RootMember[]> & { r: R; rootTuple: Encoded<RootTuple> } {
   const sorted = [...members].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   const e = encodeExact(sorted, parseRootMembers, 32 * KIB);
-  return { ...e, r: sub(parseR, [libraryId, rootId, e.sha256, 'library.root.v1']) };
+  const rootTuple = encodeExact([TAG_ROOT, libraryId, opts.ordinal ?? 0, rootId, opts.parent ?? null, sorted], parseRootTuple, 40 * KIB);
+  return { ...e, r: sub(parseR, [libraryId, rootId, rootTuple.sha256, 'library.root.v1']), rootTuple };
 }
 export const memberOf = (r: R, m: RootMember): Encoded<Member> =>
   encodeExact([r, m[0], m[1], m[2], m[3], m[4]], parseMember, 4 * KIB);

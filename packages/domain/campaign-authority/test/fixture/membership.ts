@@ -4,7 +4,7 @@
 import type { Sha256, UUID } from '@offscreen/story-interface/narrative-campaign';
 import { fail } from '../../dist/server/errors.js';
 import type { Base, Scope } from '../../dist/server/tuples.js';
-import { MAP_PATH, POINTER_TAG, SEED, buildPlan, decodeCatalogue, decodeExact, parseRevision, parseRootMembers, pointerPayload } from './codec.js';
+import { MAP_PATH, POINTER_TAG, SEED, buildPlan, decodeCatalogue, decodeExact, encodeExact, parseRevision, parseRootMembers, parseRootTuple, pointerPayload } from './codec.js';
 import type { Encoded, Exact, F, G, GEntry, Level, Matrix, Member, Plan, R, Source } from './codec.js';
 import type { RevisionTuple, RootMember } from './codec.js';
 
@@ -19,8 +19,8 @@ export const OFFERS = {
 
 /** Injected exact-key reader (the caller performs scoped SQL reads; absent row => null). */
 export interface FixtureReader {
-  /** fx_root by exact (library_id, root_id): canonical members + digest. */
-  readRoot(libraryId: UUID, rootId: UUID): Exact | null;
+  /** fx_root by exact (library_id, root_id): canonical members + members digest, plus ordinal and parent ref (root digest inputs). */
+  readRoot(libraryId: UUID, rootId: UUID): (Exact & { ordinal: number; parent: F | null }) | null;
   /** fx_revision by exact (library_id, document_id, revision_id, generation): canonical tuple + digest. */
   readRevision(libraryId: UUID, documentId: UUID, revisionId: Sha256, generation: number): Exact | null;
 }
@@ -55,7 +55,9 @@ function decodeRoot(reader: FixtureReader, r: R): Encoded<readonly RootMember[]>
   const row = reader.readRoot(r[0], r[1]);
   if (row === null) return fail('corrupt-retained');
   const e = decodeExact(row, parseRootMembers, 32 * KIB);
-  must(e.sha256 === r[2], 'corrupt-retained');
+  // R carries SHA256 of the CUSTODY root tuple, so recompute it from the retained members, ordinal and parent.
+  const t = encodeExact(['narrative.fixture-root.v1', r[0], row.ordinal, r[1], row.parent, e.value], parseRootTuple, 40 * KIB);
+  must(t.sha256 === r[2], 'corrupt-retained');
   return e;
 }
 
@@ -76,8 +78,8 @@ export function validateMember(
   const rev = decodeExact(row, parseRevision, 192 * KIB);
   must(rev.sha256 === d[2], 'corrupt-retained');
   const t = rev.value;
-  must(t[1] === r[0] && t[2] === d[0] && t[3] === d[1] && t[4] === versionId && t[5] === slotId && t[6] === role && t[7] === path, 'corrupt-retained');
-  if (expect.payload !== undefined) must(t[8] === expect.payload, 'corrupt-retained');
+  must(t[1] === d[0] && t[2] === r[0] && t[3] === d[1] && t[4] === d[3] && t[5] === slotId && t[6] === versionId && t[7] === role && t[8] === path, 'corrupt-retained');
+  if (expect.payload !== undefined) must(t[9] === expect.payload, 'corrupt-retained');
   return t;
 }
 
@@ -143,7 +145,7 @@ export function resolveContinuity(
   const [docId, slotId, versionId, path] = plan[7];
   must(fm[1] === path && fm[2] === 'fact' && fm[3] === slotId && fm[4] === versionId && fm[5][1] === docId);
   const t = validateMember(reader, fm, { root: baseRoot, path: FACT_PATH, role: 'fact' });
-  const payload = JSON.parse(t[8]) as [string, unknown, [string, string]];
+  const payload = JSON.parse(t[9]) as [string, unknown, [string, string]];
   must(Array.isArray(payload) && payload.length === 3 && payload[0] === FACT_TEXT, 'corrupt-retained');
   must(same(payload[1], plan[6]) && payload[2][1] === scene2.plan.sha256, 'corrupt-retained');
   return fm;

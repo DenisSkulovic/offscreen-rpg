@@ -62,7 +62,7 @@ function catalogueRow(ownerId: string, b: CatalogueBuild): typeof fxCatalogue.$i
   return {
     ownerId, catalogueId: b.catalogueF[0], seedCanonical: b.seed.canonical, seedSha: b.seed.sha256,
     sourceRef: b.seed.value[8], profileRef: b.seed.value[9], policyRef: b.seed.value[10], catalogueSha: b.seed.sha256,
-    mountedRootId: b.root.r[1], mountedRootCanonical: b.root.canonical, mountedRootSha: b.root.sha256,
+    mountedRootId: b.root.r[1], mountedRootCanonical: b.root.canonical, mountedRootSha: b.root.r[2],
     revisionCanonical: b.revision.canonical, revisionSha: b.revision.sha256,
     allowedAttachmentId: b.allowed[0], allowedReleaseId: b.allowed[1], allowedGrantId: b.allowed[2],
   };
@@ -70,7 +70,7 @@ function catalogueRow(ownerId: string, b: CatalogueBuild): typeof fxCatalogue.$i
 function mountRow(ownerId: string, b: CatalogueBuild): typeof fxMount.$inferInsert {
   return {
     ownerId, grantId: b.allowed[2], attachmentId: b.allowed[0], releaseId: b.allowed[1], catalogueId: b.catalogueF[0],
-    catalogueSha: b.catalogueF[1], mountedRootId: b.root.r[1], mountedRootSha: b.root.sha256,
+    catalogueSha: b.catalogueF[1], mountedRootId: b.root.r[1], mountedRootSha: b.root.r[2],
     releaseEpoch: RELEASE_EPOCH, grantEpoch: GRANT_EPOCH, enabled: true,
   };
 }
