@@ -15,7 +15,7 @@ All 20 Changes / 47 task cards are READY and explicitly commissioned as one boun
 | [D04-E1-05](../archive/2026-12/other/2026-12-01--d04-e1-05-registry-migration/CHANGE.md) **DONE, joined `76acd3bb7afd95b5df4d6973f064e95d3fb22ae3`, archived** | Register and generate provisional D04 migration; canonical custody §2.1 | 04 | 2 | P02/P07 |
 | [D04-E1-06](../archive/2026-12/other/2026-12-01--d04-e1-06-authority-kernel/CHANGE.md) **DONE, joined `d21185fd2e86349eeb4ca7343295de2981fb41b0`, archived** | Trusted actor, transaction and binding kernel | 03, 04 | 3 | P02/P03/P06/P07 |
 | [D04-E1-07](../archive/2026-12/other/2026-12-01--d04-e1-07-fixture-foundation/CHANGE.md) **DONE, joined `4f56443b341ccd31466e24a3aa24dfbfbc746d6e`, archived** | Test-only SQL fixture, membership and origin | 06 | 4 | P01/P02/P05/P07 |
-| [D04-E1-08](2026-12-01--d04-e1-08-fixture-admission/CHANGE.md) | Fixture permission, budget, opening prep and stage | 07 | 3 | P02/P03/P05 |
+| [D04-E1-08](../archive/2026-12/other/2026-12-01--d04-e1-08-fixture-admission/CHANGE.md) **DONE, joined `0240e9631edcf281f5938cb9b3687deb658e72fd`, archived** | Fixture permission, budget, opening prep and stage | 07 | 3 | P02/P03/P05 |
 | [D04-E1-09](2026-12-01--d04-e1-09-command-admission/CHANGE.md) | Owner-key reservation, opening driving and decision admission | 08 | 3 | P02/P03 |
 | [D04-E1-10](../archive/2026-12/other/2026-12-01--d04-e1-10-transition-evidence/CHANGE.md) **DONE, joined `fee00cfb5a8aa3a4929c89325bd092df191bdd88`, archived** | Start, bind, classified mark and durable terminal evidence | 07 | 2 | P02/P06/P07 |
 | [D04-E1-11](2026-12-01--d04-e1-11-dispatch-settlement/CHANGE.md) | One-use SQL-only invocation, dispatch and settlement | 07, 10 | 2 | P06/P07 |
