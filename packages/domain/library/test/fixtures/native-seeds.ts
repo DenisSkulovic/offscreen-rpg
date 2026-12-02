@@ -460,7 +460,7 @@ export type AdoptionScenario = Readonly<{
   ctx: MissionCtx;
   prepared: PreparedScene;
   selected: readonly ArtifactRef[];
-  control: Readonly<{ revokeGrant: () => Promise<void>; cancelOperation: () => Promise<void>; disableOwner: () => Promise<void> }>;
+  control: Readonly<{ revokeGrant: (ownPid?: { pid: number | undefined }) => Promise<void>; cancelOperation: (ownPid?: { pid: number | undefined }) => Promise<void>; disableOwner: (ownPid?: { pid: number | undefined }) => Promise<void> }>;
   /** ONE managed caller transaction running publishFixtureCaller (nativeWritePolicy). */
   publish: () => Promise<AdoptionResultOf>;
 }>;
@@ -565,6 +565,14 @@ export function createSeedLifecycle(env: SeedEnv) {
   let budgetReady: BudgetState | null = null;
 
   /** The ONLY caller-transaction boundary: one managed transaction, full native write policy. */
+  type PidSink = { pid: number | undefined };
+  /** The control transaction's OWN backend PID, read as its first statement BEFORE any locking operation (undefined when unreadable). */
+  const captureOwnPid = async (tx: Transaction, sink: PidSink | undefined): Promise<void> => {
+    if (sink === undefined) return;
+    const r = (await tx.execute(sql`SELECT pg_backend_pid()::int AS pid` as never)) as unknown as { rows?: Record<string, unknown>[] };
+    const v = r.rows?.[0]?.pid;
+    sink.pid = typeof v === 'number' && Number.isSafeInteger(v) && v > 0 ? v : undefined;
+  };
   const managed = async <T>(c: SeedComposed, policy: TransactionPolicy, run: (tx: Transaction) => Promise<T>): Promise<T> => {
     if (txDepth !== 0) throw new JourneySeedError('nested-caller-transaction');
     txDepth += 1;
@@ -1058,8 +1066,11 @@ export function createSeedLifecycle(env: SeedEnv) {
   /** Real browse (origin outside tx) of one attachment; path and handle only. */
   const list = (ctx: MissionCtx, attachmentId: UUID, prefix = ''): Promise<readonly ListedEntry[]> => listing(ctx, attachmentId, prefix);
   /** Fixture terminate in one managed tx (real terminateFixtureOperation under the composed authority). */
-  const terminate = (ctx: MissionCtx): Promise<void> =>
-    managed(ctx.composed, CONTROL_POLICY, (tx) => terminateFixtureOperation(tx, ctx.composed.authority, ctx.scope));
+  const terminate = (ctx: MissionCtx, ownPid?: PidSink): Promise<void> =>
+    managed(ctx.composed, CONTROL_POLICY, async (tx) => {
+      await captureOwnPid(tx, ownPid);
+      return terminateFixtureOperation(tx, ctx.composed.authority, ctx.scope);
+    });
 
   /** Actual authorized public read (origin outside any tx), then record the consultation from that ReadResult. */
   async function consult(ctx: MissionCtx, input: ConsultInput): Promise<ConsultResult> {
@@ -1442,19 +1453,21 @@ export function createSeedLifecycle(env: SeedEnv) {
     const prepared = await prepareScene(ctx, scene);
     const setId = ctx.view.attachments.id;
     const control = {
-      revokeGrant: async (): Promise<void> => {
+      revokeGrant: async (ownPid?: PidSink): Promise<void> => {
         const expectedEpoch = await grantEpoch(setId, attachmentId);
         await managed(ctx.composed, CONTROL_POLICY, async (tx) => {
+          await captureOwnPid(tx, ownPid);
           await ops.lockGate(tx);
           await ctx.composed.service.reference.revokeAttachment(
             tx, { ownerId: ctx.scope.ownerId, campaignId: ctx.scope.campaignId }, setId, attachmentId, expectedEpoch);
         });
       },
-      cancelOperation: (): Promise<void> => terminate(ctx),
-      disableOwner: async (): Promise<void> => {
+      cancelOperation: (ownPid?: PidSink): Promise<void> => terminate(ctx, ownPid),
+      disableOwner: async (ownPid?: PidSink): Promise<void> => {
         const epoch = await withSession('adoption-owner-epoch', async (s) =>
           Number(one((await s.query(`SELECT epoch FROM fixture_owner WHERE id = $1`, [ctx.ownerId])).rows, 'owner-row-not-found').epoch));
         await managed(ctx.composed, CONTROL_POLICY, async (tx) => {
+          await captureOwnPid(tx, ownPid);
           await ops.lockGate(tx);
           await disableFixtureOwner(tx, ctx.ownerId, epoch);
         });

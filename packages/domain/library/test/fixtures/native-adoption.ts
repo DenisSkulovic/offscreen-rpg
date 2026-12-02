@@ -57,9 +57,9 @@ export type NativeAdoptionStage = Readonly<{
   nonEmpty: boolean;
   /** Independent control-session actions; each is its own committed transaction taking real locks. */
   control: Readonly<{
-    revokeGrant: () => Promise<void>;
-    cancelOperation: () => Promise<void>;
-    disableOwner: () => Promise<void>;
+    revokeGrant: (ownPid?: ControlPidSink) => Promise<void>;
+    cancelOperation: (ownPid?: ControlPidSink) => Promise<void>;
+    disableOwner: (ownPid?: ControlPidSink) => Promise<void>;
   }>;
   /** ONE managed caller transaction running publishFixtureCaller (nativeWritePolicy). */
   publish: () => Promise<Readonly<{ receipt: Readonly<{ id: string; digest: string }> }>>;
@@ -153,21 +153,29 @@ export type AdoptionSnapshot = Readonly<{
   operationPhase: string | null;
   stage: Readonly<{ state: string; pending: string | null }> | null;
   receipt: Readonly<{ receiptId: string; receiptDigest: string; rootId: string; memberVersionId: string }> | null;
+  /** Complete, deterministically ordered retained row text (full row contents, stable key order). */
   roots: string;
+  slots: string;
   members: string;
   scenes: string;
   preparation: string;
+  adoptionRow: string;
+  stageRow: string;
+  operationRow: string;
 }>;
 const str = (v: unknown): string => String(v);
 export async function snapshotAdoption(c: NativeSql, ids: NativeAdoptionIds): Promise<AdoptionSnapshot> {
   const sel = (await c.query('SELECT current_view, published_scene_id, active_operation_id FROM fixture_campaign WHERE id = $1 AND owner_id = $2', [ids.campaignId, ids.ownerId])).rows[0];
-  const op = (await c.query('SELECT phase FROM fixture_operation WHERE id = $1', [ids.operationId])).rows[0];
-  const st = (await c.query('SELECT state, pending_invocation_id FROM library_stage WHERE id = $1', [ids.stageId])).rows[0];
-  const ad = (await c.query('SELECT receipt_id, receipt_digest, admitted_root_id, passage_member_version_id FROM library_adoption WHERE stage_id = $1', [ids.stageId])).rows[0];
-  const roots = (await c.query(`SELECT string_agg(ordinal::text || ':' || id::text || ':' || digest, ',' ORDER BY ordinal) AS v FROM library_root WHERE library_id = $1`, [ids.storyLibraryId])).rows[0];
-  const members = (await c.query(`SELECT count(*)::text || ':' || COALESCE(md5(string_agg(id::text, ',' ORDER BY id::text)), '') AS v FROM library_member_version WHERE library_id = $1`, [ids.storyLibraryId])).rows[0];
-  const scenes = (await c.query(`SELECT COALESCE(string_agg(id::text || ':' || md5(s::text), ',' ORDER BY id::text), '') AS v FROM fixture_scene s WHERE campaign_id = $1`, [ids.campaignId])).rows[0];
-  const prep = (await c.query(`SELECT COALESCE(string_agg(id::text || ':' || status || ':' || md5(p::text), ',' ORDER BY id::text), '') AS v FROM library_preparation p WHERE stage_id = $1`, [ids.stageId])).rows[0];
+  const op = (await c.query('SELECT phase, fixture_operation::text AS row_text FROM fixture_operation WHERE id = $1', [ids.operationId])).rows[0];
+  const st = (await c.query('SELECT state, pending_invocation_id, library_stage::text AS row_text FROM library_stage WHERE id = $1', [ids.stageId])).rows[0];
+  const ad = (await c.query('SELECT receipt_id, receipt_digest, admitted_root_id, passage_member_version_id, library_adoption::text AS row_text FROM library_adoption WHERE stage_id = $1', [ids.stageId])).rows[0];
+  // COMPLETE rows (whole-row text, not id/count/md5 aggregates), ordered by stable keys, so a changed column with unchanged ids/counts is visible.
+  const roots = (await c.query(`SELECT string_agg(library_root::text, E'\n' ORDER BY ordinal, id::text) AS v FROM library_root WHERE library_id = $1`, [ids.storyLibraryId])).rows[0];
+  const slots = (await c.query(`SELECT string_agg(library_member_slot::text, E'\n' ORDER BY id::text) AS v FROM library_member_slot WHERE library_id = $1`, [ids.storyLibraryId])).rows[0];
+  const members = (await c.query(`SELECT string_agg(library_member_version::text, E'\n' ORDER BY slot_id::text, ordinal, id::text) AS v FROM library_member_version WHERE library_id = $1`, [ids.storyLibraryId])).rows[0];
+  const scenes = (await c.query(`SELECT COALESCE(string_agg(s::text, E'\n' ORDER BY id::text), '') AS v FROM fixture_scene s WHERE campaign_id = $1`, [ids.campaignId])).rows[0];
+  const prep = (await c.query(`SELECT COALESCE(string_agg(p::text, E'\n' ORDER BY id::text), '') AS v FROM library_preparation p WHERE stage_id = $1`, [ids.stageId])).rows[0];
+  const text = (r: { v?: unknown } | undefined): string => (r === undefined || r.v == null ? '' : str(r.v));
   return {
     selector: sel === undefined ? null : {
       currentView: str(sel.current_view), publishedSceneId: sel.published_scene_id == null ? null : str(sel.published_scene_id),
@@ -178,16 +186,30 @@ export async function snapshotAdoption(c: NativeSql, ids: NativeAdoptionIds): Pr
     receipt: ad === undefined ? null : {
       receiptId: str(ad.receipt_id), receiptDigest: str(ad.receipt_digest), rootId: str(ad.admitted_root_id), memberVersionId: str(ad.passage_member_version_id),
     },
-    roots: roots === undefined || roots.v == null ? '' : str(roots.v),
-    members: members === undefined ? '' : str(members.v),
-    scenes: scenes === undefined ? '' : str(scenes.v),
-    preparation: prep === undefined ? '' : str(prep.v),
+    roots: text(roots), slots: text(slots), members: text(members), scenes: text(scenes), preparation: text(prep),
+    adoptionRow: ad === undefined || ad.row_text == null ? '' : str(ad.row_text),
+    stageRow: st === undefined || st.row_text == null ? '' : str(st.row_text),
+    operationRow: op === undefined || op.row_text == null ? '' : str(op.row_text),
   };
 }
 /** 1 iff the ACTUAL current view or published scene IDENTITY differs (ids compared, never a count of non-null campaigns). */
 export function headAdvanceDelta(a: AdoptionSnapshot, b: AdoptionSnapshot): number {
   if (a.selector === null || b.selector === null) return -1;
   return a.selector.currentView !== b.selector.currentView || a.selector.publishedSceneId !== b.selector.publishedSceneId ? 1 : 0;
+}
+/**
+ * Retained-row comparison over the COMPLETE ordered rows. `allowControlTransition` (control-first only) tolerates the legitimate control
+ * effect: the operation phase/row and active-operation pointer (terminate/revoke/disable may move them) and the full stage row text;
+ * everything else (roots, slots, versions, receipt row, scenes, preparation, typed stage state, selector view/scene) must be identical.
+ */
+export function retainedRowsEqual(a: AdoptionSnapshot, b: AdoptionSnapshot, o: Readonly<{ allowControlTransition?: boolean }> = {}): boolean {
+  const core = (x: AdoptionSnapshot): unknown[] => [x.roots, x.slots, x.members, x.scenes, x.preparation, x.adoptionRow, x.receipt, x.stage];
+  if (JSON.stringify(core(a)) !== JSON.stringify(core(b))) return false;
+  if (o.allowControlTransition === true) {
+    const sel = (x: AdoptionSnapshot): unknown => (x.selector === null ? null : [x.selector.currentView, x.selector.publishedSceneId]);
+    return JSON.stringify(sel(a)) === JSON.stringify(sel(b));
+  }
+  return a.stageRow === b.stageRow && a.operationRow === b.operationRow && a.operationPhase === b.operationPhase && JSON.stringify(a.selector) === JSON.stringify(b.selector);
 }
 export const snapshotsEqual = (a: AdoptionSnapshot, b: AdoptionSnapshot): boolean => JSON.stringify(a) === JSON.stringify(b);
 /** Sum of private-prepared and root/member/scene rows is identical (ROLLBACK of all writes + retained prepared bytes). */
@@ -234,10 +256,15 @@ export function parseBlockingRows(rows: readonly Record<string, unknown>[]): rea
     return { pid: Number(r.pid), blockers, waitEventType: r.wait_event_type == null ? null : String(r.wait_event_type) };
   });
 }
+/** Own-PID identity of the CONTROL transaction, captured by the control INSIDE its transaction BEFORE its locking operation. */
+export type ControlPidSink = { pid: number | undefined };
 export type BlockedFinding = Readonly<{ status: 'blocked'; pid: number }> | Readonly<{ status: 'none' }> | Readonly<{ status: 'ambiguous'; pids: readonly number[] }>;
 /** The control is the backend WAITING on a lock whose blockers include the ORIGINAL tx backend PID (exactly one). */
-export function findBlockedControl(entries: readonly BackendWait[], publishPid: number, observerPid?: number): BlockedFinding {
-  const w = entries.filter((e) => e.pid !== publishPid && e.pid !== observerPid && e.waitEventType === 'Lock' && e.blockers.includes(publishPid));
+export function findBlockedControl(entries: readonly BackendWait[], publishPid: number, observerPid?: number, strict?: Readonly<{ controlPid: number | undefined }>): BlockedFinding {
+  // strict: ONLY the control's own captured PID may satisfy the discriminator; an unrelated waiter, or a missing own PID, is never accepted.
+  if (strict !== undefined && strict.controlPid === undefined) return { status: 'none' };
+  const w = entries.filter((e) => e.pid !== publishPid && e.pid !== observerPid && e.waitEventType === 'Lock' && e.blockers.includes(publishPid)
+    && (strict === undefined || e.pid === strict.controlPid));
   if (w.length === 0) return { status: 'none' };
   if (w.length > 1) return { status: 'ambiguous', pids: w.map((e) => e.pid) };
   return { status: 'blocked', pid: w[0]!.pid };
@@ -248,12 +275,14 @@ export type BlockPoll = Readonly<{ status: 'blocked'; pid: number; polls: number
 export async function pollBlockedControl(o: Readonly<{
   sample: () => Promise<readonly BackendWait[]>; publishPid: number; observerPid?: number; deadlineMs: number; intervalMs: number;
   now: () => number; sleep: (ms: number) => Promise<void>; controlSettled: () => boolean;
+  /** When supplied, strict identity matching against the control's own captured PID (read at each poll; may still be undefined). */
+  controlPid?: () => number | undefined;
 }>): Promise<BlockPoll> {
   const start = o.now();
   let polls = 0;
   for (;;) {
     polls += 1;
-    const f = findBlockedControl(await o.sample(), o.publishPid, o.observerPid);
+    const f = findBlockedControl(await o.sample(), o.publishPid, o.observerPid, o.controlPid === undefined ? undefined : { controlPid: o.controlPid() });
     if (f.status === 'blocked') return { status: 'blocked', pid: f.pid, polls };
     if (f.status === 'ambiguous') return { status: 'ambiguous', polls };
     if (o.controlSettled()) return { status: 'settled-early', polls };
@@ -265,7 +294,8 @@ export async function pollBlockedControl(o: Readonly<{
 export const retryDecision = (first: string, eligible: boolean): boolean => first === LOCK_TIMEOUT_CODE && eligible;
 /** Documented final control outcome after the adoption won (see report). */
 export function controlOutcomeDocumented(action: Control, final: string, effectDelta: number): boolean {
-  if (action === 'cancelOperation') return (final === 'not-eligible' || final === LOCK_TIMEOUT_CODE) && effectDelta === 0;
+  // A lock-timeout alone is NEVER proof of the post-publication cancellation refusal; the documented not-eligible must be observed.
+  if (action === 'cancelOperation') return final === CONTROL_FIRST_REFUSAL_CODE && effectDelta === 0;
   return final === 'committed' && effectDelta === 1;
 }
 const realClock = { now: () => Date.now(), sleep: (ms: number) => new Promise<void>((r) => setTimeout(r, ms)) };
@@ -290,8 +320,7 @@ const controlTx = (s: NativeAdoptionStage): number => {
 };
 const ownStarts = (c: ComposeFixtureResult): number =>
   ((c.observations.origin as readonly { event: string }[] | undefined) ?? []).filter((e) => e.event === 'send-start').length;
-const sameAdoptionRows = (a: AdoptionSnapshot, b: AdoptionSnapshot): boolean =>
-  JSON.stringify([a.roots, a.members, a.scenes, a.receipt, a.stage, a.preparation]) === JSON.stringify([b.roots, b.members, b.scenes, b.receipt, b.stage, b.preparation]);
+const sameAdoptionRows = (a: AdoptionSnapshot, b: AdoptionSnapshot): boolean => retainedRowsEqual(a, b, { allowControlTransition: true });
 
 /** Order 1 (CONTROL-FIRST): the control commits at the ordinal-0 before-edge of library.fixture-publish; the caller must refuse. */
 function controlFirst(id: string, action: Control) {
@@ -359,17 +388,18 @@ function adoptFirst(id: string, action: Control) {
     const composed = host.compose({ scenarioId: id, barrier: null, variant: 'original' });
     const pidSink: { pid: number | undefined } = { pid: undefined };
     let controlRun: Promise<string> | undefined;
+    const ownPid: ControlPidSink = { pid: undefined };
     let settledOutcome: string | undefined;
     let poll: BlockPoll = { status: 'not-observed', polls: 0 };
     let atHold: Readonly<Record<string, number>> = {};
     const hooks: PublishFixtureCallerHooks = {
       afterAdoptPrepared: async () => {
-        controlRun = stage.control[action]().then(() => 'committed', (e: unknown) => errorCode(e)).then((o) => { settledOutcome = o; return o; });
+        controlRun = stage.control[action](ownPid).then(() => 'committed', (e: unknown) => errorCode(e)).then((o) => { settledOutcome = o; return o; });
         if (pidSink.pid !== undefined) {
           poll = await pollBlockedControl({
             sample: () => sampleBlocking(control), publishPid: pidSink.pid, ...(observerPid === undefined ? {} : { observerPid }),
             deadlineMs: HOLD_POLL_DEADLINE_MS, intervalMs: HOLD_POLL_INTERVAL_MS, now: clock.now, sleep: clock.sleep,
-            controlSettled: () => settledOutcome !== undefined,
+            controlSettled: () => settledOutcome !== undefined, controlPid: () => ownPid.pid,
           });
         }
         atHold = await adoptionRowCounts(control);
@@ -385,7 +415,10 @@ function adoptFirst(id: string, action: Control) {
     const eligible = action === 'cancelOperation' ? mid.operationPhase === 'result-ready' : effectMid === 0;
     let retried: string | null = null;
     if (retryDecision(first, eligible)) retried = await stage.control[action]().then(() => 'committed', (e: unknown) => errorCode(e));
-    const final = retried ?? first;
+    // Initial lock-timeout is NOT a refusal. For terminate, establish not-eligible by a distinct observation after the original released.
+    let refusal: string | null = null;
+    if (action === 'cancelOperation' && first === LOCK_TIMEOUT_CODE && !eligible) refusal = await stage.control[action]().then(() => 'committed', (e: unknown) => errorCode(e));
+    const final = retried ?? refusal ?? first;
     const effectDelta = (await effectProbe(control, stage.ids, action)) - effect0;
     const after = await adoptionRowCounts(control);
     const snap1 = await snapshotAdoption(control, stage.ids);
@@ -413,15 +446,18 @@ function adoptFirst(id: string, action: Control) {
     if (fin.status === 'blocked') {
       obs.controlBlockedByOriginalPid = true;
       obs.controlPidDistinctFromOriginal = pidSink.pid !== undefined && fin.pid !== pidSink.pid && fin.pid !== observerPid;
+      obs.controlBlockedPidIsOwnCapturedPid = ownPid.pid !== undefined && fin.pid === ownPid.pid;
     } else if (fin.status === 'settled-early' && settledOutcome !== LOCK_TIMEOUT_CODE) {
       obs.controlBlockedByOriginalPid = false; // finished while the original held its locks: impossible serialization
       obs.controlPidDistinctFromOriginal = false;
+      obs.controlBlockedPidIsOwnCapturedPid = false;
     } // else: blocker evidence absent/ambiguous => discriminator missing => HOLD
     return obs;
   });
 }
 const adoptFirstDisc = (action: Control): NativeDiscriminator[] => [
   D('controlBlockedByOriginalPid', 'control backend PID observed in pg_blocking_pids with the ORIGINAL tx backend PID as blocker', true),
+  D('controlBlockedPidIsOwnCapturedPid', 'blocked backend PID equals the control tx OWN pg_backend_pid captured before its locking operation (unrelated waiter never matches)', true),
   D('controlPidDistinctFromOriginal', 'blocked control PID differs from the original and observer PIDs', true),
   D('publishCommitted', 'caller commits the adoption', true),
   zero('rootRowsVisibleToOthersBeforeCommit', 'uncommitted adopted root invisible to other sessions'),

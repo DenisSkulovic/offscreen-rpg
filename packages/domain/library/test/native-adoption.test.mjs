@@ -8,8 +8,9 @@ import { DatabaseTransactionError } from '@offscreen/db';
 import {
   NATIVE_ADOPTION_CASES, ADOPTION_CALLER_POLICY, NEGATIVE_EXPECTED_CODE, createAdoptionSeedPort, evaluateNativeAdoptionCase,
   headAdvanceDelta, runNativeAdoptionCase, parseBlockingRows, findBlockedControl, pollBlockedControl, retryDecision,
-  controlOutcomeDocumented, LOCK_TIMEOUT_CODE,
+  controlOutcomeDocumented, LOCK_TIMEOUT_CODE, snapshotAdoption, retainedRowsEqual,
 } from '../test-dist/fixtures/native-adoption.js';
+import { nativeErrorCode } from '../test-dist/fixtures/native-errors.js';
 import { canonicalKnowledgeViewText } from '../test-dist/fixtures/canonical.js';
 import * as T from '../test-dist/fixtures/native-target.js';
 
@@ -100,7 +101,8 @@ function recordingHost(k = {}) {
     if (/FROM library_stage WHERE id/.test(text)) { const e = Object.values(stages).find((s) => s.stageId === params[0]); return { rows: e ? [{ state: e.stage, pending_invocation_id: null }] : [] }; }
     if (/FROM library_adoption WHERE stage_id/.test(text)) { const e = Object.values(stages).find((s) => s.stageId === params[0]); return { rows: e && e.receipt ? [{ receipt_id: e.receipt.id, receipt_digest: e.receipt.digest, admitted_root_id: 'root', passage_member_version_id: 'mv' }] : [] }; }
     if (/FROM library_root WHERE library_id/.test(text)) { const e = Object.values(stages).find((s) => s.libId === params[0]); return { rows: [{ v: e ? e.roots : '' }] }; }
-    if (/FROM library_member_version WHERE library_id/.test(text)) return { rows: [{ v: '0:' }] };
+    if (/FROM library_member_version WHERE library_id/.test(text)) return { rows: [{ v: '' }] };
+    if (/FROM library_member_slot WHERE library_id/.test(text)) return { rows: [{ v: '' }] };
     if (/FROM fixture_scene s WHERE campaign_id/.test(text)) { const s = byCampaign(params[0]); return { rows: [{ v: s ? s.scenes : '' }] }; }
     if (/FROM library_preparation p WHERE stage_id/.test(text)) { const e = Object.values(stages).find((s) => s.stageId === params[0]); return { rows: [{ v: e ? e.prep : '' }] }; }
     void stageOf;
@@ -163,7 +165,7 @@ describe('R12-07 part a recording-adapter proof (NOT native)', () => {
     assert.ok(!/await publish\(|publishPrepared\(/.test(body));
     assert.match(body, /managed\(ctx\.composed, PUBLISH_POLICY/);
     assert.ok(!/\b(INSERT|UPDATE)\b/.test(body.replace(/\/\*[\s\S]*?\*\//g, '')), 'no raw INSERT/UPDATE in the seed');
-    assert.match(body, /revokeAttachment/); assert.match(body, /disableFixtureOwner/); assert.match(body, /terminate\(ctx\)/);
+    assert.match(body, /revokeAttachment/); assert.match(body, /disableFixtureOwner/); assert.match(body, /terminate\(ctx, ownPid\)/); assert.match(body, /captureOwnPid\(tx, ownPid\);\n\s+await ops\.lockGate/);
     assert.match(body, /lockGate/);
     assert.ok(/prepareScene\(ctx, scene\)/.test(body) && body.indexOf('prepareScene') > body.indexOf('openMission'));
   });
@@ -243,7 +245,9 @@ function adoptHost(k = {}) {
   const W = { revoked: 0, owner: 0, term: 0, calls: 0, started: false, done: false, clockT: 0 };
   let publishDone; const donePromise = new Promise((res) => { publishDone = res; });
   const apply = (action) => { if (action === 'revokeGrant') W.revoked = 1; else if (action === 'disableOwner') W.owner = 1; else W.term = 1; };
-  const mkControl = (action) => async () => {
+  const mkControl = (action) => async (ownPid) => {
+    // the real control captures its OWN pg_backend_pid inside its tx before the locking operation (k.ownPid=null models a missing identity)
+    if (ownPid && k.ownPid !== null) ownPid.pid = k.ownPid ?? 200;
     W.calls += 1; W.started = true;
     const attempt = W.calls;
     if (k.control) return k.control(action, attempt, { W, donePromise, apply });
@@ -331,6 +335,47 @@ describe('R12-07 part b blocker-PID evidence (pure)', () => {
   });
 });
 
+describe('R12-07 pure strict PID matching and complete-row snapshots', () => {
+  const E = (pid, blockers) => ({ pid, blockers, waitEventType: 'Lock' });
+  it('strict own PID: only the exact captured PID satisfies; undefined own PID is none', () => {
+    assert.deepEqual(findBlockedControl([E(200, [100]), E(300, [100])], 100, undefined, { controlPid: 200 }), { status: 'blocked', pid: 200 });
+    assert.equal(findBlockedControl([E(300, [100])], 100, undefined, { controlPid: 200 }).status, 'none');
+    assert.equal(findBlockedControl([E(200, [100])], 100, undefined, { controlPid: undefined }).status, 'none');
+    assert.equal(findBlockedControl([E(200, [999])], 100, undefined, { controlPid: 200 }).status, 'none');
+  });
+  // fake SQL keyed by statement; every retained table returns full row text.
+  const fakeSql = (rows) => ({ query: async (text) => {
+    if (/FROM fixture_campaign/.test(text)) return { rows: [{ current_view: 'v', published_scene_id: null, active_operation_id: 'op' }] };
+    if (/FROM fixture_operation/.test(text)) return { rows: [{ phase: rows.phase ?? 'result-ready', row_text: rows.op ?? '(op,result-ready)' }] };
+    if (/FROM library_stage/.test(text)) return { rows: [{ state: 'sealed', pending_invocation_id: null, row_text: rows.stage ?? '(stage,sealed)' }] };
+    if (/FROM library_adoption/.test(text)) return { rows: [] };
+    if (/FROM library_root/.test(text)) return { rows: [{ v: rows.roots ?? '(0,r0,digest-a)' }] };
+    if (/FROM library_member_slot/.test(text)) return { rows: [{ v: rows.slots ?? '(s1,path)' }] };
+    if (/FROM library_member_version/.test(text)) return { rows: [{ v: rows.members ?? '(v1,title-a)' }] };
+    if (/FROM fixture_scene/.test(text)) return { rows: [{ v: '' }] };
+    if (/FROM library_preparation/.test(text)) return { rows: [{ v: rows.prep ?? '(p1,verified)' }] };
+    throw new Error(`unexpected ${text}`);
+  } });
+  const ids = { ownerId: 'o', campaignId: 'c', operationId: 'op', stageId: 'st', storyLibraryId: 'lib', sceneId: 'sc' };
+  it('snapshot detects a changed row content when ids and counts are unchanged (root, slot, version, preparation)', async () => {
+    const base = await snapshotAdoption(fakeSql({}), ids);
+    assert.ok(retainedRowsEqual(base, await snapshotAdoption(fakeSql({}), ids)));
+    for (const change of [{ roots: '(0,r0,digest-b)' }, { slots: '(s1,other)' }, { members: '(v1,title-b)' }, { prep: '(p1,quarantined)' }]) {
+      const changed = await snapshotAdoption(fakeSql(change), ids);
+      assert.equal(retainedRowsEqual(base, changed), false, JSON.stringify(change));
+      assert.equal(retainedRowsEqual(base, changed, { allowControlTransition: true }), false, `control-first ${JSON.stringify(change)}`);
+    }
+  });
+  it('control-first: legitimate control transition (operation phase/row terminated) accepted; adoption rows changing is not', async () => {
+    const base = await snapshotAdoption(fakeSql({}), ids);
+    const terminated = await snapshotAdoption(fakeSql({ phase: 'terminated', op: '(op,terminated)' }), ids);
+    assert.equal(retainedRowsEqual(base, terminated), false);
+    assert.equal(retainedRowsEqual(base, terminated, { allowControlTransition: true }), true);
+    const both = await snapshotAdoption(fakeSql({ phase: 'terminated', op: '(op,terminated)', members: '(v1,title-b)' }), ids);
+    assert.equal(retainedRowsEqual(base, both, { allowControlTransition: true }), false);
+  });
+});
+
 describe('R12-07 part b two-order concurrency (recording adapter, NOT native)', () => {
   for (const id of Object.keys(AFTER)) {
     it(`${id}: blocked by exact PID, released, outcome observed => PASS`, async () => {
@@ -379,9 +424,43 @@ describe('R12-07 part b two-order concurrency (recording adapter, NOT native)', 
     const { receipt } = await run('a5-cancel-after-adopt', { hold: true, control: async (action, attempt, c) => { await c.donePromise; c.apply(action); } });
     assert.equal(receipt.status, 'FAIL');
   });
-  it('terminate lock-timeout after publication is not retried (ineligible); no effect documented => PASS', async () => {
-    const { receipt, W } = await run('a5-cancel-after-adopt', { control: async (a, attempt, c) => { await c.donePromise; throw lockTimeout(); } });
-    assert.equal(W.calls, 1); assert.equal(receipt.status, 'PASS', `${receipt.reason}`);
+  it('terminate lock-timeout after publication is not retried as an ordinary retry; a SEPARATE post-release observation yields documented not-eligible => PASS', async () => {
+    const { receipt, W } = await run('a5-cancel-after-adopt', { control: async (a, attempt, c) => {
+      await c.donePromise; if (attempt === 1) throw lockTimeout(); throw new LibraryError('not-eligible');
+    } });
+    assert.equal(W.calls, 2); assert.equal(receipt.status, 'PASS', `${receipt.reason}`);
+    assert.equal(receipt.observed.controlRetriedOnlyOnLockTimeout, true);
+  });
+  it('NEGATIVE: lock-timeout alone is NOT accepted as the cancellation refusal => FAIL', async () => {
+    const { receipt } = await run('a5-cancel-after-adopt', { control: async (a, attempt, c) => { await c.donePromise; throw lockTimeout(); } });
+    assert.equal(receipt.status, 'FAIL'); assert.equal(receipt.reason, 'mismatch:controlOutcomeDocumented');
+    assert.equal(controlOutcomeDocumented('cancelOperation', LOCK_TIMEOUT_CODE, 0), false);
+  });
+  it('NEGATIVE (decoder): application-wrapped not-eligible is the refusal; wrapped/direct lock-timeout, commit-unknown and an unrelated LibraryError code are not', async () => {
+    const wrapped = (e) => { const d = new DatabaseTransactionError('application', 'wrapped'); d.cause = e; return d; };
+    assert.equal(nativeErrorCode(new LibraryError('not-eligible')), 'not-eligible');
+    assert.equal(nativeErrorCode(wrapped(new LibraryError('not-eligible'))), 'not-eligible');
+    assert.equal(nativeErrorCode(lockTimeout()), LOCK_TIMEOUT_CODE);
+    assert.equal(nativeErrorCode(new DatabaseTransactionError('commit-unknown', 'x')), 'db:commit-unknown');
+    for (const e of [lockTimeout(), new DatabaseTransactionError('commit-unknown', 'x'), wrapped(new LibraryError('conflict')), new LibraryError('conflict')]) {
+      assert.equal(controlOutcomeDocumented('cancelOperation', nativeErrorCode(e), 0), false);
+    }
+    assert.equal(controlOutcomeDocumented('cancelOperation', nativeErrorCode(wrapped(new LibraryError('not-eligible'))), 0), true);
+  });
+  it('NEGATIVE: unrelated waiter PID (blocked by the original) is rejected; control own PID absent from blockers => HOLD', async () => {
+    const { receipt } = await run('a5-revoke-after-adopt', { hold: true, sample: () => [{ pid: 300, wait_event_type: 'Lock', blockers: '100' }] });
+    assert.equal(receipt.status, 'HOLD'); assert.match(receipt.reason, /controlBlockedByOriginalPid/);
+    assert.equal(receipt.observed.controlBlockedPidIsOwnCapturedPid, undefined);
+  });
+  it('NEGATIVE: control own PID NOT captured => HOLD even when a waiter is blocked by the original', async () => {
+    const { receipt } = await run('a5-revoke-after-adopt', { hold: true, ownPid: null });
+    assert.equal(receipt.status, 'HOLD'); assert.match(receipt.reason, /controlBlocked/);
+  });
+  it('own captured PID matched exactly: PASS and observed own PID equality; a different own PID => HOLD', async () => {
+    const ok = await run('a5-owner-disable-after-adopt', { hold: true, ownPid: 222, sample: () => [{ pid: 222, wait_event_type: 'Lock', blockers: '100' }] });
+    assert.equal(ok.receipt.status, 'PASS', ok.receipt.reason); assert.equal(ok.receipt.observed.controlBlockedPidIsOwnCapturedPid, true);
+    const other = await run('a5-owner-disable-after-adopt', { hold: true, ownPid: 223, sample: () => [{ pid: 222, wait_event_type: 'Lock', blockers: '100' }] });
+    assert.equal(other.receipt.status, 'HOLD');
   });
   it('returned receipt differing from the committed row => FAIL', async () => {
     const { receipt } = await run('a5-owner-disable-after-adopt', { hold: true, receiptBad: true });
