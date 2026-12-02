@@ -187,7 +187,7 @@ export async function trackedShutdown({
       const found = await step(
         'remote',
         'discover',
-        () => ops.discover(e),
+        () => ops.discover(e, end),
         2 * RPC_CAP_MS,
       );
       if (found.state === 'ok' && typeof found.value?.runId === 'string')
@@ -205,7 +205,7 @@ export async function trackedShutdown({
       const r = await step(
         'remote',
         `describe`,
-        () => ops.describe(w, e.runId, Math.min(RPC_CAP_MS, remaining())),
+        () => ops.describe(w, e.runId, Math.min(RPC_CAP_MS, remaining()), end),
         RPC_CAP_MS,
       );
       return r.state === 'ok' ? r.value : null;
@@ -225,7 +225,7 @@ export async function trackedShutdown({
       const t = await step(
         'remote',
         'terminate',
-        () => ops.terminate(w, e.runId), // at most once, no blind retry
+        () => ops.terminate(w, e.runId, end), // at most once, no blind retry
         RPC_CAP_MS,
       );
       if (t.state === 'ok') journal.outcome(seq, 'terminate', {});
@@ -380,22 +380,68 @@ export function createTemporalClientAdapter({
   namespace = null,
   namespaceId = null,
   encode = encodeStartBytes,
+  now = Date.now,
+  timers = REAL_TIMERS,
 }) {
   if (inventory === undefined || inventory === null)
     throw new TypeError('adapter: the shared inventory is required');
+  // ---- RPC budget: every SDK call is capped at RPC_CAP_MS clipped to the operation's ABSOLUTE deadline, carries the
+  // SDK deadline and abort signal when the connection supports them, is refused once the deadline passed, and its
+  // ACTUAL promise is tracked until it really settles (`settled()`), whatever the caller's raced view says.
+  const actual = new Set();
+  const track = (p) => {
+    const t = p.then(
+      () => undefined,
+      () => undefined,
+    );
+    actual.add(t);
+    void t.then(() => actual.delete(t));
+  };
+  const connection = client?.connection;
+  async function rpc(deadlineAt, fn) {
+    const left = Math.min(RPC_CAP_MS, deadlineAt - now());
+    if (!(left > 0)) throw new Error('adapter: rpc budget expired');
+    const ac = new globalThis.AbortController();
+    let timer = null;
+    const expiry = new Promise((_, reject) => {
+      timer = timers.setTimer(() => {
+        ac.abort();
+        reject(new Error('adapter: rpc deadline'));
+      }, left);
+    });
+    const call =
+      typeof connection?.withAbortSignal === 'function' &&
+      typeof connection?.withDeadline === 'function'
+        ? connection.withDeadline(now() + left, () =>
+            connection.withAbortSignal(ac.signal, fn),
+          )
+        : Promise.resolve().then(fn);
+    track(call);
+    try {
+      return await Promise.race([call, expiry]);
+    } finally {
+      timers.clearTimer(timer);
+    }
+  }
+  const deadlineOf = (budgetMs, deadlineAt) =>
+    typeof deadlineAt === 'number'
+      ? deadlineAt
+      : now() + (Number.isFinite(budgetMs) ? budgetMs : RPC_CAP_MS);
   const handle = (workflowId, runId) =>
     client.workflow.getHandle(workflowId, runId, { followRuns: false });
-  async function firstEventOf(workflowId, runId) {
+  async function firstEventOf(workflowId, runId, deadlineAt) {
     if (typeof namespace !== 'string')
       throw new Error('adapter: namespace not configured');
-    const res = await client.workflowService.getWorkflowExecutionHistory({
-      namespace,
-      execution: { workflowId, runId },
-      maximumPageSize: 1,
-      skipArchival: true,
-      waitNewEvent: false,
-      historyEventFilterType: FIRST_EVENT_FILTER,
-    });
+    const res = await rpc(deadlineAt, () =>
+      client.workflowService.getWorkflowExecutionHistory({
+        namespace,
+        execution: { workflowId, runId },
+        maximumPageSize: 1,
+        skipArchival: true,
+        waitNewEvent: false,
+        historyEventFilterType: FIRST_EVENT_FILTER,
+      }),
+    );
     if (res?.archived === true) return null;
     return readFirstEvent(res?.history);
   }
@@ -438,11 +484,12 @@ export function createTemporalClientAdapter({
         throw error;
       }
     },
-    async describe(workflowId, runId) {
+    async describe(workflowId, runId, budgetMs, deadlineAt) {
       const e = inventory.ownerOf(workflowId, runId);
       if (e === null) return { verified: false, status: 'unknown' };
-      const d = await handle(workflowId, runId).describe();
-      const first = await firstEventOf(workflowId, runId);
+      const end = deadlineOf(budgetMs, deadlineAt);
+      const d = await rpc(end, () => handle(workflowId, runId).describe());
+      const first = await firstEventOf(workflowId, runId, end);
       const verified =
         namespaceOk(e) &&
         d?.workflowId === workflowId &&
@@ -460,13 +507,16 @@ export function createTemporalClientAdapter({
      * bytes; a continued-as-new, crossed, missing or unreadable candidate yields null (unresolved). Successor Runs
      * are never followed. Finding a candidate does not terminate anything: shutdown still verifies it exactly.
      */
-    async discover(entry) {
+    async discover(entry, deadlineAt) {
       if (!inventory.entries.includes(entry) || !namespaceOk(entry))
         return null;
       if (entry.runId !== null) return { runId: entry.runId };
+      const end = deadlineOf(2 * RPC_CAP_MS, deadlineAt);
       let d;
       try {
-        d = await handle(entry.desc.workflowId, undefined).describe();
+        d = await rpc(end, () =>
+          handle(entry.desc.workflowId, undefined).describe(),
+        );
       } catch {
         return null; // not found or unavailable is never proof of absence
       }
@@ -478,7 +528,7 @@ export function createTemporalClientAdapter({
         STATUS[d?.status?.name] === 'continued-as-new'
       )
         return null;
-      const first = await firstEventOf(entry.desc.workflowId, runId);
+      const first = await firstEventOf(entry.desc.workflowId, runId, end);
       return verifyAgainstIntent({
         intent: intentOf(entry),
         workflowId: entry.desc.workflowId,
@@ -489,7 +539,7 @@ export function createTemporalClientAdapter({
         : null;
     },
     /** Owned exact Run's first event and original start bytes; refuses a Run that does not verify against them. */
-    async history(workflowId, runId, supplied = null) {
+    async history(workflowId, runId, supplied = null, deadlineAt) {
       const e = inventory.ownerOf(workflowId, runId);
       if (e === null || !namespaceOk(e))
         throw new Error('adapter: Run not owned');
@@ -505,7 +555,11 @@ export function createTemporalClientAdapter({
         throw new Error(
           'adapter: supplied evidence disagrees with the trusted inventory',
         );
-      const first = await firstEventOf(workflowId, runId);
+      const first = await firstEventOf(
+        workflowId,
+        runId,
+        deadlineOf(RPC_CAP_MS, deadlineAt),
+      );
       if (
         !verifyAgainstIntent({ intent: intentOf(e), workflowId, runId, first })
       )
@@ -516,17 +570,27 @@ export function createTemporalClientAdapter({
       });
     },
     /** Known DescribeNamespace control RPC through the same counted channel. */
-    async describeNamespace() {
+    async describeNamespace(deadlineAt) {
       if (typeof namespace !== 'string')
         throw new Error('adapter: namespace not configured');
-      const res = await client.workflowService.describeNamespace({
-        namespace,
-      });
+      const res = await rpc(deadlineOf(RPC_CAP_MS, deadlineAt), () =>
+        client.workflowService.describeNamespace({ namespace }),
+      );
       return Object.freeze({ namespaceId: res?.namespaceInfo?.id ?? null });
     },
-    terminate: (workflowId, runId) =>
-      handle(workflowId, runId).terminate('fixture-qualification-cleanup'),
-    cancel: (workflowId, runId) => handle(workflowId, runId).cancel(),
+    terminate: (workflowId, runId, deadlineAt) =>
+      rpc(deadlineOf(RPC_CAP_MS, deadlineAt), () =>
+        handle(workflowId, runId).terminate('fixture-qualification-cleanup'),
+      ),
+    cancel: (workflowId, runId, deadlineAt) =>
+      rpc(deadlineOf(RPC_CAP_MS, deadlineAt), () =>
+        handle(workflowId, runId).cancel(),
+      ),
+    /** Resolves when every ACTUAL SDK promise issued so far has settled (a raced timeout is not settlement). */
+    async settled() {
+      while (actual.size > 0) await Promise.all([...actual]);
+    },
+    pendingRpcs: () => actual.size,
   });
 }
 
@@ -1029,14 +1093,62 @@ export async function runCli(argv, adapters) {
     }
     if (!setup.settled) await bounded('setup', () => setup.promise);
     if (!scenario.settled) await bounded('scenario', () => scenario.promise);
-    await bounded('borrowers', () => router.facade.drain());
+    const borrowers = await bounded('borrowers', () => router.facade.drain());
     if (native) await settleNativeCustody();
-    if (resources.composition)
-      await bounded('composition', () => closeIfOpen('composition'));
-    if (native) await closeNativeResources();
-    if (resources.db) await bounded('database', () => closeIfOpen('db'));
+    // ACTUAL settlement decides safety to close: neither an absent composition nor an elapsed timeout does. A
+    // resource whose setup, scenario or borrowers did not truly settle stays open and unresolved; it is closed
+    // exactly once, late, when those actual promises settle.
+    const safe =
+      setup.settled &&
+      scenario.settled &&
+      borrowers === 'ok' &&
+      router.unsettledBorrowers() === 0;
+    if (safe) {
+      if (resources.composition)
+        await bounded('composition', () => closeIfOpen('composition'));
+      if (native) await closeNativeResources();
+      if (resources.db) await bounded('database', () => closeIfOpen('db'));
+    } else {
+      unresolved.add('close-deferred:unsettled-borrowers');
+      scheduleLateCleanup();
+    }
     setup.cleanupDone = true; // a resource created after this point is closed by its own sequence
   }
+
+  let lateStarted = false;
+  /** Exactly-once late cleanup, only after the ACTUAL setup, scenario and borrowers settled. */
+  function scheduleLateCleanup() {
+    if (lateStarted) return;
+    lateStarted = true;
+    void (async () => {
+      await Promise.allSettled([
+        setup.promise,
+        scenario.promise,
+        router.facade.drain(),
+      ]);
+      lateSettled.state = 'settling';
+      let failed = false;
+      const attempt = async (fn) => {
+        try {
+          await fn();
+        } catch {
+          failed = true; // each late action is attempted independently, exactly once
+        }
+      };
+      const comp = resources.composition;
+      if (native && comp && typeof comp.shutdown === 'function')
+        await attempt(async () => {
+          nativeResult = await comp.shutdown({
+            deadlineMs: CLEANUP_DEADLINE_MS,
+          });
+        });
+      await attempt(() => closeIfOpen('composition'));
+      if (native) await attempt(() => closeNativeResources(true));
+      await attempt(() => closeIfOpen('db'));
+      lateSettled.state = failed ? 'failed' : 'closed';
+    })();
+  }
+  const lateSettled = { state: 'pending' };
 
   // ---- native combined cleanup (one absolute deadline shared with the custody; the outer CLI owns the lease) ----
   let nativeResult = null;
@@ -1071,13 +1183,16 @@ export async function runCli(argv, adapters) {
    * Host, client connection and counter are each attempted independently, but never closed underneath a pending
    * borrower or a Worker generation that did not settle: that is left open, reported unresolved, never forced.
    */
-  async function closeNativeResources() {
+  async function closeNativeResources(late = false) {
     const settledLocal =
-      resources.composition === null || nativeResult?.localSettled === true;
+      setup.settled &&
+      (resources.composition === null || nativeResult?.localSettled === true);
     const n = resources.nat;
     if (n.host) {
       if (settledLocal)
-        await bounded('host', () => closeNativeOnce('host', n.host));
+        await (late
+          ? closeNativeOnce('host', n.host)
+          : bounded('host', () => closeNativeOnce('host', n.host)));
       else unresolved.add('host:left-open');
     }
     if (n['client-owner']) {

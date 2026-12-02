@@ -1089,8 +1089,9 @@ test('H02 nonsettling scenario: timeout latches, signals, is never reported as s
   );
   assert.equal(h.state.suiteCtx.signal.aborted, true, 'cancellation signalled');
   assert.ok(h.state.aborted > 0, 'fault barriers released / admission latched');
-  assert.equal(h.state.compClosed, 1, 'other cleanup still attempted');
-  assert.equal(h.state.dbClosed, 1);
+  // N04 T00: a scenario that never ACTUALLY settled is still a borrower: nothing is closed underneath it.
+  assert.equal(h.state.compClosed, 0, 'not closed under an unsettled scenario');
+  assert.equal(h.state.dbClosed, 0);
   assert.equal(shutdownRecord(w).fields.quiescent, false);
   assert.ok(shutdownRecord(w).fields.unresolved >= 1);
   assert.equal(leasePhase(w), 'unresolved');
@@ -1138,7 +1139,10 @@ test('H02 each cleanup action is attempted independently; scenario failure outra
     () => runCli(argvFor(w), h.adapters),
     /scenario check failed: original/,
   );
-  assert.equal(h.state.dbClosed, 1, 'database close still attempted');
+  // The failed drain is not settlement: close is deferred, then performed exactly once when the actual drain ended.
+  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(h.state.dbClosed, 1, 'late exactly-once database close');
   assert.equal(shutdownRecord(w).fields.quiescent, false);
   assert.equal(leasePhase(w), 'unresolved');
 });
@@ -1163,8 +1167,8 @@ test('H02 a hung borrower drain or pool close is unresolved even after a passing
     assert.equal(leasePhase(w), 'unresolved', hang);
     assert.equal(shutdownRecord(w).fields.quiescent, false, hang);
     if (hang === 'drain') {
-      assert.equal(h.state.compClosed, 1);
-      assert.equal(h.state.dbClosed, 1);
+      assert.equal(h.state.compClosed, 0, 'never closed under a hung borrower');
+      assert.equal(h.state.dbClosed, 0);
     }
   }
 });
