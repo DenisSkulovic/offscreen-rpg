@@ -5,10 +5,10 @@ import { precheckHeadroom, checkColumnOctets, checkProspectiveRow } from './boun
 import type { Row } from './bounds.js';
 import { captureDecoded, decodeExact, encodeExact } from './codec.js';
 import type { Encoded, Exact } from './codec.js';
-import { CampaignAuthorityFailure } from './errors.js';
+import { CampaignAuthorityFailure, fail } from './errors.js';
 import { OrderedLockPlan, lockCampaign, lockOperation } from './locks.js';
 import type { OperationLock } from './locks.js';
-import type { ComponentPorts, Deadline, MountDisposition } from './ports.js';
+import type { ComponentPorts, Deadline, MountDisposition, TxContext } from './ports.js';
 import { casOperationTransition } from './rows.js';
 import type { CasOutcome, Disposition, OperationTransition } from './rows.js';
 import { withWrite } from './transactions.js';
@@ -391,4 +391,151 @@ export async function complete(deps: ResultDeps, origin: unknown, subject: Compl
   } catch (error) {
     return classifyThrown(error);
   }
+}
+
+/* ------------------------------------------------------------------------------ prepare + adopt (D04-E1-12.T02) */
+// Appended exports only. `preparePublicationLocked` is module-internal to the package build: it is NOT exported from
+// the server barrel and is imported directly by closed wrappers (ordinary below; recovery in 13.T02). It never opens a
+// transaction, takes no mode, allocates no fact id, installs no canon/root and does not advance the phase.
+
+import { parseAdoption, parsePrepared } from './tuples.js';
+import type { Adoption, FactRef, Handle, Prepared, V } from './tuples.js';
+
+export type ResultTuple = Result;
+export type PreparedTuple = Prepared;
+
+/** Locked primary facts the wrappers already hold (ResultFacts) plus the retained Prepared slot, read under the same locks. */
+export type SavedPublication = { readonly facts: ResultFacts; readonly prepared: Retained | null };
+export interface PrepareStore extends ResultStore {
+  /** The retained Prepared slot (id+canonical+digest) of this operation under the held locks, or null. */
+  loadPrepared(tx: Tx, scope: Scope): Promise<Retained | null>;
+}
+
+type PreparePorts = Pick<ComponentPorts, 'assertContext' | 'preparePublication'>;
+type AdoptPorts = Pick<ComponentPorts, 'assertContext' | 'adoptPrepared'>;
+
+/** Exact Prepared-vs-saved-chain correspondence. false on ANY crossing (V/G root, ids, scene, fact ref, plan). */
+export function preparedMatches(p: Prepared, chain: { readonly body: Encoded<Body>; readonly seal: Encoded<Seal>; readonly result: Encoded<Result> }, resultF: F): boolean {
+  const b = chain.body.value;
+  const r = chain.result.value;
+  const priorR = b[3][0];
+  return (
+    sameScope(p[1], r[1]) && sameF(p[2], resultF) && sameF(p[3], r[6]) && sameF(p[4], r[7]) && p[5] === r[3] && p[6] === r[4] &&
+    p[7][0][0] === priorR[0] && p[7][0][1] === p[9] && p[9] !== priorR[1] && p[7][0][2] !== priorR[2] && sameF(p[7][1], b[3][1]) &&
+    p[8] === r[5] && p[12][1] === r[5] && sameF(p[14], r[10]) && same(p[13], chain.seal.value[5])
+  );
+}
+
+/**
+ * Exact private source seam (CONSTRUCTION 4.1). Preconditions held by the closed wrapper: authenticated original/recovery
+ * route, exact active result-ready binding, all section 3 locks. `ctx` is the live opaque TxContext minted by the single
+ * withWrite callback; the spec's `ActionContext` name denotes the action binding that context carries.
+ * `saved` is the data the wrapper already read under those locks (the 4-argument form has no read path; see receipt).
+ */
+export async function preparePublicationLocked(ports: PreparePorts, tx: Tx, ctx: TxContext, exactResult: Encoded<ResultTuple>, saved: SavedPublication): Promise<Encoded<PreparedTuple>> {
+  const scope = exactResult.value[1];
+  if (!ports.assertContext(tx, ctx, 'preparePublication', scope)) return fail('refused-shape');
+  const f = saved.facts;
+  if (f.result === null || f.result.canonical !== exactResult.canonical || f.result.sha256 !== exactResult.sha256 || !sameScope(f.custody.scope, scope)) return corrupt();
+  const chain = decodeRetainedChain(f); // exact Body/Seal/Result correspondence, never a crossed chain
+  if (!effectEligible(f) || f.custody.stageOpen || !f.custody.resultSaved) return corrupt(); // no pending effect, sealed stage
+  const resultF = fOfRetained(f.result);
+  if (saved.prepared !== null) {
+    const have = decodeExact(saved.prepared, parsePrepared, 8 * KIB);
+    if (!preparedMatches(have.value, chain, resultF)) return corrupt();
+    return have; // immutable retained row: no port call, no write, no allocation
+  }
+  const out = await ports.preparePublication(tx, ctx, exactResult);
+  if (out.status !== 'ok') return corrupt();
+  const made = decodeExact(out.value, parsePrepared, 8 * KIB);
+  if (!preparedMatches(made.value, chain, resultF)) return corrupt();
+  return made;
+}
+
+export type PrepareDeps = Omit<ResultDeps, 'ports' | 'store'> & {
+  readonly ports: Pick<ComponentPorts, 'authenticateOrigin' | 'assertContext' | 'preparePublication'>;
+  readonly store: PrepareStore;
+};
+export type PrepareRefusal = CompleteRefusal | 'no-result' | 'not-result-ready' | 'recovery-slot-reserved';
+export type PrepareResult =
+  | { readonly status: 'prepared'; readonly prepared: Encoded<Prepared> }
+  | { readonly status: 'refused'; readonly reason: PrepareRefusal }
+  | { readonly status: 'rolled-back'; readonly failure: CampaignAuthorityFailure['code'] | 'database' }
+  | { readonly status: 'commit-unknown' };
+const refusedP = (reason: PrepareRefusal): { readonly status: 'refused'; readonly reason: PrepareRefusal } => ({ status: 'refused', reason });
+export type PrepareSubject = { readonly scope: Scope; readonly binding: Parameters<WriteSession['mint']>[0] };
+
+/**
+ * Ordinary preparation wrapper (own managed withWrite): authenticate the original execution child FIRST, then C+U,
+ * current original grants (matching mounts), no obstruction / terminal fence / reserved recovery slot or outstanding
+ * permit, exact result-ready subject under the ordered locks; then the locked helper. A retained Prepared is read
+ * back only after the same fresh gate: a retained read is NOT publication permission. Never changes phase or version.
+ */
+export async function preparePublication(deps: PrepareDeps, origin: unknown, subject: PrepareSubject, deadline: Deadline): Promise<PrepareResult> {
+  const scope = subject.scope;
+  const registered = deps.ports.authenticateOrigin(origin, scope[2], 'preparePublication');
+  if (registered === null) return refused('unauthenticated');
+  if (!rolesOk(registered.role)) return refused('origin-role');
+  if (!sameScope(registered.scope, scope)) return refused('origin-mismatch');
+  try {
+    return await write(deps as unknown as ResultDeps)(deps.db, 'campaign-authority.prepare-publication', deadline, async (session): Promise<PrepareResult> => {
+      const ctx = session.mint(subject.binding, 'preparePublication', scope, null);
+      if (!deps.ports.assertContext(session.tx, ctx, 'preparePublication', scope)) return refused('context');
+      const locked = await lockInOrder(deps as unknown as ResultDeps, session.tx, scope);
+      if ('status' in locked) return locked;
+      const { facts } = locked;
+      const s = facts.custody;
+      if (facts.result === null || facts.body === null || facts.seal === null) return refusedP('no-result');
+      if (s.phase !== 'result-ready' || s.stageOpen || !s.resultSaved) return refusedP('not-result-ready');
+      if (s.obstruction !== null) return refused('obstructed');
+      if (s.fenceEventF !== null) return refused('fenced');
+      if (s.permitOutstanding || s.slots.some((slot) => slot === 'reserved')) return refusedP('recovery-slot-reserved');
+      if (!locked.writeAllowed || !rightsC(s.rights)) return refused('rights');
+      if (locked.mounts !== 'matching') return refused('mounts');
+      if (s.bind === null || s.bind.disposition !== 'bound' || !s.runInstalled || facts.runId === null) return refused('not-bound');
+      if (!effectEligible(facts)) return refused('effect-not-eligible');
+      const exact = decodeExact(facts.result, parseResult, 4 * KIB);
+      const prepared = await deps.store.loadPrepared(session.tx, scope);
+      const out = await preparePublicationLocked(deps.ports, session.tx, ctx, exact, { facts, prepared });
+      return { status: 'prepared', prepared: out };
+    });
+  } catch (error) {
+    return classifyThrown(error) as PrepareResult;
+  }
+}
+
+export type AdoptedPassage = {
+  readonly adoption: Encoded<Adoption>;
+  readonly handle: Handle;
+  readonly title: string;
+  readonly body: Body[12];
+  readonly v: V;
+  readonly factRef: FactRef | null;
+};
+
+/**
+ * Closed caller-transaction adoption (called by publish, Change 13). Verifies the live context and the exact
+ * Prepared against the saved Result/Body/Seal, calls the port once (same tx, no nested commit) and verifies the
+ * returned Adoption (V, D, Handle, plan, fact ref) before returning the exact selected passage. Installs nothing itself.
+ */
+export async function adoptPrepared(ports: AdoptPorts, tx: Tx, ctx: TxContext, result: Encoded<ResultTuple>, prepared: Encoded<PreparedTuple>, saved: { readonly body: Encoded<Body>; readonly seal: Encoded<Seal> }): Promise<AdoptedPassage> {
+  const scope = result.value[1];
+  if (!ports.assertContext(tx, ctx, 'publish', scope)) return fail('refused-shape');
+  const p = prepared.value;
+  const r = result.value;
+  const b = saved.body.value;
+  const resultF: F = [p[2][0], result.sha256];
+  if (!preparedMatches(p, { body: saved.body, seal: saved.seal, result }, resultF) || p[2][1] !== result.sha256) return fail('refused-shape');
+  if (b[3][1][0] !== p[7][1][0] || !sameScope(b[1], scope) || b[5] !== r[3]) return fail('refused-shape');
+  const out = await ports.adoptPrepared(tx, ctx, result, prepared);
+  if (out.status !== 'ok') return corrupt();
+  const adoption = decodeExact(out.value, parseAdoption, 8 * KIB);
+  const a = adoption.value;
+  const handle = a[7];
+  if (
+    !sameScope(a[1], scope) || !sameF(a[2], resultF) || a[3][1] !== prepared.sha256 || a[4] !== p[8] || !same(a[5], p[7]) || !same(a[6], p[12]) ||
+    handle[1] !== p[7][0][0] || handle[2] !== p[9] || handle[3] !== p[10] || handle[4] !== p[11] || !same(handle[5], p[12]) ||
+    !sameF(a[8], p[14]) || !same(a[9], p[13])
+  ) return corrupt();
+  return { adoption, handle, title: b[12][0], body: b[12], v: p[7], factRef: p[13] };
 }
