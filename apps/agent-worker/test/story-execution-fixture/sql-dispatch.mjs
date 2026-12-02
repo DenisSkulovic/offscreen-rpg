@@ -8,10 +8,8 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { CAPTURE_TAG } from '@offscreen/story-execution/contracts';
-import {
-  CustodyRefusal,
-  storyExecutionPolicies,
-} from '@offscreen/story-execution/server';
+import { storyExecutionPolicies } from '@offscreen/story-execution/server';
+import { commitUnknown, refusalOf } from './refusal-proof.mjs';
 
 export const SCENARIO_ID = 'sql-dispatch';
 export const scenarioMetadata = Object.freeze({
@@ -40,26 +38,6 @@ const CLAIM_BOUND = 40;
 
 function dispatchOf(ctx) {
   return ctx.custody.dispatch;
-}
-
-async function refusalOf(promise) {
-  try {
-    await promise;
-  } catch (error) {
-    if (error instanceof CustodyRefusal) return error.reason;
-    return `non-refusal:${error?.name ?? 'unknown'}`;
-  }
-  return 'resolved';
-}
-
-/** Rejection that is not a CustodyRefusal (e.g. an unknown commit surfaced by the fault controller). */
-async function nonRefusalRejection(promise) {
-  try {
-    await promise;
-  } catch (error) {
-    return !(error instanceof CustodyRefusal);
-  }
-  return false;
 }
 
 async function seedOwner(ctx, ownerId) {
@@ -258,8 +236,8 @@ async function issuedNegative(ctx) {
   const crossedNegative = await negativeFor(ctx, a, s0);
   const crossed = await refusalOf(reserve(ctx, a, crossedNegative, b.notice));
   ctx.check(
-    'crossed notice refused with custody refusal',
-    crossed !== 'resolved' && !crossed.startsWith('non-refusal'),
+    'crossed notice refused exactly invalid-input (before any reservation)',
+    crossed === 'invalid-input',
   );
   sameRow(ctx, before, await exec(ctx, a), 'crossed notice');
   ctx.check(
@@ -309,11 +287,19 @@ async function zeroPositiveRace(ctx) {
   const noRearm = await reserve(ctx, a, staleNegative, a.notice);
   ctx.check('stale negative cannot rearm after park', noRearm.kind === 'stale');
   sameRow(ctx, rowA, await exec(ctx, a), 'no rearm');
-  // Unbound matching gate refuses before any binding.
+  // The permanently parked row is not an eligible dispatching bind: lockNative refuses it as provenance (the
+  // reserved, dispatching case answers pending-binding in bindAndGate). Nothing may change across the call.
+  const beforeGate = await exec(ctx, a);
+  const effectsBeforeGate = await effectCount(ctx, a);
   const gateUnbound = await refusalOf(gate(ctx, parked.snapshot, runA, null));
   ctx.check(
-    'unbound gate refused',
-    gateUnbound === 'pending-binding' || gateUnbound === 'unreserved-native',
+    'parked unbound gate refused exactly provenance',
+    gateUnbound === 'provenance',
+  );
+  sameRow(ctx, beforeGate, await exec(ctx, a), 'parked gate');
+  ctx.check(
+    'parked gate leaves effects unchanged',
+    (await effectCount(ctx, a)) === effectsBeforeGate,
   );
   ctx.check('no effects', (await effectCount(ctx, a)) === 0);
   // Committed park then current-lease ACK once; the repeated ACK is stale (0 rows).
@@ -515,8 +501,8 @@ async function unknownCommits(ctx) {
       RESERVE_COMMIT_ORDINAL,
     );
     ctx.check(
-      'unknown reservation commit surfaces as non-refusal error',
-      await nonRefusalRejection(reserve(ctx, a, negative, a.notice)),
+      'unknown reservation commit surfaces as genuine commit-unknown transaction error',
+      await commitUnknown(reserve(ctx, a, negative, a.notice)),
     );
     await armed.arrived;
     const row = await exec(ctx, a);
@@ -562,8 +548,8 @@ async function unknownCommits(ctx) {
     );
     const armed = armUnknownCommit(ctx, a, 'observe', 1);
     ctx.check(
-      'unknown positive commit surfaces as non-refusal error',
-      await nonRefusalRejection(observe(ctx, a, sent.observation)),
+      'unknown positive commit surfaces as genuine commit-unknown transaction error',
+      await commitUnknown(observe(ctx, a, sent.observation)),
     );
     await armed.arrived;
     const row = await exec(ctx, a);
@@ -598,8 +584,8 @@ async function unknownCommits(ctx) {
     ctx.check('verifies', verifying.kind === 'verify');
     const armed = armUnknownCommit(ctx, a, 'observe', 1);
     ctx.check(
-      'unknown bind commit surfaces as non-refusal error',
-      await nonRefusalRejection(
+      'unknown bind commit surfaces as genuine commit-unknown transaction error',
+      await commitUnknown(
         observe(ctx, a, verifyRunning(verifying.snapshot, run)),
       ),
     );
@@ -652,7 +638,10 @@ async function inactiveParkAndAck(ctx) {
       (await ownerPhase(ctx, a)) !== 'admitted',
     );
     const refusal = await refusalOf(gate(ctx, a.snapshot, randomUUID(), null));
-    ctx.check('inactive: gate refuses', refusal !== 'resolved');
+    ctx.check(
+      'inactive: gate refuses exactly provenance',
+      refusal === 'provenance',
+    );
     ctx.check(
       'inactive: parked ACK acknowledged',
       (await dispatchOf(ctx).acknowledge(a.snapshot, a.notice)) ===
@@ -683,8 +672,8 @@ async function inactiveParkAndAck(ctx) {
     // Unknown/corrupt scope: a notice of another operation or a malformed one is refused, never acknowledged.
     ctx.check(
       'crossed notice ACK refused',
-      (await refusalOf(dispatchOf(ctx).acknowledge(a.snapshot, b.notice))) !==
-        'resolved',
+      (await refusalOf(dispatchOf(ctx).acknowledge(a.snapshot, b.notice))) ===
+        'invalid-input',
     );
     ctx.check(
       'malformed notice ACK refused',
@@ -693,7 +682,7 @@ async function inactiveParkAndAck(ctx) {
           ...a.notice,
           operationId: 'not-a-local-id',
         }),
-      )) !== 'resolved',
+      )) === 'invalid-input',
     );
     ctx.check(
       'B unaffected and still unreserved',

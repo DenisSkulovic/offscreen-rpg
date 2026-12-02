@@ -6,18 +6,23 @@
 // Disclosure refusals (revoked/foreign current owner) are asserted separately from provenance crossings.
 import { isDeepStrictEqual } from 'node:util';
 import { sql } from 'drizzle-orm';
+import { FixtureRollback } from './faults.mjs';
+import { admissionRefusalOf } from './refusal-proof.mjs';
 import {
   act,
   admitOps,
   armUnknownCommit,
   assertUnchanged,
   chain,
+  captureFor,
   CROSS_FIELDS,
   execRow,
   fixtureRows,
+  freshIds,
   isRefusal,
-  nonRefusalRejection,
+  commitUnknown,
   refusalOf,
+  rollbackOf,
   setOwner,
   sleep,
   snapshotRows,
@@ -66,8 +71,11 @@ async function rollbackVersusLostAck(ctx) {
     action: 'rollback',
   });
   ctx.check(
-    'rolled-back publish surfaces as non-refusal error',
-    await nonRefusalRejection(act(ctx, a, 'publish', null, refsA.result)),
+    'rolled-back publish surfaces as the actual FixtureRollback (direct or direct application cause)',
+    await rollbackOf(
+      act(ctx, a, 'publish', null, refsA.result),
+      FixtureRollback,
+    ),
   );
   await armed.arrived;
   ctx.check('no scene after rollback', (await sceneCount(ctx, a)) === 0);
@@ -85,8 +93,8 @@ async function rollbackVersusLostAck(ctx) {
   // (2) Commit succeeded, caller ACK lost: row is published, exact receipt read, replay adds nothing.
   const lost = armUnknownCommit(ctx, b, 'publish', 1);
   ctx.check(
-    'unknown publish commit surfaces as non-refusal error',
-    await nonRefusalRejection(act(ctx, b, 'publish', null, refsB.result)),
+    'unknown publish commit surfaces as genuine commit-unknown transaction error',
+    await commitUnknown(act(ctx, b, 'publish', null, refsB.result)),
   );
   await lost.arrived;
   ctx.check('postcommit: scene exists', (await sceneCount(ctx, b)) === 1);
@@ -272,18 +280,48 @@ async function crossedChoice(ctx) {
     campaignId: b.campaignId,
     viewId: b.viewId,
   };
-  let reason = 'resolved';
-  try {
-    await admitOps(ctx, 1, {
-      ...crossedIds,
-      decision: { seq: 1, base: a.sceneId },
-    });
-  } catch (error) {
-    reason = error?.reason ?? `non-refusal:${error?.name ?? 'unknown'}`;
-  }
-  ctx.check('crossed choice refused before outbox', isRefusal(reason));
+  // The attempted operation identity is allocated explicitly and admitted directly (not through the claim workflow).
+  const attempt = freshIds(crossedIds);
+  const campaignOf = async () =>
+    fixtureRows(
+      ctx,
+      sql`SELECT campaign_id, owner_id, head_sequence, head_scene_id, view_id, active_operation_id FROM fixture_campaign WHERE campaign_id = ${b.campaignId}`,
+    );
+  const frontierBefore = await campaignOf();
+  const reason = await admissionRefusalOf(() =>
+    ctx.admit(captureFor(attempt, { seq: 1, base: a.sceneId })),
+  );
+  // admission.mjs: head sequence 0 against a decision at sequence 1 (and no base scene) is a stale frontier.
+  ctx.check(
+    'crossed choice refused exactly stale before any write',
+    reason === 'stale',
+  );
+  ctx.check(
+    'foreign campaign frontier unchanged',
+    frontierBefore.length === 1 &&
+      isDeepStrictEqual(frontierBefore, await campaignOf()),
+  );
+  const absent = async (query) => (await fixtureRows(ctx, query))[0].n === 0;
+  ctx.check(
+    'attempted operation, stage, scene and outbox notice absent by exact identity',
+    (await absent(
+      sql`SELECT count(*)::int AS n FROM fixture_operation WHERE operation_id = ${attempt.operationId}`,
+    )) &&
+      (await absent(
+        sql`SELECT count(*)::int AS n FROM fixture_stage WHERE operation_id = ${attempt.operationId}`,
+      )) &&
+      (await absent(
+        sql`SELECT count(*)::int AS n FROM fixture_scene WHERE scene_id = ${attempt.sceneId}`,
+      )) &&
+      (await absent(
+        sql`SELECT count(*)::int AS n FROM outbox WHERE id = ${attempt.operationId} OR operation_id = ${attempt.operationId}`,
+      )),
+  );
   const bRows = await snapshotRows(ctx, b);
-  ctx.check('foreign campaign head unchanged', bRows.scenes.length === 0);
+  ctx.check(
+    'foreign campaign head unchanged (no scene)',
+    bRows.scenes.length === 0,
+  );
 }
 
 /** H05: due publication lane is separate from observation: result-bound permit, stale/unknown/exhaustion. */
