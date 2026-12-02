@@ -16,7 +16,7 @@ Only after explicit named owner commission including source transfer. D04 owns t
 
 D04 manifest blob `8c78f31d75f2cf4cdbcc9e853a3888203e961f7b`, export exactly `{"types":"./dist/src/narrative-campaign/index.d.ts","default":"./dist/src/narrative-campaign/index.js"}`. D07 manifest base blob `d95d1046995b1d5b8e5338d3fcb2bc0fd12e7420`; compiler `f4ba46f07ebacfdf173fadbe648ce31606becab4`, shared config `b74fa598fbf11c164c34316b36ccd877630cff0a`, existing `test/story-launch-canonical.test.ts`, existing unchanged `scripts/repo-tools/module-graph.mjs::validateSqlFreeRuntimeClosures`. Source review confirms `index.ts` named exports, `identity.ts` validators, `scene.ts::cursorFrom/parseCollectionCursor` exact record fields and date/UUID checks. T01 repeats the portable proof in PROOF before T02 consumes. No D04 package dependency.
 
-Read [canonical HTTP route table and grammar](../../../../../docs/technical/platform/http-api-and-client-contracts.md#narrative-application-edge-e1-d07d09), D04 [PLAYER-SEAM](../../../../../packages/domain/campaign-authority/PLAYER-SEAM.md) and actual imported codec anchors. The future host and browser/SSR use the same route module; no host files edited here.
+Read [canonical HTTP route table and grammar](../../../../../../docs/technical/platform/http-api-and-client-contracts.md#narrative-application-edge-e1-d07d09), D04 [PLAYER-SEAM](../../../../../../packages/domain/campaign-authority/PLAYER-SEAM.md) and actual imported codec anchors. The future host and browser/SSR use the same route module; no host files edited here.
 
 ## Exact new pure API
 
