@@ -7,6 +7,7 @@ import { DatabaseTransactionError } from '@offscreen/db';
 import { CustodyRefusal } from '@offscreen/story-execution/server';
 import { AdmissionRefusal } from './story-execution-fixture/admission.mjs';
 import { FixtureRollback } from './story-execution-fixture/faults.mjs';
+import { laneInternals } from './story-execution-fixture/sql-publication.mjs';
 import { SQL_HARNESS_FILES } from './story-execution-fixture/artifact-identity.mjs';
 import {
   admissionRefusalOf,
@@ -429,7 +430,7 @@ test('crossedChoice expects exactly stale from the admission source, through a d
   const pub = fixture('sql-publication.mjs');
   const crossed = pub.slice(
     pub.indexOf('async function crossedChoice'),
-    pub.indexOf('async function dueLane'),
+    pub.indexOf('// ---- H05 recovery lane'),
   );
   assert.match(crossed, /const attempt = freshIds\(crossedIds\)/);
   assert.match(crossed, /reason === 'stale'/);
@@ -503,4 +504,130 @@ test('D6-PUBPROJ: lockScope projects result_sha and publication_bytes so an unpu
     owner,
     /locked\.op\.result_sha !== null \|\|\s*locked\.op\.publication_bytes !== null/,
   );
+});
+
+// D6-H05: the recovery-lane driver and the scenario source.
+const OP = '11111111-1111-4111-8111-111111111111';
+const FOREIGN = '22222222-2222-4222-8222-222222222222';
+const fakeCtx = (actions) => {
+  const calls = [];
+  return {
+    calls,
+    checks: [],
+    check(label, ok) {
+      this.checks.push([label, ok]);
+      if (!ok) throw new Error(`scenario check failed: ${label}`);
+    },
+    inspect: async () => ({
+      story_execution: [{ phase: 'result-ready', reason: null, pub_count: 0 }],
+      fixture_operation: [{ phase: 'running' }],
+    }),
+    custody: {
+      recovery: {
+        nextDue: async () => {
+          calls.push('nextDue');
+          return actions.shift() ?? { kind: 'idle' };
+        },
+        applyBoundObservation: async () => {
+          calls.push('apply');
+          return 'applied';
+        },
+      },
+    },
+  };
+};
+const observe = (id) => ({
+  kind: 'observe',
+  snapshot: { scope: { operationId: id }, runId: 'r' },
+  budgetMs: 1000,
+});
+const publish = (id) => ({
+  kind: 'publish',
+  result: { operationId: id },
+  permit: {},
+});
+
+test('lane driver skips foreign observations without any outcome and returns the target observation', async () => {
+  const ctx = fakeCtx([
+    observe(FOREIGN),
+    { kind: 'idle' },
+    observe(FOREIGN),
+    { kind: 'settled' },
+    observe(OP),
+  ]);
+  const lane = laneInternals.newLane();
+  const got = await laneInternals.driveTo(
+    ctx,
+    { operationId: OP },
+    'observe',
+    lane,
+    5000,
+  );
+  assert.equal(got.snapshot.scope.operationId, OP);
+  assert.deepEqual(
+    [lane.foreignObserve, lane.idle, lane.settled, lane.targetObserve],
+    [2, 1, 1, 1],
+  );
+  assert.ok(
+    !ctx.calls.includes('apply'),
+    'no outcome fabricated for any observation',
+  );
+});
+
+test('lane driver fails closed on a foreign publication permit or an unexpected target action, and times out boundedly', async () => {
+  const foreign = fakeCtx([observe(FOREIGN), publish(FOREIGN)]);
+  await assert.rejects(
+    laneInternals.driveTo(
+      foreign,
+      { operationId: OP },
+      'observe',
+      laneInternals.newLane(),
+      5000,
+    ),
+    /foreign publication permit issued/,
+  );
+  const early = fakeCtx([publish(OP)]);
+  await assert.rejects(
+    laneInternals.driveTo(
+      early,
+      { operationId: OP },
+      'observe',
+      laneInternals.newLane(),
+      5000,
+    ),
+    /unexpected target publication permit \[lane calls=1 /,
+  );
+  const quiet = fakeCtx([]);
+  const lane = laneInternals.newLane();
+  assert.equal(
+    await laneInternals.driveTo(
+      quiet,
+      { operationId: OP },
+      'publish',
+      lane,
+      300,
+    ),
+    null,
+  );
+  assert.ok(lane.idle >= 1);
+  assert.match(
+    laneInternals.laneNote(lane, null),
+    /^\[lane calls=\d+ idle=\d+ settled=0 /,
+  );
+});
+
+test('the H05 scenarios use the real scheduler, the real terminal observation path and exact permit lifecycle', () => {
+  const pub = fixture('sql-publication.mjs');
+  assert.doesNotMatch(pub, /MAX_LANE_RESERVATIONS|reservation ceiling known/);
+  assert.doesNotMatch(pub, /async function permitFor/);
+  assert.match(
+    pub,
+    /applyBoundObservation\(\{\s*snapshot: obs\.snapshot,\s*kind: 'terminal'/,
+  );
+  assert.match(pub, /'native-terminal'/);
+  assert.match(pub, /'permit-invalid'/);
+  assert.match(pub, /armUnknownCommit\(ctx, x, 'reconcile', 2\)/);
+  assert.match(pub, /\['due-lane-exhaustion', exhaustion\]/);
+  // the lane note carries finite counts only, and never an error message
+  assert.doesNotMatch(pub, /error\.message|\.stack/);
 });
