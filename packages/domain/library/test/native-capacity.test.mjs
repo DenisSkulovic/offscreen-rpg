@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   NATIVE_CAPACITY_CASES, CAPACITY_CONTRACT, evaluateNativeCapacityCase, runNativeCapacityCase,
-  buildCompleteRowSelect, rowFromSql, verifyChargeRows, expectedChargeKeys, EXPECTED_CHARGE, CAPACITY_POLICIES, createCapacitySeedPort, measureCompleteRow, registryColumns, registryTables, independentAllocationRowBytes,
+  buildCompleteRowSelect, rowFromSql, verifyChargeRows, expectedChargeKeys, EXPECTED_CHARGE, CAPACITY_POLICIES, createCapacitySeedPort, seedLastUnit, seedLastSlot, seedLastBytes, raceTwo, FIRST_RESERVE, FIXTURE_RESERVE_POLICY, measureCompleteRow, registryColumns, registryTables, independentAllocationRowBytes,
 } from '../test-dist/fixtures/native-capacity.js';
 import { ROW_COLUMNS, measureRowBytes } from '../dist/internal/row-accounting.js';
 import { FIXTURE_COLUMNS, measureFixtureRowBytes } from '../test-dist/fixtures/row-accounting.js';
@@ -150,9 +150,105 @@ describe('R12-08b exact 4/12/4 accounting (offline, actual-row verification)', (
     assert.equal(verifyChargeRows(rowsOf(fill), expectedChargeKeys(fill)).units, 652);
     await stage.extraGroup();
     assert.equal(calls.at(-1), 'reserveRef:world0:W2');
-    for (const m of ['settleReserved', 'newReserveAtZero', 'overCap', 'losingKey', 'seedWorstShapes']) {
-      assert.throws(() => stage[m](), (e) => /seed-unimplemented:R12-08[cd]-pending/.test(e.code));
+    for (const m of ['overCap', 'seedWorstShapes']) {
+      assert.throws(() => stage[m](), (e) => /seed-unimplemented:R12-08d-pending/.test(e.code));
     }
+    // R12-08c members are real now: not-seeded refusals (never a silent pass), not the pending stub
+    await assert.rejects(() => stage.settleReserved(), { code: 'zero-unallocated-not-seeded' });
+    await assert.rejects(() => stage.newReserveAtZero(), { code: 'zero-unallocated-not-seeded' });
     assert.throws(() => stage.races, { code: /seed-unimplemented:R12-08c-pending:races/ });
+  });
+});
+
+import { caseBudgetMaxWriteUnits, caseFixtureMaxBytes, byteRacePreseedUsedBytes, insertFixtureBudget } from '../test-dist/fixtures/native-seeds.js';
+
+describe('R12-08c race and reduced-budget seeds (offline fake lifecycle)', () => {
+  const fakeLc = ({ maxUnits = 32, charged = 0, alloc = { max_bytes: '0', used_bytes: '0', reference_reserved_count: 3 } } = {}) => {
+    const log = [];
+    let sealed = false;
+    const guard = (name, fn) => async (...a) => { if (sealed) throw new Error(`lifecycle-used-during-race:${name}`); log.push(name); return fn(...a); };
+    return {
+      log, seal: () => { sealed = true; }, nonce: 'n',
+      reserveReference: guard('reserve', async (_c, o) => ({ ownerId: o.ownerId ?? 'env', intentId: `i-${o.collection}` })),
+      planReference: guard('plan', async (_c, o) => ({ ownerId: o.ownerId, data: { collection: o.collection } })),
+      withSession: guard('session', async (_l, run) => run({ query: async (t) => ({ rows: [/library_fixture_budget/.test(t) ? { max_write_units: maxUnits, write_units_charged: charged } : alloc] }) })),
+    };
+  };
+  const composedOf = (calls) => ({ service: { reference: { prepareReference: async (id) => { calls.push(id); } } }, database: { transaction: async (p, fn) => { calls.push(p.name); return fn({}); } } });
+
+  it('budget maxima: 32 / 97 / 32 only for the three cases; normal cases 1024; fixture max bytes from actual charges', () => {
+    assert.equal(caseBudgetMaxWriteUnits('a6-budget-race-last-unit'), 32);
+    assert.equal(caseBudgetMaxWriteUnits('a6-zero-unallocated-settlement'), 97);
+    assert.equal(caseBudgetMaxWriteUnits('a6-max-group-accounting'), 1024);
+    assert.equal(97, EXPECTED_CHARGE.reference.units + EXPECTED_CHARGE.opening.units + EXPECTED_CHARGE.operation.units);
+    const c = FIXTURE_ALLOCATION_CHARGES;
+    assert.equal(byteRacePreseedUsedBytes(), 4096n + 2n * BigInt(c.owner.bytes + c.permission.bytes));
+    assert.equal(caseFixtureMaxBytes('a6-global-race-last-bytes'), byteRacePreseedUsedBytes() + BigInt(c.reference.bytes));
+    assert.equal(caseFixtureMaxBytes('a6-global-race-last-slot'), undefined);
+  });
+  it('insertFixtureBudget is a plain INSERT carrying the reduced max (never an UPDATE)', async () => {
+    const seen = [];
+    await insertFixtureBudget({ execute: async (q) => { seen.push(q); } }, 'b', 32);
+    const text = JSON.stringify(seen[0].queryChunks.map((x) => (typeof x === 'object' && x !== null && 'value' in x ? x.value : x)));
+    assert.match(text, /INSERT INTO library_fixture_budget/);
+    assert.doesNotMatch(text, /UPDATE/i);
+    assert.deepEqual(seen[0].queryChunks.filter((x) => typeof x === 'number'), [4, 12, 4, 32]);
+  });
+  it('last-unit race: reference policy (not mutation), two distinct actors/intents, ops use no lifecycle', async () => {
+    assert.equal(FIRST_RESERVE.policyName, 'library.reference');
+    const lc = fakeLc();
+    const pair = await seedLastUnit(lc, 'a6-budget-race-last-unit');
+    assert.equal(pair.policyName, 'library.reference'); assert.equal(pair.ordinal, 0);
+    assert.notEqual(pair.actors[0], pair.actors[1]);
+    lc.seal();
+    const calls = [];
+    await pair.ops[0](composedOf(calls)); await pair.ops[1](composedOf(calls));
+    assert.deepEqual(calls, ['i-raceA', 'i-raceB']);
+  });
+  it('last-unit: wrong max on readback or already charged budget is refused (cap never modified)', async () => {
+    await assert.rejects(() => seedLastUnit(fakeLc({ maxUnits: 1024 }), 'x'), { code: 'last-unit-budget-not-fresh-32' });
+    await assert.rejects(() => seedLastUnit(fakeLc({ charged: 32 }), 'x'), { code: 'last-unit-budget-not-fresh-32' });
+  });
+  it('last slot: three retained intents then two initialized actors; counter must be exactly 3', async () => {
+    const lc = fakeLc();
+    const pair = await seedLastSlot(lc, 'a6-global-race-last-slot');
+    assert.deepEqual(lc.log.filter((x) => x === 'reserve').length, 3);
+    assert.equal(lc.log.filter((x) => x === 'plan').length, 2);
+    assert.equal(pair.counter, 'reference'); assert.equal(pair.policyName, FIXTURE_RESERVE_POLICY);
+    await assert.rejects(() => seedLastSlot(fakeLc({ alloc: { reference_reserved_count: 2 } }), 'x'), { code: 'last-slot-counter-not-three' });
+  });
+  it('last bytes: exact remaining = one reference intent charge; any other allocation refused', async () => {
+    const used = byteRacePreseedUsedBytes();
+    const max = caseFixtureMaxBytes('a6-global-race-last-bytes');
+    const ok = fakeLc({ alloc: { max_bytes: String(max), used_bytes: String(used) } });
+    const pair = await seedLastBytes(ok, 'a6-global-race-last-bytes');
+    assert.notEqual(pair.actors[0], pair.actors[1]);
+    await assert.rejects(() => seedLastBytes(fakeLc({ alloc: { max_bytes: String(max + 1n), used_bytes: String(used) } }), 'a6-global-race-last-bytes'), { code: 'last-bytes-allocation-not-exact' });
+    await assert.rejects(() => seedLastBytes(fakeLc({ alloc: { max_bytes: String(max), used_bytes: String(used + 1n) } }), 'a6-global-race-last-bytes'), { code: 'last-bytes-allocation-not-exact' });
+    await assert.rejects(() => seedLastBytes(ok, 'other-case'), { code: 'last-bytes-allocation-not-exact' });
+  });
+  it('raceTwo refuses the same actor twice and a pair with no actors before any composition', async () => {
+    const host = { compose: () => { throw new Error('composed'); } };
+    await assert.rejects(() => raceTwo('r', host, { policyName: 'p', ordinal: 0, ops: [async () => {}, async () => {}], actors: ['a', 'a'] }), { code: 'race-actors-not-distinct' });
+    await assert.rejects(() => raceTwo('r', host, { policyName: 'p', ordinal: 0, ops: [async () => {}, async () => {}] }), { code: 'race-actors-not-distinct' });
+  });
+  it('raceTwo binds each composition to its own actor override', async () => {
+    const seen = [];
+    const host = { compose: (i) => { seen.push(i.actor); throw new Error('stop'); } };
+    await assert.rejects(() => raceTwo('r', host, { policyName: 'p', ordinal: 0, ops: [async () => {}, async () => {}], actors: ['A', 'B'] }), /stop/);
+    assert.deepEqual(seen, ['A']);
+  });
+  it('stage pre-seeds by case: losing key / zero-unallocated seeds consume budget via real lifecycle calls', async () => {
+    const calls = [];
+    const lc = { reserveReference: async (_c, o) => { calls.push(`reserve:${o.collection}`); return { collection: o.collection }; }, admitReference: async (r) => { calls.push(`admit:${r.collection}`); return r; },
+      reserveOpening: async () => ({}), openMission: async () => ({ ctx: {} }), publish: async () => { calls.push('publish'); }, allocator: { assertAvailable() {} } };
+    const port = createCapacitySeedPort(lc);
+    const stage = await port.seedCapacityStage('a6-zero-unallocated-settlement');
+    assert.deepEqual(calls, ['reserve:extra', 'reserve:world', 'admit:world']);
+    await stage.settleReserved();
+    assert.equal(calls.at(-1), 'publish');
+    calls.length = 0;
+    await port.seedCapacityStage('a6-losing-key-retained');
+    assert.deepEqual(calls, ['reserve:winner', 'admit:winner']);
   });
 });

@@ -27,7 +27,7 @@ import { NATIVE_MUTATION_CASES, NativeMutationCustodyHold, createMutationSeedPor
 import type { NativeAdoptionHost, NativeAdoptionSeedPort } from './native-adoption.js';
 import { NATIVE_ADOPTION_CASES, createAdoptionSeedPort, runNativeAdoptionCase } from './native-adoption.js';
 import type { NativeCapacityHost, NativeCapacitySeedPort } from './native-capacity.js';
-import { NATIVE_CAPACITY_CASES, runNativeCapacityCase } from './native-capacity.js';
+import { NATIVE_CAPACITY_CASES, createCapacitySeedPort, runNativeCapacityCase } from './native-capacity.js';
 import type { NativePlanHost } from './native-plans.js';
 import { NATIVE_PLAN_CASES, runNativePlanStress } from './native-plans.js';
 import type { AuthorizedTarget, NativeCheckpoint } from './native-target.js';
@@ -171,7 +171,6 @@ export function assembleJourney(
 
 // ------------------------------------------------------------------ host (injected owned seams)
 
-const unimplemented = (member: string) => (): never => { throw new JourneySeedError(`seed-unimplemented:${member}`); };
 
 export type NativeJourneyHostDeps = Readonly<{
   target: AuthorizedTarget;
@@ -189,7 +188,7 @@ export type NativeJourneyHostDeps = Readonly<{
   originCounts?: () => Promise<Readonly<Record<string, NativeOriginCounts>>>;
 }>;
 
-export { JourneySeedError, seedUuid, insertFixtureBudget, reserveOpeningFromData, reserveReferenceFromData } from './native-seeds.js';
+export { JourneySeedError, seedUuid, insertFixtureBudget, caseFixtureMaxBytes, caseBudgetMaxWriteUnits, reserveOpeningFromData, reserveReferenceFromData } from './native-seeds.js';
 
 function createHostLifecycle(deps: NativeJourneyHostDeps, compose: NativeCaseHost['compose']): SeedLifecycle {
   return createSeedLifecycle({
@@ -197,7 +196,7 @@ function createHostLifecycle(deps: NativeJourneyHostDeps, compose: NativeCaseHos
     selectionId: deps.selectionId,
     ownerId: deps.actor,
     namespaces: deps.namespaces.original,
-    compose: (scenarioId) => compose({ scenarioId, barrier: null, variant: 'original' }),
+    compose: (scenarioId, actor) => compose({ scenarioId, barrier: null, variant: 'original', ...(actor === undefined ? {} : { actor }) }),
     openSql: (label) => deps.openSql(label, deps.target),
   });
 }
@@ -271,11 +270,11 @@ export function createNativeJourneyHost(deps: NativeJourneyHostDeps): NativeJour
   if (typeof deps.selectionId !== 'string' || deps.selectionId.length === 0) throw new JourneySeedError('selection-id-required');
   const ledger = deps.originLedger;
   if (ledger === undefined && deps.originCounts === undefined) throw new JourneySeedError('origin-ledger-required');
-  const compose: NativeCaseHost['compose'] = ({ barrier, variant, lockOpening, serviceAuthority }) => {
+  const compose: NativeCaseHost['compose'] = ({ barrier, variant, lockOpening, serviceAuthority, actor }) => {
     if (variant === 'swapped' && deps.namespaces.swapped.length < 2) throw new JourneySeedError('swapped-namespace-unavailable');
     const reg = ledger?.register();
     const composed = composeFixture({
-      actor: deps.actor, database: deps.database, executor: deps.executor,
+      actor: actor ?? deps.actor, database: deps.database, executor: deps.executor,
       namespaces: variant === 'swapped' ? deps.namespaces.swapped : deps.namespaces.original,
       barrierController: barrier,
       ...(lockOpening ? { lockOpening } : {}),
@@ -293,7 +292,7 @@ export function createNativeJourneyHost(deps: NativeJourneyHostDeps): NativeJour
   const lifecycle = createHostLifecycle(deps, compose);
   const mutationSeed: NativeMutationSeedPort = createMutationSeedPort(lifecycle);
   const adoptionSeed: NativeAdoptionSeedPort = createAdoptionSeedPort(lifecycle);
-  const capacitySeed: NativeCapacitySeedPort = { seedCapacityStage: unimplemented('seedCapacityStage') };
+  const capacitySeed: NativeCapacitySeedPort = createCapacitySeedPort(lifecycle);
   return {
     adoptionSeed, capacitySeed,
     target: deps.target,
@@ -496,6 +495,26 @@ function guardFns<T extends object>(obj: T, onHold: (reason: string) => void): T
   return out as T;
 }
 
+/** Deep lazy guard (stage objects with nested members and throwing getters): an unimplemented seam is recorded and rethrown. */
+function guardDeep<T extends object>(obj: T, onHold: (reason: string) => void): T {
+  const note = (e: unknown): never => { const r = isUnimplemented(e); if (r !== undefined) onHold(r); throw e; };
+  return new Proxy(obj, {
+    get(target, key, receiver) {
+      let v: unknown;
+      try { v = Reflect.get(target, key, receiver); } catch (e) { return note(e); }
+      if (typeof v === 'function') {
+        return (...args: unknown[]) => {
+          try {
+            const r = (v as (...a: unknown[]) => unknown).apply(target, args);
+            return r instanceof Promise ? r.catch(note) : r;
+          } catch (e) { return note(e); }
+        };
+      }
+      return typeof v === 'object' && v !== null && !Array.isArray(v) ? guardDeep(v, onHold) : v;
+    },
+  });
+}
+
 const aggregate = (xs: readonly { status: 'PASS' | 'FAIL' | 'HOLD' }[]): 'PASS' | 'FAIL' | 'HOLD' =>
   xs.some((x) => x.status === 'FAIL') ? 'FAIL' : xs.length === 0 || xs.some((x) => x.status === 'HOLD') ? 'HOLD' : 'PASS';
 
@@ -555,7 +574,7 @@ export async function runNativeSelection(selection: NativeSelection, deps: Nativ
       seed: guardFns(base.seed, onHold),
       mutationSeed: guardFns(base.mutationSeed, onHold),
       adoptionSeed: guardFns(base.adoptionSeed, onHold),
-      capacitySeed: guardFns(base.capacitySeed, onHold),
+      capacitySeed: { seedCapacityStage: async (caseId: string) => guardDeep(await guardFns(base.capacitySeed, onHold).seedCapacityStage(caseId), onHold) },
       originCounts: guardFns({ originCounts: base.originCounts }, onHold).originCounts,
     };
     const startedAtMs = deps.now();

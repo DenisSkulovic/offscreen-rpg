@@ -176,6 +176,8 @@ export type NativeCaseHost = Readonly<{
     lockOpening?: ComposeFixtureInput['lockOpening'];
     /** Test-only decorator over the whole service authority port (R12-07 immutable-binding negatives). */
     serviceAuthority?: ComposeFixtureInput['serviceAuthority'];
+    /** Per-composition trusted actor override (race actors); never an operation argument. Defaults to the host actor. */
+    actor?: ComposeFixtureInput['actor'];
   }) => ComposeFixtureResult;
   /** Actual loopback handler counts per storage scope. */
   originCounts: () => Promise<Readonly<Record<string, NativeOriginCounts>>>;

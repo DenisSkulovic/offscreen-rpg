@@ -16,6 +16,7 @@ import { DatabaseTransactionError } from '@offscreen/db';
 import { LibraryError } from '@offscreen/library/server';
 import { nativeErrorCode as errorCode } from './native-errors.js';
 import { ROW_COLUMNS, measureRowBytes, rowCap } from '../../dist/internal/row-accounting.js';
+import type { AccountId } from '@offscreen/library/contracts';
 import type { ComposeFixtureResult } from './composition.js';
 import { runFixtureInvocation } from './composition.js';
 import { createFiniteBarrierController } from './fault-controller.js';
@@ -25,8 +26,12 @@ import type {
   NativeIntentSeed, NativeObservation, NativeObservations, NativeSql,
 } from './native-history.js';
 import { assertAuthorized } from './native-target.js';
-import { JourneySeedError } from './native-seeds.js';
-import type { AdmittedReference, SeedLifecycle } from './native-seeds.js';
+import {
+  BYTE_RACE_CASE_ID, JourneySeedError, byteRacePreseedUsedBytes, caseFixtureMaxBytes, reserveReferenceFromData, seedUuid,
+} from './native-seeds.js';
+import type { AdmittedReference, ReferenceData, SeedLifecycle } from './native-seeds.js';
+import { FIXTURE_ALLOCATION_CHARGES } from './admission.js';
+import { nativeWritePolicy } from './native-policy.js';
 import { FIXTURE_COLUMNS, fixtureRowCap, measureFixtureRowBytes } from './row-accounting.js';
 
 export type NativeCapacityProof = 'LIB-A6' | 'LIB-A7';
@@ -206,7 +211,11 @@ const budgetUnchanged = (a: Budget, b: Budget): boolean =>
 
 export type NativeRaceOp = (composed: ComposeFixtureResult) => Promise<unknown>;
 /** Two operations whose first wrapped managed transaction is (policyName, ordinal): held at the before-edge then released together. */
-export type NativeRacePair = Readonly<{ policyName: string; ordinal: number; ops: readonly [NativeRaceOp, NativeRaceOp] }>;
+export type NativeRacePair = Readonly<{
+  policyName: string; ordinal: number; ops: readonly [NativeRaceOp, NativeRaceOp];
+  /** Two DISTINCT genuine actors; each composition is bound to its own trusted actor (never an operation argument). */
+  actors?: readonly [AccountId, AccountId];
+}>;
 export type PerOpKind = 'invocation' | 'consultation' | 'body' | 'result';
 
 /** Stages are seeded through ACTUAL legitimate writes charged under the actual budgets; no raw uncharged seeding. */
@@ -307,12 +316,99 @@ const pending = (assignment: 'R12-08c' | 'R12-08d', member: string) => (): never
   throw new JourneySeedError(`seed-unimplemented:${assignment}-pending:${member}`);
 };
 
+
+// ------------------------------------------------------------------ race seeds (R12-08c)
+
+const unavailableRaces = (): Record<keyof NativeCapacityStage['races'], never> => ({
+  get lastUnit(): never { throw new JourneySeedError('seed-unimplemented:R12-08c-pending:races.lastUnit'); },
+  get lastGlobalSlot(): never { throw new JourneySeedError('seed-unimplemented:R12-08c-pending:races.lastGlobalSlot'); },
+  get lastGlobalBytes(): never { throw new JourneySeedError('seed-unimplemented:R12-08c-pending:races.lastGlobalBytes'); },
+});
+const actorId = (lc: SeedLifecycle, caseId: string, label: string): AccountId => seedUuid(lc.nonce, caseId, `actor:${label}`) as unknown as AccountId;
+const readAllocationRow = async (lc: SeedLifecycle, label: string) => {
+  const rows = (await lc.withSession(label, (c) => c.query('SELECT max_bytes, used_bytes, reference_reserved_count FROM fixture_allocation', []))).rows;
+  const r = rows[0];
+  if (rows.length !== 1 || r === undefined) throw new JourneySeedError('allocation-row-count');
+  return r;
+};
+const readBudgetMax = async (lc: SeedLifecycle, label: string): Promise<{ maxUnits: number; charged: number }> => {
+  const rows = (await lc.withSession(label, (c) => c.query('SELECT max_write_units, write_units_charged FROM library_fixture_budget', []))).rows;
+  const r = rows[0];
+  if (rows.length !== 1 || r === undefined) throw new JourneySeedError('budget-row-count');
+  return { maxUnits: Number(r.max_write_units), charged: Number(r.write_units_charged) };
+};
+/** The fixture reservation as ONE managed transaction on the composition's own database (no shared depth guard). */
+const reserveOp = (data: ReferenceData): NativeRaceOp => (composed) =>
+  composed.database.transaction(nativeWritePolicy(FIXTURE_RESERVE_POLICY), (tx) => reserveReferenceFromData(tx, data));
+
+/** Last unit: budget max exactly 32; two actors, two reserved distinct reference intents; race the D02 charge (library.reference ordinal 0). */
+export async function seedLastUnit(lc: SeedLifecycle, caseId: string): Promise<NativeRacePair> {
+  const a = actorId(lc, caseId, 'a'); const b = actorId(lc, caseId, 'b');
+  if (a === b) throw new JourneySeedError('race-actors-not-distinct');
+  const ra = await lc.reserveReference(caseId, { collection: 'raceA', ownerId: a });
+  const rb = await lc.reserveReference(caseId, { collection: 'raceB', ownerId: b });
+  const bud = await readBudgetMax(lc, `${caseId}-budget-max`);
+  if (bud.maxUnits !== 32 || bud.charged !== 0) throw new JourneySeedError('last-unit-budget-not-fresh-32');
+  if (ra.ownerId === rb.ownerId || ra.intentId === rb.intentId) throw new JourneySeedError('race-identities-not-distinct');
+  return {
+    policyName: FIRST_RESERVE.policyName, ordinal: FIRST_RESERVE.ordinal, actors: [a, b],
+    ops: [(c) => c.service.reference.prepareReference(ra.intentId), (c) => c.service.reference.prepareReference(rb.intentId)],
+  };
+}
+
+/** Last fixture slot: three retained reference intents, then two initialized owners race the 4th reference slot. */
+export async function seedLastSlot(lc: SeedLifecycle, caseId: string): Promise<NativeRacePair & Readonly<{ counter: FixtureCounter }>> {
+  for (let i = 0; i < 3; i += 1) await lc.reserveReference(caseId, { collection: `held${i}` });
+  const a = actorId(lc, caseId, 'a'); const b = actorId(lc, caseId, 'b');
+  if (a === b) throw new JourneySeedError('race-actors-not-distinct');
+  const pa = await lc.planReference(caseId, { collection: 'raceA', ownerId: a });
+  const pb = await lc.planReference(caseId, { collection: 'raceB', ownerId: b });
+  const alloc = await readAllocationRow(lc, `${caseId}-alloc`);
+  if (Number(alloc.reference_reserved_count) !== 3) throw new JourneySeedError('last-slot-counter-not-three');
+  return { policyName: FIXTURE_RESERVE_POLICY, ordinal: 0, counter: 'reference', actors: [a, b], ops: [reserveOp(pa.data), reserveOp(pb.data)] };
+}
+
+/** Last bytes: fresh schema max = singleton + two actor owner/permission charges + exactly one reference intent charge. */
+export async function seedLastBytes(lc: SeedLifecycle, caseId: string): Promise<NativeRacePair> {
+  const a = actorId(lc, caseId, 'a'); const b = actorId(lc, caseId, 'b');
+  if (a === b) throw new JourneySeedError('race-actors-not-distinct');
+  const pa = await lc.planReference(caseId, { collection: 'raceA', ownerId: a });
+  const pb = await lc.planReference(caseId, { collection: 'raceB', ownerId: b });
+  const alloc = await readAllocationRow(lc, `${caseId}-alloc`);
+  const used = byteRacePreseedUsedBytes();
+  const max = caseFixtureMaxBytes(caseId);
+  if (max === undefined || BigInt(String(alloc.max_bytes)) !== max || BigInt(String(alloc.used_bytes)) !== used
+    || max - used !== BigInt(FIXTURE_ALLOCATION_CHARGES.reference.bytes)) throw new JourneySeedError('last-bytes-allocation-not-exact');
+  return { policyName: FIXTURE_RESERVE_POLICY, ordinal: 0, actors: [a, b], ops: [reserveOp(pa.data), reserveOp(pb.data)] };
+}
+
 /** Real capacity seed port over the shared lifecycle (R12-08b: max groups, exact accounting, replay, failed key, charge-before-effect). */
 export function createCapacitySeedPort(lc: SeedLifecycle): NativeCapacitySeedPort {
   return {
     seedCapacityStage: async (caseId: string): Promise<NativeCapacityStage> => {
       const scene = (n: number) => ({ title: `Capacity passage ${n}`, paragraphs: [`capacity paragraph ${n}`] });
       const worlds: AdmittedReference[] = [];
+      let zeroOpened: Awaited<ReturnType<SeedLifecycle['openMission']>> | undefined;
+      let zeroExtra: Awaited<ReturnType<SeedLifecycle['reserveReference']>> | undefined;
+      let races: NativeCapacityStage['races'] | undefined;
+      if (caseId === 'a6-zero-unallocated-settlement') {
+        // fresh budget maxWriteUnits=97: reserve a NEW legitimate intent first (fixture only, uncharged), then charge exactly 32+32+33
+        zeroExtra = await lc.reserveReference(caseId, { collection: 'extra' });
+        zeroOpened = await lc.openMission(await lc.reserveOpening(await lc.admitReference(await lc.reserveReference(caseId, { collection: 'world' })), { collection: 'story' }));
+      } else if (caseId === 'a6-losing-key-retained') {
+        // fresh budget maxWriteUnits=32: the first reference consumes the whole budget
+        await lc.admitReference(await lc.reserveReference(caseId, { collection: 'winner' }));
+      } else if (caseId === 'a6-budget-race-last-unit') {
+        races = { ...unavailableRaces(), lastUnit: await seedLastUnit(lc, caseId) };
+      } else if (caseId === 'a6-global-race-last-slot') {
+        races = { ...unavailableRaces(), lastGlobalSlot: await seedLastSlot(lc, caseId) };
+      } else if (caseId === BYTE_RACE_CASE_ID) {
+        races = { ...unavailableRaces(), lastGlobalBytes: await seedLastBytes(lc, caseId) };
+      }
+      const losingAttempt = async (): Promise<void> => {
+        // reserve (replay-free on retry) then D02 prepare; D02 refuses at its lower budget, the fixture intent stays retained
+        await lc.admitReference(await lc.reserveReference(caseId, { collection: 'losing' }));
+      };
       const stage: NativeCapacityStage = {
         fillMaxGroups: async () => {
           if (worlds.length !== 0) throw new JourneySeedError('capacity-stage-already-filled');
@@ -362,14 +458,27 @@ export function createCapacitySeedPort(lc: SeedLifecycle): NativeCapacitySeedPor
           const o = await lc.reserveOpening(world, { collection: 'story' });
           return { ownerId: o.ownerId, intentId: o.intentId, key: o.key, operationId: o.missionScope.operationId };
         },
-        settleReserved: pending('R12-08c', 'settleReserved'),
-        newReserveAtZero: pending('R12-08c', 'newReserveAtZero'),
+        settleReserved: async () => {
+          const o = zeroOpened;
+          if (o === undefined) throw new JourneySeedError('zero-unallocated-not-seeded');
+          // authorized reserved operation settles: publish scene 1 of the already charged opening operation (no new reservation)
+          await lc.publish(o.ctx, scene(1));
+        },
+        newReserveAtZero: async () => {
+          const x = zeroExtra;
+          if (x === undefined) throw new JourneySeedError('zero-unallocated-not-seeded');
+          // fixture reservation already succeeded at seed time; the refusal here is the D02 budget (prepare), not fixture allocation
+          await lc.admitReference(x);
+        },
         overCap: pending('R12-08d', 'overCap'),
-        losingKey: pending('R12-08c', 'losingKey'),
-        retryLosingKey: pending('R12-08c', 'retryLosingKey'),
+        losingKey: async () => { await losingAttempt(); },
+        retryLosingKey: async () => { await losingAttempt(); },
         seedWorstShapes: pending('R12-08d', 'seedWorstShapes'),
         perOp: { fill: pending('R12-08d', 'perOp.fill'), exceed: pending('R12-08d', 'perOp.exceed') },
-        get races(): NativeCapacityStage['races'] { return pending('R12-08c', 'races')(); },
+        get races(): NativeCapacityStage['races'] {
+          if (races === undefined) throw new JourneySeedError(`seed-unimplemented:R12-08c-pending:races:${caseId}`);
+          return races;
+        },
       };
       return stage;
     },
@@ -386,9 +495,13 @@ const MEASURE_DISC = (): NativeDiscriminator[] => [
   D('canonicalReadbackExact', 'SQL octet_length == UTF-8 bytes and canonical text re-encodes exactly', true),
   D('allocationRowBytesEqualIndependent', 'codec size of fixture_allocation equals explicit independent computation', true),
 ];
-const FIRST_RESERVE: NativeBarrierRoute = {
-  policyName: 'library.mutation', ordinal: NATIVE_ORDINALS.firstPublic.reserve, edge: 'before', action: 'pause',
+/** Reference reservation (D02 charge) is the first wrapped transaction of prepareReference: policy library.reference, ordinal 0 (not library.mutation). */
+export const FIRST_RESERVE: NativeBarrierRoute = {
+  policyName: CAPACITY_POLICIES.reference, ordinal: NATIVE_ORDINALS.firstPublic.reserve, edge: 'before', action: 'pause',
 };
+/** Fixture-level reservation race transaction (global slot / bytes): its own managed policy name, ordinal 0. */
+export const FIXTURE_RESERVE_POLICY = 'library.fixture-reserve';
+const FIXTURE_RESERVE_ROUTE: NativeBarrierRoute = { policyName: FIXTURE_RESERVE_POLICY, ordinal: 0, edge: 'before', action: 'pause' };
 
 async function refusalOf(run: () => Promise<unknown>): Promise<string> {
   try { await run(); return 'no-refusal'; } catch (e) { return errorCode(e); }
@@ -402,11 +515,13 @@ const n = async (c: NativeSql, text: string): Promise<number> => Number((await c
 
 type RaceSettled = Readonly<{ ok: boolean; code: string; origin: number }>;
 /** Two real sessions held at the same before-edge, then released together; no timing luck. */
-async function raceTwo(id: string, host: NativeCapacityHost, pair: NativeRacePair): Promise<readonly [RaceSettled, RaceSettled]> {
+export async function raceTwo(id: string, host: NativeCapacityHost, pair: NativeRacePair): Promise<readonly [RaceSettled, RaceSettled]> {
+  if (pair.actors === undefined || pair.actors[0] === pair.actors[1]) throw new JourneySeedError('race-actors-not-distinct');
   const make = (suffix: 'a' | 'b') => {
     const sid = `${id}-${suffix}`;
     const barrier = createFiniteBarrierController({ scenarioId: sid, policyName: pair.policyName, ordinal: pair.ordinal, edge: 'before', action: 'pause' });
-    return { sid, barrier, composed: host.compose({ scenarioId: sid, barrier, variant: 'original' }) };
+    const actor = (pair.actors as readonly [AccountId, AccountId])[suffix === 'a' ? 0 : 1];
+    return { sid, barrier, composed: host.compose({ scenarioId: sid, barrier, variant: 'original', actor }) };
   };
   const a = make('a'); const b = make('b');
   const settle = (x: ReturnType<typeof make>, op: NativeRaceOp) =>
@@ -846,11 +961,11 @@ export const NATIVE_CAPACITY_CASES: readonly NativeCapacityCaseDefinition[] = [
     D('retryRefusal', 'exact retry refused identically', 'limit-exceeded'), zero('rowDeltaOnRetry', 'retry adds no row'),
     D('budgetUnchangedOnRetry', 'retry free', true), zero('originDeltaTotal', 'no origin for losing key'), ...MEASURE_DISC()]),
   C('a6-global-race-last-slot', 'LIB-A6', 'Two owners race the last global fixture slot: one winner, no loser retention/origin', 'a6-race-slot',
-    [{ policyName: 'library.fixture-admit', ordinal: 0, edge: 'before', action: 'pause' }], globalRace('a6-global-race-last-slot', (s) => s.races.lastGlobalSlot), [
+    [FIXTURE_RESERVE_ROUTE], globalRace('a6-global-race-last-slot', (s) => s.races.lastGlobalSlot), [
       ...raceDisc(), zero('loserOriginCount', 'loser caused no origin'), zero('loserRetainedIntentRows', 'loser leaves no retained intent row'),
       D('counterAtContractCap', 'counter equals contract cap', true), D('usedBytesWithinMax', 'used <= max', true), ...MEASURE_DISC()]),
   C('a6-global-race-last-bytes', 'LIB-A6', 'Two owners race the last prospective global bytes (lowered immutable cap): one winner', 'a6-race-bytes',
-    [{ policyName: 'library.fixture-admit', ordinal: 0, edge: 'before', action: 'pause' }], globalRace('a6-global-race-last-bytes', (s) => s.races.lastGlobalBytes), [
+    [FIXTURE_RESERVE_ROUTE], globalRace('a6-global-race-last-bytes', (s) => s.races.lastGlobalBytes), [
       ...raceDisc(), zero('loserOriginCount', 'loser caused no origin'), zero('loserRetainedIntentRows', 'loser leaves no retained intent row'),
       D('counterAtContractCap', 'no counter asserted for byte race', true), D('usedBytesWithinMax', 'used <= max', true), ...MEASURE_DISC()]),
   C('a6-per-op-invocation-cap', 'LIB-A6', '32 invocation rows per operation; the 33rd refused', 'a6-op-invocation', [], perOpCase('a6-per-op-invocation-cap', 'invocation'),

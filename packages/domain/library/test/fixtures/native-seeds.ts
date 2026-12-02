@@ -22,9 +22,10 @@ import {
 import type { AuthorityPort, InvocationBinding, NamespaceConfig, ValidatedBodyBinding, ValidatedResultBinding } from '@offscreen/library/server';
 import { LibraryError } from '@offscreen/library/server';
 import {
-  createFixtureOwner, createFixturePublisherPermission, disableFixtureOwner, lockFixtureAllocationGate, mapOperationRow, reserveContinuationIntent, reserveOpeningIntent,
+  FIXTURE_ALLOCATION_CHARGES, createFixtureOwner, createFixturePublisherPermission, disableFixtureOwner, lockFixtureAllocationGate, mapOperationRow, reserveContinuationIntent, reserveOpeningIntent,
   reserveReferenceIntent, type FixtureIntentRow, type FixtureOperationRow,
 } from './admission.js';
+import { FIXTURE_SINGLETON_USED_BYTES } from './schema.js';
 import { canonicalKnowledgeViewText, fixtureSha256Hex } from './canonical.js';
 import { runFixtureInvocation } from './composition.js';
 import {
@@ -59,9 +60,39 @@ export const NORMAL_FIXTURE_BUDGET = {
   maxOpeningIntents: 4, maxOperationKeys: 12, maxReferenceIntents: 4, maxWriteUnits: 1024, maxLogicalBytes: '268435456',
 } as const;
 
+/**
+ * Per-case reduced D02 unit maximum, applied ONLY when the single budget row is first created for a fresh case DB
+ * (never an UPDATE of a retained cap). 32 = exactly one reference charge; 97 = reference 32 + opening 32 + operation 33.
+ * a6-losing-key-retained uses 32 so the second reference reservation loses at D02 (not at the fixture allocation).
+ */
+export const CASE_BUDGET_MAX_WRITE_UNITS: Readonly<Record<string, number>> = {
+  'a6-budget-race-last-unit': 32,
+  'a6-zero-unallocated-settlement': 97,
+  'a6-losing-key-retained': 32,
+};
+export function caseBudgetMaxWriteUnits(caseId: string): number {
+  return Object.prototype.hasOwnProperty.call(CASE_BUDGET_MAX_WRITE_UNITS, caseId)
+    ? (CASE_BUDGET_MAX_WRITE_UNITS[caseId] as number) : NORMAL_FIXTURE_BUDGET.maxWriteUnits;
+}
+
+/** Fixture-allocation bytes preseeded before the byte race: singleton + two actors (owner + author permission each). */
+export const BYTE_RACE_CASE_ID = 'a6-global-race-last-bytes';
+export const BYTE_RACE_ACTORS = 2;
+export function byteRacePreseedUsedBytes(): bigint {
+  const c = FIXTURE_ALLOCATION_CHARGES;
+  return FIXTURE_SINGLETON_USED_BYTES + BigInt(BYTE_RACE_ACTORS) * BigInt(c.owner.bytes + c.permission.bytes);
+}
+/**
+ * Fresh-schema `maxBytes` for the byte race: preseed used bytes plus EXACTLY ONE reference intent charge, computed from the
+ * actual FIXTURE_ALLOCATION_CHARGES constants. undefined for every other case (normal FIXTURE_MAX_BYTES).
+ */
+export function caseFixtureMaxBytes(caseId: string): bigint | undefined {
+  return caseId === BYTE_RACE_CASE_ID ? byteRacePreseedUsedBytes() + BigInt(FIXTURE_ALLOCATION_CHARGES.reference.bytes) : undefined;
+}
+
 /** Initializes the single budget row once at zero. Plain INSERT: a conflict is a failure, not authorization. */
-export async function insertFixtureBudget(tx: Transaction, budgetId: UUID): Promise<void> {
-  const m = NORMAL_FIXTURE_BUDGET;
+export async function insertFixtureBudget(tx: Transaction, budgetId: UUID, maxWriteUnits: number = NORMAL_FIXTURE_BUDGET.maxWriteUnits): Promise<void> {
+  const m = { ...NORMAL_FIXTURE_BUDGET, maxWriteUnits };
   await tx.execute(sql`
     INSERT INTO library_fixture_budget (id, max_opening_intents, max_operation_keys, max_reference_intents,
       max_write_units, max_logical_bytes, opening_count, operation_count, reference_count,
@@ -175,7 +206,8 @@ export type SeedEnv = Readonly<{
   ownerId: AccountId;
   /** Owned manifest scopes only; a scope is never invented or shared across unrelated collections. */
   namespaces: readonly NamespaceConfig[];
-  compose: (scenarioId: string) => SeedComposed;
+  /** `actor` overrides the trusted composition actor (race actors); never an operation argument. */
+  compose: (scenarioId: string, actor?: AccountId) => SeedComposed;
   openSql: (label: string) => Promise<SeedSql>;
   /** Test seam; defaults to the actual fixture modules. */
   ops?: Partial<SeedOps>;
@@ -245,6 +277,8 @@ export type ReferenceSeedOptions = Readonly<{
   /** Genesis entries; `documentId` pins an exact document identity (namespace-swap seeds only). */
   entries?: readonly Readonly<{ path: string; title: string; body: string; documentId?: UUID }>[];
   successor?: ReferenceSuccessor;
+  /** Race/actor seeds: the genuine author owner of this reservation (own permission); defaults to the lifecycle owner. */
+  ownerId?: AccountId;
 }>;
 export type ReservedReference = Readonly<{
   caseId: string;
@@ -563,6 +597,7 @@ export function createSeedLifecycle(env: SeedEnv) {
   const budgetIdOf = (caseId: string): UUID => seedUuid(env.nonce, selectionOf(caseId), 'budget');
   let txDepth = 0;
   let budgetReady: BudgetState | null = null;
+  let budgetMaxUnits: number = NORMAL_FIXTURE_BUDGET.maxWriteUnits;
 
   /** The ONLY caller-transaction boundary: one managed transaction, full native write policy. */
   type PidSink = { pid: number | undefined };
@@ -599,9 +634,9 @@ export function createSeedLifecycle(env: SeedEnv) {
               opening_count, operation_count, reference_count, write_units_charged, logical_bytes_charged
          FROM library_fixture_budget`, [])).rows;
   }
-  function verifyBudget(rows: readonly SqlRow[], budgetId: UUID, initializedNow: boolean): BudgetState {
+  function verifyBudget(rows: readonly SqlRow[], budgetId: UUID, initializedNow: boolean, maxWriteUnits: number = budgetMaxUnits): BudgetState {
     const r = one(rows, 'budget-row-count');
-    const m = NORMAL_FIXTURE_BUDGET;
+    const m = { ...NORMAL_FIXTURE_BUDGET, maxWriteUnits };
     if (String(r.id) !== budgetId) throw new JourneySeedError('budget-foreign');
     if (Number(r.max_opening_intents) !== m.maxOpeningIntents || Number(r.max_operation_keys) !== m.maxOperationKeys
       || Number(r.max_reference_intents) !== m.maxReferenceIntents || Number(r.max_write_units) !== m.maxWriteUnits
@@ -618,15 +653,17 @@ export function createSeedLifecycle(env: SeedEnv) {
   async function ensureBudget(caseId: string): Promise<BudgetState> {
     if (budgetReady !== null) return budgetReady;
     const budgetId = budgetIdOf(caseId);
+    const maxUnits = caseBudgetMaxWriteUnits(caseId);
+    budgetMaxUnits = maxUnits;
     let inserted = false;
     const before = await withSession(`${selectionOf(caseId)}-budget-read`, readBudget);
     if (before.length === 0) {
       const c = env.compose(`${selectionOf(caseId)}-budget`);
-      await managed(c, SEED_POLICY, (tx) => insertFixtureBudget(tx, budgetId));
+      await managed(c, SEED_POLICY, (tx) => insertFixtureBudget(tx, budgetId, maxUnits));
       inserted = true;
     }
     const after = await withSession(`${selectionOf(caseId)}-budget-readback`, readBudget);
-    budgetReady = verifyBudget(after, budgetId, inserted);
+    budgetReady = verifyBudget(after, budgetId, inserted, maxUnits);
     return budgetReady;
   }
 
@@ -648,11 +685,11 @@ export function createSeedLifecycle(env: SeedEnv) {
   };
 
   // ---------------------------------------------------------------- reference
-  async function reserveReference(caseId: string, options: ReferenceSeedOptions = {}): Promise<ReservedReference> {
+  async function buildReference(caseId: string, options: ReferenceSeedOptions) {
     const collection = options.collection ?? 'world';
     const release = options.release ?? 'W1';
     const entriesIn = options.entries ?? DEFAULT_WORLD_ENTRIES;
-    const ownerId = env.ownerId;
+    const ownerId = options.ownerId ?? env.ownerId;
     const L = (l: string): UUID => seedUuid(env.nonce, caseId, `ref:${collection}:${l}`);
     const R = (l: string): UUID => seedUuid(env.nonce, caseId, `ref:${collection}:${release}:${l}`);
     const intentId = R('intent');
@@ -693,7 +730,24 @@ export function createSeedLifecycle(env: SeedEnv) {
       libraryId: L('library'), namespace: scope as ReferenceData['namespace'], purpose: 'world', parent: succ === undefined ? null : succ.predecessor.root,
       rootId: R('root'), releaseId: R('release'), label: release, permission, entries,
     };
-    const composed = env.compose(`${caseId}-${collection}-reserve`);
+    const composed = options.ownerId === undefined ? env.compose(`${caseId}-${collection}-reserve`) : env.compose(`${caseId}-${collection}-reserve`, options.ownerId);
+    return { caseId, collection, ownerId, intentId, data, permission, scope, composed, retainedIntent, succ };
+  }
+
+  /** Initializes ONLY the actor's owner and genuine author permission (no intent); returns the exact data for the race reservation. */
+  async function planReference(caseId: string, options: ReferenceSeedOptions) {
+    const b = await buildReference(caseId, options);
+    await managed(b.composed, SEED_POLICY, async (tx) => {
+      await ops.createOwner(tx, b.ownerId);
+      await ops.createPermission(tx, {
+        permissionId: b.permission.permissionId, ownerId: b.ownerId, permissionKind: 'author', purpose: 'world', collectionId: b.data.libraryId,
+      });
+    });
+    return b;
+  }
+
+  async function reserveReference(caseId: string, options: ReferenceSeedOptions = {}): Promise<ReservedReference> {
+    const { collection, ownerId, intentId, data, permission, scope, composed, retainedIntent, succ } = await buildReference(caseId, options);
     // Fixture allocation lock order: owner and publisher permission PRECEDE the reference intent.
     const out = await managed(composed, SEED_POLICY, async (tx) => {
       await ops.createOwner(tx, ownerId);
@@ -1496,7 +1550,7 @@ export function createSeedLifecycle(env: SeedEnv) {
   return {
     reserveReferenceChangedKey,
     seedAdoptionScenario, seedHistoryScenario, seedMixedSuccessorScenario, seedSubstitutionScenario, seedNamespaceSwapScenario, seedOpeningNamespaceSwapScenario, preflightCollections,
-    reserveReference, admitReference, preflightOpening, reserveOpening, admitOpening, openMission, ensureBudget, budgetIdOf, allocator,
+    nonce: env.nonce, reserveReference, planReference, admitReference, preflightOpening, reserveOpening, admitOpening, openMission, ensureBudget, budgetIdOf, allocator,
     invoke, consult, prepareScene, publishPrepared, publish, continueMission,
     issue, runIssued, replayInvocation, changedOriginal, changedRequestOf, list, terminate, withSession, storeSceneBody, sealOnly,
   };

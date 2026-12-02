@@ -817,6 +817,9 @@ export async function assembleWorkerHost(c) {
   const bootstrap = await bootstrapFixtureSchema({
     mode: selection.mode, phase: parsed.phase, openSql: (label) => d.openSql(target, label), schema: mods.schema,
     policy: mods.policy, deadline, log: d.log,
+    // per-case reduced immutable fixture max (fresh creation only; resume verifies the same value)
+    ...(selection.kind === 'case' && typeof j.caseFixtureMaxBytes === 'function' && j.caseFixtureMaxBytes(selection.id) !== undefined
+      ? { maxBytes: j.caseFixtureMaxBytes(selection.id) } : {}),
   });
   const executorId = env[EXECUTOR_ID_ENV];
   if (typeof executorId !== 'string' || executorId.length === 0) throw new WorkerHostError('executor-id-missing');
