@@ -144,7 +144,7 @@ describe('unimplemented seeds surface as HOLD, never PASS', () => {
     assert.equal(receipt.status, 'HOLD');
     const [c] = receipt.cases;
     assert.equal(c.status, 'HOLD');
-    assert.match(c.reason, /^hold:seed-unimplemented:aggregate-obligation:needs-four-family-receipts$/);
+    assert.equal(c.reason, 'missing-family-receipt:a6-worst-shape-opening', 'aggregate obligation with no prior receipts is HOLD, never PASS');
     assert.equal(c.sourceSha, SHA);
     assert.equal(c.targetIds.nonce, NONCE);
   });

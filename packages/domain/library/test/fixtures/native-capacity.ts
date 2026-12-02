@@ -129,6 +129,17 @@ export async function readbackCanonical(session: NativeSql, registry: RowRegistr
   return { values, octetsAgree, reencodeExact, escapedNulTexts };
 }
 
+/**
+ * Real canonical roundtrip witness over the whole readback: every retained canonical text re-encodes exactly and agrees with SQL octet_length,
+ * and (for the NUL witness) at least one retained text holds an escaped NUL. A bare substring in one text is never enough.
+ */
+export function canonicalRoundtripWitness(readback: Readonly<Record<string, CanonicalReadback>>, needNul: boolean): boolean {
+  const all = Object.values(readback);
+  if (all.reduce((a, r) => a + r.values, 0) < 1) return false;
+  if (!all.every((r) => r.octetsAgree && r.reencodeExact)) return false;
+  return !needNul || all.reduce((a, r) => a + r.escapedNulTexts, 0) >= 1;
+}
+
 /** Independently computed canonical size of the fixture_allocation singleton (explicit fixed-order array). */
 export function independentAllocationRowBytes(r: Readonly<Record<string, unknown>>): number {
   return Buffer.byteLength(JSON.stringify([
@@ -1051,7 +1062,9 @@ function worstShapeSpec(kind: 'opening' | 'reference', caseId: string): StoppedH
           ? countOf(snap, 'fixture_intent') >= 1 && countOf(snap, 'fixture_campaign') >= 1 && countOf(snap, 'fixture_operation') >= 1 && countOf(snap, 'library_opening_preparation') >= 1 && countOf(snap, 'library_budget_charge') >= 1
           : countOf(snap, 'fixture_intent') >= 1 && countOf(snap, 'library_reference_preparation') >= 1 && countOf(snap, 'library_budget_charge') >= 1;
         // Witnesses are family-distributed: opening carries escaped IDs, reference carries NUL canonical text; the other is not required here.
-        const witness = kind === 'opening' ? { escapedIdRows: idRows >= 1 } : { nulCanonicalTexts: nulTexts >= 1 };
+        const witness = kind === 'opening'
+          ? { escapedIdRows: idRows >= 1 && canonicalRoundtripWitness(snap.readback, false) }
+          : { nulCanonicalTexts: nulTexts >= 1 && canonicalRoundtripWitness(snap.readback, true) };
         observed = {
           ...base,
           ...twoAttemptObservations(cap.slots[0]!, finalCap.slots[0], Number(row?.ac), Number(row?.mx)),

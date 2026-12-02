@@ -279,6 +279,8 @@ export type ReferenceSeedOptions = Readonly<{
   successor?: ReferenceSuccessor;
   /** Race/actor seeds: the genuine author owner of this reservation (own permission); defaults to the lifecycle owner. */
   ownerId?: AccountId;
+  /** Legal opaque client key override (quote/backslash are legal; NUL is not). Default `ref-<id8>`. */
+  clientKey?: string;
 }>;
 export type ReservedReference = Readonly<{
   caseId: string;
@@ -324,7 +326,7 @@ export type AdmittedReference = Readonly<{
   preparation?: unknown;
   admission?: unknown;
 }>;
-export type OpeningSeedOptions = Readonly<{ collection?: string }>;
+export type OpeningSeedOptions = Readonly<{ collection?: string; ownerId?: AccountId; clientKey?: string }>;
 export type ReservedOpening = Readonly<{
   caseId: string;
   ownerId: AccountId;
@@ -739,7 +741,7 @@ export function createSeedLifecycle(env: SeedEnv) {
         })),
       ] as ReferenceData['entries'];
     const data: ReferenceData = {
-      intentId, authorId: ownerId, clientKey: `ref-${intentId.slice(0, 8)}` as ReferenceData['clientKey'], budgetId: budget.id,
+      intentId, authorId: ownerId, clientKey: (options.clientKey ?? `ref-${intentId.slice(0, 8)}`) as ReferenceData['clientKey'], budgetId: budget.id,
       libraryId: L('library'), namespace: scope as ReferenceData['namespace'], purpose: 'world', parent: succ === undefined ? null : succ.predecessor.root,
       rootId: R('root'), releaseId: R('release'), label: release, permission, entries,
     };
@@ -878,7 +880,7 @@ export function createSeedLifecycle(env: SeedEnv) {
   async function reserveOpening(world: AdmittedReference, options: OpeningSeedOptions = {}): Promise<ReservedOpening> {
     const collection = options.collection ?? 'story';
     const caseId = world.reserved.caseId;
-    const ownerId = env.ownerId;
+    const ownerId = options.ownerId ?? env.ownerId;
     const S = (l: string): UUID => seedUuid(env.nonce, caseId, `story:${collection}:${l}`);
     const intentId = S('intent');
     const retainedIntent = await readRetainedIntent(intentId);
@@ -902,7 +904,7 @@ export function createSeedLifecycle(env: SeedEnv) {
     };
     const missionScope = { ownerId, campaignId: S('campaign'), operationId: S('operation'), missionId: S('mission') } as MissionScope;
     const data: OpeningReserveData = {
-      intentId, ownerId, clientKey: `open-${intentId.slice(0, 8)}` as OpeningData['clientKey'], budgetId: budget.id,
+      intentId, ownerId, clientKey: (options.clientKey ?? `open-${intentId.slice(0, 8)}`) as OpeningData['clientKey'], budgetId: budget.id,
       scope: missionScope, sceneId: S('scene'), libraryId: storyLibraryId, namespace: scope as OpeningData['namespace'],
       genesisRootId: S('genesis-root'), attachmentSetId: S('attachment-set'), storyAttachmentId: S('story-attachment'),
       entries: [
@@ -915,7 +917,7 @@ export function createSeedLifecycle(env: SeedEnv) {
       }],
       grants: [[attachmentId, world.releaseId, world.releaseEpoch, grantId, GRANT_EPOCH]] as unknown as OpeningGrants,
     };
-    const composed = env.compose(`${caseId}-${collection}-reserve`);
+    const composed = options.ownerId === undefined ? env.compose(`${caseId}-${collection}-reserve`) : env.compose(`${caseId}-${collection}-reserve`, options.ownerId);
     const out = await managed(composed, SEED_POLICY, async (tx) => {
       await ops.createOwner(tx, ownerId);
       await ops.createPermission(tx, {

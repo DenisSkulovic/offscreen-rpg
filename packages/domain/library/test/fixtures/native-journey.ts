@@ -26,8 +26,8 @@ import type { MutationCustodyPorts, NativeMutationHost, NativeMutationSeedPort }
 import { NATIVE_MUTATION_CASES, NativeMutationCustodyHold, createMutationSeedPort, mutationCustodyPortsOf, runNativeMutationCase } from './native-mutations.js';
 import type { NativeAdoptionHost, NativeAdoptionSeedPort } from './native-adoption.js';
 import { NATIVE_ADOPTION_CASES, createAdoptionSeedPort, runNativeAdoptionCase } from './native-adoption.js';
-import type { NativeCapacityHost, NativeCapacitySeedPort } from './native-capacity.js';
-import { NATIVE_CAPACITY_CASES, capacityRestartPortsOf, capacityMutationPortsOf, capacityPassagePortsOf, createCapacitySeedPort, runNativeCapacityCase } from './native-capacity.js';
+import type { NativeCapacityHost, NativeCapacitySeedPort, WorstShapeFamilyReceipt } from './native-capacity.js';
+import { NATIVE_CAPACITY_CASES, capacityRestartPortsOf, capacityMutationPortsOf, capacityPassagePortsOf, createCapacitySeedPort, runNativeCapacityCase, evaluateWorstShapeAggregate, WORST_SHAPE_FAMILY_IDS, WORST_SHAPE_AGGREGATE_ID } from './native-capacity.js';
 import type { NativePlanHost } from './native-plans.js';
 import { NATIVE_PLAN_CASES, runNativePlanStress } from './native-plans.js';
 import type { AuthorizedTarget, NativeCheckpoint } from './native-target.js';
@@ -221,15 +221,29 @@ export type NativeSeedMissionMembers = Readonly<{
 }>;
 export type { MissionCtx };
 
+/**
+ * Worst-shape witness seeds (legitimate inputs, normal authority): the opening carries a client key with a quote and a backslash (legal opaque
+ * text), the reference carries a canonical body containing NUL (escaped to \\u0000 in the retained canonical text). The owner stays the lifecycle
+ * owner: the later prepare is composed by the capacity ports as the default actor (host.compose has no per-prepare actor in suppressedRun),
+ * so an escaped OWNER would make the prepare unauthorized without a port change; that witness is not claimed.
+ */
+export const WITNESS_OPENING_CASE = 'a6-worst-shape-opening';
+export const WITNESS_REFERENCE_CASE = 'a6-worst-shape-reference';
+export const ESCAPED_CLIENT_KEY = 'wk"\\q';
+export const OPENING_WITNESS_OPTIONS = { clientKey: ESCAPED_CLIENT_KEY } as const;
+export const REFERENCE_WITNESS_OPTIONS = {
+  entries: [{ path: 'WORLD.md', title: 'World', body: 'world\u0000text' }],
+} as const;
+
 function createSeedPort(deps: NativeJourneyHostDeps, compose: NativeCaseHost['compose'], lifecycle: SeedLifecycle = createHostLifecycle(deps, compose)): NativeSeedPort & NativeSeedMissionMembers {
   async function seedReference(caseId: string): Promise<NativeIntentSeed> {
-    const r = await lifecycle.reserveReference(caseId);
+    const r = await lifecycle.reserveReference(caseId, caseId === WITNESS_REFERENCE_CASE ? REFERENCE_WITNESS_OPTIONS : {});
     return { ownerId: r.ownerId, intentId: r.intentId, key: r.key };
   }
   async function seedOpening(caseId: string): Promise<NativeIntentSeed & Readonly<{ world: AdmittedReference }>> {
     await lifecycle.preflightOpening(caseId);
     const world = await lifecycle.admitReference(await lifecycle.reserveReference(caseId));
-    const o = await lifecycle.reserveOpening(world);
+    const o = await lifecycle.reserveOpening(world, caseId === WITNESS_OPENING_CASE ? OPENING_WITNESS_OPTIONS : {});
     return { ownerId: o.ownerId, intentId: o.intentId, key: o.key, world };
   }
   return {
@@ -525,7 +539,30 @@ export type NativeSelectionDeps = Readonly<{
   host?: NativeJourneyHost;
   /** Required for mode stress; built by the runner from its own verified inputs. */
   planHost?: NativePlanHost;
+  /** Prior case receipts of THIS run (supplied by the supervisor); consumed only by the aggregate obligation case. */
+  priorReceipts?: readonly NativeCaseOutcome[];
 }>;
+
+/**
+ * Aggregate obligation (a6-worst-shape-row-measurement): judges the four family receipts of the same run. Never a custody case, never
+ * repeats allocations. A receipt of another source SHA/target identity, or a duplicate family receipt, is an unusable input => HOLD.
+ */
+export function judgeWorstShapeAggregate(
+  prior: readonly NativeCaseOutcome[] | undefined, sourceSha: string, targetIds: NativeCaseOutcome['targetIds'],
+): Readonly<{ status: 'PASS' | 'FAIL' | 'HOLD'; reason: string }> {
+  const all = prior ?? [];
+  const usable: WorstShapeFamilyReceipt[] = [];
+  for (const id of WORST_SHAPE_FAMILY_IDS) {
+    const mine = all.filter((x) => x.caseId === id);
+    if (mine.length > 1) return { status: 'HOLD', reason: `duplicate-family-receipt:${id}` };
+    const one = mine[0];
+    if (one === undefined) continue;
+    if (one.sourceSha !== sourceSha || one.targetIds.nonce !== targetIds.nonce || one.targetIds.manifestDigest !== targetIds.manifestDigest
+      || one.targetIds.authorizationId !== targetIds.authorizationId) return { status: 'HOLD', reason: `family-receipt-identity-mismatch:${id}` };
+    usable.push({ caseId: one.caseId, status: one.status, observed: one.observed });
+  }
+  return evaluateWorstShapeAggregate(usable);
+}
 
 /**
  * Runs the selected registry cases/tiers in order and returns per-case receipts. An unimplemented seed
@@ -580,7 +617,10 @@ export async function runNativeSelection(selection: NativeSelection, deps: Nativ
     const startedAtMs = deps.now();
     let r: Readonly<{ status: 'PASS' | 'FAIL' | 'HOLD'; reason: string; observed: NativeCaseOutcome['observed'] }>;
     try {
-      switch (c.tier) {
+      if (c.id === WORST_SHAPE_AGGREGATE_ID) {
+        const j = judgeWorstShapeAggregate(deps.priorReceipts, deps.sourceSha, targetIds);
+        r = { status: j.status, reason: j.status === 'PASS' ? 'ok' : j.reason, observed: {} };
+      } else switch (c.tier) {
         case 'history': r = await runNativeHistoryCase(c.def as never, host); break;
         case 'mutation': r = await runNativeMutationCase(c.def as never, host); break;
         case 'adoption': r = await runNativeAdoptionCase(c.def as never, host); break;
@@ -607,6 +647,8 @@ export async function runNativeSelection(selection: NativeSelection, deps: Nativ
       else if (bad.length > 0) { countHold = `sql-count-unavailable:${bad.join(',')}`; resourceObservations.sqlCountsUnavailable = bad.join(','); }
     }
     try { originCounts = await host.originCounts(); } catch (e) { resourceObservations.originCountsUnavailable = e instanceof Error ? e.name : 'unknown'; }
+    // the aggregate obligation is a pure judgement of prior receipts: it reads no SQL counts of its own
+    if (c.id === WORST_SHAPE_AGGREGATE_ID) countHold = undefined;
     const held = holds[0] ?? (resourceObservations.originCountsUnavailable !== undefined ? 'origin-counts-unavailable' : undefined);
     // A discriminator mismatch (FAIL) outranks an unavailable count; otherwise unavailable counts are HOLD, never PASS.
     const final = held !== undefined ? { status: 'HOLD' as const, reason: `hold:${held}` }
@@ -673,6 +715,7 @@ export type NativeWorkerInput = Readonly<{
   send: (m: NativeWorkerMessage) => void;
   host?: NativeJourneyHost;
   planHost?: NativePlanHost;
+  priorReceipts?: readonly NativeCaseOutcome[];
   /** Journey step executors; none are implemented yet, so every journey step is HOLD no-executor. */
   journeySteps?: JourneyPorts['steps'];
   /** Custody (stopped-holder) inputs: the supervisor's session nonce and this worker's executor id. */
@@ -743,7 +786,7 @@ export async function runNativeWorker(input: NativeWorkerInput): Promise<void> {
   const { selection } = input;
   if (selection.custody !== undefined) { await runCustodyWorker(input); return; }
   if (selection.mode !== 'journey') {
-    const deps: NativeSelectionDeps = { sourceSha: input.sourceSha, now: input.now, ...(input.host ? { host: input.host } : {}), ...(input.planHost ? { planHost: input.planHost } : {}) };
+    const deps: NativeSelectionDeps = { sourceSha: input.sourceSha, now: input.now, ...(input.priorReceipts ? { priorReceipts: input.priorReceipts } : {}), ...(input.host ? { host: input.host } : {}), ...(input.planHost ? { planHost: input.planHost } : {}) };
     input.send({ type: 'selection-receipt', receipt: await runNativeSelection(selection, deps) });
     return;
   }

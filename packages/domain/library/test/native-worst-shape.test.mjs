@@ -124,3 +124,47 @@ describe('1b mutation family (B): reuses mutation custody, capacity-specific jud
     assert.notEqual(r2.receipt.status, 'PASS');
   });
 });
+
+describe('aggregate wiring: judgeWorstShapeAggregate consumes prior run receipts', () => {
+  const SHA = 'c'.repeat(40);
+  const T = { nonce: 'n1', manifestDigest: 'd1', authorizationId: 'a1' };
+  const R = (caseId, over = {}, observed = {}) => ({
+    caseId, proof: 'p', status: 'PASS', reason: 'ok', observed: { syntheticRows: 0, witnessesComplete: true, ...observed },
+    sourceSha: SHA, targetIds: T, commands: [], startedAtMs: 0, endedAtMs: 1, sqlCounts: {}, originCounts: {}, negativeResults: {}, resourceObservations: {}, ...over,
+  });
+  const four = WORST_SHAPE_FAMILY_IDS.map((id) => R(id));
+  const j = (xs) => J.judgeWorstShapeAggregate(xs, SHA, T);
+  it('PASS with four same-identity PASS receipts', () => assert.equal(j(four).status, 'PASS'));
+  it('missing one receipt or none => HOLD', () => {
+    assert.deepEqual(j(four.slice(1)), { status: 'HOLD', reason: 'missing-family-receipt:a6-worst-shape-opening' });
+    assert.equal(j(undefined).status, 'HOLD');
+  });
+  it('failed family => FAIL; synthetic row => FAIL; skipped witness => HOLD', () => {
+    assert.equal(j([...four.slice(0, 2), R(WORST_SHAPE_FAMILY_IDS[2], { status: 'FAIL' }), four[3]]).status, 'FAIL');
+    assert.equal(j([R(WORST_SHAPE_FAMILY_IDS[0], {}, { syntheticRows: 1 }), ...four.slice(1)]).status, 'FAIL');
+    assert.equal(j([R(WORST_SHAPE_FAMILY_IDS[0], {}, { witnessesComplete: false }), ...four.slice(1)]).status, 'HOLD');
+  });
+  it('different source SHA or target identity => HOLD identity mismatch', () => {
+    assert.equal(j([...four.slice(0, 3), R(WORST_SHAPE_FAMILY_IDS[3], { sourceSha: 'd'.repeat(40) })]).reason, 'family-receipt-identity-mismatch:a6-worst-shape-passage');
+    assert.equal(j([R(WORST_SHAPE_FAMILY_IDS[0], { targetIds: { ...T, nonce: 'other' } }), ...four.slice(1)]).status, 'HOLD');
+  });
+  it('duplicate family receipt => HOLD', () => assert.equal(j([...four, R(WORST_SHAPE_FAMILY_IDS[1])]).reason, 'duplicate-family-receipt:a6-worst-shape-reference'));
+});
+
+describe('witness seeds and roundtrip discriminators', () => {
+  const rb = (o = {}) => ({ t: { values: 2, octetsAgree: true, reencodeExact: true, escapedNulTexts: 1, ...o } });
+  it('NUL witness needs an exact roundtrip, not a substring', async () => {
+    const { canonicalRoundtripWitness } = await import('../test-dist/fixtures/native-capacity.js');
+    assert.equal(canonicalRoundtripWitness(rb(), true), true);
+    assert.equal(canonicalRoundtripWitness(rb({ reencodeExact: false }), true), false);
+    assert.equal(canonicalRoundtripWitness(rb({ octetsAgree: false }), false), false);
+    assert.equal(canonicalRoundtripWitness(rb({ escapedNulTexts: 0 }), true), false);
+    assert.equal(canonicalRoundtripWitness(rb({ values: 0, escapedNulTexts: 0 }), false), false);
+  });
+  it('witness seed options are legal opaque input (quote/backslash ok, NUL only in body)', () => {
+    assert.match(J.ESCAPED_CLIENT_KEY, /["\\]/);
+    assert.ok(!J.ESCAPED_CLIENT_KEY.includes('\u0000'));
+    assert.ok(J.REFERENCE_WITNESS_OPTIONS.entries[0].body.includes('\u0000'));
+    assert.equal(J.WITNESS_OPENING_CASE, 'a6-worst-shape-opening');
+  });
+});
