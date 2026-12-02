@@ -30,11 +30,14 @@ import {
   type DeliveredStoredResult,
   type RuntimeCustody,
 } from './guard-contract.js';
-import type { KnownUsage, ProviderObservation, StoredResult, StoredResultContent } from '../providers/openrouter/normalize.js';
+import type { KnownUsage, ProviderObservation, StoredResult } from '../providers/openrouter/normalize.js';
 import { createTransport } from '../providers/openrouter/transport.js';
-import { isToolCallId, validateReadArguments } from '../requests/recipe-contract.js';
 import { inferenceRoute, inferenceRouteHash } from '../routing/route.js';
 import { E1_PINNED_SOURCE_DIGEST, prepareWire, type RecipeId, type WirePhase } from '../requests/wire.js';
+import {
+  mapStoredResultToV4,
+  storedResultDeliverable,
+} from './model-result.js';
 
 const GUARDED_MODEL_ID = inferenceRoute.model;
 const GUARDED_PROVIDER_ID = 'offscreen-inference-e1';
@@ -113,10 +116,6 @@ function refusal(code: string): Error {
   return error;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function freezeConfig<T extends object>(value: T): T {
   return Object.freeze(value);
 }
@@ -168,94 +167,8 @@ function emptyUnknownObservation(
   };
 }
 
-function validateTerminalAnswerShape(text: string): boolean {
-  try {
-    const parsed: unknown = JSON.parse(text);
-    if (!isRecord(parsed)) return false;
-    const keys = Object.keys(parsed);
-    return keys.length === 1 && typeof parsed.answer === 'string';
-  } catch {
-    return false;
-  }
-}
-
 function toNormalizeStored(result: DeliveredStoredResult): StoredResult {
   return result as unknown as StoredResult;
-}
-
-function storedResultDeliverable(result: StoredResult, expectedPhase: WirePhase): boolean {
-  if (result.phase !== expectedPhase) return false;
-  if (result.content.length !== 1) return false;
-  const item = result.content[0];
-  if (item === undefined) return false;
-  if (item.type === 'text') {
-    return validateTerminalAnswerShape(item.text);
-  }
-  if (item.type === 'tool-call') {
-    if (item.toolName !== 'read_source') return false;
-    if (!isToolCallId(item.toolCallId)) return false;
-    try {
-      return validateReadArguments(JSON.parse(item.input));
-    } catch {
-      return false;
-    }
-  }
-  return false;
-}
-
-function mapStoredContent(
-  item: StoredResultContent,
-): LanguageModelV4GenerateResult['content'][number] {
-  if (item.type === 'text') {
-    return { type: 'text', text: item.text };
-  }
-  return {
-    type: 'tool-call',
-    toolCallId: item.toolCallId,
-    toolName: item.toolName,
-    input: JSON.parse(item.input),
-  };
-}
-
-function mapUsage(usage: KnownUsage): LanguageModelV4GenerateResult['usage'] {
-  const cacheRead =
-    usage.cachedRead === null ? undefined : usage.cachedRead;
-  const cacheWrite =
-    usage.cachedWrite === null ? undefined : usage.cachedWrite;
-  let noCache: number | undefined;
-  if (usage.cachedRead !== null && usage.cachedWrite !== null) {
-    noCache = usage.inputTokens - usage.cachedRead - usage.cachedWrite;
-  }
-  const reasoning =
-    usage.reasoningTokens === null ? undefined : usage.reasoningTokens;
-  let text: number | undefined;
-  if (usage.reasoningTokens !== null) {
-    text = usage.generatedTokens - usage.reasoningTokens;
-  }
-  return {
-    inputTokens: {
-      total: usage.inputTokens,
-      noCache,
-      cacheRead,
-      cacheWrite,
-    },
-    outputTokens: {
-      total: usage.generatedTokens,
-      text,
-      reasoning,
-    },
-  };
-}
-
-function mapStoredResultToV4(result: StoredResult): LanguageModelV4GenerateResult {
-  const unified =
-    result.finishReason === 'tool-calls' ? 'tool-calls' : 'stop';
-  return {
-    content: result.content.map((entry) => mapStoredContent(entry)),
-    finishReason: { unified, raw: undefined },
-    usage: mapUsage(result.usage),
-    warnings: [],
-  };
 }
 
 function asRecipeId(value: string): RecipeId | null {
@@ -313,6 +226,20 @@ export function createGuardedProvider(
       let binding: NativeActivityBinding | null = null;
       let operationId: string | null = null;
       let attemptId: string | null = null;
+
+      const reject = (
+        code: string,
+        phase: 'refused' | 'uncertain' = 'refused',
+      ): never => {
+        emit(phase, startedMono, {
+          code,
+          operationId,
+          attemptId,
+          usage: null,
+        });
+        throw refusal(code);
+      };
+
       const bindingOptions: ReadActivityBindingOptions | undefined =
         options.abortSignal !== undefined
           ? { signal: options.abortSignal }
@@ -326,17 +253,12 @@ export function createGuardedProvider(
       });
 
       try {
+        // 1. Resolve the authorized invocation.
         let activityContext: Context;
         try {
           activityContext = readContext();
         } catch {
-          emit('refused', startedMono, {
-            code: 'unbound',
-            operationId,
-            attemptId,
-            usage: null,
-          });
-          throw refusal('unbound');
+          return reject('unbound');
         }
 
         const bindingResult = readActivityBinding(
@@ -345,13 +267,7 @@ export function createGuardedProvider(
           bindingOptions,
         );
         if (bindingResult.kind !== 'ok') {
-          emit('refused', startedMono, {
-            code: bindingResult.code,
-            operationId,
-            attemptId,
-            usage: null,
-          });
-          throw refusal(bindingResult.code);
+          return reject(bindingResult.code);
         }
         binding = bindingResult.value;
 
@@ -362,25 +278,13 @@ export function createGuardedProvider(
 
         const invocationResult = guardResolvedInvocationFacts(resolved);
         if (invocationResult.kind !== 'ok') {
-          emit('refused', startedMono, {
-            code: invocationResult.code,
-            operationId,
-            attemptId,
-            usage: null,
-          });
-          throw refusal(invocationResult.code);
+          return reject(invocationResult.code);
         }
         const invocation = invocationResult.value;
         operationId = invocation.operationId;
 
         if (invocation.sourceDigest !== E1_PINNED_SOURCE_DIGEST) {
-          emit('refused', startedMono, {
-            code: 'source-digest-mismatch',
-            operationId,
-            attemptId,
-            usage: null,
-          });
-          throw refusal('source-digest-mismatch');
+          return reject('source-digest-mismatch');
         }
 
         const skew = validateDbTimeAgainstWallInterval(
@@ -389,38 +293,21 @@ export function createGuardedProvider(
           wallAfter,
         );
         if (skew !== null) {
-          emit('refused', startedMono, {
-            code: skew,
-            operationId,
-            attemptId,
-            usage: null,
-          });
-          throw refusal(skew);
+          return reject(skew);
         }
 
         const recipeId = asRecipeId(invocation.recipeId);
         if (recipeId === null) {
-          emit('refused', startedMono, {
-            code: 'recipe-unknown',
-            operationId,
-            attemptId,
-            usage: null,
-          });
-          throw refusal('recipe-unknown');
+          return reject('recipe-unknown');
         }
 
+        // 2. Validate deadline and prepare exact request.
         const earliestDeadline = earliestWallDeadlineMs(
           binding,
           invocation.deadlineMs,
         );
         if (earliestDeadline === null) {
-          emit('refused', startedMono, {
-            code: 'deadline',
-            operationId,
-            attemptId,
-            usage: null,
-          });
-          throw refusal('deadline');
+          return reject('deadline');
         }
 
         const monoClock = createMonotonicRemainingClock(
@@ -428,23 +315,11 @@ export function createGuardedProvider(
           config.clock.wallMs(),
         );
         if (monoClock === null) {
-          emit('refused', startedMono, {
-            code: 'deadline',
-            operationId,
-            attemptId,
-            usage: null,
-          });
-          throw refusal('deadline');
+          return reject('deadline');
         }
 
         if (!hasPreCasDispatchBudget(monoClock.remainingMs())) {
-          emit('refused', startedMono, {
-            code: 'deadline',
-            operationId,
-            attemptId,
-            usage: null,
-          });
-          throw refusal('deadline');
+          return reject('deadline');
         }
 
         const prepared = prepareWire({
@@ -456,13 +331,7 @@ export function createGuardedProvider(
           byteLimit: invocation.byteLimit,
         });
         if (prepared.kind === 'refused') {
-          emit('refused', startedMono, {
-            code: prepared.code,
-            operationId,
-            attemptId,
-            usage: null,
-          });
-          throw refusal(prepared.code);
+          return reject(prepared.code);
         }
 
         const wire = wireFromPrepared(
@@ -474,15 +343,10 @@ export function createGuardedProvider(
           wire.wireHash !== prepared.sha256 ||
           wire.wireBytes !== prepared.byteLength
         ) {
-          emit('refused', startedMono, {
-            code: 'invalid-state',
-            operationId,
-            attemptId,
-            usage: null,
-          });
-          throw refusal('invalid-state');
+          return reject('invalid-state');
         }
 
+        // 3. Reserve expenditure or return an already settled result.
         const reserveResult = await config.custody.reserveAttempt(
           native,
           wire,
@@ -493,13 +357,7 @@ export function createGuardedProvider(
         if (terminalReplay.kind === 'ok') {
           const stored = toNormalizeStored(terminalReplay.value);
           if (!storedResultDeliverable(stored, invocation.phase)) {
-            emit('refused', startedMono, {
-              code: 'provider-invalid',
-              operationId,
-              attemptId,
-              usage: null,
-            });
-            throw refusal('provider-invalid');
+            return reject('provider-invalid');
           }
           const mapped = mapStoredResultToV4(stored);
           emit('settled', startedMono, {
@@ -516,38 +374,21 @@ export function createGuardedProvider(
           reserveResult.value.outcome !== 'delivered'
         ) {
           const terminalCode = reserveResult.value.code;
-          emit('refused', startedMono, {
-            code: terminalCode,
-            operationId,
-            attemptId,
-            usage: null,
-          });
-          throw refusal(terminalCode);
+          return reject(terminalCode);
         }
         if (reserveResult.kind !== 'ok') {
-          emit('refused', startedMono, {
-            code: reserveResult.code,
-            operationId,
-            attemptId,
-            usage: null,
-          });
-          throw refusal(reserveResult.code);
+          return reject(reserveResult.code);
         }
 
         const reserved = reserveResult.value;
         if (reserved.kind !== 'reserved') {
-          emit('refused', startedMono, {
-            code: 'invalid-state',
-            operationId,
-            attemptId,
-            usage: null,
-          });
-          throw refusal('invalid-state');
+          return reject('invalid-state');
         }
 
         attemptId = reserved.reservation.attemptId;
         operationId = reserved.reservation.operationId;
 
+        // 4. Authorize dispatch and consume one-use permit.
         const dispatchBudget = {
           activityDeadlineMs: earliestDeadline,
           monotonicRemainingMs: monoClock.remainingMs(),
@@ -560,22 +401,10 @@ export function createGuardedProvider(
         );
 
         if (authorizeResult.kind === 'unknown') {
-          emit('uncertain', startedMono, {
-            code: authorizeResult.code,
-            operationId,
-            attemptId,
-            usage: null,
-          });
-          throw refusal(authorizeResult.code);
+          return reject(authorizeResult.code, 'uncertain');
         }
         if (authorizeResult.kind !== 'ok') {
-          emit('refused', startedMono, {
-            code: authorizeResult.code,
-            operationId,
-            attemptId,
-            usage: null,
-          });
-          throw refusal(authorizeResult.code);
+          return reject(authorizeResult.code);
         }
 
         const permit = authorizeResult.value;
@@ -588,27 +417,16 @@ export function createGuardedProvider(
           consumeWire.wireHash !== prepared.sha256 ||
           consumeWire.wireBytes !== prepared.byteLength
         ) {
-          emit('refused', startedMono, {
-            code: 'receipt-conflict',
-            operationId,
-            attemptId,
-            usage: null,
-          });
-          throw refusal('receipt-conflict');
+          return reject('receipt-conflict');
         }
 
         const consumeResult = config.custody.consumePermit(permit, consumeWire);
         if (consumeResult.kind !== 'ok') {
-          emit('uncertain', startedMono, {
-            code: consumeResult.code,
-            operationId,
-            attemptId,
-            usage: null,
-          });
-          throw refusal(consumeResult.code);
+          return reject(consumeResult.code, 'uncertain');
         }
         const dispatchReceipt = consumeResult.value;
 
+        // 5. Execute provider request when permitted.
         const postClock = createMonotonicRemainingClock(
           earliestDeadline,
           config.clock.wallMs(),
@@ -622,7 +440,6 @@ export function createGuardedProvider(
           transportBudget !== null;
 
         let observation: ProviderObservation;
-        let transportDuration = 0;
         let trustworthyGenerationId: string | null = null;
 
         if (!postCommitOk) {
@@ -635,7 +452,6 @@ export function createGuardedProvider(
               recipe: recipeId,
               signal: binding.cancellation.signal,
             });
-            transportDuration = transportResult.timing.durationMs;
             observation = transportResult.observation;
             if (observation.kind === 'known-valid' || observation.kind === 'known-invalid') {
               trustworthyGenerationId = observation.facts.externalGenerationId;
@@ -647,6 +463,7 @@ export function createGuardedProvider(
           }
         }
 
+        // 6. Settle provider outcome and return validated content.
         const evidence = {
           transport: 'completion' as const,
           wireHash: consumeWire.wireHash,
@@ -683,13 +500,7 @@ export function createGuardedProvider(
 
         const storedDelivered = toNormalizeStored(delivered.value);
         if (!storedResultDeliverable(storedDelivered, invocation.phase)) {
-          emit('refused', startedMono, {
-            code: 'provider-invalid',
-            operationId,
-            attemptId,
-            usage: null,
-          });
-          throw refusal('provider-invalid');
+          return reject('provider-invalid');
         }
 
         const mapped = mapStoredResultToV4(storedDelivered);
@@ -704,7 +515,6 @@ export function createGuardedProvider(
           throw refusal('cancelled');
         }
 
-        void transportDuration;
         return mapped;
       } finally {
         binding?.cancellation.close();
