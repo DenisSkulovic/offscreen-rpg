@@ -164,10 +164,9 @@ import {
   assertEligibleRunning,
   consultationIds,
   assertNamespaceBinding,
-  artifactSummaryFromVersionRow,
-  loadActiveArtifactVersion,
   distinctConsultationIdsFromEvidence,
-} from './mutations.js';
+} from './context.js';
+import { artifactSummaryFromVersionRow, loadActiveArtifactVersion } from './artifacts.js';
 import {
   computeEvidenceSnapshotDigest,
   recheckEvidenceSnapshot,

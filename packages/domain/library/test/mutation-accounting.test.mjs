@@ -58,7 +58,7 @@ describe('LIB-E1-R03 T03 retained accounting (runtime, pure)', () => {
 });
 
 const workbench = readFileSync(
-  join(dirname(fileURLToPath(import.meta.url)), '../src/server/workbench/mutations.ts'),
+  join(dirname(fileURLToPath(import.meta.url)), '../src/server/workbench/reservation.ts'),
   'utf8',
 );
 const settlement = readFileSync(

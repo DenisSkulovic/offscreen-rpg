@@ -71,22 +71,24 @@ import {
   generationFromSql,
   grantTuplesFromStageRow,
   grantsEqual,
-  latestEffectAttempt,
   libraryQuery,
-  maxMutationAttemptCount,
   missionScopeEqual,
   mutationProvenance,
   mutationRequestCommitment,
-  parseMutationPermitState,
   propagateTransactionError,
-  resolvePendingTargetFacts,
-} from './mutations.js';
+} from './context.js';
+import { resolvePendingTargetFacts } from './artifacts.js';
+import {
+  latestEffectAttempt,
+  maxMutationAttemptCount,
+  parseMutationPermitState,
+} from './mutation-state.js';
 import type {
   CapturedMissionMutationInput,
   MutationDispatchResult,
   WorkbenchBoundMission,
   WorkbenchDependencies,
-} from './mutations.js';
+} from './context.js';
 
 export type ConsultationSourceRef = Readonly<{
   namespaceRef: NamespaceRef;

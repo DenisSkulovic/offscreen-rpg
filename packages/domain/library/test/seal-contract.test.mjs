@@ -14,7 +14,7 @@ import { LibraryError } from '../dist/server/capture.js';
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
 const WORKBENCH_FACADE_SOURCE = join(MODULE_DIR, '../src/server/workbench.ts');
-const WORKBENCH_MUTATIONS_SOURCE = join(MODULE_DIR, '../src/server/workbench/mutations.ts');
+const WORKBENCH_ARTIFACTS_SOURCE = join(MODULE_DIR, '../src/server/workbench/artifacts.ts');
 const WORKBENCH_SEAL_SOURCE = join(MODULE_DIR, '../src/server/workbench/seal.ts');
 
 const DIGEST_SEAL =
@@ -256,7 +256,7 @@ describe('seal verify preconditions (pure / source)', () => {
   });
 
   it('stale active version pointer mismatch is refused before seal insert', () => {
-    const source = readFileSync(WORKBENCH_MUTATIONS_SOURCE, 'utf8');
+    const source = readFileSync(WORKBENCH_ARTIFACTS_SOURCE, 'utf8');
     const loader = functionBody(source, 'loadActiveArtifactVersion', { exported: true });
     assert.match(
       loader,

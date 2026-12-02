@@ -1,22 +1,24 @@
 import type {
-  HeldReceipt,
   MutationDispatchResult,
-  MutationReserveResult,
   WorkbenchBoundMission,
   WorkbenchDependencies,
-} from './workbench/mutations.js';
+} from './workbench/context.js';
 import { dispatchMutation } from './workbench/dispatch.js';
 import {
   discardArtifact,
+  precheckMutationReservation,
+  reserveMutation,
+  verifyOperationCharge,
+} from './workbench/reservation.js';
+import type { MutationReserveResult } from './workbench/reservation.js';
+import {
   loadMemberBaseTargetFacts,
   loadMemberVersionMetadata,
   MEMBER_VERSION_METADATA_COLUMNS,
-  precheckMutationReservation,
-  reserveMutation,
   resolveArtifactVersionWrite,
   resolvePendingTargetFacts,
-  verifyOperationCharge,
-} from './workbench/mutations.js';
+} from './workbench/artifacts.js';
+import type { HeldReceipt } from './workbench/mutation-state.js';
 import { settleMutation } from './workbench/settlement.js';
 import { abandonMutation, recoverMutation } from './workbench/recovery.js';
 import { commitSeal, verifySealBody, type SealBodyVerifiedSnapshot } from './workbench/seal.js';

@@ -13,7 +13,8 @@ import { LibraryError } from '../dist/server/capture.js';
 import { mutationCommitment } from '../dist/server/identity-codec.js';
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
-const WORKBENCH_SOURCE = join(MODULE_DIR, '../src/server/workbench/mutations.ts');
+const WORKBENCH_ARTIFACTS_SOURCE = join(MODULE_DIR, '../src/server/workbench/artifacts.ts');
+const WORKBENCH_RESERVATION_SOURCE = join(MODULE_DIR, '../src/server/workbench/reservation.ts');
 
 const DIGEST_MUTATION =
   'dca8a9353079f5e2514836114cf2b5f22c5e1e05c420b7cd02109cbcbbc8e0c5';
@@ -252,9 +253,10 @@ describe('consultation evidence discriminators', () => {
 
 describe('CONTRACT §5.1 receipt variants (workbench source)', () => {
   it('discarded and superseded returns expose only disposition and invocationId', () => {
-    const source = readFileSync(WORKBENCH_SOURCE, 'utf8');
+    const artifactsSource = readFileSync(WORKBENCH_ARTIFACTS_SOURCE, 'utf8');
+    const reservationSource = readFileSync(WORKBENCH_RESERVATION_SOURCE, 'utf8');
 
-    const projectBody = functionBody(source, 'projectMutationReceipt');
+    const projectBody = functionBody(artifactsSource, 'projectMutationReceipt');
     const discardedReturn = projectBody.match(
       /return \{ disposition: 'discarded', invocationId \};/,
     );
@@ -275,7 +277,7 @@ describe('CONTRACT §5.1 receipt variants (workbench source)', () => {
       assert.doesNotMatch(match[0], /body/);
     }
 
-    const reserveBody = functionBody(source, 'runMutationReserveTransaction', { exported: false });
+    const reserveBody = functionBody(reservationSource, 'runMutationReserveTransaction', { exported: false });
     const reserveDiscarded = reserveBody.match(
       /return \{\s*disposition: 'discarded',\s*invocationId: request\.invocationId,\s*\};/,
     );
@@ -287,8 +289,8 @@ describe('CONTRACT §5.1 receipt variants (workbench source)', () => {
   });
 
   it('issued invocation binding is checked before any mutation row insert', () => {
-    const source = readFileSync(WORKBENCH_SOURCE, 'utf8');
-    const reserveBody = functionBody(source, 'runMutationReserveTransaction', { exported: false });
+    const reservationSource = readFileSync(WORKBENCH_RESERVATION_SOURCE, 'utf8');
+    const reserveBody = functionBody(reservationSource, 'runMutationReserveTransaction', { exported: false });
     const bindingIdx = reserveBody.indexOf('assertInvocationBinding');
     const insertIdx = reserveBody.indexOf('.insert(libraryMutation)');
     assert.ok(bindingIdx >= 0, 'assertInvocationBinding present');

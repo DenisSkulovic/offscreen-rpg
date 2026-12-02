@@ -27,22 +27,23 @@ import {
   assertNamespaceBinding,
   grantTuplesFromStageRow,
   grantsEqual,
-  latestEffectAttempt,
   libraryQuery,
-  maxMutationAttemptCount,
   mutationProvenance,
   mutationRequestCommitment,
-  parseMutationPermitState,
-  projectMutationReceipt,
   propagateTransactionError,
-  resolveArtifactVersionWrite,
-} from './mutations.js';
+} from './context.js';
+import { projectMutationReceipt, resolveArtifactVersionWrite } from './artifacts.js';
+import {
+  latestEffectAttempt,
+  maxMutationAttemptCount,
+  parseMutationPermitState,
+} from './mutation-state.js';
 import { recheckEvidenceSnapshot } from './dispatch.js';
 import type {
   MutationDispatchResult,
   WorkbenchBoundMission,
   WorkbenchDependencies,
-} from './mutations.js';
+} from './context.js';
 
 type SettleMutationTransactionInput = Readonly<{
   scope: MissionScope;

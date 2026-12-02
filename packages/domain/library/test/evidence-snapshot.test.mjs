@@ -104,7 +104,10 @@ describe('evidence snapshot codec (pure)', () => {
 });
 
 describe('evidence snapshot call ordering (source-structure, not behavioral)', () => {
-  const mutations = readFileSync(join(here, '..', 'src', 'server', 'workbench', 'mutations.ts'), 'utf8');
+  const context = readFileSync(join(here, '..', 'src', 'server', 'workbench', 'context.ts'), 'utf8');
+  const reservation = readFileSync(join(here, '..', 'src', 'server', 'workbench', 'reservation.ts'), 'utf8');
+  const artifacts = readFileSync(join(here, '..', 'src', 'server', 'workbench', 'artifacts.ts'), 'utf8');
+  const mutationState = readFileSync(join(here, '..', 'src', 'server', 'workbench', 'mutation-state.ts'), 'utf8');
   const dispatch = readFileSync(join(here, '..', 'src', 'server', 'workbench', 'dispatch.ts'), 'utf8');
   const settlement = readFileSync(join(here, '..', 'src', 'server', 'workbench', 'settlement.ts'), 'utf8');
   const seal = readFileSync(join(here, '..', 'src', 'server', 'workbench', 'seal.ts'), 'utf8');
@@ -134,7 +137,10 @@ describe('evidence snapshot call ordering (source-structure, not behavioral)', (
   });
   it('no null-captured leniency remains', () => {
     assert.ok(
-      !mutations.includes('recheckSelectedSources')
+      !context.includes('recheckSelectedSources')
+        && !reservation.includes('recheckSelectedSources')
+        && !artifacts.includes('recheckSelectedSources')
+        && !mutationState.includes('recheckSelectedSources')
         && !dispatch.includes('recheckSelectedSources')
         && !settlement.includes('recheckSelectedSources')
         && !seal.includes('recheckSelectedSources'),

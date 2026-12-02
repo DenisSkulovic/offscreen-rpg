@@ -98,7 +98,7 @@ describe('LIB-E1-R06 T02 maximum retained shapes', () => {
 });
 
 describe('LIB-E1-R06 T02 SOURCE-STRUCTURE (not runtime proof)', () => {
-  const wb = readFileSync(new URL('../src/server/workbench/mutations.ts', import.meta.url), 'utf8');
+  const wb = readFileSync(new URL('../src/server/workbench/reservation.ts', import.meta.url), 'utf8');
   const seal = readFileSync(new URL('../src/server/workbench/seal.ts', import.meta.url), 'utf8');
   const pub = readFileSync(new URL('../src/server/publication.ts', import.meta.url), 'utf8');
   it('[source-structure] mutation precheck precedes the reservation insert', () => {

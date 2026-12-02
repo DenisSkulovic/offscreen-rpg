@@ -32,23 +32,26 @@ import {
   MUTATION_REQUEST_BYTE_CAP,
   assertEligibleRunning,
   assertInvocationBinding,
-  assertMutationEligibleForRecover,
   assertNamespaceBinding,
   grantTuplesFromStageRow,
   grantsEqual,
-  latestEffectAttempt,
   libraryQuery,
-  loadKnowledgeViewForStage,
-  maxMutationAttemptCount,
   missionScopeEqual,
   mutationProvenance,
   mutationRequestCommitment,
+  propagateTransactionError,
+} from './context.js';
+import {
+  assertMutationEligibleForRecover,
+  latestEffectAttempt,
+  loadKnowledgeViewForStage,
+  maxMutationAttemptCount,
   mutationRequestFromStoredCanonical,
   parseMutationPermitState,
-  propagateTransactionError,
   slotRecoveryKey,
-} from './mutations.js';
-import type { HeldReceipt, WorkbenchDependencies } from './mutations.js';
+} from './mutation-state.js';
+import type { WorkbenchDependencies } from './context.js';
+import type { HeldReceipt } from './mutation-state.js';
 import {
   invokeMutationDocumentOrigin,
   loadMutationNamespace,

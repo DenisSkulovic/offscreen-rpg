@@ -10,7 +10,7 @@ import { describe, it } from 'node:test';
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), '../src/server');
 const service = readFileSync(join(DIR, 'service.ts'), 'utf8');
-const workbench = readFileSync(join(DIR, 'workbench/mutations.ts'), 'utf8');
+const workbench = readFileSync(join(DIR, 'workbench/reservation.ts'), 'utf8');
 
 describe('LIB-E1-R03 T01 mutation custody (source-level)', () => {
   it('public mutate dispatches only on disposition pending', () => {

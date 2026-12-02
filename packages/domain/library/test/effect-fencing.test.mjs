@@ -147,7 +147,10 @@ describe('source-structure: callbacks fence before state change (not runtime SQL
       'publication.ts',
       'reference-releases.ts',
       'workbench/dispatch.ts',
-      'workbench/mutations.ts',
+      'workbench/context.ts',
+      'workbench/artifacts.ts',
+      'workbench/mutation-state.ts',
+      'workbench/reservation.ts',
       'workbench/settlement.ts',
       'workbench/recovery.ts',
     ]) {
