@@ -1,0 +1,7 @@
+# D07-E1-03 | one bounded implementation task
+
+PROPOSED. Independent readiness then explicit commission, joined 01 actual source and verified target required. No dependency on D04/02/D08. Parent may directly execute T01 rather than dispatching another agent.
+
+## T01 | Implement and prove bounded narrative response frame custody
+
+DEPTH=PATCH; type CODE. Read CHANGE, SOURCE-MAP exact source, PROOF, actual `packages/story-interface/src/narrative-wire.ts`, `apps/web/src/shared/api/classify-nest-status.test.ts`, `apps/web/vitest.config.ts`. Write only the two new `apps/web/src/shared/api/narrative-response-frame{,.test}.ts` paths. Implement the decided source shape; preserve the real cancellation/settlement split, one bounded allocation, exact 01 decoder, and current checkpoint semantics. Construct the actual native stream test vectors from PROOF. Use installed tools; no dependency/lockfile changes, legacy/fixture changes, application activation or network. Run only the three assigned proof checks; reuse 01 inherited hard-error evidence only after exact comparison. Return exact source SHA/diff, actual test/graph counts, proof status and any blocker. Parent records receipt, archives, joins the designated isolated branch under the lock, normally pushes and retires the clean Change. Stop on material incompatibility, new/affected graph error, proof failure or unsafe custody. No follow-on commission or native proof.
