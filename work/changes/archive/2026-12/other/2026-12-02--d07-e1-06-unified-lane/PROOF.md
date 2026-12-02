@@ -1,6 +1,6 @@
 # D07-E1-06 | assigned offline proof
 
-Planning-time NOT RUN. Root cwd, installed pinned workspace dependencies. Compile actual API, import actual compiled helpers. Use disposable `http.createServer` on 127.0.0.1 port 0 and existing raw net/http client patterns in `d08-request-lane.test.mjs`, actual D07 classifier/attachment/handleNarrative. Use bounded node:test timeouts, explicit deferred promises/barriers and existing deterministic clock shape with independent wallNow; cleanup in finally, resolve test latches, close owned servers/sockets. Test-only trusted ports/native lookup doubles are not real Actor or D04 execution proof. No native DB/Temporal/browser/dev-slot/network installs/provider calls. No test fake `finish`/`close` or manual mutation of native closed flags. Existing D08 40 and 05 host-wire 14 unchanged.
+Planning-time NOT RUN; actual results are recorded at the end of this file. Root cwd, installed pinned workspace dependencies. Compile actual API, import actual compiled helpers. Use disposable `http.createServer` on 127.0.0.1 port 0 and existing raw net/http client patterns in `d08-request-lane.test.mjs`, actual D07 classifier/attachment/handleNarrative. Use bounded node:test timeouts, explicit deferred promises/barriers and existing deterministic clock shape with independent wallNow; cleanup in finally, resolve test latches, close owned servers/sockets. Test-only trusted ports/native lookup doubles are not real Actor or D04 execution proof. No native DB/Temporal/browser/dev-slot/network installs/provider calls. No test fake `finish`/`close` or manual mutation of native closed flags. Existing D08 40 and 05 host-wire 14 unchanged.
 
 ```bash
 pnpm exec turbo run build --filter=@offscreen/api...
@@ -24,3 +24,18 @@ pnpm repo:module-graph
 | Incomplete refusal cleanup, real socket close vs response close, ordinary complete request close, drain latch/stuck timer 20s, throwing diagnostic callback, stale callbacks | actual close retained until required cleanup; ordinary complete message not loss; stuck diagnostic once, no new permit while unresolved, drain resolved only after exact active retirement; no second status and no captured listener leaks. |
 
 Require actual new tests PASS, existing 54/54 regression PASS (report actual counts, not planned totals), filtered build PASS. Exact four paths and no manifest/lockfile, receive, auth, controller/root, canonical codec or existing test edits. No new/affected hard graph error, no unresolved/undeclared new edge, no SQL-free closure violation or exception relative to archived 05 candidate (1389 source edges, inherited sole story-engine forbidden-authority-writer-import at action-executions.ts:44). Existing inherited error permits only this isolated source join on verified non-regression; report global FAIL truthfully or actual PASS if cleared, never waive mandatory global clearance before main integration. Do not rerun portable D04 or unrelated suites. Actual root registration/config and D04 genuine Actor/PlayerService invocation, real combined DTO extrema/slow reader/proxy connection bounds, browser/SSR and full native M1 remain NOT RUN. Preserve D08 acceptance scope, 01–05 proofs, real composition gates. Archive and push only to D07 Design branch; remote read-back before retirement.
+
+## Recorded results (2026-12-02)
+
+Source candidate `fc99b47a90c4de4f192585f7d0ff4c0160450003` on `change/d07-e1-06-unified-lane`, base `50715aaf1eab7c6f3dc7b22fedd215638144c438`; diff is exactly the four permitted paths.
+
+| Check | Result |
+| --- | --- |
+| `pnpm exec turbo run build --filter=@offscreen/api...` | PASS (26/26 tasks) |
+| `node --test` d07-host-lane, d08-wire, d08-request-lane, d07-host-wire | PASS, 72/72 (new 18; D08 wire 16, request-lane 24, 05 host-wire 14 unchanged); loopback `127.0.0.1` port 0 only, every server and socket closed; three consecutive reruns of the new file stable |
+| Mutation check | removing the actual writer-finish barrier from the compiled lane failed 2 tests; restored, 18/18 |
+| Archived 05 baseline `pnpm repo:module-graph` | FAIL inherited: sole hard error `forbidden-authority-writer-import` at `packages/story-engine/src/campaign/action-executions.ts:44`; 1389 source edges |
+| Post-source `pnpm repo:module-graph` | **FAIL — inherited**, same sole hard error, no warnings |
+| Differential non-regression | PASS: hard-error and warning sets identical to the baseline; source edges 1389 → 1392 (the new public story-interface type and parser imports); no unresolved, undeclared or forbidden import, no exception |
+
+Honest limits: the commit gate inside `writeNarrativeReply` is proven by the direct writer vectors (ineligible and thrown gate write nothing); in the lane, the earlier eligibility check already catches a delayed monotonic checkpoint, so forcing the gate to always-true was not caught by a lane vector. Callbacks and lookups are test-owned controlled dependencies, not real D04 execution proof. Real root registration, genuine D04 Actor/PlayerService invocation, combined DTO extrema, slow-reader and proxy bounds, browser/SSR and native M1 remain NOT RUN. Global graph clearance remains mandatory before main integration.

@@ -9,3 +9,5 @@ Parent: read current AGENTS/CLAUDE (selected client), applicable coordinator rul
 | T03 | `apps/api/test/d07-host-lane.test.mjs` | PROOF; actual production helpers; D08 native request-lane and 05 host-wire fixtures | Assigned build, new focused vectors, unchanged regressions and differential graph PASS; report actual counts |
 
 Coordinator closes after source gate, updates exact group register, Design residual obligations and monthly ledger, archive, locked join only to `implementation/playable-campaign-integration`. Normal push, verify remote exact target SHA, verify archive present/open absent on target, only then retire clean owned Change worktree and branch. No retire before remote read-back (05 initial push failure was recovered, not a precedent). No successor commission, main merge, native/paid resources or edits outside scope. If push fails preserve local target and Change worktree, diagnose one normal retry; no force.
+
+**Status:** DONE (source `fc99b47a9`): T01, T02 and T03 complete.
