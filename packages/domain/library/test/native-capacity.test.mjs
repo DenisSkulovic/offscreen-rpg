@@ -150,8 +150,8 @@ describe('R12-08b exact 4/12/4 accounting (offline, actual-row verification)', (
     assert.equal(verifyChargeRows(rowsOf(fill), expectedChargeKeys(fill)).units, 652);
     await stage.extraGroup();
     assert.equal(calls.at(-1), 'reserveRef:world0:W2');
-    for (const m of ['overCap', 'seedWorstShapes']) {
-      assert.throws(() => stage[m](), (e) => /seed-unimplemented:R12-08d-pending/.test(e.code));
+    for (const m of ['seedWorstShapes']) {
+      await assert.rejects(() => stage[m](), { code: 'seed-unimplemented:R12-08e-hold:seedWorstShapes:two-attempt-slot-needs-supervised-custody' });
     }
     // R12-08c members are real now: not-seeded refusals (never a silent pass), not the pending stub
     await assert.rejects(() => stage.settleReserved(), { code: 'zero-unallocated-not-seeded' });
@@ -279,7 +279,8 @@ describe('R12-08d per-operation cap seeds (offline fake lifecycle)', () => {
         counts.consult += 1;
       },
       storeSceneBody: async (_c, scene) => { log.push(`body:${scene.title}`); if (counts.body) throw Object.assign(new Error('x'), { code: 'conflict' }); counts.body = 1; },
-      prepareScene: async () => { log.push('prepare'); },
+      prepareScene: async () => { log.push('prepare'); return { tag: 'prepared' }; },
+      storeChangedResult: async (p) => { log.push(`changed-result:${p.tag}`); const e = new Error('conflict'); e.code = 'conflict'; throw e; },
       ...over,
     };
     return { lc, log, counts };
@@ -323,14 +324,31 @@ describe('R12-08d per-operation cap seeds (offline fake lifecycle)', () => {
     await assert.rejects(() => st.perOp.exceed('body'), { code: 'conflict' });
     assert.deepEqual(r.log, ['body:Per-op body', 'body:Per-op body changed']);
   });
-  it('result: fill runs real prepare; changed-duplicate exceed stays HOLD (lifecycle forbids it in result-ready)', async () => {
+  it('result: fill runs real prepare; changed-duplicate exceed goes through the lifecycle storeChangedResult seam (production conflict)', async () => {
     const r = rig(); const st = await stageOf(r, 'a6-per-op-result-duplicate');
     await st.perOp.fill('result');
     assert.equal(r.log.at(-1), 'prepare');
-    await assert.rejects(() => st.perOp.exceed('result'), { code: 'seed-unimplemented:R12-08d-pending:perOp.exceed:result' });
+    await assert.rejects(() => st.perOp.exceed('result'), { code: 'conflict' });
+    assert.equal(r.log.at(-1), 'changed-result:prepared');
+  });
+  it('result NEGATIVE: exceed before fill is a seed error, not a fabricated refusal', async () => {
+    const r = rig(); const st = await stageOf(r, 'a6-per-op-result-duplicate');
+    await assert.rejects(() => st.perOp.exceed('result'), { code: 'per-op-result-not-prepared' });
+    assert.ok(!r.log.some((x) => x.startsWith('changed-result')));
   });
   it('missing mission => explicit HOLD for non per-op case stages', async () => {
     const st = await createCapacitySeedPort({ reserveReference: async () => ({}), allocator: { assertAvailable() {} } }).seedCapacityStage('a6-over-cap-no-origin');
     await assert.rejects(() => st.perOp.fill('invocation'), { code: /seed-unimplemented:R12-08d-pending:perOp/ });
+  });
+});
+
+import { SELECTED_TWO_ATTEMPT_SQL } from '../test-dist/fixtures/native-capacity.js';
+describe('R12-08e worst-shape selected-slot SQL', () => {
+  it('requires one two-attempt slot and attempt_count = actual max; not every slot', () => {
+    const q = SELECTED_TWO_ATTEMPT_SQL('library_mutation');
+    assert.match(q, /EXISTS \(SELECT 1 FROM jsonb_array_elements/);
+    assert.match(q, /t\.attempt_count = \(SELECT max\(jsonb_array_length/);
+    assert.doesNotMatch(q, /NOT EXISTS/);
+    assert.doesNotMatch(q, /<> 2/);
   });
 });

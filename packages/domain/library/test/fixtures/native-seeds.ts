@@ -587,6 +587,19 @@ const DEFAULT_WORLD_ENTRIES = [
   { path: 'world/places.md', title: 'Places', body: 'places one' },
 ] as const;
 
+/**
+ * R12-08d over-cap witness: INDIVIDUALLY VALID reference entries (each body exactly BODY_MAX 32768 UTF-8 bytes, unique legal
+ * paths, aggregate original canonical below the 1.5 MiB parser cap) whose retained preparation row (request + duplicated
+ * per-item originals + both attempt records) exceeds the 2 MiB row cap, so only the R06 full-row precheck refuses.
+ */
+export const OVER_CAP_BODY_BYTES = 32_768;
+export const OVER_CAP_ENTRY_COUNT = 40;
+export const overCapReferenceEntries = (count: number = OVER_CAP_ENTRY_COUNT, bodyBytes: number = OVER_CAP_BODY_BYTES) =>
+  Array.from({ length: count }, (_, i) => ({
+    path: i === 0 ? 'world/README.md' : `world/over-cap-${String(i).padStart(3, '0')}.md`,
+    title: `Over cap ${i}`, body: 'x'.repeat(bodyBytes),
+  }));
+
 export type SeedLifecycle = ReturnType<typeof createSeedLifecycle>;
 
 export function createSeedLifecycle(env: SeedEnv) {
@@ -1200,6 +1213,22 @@ export function createSeedLifecycle(env: SeedEnv) {
     return { ctx, stageId, fence, bodyBinding, body, seal, resultBinding, result, prepared };
   }
 
+  /**
+   * Duplicate result at the SAME operation (retained key) with a CHANGED result id and the exact recomputed canonical digest
+   * (commitmentFixtureResult), through the real storeFixtureResult in one managed tx. The existing-row/digest check precedes the
+   * phase check, so production refuses it as `conflict` with no write. Never faked; the refusal is production's.
+   */
+  async function storeChangedResult(p: PreparedScene): Promise<never> {
+    const ctx = p.ctx;
+    const changedId = seedUuid(env.nonce, selectionOf(ctx.caseId), `result-changed:${ctx.scope.operationId}`);
+    const commit = commitmentFixtureResult({ resultId: changedId, scope: ctx.scope, view: ctx.view, body: p.body, seal: p.seal, sceneId: ctx.sceneId });
+    if (commit.digest === p.result.digest) throw new JourneySeedError('changed-result-digest-not-changed');
+    const result = parseResultRef({ id: changedId, digest: commit.digest });
+    const binding: ValidatedResultBinding = { result, body: p.body, seal: p.seal, scope: ctx.scope, view: ctx.view, sceneId: ctx.sceneId, outcome: 'fixture-success' };
+    await managed(ctx.composed, RESULT_POLICY, (tx) => ops.storeResult(tx, { scope: ctx.scope, binding }));
+    throw new JourneySeedError('changed-result-was-accepted');
+  }
+
   /** ONE managed caller transaction runs publishFixtureCaller; the selector must not have advanced before it. */
   async function publishPrepared(p: PreparedScene): Promise<PublishedScene> {
     const ctx = p.ctx;
@@ -1558,7 +1587,7 @@ export function createSeedLifecycle(env: SeedEnv) {
     reserveReferenceChangedKey,
     seedAdoptionScenario, seedHistoryScenario, seedMixedSuccessorScenario, seedSubstitutionScenario, seedNamespaceSwapScenario, seedOpeningNamespaceSwapScenario, preflightCollections,
     nonce: env.nonce, reserveReference, planReference, admitReference, preflightOpening, reserveOpening, admitOpening, openMission, ensureBudget, budgetIdOf, allocator,
-    invoke, consult, authorizedRead, recordConsultationFrom, prepareScene, publishPrepared, publish, continueMission,
+    invoke, consult, authorizedRead, recordConsultationFrom, prepareScene, storeChangedResult, publishPrepared, publish, continueMission,
     issue, runIssued, replayInvocation, changedOriginal, changedRequestOf, list, terminate, withSession, storeSceneBody, sealOnly,
   };
 }

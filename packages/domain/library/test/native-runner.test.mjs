@@ -144,7 +144,7 @@ describe('unimplemented seeds surface as HOLD, never PASS', () => {
     assert.equal(receipt.status, 'HOLD');
     const [c] = receipt.cases;
     assert.equal(c.status, 'HOLD');
-    assert.match(c.reason, /^hold:seed-unimplemented:R12-08d-pending:seedWorstShapes$/);
+    assert.match(c.reason, /^hold:seed-unimplemented:R12-08e-hold:seedWorstShapes:two-attempt-slot-needs-supervised-custody$/);
     assert.equal(c.sourceSha, SHA);
     assert.equal(c.targetIds.nonce, NONCE);
   });

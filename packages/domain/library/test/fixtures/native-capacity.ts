@@ -27,7 +27,7 @@ import type {
 } from './native-history.js';
 import { assertAuthorized } from './native-target.js';
 import {
-  BYTE_RACE_CASE_ID, JourneySeedError, byteRacePreseedUsedBytes, caseFixtureMaxBytes, reserveReferenceFromData, seedUuid,
+  BYTE_RACE_CASE_ID, JourneySeedError, overCapReferenceEntries, byteRacePreseedUsedBytes, caseFixtureMaxBytes, reserveReferenceFromData, seedUuid,
 } from './native-seeds.js';
 import type { AdmittedReference, ReferenceData, SeedLifecycle } from './native-seeds.js';
 import { FIXTURE_ALLOCATION_CHARGES } from './admission.js';
@@ -342,6 +342,7 @@ export function perOpSeeds(lc: SeedLifecycle, caseId: string, opened: Awaited<Re
     return readme;
   };
   const consultInput = async (i: number) => ({ handle: (await readmeOf()).handle, offset: i % 5, length: 4 });
+  let preparedResult: Awaited<ReturnType<SeedLifecycle['prepareScene']>> | undefined;
   let pendingRead: Awaited<ReturnType<SeedLifecycle['authorizedRead']>> | undefined;
   let pendingInput: Awaited<ReturnType<typeof consultInput>> | undefined;
   const issueOne = (i: number) => lc.issue(need(), { kind: 'create-scratch', title: `Per-op ${i}`, body: 'per-op body' });
@@ -365,7 +366,7 @@ export function perOpSeeds(lc: SeedLifecycle, caseId: string, opened: Awaited<Re
       } else if (kind === 'body') {
         await lc.storeSceneBody(ctx, scene('Per-op body'));
       } else {
-        await lc.prepareScene(ctx, scene('Per-op result'));
+        preparedResult = await lc.prepareScene(ctx, scene('Per-op result'));
       }
     },
     prepareExceed: async (kind) => {
@@ -386,8 +387,9 @@ export function perOpSeeds(lc: SeedLifecycle, caseId: string, opened: Awaited<Re
         await lc.storeSceneBody(ctx, scene('Per-op body changed'));
         return;
       }
-      // result-ready forbids a changed body/result through the lifecycle before the duplicate-digest check; no fabricated refusal
-      throw new JourneySeedError('seed-unimplemented:R12-08d-pending:perOp.exceed:result');
+      // changed result id + exact recomputed digest at the same operation: storeFixtureResult's existing-row check refuses `conflict` (before the phase check)
+      if (preparedResult === undefined) throw new JourneySeedError('per-op-result-not-prepared');
+      await lc.storeChangedResult(preparedResult);
     },
   };
 }
@@ -480,6 +482,10 @@ export function createCapacitySeedPort(lc: SeedLifecycle): NativeCapacitySeedPor
       } else if (caseId === BYTE_RACE_CASE_ID) {
         races = { ...unavailableRaces(), lastGlobalBytes: await seedLastBytes(lc, caseId) };
       }
+      let overCapReserved: Awaited<ReturnType<SeedLifecycle['reserveReference']>> | undefined;
+      if (caseId === 'a6-over-cap-no-origin') {
+        overCapReserved = await lc.reserveReference(caseId, { collection: 'overcap', entries: overCapReferenceEntries() });
+      }
       let perOpOpened: Awaited<ReturnType<SeedLifecycle['openMission']>> | undefined;
       if (/^a6-per-op-/.test(caseId)) {
         perOpOpened = await lc.openMission(await lc.reserveOpening(await lc.admitReference(await lc.reserveReference(caseId, { collection: 'world' })), { collection: 'story' }));
@@ -549,10 +555,18 @@ export function createCapacitySeedPort(lc: SeedLifecycle): NativeCapacitySeedPor
           // fixture reservation already succeeded at seed time; the refusal here is the D02 budget (prepare), not fixture allocation
           await lc.admitReference(x);
         },
-        overCap: pending('R12-08d', 'overCap'),
+        overCap: async () => {
+          const r = overCapReserved;
+          if (r === undefined) throw new JourneySeedError('over-cap-not-seeded');
+          // the intent was reserved (fixture, individually valid) at seed time; the R06 full-row precheck refuses at prepare, before charge/origin
+          await runFixtureInvocation(`${caseId}-over-cap-prepare`, () => r.composed.service.reference.prepareReference(r.intentId));
+        },
         losingKey: async () => { await losingAttempt(); },
         retryLosingKey: async () => { await losingAttempt(); },
-        seedWorstShapes: pending('R12-08d', 'seedWorstShapes'),
+        // HOLD (R12-08e): a selected effect slot with TWO actual attempts needs two legitimate custody transitions (stopped/returned holder, fresh
+        // recoverer) which only the native supervisor (R12-04, separate worker processes with exit receipts) can produce; a single-process capacity
+        // stage cannot do it without raw writes. Never fabricated.
+        seedWorstShapes: async () => { throw new JourneySeedError('seed-unimplemented:R12-08e-hold:seedWorstShapes:two-attempt-slot-needs-supervised-custody'); },
         perOp: perOpSeeds(lc, caseId, perOpOpened),
         get races(): NativeCapacityStage['races'] {
           if (races === undefined) throw new JourneySeedError(`seed-unimplemented:R12-08c-pending:races:${caseId}`);
@@ -892,12 +906,14 @@ function perOpCase(id: string, kind: PerOpKind) {
   });
 }
 
-const BOTH_ATTEMPT_SQL = (table: string) => `SELECT count(*)::int AS n FROM ${table} WHERE attempt_count = 2 AND CASE
-  WHEN jsonb_typeof(permit_state) = 'array' AND jsonb_array_length(permit_state) >= 1 THEN NOT EXISTS (
-    SELECT 1 FROM jsonb_array_elements(permit_state) s
-    WHERE jsonb_typeof(s->'attempts') IS DISTINCT FROM 'array'
-       OR jsonb_array_length(CASE WHEN jsonb_typeof(s->'attempts') = 'array' THEN s->'attempts' ELSE '[]'::jsonb END) <> 2)
-  ELSE false END`;
+/**
+ * SELECTED effect slot only: a row qualifies when AT LEAST ONE slot has exactly two actual attempts and the row attempt_count equals the
+ * actual maximum attempts-array length over its slots (never every slot, never a declared constant).
+ */
+export const SELECTED_TWO_ATTEMPT_SQL = (table: string) => `SELECT count(*)::int AS n FROM ${table} t WHERE jsonb_typeof(t.permit_state) = 'array'
+  AND EXISTS (SELECT 1 FROM jsonb_array_elements(t.permit_state) s
+    WHERE jsonb_typeof(s->'attempts') = 'array' AND jsonb_array_length(s->'attempts') = 2)
+  AND t.attempt_count = (SELECT max(jsonb_array_length(s->'attempts')) FROM jsonb_array_elements(t.permit_state) s WHERE jsonb_typeof(s->'attempts') = 'array')`;
 
 async function executeWorstShapes(host: NativeCapacityHost): Promise<NativeObservations> {
   return sessions(host, async (control) => {
@@ -909,10 +925,10 @@ async function executeWorstShapes(host: NativeCapacityHost): Promise<NativeObser
     const prodRows = totalRows(s, (t) => !isFixtureTable(t));
     const fixtureRows = totalRows(s, isFixtureTable);
     return {
-      bothAttemptSlotsMutation: (await n(control, BOTH_ATTEMPT_SQL('library_mutation'))) >= 1,
-      bothAttemptSlotsPreparation: (await n(control, BOTH_ATTEMPT_SQL('library_preparation'))) >= 1,
-      bothAttemptSlotsOpening: (await n(control, BOTH_ATTEMPT_SQL('library_opening_preparation'))) >= 1,
-      bothAttemptSlotsReference: (await n(control, BOTH_ATTEMPT_SQL('library_reference_preparation'))) >= 1,
+      bothAttemptSlotsMutation: (await n(control, SELECTED_TWO_ATTEMPT_SQL('library_mutation'))) >= 1,
+      bothAttemptSlotsPreparation: (await n(control, SELECTED_TWO_ATTEMPT_SQL('library_preparation'))) >= 1,
+      bothAttemptSlotsOpening: (await n(control, SELECTED_TWO_ATTEMPT_SQL('library_opening_preparation'))) >= 1,
+      bothAttemptSlotsReference: (await n(control, SELECTED_TWO_ATTEMPT_SQL('library_reference_preparation'))) >= 1,
       escapedIdRows: (await n(control, `SELECT count(*)::int AS n FROM fixture_intent
         WHERE strpos(client_key, chr(34)) > 0 OR strpos(client_key, chr(92)) > 0 OR strpos(owner_id, chr(34)) > 0 OR strpos(owner_id, chr(92)) > 0`)) >= 1,
       nulCanonicalTexts: nulCanonical >= 1,
